@@ -9,7 +9,8 @@ license.workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [features]
-handwriting-cli = ["dep:roxmltree", "dep:serde", "dep:serde_json", "dep:svgtypes", "dep:tiny-skia", "dep:ttf-parser"]
+handwriting-cli = ["dep:roxmltree", "dep:serde", "dep:serde_json", "dep:svgtypes", "handwriting-fonts"]
+handwriting-fonts = ["dep:tiny-skia", "dep:ttf-parser"]
 handwriting-web = ["dep:serde_json", "dep:wasm-bindgen"]
 
 [dependencies]

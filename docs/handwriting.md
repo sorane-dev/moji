@@ -24,6 +24,8 @@ printf '%s\n' '[[[90,45],[10,45]],[[50,95],[50,8]]]' |
 
 候補の下の「異体字を見る」から、GJS 完全版 `dict20261129d/full` に基づく関連字形を開けます。たとえば `吉` の候補から `𠮷`（U+20BB7）を選べます。対応表は「異体字を見る」を開いた時点で読み込み、同じクラスタにある候補は一組にまとめます。関連字形にも画面で選んだ検索版が引き継がれます。 [GJS 完全版の出典と利用条件](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
 
+検索範囲で「全字形から探す（MJ・GJ）」を選ぶと、IPAmj明朝と追加文字行政事務標準明朝に収録された68,581件を図形名で検索できます。候補には照合に用いた細線化字形と図形名が並びます。初回の検索で原本フォントを約35 MB 読み込み、ブラウザーの Web Worker 内で索引を作ります。保存できるブラウザーでは次回から端末内の索引を再利用します。圧縮を戻すと元の TTF と同じバイト列になり、フォントの利用条件も同梱します。 [IPAmj明朝](https://moji.or.jp/mojikiban/font/) · [追加文字行政事務標準明朝](https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font)
+
 サイトの静的ファイルを生成してから、[検索プレビュー](search-preview.md#ブラウザで確認する)を起動します。サイトのビルドと同じ `wasm-bindgen-cli` 0.2.130 と Rust の `wasm32-unknown-unknown` ターゲットを使います。
 
 ```sh

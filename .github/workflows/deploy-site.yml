@@ -134,9 +134,12 @@ jobs:
               verify_page /search '<h1>文字を探す</h1>' &&
               verify_page /search '手書きで探す' &&
               verify_page /search '異体字を見る' &&
+              verify_page /search '全字形から探す' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
+              curl --fail --silent --show-error --max-time 15 "$site/handwriting/fonts/parts.json" |
+                jq --exit-status '(.revision | length == 64) and (.fonts | length == 2 and all(.[]; length > 0))' &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&

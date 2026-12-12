@@ -9,6 +9,7 @@ function install(panel) {
   if (!context) return;
 
   const search = panel.querySelector("[data-search]");
+  const scope = panel.querySelector("[data-scope]");
   const undo = panel.querySelector("[data-undo]");
   const clear = panel.querySelector("[data-clear]");
   const status = panel.querySelector("[role=status]");
@@ -16,6 +17,8 @@ function install(panel) {
   const variantPanel = panel.querySelector("[data-variants]");
   const variantStatus = panel.querySelector("[data-variant-status]");
   const variantResults = panel.querySelector("[data-variant-groups]");
+  const kanjivgSource = panel.querySelector("[data-kanjivg-source]");
+  const figureSources = panel.querySelector("[data-figure-sources]");
   const version = document.querySelector("#version");
   const strokes = [];
   let points = 0;
@@ -25,6 +28,9 @@ function install(panel) {
   let ids = [];
   let engine;
   let clusters;
+  let figureWorker;
+  let figureRequest = 0;
+  const pending = new Map();
 
   context.strokeStyle = context.fillStyle = "#1d2824";
   context.lineWidth = 5;
@@ -59,13 +65,11 @@ function install(panel) {
     }
   }
 
-  function characterLink(id) {
-    const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
+  function detailLink(code) {
     const url = new URL(`/char/${encodeURIComponent(code)}`, location.origin);
     if (version.value) url.searchParams.set("version", version.value);
     const link = document.createElement("a");
     link.href = url.pathname + url.search;
-    link.textContent = id;
     link.title = code;
     return link;
   }
@@ -73,14 +77,39 @@ function install(panel) {
   function characterList(ids) {
     return ids.map(id => {
       const item = document.createElement("li");
-      item.append(characterLink(id));
+      const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
+      const link = detailLink(code);
+      link.textContent = id;
+      item.append(link);
+      return item;
+    });
+  }
+
+  function figureList(matches) {
+    return matches.map(([id, rows]) => {
+      const item = document.createElement("li");
+      const link = detailLink(id);
+      link.className = "handwriting-figure";
+      const thumbnail = document.createElement("canvas");
+      thumbnail.width = thumbnail.height = rows.length;
+      thumbnail.setAttribute("aria-hidden", "true");
+      const ink = thumbnail.getContext("2d");
+      ink.fillStyle = "#1d2824";
+      rows.forEach((row, y) => {
+        for (let x = 0; x < rows.length; x++) {
+          if ((row >>> x) & 1) ink.fillRect(x, y, 1, 1);
+        }
+      });
+      link.append(thumbnail, id);
+      item.append(link);
       return item;
     });
   }
 
   function showMatches() {
-    results.replaceChildren(...characterList(ids));
-    variantPanel.hidden = ids.length === 0;
+    const figures = scope.value === "figures";
+    results.replaceChildren(...(figures ? figureList(ids) : characterList(ids)));
+    variantPanel.hidden = figures || ids.length === 0;
     if (variantPanel.hidden) {
       variantPanel.open = false;
       variantStatus.textContent = "";
@@ -195,6 +224,13 @@ function install(panel) {
   });
   version.addEventListener("change", showMatches);
   variantPanel.addEventListener("toggle", showVariants);
+  scope.addEventListener("change", () => {
+    const figures = scope.value === "figures";
+    kanjivgSource.hidden = figures;
+    figureSources.hidden = !figures;
+    changed();
+    if (figures) status.textContent = "初回は参照フォントを読み込みます（約35 MB）。";
+  });
 
   function loadEngine() {
     engine ??= Promise.all([
@@ -211,6 +247,29 @@ function install(panel) {
     return engine;
   }
 
+  function searchFigures(drawing) {
+    if (!figureWorker) {
+      figureWorker = new Worker(new URL("./figures.worker.mjs", import.meta.url), { type: "module" });
+      figureWorker.addEventListener("message", ({ data: { request, matches } }) => {
+        const { resolve, reject } = pending.get(request);
+        pending.delete(request);
+        if (matches) resolve(matches);
+        else reject(new Error("Figure search failed"));
+      });
+      figureWorker.addEventListener("error", () => {
+        figureWorker.terminate();
+        figureWorker = undefined;
+        for (const { reject } of pending.values()) reject(new Error("Figure worker failed"));
+        pending.clear();
+      });
+    }
+    const request = ++figureRequest;
+    return new Promise((resolve, reject) => {
+      pending.set(request, { resolve, reject });
+      figureWorker.postMessage({ request, drawing });
+    });
+  }
+
   search.addEventListener("click", async () => {
     const requested = revision;
     const drawing = JSON.stringify(strokes);
@@ -218,9 +277,11 @@ function install(panel) {
     controls();
     status.textContent = "手書きの候補を探しています。";
     try {
-      const index = await loadEngine();
+      const hits = scope.value === "figures"
+        ? await searchFigures(drawing)
+        : JSON.parse((await loadEngine()).search(drawing));
       if (requested !== revision) return;
-      ids = JSON.parse(index.search(drawing));
+      ids = hits;
       status.textContent = ids.length ? `候補 ${ids.length} 件` : "候補が見つかりませんでした。";
       showMatches();
     } catch {

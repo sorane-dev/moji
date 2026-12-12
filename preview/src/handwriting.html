@@ -3,6 +3,12 @@
   <p id="handwriting-hint" class="secondary">枠に1文字を書いて検索します。筆順は自由です。</p>
   <canvas width="320" height="320" aria-label="手書き入力欄" aria-describedby="handwriting-hint"></canvas>
   <div class="handwriting-actions">
+    <label>検索範囲
+      <select data-scope>
+        <option value="characters">文字から探す</option>
+        <option value="figures">全字形から探す（MJ・GJ）</option>
+      </select>
+    </label>
     <button type="button" data-search disabled>候補を探す</button>
     <button type="button" data-undo disabled>一画戻す</button>
     <button type="button" data-clear disabled>消去</button>
@@ -15,6 +21,7 @@
     <div data-variant-groups></div>
     <small>出典 <a href="/handwriting/variants/NOTICE.md">GJS 異体字クラスタ 完全版（CC BY-SA 2.1 JP）</a></small>
   </details>
-  <small>参照筆跡 <a href="/handwriting/NOTICE.txt">KanjiVG（CC BY-SA 3.0）</a></small>
+  <small data-kanjivg-source>参照筆跡 <a href="/handwriting/NOTICE.txt">KanjiVG（CC BY-SA 3.0）</a></small>
+  <small data-figure-sources hidden>参照字形 <a href="/handwriting/fonts/IPA_Font_License_Agreement_v1.0.txt">IPAmj明朝（IPA フォントライセンス）</a>・<a href="/handwriting/fonts/OFL.txt">追加文字行政事務標準明朝（SIL OFL 1.1）</a></small>
 </details>
 <script type="module" src="/handwriting/search.mjs"></script>

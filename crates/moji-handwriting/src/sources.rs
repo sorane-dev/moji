@@ -3,17 +3,22 @@
 use std::collections::BTreeSet;
 use std::io;
 
+#[cfg(feature = "handwriting-cli")]
 use roxmltree::Document;
+#[cfg(feature = "handwriting-cli")]
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
+use super::IndexBuilder;
+#[cfg(feature = "handwriting-cli")]
+use super::Point;
 use super::shape::{Mask, SIDE, fit};
-use super::{IndexBuilder, Point};
 
 type ImportResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// Import the aggregate KanjiVG XML release (after decompression).
+#[cfg(feature = "handwriting-cli")]
 pub fn add_kanjivg(builder: &mut IndexBuilder, xml: &str) -> ImportResult<usize> {
     let doc = Document::parse_with_options(
         xml,
@@ -50,6 +55,7 @@ pub fn add_kanjivg(builder: &mut IndexBuilder, xml: &str) -> ImportResult<usize>
     Ok(imported)
 }
 
+#[cfg(feature = "handwriting-cli")]
 fn append_path(strokes: &mut Vec<Vec<Point>>, data: &str) -> ImportResult<()> {
     let mut current = Vec::<Point>::new();
     const STEPS: usize = 8;

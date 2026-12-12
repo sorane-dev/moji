@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { HandwritingIndex, initSync } from "./public/handwriting/engine.mjs";
+import { HandwritingIndex as FigureIndex, initSync as initFigures } from "./public/handwriting/figures_engine.mjs";
 import { parseClusters, relatedMatches } from "./public/handwriting/variants.mjs";
 
 const asset = file => readFileSync(new URL(`./public/handwriting/${file}`, import.meta.url));
@@ -39,4 +42,30 @@ test("handwriting candidates can reach rarer forms in the pinned GJS full editio
     !group.variants.includes("邊") && !group.variants.includes("邉")));
   assert.deepEqual(relatedMatches(clusters, ["!"]), []);
   assert.match(asset("variants/NOTICE.md").toString("utf8"), /CC BY-SA 2\.1 JP/);
+});
+
+test("compiled Wasm searches the original MJ and GJ font bytes by figure ID", () => {
+  const { fonts, revision } = JSON.parse(asset("fonts/parts.json"));
+  assert.match(revision, /^[a-f0-9]{64}$/);
+  const [mj, gj] = fonts.map(parts => {
+    const bytes = parts.map(part => asset(`fonts/${part}`));
+    assert(bytes.every(part => part.length < 25 * 1024 * 1024));
+    return gunzipSync(Buffer.concat(bytes));
+  });
+  const hash = data => createHash("sha256").update(data).digest("hex");
+  assert.equal(hash(mj), "a3e84f495f3c388db7a1473bf1985c1c076d0c814100f10a027ca6853eb1e8cb");
+  assert.equal(hash(gj), "8e660718fb4480a044f0848a83d718d16cd016b53ada4476e587f328ae39dd85");
+  initFigures({ module: asset("figures_engine_bg.wasm") });
+  const index = FigureIndex.from_fonts(mj, gj);
+  assert.equal(index.glyph_count(), 68_581);
+  const drawing = [[[90, 45], [10, 45]], [[50, 95], [50, 8]]];
+  const results = JSON.parse(index.search_figures(JSON.stringify(drawing)));
+  assert(results.some(([id]) => id.startsWith("MJ")));
+  assert(results.some(([id]) => id.startsWith("GJ")));
+  assert(results.every(([id, rows]) => /^(MJ|GJ)\d{6}$/.test(id) && rows.length === 32 && rows.some(Boolean)));
+  assert.deepEqual(JSON.parse(index.search_figures(JSON.stringify(drawing.reverse().map(stroke => stroke.reverse())))), results);
+  const cached = new FigureIndex(index.to_bytes());
+  assert.deepEqual(JSON.parse(cached.search_figures(JSON.stringify(drawing))), results);
+  cached.free();
+  index.free();
 });
