@@ -1,0 +1,72 @@
+name: CI & Deploy Web KAGE Editor
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Test Workspace & Build WASM Editor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain (with wasm32 target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace unit & integration tests
+        run: cargo test --workspace --exclude moji-kage-editor
+
+      - name: Check Web KAGE Editor WASM compilation
+        run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown
+
+      - name: Install Trunk & wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
+
+      - name: Build Web KAGE Editor static bundle
+        working-directory: crates/moji-kage-editor
+        run: |
+          trunk build --release --public-url ./
+          touch dist/.nojekyll
+          test -f dist/index.html && test -f dist/report.html
+
+      - name: Upload GitHub Pages artifact
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: crates/moji-kage-editor/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

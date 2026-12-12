@@ -1,0 +1,25 @@
+[package]
+name = "moji-kage-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure Rust Hybrid Neuro-Symbolic KAGE Derivation Engine powered by Burn"
+
+[features]
+default = ["native", "burn-ml"]
+native = ["dep:rayon", "dep:serde_json", "moji-glyph-io/native-io", "burn?/rayon"]
+burn-ml = ["dep:burn"]
+wgpu = ["burn-ml", "burn/wgpu"]
+cuda = ["burn-ml", "burn/cuda"]
+metal = ["burn-ml", "burn/metal"]
+
+[dependencies]
+moji-kage = { workspace = true }
+moji-glyph-io = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true }
+kurbo = { workspace = true }
+rayon = { workspace = true, optional = true }
+burn = { workspace = true, optional = true }

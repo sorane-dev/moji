@@ -1,0 +1,167 @@
+use std::time::Instant;
+
+use moji_glyph_io::{ScriptHint, TargetGlyph};
+use moji_kage::{parse_kage_lossy, ComponentStore, FontStyle};
+use serde::{Deserialize, Serialize};
+
+use crate::eval::evaluate_kage;
+use crate::index::GlyphIndex;
+use crate::optimizer::{optimize_kage, OptimizeConfig};
+use crate::strategies::{
+    derive_component_compose, derive_skeleton_trace, derive_whole_glyph_edit, DerivationStrategy,
+    DerivedCandidate,
+};
+
+#[cfg(feature = "burn-ml")]
+use crate::neural::{features_to_tensor, GlyphEncoderNet, KageStrokeNet};
+#[cfg(feature = "burn-ml")]
+use burn::prelude::Device;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DerivationResult {
+    pub target_id: String,
+    pub script_hint: ScriptHint,
+    pub best: DerivedCandidate,
+    pub alternatives: Vec<DerivedCandidate>,
+    pub elapsed_ms: u64,
+}
+
+pub struct HybridKageDeriver<'a> {
+    pub index: &'a GlyphIndex,
+    pub store: &'a dyn ComponentStore,
+    pub style: FontStyle,
+    #[cfg(feature = "burn-ml")]
+    pub encoder_net: Option<&'a GlyphEncoderNet>,
+    #[cfg(feature = "burn-ml")]
+    pub stroke_net: Option<&'a KageStrokeNet>,
+}
+
+impl<'a> HybridKageDeriver<'a> {
+    pub fn new(index: &'a GlyphIndex, store: &'a dyn ComponentStore, style: FontStyle) -> Self {
+        Self {
+            index,
+            store,
+            style,
+            #[cfg(feature = "burn-ml")]
+            encoder_net: None,
+            #[cfg(feature = "burn-ml")]
+            stroke_net: None,
+        }
+    }
+
+    pub fn derive(&self, target: &TargetGlyph, top_k: usize) -> DerivationResult {
+        let t0 = Instant::now();
+        let mut all_candidates = Vec::new();
+
+        #[cfg(feature = "burn-ml")]
+        let query_neural: Option<Vec<f32>> = self.encoder_net.map(|net| {
+            let dev = Device::flex();
+            let tensor = features_to_tensor(&target.features_64, &dev);
+            net.embed_to_vec(tensor)
+        });
+        #[cfg(not(feature = "burn-ml"))]
+        let query_neural: Option<Vec<f32>> = None;
+
+        // 1. Whole-glyph retrieval + residual stroke surgery
+        all_candidates.extend(derive_whole_glyph_edit(
+            target,
+            self.index,
+            self.store,
+            query_neural.as_deref(),
+            self.style,
+        ));
+
+        // 2. Structural spatial decomposition + positional `99:...` component composition
+        all_candidates.extend(derive_component_compose(
+            target,
+            self.index,
+            self.store,
+            self.style,
+        ));
+
+        // 3. Medial-axis skeleton tracing + Bezier/ornament fitting (essential for Kana & Kuzushiji)
+        all_candidates.extend(derive_skeleton_trace(target, self.store, self.style));
+
+        // 4. Burn neural autoregressive stroke inference (when checkpoint loaded)
+        #[cfg(feature = "burn-ml")]
+        if let Some(stroke_net) = self.stroke_net {
+            let raw_neural = stroke_net.decode_kage(&target.features_64, 22);
+            if !raw_neural.entries.is_empty() {
+                let opt_cfg = OptimizeConfig {
+                    style: self.style,
+                    max_rounds: 2,
+                    global_align: true,
+                    optimize_components: false,
+                    optimize_strokes: true,
+                    optimize_ornaments: true,
+                };
+                let (opt_g, opt_q) = optimize_kage(target, &raw_neural, self.store, &opt_cfg);
+                let raw_q = evaluate_kage(target, &raw_neural, self.store, self.style);
+                if raw_q.composite_score > opt_q.composite_score {
+                    all_candidates.push(DerivedCandidate {
+                        strategy: DerivationStrategy::NeuralStroke,
+                        kage: raw_neural.to_kage_string(),
+                        source_reference: Some("KageStrokeNet_raw".into()),
+                        quality: raw_q,
+                    });
+                } else {
+                    all_candidates.push(DerivedCandidate {
+                        strategy: DerivationStrategy::NeuralStroke,
+                        kage: opt_g.to_kage_string(),
+                        source_reference: Some("KageStrokeNet+optimize".into()),
+                        quality: opt_q,
+                    });
+                }
+            }
+        }
+
+        // Deduplicate by canonical KAGE string and rank by composite score (+ mild MDL bonus)
+        all_candidates.sort_by(|a, b| {
+            let sa = effective_rank_score(a);
+            let sb = effective_rank_score(b);
+            sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        let mut deduped: Vec<DerivedCandidate> = Vec::new();
+        for cand in all_candidates {
+            if cand.kage.trim().is_empty() {
+                continue;
+            }
+            if !deduped.iter().any(|existing| existing.kage == cand.kage) {
+                deduped.push(cand);
+            }
+            if deduped.len() >= top_k.max(1) {
+                break;
+            }
+        }
+
+        if deduped.is_empty() {
+            let fallback = parse_kage_lossy("1:0:0:20:100:180:100").0;
+            let q = evaluate_kage(target, &fallback, self.store, self.style);
+            deduped.push(DerivedCandidate {
+                strategy: DerivationStrategy::SkeletonTrace,
+                kage: fallback.to_kage_string(),
+                source_reference: Some("empty_fallback".into()),
+                quality: q,
+            });
+        }
+
+        let best = deduped.remove(0);
+        DerivationResult {
+            target_id: target.id.clone(),
+            script_hint: target.script_hint,
+            best,
+            alternatives: deduped,
+            elapsed_ms: t0.elapsed().as_millis() as u64,
+        }
+    }
+}
+
+fn effective_rank_score(c: &DerivedCandidate) -> f32 {
+    let mdl_bonus = match c.strategy {
+        DerivationStrategy::ComponentCompose => 0.015,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.012,
+        _ => 0.0,
+    };
+    c.quality.composite_score + mdl_bonus
+}

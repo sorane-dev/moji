@@ -1,0 +1,8 @@
+/target
+dist/
+.cache/
+*.bpk
+*.mki
+work/
+tmp/
+crates/moji-kage-editor/dist/

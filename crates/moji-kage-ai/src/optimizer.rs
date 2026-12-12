@@ -1,0 +1,244 @@
+use moji_glyph_io::TargetGlyph;
+use moji_kage::{
+    rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, StrokeRasterCache, StyleParams,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::eval::{evaluate_kage, fast_energy_64, QualityReport};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OptimizeConfig {
+    pub style: FontStyle,
+    pub max_rounds: usize,
+    pub global_align: bool,
+    pub optimize_components: bool,
+    pub optimize_strokes: bool,
+    pub optimize_ornaments: bool,
+}
+
+impl Default for OptimizeConfig {
+    fn default() -> Self {
+        Self {
+            style: FontStyle::Mincho,
+            max_rounds: 2,
+            global_align: true,
+            optimize_components: true,
+            optimize_strokes: true,
+            optimize_ornaments: true,
+        }
+    }
+}
+
+pub fn optimize_kage(
+    target: &TargetGlyph,
+    initial: &KageGlyph,
+    store: &dyn ComponentStore,
+    config: &OptimizeConfig,
+) -> (KageGlyph, QualityReport) {
+    let mut glyph = initial.clone();
+    if glyph.entries.is_empty() {
+        let rep = evaluate_kage(target, &glyph, store, config.style);
+        return (glyph, rep);
+    }
+
+    let params = StyleParams::for_style(config.style);
+    let target64 = &target.features_64;
+
+    // Phase A: Global shift & scale alignment on all top-level entries
+    if config.global_align {
+        let mut best_energy = fast_energy_64(target64, &rasterize_glyph(&glyph, store, params, 64));
+        for &step in &[6.0f32, 3.0, 1.5] {
+            for (dx, dy) in [
+                (-step, 0.0),
+                (step, 0.0),
+                (0.0, -step),
+                (0.0, step),
+            ] {
+                let cand = transform_glyph_global(&glyph, dx, dy, 1.0, 1.0);
+                let e = fast_energy_64(target64, &rasterize_glyph(&cand, store, params, 64));
+                if e + 1e-4 < best_energy {
+                    best_energy = e;
+                    glyph = cand;
+                }
+            }
+            let s_step = step / 100.0;
+            for (sx, sy) in [
+                (1.0 + s_step, 1.0 + s_step),
+                (1.0 - s_step, 1.0 - s_step),
+                (1.0 + s_step, 1.0),
+                (1.0 - s_step, 1.0),
+                (1.0, 1.0 + s_step),
+                (1.0, 1.0 - s_step),
+            ] {
+                let cand = transform_glyph_global(&glyph, 0.0, 0.0, sx, sy);
+                let e = fast_energy_64(target64, &rasterize_glyph(&cand, store, params, 64));
+                if e + 1e-4 < best_energy {
+                    best_energy = e;
+                    glyph = cand;
+                }
+            }
+        }
+    }
+
+    // Build incremental per-entry raster cache at 64x64 for fast local search
+    let mut cache = StrokeRasterCache::build(&glyph, store, params, 64);
+    let mut best_energy = fast_energy_64(target64, &cache.composite());
+
+    let steps = [6.0f32, 3.0, 1.0];
+    for _round in 0..config.max_rounds {
+        let mut improved_any = false;
+        for idx in 0..glyph.entries.len() {
+            match &glyph.entries[idx] {
+                KageEntry::Component(_) if config.optimize_components => {
+                    for &step in &steps {
+                        for field in 0..4 {
+                            for &dir in &[-1.0f32, 1.0] {
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Component(c) = &mut cand_entry {
+                                    match field {
+                                        0 => c.x1 = (c.x1 + dir * step).clamp(-20.0, c.x2 - 12.0),
+                                        1 => c.y1 = (c.y1 + dir * step).clamp(-20.0, c.y2 - 12.0),
+                                        2 => c.x2 = (c.x2 + dir * step).clamp(c.x1 + 12.0, 220.0),
+                                        _ => c.y2 = (c.y2 + dir * step).clamp(c.y1 + 12.0, 220.0),
+                                    }
+                                }
+                                let mask = cache.rasterize_single_entry(&cand_entry, store);
+                                let comp = cache.composite_with_candidate(idx, &mask);
+                                let e = fast_energy_64(target64, &comp);
+                                if e + 1e-4 < best_energy {
+                                    best_energy = e;
+                                    glyph.entries[idx] = cand_entry;
+                                    cache.update_entry(idx, &glyph, store);
+                                    improved_any = true;
+                                }
+                            }
+                        }
+                        // Also allow translating entire component bbox by step
+                        for (dx, dy) in [(-step, 0.0), (step, 0.0), (0.0, -step), (0.0, step)] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Component(c) = &mut cand_entry {
+                                c.x1 = (c.x1 + dx).clamp(-20.0, 210.0);
+                                c.x2 = (c.x2 + dx).clamp(-10.0, 220.0);
+                                c.y1 = (c.y1 + dy).clamp(-20.0, 210.0);
+                                c.y2 = (c.y2 + dy).clamp(-10.0, 220.0);
+                            }
+                            let mask = cache.rasterize_single_entry(&cand_entry, store);
+                            let comp = cache.composite_with_candidate(idx, &mask);
+                            let e = fast_energy_64(target64, &comp);
+                            if e + 1e-4 < best_energy {
+                                best_energy = e;
+                                glyph.entries[idx] = cand_entry;
+                                cache.update_entry(idx, &glyph, store);
+                                improved_any = true;
+                            }
+                        }
+                    }
+                }
+                KageEntry::Stroke(s) if config.optimize_strokes => {
+                    let n_pts = s.points.len();
+                    for &step in &steps {
+                        for p_idx in 0..n_pts {
+                            for axis in 0..2 {
+                                for &dir in &[-1.0f32, 1.0] {
+                                    let mut cand_entry = glyph.entries[idx].clone();
+                                    if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                        if axis == 0 {
+                                            cs.points[p_idx].x =
+                                                (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
+                                        } else {
+                                            cs.points[p_idx].y =
+                                                (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+                                        }
+                                    }
+                                    let mask = cache.rasterize_single_entry(&cand_entry, store);
+                                    let comp = cache.composite_with_candidate(idx, &mask);
+                                    let e = fast_energy_64(target64, &comp);
+                                    if e + 1e-4 < best_energy {
+                                        best_energy = e;
+                                        glyph.entries[idx] = cand_entry;
+                                        cache.update_entry(idx, &glyph, store);
+                                        improved_any = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if !improved_any {
+            break;
+        }
+    }
+
+    // Phase D: Discrete head/tail ornament polish on raw strokes
+    if config.optimize_ornaments {
+        let head_choices = [0u32, 2, 7, 12, 22, 32];
+        let tail_choices = [0u32, 2, 4, 5, 6, 7, 8, 13, 23, 32];
+        for idx in 0..glyph.entries.len() {
+            if !matches!(glyph.entries[idx], KageEntry::Stroke(_)) {
+                continue;
+            }
+            for &h in &head_choices {
+                let mut cand_entry = glyph.entries[idx].clone();
+                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                    if cs.head == h {
+                        continue;
+                    }
+                    cs.head = h;
+                }
+                let mask = cache.rasterize_single_entry(&cand_entry, store);
+                let comp = cache.composite_with_candidate(idx, &mask);
+                let e = fast_energy_64(target64, &comp);
+                if e + 3e-4 < best_energy {
+                    best_energy = e;
+                    glyph.entries[idx] = cand_entry;
+                    cache.update_entry(idx, &glyph, store);
+                }
+            }
+            for &t in &tail_choices {
+                let mut cand_entry = glyph.entries[idx].clone();
+                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                    if cs.tail == t {
+                        continue;
+                    }
+                    cs.tail = t;
+                }
+                let mask = cache.rasterize_single_entry(&cand_entry, store);
+                let comp = cache.composite_with_candidate(idx, &mask);
+                let e = fast_energy_64(target64, &comp);
+                if e + 3e-4 < best_energy {
+                    best_energy = e;
+                    glyph.entries[idx] = cand_entry;
+                    cache.update_entry(idx, &glyph, store);
+                }
+            }
+        }
+    }
+
+    let report = evaluate_kage(target, &glyph, store, config.style);
+    (glyph, report)
+}
+
+fn transform_glyph_global(glyph: &KageGlyph, dx: f32, dy: f32, sx: f32, sy: f32) -> KageGlyph {
+    let mut out = glyph.clone();
+    for entry in &mut out.entries {
+        match entry {
+            KageEntry::Stroke(s) => {
+                for p in &mut s.points {
+                    p.x = (100.0 + (p.x - 100.0) * sx + dx).clamp(2.0, 198.0);
+                    p.y = (100.0 + (p.y - 100.0) * sy + dy).clamp(2.0, 198.0);
+                }
+            }
+            KageEntry::Component(c) => {
+                c.x1 = 100.0 + (c.x1 - 100.0) * sx + dx;
+                c.y1 = 100.0 + (c.y1 - 100.0) * sy + dy;
+                c.x2 = 100.0 + (c.x2 - 100.0) * sx + dx;
+                c.y2 = 100.0 + (c.y2 - 100.0) * sy + dy;
+            }
+            KageEntry::Transform(_) => {}
+        }
+    }
+    out
+}

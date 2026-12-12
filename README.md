@@ -9,6 +9,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [原資料・編集判断・検索のデータ設計](docs/data-model.md)
 - [データソースと原本からの再現](docs/sources.md)
 - [最初の成果と実装ロードマップ](docs/roadmap.md)
+- [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 
 現在は設計段階です。このリポジトリの実装と公開済みデータは、成果がそろうごとにここから案内します。現行の検索サービスと gjs の辞書は引き続き次のリンクから利用できます。 [現行サイト](https://moji.sorane.dev/) · [gjs の異体字辞書](https://moji.sorane.dev/datasets/variant-clusters/)
 
