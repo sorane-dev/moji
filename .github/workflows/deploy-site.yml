@@ -65,15 +65,23 @@ jobs:
       - name: Verify the deployed revision and homepage
         run: |
           site=https://moji.sorane.dev
+          verify_page() {
+            curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F "$2"
+          }
+          verify_legacy_redirect() {
+            local redirect
+            redirect=$(curl --fail --silent --show-error --max-time 8 --output /dev/null \
+              --write-out '%{http_code} %{redirect_url}' "$site$1") || return
+            [[ "$redirect" == "302 https://gjs-9w9.pages.dev$1" ]]
+          }
           for _ in {1..10}; do
             if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
-              jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision'; then
-              curl --fail --silent --show-error --max-time 15 "$site/" |
-                grep -F '<title>moji — 文字管理基盤</title>'
-              curl --fail --silent --show-error --max-time 15 "$site/kage-editor/" |
-                grep -F '<title>moji KAGE Studio'
-              curl --fail --silent --show-error --max-time 15 "$site/kage-editor/report.html" |
-                grep -F '<title>moji KAGE AI'
+              jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
+              verify_page / '<title>moji — 文字管理基盤</title>' &&
+              verify_page /kage-editor/ '<title>moji KAGE Studio' &&
+              verify_page /kage-editor/report '<title>moji KAGE AI' &&
+              verify_legacy_redirect /datasets/variant-clusters/ &&
+              verify_legacy_redirect /kage-drafts; then
               exit 0
             fi
             sleep 5
