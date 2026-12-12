@@ -14,6 +14,12 @@
 /kage-editor/report.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/kage-editor/gj-showcase.json
+  Cache-Control: public, max-age=3600
+
+/kage-editor/gj-catalog.json
+  Cache-Control: public, max-age=3600
+
 /fit-gap/index.html
   Cache-Control: public, max-age=0, must-revalidate
 

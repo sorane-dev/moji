@@ -1,3 +1,4 @@
+mod ai_catalog;
 mod export_site;
 mod serve;
 
@@ -16,7 +17,8 @@ use moji_kage_eval::gothic::{
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
 use moji_kage_eval::{
-    RefFont, build_corpus, evaluate_corpus, run_full_audit, tune_params, write_eval_outputs,
+    RefFont, build_corpus, evaluate_corpus, run_full_audit_with_ai_kinds, tune_params,
+    write_eval_outputs,
 };
 use moji_kage_font::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
 use moji_kage_format::{GlyphStore, load_dump_with_history};
@@ -125,6 +127,8 @@ enum Command {
         #[arg(long)]
         acgjm: Option<PathBuf>,
         #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
@@ -191,6 +195,8 @@ enum Command {
         #[arg(long)]
         acgjm: Option<PathBuf>,
         #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
         params: Option<PathBuf>,
         /// Serve a pre-built static site directory instead of live API rendering
         #[arg(long)]
@@ -213,6 +219,8 @@ enum Command {
         ipamj: PathBuf,
         #[arg(long)]
         acgjm: Option<PathBuf>,
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
         #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long)]
@@ -687,18 +695,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             dump,
             ipamj,
             acgjm,
+            ai_catalog,
             out_dir,
             params,
         } => {
-            let store = load_dump_with_history(&dump)?;
+            let mut store = load_dump_with_history(&dump)?;
             println!("Loaded {} glyphs from dump", store.len());
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
+            if let Some(ref ov) = overlay {
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
                 .as_ref()
                 .map(|p| RefFont::load(p, "acgjm"))
                 .transpose()?;
             let p = load_params(params.as_ref())?;
-            let cov = run_full_audit(&store, &ipamj_ref, acgjm_ref.as_ref(), &p, &out_dir)?;
+            let cov = run_full_audit_with_ai_kinds(
+                &store,
+                &ipamj_ref,
+                acgjm_ref.as_ref(),
+                &p,
+                &out_dir,
+                overlay.as_ref().map(|ov| &ov.ai_match_kinds),
+            )?;
             println!(
                 "Full audit IPAmj: reachable={}, matched={}, evaluated={}, ref_empty={}, kage_empty={}, missing_refs={}, unmatched={}",
                 cov.ipamj.distinct_reachable_gids,
@@ -748,6 +780,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             if let Some(ref gj_c) = cov.summary.acgjm_clean {
                 print_cohort("acgjm_clean", gj_c);
+            }
+            if let Some(ref gj_ai) = cov.summary.acgjm_ai {
+                print_cohort("acgjm_ai", gj_ai);
+            }
+            if let Some(ref gj_rev) = cov.summary.acgjm_ai_review {
+                print_cohort("acgjm_ai_review", gj_rev);
             }
             print_cohort("nonkanji_fullwidth", &cov.summary.nonkanji_fullwidth);
             print_cohort("nonkanji_halfwidth", &cov.summary.nonkanji_halfwidth);
@@ -991,6 +1029,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             dump,
             ipamj,
             acgjm,
+            ai_catalog,
             params,
             static_dir,
             editor_dist,
@@ -1015,6 +1054,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     dump,
                     ipamj,
                     acgjm,
+                    ai_catalog,
                     editor_dist,
                     params: p,
                     host,
@@ -1027,6 +1067,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             dump,
             ipamj,
             acgjm,
+            ai_catalog,
             params,
             out,
             tile_size,
@@ -1047,6 +1088,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 dump,
                 ipamj,
                 acgjm,
+                ai_catalog,
                 params: p,
                 out_dir: out,
                 tile_size,

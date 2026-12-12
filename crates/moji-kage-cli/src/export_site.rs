@@ -23,6 +23,7 @@ pub struct ExportSiteArgs {
     pub dump: PathBuf,
     pub ipamj: PathBuf,
     pub acgjm: Option<PathBuf>,
+    pub ai_catalog: Option<PathBuf>,
     pub params: MinchoParams,
     pub out_dir: PathBuf,
     pub tile_size: u32,
@@ -54,6 +55,8 @@ struct StaticBuildInfo {
     preset: String,
     tile_size: u32,
     dump_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ai_catalog_note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -281,7 +284,18 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             .then_with(|| a.gid.cmp(&b.gid))
     });
 
-    let store = load_dump_with_history(&args.dump)?;
+    let mut store = load_dump_with_history(&args.dump)?;
+    let ai_catalog_note = args
+        .ai_catalog
+        .as_ref()
+        .map(|p| -> Result<String, Box<dyn std::error::Error>> {
+            let ov = crate::ai_catalog::overlay_ai_catalog(&mut store, p)?;
+            Ok(match ov.phase {
+                Some(ref phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
+                None => format!("ai-gj:{}", ov.applied_count),
+            })
+        })
+        .transpose()?;
     let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
     let acgjm = args
         .acgjm
@@ -350,6 +364,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             preset: args.preset_name,
             tile_size: args.tile_size,
             dump_note: args.dump_note,
+            ai_catalog_note,
         },
     };
     fs::write(

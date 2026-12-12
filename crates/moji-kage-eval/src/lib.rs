@@ -13,7 +13,7 @@ use thiserror::Error;
 
 pub use audit::{
     AuditCohortStats, AuditCoverageReport, AuditRow, AuditSummaryReport, FontCoverageSummary,
-    run_full_audit,
+    run_full_audit, run_full_audit_with_ai_kinds,
 };
 pub use corpus::{Corpus, CorpusEntry, IvsPair, SourceSet, build_corpus};
 pub use metrics::{

@@ -59,13 +59,13 @@ jobs:
         working-directory: crates/moji-kage-editor
         run: |
           trunk build --release --public-url ./ --dist ../../site/public/kage-editor
-          test -f ../../site/public/kage-editor/index.html && test -f ../../site/public/kage-editor/report.html
+          test -f ../../site/public/kage-editor/index.html && test -f ../../site/public/kage-editor/report.html && test -f ../../site/public/kage-editor/gj-showcase.json && test -f ../../site/public/kage-editor/gj-catalog.json
       - name: Restore cached static fit-gap dataset
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: fit-gap-cache
         with:
           path: site/public/fit-gap/data
-          key: fit-gap-data-v1-${{ hashFiles('crates/moji-kage-format/**', 'crates/moji-kage-engine/**', 'crates/moji-kage-eval/**', 'crates/moji-kage-cli/**', 'Cargo.toml', 'Cargo.lock', 'presets/**', 'data/sources.json', 'scripts/build_fit_gap_site.sh') }}
+          key: fit-gap-data-v2-${{ hashFiles('crates/moji-kage-format/**', 'crates/moji-kage-engine/**', 'crates/moji-kage-eval/**', 'crates/moji-kage-cli/**', 'crates/moji-kage-editor/public/gj-catalog.json', 'Cargo.toml', 'Cargo.lock', 'presets/**', 'data/sources.json', 'scripts/build_fit_gap_site.sh') }}
       - name: Build static fit-gap viewer dataset
         if: steps.fit-gap-cache.outputs.cache-hit != 'true'
         run: |
@@ -130,7 +130,7 @@ jobs:
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
               verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
-                jq --exit-status '.total_rows > 60000' &&
+                jq --exit-status '.total_rows > 69000 and .histograms.acgjm_ai.count >= 2500' &&
               verify_page /search '<h1>文字を探す</h1>' &&
               verify_page /search '手書きで探す' &&
               verify_page /search '異体字を見る' &&

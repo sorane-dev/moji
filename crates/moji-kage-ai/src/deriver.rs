@@ -89,49 +89,70 @@ impl<'a> HybridKageDeriver<'a> {
             region_embedder,
             self.style,
         ));
+        let best_wge_hc_iou = all_candidates
+            .iter()
+            .filter(|c| c.quality.status == TriageStatus::HighConfidence)
+            .map(|c| c.quality.iou)
+            .fold(0.0f32, f32::max);
 
         // 2. Structural spatial decomposition + positional `99:...` component composition
-        all_candidates.extend(derive_component_compose(
-            target,
-            self.index,
-            self.store,
-            region_embedder,
-            self.style,
-        ));
+        if best_wge_hc_iou < 0.78 {
+            all_candidates.extend(derive_component_compose(
+                target,
+                self.index,
+                self.store,
+                region_embedder,
+                self.style,
+            ));
+        }
 
         // 3. Medial-axis skeleton tracing + Bezier/ornament fitting (essential for Kana & Kuzushiji)
-        all_candidates.extend(derive_skeleton_trace(target, self.store, self.style));
+        if best_wge_hc_iou < 0.86
+            || target.curve_ratio >= 0.72
+            || crate::skeleton_trace::effective_script_hint(target) != ScriptHint::Kanji
+        {
+            all_candidates.extend(derive_skeleton_trace(target, self.store, self.style));
+        }
 
         // 4. Burn neural autoregressive stroke inference (when checkpoint loaded)
         #[cfg(feature = "burn-ml")]
         if let Some(stroke_net) = self.stroke_net {
-            let raw_neural = stroke_net.decode_kage(&target.features_64, 22);
-            if !raw_neural.entries.is_empty() {
-                let opt_cfg = OptimizeConfig {
-                    style: self.style,
-                    max_rounds: 2,
-                    global_align: true,
-                    optimize_components: false,
-                    optimize_strokes: true,
-                    optimize_ornaments: true,
-                    prune_redundant_strokes: true,
-                };
-                let (opt_g, opt_q) = optimize_kage(target, &raw_neural, self.store, &opt_cfg);
-                let raw_q = evaluate_kage(target, &raw_neural, self.store, self.style);
-                if raw_q.composite_score > opt_q.composite_score {
-                    all_candidates.push(DerivedCandidate {
-                        strategy: DerivationStrategy::NeuralStroke,
-                        kage: raw_neural.to_kage_string(),
-                        source_reference: Some("KageStrokeNet_raw".into()),
-                        quality: raw_q,
-                    });
-                } else {
-                    all_candidates.push(DerivedCandidate {
-                        strategy: DerivationStrategy::NeuralStroke,
-                        kage: opt_g.to_kage_string(),
-                        source_reference: Some("KageStrokeNet+optimize".into()),
-                        quality: opt_q,
-                    });
+            let any_hc = all_candidates
+                .iter()
+                .any(|c| c.quality.status == TriageStatus::HighConfidence);
+            let best_iou_so_far = all_candidates
+                .iter()
+                .map(|c| c.quality.iou)
+                .fold(0.0f32, f32::max);
+            if !any_hc && best_iou_so_far < 0.74 {
+                let raw_neural = stroke_net.decode_kage(&target.features_64, 22);
+                if !raw_neural.entries.is_empty() {
+                    let opt_cfg = OptimizeConfig {
+                        style: self.style,
+                        max_rounds: 2,
+                        global_align: true,
+                        optimize_components: false,
+                        optimize_strokes: true,
+                        optimize_ornaments: true,
+                        prune_redundant_strokes: true,
+                    };
+                    let (opt_g, opt_q) = optimize_kage(target, &raw_neural, self.store, &opt_cfg);
+                    let raw_q = evaluate_kage(target, &raw_neural, self.store, self.style);
+                    if raw_q.composite_score > opt_q.composite_score {
+                        all_candidates.push(DerivedCandidate {
+                            strategy: DerivationStrategy::NeuralStroke,
+                            kage: raw_neural.to_kage_string(),
+                            source_reference: Some("KageStrokeNet_raw".into()),
+                            quality: raw_q,
+                        });
+                    } else {
+                        all_candidates.push(DerivedCandidate {
+                            strategy: DerivationStrategy::NeuralStroke,
+                            kage: opt_g.to_kage_string(),
+                            source_reference: Some("KageStrokeNet+optimize".into()),
+                            quality: opt_q,
+                        });
+                    }
                 }
             }
         }
@@ -166,7 +187,12 @@ impl<'a> HybridKageDeriver<'a> {
                 quality: q,
             });
         } else {
-            for cand in deduped.iter_mut().take(3) {
+            let top_hc = deduped[0].quality.status == TriageStatus::HighConfidence;
+            let top_rank = effective_rank_score(&deduped[0]);
+            for (rank_idx, cand) in deduped.iter_mut().take(3).enumerate() {
+                if rank_idx > 0 && top_hc && effective_rank_score(cand) + 0.035 < top_rank {
+                    continue;
+                }
                 let (parsed, _) = parse_kage_lossy(&cand.kage);
                 let (pol_g, pol_q) = polish_final_mincho_v2(target, &parsed, self.store, self.style);
                 let pol_kage = pol_g.to_kage_string();

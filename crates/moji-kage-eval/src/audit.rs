@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -52,6 +52,10 @@ pub struct AuditSummaryReport {
     pub ipamj_kanji_clean: AuditCohortStats,
     pub acgjm_total: Option<AuditCohortStats>,
     pub acgjm_clean: Option<AuditCohortStats>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acgjm_ai: Option<AuditCohortStats>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acgjm_ai_review: Option<AuditCohortStats>,
     pub nonkanji_fullwidth: AuditCohortStats,
     pub nonkanji_halfwidth: AuditCohortStats,
     pub used_99_stretch: AuditCohortStats,
@@ -165,7 +169,7 @@ fn build_summary_report(rows: &[AuditRow], has_acgjm: bool) -> AuditSummaryRepor
         .filter(|r| r.used_box_transform && is_clean(r))
         .collect();
 
-    let (acgjm_total, acgjm_clean) = if has_acgjm {
+    let (acgjm_total, acgjm_clean, acgjm_ai, acgjm_ai_review) = if has_acgjm {
         let gj_total: Vec<&AuditRow> = rows
             .iter()
             .filter(|r| r.source == SourceSet::Acgjm)
@@ -174,12 +178,22 @@ fn build_summary_report(rows: &[AuditRow], has_acgjm: bool) -> AuditSummaryRepor
             .iter()
             .filter(|r| r.source == SourceSet::Acgjm && r.match_kind == "post_jgj" && is_clean(r))
             .collect();
+        let gj_ai: Vec<&AuditRow> = rows
+            .iter()
+            .filter(|r| r.source == SourceSet::Acgjm && r.match_kind.starts_with("ai_jgj"))
+            .collect();
+        let gj_ai_rev: Vec<&AuditRow> = rows
+            .iter()
+            .filter(|r| r.source == SourceSet::Acgjm && r.match_kind == "ai_jgj_review")
+            .collect();
         (
             Some(compute_cohort_stats(&gj_total)),
             Some(compute_cohort_stats(&gj_clean)),
+            (!gj_ai.is_empty()).then(|| compute_cohort_stats(&gj_ai)),
+            (!gj_ai_rev.is_empty()).then(|| compute_cohort_stats(&gj_ai_rev)),
         )
     } else {
-        (None, None)
+        (None, None, None, None)
     };
 
     let mut data_defect_ids: Vec<String> = rows
@@ -200,6 +214,8 @@ fn build_summary_report(rows: &[AuditRow], has_acgjm: bool) -> AuditSummaryRepor
         ipamj_kanji_clean: compute_cohort_stats(&ipamj_kanji_clean_rows),
         acgjm_total,
         acgjm_clean,
+        acgjm_ai,
+        acgjm_ai_review,
         nonkanji_fullwidth: compute_cohort_stats(&nonkanji_fullwidth_rows),
         nonkanji_halfwidth: compute_cohort_stats(&nonkanji_halfwidth_rows),
         used_99_stretch: compute_cohort_stats(&stretch_rows),
@@ -303,6 +319,7 @@ pub(crate) fn collect_font_targets<S: GlyphStore>(
     store: &S,
     ref_font: &RefFont,
     source: SourceSet,
+    ai_match_kinds: Option<&HashMap<String, String>>,
 ) -> (Vec<AuditTarget>, FontCoverageSummary) {
     let rev_post = ref_font.reverse_post_names();
     let mut by_gid: BTreeMap<u32, GidReachability> = BTreeMap::new();
@@ -404,7 +421,11 @@ pub(crate) fn collect_font_targets<S: GlyphStore>(
                     && rest.chars().all(|c| c.is_ascii_digit())
                     && store.get(&format!("jgj-{rest}")).is_some()
                 {
-                    Some((format!("jgj-{rest}"), "post_jgj"))
+                    let kname = format!("jgj-{rest}");
+                    let kind = ai_match_kinds
+                        .and_then(|m| m.get(&kname).map(String::as_str))
+                        .unwrap_or("post_jgj");
+                    Some((kname, kind))
                 } else if let Some(kname) = reach.base_cps.iter().find_map(|&cp| {
                     let plain = format!("u{:04x}", cp as u32);
                     store.get(&plain).map(|_| plain)
@@ -822,13 +843,25 @@ pub fn run_full_audit<S: GlyphStore + Sync>(
     params: &MinchoParams,
     out_dir: &Path,
 ) -> Result<AuditCoverageReport, EvalError> {
+    run_full_audit_with_ai_kinds(store, ipamj, acgjm, params, out_dir, None)
+}
+
+/// Run a full-coverage audit while tagging AI-overlaid `jgj-*` entries with their AI `match_kind`.
+pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
+    store: &S,
+    ipamj: &RefFont,
+    acgjm: Option<&RefFont>,
+    params: &MinchoParams,
+    out_dir: &Path,
+    ai_match_kinds: Option<&HashMap<String, String>>,
+) -> Result<AuditCoverageReport, EvalError> {
     fs::create_dir_all(out_dir)?;
 
-    let (ipamj_targets, mut ipamj_cov) = collect_font_targets(store, ipamj, SourceSet::Ipamj);
+    let (ipamj_targets, mut ipamj_cov) = collect_font_targets(store, ipamj, SourceSet::Ipamj, None);
     let mut all_targets = ipamj_targets;
 
     let mut acgjm_cov = if let Some(gj) = acgjm {
-        let (gj_targets, cov) = collect_font_targets(store, gj, SourceSet::Acgjm);
+        let (gj_targets, cov) = collect_font_targets(store, gj, SourceSet::Acgjm, ai_match_kinds);
         all_targets.extend(gj_targets);
         Some(cov)
     } else {
@@ -1112,5 +1145,100 @@ pub fn run_full_audit<S: GlyphStore + Sync>(
         selected: &nonkanji_worst,
     })?;
 
+    let acgjm_ai_worst = pick_sorted(
+        &|r| r.source == SourceSet::Acgjm && r.match_kind.starts_with("ai_jgj"),
+        false,
+    );
+    if !acgjm_ai_worst.is_empty() {
+        write_diagnostic_sheet(DiagnosticSheetArgs {
+            store,
+            ipamj,
+            acgjm,
+            opts: &opts,
+            out_dir,
+            filename: "contact_worst_acgjm_ai.png",
+            title: "WORST ACGJM AI-DERIVED (BY IOU)",
+            selected: &acgjm_ai_worst,
+        })?;
+    }
+
     Ok(cov_report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_audit_row(source: SourceSet, match_kind: &str, iou: f64) -> AuditRow {
+        AuditRow {
+            source,
+            gid: 1,
+            ref_name: "gj000001".to_string(),
+            kage_name: "jgj-000001".to_string(),
+            match_kind: match_kind.to_string(),
+            cp_str: "U+100000".to_string(),
+            unicode_block: "PUA".to_string(),
+            is_ivs: false,
+            ref_advance_width: 2048,
+            stroke_count: 10,
+            ref_count: 0,
+            missing_ref_count: 0,
+            truncated_depth: false,
+            used_99_stretch: false,
+            used_99_opt_stretch: false,
+            used_box_transform: false,
+            has_quad: false,
+            has_bend_otsu: false,
+            has_cubic: false,
+            has_vert_sweep: false,
+            has_oob_coords: false,
+            iou,
+            soft_iou: iou,
+            aligned_iou: iou,
+            best_dx_kage: 0.0,
+            best_dy_kage: 0.0,
+            best_scale: 1.0,
+            chamfer_px: 1.0,
+            hausdorff95_px: 2.0,
+            ssim: 0.85,
+            ink_gen: 0.2,
+            ink_ref: 0.2,
+            ink_diff: 0.0,
+            centroid_dx: 0.0,
+            centroid_dy: 0.0,
+            bbox_dw: 0.0,
+            bbox_dh: 0.0,
+            gen_bbox: [10.0, 10.0, 190.0, 190.0],
+            ref_bbox: [10.0, 10.0, 190.0, 190.0],
+            counters_gen_128: 0,
+            counters_ref_128: 0,
+            counters_gen_24: 0,
+            counters_ref_24: 0,
+            counter_preservation: 1.0,
+            gap_cause: GapCause::GoodFit,
+        }
+    }
+
+    #[test]
+    fn build_summary_report_separates_acgjm_clean_and_ai_cohorts() {
+        let rows = vec![
+            sample_audit_row(SourceSet::Acgjm, "post_jgj", 0.90),
+            sample_audit_row(SourceSet::Acgjm, "ai_jgj_high", 0.80),
+            sample_audit_row(SourceSet::Acgjm, "ai_jgj_review", 0.60),
+        ];
+
+        let sum = build_summary_report(&rows, true);
+        let total = sum.acgjm_total.expect("acgjm_total");
+        let clean = sum.acgjm_clean.expect("acgjm_clean");
+        let ai = sum.acgjm_ai.expect("acgjm_ai");
+        let ai_rev = sum.acgjm_ai_review.expect("acgjm_ai_review");
+
+        assert_eq!(total.count, 3);
+        assert_eq!(clean.count, 1);
+        assert!((clean.mean_iou - 0.90).abs() < 1e-6);
+        assert_eq!(ai.count, 2);
+        assert!((ai.mean_iou - 0.70).abs() < 1e-6);
+        assert_eq!(ai_rev.count, 1);
+        assert!((ai_rev.mean_iou - 0.60).abs() < 1e-6);
+    }
 }
