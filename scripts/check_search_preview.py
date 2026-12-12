@@ -6,11 +6,12 @@ import json
 from pathlib import Path
 import sqlite3
 from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 
 QUERIES = Path(__file__).resolve().parents[1] / "db/queries"
+HEADERS = {"User-Agent": "moji-release-verifier/1.0"}
 CASES = [
     ("壹", "unicode", "U+58F9"),
     ("壱", "unicode", "U+58F1"),
@@ -51,7 +52,8 @@ def main():
                 query = {"q": text}
                 if requested:
                     query["version"] = requested
-                with urlopen(base + "/api/v1/search?" + urlencode(query), timeout=10) as response:
+                request = Request(base + "/api/v1/search?" + urlencode(query), headers=HEADERS)
+                with urlopen(request, timeout=10) as response:
                     actual = json.load(response)
                 assert actual == expected, (version, text, actual, expected)
         if args.sitemap:
@@ -60,7 +62,8 @@ def main():
                 "https://moji.sorane.dev/char/" + quote(value, safe="")
                 for _, value in db.execute(sitemap_sql, (active,))
             }
-            with urlopen(base + "/sitemap.xml", timeout=10) as response:
+            request = Request(base + "/sitemap.xml", headers=HEADERS)
+            with urlopen(request, timeout=10) as response:
                 assert response.headers.get_content_type() == "application/xml"
                 sitemap = ElementTree.parse(response)
             locations = [link.text for link in sitemap.findall("{*}url/{*}loc")]
