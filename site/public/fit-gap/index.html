@@ -921,9 +921,29 @@
     pairsPerSheet: 32,
     cols: 4,
     detailShardSize: 256,
+    dataVersion: '',
     observer: null,
   };
   const MAX_CACHED_SHEETS = 96;
+
+  function computeStaticDataVersion(meta) {
+    if (!meta) return '';
+    const bi = meta.build_info || {};
+    const total = Number(meta.total_rows || 0);
+    const sig = [
+      total,
+      bi.preset || '',
+      bi.tile_size || '',
+      bi.dump_note || '',
+      bi.ai_catalog_note || '',
+    ].join('|');
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < sig.length; i++) {
+      hash ^= sig.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return `${total}-${(hash >>> 0).toString(16).padStart(8, '0')}`;
+  }
 
   const el = (id) => document.getElementById(id);
 
@@ -1476,7 +1496,8 @@
     if (staticStore.sheetInFlight.has(sheetIdx)) {
       return staticStore.sheetInFlight.get(sheetIdx);
     }
-    const url = `./data/sheets/s${String(sheetIdx).padStart(4, '0')}.png`;
+    const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
+    const url = `./data/sheets/s${String(sheetIdx).padStart(4, '0')}.png${vq}`;
     const p = new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
@@ -2101,7 +2122,8 @@
     if (staticStore.detailInFlight.has(shardIdx)) {
       return staticStore.detailInFlight.get(shardIdx);
     }
-    const p = fetch(`./data/details/d${String(shardIdx).padStart(3, '0')}.json`)
+    const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
+    const p = fetch(`./data/details/d${String(shardIdx).padStart(3, '0')}.json${vq}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -2475,15 +2497,19 @@
       meta = await res.json();
     } else {
       el('headerSubtitle').textContent = 'データ索引を読み込み中...';
-      const [metaRes, idxRes] = await Promise.all([
-        fetch('./data/meta.json'),
-        fetch('./data/index.tsv'),
-      ]);
-      if (!metaRes.ok || !idxRes.ok) {
+      const metaRes = await fetch('./data/meta.json', { cache: 'no-cache' });
+      if (!metaRes.ok) {
         el('headerSubtitle').textContent = '静的アーカイブデータの読み込みに失敗しました';
         return;
       }
       meta = await metaRes.json();
+      staticStore.dataVersion = computeStaticDataVersion(meta);
+      const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
+      const idxRes = await fetch(`./data/index.tsv${vq}`);
+      if (!idxRes.ok) {
+        el('headerSubtitle').textContent = '静的アーカイブデータの読み込みに失敗しました';
+        return;
+      }
       const idxText = await idxRes.text();
       if (meta.sprite) {
         staticStore.tileSize = meta.sprite.tile_size || 128;

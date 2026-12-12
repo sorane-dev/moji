@@ -30,10 +30,10 @@
   Cache-Control: public, max-age=86400
 
 /fit-gap/data/index.tsv
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=0, must-revalidate
 
 /fit-gap/data/meta.json
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=0, must-revalidate
 
 /handwriting/*
   Cache-Control: public, max-age=0, must-revalidate
