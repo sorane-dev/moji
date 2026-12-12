@@ -1,0 +1,94 @@
+name: CI & Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: cf-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Test Workspace & Build WASM Editor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain (with wasm32 target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace unit & integration tests
+        run: cargo test --workspace --exclude moji-kage-editor
+
+      - name: Check Web KAGE Editor WASM compilation
+        run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown
+
+      - name: Install Trunk & wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
+
+      - name: Build Web KAGE Editor static bundle
+        working-directory: crates/moji-kage-editor
+        run: |
+          trunk build --release --public-url ./
+          test -f dist/index.html && test -f dist/report.html && test -f dist/_headers
+
+      - name: Upload built dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moji-kage-editor-dist
+          path: crates/moji-kage-editor/dist
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare credentials
+        id: cf_check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not configured yet; skipping Cloudflare Pages deploy."
+          fi
+
+      - name: Download built dist artifact
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: moji-kage-editor-dist
+          path: crates/moji-kage-editor/dist
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy crates/moji-kage-editor/dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'moji' }} --branch=${{ github.head_ref || github.ref_name }}

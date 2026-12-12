@@ -121,9 +121,26 @@ cargo build --release -p moji-kage-cli
   --port 8787
 ```
 
-## CI と GitHub Pages デプロイ
+## CI と Cloudflare Pages (`moji.sorane.dev`) デプロイ
 
-[`.github/workflows/ci-pages.yml`](../.github/workflows/ci-pages.yml) により、`main` への PR・push ごとにワークスペース全体の `cargo test` と WASM コンパイル検証を実行し、`main` 反映時は Web 版 KAGE エディター（WASM バンドル）と静的視覚精度レポート（[`crates/moji-kage-editor/public/report.html`](../crates/moji-kage-editor/public/report.html) → `./report.html`）を GitHub Pages へ自動公開します。
+[`wrangler.toml`](../wrangler.toml)、[`crates/moji-kage-editor/public/_headers`](../crates/moji-kage-editor/public/_headers)（`.wasm` MIME とキャッシュ制御）、[`scripts/build-cloudflare-pages.sh`](../scripts/build-cloudflare-pages.sh)、および [`.github/workflows/ci-cloudflare-pages.yml`](../.github/workflows/ci-cloudflare-pages.yml) により、`moji.sorane.dev` 向けの Cloudflare Pages デプロイを構成しています。
 
-- GitHub Pages 上ではサーバー API 無しの **スタンドアロン WASM モード** で起動し、ローカル画像・TTF/OTF フォント読込、自由作字、`WASM スナップ`、SVG 書き出し・KAGE コピーがブラウザ完結で動作します（未定義 GJ サーバーキューを使う場合はローカルで `moji-kage serve` を起動してください）。
-- リポジトリ設定 `Settings → Pages → Build and deployment → Source: GitHub Actions` を有効化するとデプロイが有効になります。
+### 方法 A（推奨）: GitHub Actions 経由の Direct Upload デプロイ
+
+1. リポジトリの **Settings → Secrets and variables → Actions** に以下を設定します。
+   - Secrets:
+     - `CLOUDFLARE_API_TOKEN`（**Cloudflare Pages: Edit** 権限付きの API トークン）
+     - `CLOUDFLARE_ACCOUNT_ID`（Cloudflare アカウント ID）
+   - Variable（任意・プロジェクト名を変える場合）:
+     - `CLOUDFLARE_PAGES_PROJECT`（未設定時の既定値は `moji`）
+2. PR 作成時はワークスペース全テスト・WASM 検証後に Cloudflare Pages の Preview URL へデプロイされ、`main` マージ時は本番ブランチへ公開されます（シークレット未設定の間はデプロイステップのみ安全にスキップされ、CI 自体は緑のまま通ります）。
+3. Cloudflare Dashboard の対象 Pages プロジェクト **Custom domains** に `moji.sorane.dev` を紐付けます（既存の `moji.sorane.dev` コンテンツ・`gjs` ルートと併用する場合は事前に Preview URL やサブパス構成を確認したうえで切り替えてください）。
+
+### 方法 B: Cloudflare Pages Git 連携による直接ビルド
+
+- **Build command**: `bash scripts/build-cloudflare-pages.sh`
+- **Build output directory**: `crates/moji-kage-editor/dist`
+
+### スタンドアロン WASM モードとローカルサーバー併用
+
+Cloudflare Pages 上の静的配信時はサーバー API 無しの **スタンドアロン WASM モード** で起動し、ローカル画像・TTF/OTF フォント読込、自由作字、`WASM スナップ`、SVG 書き出し・KAGE コピーおよび静的精度レポート（`./report.html`）がブラウザ完結で動作します。未定義 GJ キューやサーバー側 `Burn` AI 導出を使う場合はローカルで `moji-kage serve` を起動してください。
