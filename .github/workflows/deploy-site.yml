@@ -19,6 +19,7 @@ on:
       - 'presets/**'
       - 'scripts/build_fit_gap_site.sh'
       - 'scripts/build_handwriting_site.sh'
+      - 'scripts/package_handwriting_fonts.py'
       - 'scripts/fetch_sources.py'
       - 'data/sources.json'
       - 'Cargo.toml'
