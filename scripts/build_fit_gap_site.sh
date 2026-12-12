@@ -95,7 +95,9 @@ else
     DUMP_NOTE="glyphwiki-pinned:$TAR_SHA"
   elif [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
     echo "==> Pinned GlyphWiki hash moved; downloading current rolling snapshot (--allow-rolling-glyphwiki)"
-    curl --fail --location --retry 3 --max-time 180 -o "$DUMP_TAR.tmp" "https://glyphwiki.org/dump.tar.gz"
+    curl --fail --location --retry 3 --max-time 180 \
+      --user-agent "moji (+https://github.com/sorane-dev/moji)" \
+      -o "$DUMP_TAR.tmp" "https://glyphwiki.org/dump.tar.gz"
     mv "$DUMP_TAR.tmp" "$DUMP_TAR"
     tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
     TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"

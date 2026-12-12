@@ -21,7 +21,9 @@ if [[ ! -f "$archive" ]]; then
     if [[ "$rolling" != "--allow-rolling-glyphwiki" ]]; then
       exit 1
     fi
+    mkdir -p "$(dirname "$archive")"
     curl --fail --location --retry 3 --max-time 180 \
+      --user-agent "moji (+https://github.com/sorane-dev/moji)" \
       https://glyphwiki.org/dump.tar.gz -o "$archive.tmp"
     mv "$archive.tmp" "$archive"
   fi
