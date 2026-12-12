@@ -6,7 +6,7 @@
 
 取り込みの仕事は、その資料の指定版に何が載っているかを記録することです。元ファイルのハッシュと、表・行・セルや JSON のキーなどの位置を保持します。一つの行に複数の対応があれば個別の記載に分け、どの記載も元行に戻れるようにします。方向、資料独自の区分、注記、互換コード、候補なし、空欄などは、資料でどう表されたかを保持します。読み取れない項目は原資料上の位置と理由を残し、再取り込みできるようにします。
 
-データモデルの最小単位は次のとおりです。テーブル名と型は実装時に決めます。
+データモデルの最小単位は次のとおりです。最初の SQL と実データを使った確認方法は、この文書の「最小スキーマ」に示します。
 
 | 記録 | 参照と値 |
 | --- | --- |
@@ -73,3 +73,58 @@ Unicode 18.0 の Unihan では、`MJ000583` は `U+36A2 U+E0100` に対応し、
 5. 一般利用者が提案を作り、差し戻しの理由を確認して修正版を出せる。公開検索への反映は権限を持つ利用者が承認した版に限る。組織向け試行では、同じローカルコードを持つ二組織の検索・添付・書き出しが混ざらず、共有を承認した項目だけが公開提案に含まれる。
 
 移行時には v2n の注釈を旧 gjs の記載・判断として取り込みます。そこで引用された一次資料は、取得した版と原典箇所を確認したうえで、それぞれの資料の記載として追加します。gjs の派生 DB や手動修正済みファイルは既存結果との比較に使い、元資料への取り込みと判断の適用は新しい工程で再現します。
+
+## 最小スキーマ
+
+最初のマイグレーションは、出典一件について提案・レビューし、公開版の検索結果から原資料へ戻れる範囲を扱います。永続データは外部キー付きの SQLite テーブルで、公開検索の入り口は `published_relations` ビューです。 [SQL マイグレーション](../db/migrations/0001_character_register.sql)
+
+| 責務 | スキーマと制約 |
+| --- | --- |
+| 識別子 | `namespaces` と `identifiers`。識別子は名前空間と値の組で一意です。Unicode 符号列は `U+36A2` と `U+36A2 U+E0100` を別々に持ちます。MJ/GJ 図形名にも固有の名前空間があります。暫定符号には集合と版を、組織内の外字コードには組織・集合・版を付けます。数値 ID は DB 内の参照に使い、書き出しは名前空間と値で識別します。 |
+| 原資料と記載 | `source_snapshots` は資料・版・配布ファイル・SHA-256 を保持します。`source_records` は原本に戻る位置と抽出した原文を持ち、その一行や一箇所から `source_claims` を複数作れます。記載上の述語・値・注記、取り込み器の版、解釈した関係種別・識別子を記録します。解決待ちの識別子も原文とともに保存できます。 |
+| 提案・レビュー | `proposals` に提案者、`proposal_revisions` に対象の記載一件または用途を指定した字の組、`reviews` に対象となる提案版と採否を記録します。`review_evidence` は判断を支える原資料の位置をつなぎます。レビューの保存時に提案版が古ければトリガーで拒否します。承認と根拠の保存は同じトランザクションで行います。 |
+| 公開と検索 | `publications` に適用規則の版、`publication_inputs` に資料と取り込み器の版、`publication_claims` に記載ごとの採否、`publication_pair_reviews` に字の組へ適用する承認を記録します。採用した記載が `published_relations` に出ます。元資料または識別子が公開対象外の場合、ビューから除外されます。 |
+
+公開版の生成では、入力の指定と記載ごとの採否を一つのトランザクションで追加します。公開した版の入力・判断や、それらが参照するレコードは追記方式で管理します。原資料の新版、取り込み器の修正、提案の修正、公開結果は別の版で記録します。行番号が同じでも、記載の値や条件が変われば再レビューします。試作では、v2n の旧注釈を要レビューとし、公式資料の確認対象プロパティを採録する小さな規則で検証します。旧注釈が一度公開された状態を試験内で作り、訂正後の版からだけその関係が外れることを確認します。
+
+`published_relations` の一行は、出典がある採用済みの記載一件です。同じ旧字体・新字体の組に常用漢字表と Unihan があれば二行になるので、表示側で対応を一組にまとめても根拠を両方参照できます。基底文字と IVS を名称や Unicode 正規化で自動的にまとめることは避けます。縮退と異体字クラスタの判定も用途ごとに行います。
+
+比較対象の gjs 完全版 `dict20261129d/full` でも `壹` と `壱` は同じクラスタにあり、`一` は別のクラスタにあります。試作では、この判断と両立する資料別の記載と採否をたどれます。 [gjs 完全版の出典](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
+
+### 手元で再現する
+
+`originals` は [原本取得の手順](sources.md) で用意したディレクトリです。旧注釈は所定のコミットから読むため、参照先の gjs クローンにそのコミットが必要です。コマンドは一件の出典訂正、IVS 別の縮退、GJ の暫定符号、版の再取り込みを確認してから、指定された新規ファイルへ SQLite DB を書き出します。`--database` を省くとメモリ上だけで検証します。
+
+```sh
+schema_workdir=$(mktemp -d)
+python3 -B scripts/check_character_register.py "$originals" \
+  --gjs ../gjs --database "$schema_workdir/register.sqlite"
+sqlite3 -header -column "$schema_workdir/register.sqlite" <<'SQL'
+SELECT kind, object_value, source_key, locator
+FROM published_relations
+WHERE publication_key = 'after-review' AND subject_namespace = 'unicode'
+  AND subject_value = 'U+58F9'
+ORDER BY kind, object_value, source_key;
+SQL
+```
+
+`--sql-out` で検証用の行も書き出せます。ローカル D1 では空の DB に同じマイグレーションを適用し、その SQL を読み込んで比較できます。書き出した検証 DB と SQL は旧 gjs の注釈を含むローカルの試験データです。承認権限、全件の取り込み、本番の公開版切替は後続の実装で扱います。 [ローカル D1](https://developers.cloudflare.com/d1/best-practices/local-development/)
+
+## 異体字クラスタの判断とプレビュー
+
+記載一件を除外しても、同じ組を支持する採用済みの記載があればクラスタ上の関係は残ります。字の組に対して「クラスタでは別字」と判断した場合、その組を直接つなぐ辺をクラスタ計算から外します。出典の記載と検索結果は、記載ごとの公開判断に従います。字の組は方向を区別せず、用途ごとに承認一件を版に固定します。撤回も新しい版に記録できます。
+
+Rust の `cluster-preview` は候補版の DB を読み取り、`variants-1` の規則でクラスタを生成します。最初の規則で辺になるのは、採用済みの同一視と日本語の新旧字体のうち、両端が単一符号の Unicode 文字であるものです。意味上の異体、縮退、IVS の登録は用途別の関係として保持します。別字とした二字を直接結ぶ辺を外した後に迂回経路が残れば、最短経路の各辺を支える記載 ID と、該当する別字判断のレビュー ID を表示して終了コード `2` を返します。その場合、クラスタ CSV の出力は空です。試作の代表字は最小符号とし、代表字の選択規則は別途検証します。
+
+```sh
+cargo build --locked -p moji-clusters --features sqlite --bin cluster-preview
+cluster_workdir=$(mktemp -d)
+python3 -B scripts/check_character_register.py "$originals" \
+  --gjs ../gjs --database "$cluster_workdir/register.sqlite" \
+  --cluster-preview target/debug/cluster-preview
+target/debug/cluster-preview "$cluster_workdir/register.sqlite" unihan-japanese-new
+```
+
+合成例では、二資料が甲と乙を支持するうち一件を却下しても、残る一件で甲と乙がつながります。甲と丙を別字とすると直結は外れますが、甲・乙・丙の迂回経路が報告されます。乙と丙を結ぶ記載を見直して除外すると、甲と乙の組と丙に分かれます。その別字判断を撤回した版では、三字が再びまとまります。
+
+一次資料の比較では、Unihan 18.0 の `kJapaneseNewVariant` 364件を原本から取り込みました。対象726字に絞ると、生成した362クラスタの所属は gjs 完全版 `dict20261129d/full` と一致しました。照合するのは対象字の所属で、代表字と対象外の字を含む全クラスタの比較は後続です。 [Unihan 18.0](https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip) · [gjs 完全版の出典](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)

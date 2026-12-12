@@ -8,6 +8,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [設計方針](docs/design.md)
 - [原資料・編集判断・検索のデータ設計](docs/data-model.md)
 - [データソースと原本からの再現](docs/sources.md)
+- [版付き検索プレビューの起動と検証](docs/search-preview.md)
 - [最初の成果と実装ロードマップ](docs/roadmap.md)
 - [Rust 版 KAGE Engine と基準フォント適合ループ](docs/kage-engine.md)
 - [手書き検索エンジンの使い方と評価](docs/handwriting.md)
