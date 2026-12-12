@@ -8,6 +8,7 @@ OUT_DIR="$REPO_ROOT/site/public/fit-gap"
 ORIGINALS="/tmp/moji-originals"
 AUDIT_DIR="/tmp/moji-eval/full-scan-r2"
 PARAMS="$REPO_ROOT/presets/mincho-v4.json"
+AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 TILE_SIZE=128
 ALLOW_ROLLING_GLYPHWIKI=false
 DATA_ONLY=false
@@ -24,6 +25,8 @@ Options:
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --audit-dir <DIR>            Audit output directory containing/storing results.tsv (default: /tmp/moji-eval/full-scan-r2)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v4.json)
+  --ai-catalog <PATH>          Overlay AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
+  --no-ai-catalog              Disable AI-derived GJ catalog overlay
   --tile-size <N>              Tile pixel size 24..256 (default: 128)
   --allow-rolling-glyphwiki    Fetch latest https://glyphwiki.org/dump.tar.gz if pinned SHA-256 differs
   --data-only                  Export only data/ subdirectory without overwriting index.html
@@ -42,6 +45,10 @@ while [[ $# -gt 0 ]]; do
       AUDIT_DIR="$2"; shift 2 ;;
     --params)
       PARAMS="$2"; shift 2 ;;
+    --ai-catalog)
+      AI_CATALOG="$2"; shift 2 ;;
+    --no-ai-catalog)
+      AI_CATALOG=""; shift ;;
     --tile-size)
       TILE_SIZE="$2"; shift 2 ;;
     --allow-rolling-glyphwiki)
@@ -113,13 +120,19 @@ fi
 IPAMJ_ZIP="$ORIGINALS/ipamj-reference-font/ipamjm00601.zip"
 ACGJM_ZIP="$ORIGINALS/gj-reference-font/acgjm-20260818.zip"
 
+AI_CATALOG_ARGS=()
+if [[ -n "$AI_CATALOG" && -f "$AI_CATALOG" ]]; then
+  AI_CATALOG_ARGS=(--ai-catalog "$AI_CATALOG")
+fi
+
 if [[ ! -f "$AUDIT_DIR/results.tsv" || ! -f "$AUDIT_DIR/summary.json" ]]; then
-  echo "==> Running full 67,498-glyph audit into $AUDIT_DIR"
+  echo "==> Running full glyph audit into $AUDIT_DIR"
   mkdir -p "$AUDIT_DIR"
   "$BIN" audit-all \
     --dump "$DUMP_TXT" \
     --ipamj "$IPAMJ_ZIP" \
     --acgjm "$ACGJM_ZIP" \
+    "${AI_CATALOG_ARGS[@]}" \
     --params "$PARAMS" \
     --out-dir "$AUDIT_DIR"
 else
@@ -132,6 +145,7 @@ CMD=(
   --dump "$DUMP_TXT"
   --ipamj "$IPAMJ_ZIP"
   --acgjm "$ACGJM_ZIP"
+  "${AI_CATALOG_ARGS[@]}"
   --params "$PARAMS"
   --out "$OUT_DIR"
   --tile-size "$TILE_SIZE"
