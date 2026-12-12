@@ -4,12 +4,28 @@ use kurbo::{CubicBez, ParamCurve, Point as KPoint, QuadBez};
 use moji_glyph_io::{connected_components, GlyphFeatures, ScriptHint, TargetGlyph};
 use moji_kage::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
-pub fn trace_target_to_kage(target: &TargetGlyph) -> KageGlyph {
+pub fn effective_script_hint(target: &TargetGlyph) -> ScriptHint {
+    if target.script_hint == ScriptHint::Kana
+        || (target.script_hint != ScriptHint::Kuzushiji
+            && target.curve_ratio >= 0.89
+            && target.features_64.ink_ratio <= 0.21)
+    {
+        ScriptHint::Kana
+    } else {
+        target.script_hint
+    }
+}
+
+pub fn trace_target_with_hint(target: &TargetGlyph, hint: ScriptHint) -> KageGlyph {
     let f = &target.features_128;
-    let strokes = extract_strokes_from_features(f, target.script_hint, 4);
+    let strokes = extract_strokes_from_features(f, hint, 4);
     KageGlyph {
         entries: strokes.into_iter().map(KageEntry::Stroke).collect(),
     }
+}
+
+pub fn trace_target_to_kage(target: &TargetGlyph) -> KageGlyph {
+    trace_target_with_hint(target, target.script_hint)
 }
 
 pub fn extract_strokes_from_mask(

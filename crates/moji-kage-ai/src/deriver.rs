@@ -160,8 +160,8 @@ impl<'a> HybridKageDeriver<'a> {
 
 fn effective_rank_score(c: &DerivedCandidate) -> f32 {
     let mdl_bonus = match c.strategy {
-        DerivationStrategy::ComponentCompose if c.quality.component_count > 0 => 0.025,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.020,
+        DerivationStrategy::ComponentCompose if c.quality.component_count > 0 => 0.020,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.015,
         DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.005,
         _ => 0.0,
     };

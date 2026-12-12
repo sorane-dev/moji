@@ -60,35 +60,37 @@ flowchart TD
 
 ### Burn `0.22.1` ニューラルモデルとハードウェアバックエンド
 
-- **`GlyphEncoderNet`**（学習済み重み例 `encoder.bpk` 572 KB）: 64x64 2値マスクから 64 次元の視覚埋め込みベクトルを出力し、近似部品・近似グリフ検索に利用します。
-- **`KageStrokeNet`**（学習済み重み例 `stroke.bpk` 2.6 MB）: グリフ画像表現と候補画特徴を入力に、筆画パラメータ補正量を予測します。
+- **`GlyphEncoderNet`**（学習済み重み例 `encoder.bpk` 約 572 KB）: 64x64 2値マスクから 128 次元の視覚埋め込みベクトルを出力し、近似部品・近似グリフ検索に利用します（索引 `.mki` へは `int8` 量子化して格納）。
+- **`KageStrokeNet`**（学習済み重み例 `stroke.bpk` 約 2.5 MB）: グリフ画像表現と候補画特徴を入力に、筆画パラメータ補正量を予測します。
 - **バックエンド選択**: 標準では `burn` の `flex`（Pure Rust CPU + SIMD）で動作し、外部 C++/Python 依存を持ちません。GPU を使う場合は `crates/moji-kage-ai` の Feature Flag（`wgpu` / `cuda` / `metal`）を有効化してビルドできます。
 
 ### 実測ベンチマーク
 
 以下は本リポジトリで実際にコマンドを実行して得た計測結果です（モデル重み・索引 `.mki`・ベンチマーク JSON・作業 JSONL はリポジトリ外の `.cache/moji-work/` に出力し、Git には含めていません）。
 
-1. **Burn 学習（`--device flex --epochs 3 --batch-size 8 --max-samples 160`）**
-   - `GlyphEncoderNet` epoch loss: `[1.8750341, 1.3139106, 0.85838]`
-   - `KageStrokeNet` epoch loss: `[6.039825, 5.166683, 4.6197796]`
+1. **Burn 再学習（Phase 2: `--device flex --epochs 6 --batch-size 16` + Cosine LR + 層別/マルチスクリプト均等抽出）**
+   - `GlyphEncoderNet`（1,200 層別サンプル / epoch loss）: `[1.5869169, 0.7561971, 0.51800287, 0.35275868, 0.31195828, 0.28658864]`
+   - `KageStrokeNet`（614 マルチスクリプトサンプル / epoch loss）: `[5.031079, 4.386783, 4.187099, 4.0205035, 3.9062734, 3.8238573]`
+   - `index-glyphwiki --encoder-model encoder.bpk`: `39,972` 件に対し 128 次元量子化ニューラル埋め込み (`neural_emb_i8`) を付与（索引約 `28 MB`）。
 
-2. **Phase 1 精度改善ループ Before (v0) → After (Phase 1) ベンチマーク比較 (`moji-kage-ai bench --compare`)**
-   - 索引の Ext-F/Ext-G 部首・仮名誤認修正（4万件再索引）、`skeleton_trace` の T 字交差分割・SDF ギャップ検証、`optimizer` Phase C の累積ドリフト制限付き冗長画剪定、`fill_residual_holes` による欠損補完、および構造スコア付きランキング・`HighConfidence` 厳格化（`<= 45画 && 微小画 <= 4`）を導入。
+2. **精度改善ループ `Before (v0) → Phase 1 → Phase 2` ベンチマーク比較 (`moji-kage-ai bench --compare`)**
+   - **Phase 1**: 索引 Ext-F/Ext-G 部首・仮名誤認修正、`skeleton_trace` T 字交差分割・SDF ギャップ検証、`optimizer` Phase C 累積ドリフト制限付き剪定、`fill_residual_holes` 導入。
+   - **Phase 2**: 量子化埋め込み付き単調和集合検索（`cos64` 上位 48 件 ∪ `neural_emb_i8` 上位 32 件）、再帰別名展開と `local_iou >= 0.72 && outside <= 0.18` 局所部品一致判定、`Case A/B` 最悪部品分割および事前整列付き部品温存サージェリー（`+compswap` / `+partsurg`）、崩し字 PUA 向けデュアルスクリプト骨格トレース（`Kanji` 主系 + `Kana` 副系）を導入。
 
-| コホート | 件数 (v0→v1) | Mean IoU (v0→v1) | Chamfer (v0→v1) | 画数中央値 (v0→v1) | 微小画平均 `<9` (v0→v1) | `HighConfidence` |
+| コホート | 件数 (v0→P1→P2) | Mean IoU (v0→P1→P2) | Chamfer (v0→P1→P2) | 画数中央値 (v0→P1→P2) | 微小画 `<9` (v0→P1→P2) | 部品再利用 `99:` (v0→P1→P2) | `HighConfidence` (v0→P1→P2) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `gj_early_15` | `15 → 15 → 15` | `0.762 → 0.788 → 0.798` (`+0.010` vs P1) | `0.44 → 0.28 → 0.24` | `51 → 22 → 21` | `27.7 → 0.4 → 0.5` | `0.0% → 0.0% → 0.0%` | `4/15 → 9/15 → 9/15` |
+| `gj_kanji_15` | `15 → 15 → 15` | `0.820 → 0.818 → 0.818` (`+0.000` vs P1) | `0.23 → 0.23 → 0.24` | `98 → 27 → 28` | `57.7 → 0.3 → 0.2` | `0.0% → 0.0% → 33.3%` | `9/15 → 9/15 → 11/15` |
+| `gj_complex_15` | `15 → 15 → 15` | `0.819 → 0.863 → 0.849` (`-0.014` vs P1) | `0.30 → 0.18 → 0.21` | `58 → 27 → 27` | `27.8 → 0.8 → 0.6` | `0.0% → 0.0% → 100.0%` | `10/15 → 11/15 → 10/15` |
+| `heldout_multi` | `16 → 13 → 13` | `0.925 → 0.940 → 0.940` (`+0.000` vs P1) | `0.09 → 0.06 → 0.06` | `15 → 13 → 10` | `2.4 → 0.2 → 0.4` | `25.0% → 23.1% → 61.5%` | `13/16 → 12/13 → 12/13` |
+
+3. **実データ導出サマリー（Phase 2 適用後）**
+
+| 評価セット | 件数 | Mean IoU | Mean Chamfer (KAGE単位) | 画数中央値 | 部品 (`99:`) 採用 | トリアージ内訳 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `gj_early_15` | `15 → 15` | `0.762 → 0.788` (`+0.026`) | `0.44 → 0.28` | `51 → 22` | `27.7 → 0.4` | `4/15 → 9/15` |
-| `gj_kanji_15` | `15 → 15` | `0.820 → 0.818` (`-0.002`) | `0.23 → 0.23` | `98 → 27` | `57.7 → 0.3` | `9/15 → 9/15` |
-| `gj_complex_15` | `15 → 15` | `0.819 → 0.863` (`+0.044`) | `0.30 → 0.18` | `58 → 27` | `27.8 → 0.8` | `10/15 → 11/15` |
-| `heldout_multi` | `16 → 13` | `0.925 → 0.940` (`+0.015`) | `0.09 → 0.06` | `15 → 13` | `2.4 → 0.2` | `13/16 → 12/13` |
-
-3. **実データ導出サマリー（Phase 1 適用後）**
-
-| 評価セット | 件数 | Mean IoU | Mean Chamfer (KAGE単位) | 画数中央値 | トリアージ内訳 |
-| --- | --- | --- | --- | --- | --- |
-| 未定義 GJ 先頭バッチ (`GJ000557`..`GJ000596`) | `30` | `0.803650` | `0.249114` | `18` | `high_confidence=22`, `needs_review=8`, `abstain=0` |
-| 未定義 GJ 漢字バッチ (`--offset 800 --limit 15`, `GJ006438`..`GJ006457`) | `15` | `0.818132` | `0.234004` | `27` | `high_confidence=9`, `needs_review=6`, `abstain=0` |
-| 崩し字画像 (`sample-kuzushiji.png --script kuzushiji`) | `1` | `0.927812` | `0.063077` | `25` | `high_confidence=1` (`WholeGlyphEdit` / `u1b0f6+surgery+fill`) |
+| 未定義 GJ 先頭バッチ (`GJ000557`..`GJ000596`) | `30` | `0.807376` | `0.234158` | `18` | `0` 件 (`0.0%`) | `high_confidence=21`, `needs_review=9`, `abstain=0` |
+| 未定義 GJ 漢字バッチ (`--offset 800 --limit 15`, `GJ006438`..`GJ006457`) | `15` | `0.818474` | `0.241105` | `28` | `5` 件 (`33.3%`) | `high_confidence=11`, `needs_review=4`, `abstain=0` |
+| 崩し字画像 (`sample-kuzushiji.png --script kuzushiji`) | `1` | `0.927812` | `0.063077` | `25` | `0` 件 (`0.0%`) | `high_confidence=1` (`WholeGlyphEdit` / `u1b0f6+surgery+fill`) |
 
 ## Pure Rust Web 版 KAGE エディター (`moji-kage-editor`)
 
@@ -108,14 +110,15 @@ python3 scripts/extract_gj_codes.py --originals ~/.cache/moji-originals --out ~/
 # 2. CLI のリリースビルド（GPU 利用時は crates/moji-kage-ai の feature を有効化）
 cargo build --release -p moji-kage-ai-cli
 
-# 3. 未定義 GJ の監査・索引化・学習・導出・定量的ベンチマーク比較
+# 3. 未定義 GJ の監査・学習・量子化埋め込み付き索引化・導出・定量的ベンチマーク比較
 ./target/release/moji-kage-ai audit-gj --originals ~/.cache/moji-originals --out-dir ~/.cache/moji-work
-./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out ~/.cache/moji-work/glyphwiki.mki --max-entries 40000
-./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model encoder --out ~/.cache/moji-work/encoder.bpk --epochs 3 --batch-size 8 --max-samples 160 --device flex
-./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model stroke --out ~/.cache/moji-work/stroke.bpk --epochs 3 --batch-size 8 --max-samples 160 --device flex
+./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model encoder --out ~/.cache/moji-work/encoder.bpk --epochs 6 --batch-size 16 --max-samples 1200 --device flex
+./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model stroke --out ~/.cache/moji-work/stroke.bpk --epochs 6 --batch-size 16 --max-samples 614 --device flex
+./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 40000
 ./target/release/moji-kage-ai derive --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --offset 0 --limit 30 --out ~/.cache/moji-work/gj-drafts.jsonl --html ~/.cache/moji-work/report.html
+./target/release/moji-kage-ai render --kage "99:0:0:0:0:200:200:u4e00" --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --style mincho --size 80 --out /tmp/preview.svg
 ./target/release/moji-kage-ai eval --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --index ~/.cache/moji-work/glyphwiki.mki --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --samples 24
-./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-phase1.json --compare ~/.cache/moji-work/bench-v0.json
+./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-phase2.json --compare ~/.cache/moji-work/bench-phase1.json
 
 # 4. Web エディターの WASM ビルドとサーバー起動
 (cd crates/moji-kage-editor && trunk build --release --public-url ./ --dist ../../site/public/kage-editor)

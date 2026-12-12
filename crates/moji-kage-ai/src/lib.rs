@@ -17,8 +17,14 @@ pub use eval::{
     evaluate_rendered_128_detailed, QualityReport, TriageStatus,
 };
 #[cfg(feature = "native")]
-pub use index::{classify_glyphwiki_name, compute_descriptor_64, GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit};
+pub use index::{
+    classify_glyphwiki_name, compute_descriptor_64, quantize_unit_emb, GlyphCategory, GlyphIndex,
+    IndexEntry, IndexSearchHit,
+};
 pub use optimizer::{optimize_kage, OptimizeConfig};
-pub use skeleton_trace::{extract_strokes_from_features, extract_strokes_from_mask, trace_target_to_kage};
+pub use skeleton_trace::{
+    effective_script_hint, extract_strokes_from_features, extract_strokes_from_mask,
+    trace_target_to_kage, trace_target_with_hint,
+};
 #[cfg(feature = "native")]
 pub use strategies::{DerivationStrategy, DerivedCandidate};
