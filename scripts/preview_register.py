@@ -62,8 +62,8 @@ def build(path, originals, binary, version, legacy=None):
         candidate = Path(staging) / "register.sqlite"
         candidate.touch()
         with closing(connect(candidate)) as db:
-            db.executescript(MIGRATION.read_text())
-            db.executescript((MIGRATION.parent / "0002_search_preview.sql").read_text())
+            for migration in sorted(MIGRATION.parent.glob("*.sql")):
+                db.executescript(migration.read_text())
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 db.executemany("INSERT INTO namespaces VALUES (?, ?, ?, ?, ?, ?)", [
