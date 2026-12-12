@@ -19,6 +19,10 @@ use moji_kage_format::{
 use moji_kage_ai::{compute_diff_rgba, evaluate_kage, QualityReport};
 use serde::{Deserialize, Serialize};
 
+use crate::handoff::{
+    format_metrics_summary, sanitize_return_url, ImportedGlyphContext, UrlImportPayload,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolMode {
     Select,
@@ -147,6 +151,7 @@ pub struct EditorState {
     pub gj_filter: RwSignal<String>,
     pub gj_status_filter: RwSignal<String>,
     pub active_gj: RwSignal<Option<MissingQueueItem>>,
+    pub imported_glyph: RwSignal<Option<ImportedGlyphContext>>,
     pub ai_candidates: RwSignal<Vec<CandidateView>>,
     pub static_mode: RwSignal<bool>,
     pub static_showcase: RwSignal<HashMap<String, crate::api::StaticShowcaseItem>>,
@@ -228,6 +233,7 @@ impl EditorState {
             gj_filter: RwSignal::new(String::new()),
             gj_status_filter: RwSignal::new("all".to_string()),
             active_gj: RwSignal::new(None),
+            imported_glyph: RwSignal::new(None),
             ai_candidates: RwSignal::new(Vec::new()),
             static_mode: RwSignal::new(false),
             static_showcase: RwSignal::new(HashMap::new()),
@@ -305,6 +311,72 @@ impl EditorState {
                 store.insert(k, v);
             }
         });
+    }
+
+    pub fn merge_dependencies_if_missing(&self, deps: HashMap<String, String>) {
+        if deps.is_empty() {
+            return;
+        }
+        self.component_store.update(|store| {
+            for (k, v) in deps {
+                if store.get(&k).is_none() {
+                    store.insert(k, v);
+                }
+            }
+        });
+    }
+
+    pub fn apply_url_import(&self, payload: UrlImportPayload, ref_png_data_url: Option<String>) {
+        self.active_gj.set(None);
+        self.ai_candidates.set(Vec::new());
+        let dep_count = payload.deps.len();
+        self.merge_dependencies(payload.deps);
+
+        let origin = web_sys::window().and_then(|w| w.location().origin().ok());
+        let return_url = payload
+            .return_url
+            .as_deref()
+            .and_then(|raw| sanitize_return_url(raw, origin.as_deref()));
+        let metrics_summary = format_metrics_summary(payload.metrics.as_ref());
+        let id = payload.id.clone();
+        let cp_disp = payload.cp.clone().unwrap_or_default();
+
+        self.imported_glyph.set(Some(ImportedGlyphContext {
+            id: payload.id,
+            ref_name: payload.ref_name,
+            cp: payload.cp,
+            font_source: payload.font_source,
+            gid: payload.gid,
+            return_url,
+            metrics_summary: metrics_summary.clone(),
+        }));
+        self.font_style.set(FontStyle::Mincho);
+        self.set_kage_with_history(payload.kage);
+        self.selected_entry.set(Some(0));
+
+        let has_ref = if let Some(ref data_url) = ref_png_data_url {
+            self.set_reference_from_png_data_url(&id, data_url, ScriptHint::Kanji);
+            self.view_mode.set(ViewMode::Overlay);
+            true
+        } else {
+            false
+        };
+
+        let mut parts = vec![format!("フィットギャップから `{id}`")];
+        if !cp_disp.is_empty() {
+            parts.push(format!("({cp_disp})"));
+        }
+        parts.push("を読込".to_string());
+        if dep_count > 0 {
+            parts.push(format!("· 依存部品 {dep_count}件"));
+        }
+        if let Some(m) = metrics_summary {
+            parts.push(format!("· {m}"));
+        }
+        if has_ref {
+            parts.push("· 基準字形重ね合わせ表示".to_string());
+        }
+        self.status_msg.set(parts.join(" "));
     }
 
     pub fn set_reference_from_ink128(
@@ -495,6 +567,7 @@ impl EditorState {
             draft_kage: Some(effective_kage.clone()),
         };
 
+        self.imported_glyph.set(None);
         self.active_gj.set(Some(queue_item));
         self.selected_script_hint.set(item.script_hint);
         self.set_reference_from_png_data_url(

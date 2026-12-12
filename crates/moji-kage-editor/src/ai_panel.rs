@@ -270,10 +270,12 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
             to_svg(&rendered, 400)
         };
-        let fname = state
-            .active_gj
-            .get_untracked()
+        let active_gj = state.active_gj.get_untracked();
+        let imported = state.imported_glyph.get_untracked();
+        let fname = active_gj
+            .as_ref()
             .map(|g| format!("{}.svg", g.figure_name))
+            .or_else(|| imported.as_ref().map(|g| format!("{}.svg", g.id)))
             .unwrap_or_else(|| "kage-glyph.svg".to_string());
         trigger_file_download(&fname, "image/svg+xml;charset=utf-8", &svg);
     };
@@ -282,14 +284,19 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let kage = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
         let active_gj = state.active_gj.get_untracked();
+        let imported = state.imported_glyph.get_untracked();
         let name = active_gj
             .as_ref()
             .map(|g| g.figure_name.clone())
+            .or_else(|| imported.as_ref().map(|g| g.id.clone()))
             .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
             .unwrap_or_else(|| "kage-glyph".to_string());
-        let cp = active_gj
+        let cp_str = active_gj
             .as_ref()
-            .and_then(|g| crate::engine_bridge::parse_codepoint_hex(&g.provisional_codepoint_hex));
+            .map(|g| g.provisional_codepoint_hex.as_str())
+            .or_else(|| imported.as_ref().and_then(|g| g.cp.as_deref()))
+            .and_then(|s| s.split('_').next());
+        let cp = cp_str.and_then(crate::engine_bridge::parse_codepoint_hex);
         let cp_val = cp.unwrap_or('\u{E000}');
         match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &store, cp) {
             Ok(bytes) => {
@@ -310,9 +317,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
     let download_kage_bundle = move |_| {
         let kage = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
-        let id = state
-            .active_gj
-            .get_untracked()
+        let active_gj = state.active_gj.get_untracked();
+        let imported = state.imported_glyph.get_untracked();
+        let id = active_gj
             .map(|g| {
                 let raw = g.figure_name;
                 if raw.to_ascii_lowercase().starts_with("gj") {
@@ -321,6 +328,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     raw
                 }
             })
+            .or_else(|| imported.map(|g| g.id))
             .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
             .unwrap_or_else(|| "custom-glyph".to_string());
 

@@ -43,6 +43,7 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
             let _ = state.open_static_showcase_item(&item.figure_name);
             return;
         }
+        state.imported_glyph.set(None);
         state.active_gj.set(Some(item.clone()));
         state.busy.set(true);
         state.status_msg.set(format!("{} を読込中...", item.figure_name));
@@ -103,9 +104,20 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         });
     };
 
-    // Load Missing GJ queue from Axum API; fall back to static gj-showcase.json on static hosting
+    // Apply Fit-Gap URL handoff if present, then load Missing GJ queue / static showcase in background
     Effect::new(move |_| {
-        let requested_gj = parse_gj_query_param();
+        let has_url_import = if let Some(payload) = crate::handoff::read_url_import_from_window() {
+            let ref_png = crate::handoff::load_matching_local_ref_png(&payload.id);
+            state.apply_url_import(payload, ref_png);
+            true
+        } else {
+            false
+        };
+        let requested_gj = if has_url_import {
+            None
+        } else {
+            parse_gj_query_param()
+        };
         spawn_local(async move {
             match fetch_missing_gj(0, 40, "").await {
                 Ok(resp) => {
@@ -129,7 +141,11 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                     match fetch_static_showcase().await {
                         Ok(pack) => {
                             let count = pack.items.len();
-                            state.merge_dependencies(pack.dependencies);
+                            if has_url_import {
+                                state.merge_dependencies_if_missing(pack.dependencies);
+                            } else {
+                                state.merge_dependencies(pack.dependencies);
+                            }
                             let mut map = HashMap::with_capacity(count);
                             for it in pack.items {
                                 map.insert(it.figure_name.clone(), it);
@@ -137,21 +153,25 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             state.static_showcase.set(map);
                             state.gj_total.set(count);
                             state.gj_queue.set(state.filtered_static_queue());
-                            let opened = requested_gj
-                                .as_deref()
-                                .map(|id| state.open_static_showcase_item(id))
-                                .unwrap_or(false);
-                            if !opened {
-                                state.status_msg.set(format!(
-                                    "静的レビューモード ({count}件の未定義GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
-                                ));
+                            if !has_url_import {
+                                let opened = requested_gj
+                                    .as_deref()
+                                    .map(|id| state.open_static_showcase_item(id))
+                                    .unwrap_or(false);
+                                if !opened {
+                                    state.status_msg.set(format!(
+                                        "静的レビューモード ({count}件の未定義GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
+                                    ));
+                                }
                             }
                         }
                         Err(_) => {
-                            state.sidebar_tab.set(SidebarTab::ImportRef);
-                            state.status_msg.set(
-                                "スタンドアロン WASM モード — ローカル画像・TTF読込、自由作字、WASM スナップがブラウザ完結で利用できます".to_string(),
-                            );
+                            if !has_url_import {
+                                state.sidebar_tab.set(SidebarTab::ImportRef);
+                                state.status_msg.set(
+                                    "スタンドアロン WASM モード — ローカル画像・TTF読込、自由作字、WASM スナップがブラウザ完結で利用できます".to_string(),
+                                );
+                            }
                         }
                     }
                 }

@@ -2,6 +2,7 @@ mod ai_panel;
 mod api;
 mod canvas;
 mod engine_bridge;
+mod handoff;
 mod inspector;
 mod sidebar;
 mod state;
@@ -26,7 +27,29 @@ fn App() -> impl IntoView {
                     <span class="brand-badge">"PURE RUST WASM"</span>
                     <span>"moji KAGE Studio"</span>
                     <span style="font-size:11px;color:var(--muted);font-weight:400">
-                        {move || state.active_gj.get().map(|g| format!("編集中: {} ({})", g.figure_name, g.provisional_codepoint_hex)).unwrap_or_else(|| "自由作字 / 漢 (デモ)".to_string())}
+                        {move || {
+                            if let Some(g) = state.active_gj.get() {
+                                format!("編集中: {} ({})", g.figure_name, g.provisional_codepoint_hex)
+                            } else if let Some(imp) = state.imported_glyph.get() {
+                                let mut meta = Vec::new();
+                                if let Some(ref cp) = imp.cp {
+                                    meta.push(cp.clone());
+                                }
+                                if let Some(ref ref_n) = imp.ref_name && ref_n != &imp.id {
+                                    meta.push(ref_n.clone());
+                                }
+                                if let Some(ref m) = imp.metrics_summary {
+                                    meta.push(m.clone());
+                                }
+                                if meta.is_empty() {
+                                    format!("フィットギャップ: {}", imp.id)
+                                } else {
+                                    format!("フィットギャップ: {} ({})", imp.id, meta.join(" · "))
+                                }
+                            } else {
+                                "自由作字 / 漢 (デモ)".to_string()
+                            }
+                        }}
                     </span>
                 </div>
 
@@ -61,6 +84,17 @@ fn App() -> impl IntoView {
                         class:active=move || state.show_handles.get()
                         on:click=move |_| state.show_handles.update(|v| *v = !*v)
                     >"制御点"</button>
+                    {move || {
+                        if let Some(url) = state
+                            .imported_glyph
+                            .get()
+                            .and_then(|g| g.return_url)
+                        {
+                            view! { <a class="btn-link" href=url>"← フィットギャップ"</a> }.into_any()
+                        } else {
+                            view! { <a class="btn-link" href="../fit-gap/">"フィットギャップ"</a> }.into_any()
+                        }
+                    }}
                     <a class="btn-link" href="./report.html" target="_blank" rel="noopener">"精度レポート ↗"</a>
                 </div>
             </header>

@@ -125,6 +125,9 @@ enum Command {
         /// Serve a pre-built static site directory instead of live API rendering
         #[arg(long)]
         static_dir: Option<PathBuf>,
+        /// Optional built moji-kage-editor dist directory to serve at /kage-editor/ in live API mode
+        #[arg(long)]
+        editor_dist: Option<PathBuf>,
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
         #[arg(long, default_value_t = 8787)]
@@ -623,6 +626,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             params,
             static_dir,
+            editor_dist,
             host,
             port,
         } => {
@@ -644,6 +648,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     dump,
                     ipamj,
                     acgjm,
+                    editor_dist,
                     params: p,
                     host,
                     port,

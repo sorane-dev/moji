@@ -635,6 +635,7 @@
       <span id="headerSubtitle" class="subtitle mono">読み込み中...</span>
     </div>
     <div class="header-actions">
+      <a id="studioNavLink" class="home-link" href="../kage-editor/" target="_blank" rel="noopener">KAGE Studio ↗</a>
       <button id="toggleDistBtn" type="button">分布グラフ</button>
       <button id="themeBtn" type="button">ダーク切替</button>
     </div>
@@ -830,6 +831,7 @@
           <div style="display:flex;gap:6px;align-items:center;">
             <button id="toggleRawLineBtn" type="button">1行表示切替</button>
             <button id="copyKageBtn" type="button">KAGE コピー</button>
+            <button id="openStudioBtn" type="button" class="primary">KAGE Studio で編集 ↗</button>
           </div>
         </div>
         <div id="missingRefsWarn" class="warn-banner" style="display:none;"></div>
@@ -916,7 +918,35 @@
 
   const el = (id) => document.getElementById(id);
 
+  function resolveStudioBaseUrl() {
+    try {
+      const q = new URLSearchParams(location.search).get('editor_url');
+      if (q) {
+        const trimmed = q.trim();
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+          return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+        }
+        const parsed = new URL(trimmed, location.href);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          const s = parsed.toString();
+          return s.endsWith('/') ? s : `${s}/`;
+        }
+      }
+    } catch (_) {}
+    return location.pathname.startsWith('/fit-gap/') ? '../kage-editor/' : '/kage-editor/';
+  }
+
+  function encodeBase64UrlUtf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
   el('modeBadge').textContent = MODE === 'api' ? 'ローカル API' : '静的アーカイブ';
+  el('studioNavLink').href = resolveStudioBaseUrl();
   if (MODE === 'api' && (location.pathname === '/' || location.pathname === '/index.html')) {
     el('homeLink').style.display = 'none';
   }
@@ -1018,8 +1048,11 @@
 
   function syncUrlState() {
     const p = new URLSearchParams();
-    const backendOverride = new URLSearchParams(location.search).get('backend');
+    const curSearch = new URLSearchParams(location.search);
+    const backendOverride = curSearch.get('backend');
     if (backendOverride) p.set('backend', backendOverride);
+    const editorUrlOverride = curSearch.get('editor_url');
+    if (editorUrlOverride) p.set('editor_url', editorUrlOverride);
     if (state.cohort !== 'all') p.set('cohort', state.cohort);
     if (state.source !== 'all') p.set('source', state.source);
     if (state.cause !== 'all') p.set('cause', state.cause);
@@ -2013,6 +2046,7 @@
     }
 
     renderKageText();
+    el('openStudioBtn').disabled = !(d && d.raw_kage);
 
     const refsWrap = el('directRefsWrap');
     if (d.direct_refs && d.direct_refs.length > 0) {
@@ -2161,6 +2195,109 @@
       setTimeout(() => { b.textContent = 'KAGE コピー'; }, 1200);
     } catch (_) {}
   });
+
+  function buildRefAlphaPngDataUrl(d) {
+    try {
+      if (d._refLum && d._tileSide) {
+        const s = d._tileSide;
+        const cv = document.createElement('canvas');
+        cv.width = s;
+        cv.height = s;
+        const ctx = cv.getContext('2d');
+        const img = ctx.createImageData(s, s);
+        const data = img.data;
+        for (let i = 0; i < s * s; i++) {
+          const p = i * 4;
+          const alpha = Math.max(0, Math.min(255, 255 - d._refLum[i]));
+          data[p] = 0;
+          data[p + 1] = 0;
+          data[p + 2] = 0;
+          data[p + 3] = alpha;
+        }
+        ctx.putImageData(img, 0, 0);
+        return cv.toDataURL('image/png');
+      }
+      if (d.ref_svg_d) {
+        const s = 128;
+        const cv = document.createElement('canvas');
+        cv.width = s;
+        cv.height = s;
+        const ctx = cv.getContext('2d');
+        ctx.scale(s / 200, s / 200);
+        ctx.fillStyle = '#000000';
+        ctx.fill(new Path2D(d.ref_svg_d), 'nonzero');
+        return cv.toDataURL('image/png');
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function openInKageStudio() {
+    const d = state.detail;
+    if (!d || !d.raw_kage) return;
+    const deps = {};
+    if (Array.isArray(d.direct_refs)) {
+      for (const rf of d.direct_refs) {
+        if (rf && rf.found && rf.kage && rf.name) {
+          deps[rf.name] = rf.kage;
+        }
+      }
+    }
+    if (d.nested_refs && typeof d.nested_refs === 'object') {
+      for (const [k, v] of Object.entries(d.nested_refs)) {
+        if (k && typeof v === 'string' && v.length > 0 && !(k in deps)) {
+          deps[k] = v;
+        }
+      }
+    }
+
+    const returnPath = (location.pathname === '/' || location.pathname === '/index.html')
+      ? '/fit-gap/'
+      : location.pathname;
+    const sp = new URLSearchParams(location.search);
+    if (d.source && d.gid != null) {
+      sp.set('glyph', `${d.source}:${d.gid}`);
+    }
+    const qs = sp.toString();
+    const returnUrl = qs ? `${returnPath}?${qs}` : returnPath;
+
+    const id = d.kage_name || `${d.source}:${d.gid}`;
+    const payload = {
+      v: 1,
+      id,
+      ref_name: d.ref_name || null,
+      cp: d.cp || null,
+      font_source: d.source || null,
+      gid: typeof d.gid === 'number' ? d.gid : null,
+      kage: d.raw_kage,
+      deps,
+      metrics: {
+        iou: typeof d.iou === 'number' ? d.iou : null,
+        aligned_iou: typeof d.aligned_iou === 'number' ? d.aligned_iou : null,
+        chamfer_px: typeof d.chamfer_px === 'number' ? d.chamfer_px : null,
+        cause: d.gap_cause || null,
+      },
+      return_url: returnUrl,
+    };
+
+    try {
+      const refPng = buildRefAlphaPngDataUrl(d);
+      if (refPng) {
+        localStorage.setItem(
+          'moji_fitgap_handoff_v1',
+          JSON.stringify({ id, ref_png_data_url: refPng, ts: Date.now() }),
+        );
+      } else {
+        localStorage.removeItem('moji_fitgap_handoff_v1');
+      }
+    } catch (_) {}
+
+    const encoded = encodeBase64UrlUtf8(JSON.stringify(payload));
+    const url = `${resolveStudioBaseUrl()}#import=${encoded}`;
+    window.open(url, '_blank', 'noopener');
+  }
+
+  el('openStudioBtn').addEventListener('click', openInKageStudio);
 
   document.addEventListener('keydown', (e) => {
     if (el('modalBackdrop').classList.contains('hidden')) return;

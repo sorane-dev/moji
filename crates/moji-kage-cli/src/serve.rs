@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -25,6 +25,7 @@ pub struct ServeArgs {
     pub dump: PathBuf,
     pub ipamj: PathBuf,
     pub acgjm: Option<PathBuf>,
+    pub editor_dist: Option<PathBuf>,
     pub params: MinchoParams,
     pub host: String,
     pub port: u16,
@@ -262,6 +263,8 @@ struct GlyphDetailResponse<'a> {
     ref_svg_d: String,
     missing_refs: Vec<String>,
     direct_refs: Vec<DirectRefItem>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    nested_refs: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -292,6 +295,7 @@ struct ServerState {
     store: MemoryGlyphStore,
     ipamj: RefFont,
     acgjm: Option<RefFont>,
+    editor_root: Option<PathBuf>,
     render_opts: RenderOptions,
     rows: Vec<IndexedRow>,
     by_key: HashMap<(u8, u32), usize>,
@@ -630,6 +634,46 @@ pub(crate) fn collect_direct_refs(store: &MemoryGlyphStore, raw_kage: Option<&st
     out
 }
 
+pub(crate) fn collect_nested_refs(
+    store: &MemoryGlyphStore,
+    direct_refs: &[DirectRefItem],
+    max_depth: usize,
+) -> BTreeMap<String, String> {
+    if max_depth <= 1 || direct_refs.is_empty() {
+        return BTreeMap::new();
+    }
+    let direct_names: HashSet<&str> = direct_refs.iter().map(|r| r.name.as_str()).collect();
+    let mut visited: HashSet<String> = direct_refs.iter().map(|r| r.name.clone()).collect();
+    let mut queue: VecDeque<(String, usize)> = VecDeque::new();
+    for rf in direct_refs {
+        if rf.found
+            && let Some(ref kage) = rf.kage
+        {
+            queue.push_back((kage.clone(), 1));
+        }
+    }
+
+    let mut nested = BTreeMap::new();
+    while let Some((kage, depth)) = queue.pop_front() {
+        if depth >= max_depth {
+            continue;
+        }
+        for st in parse_kage(&kage) {
+            if let Stroke::ComponentRef { name, .. } = st {
+                if !visited.insert(name.clone()) || direct_names.contains(name.as_str()) {
+                    continue;
+                }
+                if let Some(sub) = store.get(&name) {
+                    let sub_str = sub.to_string();
+                    nested.insert(name, sub_str.clone());
+                    queue.push_back((sub_str, depth + 1));
+                }
+            }
+        }
+    }
+    nested
+}
+
 fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) -> (u16, String) {
     let source_f = params.get("source").map(String::as_str).unwrap_or("all");
     let cohort_f = params.get("cohort").map(String::as_str).unwrap_or("all");
@@ -808,6 +852,7 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         render_gen_and_ref_paths(state, r);
     let raw_kage = state.store.get(&r.kage_name).map(str::to_string);
     let direct_refs = collect_direct_refs(&state.store, raw_kage.as_deref());
+    let nested_refs = collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth);
 
     let resp = GlyphDetailResponse {
         source: r.source,
@@ -864,6 +909,7 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         ref_svg_d: to_svg_path(&ref_path),
         missing_refs,
         direct_refs,
+        nested_refs,
     };
     match serde_json::to_string(&resp) {
         Ok(body) => (200, body),
@@ -1113,6 +1159,50 @@ fn handle_client(mut stream: TcpStream, state: &ServerState) {
         return;
     }
 
+    if let Some(ref editor_root) = state.editor_root {
+        if path == "/kage-editor" {
+            write_redirect_response(&mut stream, "/kage-editor/");
+            return;
+        }
+        if let Some(sub_path) = path.strip_prefix("/kage-editor")
+            && sub_path.starts_with('/')
+        {
+            match resolve_static_target(editor_root, sub_path) {
+                StaticResolve::Redirect(loc) => {
+                    write_redirect_response(&mut stream, &format!("/kage-editor{loc}"));
+                    return;
+                }
+                StaticResolve::File(file_path) => {
+                    match fs::read(&file_path) {
+                        Ok(bytes) => {
+                            let ctype = content_type_for_path(&file_path);
+                            write_http_response(
+                                &mut stream,
+                                200,
+                                ctype,
+                                "no-cache",
+                                &bytes,
+                                head_only,
+                            );
+                        }
+                        Err(_) => {
+                            write_http_response(
+                                &mut stream,
+                                500,
+                                "text/plain; charset=utf-8",
+                                "no-store",
+                                b"Failed to read file",
+                                head_only,
+                            );
+                        }
+                    }
+                    return;
+                }
+                StaticResolve::NotFound => {}
+            }
+        }
+    }
+
     write_http_response(
         &mut stream,
         404,
@@ -1142,8 +1232,11 @@ fn content_type_for_path(path: &Path) -> &'static str {
         Some("js") | Some("mjs") => "application/javascript; charset=utf-8",
         Some("json") => "application/json; charset=utf-8",
         Some("tsv") => "text/tab-separated-values; charset=utf-8",
+        Some("wasm") => "application/wasm",
         Some("png") => "image/png",
         Some("svg") => "image/svg+xml",
+        Some("ttf") => "font/ttf",
+        Some("woff2") => "font/woff2",
         Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
@@ -1312,6 +1405,11 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         .transpose()?;
 
     let row_count = rows.len();
+    let editor_root = args
+        .editor_dist
+        .as_deref()
+        .map(fs::canonicalize)
+        .transpose()?;
     let state = Arc::new(ServerState {
         store,
         ipamj,
@@ -1324,6 +1422,7 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         rows,
         by_key,
         meta_json,
+        editor_root,
     });
 
     let bind_addr = format!("{}:{}", args.host, args.port);
@@ -1333,6 +1432,14 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         "Serving {} audited glyphs at http://{}:{}/",
         row_count, args.host, local_port
     );
+    if let Some(ref dir) = state.editor_root {
+        println!(
+            "Serving KAGE Studio at http://{}:{}/kage-editor/ from {}",
+            args.host,
+            local_port,
+            dir.display()
+        );
+    }
     std::io::stdout().flush()?;
 
     for conn in listener.incoming() {
@@ -1428,5 +1535,45 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn collect_nested_refs_resolves_transitive_deps_and_handles_cycles() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "root_g",
+            "99:0:0:0:0:200:200:comp_a$99:0:0:0:0:200:200:comp_missing",
+        );
+        store.insert("comp_a", "99:0:0:0:0:200:200:comp_b");
+        store.insert("comp_b", "99:0:0:0:0:200:200:comp_c");
+        store.insert("comp_c", "1:0:0:20:20:180:180$99:0:0:0:0:200:200:comp_a");
+
+        let direct = collect_direct_refs(&store, store.get("root_g"));
+        let nested = collect_nested_refs(&store, &direct, 12);
+
+        assert!(!nested.contains_key("comp_a"));
+        assert!(!nested.contains_key("comp_missing"));
+        assert_eq!(
+            nested.get("comp_b").map(String::as_str),
+            Some("99:0:0:0:0:200:200:comp_c")
+        );
+        assert_eq!(
+            nested.get("comp_c").map(String::as_str),
+            Some("1:0:0:20:20:180:180$99:0:0:0:0:200:200:comp_a")
+        );
+        assert!(collect_nested_refs(&store, &direct, 1).is_empty());
+    }
+
+    #[test]
+    fn content_type_recognizes_wasm_and_fonts() {
+        assert_eq!(
+            content_type_for_path(Path::new("editor_bg.wasm")),
+            "application/wasm"
+        );
+        assert_eq!(content_type_for_path(Path::new("font.ttf")), "font/ttf");
+        assert_eq!(
+            content_type_for_path(Path::new("font.woff2")),
+            "font/woff2"
+        );
     }
 }
