@@ -218,7 +218,9 @@ impl EditorState {
             drawing_start: RwSignal::new(None),
             drawing_cur: RwSignal::new(None),
             tool_mode: RwSignal::new(ToolMode::Select),
-            font_style: RwSignal::new(FontStyle::Mincho),
+            font_style: RwSignal::new(
+                crate::handoff::read_initial_style_from_window().unwrap_or(FontStyle::Mincho),
+            ),
             view_mode: RwSignal::new(ViewMode::Overlay),
             sidebar_tab: RwSignal::new(SidebarTab::GjQueue),
             grid_snap: RwSignal::new(2),
@@ -344,6 +346,29 @@ impl EditorState {
         let metrics_summary = format_metrics_summary(payload.metrics.as_ref());
         let id = payload.id.clone();
         let cp_disp = payload.cp.clone().unwrap_or_default();
+        let target_style = payload
+            .style
+            .as_deref()
+            .and_then(crate::handoff::parse_font_style)
+            .or_else(|| {
+                if payload.font_source.as_deref() == Some("NotoSansCJKjp") {
+                    Some(FontStyle::Gothic)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(FontStyle::Mincho);
+        let script_hint = payload
+            .cp
+            .as_deref()
+            .and_then(|s| s.split('_').next())
+            .and_then(crate::engine_bridge::parse_codepoint_hex)
+            .filter(|&c| {
+                let u = c as u32;
+                (0x3040..=0x30FF).contains(&u) || (0x31F0..=0x31FF).contains(&u)
+            })
+            .map(|_| ScriptHint::Kana)
+            .unwrap_or(ScriptHint::Kanji);
 
         self.imported_glyph.set(Some(ImportedGlyphContext {
             id: payload.id,
@@ -354,12 +379,13 @@ impl EditorState {
             return_url,
             metrics_summary: metrics_summary.clone(),
         }));
-        self.font_style.set(FontStyle::Mincho);
+        self.font_style.set(target_style);
+        self.selected_script_hint.set(script_hint);
         self.set_kage_with_history(payload.kage);
         self.selected_entry.set(Some(0));
 
         let has_ref = if let Some(ref data_url) = ref_png_data_url {
-            self.set_reference_from_png_data_url(&id, data_url, ScriptHint::Kanji);
+            self.set_reference_from_png_data_url(&id, data_url, script_hint);
             self.view_mode.set(ViewMode::Overlay);
             true
         } else {

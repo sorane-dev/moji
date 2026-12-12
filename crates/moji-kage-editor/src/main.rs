@@ -57,11 +57,11 @@ fn App() -> impl IntoView {
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Mincho
                         on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"文選明朝 (v2)"</button>
+                    >"文選明朝 (v4)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
-                    >"ゴシック"</button>
+                    >"文選ゴシック (v1)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Wireframe
                         on:click=move |_| state.font_style.set(FontStyle::Wireframe)
@@ -92,7 +92,12 @@ fn App() -> impl IntoView {
                         {
                             view! { <a class="btn-link" href=url>"← フィットギャップ"</a> }.into_any()
                         } else {
-                            view! { <a class="btn-link" href="../fit-gap/">"フィットギャップ"</a> }.into_any()
+                            let href = if state.font_style.get() == FontStyle::Gothic {
+                                "../fit-gap/?style=gothic"
+                            } else {
+                                "../fit-gap/"
+                            };
+                            view! { <a class="btn-link" href=href>"フィットギャップ"</a> }.into_any()
                         }
                     }}
                     <a class="btn-link" href="./report.html" target="_blank" rel="noopener">"精度レポート ↗"</a>
@@ -110,7 +115,7 @@ fn App() -> impl IntoView {
 
             <footer class="status-bar">
                 <span>{move || state.status_msg.get()}</span>
-                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v4) + moji-kage-font + moji-kage-ai (WASM)"</span>
+                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v4 / gothic-v1) + moji-kage-font + moji-kage-ai (WASM)"</span>
             </footer>
         </div>
     }

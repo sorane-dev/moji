@@ -4,8 +4,6 @@ use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kurbo::BezPath;
-use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes};
 use moji_kage_eval::RefFont;
 use moji_kage_eval::raster::{rasterize_kage_path, write_png_gray4};
 use moji_kage_format::{GlyphStore, expand_glyph, load_dump_with_history};
@@ -14,18 +12,20 @@ use serde::Serialize;
 use skrifa::GlyphId;
 
 use crate::serve::{
-    DirectRefItem, IndexedRow, MetaPayload, VIEWER_HTML, build_meta_payload, collect_direct_refs,
-    collect_nested_refs, load_results_tsv,
+    DirectRefItem, IndexedRow, MetaPayload, RenderStyleOptions, VIEWER_HTML, build_meta_payload,
+    collect_direct_refs, collect_nested_refs, load_results_tsv,
 };
 
 pub struct ExportSiteArgs {
     pub audit_dir: PathBuf,
     pub dump: PathBuf,
-    pub ipamj: PathBuf,
+    pub ipamj: Option<PathBuf>,
     pub acgjm: Option<PathBuf>,
+    pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
-    pub params: MinchoParams,
+    pub render_opts: RenderStyleOptions,
     pub out_dir: PathBuf,
+    pub data_subdir: String,
     pub tile_size: u32,
     pub pairs_per_sheet: usize,
     pub detail_shard_size: usize,
@@ -296,11 +296,20 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             })
         })
         .transpose()?;
-    let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
+    let ipamj = args
+        .ipamj
+        .as_ref()
+        .map(|p| RefFont::load(p, "IPAmj"))
+        .transpose()?;
     let acgjm = args
         .acgjm
         .as_ref()
         .map(|p| RefFont::load(p, "acgjm"))
+        .transpose()?;
+    let ref_font = args
+        .ref_font
+        .as_ref()
+        .map(|p| RefFont::load(p, "NotoSansCJKjp"))
         .transpose()?;
 
     let mut mk_set = BTreeSet::new();
@@ -331,7 +340,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         .map(|(i, s)| (s.as_str(), i))
         .collect();
 
-    let data_dir = args.out_dir.join("data");
+    let data_dir = args.out_dir.join(&args.data_subdir);
     let sheets_dir = data_dir.join("sheets");
     let details_dir = data_dir.join("details");
     fs::create_dir_all(&sheets_dir)?;
@@ -344,8 +353,9 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         fs::write(args.out_dir.join("index.html"), VIEWER_HTML)?;
     }
 
+    let style_str = args.render_opts.style_str();
     let sheet_rows = args.pairs_per_sheet / SHEET_COLS;
-    let base_meta = build_meta_payload(&args.audit_dir, &rows);
+    let base_meta = build_meta_payload(&args.audit_dir, &rows, style_str);
     let static_meta = StaticMetaPayload {
         base: base_meta,
         dicts: StaticDicts {
@@ -388,12 +398,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         w.flush()?;
     }
 
-    let render_opts = RenderOptions {
-        params: args.params,
-        max_depth: 12,
-        remove_overlaps: false,
-    };
-
+    let max_depth = args.render_opts.max_depth();
     let tile_px = args.tile_size as usize;
     let sheet_w = SHEET_COLS * 2 * tile_px;
     let sheet_h = sheet_rows * tile_px;
@@ -401,11 +406,13 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
     let done_sheets = AtomicUsize::new(0);
 
     println!(
-        "Exporting {} glyphs into {} sheets ({}x{} 4-bit gray PNGs)...",
+        "Exporting {} {} glyphs into {} sheets ({}x{} 4-bit gray PNGs, subdir={})...",
         rows.len(),
+        style_str,
         total_sheets,
         sheet_w,
-        sheet_h
+        sheet_h,
+        args.data_subdir
     );
 
     let sheet_chunks: Vec<(usize, &[IndexedRow])> =
@@ -421,18 +428,15 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                 let x_ref = (pair_col * 2 + 1) * tile_px;
                 let y0 = pair_row * tile_px;
 
-                let exp = expand_glyph(&store, &row.kage_name, render_opts.max_depth);
-                let gen_path = if exp.strokes.is_empty() {
-                    BezPath::new()
-                } else {
-                    render_strokes(&exp.strokes, &render_opts).unwrap_or_default()
-                };
+                let exp = expand_glyph(&store, &row.kage_name, max_depth);
+                let gen_path = args.render_opts.render_strokes(&exp.strokes);
                 let gen_mask = rasterize_kage_path(&gen_path, args.tile_size);
                 blit_ink_as_luminance(&mut gray, sheet_w, x_gen, y0, tile_px, &gen_mask);
 
                 let ref_font = match row.source_id {
-                    0 => Some(&ipamj),
+                    0 => ipamj.as_ref(),
                     1 => acgjm.as_ref(),
+                    2 => ref_font.as_ref(),
                     _ => None,
                 };
                 let ref_path = ref_font
@@ -463,11 +467,10 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             let entries: Vec<DetailEntry> = chunk
                 .iter()
                 .map(|r| {
-                    let exp = expand_glyph(&store, &r.kage_name, render_opts.max_depth);
+                    let exp = expand_glyph(&store, &r.kage_name, max_depth);
                     let raw_kage = store.get(&r.kage_name).map(str::to_string);
                     let direct_refs = collect_direct_refs(&store, raw_kage.as_deref());
-                    let nested_refs =
-                        collect_nested_refs(&store, &direct_refs, render_opts.max_depth);
+                    let nested_refs = collect_nested_refs(&store, &direct_refs, max_depth);
                     DetailEntry {
                         soft_iou: round4(r.soft_iou),
                         best_dx_kage: round2(r.best_dx_kage),

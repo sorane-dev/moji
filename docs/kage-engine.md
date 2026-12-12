@@ -68,14 +68,25 @@ cargo run --release -p moji-kage-cli -- serve \
   --editor-dist site/public/kage-editor \
   --host 127.0.0.1 --port 8787
 
-# Cloudflare Workers Static Assets 向けの静的バンドル出力（全 67,498 字スプライト・索引・詳細）
+# ゴシック体（gothic-v1 vs Noto Sans CJK JP）のライブ API ビューアを起動
+cargo run --release -p moji-kage-cli -- serve \
+  --style gothic \
+  --audit-dir /tmp/moji-eval/full-scan-gothic-v1-viewer \
+  --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
+  --ref-font /tmp/moji-originals/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf \
+  --params presets/gothic-v1.json \
+  --host 127.0.0.1 --port 8787
+
+# Cloudflare Workers Static Assets 向けの静的バンドル出力（明朝 + ゴシック両書体一括出力時は --style both）
 bash scripts/build_fit_gap_site.sh \
+  --style both \
   --out site/public/fit-gap \
   --originals /tmp/moji-originals \
   --audit-dir /tmp/moji-eval/full-scan \
+  --gothic-audit-dir /tmp/moji-eval/full-scan-gothic-v1-viewer \
   --data-only
 
-# 静的サイトをローカルでプレビュー（http://127.0.0.1:8787/fit-gap/）
+# 静的サイトをローカルでプレビュー（http://127.0.0.1:8787/fit-gap/ および /fit-gap/?style=gothic）
 cargo run --release -p moji-kage-cli -- serve --static-dir site/public --host 127.0.0.1 --port 8787
 
 # 学習済みプリセットを用いた TrueType フォント生成
@@ -268,6 +279,9 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 
 - **Tier 1 カバレッジ**: `NotoSansCJKjp-Regular.otf` の到達可能 GID `45,373` 件を **100.0%（`matched=45,373` / `unmatched=0`）** 照合し、`kage_empty=0`, `missing_refs=0`、`evaluated=45,368`（空白 5 件除く）を記録。
 - **Tier 2 内在構造監査（IPAmj + acgjm 全 `67,501` 件）**: 稀少行政事務漢字を含む `67,495` 件を正常描画（`missing_refs=0`, `truncated_depth=0`, `non_finite_or_empty_path=0`、`kage_empty=4` のみ元定義空）、`mean_ink=0.3372` / `p95_ink=0.4168`、`dense (N=47,933) mean_ink=0.3631`、**24px 内白保持率 `99.76%`（`56,541 / 56,678`）** を達成。
+3. **ゴシック体フィットギャップビューアと KAGE Studio `gothic-v1` / `mincho-v4` 連携**:
+   - **統一 51 列監査・二重配信**: [`eval/gothic.rs`](../crates/moji-kage-eval/src/gothic.rs) が 51 列 `results.tsv`（`source = "NotoSansCJKjp"`）と `coverage.json` を併設出力し、[`serve.rs`](../crates/moji-kage-cli/src/serve.rs) / [`export_site.rs`](../crates/moji-kage-cli/src/export_site.rs) が `--style <mincho|gothic>`・`--ref-font` に対応。静的サイト ([`fit-gap/index.html`](../site/public/fit-gap/index.html)) はヘッダの書体切替タブ (`/fit-gap/?style=gothic`) で `./data-gothic/`（`45,368` 字 / `1,418` シート / `178` 詳細シャード = `1,598` ファイル、明朝アーカイブと合算計 `3,983` ファイル・最大 `6.15 MB` で Cloudflare 上限 `20,000` ファイル・`25 MiB` を充足）へ切り替わる。
+   - **KAGE Studio 連携（[`moji-kage-editor`](../crates/moji-kage-editor/src/main.rs)）**: ツールバー表記を `文選明朝 (v4)` / `文選ゴシック (v1)` へ更新し、`?style=gothic` やフィットギャップからの `#import=` ハンドオフで選択書体と仮名ヒント（`ScriptHint::Kana`）を引き継ぎ、SVG (`render_gothic_v1_svg_doc`) / TTF (`build_single_glyph_ttf`) も書体別に生成・ダウンロード可能とした。
 
 ## プリセットとサンプル TrueType フォント検証
 
