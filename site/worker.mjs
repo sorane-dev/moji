@@ -20,7 +20,7 @@ export default {
       });
     }
 
-    if (env.SEARCH && (path === "/search" || path === "/search/style.css" ||
+    if (env.SEARCH && (path === "/search" || path === "/search/style.css" || path === "/sitemap.xml" ||
         path === "/api/v1/search" || path.startsWith("/char/"))) {
       return env.SEARCH.fetch(request);
     }

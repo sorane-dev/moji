@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Compare the running local Worker search with the source SQLite database."""
+"""Compare the running search Worker with the source SQLite database."""
 
 import argparse
 import json
 from pathlib import Path
 import sqlite3
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import urlopen
+from xml.etree import ElementTree
 
 
 QUERIES = Path(__file__).resolve().parents[1] / "db/queries"
@@ -27,9 +28,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
     parser.add_argument("--url", default="http://127.0.0.1:8874")
+    parser.add_argument("--sitemap", action="store_true", help="also compare the current release's detail URLs")
     args = parser.parse_args()
     relations = (QUERIES / "preview_relations.sql").read_text()
     cluster = (QUERIES / "preview_cluster.sql").read_text()
+    base = args.url.rstrip("/")
     with sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
         versions = [row[0] for row in db.execute("SELECT publication_key FROM search_versions ORDER BY publication_key")]
@@ -48,9 +51,21 @@ def main():
                 query = {"q": text}
                 if requested:
                     query["version"] = requested
-                with urlopen(args.url.rstrip("/") + "/api/v1/search?" + urlencode(query), timeout=10) as response:
+                with urlopen(base + "/api/v1/search?" + urlencode(query), timeout=10) as response:
                     actual = json.load(response)
                 assert actual == expected, (version, text, actual, expected)
+        if args.sitemap:
+            sitemap_sql = (QUERIES / "search_sitemap.sql").read_text()
+            expected = {
+                "https://moji.sorane.dev/char/" + quote(value, safe="")
+                for _, value in db.execute(sitemap_sql, (active,))
+            }
+            with urlopen(base + "/sitemap.xml", timeout=10) as response:
+                assert response.headers.get_content_type() == "application/xml"
+                sitemap = ElementTree.parse(response)
+            locations = [link.text for link in sitemap.findall("{*}url/{*}loc")]
+            assert len(locations) == len(expected) and set(locations) == expected
+            print(f"Sitemap matches all {len(locations)} detail URLs for {active}.")
     print(f"SQLite and Worker/D1 match for {len(CASES) * (len(versions) + 1)} searches; active version is {active}.")
 
 

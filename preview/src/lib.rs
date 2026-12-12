@@ -1,10 +1,12 @@
 mod page;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::fmt::Write;
 use worker::{Context, D1Database, Env, Method, Request, Response, Result, event};
 
 const RELATIONS: &str = include_str!("../../db/queries/preview_relations.sql");
 const CLUSTER: &str = include_str!("../../db/queries/preview_cluster.sql");
+const SITEMAP: &str = include_str!("../../db/queries/search_sitemap.sql");
 const PUBLIC_ORIGIN: &str = "https://moji.sorane.dev";
 
 #[derive(Serialize, Deserialize)]
@@ -34,6 +36,12 @@ struct Relation {
 #[derive(Deserialize)]
 struct Member {
     member_value: String,
+}
+
+#[derive(Deserialize)]
+struct SitemapEntry {
+    namespace: String,
+    value: String,
 }
 
 #[derive(Serialize)]
@@ -139,11 +147,40 @@ async fn detail(db: &D1Database, version: &str, id: Identifier) -> Result<Detail
     })
 }
 
+async fn sitemap(db: &D1Database, version: &str) -> Result<Response> {
+    let entries = rows::<SitemapEntry>(db, SITEMAP, &[version]).await?;
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for entry in entries {
+        if let Some(id) = identifier(&entry.value, Some(&entry.namespace))
+            && id.value == entry.value
+        {
+            let _ = writeln!(
+                xml,
+                "<url><loc>{PUBLIC_ORIGIN}{}</loc></url>",
+                detail_path(&id.value)
+            );
+        }
+    }
+    xml.push_str("</urlset>\n");
+    let mut response = Response::ok(xml)?;
+    response
+        .headers_mut()
+        .set("Content-Type", "application/xml; charset=utf-8")?;
+    response
+        .headers_mut()
+        .set("Cache-Control", "public, max-age=300")?;
+    Ok(response)
+}
+
 #[event(fetch)]
 pub async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     match route(request, env).await {
         Ok(mut response) => {
-            response.headers_mut().set("Cache-Control", "no-store")?;
+            if !response.headers().has("Cache-Control")? {
+                response.headers_mut().set("Cache-Control", "no-store")?;
+            }
             response
                 .headers_mut()
                 .set("X-Content-Type-Options", "nosniff")?;
@@ -167,7 +204,7 @@ async fn route(request: Request, env: Env) -> Result<Response> {
     let path = url.path();
     let permalink = path.strip_prefix("/char/");
     let api = match path {
-        "/" | "/search" => false,
+        "/" | "/search" | "/sitemap.xml" => false,
         "/api/search" | "/api/v1/search" => true,
         "/style.css" | "/search/style.css" => {
             let mut response = Response::ok(include_str!("style.css"))?;
@@ -198,6 +235,12 @@ async fn route(request: Request, env: Env) -> Result<Response> {
     let compare = parameter("compare");
     let db = env.d1("DB")?;
     let versions = rows::<Version>(&db, "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key", &[]).await?;
+    if path == "/sitemap.xml" {
+        return match versions.iter().find(|version| version.active != 0) {
+            Some(version) => sitemap(&db, &version.publication_key).await,
+            None => Response::error("検索版がありません。", 404),
+        };
+    }
     let selected = versions.iter().find(|version| {
         requested
             .as_ref()

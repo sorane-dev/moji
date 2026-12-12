@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'preview/**'
+      - 'db/queries/**'
       - 'crates/moji-kage/**'
       - 'crates/moji-glyph-io/**'
       - 'crates/moji-kage-ai/**'
@@ -75,6 +77,15 @@ jobs:
           package-manager-cache: false
       - name: Test the Worker routes
         run: node --test site/worker.test.mjs
+      - name: Install worker-build
+        run: cargo install --locked worker-build --version 0.9.0
+      - name: Deploy the search Worker
+        working-directory: preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.136.2 deploy --config wrangler.production.jsonc --tag "$GITHUB_SHA"
       - name: Deploy the Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -84,11 +95,15 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the production account ID}"
           : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
           npx --yes wrangler@4.136.2 deploy --config site/wrangler.jsonc --tag "$GITHUB_SHA" --message "sorane-dev/moji@$GITHUB_SHA"
-      - name: Verify the deployed revision, homepage, kage-editor, and fit-gap viewer
+      - name: Verify the deployed revision and public routes
         run: |
+          set -o pipefail
           site=https://moji.sorane.dev
           verify_page() {
-            curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F "$2"
+            if ! curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F -- "$2" >/dev/null; then
+              printf 'Expected content missing from %s\n' "$1" >&2
+              return 1
+            fi
           }
           verify_legacy_redirect() {
             local redirect
@@ -105,6 +120,12 @@ jobs:
               verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 60000' &&
+              verify_page /search '<h1>文字を探す</h1>' &&
+              verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
+              curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
+                jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&
+              verify_page /sitemap.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
+              verify_page /robots.txt 'Sitemap: https://moji.sorane.dev/sitemap.xml' &&
               verify_legacy_redirect /datasets/variant-clusters/ &&
               verify_legacy_redirect /kage-drafts; then
               exit 0
