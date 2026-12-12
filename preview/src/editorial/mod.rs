@@ -1,5 +1,8 @@
+mod auth;
 mod page;
 mod store;
+
+pub(super) use auth::Actor;
 
 use futures_util::StreamExt;
 use worker::{D1Database, Method, Request, Response, Result};
@@ -59,6 +62,7 @@ pub(super) async fn route(
     mut request: Request,
     db: D1Database,
     url: &url::Url,
+    actor: &Actor,
 ) -> Result<Response> {
     let parts = url.path().split('/').collect::<Vec<_>>();
     if request.method() == Method::Get {
@@ -90,10 +94,13 @@ pub(super) async fn route(
                 ));
                 page::html("この記載の訂正を提案", &body)
             }
-            ["", "editorial", "proposals"] => page::proposals(store::proposals(&db).await?),
+            ["", "editorial", "account"] => page::account(actor),
+            ["", "editorial", "proposals"] => page::proposals(store::proposals(&db, actor).await?),
             ["", "editorial", "proposals", id] => match store::draft(&db, id).await? {
-                Some(draft) => page::review_page(&db, &draft).await,
-                None => Response::error("提案が見つかりません。", 404),
+                Some(draft) if actor.can_read(&draft) => {
+                    page::review_page(&db, &draft, actor).await
+                }
+                _ => Response::error("提案が見つかりません。", 404),
             },
             _ => Response::error("ページが見つかりません。", 404),
         }
@@ -123,15 +130,27 @@ pub(super) async fn route(
                 {
                     return Response::error("対象の記載と根拠資料を確認してください。", 400);
                 }
-                match store::submit(&db, base, id, proof, reason).await? {
+                match store::submit(&db, actor, base, id, proof, reason).await? {
                     Some(id) => proposal_redirect(id),
                     None => submission_conflict(),
                 }
             }
             ["", "editorial", "proposals", id, action] => {
-                let Some(draft) = store::draft(&db, id).await? else {
+                let Some(draft) = store::draft(&db, id)
+                    .await?
+                    .filter(|draft| actor.can_read(draft))
+                else {
                     return Response::error("提案が見つかりません。", 404);
                 };
+                let permitted = match *action {
+                    "review" => actor.can_review(&draft),
+                    "revise" => actor.owns(&draft),
+                    "publish" => actor.publisher,
+                    _ => return Response::error("ページが見つかりません。", 404),
+                };
+                if !permitted {
+                    return Response::error("この操作の権限がありません。", 403);
+                }
                 if field("revision").parse::<u32>().ok() != Some(draft.revision_id) {
                     return submission_conflict();
                 }
@@ -146,7 +165,7 @@ pub(super) async fn route(
                         if reason_valid
                             && matches!(field("verdict"), "approved" | "returned" | "rejected") =>
                     {
-                        store::review(&db, &draft, field("verdict"), reason).await?
+                        store::review(&db, actor, &draft, field("verdict"), reason).await?
                     }
                     ("revise", Some("returned")) if reason_valid => {
                         let Some(proof) = proof else {
@@ -159,9 +178,9 @@ pub(super) async fn route(
                         {
                             return Response::error("根拠資料を確認してください。", 400);
                         }
-                        store::revise(&db, &draft, proof, reason).await?
+                        store::revise(&db, actor, &draft, proof, reason).await?
                     }
-                    ("publish", Some("approved")) => store::publish(&db, &draft).await?,
+                    ("publish", Some("approved")) => store::publish(&db, actor, &draft).await?,
                     _ => {
                         return Response::error(
                             "提案の状態とフォームの入力を確認してください。",

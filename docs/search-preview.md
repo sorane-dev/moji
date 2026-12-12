@@ -56,14 +56,28 @@ Wrangler、`worker-build` と Rust の `wasm32-unknown-unknown` ターゲット�
 
 ## ブラウザで訂正し、新しい版を作る
 
-新しい作業ディレクトリで `build` と `export` を実行し、上の手順で `127.0.0.1` に起動します。ここでは `approve` を省き、訂正前の版だけを用意します。編集プレビューはローカル用のビルドとサイト設定で有効になります。提案者と審査担当者はローカル検証用の主体として記録されます。
+編集用 Worker では Cloudflare Access でログインした利用者が原資料の記載に対して訂正を提案できます。提案は本人が確認・再提出し、審査担当者は他の利用者の提案を審査できます。公開担当者は承認済みの判断を版に反映できます。操作の履歴には Access の利用者 ID を記録します。 [Workers の Access 認証](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#read-authenticated-user-identity-with-ctxaccess)
 
-1. [壹の詳細](http://127.0.0.1:8874/char/U%2B58F9) で `壹 → 一` の旧注釈を見つけ、「この記載の訂正を提案」を開きます。
+1. 編集環境の `/char/U%2B58F9` で `壹 → 一` の旧注釈を見つけ、「この記載の訂正を提案」を開きます。
 2. 根拠資料で常用漢字表の `page:13:壱` を選び、原表が `壱（壹）` と記載していることを理由に添えます。
-3. 提案詳細で旧注釈の原文、根拠の箇所、採用した場合のクラスタを確認します。差し戻すと理由が表示され、修正版を提出できます。
-4. 審査理由を入力して承認し、「新しい版として公開」を押します。公開版の差分には旧注釈の一件が表示されます。`壹 → 壱` の新旧字体、Unihan の `壹` と `一` の意味上の関係、旧版は引き続き参照できます。
+3. 審査担当者が提案詳細で原文、根拠、クラスタの差分を確認します。差し戻しを受けた提案者は理由を読み、修正版を提出できます。
+4. 審査担当者が承認し、公開担当者が「新しい版として公開」を押します。公開版の差分に旧注釈の一件が表示され、`壹 → 壱` の新旧字体、Unihan の `壹` と `一` の意味上の関係、旧版も参照できます。
 
-提案に対象版を記録し、版が変わった場合は最新の版から再提案します。公開処理は、元の資料と他の判断を新しい版に引き継ぎ、クラスタを再計算してから、D1 のバッチで版の登録と切替を行います。 [D1 のバッチ処理](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+提案の対象版が更新された場合は最新の版から再提案します。公開時は対象版と公開権限を確認し、入力・判断・索引・公開者・現在版を D1 の一つのバッチで記録します。 [D1 のバッチ処理](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
+
+### ローカルで権限を検証する
+
+新しい作業ディレクトリで `build` と `export` を実行します。`approve` を省き、訂正前の版だけを用意します。以下のコマンドは別のローカル D1 を作り、Wrangler の模擬認証で提案者・審査担当者・公開担当者を切り替えて検証します。 [Access のローカル開発](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#test-ctxaccess-locally)
+
+```sh
+python3 -B scripts/check_editorial_access.py "$moji_preview/seed.sql"
+```
+
+### 編集の試行環境を構成する
+
+`preview/wrangler.editorial.jsonc` を基に、試行用の D1 と専用のホストで Worker を動かします。対象ホストを保護する Access アプリを設定し、そのアプリの Audience (AUD) タグを `EDITORIAL_ACCESS_AUDIENCE` に渡します。ホストは編集 Worker に直接接続します。 [Access アプリの設定と制約](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#ctxaccess-limitations)
+
+ログイン後の `/editorial/account` に表示される主体 ID を使い、運用担当者が試行用 D1 の `editorial_roles` に `reviewer` と `publisher` を付与します。標準の提案権限はログインした利用者にあります。公開の記録は `editorial_releases` から、承認した提案の稿までたどれます。
 
 ## 現在の版を切り替える
 

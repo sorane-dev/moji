@@ -177,8 +177,8 @@ async fn sitemap(db: &D1Database, version: &str) -> Result<Response> {
 }
 
 #[event(fetch)]
-pub async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
-    match route(request, env).await {
+pub async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response> {
+    match route(request, env, &ctx).await {
         Ok(mut response) => {
             if !response.headers().has("Cache-Control")? {
                 response.headers_mut().set("Cache-Control", "no-store")?;
@@ -207,13 +207,29 @@ pub async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response
     }
 }
 
-async fn route(request: Request, env: Env) -> Result<Response> {
+async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let url = request.url()?;
     let path = url.path();
-    let editorial = cfg!(feature = "editorial-preview") && url.host_str() == Some("127.0.0.1");
+    let editorial = cfg!(feature = "editorial-preview");
     #[cfg(feature = "editorial-preview")]
-    if editorial && path.starts_with("/editorial/") {
-        return prevent_indexing(editorial::route(request, env.d1("DB")?, &url).await?);
+    {
+        let audience = env
+            .var("EDITORIAL_ACCESS_AUDIENCE")
+            .ok()
+            .map(|binding| binding.to_string());
+        let Some(audience) = audience.as_deref().filter(|value| !value.is_empty()) else {
+            return prevent_indexing(Response::error("編集環境の Access 設定が必要です。", 503)?);
+        };
+        let db = env.d1("DB")?;
+        let Some(actor) = editorial::Actor::from_access(_ctx, &db, audience).await? else {
+            return prevent_indexing(Response::error("編集環境にログインしてください。", 401)?);
+        };
+        if path.starts_with("/editorial/") {
+            return prevent_indexing(editorial::route(request, db, &url, &actor).await?);
+        }
+        if path == "/sitemap.xml" {
+            return prevent_indexing(Response::error("ページが見つかりません。", 404)?);
+        }
     }
     if request.method() != Method::Get {
         let mut response = Response::error("GET only", 405)?;
@@ -301,7 +317,8 @@ async fn route(request: Request, env: Env) -> Result<Response> {
             404
         }));
     }
-    let canonical = (found
+    let canonical = (!editorial
+        && found
         && permalink.is_some()
         && requested.is_none()
         && compare.is_none()

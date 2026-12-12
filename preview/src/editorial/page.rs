@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use worker::{D1Database, Response, Result};
 
+use super::Actor;
 use super::store::{
     Claim, Draft, Evidence, claim, clusters, earlier_revisions, evidence, scalar, unicode,
 };
@@ -9,8 +10,26 @@ use crate::{CLUSTER, Member, page as search_page, rows};
 
 pub(super) fn html(title: &str, body: &str) -> Result<Response> {
     Response::from_html(format!(
-        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title} | moji</title><link rel=\"stylesheet\" href=\"/search/style.css\"></head><body><header class=\"masthead\"><a href=\"/search\">moji</a><a href=\"/editorial/proposals\">訂正提案</a><span>ローカル編集プレビュー</span></header><main><h1>{title}</h1>{body}</main></body></html>"
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title} | moji</title><link rel=\"stylesheet\" href=\"/search/style.css\"></head><body><header class=\"masthead\"><a href=\"/search\">moji</a><a href=\"/editorial/proposals\">訂正提案</a><a href=\"/editorial/account\">アカウント</a></header><main><h1>{title}</h1>{body}</main></body></html>"
     ))
+}
+
+pub(super) fn account(actor: &Actor) -> Result<Response> {
+    let mut roles = vec!["提案"];
+    if actor.reviewer {
+        roles.push("審査");
+    }
+    if actor.publisher {
+        roles.push("公開");
+    }
+    html(
+        "アカウント",
+        &format!(
+            "<section class=\"panel\"><p>主体 ID <code>{}</code></p><p>権限 {}</p></section>",
+            search_page::escape(&actor.key),
+            roles.join("、")
+        ),
+    )
 }
 
 fn citation(source: &str, version: &str, locator: &str, uri: Option<&str>) -> String {
@@ -109,7 +128,7 @@ pub(super) fn proposal_form(
     form
 }
 
-pub(super) async fn review_page(db: &D1Database, draft: &Draft) -> Result<Response> {
+pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -> Result<Response> {
     let id = draft.claim_id.to_string();
     let Some(claim) = claim(db, &draft.base, &id).await? else {
         return Response::error("対象の記載が見つかりません。", 404);
@@ -153,6 +172,13 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft) -> Result<Respon
             "<p><a href=\"{}?{}\">公開版と訂正前の差分を確認</a></p>",
             search_page::escape(&crate::detail_path(&claim.subject_value)),
             search_page::escape(&compare)
+        );
+    }
+    if let Some(publisher) = &draft.publisher_key {
+        let _ = write!(
+            body,
+            "<p class=\"secondary\">公開者 <code>{}</code></p>",
+            search_page::escape(publisher)
         );
     }
     let history = earlier_revisions(db, draft).await?;
@@ -219,16 +245,16 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft) -> Result<Respon
         let route = format!("/editorial/proposals/{}", draft.proposal_id);
         let revision = draft.revision_id;
         match draft.verdict.as_deref() {
-            None => {
+            None if actor.can_review(draft) => {
                 let _ = write!(
                     body,
                     "<section class=\"panel\"><h2>審査する</h2><form class=\"editorial-form\" method=\"post\" action=\"{route}/review\"><input type=\"hidden\" name=\"revision\" value=\"{revision}\"><div><label for=\"review-reason\">審査理由</label><textarea id=\"review-reason\" name=\"reason\" rows=\"3\" maxlength=\"500\" required></textarea></div><div class=\"editorial-actions\"><button name=\"verdict\" value=\"approved\">承認</button><button name=\"verdict\" value=\"returned\">差し戻し</button><button name=\"verdict\" value=\"rejected\">却下</button></div></form></section>"
                 );
             }
-            Some("returned") => {
+            Some("returned") if actor.owns(draft) => {
                 body.push_str(&proposal_form(&options, Some(draft), &draft.base, &id))
             }
-            Some("approved") if draft.release.is_none() => {
+            Some("approved") if actor.publisher && draft.release.is_none() => {
                 let _ = write!(
                     body,
                     "<section class=\"panel\"><form class=\"editorial-form\" method=\"post\" action=\"{route}/publish\"><input type=\"hidden\" name=\"revision\" value=\"{revision}\"><button type=\"submit\">新しい版として公開</button></form></section>"
