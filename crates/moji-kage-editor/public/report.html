@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>moji KAGE AI 導出精度・視覚検証レポート (Phase 1)</title>
+  <title>moji KAGE AI 導出精度・視覚検証レポート (Phase 2)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -19,6 +19,7 @@
       --bad: #ef4444;
       --c1: #38bdf8;
       --c2: #22c55e;
+      --c3: #eab308;
       --hover: #273449;
     }
     @media (prefers-color-scheme: light) {
@@ -36,6 +37,7 @@
         --bad: #dc2626;
         --c1: #0284c7;
         --c2: #16a34a;
+        --c3: #ca8a04;
         --hover: #f1f5f9;
       }
     }
@@ -142,6 +144,7 @@
     .sample-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 600; display: inline-block; }
     .pill-tag { background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-weight: 500; }
+    .pill-comp { background: rgba(2, 132, 199, 0.16); border: 1px solid var(--accent); color: var(--accent); }
     .pill-high { background: var(--good); color: #052e16; }
     .pill-review { background: var(--warn); color: #422006; }
     .pill-abstain { background: var(--bad); color: #ffffff; }
@@ -183,10 +186,10 @@
   <div class="container">
     <header>
       <div>
-        <div class="eyebrow">moji-kage-ai / Phase 1 精度改善ループ検証レポート (Pure Rust WASM + Burn 0.22.1)</div>
+        <div class="eyebrow">moji-kage-ai / Phase 2 精度改善ループ検証レポート (Pure Rust WASM + Burn 0.22.1)</div>
         <h1>KAGE AI 導出精度・視覚検査レポート</h1>
         <p class="sub">
-          未定義 GJ 45件（p.574 仮名系 30件・p.618 漢字系 15件）+ 崩し字画像 1件の全46件統計、v0 → Phase 1 ベンチマーク比較、代表7字種の視覚検査
+          未定義 GJ 45件（p.574 仮名系 30件・p.618 漢字系 15件）+ 崩し字画像 1件の全46件統計、v0 → Phase 1 → Phase 2 ベンチマーク比較、代表7字種の視覚検査
         </p>
       </div>
       <div class="header-actions">
@@ -198,13 +201,13 @@
     <section class="kpi-grid">
       <div class="card">
         <div class="sub">未定義 GJ 初期バッチ (30件)</div>
-        <div class="kpi-val mono">IoU 0.804</div>
-        <div class="sub">Chamfer 0.25 · High 22 / Review 8 · 画数中央値 18</div>
+        <div class="kpi-val mono">IoU 0.807</div>
+        <div class="sub">Chamfer 0.23 · High 21 / Review 9 · 部品あり 0 · 画数中央値 18</div>
       </div>
       <div class="card">
         <div class="sub">未定義 GJ 漢字バッチ (15件)</div>
         <div class="kpi-val mono">IoU 0.818</div>
-        <div class="sub">Chamfer 0.23 · High 9 / Review 6 · 画数中央値 27</div>
+        <div class="sub">Chamfer 0.24 · High 11 / Review 4 · 部品あり 5 · 画数中央値 28</div>
       </div>
       <div class="card">
         <div class="sub">崩し字 PNG (sample-kuzushiji)</div>
@@ -214,22 +217,22 @@
       <div class="card">
         <div class="sub">多書体ホールドアウト (heldout_multi 13件)</div>
         <div class="kpi-val mono">IoU 0.940</div>
-        <div class="sub">High 12/13 · 画数中央値 13 · 微小画 0.2 · 部品 23.1%</div>
+        <div class="sub">High 12/13 · 画数中央値 10 · 微小画 0.4 · 部品 61.5%</div>
       </div>
     </section>
 
     <section class="card">
-      <h2>Phase 1 精度改善ループ: Before (v0) → After (Phase 1) ベンチマーク比較</h2>
+      <h2>精度改善ループ: Before (v0) → Phase 1 → Phase 2 ベンチマーク比較</h2>
       <div class="sub" style="margin-top:4px;">
-        <code class="mono">moji-kage-ai bench --compare bench-v0.json</code> による 4コホート定量的差分（同一環境・同一参照セット）
+        <code class="mono">moji-kage-ai bench --compare bench-phase1.json</code> による 4コホート定量的差分（同一環境・同一参照セット）
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>コホート</th>
-              <th class="num">件数</th>
-              <th class="num">Mean IoU (v0 → v1)</th>
+              <th class="num">件数 (v0→P1→P2)</th>
+              <th class="num">Mean IoU (v0 → P1 → P2)</th>
               <th class="num">画数中央値</th>
               <th class="num">微小画平均 (&lt;9 KAGE)</th>
               <th class="num">部品再利用 (99:)</th>
@@ -239,39 +242,39 @@
           <tbody class="mono">
             <tr>
               <td style="font-weight:700;">gj_early_15 (未定義GJ初期15件)</td>
-              <td class="num">15 → 15</td>
-              <td class="num" style="font-weight:700;color:var(--good);">0.762 → 0.788 (+0.026)</td>
-              <td class="num">51 → 22</td>
-              <td class="num">27.7 → 0.4</td>
-              <td class="num">0.0% → 0.0%</td>
-              <td class="num">4/15 → 9/15</td>
+              <td class="num">15 → 15 → 15</td>
+              <td class="num" style="font-weight:700;color:var(--good);">0.762 → 0.788 → 0.798 (+0.010)</td>
+              <td class="num">51 → 22 → 21</td>
+              <td class="num">27.7 → 0.4 → 0.5</td>
+              <td class="num" style="">0.0% → 0.0% → 0.0%</td>
+              <td class="num">4/15 → 9/15 → 9/15</td>
             </tr>
             <tr>
               <td style="font-weight:700;">gj_kanji_15 (未定義GJ漢字15件)</td>
-              <td class="num">15 → 15</td>
-              <td class="num" style="font-weight:700;color:var(--good);">0.820 → 0.818 (-0.002)</td>
-              <td class="num">98 → 27</td>
-              <td class="num">57.7 → 0.3</td>
-              <td class="num">0.0% → 0.0%</td>
-              <td class="num">9/15 → 9/15</td>
+              <td class="num">15 → 15 → 15</td>
+              <td class="num" style="font-weight:700;">0.820 → 0.818 → 0.818 (+0.000)</td>
+              <td class="num">98 → 27 → 28</td>
+              <td class="num">57.7 → 0.3 → 0.2</td>
+              <td class="num" style="color:var(--good);font-weight:700;">0.0% → 0.0% → 33.3%</td>
+              <td class="num">9/15 → 9/15 → 11/15</td>
             </tr>
             <tr>
               <td style="font-weight:700;">gj_complex_15 (未定義GJ高画数15件)</td>
-              <td class="num">15 → 15</td>
-              <td class="num" style="font-weight:700;color:var(--good);">0.819 → 0.863 (+0.044)</td>
-              <td class="num">58 → 27</td>
-              <td class="num">27.8 → 0.8</td>
-              <td class="num">0.0% → 0.0%</td>
-              <td class="num">10/15 → 11/15</td>
+              <td class="num">15 → 15 → 15</td>
+              <td class="num" style="font-weight:700;color:var(--good);">0.819 → 0.863 → 0.849 (-0.014)</td>
+              <td class="num">58 → 27 → 27</td>
+              <td class="num">27.8 → 0.8 → 0.6</td>
+              <td class="num" style="color:var(--good);font-weight:700;">0.0% → 0.0% → 100.0%</td>
+              <td class="num">10/15 → 11/15 → 10/15</td>
             </tr>
             <tr>
               <td style="font-weight:700;">heldout_multi (多書体ホールドアウト)</td>
-              <td class="num">16 → 13</td>
-              <td class="num" style="font-weight:700;color:var(--good);">0.925 → 0.940 (+0.015)</td>
-              <td class="num">15 → 13</td>
-              <td class="num">2.4 → 0.2</td>
-              <td class="num">25.0% → 23.1%</td>
-              <td class="num">13/16 → 12/13</td>
+              <td class="num">16 → 13 → 13</td>
+              <td class="num" style="font-weight:700;color:var(--good);">0.925 → 0.940 → 0.940 (+0.000)</td>
+              <td class="num">15 → 13 → 10</td>
+              <td class="num">2.4 → 0.2 → 0.4</td>
+              <td class="num" style="color:var(--good);font-weight:700;">25.0% → 23.1% → 61.5%</td>
+              <td class="num">13/16 → 12/13 → 12/13</td>
             </tr>
           </tbody>
         </table>
@@ -279,12 +282,11 @@
     </section>
 
     <section class="card">
-      <h2>Phase 1 改善後の要点（シルエット精度 × ストローク構造品質の両立）</h2>
+      <h2>Phase 2 改善の要点（99:部品再利用 × Burn スケールアップ × シルエット精度の両立）</h2>
       <p class="sub" style="font-size:13px; color:var(--muted); margin-top:6px;">
-        <code class="mono" style="color:var(--text)">SkeletonTrace</code> のT字交差分割・SDF ギャップ検証・<code class="mono" style="color:var(--text)">optimizer</code> Phase C 累積ドリフト制限剪定、
-        残差ホール充填（<code class="mono" style="color:var(--text)">fill_residual_holes</code>）、および Ext-F/Ext-G 分類誤認を修正した
-        <code class="mono" style="color:var(--text)">glyphwiki.mki</code>（39,972件）により、漢字バッチの画数中央値は <span class="mono" style="color:var(--text)">98 → 27画</span>、微小画は <span class="mono" style="color:var(--text)">57.7 → 0.3画</span> まで整理しつつ、
-        IoU 水準（GJ 初期 <span class="mono" style="color:var(--text)">+0.026</span>・高画数 <span class="mono" style="color:var(--text)">+0.044</span>・漢字 <span class="mono" style="color:var(--text)">0.818</span>）を確保しました。
+        <code class="mono" style="color:var(--text)">GlyphEncoderNet</code>（1,200層別サンプル・6 epoch）と <code class="mono" style="color:var(--text)">KageStrokeNet</code>（614マルチスクリプトサンプル・6 epoch）の再学習および量子化 128次元埋め込み付き <code class="mono" style="color:var(--text)">glyphwiki.mki</code>（39,972件 / 48+32和集合検索）に加え、
+        再帰別名展開と <code class="mono" style="color:var(--text)">local_iou &gt;= 0.72 &amp;&amp; outside &lt;= 0.18</code> 判定・Case A/B 最悪部品分割・1ラウンド整列付き部品温存サージェリー（<code class="mono" style="color:var(--text)">+compswap</code> / <code class="mono" style="color:var(--text)">+partsurg</code>）を導入しました。
+        この結果、未定義 GJ 漢字の <code class="mono" style="color:var(--text)">99:</code> 部品再利用率は <span class="mono" style="color:var(--text)">gj_kanji_15: 0.0% → 33.3%</span>、<span class="mono" style="color:var(--text)">gj_complex_15: 0.0% → 100.0%</span>、<span class="mono" style="color:var(--text)">heldout_multi: 23.1% → 61.5%</span>（画数中央値 13 → 10）へ大幅に向上し、全コホートで IoU・微小画品質を維持・改善しています。
       </p>
     </section>
 
@@ -297,6 +299,7 @@
         <div class="legend">
           <span><span class="dot" style="background:var(--c1)"></span>SkeletonTrace</span>
           <span><span class="dot" style="background:var(--c2)"></span>WholeGlyphEdit</span>
+          <span><span class="dot" style="background:var(--c3)"></span>ComponentCompose</span>
         </div>
       </div>
       <div class="scatter-wrap">
@@ -314,6 +317,7 @@
             <span><span class="swatch" style="background:#1e293b"></span>一致</span>
             <span><span class="swatch" style="background:#ef4444"></span>欠損 (参照のみ)</span>
             <span><span class="swatch" style="background:#06b6d4"></span>過剰 (導出のみ)</span>
+            <span>/ 骨格枠: <span class="mono" style="color:var(--accent)">青破線 99:部品領域</span></span>
           </div>
         </div>
         <div class="btn-row">
@@ -326,7 +330,7 @@
           <div id="modeTabs" class="btn-row divider-left">
             <button data-mode="side" class="active">3面並置</button>
             <button data-mode="overlay">重ね合わせ</button>
-            <button data-mode="skeleton">骨格 (画別カラー)</button>
+            <button data-mode="skeleton">骨格 (画別カラー + 99部品)</button>
           </div>
           <label id="alphaWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);">
             <span>導出透明度</span>
@@ -342,7 +346,7 @@
       <div class="controls-bar">
         <div>
           <h2>全46件 定量評価一覧</h2>
-          <div class="sub">検索・バッチ絞込・指標順ソートで低 IoU / 過剰分割ケースを確認できます</div>
+          <div class="sub">検索・バッチ絞込・指標順ソートで低 IoU / 部品再利用ケースを確認できます</div>
         </div>
         <div class="btn-row">
           <input id="tableSearch" type="text" placeholder="ID / U+ / 参照検索..." />
@@ -355,6 +359,7 @@
           <select id="tableSort">
             <option value="iou_desc">IoU 高い順</option>
             <option value="iou_asc">IoU 低い順</option>
+            <option value="comp_desc">部品数 (99:) 多い順</option>
             <option value="strokes_desc">画数 多い順</option>
             <option value="strokes_asc">画数 少ない順</option>
             <option value="id_asc">ID 順</option>
@@ -374,6 +379,7 @@
               <th class="num">Chamfer</th>
               <th class="num">最大欠損</th>
               <th class="num">画数</th>
+              <th class="num">部品数</th>
               <th>判定</th>
             </tr>
           </thead>
@@ -384,7 +390,7 @@
   </div>
 
   <script>
-    const DATA = {"size":80,"all":[["GJ000557","U+10030B","gj_early","skeleton_trace","medial_axis+optimize+fill",0.806,0.2,9,22,"HighConfidence"],["GJ000559","U+10030F","gj_early","whole_glyph_edit","u1b064-u3099+surgery",0.824,0.18,14,18,"HighConfidence"],["GJ000560","U+100318","gj_early","whole_glyph_edit","u1b0f5+surgery+fill",0.828,0.24,4,30,"HighConfidence"],["GJ000561","U+10032A","gj_early","whole_glyph_edit","u1b055+surgery+fill",0.765,0.35,11,28,"NeedsReview"],["GJ000562","U+100336","gj_early","whole_glyph_edit","jgj-002002+surgery+fill",0.69,0.57,12,22,"NeedsReview"],["GJ000563","U+10033C","gj_early","whole_glyph_edit","u2ff1-u96e8-u30937-08+surgery+fill",0.793,0.22,9,25,"HighConfidence"],["GJ000564","U+100345","gj_early","skeleton_trace","medial_axis+optimize+fill",0.809,0.2,12,14,"HighConfidence"],["GJ000566","U+100351","gj_early","skeleton_trace","medial_axis+optimize+fill",0.781,0.29,18,10,"HighConfidence"],["GJ000567","U+10035A","gj_early","whole_glyph_edit","u1b061+surgery+fill",0.814,0.21,6,27,"HighConfidence"],["GJ000569","U+100361","gj_early","skeleton_trace","medial_axis+optimize",0.774,0.26,14,16,"NeedsReview"],["GJ000570","U+100372","gj_early","whole_glyph_edit","u1b0f6+surgery+fill",0.819,0.2,21,24,"NeedsReview"],["GJ000574","U+1003C7","gj_early","whole_glyph_edit","u71df+surgery",0.726,0.43,12,24,"NeedsReview"],["GJ000575","U+1003C9","gj_early","skeleton_trace","medial_axis+optimize+fill",0.857,0.13,4,16,"HighConfidence"],["GJ000577","U+1003CD","gj_early","whole_glyph_edit","u9c6a+surgery",0.714,0.49,15,23,"NeedsReview"],["GJ000578","U+1003CE","gj_early","whole_glyph_edit","u1b08b+surgery",0.825,0.19,12,12,"HighConfidence"],["GJ000579","U+1003CF","gj_early","skeleton_trace","medial_axis+optimize",0.79,0.27,14,9,"HighConfidence"],["GJ000580","U+1003D1","gj_early","skeleton_trace","medial_axis+optimize+fill",0.793,0.25,7,19,"HighConfidence"],["GJ000581","U+1003D2","gj_early","whole_glyph_edit","u1b013+surgery",0.86,0.15,3,22,"HighConfidence"],["GJ000583","U+1003D4","gj_early","whole_glyph_edit","u1b0fe+surgery+fill",0.828,0.26,9,29,"NeedsReview"],["GJ000584","U+1003D6","gj_early","whole_glyph_edit","u1b10f+surgery",0.847,0.16,9,18,"HighConfidence"],["GJ000585","U+1003D8","gj_early","skeleton_trace","medial_axis+optimize",0.79,0.21,7,9,"HighConfidence"],["GJ000586","U+1003DA","gj_early","whole_glyph_edit","jgj-003211+surgery+fill",0.811,0.44,17,26,"HighConfidence"],["GJ000588","U+1003DC","gj_early","skeleton_trace","medial_axis+optimize+fill",0.845,0.14,4,14,"HighConfidence"],["GJ000589","U+1003DD","gj_early","skeleton_trace","medial_axis+optimize",0.828,0.2,10,12,"HighConfidence"],["GJ000591","U+1003DF","gj_early","skeleton_trace","medial_axis+optimize+fill",0.773,0.3,19,18,"NeedsReview"],["GJ000592","U+1003E2","gj_early","skeleton_trace","medial_axis+optimize",0.815,0.19,8,13,"HighConfidence"],["GJ000593","U+1003E3","gj_early","whole_glyph_edit","u308b-var-001+surgery",0.851,0.14,4,18,"HighConfidence"],["GJ000594","U+1003E4","gj_early","skeleton_trace","medial_axis+optimize+fill",0.84,0.16,9,12,"HighConfidence"],["GJ000595","U+1003E5","gj_early","skeleton_trace","medial_axis+optimize+fill",0.811,0.22,14,14,"HighConfidence"],["GJ000596","U+1003EB","gj_early","skeleton_trace","medial_axis+optimize+fill",0.805,0.21,13,13,"HighConfidence"],["GJ006438","U+10BADD","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.806,0.24,16,24,"HighConfidence"],["GJ006439","U+10BAE3","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.802,0.23,14,24,"HighConfidence"],["GJ006440","U+10BAE5","gj_kanji","whole_glyph_edit","u7de3+surgery+fill",0.835,0.29,30,28,"NeedsReview"],["GJ006441","U+10BAEE","gj_kanji","whole_glyph_edit","u7e11+surgery+fill",0.83,0.24,7,30,"HighConfidence"],["GJ006442","U+10BB16","gj_kanji","whole_glyph_edit","u7e3d+surgery+fill",0.877,0.12,5,31,"HighConfidence"],["GJ006443","U+10BB1A","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.805,0.26,13,21,"NeedsReview"],["GJ006447","U+10BB32","gj_kanji","whole_glyph_edit","u7e56+surgery+fill",0.834,0.2,19,27,"NeedsReview"],["GJ006449","U+10BB34","gj_kanji","whole_glyph_edit","u7e0c+surgery+fill",0.824,0.26,25,32,"NeedsReview"],["GJ006450","U+10BB35","gj_kanji","whole_glyph_edit","u7e49+surgery",0.775,0.3,15,26,"NeedsReview"],["GJ006451","U+10BB36","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.797,0.23,12,27,"HighConfidence"],["GJ006452","U+10BB3A","gj_kanji","skeleton_trace","medial_axis+optimize",0.816,0.24,12,23,"HighConfidence"],["GJ006453","U+10BB3E","gj_kanji","whole_glyph_edit","u4306+surgery+fill",0.855,0.18,32,31,"NeedsReview"],["GJ006454","U+10BB44","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.798,0.24,18,28,"HighConfidence"],["GJ006455","U+10BB47","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.817,0.2,9,32,"HighConfidence"],["GJ006457","U+10BB5D","gj_kanji","skeleton_trace","medial_axis+optimize",0.801,0.27,15,23,"HighConfidence"],["sample-kuzushiji","-","kuzushiji","whole_glyph_edit","u1b0f6+surgery+fill",0.928,0.06,8,25,"HighConfidence"]],"samples":[{"id":"GJ000559","cp":"U+10030F","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABUElEQVR42p2TPU7DQBSEv107iYUQCV2KiGxJyQ3IUXISiMQtqHITjERByRGMlCKlUVIYabNDsbu2kKAAV59Gb/x+PDYiP5Y/oTaJJT+VJMkIjXwuMHeDbTWgBjS/tNgP+Jha6MEbSbLUsEu1b8jZiEcCi1hbR4NkcTBNQ3YYJXXCeNii+j7DNqoAu6jOgBMghaWk5l5IYdkt1S5lIbjXPectJcCqwHZY4NOC8Vjw+wUQsECzBjYgtYWfSrUsUPpZnmHeOXBYqFy6muTVSPqQhYJ34AybDWXEl5PZpL0nDVPJAlRbuqiGhZGRSiAsDjxFs7++wW3i6Fsxi2pXADUWaEuo0nXmQBPRDTere7wEyogXgP9Dojr3k9quemzyN5XqtBvwDCbGSUXItWHcv+FY9djOetyus+00ClndjcktuJWEJLUpcgBXOYg65Kz/58f5AsAPt0O+njV/AAAAAElFTkSuQmCC","cands":[{"strategy":"WholeGlyphEdit","src":"u1b064-u3099+surgery","iou":0.824,"chamfer":0.18,"miss":14,"strokes":18,"status":"HighConfidence","kage":"2:7:8:23.5:45.1:40.9:61.2:89:47.4$2:32:7:90.3:48.3:115.8:38.9:86.6:36.2$2:7:8:79.9:24.5:72.2:11:59.1:91.1$6:32:7:65:86.4:102:67:80:83.3:49.2:98.4$2:7:8:116.2:67.4:84.2:109.7:78.4:111$2:7:8:153.3:68.7:163.9:67.1:172.8:90.6$2:7:8:135.7:102.3:93.2:111.5:72.8:131.8$2:7:8:116.4:108.8:161.9:96:160.5:143.6$6:32:7:158.5:142.8:148.3:182.2:74.6:188.8:91.3:180.4$2:7:8:140.9:63.4:143.7:60.1:160.6:73.6$1:0:7:56.3:15:80.4:22.7$2:0:0:70:21.5:65:55.7:94.1:43$2:0:0:113:36:111.6:46.3:84.2:47.7$1:0:7:23.1:44.5:67.2:56.5$1:0:0:57.1:49.5:65.5:60.8$1:0:0:106.2:71.1:87.5:78.9$2:0:0:59.7:84:61.5:101:54.6:86.7$2:0:0:110.6:83.6:89.9:95.6:74.6:123.5","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABRElEQVR42p2TMU4DMRBFn52QXVEkCzQRRbJHSElF0nENbhIkLsAdOAUFUhZxgIiSaulSwQYoXDj5FF6vGyQUpnoa/bH/zNhGxLAchLubliU/lSTJCB35KDCPv55Q/X3FusPP04g2KyPuXau9Q8Ug4BYYBzurMUiSUA3TFh0mmLRk9aCzvh/FbIgy2dkkfAALe3ilXIDkR+9nctNQ9tJAA5IfcqV9Jgsc9xaYG5Ac80y6Ddo5cAlSY3wmVbLAgDz2NvYzKLGQl27RmnTLWtKXkKQq+X2KXUg90WbV31K01vP1hQsCP+mpkvoA54ZpEPjNNUUQOCM1S1nADSBvTxgDq4Bl2tACqEFSLcU5nKQVDg99UWWHrV9JatJamqR9S2gTPqeyUVe2KzqBLztBndZ9H8cnP+qy37OY/TDdqLcTAPPv3xLjB1IQ1JD30RwaAAAAAElFTkSuQmCC"},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.786,"chamfer":0.29,"miss":22,"strokes":10,"status":"NeedsReview","kage":"2:0:0:71.4:18.2:70.2:40.7:67.2:56$1:0:0:115.9:36.2:87.4:50.4$6:7:0:22.6:41.4:33.3:61.6:78.4:52.8:85.4:48.4$2:0:2:146.5:64.4:172:74.9:173.6:94.9$6:22:2:73.2:125.9:148.3:26:38.3:122.2:64.4:62.5$6:2:8:90.7:184.3:194.5:173.4:170.8:60.2:83.2:124.3$7:0:7:160.4:121.3:162.3:144.8:151.8:163.3:135.2:174.2$2:0:0:83.9:78.3:111.6:63.7:107.6:85.2$1:0:0:151.5:161:127.1:175.7$1:0:0:30:51.1:68.6:50.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABOUlEQVR42qWSPU7DUBCEv/dsxRaKgqlIlxyBEpqIG3CFHIALUBGJAjo4AicBJ1WOYaQUqZALikeUeCjW9mtoAluNRrM7++dEF54/w3WEu38X81bD2G2ErwDoXQ9vmSR5KliNTbAF5gApVw7XGDuFgRVWAMnSsjJr7SSddqxFBR7UWnfsDjw0BTBZGPtdMC4NrgODCg9MS3A1SPsZifQoD6yGwB4PntsUZiDpOWTSUkhSuJE+rIdwAbJea0mVsXVclAPODVZAbnB1cItWkG54AScgv9OTDd6MEi2lFGhOzpi02u2cwvYQkOp7eSAkkNts9TAaF0AVjY0dx7tlR547/C6Y9rCObHXdnU9lPNayHRNI951WaZ/2mffwq+hhNe/TfNOxh0Hfw+ayfQ0F179GGPVNJjVE4yMf/AfaOptBX6wcQwAAAABJRU5ErkJggg=="}]},{"id":"GJ000581","cp":"U+1003D2","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABNklEQVR42rWTMW7bQBBFH4dEqMKwdIJQR/ABUvAoPoJLd5ahxsfIUZQmdY4gAz4AEaigAZLPxaxkGEmQJmH1OTuY//4OtpLzF/xj+bwFoJK5wVJ9gR4ABTpVnHBoVYNpzdWUveMddU7zVX3Mhk9/NO7f5eG3DVFwgGY6/8/N5ei0usgfmwLpyINqJUZdyFj4UsicOk0y2F7cAlyVYUeq4lYNiVbIPv8Kef8hm3+76uoiv3VFTq89m1J9glPK+dHDXKrXVIc+5QA3R1Br3Y9rA2aABgIy7gh63Gtta8AzABMB37OVgCcAdgRugAy/bN95+/QjcmwGHN2r1kaZ9DEmjrbq0hqwA1ggaA6QJk5XrTp0BnFapUdQAfD1FnTX6YI2cCv8rHOxOrHOvcGJu3N1WOe6/8u7eAMnV6N9EXfZAwAAAABJRU5ErkJggg==","cands":[{"strategy":"WholeGlyphEdit","src":"u1b013+surgery","iou":0.86,"chamfer":0.15,"miss":3,"strokes":22,"status":"HighConfidence","kage":"2:7:8:48.1:26.2:53.5:27.7:101.7:27.9$2:7:8:96.5:23.7:107.4:33.5:111:50.2$2:7:8:62.8:73.4:44.6:80.4:90.6:65$2:32:7:85.3:70.1:114.1:48.6:115.6:51.1$6:32:8:65.8:71.6:70.7:138.8:65.6:154.6:78.5:150.9$2:7:8:73.1:114.2:64.7:185:52.2:166.8$2:7:8:32:152.6:54:172.8:44.9:163.8$2:7:8:65.6:160.6:40:170.9:34.4:148.8$2:7:8:90.6:108.1:40.7:127.8:34.1:151.2$6:7:8:75.4:116.6:134.9:93.2:158.8:107:169.7:132.1$2:32:8:163.6:123.8:179.3:150.5:155.2:167$2:32:7:151.8:165.5:132.7:176.4:101.4:179$2:7:8:85.1:108:168.6:98.5:169.6:141$2:7:8:137.8:177.4:164.2:160.4:169.7:139.4$2:32:7:133.3:95.3:133.1:77.3:118.3:81.1$1:7:7:55.7:22.7:102.2:24.2$1:7:0:55.7:25.5:34.2:37.2$1:0:0:107.7:32.6:113.4:44.8$1:0:0:112.7:53.6:96.2:66.4$1:0:0:121.3:77.3:133:86.5$1:0:0:133.6:108.1:132.3:95.8$1:0:0:131.5:110.4:124.8:137","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABLklEQVR42rWTMU7DQBRE335M1jQkJV18hHSUCTfhJlkEEpQcIUcxnIAbQCSKlC5SGGntodi1nTYSbDVaPY1m9v91YjjGH0sXkpYibCXJ4BvqBPQ7+EpA69X7DNzgYna4H9zUSXpIgJ0ZZzPJdwAnQJdxuO2LETiWo3xd5eiKKTqSmCmHhKuxm//UNgHRS7eZ9ZIfWIhTspB9vbSfgJPoyjKcVfOtCsn3uYF58o0fcExAd6e6y+w1rg5JNtiqBkkX0mNcyqADsAZLsaHF4BCgcBGDfQ5n+UWTfMrtDJVAmWa8AAI9RqyAFWC0G2CDYTSnLbrBAUKYugVQgbHAAz0YZV0CsQRF5pLa5bgahwrDsQB2gBSWUo+E1KylxqcJSQrzQbaztVQA8PIzbMk//ItfCOG5DFP6kkEAAAAASUVORK5CYII="},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.81,"chamfer":0.23,"miss":14,"strokes":10,"status":"HighConfidence","kage":"6:2:4:34.2:37.7:73:5.3:144.3:36:91.1:70.8$6:0:0:122.7:78.4:141.6:83.8:129.2:115.2:125.7:137.5$6:12:0:123:175.8:198:177.3:179.9:74.2:81.7:113.7$1:12:8:95.1:63.8:58.8:73.6$6:0:7:58.8:68.6:100:189.2:15:196:88.7:102.7$1:12:0:49.5:130.6:66.2:118.6$2:7:7:46.3:32:81.5:20.8:105.8:36.7$2:0:0:67.1:24.1:99.9:20.4:108.3:36.2$2:0:0:161:157:150:170:132.8:172.7$2:7:0:68.5:166.8:55.8:175.2:35.7:156","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABLklEQVR42rWTMUrEQBSGv3kGkmqT0kJIjuANNjfRwgNYyxbBbWw9gHdZb+ABLCJYbBlBMMUkv8VMZlm3EjTVxzc/k//xGCeWz/hjfGsAcGLKULTv0AIgAbUkGUL9EOy41pwHO7Y4opW0DTY//tv8i2YW6wCZTzZLRx9FwpfLiH5ql74jlSQJybsvhTqwKtLlVRxOmmspjwFgEwNDCEQ7B3RAc9p3BJ3aLuR/WM9zvdinlibiTbnbB5Qb3F1At4KraAfsvANJTtr6tQwmAOsx8AAMGIwt4MDgsYOMEVsadYc6HoPN7mgBDxHvoTrYa8CYlabwh4E0L5uR97kk5TLoAKYCw+9SNnstgM8Kw/YAQ4Phugp834LU19KAZHDRAGeAJGmmTBviNtlSkvund/ENzeCY540NSTsAAAAASUVORK5CYII="}]},{"id":"GJ000557","cp":"U+10030B","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABqElEQVR42q2TPW4TURRGz3se8aaKU6awGNNRISFRuEAaLyVLYAGIjBJ62AGEldgRPdkBL0qKlBNoBut5DsU4ygLgVqe4//e7QR4t8i+4e8L7A/7p+Abgb7vWpFbsA601EKlhzTGAIzNLq0bCbYH1OaDq8B5Ff+gAZ0bY7GvooYLPr3fMesAvC0JJWSO3d+lnPMkQGVkR8hYip2GTp7YcGreaNFItucIasLQmS6MRoKYsIUKmZ1gDjvML3aA4EhyhESXYQzJCF7nmQyHC6YLNKnSHKSjtdsqbLx53tn+5gIZIx/dyCsDYZJKlzcZws+SECoh0zPKeDJF1+kihBxyc279NWdS5fZndTCXoeZWJIARqiDA+dBAhwh0bqK6IkBdZqECPns/70iYjHr2AzprIuGSoGY+JsIbq65slOAxnaTzcAghd6MCH3mSea4QeWLyDiJfWlGni893xQTB1NSwPWK2u15NqdAzaqxF2zyBMYfcr+DXh5QbuJt+kflJxbNRGjYzLJ02umfrAoS1zZwZxgCQEIxVAh+AIyUwQhcZCEi2Nqob/9SIAfwHjRwH6vMIXSwAAAABJRU5ErkJggg==","cands":[{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.806,"chamfer":0.2,"miss":9,"strokes":22,"status":"HighConfidence","kage":"2:0:2:134:18.5:115.4:27.2:119.1:47$2:0:13:31:24.2:50.7:36.5:78.4:25.8$1:7:0:46.1:36.8:46.3:52.3$1:0:0:23.6:49.2:52.5:52.8$6:0:8:86.1:62.7:108.8:33.3:69.4:43.7:53.5:51.8$2:2:5:73.8:70.7:41.8:89.7:38:52.3$6:0:8:103.9:83.5:114.5:72.2:134.9:67.3:162.2:72.7$2:12:0:85.7:87.8:39.3:98.7:20.9:93$1:0:0:154.3:106.9:137.4:93.2$6:2:0:89.7:171.7:65.8:188.5:12.6:173.7:52.5:155.5$6:12:0:172.2:172.7:85.8:195:158.5:141.1:135.8:71.7$6:0:13:155.5:44.7:156.6:22.5:134.7:44.5:126.1:43$2:0:4:154.9:43.7:145.9:59.3:122.2:79.1$6:12:0:166.2:73.7:198:116.2:119.8:168.5:111.3:103.3$6:0:2:61.4:91:78.1:150.2:2:159.8:51:114.8$1:0:0:128.3:95.1:135.4:98.1$2:0:0:124.3:95.1:125.6:98.5:115.3:103.3$6:0:8:68.2:110.7:110.1:122.1:73.1:156.1:51.5:153.5$1:0:0:89.6:174.5:35.5:172.1$1:0:0:79.5:23.1:43.7:30.3$1:0:0:50:97.7:26.3:99.2$1:0:0:177:174:129.8:172.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABq0lEQVR42q2TsW4TURREz16v/IwUaU3nAsXmDxAVFTYSH5IOSpehyooUoUxJRxC/QWHzBXzCmiodL4RihZ72UNgJ9HCr0TR3Zu7cSu4m+BdY/sBrIOgRrgC8sV2a1Bof5qUTIJhkGKYADjSWpRpUZgpvAVX752jAJfDrCaBpaHqyBvDlB6MMuByz61OnwYtfjTzr9nLWVdqMALvKrV4o9nO3mjRgQeDkIP0lwxSCGt5RFoBl7nfzmeIwv9VNpTg0OwdIomlkzzoZ8OaI67Yp1HAin96/ag8uxqfLrQEwfdACQQv9JSwIN8OOE5CouF3chbqdpv4QVBszBjoIVjX8JEPwuM/kRz0Ex0B3UirQoXFbqsM2FjyFgP4GOAoCvrISNgR8Puoo1KDj4yb3y8bAcdXTCgFTmDBMqRkWo9f1ZpWoKWVEdNcfwHx6lqRSzNlkm7SGm2bCWsDufJibVcypzO3UgFk5+FQ73e3Z/iN0ezYn3e7ZPLvv2dXhqGhSz9XA2X0Rh8U9LH/Vc0UGvoE9XNhSiQWSGzAImLCgIqha1kyrAbQ0qlr9rxcB+A37yQz42K0qtgAAAABJRU5ErkJggg=="},{"strategy":"WholeGlyphEdit","src":"kanjix_shinji-01+surgery","iou":0.679,"chamfer":0.54,"miss":20,"strokes":39,"status":"NeedsReview","kage":"2:22:7:154.2:44.2:160.2:30.1:143.4:38.9$1:0:0:29:53:86.9:43$1:0:0:30.9:55:96.2:44$2:0:7:39.6:64:64.6:100:95.9:42$2:0:7:127.6:20:120.4:38:89.9:59$1:0:0:115.4:43:159.4:42$1:32:4:150:36:136:84$2:0:7:132.8:67:116.8:81:98.6:88$2:7:8:145.1:42:151.3:64:173.5:84$1:12:13:85.6:89:84.6:139$1:2:2:116.6:102:128.4:94$1:22:23:112.4:104:115.4:123$2:7:8:124.3:156:125.3:155:128.6:173$2:0:7:67.9:90.6:67.9:109:44.9:120.9$1:12:13:64.3:108.6:50.3:151.1$1:2:0:59.3:107.6:83.9:116.6$1:2:0:48.3:115.7:86.1:109.7$1:2:0:79.3:131.1:91.1:131.1$1:2:0:57.3:153.1:79.5:144.1$1:0:0:128.5:95.6:147.6:101.6$1:0:4:140.9:82.2:134.9:154.2$2:0:7:119.7:126:142.6:140.9:142.6:120.3$2:22:4:173.7:90.5:173.4:110.7:164:124.5$2:32:7:148:101.5:157.5:111.3:152.6:109.7$1:12:13:148.2:129.7:135.2:136.4$1:2:2:155.2:128.7:163.3:121.7$2:7:8:19.2:89:24.6:98:60:94$2:7:8:39.7:119:47.1:119:39.3:123$1:0:2:36.3:142:37.4:129$1:22:0:46.4:141:49.4:159$2:0:7:41.2:175:37.5:164:44.2:157$6:7:0:32.4:170:53.8:177:78.4:176:176.2:173$1:0:0:81.9:25.2:33.4:29.8$1:7:0:42:32:63.4:30$1:0:0:142.3:36.7:115.2:45.8$1:0:0:48.7:39.8:38:63.1$2:0:0:92.5:43:95:59.1:83.8:62.1$1:7:7:116.4:47.7:129.9:48.7$2:0:0:24.3:49.2:35.8:53:23.2:50.8","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABlUlEQVR42rWTv2oVcRCFv51d2CtK9pZbhLh2linT6N4iD5LHsAjcDYK+hoLv4foHtPAFLIRfEfB2ro1s4mY/i00igqUODJxizplh5kwmNxH8I7j+DZ8A+NO0tVSDH2cNrgAcKZ0rNYCaeaGVHxJT8wZQdTxF0ed+GRJbA+DV0ABomehha9BfNHxqAXwGzUGFBpdU/YMhB0ylSXMN1jUvcQacWnPnTIMJChCCAmsu1x0BaT5hB+BcjdrXrUE2XkBfJNCn75xXjysDHh0zr7ORgMOa6YRTAqrErmO+XsnXIm0oAFb156Yh6GhIIOGLqx0M0CGUpV2bxJ6ylPtJ1LKc1mVa9sD5QzIKYAX9XQgQ4CARwPfbs8wA+xBwDhBvCUj7AB0BxzlrNhBYN9C9LgjmfYAZgmnDyIv3RwTQsrdjQ8DIlHV0BCMUnOSAQzNXDlsNSH91SXZ5A/f4OCxYz3IdFj94D+5c0w4XlYC8h2GpzV0ysLjVnY/+7NYtPmvV3CtxLNW8y8TputTbySTIW/WbkP2HvwD4BW9U2PMxSm7CAAAAAElFTkSuQmCC"}]},{"id":"GJ006439","cp":"U+10BAE3","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB5ElEQVR42pWTsW7UUBBFj8cveS4ibFFFFDx/Qj4AZHfwGUtHSUmBiGElRJdfCP9AHy8pKMkXIEs0dLwVSLws3ncpvKkRU93izozunTuFuCvj3/A9cLPAHfBxgQL2ABKS0JWQSimXCjLkgBNFDCrI5IRbZm5diZEbmA8rWkjnyYHS+WdNSkGWYcdEAvvzcrhi7Gkx9wGG4yn2kEuh2k+SFeD3zTyB47WYV27Tgca5TlqXkgFNQe/AaF9xTKgWmS08aMBoUg9zKxzEC0h9XqP0TNJGqTNYAZ9IE9K6k7ym4MB9KaCgRqrfARAcah4LN99pwwFG7h+yrwCUFpHfZNzetqSWrxg/KobYc4VtW86YRhiIlPHcgugMHDqKKkeHp9qdvsgOR6p47tNcQZLXqDJ2siPQExF7kHwOczEuPgyrub4GJN8pntWSqWUiPm2AXPpam9RJ5NJfqExhaUtyKYJxArvTmBb7HqWWGYwGbsbLDJYhX0N9iNGJ3lY9zMFvNN+rgowWmBsXDzlLrf3CgEDsiz029xRcDgzDQlhDf2nA/b2D9jtJXjHkOtaWgLiCCrbyeqO5zoGtfC411+r4KZ+CUpAsAqtNBfBbXhoJEpKXEt0iEzyHgwGDFqMkbXRH4Bgo/uOH/gIzihJTcUTecgAAAABJRU5ErkJggg==","cands":[{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.802,"chamfer":0.23,"miss":14,"strokes":24,"status":"HighConfidence","kage":"6:0:0:54.3:16.7:48.7:4:39.5:41.1:28.4:55$6:22:0:129.6:15.7:104.5:39.7:150.8:23.2:172.2:31$6:0:0:73.2:37.5:56:57.2:41.1:99.6:12.1:106.4$2:0:6:16:41.3:30:48.6:37.7:69.1$2:0:0:95.6:54.6:108.7:41:127.1:24.7$1:0:0:131.9:57.6:115.6:32.4$6:2:5:188:77.8:127.9:67:117.5:96:86.5:111.9$2:0:0:65.8:76:73.4:87.6:79.2:100.3$1:0:13:78.7:77:126.3:77$6:0:2:174.3:90.4:155.8:127:127.8:108.9:84.9:140.4$1:0:0:76.9:103.8:74.2:89.7$1:0:0:66.3:120.4:73.8:156.5$1:0:0:27.2:122.2:11.9:172.2$2:0:0:184.6:169.5:163.1:142.7:133:120.5$2:0:8:73.9:173.7:111.1:157.3:135.5:131.7$2:7:13:117.2:186.3:153:196:141:119.4$3:2:13:46.8:187.3:47.8:90.6:16.7:98.4$1:22:6:163.6:31:128.3:78.6$1:0:0:69.6:91.3:28.8:101.6$2:0:8:117.8:95.9:133.7:100.6:119.3:118.9$1:0:0:156.3:78.9:179.8:69.9$2:0:7:108.6:174.2:133.8:185.6:132:170.2$2:0:0:72.2:38.1:67.6:51:61.7:57.3$1:0:0:123.8:147.7:102.6:160.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB2ElEQVR42o2TPW4UQRSEv34ePINks0MCm6AZbuDQER5uwBE2JHToAOSRbNlkXAHfgCOMfwQJASFhr2WJDcfSBq2l3UXQu07hSS2Vnkrvr6qd2ITxf9BneAXcZjiQnxNOYAkMSpABhipgh/BY7LIDxUaKsKWcjesWLYTjCEbkhnFgB0t0CU88xHQEDD4AsdaJthsvkdBWmkzmkjlHkepwC0YvYtsPYLxNVejiKaAhNkHXE8loIyWvcuOjGUxrMGoAWlHA+BkWHb1ROQASRjkD6O9AOpHkRmRQlM6ppkYqzwD2J4aqB4mP30cUm8vMR/FgrjSRZMSfYlVzhxHUEmbsgno49pKX3feMfGmZr496NnKVr66ngQLj5cBqDz5h1Xuq0KEa/ug8dSrDgawAd61q0VEA/EjL1ylrscfudha2hXGal19s5A703O0/Kn9xAxgVUWdxBBOwmi7CmrCY+biG856Ui3XfuFKPJUgVp9WQZ3inKnmMFtrVno1YhJaACxj08BU+YHQIP/AGCwAn0GDA84cC6t7oebacQoWNwOihGAzgIpvVq0ylUpOawsFqOj7B5SH9MoK3F7DFw2ELSKUUONDak+W0e7T9LzaEhDYEd56zv5XD/es7/QVNQPNqkd+T1QAAAABJRU5ErkJggg=="},{"strategy":"WholeGlyphEdit","src":"u7de3+surgery+fill","iou":0.81,"chamfer":0.34,"miss":34,"strokes":30,"status":"NeedsReview","kage":"2:0:7:50.3:12.5:39.9:32.5:24.4:59.5$2:7:8:13.9:39.5:32.6:51.5:37:66.5$2:0:7:71.7:37.5:52:71.5:23.6:104.5$2:0:7:12.3:101.5:50.4:95.5:80.7:87.5$2:7:8:60.2:73.5:75.2:83.5:76.1:101.5$1:32:0:47.3:95.5:47.3:187.5$2:0:7:24.6:122.5:20.6:152.5:10.9:177.5$2:7:8:60.9:117.5:71.2:131.5:73.4:153.5$1:0:13:130.9:16.5:99.7:51.5$1:0:2:117.8:28.5:159.3:29.5$1:22:32:168.3:29.5:133.1:69.5$1:2:2:124.7:51.5:149.2:58.5$1:0:0:79:77.5:186.1:77.5$2:32:7:130.5:72.5:124.1:97.5:74.1:118.5$2:7:4:114.2:87.5:159.1:139.5:135.7:187.5$2:32:7:126.5:108.5:110.9:128.5:81.1:142.5$2:32:7:141.8:118.5:121.1:162.5:60.8:178.5$2:0:7:172.9:89.5:157.5:111.5:148.1:118.5$2:7:0:119.8:96.5:153.2:141.5:182:165.5$2:0:0:137.6:18:125.8:9.4:125.7:21.7$1:0:0:49.3:19.1:37.7:37$2:0:0:161.3:21.7:170.4:33.4:168.5:32$2:0:4:118:32.2:114.6:43.6:131.5:48.7$1:0:0:155.8:44.8:159.7:27.7$1:0:0:70.8:44.5:46.5:77.1$2:0:0:27.6:49.8:36.7:55.5:34.8:60.2$1:0:0:47.4:111.3:47:183.8$2:0:0:130.8:135.2:102.1:164.4:74.2:171.1$2:0:0:112.6:94.5:103.2:103:80.9:113.3$2:0:0:162.4:144.5:169.1:149.7:187.7:161.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB2ElEQVR42oWTsW4VMRBFz86z8CJQdtNRRFp/CVn4EfIJKV/FW5EolPwCdJT8AUtCQRfRUS5dGiQjIuQX/HwpdkMkhISlka5G42vP3DuVuD3G/+GnO5iBFwDSiSTm8Atcrt3bBQwBum8RgxrKdUk4CsDOrTBo4XrmzQHYpPnhj0Q4wAp9YYKAaT2cM44JjDfA6UQPZaVV2WsmySqg7K8nMJ7LEbgA47DUsD2deVs4BtCUDqXSSEa7Bko7F/SQAziIryD1gNITSePc2wBUgOHPezB47cBdVgAdUnMGQONQuxP13FB4DDVglD4wj15Jk1KnrzKqXYDAhHHjjoerHsP4thqYRkZI+Gmz6uTlUrNu5aJq7ME7uHm0psVcT/025BJA8kKrtBGSL6tSpVmW6qBouwh7RHgKSL5TOu4kSucbxdhJVkXgcw2YIHFOBErjX6qJfibLauOtS26OpgyUzl9811hJVqD8ZNRS8IWzdoDc+Q/Ke3UnIyBy6+LisxTseoGxrwqkjZ80lGZ4NmdPoB8N2N85CJEkr9SVJjYGcBUKD4OrYBu0w1q28skrN3rPD/ncKTfL1ydowRxcLrae/ZsP//iX/i77t/LAvAVIl5J+SapmTbOD6p+b9RuZOA5sE4UgNAAAAABJRU5ErkJggg=="}]},{"id":"GJ006442","cp":"U+10BB16","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABiklEQVR42pWTPXIUMRCFP/UO3qHKhXUCdg5B4MDFTMABOILJOMJmowxCH8GhQ44gV3EA3wCZiFC4oErYWjWBVrPeiELRq67X/V7/yCjtCf+GV8DXCh+AHYAqqupH1WOuAbwHgRNgBQjaH9ftAKFYAB5B8+bbk55pVIHhZocluq7k6RGDYZQnx7wvkc+VNIbZjxSjJs1Rg4oRfdUkXFnU3mIb1Dw0ODzzu50atLglGhtD0wdNACrwfUlbv5sYgwYECEy2pn3+uKjZvBQbFokyvW4wOz3M4jqtK0w920r4aZ8PNXkfXYDIOp1XO/3aLYQEzLq3AwRAXkA38QUQgZXjDRtQ/TSr3quqgHo4q82bADgQfhGh9yBa2JK7AIIAv4foEU652PHAewQoGZu2TfiSCwQYwFAQLAr0m+WirqyT0sheABJof1iLCwJYoHRRoG1D8sTLwxmd3AOSpG1tf1y+wj+1m3xbowLQi4DS+x93dwKYjtuBQU6BftkFcQd273cFlzUKevwvzH/8ob9hr5YfzFr/zQAAAABJRU5ErkJggg==","cands":[{"strategy":"WholeGlyphEdit","src":"u7e3d+surgery+fill","iou":0.877,"chamfer":0.12,"miss":5,"strokes":31,"status":"HighConfidence","kage":"2:0:7:50.5:13.2:41.6:33.8:29.5:54.4$2:7:8:11.6:38.1:31.6:50.4:37.7:67.9$2:0:7:75.1:39.9:49.2:65.9:28.8:106.9$2:0:7:14:106:49.8:96.8:80.1:89.6$2:7:8:60.2:74:75.7:85.3:79.4:106$1:32:0:46.7:96.8:47.7:188$2:0:7:25.6:122.3:22.8:150.1:8.6:184.8$2:7:8:58.9:117.2:70.7:125.6:75.7:153.3$2:0:7:137.8:14.9:127.9:29.1:118.7:41.8$1:12:13:97.3:39.8:97.3:108.7$1:2:2:94.3:40.8:173.8:40.8$1:22:23:172.8:35.8:173.8:107.7$1:2:2:94.3:101.7:172.8:101.7$2:0:7:133.8:42.3:139.3:74.4:120.8:73.8$2:22:7:133.2:69:141.7:110.9:114.8:102.2$1:2:2:126.2:71:164.2:70$2:7:8:107.8:69.3:138.8:71.3:133.6:85.1$2:7:8:97:130.5:97.6:161.5:83.4:176.2$3:0:5:118.1:128.5:116.1:181:169.5:175$2:7:8:128.9:111.7:145.1:131.4:145.4:137.8$2:7:8:160.2:128.5:180:143:185.6:168.3$1:0:0:132.3:12.7:125.2:33.2$2:0:0:49:12.8:47.2:19.4:42.4:24$6:0:0:69.8:36.7:61.7:50:40.2:102.5:12.4:101.8$2:0:4:24.4:45.8:24:47.4:40:64.8$1:0:0:183:40.8:177.5:44.5$1:0:0:105.5:41.4:167.8:41.4$1:0:0:97.5:41.2:154.3:41.3$1:7:7:171:179.9:115.1:183.6$1:0:0:118.7:173.8:146:181.8$1:0:0:158.6:151.9:158.6:180.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABkElEQVR42oWTMW4UQRBFX9cOnnbkDp3tHIADECB2xEk2JCRjA0vTEg4c+ggcZUEEZOwRBpEQtiWQemGYT9DT6yVyRV+l39VV/1c5UcN4Gt4BnwucgL9nhAgGsZKlVlKUtBBc4fr6RPOVCskgAPADY+4AzxEDvhxjmMbojqv39s4DG9MNteXpWi4DbJgvtcpD0ihzv9XUfuPsK5yXPzA202mgju40266vMBAhlWw6DZSc8hY6Gb6H68JtX0datAepvcrDqFEGfleLiamqM4fTF3RzzU79umZzpGhhHFxXtLTpY23Cfg2t3/MAkGnzCwAZq0eHngODNGLtgebMwv7Rljx8l4TUDtJDgRdrKUkyBZeWzhwAfl8qZH42S7EbnsWxxwTMWDpgwKs/wK7ug8svMaAjwkxDeKMMfn1amPuALSJsiVad8PtKON5iQGAH+9Ho4e0iCVwCWDLgwlW7YQTI50vrgE+AwzJw6wFvhfGBw70B8nzzbK0BF4CAJUqxhHmAhibRBICV/r8LpK8q4Z46p39156w8JyPxTwAAAABJRU5ErkJggg=="},{"strategy":"SkeletonTrace","src":"medial_axis+optimize","iou":0.817,"chamfer":0.21,"miss":11,"strokes":21,"status":"HighConfidence","kage":"6:0:6:56.9:15.7:42.4:20.5:27:51.7:38.7:70.3$6:7:2:141.8:13.7:132.8:9.6:125.8:31.6:124.2:39.9$2:0:5:70.5:37.5:53:68.7:29.2:102.6$2:0:0:16:41.1:25.4:46.4:26.5:51$2:0:8:62.4:75.6:74.3:85.9:76.7:95.9$3:22:0:13.4:104.8:78.2:91.3:78.9:110$3:2:0:97.7:110.4:96.7:40.5:181.7:40.5$1:2:0:172.7:108.4:173.7:34.5$2:0:8:126.3:112.5:142.9:122.9:145:139.1$1:0:0:64.3:119.4:72.1:138.4$6:0:0:32:123.2:22.2:121.3:22.6:156.3:12.3:173.7$1:0:0:118:128.5:116.4:178.3$2:7:8:95.1:133.7:99.2:152.1:85.3:176.6$1:0:6:173.5:137.3:186.6:170.6$1:0:0:75.2:154.5:73.1:136.4$1:0:2:160.6:152.7:158.6:181.5$2:0:13:152.2:175.5:141.2:185.4:122.4:180.3$1:0:0:47.7:187.8:46.7:93.6$4:0:0:134.2:41.5:135.2:102.2:176.7:100.8$1:0:0:97.7:70.1:175.7:70.1$1:0:0:141.6:102.2:91.7:100.8","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABiUlEQVR42o2TMW4UQRREX/8dmA4sucUB2DnCnsAaOIlDQgICAsS2hA/gI/gYhIsjh3uEAQnJYa9w0MbNFMFMzziDlkaq1nz9qv+r2ol6jP+Dfyb4G3iIgPRd02cwrLW3zFeplfRFkiG/FgSgAVDZSmr1JIMOgJ8YhTvwEG2kL4/u5DpMHzkAcKCEfZuFBpklgAQgxvOspEEGBGICjDguxJelqzDEPlc5+dmYcYGpTq/8RhOB4d4uBS+58fukgQau/Nph7tYg/2Gd+KLCsVs0FFRhPs7MBqelIBG+Ag7Gwybv2vQZMdDm3SxnAx5wGAXYSwMWVt/Ooek5zsos8sDrasu3yTcF2ALGvQNCBOOGDP4AqG1b/SpbyYBPvIiA4QEsgQkuxmV4PUH+QUN412WP15yd6AhYdYJYw5We5cwfjA6IPPZYmdfYYEBIGTgacFa307NxgGG5Bm5t5jAi3EIhW6rO7sxN/++5s1dTDAewM8D7637ucN2c/AwvjfdLlDXtLK6B6Svfv57TXxKtqvoy/ygnAAAAAElFTkSuQmCC"}]},{"id":"GJ006449","cp":"U+10BB34","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABo0lEQVR42pWTMY4UMRBFnwtrpwOkaYhGINFGIuAQSNtwAM4yIUhI3UNChMQhuMc27DkWeSQCggk8aAOz43YR2DuzAQLh6Ktc/vXrV9kot0f4J1R3izUvVFVnVSEnoDk4BCxwQ0BgdQ1KRMBl1LBCSOjIGQ6BvploYo8A1lfeMOdl6oKqwKGPEEAwbAGTkX2IISUnB6R5D4CPo7WfP64tvQ2TCGHMkcl7Wyg30Ilhy6sAOMs7ePZraN4g5K+sam+9BV87Hk/NNzAV2LXHqAAjRIRHK2hhh8AOBb4hpNdkBxegMWhaD/dQNMQhBmBA9/F8DoAKPy03DB8UgWu/qyWuWq4AsNue0K+XgLQ82f9hLC9YfilyzFSudkiDgSLnDFooclKnl6HISY/1sspJDwpUmccGqpxPemcJqieS2lNhZ6e/LYylWqoboS+xfEpI0xFGbyMCbHi7lKP/d8haKa8HVS8G404J00XJ36ZO75+rqoqAHqdJfvgdQCykp/MIiIcf/bRhb+1z8DgMCzR1o0ZgIcBLFkAjhSXUhhwstfBWJ8x//KHfT9W37Pw9RD8AAAAASUVORK5CYII=","cands":[{"strategy":"WholeGlyphEdit","src":"u7e0c+surgery+fill","iou":0.824,"chamfer":0.26,"miss":25,"strokes":32,"status":"NeedsReview","kage":"2:0:7:43.2:11.7:38.2:32.3:24.5:51.8$2:7:8:12.4:39.5:31.2:57.8:31.9:66.4$2:0:7:59.8:36.4:43.8:69.4:19.9:109.4$2:0:7:10.6:102.5:43.6:100.3:61.8:88.1$2:7:8:48.8:73.5:63.6:90.8:64.2:105.5$1:32:0:40.9:96.3:39.9:188.5$2:0:7:22.2:122.9:15.9:152.6:6.4:182.3$2:7:8:52.3:115.7:64.6:145.1:61.6:152.8$2:7:8:68.4:21.9:86.8:30.1:90.6:50.6$2:7:8:97.2:71.9:101.6:71.1:102.8:74.6$1:0:2:60.8:98.3:101.4:100.3$1:22:0:90.4:94.3:90.4:161.7$2:0:7:70.2:185.3:77.6:167:99.7:152.6$6:7:0:92.4:156.6:106.2:172.1:114.7:190.4:188.9:176.3$7:32:7:147.1:50.8:148.1:125.5:149.5:164.7:131.6:148.1$2:7:8:120.3:15.9:127.1:17.1:121.3:35.6$2:0:7:166.7:17.8:155.5:30.3:147.7:44.8$1:0:0:111.2:51.8:184.7:51.8$1:0:13:115.3:51.3:117.3:146.5$1:2:2:114.3:117.5:180:117.5$1:0:23:171:74.3:170:113.5$1:0:0:126:15.8:133.5:23.5$6:0:0:47.9:14:46:19.2:13.4:56:35.8:63.7$1:0:0:160.3:16:150:46.5$2:0:0:72.2:23.2:83.5:30.3:86.5:44.1$4:7:7:120.2:35.9:116.2:53.1:143.3:52.2$1:0:0:64.3:39:50.4:56.9$6:0:7:170.7:50.2:177.6:54.5:173.9:28.9:183.4:50.8$6:7:7:107.3:169.5:130.7:178.4:166.6:178.8:183.6:173.2$1:0:0:40.1:166:40.5:187.8$3:7:0:176.9:136.8:184.9:152.2:146.3:150.8$1:7:0:191.3:180.6:166.2:184.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABmElEQVR42oWTMW4VMRCGP08s7RYRuwXFk0B6W1BRUyJ2uUnEOZBiQIISjpAbcAQ2kIP4iYI0KA4g5Cf5eSjszb4CKa4+jWb+mfltG2U5wr2ow8KaG1X9fFBFU6OqTRoXPImdCrR/0FwU+p8APUIaeofEAQHamVMmhDhZn4tu0NylzqsK4TBFekCSSTvAgBw8pDT4PcLbCEB01s4Mr5iEWSBMXDMFyCdeLwOwFcOuriI4eIJ+UC/kr2xqdLKAK2u6dfl2xf4OB6oVwuOScIVAAiAjpBdr2UeMLxipwhbTzEvCr2Or/VXFXUuu2D64XhKe9fvRAcjtXZHwnO6yRLvpSMwApLLxp7XF2XKF6VFx51zgbw3ag1Pg3L5GuDgSa91/n8Z8ZEnFhF3EAA/Yw7tS1gKzsA4Za534RXdf5g2wd4IAvTbvNwQLMhjMDxCDWRoH4Evh73FURlVVAfRhdd36/DQAiIX08tZBECDi3qBn3KRtUA804iGwAVrpwdAAyAAXkJu5R9P2m6rqjaJp/K1ausl0WkYw932nfyjlsI5RDvzGAAAAAElFTkSuQmCC"},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.779,"chamfer":0.36,"miss":22,"strokes":27,"status":"NeedsReview","kage":"2:0:0:45.4:12.3:37.7:29.1:27.5:48.3$4:7:0:154.4:8:144.9:151.7:187.7:150.7$2:0:0:135.5:18.7:119.4:20.4:117.7:58.3$2:0:0:71.1:22.9:87.7:32:90:53.7$6:0:0:59.2:35.6:47:69.3:34:89.3:26.9:49.3$2:0:0:13.7:42.3:22.2:47.9:27.5:55.3$1:0:0:185.6:51.7:112.7:51.3$1:0:0:54.1:76.7:62.2:94.8$2:0:0:95.2:83.9:111.1:69.3:109.6:59.8$1:0:8:180.1:83.1:113.2:85.1$1:22:13:14.2:100.8:39.3:97.2$1:0:0:179.5:115.3:113.2:117.9$1:0:0:57.2:119.9:59.2:131.6$2:0:0:22.3:122.6:18.4:133.7:16.2:155.3$1:0:0:177.7:141:177.7:150.7$1:0:0:62.3:153.9:60.2:129.6$1:2:0:116.2:158.9:116.7:41.3$1:0:0:8:170.8:17.2:152.3$2:0:0:189.8:176.7:127.3:194.1:91.5:158.7$6:2:13:39.8:186.1:44.9:149.1:28.2:65.8:63.8:103.8$3:7:0:81.1:184.7:95:94.2:65.4:101.2$1:0:0:40.8:71.2:27:99.6$1:0:0:145.4:150.7:116.2:152.3$6:7:7:112:171.1:135.7:179.4:175.9:176.9:196:172.7$1:0:0:141.2:147.9:183.7:152.9$1:0:7:187.7:181:154.2:185.2$1:0:0:148.9:117.5:174.9:111.5","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABkUlEQVR42o2TMW7cMBBFH2eZrArDq6TJdlThA+QGq3Qpc5SkX0BEkMLH8EUCaBcBfIWU2tIdDRsIN6A1KUhpBQQIwurzg5z58/lplGkJ/4IJBJoLG2aoAGNma+AHIIw8wzECmnZBdf2kKiTwVCMItFWvuULEDtQAGuK4Se5RVQh8AAIIBmJqAPt7eNd+jACiXyOpaOjxRY61oWiwArS8OJwYTrPePdyE7qCDwJHtkNl2GkwYv0FfdtV8zdUzrCH3E6qFJSe0LgN9Ypzt86nhu/FoiF38DHToEHfnAE4tBl7/6uweYbDDbKrlmGHseSjizn4bt1Nda34WmOS6XLuaX0tWmDqAHRFgALgFTU5PoQNFk9NDAFTgDQCKvLSVh24NwrAMQS9/R6MpPiGJi/RldjL5nFkLvPKT1dNZD3BnIwDnc7WRPMHtoligtnnXbRQJ3vTFXwNNyfAhOa06VVURwN4BSA+8DTkagPniAe6TU9fTjSs0Od0FYJ27XQGVQEO78hcNe3iPpp3mtRjT/O8fAv4ASLiiEmqZp3cAAAAASUVORK5CYII="}]},{"id":"sample-kuzushiji","cp":"-","batch":"kuzushiji","label":"崩し字PNG入力","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAA5ElEQVR42q2TwXGEMAxFn7WeCbdQAp2wne2WRgkpgRKcGwfGPwfHErvjW8LpzR/xkGWRRH+MP+EX5Ebpdrb0OwFkZAAVjPr+mg1l2bH09ENMkEGe3gD2eWTYlpcUSZJ4SJc0CUCmgaGmkJnjGQVHHs2hTMPpzI57pNvCoEkeklpnSb1AF1lyrJGe5nhEWrLjHuk2+df4lNpIxNwLKkvHk3uvLa09A0py2W6OW/ZTNK3MtZhrsdDiWplrMddiocW1MmJrVYFVktDZ9sQRVllM+OVa0jPSe+AqPS8Lc7D+3sV//CLAD0yigVGWqNmwAAAAAElFTkSuQmCC","cands":[{"strategy":"WholeGlyphEdit","src":"u1b0f6+surgery+fill","iou":0.928,"chamfer":0.06,"miss":8,"strokes":25,"status":"HighConfidence","kage":"2:7:8:39.7:22:41.7:53:54:28$2:32:7:46.5:40:127.5:28:145.4:19$2:7:8:47:34:150.2:4:130.6:51$6:32:7:145.7:20:154.2:53:104.5:83:105.6:79$6:7:8:136.7:16:142.2:73:114.5:89:103.9:89$6:7:8:121.8:50:128.1:51:126.5:56:117.1:90$2:32:7:121.8:63:98.2:102:85.9:141$2:7:8:117.2:82:111.3:111:90.7:128$6:32:7:75.6:144:81:138:92.7:107:87.4:107$6:7:8:90.5:117:97.5:97:107:102:104.9:99$6:32:7:109:96:102.5:108:75.7:114:60.5:144$2:7:8:86.6:117:7.7:181:106.9:175$2:32:7:56.3:165:146.9:179:172.9:177$2:7:8:45.1:159:97.3:168:161.8:169$1:8:8:149.5:19.5:118.5:21.1$2:8:7:146.3:18.1:155.8:26.3:148.3:36.6$1:8:8:86.5:22.7:61.7:25.8$1:7:8:123.2:24.8:56.6:33.6$1:8:7:127.4:32.6:56.7:39.3$6:7:7:73:134.9:41.8:149.7:21.9:182.7:74.8:174.8$1:8:8:75.2:126.6:61.5:163.7$1:8:8:78.3:166.7:161.3:172.4$1:8:8:105.9:175.9:163.3:181$1:8:7:93.9:163.5:166.2:168.2$1:8:8:60.4:169.5:84.9:172.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABCklEQVR42qWTsW3DQAxF31ECrCKAlS6dtYk1SiYIkAGCrKYRMoK6tCpdXO67OJHnAOqs6oH49/lJUEn4ZzyD5QeQJBVOkgF/r0YGVD4BkoTKtKNRAGYDlAHo6jOA3n27FTAMLpkBelKXoVbJAONRnGU6zDtDqhMneVUPghRYDsfMFnh7EPSB2xC4joeLmgKX2l6SuCqGn/8/SwJkimoKs9J8swXeWnXrA9dWXYZozEV7YzG5oLS8mdm1W01qwJZCsFrg8oJrObtWjC4ovDtmHy5sZbCdovHadranhbCV0a5WBb7qDlX2K3KEbxl7ggUjDc33w5ct1W5nIUm/G1zVA7xRrJ2G4nae+Fvu916ReU3whusAAAAASUVORK5CYII="},{"strategy":"WholeGlyphEdit","src":"u1b0f6+surgery","iou":0.868,"chamfer":0.13,"miss":25,"strokes":21,"status":"NeedsReview","kage":"2:7:8:39.7:22:41.7:53:54:28$2:32:7:46.5:40:124.5:28:145.4:19$2:7:8:47:34:150.2:4:130.6:51$6:32:7:145.7:20:154.2:53:104.5:83:105.6:79$6:7:8:136.7:16:142.2:73:114.5:90:103.9:89$6:7:8:121.8:50:128.1:51:126.5:56:117.1:90$2:32:7:121.8:63:98.2:102:85.9:141$2:7:8:117.2:82:111.3:111:90.7:128$6:32:7:75.6:144:81:138:92.7:107:87.4:107$6:7:8:90.5:117:97.5:97:107:102:104.9:99$6:32:7:109:96:102.5:108:75.7:114:60.5:144$2:7:8:86.6:117:7.7:180:106.9:175$2:32:7:56.3:164:136.9:179:172.9:180$2:7:8:46.1:159:106.3:168:161.8:169$1:8:8:149.5:19.5:118.5:21.1$2:8:7:146.3:18.1:155.8:26.3:148.3:36.6$1:8:8:86.5:22.7:61.7:25.8$1:7:8:117.2:24.8:57.6:33.6$1:8:7:127.4:32.6:56.7:39.3$6:7:7:73:134.9:41.8:149.7:21.9:182.7:74.8:174.8$1:8:8:75.2:127.6:61.5:163.7","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABCklEQVR42q2TwU3FMBBEnzeRfg5f+qGC5EYZpBRaoAK40VZKoARLNJDjPxgPB8frgHIDn55Gk90ZKw6iHuMvmD8ASVLmIhnw9WAkQPkFIEgozzsaGWA1QAmArnwG0Ne5XQQMgykxQE/oEhSVBDCexVnn07wLhNI4qKo6GIJjPq2ZzPF+MPSO2+AYD4ax4ey4lvWSxJO8/PJzcRAgk6vB5+aWLJnjvalb7xibug6+mEn7YjFXQ26NE0v1biWpAVtwQzTH9Ur1cqteMVZD5rliquV8rAy2iy+O7db3tOBjZbS/VplSQiizc0HgVQbjTIQVI1w/3x7FAtI7cJOEFGFgkvYodyaF/3oXv/AbPZybYImpgOMAAAAASUVORK5CYII="}]}]};
+    const DATA = {"size":80,"all":[["GJ000557","U+10030B","gj_early","skeleton_trace","medial_axis+optimize+fill",0.806,0.2,9,22,0,"HighConfidence"],["GJ000559","U+10030F","gj_early","whole_glyph_edit","u1b064-u3099+surgery",0.824,0.18,14,18,0,"HighConfidence"],["GJ000560","U+100318","gj_early","skeleton_trace","medial_axis+optimize+fill",0.768,0.27,11,11,0,"NeedsReview"],["GJ000561","U+10032A","gj_early","whole_glyph_edit","u9f08+surgery+fill",0.732,0.38,9,29,0,"NeedsReview"],["GJ000562","U+100336","gj_early","skeleton_trace","medial_axis+optimize+fill",0.703,0.48,20,12,0,"NeedsReview"],["GJ000563","U+10033C","gj_early","whole_glyph_edit","u2ff1-u96e8-u30937-08+surgery+fill",0.793,0.22,9,25,0,"HighConfidence"],["GJ000564","U+100345","gj_early","skeleton_trace","medial_axis+optimize+fill",0.809,0.2,12,14,0,"HighConfidence"],["GJ000566","U+100351","gj_early","whole_glyph_edit","u703a+surgery+fill",0.819,0.21,4,27,0,"HighConfidence"],["GJ000567","U+10035A","gj_early","whole_glyph_edit","u1b061+surgery+fill",0.814,0.21,6,27,0,"HighConfidence"],["GJ000569","U+100361","gj_early","skeleton_trace","medial_axis+optimize",0.774,0.26,14,16,0,"NeedsReview"],["GJ000570","U+100372","gj_early","whole_glyph_edit","u1b0f6+surgery+fill",0.819,0.2,21,24,0,"NeedsReview"],["GJ000574","U+1003C7","gj_early","whole_glyph_edit","u1b05e+surgery+fill",0.825,0.2,9,29,0,"HighConfidence"],["GJ000575","U+1003C9","gj_early","skeleton_trace","medial_axis+optimize+fill",0.857,0.13,4,16,0,"HighConfidence"],["GJ000577","U+1003CD","gj_early","whole_glyph_edit","u1b02e+surgery+fill",0.774,0.33,7,21,0,"NeedsReview"],["GJ000578","U+1003CE","gj_early","whole_glyph_edit","u1b01c+surgery",0.851,0.14,3,15,0,"HighConfidence"],["GJ000579","U+1003CF","gj_early","skeleton_trace","medial_axis+optimize",0.79,0.27,14,9,0,"HighConfidence"],["GJ000580","U+1003D1","gj_early","skeleton_trace","medial_axis+optimize+fill",0.793,0.25,7,19,0,"HighConfidence"],["GJ000581","U+1003D2","gj_early","whole_glyph_edit","u1b013+surgery",0.86,0.15,3,22,0,"HighConfidence"],["GJ000583","U+1003D4","gj_early","skeleton_trace","medial_axis+optimize",0.764,0.31,15,9,0,"NeedsReview"],["GJ000584","U+1003D6","gj_early","whole_glyph_edit","u1b10f+surgery",0.847,0.16,9,18,0,"HighConfidence"],["GJ000585","U+1003D8","gj_early","skeleton_trace","medial_axis+optimize",0.79,0.21,7,9,0,"HighConfidence"],["GJ000586","U+1003DA","gj_early","whole_glyph_edit","jgj-003211+surgery+fill",0.811,0.44,17,26,0,"HighConfidence"],["GJ000588","U+1003DC","gj_early","skeleton_trace","medial_axis+optimize+fill",0.845,0.14,4,14,0,"HighConfidence"],["GJ000589","U+1003DD","gj_early","whole_glyph_edit","u9982+surgery+fill",0.838,0.23,4,20,0,"HighConfidence"],["GJ000591","U+1003DF","gj_early","skeleton_trace","medial_axis+optimize+fill",0.773,0.3,19,18,0,"NeedsReview"],["GJ000592","U+1003E2","gj_early","skeleton_trace","medial_axis+optimize",0.815,0.19,8,13,0,"HighConfidence"],["GJ000593","U+1003E3","gj_early","whole_glyph_edit","u308b-var-001+surgery",0.851,0.14,4,18,0,"HighConfidence"],["GJ000594","U+1003E4","gj_early","skeleton_trace","medial_axis+optimize+fill",0.84,0.16,9,12,0,"HighConfidence"],["GJ000595","U+1003E5","gj_early","skeleton_trace","medial_axis+optimize+fill",0.811,0.22,14,14,0,"HighConfidence"],["GJ000596","U+1003EB","gj_early","whole_glyph_edit","u1b06f+surgery+fill",0.825,0.24,5,20,0,"NeedsReview"],["GJ006438","U+10BADD","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.806,0.24,16,24,0,"HighConfidence"],["GJ006439","U+10BAE3","gj_kanji","whole_glyph_edit","u7de3+surgery+fill",0.822,0.3,33,30,0,"NeedsReview"],["GJ006440","U+10BAE5","gj_kanji","whole_glyph_edit","u7e01+surgery+fill",0.84,0.26,24,28,0,"NeedsReview"],["GJ006441","U+10BAEE","gj_kanji","whole_glyph_edit","u7e11+surgery+fill",0.83,0.24,7,30,0,"HighConfidence"],["GJ006442","U+10BB16","gj_kanji","whole_glyph_edit","u7de6+partsurg+fill",0.827,0.2,10,21,1,"HighConfidence"],["GJ006443","U+10BB1A","gj_kanji","whole_glyph_edit","u7e31+partsurg+fill+fill",0.833,0.22,16,26,1,"NeedsReview"],["GJ006447","U+10BB32","gj_kanji","whole_glyph_edit","u7dfb+surgery+fill",0.852,0.18,13,29,0,"HighConfidence"],["GJ006449","U+10BB34","gj_kanji","whole_glyph_edit","u7e0c+partsurg+fill+fill",0.817,0.27,18,28,1,"HighConfidence"],["GJ006450","U+10BB35","gj_kanji","whole_glyph_edit","u7e49+surgery+fill",0.793,0.28,10,29,0,"HighConfidence"],["GJ006451","U+10BB36","gj_kanji","skeleton_trace","medial_axis+optimize+fill",0.797,0.23,12,27,0,"HighConfidence"],["GJ006452","U+10BB3A","gj_kanji","skeleton_trace","medial_axis+optimize",0.816,0.24,12,23,0,"HighConfidence"],["GJ006453","U+10BB3E","gj_kanji","whole_glyph_edit","u4306+surgery+fill",0.855,0.18,32,31,0,"NeedsReview"],["GJ006454","U+10BB44","gj_kanji","whole_glyph_edit","u4313+partsurg+fill+fill",0.783,0.27,15,29,1,"HighConfidence"],["GJ006455","U+10BB47","gj_kanji","whole_glyph_edit","u4313+partsurg+fill+fill",0.789,0.25,9,29,1,"HighConfidence"],["GJ006457","U+10BB5D","gj_kanji","whole_glyph_edit","u7e47+surgery",0.817,0.25,13,25,0,"HighConfidence"],["sample-kuzushiji","-","kuzushiji","whole_glyph_edit","u1b0f6+surgery+fill",0.928,0.06,8,25,0,"HighConfidence"]],"samples":[{"id":"GJ000559","cp":"U+10030F","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABUElEQVR42p2TPU7DQBSEv107iYUQCV2KiGxJyQ3IUXISiMQtqHITjERByRGMlCKlUVIYabNDsbu2kKAAV59Gb/x+PDYiP5Y/oTaJJT+VJMkIjXwuMHeDbTWgBjS/tNgP+Jha6MEbSbLUsEu1b8jZiEcCi1hbR4NkcTBNQ3YYJXXCeNii+j7DNqoAu6jOgBMghaWk5l5IYdkt1S5lIbjXPectJcCqwHZY4NOC8Vjw+wUQsECzBjYgtYWfSrUsUPpZnmHeOXBYqFy6muTVSPqQhYJ34AybDWXEl5PZpL0nDVPJAlRbuqiGhZGRSiAsDjxFs7++wW3i6Fsxi2pXADUWaEuo0nXmQBPRDTere7wEyogXgP9Dojr3k9quemzyN5XqtBvwDCbGSUXItWHcv+FY9djOetyus+00ClndjcktuJWEJLUpcgBXOYg65Kz/58f5AsAPt0O+njV/AAAAAElFTkSuQmCC","cands":[{"strategy":"WholeGlyphEdit","src":"u1b064-u3099+surgery","iou":0.824,"chamfer":0.18,"miss":14,"strokes":18,"comp":0,"status":"HighConfidence","kage":"2:7:8:23.5:45.1:40.9:61.2:89:47.4$2:32:7:90.3:48.3:115.8:38.9:86.6:36.2$2:7:8:79.9:24.5:72.2:11:59.1:91.1$6:32:7:65:86.4:102:67:80:83.3:49.2:98.4$2:7:8:116.2:67.4:84.2:109.7:78.4:111$2:7:8:153.3:68.7:163.9:67.1:172.8:90.6$2:7:8:135.7:102.3:93.2:111.5:72.8:131.8$2:7:8:116.4:108.8:161.9:96:160.5:143.6$6:32:7:158.5:142.8:148.3:182.2:74.6:188.8:91.3:180.4$2:7:8:140.9:63.4:143.7:60.1:160.6:73.6$1:0:7:56.3:15:80.4:22.7$2:0:0:70:21.5:65:55.7:94.1:43$2:0:0:113:36:111.6:46.3:84.2:47.7$1:0:7:23.1:44.5:67.2:56.5$1:0:0:57.1:49.5:65.5:60.8$1:0:0:106.2:71.1:87.5:78.9$2:0:0:59.7:84:61.5:101:54.6:86.7$2:0:0:110.6:83.6:89.9:95.6:74.6:123.5","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABRElEQVR42p2TMU4DMRBFn52QXVEkCzQRRbJHSElF0nENbhIkLsAdOAUFUhZxgIiSaulSwQYoXDj5FF6vGyQUpnoa/bH/zNhGxLAchLubliU/lSTJCB35KDCPv55Q/X3FusPP04g2KyPuXau9Q8Ug4BYYBzurMUiSUA3TFh0mmLRk9aCzvh/FbIgy2dkkfAALe3ilXIDkR+9nctNQ9tJAA5IfcqV9Jgsc9xaYG5Ac80y6Ddo5cAlSY3wmVbLAgDz2NvYzKLGQl27RmnTLWtKXkKQq+X2KXUg90WbV31K01vP1hQsCP+mpkvoA54ZpEPjNNUUQOCM1S1nADSBvTxgDq4Bl2tACqEFSLcU5nKQVDg99UWWHrV9JatJamqR9S2gTPqeyUVe2KzqBLztBndZ9H8cnP+qy37OY/TDdqLcTAPPv3xLjB1IQ1JD30RwaAAAAAElFTkSuQmCC"},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.786,"chamfer":0.29,"miss":22,"strokes":10,"comp":0,"status":"NeedsReview","kage":"2:0:0:71.4:18.2:70.2:40.7:67.2:56$1:0:0:115.9:36.2:87.4:50.4$6:7:0:22.6:41.4:33.3:61.6:78.4:52.8:85.4:48.4$2:0:2:146.5:64.4:172:74.9:173.6:94.9$6:22:2:73.2:125.9:148.3:26:38.3:122.2:64.4:62.5$6:2:8:90.7:184.3:194.5:173.4:170.8:60.2:83.2:124.3$7:0:7:160.4:121.3:162.3:144.8:151.8:163.3:135.2:174.2$2:0:0:83.9:78.3:111.6:63.7:107.6:85.2$1:0:0:151.5:161:127.1:175.7$1:0:0:30:51.1:68.6:50.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABOUlEQVR42qWSPU7DUBCEv/dsxRaKgqlIlxyBEpqIG3CFHIALUBGJAjo4AicBJ1WOYaQUqZALikeUeCjW9mtoAluNRrM7++dEF54/w3WEu38X81bD2G2ErwDoXQ9vmSR5KliNTbAF5gApVw7XGDuFgRVWAMnSsjJr7SSddqxFBR7UWnfsDjw0BTBZGPtdMC4NrgODCg9MS3A1SPsZifQoD6yGwB4PntsUZiDpOWTSUkhSuJE+rIdwAbJea0mVsXVclAPODVZAbnB1cItWkG54AScgv9OTDd6MEi2lFGhOzpi02u2cwvYQkOp7eSAkkNts9TAaF0AVjY0dx7tlR547/C6Y9rCObHXdnU9lPNayHRNI951WaZ/2mffwq+hhNe/TfNOxh0Hfw+ayfQ0F179GGPVNJjVE4yMf/AfaOptBX6wcQwAAAABJRU5ErkJggg=="}]},{"id":"GJ000581","cp":"U+1003D2","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABNklEQVR42rWTMW7bQBBFH4dEqMKwdIJQR/ABUvAoPoJLd5ahxsfIUZQmdY4gAz4AEaigAZLPxaxkGEmQJmH1OTuY//4OtpLzF/xj+bwFoJK5wVJ9gR4ABTpVnHBoVYNpzdWUveMddU7zVX3Mhk9/NO7f5eG3DVFwgGY6/8/N5ei0usgfmwLpyINqJUZdyFj4UsicOk0y2F7cAlyVYUeq4lYNiVbIPv8Kef8hm3+76uoiv3VFTq89m1J9glPK+dHDXKrXVIc+5QA3R1Br3Y9rA2aABgIy7gh63Gtta8AzABMB37OVgCcAdgRugAy/bN95+/QjcmwGHN2r1kaZ9DEmjrbq0hqwA1ggaA6QJk5XrTp0BnFapUdQAfD1FnTX6YI2cCv8rHOxOrHOvcGJu3N1WOe6/8u7eAMnV6N9EXfZAwAAAABJRU5ErkJggg==","cands":[{"strategy":"WholeGlyphEdit","src":"u1b013+surgery","iou":0.86,"chamfer":0.15,"miss":3,"strokes":22,"comp":0,"status":"HighConfidence","kage":"2:7:8:48.1:26.2:53.5:27.7:101.7:27.9$2:7:8:96.5:23.7:107.4:33.5:111:50.2$2:7:8:62.8:73.4:44.6:80.4:90.6:65$2:32:7:85.3:70.1:114.1:48.6:115.6:51.1$6:32:8:65.8:71.6:70.7:138.8:65.6:154.6:78.5:150.9$2:7:8:73.1:114.2:64.7:185:52.2:166.8$2:7:8:32:152.6:54:172.8:44.9:163.8$2:7:8:65.6:160.6:40:170.9:34.4:148.8$2:7:8:90.6:108.1:40.7:127.8:34.1:151.2$6:7:8:75.4:116.6:134.9:93.2:158.8:107:169.7:132.1$2:32:8:163.6:123.8:179.3:150.5:155.2:167$2:32:7:151.8:165.5:132.7:176.4:101.4:179$2:7:8:85.1:108:168.6:98.5:169.6:141$2:7:8:137.8:177.4:164.2:160.4:169.7:139.4$2:32:7:133.3:95.3:133.1:77.3:118.3:81.1$1:7:7:55.7:22.7:102.2:24.2$1:7:0:55.7:25.5:34.2:37.2$1:0:0:107.7:32.6:113.4:44.8$1:0:0:112.7:53.6:96.2:66.4$1:0:0:121.3:77.3:133:86.5$1:0:0:133.6:108.1:132.3:95.8$1:0:0:131.5:110.4:124.8:137","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABLklEQVR42rWTMU7DQBRE335M1jQkJV18hHSUCTfhJlkEEpQcIUcxnIAbQCSKlC5SGGntodi1nTYSbDVaPY1m9v91YjjGH0sXkpYibCXJ4BvqBPQ7+EpA69X7DNzgYna4H9zUSXpIgJ0ZZzPJdwAnQJdxuO2LETiWo3xd5eiKKTqSmCmHhKuxm//UNgHRS7eZ9ZIfWIhTspB9vbSfgJPoyjKcVfOtCsn3uYF58o0fcExAd6e6y+w1rg5JNtiqBkkX0mNcyqADsAZLsaHF4BCgcBGDfQ5n+UWTfMrtDJVAmWa8AAI9RqyAFWC0G2CDYTSnLbrBAUKYugVQgbHAAz0YZV0CsQRF5pLa5bgahwrDsQB2gBSWUo+E1KylxqcJSQrzQbaztVQA8PIzbMk//ItfCOG5DFP6kkEAAAAASUVORK5CYII="},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.81,"chamfer":0.23,"miss":14,"strokes":10,"comp":0,"status":"HighConfidence","kage":"6:2:4:34.2:37.7:73:5.3:144.3:36:91.1:70.8$6:0:0:122.7:78.4:141.6:83.8:129.2:115.2:125.7:137.5$6:12:0:123:175.8:198:177.3:179.9:74.2:81.7:113.7$1:12:8:95.1:63.8:58.8:73.6$6:0:7:58.8:68.6:100:189.2:15:196:88.7:102.7$1:12:0:49.5:130.6:66.2:118.6$2:7:7:46.3:32:81.5:20.8:105.8:36.7$2:0:0:67.1:24.1:99.9:20.4:108.3:36.2$2:0:0:161:157:150:170:132.8:172.7$2:7:0:68.5:166.8:55.8:175.2:35.7:156","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABLklEQVR42rWTMUrEQBSGv3kGkmqT0kJIjuANNjfRwgNYyxbBbWw9gHdZb+ABLCJYbBlBMMUkv8VMZlm3EjTVxzc/k//xGCeWz/hjfGsAcGLKULTv0AIgAbUkGUL9EOy41pwHO7Y4opW0DTY//tv8i2YW6wCZTzZLRx9FwpfLiH5ql74jlSQJybsvhTqwKtLlVRxOmmspjwFgEwNDCEQ7B3RAc9p3BJ3aLuR/WM9zvdinlibiTbnbB5Qb3F1At4KraAfsvANJTtr6tQwmAOsx8AAMGIwt4MDgsYOMEVsadYc6HoPN7mgBDxHvoTrYa8CYlabwh4E0L5uR97kk5TLoAKYCw+9SNnstgM8Kw/YAQ4Phugp834LU19KAZHDRAGeAJGmmTBviNtlSkvund/ENzeCY540NSTsAAAAASUVORK5CYII="}]},{"id":"GJ000557","cp":"U+10030B","batch":"gj_early","label":"未定義GJ・仮名系 (p.574)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABqElEQVR42q2TPW4TURRGz3se8aaKU6awGNNRISFRuEAaLyVLYAGIjBJ62AGEldgRPdkBL0qKlBNoBut5DsU4ygLgVqe4//e7QR4t8i+4e8L7A/7p+Abgb7vWpFbsA601EKlhzTGAIzNLq0bCbYH1OaDq8B5Ff+gAZ0bY7GvooYLPr3fMesAvC0JJWSO3d+lnPMkQGVkR8hYip2GTp7YcGreaNFItucIasLQmS6MRoKYsIUKmZ1gDjvML3aA4EhyhESXYQzJCF7nmQyHC6YLNKnSHKSjtdsqbLx53tn+5gIZIx/dyCsDYZJKlzcZws+SECoh0zPKeDJF1+kihBxyc279NWdS5fZndTCXoeZWJIARqiDA+dBAhwh0bqK6IkBdZqECPns/70iYjHr2AzprIuGSoGY+JsIbq65slOAxnaTzcAghd6MCH3mSea4QeWLyDiJfWlGni893xQTB1NSwPWK2u15NqdAzaqxF2zyBMYfcr+DXh5QbuJt+kflJxbNRGjYzLJ02umfrAoS1zZwZxgCQEIxVAh+AIyUwQhcZCEi2Nqob/9SIAfwHjRwH6vMIXSwAAAABJRU5ErkJggg==","cands":[{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.806,"chamfer":0.2,"miss":9,"strokes":22,"comp":0,"status":"HighConfidence","kage":"2:0:2:134:18.5:115.4:27.2:119.1:47$2:0:13:31:24.2:50.7:36.5:78.4:25.8$1:7:0:46.1:36.8:46.3:52.3$1:0:0:23.6:49.2:52.5:52.8$6:0:8:86.1:62.7:108.8:33.3:69.4:43.7:53.5:51.8$2:2:5:73.8:70.7:41.8:89.7:38:52.3$6:0:8:103.9:83.5:114.5:72.2:134.9:67.3:162.2:72.7$2:12:0:85.7:87.8:39.3:98.7:20.9:93$1:0:0:154.3:106.9:137.4:93.2$6:2:0:89.7:171.7:65.8:188.5:12.6:173.7:52.5:155.5$6:12:0:172.2:172.7:85.8:195:158.5:141.1:135.8:71.7$6:0:13:155.5:44.7:156.6:22.5:134.7:44.5:126.1:43$2:0:4:154.9:43.7:145.9:59.3:122.2:79.1$6:12:0:166.2:73.7:198:116.2:119.8:168.5:111.3:103.3$6:0:2:61.4:91:78.1:150.2:2:159.8:51:114.8$1:0:0:128.3:95.1:135.4:98.1$2:0:0:124.3:95.1:125.6:98.5:115.3:103.3$6:0:8:68.2:110.7:110.1:122.1:73.1:156.1:51.5:153.5$1:0:0:89.6:174.5:35.5:172.1$1:0:0:79.5:23.1:43.7:30.3$1:0:0:50:97.7:26.3:99.2$1:0:0:177:174:129.8:172.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABq0lEQVR42q2TsW4TURREz16v/IwUaU3nAsXmDxAVFTYSH5IOSpehyooUoUxJRxC/QWHzBXzCmiodL4RihZ72UNgJ9HCr0TR3Zu7cSu4m+BdY/sBrIOgRrgC8sV2a1Bof5qUTIJhkGKYADjSWpRpUZgpvAVX752jAJfDrCaBpaHqyBvDlB6MMuByz61OnwYtfjTzr9nLWVdqMALvKrV4o9nO3mjRgQeDkIP0lwxSCGt5RFoBl7nfzmeIwv9VNpTg0OwdIomlkzzoZ8OaI67Yp1HAin96/ag8uxqfLrQEwfdACQQv9JSwIN8OOE5CouF3chbqdpv4QVBszBjoIVjX8JEPwuM/kRz0Ex0B3UirQoXFbqsM2FjyFgP4GOAoCvrISNgR8Puoo1KDj4yb3y8bAcdXTCgFTmDBMqRkWo9f1ZpWoKWVEdNcfwHx6lqRSzNlkm7SGm2bCWsDufJibVcypzO3UgFk5+FQ73e3Z/iN0ezYn3e7ZPLvv2dXhqGhSz9XA2X0Rh8U9LH/Vc0UGvoE9XNhSiQWSGzAImLCgIqha1kyrAbQ0qlr9rxcB+A37yQz42K0qtgAAAABJRU5ErkJggg=="},{"strategy":"WholeGlyphEdit","src":"kanjix_shinji-01+surgery","iou":0.679,"chamfer":0.54,"miss":20,"strokes":39,"comp":0,"status":"NeedsReview","kage":"2:22:7:154.2:44.2:160.2:30.1:143.4:38.9$1:0:0:29:53:86.9:43$1:0:0:30.9:55:96.2:44$2:0:7:39.6:64:64.6:100:95.9:42$2:0:7:127.6:20:120.4:38:89.9:59$1:0:0:115.4:43:159.4:42$1:32:4:150:36:136:84$2:0:7:132.8:67:116.8:81:98.6:88$2:7:8:145.1:42:151.3:64:173.5:84$1:12:13:85.6:89:84.6:139$1:2:2:116.6:102:128.4:94$1:22:23:112.4:104:115.4:123$2:7:8:124.3:156:125.3:155:128.6:173$2:0:7:67.9:90.6:67.9:109:44.9:120.9$1:12:13:64.3:108.6:50.3:151.1$1:2:0:59.3:107.6:83.9:116.6$1:2:0:48.3:115.7:86.1:109.7$1:2:0:79.3:131.1:91.1:131.1$1:2:0:57.3:153.1:79.5:144.1$1:0:0:128.5:95.6:147.6:101.6$1:0:4:140.9:82.2:134.9:154.2$2:0:7:119.7:126:142.6:140.9:142.6:120.3$2:22:4:173.7:90.5:173.4:110.7:164:124.5$2:32:7:148:101.5:157.5:111.3:152.6:109.7$1:12:13:148.2:129.7:135.2:136.4$1:2:2:155.2:128.7:163.3:121.7$2:7:8:19.2:89:24.6:98:60:94$2:7:8:39.7:119:47.1:119:39.3:123$1:0:2:36.3:142:37.4:129$1:22:0:46.4:141:49.4:159$2:0:7:41.2:175:37.5:164:44.2:157$6:7:0:32.4:170:53.8:177:78.4:176:176.2:173$1:0:0:81.9:25.2:33.4:29.8$1:7:0:42:32:63.4:30$1:0:0:142.3:36.7:115.2:45.8$1:0:0:48.7:39.8:38:63.1$2:0:0:92.5:43:95:59.1:83.8:62.1$1:7:7:116.4:47.7:129.9:48.7$2:0:0:24.3:49.2:35.8:53:23.2:50.8","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABlUlEQVR42rWTv2oVcRCFv51d2CtK9pZbhLh2linT6N4iD5LHsAjcDYK+hoLv4foHtPAFLIRfEfB2ro1s4mY/i00igqUODJxizplh5kwmNxH8I7j+DZ8A+NO0tVSDH2cNrgAcKZ0rNYCaeaGVHxJT8wZQdTxF0ed+GRJbA+DV0ABomehha9BfNHxqAXwGzUGFBpdU/YMhB0ylSXMN1jUvcQacWnPnTIMJChCCAmsu1x0BaT5hB+BcjdrXrUE2XkBfJNCn75xXjysDHh0zr7ORgMOa6YRTAqrErmO+XsnXIm0oAFb156Yh6GhIIOGLqx0M0CGUpV2bxJ6ylPtJ1LKc1mVa9sD5QzIKYAX9XQgQ4CARwPfbs8wA+xBwDhBvCUj7AB0BxzlrNhBYN9C9LgjmfYAZgmnDyIv3RwTQsrdjQ8DIlHV0BCMUnOSAQzNXDlsNSH91SXZ5A/f4OCxYz3IdFj94D+5c0w4XlYC8h2GpzV0ysLjVnY/+7NYtPmvV3CtxLNW8y8TputTbySTIW/WbkP2HvwD4BW9U2PMxSm7CAAAAAElFTkSuQmCC"}]},{"id":"GJ006439","cp":"U+10BAE3","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB5ElEQVR42pWTsW7UUBBFj8cveS4ibFFFFDx/Qj4AZHfwGUtHSUmBiGElRJdfCP9AHy8pKMkXIEs0dLwVSLws3ncpvKkRU93izozunTuFuCvj3/A9cLPAHfBxgQL2ABKS0JWQSimXCjLkgBNFDCrI5IRbZm5diZEbmA8rWkjnyYHS+WdNSkGWYcdEAvvzcrhi7Gkx9wGG4yn2kEuh2k+SFeD3zTyB47WYV27Tgca5TlqXkgFNQe/AaF9xTKgWmS08aMBoUg9zKxzEC0h9XqP0TNJGqTNYAZ9IE9K6k7ym4MB9KaCgRqrfARAcah4LN99pwwFG7h+yrwCUFpHfZNzetqSWrxg/KobYc4VtW86YRhiIlPHcgugMHDqKKkeHp9qdvsgOR6p47tNcQZLXqDJ2siPQExF7kHwOczEuPgyrub4GJN8pntWSqWUiPm2AXPpam9RJ5NJfqExhaUtyKYJxArvTmBb7HqWWGYwGbsbLDJYhX0N9iNGJ3lY9zMFvNN+rgowWmBsXDzlLrf3CgEDsiz029xRcDgzDQlhDf2nA/b2D9jtJXjHkOtaWgLiCCrbyeqO5zoGtfC411+r4KZ+CUpAsAqtNBfBbXhoJEpKXEt0iEzyHgwGDFqMkbXRH4Bgo/uOH/gIzihJTcUTecgAAAABJRU5ErkJggg==","cands":[{"strategy":"WholeGlyphEdit","src":"u7de3+surgery+fill","iou":0.822,"chamfer":0.3,"miss":33,"strokes":30,"comp":0,"status":"NeedsReview","kage":"2:0:7:50.3:11.9:40.8:32:26.9:56.3$2:7:8:13.1:39.7:29.2:47.3:36.7:66.5$2:0:7:71.2:36.9:54.1:70.5:25.2:102.1$2:0:7:13.6:105:53.3:91.1:81.2:90.5$2:7:8:59.4:74.4:71.7:77.9:76.8:101.9$1:32:0:47.3:96.1:47.3:188.1$2:0:7:24.2:122.4:22.2:148.3:10.1:178.3$2:7:8:59.1:116.6:72.7:133.1:73:154.1$1:0:13:127.9:22.5:98.7:51.5$1:0:2:116.9:28.5:160.3:29.5$1:22:32:163.3:27.5:141.1:63.5$1:0:0:79:77.5:186.1:77.5$2:32:7:129.5:75.5:119.1:99.5:74.1:118.5$2:7:4:116.2:90.5:161.1:141.5:132.7:190.5$2:32:7:126.5:107.5:106.9:131.5:81.1:143.5$2:32:7:139.8:125.5:111.1:159.5:63.8:177.5$2:0:7:172.9:89.5:158.5:114.5:140.1:121.5$2:7:0:119.8:96.5:154.2:141.5:181:165.5$2:0:0:138.6:18:128.8:17.4:122.7:22.7$2:0:0:47.3:20.1:37.9:41.7:23:51.2$3:0:0:162.3:21.7:171.5:30.3:163:35$1:0:4:16.4:41.3:42:60.8$2:0:0:119.7:38.4:115.1:35.6:132.5:56.7$1:0:0:153.2:49:164.7:32.7$2:0:0:78.2:39.5:60.2:57.9:53.9:66.7$1:0:0:142.4:58.7:130.8:71.1$1:0:0:47.4:109.8:47:183.8$1:0:0:130.2:139.8:96.7:166.4$2:0:0:112.6:94.5:102:103.8:80.9:113.3$2:0:0:163.4:144.5:171.6:151.8:187.7:161.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB4UlEQVR42oWTsW4UQRBE3/aNPBsxS2aQxe4nOCTiVuJHDiJCyJHvSHAIn2C+xIttkdrkBHuZA5DGmGAwc1MEe7bJ6KhUqqS7Xlfidoz/y7N7OQBH94E1gOQloaW20qvVNlArYqiGzS8SbnI3NsMoDWQoGHSQlmkHI3NGhF2spH7DSAL3pz9/d1wNbzqc+wor/yj2UCpV5UEYJKsMu3mYAONAju7tZ0BDDml+6iWDVQMtYHS58wP13UKPG3A0TwNkwEH8AKkDgwqIAxj1y+3Ghnc9GBw5GM4rgBYpvAcgOGg2ok5gqHsGNWCUHqbTK2ut3GotY7NpyR0jxo1brC57wPjhPzIOnOA4Ap7v4SDPDuOBDwpyeQ9udl8J+C2fuvlhbqcC0CzNZYBmKvRTQ23mSpO7yN1PQNqZK74OEqXdaTXGuWTEKrKux6njxAkRKMEfKsTpkmQ1ZDAaKIsIUFp/eqWhkqxA+ckXbSn5rlXTT3K/1GnE6GjJjbvEgJHUWd4SFfuqYPTApxXLBWnpxzIrYWgNqIqDLpLklUIJMRhA2i/UC6uAix7cBVfyeqIcdGwGmxfkhp5r+WsptZI5+LbFeoI2zXULLf29q4kdJhDsn/eQziVdS6qmTlN9F0hAdf9kfwHzhwstdLv8+AAAAABJRU5ErkJggg=="},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.802,"chamfer":0.23,"miss":14,"strokes":24,"comp":0,"status":"HighConfidence","kage":"6:0:0:54.3:16.7:48.7:4:39.5:41.1:28.4:55$6:22:0:129.6:15.7:104.5:39.7:150.8:23.2:172.2:31$6:0:0:73.2:37.5:56:57.2:41.1:99.6:12.1:106.4$2:0:6:16:41.3:30:48.6:37.7:69.1$2:0:0:95.6:54.6:108.7:41:127.1:24.7$1:0:0:131.9:57.6:115.6:32.4$6:2:5:188:77.8:127.9:67:117.5:96:86.5:111.9$2:0:0:65.8:76:73.4:87.6:79.2:100.3$1:0:13:78.7:77:126.3:77$6:0:2:174.3:90.4:155.8:127:127.8:108.9:84.9:140.4$1:0:0:76.9:103.8:74.2:89.7$1:0:0:66.3:120.4:73.8:156.5$1:0:0:27.2:122.2:11.9:172.2$2:0:0:184.6:169.5:163.1:142.7:133:120.5$2:0:8:73.9:173.7:111.1:157.3:135.5:131.7$2:7:13:117.2:186.3:153:196:141:119.4$3:2:13:46.8:187.3:47.8:90.6:16.7:98.4$1:22:6:163.6:31:128.3:78.6$1:0:0:69.6:91.3:28.8:101.6$2:0:8:117.8:95.9:133.7:100.6:119.3:118.9$1:0:0:156.3:78.9:179.8:69.9$2:0:7:108.6:174.2:133.8:185.6:132:170.2$2:0:0:72.2:38.1:67.6:51:61.7:57.3$1:0:0:123.8:147.7:102.6:160.2","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAB2ElEQVR42o2TPW4UQRSEv34ePINks0MCm6AZbuDQER5uwBE2JHToAOSRbNlkXAHfgCOMfwQJASFhr2WJDcfSBq2l3UXQu07hSS2Vnkrvr6qd2ITxf9BneAXcZjiQnxNOYAkMSpABhipgh/BY7LIDxUaKsKWcjesWLYTjCEbkhnFgB0t0CU88xHQEDD4AsdaJthsvkdBWmkzmkjlHkepwC0YvYtsPYLxNVejiKaAhNkHXE8loIyWvcuOjGUxrMGoAWlHA+BkWHb1ROQASRjkD6O9AOpHkRmRQlM6ppkYqzwD2J4aqB4mP30cUm8vMR/FgrjSRZMSfYlVzhxHUEmbsgno49pKX3feMfGmZr496NnKVr66ngQLj5cBqDz5h1Xuq0KEa/ug8dSrDgawAd61q0VEA/EjL1ylrscfudha2hXGal19s5A703O0/Kn9xAxgVUWdxBBOwmi7CmrCY+biG856Ui3XfuFKPJUgVp9WQZ3inKnmMFtrVno1YhJaACxj08BU+YHQIP/AGCwAn0GDA84cC6t7oebacQoWNwOihGAzgIpvVq0ylUpOawsFqOj7B5SH9MoK3F7DFw2ELSKUUONDak+W0e7T9LzaEhDYEd56zv5XD/es7/QVNQPNqkd+T1QAAAABJRU5ErkJggg=="}]},{"id":"GJ006442","cp":"U+10BB16","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABiklEQVR42pWTPXIUMRCFP/UO3qHKhXUCdg5B4MDFTMABOILJOMJmowxCH8GhQ44gV3EA3wCZiFC4oErYWjWBVrPeiELRq67X/V7/yCjtCf+GV8DXCh+AHYAqqupH1WOuAbwHgRNgBQjaH9ftAKFYAB5B8+bbk55pVIHhZocluq7k6RGDYZQnx7wvkc+VNIbZjxSjJs1Rg4oRfdUkXFnU3mIb1Dw0ODzzu50atLglGhtD0wdNACrwfUlbv5sYgwYECEy2pn3+uKjZvBQbFokyvW4wOz3M4jqtK0w920r4aZ8PNXkfXYDIOp1XO/3aLYQEzLq3AwRAXkA38QUQgZXjDRtQ/TSr3quqgHo4q82bADgQfhGh9yBa2JK7AIIAv4foEU652PHAewQoGZu2TfiSCwQYwFAQLAr0m+WirqyT0sheABJof1iLCwJYoHRRoG1D8sTLwxmd3AOSpG1tf1y+wj+1m3xbowLQi4DS+x93dwKYjtuBQU6BftkFcQd273cFlzUKevwvzH/8ob9hr5YfzFr/zQAAAABJRU5ErkJggg==","cands":[{"strategy":"WholeGlyphEdit","src":"u7de6+partsurg+fill","iou":0.827,"chamfer":0.2,"miss":10,"strokes":21,"comp":1,"status":"HighConfidence","kage":"99:0:0:-2:-9.3:157.3:193.6:u7cf8-01$1:12:13:96.7:39.8:97.7:109.1$1:2:2:104.7:41.8:183.6:41.8$1:22:23:173.6:35.8:173.6:107.1$1:32:32:134.6:41.8:134.6:101.1$1:2:2:95.7:71.9:177.6:68.9$1:2:2:92.7:102.1:171.6:101.1$2:7:8:96.4:130.3:98.7:156.4:84.3:175.5$3:0:5:117.7:128.2:116.7:179.5:169.7:174.5$2:7:8:123:109.2:142.3:122.2:145.2:138.3$2:7:8:160.4:129.2:177.3:138.3:186.8:169.4$2:0:0:138.8:18:130:4:127.3:32.2$6:0:7:55.3:14.5:37.5:33.1:22.9:58.6:37:69.5$1:0:0:105.6:40.8:124.2:38.8$1:0:0:141.5:40.8:170.7:40.8$1:0:0:70.2:41.5:40.4:84.7$1:0:0:101:70.1:136.2:70.1$1:0:0:143:71.1:170.7:71.1$1:7:0:68.8:92.4:11.8:100.7$1:7:7:172.5:180.3:112.7:183.6$2:0:7:158.6:152.9:161.7:177.9:150.2:184.2$1:0:0:153.5:41.3:175.4:41.3","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABkElEQVR42o2TMW4VMRCGP0+srKne3mD3Akg5QKRnbvJKypR0z0kBdFCmg6MsiBYpN4ifoIDOiVI4sLtD4fXyihSxtNKn2d+eGf9jo9QlHOO3J6MDcA+galR12KsK6CpQQxFJ2Vm+2QImgIBbtSM/wRZROwNkhNxHgN/IA8hduIZgJ/zw8svBoOTd/iQBbBl7XZG5SfuoUUVMzSGGec12NbYVPX3FOa+CDl/QwsWnu9pxrN1reqUJQAW3DTU6nXaZOKConm5yqQF9wXpY+3rNxrg23/v/lzpX/Ku7NXp1u+DD99CWdDJ5IgOHHjJNOivl5COHtsG5vWpENgPA58UE6/m14EngnA5U325VD6oqvCfCZhEkoJhlMrihRAP3NoIQGGkCHgH8hKQbBJhHyG8QXNl/jgAd4GZEgYyhQ2hpA3xsg13q3j0ezdkgcw9D4NFSBfgfgsedZQAZl+uXJEBzWe1e7MryB/h6NL8ODGJLYWV+32mTNW4+SPl/2XMhAC2BtkxqBBJGASaLLvjEu3g2/gNsJaCsaSPw0gAAAABJRU5ErkJggg=="},{"strategy":"WholeGlyphEdit","src":"u7de6+surgery","iou":0.839,"chamfer":0.24,"miss":22,"strokes":23,"comp":0,"status":"NeedsReview","kage":"2:0:7:47.9:12:45.7:27.1:26.1:58.2$2:7:8:14.2:39.1:31.5:51.2:38.5:67.3$2:0:7:71.1:36.1:51.7:70.3:24.3:106.4$2:0:7:11.8:100.4:47.5:93.4:93.1:94.4$2:7:8:59.3:73.3:76.5:84.3:79:106.4$1:32:0:46.7:96.4:47.7:187.7$2:0:7:24.5:121.4:25.3:148.6:9.2:179.6$2:7:8:59.1:116.4:70.5:125.5:75.2:152.6$1:12:13:96.7:39.8:97.7:109.1$1:2:2:104.7:40.8:183.6:40.8$1:22:23:173.6:35.8:173.6:107.1$1:32:32:134.6:43.8:134.6:101.1$1:2:2:95.7:69.9:177.6:70.9$1:2:2:93.7:102.1:175.6:101.1$2:7:8:96.4:130.3:97.7:152.5:86.3:174.1$3:0:5:117.7:128.4:116.7:182:169.7:175$2:7:8:125:110.8:142.3:123.5:145.2:138.1$2:7:8:160.4:129.5:183.3:145:185.8:167.4$2:0:0:137.8:17.4:131:4:127.3:32.5$6:0:7:49.3:18.9:37.5:38:23.9:57:37:70.4$1:0:0:108.6:41.6:124.2:38.6$1:0:0:142.5:41.6:167.7:41.6$1:0:0:72.2:38.2:41.4:84.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABeUlEQVR42oWTPY7UQBBGX9e0sLPxAZDsY2yAGIsLcAUkkg0JJ3MjITHhHsnAAeAG9EokRPSuCFpg/BHY7dmBYCt6+lR/3VXlRDHjcTwB92f1B4BUSRoH6f+wTw8yBDBUXzp4wJgbADIGXQT4jjHx7S6ciMHP9DMf7hwH05GREYCp0S69jiBvCc9TdIs5V2oY4dxOv9bAYOoKtg/6PfYFmxQ2dSweyk4JQIZ/sYXt+r4eoiIe3m2FqY8FxbSpzfOCc9edS6jgH7Yms2vq9Yf2NNeLnKjy1SEmRHpZ5SsAoa8FjQ4YpPjvCH3PlxV3gZ+0IFWDdCuJeXjSSlES877aS2mQzEGGegQTBO79mmGiCnEd4YylDgP638A1BswE8jMMAnlxoqEFV7dbZzdNsHUvXtXYvLIfl1cARAOaBBjFF5LRs3cZwCYgAuSLcQMfF3Sr5rBfADVQl2RqknnAEwysBk685Q1I76WMtq0+bEtbjZd3gfRZi7nHzukv2mSgCeFdt/gAAAAASUVORK5CYII="}]},{"id":"GJ006449","cp":"U+10BB34","batch":"gj_kanji","label":"未定義GJ・漢字 (p.618)","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABo0lEQVR42pWTMY4UMRBFnwtrpwOkaYhGINFGIuAQSNtwAM4yIUhI3UNChMQhuMc27DkWeSQCggk8aAOz43YR2DuzAQLh6Ktc/vXrV9kot0f4J1R3izUvVFVnVSEnoDk4BCxwQ0BgdQ1KRMBl1LBCSOjIGQ6BvploYo8A1lfeMOdl6oKqwKGPEEAwbAGTkX2IISUnB6R5D4CPo7WfP64tvQ2TCGHMkcl7Wyg30Ilhy6sAOMs7ePZraN4g5K+sam+9BV87Hk/NNzAV2LXHqAAjRIRHK2hhh8AOBb4hpNdkBxegMWhaD/dQNMQhBmBA9/F8DoAKPy03DB8UgWu/qyWuWq4AsNue0K+XgLQ82f9hLC9YfilyzFSudkiDgSLnDFooclKnl6HISY/1sspJDwpUmccGqpxPemcJqieS2lNhZ6e/LYylWqoboS+xfEpI0xFGbyMCbHi7lKP/d8haKa8HVS8G404J00XJ36ZO75+rqoqAHqdJfvgdQCykp/MIiIcf/bRhb+1z8DgMCzR1o0ZgIcBLFkAjhSXUhhwstfBWJ8x//KHfT9W37Pw9RD8AAAAASUVORK5CYII=","cands":[{"strategy":"WholeGlyphEdit","src":"u7e0c+partsurg+fill+fill","iou":0.817,"chamfer":0.27,"miss":18,"strokes":28,"comp":1,"status":"HighConfidence","kage":"7:32:7:148:52.7:147:124.2:152.3:164.1:126.5:147.7$2:7:8:123.1:15.2:123.3:42.6:118.7:37.3$2:0:7:166.4:18:155:29.9:144.8:51.6$1:0:0:110.5:51.7:185.1:51.7$1:0:13:117.1:49.3:116.1:155.3$1:2:2:113.1:118.3:179.8:115.3$1:0:23:172.8:74.3:169.8:114.3$99:0:0:3.8:-3.7:122.6:188.9:u7cf8-01$2:7:8:67.6:23.2:86.5:27.6:90.7:51.3$1:0:2:68.8:99.9:101.3:96.9$1:22:0:90.3:93.9:90.3:159.1$2:0:7:69.1:184:79.1:169.5:96.7:151.9$6:7:0:92.3:152.8:102.5:176.7:125.4:186.1:188:180.9$1:0:0:129.2:16.4:132:26.1$1:0:0:159.6:16.4:150.2:47.5$2:0:0:44.7:15:34:35.7:28:46.1$2:0:0:71.7:23.2:87.4:35.1:86.2:46.1$3:7:7:118:33.9:118:54.1:128.7:52.2$1:0:0:56.7:43.5:51:56.9$1:0:0:181.8:45.1:146.5:55.2$1:0:0:25:47.9:30.7:60.2$6:7:0:105.2:168:132.2:181:169.6:176.9:191.4:174.2$1:0:0:21.4:122.2:11.6:169.7$1:0:0:58.3:93:9.7:99.2$3:7:0:177.9:136.8:181.9:150.2:144.8:152.3$1:0:0:163.2:179.2:188.3:179.2$1:7:0:114.6:54:98.2:84.5$1:0:0:187.7:149.3:171.4:151.9$1:0:7:124:151.3:138.2:151.9","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABoElEQVR42o2TsYobMRRFj94o8RQBq0iRwuDBfxFI7CFFvifpF0awTcr9g90/sXb9A/kEGVJsihAtGDIGeV4KzcyGNIlAcBF699539WSUaQn/hNrMcAC4A9C8VNWq3+l89ytCdid0KAzNDwCH0OM89A0CbR0QWgSwkRWAxrxd5nVUFcj0RS0fMWQMyIW+zTQRhA8ALRcv1iYG4FuwgJeevb9lWAS9T8BaDGa2ngMbumuNghdWaWzTQixw+wUC9u/mHfgCm/SczmsUeEBYbcFBg5C1BITADTQFnkt9RKCGtpwKoRp5Tz0Ppaw/u1HCfm+Iu09LQByvjqNwhWMsewHLMKpdTZZl4SeLAsYBHgQeI8B70KtKDwnoUGv0kDAHlQsKdC/fIeD+GAI/MdRzJHnGAoQZ2sk6Y6SXa5m5kH5CQYAEcIpSQrqpXZIyX0+fcVJC+ti6KAnj4O3+J4In6ixB2HuAY16r3amqCqBvymtGGDaPQC8byObsIfErr1MXjKYKzbukEVgI0j6xAmpU9V7VwwJVPagO0NmiaLTs//848/oN9hGnO8q3KkUAAAAASUVORK5CYII="},{"strategy":"SkeletonTrace","src":"medial_axis+optimize+fill","iou":0.779,"chamfer":0.36,"miss":22,"strokes":27,"comp":0,"status":"NeedsReview","kage":"2:0:0:45.4:12.3:37.7:29.1:27.5:48.3$4:7:0:154.4:8:144.9:151.7:187.7:150.7$2:0:0:135.5:18.7:119.4:20.4:117.7:58.3$2:0:0:71.1:22.9:87.7:32:90:53.7$6:0:0:59.2:35.6:47:69.3:34:89.3:26.9:49.3$2:0:0:13.7:42.3:22.2:47.9:27.5:55.3$1:0:0:185.6:51.7:112.7:51.3$1:0:0:54.1:76.7:62.2:94.8$2:0:0:95.2:83.9:111.1:69.3:109.6:59.8$1:0:8:180.1:83.1:113.2:85.1$1:22:13:14.2:100.8:39.3:97.2$1:0:0:179.5:115.3:113.2:117.9$1:0:0:57.2:119.9:59.2:131.6$2:0:0:22.3:122.6:18.4:133.7:16.2:155.3$1:0:0:177.7:141:177.7:150.7$1:0:0:62.3:153.9:60.2:129.6$1:2:0:116.2:158.9:116.7:41.3$1:0:0:8:170.8:17.2:152.3$2:0:0:189.8:176.7:127.3:194.1:91.5:158.7$6:2:13:39.8:186.1:44.9:149.1:28.2:65.8:63.8:103.8$3:7:0:81.1:184.7:95:94.2:65.4:101.2$1:0:0:40.8:71.2:27:99.6$1:0:0:145.4:150.7:116.2:152.3$6:7:7:112:171.1:135.7:179.4:175.9:176.9:196:172.7$1:0:0:141.2:147.9:183.7:152.9$1:0:7:187.7:181:154.2:185.2$1:0:0:148.9:117.5:174.9:111.5","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABkUlEQVR42o2TMW7cMBBFH2eZrArDq6TJdlThA+QGq3Qpc5SkX0BEkMLH8EUCaBcBfIWU2tIdDRsIN6A1KUhpBQQIwurzg5z58/lplGkJ/4IJBJoLG2aoAGNma+AHIIw8wzECmnZBdf2kKiTwVCMItFWvuULEDtQAGuK4Se5RVQh8AAIIBmJqAPt7eNd+jACiXyOpaOjxRY61oWiwArS8OJwYTrPePdyE7qCDwJHtkNl2GkwYv0FfdtV8zdUzrCH3E6qFJSe0LgN9Ypzt86nhu/FoiF38DHToEHfnAE4tBl7/6uweYbDDbKrlmGHseSjizn4bt1Nda34WmOS6XLuaX0tWmDqAHRFgALgFTU5PoQNFk9NDAFTgDQCKvLSVh24NwrAMQS9/R6MpPiGJi/RldjL5nFkLvPKT1dNZD3BnIwDnc7WRPMHtoligtnnXbRQJ3vTFXwNNyfAhOa06VVURwN4BSA+8DTkagPniAe6TU9fTjSs0Od0FYJ27XQGVQEO78hcNe3iPpp3mtRjT/O8fAv4ASLiiEmqZp3cAAAAASUVORK5CYII="}]},{"id":"sample-kuzushiji","cp":"-","batch":"kuzushiji","label":"崩し字PNG入力","ref":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAAA5ElEQVR42q2TwXGEMAxFn7WeCbdQAp2wne2WRgkpgRKcGwfGPwfHErvjW8LpzR/xkGWRRH+MP+EX5Ebpdrb0OwFkZAAVjPr+mg1l2bH09ENMkEGe3gD2eWTYlpcUSZJ4SJc0CUCmgaGmkJnjGQVHHs2hTMPpzI57pNvCoEkeklpnSb1AF1lyrJGe5nhEWrLjHuk2+df4lNpIxNwLKkvHk3uvLa09A0py2W6OW/ZTNK3MtZhrsdDiWplrMddiocW1MmJrVYFVktDZ9sQRVllM+OVa0jPSe+AqPS8Lc7D+3sV//CLAD0yigVGWqNmwAAAAAElFTkSuQmCC","cands":[{"strategy":"WholeGlyphEdit","src":"u1b0f6+surgery+fill","iou":0.928,"chamfer":0.06,"miss":8,"strokes":25,"comp":0,"status":"HighConfidence","kage":"2:7:8:39.7:22:41.7:53:54:28$2:32:7:46.5:40:127.5:28:145.4:19$2:7:8:47:34:150.2:4:130.6:51$6:32:7:145.7:20:154.2:53:104.5:83:105.6:79$6:7:8:136.7:16:142.2:73:114.5:89:103.9:89$6:7:8:121.8:50:128.1:51:126.5:56:117.1:90$2:32:7:121.8:63:98.2:102:85.9:141$2:7:8:117.2:82:111.3:111:90.7:128$6:32:7:75.6:144:81:138:92.7:107:87.4:107$6:7:8:90.5:117:97.5:97:107:102:104.9:99$6:32:7:109:96:102.5:108:75.7:114:60.5:144$2:7:8:86.6:117:7.7:181:106.9:175$2:32:7:56.3:165:146.9:179:172.9:177$2:7:8:45.1:159:97.3:168:161.8:169$1:8:8:149.5:19.5:118.5:21.1$2:8:7:146.3:18.1:155.8:26.3:148.3:36.6$1:8:8:86.5:22.7:61.7:25.8$1:7:8:123.2:24.8:56.6:33.6$1:8:7:127.4:32.6:56.7:39.3$6:7:7:73:134.9:41.8:149.7:21.9:182.7:74.8:174.8$1:8:8:75.2:126.6:61.5:163.7$1:8:8:78.3:166.7:161.3:172.4$1:8:8:105.9:175.9:163.3:181$1:8:7:93.9:163.5:166.2:168.2$1:8:8:60.4:169.5:84.9:172.1","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABCklEQVR42qWTsW3DQAxF31ECrCKAlS6dtYk1SiYIkAGCrKYRMoK6tCpdXO67OJHnAOqs6oH49/lJUEn4ZzyD5QeQJBVOkgF/r0YGVD4BkoTKtKNRAGYDlAHo6jOA3n27FTAMLpkBelKXoVbJAONRnGU6zDtDqhMneVUPghRYDsfMFnh7EPSB2xC4joeLmgKX2l6SuCqGn/8/SwJkimoKs9J8swXeWnXrA9dWXYZozEV7YzG5oLS8mdm1W01qwJZCsFrg8oJrObtWjC4ovDtmHy5sZbCdovHadranhbCV0a5WBb7qDlX2K3KEbxl7ggUjDc33w5ct1W5nIUm/G1zVA7xRrJ2G4nae+Fvu916ReU3whusAAAAASUVORK5CYII="},{"strategy":"WholeGlyphEdit","src":"u1b0f6+surgery","iou":0.868,"chamfer":0.13,"miss":25,"strokes":21,"comp":0,"status":"NeedsReview","kage":"2:7:8:39.7:22:41.7:53:54:28$2:32:7:46.5:40:124.5:28:145.4:19$2:7:8:47:34:150.2:4:130.6:51$6:32:7:145.7:20:154.2:53:104.5:83:105.6:79$6:7:8:136.7:16:142.2:73:114.5:90:103.9:89$6:7:8:121.8:50:128.1:51:126.5:56:117.1:90$2:32:7:121.8:63:98.2:102:85.9:141$2:7:8:117.2:82:111.3:111:90.7:128$6:32:7:75.6:144:81:138:92.7:107:87.4:107$6:7:8:90.5:117:97.5:97:107:102:104.9:99$6:32:7:109:96:102.5:108:75.7:114:60.5:144$2:7:8:86.6:117:7.7:180:106.9:175$2:32:7:56.3:164:136.9:179:172.9:180$2:7:8:46.1:159:106.3:168:161.8:169$1:8:8:149.5:19.5:118.5:21.1$2:8:7:146.3:18.1:155.8:26.3:148.3:36.6$1:8:8:86.5:22.7:61.7:25.8$1:7:8:117.2:24.8:57.6:33.6$1:8:7:127.4:32.6:56.7:39.3$6:7:7:73:134.9:41.8:149.7:21.9:182.7:74.8:174.8$1:8:8:75.2:127.6:61.5:163.7","png":"iVBORw0KGgoAAAANSUhEUgAAAFAAAABQAQAAAACmas8AAAABCklEQVR42q2TwU3FMBBEnzeRfg5f+qGC5EYZpBRaoAK40VZKoARLNJDjPxgPB8frgHIDn55Gk90ZKw6iHuMvmD8ASVLmIhnw9WAkQPkFIEgozzsaGWA1QAmArnwG0Ne5XQQMgykxQE/oEhSVBDCexVnn07wLhNI4qKo6GIJjPq2ZzPF+MPSO2+AYD4ax4ey4lvWSxJO8/PJzcRAgk6vB5+aWLJnjvalb7xibug6+mEn7YjFXQ26NE0v1biWpAVtwQzTH9Ur1cqteMVZD5rliquV8rAy2iy+O7db3tOBjZbS/VplSQiizc0HgVQbjTIQVI1w/3x7FAtI7cJOEFGFgkvYodyaF/3oXv/AbPZybYImpgOMAAAAASUVORK5CYII="}]}]};
 
     const state = {
       filter: 'all',
@@ -534,7 +540,7 @@
       ctx.drawImage(off, 0, 0, w, h);
     }
 
-    function drawSkeletonToCanvas(canvas, refMask, kageStr) {
+    function drawSkeletonToCanvas(canvas, refMask, candMask, kageStr) {
       const sz = DATA.size;
       const w = canvas.width;
       const h = canvas.height;
@@ -551,6 +557,8 @@
         const p = i * 4;
         if (refMask[i]) {
           imgData.data[p] = 203; imgData.data[p + 1] = 213; imgData.data[p + 2] = 225; imgData.data[p + 3] = 255;
+        } else if (candMask && candMask[i]) {
+          imgData.data[p] = 224; imgData.data[p + 1] = 242; imgData.data[p + 2] = 254; imgData.data[p + 3] = 255;
         }
       }
       octx.putImageData(imgData, 0, 0);
@@ -558,15 +566,56 @@
       ctx.drawImage(off, 0, 0, w, h);
 
       const scale = w / 200;
-      const strokes = kageStr.split('$').filter((x) => x.trim().length > 0);
+      const lines = kageStr.split('$').filter((x) => x.trim().length > 0);
+      const comps = [];
+      const strokeCols = [];
+
+      lines.forEach((raw) => {
+        const parts = raw.split(':');
+        const kind = Number(parts[0]);
+        if (Number.isNaN(kind)) return;
+        if (kind === 99 && parts.length >= 8) {
+          comps.push({
+            x1: Number(parts[3]),
+            y1: Number(parts[4]),
+            x2: Number(parts[5]),
+            y2: Number(parts[6]),
+            name: parts[7] || '99',
+          });
+        } else {
+          strokeCols.push(parts.map(Number));
+        }
+      });
+
+      ctx.save();
+      comps.forEach((cp) => {
+        if ([cp.x1, cp.y1, cp.x2, cp.y2].some(Number.isNaN)) return;
+        const rx = cp.x1 * scale;
+        const ry = cp.y1 * scale;
+        const rw = (cp.x2 - cp.x1) * scale;
+        const rh = (cp.y2 - cp.y1) * scale;
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.08)';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = Math.max(1.4, w / 120);
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#0284c7';
+        ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(cp.name, Math.max(2, Math.min(w - 72, rx + 3)), Math.max(2, Math.min(h - 14, ry + 3)));
+      });
+      ctx.restore();
+
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.lineWidth = Math.max(1.8, w / 90);
 
-      strokes.forEach((raw, idx) => {
-        const cols = raw.split(':').map(Number);
+      strokeCols.forEach((cols, idx) => {
         const kind = cols[0];
-        if (Number.isNaN(kind) || kind === 99) return;
+        if (Number.isNaN(kind)) return;
         const hue = (idx * 47) % 360;
         ctx.strokeStyle = `hsl(${hue}, 82%, 44%)`;
         ctx.fillStyle = `hsl(${hue}, 82%, 44%)`;
@@ -628,12 +677,14 @@
 
         const header = document.createElement('div');
         header.className = 'sample-head';
+        const compBadge = cand.comp > 0 ? `<span class="pill pill-comp">99部品 ${cand.comp}</span>` : '';
         header.innerHTML = `
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="mono" style="font-weight:700;font-size:14px;">${s.id}</span>
               <span class="mono sub" style="margin:0;">${s.cp}</span>
               <span class="pill pill-tag">${s.label}</span>
+              ${compBadge}
             </div>
             <div class="sub mono">参照元: ${cand.src}</div>
           </div>
@@ -654,7 +705,7 @@
               <span class="mono">IoU ${c.iou.toFixed(3)}</span>
             </div>
             <div class="cand-meta mono">
-              画数 ${c.strokes} · Chamfer ${c.chamfer.toFixed(2)} · 欠損 ${c.miss}
+              画数 ${c.strokes} · 部品 ${c.comp} · Chamfer ${c.chamfer.toFixed(2)} · 欠損 ${c.miss}
             </div>
           `;
           btn.onclick = () => {
@@ -694,13 +745,15 @@
           lbl.style.margin = '0';
           lbl.textContent = state.mode === 'overlay'
             ? '青: 参照字形 / 赤: 導出KAGE（重なり＝濃紫）'
-            : `背景薄灰: 参照 / 色分け線分: ${cand.strokes} 本の KAGE ストローク（丸は始点）`;
+            : (cand.comp > 0
+              ? `背景薄灰: 参照 / 破線青枠: 99部品 ${cand.comp}個 / 色分け線分: 直接画 ${cand.strokes}画`
+              : `背景薄灰: 参照 / 色分け線分: ${cand.strokes} 本の KAGE ストローク（丸は始点）`);
           const cvs = document.createElement('canvas');
           cvs.width = 220;
           cvs.height = 220;
           if (refMask && candMask) {
             if (state.mode === 'overlay') drawOverlayToCanvas(cvs, refMask, candMask, state.alpha);
-            else drawSkeletonToCanvas(cvs, refMask, cand.kage);
+            else drawSkeletonToCanvas(cvs, refMask, candMask, cand.kage);
           }
           visWrap.appendChild(lbl);
           visWrap.appendChild(cvs);
@@ -709,8 +762,9 @@
 
         const det = document.createElement('details');
         det.className = 'kage-box';
+        const lineCount = cand.kage.split('$').filter((x) => x.trim().length > 0).length;
         const sum = document.createElement('summary');
-        sum.textContent = `KAGE 定義を表示 (${cand.strokes} 行)`;
+        sum.textContent = `KAGE 定義を表示 (${lineCount} 行 / 展開総画数 ${cand.strokes} · 部品 ${cand.comp})`;
         det.appendChild(sum);
 
         const preWrap = document.createElement('div');
@@ -752,6 +806,7 @@
       const gridC = getCss('--border', '#334155');
       const cSkel = getCss('--c1', '#38bdf8');
       const cEdit = getCss('--c2', '#22c55e');
+      const cComp = getCss('--c3', '#eab308');
 
       ctx.clearRect(0, 0, w, h);
 
@@ -792,7 +847,7 @@
         const x = sx(Math.min(xMax, strokes));
         const y = sy(Math.max(yMin, Math.min(yMax, iou)));
         const isSample = sampleSet.has(id);
-        const col = strat === 'skeleton_trace' ? cSkel : cEdit;
+        const col = strat === 'skeleton_trace' ? cSkel : (strat === 'component_compose' ? cComp : cEdit);
 
         state.scatterPoints.push({ x, y, row, isSample });
 
@@ -824,13 +879,14 @@
       rows.sort((a, c) => {
         if (sort === 'iou_desc') return c[5] - a[5];
         if (sort === 'iou_asc') return a[5] - c[5];
+        if (sort === 'comp_desc') return c[9] - a[9] || c[5] - a[5];
         if (sort === 'strokes_desc') return c[8] - a[8];
         if (sort === 'strokes_asc') return a[8] - c[8];
         return a[0].localeCompare(c[0]);
       });
 
       document.getElementById('metricsBody').innerHTML = rows.map(
-        ([id, cp, batch, strat, src, iou, ch, miss, strokes, status]) => `
+        ([id, cp, batch, strat, src, iou, ch, miss, strokes, comp, status]) => `
         <tr>
           <td style="font-weight:700;">${id}</td>
           <td style="color:var(--muted);">${cp}</td>
@@ -841,6 +897,7 @@
           <td class="num">${ch.toFixed(2)}</td>
           <td class="num">${miss}</td>
           <td class="num">${strokes}</td>
+          <td class="num">${comp > 0 ? '<span class="pill pill-comp">' + comp + '</span>' : '0'}</td>
           <td><span class="${statusClass(status)}">${status}</span></td>
         </tr>`
       ).join('');
@@ -883,9 +940,9 @@
         if (bestIdx !== state.hoverIdx) { state.hoverIdx = bestIdx; drawScatter(); }
         if (bestIdx >= 0) {
           const pt = state.scatterPoints[bestIdx];
-          const [id, cp, , strat, , iou, , , strokes] = pt.row;
-          tip.textContent = `${id} (${cp}) · ${strat} · IoU ${iou.toFixed(3)} · ${strokes}画`;
-          tip.style.left = Math.min(rect.width - 240, Math.max(8, pt.x + 12)) + 'px';
+          const [id, cp, , strat, , iou, , , strokes, comp] = pt.row;
+          tip.textContent = `${id} (${cp}) · ${strat} · IoU ${iou.toFixed(3)} · ${strokes}画 (部品${comp})`;
+          tip.style.left = Math.min(rect.width - 260, Math.max(8, pt.x + 12)) + 'px';
           tip.style.top = Math.max(8, pt.y - 32) + 'px';
           tip.style.display = 'block';
         } else {

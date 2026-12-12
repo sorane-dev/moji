@@ -1,16 +1,21 @@
+use std::collections::HashSet;
+
 use moji_glyph_io::{
-    connected_components, extract_features_from_ink, largest_blob_area, ScriptHint, TargetGlyph,
+    connected_components, downsample_ink_half, extract_features_from_ink, largest_blob_area,
+    ScriptHint, TargetGlyph,
 };
 use moji_kage::{
     parse_kage_lossy, rasterize_glyph, resolve_glyph, ComponentRef, ComponentStore, FontStyle,
-    KageEntry, KageGlyph, StyleParams,
+    KageEntry, KageGlyph, Point, StyleParams, KAGE_CANVAS_SIZE,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::eval::{evaluate_kage, fast_energy_64, QualityReport};
 use crate::index::GlyphIndex;
 use crate::optimizer::{optimize_kage, OptimizeConfig};
-use crate::skeleton_trace::{extract_strokes_from_mask, trace_target_to_kage};
+use crate::skeleton_trace::{
+    effective_script_hint, extract_strokes_from_mask, trace_target_with_hint,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DerivationStrategy {
@@ -48,7 +53,7 @@ pub struct DerivedCandidate {
     pub quality: QualityReport,
 }
 
-/// Strategy 1: Whole-glyph retrieval + residual stroke surgery + inverse optimization.
+/// Strategy 1: Whole-glyph retrieval + component-preserving / residual surgery + inverse optimization.
 pub fn derive_whole_glyph_edit(
     target: &TargetGlyph,
     index: &GlyphIndex,
@@ -56,7 +61,15 @@ pub fn derive_whole_glyph_edit(
     query_neural: Option<&[f32]>,
     style: FontStyle,
 ) -> Vec<DerivedCandidate> {
-    let hits = index.search_by_features(&target.features_64, query_neural, 64, false);
+    let mut hits = index.search_by_features(&target.features_64, None, 48, false);
+    if query_neural.is_some() {
+        let mut seen: HashSet<usize> = hits.iter().map(|h| h.index).collect();
+        for h in index.search_by_features(&target.features_64, query_neural, 32, false) {
+            if seen.insert(h.index) {
+                hits.push(h);
+            }
+        }
+    }
     let params = StyleParams::for_style(style);
 
     let mut reranked: Vec<(usize, f32, KageGlyph)> = hits
@@ -92,10 +105,12 @@ pub fn derive_whole_glyph_edit(
 
     let mut out = Vec::new();
     let mut best_cand: Option<(KageGlyph, QualityReport, String)> = None;
-    for (idx, _e, base_glyph) in reranked {
+    for (hit_rank, (idx, _e, base_glyph)) in reranked.into_iter().enumerate() {
         let ref_name = index.entries[idx].name.clone();
+        let unwrapped = unwrap_component_aliases(&base_glyph, store);
         // Option A: Keep component structure cleanly and optimize bounding box / strokes
-        let (opt_clean, rep_clean) = optimize_kage(target, &base_glyph, store, &opt_cfg_clean);
+        let (opt_clean, rep_clean) = optimize_kage(target, &unwrapped, store, &opt_cfg_clean);
+        let opt_clean_iou = rep_clean.iou;
         if best_cand
             .as_ref()
             .map_or(true, |b| rep_clean.composite_score > b.1.composite_score)
@@ -108,6 +123,33 @@ pub fn derive_whole_glyph_edit(
             source_reference: Some(ref_name.clone()),
             quality: rep_clean,
         });
+
+        // Option A2: Component-preserving recursive surgery (+compswap / +partsurg)
+        if hit_rank < 4 && opt_clean.component_count() >= 1 {
+            let tree_cands = apply_component_preserving_surgery(
+                target,
+                &opt_clean,
+                opt_clean_iou,
+                index,
+                store,
+                style,
+                &ref_name,
+            );
+            for tc in tree_cands {
+                if best_cand
+                    .as_ref()
+                    .map_or(true, |b| tc.quality.composite_score > b.1.composite_score)
+                {
+                    let (parsed_tc, _) = parse_kage_lossy(&tc.kage);
+                    best_cand = Some((
+                        parsed_tc,
+                        tc.quality.clone(),
+                        tc.source_reference.clone().unwrap_or_else(|| ref_name.clone()),
+                    ));
+                }
+                out.push(tc);
+            }
+        }
 
         // Option B: Residual stroke surgery (expand strokes, drop >65% extraneous, graft missing blobs)
         let expanded = resolve_glyph(&opt_clean, store, 16);
@@ -141,6 +183,470 @@ pub fn derive_whole_glyph_edit(
             });
         }
     }
+    out
+}
+
+fn compose_entry_into_box(entry: &KageEntry, parent: [f32; 4]) -> KageEntry {
+    let sx = (parent[2] - parent[0]) / KAGE_CANVAS_SIZE;
+    let sy = (parent[3] - parent[1]) / KAGE_CANVAS_SIZE;
+    let map_pt = |p: Point| Point::new(parent[0] + p.x * sx, parent[1] + p.y * sy);
+    match entry {
+        KageEntry::Stroke(s) => {
+            let mut cloned = s.clone();
+            for p in &mut cloned.points {
+                *p = map_pt(*p);
+            }
+            KageEntry::Stroke(cloned)
+        }
+        KageEntry::Component(c) => {
+            let p1 = map_pt(Point::new(c.x1, c.y1));
+            let p2 = map_pt(Point::new(c.x2, c.y2));
+            let mut cloned = c.clone();
+            cloned.x1 = p1.x;
+            cloned.y1 = p1.y;
+            cloned.x2 = p2.x;
+            cloned.y2 = p2.y;
+            KageEntry::Component(cloned)
+        }
+        KageEntry::Transform(t) => KageEntry::Transform(t.clone()),
+    }
+}
+
+pub fn unwrap_component_aliases(glyph: &KageGlyph, store: &dyn ComponentStore) -> KageGlyph {
+    let mut cur = glyph.clone();
+    let mut visited = HashSet::new();
+    for _ in 0..4 {
+        if cur.entries.len() != 1 {
+            break;
+        }
+        let KageEntry::Component(comp) = &cur.entries[0] else {
+            break;
+        };
+        if !visited.insert(comp.name.clone()) {
+            break;
+        }
+        let Some(raw) = store.get(&comp.name) else {
+            break;
+        };
+        let (child, _) = parse_kage_lossy(raw);
+        if child.entries.is_empty() {
+            break;
+        }
+        let parent = [comp.x1, comp.y1, comp.x2, comp.y2];
+        cur = KageGlyph {
+            entries: child
+                .entries
+                .iter()
+                .map(|e| compose_entry_into_box(e, parent))
+                .collect(),
+        };
+    }
+    cur
+}
+
+fn entry_outside_ratio_128(
+    entry: &KageEntry,
+    target: &TargetGlyph,
+    store: &dyn ComponentStore,
+    params: StyleParams,
+) -> (f32, usize, Vec<f32>) {
+    let single = KageGlyph {
+        entries: vec![entry.clone()],
+    };
+    let mask128 = rasterize_glyph(&single, store, params, 128);
+    let mut total_px = 0usize;
+    let mut outside_px = 0usize;
+    for (i, &v) in mask128.iter().enumerate() {
+        if v >= 0.4 {
+            total_px += 1;
+            if target.features_128.sdf[i] > 0.14 {
+                outside_px += 1;
+            }
+        }
+    }
+    let ratio = if total_px == 0 {
+        1.0
+    } else {
+        outside_px as f32 / total_px as f32
+    };
+    (ratio, total_px, mask128)
+}
+
+fn entry_local_metrics_128(
+    entry: &KageEntry,
+    target: &TargetGlyph,
+    store: &dyn ComponentStore,
+    params: StyleParams,
+) -> (f32, f32, usize, Vec<f32>) {
+    let single = KageGlyph {
+        entries: vec![entry.clone()],
+    };
+    let mask128 = rasterize_glyph(&single, store, params, 128);
+    let t128 = &target.features_128.ink;
+    let mut total_px = 0usize;
+    let mut outside_px = 0usize;
+    let mut min_x = 128usize;
+    let mut max_x = 0usize;
+    let mut min_y = 128usize;
+    let mut max_y = 0usize;
+
+    for y in 0..128usize {
+        for x in 0..128usize {
+            let i = y * 128 + x;
+            if mask128[i] >= 0.4 {
+                total_px += 1;
+                min_x = min_x.min(x);
+                max_x = max_x.max(x);
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+                if target.features_128.sdf[i] > 0.10 {
+                    outside_px += 1;
+                }
+            }
+        }
+    }
+    if total_px == 0 {
+        return (1.0, 0.0, 0, mask128);
+    }
+
+    let x0 = min_x.saturating_sub(3);
+    let y0 = min_y.saturating_sub(3);
+    let x1 = (max_x + 3).min(127);
+    let y1 = (max_y + 3).min(127);
+    let mut inter = 0usize;
+    let mut union = 0usize;
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let i = y * 128 + x;
+            let tb = t128[i] >= 0.4;
+            let cb = mask128[i] >= 0.4;
+            if tb && cb {
+                inter += 1;
+            }
+            if tb || cb {
+                union += 1;
+            }
+        }
+    }
+    let outside_ratio = outside_px as f32 / total_px as f32;
+    let local_iou = if union == 0 {
+        0.0
+    } else {
+        inter as f32 / union as f32
+    };
+    (outside_ratio, local_iou, total_px, mask128)
+}
+
+fn decompose_matching_components(
+    target: &TargetGlyph,
+    entries: &[KageEntry],
+    store: &dyn ComponentStore,
+    style: FontStyle,
+    depth: usize,
+) -> (
+    Vec<(KageEntry, f32, f32)>,
+    Vec<(ComponentRef, [f32; 4], f32, f32)>,
+) {
+    let params = StyleParams::for_style(style);
+    let mut kept = Vec::new();
+    let mut mismatched_comps = Vec::new();
+
+    for entry in entries {
+        match entry {
+            KageEntry::Component(c) => {
+                let (outside_ratio, local_iou, total_px, mask128) =
+                    entry_local_metrics_128(entry, target, store, params);
+                if total_px > 0 && outside_ratio <= 0.18 && local_iou >= 0.72 {
+                    kept.push((KageEntry::Component(c.clone()), outside_ratio, local_iou));
+                } else if depth < 2 {
+                    if let Some(raw_child) = store.get(&c.name) {
+                        let (child, _) = parse_kage_lossy(raw_child);
+                        if child.entries.len() >= 2 && child.component_count() >= 1 {
+                            let pbox = [c.x1, c.y1, c.x2, c.y2];
+                            let mapped: Vec<KageEntry> = child
+                                .entries
+                                .iter()
+                                .map(|ce| compose_entry_into_box(ce, pbox))
+                                .collect();
+                            let (sub_kept, sub_mis) = decompose_matching_components(
+                                target,
+                                &mapped,
+                                store,
+                                style,
+                                depth + 1,
+                            );
+                            kept.extend(sub_kept);
+                            mismatched_comps.extend(sub_mis);
+                            continue;
+                        }
+                    }
+                    let mask64 = downsample_ink_half(&mask128, 128);
+                    let bbox =
+                        tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
+                    mismatched_comps.push((c.clone(), bbox, outside_ratio, local_iou));
+                } else {
+                    let mask64 = downsample_ink_half(&mask128, 128);
+                    let bbox =
+                        tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
+                    mismatched_comps.push((c.clone(), bbox, outside_ratio, local_iou));
+                }
+            }
+            KageEntry::Stroke(s) => {
+                let (outside_ratio, total_px, _) =
+                    entry_outside_ratio_128(entry, target, store, params);
+                if total_px > 0 && outside_ratio <= 0.65 {
+                    kept.push((KageEntry::Stroke(s.clone()), outside_ratio, 1.0));
+                }
+            }
+            KageEntry::Transform(_) => {}
+        }
+    }
+    (kept, mismatched_comps)
+}
+
+fn apply_component_preserving_surgery(
+    target: &TargetGlyph,
+    unwrapped: &KageGlyph,
+    opt_clean_iou: f32,
+    index: &GlyphIndex,
+    store: &dyn ComponentStore,
+    style: FontStyle,
+    ref_name: &str,
+) -> Vec<DerivedCandidate> {
+    let params = StyleParams::for_style(style);
+    let (mut kept_meta, mut mismatched_comps) =
+        decompose_matching_components(target, &unwrapped.entries, store, style, 0);
+
+    // Case A: All sub-components cleared the lenient match threshold, yet overall IoU < 0.92:
+    // Force split on the single weakest-local-IoU component so we still try swapping/editing it.
+    let kept_comp_indices: Vec<usize> = kept_meta
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (e, _, _))| matches!(e, KageEntry::Component(_)).then_some(i))
+        .collect();
+    if mismatched_comps.is_empty() && kept_comp_indices.len() >= 2 && opt_clean_iou < 0.92 {
+        if let Some(&worst_idx) = kept_comp_indices.iter().min_by(|&&a, &&b| {
+            kept_meta[a]
+                .2
+                .partial_cmp(&kept_meta[b].2)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }) {
+            let (entry, out_r, loc_i) = kept_meta.remove(worst_idx);
+            if let KageEntry::Component(c) = entry {
+                let single = KageGlyph {
+                    entries: vec![KageEntry::Component(c.clone())],
+                };
+                let mask64 = rasterize_glyph(&single, store, params, 64);
+                let bbox = tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
+                mismatched_comps.push((c, bbox, out_r, loc_i));
+            }
+        }
+    }
+
+    // Case B: No component passed the strict check, yet there are >= 2 sub-components:
+    // Promote the strongest-matching component if its outer overflow is tolerable (<= 0.42) & local_iou >= 0.50.
+    let has_kept_comp = kept_meta
+        .iter()
+        .any(|(e, _, _)| matches!(e, KageEntry::Component(_)));
+    if !has_kept_comp && mismatched_comps.len() >= 2 {
+        if let Some((best_idx, _)) = mismatched_comps
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1 .3.partial_cmp(&b.1 .3).unwrap_or(std::cmp::Ordering::Equal))
+        {
+            if mismatched_comps[best_idx].2 <= 0.42 && mismatched_comps[best_idx].3 >= 0.50 {
+                let (c, _bbox, out_r, loc_i) = mismatched_comps.remove(best_idx);
+                kept_meta.push((KageEntry::Component(c), out_r, loc_i));
+            }
+        }
+    }
+
+    let kept_entries: Vec<KageEntry> = kept_meta.into_iter().map(|(e, _, _)| e).collect();
+    let has_kept_comp = kept_entries
+        .iter()
+        .any(|e| matches!(e, KageEntry::Component(_)));
+    if !has_kept_comp || mismatched_comps.is_empty() {
+        return Vec::new();
+    }
+
+    let hint = target.script_hint;
+    let opt_cfg = OptimizeConfig {
+        style,
+        max_rounds: 2,
+        global_align: false,
+        optimize_components: true,
+        optimize_strokes: true,
+        optimize_ornaments: false,
+        prune_redundant_strokes: true,
+    };
+
+    let mut out = Vec::new();
+
+    // Candidate 1: Swap 1-2 mismatched sub-components with best matching 99: components
+    if mismatched_comps.len() <= 2 {
+        let mut swapped_entries = kept_entries.clone();
+        let mut all_swapped = true;
+        for (orig_comp, bbox, _, _) in &mismatched_comps {
+            let pbox = [
+                (bbox[0] - 6.0).clamp(0.0, 196.0),
+                (bbox[1] - 6.0).clamp(0.0, 196.0),
+                (bbox[2] + 6.0).clamp(4.0, 200.0),
+                (bbox[3] + 6.0).clamp(4.0, 200.0),
+            ];
+            let masked = mask_region_in_place(&target.features_64.ink, 64, pbox);
+            let masked_feat = extract_features_from_ink(&masked, 64);
+            if masked_feat.ink_ratio < 0.005 {
+                all_swapped = false;
+                break;
+            }
+            let cropped = crop_and_normalize_region(&target.features_64.ink, 64, pbox);
+            let sub_feat = extract_features_from_ink(&cropped, 64);
+            let orig_base = orig_comp.name.split('@').next().unwrap_or(&orig_comp.name);
+
+            let mut candidates: Vec<(String, [f32; 4])> = Vec::new();
+            for h in index.search_positional_components(&masked_feat, 8) {
+                let hbase = h.name.split('@').next().unwrap_or(&h.name);
+                if hbase != orig_base {
+                    candidates.push((h.name, [0.0f32, 0.0, 200.0, 200.0]));
+                }
+            }
+            if sub_feat.ink_ratio >= 0.008 {
+                for h in index.search_full_components(&sub_feat, 8) {
+                    let hbase = h.name.split('@').next().unwrap_or(&h.name);
+                    if hbase != orig_base && !candidates.iter().any(|(n, _)| n == &h.name) {
+                        candidates.push((h.name, pbox));
+                    }
+                }
+            }
+
+            let mut best_pick: Option<(f32, ComponentRef)> = None;
+            for (cname, place) in candidates {
+                let comp = ComponentRef {
+                    a1: 0,
+                    a2: 0,
+                    x1: place[0],
+                    y1: place[1],
+                    x2: place[2],
+                    y2: place[3],
+                    name: cname,
+                    stretch: None,
+                };
+                let single = KageGlyph {
+                    entries: vec![KageEntry::Component(comp.clone())],
+                };
+                let mask64 = rasterize_glyph(&single, store, params, 64);
+                let e = fast_energy_64(&masked_feat, &mask64);
+                if best_pick.as_ref().map_or(true, |b| e < b.0) {
+                    best_pick = Some((e, comp));
+                }
+            }
+            if let Some((_, comp)) = best_pick {
+                swapped_entries.push(KageEntry::Component(comp));
+            } else {
+                all_swapped = false;
+                break;
+            }
+        }
+
+        if all_swapped {
+            let swap_glyph = KageGlyph {
+                entries: swapped_entries,
+            };
+            let (opt_swap, rep_swap) = optimize_kage(target, &swap_glyph, store, &opt_cfg);
+            let swap_ref = format!("{ref_name}+compswap");
+            if let Some((fg, fq)) = fill_residual_holes(target, &opt_swap, &rep_swap, store, style)
+            {
+                out.push(DerivedCandidate {
+                    strategy: DerivationStrategy::WholeGlyphEdit,
+                    kage: fg.to_kage_string(),
+                    source_reference: Some(format!("{swap_ref}+fill")),
+                    quality: fq,
+                });
+            }
+            out.push(DerivedCandidate {
+                strategy: DerivationStrategy::WholeGlyphEdit,
+                kage: opt_swap.to_kage_string(),
+                source_reference: Some(swap_ref),
+                quality: rep_swap,
+            });
+        }
+    }
+
+    // Candidate 2: Pre-align matching 99: components, expand & graft mismatched sub-components
+    let align_cfg = OptimizeConfig {
+        style,
+        max_rounds: 1,
+        global_align: false,
+        optimize_components: true,
+        optimize_strokes: false,
+        optimize_ornaments: false,
+        prune_redundant_strokes: false,
+    };
+    let (aligned_kept, _) = optimize_kage(
+        target,
+        &KageGlyph {
+            entries: kept_entries,
+        },
+        store,
+        &align_cfg,
+    );
+    let mut part_entries = aligned_kept.entries;
+
+    let mis_glyph = KageGlyph {
+        entries: mismatched_comps
+            .into_iter()
+            .map(|(c, _, _, _)| KageEntry::Component(c))
+            .collect(),
+    };
+    let expanded_mis = resolve_glyph(&mis_glyph, store, 16);
+    for item in expanded_mis {
+        let entry = KageEntry::Stroke(item.stroke);
+        let (outside_ratio, total_px, _) = entry_outside_ratio_128(&entry, target, store, params);
+        if total_px > 0 && outside_ratio <= 0.65 {
+            part_entries.push(entry);
+        }
+    }
+
+    let cur_glyph = KageGlyph {
+        entries: part_entries.clone(),
+    };
+    let cur_mask = rasterize_glyph(&cur_glyph, store, params, 128);
+    let t128 = &target.features_128.ink;
+    let mut missing_128 = vec![0.0f32; 128 * 128];
+    let mut missing_bin = vec![false; 128 * 128];
+    for i in 0..(128 * 128) {
+        if t128[i] >= 0.4 && cur_mask[i] < 0.3 {
+            missing_128[i] = t128[i];
+            missing_bin[i] = true;
+        }
+    }
+    if largest_blob_area(&missing_bin, 128, 128) >= 24 {
+        let grafted = extract_strokes_from_mask(&missing_128, &target.features_128.sdf, hint, 4);
+        for s in grafted.into_iter().take(8) {
+            part_entries.push(KageEntry::Stroke(s));
+        }
+    }
+
+    let part_glyph = KageGlyph {
+        entries: part_entries,
+    };
+    let (opt_part, rep_part) = optimize_kage(target, &part_glyph, store, &opt_cfg);
+    let part_ref = format!("{ref_name}+partsurg");
+    if let Some((fg, fq)) = fill_residual_holes(target, &opt_part, &rep_part, store, style) {
+        out.push(DerivedCandidate {
+            strategy: DerivationStrategy::WholeGlyphEdit,
+            kage: fg.to_kage_string(),
+            source_reference: Some(format!("{part_ref}+fill")),
+            quality: fq,
+        });
+    }
+    out.push(DerivedCandidate {
+        strategy: DerivationStrategy::WholeGlyphEdit,
+        kage: opt_part.to_kage_string(),
+        source_reference: Some(part_ref),
+        quality: rep_part,
+    });
+
     out
 }
 
@@ -631,10 +1137,6 @@ pub fn derive_skeleton_trace(
     store: &dyn ComponentStore,
     style: FontStyle,
 ) -> Vec<DerivedCandidate> {
-    let traced = trace_target_to_kage(target);
-    if traced.entries.is_empty() {
-        return Vec::new();
-    }
     let opt_cfg = OptimizeConfig {
         style,
         max_rounds: 2,
@@ -644,32 +1146,60 @@ pub fn derive_skeleton_trace(
         optimize_ornaments: true,
         prune_redundant_strokes: true,
     };
-    let (opt_glyph, opt_rep) = optimize_kage(target, &traced, store, &opt_cfg);
-    let raw_rep = evaluate_kage(target, &traced, store, style);
 
     let mut out = Vec::new();
-    if let Some((fg, fq)) = fill_residual_holes(target, &opt_glyph, &opt_rep, store, style) {
+    let traced = trace_target_with_hint(target, target.script_hint);
+    if !traced.entries.is_empty() {
+        let (opt_glyph, opt_rep) = optimize_kage(target, &traced, store, &opt_cfg);
+        let raw_rep = evaluate_kage(target, &traced, store, style);
+
+        if let Some((fg, fq)) = fill_residual_holes(target, &opt_glyph, &opt_rep, store, style) {
+            out.push(DerivedCandidate {
+                strategy: DerivationStrategy::SkeletonTrace,
+                kage: fg.to_kage_string(),
+                source_reference: Some("medial_axis+optimize+fill".into()),
+                quality: fq,
+            });
+        }
+        let opt_composite = opt_rep.composite_score;
         out.push(DerivedCandidate {
             strategy: DerivationStrategy::SkeletonTrace,
-            kage: fg.to_kage_string(),
-            source_reference: Some("medial_axis+optimize+fill".into()),
-            quality: fq,
+            kage: opt_glyph.to_kage_string(),
+            source_reference: Some("medial_axis+optimize".into()),
+            quality: opt_rep,
         });
+        if raw_rep.composite_score > opt_composite {
+            out.push(DerivedCandidate {
+                strategy: DerivationStrategy::SkeletonTrace,
+                kage: traced.to_kage_string(),
+                source_reference: Some("medial_axis_raw".into()),
+                quality: raw_rep,
+            });
+        }
     }
-    let opt_composite = opt_rep.composite_score;
-    out.push(DerivedCandidate {
-        strategy: DerivationStrategy::SkeletonTrace,
-        kage: opt_glyph.to_kage_string(),
-        source_reference: Some("medial_axis+optimize".into()),
-        quality: opt_rep,
-    });
-    if raw_rep.composite_score > opt_composite {
-        out.push(DerivedCandidate {
-            strategy: DerivationStrategy::SkeletonTrace,
-            kage: traced.to_kage_string(),
-            source_reference: Some("medial_axis_raw".into()),
-            quality: raw_rep,
-        });
+
+    if target.script_hint == moji_glyph_io::ScriptHint::Kanji
+        && effective_script_hint(target) == moji_glyph_io::ScriptHint::Kana
+    {
+        let kana_traced = trace_target_with_hint(target, moji_glyph_io::ScriptHint::Kana);
+        if !kana_traced.entries.is_empty() {
+            let (kopt, krep) = optimize_kage(target, &kana_traced, store, &opt_cfg);
+            if let Some((kfg, kfq)) = fill_residual_holes(target, &kopt, &krep, store, style) {
+                out.push(DerivedCandidate {
+                    strategy: DerivationStrategy::SkeletonTrace,
+                    kage: kfg.to_kage_string(),
+                    source_reference: Some("medial_axis_kana+optimize+fill".into()),
+                    quality: kfq,
+                });
+            }
+            out.push(DerivedCandidate {
+                strategy: DerivationStrategy::SkeletonTrace,
+                kage: kopt.to_kage_string(),
+                source_reference: Some("medial_axis_kana+optimize".into()),
+                quality: krep,
+            });
+        }
     }
+
     out
 }

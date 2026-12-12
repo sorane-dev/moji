@@ -197,7 +197,7 @@ pub fn evaluate_rendered_128_detailed(
     let excess_pen = ((stroke_count as f32 - budget).max(0.0) / 40.0).clamp(0.0, 0.45);
     let tiny_pen = (tiny_stroke_count.saturating_sub(2) as f32 / 18.0).clamp(0.0, 0.35);
     let comp_bonus = if component_count > 0 { 0.08 } else { 0.0 };
-    let structural_score = (1.0 - excess_pen - tiny_pen + comp_bonus).clamp(0.0, 1.0);
+    let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus).clamp(0.0, 1.0);
 
     let composite_score =
         (0.58 * iou + 0.20 * chamfer_score + 0.10 * (1.0 - blob_penalty) + 0.12 * structural_score)

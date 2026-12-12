@@ -64,6 +64,13 @@ impl GlyphEncoderNet {
         let emb = self.forward(x);
         emb.into_data().try_to_vec::<f32>().unwrap_or_default()
     }
+
+    pub fn embed_batch(&self, x: Tensor<4>) -> Vec<Vec<f32>> {
+        let [b, _, _, _] = x.dims();
+        let emb = self.forward(x);
+        let data = emb.into_data().try_to_vec::<f32>().unwrap_or_default();
+        data.chunks(128).take(b).map(|c| c.to_vec()).collect()
+    }
 }
 
 pub fn l2_normalize(x: Tensor<2>) -> Tensor<2> {
