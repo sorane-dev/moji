@@ -1,0 +1,161 @@
+use moji_kage_format::{ExpandedStroke, Point2, TailShape};
+
+use crate::params::MinchoParams;
+
+#[derive(Debug, Clone)]
+pub struct AnalyzedStroke<'a> {
+    pub stroke: &'a ExpandedStroke,
+    pub scale_h: f64,
+    pub scale_v: f64,
+    pub uroko_scale: f64,
+    pub modifier_scale: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BBox {
+    x0: f64,
+    x1: f64,
+    y0: f64,
+    y1: f64,
+    is_horiz: bool,
+    is_vert: bool,
+}
+
+fn stroke_bbox(stroke: &ExpandedStroke) -> BBox {
+    let pts = stroke.all_points();
+    let mut x0 = f64::INFINITY;
+    let mut x1 = f64::NEG_INFINITY;
+    let mut y0 = f64::INFINITY;
+    let mut y1 = f64::NEG_INFINITY;
+    for p in pts {
+        x0 = x0.min(p.x);
+        x1 = x1.max(p.x);
+        y0 = y0.min(p.y);
+        y1 = y1.max(p.y);
+    }
+    let s = stroke.start_point();
+    let e = stroke.end_point();
+    let dx = (e.x - s.x).abs();
+    let dy = (e.y - s.y).abs();
+    let is_straight = matches!(stroke, ExpandedStroke::Straight { .. });
+    let is_horiz = is_straight && dy <= dx * 0.35 + 1.0;
+    let is_vert = is_straight && dx <= dy * 0.35 + 1.0;
+    BBox {
+        x0,
+        x1,
+        y0,
+        y1,
+        is_horiz,
+        is_vert,
+    }
+}
+
+fn point_to_segment_dist(p: Point2, a: Point2, b: Point2) -> (f64, f64) {
+    let vx = b.x - a.x;
+    let vy = b.y - a.y;
+    let len2 = vx * vx + vy * vy;
+    if len2 < 1e-6 {
+        return (((p.x - a.x).powi(2) + (p.y - a.y).powi(2)).sqrt(), 0.0);
+    }
+    let t = (((p.x - a.x) * vx + (p.y - a.y) * vy) / len2).clamp(0.0, 1.0);
+    let qx = a.x + t * vx;
+    let qy = a.y + t * vy;
+    (((p.x - qx).powi(2) + (p.y - qy).powi(2)).sqrt(), t)
+}
+
+/// Analyze stroke neighborhood density and junction proximity for optical compensation.
+pub fn analyze_strokes<'a>(
+    strokes: &'a [ExpandedStroke],
+    params: &MinchoParams,
+) -> Vec<AnalyzedStroke<'a>> {
+    let n = strokes.len();
+    let boxes: Vec<BBox> = strokes.iter().map(stroke_bbox).collect();
+
+    let excess_strokes = (n as f64 - params.density_global_thresh).max(0.0);
+    let global_thin = (1.0 - params.density_strength * 0.015 * excess_strokes)
+        .clamp(params.density_min_scale, 1.0);
+
+    let mut out = Vec::with_capacity(n);
+    for (i, stroke) in strokes.iter().enumerate() {
+        let bi = boxes[i];
+        let mut crowd_h = 0usize;
+        let mut crowd_v = 0usize;
+
+        for (j, bj) in boxes.iter().enumerate() {
+            if i == j {
+                continue;
+            }
+            let x_overlap = bi.x0.max(bj.x0) <= bi.x1.min(bj.x1) + 6.0;
+            let y_overlap = bi.y0.max(bj.y0) <= bi.y1.min(bj.y1) + 6.0;
+
+            if bj.is_horiz && x_overlap {
+                let y_dist = if bi.y1 < bj.y0 {
+                    bj.y0 - bi.y1
+                } else if bj.y1 < bi.y0 {
+                    bi.y0 - bj.y1
+                } else {
+                    0.0
+                };
+                if y_dist <= 26.0 {
+                    crowd_h += 1;
+                }
+            }
+            if bj.is_vert && y_overlap {
+                let x_dist = if bi.x1 < bj.x0 {
+                    bj.x0 - bi.x1
+                } else if bj.x1 < bi.x0 {
+                    bi.x0 - bj.x1
+                } else {
+                    0.0
+                };
+                if x_dist <= 26.0 {
+                    crowd_v += 1;
+                }
+            }
+        }
+
+        let local_h = (1.0 - params.density_strength * 0.065 * (crowd_h.saturating_sub(1) as f64))
+            .clamp(params.density_min_scale, 1.0);
+        let local_v = (1.0 - params.density_strength * 0.055 * (crowd_v.saturating_sub(1) as f64))
+            .clamp(params.density_min_scale, 1.0);
+
+        let scale_h = (global_thin.min(local_h)).clamp(params.density_min_scale, 1.0);
+        let scale_v = (global_thin.min(local_v)).clamp(params.density_min_scale, 1.0);
+
+        // Attenuate uroko when a horizontal bar clearly meets a vertical/curved stem at its right tip
+        // or sits inside a crowded horizontal stack.
+        let mut uroko_scale = scale_h;
+        if bi.is_horiz && stroke.tail().tail_shape() == TailShape::Open {
+            let end_pt = stroke.end_point();
+            for (j, other) in strokes.iter().enumerate() {
+                if i == j {
+                    continue;
+                }
+                if boxes[j].is_vert {
+                    let (dist, t) =
+                        point_to_segment_dist(end_pt, other.start_point(), other.end_point());
+                    if dist <= 3.0 && t > 0.08 && t < 0.96 {
+                        uroko_scale *= 0.25;
+                        break;
+                    }
+                }
+            }
+        }
+
+        let modifier_scale = if stroke.modifier() > 0 {
+            params.modifier_thin_scale
+        } else {
+            1.0
+        };
+
+        out.push(AnalyzedStroke {
+            stroke,
+            scale_h,
+            scale_v,
+            uroko_scale,
+            modifier_scale,
+        });
+    }
+
+    out
+}

@@ -1,0 +1,13 @@
+[package]
+name = "moji-kage-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Clean-room parser, expander, and GlyphWiki dump loader for KAGE glyph definitions"
+
+[dependencies]
+flate2.workspace = true
+serde.workspace = true
+tar.workspace = true
+thiserror.workspace = true

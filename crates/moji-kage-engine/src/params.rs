@@ -1,0 +1,190 @@
+use serde::{Deserialize, Serialize};
+
+/// Global typographic parameters for the clean-room Mincho synthesizer.
+///
+/// All linear dimensions are expressed in the 200x200 KAGE coordinate system
+/// unless noted otherwise.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MinchoParams {
+    // --- EM Framing (around center (100, 100)) ---
+    pub scale_x: f64,
+    pub scale_y: f64,
+    pub offset_x: f64,
+    pub offset_y: f64,
+
+    // --- Core Stroke Half-Widths ---
+    pub horiz_half_w: f64,
+    pub vert_half_w: f64,
+    pub curve_half_w: f64,
+    pub diag_contrast: f64,
+    pub modifier_thin_scale: f64,
+
+    // --- Horizontal Uroko (うろこ) ---
+    pub uroko_w: f64,
+    pub uroko_h: f64,
+    pub uroko_curve: f64,
+    pub uroko_short_threshold: f64,
+
+    // --- Vertical Entry (打ち込み) & Enclosure Corners ---
+    pub vert_head_extra_x: f64,
+    pub vert_head_extra_y: f64,
+    pub vert_head_slant: f64,
+    pub corner_tr_extra_x: f64,
+    pub corner_tr_extra_y: f64,
+    pub corner_tl_overhang: f64,
+    pub box_bottom_overhang: f64,
+    pub vert_tail_bulge: f64,
+
+    // --- Hooks (はね) ---
+    pub hook_left_dx: f64,
+    pub hook_left_dy: f64,
+    pub hook_left_w: f64,
+    pub hook_up_dx: f64,
+    pub hook_up_dy: f64,
+    pub hook_up_w: f64,
+
+    // --- Sweeps (左払い / 右払い) ---
+    pub sweep_head_ratio: f64,
+    pub sweep_tip_w: f64,
+    pub sweep_taper_exp: f64,
+    pub right_sweep_start_w: f64,
+    pub right_sweep_max_w: f64,
+    pub right_sweep_foot_len: f64,
+    pub right_sweep_foot_drop: f64,
+
+    // --- Dots (点) ---
+    pub dot_start_w: f64,
+    pub dot_end_w: f64,
+    pub dot_taper_exp: f64,
+
+    // --- Bends (折れ / 乙) ---
+    pub bend_radius: f64,
+    pub bend_horiz_ratio: f64,
+
+    // --- Optical Density Compensation ---
+    pub density_strength: f64,
+    pub density_min_scale: f64,
+    pub density_global_thresh: f64,
+}
+
+impl Default for MinchoParams {
+    fn default() -> Self {
+        Self {
+            scale_x: 1.0189,
+            scale_y: 1.0132,
+            offset_x: -1.0,
+            offset_y: 0.1992,
+
+            horiz_half_w: 2.8243,
+            vert_half_w: 6.2971,
+            curve_half_w: 7.4905,
+            diag_contrast: 0.35,
+            modifier_thin_scale: 0.84,
+
+            uroko_w: 21.975,
+            uroko_h: 11.3029,
+            uroko_curve: 0.35,
+            uroko_short_threshold: 40.0,
+
+            vert_head_extra_x: 1.0,
+            vert_head_extra_y: 3.6,
+            vert_head_slant: 3.8535,
+            corner_tr_extra_x: 6.64,
+            corner_tr_extra_y: 8.5,
+            corner_tl_overhang: 1.6,
+            box_bottom_overhang: 10.5,
+            vert_tail_bulge: 0.8,
+
+            hook_left_dx: 26.0,
+            hook_left_dy: 10.62,
+            hook_left_w: 0.88,
+            hook_up_dx: -5.5794,
+            hook_up_dy: 30.0,
+            hook_up_w: 0.88,
+
+            sweep_head_ratio: 0.32,
+            sweep_tip_w: 0.45,
+            sweep_taper_exp: 2.8,
+            right_sweep_start_w: 2.9067,
+            right_sweep_max_w: 7.1465,
+            right_sweep_foot_len: 11.2,
+            right_sweep_foot_drop: 3.4,
+
+            dot_start_w: 1.5624,
+            dot_end_w: 6.4775,
+            dot_taper_exp: 0.68,
+
+            bend_radius: 9.4043,
+            bend_horiz_ratio: 1.0,
+
+            density_strength: 0.42,
+            density_min_scale: 0.64,
+            density_global_thresh: 10.0,
+        }
+    }
+}
+
+/// Metadata + accessor for bounded optimization over a single global parameter.
+#[derive(Debug, Clone, Copy)]
+pub struct ParamSpec {
+    pub name: &'static str,
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+    pub get: fn(&MinchoParams) -> f64,
+    pub set: fn(&mut MinchoParams, f64),
+}
+
+macro_rules! pspec {
+    ($field:ident, $min:expr, $max:expr, $step:expr) => {
+        ParamSpec {
+            name: stringify!($field),
+            min: $min,
+            max: $max,
+            step: $step,
+            get: |p| p.$field,
+            set: |p, v| p.$field = v.clamp($min, $max),
+        }
+    };
+}
+
+impl MinchoParams {
+    /// Bounded parameter specifications exposed to the automated tuning loop.
+    pub fn tunable_specs() -> &'static [ParamSpec] {
+        &[
+            pspec!(scale_x, 0.90, 1.12, 0.015),
+            pspec!(scale_y, 0.90, 1.12, 0.015),
+            pspec!(offset_x, -8.0, 8.0, 1.0),
+            pspec!(offset_y, -8.0, 8.0, 1.0),
+            pspec!(horiz_half_w, 1.6, 5.2, 0.25),
+            pspec!(vert_half_w, 4.5, 10.5, 0.35),
+            pspec!(curve_half_w, 4.5, 10.5, 0.35),
+            pspec!(diag_contrast, 0.35, 1.00, 0.08),
+            pspec!(uroko_w, 6.0, 22.0, 1.5),
+            pspec!(uroko_h, 4.0, 15.0, 1.0),
+            pspec!(uroko_curve, 0.0, 0.7, 0.12),
+            pspec!(vert_head_extra_x, 1.0, 7.0, 0.6),
+            pspec!(vert_head_extra_y, 1.0, 7.0, 0.6),
+            pspec!(vert_head_slant, 0.5, 6.0, 0.6),
+            pspec!(corner_tr_extra_x, 1.5, 9.0, 0.8),
+            pspec!(corner_tr_extra_y, 1.5, 8.5, 0.7),
+            pspec!(box_bottom_overhang, 0.5, 10.5, 0.7),
+            pspec!(hook_left_dx, 8.0, 26.0, 1.5),
+            pspec!(hook_left_dy, 2.0, 14.0, 1.2),
+            pspec!(hook_up_dx, -6.0, 10.0, 1.5),
+            pspec!(hook_up_dy, 8.0, 30.0, 1.5),
+            pspec!(sweep_head_ratio, 0.12, 0.60, 0.06),
+            pspec!(sweep_taper_exp, 0.70, 2.80, 0.15),
+            pspec!(right_sweep_start_w, 0.7, 3.0, 0.3),
+            pspec!(right_sweep_max_w, 5.0, 12.5, 0.6),
+            pspec!(right_sweep_foot_len, 2.0, 24.0, 2.0),
+            pspec!(dot_start_w, 0.6, 2.8, 0.25),
+            pspec!(dot_end_w, 4.5, 11.0, 0.5),
+            pspec!(bend_radius, 8.0, 26.0, 2.0),
+            pspec!(bend_horiz_ratio, 0.45, 1.00, 0.07),
+            pspec!(density_strength, 0.0, 0.65, 0.06),
+            pspec!(density_min_scale, 0.50, 0.90, 0.05),
+        ]
+    }
+}
