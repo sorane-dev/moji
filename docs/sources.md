@@ -36,7 +36,7 @@ moji では、発行元が配布した資料を基に取り込みを作る。gjs
 | `radicals.csv`・`remarks.csv` | 符号と康熙部首の対応は UCD の `CJKRadicals.txt` と Unihan の `kRSUnicode` を基にする。和名・別名・備考は各項目の参照辞書や編集原稿が判明した範囲で採録する。 [Unicode 18.0](https://www.unicode.org/versions/Unicode18.0.0/) · [Unihanの部首・画数](https://www.unicode.org/reports/tr38/#kRSUnicode) |
 | `cjk.csv`・`cjk_compat_*.csv`・`mjdc-ucs.csv` | 互換漢字の正規分解は Unicode の原本から生成し、IVD や SVS、MJ 情報との照合結果を明示する。MJ 要素情報の UCS 対応は、IPA の要素図形と MJ 文字情報一覧表の対応から再構築する。 [Unicodeの正規化](https://www.unicode.org/reports/tr15/) · [MJ要素情報](https://moji.or.jp/wp-content/mojikiban/lab/) |
 
-旧版との比較に使う Unicode の版も記録する。gjs の取り込みコードは Unicode 17.0.0 と IVD 2022-09-13 を指定していた。旧版の比較と moji の現行版の取り込みを区別すると、Unicode の更新による差と moji の判断による差が説明できる。既存の完全版は互換性の比較対象にする。 [Unicode 17.0](https://www.unicode.org/versions/Unicode17.0.0/) · [IVD 2022-09-13](https://www.unicode.org/ivd/data/2022-09-13/) · [gjs完全版の出典](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
+旧版との比較に使う Unicode の版も記録する。gjs の取り込みコードは Unicode 17.0.0 と IVD 2022-09-13 を指定していた。旧版の比較と moji の現行版の取り込みを区別すると、Unicode の更新による差と moji の判断による差が説明できる。既存の完全版は互換性の比較対象にする。 [Unicode 17.0](https://www.unicode.org/versions/Unicode17.0.0/) · [IVD 2022-09-13](https://www.unicode.org/ivd/data/2022-09-13/) · [gjs完全版の出典](https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
 
 ### 公表されていない参考文献
 
