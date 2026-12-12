@@ -6,9 +6,10 @@ pub(super) struct VersionView<'a> {
     pub choices: &'a [Version],
     pub selected: &'a Version,
     pub pinned: bool,
+    pub editorial: bool,
 }
 
-fn escape(value: &str) -> String {
+pub(super) fn escape(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -51,7 +52,7 @@ fn shown(namespace: &str, value: &str) -> String {
     value.to_owned()
 }
 
-fn kind(value: &str) -> &str {
+pub(super) fn kind(value: &str) -> &str {
     match value {
         "japanese_new_form" => "日本語の新旧字体",
         "semantic_variant" => "意味上の異体",
@@ -66,7 +67,7 @@ fn kind(value: &str) -> &str {
     }
 }
 
-fn source(value: &str) -> &str {
+pub(super) fn source(value: &str) -> &str {
     match value {
         "joyo" => "常用漢字表",
         "unicode-unihan" => "Unihan",
@@ -97,7 +98,7 @@ fn locator_href(relation: &Relation) -> Option<String> {
     Some(uri.into())
 }
 
-fn identifier_link(namespace: &str, value: &str, version: Option<&str>) -> String {
+pub(super) fn identifier_link(namespace: &str, value: &str, version: Option<&str>) -> String {
     let name = shown(namespace, value);
     let href = if namespace == "gj-pua-20260818" {
         link(value, Some(namespace), version, None)
@@ -117,7 +118,12 @@ fn identifier_link(namespace: &str, value: &str, version: Option<&str>) -> Strin
     )
 }
 
-fn relation_row(out: &mut String, relation: &Relation, version: Option<&str>) {
+fn relation_row(
+    out: &mut String,
+    relation: &Relation,
+    version: Option<&str>,
+    editorial_base: Option<&str>,
+) {
     let _ = write!(
         out,
         "<tr><td>{}</td><td>{}",
@@ -162,12 +168,24 @@ fn relation_row(out: &mut String, relation: &Relation, version: Option<&str>) {
         .unwrap_or_else(|| relation.locator.clone());
     let _ = write!(
         out,
-        "</td><td>{citation} <span class=\"version\">{}</span><small title=\"{}\">{}</small><small>{}</small></td></tr>",
+        "</td><td>{citation} <span class=\"version\">{}</span><small title=\"{}\">{}</small><small>{}</small>",
         escape(&relation.source_version),
         escape(&relation.locator),
         escape(&location),
         escape(&relation.terms)
     );
+    if let Some(base) = editorial_base {
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("claim", &relation.claim_id.to_string())
+            .append_pair("version", base)
+            .finish();
+        let _ = write!(
+            out,
+            "<small><a href=\"/editorial/propose?{}\">この記載の訂正を提案</a></small>",
+            escape(&query)
+        );
+    }
+    out.push_str("</td></tr>");
 }
 
 fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
@@ -215,7 +233,7 @@ fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Deta
                 "<h3>{label}</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>"
             );
             for relation in changed {
-                relation_row(out, relation, Some(&to.version));
+                relation_row(out, relation, Some(&to.version), None);
             }
             out.push_str("</tbody></table></div>");
         }
@@ -289,6 +307,9 @@ pub(super) fn render(
         );
     }
     out.push_str("</nav></section>");
+    if view.editorial {
+        out.push_str("<p><a href=\"/editorial/proposals\">訂正提案を確認</a></p>");
+    }
     out.push_str(include_str!("handwriting.html"));
     if let Some(message) = message {
         let _ = write!(
@@ -347,7 +368,14 @@ pub(super) fn render(
         } else {
             out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>");
             for relation in &detail.relations {
-                relation_row(&mut out, relation, linked_version);
+                let editorial =
+                    view.editorial && selected.active != 0 && relation.object_value.is_some();
+                relation_row(
+                    &mut out,
+                    relation,
+                    linked_version,
+                    editorial.then_some(detail.version.as_str()),
+                );
             }
             out.push_str("</tbody></table></div>");
         }

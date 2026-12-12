@@ -1,3 +1,5 @@
+#[cfg(feature = "editorial-preview")]
+mod editorial;
 mod page;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -206,13 +208,18 @@ pub async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response
 }
 
 async fn route(request: Request, env: Env) -> Result<Response> {
+    let url = request.url()?;
+    let path = url.path();
+    let editorial = cfg!(feature = "editorial-preview") && url.host_str() == Some("127.0.0.1");
+    #[cfg(feature = "editorial-preview")]
+    if editorial && path.starts_with("/editorial/") {
+        return prevent_indexing(editorial::route(request, env.d1("DB")?, &url).await?);
+    }
     if request.method() != Method::Get {
         let mut response = Response::error("GET only", 405)?;
         response.headers_mut().set("Allow", "GET")?;
         return Ok(response);
     }
-    let url = request.url()?;
-    let path = url.path();
     let permalink = path.strip_prefix("/char/");
     let api = match path {
         "/" | "/search" | "/sitemap.xml" => false,
@@ -264,6 +271,7 @@ async fn route(request: Request, env: Env) -> Result<Response> {
         choices: &versions,
         selected,
         pinned: requested.is_some(),
+        editorial,
     };
     if input.is_empty() && !api {
         return prevent_indexing(Response::from_html(page::render(

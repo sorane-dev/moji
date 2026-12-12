@@ -8,8 +8,14 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+editorial-preview = ["dep:moji-clusters", "dep:serde_json", "dep:futures-util"]
+
 [dependencies]
+futures-util = { version = "0.3", optional = true }
+moji-clusters = { path = "../crates/moji-clusters", optional = true }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", optional = true }
 url = "2"
 worker = { version = "0.9.0", features = ["d1"] }
