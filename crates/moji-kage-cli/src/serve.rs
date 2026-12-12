@@ -25,6 +25,7 @@ pub struct ServeArgs {
     pub dump: PathBuf,
     pub ipamj: PathBuf,
     pub acgjm: Option<PathBuf>,
+    pub ai_catalog: Option<PathBuf>,
     pub editor_dist: Option<PathBuf>,
     pub params: MinchoParams,
     pub host: String,
@@ -96,6 +97,11 @@ impl IndexedRow {
     }
 
     #[inline]
+    pub(crate) fn is_ai_gj(&self) -> bool {
+        self.source_id == 1 && self.match_kind.starts_with("ai_jgj")
+    }
+
+    #[inline]
     pub(crate) fn is_ipamj_kanji(&self) -> bool {
         self.source_id == 0
             && (self.match_kind == "post_jmj" || self.match_kind == "ivs_post_jmj")
@@ -108,6 +114,8 @@ impl IndexedRow {
             "ipamj_kanji_clean" => self.is_ipamj_kanji() && self.is_clean(),
             "acgjm_total" => self.source_id == 1,
             "acgjm_clean" => self.source_id == 1 && self.match_kind == "post_jgj" && self.is_clean(),
+            "acgjm_ai" => self.is_ai_gj(),
+            "acgjm_ai_review" => self.source_id == 1 && self.match_kind == "ai_jgj_review",
             "nonkanji_fullwidth" => {
                 self.source_id == 0
                     && !self.is_ipamj_kanji()
@@ -453,6 +461,8 @@ pub(crate) fn build_meta_payload(audit_dir: &Path, rows: &[IndexedRow]) -> MetaP
         "ipamj_kanji_clean",
         "acgjm_total",
         "acgjm_clean",
+        "acgjm_ai",
+        "acgjm_ai_review",
         "nonkanji_fullwidth",
         "nonkanji_halfwidth",
         "used_99_stretch",
@@ -718,6 +728,8 @@ fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) ->
         match source_f {
             "IPAmj" if r.source_id != 0 => continue,
             "acgjm" if r.source_id != 1 => continue,
+            "acgjm_gw" if r.source_id != 1 || r.is_ai_gj() => continue,
+            "acgjm_ai" if !r.is_ai_gj() => continue,
             _ => {}
         }
         if !r.matches_cohort(cohort_f) {
@@ -1396,7 +1408,14 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         by_key.insert((r.source_id, r.gid), idx);
     }
     let meta_json = build_meta_json(&args.audit_dir, &rows)?;
-    let store = load_dump_with_history(&args.dump)?;
+    let mut store = load_dump_with_history(&args.dump)?;
+    if let Some(ref cat_path) = args.ai_catalog {
+        let ov = crate::ai_catalog::overlay_ai_catalog(&mut store, cat_path)?;
+        println!(
+            "Overlaid AI GJ catalog: applied={}, skipped_existing={}, deps_added={}",
+            ov.applied_count, ov.skipped_existing, ov.deps_added
+        );
+    }
     let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
     let acgjm = args
         .acgjm
@@ -1600,5 +1619,92 @@ mod tests {
             content_type_for_path(Path::new("font.woff2")),
             "font/woff2"
         );
+    }
+
+    #[test]
+    fn acgjm_ai_cohorts_and_meta_histograms_separate_properly() {
+        let mk_row = |gid: u32, match_kind: &str, iou: f64| IndexedRow {
+            source_id: 1,
+            source: "acgjm",
+            gid,
+            ref_name: format!("gj{gid:06}"),
+            kage_name: format!("jgj-{gid:06}"),
+            match_kind: match_kind.to_string(),
+            cp: "U+100000".to_string(),
+            ch: "\u{100000}".to_string(),
+            base_ch: "\u{100000}".to_string(),
+            is_pua: true,
+            unicode_block: "PUA".to_string(),
+            is_ivs: false,
+            ref_advance_width: 2048,
+            stroke_count: 10,
+            ref_count: 0,
+            missing_ref_count: 0,
+            truncated_depth: false,
+            used_99_stretch: false,
+            used_99_opt_stretch: false,
+            used_box_transform: false,
+            has_quad: false,
+            has_bend_otsu: false,
+            has_cubic: false,
+            has_vert_sweep: false,
+            has_oob_coords: false,
+            iou,
+            soft_iou: iou,
+            aligned_iou: iou,
+            best_dx_kage: 0.0,
+            best_dy_kage: 0.0,
+            best_scale: 1.0,
+            chamfer_px: 1.0,
+            hausdorff95_px: 2.0,
+            ssim: 0.85,
+            ink_gen: 0.2,
+            ink_ref: 0.2,
+            ink_diff: 0.0,
+            centroid_dx: 0.0,
+            centroid_dy: 0.0,
+            bbox_dw: 0.0,
+            bbox_dh: 0.0,
+            gen_bbox: [10.0, 10.0, 190.0, 190.0],
+            ref_bbox: [10.0, 10.0, 190.0, 190.0],
+            counters_gen_128: 0,
+            counters_ref_128: 0,
+            counters_gen_24: 0,
+            counters_ref_24: 0,
+            counter_preservation: 1.0,
+            gap_cause: "good_fit".to_string(),
+            kage_lc: format!("jgj-{gid:06}"),
+            ref_lc: format!("gj{gid:06}"),
+            cp_lc: "u+100000".to_string(),
+            gid_str: gid.to_string(),
+        };
+
+        let official = mk_row(1, "post_jgj", 0.90);
+        let ai_high = mk_row(557, "ai_jgj_high", 0.78);
+        let ai_rev = mk_row(558, "ai_jgj_review", 0.55);
+
+        assert!(official.matches_cohort("acgjm_clean"));
+        assert!(!official.matches_cohort("acgjm_ai"));
+        assert!(!official.is_ai_gj());
+
+        assert!(!ai_high.matches_cohort("acgjm_clean"));
+        assert!(ai_high.matches_cohort("acgjm_ai"));
+        assert!(!ai_high.matches_cohort("acgjm_ai_review"));
+        assert!(ai_high.is_ai_gj());
+
+        assert!(!ai_rev.matches_cohort("acgjm_clean"));
+        assert!(ai_rev.matches_cohort("acgjm_ai"));
+        assert!(ai_rev.matches_cohort("acgjm_ai_review"));
+
+        let tmp = std::env::temp_dir().join(format!("moji-serve-hist-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&tmp);
+        let rows = vec![official, ai_high, ai_rev];
+        let meta = build_meta_payload(&tmp, &rows);
+        let _ = fs::remove_dir_all(&tmp);
+
+        assert_eq!(meta.histograms["acgjm_total"].count, 3);
+        assert_eq!(meta.histograms["acgjm_clean"].count, 1);
+        assert_eq!(meta.histograms["acgjm_ai"].count, 2);
+        assert_eq!(meta.histograms["acgjm_ai_review"].count, 1);
     }
 }

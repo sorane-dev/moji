@@ -352,6 +352,10 @@
   html.dark .badge.acgjm { border-color: #7c2d12; color: #fdba74; background: #431407; }
   .badge.ivs { border-color: #bbf7d0; color: #166534; background: #f0fdf4; }
   html.dark .badge.ivs { border-color: #14532d; color: #86efac; background: #052e16; }
+  .badge.ai-high { border-color: #a5b4fc; color: #3730a3; background: #eef2ff; }
+  html.dark .badge.ai-high { border-color: #3730a3; color: #c7d2fe; background: #1e1b4b; }
+  .badge.ai-review { border-color: #fcd34d; color: #92400e; background: #fef3c7; }
+  html.dark .badge.ai-review { border-color: #92400e; color: #fde68a; background: #451a03; }
 
   .tile-frame {
     background: #ffffff;
@@ -681,7 +685,9 @@
       <select id="sourceSelect" aria-label="参照フォント">
         <option value="all">フォント: すべて</option>
         <option value="IPAmj">IPAmj 明朝</option>
-        <option value="acgjm">行政事務標準文字 (acgjm)</option>
+        <option value="acgjm">行政事務標準文字 (acgjm 全件)</option>
+        <option value="acgjm_gw">acgjm (GlyphWiki 公式)</option>
+        <option value="acgjm_ai">acgjm (AI補完 GJ)</option>
       </select>
       <select id="causeSelect" aria-label="ギャップ要因">
         <option value="all">要因: すべて</option>
@@ -737,6 +743,7 @@
       <strong>出典・ライセンス:</strong>
       文選明朝 / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
       KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
+      AI補完 GJ KAGE 定義 (<a href="/kage-editor/report.html" target="_blank" rel="noopener">moji-kage-ai</a>, MIT OR Apache-2.0) ·
       参照比較画像: IPAmj明朝 Ver.006.01 (IPA / 文字情報技術促進協議会, IPA フォントライセンス v1.0 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません) ·
       追加文字行政事務標準明朝 (デジタル庁, SIL OFL 1.1)
     </div>
@@ -864,7 +871,9 @@
   const COHORTS = [
     { key: 'all', title: 'すべて', sumKey: null },
     { key: 'ipamj_kanji_clean', title: 'IPAmj 漢字', sumKey: 'ipamj_kanji_clean' },
-    { key: 'acgjm_clean', title: 'acgjm 漢字', sumKey: 'acgjm_clean' },
+    { key: 'acgjm_clean', title: 'acgjm 公式', sumKey: 'acgjm_clean' },
+    { key: 'acgjm_ai', title: 'AI補完 GJ', sumKey: 'acgjm_ai', hideIfEmpty: true },
+    { key: 'acgjm_ai_review', title: 'AI補完 要確認', sumKey: 'acgjm_ai_review', hideIfEmpty: true },
     { key: 'used_99_stretch', title: '99: 伸縮部品', sumKey: 'used_99_stretch' },
     { key: 'kana', title: '仮名', sumKey: null },
     { key: 'nonkanji_fullwidth', title: '非漢字 全角', sumKey: 'nonkanji_fullwidth' },
@@ -1083,6 +1092,7 @@
       const h = meta.histograms[c.key];
       const sumStats = c.sumKey && meta.summary ? meta.summary[c.sumKey] : null;
       const count = sumStats ? sumStats.count : (h ? h.count : 0);
+      if (c.hideIfEmpty && count === 0 && state.cohort !== c.key) continue;
       const meanText = sumStats ? `IoU ${sumStats.mean_iou.toFixed(4)}` : (c.key === 'all' && meta.summary ? `IPAmj ${meta.summary.ipamj_total.mean_iou.toFixed(4)}` : '');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1267,6 +1277,10 @@
   }
 
   // Static index & cohort matching
+  function isAiGj(r) {
+    return r.match_kind === 'ai_jgj_high' || r.match_kind === 'ai_jgj_review';
+  }
+
   function matchesCohortStatic(r, cohort) {
     const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
     const isIpamjKanji = r.source_id === 0 && (r.match_kind === 'post_jmj' || r.match_kind === 'ivs_post_jmj');
@@ -1277,6 +1291,8 @@
       case 'ipamj_kanji_clean': return isIpamjKanji && clean;
       case 'acgjm_total': return r.source_id === 1;
       case 'acgjm_clean': return r.source_id === 1 && r.match_kind === 'post_jgj' && clean;
+      case 'acgjm_ai': return r.source_id === 1 && isAiGj(r);
+      case 'acgjm_ai_review': return r.source_id === 1 && r.match_kind === 'ai_jgj_review';
       case 'nonkanji_fullwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width >= 1500;
       case 'nonkanji_halfwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width < 1500;
       case 'used_99_stretch': return r.used_99_stretch && clean;
@@ -1316,6 +1332,8 @@
       const r = rows[i];
       if (sourceFilter === 'IPAmj' && r.source_id !== 0) continue;
       if (sourceFilter === 'acgjm' && r.source_id !== 1) continue;
+      if (sourceFilter === 'acgjm_gw' && (r.source_id !== 1 || isAiGj(r))) continue;
+      if (sourceFilter === 'acgjm_ai' && (r.source_id !== 1 || !isAiGj(r))) continue;
       if (!matchesCohortStatic(r, cohortFilter)) continue;
       if (causeFilter !== 'all' && causeFilter && r.gap_cause !== causeFilter) continue;
       if (blockFilter !== 'all' && blockFilter && r.unicode_block !== blockFilter) continue;
@@ -1659,6 +1677,9 @@
         ? '<span class="pua-badge mono">PUA</span>'
         : `<span class="card-ch kanji-char">${escHtml(item.ch)}</span>`;
       const srcCls = item.source === 'acgjm' ? 'acgjm' : 'ipamj';
+      const aiBadge = item.match_kind === 'ai_jgj_high'
+        ? '<span class="badge ai-high">AI補完</span>'
+        : (item.match_kind === 'ai_jgj_review' ? '<span class="badge ai-review">AI要確認</span>' : '');
       const ivsBadge = item.is_ivs ? '<span class="badge ivs">IVS</span>' : '';
       const defectBadge = (item.missing_ref_count > 0 || item.stroke_count === 0)
         ? '<span class="badge" style="color:var(--gen);">欠陥</span>' : '';
@@ -1677,7 +1698,7 @@
           </div>
           <div class="badges">
             <span class="badge ${srcCls}">${escHtml(item.source)}</span>
-            ${ivsBadge}${defectBadge}
+            ${aiBadge}${ivsBadge}${defectBadge}
           </div>
         </div>
         <div class="tile-frame">
@@ -1913,7 +1934,10 @@
 
     el('modalChar').textContent = d.is_pua ? '' : d.ch;
     el('modalTitleIds').textContent = `${d.kage_name} · ${d.cp}${d.ref_name !== d.kage_name ? ' · ' + d.ref_name : ''}`;
-    el('modalSubMeta').textContent = `${d.source} GID #${d.gid} | match=${d.match_kind} | block=${d.unicode_block} | cause=${CAUSE_LABELS[d.gap_cause] || d.gap_cause}`;
+    const aiLabel = d.match_kind === 'ai_jgj_high'
+      ? ' | AI補完 GJ (HighConfidence)'
+      : (d.match_kind === 'ai_jgj_review' ? ' | AI補完 GJ (NeedsReview · 要確認)' : '');
+    el('modalSubMeta').textContent = `${d.source} GID #${d.gid} | match=${d.match_kind}${aiLabel} | block=${d.unicode_block} | cause=${CAUSE_LABELS[d.gap_cause] || d.gap_cause}`;
     if (state.currentIdx >= 0) {
       el('modalIdxLabel').textContent = `${state.currentIdx + 1} / ${state.items.length}`;
       el('modalPrevBtn').disabled = state.currentIdx <= 0;
@@ -2470,14 +2494,20 @@
       staticStore.rows = parseStaticIndexTsv(idxText, meta.dicts || {});
       if (meta.build_info) {
         const bi = meta.build_info;
-        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}`;
+        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}`;
       }
     }
 
     state.meta = meta;
     const ipN = meta.coverage && meta.coverage.ipamj ? meta.coverage.ipamj.evaluated : 0;
     const gjN = meta.coverage && meta.coverage.acgjm ? meta.coverage.acgjm.evaluated : 0;
-    el('headerSubtitle').textContent = `全 ${meta.total_rows.toLocaleString()} 字（IPAmj ${ipN.toLocaleString()} + acgjm ${gjN.toLocaleString()}）`;
+    const aiGjN = meta.histograms && meta.histograms.acgjm_ai
+      ? meta.histograms.acgjm_ai.count
+      : (meta.summary && meta.summary.acgjm_ai ? meta.summary.acgjm_ai.count : 0);
+    const gjBreakdown = aiGjN > 0
+      ? `acgjm ${gjN.toLocaleString()} [公式 ${Math.max(0, gjN - aiGjN).toLocaleString()} + AI補完 ${aiGjN.toLocaleString()}]`
+      : `acgjm ${gjN.toLocaleString()}`;
+    el('headerSubtitle').textContent = `全 ${meta.total_rows.toLocaleString()} 字（IPAmj ${ipN.toLocaleString()} + ${gjBreakdown}）`;
 
     const causeSel = el('causeSelect');
     for (const c of meta.causes) {
