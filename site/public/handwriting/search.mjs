@@ -1,3 +1,5 @@
+import { parseClusters, relatedMatches } from "./variants.mjs";
+
 const panel = document.querySelector("#handwriting");
 if (panel && typeof WebAssembly !== "undefined") install(panel);
 
@@ -11,6 +13,9 @@ function install(panel) {
   const clear = panel.querySelector("[data-clear]");
   const status = panel.querySelector("[role=status]");
   const results = panel.querySelector(".handwriting-results");
+  const variantPanel = panel.querySelector("[data-variants]");
+  const variantStatus = panel.querySelector("[data-variant-status]");
+  const variantResults = panel.querySelector("[data-variant-groups]");
   const version = document.querySelector("#version");
   const strokes = [];
   let points = 0;
@@ -19,6 +24,7 @@ function install(panel) {
   let busy = false;
   let ids = [];
   let engine;
+  let clusters;
 
   context.strokeStyle = context.fillStyle = "#1d2824";
   context.lineWidth = 5;
@@ -53,19 +59,74 @@ function install(panel) {
     }
   }
 
-  function showMatches() {
-    results.replaceChildren(...ids.map(id => {
-      const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
-      const url = new URL(`/char/${encodeURIComponent(code)}`, location.origin);
-      if (version.value) url.searchParams.set("version", version.value);
+  function characterLink(id) {
+    const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
+    const url = new URL(`/char/${encodeURIComponent(code)}`, location.origin);
+    if (version.value) url.searchParams.set("version", version.value);
+    const link = document.createElement("a");
+    link.href = url.pathname + url.search;
+    link.textContent = id;
+    link.title = code;
+    return link;
+  }
+
+  function characterList(ids) {
+    return ids.map(id => {
       const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = url.pathname + url.search;
-      link.textContent = id;
-      link.title = code;
-      item.append(link);
+      item.append(characterLink(id));
       return item;
-    }));
+    });
+  }
+
+  function showMatches() {
+    results.replaceChildren(...characterList(ids));
+    variantPanel.hidden = ids.length === 0;
+    if (variantPanel.hidden) {
+      variantPanel.open = false;
+      variantStatus.textContent = "";
+      variantResults.replaceChildren();
+    } else if (variantPanel.open) {
+      showVariants();
+    }
+  }
+
+  function loadClusters() {
+    clusters ??= fetch(new URL("./variants/clusters.csv", import.meta.url))
+      .then(response => {
+        if (!response.ok) throw new Error("GJS cluster data unavailable");
+        return response.text();
+      }).then(parseClusters).catch(error => {
+        clusters = undefined;
+        throw error;
+      });
+    return clusters;
+  }
+
+  async function showVariants() {
+    if (!variantPanel.open || variantPanel.hidden) return;
+    const requested = revision;
+    const current = () => requested === revision && variantPanel.open && !variantPanel.hidden;
+    if (!clusters) variantStatus.textContent = "異体字の対応表を読み込んでいます。";
+    try {
+      const index = await loadClusters();
+      if (!current()) return;
+      const groups = relatedMatches(index, ids);
+      variantStatus.textContent = groups.length ? "候補ごとの関連字形" : "関連候補 0 件";
+      variantResults.replaceChildren(...groups.map(({ matches, variants }) => {
+        const group = document.createElement("section");
+        group.className = "handwriting-variant-group";
+        const heading = document.createElement("h2");
+        heading.textContent = `「${matches.join("・")}」の関連字形`;
+        const list = document.createElement("ul");
+        list.className = "handwriting-results";
+        list.setAttribute("aria-label", heading.textContent);
+        list.append(...characterList(variants));
+        group.append(heading, list);
+        return group;
+      }));
+    } catch {
+      if (current()) variantStatus.textContent = "対応表を読み込めませんでした。閉じてもう一度開いてください。";
+    }
   }
 
   function changed() {
@@ -133,6 +194,7 @@ function install(panel) {
     changed();
   });
   version.addEventListener("change", showMatches);
+  variantPanel.addEventListener("toggle", showVariants);
 
   function loadEngine() {
     engine ??= Promise.all([

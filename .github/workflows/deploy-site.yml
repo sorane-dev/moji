@@ -133,7 +133,9 @@ jobs:
                 jq --exit-status '.total_rows > 60000' &&
               verify_page /search '<h1>文字を探す</h1>' &&
               verify_page /search '手書きで探す' &&
+              verify_page /search '異体字を見る' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
+              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |

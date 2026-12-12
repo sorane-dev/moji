@@ -72,6 +72,10 @@ td small { display: block; overflow-wrap: anywhere; }
   border: 1px solid var(--line); border-radius: .3rem; font-size: 1.4rem; text-decoration: none;
 }
 .handwriting-results a:hover { background: var(--canvas); }
+.handwriting-variants { margin: .75rem 0; padding: .65rem 0; border-block: 1px solid var(--line); }
+.handwriting-variants [role=status] { margin: 0; }
+.handwriting-variant-group { margin: .65rem 0; }
+.handwriting-variant-group h2 { margin: 0; font-size: 1rem; }
 @media (max-width: 39rem) {
   main { padding-top: 1rem; }
   .search-panel, .panel { padding: .9rem; }
