@@ -1,5 +1,5 @@
 [package]
-name = "moji-kage-cli"
+name = "moji-kage-ai-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ repository.workspace = true
 description = "CLI and Axum API server for GJ auditing, Burn training, KAGE derivation, and Web editor hosting"
 
 [[bin]]
-name = "moji-kage"
+name = "moji-kage-ai"
 path = "src/main.rs"
 
 [dependencies]

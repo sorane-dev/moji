@@ -207,7 +207,7 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                 let active_name = state.active_gj.get().map(|g| g.figure_name);
                                 let items = state.gj_queue.get();
                                 if items.is_empty() {
-                                    return view! { <span style="color:var(--muted);font-size:11px">"未定義GJリストは moji-kage serve 接続時に表示されます（静的版では「画像/TTF」タブからローカル読込・WASMスナップが利用可能です）"</span> }.into_any();
+                                    return view! { <span style="color:var(--muted);font-size:11px">"未定義GJリストは moji-kage-ai serve 接続時に表示されます（静的版では「画像/TTF」タブからローカル読込・WASMスナップが利用可能です）"</span> }.into_any();
                                 }
                                 items.into_iter().map(|item| {
                                     let is_sel = active_name.as_deref() == Some(item.figure_name.as_str());
