@@ -6,6 +6,7 @@ __pycache__/
 /eval-out/
 /work/
 /site/public/kage-editor/
+/site/public/fit-gap/data/
 crates/moji-kage-editor/dist/
 dist/
 .cache/

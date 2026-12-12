@@ -65,3 +65,40 @@ fn detects_enclosed_counters_in_mouth_and_sun() {
     let (c_sun, _) = count_enclosed_counters(&m_sun, 128);
     assert_eq!(c_sun, 2);
 }
+
+#[test]
+fn png_gray4_roundtrips_even_and_odd_widths() {
+    use moji_kage_eval::raster::encode_png_gray4;
+
+    // Even width (4x2) and odd width (3x2)
+    for (w, h, pixels) in [
+        (4u32, 2u32, vec![0u8, 128, 255, 64, 255, 0, 128, 200]),
+        (3u32, 2u32, vec![0u8, 128, 255, 255, 128, 0]),
+    ] {
+        let encoded = encode_png_gray4(w, h, &pixels).expect("encode gray4");
+        let decoder = png::Decoder::new(std::io::Cursor::new(&encoded));
+        let mut reader = decoder.read_info().expect("read png info");
+        assert_eq!(reader.info().width, w);
+        assert_eq!(reader.info().height, h);
+        assert_eq!(reader.info().color_type, png::ColorType::Grayscale);
+        assert_eq!(reader.info().bit_depth, png::BitDepth::Four);
+
+        let mut buf = vec![0u8; reader.output_buffer_size().unwrap()];
+        let frame = reader.next_frame(&mut buf).expect("decode frame");
+        let row_bytes = (w as usize).div_ceil(2);
+        let decoded = &buf[..frame.buffer_size()];
+        let unpack = |x: usize, y: usize| -> u8 {
+            let b = decoded[y * row_bytes + x / 2];
+            if x.is_multiple_of(2) { b >> 4 } else { b & 0x0F }
+        };
+
+        assert_eq!(unpack(0, 0), 0); // 0 -> 0
+        assert_eq!(unpack(1, 0), 8); // 128 -> (128*15+127)/255 = 8
+        assert_eq!(unpack(2, 0), 15); // 255 -> 15
+        if w == 3 {
+            assert_eq!(unpack(0, 1), 15);
+            assert_eq!(unpack(1, 1), 8);
+            assert_eq!(unpack(2, 1), 0);
+        }
+    }
+}
