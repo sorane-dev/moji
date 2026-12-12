@@ -3,7 +3,8 @@ use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, KageGlyph, expand_doc_glyph};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
-use crate::analyze::analyze_strokes;
+use crate::analyze::{DensityConfig, analyze_strokes_with_density};
+use crate::gothic::{GothicRenderOptions, render_gothic_strokes_for_source_entry};
 use crate::mincho::{RenderOptions, render_strokes_for_source_entry};
 use crate::style::{FontStyle, StyleParams};
 use crate::styled::{RenderedGlyph, RenderedStroke, render_doc_glyph};
@@ -145,7 +146,7 @@ fn compute_density_state<S: GlyphStore + ?Sized>(
     params: StyleParams,
 ) -> (Vec<(f64, f64, f64)>, f64) {
     let len = glyph.entries.len();
-    if params.style != FontStyle::Mincho {
+    if !matches!(params.style, FontStyle::Mincho | FontStyle::Gothic) {
         return (vec![(1.0, 1.0, 1.0); len], 1.0);
     }
     let expanded = expand_doc_glyph(glyph, store, 16);
@@ -158,15 +159,18 @@ fn compute_density_from_expanded(
     entry_count: usize,
     params: &StyleParams,
 ) -> (Vec<(f64, f64, f64)>, f64) {
-    if params.style != FontStyle::Mincho {
-        return (vec![(1.0, 1.0, 1.0); entry_count], 1.0);
-    }
+    let cfg = match params.style {
+        FontStyle::Mincho => DensityConfig::from_mincho(&params.mincho),
+        FontStyle::Gothic => DensityConfig::from_gothic(&params.gothic),
+        FontStyle::Wireframe => return (vec![(1.0, 1.0, 1.0); entry_count], 1.0),
+    };
     let n = strokes.len();
-    let excess_strokes = (n as f64 - params.mincho.density_global_thresh).max(0.0);
-    let global_thin = (1.0 - params.mincho.density_strength * 0.015 * excess_strokes)
-        .clamp(params.mincho.density_min_scale, 1.0);
+    let excess_strokes = (n as f64 - cfg.density_global_thresh).max(0.0);
+    let effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0);
+    let global_thin = (1.0 - cfg.density_strength * 0.015 * effective_excess)
+        .clamp(cfg.density_min_scale, 1.0);
 
-    let analyzed = analyze_strokes(strokes, &params.mincho);
+    let analyzed = analyze_strokes_with_density(strokes, &cfg);
     let mut sums = vec![(0.0f64, 0.0f64, 0.0f64, 0usize); entry_count];
     for (idx, a) in analyzed.iter().enumerate() {
         if let Some(&src_idx) = source_entry_indices.get(idx)
@@ -240,7 +244,7 @@ impl StrokeRasterCache {
         if entry_idx >= self.entry_masks.len() {
             return;
         }
-        if self.params.style == FontStyle::Mincho {
+        if matches!(self.params.style, FontStyle::Mincho | FontStyle::Gothic) {
             let expanded = expand_doc_glyph(glyph, store, 16);
             let (entry_density, global_thin) = compute_density_from_expanded(
                 &expanded.strokes,
@@ -250,16 +254,29 @@ impl StrokeRasterCache {
             );
             self.entry_density = entry_density;
             self.global_thin = global_thin;
-            let path = render_strokes_for_source_entry(
-                &expanded.strokes,
-                &expanded.source_entry_indices,
-                entry_idx,
-                &RenderOptions {
-                    params: self.params.mincho,
-                    max_depth: 16,
-                    remove_overlaps: false,
-                },
-            );
+            let path = match self.params.style {
+                FontStyle::Mincho => render_strokes_for_source_entry(
+                    &expanded.strokes,
+                    &expanded.source_entry_indices,
+                    entry_idx,
+                    &RenderOptions {
+                        params: self.params.mincho,
+                        max_depth: 16,
+                        remove_overlaps: false,
+                    },
+                ),
+                FontStyle::Gothic => render_gothic_strokes_for_source_entry(
+                    &expanded.strokes,
+                    &expanded.source_entry_indices,
+                    entry_idx,
+                    &GothicRenderOptions {
+                        params: self.params.gothic,
+                        max_depth: 16,
+                        remove_overlaps: false,
+                    },
+                ),
+                FontStyle::Wireframe => unreachable!(),
+            };
             self.entry_masks[entry_idx] = rasterize_path_f32(&path, self.size);
         } else {
             let single = KageGlyph {
@@ -297,6 +314,18 @@ impl StrokeRasterCache {
         uroko_scale: f64,
     ) -> StyleParams {
         let mut scaled = self.params;
+        if scaled.style == FontStyle::Gothic {
+            scaled.gothic.horiz_half_w *= scale_h;
+            scaled.gothic.vert_half_w *= scale_v;
+            scaled.gothic.curve_half_w *= scale_v;
+            scaled.gothic.box_bottom_overhang *= scale_v;
+            scaled.gothic.hook_left_dx *= scale_v;
+            scaled.gothic.hook_left_dy *= scale_v;
+            scaled.gothic.hook_up_dx *= scale_v;
+            scaled.gothic.hook_up_dy *= scale_v;
+            scaled.gothic.density_strength = 0.0;
+            return scaled;
+        }
         if scaled.style != FontStyle::Mincho {
             return scaled;
         }

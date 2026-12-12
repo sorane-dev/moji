@@ -1,6 +1,35 @@
 use moji_kage_format::{ExpandedStroke, HeadShape, Point2, TailShape};
 
-use crate::params::MinchoParams;
+use crate::params::{GothicParams, MinchoParams};
+
+/// Style-agnostic density & topology compensation parameters passed to [`analyze_strokes_with_density`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DensityConfig {
+    pub density_strength: f64,
+    pub density_min_scale: f64,
+    pub density_global_thresh: f64,
+    pub modifier_thin_scale: f64,
+}
+
+impl DensityConfig {
+    pub const fn from_mincho(p: &MinchoParams) -> Self {
+        Self {
+            density_strength: p.density_strength,
+            density_min_scale: p.density_min_scale,
+            density_global_thresh: p.density_global_thresh,
+            modifier_thin_scale: p.modifier_thin_scale,
+        }
+    }
+
+    pub const fn from_gothic(p: &GothicParams) -> Self {
+        Self {
+            density_strength: p.density_strength,
+            density_min_scale: p.density_min_scale,
+            density_global_thresh: p.density_global_thresh,
+            modifier_thin_scale: p.modifier_thin_scale,
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct AnalyzedStroke<'a> {
@@ -64,20 +93,28 @@ fn point_to_segment_dist(p: Point2, a: Point2, b: Point2) -> (f64, f64) {
     (((p.x - qx).powi(2) + (p.y - qy).powi(2)).sqrt(), t)
 }
 
-/// Analyze stroke neighborhood density and junction proximity for optical compensation.
+/// Analyze stroke neighborhood density and junction proximity for Mincho optical compensation.
 pub fn analyze_strokes<'a>(
     strokes: &'a [ExpandedStroke],
     params: &MinchoParams,
 ) -> Vec<AnalyzedStroke<'a>> {
+    analyze_strokes_with_density(strokes, &DensityConfig::from_mincho(params))
+}
+
+/// Style-agnostic neighborhood density and topology analyzer shared by Mincho and Gothic.
+pub fn analyze_strokes_with_density<'a>(
+    strokes: &'a [ExpandedStroke],
+    cfg: &DensityConfig,
+) -> Vec<AnalyzedStroke<'a>> {
     let n = strokes.len();
     let boxes: Vec<BBox> = strokes.iter().map(stroke_bbox).collect();
 
-    let excess_strokes = (n as f64 - params.density_global_thresh).max(0.0);
+    let excess_strokes = (n as f64 - cfg.density_global_thresh).max(0.0);
     // Sub-linear saturation prevents 23-30+ stroke kanji from over-thinning while keeping
     // mid-density (11-15 stroke) weight and local crowding compensation intact.
     let effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0);
-    let global_thin = (1.0 - params.density_strength * 0.015 * effective_excess)
-        .clamp(params.density_min_scale, 1.0);
+    let global_thin = (1.0 - cfg.density_strength * 0.015 * effective_excess)
+        .clamp(cfg.density_min_scale, 1.0);
 
     let thin_connect_starts: Vec<(usize, Point2)> = strokes
         .iter()
@@ -128,13 +165,13 @@ pub fn analyze_strokes<'a>(
             }
         }
 
-        let local_h = (1.0 - params.density_strength * 0.065 * (crowd_h.saturating_sub(1) as f64))
-            .clamp(params.density_min_scale, 1.0);
-        let local_v = (1.0 - params.density_strength * 0.055 * (crowd_v.saturating_sub(1) as f64))
-            .clamp(params.density_min_scale, 1.0);
+        let local_h = (1.0 - cfg.density_strength * 0.065 * (crowd_h.saturating_sub(1) as f64))
+            .clamp(cfg.density_min_scale, 1.0);
+        let local_v = (1.0 - cfg.density_strength * 0.055 * (crowd_v.saturating_sub(1) as f64))
+            .clamp(cfg.density_min_scale, 1.0);
 
-        let scale_h = (global_thin.min(local_h)).clamp(params.density_min_scale, 1.0);
-        let scale_v = (global_thin.min(local_v)).clamp(params.density_min_scale, 1.0);
+        let scale_h = (global_thin.min(local_h)).clamp(cfg.density_min_scale, 1.0);
+        let scale_v = (global_thin.min(local_v)).clamp(cfg.density_min_scale, 1.0);
 
         // Attenuate uroko when a horizontal bar clearly meets a vertical/curved stem at its right tip
         // or sits inside a crowded horizontal stack.
@@ -157,7 +194,7 @@ pub fn analyze_strokes<'a>(
         }
 
         let modifier_scale = if stroke.modifier() > 0 {
-            params.modifier_thin_scale
+            cfg.modifier_thin_scale
         } else {
             1.0
         };

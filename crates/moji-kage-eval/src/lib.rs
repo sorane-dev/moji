@@ -2,6 +2,7 @@
 
 pub mod audit;
 pub mod corpus;
+pub mod gothic;
 pub mod metrics;
 pub mod optimize;
 pub mod raster;

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::params::MinchoParams;
+use crate::params::{GothicParams, MinchoParams};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum FontStyle {
@@ -21,14 +21,23 @@ impl FontStyle {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StyleParams {
     pub style: FontStyle,
     /// Typographic parameters used when rendering in `FontStyle::Mincho`.
     pub mincho: MinchoParams,
-    /// Uniform half-width for Gothic strokes.
+    /// Typographic parameters used when rendering in `FontStyle::Gothic`.
+    pub gothic: GothicParams,
+    /// Legacy uniform half-width kept for deserialization backwards compatibility.
     pub gothic_half_width: f64,
     /// Wireframe stroke half-width when rasterized or exported as SVG fills.
     pub wireframe_half_width: f64,
+}
+
+impl Default for StyleParams {
+    fn default() -> Self {
+        Self::mincho()
+    }
 }
 
 impl StyleParams {
@@ -36,6 +45,7 @@ impl StyleParams {
         Self {
             style: FontStyle::Mincho,
             mincho: MinchoParams::default(),
+            gothic: GothicParams::default(),
             gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }
@@ -45,6 +55,7 @@ impl StyleParams {
         Self {
             style: FontStyle::Gothic,
             mincho: MinchoParams::default(),
+            gothic: GothicParams::default(),
             gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }
@@ -54,6 +65,7 @@ impl StyleParams {
         Self {
             style: FontStyle::Wireframe,
             mincho: MinchoParams::default(),
+            gothic: GothicParams::default(),
             gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }

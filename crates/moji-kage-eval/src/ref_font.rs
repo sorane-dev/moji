@@ -80,7 +80,7 @@ impl RefFont {
             let mut ttf_bytes = None;
             for i in 0..archive.len() {
                 let mut entry = archive.by_index(i)?;
-                if entry.name()?.ends_with(".ttf") {
+                if entry.name()?.ends_with(".ttf") || entry.name()?.ends_with(".otf") {
                     let mut buf = Vec::with_capacity(entry.size() as usize);
                     entry.read_to_end(&mut buf)?;
                     ttf_bytes = Some(buf);
@@ -99,8 +99,23 @@ impl RefFont {
 
         let units_per_em_raw = head.units_per_em();
         let units_per_em = f64::from(units_per_em_raw);
-        let ascender = f64::from(hhea.ascender().to_i16());
-        let descender = f64::from(hhea.descender().to_i16());
+        let (ascender, descender) = if let Ok(os2) = font.os2() {
+            let ta = f64::from(os2.s_typo_ascender());
+            let td = f64::from(os2.s_typo_descender());
+            if ta > 0.0 && (ta - td - units_per_em).abs() <= units_per_em * 0.05 {
+                (ta, td)
+            } else {
+                (
+                    f64::from(hhea.ascender().to_i16()),
+                    f64::from(hhea.descender().to_i16()),
+                )
+            }
+        } else {
+            (
+                f64::from(hhea.ascender().to_i16()),
+                f64::from(hhea.descender().to_i16()),
+            )
+        };
         let num_glyphs = maxp.num_glyphs();
 
         let glyph_metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
@@ -163,6 +178,10 @@ impl RefFont {
 
     pub fn glyph_id_by_char(&self, ch: char) -> Option<GlyphId> {
         self.by_codepoint.get(&ch).copied()
+    }
+
+    pub fn units_per_em(&self) -> f64 {
+        self.units_per_em
     }
 
     pub fn advance_width(&self, gid: GlyphId) -> u16 {

@@ -210,16 +210,16 @@ fn build_summary_report(rows: &[AuditRow], has_acgjm: bool) -> AuditSummaryRepor
 }
 
 #[derive(Debug, Clone)]
-struct AuditTarget {
-    source: SourceSet,
-    gid: GlyphId,
-    ref_name: String,
-    kage_name: String,
-    match_kind: String,
-    cp_str: String,
-    unicode_block: String,
-    is_ivs: bool,
-    ref_advance_width: u16,
+pub(crate) struct AuditTarget {
+    pub(crate) source: SourceSet,
+    pub(crate) gid: GlyphId,
+    pub(crate) ref_name: String,
+    pub(crate) kage_name: String,
+    pub(crate) match_kind: String,
+    pub(crate) cp_str: String,
+    pub(crate) unicode_block: String,
+    pub(crate) is_ivs: bool,
+    pub(crate) ref_advance_width: u16,
 }
 
 #[derive(Debug, Clone)]
@@ -271,7 +271,7 @@ pub struct AuditRow {
     pub gap_cause: GapCause,
 }
 
-fn classify_block(ch: char) -> &'static str {
+pub(crate) fn classify_block(ch: char) -> &'static str {
     let cp = ch as u32;
     if cp < 0x80 {
         "ASCII"
@@ -299,7 +299,7 @@ struct GidReachability {
     ivs_pairs: Vec<(char, char)>,
 }
 
-fn collect_font_targets<S: GlyphStore>(
+pub(crate) fn collect_font_targets<S: GlyphStore>(
     store: &S,
     ref_font: &RefFont,
     source: SourceSet,
@@ -459,7 +459,7 @@ fn collect_font_targets<S: GlyphStore>(
     (targets, summary)
 }
 
-fn mask_geometry_kage(mask: &[u8], side: usize) -> (f64, f64, f64, f64, f64, [f64; 4]) {
+pub(crate) fn mask_geometry_kage(mask: &[u8], side: usize) -> (f64, f64, f64, f64, f64, [f64; 4]) {
     let mut mass = 0.0;
     let mut sx = 0.0;
     let mut sy = 0.0;
@@ -526,7 +526,7 @@ fn downsample_64(mask128: &[u8]) -> [bool; 64 * 64] {
     out
 }
 
-fn fast_aligned_iou_64(gen_128: &[u8], ref_128: &[u8], raw_iou: f64) -> (f64, f64, f64, f64) {
+pub(crate) fn fast_aligned_iou_64(gen_128: &[u8], ref_128: &[u8], raw_iou: f64) -> (f64, f64, f64, f64) {
     if raw_iou >= 0.76 {
         return (raw_iou, 0.0, 0.0, 1.0);
     }
@@ -585,7 +585,7 @@ fn fast_aligned_iou_64(gen_128: &[u8], ref_128: &[u8], raw_iou: f64) -> (f64, f6
     )
 }
 
-fn has_oob(strokes: &[ExpandedStroke]) -> bool {
+pub(crate) fn has_oob(strokes: &[ExpandedStroke]) -> bool {
     strokes.iter().any(|s| {
         s.all_points()
             .iter()
