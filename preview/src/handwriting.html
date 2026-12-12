@@ -1,0 +1,14 @@
+<details class="handwriting" id="handwriting" hidden>
+  <summary>手書きで探す</summary>
+  <p id="handwriting-hint" class="secondary">枠に1文字を書いて検索します。筆順は自由です。</p>
+  <canvas width="320" height="320" aria-label="手書き入力欄" aria-describedby="handwriting-hint"></canvas>
+  <div class="handwriting-actions">
+    <button type="button" data-search disabled>候補を探す</button>
+    <button type="button" data-undo disabled>一画戻す</button>
+    <button type="button" data-clear disabled>消去</button>
+  </div>
+  <p class="secondary handwriting-status" role="status"></p>
+  <ul class="handwriting-results" aria-label="手書き検索の候補"></ul>
+  <small>参照筆跡 <a href="/handwriting/NOTICE.txt">KanjiVG（CC BY-SA 3.0）</a></small>
+</details>
+<script type="module" src="/handwriting/search.mjs"></script>

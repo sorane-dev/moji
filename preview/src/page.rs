@@ -289,6 +289,7 @@ pub(super) fn render(
         );
     }
     out.push_str("</nav></section>");
+    out.push_str(include_str!("handwriting.html"));
     if let Some(message) = message {
         let _ = write!(
             out,
@@ -340,11 +341,17 @@ pub(super) fn render(
                 escape(&version.label)
             );
         }
-        out.push_str("</div></section><section class=\"panel\"><h2>関係と出典</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>");
-        for relation in &detail.relations {
-            relation_row(&mut out, relation, linked_version);
+        out.push_str("</div></section><section class=\"panel\"><h2>関係と出典</h2>");
+        if detail.relations.is_empty() {
+            out.push_str("<p class=\"secondary\">この版に対応関係・出典の記録はありません。</p>");
+        } else {
+            out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>");
+            for relation in &detail.relations {
+                relation_row(&mut out, relation, linked_version);
+            }
+            out.push_str("</tbody></table></div>");
         }
-        out.push_str("</tbody></table></div></section>");
+        out.push_str("</section>");
         cluster(&mut out, detail, linked_version);
         if let Some((version, compared)) = other {
             difference(&mut out, detail, version, compared);

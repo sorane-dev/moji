@@ -5,8 +5,12 @@ edition.workspace = true
 repository.workspace = true
 license.workspace = true
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [features]
 handwriting-cli = ["dep:roxmltree", "dep:serde", "dep:serde_json", "dep:svgtypes", "dep:tiny-skia", "dep:ttf-parser"]
+handwriting-web = ["dep:serde_json", "dep:wasm-bindgen"]
 
 [dependencies]
 roxmltree = { version = "0.21", optional = true }
@@ -15,6 +19,9 @@ serde_json = { workspace = true, optional = true }
 svgtypes = { version = "0.16", optional = true }
 tiny-skia = { version = "0.12", default-features = false, features = ["std"], optional = true }
 ttf-parser = { version = "0.25", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true, optional = true }
 
 [[bin]]
 name = "handwriting"

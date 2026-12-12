@@ -4774,6 +4774,7 @@ dependencies = [
  "svgtypes",
  "tiny-skia",
  "ttf-parser",
+ "wasm-bindgen",
 ]
 
 [[package]]

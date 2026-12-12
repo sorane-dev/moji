@@ -18,6 +18,19 @@ printf '%s\n' '[[[90,45],[10,45]],[[50,95],[50,8]]]' |
 
 この入力では `十` が首位です。JSON は1文字分の画の配列で、各画を右向きが x 正、下向きが y 正の座標列で渡します。1点だけの画も使えます。1入力は最大128画・8,192点です。空の筆跡は空の結果を返します。検索は既定で20件、最大100件を返します。結果の `distance` は小さいほど形が近い尺度です。検索時に距離の上限を指定できます。
 
+## 文字検索ページで使う
+
+`/search` の「手書きで探す」を開き、枠に1文字を書いて「候補を探す」を押します。筆跡の照合はブラウザー内で行います。候補を選ぶと、指定中の検索版で文字詳細を開きます。台帳に記録がない Unicode 文字は、字形と符号位置を表示します。Web 版の参照筆跡は KanjiVG r20260714 の6,703件です。 [KanjiVG の出典と利用条件](https://kanjivg.tagaini.net/#licence)
+
+サイトの静的ファイルを生成してから、[検索プレビュー](search-preview.md#ブラウザで確認する)を起動します。サイトのビルドと同じ `wasm-bindgen-cli` 0.2.130 と Rust の `wasm32-unknown-unknown` ターゲットを使います。
+
+```sh
+bash scripts/build_handwriting_site.sh target/handwriting-data
+node --test site/handwriting.test.mjs
+```
+
+本番では検索 Worker が入力欄を、サイト Worker が Wasm と索引を配信します。検索 Worker の更新は [公開手順](search-preview.md#初回の公開版を用意する) に従います。
+
 ## 字種を増やす
 
 - `--font ipamjm.ttf` を `build` に追加するとフォントの cmap にある Unicode 文字も索引化します。同じ文字の複数の参照形は、最も近いものを使って1候補にまとめます。

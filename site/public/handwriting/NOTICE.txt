@@ -1,0 +1,11 @@
+KanjiVG handwriting search index
+
+Source: KanjiVG, copyright © 2009–2026 Ulrich Apel and contributors.
+Project: https://kanjivg.tagaini.net/
+Release: https://github.com/KanjiVG/kanjivg/releases/tag/r20260714
+Original file: kanjivg-20260714.xml.gz
+
+moji converts the original SVG pen paths into normalized ink masks
+and stores them as a binary search index (index.bin).
+The adapted index is distributed under Creative Commons Attribution-ShareAlike
+3.0 Unported. https://creativecommons.org/licenses/by-sa/3.0/
