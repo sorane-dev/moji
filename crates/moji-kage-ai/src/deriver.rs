@@ -62,12 +62,29 @@ impl<'a> HybridKageDeriver<'a> {
         #[cfg(not(feature = "burn-ml"))]
         let query_neural: Option<Vec<f32>> = None;
 
+        #[cfg(feature = "burn-ml")]
+        let region_embed_fn = self.encoder_net.map(|net| {
+            let dev = Device::flex();
+            move |feat: &moji_glyph_io::GlyphFeatures| {
+                let t = features_to_tensor(feat, &dev);
+                net.embed_to_vec(t)
+            }
+        });
+        #[cfg(feature = "burn-ml")]
+        let region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>> =
+            region_embed_fn
+                .as_ref()
+                .map(|f| f as &dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>);
+        #[cfg(not(feature = "burn-ml"))]
+        let region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>> = None;
+
         // 1. Whole-glyph retrieval + residual stroke surgery
         all_candidates.extend(derive_whole_glyph_edit(
             target,
             self.index,
             self.store,
             query_neural.as_deref(),
+            region_embedder,
             self.style,
         ));
 
@@ -76,6 +93,7 @@ impl<'a> HybridKageDeriver<'a> {
             target,
             self.index,
             self.store,
+            region_embedder,
             self.style,
         ));
 
@@ -160,9 +178,11 @@ impl<'a> HybridKageDeriver<'a> {
 
 fn effective_rank_score(c: &DerivedCandidate) -> f32 {
     let mdl_bonus = match c.strategy {
-        DerivationStrategy::ComponentCompose if c.quality.component_count > 0 => 0.020,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.015,
-        DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.005,
+        DerivationStrategy::ComponentCompose if c.quality.component_count >= 2 => 0.018,
+        DerivationStrategy::ComponentCompose if c.quality.component_count == 1 => 0.013,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count >= 2 => 0.018,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count == 1 => 0.012,
+        DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.004,
         _ => 0.0,
     };
     c.quality.composite_score + mdl_bonus

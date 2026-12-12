@@ -4817,6 +4817,7 @@ dependencies = [
  "moji-glyph-io",
  "moji-kage",
  "moji-kage-ai",
+ "moji-kage-format",
  "rayon",
  "serde",
  "serde_json",

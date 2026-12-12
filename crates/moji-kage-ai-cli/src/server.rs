@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
@@ -16,7 +16,9 @@ use moji_glyph_io::{
 };
 use moji_kage::{parse_kage_lossy, ComponentStore, FontStyle, KageEntry, MemoryComponentStore};
 use moji_kage_ai::neural::{GlyphEncoderNet, KageStrokeNet};
-use moji_kage_ai::{DerivationResult, DerivedCandidate, GlyphIndex, HybridKageDeriver, QualityReport};
+use moji_kage_ai::{
+    DerivationResult, DerivedCandidate, GlyphIndex, HybridKageDeriver, QualityReport, TriageStatus,
+};
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
@@ -34,6 +36,135 @@ pub struct SavedDraftRecord {
     pub source_reference: Option<String>,
     pub strategy: Option<String>,
     pub candidates: Vec<DerivedCandidate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportManifestItem {
+    pub id: String,
+    pub glyphwiki_name: String,
+    pub provisional_codepoint_hex: Option<String>,
+    pub script_hint: ScriptHint,
+    pub reviewer_status: String,
+    pub quality: QualityReport,
+    pub source_reference: Option<String>,
+    pub strategy: Option<String>,
+    pub dependencies: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportBundle {
+    pub exported_count: usize,
+    pub dependency_count: usize,
+    pub unresolved_dependencies: Vec<String>,
+    pub dump_text: String,
+    pub manifest: Vec<ExportManifestItem>,
+}
+
+pub fn canonical_gj_glyphwiki_name(id: &str) -> String {
+    let trimmed = id.trim();
+    if trimmed.len() > 2
+        && trimmed[..2].eq_ignore_ascii_case("gj")
+        && trimmed[2..].bytes().all(|b| b.is_ascii_digit())
+    {
+        format!("jgj-{}", &trimmed[2..])
+    } else {
+        trimmed.to_lowercase()
+    }
+}
+
+pub fn draft_matches_min_status(rec: &SavedDraftRecord, min_status: &str) -> bool {
+    match min_status.trim().to_ascii_lowercase().as_str() {
+        "approved" | "" => rec.reviewer_status == "approved",
+        "high_confidence" => {
+            rec.reviewer_status == "approved"
+                || rec.reviewer_status == "high_confidence"
+                || rec.quality.status == TriageStatus::HighConfidence
+        }
+        "needs_review" => rec.reviewer_status != "abstain",
+        "all" => true,
+        _ => rec.reviewer_status == "approved",
+    }
+}
+
+pub fn collect_export_bundle(
+    drafts: &[SavedDraftRecord],
+    store: &dyn ComponentStore,
+    min_status: &str,
+) -> ExportBundle {
+    let mut selected_map: BTreeMap<String, SavedDraftRecord> = BTreeMap::new();
+    for rec in drafts {
+        if draft_matches_min_status(rec, min_status) {
+            let gw_name = canonical_gj_glyphwiki_name(&rec.id);
+            selected_map.insert(gw_name, rec.clone());
+        }
+    }
+
+    let top_names: HashSet<String> = selected_map.keys().cloned().collect();
+    let mut dep_rows: BTreeMap<String, String> = BTreeMap::new();
+    let mut unresolved_set: HashSet<String> = HashSet::new();
+    let mut manifest = Vec::with_capacity(selected_map.len());
+
+    for (gw_name, rec) in &selected_map {
+        let mut item_deps: HashSet<String> = HashSet::new();
+        let mut visited: HashSet<String> = HashSet::new();
+        visited.insert(gw_name.clone());
+        let mut stack = vec![rec.kage.clone()];
+
+        while let Some(cur_kage) = stack.pop() {
+            let (parsed, _) = parse_kage_lossy(&cur_kage);
+            for entry in parsed.entries {
+                if let KageEntry::Component(c) = entry {
+                    item_deps.insert(c.name.clone());
+                    if !visited.insert(c.name.clone()) {
+                        continue;
+                    }
+                    if let Some(top_rec) = selected_map.get(&c.name) {
+                        stack.push(top_rec.kage.clone());
+                    } else if let Some(def) = store.get(&c.name) {
+                        if !top_names.contains(&c.name) {
+                            dep_rows.entry(c.name.clone()).or_insert_with(|| def.to_string());
+                        }
+                        stack.push(def.to_string());
+                    } else {
+                        unresolved_set.insert(c.name.clone());
+                    }
+                }
+            }
+        }
+
+        let mut item_deps_sorted: Vec<String> = item_deps.into_iter().collect();
+        item_deps_sorted.sort();
+        manifest.push(ExportManifestItem {
+            id: rec.id.clone(),
+            glyphwiki_name: gw_name.clone(),
+            provisional_codepoint_hex: rec.provisional_codepoint_hex.clone(),
+            script_hint: rec.script_hint,
+            reviewer_status: rec.reviewer_status.clone(),
+            quality: rec.quality.clone(),
+            source_reference: rec.source_reference.clone(),
+            strategy: rec.strategy.clone(),
+            dependencies: item_deps_sorted,
+        });
+    }
+
+    let mut unresolved_dependencies: Vec<String> = unresolved_set.into_iter().collect();
+    unresolved_dependencies.sort();
+
+    let mut dump_text = String::from("name | related | data\n-----+---------+-----\n");
+    for (gw_name, rec) in &selected_map {
+        dump_text.push_str(&format!("{gw_name} | u3013 | {}\n", rec.kage.trim()));
+    }
+    for (dep_name, dep_kage) in &dep_rows {
+        dump_text.push_str(&format!("{dep_name} | u3013 | {}\n", dep_kage.trim()));
+    }
+
+    ExportBundle {
+        exported_count: manifest.len(),
+        dependency_count: dep_rows.len(),
+        unresolved_dependencies,
+        dump_text,
+        manifest,
+    }
 }
 
 pub struct ServerState {
@@ -103,6 +234,7 @@ pub fn build_router(state: Arc<ServerState>, dist_dir: Option<PathBuf>) -> Route
         .route("/api/glyphwiki/component/{name}", get(handle_gw_component))
         .route("/api/derive", post(handle_derive))
         .route("/api/drafts/{id}", post(handle_save_draft))
+        .route("/api/export", get(handle_export))
         .with_state(state)
         .layer(CorsLayer::permissive())
         .layer(axum::middleware::from_fn(log_req));
@@ -114,6 +246,24 @@ pub fn build_router(state: Arc<ServerState>, dist_dir: Option<PathBuf>) -> Route
     } else {
         api
     }
+}
+
+#[derive(Deserialize)]
+struct ExportQuery {
+    min_status: Option<String>,
+}
+
+async fn handle_export(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<ExportQuery>,
+) -> impl IntoResponse {
+    let min_status = q.min_status.as_deref().unwrap_or("approved");
+    let drafts_vec: Vec<SavedDraftRecord> = {
+        let map = state.drafts.read().unwrap();
+        map.values().cloned().collect()
+    };
+    let bundle = collect_export_bundle(&drafts_vec, &state.store, min_status);
+    Json(bundle)
 }
 
 async fn handle_health(State(state): State<Arc<ServerState>>) -> impl IntoResponse {
@@ -603,6 +753,7 @@ mod tests {
         assert_eq!(resp2.status(), StatusCode::SERVICE_UNAVAILABLE);
 
         let resp3 = app
+            .clone()
             .oneshot(
                 Request::builder()
                     .method("POST")
@@ -614,5 +765,67 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp3.status(), StatusCode::OK);
+
+        let resp4 = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/export?min_status=approved")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp4.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp4.into_body(), usize::MAX).await.unwrap();
+        let bundle: ExportBundle = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(bundle.exported_count, 1);
+        assert_eq!(bundle.manifest[0].glyphwiki_name, "jgj-000557");
+    }
+
+    #[test]
+    fn export_bundle_resolves_transitive_deps_and_parses_with_moji_kage_format() {
+        let mut store = MemoryComponentStore::new();
+        store.insert("u4e28", "1:0:0:100:20:100:180");
+        store.insert("u6728-01", "99:0:0:0:0:200:200:u4e28$1:0:0:16:66:90:66");
+
+        let draft = SavedDraftRecord {
+            id: "GJ006442".into(),
+            figure_name: Some("GJ006442".into()),
+            provisional_codepoint_hex: Some("U+10BB16".into()),
+            script_hint: ScriptHint::Kanji,
+            kage: "99:0:0:0:0:120:190:u6728-01$1:0:0:120:90:180:90".into(),
+            reviewer_status: "approved".into(),
+            note: None,
+            quality: QualityReport {
+                iou: 0.85,
+                dice: 0.91,
+                chamfer_kage: 0.18,
+                max_missing_blob: 4,
+                max_extra_blob: 3,
+                cc_diff: 0,
+                stroke_count: 3,
+                component_count: 1,
+                tiny_stroke_count: 0,
+                structural_score: 1.0,
+                composite_score: 0.90,
+                status: TriageStatus::HighConfidence,
+            },
+            source_reference: Some("u674f+partsurg".into()),
+            strategy: Some("whole_glyph_edit".into()),
+            candidates: Vec::new(),
+        };
+
+        let bundle = collect_export_bundle(&[draft], &store, "approved");
+        assert_eq!(bundle.exported_count, 1);
+        assert_eq!(bundle.dependency_count, 2);
+        assert!(bundle.unresolved_dependencies.is_empty());
+
+        let loaded = moji_kage_format::load_dump_reader(std::io::BufReader::new(
+            bundle.dump_text.as_bytes(),
+        ))
+        .expect("moji-kage-format dump load");
+        let expanded = moji_kage_format::expand_glyph(&loaded, "jgj-006442", 16);
+        assert!(!expanded.strokes.is_empty());
+        assert!(expanded.missing_refs.is_empty(), "missing={:?}", expanded.missing_refs);
     }
 }
