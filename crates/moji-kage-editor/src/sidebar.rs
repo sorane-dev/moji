@@ -8,30 +8,41 @@ use moji_kage::{parse_kage_lossy, ComponentRef, KageEntry};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::api::{fetch_component, fetch_gj_detail, fetch_missing_gj, post_derive_gj_or_ink, search_components};
+use std::collections::HashMap;
+
+use crate::api::{
+    fetch_component, fetch_gj_detail, fetch_missing_gj, fetch_static_showcase,
+    post_derive_gj_or_ink, search_components,
+};
 use crate::state::{render_preview_svg, EditorState, MissingQueueItem, SidebarTab};
+
+fn parse_gj_query_param() -> Option<String> {
+    let win = web_sys::window()?;
+    let search = win.location().search().ok()?;
+    let q = search.strip_prefix('?').unwrap_or(&search);
+    for pair in q.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "gj" && !v.is_empty() {
+                let decoded = js_sys::decode_uri_component(v)
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .unwrap_or_else(|| v.to_string());
+                if !decoded.is_empty() {
+                    return Some(decoded);
+                }
+            }
+        }
+    }
+    None
+}
 
 #[component]
 pub fn LeftSidebar(state: EditorState) -> impl IntoView {
-    // Load initial Missing GJ queue on mount; fall back to local ImportRef in standalone static hosting
-    Effect::new(move |_| {
-        spawn_local(async move {
-            match fetch_missing_gj(0, 40, "").await {
-                Ok(resp) => {
-                    state.gj_total.set(resp.total);
-                    state.gj_queue.set(resp.items);
-                }
-                Err(_) => {
-                    state.sidebar_tab.set(SidebarTab::ImportRef);
-                    state.status_msg.set(
-                        "スタンドアロン WASM モード — ローカル画像・TTF読込、自由作字、WASM スナップがブラウザ完結で利用できます".to_string(),
-                    );
-                }
-            }
-        });
-    });
-
     let load_gj_item = move |item: MissingQueueItem| {
+        if state.static_mode.get_untracked() {
+            let _ = state.open_static_showcase_item(&item.figure_name);
+            return;
+        }
         state.active_gj.set(Some(item.clone()));
         state.busy.set(true);
         state.status_msg.set(format!("{} を読込中...", item.figure_name));
@@ -57,7 +68,6 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             draft.quality.iou
                         ));
                     } else {
-                        // Automatically derive server-side on first open
                         match post_derive_gj_or_ink(
                             &detail.entry.figure_name,
                             Some(&detail.entry.figure_name),
@@ -92,6 +102,62 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
             state.busy.set(false);
         });
     };
+
+    // Load Missing GJ queue from Axum API; fall back to static gj-showcase.json on static hosting
+    Effect::new(move |_| {
+        let requested_gj = parse_gj_query_param();
+        spawn_local(async move {
+            match fetch_missing_gj(0, 40, "").await {
+                Ok(resp) => {
+                    state.gj_total.set(resp.total);
+                    if let Some(ref gj_id) = requested_gj {
+                        let target_item = resp
+                            .items
+                            .iter()
+                            .find(|it| it.figure_name.eq_ignore_ascii_case(gj_id))
+                            .cloned();
+                        state.gj_queue.set(resp.items);
+                        if let Some(it) = target_item {
+                            load_gj_item(it);
+                        }
+                    } else {
+                        state.gj_queue.set(resp.items);
+                    }
+                }
+                Err(_) => {
+                    state.static_mode.set(true);
+                    match fetch_static_showcase().await {
+                        Ok(pack) => {
+                            let count = pack.items.len();
+                            state.merge_dependencies(pack.dependencies);
+                            let mut map = HashMap::with_capacity(count);
+                            for it in pack.items {
+                                map.insert(it.figure_name.clone(), it);
+                            }
+                            state.static_showcase.set(map);
+                            state.gj_total.set(count);
+                            state.gj_queue.set(state.filtered_static_queue());
+                            let opened = requested_gj
+                                .as_deref()
+                                .map(|id| state.open_static_showcase_item(id))
+                                .unwrap_or(false);
+                            if !opened {
+                                state.status_msg.set(format!(
+                                    "静的レビューモード ({count}件の未定義GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
+                                ));
+                            }
+                        }
+                        Err(_) => {
+                            state.sidebar_tab.set(SidebarTab::ImportRef);
+                            state.status_msg.set(
+                                "スタンドアロン WASM モード — ローカル画像・TTF読込、自由作字、WASM スナップがブラウザ完結で利用できます".to_string(),
+                            );
+                        }
+                    }
+                }
+            }
+        });
+    });
 
     let on_image_upload = move |ev: web_sys::Event| {
         let input: web_sys::HtmlInputElement = ev.target().unwrap().unchecked_into();
@@ -194,25 +260,67 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             />
                             <button on:click=move |_| {
                                 let q = state.gj_filter.get_untracked();
-                                spawn_local(async move {
-                                    if let Ok(resp) = fetch_missing_gj(0, 40, &q).await {
-                                        state.gj_total.set(resp.total);
-                                        state.gj_queue.set(resp.items);
-                                    }
-                                });
+                                if state.static_mode.get_untracked() {
+                                    state.gj_queue.set(state.filtered_static_queue());
+                                } else {
+                                    spawn_local(async move {
+                                        if let Ok(resp) = fetch_missing_gj(0, 40, &q).await {
+                                            state.gj_total.set(resp.total);
+                                            state.gj_queue.set(resp.items);
+                                        }
+                                    });
+                                }
                             }>"検索"</button>
+                        </div>
+                        <div class="chip-row">
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "all"
+                                on:click=move |_| state.gj_status_filter.set("all".to_string())
+                            >"すべて"</button>
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "needs_review"
+                                on:click=move |_| state.gj_status_filter.set("needs_review".to_string())
+                            >"要確認"</button>
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "high_confidence"
+                                on:click=move |_| state.gj_status_filter.set("high_confidence".to_string())
+                            >"高信頼"</button>
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "approved"
+                                on:click=move |_| state.gj_status_filter.set("approved".to_string())
+                            >"承認済"</button>
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "has_comp"
+                                on:click=move |_| state.gj_status_filter.set("has_comp".to_string())
+                            >"99:部品"</button>
                         </div>
                         <div class="queue-list">
                             {move || {
                                 let active_name = state.active_gj.get().map(|g| g.figure_name);
-                                let items = state.gj_queue.get();
+                                let items = if state.static_mode.get() {
+                                    state.filtered_static_queue()
+                                } else {
+                                    state.gj_queue.get()
+                                };
                                 if items.is_empty() {
-                                    return view! { <span style="color:var(--muted);font-size:11px">"未定義GJリストは moji-kage-ai serve 接続時に表示されます（静的版では「画像/TTF」タブからローカル読込・WASMスナップが利用可能です）"</span> }.into_any();
+                                    return view! { <span style="color:var(--muted);font-size:11px">"該当する未定義GJが見つかりません"</span> }.into_any();
                                 }
                                 items.into_iter().map(|item| {
                                     let is_sel = active_name.as_deref() == Some(item.figure_name.as_str());
                                     let item_click = item.clone();
                                     let badge = item.draft_iou.map(|v| format!("IoU {:.2}", v)).unwrap_or_else(|| "未導出".to_string());
+                                    let (st_label, st_cls) = match item.reviewer_status.as_deref() {
+                                        Some("approved") => ("承認", "status-pill approved"),
+                                        Some("needs_review") => ("要確認", "status-pill review"),
+                                        Some("high_confidence") => ("高信頼", "status-pill approved"),
+                                        Some("abstain") => ("保留", "status-pill"),
+                                        _ => ("下書", "status-pill"),
+                                    };
                                     view! {
                                         <div
                                             class="queue-item"
@@ -223,7 +331,10 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                                 <div style="font-weight:600">{item.figure_name}</div>
                                                 <div style="font-size:10px;color:var(--muted)">{item.provisional_codepoint_hex}</div>
                                             </div>
-                                            <span style="font-size:11px;color:var(--accent)">{badge}</span>
+                                            <div style="display:flex;align-items:center;gap:5px">
+                                                <span class=st_cls>{st_label}</span>
+                                                <span style="font-size:11px;color:var(--accent)">{badge}</span>
+                                            </div>
                                         </div>
                                     }
                                 }).collect_view().into_any()

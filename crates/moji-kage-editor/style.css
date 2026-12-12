@@ -292,6 +292,36 @@ button:disabled {
   background: #172554;
 }
 
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.status-pill {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.status-pill.approved {
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.status-pill.review {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
 .stroke-list {
   display: flex;
   flex-direction: column;
