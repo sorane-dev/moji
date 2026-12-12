@@ -257,3 +257,75 @@ fn classify_glyphwiki_name_distinguishes_radicals_bmp_and_ext_f() {
     );
 }
 
+#[test]
+fn unwrap_and_component_preserving_surgery_retains_matching_radicals() {
+    let mut dump = mini_gw_dump().to_string();
+    dump.push_str(" u674f-alias                                                             | u674f   | 99:0:0:0:0:200:200:u674f-var\n");
+    let ds = parse_glyphwiki_reader(dump.as_bytes()).unwrap();
+    let index = GlyphIndex::build_from_dataset(&ds, None, true);
+
+    let alias_g = parse_kage("99:0:0:0:0:200:200:u674f-alias").unwrap();
+    let unwrapped = moji_kage_ai::strategies::unwrap_component_aliases(&alias_g, &ds.store);
+    assert_eq!(unwrapped.component_count(), 2);
+
+    // Target shares u6728-01 left radical but replaces right u53e3-02 with horizontal+vertical strokes
+    let target_g =
+        parse_kage("99:0:0:0:0:200:200:u6728-01$1:0:0:104:42:184:42$1:0:0:144:42:144:162").unwrap();
+    let mask = rasterize_glyph(&target_g, &ds.store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("test-partsurg", mask, ScriptHint::Kanji, 0.25, 2, false);
+
+    let deriver = HybridKageDeriver::new(&index, &ds.store, moji_kage::FontStyle::Mincho);
+    let res = deriver.derive(&target, 5);
+    assert!(
+        res.best.quality.component_count >= 1,
+        "expected preserved 99: component in best candidate, got strat={:?} ref={:?} kage={}",
+        res.best.strategy,
+        res.best.source_reference,
+        res.best.kage
+    );
+    assert!(
+        res.best.quality.iou > 0.75,
+        "expected high IoU > 0.75, got {}",
+        res.best.quality.iou
+    );
+}
+
+#[test]
+fn effective_script_hint_detects_cursive_pua() {
+    let store = MemoryComponentStore::new();
+    let kana_like = parse_kage("6:7:8:40:40:150:40:50:150:155:155").unwrap();
+    let mask = rasterize_glyph(&kana_like, &store, StyleParams::mincho(), 128);
+    let pua_target = build_target_glyph("GJ-pua-cursive", mask.clone(), ScriptHint::Kanji, 0.94, 4, false);
+    assert_eq!(moji_kage_ai::effective_script_hint(&pua_target), ScriptHint::Kana);
+
+    let dense_kanji = build_target_glyph("kanji-dense", mask, ScriptHint::Kanji, 0.55, 8, false);
+    assert_eq!(moji_kage_ai::effective_script_hint(&dense_kanji), ScriptHint::Kanji);
+}
+
+#[test]
+fn quantize_unit_emb_and_embed_batch_are_consistent() {
+    let store = MemoryComponentStore::new();
+    let g1 = parse_kage("1:0:0:20:100:180:100").unwrap();
+    let g2 = parse_kage("1:0:0:100:20:100:180").unwrap();
+    let m1 = rasterize_glyph(&g1, &store, StyleParams::mincho(), 128);
+    let m2 = rasterize_glyph(&g2, &store, StyleParams::mincho(), 128);
+    let t1 = build_target_glyph("g1", m1, ScriptHint::Kanji, 0.0, 1, false);
+    let t2 = build_target_glyph("g2", m2, ScriptHint::Kanji, 0.0, 1, false);
+
+    let dev = Device::flex();
+    dev.seed(11);
+    let enc = GlyphEncoderNet::new(&dev);
+    let embs = enc.embed_batch(moji_kage_ai::neural::batch_features_to_tensor(
+        &[&t1.features_64, &t2.features_64],
+        &dev,
+    ));
+    assert_eq!(embs.len(), 2);
+    assert_eq!(embs[0].len(), 128);
+    let norm0: f32 = embs[0].iter().map(|v| v * v).sum::<f32>().sqrt();
+    assert!((norm0 - 1.0).abs() < 1e-3, "norm={norm0}");
+    let q0 = moji_kage_ai::quantize_unit_emb(&embs[0]);
+    assert_eq!(q0.len(), 128);
+    let approx_dot: f32 = embs[0].iter().zip(&q0).map(|(&a, &b)| a * (b as f32 / 127.0)).sum();
+    assert!(approx_dot > 0.99, "quantized dot={approx_dot}");
+}
+

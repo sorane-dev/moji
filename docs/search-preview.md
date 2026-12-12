@@ -21,7 +21,7 @@ python3 -B scripts/preview_register.py export "$moji_release/register.sqlite" "$
 )
 ```
 
-GitHub の `production` 環境に `CLOUDFLARE_SEARCH_API_TOKEN` があれば、デプロイワークフローが検索 Worker を先に更新します。このトークンには `moji-search` の Editor 権限を割り当てます。サイト Worker のデプロイには `CLOUDFLARE_API_TOKEN` を使います。検索用トークンの設定前は、検索コードを更新する際に公開対象のコミットから `cd preview` し、`wrangler deploy --config wrangler.production.jsonc --tag "$(git rev-parse HEAD)"` を実行してからサイトをデプロイします。 [Cloudflare Workers の権限](https://developers.cloudflare.com/workers/authorization/workers/)
+GitHub の `production` 環境にある `CLOUDFLARE_API_TOKEN` に、`moji-search` と `moji` の両方の Editor 権限を割り当てます。デプロイワークフローは同じトークンで検索 Worker、サイト Worker の順に更新し、検索画面と手書き入力欄の公開を確認します。 [Cloudflare Workers の権限](https://developers.cloudflare.com/workers/authorization/workers/)
 
 公開データの取込と版の切替は Worker コードのデプロイと別に実施します。検索 API とサイトマップの照合には、`python3 -B scripts/check_search_preview.py "$moji_release/register.sqlite" --url https://moji.sorane.dev --sitemap` を使います。 [D1 の SQL インポート](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
 

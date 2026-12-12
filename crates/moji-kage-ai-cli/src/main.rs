@@ -19,13 +19,14 @@ use moji_kage::{
 };
 use moji_kage_ai::neural::dataset::apply_elastic_kuzushiji_warp;
 use moji_kage_ai::neural::{
-    features_to_tensor, load_module_bpk, resolve_burn_device, train_encoder, train_stroke_net,
-    GlyphEncoderNet, KageStrokeNet, TrainConfig,
+    batch_features_to_tensor, load_module_bpk, resolve_burn_device, train_encoder,
+    train_stroke_net, GlyphEncoderNet, KageStrokeNet, TrainConfig,
 };
 use moji_kage_ai::{
-    classify_glyphwiki_name, DerivationResult, GlyphCategory, GlyphIndex, HybridKageDeriver,
-    TriageStatus,
+    classify_glyphwiki_name, quantize_unit_emb, DerivationResult, GlyphCategory, GlyphIndex,
+    HybridKageDeriver, TriageStatus,
 };
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::server::{build_router, load_drafts_jsonl, persist_drafts_jsonl, SavedDraftRecord, ServerState};
@@ -196,6 +197,10 @@ enum Commands {
         #[arg(long, default_value_t = 200)]
         size: u32,
         #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        index: Option<PathBuf>,
+        #[arg(long)]
         out: PathBuf,
     },
     /// Serve Web KAGE Editor static bundle and Axum derivation/review API
@@ -307,15 +312,32 @@ async fn run() -> Result<(), String> {
             let mut index = GlyphIndex::build_from_dataset(&gw, max_entries, all);
 
             if let Some(enc) = load_optional_encoder(encoder_model.as_ref())? {
-                eprintln!("Computing Burn GlyphEncoderNet 128-d embeddings...");
+                eprintln!(
+                    "Computing Burn GlyphEncoderNet 128-d quantized embeddings across {} entries...",
+                    index.entries.len()
+                );
                 let dev = resolve_burn_device("flex");
                 let params = StyleParams::mincho();
-                for entry in &mut index.entries {
-                    let (parsed, _) = parse_kage_lossy(&entry.kage);
-                    let mask = rasterize_glyph(&parsed, &gw.store, params, 64);
-                    let feat = moji_glyph_io::extract_features_from_ink(&mask, 64);
-                    let emb = enc.embed_to_vec(features_to_tensor(&feat, &dev));
-                    entry.neural_emb = Some(emb);
+                let total = index.entries.len();
+                for (chunk_idx, chunk) in index.entries.chunks_mut(64).enumerate() {
+                    let feats: Vec<moji_glyph_io::GlyphFeatures> = chunk
+                        .par_iter()
+                        .map(|entry| {
+                            let (parsed, _) = parse_kage_lossy(&entry.kage);
+                            let mask = rasterize_glyph(&parsed, &gw.store, params, 64);
+                            moji_glyph_io::extract_features_from_ink(&mask, 64)
+                        })
+                        .collect();
+                    let refs: Vec<&moji_glyph_io::GlyphFeatures> = feats.iter().collect();
+                    let embs = enc.embed_batch(batch_features_to_tensor(&refs, &dev));
+                    for (entry, emb) in chunk.iter_mut().zip(embs.into_iter()) {
+                        entry.neural_emb = None;
+                        entry.neural_emb_i8 = Some(quantize_unit_emb(&emb));
+                    }
+                    let done = ((chunk_idx + 1) * 64).min(total);
+                    if done % 5120 < 64 || done == total {
+                        eprintln!("  embedded {done}/{total}");
+                    }
                 }
             }
 
@@ -821,14 +843,26 @@ async fn run() -> Result<(), String> {
             kage,
             style,
             size,
+            dump,
+            index,
             out,
         } => {
             let (glyph, diags) = parse_kage_lossy(&kage);
             if !diags.is_empty() {
                 eprintln!("warnings: {diags:?}");
             }
-            let store = MemoryComponentStore::new();
-            let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style.into()));
+            let rendered = if let Some(dump_path) = dump {
+                let gw = load_glyphwiki_dump(&dump_path).map_err(|e| e.to_string())?;
+                render_glyph(&glyph, &gw.store, StyleParams::for_style(style.into()))
+            } else if let Some(idx_path) = index {
+                let gidx = GlyphIndex::load_from_file(&idx_path).map_err(|e| e.to_string())?;
+                let mut store = MemoryComponentStore::new();
+                gidx.populate_component_store(&mut store);
+                render_glyph(&glyph, &store, StyleParams::for_style(style.into()))
+            } else {
+                let store = MemoryComponentStore::new();
+                render_glyph(&glyph, &store, StyleParams::for_style(style.into()))
+            };
             let svg = to_svg(&rendered, size);
             std::fs::write(&out, svg).map_err(|e| e.to_string())?;
             println!("Wrote {}", out.display());

@@ -19,6 +19,45 @@ pub struct StrokeTrainingSample {
     pub strokes: Vec<KageStroke>,
 }
 
+pub fn shuffle_deterministic<T>(items: &mut [T], seed: u64) {
+    if items.len() <= 1 {
+        return;
+    }
+    let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
+    if x == 0 {
+        x = 0x517c_c1b7_2722_0a95;
+    }
+    for i in (1..items.len()).rev() {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        let j = (x as usize) % (i + 1);
+        items.swap(i, j);
+    }
+}
+
+pub fn sample_strided<T>(items: Vec<T>, limit: usize) -> Vec<T> {
+    if limit == 0 || items.is_empty() {
+        return Vec::new();
+    }
+    if items.len() <= limit {
+        return items;
+    }
+    let n = items.len();
+    let mut picked = Vec::with_capacity(limit);
+    let mut keep = vec![false; n];
+    for k in 0..limit {
+        let idx = (k * n) / limit;
+        keep[idx] = true;
+    }
+    for (item, flag) in items.into_iter().zip(keep) {
+        if flag {
+            picked.push(item);
+        }
+    }
+    picked
+}
+
 pub fn build_multi_script_samples(
     gw: &GlyphWikiDataset,
     max_samples: usize,
@@ -50,11 +89,11 @@ pub fn build_multi_script_samples(
         }
     }
 
-    // Balance Kana/Hentaigana (~25% if available) and Kanji/Components (~75%)
+    // Balance Kana/Hentaigana (~25% if available) and Kanji/Components (~75%) via strided sampling
     let kana_cap = (max_samples / 4).min(kana_names.len());
-    selected_names.extend(kana_names.into_iter().take(kana_cap));
+    selected_names.extend(sample_strided(kana_names, kana_cap));
     let rem = max_samples.saturating_sub(selected_names.len());
-    selected_names.extend(kanji_names.into_iter().take(rem));
+    selected_names.extend(sample_strided(kanji_names, rem));
 
     let mut samples = Vec::new();
     for (idx, name) in selected_names.into_iter().enumerate() {

@@ -5,9 +5,10 @@ use burn::prelude::*;
 use moji_glyph_io::{is_non_empty_kage, GlyphWikiDataset};
 use serde::{Deserialize, Serialize};
 
-use crate::index::classify_glyphwiki_name;
+use crate::index::{classify_glyphwiki_name, GlyphCategory};
 use crate::neural::dataset::{
-    build_multi_script_samples, collate_stroke_batch, make_contrastive_views, StrokeTrainingSample,
+    build_multi_script_samples, collate_stroke_batch, make_contrastive_views, sample_strided,
+    shuffle_deterministic, StrokeTrainingSample,
 };
 use crate::neural::encoder::{nt_xent_loss, GlyphEncoderNet};
 use crate::neural::stroke_net::KageStrokeNet;
@@ -45,6 +46,11 @@ pub struct TrainMetrics {
     pub checkpoint_path: String,
 }
 
+fn cosine_lr(base_lr: f64, epoch: usize, epochs: usize) -> f64 {
+    let frac = epoch as f64 / epochs.max(1) as f64;
+    base_lr * (0.1 + 0.9 * 0.5 * (1.0 + (std::f64::consts::PI * frac).cos()))
+}
+
 pub fn train_encoder(
     gw: &GlyphWikiDataset,
     cfg: &TrainConfig,
@@ -54,7 +60,11 @@ pub fn train_encoder(
     device.seed(cfg.seed);
     let autodiff_device = device.clone().autodiff();
 
-    let mut names: Vec<String> = Vec::new();
+    let mut bmp_kanji = Vec::new();
+    let mut components = Vec::new();
+    let mut kana_hentaigana = Vec::new();
+    let mut gj_existing = Vec::new();
+
     for name in &gw.names {
         let Some(kage) = gw.lookup(name) else {
             continue;
@@ -62,15 +72,27 @@ pub fn train_encoder(
         if !is_non_empty_kage(kage) {
             continue;
         }
-        if let Some((_, prio)) = classify_glyphwiki_name(name) {
-            if prio <= 2 {
-                names.push(name.clone());
-                if names.len() >= cfg.max_samples {
-                    break;
-                }
+        if let Some((cat, prio)) = classify_glyphwiki_name(name) {
+            match cat {
+                GlyphCategory::Component(_) => components.push(name.clone()),
+                GlyphCategory::Kana | GlyphCategory::Hentaigana => kana_hentaigana.push(name.clone()),
+                GlyphCategory::GjExisting => gj_existing.push(name.clone()),
+                GlyphCategory::WholeKanji if prio <= 2 => bmp_kanji.push(name.clone()),
+                _ => {}
             }
         }
     }
+
+    let k_cap = (cfg.max_samples * 55) / 100;
+    let c_cap = (cfg.max_samples * 20) / 100;
+    let h_cap = (cfg.max_samples * 15) / 100;
+    let g_cap = cfg.max_samples.saturating_sub(k_cap + c_cap + h_cap);
+    let mut names = Vec::with_capacity(cfg.max_samples);
+    names.extend(sample_strided(bmp_kanji, k_cap));
+    names.extend(sample_strided(components, c_cap));
+    names.extend(sample_strided(kana_hentaigana, h_cap));
+    names.extend(sample_strided(gj_existing, g_cap));
+
     if names.len() < 4 {
         return Err("insufficient GlyphWiki entries to train encoder".into());
     }
@@ -80,6 +102,8 @@ pub fn train_encoder(
     let mut epoch_losses = Vec::with_capacity(cfg.epochs);
 
     for epoch in 0..cfg.epochs {
+        let lr = cosine_lr(cfg.learning_rate, epoch, cfg.epochs);
+        shuffle_deterministic(&mut names, cfg.seed.wrapping_add(epoch as u64 + 1));
         let mut total_loss = 0.0f32;
         let mut steps = 0usize;
         for (bi, chunk) in names.chunks(cfg.batch_size.max(2)).enumerate() {
@@ -98,17 +122,18 @@ pub fn train_encoder(
             let loss_val = loss.clone().into_scalar::<f32>();
             let grads = loss.backward();
             let grads = GradientsParams::from_grads(grads, &model);
-            model = optim.step(cfg.learning_rate, model, grads);
+            model = optim.step(lr, model, grads);
             total_loss += loss_val;
             steps += 1;
         }
         let avg = total_loss / steps.max(1) as f32;
         epoch_losses.push(avg);
         eprintln!(
-            "[Burn Encoder] epoch {}/{} loss={:.4}",
+            "[Burn Encoder] epoch {}/{} loss={:.4} lr={:.5}",
             epoch + 1,
             cfg.epochs,
-            avg
+            avg,
+            lr
         );
     }
 
@@ -140,28 +165,32 @@ pub fn train_stroke_net(
     let mut model = KageStrokeNet::new(&autodiff_device);
     let mut optim = AdamWConfig::new().with_weight_decay(1e-4).init();
     let mut epoch_losses = Vec::with_capacity(cfg.epochs);
+    let mut indices: Vec<usize> = (0..samples.len()).collect();
 
     for epoch in 0..cfg.epochs {
+        let lr = cosine_lr(cfg.learning_rate, epoch, cfg.epochs);
+        shuffle_deterministic(&mut indices, cfg.seed.wrapping_add(epoch as u64 + 101));
         let mut total_loss = 0.0f32;
         let mut steps = 0usize;
-        let refs: Vec<&StrokeTrainingSample> = samples.iter().collect();
-        for chunk in refs.chunks(cfg.batch_size.max(1)) {
-            let batch = collate_stroke_batch(chunk, &autodiff_device);
+        for idx_chunk in indices.chunks(cfg.batch_size.max(1)) {
+            let chunk: Vec<&StrokeTrainingSample> = idx_chunk.iter().map(|&i| &samples[i]).collect();
+            let batch = collate_stroke_batch(&chunk, &autodiff_device);
             let loss = model.forward_loss(batch);
             let loss_val = loss.clone().into_scalar::<f32>();
             let grads = loss.backward();
             let grads = GradientsParams::from_grads(grads, &model);
-            model = optim.step(cfg.learning_rate, model, grads);
+            model = optim.step(lr, model, grads);
             total_loss += loss_val;
             steps += 1;
         }
         let avg = total_loss / steps.max(1) as f32;
         epoch_losses.push(avg);
         eprintln!(
-            "[Burn KageStrokeNet] epoch {}/{} loss={:.4}",
+            "[Burn KageStrokeNet] epoch {}/{} loss={:.4} lr={:.5}",
             epoch + 1,
             cfg.epochs,
-            avg
+            avg,
+            lr
         );
     }
 

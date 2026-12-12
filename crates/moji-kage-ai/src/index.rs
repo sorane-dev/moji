@@ -28,7 +28,16 @@ pub struct IndexEntry {
     pub stroke_count: u16,
     pub ink_ratio: f32,
     pub descriptor_64: Vec<i8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub neural_emb: Option<Vec<f32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neural_emb_i8: Option<Vec<i8>>,
+}
+
+pub fn quantize_unit_emb(emb: &[f32]) -> Vec<i8> {
+    emb.iter()
+        .map(|&v| (v * 127.0).round().clamp(-127.0, 127.0) as i8)
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -248,6 +257,7 @@ impl GlyphIndex {
                     ink_ratio: feat.ink_ratio,
                     descriptor_64,
                     neural_emb: None,
+                    neural_emb_i8: None,
                 })
             })
             .collect();
@@ -283,12 +293,31 @@ impl GlyphIndex {
                     dot += a * (b as f32);
                 }
                 let cos64 = dot / (127.0 * 127.0);
-                let sim = match (query_neural, &e.neural_emb) {
-                    (Some(qn), Some(en)) if qn.len() == en.len() => {
-                        let ndot: f32 = qn.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
-                        0.45 * cos64 + 0.55 * ndot
+                let sim = match query_neural {
+                    Some(qn) => {
+                        if let Some(qi8) = &e.neural_emb_i8 {
+                            if qi8.len() == qn.len() {
+                                let ndot: f32 = qn
+                                    .iter()
+                                    .zip(qi8.iter())
+                                    .map(|(&x, &y)| x * (y as f32 / 127.0))
+                                    .sum();
+                                0.72 * cos64 + 0.28 * ndot
+                            } else {
+                                cos64
+                            }
+                        } else if let Some(en) = &e.neural_emb {
+                            if en.len() == qn.len() {
+                                let ndot: f32 = qn.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
+                                0.72 * cos64 + 0.28 * ndot
+                            } else {
+                                cos64
+                            }
+                        } else {
+                            cos64
+                        }
                     }
-                    _ => cos64,
+                    None => cos64,
                 };
                 // Slight positional priority bonus when searching components
                 let bonus = if components_only && matches!(e.category, GlyphCategory::Component(_)) {
