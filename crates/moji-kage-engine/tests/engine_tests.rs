@@ -346,4 +346,127 @@ fn dense_stroke_global_thinning_saturates_smoothly() {
     );
 }
 
+#[test]
+fn gothic_renders_kanji_and_kana_cleanly_with_density_and_contrast() {
+    use kurbo::{BezPath, Shape};
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, StyleParams, render_doc_glyph, render_gothic_glyph,
+        render_gothic_kage,
+    };
+    use moji_kage_format::doc::parse_kage_doc;
+
+    let store = sample_store();
+    let opts = GothicRenderOptions::default();
+
+    // 1. Classic Kanji (straight, corner, bend, sweep, hook, otsu, component) render cleanly
+    for name in [
+        "u4e00-j", "u53e3-j", "u65e5-j", "u6728-j", "u6c34-j", "u5fc3-j", "u4e59-j", "u529b-j",
+        "u8fb6-j", "u56fd-j",
+    ] {
+        let path = render_gothic_glyph(&store, name, &opts).unwrap();
+        let stats = inspect_outline(&path);
+        assert_eq!(stats.non_finite_coords, 0, "non-finite in {name}");
+        assert!(stats.contour_count > 0, "no contours in {name}");
+
+        let doc = parse_kage_doc(moji_kage_format::GlyphStore::get(&store, name).unwrap()).unwrap();
+        let styled = render_doc_glyph(&doc, &store, StyleParams::gothic());
+        let mut combined = BezPath::new();
+        for s in &styled.strokes {
+            for el in s.outline.elements() {
+                combined.push(*el);
+            }
+        }
+        assert_eq!(
+            to_svg_path(&path),
+            to_svg_path(&combined),
+            "render_doc_glyph(Gothic) diverged from render_gothic_glyph for {name}"
+        );
+    }
+
+    // 2. Overlap removal produces clean non-empty outline
+    let mouth = render_gothic_glyph(
+        &store,
+        "u53e3-j",
+        &GothicRenderOptions {
+            remove_overlaps: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mouth_stats = inspect_outline(&mouth);
+    assert_eq!(mouth_stats.non_finite_coords, 0);
+    assert!(mouth_stats.hole_contours >= 1);
+
+    // 3. Optical contrast: vertical stroke thicker than equal-length horizontal stroke
+    let h = render_gothic_kage(&store, "1:0:0:20:100:180:100", &opts).unwrap();
+    let v = render_gothic_kage(&store, "1:0:0:100:20:100:180", &opts).unwrap();
+    assert!(
+        v.area().abs() > h.area().abs(),
+        "expected vertical stem wider than horizontal bar in Gothic: v={}, h={}",
+        v.area().abs(),
+        h.area().abs()
+    );
+
+    // 4. Chained Kana DotStop and dense >= 25 stroke kanji render cleanly without collapsing
+    let kana = render_gothic_kage(
+        &store,
+        "2:7:8:40:40:45:90:80:115$2:32:8:80:115:130:105:165:70",
+        &opts,
+    )
+    .unwrap();
+    assert!(inspect_outline(&kana).contour_count > 0);
+
+    let mut dense_parts = Vec::new();
+    for i in 0..16 {
+        let y = 20 + i * 10;
+        dense_parts.push(format!("1:0:0:25:{y}:175:{y}"));
+    }
+    for i in 0..10 {
+        let x = 30 + i * 15;
+        dense_parts.push(format!("1:0:0:{x}:18:{x}:182"));
+    }
+    let dense = render_gothic_kage(&store, &dense_parts.join("$"), &opts).unwrap();
+    let mut no_thin = opts.clone();
+    no_thin.params = GothicParams {
+        density_strength: 0.0,
+        ..GothicParams::default()
+    };
+    let dense_unthinned = render_gothic_kage(&store, &dense_parts.join("$"), &no_thin).unwrap();
+    assert!(
+        dense.area().abs() < dense_unthinned.area().abs(),
+        "expected dense Gothic kanji to thin under density saturation"
+    );
+}
+
+#[cfg(feature = "raster")]
+#[test]
+fn stroke_raster_cache_supports_gothic_mode() {
+    use moji_kage_engine::StyleParams;
+    use moji_kage_engine::raster::{StrokeRasterCache, iou_masks, rasterize_doc_glyph};
+    use moji_kage_format::doc::{KageEntry, parse_kage_doc};
+
+    let store = sample_store();
+    let glyph = parse_kage_doc(
+        "1:0:0:30:90:170:90$1:0:0:100:25:100:175$6:7:8:40:120:90:160:150:110:170:150",
+    )
+    .unwrap();
+    let params = StyleParams::gothic();
+    let full = rasterize_doc_glyph(&glyph, &store, params, 64);
+    let mut cache = StrokeRasterCache::build(&glyph, &store, params, 64);
+    assert!(iou_masks(&full, &cache.composite(), 0.4) > 0.999);
+
+    let mut cand = glyph.entries[0].clone();
+    if let KageEntry::Stroke(ref mut s) = cand {
+        s.points[0].y = 55.0;
+        s.points[1].y = 55.0;
+    }
+    let mut modified = glyph.clone();
+    modified.entries[0] = cand.clone();
+    let full2 = rasterize_doc_glyph(&modified, &store, params, 64);
+    let cand_mask = cache.rasterize_candidate_entry(0, &cand, &store);
+    assert!(iou_masks(&full2, &cache.composite_with_candidate(0, &cand_mask), 0.4) > 0.985);
+    cache.update_entry(0, &modified, &store);
+    assert!(iou_masks(&full2, &cache.composite(), 0.4) > 0.999);
+}
+
 

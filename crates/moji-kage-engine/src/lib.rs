@@ -5,6 +5,7 @@
 
 pub mod analyze;
 pub mod boolean;
+pub mod gothic;
 pub mod mincho;
 pub mod params;
 #[cfg(feature = "raster")]
@@ -14,13 +15,17 @@ pub mod style;
 pub mod styled;
 pub mod svg;
 
-pub use analyze::{AnalyzedStroke, analyze_strokes};
+pub use analyze::{AnalyzedStroke, DensityConfig, analyze_strokes, analyze_strokes_with_density};
 pub use boolean::{OutlineStats, inspect_outline, remove_overlaps};
+pub use gothic::{
+    GothicRenderOptions, render_gothic_glyph, render_gothic_kage, render_gothic_strokes,
+    render_gothic_strokes_for_source_entry, render_gothic_strokes_per_stroke,
+};
 pub use mincho::{
     RenderOptions, render_glyph, render_kage, render_strokes, render_strokes_for_source_entry,
     render_strokes_per_stroke,
 };
-pub use params::{MinchoParams, ParamSpec};
+pub use params::{GothicParamSpec, GothicParams, MinchoParams, ParamSpec};
 #[cfg(feature = "raster")]
 pub use raster::{
     StrokeRasterCache, iou_masks, rasterize_doc_glyph, rasterize_path_f32, rasterize_path_u8,

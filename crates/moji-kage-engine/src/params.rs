@@ -203,3 +203,182 @@ impl MinchoParams {
         ]
     }
 }
+
+/// Global typographic parameters for the clean-room Kaku-Gothic synthesizer.
+///
+/// All linear dimensions are expressed in the 200x200 KAGE coordinate system
+/// unless noted otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GothicParams {
+    // --- EM Framing (around center (100, 100)) ---
+    pub scale_x: f64,
+    pub scale_y: f64,
+    pub offset_x: f64,
+    pub offset_y: f64,
+
+    // --- Core Stroke Half-Widths ---
+    pub horiz_half_w: f64,
+    pub vert_half_w: f64,
+    pub curve_half_w: f64,
+    pub diag_contrast: f64,
+    pub modifier_thin_scale: f64,
+
+    // --- Terminals & Enclosure Corners ---
+    pub open_end_ext: f64,
+    pub connect_overlap: f64,
+    pub corner_overhang: f64,
+    pub box_bottom_overhang: f64,
+
+    // --- Hooks (はね) ---
+    pub hook_left_dx: f64,
+    pub hook_left_dy: f64,
+    pub hook_left_w: f64,
+    pub hook_up_dx: f64,
+    pub hook_up_dy: f64,
+    pub hook_up_w: f64,
+
+    // --- Sweeps (左払い / 右払い) ---
+    pub sweep_taper_start: f64,
+    pub sweep_tip_w: f64,
+    pub sweep_taper_exp: f64,
+    pub right_sweep_start_w: f64,
+    pub right_sweep_end_w: f64,
+
+    // --- Dots (点) & Kana ---
+    pub dot_start_w: f64,
+    pub dot_end_w: f64,
+    pub kana_curve_ratio: f64,
+
+    // --- Bends (折れ / 乙) ---
+    pub bend_radius: f64,
+    pub otsu_radius: f64,
+
+    // --- Optical Density Compensation ---
+    pub density_strength: f64,
+    pub density_min_scale: f64,
+    pub density_global_thresh: f64,
+}
+
+impl Default for GothicParams {
+    fn default() -> Self {
+        Self {
+            scale_x: 1.0483600000000002,
+            scale_y: 1.043514,
+            offset_x: 1.0,
+            offset_y: -0.675,
+
+            horiz_half_w: 5.636479495557051,
+            vert_half_w: 6.904340776561758,
+            curve_half_w: 6.5774911020253715,
+            diag_contrast: 0.1,
+            modifier_thin_scale: 0.82,
+
+            open_end_ext: 0.40032000000000006,
+            connect_overlap: 0.8225374999999999,
+            corner_overhang: 0.55,
+            box_bottom_overhang: 10.459999999999999,
+
+            hook_left_dx: 19.0,
+            hook_left_dy: 2.5,
+            hook_left_w: 0.92,
+            hook_up_dx: 0.40000000000000013,
+            hook_up_dy: 16.525,
+            hook_up_w: 0.8,
+
+            sweep_taper_start: 0.57994,
+            sweep_tip_w: 0.3885199999999998,
+            sweep_taper_exp: 2.945075,
+            right_sweep_start_w: 1.05,
+            right_sweep_end_w: 1.2052300000000002,
+
+            dot_start_w: 0.99763,
+            dot_end_w: 1.02,
+            kana_curve_ratio: 1.1,
+
+            bend_radius: 15.0,
+            otsu_radius: 22.0,
+
+            density_strength: 0.7610800000000004,
+            density_min_scale: 0.54,
+            density_global_thresh: 12.732999999999999,
+        }
+    }
+}
+
+/// Metadata + accessor for bounded optimization over a single global `GothicParams` parameter.
+#[derive(Debug, Clone, Copy)]
+pub struct GothicParamSpec {
+    pub name: &'static str,
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+    pub get: fn(&GothicParams) -> f64,
+    pub set: fn(&mut GothicParams, f64),
+}
+
+macro_rules! gpspec {
+    ($field:ident, $min:expr, $max:expr, $step:expr) => {
+        GothicParamSpec {
+            name: stringify!($field),
+            min: $min,
+            max: $max,
+            step: $step,
+            get: |p| p.$field,
+            set: |p, v| p.$field = v.clamp($min, $max),
+        }
+    };
+}
+
+impl GothicParams {
+    /// Bounded parameter specifications exposed to the automated Gothic tuning loop.
+    pub fn tunable_specs() -> &'static [GothicParamSpec] {
+        &[
+            gpspec!(vert_half_w, 3.5, 9.0, 0.20),
+            gpspec!(horiz_half_w, 3.0, 8.0, 0.20),
+            gpspec!(curve_half_w, 3.5, 9.0, 0.20),
+            gpspec!(diag_contrast, 0.10, 1.00, 0.08),
+            gpspec!(density_strength, 0.20, 1.35, 0.08),
+            gpspec!(density_min_scale, 0.48, 0.78, 0.04),
+            gpspec!(density_global_thresh, 7.0, 15.0, 1.2),
+            gpspec!(kana_curve_ratio, 0.75, 1.10, 0.04),
+            gpspec!(open_end_ext, 0.0, 0.65, 0.08),
+            gpspec!(connect_overlap, 0.0, 0.85, 0.10),
+            gpspec!(corner_overhang, 0.0, 1.60, 0.15),
+            gpspec!(box_bottom_overhang, 4.0, 10.5, 0.8),
+            gpspec!(hook_left_dx, 11.0, 19.0, 1.2),
+            gpspec!(hook_left_dy, 2.5, 8.0, 0.8),
+            gpspec!(hook_left_w, 0.68, 0.92, 0.05),
+            gpspec!(hook_up_dx, -5.0, 0.5, 0.8),
+            gpspec!(hook_up_dy, 12.0, 24.0, 1.5),
+            gpspec!(hook_up_w, 0.68, 0.92, 0.05),
+            gpspec!(sweep_taper_start, 0.05, 0.65, 0.08),
+            gpspec!(sweep_tip_w, 0.15, 0.85, 0.08),
+            gpspec!(sweep_taper_exp, 0.80, 3.00, 0.20),
+            gpspec!(right_sweep_start_w, 0.35, 1.05, 0.08),
+            gpspec!(right_sweep_end_w, 0.75, 1.40, 0.08),
+            gpspec!(dot_start_w, 0.35, 1.05, 0.08),
+            gpspec!(dot_end_w, 0.75, 1.40, 0.08),
+            gpspec!(bend_radius, 3.0, 20.0, 1.5),
+            gpspec!(otsu_radius, 10.0, 36.0, 2.0),
+            gpspec!(modifier_thin_scale, 0.65, 1.00, 0.05),
+            gpspec!(scale_x, 0.90, 1.12, 0.008),
+            gpspec!(scale_y, 0.90, 1.12, 0.008),
+            gpspec!(offset_x, -8.0, 8.0, 0.5),
+            gpspec!(offset_y, -8.0, 8.0, 0.5),
+        ]
+    }
+
+    /// Focused subset of core density and stroke-weight parameters for Gothic rebalancing.
+    pub fn tunable_weight_density_specs() -> &'static [GothicParamSpec] {
+        &[
+            gpspec!(density_strength, 0.20, 1.35, 0.05),
+            gpspec!(density_min_scale, 0.48, 0.78, 0.04),
+            gpspec!(density_global_thresh, 7.0, 15.0, 1.0),
+            gpspec!(vert_half_w, 3.5, 9.0, 0.12),
+            gpspec!(horiz_half_w, 3.0, 8.0, 0.12),
+            gpspec!(curve_half_w, 3.5, 9.0, 0.12),
+            gpspec!(kana_curve_ratio, 0.75, 1.10, 0.03),
+        ]
+    }
+}

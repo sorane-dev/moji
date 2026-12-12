@@ -5,8 +5,15 @@ mod serve;
 use std::fs;
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
-use moji_kage_engine::{MinchoParams, RenderOptions, render_glyph, to_svg_document};
+use clap::{Parser, Subcommand, ValueEnum};
+use moji_kage_engine::{
+    GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_glyph,
+    render_gothic_glyph, to_svg_document,
+};
+use moji_kage_eval::gothic::{
+    build_gothic_corpus, evaluate_gothic_corpus, run_gothic_audit, tune_gothic_params,
+    write_gothic_eval_outputs,
+};
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
 use moji_kage_eval::{
@@ -15,6 +22,12 @@ use moji_kage_eval::{
 };
 use moji_kage_font::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
 use moji_kage_format::{GlyphStore, load_dump_with_history};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum CliStyle {
+    Mincho,
+    Gothic,
+}
 
 #[derive(Parser)]
 #[command(name = "moji-kage", about = "Clean-room Rust KAGE Engine & evaluator CLI")]
@@ -35,6 +48,8 @@ enum Command {
         out: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
+        #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
+        style: CliStyle,
         #[arg(long, default_value_t = false)]
         remove_overlaps: bool,
         #[arg(long, default_value_t = 256)]
@@ -94,10 +109,12 @@ enum Command {
         acgjm: Option<PathBuf>,
         #[arg(long)]
         params: Option<PathBuf>,
+        #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
+        style: CliStyle,
         #[arg(long, default_value_t = 500)]
         limit: usize,
-        #[arg(long, default_value = "Moji KAGE Mincho")]
-        family: String,
+        #[arg(long)]
+        family: Option<String>,
         #[arg(long, default_value_t = false)]
         remove_overlaps: bool,
     },
@@ -111,6 +128,57 @@ enum Command {
         acgjm: Option<PathBuf>,
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        out_dir: PathBuf,
+        #[arg(long)]
+        params: Option<PathBuf>,
+    },
+    /// Evaluate Kaku-Gothic fit/gap against a reference Gothic font (e.g. Noto Sans CJK JP)
+    EvalGothic {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ref_font: PathBuf,
+        #[arg(long)]
+        out_dir: PathBuf,
+        #[arg(long)]
+        params: Option<PathBuf>,
+        #[arg(long, default_value_t = 300)]
+        tuning_count: usize,
+        #[arg(long, default_value_t = 300)]
+        holdout_count: usize,
+        #[arg(long, default_value_t = false)]
+        remove_overlaps: bool,
+    },
+    /// Optimize global GothicParams on the tuning split and verify on holdout
+    TuneGothic {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ref_font: PathBuf,
+        #[arg(long)]
+        out_dir: PathBuf,
+        #[arg(long)]
+        params: Option<PathBuf>,
+        #[arg(long, default_value_t = 4)]
+        rounds: usize,
+        #[arg(long, default_value = "full")]
+        scope: String,
+        #[arg(long, default_value_t = 300)]
+        tuning_count: usize,
+        #[arg(long, default_value_t = 300)]
+        holdout_count: usize,
+    },
+    /// Run a 2-tier Gothic audit: full reference fit/gap audit + optional MJ/GJ intrinsic check
+    AuditGothic {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ref_font: PathBuf,
+        #[arg(long)]
+        ipamj: Option<PathBuf>,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
         #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
@@ -186,6 +254,23 @@ fn load_params(path: Option<&PathBuf>) -> Result<MinchoParams, Box<dyn std::erro
     }
 }
 
+fn load_gothic_params(
+    path: Option<&PathBuf>,
+) -> Result<GothicParams, Box<dyn std::error::Error>> {
+    match path {
+        Some(p) => {
+            let txt = fs::read_to_string(p)?;
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt)
+                && let Some(inner) = v.get("params")
+            {
+                return Ok(serde_json::from_value(inner.clone())?);
+            }
+            Ok(serde_json::from_str(&txt)?)
+        }
+        None => Ok(GothicParams::default()),
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     match cli.command {
@@ -194,17 +279,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             glyph,
             out,
             params,
+            style,
             remove_overlaps,
             size,
         } => {
             let store = load_dump_with_history(&dump)?;
-            let p = load_params(params.as_ref())?;
-            let opts = RenderOptions {
-                params: p,
-                max_depth: 12,
-                remove_overlaps,
+            let path = match style {
+                CliStyle::Mincho => {
+                    let p = load_params(params.as_ref())?;
+                    let opts = RenderOptions {
+                        params: p,
+                        max_depth: 12,
+                        remove_overlaps,
+                    };
+                    render_glyph(&store, &glyph, &opts)?
+                }
+                CliStyle::Gothic => {
+                    let p = load_gothic_params(params.as_ref())?;
+                    let opts = GothicRenderOptions {
+                        params: p,
+                        max_depth: 12,
+                        remove_overlaps,
+                    };
+                    render_gothic_glyph(&store, &glyph, &opts)?
+                }
             };
-            let path = render_glyph(&store, &glyph, &opts)?;
             if out.extension().and_then(|e| e.to_str()) == Some("png") {
                 let mask = rasterize_kage_path(&path, size);
                 let rgba = grayscale_ink_to_rgba(&mask);
@@ -377,16 +476,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ipamj,
             acgjm,
             params,
+            style,
             limit,
             family,
             remove_overlaps,
         } => {
             let store = load_dump_with_history(&dump)?;
-            let p = load_params(params.as_ref())?;
-            let opts = RenderOptions {
-                params: p,
-                max_depth: 12,
-                remove_overlaps,
+            let mincho_opts = match style {
+                CliStyle::Mincho => Some(RenderOptions {
+                    params: load_params(params.as_ref())?,
+                    max_depth: 12,
+                    remove_overlaps,
+                }),
+                CliStyle::Gothic => None,
+            };
+            let gothic_opts = match style {
+                CliStyle::Gothic => Some(GothicRenderOptions {
+                    params: load_gothic_params(params.as_ref())?,
+                    max_depth: 12,
+                    remove_overlaps,
+                }),
+                CliStyle::Mincho => None,
+            };
+            let render_font_glyph = |gname: &str| -> Result<kurbo::BezPath, Box<dyn std::error::Error>> {
+                if let Some(ref opts) = mincho_opts {
+                    Ok(render_glyph(&store, gname, opts)?)
+                } else if let Some(ref opts) = gothic_opts {
+                    Ok(render_gothic_glyph(&store, gname, opts)?)
+                } else {
+                    unreachable!()
+                }
             };
 
             let mut entries: Vec<GlyphEntry> = Vec::new();
@@ -399,7 +518,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if gname.is_empty() || gname.starts_with('#') {
                         continue;
                     }
-                    let path = render_glyph(&store, gname, &opts)?;
+                    let path = render_font_glyph(gname)?;
                     entries.push(GlyphEntry {
                         name: gname.to_string(),
                         path,
@@ -539,7 +658,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
 
                 for (kn, (cps, post_nm)) in kage_to_entry {
-                    let path = render_glyph(&store, &kn, &opts)?;
+                    let path = render_font_glyph(&kn)?;
                     entries.push(GlyphEntry {
                         name: post_nm,
                         path,
@@ -550,8 +669,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
+            let family_name = family.unwrap_or_else(|| match style {
+                CliStyle::Mincho => "Moji KAGE Mincho".to_string(),
+                CliStyle::Gothic => "Moji KAGE Gothic".to_string(),
+            });
             let font_opts = FontBuildOptions {
-                family_name: family,
+                family_name,
                 has_overlaps: !remove_overlaps,
                 ..Default::default()
             };
@@ -673,6 +796,233 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cov.summary.data_defects_count,
                 cov.summary.data_defect_ids.join(", ")
             );
+        }
+        Command::EvalGothic {
+            dump,
+            ref_font,
+            out_dir,
+            params,
+            tuning_count,
+            holdout_count,
+            remove_overlaps,
+        } => {
+            let store = load_dump_with_history(&dump)?;
+            println!("Loaded {} glyphs from dump", store.len());
+            let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
+            let corpus = build_gothic_corpus(&store, &ref_f, tuning_count, holdout_count)?;
+            println!(
+                "Built Gothic corpus: {} entries (tuning={}, holdout={}, kana={}), {} IVS pairs",
+                corpus.entries.len(),
+                corpus.entries.iter().filter(|e| e.split == "tuning").count(),
+                corpus.entries.iter().filter(|e| e.split == "holdout").count(),
+                corpus.entries.iter().filter(|e| e.is_kana).count(),
+                corpus.ivs_pairs.len()
+            );
+            let p = load_gothic_params(params.as_ref())?;
+            let report = evaluate_gothic_corpus(&corpus, &p, remove_overlaps);
+            write_gothic_eval_outputs(
+                &out_dir,
+                &corpus,
+                &report,
+                &p,
+                remove_overlaps,
+                "moji-kage eval-gothic",
+            )?;
+
+            let mean_cy_dy = if report.items.is_empty() {
+                0.0
+            } else {
+                report.items.iter().map(|g| g.centroid_dy).sum::<f64>() / report.items.len() as f64
+            };
+            println!(
+                "OVERALL N={} | mean_iou={:.4} med_iou={:.4} p10={:.4} chamfer={:.2}px ssim={:.4} ink_diff={:+.4} cy_dy={:+.2} counter={:.3}",
+                report.overall.count,
+                report.overall.mean_iou,
+                report.overall.median_iou,
+                report.overall.p10_iou,
+                report.overall.mean_chamfer_px,
+                report.overall.mean_ssim,
+                report.overall.mean_ink_diff,
+                mean_cy_dy,
+                report.overall.mean_counter_preservation
+            );
+            println!(
+                "  Tuning N={} mean_iou={:.4} | Holdout N={} mean_iou={:.4} (Kanji N={} {:.4}, Kana N={} {:.4}) | IVS preserved={:.1}%",
+                report.tuning.count,
+                report.tuning.mean_iou,
+                report.holdout.count,
+                report.holdout.mean_iou,
+                report.kanji_holdout.count,
+                report.kanji_holdout.mean_iou,
+                report.kana_holdout.count,
+                report.kana_holdout.mean_iou,
+                report.ivs_preservation_rate * 100.0
+            );
+        }
+        Command::TuneGothic {
+            dump,
+            ref_font,
+            out_dir,
+            params,
+            rounds,
+            scope,
+            tuning_count,
+            holdout_count,
+        } => {
+            let tune_scope = match scope.as_str() {
+                "full" => TuneScope::Full,
+                "weight-density" => TuneScope::WeightDensity,
+                other => {
+                    return Err(format!(
+                        "invalid --scope '{other}' (expected 'full' or 'weight-density')"
+                    )
+                    .into());
+                }
+            };
+            let store = load_dump_with_history(&dump)?;
+            let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
+            let corpus = build_gothic_corpus(&store, &ref_f, tuning_count, holdout_count)?;
+            let init = load_gothic_params(params.as_ref())?;
+            let res = tune_gothic_params(
+                &corpus,
+                &init,
+                &TuneConfig {
+                    rounds,
+                    eval_size: 96,
+                    remove_overlaps: false,
+                    scope: tune_scope,
+                },
+                &dump,
+                &ref_font,
+            )?;
+
+            write_gothic_eval_outputs(
+                &out_dir,
+                &corpus,
+                &res.after,
+                &res.tuned_params,
+                false,
+                "moji-kage tune-gothic (after)",
+            )?;
+
+            let tuned_preset = serde_json::json!({
+                "schema_version": 1,
+                "style": "gothic",
+                "provenance": res.provenance,
+                "params": res.tuned_params,
+            });
+            fs::write(
+                out_dir.join("tuned-params.json"),
+                serde_json::to_string_pretty(&tuned_preset)?,
+            )?;
+
+            println!(
+                "Gothic tuning complete ({} rounds): obj {:.5} -> {:.5}",
+                rounds, res.provenance.objective_before, res.provenance.objective_after
+            );
+            println!(
+                "  Tuning:        IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
+                res.before.tuning.mean_iou,
+                res.after.tuning.mean_iou,
+                res.before.tuning.mean_chamfer_px,
+                res.after.tuning.mean_chamfer_px,
+                res.before.tuning.mean_ink_diff,
+                res.after.tuning.mean_ink_diff
+            );
+            println!(
+                "  Holdout:       IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
+                res.before.holdout.mean_iou,
+                res.after.holdout.mean_iou,
+                res.before.holdout.mean_chamfer_px,
+                res.after.holdout.mean_chamfer_px,
+                res.before.holdout.mean_ink_diff,
+                res.after.holdout.mean_ink_diff
+            );
+            println!(
+                "  Kana Holdout:  IoU {:.4} -> {:.4} | Kanji Holdout: IoU {:.4} -> {:.4}",
+                res.before.kana_holdout.mean_iou,
+                res.after.kana_holdout.mean_iou,
+                res.before.kanji_holdout.mean_iou,
+                res.after.kanji_holdout.mean_iou
+            );
+        }
+        Command::AuditGothic {
+            dump,
+            ref_font,
+            ipamj,
+            acgjm,
+            out_dir,
+            params,
+        } => {
+            let store = load_dump_with_history(&dump)?;
+            println!("Loaded {} glyphs from dump", store.len());
+            let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
+            let ipamj_ref = ipamj
+                .as_ref()
+                .map(|p| RefFont::load(p, "IPAmj"))
+                .transpose()?;
+            let acgjm_ref = acgjm
+                .as_ref()
+                .map(|p| RefFont::load(p, "acgjm"))
+                .transpose()?;
+            let p = load_gothic_params(params.as_ref())?;
+            let rep = run_gothic_audit(
+                &store,
+                &ref_f,
+                ipamj_ref.as_ref(),
+                acgjm_ref.as_ref(),
+                &p,
+                &out_dir,
+            )?;
+
+            println!(
+                "Gothic Audit Tier 1 (NotoSansCJKjp): reachable={}, matched={}, evaluated={}, ref_empty={}, kage_empty={}, missing_refs={}, unmatched={}",
+                rep.tier1_coverage.distinct_reachable_gids,
+                rep.tier1_coverage.matched_total,
+                rep.tier1_coverage.evaluated,
+                rep.tier1_coverage.ref_empty,
+                rep.tier1_coverage.kage_empty,
+                rep.tier1_coverage.with_missing_refs,
+                rep.tier1_coverage.unmatched
+            );
+            let print_s = |name: &str, s: &moji_kage_eval::metrics::AggregateSummary| {
+                println!(
+                    "  {:<18} N={:>6} MeanIoU={:.4} p50={:.4} p10={:.4} AlnIoU={:.4} Cham={:.2}px Ink={:+.4} Ctrs={:.3}",
+                    name,
+                    s.count,
+                    s.mean_iou,
+                    s.median_iou,
+                    s.p10_iou,
+                    s.mean_aligned_iou,
+                    s.mean_chamfer_px,
+                    s.mean_ink_diff,
+                    s.mean_counter_preservation
+                );
+            };
+            print_s("tier1_overall", &rep.tier1_overall);
+            print_s("tier1_fullwidth", &rep.tier1_fullwidth_all);
+            print_s("tier1_kanji", &rep.tier1_kanji);
+            print_s("tier1_kana", &rep.tier1_kana);
+            print_s("tier1_dense", &rep.tier1_high_density);
+            print_s("tier1_nonkanji", &rep.tier1_nonkanji);
+            if let Some(ref t2) = rep.tier2_intrinsic {
+                println!(
+                    "Gothic Audit Tier 2 (MJ/GJ intrinsic): total={}, clean={}, kage_empty={}, missing_refs={}, invalid_path={}, mean_ink={:.4}, p95_ink={:.4}, max_ink={:.4}, dense(N={})_mean_ink={:.4}, ctrs24_ret={:.2}% ({}/{})",
+                    t2.total_targets,
+                    t2.clean_rendered,
+                    t2.kage_empty,
+                    t2.with_missing_refs,
+                    t2.non_finite_or_empty_path,
+                    t2.mean_ink,
+                    t2.p95_ink,
+                    t2.max_ink,
+                    t2.dense_count,
+                    t2.dense_mean_ink,
+                    t2.counter_24_retention_rate * 100.0,
+                    t2.counters_24_retained,
+                    t2.counters_128_nonzero
+                );
+            }
         }
         Command::Serve {
             audit_dir,

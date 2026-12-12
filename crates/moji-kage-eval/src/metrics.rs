@@ -331,7 +331,7 @@ pub fn compute_ssim(gen_m: &[u8], ref_m: &[u8], side: usize) -> f64 {
     }
 }
 
-fn mask_geometry(mask: &[u8], side: usize) -> (f64, f64, f64, f64, f64) {
+pub(crate) fn mask_geometry(mask: &[u8], side: usize) -> (f64, f64, f64, f64, f64) {
     let mut mass = 0.0;
     let mut sx = 0.0;
     let mut sy = 0.0;
@@ -452,7 +452,7 @@ pub fn count_enclosed_counters(mask: &[u8], side: usize) -> (usize, f64) {
     (count, area as f64 / total as f64)
 }
 
-fn coarse_aligned_iou(gen_m: &[u8], ref_m: &[u8], side: usize) -> f64 {
+pub(crate) fn coarse_aligned_iou(gen_m: &[u8], ref_m: &[u8], side: usize) -> f64 {
     let mut best = 0.0_f64;
     let half = side as f64 * 0.5;
     for &scale in &[0.96_f64, 1.0, 1.04] {
@@ -485,6 +485,25 @@ fn coarse_aligned_iou(gen_m: &[u8], ref_m: &[u8], side: usize) -> f64 {
         }
     }
     best
+}
+
+pub(crate) fn classify_gap_cause(
+    iou: f64,
+    aligned_iou: f64,
+    chamfer_px: f64,
+    ink_diff: f64,
+) -> GapCause {
+    if iou >= 0.76 && chamfer_px <= 2.2 {
+        GapCause::GoodFit
+    } else if aligned_iou - iou >= 0.08 {
+        GapCause::FrameOrPlacement
+    } else if aligned_iou >= 0.68 && (ink_diff.abs() >= 0.035 || chamfer_px <= 3.0) {
+        GapCause::StyleParameter
+    } else if aligned_iou < 0.56 && chamfer_px > 4.2 {
+        GapCause::KageStructure
+    } else {
+        GapCause::StrokeRendering
+    }
 }
 
 /// Evaluate a single `(gen_128, ref_128, gen_24, ref_24)` glyph pair.
@@ -521,17 +540,7 @@ pub fn evaluate_entry_rasters(
 
     let aligned_iou = coarse_aligned_iou(gen_128, ref_128, 128);
 
-    let gap_cause = if iou >= 0.76 && chamfer_px <= 2.2 {
-        GapCause::GoodFit
-    } else if aligned_iou - iou >= 0.08 {
-        GapCause::FrameOrPlacement
-    } else if aligned_iou >= 0.68 && (ink_diff.abs() >= 0.035 || chamfer_px <= 3.0) {
-        GapCause::StyleParameter
-    } else if aligned_iou < 0.56 && chamfer_px > 4.2 {
-        GapCause::KageStructure
-    } else {
-        GapCause::StrokeRendering
-    };
+    let gap_cause = classify_gap_cause(iou, aligned_iou, chamfer_px, ink_diff);
 
     GlyphEval {
         id: entry.id.clone(),

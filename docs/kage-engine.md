@@ -241,7 +241,37 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 | `gj003408` (`U+107F71` / `jgj-003408`) | `4` 画 / `IoU 0.2124` (`dy +63.5`) | **`14` 画 / `IoU 0.4979`** (`dy +1.2`) | `+0.2855`・完全回復 |
 | `鬉` (`U+9B09` / `jmj-028955`) | `11` 画 / `IoU 0.2525` (`dy -54.4`) | **`22` 画 / `IoU 0.4897`** (`dy -2.4`) | `+0.2371`・完全回復 |
 
+## Stage 7: クリーンルーム角ゴシック合成器（`gothic-v1`）と 2 階層全件監査
+
+`mincho-v4` および推移的 `@N` 解決基盤に続き、GPL v3 実装を参照しないクリーンルーム構成で日本語角ゴシック体合成器（`gothic-v1`）および定量評価・最適化・2階層監査パイプラインを実装した。既存の `MinchoParams` / 明朝出力は一切変更せず 0 回帰で共存する。
+
+1. **角ゴシック体合成器（[`gothic.rs`](../crates/moji-kage-engine/src/gothic.rs)・[`params.rs`](../crates/moji-kage-engine/src/params.rs)・[`analyze.rs`](../crates/moji-kage-engine/src/analyze.rs)・[`styled.rs`](../crates/moji-kage-engine/src/styled.rs)・[`raster.rs`](../crates/moji-kage-engine/src/raster.rs)）**:
+   - **共通密度・仮名トポロジー解析**: `analyze_strokes_with_density(&strokes, &DensityConfig)` を抽出し、明朝（`DensityConfig::from_mincho`）とゴシック（`DensityConfig::from_gothic`）で密画数飽和減衰（`tau = 64.0`）・局所混み合い間引き・仮名 `DotStop` 連鎖分離（`dot_tail_chained`）を共有化。`StrokeRasterCache`（`moji-kage-ai`・WASM エディタ連携）も `FontStyle::Gothic` を完全サポートする。
+   - **角ゴシック固有ジオメトリ**: 打ち込み・鱗を排したフラット／微オーバーハング端・垂直／水平接続重ね（`connect_overlap` / `corner_overhang`）、囲み隅の角張り＋下駄（`box_bottom_overhang`）、角ゴシック専用台形はね（`build_gothic_hook_polygon`・`hook_left_*` / `hook_up_*`）、滑らかな方向性線幅補間（`diag_contrast`）、左払いテーパ（`sweep_taper_*`）、右払い拡幅（`right_sweep_*`）、仮名曲線比率（`kana_curve_ratio`）を `GothicParams`（32 調整項目）でパラメータ化。
+2. **ゴシック定量評価・パターン探索・2 階層監査（[`eval/gothic.rs`](../crates/moji-kage-eval/src/gothic.rs)・[`ref_font.rs`](../crates/moji-kage-eval/src/ref_font.rs)・[`main.rs`](../crates/moji-kage-cli/src/main.rs)）**:
+   - **参照フォント CFF/OTF 縦枠整合**: [`RefFont::load`](../crates/moji-kage-eval/src/ref_font.rs) に ZIP 内 `.otf` 抽出対応と `OS/2 sTypoAscender/sTypoDescender` 優先ロジックを追加。`NotoSansCJKjp-Regular.otf`（`upem=1000`, `hhea=(1160, -288)`, `sTypo=(880, -120)`）を IPAmj/acgjm（`upem=2048`, `1802/-246`）と非破壊共存させつつ KAGE 200×200 枠へ正確に配置（垂直重心ずれ `cy_dy = -1.20`）。
+   - **層化コーパス・多目的最適化**: `resolve_jp_kage_name`（`-j` 優先・基底フォールバック）と `build_gothic_corpus`（113 件見本字 + 仮名 `N=54/54` 層化を含む `tuning=300` / `holdout=300` + `40` IVS ペア、結合濁点 `U+3099`/`U+309A` 除外）を構築。`tune_gothic_params` では仮名適合・高画数（`>=13` 画）二次過剰インキ抑止・`内白`保持・比例太さスケーリングを組み込んだパターン探索を実行。
+   - **CLI サブコマンド**: `moji-kage render --style gothic` / `build-font --style gothic` に加え、`eval-gothic`・`tune-gothic`・`audit-gothic` を追加。
+
+### 定量評価・2 階層全件監査結果（`NotoSansCJKjp-Regular.otf` `Sans2.004` + MJ/GJ）
+
+| 評価セット / コホート | 件数 (`N`) | 初期 → `gothic-v1` IoU | `Aligned IoU` | `Chamfer` | `ink_diff` | 内白保持 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Tuning Split | `300` | `0.4603 → 0.5662` | `0.6631` | `2.45 → 2.17 px` | `-0.0820 → -0.0054` | `0.991` |
+| **Holdout Split（未知字形）** | `300` | **`0.4440 → 0.5525`** | `0.6450` | `2.59 → 2.29 px` | `-0.0806 → -0.0054` | `0.987` |
+| Holdout（Kanji） | `246` | `0.4732 → 0.5836` | `0.6683` | `2.11 px` | `-0.0059` | `0.985` |
+| Holdout（Kana） | `54` | `0.3112 → 0.4106` | `0.5389` | `3.09 px` | `-0.0028` | `0.993` |
+| **Tier 1 全件監査（`NotoSansCJKjp` 全一致）** | `45,364` | `Mean 0.5054` / `p50 0.5493` | `0.5876` | `2.41 px` | `-0.0027` | `0.964` |
+| **Tier 1 漢字コホート** | **`30,937`** | **`Mean 0.5931`** / **`p50 0.6006`** | **`0.6336`** | **`1.85 px`** | **`+0.0005`** | **`0.974`** |
+| Tier 1 仮名コホート | `201` | `Mean 0.4410` / `p50 0.4413` | `0.5622` | `3.01 px` | `-0.0056` | `0.996` |
+| Tier 1 高画数（`>=13` 画） | `33,617` | `Mean 0.4920` / `p50 0.5336` | `0.5787` | `2.28 px` | `+0.0008` | `0.960` |
+
+- **Tier 1 カバレッジ**: `NotoSansCJKjp-Regular.otf` の到達可能 GID `45,373` 件を **100.0%（`matched=45,373` / `unmatched=0`）** 照合し、`kage_empty=0`, `missing_refs=0`、`evaluated=45,368`（空白 5 件除く）を記録。
+- **Tier 2 内在構造監査（IPAmj + acgjm 全 `67,501` 件）**: 稀少行政事務漢字を含む `67,495` 件を正常描画（`missing_refs=0`, `truncated_depth=0`, `non_finite_or_empty_path=0`、`kage_empty=4` のみ元定義空）、`mean_ink=0.3372` / `p95_ink=0.4168`、`dense (N=47,933) mean_ink=0.3631`、**24px 内白保持率 `99.76%`（`56,541 / 56,678`）** を達成。
+
 ## プリセットとサンプル TrueType フォント検証
 
-- 過去プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）、[presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）、[presets/mincho-v3.json](../presets/mincho-v3.json)（Stage 4）を保持し、最新の仮名・高画数均衡版 `mincho-v4` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v4.json](../presets/mincho-v4.json) として規定した。
-- `moji-kage build-font` による `500` グリフ出力（`sample-mincho.ttf`、`593,848` バイト）をバイナリ検査した結果、`.notdef` を含む `501` グリフすべてが空でない `glyf` 輪郭を持ち、全 12 テーブル（`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, `vhea`, `vmtx`）、`cmap` Format 4/12/14（IVS 25 マッピング・4 セレクタ）、`post` v2.0 グリフ名（`gj000001` 等）が正しく格納されていることを確認した。
+- 明朝系プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）、[presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）、[presets/mincho-v3.json](../presets/mincho-v3.json)（Stage 4）を保持し、最新の仮名・高画数均衡版 `mincho-v4` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v4.json](../presets/mincho-v4.json) として規定した。
+- 角ゴシック系プリセットとして [presets/gothic-v1.json](../presets/gothic-v1.json) および `GothicParams::default()` を追加し、CLI 既定値とプリセット JSON の出力完全一致（`per_glyph.tsv` 差分 0）を確認した。
+- **明朝サンプル TTF**: `moji-kage build-font` による `500` グリフ出力（`sample-mincho.ttf`、`593,848` バイト）をバイナリ検査した結果、`.notdef` を含む `501` グリフすべてが空でない `glyf` 輪郭を持ち、全 12 テーブル（`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, `vhea`, `vmtx`）、`cmap` Format 4/12/14（IVS 25 マッピング・4 セレクタ）、`post` v2.0 グリフ名（`gj000001` 等）が正しく格納されていることを確認した。
+- **ゴシックサンプル TTF**: `moji-kage build-font --style gothic --params presets/gothic-v1.json` による `500` グリフ出力（`sample-gothic.ttf`、`530,788` バイト）も `.notdef` 含む `501` グリフ・25 IVS マッピング・ファミリ名 `Moji KAGE Gothic`・全 12 SFNT テーブルが正常構築されることを確認した。

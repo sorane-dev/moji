@@ -285,6 +285,30 @@
       ]
     },
     {
+      "id": "noto-sans-cjk-jp",
+      "title": "Noto Sans CJK JP (Regular)",
+      "publisher": "Google / Adobe",
+      "version": "Sans2.004 (523d033d6cb47f4a80c58a35753646f5c3608a78)",
+      "landing_url": "https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004",
+      "terms": "SIL OFL 1.1",
+      "use": "ゴシック体（文選ゴシック）の参照字形（KAGE の評価・比較）",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "NotoSansCJKjp-Regular.otf",
+          "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/Japanese/NotoSansCJKjp-Regular.otf",
+          "bytes": 16467736,
+          "sha256": "68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5"
+        },
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/LICENSE",
+          "bytes": 4301,
+          "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+        }
+      ]
+    },
+    {
       "id": "joyo",
       "title": "常用漢字表",
       "publisher": "内閣 / 文化庁",
