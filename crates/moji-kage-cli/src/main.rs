@@ -12,7 +12,7 @@ use moji_kage_eval::{
     RefFont, build_corpus, evaluate_corpus, run_full_audit, tune_params, write_eval_outputs,
 };
 use moji_kage_font::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
-use moji_kage_format::{GlyphStore, load_dump_file};
+use moji_kage_format::{GlyphStore, load_dump_with_history};
 
 #[derive(Parser)]
 #[command(name = "moji-kage", about = "Clean-room Rust KAGE Engine & evaluator CLI")]
@@ -189,7 +189,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             remove_overlaps,
             size,
         } => {
-            let store = load_dump_file(&dump)?;
+            let store = load_dump_with_history(&dump)?;
             let p = load_params(params.as_ref())?;
             let opts = RenderOptions {
                 params: p,
@@ -217,7 +217,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             holdout_count,
             remove_overlaps,
         } => {
-            let store = load_dump_file(&dump)?;
+            let store = load_dump_with_history(&dump)?;
             println!("Loaded {} glyphs from dump", store.len());
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
@@ -287,7 +287,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .into());
                 }
             };
-            let store = load_dump_file(&dump)?;
+            let store = load_dump_with_history(&dump)?;
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
                 .as_ref()
@@ -373,7 +373,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             family,
             remove_overlaps,
         } => {
-            let store = load_dump_file(&dump)?;
+            let store = load_dump_with_history(&dump)?;
             let p = load_params(params.as_ref())?;
             let opts = RenderOptions {
                 params: p,
@@ -475,7 +475,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let mj_target = (limit * 3) / 4;
                     let mut names: Vec<&str> = store
                         .names()
-                        .filter(|n| n.starts_with("jmj-"))
+                        .filter(|n| n.starts_with("jmj-") && !n.contains('@'))
                         .collect();
                     names.sort_unstable();
                     for kn in names {
@@ -491,7 +491,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 let mut gj_names: Vec<&str> = store
                     .names()
-                    .filter(|n| n.starts_with("jgj-"))
+                    .filter(|n| n.starts_with("jgj-") && !n.contains('@'))
                     .collect();
                 gj_names.sort_unstable();
                 let mut gj_char_map: HashMap<String, char> = HashMap::new();
@@ -520,7 +520,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 // Fallback if neither ipamj nor acgjm was provided
                 if kage_to_entry.is_empty() {
-                    let mut names: Vec<&str> = store.names().filter(|n| n.starts_with("u")).collect();
+                    let mut names: Vec<&str> = store
+                        .names()
+                        .filter(|n| n.starts_with('u') && !n.contains('@'))
+                        .collect();
                     names.sort_unstable();
                     for kn in names.into_iter().take(limit) {
                         kage_to_entry.insert(kn.to_string(), (vec![], kn.to_string()));
@@ -564,7 +567,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             out_dir,
             params,
         } => {
-            let store = load_dump_file(&dump)?;
+            let store = load_dump_with_history(&dump)?;
             println!("Loaded {} glyphs from dump", store.len());
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm

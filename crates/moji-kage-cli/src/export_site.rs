@@ -8,7 +8,7 @@ use kurbo::BezPath;
 use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes};
 use moji_kage_eval::RefFont;
 use moji_kage_eval::raster::{rasterize_kage_path, write_png_gray4};
-use moji_kage_format::{GlyphStore, expand_glyph, load_dump_file};
+use moji_kage_format::{GlyphStore, expand_glyph, load_dump_with_history};
 use rayon::prelude::*;
 use serde::Serialize;
 use skrifa::GlyphId;
@@ -281,7 +281,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             .then_with(|| a.gid.cmp(&b.gid))
     });
 
-    let store = load_dump_file(&args.dump)?;
+    let store = load_dump_with_history(&args.dump)?;
     let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
     let acgjm = args
         .acgjm

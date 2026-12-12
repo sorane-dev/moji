@@ -64,6 +64,7 @@ python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" ipamj-reference
 
 GW_DIR="$ORIGINALS/glyphwiki"
 DUMP_TXT="$GW_DIR/dump_newest_only.txt"
+DUMP_HISTORY="$GW_DIR/dump_all_versions.txt"
 DUMP_TAR="$GW_DIR/dump.tar.gz"
 DUMP_NOTE=""
 
@@ -71,6 +72,10 @@ mkdir -p "$GW_DIR"
 if [[ -f "$DUMP_TXT" ]]; then
   echo "==> Using existing GlyphWiki dump: $DUMP_TXT"
   if [[ -f "$DUMP_TAR" ]]; then
+    if [[ ! -f "$DUMP_HISTORY" ]]; then
+      echo "==> Extracting $DUMP_HISTORY from existing $DUMP_TAR"
+      tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_all_versions.txt
+    fi
     TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
     DUMP_NOTE="glyphwiki-sha256:$TAR_SHA"
   else
@@ -78,21 +83,21 @@ if [[ -f "$DUMP_TXT" ]]; then
     DUMP_NOTE="glyphwiki-txt:$TXT_SHA"
   fi
 elif [[ -f "$DUMP_TAR" ]]; then
-  echo "==> Extracting $DUMP_TXT from existing $DUMP_TAR"
-  tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt
+  echo "==> Extracting $DUMP_TXT and $DUMP_HISTORY from existing $DUMP_TAR"
+  tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
   TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
   DUMP_NOTE="glyphwiki-sha256:$TAR_SHA"
 else
   echo "==> Fetching GlyphWiki dump into $GW_DIR"
   if python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" glyphwiki; then
-    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt
+    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
     TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
     DUMP_NOTE="glyphwiki-pinned:$TAR_SHA"
   elif [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
     echo "==> Pinned GlyphWiki hash moved; downloading current rolling snapshot (--allow-rolling-glyphwiki)"
     curl --fail --location --retry 3 --max-time 180 -o "$DUMP_TAR.tmp" "https://glyphwiki.org/dump.tar.gz"
     mv "$DUMP_TAR.tmp" "$DUMP_TAR"
-    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt
+    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
     TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
     DUMP_NOTE="glyphwiki-rolling:$TAR_SHA"
   else

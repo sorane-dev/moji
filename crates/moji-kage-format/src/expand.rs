@@ -6,6 +6,13 @@ use crate::types::{ExpandedStroke, Point2, Stroke, TransformKind};
 /// Lookup store for KAGE glyph definitions by name.
 pub trait GlyphStore {
     fn get(&self, name: &str) -> Option<&str>;
+
+    /// Look up `name` and return both the key actually resolved in the store
+    /// (e.g., `"foo@1"` when exact, or `"foo"` when falling back to latest)
+    /// and its KAGE definition string.
+    fn get_resolved<'a>(&self, name: &'a str) -> Option<(&'a str, &str)> {
+        self.get(name).map(|kage| (name, kage))
+    }
 }
 
 /// Compact in-memory glyph store backed by a single contiguous UTF-8 buffer.
@@ -68,18 +75,26 @@ impl MemoryGlyphStore {
     pub fn contains(&self, name: &str) -> bool {
         self.get(name).is_some()
     }
+
+    pub fn contains_exact(&self, name: &str) -> bool {
+        self.index.contains_key(name)
+    }
 }
 
 impl GlyphStore for MemoryGlyphStore {
     fn get(&self, name: &str) -> Option<&str> {
+        self.get_resolved(name).map(|(_, kage)| kage)
+    }
+
+    fn get_resolved<'a>(&self, name: &'a str) -> Option<(&'a str, &str)> {
         if let Some(&(start, len)) = self.index.get(name) {
-            return Some(&self.arena[start..start + len]);
+            return Some((name, &self.arena[start..start + len]));
         }
         if self.ignore_version
             && let Some((base, _ver)) = name.rsplit_once('@')
             && let Some(&(start, len)) = self.index.get(base)
         {
-            return Some(&self.arena[start..start + len]);
+            return Some((base, &self.arena[start..start + len]));
         }
         None
     }
@@ -99,10 +114,6 @@ pub struct ExpandResult {
     pub ref_count: usize,
 }
 
-fn cycle_key(name: &str) -> &str {
-    name.rsplit_once('@').map(|(base, _)| base).unwrap_or(name)
-}
-
 /// Expand a named glyph from a store into flattened 200x200 primitive strokes.
 pub fn expand_glyph<S: GlyphStore + ?Sized>(
     store: &S,
@@ -110,12 +121,12 @@ pub fn expand_glyph<S: GlyphStore + ?Sized>(
     max_depth: usize,
 ) -> ExpandResult {
     let mut out = ExpandResult::default();
-    let Some(kage) = store.get(name) else {
+    let Some((resolved_key, kage)) = store.get_resolved(name) else {
         out.missing_refs.push(name.to_string());
         return out;
     };
     let mut visiting = HashSet::new();
-    visiting.insert(cycle_key(name).to_string());
+    visiting.insert(resolved_key.to_string());
     let parsed = parse_kage(kage);
     let indexed: Vec<(usize, Stroke)> = parsed.into_iter().enumerate().collect();
     expand_indexed_into(store, &indexed, max_depth, 0, None, &mut visiting, &mut out);
@@ -317,16 +328,15 @@ fn expand_indexed_into<S: GlyphStore + ?Sized>(
                 if *sx > 100.0 || *sx2 != 0.0 || *sy2 != 0.0 {
                     out.used_99_opt_stretch = true;
                 }
-                let key = cycle_key(name);
-                if visiting.contains(key) {
-                    out.truncated_depth = true;
-                    continue;
-                }
-                if let Some(sub_kage) = store.get(name) {
+                if let Some((resolved_key, sub_kage)) = store.get_resolved(name) {
+                    if visiting.contains(resolved_key) {
+                        out.truncated_depth = true;
+                        continue;
+                    }
                     let sub_start = out.strokes.len();
                     let sub_parsed: Vec<(usize, Stroke)> =
                         parse_kage(sub_kage).into_iter().enumerate().collect();
-                    visiting.insert(key.to_string());
+                    visiting.insert(resolved_key.to_string());
                     expand_indexed_into(
                         store,
                         &sub_parsed,
@@ -336,7 +346,7 @@ fn expand_indexed_into<S: GlyphStore + ?Sized>(
                         visiting,
                         out,
                     );
-                    visiting.remove(key);
+                    visiting.remove(resolved_key);
                     let sub_slice = &mut out.strokes[sub_start..];
                     apply_component_mapping(
                         sub_slice, *sx, *sy, *x1, *y1, *x2, *y2, *sx2, *sy2, *opt,
