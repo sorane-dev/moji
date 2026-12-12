@@ -19,6 +19,7 @@ function install(panel) {
   const variantResults = panel.querySelector("[data-variant-groups]");
   const kanjivgSource = panel.querySelector("[data-kanjivg-source]");
   const figureSources = panel.querySelector("[data-figure-sources]");
+  const cjkSource = panel.querySelector("[data-cjk-sources]");
   const version = document.querySelector("#version");
   const strokes = [];
   let points = 0;
@@ -26,7 +27,8 @@ function install(panel) {
   let revision = 0;
   let busy = false;
   let ids = [];
-  let engine;
+  let modulePromise;
+  const indices = new Map();
   let clusters;
   let figureWorker;
   let figureRequest = 0;
@@ -74,21 +76,25 @@ function install(panel) {
     return link;
   }
 
+  function unicodeCode(id) {
+    return [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
+  }
+
   function characterList(ids) {
     return ids.map(id => {
       const item = document.createElement("li");
-      const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
-      const link = detailLink(code);
+      const link = detailLink(unicodeCode(id));
       link.textContent = id;
       item.append(link);
       return item;
     });
   }
 
-  function figureList(matches) {
+  function shapeList(matches, figures) {
     return matches.map(([id, rows]) => {
       const item = document.createElement("li");
-      const link = detailLink(id);
+      const code = figures ? id : unicodeCode(id);
+      const link = detailLink(code);
       link.className = "handwriting-figure";
       const thumbnail = document.createElement("canvas");
       thumbnail.width = thumbnail.height = rows.length;
@@ -100,7 +106,7 @@ function install(panel) {
           if ((row >>> x) & 1) ink.fillRect(x, y, 1, 1);
         }
       });
-      link.append(thumbnail, id);
+      link.append(thumbnail, code);
       item.append(link);
       return item;
     });
@@ -108,7 +114,7 @@ function install(panel) {
 
   function showMatches() {
     const figures = scope.value === "figures";
-    results.replaceChildren(...(figures ? figureList(ids) : characterList(ids)));
+    results.replaceChildren(...(scope.value === "characters" ? characterList(ids) : shapeList(ids, figures)));
     variantPanel.hidden = figures || ids.length === 0;
     if (variantPanel.hidden) {
       variantPanel.open = false;
@@ -139,7 +145,7 @@ function install(panel) {
     try {
       const index = await loadClusters();
       if (!current()) return;
-      const groups = relatedMatches(index, ids);
+      const groups = relatedMatches(index, scope.value === "cjk" ? ids.map(([id]) => id) : ids);
       variantStatus.textContent = groups.length ? "候補ごとの関連字形" : "関連候補 0 件";
       variantResults.replaceChildren(...groups.map(({ matches, variants }) => {
         const group = document.createElement("section");
@@ -226,25 +232,39 @@ function install(panel) {
   variantPanel.addEventListener("toggle", showVariants);
   scope.addEventListener("change", () => {
     const figures = scope.value === "figures";
-    kanjivgSource.hidden = figures;
+    kanjivgSource.hidden = scope.value !== "characters";
     figureSources.hidden = !figures;
+    cjkSource.hidden = scope.value !== "cjk";
     changed();
     if (figures) status.textContent = "初回は参照フォントを読み込みます（約35 MB）。";
   });
 
-  function loadEngine() {
-    engine ??= Promise.all([
-      import("./engine.mjs"),
-      fetch(new URL("./index.bin", import.meta.url)),
-    ]).then(async ([module, response]) => {
-      if (!response.ok) throw new Error("Handwriting index unavailable");
-      const [, bytes] = await Promise.all([module.default(), response.arrayBuffer()]);
-      return new module.HandwritingIndex(new Uint8Array(bytes));
+  function loadEngine(source) {
+    if (indices.has(source)) return indices.get(source);
+    modulePromise ??= import("./engine.mjs").then(async module => {
+      await module.default();
+      return module.HandwritingIndex;
     }).catch(error => {
-      engine = undefined;
+      modulePromise = undefined;
       throw error;
     });
-    return engine;
+    const broad = source === "cjk";
+    const path = broad ? "./cjk/index.bin.gz" : "./index.bin";
+    const loading = Promise.all([
+      modulePromise,
+      fetch(new URL(path, import.meta.url)),
+    ]).then(async ([HandwritingIndex, response]) => {
+      if (!response.ok) throw new Error("Handwriting index unavailable");
+      const bytes = broad
+        ? await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+        : await response.arrayBuffer();
+      return new HandwritingIndex(new Uint8Array(bytes));
+    }).catch(error => {
+      indices.delete(source);
+      throw error;
+    });
+    indices.set(source, loading);
+    return loading;
   }
 
   function searchFigures(drawing) {
@@ -273,13 +293,19 @@ function install(panel) {
   search.addEventListener("click", async () => {
     const requested = revision;
     const drawing = JSON.stringify(strokes);
+    const source = scope.value;
     busy = true;
     controls();
     status.textContent = "手書きの候補を探しています。";
     try {
-      const hits = scope.value === "figures"
-        ? await searchFigures(drawing)
-        : JSON.parse((await loadEngine()).search(drawing));
+      let hits;
+      if (source === "figures") {
+        hits = await searchFigures(drawing);
+      } else {
+        const index = await loadEngine(source);
+        if (requested !== revision) return;
+        hits = JSON.parse(source === "cjk" ? index.search_shapes(drawing) : index.search(drawing));
+      }
       if (requested !== revision) return;
       ids = hits;
       status.textContent = ids.length ? `候補 ${ids.length} 件` : "候補が見つかりませんでした。";

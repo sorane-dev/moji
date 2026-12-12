@@ -83,7 +83,7 @@ jobs:
         run: node --test site/worker.test.mjs
       - name: Build and test the handwriting search assets
         run: |
-          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals"
+          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
           node --test site/handwriting.test.mjs
       - name: Install worker-build
         run: cargo install --locked worker-build --version 0.9.0
@@ -135,11 +135,14 @@ jobs:
               verify_page /search '手書きで探す' &&
               verify_page /search '異体字を見る' &&
               verify_page /search '全字形から探す' &&
+              verify_page /search 'Unicodeの漢字から探す' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
               curl --fail --silent --show-error --max-time 15 "$site/handwriting/fonts/parts.json" |
                 jq --exit-status '(.revision | length == 64) and (.fonts | length == 2 and all(.[]; length > 0))' &&
+              curl --fail --silent --show-error --max-time 15 "$site/handwriting/cjk/coverage.json" |
+                jq --exit-status '.cjk_total == 102999 and (.glyphwiki_sha256 | length == 64)' &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&

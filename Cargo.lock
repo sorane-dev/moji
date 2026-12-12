@@ -4768,10 +4768,15 @@ dependencies = [
 name = "moji-handwriting"
 version = "0.1.0"
 dependencies = [
+ "flate2",
+ "kurbo",
+ "moji-kage-engine",
+ "moji-kage-format",
  "roxmltree",
  "serde",
  "serde_json",
  "svgtypes",
+ "tar",
  "tiny-skia",
  "ttf-parser",
  "wasm-bindgen",

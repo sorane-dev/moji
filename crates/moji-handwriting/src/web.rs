@@ -47,8 +47,7 @@ impl HandwritingIndex {
         Ok(bytes)
     }
 
-    #[cfg(feature = "handwriting-fonts")]
-    pub fn search_figures(&self, drawing: &str) -> Result<String, JsError> {
+    pub fn search_shapes(&self, drawing: &str) -> Result<String, JsError> {
         let mut figures = Vec::new();
         for result in self.matches(drawing)? {
             let position = self
@@ -56,7 +55,7 @@ impl HandwritingIndex {
                 .glyphs
                 .binary_search_by(|glyph| glyph.id.as_str().cmp(result.id))
                 .expect("search returned an indexed glyph");
-            // Font figure IDs have a single template.
+            // The font figure and site CJK indices have one representative per ID.
             let rows = self.0.glyphs[position].templates[0].mask.0;
             figures.push((result.id, rows));
         }

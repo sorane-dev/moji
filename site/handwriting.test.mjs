@@ -59,13 +59,35 @@ test("compiled Wasm searches the original MJ and GJ font bytes by figure ID", ()
   const index = FigureIndex.from_fonts(mj, gj);
   assert.equal(index.glyph_count(), 68_581);
   const drawing = [[[90, 45], [10, 45]], [[50, 95], [50, 8]]];
-  const results = JSON.parse(index.search_figures(JSON.stringify(drawing)));
+  const results = JSON.parse(index.search_shapes(JSON.stringify(drawing)));
   assert(results.some(([id]) => id.startsWith("MJ")));
   assert(results.some(([id]) => id.startsWith("GJ")));
   assert(results.every(([id, rows]) => /^(MJ|GJ)\d{6}$/.test(id) && rows.length === 32 && rows.some(Boolean)));
-  assert.deepEqual(JSON.parse(index.search_figures(JSON.stringify(drawing.reverse().map(stroke => stroke.reverse())))), results);
+  assert.deepEqual(JSON.parse(index.search_shapes(JSON.stringify(drawing.reverse().map(stroke => stroke.reverse())))), results);
   const cached = new FigureIndex(index.to_bytes());
-  assert.deepEqual(JSON.parse(cached.search_figures(JSON.stringify(drawing))), results);
+  assert.deepEqual(JSON.parse(cached.search_shapes(JSON.stringify(drawing))), results);
   cached.free();
+  index.free();
+});
+
+test("the Unicode CJK index reports coverage and keeps KanjiVG shapes", () => {
+  const coverage = JSON.parse(asset("cjk/coverage.json"));
+  assert.equal(coverage.cjk_total, 102_999);
+  assert.equal(coverage.unicode_data, "18.0.0");
+  assert.match(coverage.glyphwiki_sha256, /^[a-f0-9]{64}$/);
+  if (coverage.glyphwiki_sha256 === "0435d7ba6152fa5bda47f83fe06f54eb6cc4b704e2c847d00fed794ed33ad841") {
+    assert.deepEqual(coverage.missing, []);
+    assert.deepEqual(coverage.incomplete, []);
+    assert(coverage.recovered.includes("U+250D1"));
+  }
+  assert.match(asset("cjk/LICENSE-GlyphWiki.txt").toString("utf8"), /GlyphWiki Project/);
+  const compressed = asset("cjk/index.bin.gz");
+  assert(compressed.length < 25 * 1024 * 1024);
+  const index = new HandwritingIndex(gunzipSync(compressed));
+  assert.equal(index.glyph_count(), coverage.indexed + 6703);
+  const drawing = [[[90, 45], [10, 45]], [[50, 95], [50, 8]]];
+  const results = JSON.parse(index.search_shapes(JSON.stringify(drawing)));
+  assert(results.some(([id, rows]) => id === "十" && rows.length === 32 && rows.some(Boolean)));
+  assert.deepEqual(JSON.parse(index.search_shapes(JSON.stringify(drawing.reverse().map(stroke => stroke.reverse())))), results);
   index.free();
 });

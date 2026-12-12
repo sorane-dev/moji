@@ -46,7 +46,7 @@ self.addEventListener("message", async ({ data: { request, drawing } }) => {
       index = undefined;
       throw error;
     });
-    const matches = JSON.parse((await index).search_figures(drawing));
+    const matches = JSON.parse((await index).search_shapes(drawing));
     self.postMessage({ request, matches });
   } catch {
     self.postMessage({ request });
