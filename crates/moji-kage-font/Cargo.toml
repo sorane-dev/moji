@@ -1,0 +1,20 @@
+[package]
+name = "moji-kage-font"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust OpenType/TrueType font builder with IVS (cmap format 14) support"
+
+[dependencies]
+kurbo.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+write-fonts.workspace = true
+
+[dev-dependencies]
+moji-kage-engine.workspace = true
+moji-kage-format.workspace = true
+read-fonts.workspace = true
+skrifa.workspace = true
+tiny-skia.workspace = true

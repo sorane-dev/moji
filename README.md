@@ -9,10 +9,11 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [原資料・編集判断・検索のデータ設計](docs/data-model.md)
 - [データソースと原本からの再現](docs/sources.md)
 - [最初の成果と実装ロードマップ](docs/roadmap.md)
+- [Rust 版 KAGE Engine と基準フォント適合ループ](docs/kage-engine.md)
 
 現在は設計段階です。このリポジトリの実装と公開済みデータは、成果がそろうごとにここから案内します。現行の検索サービスと gjs の辞書は引き続き次のリンクから利用できます。 [現行サイト](https://moji.sorane.dev/) · [gjs の異体字辞書](https://moji.sorane.dev/datasets/variant-clusters/)
 
-このリポジトリの独自コードと文書は [MIT License](LICENSE) で提供します。取り込む資料、KAGE 定義、派生フォント、配布データには各成果物の利用条件を表示します。
+このリポジトリの独自コードと文書は [MIT License](LICENSE)、`crates/` 配下の Rust クレート群は Rust 標準のデュアルライセンス（[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)）で提供します。取り込む資料、KAGE 定義、派生フォント、配布データには各成果物の利用条件を表示します。
 
 ## 設計書の書式
 

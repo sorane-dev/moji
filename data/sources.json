@@ -267,6 +267,24 @@
       ]
     },
     {
+      "id": "ipamj-reference-font",
+      "title": "IPAmj明朝フォント",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "006.01",
+      "landing_url": "https://moji.or.jp/mojikiban/font/",
+      "terms": "IPA Font License Agreement v1.0（同梱 IPA_Font_License_Agreement_v1.0.txt）",
+      "use": "MJ文字図形の参照字形（評価・比較用。輪郭の転用はしない）",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "ipamjm00601.zip",
+          "url": "https://dforest.watch.impress.co.jp/library/i/ipamjfont/10750/ipamjm00601.zip",
+          "bytes": 31225985,
+          "sha256": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68"
+        }
+      ]
+    },
+    {
       "id": "joyo",
       "title": "常用漢字表",
       "publisher": "内閣 / 文化庁",
