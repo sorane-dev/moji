@@ -161,3 +161,99 @@ fn hybrid_deriver_produces_ranked_candidates() {
         res.best.quality.iou
     );
 }
+
+#[test]
+fn phase1_pruning_and_structural_scoring_suppress_fragmentation() {
+    let store = MemoryComponentStore::new();
+
+    // 1. Tracing + optimizing a 5-stroke kanji should stay compact and preserve strong IoU
+    let kanji = parse_kage(
+        "1:0:0:28:68:172:68$1:0:0:100:22:100:182$2:0:7:100:68:68:124:26:162$2:7:8:100:68:132:124:174:162$1:0:0:60:136:140:136",
+    )
+    .unwrap();
+    let k_mask = rasterize_glyph(&kanji, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("ben", k_mask, ScriptHint::Kanji, 0.25, 1, false);
+    let traced = trace_target_to_kage(&target);
+    let (opt, rep) = optimize_kage(&target, &traced, &store, &OptimizeConfig::default());
+    assert!(
+        rep.stroke_count <= 25,
+        "expected compact stroke count <= 25, got {} (entries={})",
+        rep.stroke_count,
+        opt.entries.len()
+    );
+    assert!(
+        rep.tiny_stroke_count <= 2,
+        "expected <= 2 tiny strokes, got {}",
+        rep.tiny_stroke_count
+    );
+    assert!(rep.iou > 0.60, "expected iou > 0.60, got {}", rep.iou);
+
+    // 2. Structural scoring penalizes redundant tiny fragments on an identical cross
+    let cross = parse_kage("1:0:0:22:95:178:95$1:0:0:100:22:100:178").unwrap();
+    let cross_mask = rasterize_glyph(&cross, &store, StyleParams::mincho(), 128);
+    let cross_target = build_target_glyph("cross-clean", cross_mask, ScriptHint::Kanji, 0.0, 1, false);
+    let mut polluted = cross.clone();
+    for i in 0..25 {
+        let x = 26.0 + (i % 15) as f32 * 9.0;
+        let y = if i < 15 { 95.0 } else { 26.0 + (i - 15) as f32 * 14.0 };
+        let tiny = moji_kage::KageStroke::new(
+            moji_kage::StrokeKind::Straight,
+            0,
+            0,
+            vec![moji_kage::Point::new(x, y), moji_kage::Point::new(x + 3.0, y)],
+        );
+        polluted.entries.push(moji_kage::KageEntry::Stroke(tiny));
+    }
+    let rep_clean = evaluate_kage(&cross_target, &cross, &store, moji_kage::FontStyle::Mincho);
+    let rep_polluted = evaluate_kage(&cross_target, &polluted, &store, moji_kage::FontStyle::Mincho);
+    assert!(
+        rep_clean.structural_score > rep_polluted.structural_score + 0.2,
+        "clean structural {} vs polluted {}",
+        rep_clean.structural_score,
+        rep_polluted.structural_score
+    );
+    assert!(
+        rep_clean.composite_score > rep_polluted.composite_score,
+        "clean composite {} vs polluted {}",
+        rep_clean.composite_score,
+        rep_polluted.composite_score
+    );
+
+    // 3. Phase C pruning must preserve valid multi-stroke kanji without boiling-frog erosion
+    let (_kept_kanji, kept_rep) = optimize_kage(&target, &kanji, &store, &OptimizeConfig::default());
+    assert!(
+        kept_rep.stroke_count >= 5 && kept_rep.iou > 0.90,
+        "pruning eroded valid strokes: stroke_count={} iou={}",
+        kept_rep.stroke_count,
+        kept_rep.iou
+    );
+}
+
+#[test]
+fn classify_glyphwiki_name_distinguishes_radicals_bmp_and_ext_f() {
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u2e80"),
+        Some((moji_kage_ai::GlyphCategory::Component("-rad".into()), 0))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u6728-01"),
+        Some((moji_kage_ai::GlyphCategory::Component("-01".into()), 0))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u6728"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 1))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u2e24d"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 3))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u3042"),
+        Some((moji_kage_ai::GlyphCategory::Kana, 1))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u30af8"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 3))
+    );
+}
+

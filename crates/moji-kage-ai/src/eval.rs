@@ -1,7 +1,8 @@
 use moji_glyph_io::{
-    connected_components, downsample_ink_half, edt_2d, largest_blob_area, GlyphFeatures, TargetGlyph,
+    connected_components, downsample_ink_half, edt_2d, largest_blob_area, GlyphFeatures,
+    ScriptHint, TargetGlyph,
 };
-use moji_kage::{rasterize_glyph, ComponentStore, FontStyle, KageGlyph, StyleParams};
+use moji_kage::{rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, StyleParams};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +30,10 @@ impl TriageStatus {
     }
 }
 
+fn default_structural_score() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QualityReport {
     pub iou: f32,
@@ -39,8 +44,27 @@ pub struct QualityReport {
     pub cc_diff: isize,
     pub stroke_count: usize,
     pub component_count: usize,
+    #[serde(default)]
+    pub tiny_stroke_count: usize,
+    #[serde(default = "default_structural_score")]
+    pub structural_score: f32,
     pub composite_score: f32,
     pub status: TriageStatus,
+}
+
+pub fn count_tiny_strokes(glyph: &KageGlyph, max_chord_kage: f32) -> usize {
+    glyph
+        .entries
+        .iter()
+        .filter(|e| match e {
+            KageEntry::Stroke(s) if s.points.len() >= 2 => {
+                let chord = s.points[0].dist(*s.points.last().unwrap());
+                let poly_len: f32 = s.points.windows(2).map(|w| w[0].dist(w[1])).sum();
+                chord < max_chord_kage && poly_len < max_chord_kage * 1.35
+            }
+            _ => false,
+        })
+        .count()
 }
 
 pub fn evaluate_kage(
@@ -50,11 +74,13 @@ pub fn evaluate_kage(
     style: FontStyle,
 ) -> QualityReport {
     let rendered_128 = rasterize_glyph(glyph, store, StyleParams::for_style(style), 128);
-    evaluate_rendered_128(
+    let tiny = count_tiny_strokes(glyph, 9.0);
+    evaluate_rendered_128_detailed(
         target,
         &rendered_128,
         glyph.stroke_count(),
         glyph.component_count(),
+        tiny,
     )
 }
 
@@ -63,6 +89,16 @@ pub fn evaluate_rendered_128(
     rendered_128: &[f32],
     stroke_count: usize,
     component_count: usize,
+) -> QualityReport {
+    evaluate_rendered_128_detailed(target, rendered_128, stroke_count, component_count, 0)
+}
+
+pub fn evaluate_rendered_128_detailed(
+    target: &TargetGlyph,
+    rendered_128: &[f32],
+    stroke_count: usize,
+    component_count: usize,
+    tiny_stroke_count: usize,
 ) -> QualityReport {
     let thr = 0.40f32;
     let t128 = &target.features_128.ink;
@@ -153,9 +189,26 @@ pub fn evaluate_rendered_128(
 
     let chamfer_score = (1.0 - chamfer_kage / 14.0).clamp(0.0, 1.0);
     let blob_penalty = ((max_missing_blob + max_extra_blob) as f32 / 140.0).clamp(0.0, 1.0);
-    let composite_score = (0.62 * iou + 0.28 * chamfer_score + 0.10 * (1.0 - blob_penalty)).clamp(0.0, 1.0);
 
-    let status = if iou >= 0.78 && max_missing_blob <= 18 && max_extra_blob <= 22 {
+    let budget = match target.script_hint {
+        ScriptHint::Kana | ScriptHint::Kuzushiji => (target.features_64.ink_ratio * 95.0).clamp(8.0, 24.0),
+        ScriptHint::Kanji | ScriptHint::Unknown => (target.features_64.ink_ratio * 140.0).clamp(12.0, 42.0),
+    };
+    let excess_pen = ((stroke_count as f32 - budget).max(0.0) / 40.0).clamp(0.0, 0.45);
+    let tiny_pen = (tiny_stroke_count.saturating_sub(2) as f32 / 18.0).clamp(0.0, 0.35);
+    let comp_bonus = if component_count > 0 { 0.08 } else { 0.0 };
+    let structural_score = (1.0 - excess_pen - tiny_pen + comp_bonus).clamp(0.0, 1.0);
+
+    let composite_score =
+        (0.58 * iou + 0.20 * chamfer_score + 0.10 * (1.0 - blob_penalty) + 0.12 * structural_score)
+            .clamp(0.0, 1.0);
+
+    let status = if iou >= 0.78
+        && max_missing_blob <= 18
+        && max_extra_blob <= 22
+        && stroke_count <= 45
+        && tiny_stroke_count <= 4
+    {
         TriageStatus::HighConfidence
     } else if iou >= 0.56 {
         TriageStatus::NeedsReview
@@ -172,6 +225,8 @@ pub fn evaluate_rendered_128(
         cc_diff,
         stroke_count,
         component_count,
+        tiny_stroke_count,
+        structural_score,
         composite_score,
         status,
     }

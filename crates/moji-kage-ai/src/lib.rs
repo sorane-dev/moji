@@ -12,7 +12,10 @@ pub mod strategies;
 
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
-pub use eval::{compute_diff_rgba, evaluate_kage, evaluate_rendered_128, QualityReport, TriageStatus};
+pub use eval::{
+    compute_diff_rgba, count_tiny_strokes, evaluate_kage, evaluate_rendered_128,
+    evaluate_rendered_128_detailed, QualityReport, TriageStatus,
+};
 #[cfg(feature = "native")]
 pub use index::{classify_glyphwiki_name, compute_descriptor_64, GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit};
 pub use optimizer::{optimize_kage, OptimizeConfig};

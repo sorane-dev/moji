@@ -94,6 +94,7 @@ impl<'a> HybridKageDeriver<'a> {
                     optimize_components: false,
                     optimize_strokes: true,
                     optimize_ornaments: true,
+                    prune_redundant_strokes: true,
                 };
                 let (opt_g, opt_q) = optimize_kage(target, &raw_neural, self.store, &opt_cfg);
                 let raw_q = evaluate_kage(target, &raw_neural, self.store, self.style);
@@ -115,7 +116,7 @@ impl<'a> HybridKageDeriver<'a> {
             }
         }
 
-        // Deduplicate by canonical KAGE string and rank by composite score (+ mild MDL bonus)
+        // Deduplicate by canonical KAGE string and rank by composite score + structural MDL bonus
         all_candidates.sort_by(|a, b| {
             let sa = effective_rank_score(a);
             let sb = effective_rank_score(b);
@@ -159,8 +160,9 @@ impl<'a> HybridKageDeriver<'a> {
 
 fn effective_rank_score(c: &DerivedCandidate) -> f32 {
     let mdl_bonus = match c.strategy {
-        DerivationStrategy::ComponentCompose => 0.015,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.012,
+        DerivationStrategy::ComponentCompose if c.quality.component_count > 0 => 0.025,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count > 0 => 0.020,
+        DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.005,
         _ => 0.0,
     };
     c.quality.composite_score + mdl_bonus

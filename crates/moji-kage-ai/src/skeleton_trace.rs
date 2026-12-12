@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use kurbo::{CubicBez, ParamCurve, Point as KPoint, QuadBez};
 use moji_glyph_io::{connected_components, GlyphFeatures, ScriptHint, TargetGlyph};
@@ -6,7 +6,7 @@ use moji_kage::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
 pub fn trace_target_to_kage(target: &TargetGlyph) -> KageGlyph {
     let f = &target.features_128;
-    let strokes = extract_strokes_from_features(f, target.script_hint, 3);
+    let strokes = extract_strokes_from_features(f, target.script_hint, 4);
     KageGlyph {
         entries: strokes.into_iter().map(KageEntry::Stroke).collect(),
     }
@@ -30,6 +30,18 @@ pub fn extract_strokes_from_features(
     extract_strokes_from_grid(&feat.skeleton, &feat.sdf, feat.size as usize, script_hint, min_chain_px)
 }
 
+fn is_truly_isolated_chain(skel: &[bool], size: usize, chain: &[(usize, usize)]) -> bool {
+    let set: HashSet<(usize, usize)> = chain.iter().copied().collect();
+    for &(cx, cy) in chain {
+        for (nx, ny) in neighbors8(skel, size, cx, cy) {
+            if !set.contains(&(nx, ny)) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn extract_strokes_from_grid(
     skeleton: &[f32],
     sdf: &[f32],
@@ -42,23 +54,25 @@ fn extract_strokes_from_grid(
         return Vec::new();
     }
 
-    // Prune tiny noisy 1..3px spurs attached to junctions.
-    prune_short_spurs(&mut skel, size, 3);
+    // Prune noisy 1..4px spurs attached to junctions across 2 passes.
+    prune_short_spurs(&mut skel, size, 4);
 
-    let chains = trace_continuous_chains(&skel, sdf, size);
+    let chains = trace_continuous_chains(&skel, sdf, size, script_hint);
     let scale = 200.0 / size as f32;
     let sdf_px_scale = (size as f32) / 4.0;
 
     let mut strokes = Vec::new();
     for chain in chains {
         if chain.len() < min_chain_px {
-            // Check if it is an isolated dot (like dakuten or radical dot)
-            if chain.len() >= 2 {
+            // Only emit a short dot stroke if the fragment is truly disconnected from other strokes
+            if chain.len() >= 2 && is_truly_isolated_chain(&skel, size, &chain) {
                 let p0 = to_kage_pt(chain[0], scale);
                 let p1 = to_kage_pt(*chain.last().unwrap(), scale);
-                let mid = p0.lerp(p1, 0.5);
-                let p_ctrl = Point::new(mid.x + 2.0, mid.y + 1.0);
-                strokes.push(KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, p_ctrl, p1]));
+                if p0.dist(p1) >= 4.0 {
+                    let mid = p0.lerp(p1, 0.5);
+                    let p_ctrl = Point::new(mid.x + 2.0, mid.y + 1.0);
+                    strokes.push(KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, p_ctrl, p1]));
+                }
             }
             continue;
         }
@@ -102,7 +116,66 @@ fn extract_strokes_from_grid(
         }
     }
 
+    dedup_tiny_overlapping_strokes(strokes)
+}
+
+fn stroke_chord(s: &KageStroke) -> f32 {
+    if s.points.len() >= 2 {
+        s.points[0].dist(*s.points.last().unwrap())
+    } else {
+        0.0
+    }
+}
+
+fn near_longer_stroke(mid: Point, other: &KageStroke, radius: f32) -> bool {
+    if other.points.len() < 2 {
+        return false;
+    }
+    let overall_mid = other.points[0].lerp(*other.points.last().unwrap(), 0.5);
+    if mid.dist(overall_mid) <= radius {
+        return true;
+    }
+    for win in other.points.windows(2) {
+        let a = win[0];
+        let b = win[1];
+        for step in 0..=6 {
+            let t = step as f32 / 6.0;
+            if mid.dist(a.lerp(b, t)) <= radius {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn dedup_tiny_overlapping_strokes(strokes: Vec<KageStroke>) -> Vec<KageStroke> {
+    if strokes.len() <= 1 {
+        return strokes;
+    }
+    let chords: Vec<f32> = strokes.iter().map(stroke_chord).collect();
+    let mut keep = vec![true; strokes.len()];
+    for i in 0..strokes.len() {
+        if chords[i] >= 9.5 || strokes[i].points.len() < 2 {
+            continue;
+        }
+        let mid_i = strokes[i].points[0].lerp(*strokes[i].points.last().unwrap(), 0.5);
+        for j in 0..strokes.len() {
+            if i == j || !keep[j] {
+                continue;
+            }
+            if (chords[j] >= 9.5 || chords[j] > chords[i] + 1.5)
+                && near_longer_stroke(mid_i, &strokes[j], 4.2)
+            {
+                keep[i] = false;
+                break;
+            }
+        }
+    }
     strokes
+        .into_iter()
+        .zip(keep)
+        .filter_map(|(s, k)| if k { Some(s) } else { None })
+        .collect()
 }
 
 fn to_kage_pt((x, y): (usize, usize), scale: f32) -> Point {
@@ -181,13 +254,24 @@ fn trace_continuous_chains(
     skel: &[bool],
     sdf: &[f32],
     size: usize,
+    script_hint: ScriptHint,
 ) -> Vec<Vec<(usize, usize)>> {
-    // Build edge-visited tracking between adjacent skeleton pixels
+    // Build symmetric 8-connected graph while pruning redundant diagonal triangle shortcuts
     let mut adj: HashMap<(usize, usize), Vec<(usize, usize)>> = HashMap::new();
     for y in 0..size {
         for x in 0..size {
             if skel[y * size + x] {
-                adj.insert((x, y), neighbors8(skel, size, x, y));
+                let nbs = neighbors8(skel, size, x, y)
+                    .into_iter()
+                    .filter(|&(nx, ny)| {
+                        if nx != x && ny != y {
+                            !(skel[y * size + nx] || skel[ny * size + x])
+                        } else {
+                            true
+                        }
+                    })
+                    .collect();
+                adj.insert((x, y), nbs);
             }
         }
     }
@@ -224,6 +308,8 @@ fn trace_continuous_chains(
             let mut chain = vec![start, nb];
             let mut prev = start;
             let mut cur = nb;
+            let mut sharp_turns = 0usize;
+            let mut steps_since_turn = 0usize;
 
             loop {
                 let cur_nbs = &adj[&cur];
@@ -248,6 +334,7 @@ fn trace_continuous_chains(
 
                 let mut best_nxt = candidates[0];
                 let mut best_cost = f32::INFINITY;
+                let mut best_angle_cost = f32::INFINITY;
                 for &cand in &candidates {
                     let dx = cand.0 as f32 - cur.0 as f32;
                     let dy = cand.1 as f32 - cur.1 as f32;
@@ -258,13 +345,34 @@ fn trace_continuous_chains(
                     let cost = angle_cost + 0.4 * w_diff;
                     if cost < best_cost {
                         best_cost = cost;
+                        best_angle_cost = angle_cost;
                         best_nxt = cand;
                     }
                 }
 
-                // Stop at very sharp corners (>115 deg) in Kanji so L-turns can be separate or bend-fitted cleanly
-                // Wait: keeping < 120 deg bends intact lets fit_kage_stroke pick Bend(3) or Cubic(6) for Kana!
-                if best_cost > 1.55 {
+                match script_hint {
+                    ScriptHint::Kanji | ScriptHint::Unknown => {
+                        if cur_nbs.len() >= 3 && best_angle_cost > 0.55 {
+                            break;
+                        }
+                        if cur_nbs.len() == 2 && best_angle_cost > 0.72 {
+                            if sharp_turns >= 1 && steps_since_turn >= 3 {
+                                break;
+                            }
+                            sharp_turns += 1;
+                            steps_since_turn = 0;
+                        } else {
+                            steps_since_turn += 1;
+                        }
+                    }
+                    ScriptHint::Kana | ScriptHint::Kuzushiji => {
+                        if cur_nbs.len() >= 3 && best_angle_cost > 0.80 {
+                            break;
+                        }
+                    }
+                }
+
+                if best_cost > 1.45 {
                     break;
                 }
 
@@ -280,11 +388,82 @@ fn trace_continuous_chains(
         }
     }
 
-    // Merge tiny collinear fragments whose endpoints are within 4px and aligned
-    merge_collinear_fragments(chains)
+    merge_collinear_fragments(chains, sdf, size)
 }
 
-fn merge_collinear_fragments(mut chains: Vec<Vec<(usize, usize)>>) -> Vec<Vec<(usize, usize)>> {
+fn chain_join_params(
+    a: &[(usize, usize)],
+    rev_a: bool,
+    b: &[(usize, usize)],
+    rev_b: bool,
+    sdf: &[f32],
+    size: usize,
+) -> Option<f32> {
+    if a.len() < 3 || b.len() < 3 {
+        return None;
+    }
+    let ka = 2.min(a.len() - 1);
+    let kb = 2.min(b.len() - 1);
+
+    let (p_a, dir_a) = if !rev_a {
+        let end = a[a.len() - 1];
+        let prev = a[a.len() - 1 - ka];
+        (end, normalize_pt_diff(prev, end))
+    } else {
+        let end = a[0];
+        let prev = a[ka];
+        (end, normalize_pt_diff(prev, end))
+    };
+
+    let (p_b, dir_b) = if !rev_b {
+        let start = b[0];
+        let next = b[kb];
+        (start, normalize_pt_diff(start, next))
+    } else {
+        let start = b[b.len() - 1];
+        let next = b[b.len() - 1 - kb];
+        (start, normalize_pt_diff(start, next))
+    };
+
+    let dx = p_b.0 as f32 - p_a.0 as f32;
+    let dy = p_b.1 as f32 - p_a.1 as f32;
+    let dist2 = dx * dx + dy * dy;
+    if dist2 > 36.0 {
+        return None;
+    }
+
+    let dot = dir_a.0 * dir_b.0 + dir_a.1 * dir_b.1;
+    if dot <= 0.78 {
+        return None;
+    }
+
+    let dist = dist2.sqrt();
+    if dist > 1.5 {
+        let ux = dx / dist;
+        let uy = dy / dist;
+        let dot_ba = dir_a.0 * ux + dir_a.1 * uy;
+        let dot_bb = dir_b.0 * ux + dir_b.1 * uy;
+        if dot_ba <= 0.68 || dot_bb <= 0.68 {
+            return None;
+        }
+        for step in 1..=3 {
+            let t = step as f32 / 4.0;
+            let sx = (p_a.0 as f32 + dx * t).round().clamp(0.0, (size - 1) as f32) as usize;
+            let sy = (p_a.1 as f32 + dy * t).round().clamp(0.0, (size - 1) as f32) as usize;
+            if sdf[sy * size + sx] > 0.05 {
+                return None;
+            }
+        }
+    }
+
+    Some(dist2 - dot * 2.0)
+}
+
+fn merge_collinear_fragments(
+    mut chains: Vec<Vec<(usize, usize)>>,
+    sdf: &[f32],
+    size: usize,
+) -> Vec<Vec<(usize, usize)>> {
     if chains.len() <= 1 {
         return chains;
     }
@@ -299,21 +478,25 @@ fn merge_collinear_fragments(mut chains: Vec<Vec<(usize, usize)>>) -> Vec<Vec<(u
                 if chains[j].len() < 3 {
                     continue;
                 }
-                let a_end = *chains[i].last().unwrap();
-                let b_start = chains[j][0];
-                let dx = b_start.0 as f32 - a_end.0 as f32;
-                let dy = b_start.1 as f32 - a_end.1 as f32;
-                if dx * dx + dy * dy <= 16.0 {
-                    let a_prev = chains[i][chains[i].len() - 3];
-                    let b_next = chains[j][2.min(chains[j].len() - 1)];
-                    let u1 = normalize_pt_diff(a_prev, a_end);
-                    let u2 = normalize_pt_diff(b_start, b_next);
-                    if u1.0 * u2.0 + u1.1 * u2.1 > 0.85 {
-                        let tail = chains.remove(j);
-                        chains[i].extend(tail);
-                        merged = true;
-                        break 'outer;
+                let mut best: Option<(bool, bool, f32)> = None;
+                for (rev_a, rev_b) in [(false, false), (false, true), (true, false), (true, true)] {
+                    if let Some(cost) = chain_join_params(&chains[i], rev_a, &chains[j], rev_b, sdf, size) {
+                        if best.map_or(true, |b| cost < b.2) {
+                            best = Some((rev_a, rev_b, cost));
+                        }
                     }
+                }
+                if let Some((rev_a, rev_b, _)) = best {
+                    let mut tail = chains.remove(j);
+                    if rev_a {
+                        chains[i].reverse();
+                    }
+                    if rev_b {
+                        tail.reverse();
+                    }
+                    chains[i].extend(tail);
+                    merged = true;
+                    break 'outer;
                 }
             }
         }
@@ -338,19 +521,12 @@ fn fit_kage_stroke(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> Ka
     let arc_len: f32 = pts.windows(2).map(|w| w[0].dist(w[1])).sum();
     let (max_dev, max_idx) = max_chord_deviation(pts, p_start, p_end);
 
-    // 1. Closed loop or large curvature or Kana/Kuzushiji inflection -> Cubic Bezier (6)
-    let inflections = count_curvature_sign_changes(pts);
-    if chord < arc_len * 0.45 || inflections >= 1 || (script_hint != ScriptHint::Kanji && max_dev > 7.0) {
-        let (c1, c2) = fit_cubic_controls(pts);
-        return KageStroke::new(StrokeKind::Cubic, head, tail, vec![p_start, c1, c2, p_end]);
-    }
-
-    // 2. Nearly straight line -> Straight (1)
-    if max_dev <= 3.6 {
+    // 1. Nearly straight line -> Straight (1)
+    if max_dev <= 3.6 && chord >= arc_len * 0.85 {
         return KageStroke::new(StrokeKind::Straight, head, tail, vec![p_start, p_end]);
     }
 
-    // 3. Vertical-then-left-sweep check (KAGE kind 7)
+    // 2. Vertical-then-left-sweep check (KAGE kind 7)
     if is_vertical_then_sweep(pts, max_idx) {
         let p_split = pts[max_idx];
         let p_ctrl = pts[(max_idx + pts.len() - 1) / 2];
@@ -362,15 +538,29 @@ fn fit_kage_stroke(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> Ka
         );
     }
 
-    // 4. Sharp elbow corner -> Bend (3) or Otsu (4) vs smooth Curve (2)
+    // 3. Sharp elbow corner -> Bend (3) or Otsu (4) vs smooth Curve (2)
     let corner_angle = corner_sharpness_cos(pts, max_idx);
-    if corner_angle < 0.35 && pts.len() >= 6 {
+    if matches!(script_hint, ScriptHint::Kanji | ScriptHint::Unknown)
+        && corner_angle < 0.35
+        && pts.len() >= 6
+        && chord >= arc_len * 0.55
+    {
         let elbow = pts[max_idx];
         // Check if corner turns sharply rightward after going down/left (Otsu-like)
         if p_end.x > elbow.x + 15.0 && elbow.y > p_start.y + 15.0 && p_end.y >= elbow.y - 12.0 {
             return KageStroke::new(StrokeKind::Otsu, head, tail, vec![p_start, elbow, p_end]);
         }
         return KageStroke::new(StrokeKind::Bend, head, tail, vec![p_start, elbow, p_end]);
+    }
+
+    // 4. Closed loop or genuine inflection or strong Kana/Kuzushiji curve -> Cubic Bezier (6)
+    let inflections = count_curvature_sign_changes(pts);
+    if chord < arc_len * 0.45
+        || (inflections >= 1 && max_dev > 5.5)
+        || (script_hint != ScriptHint::Kanji && max_dev > 7.0)
+    {
+        let (c1, c2) = fit_cubic_controls(pts);
+        return KageStroke::new(StrokeKind::Cubic, head, tail, vec![p_start, c1, c2, p_end]);
     }
 
     // 5. Quadratic Bezier fit -> Curve (2)

@@ -1,6 +1,6 @@
 mod server;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::net::SocketAddr;
@@ -15,7 +15,7 @@ use moji_glyph_io::{
 };
 use moji_kage::{
     parse_kage_lossy, rasterize_glyph, render_glyph, resolve_glyph, to_svg, FontStyle,
-    MemoryComponentStore, StyleParams,
+    KageEntry, MemoryComponentStore, StyleParams,
 };
 use moji_kage_ai::neural::dataset::apply_elastic_kuzushiji_warp;
 use moji_kage_ai::neural::{
@@ -26,11 +26,12 @@ use moji_kage_ai::{
     classify_glyphwiki_name, DerivationResult, GlyphCategory, GlyphIndex, HybridKageDeriver,
     TriageStatus,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::server::{build_router, load_drafts_jsonl, persist_drafts_jsonl, SavedDraftRecord, ServerState};
 
 #[derive(Parser)]
-#[command(name = "moji-kage", version, about = "Pure Rust KAGE AI Engine, GJ Auditor & Web Editor Server")]
+#[command(name = "moji-kage-ai", version, about = "Pure Rust KAGE AI Engine, GJ Auditor & Web Editor Server")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -166,6 +167,25 @@ enum Commands {
         encoder_model: Option<PathBuf>,
         #[arg(long, default_value_t = 30)]
         samples: usize,
+    },
+    /// Run deterministic multi-cohort benchmark (Missing GJ + held-out scripts) with optional baseline comparison
+    Bench {
+        #[arg(long)]
+        index: PathBuf,
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        missing_gj: PathBuf,
+        #[arg(long)]
+        acgjm: PathBuf,
+        #[arg(long)]
+        encoder_model: Option<PathBuf>,
+        #[arg(long)]
+        stroke_model: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        compare: Option<PathBuf>,
     },
     /// Render a KAGE string to an SVG file
     Render {
@@ -625,6 +645,178 @@ async fn run() -> Result<(), String> {
             );
         }
 
+        Commands::Bench {
+            index: index_path,
+            dump,
+            missing_gj,
+            acgjm,
+            encoder_model,
+            stroke_model,
+            out,
+            compare,
+        } => {
+            let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
+            let index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
+            let indexed_names: std::collections::HashSet<&str> =
+                index.entries.iter().map(|e| e.name.as_str()).collect();
+            let ttf = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
+            let missing_entries = load_missing_gj_jsonl(&missing_gj).map_err(|e| e.to_string())?;
+            let enc = load_optional_encoder(encoder_model.as_ref())?;
+            let snet = load_optional_stroke(stroke_model.as_ref())?;
+
+            let mut deriver = HybridKageDeriver::new(&index, &gw.store, FontStyle::Mincho);
+            if let Some(ref e) = enc {
+                deriver.encoder_net = Some(e);
+            }
+            if let Some(ref s) = snet {
+                deriver.stroke_net = Some(s);
+            }
+
+            let run_gj_slice = |offset: usize, limit: usize| -> Vec<BenchItem> {
+                missing_entries
+                    .iter()
+                    .skip(offset)
+                    .take(limit)
+                    .filter_map(|entry| {
+                        let target = extract_font_glyph_by_codepoint_opts(
+                            &entry.figure_name,
+                            &ttf,
+                            entry.provisional_codepoint,
+                            FontAlignMode::EmBox,
+                            Some(entry.script_hint),
+                            false,
+                        )
+                        .ok()?;
+                        let res = deriver.derive(&target, 3);
+                        Some(bench_item_from_result(&res))
+                    })
+                    .collect()
+            };
+
+            let early_items = run_gj_slice(0, 15);
+            let kanji_items = run_gj_slice(800, 15);
+            let complex_items = run_gj_slice(1600, 15);
+
+            // 18 held-out GlyphWiki glyphs not in index (6 kanji, 6 kana, 6 kuzushiji-warped)
+            let per_split = 6usize;
+            let mut held_kanji = Vec::new();
+            let mut held_kana = Vec::new();
+            let mut held_kuzu = Vec::new();
+            for name in &gw.names {
+                let Some(kage) = gw.lookup(name) else {
+                    continue;
+                };
+                if !is_non_empty_kage(kage) {
+                    continue;
+                }
+                if let Some((cat, _)) = classify_glyphwiki_name(name) {
+                    match cat {
+                        GlyphCategory::WholeKanji | GlyphCategory::GjExisting
+                            if !indexed_names.contains(name.as_str()) && held_kanji.len() < per_split =>
+                        {
+                            held_kanji.push((name.clone(), kage.to_string(), ScriptHint::Kanji, false));
+                        }
+                        GlyphCategory::Kana | GlyphCategory::Hentaigana => {
+                            if !indexed_names.contains(name.as_str()) && held_kana.len() < per_split {
+                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
+                            } else if held_kuzu.len() < per_split {
+                                held_kuzu.push((
+                                    format!("{name}-kuzushiji"),
+                                    kage.to_string(),
+                                    ScriptHint::Kuzushiji,
+                                    true,
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if held_kanji.len() >= per_split
+                    && held_kana.len() >= per_split
+                    && held_kuzu.len() >= per_split
+                {
+                    break;
+                }
+            }
+            if held_kana.len() < per_split {
+                for name in &gw.names {
+                    if let Some((GlyphCategory::Kana | GlyphCategory::Hentaigana, _)) =
+                        classify_glyphwiki_name(name)
+                    {
+                        if let Some(kage) = gw.lookup(name) {
+                            if is_non_empty_kage(kage) && held_kana.len() < per_split {
+                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
+                            }
+                        }
+                    }
+                }
+            }
+            let mut held_all = Vec::new();
+            held_all.extend(held_kanji);
+            held_all.extend(held_kana);
+            held_all.extend(held_kuzu);
+
+            let held_items: Vec<BenchItem> = held_all
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, (name, kage, hint, warp))| {
+                    let (mut parsed, _) = parse_kage_lossy(&kage);
+                    let style = if warp {
+                        let exp = resolve_glyph(&parsed, &gw.store, 12);
+                        let mut strokes: Vec<_> = exp.into_iter().map(|e| e.stroke).collect();
+                        apply_elastic_kuzushiji_warp(&mut strokes, i as u64 + 99);
+                        parsed = moji_kage::KageGlyph {
+                            entries: strokes.into_iter().map(KageEntry::Stroke).collect(),
+                        };
+                        let mut p = StyleParams::mincho();
+                        p.min_half_h = 3.2;
+                        p.min_half_v = 6.5;
+                        p
+                    } else {
+                        StyleParams::mincho()
+                    };
+                    let mask128 = rasterize_glyph(&parsed, &gw.store, style, 128);
+                    let target = moji_glyph_io::build_target_glyph(
+                        name,
+                        mask128,
+                        hint,
+                        if hint == ScriptHint::Kanji { 0.2 } else { 0.85 },
+                        1,
+                        false,
+                    );
+                    if target.features_128.ink_ratio < 0.005 {
+                        return None;
+                    }
+                    let res = deriver.derive(&target, 3);
+                    Some(bench_item_from_result(&res))
+                })
+                .collect();
+
+            let report = BenchReport {
+                cohorts: vec![
+                    summarize_cohort("gj_early_15", early_items),
+                    summarize_cohort("gj_kanji_15", kanji_items),
+                    summarize_cohort("gj_complex_15", complex_items),
+                    summarize_cohort("heldout_multi", held_items),
+                ],
+            };
+
+            if let Some(parent) = out.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let f = File::create(&out).map_err(|e| e.to_string())?;
+            serde_json::to_writer_pretty(BufWriter::new(f), &report).map_err(|e| e.to_string())?;
+
+            if let Some(base_path) = compare {
+                let bf = File::open(&base_path).map_err(|e| e.to_string())?;
+                let base: BenchReport = serde_json::from_reader(bf).map_err(|e| e.to_string())?;
+                print_bench_comparison(&base, &report);
+            } else {
+                print_bench_summary(&report);
+            }
+            eprintln!("Wrote benchmark report to {}", out.display());
+        }
+
         Commands::Render {
             kage,
             style,
@@ -779,3 +971,207 @@ fn write_html_report(
     writeln!(w, "</div></body></html>").map_err(|e| e.to_string())?;
     w.flush().map_err(|e| e.to_string())
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BenchReport {
+    cohorts: Vec<CohortReport>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CohortReport {
+    name: String,
+    count: usize,
+    mean_iou: f32,
+    median_iou: f32,
+    mean_chamfer_kage: f32,
+    mean_max_missing_blob: f32,
+    mean_strokes: f32,
+    median_strokes: usize,
+    max_strokes: usize,
+    mean_tiny_strokes: f32,
+    component_reuse_rate: f32,
+    high_confidence: usize,
+    needs_review: usize,
+    abstain: usize,
+    strategies: BTreeMap<String, usize>,
+    items: Vec<BenchItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BenchItem {
+    id: String,
+    script: String,
+    strategy: String,
+    source_reference: Option<String>,
+    iou: f32,
+    chamfer_kage: f32,
+    max_missing_blob: usize,
+    stroke_count: usize,
+    component_count: usize,
+    tiny_strokes: usize,
+    status: TriageStatus,
+}
+
+fn count_tiny_chord_strokes(kage: &str, max_chord: f32) -> usize {
+    let (glyph, _) = parse_kage_lossy(kage);
+    glyph
+        .entries
+        .iter()
+        .filter(|e| match e {
+            KageEntry::Stroke(s) if s.points.len() >= 2 => {
+                let p0 = s.points[0];
+                let p1 = *s.points.last().unwrap();
+                p0.dist(p1) < max_chord
+            }
+            _ => false,
+        })
+        .count()
+}
+
+fn bench_item_from_result(res: &DerivationResult) -> BenchItem {
+    let q = &res.best.quality;
+    let tiny_strokes = count_tiny_chord_strokes(&res.best.kage, 9.0);
+    BenchItem {
+        id: res.target_id.clone(),
+        script: res.script_hint.as_str().to_string(),
+        strategy: res.best.strategy.as_str().to_string(),
+        source_reference: res.best.source_reference.clone(),
+        iou: q.iou,
+        chamfer_kage: q.chamfer_kage,
+        max_missing_blob: q.max_missing_blob,
+        stroke_count: q.stroke_count,
+        component_count: q.component_count,
+        tiny_strokes,
+        status: q.status,
+    }
+}
+
+fn summarize_cohort(name: &str, items: Vec<BenchItem>) -> CohortReport {
+    let count = items.len();
+    let n = count.max(1) as f32;
+    let mean_iou = items.iter().map(|i| i.iou).sum::<f32>() / n;
+    let mean_chamfer_kage = items.iter().map(|i| i.chamfer_kage).sum::<f32>() / n;
+    let mean_max_missing_blob = items.iter().map(|i| i.max_missing_blob as f32).sum::<f32>() / n;
+    let mean_strokes = items.iter().map(|i| i.stroke_count as f32).sum::<f32>() / n;
+    let mean_tiny_strokes = items.iter().map(|i| i.tiny_strokes as f32).sum::<f32>() / n;
+    let comp_used = items.iter().filter(|i| i.component_count > 0).count();
+    let component_reuse_rate = comp_used as f32 / n;
+
+    let mut ious: Vec<f32> = items.iter().map(|i| i.iou).collect();
+    ious.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let median_iou = if ious.is_empty() {
+        0.0
+    } else {
+        ious[ious.len() / 2]
+    };
+
+    let mut strokes: Vec<usize> = items.iter().map(|i| i.stroke_count).collect();
+    strokes.sort_unstable();
+    let median_strokes = if strokes.is_empty() {
+        0
+    } else {
+        strokes[strokes.len() / 2]
+    };
+    let max_strokes = strokes.last().copied().unwrap_or(0);
+
+    let high_confidence = items
+        .iter()
+        .filter(|i| i.status == TriageStatus::HighConfidence)
+        .count();
+    let needs_review = items
+        .iter()
+        .filter(|i| i.status == TriageStatus::NeedsReview)
+        .count();
+    let abstain = items
+        .iter()
+        .filter(|i| i.status == TriageStatus::Abstain)
+        .count();
+
+    let mut strategies = BTreeMap::new();
+    for it in &items {
+        *strategies.entry(it.strategy.clone()).or_insert(0) += 1;
+    }
+
+    CohortReport {
+        name: name.to_string(),
+        count,
+        mean_iou,
+        median_iou,
+        mean_chamfer_kage,
+        mean_max_missing_blob,
+        mean_strokes,
+        median_strokes,
+        max_strokes,
+        mean_tiny_strokes,
+        component_reuse_rate,
+        high_confidence,
+        needs_review,
+        abstain,
+        strategies,
+        items,
+    }
+}
+
+fn print_bench_summary(report: &BenchReport) {
+    println!(
+        "{:<16} | {:>5} | {:>8} | {:>7} | {:>11} | {:>9} | {:>6} | {:>8}",
+        "Cohort", "Count", "MeanIoU", "Chamfer", "Med/MaxStrk", "MeanTiny", "Comp%", "HighConf"
+    );
+    println!("{}", "-".repeat(86));
+    for c in &report.cohorts {
+        println!(
+            "{:<16} | {:>5} | {:>8.3} | {:>7.2} | {:>5}/{:<5} | {:>9.1} | {:>5.1}% | {:>3}/{:<4}",
+            c.name,
+            c.count,
+            c.mean_iou,
+            c.mean_chamfer_kage,
+            c.median_strokes,
+            c.max_strokes,
+            c.mean_tiny_strokes,
+            c.component_reuse_rate * 100.0,
+            c.high_confidence,
+            c.count
+        );
+    }
+}
+
+fn print_bench_comparison(base: &BenchReport, cur: &BenchReport) {
+    let base_map: HashMap<&str, &CohortReport> =
+        base.cohorts.iter().map(|c| (c.name.as_str(), c)).collect();
+    println!(
+        "{:<14} | {:<17} | {:<15} | {:<15} | {:<13} | {:<12}",
+        "Cohort", "Mean IoU (v0->v1)", "MedStrokes", "MeanTiny", "Comp%", "HighConf"
+    );
+    println!("{}", "-".repeat(100));
+    for c in &cur.cohorts {
+        if let Some(b) = base_map.get(c.name.as_str()) {
+            println!(
+                "{:<14} | {:>5.3} -> {:>5.3}    | {:>4} -> {:>4}    | {:>5.1} -> {:>5.1}  | {:>4.1} -> {:>4.1}% | {:>3} -> {:>3}/{}",
+                c.name,
+                b.mean_iou,
+                c.mean_iou,
+                b.median_strokes,
+                c.median_strokes,
+                b.mean_tiny_strokes,
+                c.mean_tiny_strokes,
+                b.component_reuse_rate * 100.0,
+                c.component_reuse_rate * 100.0,
+                b.high_confidence,
+                c.high_confidence,
+                c.count
+            );
+        } else {
+            println!(
+                "{:<14} | N/A -> {:>5.3}      | N/A -> {:>4}     | N/A -> {:>5.1}   | N/A -> {:>4.1}% | N/A -> {}/{}",
+                c.name,
+                c.mean_iou,
+                c.median_strokes,
+                c.mean_tiny_strokes,
+                c.component_reuse_rate * 100.0,
+                c.high_confidence,
+                c.count
+            );
+        }
+    }
+}
+
