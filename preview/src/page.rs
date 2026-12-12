@@ -308,9 +308,10 @@ pub(super) fn render(
     }
     out.push_str("</nav></section>");
     if view.editorial {
-        out.push_str("<p><a href=\"/editorial/proposals\">訂正提案を確認</a></p>");
+        out.push_str("<nav aria-label=\"編集\"><a href=\"/editorial/proposals\">訂正提案を確認</a><a href=\"/editorial/account\">アカウント</a></nav>");
+    } else {
+        out.push_str(include_str!("handwriting.html"));
     }
-    out.push_str(include_str!("handwriting.html"));
     if let Some(message) = message {
         let _ = write!(
             out,

@@ -21,8 +21,7 @@ export default {
     }
 
     if (env.SEARCH && (path === "/search" || path === "/search/style.css" || path === "/sitemap.xml" ||
-        path === "/api/v1/search" || path.startsWith("/char/") ||
-        (env.EDITORIAL_PREVIEW === "1" && path.startsWith("/editorial/")))) {
+        path === "/api/v1/search" || path.startsWith("/char/"))) {
       return env.SEARCH.fetch(request);
     }
 
