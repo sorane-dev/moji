@@ -78,12 +78,12 @@ impl Default for MinchoParams {
 
             horiz_half_w: 2.824325,
             vert_half_w: 5.982245,
-            curve_half_w: 7.115975,
+            curve_half_w: 6.965974999999999,
             diag_contrast: 0.35,
             modifier_thin_scale: 0.84,
 
             uroko_w: 21.683125,
-            uroko_h: 10.31523125,
+            uroko_h: 10.81523125,
             uroko_curve: 0.152,
             uroko_short_threshold: 40.0,
 
@@ -118,9 +118,9 @@ impl Default for MinchoParams {
             bend_radius: 9.40425,
             bend_horiz_ratio: 1.0,
 
-            density_strength: 0.42,
+            density_strength: 0.433,
             density_min_scale: 0.64,
-            density_global_thresh: 10.316875,
+            density_global_thresh: 10.641874999999999,
         }
     }
 }
@@ -182,10 +182,24 @@ impl MinchoParams {
             pspec!(hook_up_dy, 8.0, 30.0, 1.5),
             pspec!(bend_radius, 8.0, 26.0, 2.0),
             pspec!(bend_horiz_ratio, 0.45, 1.00, 0.07),
-            pspec!(scale_x, 0.90, 1.12, 0.015),
-            pspec!(scale_y, 0.90, 1.12, 0.015),
-            pspec!(offset_x, -8.0, 8.0, 1.0),
-            pspec!(offset_y, -8.0, 8.0, 1.0),
+            pspec!(scale_x, 0.90, 1.12, 0.008),
+            pspec!(scale_y, 0.90, 1.12, 0.008),
+            pspec!(offset_x, -8.0, 8.0, 0.5),
+            pspec!(offset_y, -8.0, 8.0, 0.5),
+        ]
+    }
+
+    /// Focused subset of core density and stroke-weight parameters for rebalancing
+    /// without distorting already-converged Mincho serif/head/framing geometry.
+    pub fn tunable_weight_density_specs() -> &'static [ParamSpec] {
+        &[
+            pspec!(density_strength, 0.0, 0.65, 0.04),
+            pspec!(density_min_scale, 0.50, 0.90, 0.04),
+            pspec!(density_global_thresh, 6.0, 16.0, 1.0),
+            pspec!(vert_half_w, 4.5, 10.5, 0.15),
+            pspec!(curve_half_w, 4.5, 10.5, 0.15),
+            pspec!(horiz_half_w, 1.6, 5.2, 0.10),
+            pspec!(uroko_h, 4.0, 15.0, 0.5),
         ]
     }
 }

@@ -245,3 +245,105 @@ fn extended_head_codes_preserve_readable_symbol_weight() {
         "expected horizontal 7032 bar not to collapse: area_h={area_h}"
     );
 }
+
+#[test]
+fn long_kana_dotstop_curves_preserve_directional_contrast() {
+    let mut store = MemoryGlyphStore::new();
+    // Chained Kana 2:7:8 -> 2:32:8 horizontal vs vertical pair
+    store.insert(
+        "kana_horiz",
+        "2:7:8:20:100:45:92:70:100$2:32:8:70:100:115:96:160:100",
+    );
+    store.insert(
+        "kana_vert",
+        "2:7:8:100:20:92:45:100:70$2:32:8:100:70:96:115:100:160",
+    );
+    // Cubic 6:7:8 horizontal vs vertical arc
+    store.insert("cubic_horiz", "6:7:8:20:100:65:88:115:92:165:100");
+    store.insert("cubic_vert", "6:7:8:100:20:88:65:92:115:100:165");
+    // Long Kanji oblique teardrop dot vs identical-coordinate 2:32:8 continuation stroke
+    store.insert("kanji_teardrop", "2:7:8:55:34:100:65:145:75");
+    store.insert("cont_32_8", "2:32:8:55:34:100:65:145:75");
+    store.insert("short_dot", "2:7:8:100:40:112:52:122:65");
+
+    let opts = RenderOptions::default();
+    let kana_h = render_glyph(&store, "kana_horiz", &opts).unwrap();
+    let kana_v = render_glyph(&store, "kana_vert", &opts).unwrap();
+    let cubic_h = render_glyph(&store, "cubic_horiz", &opts).unwrap();
+    let cubic_v = render_glyph(&store, "cubic_vert", &opts).unwrap();
+    let kanji_dot = render_glyph(&store, "kanji_teardrop", &opts).unwrap();
+    let cont_32_8 = render_glyph(&store, "cont_32_8", &opts).unwrap();
+    let short_dot = render_glyph(&store, "short_dot", &opts).unwrap();
+
+    for path in [&kana_h, &kana_v, &cubic_h, &cubic_v, &kanji_dot, &cont_32_8, &short_dot] {
+        let stats = inspect_outline(path);
+        assert_eq!(stats.non_finite_coords, 0);
+        assert!(stats.contour_count > 0);
+    }
+
+    let area_kh = kana_h.area().abs();
+    let area_kv = kana_v.area().abs();
+    let area_ch = cubic_h.area().abs();
+    let area_cv = cubic_v.area().abs();
+    let area_kd = kanji_dot.area().abs();
+    let area_c32 = cont_32_8.area().abs();
+    let area_dot = short_dot.area().abs();
+
+    assert!(
+        area_kh < area_kv,
+        "expected chained horizontal kana curve thinner than vertical: horiz={area_kh}, vert={area_kv}"
+    );
+    assert!(
+        area_ch < area_cv,
+        "expected cubic 6:7:8 horizontal arc thinner than vertical: horiz={area_ch}, vert={area_cv}"
+    );
+    assert!(
+        area_kd > area_c32,
+        "expected long kanji teardrop dot to retain fuller weight than 2:32:8 continuation: teardrop={area_kd}, cont={area_c32}"
+    );
+    assert!(
+        area_dot > 0.0,
+        "expected short kanji dot to render positive area: dot={area_dot}"
+    );
+}
+
+#[test]
+fn dense_stroke_global_thinning_saturates_smoothly() {
+    let store = MemoryGlyphStore::new();
+    let params = moji_kage_engine::MinchoParams::default();
+
+    let make_non_overlapping = |count: usize| -> Vec<moji_kage_format::ExpandedStroke> {
+        let mut kage = String::new();
+        for i in 0..count {
+            let x = 20 + (i % 7) * 24;
+            let y = 20 + (i / 7) * 35;
+            if !kage.is_empty() {
+                kage.push('$');
+            }
+            kage.push_str(&format!("1:0:0:{x}:{y}:{x}:{}", y + 10));
+        }
+        moji_kage_format::expand_kage(&store, &kage, 1).strokes
+    };
+
+    let sparse = make_non_overlapping(5);
+    let dense = make_non_overlapping(35);
+
+    let a_sparse = moji_kage_engine::analyze_strokes(&sparse, &params);
+    let a_dense = moji_kage_engine::analyze_strokes(&dense, &params);
+
+    assert_eq!(a_sparse.len(), 5);
+    assert_eq!(a_dense.len(), 35);
+    assert!(
+        (a_sparse[0].scale_v - 1.0).abs() < 1e-9,
+        "expected 5-stroke glyph unthinned: scale_v={}",
+        a_sparse[0].scale_v
+    );
+    let linear_thin = 1.0 - params.density_strength * 0.015 * (35.0 - params.density_global_thresh);
+    assert!(
+        a_dense[0].scale_v > linear_thin + 0.03 && a_dense[0].scale_v < 1.0,
+        "expected 35-stroke global thinning to saturate above linear ({linear_thin:.4}): scale_v={:.4}",
+        a_dense[0].scale_v
+    );
+}
+
+

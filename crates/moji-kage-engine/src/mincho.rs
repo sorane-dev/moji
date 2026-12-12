@@ -495,6 +495,10 @@ fn build_straight(
         && p2.x > p1.x + 15.0
         && p2.y >= p1.y - 5.0;
     let is_short_dot = len <= 72.0;
+    let is_teardrop_dot = tail.tail_shape() == TailShape::DotStop
+        && head.head_shape() == HeadShape::ThinStart
+        && !a.dot_tail_chained
+        && p2.y > p1.y;
     let samples = 12usize;
     let mut ribbon = Vec::with_capacity(samples);
     for i in 0..samples {
@@ -508,6 +512,7 @@ fn build_straight(
             tail,
             is_right_sweep,
             is_short_dot,
+            is_teardrop_dot,
             a,
             params,
         );
@@ -634,6 +639,7 @@ fn stroke_width_profile(
     tail: EndpointCode,
     is_right_sweep: bool,
     is_short_dot: bool,
+    is_teardrop_dot: bool,
     a: &AnalyzedStroke<'_>,
     params: &MinchoParams,
 ) -> f64 {
@@ -644,11 +650,19 @@ fn stroke_width_profile(
     if h_shape == HeadShape::ThinStart && t_shape == TailShape::DotStop {
         let s_w = params.dot_start_w * a.scale_v * a.modifier_scale;
         let e_w = params.dot_end_w * a.scale_v * a.modifier_scale;
-        if is_short_dot {
-            return (s_w + (e_w - s_w) * t.powf(params.dot_taper_exp)).max(0.25);
+        if is_teardrop_dot {
+            if is_short_dot {
+                return (s_w + (e_w - s_w) * t.powf(params.dot_taper_exp)).max(0.25);
+            } else {
+                let start = (s_w * 1.45).max(base_hw * 0.65);
+                return (start + (e_w - start) * t.powf(0.62)).max(0.25);
+            }
         } else {
-            let start = (s_w * 1.45).max(base_hw * 0.65);
-            return (start + (e_w - start) * t.powf(0.62)).max(0.25);
+            // Kana/non-teardrop curved DotStop (6:7:8 cubic arcs, chained 2:7:8 entry
+            // segments feeding head=32:tail=8, upward/horizontal 2:7:8)
+            let target = (base_hw * 0.94).min(e_w);
+            let start = (s_w * 0.95).min(target * 0.55);
+            return (start + (target - start) * t.powf(0.75)).max(0.25);
         }
     }
 
@@ -680,8 +694,14 @@ fn stroke_width_profile(
             w = tip + (w - tip) * taper;
         }
         TailShape::DotStop => {
-            let e_w = (params.dot_end_w * a.scale_v * a.modifier_scale).max(w);
-            w += (e_w - w) * t.powf(1.2);
+            if h_shape == HeadShape::ConnectVert {
+                // Continuation curve segment (2:32:8 / 6:32:8): preserve directional width
+                // without inflating to kanji teardrop dot_end_w.
+                w *= 0.94;
+            } else {
+                let e_w = (params.dot_end_w * a.scale_v * a.modifier_scale).max(w);
+                w += (e_w - w) * t.powf(1.2);
+            }
         }
         _ => {}
     }
@@ -709,14 +729,17 @@ fn build_curved_centerline(
         && pn.x > p0.x + 15.0
         && pn.y >= p0.y - 5.0;
     let is_short_dot = len <= 72.0;
+    let is_cubic = matches!(cl, Centerline::Cubic(_));
+    let is_quad_kana_arc = matches!(cl, Centerline::Quad(q) if q.p2.y <= q.p0.y);
+    let is_teardrop_dot = tail.tail_shape() == TailShape::DotStop
+        && head.head_shape() == HeadShape::ThinStart
+        && !is_cubic
+        && !a.dot_tail_chained
+        && !is_quad_kana_arc;
 
     let split_opt = cl.straight_split();
     let (head_sh, head_sv) = extended_head_scales(head);
-    let cubic_scale = if matches!(cl, Centerline::Cubic(_)) {
-        0.92
-    } else {
-        1.0
-    };
+    let cubic_scale = if is_cubic { 0.92 } else { 1.0 };
     let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
     let mut samples = Vec::with_capacity(n + 3);
@@ -761,6 +784,7 @@ fn build_curved_centerline(
             tail,
             is_right_sweep,
             is_short_dot,
+            is_teardrop_dot,
             a,
             params,
         );
@@ -802,7 +826,13 @@ fn build_curved_centerline(
         match tail.tail_shape() {
             TailShape::SweepSharp => RibbonCap::Pointed { tip_ext: 1.8 },
             TailShape::DotStop => RibbonCap::Round {
-                bulge: if is_short_dot { 0.95 } else { 0.65 },
+                bulge: if is_teardrop_dot && is_short_dot {
+                    0.95
+                } else if a.dot_tail_chained {
+                    0.35
+                } else {
+                    0.55
+                },
             },
             TailShape::HookLeft => {
                 let end_hw = samples.last().map(|s| s.top_w).unwrap_or(params.curve_half_w);

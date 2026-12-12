@@ -18,7 +18,7 @@ pub use corpus::{Corpus, CorpusEntry, IvsPair, SourceSet, build_corpus};
 pub use metrics::{
     AggregateSummary, EvalReport, GapCause, GlyphEval, IvsPairResult, evaluate_corpus,
 };
-pub use optimize::{TuneConfig, TuneProvenance, TuneResult, tune_params};
+pub use optimize::{TuneConfig, TuneProvenance, TuneResult, TuneScope, tune_params};
 pub use raster::{rasterize_kage_path, render_contact_sheet};
 pub use ref_font::RefFont;
 pub use report::write_eval_outputs;
