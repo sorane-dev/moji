@@ -435,6 +435,54 @@
       ]
     },
     {
+      "id": "gjs-variant-full",
+      "title": "GJS 異体字クラスタ 完全版",
+      "publisher": "GJS",
+      "version": "dict20261129d/full",
+      "landing_url": "https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md",
+      "terms": "CC BY-SA 2.1 JPおよび同梱のNOTICEと出典別ライセンス",
+      "use": "手書き候補から関連字形への案内",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "clusters.csv",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/clusters.csv",
+          "bytes": 986551,
+          "sha256": "573613f37c56fddca2edcb75cb40dfeb046572d736069e4ca17b3fcec3735ea7"
+        },
+        {
+          "name": "NOTICE.md",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md",
+          "bytes": 3893,
+          "sha256": "3445e80dea42fd1a17dd207fb7e0f3e9caada057a41db55dbf7947ebe93a47cf"
+        },
+        {
+          "name": "LICENSE-Mozc.txt",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/LICENSE-Mozc.txt",
+          "bytes": 5734,
+          "sha256": "44cdd923b91ea9199293abecc2762c70c87dbf1e581c027a94c416368d1a648c"
+        },
+        {
+          "name": "LICENSE-NIJL.txt",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/LICENSE-NIJL.txt",
+          "bytes": 1088,
+          "sha256": "236c7c46417e1d8c23bdc6d01b017ccfe53a155471359564b1b052df03bc5d06"
+        },
+        {
+          "name": "LICENSE-OpenCC.txt",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/LICENSE-OpenCC.txt",
+          "bytes": 9165,
+          "sha256": "b534e465949558eec2597b04f5092b5e161236a68dfbfd04d547592ac3964308"
+        },
+        {
+          "name": "LICENSE-Unicode.txt",
+          "url": "https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/LICENSE-Unicode.txt",
+          "bytes": 1995,
+          "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+        }
+      ]
+    },
+    {
       "id": "glyphwiki",
       "title": "GlyphWiki KAGE ダンプ",
       "publisher": "GlyphWiki Project",

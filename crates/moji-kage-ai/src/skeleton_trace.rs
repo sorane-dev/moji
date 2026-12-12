@@ -2,7 +2,13 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use kurbo::{CubicBez, ParamCurve, Point as KPoint, QuadBez};
 use moji_glyph_io::{connected_components, GlyphFeatures, ScriptHint, TargetGlyph};
-use moji_kage::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
+use moji_kage::{
+    rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, KageStroke, Point,
+    StrokeKind, StyleParams,
+};
+
+use crate::eval::{evaluate_kage, QualityReport};
+use crate::optimizer::{optimize_kage, OptimizeConfig};
 
 pub fn effective_script_hint(target: &TargetGlyph) -> ScriptHint {
     if target.script_hint == ScriptHint::Kana
@@ -775,3 +781,155 @@ fn quad_fit_rms_error(pts: &[Point], p0: Point, c: Point, p2: Point) -> f32 {
 fn _keep_cubic_in_scope(_c: CubicBez) {}
 #[allow(dead_code)]
 fn _keep_vecdeque_in_scope(_q: VecDeque<usize>) {}
+
+pub fn fill_residual_holes(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn ComponentStore,
+    style: FontStyle,
+) -> Option<(KageGlyph, QualityReport)> {
+    let params = StyleParams::for_style(style);
+    let t128 = &target.features_128.ink;
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    let mut improved_any = false;
+
+    for pass in 0..2usize {
+        let max_strokes = if pass == 0 { 34 } else { 32 };
+        if cur_rep.max_missing_blob < 16 || cur_rep.stroke_count > max_strokes {
+            break;
+        }
+        let cur_mask = rasterize_glyph(&cur_glyph, store, params, 128);
+        let mut missing_128 = vec![0.0f32; 128 * 128];
+        for i in 0..(128 * 128) {
+            if t128[i] >= 0.4 && cur_mask[i] < 0.3 {
+                missing_128[i] = t128[i];
+            }
+        }
+        let extracted = extract_strokes_from_mask(
+            &missing_128,
+            &target.features_128.sdf,
+            target.script_hint,
+            3,
+        );
+        let mut cands: Vec<_> = extracted
+            .into_iter()
+            .filter(|s| s.points.len() >= 2 && s.points[0].dist(*s.points.last().unwrap()) >= 6.0)
+            .collect();
+        if cands.is_empty() {
+            break;
+        }
+        cands.sort_by(|a, b| {
+            let ca = a.points[0].dist(*a.points.last().unwrap());
+            let cb = b.points[0].dist(*b.points.last().unwrap());
+            cb.partial_cmp(&ca).unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        let mut cand_glyph = cur_glyph.clone();
+        for s in cands.into_iter().take(4) {
+            cand_glyph.entries.push(KageEntry::Stroke(s));
+        }
+        let opt_cfg = OptimizeConfig {
+            style,
+            max_rounds: 1,
+            global_align: false,
+            optimize_components: cur_glyph.component_count() > 0,
+            optimize_strokes: true,
+            optimize_ornaments: false,
+            prune_redundant_strokes: false,
+        };
+        let (filled, filled_rep) = optimize_kage(target, &cand_glyph, store, &opt_cfg);
+        if filled_rep.composite_score > cur_rep.composite_score + 0.002
+            || (filled_rep.iou > cur_rep.iou + 0.008
+                && filled_rep.composite_score >= cur_rep.composite_score)
+        {
+            cur_glyph = filled;
+            cur_rep = filled_rep;
+            improved_any = true;
+        } else {
+            break;
+        }
+    }
+
+    if improved_any {
+        Some((cur_glyph, cur_rep))
+    } else {
+        None
+    }
+}
+
+/// Shared Native + WASM skeleton tracing derivation returning `(source_reference, kage, QualityReport)` sorted best-first.
+pub fn derive_skeleton_candidates(
+    target: &TargetGlyph,
+    store: &dyn ComponentStore,
+    style: FontStyle,
+) -> Vec<(String, String, QualityReport)> {
+    let opt_cfg = OptimizeConfig {
+        style,
+        max_rounds: 2,
+        global_align: true,
+        optimize_components: false,
+        optimize_strokes: true,
+        optimize_ornaments: true,
+        prune_redundant_strokes: true,
+    };
+
+    let mut out = Vec::new();
+    let traced = trace_target_with_hint(target, target.script_hint);
+    if !traced.entries.is_empty() {
+        let (opt_glyph, opt_rep) = optimize_kage(target, &traced, store, &opt_cfg);
+        let raw_rep = evaluate_kage(target, &traced, store, style);
+
+        if let Some((fg, fq)) = fill_residual_holes(target, &opt_glyph, &opt_rep, store, style) {
+            out.push(("medial_axis+optimize+fill".to_string(), fg.to_kage_string(), fq));
+        }
+        let opt_composite = opt_rep.composite_score;
+        out.push((
+            "medial_axis+optimize".to_string(),
+            opt_glyph.to_kage_string(),
+            opt_rep,
+        ));
+        if raw_rep.composite_score > opt_composite {
+            out.push((
+                "medial_axis_raw".to_string(),
+                traced.to_kage_string(),
+                raw_rep,
+            ));
+        }
+    }
+
+    if target.script_hint == ScriptHint::Kanji
+        && effective_script_hint(target) == ScriptHint::Kana
+    {
+        let kana_traced = trace_target_with_hint(target, ScriptHint::Kana);
+        if !kana_traced.entries.is_empty() {
+            let (kopt, krep) = optimize_kage(target, &kana_traced, store, &opt_cfg);
+            if let Some((kfg, kfq)) = fill_residual_holes(target, &kopt, &krep, store, style) {
+                out.push((
+                    "medial_axis_kana+optimize+fill".to_string(),
+                    kfg.to_kage_string(),
+                    kfq,
+                ));
+            }
+            out.push((
+                "medial_axis_kana+optimize".to_string(),
+                kopt.to_kage_string(),
+                krep,
+            ));
+        }
+    }
+
+    out.sort_by(|a, b| {
+        b.2.composite_score
+            .partial_cmp(&a.2.composite_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut deduped: Vec<(String, String, QualityReport)> = Vec::new();
+    for item in out {
+        if !item.1.trim().is_empty() && !deduped.iter().any(|(_, k, _)| k == &item.1) {
+            deduped.push(item);
+        }
+    }
+    deduped
+}

@@ -129,7 +129,8 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
             suffix,
             "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10"
         ) {
-            return Some((GlyphCategory::Component(format!("-{suffix}")), 0));
+            let prio = if name.starts_with('u') { 0 } else { 1 };
+            return Some((GlyphCategory::Component(format!("-{suffix}")), prio));
         }
     }
 
@@ -168,6 +169,15 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
         return Some((GlyphCategory::WholeKanji, 1));
     }
 
+    // Bare CJK Ext-A (u3400..u4dbf; kana u304..u30f already returned above)
+    if !name.contains('-') && base.len() == 5 && base.starts_with("u3") {
+        return Some((GlyphCategory::WholeKanji, 1));
+    }
+
+    if name.starts_with("jgj-") {
+        return Some((GlyphCategory::GjExisting, 1));
+    }
+
     // BMP -j / -jv variants
     if let Some((_b, suffix)) = name.rsplit_once('-') {
         if is_bmp_4_9 && matches!(suffix, "j" | "jv") {
@@ -175,14 +185,6 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
         }
     }
 
-    // Bare CJK Ext-A (u3400..u4dbf; kana u304..u30f already returned above)
-    if !name.contains('-') && base.len() == 5 && base.starts_with("u3") {
-        return Some((GlyphCategory::WholeKanji, 2));
-    }
-
-    if name.starts_with("jgj-") {
-        return Some((GlyphCategory::GjExisting, 2));
-    }
     if name.starts_with("jmj-") {
         return Some((GlyphCategory::MjExisting, 3));
     }
@@ -206,6 +208,63 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     }
 
     None
+}
+
+fn score_entry_sim(q64_f: &[f32], query_neural: Option<&[f32]>, e: &IndexEntry) -> f32 {
+    let mut dot = 0.0f32;
+    for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
+        dot += a * (b as f32);
+    }
+    let cos64 = dot / (127.0 * 127.0);
+    match query_neural {
+        Some(qn) => {
+            if let Some(qi8) = &e.neural_emb_i8 {
+                if qi8.len() == qn.len() {
+                    let ndot: f32 = qn
+                        .iter()
+                        .zip(qi8.iter())
+                        .map(|(&x, &y)| x * (y as f32 / 127.0))
+                        .sum();
+                    0.72 * cos64 + 0.28 * ndot
+                } else {
+                    cos64
+                }
+            } else if let Some(en) = &e.neural_emb {
+                if en.len() == qn.len() {
+                    let ndot: f32 = qn.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
+                    0.72 * cos64 + 0.28 * ndot
+                } else {
+                    cos64
+                }
+            } else {
+                cos64
+            }
+        }
+        None => cos64,
+    }
+}
+
+pub fn merge_approved_into_dataset(
+    gw: &mut GlyphWikiDataset,
+    approved: &[(String, String)],
+) -> usize {
+    let mut existing: std::collections::HashSet<String> = gw.names.iter().cloned().collect();
+    let mut merged = 0usize;
+    for (name, kage) in approved {
+        if !is_non_empty_kage(kage) {
+            continue;
+        }
+        let clean_name = name.trim().to_string();
+        if clean_name.is_empty() {
+            continue;
+        }
+        gw.store.insert(clean_name.clone(), kage.trim().to_string());
+        if existing.insert(clean_name.clone()) {
+            gw.names.push(clean_name);
+        }
+        merged += 1;
+    }
+    merged
 }
 
 impl GlyphIndex {
@@ -288,37 +347,7 @@ impl GlyphIndex {
                 }
             })
             .map(|(idx, e)| {
-                let mut dot = 0.0f32;
-                for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
-                    dot += a * (b as f32);
-                }
-                let cos64 = dot / (127.0 * 127.0);
-                let sim = match query_neural {
-                    Some(qn) => {
-                        if let Some(qi8) = &e.neural_emb_i8 {
-                            if qi8.len() == qn.len() {
-                                let ndot: f32 = qn
-                                    .iter()
-                                    .zip(qi8.iter())
-                                    .map(|(&x, &y)| x * (y as f32 / 127.0))
-                                    .sum();
-                                0.72 * cos64 + 0.28 * ndot
-                            } else {
-                                cos64
-                            }
-                        } else if let Some(en) = &e.neural_emb {
-                            if en.len() == qn.len() {
-                                let ndot: f32 = qn.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
-                                0.72 * cos64 + 0.28 * ndot
-                            } else {
-                                cos64
-                            }
-                        } else {
-                            cos64
-                        }
-                    }
-                    None => cos64,
-                };
+                let sim = score_entry_sim(&q64_f, query_neural, e);
                 // Slight positional priority bonus when searching components
                 let bonus = if components_only && matches!(e.category, GlyphCategory::Component(_)) {
                     0.04
@@ -349,6 +378,7 @@ impl GlyphIndex {
     pub fn search_positional_components(
         &self,
         feat_64: &GlyphFeatures,
+        query_neural: Option<&[f32]>,
         top_k: usize,
     ) -> Vec<IndexSearchHit> {
         let q64 = compute_descriptor_64(feat_64);
@@ -359,14 +389,7 @@ impl GlyphIndex {
             .par_iter()
             .enumerate()
             .filter(|(_, e)| matches!(&e.category, GlyphCategory::Component(tag) if tag != "-rad"))
-            .map(|(idx, e)| {
-                let mut dot = 0.0f32;
-                for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
-                    dot += a * (b as f32);
-                }
-                let cos64 = dot / (127.0 * 127.0);
-                (idx, cos64)
-            })
+            .map(|(idx, e)| (idx, score_entry_sim(&q64_f, query_neural, e)))
             .collect();
 
         scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
@@ -389,6 +412,7 @@ impl GlyphIndex {
     pub fn search_full_components(
         &self,
         feat_64: &GlyphFeatures,
+        query_neural: Option<&[f32]>,
         top_k: usize,
     ) -> Vec<IndexSearchHit> {
         let q64 = compute_descriptor_64(feat_64);
@@ -403,17 +427,13 @@ impl GlyphIndex {
                     || matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad")
             })
             .map(|(idx, e)| {
-                let mut dot = 0.0f32;
-                for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
-                    dot += a * (b as f32);
-                }
-                let cos64 = dot / (127.0 * 127.0);
+                let sim = score_entry_sim(&q64_f, query_neural, e);
                 let bonus = if matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad") {
                     0.03
                 } else {
                     0.0
                 };
-                (idx, cos64 + bonus)
+                (idx, sim + bonus)
             })
             .collect();
 

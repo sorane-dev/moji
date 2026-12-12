@@ -3,17 +3,27 @@
 use std::collections::BTreeSet;
 use std::io;
 
+#[cfg(feature = "handwriting-cli")]
 use roxmltree::Document;
+#[cfg(feature = "handwriting-cli")]
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
+use super::IndexBuilder;
+#[cfg(feature = "handwriting-cli")]
+use super::Point;
 use super::shape::{Mask, SIDE, fit};
-use super::{IndexBuilder, Point};
+
+#[cfg(feature = "handwriting-kage")]
+mod glyphwiki;
+#[cfg(feature = "handwriting-kage")]
+pub use glyphwiki::{GlyphWikiCoverage, add_glyphwiki_cjk};
 
 type ImportResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// Import the aggregate KanjiVG XML release (after decompression).
+#[cfg(feature = "handwriting-cli")]
 pub fn add_kanjivg(builder: &mut IndexBuilder, xml: &str) -> ImportResult<usize> {
     let doc = Document::parse_with_options(
         xml,
@@ -50,6 +60,7 @@ pub fn add_kanjivg(builder: &mut IndexBuilder, xml: &str) -> ImportResult<usize>
     Ok(imported)
 }
 
+#[cfg(feature = "handwriting-cli")]
 fn append_path(strokes: &mut Vec<Vec<Point>>, data: &str) -> ImportResult<()> {
     let mut current = Vec::<Point>::new();
     const STEPS: usize = 8;
@@ -205,6 +216,10 @@ fn font_mask(face: &Face<'_>, glyph: GlyphId) -> Option<Mask> {
     let mut outline = Outline(PathBuilder::new());
     face.outline_glyph(glyph, &mut outline)?;
     let path = outline.0.finish()?;
+    path_mask(&path)
+}
+
+fn path_mask(path: &tiny_skia::Path) -> Option<Mask> {
     let bounds = path.compute_tight_bounds()?;
     let min = [bounds.left().into(), bounds.top().into()];
     let max = [bounds.right().into(), bounds.bottom().into()];
@@ -222,7 +237,7 @@ fn font_mask(face: &Face<'_>, glyph: GlyphId) -> Option<Mask> {
         (from[1] - min[1] * f64::from(sy) + 0.5) as f32,
     );
     let mut pixmap = Pixmap::new(SIDE as u32, SIDE as u32)?;
-    pixmap.fill_path(&path, &Paint::default(), FillRule::Winding, transform, None);
+    pixmap.fill_path(path, &Paint::default(), FillRule::Winding, transform, None);
     let mut mask = Mask::empty();
     for (i, pixel) in pixmap.pixels().iter().enumerate() {
         if pixel.alpha() >= 48 {

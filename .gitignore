@@ -10,6 +10,11 @@ __pycache__/
 /site/public/handwriting/engine.mjs
 /site/public/handwriting/engine_bg.wasm
 /site/public/handwriting/index.bin
+/site/public/handwriting/variants/
+/site/public/handwriting/fonts/
+/site/public/handwriting/cjk/
+/site/public/handwriting/figures_engine.mjs
+/site/public/handwriting/figures_engine_bg.wasm
 crates/moji-kage-editor/dist/
 dist/
 .cache/

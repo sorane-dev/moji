@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::index::{classify_glyphwiki_name, GlyphCategory};
 use crate::neural::dataset::{
-    build_multi_script_samples, collate_stroke_batch, make_contrastive_views, sample_strided,
-    shuffle_deterministic, StrokeTrainingSample,
+    build_multi_script_samples_with_priority, collate_stroke_batch, make_contrastive_views,
+    sample_strided, shuffle_deterministic, StrokeTrainingSample,
 };
 use crate::neural::encoder::{nt_xent_loss, GlyphEncoderNet};
 use crate::neural::stroke_net::KageStrokeNet;
@@ -22,6 +22,8 @@ pub struct TrainConfig {
     pub learning_rate: f64,
     pub device_name: String,
     pub seed: u64,
+    #[serde(default)]
+    pub priority_names: Vec<String>,
 }
 
 impl Default for TrainConfig {
@@ -33,6 +35,7 @@ impl Default for TrainConfig {
             learning_rate: 1e-3,
             device_name: "flex".to_string(),
             seed: 42,
+            priority_names: Vec::new(),
         }
     }
 }
@@ -83,11 +86,30 @@ pub fn train_encoder(
         }
     }
 
-    let k_cap = (cfg.max_samples * 55) / 100;
-    let c_cap = (cfg.max_samples * 20) / 100;
-    let h_cap = (cfg.max_samples * 15) / 100;
-    let g_cap = cfg.max_samples.saturating_sub(k_cap + c_cap + h_cap);
     let mut names = Vec::with_capacity(cfg.max_samples);
+    let valid_priority: Vec<String> = cfg
+        .priority_names
+        .iter()
+        .filter(|name| gw.lookup(name).is_some_and(is_non_empty_kage))
+        .cloned()
+        .collect();
+    if !valid_priority.is_empty() && cfg.max_samples > 0 {
+        let prio_cap = (cfg.max_samples / 4).max(1);
+        'outer: for _round in 0..3 {
+            for pname in &valid_priority {
+                if names.len() >= prio_cap {
+                    break 'outer;
+                }
+                names.push(pname.clone());
+            }
+        }
+    }
+
+    let rem_samples = cfg.max_samples.saturating_sub(names.len());
+    let k_cap = (rem_samples * 55) / 100;
+    let c_cap = (rem_samples * 20) / 100;
+    let h_cap = (rem_samples * 15) / 100;
+    let g_cap = rem_samples.saturating_sub(k_cap + c_cap + h_cap);
     names.extend(sample_strided(bmp_kanji, k_cap));
     names.extend(sample_strided(components, c_cap));
     names.extend(sample_strided(kana_hentaigana, h_cap));
@@ -157,7 +179,8 @@ pub fn train_stroke_net(
     device.seed(cfg.seed);
     let autodiff_device = device.clone().autodiff();
 
-    let samples = build_multi_script_samples(gw, cfg.max_samples, true);
+    let samples =
+        build_multi_script_samples_with_priority(gw, cfg.max_samples, true, &cfg.priority_names);
     if samples.is_empty() {
         return Err("no stroke training samples found".into());
     }

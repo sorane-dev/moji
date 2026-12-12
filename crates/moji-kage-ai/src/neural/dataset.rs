@@ -63,7 +63,33 @@ pub fn build_multi_script_samples(
     max_samples: usize,
     include_kuzushiji_aug: bool,
 ) -> Vec<StrokeTrainingSample> {
+    build_multi_script_samples_with_priority(gw, max_samples, include_kuzushiji_aug, &[])
+}
+
+pub fn build_multi_script_samples_with_priority(
+    gw: &GlyphWikiDataset,
+    max_samples: usize,
+    include_kuzushiji_aug: bool,
+    priority_names: &[String],
+) -> Vec<StrokeTrainingSample> {
     let mut selected_names = Vec::new();
+    let valid_priority: Vec<String> = priority_names
+        .iter()
+        .filter(|name| gw.lookup(name).is_some_and(is_non_empty_kage))
+        .cloned()
+        .collect();
+    if !valid_priority.is_empty() && max_samples > 0 {
+        let prio_cap = (max_samples / 4).max(1);
+        'outer: for _round in 0..3 {
+            for name in &valid_priority {
+                if selected_names.len() >= prio_cap {
+                    break 'outer;
+                }
+                selected_names.push(name.clone());
+            }
+        }
+    }
+
     let mut kana_names = Vec::new();
     let mut kanji_names = Vec::new();
 
@@ -89,8 +115,9 @@ pub fn build_multi_script_samples(
         }
     }
 
-    // Balance Kana/Hentaigana (~25% if available) and Kanji/Components (~75%) via strided sampling
-    let kana_cap = (max_samples / 4).min(kana_names.len());
+    // Balance Kana/Hentaigana (~25% of remaining budget) and Kanji/Components via strided sampling
+    let rem_budget = max_samples.saturating_sub(selected_names.len());
+    let kana_cap = (rem_budget / 4).min(kana_names.len());
     selected_names.extend(sample_strided(kana_names, kana_cap));
     let rem = max_samples.saturating_sub(selected_names.len());
     selected_names.extend(sample_strided(kanji_names, rem));

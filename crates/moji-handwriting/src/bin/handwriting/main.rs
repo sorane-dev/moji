@@ -31,8 +31,14 @@ fn main() -> ExitCode {
 fn run() -> CliResult<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     match args.first().map(String::as_str) {
-        None | Some("-h" | "--help") => println!("{USAGE}"),
+        None | Some("-h" | "--help") => {
+            println!("{USAGE}");
+            #[cfg(feature = "handwriting-kage")]
+            println!("handwriting build-cjk OUTPUT GLYPHWIKI_DUMP UNICODE_DATA [KANJIVG_XML]");
+        }
         Some("build") if args.len() >= 4 => build(&args[1], &args[2..])?,
+        #[cfg(feature = "handwriting-kage")]
+        Some("build-cjk") if (4..=5).contains(&args.len()) => build_cjk(&args[1..])?,
         Some("search") if (2..=5).contains(&args.len()) => {
             let index = open_index(&args[1])?;
             let source = args.get(2).map_or("-", String::as_str);
@@ -102,7 +108,29 @@ fn build(output: &str, sources: &[String]) -> CliResult<()> {
         }
         eprintln!("{path}: {count} templates imported");
     }
-    let index = builder.build();
+    write_index(output, builder.build())
+}
+
+#[cfg(feature = "handwriting-kage")]
+fn build_cjk(args: &[String]) -> CliResult<()> {
+    let mut builder = IndexBuilder::default();
+    if let Some(kanjivg) = args.get(3) {
+        add_kanjivg(&mut builder, &fs::read_to_string(kanjivg)?)?;
+    }
+    let dump = std::path::Path::new(&args[1]);
+    let store = moji_kage_format::load_dump_file(dump)?;
+    let coverage = moji_handwriting::sources::add_glyphwiki_cjk(
+        &mut builder,
+        &store,
+        &fs::read_to_string(&args[2])?,
+        (args[1].ends_with(".tar.gz") || args[1].ends_with(".tgz")).then_some(dump),
+    )?;
+    write_index(&args[0], builder.build())?;
+    println!("{}", serde_json::to_string_pretty(&coverage)?);
+    Ok(())
+}
+
+fn write_index(output: &str, index: Index) -> CliResult<()> {
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)

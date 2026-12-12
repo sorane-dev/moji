@@ -23,13 +23,16 @@ use moji_kage_ai::neural::{
     train_stroke_net, GlyphEncoderNet, KageStrokeNet, TrainConfig,
 };
 use moji_kage_ai::{
-    classify_glyphwiki_name, quantize_unit_emb, DerivationResult, GlyphCategory, GlyphIndex,
-    HybridKageDeriver, TriageStatus,
+    classify_glyphwiki_name, merge_approved_into_dataset, quantize_unit_emb, DerivationResult,
+    GlyphCategory, GlyphIndex, HybridKageDeriver, TriageStatus,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::server::{build_router, load_drafts_jsonl, persist_drafts_jsonl, SavedDraftRecord, ServerState};
+use crate::server::{
+    build_router, canonical_gj_glyphwiki_name, collect_export_bundle, load_drafts_jsonl,
+    persist_drafts_jsonl, SavedDraftRecord, ServerState,
+};
 
 #[derive(Parser)]
 #[command(name = "moji-kage-ai", version, about = "Pure Rust KAGE AI Engine, GJ Auditor & Web Editor Server")]
@@ -103,6 +106,10 @@ enum Commands {
         all: bool,
         #[arg(long)]
         encoder_model: Option<PathBuf>,
+        #[arg(long)]
+        approved_drafts: Option<PathBuf>,
+        #[arg(long)]
+        include_high_confidence: bool,
     },
     /// Train Pure Rust Burn neural model (GlyphEncoderNet or KageStrokeNet)
     Train {
@@ -122,6 +129,23 @@ enum Commands {
         device: String,
         #[arg(long, default_value_t = 1e-3)]
         lr: f64,
+        #[arg(long)]
+        approved_drafts: Option<PathBuf>,
+        #[arg(long)]
+        include_high_confidence: bool,
+    },
+    /// Export approved/high-confidence GJ drafts plus transitive 99: dependencies
+    ExportKage {
+        #[arg(long, required = true)]
+        drafts: Vec<PathBuf>,
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        index: Option<PathBuf>,
+        #[arg(long, default_value = "high_confidence")]
+        min_status: String,
+        #[arg(long)]
+        out_dir: PathBuf,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
@@ -222,6 +246,26 @@ enum Commands {
     },
 }
 
+fn load_approved_pairs_from_jsonl(
+    path: &std::path::Path,
+    include_high_confidence: bool,
+) -> Vec<(String, String)> {
+    let drafts = load_drafts_jsonl(path);
+    let mut pairs: Vec<(String, String)> = drafts
+        .into_values()
+        .filter(|r| {
+            is_non_empty_kage(&r.kage)
+                && (r.reviewer_status == "approved"
+                    || (include_high_confidence
+                        && (r.reviewer_status == "high_confidence"
+                            || r.quality.status == TriageStatus::HighConfidence)))
+        })
+        .map(|r| (canonical_gj_glyphwiki_name(&r.id), r.kage))
+        .collect();
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    pairs
+}
+
 fn load_store_from_dump_or_index(
     dump_opt: Option<&PathBuf>,
     index: &GlyphIndex,
@@ -305,9 +349,16 @@ async fn run() -> Result<(), String> {
             max_entries,
             all,
             encoder_model,
+            approved_drafts,
+            include_high_confidence,
         } => {
             eprintln!("Loading GlyphWiki dump {}...", dump.display());
-            let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
+            let mut gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
+            if let Some(ref dp) = approved_drafts {
+                let pairs = load_approved_pairs_from_jsonl(dp, include_high_confidence);
+                let merged = merge_approved_into_dataset(&mut gw, &pairs);
+                eprintln!("Merged {merged} approved drafts from {} into dataset", dp.display());
+            }
             eprintln!("Building visual+structural index (max_entries={max_entries:?})...");
             let mut index = GlyphIndex::build_from_dataset(&gw, max_entries, all);
 
@@ -361,9 +412,19 @@ async fn run() -> Result<(), String> {
             max_samples,
             device,
             lr,
+            approved_drafts,
+            include_high_confidence,
         } => {
             eprintln!("Loading GlyphWiki dump {}...", dump.display());
-            let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
+            let mut gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
+            let priority_names = if let Some(ref dp) = approved_drafts {
+                let pairs = load_approved_pairs_from_jsonl(dp, include_high_confidence);
+                let merged = merge_approved_into_dataset(&mut gw, &pairs);
+                eprintln!("Merged {merged} approved drafts for Burn retraining from {}", dp.display());
+                pairs.into_iter().map(|(n, _)| n).collect()
+            } else {
+                Vec::new()
+            };
             let cfg = TrainConfig {
                 epochs,
                 batch_size,
@@ -371,6 +432,7 @@ async fn run() -> Result<(), String> {
                 learning_rate: lr,
                 device_name: device,
                 seed: 42,
+                priority_names,
             };
             let metrics = match model {
                 TrainModelArg::Encoder => train_encoder(&gw, &cfg, &out)?,
@@ -380,6 +442,52 @@ async fn run() -> Result<(), String> {
             std::fs::write(&metrics_path, serde_json::to_string_pretty(&metrics).unwrap())
                 .map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&metrics).unwrap());
+        }
+
+        Commands::ExportKage {
+            drafts,
+            dump,
+            index,
+            min_status,
+            out_dir,
+        } => {
+            let mut merged_drafts: HashMap<String, SavedDraftRecord> = HashMap::new();
+            for dp in &drafts {
+                let loaded = load_drafts_jsonl(dp);
+                for (id, rec) in loaded {
+                    merged_drafts.insert(id, rec);
+                }
+            }
+            let draft_vec: Vec<SavedDraftRecord> = merged_drafts.into_values().collect();
+            let store = if let Some(ref dump_path) = dump {
+                load_glyphwiki_dump(dump_path)
+                    .map_err(|e| e.to_string())?
+                    .store
+            } else if let Some(ref idx_path) = index {
+                let gidx = GlyphIndex::load_from_file(idx_path).map_err(|e| e.to_string())?;
+                let mut s = MemoryComponentStore::new();
+                gidx.populate_component_store(&mut s);
+                s
+            } else {
+                MemoryComponentStore::new()
+            };
+
+            let bundle = collect_export_bundle(&draft_vec, &store, &min_status);
+            std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+            let dump_out = out_dir.join("gj-kage-dump.txt");
+            let manifest_out = out_dir.join("gj-kage-manifest.json");
+            std::fs::write(&dump_out, &bundle.dump_text).map_err(|e| e.to_string())?;
+            let manifest_json = serde_json::to_string_pretty(&bundle.manifest).unwrap();
+            std::fs::write(&manifest_out, manifest_json).map_err(|e| e.to_string())?;
+
+            let summary = serde_json::json!({
+                "exported_count": bundle.exported_count,
+                "dependency_count": bundle.dependency_count,
+                "unresolved_dependencies": bundle.unresolved_dependencies,
+                "dump_path": dump_out.display().to_string(),
+                "manifest_path": manifest_out.display().to_string(),
+            });
+            println!("{}", serde_json::to_string_pretty(&summary).unwrap());
         }
 
         Commands::Derive {

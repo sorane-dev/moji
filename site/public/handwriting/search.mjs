@@ -1,3 +1,5 @@
+import { parseClusters, relatedMatches } from "./variants.mjs";
+
 const panel = document.querySelector("#handwriting");
 if (panel && typeof WebAssembly !== "undefined") install(panel);
 
@@ -7,10 +9,17 @@ function install(panel) {
   if (!context) return;
 
   const search = panel.querySelector("[data-search]");
+  const scope = panel.querySelector("[data-scope]");
   const undo = panel.querySelector("[data-undo]");
   const clear = panel.querySelector("[data-clear]");
   const status = panel.querySelector("[role=status]");
   const results = panel.querySelector(".handwriting-results");
+  const variantPanel = panel.querySelector("[data-variants]");
+  const variantStatus = panel.querySelector("[data-variant-status]");
+  const variantResults = panel.querySelector("[data-variant-groups]");
+  const kanjivgSource = panel.querySelector("[data-kanjivg-source]");
+  const figureSources = panel.querySelector("[data-figure-sources]");
+  const cjkSource = panel.querySelector("[data-cjk-sources]");
   const version = document.querySelector("#version");
   const strokes = [];
   let points = 0;
@@ -18,7 +27,12 @@ function install(panel) {
   let revision = 0;
   let busy = false;
   let ids = [];
-  let engine;
+  let modulePromise;
+  const indices = new Map();
+  let clusters;
+  let figureWorker;
+  let figureRequest = 0;
+  const pending = new Map();
 
   context.strokeStyle = context.fillStyle = "#1d2824";
   context.lineWidth = 5;
@@ -53,19 +67,101 @@ function install(panel) {
     }
   }
 
-  function showMatches() {
-    results.replaceChildren(...ids.map(id => {
-      const code = [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
-      const url = new URL(`/char/${encodeURIComponent(code)}`, location.origin);
-      if (version.value) url.searchParams.set("version", version.value);
+  function detailLink(code) {
+    const url = new URL(`/char/${encodeURIComponent(code)}`, location.origin);
+    if (version.value) url.searchParams.set("version", version.value);
+    const link = document.createElement("a");
+    link.href = url.pathname + url.search;
+    link.title = code;
+    return link;
+  }
+
+  function unicodeCode(id) {
+    return [...id].map(char => `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(" ");
+  }
+
+  function characterList(ids) {
+    return ids.map(id => {
       const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = url.pathname + url.search;
+      const link = detailLink(unicodeCode(id));
       link.textContent = id;
-      link.title = code;
       item.append(link);
       return item;
-    }));
+    });
+  }
+
+  function shapeList(matches, figures) {
+    return matches.map(([id, rows]) => {
+      const item = document.createElement("li");
+      const code = figures ? id : unicodeCode(id);
+      const link = detailLink(code);
+      link.className = "handwriting-figure";
+      const thumbnail = document.createElement("canvas");
+      thumbnail.width = thumbnail.height = rows.length;
+      thumbnail.setAttribute("aria-hidden", "true");
+      const ink = thumbnail.getContext("2d");
+      ink.fillStyle = "#1d2824";
+      rows.forEach((row, y) => {
+        for (let x = 0; x < rows.length; x++) {
+          if ((row >>> x) & 1) ink.fillRect(x, y, 1, 1);
+        }
+      });
+      link.append(thumbnail, code);
+      item.append(link);
+      return item;
+    });
+  }
+
+  function showMatches() {
+    const figures = scope.value === "figures";
+    results.replaceChildren(...(scope.value === "characters" ? characterList(ids) : shapeList(ids, figures)));
+    variantPanel.hidden = figures || ids.length === 0;
+    if (variantPanel.hidden) {
+      variantPanel.open = false;
+      variantStatus.textContent = "";
+      variantResults.replaceChildren();
+    } else if (variantPanel.open) {
+      showVariants();
+    }
+  }
+
+  function loadClusters() {
+    clusters ??= fetch(new URL("./variants/clusters.csv", import.meta.url))
+      .then(response => {
+        if (!response.ok) throw new Error("GJS cluster data unavailable");
+        return response.text();
+      }).then(parseClusters).catch(error => {
+        clusters = undefined;
+        throw error;
+      });
+    return clusters;
+  }
+
+  async function showVariants() {
+    if (!variantPanel.open || variantPanel.hidden) return;
+    const requested = revision;
+    const current = () => requested === revision && variantPanel.open && !variantPanel.hidden;
+    if (!clusters) variantStatus.textContent = "異体字の対応表を読み込んでいます。";
+    try {
+      const index = await loadClusters();
+      if (!current()) return;
+      const groups = relatedMatches(index, scope.value === "cjk" ? ids.map(([id]) => id) : ids);
+      variantStatus.textContent = groups.length ? "候補ごとの関連字形" : "関連候補 0 件";
+      variantResults.replaceChildren(...groups.map(({ matches, variants }) => {
+        const group = document.createElement("section");
+        group.className = "handwriting-variant-group";
+        const heading = document.createElement("h2");
+        heading.textContent = `「${matches.join("・")}」の関連字形`;
+        const list = document.createElement("ul");
+        list.className = "handwriting-results";
+        list.setAttribute("aria-label", heading.textContent);
+        list.append(...characterList(variants));
+        group.append(heading, list);
+        return group;
+      }));
+    } catch {
+      if (current()) variantStatus.textContent = "対応表を読み込めませんでした。閉じてもう一度開いてください。";
+    }
   }
 
   function changed() {
@@ -133,32 +229,85 @@ function install(panel) {
     changed();
   });
   version.addEventListener("change", showMatches);
+  variantPanel.addEventListener("toggle", showVariants);
+  scope.addEventListener("change", () => {
+    const figures = scope.value === "figures";
+    kanjivgSource.hidden = scope.value !== "characters";
+    figureSources.hidden = !figures;
+    cjkSource.hidden = scope.value !== "cjk";
+    changed();
+    if (figures) status.textContent = "初回は参照フォントを読み込みます（約35 MB）。";
+  });
 
-  function loadEngine() {
-    engine ??= Promise.all([
-      import("./engine.mjs"),
-      fetch(new URL("./index.bin", import.meta.url)),
-    ]).then(async ([module, response]) => {
-      if (!response.ok) throw new Error("Handwriting index unavailable");
-      const [, bytes] = await Promise.all([module.default(), response.arrayBuffer()]);
-      return new module.HandwritingIndex(new Uint8Array(bytes));
+  function loadEngine(source) {
+    if (indices.has(source)) return indices.get(source);
+    modulePromise ??= import("./engine.mjs").then(async module => {
+      await module.default();
+      return module.HandwritingIndex;
     }).catch(error => {
-      engine = undefined;
+      modulePromise = undefined;
       throw error;
     });
-    return engine;
+    const broad = source === "cjk";
+    const path = broad ? "./cjk/index.bin.gz" : "./index.bin";
+    const loading = Promise.all([
+      modulePromise,
+      fetch(new URL(path, import.meta.url)),
+    ]).then(async ([HandwritingIndex, response]) => {
+      if (!response.ok) throw new Error("Handwriting index unavailable");
+      const bytes = broad
+        ? await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+        : await response.arrayBuffer();
+      return new HandwritingIndex(new Uint8Array(bytes));
+    }).catch(error => {
+      indices.delete(source);
+      throw error;
+    });
+    indices.set(source, loading);
+    return loading;
+  }
+
+  function searchFigures(drawing) {
+    if (!figureWorker) {
+      figureWorker = new Worker(new URL("./figures.worker.mjs", import.meta.url), { type: "module" });
+      figureWorker.addEventListener("message", ({ data: { request, matches } }) => {
+        const { resolve, reject } = pending.get(request);
+        pending.delete(request);
+        if (matches) resolve(matches);
+        else reject(new Error("Figure search failed"));
+      });
+      figureWorker.addEventListener("error", () => {
+        figureWorker.terminate();
+        figureWorker = undefined;
+        for (const { reject } of pending.values()) reject(new Error("Figure worker failed"));
+        pending.clear();
+      });
+    }
+    const request = ++figureRequest;
+    return new Promise((resolve, reject) => {
+      pending.set(request, { resolve, reject });
+      figureWorker.postMessage({ request, drawing });
+    });
   }
 
   search.addEventListener("click", async () => {
     const requested = revision;
     const drawing = JSON.stringify(strokes);
+    const source = scope.value;
     busy = true;
     controls();
     status.textContent = "手書きの候補を探しています。";
     try {
-      const index = await loadEngine();
+      let hits;
+      if (source === "figures") {
+        hits = await searchFigures(drawing);
+      } else {
+        const index = await loadEngine(source);
+        if (requested !== revision) return;
+        hits = JSON.parse(source === "cjk" ? index.search_shapes(drawing) : index.search(drawing));
+      }
       if (requested !== revision) return;
-      ids = JSON.parse(index.search(drawing));
+      ids = hits;
       status.textContent = ids.length ? `候補 ${ids.length} 件` : "候補が見つかりませんでした。";
       showMatches();
     } catch {

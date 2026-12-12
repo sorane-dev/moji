@@ -54,13 +54,15 @@ td small { display: block; overflow-wrap: anywhere; }
 .handwriting { border: 1px solid var(--line); background: var(--paper); padding: .9rem 1.25rem; border-radius: .5rem; margin-bottom: 1rem; }
 .handwriting summary { color: var(--accent); font-weight: 700; cursor: pointer; }
 .handwriting[open] summary { margin-bottom: .65rem; }
-.handwriting canvas {
+.handwriting > canvas {
   display: block; max-width: 100%; height: auto; touch-action: none; cursor: crosshair;
   border-radius: .3rem; outline: 1px solid #a4b1a8; outline-offset: -1px;
   background: linear-gradient(transparent 49.8%, var(--line) 50%, transparent 50.2%),
     linear-gradient(90deg, transparent 49.8%, var(--line) 50%, transparent 50.2%), white;
 }
 .handwriting-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .75rem 0 .5rem; }
+.handwriting-actions label { display: flex; align-items: center; gap: .4rem; max-width: 100%; }
+.handwriting-actions select { margin: 0; min-height: 2.75rem; }
 .handwriting-actions button { min-height: 2.75rem; padding-inline: .8rem; }
 .handwriting-actions button:not([data-search]) { color: var(--accent); background: var(--paper); border-color: var(--line); }
 .handwriting-actions button:disabled { opacity: .55; cursor: default; }
@@ -72,6 +74,12 @@ td small { display: block; overflow-wrap: anywhere; }
   border: 1px solid var(--line); border-radius: .3rem; font-size: 1.4rem; text-decoration: none;
 }
 .handwriting-results a:hover { background: var(--canvas); }
+.handwriting-results a.handwriting-figure { display: grid; justify-items: center; gap: .2rem; font-size: .83rem; }
+.handwriting-figure canvas { width: 2.6rem; height: 2.6rem; image-rendering: pixelated; }
+.handwriting-variants { margin: .75rem 0; padding: .65rem 0; border-block: 1px solid var(--line); }
+.handwriting-variants [role=status] { margin: 0; }
+.handwriting-variant-group { margin: .65rem 0; }
+.handwriting-variant-group h2 { margin: 0; font-size: 1rem; }
 @media (max-width: 39rem) {
   main { padding-top: 1rem; }
   .search-panel, .panel { padding: .9rem; }
