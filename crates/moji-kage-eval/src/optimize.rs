@@ -14,19 +14,29 @@ use crate::metrics::{
 };
 use crate::raster::rasterize_kage_path;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TuneScope {
+    #[default]
+    Full,
+    WeightDensity,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TuneConfig {
     pub rounds: usize,
     pub eval_size: u32,
     pub remove_overlaps: bool,
+    #[serde(default)]
+    pub scope: TuneScope,
 }
 
 impl Default for TuneConfig {
     fn default() -> Self {
         Self {
             rounds: 4,
-            eval_size: 96,
+            eval_size: 128,
             remove_overlaps: false,
+            scope: TuneScope::Full,
         }
     }
 }
@@ -106,7 +116,7 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
         remove_overlaps: false,
     };
     let side = size as usize;
-    let (sum_score, sum_ink_diff) = targets
+    let (sum_score, sum_ink_diff, dense_ink_diff, dense_count) = targets
         .par_iter()
         .map(|t| {
             let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
@@ -131,13 +141,27 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
                 - 1.8 * ink_err.abs()
                 - 0.20 * counter_pen
                 - 0.35 * bbox_pen;
-            (glyph_score, ink_err)
+            let (di, dc) = if t.entry.stroke_count >= 23 {
+                (ink_err, 1usize)
+            } else {
+                (0.0, 0usize)
+            };
+            (glyph_score, ink_err, di, dc)
         })
-        .reduce(|| (0.0_f64, 0.0_f64), |a, b| (a.0 + b.0, a.1 + b.1));
+        .reduce(
+            || (0.0_f64, 0.0_f64, 0.0_f64, 0usize),
+            |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
+        );
     let n = targets.len() as f64;
     let mean_score = sum_score / n;
     let mean_ink_bias = sum_ink_diff / n;
-    mean_score - 120.0 * mean_ink_bias * mean_ink_bias - 0.6 * mean_ink_bias.abs()
+    let dense_pen = if dense_count > 0 {
+        let db = dense_ink_diff / dense_count as f64;
+        120.0 * db * db
+    } else {
+        0.0
+    };
+    mean_score - 250.0 * mean_ink_bias * mean_ink_bias - dense_pen
 }
 
 fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
@@ -185,7 +209,10 @@ pub fn tune_params(
         })
         .collect();
 
-    let specs = MinchoParams::tunable_specs();
+    let specs = match cfg.scope {
+        TuneScope::Full => MinchoParams::tunable_specs(),
+        TuneScope::WeightDensity => MinchoParams::tunable_weight_density_specs(),
+    };
     let mut current = *initial;
     for spec in specs {
         let v = (spec.get)(&current);
@@ -198,10 +225,10 @@ pub fn tune_params(
 
     for round in 0..cfg.rounds {
         let mut improved = false;
-        let round_factors: Vec<f64> = if round == 0 {
-            vec![0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02]
-        } else {
-            vec![1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale]
+        let round_factors: Vec<f64> = match (cfg.scope, round) {
+            (TuneScope::WeightDensity, _) => Vec::new(),
+            (TuneScope::Full, 0) => vec![0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02],
+            (TuneScope::Full, _) => vec![1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale],
         };
         let mut best_scaled: Option<MinchoParams> = None;
         for factor in round_factors {
@@ -254,6 +281,27 @@ pub fn tune_params(
                         break;
                     }
                 }
+            }
+        }
+        if cfg.scope == TuneScope::Full {
+            let post_factors = [
+                1.0 - 0.015 * step_scale,
+                1.0 - 0.0075 * step_scale,
+                1.0 + 0.0075 * step_scale,
+                1.0 + 0.015 * step_scale,
+            ];
+            let mut best_post: Option<MinchoParams> = None;
+            for factor in post_factors {
+                let cand = scale_stem_weights(&current, factor);
+                let sc = score_params(&targets, &cand, cfg.eval_size);
+                if sc > best_score + 1e-5 {
+                    best_score = sc;
+                    best_post = Some(cand);
+                }
+            }
+            if let Some(cand) = best_post {
+                current = cand;
+                improved = true;
             }
         }
         eprintln!(

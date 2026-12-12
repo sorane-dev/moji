@@ -29,7 +29,9 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run workspace unit & integration tests
-        run: cargo test --workspace --exclude moji-kage-editor
+        run: |
+          cargo test --workspace --exclude moji-kage-editor
+          cargo test -p moji-kage-editor --bin moji-kage-editor
 
       - name: Check Web KAGE Editor WASM compilation
         run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown

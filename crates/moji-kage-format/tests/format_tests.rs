@@ -287,3 +287,43 @@ fn doc_round_trip_resolve_single_component_and_99_stretch() {
     assert_eq!(lossy.entries.len(), 1);
     assert_eq!(diags.len(), 1);
 }
+
+#[test]
+fn exact_version_overrides_latest_and_allows_self_version_ref() {
+    let mut store = MemoryGlyphStore::new();
+    store.insert("comp", "1:0:0:0:0:200:200");
+    store.insert("comp@3", "1:0:0:10:20:30:40");
+    assert_eq!(
+        store.get_resolved("comp@3"),
+        Some(("comp@3", "1:0:0:10:20:30:40"))
+    );
+    assert_eq!(
+        store.get_resolved("comp@9"),
+        Some(("comp", "1:0:0:0:0:200:200"))
+    );
+
+    // Self-referential older version (self_g -> self_g@1) must expand cleanly when exact @1 exists
+    store.insert("self_g", "99:0:0:0:0:200:200:self_g@1");
+    store.insert("self_g@1", "1:0:0:15:25:35:45");
+    let ok = expand_glyph(&store, "self_g", 8);
+    assert!(!ok.truncated_depth);
+    assert!(ok.missing_refs.is_empty());
+    assert_eq!(ok.strokes.len(), 1);
+    match &ok.strokes[0] {
+        ExpandedStroke::Straight { p1, p2, .. } => {
+            assert!((p1.x - 15.0).abs() < 1e-6);
+            assert!((p1.y - 25.0).abs() < 1e-6);
+            assert!((p2.x - 35.0).abs() < 1e-6);
+        }
+        other => panic!("unexpected stroke: {other:?}"),
+    }
+
+    // Missing self-version falling back to base must still be caught as a cycle
+    store.insert(
+        "self_loop",
+        "99:0:0:0:0:200:200:self_loop@2$1:0:0:50:50:60:60",
+    );
+    let cyc = expand_glyph(&store, "self_loop", 8);
+    assert!(cyc.truncated_depth);
+    assert_eq!(cyc.strokes.len(), 1);
+}

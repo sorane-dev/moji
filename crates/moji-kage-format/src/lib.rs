@@ -11,7 +11,8 @@ use thiserror::Error;
 
 #[cfg(feature = "native-io")]
 pub use dump::{
-    DumpRow, load_dump_file, load_dump_history, load_dump_reader, read_latest_dump, visit_dump_rows,
+    DumpRow, load_dump_file, load_dump_history, load_dump_reader, load_dump_with_history,
+    populate_dump_history, read_latest_dump, visit_dump_rows,
 };
 pub use expand::{
     ExpandResult, GlyphStore, MemoryGlyphStore, expand_glyph, expand_indexed_strokes, expand_kage,

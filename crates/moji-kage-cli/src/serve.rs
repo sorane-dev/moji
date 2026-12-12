@@ -13,7 +13,7 @@ use moji_kage_eval::raster::{
     encode_png_rgba, grayscale_ink_to_rgba, rasterize_kage_path, render_diff_rgba, render_trio_rgba,
 };
 use moji_kage_format::{
-    GlyphStore, MemoryGlyphStore, Stroke, expand_glyph, load_dump_file, parse_kage,
+    GlyphStore, MemoryGlyphStore, Stroke, expand_glyph, load_dump_with_history, parse_kage,
 };
 use serde::Serialize;
 use skrifa::GlyphId;
@@ -1396,7 +1396,7 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         by_key.insert((r.source_id, r.gid), idx);
     }
     let meta_json = build_meta_json(&args.audit_dir, &rows)?;
-    let store = load_dump_file(&args.dump)?;
+    let store = load_dump_with_history(&args.dump)?;
     let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
     let acgjm = args
         .acgjm
@@ -1562,6 +1562,31 @@ mod tests {
             Some("1:0:0:20:20:180:180$99:0:0:0:0:200:200:comp_a")
         );
         assert!(collect_nested_refs(&store, &direct, 1).is_empty());
+    }
+
+    #[test]
+    fn collect_refs_prefer_exact_version_over_latest() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("root_v", "99:0:0:0:0:200:200:comp_b@3");
+        store.insert("comp_b", "1:0:0:0:0:200:200");
+        store.insert("comp_b@3", "99:0:0:0:0:200:200:comp_a@1");
+        store.insert("comp_a", "1:0:0:5:5:195:195");
+        store.insert("comp_a@1", "1:0:0:11:22:33:44");
+
+        let direct = collect_direct_refs(&store, store.get("root_v"));
+        assert_eq!(direct.len(), 1);
+        assert_eq!(direct[0].name, "comp_b@3");
+        assert!(direct[0].found);
+        assert_eq!(
+            direct[0].kage.as_deref(),
+            Some("99:0:0:0:0:200:200:comp_a@1")
+        );
+
+        let nested = collect_nested_refs(&store, &direct, 12);
+        assert_eq!(
+            nested.get("comp_a@1").map(String::as_str),
+            Some("1:0:0:11:22:33:44")
+        );
     }
 
     #[test]
