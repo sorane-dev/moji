@@ -329,3 +329,50 @@ fn quantize_unit_emb_and_embed_batch_are_consistent() {
     assert!(approx_dot > 0.99, "quantized dot={approx_dot}");
 }
 
+#[test]
+fn fit_component_box_compensates_internal_margins() {
+    // Component occupying [25..175, 20..180] in 200x200 mapped into left column [12..92, 16..184]
+    let comp_bbox = [25.0, 20.0, 175.0, 180.0];
+    let target_box = [12.0, 16.0, 92.0, 184.0];
+    let fitted = moji_kage_ai::fit_component_box_to_region(comp_bbox, target_box);
+    let sx = (fitted[2] - fitted[0]) / 200.0;
+    let sy = (fitted[3] - fitted[1]) / 200.0;
+    let mapped_x1 = fitted[0] + comp_bbox[0] * sx;
+    let mapped_y1 = fitted[1] + comp_bbox[1] * sy;
+    let mapped_x2 = fitted[0] + comp_bbox[2] * sx;
+    let mapped_y2 = fitted[1] + comp_bbox[3] * sy;
+    assert!((mapped_x1 - target_box[0]).abs() < 1.5, "mapped_x1={mapped_x1}");
+    assert!((mapped_y1 - target_box[1]).abs() < 1.5, "mapped_y1={mapped_y1}");
+    assert!((mapped_x2 - target_box[2]).abs() < 1.5, "mapped_x2={mapped_x2}");
+    assert!((mapped_y2 - target_box[3]).abs() < 1.5, "mapped_y2={mapped_y2}");
+}
+
+#[test]
+fn derive_skeleton_candidates_returns_ranked_wasm_candidates() {
+    let store = MemoryComponentStore::new();
+    let pua_curve = parse_kage("6:7:8:36:40:155:42:48:145:162:156").unwrap();
+    let mask = rasterize_glyph(&pua_curve, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("GJ-wasm-pua", mask, ScriptHint::Kanji, 0.94, 1, false);
+    let cands = moji_kage_ai::derive_skeleton_candidates(&target, &store, moji_kage::FontStyle::Mincho);
+    assert!(!cands.is_empty());
+    assert!(cands[0].2.iou > 0.65, "iou={}", cands[0].2.iou);
+    for w in cands.windows(2) {
+        assert!(w[0].2.composite_score >= w[1].2.composite_score - 1e-6);
+    }
+}
+
+#[test]
+fn priority_approved_samples_are_retained_in_stroke_dataset() {
+    let mut dump = mini_gw_dump().to_string();
+    dump.push_str(" jgj-000557                                                             | u3013   | 1:0:0:30:90:170:90$1:0:0:100:30:100:170\n");
+    let ds = parse_glyphwiki_reader(dump.as_bytes()).unwrap();
+    let samples = moji_kage_ai::neural::dataset::build_multi_script_samples_with_priority(
+        &ds,
+        8,
+        false,
+        &["jgj-000557".to_string()],
+    );
+    let hit_cnt = samples.iter().filter(|s| s.name == "jgj-000557").count();
+    assert!(hit_cnt >= 2, "expected priority copies in dataset, got {hit_cnt}");
+}
+

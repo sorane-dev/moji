@@ -27,3 +27,4 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 tower = "0.5"
+moji-kage-format = { workspace = true }

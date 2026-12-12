@@ -1,13 +1,59 @@
+use std::collections::HashSet;
+
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use moji_glyph_io::ScriptHint;
-use moji_kage::{parse_kage_lossy, render_glyph, to_svg, StyleParams};
-use moji_kage_ai::{optimize_kage, trace_target_to_kage, OptimizeConfig};
+use moji_kage::{parse_kage_lossy, render_glyph, to_svg, ComponentStore, KageEntry, StyleParams};
+use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
 use crate::state::{CandidateView, EditorState};
+
+fn trigger_file_download(filename: &str, mime: &str, content: &str) {
+    if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+        let arr = js_sys::Array::new();
+        arr.push(&wasm_bindgen::JsValue::from_str(content));
+        let bag = web_sys::BlobPropertyBag::new();
+        bag.set_type(mime);
+        if let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &bag) {
+            if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
+                if let Ok(a) = doc.create_element("a") {
+                    let anchor: web_sys::HtmlElement = a.unchecked_into();
+                    let _ = anchor.set_attribute("href", &url);
+                    let _ = anchor.set_attribute("download", filename);
+                    anchor.click();
+                    let _ = web_sys::Url::revoke_object_url(&url);
+                }
+            }
+        }
+    }
+}
+
+fn collect_transitive_deps_wasm(
+    kage: &str,
+    store: &dyn ComponentStore,
+    visited: &mut HashSet<String>,
+    out: &mut Vec<(String, String)>,
+    depth: usize,
+) {
+    if depth >= 16 {
+        return;
+    }
+    let (parsed, _) = parse_kage_lossy(kage);
+    for entry in parsed.entries {
+        if let KageEntry::Component(c) = entry {
+            if !visited.insert(c.name.clone()) {
+                continue;
+            }
+            if let Some(def) = store.get(&c.name) {
+                collect_transitive_deps_wasm(def, store, visited, out, depth + 1);
+                out.push((c.name, def.to_string()));
+            }
+        }
+    }
+}
 
 #[component]
 pub fn AiPanel(state: EditorState) -> impl IntoView {
@@ -67,26 +113,27 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 Err(_) => {
                     // Pure Rust in-WASM fallback when running standalone without backend
                     if let Some(target) = target_opt {
-                        let traced = trace_target_to_kage(&target);
                         let store = state.component_store.get_untracked();
-                        let cfg = OptimizeConfig {
-                            style,
-                            max_rounds: 2,
-                            ..Default::default()
-                        };
-                        let (opt, rep) = optimize_kage(&target, &traced, &store, &cfg);
-                        let kage_str = opt.to_kage_string();
-                        state.set_kage_with_history(kage_str.clone());
-                        state.ai_candidates.set(vec![CandidateView {
-                            strategy: "wasm_skeleton_trace".into(),
-                            kage: kage_str,
-                            source_reference: Some("Pure Rust WASM".into()),
-                            quality: rep.clone(),
-                        }]);
-                        state.status_msg.set(format!(
-                            "オフラインWASM導出完了 (IoU {:.3})",
-                            rep.iou
-                        ));
+                        let cands = derive_skeleton_candidates(&target, &store, style);
+                        if let Some((_, top_kage, top_rep)) = cands.first().cloned() {
+                            state.set_kage_with_history(top_kage);
+                            let views: Vec<CandidateView> = cands
+                                .into_iter()
+                                .map(|(src, kage, quality)| CandidateView {
+                                    strategy: "wasm_skeleton_trace".into(),
+                                    kage,
+                                    source_reference: Some(src),
+                                    quality,
+                                })
+                                .collect();
+                            state.ai_candidates.set(views);
+                            state.status_msg.set(format!(
+                                "オフラインWASM導出完了 (IoU {:.3}, {}画)",
+                                top_rep.iou, top_rep.stroke_count
+                            ));
+                        } else {
+                            state.status_msg.set("オフラインWASM導出: 候補を生成できませんでした".into());
+                        }
                     }
                 }
             }
@@ -145,7 +192,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     state.status_msg.set(format!("`{id}` を `{status}` として台帳へ保存しました"));
                 }
                 Err(e) => {
-                    state.status_msg.set(format!("保存失敗 ({e}) — KAGEコピーをご利用ください"));
+                    state.status_msg.set(format!("保存失敗 ({e}) — KAGE+依存出力をご利用ください"));
                 }
             }
         });
@@ -166,28 +213,48 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let store = state.component_store.get_untracked();
         let rendered = render_glyph(&glyph, &store, StyleParams::for_style(state.font_style.get_untracked()));
         let svg = to_svg(&rendered, 400);
-        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
-            let arr = js_sys::Array::new();
-            arr.push(&wasm_bindgen::JsValue::from_str(&svg));
-            let bag = web_sys::BlobPropertyBag::new();
-            bag.set_type("image/svg+xml;charset=utf-8");
-            if let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &bag) {
-                if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
-                    if let Ok(a) = doc.create_element("a") {
-                        let anchor: web_sys::HtmlElement = a.unchecked_into();
-                        let _ = anchor.set_attribute("href", &url);
-                        let fname = state
-                            .active_gj
-                            .get_untracked()
-                            .map(|g| format!("{}.svg", g.figure_name))
-                            .unwrap_or_else(|| "kage-glyph.svg".to_string());
-                        let _ = anchor.set_attribute("download", &fname);
-                        anchor.click();
-                        let _ = web_sys::Url::revoke_object_url(&url);
-                    }
+        let fname = state
+            .active_gj
+            .get_untracked()
+            .map(|g| format!("{}.svg", g.figure_name))
+            .unwrap_or_else(|| "kage-glyph.svg".to_string());
+        trigger_file_download(&fname, "image/svg+xml;charset=utf-8", &svg);
+    };
+
+    let download_kage_bundle = move |_| {
+        let kage = state.kage_text.get_untracked();
+        let store = state.component_store.get_untracked();
+        let id = state
+            .active_gj
+            .get_untracked()
+            .map(|g| {
+                let raw = g.figure_name;
+                if raw.to_ascii_lowercase().starts_with("gj") {
+                    format!("jgj-{}", &raw[2..])
+                } else {
+                    raw
                 }
-            }
+            })
+            .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
+            .unwrap_or_else(|| "custom-glyph".to_string());
+
+        let mut visited = HashSet::new();
+        visited.insert(id.clone());
+        let mut deps = Vec::new();
+        collect_transitive_deps_wasm(&kage, &store, &mut visited, &mut deps, 0);
+        deps.sort_by(|a, b| a.0.cmp(&b.0));
+
+        let mut dump = String::from("name | related | data\n-----+---------+-----\n");
+        dump.push_str(&format!("{id} | u3013 | {}\n", kage.trim()));
+        for (dep_name, dep_kage) in &deps {
+            dump.push_str(&format!("{dep_name} | u3013 | {}\n", dep_kage.trim()));
         }
+        let fname = format!("{id}-kage.txt");
+        trigger_file_download(&fname, "text/plain;charset=utf-8", &dump);
+        state.status_msg.set(format!(
+            "`{fname}` を保存しました (依存部品 {}件)",
+            deps.len()
+        ));
     };
 
     view! {
@@ -214,10 +281,17 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     <div style="display:flex;flex-direction:column;gap:5px;max-height:175px;overflow-y:auto">
                         {cands.into_iter().map(|c| {
                             let ck = c.kage.clone();
-                            let label = format!(
-                                "{} · IoU {:.3} · 欠{}px",
-                                c.strategy, c.quality.iou, c.quality.max_missing_blob
-                            );
+                            let label = if c.quality.component_count > 0 {
+                                format!(
+                                    "{} · IoU {:.3} · {}画 · 部品{}",
+                                    c.strategy, c.quality.iou, c.quality.stroke_count, c.quality.component_count
+                                )
+                            } else {
+                                format!(
+                                    "{} · IoU {:.3} · {}画 · 欠{}px",
+                                    c.strategy, c.quality.iou, c.quality.stroke_count, c.quality.max_missing_blob
+                                )
+                            };
                             let sub = c.source_reference.clone().unwrap_or_default();
                             view! {
                                 <div class="queue-item">
@@ -244,9 +318,10 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 <button on:click=move |_| save_review_status("needs_review")>"要確認"</button>
                 <button class="danger" on:click=move |_| save_review_status("abstain")>"保留"</button>
             </div>
-            <div class="grid-2">
+            <div class="grid-3">
                 <button on:click=copy_kage>"KAGE コピー"</button>
                 <button on:click=download_svg>"SVG 出力"</button>
+                <button on:click=download_kage_bundle>"KAGE+依存出力"</button>
             </div>
         </div>
     }
