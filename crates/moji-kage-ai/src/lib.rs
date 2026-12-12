@@ -18,13 +18,13 @@ pub use eval::{
 };
 #[cfg(feature = "native")]
 pub use index::{
-    classify_glyphwiki_name, compute_descriptor_64, quantize_unit_emb, GlyphCategory, GlyphIndex,
-    IndexEntry, IndexSearchHit,
+    classify_glyphwiki_name, compute_descriptor_64, merge_approved_into_dataset, quantize_unit_emb,
+    GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit,
 };
 pub use optimizer::{optimize_kage, OptimizeConfig};
 pub use skeleton_trace::{
-    effective_script_hint, extract_strokes_from_features, extract_strokes_from_mask,
-    trace_target_to_kage, trace_target_with_hint,
+    derive_skeleton_candidates, effective_script_hint, extract_strokes_from_features,
+    extract_strokes_from_mask, fill_residual_holes, trace_target_to_kage, trace_target_with_hint,
 };
 #[cfg(feature = "native")]
-pub use strategies::{DerivationStrategy, DerivedCandidate};
+pub use strategies::{fit_component_box_to_region, DerivationStrategy, DerivedCandidate};
