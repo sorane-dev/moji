@@ -195,7 +195,9 @@ pub struct StaticShowcaseItem {
     pub quality: QualityReport,
     pub source_reference: Option<String>,
     pub strategy: Option<String>,
+    #[serde(default)]
     pub candidates: Vec<CandidateView>,
+    #[serde(default)]
     pub ref_png_data_url: String,
 }
 
@@ -210,6 +212,19 @@ pub struct StaticShowcasePack {
 
 pub async fn fetch_static_showcase() -> Result<StaticShowcasePack, String> {
     let resp = Request::get("./gj-showcase.json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.json::<StaticShowcasePack>()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+pub async fn fetch_static_catalog() -> Result<StaticShowcasePack, String> {
+    let resp = Request::get("./gj-catalog.json")
         .send()
         .await
         .map_err(|e| e.to_string())?;

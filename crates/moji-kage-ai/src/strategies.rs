@@ -78,15 +78,7 @@ pub fn derive_whole_glyph_edit(
     region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>>,
     style: FontStyle,
 ) -> Vec<DerivedCandidate> {
-    let mut hits = index.search_by_features(&target.features_64, None, 80, false);
-    if query_neural.is_some() {
-        let mut seen: HashSet<usize> = hits.iter().map(|h| h.index).collect();
-        for h in index.search_by_features(&target.features_64, query_neural, 40, false) {
-            if seen.insert(h.index) {
-                hits.push(h);
-            }
-        }
-    }
+    let hits = index.search_union_by_features(&target.features_64, query_neural, 80, 40);
     let params = StyleParams::for_style(style);
 
     let mut reranked: Vec<(usize, f32, KageGlyph)> = hits
@@ -139,13 +131,22 @@ pub fn derive_whole_glyph_edit(
     let mut best_comp_unfilled: Option<(KageGlyph, QualityReport, String)> = None;
     let mut best_stroke_unfilled: Option<(KageGlyph, QualityReport, String)> = None;
     let mut already_filled_refs: HashSet<String> = HashSet::new();
+    let mut best_hc_iou = 0.0f32;
+    let mut best_clean_iou = 0.0f32;
 
     for (hit_rank, (idx, _e, base_glyph)) in reranked.into_iter().enumerate() {
+        if (hit_rank >= 3 && best_hc_iou >= 0.90) || (hit_rank >= 5 && best_hc_iou >= 0.84) {
+            break;
+        }
         let ref_name = index.entries[idx].name.clone();
         let unwrapped = unwrap_component_aliases(&base_glyph, store);
         // Option A: Keep component structure cleanly and optimize bounding box / strokes
         let (opt_clean, rep_clean) = optimize_kage(target, &unwrapped, store, &opt_cfg_clean);
         let opt_clean_iou = rep_clean.iou;
+        best_clean_iou = best_clean_iou.max(opt_clean_iou);
+        if rep_clean.status == crate::eval::TriageStatus::HighConfidence {
+            best_hc_iou = best_hc_iou.max(rep_clean.iou);
+        }
         if opt_clean.component_count() > 0 {
             if best_comp_unfilled
                 .as_ref()
@@ -167,7 +168,9 @@ pub fn derive_whole_glyph_edit(
         });
 
         // Option A2: Component-preserving recursive surgery (+compswap / +partsurg)
-        if hit_rank < 5 && opt_clean.component_count() >= 1 {
+        if opt_clean.component_count() >= 1 && (hit_rank < 3 || (hit_rank < 5 && best_hc_iou < 0.85))
+        {
+            let allow_compswap = hit_rank < 2 && opt_clean_iou < 0.85;
             let tree_cands = apply_component_preserving_surgery(
                 target,
                 &opt_clean,
@@ -177,8 +180,12 @@ pub fn derive_whole_glyph_edit(
                 region_embedder,
                 style,
                 &ref_name,
+                allow_compswap,
             );
             for tc in tree_cands {
+                if tc.quality.status == crate::eval::TriageStatus::HighConfidence {
+                    best_hc_iou = best_hc_iou.max(tc.quality.iou);
+                }
                 if let Some(src) = tc.source_reference.as_deref() {
                     if let Some(base_ref) = src.strip_suffix("+fill") {
                         already_filled_refs.insert(base_ref.to_string());
@@ -198,25 +205,31 @@ pub fn derive_whole_glyph_edit(
         }
 
         // Option B: Residual stroke surgery (expand strokes, drop >65% extraneous, graft missing blobs)
-        let expanded = resolve_glyph(&opt_clean, store, 16);
-        if expanded.len() <= 48 && !expanded.is_empty() {
-            let surgeried = apply_residual_surgery(target, &expanded, store, style);
-            if !surgeried.entries.is_empty() {
-                let (opt_surg, rep_surg) = optimize_kage(target, &surgeried, store, &opt_cfg_surg);
-                let surg_ref = format!("{ref_name}+surgery");
-                if best_stroke_unfilled
-                    .as_ref()
-                    .map_or(true, |b| rep_surg.composite_score > b.1.composite_score)
-                {
-                    best_stroke_unfilled =
-                        Some((opt_surg.clone(), rep_surg.clone(), surg_ref.clone()));
+        if !(hit_rank >= 2 && best_hc_iou >= 0.86 && opt_clean_iou + 0.05 < best_clean_iou) {
+            let expanded = resolve_glyph(&opt_clean, store, 16);
+            if expanded.len() <= 48 && !expanded.is_empty() {
+                let surgeried = apply_residual_surgery(target, &expanded, store, style);
+                if !surgeried.entries.is_empty() {
+                    let (opt_surg, rep_surg) =
+                        optimize_kage(target, &surgeried, store, &opt_cfg_surg);
+                    if rep_surg.status == crate::eval::TriageStatus::HighConfidence {
+                        best_hc_iou = best_hc_iou.max(rep_surg.iou);
+                    }
+                    let surg_ref = format!("{ref_name}+surgery");
+                    if best_stroke_unfilled
+                        .as_ref()
+                        .map_or(true, |b| rep_surg.composite_score > b.1.composite_score)
+                    {
+                        best_stroke_unfilled =
+                            Some((opt_surg.clone(), rep_surg.clone(), surg_ref.clone()));
+                    }
+                    out.push(DerivedCandidate {
+                        strategy: DerivationStrategy::WholeGlyphEdit,
+                        kage: opt_surg.to_kage_string(),
+                        source_reference: Some(surg_ref),
+                        quality: rep_surg,
+                    });
                 }
-                out.push(DerivedCandidate {
-                    strategy: DerivationStrategy::WholeGlyphEdit,
-                    kage: opt_surg.to_kage_string(),
-                    source_reference: Some(surg_ref),
-                    quality: rep_surg,
-                });
             }
         }
     }
@@ -473,6 +486,7 @@ fn apply_component_preserving_surgery(
     region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>>,
     style: FontStyle,
     ref_name: &str,
+    allow_compswap: bool,
 ) -> Vec<DerivedCandidate> {
     let params = StyleParams::for_style(style);
     let (mut kept_meta, mut mismatched_comps) =
@@ -544,7 +558,7 @@ fn apply_component_preserving_surgery(
     let mut out = Vec::new();
 
     // Candidate 1: Swap 1-2 mismatched sub-components with best matching 99: components
-    if mismatched_comps.len() <= 2 {
+    if allow_compswap && mismatched_comps.len() <= 2 {
         let kept_mask64 = rasterize_glyph(
             &KageGlyph {
                 entries: kept_entries.clone(),

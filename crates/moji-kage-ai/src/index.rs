@@ -209,38 +209,64 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     None
 }
 
-fn score_entry_sim(q64_f: &[f32], query_neural: Option<&[f32]>, e: &IndexEntry) -> f32 {
+fn score_entry_pair(q64_f: &[f32], query_neural: &[f32], e: &IndexEntry) -> (f32, f32) {
     let mut dot = 0.0f32;
     for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
         dot += a * (b as f32);
     }
     let cos64 = dot / (127.0 * 127.0);
-    match query_neural {
-        Some(qn) => {
-            if let Some(qi8) = &e.neural_emb_i8 {
-                if qi8.len() == qn.len() {
-                    let ndot: f32 = qn
-                        .iter()
-                        .zip(qi8.iter())
-                        .map(|(&x, &y)| x * (y as f32 / 127.0))
-                        .sum();
-                    0.72 * cos64 + 0.28 * ndot
-                } else {
-                    cos64
-                }
-            } else if let Some(en) = &e.neural_emb {
-                if en.len() == qn.len() {
-                    let ndot: f32 = qn.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
-                    0.72 * cos64 + 0.28 * ndot
-                } else {
-                    cos64
-                }
-            } else {
-                cos64
-            }
+    let blended = if let Some(qi8) = &e.neural_emb_i8 {
+        if qi8.len() == query_neural.len() {
+            let ndot: f32 = query_neural
+                .iter()
+                .zip(qi8.iter())
+                .map(|(&x, &y)| x * (y as f32 / 127.0))
+                .sum();
+            0.72 * cos64 + 0.28 * ndot
+        } else {
+            cos64
         }
-        None => cos64,
+    } else if let Some(en) = &e.neural_emb {
+        if en.len() == query_neural.len() {
+            let ndot: f32 = query_neural.iter().zip(en.iter()).map(|(x, y)| x * y).sum();
+            0.72 * cos64 + 0.28 * ndot
+        } else {
+            cos64
+        }
+    } else {
+        cos64
+    };
+    (cos64, blended)
+}
+
+fn score_entry_sim(q64_f: &[f32], query_neural: Option<&[f32]>, e: &IndexEntry) -> f32 {
+    match query_neural {
+        Some(qn) => score_entry_pair(q64_f, qn, e).1,
+        None => {
+            let mut dot = 0.0f32;
+            for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
+                dot += a * (b as f32);
+            }
+            dot / (127.0 * 127.0)
+        }
     }
+}
+
+fn select_top_k(scored: &mut Vec<(usize, f32)>, top_k: usize) {
+    if top_k == 0 {
+        scored.clear();
+        return;
+    }
+    let cmp_desc = |a: &(usize, f32), b: &(usize, f32)| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    };
+    if scored.len() > top_k {
+        scored.select_nth_unstable_by(top_k - 1, cmp_desc);
+        scored.truncate(top_k);
+    }
+    scored.sort_by(cmp_desc);
 }
 
 pub fn merge_approved_into_dataset(
@@ -357,8 +383,7 @@ impl GlyphIndex {
             })
             .collect();
 
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        scored.truncate(top_k);
+        select_top_k(&mut scored, top_k);
         scored
             .into_iter()
             .map(|(idx, score)| {
@@ -372,6 +397,53 @@ impl GlyphIndex {
                 }
             })
             .collect()
+    }
+
+    pub fn search_union_by_features(
+        &self,
+        feat_64: &GlyphFeatures,
+        query_neural: Option<&[f32]>,
+        top_k_raw: usize,
+        top_k_neural: usize,
+    ) -> Vec<IndexSearchHit> {
+        let Some(qn) = query_neural else {
+            return self.search_by_features(feat_64, None, top_k_raw, false);
+        };
+        let q64 = compute_descriptor_64(feat_64);
+        let q64_f: Vec<f32> = q64.iter().map(|&v| v as f32).collect();
+
+        let pairs: Vec<(usize, f32, f32)> = self
+            .entries
+            .par_iter()
+            .enumerate()
+            .map(|(idx, e)| {
+                let (raw, blended) = score_entry_pair(&q64_f, qn, e);
+                (idx, raw, blended)
+            })
+            .collect();
+
+        let mut raw_scores: Vec<(usize, f32)> =
+            pairs.iter().map(|&(idx, raw, _)| (idx, raw)).collect();
+        let mut neural_scores: Vec<(usize, f32)> =
+            pairs.iter().map(|&(idx, _, blended)| (idx, blended)).collect();
+        select_top_k(&mut raw_scores, top_k_raw);
+        select_top_k(&mut neural_scores, top_k_neural);
+
+        let mut seen = std::collections::HashSet::with_capacity(top_k_raw + top_k_neural);
+        let mut out = Vec::with_capacity(top_k_raw + top_k_neural);
+        for (idx, score) in raw_scores.into_iter().chain(neural_scores) {
+            if seen.insert(idx) {
+                let e = &self.entries[idx];
+                out.push(IndexSearchHit {
+                    index: idx,
+                    name: e.name.clone(),
+                    category: e.category.clone(),
+                    kage: e.kage.clone(),
+                    score,
+                });
+            }
+        }
+        out
     }
 
     pub fn search_positional_components(
@@ -391,8 +463,7 @@ impl GlyphIndex {
             .map(|(idx, e)| (idx, score_entry_sim(&q64_f, query_neural, e)))
             .collect();
 
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        scored.truncate(top_k);
+        select_top_k(&mut scored, top_k);
         scored
             .into_iter()
             .map(|(idx, score)| {
@@ -436,8 +507,7 @@ impl GlyphIndex {
             })
             .collect();
 
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        scored.truncate(top_k);
+        select_top_k(&mut scored, top_k);
         scored
             .into_iter()
             .map(|(idx, score)| {

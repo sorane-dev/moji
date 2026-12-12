@@ -520,5 +520,46 @@ fn polish_ornaments_unlocks_paired_thin_curve_from_open_endpoints() {
     );
 }
 
+#[test]
+fn glyph_index_search_union_matches_separate_searches() {
+    let ds = parse_glyphwiki_reader(mini_gw_dump().as_bytes()).unwrap();
+    let mut index = GlyphIndex::build_from_dataset(&ds, None, true);
+    for (i, entry) in index.entries.iter_mut().enumerate() {
+        let mut emb = vec![0.0f32; 128];
+        emb[i % 128] = 1.0;
+        entry.neural_emb_i8 = Some(moji_kage_ai::quantize_unit_emb(&emb));
+    }
+    let query_glyph = parse_kage("1:0:0:20:100:180:100$1:0:0:100:20:100:180").unwrap();
+    let mask = rasterize_glyph(&query_glyph, &ds.store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("q", mask, ScriptHint::Kanji, 0.2, 2, false);
+
+    let mut q_neural = vec![0.0f32; 128];
+    if !index.entries.is_empty() {
+        q_neural[(index.entries.len() - 1) % 128] = 1.0;
+    }
+
+    let mut expected = index.search_by_features(&target.features_64, None, 3, false);
+    let mut seen: std::collections::HashSet<usize> = expected.iter().map(|h| h.index).collect();
+    for h in index.search_by_features(&target.features_64, Some(&q_neural), 2, false) {
+        if seen.insert(h.index) {
+            expected.push(h);
+        }
+    }
+
+    let actual = index.search_union_by_features(&target.features_64, Some(&q_neural), 3, 2);
+    let exp_idx: Vec<usize> = expected.iter().map(|h| h.index).collect();
+    let act_idx: Vec<usize> = actual.iter().map(|h| h.index).collect();
+    assert_eq!(act_idx, exp_idx);
+
+    let raw_only = index.search_union_by_features(&target.features_64, None, 3, 2);
+    let exp_raw: Vec<usize> = index
+        .search_by_features(&target.features_64, None, 3, false)
+        .iter()
+        .map(|h| h.index)
+        .collect();
+    let act_raw: Vec<usize> = raw_only.iter().map(|h| h.index).collect();
+    assert_eq!(act_raw, exp_raw);
+}
+
 
 

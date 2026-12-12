@@ -155,6 +155,8 @@ pub struct EditorState {
     pub ai_candidates: RwSignal<Vec<CandidateView>>,
     pub static_mode: RwSignal<bool>,
     pub static_showcase: RwSignal<HashMap<String, crate::api::StaticShowcaseItem>>,
+    pub static_catalog_loaded: RwSignal<bool>,
+    pub static_catalog_loading: RwSignal<bool>,
     pub local_reviews: RwSignal<HashMap<String, LocalReviewOverride>>,
     pub search_query: RwSignal<String>,
     pub search_results: RwSignal<Vec<ComponentSearchHit>>,
@@ -237,6 +239,8 @@ impl EditorState {
             ai_candidates: RwSignal::new(Vec::new()),
             static_mode: RwSignal::new(false),
             static_showcase: RwSignal::new(HashMap::new()),
+            static_catalog_loaded: RwSignal::new(false),
+            static_catalog_loading: RwSignal::new(false),
             local_reviews: RwSignal::new(load_local_reviews()),
             search_query: RwSignal::new(String::new()),
             search_results: RwSignal::new(initial_hits),
@@ -538,13 +542,47 @@ impl EditorState {
         });
     }
 
+    pub fn merge_static_pack(
+        &self,
+        pack: crate::api::StaticShowcasePack,
+        overwrite_existing: bool,
+    ) {
+        if overwrite_existing {
+            self.merge_dependencies(pack.dependencies);
+        } else {
+            self.merge_dependencies_if_missing(pack.dependencies);
+        }
+        let mut total_count = 0usize;
+        self.static_showcase.update(|map| {
+            if overwrite_existing {
+                map.clear();
+                map.reserve(pack.items.len());
+            }
+            for it in pack.items {
+                if overwrite_existing {
+                    map.insert(it.figure_name.clone(), it);
+                } else {
+                    map.entry(it.figure_name.clone()).or_insert(it);
+                }
+            }
+            total_count = map.len();
+        });
+        self.gj_total.set(total_count);
+    }
+
     pub fn open_static_showcase_item(&self, figure_name: &str) -> bool {
         let showcase = self.static_showcase.get_untracked();
-        let Some(item) = showcase.get(figure_name) else {
+        let item = showcase.get(figure_name).or_else(|| {
+            showcase
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(figure_name))
+                .map(|(_, v)| v)
+        });
+        let Some(item) = item else {
             return false;
         };
         let reviews = self.local_reviews.get_untracked();
-        let ov = reviews.get(figure_name);
+        let ov = reviews.get(&item.figure_name);
 
         let effective_kage = ov.map(|r| r.kage.clone()).unwrap_or_else(|| item.kage.clone());
         let effective_status = ov
@@ -570,11 +608,16 @@ impl EditorState {
         self.imported_glyph.set(None);
         self.active_gj.set(Some(queue_item));
         self.selected_script_hint.set(item.script_hint);
-        self.set_reference_from_png_data_url(
-            &item.figure_name,
-            &item.ref_png_data_url,
-            item.script_hint,
-        );
+        if item.ref_png_data_url.trim().is_empty() {
+            self.reference_target.set(None);
+            self.reference_data_url.set(None);
+        } else {
+            self.set_reference_from_png_data_url(
+                &item.figure_name,
+                &item.ref_png_data_url,
+                item.script_hint,
+            );
+        }
         self.set_kage_with_history(effective_kage);
         self.ai_candidates.set(item.candidates.clone());
         self.selected_entry.set(Some(0));

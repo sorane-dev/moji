@@ -164,7 +164,7 @@ enum Commands {
         #[arg(long)]
         missing_gj: PathBuf,
         #[arg(long)]
-        acgjm: PathBuf,
+        acgjm: Option<PathBuf>,
         #[arg(long)]
         dump: Option<PathBuf>,
         #[arg(long)]
@@ -173,6 +173,10 @@ enum Commands {
         out: PathBuf,
         #[arg(long, default_value = "Phase 4")]
         phase: String,
+        #[arg(long)]
+        no_ref_png: bool,
+        #[arg(long, default_value_t = 2)]
+        max_candidates: usize,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
@@ -206,6 +210,8 @@ enum Commands {
         resume: bool,
         #[arg(long)]
         jobs: Option<usize>,
+        #[arg(long, default_value_t = 50)]
+        checkpoint_every: usize,
         #[arg(long)]
         out: PathBuf,
         #[arg(long)]
@@ -551,6 +557,8 @@ async fn run() -> Result<(), String> {
             index,
             out,
             phase,
+            no_ref_png,
+            max_candidates,
         } => {
             let mut merged_drafts: HashMap<String, SavedDraftRecord> = HashMap::new();
             for dp in &drafts {
@@ -561,7 +569,12 @@ async fn run() -> Result<(), String> {
             }
             let draft_vec: Vec<SavedDraftRecord> = merged_drafts.into_values().collect();
             let missing_entries = load_missing_gj_jsonl(&missing_gj).map_err(|e| e.to_string())?;
-            let acgjm_ttf = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
+            let acgjm_ttf = if no_ref_png {
+                None
+            } else {
+                let zpath = acgjm.ok_or("--acgjm required unless --no-ref-png is set")?;
+                Some(extract_acgjm_ttf_from_zip(&zpath).map_err(|e| e.to_string())?)
+            };
             let store = if let Some(ref dump_path) = dump {
                 load_glyphwiki_dump(dump_path)
                     .map_err(|e| e.to_string())?
@@ -578,9 +591,11 @@ async fn run() -> Result<(), String> {
             let pack = kage_output::build_showcase_pack(
                 &draft_vec,
                 &missing_entries,
-                &acgjm_ttf,
+                acgjm_ttf.as_deref(),
                 &store,
                 &phase,
+                !no_ref_png,
+                max_candidates,
             );
             if let Some(parent) = out.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -615,6 +630,7 @@ async fn run() -> Result<(), String> {
             style,
             resume,
             jobs,
+            checkpoint_every,
             out,
             html,
         } => {
@@ -630,6 +646,7 @@ async fn run() -> Result<(), String> {
                 HashMap::new()
             };
             let mut records: Vec<(SavedDraftRecord, Option<String>)> = Vec::new();
+            let mut newly_derived_count = 0usize;
 
             if let Some(img_path) = image {
                 let mut deriver = HybridKageDeriver::new(&index, &store, fstyle);
@@ -648,6 +665,11 @@ async fn run() -> Result<(), String> {
                 let res = deriver.derive(&target, 5);
                 let rec = record_from_result(&res, None, None);
                 records.push((rec, target.preview_png_data_url));
+                for (rec, _) in &records {
+                    drafts_map.insert(rec.id.clone(), rec.clone());
+                }
+                newly_derived_count = records.len();
+                persist_drafts_jsonl(&out, &drafts_map).map_err(|e| e.to_string())?;
             } else if let Some(font_path) = font {
                 let mut deriver = HybridKageDeriver::new(&index, &store, fstyle);
                 if let Some(ref e) = enc {
@@ -675,72 +697,118 @@ async fn run() -> Result<(), String> {
                 let res = deriver.derive(&target, 5);
                 let rec = record_from_result(&res, None, Some(format!("U+{cp:04X}")));
                 records.push((rec, target.preview_png_data_url));
+                for (rec, _) in &records {
+                    drafts_map.insert(rec.id.clone(), rec.clone());
+                }
+                newly_derived_count = records.len();
+                persist_drafts_jsonl(&out, &drafts_map).map_err(|e| e.to_string())?;
             } else if let Some(gj_jsonl) = missing_gj {
                 let acgjm_zip = acgjm.ok_or("--acgjm required with --missing-gj")?;
                 let ttf = extract_acgjm_ttf_from_zip(&acgjm_zip).map_err(|e| e.to_string())?;
                 let entries = load_missing_gj_jsonl(&gj_jsonl).map_err(|e| e.to_string())?;
-                let slice: Vec<_> = entries.into_iter().skip(offset).take(limit).collect();
+                let limit_take = if limit == 0 { usize::MAX } else { limit };
+                let slice: Vec<_> = entries.into_iter().skip(offset).take(limit_take).collect();
                 let todo: Vec<_> = slice
                     .into_iter()
                     .filter(|entry| !drafts_map.contains_key(&entry.figure_name))
                     .collect();
                 let total_todo = todo.len();
+                let need_preview = html.is_some();
                 eprintln!(
-                    "Deriving {total_todo} missing GJ entries (resumed {} existing)...",
+                    "Deriving {total_todo} missing GJ entries (resumed {} existing, checkpoint_every={checkpoint_every})...",
                     drafts_map.len()
                 );
+                let batch_t0 = std::time::Instant::now();
                 let done_ctr = AtomicUsize::new(0);
-                let run_batch = || -> Vec<(SavedDraftRecord, Option<String>)> {
-                    todo.par_iter()
-                        .filter_map(|entry| {
-                            let target = extract_font_glyph_by_codepoint_opts(
-                                &entry.figure_name,
-                                &ttf,
-                                entry.provisional_codepoint,
-                                FontAlignMode::EmBox,
-                                Some(entry.script_hint),
-                                true,
-                            )
-                            .ok()?;
-                            let mut local_deriver = HybridKageDeriver::new(&index, &store, fstyle);
-                            if let Some(ref e) = enc {
-                                local_deriver.encoder_net = Some(e);
-                            }
-                            if let Some(ref s) = snet {
-                                local_deriver.stroke_net = Some(s);
-                            }
-                            let res = local_deriver.derive(&target, 5);
-                            let rec = record_from_result(
-                                &res,
-                                Some(entry.figure_name.clone()),
-                                Some(entry.provisional_codepoint_hex.clone()),
-                            );
-                            let done = done_ctr.fetch_add(1, Ordering::Relaxed) + 1;
-                            if done % 10 == 0 || done == total_todo {
-                                eprintln!("  derived {done}/{total_todo}");
-                            }
-                            Some((rec, target.preview_png_data_url))
-                        })
-                        .collect()
-                };
-                let derived = if let Some(n) = jobs {
-                    let pool = rayon::ThreadPoolBuilder::new()
-                        .num_threads(n.max(1))
-                        .build()
-                        .map_err(|e| e.to_string())?;
-                    pool.install(run_batch)
-                } else {
-                    run_batch()
-                };
-                records.extend(derived);
+                let derive_chunk =
+                    |chunk: &[moji_glyph_io::GjAuditEntry]| -> Vec<(SavedDraftRecord, Option<String>)> {
+                        chunk
+                            .par_iter()
+                            .filter_map(|entry| {
+                                let target = extract_font_glyph_by_codepoint_opts(
+                                    &entry.figure_name,
+                                    &ttf,
+                                    entry.provisional_codepoint,
+                                    FontAlignMode::EmBox,
+                                    Some(entry.script_hint),
+                                    need_preview,
+                                )
+                                .ok()?;
+                                let mut local_deriver =
+                                    HybridKageDeriver::new(&index, &store, fstyle);
+                                if let Some(ref e) = enc {
+                                    local_deriver.encoder_net = Some(e);
+                                }
+                                if let Some(ref s) = snet {
+                                    local_deriver.stroke_net = Some(s);
+                                }
+                                let res = local_deriver.derive(&target, 5);
+                                let rec = record_from_result(
+                                    &res,
+                                    Some(entry.figure_name.clone()),
+                                    Some(entry.provisional_codepoint_hex.clone()),
+                                );
+                                let done = done_ctr.fetch_add(1, Ordering::Relaxed) + 1;
+                                if done % 10 == 0 || done == total_todo {
+                                    eprintln!("  derived {done}/{total_todo}");
+                                }
+                                Some((rec, target.preview_png_data_url))
+                            })
+                            .collect()
+                    };
+                let pool = jobs
+                    .map(|n| {
+                        rayon::ThreadPoolBuilder::new()
+                            .num_threads(n.max(1))
+                            .build()
+                            .map_err(|e| e.to_string())
+                    })
+                    .transpose()?;
+                let step = checkpoint_every.max(1);
+                for chunk in todo.chunks(step) {
+                    let chunk_res = if let Some(ref p) = pool {
+                        p.install(|| derive_chunk(chunk))
+                    } else {
+                        derive_chunk(chunk)
+                    };
+                    let mut chunk_new = 0usize;
+                    for (rec, preview) in chunk_res {
+                        drafts_map.insert(rec.id.clone(), rec.clone());
+                        if need_preview {
+                            records.push((rec, preview));
+                        }
+                        chunk_new += 1;
+                        newly_derived_count += 1;
+                    }
+                    persist_drafts_jsonl(&out, &drafts_map).map_err(|e| e.to_string())?;
+                    let done_now = done_ctr.load(Ordering::Relaxed);
+                    let total_n = drafts_map.len();
+                    let high_n = drafts_map
+                        .values()
+                        .filter(|r| r.quality.status == TriageStatus::HighConfidence)
+                        .count();
+                    let mean_iou_now: f32 =
+                        drafts_map.values().map(|r| r.quality.iou).sum::<f32>()
+                            / total_n.max(1) as f32;
+                    let elapsed_min = (batch_t0.elapsed().as_secs_f64() / 60.0).max(1e-4);
+                    let rate_per_min = done_now as f64 / elapsed_min;
+                    let rem_min = if rate_per_min > 0.0 {
+                        (total_todo.saturating_sub(done_now) as f64) / rate_per_min
+                    } else {
+                        0.0
+                    };
+                    eprintln!(
+                        "  checkpoint {done_now}/{total_todo} (+{chunk_new}) | total={total_n}, high={high_n} ({:.1}%), mean_iou={mean_iou_now:.3}, {rate_per_min:.1}/min, ETA {:.1}m",
+                        100.0 * (high_n as f64 / total_n.max(1) as f64),
+                        rem_min,
+                    );
+                }
+                if todo.is_empty() {
+                    persist_drafts_jsonl(&out, &drafts_map).map_err(|e| e.to_string())?;
+                }
             } else {
                 return Err("specify --image, --font, or --missing-gj".into());
             }
-
-            for (rec, _) in &records {
-                drafts_map.insert(rec.id.clone(), rec.clone());
-            }
-            persist_drafts_jsonl(&out, &drafts_map).map_err(|e| e.to_string())?;
 
             if let Some(html_path) = html {
                 write_html_report(&html_path, &records, &store, fstyle)?;
@@ -767,7 +835,7 @@ async fn run() -> Result<(), String> {
                 "{}",
                 serde_json::to_string_pretty(&serde_json::json!({
                     "count": drafts_map.len(),
-                    "newly_derived": records.len(),
+                    "newly_derived": newly_derived_count,
                     "mean_iou": mean_iou,
                     "mean_chamfer_kage": mean_chamfer,
                     "high_confidence": high,
