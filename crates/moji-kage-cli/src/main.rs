@@ -1,3 +1,6 @@
+mod export_site;
+mod serve;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -106,6 +109,51 @@ enum Command {
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
+    },
+    /// Serve an interactive fit/gap viewer web UI over an audit directory or pre-built static directory
+    Serve {
+        #[arg(long)]
+        audit_dir: Option<PathBuf>,
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        ipamj: Option<PathBuf>,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+        #[arg(long)]
+        params: Option<PathBuf>,
+        /// Serve a pre-built static site directory instead of live API rendering
+        #[arg(long)]
+        static_dir: Option<PathBuf>,
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        #[arg(long, default_value_t = 8787)]
+        port: u16,
+    },
+    /// Export a static Cloudflare-ready fit/gap viewer site and sprite sheets
+    ExportSite {
+        #[arg(long)]
+        audit_dir: PathBuf,
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ipamj: PathBuf,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+        #[arg(long)]
+        params: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t = 128)]
+        tile_size: u32,
+        #[arg(long, default_value_t = 32)]
+        pairs_per_sheet: usize,
+        #[arg(long, default_value_t = 256)]
+        detail_shard_size: usize,
+        #[arg(long, default_value_t = false)]
+        data_only: bool,
+        #[arg(long)]
+        dump_note: Option<String>,
     },
 }
 
@@ -567,6 +615,75 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cov.summary.data_defects_count,
                 cov.summary.data_defect_ids.join(", ")
             );
+        }
+        Command::Serve {
+            audit_dir,
+            dump,
+            ipamj,
+            acgjm,
+            params,
+            static_dir,
+            host,
+            port,
+        } => {
+            if let Some(dir) = static_dir {
+                serve::run_serve_static(dir, host, port)?;
+            } else {
+                let audit_dir = audit_dir.ok_or(
+                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
+                )?;
+                let dump = dump.ok_or(
+                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
+                )?;
+                let ipamj = ipamj.ok_or(
+                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
+                )?;
+                let p = load_params(params.as_ref())?;
+                serve::run_serve(serve::ServeArgs {
+                    audit_dir,
+                    dump,
+                    ipamj,
+                    acgjm,
+                    params: p,
+                    host,
+                    port,
+                })?;
+            }
+        }
+        Command::ExportSite {
+            audit_dir,
+            dump,
+            ipamj,
+            acgjm,
+            params,
+            out,
+            tile_size,
+            pairs_per_sheet,
+            detail_shard_size,
+            data_only,
+            dump_note,
+        } => {
+            let preset_name = params
+                .as_ref()
+                .and_then(|p| p.file_stem())
+                .and_then(|s| s.to_str())
+                .unwrap_or("default")
+                .to_string();
+            let p = load_params(params.as_ref())?;
+            export_site::run_export_site(export_site::ExportSiteArgs {
+                audit_dir,
+                dump,
+                ipamj,
+                acgjm,
+                params: p,
+                out_dir: out,
+                tile_size,
+                pairs_per_sheet,
+                detail_shard_size,
+                data_only,
+                preset_name,
+                dump_note,
+            })?;
         }
     }
     Ok(())

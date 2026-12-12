@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::Path;
 
@@ -86,6 +86,60 @@ pub fn write_png_rgba(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Resu
     Ok(())
 }
 
+/// Encode a grayscale luminance buffer (`0 = black, 255 = white`, `width * height` bytes)
+/// into a 4-bit (16-level) grayscale PNG.
+pub fn encode_png_gray4(width: u32, height: u32, gray: &[u8]) -> Result<Vec<u8>, EvalError> {
+    let w = width as usize;
+    let h = height as usize;
+    let expected = w
+        .checked_mul(h)
+        .ok_or_else(|| EvalError::Png("image dimensions overflow".to_string()))?;
+    if gray.len() != expected {
+        return Err(EvalError::Png(format!(
+            "expected {expected} grayscale bytes for {width}x{height}, got {}",
+            gray.len()
+        )));
+    }
+
+    let row_bytes = w.div_ceil(2);
+    let mut packed = vec![0u8; row_bytes * h];
+    for y in 0..h {
+        let src_row = &gray[y * w..(y + 1) * w];
+        let dst_row = &mut packed[y * row_bytes..(y + 1) * row_bytes];
+        for x in 0..w {
+            let q = ((u16::from(src_row[x]) * 15 + 127) / 255) as u8;
+            if x.is_multiple_of(2) {
+                dst_row[x / 2] = q << 4;
+            } else {
+                dst_row[x / 2] |= q & 0x0F;
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder.set_depth(png::BitDepth::Four);
+        encoder.set_compression(png::Compression::Fast);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|e| EvalError::Png(e.to_string()))?;
+        writer
+            .write_image_data(&packed)
+            .map_err(|e| EvalError::Png(e.to_string()))?;
+    }
+    Ok(out)
+}
+
+/// Encode a grayscale luminance buffer (`0 = black, 255 = white`, `width * height` bytes)
+/// into a 4-bit grayscale PNG file on disk.
+pub fn write_png_gray4(path: &Path, width: u32, height: u32, gray: &[u8]) -> Result<(), EvalError> {
+    let bytes = encode_png_gray4(width, height, gray)?;
+    fs::write(path, bytes)?;
+    Ok(())
+}
+
 /// Convert a grayscale ink mask (`0 = white bg, 255 = black ink`) to opaque RGBA.
 pub fn grayscale_ink_to_rgba(mask: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(mask.len() * 4);
@@ -94,6 +148,41 @@ pub fn grayscale_ink_to_rgba(mask: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&[g, g, g, 255]);
     }
     out
+}
+
+/// Render a `side x side` opaque RGB diff RGBA buffer (green=match, red=GEN only, blue=REF only)
+/// with a subtle 1px border.
+pub fn render_diff_rgba(gen_m: &[u8], ref_m: &[u8], side: u32) -> Vec<u8> {
+    let mut rgba = vec![255u8; (side as usize) * (side as usize) * 4];
+    if side == 0 {
+        return rgba;
+    }
+    blit_diff(&mut rgba, side, side, 0, 0, side, gen_m, ref_m);
+    if side > 1 {
+        let border = [220, 216, 208];
+        fill_rect(&mut rgba, side, side, 0, 0, side, 1, border);
+        fill_rect(&mut rgba, side, side, 0, side - 1, side, 1, border);
+        fill_rect(&mut rgba, side, side, 0, 0, 1, side, border);
+        fill_rect(&mut rgba, side, side, side - 1, 0, 1, side, border);
+    }
+    rgba
+}
+
+/// Render a horizontal 3-panel strip `[GEN | REF | DIFF]` of size `(side * 3 + 4) x side`.
+pub fn render_trio_rgba(gen_m: &[u8], ref_m: &[u8], side: u32) -> (u32, u32, Vec<u8>) {
+    if side == 0 {
+        return (0, 0, Vec::new());
+    }
+    let w = side * 3 + 4;
+    let h = side;
+    let mut rgba = vec![255u8; (w as usize) * (h as usize) * 4];
+    blit_ink(&mut rgba, w, h, 0, 0, side, gen_m);
+    blit_ink(&mut rgba, w, h, side + 2, 0, side, ref_m);
+    blit_diff(&mut rgba, w, h, side * 2 + 4, 0, side, gen_m, ref_m);
+    let divider = [230, 226, 218];
+    fill_rect(&mut rgba, w, h, side, 0, 2, h, divider);
+    fill_rect(&mut rgba, w, h, side * 2 + 2, 0, 2, h, divider);
+    (w, h, rgba)
 }
 
 /// Row entry for contact sheet rendering.

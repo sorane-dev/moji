@@ -58,6 +58,25 @@ cargo run --release -p moji-kage-cli -- audit-all \
   --params presets/mincho-v2.json \
   --out-dir /tmp/moji-eval/full-scan
 
+# 全件監査結果のオンデマンド Web 比較ビューアを起動（http://127.0.0.1:8787/）
+cargo run --release -p moji-kage-cli -- serve \
+  --audit-dir /tmp/moji-eval/full-scan \
+  --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
+  --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
+  --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
+  --params presets/mincho-v2.json \
+  --host 127.0.0.1 --port 8787
+
+# Cloudflare Workers Static Assets 向けの静的バンドル出力（全 67,498 字スプライト・索引・詳細）
+bash scripts/build_fit_gap_site.sh \
+  --out site/public/fit-gap \
+  --originals /tmp/moji-originals \
+  --audit-dir /tmp/moji-eval/full-scan \
+  --data-only
+
+# 静的サイトをローカルでプレビュー（http://127.0.0.1:8787/fit-gap/）
+cargo run --release -p moji-kage-cli -- serve --static-dir site/public --host 127.0.0.1 --port 8787
+
 # 学習済みプリセットを用いた TrueType フォント生成
 cargo run --release -p moji-kage-cli -- build-font \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
