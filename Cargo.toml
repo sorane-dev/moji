@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/moji-handwriting",
     "crates/moji-kage-format",
     "crates/moji-kage-engine",
     "crates/moji-kage-font",
