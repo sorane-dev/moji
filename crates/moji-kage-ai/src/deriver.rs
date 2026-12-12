@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::eval::evaluate_kage;
 use crate::index::GlyphIndex;
-use crate::optimizer::{optimize_kage, OptimizeConfig};
+use crate::optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 use crate::strategies::{
     derive_component_compose, derive_skeleton_trace, derive_whole_glyph_edit, DerivationStrategy,
     DerivedCandidate,
@@ -165,6 +165,33 @@ impl<'a> HybridKageDeriver<'a> {
                 source_reference: Some("empty_fallback".into()),
                 quality: q,
             });
+        } else {
+            for cand in deduped.iter_mut().take(2) {
+                let (parsed, _) = parse_kage_lossy(&cand.kage);
+                let (pol_g, pol_q) = polish_final_mincho_v2(target, &parsed, self.store, self.style);
+                let pol_kage = pol_g.to_kage_string();
+                if pol_kage != cand.kage {
+                    cand.kage = pol_kage;
+                    cand.quality = pol_q;
+                    match &mut cand.source_reference {
+                        Some(src) if !src.ends_with("+v2pol") => src.push_str("+v2pol"),
+                        None => cand.source_reference = Some("+v2pol".into()),
+                        _ => {}
+                    }
+                }
+            }
+            deduped.sort_by(|a, b| {
+                let sa = effective_rank_score(a);
+                let sb = effective_rank_score(b);
+                sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            let mut merged: Vec<DerivedCandidate> = Vec::with_capacity(deduped.len());
+            for cand in deduped {
+                if !merged.iter().any(|existing| existing.kage == cand.kage) {
+                    merged.push(cand);
+                }
+            }
+            deduped = merged;
         }
 
         let best = deduped.remove(0);

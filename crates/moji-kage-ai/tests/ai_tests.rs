@@ -380,3 +380,56 @@ fn priority_approved_samples_are_retained_in_stroke_dataset() {
     assert!(hit_cnt >= 2, "expected priority copies in dataset, got {hit_cnt}");
 }
 
+#[test]
+fn refine_connected_endpoints_suppresses_interior_uroko_in_box() {
+    let mut strokes = vec![
+        // Top, middle, bottom horizontal bars initially with open 0:0 endpoints
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(40.0, 40.0), Point::new(160.0, 40.0)]),
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(40.0, 100.0), Point::new(160.0, 100.0)]),
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(40.0, 160.0), Point::new(160.0, 160.0)]),
+        // Left, middle, right verticals
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(40.0, 40.0), Point::new(40.0, 160.0)]),
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(100.0, 40.0), Point::new(100.0, 160.0)]),
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(160.0, 40.0), Point::new(160.0, 160.0)]),
+        // Unconnected stroke below should keep 0:0
+        KageStroke::new(StrokeKind::Straight, 0, 0, vec![Point::new(20.0, 186.0), Point::new(180.0, 186.0)]),
+    ];
+    moji_kage_ai::refine_connected_endpoints(&mut strokes);
+
+    assert_eq!((strokes[0].head, strokes[0].tail), (2, 2));
+    assert_eq!((strokes[1].head, strokes[1].tail), (2, 2));
+    assert_eq!((strokes[2].head, strokes[2].tail), (2, 2));
+    assert_eq!((strokes[3].head, strokes[3].tail), (12, 13));
+    assert_eq!((strokes[4].head, strokes[4].tail), (2, 2));
+    assert_eq!((strokes[5].head, strokes[5].tail), (22, 23));
+    assert_eq!((strokes[6].head, strokes[6].tail), (0, 0));
+}
+
+#[test]
+fn polish_final_mincho_v2_trims_spurious_extra_stroke_and_is_monotonic() {
+    let store = MemoryComponentStore::new();
+    let clean = parse_kage("1:0:0:24:100:176:100$1:0:0:100:24:100:176").unwrap();
+    let mask = rasterize_glyph(&clean, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("cross-v2pol", mask, ScriptHint::Kanji, 0.0, 2, false);
+
+    // Overshoot right tip slightly + add spurious off-target bar
+    let noisy = parse_kage(
+        "1:0:0:24:100:192:100$1:0:0:100:24:100:176$1:0:0:20:30:92:30",
+    )
+    .unwrap();
+    let orig_rep = evaluate_kage(&target, &noisy, &store, FontStyle::Mincho);
+    let (polished, pol_rep) =
+        moji_kage_ai::polish_final_mincho_v2(&target, &noisy, &store, FontStyle::Mincho);
+
+    assert_eq!(polished.entries.len(), 2, "expected spurious stroke pruned: {}", polished.to_kage_string());
+    assert!(pol_rep.composite_score >= orig_rep.composite_score);
+    assert!(pol_rep.iou > orig_rep.iou + 0.05, "iou {} -> {}", orig_rep.iou, pol_rep.iou);
+    assert!(
+        pol_rep.max_extra_blob < orig_rep.max_extra_blob,
+        "extra blob {} -> {}",
+        orig_rep.max_extra_blob,
+        pol_rep.max_extra_blob
+    );
+}
+
+
