@@ -62,6 +62,42 @@ pub struct ComponentSearchHit {
     pub stroke_count: u16,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalReviewOverride {
+    pub id: String,
+    pub figure_name: Option<String>,
+    pub provisional_codepoint_hex: Option<String>,
+    pub script_hint: ScriptHint,
+    pub kage: String,
+    pub reviewer_status: String,
+    pub quality: Option<QualityReport>,
+}
+
+const LOCAL_REVIEWS_KEY: &str = "moji_kage_reviews_v1";
+
+fn load_local_reviews() -> HashMap<String, LocalReviewOverride> {
+    let Some(win) = web_sys::window() else {
+        return HashMap::new();
+    };
+    let Ok(Some(storage)) = win.local_storage() else {
+        return HashMap::new();
+    };
+    let Ok(Some(raw)) = storage.get_item(LOCAL_REVIEWS_KEY) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+fn persist_local_reviews(map: &HashMap<String, LocalReviewOverride>) {
+    if let Some(win) = web_sys::window() {
+        if let Ok(Some(storage)) = win.local_storage() {
+            if let Ok(json) = serde_json::to_string(map) {
+                let _ = storage.set_item(LOCAL_REVIEWS_KEY, &json);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DragHandle {
     pub entry_idx: usize,
@@ -87,6 +123,7 @@ pub struct EditorState {
 
     pub tool_mode: RwSignal<ToolMode>,
     pub font_style: RwSignal<FontStyle>,
+    pub use_mincho_v2: RwSignal<bool>,
     pub view_mode: RwSignal<ViewMode>,
     pub sidebar_tab: RwSignal<SidebarTab>,
     pub grid_snap: RwSignal<u32>,
@@ -103,8 +140,12 @@ pub struct EditorState {
     pub gj_queue: RwSignal<Vec<MissingQueueItem>>,
     pub gj_total: RwSignal<usize>,
     pub gj_filter: RwSignal<String>,
+    pub gj_status_filter: RwSignal<String>,
     pub active_gj: RwSignal<Option<MissingQueueItem>>,
     pub ai_candidates: RwSignal<Vec<CandidateView>>,
+    pub static_mode: RwSignal<bool>,
+    pub static_showcase: RwSignal<HashMap<String, crate::api::StaticShowcaseItem>>,
+    pub local_reviews: RwSignal<HashMap<String, LocalReviewOverride>>,
     pub search_query: RwSignal<String>,
     pub search_results: RwSignal<Vec<ComponentSearchHit>>,
     pub busy: RwSignal<bool>,
@@ -166,6 +207,7 @@ impl EditorState {
             drawing_cur: RwSignal::new(None),
             tool_mode: RwSignal::new(ToolMode::Select),
             font_style: RwSignal::new(FontStyle::Mincho),
+            use_mincho_v2: RwSignal::new(true),
             view_mode: RwSignal::new(ViewMode::Overlay),
             sidebar_tab: RwSignal::new(SidebarTab::GjQueue),
             grid_snap: RwSignal::new(2),
@@ -180,8 +222,12 @@ impl EditorState {
             gj_queue: RwSignal::new(Vec::new()),
             gj_total: RwSignal::new(0),
             gj_filter: RwSignal::new(String::new()),
+            gj_status_filter: RwSignal::new("all".to_string()),
             active_gj: RwSignal::new(None),
             ai_candidates: RwSignal::new(Vec::new()),
+            static_mode: RwSignal::new(false),
+            static_showcase: RwSignal::new(HashMap::new()),
+            local_reviews: RwSignal::new(load_local_reviews()),
             search_query: RwSignal::new(String::new()),
             search_results: RwSignal::new(initial_hits),
             busy: RwSignal::new(false),
@@ -361,6 +407,211 @@ impl EditorState {
         use image::ImageEncoder;
         let _ = enc.write_image(&rgba, 128, 128, image::ColorType::Rgba8.into());
         Some(format!("data:image/png;base64,{}", BASE64.encode(png_bytes)))
+    }
+
+    pub fn set_reference_from_png_data_url(
+        &self,
+        id: &str,
+        data_url: &str,
+        script_hint: ScriptHint,
+    ) {
+        let b64 = data_url
+            .strip_prefix("data:image/png;base64,")
+            .unwrap_or(data_url)
+            .trim();
+        if let Ok(bytes) = BASE64.decode(b64) {
+            if let Ok(img) = image::load_from_memory(&bytes) {
+                let rgba = if img.width() == 128 && img.height() == 128 {
+                    img.to_rgba8()
+                } else {
+                    image::imageops::resize(
+                        &img.to_rgba8(),
+                        128,
+                        128,
+                        image::imageops::FilterType::Triangle,
+                    )
+                };
+                let ink: Vec<f32> = rgba.pixels().map(|p| p[3] as f32 / 255.0).collect();
+                if ink.len() == 128 * 128 {
+                    let target = build_target_glyph(id, ink, script_hint, 0.4, 1, false);
+                    self.reference_data_url.set(Some(data_url.to_string()));
+                    self.reference_target.set(Some(target));
+                    return;
+                }
+            }
+        }
+        self.reference_data_url.set(Some(data_url.to_string()));
+    }
+
+    pub fn save_local_review(&self, rec: LocalReviewOverride) {
+        let mut updated_map = self.local_reviews.get_untracked();
+        updated_map.insert(rec.id.clone(), rec.clone());
+        persist_local_reviews(&updated_map);
+        self.local_reviews.set(updated_map);
+
+        self.gj_queue.update(|items| {
+            for item in items.iter_mut() {
+                if item.figure_name == rec.id {
+                    item.reviewer_status = Some(rec.reviewer_status.clone());
+                    if let Some(ref q) = rec.quality {
+                        item.draft_iou = Some(q.iou);
+                    }
+                    item.draft_kage = Some(rec.kage.clone());
+                }
+            }
+        });
+    }
+
+    pub fn open_static_showcase_item(&self, figure_name: &str) -> bool {
+        let showcase = self.static_showcase.get_untracked();
+        let Some(item) = showcase.get(figure_name) else {
+            return false;
+        };
+        let reviews = self.local_reviews.get_untracked();
+        let ov = reviews.get(figure_name);
+
+        let effective_kage = ov.map(|r| r.kage.clone()).unwrap_or_else(|| item.kage.clone());
+        let effective_status = ov
+            .map(|r| r.reviewer_status.clone())
+            .unwrap_or_else(|| item.reviewer_status.clone());
+        let effective_iou = ov
+            .and_then(|r| r.quality.as_ref().map(|q| q.iou))
+            .unwrap_or(item.quality.iou);
+
+        let queue_item = MissingQueueItem {
+            figure_name: item.figure_name.clone(),
+            glyphwiki_name: item.glyphwiki_name.clone(),
+            provisional_codepoint_hex: item.provisional_codepoint_hex.clone(),
+            script_hint: item.script_hint,
+            curve_ratio: item.curve_ratio,
+            repertoire_pdf_page: item.repertoire_pdf_page,
+            encoding_pdf_page: item.encoding_pdf_page,
+            reviewer_status: Some(effective_status.clone()),
+            draft_iou: Some(effective_iou),
+            draft_kage: Some(effective_kage.clone()),
+        };
+
+        self.active_gj.set(Some(queue_item));
+        self.selected_script_hint.set(item.script_hint);
+        self.set_reference_from_png_data_url(
+            &item.figure_name,
+            &item.ref_png_data_url,
+            item.script_hint,
+        );
+        self.set_kage_with_history(effective_kage);
+        self.ai_candidates.set(item.candidates.clone());
+        self.selected_entry.set(Some(0));
+        self.status_msg.set(format!(
+            "{} ({}) 読込 — 状態: {} · IoU {:.3}",
+            item.figure_name, item.provisional_codepoint_hex, effective_status, effective_iou
+        ));
+        true
+    }
+
+    pub fn filtered_static_queue(&self) -> Vec<MissingQueueItem> {
+        let showcase = self.static_showcase.get();
+        let reviews = self.local_reviews.get();
+        let query = self.gj_filter.get().trim().to_ascii_lowercase();
+        let status_filter = self.gj_status_filter.get();
+
+        let mut list: Vec<MissingQueueItem> = showcase
+            .values()
+            .filter_map(|item| {
+                let ov = reviews.get(&item.figure_name);
+                let effective_status = ov
+                    .map(|r| r.reviewer_status.clone())
+                    .unwrap_or_else(|| item.reviewer_status.clone());
+                let effective_iou = ov
+                    .and_then(|r| r.quality.as_ref().map(|q| q.iou))
+                    .unwrap_or(item.quality.iou);
+                let effective_kage = ov
+                    .map(|r| r.kage.clone())
+                    .unwrap_or_else(|| item.kage.clone());
+
+                if !query.is_empty() {
+                    let hay = format!(
+                        "{} {} {}",
+                        item.figure_name.to_ascii_lowercase(),
+                        item.provisional_codepoint_hex.to_ascii_lowercase(),
+                        item.glyphwiki_name.to_ascii_lowercase()
+                    );
+                    if !hay.contains(&query) {
+                        return None;
+                    }
+                }
+
+                let matches_status = match status_filter.as_str() {
+                    "needs_review" => effective_status == "needs_review" || item.quality.status == moji_kage_ai::TriageStatus::NeedsReview,
+                    "high_confidence" => effective_status == "high_confidence" || effective_status == "approved" || item.quality.status == moji_kage_ai::TriageStatus::HighConfidence,
+                    "approved" => effective_status == "approved",
+                    "has_comp" => item.quality.component_count > 0 || effective_kage.contains("99:"),
+                    _ => true,
+                };
+                if !matches_status {
+                    return None;
+                }
+
+                Some(MissingQueueItem {
+                    figure_name: item.figure_name.clone(),
+                    glyphwiki_name: item.glyphwiki_name.clone(),
+                    provisional_codepoint_hex: item.provisional_codepoint_hex.clone(),
+                    script_hint: item.script_hint,
+                    curve_ratio: item.curve_ratio,
+                    repertoire_pdf_page: item.repertoire_pdf_page,
+                    encoding_pdf_page: item.encoding_pdf_page,
+                    reviewer_status: Some(effective_status),
+                    draft_iou: Some(effective_iou),
+                    draft_kage: Some(effective_kage),
+                })
+            })
+            .collect();
+
+        list.sort_by(|a, b| a.figure_name.cmp(&b.figure_name));
+        list
+    }
+
+    pub fn export_local_reviews_jsonl(&self) -> (usize, String) {
+        let reviews = self.local_reviews.get_untracked();
+        let showcase = self.static_showcase.get_untracked();
+        let mut keys: Vec<&String> = reviews.keys().collect();
+        keys.sort();
+        let mut lines = Vec::with_capacity(keys.len());
+        for k in keys {
+            let ov = &reviews[k];
+            let fallback_item = showcase.get(k);
+            let quality = ov.quality.clone().or_else(|| fallback_item.map(|it| it.quality.clone())).unwrap_or(QualityReport {
+                iou: 0.0,
+                dice: 0.0,
+                chamfer_kage: 100.0,
+                max_missing_blob: 0,
+                max_extra_blob: 0,
+                cc_diff: 0,
+                stroke_count: parse_kage_lossy(&ov.kage).0.stroke_count(),
+                component_count: 0,
+                tiny_stroke_count: 0,
+                structural_score: 1.0,
+                composite_score: 0.0,
+                status: moji_kage_ai::TriageStatus::NeedsReview,
+            });
+            let line = serde_json::json!({
+                "id": ov.id,
+                "figure_name": ov.figure_name,
+                "provisional_codepoint_hex": ov.provisional_codepoint_hex,
+                "script_hint": ov.script_hint,
+                "kage": ov.kage,
+                "reviewer_status": ov.reviewer_status,
+                "note": serde_json::Value::Null,
+                "quality": quality,
+                "source_reference": fallback_item.and_then(|it| it.source_reference.clone()),
+                "strategy": fallback_item.and_then(|it| it.strategy.clone()),
+                "candidates": Vec::<CandidateView>::new(),
+            });
+            if let Ok(s) = serde_json::to_string(&line) {
+                lines.push(s);
+            }
+        }
+        let count = lines.len();
+        (count, lines.join("\n"))
     }
 }
 

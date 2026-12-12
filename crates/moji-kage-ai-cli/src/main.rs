@@ -1,3 +1,4 @@
+mod kage_output;
 mod server;
 
 use std::collections::{BTreeMap, HashMap};
@@ -5,6 +6,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -134,7 +136,7 @@ enum Commands {
         #[arg(long)]
         include_high_confidence: bool,
     },
-    /// Export approved/high-confidence GJ drafts plus transitive 99: dependencies
+    /// Export approved/high-confidence GJ drafts plus transitive 99: dependencies and optional Mincho TTF
     ExportKage {
         #[arg(long, required = true)]
         drafts: Vec<PathBuf>,
@@ -146,6 +148,27 @@ enum Commands {
         min_status: String,
         #[arg(long)]
         out_dir: PathBuf,
+        #[arg(long)]
+        ttf: Option<PathBuf>,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+    },
+    /// Export static browser-reviewable GJ showcase JSON bundle (ref PNGs + candidates + 99: dependencies)
+    ExportShowcase {
+        #[arg(long, required = true)]
+        drafts: Vec<PathBuf>,
+        #[arg(long)]
+        missing_gj: PathBuf,
+        #[arg(long)]
+        acgjm: PathBuf,
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        index: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "Phase 4")]
+        phase: String,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
@@ -175,6 +198,10 @@ enum Commands {
         script: ScriptArg,
         #[arg(long, value_enum, default_value_t = StyleArg::Mincho)]
         style: StyleArg,
+        #[arg(long)]
+        resume: bool,
+        #[arg(long)]
+        jobs: Option<usize>,
         #[arg(long)]
         out: PathBuf,
         #[arg(long)]
@@ -450,6 +477,8 @@ async fn run() -> Result<(), String> {
             index,
             min_status,
             out_dir,
+            ttf,
+            acgjm,
         } => {
             let mut merged_drafts: HashMap<String, SavedDraftRecord> = HashMap::new();
             for dp in &drafts {
@@ -480,14 +509,90 @@ async fn run() -> Result<(), String> {
             let manifest_json = serde_json::to_string_pretty(&bundle.manifest).unwrap();
             std::fs::write(&manifest_out, manifest_json).map_err(|e| e.to_string())?;
 
-            let summary = serde_json::json!({
+            let mut summary = serde_json::json!({
                 "exported_count": bundle.exported_count,
                 "dependency_count": bundle.dependency_count,
                 "unresolved_dependencies": bundle.unresolved_dependencies,
                 "dump_path": dump_out.display().to_string(),
                 "manifest_path": manifest_out.display().to_string(),
             });
+            if let Some(ref ttf_out) = ttf {
+                let acgjm_bytes = if let Some(ref zpath) = acgjm {
+                    Some(extract_acgjm_ttf_from_zip(zpath).map_err(|e| e.to_string())?)
+                } else {
+                    None
+                };
+                let by_gw: HashMap<String, &SavedDraftRecord> = draft_vec
+                    .iter()
+                    .filter(|r| crate::server::draft_matches_min_status(r, &min_status))
+                    .map(|r| (canonical_gj_glyphwiki_name(&r.id), r))
+                    .collect();
+                let ttf_summary = kage_output::build_bundle_ttf(
+                    &bundle,
+                    &by_gw,
+                    &store,
+                    acgjm_bytes.as_deref(),
+                    ttf_out,
+                )?;
+                summary["ttf"] = serde_json::to_value(&ttf_summary).unwrap();
+            }
             println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+        }
+
+        Commands::ExportShowcase {
+            drafts,
+            missing_gj,
+            acgjm,
+            dump,
+            index,
+            out,
+            phase,
+        } => {
+            let mut merged_drafts: HashMap<String, SavedDraftRecord> = HashMap::new();
+            for dp in &drafts {
+                let loaded = load_drafts_jsonl(dp);
+                for (id, rec) in loaded {
+                    merged_drafts.insert(id, rec);
+                }
+            }
+            let draft_vec: Vec<SavedDraftRecord> = merged_drafts.into_values().collect();
+            let missing_entries = load_missing_gj_jsonl(&missing_gj).map_err(|e| e.to_string())?;
+            let acgjm_ttf = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
+            let store = if let Some(ref dump_path) = dump {
+                load_glyphwiki_dump(dump_path)
+                    .map_err(|e| e.to_string())?
+                    .store
+            } else if let Some(ref idx_path) = index {
+                let gidx = GlyphIndex::load_from_file(idx_path).map_err(|e| e.to_string())?;
+                let mut s = MemoryComponentStore::new();
+                gidx.populate_component_store(&mut s);
+                s
+            } else {
+                MemoryComponentStore::new()
+            };
+
+            let pack = kage_output::build_showcase_pack(
+                &draft_vec,
+                &missing_entries,
+                &acgjm_ttf,
+                &store,
+                &phase,
+            );
+            if let Some(parent) = out.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let json_str = serde_json::to_string(&pack).map_err(|e| e.to_string())?;
+            std::fs::write(&out, json_str.as_bytes()).map_err(|e| e.to_string())?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "items": pack.items.len(),
+                    "dependencies": pack.dependencies.len(),
+                    "bytes": json_str.len(),
+                    "out": out.display().to_string(),
+                }))
+                .unwrap()
+            );
         }
 
         Commands::Derive {
@@ -504,6 +609,8 @@ async fn run() -> Result<(), String> {
             limit,
             script,
             style,
+            resume,
+            jobs,
             out,
             html,
         } => {
@@ -513,17 +620,21 @@ async fn run() -> Result<(), String> {
             let snet = load_optional_stroke(stroke_model.as_ref())?;
             let fstyle: FontStyle = style.into();
 
-            let mut deriver = HybridKageDeriver::new(&index, &store, fstyle);
-            if let Some(ref e) = enc {
-                deriver.encoder_net = Some(e);
-            }
-            if let Some(ref s) = snet {
-                deriver.stroke_net = Some(s);
-            }
-
+            let mut drafts_map: HashMap<String, SavedDraftRecord> = if resume && out.exists() {
+                load_drafts_jsonl(&out)
+            } else {
+                HashMap::new()
+            };
             let mut records: Vec<(SavedDraftRecord, Option<String>)> = Vec::new();
 
             if let Some(img_path) = image {
+                let mut deriver = HybridKageDeriver::new(&index, &store, fstyle);
+                if let Some(ref e) = enc {
+                    deriver.encoder_net = Some(e);
+                }
+                if let Some(ref s) = snet {
+                    deriver.stroke_net = Some(s);
+                }
                 let bytes = std::fs::read(&img_path).map_err(|e| e.to_string())?;
                 let id = img_path
                     .file_stem()
@@ -534,6 +645,13 @@ async fn run() -> Result<(), String> {
                 let rec = record_from_result(&res, None, None);
                 records.push((rec, target.preview_png_data_url));
             } else if let Some(font_path) = font {
+                let mut deriver = HybridKageDeriver::new(&index, &store, fstyle);
+                if let Some(ref e) = enc {
+                    deriver.encoder_net = Some(e);
+                }
+                if let Some(ref s) = snet {
+                    deriver.stroke_net = Some(s);
+                }
                 let bytes = std::fs::read(&font_path).map_err(|e| e.to_string())?;
                 let cp_hex = codepoint.ok_or("--codepoint required with --font")?;
                 let cp = parse_codepoint(&cp_hex)?;
@@ -558,34 +676,63 @@ async fn run() -> Result<(), String> {
                 let ttf = extract_acgjm_ttf_from_zip(&acgjm_zip).map_err(|e| e.to_string())?;
                 let entries = load_missing_gj_jsonl(&gj_jsonl).map_err(|e| e.to_string())?;
                 let slice: Vec<_> = entries.into_iter().skip(offset).take(limit).collect();
-                eprintln!("Deriving {} missing GJ entries...", slice.len());
-                let derived: Vec<(SavedDraftRecord, Option<String>)> = slice
-                    .iter()
-                    .filter_map(|entry| {
-                        let target = extract_font_glyph_by_codepoint_opts(
-                            &entry.figure_name,
-                            &ttf,
-                            entry.provisional_codepoint,
-                            FontAlignMode::EmBox,
-                            Some(entry.script_hint),
-                            true,
-                        )
-                        .ok()?;
-                        let res = deriver.derive(&target, 5);
-                        let rec = record_from_result(
-                            &res,
-                            Some(entry.figure_name.clone()),
-                            Some(entry.provisional_codepoint_hex.clone()),
-                        );
-                        Some((rec, target.preview_png_data_url))
-                    })
+                let todo: Vec<_> = slice
+                    .into_iter()
+                    .filter(|entry| !drafts_map.contains_key(&entry.figure_name))
                     .collect();
+                let total_todo = todo.len();
+                eprintln!(
+                    "Deriving {total_todo} missing GJ entries (resumed {} existing)...",
+                    drafts_map.len()
+                );
+                let done_ctr = AtomicUsize::new(0);
+                let run_batch = || -> Vec<(SavedDraftRecord, Option<String>)> {
+                    todo.par_iter()
+                        .filter_map(|entry| {
+                            let target = extract_font_glyph_by_codepoint_opts(
+                                &entry.figure_name,
+                                &ttf,
+                                entry.provisional_codepoint,
+                                FontAlignMode::EmBox,
+                                Some(entry.script_hint),
+                                true,
+                            )
+                            .ok()?;
+                            let mut local_deriver = HybridKageDeriver::new(&index, &store, fstyle);
+                            if let Some(ref e) = enc {
+                                local_deriver.encoder_net = Some(e);
+                            }
+                            if let Some(ref s) = snet {
+                                local_deriver.stroke_net = Some(s);
+                            }
+                            let res = local_deriver.derive(&target, 5);
+                            let rec = record_from_result(
+                                &res,
+                                Some(entry.figure_name.clone()),
+                                Some(entry.provisional_codepoint_hex.clone()),
+                            );
+                            let done = done_ctr.fetch_add(1, Ordering::Relaxed) + 1;
+                            if done % 10 == 0 || done == total_todo {
+                                eprintln!("  derived {done}/{total_todo}");
+                            }
+                            Some((rec, target.preview_png_data_url))
+                        })
+                        .collect()
+                };
+                let derived = if let Some(n) = jobs {
+                    let pool = rayon::ThreadPoolBuilder::new()
+                        .num_threads(n.max(1))
+                        .build()
+                        .map_err(|e| e.to_string())?;
+                    pool.install(run_batch)
+                } else {
+                    run_batch()
+                };
                 records.extend(derived);
             } else {
                 return Err("specify --image, --font, or --missing-gj".into());
             }
 
-            let mut drafts_map: HashMap<String, SavedDraftRecord> = HashMap::new();
             for (rec, _) in &records {
                 drafts_map.insert(rec.id.clone(), rec.clone());
             }
@@ -595,27 +742,28 @@ async fn run() -> Result<(), String> {
                 write_html_report(&html_path, &records, &store, fstyle)?;
             }
 
-            let n = records.len().max(1) as f32;
-            let mean_iou: f32 = records.iter().map(|(r, _)| r.quality.iou).sum::<f32>() / n;
+            let n = drafts_map.len().max(1) as f32;
+            let mean_iou: f32 = drafts_map.values().map(|r| r.quality.iou).sum::<f32>() / n;
             let mean_chamfer: f32 =
-                records.iter().map(|(r, _)| r.quality.chamfer_kage).sum::<f32>() / n;
-            let high = records
-                .iter()
-                .filter(|(r, _)| r.quality.status == TriageStatus::HighConfidence)
+                drafts_map.values().map(|r| r.quality.chamfer_kage).sum::<f32>() / n;
+            let high = drafts_map
+                .values()
+                .filter(|r| r.quality.status == TriageStatus::HighConfidence)
                 .count();
-            let review = records
-                .iter()
-                .filter(|(r, _)| r.quality.status == TriageStatus::NeedsReview)
+            let review = drafts_map
+                .values()
+                .filter(|r| r.quality.status == TriageStatus::NeedsReview)
                 .count();
-            let abstain = records
-                .iter()
-                .filter(|(r, _)| r.quality.status == TriageStatus::Abstain)
+            let abstain = drafts_map
+                .values()
+                .filter(|r| r.quality.status == TriageStatus::Abstain)
                 .count();
 
             println!(
                 "{}",
                 serde_json::to_string_pretty(&serde_json::json!({
-                    "count": records.len(),
+                    "count": drafts_map.len(),
+                    "newly_derived": records.len(),
                     "mean_iou": mean_iou,
                     "mean_chamfer_kage": mean_chamfer,
                     "high_confidence": high,

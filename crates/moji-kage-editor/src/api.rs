@@ -179,3 +179,44 @@ pub async fn post_save_draft(
     }
     Ok(())
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
+pub struct StaticShowcaseItem {
+    pub figure_name: String,
+    pub glyphwiki_name: String,
+    pub provisional_codepoint_hex: String,
+    pub script_hint: ScriptHint,
+    pub curve_ratio: f32,
+    pub repertoire_pdf_page: u32,
+    pub encoding_pdf_page: u32,
+    pub reviewer_status: String,
+    pub kage: String,
+    pub quality: QualityReport,
+    pub source_reference: Option<String>,
+    pub strategy: Option<String>,
+    pub candidates: Vec<CandidateView>,
+    pub ref_png_data_url: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
+pub struct StaticShowcasePack {
+    pub generated_phase: String,
+    pub total_missing_gj: usize,
+    pub items: Vec<StaticShowcaseItem>,
+    pub dependencies: HashMap<String, String>,
+}
+
+pub async fn fetch_static_showcase() -> Result<StaticShowcasePack, String> {
+    let resp = Request::get("./gj-showcase.json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.json::<StaticShowcasePack>()
+        .await
+        .map_err(|e| e.to_string())
+}

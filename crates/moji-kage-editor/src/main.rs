@@ -1,6 +1,7 @@
 mod ai_panel;
 mod api;
 mod canvas;
+mod engine_bridge;
 mod inspector;
 mod sidebar;
 mod state;
@@ -31,9 +32,19 @@ fn App() -> impl IntoView {
 
                 <div class="toolbar-group">
                     <button
-                        class:active=move || state.font_style.get() == FontStyle::Mincho
-                        on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"明朝"</button>
+                        class:active=move || state.font_style.get() == FontStyle::Mincho && state.use_mincho_v2.get()
+                        on:click=move |_| {
+                            state.font_style.set(FontStyle::Mincho);
+                            state.use_mincho_v2.set(true);
+                        }
+                    >"文選明朝 (v2)"</button>
+                    <button
+                        class:active=move || state.font_style.get() == FontStyle::Mincho && !state.use_mincho_v2.get()
+                        on:click=move |_| {
+                            state.font_style.set(FontStyle::Mincho);
+                            state.use_mincho_v2.set(false);
+                        }
+                    >"明朝 (簡易)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
@@ -75,7 +86,7 @@ fn App() -> impl IntoView {
 
             <footer class="status-bar">
                 <span>{move || state.status_msg.get()}</span>
-                <span>"MIT License · moji-kage + moji-kage-ai (WASM)"</span>
+                <span>"MIT License · moji-kage-engine (mincho-v2) + moji-kage-font + moji-kage-ai (WASM)"</span>
             </footer>
         </div>
     }

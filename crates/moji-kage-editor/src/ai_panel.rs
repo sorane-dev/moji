@@ -3,13 +3,12 @@ use std::collections::HashSet;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use moji_glyph_io::ScriptHint;
 use moji_kage::{parse_kage_lossy, render_glyph, to_svg, ComponentStore, KageEntry, StyleParams};
 use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
-use crate::state::{CandidateView, EditorState};
+use crate::state::{CandidateView, EditorState, LocalReviewOverride};
 
 fn trigger_file_download(filename: &str, mime: &str, content: &str) {
     if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
@@ -18,6 +17,27 @@ fn trigger_file_download(filename: &str, mime: &str, content: &str) {
         let bag = web_sys::BlobPropertyBag::new();
         bag.set_type(mime);
         if let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &bag) {
+            if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
+                if let Ok(a) = doc.create_element("a") {
+                    let anchor: web_sys::HtmlElement = a.unchecked_into();
+                    let _ = anchor.set_attribute("href", &url);
+                    let _ = anchor.set_attribute("download", filename);
+                    anchor.click();
+                    let _ = web_sys::Url::revoke_object_url(&url);
+                }
+            }
+        }
+    }
+}
+
+fn trigger_binary_download(filename: &str, mime: &str, bytes: &[u8]) {
+    if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+        let u8arr = js_sys::Uint8Array::from(bytes);
+        let arr = js_sys::Array::new();
+        arr.push(&u8arr);
+        let bag = web_sys::BlobPropertyBag::new();
+        bag.set_type(mime);
+        if let Ok(blob) = web_sys::Blob::new_with_u8_array_sequence_and_options(&arr, &bag) {
             if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
                 if let Ok(a) = doc.create_element("a") {
                     let anchor: web_sys::HtmlElement = a.unchecked_into();
@@ -174,7 +194,25 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let hint = active_gj
             .as_ref()
             .map(|g| g.script_hint)
-            .unwrap_or(ScriptHint::Kanji);
+            .unwrap_or_else(|| state.selected_script_hint.get_untracked());
+
+        let local_rec = LocalReviewOverride {
+            id: id.clone(),
+            figure_name: active_gj.as_ref().map(|g| g.figure_name.clone()),
+            provisional_codepoint_hex: cp_hex.clone(),
+            script_hint: hint,
+            kage: kage.clone(),
+            reviewer_status: status.to_string(),
+            quality: quality.clone(),
+        };
+
+        if state.static_mode.get_untracked() {
+            state.save_local_review(local_rec);
+            state.status_msg.set(format!(
+                "`{id}` ({status}) をブラウザ(localStorage)へ保存しました — レビューJSONL出力から CLI 再学習へ渡せます"
+            ));
+            return;
+        }
 
         spawn_local(async move {
             match post_save_draft(
@@ -191,8 +229,11 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 Ok(()) => {
                     state.status_msg.set(format!("`{id}` を `{status}` として台帳へ保存しました"));
                 }
-                Err(e) => {
-                    state.status_msg.set(format!("保存失敗 ({e}) — KAGE+依存出力をご利用ください"));
+                Err(_) => {
+                    state.save_local_review(local_rec);
+                    state.status_msg.set(format!(
+                        "`{id}` ({status}) をブラウザ(localStorage)へ保存しました — レビューJSONL出力も利用可能です"
+                    ));
                 }
             }
         });
@@ -209,16 +250,57 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
     };
 
     let download_svg = move |_| {
-        let (glyph, _) = parse_kage_lossy(&state.kage_text.get_untracked());
+        let kage_str = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
-        let rendered = render_glyph(&glyph, &store, StyleParams::for_style(state.font_style.get_untracked()));
-        let svg = to_svg(&rendered, 400);
+        let style = state.font_style.get_untracked();
+        let svg = if style == moji_kage::FontStyle::Mincho && state.use_mincho_v2.get_untracked() {
+            crate::engine_bridge::render_mincho_v2_svg_doc(&kage_str, &store, true, 400.0)
+                .or_else(|_| crate::engine_bridge::render_mincho_v2_svg_doc(&kage_str, &store, false, 400.0))
+                .unwrap_or_else(|_| {
+                    let (glyph, _) = parse_kage_lossy(&kage_str);
+                    let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                    to_svg(&rendered, 400)
+                })
+        } else {
+            let (glyph, _) = parse_kage_lossy(&kage_str);
+            let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+            to_svg(&rendered, 400)
+        };
         let fname = state
             .active_gj
             .get_untracked()
             .map(|g| format!("{}.svg", g.figure_name))
             .unwrap_or_else(|| "kage-glyph.svg".to_string());
         trigger_file_download(&fname, "image/svg+xml;charset=utf-8", &svg);
+    };
+
+    let download_ttf = move |_| {
+        let kage = state.kage_text.get_untracked();
+        let store = state.component_store.get_untracked();
+        let active_gj = state.active_gj.get_untracked();
+        let name = active_gj
+            .as_ref()
+            .map(|g| g.figure_name.clone())
+            .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
+            .unwrap_or_else(|| "kage-glyph".to_string());
+        let cp = active_gj
+            .as_ref()
+            .and_then(|g| crate::engine_bridge::parse_codepoint_hex(&g.provisional_codepoint_hex));
+        let cp_val = cp.unwrap_or('\u{E000}');
+        match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &store, cp) {
+            Ok(bytes) => {
+                let fname = format!("{name}.ttf");
+                trigger_binary_download(&fname, "font/ttf", &bytes);
+                state.status_msg.set(format!(
+                    "`{fname}` を生成しました ({} bytes, U+{:04X}, mincho-v2)",
+                    bytes.len(),
+                    cp_val as u32
+                ));
+            }
+            Err(e) => {
+                state.status_msg.set(format!("TTF 生成エラー: {e}"));
+            }
+        }
     };
 
     let download_kage_bundle = move |_| {
@@ -254,6 +336,24 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         state.status_msg.set(format!(
             "`{fname}` を保存しました (依存部品 {}件)",
             deps.len()
+        ));
+    };
+
+    let download_local_reviews_jsonl = move |_| {
+        let (count, jsonl) = state.export_local_reviews_jsonl();
+        if count == 0 {
+            state.status_msg.set(
+                "保存済みのローカルレビューはまだありません（「承認保存 / 要確認 / 保留」で追加されます）".into(),
+            );
+            return;
+        }
+        trigger_file_download(
+            "gj-local-reviews.jsonl",
+            "application/x-ndjson;charset=utf-8",
+            &jsonl,
+        );
+        state.status_msg.set(format!(
+            "`gj-local-reviews.jsonl` を出力しました ({count}件)"
         ));
     };
 
@@ -321,7 +421,20 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             <div class="grid-3">
                 <button on:click=copy_kage>"KAGE コピー"</button>
                 <button on:click=download_svg>"SVG 出力"</button>
+                <button on:click=download_ttf>"TTF 出力"</button>
+            </div>
+            <div class="grid-2">
                 <button on:click=download_kage_bundle>"KAGE+依存出力"</button>
+                <button on:click=download_local_reviews_jsonl>
+                    {move || {
+                        let n = state.local_reviews.get().len();
+                        if n > 0 {
+                            format!("レビューJSONL ({n})")
+                        } else {
+                            "レビューJSONL出力".to_string()
+                        }
+                    }}
+                </button>
             </div>
         </div>
     }
