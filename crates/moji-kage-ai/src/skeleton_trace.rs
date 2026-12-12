@@ -2,10 +2,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use kurbo::{CubicBez, ParamCurve, Point as KPoint, QuadBez};
 use moji_glyph_io::{connected_components, GlyphFeatures, ScriptHint, TargetGlyph};
-use moji_kage::{
-    rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, KageStroke, Point,
-    StrokeKind, StyleParams,
-};
+use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
+use moji_kage_format::GlyphStore as ComponentStore;
+use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
 use crate::eval::{evaluate_kage, QualityReport};
 use crate::optimizer::{optimize_kage, OptimizeConfig};

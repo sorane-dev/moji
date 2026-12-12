@@ -14,7 +14,9 @@ use moji_glyph_io::{
     build_target_glyph, extract_font_glyph_by_codepoint_opts, load_image_bytes, FontAlignMode,
     GjAuditEntry, ScriptHint, TargetGlyph,
 };
-use moji_kage::{parse_kage_lossy, ComponentStore, FontStyle, KageEntry, MemoryComponentStore};
+use moji_kage_engine::FontStyle;
+use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
+use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
 use moji_kage_ai::neural::{GlyphEncoderNet, KageStrokeNet};
 use moji_kage_ai::{
     DerivationResult, DerivedCandidate, GlyphIndex, HybridKageDeriver, QualityReport, TriageStatus,

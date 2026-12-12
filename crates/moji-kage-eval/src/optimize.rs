@@ -100,7 +100,7 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
         return 0.0;
     }
     let opts = RenderOptions {
-        params: params.clone(),
+        params: *params,
         max_depth: 12,
         remove_overlaps: false,
     };
@@ -167,7 +167,7 @@ pub fn tune_params(
         .collect();
 
     let specs = MinchoParams::tunable_specs();
-    let mut current = initial.clone();
+    let mut current = *initial;
     for spec in specs {
         let v = (spec.get)(&current);
         (spec.set)(&mut current, v);
@@ -189,7 +189,7 @@ pub fn tune_params(
                 if (next_val - cur_val).abs() < 1e-9 {
                     continue;
                 }
-                let mut cand = current.clone();
+                let mut cand = current;
                 (spec.set)(&mut cand, next_val);
                 let sc = score_params(&targets, &cand, cfg.eval_size);
                 if sc > best_score + 1e-5 {
@@ -207,7 +207,7 @@ pub fn tune_params(
                     if (next_val - v).abs() < 1e-9 {
                         break;
                     }
-                    let mut next_cand = current.clone();
+                    let mut next_cand = current;
                     (spec.set)(&mut next_cand, next_val);
                     let sc = score_params(&targets, &next_cand, cfg.eval_size);
                     if sc > best_score + 1e-5 {
@@ -255,7 +255,7 @@ pub fn tune_params(
     };
 
     Ok(TuneResult {
-        initial_params: initial.clone(),
+        initial_params: *initial,
         tuned_params: current,
         provenance,
         before,

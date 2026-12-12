@@ -2,32 +2,37 @@
 
 このドキュメントでは、`moji` における **クリーンルーム実装の Pure Rust KAGE エンジン**、**Pure Rust AI KAGE 導出エンジン**（[Burn](https://burn.dev/) + 構造解析のハイブリッド構成）、および **Leptos WASM 製の Web 版 KAGE エディター** の設計と検証結果をまとめています。
 
-> **クリーンルーム設計と既存エンジンとの統合構成**
-> `crates/moji-kage` および `crates/moji-kage-editor` はゼロから設計・実装しており、GPL-3.0 ライセンスの `kurgm/kage-engine` / `kurgm/kage-editor` のソースコードは参照・流用していません。Phase 4 より [`crates/moji-kage-engine`](kage-engine.md)（`mincho-v2` 文選明朝合成）および `crates/moji-kage-font`（TrueType `.ttf` 生成）を `moji-kage-ai-cli`（`export-kage --ttf`）と Web エディター（WASM 直接描画・SVG/TTF 書き出し）の双方へ直接統合し、AI 導出・エディター編集・実フォント生成を一気通貫のクリーンルーム・パイプラインとして運用できるようになりました。
+> **クリーンルーム設計とコア統合**
+> すべての KAGE クレートはゼロから設計・実装しており、GPL-3.0 ライセンスの `kurgm/kage-engine` / `kurgm/kage-editor` のソースコードは参照・流用していません。以前は AI/エディター系と本流レンダラでパーサ・展開・描画クレートが並存していましたが、現在は全系統が [`crates/moji-kage-format`](kage-engine.md)（形式解析・部品展開）と [`crates/moji-kage-engine`](kage-engine.md)（`mincho-v2` 明朝・ゴシック・骨格レンダリング・SVG/ラスタ化）へ一本化されています（`MIT OR Apache-2.0`）。Phase 4 より [`crates/moji-kage-engine`](kage-engine.md)（`mincho-v2` 文選明朝合成）および `crates/moji-kage-font`（TrueType `.ttf` 生成）を `moji-kage-ai-cli`（`export-kage --ttf`）と Web エディター（WASM 直接描画・SVG/TTF 書き出し）の双方へ統合し、AI 導出・エディター編集・実フォント生成を一気通貫のクリーンルーム・パイプラインとして運用できます。
 
 ## ワークスペース構成
 
-Web エディター・AI 導出系は次の 5 クレートで構成し、コアエンジン・文字 I/O・構造最適化・`mincho-v2` 明朝合成・`.ttf` コンパイル部分はネイティブ（CLI/サーバー）と `wasm32-unknown-unknown`（ブラウザ WASM）の双方で共通利用します。
+Web エディター・AI 導出系は共通の KAGE コア（`moji-kage-format` + `moji-kage-engine`）の上に構築し、ネイティブ（CLI/サーバー）と `wasm32-unknown-unknown`（ブラウザ WASM）の双方で同じ構造展開と `mincho-v2`・`moji-kage-font` 生成を利用します。
 
 ```mermaid
 flowchart LR
-    K["moji-kage (Native/WASM KAGE)"] --> IO["moji-glyph-io (TTF/PNG/GlyphWiki/GJ)"]
-    K --> AI["moji-kage-ai (Hybrid + Burn 0.22.1)"]
+    FMT["moji-kage-format (構文・doc AST・部品展開)"] --> ENG["moji-kage-engine (mincho-v2 / ゴシック / 骨格 / ラスタ)"]
+    FMT --> IO["moji-glyph-io (TTF/PNG/GlyphWiki/GJ)"]
+    FMT --> AI["moji-kage-ai (Hybrid + Burn 0.22.1)"]
+    ENG --> AI
     IO --> AI
-    K --> ED["moji-kage-editor (Leptos 0.8.23 WASM)"]
+    FMT --> ED["moji-kage-editor (Leptos 0.8.23 WASM)"]
+    ENG --> ED
+    FNT["moji-kage-font (TrueType TTF 生成)"] --> ED
     IO --> ED
     AI --> ED
-    ENG["moji-kage-engine (mincho-v2) + moji-kage-font"] --> ED
-    K --> CLI["moji-kage-ai-cli (CLI + Axum 0.8.9)"]
+    FMT --> CLI["moji-kage-ai-cli (CLI + Axum 0.8.9)"]
+    ENG --> CLI
+    FNT --> CLI
     IO --> CLI
     AI --> CLI
-    ENG --> CLI
 ```
 
 | クレート | 主な責務 | 主な型・関数 | ターゲット |
 | --- | --- | --- | --- |
-| `crates/moji-kage` | 200x200 KAGE パーサ、`99:` 部品展開、明朝/ゴシック/骨格レンダリング、SVG/ラスタ化 | `KageGlyph`, `parse_kage`, `resolve_glyph`, `render_glyph`, `to_svg`, `rasterize_glyph` | Native / WASM |
-| `crates/moji-glyph-io` | TTF/OTF 抽出（`ttf-parser`）、画像二値化・スケルトン・EDT、GlyphWiki ダンプ読込、未定義 GJ 監査 | `TargetGlyph`, `GlyphWikiDataset`, `GjAuditReport`, `audit_missing_gj` | Native / WASM (`native-io` 除く) |
+| `crates/moji-kage-format` | 200x200 KAGE パーサ、`doc` 編集 AST、`99:` 部品展開、GlyphWiki ダンプ読込（`native-io`） | `KageGlyph`, `parse_kage_doc`, `resolve_glyph`, `expand_glyph`, `MemoryGlyphStore` | Native / WASM (`native-io` 除く) |
+| `crates/moji-kage-engine` | `mincho-v2` 明朝・ゴシック・骨格レンダリング、重なり除去（`boolean-ops`）、SVG/ラスタ化（`raster`） | `render_glyph`, `render_doc_glyph`, `rendered_to_svg`, `rasterize_doc_glyph`, `StyleParams` | Native / WASM |
+| `crates/moji-glyph-io` | TTF/OTF 抽出（`ttf-parser`）、画像二値化・スケルトン・EDT、GlyphWiki データセット構築、未定義 GJ 監査 | `TargetGlyph`, `GlyphWikiDataset`, `GjAuditReport`, `audit_missing_gj` | Native / WASM (`native-io` 除く) |
 | `crates/moji-kage-ai` | 検索索引（`.mki`）、部品合成・骨格トレース・逆レンダリング座標最適化、Burn 学習・推論 | `GlyphIndex`, `HybridKageDeriver`, `GlyphEncoderNet`, `KageStrokeNet`, `optimize_kage`, `evaluate_kage` | Native / WASM (推論・最適化) |
 | `crates/moji-kage-ai-cli` | `moji-kage-ai` CLI（`audit-gj`, `index-glyphwiki`, `train`, `derive --resume --jobs`, `eval`, `bench`, `render`, `export-kage --ttf`, `export-showcase`, `serve`）と Axum API サーバー | `build_router`, `ServerState`, `SavedDraftRecord`, `collect_export_bundle`, `build_bundle_ttf`, `build_showcase_pack` | Native |
 | `crates/moji-kage-editor` | ブラウザ完結 Pure Rust Web KAGE エディター（`mincho-v2` 描画 + TTF/SVG 出力 + WASM スナップ + 静的 `gj-showcase.json` レビュー & `localStorage`） | `App`, `EditorState`, `GlyphCanvas`, `StrokeInspector`, `LeftSidebar`, `AiPanel`, `build_single_glyph_ttf` | WASM (`wasm32-unknown-unknown`) |
@@ -114,7 +119,7 @@ flowchart TD
 
 [Leptos](https://leptos.dev/) (`0.8.23` / CSR) で構築し、`trunk build --release --public-url ./ --dist ../../site/public/kage-editor` で Pure Rust WASM バンドルを生成します。
 
-- **SVG 直接編集 + `文選明朝 (v2)`**: `moji-kage-engine`（`mincho-v2` 文選明朝合成）と簡易明朝・ゴシック・骨格の即時切替に対応しつつ、`200x200` 座標系での画・部品ドラッグ、制御点編集、グリッドスナップ、Undo / Redo、新規ストローク追加（直線/曲線/折れ/複曲線/縦払）、部品展開 (`Expand to Strokes`) がそのまま動作します。
+- **SVG 直接編集 + `文選明朝 (v2)`**: `moji-kage-engine`（`mincho-v2` 文選明朝合成）・ゴシック・骨格の即時切替に対応しつつ、`200x200` 座標系での画・部品ドラッグ、制御点編集、グリッドスナップ、Undo / Redo、新規ストローク追加（直線/曲線/折れ/複曲線/縦払）、部品展開 (`Expand to Strokes`) がそのまま動作します。
 - **ブラウザ内 WASM 支援・直接フォント出力**: ローカル画像・TTF/OTF 読込、オーバーレイ・左右比較・差分ヒートマップ（`compute_diff_rgba`）、リアルタイム IoU / Chamfer 表示、`WASM スナップ`、オフライン複数候補導出（`derive_skeleton_candidates`）、`mincho-v2` + `linesweeper` 重なり除去 SVG 出力、単体 **`TTF 出力`**（`moji-kage-font` による Plane-16 暫定符号または `U+E000` 入りの実 `.ttf` 生成）、および **`KAGE+依存出力`** を提供します。
 - **静的 GJ レビューモード & Axum サーバー連携 (`moji-kage-ai serve`)**: `moji-kage-ai serve` 未接続の静的ホスティング環境でも自動的に `gj-showcase.json`（層別 100 字種）を読み込み、`?gj=GJxxxxxx` URL クエリによる直結オープン・状態フィルタ（`要確認` / `高信頼` / `承認済` / `99:部品`）・ブラウザ `localStorage`（`moji_kage_reviews_v1`）への判定保存と **`レビューJSONL出力`**（`train --approved-drafts` / `export-kage` 互換）をブラウザ完結で利用できます。
 

@@ -5,7 +5,7 @@ use burn::nn::{
 use burn::prelude::*;
 use burn::tensor::activation::{gelu, log_softmax, sigmoid, softmax};
 use moji_glyph_io::GlyphFeatures;
-use moji_kage::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
+use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
 use crate::neural::features_to_tensor;
 

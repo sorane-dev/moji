@@ -1,7 +1,10 @@
 use moji_glyph_io::{GlyphFeatures, TargetGlyph};
-use moji_kage::{
-    rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, StrokeRasterCache, StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams,
+    raster::{StrokeRasterCache, rasterize_doc_glyph as rasterize_glyph},
 };
+use moji_kage_format::GlyphStore as ComponentStore;
+use moji_kage_format::doc::{KageEntry, KageGlyph};
 use serde::{Deserialize, Serialize};
 
 use crate::eval::{evaluate_kage, fast_energy_64, QualityReport};

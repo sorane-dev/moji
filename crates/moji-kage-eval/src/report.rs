@@ -46,7 +46,7 @@ pub fn write_eval_outputs(
     selected_evals.extend(sorted_by_iou.iter().rev().take(6).copied());
 
     let opts = RenderOptions {
-        params: params.clone(),
+        params: *params,
         max_depth: 12,
         remove_overlaps,
     };

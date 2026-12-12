@@ -206,3 +206,84 @@ fn parses_psql_dump_format() {
         Some("99:0:0:0:0:200:200:u4e00-j")
     );
 }
+
+#[test]
+fn doc_round_trip_resolve_single_component_and_99_stretch() {
+    use moji_kage_format::doc::{
+        KageEntry, StrokeKind as DocStrokeKind, expand_single_component, parse_kage_doc,
+        parse_kage_lossy, resolve_glyph,
+    };
+
+    let cases = [
+        "99:150:0:9:12:73:200:u6c35-07:0:-10:50$99:0:0:54:10:190:199:u26c29-07",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$6:7:7:69:72:111:60:119:81:115:112",
+        "4:22:5:143:33:12:167:174:167$3:32:0:72:101:77:89:91:87$7:12:7:27:117:27:149:27:183:8:194",
+        "99:0:0:0:0:200:200:u300c$0:99:2:0:0:200:200$0:-1:-1:-1",
+        "101:3012:13:100:80:100:116$107:12:7:83:28:83:94:83:165:49:188",
+        "99:245:-50:0:0:200:200:gt-00305:0:0:-30",
+    ];
+    for raw in cases {
+        let parsed = parse_kage_doc(raw).expect("doc parse should succeed");
+        let serialized = parsed.to_kage_string();
+        let reparsed = parse_kage_doc(&serialized).expect("doc reparse should succeed");
+        assert_eq!(parsed, reparsed, "mismatch on {raw}");
+    }
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert(
+        "u6c35-07",
+        "2:7:8:42:12:99:23:124:35$2:7:8:20:62:75:71:97:85$2:7:8:12:123:90:151:81:188$2:2:7:63:144:109:118:188:51",
+    );
+    store.insert(
+        "u26c29-07",
+        "1:0:0:18:29:187:29$1:0:0:73:10:73:48$1:0:0:132:10:132:48$1:12:13:44:59:44:87$1:2:2:44:59:163:59$1:22:23:163:59:163:87$1:2:2:44:87:163:87$1:0:0:32:116:176:116$1:0:0:21:137:190:137$7:32:7:102:59:102:123:102:176:10:190$2:7:0:105:137:126:169:181:182",
+    );
+    store.insert(
+        "u6f22",
+        "99:150:0:9:12:73:200:u6c35-07:0:-10:50$99:0:0:54:10:190:199:u26c29-07",
+    );
+    store.insert("cycle-a", "99:0:0:0:0:200:200:cycle-b");
+    store.insert("cycle-b", "99:0:0:0:0:200:200:cycle-a$1:0:0:20:100:180:100");
+    store.insert("gt-00305", "1:0:0:14:68:185:68$1:0:4:100:15:100:182");
+
+    let glyph = parse_kage_doc("99:0:0:0:0:200:200:u6f22@12").unwrap();
+    let expanded = resolve_glyph(&glyph, &store, 16);
+    assert_eq!(expanded.len(), 15);
+    assert!(expanded.iter().all(|e| e.source_entry_idx == 0));
+
+    let cyclic = parse_kage_doc("99:0:0:0:0:200:200:cycle-a").unwrap();
+    let cyclic_exp = resolve_glyph(&cyclic, &store, 16);
+    assert_eq!(cyclic_exp.len(), 1);
+    assert_eq!(cyclic_exp[0].stroke.kind, DocStrokeKind::Straight);
+
+    // 99: piecewise stretch works in both resolve_glyph and expand_single_component
+    let stretch_doc = parse_kage_doc("99:245:-50:0:0:200:200:gt-00305:0:0:-30").unwrap();
+    let stretch_res = resolve_glyph(&stretch_doc, &store, 8);
+    assert!((stretch_res[0].stroke.points[0].y - 48.727).abs() < 0.05);
+    assert!((stretch_res[1].stroke.points[0].x - 145.0).abs() < 1e-3);
+    if let KageEntry::Component(comp) = &stretch_doc.entries[0] {
+        let unfolded = expand_single_component(comp, &store).expect("expand stretched component");
+        assert_eq!(unfolded.len(), 2);
+        if let KageEntry::Stroke(s0) = &unfolded[0] {
+            assert!((s0.points[0].y - 48.727).abs() < 0.05);
+        } else {
+            panic!("expected stroke");
+        }
+        if let KageEntry::Stroke(s1) = &unfolded[1] {
+            assert!((s1.points[0].x - 145.0).abs() < 1e-3);
+        } else {
+            panic!("expected stroke");
+        }
+    }
+
+    // 0:98 horizontal flip
+    let orig = parse_kage_doc("1:0:0:20:40:60:140").unwrap();
+    let flipped = parse_kage_doc("1:0:0:20:40:60:140$0:98:0:0:0:200:200").unwrap();
+    assert!((resolve_glyph(&orig, &store, 8)[0].stroke.points[0].x - 20.0).abs() < 1e-3);
+    assert!((resolve_glyph(&flipped, &store, 8)[0].stroke.points[0].x - 180.0).abs() < 1e-3);
+
+    // Lossy parser tolerates malformed lines while keeping valid ones
+    let (lossy, diags) = parse_kage_lossy("1:0:0:10:20:30:40$bad:line");
+    assert_eq!(lossy.entries.len(), 1);
+    assert_eq!(diags.len(), 1);
+}

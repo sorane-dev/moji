@@ -3,7 +3,11 @@ use std::collections::HashSet;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use moji_kage::{parse_kage_lossy, render_glyph, to_svg, ComponentStore, KageEntry, StyleParams};
+use moji_kage_engine::{
+    FontStyle, StyleParams, render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
+};
+use moji_kage_format::GlyphStore;
+use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
 use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
@@ -53,7 +57,7 @@ fn trigger_binary_download(filename: &str, mime: &str, bytes: &[u8]) {
 
 fn collect_transitive_deps_wasm(
     kage: &str,
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     visited: &mut HashSet<String>,
     out: &mut Vec<(String, String)>,
     depth: usize,
@@ -253,7 +257,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let kage_str = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
         let style = state.font_style.get_untracked();
-        let svg = if style == moji_kage::FontStyle::Mincho && state.use_mincho_v2.get_untracked() {
+        let svg = if style == FontStyle::Mincho {
             crate::engine_bridge::render_mincho_v2_svg_doc(&kage_str, &store, true, 400.0)
                 .or_else(|_| crate::engine_bridge::render_mincho_v2_svg_doc(&kage_str, &store, false, 400.0))
                 .unwrap_or_else(|_| {

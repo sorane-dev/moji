@@ -1,5 +1,7 @@
 //! Clean-room KAGE data format parser, component expander, and GlyphWiki dump loader.
 
+pub mod doc;
+#[cfg(feature = "native-io")]
 pub mod dump;
 pub mod expand;
 pub mod parser;
@@ -7,8 +9,14 @@ pub mod types;
 
 use thiserror::Error;
 
-pub use dump::{load_dump_file, load_dump_reader};
-pub use expand::{ExpandResult, GlyphStore, MemoryGlyphStore, expand_glyph, expand_kage};
+#[cfg(feature = "native-io")]
+pub use dump::{
+    DumpRow, load_dump_file, load_dump_history, load_dump_reader, read_latest_dump, visit_dump_rows,
+};
+pub use expand::{
+    ExpandResult, GlyphStore, MemoryGlyphStore, expand_glyph, expand_indexed_strokes, expand_kage,
+    expand_strokes,
+};
 pub use parser::parse_kage;
 pub use types::{
     EndpointCode, ExpandedStroke, HeadShape, Point2, Stroke, StrokeKind, TailShape, TransformKind,

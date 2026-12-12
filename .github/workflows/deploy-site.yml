@@ -8,7 +8,6 @@ on:
       - 'preview/**'
       - 'db/queries/**'
       - 'crates/moji-handwriting/**'
-      - 'crates/moji-kage/**'
       - 'crates/moji-glyph-io/**'
       - 'crates/moji-kage-ai/**'
       - 'crates/moji-kage-editor/**'

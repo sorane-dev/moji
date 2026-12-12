@@ -89,7 +89,10 @@ pub fn extract_acgjm_ttf_from_zip(zip_path: &Path) -> Result<Vec<u8>, GlyphIoErr
         let mut entry = archive
             .by_index(i)
             .map_err(|e| GlyphIoError::Format(e.to_string()))?;
-        if entry.name().ends_with("acgjm.ttf") {
+        let name = entry
+            .name()
+            .map_err(|e| GlyphIoError::Format(e.to_string()))?;
+        if name.ends_with("acgjm.ttf") {
             let mut buf = Vec::with_capacity(entry.size() as usize);
             entry.read_to_end(&mut buf)?;
             return Ok(buf);

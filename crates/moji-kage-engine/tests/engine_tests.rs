@@ -84,3 +84,77 @@ fn renders_classic_kanji_cleanly_with_and_without_overlap_removal() {
     assert!(svg.contains("<svg"));
     assert!(!to_svg_path(&render_glyph(&store, "u4e00-j", &RenderOptions::default()).unwrap()).is_empty());
 }
+
+#[test]
+fn styled_renderer_and_mincho_v2_equivalence() {
+    use kurbo::BezPath;
+    use moji_kage_engine::{FontStyle, StyleParams, render_doc_glyph, rendered_to_svg};
+    use moji_kage_format::doc::parse_kage_doc;
+
+    let store = sample_store();
+
+    // 1. Canonical mincho-v2 outline equivalence between render_glyph and render_doc_glyph
+    for name in [
+        "u4e00-j", "u53e3-j", "u65e5-j", "u6728-j", "u6c34-j", "u5fc3-j", "u4e59-j", "u529b-j",
+        "u8fb6-j", "u56fd-j",
+    ] {
+        let canonical = render_glyph(&store, name, &RenderOptions::default()).unwrap();
+        let doc = parse_kage_doc(moji_kage_format::GlyphStore::get(&store, name).unwrap()).unwrap();
+        let styled = render_doc_glyph(&doc, &store, StyleParams::mincho());
+        let mut combined = BezPath::new();
+        for s in &styled.strokes {
+            for el in s.outline.elements() {
+                combined.push(*el);
+            }
+        }
+        assert_eq!(
+            to_svg_path(&canonical),
+            to_svg_path(&combined),
+            "render_doc_glyph(Mincho) diverged from canonical render_glyph for {name}"
+        );
+    }
+
+    // 2. All three styles (Mincho / Gothic / Wireframe) render cleanly to SVG
+    let u56fd = parse_kage_doc(moji_kage_format::GlyphStore::get(&store, "u56fd-j").unwrap()).unwrap();
+    for style in [FontStyle::Mincho, FontStyle::Gothic, FontStyle::Wireframe] {
+        let rendered = render_doc_glyph(&u56fd, &store, StyleParams::for_style(style));
+        assert_eq!(rendered.strokes.len(), 9);
+        let svg = rendered_to_svg(&rendered, 200);
+        assert!(svg.starts_with("<svg"));
+        assert!(svg.contains("<path"));
+    }
+}
+
+#[cfg(feature = "raster")]
+#[test]
+fn stroke_raster_cache_matches_full_rasterization() {
+    use moji_kage_engine::StyleParams;
+    use moji_kage_engine::raster::{StrokeRasterCache, iou_masks, rasterize_doc_glyph};
+    use moji_kage_format::doc::{KageEntry, parse_kage_doc};
+
+    let store = sample_store();
+    let glyph = parse_kage_doc(
+        "1:0:0:30:90:170:90$1:0:0:100:25:100:175$6:7:8:40:120:90:160:150:110:170:150",
+    )
+    .unwrap();
+    let params = StyleParams::mincho();
+    let full = rasterize_doc_glyph(&glyph, &store, params, 64);
+    assert!(full.iter().any(|&v| v > 0.5));
+    assert!((iou_masks(&full, &full, 0.4) - 1.0).abs() < 1e-5);
+
+    let mut cache = StrokeRasterCache::build(&glyph, &store, params, 64);
+    let cached = cache.composite();
+    let iou = iou_masks(&full, &cached, 0.4);
+    assert!(iou > 0.999, "cache IoU={iou}");
+
+    let mut modified = glyph.clone();
+    if let KageEntry::Stroke(s) = &mut modified.entries[0] {
+        s.points[0].y = 50.0;
+        s.points[1].y = 50.0;
+    }
+    cache.update_entry(0, &modified, &store);
+    let full2 = rasterize_doc_glyph(&modified, &store, params, 64);
+    let cached2 = cache.composite();
+    let iou2 = iou_masks(&full2, &cached2, 0.4);
+    assert!(iou2 > 0.999, "updated cache IoU={iou2}");
+}

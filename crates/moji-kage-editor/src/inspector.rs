@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use moji_kage::{parse_kage_lossy, KageEntry, Point, StrokeKind};
+use moji_kage_format::doc::{KageEntry, Point, StrokeKind, parse_kage_lossy};
 
 use crate::state::EditorState;
 

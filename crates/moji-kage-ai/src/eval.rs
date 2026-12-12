@@ -2,7 +2,9 @@ use moji_glyph_io::{
     connected_components, downsample_ink_half, edt_2d, largest_blob_area, GlyphFeatures,
     ScriptHint, TargetGlyph,
 };
-use moji_kage::{rasterize_glyph, ComponentStore, FontStyle, KageEntry, KageGlyph, StyleParams};
+use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
+use moji_kage_format::GlyphStore as ComponentStore;
+use moji_kage_format::doc::{KageEntry, KageGlyph};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

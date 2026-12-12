@@ -1,6 +1,6 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use image::{ColorType, ImageEncoder};
-use moji_kage::Point;
+use moji_kage_format::doc::Point;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 

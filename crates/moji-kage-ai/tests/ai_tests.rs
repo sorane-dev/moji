@@ -2,8 +2,12 @@ use burn::module::Module;
 use burn::optim::{AdamWConfig, GradientsParams};
 use burn::prelude::Device;
 use moji_glyph_io::{build_target_glyph, parse_glyphwiki_reader, ScriptHint};
-use moji_kage::{
-    parse_kage, rasterize_glyph, MemoryComponentStore, StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
+};
+use moji_kage_format::MemoryGlyphStore as MemoryComponentStore;
+use moji_kage_format::doc::{
+    KageEntry, KageStroke, Point, StrokeKind, parse_kage_doc as parse_kage,
 };
 use moji_kage_ai::neural::dataset::{
     build_multi_script_samples, collate_stroke_batch, make_contrastive_views,
@@ -131,7 +135,7 @@ fn skeleton_tracer_and_optimizer_handle_kanji_kana_and_kuzushiji() {
 
     // 3. Perturbed coordinates recover via optimizer
     let perturbed = parse_kage("1:0:0:32:108:165:108$1:0:0:88:30:88:165").unwrap();
-    let rep_before = evaluate_kage(&k_target, &perturbed, &store, moji_kage::FontStyle::Mincho);
+    let rep_before = evaluate_kage(&k_target, &perturbed, &store, FontStyle::Mincho);
     let (_fixed, rep_after) =
         optimize_kage(&k_target, &perturbed, &store, &OptimizeConfig::default());
     assert!(
@@ -153,7 +157,7 @@ fn hybrid_deriver_produces_ranked_candidates() {
     let mask = rasterize_glyph(&target_glyph, &ds.store, StyleParams::mincho(), 128);
     let target = build_target_glyph("test-gj", mask, ScriptHint::Kanji, 0.2, 2, false);
 
-    let deriver = HybridKageDeriver::new(&index, &ds.store, moji_kage::FontStyle::Mincho);
+    let deriver = HybridKageDeriver::new(&index, &ds.store, FontStyle::Mincho);
     let res = deriver.derive(&target, 3);
     assert!(
         res.best.quality.iou > 0.70,
@@ -196,16 +200,16 @@ fn phase1_pruning_and_structural_scoring_suppress_fragmentation() {
     for i in 0..25 {
         let x = 26.0 + (i % 15) as f32 * 9.0;
         let y = if i < 15 { 95.0 } else { 26.0 + (i - 15) as f32 * 14.0 };
-        let tiny = moji_kage::KageStroke::new(
-            moji_kage::StrokeKind::Straight,
+        let tiny = KageStroke::new(
+            StrokeKind::Straight,
             0,
             0,
-            vec![moji_kage::Point::new(x, y), moji_kage::Point::new(x + 3.0, y)],
+            vec![Point::new(x, y), Point::new(x + 3.0, y)],
         );
-        polluted.entries.push(moji_kage::KageEntry::Stroke(tiny));
+        polluted.entries.push(KageEntry::Stroke(tiny));
     }
-    let rep_clean = evaluate_kage(&cross_target, &cross, &store, moji_kage::FontStyle::Mincho);
-    let rep_polluted = evaluate_kage(&cross_target, &polluted, &store, moji_kage::FontStyle::Mincho);
+    let rep_clean = evaluate_kage(&cross_target, &cross, &store, FontStyle::Mincho);
+    let rep_polluted = evaluate_kage(&cross_target, &polluted, &store, FontStyle::Mincho);
     assert!(
         rep_clean.structural_score > rep_polluted.structural_score + 0.2,
         "clean structural {} vs polluted {}",
@@ -274,7 +278,7 @@ fn unwrap_and_component_preserving_surgery_retains_matching_radicals() {
     let mask = rasterize_glyph(&target_g, &ds.store, StyleParams::mincho(), 128);
     let target = build_target_glyph("test-partsurg", mask, ScriptHint::Kanji, 0.25, 2, false);
 
-    let deriver = HybridKageDeriver::new(&index, &ds.store, moji_kage::FontStyle::Mincho);
+    let deriver = HybridKageDeriver::new(&index, &ds.store, FontStyle::Mincho);
     let res = deriver.derive(&target, 5);
     assert!(
         res.best.quality.component_count >= 1,
@@ -353,7 +357,7 @@ fn derive_skeleton_candidates_returns_ranked_wasm_candidates() {
     let pua_curve = parse_kage("6:7:8:36:40:155:42:48:145:162:156").unwrap();
     let mask = rasterize_glyph(&pua_curve, &store, StyleParams::mincho(), 128);
     let target = build_target_glyph("GJ-wasm-pua", mask, ScriptHint::Kanji, 0.94, 1, false);
-    let cands = moji_kage_ai::derive_skeleton_candidates(&target, &store, moji_kage::FontStyle::Mincho);
+    let cands = moji_kage_ai::derive_skeleton_candidates(&target, &store, FontStyle::Mincho);
     assert!(!cands.is_empty());
     assert!(cands[0].2.iou > 0.65, "iou={}", cands[0].2.iou);
     for w in cands.windows(2) {

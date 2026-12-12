@@ -7,9 +7,8 @@ repository.workspace = true
 description = "Pure Rust Leptos WASM Web KAGE Editor for glyph authoring and GJ review"
 
 [dependencies]
-moji-kage = { workspace = true }
-moji-kage-format = { workspace = true }
-moji-kage-engine = { workspace = true }
+moji-kage-format = { workspace = true, default-features = false }
+moji-kage-engine = { workspace = true, features = ["raster"] }
 moji-kage-font = { workspace = true }
 moji-glyph-io = { workspace = true }
 moji-kage-ai = { workspace = true }

@@ -1,46 +1,19 @@
-use moji_kage::ComponentStore;
-use moji_kage_engine::{
-    render_kage, to_svg_document, to_svg_path, MinchoParams, RenderOptions,
-};
+use moji_kage_engine::{render_kage, to_svg_document, MinchoParams, RenderOptions};
 use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
 use moji_kage_format::GlyphStore;
 
-pub struct ComponentStoreAdapter<'a>(pub &'a dyn ComponentStore);
-
-impl<'a> GlyphStore for ComponentStoreAdapter<'a> {
-    fn get(&self, name: &str) -> Option<&str> {
-        self.0.get(name)
-    }
-}
-
-pub fn render_mincho_v2_svg_d(
-    kage: &str,
-    store: &dyn ComponentStore,
-    remove_overlaps: bool,
-) -> Result<String, String> {
-    let adapter = ComponentStoreAdapter(store);
-    let opts = RenderOptions {
-        params: MinchoParams::default(),
-        max_depth: 12,
-        remove_overlaps,
-    };
-    let path = render_kage(&adapter, kage, &opts).map_err(|e| e.to_string())?;
-    Ok(to_svg_path(&path))
-}
-
 pub fn render_mincho_v2_svg_doc(
     kage: &str,
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     remove_overlaps: bool,
     size: f64,
 ) -> Result<String, String> {
-    let adapter = ComponentStoreAdapter(store);
     let opts = RenderOptions {
         params: MinchoParams::default(),
         max_depth: 12,
         remove_overlaps,
     };
-    let path = render_kage(&adapter, kage, &opts).map_err(|e| e.to_string())?;
+    let path = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
     Ok(to_svg_document(&path, size))
 }
 
@@ -62,16 +35,15 @@ pub fn parse_codepoint_hex(hex: &str) -> Option<char> {
 pub fn build_single_glyph_ttf(
     name: &str,
     kage: &str,
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     codepoint: Option<char>,
 ) -> Result<Vec<u8>, String> {
-    let adapter = ComponentStoreAdapter(store);
     let opts = RenderOptions {
         params: MinchoParams::default(),
         max_depth: 12,
         remove_overlaps: false,
     };
-    let path = render_kage(&adapter, kage, &opts).map_err(|e| e.to_string())?;
+    let path = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
     let cp = codepoint.unwrap_or('\u{E000}');
     let entry = GlyphEntry {
         name: name.to_string(),

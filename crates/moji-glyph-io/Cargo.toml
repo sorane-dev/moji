@@ -8,11 +8,10 @@ description = "Unified glyph feature extraction, TTF/OTF font loader, raster ima
 
 [features]
 default = []
-native-io = ["dep:moji-kage-format", "dep:zip", "dep:csv", "dep:rayon", "dep:serde_json"]
+native-io = ["moji-kage-format/native-io", "dep:zip", "dep:csv", "dep:rayon", "dep:serde_json"]
 
 [dependencies]
-moji-kage = { workspace = true }
-moji-kage-format = { workspace = true, optional = true }
+moji-kage-format = { workspace = true, default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true }
@@ -23,3 +22,6 @@ base64 = { workspace = true }
 zip = { workspace = true, optional = true }
 csv = { workspace = true, optional = true }
 rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+moji-kage-engine = { workspace = true, default-features = false, features = ["raster"] }

@@ -3,10 +3,9 @@ use std::io::{BufReader, BufWriter};
 use std::path::Path;
 
 use moji_glyph_io::{extract_features_from_ink, is_non_empty_kage, GlyphFeatures, GlyphWikiDataset};
-use moji_kage::{
-    parse_kage_lossy, rasterize_glyph, resolve_glyph, ComponentStore, MemoryComponentStore,
-    StyleParams,
-};
+use moji_kage_engine::{StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
+use moji_kage_format::doc::{parse_kage_lossy, resolve_glyph};
+use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
