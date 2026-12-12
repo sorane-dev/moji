@@ -8,11 +8,9 @@ use moji_kage_format::doc::{ComponentRef, KageEntry, parse_kage_lossy};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
-use std::collections::HashMap;
-
 use crate::api::{
-    fetch_component, fetch_gj_detail, fetch_missing_gj, fetch_static_showcase,
-    post_derive_gj_or_ink, search_components,
+    fetch_component, fetch_gj_detail, fetch_missing_gj, fetch_static_catalog,
+    fetch_static_showcase, post_derive_gj_or_ink, search_components,
 };
 use crate::state::{render_preview_svg, EditorState, MissingQueueItem, SidebarTab};
 
@@ -140,30 +138,26 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                     state.static_mode.set(true);
                     match fetch_static_showcase().await {
                         Ok(pack) => {
-                            let count = pack.items.len();
-                            if has_url_import {
-                                state.merge_dependencies_if_missing(pack.dependencies);
-                            } else {
-                                state.merge_dependencies(pack.dependencies);
-                            }
-                            let mut map = HashMap::with_capacity(count);
-                            for it in pack.items {
-                                map.insert(it.figure_name.clone(), it);
-                            }
-                            state.static_showcase.set(map);
-                            state.gj_total.set(count);
-                            state.gj_queue.set(state.filtered_static_queue());
+                            let showcase_count = pack.items.len();
+                            state.merge_static_pack(pack, !has_url_import);
                             if !has_url_import {
-                                let opened = requested_gj
-                                    .as_deref()
-                                    .map(|id| state.open_static_showcase_item(id))
-                                    .unwrap_or(false);
-                                if !opened {
+                                if let Some(ref id) = requested_gj {
+                                    if !state.open_static_showcase_item(id) {
+                                        state.static_catalog_loading.set(true);
+                                        if let Ok(cat) = fetch_static_catalog().await {
+                                            state.merge_static_pack(cat, false);
+                                            state.static_catalog_loaded.set(true);
+                                            let _ = state.open_static_showcase_item(id);
+                                        }
+                                        state.static_catalog_loading.set(false);
+                                    }
+                                } else {
                                     state.status_msg.set(format!(
-                                        "静的レビューモード ({count}件の未定義GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
+                                        "静的レビューモード ({showcase_count}件の代表GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
                                     ));
                                 }
                             }
+                            state.gj_queue.set(state.filtered_static_queue());
                         }
                         Err(_) => {
                             if !has_url_import {
@@ -319,45 +313,90 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                 on:click=move |_| state.gj_status_filter.set("has_comp".to_string())
                             >"99:部品"</button>
                         </div>
+                        {move || (state.static_mode.get() && !state.static_catalog_loaded.get()).then(|| view! {
+                            <button
+                                style="width:100%;margin-top:4px;font-size:11px"
+                                disabled=move || state.static_catalog_loading.get()
+                                on:click=move |_| {
+                                    if state.static_catalog_loading.get_untracked() {
+                                        return;
+                                    }
+                                    state.static_catalog_loading.set(true);
+                                    spawn_local(async move {
+                                        match fetch_static_catalog().await {
+                                            Ok(cat) => {
+                                                let n = cat.items.len();
+                                                state.merge_static_pack(cat, false);
+                                                state.static_catalog_loaded.set(true);
+                                                state.gj_queue.set(state.filtered_static_queue());
+                                                state.status_msg.set(format!(
+                                                    "全{n}件の未定義GJカタログを読込完了しました（検索・フィルタ対応）"
+                                                ));
+                                            }
+                                            Err(e) => {
+                                                state.status_msg.set(format!("全件カタログ読込エラー: {e}"));
+                                            }
+                                        }
+                                        state.static_catalog_loading.set(false);
+                                    });
+                                }
+                            >
+                                {move || if state.static_catalog_loading.get() { "全2,709件カタログ読込中..." } else { "全2,709件カタログ読込" }}
+                            </button>
+                        })}
                         <div class="queue-list">
                             {move || {
                                 let active_name = state.active_gj.get().map(|g| g.figure_name);
-                                let items = if state.static_mode.get() {
+                                let is_static = state.static_mode.get();
+                                let items = if is_static {
                                     state.filtered_static_queue()
                                 } else {
                                     state.gj_queue.get()
                                 };
+                                let matched_total = items.len();
                                 if items.is_empty() {
                                     return view! { <span style="color:var(--muted);font-size:11px">"該当する未定義GJが見つかりません"</span> }.into_any();
                                 }
-                                items.into_iter().map(|item| {
-                                    let is_sel = active_name.as_deref() == Some(item.figure_name.as_str());
-                                    let item_click = item.clone();
-                                    let badge = item.draft_iou.map(|v| format!("IoU {:.2}", v)).unwrap_or_else(|| "未導出".to_string());
-                                    let (st_label, st_cls) = match item.reviewer_status.as_deref() {
-                                        Some("approved") => ("承認", "status-pill approved"),
-                                        Some("needs_review") => ("要確認", "status-pill review"),
-                                        Some("high_confidence") => ("高信頼", "status-pill approved"),
-                                        Some("abstain") => ("保留", "status-pill"),
-                                        _ => ("下書", "status-pill"),
-                                    };
-                                    view! {
-                                        <div
-                                            class="queue-item"
-                                            class:selected=is_sel
-                                            on:click=move |_| load_gj_item(item_click.clone())
-                                        >
-                                            <div>
-                                                <div style="font-weight:600">{item.figure_name}</div>
-                                                <div style="font-size:10px;color:var(--muted)">{item.provisional_codepoint_hex}</div>
+                                let cap = if is_static { 120 } else { usize::MAX };
+                                let visible: Vec<_> = items.into_iter().take(cap).collect();
+                                let overflow = is_static && matched_total > 120;
+                                view! {
+                                    <>
+                                        {visible.into_iter().map(|item| {
+                                            let is_sel = active_name.as_deref() == Some(item.figure_name.as_str());
+                                            let item_click = item.clone();
+                                            let badge = item.draft_iou.map(|v| format!("IoU {:.2}", v)).unwrap_or_else(|| "未導出".to_string());
+                                            let (st_label, st_cls) = match item.reviewer_status.as_deref() {
+                                                Some("approved") => ("承認", "status-pill approved"),
+                                                Some("needs_review") => ("要確認", "status-pill review"),
+                                                Some("high_confidence") => ("高信頼", "status-pill approved"),
+                                                Some("abstain") => ("保留", "status-pill"),
+                                                _ => ("下書", "status-pill"),
+                                            };
+                                            view! {
+                                                <div
+                                                    class="queue-item"
+                                                    class:selected=is_sel
+                                                    on:click=move |_| load_gj_item(item_click.clone())
+                                                >
+                                                    <div>
+                                                        <div style="font-weight:600">{item.figure_name}</div>
+                                                        <div style="font-size:10px;color:var(--muted)">{item.provisional_codepoint_hex}</div>
+                                                    </div>
+                                                    <div style="display:flex;align-items:center;gap:5px">
+                                                        <span class=st_cls>{st_label}</span>
+                                                        <span style="font-size:11px;color:var(--accent)">{badge}</span>
+                                                    </div>
+                                                </div>
+                                            }
+                                        }).collect_view()}
+                                        {overflow.then(|| view! {
+                                            <div style="font-size:10px;color:var(--muted);padding:6px 4px;text-align:center">
+                                                {format!("表示中 120 / {matched_total} 件（検索・フィルタで絞込可）")}
                                             </div>
-                                            <div style="display:flex;align-items:center;gap:5px">
-                                                <span class=st_cls>{st_label}</span>
-                                                <span style="font-size:11px;color:var(--accent)">{badge}</span>
-                                            </div>
-                                        </div>
-                                    }
-                                }).collect_view().into_any()
+                                        })}
+                                    </>
+                                }.into_any()
                             }}
                         </div>
                     </div>

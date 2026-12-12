@@ -11,16 +11,17 @@ use moji_kage_engine::{render_kage, MinchoParams, RenderOptions};
 use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
 use moji_kage_format::doc::{parse_kage_lossy, KageEntry};
 use moji_kage_format::GlyphStore;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::server::{canonical_gj_glyphwiki_name, ExportBundle, SavedDraftRecord};
 
-struct OverlayGlyphStore<'a> {
-    base: &'a dyn GlyphStore,
+struct OverlayGlyphStore<'a, S: GlyphStore + Sync + ?Sized> {
+    base: &'a S,
     extra: HashMap<String, String>,
 }
 
-impl<'a> GlyphStore for OverlayGlyphStore<'a> {
+impl<'a, S: GlyphStore + Sync + ?Sized> GlyphStore for OverlayGlyphStore<'a, S> {
     fn get(&self, name: &str) -> Option<&str> {
         self.extra
             .get(name)
@@ -58,10 +59,10 @@ pub struct TtfBuildSummary {
     pub verified_by_ttf_parser: bool,
 }
 
-pub fn build_bundle_ttf(
+pub fn build_bundle_ttf<S: GlyphStore + Sync + ?Sized>(
     bundle: &ExportBundle,
     drafts_by_gw: &HashMap<String, &SavedDraftRecord>,
-    store: &dyn GlyphStore,
+    store: &S,
     acgjm_ttf: Option<&[u8]>,
     out_ttf: &Path,
 ) -> Result<TtfBuildSummary, String> {
@@ -76,59 +77,91 @@ pub fn build_bundle_ttf(
         remove_overlaps: false,
     };
 
+    enum RenderOutcome {
+        Entry {
+            name: String,
+            path: kurbo::BezPath,
+            cp: Option<char>,
+            iou: Option<f32>,
+        },
+        Skipped,
+    }
+
+    let outcomes: Vec<RenderOutcome> = bundle
+        .manifest
+        .par_iter()
+        .map(|item| {
+            let Some(rec) = drafts_by_gw.get(&item.glyphwiki_name) else {
+                return RenderOutcome::Skipped;
+            };
+            let Ok(path) = render_kage(&overlay, &rec.kage, &render_opts) else {
+                return RenderOutcome::Skipped;
+            };
+            if path.elements().is_empty() {
+                return RenderOutcome::Skipped;
+            }
+
+            let cp = item
+                .provisional_codepoint_hex
+                .as_deref()
+                .and_then(parse_provisional_codepoint);
+
+            let mut iou = None;
+            if let (Some(ttf_bytes), Some(ch)) = (acgjm_ttf, cp) {
+                if let Ok(target) = extract_font_glyph_by_codepoint_opts(
+                    &item.id,
+                    ttf_bytes,
+                    ch as u32,
+                    FontAlignMode::EmBox,
+                    Some(item.script_hint),
+                    false,
+                ) {
+                    let rendered_128 = rasterize_bezpath_128(&path);
+                    iou = Some(iou_masks(&target.features_128.ink, &rendered_128, 0.35));
+                }
+            }
+
+            RenderOutcome::Entry {
+                name: item.glyphwiki_name.clone(),
+                path,
+                cp,
+                iou,
+            }
+        })
+        .collect();
+
     let mut entries: Vec<GlyphEntry> = Vec::with_capacity(bundle.manifest.len());
     let mut used_codepoints: HashSet<char> = HashSet::new();
     let mut skipped_glyphs = 0usize;
     let mut iou_sum = 0.0f32;
     let mut iou_count = 0usize;
 
-    for item in &bundle.manifest {
-        let Some(rec) = drafts_by_gw.get(&item.glyphwiki_name) else {
-            skipped_glyphs += 1;
-            continue;
-        };
-        let Ok(path) = render_kage(&overlay, &rec.kage, &render_opts) else {
-            skipped_glyphs += 1;
-            continue;
-        };
-        if path.elements().is_empty() {
-            skipped_glyphs += 1;
-            continue;
-        }
-
-        let cp = item
-            .provisional_codepoint_hex
-            .as_deref()
-            .and_then(parse_provisional_codepoint);
-
-        if let (Some(ttf_bytes), Some(ch)) = (acgjm_ttf, cp) {
-            if let Ok(target) = extract_font_glyph_by_codepoint_opts(
-                &item.id,
-                ttf_bytes,
-                ch as u32,
-                FontAlignMode::EmBox,
-                Some(item.script_hint),
-                false,
-            ) {
-                let rendered_128 = rasterize_bezpath_128(&path);
-                let iou = iou_masks(&target.features_128.ink, &rendered_128, 0.35);
-                iou_sum += iou;
-                iou_count += 1;
+    for outcome in outcomes {
+        match outcome {
+            RenderOutcome::Skipped => skipped_glyphs += 1,
+            RenderOutcome::Entry {
+                name,
+                path,
+                cp,
+                iou,
+            } => {
+                if let Some(v) = iou {
+                    iou_sum += v;
+                    iou_count += 1;
+                }
+                let codepoints = match cp {
+                    Some(ch) if used_codepoints.insert(ch) => vec![ch],
+                    _ => Vec::new(),
+                };
+                entries.push(GlyphEntry {
+                    name,
+                    path,
+                    codepoints,
+                    advance_width: None,
+                    advance_height: None,
+                });
             }
         }
-
-        let codepoints = match cp {
-            Some(ch) if used_codepoints.insert(ch) => vec![ch],
-            _ => Vec::new(),
-        };
-
-        entries.push(GlyphEntry {
-            name: item.glyphwiki_name.clone(),
-            path,
-            codepoints,
-            advance_width: None,
-            advance_height: None,
-        });
     }
 
     let font_opts = FontBuildOptions {
@@ -186,7 +219,9 @@ pub struct GjShowcaseItem {
     pub quality: QualityReport,
     pub source_reference: Option<String>,
     pub strategy: Option<String>,
+    #[serde(default)]
     pub candidates: Vec<DerivedCandidate>,
+    #[serde(default)]
     pub ref_png_data_url: String,
 }
 
@@ -226,9 +261,11 @@ fn collect_transitive_deps_into(
 pub fn build_showcase_pack(
     drafts: &[SavedDraftRecord],
     missing_entries: &[GjAuditEntry],
-    acgjm_ttf: &[u8],
+    acgjm_ttf: Option<&[u8]>,
     store: &dyn GlyphStore,
     phase_label: &str,
+    include_ref_png: bool,
+    max_candidates: usize,
 ) -> GjShowcasePack {
     let missing_map: HashMap<&str, &GjAuditEntry> = missing_entries
         .iter()
@@ -244,25 +281,34 @@ pub fn build_showcase_pack(
         .collect();
     matched.sort_by(|a, b| a.1.figure_name.cmp(&b.1.figure_name));
 
+    let ttf_ref = if include_ref_png { acgjm_ttf } else { None };
     let mut dependencies = BTreeMap::new();
     let mut visited = HashSet::new();
     let mut items = Vec::with_capacity(matched.len());
 
     for (rec, entry) in matched {
-        let Ok(target) = extract_font_glyph_by_codepoint_opts(
-            &entry.figure_name,
-            acgjm_ttf,
-            entry.provisional_codepoint,
-            FontAlignMode::EmBox,
-            Some(entry.script_hint),
-            false,
-        ) else {
-            continue;
+        let ref_png_data_url = if let Some(ttf_bytes) = ttf_ref {
+            let Ok(target) = extract_font_glyph_by_codepoint_opts(
+                &entry.figure_name,
+                ttf_bytes,
+                entry.provisional_codepoint,
+                FontAlignMode::EmBox,
+                Some(entry.script_hint),
+                false,
+            ) else {
+                continue;
+            };
+            encode_ink_to_png_data_url(&target.features_64.ink, 64, [34, 211, 238])
+        } else {
+            String::new()
         };
-        let ref_png_data_url =
-            encode_ink_to_png_data_url(&target.features_64.ink, 64, [34, 211, 238]);
 
-        let cands: Vec<DerivedCandidate> = rec.candidates.iter().take(2).cloned().collect();
+        let cands: Vec<DerivedCandidate> = rec
+            .candidates
+            .iter()
+            .take(max_candidates)
+            .cloned()
+            .collect();
         collect_transitive_deps_into(&rec.kage, store, &mut dependencies, &mut visited, 0);
         for c in &cands {
             collect_transitive_deps_into(&c.kage, store, &mut dependencies, &mut visited, 0);
@@ -405,5 +451,56 @@ mod tests {
             assert!(ops.0 > 0);
         }
         let _ = std::fs::remove_file(&out_path);
+    }
+
+    #[test]
+    fn export_showcase_no_ref_png_and_zero_candidates_omits_blobs() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("u4e00", "1:0:2:20:100:180:100");
+        let rec = SavedDraftRecord {
+            id: "GJ000559".into(),
+            figure_name: Some("GJ000559".into()),
+            provisional_codepoint_hex: Some("U+10030F".into()),
+            script_hint: ScriptHint::Kanji,
+            kage: "99:0:0:20:20:180:180:u4e00".into(),
+            reviewer_status: "high_confidence".into(),
+            note: None,
+            quality: dummy_quality(),
+            source_reference: Some("u4e00".into()),
+            strategy: Some("whole_glyph_edit".into()),
+            candidates: vec![DerivedCandidate {
+                strategy: moji_kage_ai::DerivationStrategy::WholeGlyphEdit,
+                kage: "1:0:2:20:100:180:100".into(),
+                source_reference: Some("u4e00".into()),
+                quality: dummy_quality(),
+            }],
+        };
+        let entry = GjAuditEntry {
+            figure_name: "GJ000559".into(),
+            glyphwiki_name: "jgj-000559".into(),
+            provisional_codepoint: 0x10030F,
+            provisional_codepoint_hex: "U+10030F".into(),
+            repertoire_pdf_page: 574,
+            encoding_pdf_page: 7,
+            status: moji_glyph_io::GjGlyphStatus::MissingInGlyphWiki,
+            script_hint: ScriptHint::Kanji,
+            curve_ratio: 0.91,
+            contour_count: 2,
+            ink_ratio: 0.12,
+            existing_kage: None,
+        };
+        let pack = build_showcase_pack(
+            &[rec],
+            &[entry],
+            None,
+            &store,
+            "Phase 6B Catalog",
+            false,
+            0,
+        );
+        assert_eq!(pack.items.len(), 1);
+        assert!(pack.items[0].ref_png_data_url.is_empty());
+        assert!(pack.items[0].candidates.is_empty());
+        assert_eq!(pack.dependencies.get("u4e00").map(String::as_str), Some("1:0:2:20:100:180:100"));
     }
 }

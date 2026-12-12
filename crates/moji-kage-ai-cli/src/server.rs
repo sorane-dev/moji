@@ -206,14 +206,20 @@ pub fn persist_drafts_jsonl(
     }
     let mut items: Vec<&SavedDraftRecord> = map.values().collect();
     items.sort_by(|a, b| a.id.cmp(&b.id));
-    let f = File::create(path)?;
-    let mut w = BufWriter::new(f);
-    for rec in items {
-        let line = serde_json::to_string(rec)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        writeln!(w, "{line}")?;
+    let mut tmp_os = path.as_os_str().to_os_string();
+    tmp_os.push(".tmp");
+    let tmp_path = std::path::PathBuf::from(tmp_os);
+    {
+        let f = File::create(&tmp_path)?;
+        let mut w = BufWriter::new(f);
+        for rec in items {
+            let line = serde_json::to_string(rec)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            writeln!(w, "{line}")?;
+        }
+        w.flush()?;
     }
-    w.flush()
+    std::fs::rename(&tmp_path, path)
 }
 
 async fn log_req(
