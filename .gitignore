@@ -1,4 +1,11 @@
 /target/
 /eval-out/
 /work/
+/site/public/kage-editor/
+crates/moji-kage-editor/dist/
+dist/
+.cache/
+*.bpk
+*.mki
+tmp/
 .DS_Store

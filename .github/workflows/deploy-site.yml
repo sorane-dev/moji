@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'crates/moji-kage/**'
+      - 'crates/moji-glyph-io/**'
+      - 'crates/moji-kage-ai/**'
+      - 'crates/moji-kage-editor/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - '.github/workflows/deploy-site.yml'
   workflow_dispatch:
 
@@ -26,6 +32,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Setup Rust toolchain (with wasm32 target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+      - name: Install Trunk & wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
+      - name: Build Web KAGE Editor into site/public/kage-editor
+        working-directory: crates/moji-kage-editor
+        run: |
+          trunk build --release --public-url ./ --dist ../../site/public/kage-editor
+          test -f ../../site/public/kage-editor/index.html && test -f ../../site/public/kage-editor/report.html
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -49,6 +70,10 @@ jobs:
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision'; then
               curl --fail --silent --show-error --max-time 15 "$site/" |
                 grep -F '<title>moji — 文字管理基盤</title>'
+              curl --fail --silent --show-error --max-time 15 "$site/kage-editor/" |
+                grep -F '<title>moji KAGE Studio'
+              curl --fail --silent --show-error --max-time 15 "$site/kage-editor/report.html" |
+                grep -F '<title>moji KAGE AI'
               exit 0
             fi
             sleep 5

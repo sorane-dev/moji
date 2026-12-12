@@ -1,0 +1,29 @@
+[package]
+name = "moji-kage-ai-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CLI and Axum API server for GJ auditing, Burn training, KAGE derivation, and Web editor hosting"
+
+[[bin]]
+name = "moji-kage-ai"
+path = "src/main.rs"
+
+[dependencies]
+moji-kage = { workspace = true }
+moji-glyph-io = { workspace = true, features = ["native-io"] }
+moji-kage-ai = { workspace = true, features = ["native", "burn-ml"] }
+clap = { workspace = true }
+axum = { workspace = true }
+tower-http = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+csv = { workspace = true }
+rayon = { workspace = true }
+base64 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tower = "0.5"

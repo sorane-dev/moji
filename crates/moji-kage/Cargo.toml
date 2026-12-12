@@ -1,0 +1,13 @@
+[package]
+name = "moji-kage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Clean-room Pure Rust KAGE glyph format parser, component resolver, Mincho/Gothic renderer, SVG exporter, and rasterizer"
+
+[dependencies]
+kurbo = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tiny-skia = { workspace = true }

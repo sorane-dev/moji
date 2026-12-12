@@ -11,16 +11,17 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [最初の成果と実装ロードマップ](docs/roadmap.md)
 - [Rust 版 KAGE Engine と基準フォント適合ループ](docs/kage-engine.md)
 - [手書き検索エンジンの使い方と評価](docs/handwriting.md)
+- [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 
-Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
+Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [Web 版 KAGE エディター](https://moji.sorane.dev/kage-editor/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
 
 このリポジトリの独自コード・設定・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます。適用範囲は [LICENSE](LICENSE) に記載しています。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 
 ## 公開サイトのデプロイ
 
-`main` の `site/` を変更すると、[GitHub Actions](.github/workflows/deploy-site.yml) が Cloudflare Worker `moji` を更新します。手動実行も `main` を指定します。GitHub の `production` 環境で `CLOUDFLARE_ACCOUNT_ID` を変数、`CLOUDFLARE_API_TOKEN` を Worker `moji` のデプロイ用シークレットとして設定します。カスタムドメインの関連付けは Cloudflare 側で管理します。
+`main` の `site/` または KAGE エディター関連クレート（`crates/moji-kage/`・`crates/moji-glyph-io/`・`crates/moji-kage-ai/`・`crates/moji-kage-editor/`）を変更すると、[GitHub Actions](.github/workflows/deploy-site.yml) が Leptos WASM 版 Web KAGE エディターを `site/public/kage-editor/` へビルドしたうえで Cloudflare Worker `moji` を更新します。手動実行も `main` を指定します。GitHub の `production` 環境で `CLOUDFLARE_ACCOUNT_ID` を変数、`CLOUDFLARE_API_TOKEN` を Worker `moji` のデプロイ用シークレットとして設定します。カスタムドメインの関連付けは Cloudflare 側で管理します。
 
-公開ページは `site/public/` に置きます。`/_moji/health` で配信中のコミットを確認できます。
+公開ページは `site/public/` に置き、Web KAGE エディター（`/kage-editor/`）および導出精度レポート（`/kage-editor/report.html`）が配信されます。`/_moji/health` で配信中のコミットを確認できます。
 
 ## 設計書の書式
 
