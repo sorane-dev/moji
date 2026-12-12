@@ -1,0 +1,2389 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>文選明朝 フィットギャップ監査ビューア</title>
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --surface: #ffffff;
+    --surface-alt: #fbfaf7;
+    --ink: #18181b;
+    --muted: #52525b;
+    --border: #e5e1d8;
+    --border-strong: #cfc9bc;
+    --gen: #dc2626;
+    --ref: #2563eb;
+    --good: #15803d;
+    --warn: #b45309;
+    --accent: #18181b;
+    --accent-fg: #ffffff;
+    --shadow: 0 2px 10px rgba(24, 24, 27, 0.06);
+    --radius: 8px;
+  }
+  html.dark {
+    --bg: #121215;
+    --surface: #1b1b20;
+    --surface-alt: #222229;
+    --ink: #f4f4f5;
+    --muted: #a1a1aa;
+    --border: #2e2e37;
+    --border-strong: #3f3f4a;
+    --gen: #f87171;
+    --ref: #60a5fa;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --accent: #f4f4f5;
+    --accent-fg: #121215;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .kanji-char {
+    font-family: "IPAmjMincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  }
+  button, input, select {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 5px 10px;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--ink); background: var(--surface-alt); }
+  button:disabled { opacity: 0.42; cursor: default; }
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+  }
+  input[type="text"], select {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 6px;
+    padding: 6px 9px;
+    min-width: 0;
+  }
+  input[type="text"]:focus, select:focus {
+    outline: 2px solid var(--ref);
+    outline-offset: -1px;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .header-row {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+  .title-block { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .home-link {
+    text-decoration: none;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .home-link:hover { color: var(--ink); border-color: var(--border-strong); }
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .subtitle { color: var(--muted); font-size: 12px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .container {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 14px 20px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Cohort strip */
+  .cohort-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .cohort-pill {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 7px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-align: left;
+  }
+  .cohort-pill.active {
+    border-color: var(--ink);
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .cohort-pill.active .cp-meta { color: inherit; opacity: 0.85; }
+  .cp-title { font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .cp-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  /* Distribution panel */
+  .dist-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    box-shadow: var(--shadow);
+  }
+  .dist-panel.hidden { display: none; }
+  .dist-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .dist-box h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .dist-svg { width: 100%; height: 112px; display: block; overflow: visible; }
+  .bar-rect { cursor: pointer; transition: opacity 0.1s; }
+  .bar-rect:hover { opacity: 0.8; stroke: var(--ink); stroke-width: 1; }
+  .bar-rect.selected { stroke: var(--ink); stroke-width: 1.5; }
+  .cause-bar {
+    height: 20px;
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    border: 1px solid var(--border);
+    margin: 6px 0 8px;
+  }
+  .cause-seg { height: 100%; cursor: pointer; transition: opacity 0.1s; }
+  .cause-seg:hover { opacity: 0.85; }
+  .cause-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; }
+  .cause-btn {
+    border: 1px solid var(--border);
+    padding: 2px 7px;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .cause-btn.active { border-color: var(--ink); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* Toolbar */
+  .toolbar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .search-wrap { flex: 1 1 240px; display: flex; gap: 6px; }
+  .search-wrap input { flex: 1; }
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .active-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-strong);
+    border-radius: 99px;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: var(--ink);
+  }
+  .chip button {
+    border: none;
+    background: transparent;
+    padding: 0 2px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .pager { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pager input[type="number"] {
+    width: 64px;
+    padding: 4px 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+    gap: 10px;
+  }
+  .grid.single-tile {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s, transform 0.08s;
+  }
+  .card:hover {
+    border-color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .card-glyph-title {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+  }
+  .card-ch {
+    font-size: 20px;
+    line-height: 1.1;
+    font-weight: 500;
+    flex: 0 0 auto;
+  }
+  .pua-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-strong);
+    color: var(--muted);
+  }
+  .card-ids {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .card-kage {
+    font-weight: 600;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .card-cp {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .badge.ipamj { border-color: #cbd5e1; color: #1e40af; background: #eff6ff; }
+  .badge.acgjm { border-color: #fed7aa; color: #9a3412; background: #fff7ed; }
+  html.dark .badge.ipamj { border-color: #1e3a8a; color: #93c5fd; background: #172554; }
+  html.dark .badge.acgjm { border-color: #7c2d12; color: #fdba74; background: #431407; }
+  .badge.ivs { border-color: #bbf7d0; color: #166534; background: #f0fdf4; }
+  html.dark .badge.ivs { border-color: #14532d; color: #86efac; background: #052e16; }
+
+  .tile-frame {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tile-frame img, .tile-frame canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 3px;
+    background: #ffffff;
+  }
+  .grid.single-tile .tile-frame img, .grid.single-tile .tile-frame canvas {
+    max-width: 128px;
+  }
+  .tile-sub {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 10px;
+    color: #52525b;
+    text-align: center;
+    margin-top: 2px;
+  }
+  .card-metrics {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    padding-top: 2px;
+  }
+  .iou-val { font-weight: 700; }
+  .iou-low { color: var(--gen); }
+  .iou-mid { color: var(--warn); }
+  .iou-high { color: var(--good); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 15, 18, 0.65);
+    z-index: 60;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 20px 14px;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    width: 100%;
+    max-width: 1140px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+  }
+  .modal-head {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface-alt);
+  }
+  .modal-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .modal-ch { font-size: 28px; line-height: 1; }
+  .modal-body {
+    padding: 16px 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .visual-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .vis-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .vis-card h4 {
+    margin: 0;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .vis-stage {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: auto;
+  }
+  .vis-stage svg, .vis-stage img, .vis-stage canvas.stage-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .vis-stage svg.stage-overlay-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .overlay-card {
+    grid-column: span 2;
+  }
+  @media (max-width: 760px) {
+    .overlay-card { grid-column: span 1; }
+  }
+  .overlay-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    font-size: 11px;
+  }
+  .overlay-controls label { display: inline-flex; align-items: center; gap: 4px; }
+  .seg-btns { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
+  .seg-btns button { border: none; border-radius: 0; padding: 3px 9px; font-size: 11px; }
+  .seg-btns button.active { background: var(--accent); color: var(--accent-fg); }
+
+  .px24-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 8px 4px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+  .px24-pair {
+    display: flex;
+    gap: 18px;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .px24-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .px24-1x {
+    width: 24px;
+    height: 24px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+  }
+  .px24-3x {
+    width: 72px;
+    height: 72px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .stats-table {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  .stat-cell {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    background: var(--surface-alt);
+  }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-value { font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .kage-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    background: var(--surface-alt);
+  }
+  .kage-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  pre.kage-code {
+    margin: 0;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-x: auto;
+    max-height: 240px;
+  }
+  .ref-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ref-item {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .ref-item summary { cursor: pointer; font-weight: 600; }
+  .warn-banner {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .empty-state {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .site-footer {
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .site-footer a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-row">
+    <div class="title-block">
+      <a id="homeLink" class="home-link" href="../">← moji</a>
+      <h1>文選明朝 フィットギャップ監査ビューア</h1>
+      <span id="modeBadge" class="badge"></span>
+      <span id="headerSubtitle" class="subtitle mono">読み込み中...</span>
+    </div>
+    <div class="header-actions">
+      <button id="toggleDistBtn" type="button">分布グラフ</button>
+      <button id="themeBtn" type="button">ダーク切替</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section id="cohortStrip" class="cohort-strip" aria-label="コホート切替"></section>
+
+  <section id="distPanel" class="dist-panel">
+    <div class="dist-grid">
+      <div class="dist-box">
+        <h3>
+          <span>IoU 分布（棒をクリックで範囲絞り込み）</span>
+          <span id="iouBinLabel" class="mono"></span>
+        </h3>
+        <svg id="iouHistSvg" class="dist-svg" viewBox="0 0 400 112" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="dist-box">
+        <h3>
+          <span>Chamfer 距離分布 px（棒をクリックで範囲絞り込み）</span>
+          <span id="chamBinLabel" class="mono"></span>
+        </h3>
+        <svg id="chamHistSvg" class="dist-svg" viewBox="0 0 400 112" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="dist-box">
+        <h3>
+          <span>ギャップ要因（クリックで絞込）</span>
+          <span id="causeSummaryLabel" class="mono"></span>
+        </h3>
+        <div id="causeBar" class="cause-bar"></div>
+        <div id="causeLegend" class="cause-legend"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <div class="filter-row">
+      <div class="search-wrap">
+        <input id="searchInput" type="text" placeholder="文字 / U+符号 / mj・gj図形名 / KAGE名（例: 永, U+6C38, mj015039, gj000001）" />
+        <button id="searchBtn" type="button" class="primary">検索</button>
+      </div>
+      <select id="sourceSelect" aria-label="参照フォント">
+        <option value="all">フォント: すべて</option>
+        <option value="IPAmj">IPAmj 明朝</option>
+        <option value="acgjm">行政事務標準文字 (acgjm)</option>
+      </select>
+      <select id="causeSelect" aria-label="ギャップ要因">
+        <option value="all">要因: すべて</option>
+      </select>
+      <select id="blockSelect" aria-label="Unicodeブロック">
+        <option value="all">ブロック: すべて</option>
+      </select>
+      <select id="sortSelect" aria-label="並び順">
+        <option value="iou_asc">並び: IoU 低い順</option>
+        <option value="iou_desc">並び: IoU 高い順</option>
+        <option value="gap_desc">並び: 位置合わせ差 Δ 大きい順</option>
+        <option value="chamfer_desc">並び: Chamfer 大きい順</option>
+        <option value="chamfer_asc">並び: Chamfer 小さい順</option>
+        <option value="aligned_asc">並び: Aligned IoU 低い順</option>
+        <option value="aligned_desc">並び: Aligned IoU 高い順</option>
+        <option value="ink_abs_desc">並び: 黒面積差 |InkDiff| 大きい順</option>
+        <option value="ctrs_asc">並び: 内白保持率 低い順</option>
+        <option value="strokes_desc">並び: 画数 多い順</option>
+        <option value="gid_asc">並び: GID 順</option>
+      </select>
+      <select id="tileModeSelect" aria-label="タイル表示形式">
+        <option value="trio">表示: GEN | REF | DIFF</option>
+        <option value="diff">表示: DIFF のみ</option>
+        <option value="gen">表示: GEN のみ</option>
+        <option value="ref">表示: REF のみ</option>
+      </select>
+      <select id="perPageSelect" aria-label="表示件数">
+        <option value="24">24件/頁</option>
+        <option value="48" selected>48件/頁</option>
+        <option value="96">96件/頁</option>
+      </select>
+      <button id="resetBtn" type="button">リセット</button>
+    </div>
+
+    <div class="status-bar">
+      <div class="active-chips" id="activeChips"></div>
+      <div id="filteredStats" class="mono"></div>
+      <div class="pager">
+        <button id="firstPageBtn" type="button">最初</button>
+        <button id="prevPageBtn" type="button">前へ</button>
+        <span class="mono"><input id="pageInput" type="number" min="1" value="1" /> / <span id="totalPagesLabel">1</span></span>
+        <button id="nextPageBtn" type="button">次へ</button>
+        <button id="lastPageBtn" type="button">最後</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="gridWrap" class="grid"></section>
+  <div id="emptyState" class="empty-state" style="display:none;">該当するグリフがありません。条件を変更してください。</div>
+
+  <footer class="site-footer">
+    <div>
+      <strong>出典・ライセンス:</strong>
+      文選明朝 / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
+      KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
+      参照比較画像: IPAmj明朝 Ver.006.01 (IPA / 文字情報技術促進協議会, IPA フォントライセンス v1.0 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません) ·
+      追加文字行政事務標準明朝 (デジタル庁, SIL OFL 1.1)
+    </div>
+    <div id="buildInfoFooter" class="mono"></div>
+  </footer>
+</main>
+
+<div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        <span id="modalChar" class="modal-ch kanji-char"></span>
+        <div>
+          <div class="mono" style="font-weight:700;font-size:15px;" id="modalTitleIds"></div>
+          <div class="mono subtitle" id="modalSubMeta"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="modalPrevBtn" type="button">← 前</button>
+        <span id="modalIdxLabel" class="mono subtitle"></span>
+        <button id="modalNextBtn" type="button">次 →</button>
+        <button id="modalCloseBtn" type="button" class="primary">閉じる (Esc)</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <div class="visual-grid">
+        <div class="vis-card">
+          <h4>
+            <span id="stageGenLabel">文選明朝 (GEN)</span>
+            <label style="font-weight:400;font-size:11px;display:flex;align-items:center;gap:4px;">
+              <input id="gridCheckGen" type="checkbox" checked /> グリッド
+            </label>
+          </h4>
+          <div class="vis-stage" id="stageGen"></div>
+        </div>
+
+        <div class="vis-card">
+          <h4>
+            <span id="stageRefLabel">基準フォント (REF)</span>
+            <label style="font-weight:400;font-size:11px;display:flex;align-items:center;gap:4px;">
+              <input id="gridCheckRef" type="checkbox" checked /> グリッド
+            </label>
+          </h4>
+          <div class="vis-stage" id="stageRef"></div>
+        </div>
+
+        <div class="vis-card">
+          <h4>
+            <span>RGB 差分 (128px)</span>
+            <span class="mono" style="font-size:10px;color:var(--muted);">
+              <span style="color:#15803d;">■一致</span>
+              <span style="color:#dc2626;">■文選</span>
+              <span style="color:#2563eb;">■基準</span>
+            </span>
+          </h4>
+          <div class="vis-stage" id="stageDiff"></div>
+        </div>
+
+        <div class="vis-card">
+          <h4>
+            <span>24px 小サイズ実寸比較</span>
+            <span class="mono" style="font-size:10px;color:var(--muted);">1× / 3×近傍</span>
+          </h4>
+          <div class="vis-stage" id="stage24"></div>
+        </div>
+
+        <div class="vis-card overlay-card">
+          <h4>
+            <span>重ね合わせ (<span style="color:var(--gen);">■文選 GEN</span> / <span style="color:var(--ref);">■基準 REF</span>)</span>
+            <span id="alignInfoBadge" class="mono" style="font-size:11px;color:var(--muted);"></span>
+          </h4>
+          <div class="overlay-controls">
+            <div class="seg-btns">
+              <button id="ovRawBtn" type="button" class="active">生位置 (Raw)</button>
+              <button id="ovAlignBtn" type="button">位置合わせ後 (Aligned)</button>
+            </div>
+            <label>文選 <input id="ovGenAlpha" type="range" min="0" max="100" value="65" style="width:76px;" /></label>
+            <label>基準 <input id="ovRefAlpha" type="range" min="0" max="100" value="65" style="width:76px;" /></label>
+            <label><input id="ovGridCheck" type="checkbox" checked /> 200×200グリッド</label>
+            <label>拡大 <select id="ovZoomSelect" style="padding:2px 6px;"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+          </div>
+          <div class="vis-stage" id="stageOverlay" style="aspect-ratio:auto;min-height:280px;max-height:420px;"></div>
+        </div>
+      </div>
+
+      <div id="detailStats" class="stats-table"></div>
+
+      <div class="kage-panel">
+        <div class="kage-panel-head">
+          <strong style="font-size:13px;">KAGE 定義・直接部品参照</strong>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="toggleRawLineBtn" type="button">1行表示切替</button>
+            <button id="copyKageBtn" type="button">KAGE コピー</button>
+          </div>
+        </div>
+        <div id="missingRefsWarn" class="warn-banner" style="display:none;"></div>
+        <pre id="kagePre" class="kage-code mono"></pre>
+        <div id="directRefsWrap" class="ref-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const urlParams = new URLSearchParams(location.search);
+  const MODE = urlParams.get('backend') || window.__MOJI_MODE__ || 'static';
+
+  const CAUSE_COLORS = {
+    frame_or_placement: '#f59e0b',
+    stroke_rendering: '#2563eb',
+    style_parameter: '#14b8a6',
+    good_fit: '#16a34a',
+    kage_structure: '#dc2626',
+  };
+  const CAUSE_LABELS = {
+    frame_or_placement: '字枠・配置差 (frame_or_placement)',
+    stroke_rendering: '筆画描画差 (stroke_rendering)',
+    style_parameter: '太さ/書体係数 (style_parameter)',
+    good_fit: '良好一致 (good_fit)',
+    kage_structure: 'KAGE構造欠陥 (kage_structure)',
+  };
+  const COHORTS = [
+    { key: 'all', title: 'すべて', sumKey: null },
+    { key: 'ipamj_kanji_clean', title: 'IPAmj 漢字', sumKey: 'ipamj_kanji_clean' },
+    { key: 'acgjm_clean', title: 'acgjm 漢字', sumKey: 'acgjm_clean' },
+    { key: 'used_99_stretch', title: '99: 伸縮部品', sumKey: 'used_99_stretch' },
+    { key: 'kana', title: '仮名', sumKey: null },
+    { key: 'nonkanji_fullwidth', title: '非漢字 全角', sumKey: 'nonkanji_fullwidth' },
+    { key: 'nonkanji_halfwidth', title: '非漢字 半角', sumKey: 'nonkanji_halfwidth' },
+    { key: 'used_box_transform', title: '0:97-99 変換', sumKey: 'used_box_transform' },
+    { key: 'data_defects', title: 'データ欠陥', sumKey: null },
+  ];
+
+  const state = {
+    meta: null,
+    cohort: 'all',
+    source: 'all',
+    cause: 'all',
+    block: 'all',
+    q: '',
+    minIou: null,
+    maxIou: null,
+    minChamfer: null,
+    maxChamfer: null,
+    sort: 'iou_asc',
+    tileMode: 'trio',
+    page: 1,
+    perPage: 48,
+    items: [],
+    totalFiltered: 0,
+    totalPages: 1,
+    currentIdx: -1,
+    detail: null,
+    ovAligned: false,
+    rawOneLine: false,
+    openGlyphKey: null,
+  };
+
+  // Static archive store & caches
+  const staticStore = {
+    rows: [],
+    byKey: new Map(),
+    byKage: new Map(),
+    sheetCache: new Map(), // sheetIdx -> HTMLImageElement (bounded LRU)
+    sheetInFlight: new Map(), // sheetIdx -> Promise<HTMLImageElement>
+    detailShardCache: new Map(), // shardIdx -> Array<DetailEntry>
+    detailInFlight: new Map(),
+    scratchCanvas: document.createElement('canvas'),
+    tileSize: 128,
+    pairsPerSheet: 32,
+    cols: 4,
+    detailShardSize: 256,
+    observer: null,
+  };
+  const MAX_CACHED_SHEETS = 96;
+
+  const el = (id) => document.getElementById(id);
+
+  el('modeBadge').textContent = MODE === 'api' ? 'ローカル API' : '静的アーカイブ';
+  if (MODE === 'api' && (location.pathname === '/' || location.pathname === '/index.html')) {
+    el('homeLink').style.display = 'none';
+  }
+  el('stageGenLabel').textContent = MODE === 'api' ? '文選明朝 (GEN SVG)' : '文選明朝 (GEN 128px)';
+  el('stageRefLabel').textContent = MODE === 'api' ? '基準フォント (REF SVG)' : '基準フォント (REF 128px)';
+
+  // Theme
+  if (localStorage.getItem('moji-viewer-dark') === '1') {
+    document.documentElement.classList.add('dark');
+  }
+  el('themeBtn').addEventListener('click', () => {
+    document.documentElement.classList.toggle('dark');
+    localStorage.setItem('moji-viewer-dark', document.documentElement.classList.contains('dark') ? '1' : '0');
+  });
+
+  el('toggleDistBtn').addEventListener('click', () => {
+    el('distPanel').classList.toggle('hidden');
+  });
+
+  function escHtml(s) {
+    return String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function iouClass(v) {
+    if (v >= 0.65) return 'iou-high';
+    if (v >= 0.45) return 'iou-mid';
+    return 'iou-low';
+  }
+
+  function decodeCpStr(cp) {
+    const cps = [];
+    for (const part of cp.split('_')) {
+      const t = part.trim();
+      const hex = t.startsWith('U+') || t.startsWith('u+') ? t.slice(2) : null;
+      if (hex) {
+        const code = Number.parseInt(hex, 16);
+        if (Number.isFinite(code) && code >= 0 && code <= 0x10ffff) {
+          try {
+            cps.push(code);
+          } catch (_) {}
+        }
+      }
+    }
+    if (cps.length === 0) return { ch: '', base_ch: '', is_pua: true };
+    const first = cps[0];
+    const is_pua = (first >= 0xe000 && first <= 0xf8ff) || (first >= 0xf0000 && first <= 0x10ffff);
+    const base_ch = String.fromCodePoint(first);
+    const ch = String.fromCodePoint(...cps);
+    return { ch, base_ch, is_pua };
+  }
+
+  function initStateFromUrl() {
+    const p = new URLSearchParams(location.search);
+    if (p.has('cohort')) state.cohort = p.get('cohort') || 'all';
+    if (p.has('source')) state.source = p.get('source') || 'all';
+    if (p.has('cause')) state.cause = p.get('cause') || 'all';
+    if (p.has('block')) state.block = p.get('block') || 'all';
+    if (p.has('q')) state.q = p.get('q') || '';
+    if (p.has('sort')) state.sort = p.get('sort') || 'iou_asc';
+    if (p.has('tile')) state.tileMode = p.get('tile') || 'trio';
+    if (p.has('per_page')) {
+      const pp = Number(p.get('per_page'));
+      if ([24, 48, 96].includes(pp)) state.perPage = pp;
+    }
+    if (p.has('page')) {
+      const pg = Number(p.get('page'));
+      if (Number.isFinite(pg) && pg >= 1) state.page = Math.floor(pg);
+    }
+    if (p.has('min_iou')) {
+      const v = Number(p.get('min_iou'));
+      if (Number.isFinite(v)) state.minIou = v;
+    }
+    if (p.has('max_iou')) {
+      const v = Number(p.get('max_iou'));
+      if (Number.isFinite(v)) state.maxIou = v;
+    }
+    if (p.has('min_chamfer')) {
+      const v = Number(p.get('min_chamfer'));
+      if (Number.isFinite(v)) state.minChamfer = v;
+    }
+    if (p.has('max_chamfer')) {
+      const v = Number(p.get('max_chamfer'));
+      if (Number.isFinite(v)) state.maxChamfer = v;
+    }
+    if (p.has('glyph')) {
+      state.openGlyphKey = p.get('glyph');
+    }
+
+    el('searchInput').value = state.q;
+    el('sourceSelect').value = state.source;
+    el('sortSelect').value = state.sort;
+    el('tileModeSelect').value = state.tileMode;
+    el('perPageSelect').value = String(state.perPage);
+  }
+
+  function syncUrlState() {
+    const p = new URLSearchParams();
+    const backendOverride = new URLSearchParams(location.search).get('backend');
+    if (backendOverride) p.set('backend', backendOverride);
+    if (state.cohort !== 'all') p.set('cohort', state.cohort);
+    if (state.source !== 'all') p.set('source', state.source);
+    if (state.cause !== 'all') p.set('cause', state.cause);
+    if (state.block !== 'all') p.set('block', state.block);
+    if (state.q) p.set('q', state.q);
+    if (state.minIou !== null) p.set('min_iou', String(state.minIou));
+    if (state.maxIou !== null) p.set('max_iou', String(state.maxIou));
+    if (state.minChamfer !== null) p.set('min_chamfer', String(state.minChamfer));
+    if (state.maxChamfer !== null) p.set('max_chamfer', String(state.maxChamfer));
+    if (state.sort !== 'iou_asc') p.set('sort', state.sort);
+    if (state.tileMode !== 'trio') p.set('tile', state.tileMode);
+    if (state.perPage !== 48) p.set('per_page', String(state.perPage));
+    if (state.page !== 1) p.set('page', String(state.page));
+    if (state.openGlyphKey && !el('modalBackdrop').classList.contains('hidden')) {
+      p.set('glyph', state.openGlyphKey);
+    }
+    const qs = p.toString();
+    const targetUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
+    history.replaceState(null, '', targetUrl);
+  }
+
+  function renderCohortStrip() {
+    const meta = state.meta;
+    if (!meta) return;
+    const strip = el('cohortStrip');
+    strip.innerHTML = '';
+    for (const c of COHORTS) {
+      const h = meta.histograms[c.key];
+      const sumStats = c.sumKey && meta.summary ? meta.summary[c.sumKey] : null;
+      const count = sumStats ? sumStats.count : (h ? h.count : 0);
+      const meanText = sumStats ? `IoU ${sumStats.mean_iou.toFixed(4)}` : (c.key === 'all' && meta.summary ? `IPAmj ${meta.summary.ipamj_total.mean_iou.toFixed(4)}` : '');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cohort-pill' + (state.cohort === c.key ? ' active' : '');
+      btn.innerHTML = `<span class="cp-title">${escHtml(c.title)}</span><span class="cp-meta mono">${count.toLocaleString()}字${meanText ? ' · ' + meanText : ''}</span>`;
+      btn.addEventListener('click', () => {
+        state.cohort = c.key;
+        state.page = 1;
+        renderCohortStrip();
+        renderDistributions();
+        fetchGlyphs();
+      });
+      strip.appendChild(btn);
+    }
+  }
+
+  function histKeyForCohort() {
+    if (state.meta && state.meta.histograms[state.cohort]) return state.cohort;
+    return 'all';
+  }
+
+  function drawHistogram(svgEl, bins, selectedIdx, color, labelFn, onSelect) {
+    const maxVal = Math.max(1, ...bins);
+    const W = 400, H = 112, padB = 20, padT = 8;
+    const plotH = H - padB - padT;
+    const bw = W / bins.length;
+    let out = '';
+    bins.forEach((cnt, i) => {
+      const bh = cnt === 0 ? 1 : Math.max(3, Math.round((cnt / maxVal) * plotH));
+      const x = (i * bw + 1.5).toFixed(1);
+      const y = (padT + plotH - bh).toFixed(1);
+      const w = Math.max(2, bw - 3).toFixed(1);
+      const isSel = selectedIdx === i;
+      out += `<rect class="bar-rect${isSel ? ' selected' : ''}" data-idx="${i}" x="${x}" y="${y}" width="${w}" height="${bh}" rx="2" fill="${color}" opacity="${isSel ? '1' : '0.78'}"><title>${escHtml(labelFn(i, cnt))}</title></rect>`;
+    });
+    for (let t = 0; t <= 4; t++) {
+      const idx = t * 4;
+      const x = (t * (W / 4) + (t === 0 ? 2 : t === 4 ? -28 : -12)).toFixed(1);
+      const lbl = labelFn(idx, null, true);
+      out += `<text x="${x}" y="${H - 4}" font-size="10" fill="currentColor" opacity="0.65" class="mono">${escHtml(lbl)}</text>`;
+    }
+    svgEl.innerHTML = out;
+    svgEl.querySelectorAll('.bar-rect').forEach((node) => {
+      node.addEventListener('click', () => onSelect(Number(node.dataset.idx)));
+    });
+  }
+
+  function renderDistributions() {
+    const meta = state.meta;
+    if (!meta) return;
+    const hKey = histKeyForCohort();
+    const h = meta.histograms[hKey] || meta.histograms.all;
+    if (!h) return;
+
+    const activeIouIdx = (state.minIou !== null && state.maxIou !== null && Math.abs((state.maxIou - state.minIou) - 0.05) < 0.005)
+      ? Math.round(state.minIou * 20)
+      : -1;
+    el('iouBinLabel').textContent = state.minIou !== null ? `${state.minIou.toFixed(2)}–${state.maxIou.toFixed(2)}` : `対象: ${h.count.toLocaleString()}字`;
+
+    drawHistogram(
+      el('iouHistSvg'),
+      h.iou_bins,
+      activeIouIdx,
+      '#2563eb',
+      (i, cnt, axisOnly) => {
+        const lo = (i * 0.05).toFixed(2);
+        const hi = ((i + 1) * 0.05).toFixed(2);
+        return axisOnly ? (i === 16 ? '0.80' : lo) : `IoU ${lo}–${hi}: ${(cnt || 0).toLocaleString()} 字`;
+      },
+      (idx) => {
+        const lo = Number((idx * 0.05).toFixed(2));
+        const hi = Number(((idx + 1) * 0.05).toFixed(2));
+        if (state.minIou === lo && state.maxIou === hi) {
+          state.minIou = null; state.maxIou = null;
+        } else {
+          state.minIou = lo; state.maxIou = hi;
+        }
+        state.page = 1;
+        renderDistributions();
+        fetchGlyphs();
+      }
+    );
+
+    const activeChamIdx = (state.minChamfer !== null) ? Math.round(state.minChamfer / 0.3) : -1;
+    el('chamBinLabel').textContent = state.minChamfer !== null ? `${state.minChamfer.toFixed(1)}–${state.maxChamfer ? state.maxChamfer.toFixed(1) : '∞'} px` : '';
+
+    drawHistogram(
+      el('chamHistSvg'),
+      h.chamfer_bins,
+      activeChamIdx,
+      '#d97706',
+      (i, cnt, axisOnly) => {
+        const lo = (i * 0.3).toFixed(1);
+        const hi = i === 19 ? '+' : `–${((i + 1) * 0.3).toFixed(1)}`;
+        return axisOnly ? (i === 16 ? '4.8+' : `${lo}`) : `Chamfer ${lo}${hi} px: ${(cnt || 0).toLocaleString()} 字`;
+      },
+      (idx) => {
+        const lo = Number((idx * 0.3).toFixed(2));
+        const hi = idx === 19 ? null : Number(((idx + 1) * 0.3).toFixed(2));
+        if (state.minChamfer === lo && state.maxChamfer === hi) {
+          state.minChamfer = null; state.maxChamfer = null;
+        } else {
+          state.minChamfer = lo; state.maxChamfer = hi;
+        }
+        state.page = 1;
+        renderDistributions();
+        fetchGlyphs();
+      }
+    );
+
+    const totalC = Math.max(1, h.count);
+    el('causeSummaryLabel').textContent = state.cause !== 'all' ? state.cause : '';
+    const bar = el('causeBar');
+    const legend = el('causeLegend');
+    bar.innerHTML = '';
+    legend.innerHTML = '';
+    const order = ['good_fit', 'style_parameter', 'frame_or_placement', 'stroke_rendering', 'kage_structure'];
+    for (const cKey of order) {
+      const n = h.cause_counts[cKey] || 0;
+      if (n === 0) continue;
+      const pct = ((n / totalC) * 100);
+      const seg = document.createElement('div');
+      seg.className = 'cause-seg';
+      seg.style.width = `${pct.toFixed(2)}%`;
+      seg.style.background = CAUSE_COLORS[cKey] || '#999';
+      seg.title = `${cKey}: ${n.toLocaleString()} (${pct.toFixed(1)}%)`;
+      seg.addEventListener('click', () => {
+        state.cause = state.cause === cKey ? 'all' : cKey;
+        el('causeSelect').value = state.cause;
+        state.page = 1;
+        renderDistributions();
+        fetchGlyphs();
+      });
+      bar.appendChild(seg);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cause-btn' + (state.cause === cKey ? ' active' : '');
+      btn.innerHTML = `<span class="dot" style="background:${CAUSE_COLORS[cKey]};"></span><span>${cKey}</span><span class="mono">(${n.toLocaleString()})</span>`;
+      btn.addEventListener('click', () => {
+        state.cause = state.cause === cKey ? 'all' : cKey;
+        el('causeSelect').value = state.cause;
+        state.page = 1;
+        renderDistributions();
+        fetchGlyphs();
+      });
+      legend.appendChild(btn);
+    }
+  }
+
+  function renderChips() {
+    const chips = el('activeChips');
+    chips.innerHTML = '';
+    const addChip = (label, onClear) => {
+      const span = document.createElement('span');
+      span.className = 'chip';
+      span.innerHTML = `<span>${escHtml(label)}</span><button type="button" title="解除">×</button>`;
+      span.querySelector('button').addEventListener('click', () => {
+        onClear();
+        state.page = 1;
+        renderCohortStrip();
+        renderDistributions();
+        fetchGlyphs();
+      });
+      chips.appendChild(span);
+    };
+    if (state.cohort !== 'all') addChip(`コホート: ${state.cohort}`, () => { state.cohort = 'all'; });
+    if (state.source !== 'all') addChip(`フォント: ${state.source}`, () => { state.source = 'all'; el('sourceSelect').value = 'all'; });
+    if (state.cause !== 'all') addChip(`要因: ${state.cause}`, () => { state.cause = 'all'; el('causeSelect').value = 'all'; });
+    if (state.block !== 'all') addChip(`ブロック: ${state.block}`, () => { state.block = 'all'; el('blockSelect').value = 'all'; });
+    if (state.minIou !== null || state.maxIou !== null) {
+      addChip(`IoU: ${(state.minIou ?? 0).toFixed(2)}–${(state.maxIou ?? 1).toFixed(2)}`, () => {
+        state.minIou = null; state.maxIou = null;
+      });
+    }
+    if (state.minChamfer !== null || state.maxChamfer !== null) {
+      addChip(`Chamfer: ${(state.minChamfer ?? 0).toFixed(1)}–${state.maxChamfer ? state.maxChamfer.toFixed(1) : '∞'}px`, () => {
+        state.minChamfer = null; state.maxChamfer = null;
+      });
+    }
+    if (state.q) addChip(`検索: "${state.q}"`, () => { state.q = ''; el('searchInput').value = ''; });
+  }
+
+  // Static index & cohort matching
+  function matchesCohortStatic(r, cohort) {
+    const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
+    const isIpamjKanji = r.source_id === 0 && (r.match_kind === 'post_jmj' || r.match_kind === 'ivs_post_jmj');
+    switch (cohort) {
+      case '':
+      case 'all': return true;
+      case 'ipamj_total': return r.source_id === 0;
+      case 'ipamj_kanji_clean': return isIpamjKanji && clean;
+      case 'acgjm_total': return r.source_id === 1;
+      case 'acgjm_clean': return r.source_id === 1 && r.match_kind === 'post_jgj' && clean;
+      case 'nonkanji_fullwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width >= 1500;
+      case 'nonkanji_halfwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width < 1500;
+      case 'used_99_stretch': return r.used_99_stretch && clean;
+      case 'used_99_opt_stretch': return r.used_99_opt_stretch && clean;
+      case 'used_box_transform': return r.used_box_transform && clean;
+      case 'has_cubic': return r.has_cubic && clean;
+      case 'has_vert_sweep': return r.has_vert_sweep && clean;
+      case 'has_bend_otsu': return r.has_bend_otsu && clean;
+      case 'has_oob_coords': return r.has_oob_coords;
+      case 'is_ivs': return r.is_ivs;
+      case 'kana': return r.unicode_block === 'Kana' && clean;
+      case 'data_defects': return !clean;
+      default: return true;
+    }
+  }
+
+  function queryStaticGlyphs() {
+    const qRaw = state.q.trim();
+    const qLc = qRaw.toLowerCase();
+    const exactList = [];
+    const subList = [];
+    let sumIou = 0;
+    let sumAln = 0;
+    let sumCham = 0;
+
+    const rows = staticStore.rows;
+    const sourceFilter = state.source;
+    const cohortFilter = state.cohort;
+    const causeFilter = state.cause;
+    const blockFilter = state.block;
+    const minIou = state.minIou;
+    const maxIou = state.maxIou;
+    const minCham = state.minChamfer;
+    const maxCham = state.maxChamfer;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (sourceFilter === 'IPAmj' && r.source_id !== 0) continue;
+      if (sourceFilter === 'acgjm' && r.source_id !== 1) continue;
+      if (!matchesCohortStatic(r, cohortFilter)) continue;
+      if (causeFilter !== 'all' && causeFilter && r.gap_cause !== causeFilter) continue;
+      if (blockFilter !== 'all' && blockFilter && r.unicode_block !== blockFilter) continue;
+      if (minIou !== null && r.iou < minIou) continue;
+      if (maxIou !== null && r.iou > maxIou) continue;
+      if (minCham !== null && r.chamfer_px < minCham) continue;
+      if (maxCham !== null && r.chamfer_px > maxCham) continue;
+
+      if (!qRaw) {
+        subList.push(r);
+      } else {
+        const isExact = (!r.is_pua && (r.ch === qRaw || r.base_ch === qRaw))
+          || r.kage_lc === qLc
+          || r.ref_lc === qLc
+          || r.cp_lc === qLc
+          || r.gid_str === qLc;
+        if (isExact) {
+          exactList.push(r);
+        } else {
+          const isSub = (!r.is_pua && (r.ch.includes(qRaw) || r.base_ch.includes(qRaw)))
+            || r.kage_lc.includes(qLc)
+            || r.ref_lc.includes(qLc)
+            || r.cp_lc.includes(qLc)
+            || r.gid_str.includes(qLc);
+          if (!isSub) continue;
+          subList.push(r);
+        }
+      }
+      sumIou += r.iou;
+      sumAln += r.aligned_iou;
+      sumCham += r.chamfer_px;
+    }
+
+    const sortMode = state.sort;
+    const tie = (a, b) => (a.source_id - b.source_id) || (a.gid - b.gid);
+    let cmp;
+    switch (sortMode) {
+      case 'iou_desc': cmp = (a, b) => (b.iou - a.iou) || tie(a, b); break;
+      case 'aligned_asc': cmp = (a, b) => (a.aligned_iou - b.aligned_iou) || tie(a, b); break;
+      case 'aligned_desc': cmp = (a, b) => (b.aligned_iou - a.aligned_iou) || tie(a, b); break;
+      case 'gap_desc': cmp = (a, b) => ((b.aligned_iou - b.iou) - (a.aligned_iou - a.iou)) || tie(a, b); break;
+      case 'chamfer_desc': cmp = (a, b) => (b.chamfer_px - a.chamfer_px) || tie(a, b); break;
+      case 'chamfer_asc': cmp = (a, b) => (a.chamfer_px - b.chamfer_px) || tie(a, b); break;
+      case 'ink_abs_desc': cmp = (a, b) => (Math.abs(b.ink_diff) - Math.abs(a.ink_diff)) || tie(a, b); break;
+      case 'ctrs_asc': cmp = (a, b) => (a.counter_preservation - b.counter_preservation) || tie(a, b); break;
+      case 'strokes_desc': cmp = (a, b) => (b.stroke_count - a.stroke_count) || tie(a, b); break;
+      case 'gid_asc': cmp = tie; break;
+      default: cmp = (a, b) => (a.iou - b.iou) || tie(a, b); break;
+    }
+    if (sortMode !== 'iou_asc') {
+      exactList.sort(cmp);
+      subList.sort(cmp);
+    }
+
+    const merged = exactList.length > 0 ? exactList.concat(subList) : subList;
+    const totalFiltered = merged.length;
+    const perPage = Math.max(12, Math.min(120, state.perPage));
+    const totalPages = totalFiltered === 0 ? 1 : Math.ceil(totalFiltered / perPage);
+    const page = Math.max(1, Math.min(state.page, totalPages));
+    const start = (page - 1) * perPage;
+    const items = merged.slice(start, start + perPage);
+
+    return {
+      total_filtered: totalFiltered,
+      page,
+      per_page: perPage,
+      total_pages: totalPages,
+      avg_iou: totalFiltered > 0 ? sumIou / totalFiltered : 0,
+      avg_aligned_iou: totalFiltered > 0 ? sumAln / totalFiltered : 0,
+      avg_chamfer: totalFiltered > 0 ? sumCham / totalFiltered : 0,
+      items,
+    };
+  }
+
+  let fetchSeq = 0;
+  async function fetchGlyphs() {
+    const mySeq = ++fetchSeq;
+    renderChips();
+    let data;
+    if (MODE === 'static') {
+      data = queryStaticGlyphs();
+    } else {
+      const qs = new URLSearchParams({
+        source: state.source,
+        cohort: state.cohort,
+        cause: state.cause,
+        block: state.block,
+        sort: state.sort,
+        page: String(state.page),
+        per_page: String(state.perPage),
+      });
+      if (state.q) qs.set('q', state.q);
+      if (state.minIou !== null) qs.set('min_iou', String(state.minIou));
+      if (state.maxIou !== null) qs.set('max_iou', String(state.maxIou));
+      if (state.minChamfer !== null) qs.set('min_chamfer', String(state.minChamfer));
+      if (state.maxChamfer !== null) qs.set('max_chamfer', String(state.maxChamfer));
+
+      const res = await fetch('/api/glyphs?' + qs.toString());
+      if (!res.ok || mySeq !== fetchSeq) return;
+      data = await res.json();
+      if (mySeq !== fetchSeq) return;
+    }
+
+    state.items = data.items;
+    state.totalFiltered = data.total_filtered;
+    state.page = data.page;
+    state.totalPages = data.total_pages;
+
+    el('filteredStats').textContent = `該当 ${data.total_filtered.toLocaleString()}字 | 平均 IoU ${data.avg_iou.toFixed(4)} | Aln ${data.avg_aligned_iou.toFixed(4)} | Chamfer ${data.avg_chamfer.toFixed(2)}px`;
+    el('pageInput').value = String(data.page);
+    el('pageInput').max = String(data.total_pages);
+    el('totalPagesLabel').textContent = data.total_pages.toLocaleString();
+    el('firstPageBtn').disabled = data.page <= 1;
+    el('prevPageBtn').disabled = data.page <= 1;
+    el('nextPageBtn').disabled = data.page >= data.total_pages;
+    el('lastPageBtn').disabled = data.page >= data.total_pages;
+
+    syncUrlState();
+    renderGrid();
+  }
+
+  // Sprite loader and pixel utilities (Static mode)
+  function touchSheetLru(sheetIdx, img) {
+    if (staticStore.sheetCache.has(sheetIdx)) {
+      staticStore.sheetCache.delete(sheetIdx);
+    }
+    staticStore.sheetCache.set(sheetIdx, img);
+    while (staticStore.sheetCache.size > MAX_CACHED_SHEETS) {
+      const oldestKey = staticStore.sheetCache.keys().next().value;
+      staticStore.sheetCache.delete(oldestKey);
+    }
+  }
+
+  function loadSheet(sheetIdx) {
+    const cached = staticStore.sheetCache.get(sheetIdx);
+    if (cached) {
+      touchSheetLru(sheetIdx, cached);
+      return Promise.resolve(cached);
+    }
+    if (staticStore.sheetInFlight.has(sheetIdx)) {
+      return staticStore.sheetInFlight.get(sheetIdx);
+    }
+    const url = `./data/sheets/s${String(sheetIdx).padStart(4, '0')}.png`;
+    const p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        staticStore.sheetInFlight.delete(sheetIdx);
+        touchSheetLru(sheetIdx, img);
+        resolve(img);
+      };
+      img.onerror = (err) => {
+        staticStore.sheetInFlight.delete(sheetIdx);
+        reject(err);
+      };
+      img.src = url;
+    });
+    staticStore.sheetInFlight.set(sheetIdx, p);
+    return p;
+  }
+
+  async function extractPairLuminance(slot) {
+    const ts = staticStore.tileSize;
+    const pps = staticStore.pairsPerSheet;
+    const cols = staticStore.cols;
+    const sheetIdx = Math.floor(slot / pps);
+    const localIdx = slot % pps;
+    const pairCol = localIdx % cols;
+    const pairRow = Math.floor(localIdx / cols);
+    const img = await loadSheet(sheetIdx);
+
+    const sc = staticStore.scratchCanvas;
+    if (sc.width !== ts * 2 || sc.height !== ts) {
+      sc.width = ts * 2;
+      sc.height = ts;
+    }
+    const ctx = sc.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, ts * 2, ts);
+    ctx.drawImage(
+      img,
+      pairCol * 2 * ts,
+      pairRow * ts,
+      ts * 2,
+      ts,
+      0,
+      0,
+      ts * 2,
+      ts,
+    );
+    const pairData = ctx.getImageData(0, 0, ts * 2, ts).data;
+    const n = ts * ts;
+    const genLum = new Uint8Array(n);
+    const refLum = new Uint8Array(n);
+    const rowStride = ts * 2 * 4;
+    for (let y = 0; y < ts; y++) {
+      const rOff = y * rowStride;
+      const gDst = y * ts;
+      for (let x = 0; x < ts; x++) {
+        genLum[gDst + x] = pairData[rOff + x * 4];
+        refLum[gDst + x] = pairData[rOff + (ts + x) * 4];
+      }
+    }
+    return { genLum, refLum, side: ts };
+  }
+
+  function fillDiffPixels(dstRgba, strideBytes, x0, y0, genLum, refLum, side, withBorder) {
+    for (let py = 0; py < side; py++) {
+      const mOff = py * side;
+      const dRow = (y0 + py) * strideBytes + x0 * 4;
+      for (let px = 0; px < side; px++) {
+        const g = (255 - genLum[mOff + px]) / 255.0;
+        const r = (255 - refLum[mOff + px]) / 255.0;
+        let cr = 255, cg = 255, cb = 255;
+        if (withBorder && side > 1 && (px === 0 || px === side - 1 || py === 0 || py === side - 1)) {
+          cr = 220; cg = 216; cb = 208;
+        } else if (g >= 0.02 || r >= 0.02) {
+          const both = g < r ? g : r;
+          const genOnly = g > r ? g - r : 0.0;
+          const refOnly = r > g ? r - g : 0.0;
+          cr = Math.max(0, Math.min(255, (255.0 - both * 210.0 - refOnly * 215.0) | 0));
+          cg = Math.max(0, Math.min(255, (255.0 - both * 85.0 - genOnly * 215.0 - refOnly * 180.0) | 0));
+          cb = Math.max(0, Math.min(255, (255.0 - both * 210.0 - genOnly * 215.0) | 0));
+        }
+        const di = dRow + px * 4;
+        dstRgba[di] = cr;
+        dstRgba[di + 1] = cg;
+        dstRgba[di + 2] = cb;
+        dstRgba[di + 3] = 255;
+      }
+    }
+  }
+
+  function fillLumPixels(dstRgba, strideBytes, x0, y0, lum, side) {
+    for (let py = 0; py < side; py++) {
+      const mOff = py * side;
+      const dRow = (y0 + py) * strideBytes + x0 * 4;
+      for (let px = 0; px < side; px++) {
+        const v = lum[mOff + px];
+        const di = dRow + px * 4;
+        dstRgba[di] = v;
+        dstRgba[di + 1] = v;
+        dstRgba[di + 2] = v;
+        dstRgba[di + 3] = 255;
+      }
+    }
+  }
+
+  function fillDividerV(dstRgba, strideBytes, x0, height) {
+    for (let py = 0; py < height; py++) {
+      const di = py * strideBytes + x0 * 4;
+      for (let dx = 0; dx < 2; dx++) {
+        dstRgba[di + dx * 4] = 230;
+        dstRgba[di + dx * 4 + 1] = 226;
+        dstRgba[di + dx * 4 + 2] = 218;
+        dstRgba[di + dx * 4 + 3] = 255;
+      }
+    }
+  }
+
+  async function paintTileCanvas(canvas, expectedMode) {
+    const slot = Number(canvas.dataset.slot);
+    if (!Number.isFinite(slot) || !canvas.isConnected) return;
+    try {
+      const { genLum, refLum, side } = await extractPairLuminance(slot);
+      if (!canvas.isConnected || state.tileMode !== expectedMode) return;
+      const mode = expectedMode;
+      const w = mode === 'trio' ? side * 3 + 4 : side;
+      const h = side;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(w, h);
+      const rgba = imgData.data;
+      const stride = w * 4;
+      if (mode === 'gen') {
+        fillLumPixels(rgba, stride, 0, 0, genLum, side);
+      } else if (mode === 'ref') {
+        fillLumPixels(rgba, stride, 0, 0, refLum, side);
+      } else if (mode === 'diff') {
+        fillDiffPixels(rgba, stride, 0, 0, genLum, refLum, side, true);
+      } else {
+        fillLumPixels(rgba, stride, 0, 0, genLum, side);
+        fillDividerV(rgba, stride, side, side);
+        fillLumPixels(rgba, stride, side + 2, 0, refLum, side);
+        fillDividerV(rgba, stride, side * 2 + 2, side);
+        fillDiffPixels(rgba, stride, side * 2 + 4, 0, genLum, refLum, side, false);
+      }
+      ctx.putImageData(imgData, 0, 0);
+      canvas.dataset.painted = '1';
+    } catch (_) {}
+  }
+
+  function ensureTileObserver() {
+    if (staticStore.observer) {
+      staticStore.observer.disconnect();
+    }
+    if ('IntersectionObserver' in window) {
+      staticStore.observer = new IntersectionObserver((entries) => {
+        for (const ent of entries) {
+          if (ent.isIntersecting) {
+            staticStore.observer.unobserve(ent.target);
+            if (!ent.target.dataset.painted) {
+              paintTileCanvas(ent.target, state.tileMode);
+            }
+          }
+        }
+      }, { rootMargin: '250px' });
+    }
+  }
+
+  function renderGrid() {
+    const grid = el('gridWrap');
+    const empty = el('emptyState');
+    grid.className = state.tileMode === 'trio' ? 'grid' : 'grid single-tile';
+    if (state.items.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    const tileSz = state.tileMode === 'trio' ? 96 : 128;
+    const staticTileSz = staticStore.tileSize;
+    const canvasW = state.tileMode === 'trio' ? staticTileSz * 3 + 4 : staticTileSz;
+    const canvasH = staticTileSz;
+    const subLabels = state.tileMode === 'trio'
+      ? '<div class="tile-sub mono"><span>GEN</span><span>REF</span><span>DIFF</span></div>'
+      : `<div class="tile-sub mono" style="grid-template-columns:1fr;"><span>${state.tileMode.toUpperCase()}</span></div>`;
+
+    if (MODE === 'static') {
+      ensureTileObserver();
+    }
+
+    const frag = document.createDocumentFragment();
+    const canvasesToObserve = [];
+    state.items.forEach((item, idx) => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      const glyphDisp = item.is_pua
+        ? '<span class="pua-badge mono">PUA</span>'
+        : `<span class="card-ch kanji-char">${escHtml(item.ch)}</span>`;
+      const srcCls = item.source === 'acgjm' ? 'acgjm' : 'ipamj';
+      const ivsBadge = item.is_ivs ? '<span class="badge ivs">IVS</span>' : '';
+      const defectBadge = (item.missing_ref_count > 0 || item.stroke_count === 0)
+        ? '<span class="badge" style="color:var(--gen);">欠陥</span>' : '';
+      const tileVisual = MODE === 'static'
+        ? `<canvas class="tile-canvas" width="${canvasW}" height="${canvasH}" data-slot="${item.slot}" aria-label="${escHtml(item.kage_name)}"></canvas>`
+        : `<img loading="lazy" src="/api/tile/${encodeURIComponent(item.source)}/${item.gid}.png?mode=${state.tileMode}&size=${tileSz}" alt="${escHtml(item.kage_name)}" />`;
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-glyph-title">
+            ${glyphDisp}
+            <div class="card-ids">
+              <span class="card-kage mono">${escHtml(item.kage_name)}</span>
+              <span class="card-cp mono">${escHtml(item.cp)}${item.ref_name !== item.kage_name ? ' · ' + escHtml(item.ref_name) : ''}</span>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge ${srcCls}">${escHtml(item.source)}</span>
+            ${ivsBadge}${defectBadge}
+          </div>
+        </div>
+        <div class="tile-frame">
+          ${tileVisual}
+          ${subLabels}
+        </div>
+        <div class="card-metrics mono">
+          <span class="iou-val ${iouClass(item.iou)}">IoU ${item.iou.toFixed(3)}</span>
+          <span>Aln ${item.aligned_iou.toFixed(3)}</span>
+          <span>Ch ${item.chamfer_px.toFixed(2)}px</span>
+        </div>
+      `;
+      if (MODE === 'static') {
+        const cv = card.querySelector('canvas.tile-canvas');
+        if (cv) canvasesToObserve.push(cv);
+      }
+      card.addEventListener('click', () => openDetailAt(idx));
+      frag.appendChild(card);
+    });
+    grid.innerHTML = '';
+    grid.appendChild(frag);
+
+    if (MODE === 'static') {
+      if (staticStore.observer) {
+        for (const cv of canvasesToObserve) {
+          staticStore.observer.observe(cv);
+        }
+      } else {
+        for (const cv of canvasesToObserve) {
+          paintTileCanvas(cv, state.tileMode);
+        }
+      }
+    }
+  }
+
+  function makeGridOverlaySvg() {
+    return `
+      <g stroke="#d4d0c8" stroke-width="0.6" stroke-dasharray="3,3">
+        <line x1="50" y1="0" x2="50" y2="200"/>
+        <line x1="100" y1="0" x2="100" y2="200" stroke="#a8a29e" stroke-dasharray="none" stroke-width="0.7"/>
+        <line x1="150" y1="0" x2="150" y2="200"/>
+        <line x1="0" y1="50" x2="200" y2="50"/>
+        <line x1="0" y1="100" x2="200" y2="100" stroke="#a8a29e" stroke-dasharray="none" stroke-width="0.7"/>
+        <line x1="0" y1="150" x2="200" y2="150"/>
+        <rect x="0.5" y="0.5" width="199" height="199" fill="none" stroke="#a8a29e" stroke-dasharray="none" stroke-width="0.8"/>
+      </g>
+    `;
+  }
+
+  function makeBboxRect(bb, color) {
+    if (!bb || bb[2] <= bb[0] || bb[3] <= bb[1]) return '';
+    return `<rect x="${bb[0]}" y="${bb[1]}" width="${(bb[2] - bb[0]).toFixed(2)}" height="${(bb[3] - bb[1]).toFixed(2)}" fill="none" stroke="${color}" stroke-width="0.9" stroke-dasharray="4,2" opacity="0.75"/>`;
+  }
+
+  function renderSingleStage(container, opts) {
+    const { svgD, lum, side, fill, bbox, showGrid, emptyMsg } = opts;
+    if (MODE === 'api') {
+      if (!svgD) {
+        container.innerHTML = `<div class="mono" style="color:var(--muted);font-size:12px;">${escHtml(emptyMsg)}</div>`;
+        return;
+      }
+      container.innerHTML = `
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          ${showGrid ? makeGridOverlaySvg() : ''}
+          ${makeBboxRect(bbox, fill)}
+          <path d="${escHtml(svgD)}" fill="${fill}" fill-rule="nonzero"/>
+        </svg>
+      `;
+      return;
+    }
+
+    if (!lum || !hasAnyInk(lum)) {
+      container.innerHTML = `<div class="mono" style="color:var(--muted);font-size:12px;">${escHtml(emptyMsg)}</div>`;
+      return;
+    }
+    container.innerHTML = '';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'stage-canvas';
+    canvas.width = side;
+    canvas.height = side;
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.createImageData(side, side);
+    fillLumPixels(imgData.data, side * 4, 0, 0, lum, side);
+    ctx.putImageData(imgData, 0, 0);
+    container.appendChild(canvas);
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const overlaySvg = document.createElementNS(svgNS, 'svg');
+    overlaySvg.setAttribute('viewBox', '0 0 200 200');
+    overlaySvg.setAttribute('class', 'stage-overlay-svg');
+    overlaySvg.innerHTML = `${showGrid ? makeGridOverlaySvg() : ''}${makeBboxRect(bbox, fill)}`;
+    container.appendChild(overlaySvg);
+  }
+
+  function hasAnyInk(lum) {
+    for (let i = 0; i < lum.length; i++) {
+      if (lum[i] < 252) return true;
+    }
+    return false;
+  }
+
+  function downsample24Canvas(lum, side) {
+    const dst = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = dst;
+    canvas.height = dst;
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.createImageData(dst, dst);
+    const out = imgData.data;
+    for (let dy = 0; dy < dst; dy++) {
+      const sy0 = Math.floor((dy * side) / dst);
+      const sy1 = Math.max(sy0 + 1, Math.floor(((dy + 1) * side) / dst));
+      for (let dx = 0; dx < dst; dx++) {
+        const sx0 = Math.floor((dx * side) / dst);
+        const sx1 = Math.max(sx0 + 1, Math.floor(((dx + 1) * side) / dst));
+        let sum = 0;
+        let cnt = 0;
+        for (let sy = sy0; sy < sy1; sy++) {
+          const rOff = sy * side;
+          for (let sx = sx0; sx < sx1; sx++) {
+            sum += lum[rOff + sx];
+            cnt++;
+          }
+        }
+        const v = cnt > 0 ? Math.round(sum / cnt) : 255;
+        const idx = (dy * dst + dx) * 4;
+        out[idx] = v;
+        out[idx + 1] = v;
+        out[idx + 2] = v;
+        out[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
+  function makeTintedInkCanvas(lum, side, r, g, b, alphaScale) {
+    const c = document.createElement('canvas');
+    c.width = side;
+    c.height = side;
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(side, side);
+    const out = imgData.data;
+    for (let i = 0; i < side * side; i++) {
+      const ink = 255 - lum[i];
+      const di = i * 4;
+      out[di] = r;
+      out[di + 1] = g;
+      out[di + 2] = b;
+      out[di + 3] = Math.max(0, Math.min(255, Math.round(ink * alphaScale)));
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return c;
+  }
+
+  function renderOverlayStage() {
+    const d = state.detail;
+    if (!d) return;
+    const ga = Number(el('ovGenAlpha').value) / 100;
+    const ra = Number(el('ovRefAlpha').value) / 100;
+    const showGrid = el('ovGridCheck').checked;
+    const zoom = Number(el('ovZoomSelect').value);
+    const aligned = state.ovAligned;
+    const px = Math.round(270 * zoom);
+
+    if (MODE === 'api') {
+      const tf = aligned
+        ? `translate(${(100 + d.best_dx_kage).toFixed(3)}, ${(100 + d.best_dy_kage).toFixed(3)}) scale(${d.best_scale.toFixed(4)}) translate(-100, -100)`
+        : '';
+      el('stageOverlay').innerHTML = `
+        <svg viewBox="0 0 200 200" style="width:${px}px;height:${px}px;flex:0 0 auto;" xmlns="http://www.w3.org/2000/svg">
+          ${showGrid ? makeGridOverlaySvg() : ''}
+          <path d="${escHtml(d.ref_svg_d)}" fill="#2563eb" fill-opacity="${ra}" fill-rule="nonzero"/>
+          <path d="${escHtml(d.gen_svg_d)}" transform="${tf}" fill="#dc2626" fill-opacity="${ga}" fill-rule="nonzero"/>
+        </svg>
+      `;
+    } else if (d._genLum && d._refLum) {
+      const container = el('stageOverlay');
+      container.innerHTML = '';
+      const canvas = document.createElement('canvas');
+      canvas.width = px;
+      canvas.height = px;
+      canvas.style.width = `${px}px`;
+      canvas.style.height = `${px}px`;
+      canvas.style.flex = '0 0 auto';
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, px, px);
+
+      if (showGrid) {
+        ctx.save();
+        ctx.strokeStyle = '#d4d0c8';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        for (const frac of [0.25, 0.75]) {
+          const p = Math.round(px * frac) + 0.5;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, px); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(px, p); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#a8a29e';
+        const mid = Math.round(px * 0.5) + 0.5;
+        ctx.beginPath(); ctx.moveTo(mid, 0); ctx.lineTo(mid, px); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(px, mid); ctx.stroke();
+        ctx.strokeRect(0.5, 0.5, px - 1, px - 1);
+        ctx.restore();
+      }
+
+      const refLayer = makeTintedInkCanvas(d._refLum, d._tileSide, 37, 99, 235, ra);
+      const genLayer = makeTintedInkCanvas(d._genLum, d._tileSide, 220, 38, 38, ga);
+      ctx.drawImage(refLayer, 0, 0, px, px);
+      ctx.save();
+      if (aligned) {
+        ctx.translate(
+          px / 2 + d.best_dx_kage * (px / 200),
+          px / 2 + d.best_dy_kage * (px / 200),
+        );
+        ctx.scale(d.best_scale, d.best_scale);
+        ctx.translate(-px / 2, -px / 2);
+      }
+      ctx.drawImage(genLayer, 0, 0, px, px);
+      ctx.restore();
+      container.appendChild(canvas);
+    }
+
+    const delta = d.aligned_iou - d.iou;
+    el('alignInfoBadge').textContent = `Aln ${d.aligned_iou.toFixed(3)} (${delta >= 0 ? '+' : ''}${delta.toFixed(3)}) | dx=${d.best_dx_kage.toFixed(1)}, dy=${d.best_dy_kage.toFixed(1)}, s=${d.best_scale.toFixed(2)}`;
+  }
+
+  function renderDetailModal() {
+    const d = state.detail;
+    if (!d) return;
+
+    el('modalChar').textContent = d.is_pua ? '' : d.ch;
+    el('modalTitleIds').textContent = `${d.kage_name} · ${d.cp}${d.ref_name !== d.kage_name ? ' · ' + d.ref_name : ''}`;
+    el('modalSubMeta').textContent = `${d.source} GID #${d.gid} | match=${d.match_kind} | block=${d.unicode_block} | cause=${CAUSE_LABELS[d.gap_cause] || d.gap_cause}`;
+    if (state.currentIdx >= 0) {
+      el('modalIdxLabel').textContent = `${state.currentIdx + 1} / ${state.items.length}`;
+      el('modalPrevBtn').disabled = state.currentIdx <= 0;
+      el('modalNextBtn').disabled = state.currentIdx >= state.items.length - 1;
+    } else {
+      el('modalIdxLabel').textContent = '1 / 1';
+      el('modalPrevBtn').disabled = true;
+      el('modalNextBtn').disabled = true;
+    }
+
+    renderSingleStage(el('stageGen'), {
+      svgD: d.gen_svg_d,
+      lum: d._genLum,
+      side: d._tileSide,
+      fill: '#111111',
+      bbox: d.gen_bbox,
+      showGrid: el('gridCheckGen').checked,
+      emptyMsg: '空の KAGE 定義',
+    });
+    renderSingleStage(el('stageRef'), {
+      svgD: d.ref_svg_d,
+      lum: d._refLum,
+      side: d._tileSide,
+      fill: '#111111',
+      bbox: d.ref_bbox,
+      showGrid: el('gridCheckRef').checked,
+      emptyMsg: '空の基準アウトライン',
+    });
+
+    if (MODE === 'api') {
+      el('stageDiff').innerHTML = `<img src="/api/tile/${encodeURIComponent(d.source)}/${d.gid}.png?mode=diff&size=128" alt="RGB Diff 128px" />`;
+      const uGen24 = `/api/tile/${encodeURIComponent(d.source)}/${d.gid}.png?mode=gen&size=24`;
+      const uRef24 = `/api/tile/${encodeURIComponent(d.source)}/${d.gid}.png?mode=ref&size=24`;
+      el('stage24').innerHTML = `
+        <div class="px24-wrap">
+          <div class="px24-pair">
+            <div class="px24-box"><img class="px24-1x" src="${uGen24}" alt="GEN 24px"/><span>GEN 24px</span></div>
+            <div class="px24-box"><img class="px24-1x" src="${uRef24}" alt="REF 24px"/><span>REF 24px</span></div>
+          </div>
+          <div class="px24-pair">
+            <div class="px24-box"><img class="px24-3x" src="${uGen24}" alt="GEN 72px"/><span>GEN 3×</span></div>
+            <div class="px24-box"><img class="px24-3x" src="${uRef24}" alt="REF 72px"/><span>REF 3×</span></div>
+          </div>
+        </div>
+      `;
+    } else if (d._genLum && d._refLum) {
+      const s = d._tileSide;
+      const diffCv = document.createElement('canvas');
+      diffCv.className = 'stage-canvas';
+      diffCv.width = s;
+      diffCv.height = s;
+      const dCtx = diffCv.getContext('2d');
+      const dImg = dCtx.createImageData(s, s);
+      fillDiffPixels(dImg.data, s * 4, 0, 0, d._genLum, d._refLum, s, true);
+      dCtx.putImageData(dImg, 0, 0);
+      el('stageDiff').innerHTML = '';
+      el('stageDiff').appendChild(diffCv);
+
+      const g24 = downsample24Canvas(d._genLum, s);
+      const r24 = downsample24Canvas(d._refLum, s);
+      const g24_3x = document.createElement('canvas');
+      g24_3x.width = 24; g24_3x.height = 24;
+      g24_3x.getContext('2d').drawImage(g24, 0, 0);
+      const r24_3x = document.createElement('canvas');
+      r24_3x.width = 24; r24_3x.height = 24;
+      r24_3x.getContext('2d').drawImage(r24, 0, 0);
+      g24.className = 'px24-1x';
+      r24.className = 'px24-1x';
+      g24_3x.className = 'px24-3x';
+      r24_3x.className = 'px24-3x';
+
+      el('stage24').innerHTML = `
+        <div class="px24-wrap">
+          <div class="px24-pair">
+            <div class="px24-box" id="boxG24_1"><span>GEN 24px</span></div>
+            <div class="px24-box" id="boxR24_1"><span>REF 24px</span></div>
+          </div>
+          <div class="px24-pair">
+            <div class="px24-box" id="boxG24_3"><span>GEN 3×</span></div>
+            <div class="px24-box" id="boxR24_3"><span>REF 3×</span></div>
+          </div>
+        </div>
+      `;
+      el('boxG24_1').prepend(g24);
+      el('boxR24_1').prepend(r24);
+      el('boxG24_3').prepend(g24_3x);
+      el('boxR24_3').prepend(r24_3x);
+    }
+
+    el('ovRawBtn').classList.toggle('active', !state.ovAligned);
+    el('ovAlignBtn').classList.toggle('active', state.ovAligned);
+    renderOverlayStage();
+
+    const flags = [
+      d.used_99_stretch ? '99:stretch' : null,
+      d.used_99_opt_stretch ? '99:opt' : null,
+      d.used_box_transform ? '0:97-99' : null,
+      d.has_quad ? 'quad(2)' : null,
+      d.has_bend_otsu ? 'bend(3/4)' : null,
+      d.has_cubic ? 'cubic(6)' : null,
+      d.has_vert_sweep ? 'vsweep(7)' : null,
+      d.has_oob_coords ? 'OOB座標' : null,
+      d.truncated_depth ? '深度上限打ち切り' : null,
+    ].filter(Boolean).join(', ') || '基本直画のみ';
+
+    const statsHtml = [
+      ['生 IoU / Soft IoU', `${d.iou.toFixed(4)}`, `Soft ${d.soft_iou.toFixed(4)}`],
+      ['位置合わせ後 Aligned IoU', `${d.aligned_iou.toFixed(4)}`, `Δ ${(d.aligned_iou - d.iou >= 0 ? '+' : '')}${(d.aligned_iou - d.iou).toFixed(4)}`],
+      ['Chamfer / Hausdorff95', `${d.chamfer_px.toFixed(3)} px`, `H95 ${d.hausdorff95_px.toFixed(2)} px`],
+      ['SSIM 類似度', `${d.ssim.toFixed(4)}`, `adv ${d.ref_advance_width}`],
+      ['黒面積 (GEN / REF)', `${(d.ink_gen * 100).toFixed(2)}% / ${(d.ink_ref * 100).toFixed(2)}%`, `差 ${d.ink_diff >= 0 ? '+' : ''}${(d.ink_diff * 100).toFixed(2)}%`],
+      ['重心差 / 幅高差', `dx ${d.centroid_dx.toFixed(1)}, dy ${d.centroid_dy.toFixed(1)}`, `dw ${d.bbox_dw.toFixed(3)}, dh ${d.bbox_dh.toFixed(3)}`],
+      ['内白保持率', `${(d.counter_preservation * 100).toFixed(1)}%`, `128px ${d.counters_gen_128}/${d.counters_ref_128} · 24px ${d.counters_gen_24}/${d.counters_ref_24}`],
+      ['展開画数 / 部品数', `${d.stroke_count} 画 (展開 ${d.expanded_stroke_count})`, `参照 ${d.ref_count} · ${flags}`],
+    ].map(([lbl, val, sub]) => `
+      <div class="stat-cell">
+        <div class="stat-label">${escHtml(lbl)}</div>
+        <div class="stat-value mono">${escHtml(val)}</div>
+        <div class="stat-sub mono">${escHtml(sub)}</div>
+      </div>
+    `).join('');
+    el('detailStats').innerHTML = statsHtml;
+
+    const warnEl = el('missingRefsWarn');
+    if (d.missing_refs && d.missing_refs.length > 0) {
+      warnEl.style.display = 'block';
+      warnEl.textContent = `未解決の部品参照 (${d.missing_refs.length}件): ${d.missing_refs.join(', ')}`;
+    } else {
+      warnEl.style.display = 'none';
+    }
+
+    renderKageText();
+
+    const refsWrap = el('directRefsWrap');
+    if (d.direct_refs && d.direct_refs.length > 0) {
+      refsWrap.innerHTML = d.direct_refs.map((rf) => {
+        const body = rf.found && rf.kage
+          ? `<pre class="kage-code mono" style="margin-top:6px;">${escHtml(rf.kage.split('$').join('\n'))}</pre>`
+          : '<div class="mono" style="color:var(--gen);margin-top:4px;">ダンプ内に定義が見つかりません</div>';
+        return `<details class="ref-item"><summary class="mono">${escHtml(rf.name)} ${rf.found ? '' : '(未収録)'}</summary>${body}</details>`;
+      }).join('');
+    } else {
+      refsWrap.innerHTML = '';
+    }
+  }
+
+  function renderKageText() {
+    const d = state.detail;
+    if (!d) return;
+    const raw = d.raw_kage || '(KAGE 定義なし)';
+    el('kagePre').textContent = state.rawOneLine
+      ? raw
+      : raw.split('$').map((s, i) => `${String(i + 1).padStart(2, '0')}: ${s}`).join('\n');
+  }
+
+  async function loadDetailShard(shardIdx) {
+    if (staticStore.detailShardCache.has(shardIdx)) {
+      return staticStore.detailShardCache.get(shardIdx);
+    }
+    if (staticStore.detailInFlight.has(shardIdx)) {
+      return staticStore.detailInFlight.get(shardIdx);
+    }
+    const p = fetch(`./data/details/d${String(shardIdx).padStart(3, '0')}.json`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((arr) => {
+        staticStore.detailInFlight.delete(shardIdx);
+        staticStore.detailShardCache.set(shardIdx, arr);
+        return arr;
+      });
+    staticStore.detailInFlight.set(shardIdx, p);
+    return p;
+  }
+
+  async function openDetailItem(item, listIdx) {
+    state.currentIdx = listIdx;
+    state.openGlyphKey = `${item.source}:${item.gid}`;
+    el('modalBackdrop').classList.remove('hidden');
+    el('modalTitleIds').textContent = `${item.kage_name} 読み込み中...`;
+    syncUrlState();
+
+    if (MODE === 'api') {
+      const res = await fetch(`/api/glyph/${encodeURIComponent(item.source)}/${item.gid}`);
+      if (!res.ok) return;
+      state.detail = await res.json();
+    } else {
+      const dss = staticStore.detailShardSize;
+      const shardIdx = Math.floor(item.slot / dss);
+      const localOffset = item.slot % dss;
+      const [shardArr, pair] = await Promise.all([
+        loadDetailShard(shardIdx),
+        extractPairLuminance(item.slot),
+      ]);
+      const extra = shardArr[localOffset] || {};
+      state.detail = {
+        ...item,
+        ...extra,
+        _genLum: pair.genLum,
+        _refLum: pair.refLum,
+        _tileSide: pair.side,
+      };
+    }
+    renderDetailModal();
+  }
+
+  async function openDetailAt(idx) {
+    if (idx < 0 || idx >= state.items.length) return;
+    await openDetailItem(state.items[idx], idx);
+  }
+
+  function closeModal() {
+    el('modalBackdrop').classList.add('hidden');
+    state.openGlyphKey = null;
+    syncUrlState();
+  }
+
+  // Detail controls
+  el('modalCloseBtn').addEventListener('click', closeModal);
+  el('modalBackdrop').addEventListener('click', (e) => {
+    if (e.target === el('modalBackdrop')) closeModal();
+  });
+  el('modalPrevBtn').addEventListener('click', () => openDetailAt(state.currentIdx - 1));
+  el('modalNextBtn').addEventListener('click', () => openDetailAt(state.currentIdx + 1));
+  el('gridCheckGen').addEventListener('change', () => {
+    if (state.detail) {
+      renderSingleStage(el('stageGen'), {
+        svgD: state.detail.gen_svg_d,
+        lum: state.detail._genLum,
+        side: state.detail._tileSide,
+        fill: '#111111',
+        bbox: state.detail.gen_bbox,
+        showGrid: el('gridCheckGen').checked,
+        emptyMsg: '空の KAGE 定義',
+      });
+    }
+  });
+  el('gridCheckRef').addEventListener('change', () => {
+    if (state.detail) {
+      renderSingleStage(el('stageRef'), {
+        svgD: state.detail.ref_svg_d,
+        lum: state.detail._refLum,
+        side: state.detail._tileSide,
+        fill: '#111111',
+        bbox: state.detail.ref_bbox,
+        showGrid: el('gridCheckRef').checked,
+        emptyMsg: '空の基準アウトライン',
+      });
+    }
+  });
+  el('ovRawBtn').addEventListener('click', () => {
+    state.ovAligned = false;
+    el('ovRawBtn').classList.add('active');
+    el('ovAlignBtn').classList.remove('active');
+    renderOverlayStage();
+  });
+  el('ovAlignBtn').addEventListener('click', () => {
+    state.ovAligned = true;
+    el('ovAlignBtn').classList.add('active');
+    el('ovRawBtn').classList.remove('active');
+    renderOverlayStage();
+  });
+  ['ovGenAlpha', 'ovRefAlpha', 'ovGridCheck', 'ovZoomSelect'].forEach((id) => {
+    el(id).addEventListener('input', renderOverlayStage);
+    el(id).addEventListener('change', renderOverlayStage);
+  });
+  el('toggleRawLineBtn').addEventListener('click', () => {
+    state.rawOneLine = !state.rawOneLine;
+    renderKageText();
+  });
+  el('copyKageBtn').addEventListener('click', async () => {
+    if (!state.detail || !state.detail.raw_kage) return;
+    try {
+      await navigator.clipboard.writeText(state.detail.raw_kage);
+      const b = el('copyKageBtn');
+      b.textContent = 'コピー済み';
+      setTimeout(() => { b.textContent = 'KAGE コピー'; }, 1200);
+    } catch (_) {}
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (el('modalBackdrop').classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'ArrowLeft') openDetailAt(state.currentIdx - 1);
+    if (e.key === 'ArrowRight') openDetailAt(state.currentIdx + 1);
+  });
+
+  // Toolbar controls
+  let searchTimer = null;
+  el('searchInput').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.q = el('searchInput').value.trim();
+      state.page = 1;
+      fetchGlyphs();
+    }, 220);
+  });
+  el('searchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      clearTimeout(searchTimer);
+      state.q = el('searchInput').value.trim();
+      state.page = 1;
+      fetchGlyphs();
+    }
+  });
+  el('searchBtn').addEventListener('click', () => {
+    clearTimeout(searchTimer);
+    state.q = el('searchInput').value.trim();
+    state.page = 1;
+    fetchGlyphs();
+  });
+  el('sourceSelect').addEventListener('change', (e) => { state.source = e.target.value; state.page = 1; fetchGlyphs(); });
+  el('causeSelect').addEventListener('change', (e) => { state.cause = e.target.value; state.page = 1; renderDistributions(); fetchGlyphs(); });
+  el('blockSelect').addEventListener('change', (e) => { state.block = e.target.value; state.page = 1; fetchGlyphs(); });
+  el('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; state.page = 1; fetchGlyphs(); });
+  el('tileModeSelect').addEventListener('change', (e) => { state.tileMode = e.target.value; syncUrlState(); renderGrid(); });
+  el('perPageSelect').addEventListener('change', (e) => { state.perPage = Number(e.target.value); state.page = 1; fetchGlyphs(); });
+  el('resetBtn').addEventListener('click', () => {
+    state.cohort = 'all';
+    state.source = 'all';
+    state.cause = 'all';
+    state.block = 'all';
+    state.q = '';
+    state.minIou = null; state.maxIou = null;
+    state.minChamfer = null; state.maxChamfer = null;
+    state.sort = 'iou_asc';
+    state.page = 1;
+    el('searchInput').value = '';
+    el('sourceSelect').value = 'all';
+    el('causeSelect').value = 'all';
+    el('blockSelect').value = 'all';
+    el('sortSelect').value = 'iou_asc';
+    renderCohortStrip();
+    renderDistributions();
+    fetchGlyphs();
+  });
+
+  el('firstPageBtn').addEventListener('click', () => { state.page = 1; fetchGlyphs(); });
+  el('prevPageBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; fetchGlyphs(); } });
+  el('nextPageBtn').addEventListener('click', () => { if (state.page < state.totalPages) { state.page++; fetchGlyphs(); } });
+  el('lastPageBtn').addEventListener('click', () => { state.page = state.totalPages; fetchGlyphs(); });
+  el('pageInput').addEventListener('change', (e) => {
+    const v = Math.max(1, Math.min(state.totalPages, Number(e.target.value) || 1));
+    state.page = v;
+    fetchGlyphs();
+  });
+
+  function parseStaticIndexTsv(tsvText, dicts) {
+    const lines = tsvText.split('\n');
+    const mkDict = dicts.match_kinds || [];
+    const blkDict = dicts.blocks || [];
+    const causeDict = dicts.causes || [];
+    const rows = [];
+    let slot = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line || (i === 0 && line.startsWith('src\t'))) continue;
+      const c = line.split('\t');
+      if (c.length < 17) continue;
+
+      const source_id = c[0] === '1' ? 1 : 0;
+      const source = source_id === 1 ? 'acgjm' : 'IPAmj';
+      const gid = Number.parseInt(c[1], 10);
+      const kage_name = c[3];
+      const ref_name = c[2] || kage_name;
+      const match_kind = mkDict[Number.parseInt(c[4], 10)] || '';
+      const cp = c[5];
+      const unicode_block = blkDict[Number.parseInt(c[6], 10)] || '';
+      const flags = Number.parseInt(c[7], 10) || 0;
+      const gap_cause = causeDict[Number.parseInt(c[16], 10)] || '';
+      const { ch, base_ch, is_pua } = decodeCpStr(cp);
+
+      const row = {
+        slot: slot++,
+        source_id,
+        source,
+        gid,
+        ref_name,
+        kage_name,
+        match_kind,
+        cp,
+        ch,
+        base_ch,
+        is_pua,
+        unicode_block,
+        is_ivs: (flags & 1) !== 0,
+        truncated_depth: (flags & 2) !== 0,
+        used_99_stretch: (flags & 4) !== 0,
+        used_99_opt_stretch: (flags & 8) !== 0,
+        used_box_transform: (flags & 16) !== 0,
+        has_quad: (flags & 32) !== 0,
+        has_bend_otsu: (flags & 64) !== 0,
+        has_cubic: (flags & 128) !== 0,
+        has_vert_sweep: (flags & 256) !== 0,
+        has_oob_coords: (flags & 512) !== 0,
+        ref_advance_width: Number.parseInt(c[8], 10) || 0,
+        stroke_count: Number.parseInt(c[9], 10) || 0,
+        missing_ref_count: Number.parseInt(c[10], 10) || 0,
+        iou: Number.parseFloat(c[11]) || 0,
+        aligned_iou: Number.parseFloat(c[12]) || 0,
+        chamfer_px: Number.parseFloat(c[13]) || 0,
+        ink_diff: Number.parseFloat(c[14]) || 0,
+        counter_preservation: Number.parseFloat(c[15]) || 1,
+        gap_cause,
+        kage_lc: kage_name.toLowerCase(),
+        ref_lc: ref_name.toLowerCase(),
+        cp_lc: cp.toLowerCase(),
+        gid_str: c[1],
+      };
+      rows.push(row);
+      staticStore.byKey.set(`${source}:${gid}`, row);
+      if (!staticStore.byKage.has(row.kage_lc)) {
+        staticStore.byKage.set(row.kage_lc, row);
+      }
+    }
+    return rows;
+  }
+
+  async function init() {
+    initStateFromUrl();
+
+    let meta;
+    if (MODE === 'api') {
+      const res = await fetch('/api/meta');
+      if (!res.ok) {
+        el('headerSubtitle').textContent = 'メタデータの読み込みに失敗しました';
+        return;
+      }
+      meta = await res.json();
+    } else {
+      el('headerSubtitle').textContent = 'データ索引を読み込み中...';
+      const [metaRes, idxRes] = await Promise.all([
+        fetch('./data/meta.json'),
+        fetch('./data/index.tsv'),
+      ]);
+      if (!metaRes.ok || !idxRes.ok) {
+        el('headerSubtitle').textContent = '静的アーカイブデータの読み込みに失敗しました';
+        return;
+      }
+      meta = await metaRes.json();
+      const idxText = await idxRes.text();
+      if (meta.sprite) {
+        staticStore.tileSize = meta.sprite.tile_size || 128;
+        staticStore.pairsPerSheet = meta.sprite.pairs_per_sheet || 32;
+        staticStore.cols = meta.sprite.cols || 4;
+        staticStore.detailShardSize = meta.sprite.detail_shard_size || 256;
+      }
+      staticStore.rows = parseStaticIndexTsv(idxText, meta.dicts || {});
+      if (meta.build_info) {
+        const bi = meta.build_info;
+        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}`;
+      }
+    }
+
+    state.meta = meta;
+    const ipN = meta.coverage && meta.coverage.ipamj ? meta.coverage.ipamj.evaluated : 0;
+    const gjN = meta.coverage && meta.coverage.acgjm ? meta.coverage.acgjm.evaluated : 0;
+    el('headerSubtitle').textContent = `全 ${meta.total_rows.toLocaleString()} 字（IPAmj ${ipN.toLocaleString()} + acgjm ${gjN.toLocaleString()}）`;
+
+    const causeSel = el('causeSelect');
+    for (const c of meta.causes) {
+      const opt = document.createElement('option');
+      opt.value = c.name;
+      opt.textContent = `${c.name} (${c.count.toLocaleString()})`;
+      causeSel.appendChild(opt);
+    }
+    causeSel.value = state.cause;
+
+    const blockSel = el('blockSelect');
+    for (const b of meta.blocks) {
+      const opt = document.createElement('option');
+      opt.value = b.name;
+      opt.textContent = `${b.name} (${b.count.toLocaleString()})`;
+      blockSel.appendChild(opt);
+    }
+    blockSel.value = state.block;
+
+    renderCohortStrip();
+    renderDistributions();
+    await fetchGlyphs();
+
+    if (state.openGlyphKey) {
+      const key = state.openGlyphKey;
+      const idxInPage = state.items.findIndex((it) => `${it.source}:${it.gid}` === key || it.kage_name === key);
+      if (idxInPage >= 0) {
+        await openDetailAt(idxInPage);
+      } else if (MODE === 'static') {
+        const found = staticStore.byKey.get(key) || staticStore.byKage.get(key.toLowerCase());
+        if (found) await openDetailItem(found, -1);
+      } else if (key.includes(':')) {
+        const [src, gidStr] = key.split(':');
+        const gid = Number.parseInt(gidStr, 10);
+        if (src && Number.isFinite(gid)) {
+          await openDetailItem({ source: src, gid, kage_name: key }, -1);
+        }
+      }
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

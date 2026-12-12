@@ -9,6 +9,12 @@ on:
       - 'crates/moji-glyph-io/**'
       - 'crates/moji-kage-ai/**'
       - 'crates/moji-kage-editor/**'
+      - 'crates/moji-kage-format/**'
+      - 'crates/moji-kage-engine/**'
+      - 'crates/moji-kage-eval/**'
+      - 'crates/moji-kage-cli/**'
+      - 'presets/**'
+      - 'scripts/build_fit_gap_site.sh'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/deploy-site.yml'
@@ -25,6 +31,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: production
       url: https://moji.sorane.dev/
@@ -33,11 +40,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Rust toolchain (with wasm32 target)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install Trunk & wasm-bindgen-cli
         uses: taiki-e/install-action@v2
         with:
@@ -47,6 +54,21 @@ jobs:
         run: |
           trunk build --release --public-url ./ --dist ../../site/public/kage-editor
           test -f ../../site/public/kage-editor/index.html && test -f ../../site/public/kage-editor/report.html
+      - name: Restore cached static fit-gap dataset
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: fit-gap-cache
+        with:
+          path: site/public/fit-gap/data
+          key: fit-gap-data-v1-${{ hashFiles('crates/moji-kage-format/**', 'crates/moji-kage-engine/**', 'crates/moji-kage-eval/**', 'crates/moji-kage-cli/**', 'Cargo.toml', 'Cargo.lock', 'presets/**', 'data/sources.json', 'scripts/build_fit_gap_site.sh') }}
+      - name: Build static fit-gap viewer dataset
+        if: steps.fit-gap-cache.outputs.cache-hit != 'true'
+        run: |
+          bash scripts/build_fit_gap_site.sh \
+            --out site/public/fit-gap \
+            --originals "$RUNNER_TEMP/moji-originals" \
+            --audit-dir "$RUNNER_TEMP/moji-audit" \
+            --allow-rolling-glyphwiki \
+            --data-only
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -62,7 +84,7 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the production account ID}"
           : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
           npx --yes wrangler@4.136.2 deploy --config site/wrangler.jsonc --tag "$GITHUB_SHA" --message "sorane-dev/moji@$GITHUB_SHA"
-      - name: Verify the deployed revision and homepage
+      - name: Verify the deployed revision, homepage, kage-editor, and fit-gap viewer
         run: |
           site=https://moji.sorane.dev
           verify_page() {
@@ -74,12 +96,15 @@ jobs:
               --write-out '%{http_code} %{redirect_url}' "$site$1") || return
             [[ "$redirect" == "302 https://gjs-9w9.pages.dev$1" ]]
           }
-          for _ in {1..10}; do
+          for _ in {1..15}; do
             if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
               verify_page / '<title>moji — 文字管理基盤</title>' &&
               verify_page /kage-editor/ '<title>moji KAGE Studio' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
+              verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&
+              curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
+                jq --exit-status '.total_rows > 60000' &&
               verify_legacy_redirect /datasets/variant-clusters/ &&
               verify_legacy_redirect /kage-drafts; then
               exit 0

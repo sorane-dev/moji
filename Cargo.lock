@@ -4825,12 +4825,16 @@ name = "moji-kage-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "kurbo",
  "moji-kage-engine",
  "moji-kage-eval",
  "moji-kage-font",
  "moji-kage-format",
  "png",
+ "rayon",
+ "serde",
  "serde_json",
+ "skrifa",
  "thiserror 2.0.21",
  "tiny-skia",
 ]
