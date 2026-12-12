@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use skrifa::GlyphId;
 
 use crate::serve::{
     DirectRefItem, IndexedRow, MetaPayload, VIEWER_HTML, build_meta_payload, collect_direct_refs,
-    load_results_tsv,
+    collect_nested_refs, load_results_tsv,
 };
 
 pub struct ExportSiteArgs {
@@ -90,6 +90,8 @@ struct DetailEntry {
     missing_refs: Vec<String>,
     raw_kage: Option<String>,
     direct_refs: Vec<DirectRefItem>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    nested_refs: BTreeMap<String, String>,
 }
 
 #[inline]
@@ -449,6 +451,8 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                     let exp = expand_glyph(&store, &r.kage_name, render_opts.max_depth);
                     let raw_kage = store.get(&r.kage_name).map(str::to_string);
                     let direct_refs = collect_direct_refs(&store, raw_kage.as_deref());
+                    let nested_refs =
+                        collect_nested_refs(&store, &direct_refs, render_opts.max_depth);
                     DetailEntry {
                         soft_iou: round4(r.soft_iou),
                         best_dx_kage: round2(r.best_dx_kage),
@@ -473,6 +477,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                         missing_refs: exp.missing_refs,
                         raw_kage,
                         direct_refs,
+                        nested_refs,
                     }
                 })
                 .collect();
