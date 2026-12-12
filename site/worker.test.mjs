@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import worker from "./worker.mjs";
+
+const environment = { VERSION_METADATA: { tag: "test-revision", id: "test-version" } };
+
+function fetch(path, method = "GET") {
+  return worker.fetch(new Request(`https://moji.sorane.dev${path}`, { method }), environment);
+}
+
+test("legacy URLs preserve the path and query and target gjs temporarily", () => {
+  for (const path of [
+    "/datasets/variant-clusters",
+    "/datasets/variant-clusters/",
+    "/datasets/variant-clusters/dict20261129d/full/NOTICE.md?download=1",
+    "/kage-drafts?name=GJ000001",
+    "/kage-drafts/",
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = fetch(path, method);
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("Location"), `https://gjs-9w9.pages.dev${path}`);
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+    }
+  }
+});
+
+test("the redirects match only the documented legacy paths and read methods", () => {
+  assert.equal(fetch("/datasets/variant-clusters-other").status, 404);
+  assert.equal(fetch("/kage-drafts/edit").status, 404);
+  assert.equal(fetch("/api/v1/search?q=GJ000001").status, 404);
+  const response = fetch("/kage-drafts", "POST");
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("Allow"), "GET, HEAD");
+});
+
+test("the existing health endpoint still reports the deployed revision", async () => {
+  const response = fetch("/_moji/health");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { revision: "test-revision", version: "test-version" });
+});
