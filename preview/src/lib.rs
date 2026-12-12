@@ -184,7 +184,18 @@ pub async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response
             response
                 .headers_mut()
                 .set("X-Content-Type-Options", "nosniff")?;
-            response.headers_mut().set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")?;
+            let is_html = response
+                .headers()
+                .get("Content-Type")?
+                .is_some_and(|value| value.starts_with("text/html"));
+            let policy = if is_html {
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            } else {
+                "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            };
+            response
+                .headers_mut()
+                .set("Content-Security-Policy", policy)?;
             Ok(response)
         }
         Err(error) => {
@@ -302,7 +313,9 @@ async fn route(request: Request, env: Env) -> Result<Response> {
         }
         None => None,
     };
-    let message = (!found).then_some("この版に該当する文字・図形の記録はありません。");
+    let show_unicode_glyph = permalink.is_some() && result.identifier.namespace == "unicode";
+    let message =
+        (!found && !show_unicode_glyph).then_some("この版に該当する文字・図形の記録はありません。");
     let response = Response::from_html(page::render(
         &input,
         &view,
@@ -311,7 +324,11 @@ async fn route(request: Request, env: Env) -> Result<Response> {
         message,
         canonical.as_deref(),
     ))?
-    .with_status(if found { 200 } else { 404 });
+    .with_status(if found || show_unicode_glyph {
+        200
+    } else {
+        404
+    });
     if canonical.as_deref() == Some(url.as_str()) {
         Ok(response)
     } else {

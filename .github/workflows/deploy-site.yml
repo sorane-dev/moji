@@ -7,6 +7,7 @@ on:
       - 'site/**'
       - 'preview/**'
       - 'db/queries/**'
+      - 'crates/moji-handwriting/**'
       - 'crates/moji-kage/**'
       - 'crates/moji-glyph-io/**'
       - 'crates/moji-kage-ai/**'
@@ -17,6 +18,9 @@ on:
       - 'crates/moji-kage-cli/**'
       - 'presets/**'
       - 'scripts/build_fit_gap_site.sh'
+      - 'scripts/build_handwriting_site.sh'
+      - 'scripts/fetch_sources.py'
+      - 'data/sources.json'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/deploy-site.yml'
@@ -77,6 +81,10 @@ jobs:
           package-manager-cache: false
       - name: Test the Worker routes
         run: node --test site/worker.test.mjs
+      - name: Build and test the handwriting search assets
+        run: |
+          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals"
+          node --test site/handwriting.test.mjs
       - name: Check the search deployment credential
         id: search-deploy
         env:
@@ -91,6 +99,7 @@ jobs:
         if: steps.search-deploy.outputs.enabled == 'true'
         run: cargo install --locked worker-build --version 0.9.0
       - name: Deploy the search Worker
+        id: deploy-search
         if: steps.search-deploy.outputs.enabled == 'true'
         working-directory: preview
         env:
@@ -108,6 +117,8 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
           npx --yes wrangler@4.136.2 deploy --config site/wrangler.jsonc --tag "$GITHUB_SHA" --message "sorane-dev/moji@$GITHUB_SHA"
       - name: Verify the deployed revision and public routes
+        env:
+          SEARCH_WORKER_DEPLOYMENT: ${{ steps.deploy-search.outcome }}
         run: |
           set -o pipefail
           site=https://moji.sorane.dev
@@ -115,6 +126,11 @@ jobs:
             if ! curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F -- "$2" >/dev/null; then
               printf 'Expected content missing from %s\n' "$1" >&2
               return 1
+            fi
+          }
+          verify_handwriting_entry() {
+            if [[ "$SEARCH_WORKER_DEPLOYMENT" == 'success' ]]; then
+              verify_page /search '手書きで探す'
             fi
           }
           verify_legacy_redirect() {
@@ -133,6 +149,9 @@ jobs:
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 60000' &&
               verify_page /search '<h1>文字を探す</h1>' &&
+              verify_handwriting_entry &&
+              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
+              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&

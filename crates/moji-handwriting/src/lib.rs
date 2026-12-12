@@ -6,6 +6,8 @@
 mod shape;
 #[cfg(feature = "handwriting-cli")]
 pub mod sources;
+#[cfg(all(feature = "handwriting-web", target_arch = "wasm32"))]
+mod web;
 
 use std::collections::{BTreeMap, BinaryHeap};
 use std::io::{self, Read, Write};

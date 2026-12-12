@@ -44,6 +44,11 @@ jobs:
         with:
           tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
 
+      - name: Build and test the handwriting search assets
+        run: |
+          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals"
+          node --test site/handwriting.test.mjs
+
       - name: Build Web KAGE Editor static bundle
         working-directory: crates/moji-kage-editor
         run: |

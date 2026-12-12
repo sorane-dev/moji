@@ -7,6 +7,9 @@ __pycache__/
 /work/
 /site/public/kage-editor/
 /site/public/fit-gap/data/
+/site/public/handwriting/engine.mjs
+/site/public/handwriting/engine_bg.wasm
+/site/public/handwriting/index.bin
 crates/moji-kage-editor/dist/
 dist/
 .cache/

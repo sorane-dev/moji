@@ -51,9 +51,31 @@ td small { display: block; overflow-wrap: anywhere; }
 .identifier { font-size: 1.09rem; }
 .members { display: flex; gap: .6rem 1rem; flex-wrap: wrap; list-style: none; padding: 0; margin: .25rem 0 0; }
 .members li { padding: .2rem .55rem; border: 1px solid var(--line); border-radius: .25rem; }
+.handwriting { border: 1px solid var(--line); background: var(--paper); padding: .9rem 1.25rem; border-radius: .5rem; margin-bottom: 1rem; }
+.handwriting summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.handwriting[open] summary { margin-bottom: .65rem; }
+.handwriting canvas {
+  display: block; max-width: 100%; height: auto; touch-action: none; cursor: crosshair;
+  border-radius: .3rem; outline: 1px solid #a4b1a8; outline-offset: -1px;
+  background: linear-gradient(transparent 49.8%, var(--line) 50%, transparent 50.2%),
+    linear-gradient(90deg, transparent 49.8%, var(--line) 50%, transparent 50.2%), white;
+}
+.handwriting-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .75rem 0 .5rem; }
+.handwriting-actions button { min-height: 2.75rem; padding-inline: .8rem; }
+.handwriting-actions button:not([data-search]) { color: var(--accent); background: var(--paper); border-color: var(--line); }
+.handwriting-actions button:disabled { opacity: .55; cursor: default; }
+.handwriting-status { margin: 0; }
+.handwriting-results:empty { display: none; }
+.handwriting-results { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; margin: .6rem 0; padding: 0; }
+.handwriting-results a {
+  display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: .15rem .35rem;
+  border: 1px solid var(--line); border-radius: .3rem; font-size: 1.4rem; text-decoration: none;
+}
+.handwriting-results a:hover { background: var(--canvas); }
 @media (max-width: 39rem) {
   main { padding-top: 1rem; }
   .search-panel, .panel { padding: .9rem; }
+  .handwriting { padding-inline: .9rem; }
   form { grid-template-columns: minmax(0, 1fr) auto; }
   form div:first-child { grid-column: 1 / -1; }
   .result { align-items: flex-start; }
