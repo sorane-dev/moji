@@ -1,10 +1,10 @@
-use moji_glyph_io::{largest_blob_area, GlyphFeatures, TargetGlyph};
+use moji_glyph_io::{connected_components, largest_blob_area, GlyphFeatures, TargetGlyph};
 use moji_kage_engine::{
     FontStyle, StyleParams,
     raster::{StrokeRasterCache, rasterize_doc_glyph as rasterize_glyph},
 };
 use moji_kage_format::GlyphStore as ComponentStore;
-use moji_kage_format::doc::{KageEntry, KageGlyph};
+use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 use serde::{Deserialize, Serialize};
 
 use crate::eval::{evaluate_kage, fast_energy_64, QualityReport, TriageStatus};
@@ -194,10 +194,13 @@ pub fn optimize_kage(
 }
 
 /// Apply final `mincho-v2` residual trim and fine polish to a finished candidate:
-/// 1. Pass 1: prune spurious raw strokes (`outside_ratio >= 0.65`) when removal helps or cuts excess blobs.
-/// 2. Pass 2: retract raw stroke endpoints intersecting `extra_64` overshoot blobs when beneficial.
-/// 3. Pass 3: 1-round density-matched fine coordinate + ornament polish.
-/// Strictly monotonic/safe: reverts cleanly if neither triage status nor composite score improves.
+/// - Pass 0: prune mutually-masking redundant duplicate raw strokes (`>= 82%` covered by other entries).
+/// - Pass 1: prune spurious raw strokes (`outside_ratio >= 0.65`) and extra-blob culprits / overlapping pairs.
+/// - Pass 2: targeted trim, shift, control-point pull, ornament slimming, and component edge adjust on `extra_64` culprits.
+/// - Pass 3: PCA-fit single-stroke patching of concentrated `missing_64` blobs (`max_missing_blob > 18`).
+/// - Pass 4: 1-round density-matched fine coordinate + paired-ornament polish.
+/// - Pass 5: selective standard KAGE `narrow` (`101..107`) optical slimming for over-thick glyphs.
+///   Strictly guarded against triage-status demotion or score regressions.
 pub fn polish_final_mincho_v2(
     target: &TargetGlyph,
     initial: &KageGlyph,
@@ -217,8 +220,109 @@ pub fn polish_final_mincho_v2(
     let mut comp = cache.composite();
     let mut cur_energy = fast_energy_64(target64, &comp);
     let (mut cur_miss, mut cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
+    let empty_mask = vec![0.0f32; 64 * 64];
+    let needs_repair = initial_rep.status != TriageStatus::HighConfidence;
 
-    // Pass 1: Spurious raw-stroke removal when most of a stroke lies outside target ink
+    // Pass 0: Redundant / mutually-masking duplicate raw-stroke deduplication
+    if needs_repair && glyph.entries.len() > 1 {
+        let mut cover_count = vec![0u16; 64 * 64];
+        for idx in 0..glyph.entries.len() {
+            if let Some(m) = cache.entry_mask(idx) {
+                for i in 0..(64 * 64) {
+                    if m[i] >= 0.4 {
+                        cover_count[i] = cover_count[i].saturating_add(1);
+                    }
+                }
+            }
+        }
+        let mut dup_cands: Vec<(usize, f32)> = glyph
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, e)| {
+                if !matches!(e, KageEntry::Stroke(_)) {
+                    return None;
+                }
+                let m = cache.entry_mask(idx)?;
+                let mut total_px = 0usize;
+                let mut covered_px = 0usize;
+                for i in 0..(64 * 64) {
+                    if m[i] >= 0.4 {
+                        total_px += 1;
+                        if cover_count[i] >= 2 {
+                            covered_px += 1;
+                        }
+                    }
+                }
+                if total_px == 0 {
+                    return Some((idx, 1.0));
+                }
+                let ratio = covered_px as f32 / total_px as f32;
+                (ratio >= 0.82).then_some((idx, ratio))
+            })
+            .collect();
+        dup_cands.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+        let mut dropped = vec![false; glyph.entries.len()];
+        let mut active_count = glyph.entries.len();
+        let mut dropped_any = false;
+        for (idx, _) in dup_cands {
+            if active_count <= 1 {
+                break;
+            }
+            let Some(m) = cache.entry_mask(idx) else {
+                continue;
+            };
+            let mut total_px = 0usize;
+            let mut covered_px = 0usize;
+            for i in 0..(64 * 64) {
+                if m[i] >= 0.4 {
+                    total_px += 1;
+                    if cover_count[i] >= 2 {
+                        covered_px += 1;
+                    }
+                }
+            }
+            if total_px > 0 && (covered_px as f32 / total_px as f32) < 0.82 {
+                continue;
+            }
+            let without = cache.composite_with_candidate(idx, &empty_mask);
+            let e_without = fast_energy_64(target64, &without);
+            let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &without);
+            if e_without <= cur_energy + 0.0015
+                && miss_w <= cur_miss.max(16) + 1
+                && extra_w <= cur_extra
+            {
+                for i in 0..(64 * 64) {
+                    if m[i] >= 0.4 {
+                        cover_count[i] = cover_count[i].saturating_sub(1);
+                    }
+                }
+                dropped[idx] = true;
+                cache.clear_entry(idx);
+                cur_energy = e_without;
+                cur_miss = miss_w;
+                cur_extra = extra_w;
+                active_count -= 1;
+                dropped_any = true;
+            }
+        }
+        if dropped_any {
+            let mut kept = Vec::with_capacity(active_count);
+            for (i, entry) in glyph.entries.into_iter().enumerate() {
+                if !dropped[i] {
+                    kept.push(entry);
+                }
+            }
+            glyph.entries = kept;
+            cache = StrokeRasterCache::build(&glyph, store, params, 64);
+            comp = cache.composite();
+            cur_energy = fast_energy_64(target64, &comp);
+            (cur_miss, cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
+        }
+    }
+
+    // Pass 1A: Spurious raw-stroke removal when most of a stroke lies outside target ink
     if glyph.entries.len() > 1 {
         let mut outside_candidates: Vec<(usize, f32)> = glyph
             .entries
@@ -243,17 +347,12 @@ pub fn polish_final_mincho_v2(
                     return Some((idx, 1.0));
                 }
                 let ratio = outside_px as f32 / total_px as f32;
-                if ratio >= 0.65 {
-                    Some((idx, ratio))
-                } else {
-                    None
-                }
+                (ratio >= 0.65).then_some((idx, ratio))
             })
             .collect();
         outside_candidates
             .sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
 
-        let empty_mask = vec![0.0f32; 64 * 64];
         let mut dropped = vec![false; glyph.entries.len()];
         let mut active_count = glyph.entries.len();
         let mut dropped_any = false;
@@ -292,77 +391,591 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    // Pass 2: Retract raw-stroke endpoints that overshoot into `extra_64` blobs
-    if cur_extra > 18 {
-        let mut extra_64 = extra_mask_64(&t_bin_64, &comp);
-        for idx in 0..glyph.entries.len() {
-            let n_pts = match &glyph.entries[idx] {
-                KageEntry::Stroke(s) if s.points.len() >= 2 => s.points.len(),
-                _ => continue,
-            };
-            for p_idx in [0usize, n_pts - 1] {
-                let adj_idx = if p_idx == 0 { 1 } else { n_pts - 2 };
-                let (ep, adj) = match &glyph.entries[idx] {
-                    KageEntry::Stroke(s) => (s.points[p_idx], s.points[adj_idx]),
-                    _ => continue,
-                };
-                let seg_len = ep.dist(adj);
-                if seg_len <= 10.0 || !is_near_extra_64(&extra_64, ep.x, ep.y) {
-                    continue;
+    // Pass 1B: Largest extra-blob culprit single/pair pruning
+    for _iter in 0..3 {
+        if !needs_repair || cur_extra <= 18 || glyph.entries.len() <= 1 {
+            break;
+        }
+        let extra_64 = extra_mask_64(&t_bin_64, &comp);
+        let (eb_area, eb_mask) = largest_blob_mask_64(&extra_64);
+        if eb_area <= 18 {
+            break;
+        }
+        let mut culprits: Vec<(usize, usize, f32)> = glyph
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, e)| {
+                if !matches!(e, KageEntry::Stroke(_)) {
+                    return None;
                 }
-                let ux = (adj.x - ep.x) / seg_len;
-                let uy = (adj.y - ep.y) / seg_len;
-                for &retract in &[3.0f32, 6.0, 10.0, 14.0] {
-                    if retract > seg_len - 6.0 {
-                        continue;
+                let m = cache.entry_mask(idx)?;
+                let mut overlap_px = 0usize;
+                let mut total_px = 0usize;
+                let mut outside_px = 0usize;
+                for i in 0..(64 * 64) {
+                    if m[i] >= 0.4 {
+                        total_px += 1;
+                        if !t_bin_64[i] {
+                            outside_px += 1;
+                        }
+                        if eb_mask[i] {
+                            overlap_px += 1;
+                        }
                     }
-                    let mut cand_entry = glyph.entries[idx].clone();
-                    if let KageEntry::Stroke(cs) = &mut cand_entry {
-                        cs.points[p_idx].x = (ep.x + ux * retract).clamp(4.0, 196.0);
-                        cs.points[p_idx].y = (ep.y + uy * retract).clamp(4.0, 196.0);
+                }
+                if overlap_px < 3 {
+                    return None;
+                }
+                let out_ratio = outside_px as f32 / total_px.max(1) as f32;
+                Some((idx, overlap_px, out_ratio))
+            })
+            .collect();
+        culprits.sort_by(|a, b| {
+            b.1.cmp(&a.1)
+                .then_with(|| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
+        });
+
+        let mut changed = false;
+        for &(idx, _ov, out_ratio) in &culprits {
+            if out_ratio < 0.30 {
+                continue;
+            }
+            let without = cache.composite_with_candidate(idx, &empty_mask);
+            let e_without = fast_energy_64(target64, &without);
+            let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &without);
+            if e_without + 1e-4 < cur_energy
+                || (extra_w + 3 <= cur_extra
+                    && miss_w <= cur_miss.max(16) + 2
+                    && e_without <= cur_energy + 0.006)
+            {
+                glyph.entries.remove(idx);
+                cache = StrokeRasterCache::build(&glyph, store, params, 64);
+                comp = cache.composite();
+                cur_energy = fast_energy_64(target64, &comp);
+                (cur_miss, cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
+                changed = true;
+                break;
+            }
+        }
+
+        if !changed && glyph.entries.len() > 2 {
+            let pair_cands: Vec<usize> = culprits
+                .iter()
+                .filter(|&&(_, _, out_ratio)| out_ratio >= 0.45)
+                .take(4)
+                .map(|&(idx, _, _)| idx)
+                .collect();
+            'pair_search: for a in 0..pair_cands.len() {
+                for b in (a + 1)..pair_cands.len() {
+                    let c0 = pair_cands[a];
+                    let c1 = pair_cands[b];
+                    let mut without_pair = vec![0.0f32; 64 * 64];
+                    for i in 0..glyph.entries.len() {
+                        if i == c0 || i == c1 {
+                            continue;
+                        }
+                        if let Some(m) = cache.entry_mask(i) {
+                            for (dst, &src) in without_pair.iter_mut().zip(m.iter()) {
+                                if src > *dst {
+                                    *dst = src;
+                                }
+                            }
+                        }
                     }
-                    let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
-                    let cand_comp = cache.composite_with_candidate(idx, &mask);
-                    let e = fast_energy_64(target64, &cand_comp);
-                    let (cand_miss, cand_extra) = mask_blob_stats_64(&t_bin_64, &cand_comp);
-                    let predicted_ok = (e + 1e-4 < cur_energy && cand_extra <= cur_extra)
-                        || (cand_extra + 2 <= cur_extra
-                            && e <= cur_energy + 0.0012
-                            && cand_miss <= cur_miss + 1);
-                    if !predicted_ok {
-                        continue;
+                    let e_without = fast_energy_64(target64, &without_pair);
+                    let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &without_pair);
+                    if extra_w + 4 <= cur_extra
+                        && miss_w <= cur_miss.max(16) + 2
+                        && e_without <= cur_energy + 0.008
+                    {
+                        let hi = c0.max(c1);
+                        let lo = c0.min(c1);
+                        glyph.entries.remove(hi);
+                        glyph.entries.remove(lo);
+                        cache = StrokeRasterCache::build(&glyph, store, params, 64);
+                        comp = cache.composite();
+                        cur_energy = fast_energy_64(target64, &comp);
+                        (cur_miss, cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
+                        changed = true;
+                        break 'pair_search;
                     }
-                    let prev_entry = glyph.entries[idx].clone();
-                    let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
-                    glyph.entries[idx] = cand_entry;
-                    cache.update_entry(idx, &glyph, store);
-                    let actual_comp = cache.composite();
-                    let actual_e = fast_energy_64(target64, &actual_comp);
-                    let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
-                    let actual_ok = (actual_e + 1e-4 < cur_energy && actual_extra <= cur_extra)
-                        || (actual_extra + 2 <= cur_extra
-                            && actual_e <= cur_energy + 0.0012
-                            && actual_miss <= cur_miss + 1);
-                    if actual_ok {
-                        cur_energy = actual_e;
-                        cur_miss = actual_miss;
-                        cur_extra = actual_extra;
-                        extra_64 = extra_mask_64(&t_bin_64, &actual_comp);
-                        break;
-                    } else {
-                        glyph.entries[idx] = prev_entry;
-                        if let Some(pm) = prev_mask {
-                            cache.restore_entry_mask(idx, pm);
-                        } else {
-                            cache.update_entry(idx, &glyph, store);
+                }
+            }
+        }
+
+        if !changed {
+            break;
+        }
+    }
+
+    // Pass 2: Blob-targeted culprit trim, shift, control-point pull, ornament slimming & component adjust
+    for _pass in 0..2 {
+        if !needs_repair || cur_extra <= 18 {
+            break;
+        }
+        let extra_64 = extra_mask_64(&t_bin_64, &comp);
+        let (eb_area, eb_mask) = largest_blob_mask_64(&extra_64);
+        if eb_area <= 18 {
+            break;
+        }
+        let mut culprits: Vec<(usize, usize)> = glyph
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, _)| {
+                let m = cache.entry_mask(idx)?;
+                let mut overlap_px = 0usize;
+                for i in 0..(64 * 64) {
+                    if m[i] >= 0.4 && eb_mask[i] {
+                        overlap_px += 1;
+                    }
+                }
+                (overlap_px >= 2).then_some((idx, overlap_px))
+            })
+            .collect();
+        culprits.sort_by_key(|a| std::cmp::Reverse(a.1));
+        culprits.truncate(8);
+
+        let mut improved_in_pass = false;
+        for (idx, _) in culprits {
+            if cur_extra <= 18 {
+                break;
+            }
+            match glyph.entries[idx].clone() {
+                KageEntry::Stroke(s) => {
+                    let n_pts = s.points.len();
+                    if n_pts >= 2 {
+                        for p_idx in [0usize, n_pts - 1] {
+                            let adj_idx = if p_idx == 0 { 1 } else { n_pts - 2 };
+                            let ep = match &glyph.entries[idx] {
+                                KageEntry::Stroke(cs) => cs.points[p_idx],
+                                _ => break,
+                            };
+                            let adj = match &glyph.entries[idx] {
+                                KageEntry::Stroke(cs) => cs.points[adj_idx],
+                                _ => break,
+                            };
+                            let seg_len = ep.dist(adj);
+                            if seg_len <= 10.0
+                                || (!is_near_extra_64(&extra_64, ep.x, ep.y)
+                                    && !is_near_extra_64(&eb_mask, ep.x, ep.y))
+                            {
+                                continue;
+                            }
+                            let ux = (adj.x - ep.x) / seg_len;
+                            let uy = (adj.y - ep.y) / seg_len;
+                            for &retract in &[3.0f32, 6.0, 10.0, 14.0] {
+                                if retract > seg_len - 6.0 {
+                                    continue;
+                                }
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                    cs.points[p_idx].x = (ep.x + ux * retract).clamp(4.0, 196.0);
+                                    cs.points[p_idx].y = (ep.y + uy * retract).clamp(4.0, 196.0);
+                                }
+                                if try_blob_trim_entry(
+                                    idx,
+                                    cand_entry,
+                                    &mut glyph,
+                                    &mut cache,
+                                    &t_bin_64,
+                                    target64,
+                                    store,
+                                    &mut cur_energy,
+                                    &mut cur_miss,
+                                    &mut cur_extra,
+                                    &mut comp,
+                                ) {
+                                    improved_in_pass = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        // Whole-stroke translation in KAGE space
+                        for (dx, dy) in [
+                            (-2.0f32, 0.0f32),
+                            (2.0, 0.0),
+                            (0.0, -2.0),
+                            (0.0, 2.0),
+                            (-4.0, 0.0),
+                            (4.0, 0.0),
+                            (0.0, -4.0),
+                            (0.0, 4.0),
+                            (-6.0, 0.0),
+                            (6.0, 0.0),
+                            (0.0, -6.0),
+                            (0.0, 6.0),
+                        ] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                for p in &mut cs.points {
+                                    p.x = (p.x + dx).clamp(4.0, 196.0);
+                                    p.y = (p.y + dy).clamp(4.0, 196.0);
+                                }
+                            }
+                            if try_blob_trim_entry(
+                                idx,
+                                cand_entry,
+                                &mut glyph,
+                                &mut cache,
+                                &t_bin_64,
+                                target64,
+                                store,
+                                &mut cur_energy,
+                                &mut cur_miss,
+                                &mut cur_extra,
+                                &mut comp,
+                            ) {
+                                improved_in_pass = true;
+                            }
+                        }
+
+                        // Interior control-point nudge
+                        for p_idx in 1..n_pts.saturating_sub(1) {
+                            for axis in 0..2 {
+                                for &delta in &[-4.0f32, 4.0, -8.0, 8.0] {
+                                    let mut cand_entry = glyph.entries[idx].clone();
+                                    if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                        if axis == 0 {
+                                            cs.points[p_idx].x =
+                                                (cs.points[p_idx].x + delta).clamp(4.0, 196.0);
+                                        } else {
+                                            cs.points[p_idx].y =
+                                                (cs.points[p_idx].y + delta).clamp(4.0, 196.0);
+                                        }
+                                    }
+                                    if try_blob_trim_entry(
+                                        idx,
+                                        cand_entry,
+                                        &mut glyph,
+                                        &mut cache,
+                                        &t_bin_64,
+                                        target64,
+                                        store,
+                                        &mut cur_energy,
+                                        &mut cur_miss,
+                                        &mut cur_extra,
+                                        &mut comp,
+                                    ) {
+                                        improved_in_pass = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Blob-aware ornament slimming + Bend -> Curve flattening
+                    let slim_pairs = [
+                        (7u32, 7u32),
+                        (7, 8),
+                        (2, 2),
+                        (2, 7),
+                        (32, 7),
+                        (0, 2),
+                        (0, 7),
+                    ];
+                    for &(h, t) in &slim_pairs {
+                        let mut cand_entry = glyph.entries[idx].clone();
+                        if let KageEntry::Stroke(cs) = &mut cand_entry {
+                            if cs.head == h && cs.tail == t {
+                                continue;
+                            }
+                            cs.head = h;
+                            cs.tail = t;
+                        }
+                        if try_blob_trim_entry(
+                            idx,
+                            cand_entry,
+                            &mut glyph,
+                            &mut cache,
+                            &t_bin_64,
+                            target64,
+                            store,
+                            &mut cur_energy,
+                            &mut cur_miss,
+                            &mut cur_extra,
+                            &mut comp,
+                        ) {
+                            improved_in_pass = true;
+                        }
+                    }
+                    if let KageEntry::Stroke(cs_now) = &glyph.entries[idx]
+                        && cs_now.kind == StrokeKind::Bend
+                        && cs_now.points.len() == 3
+                    {
+                        let (cur_h, cur_t) = (cs_now.head, cs_now.tail);
+                        for &(h, t) in &[(cur_h, cur_t), (2, 7), (7, 7), (7, 8)] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                cs.kind = StrokeKind::Curve;
+                                cs.head = h;
+                                cs.tail = t;
+                            }
+                            if try_blob_trim_entry(
+                                idx,
+                                cand_entry,
+                                &mut glyph,
+                                &mut cache,
+                                &t_bin_64,
+                                target64,
+                                store,
+                                &mut cur_energy,
+                                &mut cur_miss,
+                                &mut cur_extra,
+                                &mut comp,
+                            ) {
+                                improved_in_pass = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                KageEntry::Component(_) => {
+                    for field in 0..4 {
+                        for &delta in &[-3.0f32, 3.0, -6.0, 6.0] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Component(c) = &mut cand_entry {
+                                match field {
+                                    0 => {
+                                        let hi = c.x2 - 12.0;
+                                        let lo = (-20.0f32).min(hi);
+                                        c.x1 = (c.x1 + delta).clamp(lo, hi);
+                                    }
+                                    1 => {
+                                        let hi = c.y2 - 12.0;
+                                        let lo = (-20.0f32).min(hi);
+                                        c.y1 = (c.y1 + delta).clamp(lo, hi);
+                                    }
+                                    2 => {
+                                        let lo = c.x1 + 12.0;
+                                        let hi = 220.0f32.max(lo);
+                                        c.x2 = (c.x2 + delta).clamp(lo, hi);
+                                    }
+                                    _ => {
+                                        let lo = c.y1 + 12.0;
+                                        let hi = 220.0f32.max(lo);
+                                        c.y2 = (c.y2 + delta).clamp(lo, hi);
+                                    }
+                                }
+                            }
+                            if try_blob_trim_entry(
+                                idx,
+                                cand_entry,
+                                &mut glyph,
+                                &mut cache,
+                                &t_bin_64,
+                                target64,
+                                store,
+                                &mut cur_energy,
+                                &mut cur_miss,
+                                &mut cur_extra,
+                                &mut comp,
+                            ) {
+                                improved_in_pass = true;
+                            }
+                        }
+                    }
+                }
+                KageEntry::Transform(_) => {}
+            }
+        }
+        if !improved_in_pass {
+            break;
+        }
+    }
+
+    // Pass 3: Targeted single-missing-blob PCA stroke patching
+    if needs_repair {
+        for _patch_iter in 0..2 {
+            if cur_miss <= 18 || glyph.entries.len() >= 43 {
+                break;
+            }
+        let miss_64 = missing_mask_64(&t_bin_64, &comp);
+        let (mb_area, mb_mask) = largest_blob_mask_64(&miss_64);
+        if mb_area <= 18 {
+            break;
+        }
+        let mut pts_kage = Vec::with_capacity(mb_area);
+        for y in 0..64usize {
+            for x in 0..64usize {
+                if mb_mask[y * 64 + x] {
+                    pts_kage.push((
+                        (x as f32 + 0.5) * 200.0 / 64.0,
+                        (y as f32 + 0.5) * 200.0 / 64.0,
+                    ));
+                }
+            }
+        }
+        if pts_kage.is_empty() {
+            break;
+        }
+        let inv_n = 1.0 / pts_kage.len() as f32;
+        let mx = pts_kage.iter().map(|p| p.0).sum::<f32>() * inv_n;
+        let my = pts_kage.iter().map(|p| p.1).sum::<f32>() * inv_n;
+        let mut cxx = 0.0f32;
+        let mut cxy = 0.0f32;
+        let mut cyy = 0.0f32;
+        for &(kx, ky) in &pts_kage {
+            let dx = kx - mx;
+            let dy = ky - my;
+            cxx += dx * dx;
+            cxy += dx * dy;
+            cyy += dy * dy;
+        }
+        let (vx, vy) = if (cxx - cyy).abs() < 1e-4 && cxy.abs() < 1e-4 {
+            (1.0f32, 0.0f32)
+        } else {
+            let theta = 0.5 * (2.0 * cxy).atan2(cxx - cyy);
+            (theta.cos(), theta.sin())
+        };
+        let mut t_min = f32::INFINITY;
+        let mut t_max = f32::NEG_INFINITY;
+        for &(kx, ky) in &pts_kage {
+            let proj = (kx - mx) * vx + (ky - my) * vy;
+            t_min = t_min.min(proj);
+            t_max = t_max.max(proj);
+        }
+        if t_max - t_min < 7.0 {
+            let t_mid = 0.5 * (t_min + t_max);
+            t_min = t_mid - 3.5;
+            t_max = t_mid + 3.5;
+        }
+        let p0 = Point::new(
+            (mx + vx * t_min).clamp(6.0, 194.0),
+            (my + vy * t_min).clamp(6.0, 194.0),
+        );
+        let p1 = Point::new(
+            (mx + vx * t_max).clamp(6.0, 194.0),
+            (my + vy * t_max).clamp(6.0, 194.0),
+        );
+        let mid = p0.lerp(p1, 0.5);
+
+        let patch_cands = [
+            KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
+            KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
+            KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, mid, p1]),
+            KageStroke::new(StrokeKind::Curve, 7, 7, vec![p0, mid, p1]),
+        ];
+        let mut best_patch: Option<(f32, KageStroke)> = None;
+        for cand_s in patch_cands {
+            let cand_entry = KageEntry::Stroke(cand_s.clone());
+            let single_mask = cache.rasterize_single_entry(&cand_entry, store);
+            let mut cand_comp = comp.clone();
+            for (dst, &src) in cand_comp.iter_mut().zip(single_mask.iter()) {
+                if src > *dst {
+                    *dst = src;
+                }
+            }
+            let e = fast_energy_64(target64, &cand_comp);
+            let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &cand_comp);
+            let score = e
+                + 0.004 * miss_w.saturating_sub(18) as f32
+                + 0.005 * extra_w.saturating_sub(22) as f32;
+            if best_patch.as_ref().is_none_or(|b| score < b.0) {
+                best_patch = Some((score, cand_s));
+            }
+        }
+        let Some((_, chosen_patch)) = best_patch else {
+            break;
+        };
+
+        let mut trial_glyph = glyph.clone();
+        trial_glyph.entries.push(KageEntry::Stroke(chosen_patch));
+        let mut trial_cache = StrokeRasterCache::build(&trial_glyph, store, params, 64);
+        let last_idx = trial_glyph.entries.len() - 1;
+        let mut trial_energy = fast_energy_64(target64, &trial_cache.composite());
+        let n_patch_pts = match &trial_glyph.entries[last_idx] {
+            KageEntry::Stroke(s) => s.points.len(),
+            _ => 0,
+        };
+        for &step in &[3.0f32, 1.5] {
+            for p_idx in 0..n_patch_pts {
+                for axis in 0..2 {
+                    for &dir in &[-1.0f32, 1.0] {
+                        let mut cand_entry = trial_glyph.entries[last_idx].clone();
+                        if let KageEntry::Stroke(cs) = &mut cand_entry {
+                            if axis == 0 {
+                                cs.points[p_idx].x =
+                                    (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
+                            } else {
+                                cs.points[p_idx].y =
+                                    (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+                            }
+                        }
+                        let mask =
+                            trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
+                        let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
+                        let e = fast_energy_64(target64, &ccomp);
+                        if e + 1e-4 < trial_energy {
+                            let _ = accept_density_verified_entry(
+                                last_idx,
+                                cand_entry,
+                                &mut trial_glyph,
+                                &mut trial_cache,
+                                target64,
+                                store,
+                                &mut trial_energy,
+                            );
                         }
                     }
                 }
             }
         }
+        for &(h, t) in &[
+            (0u32, 0u32),
+            (2, 2),
+            (0, 2),
+            (2, 0),
+            (7, 7),
+            (7, 8),
+            (32, 7),
+        ] {
+            let mut cand_entry = trial_glyph.entries[last_idx].clone();
+            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                if cs.head == h && cs.tail == t {
+                    continue;
+                }
+                cs.head = h;
+                cs.tail = t;
+            }
+            let mask = trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
+            let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
+            let e = fast_energy_64(target64, &ccomp);
+            if e + 1e-4 < trial_energy {
+                let _ = accept_density_verified_entry(
+                    last_idx,
+                    cand_entry,
+                    &mut trial_glyph,
+                    &mut trial_cache,
+                    target64,
+                    store,
+                    &mut trial_energy,
+                );
+            }
+        }
+
+        let actual_comp = trial_cache.composite();
+        let actual_e = fast_energy_64(target64, &actual_comp);
+        let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
+        if (actual_miss <= 18 || actual_miss + 3 <= cur_miss)
+            && actual_extra <= cur_extra.max(20) + 2
+            && actual_e <= cur_energy + 0.004
+        {
+            glyph = trial_glyph;
+            cache = trial_cache;
+            comp = actual_comp;
+            cur_energy = actual_e;
+            cur_miss = actual_miss;
+            cur_extra = actual_extra;
+        } else {
+            break;
+        }
+    }
     }
 
-    // Pass 3: 1-round fine mincho-v2 coordinate + ornament polish
+    // Pass 4: 1-round fine mincho-v2 coordinate + paired-ornament polish
     let fine_cfg = OptimizeConfig {
         style,
         max_rounds: 1,
@@ -382,21 +995,192 @@ pub fn polish_final_mincho_v2(
         &mut cur_energy,
     );
     polish_ornaments_pass(&mut glyph, &mut cache, target64, store, &mut cur_energy);
+    comp = cache.composite();
+    (cur_miss, cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
 
-    let final_rep = evaluate_kage(target, &glyph, store, style);
-    let init_rank = triage_rank(initial_rep.status);
-    let final_rank = triage_rank(final_rep.status);
-    let promoted = final_rank > init_rank && final_rep.iou + 0.01 >= initial_rep.iou;
-    let improved_score = final_rank >= init_rank
-        && final_rep.iou + 0.005 >= initial_rep.iou
-        && (final_rep.composite_score > initial_rep.composite_score + 1e-5
-            || (final_rep.composite_score >= initial_rep.composite_score
-                && final_rep.max_extra_blob + final_rep.max_missing_blob
-                    < initial_rep.max_extra_blob + initial_rep.max_missing_blob));
-    if promoted || improved_score {
-        (glyph, final_rep)
+    let (mut best_glyph, mut best_rep) = (initial.clone(), initial_rep);
+    let rep_after_p4 = evaluate_kage(target, &glyph, store, style);
+    if is_better_polish_result(&best_rep, &rep_after_p4) {
+        best_glyph = glyph.clone();
+        best_rep = rep_after_p4;
+    }
+
+    // Pass 5: Selective standard KAGE `narrow` (101..107) optical slimming for over-thick glyphs
+    let mut t_px = 0usize;
+    let mut c_px = 0usize;
+    let mut inter_px = 0usize;
+    let mut union_px = 0usize;
+    for i in 0..(64 * 64) {
+        let tb = t_bin_64[i];
+        let cb = comp[i] >= 0.4;
+        if tb {
+            t_px += 1;
+        }
+        if cb {
+            c_px += 1;
+        }
+        if tb && cb {
+            inter_px += 1;
+        }
+        if tb || cb {
+            union_px += 1;
+        }
+    }
+    let mass_ratio = c_px as f32 / t_px.max(1) as f32;
+    let iou_64 = if union_px == 0 {
+        1.0
     } else {
-        (initial.clone(), initial_rep)
+        inter_px as f32 / union_px as f32
+    };
+    if mass_ratio >= 1.09 && (iou_64 < 0.81 || (needs_repair && cur_extra > 20)) {
+        let mut narrow_cands: Vec<(usize, usize)> = glyph
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, e)| {
+                let KageEntry::Stroke(s) = e else {
+                    return None;
+                };
+                if s.narrow {
+                    return None;
+                }
+                let m = cache.entry_mask(idx)?;
+                let outside_px = (0..(64 * 64))
+                    .filter(|&i| m[i] >= 0.4 && !t_bin_64[i])
+                    .count();
+                Some((idx, outside_px))
+            })
+            .collect();
+        narrow_cands.sort_by_key(|a| std::cmp::Reverse(a.1));
+
+        let mut flipped_any = false;
+        for (idx, _) in narrow_cands {
+            let mut cand_entry = glyph.entries[idx].clone();
+            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                cs.narrow = true;
+            }
+            let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+            let cand_comp = cache.composite_with_candidate(idx, &mask);
+            let e = fast_energy_64(target64, &cand_comp);
+            let (cand_miss, cand_extra) = mask_blob_stats_64(&t_bin_64, &cand_comp);
+            let pred_ok = e + 0.0010 < cur_energy
+                || (cur_extra > 20
+                    && cand_extra + 2 <= cur_extra
+                    && cand_miss <= cur_miss.max(17) + 1
+                    && e <= cur_energy + 0.0005);
+            if !pred_ok {
+                continue;
+            }
+            let prev_entry = glyph.entries[idx].clone();
+            let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
+            glyph.entries[idx] = cand_entry;
+            cache.update_entry(idx, &glyph, store);
+            let actual_comp = cache.composite();
+            let actual_e = fast_energy_64(target64, &actual_comp);
+            let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
+            let actual_ok = actual_e + 0.0010 < cur_energy
+                || (cur_extra > 20
+                    && actual_extra + 2 <= cur_extra
+                    && actual_miss <= cur_miss.max(17) + 1
+                    && actual_e <= cur_energy + 0.0005);
+            if actual_ok {
+                cur_energy = actual_e;
+                cur_miss = actual_miss;
+                cur_extra = actual_extra;
+                flipped_any = true;
+            } else {
+                glyph.entries[idx] = prev_entry;
+                if let Some(pm) = prev_mask {
+                    cache.restore_entry_mask(idx, pm);
+                } else {
+                    cache.update_entry(idx, &glyph, store);
+                }
+            }
+        }
+        if flipped_any {
+            let _ = polish_entries_round(
+                &mut glyph,
+                &mut cache,
+                target64,
+                store,
+                &fine_cfg,
+                &[1.0f32],
+                &mut cur_energy,
+            );
+            let rep_after_p5 = evaluate_kage(target, &glyph, store, style);
+            if is_better_polish_result(&best_rep, &rep_after_p5) {
+                best_glyph = glyph;
+                best_rep = rep_after_p5;
+            }
+        }
+    }
+
+    (best_glyph, best_rep)
+}
+
+fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
+    let base_rank = triage_rank(base.status);
+    let cand_rank = triage_rank(cand.status);
+    let promoted = cand_rank > base_rank && cand.iou + 0.01 >= base.iou;
+    let improved_score = cand_rank >= base_rank
+        && cand.iou + 0.005 >= base.iou
+        && (cand.composite_score > base.composite_score + 1e-5
+            || (cand.composite_score >= base.composite_score
+                && cand.max_extra_blob + cand.max_missing_blob
+                    < base.max_extra_blob + base.max_missing_blob));
+    promoted || improved_score
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_blob_trim_entry(
+    idx: usize,
+    cand_entry: KageEntry,
+    glyph: &mut KageGlyph,
+    cache: &mut StrokeRasterCache,
+    t_bin_64: &[bool],
+    target64: &GlyphFeatures,
+    store: &dyn ComponentStore,
+    cur_energy: &mut f32,
+    cur_miss: &mut usize,
+    cur_extra: &mut usize,
+    comp: &mut Vec<f32>,
+) -> bool {
+    let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+    let cand_comp = cache.composite_with_candidate(idx, &mask);
+    let e = fast_energy_64(target64, &cand_comp);
+    let (cand_miss, cand_extra) = mask_blob_stats_64(t_bin_64, &cand_comp);
+    let pred_ok = (e + 1e-4 < *cur_energy && cand_extra <= *cur_extra)
+        || (cand_extra + 2 <= *cur_extra
+            && cand_miss <= (*cur_miss).max(17) + 1
+            && e <= *cur_energy + 0.005);
+    if !pred_ok {
+        return false;
+    }
+    let prev_entry = glyph.entries[idx].clone();
+    let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
+    glyph.entries[idx] = cand_entry;
+    cache.update_entry(idx, glyph, store);
+    let actual_comp = cache.composite();
+    let actual_e = fast_energy_64(target64, &actual_comp);
+    let (actual_miss, actual_extra) = mask_blob_stats_64(t_bin_64, &actual_comp);
+    let actual_ok = (actual_e + 1e-4 < *cur_energy && actual_extra <= *cur_extra)
+        || (actual_extra + 2 <= *cur_extra
+            && actual_miss <= (*cur_miss).max(17) + 1
+            && actual_e <= *cur_energy + 0.005);
+    if actual_ok {
+        *cur_energy = actual_e;
+        *cur_miss = actual_miss;
+        *cur_extra = actual_extra;
+        *comp = actual_comp;
+        true
+    } else {
+        glyph.entries[idx] = prev_entry;
+        if let Some(pm) = prev_mask {
+            cache.restore_entry_mask(idx, pm);
+        } else {
+            cache.update_entry(idx, glyph, store);
+        }
+        false
     }
 }
 
@@ -406,6 +1190,29 @@ fn triage_rank(s: TriageStatus) -> u8 {
         TriageStatus::NeedsReview => 1,
         TriageStatus::Abstain => 0,
     }
+}
+
+fn largest_blob_mask_64(bin: &[bool]) -> (usize, Vec<bool>) {
+    let (labels, cc) = connected_components(bin, 64, 64);
+    if cc == 0 {
+        return (0, vec![false; 64 * 64]);
+    }
+    let mut counts = vec![0usize; cc + 1];
+    for &lbl in &labels {
+        if lbl > 0 {
+            counts[lbl as usize] += 1;
+        }
+    }
+    let mut best_lbl = 0u32;
+    let mut best_cnt = 0usize;
+    for (lbl, &cnt) in counts.iter().enumerate().take(cc + 1).skip(1) {
+        if cnt > best_cnt {
+            best_cnt = cnt;
+            best_lbl = lbl as u32;
+        }
+    }
+    let mask = labels.into_iter().map(|l| l == best_lbl).collect();
+    (best_cnt, mask)
 }
 
 fn mask_blob_stats_64(t_bin: &[bool], cand: &[f32]) -> (usize, usize) {
@@ -423,6 +1230,14 @@ fn mask_blob_stats_64(t_bin: &[bool], cand: &[f32]) -> (usize, usize) {
         largest_blob_area(&miss, 64, 64),
         largest_blob_area(&extra, 64, 64),
     )
+}
+
+fn missing_mask_64(t_bin: &[bool], cand: &[f32]) -> Vec<bool> {
+    let mut miss = vec![false; 64 * 64];
+    for i in 0..(64 * 64) {
+        miss[i] = t_bin[i] && cand[i] < 0.4;
+    }
+    miss
 }
 
 fn extra_mask_64(t_bin: &[bool], cand: &[f32]) -> Vec<bool> {
@@ -457,9 +1272,47 @@ fn polish_ornaments_pass(
 ) {
     let head_choices = [0u32, 2, 7, 12, 22, 32];
     let tail_choices = [0u32, 2, 4, 5, 7, 8, 13, 23, 32];
+    let paired_curve_choices = [
+        (7u32, 7u32),
+        (7, 8),
+        (32, 7),
+        (32, 8),
+        (2, 7),
+        (7, 2),
+        (2, 2),
+        (0, 2),
+    ];
+
     for idx in 0..glyph.entries.len() {
-        if !matches!(glyph.entries[idx], KageEntry::Stroke(_)) {
+        let Some(kind) = (match &glyph.entries[idx] {
+            KageEntry::Stroke(s) => Some(s.kind),
+            _ => None,
+        }) else {
             continue;
+        };
+
+        for &t in &tail_choices {
+            let mut cand_entry = glyph.entries[idx].clone();
+            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                if cs.tail == t {
+                    continue;
+                }
+                cs.tail = t;
+            }
+            let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+            let comp = cache.composite_with_candidate(idx, &mask);
+            let e = fast_energy_64(target64, &comp);
+            if e + 1e-4 < *best_energy {
+                let _ = accept_density_verified_entry(
+                    idx,
+                    cand_entry,
+                    glyph,
+                    cache,
+                    target64,
+                    store,
+                    best_energy,
+                );
+            }
         }
         for &h in &head_choices {
             let mut cand_entry = glyph.entries[idx].clone();
@@ -473,48 +1326,76 @@ fn polish_ornaments_pass(
             let comp = cache.composite_with_candidate(idx, &mask);
             let e = fast_energy_64(target64, &comp);
             if e + 1e-4 < *best_energy {
-                let prev_entry = glyph.entries[idx].clone();
-                let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
-                glyph.entries[idx] = cand_entry;
-                cache.update_entry(idx, glyph, store);
-                let actual_e = fast_energy_64(target64, &cache.composite());
-                if actual_e + 1e-4 < *best_energy {
-                    *best_energy = actual_e;
-                } else {
-                    glyph.entries[idx] = prev_entry;
-                    if let Some(pm) = prev_mask {
-                        cache.restore_entry_mask(idx, pm);
-                    } else {
-                        cache.update_entry(idx, glyph, store);
+                let _ = accept_density_verified_entry(
+                    idx,
+                    cand_entry,
+                    glyph,
+                    cache,
+                    target64,
+                    store,
+                    best_energy,
+                );
+            }
+        }
+
+        if matches!(
+            kind,
+            StrokeKind::Curve | StrokeKind::Cubic | StrokeKind::VertCurve | StrokeKind::Otsu
+        ) {
+            for &(h, t) in &paired_curve_choices {
+                let mut cand_entry = glyph.entries[idx].clone();
+                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                    if cs.head == h && cs.tail == t {
+                        continue;
                     }
+                    cs.head = h;
+                    cs.tail = t;
+                }
+                let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                let comp = cache.composite_with_candidate(idx, &mask);
+                let e = fast_energy_64(target64, &comp);
+                if e + 1e-4 < *best_energy {
+                    let _ = accept_density_verified_entry(
+                        idx,
+                        cand_entry,
+                        glyph,
+                        cache,
+                        target64,
+                        store,
+                        best_energy,
+                    );
                 }
             }
         }
-        for &t in &tail_choices {
-            let mut cand_entry = glyph.entries[idx].clone();
-            if let KageEntry::Stroke(cs) = &mut cand_entry {
-                if cs.tail == t {
-                    continue;
-                }
-                cs.tail = t;
-            }
-            let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
-            let comp = cache.composite_with_candidate(idx, &mask);
-            let e = fast_energy_64(target64, &comp);
-            if e + 1e-4 < *best_energy {
-                let prev_entry = glyph.entries[idx].clone();
-                let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
-                glyph.entries[idx] = cand_entry;
-                cache.update_entry(idx, glyph, store);
-                let actual_e = fast_energy_64(target64, &cache.composite());
-                if actual_e + 1e-4 < *best_energy {
-                    *best_energy = actual_e;
-                } else {
-                    glyph.entries[idx] = prev_entry;
-                    if let Some(pm) = prev_mask {
-                        cache.restore_entry_mask(idx, pm);
-                    } else {
-                        cache.update_entry(idx, glyph, store);
+
+        if kind == StrokeKind::Bend {
+            let (cur_h, cur_t, n_pts) = match &glyph.entries[idx] {
+                KageEntry::Stroke(s) => (s.head, s.tail, s.points.len()),
+                _ => (0, 0, 0),
+            };
+            if n_pts == 3 {
+                for &(h, t) in &[(cur_h, cur_t), (2u32, 7u32), (7u32, 7u32)] {
+                    let mut cand_entry = glyph.entries[idx].clone();
+                    if let KageEntry::Stroke(cs) = &mut cand_entry {
+                        cs.kind = StrokeKind::Curve;
+                        cs.head = h;
+                        cs.tail = t;
+                    }
+                    let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                    let comp = cache.composite_with_candidate(idx, &mask);
+                    let e = fast_energy_64(target64, &comp);
+                    if e + 1e-4 < *best_energy
+                        && accept_density_verified_entry(
+                            idx,
+                            cand_entry,
+                            glyph,
+                            cache,
+                            target64,
+                            store,
+                            best_energy,
+                        )
+                    {
+                        break;
                     }
                 }
             }

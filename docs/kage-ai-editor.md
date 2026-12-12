@@ -140,6 +140,33 @@ flowchart TD
 - **`export-kage --ttf`（Phase 5 検証）**: `exported_count=78` 件（依存部品 `dependency_count=10` 件、`unresolved_dependencies=[]`）、`gj-kage-mincho.ttf`（`compiled_glyphs=78`, `skipped_glyphs=0`, `232,296 bytes` / `227 KB`, `verified_by_ttf_parser=true`）を生成し、TTF の `mincho-v2` 一致 IoU は Phase 4 の `0.7304` から **`0.8525`**（`+0.1220`）へ改善しました。
 - **静的ブラウザレビュー用パック (`export-showcase --phase "Phase 5"`)**: 100 字種と推移的 `99:` 依存部品 `26` 件を `crates/moji-kage-editor/public/gj-showcase.json`（`679,760 bytes` / `664 KB`）へ更新しています。
 
+6. **Phase 6A（`HighConfidence 90%+` 突破：過剰ブロブ6段修復・ペア曲線修飾・非曲線/曲線判定・候補選定再均衡）**
+   - `eval.rs` の品質トリアージ判定閾値は一切緩和せず、Phase 5 で残存した `NeedsReview` 22 件の根本原因（相互マスク重複画・単体欠損塊・初期変体仮名の過剰墨量・候補選定時の過度な MDL 減点）を以下 4 点で解消しました（Burn モデル・`54,993` 件 `.mki` 索引の再学習・再構築は不要）。
+   - **6段階事後修復 & ペア曲線修飾** ([`optimizer.rs`](../crates/moji-kage-ai/src/optimizer.rs)): `polish_final_mincho_v2` を 6 段階（相互マスク `>=82%` 重複画の間引き `Pass 0`、単体・重複ペア外れ画除去 `Pass 1A/1B`、過剰ブロブ伸縮/移動/角引きと `99:` 部品エッジ調整 `Pass 2`、単一欠損塊 PCA 1画パッチ `Pass 3`、1px微調整＋全曲線のペア修飾探索 `Pass 4`、先細り修飾 `narrow` 細身化 `Pass 5`）へ拡張し、`needs_repair`（`!= HighConfidence`）ゲートにより既達 `HighConfidence` 字種の後退をゼロに抑制しました。また `polish_ornaments_pass` に曲線ペア (`(7,7)`, `(7,8)` 等)・`Bend -> Curve` 修飾を追加しています。
+   - **非曲線/曲線スクリプト判定** ([`skeleton_trace.rs`](../crates/moji-kage-ai/src/skeleton_trace.rs)): `effective_script_hint` が高曲率かつ細身の変体仮名（`curve_ratio >= 0.86 && ink_ratio <= 0.24`）も `Kana` 曲線経路へ接続するよう拡張しました。
+   - **候補順位再均衡** ([`deriver.rs`](../crates/moji-kage-ai/src/deriver.rs)): 最終 `polish_final_mincho_v2` 適用対象を上位 3 候補へ広げ、`effective_rank_score` に `triage_bonus`（`HighConfidence: +0.016`, `NeedsReview: 0.0`, `Abstain: -0.025`）と調整済み `mdl_bonus`（`mdl_scale` `1.0 / 0.45`）を導入しました。
+
+| コホート | 件数 (P5/P6A) | Mean IoU (`Base → Phase 5 → Phase 6A`) | Chamfer (P5→P6A) | 画数中央値 | 微小画 `&lt;9` | 部品 `99:` (P5→P6A) | `HighConfidence` (`Base → P5 → P6A`) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `gj_early_15` | `15` | `0.772 → 0.807 → 0.822` (`+0.015` vs P5) | `0.22 → 0.20` | `18 → 18` | `1.0 → 0.9` | `6.7% → 6.7%` | `4/15 → 9/15 → 14/15` |
+| `gj_kanji_15` | `15` | `0.794 → 0.840 → 0.842` (`+0.002` vs P5) | `0.18 → 0.18` | `26 → 26` | `0.6 → 0.3` | `6.7% → 6.7%` | `6/15 → 13/15 → 14/15` |
+| `gj_complex_15` | `15` | `0.832 → 0.863 → 0.864` (`+0.001` vs P5) | `0.15 → 0.15` | `25 → 25` | `1.7 → 1.7` | `80.0% → 60.0%` | `12/15 → 13/15 → 15/15` |
+| `heldout_multi` | `15` (共通12) | 生P5→P6A `0.905 → 0.915` (`+0.010`) / 共通12件 `0.941 → 0.949 → 0.950` | `0.11 → 0.09` (共通 `0.05`) | `7 → 7` | `0.3 → 0.3` | `26.7% → 26.7%` | `13/15 → 14/15` (共通 `11 → 12 → 12/12`) |
+
+   > ※ Phase 5 と Phase 6A は全 4 コホート 60 件が完全同一ターゲットで、**全コホートにおいて IoU・`HighConfidence` ともに無後退改善**（計 `48/60 (80.0%) → 57/60 (95.0%)`）を達成しました。
+
+| 層別バッチ区間 (`missing-gj.jsonl` / Phase 6A) | 件数 | Mean IoU | Mean Chamfer | 画数中央値 | 部品 (`99:`) 採用 | トリアージ内訳 (P5比) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 初期バッチ (`--offset 0 --limit 30`) | `30` | `0.8223` | `0.1968` | `17` | `1` 件 (`3.3%`) | `high=28`, `review=2`, `abstain=0` (`22→28`) |
+| 漢字バッチ (`--offset 800 --limit 25`) | `25` | `0.8446` | `0.1808` | `27` | `5` 件 (`20.0%`) | `high=24`, `review=1`, `abstain=0` (`23→24`) |
+| 複合漢字バッチ (`--offset 1500 --limit 25`) | `25` | `0.8673` | `0.1545` | `28` | `12` 件 (`48.0%`) | `high=24`, `review=1`, `abstain=0` (`20→24`) |
+| 後半バッチ (`--offset 2200 --limit 20`) | `20` | `0.8709` | `0.1376` | `25.5` | `3` 件 (`15.0%`) | `high=19`, `review=1`, `abstain=0` (`13→19`) |
+| **合計（層別 100 字種）** | **`100`** | **`0.8488`** | **`0.1704`** | **`25`** | **`21` 件 (`21.0%`)** | **`high=95`, `review=5`, `abstain=0` (`78→95`, +17件・後退0件)** |
+| 崩し字画像 (`sample-kuzushiji.png`) | `1` | `0.9315` | `0.0576` | `19` | `0` 件 (`0.0%`) | `high=1` (`WholeGlyphEdit` / `u1b0f6+surgery`) |
+
+- **`export-kage --ttf`（Phase 6A 検証）**: `exported_count=95` 件（Phase 5 比 `+17` 件、依存部品 `dependency_count=9` 件、`unresolved_dependencies=[]`）、`gj-kage-mincho.ttf`（`compiled_glyphs=95`, `skipped_glyphs=0`, `279,120 bytes` / `273 KB`, `verified_by_ttf_parser=true`, `mean_mincho_v2_iou=0.8513`）を生成しました。
+- **静的ブラウザレビュー用パック (`export-showcase --phase "Phase 6A"`)**: 100 字種と推移的 `99:` 依存部品 `20` 件を `crates/moji-kage-editor/public/gj-showcase.json`（`679,482 bytes` / `664 KB`）および `crates/moji-kage-editor/public/report.html` へ更新しています。
+
 ## Pure Rust Web 版 KAGE エディター (`moji-kage-editor`)
 
 [Leptos](https://leptos.dev/) (`0.8.23` / CSR) で構築し、`trunk build --release --public-url ./ --dist ../../site/public/kage-editor` で Pure Rust WASM バンドルを生成します。
@@ -168,11 +195,11 @@ for spec in "0 30" "800 25" "1500 25" "2200 20"; do
   ./target/release/moji-kage-ai derive --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --offset "$1" --limit "$2" --resume --jobs 2 --out ~/.cache/moji-work/gj-drafts-100.jsonl
 done
 ./target/release/moji-kage-ai export-kage --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --min-status high_confidence --out-dir ~/.cache/moji-work/gj-export-100 --ttf ~/.cache/moji-work/gj-export-100/gj-kage-mincho.ttf
-./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out crates/moji-kage-editor/public/gj-showcase.json --phase "Phase 5"
+./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out crates/moji-kage-editor/public/gj-showcase.json --phase "Phase 6A"
 # ブラウザから出力した gj-local-reviews.jsonl 等を閉ループで再学習・索引へ還流する場合:
 ./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --model stroke --out ~/.cache/moji-work/stroke-v2.bpk --epochs 6 --batch-size 16 --max-samples 614 --device flex
 ./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 55000
-./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-phase5.json --compare ~/.cache/moji-work/bench-mincho-v2-base.json
+./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-phase6a.json --compare ~/.cache/moji-work/bench-phase5.json
 
 # 4. Web エディターの WASM ビルドとサーバー起動
 (cd crates/moji-kage-editor && trunk build --release --public-url ./ --dist ../../site/public/kage-editor)

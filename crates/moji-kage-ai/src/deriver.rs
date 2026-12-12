@@ -6,7 +6,7 @@ use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::parse_kage_lossy;
 use serde::{Deserialize, Serialize};
 
-use crate::eval::evaluate_kage;
+use crate::eval::{evaluate_kage, TriageStatus};
 use crate::index::GlyphIndex;
 use crate::optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 use crate::strategies::{
@@ -151,7 +151,7 @@ impl<'a> HybridKageDeriver<'a> {
             if !deduped.iter().any(|existing| existing.kage == cand.kage) {
                 deduped.push(cand);
             }
-            if deduped.len() >= top_k.max(1) {
+            if deduped.len() >= top_k.max(4) {
                 break;
             }
         }
@@ -166,7 +166,7 @@ impl<'a> HybridKageDeriver<'a> {
                 quality: q,
             });
         } else {
-            for cand in deduped.iter_mut().take(2) {
+            for cand in deduped.iter_mut().take(3) {
                 let (parsed, _) = parse_kage_lossy(&cand.kage);
                 let (pol_g, pol_q) = polish_final_mincho_v2(target, &parsed, self.store, self.style);
                 let pol_kage = pol_g.to_kage_string();
@@ -191,6 +191,7 @@ impl<'a> HybridKageDeriver<'a> {
                     merged.push(cand);
                 }
             }
+            merged.truncate(top_k.max(1));
             deduped = merged;
         }
 
@@ -206,13 +207,20 @@ impl<'a> HybridKageDeriver<'a> {
 }
 
 fn effective_rank_score(c: &DerivedCandidate) -> f32 {
+    let hc = c.quality.status == TriageStatus::HighConfidence;
+    let mdl_scale = if hc { 1.0 } else { 0.45 };
     let mdl_bonus = match c.strategy {
-        DerivationStrategy::ComponentCompose if c.quality.component_count >= 2 => 0.018,
-        DerivationStrategy::ComponentCompose if c.quality.component_count == 1 => 0.013,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count >= 2 => 0.018,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count == 1 => 0.012,
-        DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.004,
+        DerivationStrategy::ComponentCompose if c.quality.component_count >= 2 => 0.011 * mdl_scale,
+        DerivationStrategy::ComponentCompose if c.quality.component_count == 1 => 0.008 * mdl_scale,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count >= 2 => 0.011 * mdl_scale,
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count == 1 => 0.007 * mdl_scale,
+        DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.003 * mdl_scale,
         _ => 0.0,
     };
-    c.quality.composite_score + mdl_bonus
+    let triage_bonus = match c.quality.status {
+        TriageStatus::HighConfidence => 0.016,
+        TriageStatus::NeedsReview => 0.0,
+        TriageStatus::Abstain => -0.025,
+    };
+    c.quality.composite_score + mdl_bonus + triage_bonus
 }
