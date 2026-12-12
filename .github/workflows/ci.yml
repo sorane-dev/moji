@@ -47,7 +47,7 @@ jobs:
 
       - name: Build and test the handwriting search assets
         run: |
-          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals"
+          bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
           node --test site/handwriting.test.mjs
 
       - name: Build Web KAGE Editor static bundle

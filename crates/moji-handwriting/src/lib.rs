@@ -4,7 +4,7 @@
 //! Stroke order and drawing direction have no effect on the representation.
 
 mod shape;
-#[cfg(feature = "handwriting-cli")]
+#[cfg(feature = "handwriting-fonts")]
 pub mod sources;
 #[cfg(all(feature = "handwriting-web", target_arch = "wasm32"))]
 mod web;

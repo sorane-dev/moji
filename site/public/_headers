@@ -34,3 +34,9 @@
 
 /handwriting/engine_bg.wasm
   Content-Type: application/wasm
+
+/handwriting/figures_engine_bg.wasm
+  Content-Type: application/wasm
+
+/handwriting/figures.worker.mjs
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'

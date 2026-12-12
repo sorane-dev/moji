@@ -1,0 +1,13 @@
+Unicode の漢字を対象とした検索索引
+
+GlyphWiki Project の字形データから、moji の Rust KAGE レンダラーで輪郭を生成し、検索用に細線化しています。
+GlyphWiki の出典 https://glyphwiki.org/
+ダンプに同梱の利用条件 LICENSE-GlyphWiki.txt
+利用したダンプの SHA-256 と収録範囲 coverage.json
+
+KanjiVG r20260714 の参照筆跡を同梱しています。Ulrich Apel とコントリビューターによる CC BY-SA 3.0 の資料です。
+出典と利用条件 ../NOTICE.txt
+
+漢字の符号位置は Unicode Character Database 18.0.0 に基づきます。
+出典 https://www.unicode.org/versions/Unicode18.0.0/
+利用条件 https://www.unicode.org/license.txt

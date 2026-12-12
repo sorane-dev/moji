@@ -3,12 +3,27 @@
   <p id="handwriting-hint" class="secondary">枠に1文字を書いて検索します。筆順は自由です。</p>
   <canvas width="320" height="320" aria-label="手書き入力欄" aria-describedby="handwriting-hint"></canvas>
   <div class="handwriting-actions">
+    <label>検索範囲
+      <select data-scope>
+        <option value="characters">文字から探す</option>
+        <option value="figures">全字形から探す（MJ・GJ）</option>
+        <option value="cjk">Unicodeの漢字から探す</option>
+      </select>
+    </label>
     <button type="button" data-search disabled>候補を探す</button>
     <button type="button" data-undo disabled>一画戻す</button>
     <button type="button" data-clear disabled>消去</button>
   </div>
   <p class="secondary handwriting-status" role="status"></p>
   <ul class="handwriting-results" aria-label="手書き検索の候補"></ul>
-  <small>参照筆跡 <a href="/handwriting/NOTICE.txt">KanjiVG（CC BY-SA 3.0）</a></small>
+  <details class="handwriting-variants" data-variants hidden>
+    <summary>異体字を見る</summary>
+    <p class="secondary" data-variant-status role="status"></p>
+    <div data-variant-groups></div>
+    <small>出典 <a href="/handwriting/variants/NOTICE.md">GJS 異体字クラスタ 完全版（CC BY-SA 2.1 JP）</a></small>
+  </details>
+  <small data-kanjivg-source>参照筆跡 <a href="/handwriting/NOTICE.txt">KanjiVG（CC BY-SA 3.0）</a></small>
+  <small data-figure-sources hidden>参照字形 <a href="/handwriting/fonts/IPA_Font_License_Agreement_v1.0.txt">IPAmj明朝（IPA フォントライセンス）</a>・<a href="/handwriting/fonts/OFL.txt">追加文字行政事務標準明朝（SIL OFL 1.1）</a></small>
+  <small data-cjk-sources hidden>参照字形 <a href="/handwriting/cjk/NOTICE.txt">GlyphWiki・KanjiVG</a>・<a href="/handwriting/cjk/coverage.json">収録範囲</a></small>
 </details>
 <script type="module" src="/handwriting/search.mjs"></script>

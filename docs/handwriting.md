@@ -22,12 +22,20 @@ printf '%s\n' '[[[90,45],[10,45]],[[50,95],[50,8]]]' |
 
 `/search` の「手書きで探す」を開き、枠に1文字を書いて「候補を探す」を押します。筆跡の照合はブラウザー内で行います。候補を選ぶと、指定中の検索版で文字詳細を開きます。台帳に記録がない Unicode 文字は、字形と符号位置を表示します。Web 版の参照筆跡は KanjiVG r20260714 の6,703件です。 [KanjiVG の出典と利用条件](https://kanjivg.tagaini.net/#licence)
 
+候補の下の「異体字を見る」から、GJS 完全版 `dict20261129d/full` に基づく関連字形を開けます。たとえば `吉` の候補から `𠮷`（U+20BB7）を選べます。対応表は「異体字を見る」を開いた時点で読み込み、同じクラスタにある候補は一組にまとめます。関連字形にも画面で選んだ検索版が引き継がれます。 [GJS 完全版の出典と利用条件](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
+
+検索範囲で「全字形から探す（MJ・GJ）」を選ぶと、IPAmj明朝と追加文字行政事務標準明朝に収録された68,581件を図形名で検索できます。候補には照合に用いた細線化字形と図形名が並びます。初回の検索で原本フォントを約35 MB 読み込み、ブラウザーの Web Worker 内で索引を作ります。保存できるブラウザーでは次回から端末内の索引を再利用します。圧縮を戻すと元の TTF と同じバイト列になり、フォントの利用条件も同梱します。 [IPAmj明朝](https://moji.or.jp/mojikiban/font/) · [追加文字行政事務標準明朝](https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font)
+
+「Unicodeの漢字から探す」は、Unicode 18.0 のデータにあるCJK統合漢字と互換漢字102,999字を対象とします。KanjiVG にある参照筆跡を優先し、残りは GlyphWiki の KAGE 定義を Rust で描画した輪郭から照合用の字形を作ります。部品の旧版が必要な字はダンプ内の版履歴から補います。候補には端末のフォントに依存しない細線化字形を表示します。索引はこの検索範囲で最初に検索するときに読み込みます。実際の収録件数、照合用の字形を生成できなかった符号位置とダンプのハッシュは画面の「収録範囲」から確認できます。 [GlyphWiki](https://glyphwiki.org/) · [Unicode 18.0](https://www.unicode.org/versions/Unicode18.0.0/)
+
 サイトの静的ファイルを生成してから、[検索プレビュー](search-preview.md#ブラウザで確認する)を起動します。サイトのビルドと同じ `wasm-bindgen-cli` 0.2.130 と Rust の `wasm32-unknown-unknown` ターゲットを使います。
 
 ```sh
 bash scripts/build_handwriting_site.sh target/handwriting-data
 node --test site/handwriting.test.mjs
 ```
+
+ビルドはソース台帳に記録したダンプを使います。最新版で生成する場合は `--allow-rolling-glyphwiki` を追加します。既に保存してあるダンプを使う場合は、原本ディレクトリの `glyphwiki/dump.tar.gz` に置きます。
 
 本番では検索 Worker が入力欄を、サイト Worker が Wasm と索引を配信します。検索 Worker の更新は [公開手順](search-preview.md#初回の公開版を用意する) に従います。
 
@@ -48,6 +56,7 @@ Rust からは `moji_handwriting::Index::read` で索引を読み込み、再利
 | gjs の保存済み KAGE 索引、ローカル総当たり | 54,472 | 2/58 | 8/58 | 13/58 |
 | KanjiVG | 6,703 | 9/58 | 26/58 | 36/58 |
 | KanjiVG + IPAmj明朝の cmap | 54,596 | 9/58 | 23/58 | 30/58 |
+| KanjiVG + GlyphWiki（Unicodeの漢字モード） | 103,271 | 9/58 | 20/58 | 25/58 |
 
 旧方式の比較には `gjs` の `src/app/search/handwriting-feature.ts` が出す特徴量と、`public/handwriting-index.ndjson` の215,971テンプレートを使用しました。ローカル検索と同じく L2 距離に画数差×0.04を加え、上位60テンプレートを符号位置でまとめて上位20件を評価しました。新方式では全58件の画の並びと各画の座標列をともに反転しても、距離を含む結果がすべて一致しました。旧方式で同じ反転をすると全58件で上位20件が変わり、正解が上位20件に入った例は0件でした。
 
