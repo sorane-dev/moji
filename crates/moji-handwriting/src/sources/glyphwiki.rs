@@ -1,12 +1,10 @@
 use std::collections::{BTreeSet, HashMap};
-use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io;
 use std::path::Path;
 
-use flate2::read::GzDecoder;
 use kurbo::{BezPath, PathEl};
 use moji_kage_engine::{RenderOptions, render_strokes};
-use moji_kage_format::{GlyphStore, expand_glyph};
+use moji_kage_format::{GlyphStore, dump::load_dump_history, expand_glyph};
 use tiny_skia::PathBuilder;
 
 use crate::shape::Mask;
@@ -51,7 +49,7 @@ pub fn add_glyphwiki_cjk(
         }
     }
     let history = match archive {
-        Some(path) if !missing_components.is_empty() => load_history(path, missing_components)?,
+        Some(path) => load_dump_history(path, missing_components)?,
         _ => HashMap::new(),
     };
     let fallback = HistoricalStore {
@@ -124,38 +122,6 @@ impl<S: GlyphStore> GlyphStore for HistoricalStore<'_, S> {
             .map(String::as_str)
             .or_else(|| self.current.get(name))
     }
-}
-
-fn load_history(path: &Path, needed: BTreeSet<String>) -> ImportResult<HashMap<String, String>> {
-    let decoder = GzDecoder::new(BufReader::with_capacity(256 * 1024, File::open(path)?));
-    let mut archive = tar::Archive::new(decoder);
-    let mut history = HashMap::new();
-    let mut escaped: HashMap<_, _> = needed
-        .into_iter()
-        .map(|id| (id.replace('@', "\\@"), id))
-        .collect();
-    for entry in archive.entries()? {
-        let entry = entry?;
-        if !entry.path()?.ends_with("dump_all_versions.txt") {
-            continue;
-        }
-        let mut reader = BufReader::with_capacity(256 * 1024, entry);
-        let mut line = String::new();
-        while reader.read_line(&mut line)? != 0 {
-            if let Some((name, rest)) = line.split_once('|')
-                && let Some((_, data)) = rest.split_once('|')
-                && let Some(id) = escaped.remove(name.trim())
-            {
-                history.insert(id, data.trim().into());
-                if escaped.is_empty() {
-                    break;
-                }
-            }
-            line.clear();
-        }
-        break;
-    }
-    Ok(history)
 }
 
 fn cjk_characters(unicode_data: &str) -> io::Result<Vec<char>> {

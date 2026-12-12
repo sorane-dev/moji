@@ -4751,13 +4751,12 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "csv",
- "flate2",
  "image",
  "moji-kage",
+ "moji-kage-format",
  "rayon",
  "serde",
  "serde_json",
- "tar",
  "thiserror 2.0.21",
  "tiny-skia",
  "ttf-parser",
@@ -4768,7 +4767,6 @@ dependencies = [
 name = "moji-handwriting"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "kurbo",
  "moji-kage-engine",
  "moji-kage-format",
@@ -4776,7 +4774,6 @@ dependencies = [
  "serde",
  "serde_json",
  "svgtypes",
- "tar",
  "tiny-skia",
  "ttf-parser",
  "wasm-bindgen",

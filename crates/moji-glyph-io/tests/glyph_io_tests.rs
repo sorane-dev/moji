@@ -67,10 +67,13 @@ fn glyphwiki_reader_parses_pipe_dump() {
                                   name                                  | related | data
 ------------------------------------------------------------------------+---------+-----
  u4e00                                                                  | u4e00   | 1:0:0:12:100:188:100
- jgj-000001                                                             | u20004  | 99:0:0:0:0:200:200:u4e00
+ jgj-000001                                                             | u20004  | 99:0:0:0:0:200:200:u4e00\n\
+ empty-glyph                                                            | u20004  |
 ";
     let ds = parse_glyphwiki_reader(dump.as_bytes()).unwrap();
-    assert_eq!(ds.names.len(), 2);
+    assert_eq!(ds.names, ["u4e00", "jgj-000001"]);
+    assert_eq!(ds.related_of("jgj-000001"), "u20004");
+    assert!(ds.lookup("empty-glyph").is_none());
     assert!(ds.resolves_non_empty("jgj-000001"));
     assert!(!ds.resolves_non_empty("jgj-999999"));
 }
