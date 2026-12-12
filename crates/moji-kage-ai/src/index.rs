@@ -84,7 +84,7 @@ pub fn compute_descriptor_64(feat: &GlyphFeatures) -> Vec<i8> {
 }
 
 pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
-    // Priority: 0 = highest (components/kana/canonical kanji), higher = lower priority
+    // Priority: 0 = highest (positional components & 4-hex radicals), 1 = kana/BMP kanji, 2.. = variants/Ext-A..F
     // Skip noisy user sandbox / bulk mirror prefixes by default
     const SKIP_PREFIXES: &[&str] = &[
         "lp_",
@@ -112,66 +112,84 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
         return None;
     }
 
-    if name.starts_with("jgj-") {
-        return Some((GlyphCategory::GjExisting, 2));
-    }
-    if name.starts_with("jmj-") {
-        return Some((GlyphCategory::MjExisting, 3));
-    }
-    if name.starts_with("u1b0") || name.starts_with("u1b1") {
-        return Some((GlyphCategory::Hentaigana, 1));
-    }
-    if name.starts_with("u304")
-        || name.starts_with("u305")
-        || name.starts_with("u306")
-        || name.starts_with("u307")
-        || name.starts_with("u308")
-        || name.starts_with("u309")
-        || name.starts_with("u30a")
-        || name.starts_with("u30b")
-        || name.starts_with("u30c")
-        || name.starts_with("u30d")
-        || name.starts_with("u30e")
-        || name.starts_with("u30f")
-    {
-        return Some((GlyphCategory::Kana, 1));
-    }
+    let base = name.split('-').next().unwrap_or(name);
 
-    // Positional/structural components: e.g. u6728-01 .. u6728-09, u2e80..u2fdf, cdp-*
-    if let Some((_base, suffix)) = name.rsplit_once('-') {
+    // Positional/structural components: e.g. u6728-01 .. u6728-10 (checked before codepoint ranges)
+    if let Some((_b, suffix)) = name.rsplit_once('-') {
         if matches!(
             suffix,
             "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10"
         ) {
             return Some((GlyphCategory::Component(format!("-{suffix}")), 0));
         }
-        if matches!(suffix, "j" | "jv" | "jr" | "g") && name.starts_with('u') {
-            return Some((GlyphCategory::WholeKanji, 1));
-        }
     }
 
-    if name.starts_with("u2e") || name.starts_with("u2f") && !name.starts_with("u2ff") {
+    // Real 4-hex radicals ONLY (u2e80..u2fdf, excluding u2ff* IDC and 5-hex Ext-F/Compat Supp)
+    if base.len() == 5
+        && (base.starts_with("u2e") || base.starts_with("u2f"))
+        && !base.starts_with("u2ff")
+    {
         return Some((GlyphCategory::Component("-rad".into()), 0));
     }
 
-    if name.starts_with("u4")
-        || name.starts_with("u5")
-        || name.starts_with("u6")
-        || name.starts_with("u7")
-        || name.starts_with("u8")
-        || name.starts_with("u9")
-        || name.starts_with("u34")
-        || name.starts_with("u35")
-        || name.starts_with("u36")
-        || name.starts_with("u37")
-        || name.starts_with("u38")
-        || name.starts_with("u39")
-        || name.starts_with("u20")
-        || name.starts_with("u21")
-        || name.starts_with("u22")
-        || name.starts_with("u2ff")
+    if base.len() == 6 && (base.starts_with("u1b0") || base.starts_with("u1b1")) {
+        return Some((GlyphCategory::Hentaigana, 1));
+    }
+    if base.len() == 5
+        && (base.starts_with("u304")
+            || base.starts_with("u305")
+            || base.starts_with("u306")
+            || base.starts_with("u307")
+            || base.starts_with("u308")
+            || base.starts_with("u309")
+            || base.starts_with("u30a")
+            || base.starts_with("u30b")
+            || base.starts_with("u30c")
+            || base.starts_with("u30d")
+            || base.starts_with("u30e")
+            || base.starts_with("u30f"))
     {
+        return Some((GlyphCategory::Kana, 1));
+    }
+
+    let is_bmp_4_9 = base.len() == 5 && matches!(base.as_bytes().get(1), Some(b'4'..=b'9'));
+
+    // Bare BMP Kanji (u4e00..u9fff)
+    if !name.contains('-') && is_bmp_4_9 {
+        return Some((GlyphCategory::WholeKanji, 1));
+    }
+
+    // BMP -j / -jv variants
+    if let Some((_b, suffix)) = name.rsplit_once('-') {
+        if is_bmp_4_9 && matches!(suffix, "j" | "jv") {
+            return Some((GlyphCategory::WholeKanji, 2));
+        }
+    }
+
+    // Bare CJK Ext-A (u3400..u4dbf; kana u304..u30f already returned above)
+    if !name.contains('-') && base.len() == 5 && base.starts_with("u3") {
         return Some((GlyphCategory::WholeKanji, 2));
+    }
+
+    if name.starts_with("jgj-") {
+        return Some((GlyphCategory::GjExisting, 2));
+    }
+    if name.starts_with("jmj-") {
+        return Some((GlyphCategory::MjExisting, 3));
+    }
+
+    // Other BMP kanji variants (-jr, -g, -k, -s, -var-*, Ext-A variants) and 5-hex Ext-B..G
+    let is_ext_a_base =
+        base.len() == 5 && base.starts_with("u3") && matches!(base.as_bytes().get(2), Some(b'4'..=b'f'));
+    if is_bmp_4_9 || is_ext_a_base {
+        return Some((GlyphCategory::WholeKanji, 3));
+    }
+    if base.len() == 6
+        && ((base.starts_with("u2")
+            && matches!(base.as_bytes().get(2), Some(b'0'..=b'9' | b'a'..=b'f')))
+            || base.starts_with("u3"))
+    {
+        return Some((GlyphCategory::WholeKanji, 3));
     }
 
     if name.starts_with("koseki-") || name.starts_with("juki-") || name.starts_with("toki-") {
@@ -279,6 +297,94 @@ impl GlyphIndex {
                     0.0
                 };
                 (idx, sim + bonus)
+            })
+            .collect();
+
+        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        scored.truncate(top_k);
+        scored
+            .into_iter()
+            .map(|(idx, score)| {
+                let e = &self.entries[idx];
+                IndexSearchHit {
+                    index: idx,
+                    name: e.name.clone(),
+                    category: e.category.clone(),
+                    kage: e.kage.clone(),
+                    score,
+                }
+            })
+            .collect()
+    }
+
+    pub fn search_positional_components(
+        &self,
+        feat_64: &GlyphFeatures,
+        top_k: usize,
+    ) -> Vec<IndexSearchHit> {
+        let q64 = compute_descriptor_64(feat_64);
+        let q64_f: Vec<f32> = q64.iter().map(|&v| v as f32).collect();
+
+        let mut scored: Vec<(usize, f32)> = self
+            .entries
+            .par_iter()
+            .enumerate()
+            .filter(|(_, e)| matches!(&e.category, GlyphCategory::Component(tag) if tag != "-rad"))
+            .map(|(idx, e)| {
+                let mut dot = 0.0f32;
+                for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
+                    dot += a * (b as f32);
+                }
+                let cos64 = dot / (127.0 * 127.0);
+                (idx, cos64)
+            })
+            .collect();
+
+        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        scored.truncate(top_k);
+        scored
+            .into_iter()
+            .map(|(idx, score)| {
+                let e = &self.entries[idx];
+                IndexSearchHit {
+                    index: idx,
+                    name: e.name.clone(),
+                    category: e.category.clone(),
+                    kage: e.kage.clone(),
+                    score,
+                }
+            })
+            .collect()
+    }
+
+    pub fn search_full_components(
+        &self,
+        feat_64: &GlyphFeatures,
+        top_k: usize,
+    ) -> Vec<IndexSearchHit> {
+        let q64 = compute_descriptor_64(feat_64);
+        let q64_f: Vec<f32> = q64.iter().map(|&v| v as f32).collect();
+
+        let mut scored: Vec<(usize, f32)> = self
+            .entries
+            .par_iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                (matches!(e.category, GlyphCategory::WholeKanji) && e.stroke_count <= 18)
+                    || matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad")
+            })
+            .map(|(idx, e)| {
+                let mut dot = 0.0f32;
+                for (a, &b) in q64_f.iter().zip(e.descriptor_64.iter()) {
+                    dot += a * (b as f32);
+                }
+                let cos64 = dot / (127.0 * 127.0);
+                let bonus = if matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad") {
+                    0.03
+                } else {
+                    0.0
+                };
+                (idx, cos64 + bonus)
             })
             .collect();
 

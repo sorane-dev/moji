@@ -122,6 +122,12 @@ impl StrokeRasterCache {
         self.entry_masks[entry_idx] = rasterize_rendered_strokes(&rendered.strokes, self.size);
     }
 
+    pub fn clear_entry(&mut self, entry_idx: usize) {
+        if let Some(mask) = self.entry_masks.get_mut(entry_idx) {
+            mask.fill(0.0);
+        }
+    }
+
     pub fn composite(&self) -> Vec<f32> {
         let n = (self.size * self.size) as usize;
         let mut out = vec![0.0f32; n];

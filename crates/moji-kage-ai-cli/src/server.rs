@@ -503,17 +503,22 @@ async fn handle_save_draft(
     AxumPath(id): AxumPath<String>,
     Json(req): Json<SaveDraftRequest>,
 ) -> impl IntoResponse {
-    let quality = req.quality.unwrap_or(QualityReport {
-        iou: 0.0,
-        dice: 0.0,
-        chamfer_kage: 0.0,
-        max_missing_blob: 0,
-        max_extra_blob: 0,
-        cc_diff: 0,
-        stroke_count: parse_kage_lossy(&req.kage).0.stroke_count(),
-        component_count: parse_kage_lossy(&req.kage).0.component_count(),
-        composite_score: 0.0,
-        status: moji_kage_ai::TriageStatus::NeedsReview,
+    let quality = req.quality.unwrap_or_else(|| {
+        let (parsed, _) = parse_kage_lossy(&req.kage);
+        QualityReport {
+            iou: 0.0,
+            dice: 0.0,
+            chamfer_kage: 0.0,
+            max_missing_blob: 0,
+            max_extra_blob: 0,
+            cc_diff: 0,
+            stroke_count: parsed.stroke_count(),
+            component_count: parsed.component_count(),
+            tiny_stroke_count: moji_kage_ai::count_tiny_strokes(&parsed, 9.0),
+            structural_score: 1.0,
+            composite_score: 0.0,
+            status: moji_kage_ai::TriageStatus::NeedsReview,
+        }
     });
 
     let mut drafts = state.drafts.write().unwrap();
