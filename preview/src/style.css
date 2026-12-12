@@ -81,3 +81,9 @@ td small { display: block; overflow-wrap: anywhere; }
   .result { align-items: flex-start; }
   td, th { padding: .4rem .3rem; }
 }
+.editorial-form { grid-template-columns: minmax(0, 1fr); max-width: 42rem; align-items: start; }
+.editorial-form div { grid-column: auto; }
+.editorial-form > button { justify-self: start; }
+.editorial-form textarea { width: 100%; font: inherit; padding: .55rem; border: 1px solid #a4b1a8; border-radius: .3rem; }
+.editorial-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }

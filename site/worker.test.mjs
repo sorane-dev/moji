@@ -50,3 +50,12 @@ test("the search service receives only the intended paths with the original URL"
   assert.equal(fetch("/search").status, 404);
   assert.equal(worker.fetch(new Request("https://moji.sorane.dev/search-other"), { ...environment, SEARCH }).status, 404);
 });
+
+test("editorial requests are routed only in the local site configuration", async () => {
+  const url = "http://127.0.0.1:8874/editorial/propose";
+  const request = new Request(url, { method: "POST" });
+  const SEARCH = { fetch: forwarded => Response.json([forwarded.url, forwarded.method]) };
+  assert.equal(worker.fetch(request, { ...environment, SEARCH }).status, 404);
+  const response = worker.fetch(request, { ...environment, SEARCH, EDITORIAL_PREVIEW: "1" });
+  assert.deepEqual(await response.json(), [url, "POST"]);
+});
