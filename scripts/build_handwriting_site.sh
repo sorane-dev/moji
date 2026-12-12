@@ -17,13 +17,10 @@ python3 scripts/fetch_sources.py --out "$originals" \
   kanjivg gjs-variant-full ipamj-reference-font gj-reference-font unicode-ucd
 archive="$originals/glyphwiki/dump.tar.gz"
 if [[ ! -f "$archive" ]]; then
-  if ! python3 scripts/fetch_sources.py --out "$originals" glyphwiki; then
-    if [[ "$rolling" != "--allow-rolling-glyphwiki" ]]; then
-      exit 1
-    fi
-    curl --fail --location --retry 3 --max-time 180 \
-      https://glyphwiki.org/dump.tar.gz -o "$archive.tmp"
-    mv "$archive.tmp" "$archive"
+  if [[ "$rolling" == "--allow-rolling-glyphwiki" ]]; then
+    python3 scripts/fetch_sources.py --out "$originals" --allow-rolling glyphwiki
+  else
+    python3 scripts/fetch_sources.py --out "$originals" glyphwiki
   fi
 fi
 gzip -dc "$originals/kanjivg/kanjivg-20260714.xml.gz" > "$tmp/kanjivg.xml"

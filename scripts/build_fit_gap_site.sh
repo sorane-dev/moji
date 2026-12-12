@@ -89,17 +89,15 @@ elif [[ -f "$DUMP_TAR" ]]; then
   DUMP_NOTE="glyphwiki-sha256:$TAR_SHA"
 else
   echo "==> Fetching GlyphWiki dump into $GW_DIR"
-  if python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" glyphwiki; then
-    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
-    TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
-    DUMP_NOTE="glyphwiki-pinned:$TAR_SHA"
-  elif [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
-    echo "==> Pinned GlyphWiki hash moved; downloading current rolling snapshot (--allow-rolling-glyphwiki)"
-    curl --fail --location --retry 3 --max-time 180 -o "$DUMP_TAR.tmp" "https://glyphwiki.org/dump.tar.gz"
-    mv "$DUMP_TAR.tmp" "$DUMP_TAR"
+  if [[ "$ALLOW_ROLLING_GLYPHWIKI" == "true" ]]; then
+    python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" --allow-rolling glyphwiki
     tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
     TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
     DUMP_NOTE="glyphwiki-rolling:$TAR_SHA"
+  elif python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" glyphwiki; then
+    tar --no-same-owner -xzf "$DUMP_TAR" -C "$GW_DIR" dump_newest_only.txt dump_all_versions.txt
+    TAR_SHA="$(sha256sum "$DUMP_TAR" | cut -c1-12)"
+    DUMP_NOTE="glyphwiki-pinned:$TAR_SHA"
   else
     echo "Failed to acquire pinned GlyphWiki dump and --allow-rolling-glyphwiki is not set." >&2
     exit 1
