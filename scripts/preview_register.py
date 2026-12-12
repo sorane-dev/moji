@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and manage the local, versioned search preview."""
+"""Build a versioned search register from the pinned source catalog."""
 
 import argparse
 from contextlib import closing
@@ -54,11 +54,10 @@ def make_searchable(db, path, binary, version):
         db.execute("BEGIN IMMEDIATE")
         if not db.execute("SELECT 1 FROM search_versions WHERE publication_key = ?", (version,)).fetchone():
             db.executemany("INSERT INTO search_cluster_members VALUES (?, ?, ?)", members)
-            db.execute("INSERT INTO search_versions VALUES (?, ?)", (version, LABELS[version]))
+            db.execute("INSERT INTO search_versions VALUES (?, ?)", (version, LABELS.get(version, f"{version} 版")))
 
 
-def build(path, originals, gjs, binary):
-    legacy = subprocess.check_output(["git", "-C", gjs, "show", f"{LEGACY_REVISION}:{LEGACY_PATH}"])
+def build(path, originals, binary, version, legacy=None):
     with TemporaryDirectory(dir=path.parent) as staging:
         candidate = Path(staging) / "register.sqlite"
         candidate.touch()
@@ -74,25 +73,28 @@ def build(path, originals, gjs, binary):
                     ("gj-pua-20260818", "private-use", "", "acgjm", "2026-08-18", 1),
                 ])
                 snapshots, legacy_ids, _ = import_examples(db, originals, legacy, full_preview=True)
-                proposal = db.execute("INSERT INTO proposals (proposer_key) VALUES ('local-preview')").lastrowid
-                approval = review(db, proposal, 1, legacy_ids["常用漢字表"], "include", "旧注釈の表示を検証用に再現")
-                publish(db, BEFORE, snapshots, (approval,))
+                approvals = ()
+                if legacy_ids:
+                    proposal = db.execute("INSERT INTO proposals (proposer_key) VALUES ('local-preview')").lastrowid
+                    approval = review(db, proposal, 1, legacy_ids["常用漢字表"], "include", "旧注釈の表示を検証用に再現")
+                    approvals = (approval,)
+                publish(db, version, snapshots, approvals)
                 for kind, expected in [("listed_glyph", 9420), ("provisional_encoding", 9420)]:
                     count = db.execute("""
                         SELECT count(*) FROM published_relations WHERE publication_key = ? AND kind = ?
-                    """, (BEFORE, kind)).fetchone()[0]
+                    """, (version, kind)).fetchone()[0]
                     if count != expected:
                         raise ValueError(f"{kind}: expected {expected} records, got {count}")
                 count = db.execute("""
                     SELECT count(*) FROM variant_cluster_edges WHERE publication_key = ? AND claim_id IN (
                         SELECT claim.id FROM source_claims AS claim WHERE claim.source_predicate = 'kJapaneseNewVariant'
                     )
-                """, (BEFORE,)).fetchone()[0]
+                """, (version,)).fetchone()[0]
                 if count != 364:
                     raise ValueError(f"Expected 364 Unihan Japanese new forms, got {count}")
-            make_searchable(db, candidate, binary, BEFORE)
+            make_searchable(db, candidate, binary, version)
             with db:
-                db.execute(ACTIVATE, (BEFORE,))
+                db.execute(ACTIVATE, (version,))
         os.link(candidate, path)
 
 
@@ -139,21 +141,30 @@ def audit(db):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "approve", "activate", "audit", "export"):
+    for name in ("build", "build-public", "approve", "activate", "audit", "export"):
         command = commands.add_parser(name)
         command.add_argument("database", type=Path)
-        if name in ("build", "approve"):
+        if name in ("build", "build-public", "approve"):
             command.add_argument("--cluster-preview", type=Path, default=ROOT / "target/debug/cluster-preview")
-        if name == "build":
+        if name in ("build", "build-public"):
             command.add_argument("--originals", type=Path, required=True)
+        if name == "build":
             command.add_argument("--gjs", type=Path, default=ROOT.parent / "gjs")
+        if name == "build-public":
+            command.add_argument("--version", required=True)
         if name == "activate":
-            command.add_argument("version", choices=LABELS)
+            command.add_argument("version")
         if name == "export":
             command.add_argument("output", type=Path)
     args = parser.parse_args()
     if args.command == "build":
-        build(args.database, args.originals, args.gjs, args.cluster_preview)
+        legacy = subprocess.check_output(["git", "-C", args.gjs, "show", f"{LEGACY_REVISION}:{LEGACY_PATH}"])
+        build(args.database, args.originals, args.cluster_preview, BEFORE, legacy)
+        return
+    if args.command == "build-public":
+        if not args.version or args.version in LABELS:
+            parser.error("build-public requires a distinct publication version")
+        build(args.database, args.originals, args.cluster_preview, args.version)
         return
     with connect(args.database) as db:
         if args.command == "approve":

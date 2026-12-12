@@ -1,0 +1,14 @@
+{
+  "name": "moji-search",
+  "main": "build/worker/shim.mjs",
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-09-28",
+  "build": { "command": "worker-build --release" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "moji-public-search",
+    "database_id": "4e21e661-748f-4792-aee2-6812eb7c0879",
+    "migrations_dir": "../db/migrations"
+  }]
+}

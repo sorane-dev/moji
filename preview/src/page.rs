@@ -71,7 +71,7 @@ fn source(value: &str) -> &str {
         "joyo" => "常用漢字表",
         "unicode-unihan" => "Unihan",
         "unicode-ivd" => "Unicode IVD",
-        "mj-shrink" => "MJ 縮退マップ",
+        "mj-shrink" => "IPA の MJ 縮退マップ",
         "gj-repertoire" => "行政事務標準文字の図形一覧",
         "gj-reference-font" => "参照フォントの同梱表",
         "gjs-v2n" => "gjs の旧注釈",
@@ -162,10 +162,11 @@ fn relation_row(out: &mut String, relation: &Relation, version: Option<&str>) {
         .unwrap_or_else(|| relation.locator.clone());
     let _ = write!(
         out,
-        "</td><td>{citation} <span class=\"version\">{}</span><small title=\"{}\">{}</small></td></tr>",
+        "</td><td>{citation} <span class=\"version\">{}</span><small title=\"{}\">{}</small><small>{}</small></td></tr>",
         escape(&relation.source_version),
         escape(&relation.locator),
-        escape(&location)
+        escape(&location),
+        escape(&relation.terms)
     );
 }
 

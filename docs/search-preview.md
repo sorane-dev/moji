@@ -2,7 +2,26 @@
 
 文字・Unicode 符号列・MJ/GJ 図形名をブラウザで検索します。読み取り専用の Rust Worker とローカル D1 を使います。対象は Unicode 18.0 の日本語新字体364件、公式一覧と暫定符号表の GJ 9,420件、MJ・IVS の代表例です。クラスタは Rust で生成し、原本の版・ハッシュと承認済みの判断を版に固定します。GJ は図形名から公式資料のページへたどれます。符号付き文字の見本は閲覧側のフォントで表示します。
 
-既存のサイト Worker は `SEARCH` を設定した環境で、`/search`、`/api/v1/search`、`/char/` 配下を Service Binding 経由で Rust Worker に渡します。`/char/GJ000001` や `/char/U%2B36A2%20U%2BE0100` は字形・符号列の詳細 URL です。現在版の詳細には正規 URL を付け、検索結果・明示的に版を指定した詳細・比較画面・ローカルのページには `noindex` を返します。本番で検索を開く際は、公開用の D1 を用意して `SEARCH` を接続し、掲載対象の詳細 URL のサイトマップを追加します。 [Cloudflare の Service Bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)
+既存のサイト Worker は `SEARCH` を設定した環境で、`/search`、`/api/v1/search`、`/char/` 配下と `/sitemap.xml` を Service Binding 経由で Rust Worker に渡します。`/char/GJ000001` や `/char/U%2B36A2%20U%2BE0100` は字形・符号列の詳細 URL です。現在版の詳細には正規 URL を付け、検索結果・明示的に版を指定した詳細・比較画面・ローカルのページには `noindex` を返します。サイトマップには現在の公開版の文字と MJ・GJ 図形を掲載します。 [Cloudflare の Service Bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)
+
+## 初回の公開版を用意する
+
+`build-public` は出典台帳に SHA-256 を固定した公開原本だけを読み込みます。2026-12-12 版は Unihan・IVD・常用漢字表・MJ 縮退マップ・GJ 図形一覧・GJ 暫定符号表から19,215件の関係を収録します。旧 v2n の行と検証用の承認はローカルプレビューで使います。以下は初回の空の公開用 D1 に対応する手順です。
+
+```sh
+moji_release=$(mktemp -d)
+cargo build --locked -p moji-clusters --features sqlite --bin cluster-preview
+python3 -B scripts/preview_register.py build-public "$moji_release/register.sqlite" \
+  --originals "$originals" --version 2026-12-12
+python3 -B scripts/preview_register.py export "$moji_release/register.sqlite" "$moji_release/seed.sql"
+(
+  cd preview
+  wrangler d1 migrations apply DB --remote -c wrangler.production.jsonc
+  wrangler d1 execute DB --remote -c wrangler.production.jsonc --file "$moji_release/seed.sql"
+)
+```
+
+デプロイワークフローは、公開用 D1 を参照する検索 Worker を先にデプロイし、続いて同じアカウントのサイト Worker を更新します。公開データの取込と版の切替は Worker コードのデプロイと別に実施します。検索 API とサイトマップの照合には、`python3 -B scripts/check_search_preview.py "$moji_release/register.sqlite" --url https://moji.sorane.dev --sitemap` を使います。 [D1 の SQL インポート](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
 
 ## 原本から二つの版を作る
 

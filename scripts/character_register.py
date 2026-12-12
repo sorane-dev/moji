@@ -105,11 +105,15 @@ def import_examples(db, originals, legacy, *, full_preview=False):
     joyo_claim = claim(db, joyo_id, "page:13:壱", joyo_row, "parenthesized-form", "本表の括弧内の字体",
                        "japanese_new_form", old_form, new_form, literals=("壹", "壱"))
 
-    legacy_id = remember(db, "source_snapshots", {
-        "source_key": "gjs-v2n", "version": LEGACY_REVISION, "artifact": LEGACY_PATH,
-        "sha256": sha256(legacy).hexdigest(),
-    }, {"uri": None, "terms": "Local-only fixture simulating prior acceptance", "permits_public_index": 1})
-    legacy_ids = import_legacy_row(db, legacy_id, legacy.decode().splitlines()[503])
+    snapshots = [variants_id, joyo_id]
+    legacy_ids = {}
+    if legacy is not None:
+        legacy_id = remember(db, "source_snapshots", {
+            "source_key": "gjs-v2n", "version": LEGACY_REVISION, "artifact": LEGACY_PATH,
+            "sha256": sha256(legacy).hexdigest(),
+        }, {"uri": None, "terms": "Local-only fixture simulating prior acceptance", "permits_public_index": 1})
+        snapshots.append(legacy_id)
+        legacy_ids = import_legacy_row(db, legacy_id, legacy.decode().splitlines()[503])
 
     ivd_id, ivd = artifact("unicode-ivd", "IVD_Sequences.txt")
     mj_id, shrink = artifact("mj-shrink", "MJSU.1.2.0.json")
@@ -153,7 +157,7 @@ def import_examples(db, originals, legacy, *, full_preview=False):
               "provisional_encoding", glyph, ("gj-pua-20260818", "U+100000"))
 
     joyo_record = db.execute("SELECT record_id FROM source_claims WHERE id = ?", (joyo_claim,)).fetchone()[0]
-    return (variants_id, joyo_id, legacy_id, ivd_id, mj_id, gj_id, font_id), legacy_ids, joyo_record
+    return (*snapshots, ivd_id, mj_id, gj_id, font_id), legacy_ids, joyo_record
 
 
 def import_legacy_row(db, snapshot, line):

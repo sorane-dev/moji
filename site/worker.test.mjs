@@ -42,7 +42,7 @@ test("the existing health endpoint still reports the deployed revision", async (
 
 test("the search service receives only the intended paths with the original URL", async () => {
   const SEARCH = { fetch: request => new Response(request.url) };
-  for (const path of ["/search?q=%E5%A3%B9", "/search/style.css", "/api/v1/search?q=GJ000001", "/char/GJ000001"]) {
+  for (const path of ["/search?q=%E5%A3%B9", "/search/style.css", "/api/v1/search?q=GJ000001", "/char/GJ000001", "/sitemap.xml"]) {
     const url = `https://moji.sorane.dev${path}`;
     const response = worker.fetch(new Request(url), { ...environment, SEARCH });
     assert.equal(await response.text(), url);
