@@ -199,16 +199,16 @@ fn curved_directional_half_w(
     (blend * mod_scale).max(0.35)
 }
 
-fn extended_head_thin_scale(head: EndpointCode) -> f64 {
+fn extended_head_scales(head: EndpointCode) -> (f64, f64) {
     if head.raw >= 1000 {
-        let tier = (head.raw / 1000).clamp(0, 9);
-        if tier >= 5 {
-            (0.52 - 0.045 * (tier - 5) as f64).clamp(0.32, 0.52)
-        } else {
-            1.0 - 0.06 * tier as f64
-        }
+        let tier = (head.raw / 1000).clamp(0, 9) as f64;
+        // Gentle, continuous attenuation for extended head tiers (e.g. 4032, 7032, 8032)
+        // so symbol/punctuation vertical stems slim modestly without crushing horizontal bars.
+        let scale_v = (1.0 - 0.022 * tier).clamp(0.80, 1.0);
+        let scale_h = (1.0 - 0.010 * tier).clamp(0.92, 1.0);
+        (scale_h, scale_v)
     } else {
-        1.0
+        (1.0, 1.0)
     }
 }
 
@@ -299,7 +299,7 @@ fn build_straight(
         return;
     }
     let dir = delta / len;
-    let head_thin = extended_head_thin_scale(head);
+    let (head_sh, head_sv) = extended_head_scales(head);
     let is_horiz = delta.y.abs() <= delta.x.abs() * 0.35 + 1.0;
     let is_vert = !is_horiz && delta.x.abs() <= delta.y.abs() * 0.35 + 1.0;
 
@@ -312,7 +312,7 @@ fn build_straight(
         };
         let d = unit_or_default(e - s, Vec2::new(1.0, 0.0));
         let n_up = Vec2::new(d.y, -d.x);
-        let hw = (params.horiz_half_w * a.scale_h * a.modifier_scale * head_thin).max(0.45);
+        let hw = (params.horiz_half_w * a.scale_h * head_sh * a.modifier_scale).max(0.45);
 
         let left_ext = match h_code.head_shape() {
             HeadShape::ConnectHoriz | HeadShape::ConnectVert => 0.0,
@@ -373,7 +373,7 @@ fn build_straight(
             (p2, p1, tail, head)
         };
         let d = unit_or_default(e - s, Vec2::new(0.0, 1.0));
-        let hw = (params.vert_half_w * a.scale_v * a.modifier_scale * head_thin).max(0.45);
+        let hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
         let samples = 10usize;
         let mut ribbon = Vec::with_capacity(samples);
@@ -482,9 +482,14 @@ fn build_straight(
     }
 
     // Diagonal straight stroke
-    let base_hw = (directional_half_w(dir, params, a.scale_h, a.scale_v, a.modifier_scale)
-        * head_thin)
-        .max(0.45);
+    let base_hw = directional_half_w(
+        dir,
+        params,
+        a.scale_h * head_sh,
+        a.scale_v * head_sv,
+        a.modifier_scale,
+    )
+    .max(0.45);
     let is_right_sweep = matches!(head.head_shape(), HeadShape::ThinStart)
         && tail.tail_shape() == TailShape::Open
         && p2.x > p1.x + 15.0
@@ -706,13 +711,13 @@ fn build_curved_centerline(
     let is_short_dot = len <= 72.0;
 
     let split_opt = cl.straight_split();
-    let head_thin = extended_head_thin_scale(head);
+    let (head_sh, head_sv) = extended_head_scales(head);
     let cubic_scale = if matches!(cl, Centerline::Cubic(_)) {
         0.92
     } else {
         1.0
     };
-    let vert_hw = (params.vert_half_w * a.scale_v * a.modifier_scale * head_thin).max(0.45);
+    let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
     let mut samples = Vec::with_capacity(n + 3);
     for i in 0..n {
@@ -723,23 +728,27 @@ fn build_curved_centerline(
                 (vert_hw, 0.0)
             } else {
                 let tt = ((u - split) / (1.0 - split)).clamp(0.0, 1.0);
-                let c_w = (curved_directional_half_w(
+                let c_w = curved_directional_half_w(
                     tan,
                     params,
-                    a.scale_h,
-                    a.scale_v,
+                    a.scale_h * head_sh,
+                    a.scale_v * head_sv,
                     a.modifier_scale,
-                ) * head_thin)
-                    .min(vert_hw)
-                    .max(0.45);
+                )
+                .min(vert_hw)
+                .max(0.45);
                 let blend = (tt / 0.25).clamp(0.0, 1.0);
                 (vert_hw + (c_w - vert_hw) * blend, tt)
             }
         } else {
             (
-                (curved_directional_half_w(tan, params, a.scale_h, a.scale_v, a.modifier_scale)
-                    * head_thin
-                    * cubic_scale)
+                (curved_directional_half_w(
+                    tan,
+                    params,
+                    a.scale_h * head_sh,
+                    a.scale_v * head_sv,
+                    a.modifier_scale,
+                ) * cubic_scale)
                     .max(0.45),
                 u,
             )
@@ -903,14 +912,26 @@ fn build_bend(
     let mut samples = Vec::with_capacity(28);
 
     // First leg: p1 -> c_in
-    let head_thin = extended_head_thin_scale(head);
+    let (head_sh, head_sv) = extended_head_scales(head);
     let n1 = ((l1 - r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
-    let v_hw = (params.vert_half_w * a.scale_v * a.modifier_scale * head_thin).max(0.45);
-    let hw1 = (directional_half_w(d1, params, a.scale_h, a.scale_v, a.modifier_scale) * head_thin)
-        .max(0.45);
-    let hw2 = (directional_half_w(d2, params, a.scale_h, a.scale_v, a.modifier_scale) * head_thin)
-        .max(v_hw * params.bend_horiz_ratio)
-        .max(0.45);
+    let v_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
+    let hw1 = directional_half_w(
+        d1,
+        params,
+        a.scale_h * head_sh,
+        a.scale_v * head_sv,
+        a.modifier_scale,
+    )
+    .max(0.45);
+    let hw2 = directional_half_w(
+        d2,
+        params,
+        a.scale_h * head_sh,
+        a.scale_v * head_sv,
+        a.modifier_scale,
+    )
+    .max(v_hw * params.bend_horiz_ratio)
+    .max(0.45);
 
     for i in 0..n1 {
         let u = i as f64 / n1 as f64;
