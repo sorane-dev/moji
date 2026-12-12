@@ -85,28 +85,18 @@ jobs:
         run: |
           bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals"
           node --test site/handwriting.test.mjs
-      - name: Check the search deployment credential
-        id: search-deploy
-        env:
-          SEARCH_API_TOKEN: ${{ secrets.CLOUDFLARE_SEARCH_API_TOKEN }}
-        run: |
-          if [[ -n "$SEARCH_API_TOKEN" ]]; then
-            echo 'enabled=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'Using the search Worker already deployed to Cloudflare.'
-          fi
       - name: Install worker-build
-        if: steps.search-deploy.outputs.enabled == 'true'
         run: cargo install --locked worker-build --version 0.9.0
       - name: Deploy the search Worker
-        id: deploy-search
-        if: steps.search-deploy.outputs.enabled == 'true'
         working-directory: preview
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SEARCH_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: 'false'
-        run: npx --yes wrangler@4.136.2 deploy --config wrangler.production.jsonc --tag "$GITHUB_SHA"
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the production account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
+          npx --yes wrangler@4.136.2 deploy --config wrangler.production.jsonc --tag "$GITHUB_SHA"
       - name: Deploy the Worker
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -117,8 +107,6 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
           npx --yes wrangler@4.136.2 deploy --config site/wrangler.jsonc --tag "$GITHUB_SHA" --message "sorane-dev/moji@$GITHUB_SHA"
       - name: Verify the deployed revision and public routes
-        env:
-          SEARCH_WORKER_DEPLOYMENT: ${{ steps.deploy-search.outcome }}
         run: |
           set -o pipefail
           site=https://moji.sorane.dev
@@ -126,11 +114,6 @@ jobs:
             if ! curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F -- "$2" >/dev/null; then
               printf 'Expected content missing from %s\n' "$1" >&2
               return 1
-            fi
-          }
-          verify_handwriting_entry() {
-            if [[ "$SEARCH_WORKER_DEPLOYMENT" == 'success' ]]; then
-              verify_page /search '手書きで探す'
             fi
           }
           verify_legacy_redirect() {
@@ -149,7 +132,7 @@ jobs:
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 60000' &&
               verify_page /search '<h1>文字を探す</h1>' &&
-              verify_handwriting_entry &&
+              verify_page /search '手書きで探す' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
