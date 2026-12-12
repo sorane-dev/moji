@@ -4,6 +4,7 @@ use base64::{
     engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD},
     Engine as _,
 };
+use moji_kage_engine::FontStyle;
 use serde::{Deserialize, Serialize};
 
 pub const FITGAP_HANDOFF_STORAGE_KEY: &str = "moji_fitgap_handoff_v1";
@@ -21,6 +22,8 @@ pub struct ImportMetrics {
 pub struct UrlImportPayload {
     pub v: Option<u8>,
     pub id: String,
+    #[serde(default)]
+    pub style: Option<String>,
     pub ref_name: Option<String>,
     pub cp: Option<String>,
     pub font_source: Option<String>,
@@ -30,6 +33,14 @@ pub struct UrlImportPayload {
     pub deps: HashMap<String, String>,
     pub metrics: Option<ImportMetrics>,
     pub return_url: Option<String>,
+}
+
+pub fn parse_font_style(raw: &str) -> Option<FontStyle> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "gothic" | "gothic-v1" => Some(FontStyle::Gothic),
+        "mincho" | "mincho-v4" => Some(FontStyle::Mincho),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -103,6 +114,7 @@ pub fn parse_kage_query(
     }
     let mut kage: Option<String> = None;
     let mut id: Option<String> = None;
+    let mut style: Option<String> = None;
     let mut ref_name: Option<String> = None;
     let mut cp: Option<String> = None;
     let mut font_source: Option<String> = None;
@@ -118,6 +130,7 @@ pub fn parse_kage_query(
             match k {
                 "kage" => kage = Some(val),
                 "id" => id = Some(val),
+                "style" => style = Some(val),
                 "ref" | "ref_name" => ref_name = Some(val),
                 "cp" => cp = Some(val),
                 "source" | "font_source" => font_source = Some(val),
@@ -140,6 +153,7 @@ pub fn parse_kage_query(
     Some(UrlImportPayload {
         v: Some(1),
         id,
+        style,
         ref_name,
         cp,
         font_source,
@@ -213,6 +227,21 @@ pub fn read_url_import_from_window() -> Option<UrlImportPayload> {
     None
 }
 
+pub fn read_initial_style_from_window() -> Option<FontStyle> {
+    let win = web_sys::window()?;
+    let search = win.location().search().ok()?;
+    let q = search.trim().strip_prefix('?').unwrap_or(search.trim());
+    for pair in q.split('&') {
+        if let Some(("style", v)) = pair.split_once('=') {
+            let val = decode_uri_component_js(v);
+            if let Some(st) = parse_font_style(&val) {
+                return Some(st);
+            }
+        }
+    }
+    None
+}
+
 pub fn load_matching_local_ref_png(id: &str) -> Option<String> {
     let win = web_sys::window()?;
     let Ok(Some(storage)) = win.local_storage() else {
@@ -244,6 +273,7 @@ mod tests {
         let payload = UrlImportPayload {
             v: Some(1),
             id: "jmj-015039".into(),
+            style: Some("mincho".into()),
             ref_name: Some("mj015039".into()),
             cp: Some("U+6C38".into()),
             font_source: Some("IPAmj".into()),
@@ -266,6 +296,43 @@ mod tests {
         assert_eq!(decoded, payload);
         assert!(decode_import_hash("#other=123").is_none());
         assert!(decode_import_hash("#import=!!!").is_none());
+    }
+
+    #[test]
+    fn parse_font_style_and_gothic_handoff_roundtrip() {
+        assert_eq!(parse_font_style("gothic"), Some(FontStyle::Gothic));
+        assert_eq!(parse_font_style("GOTHIC-V1"), Some(FontStyle::Gothic));
+        assert_eq!(parse_font_style("mincho"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v4"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("unknown"), None);
+
+        let gothic_payload = UrlImportPayload {
+            v: Some(1),
+            id: "u9b31-j".into(),
+            style: Some("gothic".into()),
+            ref_name: Some("cid12345".into()),
+            cp: Some("U+9B31".into()),
+            font_source: Some("NotoSansCJKjp".into()),
+            gid: Some(12345),
+            kage: "1:0:0:20:20:180:20".into(),
+            deps: HashMap::new(),
+            metrics: None,
+            return_url: Some("/fit-gap/?style=gothic&q=%E9%AC%B1".into()),
+        };
+        let encoded = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&gothic_payload).unwrap());
+        let decoded = decode_import_hash(&format!("#import={encoded}")).unwrap();
+        assert_eq!(decoded.style.as_deref(), Some("gothic"));
+        assert_eq!(
+            decoded.style.as_deref().and_then(parse_font_style),
+            Some(FontStyle::Gothic)
+        );
+
+        let qp = parse_kage_query("?kage=1:0:0:20:20:180:20&id=u3042&style=gothic", |s| {
+            s.to_string()
+        })
+        .unwrap();
+        assert_eq!(qp.style.as_deref(), Some("gothic"));
+        assert_eq!(qp.id, "u3042");
     }
 
     #[test]

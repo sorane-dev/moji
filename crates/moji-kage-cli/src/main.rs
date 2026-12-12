@@ -186,6 +186,8 @@ enum Command {
     },
     /// Serve an interactive fit/gap viewer web UI over an audit directory or pre-built static directory
     Serve {
+        #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
+        style: CliStyle,
         #[arg(long)]
         audit_dir: Option<PathBuf>,
         #[arg(long)]
@@ -194,6 +196,8 @@ enum Command {
         ipamj: Option<PathBuf>,
         #[arg(long)]
         acgjm: Option<PathBuf>,
+        #[arg(long)]
+        ref_font: Option<PathBuf>,
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
@@ -211,20 +215,26 @@ enum Command {
     },
     /// Export a static Cloudflare-ready fit/gap viewer site and sprite sheets
     ExportSite {
+        #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
+        style: CliStyle,
         #[arg(long)]
         audit_dir: PathBuf,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
-        ipamj: PathBuf,
+        ipamj: Option<PathBuf>,
         #[arg(long)]
         acgjm: Option<PathBuf>,
+        #[arg(long)]
+        ref_font: Option<PathBuf>,
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long)]
         out: PathBuf,
+        #[arg(long)]
+        data_subdir: Option<String>,
         #[arg(long, default_value_t = 128)]
         tile_size: u32,
         #[arg(long, default_value_t = 32)]
@@ -1025,10 +1035,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Command::Serve {
+            style,
             audit_dir,
             dump,
             ipamj,
             acgjm,
+            ref_font,
             ai_catalog,
             params,
             static_dir,
@@ -1039,37 +1051,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(dir) = static_dir {
                 serve::run_serve_static(dir, host, port)?;
             } else {
-                let audit_dir = audit_dir.ok_or(
-                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
-                )?;
-                let dump = dump.ok_or(
-                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
-                )?;
-                let ipamj = ipamj.ok_or(
-                    "--audit-dir, --dump, and --ipamj are required unless --static-dir is specified",
-                )?;
-                let p = load_params(params.as_ref())?;
+                let audit_dir = audit_dir
+                    .ok_or("--audit-dir and --dump are required unless --static-dir is specified")?;
+                let dump = dump
+                    .ok_or("--audit-dir and --dump are required unless --static-dir is specified")?;
+                let render_opts = match style {
+                    CliStyle::Mincho => {
+                        if ipamj.is_none() {
+                            return Err("--ipamj is required for --style mincho unless --static-dir is specified".into());
+                        }
+                        let p = load_params(params.as_ref())?;
+                        serve::RenderStyleOptions::Mincho(RenderOptions {
+                            params: p,
+                            max_depth: 12,
+                            remove_overlaps: false,
+                        })
+                    }
+                    CliStyle::Gothic => {
+                        if ref_font.is_none() {
+                            return Err("--ref-font is required for --style gothic unless --static-dir is specified".into());
+                        }
+                        let p = load_gothic_params(params.as_ref())?;
+                        serve::RenderStyleOptions::Gothic(GothicRenderOptions {
+                            params: p,
+                            max_depth: 12,
+                            remove_overlaps: false,
+                        })
+                    }
+                };
                 serve::run_serve(serve::ServeArgs {
                     audit_dir,
                     dump,
                     ipamj,
                     acgjm,
+                    ref_font,
                     ai_catalog,
                     editor_dist,
-                    params: p,
+                    render_opts,
                     host,
                     port,
                 })?;
             }
         }
         Command::ExportSite {
+            style,
             audit_dir,
             dump,
             ipamj,
             acgjm,
+            ref_font,
             ai_catalog,
             params,
             out,
+            data_subdir,
             tile_size,
             pairs_per_sheet,
             detail_shard_size,
@@ -1082,15 +1116,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .and_then(|s| s.to_str())
                 .unwrap_or("default")
                 .to_string();
-            let p = load_params(params.as_ref())?;
+            let (render_opts, default_subdir) = match style {
+                CliStyle::Mincho => {
+                    if ipamj.is_none() {
+                        return Err("--ipamj is required for --style mincho".into());
+                    }
+                    let p = load_params(params.as_ref())?;
+                    (
+                        serve::RenderStyleOptions::Mincho(RenderOptions {
+                            params: p,
+                            max_depth: 12,
+                            remove_overlaps: false,
+                        }),
+                        "data",
+                    )
+                }
+                CliStyle::Gothic => {
+                    if ref_font.is_none() {
+                        return Err("--ref-font is required for --style gothic".into());
+                    }
+                    let p = load_gothic_params(params.as_ref())?;
+                    (
+                        serve::RenderStyleOptions::Gothic(GothicRenderOptions {
+                            params: p,
+                            max_depth: 12,
+                            remove_overlaps: false,
+                        }),
+                        "data-gothic",
+                    )
+                }
+            };
             export_site::run_export_site(export_site::ExportSiteArgs {
                 audit_dir,
                 dump,
                 ipamj,
                 acgjm,
+                ref_font,
                 ai_catalog,
-                params: p,
+                render_opts,
                 out_dir: out,
+                data_subdir: data_subdir.unwrap_or_else(|| default_subdir.to_string()),
                 tile_size,
                 pairs_per_sheet,
                 detail_shard_size,

@@ -51,6 +51,9 @@
   .kanji-char {
     font-family: "IPAmjMincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
   }
+  body.style-gothic .kanji-char {
+    font-family: "Noto Sans CJK JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  }
   button, input, select {
     font: inherit;
     color: inherit;
@@ -118,7 +121,32 @@
     letter-spacing: 0.02em;
   }
   .subtitle { color: var(--muted); font-size: 12px; }
-  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .style-switch {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface-alt);
+  }
+  .style-tab {
+    text-decoration: none;
+    color: var(--muted);
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .style-tab + .style-tab { border-left: 1px solid var(--border); }
+  .style-tab:hover { color: var(--ink); background: var(--surface); }
+  .style-tab.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .style-tab.disabled {
+    opacity: 0.42;
+    pointer-events: none;
+  }
 
   .container {
     max-width: 1440px;
@@ -348,8 +376,10 @@
   }
   .badge.ipamj { border-color: #cbd5e1; color: #1e40af; background: #eff6ff; }
   .badge.acgjm { border-color: #fed7aa; color: #9a3412; background: #fff7ed; }
+  .badge.noto { border-color: #99f6e4; color: #0f766e; background: #f0fdfa; }
   html.dark .badge.ipamj { border-color: #1e3a8a; color: #93c5fd; background: #172554; }
   html.dark .badge.acgjm { border-color: #7c2d12; color: #fdba74; background: #431407; }
+  html.dark .badge.noto { border-color: #115e59; color: #5eead4; background: #042f2e; }
   .badge.ivs { border-color: #bbf7d0; color: #166534; background: #f0fdf4; }
   html.dark .badge.ivs { border-color: #14532d; color: #86efac; background: #052e16; }
   .badge.ai-high { border-color: #a5b4fc; color: #3730a3; background: #eef2ff; }
@@ -639,6 +669,10 @@
       <span id="headerSubtitle" class="subtitle mono">読み込み中...</span>
     </div>
     <div class="header-actions">
+      <div id="styleSwitcher" class="style-switch" role="navigation" aria-label="書体切替">
+        <a id="styleLinkMincho" class="style-tab" href="./">文選明朝</a>
+        <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選ゴシック</a>
+      </div>
       <a id="studioNavLink" class="home-link" href="../kage-editor/" target="_blank" rel="noopener">KAGE Studio ↗</a>
       <button id="toggleDistBtn" type="button">分布グラフ</button>
       <button id="themeBtn" type="button">ダーク切替</button>
@@ -739,7 +773,7 @@
   <div id="emptyState" class="empty-state" style="display:none;">該当するグリフがありません。条件を変更してください。</div>
 
   <footer class="site-footer">
-    <div>
+    <div id="footerAttribution">
       <strong>出典・ライセンス:</strong>
       文選明朝 / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
       KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
@@ -853,6 +887,10 @@
 (() => {
   const urlParams = new URLSearchParams(location.search);
   const MODE = urlParams.get('backend') || window.__MOJI_MODE__ || 'static';
+  const STYLE = MODE === 'api'
+    ? (window.__MOJI_STYLE__ === 'gothic' ? 'gothic' : 'mincho')
+    : (urlParams.get('style') === 'gothic' ? 'gothic' : 'mincho');
+  const DATA_BASE = STYLE === 'gothic' ? './data-gothic' : './data';
 
   const CAUSE_COLORS = {
     frame_or_placement: '#f59e0b',
@@ -880,6 +918,18 @@
     { key: 'nonkanji_halfwidth', title: '非漢字 半角', sumKey: 'nonkanji_halfwidth' },
     { key: 'used_box_transform', title: '0:97-99 変換', sumKey: 'used_box_transform' },
     { key: 'data_defects', title: 'データ欠陥', sumKey: null },
+  ];
+  const COHORTS_GOTHIC = [
+    { key: 'all', title: '全件 (Noto Sans CJK JP)', sumKey: null },
+    { key: 'tier1_overall', title: 'Clean 全件', sumKey: 'tier1_overall' },
+    { key: 'tier1_fullwidth', title: '全角 (非ASCII)', sumKey: 'tier1_fullwidth_all' },
+    { key: 'tier1_kanji', title: '漢字 (全角)', sumKey: 'tier1_kanji' },
+    { key: 'tier1_kana', title: '仮名 (全角)', sumKey: 'tier1_kana' },
+    { key: 'tier1_high_density', title: '高画数 (13画+)', sumKey: 'tier1_high_density' },
+    { key: 'tier1_nonkanji', title: '非漢字・非仮名', sumKey: 'tier1_nonkanji' },
+    { key: 'used_99_stretch', title: '99: 伸縮部品', sumKey: null },
+    { key: 'used_box_transform', title: '0:97-99 変換', sumKey: null },
+    { key: 'data_defects', title: 'データ欠陥', sumKey: null, hideIfEmpty: true },
   ];
 
   const state = {
@@ -931,6 +981,7 @@
     const bi = meta.build_info || {};
     const total = Number(meta.total_rows || 0);
     const sig = [
+      meta.style || STYLE,
       total,
       bi.preset || '',
       bi.tile_size || '',
@@ -974,13 +1025,60 @@
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
+  function buildStyleSwitchHref(targetStyle) {
+    const sp = new URLSearchParams();
+    const cur = new URLSearchParams(location.search);
+    const backendOverride = cur.get('backend');
+    if (backendOverride) sp.set('backend', backendOverride);
+    const editorOverride = cur.get('editor_url');
+    if (editorOverride) sp.set('editor_url', editorOverride);
+    if (targetStyle === 'gothic') sp.set('style', 'gothic');
+    const qs = sp.toString();
+    return qs ? `${location.pathname}?${qs}` : location.pathname;
+  }
+
+  el('styleLinkMincho').href = buildStyleSwitchHref('mincho');
+  el('styleLinkGothic').href = buildStyleSwitchHref('gothic');
+  el('styleLinkMincho').classList.toggle('active', STYLE === 'mincho');
+  el('styleLinkGothic').classList.toggle('active', STYLE === 'gothic');
+  if (MODE === 'api') {
+    const otherLink = el(STYLE === 'gothic' ? 'styleLinkMincho' : 'styleLinkGothic');
+    otherLink.classList.add('disabled');
+    otherLink.removeAttribute('href');
+    el('styleSwitcher').title = 'ローカル API モードは起動時の --style に固定されています';
+  }
+
   el('modeBadge').textContent = MODE === 'api' ? 'ローカル API' : '静的アーカイブ';
-  el('studioNavLink').href = resolveStudioBaseUrl();
+  const studioBase = resolveStudioBaseUrl();
+  el('studioNavLink').href = STYLE === 'gothic'
+    ? `${studioBase}${studioBase.includes('?') ? '&' : '?'}style=gothic`
+    : studioBase;
   if (MODE === 'api' && (location.pathname === '/' || location.pathname === '/index.html')) {
     el('homeLink').style.display = 'none';
   }
-  el('stageGenLabel').textContent = MODE === 'api' ? '文選明朝 (GEN SVG)' : '文選明朝 (GEN 128px)';
-  el('stageRefLabel').textContent = MODE === 'api' ? '基準フォント (REF SVG)' : '基準フォント (REF 128px)';
+  if (STYLE === 'gothic') {
+    document.body.classList.add('style-gothic');
+    document.title = '文選ゴシック フィットギャップ監査ビューア';
+    document.querySelector('header h1').textContent = '文選ゴシック フィットギャップ監査ビューア';
+    el('searchInput').placeholder = '文字 / U+符号 / KAGE名 / gid（例: 鬱, 永, あ, u6f22-j, cid1234）';
+    el('sourceSelect').innerHTML = `
+      <option value="all">フォント: Noto Sans CJK JP (全件)</option>
+      <option value="jp_j">jp_j (-j 日本字形)</option>
+      <option value="jp_base">jp_base (基本符号)</option>
+      <option value="ivs">ivs (IVS異体字)</option>
+    `;
+    el('stageGenLabel').textContent = MODE === 'api' ? '文選ゴシック (GEN SVG)' : '文選ゴシック (GEN 128px)';
+    el('stageRefLabel').textContent = MODE === 'api' ? 'Noto Sans CJK JP (REF SVG)' : 'Noto Sans CJK JP (REF 128px)';
+    el('footerAttribution').innerHTML = `
+      <strong>出典・ライセンス:</strong>
+      文選ゴシック (gothic-v1) / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
+      KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
+      参照比較画像: Noto Sans CJK JP Regular Sans2.004 (Google / Adobe, SIL OFL 1.1 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません)
+    `;
+  } else {
+    el('stageGenLabel').textContent = MODE === 'api' ? '文選明朝 (GEN SVG)' : '文選明朝 (GEN 128px)';
+    el('stageRefLabel').textContent = MODE === 'api' ? '基準フォント (REF SVG)' : '基準フォント (REF 128px)';
+  }
 
   // Theme
   if (localStorage.getItem('moji-viewer-dark') === '1') {
@@ -1082,6 +1180,7 @@
     if (backendOverride) p.set('backend', backendOverride);
     const editorUrlOverride = curSearch.get('editor_url');
     if (editorUrlOverride) p.set('editor_url', editorUrlOverride);
+    if (STYLE === 'gothic') p.set('style', 'gothic');
     if (state.cohort !== 'all') p.set('cohort', state.cohort);
     if (state.source !== 'all') p.set('source', state.source);
     if (state.cause !== 'all') p.set('cause', state.cause);
@@ -1108,12 +1207,19 @@
     if (!meta) return;
     const strip = el('cohortStrip');
     strip.innerHTML = '';
-    for (const c of COHORTS) {
+    const activeCohorts = STYLE === 'gothic' ? COHORTS_GOTHIC : COHORTS;
+    for (const c of activeCohorts) {
       const h = meta.histograms[c.key];
       const sumStats = c.sumKey && meta.summary ? meta.summary[c.sumKey] : null;
       const count = sumStats ? sumStats.count : (h ? h.count : 0);
       if (c.hideIfEmpty && count === 0 && state.cohort !== c.key) continue;
-      const meanText = sumStats ? `IoU ${sumStats.mean_iou.toFixed(4)}` : (c.key === 'all' && meta.summary ? `IPAmj ${meta.summary.ipamj_total.mean_iou.toFixed(4)}` : '');
+      const meanText = sumStats
+        ? `IoU ${sumStats.mean_iou.toFixed(4)}`
+        : (c.key === 'all' && meta.summary
+            ? (meta.summary.tier1_overall
+                ? `Clean ${meta.summary.tier1_overall.mean_iou.toFixed(4)}`
+                : (meta.summary.ipamj_total ? `IPAmj ${meta.summary.ipamj_total.mean_iou.toFixed(4)}` : ''))
+            : '');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cohort-pill' + (state.cohort === c.key ? ' active' : '');
@@ -1301,8 +1407,31 @@
     return r.match_kind === 'ai_jgj_high' || r.match_kind === 'ai_jgj_review';
   }
 
+  function isKanaChar(baseCh) {
+    if (!baseCh) return false;
+    const cp = baseCh.codePointAt(0) || 0;
+    return (cp >= 0x3041 && cp <= 0x3096)
+      || (cp >= 0x309b && cp <= 0x309f)
+      || (cp >= 0x30a1 && cp <= 0x30fa)
+      || (cp >= 0x30fc && cp <= 0x30ff)
+      || (cp >= 0x31f0 && cp <= 0x31ff);
+  }
+
+  function isKanjiBlock(b) {
+    return b === 'CJK_URO' || b === 'CJK_ExtA' || b === 'CJK_Compat' || b === 'CJK_SIP_TIP';
+  }
+
+  function isFullwidthAdv(r) {
+    return r.source_id === 2 ? r.ref_advance_width >= 750 : r.ref_advance_width >= 1500;
+  }
+
+  function isTier1Clean(r) {
+    return r.missing_ref_count === 0 && r.stroke_count > 0 && !r.truncated_depth && !r.has_oob_coords;
+  }
+
   function matchesCohortStatic(r, cohort) {
     const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
+    const t1 = isTier1Clean(r);
     const isIpamjKanji = r.source_id === 0 && (r.match_kind === 'post_jmj' || r.match_kind === 'ivs_post_jmj');
     switch (cohort) {
       case '':
@@ -1315,6 +1444,12 @@
       case 'acgjm_ai_review': return r.source_id === 1 && r.match_kind === 'ai_jgj_review';
       case 'nonkanji_fullwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width >= 1500;
       case 'nonkanji_halfwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width < 1500;
+      case 'tier1_overall': return t1;
+      case 'tier1_fullwidth': return t1 && r.unicode_block !== 'ASCII' && isFullwidthAdv(r);
+      case 'tier1_kanji': return t1 && isKanjiBlock(r.unicode_block) && isFullwidthAdv(r);
+      case 'tier1_kana': return t1 && isKanaChar(r.base_ch) && isFullwidthAdv(r);
+      case 'tier1_high_density': return t1 && r.stroke_count >= 13 && isFullwidthAdv(r);
+      case 'tier1_nonkanji': return t1 && !isKanjiBlock(r.unicode_block) && !isKanaChar(r.base_ch);
       case 'used_99_stretch': return r.used_99_stretch && clean;
       case 'used_99_opt_stretch': return r.used_99_opt_stretch && clean;
       case 'used_box_transform': return r.used_box_transform && clean;
@@ -1354,6 +1489,10 @@
       if (sourceFilter === 'acgjm' && r.source_id !== 1) continue;
       if (sourceFilter === 'acgjm_gw' && (r.source_id !== 1 || isAiGj(r))) continue;
       if (sourceFilter === 'acgjm_ai' && (r.source_id !== 1 || !isAiGj(r))) continue;
+      if (sourceFilter === 'NotoSansCJKjp' && r.source_id !== 2) continue;
+      if (sourceFilter === 'jp_j' && (r.source_id !== 2 || r.match_kind !== 'jp_j')) continue;
+      if (sourceFilter === 'jp_base' && (r.source_id !== 2 || r.match_kind !== 'jp_base')) continue;
+      if (sourceFilter === 'ivs' && (r.source_id !== 2 || r.match_kind !== 'ivs')) continue;
       if (!matchesCohortStatic(r, cohortFilter)) continue;
       if (causeFilter !== 'all' && causeFilter && r.gap_cause !== causeFilter) continue;
       if (blockFilter !== 'all' && blockFilter && r.unicode_block !== blockFilter) continue;
@@ -1497,7 +1636,7 @@
       return staticStore.sheetInFlight.get(sheetIdx);
     }
     const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
-    const url = `./data/sheets/s${String(sheetIdx).padStart(4, '0')}.png${vq}`;
+    const url = `${DATA_BASE}/sheets/s${String(sheetIdx).padStart(4, '0')}.png${vq}`;
     const p = new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
@@ -1697,7 +1836,8 @@
       const glyphDisp = item.is_pua
         ? '<span class="pua-badge mono">PUA</span>'
         : `<span class="card-ch kanji-char">${escHtml(item.ch)}</span>`;
-      const srcCls = item.source === 'acgjm' ? 'acgjm' : 'ipamj';
+      const srcCls = item.source === 'NotoSansCJKjp' ? 'noto' : (item.source === 'acgjm' ? 'acgjm' : 'ipamj');
+      const srcLabel = item.source === 'NotoSansCJKjp' ? 'NotoJP' : item.source;
       const aiBadge = item.match_kind === 'ai_jgj_high'
         ? '<span class="badge ai-high">AI補完</span>'
         : (item.match_kind === 'ai_jgj_review' ? '<span class="badge ai-review">AI要確認</span>' : '');
@@ -1718,7 +1858,7 @@
             </div>
           </div>
           <div class="badges">
-            <span class="badge ${srcCls}">${escHtml(item.source)}</span>
+            <span class="badge ${srcCls}">${escHtml(srcLabel)}</span>
             ${aiBadge}${ivsBadge}${defectBadge}
           </div>
         </div>
@@ -2123,7 +2263,7 @@
       return staticStore.detailInFlight.get(shardIdx);
     }
     const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
-    const p = fetch(`./data/details/d${String(shardIdx).padStart(3, '0')}.json${vq}`)
+    const p = fetch(`${DATA_BASE}/details/d${String(shardIdx).padStart(3, '0')}.json${vq}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -2301,6 +2441,9 @@
       ? '/fit-gap/'
       : location.pathname;
     const sp = new URLSearchParams(location.search);
+    if (STYLE === 'gothic') {
+      sp.set('style', 'gothic');
+    }
     if (d.source && d.gid != null) {
       sp.set('glyph', `${d.source}:${d.gid}`);
     }
@@ -2311,6 +2454,7 @@
     const payload = {
       v: 1,
       id,
+      style: STYLE,
       ref_name: d.ref_name || null,
       cp: d.cp || null,
       font_source: d.source || null,
@@ -2426,8 +2570,8 @@
       const c = line.split('\t');
       if (c.length < 17) continue;
 
-      const source_id = c[0] === '1' ? 1 : 0;
-      const source = source_id === 1 ? 'acgjm' : 'IPAmj';
+      const source_id = c[0] === '2' ? 2 : (c[0] === '1' ? 1 : 0);
+      const source = source_id === 2 ? 'NotoSansCJKjp' : (source_id === 1 ? 'acgjm' : 'IPAmj');
       const gid = Number.parseInt(c[1], 10);
       const kage_name = c[3];
       const ref_name = c[2] || kage_name;
@@ -2486,6 +2630,10 @@
 
   async function init() {
     initStateFromUrl();
+    if (!el('sourceSelect').value) {
+      state.source = 'all';
+      el('sourceSelect').value = 'all';
+    }
 
     let meta;
     if (MODE === 'api') {
@@ -2497,7 +2645,7 @@
       meta = await res.json();
     } else {
       el('headerSubtitle').textContent = 'データ索引を読み込み中...';
-      const metaRes = await fetch('./data/meta.json', { cache: 'no-cache' });
+      const metaRes = await fetch(`${DATA_BASE}/meta.json`, { cache: 'no-cache' });
       if (!metaRes.ok) {
         el('headerSubtitle').textContent = '静的アーカイブデータの読み込みに失敗しました';
         return;
@@ -2505,7 +2653,7 @@
       meta = await metaRes.json();
       staticStore.dataVersion = computeStaticDataVersion(meta);
       const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
-      const idxRes = await fetch(`./data/index.tsv${vq}`);
+      const idxRes = await fetch(`${DATA_BASE}/index.tsv${vq}`);
       if (!idxRes.ok) {
         el('headerSubtitle').textContent = '静的アーカイブデータの読み込みに失敗しました';
         return;
@@ -2525,15 +2673,23 @@
     }
 
     state.meta = meta;
-    const ipN = meta.coverage && meta.coverage.ipamj ? meta.coverage.ipamj.evaluated : 0;
-    const gjN = meta.coverage && meta.coverage.acgjm ? meta.coverage.acgjm.evaluated : 0;
-    const aiGjN = meta.histograms && meta.histograms.acgjm_ai
-      ? meta.histograms.acgjm_ai.count
-      : (meta.summary && meta.summary.acgjm_ai ? meta.summary.acgjm_ai.count : 0);
-    const gjBreakdown = aiGjN > 0
-      ? `acgjm ${gjN.toLocaleString()} [公式 ${Math.max(0, gjN - aiGjN).toLocaleString()} + AI補完 ${aiGjN.toLocaleString()}]`
-      : `acgjm ${gjN.toLocaleString()}`;
-    el('headerSubtitle').textContent = `全 ${meta.total_rows.toLocaleString()} 字（IPAmj ${ipN.toLocaleString()} + ${gjBreakdown}）`;
+    if (STYLE === 'gothic') {
+      const nCov = meta.coverage && meta.coverage.noto_sans_cjk_jp ? meta.coverage.noto_sans_cjk_jp : null;
+      const evN = nCov ? nCov.evaluated : meta.total_rows;
+      const kanjiN = meta.summary && meta.summary.tier1_kanji ? meta.summary.tier1_kanji.count : 0;
+      const kanaN = meta.summary && meta.summary.tier1_kana ? meta.summary.tier1_kana.count : 0;
+      el('headerSubtitle').textContent = `全 ${evN.toLocaleString()} 字（Noto Sans CJK JP · 漢字 ${kanjiN.toLocaleString()} / 仮名 ${kanaN.toLocaleString()}）`;
+    } else {
+      const ipN = meta.coverage && meta.coverage.ipamj ? meta.coverage.ipamj.evaluated : 0;
+      const gjN = meta.coverage && meta.coverage.acgjm ? meta.coverage.acgjm.evaluated : 0;
+      const aiGjN = meta.histograms && meta.histograms.acgjm_ai
+        ? meta.histograms.acgjm_ai.count
+        : (meta.summary && meta.summary.acgjm_ai ? meta.summary.acgjm_ai.count : 0);
+      const gjBreakdown = aiGjN > 0
+        ? `acgjm ${gjN.toLocaleString()} [公式 ${Math.max(0, gjN - aiGjN).toLocaleString()} + AI補完 ${aiGjN.toLocaleString()}]`
+        : `acgjm ${gjN.toLocaleString()}`;
+      el('headerSubtitle').textContent = `全 ${meta.total_rows.toLocaleString()} 字（IPAmj ${ipN.toLocaleString()} + ${gjBreakdown}）`;
+    }
 
     const causeSel = el('causeSelect');
     for (const c of meta.causes) {

@@ -1304,13 +1304,19 @@ struct GothicAuditRow {
     is_kana: bool,
     ref_advance_width: u16,
     stroke_count: usize,
+    ref_count: usize,
     missing_ref_count: usize,
     truncated_depth: bool,
+    used_99_stretch: bool,
+    used_99_opt_stretch: bool,
+    used_box_transform: bool,
     has_oob_coords: bool,
     eval: GothicGlyphEval,
     best_dx_kage: f64,
     best_dy_kage: f64,
     best_scale: f64,
+    gen_bbox: [f64; 4],
+    ref_bbox: [f64; 4],
 }
 
 enum GothicOutcome {
@@ -1455,7 +1461,7 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
     let exp = expand_glyph(store, &target.kage_name, opts.max_depth);
     let ref_128 = rasterize_kage_path(&ref_path, 128);
     let ref_24 = rasterize_kage_path(&ref_path, 24);
-    let (ink_ref, cx_r, cy_r, bw_r, bh_r, _) = mask_geometry_kage(&ref_128, 128);
+    let (ink_ref, cx_r, cy_r, bw_r, bh_r, ref_bbox) = mask_geometry_kage(&ref_128, 128);
     let (cr_128, _) = count_enclosed_counters(&ref_128, 128);
     let (cr_24, _) = count_enclosed_counters(&ref_24, 24);
 
@@ -1503,13 +1509,19 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
             is_kana: target.is_kana,
             ref_advance_width: target.ref_advance_width,
             stroke_count: 0,
+            ref_count: exp.ref_count,
             missing_ref_count: exp.missing_refs.len(),
             truncated_depth: exp.truncated_depth,
+            used_99_stretch: exp.used_99_stretch,
+            used_99_opt_stretch: exp.used_99_opt_stretch,
+            used_box_transform: exp.used_box_transform,
             has_oob_coords: false,
             eval,
             best_dx_kage: 0.0,
             best_dy_kage: 0.0,
             best_scale: 1.0,
+            gen_bbox: [0.0; 4],
+            ref_bbox,
         })));
     }
 
@@ -1522,7 +1534,7 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
     let (iou, soft_iou) = compute_ious(&gen_128, &ref_128);
     let (chamfer_px, hausdorff95_px) = chamfer_and_hausdorff95(&gen_128, &ref_128, 128);
     let ssim = compute_ssim(&gen_128, &ref_128, 128);
-    let (ink_gen, cx_g, cy_g, bw_g, bh_g, _) = mask_geometry_kage(&gen_128, 128);
+    let (ink_gen, cx_g, cy_g, bw_g, bh_g, gen_bbox) = mask_geometry_kage(&gen_128, 128);
     let ink_diff = ink_gen - ink_ref;
 
     let (cg_128, _) = count_enclosed_counters(&gen_128, 128);
@@ -1586,13 +1598,19 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
         is_kana: target.is_kana,
         ref_advance_width: target.ref_advance_width,
         stroke_count: exp.strokes.len(),
+        ref_count: exp.ref_count,
         missing_ref_count: exp.missing_refs.len(),
         truncated_depth: exp.truncated_depth,
+        used_99_stretch: exp.used_99_stretch,
+        used_99_opt_stretch: exp.used_99_opt_stretch,
+        used_box_transform: exp.used_box_transform,
         has_oob_coords,
         eval,
         best_dx_kage,
         best_dy_kage,
         best_scale,
+        gen_bbox,
+        ref_bbox,
     })))
 }
 
@@ -1742,6 +1760,70 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
         )?;
     }
     t1_tsv.flush()?;
+
+    let mut tsv = BufWriter::new(File::create(out_dir.join("results.tsv"))?);
+    writeln!(
+        tsv,
+        "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tis_ivs\tref_advance_width\tstroke_count\tref_count\tmissing_ref_count\ttruncated_depth\tused_99_stretch\tused_99_opt_stretch\tused_box_transform\thas_quad\thas_bend_otsu\thas_cubic\thas_vert_sweep\thas_oob_coords\tiou\tsoft_iou\taligned_iou\tbest_dx_kage\tbest_dy_kage\tbest_scale\tchamfer_px\thausdorff95_px\tssim\tink_gen\tink_ref\tink_diff\tcentroid_dx\tcentroid_dy\tbbox_dw\tbbox_dh\tgen_x0\tgen_y0\tgen_x1\tgen_y1\tref_x0\tref_y0\tref_x1\tref_y1\tcounters_gen_128\tcounters_ref_128\tcounters_gen_24\tcounters_ref_24\tcounter_preservation\tgap_cause"
+    )?;
+    for r in &rows {
+        let e = &r.eval;
+        writeln!(
+            tsv,
+            "NotoSansCJKjp\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.5}\t{:.5}\t{:.2}\t{:.2}\t{:.2}\t{:.3}\t{:.3}\t{:.5}\t{:.5}\t{:.5}\t{:+.5}\t{:+.3}\t{:+.3}\t{:+.4}\t{:+.4}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}\t{:.4}\t{}",
+            r.gid,
+            r.ref_name,
+            r.kage_name,
+            r.match_kind,
+            r.cp_str,
+            r.unicode_block,
+            r.is_ivs as u8,
+            r.ref_advance_width,
+            r.stroke_count,
+            r.ref_count,
+            r.missing_ref_count,
+            r.truncated_depth as u8,
+            r.used_99_stretch as u8,
+            r.used_99_opt_stretch as u8,
+            r.used_box_transform as u8,
+            e.has_quad as u8,
+            e.has_bend_otsu as u8,
+            e.has_cubic as u8,
+            e.has_vert_sweep as u8,
+            r.has_oob_coords as u8,
+            e.iou,
+            e.soft_iou,
+            e.aligned_iou,
+            r.best_dx_kage,
+            r.best_dy_kage,
+            r.best_scale,
+            e.chamfer_px,
+            e.hausdorff95_px,
+            e.ssim,
+            e.ink_gen,
+            e.ink_ref,
+            e.ink_diff,
+            e.centroid_dx,
+            e.centroid_dy,
+            e.bbox_dw,
+            e.bbox_dh,
+            r.gen_bbox[0],
+            r.gen_bbox[1],
+            r.gen_bbox[2],
+            r.gen_bbox[3],
+            r.ref_bbox[0],
+            r.ref_bbox[1],
+            r.ref_bbox[2],
+            r.ref_bbox[3],
+            e.counters_gen_128,
+            e.counters_ref_128,
+            e.counters_gen_24,
+            e.counters_ref_24,
+            e.counter_preservation,
+            e.gap_cause.as_str(),
+        )?;
+    }
+    tsv.flush()?;
 
     let is_clean = |r: &GothicAuditRow| {
         r.stroke_count > 0 && r.missing_ref_count == 0 && !r.truncated_depth && !r.has_oob_coords
@@ -2037,6 +2119,13 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
     } else {
         None
     };
+
+    fs::write(
+        out_dir.join("coverage.json"),
+        serde_json::to_string_pretty(&serde_json::json!({
+            "noto_sans_cjk_jp": &cov,
+        }))?,
+    )?;
 
     let report = GothicAuditReport {
         tier1_coverage: cov,

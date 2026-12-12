@@ -1,4 +1,7 @@
-use moji_kage_engine::{render_kage, to_svg_document, MinchoParams, RenderOptions};
+use moji_kage_engine::{
+    render_gothic_kage, render_kage, to_svg_document, FontStyle, GothicParams,
+    GothicRenderOptions, MinchoParams, RenderOptions,
+};
 use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
 use moji_kage_format::GlyphStore;
 
@@ -14,6 +17,21 @@ pub fn render_mincho_v2_svg_doc(
         remove_overlaps,
     };
     let path = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
+    Ok(to_svg_document(&path, size))
+}
+
+pub fn render_gothic_v1_svg_doc(
+    kage: &str,
+    store: &dyn GlyphStore,
+    remove_overlaps: bool,
+    size: f64,
+) -> Result<String, String> {
+    let opts = GothicRenderOptions {
+        params: GothicParams::default(),
+        max_depth: 12,
+        remove_overlaps,
+    };
+    let path = render_gothic_kage(store, kage, &opts).map_err(|e| e.to_string())?;
     Ok(to_svg_document(&path, size))
 }
 
@@ -37,13 +55,25 @@ pub fn build_single_glyph_ttf(
     kage: &str,
     store: &dyn GlyphStore,
     codepoint: Option<char>,
+    style: FontStyle,
 ) -> Result<Vec<u8>, String> {
-    let opts = RenderOptions {
-        params: MinchoParams::default(),
-        max_depth: 12,
-        remove_overlaps: false,
+    let (path, family_name) = if style == FontStyle::Gothic {
+        let opts = GothicRenderOptions {
+            params: GothicParams::default(),
+            max_depth: 12,
+            remove_overlaps: false,
+        };
+        let p = render_gothic_kage(store, kage, &opts).map_err(|e| e.to_string())?;
+        (p, format!("Moji KAGE Gothic {name}"))
+    } else {
+        let opts = RenderOptions {
+            params: MinchoParams::default(),
+            max_depth: 12,
+            remove_overlaps: false,
+        };
+        let p = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
+        (p, format!("Moji KAGE {name}"))
     };
-    let path = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
     let cp = codepoint.unwrap_or('\u{E000}');
     let entry = GlyphEntry {
         name: name.to_string(),
@@ -53,7 +83,7 @@ pub fn build_single_glyph_ttf(
         advance_height: None,
     };
     let opts = FontBuildOptions {
-        family_name: format!("Moji KAGE {name}"),
+        family_name,
         style_name: "Regular".to_string(),
         has_overlaps: true,
         ..Default::default()

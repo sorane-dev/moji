@@ -7,34 +7,70 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kurbo::BezPath;
-use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes, to_svg_path};
+use moji_kage_engine::{
+    GothicRenderOptions, RenderOptions, render_gothic_strokes, render_strokes, to_svg_path,
+};
 use moji_kage_eval::RefFont;
 use moji_kage_eval::raster::{
     encode_png_rgba, grayscale_ink_to_rgba, rasterize_kage_path, render_diff_rgba, render_trio_rgba,
 };
 use moji_kage_format::{
-    GlyphStore, MemoryGlyphStore, Stroke, expand_glyph, load_dump_with_history, parse_kage,
+    ExpandedStroke, GlyphStore, MemoryGlyphStore, Stroke, expand_glyph, load_dump_with_history,
+    parse_kage,
 };
 use serde::Serialize;
 use skrifa::GlyphId;
 
 pub(crate) const VIEWER_HTML: &str = include_str!("../../../site/public/fit-gap/index.html");
 
+#[derive(Clone)]
+pub enum RenderStyleOptions {
+    Mincho(RenderOptions),
+    Gothic(GothicRenderOptions),
+}
+
+impl RenderStyleOptions {
+    pub fn style_str(&self) -> &'static str {
+        match self {
+            Self::Mincho(_) => "mincho",
+            Self::Gothic(_) => "gothic",
+        }
+    }
+
+    pub fn max_depth(&self) -> usize {
+        match self {
+            Self::Mincho(o) => o.max_depth,
+            Self::Gothic(o) => o.max_depth,
+        }
+    }
+
+    pub fn render_strokes(&self, strokes: &[ExpandedStroke]) -> BezPath {
+        if strokes.is_empty() {
+            return BezPath::new();
+        }
+        match self {
+            Self::Mincho(o) => render_strokes(strokes, o).unwrap_or_default(),
+            Self::Gothic(o) => render_gothic_strokes(strokes, o).unwrap_or_default(),
+        }
+    }
+}
+
 pub struct ServeArgs {
     pub audit_dir: PathBuf,
     pub dump: PathBuf,
-    pub ipamj: PathBuf,
+    pub ipamj: Option<PathBuf>,
     pub acgjm: Option<PathBuf>,
+    pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub editor_dist: Option<PathBuf>,
-    pub params: MinchoParams,
+    pub render_opts: RenderStyleOptions,
     pub host: String,
     pub port: u16,
 }
 
 #[derive(Clone)]
 pub(crate) struct IndexedRow {
-    pub source_id: u8, // 0 = IPAmj, 1 = acgjm
+    pub source_id: u8, // 0 = IPAmj, 1 = acgjm, 2 = NotoSansCJKjp
     pub source: &'static str,
     pub gid: u32,
     pub ref_name: String,
@@ -97,6 +133,11 @@ impl IndexedRow {
     }
 
     #[inline]
+    pub(crate) fn is_tier1_clean(&self) -> bool {
+        self.is_clean() && !self.truncated_depth && !self.has_oob_coords
+    }
+
+    #[inline]
     pub(crate) fn is_ai_gj(&self) -> bool {
         self.source_id == 1 && self.match_kind.starts_with("ai_jgj")
     }
@@ -105,6 +146,35 @@ impl IndexedRow {
     pub(crate) fn is_ipamj_kanji(&self) -> bool {
         self.source_id == 0
             && (self.match_kind == "post_jmj" || self.match_kind == "ivs_post_jmj")
+    }
+
+    #[inline]
+    pub(crate) fn is_kanji_block(&self) -> bool {
+        matches!(
+            self.unicode_block.as_str(),
+            "CJK_URO" | "CJK_ExtA" | "CJK_Compat" | "CJK_SIP_TIP"
+        )
+    }
+
+    #[inline]
+    pub(crate) fn is_kana_char_cp(&self) -> bool {
+        self.base_ch.chars().next().is_some_and(|ch| {
+            let cp = ch as u32;
+            (0x3041..=0x3096).contains(&cp)
+                || (0x309B..=0x309F).contains(&cp)
+                || (0x30A1..=0x30FA).contains(&cp)
+                || (0x30FC..=0x30FF).contains(&cp)
+                || (0x31F0..=0x31FF).contains(&cp)
+        })
+    }
+
+    #[inline]
+    pub(crate) fn is_fullwidth_adv(&self) -> bool {
+        if self.source_id == 2 {
+            self.ref_advance_width >= 750
+        } else {
+            self.ref_advance_width >= 1500
+        }
     }
 
     pub(crate) fn matches_cohort(&self, cohort: &str) -> bool {
@@ -127,6 +197,22 @@ impl IndexedRow {
                     && !self.is_ipamj_kanji()
                     && self.is_clean()
                     && self.ref_advance_width < 1500
+            }
+            "tier1_overall" => self.is_tier1_clean(),
+            "tier1_fullwidth" => {
+                self.is_tier1_clean() && self.unicode_block != "ASCII" && self.is_fullwidth_adv()
+            }
+            "tier1_kanji" => {
+                self.is_tier1_clean() && self.is_kanji_block() && self.is_fullwidth_adv()
+            }
+            "tier1_kana" => {
+                self.is_tier1_clean() && self.is_kana_char_cp() && self.is_fullwidth_adv()
+            }
+            "tier1_high_density" => {
+                self.is_tier1_clean() && self.stroke_count >= 13 && self.is_fullwidth_adv()
+            }
+            "tier1_nonkanji" => {
+                self.is_tier1_clean() && !self.is_kanji_block() && !self.is_kana_char_cp()
             }
             "used_99_stretch" => self.used_99_stretch && self.is_clean(),
             "used_99_opt_stretch" => self.used_99_opt_stretch && self.is_clean(),
@@ -291,6 +377,7 @@ pub(crate) struct NamedCount {
 
 #[derive(Serialize)]
 pub(crate) struct MetaPayload {
+    pub style: String,
     pub total_rows: usize,
     pub summary: serde_json::Value,
     pub coverage: serde_json::Value,
@@ -301,10 +388,11 @@ pub(crate) struct MetaPayload {
 
 struct ServerState {
     store: MemoryGlyphStore,
-    ipamj: RefFont,
+    ipamj: Option<RefFont>,
     acgjm: Option<RefFont>,
+    ref_font: Option<RefFont>,
     editor_root: Option<PathBuf>,
-    render_opts: RenderOptions,
+    render_opts: RenderStyleOptions,
     rows: Vec<IndexedRow>,
     by_key: HashMap<(u8, u32), usize>,
     meta_json: String,
@@ -366,8 +454,11 @@ pub(crate) fn load_results_tsv(path: &Path) -> Result<Vec<IndexedRow>, Box<dyn s
         if cols.len() < 51 {
             continue;
         }
-        let source_id = if cols[0] == "acgjm" { 1 } else { 0 };
-        let source = if source_id == 1 { "acgjm" } else { "IPAmj" };
+        let (source_id, source) = match cols[0] {
+            "acgjm" => (1, "acgjm"),
+            "NotoSansCJKjp" => (2, "NotoSansCJKjp"),
+            _ => (0, "IPAmj"),
+        };
         let gid = cols[1].parse::<u32>()?;
         let cp = cols[5].to_string();
         let (ch, base_ch, is_pua) = decode_cp_str(&cp);
@@ -454,25 +545,45 @@ pub(crate) fn load_optional_json(path: &Path) -> serde_json::Value {
         .unwrap_or(serde_json::Value::Null)
 }
 
-pub(crate) fn build_meta_payload(audit_dir: &Path, rows: &[IndexedRow]) -> MetaPayload {
-    let cohort_keys = [
-        "all",
-        "ipamj_total",
-        "ipamj_kanji_clean",
-        "acgjm_total",
-        "acgjm_clean",
-        "acgjm_ai",
-        "acgjm_ai_review",
-        "nonkanji_fullwidth",
-        "nonkanji_halfwidth",
-        "used_99_stretch",
-        "used_box_transform",
-        "kana",
-        "data_defects",
-    ];
+pub(crate) fn build_meta_payload(
+    audit_dir: &Path,
+    rows: &[IndexedRow],
+    style: &str,
+) -> MetaPayload {
+    let cohort_keys: &[&str] = if style == "gothic" {
+        &[
+            "all",
+            "tier1_overall",
+            "tier1_fullwidth",
+            "tier1_kanji",
+            "tier1_kana",
+            "tier1_high_density",
+            "tier1_nonkanji",
+            "used_99_stretch",
+            "used_box_transform",
+            "kana",
+            "data_defects",
+        ]
+    } else {
+        &[
+            "all",
+            "ipamj_total",
+            "ipamj_kanji_clean",
+            "acgjm_total",
+            "acgjm_clean",
+            "acgjm_ai",
+            "acgjm_ai_review",
+            "nonkanji_fullwidth",
+            "nonkanji_halfwidth",
+            "used_99_stretch",
+            "used_box_transform",
+            "kana",
+            "data_defects",
+        ]
+    };
 
     let mut histograms = BTreeMap::new();
-    for &key in &cohort_keys {
+    for &key in cohort_keys {
         let mut iou_bins = vec![0usize; 20];
         let mut chamfer_bins = vec![0usize; 20];
         let mut cause_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -520,6 +631,7 @@ pub(crate) fn build_meta_payload(audit_dir: &Path, rows: &[IndexedRow]) -> MetaP
     causes.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
 
     MetaPayload {
+        style: style.to_string(),
         total_rows: rows.len(),
         summary: load_optional_json(&audit_dir.join("summary.json")),
         coverage: load_optional_json(&audit_dir.join("coverage.json")),
@@ -529,8 +641,12 @@ pub(crate) fn build_meta_payload(audit_dir: &Path, rows: &[IndexedRow]) -> MetaP
     }
 }
 
-fn build_meta_json(audit_dir: &Path, rows: &[IndexedRow]) -> Result<String, serde_json::Error> {
-    let payload = build_meta_payload(audit_dir, rows);
+fn build_meta_json(
+    audit_dir: &Path,
+    rows: &[IndexedRow],
+    style: &str,
+) -> Result<String, serde_json::Error> {
+    let payload = build_meta_payload(audit_dir, rows, style);
     serde_json::to_string(&payload)
 }
 
@@ -593,6 +709,8 @@ fn source_from_segment(seg: &str) -> Option<u8> {
         Some(0)
     } else if seg.eq_ignore_ascii_case("acgjm") {
         Some(1)
+    } else if seg.eq_ignore_ascii_case("notosanscjkjp") || seg.eq_ignore_ascii_case("noto") {
+        Some(2)
     } else {
         None
     }
@@ -602,16 +720,13 @@ fn render_gen_and_ref_paths(
     state: &ServerState,
     row: &IndexedRow,
 ) -> (BezPath, BezPath, Vec<String>, usize) {
-    let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth);
+    let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth());
     let expanded_count = exp.strokes.len();
-    let gen_path = if exp.strokes.is_empty() {
-        BezPath::new()
-    } else {
-        render_strokes(&exp.strokes, &state.render_opts).unwrap_or_default()
-    };
+    let gen_path = state.render_opts.render_strokes(&exp.strokes);
     let ref_font = match row.source_id {
-        0 => Some(&state.ipamj),
+        0 => state.ipamj.as_ref(),
         1 => state.acgjm.as_ref(),
+        2 => state.ref_font.as_ref(),
         _ => None,
     };
     let ref_path = ref_font
@@ -730,6 +845,10 @@ fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) ->
             "acgjm" if r.source_id != 1 => continue,
             "acgjm_gw" if r.source_id != 1 || r.is_ai_gj() => continue,
             "acgjm_ai" if !r.is_ai_gj() => continue,
+            "NotoSansCJKjp" if r.source_id != 2 => continue,
+            "jp_j" if r.source_id != 2 || r.match_kind != "jp_j" => continue,
+            "jp_base" if r.source_id != 2 || r.match_kind != "jp_base" => continue,
+            "ivs" if r.source_id != 2 || r.match_kind != "ivs" => continue,
             _ => {}
         }
         if !r.matches_cohort(cohort_f) {
@@ -864,7 +983,7 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         render_gen_and_ref_paths(state, r);
     let raw_kage = state.store.get(&r.kage_name).map(str::to_string);
     let direct_refs = collect_direct_refs(&state.store, raw_kage.as_deref());
-    let nested_refs = collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth);
+    let nested_refs = collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth());
 
     let resp = GlyphDetailResponse {
         source: r.source,
@@ -955,19 +1074,16 @@ fn handle_tile(
 
     let (w, h, rgba) = match mode {
         "gen" => {
-            let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth);
-            let path = if exp.strokes.is_empty() {
-                BezPath::new()
-            } else {
-                render_strokes(&exp.strokes, &state.render_opts).unwrap_or_default()
-            };
+            let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth());
+            let path = state.render_opts.render_strokes(&exp.strokes);
             let mask = rasterize_kage_path(&path, size);
             (size, size, grayscale_ink_to_rgba(&mask))
         }
         "ref" => {
             let ref_font = match src_id {
-                0 => Some(&state.ipamj),
+                0 => state.ipamj.as_ref(),
                 1 => state.acgjm.as_ref(),
+                2 => state.ref_font.as_ref(),
                 _ => None,
             }
             .ok_or_else(|| "reference font unavailable".to_string())?;
@@ -995,8 +1111,12 @@ fn handle_tile(
     Ok((200, png_bytes))
 }
 
-fn viewer_html_api() -> String {
-    VIEWER_HTML.replacen("</head>", "<script>window.__MOJI_MODE__='api';</script></head>", 1)
+fn viewer_html_api(style: &str) -> String {
+    VIEWER_HTML.replacen(
+        "</head>",
+        &format!("<script>window.__MOJI_MODE__='api';window.__MOJI_STYLE__='{style}';</script></head>"),
+        1,
+    )
 }
 
 fn write_http_response(
@@ -1093,7 +1213,7 @@ fn handle_client(mut stream: TcpStream, state: &ServerState) {
         || path == "/fit-gap/"
         || path == "/fit-gap/index.html"
     {
-        let html = viewer_html_api();
+        let html = viewer_html_api(state.render_opts.style_str());
         write_http_response(
             &mut stream,
             200,
@@ -1407,7 +1527,8 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
     for (idx, r) in rows.iter().enumerate() {
         by_key.insert((r.source_id, r.gid), idx);
     }
-    let meta_json = build_meta_json(&args.audit_dir, &rows)?;
+    let style_str = args.render_opts.style_str();
+    let meta_json = build_meta_json(&args.audit_dir, &rows, style_str)?;
     let mut store = load_dump_with_history(&args.dump)?;
     if let Some(ref cat_path) = args.ai_catalog {
         let ov = crate::ai_catalog::overlay_ai_catalog(&mut store, cat_path)?;
@@ -1416,11 +1537,20 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
             ov.applied_count, ov.skipped_existing, ov.deps_added
         );
     }
-    let ipamj = RefFont::load(&args.ipamj, "IPAmj")?;
+    let ipamj = args
+        .ipamj
+        .as_ref()
+        .map(|p| RefFont::load(p, "IPAmj"))
+        .transpose()?;
     let acgjm = args
         .acgjm
         .as_ref()
         .map(|p| RefFont::load(p, "acgjm"))
+        .transpose()?;
+    let ref_font = args
+        .ref_font
+        .as_ref()
+        .map(|p| RefFont::load(p, "NotoSansCJKjp"))
         .transpose()?;
 
     let row_count = rows.len();
@@ -1433,11 +1563,8 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         store,
         ipamj,
         acgjm,
-        render_opts: RenderOptions {
-            params: args.params,
-            max_depth: 12,
-            remove_overlaps: false,
-        },
+        ref_font,
+        render_opts: args.render_opts,
         rows,
         by_key,
         meta_json,
@@ -1448,8 +1575,8 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(&bind_addr)?;
     let local_port = listener.local_addr()?.port();
     println!(
-        "Serving {} audited glyphs at http://{}:{}/",
-        row_count, args.host, local_port
+        "Serving {} audited {} glyphs at http://{}:{}/",
+        row_count, style_str, args.host, local_port
     );
     if let Some(ref dir) = state.editor_root {
         println!(
@@ -1699,12 +1826,62 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("moji-serve-hist-test-{}", std::process::id()));
         let _ = fs::create_dir_all(&tmp);
         let rows = vec![official, ai_high, ai_rev];
-        let meta = build_meta_payload(&tmp, &rows);
+        let meta = build_meta_payload(&tmp, &rows, "mincho");
         let _ = fs::remove_dir_all(&tmp);
 
+        assert_eq!(meta.style, "mincho");
         assert_eq!(meta.histograms["acgjm_total"].count, 3);
         assert_eq!(meta.histograms["acgjm_clean"].count, 1);
         assert_eq!(meta.histograms["acgjm_ai"].count, 2);
         assert_eq!(meta.histograms["acgjm_ai_review"].count, 1);
+    }
+
+    #[test]
+    fn gothic_cohorts_and_sources_filter_properly() {
+        assert_eq!(source_from_segment("ipamj"), Some(0));
+        assert_eq!(source_from_segment("acgjm"), Some(1));
+        assert_eq!(source_from_segment("NotoSansCJKjp"), Some(2));
+        assert_eq!(source_from_segment("noto"), Some(2));
+
+        let tmp = std::env::temp_dir().join(format!(
+            "moji-serve-gothic-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::create_dir_all(&tmp);
+        let tsv_path = tmp.join("results.tsv");
+        let header = "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tivs\tadv_w\tstrokes\trefs\tmissing\ttrunc\t99s\t99o\tbox\tquad\tbend\tcubic\tsweep\toob\tiou\tsoft\taln\tdx\tdy\tscale\tchamfer\th95\tssim\tink_g\tink_r\tink_d\tcx\tcy\tdw\tdh\tg0\tg1\tg2\tg3\tr0\tr1\tr2\tr3\tcg128\tcr128\tcg24\tcr24\tcpres\tcause";
+        let r_kanji = "NotoSansCJKjp\t10\tcid10\tu6f22-j\tjp_j\tU+6F22\tCJK_URO\t0\t1000\t14\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.65000\t0.70000\t0.68000\t0.00\t0.00\t1.00\t1.200\t2.400\t0.80000\t0.25000\t0.24000\t+0.01000\t+0.000\t+0.000\t+0.0000\t+0.0000\t10.00\t10.00\t190.00\t190.00\t10.00\t10.00\t190.00\t190.00\t0\t0\t0\t0\t1.0000\tstyle_parameter";
+        let r_kana = "NotoSansCJKjp\t20\tcid20\tu3042\tjp_base\tU+3042\tKana\t0\t1000\t3\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.50000\t0.60000\t0.55000\t0.00\t0.00\t1.00\t1.500\t3.000\t0.75000\t0.20000\t0.21000\t-0.01000\t+0.000\t+0.000\t+0.0000\t+0.0000\t20.00\t20.00\t180.00\t180.00\t20.00\t20.00\t180.00\t180.00\t0\t0\t0\t0\t1.0000\tstroke_rendering";
+        let r_half = "NotoSansCJKjp\t30\tcid30\tu0041\tjp_base\tU+0041\tASCII\t0\t500\t3\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.60000\t0.65000\t0.62000\t0.00\t0.00\t1.00\t1.100\t2.200\t0.81000\t0.15000\t0.15000\t+0.00000\t+0.000\t+0.000\t+0.0000\t+0.0000\t40.00\t20.00\t160.00\t180.00\t40.00\t20.00\t160.00\t180.00\t0\t0\t0\t0\t1.0000\tgood_fit";
+        fs::write(&tsv_path, format!("{header}\n{r_kanji}\n{r_kana}\n{r_half}\n")).unwrap();
+
+        let rows = load_results_tsv(&tsv_path).unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].source_id, 2);
+        assert_eq!(rows[0].source, "NotoSansCJKjp");
+        assert!(rows[0].matches_cohort("tier1_kanji"));
+        assert!(rows[0].matches_cohort("tier1_high_density"));
+        assert!(rows[0].matches_cohort("tier1_fullwidth"));
+        assert!(!rows[0].matches_cohort("tier1_kana"));
+        assert!(!rows[0].matches_cohort("tier1_nonkanji"));
+
+        assert!(rows[1].matches_cohort("tier1_kana"));
+        assert!(rows[1].matches_cohort("tier1_fullwidth"));
+        assert!(!rows[1].matches_cohort("tier1_kanji"));
+        assert!(!rows[1].matches_cohort("tier1_nonkanji"));
+
+        assert!(rows[2].matches_cohort("tier1_overall"));
+        assert!(!rows[2].matches_cohort("tier1_fullwidth"));
+        assert!(rows[2].matches_cohort("tier1_nonkanji"));
+
+        let meta = build_meta_payload(&tmp, &rows, "gothic");
+        let _ = fs::remove_dir_all(&tmp);
+        assert_eq!(meta.style, "gothic");
+        assert_eq!(meta.histograms["tier1_overall"].count, 3);
+        assert_eq!(meta.histograms["tier1_fullwidth"].count, 2);
+        assert_eq!(meta.histograms["tier1_kanji"].count, 1);
+        assert_eq!(meta.histograms["tier1_kana"].count, 1);
+        assert_eq!(meta.histograms["tier1_high_density"].count, 1);
+        assert_eq!(meta.histograms["tier1_nonkanji"].count, 1);
     }
 }
