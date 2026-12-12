@@ -4,7 +4,7 @@ use moji_glyph_io::{
     extract_font_glyph_by_codepoint, list_font_codepoints, load_image_bytes, FontAlignMode,
     ScriptHint,
 };
-use moji_kage::{parse_kage_lossy, ComponentRef, KageEntry};
+use moji_kage_format::doc::{ComponentRef, KageEntry, parse_kage_lossy};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
@@ -215,8 +215,8 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                         .filter(|(k, _)| ql.is_empty() || k.to_lowercase().contains(&ql))
                         .take(24)
                         .map(|(k, v)| crate::state::ComponentSearchHit {
-                            name: k.clone(),
-                            kage: v.clone(),
+                            name: k.to_string(),
+                            kage: v.to_string(),
                             stroke_count: parse_kage_lossy(v).0.stroke_count() as u16,
                         })
                         .collect();

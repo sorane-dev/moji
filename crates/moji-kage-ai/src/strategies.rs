@@ -4,9 +4,11 @@ use moji_glyph_io::{
     connected_components, downsample_ink_half, extract_features_from_ink, largest_blob_area,
     ScriptHint, TargetGlyph,
 };
-use moji_kage::{
-    parse_kage_lossy, rasterize_glyph, resolve_glyph, ComponentRef, ComponentStore, FontStyle,
-    KageEntry, KageGlyph, Point, StyleParams, KAGE_CANVAS_SIZE,
+use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
+use moji_kage_format::GlyphStore as ComponentStore;
+use moji_kage_format::doc::{
+    ComponentRef, KAGE_CANVAS_SIZE, KageEntry, KageGlyph, Point, ResolvedStroke, parse_kage_lossy,
+    resolve_glyph,
 };
 use serde::{Deserialize, Serialize};
 
@@ -737,7 +739,7 @@ fn apply_component_preserving_surgery(
 
 fn apply_residual_surgery(
     target: &TargetGlyph,
-    expanded: &[moji_kage::ExpandedStroke],
+    expanded: &[ResolvedStroke],
     store: &dyn ComponentStore,
     style: FontStyle,
 ) -> KageGlyph {

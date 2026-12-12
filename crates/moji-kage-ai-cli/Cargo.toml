@@ -11,14 +11,12 @@ name = "moji-kage-ai"
 path = "src/main.rs"
 
 [dependencies]
-moji-kage = { workspace = true }
+moji-kage-format = { workspace = true }
+moji-kage-engine = { workspace = true, features = ["raster"] }
+moji-kage-font = { workspace = true }
 moji-glyph-io = { workspace = true, features = ["native-io"] }
 moji-kage-ai = { workspace = true, features = ["native", "burn-ml"] }
-moji-kage-format = { workspace = true }
-moji-kage-engine = { workspace = true }
-moji-kage-font = { workspace = true }
 kurbo = { workspace = true }
-tiny-skia = { workspace = true }
 ttf-parser = { workspace = true }
 clap = { workspace = true }
 axum = { workspace = true }

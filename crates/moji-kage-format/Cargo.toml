@@ -6,8 +6,12 @@ license.workspace = true
 repository.workspace = true
 description = "Clean-room parser, expander, and GlyphWiki dump loader for KAGE glyph definitions"
 
+[features]
+default = ["native-io"]
+native-io = ["dep:flate2", "dep:tar"]
+
 [dependencies]
-flate2.workspace = true
+flate2 = { workspace = true, optional = true }
 serde.workspace = true
-tar.workspace = true
+tar = { workspace = true, optional = true }
 thiserror.workspace = true

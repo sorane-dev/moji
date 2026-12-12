@@ -5,7 +5,9 @@ use moji_glyph_io::{
     build_target_glyph, connected_components, edt_2d, extract_font_glyph_by_codepoint,
     load_image_bytes, parse_glyphwiki_reader, zhang_suen_thinning, FontAlignMode, ScriptHint,
 };
-use moji_kage::{parse_kage, rasterize_glyph, MemoryComponentStore, StyleParams};
+use moji_kage_engine::{StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
+use moji_kage_format::MemoryGlyphStore;
+use moji_kage_format::doc::parse_kage_doc as parse_kage;
 
 #[test]
 fn edt_and_sdf_and_skeleton_work_accurately() {
@@ -96,9 +98,9 @@ fn acgjm_alignment_check_when_cache_present() {
     assert!(target.features_128.ink_ratio > 0.05);
     assert!(target.features_128.cc_count >= 1);
 
-    // Also verify build_target_glyph consistency with moji-kage raster
+    // Also verify build_target_glyph consistency with moji-kage-engine raster
     let g = parse_kage("1:0:0:20:100:180:100$1:0:0:100:20:100:180").unwrap();
-    let mask = rasterize_glyph(&g, &MemoryComponentStore::new(), StyleParams::mincho(), 128);
+    let mask = rasterize_glyph(&g, &MemoryGlyphStore::new(), StyleParams::mincho(), 128);
     let tg = build_target_glyph("cross", mask, ScriptHint::Kanji, 0.0, 1, false);
     assert_eq!(tg.features_128.cc_count, 1);
 }

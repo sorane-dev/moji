@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// All linear dimensions are expressed in the 200x200 KAGE coordinate system
 /// unless noted otherwise.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MinchoParams {
     // --- EM Framing (around center (100, 100)) ---

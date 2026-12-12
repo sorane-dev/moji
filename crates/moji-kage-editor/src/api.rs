@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use gloo_net::http::Request;
 use moji_glyph_io::ScriptHint;
-use moji_kage::FontStyle;
+use moji_kage_engine::FontStyle;
 use moji_kage_ai::QualityReport;
 use serde::Deserialize;
 

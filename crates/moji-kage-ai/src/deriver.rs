@@ -1,7 +1,9 @@
 use std::time::Instant;
 
 use moji_glyph_io::{ScriptHint, TargetGlyph};
-use moji_kage::{parse_kage_lossy, ComponentStore, FontStyle};
+use moji_kage_engine::FontStyle;
+use moji_kage_format::GlyphStore as ComponentStore;
+use moji_kage_format::doc::parse_kage_lossy;
 use serde::{Deserialize, Serialize};
 
 use crate::eval::evaluate_kage;

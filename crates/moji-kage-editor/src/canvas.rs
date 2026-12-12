@@ -1,8 +1,9 @@
 use leptos::prelude::*;
-use moji_kage::{
-    centerline_to_svg_path, parse_kage_lossy, render_glyph, stroke_to_svg_path, KageEntry, Point,
-    StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams, centerline_to_svg_path, render_doc_glyph as render_glyph,
+    stroke_to_svg_path,
 };
+use moji_kage_format::doc::{KageEntry, Point, StrokeKind, parse_kage_lossy};
 use wasm_bindgen::JsCast;
 
 use crate::state::{DragHandle, DragKind, EditorState, ToolMode, ViewMode};
@@ -25,15 +26,6 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
         let store = state.component_store.get();
         let style = state.font_style.get();
         render_glyph(&glyph, &store, StyleParams::for_style(style))
-    });
-
-    let mincho_v2_d = Memo::new(move |_| {
-        if state.font_style.get() == moji_kage::FontStyle::Mincho && state.use_mincho_v2.get() {
-            let store = state.component_store.get();
-            crate::engine_bridge::render_mincho_v2_svg_d(&state.kage_text.get(), &store, false).ok()
-        } else {
-            None
-        }
     });
 
     let live_quality = Memo::new(move |_| state.compute_live_quality());
@@ -147,24 +139,24 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                     on:click=move |_| state.tool_mode.set(ToolMode::Select)
                 >"選択/移動"</button>
                 <button
-                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(moji_kage::StrokeKind::Straight)
-                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(moji_kage::StrokeKind::Straight))
+                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(StrokeKind::Straight)
+                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(StrokeKind::Straight))
                 >"+直線(1)"</button>
                 <button
-                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(moji_kage::StrokeKind::Curve)
-                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(moji_kage::StrokeKind::Curve))
+                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(StrokeKind::Curve)
+                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(StrokeKind::Curve))
                 >"+曲線(2)"</button>
                 <button
-                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(moji_kage::StrokeKind::Bend)
-                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(moji_kage::StrokeKind::Bend))
+                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(StrokeKind::Bend)
+                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(StrokeKind::Bend))
                 >"+折れ(3)"</button>
                 <button
-                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(moji_kage::StrokeKind::Cubic)
-                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(moji_kage::StrokeKind::Cubic))
+                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(StrokeKind::Cubic)
+                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(StrokeKind::Cubic))
                 >"+複曲線(6)"</button>
                 <button
-                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(moji_kage::StrokeKind::VertCurve)
-                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(moji_kage::StrokeKind::VertCurve))
+                    class:active=move || state.tool_mode.get() == ToolMode::AddStroke(StrokeKind::VertCurve)
+                    on:click=move |_| state.tool_mode.set(ToolMode::AddStroke(StrokeKind::VertCurve))
                 >"+縦払(7)"</button>
                 <select
                     on:change=move |ev| {
@@ -240,92 +232,51 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
 
                         <g>
                             {move || {
-                                let v2_d = mincho_v2_d.get();
+                                let sel = state.selected_entry.get();
                                 let mode = state.view_mode.get();
-                                let is_wire = state.font_style.get() == moji_kage::FontStyle::Wireframe;
-                                if let (Some(d), false) = (v2_d, is_wire) {
-                                    let base_fill = if mode == ViewMode::DiffHeatmap {
-                                        "rgba(15,23,42,0.18)"
+                                let is_wire = state.font_style.get() == FontStyle::Wireframe;
+                                rendered.get().strokes.into_iter().enumerate().map(|(i, s)| {
+                                    let entry_idx = s.source_entry_idx;
+                                    let is_sel = sel == Some(entry_idx);
+                                    let d = if is_wire {
+                                        centerline_to_svg_path(&s)
                                     } else {
-                                        "#0f172a"
+                                        stroke_to_svg_path(&s)
                                     };
-                                    let hit_strokes = rendered.get().strokes;
-                                    let sel = state.selected_entry.get();
-                                    let hits = hit_strokes.into_iter().enumerate().map(|(i, s)| {
-                                        let entry_idx = s.source_entry_idx;
-                                        let is_sel = sel == Some(entry_idx);
-                                        let d_stroke = stroke_to_svg_path(&s);
-                                        let fill = if is_sel {
-                                            "rgba(29,78,216,0.42)"
-                                        } else {
-                                            "transparent"
-                                        };
-                                        view! {
-                                            <path
-                                                key=i
-                                                d=d_stroke
-                                                fill=fill
-                                                style="cursor:pointer"
-                                                on:pointerdown=move |ev: web_sys::PointerEvent| {
-                                                    if state.tool_mode.get_untracked() == ToolMode::Select {
-                                                        ev.stop_propagation();
-                                                        state.selected_entry.set(Some(entry_idx));
-                                                    }
-                                                }
-                                            />
-                                        }
-                                    }).collect_view();
+                                    let fill = if is_wire {
+                                        "none".to_string()
+                                    } else if mode == ViewMode::DiffHeatmap {
+                                        "rgba(15,23,42,0.18)".to_string()
+                                    } else if is_sel {
+                                        "#1d4ed8".to_string()
+                                    } else {
+                                        "#0f172a".to_string()
+                                    };
+                                    let stroke_c = if is_wire {
+                                        if is_sel { "#1d4ed8" } else { "#0f172a" }
+                                    } else {
+                                        "none"
+                                    };
+                                    let stroke_w = if is_wire { "2.4" } else { "0" };
                                     view! {
-                                        <>
-                                            <path d=d fill=base_fill fill-rule="nonzero" style="pointer-events:none" />
-                                            {hits}
-                                        </>
-                                    }.into_any()
-                                } else {
-                                    let sel = state.selected_entry.get();
-                                    rendered.get().strokes.into_iter().enumerate().map(|(i, s)| {
-                                        let entry_idx = s.source_entry_idx;
-                                        let is_sel = sel == Some(entry_idx);
-                                        let d = if is_wire {
-                                            centerline_to_svg_path(&s)
-                                        } else {
-                                            stroke_to_svg_path(&s)
-                                        };
-                                        let fill = if is_wire {
-                                            "none".to_string()
-                                        } else if mode == ViewMode::DiffHeatmap {
-                                            "rgba(15,23,42,0.18)".to_string()
-                                        } else if is_sel {
-                                            "#1d4ed8".to_string()
-                                        } else {
-                                            "#0f172a".to_string()
-                                        };
-                                        let stroke_c = if is_wire {
-                                            if is_sel { "#1d4ed8" } else { "#0f172a" }
-                                        } else {
-                                            "none"
-                                        };
-                                        let stroke_w = if is_wire { "2.4" } else { "0" };
-                                        view! {
-                                            <path
-                                                key=i
-                                                d=d
-                                                fill=fill
-                                                stroke=stroke_c
-                                                stroke-width=stroke_w
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                style="cursor:pointer"
-                                                on:pointerdown=move |ev: web_sys::PointerEvent| {
-                                                    if state.tool_mode.get_untracked() == ToolMode::Select {
-                                                        ev.stop_propagation();
-                                                        state.selected_entry.set(Some(entry_idx));
-                                                    }
+                                        <path
+                                            key=i
+                                            d=d
+                                            fill=fill
+                                            stroke=stroke_c
+                                            stroke-width=stroke_w
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            style="cursor:pointer"
+                                            on:pointerdown=move |ev: web_sys::PointerEvent| {
+                                                if state.tool_mode.get_untracked() == ToolMode::Select {
+                                                    ev.stop_propagation();
+                                                    state.selected_entry.set(Some(entry_idx));
                                                 }
-                                            />
-                                        }
-                                    }).collect_view().into_any()
-                                }
+                                            }
+                                        />
+                                    }
+                                }).collect_view()
                             }}
                         </g>
 

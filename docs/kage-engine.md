@@ -27,8 +27,8 @@ flowchart LR
 
 | クレート | 役割 | 主な技術要素 |
 | :--- | :--- | :--- |
-| `moji-kage-format` | `dump_newest_only.txt` の高速読込、基本筆画（`1`/`2`/`3`/`4`/`6`/`7`）・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換（`0:99`/`0:98`/`0:97`）の再帰展開 | 単一アリーナ `MemoryGlyphStore`（`2,100,848` 行を展開） |
-| `moji-kage-engine` | 筆画密度・交差解析と可変幅ベジェリボンによるクリーンルーム明朝合成、および重なり除去 | `kurbo`・`linesweeper`（`Topology::from_path`） |
+| `moji-kage-format` | `dump_newest_only.txt` の高速読込（`native-io`）、基本筆画・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換の再帰展開、`doc` 編集 AST | 単一アリーナ `MemoryGlyphStore`（`2,100,848` 行を展開） |
+| `moji-kage-engine` | `mincho-v2` 明朝・ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
 | `moji-kage-font` | KAGE 座標（`200x200` y-down）から EM 座標（`upem=2048, ascender=1802, descender=-246`）への変換と SFNT 出力 | `write-fonts`（`cmap` Format 4/12/14 IVS, `post` v2.0, `vhea`/`vmtx`） |
 | `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、ギャップ原因分類、32 パラメータの大域探索、全到達可能グリフ監査（`audit-all` + `summary.json`）、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
 | `moji-kage-cli` | 単体描画（`render`）・評価（`eval`）・最適化（`tune`）・全件監査（`audit-all`）・TTF 生成（`build-font`）を提供する `moji-kage` CLI | `clap` |

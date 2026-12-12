@@ -5,10 +5,16 @@ use leptos::prelude::*;
 use moji_glyph_io::{
     build_target_glyph, FontGlyphCatalogEntry, ScriptHint, TargetGlyph,
 };
-use moji_kage::{
-    expand_single_component, parse_kage_lossy, rasterize_glyph, render_glyph, ComponentStore,
-    FontStyle, KageEntry, KageGlyph, KageStroke, MemoryComponentStore, Point, StrokeKind,
-    StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
+    render_doc_glyph as render_glyph, rendered_to_svg,
+};
+use moji_kage_format::doc::{
+    KageEntry, KageGlyph, KageStroke, Point, StrokeKind, expand_single_component,
+    parse_kage_lossy,
+};
+use moji_kage_format::{
+    GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore,
 };
 use moji_kage_ai::{compute_diff_rgba, evaluate_kage, QualityReport};
 use serde::{Deserialize, Serialize};
@@ -123,7 +129,6 @@ pub struct EditorState {
 
     pub tool_mode: RwSignal<ToolMode>,
     pub font_style: RwSignal<FontStyle>,
-    pub use_mincho_v2: RwSignal<bool>,
     pub view_mode: RwSignal<ViewMode>,
     pub sidebar_tab: RwSignal<SidebarTab>,
     pub grid_snap: RwSignal<u32>,
@@ -190,8 +195,8 @@ impl EditorState {
         let initial_hits: Vec<ComponentSearchHit> = store
             .iter()
             .map(|(name, kage)| ComponentSearchHit {
-                name: name.clone(),
-                kage: kage.clone(),
+                name: name.to_string(),
+                kage: kage.to_string(),
                 stroke_count: parse_kage_lossy(kage).0.stroke_count() as u16,
             })
             .collect();
@@ -207,7 +212,6 @@ impl EditorState {
             drawing_cur: RwSignal::new(None),
             tool_mode: RwSignal::new(ToolMode::Select),
             font_style: RwSignal::new(FontStyle::Mincho),
-            use_mincho_v2: RwSignal::new(true),
             view_mode: RwSignal::new(ViewMode::Overlay),
             sidebar_tab: RwSignal::new(SidebarTab::GjQueue),
             grid_snap: RwSignal::new(2),
@@ -618,5 +622,5 @@ impl EditorState {
 pub fn render_preview_svg(kage: &str, store: &dyn ComponentStore, style: FontStyle) -> String {
     let (glyph, _) = parse_kage_lossy(kage);
     let rendered = render_glyph(&glyph, store, StyleParams::for_style(style));
-    moji_kage::to_svg(&rendered, 48)
+    rendered_to_svg(&rendered, 48)
 }

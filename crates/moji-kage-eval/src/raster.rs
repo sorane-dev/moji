@@ -2,57 +2,13 @@ use std::fs::{self, File};
 use std::io::BufWriter;
 use std::path::Path;
 
-use kurbo::{BezPath, PathEl};
-use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+use kurbo::BezPath;
 
 use crate::EvalError;
 
 /// Rasterize a KAGE-space `[0, 200]` `BezPath` into a `size x size` grayscale alpha buffer (`0..=255`).
 pub fn rasterize_kage_path(path: &BezPath, size: u32) -> Vec<u8> {
-    let len = (size as usize) * (size as usize);
-    if path.elements().is_empty() || size == 0 {
-        return vec![0; len];
-    }
-
-    let mut pb = PathBuilder::new();
-    for el in path.elements() {
-        match *el {
-            PathEl::MoveTo(p) => pb.move_to(p.x as f32, p.y as f32),
-            PathEl::LineTo(p) => pb.line_to(p.x as f32, p.y as f32),
-            PathEl::QuadTo(p1, p2) => pb.quad_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32),
-            PathEl::CurveTo(p1, p2, p3) => pb.cubic_to(
-                p1.x as f32,
-                p1.y as f32,
-                p2.x as f32,
-                p2.y as f32,
-                p3.x as f32,
-                p3.y as f32,
-            ),
-            PathEl::ClosePath => pb.close(),
-        }
-    }
-
-    let Some(skia_path) = pb.finish() else {
-        return vec![0; len];
-    };
-    let Some(mut pixmap) = Pixmap::new(size, size) else {
-        return vec![0; len];
-    };
-
-    let mut paint = Paint::default();
-    paint.set_color_rgba8(255, 255, 255, 255);
-    paint.anti_alias = true;
-
-    let s = size as f32 / 200.0;
-    pixmap.fill_path(
-        &skia_path,
-        &paint,
-        FillRule::Winding,
-        Transform::from_scale(s, s),
-        None,
-    );
-
-    pixmap.data().iter().skip(3).step_by(4).copied().collect()
+    moji_kage_engine::raster::rasterize_path_u8(path, size)
 }
 
 pub fn encode_png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, EvalError> {

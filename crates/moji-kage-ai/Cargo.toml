@@ -15,7 +15,8 @@ cuda = ["burn-ml", "burn/cuda"]
 metal = ["burn-ml", "burn/metal"]
 
 [dependencies]
-moji-kage = { workspace = true }
+moji-kage-format = { workspace = true, default-features = false }
+moji-kage-engine = { workspace = true, default-features = false, features = ["raster"] }
 moji-glyph-io = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true, optional = true }

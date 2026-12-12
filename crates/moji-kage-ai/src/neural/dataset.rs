@@ -1,8 +1,10 @@
 use burn::prelude::*;
 use moji_glyph_io::{extract_features_from_ink, is_non_empty_kage, GlyphFeatures, GlyphWikiDataset};
-use moji_kage::{
-    parse_kage_lossy, rasterize_glyph, resolve_glyph, FontStyle, KageEntry, KageGlyph,
-    KageStroke, Point, StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
+};
+use moji_kage_format::doc::{
+    KageEntry, KageGlyph, KageStroke, Point, parse_kage_lossy, resolve_glyph,
 };
 
 use crate::index::classify_glyphwiki_name;
@@ -141,8 +143,8 @@ pub fn build_multi_script_samples_with_priority(
             2 if include_kuzushiji_aug => {
                 apply_elastic_kuzushiji_warp(&mut strokes, idx as u64);
                 let mut p = StyleParams::mincho();
-                p.min_half_h = 3.2;
-                p.min_half_v = 6.6;
+                p.mincho.horiz_half_w = 3.2;
+                p.mincho.vert_half_w = 7.4;
                 p
             }
             _ => StyleParams::mincho(),
@@ -212,7 +214,7 @@ pub fn make_contrastive_views(
             StyleParams::for_style(FontStyle::Gothic)
         } else {
             let mut p = StyleParams::mincho();
-            p.min_half_v = 6.8;
+            p.mincho.vert_half_w = 7.4;
             p
         };
         let m_b = rasterize_glyph(&warped, &gw.store, p_b, 64);

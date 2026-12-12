@@ -620,7 +620,7 @@ pub fn summarize<'a>(items: impl Iterator<Item = &'a GlyphEval>) -> AggregateSum
 /// Evaluate all entries and IVS pairs in `corpus` using `params`.
 pub fn evaluate_corpus(corpus: &Corpus, params: &MinchoParams, remove_overlaps: bool) -> EvalReport {
     let opts = RenderOptions {
-        params: params.clone(),
+        params: *params,
         max_depth: 12,
         remove_overlaps,
     };

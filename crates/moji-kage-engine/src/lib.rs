@@ -7,13 +7,31 @@ pub mod analyze;
 pub mod boolean;
 pub mod mincho;
 pub mod params;
+#[cfg(feature = "raster")]
+pub mod raster;
 pub mod ribbon;
+pub mod style;
+pub mod styled;
 pub mod svg;
 
 pub use analyze::{AnalyzedStroke, analyze_strokes};
 pub use boolean::{OutlineStats, inspect_outline, remove_overlaps};
-pub use mincho::{RenderOptions, render_glyph, render_kage, render_strokes};
+pub use mincho::{
+    RenderOptions, render_glyph, render_kage, render_strokes, render_strokes_for_source_entry,
+    render_strokes_per_stroke,
+};
 pub use params::{MinchoParams, ParamSpec};
+#[cfg(feature = "raster")]
+pub use raster::{
+    StrokeRasterCache, iou_masks, rasterize_doc_glyph, rasterize_path_f32, rasterize_path_u8,
+    rasterize_rendered, rasterize_rendered_strokes,
+};
+pub use style::{FontStyle, StyleParams};
+pub use styled::{
+    RenderedGlyph, RenderedStroke, centerline_to_svg_path, render_doc_glyph,
+    render_expanded_doc_strokes, render_styled_strokes, rendered_to_svg, stroke_centerline,
+    stroke_to_svg_path,
+};
 pub use svg::{to_svg_document, to_svg_path};
 
 use thiserror::Error;

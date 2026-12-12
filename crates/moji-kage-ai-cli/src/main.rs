@@ -15,9 +15,13 @@ use moji_glyph_io::{
     is_non_empty_kage, load_gj_codes_csv, load_glyphwiki_dump, load_image_bytes,
     load_missing_gj_jsonl, write_audit_outputs, FontAlignMode, ScriptHint,
 };
-use moji_kage::{
-    parse_kage_lossy, rasterize_glyph, render_glyph, resolve_glyph, to_svg, FontStyle,
-    KageEntry, MemoryComponentStore, StyleParams,
+use moji_kage_engine::{
+    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
+    render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
+};
+use moji_kage_format::MemoryGlyphStore as MemoryComponentStore;
+use moji_kage_format::doc::{
+    KageEntry, KageGlyph, parse_kage_lossy, resolve_glyph,
 };
 use moji_kage_ai::neural::dataset::apply_elastic_kuzushiji_warp;
 use moji_kage_ai::neural::{
@@ -863,12 +867,12 @@ async fn run() -> Result<(), String> {
                         let exp = resolve_glyph(&parsed, &gw.store, 12);
                         let mut strokes: Vec<_> = exp.into_iter().map(|e| e.stroke).collect();
                         apply_elastic_kuzushiji_warp(&mut strokes, i as u64 + 99);
-                        parsed = moji_kage::KageGlyph {
-                            entries: strokes.into_iter().map(moji_kage::KageEntry::Stroke).collect(),
+                        parsed = KageGlyph {
+                            entries: strokes.into_iter().map(KageEntry::Stroke).collect(),
                         };
                         let mut p = StyleParams::mincho();
-                        p.min_half_h = 3.2;
-                        p.min_half_v = 6.5;
+                        p.mincho.horiz_half_w = 3.2;
+                        p.mincho.vert_half_w = 7.4;
                         p
                     } else {
                         StyleParams::mincho()
@@ -1043,12 +1047,12 @@ async fn run() -> Result<(), String> {
                         let exp = resolve_glyph(&parsed, &gw.store, 12);
                         let mut strokes: Vec<_> = exp.into_iter().map(|e| e.stroke).collect();
                         apply_elastic_kuzushiji_warp(&mut strokes, i as u64 + 99);
-                        parsed = moji_kage::KageGlyph {
+                        parsed = KageGlyph {
                             entries: strokes.into_iter().map(KageEntry::Stroke).collect(),
                         };
                         let mut p = StyleParams::mincho();
-                        p.min_half_h = 3.2;
-                        p.min_half_v = 6.5;
+                        p.mincho.horiz_half_w = 3.2;
+                        p.mincho.vert_half_w = 7.4;
                         p
                     } else {
                         StyleParams::mincho()

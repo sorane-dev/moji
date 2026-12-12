@@ -1,4 +1,5 @@
 use kurbo::{BezPath, PathEl, Shape};
+#[cfg(feature = "boolean-ops")]
 use linesweeper::topology::Topology;
 
 use crate::EngineError;
@@ -81,37 +82,50 @@ fn classify_sub(sub: &BezPath, stats: &mut OutlineStats) {
 ///
 /// Outer contours are emitted with positive area and inner hole contours with negative area.
 pub fn remove_overlaps(path: &BezPath) -> Result<BezPath, EngineError> {
-    if path.elements().is_empty() {
-        return Ok(BezPath::new());
+    #[cfg(not(feature = "boolean-ops"))]
+    {
+        let _ = path;
+        Err(EngineError::BooleanOp(
+            "boolean-ops feature is disabled".into(),
+        ))
     }
-    let bbox = path.bounding_box();
-    let max_abs = bbox
-        .min_x()
-        .abs()
-        .max(bbox.min_y().abs())
-        .max(bbox.max_x().abs())
-        .max(bbox.max_y().abs());
-    if !max_abs.is_finite() {
-        return Err(EngineError::BooleanOp("non-finite coordinates in input".into()));
-    }
-    let eps = (max_abs * 1e-6).max(1e-4);
 
-    let topology = Topology::<i32>::from_path(path, eps)
-        .map_err(|e| EngineError::BooleanOp(format!("{e:?}")))?;
-    let contours = topology.contours(|&w| w != 0);
-
-    let mut out = BezPath::new();
-    for contour in contours.contours() {
-        let mut p = contour.path.clone();
-        let is_outer = contour.parent.is_none();
-        let area = p.area();
-        if (is_outer && area < 0.0) || (!is_outer && area > 0.0) {
-            p = p.reverse_subpaths();
+    #[cfg(feature = "boolean-ops")]
+    {
+        if path.elements().is_empty() {
+            return Ok(BezPath::new());
         }
-        for el in p.elements() {
-            out.push(*el);
+        let bbox = path.bounding_box();
+        let max_abs = bbox
+            .min_x()
+            .abs()
+            .max(bbox.min_y().abs())
+            .max(bbox.max_x().abs())
+            .max(bbox.max_y().abs());
+        if !max_abs.is_finite() {
+            return Err(EngineError::BooleanOp(
+                "non-finite coordinates in input".into(),
+            ));
         }
-    }
+        let eps = (max_abs * 1e-6).max(1e-4);
 
-    Ok(out)
+        let topology = Topology::<i32>::from_path(path, eps)
+            .map_err(|e| EngineError::BooleanOp(format!("{e:?}")))?;
+        let contours = topology.contours(|&w| w != 0);
+
+        let mut out = BezPath::new();
+        for contour in contours.contours() {
+            let mut p = contour.path.clone();
+            let is_outer = contour.parent.is_none();
+            let area = p.area();
+            if (is_outer && area < 0.0) || (!is_outer && area > 0.0) {
+                p = p.reverse_subpaths();
+            }
+            for el in p.elements() {
+                out.push(*el);
+            }
+        }
+
+        Ok(out)
+    }
 }

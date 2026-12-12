@@ -50,6 +50,13 @@ pub fn render_kage<S: GlyphStore + ?Sized>(
     render_strokes(&expanded.strokes, options)
 }
 
+/// Return the global EM framing affine transform applied to synthesized Mincho outlines.
+pub(crate) fn framing_affine(params: &MinchoParams) -> Affine {
+    Affine::translate(Vec2::new(100.0 + params.offset_x, 100.0 + params.offset_y))
+        * Affine::scale_non_uniform(params.scale_x, params.scale_y)
+        * Affine::translate(Vec2::new(-100.0, -100.0))
+}
+
 /// Synthesize a Mincho `kurbo::BezPath` from already-expanded KAGE primitive strokes.
 pub fn render_strokes(
     strokes: &[ExpandedStroke],
@@ -77,12 +84,79 @@ pub fn render_strokes(
         combined = remove_overlaps(&combined)?;
     }
 
-    let framing = Affine::translate(Vec2::new(100.0 + params.offset_x, 100.0 + params.offset_y))
-        * Affine::scale_non_uniform(params.scale_x, params.scale_y)
-        * Affine::translate(Vec2::new(-100.0, -100.0));
-    combined.apply_affine(framing);
+    combined.apply_affine(framing_affine(params));
 
     Ok(combined)
+}
+
+/// Synthesize one Mincho `kurbo::BezPath` per input stroke in `strokes`.
+///
+/// Density and corner context are computed across the entire glyph, and the same
+/// EM framing affine is applied so concatenating the outputs matches `render_strokes`.
+pub fn render_strokes_per_stroke(
+    strokes: &[ExpandedStroke],
+    options: &RenderOptions,
+) -> Result<Vec<BezPath>, EngineError> {
+    let params = &options.params;
+    let analyzed = analyze_strokes(strokes, params);
+    let framing = framing_affine(params);
+    let mut out = Vec::with_capacity(analyzed.len());
+
+    for a in &analyzed {
+        let mut per = Vec::with_capacity(4);
+        build_analyzed_stroke(a, params, &mut per);
+        let mut combined = BezPath::new();
+        for sp in per {
+            if sp.elements().is_empty() {
+                continue;
+            }
+            for el in sp.elements() {
+                combined.push(*el);
+            }
+        }
+        if options.remove_overlaps && !combined.elements().is_empty() {
+            combined = remove_overlaps(&combined)?;
+        }
+        if !combined.elements().is_empty() {
+            combined.apply_affine(framing);
+        }
+        out.push(combined);
+    }
+
+    Ok(out)
+}
+
+/// Synthesize only the Mincho `kurbo::BezPath` elements belonging to `target_entry_idx`,
+/// while computing full-glyph density and corner context from all `strokes`.
+pub fn render_strokes_for_source_entry(
+    strokes: &[ExpandedStroke],
+    sources: &[usize],
+    target_entry_idx: usize,
+    options: &RenderOptions,
+) -> BezPath {
+    let params = &options.params;
+    let analyzed = analyze_strokes(strokes, params);
+    let mut stroke_paths = Vec::with_capacity(4);
+
+    for (idx, a) in analyzed.iter().enumerate() {
+        if sources.get(idx).copied() == Some(target_entry_idx) {
+            build_analyzed_stroke(a, params, &mut stroke_paths);
+        }
+    }
+
+    let mut combined = BezPath::new();
+    for sp in stroke_paths {
+        if sp.elements().is_empty() {
+            continue;
+        }
+        for el in sp.elements() {
+            combined.push(*el);
+        }
+    }
+    if !combined.elements().is_empty() {
+        combined.apply_affine(framing_affine(params));
+    }
+    combined
 }
 
 #[inline]
@@ -945,7 +1019,7 @@ fn build_bend(
     out.push(build_ribbon(&samples, start_cap, end_cap));
 }
 
-fn build_hook_polygon(
+pub(crate) fn build_hook_polygon(
     anchor: Point,
     _stem_tan: Vec2,
     stem_hw: f64,

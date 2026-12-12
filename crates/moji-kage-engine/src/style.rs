@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::params::MinchoParams;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum FontStyle {
     #[default]
@@ -21,53 +23,43 @@ impl FontStyle {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StyleParams {
     pub style: FontStyle,
-    /// Half-width for horizontal strokes in Mincho (full width ~ 2 * min_half_h).
-    pub min_half_h: f32,
-    /// Half-width for vertical strokes in Mincho (full width ~ 2 * min_half_v).
-    pub min_half_v: f32,
+    /// Typographic parameters used when rendering in `FontStyle::Mincho`.
+    pub mincho: MinchoParams,
     /// Uniform half-width for Gothic strokes.
-    pub gothic_half_width: f32,
-    /// Wireframe stroke half-width when rasterized/exported.
-    pub wireframe_half_width: f32,
-    /// Scale multiplier for Mincho uroko triangles and entry serifs.
-    pub serif_scale: f32,
+    pub gothic_half_width: f64,
+    /// Wireframe stroke half-width when rasterized or exported as SVG fills.
+    pub wireframe_half_width: f64,
 }
 
 impl StyleParams {
-    pub const fn mincho() -> Self {
+    pub fn mincho() -> Self {
         Self {
             style: FontStyle::Mincho,
-            min_half_h: 2.35,
-            min_half_v: 5.65,
+            mincho: MinchoParams::default(),
             gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
-            serif_scale: 1.0,
         }
     }
 
-    pub const fn gothic() -> Self {
+    pub fn gothic() -> Self {
         Self {
             style: FontStyle::Gothic,
-            min_half_h: 4.8,
-            min_half_v: 4.8,
+            mincho: MinchoParams::default(),
             gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
-            serif_scale: 0.0,
         }
     }
 
-    pub const fn wireframe() -> Self {
+    pub fn wireframe() -> Self {
         Self {
             style: FontStyle::Wireframe,
-            min_half_h: 1.6,
-            min_half_v: 1.6,
-            gothic_half_width: 1.6,
+            mincho: MinchoParams::default(),
+            gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
-            serif_scale: 0.0,
         }
     }
 
-    pub const fn for_style(style: FontStyle) -> Self {
+    pub fn for_style(style: FontStyle) -> Self {
         match style {
             FontStyle::Mincho => Self::mincho(),
             FontStyle::Gothic => Self::gothic(),

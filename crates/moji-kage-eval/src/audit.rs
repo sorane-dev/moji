@@ -844,7 +844,7 @@ pub fn run_full_audit<S: GlyphStore + Sync>(
     );
 
     let opts = RenderOptions {
-        params: params.clone(),
+        params: *params,
         max_depth: 12,
         remove_overlaps: false,
     };

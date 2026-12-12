@@ -5,18 +5,18 @@ use moji_glyph_io::{
     encode_ink_to_png_data_url, extract_font_glyph_by_codepoint_opts, FontAlignMode, GjAuditEntry,
     ScriptHint,
 };
-use moji_kage::{iou_masks, parse_kage_lossy, ComponentStore, KageEntry};
 use moji_kage_ai::{DerivedCandidate, QualityReport};
+use moji_kage_engine::raster::{iou_masks, rasterize_path_f32};
 use moji_kage_engine::{render_kage, MinchoParams, RenderOptions};
 use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
+use moji_kage_format::doc::{parse_kage_lossy, KageEntry};
 use moji_kage_format::GlyphStore;
 use serde::{Deserialize, Serialize};
-use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 use crate::server::{canonical_gj_glyphwiki_name, ExportBundle, SavedDraftRecord};
 
 struct OverlayGlyphStore<'a> {
-    base: &'a dyn ComponentStore,
+    base: &'a dyn GlyphStore,
     extra: HashMap<String, String>,
 }
 
@@ -45,54 +45,7 @@ pub fn parse_provisional_codepoint(hex: &str) -> Option<char> {
 }
 
 pub fn rasterize_bezpath_128(path: &kurbo::BezPath) -> Vec<f32> {
-    let size = 128u32;
-    let len = (size * size) as usize;
-    if path.elements().is_empty() {
-        return vec![0.0; len];
-    }
-    let mut pb = PathBuilder::new();
-    for el in path.elements() {
-        match *el {
-            kurbo::PathEl::MoveTo(p) => pb.move_to(p.x as f32, p.y as f32),
-            kurbo::PathEl::LineTo(p) => pb.line_to(p.x as f32, p.y as f32),
-            kurbo::PathEl::QuadTo(p1, p2) => {
-                pb.quad_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32)
-            }
-            kurbo::PathEl::CurveTo(p1, p2, p3) => pb.cubic_to(
-                p1.x as f32,
-                p1.y as f32,
-                p2.x as f32,
-                p2.y as f32,
-                p3.x as f32,
-                p3.y as f32,
-            ),
-            kurbo::PathEl::ClosePath => pb.close(),
-        }
-    }
-    let Some(skia_path) = pb.finish() else {
-        return vec![0.0; len];
-    };
-    let Some(mut pixmap) = Pixmap::new(size, size) else {
-        return vec![0.0; len];
-    };
-    let mut paint = Paint::default();
-    paint.set_color_rgba8(255, 255, 255, 255);
-    paint.anti_alias = true;
-    let scale = size as f32 / 200.0;
-    pixmap.fill_path(
-        &skia_path,
-        &paint,
-        FillRule::Winding,
-        Transform::from_scale(scale, scale),
-        None,
-    );
-    pixmap
-        .data()
-        .iter()
-        .skip(3)
-        .step_by(4)
-        .map(|&a| a as f32 / 255.0)
-        .collect()
+    rasterize_path_f32(path, 128)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -108,7 +61,7 @@ pub struct TtfBuildSummary {
 pub fn build_bundle_ttf(
     bundle: &ExportBundle,
     drafts_by_gw: &HashMap<String, &SavedDraftRecord>,
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     acgjm_ttf: Option<&[u8]>,
     out_ttf: &Path,
 ) -> Result<TtfBuildSummary, String> {
@@ -247,7 +200,7 @@ pub struct GjShowcasePack {
 
 fn collect_transitive_deps_into(
     kage: &str,
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     deps: &mut BTreeMap<String, String>,
     visited: &mut HashSet<String>,
     depth: usize,
@@ -274,7 +227,7 @@ pub fn build_showcase_pack(
     drafts: &[SavedDraftRecord],
     missing_entries: &[GjAuditEntry],
     acgjm_ttf: &[u8],
-    store: &dyn ComponentStore,
+    store: &dyn GlyphStore,
     phase_label: &str,
 ) -> GjShowcasePack {
     let missing_map: HashMap<&str, &GjAuditEntry> = missing_entries
@@ -344,8 +297,8 @@ pub fn build_showcase_pack(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use moji_kage::MemoryComponentStore;
     use moji_kage_ai::TriageStatus;
+    use moji_kage_format::MemoryGlyphStore;
     use ttf_parser::OutlineBuilder;
 
     struct CountOutlineOps(usize);
@@ -395,7 +348,7 @@ mod tests {
 
     #[test]
     fn export_bundle_compiles_valid_mincho_v2_ttf_and_parses_with_ttf_parser() {
-        let mut store = MemoryComponentStore::new();
+        let mut store = MemoryGlyphStore::new();
         store.insert("u4e00", "1:0:2:20:100:180:100");
 
         let rec_direct = SavedDraftRecord {
