@@ -1,0 +1,46 @@
+name: Rust Workspace & WASM CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Workspace Tests & WASM Editor Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain (with wasm32 target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace unit & integration tests
+        run: cargo test --workspace --exclude moji-kage-editor
+
+      - name: Check Web KAGE Editor WASM compilation
+        run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown
+
+      - name: Install Trunk & wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.2,wasm-bindgen-cli@0.2.130
+
+      - name: Build Web KAGE Editor static bundle
+        working-directory: crates/moji-kage-editor
+        run: |
+          trunk build --release --public-url ./ --dist ../../site/public/kage-editor
+          test -f ../../site/public/kage-editor/index.html && test -f ../../site/public/kage-editor/report.html

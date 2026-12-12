@@ -9,11 +9,19 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [原資料・編集判断・検索のデータ設計](docs/data-model.md)
 - [データソースと原本からの再現](docs/sources.md)
 - [最初の成果と実装ロードマップ](docs/roadmap.md)
+- [Rust 版 KAGE Engine と基準フォント適合ループ](docs/kage-engine.md)
+- [手書き検索エンジンの使い方と評価](docs/handwriting.md)
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 
-現在は設計段階です。このリポジトリの実装と公開済みデータは、成果がそろうごとにここから案内します。現行の検索サービスと gjs の辞書は引き続き次のリンクから利用できます。 [現行サイト](https://moji.sorane.dev/) · [gjs の異体字辞書](https://moji.sorane.dev/datasets/variant-clusters/)
+Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [Web 版 KAGE エディター](https://moji.sorane.dev/kage-editor/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
 
-このリポジトリの独自コードと文書は [MIT License](LICENSE) で提供します。取り込む資料、KAGE 定義、派生フォント、配布データには各成果物の利用条件を表示します。
+このリポジトリの独自コードと文書は [MIT License](LICENSE)、`crates/moji-kage-*` のクレート群は Rust 標準のデュアルライセンス（[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)）で提供します。取り込む資料、KAGE 定義、派生フォント、配布データには各成果物の利用条件を表示します。
+
+## 公開サイトのデプロイ
+
+`main` の `site/` または KAGE エディター関連クレート（`crates/moji-kage/`・`crates/moji-glyph-io/`・`crates/moji-kage-ai/`・`crates/moji-kage-editor/`）を変更すると、[GitHub Actions](.github/workflows/deploy-site.yml) が Leptos WASM 版 Web KAGE エディターを `site/public/kage-editor/` へビルドしたうえで Cloudflare Worker `moji` を更新します。手動実行も `main` を指定します。GitHub の `production` 環境で `CLOUDFLARE_ACCOUNT_ID` を変数、`CLOUDFLARE_API_TOKEN` を Worker `moji` のデプロイ用シークレットとして設定します。カスタムドメインの関連付けは Cloudflare 側で管理します。
+
+公開ページは `site/public/` に置き、Web KAGE エディター（`/kage-editor/`）および導出精度レポート（`/kage-editor/report.html`）が配信されます。`/_moji/health` で配信中のコミットを確認できます。
 
 ## 設計書の書式
 

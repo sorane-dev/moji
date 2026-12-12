@@ -267,6 +267,24 @@
       ]
     },
     {
+      "id": "ipamj-reference-font",
+      "title": "IPAmj明朝フォント",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "006.01",
+      "landing_url": "https://moji.or.jp/mojikiban/font/",
+      "terms": "IPA Font License Agreement v1.0（同梱 IPA_Font_License_Agreement_v1.0.txt）",
+      "use": "MJ文字図形の参照字形（KAGE の評価・比較、手書き検索用）",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "ipamjm00601.zip",
+          "url": "https://dforest.watch.impress.co.jp/library/i/ipamjfont/10750/ipamjm00601.zip",
+          "bytes": 31225985,
+          "sha256": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68"
+        }
+      ]
+    },
+    {
       "id": "joyo",
       "title": "常用漢字表",
       "publisher": "内閣 / 文化庁",
@@ -395,6 +413,24 @@
           "url": "https://raw.githubusercontent.com/cjkvi/cjkvi-ids/86b4d16159f0079437870408f0ca186e529015db/README.md",
           "bytes": 3644,
           "sha256": "810382e8b554a6adca612e915191cd031b9bb02121c12aa3387131af57ea46de"
+        }
+      ]
+    },
+    {
+      "id": "kanjivg",
+      "title": "KanjiVG",
+      "publisher": "Ulrich Apel / KanjiVG contributors",
+      "version": "r20260714",
+      "landing_url": "https://github.com/KanjiVG/kanjivg/releases/tag/r20260714",
+      "terms": "CC BY-SA 3.0",
+      "use": "手書き検索の参照用筆跡",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "kanjivg-20260714.xml.gz",
+          "url": "https://github.com/KanjiVG/kanjivg/releases/download/r20260714/kanjivg-20260714.xml.gz",
+          "bytes": 3608635,
+          "sha256": "d4a8e5e11533fe6a5d81a158b2c153964322641d2982c90a919461f3c06dca6b"
         }
       ]
     },

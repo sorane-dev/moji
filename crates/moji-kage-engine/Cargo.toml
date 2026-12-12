@@ -1,0 +1,15 @@
+[package]
+name = "moji-kage-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Clean-room cubic-Bezier KAGE glyph outline synthesizer"
+
+[dependencies]
+kurbo.workspace = true
+linesweeper.workspace = true
+moji-kage-format.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

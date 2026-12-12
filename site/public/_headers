@@ -1,0 +1,15 @@
+/kage-editor/*.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/kage-editor/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/kage-editor/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/kage-editor/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/kage-editor/report.html
+  Cache-Control: public, max-age=0, must-revalidate
