@@ -71,6 +71,6 @@ flowchart TD
 
 ## ライセンスと来歴
 
-独自のコードと文書は [MIT License](../LICENSE) とします。第三者データは出典ごとの条件を保持し、公開 API やエクスポートごとに版、出典、利用条件を表示します。判断の根拠を公開できる範囲と、資料や画像そのものを再配布できる範囲は個別に記録します。
+独自のコード・設定・文書は [MIT または Apache-2.0](../LICENSE) とします。第三者データは出典ごとの条件を保持し、公開 API やエクスポートごとに版、出典、利用条件を表示します。判断の根拠を公開できる範囲と、資料や画像そのものを再配布できる範囲は個別に記録します。
 
 GlyphWiki の定義と KAGE エンジンにはそれぞれの利用条件があります。追加文字行政事務標準明朝 `acgjm` には SIL OFL 1.1 とデジタル庁の独自ライセンスの選択肢があります。照合、座標の最適化、骨格抽出など、参照の仕方を字形の版に記録し、KAGE 定義、SVG、フォント、GlyphWiki 投稿それぞれで公開条件を確認します。MJ 文字情報一覧表と gjs 完全版の継承条件は配布条件に反映します。 [KAGEエンジンのライセンス](https://github.com/kurgm/kage-engine#license--ライセンス) · [公式参照フォントの利用条件](https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font) · [SIL OFL FAQ](https://openfontlicense.org/ofl-faq/) · [MJ文字情報一覧表](https://moji.or.jp/mojikiban/mjlist/)

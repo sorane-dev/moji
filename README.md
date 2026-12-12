@@ -14,7 +14,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
 
-このリポジトリの独自コードと文書は [MIT License](LICENSE)、`crates/moji-kage-*` のクレート群は Rust 標準のデュアルライセンス（[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)）で提供します。取り込む資料、KAGE 定義、派生フォント、配布データには各成果物の利用条件を表示します。
+このリポジトリの独自コード・設定・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます。適用範囲は [LICENSE](LICENSE) に記載しています。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 
 ## 公開サイトのデプロイ
 

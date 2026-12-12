@@ -3,7 +3,7 @@ name = "moji-handwriting"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
-license = "MIT"
+license.workspace = true
 
 [features]
 handwriting-cli = ["dep:roxmltree", "dep:serde", "dep:serde_json", "dep:svgtypes", "dep:tiny-skia", "dep:ttf-parser"]
