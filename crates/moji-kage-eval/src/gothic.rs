@@ -1847,11 +1847,11 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
     // Tier 2: Optional intrinsic MJ/GJ Gothic structural, density & counter audit
     let mut tier2_targets: Vec<AuditTarget> = Vec::new();
     if let Some(ip) = ipamj {
-        let (t, _) = collect_font_targets(store, ip, SourceSet::Ipamj);
+        let (t, _) = collect_font_targets(store, ip, SourceSet::Ipamj, None);
         tier2_targets.extend(t);
     }
     if let Some(gj) = acgjm {
-        let (t, _) = collect_font_targets(store, gj, SourceSet::Acgjm);
+        let (t, _) = collect_font_targets(store, gj, SourceSet::Acgjm, None);
         tier2_targets.extend(t);
     }
 
