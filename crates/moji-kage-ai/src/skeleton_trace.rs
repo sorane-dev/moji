@@ -12,8 +12,8 @@ use crate::optimizer::{optimize_kage, OptimizeConfig};
 pub fn effective_script_hint(target: &TargetGlyph) -> ScriptHint {
     if target.script_hint == ScriptHint::Kana
         || (target.script_hint != ScriptHint::Kuzushiji
-            && target.curve_ratio >= 0.89
-            && target.features_64.ink_ratio <= 0.21)
+            && target.curve_ratio >= 0.86
+            && target.features_64.ink_ratio <= 0.24)
     {
         ScriptHint::Kana
     } else {

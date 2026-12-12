@@ -432,4 +432,93 @@ fn polish_final_mincho_v2_trims_spurious_extra_stroke_and_is_monotonic() {
     );
 }
 
+#[test]
+fn polish_final_mincho_v2_prunes_mutually_masking_duplicate_extra_strokes() {
+    let store = MemoryComponentStore::new();
+    let clean = parse_kage("1:0:0:24:100:176:100$1:0:0:100:24:100:176").unwrap();
+    let mask = rasterize_glyph(&clean, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("cross-dup-pair", mask, ScriptHint::Kanji, 0.0, 2, false);
+
+    // Two overlapping off-target strokes mask each other against single-stroke removal
+    let noisy = parse_kage(
+        "1:0:0:24:100:176:100$1:0:0:100:24:100:176$1:0:0:20:30:95:30$1:0:0:22:31:93:31",
+    )
+    .unwrap();
+    let orig_rep = evaluate_kage(&target, &noisy, &store, FontStyle::Mincho);
+    let (polished, pol_rep) =
+        moji_kage_ai::polish_final_mincho_v2(&target, &noisy, &store, FontStyle::Mincho);
+
+    assert_eq!(
+        polished.entries.len(),
+        2,
+        "expected both masking duplicate off-target strokes removed: {}",
+        polished.to_kage_string()
+    );
+    assert_eq!(pol_rep.status, moji_kage_ai::TriageStatus::HighConfidence);
+    assert!(pol_rep.max_extra_blob <= 18);
+    assert!(pol_rep.iou > orig_rep.iou + 0.05);
+}
+
+#[test]
+fn polish_final_mincho_v2_patches_concentrated_missing_blob() {
+    let store = MemoryComponentStore::new();
+    let clean =
+        parse_kage("1:0:0:24:100:176:100$1:0:0:100:24:100:176$1:0:0:118:145:178:145").unwrap();
+    let mask = rasterize_glyph(&clean, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("cross-patch-miss", mask, ScriptHint::Kanji, 0.0, 3, false);
+
+    let missing_bar = parse_kage("1:0:0:24:100:176:100$1:0:0:100:24:100:176").unwrap();
+    let orig_rep = evaluate_kage(&target, &missing_bar, &store, FontStyle::Mincho);
+    assert!(
+        orig_rep.max_missing_blob > 18,
+        "test setup must start with >18 missing blob, got {}",
+        orig_rep.max_missing_blob
+    );
+
+    let (polished, pol_rep) =
+        moji_kage_ai::polish_final_mincho_v2(&target, &missing_bar, &store, FontStyle::Mincho);
+    assert!(
+        pol_rep.max_missing_blob <= 18,
+        "expected missing blob <= 18 after patching, got {} (kage={})",
+        pol_rep.max_missing_blob,
+        polished.to_kage_string()
+    );
+    assert!(
+        pol_rep.iou > orig_rep.iou + 0.05,
+        "expected iou gain > 0.05 ({} -> {})",
+        orig_rep.iou,
+        pol_rep.iou
+    );
+}
+
+#[test]
+fn polish_ornaments_unlocks_paired_thin_curve_from_open_endpoints() {
+    let store = MemoryComponentStore::new();
+    let target_kage = parse_kage("106:7:8:40:35:140:40:60:145:160:155").unwrap();
+    let mask = rasterize_glyph(&target_kage, &store, StyleParams::mincho(), 128);
+    let target = build_target_glyph("kana-paired-slim", mask, ScriptHint::Kana, 0.95, 1, false);
+
+    let open_init = parse_kage("6:0:0:40:35:140:40:60:145:160:155").unwrap();
+    let orig_rep = evaluate_kage(&target, &open_init, &store, FontStyle::Mincho);
+    let (polished, pol_rep) =
+        moji_kage_ai::polish_final_mincho_v2(&target, &open_init, &store, FontStyle::Mincho);
+
+    let KageEntry::Stroke(ps) = &polished.entries[0] else {
+        panic!("expected single stroke");
+    };
+    assert!(
+        ps.head == 7 || ps.tail == 7 || ps.tail == 8 || ps.narrow,
+        "expected slimmed paired ornament or narrow stroke, got {}",
+        polished.to_kage_string()
+    );
+    assert!(
+        pol_rep.iou > orig_rep.iou + 0.05,
+        "expected iou improvement > 0.05 ({} -> {}, kage={})",
+        orig_rep.iou,
+        pol_rep.iou,
+        polished.to_kage_string()
+    );
+}
+
+
 
