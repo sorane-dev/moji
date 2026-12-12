@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "checked_on": "2026-12-12",
+  "sources": [
+    {
+      "id": "unicode-ucd",
+      "title": "Unicode Character Database",
+      "publisher": "Unicode Consortium",
+      "version": "18.0.0",
+      "landing_url": "https://www.unicode.org/versions/Unicode18.0.0/",
+      "terms": "Unicode-3.0",
+      "use": "符号位置、ブロック、正規分解、標準化された異体字列、康熙部首番号と符号の対応",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "UnicodeData.txt",
+          "url": "https://www.unicode.org/Public/18.0.0/ucd/UnicodeData.txt",
+          "bytes": 2243593,
+          "sha256": "0736451de439ae7baf1425136617da495e09ee5afbe6e394374db7009ea08950"
+        },
+        {
+          "name": "Blocks.txt",
+          "url": "https://www.unicode.org/Public/18.0.0/ucd/Blocks.txt",
+          "bytes": 11906,
+          "sha256": "a58f8d322f3c5e254f9f97b1cbf76a454a7e02de6ac35619a5e4f27aaabfd553"
+        },
+        {
+          "name": "StandardizedVariants.txt",
+          "url": "https://www.unicode.org/Public/18.0.0/ucd/StandardizedVariants.txt",
+          "bytes": 77478,
+          "sha256": "c7ae634a7e2bb0932258548a1e81df984fbb38e30cecf4269391d6a4f94581ac"
+        },
+        {
+          "name": "CJKRadicals.txt",
+          "url": "https://www.unicode.org/Public/18.0.0/ucd/CJKRadicals.txt",
+          "bytes": 5491,
+          "sha256": "689e2e5852699e7115823dc0b6d3e615eb767c7f477b615678f4f989d1f06105"
+        }
+      ]
+    },
+    {
+      "id": "unicode-unihan",
+      "title": "Unihan Database",
+      "publisher": "Unicode Consortium",
+      "version": "18.0.0",
+      "landing_url": "https://www.unicode.org/reports/tr38/",
+      "terms": "Unicode-3.0",
+      "use": "漢字属性、資料別対応、読み、異体字プロパティ",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "Unihan.zip",
+          "url": "https://www.unicode.org/Public/18.0.0/ucd/Unihan.zip",
+          "bytes": 8340649,
+          "sha256": "4c93ea9c1f636451729a840978f1667a53886af37ba854fdcce109721c63d43e"
+        }
+      ]
+    },
+    {
+      "id": "unicode-ivd",
+      "title": "Ideographic Variation Database",
+      "publisher": "Unicode Consortium",
+      "version": "2026-08-03",
+      "landing_url": "https://www.unicode.org/ivd/",
+      "terms": "Unicode-3.0",
+      "use": "登録 IVS とコレクション",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "IVD_Sequences.txt",
+          "url": "https://www.unicode.org/ivd/data/2026-08-03/IVD_Sequences.txt",
+          "bytes": 1346505,
+          "sha256": "2b466659c2bfde1c52e60bd9fc883ab14dfa5c583df024b80352420265d2cd87"
+        },
+        {
+          "name": "IVD_Collections.txt",
+          "url": "https://www.unicode.org/ivd/data/2026-08-03/IVD_Collections.txt",
+          "bytes": 2060,
+          "sha256": "de117634a3d97f1486f61122f88e25fcf7a1de3599a4ce9ad108bdf6d94743de"
+        }
+      ]
+    },
+    {
+      "id": "unicode-license",
+      "title": "Unicode License V3",
+      "publisher": "Unicode Consortium",
+      "version": "2026年表記",
+      "landing_url": "https://www.unicode.org/license.txt",
+      "terms": "Unicode-3.0",
+      "use": "Unicode データとともに保存する許諾文",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "license.txt",
+          "url": "https://www.unicode.org/license.txt",
+          "bytes": 1995,
+          "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+        }
+      ]
+    },
+    {
+      "id": "mj-list",
+      "title": "MJ文字情報一覧表",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "006.02",
+      "landing_url": "https://moji.or.jp/mojikiban/mjlist/",
+      "terms": "CC-BY-SA-2.1-JP",
+      "use": "MJ図形名と UCS・IVS・行政コード・辞書参照",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "mji.00602.xlsx",
+          "url": "https://moji.or.jp/wp-content/uploads/2024/01/mji.00602.xlsx",
+          "bytes": 7290011,
+          "sha256": "f79075bf006b66c5e57a6df60503c5a01679cabbcea2f124eb3758593cf6fd3f"
+        }
+      ]
+    },
+    {
+      "id": "mj-hentaigana",
+      "title": "MJ文字情報一覧表 変体仮名編",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "002.01",
+      "landing_url": "https://moji.or.jp/mojikiban/mjlist/",
+      "terms": "CC-BY-SA-2.1-JP",
+      "use": "変体仮名の図形名・音価・符号",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "MJIH00201-xlsx.zip",
+          "url": "https://moji.or.jp/wp-content/mojikiban/oscdl/MJIH00201-xlsx.zip",
+          "bytes": 255064,
+          "sha256": "d4fbeb012d1519a5fd7256084587e7163fe4f89b1a9b789145cbbe1a548b9262"
+        }
+      ]
+    },
+    {
+      "id": "mj-shrink",
+      "title": "MJ縮退マップ 一意な変換表",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "1.2.0",
+      "landing_url": "https://moji.or.jp/mojikiban/map/",
+      "terms": "CC-BY-SA-2.1-JP",
+      "use": "MJ図形名から JIS X 0213 への方向付き変換",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "MJSU.1.2.0.json",
+          "url": "https://moji.or.jp/wp-content/mojikiban/lab/xb657/MJSU.1.2.0.json",
+          "bytes": 9257108,
+          "sha256": "beff70c8d07cd5701af5a64c88acc862982ba4521c6384e8a1694326704022c7"
+        }
+      ]
+    },
+    {
+      "id": "toki-shrink",
+      "title": "登記統一文字縮退マップ 一意な変換表",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "2015-09-30（一意な変換表）",
+      "landing_url": "https://moji.or.jp/wp-content/mojikiban/lab/",
+      "terms": "CC-BY-SA-2.1-JP",
+      "use": "登記統一文字の方向付き変換",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "TKSU0930.json",
+          "url": "https://moji.or.jp/wp-content/mojikiban/lab/xb657/TKSU0930.json",
+          "bytes": 505180,
+          "sha256": "80e97861a838f537d95ec20daae71f71e8bc747e1de72c44defcabb914d7bd51"
+        }
+      ]
+    },
+    {
+      "id": "mj-components",
+      "title": "MJ要素情報一覧・スキーマ",
+      "publisher": "IPA / 文字情報技術促進協議会",
+      "version": "005.01（2017-02-08）",
+      "landing_url": "https://moji.or.jp/wp-content/mojikiban/lab/",
+      "terms": "同梱 XSD に CC-BY-4.0。XML 本体の条件は配布前に確認",
+      "use": "MJ図形の要素情報",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "mjdc.zip",
+          "url": "https://moji.or.jp/wp-content/mojikiban/lab/20170208/mjdc.zip",
+          "bytes": 2277512,
+          "sha256": "b781612d4b499ce2d1a885c45fe46a27aa8d2a25cfd3213961f113b6498338b2"
+        }
+      ]
+    },
+    {
+      "id": "gj-notice",
+      "title": "行政事務標準文字の文字セット及び文字符号化方式を定める告示",
+      "publisher": "デジタル庁・総務省",
+      "version": "令和8年告示第12号",
+      "landing_url": "https://www.digital.go.jp/laws",
+      "terms": "告示本文",
+      "use": "文字セットの指定と連携時の符号化方式",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "notice-12.pdf",
+          "url": "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/d12bde7e-a950-493b-987c-0f8d4bbd1b6b/66117898/20260324_laws_notice_text_02.pdf",
+          "bytes": 117896,
+          "sha256": "e76758d99c4ae1abff75ca0ba947dcf78a9af73b296ede01ebeb7a5a3c352bab"
+        }
+      ]
+    },
+    {
+      "id": "gj-repertoire",
+      "title": "行政事務標準文字の文字図形一覧表・変更履歴",
+      "publisher": "デジタル庁",
+      "version": "2026-03-24",
+      "landing_url": "https://www.digital.go.jp/policies/local_governments/character-specification",
+      "terms": "MJ由来の記載にはCC-BY-SA-2.1-JPの注記。配布物ごとに確認",
+      "use": "公式の図形名・図形・改訂履歴",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "character-specification.pdf",
+          "url": "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f3a1de20-1f15-44fd-ade8-4e0e9eb52e8b/40a53989/20260324_policies_local-governments_character-specification_list_02.pdf",
+          "bytes": 43882273,
+          "sha256": "a164903c805d6d34c36c33c0c2dcdf2806a5ea7587b9f0c7e32672ef04c9f427"
+        },
+        {
+          "name": "changes.xlsx",
+          "url": "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f3a1de20-1f15-44fd-ade8-4e0e9eb52e8b/4f4cde3c/20260324_policies_local-governments_character-specification_list_01.xlsx",
+          "bytes": 18999,
+          "sha256": "803aff24cc297d940540464942fdc15399cba56841fe9c1d232d0533c5bd7ca0"
+        }
+      ]
+    },
+    {
+      "id": "gj-technical-report",
+      "title": "行政事務標準文字テクニカルレポート",
+      "publisher": "デジタル庁",
+      "version": "2026-08-07公開ファイル",
+      "landing_url": "https://www.digital.go.jp/policies/local_governments/character-specification",
+      "terms": "デジタル庁のサイト利用条件と資料内の注記",
+      "use": "図形名、暫定私用コードと交換の扱い",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "technical-report.pdf",
+          "url": "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f3a1de20-1f15-44fd-ade8-4e0e9eb52e8b/6d41781f/20260807_policies_local_govarnments_outline_01.pdf",
+          "bytes": 255040,
+          "sha256": "cf36b725895d6bb4b527e9b61ed5b621fad1d38db3eea6c99343ed49146210ce"
+        }
+      ]
+    },
+    {
+      "id": "gj-reference-font",
+      "title": "追加文字行政事務標準明朝フォント",
+      "publisher": "デジタル庁",
+      "version": "2026-08-18公開ZIP",
+      "landing_url": "https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font",
+      "terms": "SIL OFL 1.1 または同梱の独自ライセンス",
+      "use": "GJの参照字形・同梱コード対応表・利用条件",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "acgjm-20260818.zip",
+          "url": "https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f3a1de20-1f15-44fd-ade8-4e0e9eb52e8b/b5f08c73/20260818_policies_local_govarnments_outline_01.zip",
+          "bytes": 11325777,
+          "sha256": "b016e08a994158adfe5a89cd7a3e893986fb10e24b1239a0e971ceaf74583ee2"
+        }
+      ]
+    },
+    {
+      "id": "joyo",
+      "title": "常用漢字表",
+      "publisher": "内閣 / 文化庁",
+      "version": "平成22年内閣告示第2号",
+      "landing_url": "https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/",
+      "terms": "内閣告示本文",
+      "use": "常用漢字と表内の字体情報",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "joyokanjihyo_20101130.pdf",
+          "url": "https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/pdf/joyokanjihyo_20101130.pdf",
+          "bytes": 3551021,
+          "sha256": "d9f28aeb4ce8250dbde07de20ac66cca71805ba09d94e4942c752dffa84d8d42"
+        }
+      ]
+    },
+    {
+      "id": "jinmei",
+      "title": "戸籍法施行規則 第60条・別表第二",
+      "publisher": "法務省 / e-Gov法令検索",
+      "version": "2026-06-26施行版",
+      "landing_url": "https://laws.e-gov.go.jp/law/322M40000010094/20260626_508M60000010043",
+      "terms": "法令本文",
+      "use": "人名用漢字の原典",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "family-register-rules.json",
+          "url": "https://laws.e-gov.go.jp/api/2/law_data/322M40000010094_20260626_508M60000010043",
+          "bytes": 349651,
+          "sha256": "6dfdea0e5e4d0b4d700572f91c5ff4d2e1d1284a569c9faebaaf6313d1cfa88d"
+        }
+      ]
+    },
+    {
+      "id": "mozc-variants",
+      "title": "Mozc 異体字ルール",
+      "publisher": "Google / Mozc",
+      "version": "6ae94251cfb13d6e6a48a9b6837d5e4031e30e8a",
+      "landing_url": "https://github.com/google/mozc/tree/6ae94251cfb13d6e6a48a9b6837d5e4031e30e8a/src/data/single_kanji",
+      "terms": "BSD-3-Clause（対象ファイルの条件）",
+      "use": "辞書固有の異体字区分",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "variant_rule.txt",
+          "url": "https://raw.githubusercontent.com/google/mozc/6ae94251cfb13d6e6a48a9b6837d5e4031e30e8a/src/data/single_kanji/variant_rule.txt",
+          "bytes": 9050,
+          "sha256": "d8b0f3194eebde623709e76f642c7479f7a5b0611cfeea2fd99a6eef15eeed27"
+        },
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/google/mozc/6ae94251cfb13d6e6a48a9b6837d5e4031e30e8a/LICENSE",
+          "bytes": 5734,
+          "sha256": "44cdd923b91ea9199293abecc2762c70c87dbf1e581c027a94c416368d1a648c"
+        }
+      ]
+    },
+    {
+      "id": "opencc-variants",
+      "title": "OpenCC 日本語新字体辞書",
+      "publisher": "OpenCC",
+      "version": "6aa8c54e100678150985a9af631359f80e31956a",
+      "landing_url": "https://github.com/BYVoid/OpenCC/tree/6aa8c54e100678150985a9af631359f80e31956a/data/dictionary",
+      "terms": "Apache-2.0",
+      "use": "旧字体から新字体への辞書対応",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "JPShinjitaiCharacters.txt",
+          "url": "https://raw.githubusercontent.com/BYVoid/OpenCC/6aa8c54e100678150985a9af631359f80e31956a/data/dictionary/JPShinjitaiCharacters.txt",
+          "bytes": 12442,
+          "sha256": "12cec7250b873ef52b36d8f92218d4f92c0aaf5d8cd7c58fe42d9785bdcdc43a"
+        },
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/BYVoid/OpenCC/6aa8c54e100678150985a9af631359f80e31956a/LICENSE",
+          "bytes": 9165,
+          "sha256": "b534e465949558eec2597b04f5092b5e161236a68dfbfd04d547592ac3964308"
+        }
+      ]
+    },
+    {
+      "id": "nijl-variants",
+      "title": "国書データベース異体字リスト",
+      "publisher": "国文学研究資料館",
+      "version": "0fe0da905053588627146e7f037457a64285a93c",
+      "landing_url": "https://github.com/kokubunken/kokusho-itaiji-search/tree/0fe0da905053588627146e7f037457a64285a93c",
+      "terms": "MIT",
+      "use": "古典籍検索用の異体字対応",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "kokusho_itaiji.sql",
+          "url": "https://raw.githubusercontent.com/kokubunken/kokusho-itaiji-search/0fe0da905053588627146e7f037457a64285a93c/kokusho_itaiji.sql",
+          "bytes": 75867,
+          "sha256": "f8158a4809735915abc751cfd29d2c7ddd237e54266ceb4f7b0b38b4a3c7aa3e"
+        },
+        {
+          "name": "LICENSE",
+          "url": "https://raw.githubusercontent.com/kokubunken/kokusho-itaiji-search/0fe0da905053588627146e7f037457a64285a93c/LICENSE",
+          "bytes": 1088,
+          "sha256": "236c7c46417e1d8c23bdc6d01b017ccfe53a155471359564b1b052df03bc5d06"
+        }
+      ]
+    },
+    {
+      "id": "cjkvi-ids",
+      "title": "CJKVI IDS",
+      "publisher": "CJKVI（元データは CHISE）",
+      "version": "86b4d16159f0079437870408f0ca186e529015db",
+      "landing_url": "https://github.com/cjkvi/cjkvi-ids/blob/86b4d16159f0079437870408f0ca186e529015db/README.md",
+      "terms": "ids.txt は CHISE 由来で上流条件を継承",
+      "use": "gjs の IDS の版固定候補。既存の取得版との同一性は別途照合",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "ids.txt",
+          "url": "https://raw.githubusercontent.com/cjkvi/cjkvi-ids/86b4d16159f0079437870408f0ca186e529015db/ids.txt",
+          "bytes": 2161631,
+          "sha256": "bfc70a8c09f9f5616ebf0543bd6681e67314e9f7ae2307e5ae8c6f15bdc5c6a6"
+        },
+        {
+          "name": "README.md",
+          "url": "https://raw.githubusercontent.com/cjkvi/cjkvi-ids/86b4d16159f0079437870408f0ca186e529015db/README.md",
+          "bytes": 3644,
+          "sha256": "810382e8b554a6adca612e915191cd031b9bb02121c12aa3387131af57ea46de"
+        }
+      ]
+    },
+    {
+      "id": "glyphwiki",
+      "title": "GlyphWiki KAGE ダンプ",
+      "publisher": "GlyphWiki Project",
+      "version": "2026-12-11 17:01:45 UTC（配布 Last-Modified）",
+      "landing_url": "https://glyphwiki.org/",
+      "terms": "ダンプ内 LICENSE.txt",
+      "use": "KAGE 定義・部品・版。日次 URL のため同一バイトの原本を保管して再現する",
+      "acquisition": "rolling",
+      "artifacts": [
+        {
+          "name": "dump.tar.gz",
+          "url": "https://glyphwiki.org/dump.tar.gz",
+          "bytes": 114695376,
+          "sha256": "0435d7ba6152fa5bda47f83fe06f54eb6cc4b704e2c847d00fed794ed33ad841"
+        }
+      ]
+    }
+  ]
+}
