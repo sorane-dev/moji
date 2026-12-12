@@ -38,7 +38,7 @@ flowchart TD
   Org -->|組織が公開を承認| Proposal
 ```
 
-クラスタは用途ごとの規則から再生成します。たとえば別字と判断した組は、間に第三の字があっても同じクラスタに入っていないことを検査します。検索で似た字を提示する場合には理由を表示します。配布用の完全版では、従来の MJ 縮退マップ由来の収録範囲と条件を引き継ぎます。 [gjsの既存配布版](https://moji.sorane.dev/datasets/variant-clusters/) · [完全版NOTICE](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
+クラスタは用途ごとの規則から再生成します。たとえば別字と判断した組は、間に第三の字があっても同じクラスタに入っていないことを検査します。検索で似た字を提示する場合には理由を表示します。配布用の完全版では、従来の MJ 縮退マップ由来の収録範囲と条件を引き継ぎます。 [gjsの既存配布版](https://gjs-9w9.pages.dev/datasets/variant-clusters/) · [完全版NOTICE](https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
 
 ## 配信と実装
 

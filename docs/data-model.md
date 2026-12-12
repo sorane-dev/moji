@@ -56,7 +56,7 @@ Unicode 18.0 の Unihan では、`MJ000583` は `U+36A2 U+E0100` に対応し、
 | グラフ DB | 可変長経路の検索、複数の根拠を横断する探索、対話的な調査に向く。 | 初期の公開検索は、版付きの採用済みグラフを前計算して索引から答えられる。出典や承認履歴、公開の整合性はグラフ DB を採用しても設計が必要。オンラインの探索が主要機能になった場合は、生成したグラフを用いて比較する。 [Neo4jの可変長経路](https://neo4j.com/docs/cypher-manual/current/patterns/variable-length-paths/) · [Amazon NeptuneのopenCypher](https://docs.aws.amazon.com/neptune/latest/userguide/access-graph-opencypher.html) |
 | KVS | 符号や辞書版が決まった値の配信、索引済み検索結果のキャッシュに向く。 | 版・根拠・逆引き索引を一緒に更新するための設計が増える。Workers KV は結果整合なので、承認や公開版の切替に必要な読み書きの整合性は RDBMS 側に置く。トランザクションを持つ DynamoDB でも、参照整合性や索引の設計はアプリ側に必要。 [Workers KVの整合性](https://developers.cloudflare.com/kv/concepts/how-kv-works/) · [DynamoDBのトランザクション](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html) |
 
-手元の gjs で、既存の完全版用の入力29,864辺から、34,312字・9,657クラスタを再計算できました。最大クラスタは35字でした。Bun 1.4.4、arm64 macOS、ローカル SQLite を使い、辺の読み込み・準備は約414 ms、同一プロセス内の再計算7回は23〜56 msでした。この測定範囲は既存のクラスタ計算で、新しい採用規則や D1 上の編集・検索には別途計測が必要です。 [gjsの完全版データ](https://moji.sorane.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
+手元の gjs で、既存の完全版用の入力29,864辺から、34,312字・9,657クラスタを再計算できました。最大クラスタは35字でした。Bun 1.4.4、arm64 macOS、ローカル SQLite を使い、辺の読み込み・準備は約414 ms、同一プロセス内の再計算7回は23〜56 msでした。この測定範囲は既存のクラスタ計算で、新しい採用規則や D1 上の編集・検索には別途計測が必要です。 [gjsの完全版データ](https://gjs-9w9.pages.dev/datasets/variant-clusters/dict20261129d/full/NOTICE.md)
 
 ## Cloudflare 外へ持ち出す単位
 
