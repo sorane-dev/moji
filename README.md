@@ -20,9 +20,9 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 公開サイトのデプロイ
 
-`main` の `site/` や KAGE エディター / Rust KAGE クレート・プリセットを変更すると、[GitHub Actions](.github/workflows/deploy-site.yml) が Leptos WASM 版 Web KAGE エディター（`site/public/kage-editor/`）のビルドと全 67,498 字のフィットギャップ静的アーカイブ（`site/public/fit-gap/data/`、キャッシュ活用）を行い、Cloudflare Worker `moji` を更新します。手動実行も `main` を指定します。GitHub の `production` 環境で `CLOUDFLARE_ACCOUNT_ID` を変数、`CLOUDFLARE_API_TOKEN` を Worker `moji` のデプロイ用シークレットとして設定します。カスタムドメインの関連付けは Cloudflare 側で管理します。
+`main` の `site/` や KAGE エディター / Rust KAGE クレート・プリセットを変更すると、[GitHub Actions](.github/workflows/deploy-site.yml) が Leptos WASM 版 Web KAGE エディター（`site/public/kage-editor/`）のビルドと全 67,498 字のフィットギャップ静的アーカイブ（`site/public/fit-gap/data/`、既定 `mincho-v3`、キャッシュ活用）を行い、Cloudflare Worker `moji` を更新します。手動実行も `main` を指定します。GitHub の `production` 環境で `CLOUDFLARE_ACCOUNT_ID` を変数、`CLOUDFLARE_API_TOKEN` を Worker `moji` のデプロイ用シークレットとして設定します。カスタムドメインの関連付けは Cloudflare 側で管理します。
 
-公開ページは `site/public/` に置き、全 67,498 字フィットギャップ監査ビューア（`/fit-gap/`）・Web KAGE エディター（`/kage-editor/`）・導出精度レポート（`/kage-editor/report.html`）が配信されます。ローカルでも `scripts/build_fit_gap_site.sh` で静的データを生成したうえで `moji-kage serve --static-dir site/public` または `npx wrangler dev --config site/wrangler.jsonc` で同じページを確認できます。`/_moji/health` で配信中のコミットを確認できます。
+公開ページは `site/public/` に置き、全 67,498 字フィットギャップ監査ビューア（`/fit-gap/`、詳細画面から Web KAGE エディターへのワンクリック編集遷移対応）・Web KAGE エディター（`/kage-editor/`）・導出精度レポート（`/kage-editor/report.html`）が配信されます。ローカルでも `scripts/build_fit_gap_site.sh` で静的データを生成したうえで `moji-kage serve --static-dir site/public`、`moji-kage serve --audit-dir ... --editor-dist site/public/kage-editor`、または `npx wrangler dev --config site/wrangler.jsonc` で同じページと遷移を確認できます。`/_moji/health` で配信中のコミットを確認できます。
 
 ## 設計書の書式
 

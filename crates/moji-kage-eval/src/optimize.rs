@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use crate::EvalError;
 use crate::corpus::{Corpus, CorpusEntry};
 use crate::metrics::{
-    EvalReport, chamfer_and_hausdorff95, compute_ious, count_enclosed_counters, evaluate_corpus,
+    EvalReport, chamfer_and_hausdorff95, compute_ious, compute_ssim, count_enclosed_counters,
+    evaluate_corpus,
 };
 use crate::raster::rasterize_kage_path;
 
@@ -105,7 +106,7 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
         remove_overlaps: false,
     };
     let side = size as usize;
-    let total_score: f64 = targets
+    let (sum_score, sum_ink_diff) = targets
         .par_iter()
         .map(|t| {
             let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
@@ -121,15 +122,33 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
                 0.0
             };
             let bbox_pen = (gen_w - t.ref_w).abs() + (gen_h - t.ref_h).abs();
+            let ssim = compute_ssim(&gen_mask, &t.ref_mask, side);
+            let ink_err = gen_ink - t.ref_ink;
 
-            blended_iou
-                - 1.2 * (chamfer / f64::from(size))
-                - 0.8 * (gen_ink - t.ref_ink).abs()
-                - 0.15 * counter_pen
-                - 0.10 * bbox_pen
+            let glyph_score = 0.70 * blended_iou
+                + 0.30 * ssim
+                - 3.0 * (chamfer / f64::from(size))
+                - 1.8 * ink_err.abs()
+                - 0.20 * counter_pen
+                - 0.35 * bbox_pen;
+            (glyph_score, ink_err)
         })
-        .sum();
-    total_score / targets.len() as f64
+        .reduce(|| (0.0_f64, 0.0_f64), |a, b| (a.0 + b.0, a.1 + b.1));
+    let n = targets.len() as f64;
+    let mean_score = sum_score / n;
+    let mean_ink_bias = sum_ink_diff / n;
+    mean_score - 120.0 * mean_ink_bias * mean_ink_bias - 0.6 * mean_ink_bias.abs()
+}
+
+fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
+    let mut p = *base;
+    p.vert_half_w = (p.vert_half_w * factor).clamp(4.5, 10.5);
+    p.curve_half_w = (p.curve_half_w * factor).clamp(4.5, 10.5);
+    p.right_sweep_max_w = (p.right_sweep_max_w * factor).clamp(5.0, 12.5);
+    p.dot_end_w = (p.dot_end_w * factor).clamp(4.5, 11.0);
+    p.uroko_w = (p.uroko_w * factor).clamp(6.0, 22.0);
+    p.uroko_h = (p.uroko_h * factor).clamp(4.0, 15.0);
+    p
 }
 
 /// Optimize global `MinchoParams` on the `tuning` split using parallel bounded pattern search,
@@ -179,6 +198,24 @@ pub fn tune_params(
 
     for round in 0..cfg.rounds {
         let mut improved = false;
+        let round_factors: Vec<f64> = if round == 0 {
+            vec![0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02]
+        } else {
+            vec![1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale]
+        };
+        let mut best_scaled: Option<MinchoParams> = None;
+        for factor in round_factors {
+            let cand = scale_stem_weights(&current, factor);
+            let sc = score_params(&targets, &cand, cfg.eval_size);
+            if sc > best_score + 1e-5 {
+                best_score = sc;
+                best_scaled = Some(cand);
+            }
+        }
+        if let Some(cand) = best_scaled {
+            current = cand;
+            improved = true;
+        }
         for spec in specs {
             let cur_val = (spec.get)(&current);
             let delta = spec.step * step_scale;

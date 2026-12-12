@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$REPO_ROOT/site/public/fit-gap"
 ORIGINALS="/tmp/moji-originals"
 AUDIT_DIR="/tmp/moji-eval/full-scan-r2"
-PARAMS="$REPO_ROOT/presets/mincho-v2.json"
+PARAMS="$REPO_ROOT/presets/mincho-v3.json"
 TILE_SIZE=128
 ALLOW_ROLLING_GLYPHWIKI=false
 DATA_ONLY=false
@@ -23,7 +23,7 @@ Options:
   --out <DIR>                  Output directory (default: site/public/fit-gap)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --audit-dir <DIR>            Audit output directory containing/storing results.tsv (default: /tmp/moji-eval/full-scan-r2)
-  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v2.json)
+  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v3.json)
   --tile-size <N>              Tile pixel size 24..256 (default: 128)
   --allow-rolling-glyphwiki    Fetch latest https://glyphwiki.org/dump.tar.gz if pinned SHA-256 differs
   --data-only                  Export only data/ subdirectory without overwriting index.html

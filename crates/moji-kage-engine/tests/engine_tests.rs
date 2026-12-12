@@ -210,3 +210,38 @@ fn stroke_raster_cache_candidate_matches_dense_mincho_v2_mask() {
     let full_orig = rasterize_doc_glyph(&glyph, &store, params, 64);
     assert!(iou_masks(&full_orig, &restored, 0.4) > 0.985);
 }
+
+#[test]
+fn extended_head_codes_preserve_readable_symbol_weight() {
+    let mut store = MemoryGlyphStore::new();
+    store.insert("pipe_base", "1:32:32:100:12:100:188");
+    store.insert("pipe_7032", "1:7032:32:100:12:100:188");
+    store.insert("plus_horiz_7032", "2:7032:0:40:100:100:100:160:100");
+
+    let opts = RenderOptions::default();
+    let pipe_base = render_glyph(&store, "pipe_base", &opts).unwrap();
+    let pipe_7032 = render_glyph(&store, "pipe_7032", &opts).unwrap();
+    let plus_h_7032 = render_glyph(&store, "plus_horiz_7032", &opts).unwrap();
+
+    for (label, path) in [
+        ("pipe_base", &pipe_base),
+        ("pipe_7032", &pipe_7032),
+        ("plus_h_7032", &plus_h_7032),
+    ] {
+        let stats = inspect_outline(path);
+        assert_eq!(stats.non_finite_coords, 0, "non-finite in {label}");
+        assert!(stats.contour_count > 0, "no contours in {label}");
+    }
+
+    let area_base = pipe_base.area();
+    let area_7032 = pipe_7032.area();
+    let area_h = plus_h_7032.area();
+    assert!(
+        area_7032 > 1100.0 && area_7032 < area_base,
+        "expected gentle vertical thinning for 7032: base={area_base}, pipe_7032={area_7032}"
+    );
+    assert!(
+        area_h > 450.0,
+        "expected horizontal 7032 bar not to collapse: area_h={area_h}"
+    );
+}
