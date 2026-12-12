@@ -1,4 +1,4 @@
-use moji_kage_format::{ExpandedStroke, Point2, TailShape};
+use moji_kage_format::{ExpandedStroke, HeadShape, Point2, TailShape};
 
 use crate::params::MinchoParams;
 
@@ -9,6 +9,7 @@ pub struct AnalyzedStroke<'a> {
     pub scale_v: f64,
     pub uroko_scale: f64,
     pub modifier_scale: f64,
+    pub dot_tail_chained: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -72,8 +73,21 @@ pub fn analyze_strokes<'a>(
     let boxes: Vec<BBox> = strokes.iter().map(stroke_bbox).collect();
 
     let excess_strokes = (n as f64 - params.density_global_thresh).max(0.0);
-    let global_thin = (1.0 - params.density_strength * 0.015 * excess_strokes)
+    // Sub-linear saturation prevents 23-30+ stroke kanji from over-thinning while keeping
+    // mid-density (11-15 stroke) weight and local crowding compensation intact.
+    let effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0);
+    let global_thin = (1.0 - params.density_strength * 0.015 * effective_excess)
         .clamp(params.density_min_scale, 1.0);
+
+    let thin_connect_starts: Vec<(usize, Point2)> = strokes
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            s.head().head_shape() == HeadShape::ConnectVert
+                && s.tail().tail_shape() == TailShape::DotStop
+        })
+        .map(|(idx, s)| (idx, s.start_point()))
+        .collect();
 
     let mut out = Vec::with_capacity(n);
     for (i, stroke) in strokes.iter().enumerate() {
@@ -148,12 +162,24 @@ pub fn analyze_strokes<'a>(
             1.0
         };
 
+        let dot_tail_chained = if stroke.tail().tail_shape() == TailShape::DotStop
+            && !thin_connect_starts.is_empty()
+        {
+            let end_pt = stroke.end_point();
+            thin_connect_starts.iter().any(|&(j, sp)| {
+                j != i && (sp.x - end_pt.x).hypot(sp.y - end_pt.y) <= 10.0
+            })
+        } else {
+            false
+        };
+
         out.push(AnalyzedStroke {
             stroke,
             scale_h,
             scale_v,
             uroko_scale,
             modifier_scale,
+            dot_tail_chained,
         });
     }
 

@@ -17,7 +17,7 @@
 flowchart LR
     Dump["GlyphWiki ダンプ (.txt / .tar.gz)"] --> Fmt["moji-kage-format (構文・部品展開)"]
     Fmt --> Eng["moji-kage-engine (kurbo + linesweeper 明朝合成)"]
-    Params["MinchoParams (presets/mincho-v3.json)"] --> Eng
+    Params["MinchoParams (presets/mincho-v4.json)"] --> Eng
     Eng --> Font["moji-kage-font (write-fonts TrueType 生成)"]
     Eng --> Eval["moji-kage-eval (IoU / Chamfer / SSIM / 内白 / IVS / 全件監査)"]
     Ref["基準フォント (ipamjm.ttf / acgjm.ttf)"] --> Eval
@@ -28,9 +28,9 @@ flowchart LR
 | クレート | 役割 | 主な技術要素 |
 | :--- | :--- | :--- |
 | `moji-kage-format` | `dump_newest_only.txt` の高速読込（`native-io`）、基本筆画・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換の再帰展開、`doc` 編集 AST | 単一アリーナ `MemoryGlyphStore`（`2,100,848` 行を展開） |
-| `moji-kage-engine` | `mincho-v3` 明朝・ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
+| `moji-kage-engine` | `mincho-v4` 明朝・ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
 | `moji-kage-font` | KAGE 座標（`200x200` y-down）から EM 座標（`upem=2048, ascender=1802, descender=-246`）への変換と SFNT 出力 | `write-fonts`（`cmap` Format 4/12/14 IVS, `post` v2.0, `vhea`/`vmtx`） |
-| `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、ギャップ原因分類、33 パラメータ＋連動太さスケーリング探索、全到達可能グリフ監査（`audit-all` + `summary.json`）、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
+| `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、ギャップ原因分類、33 パラメータ＋`--scope weight-density`・連動太さスケーリング探索、全到達可能グリフ監査（`audit-all` + `summary.json`）、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
 | `moji-kage-cli` | 単体描画（`render`）・評価（`eval`）・最適化（`tune`）・全件監査（`audit-all`）・Web ビューア起動（`serve`）・静的出力（`export-site`）・TTF 生成（`build-font`）を提供する `moji-kage` CLI | `clap` |
 
 ### CLI の主な使い方
@@ -55,7 +55,7 @@ cargo run --release -p moji-kage-cli -- audit-all \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v3.json \
+  --params presets/mincho-v4.json \
   --out-dir /tmp/moji-eval/full-scan
 
 # 全件監査結果のオンデマンド Web 比較ビューアを起動（--editor-dist で /kage-editor/ 連携も同時配信）
@@ -64,7 +64,7 @@ cargo run --release -p moji-kage-cli -- serve \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v3.json \
+  --params presets/mincho-v4.json \
   --editor-dist site/public/kage-editor \
   --host 127.0.0.1 --port 8787
 
@@ -83,7 +83,7 @@ cargo run --release -p moji-kage-cli -- build-font \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v3.json \
+  --params presets/mincho-v4.json \
   --out /tmp/moji-eval/sample-mincho.ttf --limit 500
 ```
 
@@ -188,7 +188,31 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 | `ext_head (>=1000)` (clean) | `503` | **`0.2338 → 0.2744`** | **`0.4121 → 0.4380`** | `4.42 → 4.32 px` | `-0.0176 → +0.0145` | `c24: 0.246 → 0.626` |
 | `kana` (IPAmj clean) | `205` | `0.4980 → 0.4977` | `0.6059 → 0.6053` | `1.97 → 1.95 px` | `+0.0114 → +0.0079` | `c128: 1.000` |
 
+## Stage 5 / Iteration 5: 仮名 `DotStop` トポロジー分離と高画数密度飽和曲線（`mincho-v4`）
+
+`mincho-v3` の全 `67,498` 字監査で抽出した 2 点の構造課題（(1) 仮名 `N=205` の長曲線 `2:7:8` / `2:32:8` / `6:7:8` / `6:32:8` が漢字点止め幅 `dot_end_w` へ過剰膨張して `ink_diff = +0.00789` と過密、(2) 線形グローバル間引きにより `23–30` 画 `ink_diff = -0.00488`・`31+` 画 `ink_diff = -0.01247` と高画数漢字が細り過ぎていた課題）を構造修正＋局所再最適化で解消した。
+
+1. **トポロジー別仮名 `DotStop` 分離（[`analyze.rs`](../crates/moji-kage-engine/src/analyze.rs)・[`mincho.rs`](../crates/moji-kage-engine/src/mincho.rs)）**:
+   - `analyze_strokes` に `dot_tail_chained`（終端 `DotStop` が後続の `HeadShape::ConnectVert` [`head=32`] + `TailShape::DotStop` 始点と `<= 10.0` KAGE 単位で連続接続するか判定）を追加し、`2:7:8 -> 2:32:8` 仮名連結と `2:7:8 -> 2:32:7` 漢字折り返し点を分離した。
+   - `stroke_width_profile` で独立漢字点画（`is_teardrop_dot == true`）の `dot_end_w` 膨張を維持したまま、仮名系の連結導入画・上向き/水平 `QuadCurve` (`2:7:8`)・`CubicCurve` (`6:7:8`)・`ConnectVert` 連結曲線 (`2:32:8` / `6:32:8`) に対して `base_hw * 0.94` 上限の方向性線幅変調を適用した。
+2. **高画数グローバル密度のサブ線形飽和曲線（[`analyze.rs`](../crates/moji-kage-engine/src/analyze.rs)）**:
+   - `global_thin` の過密画数項を `effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0)`（`tau = 64.0`）へ平滑飽和化し、`11–15` 画の中画数バランスを保ったまま `23–30+` 画の過剰細りを抑止した。
+3. **`--scope weight-density`・`128px` 目的関数最適化（[`params.rs`](../crates/moji-kage-engine/src/params.rs)・[`optimize.rs`](../crates/moji-kage-eval/src/optimize.rs)）**:
+   - 収束済み明朝装飾（うろこ・打ち込み・はね・EM 枠）の 300 字過学習を防ぐため、7 核パラメータ群 `tunable_weight_density_specs()`（`--scope weight-density`）と `128px` 評価解像度・`23+` 画平滑二乗インクペナルティを追加し、`presets/mincho-v3.json` から 4 ラウンド探索を実施した（`obj 0.45238 -> 0.45265`）。
+   - **パラメータ変化（`v3 -> v4`）**: `curve_half_w` `7.1160 -> 6.9660`、 `uroko_h` `10.3152 -> 10.8152`、 `density_strength` `0.42 -> 0.433`、 `density_global_thresh` `10.3169 -> 10.6419`（他 38 項目は無変更保持）。
+   - **612 字コーパス（`mincho-v3 -> mincho-v4`）**: `Aligned IoU 0.5943 -> 0.5945`、`Chamfer 1.7140 -> 1.7139 px`、`SSIM 0.5771 -> 0.5773`、`ink_diff -0.0001 -> -0.000005`、`|ink_diff| 0.00784 -> 0.00756`（`-3.6%`）、`Ctr128 = 0.991`、`Ctr24 0.775 -> 0.781`、IVS 保持 `100.0%`。IPAmj ホールドアウト（`N=200`）は `IoU 0.5216 -> 0.5218`・`Chamfer 1.5715 -> 1.5712 px`・`SSIM 0.5897 -> 0.5899`・`|ink_diff| 0.00772 -> 0.00764` と全指標が向上し、`acgjm` ホールドアウトも `|ink_diff| 0.00789 -> 0.00755`（`-4.3%`）へ改善した（生 IoU `0.4547 -> 0.4541` は収録変体仮名 12 件の過剰黒率改善による）。
+
+| 全件監査コホート / 画数帯（`67,498` 字） | 件数 (`N`) | IoU (`v3 -> v4`) | `Aligned IoU` (`v3 -> v4`) | `Chamfer` (`v3 -> v4`) | `ink_diff` (`v3 -> v4`) | `|ink_diff|` (`v3 -> v4`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `IPAmj total` | `60,783` | `0.5037 -> 0.5043` | `0.5521 -> 0.5526` | `1.67 -> 1.67 px` | `-0.00066 -> +0.00034` | `0.00833 -> 0.00800` |
+| `IPAmj Kanji (clean)` | `58,472` | **`0.5105 -> 0.5112`** | **`0.5558 -> 0.5564`** | `1.56 -> 1.56 px` | `-0.00069 -> +0.00042` | `0.00780 -> 0.00753` (TSV CJK) |
+| `acgjm total` | `6,715` | `0.4931 -> 0.4933` | `0.5459 -> 0.5461` | `1.68 -> 1.68 px` | `-0.00017 -> +0.00019` | `0.00711 -> 0.00695` |
+| `used_99_stretch` | `3,920` | `0.5080 -> 0.5091` | `0.5519 -> 0.5528` | `1.52 -> 1.52 px` | `+0.00034 -> +0.00213` | `0.00816 -> 0.00796` |
+| `kana` (`IPAmj clean`) | `205` | `0.4977 -> 0.4849` | `0.6053 -> 0.5899` | **`1.95 -> 1.92 px`** | **`+0.00789 -> -0.00204`** | **`0.00952 -> 0.00658`** (`-30.9%`) |
+| `IPAmj 漢字 23–30画` | `7,416` | **`0.5005 -> 0.5036`** | **`0.5382 -> 0.5407`** | `1.45 -> 1.45 px` | **`-0.00488 -> +0.00020`** | **`0.01023 -> 0.00913`** (`-10.8%`) |
+| `IPAmj 漢字 31–200画` | `864` | **`0.4810 -> 0.4888`** | **`0.5199 -> 0.5272`** | `1.39 -> 1.39 px` | **`-0.01247 -> +0.00133`** | **`0.01583 -> 0.01139`** (`-28.0%`) |
+
 ## プリセットとサンプル TrueType フォント検証
 
-- 過去プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）と [presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）を保持し、最新の黒面積均衡版 `mincho-v3` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v3.json](../presets/mincho-v3.json) として規定した。
+- 過去プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）、[presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）、[presets/mincho-v3.json](../presets/mincho-v3.json)（Stage 4）を保持し、最新の仮名・高画数均衡版 `mincho-v4` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v4.json](../presets/mincho-v4.json) として規定した。
 - `moji-kage build-font` による `500` グリフ出力（`sample-mincho.ttf`、`593,848` バイト）をバイナリ検査した結果、`.notdef` を含む `501` グリフすべてが空でない `glyf` 輪郭を持ち、全 12 テーブル（`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, `vhea`, `vmtx`）、`cmap` Format 4/12/14（IVS 25 マッピング・4 セレクタ）、`post` v2.0 グリフ名（`gj000001` 等）が正しく格納されていることを確認した。

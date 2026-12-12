@@ -303,7 +303,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 let fname = format!("{name}.ttf");
                 trigger_binary_download(&fname, "font/ttf", &bytes);
                 state.status_msg.set(format!(
-                    "`{fname}` を生成しました ({} bytes, U+{:04X}, mincho-v3)",
+                    "`{fname}` を生成しました ({} bytes, U+{:04X}, mincho-v4)",
                     bytes.len(),
                     cp_val as u32
                 ));
