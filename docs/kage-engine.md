@@ -6,8 +6,7 @@
 
 | 対象 | ライセンス・方針 | 根拠・検証 |
 | :--- | :--- | :--- |
-| Rust クレート群（`crates/*`） | `MIT OR Apache-2.0` | ルートの [LICENSE-MIT](../LICENSE-MIT)・[LICENSE-APACHE](../LICENSE-APACHE)・[Cargo.toml](../Cargo.toml) |
-| 文書・設計資料・既存スクリプト | `MIT License` | ルートの [LICENSE](../LICENSE) を維持 |
+| 独自コード（Rust クレート、スクリプト等）・設定・文書 | `MIT OR Apache-2.0` | リポジトリの [LICENSE](../LICENSE) とワークスペースの [Cargo.toml](../Cargo.toml) |
 | KAGE 合成ロジック | クリーンルーム新規実装 | GPL v3 実装の閲覧・移植を禁止し、データ仕様と幾何モデルから独自実装 |
 | 基準フォント（`ipamjm.ttf` / `acgjm.ttf`） | 評価・検証専用 | 輪郭・制御点の複製や字形別ルール追加は行わず、大域 32 パラメータの最適化とギャップ計測にのみ使用 |
 | 依存クレート監査 | 必須コピーレフト 0 件 | `cargo metadata --format-version 1`（全 109 パッケージ中、必須 GPL/AGPL/LGPL/不明ライセンス 0 件; `r-efi` のみ `MIT OR Apache-2.0 OR LGPL-2.1-or-later` の選択型） |
