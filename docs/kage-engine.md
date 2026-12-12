@@ -27,7 +27,7 @@ flowchart LR
 
 | クレート | 役割 | 主な技術要素 |
 | :--- | :--- | :--- |
-| `moji-kage-format` | `dump_newest_only.txt` の高速読込（`native-io`）、基本筆画・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換の再帰展開、`doc` 編集 AST | 単一アリーナ `MemoryGlyphStore`（`2,100,848` 行を展開） |
+| `moji-kage-format` | `dump_newest_only.txt`・`dump_all_versions.txt`（`.tar.gz` / 隣接ファイル）からの推移的 `@N` 版履歴読込（`load_dump_with_history`）、基本筆画・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換の実解決キー循環判定付き再帰展開、`doc` 編集 AST | 単一アリーナ `MemoryGlyphStore`（最新版 `2,100,848` 行＋履歴 `@N` `166,742` 行＝計 `2,267,590` 行） |
 | `moji-kage-engine` | `mincho-v4` 明朝・ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
 | `moji-kage-font` | KAGE 座標（`200x200` y-down）から EM 座標（`upem=2048, ascender=1802, descender=-246`）への変換と SFNT 出力 | `write-fonts`（`cmap` Format 4/12/14 IVS, `post` v2.0, `vhea`/`vmtx`） |
 | `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、ギャップ原因分類、33 パラメータ＋`--scope weight-density`・連動太さスケーリング探索、全到達可能グリフ監査（`audit-all` + `summary.json`）、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
@@ -211,6 +211,35 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 | `kana` (`IPAmj clean`) | `205` | `0.4977 -> 0.4849` | `0.6053 -> 0.5899` | **`1.95 -> 1.92 px`** | **`+0.00789 -> -0.00204`** | **`0.00952 -> 0.00658`** (`-30.9%`) |
 | `IPAmj 漢字 23–30画` | `7,416` | **`0.5005 -> 0.5036`** | **`0.5382 -> 0.5407`** | `1.45 -> 1.45 px` | **`-0.00488 -> +0.00020`** | **`0.01023 -> 0.00913`** (`-10.8%`) |
 | `IPAmj 漢字 31–200画` | `864` | **`0.4810 -> 0.4888`** | **`0.5199 -> 0.5272`** | `1.39 -> 1.39 px` | **`-0.01247 -> +0.00133`** | **`0.01583 -> 0.01139`** (`-28.0%`) |
+
+## Stage 6: 版指定コンポーネント参照（`@N`）の推移的解決と循環検出修正
+
+`mincho-v4` の全件監査後に `鬱`（`U+9B31` / `jmj-029003`、`IoU = 0.3752`、`centroid_dy = -13.9`）を調査したところ、エンジン側の描画バグではなく、`u9b31-j` が参照する `u2ff1-u5196-u2ff0-u9b2f-u5f61@3`（さらに内部で `u2ff0-u9b2f-u5f61-var-001@1` を参照）の厳密版をロードせず最新版へフォールバックしていたため、後年全枠化（`200x200`）された最新版 `冖・鬯彡` が上部の `木缶木` に丸かぶりしていたことが判明した。全 67,498 字のうち `13,767` 字（`20.40%`）が `@N` 参照を含み、`12,595` 字（`18.66%`）が最新版と異なる `@N`（削除済みベース含む）を参照していた。
+
+1. **推移的 `@N` 履歴ローダの実装（[`dump.rs`](../crates/moji-kage-format/src/dump.rs)・[`lib.rs`](../crates/moji-kage-format/src/lib.rs)）**:
+   - `moji-handwriting`（[`build_cjk`](../crates/moji-handwriting/src/bin/handwriting/main.rs)）の既定挙動を維持するため `load_dump_file` は最新版専用として保持しつつ、新たに `load_dump_with_history` と `populate_dump_history` を追加した。
+   - `.tar.gz`/`.tgz` 内の `dump_all_versions.txt`、または `dump_newest_only.txt` と同階層の `dump_all_versions.txt` / `dump.tar.gz` から、全到達可能 `@N` 部品をバイト列レベル高速走査＋最大 16 パスの推移閉包で補完する（最新 `2,100,848` 行＋履歴 `166,742` 行＝`2,267,590` 行ロード、単体描画は展開済み時 `16.66s` / `.tar.gz` 直読時 `25.09s`）。
+2. **実解決キー循環判定と自己旧版参照対応（[`expand.rs`](../crates/moji-kage-format/src/expand.rs)）**:
+   - `GlyphStore::get_resolved` と `MemoryGlyphStore::contains_exact` を追加し、展開時の `visiting` 集合を無条件ベース名ではなく実際に解決されたキー（厳密一致時は `foo@N`、フォールバック時のみ `foo`）で管理することで、自己旧版参照（`X -> X@N`、`109` 件）の誤循環停止を解消しつつ未ロード循環の検出を維持した。
+3. **CLI・周辺クレート・サイトビルドスクリプト連携**:
+   - [`moji-kage-cli`](../crates/moji-kage-cli/src/main.rs)（`render` / `eval` / `tune` / `build-font` / `audit-all`、`BuildFont` では `!n.contains('@')` フィルタ付与）・[`export_site.rs`](../crates/moji-kage-cli/src/export_site.rs)・[`serve.rs`](../crates/moji-kage-cli/src/serve.rs)・[`moji-glyph-io`](../crates/moji-glyph-io/src/glyphwiki.rs) を履歴ロード対応へ切り替え、[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) でも `dump.tar.gz` から `dump_all_versions.txt` を展開するよう更新した。
+
+| 全件監査コホート / 代表回復グリフ（`mincho-v4` 固定） | 変更前（最新版のみ） | 変更後（`@N` 履歴解決） | 変化 / 備考 |
+| :--- | :---: | :---: | :--- |
+| `ipamj_total` (`N=60,783`) | `IoU 0.50425` / `Ch 1.666 px` | **`IoU 0.50450`** / **`Ch 1.662 px`** | `Aln 0.55259 -> 0.55281` |
+| `ipamj_kanji_clean` (`N=58,472 -> 58,481`) | `IoU 0.51121` / `Ink +0.00042` | **`IoU 0.51140`** / **`Ink +0.00036`** | 非 `@N` 変化字形 = **`0` 件** |
+| `acgjm_total` (`N=6,715`) | `IoU 0.49330` / `Ch 1.683 px` | **`IoU 0.49342`** / **`Ch 1.676 px`** | `acgjm_clean` `6,712 -> 6,714` |
+| `used_99_stretch` (`N=3,920 -> 3,718`) | `IoU 0.50915` | **`IoU 0.51003`** | `Aln 0.55283 -> 0.55411` |
+| `@N` 変化コーパス（`N=9,998`） | `IoU 0.49355` | **`IoU 0.49513`** | `+0.00158` 改善 |
+| 未解決参照 `missing_refs` / `data_defects` | `12` 件 / `13` 件 | **`0` 件 / `1` 件** | 残 `1` 件は空白 `acgjm:u0020` のみ |
+| `鬱` (`U+9B31` / `jmj-029003`) | `IoU 0.3752` / `Ch 2.04 px` / `dy -13.9` | **`IoU 0.5952` / `Ch 1.20 px` / `dy -0.6`** | `+0.2200`・上部重なり解消 |
+| `𦏱` (`U+263F1` / `jmj-045090`) | `0` 画 / `IoU 0.0000` (`missing=3`) | **`33` 画 / `IoU 0.6426`** (`Ch 0.97 px`) | 空白状態から完全回復 |
+| `gj008263` (`U+10E4E8` / `jgj-008263`) | `1` 画 / `IoU 0.0187` (`missing=1`) | **`13` 画 / `IoU 0.4439`** (`Ch 1.91 px`) | `+0.4251`・完全回復 |
+| `𧅃` (`U+27143` / `jmj-047306`) | `4` 画 / `IoU 0.1171` (`dy -76.2`) | **`25` 画 / `IoU 0.5249`** (`dy +0.4`) | `+0.4078`・完全回復 |
+| `𧂧` (`U+270A7` / `jmj-047214`) | `4` 画 / `IoU 0.1336` (`dy -73.9`) | **`24` 画 / `IoU 0.4741`** (`dy -3.9`) | `+0.3405`・完全回復 |
+| `𣤃` (`U+23903` / `jmj-038605`) | `5` 画 / `IoU 0.1275` (`dy +58.5`) | **`17` 画 / `IoU 0.4404`** (`dy -2.5`) | `+0.3129`・完全回復 |
+| `gj003408` (`U+107F71` / `jgj-003408`) | `4` 画 / `IoU 0.2124` (`dy +63.5`) | **`14` 画 / `IoU 0.4979`** (`dy +1.2`) | `+0.2855`・完全回復 |
+| `鬉` (`U+9B09` / `jmj-028955`) | `11` 画 / `IoU 0.2525` (`dy -54.4`) | **`22` 画 / `IoU 0.4897`** (`dy -2.4`) | `+0.2371`・完全回復 |
 
 ## プリセットとサンプル TrueType フォント検証
 

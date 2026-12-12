@@ -5,7 +5,7 @@ use std::path::Path;
 use moji_kage_format::doc::{parse_kage_lossy, resolve_glyph};
 use moji_kage_format::{
     FormatError, GlyphStore, MemoryGlyphStore,
-    dump::{read_latest_dump, visit_dump_rows},
+    dump::{populate_dump_history, read_latest_dump, visit_dump_rows},
 };
 
 use crate::error::GlyphIoError;
@@ -55,19 +55,22 @@ pub fn is_non_empty_kage(data: &str) -> bool {
 }
 
 pub fn load_glyphwiki_dump(path: &Path) -> Result<GlyphWikiDataset, GlyphIoError> {
-    read_latest_dump(path, |reader| {
-        collect_dataset(
-            reader,
-            MemoryGlyphStore::with_capacity(2_200_000, 160 * 1024 * 1024),
-        )
-    })
-    .map_err(|error| match error {
+    let map_err = |error| match error {
         FormatError::Io(error) => GlyphIoError::Io(error),
         FormatError::MissingDumpEntry => {
             GlyphIoError::Format("dump_newest_only.txt not found inside tar.gz".into())
         }
         error => GlyphIoError::Format(error.to_string()),
+    };
+    let mut dataset = read_latest_dump(path, |reader| {
+        collect_dataset(
+            reader,
+            MemoryGlyphStore::with_capacity(2_300_000, 175 * 1024 * 1024),
+        )
     })
+    .map_err(map_err)?;
+    populate_dump_history(&mut dataset.store, path).map_err(map_err)?;
+    Ok(dataset)
 }
 
 pub fn parse_glyphwiki_reader<R: Read>(reader: R) -> Result<GlyphWikiDataset, GlyphIoError> {
