@@ -2,7 +2,7 @@
 name = "moji-clusters"
 version.workspace = true
 edition.workspace = true
-license = "MIT"
+license.workspace = true
 repository.workspace = true
 
 [features]

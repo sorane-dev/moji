@@ -5,6 +5,7 @@ use worker::{Context, D1Database, Env, Method, Request, Response, Result, event}
 
 const RELATIONS: &str = include_str!("../../db/queries/preview_relations.sql");
 const CLUSTER: &str = include_str!("../../db/queries/preview_cluster.sql");
+const PUBLIC_ORIGIN: &str = "https://moji.sorane.dev";
 
 #[derive(Serialize, Deserialize)]
 struct Version {
@@ -47,6 +48,15 @@ struct Detail {
     version: String,
     relations: Vec<Relation>,
     cluster: Vec<String>,
+}
+
+fn detail_path(value: &str) -> String {
+    format!("/char/{}", value.replace('+', "%2B").replace(' ', "%20"))
+}
+
+fn prevent_indexing(mut response: Response) -> Result<Response> {
+    response.headers_mut().set("X-Robots-Tag", "noindex")?;
+    Ok(response)
 }
 
 fn variation_selector(value: char) -> bool {
@@ -153,25 +163,36 @@ async fn route(request: Request, env: Env) -> Result<Response> {
         response.headers_mut().set("Allow", "GET")?;
         return Ok(response);
     }
-    let api = match request.path().as_str() {
-        "/" => false,
-        "/api/search" => true,
-        "/style.css" => {
+    let url = request.url()?;
+    let path = url.path();
+    let permalink = path.strip_prefix("/char/");
+    let api = match path {
+        "/" | "/search" => false,
+        "/api/search" | "/api/v1/search" => true,
+        "/style.css" | "/search/style.css" => {
             let mut response = Response::ok(include_str!("style.css"))?;
             response
                 .headers_mut()
                 .set("Content-Type", "text/css; charset=utf-8")?;
             return Ok(response);
         }
+        _ if permalink.is_some() => false,
         _ => return Response::error("ページが見つかりません。", 404),
     };
-    let url = request.url()?;
     let parameter = |name: &str| {
         url.query_pairs()
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.into_owned())
     };
-    let input = parameter("q").unwrap_or_default();
+    let input = if let Some(slug) = permalink {
+        let decoded = percent_encoding::percent_decode_str(slug).decode_utf8();
+        match decoded {
+            Ok(value) if !value.is_empty() => value.into_owned(),
+            _ => return Response::error("文字・図形が見つかりません。", 404),
+        }
+    } else {
+        parameter("q").unwrap_or_default()
+    };
     let requested = parameter("version").filter(|value| !value.is_empty());
     let namespace = parameter("namespace");
     let compare = parameter("compare");
@@ -185,10 +206,15 @@ async fn route(request: Request, env: Env) -> Result<Response> {
     let Some(selected) = selected else {
         return Response::error("検索版がありません。", 404);
     };
+    let view = page::VersionView {
+        choices: &versions,
+        selected,
+        pinned: requested.is_some(),
+    };
     if input.is_empty() && !api {
-        return Response::from_html(page::render(
-            &input, &versions, selected, false, None, None, None,
-        ));
+        return prevent_indexing(Response::from_html(page::render(
+            &input, &view, None, None, None, None,
+        ))?);
     }
     let Some(id) = (input.len() <= 80)
         .then(|| identifier(&input, namespace.as_deref()))
@@ -196,25 +222,29 @@ async fn route(request: Request, env: Env) -> Result<Response> {
     else {
         let message = "文字、Unicode の符号列、MJ または GJ の図形名を入力してください。";
         return if api {
-            Response::error(message, 400)
+            prevent_indexing(Response::error(message, 400)?)
         } else {
-            Ok(Response::from_html(page::render(
-                &input,
-                &versions,
-                selected,
-                requested.is_some(),
-                None,
-                None,
-                Some(message),
-            ))?
-            .with_status(400))
+            prevent_indexing(
+                Response::from_html(page::render(&input, &view, None, None, Some(message), None))?
+                    .with_status(if permalink.is_some() { 404 } else { 400 }),
+            )
         };
     };
     let result = detail(&db, &selected.publication_key, id).await?;
     let found = !result.relations.is_empty() || !result.cluster.is_empty();
     if api {
-        return Ok(Response::from_json(&result)?.with_status(if found { 200 } else { 404 }));
+        return prevent_indexing(Response::from_json(&result)?.with_status(if found {
+            200
+        } else {
+            404
+        }));
     }
+    let canonical = (found
+        && permalink.is_some()
+        && requested.is_none()
+        && compare.is_none()
+        && result.identifier.namespace != "gj-pua-20260818")
+        .then(|| format!("{PUBLIC_ORIGIN}{}", detail_path(&result.identifier.value)));
     let other = match compare.and_then(|key| {
         versions
             .iter()
@@ -230,14 +260,18 @@ async fn route(request: Request, env: Env) -> Result<Response> {
         None => None,
     };
     let message = (!found).then_some("この版に該当する文字・図形の記録はありません。");
-    Ok(Response::from_html(page::render(
+    let response = Response::from_html(page::render(
         &input,
-        &versions,
-        selected,
-        requested.is_some(),
+        &view,
         Some(&result),
         other.as_ref(),
         message,
+        canonical.as_deref(),
     ))?
-    .with_status(if found { 200 } else { 404 }))
+    .with_status(if found { 200 } else { 404 });
+    if canonical.as_deref() == Some(url.as_str()) {
+        Ok(response)
+    } else {
+        prevent_indexing(response)
+    }
 }

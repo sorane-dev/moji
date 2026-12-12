@@ -48,7 +48,7 @@ def main():
                 query = {"q": text}
                 if requested:
                     query["version"] = requested
-                with urlopen(args.url.rstrip("/") + "/api/search?" + urlencode(query), timeout=10) as response:
+                with urlopen(args.url.rstrip("/") + "/api/v1/search?" + urlencode(query), timeout=10) as response:
                     actual = json.load(response)
                 assert actual == expected, (version, text, actual, expected)
     print(f"SQLite and Worker/D1 match for {len(CASES) * (len(versions) + 1)} searches; active version is {active}.")

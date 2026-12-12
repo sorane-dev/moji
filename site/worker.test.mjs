@@ -39,3 +39,14 @@ test("the existing health endpoint still reports the deployed revision", async (
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { revision: "test-revision", version: "test-version" });
 });
+
+test("the search service receives only the intended paths with the original URL", async () => {
+  const SEARCH = { fetch: request => new Response(request.url) };
+  for (const path of ["/search?q=%E5%A3%B9", "/search/style.css", "/api/v1/search?q=GJ000001", "/char/GJ000001"]) {
+    const url = `https://moji.sorane.dev${path}`;
+    const response = worker.fetch(new Request(url), { ...environment, SEARCH });
+    assert.equal(await response.text(), url);
+  }
+  assert.equal(fetch("/search").status, 404);
+  assert.equal(worker.fetch(new Request("https://moji.sorane.dev/search-other"), { ...environment, SEARCH }).status, 404);
+});

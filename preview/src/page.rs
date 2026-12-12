@@ -1,6 +1,12 @@
 use std::fmt::Write;
 
-use super::{Detail, Relation, Version};
+use super::{Detail, Relation, Version, detail_path};
+
+pub(super) struct VersionView<'a> {
+    pub choices: &'a [Version],
+    pub selected: &'a Version,
+    pub pinned: bool,
+}
 
 fn escape(value: &str) -> String {
     value
@@ -17,7 +23,7 @@ fn link(
     version: Option<&str>,
     compare: Option<&str>,
 ) -> String {
-    let mut url = url::form_urlencoded::Serializer::new(String::from("/?"));
+    let mut url = url::form_urlencoded::Serializer::new(String::from("/search?"));
     url.append_pair("q", value);
     for (key, value) in [
         ("namespace", namespace),
@@ -91,17 +97,27 @@ fn locator_href(relation: &Relation) -> Option<String> {
     Some(uri.into())
 }
 
-fn identifier_link(namespace: &str, value: &str, version: &str) -> String {
+fn identifier_link(namespace: &str, value: &str, version: Option<&str>) -> String {
     let name = shown(namespace, value);
+    let href = if namespace == "gj-pua-20260818" {
+        link(value, Some(namespace), version, None)
+    } else {
+        let mut href = detail_path(value);
+        if let Some(version) = version {
+            href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                .append_pair("version", version)
+                .finish();
+        }
+        escape(&href)
+    };
     format!(
-        "<a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a>",
-        link(value, Some(namespace), Some(version), None),
+        "<a class=\"identifier\" href=\"{href}\" title=\"{}\">{}</a>",
         escape(value),
         escape(&name)
     )
 }
 
-fn relation_row(out: &mut String, relation: &Relation, version: &str) {
+fn relation_row(out: &mut String, relation: &Relation, version: Option<&str>) {
     let _ = write!(
         out,
         "<tr><td>{}</td><td>{}",
@@ -153,7 +169,7 @@ fn relation_row(out: &mut String, relation: &Relation, version: &str) {
     );
 }
 
-fn cluster(out: &mut String, detail: &Detail) {
+fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
     out.push_str("<section class=\"panel\"><h2>異体字クラスタ</h2>");
     if detail.cluster.is_empty() {
         out.push_str("<p class=\"secondary\">この版にクラスタの記録はありません。</p>");
@@ -163,7 +179,7 @@ fn cluster(out: &mut String, detail: &Detail) {
             let _ = write!(
                 out,
                 "<li>{} <small>{}</small></li>",
-                identifier_link("unicode", member, &detail.version),
+                identifier_link("unicode", member, version),
                 escape(member)
             );
         }
@@ -198,7 +214,7 @@ fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Deta
                 "<h3>{label}</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>"
             );
             for relation in changed {
-                relation_row(out, relation, &to.version);
+                relation_row(out, relation, Some(&to.version));
             }
             out.push_str("</tbody></table></div>");
         }
@@ -218,18 +234,31 @@ fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Deta
 
 pub(super) fn render(
     input: &str,
-    versions: &[Version],
-    selected: &Version,
-    pin_selector: bool,
+    view: &VersionView<'_>,
     detail: Option<&Detail>,
     other: Option<&(&Version, Detail)>,
     message: Option<&str>,
+    canonical: Option<&str>,
 ) -> String {
+    let selected = view.selected;
     let mut out = String::from(concat!(
-        "<!doctype html><html lang=\"ja\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-        "<title>文字検索 | moji</title><link rel=\"stylesheet\" href=\"/style.css\">",
-        "<header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
-        "<section class=\"search-panel\"><h1>文字を探す</h1><form method=\"get\" action=\"/\">",
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\">",
+    ));
+    if let (Some(canonical), Some(detail)) = (canonical, detail) {
+        let id = &detail.identifier;
+        let _ = write!(
+            out,
+            "<title>{} の字形と出典 | moji</title><link rel=\"canonical\" href=\"{}\">",
+            escape(&shown(id.namespace, &id.value)),
+            escape(canonical)
+        );
+    } else {
+        out.push_str("<title>文字検索 | moji</title>");
+    }
+    out.push_str(concat!(
+        "</head><body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
+        "<section class=\"search-panel\"><h1>文字を探す</h1><form method=\"get\" action=\"/search\">",
         "<div><label for=\"search\">文字・符号・図形名</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、U+36A2 U+E0100、GJ000001\" value=\"",
     ));
     let _ = write!(
@@ -237,12 +266,12 @@ pub(super) fn render(
         "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>",
         escape(input)
     );
-    for version in versions {
+    for version in view.choices {
         let _ = write!(
             out,
             "<option value=\"{}\"{}>{}</option>",
             escape(&version.publication_key),
-            if pin_selector && version.publication_key == selected.publication_key {
+            if view.pinned && version.publication_key == selected.publication_key {
                 " selected"
             } else {
                 ""
@@ -268,6 +297,7 @@ pub(super) fn render(
     }
     if let Some(detail) = detail.filter(|_| message.is_none()) {
         let id = &detail.identifier;
+        let linked_version = view.pinned.then_some(detail.version.as_str());
         out.push_str("<section class=\"panel result\">");
         if id.namespace == "unicode" {
             let _ = write!(
@@ -292,7 +322,8 @@ pub(super) fn render(
                 link(&id.value, Some(id.namespace), None, None)
             );
         }
-        for version in versions
+        for version in view
+            .choices
             .iter()
             .filter(|version| version.publication_key != detail.version)
         {
@@ -310,14 +341,14 @@ pub(super) fn render(
         }
         out.push_str("</div></section><section class=\"panel\"><h2>関係と出典</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>");
         for relation in &detail.relations {
-            relation_row(&mut out, relation, &detail.version);
+            relation_row(&mut out, relation, linked_version);
         }
         out.push_str("</tbody></table></div></section>");
-        cluster(&mut out, detail);
+        cluster(&mut out, detail, linked_version);
         if let Some((version, compared)) = other {
             difference(&mut out, detail, version, compared);
         }
     }
-    out.push_str("</main></html>");
+    out.push_str("</main></body></html>");
     out
 }
