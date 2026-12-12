@@ -158,3 +158,55 @@ fn stroke_raster_cache_matches_full_rasterization() {
     let iou2 = iou_masks(&full2, &cached2, 0.4);
     assert!(iou2 > 0.999, "updated cache IoU={iou2}");
 }
+
+#[cfg(feature = "raster")]
+#[test]
+fn stroke_raster_cache_candidate_matches_dense_mincho_v2_mask() {
+    use moji_kage_engine::StyleParams;
+    use moji_kage_engine::raster::{StrokeRasterCache, iou_masks, rasterize_doc_glyph};
+    use moji_kage_format::doc::{KageEntry, parse_kage_doc};
+
+    let store = sample_store();
+    // Dense horizontal + vertical stack triggering both global_thin (>18 strokes) and local crowding
+    let mut parts = Vec::new();
+    for i in 0..14 {
+        let y = 22 + i * 11;
+        parts.push(format!("1:0:0:28:{y}:172:{y}"));
+    }
+    for i in 0..8 {
+        let x = 32 + i * 18;
+        parts.push(format!("1:0:0:{x}:20:{x}:180"));
+    }
+    let glyph = parse_kage_doc(&parts.join("$")).unwrap();
+    let params = StyleParams::mincho();
+    let cache = StrokeRasterCache::build(&glyph, &store, params, 64);
+
+    let mut cand = glyph.entries[4].clone();
+    if let KageEntry::Stroke(ref mut s) = cand {
+        s.points[0].y += 2.0;
+        s.points[1].y += 2.0;
+    }
+    let mut modified = glyph.clone();
+    modified.entries[4] = cand.clone();
+
+    let full_after = rasterize_doc_glyph(&modified, &store, params, 64);
+    let cand_mask = cache.rasterize_candidate_entry(4, &cand, &store);
+    let comp_after = cache.composite_with_candidate(4, &cand_mask);
+    let iou = iou_masks(&full_after, &comp_after, 0.4);
+    assert!(iou > 0.98, "dense mincho-v2 candidate composite IoU={iou}");
+
+    // Also verify exact parity with update_entry mask and restore_entry_mask rollback
+    let mut cache2 = cache.clone();
+    let orig_mask = cache2.entry_mask(4).unwrap().to_vec();
+    cache2.update_entry(4, &modified, &store);
+    let upd_mask = cache2.entry_mask(4).unwrap();
+    let cand_entry_iou = iou_masks(&cand_mask, upd_mask, 0.4);
+    assert!(
+        cand_entry_iou > 0.995,
+        "candidate entry vs update_entry mask IoU={cand_entry_iou}"
+    );
+    cache2.restore_entry_mask(4, orig_mask);
+    let restored = cache2.composite();
+    let full_orig = rasterize_doc_glyph(&glyph, &store, params, 64);
+    assert!(iou_masks(&full_orig, &restored, 0.4) > 0.985);
+}

@@ -3,6 +3,7 @@ use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, KageGlyph, expand_doc_glyph};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
+use crate::analyze::analyze_strokes;
 use crate::mincho::{RenderOptions, render_strokes_for_source_entry};
 use crate::style::{FontStyle, StyleParams};
 use crate::styled::{RenderedGlyph, RenderedStroke, render_doc_glyph};
@@ -138,12 +139,67 @@ pub fn iou_masks(a: &[f32], b: &[f32], threshold: f32) -> f32 {
     }
 }
 
+fn compute_density_state<S: GlyphStore + ?Sized>(
+    glyph: &KageGlyph,
+    store: &S,
+    params: StyleParams,
+) -> (Vec<(f64, f64, f64)>, f64) {
+    let len = glyph.entries.len();
+    if params.style != FontStyle::Mincho {
+        return (vec![(1.0, 1.0, 1.0); len], 1.0);
+    }
+    let expanded = expand_doc_glyph(glyph, store, 16);
+    compute_density_from_expanded(&expanded.strokes, &expanded.source_entry_indices, len, &params)
+}
+
+fn compute_density_from_expanded(
+    strokes: &[moji_kage_format::types::ExpandedStroke],
+    source_entry_indices: &[usize],
+    entry_count: usize,
+    params: &StyleParams,
+) -> (Vec<(f64, f64, f64)>, f64) {
+    if params.style != FontStyle::Mincho {
+        return (vec![(1.0, 1.0, 1.0); entry_count], 1.0);
+    }
+    let n = strokes.len();
+    let excess_strokes = (n as f64 - params.mincho.density_global_thresh).max(0.0);
+    let global_thin = (1.0 - params.mincho.density_strength * 0.015 * excess_strokes)
+        .clamp(params.mincho.density_min_scale, 1.0);
+
+    let analyzed = analyze_strokes(strokes, &params.mincho);
+    let mut sums = vec![(0.0f64, 0.0f64, 0.0f64, 0usize); entry_count];
+    for (idx, a) in analyzed.iter().enumerate() {
+        if let Some(&src_idx) = source_entry_indices.get(idx) {
+            if let Some(acc) = sums.get_mut(src_idx) {
+                acc.0 += a.scale_h;
+                acc.1 += a.scale_v;
+                acc.2 += a.uroko_scale;
+                acc.3 += 1;
+            }
+        }
+    }
+    let entry_density = sums
+        .into_iter()
+        .map(|(sh, sv, us, cnt)| {
+            if cnt > 0 {
+                let c = cnt as f64;
+                (sh / c, sv / c, us / c)
+            } else {
+                (global_thin, global_thin, global_thin)
+            }
+        })
+        .collect();
+    (entry_density, global_thin)
+}
+
 /// Incremental per-entry raster cache: mutating entry `idx` only re-rasterizes that entry's strokes.
 #[derive(Debug, Clone)]
 pub struct StrokeRasterCache {
     size: u32,
     params: StyleParams,
     entry_masks: Vec<Vec<f32>>,
+    entry_density: Vec<(f64, f64, f64)>,
+    global_thin: f64,
 }
 
 impl StrokeRasterCache {
@@ -165,10 +221,13 @@ impl StrokeRasterCache {
             .into_iter()
             .map(|strokes| rasterize_rendered_strokes(&strokes, size))
             .collect();
+        let (entry_density, global_thin) = compute_density_state(glyph, store, params);
         Self {
             size,
             params,
             entry_masks,
+            entry_density,
+            global_thin,
         }
     }
 
@@ -183,6 +242,14 @@ impl StrokeRasterCache {
         }
         if self.params.style == FontStyle::Mincho {
             let expanded = expand_doc_glyph(glyph, store, 16);
+            let (entry_density, global_thin) = compute_density_from_expanded(
+                &expanded.strokes,
+                &expanded.source_entry_indices,
+                self.entry_masks.len(),
+                &self.params,
+            );
+            self.entry_density = entry_density;
+            self.global_thin = global_thin;
             let path = render_strokes_for_source_entry(
                 &expanded.strokes,
                 &expanded.source_entry_indices,
@@ -207,6 +274,57 @@ impl StrokeRasterCache {
         if let Some(mask) = self.entry_masks.get_mut(entry_idx) {
             mask.fill(0.0);
         }
+    }
+
+    pub fn entry_mask(&self, entry_idx: usize) -> Option<&[f32]> {
+        self.entry_masks.get(entry_idx).map(Vec::as_slice)
+    }
+
+    pub fn restore_entry_mask(&mut self, entry_idx: usize, mask: Vec<f32>) {
+        if let Some(slot) = self.entry_masks.get_mut(entry_idx) {
+            *slot = mask;
+        }
+    }
+
+    pub fn global_thin(&self) -> f64 {
+        self.global_thin
+    }
+
+    pub fn scaled_mincho_params(
+        &self,
+        scale_h: f64,
+        scale_v: f64,
+        uroko_scale: f64,
+    ) -> StyleParams {
+        let mut scaled = self.params;
+        if scaled.style != FontStyle::Mincho {
+            return scaled;
+        }
+        scaled.mincho.horiz_half_w *= scale_h;
+        scaled.mincho.vert_half_w *= scale_v;
+        scaled.mincho.curve_half_w *= scale_v;
+        scaled.mincho.uroko_w *= uroko_scale;
+        scaled.mincho.uroko_h *= uroko_scale;
+        scaled.mincho.vert_head_extra_x *= scale_v;
+        scaled.mincho.vert_head_extra_y *= scale_v;
+        scaled.mincho.vert_head_slant *= scale_v;
+        scaled.mincho.corner_tr_extra_x *= scale_v;
+        scaled.mincho.corner_tr_extra_y *= scale_v;
+        scaled.mincho.corner_tl_overhang *= scale_v;
+        scaled.mincho.box_bottom_overhang *= scale_v;
+        scaled.mincho.vert_tail_bulge *= scale_v;
+        scaled.mincho.hook_left_dx *= scale_v;
+        scaled.mincho.hook_left_dy *= scale_v;
+        scaled.mincho.hook_up_dx *= scale_v;
+        scaled.mincho.hook_up_dy *= scale_v;
+        scaled.mincho.right_sweep_start_w *= scale_v;
+        scaled.mincho.right_sweep_max_w *= scale_v;
+        scaled.mincho.right_sweep_foot_len *= scale_v;
+        scaled.mincho.right_sweep_foot_drop *= scale_v;
+        scaled.mincho.dot_start_w *= scale_v;
+        scaled.mincho.dot_end_w *= scale_v;
+        scaled.mincho.density_strength = 0.0;
+        scaled
     }
 
     pub fn composite(&self) -> Vec<f32> {
@@ -239,15 +357,35 @@ impl StrokeRasterCache {
         out
     }
 
+    pub fn rasterize_candidate_entry<S: GlyphStore + ?Sized>(
+        &self,
+        entry_idx: usize,
+        entry: &KageEntry,
+        store: &S,
+    ) -> Vec<f32> {
+        let (sh, sv, us) = self
+            .entry_density
+            .get(entry_idx)
+            .copied()
+            .unwrap_or((self.global_thin, self.global_thin, self.global_thin));
+        let params = self.scaled_mincho_params(sh, sv, us);
+        let single = KageGlyph {
+            entries: vec![entry.clone()],
+        };
+        let rendered = render_doc_glyph(&single, store, params);
+        rasterize_rendered_strokes(&rendered.strokes, self.size)
+    }
+
     pub fn rasterize_single_entry<S: GlyphStore + ?Sized>(
         &self,
         entry: &KageEntry,
         store: &S,
     ) -> Vec<f32> {
+        let params = self.scaled_mincho_params(self.global_thin, self.global_thin, self.global_thin);
         let single = KageGlyph {
             entries: vec![entry.clone()],
         };
-        let rendered = render_doc_glyph(&single, store, self.params);
+        let rendered = render_doc_glyph(&single, store, params);
         rasterize_rendered_strokes(&rendered.strokes, self.size)
     }
 }

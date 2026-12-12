@@ -137,7 +137,174 @@ fn extract_strokes_from_grid(
         }
     }
 
-    dedup_tiny_overlapping_strokes(strokes)
+    let mut out = dedup_tiny_overlapping_strokes(strokes);
+    if matches!(script_hint, ScriptHint::Kanji | ScriptHint::Unknown) {
+        refine_connected_endpoints(&mut out);
+    }
+    out
+}
+
+fn pt_to_seg_dist_t(p: Point, a: Point, b: Point) -> (f32, f32) {
+    let abx = b.x - a.x;
+    let aby = b.y - a.y;
+    let len2 = abx * abx + aby * aby;
+    if len2 <= 1e-4 {
+        return (p.dist(a), 0.0);
+    }
+    let t = (((p.x - a.x) * abx + (p.y - a.y) * aby) / len2).clamp(0.0, 1.0);
+    let proj = Point::new(a.x + t * abx, a.y + t * aby);
+    (p.dist(proj), t)
+}
+
+fn pt_to_stroke_dist_t(p: Point, other: &KageStroke) -> (f32, f32) {
+    let seg_cnt = other.points.len().saturating_sub(1);
+    if seg_cnt == 0 {
+        return (f32::INFINITY, 0.0);
+    }
+    let mut best_d = f32::INFINITY;
+    let mut best_t = 0.0f32;
+    for (seg_idx, win) in other.points.windows(2).enumerate() {
+        let (d, t) = pt_to_seg_dist_t(p, win[0], win[1]);
+        if d < best_d {
+            best_d = d;
+            best_t = (seg_idx as f32 + t) / seg_cnt as f32;
+        }
+    }
+    (best_d, best_t)
+}
+
+fn stroke_bounds(s: &KageStroke) -> (f32, f32, f32, f32) {
+    let mut min_x = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for p in &s.points {
+        min_x = min_x.min(p.x);
+        max_x = max_x.max(p.x);
+        min_y = min_y.min(p.y);
+        max_y = max_y.max(p.y);
+    }
+    (min_x, max_x, min_y, max_y)
+}
+
+/// Convert open `head=0`/`tail=0` endpoint codes at box corners and T-junctions
+/// into KAGE connection codes (`2`, `12`, `22`, `13`, `23`) so `mincho-v2` does not
+/// emit oversized interior uroko triangles or protruding vertical slants inside junctions.
+pub fn refine_connected_endpoints(strokes: &mut [KageStroke]) {
+    if strokes.len() <= 1 {
+        return;
+    }
+    let snapshot: Vec<KageStroke> = strokes.to_vec();
+    let bounds: Vec<(f32, f32, f32, f32)> = snapshot.iter().map(stroke_bounds).collect();
+
+    for (i, s) in strokes.iter_mut().enumerate() {
+        if s.points.len() < 2 {
+            continue;
+        }
+        match s.kind {
+            StrokeKind::Straight => {
+                let p0 = s.points[0];
+                let p1 = s.points[1];
+                let dx = p1.x - p0.x;
+                let dy = p1.y - p0.y;
+                if dy.abs() <= 8.0 && dx.abs() >= 12.0 {
+                    for (is_head, ep) in [(true, p0), (false, p1)] {
+                        let code = if is_head { s.head } else { s.tail };
+                        if code != 0 {
+                            continue;
+                        }
+                        for (j, other) in snapshot.iter().enumerate() {
+                            if i == j || other.points.len() < 2 {
+                                continue;
+                            }
+                            let (omin_x, omax_x, omin_y, omax_y) = bounds[j];
+                            if (omax_y - omin_y) < 12.0 && (omax_x - omin_x) >= 12.0 {
+                                continue;
+                            }
+                            let (dist, _) = pt_to_stroke_dist_t(ep, other);
+                            if dist <= 7.5 {
+                                if is_head {
+                                    s.head = 2;
+                                } else {
+                                    s.tail = 2;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } else if dx.abs() <= 8.0 && dy.abs() >= 12.0 {
+                    let top_is_head = p0.y <= p1.y;
+                    let (top_pt, bot_pt) = if top_is_head { (p0, p1) } else { (p1, p0) };
+                    let mut top_code = if top_is_head { s.head } else { s.tail };
+                    let mut bot_code = if top_is_head { s.tail } else { s.head };
+
+                    for (j, other) in snapshot.iter().enumerate() {
+                        if i == j || other.points.len() < 2 {
+                            continue;
+                        }
+                        let (omin_x, omax_x, _, _) = bounds[j];
+                        if (omax_x - omin_x) < 12.0 {
+                            continue;
+                        }
+                        if top_code == 0 {
+                            let (dist, t) = pt_to_stroke_dist_t(top_pt, other);
+                            if dist <= 7.5 {
+                                if (0.14..=0.86).contains(&t) {
+                                    top_code = 2;
+                                } else if (top_pt.x - omin_x).abs() <= 8.5
+                                    && omax_x > top_pt.x + 10.0
+                                {
+                                    top_code = 12;
+                                } else if (top_pt.x - omax_x).abs() <= 8.5
+                                    && omin_x < top_pt.x - 10.0
+                                {
+                                    top_code = 22;
+                                }
+                            }
+                        }
+                        if bot_code == 0 {
+                            let (dist, t) = pt_to_stroke_dist_t(bot_pt, other);
+                            if dist <= 7.5 {
+                                if (0.14..=0.86).contains(&t) {
+                                    bot_code = 2;
+                                } else if (bot_pt.x - omin_x).abs() <= 8.5
+                                    && omax_x > bot_pt.x + 10.0
+                                {
+                                    bot_code = 13;
+                                } else if (bot_pt.x - omax_x).abs() <= 8.5
+                                    && omin_x < bot_pt.x - 10.0
+                                {
+                                    bot_code = 23;
+                                }
+                            }
+                        }
+                    }
+
+                    if top_is_head {
+                        s.head = top_code;
+                        s.tail = bot_code;
+                    } else {
+                        s.tail = top_code;
+                        s.head = bot_code;
+                    }
+                }
+            }
+            StrokeKind::Curve | StrokeKind::Bend if s.head == 0 => {
+                let ep = s.points[0];
+                for (j, other) in snapshot.iter().enumerate() {
+                    if i == j || other.points.len() < 2 {
+                        continue;
+                    }
+                    let (dist, t) = pt_to_stroke_dist_t(ep, other);
+                    if dist <= 6.5 && (0.10..=0.90).contains(&t) {
+                        s.head = 2;
+                        break;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 fn stroke_chord(s: &KageStroke) -> f32 {
@@ -603,7 +770,7 @@ fn infer_head_tail(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> (u
     let head = if n >= 4 && widths[0] < widths[n / 3] * 0.58 {
         7
     } else if script_hint == ScriptHint::Kana || script_hint == ScriptHint::Kuzushiji {
-        if widths[0] < widths[n / 2] * 0.72 { 7 } else { 8 }
+        if widths[0] < widths[n / 2] * 0.72 { 7 } else { 0 }
     } else {
         0
     };
@@ -794,9 +961,15 @@ pub fn fill_residual_holes(
     let mut cur_rep = rep.clone();
     let mut improved_any = false;
 
+    let dense_kanji = target.features_128.ink_ratio >= 0.22;
     for pass in 0..2usize {
-        let max_strokes = if pass == 0 { 34 } else { 32 };
-        if cur_rep.max_missing_blob < 16 || cur_rep.stroke_count > max_strokes {
+        let max_strokes = match (dense_kanji, pass) {
+            (true, 0) => 40,
+            (true, _) => 38,
+            (false, 0) => 36,
+            (false, _) => 34,
+        };
+        if cur_rep.max_missing_blob < 15 || cur_rep.stroke_count > max_strokes {
             break;
         }
         let cur_mask = rasterize_glyph(&cur_glyph, store, params, 128);
@@ -839,9 +1012,17 @@ pub fn fill_residual_holes(
             prune_redundant_strokes: false,
         };
         let (filled, filled_rep) = optimize_kage(target, &cand_glyph, store, &opt_cfg);
-        if filled_rep.composite_score > cur_rep.composite_score + 0.002
+        let reduces_missing_blob = filled_rep.max_missing_blob + 3 <= cur_rep.max_missing_blob
+            && filled_rep.max_extra_blob <= cur_rep.max_extra_blob + 2
+            && filled_rep.iou >= cur_rep.iou - 0.001
+            && filled_rep.composite_score >= cur_rep.composite_score - 0.001;
+        let promoted = filled_rep.status == crate::eval::TriageStatus::HighConfidence
+            && cur_rep.status != crate::eval::TriageStatus::HighConfidence;
+        if promoted
+            || filled_rep.composite_score > cur_rep.composite_score + 0.002
             || (filled_rep.iou > cur_rep.iou + 0.008
                 && filled_rep.composite_score >= cur_rep.composite_score)
+            || reduces_missing_blob
         {
             cur_glyph = filled;
             cur_rep = filled_rep;

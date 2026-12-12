@@ -946,19 +946,10 @@ async fn run() -> Result<(), String> {
             let enc = load_optional_encoder(encoder_model.as_ref())?;
             let snet = load_optional_stroke(stroke_model.as_ref())?;
 
-            let mut deriver = HybridKageDeriver::new(&index, &gw.store, FontStyle::Mincho);
-            if let Some(ref e) = enc {
-                deriver.encoder_net = Some(e);
-            }
-            if let Some(ref s) = snet {
-                deriver.stroke_net = Some(s);
-            }
-
             let run_gj_slice = |offset: usize, limit: usize| -> Vec<BenchItem> {
-                missing_entries
-                    .iter()
-                    .skip(offset)
-                    .take(limit)
+                let slice: Vec<_> = missing_entries.iter().skip(offset).take(limit).collect();
+                slice
+                    .into_par_iter()
                     .filter_map(|entry| {
                         let target = extract_font_glyph_by_codepoint_opts(
                             &entry.figure_name,
@@ -969,7 +960,15 @@ async fn run() -> Result<(), String> {
                             false,
                         )
                         .ok()?;
-                        let res = deriver.derive(&target, 3);
+                        let mut local_deriver =
+                            HybridKageDeriver::new(&index, &gw.store, FontStyle::Mincho);
+                        if let Some(ref e) = enc {
+                            local_deriver.encoder_net = Some(e);
+                        }
+                        if let Some(ref s) = snet {
+                            local_deriver.stroke_net = Some(s);
+                        }
+                        let res = local_deriver.derive(&target, 3);
                         Some(bench_item_from_result(&res))
                     })
                     .collect()
@@ -1039,7 +1038,7 @@ async fn run() -> Result<(), String> {
             held_all.extend(held_kuzu);
 
             let held_items: Vec<BenchItem> = held_all
-                .into_iter()
+                .into_par_iter()
                 .enumerate()
                 .filter_map(|(i, (name, kage, hint, warp))| {
                     let (mut parsed, _) = parse_kage_lossy(&kage);
@@ -1069,7 +1068,15 @@ async fn run() -> Result<(), String> {
                     if target.features_128.ink_ratio < 0.005 {
                         return None;
                     }
-                    let res = deriver.derive(&target, 3);
+                    let mut local_deriver =
+                        HybridKageDeriver::new(&index, &gw.store, FontStyle::Mincho);
+                    if let Some(ref e) = enc {
+                        local_deriver.encoder_net = Some(e);
+                    }
+                    if let Some(ref s) = snet {
+                        local_deriver.stroke_net = Some(s);
+                    }
+                    let res = local_deriver.derive(&target, 3);
                     Some(bench_item_from_result(&res))
                 })
                 .collect();
