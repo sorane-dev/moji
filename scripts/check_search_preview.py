@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Compare the running local Worker search with the source SQLite database."""
+
+import argparse
+import json
+from pathlib import Path
+import sqlite3
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+
+QUERIES = Path(__file__).resolve().parents[1] / "db/queries"
+CASES = [
+    ("壹", "unicode", "U+58F9"),
+    ("壱", "unicode", "U+58F1"),
+    ("㚢", "unicode", "U+36A2"),
+    ("㚢\U000E0100", "unicode", "U+36A2 U+E0100"),
+    ("U+36a2 U+e0101", "unicode", "U+36A2 U+E0101"),
+    ("MJ000583", "mj", "MJ000583"),
+    ("gj000001", "gj", "GJ000001"),
+    ("GJ009420", "gj", "GJ009420"),
+    ("U+100000", "gj-pua-20260818", "U+100000"),
+]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", type=Path)
+    parser.add_argument("--url", default="http://127.0.0.1:8874")
+    args = parser.parse_args()
+    relations = (QUERIES / "preview_relations.sql").read_text()
+    cluster = (QUERIES / "preview_cluster.sql").read_text()
+    with sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        db.row_factory = sqlite3.Row
+        versions = [row[0] for row in db.execute("SELECT publication_key FROM search_versions ORDER BY publication_key")]
+        active = db.execute("SELECT publication_key FROM search_active_version WHERE slot = 1").fetchone()[0]
+        for requested in [*versions, None]:
+            version = requested or active
+            for text, namespace, value in CASES:
+                params = (version, namespace, value)
+                expected = {
+                    "identifier": {"namespace": namespace, "value": value},
+                    "version": version,
+                    "relations": [dict(row) for row in db.execute(relations, params)],
+                    "cluster": [row[0] for row in db.execute(cluster, params)],
+                }
+                assert expected["relations"] or expected["cluster"], (version, text)
+                query = {"q": text}
+                if requested:
+                    query["version"] = requested
+                with urlopen(args.url.rstrip("/") + "/api/v1/search?" + urlencode(query), timeout=10) as response:
+                    actual = json.load(response)
+                assert actual == expected, (version, text, actual, expected)
+    print(f"SQLite and Worker/D1 match for {len(CASES) * (len(versions) + 1)} searches; active version is {active}.")
+
+
+if __name__ == "__main__":
+    main()

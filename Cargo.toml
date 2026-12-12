@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/moji-handwriting",
+    "crates/moji-clusters",
     "crates/moji-kage-format",
     "crates/moji-kage-engine",
     "crates/moji-kage-font",
@@ -13,6 +14,7 @@ members = [
     "crates/moji-kage-ai-cli",
     "crates/moji-kage-editor",
 ]
+exclude = ["preview"]
 
 [workspace.package]
 version = "0.1.0"

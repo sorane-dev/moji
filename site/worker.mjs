@@ -20,6 +20,11 @@ export default {
       });
     }
 
+    if (env.SEARCH && (path === "/search" || path === "/search/style.css" ||
+        path === "/api/v1/search" || path.startsWith("/char/"))) {
+      return env.SEARCH.fetch(request);
+    }
+
     if (path !== "/_moji/health") {
       return new Response("Not found", { status: 404 });
     }

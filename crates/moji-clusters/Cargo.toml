@@ -1,0 +1,16 @@
+[package]
+name = "moji-clusters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+sqlite = ["dep:rusqlite"]
+
+[dependencies]
+rusqlite = { version = "0.43.0", optional = true, features = ["bundled"] }
+
+[[bin]]
+name = "cluster-preview"
+required-features = ["sqlite"]
