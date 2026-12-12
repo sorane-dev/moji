@@ -1,0 +1,21 @@
+[package]
+name = "moji-handwriting"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license = "MIT"
+
+[features]
+handwriting-cli = ["dep:roxmltree", "dep:serde", "dep:serde_json", "dep:svgtypes", "dep:tiny-skia", "dep:ttf-parser"]
+
+[dependencies]
+roxmltree = { version = "0.21", optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+svgtypes = { version = "0.16", optional = true }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"], optional = true }
+ttf-parser = { version = "0.25", optional = true }
+
+[[bin]]
+name = "handwriting"
+required-features = ["handwriting-cli"]
