@@ -169,13 +169,13 @@ fn compute_density_from_expanded(
     let analyzed = analyze_strokes(strokes, &params.mincho);
     let mut sums = vec![(0.0f64, 0.0f64, 0.0f64, 0usize); entry_count];
     for (idx, a) in analyzed.iter().enumerate() {
-        if let Some(&src_idx) = source_entry_indices.get(idx) {
-            if let Some(acc) = sums.get_mut(src_idx) {
-                acc.0 += a.scale_h;
-                acc.1 += a.scale_v;
-                acc.2 += a.uroko_scale;
-                acc.3 += 1;
-            }
+        if let Some(&src_idx) = source_entry_indices.get(idx)
+            && let Some(acc) = sums.get_mut(src_idx)
+        {
+            acc.0 += a.scale_h;
+            acc.1 += a.scale_v;
+            acc.2 += a.uroko_scale;
+            acc.3 += 1;
         }
     }
     let entry_density = sums
