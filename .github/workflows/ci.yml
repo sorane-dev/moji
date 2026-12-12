@@ -34,6 +34,11 @@ jobs:
       - name: Check Web KAGE Editor WASM compilation
         run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown
 
+      - name: Check site routing and search Worker
+        run: |
+          node --test site/worker.test.mjs
+          cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
+
       - name: Install Trunk & wasm-bindgen-cli
         uses: taiki-e/install-action@v2
         with:
