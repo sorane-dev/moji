@@ -33,14 +33,15 @@ def connect(path):
 
 
 def review(db, proposal, revision, claim_id, action, reason):
+    proposer_id = db.execute("SELECT proposer_id FROM proposals WHERE id = ?", (proposal,)).fetchone()[0]
     revision_id = db.execute("""
         INSERT INTO proposal_revisions (proposal_id, revision, claim_id, action, reason)
         VALUES (?, ?, ?, ?, ?)
     """, (proposal, revision, claim_id, action, reason)).lastrowid
     return db.execute("""
-        INSERT INTO reviews (revision_id, reviewer_key, verdict, reason)
-        VALUES (?, 'local-preview', 'approved', ?)
-    """, (revision_id, reason)).lastrowid
+        INSERT INTO reviews (revision_id, reviewer_id, verdict, reason)
+        VALUES (?, ?, 'approved', ?)
+    """, (revision_id, proposer_id, reason)).lastrowid
 
 
 def make_searchable(db, path, binary, version):
@@ -75,7 +76,8 @@ def build(path, originals, binary, version, legacy=None):
                 snapshots, legacy_ids, _ = import_examples(db, originals, legacy, full_preview=True)
                 approvals = ()
                 if legacy_ids:
-                    proposal = db.execute("INSERT INTO proposals (proposer_key) VALUES ('local-preview')").lastrowid
+                    user_id = db.execute("INSERT INTO editorial_users DEFAULT VALUES").lastrowid
+                    proposal = db.execute("INSERT INTO proposals (proposer_id) VALUES (?)", (user_id,)).lastrowid
                     approval = review(db, proposal, 1, legacy_ids["常用漢字表"], "include", "旧注釈の表示を検証用に再現")
                     approvals = (approval,)
                 publish(db, version, snapshots, approvals)

@@ -25,8 +25,8 @@ pub(super) fn account(actor: &Actor) -> Result<Response> {
     html(
         "アカウント",
         &format!(
-            "<section class=\"panel\"><p>主体 ID <code>{}</code></p><p>権限 {}</p></section>",
-            search_page::escape(&actor.key),
+            "<section class=\"panel\"><p>利用者 ID <code>{}</code></p><p>権限 {}</p></section>",
+            actor.id,
             roles.join("、")
         ),
     )
@@ -174,11 +174,11 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -
             search_page::escape(&compare)
         );
     }
-    if let Some(publisher) = &draft.publisher_key {
+    if let Some(publisher) = draft.publisher_id {
         let _ = write!(
             body,
             "<p class=\"secondary\">公開者 <code>{}</code></p>",
-            search_page::escape(publisher)
+            publisher
         );
     }
     let history = earlier_revisions(db, draft).await?;

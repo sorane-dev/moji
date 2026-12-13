@@ -204,7 +204,7 @@ def publish(db, version, snapshots, review_ids=(), pair_review_ids=(), *, parser
 
 
 def dump_data(db, path):
-    tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY rowid").fetchall()
+    tables = db.execute("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name <> 'editorial_users', rowid").fetchall()
     inserts = [statement for statement in db.iterdump() if statement.startswith('INSERT INTO "')]
 
     def by_id(table):
