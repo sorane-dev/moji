@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="字形、符号位置、IVS、異体字など、moji の文字検索で使う用語を検索例とともに解説します。">
+  <title>文字の用語集 | moji</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="glossary">
+    <nav aria-label="moji">
+      <ul class="links">
+        <li><a href="/">moji トップ</a></li>
+        <li><a href="/search">文字検索</a></li>
+      </ul>
+    </nav>
+    <h1>文字の用語集</h1>
+    <nav aria-label="用語一覧">
+      <ul class="links">
+        <li><a href="#character">文字・字体・字形</a></li>
+        <li><a href="#code-point">符号位置</a></li>
+        <li><a href="#ivs">IVS・IVD</a></li>
+        <li><a href="#glyph-id">MJ/GJ 文字図形名</a></li>
+        <li><a href="#variant">異体字・異体字クラスタ</a></li>
+        <li><a href="#unification">包摂・同定</a></li>
+      </ul>
+    </nav>
+    <section aria-labelledby="character">
+      <h2 id="character">文字・字体・字形</h2>
+      <p>文字は、言葉を書き表すための単位です。字体は文字を見分けるための形の骨組み、字形は画面や紙に現れた具体的な形です。たとえば「永」を明朝体とゴシック体で表示すると、線の太さや端の形は変わりますが、どちらも同じ文字として読めます。</p>
+      <p><span class="mincho">永</span>（明朝体）と <span class="gothic">永</span>（ゴシック体）</p>
+    </section>
+    <section aria-labelledby="code-point">
+      <h2 id="code-point">符号位置</h2>
+      <p>Unicode の符号位置は、Unicode が定める番号空間の中の一つの位置です。文字「壹」に割り当てられた符号位置は <code>U+58F9</code> です。moji では文字を貼り付けても、<code>U+</code> に続く十六進数で指定しても検索できます。</p>
+      <p><a href="/search?q=U%2B58F9">U+58F9（壹）を検索</a></p>
+    </section>
+    <section aria-labelledby="ivs">
+      <h2 id="ivs">IVS・IVD</h2>
+      <p>IVS（漢字異体字シーケンス）は、基底となる漢字に異体字セレクタを続け、字形の違いを指定するための符号列です。たとえば <code>U+36A2 U+E0100</code> は「㚢」に異体字セレクタを付けたものです。指定した字形が画面に出るかは、利用するフォントなどによります。</p>
+      <p>IVD（Ideographic Variation Database）は、IVS とそれに対応する字形の登録情報をまとめたデータベースです。moji の「登録 IVS」からは、対応する符号列と出典を確認できます。</p>
+      <p><a href="/search?q=U%2B36A2">基底文字 U+36A2 を検索</a> · <a href="/search?q=U%2B36A2%20U%2BE0100">IVS U+36A2 U+E0100 を検索</a></p>
+    </section>
+    <section aria-labelledby="glyph-id">
+      <h2 id="glyph-id">MJ/GJ 文字図形名</h2>
+      <p>文字情報基盤の MJ や行政事務標準文字の GJ では、収録した図形に識別名が付いています。<code>MJ000583</code> のような図形名で検索すると、その図形と、台帳に収録された符号位置やほかの図形との対応、出典をたどれます。</p>
+      <p><a href="/search?q=MJ000583">MJ000583 を検索</a> · <a href="/search?q=GJ000001">GJ000001 を検索</a></p>
+    </section>
+    <section aria-labelledby="variant">
+      <h2 id="variant">異体字・異体字クラスタ</h2>
+      <p>異体字は、同じ文字の異なる形として扱われる字です。新旧字体のように、Unicode では別々の符号位置を持つこともあります。</p>
+      <p>moji の「異体字クラスタ」は、採用した異体字関係をたどってまとめた文字のグループです。間に別の文字を挟んでつながる場合もあります。個別の関係や根拠を知りたいときは、詳細の「関係と出典」を確認してください。</p>
+      <p><a href="/search?q=U%2B58F9">壹と壱の異体字クラスタを見る</a></p>
+    </section>
+    <section aria-labelledby="unification">
+      <h2 id="unification">包摂・同定</h2>
+      <p>包摂は、ある基準に沿って複数の字形を同じ文字として扱うことです。同定は、手元の文字や字形を見て、照合先の文字集合のどの文字・図形に当たるかを判断する作業です。</p>
+      <p>たとえば業務システムの外字を移行するときは、moji で似た字形や既存の対応を探し、移行先で採用する包摂の基準に沿って同定先を判断します。</p>
+    </section>
+  </main>
+</body>
+</html>
