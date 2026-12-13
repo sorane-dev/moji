@@ -17,9 +17,13 @@ pub use audit::{
 };
 pub use corpus::{Corpus, CorpusEntry, IvsPair, SourceSet, build_corpus};
 pub use metrics::{
-    AggregateSummary, EvalReport, GapCause, GlyphEval, IvsPairResult, evaluate_corpus,
+    AggregateSummary, EvalReport, GapCause, GlyphEval, IvsPairResult, RefDistanceField,
+    chamfer_and_hausdorff95_with_ref_dt, chamfer_with_ref_dt, evaluate_corpus,
 };
-pub use optimize::{TuneConfig, TuneProvenance, TuneResult, TuneScope, tune_params};
+pub use optimize::{
+    PatternSearchResult, TuneConfig, TuneProvenance, TuneResult, TuneScope, bounded_pattern_search,
+    tune_params,
+};
 pub use raster::{rasterize_kage_path, render_contact_sheet};
 pub use ref_font::RefFont;
 pub use report::write_eval_outputs;

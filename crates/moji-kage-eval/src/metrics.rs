@@ -209,29 +209,88 @@ fn boundary_pixels(mask: &[u8], side: usize) -> Vec<bool> {
     out
 }
 
-/// Compute symmetric Chamfer distance and 95th-percentile Hausdorff distance in pixels.
-pub fn chamfer_and_hausdorff95(gen_m: &[u8], ref_m: &[u8], side: usize) -> (f64, f64) {
+/// Precomputed boundary indices and 2D Euclidean distance field for a reference mask.
+#[derive(Debug, Clone)]
+pub struct RefDistanceField {
+    pub side: usize,
+    pub boundary_indices: Vec<usize>,
+    pub dt: Vec<f64>,
+}
+
+impl RefDistanceField {
+    pub fn from_mask(ref_m: &[u8], side: usize) -> Self {
+        let b_ref = boundary_pixels(ref_m, side);
+        let boundary_indices: Vec<usize> = b_ref
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &is_edge)| if is_edge { Some(i) } else { None })
+            .collect();
+        let dt = if boundary_indices.is_empty() {
+            Vec::new()
+        } else {
+            distance_transform_2d(&b_ref, side)
+        };
+        Self {
+            side,
+            boundary_indices,
+            dt,
+        }
+    }
+}
+
+/// Fast symmetric Chamfer distance using a precomputed [`RefDistanceField`] (single runtime EDT).
+pub fn chamfer_with_ref_dt(gen_m: &[u8], ref_field: &RefDistanceField) -> f64 {
+    let side = ref_field.side;
+    if ref_field.boundary_indices.is_empty() {
+        return side as f64;
+    }
     let b_gen = boundary_pixels(gen_m, side);
-    let b_ref = boundary_pixels(ref_m, side);
-    let any_gen = b_gen.iter().any(|&v| v);
-    let any_ref = b_ref.iter().any(|&v| v);
-    if !any_gen || !any_ref {
+    let mut gen_count = 0usize;
+    let mut sum_g2r = 0.0_f64;
+    for (i, &is_edge) in b_gen.iter().enumerate() {
+        if is_edge {
+            gen_count += 1;
+            sum_g2r += ref_field.dt[i];
+        }
+    }
+    if gen_count == 0 {
+        return side as f64;
+    }
+
+    let dt_gen = distance_transform_2d(&b_gen, side);
+    let sum_r2g: f64 = ref_field.boundary_indices.iter().map(|&i| dt_gen[i]).sum();
+    let mean_g2r = sum_g2r / gen_count as f64;
+    let mean_r2g = sum_r2g / ref_field.boundary_indices.len() as f64;
+    0.5 * (mean_g2r + mean_r2g)
+}
+
+/// Compute symmetric Chamfer distance and 95th-percentile Hausdorff distance using a cached [`RefDistanceField`].
+pub fn chamfer_and_hausdorff95_with_ref_dt(
+    gen_m: &[u8],
+    ref_field: &RefDistanceField,
+) -> (f64, f64) {
+    let side = ref_field.side;
+    if ref_field.boundary_indices.is_empty() {
+        return (side as f64, side as f64);
+    }
+    let b_gen = boundary_pixels(gen_m, side);
+    if !b_gen.iter().any(|&v| v) {
         return (side as f64, side as f64);
     }
 
-    let dt_ref = distance_transform_2d(&b_ref, side);
     let dt_gen = distance_transform_2d(&b_gen, side);
 
     let mut d_g2r = Vec::new();
-    let mut d_r2g = Vec::new();
-    for i in 0..side * side {
-        if b_gen[i] {
-            d_g2r.push(dt_ref[i]);
-        }
-        if b_ref[i] {
-            d_r2g.push(dt_gen[i]);
+    for (i, &is_edge) in b_gen.iter().enumerate() {
+        if is_edge {
+            d_g2r.push(ref_field.dt[i]);
         }
     }
+    let mut d_r2g: Vec<f64> = ref_field
+        .boundary_indices
+        .iter()
+        .map(|&i| dt_gen[i])
+        .collect();
 
     let mean_g2r = d_g2r.iter().sum::<f64>() / d_g2r.len() as f64;
     let mean_r2g = d_r2g.iter().sum::<f64>() / d_r2g.len() as f64;
@@ -242,6 +301,12 @@ pub fn chamfer_and_hausdorff95(gen_m: &[u8], ref_m: &[u8], side: usize) -> (f64,
     let p95_g2r = d_g2r[((d_g2r.len() - 1) * 95) / 100];
     let p95_r2g = d_r2g[((d_r2g.len() - 1) * 95) / 100];
     (chamfer, p95_g2r.max(p95_r2g))
+}
+
+/// Compute symmetric Chamfer distance and 95th-percentile Hausdorff distance in pixels.
+pub fn chamfer_and_hausdorff95(gen_m: &[u8], ref_m: &[u8], side: usize) -> (f64, f64) {
+    let ref_field = RefDistanceField::from_mask(ref_m, side);
+    chamfer_and_hausdorff95_with_ref_dt(gen_m, &ref_field)
 }
 
 /// Fast binary IoU and continuous soft IoU on `0..=255` alpha masks.
