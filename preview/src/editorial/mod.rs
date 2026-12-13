@@ -63,6 +63,7 @@ pub(super) async fn route(
     db: D1Database,
     url: &url::Url,
     actor: &Actor,
+    solo_enabled: bool,
 ) -> Result<Response> {
     let parts = url.path().split('/').collect::<Vec<_>>();
     if request.method() == Method::Get {
@@ -98,7 +99,7 @@ pub(super) async fn route(
             ["", "editorial", "proposals"] => page::proposals(store::proposals(&db, actor).await?),
             ["", "editorial", "proposals", id] => match store::draft(&db, id).await? {
                 Some(draft) if actor.can_read(&draft) => {
-                    page::review_page(&db, &draft, actor).await
+                    page::review_page(&db, &draft, actor, solo_enabled).await
                 }
                 _ => Response::error("提案が見つかりません。", 404),
             },
@@ -146,6 +147,7 @@ pub(super) async fn route(
                     "review" => actor.can_review(&draft),
                     "revise" => actor.owns(&draft),
                     "publish" => actor.publisher,
+                    "publish-solo" if solo_enabled => actor.publisher && actor.owns(&draft),
                     _ => return Response::error("ページが見つかりません。", 404),
                 };
                 if !permitted {
@@ -154,7 +156,12 @@ pub(super) async fn route(
                 if field("revision").parse::<u32>().ok() != Some(draft.revision_id) {
                     return submission_conflict();
                 }
-                if *action == "publish" && draft.release.is_some() {
+                if draft.release.is_some()
+                    && matches!(
+                        (*action, draft.solo_confirmed()),
+                        ("publish", false) | ("publish-solo", true)
+                    )
+                {
                     return proposal_redirect(draft.proposal_id);
                 }
                 if draft.current == 0 {
@@ -180,7 +187,12 @@ pub(super) async fn route(
                         }
                         store::revise(&db, actor, &draft, proof, reason).await?
                     }
-                    ("publish", Some("approved")) => store::publish(&db, actor, &draft).await?,
+                    ("publish", Some("approved")) if !draft.solo_confirmed() => {
+                        store::publish(&db, actor, &draft, None).await?
+                    }
+                    ("publish-solo", None) if reason_valid => {
+                        store::publish(&db, actor, &draft, Some(reason)).await?
+                    }
                     _ => {
                         return Response::error(
                             "提案の状態とフォームの入力を確認してください。",

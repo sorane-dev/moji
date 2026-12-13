@@ -81,6 +81,8 @@ python3 -B scripts/check_editorial_access.py "$moji_preview/seed.sql"
 
 招待された利用者には初回ログインで moji の利用者 ID が発行され、提案できるようになります。審査・公開を担当する場合は、運用担当者が `/editorial/account` に表示される利用者 ID を確認し、試行用 D1 の `editorial_roles (user_id, role)` に `reviewer` または `publisher` を登録します。提案者本人は同じ提案を審査できません。試行環境での公開は、試行環境の検索版に反映されます。
 
+単独運用の試行環境では `EDITORIAL_SOLO_PUBLICATION=1` を明示したときに限り、公開権限を持つ提案者が「単独確認で公開」を使えます。現在の版を対象とした審査前の提案に限って、確認理由、確認者、日時、根拠資料を記録し、検索版と提案詳細に「第三者未審査」を表示します。
+
 移行済みの履歴・権限を使うアカウントは、初回ログイン前に運用担当者が旧主体キーの所有と Access 組織を確認し、`editorial_identities` に `urn:cloudflare:access:<account_id>` と `user_uuid` の組を同じ利用者 ID へ登録します。発行元と主体に含まれる Access の ID は小文字にそろえます。
 
 ## 現在の版を切り替える

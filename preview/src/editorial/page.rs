@@ -128,7 +128,12 @@ pub(super) fn proposal_form(
     form
 }
 
-pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -> Result<Response> {
+pub(super) async fn review_page(
+    db: &D1Database,
+    draft: &Draft,
+    actor: &Actor,
+    solo_enabled: bool,
+) -> Result<Response> {
     let id = draft.claim_id.to_string();
     let Some(claim) = claim(db, &draft.base, &id).await? else {
         return Response::error("対象の記載が見つかりません。", 404);
@@ -156,11 +161,25 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -
         search_page::escape(&proof.raw_text)
     );
     if let Some(reason) = &draft.review_reason {
+        let heading = if draft.solo_confirmed() {
+            "単独確認の理由"
+        } else {
+            "審査理由"
+        };
         let _ = write!(
             body,
-            "<h3>審査理由</h3><p>{}</p>",
+            "<h3>{heading}</h3><p>{}</p>",
             search_page::escape(reason)
         );
+        if draft.solo_confirmed()
+            && let (Some(assessor), Some(date)) = (draft.assessor_id, &draft.assessed_at_jst)
+        {
+            let _ = write!(
+                body,
+                "<p class=\"secondary\">確認者 <code>{assessor}</code> · 確認日時 {} 日本時間</p>",
+                search_page::escape(date)
+            );
+        }
     }
     if let Some(release) = &draft.release {
         let compare = url::form_urlencoded::Serializer::new(String::new())
@@ -245,6 +264,12 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -
         let route = format!("/editorial/proposals/{}", draft.proposal_id);
         let revision = draft.revision_id;
         match draft.verdict.as_deref() {
+            None if solo_enabled && actor.publisher && actor.owns(draft) => {
+                let _ = write!(
+                    body,
+                    "<section class=\"panel\"><h2>単独確認</h2><p>試行版に「第三者未審査」として反映します。</p><form class=\"editorial-form\" method=\"post\" action=\"{route}/publish-solo\"><input type=\"hidden\" name=\"revision\" value=\"{revision}\"><div><label for=\"solo-reason\">確認理由</label><textarea id=\"solo-reason\" name=\"reason\" rows=\"3\" maxlength=\"500\" required></textarea></div><button type=\"submit\">単独確認で公開</button></form></section>"
+                );
+            }
             None if actor.can_review(draft) => {
                 let _ = write!(
                     body,
@@ -254,7 +279,9 @@ pub(super) async fn review_page(db: &D1Database, draft: &Draft, actor: &Actor) -
             Some("returned") if actor.owns(draft) => {
                 body.push_str(&proposal_form(&options, Some(draft), &draft.base, &id))
             }
-            Some("approved") if actor.publisher && draft.release.is_none() => {
+            Some("approved")
+                if actor.publisher && !draft.solo_confirmed() && draft.release.is_none() =>
+            {
                 let _ = write!(
                     body,
                     "<section class=\"panel\"><form class=\"editorial-form\" method=\"post\" action=\"{route}/publish\"><input type=\"hidden\" name=\"revision\" value=\"{revision}\"><button type=\"submit\">新しい版として公開</button></form></section>"

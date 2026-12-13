@@ -8,7 +8,8 @@ use crate::rows;
 const PROPOSAL: &str = "
     SELECT revision.id AS revision_id, revision.proposal_id, proposal.proposer_id, revision.revision, revision.claim_id,
            revision.reason, context.publication_key AS base, context.evidence_record_id,
-           review.verdict, review.reason AS review_reason,
+           review.verdict, review.reason AS review_reason, review.assessment,
+           review.reviewer_id AS assessor_id, datetime(review.reviewed_at, '+9 hours') AS assessed_at_jst,
            CASE WHEN active.publication_key = context.publication_key THEN 1 ELSE 0 END AS current,
            published.publication_key AS release, editorial_releases.publisher_id
     FROM editorial_context AS context
@@ -61,15 +62,26 @@ pub(super) struct Draft {
     pub(super) evidence_record_id: u32,
     pub(super) verdict: Option<String>,
     pub(super) review_reason: Option<String>,
+    assessment: Option<String>,
+    pub(super) assessor_id: Option<u32>,
+    pub(super) assessed_at_jst: Option<String>,
     pub(super) current: u8,
     pub(super) release: Option<String>,
     pub(super) publisher_id: Option<u32>,
 }
 
 impl Draft {
+    pub(super) fn solo_confirmed(&self) -> bool {
+        self.assessment.as_deref() == Some("solo_confirmation")
+    }
+
     pub(super) fn status(&self) -> &str {
         if self.release.is_some() {
-            return "公開済み";
+            return if self.solo_confirmed() {
+                "公開済み（第三者未審査）"
+            } else {
+                "公開済み"
+            };
         }
         match self.verdict.as_deref() {
             Some("approved") => "承認済み",
@@ -311,10 +323,43 @@ pub(super) async fn review(
     Ok(outcome[0].meta()?.and_then(|meta| meta.changes) == Some(1))
 }
 
-pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Result<bool> {
+pub(super) async fn publish(
+    db: &D1Database,
+    actor: &Actor,
+    draft: &Draft,
+    solo_reason: Option<&str>,
+) -> Result<bool> {
     let revision = draft.revision_id.to_string();
     let candidate = format!("editorial-{revision}");
-    let label = format!("訂正提案 {} の反映", draft.proposal_id);
+    let mut label = format!("訂正提案 {} の反映", draft.proposal_id);
+    let actor_id = actor.id.to_string();
+    let mut writes = Vec::new();
+    let assessment = if let Some(reason) = solo_reason {
+        label.push_str("（第三者未審査）");
+        writes.push(statement(db, "INSERT INTO reviews (revision_id, reviewer_id, verdict, reason, assessment)
+            SELECT context.revision_id, ?2, 'approved', ?3, 'solo_confirmation'
+            FROM editorial_context AS context
+            JOIN proposal_revisions AS revision ON revision.id = context.revision_id
+            JOIN proposals AS proposal ON proposal.id = revision.proposal_id AND proposal.proposer_id = ?2
+            JOIN editorial_roles AS permission ON permission.user_id = ?2 AND permission.role = 'publisher'
+            JOIN search_active_version AS active ON active.slot = 1 AND active.publication_key = context.publication_key
+            WHERE context.revision_id = ?1
+              AND NOT EXISTS (SELECT 1 FROM reviews WHERE revision_id = ?1)
+              AND NOT EXISTS (
+                SELECT 1 FROM proposal_revisions AS newer
+                WHERE newer.proposal_id = revision.proposal_id AND newer.revision > revision.revision
+              )", &[&revision, &actor_id, reason])?);
+        writes.push(statement(
+            db,
+            "INSERT INTO review_evidence (review_id, record_id)
+            SELECT last_insert_rowid(), evidence_record_id FROM editorial_context
+            WHERE revision_id = ?1 AND changes() = 1",
+            &[&revision],
+        )?);
+        "solo_confirmation"
+    } else {
+        "independent_review"
+    };
     let groups = clusters(db, &draft.base, draft.claim_id).await?;
     let membership = groups
         .iter()
@@ -327,9 +372,9 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
         .collect::<Vec<_>>();
     let membership =
         serde_json::to_string(&membership).map_err(|error| Error::RustError(error.to_string()))?;
-    let result = db.batch(vec![
-        // The non-null policy gates every write in the batch on the reviewed base
-        // still being active and the publisher still having permission.
+    writes.extend([
+        // A solo publication also requires the confirmation and evidence written
+        // by this batch. An independent review can be published separately.
         statement(db, "INSERT INTO publications (key, policy_version)
             VALUES (?1, (
                 SELECT base.policy_version FROM publications AS base
@@ -338,7 +383,9 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
                 JOIN reviews ON reviews.revision_id = context.revision_id AND reviews.verdict = 'approved'
                 JOIN editorial_roles AS permission ON permission.user_id = ?4 AND permission.role = 'publisher'
                 WHERE base.key = ?2 AND context.revision_id = ?3 AND base.policy_version = 'variants-1'
-            ))", &[&candidate, &draft.base, &revision, &actor.id.to_string()])?,
+                  AND reviews.assessment = ?5
+                  AND (?5 = 'independent_review' OR (reviews.reviewer_id = ?4 AND changes() = 1))
+            ))", &[&candidate, &draft.base, &revision, &actor_id, assessment])?,
         statement(db, "INSERT INTO publication_inputs
             SELECT ?1, snapshot_id, parser_version FROM publication_inputs WHERE publication_key = ?2",
             &[&candidate, &draft.base])?,
@@ -357,12 +404,22 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
         statement(db, "INSERT INTO search_versions VALUES (?1, ?2)", &[&candidate, &label])?,
         statement(db, "INSERT INTO editorial_releases (publication_key, review_id, publisher_id)
             SELECT ?1, id, ?3 FROM reviews WHERE revision_id = ?2 AND verdict = 'approved'",
-            &[&candidate, &revision, &actor.id.to_string()])?,
+            &[&candidate, &revision, &actor_id])?,
         statement(db, "UPDATE search_active_version SET publication_key = ?1 WHERE slot = 1", &[&candidate])?,
-    ]).await;
-    match result {
+    ]);
+    match db.batch(writes).await {
         Ok(_) => Ok(true),
         Err(_) if !is_active(db, &draft.base).await? => Ok(false),
+        Err(_)
+            if solo_reason.is_some()
+                && self::draft(db, &draft.proposal_id.to_string())
+                    .await?
+                    .is_some_and(|current| {
+                        current.verdict.is_some() || current.revision_id != draft.revision_id
+                    }) =>
+        {
+            Ok(false)
+        }
         Err(_)
             if !db
                 .prepare(
