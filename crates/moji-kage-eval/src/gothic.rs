@@ -1004,13 +1004,20 @@ fn score_gothic_params(
     struct Acc {
         iou_sum: f64,
         soft_iou_sum: f64,
+        ssim_sum: f64,
         abs_ink_sum: f64,
         ink_diff_sum: f64,
         counter_pres_sum: f64,
         counter_ref_nonzero: usize,
+        sparse_ink_diff_sum: f64,
+        sparse_abs_ink_sum: f64,
+        sparse_count: usize,
         dense_abs_ink_sum: f64,
         dense_over_ink_sq_sum: f64,
         dense_count: usize,
+        very_dense_ink_diff_sum: f64,
+        very_dense_abs_ink_sum: f64,
+        very_dense_count: usize,
         kana_iou_sum: f64,
         kana_soft_iou_sum: f64,
         kana_abs_ink_sum: f64,
@@ -1024,6 +1031,7 @@ fn score_gothic_params(
             let path = render_gothic_strokes(&t.strokes, &opts).unwrap_or_default();
             let gen_m = rasterize_kage_path(&path, eval_size);
             let (iou, soft_iou) = compute_ious(&gen_m, &t.ref_mask);
+            let ssim = compute_ssim(&gen_m, &t.ref_mask, side);
             let ink_gen = mask_ink_fraction(&gen_m);
             let ink_diff = ink_gen - t.ref_ink;
             let abs_ink = ink_diff.abs();
@@ -1031,6 +1039,7 @@ fn score_gothic_params(
             let mut a = Acc {
                 iou_sum: iou,
                 soft_iou_sum: soft_iou,
+                ssim_sum: ssim,
                 abs_ink_sum: abs_ink,
                 ink_diff_sum: ink_diff,
                 ..Default::default()
@@ -1041,11 +1050,21 @@ fn score_gothic_params(
                 a.counter_pres_sum = (cg.min(t.ref_counters) as f64) / (t.ref_counters as f64);
                 a.counter_ref_nonzero = 1;
             }
+            if !t.is_kana && t.stroke_count <= 9 {
+                a.sparse_ink_diff_sum = ink_diff;
+                a.sparse_abs_ink_sum = abs_ink;
+                a.sparse_count = 1;
+            }
             if t.stroke_count >= 13 {
                 let over = ink_diff.max(0.0);
                 a.dense_abs_ink_sum = abs_ink;
                 a.dense_over_ink_sq_sum = over * over;
                 a.dense_count = 1;
+            }
+            if !t.is_kana && t.stroke_count >= 22 {
+                a.very_dense_ink_diff_sum = ink_diff;
+                a.very_dense_abs_ink_sum = abs_ink;
+                a.very_dense_count = 1;
             }
             if t.is_kana {
                 a.kana_iou_sum = iou;
@@ -1059,13 +1078,20 @@ fn score_gothic_params(
         .reduce(Acc::default, |mut acc, x| {
             acc.iou_sum += x.iou_sum;
             acc.soft_iou_sum += x.soft_iou_sum;
+            acc.ssim_sum += x.ssim_sum;
             acc.abs_ink_sum += x.abs_ink_sum;
             acc.ink_diff_sum += x.ink_diff_sum;
             acc.counter_pres_sum += x.counter_pres_sum;
             acc.counter_ref_nonzero += x.counter_ref_nonzero;
+            acc.sparse_ink_diff_sum += x.sparse_ink_diff_sum;
+            acc.sparse_abs_ink_sum += x.sparse_abs_ink_sum;
+            acc.sparse_count += x.sparse_count;
             acc.dense_abs_ink_sum += x.dense_abs_ink_sum;
             acc.dense_over_ink_sq_sum += x.dense_over_ink_sq_sum;
             acc.dense_count += x.dense_count;
+            acc.very_dense_ink_diff_sum += x.very_dense_ink_diff_sum;
+            acc.very_dense_abs_ink_sum += x.very_dense_abs_ink_sum;
+            acc.very_dense_count += x.very_dense_count;
             acc.kana_iou_sum += x.kana_iou_sum;
             acc.kana_soft_iou_sum += x.kana_soft_iou_sum;
             acc.kana_abs_ink_sum += x.kana_abs_ink_sum;
@@ -1077,6 +1103,7 @@ fn score_gothic_params(
     let nf = targets.len() as f64;
     let mean_iou = totals.iou_sum / nf;
     let mean_soft_iou = totals.soft_iou_sum / nf;
+    let mean_ssim = totals.ssim_sum / nf;
     let mean_abs_ink = totals.abs_ink_sum / nf;
     let mean_ink_diff = totals.ink_diff_sum / nf;
     let counter_score = if totals.counter_ref_nonzero > 0 {
@@ -1084,9 +1111,22 @@ fn score_gothic_params(
     } else {
         1.0
     };
+    let sparse_penalty = if totals.sparse_count > 0 {
+        let sf = totals.sparse_count as f64;
+        1.6 * (totals.sparse_abs_ink_sum / sf) + 2.4 * (totals.sparse_ink_diff_sum / sf).abs()
+    } else {
+        0.0
+    };
     let dense_penalty = if totals.dense_count > 0 {
         let df = totals.dense_count as f64;
         1.8 * (totals.dense_abs_ink_sum / df) + 24.0 * (totals.dense_over_ink_sq_sum / df)
+    } else {
+        0.0
+    };
+    let very_dense_penalty = if totals.very_dense_count > 0 {
+        let vf = totals.very_dense_count as f64;
+        1.8 * (totals.very_dense_abs_ink_sum / vf)
+            + 2.6 * (totals.very_dense_ink_diff_sum / vf).abs()
     } else {
         0.0
     };
@@ -1101,18 +1141,20 @@ fn score_gothic_params(
         0.0
     };
 
-    0.50 * mean_soft_iou + 0.40 * mean_iou + 0.10 * counter_score
+    0.45 * mean_soft_iou + 0.35 * mean_iou + 0.18 * mean_ssim + 0.10 * counter_score
         - 0.35 * mean_abs_ink
         - 0.80 * mean_ink_diff.abs()
         + kana_bonus
+        - sparse_penalty
         - dense_penalty
+        - very_dense_penalty
 }
 
 fn scale_gothic_stem_weights(p: &GothicParams, factor: f64) -> GothicParams {
     let mut out = *p;
-    out.horiz_half_w = (p.horiz_half_w * factor).clamp(3.0, 8.0);
-    out.vert_half_w = (p.vert_half_w * factor).clamp(3.5, 9.0);
-    out.curve_half_w = (p.curve_half_w * factor).clamp(3.5, 9.0);
+    out.horiz_half_w = (p.horiz_half_w * factor).clamp(3.0, 9.5);
+    out.vert_half_w = (p.vert_half_w * factor).clamp(3.5, 10.5);
+    out.curve_half_w = (p.curve_half_w * factor).clamp(3.5, 10.5);
     out
 }
 
@@ -1152,14 +1194,31 @@ pub fn tune_gothic_params(
         TuneScope::WeightDensity => GothicParams::tunable_weight_density_specs(),
     };
 
-    // Coarse global stem scale pre-sweep so initial stroke thickness aligns before fine search.
+    // Coarse coupled density-threshold + global stem scale pre-sweep so initial curve aligns before fine search.
     let mut best_pre: Option<GothicParams> = None;
-    for factor in [0.85, 0.90, 0.95, 1.05, 1.10, 1.15] {
-        let cand = scale_gothic_stem_weights(&current, factor);
-        let sc = score_gothic_params(&targets, &cand, cfg.eval_size);
-        if sc > best_score + 1e-5 {
-            best_score = sc;
-            best_pre = Some(cand);
+    match cfg.scope {
+        TuneScope::Full => {
+            for thresh in [4.5, 6.5, 8.5, 10.5, current.density_global_thresh] {
+                for factor in [0.95, 1.00, 1.05, 1.10, 1.15] {
+                    let mut cand = scale_gothic_stem_weights(&current, factor);
+                    cand.density_global_thresh = thresh;
+                    let sc = score_gothic_params(&targets, &cand, cfg.eval_size);
+                    if sc > best_score + 1e-5 {
+                        best_score = sc;
+                        best_pre = Some(cand);
+                    }
+                }
+            }
+        }
+        TuneScope::WeightDensity => {
+            for factor in [0.85, 0.90, 0.95, 1.05, 1.10, 1.15] {
+                let cand = scale_gothic_stem_weights(&current, factor);
+                let sc = score_gothic_params(&targets, &cand, cfg.eval_size);
+                if sc > best_score + 1e-5 {
+                    best_score = sc;
+                    best_pre = Some(cand);
+                }
+            }
         }
     }
     if let Some(cand) = best_pre {

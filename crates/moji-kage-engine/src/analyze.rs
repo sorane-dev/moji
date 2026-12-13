@@ -9,6 +9,11 @@ pub struct DensityConfig {
     pub density_min_scale: f64,
     pub density_global_thresh: f64,
     pub modifier_thin_scale: f64,
+    pub global_slope: f64,
+    pub global_tau: f64,
+    pub count_curved_crowding: bool,
+    pub smooth_combine: bool,
+    pub chain_all_connect_starts: bool,
 }
 
 impl DensityConfig {
@@ -18,6 +23,11 @@ impl DensityConfig {
             density_min_scale: p.density_min_scale,
             density_global_thresh: p.density_global_thresh,
             modifier_thin_scale: p.modifier_thin_scale,
+            global_slope: 0.015,
+            global_tau: 64.0,
+            count_curved_crowding: false,
+            smooth_combine: false,
+            chain_all_connect_starts: false,
         }
     }
 
@@ -27,6 +37,11 @@ impl DensityConfig {
             density_min_scale: p.density_min_scale,
             density_global_thresh: p.density_global_thresh,
             modifier_thin_scale: p.modifier_thin_scale,
+            global_slope: 0.030,
+            global_tau: 20.0,
+            count_curved_crowding: false,
+            smooth_combine: false,
+            chain_all_connect_starts: true,
         }
     }
 }
@@ -49,6 +64,8 @@ struct BBox {
     y1: f64,
     is_horiz: bool,
     is_vert: bool,
+    is_curved_horiz: bool,
+    is_curved_vert: bool,
 }
 
 fn stroke_bbox(stroke: &ExpandedStroke) -> BBox {
@@ -67,9 +84,13 @@ fn stroke_bbox(stroke: &ExpandedStroke) -> BBox {
     let e = stroke.end_point();
     let dx = (e.x - s.x).abs();
     let dy = (e.y - s.y).abs();
+    let bw = x1 - x0;
+    let bh = y1 - y0;
     let is_straight = matches!(stroke, ExpandedStroke::Straight { .. });
     let is_horiz = is_straight && dy <= dx * 0.35 + 1.0;
     let is_vert = is_straight && dx <= dy * 0.35 + 1.0;
+    let is_curved_horiz = !is_straight && bw >= 12.0 && bh <= bw * 0.45 + 2.0;
+    let is_curved_vert = !is_straight && bh >= 12.0 && bw <= bh * 0.45 + 2.0;
     BBox {
         x0,
         x1,
@@ -77,6 +98,8 @@ fn stroke_bbox(stroke: &ExpandedStroke) -> BBox {
         y1,
         is_horiz,
         is_vert,
+        is_curved_horiz,
+        is_curved_vert,
     }
 }
 
@@ -112,16 +135,20 @@ pub fn analyze_strokes_with_density<'a>(
     let excess_strokes = (n as f64 - cfg.density_global_thresh).max(0.0);
     // Sub-linear saturation prevents 23-30+ stroke kanji from over-thinning while keeping
     // mid-density (11-15 stroke) weight and local crowding compensation intact.
-    let effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0);
-    let global_thin = (1.0 - cfg.density_strength * 0.015 * effective_excess)
+    let effective_excess = excess_strokes / (1.0 + excess_strokes / cfg.global_tau);
+    let global_thin = (1.0 - cfg.density_strength * cfg.global_slope * effective_excess)
         .clamp(cfg.density_min_scale, 1.0);
 
     let thin_connect_starts: Vec<(usize, Point2)> = strokes
         .iter()
         .enumerate()
         .filter(|(_, s)| {
-            s.head().head_shape() == HeadShape::ConnectVert
-                && s.tail().tail_shape() == TailShape::DotStop
+            let h = s.head().head_shape();
+            if cfg.chain_all_connect_starts {
+                matches!(h, HeadShape::ConnectVert | HeadShape::ThinConnect)
+            } else {
+                h == HeadShape::ConnectVert && s.tail().tail_shape() == TailShape::DotStop
+            }
         })
         .map(|(idx, s)| (idx, s.start_point()))
         .collect();
@@ -129,8 +156,8 @@ pub fn analyze_strokes_with_density<'a>(
     let mut out = Vec::with_capacity(n);
     for (i, stroke) in strokes.iter().enumerate() {
         let bi = boxes[i];
-        let mut crowd_h = 0usize;
-        let mut crowd_v = 0usize;
+        let mut crowd_h = 0.0_f64;
+        let mut crowd_v = 0.0_f64;
 
         for (j, bj) in boxes.iter().enumerate() {
             if i == j {
@@ -139,7 +166,14 @@ pub fn analyze_strokes_with_density<'a>(
             let x_overlap = bi.x0.max(bj.x0) <= bi.x1.min(bj.x1) + 6.0;
             let y_overlap = bi.y0.max(bj.y0) <= bi.y1.min(bj.y1) + 6.0;
 
-            if bj.is_horiz && x_overlap {
+            let h_weight = if bj.is_horiz {
+                1.0
+            } else if cfg.count_curved_crowding && bj.is_curved_horiz {
+                0.65
+            } else {
+                0.0
+            };
+            if h_weight > 0.0 && x_overlap {
                 let y_dist = if bi.y1 < bj.y0 {
                     bj.y0 - bi.y1
                 } else if bj.y1 < bi.y0 {
@@ -148,10 +182,18 @@ pub fn analyze_strokes_with_density<'a>(
                     0.0
                 };
                 if y_dist <= 26.0 {
-                    crowd_h += 1;
+                    crowd_h += h_weight;
                 }
             }
-            if bj.is_vert && y_overlap {
+
+            let v_weight = if bj.is_vert {
+                1.0
+            } else if cfg.count_curved_crowding && bj.is_curved_vert {
+                0.65
+            } else {
+                0.0
+            };
+            if v_weight > 0.0 && y_overlap {
                 let x_dist = if bi.x1 < bj.x0 {
                     bj.x0 - bi.x1
                 } else if bj.x1 < bi.x0 {
@@ -160,18 +202,27 @@ pub fn analyze_strokes_with_density<'a>(
                     0.0
                 };
                 if x_dist <= 26.0 {
-                    crowd_v += 1;
+                    crowd_v += v_weight;
                 }
             }
         }
 
-        let local_h = (1.0 - cfg.density_strength * 0.065 * (crowd_h.saturating_sub(1) as f64))
+        let local_h = (1.0 - cfg.density_strength * 0.065 * (crowd_h - 1.0).max(0.0))
             .clamp(cfg.density_min_scale, 1.0);
-        let local_v = (1.0 - cfg.density_strength * 0.055 * (crowd_v.saturating_sub(1) as f64))
+        let local_v = (1.0 - cfg.density_strength * 0.055 * (crowd_v - 1.0).max(0.0))
             .clamp(cfg.density_min_scale, 1.0);
 
-        let scale_h = (global_thin.min(local_h)).clamp(cfg.density_min_scale, 1.0);
-        let scale_v = (global_thin.min(local_v)).clamp(cfg.density_min_scale, 1.0);
+        let (scale_h, scale_v) = if cfg.smooth_combine {
+            (
+                (global_thin * (0.48 + 0.52 * local_h)).clamp(cfg.density_min_scale, 1.0),
+                (global_thin * (0.48 + 0.52 * local_v)).clamp(cfg.density_min_scale, 1.0),
+            )
+        } else {
+            (
+                global_thin.min(local_h).clamp(cfg.density_min_scale, 1.0),
+                global_thin.min(local_v).clamp(cfg.density_min_scale, 1.0),
+            )
+        };
 
         // Attenuate uroko when a horizontal bar clearly meets a vertical/curved stem at its right tip
         // or sits inside a crowded horizontal stack.

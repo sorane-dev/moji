@@ -313,19 +313,20 @@ fn build_straight(
         let d = unit_or_default(e - s, Vec2::new(1.0, 0.0));
         let n_up = Vec2::new(d.y, -d.x);
         let hw = (params.horiz_half_w * a.scale_h * head_sh * a.modifier_scale).max(0.45);
+        let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
         let left_ext = match h_code.head_shape() {
             HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
-                hw * params.connect_overlap
+                vert_hw * params.connect_overlap
             }
-            HeadShape::CornerTopLeft => hw * params.corner_overhang,
+            HeadShape::CornerTopLeft => vert_hw.max(hw * params.corner_overhang),
             _ => hw * params.open_end_ext,
         };
         let right_ext = match t_code.tail_shape() {
             TailShape::ConnectHoriz
             | TailShape::ConnectVert
             | TailShape::CornerBottomRight
-            | TailShape::CornerBottomRightAlt => hw * params.connect_overlap,
+            | TailShape::CornerBottomRightAlt => vert_hw * params.connect_overlap,
             _ => hw * params.open_end_ext,
         };
 
@@ -380,17 +381,18 @@ fn build_straight(
                 RibbonCap::Flat
             }
             TailShape::CornerBottomRight | TailShape::CornerBottomRightAlt => {
-                end_ext = params.box_bottom_overhang * a.scale_v * len_damp * 0.85;
+                end_ext = params.box_bottom_overhang * a.scale_v * len_damp * 0.98;
                 RibbonCap::Flat
             }
             TailShape::SweepSharp => {
                 end_ext = 0.0;
-                RibbonCap::Pointed { tip_ext: hw * 0.25 }
+                RibbonCap::Flat
             }
             TailShape::HookLeft => {
                 end_ext = 0.0;
                 out.push(build_gothic_hook_polygon(
                     e,
+                    d,
                     hw,
                     Vec2::new(
                         -params.hook_left_dx * a.scale_v * hook_damp,
@@ -398,12 +400,13 @@ fn build_straight(
                     ),
                     params.hook_left_w * hw,
                 ));
-                RibbonCap::Round { bulge: 0.14 }
+                RibbonCap::Flat
             }
             TailShape::HookUpRight => {
                 end_ext = 0.0;
                 out.push(build_gothic_hook_polygon(
                     e,
+                    d,
                     hw,
                     Vec2::new(
                         params.hook_up_dx * a.scale_v * hook_damp,
@@ -411,7 +414,7 @@ fn build_straight(
                     ),
                     params.hook_up_w * hw,
                 ));
-                RibbonCap::Round { bulge: 0.14 }
+                RibbonCap::Flat
             }
             _ => RibbonCap::Flat,
         };
@@ -425,8 +428,8 @@ fn build_straight(
             let t = i as f64 / (samples - 1) as f64;
             let pos = ps.lerp(pe, t);
             let mut w = hw;
-            if h_code.head_shape() == HeadShape::ThinStart && t < 0.24 {
-                w *= 0.45 + 0.55 * (t / 0.24);
+            if h_code.head_shape() == HeadShape::ThinStart && t < 0.18 {
+                w *= 0.80 + 0.20 * (t / 0.18);
             }
             if t_code.tail_shape() == TailShape::SweepSharp && t > params.sweep_taper_start {
                 let u = ((t - params.sweep_taper_start)
@@ -513,17 +516,8 @@ fn build_straight(
             bot_w: w,
         });
     }
-    let start_cap = match head.head_shape() {
-        HeadShape::ThinStart => RibbonCap::Round { bulge: 0.35 },
-        _ => RibbonCap::Flat,
-    };
-    let end_cap = match tail.tail_shape() {
-        TailShape::SweepSharp => RibbonCap::Pointed {
-            tip_ext: (base_hw * 0.25).max(0.4),
-        },
-        TailShape::DotStop if is_teardrop_dot => RibbonCap::Round { bulge: 0.45 },
-        _ => RibbonCap::Flat,
-    };
+    let start_cap = RibbonCap::Flat;
+    let end_cap = RibbonCap::Flat;
     out.push(build_ribbon(&ribbon, start_cap, end_cap));
 }
 
@@ -652,16 +646,16 @@ fn stroke_width_profile(
             return (s_w + (e_w - s_w) * t.powf(exp)).max(0.35);
         } else {
             let target = base_hw * params.kana_curve_ratio;
-            let start = (target * 0.72).max(0.35);
+            let start = (target * 0.86).max(0.35);
             return (start + (target - start) * t.powf(0.55)).max(0.35);
         }
     }
 
     let mut w = base_hw;
 
-    if h_shape == HeadShape::ThinStart && t < 0.24 {
-        let u = t / 0.24;
-        w *= 0.48 + 0.52 * u.sqrt();
+    if h_shape == HeadShape::ThinStart && t < 0.18 {
+        let u = t / 0.18;
+        w *= 0.80 + 0.20 * u;
     }
 
     match t_shape {
@@ -790,25 +784,13 @@ fn build_curved_centerline(
         samples[0].pos -= unit_or_default(t0, Vec2::new(0.0, 1.0)) * ext;
     }
 
-    let start_cap = match head.head_shape() {
-        HeadShape::ThinStart => RibbonCap::Round { bulge: 0.35 },
-        _ => RibbonCap::Flat,
-    };
+    let start_cap = RibbonCap::Flat;
 
     let hook_damp = (len / 42.0).clamp(0.55, 1.0);
     let end_cap = if is_right_sweep {
         RibbonCap::Flat
     } else {
         match tail.tail_shape() {
-            TailShape::SweepSharp => {
-                let end_hw = samples.last().map(|s| s.top_w).unwrap_or(0.5);
-                RibbonCap::Pointed {
-                    tip_ext: (end_hw * 0.4).max(0.4),
-                }
-            }
-            TailShape::DotStop => RibbonCap::Round {
-                bulge: if is_teardrop_dot { 0.45 } else { 0.28 },
-            },
             TailShape::HookLeft => {
                 let end_hw = samples
                     .last()
@@ -816,6 +798,7 @@ fn build_curved_centerline(
                     .unwrap_or(params.curve_half_w);
                 out.push(build_gothic_hook_polygon(
                     pn,
+                    tn,
                     end_hw,
                     Vec2::new(
                         -params.hook_left_dx * a.scale_v * hook_damp,
@@ -823,7 +806,7 @@ fn build_curved_centerline(
                     ),
                     params.hook_left_w * end_hw,
                 ));
-                RibbonCap::Round { bulge: 0.14 }
+                RibbonCap::Flat
             }
             TailShape::HookUpRight => {
                 let end_hw = samples
@@ -832,6 +815,7 @@ fn build_curved_centerline(
                     .unwrap_or(params.curve_half_w);
                 out.push(build_gothic_hook_polygon(
                     pn,
+                    tn,
                     end_hw,
                     Vec2::new(
                         params.hook_up_dx * a.scale_v * hook_damp,
@@ -839,7 +823,7 @@ fn build_curved_centerline(
                     ),
                     params.hook_up_w * end_hw,
                 ));
-                RibbonCap::Round { bulge: 0.14 }
+                RibbonCap::Flat
             }
             TailShape::ConnectHoriz | TailShape::ConnectVert => {
                 let ext = samples.last().map(|s| s.top_w).unwrap_or(1.0) * params.connect_overlap;
@@ -980,6 +964,7 @@ fn build_bend(
         TailShape::HookUpRight => {
             out.push(build_gothic_hook_polygon(
                 pe,
+                d2,
                 hw2,
                 Vec2::new(
                     params.hook_up_dx * a.scale_v * hook_damp,
@@ -987,11 +972,12 @@ fn build_bend(
                 ),
                 params.hook_up_w * hw2,
             ));
-            RibbonCap::Round { bulge: 0.14 }
+            RibbonCap::Flat
         }
         TailShape::HookLeft => {
             out.push(build_gothic_hook_polygon(
                 pe,
+                d2,
                 hw2,
                 Vec2::new(
                     -params.hook_left_dx * a.scale_v * hook_damp,
@@ -999,11 +985,8 @@ fn build_bend(
                 ),
                 params.hook_left_w * hw2,
             ));
-            RibbonCap::Round { bulge: 0.14 }
+            RibbonCap::Flat
         }
-        TailShape::SweepSharp => RibbonCap::Pointed {
-            tip_ext: (hw2 * 0.3).max(0.4),
-        },
         _ => RibbonCap::Flat,
     };
 
@@ -1012,6 +995,7 @@ fn build_bend(
 
 fn build_gothic_hook_polygon(
     anchor: Point,
+    stem_dir: Vec2,
     stem_hw: f64,
     hook_vec: Vec2,
     heel_hw: f64,
@@ -1021,22 +1005,28 @@ fn build_gothic_hook_polygon(
     if len < 0.5 {
         return path;
     }
-    let dir = hook_vec / len;
-    let n = Vec2::new(dir.y, -dir.x);
-    let base = anchor - dir * (stem_hw * 0.25);
-    let tip = anchor + hook_vec;
-    let tip_w = (heel_hw * 0.62).max(0.45);
-    let heel_a = base + n * heel_hw;
-    let heel_b = base - n * heel_hw;
-    let tip_a = tip + n * tip_w;
-    let tip_b = tip - n * tip_w;
-    let _mid_a = anchor.lerp(tip, 0.5) + n * (0.5 * (heel_hw + tip_w));
-    let _mid_b = anchor.lerp(tip, 0.5) - n * (0.5 * (heel_hw + tip_w));
+    let sdir = unit_or_default(stem_dir, Vec2::new(0.0, 1.0));
+    let hdir = hook_vec / len;
+    let mut s_perp = Vec2::new(-sdir.y, sdir.x);
+    if s_perp.dot(hdir) < 0.0 {
+        s_perp = -s_perp;
+    }
+    // Inward normal to hook direction pointing back into the glyph/stem rather than protruding past anchor
+    let mut n_in = Vec2::new(hdir.y, -hdir.x);
+    if n_in.dot(sdir) > 0.0 {
+        n_in = -n_in;
+    }
+    let full_heel = (heel_hw * 1.65).max(0.8);
+    let full_tip = (heel_hw * 0.95).max(0.6);
+    let outer_base = anchor + s_perp * (stem_hw * 0.35);
+    let outer_tip = anchor + hook_vec;
+    let inner_tip = outer_tip + n_in * full_tip;
+    let inner_base = anchor - sdir * (stem_hw * 0.15) + s_perp * (stem_hw * 0.35) + n_in * full_heel;
 
-    path.move_to(heel_a);
-    path.line_to(tip_a);
-    path.line_to(tip_b);
-    path.line_to(heel_b);
+    path.move_to(outer_base);
+    path.line_to(outer_tip);
+    path.line_to(inner_tip);
+    path.line_to(inner_base);
     path.close_path();
     normalize_positive_winding(&mut path);
     path

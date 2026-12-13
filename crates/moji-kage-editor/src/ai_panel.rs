@@ -316,7 +316,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let cp = cp_str.and_then(crate::engine_bridge::parse_codepoint_hex);
         let cp_val = cp.unwrap_or('\u{E000}');
         let style_tag = if style == FontStyle::Gothic {
-            "gothic-v1"
+            "gothic-v2"
         } else {
             "mincho-v4"
         };
