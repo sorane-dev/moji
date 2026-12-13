@@ -3,6 +3,7 @@ pub(super) mod audit;
 mod hook;
 mod join;
 pub(super) mod milestone;
+pub(super) mod mincho_fit;
 mod pen;
 mod select;
 mod terminal;

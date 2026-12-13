@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JIS 漢字 ｜ 明朝体の比較</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f1f4f2;
+      color: #19313a;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      margin: auto;
+      width: min(96%, 1510px);
+      padding: 18px 0 56px;
+    }
+    header,
+    nav,
+    form,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    p {
+      margin: 6px 0;
+    }
+    h1 {
+      font-size: 26px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    a {
+      color: #11685a;
+    }
+    section {
+      background: white;
+      margin: 12px 0;
+      padding: 14px 20px;
+      border-radius: 9px;
+    }
+    input,
+    button,
+    select {
+      font: inherit;
+      border: 1px solid #b4c4c2;
+      background: white;
+      border-radius: 5px;
+      padding: 7px 9px;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    button:focus {
+      background: #e1f6eb;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 14em;
+    }
+    small,
+    aside {
+      font-size: 13px;
+      color: #50626a;
+    }
+    label {
+      font-size: 14px;
+    }
+    #size {
+      vertical-align: middle;
+    }
+    #proof {
+      overflow: auto;
+      margin: 12px 0;
+      background: white;
+      border-radius: 8px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e4ebe6;
+      width: max-content;
+      min-width: 100%;
+    }
+    .row label {
+      flex: none;
+      width: 130px;
+      display: grid;
+    }
+    .row:last-child label {
+      font-weight: 700;
+      color: #11685a;
+    }
+    b {
+      display: block;
+      flex: none;
+      background-size: 700% 800%;
+      aspect-ratio: 1;
+      background-origin: border-box;
+      cursor: pointer;
+    }
+    #missing {
+      color: #90481a;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th,
+    td {
+      padding: 6px 12px;
+      border-bottom: 1px solid #d9e0de;
+    }
+    thead {
+      background: #263f45;
+      color: white;
+    }
+    th:first-child {
+      text-align: left;
+    }
+    tbody tr:last-child {
+      font-weight: 700;
+      color: #11685a;
+    }
+    #glyphs {
+      overflow: auto;
+    }
+    article {
+      border-top: 1px solid #d9e0de;
+      min-width: 990px;
+      margin-top: 14px;
+      padding: 9px 0;
+    }
+    figure {
+      margin: 0;
+      text-align: center;
+    }
+    figcaption {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    article b {
+      border: 1px solid #e8edeb;
+      margin: 4px 0;
+    }
+    article div {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    #num {
+      margin-right: auto;
+    }
+    nav {
+      margin: 12px 0;
+    }
+    #proof b:hover {
+      outline: 1px solid #14816f;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>明朝体の比較　<small>JIS X 0213 漢字 10,050 字</small></h1>
+      <nav>
+        <a href="results.csv">全件 CSV</a><a href="summary.json">水準別集計</a>
+      </nav>
+    </header>
+    <section>
+      <form id="sample">
+        <label for="sentence">組み見本</label
+        ><input
+          type="text"
+          id="sentence"
+          maxlength="48"
+          value="行政事務標準文字"
+        /><label
+          >大きさ
+          <input id="size" type="range" min="24" max="200" value="122" />
+          <output id="pixels"></output></label
+        ><label><input type="checkbox" id="extra" />全方式を比較</label>
+      </form>
+      <div id="proof"></div>
+      <aside id="missing"></aside>
+      <aside>
+        JIS
+        漢字を入力すると見本が変わります。文字をクリックすると下の個票に絞り込みます。画像は
+        256px の描画結果を縮小表示しています。
+      </aside>
+    </section>
+    <section>
+      <h2>選択範囲の平均 IoU</h2>
+      <p>
+        直接調整は明朝体のまま位置・曲線・太さを探索。筆跡利用では筆跡から推定した候補も探索します。選択版は原字との構造差が増えない候補から
+        IPAmj との一致度で選びます。両方式とも採れない場合は、筆跡利用の調整量を
+        75・50・25% に弱めた候補も比較します。
+      </p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>方式</th>
+              <th>IPAmj</th>
+              <th>IPAmj 48px</th>
+              <th>Noto</th>
+              <th>Noto 位置・寸法調整</th>
+              <th>構造差あり</th>
+            </tr>
+          </thead>
+          <tbody id="metrics"></tbody>
+        </table>
+      </div>
+      <nav>
+        <input
+          id="query"
+          placeholder="文字・MJ名・区点・符号位置"
+          type="search"
+        />
+        <select id="level">
+          <option value="">全水準</option>
+          <option value="1">第1水準</option>
+          <option value="2">第2水準</option>
+          <option value="3">第3水準</option>
+          <option value="4">第4水準</option>
+        </select>
+        <select id="filter">
+          <option value="">全件</option>
+          <option value="guided">筆跡利用を採用</option>
+          <option value="partial">筆跡利用・弱め</option>
+          <option value="control">直接調整を採用</option>
+          <option value="standard">標準を維持</option>
+          <option value="loss">Noto で低下</option>
+          <option value="risk">選択版に構造差あり</option>
+        </select>
+        <select id="sort">
+          <option value="jis">区点順</option>
+          <option value="gain">標準からの改善順</option>
+          <option value="help">筆跡情報の効果順</option>
+          <option value="bad">IPAmj の低い順</option>
+          <option value="lost">Noto の低下順</option>
+        </select>
+        <button id="reset">全件に戻す</button>
+      </nav>
+      <aside>
+        個票は IPAmj ／ Noto
+        の順。構造差は原字との黒い連結成分数・囲み数の差の絶対値の合計です。Noto
+        は採点専用です。
+      </aside>
+      <nav>
+        <span id="num"></span><button id="prev">前の8件</button
+        ><button id="next">次の8件</button>
+      </nav>
+      <div id="glyphs"></div>
+    </section>
+  </main>
+  <script src="data.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const names = [
+      "IPAmj 明朝",
+      "Noto Serif",
+      "現行標準",
+      "前回の筆跡補正",
+      "直接調整",
+      "筆跡利用",
+      "選択版",
+    ];
+    const keys = [
+      "ipa",
+      "noto",
+      "standard",
+      "brush",
+      "control",
+      "guided",
+      "selected",
+    ];
+    const lookup = new Map(rows.map((r) => [r.char, r]));
+    const nfmt = (n) => n.toLocaleString("ja-JP");
+    function elem(parent, tag, text = "") {
+      const e = document.createElement(tag);
+      e.textContent = text;
+      parent.append(e);
+      return e;
+    }
+    function glyph(parent, r, col) {
+      const b = elem(parent, "b");
+      b.title = r.char + "　" + r.ref + "　" + names[col];
+      b.style.backgroundImage = "url(tiles/" + Math.floor(r.idx / 8) + ".png)";
+      b.style.backgroundPosition =
+        (col / 6) * 100 + "% " + ((r.idx % 8) / 7) * 100 + "%";
+      return b;
+    }
+    function proof() {
+      const text = Array.from($("sentence").value.trim());
+      $("proof").replaceChildren();
+      $("pixels").textContent = $("size").value + "px";
+      const missing = text.filter((c) => !lookup.has(c)).join("");
+      $("missing").textContent = missing ? "対象外の文字　" + missing : "";
+      for (const col of $("extra").checked
+        ? [0, 1, 2, 3, 4, 5, 6]
+        : [0, 2, 3, 6]) {
+        const line = elem($("proof"), "div");
+        line.className = "row";
+        elem(line, "label", names[col]);
+        for (const c of text) {
+          const r = lookup.get(c);
+          if (!r) continue;
+          const b = glyph(line, r, col);
+          b.style.width = $("size").value + "px";
+          b.onclick = () => {
+            reset();
+            $("query").value = c;
+            refresh();
+            $("metrics").scrollIntoView();
+          };
+        }
+      }
+    }
+    let filtered = [],
+      start = 0;
+    function refresh() {
+      const q = $("query").value.trim().toLowerCase(),
+        level = $("level").value,
+        f = $("filter").value;
+      filtered = rows.filter(
+        (r) =>
+          (!level || level === r.level) &&
+          (!q ||
+            [r.ref, r.char, r.jis, r.cp, r.kage]
+              .join(" ")
+              .toLowerCase()
+              .includes(q)) &&
+          (!f ||
+            f === r.pick ||
+            (f === "partial" &&
+              r.pick.startsWith("g") &&
+              r.pick !== "guided") ||
+            (f === "loss" && r.selected_noto < r.standard_noto) ||
+            (f === "risk" && r.selected_gap > 0)),
+      );
+      const order = {
+        gain: (r) => r.standard_ipa - r.selected_ipa,
+        help: (r) => r.control_ipa - r.guided_ipa,
+        bad: (r) => r.selected_ipa,
+        lost: (r) => r.selected_noto - r.standard_noto,
+      }[$("sort").value];
+      filtered.sort((a, b) =>
+        order ? order(a) - order(b) : a.jis.localeCompare(b.jis),
+      );
+      $("metrics").replaceChildren();
+      for (let col = 2; col < 7; col++) {
+        const tr = elem($("metrics"), "tr");
+        elem(tr, "th", names[col]);
+        for (const prop of ["ipa", "ipa48", "noto", "normalized", "gap"]) {
+          const values = filtered.map((r) => r[keys[col] + "_" + prop]);
+          elem(
+            tr,
+            "td",
+            !values.length
+              ? "—"
+              : prop === "gap"
+                ? nfmt(values.filter(Boolean).length)
+                : (values.reduce((a, b) => a + b, 0) / values.length).toFixed(
+                    4,
+                  ),
+          );
+        }
+      }
+      start = 0;
+      show();
+    }
+    function show() {
+      $("glyphs").replaceChildren();
+      $("num").textContent =
+        nfmt(filtered.length) +
+        " 件中 " +
+        (filtered.length ? start + 1 : 0) +
+        "〜" +
+        Math.min(start + 8, filtered.length) +
+        " 件";
+      $("prev").disabled = !start;
+      $("next").disabled = start + 8 >= filtered.length;
+      for (const r of filtered.slice(start, start + 8)) {
+        const a = elem($("glyphs"), "article");
+        elem(
+          a,
+          "h2",
+          r.char +
+            "　" +
+            r.ref.toUpperCase() +
+            "　" +
+            r.jis +
+            "　" +
+            r.cp +
+            "　選択　" +
+            (names[keys.indexOf(r.pick)] ||
+              "筆跡利用 " + r.pick.slice(1) + "%"),
+        );
+        const grid = elem(a, "div");
+        names.forEach((name, c) => {
+          const fig = elem(grid, "figure"),
+            k = keys[c];
+          elem(fig, "figcaption", name);
+          glyph(fig, r, c);
+          if (c >= 2) {
+            elem(
+              fig,
+              "small",
+              r[k + "_ipa"].toFixed(3) + " ／ " + r[k + "_noto"].toFixed(3),
+            );
+            elem(fig, "br");
+            elem(fig, "small", "構造差 " + r[k + "_gap"]);
+          }
+        });
+      }
+    }
+    function reset() {
+      for (const k of ["query", "level", "filter"]) $(k).value = "";
+      $("sort").value = "jis";
+    }
+    $("reset").onclick = () => {
+      reset();
+      refresh();
+    };
+    $("prev").onclick = () => {
+      start -= 8;
+      show();
+    };
+    $("next").onclick = () => {
+      start += 8;
+      show();
+    };
+    for (const k of ["sentence", "size", "extra"]) $(k).oninput = proof;
+    for (const k of ["query", "level", "filter", "sort"])
+      $(k).oninput = refresh;
+    $("sample").onsubmit = (e) => e.preventDefault();
+    proof();
+    refresh();
+  </script>
+</html>

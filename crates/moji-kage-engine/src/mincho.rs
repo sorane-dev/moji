@@ -88,6 +88,17 @@ pub fn render_strokes_per_stroke(
     render_stylist_strokes_per_stroke(&options.params, strokes, options.remove_overlaps)
 }
 
+/// Render one stroke with a previously computed neighborhood. This keeps
+/// density, chaining and serif decisions fixed during local fitting.
+pub fn render_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &MinchoParams) -> BezPath {
+    let mut parts = Vec::with_capacity(4);
+    params.build_stroke(a, &mut parts);
+    let mut path = BezPath::new();
+    crate::geometry::append_paths(&mut path, parts);
+    path.apply_affine(params.framing_affine());
+    path
+}
+
 /// Synthesize only the Mincho `kurbo::BezPath` elements belonging to `target_entry_idx`,
 /// while computing full-glyph density and corner context from all `strokes`.
 pub fn render_strokes_for_source_entry(
