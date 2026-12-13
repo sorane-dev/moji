@@ -164,7 +164,7 @@ pub(super) fn recover(
         }
         let mut trial = base.to_vec();
         *trial[i].curves.last_mut()? = cap;
-        pen::fit_hook(&mut trial, i, high, &extra);
+        pen::fit_terminal(&mut trial, i, high, &extra);
         let proposed = pen::draw(&trial, SIZE);
         let (iou, soft) = compute_ious(&proposed, high);
         let (old, old_soft) = compute_ious(&ink, high);
@@ -212,7 +212,7 @@ mod tests {
         let (_, extra) = extension(&path, &target, &ink).unwrap();
         assert_eq!(extra.len(), 5);
         let mut trial = base.to_vec();
-        pen::fit_hook(&mut trial, 0, &target, &extra);
+        pen::fit_terminal(&mut trial, 0, &target, &extra);
         assert_eq!(trial[0].start, path.start);
         assert_eq!(trial[0].radius, path.radius);
         assert!(compute_ious(&pen::draw(&trial, SIZE), &target).0 > compute_ious(&ink, &target).0);

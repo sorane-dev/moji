@@ -458,8 +458,13 @@ fn optimize_path(
     }
 }
 
-// Optimize the old cap and the return only, freezing the incoming stroke.
-pub(super) fn fit_hook(paths: &mut [BrushPath], index: usize, high: &[u8], hook: &[BrushCurve]) {
+// Optimize the old cap and the added segments only, freezing the incoming stroke.
+pub(super) fn fit_terminal(
+    paths: &mut [BrushPath],
+    index: usize,
+    high: &[u8],
+    extra: &[BrushCurve],
+) {
     let size = high.len().isqrt();
     let path = &mut paths[index];
     let last = path.curves.pop().unwrap();
@@ -468,7 +473,7 @@ pub(super) fn fit_hook(paths: &mut [BrushPath], index: usize, high: &[u8], hook:
         radius: path.curves.last().map_or(path.radius, |c| c.end_radius),
         curves: vec![last],
     };
-    local.curves.extend_from_slice(hook);
+    local.curves.extend_from_slice(extra);
     let mut rest = draw(&paths[..index], size);
     paint(&paths[index + 1..], size, &mut rest).unwrap();
     let path = &mut paths[index];

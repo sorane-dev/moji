@@ -7,7 +7,7 @@ pub(super) const SIZE: usize = 384;
 
 // The inner control points of the cubic restricted to [a,b] are the
 // polar form evaluated at (a,a,b) and (a,b,b).
-fn section(start: Point, radius: f32, c: BrushCurve, a: f32, b: f32) -> BrushCurve {
+pub(super) fn section(start: Point, radius: f32, c: BrushCurve, a: f32, b: f32) -> BrushCurve {
     let blossom = |u, v, w| {
         let p = start.lerp(c.c1, u);
         let q = c.c1.lerp(c.c2, u);

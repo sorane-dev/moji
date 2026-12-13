@@ -4,6 +4,7 @@ mod hook;
 mod join;
 mod pen;
 mod select;
+mod terminal;
 mod trim;
 use moji_glyph_io::{ScriptHint, TargetGlyph, build_target_glyph, encode_ink_to_png_data_url};
 use moji_kage_ai::{OptimizeConfig, QualityReport, evaluate_rendered_128, optimize_kage};

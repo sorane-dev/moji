@@ -133,6 +133,9 @@ enum Commands {
         /// Propose a separate upright hook repair on the stored brush.
         #[arg(long, requires = "selected")]
         recover_hooks: bool,
+        /// Fit exposed Mincho serifs and square feet on the selected brush.
+        #[arg(long, requires = "selected")]
+        fit_terminals: bool,
     },
     /// Audit official GJ characters against GlyphWiki dump to list missing KAGE definitions
     AuditGj {
@@ -444,6 +447,7 @@ async fn run() -> Result<(), String> {
             previews,
             selected,
             recover_hooks,
+            fit_terminals,
         } => cursive::audit::run(
             &input,
             &acgjm,
@@ -451,6 +455,7 @@ async fn run() -> Result<(), String> {
             previews,
             selected.as_deref(),
             recover_hooks,
+            fit_terminals,
         )?,
         Commands::AuditGj {
             originals,

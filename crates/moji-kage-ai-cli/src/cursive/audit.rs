@@ -35,6 +35,7 @@ fn compare(
     previews: Option<&Path>,
     selected: Option<&Selected>,
     recover_hooks: bool,
+    fit_terminals: bool,
 ) -> Result<Value, String> {
     let Prepared {
         cp,
@@ -91,6 +92,7 @@ fn compare(
         "source":measure(&t,&refs,&source), "before":measure(&t,&refs,&before), "cut":measure(&t,&refs,&after),
         "paths":cut.len(),"curves":cut.iter().map(|p|p.curves.len()).sum::<usize>()});
     let mut hook_image = None;
+    let mut hooked = None;
     if recover_hooks && let Some(paths) = hook::recover(base, &high, &refs[0], &t) {
         let candidate = masks(&paths);
         result["hook"] = measure(&t, &refs, &candidate);
@@ -98,11 +100,28 @@ fn compare(
         if previews.is_some() {
             hook_image = Some(image(&candidate[1]));
         }
+        hooked = Some(paths);
+    }
+    let mut terminal_image = None;
+    if fit_terminals
+        && let Some((paths, changes)) =
+            terminal::fit(hooked.as_deref().unwrap_or(base), &high, &refs[0], &t)
+    {
+        let candidate = masks(&paths);
+        result["terminal"] = measure(&t, &refs, &candidate);
+        result["terminal_brush"] = json!({"version":1,"paths":paths});
+        result["changes"] = json!(changes);
+        if previews.is_some() {
+            terminal_image = Some(image(&candidate[1]));
+        }
     }
     if let Some(folder) = previews {
         let mut images = json!({"reference":image(&refs[1]),"source":image(&source[1]),"before":image(&before[1]),"cut":image(&after[1])});
         if let Some(data) = hook_image {
             images["hook"] = json!(data);
+        }
+        if let Some(data) = terminal_image {
+            images["terminal"] = json!(data);
         }
         fs::write(folder.join(format!("{cp:X}.json")), images.to_string())
             .map_err(|e| e.to_string())?;
@@ -119,6 +138,7 @@ pub(crate) fn run(
     previews: bool,
     selected: Option<&Path>,
     recover_hooks: bool,
+    fit_terminals: bool,
 ) -> Result<(), String> {
     let font = RefFont::load(acgjm, "acgjm").map_err(|e| e.to_string())?;
     let rows = read_rows(input, &font, true)?;
@@ -151,6 +171,7 @@ pub(crate) fn run(
                     previews.then_some(folder.as_path()),
                     picks.as_ref().map(|p| &p[count + i]),
                     recover_hooks,
+                    fit_terminals,
                 )
                 .map_err(|e| format!("{}: {e}", r.kage))
             })
