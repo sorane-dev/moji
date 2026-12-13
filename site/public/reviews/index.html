@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>共同検査 • moji KAGE</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="./reviews.css">
+  <script type="module" src="./reviews.js"></script>
+</head>
+<body>
+<main>
+  <nav class="links"><a href="/">moji</a><a href="/kage-editor/">KAGE Studio</a><a href="/fit-gap/?cohort=acgjm_ai_review">要確認の字形を探す</a></nav>
+  <h1>共同検査</h1>
+  <p>判定と修正案をチームで共有します。承認後も公開カタログの変更は別途行います。</p>
+  <p id="notice" role="status"></p>
+  <form id="login" hidden>
+    <label>招待コード <input id="code" type="password" autocomplete="off" required></label>
+    <button>ログイン</button>
+    <p>初めて参加するときは管理者から、別の端末を追加するときはログイン中の画面から、コードを取得してください。有効期間は24時間、使用は1回限りです。</p>
+  </form>
+  <div id="team" hidden>
+    <div class="bar"><strong id="name"></strong><button id="device">別端末のコードを発行</button><button id="logout">ログアウト</button></div>
+    <section>
+      <h2>チームの判定</h2>
+      <form id="filters" class="bar">
+        <label>字 <input name="id" placeholder="GJ008905" size="12"></label>
+        <select name="status" aria-label="判定"><option value="">全判定</option><option value="needs_review">要確認</option><option value="abstain">保留</option><option value="approved">承認</option></select>
+        <select name="style" aria-label="書体"><option value="">全書体</option><option value="Mincho">明朝</option><option value="Gothic">ゴシック</option><option value="Wireframe">骨格</option></select>
+        <select name="mode" aria-label="表示範囲"><option value="latest">各人の最新判定</option><option value="history">全履歴</option></select>
+        <button>検索・更新</button>
+      </form>
+      <div id="rows"></div><button id="more" hidden>続き</button>
+    </section>
+    <section>
+      <h2>coding agent と共有</h2>
+      <p>MCP はチームの全検査履歴を読み取れます。キーは90日間有効です。再発行すると以前のキーが失効します。</p>
+      <code>codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI_REVIEW_TOKEN</code>
+      <p>発行したキーを環境変数 MOJI_REVIEW_TOKEN に設定してから Codex を起動してください。</p>
+      <button id="key">読み取り専用キーを発行</button> <button id="revoke">キーを失効</button>
+    </section>
+    <section id="admin" hidden>
+      <h2>メンバー管理</h2>
+      <form id="invite"><label>表示名 <input id="member" maxlength="40" required></label> <button>招待コードを発行</button></form>
+      <div id="members"></div>
+    </section>
+    <section>
+      <h2>この端末の検査</h2>
+      <p>過去に端末だけに保存した判定を選び、現在のアカウントの新しい判定として共有できます。メモや部品も含まれます。</p>
+      <button id="local">端末の履歴を確認</button>
+      <div id="history"></div>
+    </section>
+  </div>
+  <dialog id="secret">
+    <h2 id="title"></h2>
+    <p>この画面を閉じると再表示できません。取り扱いにご注意ください。</p>
+    <input id="value" readonly aria-label="発行された値">
+    <button id="copy">コピー</button> <button id="close">閉じる</button>
+  </dialog>
+</main>
+</body>
+</html>

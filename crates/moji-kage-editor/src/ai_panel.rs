@@ -201,6 +201,31 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         ));
     };
 
+    let retry = RwSignal::new(None::<(String, LocalReviewOverride)>);
+    let feedback = RwSignal::new(String::new());
+    let send = move |actor: String, mut row: LocalReviewOverride| {
+        state.saving_review.set(true);
+        feedback.set("サーバーに保存中…".into());
+        row.event_id.get_or_insert_with(crate::reviews::event_id);
+        spawn_local(async move {
+            match crate::team::save(&actor, &row).await {
+                Ok(()) => {
+                    retry.set(None);
+                    feedback.set(format!("{} の判定をサーバーに保存しました", row.id));
+                    state.team_refresh.update(|n| *n += 1);
+                }
+                Err(e) => {
+                    feedback.set(format!("{} の保存を確認できません。{e}", row.id));
+                    retry.set(Some((actor, row)));
+                }
+            }
+            state.saving_review.set(false);
+        });
+    };
+    let cannot_save = move || {
+        state.saving_review.get() || state.busy.get() || retry.with(|r| r.is_some())
+            || matches!(state.team_session.get(), crate::team::Session::Loading)
+    };
     let save_review_status = move |status: &'static str| {
         if state.saving_review.get_untracked() || state.busy.get_untracked() {
             return;
@@ -249,6 +274,14 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             reviewed_at: None,
             seq: None,
         };
+        match state.team_session.get_untracked() {
+            crate::team::Session::Online(user) => {
+                send(user.id, local_rec);
+                return;
+            }
+            crate::team::Session::Loading => return,
+            _ => {}
+        }
         let live = !state.static_mode.get_untracked();
         state.saving_review.set(true);
         spawn_local(async move {
@@ -513,6 +546,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
 
         <div class="card">
             <span class="card-title">"レビュー判定・書き出し"</span>
+            <crate::team::SharedReviews state=state />
             <label for="review-note">"理由・直してほしい箇所"</label>
             <textarea id="review-note" rows="3" maxlength="4000"
                 placeholder="例　右下の点が1つ欠けている"
@@ -520,10 +554,21 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 on:input=move |e| state.review_note.set(event_target_value(&e))
             ></textarea>
             <div class="grid-3">
-                <button class="good" disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("approved")>"承認保存"</button>
-                <button disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("needs_review")>"要確認"</button>
-                <button class="danger" disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("abstain")>"保留"</button>
+                <button class="good" disabled=cannot_save on:click=move |_| save_review_status("approved")>"承認保存"</button>
+                <button disabled=cannot_save on:click=move |_| save_review_status("needs_review")>"要確認"</button>
+                <button class="danger" disabled=cannot_save on:click=move |_| save_review_status("abstain")>"保留"</button>
             </div>
+            <div role="status">{move || feedback.get()}</div>
+            <Show when=move || retry.with(|r| r.is_some())>
+                <button disabled=move || state.saving_review.get() on:click=move |_| {
+                    if let Some((actor, row)) = retry.get_untracked() { send(actor, row); }
+                }>"未確認の判定を再送"</button>
+                <button disabled=move || state.saving_review.get() on:click=move |_| {
+                    retry.set(None);
+                    feedback.set(String::new());
+                }>"再送を取り消す"</button>
+            </Show>
+            <Show when=move || matches!(state.team_session.get(), crate::team::Session::Local | crate::team::Session::Offline)>
             <small style="color:var(--muted)">{move || {
                 if state.review_db_error.get().is_some() {
                     "端末のDBを利用できません。ブラウザの保存設定を確認してください。".to_string()
@@ -535,6 +580,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 <button disabled=move || state.saving_review.get() on:click=move |_| download_reviews(true)>"Agent に渡す (.md)"</button>
                 <button disabled=move || state.saving_review.get() on:click=move |_| download_reviews(false)>"全履歴 JSONL"</button>
             </div>
+            </Show>
             <div class="grid-3">
                 <button on:click=copy_kage>"KAGE コピー"</button>
                 <button on:click=download_svg>"SVG 出力"</button>
@@ -542,7 +588,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             </div>
             <div class="grid-2">
                 <button on:click=download_kage_bundle>"KAGE+依存出力"</button>
-                <button on:click=download_local_reviews_jsonl>
+                <button disabled=move || matches!(state.team_session.get(), crate::team::Session::Online(_)) on:click=download_local_reviews_jsonl>
                     {move || {
                         let n = state.local_reviews.get().len();
                         if n > 0 {

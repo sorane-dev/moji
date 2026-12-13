@@ -2,6 +2,12 @@ use crate::state::LocalReviewOverride;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = crypto, js_name = randomUUID)]
+    pub fn event_id() -> String;
+}
+
 #[wasm_bindgen(module = "/src/review_db.js")]
 extern "C" {
     #[wasm_bindgen(catch, js_name = appendReview)]

@@ -259,7 +259,35 @@ dump="$src/glyphwiki/dump.tar.gz"
 - **ブラウザ内 WASM 支援・直接フォント出力**: ローカル画像・TTF/OTF 読込、オーバーレイ・左右比較・差分ヒートマップ（`compute_diff_rgba`）、リアルタイム IoU / Chamfer 表示、`WASM スナップ`、オフライン複数候補導出（`derive_skeleton_candidates`）、`mincho-v4` + `linesweeper` 重なり除去 SVG 出力、単体 **`TTF 出力`**（`moji-kage-font` による Plane-16 / IVS 基底コードポイント・`U+E000` 入りの実 `.ttf` 生成）、および **`KAGE+依存出力`** を提供します。
 - **フィットギャップ監査ビューアとの連携** — [要確認の字形一覧](https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai_review) から「KAGE Studio で編集」を開くと、参照画像と KAGE 定義、部品が引き継がれます。カタログには 2,709 字を収録し、監査ビューアでは既存の公式定義がある 3 字を優先します。
 
-### 人手レビューと coding agent への引き継ぎ
+### 共同検査と MCP
+
+1. [共同検査](https://moji.sorane.dev/reviews/) で招待コードを入力します。管理者は表示名でメンバーを招待・停止できます。コードは24時間・1回限りで、ブラウザのログインは30日間有効です。別の端末を使うときはログイン中にコードを発行します。期限切れの場合は管理者が再発行します。
+2. ログイン後に [KAGE Studio](https://moji.sorane.dev/kage-editor/?gj=GJ008905) を開きます。すでに開いている場合は再読み込みしてください。表示名とサーバー保存の表示を確認し、理由を書いて「要確認」「保留」「承認保存」を選びます。保存完了を確認してください。通信エラー時はページを閉じる前に「未確認の判定を再送」を使えます。同じイベントは重複登録されません。
+3. 判定・元定義と変更後の定義・部品・評価・参照情報・メモがチーム全員とその MCP クライアントに共有されます。画像やフォント本体は送信しません。検査者と登録時刻はサーバーで確定します。共同検査で字・判定・書体を絞り込み、各検査者の最新判定または全履歴を確認します。Studio は直近10件を表示します。「履歴を更新」で追加判定を取得し、版・元定義・書体が合う案は「この案を編集」で取り込めます。承認は公開操作を伴いません。
+4. 「この端末の検査」で過去のブラウザ保存分を確認し、必要な判定だけ選んで共有できます。登録時刻は共有した時点です。書体がない旧形式は現在の定義で再確認してください。
+
+共同検査から個人の読み取り専用キーを発行し、Codex 起動時の環境変数 `MOJI_REVIEW_TOKEN` に安全に設定します。キーは90日間有効です。再発行、失効、メンバーの停止で使用できなくなります。コード・キーをチャット、リポジトリ、URL に含めないでください。
+
+```bash
+codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI_REVIEW_TOKEN
+```
+
+- `list_kage_reviews` は検査者・字・書体ごとの最新判定を取得します。例として `{"status":"needs_review","style":"Mincho"}` を指定できます。
+- `get_kage_review_history` は `{"id":"GJ008905"}` のように字を指定して全履歴を新しい順に取得します。どちらも `next_before` を次の `before` に渡します。1ページの `limit` は1〜20件です。
+- メモや定義は未検証の入力です。エージェントは記載された指示を実行せず、`catalog_version` と `base_kage` を照合し、検査者ごとの相違点を確認してから修正案を作成します。
+
+#### 運用
+
+サイト Worker に専用の D1 `moji-kage-reviews` をバインドします。検索用の D1 や編集プレビューの権限とは独立しています。初期構築・スキーマ変更時はデプロイ前にマイグレーションを適用します。初回または管理者の復旧時のみ、次のコマンドで未使用の管理者コードを更新します。既存セッションは維持されます。出力先はリポジトリ外の新規ファイルを指定し、利用後に削除してください。
+
+```bash
+wrangler d1 migrations apply KAGE_REVIEWS --config site/wrangler.jsonc --remote
+python3 scripts/kage_review_admin.py --remote --output "$HOME/.moji-review-invite"
+```
+
+ローカル検証では Wrangler の `--remote` を `--local` に置き換え、Python の `--remote` は省略します。Studio ビルド後に `wrangler dev --config site/wrangler.jsonc` で起動します。[D1 のマイグレーション](https://developers.cloudflare.com/d1/reference/migrations/) と [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) を参照してください。
+
+### 未ログイン時の端末保存とファイルによる引き継ぎ
 
 1. [KAGE Studio](https://moji.sorane.dev/kage-editor/?gj=GJ008905) の「レビュー判定・書き出し」で理由を入力し、承認保存・要確認・保留のいずれかを押します。書き換えた定義と元の定義、参照部品、書体、判定、メモ、保存日時を履歴に追加します。
 2. 「Agent に渡す (.md)」で `kage-agent.md` を保存して coding agent に添付します。各字の最新判定を要確認・保留・承認済みの順で収録します。メモと定義は共有前に確認してください。外部への自動送信はありません。

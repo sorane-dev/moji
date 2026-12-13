@@ -1,0 +1,16 @@
+main { padding-block: 2rem 6rem; }
+h1 { font: 650 2rem system-ui; margin-top: 1.6rem; }
+h2 { font-size: 1.2rem; }
+section { margin-top: 2rem; }
+button, input, select { padding: .52rem; font: inherit; border: 1px solid #999; border-radius: .35rem; }
+button { background: #205745; color: white; cursor: pointer; border-color: transparent; }
+button:hover { background: #153a2e; }
+button:disabled { opacity: .6; }
+.bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-block: 1rem; }
+article { border-bottom: 1px solid #ddd8cd; padding-block: 1rem; }
+article p, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+code, input { overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; }
+dialog { border: 1px solid #ccc; border-radius: .6rem; padding: 1.5rem; }
+dialog::backdrop { background: #1a302e80; }
+#value { display: block; width: 100%; margin-bottom: 1rem; }
+#notice:not(:empty) { position: sticky; top: 0; background: #ffefca; padding: .8rem; }
