@@ -42,6 +42,8 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
             return;
         }
         state.imported_glyph.set(None);
+        state.review_note.set(String::new());
+        state.review_base.set(None);
         state.active_gj.set(Some(item.clone()));
         state.busy.set(true);
         state.status_msg.set(format!("{} を読込中...", item.figure_name));
@@ -58,6 +60,8 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                     state.selected_script_hint.set(detail.script_hint);
 
                     if let Some(draft) = detail.draft {
+                        state.review_base.set(Some(draft.kage.clone()));
+                        state.review_note.set(draft.note.unwrap_or_default());
                         state.set_kage_with_history(draft.kage);
                         state.ai_candidates.set(draft.candidates);
                         state.status_msg.set(format!(
@@ -78,6 +82,7 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                         {
                             Ok(dresp) => {
                                 state.merge_dependencies(dresp.dependencies);
+                                state.review_base.set(Some(dresp.result.best.kage.clone()));
                                 state.set_kage_with_history(dresp.result.best.kage.clone());
                                 let mut cands = vec![dresp.result.best];
                                 cands.extend(dresp.result.alternatives);
@@ -111,12 +116,18 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         } else {
             false
         };
+        let imported_id = state.imported_glyph.get_untracked()
+            .map(|item| crate::reviews::canonical_id(&item.id));
         let requested_gj = if has_url_import {
             None
         } else {
             parse_gj_query_param()
         };
         spawn_local(async move {
+            match crate::reviews::latest().await {
+                Ok(rows) => state.local_reviews.set(rows),
+                Err(e) => state.review_db_error.set(Some(e)),
+            }
             match fetch_missing_gj(0, 40, "").await {
                 Ok(resp) => {
                     state.gj_total.set(resp.total);
@@ -140,6 +151,21 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                         Ok(pack) => {
                             let showcase_count = pack.items.len();
                             state.merge_static_pack(pack, !has_url_import);
+                            if let Some(id) = imported_id.filter(|id| id.starts_with("GJ")) {
+                                if !state.static_showcase.with_untracked(|items| items.contains_key(&id))
+                                    && let Ok(pack) = fetch_static_catalog().await
+                                {
+                                    state.merge_static_pack(pack, false);
+                                    state.static_catalog_loaded.set(true);
+                                }
+                                if let Some(saved) = state.local_reviews.with_untracked(|m| m.get(&id).cloned())
+                                    && saved.base_kage == state.review_base.get_untracked()
+                                    && saved.catalog_version.as_deref() == Some(&state.catalog_version.get_untracked())
+                                    && state.review_note.get_untracked().is_empty()
+                                {
+                                    state.review_note.set(saved.note);
+                                }
+                            }
                             if !has_url_import {
                                 if let Some(ref id) = requested_gj {
                                     if !state.open_static_showcase_item(id) {
@@ -153,7 +179,7 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                     }
                                 } else {
                                     state.status_msg.set(format!(
-                                        "静的レビューモード ({showcase_count}件の代表GJ導出パック読込済) — 文選明朝v2・WASMスナップ・TTF出力対応"
+                                        "静的レビューモード ({showcase_count}件の代表GJ導出パック読込済) — 文選明朝v4・WASMスナップ・TTF出力対応"
                                     ));
                                 }
                             }
@@ -187,6 +213,9 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                     state.reference_data_url.set(target.preview_png_data_url.clone());
                     state.reference_target.set(Some(target));
                     state.active_gj.set(None);
+                    state.imported_glyph.set(None);
+                    state.review_note.set(String::new());
+                    state.review_base.set(None);
                     state.status_msg.set(format!("画像 `{fname}` を読み込みました (Pure Rust WASM)"));
                 }
                 Err(e) => state.status_msg.set(format!("画像読込エラー: {e}")),
@@ -307,6 +336,11 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                 class:active=move || state.gj_status_filter.get() == "approved"
                                 on:click=move |_| state.gj_status_filter.set("approved".to_string())
                             >"承認済"</button>
+                            <button
+                                class="chip"
+                                class:active=move || state.gj_status_filter.get() == "abstain"
+                                on:click=move |_| state.gj_status_filter.set("abstain".to_string())
+                            >"保留"</button>
                             <button
                                 class="chip"
                                 class:active=move || state.gj_status_filter.get() == "has_comp"
@@ -448,6 +482,9 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                                     state.reference_data_url.set(target.preview_png_data_url.clone());
                                                     state.reference_target.set(Some(target));
                                                     state.active_gj.set(None);
+                                                    state.imported_glyph.set(None);
+                                                    state.review_note.set(String::new());
+                                                    state.review_base.set(None);
                                                     state.status_msg.set(format!("{hex} をフォントから抽出しました"));
                                                 }
                                             }

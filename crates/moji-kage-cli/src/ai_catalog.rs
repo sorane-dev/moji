@@ -173,7 +173,13 @@ mod tests {
         let ov = overlay_ai_catalog(&mut store, &path).unwrap();
 
         assert_eq!(ov.applied_count, 2709);
-        assert_eq!(ov.deps_added, 230);
+        assert_eq!(ov.phase.as_deref(), Some("GJ-2026-12-13.1"));
+        assert_eq!(ov.deps_added, 248);
+        for name in ov.ai_match_kinds.keys() {
+            let glyph = expand_glyph(&store, name, 12);
+            assert!(!glyph.strokes.is_empty(), "empty {name}");
+            assert!(glyph.missing_refs.is_empty(), "unresolved {name}");
+        }
         let high = ov
             .ai_match_kinds
             .values()
@@ -184,7 +190,7 @@ mod tests {
             .values()
             .filter(|v| v.as_str() == "ai_jgj_review")
             .count();
-        assert_eq!(high, 2521);
-        assert_eq!(review, 188);
+        assert_eq!(high, 1996);
+        assert_eq!(review, 713);
     }
 }

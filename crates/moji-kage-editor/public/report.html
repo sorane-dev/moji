@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>moji KAGE AI 導出精度・全2,709未定義GJ 視覚検証レポート (Phase 6B)</title>
+  <title>moji KAGE AI 導出精度・全2,709未定義GJ 視覚検証レポート</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -187,8 +187,18 @@
   <div class="container">
     <header>
       <div>
+        <div class="eyebrow">公開カタログ · GJ-2026-12-13.1 · 文選明朝</div>
+        <h1>GJ 2,709 字の KAGE 定義</h1>
+        <p class="sub">既存の 1,378 字を更新しました。平均 IoU は 0.8645 から 0.8726 に向上し、独立画の欠落や囲みの差がある字は 1,106 字から 516 字に減りました。高信頼候補 1,996 字と要確認 713 字はいずれも自動判定です。</p>
+        <a class="back-link" href="./?gj=GJ008905">KAGE Studio でレビューする →</a>
+        <a class="back-link" href="../fit-gap/?cohort=acgjm_ai_review">要確認の字形を比較する →</a>
+      </div>
+    </header>
+    <details><summary style="cursor:pointer">旧版の検証記録を開く（Phase 6B、以下の数値・字形は更新前のものです）</summary>
+    <header>
+      <div>
         <div class="eyebrow">moji-kage-ai + moji-kage-engine (PR #26 mincho-v3) / Phase 6B 全未定義 GJ 2,709件完全導出 検証レポート (Pure Rust WASM + Burn 0.22.1)</div>
-        <h1>KAGE AI 全未定義 GJ 2,709件 導出精度・視覚検査レポート</h1>
+        <h2>Phase 6B 導出精度・視覚検査レポート</h2>
         <p class="sub">
           統一クリーンルームコア（<code class="mono">moji-kage-format</code> + <code class="mono">moji-kage-engine</code> / PR #26 <code class="mono">mincho-v3</code>）向け全未定義 GJ 2,709件 + 崩し字 1件の全2,710件統計、Base (PR #22) → Phase 5 → Phase 6A → Phase 6B ベンチマーク（判定閾値緩和なし・所要時間 125.24s → 96.74s）、フル文選明朝 TTF 生成検証（2,521字 / IoU 0.868）、全件カタログ＆代表8字種視覚検査
         </p>
@@ -504,6 +514,7 @@
         </table>
       </div>
     </section>
+    </details>
   </div>
 
   <script>
@@ -1130,6 +1141,7 @@
     }
 
     window.addEventListener('resize', drawScatter);
+    document.querySelector('details').addEventListener('toggle', drawScatter);
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
         drawScatter();

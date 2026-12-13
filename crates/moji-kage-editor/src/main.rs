@@ -4,6 +4,7 @@ mod canvas;
 mod engine_bridge;
 mod handoff;
 mod inspector;
+mod reviews;
 mod sidebar;
 mod state;
 

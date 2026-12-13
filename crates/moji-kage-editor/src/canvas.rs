@@ -451,6 +451,10 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                             <>
                                 <span class=cls>{q.status.label_ja()}</span>
                                 <span>{format!("IoU: {:.3}", q.iou)}</span>
+                                {(q.topology.errors() > 0).then(|| view! {
+                                    <span>{format!("独立画の欠落 {}・囲みの開き {}・余分な囲み {}",
+                                        q.topology.missing_marks, q.topology.opened_counters, q.topology.new_counters)}</span>
+                                })}
                                 <span>{format!("Dice: {:.3}", q.dice)}</span>
                                 <span>{format!("Chamfer: {:.2}", q.chamfer_kage)}</span>
                                 <span>{format!("欠損塊: {}px", q.max_missing_blob)}</span>

@@ -8,7 +8,7 @@ use moji_kage_engine::{
 };
 use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
-use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, OptimizeConfig};
+use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
@@ -138,7 +138,18 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     // Pure Rust in-WASM fallback when running standalone without backend
                     if let Some(target) = target_opt {
                         let store = state.component_store.get_untracked();
-                        let cands = derive_skeleton_candidates(&target, &store, style);
+                        let mut cands = derive_skeleton_candidates(&target, &store, style);
+                        if let Some((source, raw, quality)) = cands.first_mut()
+                            && quality.topology.errors() > 0
+                        {
+                            let glyph = parse_kage_lossy(raw).0;
+                            let (fixed, report) = polish_final_mincho_v2(&target, &glyph, &store, style);
+                            if report.composite_score > quality.composite_score {
+                                *raw = fixed.to_kage_string();
+                                *quality = report;
+                                source.push_str("+polish");
+                            }
+                        }
                         if let Some((_, top_kage, top_rep)) = cands.first().cloned() {
                             state.set_kage_with_history(top_kage);
                             let views: Vec<CandidateView> = cands
@@ -178,6 +189,11 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             ..Default::default()
         };
         let (opt, rep) = optimize_kage(&target, &glyph, &store, &cfg);
+        let (opt, rep) = if rep.topology.errors() > 0 {
+            polish_final_mincho_v2(&target, &opt, &store, cfg.style)
+        } else {
+            (opt, rep)
+        };
         state.set_kage_with_history(opt.to_kage_string());
         state.status_msg.set(format!(
             "WASMスナップ最適化完了: IoU {:.3}, Chamfer {:.2}",
@@ -186,60 +202,110 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
     };
 
     let save_review_status = move |status: &'static str| {
-        let kage = state.kage_text.get_untracked();
-        let active_gj = state.active_gj.get_untracked();
-        let quality = state.compute_live_quality();
-        let id = active_gj
-            .as_ref()
-            .map(|g| g.figure_name.clone())
-            .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
-            .unwrap_or_else(|| "custom-draft".to_string());
-        let cp_hex = active_gj.as_ref().map(|g| g.provisional_codepoint_hex.clone());
-        let hint = active_gj
-            .as_ref()
-            .map(|g| g.script_hint)
-            .unwrap_or_else(|| state.selected_script_hint.get_untracked());
-
-        let local_rec = LocalReviewOverride {
-            id: id.clone(),
-            figure_name: active_gj.as_ref().map(|g| g.figure_name.clone()),
-            provisional_codepoint_hex: cp_hex.clone(),
-            script_hint: hint,
-            kage: kage.clone(),
-            reviewer_status: status.to_string(),
-            quality: quality.clone(),
-        };
-
-        if state.static_mode.get_untracked() {
-            state.save_local_review(local_rec);
-            state.status_msg.set(format!(
-                "`{id}` ({status}) をブラウザ(localStorage)へ保存しました — レビューJSONL出力から CLI 再学習へ渡せます"
-            ));
+        if state.saving_review.get_untracked() || state.busy.get_untracked() {
             return;
         }
-
+        let kage = state.kage_text.get_untracked();
+        if kage.trim().is_empty() || moji_kage_format::doc::parse_kage_doc(&kage).is_err() {
+            state.status_msg.set("保存前に KAGE 定義を確認してください".into());
+            return;
+        }
+        let active_gj = state.active_gj.get_untracked();
+        let imported = state.imported_glyph.get_untracked();
+        let id = active_gj.as_ref().map(|g| g.figure_name.clone())
+            .or_else(|| imported.as_ref().map(|i| crate::reviews::canonical_id(&i.id)))
+            .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
+            .unwrap_or_else(|| "custom-draft".to_string());
+        let hint = active_gj.as_ref().map(|g| g.script_hint)
+            .unwrap_or_else(|| state.selected_script_hint.get_untracked());
+        let mut dependencies = Vec::new();
+        let base = state.review_base.get_untracked();
+        let store = state.component_store.get_untracked();
+        let mut seen = HashSet::new();
+        for definition in std::iter::once(&kage).chain(base.iter()) {
+            collect_transitive_deps_wasm(definition, &store, &mut seen, &mut dependencies, 0);
+        }
+        let item = state.static_showcase.with_untracked(|items| items.get(&id).cloned());
+        let version = state.catalog_version.get_untracked();
+        let from_catalog = item.as_ref().is_some_and(|i| Some(&i.kage) == base.as_ref());
+        let local_rec = LocalReviewOverride {
+            id: id.clone(),
+            figure_name: active_gj.as_ref().map(|g| g.figure_name.clone())
+                .or_else(|| item.as_ref().map(|g| g.figure_name.clone())),
+            provisional_codepoint_hex: active_gj.as_ref().map(|g| g.provisional_codepoint_hex.clone())
+                .or_else(|| imported.as_ref().and_then(|i| i.cp.clone())),
+            script_hint: hint,
+            kage,
+            reviewer_status: status.to_string(),
+            quality: state.compute_live_quality(),
+            note: state.review_note.get_untracked().trim().to_owned(),
+            base_kage: base,
+            catalog_version: from_catalog.then_some(version),
+            style: Some(format!("{:?}", state.font_style.get_untracked())),
+            reference: imported.as_ref().map(|i| format!("{} / {} / {:?}", i.font_source.as_deref().unwrap_or(""), i.id, i.gid)),
+            source_reference: item.and_then(|i| i.source_reference),
+            dependencies: dependencies.into_iter().collect(),
+            event_id: None,
+            reviewed_at: None,
+            seq: None,
+        };
+        let live = !state.static_mode.get_untracked();
+        state.saving_review.set(true);
         spawn_local(async move {
-            match post_save_draft(
-                &id,
-                &kage,
-                status,
-                quality.as_ref(),
-                Some(&id),
-                cp_hex.as_deref(),
-                hint,
-            )
-            .await
-            {
-                Ok(()) => {
-                    state.status_msg.set(format!("`{id}` を `{status}` として台帳へ保存しました"));
+            let result = crate::reviews::append(&local_rec).await;
+            let remote = if live {
+                Some(post_save_draft(
+                    &id, &local_rec.kage, status, &local_rec.note, local_rec.quality.as_ref(),
+                    local_rec.figure_name.as_deref(), local_rec.provisional_codepoint_hex.as_deref(), hint,
+                ).await)
+            } else { None };
+            let msg = match result {
+                Ok(row) => {
+                    state.review_db_error.set(None);
+                    state.save_local_review(row);
+                    "端末のレビューDBに保存しました"
                 }
-                Err(_) => {
-                    state.save_local_review(local_rec);
-                    state.status_msg.set(format!(
-                        "`{id}` ({status}) をブラウザ(localStorage)へ保存しました — レビューJSONL出力も利用可能です"
-                    ));
+                Err(e) => {
+                    state.review_db_error.set(Some(e));
+                    "端末のレビューDBには保存できませんでした"
                 }
-            }
+            };
+            let sync = match remote {
+                Some(Ok(())) => "。サーバー保存済み",
+                Some(Err(_)) => "。サーバー保存失敗",
+                None => "",
+            };
+            state.status_msg.set(format!("{id} ({status}) を{msg}{sync}"));
+            state.saving_review.set(false);
+        });
+    };
+
+    let download_reviews = move |agent: bool| {
+        spawn_local(async move {
+            let rows = match crate::reviews::history().await {
+                Ok(rows) if rows.is_empty() => {
+                    state.status_msg.set("判定を保存してから書き出してください".into());
+                    return;
+                }
+                Ok(rows) => rows,
+                Err(e) => {
+                    state.review_db_error.set(Some(e));
+                    state.status_msg.set("レビューDBを読み出せませんでした".into());
+                    return;
+                }
+            };
+            let count = if agent {
+                let latest: std::collections::BTreeMap<_, _> =
+                    rows.into_iter().map(|row| (row.id.clone(), row)).collect();
+                let rows: Vec<_> = latest.into_values().collect();
+                trigger_file_download("kage-agent.md", "text/markdown;charset=utf-8", &crate::reviews::handoff(&rows));
+                rows.len()
+            } else {
+                let lines: Vec<_> = rows.iter().map(|r| serde_json::to_string(r).unwrap()).collect();
+                trigger_file_download("kage-history.jsonl", "application/x-ndjson;charset=utf-8", &lines.join("\n"));
+                rows.len()
+            };
+            state.status_msg.set(format!("レビュー {count} 件を書き出しました"));
         });
     };
 
@@ -447,10 +513,27 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
 
         <div class="card">
             <span class="card-title">"レビュー判定・書き出し"</span>
+            <label for="review-note">"理由・直してほしい箇所"</label>
+            <textarea id="review-note" rows="3" maxlength="4000"
+                placeholder="例　右下の点が1つ欠けている"
+                prop:value=move || state.review_note.get()
+                on:input=move |e| state.review_note.set(event_target_value(&e))
+            ></textarea>
             <div class="grid-3">
-                <button class="good" on:click=move |_| save_review_status("approved")>"承認保存"</button>
-                <button on:click=move |_| save_review_status("needs_review")>"要確認"</button>
-                <button class="danger" on:click=move |_| save_review_status("abstain")>"保留"</button>
+                <button class="good" disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("approved")>"承認保存"</button>
+                <button disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("needs_review")>"要確認"</button>
+                <button class="danger" disabled=move || state.saving_review.get() || state.busy.get() on:click=move |_| save_review_status("abstain")>"保留"</button>
+            </div>
+            <small style="color:var(--muted)">{move || {
+                if state.review_db_error.get().is_some() {
+                    "端末のDBを利用できません。ブラウザの保存設定を確認してください。".to_string()
+                } else {
+                    format!("端末のDBに保存済み {} 字。メモと定義を含むファイルを出力します。", state.local_reviews.with(|m| m.len()))
+                }
+            }}</small>
+            <div class="grid-2">
+                <button disabled=move || state.saving_review.get() on:click=move |_| download_reviews(true)>"Agent に渡す (.md)"</button>
+                <button disabled=move || state.saving_review.get() on:click=move |_| download_reviews(false)>"全履歴 JSONL"</button>
             </div>
             <div class="grid-3">
                 <button on:click=copy_kage>"KAGE コピー"</button>

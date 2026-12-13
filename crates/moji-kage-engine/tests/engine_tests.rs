@@ -470,3 +470,25 @@ fn stroke_raster_cache_supports_gothic_mode() {
 }
 
 
+
+#[cfg(feature = "raster")]
+#[test]
+fn speculative_cache_matches_fresh_build_for_neighbours_and_rollback() {
+    use moji_kage_engine::{StrokeRasterCache, StyleParams};
+    use moji_kage_format::doc::parse_kage_doc;
+
+    let store = sample_store();
+    let original = parse_kage_doc("1:0:0:20:40:170:40$1:0:0:20:90:170:90").unwrap();
+    let changed = parse_kage_doc("1:0:0:20:81:170:81$1:0:0:20:90:170:90").unwrap();
+    for params in [StyleParams::mincho(), StyleParams::gothic()] {
+        let cache = StrokeRasterCache::build(&original, &store, params, 64);
+        let trial = cache.updated(&changed, &store);
+        let rebuilt = StrokeRasterCache::build(&changed, &store, params, 64);
+        assert_eq!(trial.entry_mask(1), rebuilt.entry_mask(1));
+        assert_eq!(trial.composite(), rebuilt.composite());
+        assert_eq!(
+            cache.composite(),
+            StrokeRasterCache::build(&original, &store, params, 64).composite()
+        );
+    }
+}
