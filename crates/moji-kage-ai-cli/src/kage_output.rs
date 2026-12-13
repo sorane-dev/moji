@@ -490,6 +490,8 @@ mod tests {
             max_extra_blob: 2,
             cc_diff: 0,
             topology: Default::default(),
+            landmarks: Default::default(),
+            connectivity: Default::default(),
             stroke_count: 2,
             component_count: 1,
             tiny_stroke_count: 0,

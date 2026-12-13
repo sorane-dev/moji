@@ -1,6 +1,8 @@
 //! Bounded, single-glyph optimizer and comparison renderer for the review Worker.
 use moji_glyph_io::{ScriptHint, build_target_glyph, encode_ink_to_png_data_url};
-use moji_kage_ai::{OptimizeConfig, evaluate_kage, optimize_kage};
+use moji_kage_ai::{
+    OptimizeConfig, QualityReport, ReviewRanker, evaluate_kage, optimize_kage, reconstruct,
+};
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph};
 use moji_kage_format::{
     GlyphStore, MemoryGlyphStore,
@@ -15,6 +17,11 @@ use wasm_bindgen::prelude::*;
 struct Job {
     style: FontStyle,
     dependencies: BTreeMap<String, String>,
+    #[serde(default)]
+    library: BTreeMap<String, String>,
+    parts: Option<Vec<String>>,
+    #[serde(default)]
+    pairs: Vec<(QualityReport, QualityReport)>,
     original: String,
     candidate: Option<String>,
     config: Option<OptimizeConfig>,
@@ -44,6 +51,15 @@ fn run(job: Job, sheet: &[u8], slot: u32) -> Option<Value> {
     let mut store = MemoryGlyphStore::new();
     for (name, definition) in job.dependencies {
         store.insert(name, definition);
+    }
+    // Resolve the reviewed definition from its frozen dependencies first.
+    checked(&job.original, &store, 0, &mut 128)?;
+    let mut extra = BTreeMap::new();
+    for (name, definition) in job.library {
+        if store.get(&name).is_none() {
+            store.insert(name.clone(), definition.clone());
+            extra.insert(name, definition);
+        }
     }
     let parse = |raw: &str| {
         let glyph = checked(raw, &store, 0, &mut 128)?;
@@ -81,8 +97,33 @@ fn run(job: Job, sheet: &[u8], slot: u32) -> Option<Value> {
             false,
         ))
     };
+    let mut steps = Vec::new();
     let candidate = if let Some(raw) = job.candidate {
         raw
+    } else if let Some(parts) = job.parts {
+        let parts: Vec<_> = parts
+            .iter()
+            .take(256)
+            .filter_map(|s| checked(s, &store, 0, &mut 32))
+            .flat_map(|g| g.entries)
+            .collect();
+        let model = ReviewRanker::fit(&job.pairs);
+        let (result, _, ops) = reconstruct(
+            target.as_ref()?,
+            &before,
+            &store,
+            job.style,
+            &parts,
+            model.as_ref(),
+        );
+        let raw = result.to_kage_string();
+        if checked(&raw, &store, 0, &mut 128).is_some() {
+            steps = ops;
+            raw
+        } else {
+            // A newly nested component can exceed the review expansion budget.
+            job.original.clone()
+        }
     } else {
         let config = job.config?;
         if config.style != job.style
@@ -97,6 +138,19 @@ fn run(job: Job, sheet: &[u8], slot: u32) -> Option<Value> {
     };
     // Evaluate the serialized proposal, including KAGE coordinate rounding.
     let after = parse(&candidate)?;
+    // Include newly referenced nested parts so a subsequent review stays
+    // reproducible even after the catalog is replaced.
+    let mut added = BTreeMap::new();
+    let mut pending = after.entries.clone();
+    while let Some(entry) = pending.pop() {
+        if let KageEntry::Component(c) = entry {
+            let (name, definition) = store.get_resolved(&c.name)?;
+            pending.extend(parse_kage_doc(definition).ok()?.entries);
+            if let Some(raw) = extra.remove(name) {
+                added.insert(name.to_owned(), raw);
+            }
+        }
+    }
     let png = |ink: &[f32]| encode_ink_to_png_data_url(ink, 128, [26, 35, 32]);
     let render = |glyph: &KageGlyph| {
         let ink = rasterize_doc_glyph(glyph, &store, StyleParams::for_style(job.style), 128);
@@ -111,7 +165,7 @@ fn run(job: Job, sheet: &[u8], slot: u32) -> Option<Value> {
         return None;
     }
     Some(json!({
-        "kage": candidate, "changed": old != new,
+        "kage": candidate, "changed": old != new, "edits":steps, "added_dependencies":added,
         "before": old_quality, "after": new_quality,
         "images": { "before": png(&old), "after": png(&new),
           "reference": target.as_ref().map(|t| png(&t.features_128.ink)) }

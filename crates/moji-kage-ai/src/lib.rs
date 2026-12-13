@@ -6,8 +6,9 @@ pub mod index;
 #[cfg(feature = "burn-ml")]
 pub mod neural;
 pub mod optimizer;
-#[cfg(feature = "native")]
+mod landmarks;
 mod ranker;
+mod reconstruct;
 mod repair;
 pub mod skeleton_trace;
 #[cfg(feature = "native")]
@@ -26,8 +27,9 @@ pub use index::{
     GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit,
 };
 pub use optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
-#[cfg(feature = "native")]
+pub use landmarks::{Connectivity, LandmarkErrors};
 pub use ranker::ReviewRanker;
+pub use reconstruct::reconstruct;
 pub use skeleton_trace::{
     derive_skeleton_candidates, effective_script_hint, extract_strokes_from_features,
     extract_strokes_from_mask, fill_residual_holes, refine_connected_endpoints,

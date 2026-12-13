@@ -46,6 +46,10 @@ pub struct QualityReport {
     pub cc_diff: isize,
     #[serde(default)]
     pub topology: crate::Topology,
+    #[serde(default)]
+    pub landmarks: crate::LandmarkErrors,
+    #[serde(default)]
+    pub connectivity: crate::Connectivity,
     pub stroke_count: usize,
     pub component_count: usize,
     #[serde(default)]
@@ -235,6 +239,8 @@ pub fn evaluate_rendered_128_detailed(
         max_extra_blob,
         cc_diff,
         topology,
+        connectivity: crate::landmarks::connectivity(&t_bin_128, &r_bin_128),
+        landmarks: crate::landmarks::differences(&target.features_128.skeleton, rendered_128),
         stroke_count,
         component_count,
         tiny_stroke_count,

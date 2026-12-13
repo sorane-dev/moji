@@ -6,7 +6,7 @@ import { digest } from "./reviews.mjs";
 
 initSync({ module });
 
-async function evaluate(env, row, candidate, parameters) {
+async function evaluate(env, row, candidate, parameters, pairs) {
   const target = index.targets[row.id];
   let sheet = new Uint8Array(), slot = 0;
   if (row.catalog_version && (!Array.isArray(target) || row.catalog_version !== index.phase ||
@@ -22,7 +22,9 @@ async function evaluate(env, row, candidate, parameters) {
   }
   const result = JSON.parse(compare(JSON.stringify({
     original: row.kage, dependencies: row.dependencies, style: row.style, candidate,
-    config: candidate ? null : { ...parameters, style: row.style },
+    library: row.style === "Mincho" && Array.isArray(target) ? index.dependencies : {},
+    ...(parameters?.reconstruct ? { parts: index.parts, pairs }
+      : { config: candidate ? null : { ...parameters, style: row.style } }),
   }), sheet, slot % 32));
   if (!result) throw Error("definition");
   return { ...result, engine_revision: env.VERSION_METADATA.tag };
@@ -30,6 +32,6 @@ async function evaluate(env, row, candidate, parameters) {
 
 export default {
   fetch(request, env) {
-    return worker.fetch(request, env, (row, candidate, parameters) => evaluate(env, row, candidate, parameters));
+    return worker.fetch(request, env, (...args) => evaluate(env, ...args));
   },
 };

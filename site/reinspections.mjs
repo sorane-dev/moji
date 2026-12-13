@@ -36,9 +36,43 @@ export async function listRequests(db, team, filters, images = false) {
   return { rows, next_before: results.length > rows.length ? rows.at(-1).source_seq : null };
 }
 
+// Same team, same style and catalog, one latest human approval per other
+// glyph. Use the server comparison for answered requests. Re-render a small
+// number of direct Studio corrections, never trust client-supplied scores.
+export async function approvedPairs(db, team, row, evaluate) {
+  if (!row.catalog_version || row.style !== "Mincho") return [];
+  const { results } = await db.prepare(`SELECT r.glyph, r.snapshot,
+      p.comparison->'$.before' AS original, p.comparison->'$.after' AS approved
+    FROM reviews r JOIN members m ON m.id=r.member
+    LEFT JOIN reinspections p ON p.source_seq=r.responds_to
+    WHERE m.team=? AND m.active=1 AND r.style=? AND r.glyph<>? AND r.status='approved'
+      AND json_extract(r.snapshot,'$.catalog_version')=? AND ${current}
+      AND (r.responds_to IS NOT NULL OR json_extract(r.snapshot,'$.kage')<>json_extract(r.snapshot,'$.base_kage'))
+    ORDER BY r.seq DESC LIMIT 32`).bind(team, row.style, row.id, row.catalog_version).all();
+  const seen = new Set(), pairs = [];
+  let rendered = 0;
+  for (const r of results) {
+    if (seen.has(r.glyph)) continue;
+    seen.add(r.glyph);
+    if (r.approved) {
+      const a = JSON.parse(r.approved), b = JSON.parse(r.original);
+      if (a?.landmarks && b?.landmarks) pairs.push([a,b]);
+    } else if (rendered++ < 4) {
+      const snapshot = JSON.parse(r.snapshot);
+      try {
+        const result = await evaluate({ ...snapshot, id: r.glyph, style: row.style,
+          kage: snapshot.base_kage }, snapshot.kage);
+        if (result.changed && result.after?.landmarks && result.before?.landmarks)
+          pairs.push([result.after, result.before]);
+      } catch { /* Unavailable reference or invalid manual edit. */ }
+    }
+  }
+  return pairs;
+}
+
 // Compare both passes against the original human review. Raising aggregate
 // overlap cannot compensate for a lost mark or a newly closed counter.
-export async function selectTrial(row, evaluate) {
+export async function selectTrial(row, evaluate, pairs = []) {
   const first = { max_rounds: 1, global_align: true, optimize_components: true,
     optimize_strokes: true, optimize_ornaments: false, prune_redundant_strokes: false };
   const second = { ...first, max_rounds: 2, optimize_ornaments: true };
@@ -55,7 +89,23 @@ export async function selectTrial(row, evaluate) {
       passes = settings;
     }
   }
-  return { ...best, parameters: { passes }, trials: [one.after, two.after] };
+  // A separate pass may change stroke count. Compare to the already
+  // selected baseline, so it cannot trade away the first two passes' gains.
+  const trials = [one.after, two.after];
+  const total = q => Object.values(q.landmarks).reduce((a,b) => a+b, 0);
+  if (best.after.landmarks) {
+    const spec = { reconstruct: true };
+    const revised = await evaluate({ ...row, kage: best.kage }, null, spec, pairs);
+    const q = revised.after;
+    trials.push(q);
+    if (q.iou > best.after.iou && total(q) <= total(best.after) &&
+        Object.keys(best.after.connectivity ?? {}).every(k => q.connectivity[k] <= best.after.connectivity[k]) &&
+        Object.keys(before.topology).every(k => q.topology[k] <= best.after.topology[k])) {
+      best = { ...revised, before };
+      passes.push({ ...spec, edits: revised.edits });
+    }
+  }
+  return { edits: [], ...best, parameters: { passes, approved_pairs: pairs.length }, trials };
 }
 
 export async function propose(db, actor, args, evaluate, trial) {
@@ -77,7 +127,7 @@ export async function propose(db, actor, args, evaluate, trial) {
   const row = { ...JSON.parse(source.snapshot), id: source.id, style: source.style };
   let result;
   try {
-    result = trial && !parameters ? await selectTrial(row, evaluate) : await evaluate(row, kage, parameters);
+    result = trial && !parameters ? await selectTrial(row, evaluate, await approvedPairs(db, actor.team, row, evaluate)) : await evaluate(row, kage, parameters);
   } catch (err) {
     if (err.message === "catalog") return { error: "Catalog changed. Obtain a fresh review." };
     if (err.message === "reference") return { error: "Tuning requires a Mincho GJ reference. Submit an external candidate for visual inspection." };
@@ -105,6 +155,7 @@ export async function answer(db, actor, body, response) {
   const [_, result] = await db.batch([
     db.prepare(`INSERT INTO reviews(member,event_id,glyph,style,status,note,snapshot,responds_to)
       SELECT ?,?,r.glyph,r.style,?,?,json_set(r.snapshot,
+        '$.dependencies',json_patch(json_extract(r.snapshot,'$.dependencies'),COALESCE(p.comparison->'$.added_dependencies','{}')),
         '$.kage',json_extract(p.comparison,'$.kage'),'$.quality',p.comparison->'$.after'),r.seq
       ${joins} WHERE p.source_seq=? AND m.team=? AND reply.seq IS NULL AND ${current}
       AND EXISTS (SELECT 1 FROM members WHERE id=? AND active=1)`)
