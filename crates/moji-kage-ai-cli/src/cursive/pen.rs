@@ -1,4 +1,4 @@
-//! Infer pen-down runs from ordered strokes. Fit against 128 px only.
+//! Infer pen-down runs from ordered strokes. Use 128 px for the base fit.
 use super::*;
 use moji_kage_format::doc::{Point as P, StrokeKind};
 
@@ -254,18 +254,19 @@ pub(super) fn fill(
     Some(trial)
 }
 
-fn adjust(paths: &mut [BrushPath], reference: &[u8], widths_only: bool, steps: &[f32]) {
+pub(super) fn adjust(paths: &mut [BrushPath], reference: &[u8], widths_only: bool, steps: &[f32]) {
+    let size = reference.len().isqrt();
     let joins: Vec<_> = paths.iter().map(smooth_indices).collect();
     for &step in steps {
         for (i, indices) in joins.iter().enumerate() {
             // Alpha is the max of pen sweeps. Cache the rest for coordinate descent.
-            let mut rest = draw(&paths[..i], 128);
-            paint(&paths[i + 1..], 128, &mut rest).unwrap();
+            let mut rest = draw(&paths[..i], size);
+            paint(&paths[i + 1..], size, &mut rest).unwrap();
             let path = &mut paths[i];
             let mut ink = rest.clone();
             let mut loss = |p: &BrushPath| {
                 ink.copy_from_slice(&rest);
-                paint(std::slice::from_ref(p), 128, &mut ink).unwrap();
+                paint(std::slice::from_ref(p), size, &mut ink).unwrap();
                 penalty(p, indices) - score(&ink, reference)
             };
             let mut cost = loss(path);
@@ -439,7 +440,7 @@ fn relocate(paths: &mut [BrushPath], t: &TargetGlyph, reference: &[u8]) {
 
 // Exact de Casteljau subdivision supplies two additional independent handles
 // at a long span's midpoint, retaining its original tangent and radius.
-fn subdivide(path: &mut BrushPath, min_length: f32) {
+pub(super) fn subdivide(path: &mut BrushPath, min_length: f32) {
     let mut start = path.start;
     let mut r = path.radius;
     let mut curves = Vec::new();

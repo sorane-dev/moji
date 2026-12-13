@@ -111,6 +111,9 @@ enum Commands {
         /// GJ reference font. Verify each PUA mapping against its glyph name.
         #[arg(long, requires = "lock_standard")]
         acgjm: Option<PathBuf>,
+        /// Generate a separate GJ reinspection candidate without unsupported connecting strokes.
+        #[arg(long, requires_all = ["acgjm","refine"])]
+        trim_strays: bool,
         #[arg(long)]
         out_dir: PathBuf,
     },
@@ -402,11 +405,20 @@ async fn run() -> Result<(), String> {
             input,
             ipamj,
             acgjm,
+            trim_strays,
             out_dir,
         } => {
             let gj = acgjm.is_some();
             let font = acgjm.or(ipamj).ok_or("missing reference font")?;
-            cursive::run(&input, &font, &out_dir, refine, lock_standard, gj)?;
+            cursive::run(
+                &input,
+                &font,
+                &out_dir,
+                refine,
+                lock_standard,
+                gj,
+                trim_strays,
+            )?;
         }
         Commands::AuditGj {
             originals,

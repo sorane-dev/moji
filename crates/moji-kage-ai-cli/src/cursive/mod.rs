@@ -2,6 +2,7 @@
 mod join;
 mod pen;
 mod select;
+mod trim;
 use moji_glyph_io::{ScriptHint, TargetGlyph, build_target_glyph, encode_ink_to_png_data_url};
 use moji_kage_ai::{OptimizeConfig, QualityReport, evaluate_rendered_128, optimize_kage};
 use moji_kage_engine::{
@@ -98,6 +99,7 @@ fn evaluate(
     refine: bool,
     lock_standard: bool,
     gj: bool,
+    trim_strays: bool,
 ) -> Result<Value, String> {
     let id = &row.kage;
     let cp = crate::parse_codepoint(&row.cp)?;
@@ -274,6 +276,18 @@ fn evaluate(
             }
         }
     }
+    let trimmed = if trim_strays {
+        let base = trace.as_ref().or(fine.as_ref()).unwrap_or(&paths);
+        trim::run(base, &rasterize_kage_path(&path, trim::SIZE as u32)).map(|mut proposal| {
+            select::repair(&t, &refs[0], &mut proposal);
+            proposal
+        })
+    } else {
+        None
+    };
+    if let Some(candidate) = &trimmed {
+        record("trim", &masks(candidate));
+    }
     if lock_standard {
         images["base_kage"] = json!(fallback.to_kage_string());
     }
@@ -289,6 +303,9 @@ fn evaluate(
         "initial_brush":refine.then(|| json!({"version":1,"paths":initial_brush})),
         "brush": {"version": 1, "paths": paths}
     });
+    if let Some(paths) = trimmed {
+        result["trim_brush"] = json!({"version":1,"paths":paths});
+    }
     if let Some(decision) = selection {
         result["standard"] = json!({"raw":row.raw,"deps":row.deps});
         if decision.mode == "fine" {
@@ -313,6 +330,7 @@ pub(super) fn run(
     refine: bool,
     lock_standard: bool,
     gj: bool,
+    trim_strays: bool,
 ) -> Result<(), String> {
     let font =
         RefFont::load(font_path, if gj { "acgjm" } else { "IPAmj" }).map_err(|e| e.to_string())?;
@@ -345,8 +363,16 @@ pub(super) fn run(
     let all = rows
         .par_iter()
         .map(|row| {
-            evaluate(&font, row, &previews, refine, lock_standard, gj)
-                .map_err(|e| format!("{}: {e}", row.cp))
+            evaluate(
+                &font,
+                row,
+                &previews,
+                refine,
+                lock_standard,
+                gj,
+                trim_strays,
+            )
+            .map_err(|e| format!("{}: {e}", row.cp))
         })
         .collect::<Result<Vec<_>, _>>()?;
     fs::write(
