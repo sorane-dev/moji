@@ -57,3 +57,32 @@ a {
   color: #205745;
   text-underline-offset: 0.2em;
 }
+
+.glossary h1 {
+  margin-block: 1.25rem;
+  font-family: inherit;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 700;
+}
+
+.glossary section {
+  margin-block-start: 2rem;
+  line-height: 1.8;
+}
+
+.glossary h2 {
+  font-size: 1.25rem;
+}
+
+.glossary .mincho,
+.glossary .gothic {
+  font-size: 1.5em;
+}
+
+.glossary .mincho {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
+}
+
+.glossary .gothic {
+  font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+}
