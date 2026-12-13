@@ -196,6 +196,61 @@ flowchart TD
 - **`export-kage --ttf`（Phase 6B 全件出力）**: 全 2,709 件の `HighConfidence` すべてを対象に `exported_count=2,521` 字・依存部品 `dependency_count=221` 件（`unresolved_dependencies=[]`）を出力し、並列 TTF コンパイルで **`gj-kage-mincho-all.ttf`**（`compiled_glyphs=2,521`, `skipped_glyphs=0`, `6,502,716 bytes` / `6.20 MB`, `verified_by_ttf_parser=true`, `mean_mincho_v2_iou=0.8680`）を生成しました。
 - **静的ブラウザパック & 視覚レポート（Phase 6B）**: [`crates/moji-kage-editor/public/gj-showcase.json`](../crates/moji-kage-editor/public/gj-showcase.json)（層別 100 字種 + 依存部品 21 件・`678,829 bytes` / gzip `292,398 bytes`）、[`crates/moji-kage-editor/public/gj-catalog.json`](../crates/moji-kage-editor/public/gj-catalog.json)（全 2,709 字種 + 依存部品 230 件・`3,713,463 bytes` / gzip `902,038 bytes`）、および全 2,710 件収載・200件/ページ対応の [`crates/moji-kage-editor/public/report.html`](../crates/moji-kage-editor/public/report.html)（`376,988 bytes` / gzip `72,759 bytes`）を生成しています。
 
+## 構造を考慮した導出と既存定義の再評価
+
+現行の判定では、基準字形と保存後の KAGE を 128 × 128 で描画します。二値化の閾値を 0.30、0.40、0.50 と変えても同じ位置に残る差を `quality.topology` に記録します。
+
+| フィールド | 確認する箇所 |
+| --- | --- |
+| `missing_marks` | 基準の独立した黒い領域（12 px 以上）に候補のインクが全く重ならない |
+| `opened_counters` | 基準にある囲みが開く、または隣の囲みとつながる |
+| `new_counters` | 基準にない囲みができる、または一つの囲みが分割される |
+
+黒は 8 近傍、白は 4 近傍で判定します。外周に接しない 4 px 以上の白領域を最大重複面積で対応づけ、対応のない 32 px 以上の領域を数えます。指摘が一つでもある候補は `HighConfidence` から外れます。画の一部の欠損、曲線の形、筆順の正しさは別途目視で確認してください。旧データに記録された判定は読み込むだけでは更新されません。
+
+導出時は同じ Unicode 基底の異体字も候補に残し、構造に差があれば部品の再探索を行います。独立画の追加、端点の伸縮、余分な画の除去を試す際は、周辺の画の太さも再計算します。共有部品の定義は変更しません。
+
+### カタログの更新候補を作る
+
+```bash
+ai=./target/release/moji-kage-ai
+src=~/.cache/moji-originals
+work=~/.cache/moji-work
+catalog=crates/moji-kage-editor/public/gj-catalog.json
+font="$src/gj-reference-font/acgjm-20260818.zip"
+dump="$src/glyphwiki/dump.tar.gz"
+
+# 既存カタログに含まれる部品だけで修正する
+"$ai" refine-catalog --catalog "$catalog" --acgjm "$font" --out "$work/refined.json"
+
+# 同じ元データから修正し、さらに derive の出力と字ごとに比較する
+"$ai" refine-catalog --catalog "$catalog" --acgjm "$font" \
+  --drafts "$work/gj-drafts-all-2709.jsonl" --dump "$dump" --out "$work/combined.json"
+```
+
+対象は `ai_draft`、`high_confidence`、`needs_review`、`abstain` の項目です。修正は IoU が下がらず、構造の指摘が種類ごとに増えず、総合スコアが上がった場合に採用します。再導出案には Chamfer 距離と判定の維持も求め、部品参照が全て失われる置換は構造の指摘が減る場合に限ります。採用した定義が参照する部品は出力に同梱します。
+
+### GJ 2,709 字の比較（2026-12-13）
+
+同じ `acgjm-20260818.zip` の字形を EmBox に配置し、保存後の定義を現行明朝で再描画しました。表の「構造」は指摘のある字数です。新旧いずれにも同じ判定を適用したため、Phase 6B 当時の保存値とは異なります。
+
+| 比較対象 | 平均 IoU（128 px） | 平均 IoU（256 px） | 平均 Chamfer（128 px） | 構造 | 高信頼候補 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 収録済み定義 | 0.8645 | 0.8580 | 0.1534 | 1,106 | 1,381 |
+| 収録済み定義を修正 | 0.8670 | 0.8609 | 0.1489 | 662 | 1,770 |
+| 修正案と再導出案から選択 | 0.8726 | 0.8665 | 0.1394 | 516 | 1,996 |
+| 索引から導出（`52fa1de`） | 0.8650 | 0.8630 | 0.1510 | 1,088 | 1,483 |
+| 索引から導出（変更後） | 0.8643 | 0.8627 | 0.1506 | 294 | 2,149 |
+
+索引からの導出では、GlyphWiki の 55,000 件から対象 GJ と同名の項目を除いた 54,990 件を使いました。両版とも `HybridKageDeriver::derive(target, 3)` を実行し、学習済みモデルとレビュー学習は使っていません。構造の指摘が 814 字で解消し、20 字で新たに発生しました。IoU が下がった字も 995 字あります。
+
+収録済み定義からの更新では修正案 633 字、再導出案 745 字を採用し、1,331 字は変更しませんでした。選定時の 128 px（閾値 0.40）では IoU の低下がなく、検算用の 256 px（閾値 0.50）では 111 字で低下し、うち 17 字は低下幅が 0.01 を超えました。部品を参照する字は 978 字から 893 字に減りました。自動判定だけでは字形の正しさや部品の再利用性を保証できません。
+
+### 評価用データの分離とレビューの利用
+
+- `bench` と `eval` は元の dump から漢字、仮名、変形仮名の元字を固定順に抽出し、同じ関連字・基底字の系列と同一の KAGE 文字列を検索索引から除きます。学習時にも同じ dump で `train --holdout-per-script 6`（`bench`）、または `10`（`eval --samples 30`）を指定します。既存の学習済みモデルには遡及しません。
+- エディターで承認した選択を使う場合は、GJ 一括導出の `derive` に `--rank-reviews gj-local-reviews.jsonl --rank-drafts 元の候補.jsonl` を追加します。承認した定義と異なる候補を同じフォントで再評価して順位を学習します。首位と判定・構造の指摘数が一致し、順位スコアの差が 0.015 以内の候補だけを並べ替えます。効果の測定にはレビューに使っていない字を使います。
+
 ## Pure Rust Web 版 KAGE エディター (`moji-kage-editor`)
 
 [Leptos](https://leptos.dev/) (`0.8.23` / CSR) で構築し、`trunk build --release --public-url ./ --dist ../../site/public/kage-editor` で Pure Rust WASM バンドルを生成します。

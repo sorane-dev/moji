@@ -4,8 +4,7 @@ use moji_kage_format::doc::{KageEntry, KageGlyph, expand_doc_glyph};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 use crate::analyze::{DensityConfig, analyze_strokes_with_density};
-use crate::gothic::{GothicRenderOptions, render_gothic_strokes_for_source_entry};
-use crate::mincho::{RenderOptions, render_strokes_for_source_entry};
+use std::sync::{Arc, OnceLock};
 use crate::style::{FontStyle, StyleParams};
 use crate::styled::{RenderedGlyph, RenderedStroke, render_doc_glyph};
 
@@ -196,12 +195,14 @@ fn compute_density_from_expanded(
     (entry_density, global_thin)
 }
 
-/// Incremental per-entry raster cache: mutating entry `idx` only re-rasterizes that entry's strokes.
+/// Retain masks only while their full-glyph outlines are identical.
 #[derive(Debug, Clone)]
 pub struct StrokeRasterCache {
     size: u32,
     params: StyleParams,
-    entry_masks: Vec<Vec<f32>>,
+    entry_masks: Vec<Arc<Vec<f32>>>,
+    outlines: Vec<Vec<RenderedStroke>>,
+    backgrounds: Vec<OnceLock<Vec<f32>>>,
     entry_density: Vec<(f64, f64, f64)>,
     global_thin: f64,
 }
@@ -213,6 +214,16 @@ impl StrokeRasterCache {
         params: StyleParams,
         size: u32,
     ) -> Self {
+        Self::render(glyph, store, params, size, None)
+    }
+
+    fn render<S: GlyphStore + ?Sized>(
+        glyph: &KageGlyph,
+        store: &S,
+        params: StyleParams,
+        size: u32,
+        previous: Option<&Self>,
+    ) -> Self {
         let rendered = render_doc_glyph(glyph, store, params);
         let len = glyph.entries.len();
         let mut grouped: Vec<Vec<RenderedStroke>> = vec![Vec::new(); len];
@@ -222,17 +233,33 @@ impl StrokeRasterCache {
             }
         }
         let entry_masks = grouped
-            .into_iter()
-            .map(|strokes| rasterize_rendered_strokes(&strokes, size))
+            .iter()
+            .enumerate()
+            .map(|(idx, strokes)| {
+                if let Some(old) = previous
+                    && old.outlines.get(idx) == Some(strokes)
+                {
+                    return old.entry_masks[idx].clone();
+                }
+                Arc::new(rasterize_rendered_strokes(strokes, size))
+            })
             .collect();
         let (entry_density, global_thin) = compute_density_state(glyph, store, params);
         Self {
             size,
             params,
             entry_masks,
+            outlines: grouped,
+            backgrounds: vec![OnceLock::new(); len],
             entry_density,
             global_thin,
         }
+    }
+
+    /// A speculative edit can change neighbouring density and corner treatment.
+    /// Commit the returned cache together with its glyph, or discard both.
+    pub fn updated<S: GlyphStore + ?Sized>(&self, glyph: &KageGlyph, store: &S) -> Self {
+        Self::render(glyph, store, self.params, self.size, Some(self))
     }
 
     pub fn update_entry<S: GlyphStore + ?Sized>(
@@ -241,65 +268,28 @@ impl StrokeRasterCache {
         glyph: &KageGlyph,
         store: &S,
     ) {
-        if entry_idx >= self.entry_masks.len() {
-            return;
-        }
-        if matches!(self.params.style, FontStyle::Mincho | FontStyle::Gothic) {
-            let expanded = expand_doc_glyph(glyph, store, 16);
-            let (entry_density, global_thin) = compute_density_from_expanded(
-                &expanded.strokes,
-                &expanded.source_entry_indices,
-                self.entry_masks.len(),
-                &self.params,
-            );
-            self.entry_density = entry_density;
-            self.global_thin = global_thin;
-            let path = match self.params.style {
-                FontStyle::Mincho => render_strokes_for_source_entry(
-                    &expanded.strokes,
-                    &expanded.source_entry_indices,
-                    entry_idx,
-                    &RenderOptions {
-                        params: self.params.mincho,
-                        max_depth: 16,
-                        remove_overlaps: false,
-                    },
-                ),
-                FontStyle::Gothic => render_gothic_strokes_for_source_entry(
-                    &expanded.strokes,
-                    &expanded.source_entry_indices,
-                    entry_idx,
-                    &GothicRenderOptions {
-                        params: self.params.gothic,
-                        max_depth: 16,
-                        remove_overlaps: false,
-                    },
-                ),
-                FontStyle::Wireframe => unreachable!(),
-            };
-            self.entry_masks[entry_idx] = rasterize_path_f32(&path, self.size);
-        } else {
-            let single = KageGlyph {
-                entries: vec![glyph.entries[entry_idx].clone()],
-            };
-            let rendered = render_doc_glyph(&single, store, self.params);
-            self.entry_masks[entry_idx] = rasterize_rendered_strokes(&rendered.strokes, self.size);
+        if entry_idx < self.entry_masks.len() {
+            *self = self.updated(glyph, store);
         }
     }
 
     pub fn clear_entry(&mut self, entry_idx: usize) {
         if let Some(mask) = self.entry_masks.get_mut(entry_idx) {
-            mask.fill(0.0);
+            Arc::make_mut(mask).fill(0.0);
+            self.outlines[entry_idx].clear();
+            self.backgrounds.fill(OnceLock::new());
         }
     }
 
     pub fn entry_mask(&self, entry_idx: usize) -> Option<&[f32]> {
-        self.entry_masks.get(entry_idx).map(Vec::as_slice)
+        self.entry_masks.get(entry_idx).map(|mask| mask.as_slice())
     }
 
     pub fn restore_entry_mask(&mut self, entry_idx: usize, mask: Vec<f32>) {
         if let Some(slot) = self.entry_masks.get_mut(entry_idx) {
-            *slot = mask;
+            *slot = Arc::new(mask);
+            self.outlines[entry_idx].clear();
+            self.backgrounds.fill(OnceLock::new());
         }
     }
 
@@ -356,31 +346,32 @@ impl StrokeRasterCache {
         scaled
     }
 
-    pub fn composite(&self) -> Vec<f32> {
-        let n = (self.size * self.size) as usize;
-        let mut out = vec![0.0f32; n];
-        for mask in &self.entry_masks {
-            for (dst, &src) in out.iter_mut().zip(mask.iter()) {
-                if src > *dst {
-                    *dst = src;
+    fn composite_except(&self, excluded: usize) -> Vec<f32> {
+        let mut out = vec![0.0f32; (self.size * self.size) as usize];
+        for (idx, mask) in self.entry_masks.iter().enumerate() {
+            if idx != excluded {
+                for (dst, &src) in out.iter_mut().zip(mask.iter()) {
+                    if src > *dst {
+                        *dst = src;
+                    }
                 }
             }
         }
         out
     }
 
+    pub fn composite(&self) -> Vec<f32> {
+        self.composite_except(usize::MAX)
+    }
+
     pub fn composite_with_candidate(&self, entry_idx: usize, candidate_mask: &[f32]) -> Vec<f32> {
-        let n = (self.size * self.size) as usize;
-        let mut out = candidate_mask.to_vec();
-        out.resize(n, 0.0);
-        for (i, mask) in self.entry_masks.iter().enumerate() {
-            if i == entry_idx {
-                continue;
-            }
-            for (dst, &src) in out.iter_mut().zip(mask.iter()) {
-                if src > *dst {
-                    *dst = src;
-                }
+        let mut out = match self.backgrounds.get(entry_idx) {
+            Some(slot) => slot.get_or_init(|| self.composite_except(entry_idx)).clone(),
+            None => self.composite(),
+        };
+        for (dst, &src) in out.iter_mut().zip(candidate_mask) {
+            if src > *dst {
+                *dst = src;
             }
         }
         out

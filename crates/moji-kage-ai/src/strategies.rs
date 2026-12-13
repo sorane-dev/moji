@@ -7,8 +7,8 @@ use moji_glyph_io::{
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::{
-    ComponentRef, KAGE_CANVAS_SIZE, KageEntry, KageGlyph, Point, ResolvedStroke, parse_kage_lossy,
-    resolve_glyph,
+    ComponentRef, KAGE_CANVAS_SIZE, KageEntry, KageGlyph, ResolvedStroke, parse_kage_lossy,
+    expand_single_component, resolve_glyph,
 };
 use serde::{Deserialize, Serialize};
 
@@ -91,22 +91,39 @@ pub fn derive_whole_glyph_edit(
         })
         .collect();
     reranked.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-    let mut seen_bases: HashSet<String> = HashSet::new();
-    let mut reranked_dedup = Vec::with_capacity(8);
+    // Preserve the original diversity budget while also trying a close variant of
+    // the best Unicode match. The discriminating stroke may be tiny at 64 px.
+    let mut seen_bases = HashSet::new();
+    let mut distinct: Vec<(usize, f32, KageGlyph)> = Vec::new();
+    let mut variant = None;
+    let best_energy = reranked.first().map(|item| item.1).unwrap_or_default();
+    let mut best_base = None;
     for item in reranked {
         let name = &index.entries[item.0].name;
         if name.starts_with('u') && !name.starts_with("u2ff") {
-            let base = name.split('-').next().unwrap_or(name).to_string();
+            let base = name.split('-').next().unwrap_or(name);
+            if distinct.is_empty() {
+                best_base = Some(base);
+            }
             if !seen_bases.insert(base) {
+                if variant.is_none()
+                    && best_base == Some(base)
+                    && item.1 <= best_energy + 0.04
+                    && distinct.first().is_some_and(|first| first.2 != item.2)
+                {
+                    variant = Some(item);
+                }
                 continue;
             }
         }
-        reranked_dedup.push(item);
-        if reranked_dedup.len() >= 8 {
-            break;
+        if distinct.len() < 8 {
+            distinct.push(item);
         }
     }
-    let reranked = reranked_dedup;
+    if let Some(item) = variant {
+        distinct.insert(1, item);
+    }
+    let reranked = distinct;
 
     let opt_cfg_clean = OptimizeConfig {
         style,
@@ -143,6 +160,7 @@ pub fn derive_whole_glyph_edit(
         // Option A: Keep component structure cleanly and optimize bounding box / strokes
         let (opt_clean, rep_clean) = optimize_kage(target, &unwrapped, store, &opt_cfg_clean);
         let opt_clean_iou = rep_clean.iou;
+        let structural_mismatch = rep_clean.topology.errors() > 0;
         best_clean_iou = best_clean_iou.max(opt_clean_iou);
         if rep_clean.status == crate::eval::TriageStatus::HighConfidence {
             best_hc_iou = best_hc_iou.max(rep_clean.iou);
@@ -170,7 +188,7 @@ pub fn derive_whole_glyph_edit(
         // Option A2: Component-preserving recursive surgery (+compswap / +partsurg)
         if opt_clean.component_count() >= 1 && (hit_rank < 3 || (hit_rank < 5 && best_hc_iou < 0.85))
         {
-            let allow_compswap = hit_rank < 2 && opt_clean_iou < 0.85;
+            let allow_compswap = hit_rank < 2 && (opt_clean_iou < 0.85 || structural_mismatch);
             let tree_cands = apply_component_preserving_surgery(
                 target,
                 &opt_clean,
@@ -259,32 +277,6 @@ pub fn derive_whole_glyph_edit(
     out
 }
 
-fn compose_entry_into_box(entry: &KageEntry, parent: [f32; 4]) -> KageEntry {
-    let sx = (parent[2] - parent[0]) / KAGE_CANVAS_SIZE;
-    let sy = (parent[3] - parent[1]) / KAGE_CANVAS_SIZE;
-    let map_pt = |p: Point| Point::new(parent[0] + p.x * sx, parent[1] + p.y * sy);
-    match entry {
-        KageEntry::Stroke(s) => {
-            let mut cloned = s.clone();
-            for p in &mut cloned.points {
-                *p = map_pt(*p);
-            }
-            KageEntry::Stroke(cloned)
-        }
-        KageEntry::Component(c) => {
-            let p1 = map_pt(Point::new(c.x1, c.y1));
-            let p2 = map_pt(Point::new(c.x2, c.y2));
-            let mut cloned = c.clone();
-            cloned.x1 = p1.x;
-            cloned.y1 = p1.y;
-            cloned.x2 = p2.x;
-            cloned.y2 = p2.y;
-            KageEntry::Component(cloned)
-        }
-        KageEntry::Transform(t) => KageEntry::Transform(t.clone()),
-    }
-}
-
 pub fn unwrap_component_aliases(glyph: &KageGlyph, store: &dyn ComponentStore) -> KageGlyph {
     let mut cur = glyph.clone();
     let mut visited = HashSet::new();
@@ -298,21 +290,13 @@ pub fn unwrap_component_aliases(glyph: &KageGlyph, store: &dyn ComponentStore) -
         if !visited.insert(comp.name.clone()) {
             break;
         }
-        let Some(raw) = store.get(&comp.name) else {
+        let Some(entries) = expand_single_component(comp, store) else {
             break;
         };
-        let (child, _) = parse_kage_lossy(raw);
-        if child.entries.is_empty() {
+        if entries.is_empty() {
             break;
         }
-        let parent = [comp.x1, comp.y1, comp.x2, comp.y2];
-        cur = KageGlyph {
-            entries: child
-                .entries
-                .iter()
-                .map(|e| compose_entry_into_box(e, parent))
-                .collect(),
-        };
+        cur = KageGlyph { entries };
     }
     cur
 }
@@ -432,15 +416,8 @@ fn decompose_matching_components(
                 if total_px > 0 && outside_ratio <= 0.18 && local_iou >= 0.72 {
                     kept.push((KageEntry::Component(c.clone()), outside_ratio, local_iou));
                 } else if depth < 2 {
-                    if let Some(raw_child) = store.get(&c.name) {
-                        let (child, _) = parse_kage_lossy(raw_child);
-                        if child.entries.len() >= 2 && child.component_count() >= 1 {
-                            let pbox = [c.x1, c.y1, c.x2, c.y2];
-                            let mapped: Vec<KageEntry> = child
-                                .entries
-                                .iter()
-                                .map(|ce| compose_entry_into_box(ce, pbox))
-                                .collect();
+                    if let Some(mapped) = expand_single_component(c, store) {
+                        if mapped.len() >= 2 && mapped.iter().any(|e| matches!(e, KageEntry::Component(_))) {
                             let (sub_kept, sub_mis) = decompose_matching_components(
                                 target,
                                 &mapped,

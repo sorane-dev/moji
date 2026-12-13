@@ -8,7 +8,7 @@ use moji_kage_engine::{
 };
 use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
-use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, OptimizeConfig};
+use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
@@ -138,7 +138,18 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     // Pure Rust in-WASM fallback when running standalone without backend
                     if let Some(target) = target_opt {
                         let store = state.component_store.get_untracked();
-                        let cands = derive_skeleton_candidates(&target, &store, style);
+                        let mut cands = derive_skeleton_candidates(&target, &store, style);
+                        if let Some((source, raw, quality)) = cands.first_mut()
+                            && quality.topology.errors() > 0
+                        {
+                            let glyph = parse_kage_lossy(raw).0;
+                            let (fixed, report) = polish_final_mincho_v2(&target, &glyph, &store, style);
+                            if report.composite_score > quality.composite_score {
+                                *raw = fixed.to_kage_string();
+                                *quality = report;
+                                source.push_str("+polish");
+                            }
+                        }
                         if let Some((_, top_kage, top_rep)) = cands.first().cloned() {
                             state.set_kage_with_history(top_kage);
                             let views: Vec<CandidateView> = cands
@@ -178,6 +189,11 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             ..Default::default()
         };
         let (opt, rep) = optimize_kage(&target, &glyph, &store, &cfg);
+        let (opt, rep) = if rep.topology.errors() > 0 {
+            polish_final_mincho_v2(&target, &opt, &store, cfg.style)
+        } else {
+            (opt, rep)
+        };
         state.set_kage_with_history(opt.to_kage_string());
         state.status_msg.set(format!(
             "WASMスナップ最適化完了: IoU {:.3}, Chamfer {:.2}",
