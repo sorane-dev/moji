@@ -1,3 +1,4 @@
+mod cursive;
 mod holdout;
 mod kage_output;
 mod reviews;
@@ -95,6 +96,15 @@ enum TrainModelArg {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Experimental cursive fitting using expanded KAGE and IPAmj outlines.
+    FitCursive {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        ipamj: PathBuf,
+        #[arg(long)]
+        out_dir: PathBuf,
+    },
     /// Audit official GJ characters against GlyphWiki dump to list missing KAGE definitions
     AuditGj {
         #[arg(long)]
@@ -377,6 +387,11 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::FitCursive {
+            input,
+            ipamj,
+            out_dir,
+        } => cursive::run(&input, &ipamj, &out_dir)?,
         Commands::AuditGj {
             originals,
             gj_codes,

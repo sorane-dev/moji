@@ -4792,6 +4792,7 @@ dependencies = [
  "moji-glyph-io",
  "moji-kage-ai",
  "moji-kage-engine",
+ "moji-kage-eval",
  "moji-kage-font",
  "moji-kage-format",
  "rayon",

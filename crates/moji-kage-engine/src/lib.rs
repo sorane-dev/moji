@@ -5,6 +5,7 @@
 
 pub mod analyze;
 pub mod boolean;
+pub mod brush;
 pub(crate) mod geometry;
 pub mod gothic;
 pub mod mincho;
