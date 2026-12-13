@@ -2,6 +2,7 @@
 """Exercise the role boundaries through Wrangler's local Access context."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json
 import os
@@ -11,13 +12,15 @@ import socket
 import subprocess
 from tempfile import TemporaryDirectory
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 PREVIEW = Path(__file__).resolve().parents[1] / "preview"
 AUDIENCE = "moji-editorial-test"
+ACCOUNT = "a" * 32
+OTHER_ACCOUNT = "b" * 32
 AUTHOR = "11111111-1111-4111-8111-111111111111"
 REVIEWER = "22222222-2222-4222-8222-222222222222"
 PUBLISHER = "33333333-3333-4333-8333-333333333333"
@@ -53,11 +56,11 @@ def free_port():
 
 
 @contextmanager
-def serve(config_file, config, persistence, identity=None, audience=AUDIENCE, service=False):
+def serve(config_file, config, persistence, identity=None, audience=AUDIENCE, service=False, account=ACCOUNT):
     settings = dict(config)
     if identity is not None:
         settings["access"] = {"dev": {"aud": audience, "identity": {
-            "user_uuid": identity, "service_token_status": service,
+            "user_uuid": identity, "account_id": account, "service_token_status": service,
         }}}
     config_file.write_text(json.dumps(settings))
     port = free_port()
@@ -73,12 +76,9 @@ def serve(config_file, config, persistence, identity=None, audience=AUDIENCE, se
                 if child.poll() is not None:
                     raise RuntimeError(logfile.read_text())
                 try:
-                    with OPENER.open(origin + "/search/style.css", timeout=1):
+                    with socket.create_connection(("127.0.0.1", port), timeout=1):
                         break
-                except HTTPError as error:
-                    error.close()
-                    break
-                except (URLError, OSError):
+                except OSError:
                     time.sleep(0.1)
             else:
                 raise RuntimeError(logfile.read_text())
@@ -96,10 +96,56 @@ def revision(form_html):
     return re.search(r'name="revision" value="([0-9]+)"', form_html).group(1)
 
 
+def user_id(account_html):
+    return int(re.search(r'利用者 ID <code>([0-9]+)</code>', account_html).group(1))
+
+
+def check_migration(d1, seed):
+    # Apply the first four migrations to a separate D1, as for a live upgrade.
+    with TemporaryDirectory(prefix="moji-editorial-v4-") as directory:
+        old_migrations = Path(directory)
+        migrations = PREVIEW.parent / "db/migrations"
+        for original in sorted(migrations.glob("*.sql"))[:4]:
+            (old_migrations / original.name).write_bytes(original.read_bytes())
+        d1("migrations", "apply", "DB", migration_dir=old_migrations)
+        d1("execute", "DB", "--file", str(seed), migration_dir=old_migrations)
+        d1("execute", "DB", "--command", f"""
+            UPDATE proposals SET proposer_key = 'access:{AUTHOR}';
+            UPDATE reviews SET reviewer_key = 'access:{REVIEWER}';
+            INSERT INTO editorial_roles VALUES
+                ('access:{REVIEWER}', 'reviewer'), ('access:{PUBLISHER}', 'publisher');
+            INSERT INTO editorial_releases
+            SELECT 'preview-before', id, 'access:{PUBLISHER}', '2026-12-12 00:00:00' FROM reviews;
+        """, migration_dir=old_migrations)
+    d1("migrations", "apply", "DB")
+    trace = d1("execute", "DB", "--json", "--command", """
+        SELECT author.subject AS author, reviewer.subject AS reviewer, publisher.subject AS publisher,
+               reviews.verdict, published_at, publication_claims.status AS claim_status
+        FROM editorial_releases AS release
+        JOIN reviews ON reviews.id = release.review_id
+        JOIN proposal_revisions AS rev ON rev.id = reviews.revision_id
+        JOIN proposals ON proposals.id = rev.proposal_id
+        JOIN publication_claims ON publication_claims.review_id = reviews.id
+        JOIN editorial_identities AS author ON author.user_id = proposals.proposer_id
+        JOIN editorial_identities AS reviewer ON reviewer.user_id = reviews.reviewer_id
+        JOIN editorial_identities AS publisher ON publisher.user_id = release.publisher_id
+        JOIN editorial_roles AS review_role ON review_role.user_id = reviewer.user_id AND review_role.role = 'reviewer'
+        JOIN editorial_roles AS publish_role ON publish_role.user_id = publisher.user_id AND publish_role.role = 'publisher'
+        WHERE author.issuer = 'urn:moji:legacy-actor';
+    """)
+    assert json.loads(trace)[0]["results"] == [{
+        "author": f"access:{AUTHOR}", "reviewer": f"access:{REVIEWER}", "publisher": f"access:{PUBLISHER}",
+        "verdict": "approved", "published_at": "2026-12-12 00:00:00", "claim_status": "included",
+    }]
+    assert json.loads(d1("execute", "DB", "--json", "--command", "PRAGMA foreign_key_check"))[0]["results"] == []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("seed", type=Path, help="the local preview-before SQL export")
-    seed = parser.parse_args().seed.resolve(strict=True)
+    parser.add_argument("--legacy-seed", type=Path, help="optional preview-before export from schema v4")
+    args = parser.parse_args()
+    seed = args.seed.resolve(strict=True)
     subprocess.run(
         ["worker-build", "--release", ".", "--", "--features", "editorial-preview"],
         cwd=PREVIEW, env=ENV, check=True,
@@ -115,31 +161,59 @@ def main():
         config["vars"] = {"EDITORIAL_ACCESS_AUDIENCE": AUDIENCE}
         file.write_text(json.dumps(config))
 
-        def d1(*args):
+        def d1(*args, migration_dir=None, state=persistence):
+            settings = json.loads(json.dumps(config))
+            if migration_dir is not None:
+                settings["d1_databases"][0]["migrations_dir"] = str(migration_dir)
+            file.write_text(json.dumps(settings))
             return subprocess.check_output(
-                ["wrangler", "d1", *args, "--local", "-c", str(file), "--persist-to", str(persistence)],
+                ["wrangler", "d1", *args, "--local", "-c", str(file), "--persist-to", str(state)],
                 cwd=PREVIEW, env=ENV, stdin=subprocess.DEVNULL, text=True,
             )
 
+        if args.legacy_seed:
+            legacy = workdir / "v4"
+            check_migration(lambda *args, **kwargs: d1(*args, **kwargs, state=legacy), args.legacy_seed.resolve())
+            with serve(file, config, legacy, REVIEWER) as origin:
+                account, _ = http(origin, "/editorial/account", 200)
+                assert "権限 提案</p>" in account
+
         d1("migrations", "apply", "DB")
         d1("execute", "DB", "--file", str(seed))
-        d1("execute", "DB", "--command", f"""
-            INSERT INTO editorial_roles VALUES
-                ('access:{REVIEWER}', 'reviewer'), ('access:{PUBLISHER}', 'publisher');
-        """)
+        count_users = ("execute", "DB", "--json", "--command", "SELECT count(*) AS users FROM editorial_users")
+        seed_users = json.loads(d1(*count_users))[0]["results"][0]["users"]
 
-        for identity, audience, service in [(None, AUDIENCE, False),
-                                            (AUTHOR, "wrong-app", False),
-                                            (AUTHOR, AUDIENCE, True)]:
-            with serve(file, config, persistence, identity, audience, service) as origin:
+        for identity, audience, service, account in [
+            (None, AUDIENCE, False, ACCOUNT),
+            (AUTHOR, "wrong-app", False, ACCOUNT),
+            (AUTHOR, AUDIENCE, True, ACCOUNT),
+            (AUTHOR, AUDIENCE, False, None),
+        ]:
+            with serve(file, config, persistence, identity, audience, service, account) as origin:
                 http(origin, "/editorial/account", 401, headers={"Cf-Access-Jwt-Assertion": "not-a-session"})
                 http(origin, "/search", 401)
 
+        with serve(file, config, persistence, REVIEWER) as origin:
+            reviewer_id = user_id(http(origin, "/editorial/account", 200)[0])
+        with serve(file, config, persistence, PUBLISHER) as origin:
+            publisher_id = user_id(http(origin, "/editorial/account", 200)[0])
+        assert reviewer_id != publisher_id
+        d1("execute", "DB", "--command", f"""
+            INSERT INTO editorial_roles VALUES ({reviewer_id}, 'reviewer'), ({publisher_id}, 'publisher');
+        """)
+        with serve(file, config, persistence, REVIEWER, account=OTHER_ACCOUNT) as origin:
+            account, _ = http(origin, "/editorial/account", 200)
+            assert user_id(account) != reviewer_id and "権限 提案</p>" in account
+
         query = "/api/v1/search?" + urlencode({"q": "壹"})
         with serve(file, config, persistence, AUTHOR) as origin:
-            account, headers = http(origin, "/editorial/account", 200)
-            assert AUTHOR in account and "権限 提案</p>" in account
-            assert headers["Cache-Control"] == "no-store"
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                accounts = list(pool.map(lambda _: http(origin, "/editorial/account", 200), range(4)))
+            author_id = user_id(accounts[0][0])
+            assert author_id not in {reviewer_id, publisher_id}
+            for account, headers in accounts:
+                assert user_id(account) == author_id and AUTHOR not in account and "権限 提案</p>" in account
+                assert headers["Cache-Control"] == "no-store"
             before = json.loads(http(origin, query, 200)[0])
             assert before["version"] == "preview-before"
             target = next(rel for rel in before["relations"] if rel["kind"] == "legacy_citation")
@@ -158,8 +232,9 @@ def main():
             _, distinct = http(origin, "/editorial/propose", 303, fields)
             assert distinct["Location"] != proposal
 
-        d1("execute", "DB", "--command", f"INSERT INTO editorial_roles VALUES ('access:{AUTHOR}', 'reviewer')")
+        d1("execute", "DB", "--command", f"INSERT INTO editorial_roles VALUES ({author_id}, 'reviewer')")
         with serve(file, config, persistence, AUTHOR) as origin:
+            assert user_id(http(origin, "/editorial/account", 200)[0]) == author_id
             draft, _ = http(origin, proposal, 200)
             assert 'id="review-reason"' not in draft
             # The reviewer role does not authorize reviewing one's own proposal.
@@ -193,7 +268,7 @@ def main():
             http(origin, proposal + "/review", 403, {"revision": second})
             http(origin, proposal + "/publish", 303, {"revision": second})
             released, _ = http(origin, proposal, 200)
-            assert f"access:{PUBLISHER}" in released
+            assert f"公開者 <code>{publisher_id}</code>" in released
             actual = json.loads(http(origin, query, 200)[0])
             assert actual["version"] == f"editorial-{second}"
             assert actual["relations"] == [rel for rel in before["relations"] if rel != target]
@@ -201,16 +276,16 @@ def main():
             assert json.loads(http(origin, query + "&version=preview-before", 200)[0]) == before
 
         trace = json.loads(d1("execute", "DB", "--json", "--command", """
-            SELECT proposer_key, reviewer_key, publisher_key
+            SELECT proposer_id, reviewer_id, publisher_id
             FROM editorial_releases
             JOIN reviews ON reviews.id = editorial_releases.review_id
             JOIN proposal_revisions ON proposal_revisions.id = reviews.revision_id
             JOIN proposals ON proposals.id = proposal_revisions.proposal_id;
         """))
         assert trace[0]["results"] == [{
-            "proposer_key": f"access:{AUTHOR}", "reviewer_key": f"access:{REVIEWER}",
-            "publisher_key": f"access:{PUBLISHER}",
+            "proposer_id": author_id, "reviewer_id": reviewer_id, "publisher_id": publisher_id,
         }]
+        assert json.loads(d1(*count_users))[0]["results"] == [{"users": seed_users + 5}]
     print("Local Access boundary, proposal ownership, independent review, and publication audit verified.")
 
 

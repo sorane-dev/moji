@@ -6,11 +6,11 @@ use super::Actor;
 use crate::rows;
 
 const PROPOSAL: &str = "
-    SELECT revision.id AS revision_id, revision.proposal_id, proposal.proposer_key, revision.revision, revision.claim_id,
+    SELECT revision.id AS revision_id, revision.proposal_id, proposal.proposer_id, revision.revision, revision.claim_id,
            revision.reason, context.publication_key AS base, context.evidence_record_id,
            review.verdict, review.reason AS review_reason,
            CASE WHEN active.publication_key = context.publication_key THEN 1 ELSE 0 END AS current,
-           published.publication_key AS release, editorial_releases.publisher_key
+           published.publication_key AS release, editorial_releases.publisher_id
     FROM editorial_context AS context
     JOIN proposal_revisions AS revision ON revision.id = context.revision_id
     JOIN proposals AS proposal ON proposal.id = revision.proposal_id
@@ -53,7 +53,7 @@ pub(super) struct Evidence {
 pub(super) struct Draft {
     pub(super) revision_id: u32,
     pub(super) proposal_id: u32,
-    pub(super) proposer_key: String,
+    pub(super) proposer_id: u32,
     pub(super) revision: u32,
     pub(super) claim_id: u32,
     pub(super) reason: String,
@@ -63,7 +63,7 @@ pub(super) struct Draft {
     pub(super) review_reason: Option<String>,
     pub(super) current: u8,
     pub(super) release: Option<String>,
-    pub(super) publisher_key: Option<String>,
+    pub(super) publisher_id: Option<u32>,
 }
 
 impl Draft {
@@ -80,7 +80,7 @@ impl Draft {
     }
 }
 
-fn statement(db: &D1Database, sql: &str, args: &[&str]) -> Result<D1PreparedStatement> {
+pub(super) fn statement(db: &D1Database, sql: &str, args: &[&str]) -> Result<D1PreparedStatement> {
     let args = args.iter().map(|value| (*value).into()).collect::<Vec<_>>();
     db.prepare(sql).bind(&args)
 }
@@ -230,11 +230,11 @@ pub(super) async fn submit(
         JOIN proposals AS proposal ON proposal.id = revision.proposal_id
         WHERE context.publication_key = ?1 AND revision.claim_id = ?2
           AND context.evidence_record_id = ?3 AND revision.reason = ?4 AND revision.revision = 1
-          AND proposal.proposer_key = ?5";
+          AND proposal.proposer_id = ?5";
     let proof = proof.to_string();
-    let args = [base, claim, &proof, reason, &actor.key];
+    let args = [base, claim, &proof, reason, &actor.id.to_string()];
     let outcome = db.batch(vec![
-        statement(db, &format!("INSERT INTO proposals (proposer_key)
+        statement(db, &format!("INSERT INTO proposals (proposer_id)
             SELECT ?5 FROM search_active_version WHERE slot = 1 AND publication_key = ?1
             AND NOT EXISTS ({EXISTING})"), &args)?,
         statement(db, "INSERT INTO proposal_revisions (proposal_id, revision, claim_id, action, reason)
@@ -271,14 +271,14 @@ pub(super) async fn revise(
         statement(db, "INSERT INTO proposal_revisions (proposal_id, revision, claim_id, action, reason)
             SELECT current.proposal_id, current.revision + 1, current.claim_id, 'exclude', ?2
             FROM proposal_revisions AS current
-            JOIN proposals AS proposal ON proposal.id = current.proposal_id AND proposal.proposer_key = ?3
+            JOIN proposals AS proposal ON proposal.id = current.proposal_id AND proposal.proposer_id = ?3
             JOIN reviews ON reviews.revision_id = current.id AND reviews.verdict = 'returned'
             JOIN editorial_context ON editorial_context.revision_id = current.id
             JOIN search_active_version AS active ON active.slot = 1 AND active.publication_key = editorial_context.publication_key
             WHERE current.id = ?1 AND NOT EXISTS (
                 SELECT 1 FROM proposal_revisions AS newer
                 WHERE newer.proposal_id = current.proposal_id AND newer.revision > current.revision
-            )", &[&rev, reason, &actor.key])?,
+            )", &[&rev, reason, &actor.id.to_string()])?,
         statement(db, "INSERT INTO editorial_context
             SELECT last_insert_rowid(), ?1, ?2 WHERE changes() = 1", &[&draft.base, &proof.to_string()])?,
     ]).await?;
@@ -294,16 +294,16 @@ pub(super) async fn review(
 ) -> Result<bool> {
     let rev = draft.revision_id.to_string();
     let outcome = db.batch(vec![
-        statement(db, "INSERT INTO reviews (revision_id, reviewer_key, verdict, reason)
+        statement(db, "INSERT INTO reviews (revision_id, reviewer_id, verdict, reason)
             SELECT context.revision_id, ?4, ?2, ?3
             FROM editorial_context AS context
             JOIN proposal_revisions AS revision ON revision.id = context.revision_id
-            JOIN proposals AS proposal ON proposal.id = revision.proposal_id AND proposal.proposer_key <> ?4
-            JOIN editorial_roles AS permission ON permission.actor_key = ?4 AND permission.role = 'reviewer'
+            JOIN proposals AS proposal ON proposal.id = revision.proposal_id AND proposal.proposer_id <> ?4
+            JOIN editorial_roles AS permission ON permission.user_id = ?4 AND permission.role = 'reviewer'
             JOIN search_active_version AS active ON active.slot = 1 AND active.publication_key = context.publication_key
             WHERE context.revision_id = ?1 AND NOT EXISTS (
                 SELECT 1 FROM reviews WHERE revision_id = ?1
-            )", &[&rev, verdict, reason, &actor.key])?,
+            )", &[&rev, verdict, reason, &actor.id.to_string()])?,
         statement(db, "INSERT INTO review_evidence
             SELECT last_insert_rowid(), evidence_record_id FROM editorial_context
             WHERE revision_id = ?1 AND changes() = 1", &[&rev])?,
@@ -336,9 +336,9 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
                 JOIN search_active_version AS active ON active.slot = 1 AND active.publication_key = base.key
                 JOIN editorial_context AS context ON context.publication_key = base.key
                 JOIN reviews ON reviews.revision_id = context.revision_id AND reviews.verdict = 'approved'
-                JOIN editorial_roles AS permission ON permission.actor_key = ?4 AND permission.role = 'publisher'
+                JOIN editorial_roles AS permission ON permission.user_id = ?4 AND permission.role = 'publisher'
                 WHERE base.key = ?2 AND context.revision_id = ?3 AND base.policy_version = 'variants-1'
-            ))", &[&candidate, &draft.base, &revision, &actor.key])?,
+            ))", &[&candidate, &draft.base, &revision, &actor.id.to_string()])?,
         statement(db, "INSERT INTO publication_inputs
             SELECT ?1, snapshot_id, parser_version FROM publication_inputs WHERE publication_key = ?2",
             &[&candidate, &draft.base])?,
@@ -355,9 +355,9 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
             SELECT ?1, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?2)",
             &[&candidate, &membership])?,
         statement(db, "INSERT INTO search_versions VALUES (?1, ?2)", &[&candidate, &label])?,
-        statement(db, "INSERT INTO editorial_releases (publication_key, review_id, publisher_key)
+        statement(db, "INSERT INTO editorial_releases (publication_key, review_id, publisher_id)
             SELECT ?1, id, ?3 FROM reviews WHERE revision_id = ?2 AND verdict = 'approved'",
-            &[&candidate, &revision, &actor.key])?,
+            &[&candidate, &revision, &actor.id.to_string()])?,
         statement(db, "UPDATE search_active_version SET publication_key = ?1 WHERE slot = 1", &[&candidate])?,
     ]).await;
     match result {
@@ -366,9 +366,9 @@ pub(super) async fn publish(db: &D1Database, actor: &Actor, draft: &Draft) -> Re
         Err(_)
             if !db
                 .prepare(
-                    "SELECT role FROM editorial_roles WHERE actor_key = ?1 AND role = 'publisher'",
+                    "SELECT role FROM editorial_roles WHERE user_id = ?1 AND role = 'publisher'",
                 )
-                .bind(&[actor.key.as_str().into()])?
+                .bind(&[actor.id.into()])?
                 .first::<String>(Some("role"))
                 .await?
                 .is_some() =>
@@ -383,11 +383,11 @@ pub(super) async fn proposals(db: &D1Database, actor: &Actor) -> Result<Vec<Draf
     rows(
         db,
         &format!(
-            "{PROPOSAL} AND (proposal.proposer_key = ?1 OR EXISTS (
-            SELECT 1 FROM editorial_roles WHERE actor_key = ?1
+            "{PROPOSAL} AND (proposal.proposer_id = ?1 OR EXISTS (
+            SELECT 1 FROM editorial_roles WHERE user_id = ?1
         )) ORDER BY revision.proposal_id DESC LIMIT 50"
         ),
-        &[&actor.key],
+        &[&actor.id.to_string()],
     )
     .await
 }

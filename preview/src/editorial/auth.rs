@@ -4,10 +4,12 @@ use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::wasm_bindgen_futures::JsFuture;
 use worker::{Context, D1Database, Result};
 
-use super::store::Draft;
+use crate::rows;
+
+use super::store::{Draft, statement};
 
 pub(crate) struct Actor {
-    pub key: String,
+    pub id: u32,
     pub reviewer: bool,
     pub publisher: bool,
 }
@@ -18,7 +20,7 @@ impl Actor {
     }
 
     pub(super) fn owns(&self, draft: &Draft) -> bool {
-        self.key == draft.proposer_key
+        self.id == draft.proposer_id
     }
 
     pub(super) fn can_review(&self, draft: &Draft) -> bool {
@@ -67,23 +69,66 @@ impl Actor {
         else {
             return Ok(None);
         };
-        let key = format!("access:{}", uuid.to_ascii_lowercase());
+        let Some(account_id) = Reflect::get(&identity, &JsValue::from_str("account_id"))?
+            .as_string()
+            .filter(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        else {
+            return Ok(None);
+        };
+        let issuer = format!("urn:cloudflare:access:{}", account_id.to_ascii_lowercase());
+        let subject = uuid.to_ascii_lowercase();
+        let id = resolve_user(db, &issuer, &subject).await?;
         #[derive(Deserialize)]
         struct Role {
             role: String,
         }
-        let roles = crate::rows::<Role>(
+        let roles = rows::<Role>(
             db,
-            "SELECT role FROM editorial_roles WHERE actor_key = ?1",
-            &[&key],
+            "SELECT role FROM editorial_roles WHERE user_id = ?1",
+            &[&id.to_string()],
         )
         .await?;
         Ok(Some(Self {
-            key,
+            id,
             reviewer: roles.iter().any(|role| role.role == "reviewer"),
             publisher: roles.iter().any(|role| role.role == "publisher"),
         }))
     }
+}
+
+async fn resolve_user(db: &D1Database, issuer: &str, subject: &str) -> Result<u32> {
+    const FIND: &str =
+        "SELECT user_id FROM editorial_identities WHERE issuer = ?1 AND subject = ?2";
+    let identity = [issuer, subject];
+    if let Some(id) = statement(db, FIND, &identity)?
+        .first(Some("user_id"))
+        .await?
+    {
+        return Ok(id);
+    }
+
+    // The write batch checks again so concurrent first visits share one user.
+    db.batch(vec![
+        statement(
+            db,
+            &format!("INSERT INTO editorial_users (id) SELECT NULL WHERE NOT EXISTS ({FIND})"),
+            &identity,
+        )?,
+        statement(
+            db,
+            "INSERT INTO editorial_identities (issuer, subject, user_id)
+            SELECT ?1, ?2, last_insert_rowid() WHERE changes() = 1",
+            &identity,
+        )?,
+    ])
+    .await?;
+
+    statement(db, FIND, &identity)?
+        .first(Some("user_id"))
+        .await?
+        .ok_or_else(|| {
+            worker::Error::RustError("Missing editorial identity after registration".into())
+        })
 }
 
 fn is_uuid(value: &str) -> bool {

@@ -77,7 +77,11 @@ python3 -B scripts/check_editorial_access.py "$moji_preview/seed.sql"
 
 `preview/wrangler.editorial.jsonc` を基に、試行用の D1 と専用のホストで Worker を動かします。対象ホストを保護する Access アプリを設定し、そのアプリの Audience (AUD) タグを `EDITORIAL_ACCESS_AUDIENCE` に渡します。ホストは編集 Worker に直接接続します。 [Access アプリの設定と制約](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#ctxaccess-limitations)
 
-ログイン後の `/editorial/account` に表示される主体 ID を使い、運用担当者が試行用 D1 の `editorial_roles` に `reviewer` と `publisher` を付与します。標準の提案権限はログインした利用者にあります。公開の記録は `editorial_releases` から、承認した提案の稿までたどれます。
+試行ホストは `moji-editorial.sorane.dev`、試行用 D1 は `moji-editorial-pilot` です。初回は先にホスト全体に Access を設定し、招待者のメールアドレスを個別に許可します。`build-public` で固定した公開原本から初期版を作り、試行用の D1 にマイグレーションを適用してから取り込みます。Worker の設定に試行用 D1 と専用ホストを登録し、`workers.dev` とプレビュー URL は無効にします。 [Workers のカスタムドメイン](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+招待された利用者には初回ログインで moji の利用者 ID が発行され、提案できるようになります。審査・公開を担当する場合は、運用担当者が `/editorial/account` に表示される利用者 ID を確認し、試行用 D1 の `editorial_roles (user_id, role)` に `reviewer` または `publisher` を登録します。提案者本人は同じ提案を審査できません。試行環境での公開は、試行環境の検索版に反映されます。
+
+移行済みの履歴・権限を使うアカウントは、初回ログイン前に運用担当者が旧主体キーの所有と Access 組織を確認し、`editorial_identities` に `urn:cloudflare:access:<account_id>` と `user_uuid` の組を同じ利用者 ID へ登録します。発行元と主体に含まれる Access の ID は小文字にそろえます。
 
 ## 現在の版を切り替える
 
