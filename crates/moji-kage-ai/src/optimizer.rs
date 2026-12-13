@@ -811,45 +811,7 @@ pub fn polish_final_mincho_v2(
         if pts_kage.is_empty() {
             break;
         }
-        let inv_n = 1.0 / pts_kage.len() as f32;
-        let mx = pts_kage.iter().map(|p| p.0).sum::<f32>() * inv_n;
-        let my = pts_kage.iter().map(|p| p.1).sum::<f32>() * inv_n;
-        let mut cxx = 0.0f32;
-        let mut cxy = 0.0f32;
-        let mut cyy = 0.0f32;
-        for &(kx, ky) in &pts_kage {
-            let dx = kx - mx;
-            let dy = ky - my;
-            cxx += dx * dx;
-            cxy += dx * dy;
-            cyy += dy * dy;
-        }
-        let (vx, vy) = if (cxx - cyy).abs() < 1e-4 && cxy.abs() < 1e-4 {
-            (1.0f32, 0.0f32)
-        } else {
-            let theta = 0.5 * (2.0 * cxy).atan2(cxx - cyy);
-            (theta.cos(), theta.sin())
-        };
-        let mut t_min = f32::INFINITY;
-        let mut t_max = f32::NEG_INFINITY;
-        for &(kx, ky) in &pts_kage {
-            let proj = (kx - mx) * vx + (ky - my) * vy;
-            t_min = t_min.min(proj);
-            t_max = t_max.max(proj);
-        }
-        if t_max - t_min < 7.0 {
-            let t_mid = 0.5 * (t_min + t_max);
-            t_min = t_mid - 3.5;
-            t_max = t_mid + 3.5;
-        }
-        let p0 = Point::new(
-            (mx + vx * t_min).clamp(6.0, 194.0),
-            (my + vy * t_min).clamp(6.0, 194.0),
-        );
-        let p1 = Point::new(
-            (mx + vx * t_max).clamp(6.0, 194.0),
-            (my + vy * t_max).clamp(6.0, 194.0),
-        );
+        let (p0, p1) = principal_axis(&pts_kage);
         let mid = p0.lerp(p1, 0.5);
 
         let patch_cands = [
@@ -998,7 +960,7 @@ pub fn polish_final_mincho_v2(
     comp = cache.composite();
     (cur_miss, cur_extra) = mask_blob_stats_64(&t_bin_64, &comp);
 
-    let (mut best_glyph, mut best_rep) = (initial.clone(), initial_rep);
+    let (mut best_glyph, mut best_rep) = (initial.clone(), initial_rep.clone());
     let rep_after_p4 = evaluate_kage(target, &glyph, store, style);
     if is_better_polish_result(&best_rep, &rep_after_p4) {
         best_glyph = glyph.clone();
@@ -1072,10 +1034,9 @@ pub fn polish_final_mincho_v2(
                 continue;
             }
             let prev_entry = glyph.entries[idx].clone();
-            let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
             glyph.entries[idx] = cand_entry;
-            cache.update_entry(idx, &glyph, store);
-            let actual_comp = cache.composite();
+            let trial = cache.updated(&glyph, store);
+            let actual_comp = trial.composite();
             let actual_e = fast_energy_64(target64, &actual_comp);
             let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
             let actual_ok = actual_e + 0.0010 < cur_energy
@@ -1084,17 +1045,13 @@ pub fn polish_final_mincho_v2(
                     && actual_miss <= cur_miss.max(17) + 1
                     && actual_e <= cur_energy + 0.0005);
             if actual_ok {
+                cache = trial;
                 cur_energy = actual_e;
                 cur_miss = actual_miss;
                 cur_extra = actual_extra;
                 flipped_any = true;
             } else {
                 glyph.entries[idx] = prev_entry;
-                if let Some(pm) = prev_mask {
-                    cache.restore_entry_mask(idx, pm);
-                } else {
-                    cache.update_entry(idx, &glyph, store);
-                }
             }
         }
         if flipped_any {
@@ -1115,7 +1072,18 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    (best_glyph, best_rep)
+    let (fixed, report) = crate::repair::repair_topology(target, best_glyph, best_rep, store, style);
+    if report.topology.errors() > 0 && initial_rep.topology.errors() > 0 {
+        let (direct, direct_report) = crate::repair::repair_topology(
+            target, initial.clone(), initial_rep, store, style,
+        );
+        if direct_report.topology.errors() < report.topology.errors()
+            && direct_report.composite_score > report.composite_score
+        {
+            return (direct, direct_report);
+        }
+    }
+    (fixed, report)
 }
 
 fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
@@ -1157,10 +1125,9 @@ fn try_blob_trim_entry(
         return false;
     }
     let prev_entry = glyph.entries[idx].clone();
-    let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
     glyph.entries[idx] = cand_entry;
-    cache.update_entry(idx, glyph, store);
-    let actual_comp = cache.composite();
+    let trial = cache.updated(glyph, store);
+    let actual_comp = trial.composite();
     let actual_e = fast_energy_64(target64, &actual_comp);
     let (actual_miss, actual_extra) = mask_blob_stats_64(t_bin_64, &actual_comp);
     let actual_ok = (actual_e + 1e-4 < *cur_energy && actual_extra <= *cur_extra)
@@ -1168,6 +1135,7 @@ fn try_blob_trim_entry(
             && actual_miss <= (*cur_miss).max(17) + 1
             && actual_e <= *cur_energy + 0.005);
     if actual_ok {
+        *cache = trial;
         *cur_energy = actual_e;
         *cur_miss = actual_miss;
         *cur_extra = actual_extra;
@@ -1175,11 +1143,6 @@ fn try_blob_trim_entry(
         true
     } else {
         glyph.entries[idx] = prev_entry;
-        if let Some(pm) = prev_mask {
-            cache.restore_entry_mask(idx, pm);
-        } else {
-            cache.update_entry(idx, glyph, store);
-        }
         false
     }
 }
@@ -1413,20 +1376,15 @@ fn accept_density_verified_entry(
     best_energy: &mut f32,
 ) -> bool {
     let prev_entry = glyph.entries[idx].clone();
-    let prev_mask = cache.entry_mask(idx).map(|m| m.to_vec());
     glyph.entries[idx] = cand_entry;
-    cache.update_entry(idx, glyph, store);
-    let actual_e = fast_energy_64(target64, &cache.composite());
+    let trial = cache.updated(glyph, store);
+    let actual_e = fast_energy_64(target64, &trial.composite());
     if actual_e + 1e-4 < *best_energy {
+        *cache = trial;
         *best_energy = actual_e;
         true
     } else {
         glyph.entries[idx] = prev_entry;
-        if let Some(pm) = prev_mask {
-            cache.restore_entry_mask(idx, pm);
-        } else {
-            cache.update_entry(idx, glyph, store);
-        }
         false
     }
 }
@@ -1580,4 +1538,47 @@ fn transform_glyph_global(glyph: &KageGlyph, dx: f32, dy: f32, sx: f32, sy: f32)
         }
     }
     out
+}
+
+pub(crate) fn principal_axis(pts_kage: &[(f32, f32)]) -> (Point, Point) {
+    let inv_n = 1.0 / pts_kage.len() as f32;
+    let mx = pts_kage.iter().map(|p| p.0).sum::<f32>() * inv_n;
+    let my = pts_kage.iter().map(|p| p.1).sum::<f32>() * inv_n;
+    let mut cxx = 0.0f32;
+    let mut cxy = 0.0f32;
+    let mut cyy = 0.0f32;
+    for &(kx, ky) in pts_kage {
+        let dx = kx - mx;
+        let dy = ky - my;
+        cxx += dx * dx;
+        cxy += dx * dy;
+        cyy += dy * dy;
+    }
+    let (vx, vy) = if (cxx - cyy).abs() < 1e-4 && cxy.abs() < 1e-4 {
+        (1.0f32, 0.0f32)
+    } else {
+        let theta = 0.5 * (2.0 * cxy).atan2(cxx - cyy);
+        (theta.cos(), theta.sin())
+    };
+    let mut t_min = f32::INFINITY;
+    let mut t_max = f32::NEG_INFINITY;
+    for &(kx, ky) in pts_kage {
+        let proj = (kx - mx) * vx + (ky - my) * vy;
+        t_min = t_min.min(proj);
+        t_max = t_max.max(proj);
+    }
+    if t_max - t_min < 7.0 {
+        let t_mid = 0.5 * (t_min + t_max);
+        t_min = t_mid - 3.5;
+        t_max = t_mid + 3.5;
+    }
+    let p0 = Point::new(
+        (mx + vx * t_min).clamp(6.0, 194.0),
+        (my + vy * t_min).clamp(6.0, 194.0),
+    );
+    let p1 = Point::new(
+        (mx + vx * t_max).clamp(6.0, 194.0),
+        (my + vy * t_max).clamp(6.0, 194.0),
+    );
+    (p0, p1)
 }

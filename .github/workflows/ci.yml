@@ -38,6 +38,7 @@ jobs:
 
       - name: Check site routing and search Worker
         run: |
+          python3 scripts/check_kage_reviews.py
           node --test site/worker.test.mjs
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview

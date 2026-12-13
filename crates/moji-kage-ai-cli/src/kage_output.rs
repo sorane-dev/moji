@@ -233,6 +233,121 @@ pub struct GjShowcasePack {
     pub dependencies: BTreeMap<String, String>,
 }
 
+fn improves(base: &QualityReport, trial: &QualityReport) -> bool {
+    trial.iou >= base.iou
+        && trial.composite_score > base.composite_score
+        && trial.topology.missing_marks <= base.topology.missing_marks
+        && trial.topology.opened_counters <= base.topology.opened_counters
+        && trial.topology.new_counters <= base.topology.new_counters
+}
+
+fn prefer_draft(base: &QualityReport, trial: &QualityReport) -> bool {
+    use moji_kage_ai::TriageStatus::*;
+    improves(base, trial)
+        && trial.chamfer_kage <= base.chamfer_kage
+        && !matches!(
+            (base.status, trial.status),
+            (HighConfidence, NeedsReview | Abstain) | (NeedsReview, Abstain)
+        )
+        // Keep reusable components unless replacing them fixes a structural discrepancy.
+        && (base.component_count == 0 || trial.component_count > 0 || trial.topology != base.topology)
+}
+
+pub fn refine_catalog(
+    pack: &mut GjShowcasePack,
+    font: &[u8],
+    drafts: &BTreeMap<String, SavedDraftRecord>,
+    mut store: moji_kage_format::MemoryGlyphStore,
+) -> Result<usize, String> {
+    use moji_kage_ai::{evaluate_kage, polish_final_mincho_v2};
+    use moji_kage_engine::FontStyle;
+    use moji_kage_format::doc::{expand_doc_glyph, parse_kage_doc};
+
+    // Both versions must render with the definitions the catalog will ship.
+    for (name, raw) in &pack.dependencies {
+        store.insert(name, raw);
+    }
+    let changes: Result<Vec<_>, String> = pack
+        .items
+        .par_iter_mut()
+        .map(|item| {
+            if !matches!(
+                item.reviewer_status.as_str(),
+                "high_confidence" | "needs_review" | "ai_draft" | "abstain"
+            ) {
+                return Ok(false);
+            }
+            let cp = crate::parse_codepoint(&item.provisional_codepoint_hex)?;
+            let target = extract_font_glyph_by_codepoint_opts(
+                &item.figure_name,
+                font,
+                cp,
+                FontAlignMode::EmBox,
+                Some(item.script_hint),
+                false,
+            )
+            .map_err(|e| e.to_string())?;
+            let parse = |raw: &str| {
+                let glyph = parse_kage_doc(raw).map_err(|e| e.to_string())?;
+                let expanded = expand_doc_glyph(&glyph, &store, 16);
+                if expanded.truncated_depth
+                    || !expanded.missing_refs.is_empty()
+                    || expanded.strokes.is_empty()
+                {
+                    return Err(format!("Incomplete definition for {}", item.figure_name));
+                }
+                Ok(glyph)
+            };
+            let glyph = parse(&item.kage)?;
+            let style = FontStyle::Mincho;
+            item.quality = evaluate_kage(&target, &glyph, &store, style);
+            let mut changed = false;
+            if item.quality.topology.errors() > 0 {
+                let (trial, _) = polish_final_mincho_v2(&target, &glyph, &store, style);
+                let raw = trial.to_kage_string();
+                let saved = parse(&raw)?;
+                let q = evaluate_kage(&target, &saved, &store, style);
+                if improves(&item.quality, &q) {
+                    item.kage = raw;
+                    item.quality = q;
+                    item.source_reference
+                        .get_or_insert_with(String::new)
+                        .push_str("+refine");
+                    changed = true;
+                }
+            }
+            if let Some(draft) = drafts.get(&item.figure_name) {
+                if let Some(hex) = &draft.provisional_codepoint_hex
+                    && crate::parse_codepoint(hex)? != cp
+                {
+                    return Err(format!("Mismatched codepoint for {}", item.figure_name));
+                }
+                let other = parse(&draft.kage)?;
+                let q = evaluate_kage(&target, &other, &store, style);
+                if prefer_draft(&item.quality, &q) {
+                    item.kage.clone_from(&draft.kage);
+                    item.source_reference.clone_from(&draft.source_reference);
+                    item.strategy.clone_from(&draft.strategy);
+                    item.quality = q;
+                    changed = true;
+                }
+            }
+            item.reviewer_status = item.quality.status.as_str().into();
+            Ok(changed)
+        })
+        .collect();
+    let mut visited = HashSet::new();
+    let mut changed = 0;
+    for (item, updated) in pack.items.iter().zip(changes?) {
+        if updated {
+            changed += 1;
+            collect_transitive_deps_into(&item.kage, &store, &mut pack.dependencies, &mut visited, 0);
+        }
+    }
+    pack.generated_phase = "GJ structural refinement".into();
+    Ok(changed)
+}
+
 fn collect_transitive_deps_into(
     kage: &str,
     store: &dyn GlyphStore,
@@ -374,6 +489,7 @@ mod tests {
             max_missing_blob: 2,
             max_extra_blob: 2,
             cc_diff: 0,
+            topology: Default::default(),
             stroke_count: 2,
             component_count: 1,
             tiny_stroke_count: 0,
@@ -381,6 +497,26 @@ mod tests {
             composite_score: 0.92,
             status: TriageStatus::HighConfidence,
         }
+    }
+
+    #[test]
+    fn new_draft_cannot_buy_a_broken_counter_or_flatten_components_with_higher_iou() {
+        let base = dummy_quality();
+        let mut other = base.clone();
+        other.iou += 0.01;
+        other.composite_score += 0.01;
+        assert!(prefer_draft(&base, &other));
+        other.topology.opened_counters = 1;
+        assert!(!prefer_draft(&base, &other));
+        other.topology.opened_counters = 0;
+        other.status = TriageStatus::NeedsReview;
+        assert!(!prefer_draft(&base, &other));
+        other.status = TriageStatus::HighConfidence;
+        other.component_count = 0;
+        assert!(!prefer_draft(&base, &other));
+        let mut broken = base;
+        broken.topology.missing_marks = 1;
+        assert!(prefer_draft(&broken, &other));
     }
 
     #[test]

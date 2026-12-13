@@ -1,5 +1,7 @@
 mod kage_output;
 mod server;
+mod reviews;
+mod holdout;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -29,8 +31,8 @@ use moji_kage_ai::neural::{
     train_stroke_net, GlyphEncoderNet, KageStrokeNet, TrainConfig,
 };
 use moji_kage_ai::{
-    classify_glyphwiki_name, merge_approved_into_dataset, quantize_unit_emb, DerivationResult,
-    GlyphCategory, GlyphIndex, HybridKageDeriver, TriageStatus,
+    merge_approved_into_dataset, quantize_unit_emb, DerivationResult,
+    GlyphIndex, HybridKageDeriver, TriageStatus,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -119,6 +121,9 @@ enum Commands {
     },
     /// Train Pure Rust Burn neural model (GlyphEncoderNet or KageStrokeNet)
     Train {
+        /// Reserve the same number of families per script as eval or bench
+        #[arg(long, default_value_t = 0)]
+        holdout_per_script: usize,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long, value_enum)]
@@ -178,8 +183,28 @@ enum Commands {
         #[arg(long, default_value_t = 2)]
         max_candidates: usize,
     },
+    /// Recheck an existing GJ catalog and repair structural errors in machine drafts
+    RefineCatalog {
+        #[arg(long)]
+        catalog: PathBuf,
+        /// Optionally compare the repaired glyphs with a fresh derive JSONL
+        #[arg(long, requires = "dump")]
+        drafts: Option<PathBuf>,
+        #[arg(long, requires = "drafts")]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        acgjm: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
+        /// Editor review JSONL for learning preferences between close GJ candidates
+        #[arg(long, requires_all = ["rank_drafts", "missing_gj", "acgjm"], conflicts_with_all = ["image", "font"])]
+        rank_reviews: Option<PathBuf>,
+        /// Original draft JSONL containing the alternatives shown to reviewers
+        #[arg(long, requires = "rank_reviews")]
+        rank_drafts: Option<PathBuf>,
         #[arg(long)]
         index: PathBuf,
         #[arg(long)]
@@ -441,6 +466,7 @@ async fn run() -> Result<(), String> {
         }
 
         Commands::Train {
+            holdout_per_script,
             dump,
             model,
             out,
@@ -454,7 +480,8 @@ async fn run() -> Result<(), String> {
         } => {
             eprintln!("Loading GlyphWiki dump {}...", dump.display());
             let mut gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
-            let priority_names = if let Some(ref dp) = approved_drafts {
+            let held = holdout::Holdout::select(&gw, holdout_per_script);
+            let mut priority_names = if let Some(ref dp) = approved_drafts {
                 let pairs = load_approved_pairs_from_jsonl(dp, include_high_confidence);
                 let merged = merge_approved_into_dataset(&mut gw, &pairs);
                 eprintln!("Merged {merged} approved drafts for Burn retraining from {}", dp.display());
@@ -462,6 +489,9 @@ async fn run() -> Result<(), String> {
             } else {
                 Vec::new()
             };
+            if holdout_per_script > 0 {
+                held.exclude_training(&mut gw, &mut priority_names);
+            }
             let cfg = TrainConfig {
                 epochs,
                 batch_size,
@@ -614,7 +644,29 @@ async fn run() -> Result<(), String> {
             );
         }
 
+        Commands::RefineCatalog { catalog, acgjm, drafts, dump, out } => {
+            let raw = std::fs::read(&catalog).map_err(|e| e.to_string())?;
+            let mut pack = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+            let font = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
+            let drafts = drafts.as_deref().map(reviews::records).transpose()?.unwrap_or_default();
+            let store = match dump {
+                Some(path) => load_glyphwiki_dump(&path).map_err(|e| e.to_string())?.store,
+                None => MemoryComponentStore::new(),
+            };
+            let changed = kage_output::refine_catalog(&mut pack, &font, &drafts, store)?;
+            let data = serde_json::to_vec(&pack).map_err(|e| e.to_string())?;
+            let mut temp = out.as_os_str().to_owned();
+            temp.push(".tmp");
+            let mut file = File::create_new(&temp).map_err(|e| e.to_string())?;
+            if let Err(e) = file.write_all(&data).and_then(|_| std::fs::rename(&temp, &out)) {
+                let _ = std::fs::remove_file(&temp);
+                return Err(e.to_string());
+            }
+            eprintln!("Updated {changed} definitions in {}", out.display());
+        }
         Commands::Derive {
+            rank_reviews,
+            rank_drafts,
             index: index_path,
             dump,
             stroke_model,
@@ -705,6 +757,10 @@ async fn run() -> Result<(), String> {
             } else if let Some(gj_jsonl) = missing_gj {
                 let acgjm_zip = acgjm.ok_or("--acgjm required with --missing-gj")?;
                 let ttf = extract_acgjm_ttf_from_zip(&acgjm_zip).map_err(|e| e.to_string())?;
+                let ranker = match (rank_reviews, rank_drafts) {
+                    (Some(reviews), Some(drafts)) => Some(reviews::train(&reviews, &drafts, &ttf, &store, fstyle)?),
+                    _ => None,
+                };
                 let entries = load_missing_gj_jsonl(&gj_jsonl).map_err(|e| e.to_string())?;
                 let limit_take = if limit == 0 { usize::MAX } else { limit };
                 let slice: Vec<_> = entries.into_iter().skip(offset).take(limit_take).collect();
@@ -742,7 +798,7 @@ async fn run() -> Result<(), String> {
                                 if let Some(ref s) = snet {
                                     local_deriver.stroke_net = Some(s);
                                 }
-                                let res = local_deriver.derive(&target, 5);
+                                let res = local_deriver.derive_ranked(&target, 5, ranker.as_ref());
                                 let rec = record_from_result(
                                     &res,
                                     Some(entry.figure_name.clone()),
@@ -855,9 +911,8 @@ async fn run() -> Result<(), String> {
             samples,
         } => {
             let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
-            let index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
-            let indexed_names: std::collections::HashSet<&str> =
-                index.entries.iter().map(|e| e.name.as_str()).collect();
+            let mut index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
+            let all_eval = holdout::Holdout::select(&gw, (samples / 3).max(4)).reserve(&gw, &mut index);
             let enc = load_optional_encoder(encoder_model.as_ref())?;
             let snet = load_optional_stroke(stroke_model.as_ref())?;
 
@@ -868,63 +923,6 @@ async fn run() -> Result<(), String> {
             if let Some(ref s) = snet {
                 deriver.stroke_net = Some(s);
             }
-
-            // Collect 3 balanced eval splits: held-out Kanji (not in index), Kana/Hentaigana, and Kuzushiji-warped glyphs
-            let per_split = (samples / 3).max(4);
-            let mut held_kanji = Vec::new();
-            let mut held_kana = Vec::new();
-            let mut kuzushiji_seeds = Vec::new();
-
-            for name in &gw.names {
-                let Some(kage) = gw.lookup(name) else {
-                    continue;
-                };
-                if !is_non_empty_kage(kage) {
-                    continue;
-                }
-                if let Some((cat, _)) = classify_glyphwiki_name(name) {
-                    match cat {
-                        GlyphCategory::WholeKanji | GlyphCategory::GjExisting
-                            if !indexed_names.contains(name.as_str()) && held_kanji.len() < per_split =>
-                        {
-                            held_kanji.push((name.clone(), kage.to_string(), ScriptHint::Kanji, false));
-                        }
-                        GlyphCategory::Kana | GlyphCategory::Hentaigana => {
-                            if !indexed_names.contains(name.as_str()) && held_kana.len() < per_split {
-                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
-                            } else if kuzushiji_seeds.len() < per_split {
-                                kuzushiji_seeds.push((format!("{name}-kuzushiji"), kage.to_string(), ScriptHint::Kuzushiji, true));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                if held_kanji.len() >= per_split
-                    && held_kana.len() >= per_split
-                    && kuzushiji_seeds.len() >= per_split
-                {
-                    break;
-                }
-            }
-            // Top up held_kana / kuzushiji if index contained most kana
-            if held_kana.len() < per_split {
-                for name in &gw.names {
-                    if let Some((GlyphCategory::Kana | GlyphCategory::Hentaigana, _)) =
-                        classify_glyphwiki_name(name)
-                    {
-                        if let Some(kage) = gw.lookup(name) {
-                            if is_non_empty_kage(kage) && held_kana.len() < per_split {
-                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
-                            }
-                        }
-                    }
-                }
-            }
-
-            let mut all_eval = Vec::new();
-            all_eval.extend(held_kanji);
-            all_eval.extend(held_kana);
-            all_eval.extend(kuzushiji_seeds);
 
             let results: Vec<(ScriptHint, DerivationResult)> = all_eval
                 .iter()
@@ -1006,14 +1004,16 @@ async fn run() -> Result<(), String> {
             compare,
         } => {
             let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
-            let index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
-            let indexed_names: std::collections::HashSet<&str> =
-                index.entries.iter().map(|e| e.name.as_str()).collect();
+            let mut index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
+            let held_all = holdout::Holdout::select(&gw, 6).reserve(&gw, &mut index);
             let ttf = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
             let missing_entries = load_missing_gj_jsonl(&missing_gj).map_err(|e| e.to_string())?;
             let enc = load_optional_encoder(encoder_model.as_ref())?;
             let snet = load_optional_stroke(stroke_model.as_ref())?;
 
+            let target_names: std::collections::HashSet<_> = missing_entries.iter()
+                .map(|row| row.glyphwiki_name.as_str()).collect();
+            index.entries.retain(|e| !target_names.contains(e.name.as_str()));
             let run_gj_slice = |offset: usize, limit: usize| -> Vec<BenchItem> {
                 let slice: Vec<_> = missing_entries.iter().skip(offset).take(limit).collect();
                 slice
@@ -1045,65 +1045,6 @@ async fn run() -> Result<(), String> {
             let early_items = run_gj_slice(0, 15);
             let kanji_items = run_gj_slice(800, 15);
             let complex_items = run_gj_slice(1600, 15);
-
-            // 18 held-out GlyphWiki glyphs not in index (6 kanji, 6 kana, 6 kuzushiji-warped)
-            let per_split = 6usize;
-            let mut held_kanji = Vec::new();
-            let mut held_kana = Vec::new();
-            let mut held_kuzu = Vec::new();
-            for name in &gw.names {
-                let Some(kage) = gw.lookup(name) else {
-                    continue;
-                };
-                if !is_non_empty_kage(kage) {
-                    continue;
-                }
-                if let Some((cat, _)) = classify_glyphwiki_name(name) {
-                    match cat {
-                        GlyphCategory::WholeKanji | GlyphCategory::GjExisting
-                            if !indexed_names.contains(name.as_str()) && held_kanji.len() < per_split =>
-                        {
-                            held_kanji.push((name.clone(), kage.to_string(), ScriptHint::Kanji, false));
-                        }
-                        GlyphCategory::Kana | GlyphCategory::Hentaigana => {
-                            if !indexed_names.contains(name.as_str()) && held_kana.len() < per_split {
-                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
-                            } else if held_kuzu.len() < per_split {
-                                held_kuzu.push((
-                                    format!("{name}-kuzushiji"),
-                                    kage.to_string(),
-                                    ScriptHint::Kuzushiji,
-                                    true,
-                                ));
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                if held_kanji.len() >= per_split
-                    && held_kana.len() >= per_split
-                    && held_kuzu.len() >= per_split
-                {
-                    break;
-                }
-            }
-            if held_kana.len() < per_split {
-                for name in &gw.names {
-                    if let Some((GlyphCategory::Kana | GlyphCategory::Hentaigana, _)) =
-                        classify_glyphwiki_name(name)
-                    {
-                        if let Some(kage) = gw.lookup(name) {
-                            if is_non_empty_kage(kage) && held_kana.len() < per_split {
-                                held_kana.push((name.clone(), kage.to_string(), ScriptHint::Kana, false));
-                            }
-                        }
-                    }
-                }
-            }
-            let mut held_all = Vec::new();
-            held_all.extend(held_kanji);
-            held_all.extend(held_kana);
-            held_all.extend(held_kuzu);
 
             let held_items: Vec<BenchItem> = held_all
                 .into_par_iter()
@@ -1378,6 +1319,8 @@ struct BenchItem {
     stroke_count: usize,
     component_count: usize,
     tiny_strokes: usize,
+    #[serde(default)]
+    topology: moji_kage_ai::Topology,
     status: TriageStatus,
 }
 
@@ -1411,6 +1354,7 @@ fn bench_item_from_result(res: &DerivationResult) -> BenchItem {
         stroke_count: q.stroke_count,
         component_count: q.component_count,
         tiny_strokes,
+        topology: q.topology,
         status: q.status,
     }
 }
@@ -1514,6 +1458,10 @@ fn print_bench_comparison(base: &BenchReport, cur: &BenchReport) {
     println!("{}", "-".repeat(100));
     for c in &cur.cohorts {
         if let Some(b) = base_map.get(c.name.as_str()) {
+            if !b.items.iter().map(|v| &v.id).eq(c.items.iter().map(|v| &v.id)) {
+                eprintln!("{}: skipped comparison because target IDs differ", c.name);
+                continue;
+            }
             println!(
                 "{:<14} | {:>5.3} -> {:>5.3}    | {:>4} -> {:>4}    | {:>5.1} -> {:>5.1}  | {:>4.1} -> {:>4.1}% | {:>3} -> {:>3}/{}",
                 c.name,

@@ -44,6 +44,8 @@ pub struct QualityReport {
     pub max_missing_blob: usize,
     pub max_extra_blob: usize,
     pub cc_diff: isize,
+    #[serde(default)]
+    pub topology: crate::Topology,
     pub stroke_count: usize,
     pub component_count: usize,
     #[serde(default)]
@@ -187,7 +189,9 @@ pub fn evaluate_rendered_128_detailed(
     let max_missing_blob = largest_blob_area(&missing_64, 64, 64);
     let max_extra_blob = largest_blob_area(&extra_64, 64, 64);
     let (_, r_cc) = connected_components(&r_bin_64, 64, 64);
-    let cc_diff = r_cc as isize - target.features_64.cc_count as isize;
+    let target_bin: Vec<_> = t64.iter().map(|&v| v >= thr).collect();
+    let cc_diff = r_cc as isize - connected_components(&target_bin, 64, 64).1 as isize;
+    let topology = crate::topology::differences(t128, rendered_128).summary();
 
     let chamfer_score = (1.0 - chamfer_kage / 14.0).clamp(0.0, 1.0);
     let blob_penalty = ((max_missing_blob + max_extra_blob) as f32 / 140.0).clamp(0.0, 1.0);
@@ -199,7 +203,11 @@ pub fn evaluate_rendered_128_detailed(
     let excess_pen = ((stroke_count as f32 - budget).max(0.0) / 40.0).clamp(0.0, 0.45);
     let tiny_pen = (tiny_stroke_count.saturating_sub(2) as f32 / 18.0).clamp(0.0, 0.35);
     let comp_bonus = if component_count > 0 { 0.08 } else { 0.0 };
-    let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus).clamp(0.0, 1.0);
+    // Whole marks carry more weight than small changes in contact at 64 px.
+    let topology_pen = 0.20 * topology.missing_marks as f32
+        + 0.10 * (topology.opened_counters + topology.new_counters) as f32;
+    let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus - topology_pen
+        - 0.01 * cc_diff.unsigned_abs().min(5) as f32).clamp(0.0, 1.0);
 
     let composite_score =
         (0.58 * iou + 0.20 * chamfer_score + 0.10 * (1.0 - blob_penalty) + 0.12 * structural_score)
@@ -210,6 +218,7 @@ pub fn evaluate_rendered_128_detailed(
         && max_extra_blob <= 22
         && stroke_count <= 45
         && tiny_stroke_count <= 4
+        && topology.errors() == 0
     {
         TriageStatus::HighConfidence
     } else if iou >= 0.56 {
@@ -225,6 +234,7 @@ pub fn evaluate_rendered_128_detailed(
         max_missing_blob,
         max_extra_blob,
         cc_diff,
+        topology,
         stroke_count,
         component_count,
         tiny_stroke_count,

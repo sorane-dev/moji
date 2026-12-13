@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::eval::{evaluate_kage, TriageStatus};
 use crate::index::GlyphIndex;
-use crate::optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
+use crate::optimizer::polish_final_mincho_v2;
+#[cfg(feature = "burn-ml")]
+use crate::optimizer::{optimize_kage, OptimizeConfig};
 use crate::strategies::{
     derive_component_compose, derive_skeleton_trace, derive_whole_glyph_edit, DerivationStrategy,
     DerivedCandidate,
@@ -52,6 +54,15 @@ impl<'a> HybridKageDeriver<'a> {
     }
 
     pub fn derive(&self, target: &TargetGlyph, top_k: usize) -> DerivationResult {
+        self.derive_ranked(target, top_k, None)
+    }
+
+    pub fn derive_ranked(
+        &self,
+        target: &TargetGlyph,
+        top_k: usize,
+        ranker: Option<&crate::ReviewRanker>,
+    ) -> DerivationResult {
         let t0 = Instant::now();
         let mut all_candidates = Vec::new();
 
@@ -96,7 +107,8 @@ impl<'a> HybridKageDeriver<'a> {
             .fold(0.0f32, f32::max);
 
         // 2. Structural spatial decomposition + positional `99:...` component composition
-        if best_wge_hc_iou < 0.78 {
+        let best_match = all_candidates.iter().max_by(|a,b| a.quality.iou.total_cmp(&b.quality.iou));
+        if best_wge_hc_iou < 0.78 || best_match.is_some_and(|c| c.quality.topology.errors() > 0) {
             all_candidates.extend(derive_component_compose(
                 target,
                 self.index,
@@ -206,6 +218,11 @@ impl<'a> HybridKageDeriver<'a> {
                     }
                 }
             }
+            // Rounding coordinates can open a counter. Rank the actual exported definitions.
+            for cand in &mut deduped {
+                let (glyph, _) = parse_kage_lossy(&cand.kage);
+                cand.quality = evaluate_kage(target, &glyph, self.store, self.style);
+            }
             deduped.sort_by(|a, b| {
                 let sa = effective_rank_score(a);
                 let sb = effective_rank_score(b);
@@ -216,6 +233,9 @@ impl<'a> HybridKageDeriver<'a> {
                 if !merged.iter().any(|existing| existing.kage == cand.kage) {
                     merged.push(cand);
                 }
+            }
+            if let Some(model) = ranker {
+                rerank(&mut merged, model);
             }
             merged.truncate(top_k.max(1));
             deduped = merged;
@@ -249,4 +269,81 @@ fn effective_rank_score(c: &DerivedCandidate) -> f32 {
         TriageStatus::Abstain => -0.025,
     };
     c.quality.composite_score + mdl_bonus + triage_bonus
+}
+
+/// Only reorder near ties with the same review status and structure as the winner.
+fn rerank(candidates: &mut [DerivedCandidate], model: &crate::ReviewRanker) {
+    let Some(top) = candidates.first() else {
+        return;
+    };
+    let base = model.preference(&top.quality);
+    let slots: Vec<_> = candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, c)| {
+            (c.quality.status == top.quality.status
+                && c.quality.topology == top.quality.topology
+                && effective_rank_score(c) >= effective_rank_score(top) - 0.015)
+                .then_some(idx)
+        })
+        .collect();
+    let score = |c: &DerivedCandidate| {
+        effective_rank_score(c) + 0.015 * (model.preference(&c.quality) - base).tanh()
+    };
+    for (pos, &slot) in slots.iter().enumerate() {
+        let best = slots[pos..]
+            .iter()
+            .copied()
+            .max_by(|&a, &b| {
+                score(&candidates[a])
+                    .total_cmp(&score(&candidates[b]))
+                    .then(b.cmp(&a))
+            })
+            .unwrap();
+        candidates.swap(slot, best);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_glyph_io::{ScriptHint, build_target_glyph};
+    use moji_kage_format::MemoryGlyphStore;
+
+    #[test]
+    fn approved_pairs_reorder_close_candidates_only_within_the_same_triage() {
+        let target = build_target_glyph(
+            "fixture",
+            vec![0.; 128 * 128],
+            ScriptHint::Kanji,
+            0.,
+            0,
+            false,
+        );
+        let mut q = evaluate_kage(
+            &target,
+            &parse_kage_lossy("").0,
+            &MemoryGlyphStore::new(),
+            FontStyle::Mincho,
+        );
+        q.tiny_stroke_count = 4;
+        let mut chosen = q.clone();
+        chosen.tiny_stroke_count = 0;
+        chosen.composite_score -= 0.002;
+        let model = crate::ReviewRanker::fit(&[(chosen.clone(), q.clone())]).unwrap();
+        let candidate = |quality| DerivedCandidate {
+            strategy: DerivationStrategy::SkeletonTrace,
+            source_reference: None,
+            kage: String::new(),
+            quality,
+        };
+        let mut candidates = [candidate(q.clone()), candidate(chosen.clone())];
+        rerank(&mut candidates, &model);
+        assert_eq!(candidates[0].quality, chosen);
+        chosen.status = TriageStatus::NeedsReview;
+        chosen.composite_score += 0.016;
+        let mut candidates = [candidate(q.clone()), candidate(chosen)];
+        rerank(&mut candidates, &model);
+        assert_eq!(candidates[0].quality, q);
+    }
 }

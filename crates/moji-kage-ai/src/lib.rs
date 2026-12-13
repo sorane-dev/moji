@@ -6,9 +6,13 @@ pub mod index;
 #[cfg(feature = "burn-ml")]
 pub mod neural;
 pub mod optimizer;
+#[cfg(feature = "native")]
+mod ranker;
+mod repair;
 pub mod skeleton_trace;
 #[cfg(feature = "native")]
 pub mod strategies;
+mod topology;
 
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
@@ -22,6 +26,8 @@ pub use index::{
     GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit,
 };
 pub use optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
+#[cfg(feature = "native")]
+pub use ranker::ReviewRanker;
 pub use skeleton_trace::{
     derive_skeleton_candidates, effective_script_hint, extract_strokes_from_features,
     extract_strokes_from_mask, fill_residual_holes, refine_connected_endpoints,
@@ -29,3 +35,4 @@ pub use skeleton_trace::{
 };
 #[cfg(feature = "native")]
 pub use strategies::{fit_component_box_to_region, DerivationStrategy, DerivedCandidate};
+pub use topology::Topology;
