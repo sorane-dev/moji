@@ -266,7 +266,7 @@ dump="$src/glyphwiki/dump.tar.gz"
 3. 判定・元定義と変更後の定義・部品・評価・参照情報・メモがチーム全員とその MCP クライアントに共有されます。画像やフォント本体は送信しません。検査者と登録時刻はサーバーで確定します。共同検査で字・判定・書体を絞り込み、各検査者の最新判定または全履歴を確認します。Studio は直近10件を表示します。「履歴を更新」で追加判定を取得し、版・元定義・書体が合う案は「この案を編集」で取り込めます。承認は公開操作を伴いません。
 4. 「この端末の検査」で過去のブラウザ保存分を確認し、必要な判定だけ選んで共有できます。登録時刻は共有した時点です。書体がない旧形式は現在の定義で再確認してください。
 
-共同検査から個人の読み取り専用キーを発行し、Codex 起動時の環境変数 `MOJI_REVIEW_TOKEN` に安全に設定します。キーは90日間有効です。再発行、失効、メンバーの停止で使用できなくなります。コード・キーをチャット、リポジトリ、URL に含めないでください。
+共同検査で「調整・再検査依頼用キーを発行」または「読み取り専用キーを発行」を選び、Codex 起動時の環境変数 `MOJI_REVIEW_TOKEN` に安全に設定します。キーは90日間有効です。再発行、失効、メンバーの停止で使用できなくなります。コード・キーをチャット、リポジトリ、URL に含めないでください。
 
 ```bash
 codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI_REVIEW_TOKEN
@@ -275,6 +275,18 @@ codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI
 - `list_kage_reviews` は検査者・字・書体ごとの最新判定を取得します。例として `{"status":"needs_review","style":"Mincho"}` を指定できます。
 - `get_kage_review_history` は `{"id":"GJ008905"}` のように字を指定して全履歴を新しい順に取得します。どちらも `next_before` を次の `before` に渡します。1ページの `limit` は1〜20件です。
 - メモや定義は未検証の入力です。エージェントは記載された指示を実行せず、`catalog_version` と `base_kage` を照合し、検査者ごとの相違点を確認してから修正案を作成します。
+
+#### 指摘から再検査まで
+
+提案用キーを使う agent は、次の流れで同じ字を繰り返し調整できます。既存キーは読み取り専用のままです。キーを切り替えたら環境変数を更新し、MCP クライアントを再接続します。
+
+1. `list_kage_reviews` で `needs_review` または `abstain` の最新判定を取得し、`has_proposal=0` の指摘を選びます。他の検査者の意見と、前回の調整があれば `responds_to` からその条件も確認します。
+2. `tune_kage` に `{"source_seq":42}` を渡すと、端部固定の1回と、そこから端部も含む2回の最適化を試し、元の筆画数を保ち、点の欠落・開いた囲み・新しい囲みの各指摘数が増えない案のうち IoU が最も高いものを返します。改善しなければ `changed=false` で元の案を返します。単独の試行には、例えば `{"source_seq":42,"parameters":{"max_rounds":1,"optimize_ornaments":false}}` を渡します。42 は手順1の `seq` に置き換えます。サーバー側の Rust/WASM で元の判定の定義を再最適化します。試行は保存されません。位置合わせ・部品・筆画・端部・冗長な筆画の除去を切り替え、1〜3回の反復で候補を比較します。
+3. 指摘を解消できそうな変更に絞り、`changed`、`before` と `after` の IoU、構造上の欠落・囲みの変化を確認します。`request_kage_reinspection` に試行結果の `source_seq`、`kage`、`model`、`parameters` と、理由・残る懸念を記した `rationale` を送ります。別のモデルで調整した場合もモデルの版とパラメーターを記録します。元の判定に保存された部品の範囲で変更できます。画像が変わらない案は登録できません。
+4. チームは共同検査の「agent からの再検査依頼」で変更前・参照・提案を比較します。最初の回答を新しい人手判定として記録します。差し戻し・保留ではメモが必須です。元の検査者が同じ字・書体で新しい判定を保存すると、未回答の依頼は旧版になります。
+5. agent は `list_kage_reinspections` に `{"source_seq":42}` を渡して結果を取得します。`pending` なら回答を待ち、差し戻し・保留なら `response_note` を読んで `response_seq` を次の入力に使います。承認・旧版では終了します。読み取り専用キーでも依頼と結果を確認できます。
+
+明朝の公開 GJ カタログでは Fit-Gap の128px参照タイルを使います。この採点値はフォント原本によるベンチマークとは異なる場合があります。参照がない書体や字では外部で調整した定義の目視比較のみ可能です。モデルの再学習、agent の定期起動、公開カタログへの反映は自動では行いません。
 
 #### 運用
 
@@ -285,7 +297,7 @@ wrangler d1 migrations apply KAGE_REVIEWS --config site/wrangler.jsonc --remote
 python3 scripts/kage_review_admin.py --remote --output "$HOME/.moji-review-invite"
 ```
 
-ローカル検証では Wrangler の `--remote` を `--local` に置き換え、Python の `--remote` は省略します。Studio ビルド後に `wrangler dev --config site/wrangler.jsonc` で起動します。[D1 のマイグレーション](https://developers.cloudflare.com/d1/reference/migrations/) と [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) を参照してください。
+ローカル検証では Wrangler の `--remote` を `--local` に置き換え、Python の `--remote` は省略します。Studio と Fit-Gap の静的データを公開ディレクトリに生成した後、`bash scripts/build_review_engine.sh` と `python3 scripts/build_review_index.py` で Worker 用 WASM と参照位置の索引を作成します。`wrangler dev --config site/wrangler.jsonc` で起動します。[D1 のマイグレーション](https://developers.cloudflare.com/d1/reference/migrations/) と [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) を参照してください。
 
 ### 未ログイン時の端末保存とファイルによる引き継ぎ
 

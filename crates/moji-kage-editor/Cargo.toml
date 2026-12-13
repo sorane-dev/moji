@@ -44,3 +44,8 @@ console_error_panic_hook = { workspace = true }
 base64 = { workspace = true }
 image = { workspace = true }
 ttf-parser = { workspace = true }
+
+[lib]
+name = "moji_review_engine"
+path = "src/review_engine.rs"
+crate-type = ["cdylib"]

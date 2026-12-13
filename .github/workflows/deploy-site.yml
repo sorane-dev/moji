@@ -16,6 +16,8 @@ on:
       - 'crates/moji-kage-eval/**'
       - 'crates/moji-kage-cli/**'
       - 'presets/**'
+      - 'scripts/build_review_engine.sh'
+      - 'scripts/build_review_index.py'
       - 'scripts/build_fit_gap_site.sh'
       - 'scripts/build_handwriting_site.sh'
       - 'scripts/package_handwriting_fonts.py'
@@ -83,6 +85,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Build and verify the KAGE review Worker engine
+        run: |
+          bash scripts/build_review_engine.sh
+          python3 scripts/build_review_index.py
+          TEST_REVIEW_SPRITES=1 node --test site/review-engine.test.mjs
       - name: Test the Worker routes
         run: node --test site/worker.test.mjs site/reviews.test.mjs
       - name: Build and test the handwriting search assets

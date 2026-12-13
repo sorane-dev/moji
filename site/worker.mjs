@@ -4,12 +4,12 @@ const legacyOrigin = "https://gjs-9w9.pages.dev";
 const variantsPath = "/datasets/variant-clusters";
 
 export default {
-  fetch(request, env) {
+  fetch(request, env, evaluate) {
     const url = new URL(request.url);
     const path = url.pathname;
 
     if (path.startsWith("/api/reviews/") || path === "/mcp") {
-      return reviewEndpoint(request, env.KAGE_REVIEWS);
+      return reviewEndpoint(request, env.KAGE_REVIEWS, evaluate);
     }
 
     if (path === variantsPath || path.startsWith(`${variantsPath}/`) ||

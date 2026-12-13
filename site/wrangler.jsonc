@@ -1,10 +1,10 @@
 {
   "name": "moji",
-  "main": "worker.mjs",
+  "main": "runtime.mjs",
   "compatibility_date": "2026-12-12",
   "workers_dev": false,
   "preview_urls": false,
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [{
     "binding": "KAGE_REVIEWS",
     "database_name": "moji-kage-reviews",

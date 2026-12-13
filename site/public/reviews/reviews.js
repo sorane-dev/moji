@@ -14,6 +14,7 @@ async function api(path, data) {
   if (r.status === 401 && path === "me") return null;
   if (!r.ok) {
     if (r.status === 401) throw Error("コードが無効か、ログイン期限が切れました。");
+    if (r.status === 409 && path === "answer") throw Error("すでに回答済みか、元の指摘が更新されました。依頼を更新してください。");
     if (r.status === 409) throw Error("表示名の重複またはログインの変更を確認してください。");
     throw Error("処理に失敗しました。入力内容と接続を確認してください。");
   }
@@ -61,6 +62,10 @@ action(el("device"), async () => reveal("自分の別端末用コード", await 
 action(el("key"), async () => {
   if (confirm("以前のキーがあれば失効します。発行しますか？")) reveal("MCP 読み取り専用キー", await api("key", {}));
 });
+action(el("proposal-key"), async () => {
+  if (confirm("以前のキーを失効し、agent に調整と再検査依頼を許可しますか？"))
+    reveal("MCP 調整・再検査依頼用キー", await api("key", { propose: true }));
+});
 action(el("revoke"), async () => {
   if (!confirm("自分のMCPキーを失効しますか？")) return;
   await api("revoke", {});
@@ -94,6 +99,8 @@ function card(row) {
     row.reviewed_at && new Date(row.reviewed_at).toLocaleString("ja-JP")].filter(Boolean).join(" · "));
   const details = document.createElement("details");
   details.append(element("summary", "定義と部品を見る"), element("pre", JSON.stringify(row, null, 2)));
+  if (row.responds_to) title.append(" · 再検査 #" + row.responds_to);
+  if (row.has_proposal) title.append(" · 提案あり #" + row.seq);
   item.append(title, element("p", row.note || "メモなし"), details);
   return item;
 }
@@ -163,7 +170,7 @@ async function start() {
   el("team").hidden = !user;
   if (!user) return;
   el("name").textContent = user.name;
-  await list();
+  await Promise.all([list(), requests(false, location.hash.match(/^#request-(\d+)$/)?.[1])]);
   if (user.admin) {
     el("admin").hidden = false;
     await members();
@@ -171,3 +178,81 @@ async function start() {
 }
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 start().catch(err => { el("notice").textContent = err.message; });
+
+const states = { ...labels, pending: "再検査待ち", superseded: "元の判定が更新済み", needs_review: "差し戻し" };
+function proposal(row) {
+  const item = document.createElement("article");
+  item.id = "request-" + row.source_seq;
+  const label = [row.id, row.style, "#" + row.source_seq, states[row.status]].join(" · ");
+  item.append(element("strong", label),
+    element("p", row.reviewer + " の指摘　" + (row.feedback || "メモなし")),
+    element("p", row.agent_owner + " の agent（" + row.model + "）　" + row.rationale));
+  const comparison = element("div", "");
+  comparison.className = "comparison";
+  for (const [key, caption] of [["before","変更前"],["reference","参照字形"],["after","提案"]]) {
+    if (!row.images[key]) continue;
+    const fig = document.createElement("figure");
+    const image = document.createElement("img");
+    image.alt = caption;
+    image.width = image.height = 128;
+    image.src = row.images[key];
+    fig.append(element("figcaption", caption), image);
+    if (row[key]) {
+      const q = row[key];
+      const errors = Object.values(q.topology).reduce((a,b) => a+b, 0);
+      fig.append(element("div", "IoU " + q.iou.toFixed(4) + " · 構造の指摘 " + errors));
+    }
+    comparison.append(fig);
+  }
+  item.append(comparison);
+  if (!row.images.reference) item.append(element("p", "参照画像がないため自動採点はありません。"));
+  const details = document.createElement("details");
+  const { images, ...data } = row;
+  details.append(element("summary", "調整条件・定義・評価を見る"), element("pre", JSON.stringify(data, null, 2)));
+  item.append(details);
+  if (row.status !== "pending") {
+    if (row.response_seq) item.append(element("p", row.respondent + " の回答 #" + row.response_seq + "　" + (row.response_note || states[row.status])));
+    return item;
+  }
+  const note = document.createElement("textarea");
+  note.maxLength = 4000;
+  note.placeholder = "検査結果と次に直してほしい箇所";
+  note.setAttribute("aria-label", "再検査の理由");
+  const bar = element("div", "");
+  bar.className = "bar";
+  for (const status of ["approved", "needs_review", "abstain"]) {
+    bar.append(button(states[status], async () => {
+      if (!note.value.trim() && status !== "approved") { note.focus(); throw Error("理由を入力してください。"); }
+      if (!confirm(row.id + " の提案を「" + states[status] + "」で回答しますか？")) return;
+      bar.inert = true;
+      try {
+        await api("answer", { source_seq: row.source_seq, status, note: note.value });
+        item.replaceChildren(element("strong", row.id + " の再検査結果を保存しました（" + states[status] + "）"));
+        await list();
+      } finally { bar.inert = false; }
+    }));
+  }
+  item.append(note, bar);
+  return item;
+}
+let requestCursor;
+async function requests(append = false, seq) {
+  const params = new URLSearchParams();
+  if (seq) params.set("source_seq", seq);
+  else if (el("request-status").value) params.set("status", el("request-status").value);
+  if (append) params.set("before", requestCursor);
+  const page = await api("requests?" + params);
+  if (!append) el("requests").replaceChildren();
+  if (!page.rows.length && !append) el("requests").textContent = "該当する依頼はありません。";
+  el("requests").append(...page.rows.map(proposal));
+  if (seq) el("request-" + seq)?.scrollIntoView();
+  requestCursor = page.next_before;
+  el("more-requests").hidden = !requestCursor;
+}
+action(el("refresh-requests"), () => requests());
+action(el("more-requests"), () => requests(true));
+el("request-status").onchange = () => el("refresh-requests").click();
+window.addEventListener("hashchange", () => {
+  if (user) requests(false, location.hash.match(/^#request-(\d+)$/)?.[1])
+    .catch(err => { el("notice").textContent = err.message; });
+});
