@@ -272,6 +272,26 @@ fn classify_glyphwiki_name_distinguishes_radicals_bmp_and_ext_f() {
         moji_kage_ai::classify_glyphwiki_name("u30af8"),
         Some((moji_kage_ai::GlyphCategory::WholeKanji, 3))
     );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("koseki-000100"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 2))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("juki-0001"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 2))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("toki-0001"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 2))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("jmj-000100"),
+        Some((moji_kage_ai::GlyphCategory::MjExisting, 2))
+    );
+    assert_eq!(
+        moji_kage_ai::classify_glyphwiki_name("u2ff0-u6728-u6728"),
+        Some((moji_kage_ai::GlyphCategory::WholeKanji, 3))
+    );
 }
 
 #[test]

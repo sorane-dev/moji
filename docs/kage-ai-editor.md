@@ -246,6 +246,22 @@ dump="$src/glyphwiki/dump.tar.gz"
 
 収録済み定義からの更新では修正案 633 字、再導出案 745 字を採用し、1,331 字は変更しませんでした。選定時の 128 px（閾値 0.40）では IoU の低下がなく、検算用の 256 px（閾値 0.50）では 111 字で低下し、うち 17 字は低下幅が 0.01 を超えました。部品を参照する字は 978 字から 893 字に減りました。自動判定だけでは字形の正しさや部品の再利用性を保証できません。
 
+#### `GJ-2026-12-13.2`（v7 構造改善・220k重複排除索引・階段正規化・部品矩形フィット）
+
+同じ `acgjm-20260818.zip` を基準に、検索索引の 220k 拡張・異体エイリアス重複排除・段階的 KAGE 正規化・位相優先の `repair` / `reconstruct`・部品 `99:` 矩形フィットを適用し、`1,205` 字の再導出と全 `2,709` 字の `refine-catalog --phase GJ-2026-12-13.2` を実施しました（`1,668 / 2,709` 字を更新）。
+
+| 評価指標（全 2,709 字） | `GJ-2026-12-13.1`（変更前） | `GJ-2026-12-13.2`（変更後） | 変化 |
+| --- | ---: | ---: | ---: |
+| `HighConfidence` | 1,996 (73.68%) | 2,618 (96.64%) | +622（降格 0） |
+| `NeedsReview` / `Abstain` | 713 (26.32%) / 0 | 91 (3.36%) / 0 | -622 |
+| 128 px 平均 IoU / 中央値 IoU | 0.8726 / 0.8756 | 0.8792 / 0.8812 | +0.0066 / +0.0056 |
+| 位相エラー字数（`topo_any`） | 516（新穴 406・開穴 148） | 12（新穴 7・開穴 5） | -97.7% |
+| 余剰塊 &gt; 22 / 欠損塊 &gt; 18 / IoU &lt; 0.78 | 228 / 35 / 5 | 77 / 7 / 0 | -66.2% / -80.0% / -100% |
+| KAGE 構文病理合計 | 10,684 | 6,132 | -42.6% |
+| 部品参照 (`99:`) を含む字 | 893 (33.0%) | 921 (34.0%) | +28 |
+
+Fit-Gap `mincho-v4` 実フォント監査（`moji-kage audit-all` · `acgjm_ai` N=2,706、公式既登録 3 字除く）では、平均 IoU `0.8714 -> 0.8777`、p10 IoU `0.8302 -> 0.8415`、p50 IoU `0.8748 -> 0.8799`、Chamfer `0.3779 -> 0.3587` px、インク差バイアス `+0.00825 -> +0.00730`、穴保存率 `0.9498 -> 0.9555` に改善し、`acgjm_ai_review`（713 → 91 字）の平均 IoU も `0.8669 -> 0.8959` へ向上しました。
+
 ### 評価用データの分離とレビューの利用
 
 - `bench` と `eval` は元の dump から漢字、仮名、変形仮名の元字を固定順に抽出し、同じ関連字・基底字の系列と同一の KAGE 文字列を検索索引から除きます。学習時にも同じ dump で `train --holdout-per-script 6`（`bench`）、または `10`（`eval --samples 30`）を指定します。既存の学習済みモデルには遡及しません。
@@ -290,7 +306,7 @@ codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI
 
 #### 筆画構成の再推定と承認履歴
 
-Rust の `reconstruct` は漢字の導出と MCP の自動調整で共用します。導出では他の候補から、MCP では公開カタログの高信頼候補から部品の配置例を集めます。高信頼は自動評価の結果であり、人の承認は別途必要です。配置例は最大256件です。実際に描いた部品の画素が参照に重なるかを調べ、既存の複数の筆画をまとめて置き換えます。筆画の追加、削除、分割、結合、短縮、直線化も候補にします。各回の上位4案を丸めた定義から再描画し、最大6回更新します。変更内容は `edits` に記録します。
+Rust の `reconstruct` は漢字の導出と MCP の自動調整で共用します。導出では他の候補から、MCP では公開カタログの高信頼候補から部品の配置例を集めます。高信頼は自動評価の結果であり、人の承認は別途必要です。配置例は最大256件です。実際に描いた部品の画素が参照に重なるかを調べ、参照インクの矩形に合わせた `99:` 部品配置フィットを適用したうえで、既存の複数の筆画をまとめて置き換えます。筆画の追加、削除、分割、結合、短縮、直線化も候補にします。各回の上位10案を評価し（上位6案には1ラウンドの微調整を実施）、丸めた定義から再描画して最大6回更新します。変更内容は `edits` に記録します。
 
 囲みなどの `topology` に加え、128px の細線上で交差・接続・折れ・斜めの終端・その他の終端を検出します。同種の点を半径6px以内で一対一に対応付け、両側の未対応点数を `landmarks` として返します。斜めの終端は払いの近似です。装飾や近接する線にも反応するため、字の正誤や筆順を示す数値ではありません。また、参照と候補の黒い連結領域の間で12画素以上重なる組を数え、参照の一つの領域が候補で複数に分かれた場合は分断、逆の場合は誤接続として `connectivity` に記録します。再推定では従来の調整結果に対して IoU が上がり、欠落・囲みの各指摘数、分断数、誤接続数、未対応点の合計がそれぞれ維持または減少した案を選びます。
 
@@ -335,19 +351,20 @@ python3 scripts/extract_gj_codes.py --originals ~/.cache/moji-originals --out ~/
 # 2. CLI のリリースビルド（GPU 利用時は crates/moji-kage-ai の feature を有効化）
 cargo build --release -p moji-kage-ai-cli
 
-# 3. 未定義 GJ の監査・学習・55k索引化・並列レジューム導出・TTF/ショーケース出力
+# 3. 未定義 GJ の監査・学習・220k重複排除索引化・並列レジューム導出・カタログ改善・TTF/ショーケース出力
 ./target/release/moji-kage-ai audit-gj --originals ~/.cache/moji-originals --out-dir ~/.cache/moji-work
 ./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model encoder --out ~/.cache/moji-work/encoder.bpk --epochs 6 --batch-size 16 --max-samples 1200 --device flex
 ./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --model stroke --out ~/.cache/moji-work/stroke.bpk --epochs 6 --batch-size 16 --max-samples 614 --device flex
-./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 55000
-./target/release/moji-kage-ai derive --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --offset 0 --limit 0 --checkpoint-every 50 --resume --jobs 2 --out ~/.cache/moji-work/gj-drafts-all-2709.jsonl
+./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki-expanded.mki --max-entries 220000
+./target/release/moji-kage-ai derive --index ~/.cache/moji-work/glyphwiki-expanded.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --offset 0 --limit 0 --checkpoint-every 50 --resume --jobs 2 --out ~/.cache/moji-work/gj-drafts-all-2709.jsonl
+./target/release/moji-kage-ai refine-catalog --catalog crates/moji-kage-editor/public/gj-catalog.json --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --drafts ~/.cache/moji-work/gj-drafts-v7.jsonl --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --phase GJ-2026-12-13.2 --out ~/.cache/moji-work/gj-catalog-v7.json
 ./target/release/moji-kage-ai export-kage --drafts ~/.cache/moji-work/gj-drafts-all-2709.jsonl --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --min-status high_confidence --out-dir ~/.cache/moji-work/gj-export-all-2709 --ttf ~/.cache/moji-work/gj-export-all-2709/gj-kage-mincho-all.ttf
 ./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out ~/.cache/moji-work/gj-showcase.json --phase "Phase 6B"
 ./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-all-2709.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --no-ref-png --max-candidates 0 --out ~/.cache/moji-work/gj-catalog.json --phase "Phase 6B (All 2709)"
 # ブラウザから出力した gj-local-reviews.jsonl 等を閉ループで再学習・索引へ還流する場合:
 ./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --model stroke --out ~/.cache/moji-work/stroke-v2.bpk --epochs 6 --batch-size 16 --max-samples 614 --device flex
-./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 55000
-./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-phase6b.json --compare ~/.cache/moji-work/bench-phase6a.json
+./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki-expanded.mki --max-entries 220000
+./target/release/moji-kage-ai bench --index ~/.cache/moji-work/glyphwiki-expanded.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --out ~/.cache/moji-work/bench-v7.json --compare ~/.cache/moji-work/bench-phase6b.json
 
 # 4. Web エディターの WASM ビルドとサーバー起動
 (cd crates/moji-kage-editor && trunk build --release --public-url ./ --dist ../../site/public/kage-editor)

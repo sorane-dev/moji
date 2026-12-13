@@ -163,24 +163,14 @@ pub fn extract_font_glyph_by_id(
     extract_font_glyph_by_id_opts(id, face, gid, align, script_override, codepoint, true)
 }
 
-pub fn extract_font_glyph_by_id_opts(
-    id: &str,
+fn rasterize_collector_mask(
     face: &Face<'_>,
     gid: GlyphId,
+    collector: &SegmentCollector,
     align: FontAlignMode,
-    script_override: Option<ScriptHint>,
-    codepoint: Option<u32>,
-    with_preview_png: bool,
-) -> Result<TargetGlyph, GlyphIoError> {
-    let mut collector = SegmentCollector::new();
-    let bbox = face.outline_glyph(gid, &mut collector);
-
-    let total_segs = (collector.curves + collector.lines).max(1) as f32;
-    let curve_ratio = collector.curves as f32 / total_segs;
-    let script_hint = script_override
-        .unwrap_or_else(|| infer_script_hint(codepoint, curve_ratio, collector.contours));
-
-    let size = 128u32;
+    bbox: Option<ttf_parser::Rect>,
+    size: u32,
+) -> Result<Vec<f32>, GlyphIoError> {
     let mut pixmap = Pixmap::new(size, size)
         .ok_or_else(|| GlyphIoError::Format("pixmap alloc failed".into()))?;
 
@@ -189,7 +179,7 @@ pub fn extract_font_glyph_by_id_opts(
     let desc = face.descender() as f32;
     let v_span = (asc - desc).max(upem);
 
-    // Map font coordinates into 200x200 KAGE space first, then scale to 128x128.
+    // Map font coordinates into 200x200 KAGE space first, then scale to size x size.
     let map_pt: Box<dyn Fn(f32, f32) -> (f32, f32)> = match (align, bbox) {
         (FontAlignMode::TightInk, Some(rect)) => {
             let bw = (rect.x_max as f32 - rect.x_min as f32).max(1.0);
@@ -256,13 +246,50 @@ pub fn extract_font_glyph_by_id_opts(
         );
     }
 
-    let ink_128: Vec<f32> = pixmap
+    Ok(pixmap
         .data()
         .iter()
         .skip(3)
         .step_by(4)
         .map(|&a| a as f32 / 255.0)
-        .collect();
+        .collect())
+}
+
+pub fn rasterize_font_glyph_by_codepoint(
+    font_bytes: &[u8],
+    codepoint: u32,
+    align: FontAlignMode,
+    size: u32,
+) -> Result<Vec<f32>, GlyphIoError> {
+    let face = Face::parse(font_bytes, 0).map_err(|e| GlyphIoError::FontParse(e.to_string()))?;
+    let ch = char::from_u32(codepoint)
+        .ok_or_else(|| GlyphIoError::GlyphNotFound(format!("invalid scalar U+{codepoint:X}")))?;
+    let gid = face
+        .glyph_index(ch)
+        .ok_or_else(|| GlyphIoError::GlyphNotFound(format!("U+{codepoint:X}")))?;
+    let mut collector = SegmentCollector::new();
+    let bbox = face.outline_glyph(gid, &mut collector);
+    rasterize_collector_mask(&face, gid, &collector, align, bbox, size)
+}
+
+pub fn extract_font_glyph_by_id_opts(
+    id: &str,
+    face: &Face<'_>,
+    gid: GlyphId,
+    align: FontAlignMode,
+    script_override: Option<ScriptHint>,
+    codepoint: Option<u32>,
+    with_preview_png: bool,
+) -> Result<TargetGlyph, GlyphIoError> {
+    let mut collector = SegmentCollector::new();
+    let bbox = face.outline_glyph(gid, &mut collector);
+
+    let total_segs = (collector.curves + collector.lines).max(1) as f32;
+    let curve_ratio = collector.curves as f32 / total_segs;
+    let script_hint = script_override
+        .unwrap_or_else(|| infer_script_hint(codepoint, curve_ratio, collector.contours));
+
+    let ink_128 = rasterize_collector_mask(face, gid, &collector, align, bbox, 128)?;
 
     Ok(build_target_glyph(
         id,

@@ -117,6 +117,51 @@ fn extract_strokes_from_grid(
             })
             .collect();
 
+        if script_hint == ScriptHint::Kanji && pts_kage.len() >= 10 {
+            let p0 = pts_kage[0];
+            let p1 = pts_kage[pts_kage.len() - 1];
+            let dx = p1.x - p0.x;
+            let dy = p1.y - p0.y;
+            let chord = (dx * dx + dy * dy).sqrt();
+            let arc_len: f32 = pts_kage
+                .windows(2)
+                .map(|w| ((w[1].x - w[0].x).powi(2) + (w[1].y - w[0].y).powi(2)).sqrt())
+                .sum();
+            if chord < arc_len * 0.45 {
+                let mut max_idx = 0usize;
+                let mut max_d = -1.0f32;
+                let seg_len_sq = dx * dx + dy * dy;
+                for (i, &p) in pts_kage.iter().enumerate() {
+                    let d = if chord < 8.0 || seg_len_sq <= 1e-4 {
+                        ((p.x - p0.x).powi(2) + (p.y - p0.y).powi(2)).sqrt()
+                    } else {
+                        let t =
+                            (((p.x - p0.x) * dx + (p.y - p0.y) * dy) / seg_len_sq).clamp(0.0, 1.0);
+                        let px = p0.x + t * dx;
+                        let py = p0.y + t * dy;
+                        ((p.x - px).powi(2) + (p.y - py).powi(2)).sqrt()
+                    };
+                    if d > max_d {
+                        max_d = d;
+                        max_idx = i;
+                    }
+                }
+                if max_idx >= 3 && max_idx + 3 < pts_kage.len() {
+                    strokes.push(fit_kage_stroke(
+                        &pts_kage[..=max_idx],
+                        &widths_kage[..=max_idx],
+                        script_hint,
+                    ));
+                    strokes.push(fit_kage_stroke(
+                        &pts_kage[max_idx..],
+                        &widths_kage[max_idx..],
+                        script_hint,
+                    ));
+                    continue;
+                }
+            }
+        }
+
         let stroke = fit_kage_stroke(&pts_kage, &widths_kage, script_hint);
         strokes.push(stroke);
     }
@@ -760,9 +805,9 @@ fn fit_kage_stroke(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> Ka
         return KageStroke::new(StrokeKind::Bend, head, tail, vec![p_start, elbow, p_end]);
     }
 
-    // 4. Closed loop or genuine inflection or strong Kana/Kuzushiji curve -> Cubic Bezier (6)
+    // 4. Closed loop (non-Kanji) or genuine inflection or strong Kana/Kuzushiji curve -> Cubic Bezier (6)
     let inflections = count_curvature_sign_changes(pts);
-    if chord < arc_len * 0.45
+    if (script_hint != ScriptHint::Kanji && chord < arc_len * 0.45)
         || (inflections >= 1 && max_dev > 5.5)
         || (script_hint != ScriptHint::Kanji && max_dev > 7.0)
     {
@@ -944,14 +989,30 @@ fn fit_cubic_controls(pts: &[Point]) -> (Point, Point) {
         by2 += b2 * ry;
     }
 
+    let def1 = p0.lerp(p3, 1.0 / 3.0);
+    let def2 = p0.lerp(p3, 2.0 / 3.0);
+    let reg = 0.05f64;
+    a11 += reg;
+    a22 += reg;
+    bx1 += reg * def1.x as f64;
+    by1 += reg * def1.y as f64;
+    bx2 += reg * def2.x as f64;
+    by2 += reg * def2.y as f64;
+
     let det = a11 * a22 - a12 * a12;
     if det.abs() < 1e-6 {
-        return (p0.lerp(p3, 0.33), p0.lerp(p3, 0.67));
+        return (def1, def2);
     }
-    let c1x = ((a22 * bx1 - a12 * bx2) / det).clamp(0.0, 200.0) as f32;
-    let c1y = ((a22 * by1 - a12 * by2) / det).clamp(0.0, 200.0) as f32;
-    let c2x = ((a11 * bx2 - a12 * bx1) / det).clamp(0.0, 200.0) as f32;
-    let c2y = ((a11 * by2 - a12 * by1) / det).clamp(0.0, 200.0) as f32;
+    let margin = (p0.dist(p3) * 0.65).max(24.0);
+    let x_lo = (p0.x.min(p3.x) - margin).max(0.0);
+    let x_hi = (p0.x.max(p3.x) + margin).min(200.0);
+    let y_lo = (p0.y.min(p3.y) - margin).max(0.0);
+    let y_hi = (p0.y.max(p3.y) + margin).min(200.0);
+
+    let c1x = (((a22 * bx1 - a12 * bx2) / det) as f32).clamp(x_lo, x_hi);
+    let c1y = (((a22 * by1 - a12 * by2) / det) as f32).clamp(y_lo, y_hi);
+    let c2x = (((a11 * bx2 - a12 * bx1) / det) as f32).clamp(x_lo, x_hi);
+    let c2y = (((a11 * by2 - a12 * by1) / det) as f32).clamp(y_lo, y_hi);
     (Point::new(c1x, c1y), Point::new(c2x, c2y))
 }
 
@@ -1039,9 +1100,14 @@ pub fn fill_residual_holes(
             optimize_components: cur_glyph.component_count() > 0,
             optimize_strokes: true,
             optimize_ornaments: false,
-            prune_redundant_strokes: false,
+            prune_redundant_strokes: true,
         };
-        let (filled, filled_rep) = optimize_kage(target, &cand_glyph, store, &opt_cfg);
+        let (filled_opt, _) = optimize_kage(target, &cand_glyph, store, &opt_cfg);
+        let (filled, filled_rep) =
+            crate::canonicalize_if_acceptable(target, &filled_opt, store, style);
+        if filled_rep.topology.errors() > cur_rep.topology.errors() {
+            break;
+        }
         let reduces_missing_blob = filled_rep.max_missing_blob + 3 <= cur_rep.max_missing_blob
             && filled_rep.max_extra_blob <= cur_rep.max_extra_blob + 2
             && filled_rep.iou >= cur_rep.iou - 0.001

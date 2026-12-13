@@ -1,3 +1,4 @@
+pub mod canonicalize;
 #[cfg(feature = "native")]
 pub mod deriver;
 pub mod eval;
@@ -15,6 +16,9 @@ pub mod skeleton_trace;
 pub mod strategies;
 mod topology;
 
+pub use canonicalize::{
+    KagePathologies, canonicalize_if_acceptable, canonicalize_kage_glyph, count_kage_pathologies,
+};
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
 pub use eval::{

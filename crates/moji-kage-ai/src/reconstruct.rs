@@ -5,8 +5,9 @@ use moji_glyph_io::TargetGlyph;
 use moji_kage_engine::{FontStyle, StyleParams, raster::StrokeRasterCache};
 use moji_kage_format::{
     GlyphStore,
-    doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind, parse_kage_doc},
+    doc::{ComponentRef, KageEntry, KageGlyph, KageStroke, Point, StrokeKind, parse_kage_doc},
 };
+use std::collections::HashMap;
 
 struct Edit {
     remove: Vec<usize>,
@@ -128,12 +129,99 @@ fn pixels(mask: &[f32]) -> Vec<usize> {
         .collect()
 }
 
+fn tight_ink_bbox_kage(
+    mask: &[f32],
+    rx0: f32,
+    ry0: f32,
+    rx1: f32,
+    ry1: f32,
+) -> Option<(f32, f32, f32, f32)> {
+    let px0 = ((rx0 * 0.64).floor() as isize).clamp(0, 127) as usize;
+    let py0 = ((ry0 * 0.64).floor() as isize).clamp(0, 127) as usize;
+    let px1 = ((rx1 * 0.64).ceil() as isize).clamp(0, 127) as usize;
+    let py1 = ((ry1 * 0.64).ceil() as isize).clamp(0, 127) as usize;
+    if px0 > px1 || py0 > py1 {
+        return None;
+    }
+    let mut min_x = usize::MAX;
+    let mut min_y = usize::MAX;
+    let mut max_x = 0usize;
+    let mut max_y = 0usize;
+    let mut found = false;
+    for y in py0..=py1 {
+        for x in px0..=px1 {
+            if mask[y * 128 + x] >= 0.4 {
+                found = true;
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    if !found {
+        return None;
+    }
+    Some((
+        min_x as f32 * 200.0 / 128.0,
+        min_y as f32 * 200.0 / 128.0,
+        (max_x + 1) as f32 * 200.0 / 128.0,
+        (max_y + 1) as f32 * 200.0 / 128.0,
+    ))
+}
+
+fn fit_component_box_to_region(
+    comp: &ComponentRef,
+    unit_norm: (f32, f32, f32, f32),
+    target: &[f32],
+) -> Option<ComponentRef> {
+    let pad = 14.0f32;
+    let rx0 = (comp.x1.min(comp.x2) - pad).clamp(0.0, 200.0);
+    let ry0 = (comp.y1.min(comp.y2) - pad).clamp(0.0, 200.0);
+    let rx1 = (comp.x1.max(comp.x2) + pad).clamp(0.0, 200.0);
+    let ry1 = (comp.y1.max(comp.y2) + pad).clamp(0.0, 200.0);
+    let (tx0, ty0, tx1, ty1) = tight_ink_bbox_kage(target, rx0, ry0, rx1, ry1)?;
+    if tx1 - tx0 < 6.0 || ty1 - ty0 < 6.0 {
+        return None;
+    }
+    let x_pad = 4.5f32.min((tx1 - tx0) * 0.15);
+    let y_pad = 2.0f32.min((ty1 - ty0) * 0.10);
+    let cx0 = tx0 + x_pad;
+    let cx1 = tx1 - x_pad;
+    let cy0 = ty0 + y_pad;
+    let cy1 = ty1 - y_pad;
+    let (nx0, ny0, nx1, ny1) = unit_norm;
+    let span_x = (nx1 - nx0).max(0.15);
+    let span_y = (ny1 - ny0).max(0.15);
+    let new_w = (cx1 - cx0) / span_x;
+    let new_h = (cy1 - cy0) / span_y;
+    let x1 = (cx0 - nx0 * new_w).clamp(0.0, 192.0);
+    let y1 = (cy0 - ny0 * new_h).clamp(0.0, 192.0);
+    let x2 = (x1 + new_w).clamp(x1 + 8.0, 200.0);
+    let y2 = (y1 + new_h).clamp(y1 + 8.0, 200.0);
+    let diff = (x1 - comp.x1)
+        .abs()
+        .max((y1 - comp.y1).abs())
+        .max((x2 - comp.x2).abs())
+        .max((y2 - comp.y2).abs());
+    if diff < 3.0 {
+        return None;
+    }
+    let mut fitted = comp.clone();
+    fitted.x1 = x1;
+    fitted.y1 = y1;
+    fitted.x2 = x2;
+    fitted.y2 = y2;
+    Some(fitted)
+}
+
 fn edits(
     g: &KageGlyph,
     target: &[f32],
     store: &dyn GlyphStore,
     style: FontStyle,
     parts: &[KageEntry],
+    allow_topo_edits: bool,
 ) -> Vec<Edit> {
     let cache = StrokeRasterCache::build(g, store, StyleParams::for_style(style), 128);
     let masks: Vec<_> = (0..g.entries.len())
@@ -171,7 +259,9 @@ fn edits(
             }
             delta[i] = 0;
         }
-        if gain > 0 && (kind != "add" || gain >= 16) {
+        if (gain > 0 || (allow_topo_edits && gain >= -12 && kind != "add"))
+            && (kind != "add" || gain >= 16)
+        {
             out.push(Edit {
                 remove,
                 add,
@@ -183,30 +273,91 @@ fn edits(
     // An observed placement may replace several traced strokes at once.
     // Compare the actual ink footprint, not the usually oversized 99 box.
     let mut footprint = vec![false; 128 * 128];
-    for part in parts.iter().take(256) {
-        if !matches!(part, KageEntry::Component(_)) || g.entries.contains(part) {
-            continue;
+    let mut dilated = vec![false; 128 * 128];
+    let mut unit_boxes: HashMap<&str, Option<(f32, f32, f32, f32)>> = HashMap::new();
+    let mut try_reuse_part = |part: &KageEntry| -> bool {
+        if g.entries.contains(part) {
+            return false;
         }
         let ink = render(part);
-        if ink.len() < 64 || ink.iter().filter(|&&i| target[i] >= 0.4).count() * 4 < ink.len() * 3 {
-            continue;
+        let hits = ink.iter().filter(|&&i| target[i] >= 0.4).count();
+        let overlaps = ink.len() >= 48 && hits * 4 >= ink.len();
+        if ink.len() < 64 || hits * 4 < ink.len() * 3 {
+            return overlaps;
         }
         for &i in &ink {
             footprint[i] = true;
+            let px = i % 128;
+            let py = i / 128;
+            for ny in py.saturating_sub(2)..=(py + 2).min(127) {
+                let row = ny * 128;
+                for nx in px.saturating_sub(2)..=(px + 2).min(127) {
+                    dilated[row + nx] = true;
+                }
+            }
         }
         let remove: Vec<_> = masks
             .iter()
             .enumerate()
             .filter_map(|(j, m)| {
-                (!m.is_empty() && m.iter().filter(|&&i| footprint[i]).count() * 2 >= m.len())
-                    .then_some(j)
+                if m.is_empty() {
+                    return None;
+                }
+                let exact_hits = m.iter().filter(|&&i| footprint[i]).count();
+                let dil_hits = m.iter().filter(|&&i| dilated[i]).count();
+                (exact_hits * 2 >= m.len() || dil_hits * 3 >= m.len() * 2).then_some(j)
             })
             .collect();
         for &i in &ink {
             footprint[i] = false;
+            let px = i % 128;
+            let py = i / 128;
+            for ny in py.saturating_sub(2)..=(py + 2).min(127) {
+                let row = ny * 128;
+                for nx in px.saturating_sub(2)..=(px + 2).min(127) {
+                    dilated[row + nx] = false;
+                }
+            }
         }
         if !remove.is_empty() && remove.len() < g.entries.len() {
             submit(remove, vec![part.clone()], &[&ink], "reuse");
+        }
+        overlaps
+    };
+    for part in parts.iter().take(256) {
+        let KageEntry::Component(comp) = part else {
+            continue;
+        };
+        let raw_overlaps = try_reuse_part(part);
+        if raw_overlaps && (comp.x2 - comp.x1 < 185.0 || comp.y2 - comp.y1 < 185.0) {
+            let unit_norm = *unit_boxes.entry(comp.name.as_str()).or_insert_with(|| {
+                let probe = KageEntry::Component(ComponentRef {
+                    a1: 0,
+                    a2: 0,
+                    x1: 0.0,
+                    y1: 0.0,
+                    x2: 200.0,
+                    y2: 200.0,
+                    name: comp.name.clone(),
+                    stretch: None,
+                });
+                let m = cache.rasterize_single_entry(&probe, store);
+                tight_ink_bbox_kage(&m, 0.0, 0.0, 200.0, 200.0).map(|(x0, y0, x1, y1)| {
+                    let xp = 4.5f32.min((x1 - x0) * 0.15);
+                    let yp = 2.0f32.min((y1 - y0) * 0.10);
+                    (
+                        (x0 + xp) / 200.0,
+                        (y0 + yp) / 200.0,
+                        (x1 - xp) / 200.0,
+                        (y1 - yp) / 200.0,
+                    )
+                })
+            });
+            if let Some(unit) = unit_norm
+                && let Some(fitted) = fit_component_box_to_region(comp, unit, target)
+            {
+                try_reuse_part(&KageEntry::Component(fitted));
+            }
         }
     }
     for (e, m) in axes.iter().zip(&axis_masks) {
@@ -371,7 +522,154 @@ fn score(q: &QualityReport, base: &QualityReport, model: Option<&ReviewRanker>) 
     let preference = model.map_or(0., |m| {
         0.002 * (m.preference(q) - m.preference(base)).tanh()
     });
-    q.iou - 0.004 * q.topology.errors() as f32 - 0.00035 * q.landmarks.total() as f32 + preference
+    q.iou - 0.008 * q.topology.errors() as f32 - 0.00035 * q.landmarks.total() as f32 + preference
+}
+
+fn quick_mask_iou(target: &[f32], rendered: &[f32]) -> f32 {
+    let mut inter = 0u32;
+    let mut union = 0u32;
+    for i in 0..target.len().min(rendered.len()) {
+        let t = target[i] >= 0.4;
+        let r = rendered[i] >= 0.4;
+        if t && r {
+            inter += 1;
+        }
+        if t || r {
+            union += 1;
+        }
+    }
+    if union == 0 {
+        0.0
+    } else {
+        inter as f32 / union as f32
+    }
+}
+
+fn micro_polish_added(
+    target: &[f32],
+    trial: &mut KageGlyph,
+    start_new: usize,
+    store: &dyn GlyphStore,
+    params: StyleParams,
+) {
+    if start_new >= trial.entries.len() {
+        return;
+    }
+    let prefix = KageGlyph {
+        entries: trial.entries[..start_new].to_vec(),
+    };
+    let prefix_mask = moji_kage_engine::rasterize_doc_glyph(&prefix, store, params, 128);
+    let max_idx = trial.entries.len().min(start_new + 3);
+    for idx in start_new..max_idx {
+        let mut rest_mask = prefix_mask.clone();
+        for (j, e) in trial.entries.iter().enumerate() {
+            if j >= start_new && j != idx {
+                let m = moji_kage_engine::rasterize_doc_glyph(
+                    &KageGlyph {
+                        entries: vec![e.clone()],
+                    },
+                    store,
+                    params,
+                    128,
+                );
+                for (dst, src) in rest_mask.iter_mut().zip(m) {
+                    if src > *dst {
+                        *dst = src;
+                    }
+                }
+            }
+        }
+        let render_with = |entry: &KageEntry| {
+            let m = moji_kage_engine::rasterize_doc_glyph(
+                &KageGlyph {
+                    entries: vec![entry.clone()],
+                },
+                store,
+                params,
+                128,
+            );
+            let mut combined = rest_mask.clone();
+            for (dst, src) in combined.iter_mut().zip(m) {
+                if src > *dst {
+                    *dst = src;
+                }
+            }
+            quick_mask_iou(target, &combined)
+        };
+        let mut best_entry = trial.entries[idx].clone();
+        let mut best_iou = render_with(&best_entry);
+        let orig = best_entry.clone();
+        match orig {
+            KageEntry::Component(ref comp) => {
+                for delta in [-4.0f32, 4.0] {
+                    for (dx, dy) in [(delta, 0.0), (0.0, delta)] {
+                        let mut c = comp.clone();
+                        c.x1 = (c.x1 + dx).clamp(0.0, 200.0);
+                        c.x2 = (c.x2 + dx).clamp(0.0, 200.0);
+                        c.y1 = (c.y1 + dy).clamp(0.0, 200.0);
+                        c.y2 = (c.y2 + dy).clamp(0.0, 200.0);
+                        if c.x2 >= c.x1 + 8.0 && c.y2 >= c.y1 + 8.0 {
+                            let cand = KageEntry::Component(c);
+                            let score = render_with(&cand);
+                            if score > best_iou + 1e-4 {
+                                best_iou = score;
+                                best_entry = cand;
+                            }
+                        }
+                    }
+                    for edge in 0..4 {
+                        let mut c = comp.clone();
+                        match edge {
+                            0 => c.x1 = (c.x1 + delta).clamp(0.0, c.x2 - 8.0),
+                            1 => c.y1 = (c.y1 + delta).clamp(0.0, c.y2 - 8.0),
+                            2 => c.x2 = (c.x2 + delta).clamp(c.x1 + 8.0, 200.0),
+                            _ => c.y2 = (c.y2 + delta).clamp(c.y1 + 8.0, 200.0),
+                        }
+                        let cand = KageEntry::Component(c);
+                        let score = render_with(&cand);
+                        if score > best_iou + 1e-4 {
+                            best_iou = score;
+                            best_entry = cand;
+                        }
+                    }
+                }
+            }
+            KageEntry::Stroke(ref s) if s.points.len() >= 2 => {
+                for (dx, dy) in [(-3.0f32, 0.0), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
+                    let mut ns = s.clone();
+                    for p in &mut ns.points {
+                        p.x = (p.x + dx).clamp(0.0, 200.0);
+                        p.y = (p.y + dy).clamp(0.0, 200.0);
+                    }
+                    let cand = KageEntry::Stroke(ns);
+                    let score = render_with(&cand);
+                    if score > best_iou + 1e-4 {
+                        best_iou = score;
+                        best_entry = cand;
+                    }
+                }
+                for end in [0, s.points.len() - 1] {
+                    let p = s.points[end];
+                    let other = s.points[if end == 0 { 1 } else { end - 1 }];
+                    let dist = p.dist(other);
+                    if dist >= 4.0 {
+                        for delta in [-4.0f32, 4.0] {
+                            let mut ns = s.clone();
+                            ns.points[end] = p.lerp(other, delta / dist);
+                            let cand = KageEntry::Stroke(ns);
+                            let score = render_with(&cand);
+                            if score > best_iou + 1e-4 {
+                                best_iou = score;
+                                best_entry = cand;
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        trial.entries[idx] = best_entry;
+    }
 }
 
 /// Parts must be resolvable in the same store as the original definition.
@@ -388,6 +686,7 @@ pub fn reconstruct(
     let mut steps = Vec::new();
     let initial_errors = q.landmarks.total();
     let connections = q.connectivity;
+    let params = StyleParams::for_style(style);
     if g.entries.len() > 64
         || g.entries
             .iter()
@@ -402,17 +701,28 @@ pub fn reconstruct(
             store,
             style,
             if round == 0 { parts } else { &[] },
+            q.topology.errors() > 0,
         );
         let mut best = None;
         let mut best_score = score(&q, &q, model);
-        for op in options.into_iter().take(4) {
+        for (opt_idx, op) in options.into_iter().take(10).enumerate() {
             let mut trial = g.clone();
             for &j in op.remove.iter().rev() {
                 trial.entries.remove(j);
             }
+            let start_new = trial.entries.len();
             trial.entries.extend(op.add);
             if trial.entries.is_empty() || trial.entries.len() > 64 {
                 continue;
+            }
+            if opt_idx < 6 {
+                micro_polish_added(
+                    &target.features_128.ink,
+                    &mut trial,
+                    start_new,
+                    store,
+                    params,
+                );
             }
             let Ok(trial) = parse_kage_doc(&trial.to_kage_string()) else {
                 continue;
@@ -421,7 +731,8 @@ pub fn reconstruct(
             let old = q.topology;
             let new = report.topology;
             let rank = score(&report, &q, model);
-            if report.iou > q.iou
+            let topo_improved = new.errors() < old.errors() && report.iou + 0.005 >= q.iou;
+            if (report.iou > q.iou || topo_improved)
                 && new.missing_marks <= old.missing_marks
                 && new.opened_counters <= old.opened_counters
                 && new.new_counters <= old.new_counters
@@ -534,5 +845,37 @@ mod tests {
         assert!(score(&a, &a, model.as_ref()) < score(&b, &a, model.as_ref()));
         b.iou -= 0.003;
         assert!(score(&a, &a, model.as_ref()) > score(&b, &a, model.as_ref()));
+    }
+
+    #[test]
+    fn fitted_component_box_reuse_aligns_misplaced_part() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "partbox",
+            "1:0:0:20:20:180:20$1:0:0:20:20:20:180$1:0:0:180:20:180:180$1:0:0:20:180:180:180",
+        );
+        let target = reference("99:0:0:0:0:90:200:partbox$1:0:0:160:20:160:180", &store);
+        let seed = parse_kage_doc(
+            "1:0:0:12:20:76:20$1:0:0:12:20:12:180$1:0:0:76:20:76:180$1:0:0:12:180:76:180$1:0:0:160:20:160:180",
+        )
+        .unwrap();
+        let misplaced_part = parse_kage_doc("99:0:0:0:0:105:200:partbox")
+            .unwrap()
+            .entries;
+        let (out, q, ops) = reconstruct(
+            &target,
+            &seed,
+            &store,
+            FontStyle::Mincho,
+            &misplaced_part,
+            None,
+        );
+        assert!(
+            ops.contains(&"reuse"),
+            "ops={ops:?} out={}",
+            out.to_kage_string()
+        );
+        assert_eq!(out.component_count(), 1);
+        assert!(q.iou > 0.92, "iou={}", q.iou);
     }
 }
