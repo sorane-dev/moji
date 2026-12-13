@@ -45,8 +45,13 @@ code{overflow-wrap:anywhere}pre{font:13px/1.6 monospace;white-space:pre-wrap;ove
 <script>
 const rows=__ROWS__;
 const $=s=>document.querySelector(s);
-const views={width:['reference','fallback','projected','fixed','variable'],segment:['reference','tiered','fixed','segment','variable'],standard:['reference','source','opt','smooth','fallback'],merge:['reference','fallback','separate','merged','variable']};
-const labels={tiered:'既存の太さ指定',segment:'区間ごとに固定',reference:'原字',source:'元のKAGE',opt:'画ごと',smooth:'接線補正',fallback:'標準案',projected:'中心線をKAGE化',fixed:'固定幅',variable:'可変幅',separate:'連結なし',merged:'連結あり'};
+if(rows.every(r=>r.initial_brush)){
+ $('#mode').add(new Option('中心線の再探索','refine'),0);
+ $('#sort').add(new Option('再探索の効果が大きい順','refit'),0);
+ $('#mode').value='refine';$('#sort').value='refit';
+}
+const views={refine:['reference','fallback','tiered','initial','variable'],width:['reference','fallback','projected','fixed','variable'],segment:['reference','tiered','fixed','segment','variable'],standard:['reference','source','opt','smooth','fallback'],merge:['reference','fallback','separate','merged','variable']};
+const labels={initial:'再探索前',tiered:'既存の太さ指定',segment:'区間ごとに固定',reference:'原字',source:'元のKAGE',opt:'画ごと',smooth:'接線補正',fallback:'標準案',projected:'中心線をKAGE化',fixed:'固定幅',variable:'可変幅',separate:'連結なし',merged:'連結あり'};
 const delta=(r,key)=>r.metrics.variable.iou256-r.metrics[key].iou256;
 const signed=n=>(n>=0?'+':'')+n.toFixed(4);
 let page=0;
@@ -71,9 +76,9 @@ async function draw(canvas,r,key,ref,diff,line){
   }
  }
  ctx.putImageData(data,0,0);
- if(line&&['variable','fixed','segment','projected','reference'].includes(key)){
+ if(line&&['initial','variable','fixed','segment','projected','reference'].includes(key)){
   ctx.scale(1.28,1.28);ctx.strokeStyle='#e29927';ctx.lineWidth=1;
-  for(const path of r.brush.paths){
+  for(const path of (key==='initial'?r.initial_brush:r.brush).paths){
    ctx.beginPath();ctx.moveTo(path.start.x,path.start.y);
    for(const c of path.curves)ctx.bezierCurveTo(c.c1.x,c.c1.y,c.c2.x,c.c2.y,c.end.x,c.end.y);
    ctx.stroke();
@@ -84,7 +89,7 @@ async function draw(canvas,r,key,ref,diff,line){
 function render(){
  const q=$('#query').value.trim().toLowerCase(), mode=$('#mode').value;
  const arr=rows.filter(r=>($('#risk').value==='all'||($('#risk').value==='warn'?r.regression:r.priority.length))&&(r.id+' '+r.id.replace('jmj-','MJ')+' '+r.cp+' '+String.fromCodePoint(parseInt(r.cp.slice(2),16))).toLowerCase().includes(q));
- const score={gain:r=>-delta(r,'fixed'),loss:r=>delta(r,'fallback'),weak:r=>r.metrics.variable.iou256,code:r=>r.cp.slice(2)}[$('#sort').value];
+ const score={refit:r=>-delta(r,'initial'),gain:r=>-delta(r,'fixed'),loss:r=>delta(r,'fallback'),weak:r=>r.metrics.variable.iou256,code:r=>r.cp.slice(2)}[$('#sort').value];
  arr.sort((a,b)=>score(a)<score(b)?-1:score(a)>score(b)?1:0);
  const start=page*8,main=$('main');main.replaceChildren();
  $('#count').textContent=arr.length?(start+1)+'–'+Math.min(start+8,arr.length)+' / '+arr.length+' 字':'該当なし';
@@ -93,7 +98,7 @@ function render(){
   const block=el(main,'section'),head=el(block,'header');
   el(head,'h2',r.id.replace('jmj-','MJ')+'　'+r.cp);
   const gain=delta(r,'fallback');
-  el(head,'span',(r.priority.length?'⚠ '+r.priority.join('・')+'　':'')+'標準案比 '+signed(gain)+'　固定幅比 '+signed(delta(r,'fixed')),r.priority.length||gain<0?'risk':'good');
+  el(head,'span',(r.priority.length?'⚠ '+r.priority.join('・')+'　':'')+'標準案比 '+signed(gain)+(mode==='refine'?'　再探索前比 '+signed(delta(r,'initial')):'　固定幅比 '+signed(delta(r,'fixed'))),r.priority.length||gain<0?'risk':'good');
   const grid=el(block,'div',undefined,'grid'),ref=ink(r.images.reference);
   for(const k of views[mode]){
    const fig=el(grid,'figure'),canvas=el(fig,'canvas');

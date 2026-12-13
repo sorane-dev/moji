@@ -92,7 +92,8 @@ def report(out):
               sum(any(m["topology"].values()) for m in ms),
               *(sum(m["connectivity"][a] for m in ms) for a in ["breaks", "joins"]),
               sum(m["ends"] for m in ms))
-    for a, b in [("opt", "smooth"), ("opt", "fallback"), ("separate", "merged"),
+    pairs = [("initial", "variable")] if "initial" in rows[0]["metrics"] else []
+    for a, b in pairs + [("opt", "smooth"), ("opt", "fallback"), ("separate", "merged"),
                  ("fallback", "tiered"), ("segment", "variable"),
                  ("tiered", "variable"), ("fixed", "variable"), ("projected", "variable"), ("fallback", "variable")]:
         diffs = [r["metrics"][b]["iou256"] - r["metrics"][a]["iou256"] for r in rows]

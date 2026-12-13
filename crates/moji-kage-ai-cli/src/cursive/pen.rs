@@ -285,3 +285,198 @@ pub(super) fn per_segment(fixed: &[BrushPath], reference: &[u8]) -> Vec<BrushPat
     }
     parts
 }
+
+// A misplaced thin segment can be a local optimum: changing its radius or
+// one handle in isolation adds ink in the wrong place. Move the whole run
+// (or an endpoint with its handle) and reset width in the same trial.
+fn relocate(paths: &mut [BrushPath], t: &TargetGlyph, reference: &[u8]) {
+    for i in 0..paths.len() {
+        let mut rest = draw(&paths[..i], 128);
+        paint(&paths[i + 1..], 128, &mut rest).unwrap();
+        let p = &mut paths[i];
+        let mut ink = rest.clone();
+        let mut loss = |trial: &BrushPath| {
+            ink.copy_from_slice(&rest);
+            if paint(std::slice::from_ref(trial), 128, &mut ink).is_err() {
+                return f64::INFINITY;
+            }
+            1. - score(&ink, reference) + 0.00015 * distant_ink(t, &ink) as f64
+        };
+        let mut best = loss(p);
+        let thin = p.radius < 1.6
+            || p.curves
+                .iter()
+                .any(|c| c.mid_radius < 1.6 || c.end_radius < 1.6);
+        if !thin && distant_ink(t, &draw(std::slice::from_ref(p), 128)) == 0 {
+            continue;
+        }
+        for mode in 0..3 {
+            let orig = p.clone();
+            for d in [4., 9., 15., 23., 32.] {
+                for (dx, dy) in [
+                    (d, 0.),
+                    (-d, 0.),
+                    (0., d),
+                    (0., -d),
+                    (d, d),
+                    (d, -d),
+                    (-d, d),
+                    (-d, -d),
+                ] {
+                    let shift = |p: &mut P| {
+                        p.x += dx;
+                        p.y += dy;
+                    };
+                    let mut q = orig.clone();
+                    if mode == 0 {
+                        shift(&mut q.start);
+                        for c in &mut q.curves {
+                            shift(&mut c.c1);
+                            shift(&mut c.c2);
+                            shift(&mut c.end);
+                        }
+                    } else if mode == 1 {
+                        shift(&mut q.start);
+                        shift(&mut q.curves[0].c1);
+                    } else {
+                        let c = q.curves.last_mut().unwrap();
+                        shift(&mut c.c2);
+                        shift(&mut c.end);
+                    }
+                    if thin {
+                        q.radius = radius(t, q.start);
+                        let mut start = q.start;
+                        for c in &mut q.curves {
+                            c.mid_radius = radius(t, c.sample(start, 1., 0.5).0);
+                            c.end_radius = radius(t, c.end);
+                            start = c.end;
+                        }
+                    }
+                    let value = loss(&q);
+                    if value + 1e-6 < best {
+                        *p = q;
+                        best = value;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Exact de Casteljau subdivision supplies two additional independent handles
+// at a long span's midpoint, retaining its original tangent and radius.
+fn subdivide(path: &mut BrushPath) {
+    let mut start = path.start;
+    let mut r = path.radius;
+    let mut curves = Vec::new();
+    for &c in &path.curves {
+        if start.dist(c.c1) + c.c1.dist(c.c2) + c.c2.dist(c.end) > 42. {
+            let a = start.lerp(c.c1, 0.5);
+            let b = c.c1.lerp(c.c2, 0.5);
+            let d = c.c2.lerp(c.end, 0.5);
+            curves.push(BrushCurve {
+                c1: a,
+                c2: a.lerp(b, 0.5),
+                end: c.sample(start, r, 0.5).0,
+                mid_radius: c.sample(start, r, 0.25).1,
+                end_radius: c.mid_radius,
+            });
+            curves.push(BrushCurve {
+                c1: b.lerp(d, 0.5),
+                c2: d,
+                end: c.end,
+                mid_radius: c.sample(start, r, 0.75).1,
+                end_radius: c.end_radius,
+            });
+        } else {
+            curves.push(c)
+        }
+        start = c.end;
+        r = c.end_radius;
+    }
+    path.curves = curves;
+}
+
+pub(super) fn refine(paths: &mut Vec<BrushPath>, t: &TargetGlyph, reference: &[u8]) {
+    let mut current = draw(paths, 128);
+    for split in [false, true] {
+        let mut trial = paths.clone();
+        if split {
+            for p in &mut trial {
+                subdivide(p)
+            }
+        } else {
+            relocate(&mut trial, t, reference)
+        }
+        fit(&mut trial, reference);
+        quantize(&mut trial);
+        let candidate = draw(&trial, 128);
+        if score(&candidate, reference) > score(&current, reference) + 0.0001
+            && prefer(t, reference, &candidate, &current)
+        {
+            *paths = trial;
+            current = candidate;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn refit_recovers_a_displaced_hairline() {
+        let line = |y, r| BrushPath {
+            start: P::new(30., y),
+            radius: r,
+            curves: vec![BrushCurve {
+                c1: P::new(75., y),
+                c2: P::new(110., y),
+                end: P::new(160., y),
+                mid_radius: r,
+                end_radius: r,
+            }],
+        };
+        let reference = draw(&[line(100., 5.)], 128);
+        let t = build_target_glyph(
+            "test",
+            floats(&reference),
+            ScriptHint::Kuzushiji,
+            0.95,
+            1,
+            false,
+        );
+        let mut paths = vec![line(77., 0.6)];
+        assert_eq!(compute_ious(&draw(&paths, 128), &reference).0, 0.);
+        refine(&mut paths, &t, &reference);
+        assert!(compute_ious(&draw(&paths, 128), &reference).0 > 0.95);
+        assert!(paths[0].curves[0].mid_radius > 4.);
+    }
+
+    #[test]
+    fn subdivision_preserves_geometry() {
+        let c = BrushCurve {
+            c1: P::new(11., 70.),
+            c2: P::new(35., 140.),
+            end: P::new(169., 150.),
+            mid_radius: 5.,
+            end_radius: 2.,
+        };
+        let mut p = BrushPath {
+            start: P::new(50., 10.),
+            radius: 1.,
+            curves: vec![c],
+        };
+        subdivide(&mut p);
+        assert_eq!(p.curves.len(), 2);
+        for j in 0..=20 {
+            let t = j as f32 / 20.;
+            let q = if t < 0.5 {
+                p.curves[0].sample(p.start, p.radius, 2. * t)
+            } else {
+                p.curves[1].sample(p.curves[0].end, c.mid_radius, 2. * t - 1.)
+            };
+            assert!(q.0.dist(c.sample(p.start, p.radius, t).0) < 0.0001);
+        }
+        assert_eq!(p.curves[0].end_radius, c.mid_radius);
+    }
+}

@@ -98,6 +98,9 @@ enum TrainModelArg {
 enum Commands {
     /// Experimental cursive fitting using expanded KAGE and IPAmj outlines.
     FitCursive {
+        /// Refit displaced pen runs and subdivide long curves.
+        #[arg(long)]
+        refine: bool,
         #[arg(long)]
         input: PathBuf,
         #[arg(long)]
@@ -388,10 +391,11 @@ async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
         Commands::FitCursive {
+            refine,
             input,
             ipamj,
             out_dir,
-        } => cursive::run(&input, &ipamj, &out_dir)?,
+        } => cursive::run(&input, &ipamj, &out_dir, refine)?,
         Commands::AuditGj {
             originals,
             gj_codes,

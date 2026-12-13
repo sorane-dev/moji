@@ -75,7 +75,22 @@ fn standard(store: &MemoryGlyphStore, raw: &str) -> Result<[Vec<u8>; 2], String>
 fn image(m: &[u8]) -> String {
     encode_ink_to_png_data_url(&floats(m), 256, [24, 38, 48])
 }
-fn evaluate(font: &RefFont, row: &Input, out: &Path) -> Result<Value, String> {
+fn quantize(paths: &mut [BrushPath]) {
+    // Keep the saved geometry and the 0.1-unit KAGE export identical.
+    for path in paths {
+        let quantize = |p: &mut moji_kage_format::doc::Point| {
+            p.x = (10. * p.x).round() / 10.;
+            p.y = (10. * p.y).round() / 10.;
+        };
+        quantize(&mut path.start);
+        for c in &mut path.curves {
+            quantize(&mut c.c1);
+            quantize(&mut c.c2);
+            quantize(&mut c.end);
+        }
+    }
+}
+fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Value, String> {
     let id = &row.kage;
     let cp = crate::parse_codepoint(&row.cp)?;
     let ch = char::from_u32(cp).ok_or("invalid char")?;
@@ -145,18 +160,11 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path) -> Result<Value, String> {
     let use_merged = merges > 0 && prefer(&t, &refs[0], &merged_m[0], &separate_m[0]);
     let mut paths = if use_merged { merged } else { separate };
     let pruned = pen::prune(&mut paths, &refs[0], &t);
-    // Keep the saved geometry and the 0.1-unit KAGE export identical.
-    for path in &mut paths {
-        let quantize = |p: &mut moji_kage_format::doc::Point| {
-            p.x = (10. * p.x).round() / 10.;
-            p.y = (10. * p.y).round() / 10.;
-        };
-        quantize(&mut path.start);
-        for c in &mut path.curves {
-            quantize(&mut c.c1);
-            quantize(&mut c.c2);
-            quantize(&mut c.end);
-        }
+    quantize(&mut paths);
+    let initial = masks(&paths);
+    let initial_brush = paths.clone();
+    if refine {
+        pen::refine(&mut paths, &t, &refs[0]);
     }
     let fixed = pen::fixed(&paths, &refs[0]);
     let per_segment = pen::per_segment(&fixed, &refs[0]);
@@ -193,6 +201,9 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path) -> Result<Value, String> {
     record("segment", &masks(&per_segment));
     record("fixed", &masks(&fixed));
     record("projected", &standard(&store, &projection)?);
+    if refine {
+        record("initial", &initial);
+    }
     record("variable", &variable);
     fs::write(out.join(format!("{cp:X}.json")), images.to_string()).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -203,11 +214,12 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path) -> Result<Value, String> {
         "regression": review, "pen": pen::diagnostics(&paths),
         "fixed_radius": fixed[0].radius, "tiered": tiered,
         "fallback": fallback.to_kage_string(), "centerline": projection,
+        "initial_brush":refine.then(|| json!({"version":1,"paths":initial_brush})),
         "brush": {"version": 1, "paths": paths}
     }))
 }
 
-pub(super) fn run(input: &Path, ipamj: &Path, out: &Path) -> Result<(), String> {
+pub(super) fn run(input: &Path, ipamj: &Path, out: &Path, refine: bool) -> Result<(), String> {
     let font = RefFont::load(ipamj, "IPAmj").map_err(|e| e.to_string())?;
     let rows: Vec<Input> = serde_json::from_slice(&fs::read(input).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -224,7 +236,7 @@ pub(super) fn run(input: &Path, ipamj: &Path, out: &Path) -> Result<(), String> 
     fs::create_dir_all(&previews).map_err(|e| e.to_string())?;
     let all = rows
         .par_iter()
-        .map(|row| evaluate(&font, row, &previews).map_err(|e| format!("{}: {e}", row.cp)))
+        .map(|row| evaluate(&font, row, &previews, refine).map_err(|e| format!("{}: {e}", row.cp)))
         .collect::<Result<Vec<_>, _>>()?;
     fs::write(
         out.join("results.json"),
