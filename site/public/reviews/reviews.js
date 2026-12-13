@@ -201,6 +201,7 @@ function proposal(row) {
       const q = row[key];
       const errors = Object.values(q.topology).reduce((a,b) => a+b, 0);
       fig.append(element("div", "IoU " + q.iou.toFixed(4) + " · 欠落と囲みの差 " + errors));
+      if (q.connectivity) fig.append(element("div", `分断 ${q.connectivity.breaks} · 誤接続 ${q.connectivity.joins}`));
       if (q.landmarks) {
         const l = q.landmarks;
         fig.append(element("small", `推定差　交差 ${l.crossings} · 接続 ${l.junctions} · 折れ ${l.bends} · 払い ${l.sweeps} · その他の端点 ${l.ends}`));

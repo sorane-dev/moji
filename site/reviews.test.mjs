@@ -238,7 +238,7 @@ test("team learning re-renders manual corrections and excludes same glyph, other
 
 test("structural pass accepts a changed count only within baseline error bounds", async () => {
   const { selectTrial } = await import("./reinspections.mjs");
-  const before = { iou: .8, stroke_count: 12, topology: { opened_counters: 2 }, landmarks: { crossings: 4 } };
+  const before = { iou: .8, stroke_count: 12, topology: { opened_counters: 2 }, landmarks: { crossings: 4 }, connectivity: { breaks: 1, joins: 1 } };
   const run = patch => selectTrial({ kage: "original" }, async (row, _, config, pairs) => {
     if (!config.reconstruct) return { kage: "seed", before, after: { ...before, iou: .82 } };
     assert.equal(row.kage, "seed");
@@ -248,5 +248,7 @@ test("structural pass accepts a changed count only within baseline error bounds"
   assert.equal((await run({})).kage, "new");
   assert.equal((await run({ landmarks: { crossings: 5 } })).kage, "seed");
   assert.equal((await run({ topology: { opened_counters: 3 } })).kage, "seed");
+  assert.equal((await run({ connectivity: { breaks: 2, joins: 0 } })).kage, "seed");
+  assert.equal((await run({ connectivity: { breaks: 0, joins: 2 } })).kage, "seed");
   assert.equal((await run({ iou: .81 })).kage, "seed");
 });

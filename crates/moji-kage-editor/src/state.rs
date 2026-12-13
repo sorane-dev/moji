@@ -754,6 +754,7 @@ impl EditorState {
                 cc_diff: 0,
                 topology: Default::default(),
                 landmarks: Default::default(),
+                connectivity: Default::default(),
                 stroke_count: parse_kage_lossy(&ov.kage).0.stroke_count(),
                 component_count: 0,
                 tiny_stroke_count: 0,

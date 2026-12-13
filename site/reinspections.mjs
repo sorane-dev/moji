@@ -99,6 +99,7 @@ export async function selectTrial(row, evaluate, pairs = []) {
     const q = revised.after;
     trials.push(q);
     if (q.iou > best.after.iou && total(q) <= total(best.after) &&
+        Object.keys(best.after.connectivity ?? {}).every(k => q.connectivity[k] <= best.after.connectivity[k]) &&
         Object.keys(before.topology).every(k => q.topology[k] <= best.after.topology[k])) {
       best = { ...revised, before };
       passes.push({ ...spec, edits: revised.edits });

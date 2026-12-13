@@ -210,7 +210,11 @@ fn edits(
         }
     }
     for (e, m) in axes.iter().zip(&axis_masks) {
-        if !g.entries.iter().any(|prev| same_line(prev, e)) {
+        // A short slice through thick ink (e.g. a curved sweep) can look
+        // like a new square dot. Require a stroke-length run for additions.
+        if matches!(e, KageEntry::Stroke(s) if s.points[0].dist(s.points[1]) >= 20.)
+            && !g.entries.iter().any(|prev| same_line(prev, e))
+        {
             submit(vec![], vec![e.clone()], &[m], "add");
         }
     }
@@ -383,6 +387,7 @@ pub fn reconstruct(
     let mut q = evaluate_kage(target, &g, store, style);
     let mut steps = Vec::new();
     let initial_errors = q.landmarks.total();
+    let connections = q.connectivity;
     if g.entries.len() > 64
         || g.entries
             .iter()
@@ -420,6 +425,8 @@ pub fn reconstruct(
                 && new.missing_marks <= old.missing_marks
                 && new.opened_counters <= old.opened_counters
                 && new.new_counters <= old.new_counters
+                && report.connectivity.breaks <= connections.breaks
+                && report.connectivity.joins <= connections.joins
                 && report.landmarks.total() <= initial_errors
                 && rank > best_score
             {

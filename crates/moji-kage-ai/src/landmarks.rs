@@ -1,7 +1,13 @@
 //! Local shape checks complement whole marks and enclosed white regions.
 //! A diagonal terminal is a proxy for a sweep, not a stroke-order inference.
-use moji_glyph_io::zhang_suen_thinning;
+use moji_glyph_io::{connected_components, zhang_suen_thinning};
 use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Connectivity {
+    pub breaks: usize,
+    pub joins: usize,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LandmarkErrors {
@@ -16,6 +22,30 @@ impl LandmarkErrors {
     pub fn total(self) -> usize {
         self.crossings + self.junctions + self.bends + self.sweeps + self.ends
     }
+}
+
+// Match regions by shared ink. They may split or merge in different
+// places even when the glyph has the same total connected-component count.
+// Ignore incidental contacts smaller than the mark threshold in topology.
+pub(crate) fn connectivity(reference: &[bool], rendered: &[bool]) -> Connectivity {
+    let (a, n) = connected_components(reference, 128, 128);
+    let (b, m) = connected_components(rendered, 128, 128);
+    let mut seen_a = vec![false; n + 1];
+    let mut seen_b = vec![false; m + 1];
+    let mut overlap = std::collections::BTreeMap::new();
+    let mut result = Connectivity::default();
+    for (u, v) in a.into_iter().zip(b) {
+        if u == 0 || v == 0 {
+            continue;
+        }
+        let area = overlap.entry((u, v)).or_insert(0);
+        *area += 1;
+        if *area == 12 {
+            result.breaks += usize::from(std::mem::replace(&mut seen_a[u as usize], true));
+            result.joins += usize::from(std::mem::replace(&mut seen_b[v as usize], true));
+        }
+    }
+    result
 }
 
 type Marks = [Vec<(i32, i32)>; 5];
@@ -119,6 +149,24 @@ pub(crate) fn differences(reference_skeleton: &[f32], ink: &[f32]) -> LandmarkEr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn simultaneous_break_and_join_are_not_cancelled() {
+        let mut a = vec![false; 128 * 128];
+        let mut b = a.clone();
+        a[0..60].fill(true);
+        a[70..100].fill(true);
+        b[0..20].fill(true);
+        b[30..100].fill(true);
+        assert_eq!(
+            connectivity(&a, &b),
+            Connectivity {
+                breaks: 1,
+                joins: 1
+            }
+        );
+        assert_eq!(connectivity(&a, &a), Connectivity::default());
+    }
 
     #[test]
     fn separate_crossing_junction_bend_and_diagonal_end() {

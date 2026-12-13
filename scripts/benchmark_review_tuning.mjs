@@ -33,6 +33,7 @@ for (const pass of ["before", "first", "second", "baseline", "selected"]) {
   console.log(JSON.stringify({
     pass, n: rows.length, mean_iou: sum(q => q.iou)/rows.length,
     higher: count((a,b) => a.iou > b.iou), lower: count((a,b) => a.iou < b.iou),
+    breaks: sum(q => q.connectivity.breaks), joins: sum(q => q.connectivity.joins),
     landmarks: sum(landmarks), affected: count(q => errors(q) > 0),
     errors: sum(errors), fewer_errors: count((a,b) => errors(a) < errors(b)),
     more_errors: count((a,b) => errors(a) > errors(b)),
@@ -45,6 +46,8 @@ console.log(JSON.stringify({
   lower_than_baseline: count((a,b) => a.iou < b.iou),
   fewer_errors: count((a,b) => errors(a) < errors(b)),
   more_errors: count((a,b) => errors(a) > errors(b)),
+  more_breaks: count((a,b) => a.connectivity.breaks > b.connectivity.breaks),
+  more_joins: count((a,b) => a.connectivity.joins > b.connectivity.joins),
   fewer_landmarks_unmatched: count((a,b) => landmarks(a) < landmarks(b)),
   more_landmarks_unmatched: count((a,b) => landmarks(a) > landmarks(b)),
   operations: Object.fromEntries(Object.entries(Object.groupBy(rows.flatMap(r => r.edits), op => op))

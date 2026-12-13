@@ -27,7 +27,7 @@ pub use index::{
     GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit,
 };
 pub use optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
-pub use landmarks::LandmarkErrors;
+pub use landmarks::{Connectivity, LandmarkErrors};
 pub use ranker::ReviewRanker;
 pub use reconstruct::reconstruct;
 pub use skeleton_trace::{
