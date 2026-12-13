@@ -102,3 +102,7 @@ wrangler d1 execute KAGE_REVIEWS --local --config site/wrangler.jsonc --file "$o
 - 下書き、再検査依頼、判定ごとにチームの版を追加する。検査待ちへの回答はその版の形をサーバー側で引き継ぐ。元データのハッシュと版が一致しない書き込みは409。画面内に残る編集は「標準KAGEと編集中の筆跡データ」から退避できる。別の人の変更は「更新」で取得する。判定は公開処理を行わない。
 - MCPの `list_cursive_reviews` はチームの字を一覧する。`status` で絞り込める。`id` で1字の `source` と新しい順の `events` を取得し、続きは `before` に `next_before` を渡す。イベントがなければ `source.brush`、あれば最新イベントの `brush` が編集対象。初期の `score` と `priority` は更新後の採点には使わない。
 - 提案権限付きキーでは、差し戻し・保留の最新の版に対して `request_cursive_reinspection` に `id, revision, source_hash, model, note, brush` を渡す。変更した筆跡と理由を検査待ちとして保存する。人の回答まで再提案できない。MCPからの承認はできない。画面のIoUはブラウザーで計算する参考値。送信者の採点や人手判定を提案として受け取らない。
+
+## 標準KAGE案の書体別検査
+
+[変体仮名の複数書体評価](kage-hentaigana-score.md) では、IPAmjとNoto Serif Hentaiganaで現行と標準案を比較し、可変幅版を別に集計する。

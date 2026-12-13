@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>変体仮名の筆画を比べる ｜ moji</title>
+<style>
+*{box-sizing:border-box} body{margin:auto;max-width:1150px;padding:20px;background:#f3f4ed;color:#152f32;font:15px/1.6 system-ui}
+header{display:flex;align-items:baseline;gap:15px;flex-wrap:wrap}h1{font:600 26px/1.4 serif;margin:0}p{margin:6px 0}
+small,label,summary{font-size:13px;color:#475e62}summary{cursor:pointer}nav,.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+nav{margin:17px 0 10px}input,select,button{background:white;padding:8px;border:1px solid #abbcb8;color:#153638;border-radius:6px;font:inherit;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.4}#count{margin-right:auto}article{background:white;padding:16px;border-radius:10px;margin:14px 0;border:1px solid #d7dfda}
+h2{margin:0;font-size:17px}.badge,.hold{padding:2px 9px;background:#def3ea;color:#005b4e;border-radius:4px;font-size:13px}
+.hold{background:#fbe9da;color:#893817}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));margin:10px 0}
+figure{margin:0;text-align:center;font-size:13px}figure img{display:block;background:white;margin:6px auto;width:100%;max-width:256px;cursor:zoom-in}
+figure:nth-child(4){background:#eef6f3;font-weight:bold}figure:nth-child(5){color:#736379}
+.up{color:#007560}.down{color:#ae3d1e}b{font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:4px 6px;border-bottom:1px solid #e4e9e6}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}dialog{border:none;border-radius:10px;max-width:95vw}dialog img{width:min(75vh,80vw,660px);display:block;cursor:zoom-out}
+@media(max-width:660px){body{padding:10px}article{padding:10px}.gallery{grid-template-columns:repeat(2,1fr)}nav>*{width:100%}h1{font-size:22px}}
+</style>
+<header><h1>変体仮名の筆画を比べる</h1><small>moji　内部検査用　｜　286字　｜　未承認・未投稿</small></header>
+<p>現行のGlyphWiki定義と標準KAGE案を、IPAmj明朝とNoto Serif Hentaiganaで比較。画像を押すと拡大します。</p>
+<details><summary>採点方法と検査候補の条件</summary>
+<p>各書体で原寸IoUを20%、位置と大きさをそろえたIoUを40%、同じ補正後の輪郭の近さを40%として採点。総合点は2書体の平均です。旧順位はIPAmjの原寸IoU順。書体間の一致は見本どうしの比較です。</p>
+<p>検査候補は総合上位100字から両書体で改善し、Notoの太さ300と500でも改善、400で原寸・補正IoUに低下がなく、機械警告なし、単純参照3件以内、版固定参照なしに限定。追加の可変幅版は順位に含めません。字母、連綿、継ぎ目と参照先は人が確認します。</p></details>
+<nav>
+<select id="mode" aria-label="絞り込み">
+<option value="shortlist">検査候補</option><option value="top">総合上位100字</option><option value="both">両書体で改善</option>
+<option value="loss">Notoで低下</option><option value="old">旧上位100字</option><option value="past">前回の相談・保留例</option>
+<option value="flags">機械警告あり</option><option value="all">全字</option>
+</select>
+<select id="order" aria-label="並び順"><option value="rank">総合順位順</option><option value="old_rank">旧順位順</option><option value="delta_noto">Notoの改善幅順</option><option value="agreement">書体間の一致が低い順</option></select>
+<input type="search" id="q" placeholder="全字からMJ番号・符号位置で検索" aria-label="検索" size="30">
+</nav>
+<div class="bar"><b id="count" aria-live="polite"></b><button id="prev">前へ</button><button id="next">次へ</button></div>
+<main></main>
+<dialog><div class="bar"><strong></strong><button>閉じる</button></div><img alt="拡大した字形"></dialog>
+<script>
+const rows=__DATA__;
+const $=id=>document.getElementById(id), box=document.querySelector('dialog'), main=document.querySelector('main');
+const fmt=x=>x.toFixed(4), diff=x=>'<b class="'+(x>=0?'up':'down')+'">'+(x>0?'+':'')+fmt(x)+'</b>';
+const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const names={ipa:'IPAmj 明朝',noto:'Noto Serif Hentaigana',current:'現行',proposal:'標準KAGE案',variable:'可変幅版（別実験）'};
+const filters={shortlist:r=>r.shortlist,top:r=>r.rank<=100,both:r=>r.both,loss:r=>r.delta_noto<0,
+ old:r=>r.old_rank<=100,past:r=>['jmj-090228','jmj-090297'].includes(r.id),flags:r=>r.flags.length,all:()=>true};
+let page=0;
+function card(r){
+ const id=escapeText(r.id.replace('jmj-','MJ')),keys=Object.keys(r.images);
+ const gallery=keys.map(k=>`<figure>${names[k]}<img tabindex="0" role="button" alt="${id} ${names[k]}" src="${escapeText(r.images[k])}">${k in r?fmt(r[k]):''}</figure>`).join('');
+ const metrics=keys.slice(2).flatMap(k=>['ipa','noto'].map(f=>`<tr><td>${names[k]} × ${f==='ipa'?'IPAmj':'Noto'}</td>${['raw','aligned','boundary','score'].map(m=>'<td>'+fmt(r[k+'_'+f+'_'+m])+'</td>').join('')}</tr>`)).join('');
+ return `<article><div class="bar"><h2>${id}　${escapeText(r.cp)}</h2><b>総合 ${r.rank}位</b><small>旧 ${r.old_rank}位</small>
+ <span class="${r.both?'badge':'hold'}">${r.both?'両書体で改善':'書体別に要確認'}</span>${r.shortlist?'<span class="badge">検査候補</span>':''}
+ ${r.flags.length?'<span class="hold">'+escapeText(r.flags.join('・'))+'</span>':''}</div>
+ <div class="gallery">${gallery}</div><div class="bar"><b>現行との差</b><span>総合 ${diff(r.delta)}</span><span>IPAmj ${diff(r.delta_ipa)}</span><span>Noto ${diff(r.delta_noto)}</span><span>書体間の一致 ${fmt(r.agreement)}</span></div>
+ <small>${escapeText(r.target)}@${Number(r.version)}　参照元 ${r.downstream}件（単純参照以外 ${r.dependent}件）　版固定 ${r.pinned}件</small>
+ <details><summary>書体別の内訳と太さの影響</summary><div class="scroll"><table><tr><th>比較対象</th><th>原寸IoU</th><th>補正IoU</th><th>輪郭</th><th>書体別得点</th></tr>${metrics}</table></div>
+ <p>Notoの太さ別の改善幅　300 ${diff(r.delta_w300)}　400 ${diff(r.delta_noto)}　500 ${diff(r.delta_w500)}</p></details></article>`;
+}
+function render(){
+ const q=$('q').value.trim().toLowerCase(),k=$('order').value;
+ const results=rows.filter(r=>q?[r.id.replace('jmj-','mj'),r.cp,r.target,r.id].some(s=>s.toLowerCase().includes(q)):filters[$('mode').value](r))
+ .sort((a,b)=>(a[k]-b[k])*(k==='delta_noto'?-1:1));
+ const start=page*10;
+ $('count').textContent=results.length?`${start+1}〜${Math.min(start+10,results.length)} / ${results.length}字`:'該当なし';
+ $('prev').disabled=!page;$('next').disabled=start+10>=results.length;
+ main.innerHTML=results.slice(start,start+10).map(card).join('');
+}
+$('q').oninput=$('order').onchange=()=>{page=0;render()};
+$('mode').onchange=()=>{$('q').value='';page=0;render()};
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};
+main.onclick=e=>{if(e.target.tagName==='IMG'){box.querySelector('strong').textContent=e.target.alt;box.querySelector('img').src=e.target.src;box.showModal()}};
+main.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='IMG')e.target.click()};
+box.onclick=()=>box.close();
+render();
+</script>
+</html>
