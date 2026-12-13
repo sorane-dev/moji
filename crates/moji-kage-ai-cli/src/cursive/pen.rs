@@ -188,8 +188,75 @@ pub(super) fn fit(paths: &mut [BrushPath], reference: &[u8]) {
 }
 
 pub(super) fn fit_parameters(paths: &mut [BrushPath], reference: &[u8], widths_only: bool) {
+    adjust(paths, reference, widths_only, &[3., 2., 1.2, 0.7, 0.4, 0.2]);
+}
+
+// An independent candidate for tight turns. Keep the smaller movements local
+// and re-evaluate against the simpler alternatives after quantization.
+pub(super) fn fine(paths: &[BrushPath], reference: &[u8]) -> Vec<BrushPath> {
+    let mut trial = paths.to_vec();
+    for path in &mut trial {
+        subdivide(path, 22.);
+    }
+    adjust(&mut trial, reference, false, &[1., 0.6, 0.3, 0.2, 0.1]);
+    quantize(&mut trial);
+    trial
+}
+
+// A poor starting skeleton can place whole strokes outside the local search
+// radius. Rebuild a separate brush only, keeping the original KAGE intact.
+pub(super) fn retrace(t: &TargetGlyph, reference: &[u8]) -> Option<Vec<BrushPath>> {
+    let glyph = moji_kage_ai::skeleton_trace::trace_target_to_kage(t);
+    if glyph.entries.is_empty() {
+        return None;
+    }
+    let mut paths = infer(t, &glyph, reference, true);
+    fit(&mut paths, reference);
+    prune(&mut paths, reference, t);
+    quantize(&mut paths);
+    refine(&mut paths, t, reference);
+    Some(fine(&paths, reference))
+}
+
+// Recover detached marks and gaps without rebuilding well aligned strokes.
+// Bound the extra paths and require a nontrivial region of missing ink.
+pub(super) fn fill(
+    t: &TargetGlyph,
+    reference: &[u8],
+    base: &[BrushPath],
+) -> Option<Vec<BrushPath>> {
+    let ink = draw(base, 128);
+    let missing: Vec<f32> = reference
+        .iter()
+        .zip(&ink)
+        .map(|(&r, &i)| if r >= 160 && i < 96 { 1. } else { 0. })
+        .collect();
+    if missing.iter().sum::<f32>() < 16. {
+        return None;
+    }
+    let features = moji_glyph_io::extract_features_from_ink(&missing, 128);
+    let strokes =
+        moji_kage_ai::skeleton_trace::extract_strokes_from_features(&features, t.script_hint, 4);
+    let mut extras: Vec<_> = strokes.iter().map(|s| convert(t, s)).collect();
+    extras.sort_by(|a, b| {
+        let len = |p: &BrushPath| p.start.dist(p.curves.last().unwrap().end);
+        len(b).total_cmp(&len(a))
+    });
+    extras.retain(|p| p.start.dist(p.curves.last().unwrap().end) >= 5.);
+    if extras.is_empty() {
+        return None;
+    }
+    let mut trial = base.to_vec();
+    trial.extend(extras.into_iter().take(4));
+    adjust(&mut trial, reference, false, &[1.5, 1., 0.6, 0.3, 0.2, 0.1]);
+    quantize(&mut trial);
+    prune(&mut trial, reference, t);
+    Some(trial)
+}
+
+fn adjust(paths: &mut [BrushPath], reference: &[u8], widths_only: bool, steps: &[f32]) {
     let joins: Vec<_> = paths.iter().map(smooth_indices).collect();
-    for step in [3., 2., 1.2, 0.7, 0.4, 0.2] {
+    for &step in steps {
         for (i, indices) in joins.iter().enumerate() {
             // Alpha is the max of pen sweeps. Cache the rest for coordinate descent.
             let mut rest = draw(&paths[..i], 128);

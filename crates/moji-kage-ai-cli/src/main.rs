@@ -96,7 +96,7 @@ enum TrainModelArg {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Experimental cursive fitting using expanded KAGE and IPAmj outlines.
+    /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
         #[arg(long)]
@@ -106,8 +106,11 @@ enum Commands {
         refine: bool,
         #[arg(long)]
         input: PathBuf,
-        #[arg(long)]
-        ipamj: PathBuf,
+        #[arg(long, required_unless_present = "acgjm", conflicts_with = "acgjm")]
+        ipamj: Option<PathBuf>,
+        /// GJ reference font. Verify each PUA mapping against its glyph name.
+        #[arg(long, requires = "lock_standard")]
+        acgjm: Option<PathBuf>,
         #[arg(long)]
         out_dir: PathBuf,
     },
@@ -398,8 +401,13 @@ async fn run() -> Result<(), String> {
             refine,
             input,
             ipamj,
+            acgjm,
             out_dir,
-        } => cursive::run(&input, &ipamj, &out_dir, refine, lock_standard)?,
+        } => {
+            let gj = acgjm.is_some();
+            let font = acgjm.or(ipamj).ok_or("missing reference font")?;
+            cursive::run(&input, &font, &out_dir, refine, lock_standard, gj)?;
+        }
         Commands::AuditGj {
             originals,
             gj_codes,
