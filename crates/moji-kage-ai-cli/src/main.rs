@@ -130,6 +130,9 @@ enum Commands {
         /// Apply the cut directly to a matching gj_cursive.py selected.json.
         #[arg(long)]
         selected: Option<PathBuf>,
+        /// Propose a separate upright hook repair on the stored brush.
+        #[arg(long, requires = "selected")]
+        recover_hooks: bool,
     },
     /// Audit official GJ characters against GlyphWiki dump to list missing KAGE definitions
     AuditGj {
@@ -440,7 +443,15 @@ async fn run() -> Result<(), String> {
             out_dir,
             previews,
             selected,
-        } => cursive::audit::run(&input, &acgjm, &out_dir, previews, selected.as_deref())?,
+            recover_hooks,
+        } => cursive::audit::run(
+            &input,
+            &acgjm,
+            &out_dir,
+            previews,
+            selected.as_deref(),
+            recover_hooks,
+        )?,
         Commands::AuditGj {
             originals,
             gj_codes,

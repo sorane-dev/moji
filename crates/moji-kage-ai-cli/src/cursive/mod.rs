@@ -1,5 +1,6 @@
 //! Local, opt-in experiment. No catalog writes or changes to standard KAGE.
 pub(super) mod audit;
+mod hook;
 mod join;
 mod pen;
 mod select;

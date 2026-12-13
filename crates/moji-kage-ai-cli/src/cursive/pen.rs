@@ -316,13 +316,20 @@ impl Overlap {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Search {
+    All,
+    Widths,
+    FixedStart,
+}
+
 fn optimize_path(
     path: &mut BrushPath,
     indices: &[usize],
     rest: &[u8],
     reference: &[u8],
     size: usize,
-    widths_only: bool,
+    search: Search,
     step: f32,
 ) {
     let mut ink = rest.to_vec();
@@ -421,10 +428,14 @@ fn optimize_path(
         if k == 0 {
             cost = loss(path);
         }
-        let first = if k == 0 { 0 } else { 3 + 8 * k };
+        let first = if k == 0 && !matches!(search, Search::FixedStart) {
+            0
+        } else {
+            3 + 8 * k
+        };
         for n in first..3 + 8 * (k + 1) {
             let (x, width) = param(path, n);
-            if widths_only && !width {
+            if matches!(search, Search::Widths) && !width {
                 continue;
             }
             let orig = *x;
@@ -447,12 +458,41 @@ fn optimize_path(
     }
 }
 
+// Optimize the old cap and the return only, freezing the incoming stroke.
+pub(super) fn fit_hook(paths: &mut [BrushPath], index: usize, high: &[u8], hook: &[BrushCurve]) {
+    let size = high.len().isqrt();
+    let path = &mut paths[index];
+    let last = path.curves.pop().unwrap();
+    let mut local = BrushPath {
+        start: path.curves.last().map_or(path.start, |c| c.end),
+        radius: path.curves.last().map_or(path.radius, |c| c.end_radius),
+        curves: vec![last],
+    };
+    local.curves.extend_from_slice(hook);
+    let mut rest = draw(&paths[..index], size);
+    paint(&paths[index + 1..], size, &mut rest).unwrap();
+    let path = &mut paths[index];
+    if !path.curves.is_empty() {
+        paint(std::slice::from_ref(path), size, &mut rest).unwrap();
+    }
+    for step in [1.5, 1., 0.6, 0.4, 0.2, 0.1] {
+        optimize_path(&mut local, &[], &rest, high, size, Search::FixedStart, step);
+    }
+    quantize(std::slice::from_mut(&mut local));
+    path.curves.extend(local.curves);
+}
+
 pub(super) fn adjust(paths: &mut [BrushPath], reference: &[u8], widths_only: bool, steps: &[f32]) {
     let size = reference.len().isqrt();
     let joins: Vec<_> = paths.iter().map(smooth_indices).collect();
+    let search = if widths_only {
+        Search::Widths
+    } else {
+        Search::All
+    };
     for &step in steps {
         coordinate_pass(paths, size, |i, path, rest| {
-            optimize_path(path, &joins[i], rest, reference, size, widths_only, step)
+            optimize_path(path, &joins[i], rest, reference, size, search, step)
         });
     }
 }

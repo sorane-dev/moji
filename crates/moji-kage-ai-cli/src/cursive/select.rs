@@ -52,6 +52,12 @@ impl Measure {
     }
 }
 
+pub(super) fn preserves_fit(t: &TargetGlyph, reference: &[u8], next: &[u8], base: &[u8]) -> bool {
+    Measure::new(t, reference, next)
+        .reject(&Measure::new(t, reference, base), 0.)
+        .is_none()
+}
+
 // A single radius near a contact can close a counter or break a hairline.
 // Keep the change local and bounded. The result still competes against the
 // simpler modes with their full overlap and structure requirements.

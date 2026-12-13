@@ -34,6 +34,7 @@ fn compare(
     row: &Input,
     previews: Option<&Path>,
     selected: Option<&Selected>,
+    recover_hooks: bool,
 ) -> Result<Value, String> {
     let Prepared {
         cp,
@@ -89,8 +90,20 @@ fn compare(
     let mut result = json!({"id":row.kage, "cp":row.cp,"holes":count_enclosed_counters(&refs[0],128).0,
         "source":measure(&t,&refs,&source), "before":measure(&t,&refs,&before), "cut":measure(&t,&refs,&after),
         "paths":cut.len(),"curves":cut.iter().map(|p|p.curves.len()).sum::<usize>()});
+    let mut hook_image = None;
+    if recover_hooks && let Some(paths) = hook::recover(base, &high, &refs[0], &t) {
+        let candidate = masks(&paths);
+        result["hook"] = measure(&t, &refs, &candidate);
+        result["hook_brush"] = json!({"version":1,"paths":paths});
+        if previews.is_some() {
+            hook_image = Some(image(&candidate[1]));
+        }
+    }
     if let Some(folder) = previews {
-        let images = json!({"reference":image(&refs[1]),"source":image(&source[1]),"before":image(&before[1]),"cut":image(&after[1])});
+        let mut images = json!({"reference":image(&refs[1]),"source":image(&source[1]),"before":image(&before[1]),"cut":image(&after[1])});
+        if let Some(data) = hook_image {
+            images["hook"] = json!(data);
+        }
         fs::write(folder.join(format!("{cp:X}.json")), images.to_string())
             .map_err(|e| e.to_string())?;
         result["base_brush"] = json!({"version":1,"paths":base});
@@ -105,6 +118,7 @@ pub(crate) fn run(
     out: &Path,
     previews: bool,
     selected: Option<&Path>,
+    recover_hooks: bool,
 ) -> Result<(), String> {
     let font = RefFont::load(acgjm, "acgjm").map_err(|e| e.to_string())?;
     let rows = read_rows(input, &font, true)?;
@@ -136,6 +150,7 @@ pub(crate) fn run(
                     r,
                     previews.then_some(folder.as_path()),
                     picks.as_ref().map(|p| &p[count + i]),
+                    recover_hooks,
                 )
                 .map_err(|e| format!("{}: {e}", r.kage))
             })

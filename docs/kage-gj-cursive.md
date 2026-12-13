@@ -120,3 +120,21 @@ python3 scripts/gj_trim_audit.py "$out" --extract "$FIT_GAP_DATA" \
 
 - `acgjm.ttf` は `8e660718fb4480a044f0848a83d718d16cd016b53ada4476e587f328ae39dd85`
 - `inputs.json` は `76f508d5f7c14999189701f5c7ee788c265e3a6416b3421520ef65f57ae80809`
+
+### 上向きのはねが欠けた場合の再検査
+
+GJ005326、GJ009039 は髭除去前から右下のはねの根元に丸い筆端があり、細い上向きの線が欠けていた。いずれも線の接続や穴の数には差が出ない。全字の比較で保存した従来案に対して次の試算ができる。
+
+```sh
+out=target/kage-review/cursive/gj-trim-all
+cargo run --release --locked -p moji-kage-ai-cli -- audit-trim \
+  --input "$out/inputs.json" --selected "$out/selected-cut/selected.json" \
+  --acgjm "$ACGJM_TTF" --recover-hooks --previews \
+  --out-dir target/kage-review/cursive/gj-hooks
+```
+
+右に進んだ太い終端から原字の墨を上へたどり、細い区間の中心の少なくとも4分の3で筆跡が不足する場合に限り、終端の曲線を延ばす。原字の外側の角と先端の切り口を検出できた場合は短い曲線で補う。最後の区間より前の経路を固定し、全体で64経路・128区間を超えないようにする。
+
+384pxの二値・ソフトIoUが改善し、128pxの一致度、構造の各項目、離れた墨の量を悪化させない案を1字につき最大1件出す。256pxは評価用。出力の `audit.jsonl` の `hook_brush` が従来案に対する独立した再検査案で、`hook` は採点結果。既存の筆跡形式のまま、標準KAGEと保存済みの選択結果は変更しない。横方向のはね、ウロコ、終端が別の線とつながる場合は対象外。
+
+2026-12-13の全9,420字の試算では660字に候補があり、その660字の平均256px IoUは91.670%から93.161%へ上がった。指摘のあったGJ005326は92.589%から95.376%、GJ009039は93.559%から95.094%。全候補で256pxの値が改善したものの、例えばGJ000801は上の縦画が依然細く、全体の一致度は52.18%にとどまる。はねの改善と字全体の採否は分けて検査する。
