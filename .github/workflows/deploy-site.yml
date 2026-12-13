@@ -84,7 +84,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Test the Worker routes
-        run: node --test site/worker.test.mjs
+        run: node --test site/worker.test.mjs site/reviews.test.mjs
       - name: Build and test the handwriting search assets
         run: |
           bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
@@ -130,6 +130,9 @@ jobs:
             if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
               verify_page / '<title>moji — 文字管理基盤</title>' &&
+              verify_page /reviews/ '<h1>共同検査</h1>' &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/api/reviews/list")" = 401 &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -X POST "$site/mcp")" = 401 &&
               verify_page /kage-editor/ '<title>moji KAGE Studio' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
               verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&

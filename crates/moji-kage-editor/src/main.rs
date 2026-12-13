@@ -7,6 +7,7 @@ mod inspector;
 mod reviews;
 mod sidebar;
 mod state;
+mod team;
 
 use leptos::prelude::*;
 use moji_kage_engine::FontStyle;

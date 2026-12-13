@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import worker from "./worker.mjs";
+
+const origin = "https://moji.sorane.dev";
+const sha = s => createHash("sha256").update(s).digest("hex");
+const fixture = () => ({
+  id: "GJ008905", kage: "1:0:0:10:10:50:50", base_kage: "1:0:0:10:10:55:55",
+  catalog_version: "fixture", style: "Mincho", reviewer_status: "needs_review",
+  note: "点を確認", dependencies: {}, event_id: crypto.randomUUID(),
+});
+
+function setup() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("migrations/0001_reviews.sql", import.meta.url), "utf8"));
+  // Run the actual migration and Worker SQL, adapting only D1's result envelope.
+  const KAGE_REVIEWS = {
+    prepare(sql) {
+      const stmt = db.prepare(sql);
+      return { bind: (...args) => ({
+        first: () => stmt.get(...args),
+        all: () => {
+          const results = stmt.all(...args);
+          return { results, meta: db.prepare("SELECT changes() AS changes").get() };
+        },
+        run: () => stmt.run(...args),
+      }) };
+    },
+    batch: statements => statements.map(s => s.all()),
+  };
+  for (const [id, team, admin] of [["a","one",1], ["b","one",0], ["c","two",0]]) {
+    db.prepare("INSERT INTO members VALUES (?,?,?,?,1)").run(id, team, id, admin);
+    db.prepare("INSERT INTO credentials VALUES (?,?,'session',unixepoch()+3600)").run(sha(id.repeat(64)), id);
+  }
+  function send(id, path, data, headers = {}) {
+    return worker.fetch(new Request(origin + (path === "/mcp" ? path : "/api/reviews/" + path), {
+      method: data ? "POST" : "GET",
+      headers: { Origin: origin, "Content-Type": "application/json",
+        Cookie: id ? "__Host-moji-review=" + id.repeat(64) : "", ...headers },
+      body: data && JSON.stringify(path === "/mcp" ? data : { actor: id, ...data }),
+    }), { KAGE_REVIEWS });
+  }
+  return { send, db };
+}
+
+test("reviews persist by reviewer and style, with idempotent retries and isolated histories", async () => {
+  const { send } = setup();
+  const review = { ...fixture(), reviewer: "fake", reviewed_at: "fake" };
+  const save = (id, r) => send(id, "save", { review: r });
+  assert.equal((await save("a", review)).status, 201);
+  assert.equal((await save("a", review)).status, 200);
+  assert.equal((await save("a", { ...review, note: "changed" })).status, 409);
+  await save("b", review);
+  await save("c", review);
+  await save("a", { ...fixture(), style: "Gothic" });
+  await save("a", { ...fixture(), reviewer_status: "approved" });
+  const latest = await (await send("b", "list?status=needs_review")).json();
+  assert.deepEqual(latest.rows.map(r => [r.reviewer, r.style]), [["a","Gothic"],["b","Mincho"]]);
+  assert.notEqual(latest.rows[0].reviewed_at, "fake");
+  const { rows, next_before } = await (await send("a", "list?mode=history&limit=2")).json();
+  assert.equal(rows.length, 2);
+  const next = await (await send("a", "list?mode=history&before=" + next_before)).json();
+  assert.deepEqual(next.rows.map(r => r.reviewer), ["b","a"]);
+  assert.equal(next.next_before, null);
+  assert.equal((await (await send("c", "list")).json()).rows.length, 1);
+  assert.equal((await send("a", "list?limit=-1")).status, 400);
+  assert.equal((await save("a", { ...fixture(), note: "x".repeat(4001) })).status, 400);
+  assert.equal((await save("a", { ...fixture(), reviewer_status: "published" })).status, 400);
+});
+
+test("invitation is single-use, admin-only, scoped, expiring and revocable", async () => {
+  const { send, db } = setup();
+  assert.equal((await send("", "list")).status, 401);
+  assert.equal((await send("a", "save", { actor: "b", review: fixture() })).status, 409);
+  assert.equal((await send("a", "key", {}, { Origin: "https://example.com" })).status, 403);
+  assert.equal((await send("b", "invite", { name: "new" })).status, 403);
+  assert.equal((await send("a", "disable", { id: "c" })).status, 404);
+  const { token } = await (await send("a", "invite", { name: "new" })).json();
+  const login = await send("", "login", { code: token });
+  assert.equal(login.status, 200);
+  const Cookie = login.headers.get("Set-Cookie");
+  assert.match(Cookie, /Secure; HttpOnly; SameSite=Strict/);
+  assert.equal((await send("", "login", { code: token })).status, 401);
+  const me = await (await send("", "me", null, { Cookie })).json();
+  assert.equal(me.name, "new");
+  await send("a", "disable", { id: me.id });
+  assert.equal((await send("", "me", null, { Cookie })).status, 401);
+  db.exec("UPDATE credentials SET expires=0");
+  assert.equal((await send("a", "me")).status, 401);
+});
+
+test("MCP verifies origin, separates browser and read-only access, rejects unknown tools and revoked keys", async () => {
+  const { send } = setup();
+  const review = fixture();
+  await send("a", "save", { review });
+  assert.equal((await send("b", "/mcp", {})).status, 401);
+  const { token } = await (await send("b", "key", {})).json();
+  const headers = { Authorization: "Bearer " + token };
+  const call = (method, params, id = 1) => send("", "/mcp", { jsonrpc: "2.0", method, params, id }, headers);
+  assert.equal((await send("", "save", { review }, headers)).status, 401);
+  assert.equal((await send("", "/mcp", {}, { ...headers, Origin: "null" })).status, 403);
+  assert.equal((await send("", "/mcp", null, headers)).status, 405);
+  assert.equal((await (await call("initialize", { protocolVersion: "2025-11-25" })).json()).result.protocolVersion, "2025-11-25");
+  assert.equal((await send("", "/mcp", { jsonrpc: "2.0", method: "notifications/initialized" }, headers)).status, 202);
+  const tools = (await (await call("tools/list")).json()).result.tools;
+  assert.equal(tools.length, 2);
+  for (const tool of tools) {
+    assert.equal(tool.annotations.readOnlyHint, true);
+    const result = await (await call("tools/call", { name: tool.name, arguments: { id: review.id } })).json();
+    assert.equal(result.result.structuredContent.rows[0].base_kage, review.base_kage);
+    assert.equal(JSON.parse(result.result.content[0].text).rows[0].note, review.note);
+  }
+  for (const name of ["save", "get_kage_review_history"]) {
+    assert.equal((await (await call("tools/call", { name })).json()).error.code, -32602);
+  }
+  await send("b", "revoke", {});
+  assert.equal((await call("tools/list")).status, 401);
+});

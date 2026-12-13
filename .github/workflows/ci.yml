@@ -36,10 +36,15 @@ jobs:
       - name: Check Web KAGE Editor WASM compilation
         run: cargo check -p moji-kage-editor --target wasm32-unknown-unknown
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: Check site routing and search Worker
         run: |
           python3 scripts/check_kage_reviews.py
-          node --test site/worker.test.mjs
+          node --test site/worker.test.mjs site/reviews.test.mjs
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview
 

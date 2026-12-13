@@ -14,13 +14,13 @@ use crate::api::{
 };
 use crate::state::{render_preview_svg, EditorState, MissingQueueItem, SidebarTab};
 
-fn parse_gj_query_param() -> Option<String> {
+fn query_param(key: &str) -> Option<String> {
     let win = web_sys::window()?;
     let search = win.location().search().ok()?;
     let q = search.strip_prefix('?').unwrap_or(&search);
     for pair in q.split('&') {
         if let Some((k, v)) = pair.split_once('=') {
-            if k == "gj" && !v.is_empty() {
+            if k == key && !v.is_empty() {
                 let decoded = js_sys::decode_uri_component(v)
                     .ok()
                     .and_then(|s| s.as_string())
@@ -121,13 +121,22 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         let requested_gj = if has_url_import {
             None
         } else {
-            parse_gj_query_param()
+            match query_param("style").as_deref() {
+                Some("Gothic") => state.font_style.set(moji_kage_engine::FontStyle::Gothic),
+                Some("Wireframe") => state.font_style.set(moji_kage_engine::FontStyle::Wireframe),
+                _ => {}
+            }
+            query_param("gj")
         };
         spawn_local(async move {
-            match crate::reviews::latest().await {
-                Ok(rows) => state.local_reviews.set(rows),
-                Err(e) => state.review_db_error.set(Some(e)),
+            let session = crate::team::session().await;
+            if !matches!(session, crate::team::Session::Online(_)) {
+                match crate::reviews::latest().await {
+                    Ok(rows) => state.local_reviews.set(rows),
+                    Err(e) => state.review_db_error.set(Some(e)),
+                }
             }
+            state.team_session.set(session);
             match fetch_missing_gj(0, 40, "").await {
                 Ok(resp) => {
                     state.gj_total.set(resp.total);
