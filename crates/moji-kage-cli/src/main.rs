@@ -1,4 +1,5 @@
 mod ai_catalog;
+mod build_font;
 mod export_site;
 mod serve;
 
@@ -17,8 +18,7 @@ use moji_kage_eval::gothic::{
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
 use moji_kage_eval::{RefFont, build_corpus, evaluate_corpus, tune_params, write_eval_outputs};
-use moji_kage_font::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
-use moji_kage_format::{GlyphStore, load_dump_with_history};
+use moji_kage_format::load_dump_with_history;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum CliStyle {
@@ -97,7 +97,7 @@ enum Command {
         #[arg(long, default_value_t = 128)]
         eval_size: u32,
     },
-    /// Build a TrueType .ttf font from KAGE glyphs (optionally mapping UCS & IVS from reference fonts)
+    /// Build TrueType .ttf font(s) from KAGE glyphs (sample, full MJ, full GJ, or split MJ+GJ all volumes)
     BuildFont {
         #[arg(long)]
         dump: PathBuf,
@@ -110,15 +110,29 @@ enum Command {
         #[arg(long)]
         acgjm: Option<PathBuf>,
         #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
         style: CliStyle,
-        #[arg(long, default_value_t = 500)]
-        limit: usize,
+        #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
+        set: build_font::CliFontSet,
+        #[arg(long)]
+        limit: Option<usize>,
         #[arg(long)]
         family: Option<String>,
+        #[arg(long)]
+        family_ja: Option<String>,
+        #[arg(long)]
+        version_str: Option<String>,
         #[arg(long, default_value_t = false)]
         remove_overlaps: bool,
+        #[arg(long)]
+        manifest: Option<PathBuf>,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        verify: bool,
     },
     /// Audit ALL codepoints and IVS mappings in IPAmj and acgjm against KAGE definitions
     AuditAll {
@@ -249,6 +263,13 @@ enum Command {
         data_only: bool,
         #[arg(long)]
         dump_note: Option<String>,
+    },
+    /// Verify SFNT tables, cmap/IVS mappings, and all glyph outlines of a compiled TTF font
+    VerifyFont {
+        #[arg(long)]
+        font: PathBuf,
+        #[arg(long)]
+        json: Option<PathBuf>,
     },
 }
 
@@ -495,222 +516,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             glyphs,
             ipamj,
             acgjm,
+            ai_catalog,
+            overlay_kage,
             params,
             style,
+            set,
             limit,
             family,
+            family_ja,
+            version_str,
             remove_overlaps,
+            manifest,
+            verify,
         } => {
-            let store = load_dump_with_history(&dump)?;
-            let mincho_opts = match style {
-                CliStyle::Mincho => Some(RenderOptions {
-                    params: load_params(params.as_ref())?,
-                    max_depth: 12,
-                    remove_overlaps,
-                }),
-                CliStyle::Gothic => None,
-            };
-            let gothic_opts = match style {
-                CliStyle::Gothic => Some(GothicRenderOptions {
-                    params: load_gothic_params(params.as_ref())?,
-                    max_depth: 12,
-                    remove_overlaps,
-                }),
-                CliStyle::Mincho => None,
-            };
-            let render_font_glyph =
-                |gname: &str| -> Result<kurbo::BezPath, Box<dyn std::error::Error>> {
-                    if let Some(ref opts) = mincho_opts {
-                        Ok(render_glyph(&store, gname, opts)?)
-                    } else if let Some(ref opts) = gothic_opts {
-                        Ok(render_gothic_glyph(&store, gname, opts)?)
-                    } else {
-                        unreachable!()
-                    }
-                };
-
-            let mut entries: Vec<GlyphEntry> = Vec::new();
-            let mut ivs_list: Vec<IvsMapping> = Vec::new();
-
-            if let Some(list_path) = glyphs {
-                let text = fs::read_to_string(&list_path)?;
-                for line in text.lines() {
-                    let gname = line.trim();
-                    if gname.is_empty() || gname.starts_with('#') {
-                        continue;
-                    }
-                    let path = render_font_glyph(gname)?;
-                    entries.push(GlyphEntry {
-                        name: gname.to_string(),
-                        path,
-                        codepoints: vec![],
-                        advance_width: None,
-                        advance_height: None,
-                    });
-                    if entries.len() >= limit {
-                        break;
-                    }
-                }
+            let mincho_params = if style == CliStyle::Mincho {
+                Some(load_params(params.as_ref())?)
             } else {
-                // Build a representative sample font combining classic CJK + MJ + IVS + GJ glyphs
-                use std::collections::{BTreeMap, HashMap};
-                let mut kage_to_entry: BTreeMap<String, (Vec<char>, String)> = BTreeMap::new();
-
-                if let Some(ipamj_path) = ipamj.as_ref() {
-                    let ipamj_ref = RefFont::load(ipamj_path, "IPAmj")?;
-                    let rev = ipamj_ref.reverse_post_names();
-                    let sample_chars = [
-                        '一', '口', '日', '月', '木', '水', '火', '心', '乙', '力', '国', '永',
-                        '高', '東', '京', '漢', '字', '文', '明', '朝', '法', '行', '政', '鬱',
-                    ];
-                    for ch in sample_chars {
-                        if let Some(gid) = ipamj_ref.glyph_id_by_char(ch)
-                            && let Some(mj_nm) = rev.get(&gid)
-                            && let Some(rest) = mj_nm.strip_prefix("mj")
-                        {
-                            let kn = format!("jmj-{rest}");
-                            if store.get(&kn).is_some() {
-                                kage_to_entry
-                                    .entry(kn)
-                                    .or_insert_with(|| (vec![], mj_nm.clone()))
-                                    .0
-                                    .push(ch);
-                            }
-                        }
-                    }
-                    // Add IVS pairs from IPAmj
-                    let mut bases: Vec<char> = ipamj_ref.ivs_entries().keys().copied().collect();
-                    bases.sort();
-                    let mut ivs_count = 0usize;
-                    for base in bases {
-                        if ivs_count >= 25 {
-                            break;
-                        }
-                        if let Some(b_gid) = ipamj_ref.glyph_id_by_char(base)
-                            && let Some(mj_b) = rev.get(&b_gid)
-                            && let Some(rest_b) = mj_b.strip_prefix("mj")
-                        {
-                            let kn_b = format!("jmj-{rest_b}");
-                            if store.get(&kn_b).is_some() {
-                                let ent = kage_to_entry
-                                    .entry(kn_b)
-                                    .or_insert_with(|| (vec![], mj_b.clone()));
-                                if !ent.0.contains(&base) {
-                                    ent.0.push(base);
-                                }
-                            }
-                        }
-                        for &(vs, v_gid) in &ipamj_ref.ivs_entries()[&base] {
-                            if let Some(mj_v) = rev.get(&v_gid)
-                                && let Some(rest_v) = mj_v.strip_prefix("mj")
-                            {
-                                let kn_v = format!("jmj-{rest_v}");
-                                if store.get(&kn_v).is_some() {
-                                    kage_to_entry
-                                        .entry(kn_v)
-                                        .or_insert_with(|| (vec![], mj_v.clone()));
-                                    ivs_list.push(IvsMapping {
-                                        base,
-                                        selector: vs,
-                                        glyph_name: mj_v.clone(),
-                                    });
-                                    ivs_count += 1;
-                                }
-                            }
-                        }
-                    }
-                    // Fill remaining up to 75% of limit with jmj entries
-                    let mj_target = (limit * 3) / 4;
-                    let mut names: Vec<&str> = store
-                        .names()
-                        .filter(|n| n.starts_with("jmj-") && !n.contains('@'))
-                        .collect();
-                    names.sort_unstable();
-                    for kn in names {
-                        if kage_to_entry.len() >= mj_target {
-                            break;
-                        }
-                        let post_nm = format!("mj{}", &kn[4..]);
-                        kage_to_entry
-                            .entry(kn.to_string())
-                            .or_insert_with(|| (vec![], post_nm));
-                    }
-                }
-
-                let mut gj_names: Vec<&str> = store
-                    .names()
-                    .filter(|n| n.starts_with("jgj-") && !n.contains('@'))
-                    .collect();
-                gj_names.sort_unstable();
-                let mut gj_char_map: HashMap<String, char> = HashMap::new();
-                if let Some(acgjm_path) = acgjm.as_ref() {
-                    let gj_ref = RefFont::load(acgjm_path, "acgjm")?;
-                    let rev = gj_ref.reverse_post_names();
-                    for cp_u32 in 0x10_0000_u32..=0x10_3000_u32 {
-                        if let Some(ch) = char::from_u32(cp_u32)
-                            && let Some(gid) = gj_ref.glyph_id_by_char(ch)
-                            && let Some(pnm) = rev.get(&gid)
-                        {
-                            gj_char_map.insert(pnm.clone(), ch);
-                        }
-                    }
-                }
-                for kn in gj_names {
-                    if kage_to_entry.len() >= limit {
-                        break;
-                    }
-                    let post_nm = format!("gj{}", &kn[4..]);
-                    let cps = gj_char_map.get(&post_nm).copied().into_iter().collect();
-                    kage_to_entry
-                        .entry(kn.to_string())
-                        .or_insert_with(|| (cps, post_nm));
-                }
-
-                // Fallback if neither ipamj nor acgjm was provided
-                if kage_to_entry.is_empty() {
-                    let mut names: Vec<&str> = store
-                        .names()
-                        .filter(|n| n.starts_with('u') && !n.contains('@'))
-                        .collect();
-                    names.sort_unstable();
-                    for kn in names.into_iter().take(limit) {
-                        kage_to_entry.insert(kn.to_string(), (vec![], kn.to_string()));
-                    }
-                }
-
-                for (kn, (cps, post_nm)) in kage_to_entry {
-                    let path = render_font_glyph(&kn)?;
-                    entries.push(GlyphEntry {
-                        name: post_nm,
-                        path,
-                        codepoints: cps,
-                        advance_width: None,
-                        advance_height: None,
-                    });
-                }
-            }
-
-            let family_name = family.unwrap_or_else(|| match style {
-                CliStyle::Mincho => "Moji KAGE Mincho".to_string(),
-                CliStyle::Gothic => "Moji KAGE Gothic".to_string(),
-            });
-            let font_opts = FontBuildOptions {
-                family_name,
-                has_overlaps: !remove_overlaps,
-                ..Default::default()
+                None
             };
-            let ttf_bytes = build_ttf(&entries, &ivs_list, &font_opts)?;
-            if let Some(parent) = out.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(&out, &ttf_bytes)?;
-            println!(
-                "Built font {} ({} glyphs, {} IVS mappings, {} bytes)",
-                out.display(),
-                entries.len() + 1,
-                ivs_list.len(),
-                ttf_bytes.len()
-            );
+            let gothic_params = if style == CliStyle::Gothic {
+                Some(load_gothic_params(params.as_ref())?)
+            } else {
+                None
+            };
+            build_font::run_build_font(
+                build_font::BuildFontArgs {
+                    dump,
+                    out,
+                    glyphs,
+                    ipamj,
+                    acgjm,
+                    ai_catalog,
+                    overlay_kage,
+                    params,
+                    style,
+                    set,
+                    limit,
+                    family,
+                    family_ja,
+                    version_str,
+                    remove_overlaps,
+                    manifest,
+                    verify,
+                },
+                mincho_params,
+                gothic_params,
+            )?;
         }
         Command::AuditAll {
             dump,
@@ -1198,6 +1049,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 preset_name,
                 dump_note,
             })?;
+        }
+        Command::VerifyFont { font, json } => {
+            build_font::run_verify_font(&font, json.as_deref())?;
         }
     }
     Ok(())

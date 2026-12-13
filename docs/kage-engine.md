@@ -89,13 +89,20 @@ bash scripts/build_fit_gap_site.sh \
 # 静的サイトをローカルでプレビュー（http://127.0.0.1:8787/fit-gap/ および /fit-gap/?style=gothic）
 cargo run --release -p moji-kage-cli -- serve --static-dir site/public --host 127.0.0.1 --port 8787
 
-# 学習済みプリセットを用いた TrueType フォント生成
+# 学習済みプリセットを用いた本番 TrueType フォント生成（MJ/GJ 全字種分冊・AI カタログ・検証）
 cargo run --release -p moji-kage-cli -- build-font \
+  --style mincho --set all \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
+  --ai-catalog crates/moji-kage-editor/public/gj-catalog.json \
   --params presets/mincho-v5.json \
-  --out /tmp/moji-eval/sample-mincho-v5.ttf --limit 500
+  --remove-overlaps \
+  --out /tmp/moji-eval/bunsen-mincho-v5-clean
+
+# 生成済み TTF の SFNT / cmap / IVS / 全輪郭構造検証
+cargo run --release -p moji-kage-cli -- verify-font \
+  --font /tmp/moji-eval/bunsen-mincho-v5-clean/BunsenMincho-MJ.ttf
 ```
 
 ## 基準フォントとのフィットギャップ計測・改善ループ
@@ -371,4 +378,25 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 | **Tier 2 内在構造（MJ/GJ 全件）** | `67,501` | `clean = 67,495` (`invalid_path=0`, `missing_refs=0`) | — | — | `mean_ink = 0.3339` | 24px 内白保持 **`99.69%`** (`v2 99.61%`) |
 - ビューア / Studio / ビルドスクリプト ([`build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh)・[`fit-gap/index.html`](../site/public/fit-gap/index.html)・[`moji-kage-editor`](../crates/moji-kage-editor/src/main.rs)) も `mincho-v5` / `gothic-v3`（`handoff.rs` 後方互換維持）へ同期した。
 
+## Stage 10: 本番フルフォントビルドパイプライン（文選明朝 v5 / 文選ゴシック v3）
+
+1. **TrueType フォント生成基盤と自己交差除去の製品化**:
+   - **[`moji-kage-font`](../crates/moji-kage-font/src/lib.rs)**: WASM 向けの軽量な既定構成（`default = []`）を維持したまま、機能フラグ `parallel`（Rayon 並列輪郭変換）・`verify`（`read-fonts`/`skrifa` 全字形 SFNT/cmap/IVS 検証）・`verify-raster`（`tiny-skia` ラスタ一致検証 `verify_ttf_raster_parity`）を追加した。また、全 Unicode コードポイントに基づく動的 `OS/2` `ulUnicodeRange`・平均字幅・日本語 `name` レコード（`0x0411`: `文選明朝 MJ/GJ`, `文選ゴシック MJ/GJ`）・グリフ別 `overlap` フラグ、および [`outline.rs`](../crates/moji-kage-font/src/outline.rs) の終点重複 `LineTo` 除去・縮退輪郭安全スキップを実装した。
+   - **[`remove_overlaps_checked`](../crates/moji-kage-engine/src/boolean.rs)**: バウンディングボックス接続成分分解（Union-Find）、3〜4 頂点凸多角形パス（矩形筆画）の `linesweeper` バイパス、WASM 外での永続ワーカ＋コンポーネント単位 `1500ms` タイムアウト＋微小回転（`0.01731 rad`）リトライ、`catch_unwind`＋BBox 整合性検証を導入し、`linesweeper 0.5.0` がゴシック `u2171`（並置 `u0069` の水平同一座標）等で起こす非推移順序サイクル由来の無限ループを解消した（回帰テスト `remove_overlaps_checked_handles_gothic_u2171_without_hanging` 追加）。
+   - **[`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs) & [`verify-font`](../crates/moji-kage-cli/src/main.rs)**: IPAmj 全 `60,786` 字種（IVS `11,474` 件・U+0000..=U+10FFFF 全範囲・半角 `1024` / 結合 `0` / 全角 `2048` `hmtx`・版付き部品参照履歴 `13,038` 字）と acgjm + `GJ-2026-12-13.2` AI カタログ全 `9,421` 字種（`6,714` 公式 + `2,615` 高信頼 + `91` レビュー + `1` UCP、版付き参照 `749` 字）を `--set all` で `MJ` / `GJ` 分冊ビルドし、`manifest.json` 出力・SFNT 全件構造検証・64 字種層化ラスタ IoU 検証を実行できるよう統合した（`--overlay-kage` / `--ai-catalog` / `65,534` 上限時の自動チャンク分割対応）。
+
+2. **本番フルフォントビルド・検証結果（全 4 構成 × 全 8 TTF）**:
+
+| ビルド構成 | 分冊 | 字種数 (`cmap` / `IVS`) | 自己交差除去 / Fallback | ファイルサイズ | ビルド時間 | `draw_err` / 非有限 | 64 字ラスタparity (`mean` / `min` IoU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **文選明朝 `v5`（既定）** | `MJ` | `60,787` (`54,576` / `11,474`) | OFF | `85,315,988 B` | `20.91s` | `0` / `0` | `0.9920` / `0.9655` |
+| 文選明朝 `v5`（既定） | `GJ` | `9,422` (`9,422` / `0`) | OFF | `14,266,780 B` | `2.02s` | `0` / `0` | `0.9931` / `0.9719` |
+| **文選明朝 `v5`（`--remove-overlaps`）** | `MJ` | `60,787` (`54,576` / `11,474`) | `60,783` / **`0`** | **`80,672,888 B` (`-5.4%`)** | `86.61s` | `0` / `0` | `0.9920` / `0.9657` |
+| 文選明朝 `v5`（`--remove-overlaps`） | `GJ` | `9,422` (`9,422` / `0`) | `9,420` / **`0`** | **`12,918,436 B` (`-9.4%`)** | `13.08s` | `0` / `0` | `0.9930` / `0.9713` |
+| **文選ゴシック `v3`（既定）** | `MJ` | `60,787` (`54,576` / `11,474`) | OFF | `71,504,888 B` | `34.16s` | `0` / `0` | `0.9942` / `0.9695` |
+| 文選ゴシック `v3`（既定） | `GJ` | `9,422` (`9,422` / `0`) | OFF | `11,766,068 B` | `1.78s` | `0` / `0` | `0.9950` / `0.9802` |
+| **文選ゴシック `v3`（`--remove-overlaps`）** | `MJ` | `60,787` (`54,576` / `11,474`) | `60,783` / **`0`** | **`65,810,140 B` (`-8.0%`)** | `124.28s` | `0` / `0` | `0.9941` / `0.9695` |
+| 文選ゴシック `v3`（`--remove-overlaps`） | `GJ` | `9,422` (`9,422` / `0`) | `9,420` / **`0`** | **`10,360,816 B` (`-11.9%`)** | `9.60s` | `0` / `0` | `0.9950` / `0.9797` |
+
+- 全 8 TTF で `verify-font` 全項目（`checked_cmap_ok == cmap_mappings`・`checked_ivs_ok == ivs_mappings`・`outline_draw_errors == 0`・`non_finite_coords == 0`・`missing_ref_glyphs == 0`）をパスし、`--remove-overlaps` 有効時の輪郭数は明朝 `MJ -46.3%` / `GJ -52.5%`・ゴシック `MJ -60.1%` / `GJ -66.4%` まで簡素化しつつ `min_iou >= 0.9657` を維持した。
 

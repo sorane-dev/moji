@@ -1,3 +1,5 @@
+#[cfg(feature = "boolean-ops")]
+use kurbo::{Affine, Point, Vec2};
 use kurbo::{BezPath, PathEl, Shape};
 #[cfg(feature = "boolean-ops")]
 use linesweeper::topology::Topology;
@@ -79,6 +81,372 @@ fn classify_sub(sub: &BezPath, stats: &mut OutlineStats) {
     }
 }
 
+#[cfg(feature = "boolean-ops")]
+fn split_closed_subpaths(path: &BezPath) -> Vec<BezPath> {
+    let mut subpaths = Vec::new();
+    let mut cur = BezPath::new();
+    let mut drawing_ops = 0usize;
+    let mut closed = false;
+
+    let flush = |subpaths: &mut Vec<BezPath>, mut sub: BezPath, ops: usize, is_closed: bool| {
+        if sub.elements().is_empty() || ops < 2 {
+            return;
+        }
+        if !is_closed {
+            sub.close_path();
+        }
+        let bb = sub.bounding_box();
+        if !bb.width().is_finite()
+            || !bb.height().is_finite()
+            || (bb.width() < 1e-6 && bb.height() < 1e-6)
+        {
+            return;
+        }
+        subpaths.push(sub);
+    };
+
+    for el in path.elements() {
+        match *el {
+            PathEl::MoveTo(p) => {
+                flush(&mut subpaths, std::mem::take(&mut cur), drawing_ops, closed);
+                cur.move_to(p);
+                drawing_ops = 0;
+                closed = false;
+            }
+            PathEl::LineTo(p) => {
+                if !cur.elements().is_empty() {
+                    cur.line_to(p);
+                    drawing_ops += 1;
+                    closed = false;
+                }
+            }
+            PathEl::QuadTo(p1, p2) => {
+                if !cur.elements().is_empty() {
+                    cur.quad_to(p1, p2);
+                    drawing_ops += 1;
+                    closed = false;
+                }
+            }
+            PathEl::CurveTo(p1, p2, p3) => {
+                if !cur.elements().is_empty() {
+                    cur.curve_to(p1, p2, p3);
+                    drawing_ops += 1;
+                    closed = false;
+                }
+            }
+            PathEl::ClosePath => {
+                if !cur.elements().is_empty() {
+                    cur.close_path();
+                    flush(&mut subpaths, std::mem::take(&mut cur), drawing_ops, true);
+                    drawing_ops = 0;
+                    closed = false;
+                }
+            }
+        }
+    }
+    flush(&mut subpaths, cur, drawing_ops, closed);
+    subpaths
+}
+
+#[cfg(feature = "boolean-ops")]
+fn find_root(parent: &mut [usize], mut x: usize) -> usize {
+    while parent[x] != x {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+    }
+    x
+}
+
+#[cfg(feature = "boolean-ops")]
+fn union_roots(parent: &mut [usize], a: usize, b: usize) {
+    let ra = find_root(parent, a);
+    let rb = find_root(parent, b);
+    if ra != rb {
+        parent[rb] = ra;
+    }
+}
+
+#[cfg(feature = "boolean-ops")]
+fn split_connected_components(subpaths: Vec<BezPath>) -> Vec<Vec<BezPath>> {
+    let n = subpaths.len();
+    if n <= 1 {
+        return if n == 0 { vec![] } else { vec![subpaths] };
+    }
+
+    const PAD: f64 = 1e-3;
+    let boxes: Vec<[f64; 4]> = subpaths
+        .iter()
+        .map(|s| {
+            let bb = s.bounding_box();
+            [
+                bb.min_x() - PAD,
+                bb.min_y() - PAD,
+                bb.max_x() + PAD,
+                bb.max_y() + PAD,
+            ]
+        })
+        .collect();
+
+    let mut parent: Vec<usize> = (0..n).collect();
+    for i in 0..n {
+        let a = boxes[i];
+        for (j, b) in boxes.iter().enumerate().skip(i + 1) {
+            if a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1] {
+                union_roots(&mut parent, i, j);
+            }
+        }
+    }
+
+    let mut groups: Vec<Vec<BezPath>> = Vec::new();
+    let mut root_slot: Vec<Option<usize>> = vec![None; n];
+    for (idx, sub) in subpaths.into_iter().enumerate() {
+        let root = find_root(&mut parent, idx);
+        let slot = match root_slot[root] {
+            Some(s) => s,
+            None => {
+                let s = groups.len();
+                root_slot[root] = Some(s);
+                groups.push(Vec::new());
+                s
+            }
+        };
+        groups[slot].push(sub);
+    }
+    groups
+}
+
+#[cfg(feature = "boolean-ops")]
+fn is_simple_convex_polygon(sub: &BezPath) -> bool {
+    let mut pts: Vec<Point> = Vec::with_capacity(5);
+    let mut seen_close = false;
+
+    for el in sub.elements() {
+        if seen_close {
+            return false;
+        }
+        match *el {
+            PathEl::MoveTo(p) => {
+                if !pts.is_empty() {
+                    return false;
+                }
+                pts.push(p);
+            }
+            PathEl::LineTo(p) => {
+                let Some(&last) = pts.last() else {
+                    return false;
+                };
+                if (p - last).hypot2() > 1e-18 {
+                    pts.push(p);
+                }
+            }
+            PathEl::ClosePath => {
+                seen_close = true;
+            }
+            PathEl::QuadTo(..) | PathEl::CurveTo(..) => return false,
+        }
+    }
+
+    if pts.len() >= 2 && (*pts.last().unwrap() - pts[0]).hypot2() <= 1e-18 {
+        pts.pop();
+    }
+    if !(3..=4).contains(&pts.len()) {
+        return false;
+    }
+    if sub.area().abs() <= 1e-4 {
+        return false;
+    }
+
+    let m = pts.len();
+    let mut all_pos = true;
+    let mut all_neg = true;
+    for k in 0..m {
+        let e1 = pts[(k + 1) % m] - pts[k];
+        let e2 = pts[(k + 2) % m] - pts[(k + 1) % m];
+        let cross = e1.cross(e2);
+        if cross <= 1e-6 {
+            all_pos = false;
+        }
+        if cross >= -1e-6 {
+            all_neg = false;
+        }
+    }
+    all_pos || all_neg
+}
+
+#[cfg(feature = "boolean-ops")]
+fn max_abs_coord(path: &BezPath) -> Option<f64> {
+    let bb = path.bounding_box();
+    let max_abs = bb
+        .min_x()
+        .abs()
+        .max(bb.min_y().abs())
+        .max(bb.max_x().abs())
+        .max(bb.max_y().abs());
+    max_abs.is_finite().then_some(max_abs)
+}
+
+#[cfg(feature = "boolean-ops")]
+fn linesweeper_raw(path: &BezPath, eps: f64) -> Result<BezPath, String> {
+    let topology = Topology::<i32>::from_path(path, eps).map_err(|e| format!("{e:?}"))?;
+    let contours = topology.contours(|&w| w != 0);
+
+    let mut out = BezPath::new();
+    for contour in contours.contours() {
+        let mut p = contour.path.clone();
+        let is_outer = contour.parent.is_none();
+        let area = p.area();
+        if (is_outer && area < 0.0) || (!is_outer && area > 0.0) {
+            p = p.reverse_subpaths();
+        }
+        for el in p.elements() {
+            out.push(*el);
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(all(feature = "boolean-ops", not(target_arch = "wasm32")))]
+mod worker {
+    use std::cell::RefCell;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+    use std::thread;
+    use std::time::Duration;
+
+    use kurbo::BezPath;
+
+    use super::linesweeper_raw;
+    use crate::EngineError;
+
+    const COMPONENT_TIMEOUT: Duration = Duration::from_millis(1500);
+    const MAX_ABANDONED_WORKERS: usize = 16;
+
+    static ABANDONED_WORKERS: AtomicUsize = AtomicUsize::new(0);
+
+    struct SweepWorker {
+        tx: Sender<(BezPath, f64)>,
+        rx: Receiver<Result<BezPath, String>>,
+    }
+
+    thread_local! {
+        static SWEEP_WORKER: RefCell<Option<SweepWorker>> = const { RefCell::new(None) };
+    }
+
+    fn spawn_worker() -> Result<SweepWorker, EngineError> {
+        if ABANDONED_WORKERS.load(Ordering::Relaxed) >= MAX_ABANDONED_WORKERS {
+            return Err(EngineError::BooleanOp(
+                "abandoned linesweeper worker cap reached".into(),
+            ));
+        }
+        let (req_tx, req_rx) = mpsc::channel::<(BezPath, f64)>();
+        let (resp_tx, resp_rx) = mpsc::channel::<Result<BezPath, String>>();
+        thread::Builder::new()
+            .name("linesweeper-worker".into())
+            .spawn(move || {
+                while let Ok((path, eps)) = req_rx.recv() {
+                    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        linesweeper_raw(&path, eps)
+                    }))
+                    .unwrap_or_else(|_| Err("linesweeper panicked".to_string()));
+                    if resp_tx.send(res).is_err() {
+                        break;
+                    }
+                }
+            })
+            .map_err(|e| EngineError::BooleanOp(format!("failed to spawn sweep worker: {e}")))?;
+        Ok(SweepWorker {
+            tx: req_tx,
+            rx: resp_rx,
+        })
+    }
+
+    pub(super) fn run_raw_with_timeout(path: &BezPath, eps: f64) -> Result<BezPath, EngineError> {
+        SWEEP_WORKER.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.is_none() {
+                *slot = Some(spawn_worker()?);
+            }
+            if let Some(worker) = slot.as_ref()
+                && worker.tx.send((path.clone(), eps)).is_err()
+            {
+                *slot = Some(spawn_worker()?);
+                let worker = slot.as_ref().unwrap();
+                worker
+                    .tx
+                    .send((path.clone(), eps))
+                    .map_err(|_| EngineError::BooleanOp("failed to send to sweep worker".into()))?;
+            }
+            let recv_res = slot.as_ref().unwrap().rx.recv_timeout(COMPONENT_TIMEOUT);
+            match recv_res {
+                Ok(res) => res.map_err(EngineError::BooleanOp),
+                Err(RecvTimeoutError::Timeout) => {
+                    *slot = None;
+                    ABANDONED_WORKERS.fetch_add(1, Ordering::Relaxed);
+                    Err(EngineError::BooleanOp(
+                        "linesweeper component timed out".into(),
+                    ))
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    *slot = None;
+                    Err(EngineError::BooleanOp(
+                        "linesweeper worker disconnected".into(),
+                    ))
+                }
+            }
+        })
+    }
+}
+
+#[cfg(all(feature = "boolean-ops", target_arch = "wasm32"))]
+mod worker {
+    use kurbo::BezPath;
+
+    use super::linesweeper_raw;
+    use crate::EngineError;
+
+    pub(super) fn run_raw_with_timeout(path: &BezPath, eps: f64) -> Result<BezPath, EngineError> {
+        let res =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| linesweeper_raw(path, eps)))
+                .unwrap_or_else(|_| Err("linesweeper panicked".to_string()));
+        res.map_err(EngineError::BooleanOp)
+    }
+}
+
+#[cfg(feature = "boolean-ops")]
+fn run_linesweeper_component(comp: &BezPath) -> Result<BezPath, EngineError> {
+    const RETRY_ANGLE_RAD: f64 = 0.01731;
+
+    let max_abs = max_abs_coord(comp)
+        .ok_or_else(|| EngineError::BooleanOp("non-finite coordinates in input".into()))?;
+    let eps = (max_abs * 1e-6).max(1e-4);
+
+    if let Ok(out) = worker::run_raw_with_timeout(comp, eps) {
+        return Ok(out);
+    }
+
+    let bb = comp.bounding_box();
+    let center = Vec2::new(
+        0.5 * (bb.min_x() + bb.max_x()),
+        0.5 * (bb.min_y() + bb.max_y()),
+    );
+    let rot =
+        Affine::translate(center) * Affine::rotate(RETRY_ANGLE_RAD) * Affine::translate(-center);
+    let inv =
+        Affine::translate(center) * Affine::rotate(-RETRY_ANGLE_RAD) * Affine::translate(-center);
+
+    let mut rotated = comp.clone();
+    rotated.apply_affine(rot);
+
+    let max_abs_rot = max_abs_coord(&rotated).ok_or_else(|| {
+        EngineError::BooleanOp("non-finite coordinates after retry rotation".into())
+    })?;
+    let eps_retry = (max_abs_rot * 2e-6).max(2e-4);
+
+    let mut out = worker::run_raw_with_timeout(&rotated, eps_retry)?;
+    out.apply_affine(inv);
+    Ok(out)
+}
+
 /// Remove self-overlaps across closed subpaths using `linesweeper`'s non-zero union.
 ///
 /// Outer contours are emitted with positive area and inner hole contours with negative area.
@@ -96,37 +464,92 @@ pub fn remove_overlaps(path: &BezPath) -> Result<BezPath, EngineError> {
         if path.elements().is_empty() {
             return Ok(BezPath::new());
         }
-        let bbox = path.bounding_box();
-        let max_abs = bbox
-            .min_x()
-            .abs()
-            .max(bbox.min_y().abs())
-            .max(bbox.max_x().abs())
-            .max(bbox.max_y().abs());
-        if !max_abs.is_finite() {
+        if inspect_outline(path).non_finite_coords > 0 || max_abs_coord(path).is_none() {
             return Err(EngineError::BooleanOp(
                 "non-finite coordinates in input".into(),
             ));
         }
-        let eps = (max_abs * 1e-6).max(1e-4);
 
-        let topology = Topology::<i32>::from_path(path, eps)
-            .map_err(|e| EngineError::BooleanOp(format!("{e:?}")))?;
-        let contours = topology.contours(|&w| w != 0);
+        let subpaths = split_closed_subpaths(path);
+        if subpaths.is_empty() {
+            return Ok(BezPath::new());
+        }
 
+        let components = split_connected_components(subpaths);
         let mut out = BezPath::new();
-        for contour in contours.contours() {
-            let mut p = contour.path.clone();
-            let is_outer = contour.parent.is_none();
-            let area = p.area();
-            if (is_outer && area < 0.0) || (!is_outer && area > 0.0) {
-                p = p.reverse_subpaths();
-            }
-            for el in p.elements() {
-                out.push(*el);
+
+        for comp in components {
+            if comp.len() == 1 && is_simple_convex_polygon(&comp[0]) {
+                let mut p = comp.into_iter().next().unwrap();
+                if p.area() < 0.0 {
+                    p = p.reverse_subpaths();
+                }
+                for el in p.elements() {
+                    out.push(*el);
+                }
+            } else {
+                let mut comp_path = BezPath::new();
+                for sub in &comp {
+                    for el in sub.elements() {
+                        comp_path.push(*el);
+                    }
+                }
+                let cleaned = run_linesweeper_component(&comp_path)?;
+                for el in cleaned.elements() {
+                    out.push(*el);
+                }
             }
         }
 
         Ok(out)
+    }
+}
+
+/// Safely remove self-overlaps with panic catching and bounding-box / coordinate sanity checks.
+///
+/// Returns `(cleaned_path, true)` when overlap removal succeeds cleanly, or `(original_path, false)`
+/// on fallback so batch font builds never panic or silently corrupt a glyph.
+pub fn remove_overlaps_checked(path: &BezPath) -> (BezPath, bool) {
+    if path.elements().is_empty() {
+        return (path.clone(), cfg!(feature = "boolean-ops"));
+    }
+
+    #[cfg(not(feature = "boolean-ops"))]
+    {
+        (path.clone(), false)
+    }
+
+    #[cfg(feature = "boolean-ops")]
+    {
+        if inspect_outline(path).non_finite_coords > 0 {
+            return (path.clone(), false);
+        }
+        let raw_bb = path.bounding_box();
+        let raw_w = raw_bb.width();
+        let raw_h = raw_bb.height();
+        if !raw_w.is_finite() || !raw_h.is_finite() {
+            return (path.clone(), false);
+        }
+
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| remove_overlaps(path)));
+        let Ok(Ok(cleaned)) = res else {
+            return (path.clone(), false);
+        };
+        if cleaned.elements().is_empty() || inspect_outline(&cleaned).non_finite_coords > 0 {
+            return (path.clone(), false);
+        }
+        let clean_bb = cleaned.bounding_box();
+        let clean_w = clean_bb.width();
+        let clean_h = clean_bb.height();
+        if !clean_w.is_finite()
+            || !clean_h.is_finite()
+            || clean_w < raw_w * 0.85 - 2.0
+            || clean_w > raw_w * 1.15 + 2.0
+            || clean_h < raw_h * 0.85 - 2.0
+            || clean_h > raw_h * 1.15 + 2.0
+        {
+            return (path.clone(), false);
+        }
+        (cleaned, true)
     }
 }

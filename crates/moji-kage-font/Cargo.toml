@@ -6,11 +6,21 @@ license.workspace = true
 repository.workspace = true
 description = "Pure-Rust OpenType/TrueType font builder with IVS (cmap format 14) support"
 
+[features]
+default = []
+parallel = ["dep:rayon"]
+verify = ["dep:read-fonts", "dep:skrifa"]
+verify-raster = ["verify", "dep:tiny-skia"]
+
 [dependencies]
 kurbo.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 write-fonts.workspace = true
+rayon = { workspace = true, optional = true }
+read-fonts = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
+tiny-skia = { workspace = true, optional = true }
 
 [dev-dependencies]
 moji-kage-engine.workspace = true

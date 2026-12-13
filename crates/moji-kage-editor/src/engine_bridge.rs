@@ -81,6 +81,7 @@ pub fn build_single_glyph_ttf(
         codepoints: vec![cp],
         advance_width: None,
         advance_height: None,
+        has_overlaps: None,
     };
     let opts = FontBuildOptions {
         family_name,

@@ -6,10 +6,16 @@
 pub mod builder;
 pub mod metrics;
 pub mod outline;
+#[cfg(feature = "verify")]
+pub mod verify;
 
-pub use builder::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
+pub use builder::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf, compute_unicode_ranges};
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
+#[cfg(feature = "verify")]
+pub use verify::{FontVerificationReport, verify_ttf};
+#[cfg(feature = "verify-raster")]
+pub use verify::{RasterParityReport, verify_ttf_raster_parity};
 
 use thiserror::Error;
 

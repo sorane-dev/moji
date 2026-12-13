@@ -1,0 +1,505 @@
+use std::collections::{HashMap, HashSet};
+
+use read_fonts::types::{GlyphId16, NameId};
+use read_fonts::{FontRef, TableProvider};
+use serde::Serialize;
+use skrifa::MetadataProvider;
+use skrifa::charmap::MapVariant;
+use skrifa::instance::{LocationRef, Size};
+use skrifa::outline::{DrawSettings, OutlinePen};
+
+use crate::FontBuildError;
+use crate::builder::IvsMapping;
+
+/// Structural, table, outline, and mapping verification report for a built TrueType font.
+#[derive(Debug, Clone, Serialize)]
+pub struct FontVerificationReport {
+    pub num_glyphs: u16,
+    pub non_empty_glyphs: usize,
+    pub empty_glyphs: usize,
+    pub cmap_mappings: usize,
+    pub ivs_mappings: usize,
+    pub checked_cmap_ok: usize,
+    pub checked_cmap_failed: usize,
+    pub checked_ivs_ok: usize,
+    pub checked_ivs_failed: usize,
+    pub outline_draw_errors: usize,
+    pub non_finite_coords: usize,
+    pub max_points: u16,
+    pub max_contours: u16,
+    pub total_contours: usize,
+    pub total_commands: usize,
+    pub halfwidth_glyphs: usize,
+    pub fullwidth_glyphs: usize,
+    pub other_width_glyphs: usize,
+    pub units_per_em: u16,
+    pub os2_unicode_ranges: [u32; 4],
+    pub family_names: Vec<String>,
+    pub file_bytes: usize,
+}
+
+#[derive(Default)]
+struct StatsPen {
+    contours: usize,
+    commands: usize,
+    non_finite: usize,
+}
+
+impl StatsPen {
+    #[inline]
+    fn check(&mut self, x: f32, y: f32) {
+        if !x.is_finite() || !y.is_finite() {
+            self.non_finite += 1;
+        }
+    }
+}
+
+impl OutlinePen for StatsPen {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.check(x, y);
+        self.contours += 1;
+        self.commands += 1;
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.check(x, y);
+        self.commands += 1;
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        self.check(cx0, cy0);
+        self.check(x, y);
+        self.commands += 1;
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        self.check(cx0, cy0);
+        self.check(cx1, cy1);
+        self.check(x, y);
+        self.commands += 1;
+    }
+
+    fn close(&mut self) {
+        self.commands += 1;
+    }
+}
+
+struct GlyphInspectStats {
+    non_empty: bool,
+    contours: usize,
+    commands: usize,
+    draw_err: bool,
+    non_finite: usize,
+}
+
+fn inspect_glyph(
+    outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
+    gid_u16: u16,
+) -> GlyphInspectStats {
+    let gid = skrifa::GlyphId::new(u32::from(gid_u16));
+    let Some(og) = outlines.get(gid) else {
+        return GlyphInspectStats {
+            non_empty: false,
+            contours: 0,
+            commands: 0,
+            draw_err: false,
+            non_finite: 0,
+        };
+    };
+    let mut pen = StatsPen::default();
+    let draw_err = og
+        .draw(
+            DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
+            &mut pen,
+        )
+        .is_err();
+    GlyphInspectStats {
+        non_empty: pen.contours > 0,
+        contours: pen.contours,
+        commands: pen.commands,
+        draw_err,
+        non_finite: pen.non_finite,
+    }
+}
+
+/// Validate SFNT tables, every glyph outline via `skrifa`, and expected `cmap`/IVS mappings.
+pub fn verify_ttf(
+    ttf_bytes: &[u8],
+    expected_cmap: &[(char, &str)],
+    expected_ivs: &[IvsMapping],
+) -> Result<FontVerificationReport, FontBuildError> {
+    let font =
+        FontRef::new(ttf_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    let head = font
+        .head()
+        .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
+    let _hhea = font
+        .hhea()
+        .map_err(|e| FontBuildError::Build(format!("hhea table: {e}")))?;
+    let maxp = font
+        .maxp()
+        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
+    let os2 = font
+        .os2()
+        .map_err(|e| FontBuildError::Build(format!("OS/2 table: {e}")))?;
+    let _hmtx = font
+        .hmtx()
+        .map_err(|e| FontBuildError::Build(format!("hmtx table: {e}")))?;
+    let post = font
+        .post()
+        .map_err(|e| FontBuildError::Build(format!("post table: {e}")))?;
+    let name_tbl = font
+        .name()
+        .map_err(|e| FontBuildError::Build(format!("name table: {e}")))?;
+    let _glyf = font
+        .glyf()
+        .map_err(|e| FontBuildError::Build(format!("glyf table: {e}")))?;
+    let _loca = font
+        .loca(None)
+        .map_err(|e| FontBuildError::Build(format!("loca table: {e}")))?;
+
+    let num_glyphs = maxp.num_glyphs();
+    let units_per_em = head.units_per_em();
+    let os2_unicode_ranges = [
+        os2.ul_unicode_range_1(),
+        os2.ul_unicode_range_2(),
+        os2.ul_unicode_range_3(),
+        os2.ul_unicode_range_4(),
+    ];
+
+    let str_data = name_tbl.string_data();
+    let mut seen_families = HashSet::new();
+    let mut family_names = Vec::new();
+    for rec in name_tbl.name_record() {
+        if rec.name_id() == NameId::FAMILY_NAME
+            && let Ok(ns) = rec.string(str_data)
+        {
+            let s: String = ns.chars().collect();
+            if !s.is_empty() && seen_families.insert(s.clone()) {
+                family_names.push(s);
+            }
+        }
+    }
+
+    let charmap = font.charmap();
+    let cmap_mappings = charmap.mappings().count();
+    let ivs_mappings = charmap.variant_mappings().count();
+
+    let post_name_of = |gid: skrifa::GlyphId| -> Option<&str> {
+        let gid16 = u16::try_from(gid.to_u32()).ok()?;
+        post.glyph_name(GlyphId16::new(gid16))
+    };
+
+    let mut checked_cmap_ok = 0usize;
+    let mut checked_cmap_failed = 0usize;
+    for &(ch, expected_name) in expected_cmap {
+        if let Some(gid) = charmap.map(ch)
+            && post_name_of(gid) == Some(expected_name)
+        {
+            checked_cmap_ok += 1;
+        } else {
+            checked_cmap_failed += 1;
+        }
+    }
+
+    let mut checked_ivs_ok = 0usize;
+    let mut checked_ivs_failed = 0usize;
+    for ivs in expected_ivs {
+        let resolved = match charmap.map_variant(ivs.base, ivs.selector) {
+            Some(MapVariant::UseDefault) => charmap.map(ivs.base),
+            Some(MapVariant::Variant(g)) => Some(g),
+            None => None,
+        };
+        if let Some(gid) = resolved
+            && post_name_of(gid) == Some(ivs.glyph_name.as_str())
+        {
+            checked_ivs_ok += 1;
+        } else {
+            checked_ivs_failed += 1;
+        }
+    }
+
+    let glyph_metrics = font.glyph_metrics(Size::unscaled(), LocationRef::default());
+    let mut halfwidth_glyphs = 0usize;
+    let mut fullwidth_glyphs = 0usize;
+    let mut other_width_glyphs = 0usize;
+    let hw_cap = f32::from(units_per_em / 2);
+    let fw_target = f32::from(units_per_em);
+    for gid_u16 in 1..num_glyphs {
+        let adv = glyph_metrics
+            .advance_width(skrifa::GlyphId::new(u32::from(gid_u16)))
+            .unwrap_or(fw_target);
+        if adv > 0.0 && (adv - hw_cap).abs() <= 1.0 {
+            halfwidth_glyphs += 1;
+        } else if (adv - fw_target).abs() <= 1.0 {
+            fullwidth_glyphs += 1;
+        } else {
+            other_width_glyphs += 1;
+        }
+    }
+
+    let outlines = font.outline_glyphs();
+    #[cfg(feature = "parallel")]
+    let per_glyph: Vec<GlyphInspectStats> = {
+        use rayon::prelude::*;
+        (0..num_glyphs)
+            .into_par_iter()
+            .map(|gid| inspect_glyph(&outlines, gid))
+            .collect()
+    };
+    #[cfg(not(feature = "parallel"))]
+    let per_glyph: Vec<GlyphInspectStats> = (0..num_glyphs)
+        .map(|gid| inspect_glyph(&outlines, gid))
+        .collect();
+
+    let mut non_empty_glyphs = 0usize;
+    let mut empty_glyphs = 0usize;
+    let mut outline_draw_errors = 0usize;
+    let mut non_finite_coords = 0usize;
+    let mut total_contours = 0usize;
+    let mut total_commands = 0usize;
+    for st in &per_glyph {
+        if st.non_empty {
+            non_empty_glyphs += 1;
+        } else {
+            empty_glyphs += 1;
+        }
+        if st.draw_err {
+            outline_draw_errors += 1;
+        }
+        non_finite_coords += st.non_finite;
+        total_contours += st.contours;
+        total_commands += st.commands;
+    }
+
+    Ok(FontVerificationReport {
+        num_glyphs,
+        non_empty_glyphs,
+        empty_glyphs,
+        cmap_mappings,
+        ivs_mappings,
+        checked_cmap_ok,
+        checked_cmap_failed,
+        checked_ivs_ok,
+        checked_ivs_failed,
+        outline_draw_errors,
+        non_finite_coords,
+        max_points: maxp.max_points().unwrap_or(0),
+        max_contours: maxp.max_contours().unwrap_or(0),
+        total_contours,
+        total_commands,
+        halfwidth_glyphs,
+        fullwidth_glyphs,
+        other_width_glyphs,
+        units_per_em,
+        os2_unicode_ranges,
+        family_names,
+        file_bytes: ttf_bytes.len(),
+    })
+}
+
+/// Raster parity report comparing direct `BezPath` fills against `skrifa`-drawn TTF outlines.
+#[cfg(feature = "verify-raster")]
+#[derive(Debug, Clone, Serialize)]
+pub struct RasterParityReport {
+    pub sample_count: usize,
+    pub mean_iou: f64,
+    pub min_iou: f64,
+    pub worst_glyph: Option<String>,
+}
+
+#[cfg(feature = "verify-raster")]
+struct SkiaBuilderPen(tiny_skia::PathBuilder);
+
+#[cfg(feature = "verify-raster")]
+impl OutlinePen for SkiaBuilderPen {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.move_to(x, y);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.line_to(x, y);
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        self.0.quad_to(cx0, cy0, x, y);
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        self.0.cubic_to(cx0, cy0, cx1, cy1, x, y);
+    }
+
+    fn close(&mut self) {
+        self.0.close();
+    }
+}
+
+#[cfg(feature = "verify-raster")]
+fn rasterize_bezpath_u8(path: &kurbo::BezPath, size: u32) -> Vec<u8> {
+    use kurbo::PathEl;
+    use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+
+    let len = (size as usize) * (size as usize);
+    if path.elements().is_empty() || size == 0 {
+        return vec![0; len];
+    }
+    let mut pb = PathBuilder::new();
+    for el in path.elements() {
+        match *el {
+            PathEl::MoveTo(p) => pb.move_to(p.x as f32, p.y as f32),
+            PathEl::LineTo(p) => pb.line_to(p.x as f32, p.y as f32),
+            PathEl::QuadTo(p1, p2) => {
+                pb.quad_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32)
+            }
+            PathEl::CurveTo(p1, p2, p3) => pb.cubic_to(
+                p1.x as f32,
+                p1.y as f32,
+                p2.x as f32,
+                p2.y as f32,
+                p3.x as f32,
+                p3.y as f32,
+            ),
+            PathEl::ClosePath => pb.close(),
+        }
+    }
+    let Some(skia_path) = pb.finish() else {
+        return vec![0; len];
+    };
+    let Some(mut pixmap) = Pixmap::new(size, size) else {
+        return vec![0; len];
+    };
+    let mut paint = Paint::default();
+    paint.set_color_rgba8(255, 255, 255, 255);
+    paint.anti_alias = true;
+    let s = size as f32 / 200.0;
+    pixmap.fill_path(
+        &skia_path,
+        &paint,
+        FillRule::Winding,
+        Transform::from_scale(s, s),
+        None,
+    );
+    pixmap.data().iter().skip(3).step_by(4).copied().collect()
+}
+
+/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF outlines on sample glyphs.
+#[cfg(feature = "verify-raster")]
+pub fn verify_ttf_raster_parity(
+    ttf_bytes: &[u8],
+    samples: &[(&str, &kurbo::BezPath)],
+    size: u32,
+) -> Result<RasterParityReport, FontBuildError> {
+    use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+
+    let font =
+        FontRef::new(ttf_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    let head = font
+        .head()
+        .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
+    let hhea = font
+        .hhea()
+        .map_err(|e| FontBuildError::Build(format!("hhea table: {e}")))?;
+    let maxp = font
+        .maxp()
+        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
+    let post = font
+        .post()
+        .map_err(|e| FontBuildError::Build(format!("post table: {e}")))?;
+
+    let upem = f32::from(head.units_per_em());
+    let ascender = f32::from(
+        font.os2()
+            .map(|o| o.s_typo_ascender())
+            .unwrap_or_else(|_| hhea.ascender().to_i16()),
+    );
+    let asc_px = ascender / upem * size as f32;
+
+    let mut post_to_gid: HashMap<String, skrifa::GlyphId> =
+        HashMap::with_capacity(usize::from(maxp.num_glyphs()));
+    for gid_u16 in 0..maxp.num_glyphs() {
+        if let Some(nm) = post.glyph_name(GlyphId16::new(gid_u16)) {
+            post_to_gid.insert(nm.to_string(), skrifa::GlyphId::new(u32::from(gid_u16)));
+        }
+    }
+
+    let outlines = font.outline_glyphs();
+    let mut paint = Paint::default();
+    paint.set_color_rgba8(255, 255, 255, 255);
+    paint.anti_alias = true;
+
+    let mut sum_iou = 0.0f64;
+    let mut min_iou = 1.0f64;
+    let mut worst_glyph: Option<String> = None;
+    let mut count = 0usize;
+
+    for &(name, direct_path) in samples {
+        let Some(&gid) = post_to_gid.get(name) else {
+            return Err(FontBuildError::InvalidGlyph {
+                name: name.to_string(),
+                reason: "glyph name missing from post table".into(),
+            });
+        };
+        let direct_pix = rasterize_bezpath_u8(direct_path, size);
+        let mut pen = SkiaBuilderPen(PathBuilder::new());
+        if let Some(og) = outlines.get(gid) {
+            og.draw(
+                DrawSettings::unhinted(Size::new(size as f32), LocationRef::default()),
+                &mut pen,
+            )
+            .map_err(|e| FontBuildError::InvalidGlyph {
+                name: name.to_string(),
+                reason: format!("skrifa draw failed: {e}"),
+            })?;
+        }
+        let len = (size as usize) * (size as usize);
+        let font_pix: Vec<u8> = if let Some(skia_path) = pen.0.finish() {
+            let mut pix = Pixmap::new(size, size)
+                .ok_or_else(|| FontBuildError::Build("failed to allocate Pixmap".into()))?;
+            pix.fill_path(
+                &skia_path,
+                &paint,
+                FillRule::Winding,
+                Transform::from_scale(1.0, -1.0).post_translate(0.0, asc_px),
+                None,
+            );
+            pix.data().iter().skip(3).step_by(4).copied().collect()
+        } else {
+            vec![0; len]
+        };
+
+        let mut inter = 0u64;
+        let mut union = 0u64;
+        for (&a, &b) in direct_pix.iter().zip(font_pix.iter()) {
+            let ba = a >= 128;
+            let bb = b >= 128;
+            if ba && bb {
+                inter += 1;
+            }
+            if ba || bb {
+                union += 1;
+            }
+        }
+        let iou = if union == 0 {
+            1.0
+        } else {
+            inter as f64 / union as f64
+        };
+        sum_iou += iou;
+        if count == 0 || iou < min_iou {
+            min_iou = iou;
+            worst_glyph = Some(name.to_string());
+        }
+        count += 1;
+    }
+
+    Ok(RasterParityReport {
+        sample_count: count,
+        mean_iou: if count == 0 {
+            1.0
+        } else {
+            sum_iou / count as f64
+        },
+        min_iou: if count == 0 { 1.0 } else { min_iou },
+        worst_glyph,
+    })
+}

@@ -4884,6 +4884,7 @@ dependencies = [
  "kurbo",
  "moji-kage-engine",
  "moji-kage-format",
+ "rayon",
  "read-fonts",
  "serde",
  "skrifa",
