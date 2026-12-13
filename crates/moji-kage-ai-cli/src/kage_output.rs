@@ -429,15 +429,26 @@ pub fn refine_catalog(
                 return Ok(false);
             }
             let cp = crate::parse_codepoint(&item.provisional_codepoint_hex)?;
-            let target = extract_font_glyph_by_codepoint_opts(
-                &item.figure_name,
+            // The Worker scores the reference half of a 4-bit Fit-Gap tile.
+            // Keep the separate 256px guard on the full precision font.
+            let mut ink = moji_glyph_io::rasterize_font_glyph_by_codepoint(
                 font,
                 cp,
                 FontAlignMode::EmBox,
-                Some(item.script_hint),
-                false,
+                128,
             )
             .map_err(|e| e.to_string())?;
+            for pixel in &mut ink {
+                *pixel = (*pixel * 15.0).round() / 15.0;
+            }
+            let target = moji_glyph_io::build_target_glyph(
+                &item.figure_name,
+                ink,
+                ScriptHint::Kanji,
+                0.4,
+                1,
+                false,
+            );
             let parse = |raw: &str| {
                 let glyph = parse_kage_doc(raw).map_err(|e| e.to_string())?;
                 let expanded = expand_doc_glyph(&glyph, &store, 16);

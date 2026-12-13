@@ -44,6 +44,23 @@ impl RenderStyleOptions {
         }
     }
 
+    pub fn rasterize(
+        &self,
+        store: &MemoryGlyphStore,
+        row: &IndexedRow,
+        path: &BezPath,
+        size: u32,
+    ) -> Vec<u8> {
+        if row.match_kind.starts_with("ai_jgj_")
+            && let Self::Mincho(opts) = self
+            && let Some(ink) =
+                moji_kage_eval::audit::catalog_mask(store, &row.kage_name, opts.params, size)
+        {
+            return ink;
+        }
+        rasterize_kage_path(path, size)
+    }
+
     pub fn render_strokes(&self, strokes: &[ExpandedStroke]) -> BezPath {
         if strokes.is_empty() {
             return BezPath::new();
@@ -353,6 +370,8 @@ struct GlyphDetailResponse<'a> {
     counters_ref_24: u16,
     counter_preservation: f64,
     gap_cause: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review_iou: Option<f64>,
     raw_kage: Option<String>,
     gen_svg_d: String,
     ref_svg_d: String,
@@ -387,7 +406,22 @@ pub(crate) struct MetaPayload {
     pub causes: Vec<NamedCount>,
 }
 
+pub(crate) fn row_store<'a>(
+    store: &'a MemoryGlyphStore,
+    overlay: Option<&'a crate::ai_catalog::AiCatalogOverlay>,
+    row: &IndexedRow,
+) -> &'a MemoryGlyphStore {
+    if let Some(overlay) = overlay
+        && overlay.ai_match_kinds.contains_key(&row.kage_name)
+    {
+        &overlay.frozen
+    } else {
+        store
+    }
+}
+
 struct ServerState {
+    overlay: Option<crate::ai_catalog::AiCatalogOverlay>,
     store: MemoryGlyphStore,
     ipamj: Option<RefFont>,
     acgjm: Option<RefFont>,
@@ -719,7 +753,11 @@ fn render_gen_and_ref_paths(
     state: &ServerState,
     row: &IndexedRow,
 ) -> (BezPath, BezPath, Vec<String>, usize) {
-    let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth());
+    let exp = expand_glyph(
+        row_store(&state.store, state.overlay.as_ref(), row),
+        &row.kage_name,
+        state.render_opts.max_depth(),
+    );
     let expanded_count = exp.strokes.len();
     let gen_path = state.render_opts.render_strokes(&exp.strokes);
     let ref_font = match row.source_id {
@@ -986,10 +1024,10 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
     let r = &state.rows[idx];
     let (gen_path, ref_path, missing_refs, expanded_stroke_count) =
         render_gen_and_ref_paths(state, r);
-    let raw_kage = state.store.get(&r.kage_name).map(str::to_string);
-    let direct_refs = collect_direct_refs(&state.store, raw_kage.as_deref());
-    let nested_refs =
-        collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth());
+    let store = row_store(&state.store, state.overlay.as_ref(), r);
+    let raw_kage = store.get(&r.kage_name).map(str::to_string);
+    let direct_refs = collect_direct_refs(store, raw_kage.as_deref());
+    let nested_refs = collect_nested_refs(store, &direct_refs, state.render_opts.max_depth());
 
     let resp = GlyphDetailResponse {
         source: r.source,
@@ -1041,6 +1079,10 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         counters_ref_24: r.counters_ref_24,
         counter_preservation: r.counter_preservation,
         gap_cause: &r.gap_cause,
+        review_iou: state
+            .overlay
+            .as_ref()
+            .and_then(|ov| ov.review_ious.get(&r.kage_name).copied()),
         raw_kage,
         gen_svg_d: to_svg_path(&gen_path),
         ref_svg_d: to_svg_path(&ref_path),
@@ -1078,11 +1120,16 @@ fn handle_tile(
         .unwrap_or(96)
         .clamp(24, 256);
 
+    let store = row_store(&state.store, state.overlay.as_ref(), row);
     let (w, h, rgba) = match mode {
         "gen" => {
-            let exp = expand_glyph(&state.store, &row.kage_name, state.render_opts.max_depth());
+            let exp = expand_glyph(
+                row_store(&state.store, state.overlay.as_ref(), row),
+                &row.kage_name,
+                state.render_opts.max_depth(),
+            );
             let path = state.render_opts.render_strokes(&exp.strokes);
-            let mask = rasterize_kage_path(&path, size);
+            let mask = state.render_opts.rasterize(store, row, &path, size);
             (size, size, grayscale_ink_to_rgba(&mask))
         }
         "ref" => {
@@ -1101,13 +1148,13 @@ fn handle_tile(
         }
         "diff" => {
             let (gen_path, ref_path, _, _) = render_gen_and_ref_paths(state, row);
-            let gen_m = rasterize_kage_path(&gen_path, size);
+            let gen_m = state.render_opts.rasterize(store, row, &gen_path, size);
             let ref_m = rasterize_kage_path(&ref_path, size);
             (size, size, render_diff_rgba(&gen_m, &ref_m, size))
         }
         _ => {
             let (gen_path, ref_path, _, _) = render_gen_and_ref_paths(state, row);
-            let gen_m = rasterize_kage_path(&gen_path, size);
+            let gen_m = state.render_opts.rasterize(store, row, &gen_path, size);
             let ref_m = rasterize_kage_path(&ref_path, size);
             render_trio_rgba(&gen_m, &ref_m, size)
         }
@@ -1539,8 +1586,12 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
     let style_str = args.render_opts.style_str();
     let meta_json = build_meta_json(&args.audit_dir, &rows, style_str)?;
     let mut store = load_dump_with_history(&args.dump)?;
-    if let Some(ref cat_path) = args.ai_catalog {
-        let ov = crate::ai_catalog::overlay_ai_catalog(&mut store, cat_path)?;
+    let overlay = args
+        .ai_catalog
+        .as_ref()
+        .map(|p| crate::ai_catalog::overlay_ai_catalog(&mut store, p))
+        .transpose()?;
+    if let Some(ref ov) = overlay {
         println!(
             "Overlaid AI GJ catalog: applied={}, skipped_existing={}, deps_added={}",
             ov.applied_count, ov.skipped_existing, ov.deps_added
@@ -1569,6 +1620,7 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         .map(fs::canonicalize)
         .transpose()?;
     let state = Arc::new(ServerState {
+        overlay,
         store,
         ipamj,
         acgjm,

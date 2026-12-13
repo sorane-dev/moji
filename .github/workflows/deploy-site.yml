@@ -18,6 +18,7 @@ on:
       - 'presets/**'
       - 'scripts/build_review_engine.sh'
       - 'scripts/build_review_index.py'
+      - 'scripts/score_gj_catalog.mjs'
       - 'scripts/build_fit_gap_site.sh'
       - 'scripts/build_handwriting_site.sh'
       - 'scripts/package_handwriting_fonts.py'
@@ -89,6 +90,7 @@ jobs:
         run: |
           bash scripts/build_review_engine.sh
           python3 scripts/build_review_index.py
+          node scripts/score_gj_catalog.mjs
           TEST_REVIEW_SPRITES=1 node --test site/review-engine.test.mjs
       - name: Test the Worker routes
         run: node --test site/worker.test.mjs site/reviews.test.mjs
