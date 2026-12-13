@@ -44,7 +44,7 @@ function setup(evaluate) {
       body: data && JSON.stringify(path === "/mcp" ? data : { actor: id, ...data }),
     }), { KAGE_REVIEWS }, evaluate);
   }
-  return { send, db };
+  return { send, db, KAGE_REVIEWS };
 }
 
 test("reviews persist by reviewer and style, with idempotent retries and isolated histories", async () => {
@@ -125,9 +125,10 @@ test("MCP verifies origin, separates browser and read-only access, rejects unkno
 test("agent trial → request → human return → retry → approval, scoped by key and team", async () => {
   const evaluate = async (row, kage) => ({
     changed: row.kage !== kage, kage: kage || "1:0:0:12:10:50:50",
-    images: { before: "old", after: "new" }, before: { iou: 0.82 }, after: { iou: 0.91 },
+    images: { before: "old", after: "new" }, before: { iou: 0.82, landmarks: {} },
+    after: { iou: 0.91, landmarks: {} }, added_dependencies: { left: "1:0:0:30:20:30:170" },
   });
-  const { send } = setup(evaluate);
+  const { send, KAGE_REVIEWS } = setup(evaluate);
   const review = fixture();
   const { seq } = await (await send("a", "save", { review })).json();
   const call = async (token, name, args) => (await send("", "/mcp", {
@@ -161,6 +162,7 @@ test("agent trial → request → human return → retry → approval, scoped by
   const latest = (await (await send("b","list")).json()).rows[0];
   assert.equal(latest.kage, trial.kage);
   assert.equal(latest.quality.iou, 0.91);
+  assert.equal(latest.dependencies.left, "1:0:0:30:20:30:170");
   assert.equal(latest.responds_to, seq);
   const results = (await call(token, "list_kage_reinspections", { source_seq: seq })).result.structuredContent;
   assert.equal(results.rows[0].response_note, vote.note);
@@ -172,6 +174,9 @@ test("agent trial → request → human return → retry → approval, scoped by
   assert.equal((await call(token, submit, { ...args, source_seq: approved })).result.isError, true);
   assert.equal((await pending("b")).length, 0);
   assert.equal((await (await send("b","list?mode=history")).json()).rows.length, 3);
+  const { approvedPairs } = await import("./reinspections.mjs");
+  const pairs = await approvedPairs(KAGE_REVIEWS, "one", { ...review, id: "GJ000007" }, evaluate);
+  assert.deepEqual(pairs.map(([a,b]) => [a.iou,b.iou]), [[.91,.82]]);
 });
 
 test("replacing human feedback supersedes pending requests", async () => {
@@ -202,4 +207,46 @@ test("automatic trial selection preserves each topology category and can abstain
   assert.equal((await run(regression, safe)).parameters.passes.length, 2);
   assert.equal((await run({ ...safe, stroke_count: 11 }, regression)).changed, false);
   assert.equal((await run({ iou: .7 }, { iou: .79 })).kage, "original");
+});
+
+test("team learning re-renders manual corrections and excludes same glyph, other teams and superseded approvals", async () => {
+  const { approvedPairs } = await import("./reinspections.mjs");
+  const { send, KAGE_REVIEWS } = setup();
+  const save = async (id, glyph, overrides = {}) => {
+    const review = { ...fixture(), id: glyph, reviewer_status: "approved", quality: { iou: 1 }, ...overrides };
+    assert.equal((await send(id, "save", { review })).status, 201);
+  };
+  await save("a", "GJ000101");
+  await save("b", "GJ000101");
+  await save("a", "GJ008905");
+  await save("a", "GJ000102");
+  await save("a", "GJ000102", { reviewer_status: "needs_review" });
+  await save("b", "GJ000103", { style: "Gothic" });
+  await save("b", "GJ000104", { catalog_version: "old" });
+  await save("c", "GJ000105");
+  await save("a", "GJ000106", { reviewer_status: "abstain" });
+  await save("a", "GJ000107", { base_kage: fixture().kage });
+  const before = { iou: .75, landmarks: {} }, after = { iou: .8, landmarks: {} };
+  const pairs = await approvedPairs(KAGE_REVIEWS, "one", fixture(), async (row, candidate) => {
+    assert.equal(row.id, "GJ000101");
+    assert.equal(row.kage, fixture().base_kage);
+    assert.equal(candidate, fixture().kage);
+    return { changed: true, before, after };
+  });
+  assert.deepEqual(pairs, [[after,before]]);
+});
+
+test("structural pass accepts a changed count only within baseline error bounds", async () => {
+  const { selectTrial } = await import("./reinspections.mjs");
+  const before = { iou: .8, stroke_count: 12, topology: { opened_counters: 2 }, landmarks: { crossings: 4 } };
+  const run = patch => selectTrial({ kage: "original" }, async (row, _, config, pairs) => {
+    if (!config.reconstruct) return { kage: "seed", before, after: { ...before, iou: .82 } };
+    assert.equal(row.kage, "seed");
+    assert.equal(pairs.length, 1);
+    return { kage: "new", changed: true, after: { ...before, stroke_count: 14, iou: .84, ...patch } };
+  }, [[before,before]]);
+  assert.equal((await run({})).kage, "new");
+  assert.equal((await run({ landmarks: { crossings: 5 } })).kage, "seed");
+  assert.equal((await run({ topology: { opened_counters: 3 } })).kage, "seed");
+  assert.equal((await run({ iou: .81 })).kage, "seed");
 });

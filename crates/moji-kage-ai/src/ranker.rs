@@ -1,7 +1,7 @@
 //! A bounded pairwise preference model for the final shortlist.
 use crate::QualityReport;
 
-const DIM: usize = 8;
+const DIM: usize = 16;
 type Features = [f32; DIM];
 
 fn features(q: &QualityReport) -> Features {
@@ -14,6 +14,14 @@ fn features(q: &QualityReport) -> Features {
         (q.component_count as f32 / 3.0).min(1.0),
         (q.tiny_stroke_count as f32 / 5.0).min(1.0),
         (q.cc_diff.unsigned_abs() as f32 / 6.0).min(1.0),
+        (q.topology.missing_marks as f32 / 3.).min(1.),
+        (q.topology.opened_counters as f32 / 3.).min(1.),
+        (q.topology.new_counters as f32 / 3.).min(1.),
+        (q.landmarks.crossings as f32 / 8.).min(1.),
+        (q.landmarks.junctions as f32 / 12.).min(1.),
+        (q.landmarks.bends as f32 / 12.).min(1.),
+        (q.landmarks.sweeps as f32 / 8.).min(1.),
+        (q.landmarks.ends as f32 / 12.).min(1.),
     ]
 }
 
