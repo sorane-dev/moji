@@ -127,79 +127,81 @@ impl Default for MinchoParams {
 
 /// Metadata + accessor for bounded optimization over a single global parameter.
 #[derive(Debug, Clone, Copy)]
-pub struct ParamSpec {
+pub struct ParamSpec<P: 'static = MinchoParams> {
     pub name: &'static str,
     pub min: f64,
     pub max: f64,
     pub step: f64,
-    pub get: fn(&MinchoParams) -> f64,
-    pub set: fn(&mut MinchoParams, f64),
+    pub get: fn(&P) -> f64,
+    pub set: fn(&mut P, f64),
 }
 
-macro_rules! pspec {
-    ($field:ident, $min:expr, $max:expr, $step:expr) => {
+pub type GothicParamSpec = ParamSpec<GothicParams>;
+
+macro_rules! param_spec {
+    ($ty:ty, $field:ident, $min:expr, $max:expr, $step:expr) => {
         ParamSpec {
             name: stringify!($field),
             min: $min,
             max: $max,
             step: $step,
-            get: |p| p.$field,
-            set: |p, v| p.$field = v.clamp($min, $max),
+            get: |p: &$ty| p.$field,
+            set: |p: &mut $ty, v| p.$field = v.clamp($min, $max),
         }
     };
 }
 
 impl MinchoParams {
     /// Bounded parameter specifications exposed to the automated tuning loop.
-    pub fn tunable_specs() -> &'static [ParamSpec] {
+    pub fn tunable_specs() -> &'static [ParamSpec<Self>] {
         &[
-            pspec!(vert_half_w, 4.5, 10.5, 0.25),
-            pspec!(curve_half_w, 4.5, 10.5, 0.25),
-            pspec!(horiz_half_w, 1.6, 5.2, 0.20),
-            pspec!(diag_contrast, 0.35, 1.00, 0.08),
-            pspec!(density_strength, 0.0, 0.65, 0.06),
-            pspec!(density_min_scale, 0.50, 0.90, 0.05),
-            pspec!(density_global_thresh, 6.0, 16.0, 1.5),
-            pspec!(uroko_w, 6.0, 22.0, 1.5),
-            pspec!(uroko_h, 4.0, 15.0, 1.0),
-            pspec!(uroko_curve, 0.0, 0.7, 0.12),
-            pspec!(right_sweep_max_w, 5.0, 12.5, 0.6),
-            pspec!(right_sweep_start_w, 0.7, 3.0, 0.3),
-            pspec!(right_sweep_foot_len, 2.0, 24.0, 2.0),
-            pspec!(dot_end_w, 4.5, 11.0, 0.5),
-            pspec!(dot_start_w, 0.6, 2.8, 0.25),
-            pspec!(sweep_head_ratio, 0.12, 0.60, 0.06),
-            pspec!(sweep_taper_exp, 0.70, 2.80, 0.15),
-            pspec!(vert_head_extra_x, 1.0, 7.0, 0.6),
-            pspec!(vert_head_extra_y, 1.0, 7.0, 0.6),
-            pspec!(vert_head_slant, 0.5, 6.0, 0.6),
-            pspec!(corner_tr_extra_x, 1.5, 9.0, 0.8),
-            pspec!(corner_tr_extra_y, 1.5, 8.5, 0.7),
-            pspec!(box_bottom_overhang, 0.5, 10.5, 0.7),
-            pspec!(hook_left_dx, 8.0, 26.0, 1.5),
-            pspec!(hook_left_dy, 2.0, 14.0, 1.2),
-            pspec!(hook_up_dx, -6.0, 10.0, 1.5),
-            pspec!(hook_up_dy, 8.0, 30.0, 1.5),
-            pspec!(bend_radius, 8.0, 26.0, 2.0),
-            pspec!(bend_horiz_ratio, 0.45, 1.00, 0.07),
-            pspec!(scale_x, 0.90, 1.12, 0.008),
-            pspec!(scale_y, 0.90, 1.12, 0.008),
-            pspec!(offset_x, -8.0, 8.0, 0.5),
-            pspec!(offset_y, -8.0, 8.0, 0.5),
+            param_spec!(Self, vert_half_w, 4.5, 10.5, 0.25),
+            param_spec!(Self, curve_half_w, 4.5, 10.5, 0.25),
+            param_spec!(Self, horiz_half_w, 1.6, 5.2, 0.20),
+            param_spec!(Self, diag_contrast, 0.35, 1.00, 0.08),
+            param_spec!(Self, density_strength, 0.0, 0.65, 0.06),
+            param_spec!(Self, density_min_scale, 0.50, 0.90, 0.05),
+            param_spec!(Self, density_global_thresh, 6.0, 16.0, 1.5),
+            param_spec!(Self, uroko_w, 6.0, 22.0, 1.5),
+            param_spec!(Self, uroko_h, 4.0, 15.0, 1.0),
+            param_spec!(Self, uroko_curve, 0.0, 0.7, 0.12),
+            param_spec!(Self, right_sweep_max_w, 5.0, 12.5, 0.6),
+            param_spec!(Self, right_sweep_start_w, 0.7, 3.0, 0.3),
+            param_spec!(Self, right_sweep_foot_len, 2.0, 24.0, 2.0),
+            param_spec!(Self, dot_end_w, 4.5, 11.0, 0.5),
+            param_spec!(Self, dot_start_w, 0.6, 2.8, 0.25),
+            param_spec!(Self, sweep_head_ratio, 0.12, 0.60, 0.06),
+            param_spec!(Self, sweep_taper_exp, 0.70, 2.80, 0.15),
+            param_spec!(Self, vert_head_extra_x, 1.0, 7.0, 0.6),
+            param_spec!(Self, vert_head_extra_y, 1.0, 7.0, 0.6),
+            param_spec!(Self, vert_head_slant, 0.5, 6.0, 0.6),
+            param_spec!(Self, corner_tr_extra_x, 1.5, 9.0, 0.8),
+            param_spec!(Self, corner_tr_extra_y, 1.5, 8.5, 0.7),
+            param_spec!(Self, box_bottom_overhang, 0.5, 10.5, 0.7),
+            param_spec!(Self, hook_left_dx, 8.0, 26.0, 1.5),
+            param_spec!(Self, hook_left_dy, 2.0, 14.0, 1.2),
+            param_spec!(Self, hook_up_dx, -6.0, 10.0, 1.5),
+            param_spec!(Self, hook_up_dy, 8.0, 30.0, 1.5),
+            param_spec!(Self, bend_radius, 8.0, 26.0, 2.0),
+            param_spec!(Self, bend_horiz_ratio, 0.45, 1.00, 0.07),
+            param_spec!(Self, scale_x, 0.90, 1.12, 0.008),
+            param_spec!(Self, scale_y, 0.90, 1.12, 0.008),
+            param_spec!(Self, offset_x, -8.0, 8.0, 0.5),
+            param_spec!(Self, offset_y, -8.0, 8.0, 0.5),
         ]
     }
 
     /// Focused subset of core density and stroke-weight parameters for rebalancing
     /// without distorting already-converged Mincho serif/head/framing geometry.
-    pub fn tunable_weight_density_specs() -> &'static [ParamSpec] {
+    pub fn tunable_weight_density_specs() -> &'static [ParamSpec<Self>] {
         &[
-            pspec!(density_strength, 0.0, 0.65, 0.04),
-            pspec!(density_min_scale, 0.50, 0.90, 0.04),
-            pspec!(density_global_thresh, 6.0, 16.0, 1.0),
-            pspec!(vert_half_w, 4.5, 10.5, 0.15),
-            pspec!(curve_half_w, 4.5, 10.5, 0.15),
-            pspec!(horiz_half_w, 1.6, 5.2, 0.10),
-            pspec!(uroko_h, 4.0, 15.0, 0.5),
+            param_spec!(Self, density_strength, 0.0, 0.65, 0.04),
+            param_spec!(Self, density_min_scale, 0.50, 0.90, 0.04),
+            param_spec!(Self, density_global_thresh, 6.0, 16.0, 1.0),
+            param_spec!(Self, vert_half_w, 4.5, 10.5, 0.15),
+            param_spec!(Self, curve_half_w, 4.5, 10.5, 0.15),
+            param_spec!(Self, horiz_half_w, 1.6, 5.2, 0.10),
+            param_spec!(Self, uroko_h, 4.0, 15.0, 0.5),
         ]
     }
 }
@@ -306,79 +308,55 @@ impl Default for GothicParams {
     }
 }
 
-/// Metadata + accessor for bounded optimization over a single global `GothicParams` parameter.
-#[derive(Debug, Clone, Copy)]
-pub struct GothicParamSpec {
-    pub name: &'static str,
-    pub min: f64,
-    pub max: f64,
-    pub step: f64,
-    pub get: fn(&GothicParams) -> f64,
-    pub set: fn(&mut GothicParams, f64),
-}
-
-macro_rules! gpspec {
-    ($field:ident, $min:expr, $max:expr, $step:expr) => {
-        GothicParamSpec {
-            name: stringify!($field),
-            min: $min,
-            max: $max,
-            step: $step,
-            get: |p| p.$field,
-            set: |p, v| p.$field = v.clamp($min, $max),
-        }
-    };
-}
-
 impl GothicParams {
     /// Bounded parameter specifications exposed to the automated Gothic tuning loop.
-    pub fn tunable_specs() -> &'static [GothicParamSpec] {
+    pub fn tunable_specs() -> &'static [ParamSpec<Self>] {
         &[
-            gpspec!(vert_half_w, 3.5, 10.5, 0.20),
-            gpspec!(horiz_half_w, 3.0, 9.5, 0.20),
-            gpspec!(curve_half_w, 3.5, 10.5, 0.20),
-            gpspec!(diag_contrast, 0.00, 1.00, 0.08),
-            gpspec!(density_strength, 0.20, 1.60, 0.08),
-            gpspec!(density_min_scale, 0.40, 0.82, 0.04),
-            gpspec!(density_global_thresh, 4.0, 16.0, 1.2),
-            gpspec!(kana_curve_ratio, 0.75, 1.25, 0.04),
-            gpspec!(open_end_ext, 0.0, 0.80, 0.08),
-            gpspec!(connect_overlap, 0.20, 1.05, 0.08),
-            gpspec!(corner_overhang, 0.0, 1.80, 0.15),
-            gpspec!(box_bottom_overhang, 3.0, 13.0, 0.8),
-            gpspec!(hook_left_dx, 10.0, 24.0, 1.2),
-            gpspec!(hook_left_dy, 1.0, 10.0, 0.8),
-            gpspec!(hook_left_w, 0.55, 1.05, 0.05),
-            gpspec!(hook_up_dx, -6.0, 2.0, 0.8),
-            gpspec!(hook_up_dy, 10.0, 26.0, 1.5),
-            gpspec!(hook_up_w, 0.55, 1.05, 0.05),
-            gpspec!(sweep_taper_start, 0.05, 0.80, 0.08),
-            gpspec!(sweep_tip_w, 0.15, 0.95, 0.08),
-            gpspec!(sweep_taper_exp, 0.80, 3.50, 0.20),
-            gpspec!(right_sweep_start_w, 0.35, 1.25, 0.08),
-            gpspec!(right_sweep_end_w, 0.75, 1.55, 0.08),
-            gpspec!(dot_start_w, 0.35, 1.20, 0.08),
-            gpspec!(dot_end_w, 0.75, 1.55, 0.08),
-            gpspec!(bend_radius, 2.0, 24.0, 1.5),
-            gpspec!(otsu_radius, 8.0, 40.0, 2.0),
-            gpspec!(modifier_thin_scale, 0.65, 1.00, 0.05),
-            gpspec!(scale_x, 0.90, 1.14, 0.008),
-            gpspec!(scale_y, 0.90, 1.14, 0.008),
-            gpspec!(offset_x, -8.0, 8.0, 0.5),
-            gpspec!(offset_y, -8.0, 8.0, 0.5),
+            param_spec!(Self, vert_half_w, 3.5, 10.5, 0.20),
+            param_spec!(Self, horiz_half_w, 3.0, 9.5, 0.20),
+            param_spec!(Self, curve_half_w, 3.5, 10.5, 0.20),
+            param_spec!(Self, diag_contrast, 0.00, 1.00, 0.08),
+            param_spec!(Self, density_strength, 0.20, 1.60, 0.08),
+            param_spec!(Self, density_min_scale, 0.40, 0.82, 0.04),
+            param_spec!(Self, density_global_thresh, 4.0, 16.0, 1.2),
+            param_spec!(Self, kana_curve_ratio, 0.75, 1.25, 0.04),
+            param_spec!(Self, open_end_ext, 0.0, 0.80, 0.08),
+            param_spec!(Self, connect_overlap, 0.20, 1.05, 0.08),
+            param_spec!(Self, corner_overhang, 0.0, 1.80, 0.15),
+            param_spec!(Self, box_bottom_overhang, 3.0, 13.0, 0.8),
+            param_spec!(Self, hook_left_dx, 10.0, 24.0, 1.2),
+            param_spec!(Self, hook_left_dy, 1.0, 10.0, 0.8),
+            param_spec!(Self, hook_left_w, 0.55, 1.05, 0.05),
+            param_spec!(Self, hook_up_dx, -6.0, 2.0, 0.8),
+            param_spec!(Self, hook_up_dy, 10.0, 26.0, 1.5),
+            param_spec!(Self, hook_up_w, 0.55, 1.05, 0.05),
+            param_spec!(Self, sweep_taper_start, 0.05, 0.80, 0.08),
+            param_spec!(Self, sweep_tip_w, 0.15, 0.95, 0.08),
+            param_spec!(Self, sweep_taper_exp, 0.80, 3.50, 0.20),
+            param_spec!(Self, right_sweep_start_w, 0.35, 1.25, 0.08),
+            param_spec!(Self, right_sweep_end_w, 0.75, 1.55, 0.08),
+            param_spec!(Self, dot_start_w, 0.35, 1.20, 0.08),
+            param_spec!(Self, dot_end_w, 0.75, 1.55, 0.08),
+            param_spec!(Self, bend_radius, 2.0, 24.0, 1.5),
+            param_spec!(Self, otsu_radius, 8.0, 40.0, 2.0),
+            param_spec!(Self, modifier_thin_scale, 0.65, 1.00, 0.05),
+            param_spec!(Self, scale_x, 0.90, 1.14, 0.008),
+            param_spec!(Self, scale_y, 0.90, 1.14, 0.008),
+            param_spec!(Self, offset_x, -8.0, 8.0, 0.5),
+            param_spec!(Self, offset_y, -8.0, 8.0, 0.5),
         ]
     }
 
     /// Focused subset of core density and stroke-weight parameters for Gothic rebalancing.
-    pub fn tunable_weight_density_specs() -> &'static [GothicParamSpec] {
+    pub fn tunable_weight_density_specs() -> &'static [ParamSpec<Self>] {
         &[
-            gpspec!(density_strength, 0.20, 1.60, 0.05),
-            gpspec!(density_min_scale, 0.40, 0.82, 0.04),
-            gpspec!(density_global_thresh, 4.0, 16.0, 1.0),
-            gpspec!(vert_half_w, 3.5, 10.5, 0.12),
-            gpspec!(horiz_half_w, 3.0, 9.5, 0.12),
-            gpspec!(curve_half_w, 3.5, 10.5, 0.12),
-            gpspec!(kana_curve_ratio, 0.75, 1.25, 0.03),
+            param_spec!(Self, density_strength, 0.20, 1.60, 0.05),
+            param_spec!(Self, density_min_scale, 0.40, 0.82, 0.04),
+            param_spec!(Self, density_global_thresh, 4.0, 16.0, 1.0),
+            param_spec!(Self, vert_half_w, 3.5, 10.5, 0.12),
+            param_spec!(Self, horiz_half_w, 3.0, 9.5, 0.12),
+            param_spec!(Self, curve_half_w, 3.5, 10.5, 0.12),
+            param_spec!(Self, kana_curve_ratio, 0.75, 1.25, 0.03),
         ]
     }
 }

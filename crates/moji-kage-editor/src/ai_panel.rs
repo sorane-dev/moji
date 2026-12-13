@@ -357,22 +357,22 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let store = state.component_store.get_untracked();
         let style = state.font_style.get_untracked();
         let svg = match style {
-            FontStyle::Mincho => crate::engine_bridge::render_mincho_v2_svg_doc(
+            FontStyle::Mincho => crate::engine_bridge::render_mincho_svg_doc(
                 &kage_str, &store, true, 400.0,
             )
             .or_else(|_| {
-                crate::engine_bridge::render_mincho_v2_svg_doc(&kage_str, &store, false, 400.0)
+                crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, false, 400.0)
             })
             .unwrap_or_else(|_| {
                 let (glyph, _) = parse_kage_lossy(&kage_str);
                 let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
                 to_svg(&rendered, 400)
             }),
-            FontStyle::Gothic => crate::engine_bridge::render_gothic_v1_svg_doc(
+            FontStyle::Gothic => crate::engine_bridge::render_gothic_svg_doc(
                 &kage_str, &store, true, 400.0,
             )
             .or_else(|_| {
-                crate::engine_bridge::render_gothic_v1_svg_doc(&kage_str, &store, false, 400.0)
+                crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, false, 400.0)
             })
             .unwrap_or_else(|_| {
                 let (glyph, _) = parse_kage_lossy(&kage_str);

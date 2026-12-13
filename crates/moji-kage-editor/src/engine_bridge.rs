@@ -5,7 +5,7 @@ use moji_kage_engine::{
 use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
 use moji_kage_format::GlyphStore;
 
-pub fn render_mincho_v2_svg_doc(
+pub fn render_mincho_svg_doc(
     kage: &str,
     store: &dyn GlyphStore,
     remove_overlaps: bool,
@@ -20,7 +20,7 @@ pub fn render_mincho_v2_svg_doc(
     Ok(to_svg_document(&path, size))
 }
 
-pub fn render_gothic_v1_svg_doc(
+pub fn render_gothic_svg_doc(
     kage: &str,
     store: &dyn GlyphStore,
     remove_overlaps: bool,

@@ -5,6 +5,7 @@
 
 pub mod analyze;
 pub mod boolean;
+pub(crate) mod geometry;
 pub mod gothic;
 pub mod mincho;
 pub mod params;
@@ -15,7 +16,10 @@ pub mod style;
 pub mod styled;
 pub mod svg;
 
-pub use analyze::{AnalyzedStroke, DensityConfig, analyze_strokes, analyze_strokes_with_density};
+pub use analyze::{
+    AnalyzedStroke, DensityConfig, analyze_strokes, analyze_strokes_with_density,
+    analyze_strokes_with_global_thin,
+};
 pub use boolean::{OutlineStats, inspect_outline, remove_overlaps};
 pub use gothic::{
     GothicRenderOptions, render_gothic_glyph, render_gothic_kage, render_gothic_strokes,
