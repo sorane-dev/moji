@@ -168,6 +168,8 @@ enum Command {
         tuning_count: usize,
         #[arg(long, default_value_t = 300)]
         holdout_count: usize,
+        #[arg(long, default_value_t = 96)]
+        eval_size: u32,
     },
     /// Run a 2-tier Gothic audit: full reference fit/gap audit + optional MJ/GJ intrinsic check
     AuditGothic {
@@ -878,6 +880,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             scope,
             tuning_count,
             holdout_count,
+            eval_size,
         } => {
             let tune_scope = match scope.as_str() {
                 "full" => TuneScope::Full,
@@ -898,7 +901,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &init,
                 &TuneConfig {
                     rounds,
-                    eval_size: 96,
+                    eval_size,
                     remove_overlaps: false,
                     scope: tune_scope,
                 },

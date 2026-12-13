@@ -453,7 +453,8 @@ fn stroke_raster_cache_supports_gothic_mode() {
     let params = StyleParams::gothic();
     let full = rasterize_doc_glyph(&glyph, &store, params, 64);
     let mut cache = StrokeRasterCache::build(&glyph, &store, params, 64);
-    assert!(iou_masks(&full, &cache.composite(), 0.4) > 0.999);
+    let iou1 = iou_masks(&full, &cache.composite(), 0.4);
+    assert!(iou1 > 0.999, "gothic initial cache IoU={iou1}");
 
     let mut cand = glyph.entries[0].clone();
     if let KageEntry::Stroke(ref mut s) = cand {
@@ -464,12 +465,94 @@ fn stroke_raster_cache_supports_gothic_mode() {
     modified.entries[0] = cand.clone();
     let full2 = rasterize_doc_glyph(&modified, &store, params, 64);
     let cand_mask = cache.rasterize_candidate_entry(0, &cand, &store);
-    assert!(iou_masks(&full2, &cache.composite_with_candidate(0, &cand_mask), 0.4) > 0.985);
+    let iou_cand = iou_masks(&full2, &cache.composite_with_candidate(0, &cand_mask), 0.4);
+    assert!(iou_cand > 0.985, "gothic candidate cache IoU={iou_cand}");
     cache.update_entry(0, &modified, &store);
-    assert!(iou_masks(&full2, &cache.composite(), 0.4) > 0.999);
+    let iou2 = iou_masks(&full2, &cache.composite(), 0.4);
+    assert!(iou2 > 0.999, "gothic updated cache IoU={iou2}");
 }
 
+#[test]
+fn gothic_density_and_dot_chaining_preserve_mincho_parity() {
+    use moji_kage_engine::{
+        DensityConfig, GothicParams, MinchoParams, analyze_strokes, analyze_strokes_with_density,
+    };
+    use moji_kage_format::expand::expand_glyph;
 
+    let mut store = sample_store();
+    // Katakana-like chain: 2:7:8 -> 2:32:7 (ConnectVert + SweepSharp after DotStop)
+    store.insert(
+        "gothic_chain",
+        "2:7:8:40:40:45:90:80:115$2:32:7:80:115:130:105:165:70",
+    );
+    let chain_strokes = expand_glyph(&store, "gothic_chain", 4).strokes;
+
+    let mincho_p = MinchoParams::default();
+    let mincho_analyzed = analyze_strokes(&chain_strokes, &mincho_p);
+    let mincho_via_cfg =
+        analyze_strokes_with_density(&chain_strokes, &DensityConfig::from_mincho(&mincho_p));
+    assert_eq!(mincho_analyzed.len(), mincho_via_cfg.len());
+    assert!(!mincho_analyzed[0].dot_tail_chained);
+    assert!((mincho_analyzed[0].scale_h - mincho_via_cfg[0].scale_h).abs() < 1e-12);
+
+    let gothic_p = GothicParams::default();
+    let gothic_analyzed =
+        analyze_strokes_with_density(&chain_strokes, &DensityConfig::from_gothic(&gothic_p));
+    assert!(
+        gothic_analyzed[0].dot_tail_chained,
+        "expected Gothic chain_all_connect_starts to suppress intermediate DotStop before 2:32:7"
+    );
+
+    // Dense 16-stroke straight glyph should thin more cleanly under Gothic (slope=0.030, tau=20.0),
+    // while 50-stroke glyph clamps cleanly above density_min_scale without collapsing.
+    let mut g16_parts = Vec::new();
+    for i in 0..8 {
+        let y = 25 + i * 20;
+        let x = 25 + i * 20;
+        g16_parts.push(format!("1:0:0:25:{y}:175:{y}"));
+        g16_parts.push(format!("1:0:0:{x}:20:{x}:180"));
+    }
+    store.insert("dense16", g16_parts.join("$"));
+    let s16 = expand_glyph(&store, "dense16", 4).strokes;
+    let m16 = analyze_strokes_with_density(
+        &s16,
+        &DensityConfig::from_mincho(&MinchoParams {
+            density_global_thresh: 8.0,
+            density_strength: 0.76,
+            ..MinchoParams::default()
+        }),
+    );
+    let g16 = analyze_strokes_with_density(
+        &s16,
+        &DensityConfig::from_gothic(&GothicParams {
+            density_global_thresh: 8.0,
+            density_strength: 0.76,
+            ..GothicParams::default()
+        }),
+    );
+    assert!(
+        g16[0].scale_h < m16[0].scale_h,
+        "Gothic should compensate 16-stroke density more decisively: gothic={} mincho={}",
+        g16[0].scale_h,
+        m16[0].scale_h
+    );
+
+    let mut g50_parts = Vec::new();
+    for i in 0..25 {
+        let y = 20 + i * 6;
+        let x = 20 + i * 6;
+        g50_parts.push(format!("1:0:0:25:{y}:175:{y}"));
+        g50_parts.push(format!("1:0:0:{x}:20:{x}:180"));
+    }
+    store.insert("dense50", g50_parts.join("$"));
+    let s50 = expand_glyph(&store, "dense50", 4).strokes;
+    let g50 = analyze_strokes_with_density(&s50, &DensityConfig::from_gothic(&gothic_p));
+    assert!(
+        g50[0].scale_h >= gothic_p.density_min_scale - 1e-12,
+        "50-stroke glyph must clamp cleanly at density_min_scale: scale_h={}",
+        g50[0].scale_h
+    );
+}
 
 #[cfg(feature = "raster")]
 #[test]

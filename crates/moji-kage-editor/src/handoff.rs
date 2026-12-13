@@ -37,7 +37,7 @@ pub struct UrlImportPayload {
 
 pub fn parse_font_style(raw: &str) -> Option<FontStyle> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "gothic" | "gothic-v1" => Some(FontStyle::Gothic),
+        "gothic" | "gothic-v1" | "gothic-v2" => Some(FontStyle::Gothic),
         "mincho" | "mincho-v4" => Some(FontStyle::Mincho),
         _ => None,
     }
@@ -302,6 +302,7 @@ mod tests {
     fn parse_font_style_and_gothic_handoff_roundtrip() {
         assert_eq!(parse_font_style("gothic"), Some(FontStyle::Gothic));
         assert_eq!(parse_font_style("GOTHIC-V1"), Some(FontStyle::Gothic));
+        assert_eq!(parse_font_style("gothic-v2"), Some(FontStyle::Gothic));
         assert_eq!(parse_font_style("mincho"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v4"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("unknown"), None);

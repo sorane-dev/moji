@@ -165,8 +165,8 @@ fn compute_density_from_expanded(
     };
     let n = strokes.len();
     let excess_strokes = (n as f64 - cfg.density_global_thresh).max(0.0);
-    let effective_excess = excess_strokes / (1.0 + excess_strokes / 64.0);
-    let global_thin = (1.0 - cfg.density_strength * 0.015 * effective_excess)
+    let effective_excess = excess_strokes / (1.0 + excess_strokes / cfg.global_tau);
+    let global_thin = (1.0 - cfg.density_strength * cfg.global_slope * effective_excess)
         .clamp(cfg.density_min_scale, 1.0);
 
     let analyzed = analyze_strokes_with_density(strokes, &cfg);
@@ -351,9 +351,7 @@ impl StrokeRasterCache {
         for (idx, mask) in self.entry_masks.iter().enumerate() {
             if idx != excluded {
                 for (dst, &src) in out.iter_mut().zip(mask.iter()) {
-                    if src > *dst {
-                        *dst = src;
-                    }
+                    *dst = 1.0 - (1.0 - *dst) * (1.0 - src);
                 }
             }
         }
@@ -370,9 +368,7 @@ impl StrokeRasterCache {
             None => self.composite(),
         };
         for (dst, &src) in out.iter_mut().zip(candidate_mask) {
-            if src > *dst {
-                *dst = src;
-            }
+            *dst = 1.0 - (1.0 - *dst) * (1.0 - src);
         }
         out
     }
