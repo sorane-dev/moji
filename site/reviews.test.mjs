@@ -186,3 +186,20 @@ test("replacing human feedback supersedes pending requests", async () => {
   assert.equal((await (await send("b","requests")).json()).rows[0].status, "superseded");
   assert.equal((await send("b","answer",{ source_seq: seq, status: "approved", note: "" })).status, 409);
 });
+
+test("automatic trial selection preserves each topology category and can abstain", async () => {
+  const { selectTrial } = await import("./reinspections.mjs");
+  const before = { iou: .8, stroke_count: 12, topology: { missing_marks: 1, new_counters: 0 } };
+  const run = (first, second) => selectTrial({ kage: "original" }, async (row, _, config) => {
+    const initial = config.max_rounds === 1;
+    assert.equal(row.kage, initial ? "original" : "one");
+    return { before, kage: initial ? "one" : "two", changed: true,
+      after: { ...before, ...(initial ? first : second) } };
+  });
+  const regression = { iou: .95, topology: { missing_marks: 0, new_counters: 1 } };
+  const safe = { iou: .85 };
+  assert.equal((await run(safe, regression)).kage, "one");
+  assert.equal((await run(regression, safe)).parameters.passes.length, 2);
+  assert.equal((await run({ ...safe, stroke_count: 11 }, regression)).changed, false);
+  assert.equal((await run({ iou: .7 }, { iou: .79 })).kage, "original");
+});

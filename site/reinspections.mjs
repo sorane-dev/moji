@@ -36,6 +36,28 @@ export async function listRequests(db, team, filters, images = false) {
   return { rows, next_before: results.length > rows.length ? rows.at(-1).source_seq : null };
 }
 
+// Compare both passes against the original human review. Raising aggregate
+// overlap cannot compensate for a lost mark or a newly closed counter.
+export async function selectTrial(row, evaluate) {
+  const first = { max_rounds: 1, global_align: true, optimize_components: true,
+    optimize_strokes: true, optimize_ornaments: false, prune_redundant_strokes: false };
+  const second = { ...first, max_rounds: 2, optimize_ornaments: true };
+  const one = await evaluate(row, null, first);
+  const two = await evaluate({ ...row, kage: one.kage }, null, second);
+  const before = one.before;
+  let best = { before, after: before, kage: row.kage, changed: false, engine_revision: one.engine_revision };
+  let passes = [];
+  for (const [candidate, settings] of [[one, [first]], [two, [first, second]]]) {
+    const after = candidate.after;
+    if (after.iou > best.after.iou && after.stroke_count === before.stroke_count &&
+        Object.keys(before.topology).every(k => after.topology[k] <= before.topology[k])) {
+      best = { ...candidate, before };
+      passes = settings;
+    }
+  }
+  return { ...best, parameters: { passes }, trials: [one.after, two.after] };
+}
+
 export async function propose(db, actor, args, evaluate, trial) {
   const { source_seq, kage, model, parameters, rationale } = args;
   const source = await db.prepare(`SELECT r.seq,r.glyph AS id,r.style,r.status,r.snapshot,
@@ -54,8 +76,9 @@ export async function propose(db, actor, args, evaluate, trial) {
   if (!source.fresh) return { error: "Superseded feedback" };
   const row = { ...JSON.parse(source.snapshot), id: source.id, style: source.style };
   let result;
-  try { result = await evaluate(row, kage, parameters); }
-  catch (err) {
+  try {
+    result = trial && !parameters ? await selectTrial(row, evaluate) : await evaluate(row, kage, parameters);
+  } catch (err) {
     if (err.message === "catalog") return { error: "Catalog changed. Obtain a fresh review." };
     if (err.message === "reference") return { error: "Tuning requires a Mincho GJ reference. Submit an external candidate for visual inspection." };
     return { error: "Cannot render or optimize this KAGE with the original dependencies." };

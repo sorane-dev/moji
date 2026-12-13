@@ -37,9 +37,9 @@ const inspection = {
 };
 const tune = {
   name: "tune_kage",
-  description: "Run the Rust optimizer against a Mincho GJ Fit-Gap reference. Try parameters without saving. Compare before/after IoU and topology, then submit a changed result for human review.",
+  description: "Run the Rust optimizer against a Mincho GJ Fit-Gap reference. Omit parameters to select a higher-IoU result preserving stroke count and each topology error count or better. Supply parameters for one explicit trial. Nothing is saved. Submit only if changed and the feedback is addressed.",
   annotations: { readOnlyHint: true, openWorldHint: false },
-  inputSchema: { type: "object", additionalProperties: false, properties: { source_seq, parameters: tuning }, required: ["source_seq","parameters"] },
+  inputSchema: { type: "object", additionalProperties: false, properties: { source_seq, parameters: tuning }, required: ["source_seq"] },
 };
 const submit = {
   name: "request_kage_reinspection",
@@ -95,8 +95,8 @@ export async function mcp(request, db, actor, message, response, evaluate) {
       if (!valid(tool.inputSchema, args)) return error(-32602, "Invalid arguments");
       let result;
       if (tool === submit || tool === tune) {
-        if (JSON.stringify(args.parameters).length > 4096) return error(-32602, "Parameters too long");
-        const parameters = tool === tune
+        if (JSON.stringify(args.parameters ?? {}).length > 4096) return error(-32602, "Parameters too long");
+        const parameters = tool === tune && args.parameters
           ? Object.fromEntries(Object.entries(tuning.properties).map(([k,p]) => [k, args.parameters[k] ?? p.default]))
           : args.parameters;
         result = await propose(db, actor, { ...args, parameters }, evaluate, tool === tune);

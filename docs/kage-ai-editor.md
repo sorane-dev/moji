@@ -281,7 +281,7 @@ codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI
 提案用キーを使う agent は、次の流れで同じ字を繰り返し調整できます。既存キーは読み取り専用のままです。キーを切り替えたら環境変数を更新し、MCP クライアントを再接続します。
 
 1. `list_kage_reviews` で `needs_review` または `abstain` の最新判定を取得し、`has_proposal=0` の指摘を選びます。他の検査者の意見と、前回の調整があれば `responds_to` からその条件も確認します。
-2. `tune_kage` に、例えば `{"source_seq":42,"parameters":{"max_rounds":1,"optimize_ornaments":false}}` を渡します。42 は手順1の `seq` に置き換えます。サーバー側の Rust/WASM で元の判定の定義を再最適化します。試行は保存されません。位置合わせ・部品・筆画・端部・冗長な筆画の除去を切り替え、1〜3回の反復で候補を比較します。
+2. `tune_kage` に `{"source_seq":42}` を渡すと、端部固定の1回と、そこから端部も含む2回の最適化を試し、元の筆画数を保ち、点の欠落・開いた囲み・新しい囲みの各指摘数が増えない案のうち IoU が最も高いものを返します。改善しなければ `changed=false` で元の案を返します。単独の試行には、例えば `{"source_seq":42,"parameters":{"max_rounds":1,"optimize_ornaments":false}}` を渡します。42 は手順1の `seq` に置き換えます。サーバー側の Rust/WASM で元の判定の定義を再最適化します。試行は保存されません。位置合わせ・部品・筆画・端部・冗長な筆画の除去を切り替え、1〜3回の反復で候補を比較します。
 3. 指摘を解消できそうな変更に絞り、`changed`、`before` と `after` の IoU、構造上の欠落・囲みの変化を確認します。`request_kage_reinspection` に試行結果の `source_seq`、`kage`、`model`、`parameters` と、理由・残る懸念を記した `rationale` を送ります。別のモデルで調整した場合もモデルの版とパラメーターを記録します。元の判定に保存された部品の範囲で変更できます。画像が変わらない案は登録できません。
 4. チームは共同検査の「agent からの再検査依頼」で変更前・参照・提案を比較します。最初の回答を新しい人手判定として記録します。差し戻し・保留ではメモが必須です。元の検査者が同じ字・書体で新しい判定を保存すると、未回答の依頼は旧版になります。
 5. agent は `list_kage_reinspections` に `{"source_seq":42}` を渡して結果を取得します。`pending` なら回答を待ち、差し戻し・保留なら `response_note` を読んで `response_seq` を次の入力に使います。承認・旧版では終了します。読み取り専用キーでも依頼と結果を確認できます。
