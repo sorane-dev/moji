@@ -108,6 +108,24 @@ def summarize(rows, local):
     return result
 
 
+def pack_metrics(row):
+    """Keep the sign of a change even when both scores round to the same value."""
+    values = {
+        k: None
+        if not row[k]
+        else int(row[k])
+        if k.endswith("_gap")
+        else round(float(row[k]) * 100000)
+        for k in METRICS
+    }
+    for field in ("ipa", "noto", "s16", "s24", "s48"):
+        a, b = "standard_" + field, "selected_" + field
+        if values[a] == values[b] and row[a] and row[b] and row[a] != row[b]:
+            values[a] = float(row[a]) * 100000
+            values[b] = float(row[b]) * 100000
+    return values.values()
+
+
 def freeze(root, limit=275):
     rows = list(read(root, "scores", limit))
     local = list(read(root, "local", limit))
@@ -174,14 +192,7 @@ def freeze(root, limit=275):
             )
             for r in rows:
                 values = [r[k] for k in INDEX[:-1]] + [int(bool(r["original_error"]))]
-                values.extend(
-                    None
-                    if not r[k]
-                    else int(r[k])
-                    if k.endswith("_gap")
-                    else round(float(r[k]) * 100000)
-                    for k in METRICS
-                )
+                values.extend(pack_metrics(r))
                 out.write(json.dumps(values, separators=(",", ":")) + ",\n")
             out.write("];\n")
     with (root / "site/comparison.csv").open("w", newline="") as f:

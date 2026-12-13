@@ -3,10 +3,18 @@ import unittest
 import numpy as np
 from corpus import route
 from mixed import CHOICES, candidates
+from snapshot import METRICS, pack_metrics
 from variants import overlap
 
 
 class MixedTests(unittest.TestCase):
+    def test_tiny_loss_survives_display_rounding(self):
+        row = dict.fromkeys(METRICS, "")
+        row.update(standard_noto="0.63901676", selected_noto="0.63901607")
+        scores = dict(zip(METRICS, pack_metrics(row)))
+        self.assertLess(scores["selected_noto"], scores["standard_noto"])
+        self.assertIsNone(scores["selected_ipa"])
+
     def test_route(self):
         row = {"source": "IPA", "active": "True", "level": "", "cp": "U+4E00_U+E0101"}
         self.assertEqual(route(row), "ivs")
