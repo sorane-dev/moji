@@ -14,3 +14,9 @@ dialog { border: 1px solid #ccc; border-radius: .6rem; padding: 1.5rem; }
 dialog::backdrop { background: #1a302e80; }
 #value { display: block; width: 100%; margin-bottom: 1rem; }
 #notice:not(:empty) { position: sticky; top: 0; background: #ffefca; padding: .8rem; }
+.comparison { display: flex; gap: 1rem; flex-wrap: wrap; }
+.comparison figure { margin: 0; text-align: center; font-size: .9rem; }
+.comparison img { width: clamp(128px, 22vw, 192px); height: auto; background: white; margin-block: .4rem; }
+#requests textarea { display: block; width: 100%; box-sizing: border-box; padding: .6rem; font: inherit; margin-top: 1rem; }
+#requests details { margin-block: .8rem; }
+#requests article { overflow-wrap: anywhere; }

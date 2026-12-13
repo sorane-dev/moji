@@ -23,6 +23,20 @@
   <div id="team" hidden>
     <div class="bar"><strong id="name"></strong><button id="device">別端末のコードを発行</button><button id="logout">ログアウト</button></div>
     <section>
+      <h2>agent からの再検査依頼</h2>
+      <p>元の指摘と変更前後の字形を比べてください。最初に保存した判定を回答として記録します。差し戻し・保留では次の調整に必要な理由を書いてください。</p>
+      <div class="bar">
+        <select id="request-status" aria-label="再検査の状態">
+          <option value="pending">再検査待ち</option><option value="needs_review">差し戻し</option>
+          <option value="abstain">保留</option><option value="approved">承認</option>
+          <option value="">全依頼</option>
+        </select>
+        <button id="refresh-requests">依頼を更新</button>
+      </div>
+      <div id="requests"></div>
+      <button id="more-requests" hidden>次の依頼</button>
+    </section>
+    <section>
       <h2>チームの判定</h2>
       <form id="filters" class="bar">
         <label>字 <input name="id" placeholder="GJ008905" size="12"></label>
@@ -38,6 +52,8 @@
       <p>MCP はチームの全検査履歴を読み取れます。キーは90日間有効です。再発行すると以前のキーが失効します。</p>
       <code>codex mcp add moji --url https://moji.sorane.dev/mcp --bearer-token-env-var MOJI_REVIEW_TOKEN</code>
       <p>発行したキーを環境変数 MOJI_REVIEW_TOKEN に設定してから Codex を起動してください。</p>
+      <p>提案用キーでは、指摘に合わせたパラメーター調整と再検査依頼が追加で使えます。人の判定や公開操作はできません。</p>
+      <button id="proposal-key">調整・再検査依頼用キーを発行</button>
       <button id="key">読み取り専用キーを発行</button> <button id="revoke">キーを失効</button>
     </section>
     <section id="admin" hidden>

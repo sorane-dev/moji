@@ -1,3 +1,4 @@
+import { answer, listRequests } from "./reinspections.mjs";
 import { mcp } from "./review-mcp.mjs";
 import { listReviews, saveReview } from "./review-store.mjs";
 
@@ -14,7 +15,7 @@ function session(value, age) {
   return { "Set-Cookie": `${cookie}=${value}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=Strict` };
 }
 
-async function digest(value) {
+export async function digest(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -39,22 +40,25 @@ async function identify(request, db, agent) {
     ? request.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1]
     : request.headers.get("Cookie")?.split(/;\s*/).find(s => s.startsWith(cookie + "="))?.slice(cookie.length + 1);
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  return db.prepare(`SELECT m.id, m.name, m.team, m.admin, c.digest FROM credentials c
+  return db.prepare(`SELECT m.id, m.name, m.team, m.admin, c.digest,
+    EXISTS(SELECT 1 FROM proposal_grants g WHERE g.digest=c.digest) AS can_propose FROM credentials c
     JOIN members m ON m.id=c.member WHERE c.digest=? AND c.kind=? AND c.expires>unixepoch() AND m.active=1`)
     .bind(await digest(token), agent ? "mcp" : "session").first();
 }
 
-async function issue(db, id, kind) {
+async function issue(db, id, kind, propose = false) {
   const token = secret();
   const lifetime = kind === "invite" ? day : 90 * day;
+  const hash = await digest(token);
   await db.batch([
     db.prepare("DELETE FROM credentials WHERE member=? AND (kind=? OR expires<=unixepoch())").bind(id, kind),
-    db.prepare("INSERT INTO credentials VALUES (?, ?, ?, unixepoch()+?)").bind(await digest(token), id, kind, lifetime),
+    db.prepare("INSERT INTO credentials(digest,member,kind,expires) VALUES (?, ?, ?, unixepoch()+?)").bind(hash, id, kind, lifetime),
+    ...(propose ? [db.prepare("INSERT INTO proposal_grants VALUES (?)").bind(hash)] : []),
   ]);
   return response({ token });
 }
 
-async function handle(request, db) {
+async function handle(request, db, evaluate) {
   const url = new URL(request.url);
   const agent = url.pathname === "/mcp";
   const action = url.pathname.slice("/api/reviews/".length);
@@ -71,7 +75,7 @@ async function handle(request, db) {
   let body;
   if (post) {
     if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json") return response({ error: "json" }, 415);
-    const max = action === "save" ? 131072 : 8192;
+    const max = (action === "save" || agent) ? 131072 : 8192;
     if (Number(request.headers.get("Content-Length")) > max) return response({ error: "size" }, 413);
     const chunks = [];
     let size = 0;
@@ -82,13 +86,17 @@ async function handle(request, db) {
     }
     try { body = JSON.parse(await new Blob(chunks).text()); }
     catch { return response({ error: "json" }, 400); }
-    if (agent) return mcp(request, db, actor, body, response);
+    if (agent) return mcp(request, db, actor, body, response, evaluate);
     if (!body || typeof body !== "object" || Array.isArray(body)) return response({ error: "object" }, 400);
     if (action === "login") return login(db, body.code);
   }
   const { id, name, team, admin } = actor;
   if (!post) {
     if (action === "me") return response({ id, name, admin });
+    if (action === "requests") {
+      const page = await listRequests(db, team, Object.fromEntries(url.searchParams), true);
+      return page ? response(page) : response({ error: "filter" }, 400);
+    }
     if (action === "list") {
       const result = await listReviews(db, team, Object.fromEntries(url.searchParams));
       return result ? response(result) : response({ error: "filter" }, 400);
@@ -105,10 +113,12 @@ async function handle(request, db) {
     case "logout":
       await db.prepare("DELETE FROM credentials WHERE digest=?").bind(actor.digest).run();
       return response({ ok: true }, 200, session("", 0));
+    case "answer":
+      return answer(db, actor, body, response);
     case "save":
       return saveReview(db, actor, body.review, response);
     case "key":
-      return issue(db, id, "mcp");
+      return issue(db, id, "mcp", body.propose === true);
     case "revoke":
       await db.prepare("DELETE FROM credentials WHERE member=? AND kind='mcp'").bind(id).run();
       return response({ ok: true });
@@ -139,7 +149,7 @@ async function handle(request, db) {
   }
 }
 
-export async function reviewEndpoint(request, db) {
-  try { return await handle(request, db); }
+export async function reviewEndpoint(request, db, evaluate) {
+  try { return await handle(request, db, evaluate); }
   catch { return response({ error: "unavailable" }, 503); }
 }

@@ -13,9 +13,10 @@ const fixture = () => ({
   note: "点を確認", dependencies: {}, event_id: crypto.randomUUID(),
 });
 
-function setup() {
+function setup(evaluate) {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("migrations/0001_reviews.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("migrations/0002_reinspections.sql", import.meta.url), "utf8"));
   // Run the actual migration and Worker SQL, adapting only D1's result envelope.
   const KAGE_REVIEWS = {
     prepare(sql) {
@@ -33,7 +34,7 @@ function setup() {
   };
   for (const [id, team, admin] of [["a","one",1], ["b","one",0], ["c","two",0]]) {
     db.prepare("INSERT INTO members VALUES (?,?,?,?,1)").run(id, team, id, admin);
-    db.prepare("INSERT INTO credentials VALUES (?,?,'session',unixepoch()+3600)").run(sha(id.repeat(64)), id);
+    db.prepare("INSERT INTO credentials(digest,member,kind,expires) VALUES (?,?,'session',unixepoch()+3600)").run(sha(id.repeat(64)), id);
   }
   function send(id, path, data, headers = {}) {
     return worker.fetch(new Request(origin + (path === "/mcp" ? path : "/api/reviews/" + path), {
@@ -41,7 +42,7 @@ function setup() {
       headers: { Origin: origin, "Content-Type": "application/json",
         Cookie: id ? "__Host-moji-review=" + id.repeat(64) : "", ...headers },
       body: data && JSON.stringify(path === "/mcp" ? data : { actor: id, ...data }),
-    }), { KAGE_REVIEWS });
+    }), { KAGE_REVIEWS }, evaluate);
   }
   return { send, db };
 }
@@ -106,9 +107,10 @@ test("MCP verifies origin, separates browser and read-only access, rejects unkno
   assert.equal((await (await call("initialize", { protocolVersion: "2025-11-25" })).json()).result.protocolVersion, "2025-11-25");
   assert.equal((await send("", "/mcp", { jsonrpc: "2.0", method: "notifications/initialized" }, headers)).status, 202);
   const tools = (await (await call("tools/list")).json()).result.tools;
-  assert.equal(tools.length, 2);
+  assert.equal(tools.length, 3);
   for (const tool of tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
+    if (tool.name === "list_kage_reinspections") continue;
     const result = await (await call("tools/call", { name: tool.name, arguments: { id: review.id } })).json();
     assert.equal(result.result.structuredContent.rows[0].base_kage, review.base_kage);
     assert.equal(JSON.parse(result.result.content[0].text).rows[0].note, review.note);
@@ -118,4 +120,69 @@ test("MCP verifies origin, separates browser and read-only access, rejects unkno
   }
   await send("b", "revoke", {});
   assert.equal((await call("tools/list")).status, 401);
+});
+
+test("agent trial → request → human return → retry → approval, scoped by key and team", async () => {
+  const evaluate = async (row, kage) => ({
+    changed: row.kage !== kage, kage: kage || "1:0:0:12:10:50:50",
+    images: { before: "old", after: "new" }, before: { iou: 0.82 }, after: { iou: 0.91 },
+  });
+  const { send } = setup(evaluate);
+  const review = fixture();
+  const { seq } = await (await send("a", "save", { review })).json();
+  const call = async (token, name, args) => (await send("", "/mcp", {
+    jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args },
+  }, { Authorization: "Bearer " + token })).json();
+  const key = async (member, propose) => (await (await send(member, "key", { propose })).json()).token;
+  const tune = "tune_kage", submit = "request_kage_reinspection";
+  const input = { source_seq: seq, parameters: { max_rounds: 2 } };
+  const read = await key("a", false);
+  assert.equal((await call(read, tune, input)).error.code, -32602);
+  const token = await key("b", true);
+  assert.equal((await call(await key("c",true), tune, input)).result.isError, true);
+  assert.equal((await call(token, tune, { ...input, parameters: { max_rounds: 99 } })).error.code, -32602);
+  const trial = (await call(token, tune, input)).result.structuredContent;
+  const pending = async id => (await (await send(id, "requests?status=pending")).json()).rows;
+  assert.equal((await pending("a")).length, 0);
+  const args = { ...input, kage: trial.kage, model: trial.model, rationale: "端点を調整" };
+  assert.equal((await call(read, submit, args)).error.code, -32602);
+  assert.equal((await call(token, submit, { ...args, kage: review.kage })).result.isError, true);
+  assert.equal((await call(token, submit, args)).result.structuredContent.source_seq, seq);
+  assert.equal((await call(token, submit, args)).result.structuredContent.source_seq, seq);
+  assert.equal((await pending("c")).length, 0);
+  assert.equal((await pending("a"))[0].images.after, "new");
+  const vote = { source_seq: seq, status: "needs_review", note: "もう少し右", kage: "forged" };
+  assert.equal((await send("c","answer",vote)).status, 409);
+  assert.equal((await send("a","answer",{ ...vote, note: "" })).status, 400);
+  const next = (await (await send("a","answer",vote)).json()).seq;
+  assert.ok(next > seq);
+  assert.equal((await send("b","answer",vote)).status, 409);
+  assert.equal((await pending("a")).length, 0);
+  const latest = (await (await send("b","list")).json()).rows[0];
+  assert.equal(latest.kage, trial.kage);
+  assert.equal(latest.quality.iou, 0.91);
+  assert.equal(latest.responds_to, seq);
+  const results = (await call(token, "list_kage_reinspections", { source_seq: seq })).result.structuredContent;
+  assert.equal(results.rows[0].response_note, vote.note);
+  assert.equal(results.rows[0].response_seq, next);
+  assert.ok(!results.rows[0].images);
+  const second = { ...args, source_seq: next, kage: "1:0:0:15:10:50:50" };
+  assert.ok((await call(token, submit, second)).result.structuredContent);
+  const approved = (await (await send("a","answer",{ source_seq: next, status: "approved", note: "" })).json()).seq;
+  assert.equal((await call(token, submit, { ...args, source_seq: approved })).result.isError, true);
+  assert.equal((await pending("b")).length, 0);
+  assert.equal((await (await send("b","list?mode=history")).json()).rows.length, 3);
+});
+
+test("replacing human feedback supersedes pending requests", async () => {
+  const { send } = setup((row,kage) => ({ changed: true, kage }));
+  const { seq } = await (await send("a","save",{ review: fixture() })).json();
+  const { token } = await (await send("b","key",{ propose: true })).json();
+  await send("", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: {
+    name: "request_kage_reinspection", arguments: { source_seq: seq, model: "v1", parameters: {},
+      kage: "1:0:0:15:10:50:50", rationale: "位置を調整" },
+  } }, { Authorization: "Bearer " + token });
+  await send("a","save",{ review: fixture() });
+  assert.equal((await (await send("b","requests")).json()).rows[0].status, "superseded");
+  assert.equal((await send("b","answer",{ source_seq: seq, status: "approved", note: "" })).status, 409);
 });

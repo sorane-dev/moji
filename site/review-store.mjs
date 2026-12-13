@@ -56,7 +56,8 @@ export async function listReviews(db, team, options) {
   if (mode === "latest") where.push(`NOT EXISTS (SELECT 1 FROM reviews newer WHERE
     newer.member=r.member AND newer.glyph=r.glyph AND newer.style=r.style AND newer.seq>r.seq)`);
   const { results } = await db.prepare(`SELECT r.seq,r.event_id,r.glyph AS id,r.style,r.status AS reviewer_status,
-    r.note,r.snapshot,r.reviewed_at,m.name AS reviewer FROM reviews r JOIN members m ON m.id=r.member
+    r.note,r.snapshot,r.reviewed_at,m.name AS reviewer,r.responds_to,
+    EXISTS(SELECT 1 FROM reinspections p WHERE p.source_seq=r.seq) AS has_proposal FROM reviews r JOIN members m ON m.id=r.member
     WHERE ${where.join(" AND ")} ORDER BY r.seq DESC LIMIT ?`).bind(...values, +limit + 1).all();
   const rows = results.slice(0, +limit).map(({snapshot, ...row}) => ({ ...JSON.parse(snapshot), ...row }));
   return { rows, next_before: results.length > rows.length ? rows.at(-1).seq : null };
