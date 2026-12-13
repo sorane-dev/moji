@@ -107,19 +107,38 @@ fn unmatched(counters: &[Vec<usize>], other: &[Vec<usize>]) -> Vec<Vec<usize>> {
         .collect()
 }
 
-fn compare(target: &[f32], rendered: &[f32], threshold: f32) -> Differences {
-    let ink: Vec<_> = target.iter().map(|&v| v >= threshold).collect();
-    let output: Vec<_> = rendered.iter().map(|&v| v >= threshold).collect();
-    let marks = regions(&ink, true)
-        .into_iter()
-        .filter(|part| !part.iter().any(|&i| output[i]))
-        .collect();
-    let reference = regions(&ink, false);
-    let candidate = regions(&output, false);
-    Differences {
-        marks,
-        opened: unmatched(&reference, &candidate),
-        closed: unmatched(&candidate, &reference),
+// Cache the target regions once for repeated brush trials. The threshold
+// order and overlap rules are shared with the full evaluator.
+struct Layer {
+    threshold: f32,
+    marks: Vec<Vec<usize>>,
+    counters: Vec<Vec<usize>>,
+}
+
+impl Layer {
+    fn new(target: &[f32], threshold: f32) -> Self {
+        let ink: Vec<_> = target.iter().map(|&v| v >= threshold).collect();
+        Self {
+            threshold,
+            marks: regions(&ink, true),
+            counters: regions(&ink, false),
+        }
+    }
+
+    fn compare(&self, rendered: &[f32]) -> Differences {
+        let output: Vec<_> = rendered.iter().map(|&v| v >= self.threshold).collect();
+        let marks = self
+            .marks
+            .iter()
+            .filter(|part| !part.iter().any(|&i| output[i]))
+            .cloned()
+            .collect();
+        let candidate = regions(&output, false);
+        Differences {
+            marks,
+            opened: unmatched(&self.counters, &candidate),
+            closed: unmatched(&candidate, &self.counters),
+        }
     }
 }
 
@@ -127,18 +146,34 @@ fn retain_matching(regions: &mut Vec<Vec<usize>>, other: &[Vec<usize>]) {
     regions.retain(|r| other.iter().any(|o| o.contains(&r[0]) || r.contains(&o[0])));
 }
 
-pub(crate) fn differences(target: &[f32], rendered: &[f32]) -> Differences {
-    let mut diff = compare(target, rendered, 0.40);
-    for threshold in [0.30, 0.50] {
+const THRESHOLDS: [f32; 3] = [0.4, 0.3, 0.5];
+fn persistent(mut compare: impl FnMut(usize) -> Differences) -> Differences {
+    let mut diff = compare(0);
+    for i in 1..THRESHOLDS.len() {
         if diff.summary().errors() == 0 {
             break;
         }
-        let other = compare(target, rendered, threshold);
+        let other = compare(i);
         retain_matching(&mut diff.marks, &other.marks);
         retain_matching(&mut diff.opened, &other.opened);
         retain_matching(&mut diff.closed, &other.closed);
     }
     diff
+}
+
+pub(crate) fn differences(target: &[f32], rendered: &[f32]) -> Differences {
+    persistent(|i| Layer::new(target, THRESHOLDS[i]).compare(rendered))
+}
+
+/// Fixed 128px reference for evaluating multiple stroke adjustments.
+pub struct TopologyReference([Layer; 3]);
+impl TopologyReference {
+    pub fn new(target: &[f32]) -> Self {
+        Self(THRESHOLDS.map(|t| Layer::new(target, t)))
+    }
+    pub fn compare(&self, rendered: &[f32]) -> Topology {
+        persistent(|i| self.0[i].compare(rendered)).summary()
+    }
 }
 
 #[cfg(test)]
@@ -175,5 +210,14 @@ mod tests {
         }
         assert_eq!(differences(&dotted, &ink).summary().missing_marks, 1);
         assert_eq!(differences(&dotted, &dotted).summary().errors(), 0);
+        for target in [&ink, &divided, &open, &dotted] {
+            let cache = TopologyReference::new(target);
+            for candidate in [&ink, &divided, &open, &dotted] {
+                assert_eq!(
+                    cache.compare(candidate),
+                    differences(target, candidate).summary()
+                );
+            }
+        }
     }
 }

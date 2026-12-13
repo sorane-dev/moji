@@ -82,12 +82,16 @@ pub fn paint(paths: &[BrushPath], size: usize, ink: &mut [u8]) -> Result<(), &'s
                 let (x, y, w) = (p.x * scale - 0.5, p.y * scale - 0.5, r * scale + 0.5);
                 let right = ((x + w + 1.) as usize).min(size);
                 let bottom = ((y + w + 1.) as usize).min(size);
+                let left = (x - w) as usize;
+                if left >= right {
+                    continue;
+                }
                 for v in (y - w) as usize..bottom {
                     let dy2 = (v as f32 - y).powi(2);
-                    for h in (x - w) as usize..right {
-                        let d = ((h as f32 - x).powi(2) + dy2).sqrt();
+                    let row = &mut ink[v * size + left..v * size + right];
+                    for (i, dst) in row.iter_mut().enumerate() {
+                        let d = (((left + i) as f32 - x).powi(2) + dy2).sqrt();
                         let value = ((w - d) * 255.).round() as u8;
-                        let dst = &mut ink[v * size + h];
                         *dst = (*dst).max(value);
                     }
                 }

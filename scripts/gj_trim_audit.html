@@ -1,0 +1,63 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GJ 字形比較｜髭の除去</title>
+<style>
+:root{font:15px/1.55 system-ui;color:#192f3b;background:#f3f3ef;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,p,figure{margin:0}main,header>div,nav>div{max-width:1080px;margin:auto;padding:16px}
+header{background:#152f3d;color:white}h1{font-size:22px}header p{color:#c6dbe3;font-size:14px;margin-top:6px}
+nav{background:white;position:sticky;top:0;z-index:1;box-shadow:0 2px 4px #1232}
+nav>div,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+select,input,button{font:inherit;background:white;color:inherit;border:1px solid #b6c6cb;border-radius:5px;padding:6px}
+input{width:10em}button{padding:5px 12px;cursor:pointer}button:disabled{opacity:.4}output{margin-left:auto}
+#numbers{font-size:18px;font-weight:600;margin-bottom:14px}
+article{border:1px solid #d7dede;background:white;margin-bottom:16px;border-radius:9px;overflow:hidden}
+.row{padding:12px 18px}h2{font-size:18px;letter-spacing:.025em}small{color:#546d7b}em{color:#097359;font-style:normal;font-weight:600}
+.warn{color:#ad3b1b}strong{margin-left:auto}section{display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+figure{border-top:1px solid #e3e8e9;padding:8px 0}figure+figure{border-left:1px solid #e3e8e9}
+figure:last-child{background:#eff9f6}img{width:min(100%,305px);aspect-ratio:1;display:block;margin:auto}
+footer{padding:18px 0;color:#52646c}figcaption{font-size:14px}
+@media(max-width:700px){section{grid-template-columns:repeat(2,1fr)}nav{position:static}nav>div{gap:5px}select,input,button,figcaption{font-size:12px}h1{font-size:18px}main{padding:8px}strong{margin:0}#numbers{font-size:14px;text-wrap:balance}}
+</style>
+<header><div><h1>GJ 字形比較　髭の除去と再調整</h1>
+<p>追加文字行政事務標準明朝との一致度（256px IoU）。「処理前」は髭除去を使わない自動選択。「切除のみ」は処理前の筆跡を直接切った結果です。「再調整」は細分案などから髭除去と曲線・線幅の調整を行った検査案です。集計・警告は処理前と再調整を比較します。人の承認結果は変更していません。</p></div></header>
+<nav><div>
+<select id="group" aria-label="対象"><option value="all">GJ 全体</option><option value="cursive">崩し字・変体仮名候補</option><option value="recorded">GJI 変体仮名</option><option value="other">その他</option><option value="moji">moji 候補</option><option value="existing">既存定義</option><option value="approved">検査済みの9字</option></select>
+<select id="filter" aria-label="結果"><option value="all">すべての結果</option><option value="cutloss">切除だけで低下</option><option value="fitloss">再検査候補で低下</option><option value="loss">一致度が低下</option><option value="worse">構造の悪化</option><option value="breaks">切断が増加</option><option value="joins">誤接続が増加</option><option value="clean">改善・構造と離れた墨を維持（未承認）</option><option value="review">一致度が改善・構造が悪化</option><option value="gain">一致度が改善</option><option value="propose">再検査候補</option><option value="keep">現状維持候補</option><option value="hold">出力保留</option></select>
+<select id="sort" aria-label="順序"><option value="delta">低下幅が大きい順</option><option value="gain">改善幅が大きい順</option><option value="id">GJ番号順</option><option value="after">再調整後の一致度順</option></select>
+<input id="search" type="search" placeholder="GJ番号で検索" aria-label="GJ番号">
+<output></output><button id="prev">前へ</button><button id="next">次へ</button>
+</div></nav>
+<main><div id="numbers"></div><div id="cards"></div>
+<footer>構造の悪化は128pxで点の欠落、穴、切断、誤接続、連結成分のいずれかの誤差が増えた場合です。ほかの指標が改善した場合も記載しています。出力保留は処理前を維持します。再検査候補は128pxの一致度が向上し、構造と離れた墨、ソフトIoUが悪化しない未承認の案です。「改善・構造と離れた墨を維持」は256pxで改善し、構造差と離れた墨が増えなかった未承認の字を事後に抽出しています。表示値は丸めています。</footer></main>
+<script>
+const data=/*ROWS*/;
+const $=id=>document.getElementById(id), n=16, pct=x=>(x*100).toFixed(3)+"%";
+const names={breaks:"切断",joins:"誤接続",components:"連結成分数の差",holes:"穴数の差",missing_marks:"点の欠落",new_counters:"余分な穴",opened_counters:"穴の開き"};
+const label=str=>str.split(" ").map(k=>names[k]).join("・");
+let rows=[],page=0;
+function choose(){
+ const g=$("group").value,f=$("filter").value,k=$("sort").value,q=$("search").value.trim().toLowerCase().replace(/^j?gj-?/,"");
+ rows=data.filter(r=>(g==="all"||r.group===g||(g==="approved"&&r.approved)||(g==="cursive"&&r.group!=="other")||(g==="moji"&&r.mk!=="4")||(g==="existing"&&r.mk==="4"))&&r.id.slice(4).includes(q)&&
+ (f==="all"||f===r.recommendation||(f==="clean"&&r.review_gain)||(f==="cutloss"&&r.cut<r.before)||(f==="fitloss"&&r.recommendation==="propose"&&r.delta<0)||(f==="loss"&&r.delta<0)||(f==="gain"&&r.delta>0)||(f==="hold"&&!r.available)||(f==="review"&&r.delta>0&&r.worse)||(f==="worse"&&r.worse)||r.worse.split(" ").includes(f)));
+ rows.sort((a,b)=>k==="id"?a.id.localeCompare(b.id):k==="gain"?b.delta-a.delta:a[k]-b[k]);
+ const avg=field=>pct(rows.reduce((s,r)=>s+r[field],0)/rows.length);
+ $("numbers").textContent=rows.length?rows.length+"字　処理前 "+avg("before")+"　切除のみ "+avg("cut")+"　再調整 "+avg("after")+"　改善 "+rows.filter(r=>r.delta>0).length+"字　低下 "+rows.filter(r=>r.delta<0).length+"字":"該当する字がありません";
+ page=0;show();
+}
+function show(){
+ const first=page*n;
+ document.querySelector("output").textContent=rows.length?(first+1)+"–"+Math.min(first+n,rows.length)+" / "+rows.length:"";
+ $("next").disabled=first+n>=rows.length;$("prev").disabled=!page;
+ $("cards").innerHTML=rows.slice(first,first+n).map(r=>{
+ const delta=(r.delta>0?"+":"")+(100*r.delta).toFixed(3)+" pt";
+ const cell=(key,text)=>'<figure><figcaption>'+text+'</figcaption><img loading="lazy" alt="'+text+'" src="images/'+r.id+'-'+key+'.png"></figure>';
+ return '<article><div class="row"><h2>GJ'+r.id.slice(4)+'</h2><small>'+({recorded:"GJI 変体仮名",visual:"目視候補",other:"その他"}[r.group])+'　'+(r.mk==="4"?"既存定義":"moji 候補")+(r.approved?"　検査済み・承認版を保持":"")+'</small>'+
+ (r.worse?'<span class="warn">要確認　'+label(r.worse)+'</span>':"")+
+ '<strong class="'+(r.delta<0?"warn":"")+'">'+(r.available?delta:"出力保留")+'</strong></div><section>'+cell("ref","原字")+cell("before","処理前 "+pct(r.before))+cell("cut","切除のみ "+pct(r.cut))+cell("after","再調整 "+pct(r.after))+'</section></article>';
+ }).join("");
+ window.scrollTo(0,0);
+}
+$("prev").onclick=()=>{page--;show()};$("next").onclick=()=>{page++;show()};
+for(const id of ["sort","group","filter","search"])$(id).oninput=choose;
+choose();
+</script></html>

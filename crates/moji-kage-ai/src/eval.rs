@@ -101,6 +101,12 @@ pub fn evaluate_rendered_128(
     evaluate_rendered_128_detailed(target, rendered_128, stroke_count, component_count, 0)
 }
 
+/// Connectivity only, for rejecting local edits before computing the full score.
+pub fn connectivity_128(target: &TargetGlyph, rendered: &[f32]) -> crate::Connectivity {
+    let binary = |m: &[f32]| m.iter().map(|&v| v >= 0.40).collect::<Vec<_>>();
+    crate::landmarks::connectivity(&binary(&target.features_128.ink), &binary(rendered))
+}
+
 pub fn evaluate_rendered_128_detailed(
     target: &TargetGlyph,
     rendered_128: &[f32],

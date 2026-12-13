@@ -108,3 +108,5 @@ wrangler d1 execute KAGE_REVIEWS --local --config site/wrangler.jsonc --file "$o
 [変体仮名の複数書体評価](kage-hentaigana-score.md) では、IPAmjとNoto Serif Hentaiganaで現行と標準案を比較し、可変幅版を別に集計する。
 
 [2書体での座標の再探索と線幅の分離](kage-shared-fit.md) では、標準KAGEを固定したまま書体別の線幅を適用できる。
+
+[GJの崩し字・変体仮名候補の比較](kage-gj-cursive.md) では、標準KAGE、線幅のみ、曲線調整のどれを使うか字ごとに判定し、原字からの部分補完と中心線再抽出も検査する。

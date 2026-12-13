@@ -1,4 +1,5 @@
 """Regression tests for public KAGE selection and the human review handoff."""
+import hashlib
 import json
 import sqlite3
 import unittest
@@ -51,6 +52,21 @@ class Reviews(unittest.TestCase):
                     self.assertFalse(any(row["quality"]["topology"].values()))
                 for definition in [row, *row["candidates"]]:
                     self.check_dependencies(pack["dependencies"], definition["kage"], set())
+
+    def test_render_snapshot_matches_definitions(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        sample = json.loads(CATALOG.with_name("gj-showcase.json").read_text(encoding="utf-8"))
+        self.assertEqual(sample["render_snapshot"], catalog["render_snapshot"])
+        for row in catalog["items"]:
+            fit = row["render_fit"]
+            if not fit["applies_to_item"]:
+                self.assertEqual(fit, {"source": "glyphwiki", "applies_to_item": False})
+                continue
+            self.assertEqual(fit["sha256"], hashlib.sha256(row["kage"].encode()).hexdigest())
+            self.assertEqual(fit["url"], catalog["render_snapshot"]["path"] + "?q=" + row["figure_name"])
+            self.assertLessEqual(0, fit["standard_iou"])
+            self.assertLessEqual(fit["standard_iou"], fit["selected_iou"])
+            self.assertLessEqual(fit["selected_iou"], 1)
 
     def check_dependencies(self, deps, raw, path):
         for entry in raw.split("$"):

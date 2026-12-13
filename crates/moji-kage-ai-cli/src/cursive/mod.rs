@@ -1,6 +1,13 @@
 //! Local, opt-in experiment. No catalog writes or changes to standard KAGE.
+pub(super) mod audit;
+mod hook;
 mod join;
+pub(super) mod milestone;
+pub(super) mod mincho_fit;
 mod pen;
+mod select;
+mod terminal;
+mod trim;
 use moji_glyph_io::{ScriptHint, TargetGlyph, build_target_glyph, encode_ink_to_png_data_url};
 use moji_kage_ai::{OptimizeConfig, QualityReport, evaluate_rendered_128, optimize_kage};
 use moji_kage_engine::{
@@ -90,13 +97,18 @@ fn quantize(paths: &mut [BrushPath]) {
         }
     }
 }
-fn evaluate(
-    font: &RefFont,
-    row: &Input,
-    out: &Path,
-    refine: bool,
-    lock_standard: bool,
-) -> Result<Value, String> {
+
+struct Prepared {
+    cp: u32,
+    gid: u32,
+    path: kurbo::BezPath,
+    refs: [Vec<u8>; 2],
+    t: TargetGlyph,
+    store: MemoryGlyphStore,
+    flat: KageGlyph,
+}
+
+fn prepare(font: &RefFont, row: &Input) -> Result<Prepared, String> {
     let id = &row.kage;
     let cp = crate::parse_codepoint(&row.cp)?;
     let ch = char::from_u32(cp).ok_or("invalid char")?;
@@ -123,6 +135,36 @@ fn evaluate(
             .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s)))
             .collect(),
     };
+    Ok(Prepared {
+        cp,
+        gid: gid.to_u32(),
+        path,
+        refs,
+        t,
+        store,
+        flat,
+    })
+}
+
+fn evaluate(
+    font: &RefFont,
+    row: &Input,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+    gj: bool,
+    trim_strays: bool,
+) -> Result<Value, String> {
+    let id = &row.kage;
+    let Prepared {
+        cp,
+        gid,
+        path,
+        refs,
+        t,
+        store,
+        flat,
+    } = prepare(font, row)?;
     let cfg = OptimizeConfig {
         prune_redundant_strokes: false,
         optimize_ornaments: false,
@@ -208,12 +250,14 @@ fn evaluate(
             "iou": iou, "soft": soft, "iou256": compute_ious(&m[1], &refs[1]).0,
             "chamfer": ch, "h95": h95, "topology": q.topology,
             "connectivity": q.connectivity, "ends": q.landmarks.ends,
+            "cc_diff": q.cc_diff,
             "distant": distant_ink(&t, &m[0]),
             "holes": count_enclosed_counters(&m[0], 128).0
         });
         images[key] = json!(image(&m[1]));
     };
-    record("source", &standard(&store, &row.raw)?);
+    let source = standard(&store, &row.raw)?;
+    record("source", &source);
     record("opt", &opt_m);
     record("smooth", &smooth_m);
     record("separate", &separate_m);
@@ -225,16 +269,69 @@ fn evaluate(
     if refine {
         record("initial", &initial);
     }
-    if let Some((_, paths, _)) = &width_only {
-        record("width_only", &masks(paths));
-    }
     record("variable", &variable);
+    let fine = (lock_standard && refine).then(|| {
+        let mut candidate = pen::fine(&paths, &refs[0]);
+        if gj {
+            select::repair(&t, &refs[0], &mut candidate);
+        }
+        candidate
+    });
+    let fine_m = fine.as_deref().map(masks);
+    if let Some(m) = &fine_m {
+        record("fine", m);
+    }
+    let mut selection = width_only.as_ref().map(|(_, width, _)| {
+        let width_m = masks(width);
+        record("width_only", &width_m);
+        select::select(
+            &t,
+            &refs[0],
+            &source[0],
+            &width_m[0],
+            &variable[0],
+            fine_m.as_ref().map(|m| m[0].as_slice()),
+        )
+    });
+    let mut trace = None;
+    if gj
+        && refine
+        && let Some(pick) = &mut selection
+        && pick.needs_trace()
+        && let Some(base) = &fine
+    {
+        for (key, candidate) in [
+            ("fill", pen::fill(&t, &refs[0], base)),
+            ("trace", pen::retrace(&t, &refs[0])),
+        ] {
+            if let Some(candidate) = candidate {
+                let traced = masks(&candidate);
+                record(key, &traced);
+                pick.trace(key, &t, &refs[0], &traced[0]);
+                if pick.mode == key {
+                    trace = Some(candidate);
+                }
+            }
+        }
+    }
+    let trimmed = if trim_strays {
+        let base = trace.as_ref().or(fine.as_ref()).unwrap_or(&paths);
+        trim::run(base, &rasterize_kage_path(&path, trim::SIZE as u32)).map(|mut proposal| {
+            select::repair(&t, &refs[0], &mut proposal);
+            proposal
+        })
+    } else {
+        None
+    };
+    if let Some(candidate) = &trimmed {
+        record("trim", &masks(candidate));
+    }
     if lock_standard {
         images["base_kage"] = json!(fallback.to_kage_string());
     }
     fs::write(out.join(format!("{cp:X}.json")), images.to_string()).map_err(|e| e.to_string())?;
     let mut result = json!({
-        "id": id, "cp": format!("U+{cp:X}"), "gid": gid.to_u32(), "metrics": metrics,
+        "id": id, "cp": format!("U+{cp:X}"), "gid": gid, "metrics": metrics,
         "holes": count_enclosed_counters(&refs[0], 128).0,
         "angles_before": before, "angles_after": after, "use_smooth": use_smooth,
         "merges": merges, "use_merged": use_merged, "pruned": pruned,
@@ -244,6 +341,18 @@ fn evaluate(
         "initial_brush":refine.then(|| json!({"version":1,"paths":initial_brush})),
         "brush": {"version": 1, "paths": paths}
     });
+    if let Some(paths) = trimmed {
+        result["trim_brush"] = json!({"version":1,"paths":paths});
+    }
+    if let Some(decision) = selection {
+        result["standard"] = json!({"raw":row.raw,"deps":row.deps});
+        if decision.mode == "fine" {
+            result["fine_brush"] = json!({"version":1,"paths":fine});
+        } else if let Some(paths) = trace {
+            result[format!("{}_brush", decision.mode)] = json!({"version":1,"paths":paths});
+        }
+        result["selection"] = decision.report();
+    }
     if let Some((depth, paths, simple)) = width_only {
         result["unsplit_width_iou256"] = json!(compute_ious(&simple, &refs[1]).0);
         result["width_splits"] = json!(depth);
@@ -252,32 +361,61 @@ fn evaluate(
     Ok(result)
 }
 
-pub(super) fn run(
-    input: &Path,
-    ipamj: &Path,
-    out: &Path,
-    refine: bool,
-    lock_standard: bool,
-) -> Result<(), String> {
-    let font = RefFont::load(ipamj, "IPAmj").map_err(|e| e.to_string())?;
+fn read_rows(input: &Path, font: &RefFont, gj: bool) -> Result<Vec<Input>, String> {
     let rows: Vec<Input> = serde_json::from_slice(&fs::read(input).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     let mut seen = std::collections::HashSet::new();
     for row in &rows {
-        if !seen.insert(crate::parse_codepoint(&row.cp)?) {
+        let cp = crate::parse_codepoint(&row.cp)?;
+        if gj {
+            let number = row.kage.strip_prefix("jgj-").ok_or("expected jgj- ID")?;
+            let gid = font.glyph_id_by_post_name(&format!("gj{number}"));
+            if !(0x100000..=0x10fffd).contains(&cp)
+                || number.len() != 6
+                || !number.bytes().all(|b| b.is_ascii_digit())
+                || gid.is_none()
+                || gid != char::from_u32(cp).and_then(|ch| font.glyph_id_by_char(ch))
+            {
+                return Err(format!("{}: GJ name/PUA mismatch", row.kage));
+            }
+        }
+        if !seen.insert(cp) {
             return Err("duplicate code point".into());
         }
     }
     if rows.is_empty() {
         return Err("empty sample".into());
     }
+    Ok(rows)
+}
+
+pub(super) fn run(
+    input: &Path,
+    font_path: &Path,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+    gj: bool,
+    trim_strays: bool,
+) -> Result<(), String> {
+    let font =
+        RefFont::load(font_path, if gj { "acgjm" } else { "IPAmj" }).map_err(|e| e.to_string())?;
+    let rows = read_rows(input, &font, gj)?;
     let previews = out.join("previews");
     fs::create_dir_all(&previews).map_err(|e| e.to_string())?;
     let all = rows
         .par_iter()
         .map(|row| {
-            evaluate(&font, row, &previews, refine, lock_standard)
-                .map_err(|e| format!("{}: {e}", row.cp))
+            evaluate(
+                &font,
+                row,
+                &previews,
+                refine,
+                lock_standard,
+                gj,
+                trim_strays,
+            )
+            .map_err(|e| format!("{}: {e}", row.cp))
         })
         .collect::<Result<Vec<_>, _>>()?;
     fs::write(
@@ -348,6 +486,23 @@ mod tests {
             before.to_kage_string()
         );
         assert_eq!(paths.len(), 2);
+    }
+
+    #[test]
+    fn residual_fit_recovers_a_missing_mark() {
+        let g = parse_kage_doc("1:0:0:20:100:165:100$1:0:0:145:30:168:48").unwrap();
+        let blank = vec![0; 128 * 128];
+        let mut paths = pen::infer(&target(&blank), &g, &blank, false);
+        let reference = pen::draw(&paths, 128);
+        let t = target(&reference);
+        assert!(pen::fill(&t, &reference, &paths).is_none());
+        paths.pop();
+        let repaired = pen::fill(&t, &reference, &paths).unwrap();
+        let after = pen::draw(&repaired, 128);
+        let before = pen::draw(&paths, 128);
+        assert!(prefer(&t, &reference, &after, &before));
+        assert!(compute_ious(&after, &reference).0 > compute_ious(&before, &reference).0);
+        assert_eq!(quality(&t, &after).cc_diff, 0);
     }
 
     #[test]

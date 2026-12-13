@@ -96,7 +96,11 @@ enum TrainModelArg {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Experimental cursive fitting using expanded KAGE and IPAmj outlines.
+    /// Compare Mincho refinements with and without brush guidance.
+    FitMincho(cursive::mincho_fit::Args),
+    /// Rerender a frozen Fit-Gap corpus with independent references.
+    RenderMilestone(cursive::milestone::Args),
+    /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
         #[arg(long)]
@@ -106,10 +110,36 @@ enum Commands {
         refine: bool,
         #[arg(long)]
         input: PathBuf,
-        #[arg(long)]
-        ipamj: PathBuf,
+        #[arg(long, required_unless_present = "acgjm", conflicts_with = "acgjm")]
+        ipamj: Option<PathBuf>,
+        /// GJ reference font. Verify each PUA mapping against its glyph name.
+        #[arg(long, requires = "lock_standard")]
+        acgjm: Option<PathBuf>,
+        /// Generate a separate GJ reinspection candidate without unsupported connecting strokes.
+        #[arg(long, requires_all = ["acgjm","refine"])]
+        trim_strays: bool,
         #[arg(long)]
         out_dir: PathBuf,
+    },
+    /// Isolate GJ pen trimming from subsequent refitting.
+    AuditTrim {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        acgjm: PathBuf,
+        #[arg(long)]
+        out_dir: PathBuf,
+        #[arg(long)]
+        previews: bool,
+        /// Apply the cut directly to a matching gj_cursive.py selected.json.
+        #[arg(long)]
+        selected: Option<PathBuf>,
+        /// Propose a separate upright hook repair on the stored brush.
+        #[arg(long, requires = "selected")]
+        recover_hooks: bool,
+        /// Fit exposed Mincho serifs and square feet on the selected brush.
+        #[arg(long, requires = "selected")]
+        fit_terminals: bool,
     },
     /// Audit official GJ characters against GlyphWiki dump to list missing KAGE definitions
     AuditGj {
@@ -393,13 +423,46 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::FitMincho(args) => cursive::mincho_fit::run(args)?,
+        Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
         Commands::FitCursive {
             lock_standard,
             refine,
             input,
             ipamj,
+            acgjm,
+            trim_strays,
             out_dir,
-        } => cursive::run(&input, &ipamj, &out_dir, refine, lock_standard)?,
+        } => {
+            let gj = acgjm.is_some();
+            let font = acgjm.or(ipamj).ok_or("missing reference font")?;
+            cursive::run(
+                &input,
+                &font,
+                &out_dir,
+                refine,
+                lock_standard,
+                gj,
+                trim_strays,
+            )?;
+        }
+        Commands::AuditTrim {
+            input,
+            acgjm,
+            out_dir,
+            previews,
+            selected,
+            recover_hooks,
+            fit_terminals,
+        } => cursive::audit::run(
+            &input,
+            &acgjm,
+            &out_dir,
+            previews,
+            selected.as_deref(),
+            recover_hooks,
+            fit_terminals,
+        )?,
         Commands::AuditGj {
             originals,
             gj_codes,
