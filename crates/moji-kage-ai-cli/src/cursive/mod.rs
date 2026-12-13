@@ -1,4 +1,5 @@
 //! Local, opt-in experiment. No catalog writes or changes to standard KAGE.
+pub(super) mod audit;
 mod join;
 mod pen;
 mod select;
@@ -92,15 +93,18 @@ fn quantize(paths: &mut [BrushPath]) {
         }
     }
 }
-fn evaluate(
-    font: &RefFont,
-    row: &Input,
-    out: &Path,
-    refine: bool,
-    lock_standard: bool,
-    gj: bool,
-    trim_strays: bool,
-) -> Result<Value, String> {
+
+struct Prepared {
+    cp: u32,
+    gid: u32,
+    path: kurbo::BezPath,
+    refs: [Vec<u8>; 2],
+    t: TargetGlyph,
+    store: MemoryGlyphStore,
+    flat: KageGlyph,
+}
+
+fn prepare(font: &RefFont, row: &Input) -> Result<Prepared, String> {
     let id = &row.kage;
     let cp = crate::parse_codepoint(&row.cp)?;
     let ch = char::from_u32(cp).ok_or("invalid char")?;
@@ -127,6 +131,36 @@ fn evaluate(
             .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s)))
             .collect(),
     };
+    Ok(Prepared {
+        cp,
+        gid: gid.to_u32(),
+        path,
+        refs,
+        t,
+        store,
+        flat,
+    })
+}
+
+fn evaluate(
+    font: &RefFont,
+    row: &Input,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+    gj: bool,
+    trim_strays: bool,
+) -> Result<Value, String> {
+    let id = &row.kage;
+    let Prepared {
+        cp,
+        gid,
+        path,
+        refs,
+        t,
+        store,
+        flat,
+    } = prepare(font, row)?;
     let cfg = OptimizeConfig {
         prune_redundant_strokes: false,
         optimize_ornaments: false,
@@ -293,7 +327,7 @@ fn evaluate(
     }
     fs::write(out.join(format!("{cp:X}.json")), images.to_string()).map_err(|e| e.to_string())?;
     let mut result = json!({
-        "id": id, "cp": format!("U+{cp:X}"), "gid": gid.to_u32(), "metrics": metrics,
+        "id": id, "cp": format!("U+{cp:X}"), "gid": gid, "metrics": metrics,
         "holes": count_enclosed_counters(&refs[0], 128).0,
         "angles_before": before, "angles_after": after, "use_smooth": use_smooth,
         "merges": merges, "use_merged": use_merged, "pruned": pruned,
@@ -323,17 +357,7 @@ fn evaluate(
     Ok(result)
 }
 
-pub(super) fn run(
-    input: &Path,
-    font_path: &Path,
-    out: &Path,
-    refine: bool,
-    lock_standard: bool,
-    gj: bool,
-    trim_strays: bool,
-) -> Result<(), String> {
-    let font =
-        RefFont::load(font_path, if gj { "acgjm" } else { "IPAmj" }).map_err(|e| e.to_string())?;
+fn read_rows(input: &Path, font: &RefFont, gj: bool) -> Result<Vec<Input>, String> {
     let rows: Vec<Input> = serde_json::from_slice(&fs::read(input).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     let mut seen = std::collections::HashSet::new();
@@ -358,6 +382,21 @@ pub(super) fn run(
     if rows.is_empty() {
         return Err("empty sample".into());
     }
+    Ok(rows)
+}
+
+pub(super) fn run(
+    input: &Path,
+    font_path: &Path,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+    gj: bool,
+    trim_strays: bool,
+) -> Result<(), String> {
+    let font =
+        RefFont::load(font_path, if gj { "acgjm" } else { "IPAmj" }).map_err(|e| e.to_string())?;
+    let rows = read_rows(input, &font, gj)?;
     let previews = out.join("previews");
     fs::create_dir_all(&previews).map_err(|e| e.to_string())?;
     let all = rows

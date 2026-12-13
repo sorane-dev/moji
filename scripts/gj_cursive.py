@@ -33,9 +33,11 @@ VISUAL = (set(range(555, 692)) - {617, 665}) | {
 }
 
 
-def extract(data, out):
+def extract(data, out, *, all_gj=False):
     size = json.loads((data / "meta.json").read_text())["sprite"]["detail_shard_size"]
     sample = {f"gj{i:06d}": "recorded" if i in RECORDED else "visual" for i in RECORDED | VISUAL}
+    if all_gj:
+        sample = {f"gj{i:06d}": "other" for i in range(1, 9421)} | sample
     rows = []
     shard = None
     with (data / "index.tsv").open() as f:

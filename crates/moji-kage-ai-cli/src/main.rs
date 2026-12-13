@@ -117,6 +117,20 @@ enum Commands {
         #[arg(long)]
         out_dir: PathBuf,
     },
+    /// Isolate GJ pen trimming from subsequent refitting.
+    AuditTrim {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        acgjm: PathBuf,
+        #[arg(long)]
+        out_dir: PathBuf,
+        #[arg(long)]
+        previews: bool,
+        /// Apply the cut directly to a matching gj_cursive.py selected.json.
+        #[arg(long)]
+        selected: Option<PathBuf>,
+    },
     /// Audit official GJ characters against GlyphWiki dump to list missing KAGE definitions
     AuditGj {
         #[arg(long)]
@@ -420,6 +434,13 @@ async fn run() -> Result<(), String> {
                 trim_strays,
             )?;
         }
+        Commands::AuditTrim {
+            input,
+            acgjm,
+            out_dir,
+            previews,
+            selected,
+        } => cursive::audit::run(&input, &acgjm, &out_dir, previews, selected.as_deref())?,
         Commands::AuditGj {
             originals,
             gj_codes,

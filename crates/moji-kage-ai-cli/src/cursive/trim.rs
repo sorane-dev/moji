@@ -24,7 +24,7 @@ fn section(start: Point, radius: f32, c: BrushCurve, a: f32, b: f32) -> BrushCur
     }
 }
 
-fn split(paths: &[BrushPath], reference: &[u8]) -> Vec<BrushPath> {
+pub(super) fn split(paths: &[BrushPath], reference: &[u8]) -> Vec<BrushPath> {
     let supported = |p: Point| {
         let x = (p.x * SIZE as f32 / 200.).floor() as isize;
         let y = (p.y * SIZE as f32 / 200.).floor() as isize;
@@ -79,16 +79,24 @@ pub(super) fn run(paths: &[BrushPath], reference: &[u8]) -> Option<Vec<BrushPath
         return None;
     }
     pen::adjust(&mut candidate, reference, false, &[1.2, 0.7, 0.4, 0.2, 0.1]);
-    for path in &mut candidate {
-        pen::subdivide(path, 14.);
+    // If extra subdivision exceeds the editor limits, retry the same fit
+    // with longer segments. Never drop a stroke to fit the storage budget.
+    for length in [14., 28., f32::INFINITY] {
+        let mut trial = candidate.clone();
+        for path in &mut trial {
+            pen::subdivide(path, length);
+        }
+        pen::adjust(&mut trial, reference, false, &[0.9, 0.5, 0.3, 0.2, 0.1]);
+        let mut trimmed = split(&trial, reference);
+        if !trimmed.is_empty()
+            && trimmed.len() <= 64
+            && trimmed.iter().map(|p| p.curves.len()).sum::<usize>() <= 128
+        {
+            quantize(&mut trimmed);
+            return Some(trimmed);
+        }
     }
-    pen::adjust(&mut candidate, reference, false, &[0.9, 0.5, 0.3, 0.2, 0.1]);
-    candidate = split(&candidate, reference);
-    quantize(&mut candidate);
-    (!candidate.is_empty()
-        && candidate.len() <= 64
-        && candidate.iter().map(|p| p.curves.len()).sum::<usize>() <= 128)
-        .then_some(candidate)
+    None
 }
 
 #[cfg(test)]
