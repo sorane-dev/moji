@@ -110,7 +110,13 @@ impl<'a> HybridKageDeriver<'a> {
         let best_match = all_candidates
             .iter()
             .max_by(|a, b| a.quality.iou.total_cmp(&b.quality.iou));
-        if best_wge_hc_iou < 0.78 || best_match.is_some_and(|c| c.quality.topology.errors() > 0) {
+        if best_wge_hc_iou < 0.84
+            || best_match.is_some_and(|c| {
+                c.quality.topology.errors() > 0
+                    || c.quality.max_missing_blob > 18
+                    || c.quality.max_extra_blob > 22
+            })
+        {
             all_candidates.extend(derive_component_compose(
                 target,
                 self.index,
@@ -254,7 +260,9 @@ impl<'a> HybridKageDeriver<'a> {
                 let initial = parse_kage_lossy(&merged[0].kage).0;
                 let (glyph, quality, steps) =
                     crate::reconstruct(target, &initial, self.store, self.style, &parts, ranker);
-                if !steps.is_empty() && quality.composite_score >= merged[0].quality.composite_score
+                if !steps.is_empty()
+                    && (quality.composite_score >= merged[0].quality.composite_score
+                        || quality.topology.errors() < merged[0].quality.topology.errors())
                 {
                     let mut candidate = merged[0].clone();
                     candidate.kage = glyph.to_kage_string();

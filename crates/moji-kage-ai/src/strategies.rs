@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 
 use moji_glyph_io::{
-    ScriptHint, TargetGlyph, connected_components, downsample_ink_half, extract_features_from_ink,
-    largest_blob_area,
+    ScriptHint, TargetGlyph, downsample_ink_half, extract_features_from_ink, largest_blob_area,
 };
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::GlyphStore as ComponentStore;
@@ -78,7 +77,12 @@ pub fn derive_whole_glyph_edit(
     region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>>,
     style: FontStyle,
 ) -> Vec<DerivedCandidate> {
-    let hits = index.search_union_by_features(&target.features_64, query_neural, 80, 40);
+    let top_k_raw = if index.entries.len() > 80_000 {
+        120
+    } else {
+        80
+    };
+    let hits = index.search_union_by_features(&target.features_64, query_neural, top_k_raw, 40);
     let params = StyleParams::for_style(style);
 
     let mut reranked: Vec<(usize, f32, KageGlyph)> = hits
@@ -98,6 +102,7 @@ pub fn derive_whole_glyph_edit(
     let mut variant = None;
     let best_energy = reranked.first().map(|item| item.1).unwrap_or_default();
     let mut best_base = None;
+    let max_distinct = if index.entries.len() > 80_000 { 10 } else { 8 };
     for item in reranked {
         let name = &index.entries[item.0].name;
         if name.starts_with('u') && !name.starts_with("u2ff") {
@@ -116,7 +121,7 @@ pub fn derive_whole_glyph_edit(
                 continue;
             }
         }
-        if distinct.len() < 8 {
+        if distinct.len() < max_distinct {
             distinct.push(item);
         }
     }
@@ -161,6 +166,8 @@ pub fn derive_whole_glyph_edit(
         let (opt_clean, rep_clean) = optimize_kage(target, &unwrapped, store, &opt_cfg_clean);
         let opt_clean_iou = rep_clean.iou;
         let structural_mismatch = rep_clean.topology.errors() > 0;
+        let strict_match =
+            structural_mismatch || rep_clean.max_extra_blob > 22 || rep_clean.max_missing_blob > 18;
         best_clean_iou = best_clean_iou.max(opt_clean_iou);
         if rep_clean.status == crate::eval::TriageStatus::HighConfidence {
             best_hc_iou = best_hc_iou.max(rep_clean.iou);
@@ -187,9 +194,9 @@ pub fn derive_whole_glyph_edit(
 
         // Option A2: Component-preserving recursive surgery (+compswap / +partsurg)
         if opt_clean.component_count() >= 1
-            && (hit_rank < 3 || (hit_rank < 5 && best_hc_iou < 0.85))
+            && (hit_rank < 4 || (hit_rank < 6 && best_hc_iou < 0.85))
         {
-            let allow_compswap = hit_rank < 2 && (opt_clean_iou < 0.85 || structural_mismatch);
+            let allow_compswap = hit_rank < 3 && (opt_clean_iou < 0.88 || strict_match);
             let tree_cands = apply_component_preserving_surgery(
                 target,
                 &opt_clean,
@@ -200,6 +207,7 @@ pub fn derive_whole_glyph_edit(
                 style,
                 &ref_name,
                 allow_compswap,
+                strict_match,
             );
             for tc in tree_cands {
                 if tc.quality.status == crate::eval::TriageStatus::HighConfidence {
@@ -401,6 +409,7 @@ fn decompose_matching_components(
     store: &dyn ComponentStore,
     style: FontStyle,
     depth: usize,
+    strict_match: bool,
 ) -> (
     Vec<(KageEntry, f32, f32)>,
     Vec<(ComponentRef, [f32; 4], f32, f32)>,
@@ -408,13 +417,18 @@ fn decompose_matching_components(
     let params = StyleParams::for_style(style);
     let mut kept = Vec::new();
     let mut mismatched_comps = Vec::new();
+    let (max_outside, min_local_iou) = if strict_match {
+        (0.14, 0.76)
+    } else {
+        (0.18, 0.72)
+    };
 
     for entry in entries {
         match entry {
             KageEntry::Component(c) => {
                 let (outside_ratio, local_iou, total_px, mask128) =
                     entry_local_metrics_128(entry, target, store, params);
-                if total_px > 0 && outside_ratio <= 0.18 && local_iou >= 0.72 {
+                if total_px > 0 && outside_ratio <= max_outside && local_iou >= min_local_iou {
                     kept.push((KageEntry::Component(c.clone()), outside_ratio, local_iou));
                 } else if depth < 2 {
                     if let Some(mapped) = expand_single_component(c, store) {
@@ -427,6 +441,7 @@ fn decompose_matching_components(
                                 store,
                                 style,
                                 depth + 1,
+                                strict_match,
                             );
                             kept.extend(sub_kept);
                             mismatched_comps.extend(sub_mis);
@@ -455,6 +470,7 @@ fn decompose_matching_components(
     (kept, mismatched_comps)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_component_preserving_surgery(
     target: &TargetGlyph,
     unwrapped: &KageGlyph,
@@ -465,10 +481,11 @@ fn apply_component_preserving_surgery(
     style: FontStyle,
     ref_name: &str,
     allow_compswap: bool,
+    strict_match: bool,
 ) -> Vec<DerivedCandidate> {
     let params = StyleParams::for_style(style);
     let (mut kept_meta, mut mismatched_comps) =
-        decompose_matching_components(target, &unwrapped.entries, store, style, 0);
+        decompose_matching_components(target, &unwrapped.entries, store, style, 0, strict_match);
 
     // Case A: All sub-components cleared the lenient match threshold, yet overall IoU < 0.92:
     // Force split on the single weakest-local-IoU component so we still try swapping/editing it.
@@ -840,6 +857,78 @@ fn mask_region_in_place(ink64: &[f32], s: usize, box_kage: [f32; 4]) -> Vec<f32>
     out
 }
 
+fn box_contains_approx(outer: [f32; 4], inner: [f32; 4]) -> bool {
+    let ow = (outer[2] - outer[0]).max(1.0);
+    let oh = (outer[3] - outer[1]).max(1.0);
+    let iw = (inner[2] - inner[0]).max(1.0);
+    let ih = (inner[3] - inner[1]).max(1.0);
+    inner[0] >= outer[0] - 2.0
+        && inner[1] >= outer[1] - 2.0
+        && inner[2] <= outer[2] + 2.0
+        && inner[3] <= outer[3] + 2.0
+        && ow * oh > iw * ih * 1.25
+}
+
+fn search_region_picks(
+    region_ink64: &[f32],
+    box_kage: [f32; 4],
+    index: &GlyphIndex,
+    store: &dyn ComponentStore,
+    params: StyleParams,
+    region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>>,
+) -> Vec<(String, [f32; 4])> {
+    let mut region_hits: Vec<(f32, String, [f32; 4])> = Vec::new();
+
+    // Path A: Positional `-01..-10` components live at native canvas [0, 0, 200, 200]
+    let masked = mask_region_in_place(region_ink64, 64, box_kage);
+    let masked_feat = extract_features_from_ink(&masked, 64);
+    if masked_feat.ink_ratio >= 0.008 {
+        let q_pos = region_embedder.map(|f| f(&masked_feat));
+        for h in index.search_positional_components(&masked_feat, q_pos.as_deref(), 16) {
+            let (cg, _) = parse_kage_lossy(&h.kage);
+            let mask64 = rasterize_glyph(&cg, store, params, 64);
+            let e = fast_energy_64(&masked_feat, &mask64);
+            region_hits.push((e - 0.02, h.name, [0.0f32, 0.0, 200.0, 200.0]));
+        }
+    }
+
+    // Path B: Full-canvas WholeKanji / `-rad` components margin-fitted into box_kage
+    let cropped = crop_and_normalize_region(region_ink64, 64, box_kage);
+    let sub_feat = extract_features_from_ink(&cropped, 64);
+    if sub_feat.ink_ratio >= 0.01 {
+        let q_full = region_embedder.map(|f| f(&sub_feat));
+        for h in index.search_full_components(&sub_feat, q_full.as_deref(), 16) {
+            let (cg, _) = parse_kage_lossy(&h.kage);
+            let mask64 = rasterize_glyph(&cg, store, params, 64);
+            let (norm64, place_box) = if let Some(bbox) = tight_ink_bbox_kage(&mask64, 64) {
+                (
+                    crop_and_normalize_region(&mask64, 64, bbox),
+                    fit_component_box_to_region(bbox, box_kage),
+                )
+            } else {
+                (mask64, box_kage)
+            };
+            let e = fast_energy_64(&sub_feat, &norm64);
+            region_hits.push((e, h.name, place_box));
+        }
+    }
+
+    if masked_feat.ink_ratio < 0.008 && sub_feat.ink_ratio < 0.01 {
+        return Vec::new();
+    }
+    region_hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut picks: Vec<(String, [f32; 4])> = Vec::new();
+    for (_score, name, pbox) in region_hits {
+        if !picks.iter().any(|(n, _)| n == &name) {
+            picks.push((name, pbox));
+        }
+        if picks.len() >= 3 {
+            break;
+        }
+    }
+    picks
+}
+
 /// Strategy 2: Spatial decomposition + positional component search (`99:...`).
 pub fn derive_component_compose(
     target: &TargetGlyph,
@@ -859,61 +948,66 @@ pub fn derive_component_compose(
 
     for split_plan in regions {
         let mut region_candidates: Vec<Vec<(String, [f32; 4])>> = Vec::new();
-        for box_kage in &split_plan {
-            let mut region_hits: Vec<(f32, String, [f32; 4])> = Vec::new();
-
-            // Path A: Positional `-01..-10` components live at native canvas [0, 0, 200, 200]
-            let masked = mask_region_in_place(&target.features_64.ink, 64, *box_kage);
-            let masked_feat = extract_features_from_ink(&masked, 64);
-            if masked_feat.ink_ratio >= 0.008 {
-                let q_pos = region_embedder.map(|f| f(&masked_feat));
-                for h in index.search_positional_components(&masked_feat, q_pos.as_deref(), 16) {
-                    let (cg, _) = parse_kage_lossy(&h.kage);
-                    let mask64 = rasterize_glyph(&cg, store, params, 64);
-                    let e = fast_energy_64(&masked_feat, &mask64);
-                    region_hits.push((e - 0.02, h.name, [0.0f32, 0.0, 200.0, 200.0]));
+        if split_plan.len() == 2 && box_contains_approx(split_plan[0], split_plan[1]) {
+            let inner_picks = search_region_picks(
+                &target.features_64.ink,
+                split_plan[1],
+                index,
+                store,
+                params,
+                region_embedder,
+            );
+            if !inner_picks.is_empty() {
+                let (core_name, core_box) = &inner_picks[0];
+                let core_glyph = KageGlyph {
+                    entries: vec![KageEntry::Component(ComponentRef {
+                        a1: 0,
+                        a2: 0,
+                        x1: core_box[0],
+                        y1: core_box[1],
+                        x2: core_box[2],
+                        y2: core_box[3],
+                        name: core_name.clone(),
+                        stretch: None,
+                    })],
+                };
+                let core_mask = rasterize_glyph(&core_glyph, store, params, 64);
+                let residual_outer: Vec<f32> = target
+                    .features_64
+                    .ink
+                    .iter()
+                    .zip(core_mask.iter())
+                    .map(|(&t, &c)| (t - c).max(0.0))
+                    .collect();
+                let outer_picks = search_region_picks(
+                    &residual_outer,
+                    split_plan[0],
+                    index,
+                    store,
+                    params,
+                    region_embedder,
+                );
+                if !outer_picks.is_empty() {
+                    region_candidates.push(outer_picks);
+                    region_candidates.push(inner_picks);
                 }
             }
-
-            // Path B: Full-canvas WholeKanji / `-rad` components margin-fitted into box_kage
-            let cropped = crop_and_normalize_region(&target.features_64.ink, 64, *box_kage);
-            let sub_feat = extract_features_from_ink(&cropped, 64);
-            if sub_feat.ink_ratio >= 0.01 {
-                let q_full = region_embedder.map(|f| f(&sub_feat));
-                for h in index.search_full_components(&sub_feat, q_full.as_deref(), 16) {
-                    let (cg, _) = parse_kage_lossy(&h.kage);
-                    let mask64 = rasterize_glyph(&cg, store, params, 64);
-                    let (norm64, place_box) = if let Some(bbox) = tight_ink_bbox_kage(&mask64, 64) {
-                        (
-                            crop_and_normalize_region(&mask64, 64, bbox),
-                            fit_component_box_to_region(bbox, *box_kage),
-                        )
-                    } else {
-                        (mask64, *box_kage)
-                    };
-                    let e = fast_energy_64(&sub_feat, &norm64);
-                    region_hits.push((e, h.name, place_box));
-                }
-            }
-
-            if masked_feat.ink_ratio < 0.008 && sub_feat.ink_ratio < 0.01 {
-                continue;
-            }
-            region_hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-            let mut picks: Vec<(String, [f32; 4])> = Vec::new();
-            for (_score, name, pbox) in region_hits {
-                if !picks.iter().any(|(n, _)| n == &name) {
-                    picks.push((name, pbox));
-                }
-                if picks.len() >= 3 {
+        } else {
+            for box_kage in &split_plan {
+                let picks = search_region_picks(
+                    &target.features_64.ink,
+                    *box_kage,
+                    index,
+                    store,
+                    params,
+                    region_embedder,
+                );
+                if picks.is_empty() {
+                    region_candidates.clear();
                     break;
                 }
+                region_candidates.push(picks);
             }
-            if picks.is_empty() {
-                region_candidates.clear();
-                break;
-            }
-            region_candidates.push(picks);
         }
 
         if region_candidates.len() != split_plan.len() {
@@ -1113,21 +1207,58 @@ fn detect_structural_splits(ink64: &[f32], s: usize) -> Vec<Vec<[f32; 4]>> {
         ]);
     }
 
-    // Connected-component check for Enclosure (⿸ / ⿺) or Left-Mid-Right (⿲)
-    let bin: Vec<bool> = ink64.iter().map(|&v| v > 0.35).collect();
-    let (_labels, cc_count) = connected_components(&bin, s, s);
-    if cc_count >= 2 {
-        // Enclosure top-left outer frame + inner core
-        splits.push(vec![
-            [bx1, by1, bx2, by2],
-            [
-                bx1 + (bx2 - bx1) * 0.25,
-                by1 + (by2 - by1) * 0.22,
-                bx2 - 4.0,
-                by2 - 4.0,
-            ],
-        ]);
+    // Top crown + bottom body (艹 / ⺮ / 雨)
+    let w = bx2 - bx1;
+    let h = by2 - by1;
+    splits.push(vec![
+        [bx1, by1, bx2, (by1 + h * 0.34).min(190.0)],
+        [bx1, (by1 + h * 0.24).max(10.0), bx2, by2],
+    ]);
+
+    // 3-way Left-Mid-Right (⿲) when two horizontal valleys exist
+    let x1_lo = min_x + ((max_x - min_x) as f32 * 0.22) as usize;
+    let x1_hi = min_x + ((max_x - min_x) as f32 * 0.46) as usize;
+    let x2_lo = min_x + ((max_x - min_x) as f32 * 0.54) as usize;
+    let x2_hi = min_x + ((max_x - min_x) as f32 * 0.78) as usize;
+    if x1_hi > x1_lo && x2_hi > x2_lo {
+        let bx_l = (x1_lo..=x1_hi)
+            .min_by(|&a, &b| col_sum[a].total_cmp(&col_sum[b]))
+            .unwrap_or(x1_lo);
+        let bx_r = (x2_lo..=x2_hi)
+            .min_by(|&a, &b| col_sum[a].total_cmp(&col_sum[b]))
+            .unwrap_or(x2_lo);
+        let sx1 = (bx_l as f32 + 0.5) * scale;
+        let sx2 = (bx_r as f32 + 0.5) * scale;
+        if sx2 > sx1 + 18.0 {
+            splits.push(vec![
+                [bx1, by1, (sx1 + 2.0).min(180.0), by2],
+                [(sx1 - 2.0).max(8.0), by1, (sx2 + 2.0).min(192.0), by2],
+                [(sx2 - 2.0).max(16.0), by1, bx2, by2],
+            ]);
+        }
     }
+
+    // Enclosure / wrap splits: outer frame box_0 + inner core box_1
+    // Left-bottom wrap (辶 / 廴)
+    splits.push(vec![
+        [bx1, by1, bx2, by2],
+        [
+            (bx1 + w * 0.28).min(180.0),
+            by1,
+            bx2,
+            (by1 + h * 0.80).max(by1 + 18.0),
+        ],
+    ]);
+    // Top-left wrap (广 / 尸 / 疒)
+    splits.push(vec![
+        [bx1, by1, bx2, by2],
+        [
+            (bx1 + w * 0.24).min(180.0),
+            (by1 + h * 0.20).min(180.0),
+            bx2,
+            by2,
+        ],
+    ]);
 
     splits
 }

@@ -187,7 +187,15 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     }
 
     if name.starts_with("jmj-") {
-        return Some((GlyphCategory::MjExisting, 3));
+        return Some((GlyphCategory::MjExisting, 2));
+    }
+
+    if name.starts_with("koseki-") || name.starts_with("juki-") || name.starts_with("toki-") {
+        return Some((GlyphCategory::WholeKanji, 2));
+    }
+
+    if name.starts_with("u2ff") {
+        return Some((GlyphCategory::WholeKanji, 3));
     }
 
     // Other BMP kanji variants (-jr, -g, -k, -s, -var-*, Ext-A variants) and 5-hex Ext-B..G
@@ -203,10 +211,6 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
             || base.starts_with("u3"))
     {
         return Some((GlyphCategory::WholeKanji, 3));
-    }
-
-    if name.starts_with("koseki-") || name.starts_with("juki-") || name.starts_with("toki-") {
-        return Some((GlyphCategory::WholeKanji, 4));
     }
 
     None
@@ -295,13 +299,58 @@ pub fn merge_approved_into_dataset(
     merged
 }
 
+fn canonical_unwrapped_kage(kage: &str, gw: &GlyphWikiDataset) -> String {
+    let mut cur = kage.trim();
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..4 {
+        if cur.contains('$') {
+            break;
+        }
+        let mut parts = cur.split(':');
+        if matches!(
+            (
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next()
+            ),
+            (
+                Some("99"),
+                Some("0"),
+                Some("0"),
+                Some("0"),
+                Some("0"),
+                Some("200"),
+                Some("200"),
+                Some(_),
+                None
+            )
+        ) && let Some(target_name) = cur.split(':').nth(7).map(str::trim)
+            && !target_name.is_empty()
+            && seen.insert(target_name.to_string())
+            && let Some(next_kage) = gw.lookup(target_name)
+            && is_non_empty_kage(next_kage)
+        {
+            cur = next_kage.trim();
+            continue;
+        }
+        break;
+    }
+    cur.to_string()
+}
+
 impl GlyphIndex {
     pub fn build_from_dataset(
         gw: &GlyphWikiDataset,
         max_entries: Option<usize>,
         include_all: bool,
     ) -> Self {
-        let mut candidates: Vec<(u8, &String, GlyphCategory)> = Vec::new();
+        let mut raw_candidates: Vec<(u8, &String, GlyphCategory)> = Vec::new();
         for name in &gw.names {
             let Some(kage) = gw.lookup(name) else {
                 continue;
@@ -310,14 +359,28 @@ impl GlyphIndex {
                 continue;
             }
             if let Some((cat, prio)) = classify_glyphwiki_name(name) {
-                candidates.push((prio, name, cat));
+                raw_candidates.push((prio, name, cat));
             } else if include_all {
-                candidates.push((9, name, GlyphCategory::WholeKanji));
+                raw_candidates.push((9, name, GlyphCategory::WholeKanji));
             }
         }
-        candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
-        if let Some(limit) = max_entries {
-            candidates.truncate(limit);
+        raw_candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
+
+        let mut seen_kage: std::collections::HashSet<(u8, String)> =
+            std::collections::HashSet::with_capacity(raw_candidates.len().min(260_000));
+        let mut candidates: Vec<(u8, &String, GlyphCategory)> = Vec::new();
+        for (prio, name, cat) in raw_candidates {
+            if let Some(kage) = gw.lookup(name) {
+                let bucket = u8::from(matches!(cat, GlyphCategory::Component(_)));
+                let canon = canonical_unwrapped_kage(kage, gw);
+                if !seen_kage.insert((bucket, canon)) && prio >= 2 {
+                    continue;
+                }
+            }
+            candidates.push((prio, name, cat));
+            if max_entries.is_some_and(|limit| candidates.len() >= limit) {
+                break;
+            }
         }
 
         let params = StyleParams::mincho();
@@ -579,5 +642,36 @@ impl GlyphIndex {
         let reader = BufReader::new(f);
         serde_json::from_reader(reader)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_glyph_io::parse_glyphwiki_reader;
+
+    #[test]
+    fn build_from_dataset_deduplicates_unwrapped_aliases() {
+        let dump = "\
+name | related | data
+-----+---------+-----
+u5341 | u5341 | 1:0:0:20:100:180:100$1:0:0:100:20:100:180
+koseki-000100 | u5341 | 99:0:0:0:0:200:200:u5341
+u5341-01 | u5341 | 99:0:0:0:0:200:200:u5341
+juki-0001 | u5341 | 1:0:0:24:100:176:100$1:0:0:100:24:100:176
+";
+        let ds = parse_glyphwiki_reader(dump.as_bytes()).unwrap();
+        let idx = GlyphIndex::build_from_dataset(&ds, None, false);
+        let names: Vec<&str> = idx.entries.iter().map(|e| e.name.as_str()).collect();
+        assert!(names.contains(&"u5341"), "names={names:?}");
+        assert!(names.contains(&"juki-0001"), "names={names:?}");
+        assert!(
+            names.contains(&"u5341-01"),
+            "component bucket should stay distinct: {names:?}"
+        );
+        assert!(
+            !names.contains(&"koseki-000100"),
+            "identical unwrapped whole-kanji alias should be deduplicated: {names:?}"
+        );
     }
 }

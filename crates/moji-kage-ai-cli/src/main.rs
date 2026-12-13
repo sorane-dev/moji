@@ -198,6 +198,8 @@ enum Commands {
         acgjm: PathBuf,
         #[arg(long)]
         out: PathBuf,
+        #[arg(long, default_value = "GJ-2026-12-13.2")]
+        phase: String,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
@@ -665,6 +667,7 @@ async fn run() -> Result<(), String> {
             drafts,
             dump,
             out,
+            phase,
         } => {
             let raw = std::fs::read(&catalog).map_err(|e| e.to_string())?;
             let mut pack = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
@@ -678,7 +681,7 @@ async fn run() -> Result<(), String> {
                 Some(path) => load_glyphwiki_dump(&path).map_err(|e| e.to_string())?.store,
                 None => MemoryComponentStore::new(),
             };
-            let changed = kage_output::refine_catalog(&mut pack, &font, &drafts, store)?;
+            let changed = kage_output::refine_catalog(&mut pack, &font, &drafts, store, &phase)?;
             let data = serde_json::to_vec(&pack).map_err(|e| e.to_string())?;
             let mut temp = out.as_os_str().to_owned();
             temp.push(".tmp");

@@ -1067,8 +1067,18 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    let (fixed, report) =
-        crate::repair::repair_topology(target, best_glyph, best_rep, store, style);
+    let (canon_glyph, canon_rep) =
+        if crate::canonicalize::count_kage_pathologies(&best_glyph).total() > 0 {
+            crate::canonicalize::canonicalize_if_acceptable(target, &best_glyph, store, style)
+        } else {
+            (best_glyph, best_rep)
+        };
+    let (mut fixed, mut report) =
+        crate::repair::repair_topology(target, canon_glyph, canon_rep, store, style);
+    if report.topology.errors() == 0 && (report.max_extra_blob > 22 || report.max_missing_blob > 18)
+    {
+        (fixed, report) = crate::repair::repair_blobs_128(target, fixed, report, store, style);
+    }
     if report.topology.errors() > 0 && initial_rep.topology.errors() > 0 {
         let (direct, direct_report) =
             crate::repair::repair_topology(target, initial.clone(), initial_rep, store, style);
@@ -1082,6 +1092,9 @@ pub fn polish_final_mincho_v2(
 }
 
 fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
+    if cand.topology.errors() > base.topology.errors() {
+        return false;
+    }
     let base_rank = triage_rank(base.status);
     let cand_rank = triage_rank(cand.status);
     let promoted = cand_rank > base_rank && cand.iou + 0.01 >= base.iou;
@@ -1228,9 +1241,9 @@ fn polish_ornaments_pass(
     store: &dyn ComponentStore,
     best_energy: &mut f32,
 ) {
-    let head_choices = [0u32, 2, 7, 12, 22, 32];
-    let tail_choices = [0u32, 2, 4, 5, 7, 8, 13, 23, 32];
-    let paired_curve_choices = [
+    let all_head_choices = [0u32, 2, 7, 12, 22, 32];
+    let all_tail_choices = [0u32, 2, 4, 5, 7, 8, 13, 23, 32];
+    let all_paired_curve_choices = [
         (7u32, 7u32),
         (7, 8),
         (32, 7),
@@ -1240,13 +1253,53 @@ fn polish_ornaments_pass(
         (2, 2),
         (0, 2),
     ];
+    let right_sweep_curve_choices = [
+        (7u32, 8u32),
+        (0, 8),
+        (2, 8),
+        (32, 8),
+        (7, 7),
+        (32, 7),
+        (2, 7),
+        (7, 2),
+        (2, 2),
+        (0, 2),
+    ];
 
     for idx in 0..glyph.entries.len() {
-        let Some(kind) = (match &glyph.entries[idx] {
-            KageEntry::Stroke(s) => Some(s.kind),
-            _ => None,
-        }) else {
-            continue;
+        let (kind, dx, dy, y_end) = match &glyph.entries[idx] {
+            KageEntry::Stroke(s) if s.points.len() >= 2 => {
+                let p0 = s.points[0];
+                let p1 = s.points[s.points.len() - 1];
+                (s.kind, p1.x - p0.x, p1.y - p0.y, p1.y)
+            }
+            KageEntry::Stroke(s) => (s.kind, 0.0, 0.0, 0.0),
+            _ => continue,
+        };
+        let is_near_horiz = kind == StrokeKind::Straight && dy.abs() <= 8.0 && dx.abs() >= 10.0;
+        let is_near_vert = kind == StrokeKind::Straight && dx.abs() <= 8.0 && dy.abs() >= 10.0;
+        let head_choices: Vec<u32> = if is_near_horiz {
+            vec![0, 2]
+        } else if is_near_vert {
+            vec![0, 2, 12, 22, 32]
+        } else if kind == StrokeKind::Straight {
+            vec![0, 2, 7]
+        } else {
+            all_head_choices.to_vec()
+        };
+        let tail_choices: Vec<u32> = if is_near_horiz {
+            vec![0, 2]
+        } else if is_near_vert {
+            vec![0, 2, 4, 5, 7, 13, 23, 32]
+        } else if kind == StrokeKind::Straight {
+            vec![0, 2, 4, 5, 7, 8]
+        } else {
+            all_tail_choices.to_vec()
+        };
+        let paired_curve_choices: Vec<(u32, u32)> = if dx > 20.0 && dy > 20.0 && y_end >= 130.0 {
+            right_sweep_curve_choices.to_vec()
+        } else {
+            all_paired_curve_choices.to_vec()
         };
 
         for &t in &tail_choices {
@@ -1361,6 +1414,31 @@ fn polish_ornaments_pass(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn accept_density_verified_entry_tol(
+    idx: usize,
+    cand_entry: KageEntry,
+    glyph: &mut KageGlyph,
+    cache: &mut StrokeRasterCache,
+    target64: &GlyphFeatures,
+    store: &dyn ComponentStore,
+    best_energy: &mut f32,
+    min_gain: f32,
+) -> bool {
+    let prev_entry = glyph.entries[idx].clone();
+    glyph.entries[idx] = cand_entry;
+    let trial = cache.updated(glyph, store);
+    let actual_e = fast_energy_64(target64, &trial.composite());
+    if actual_e + min_gain < *best_energy {
+        *cache = trial;
+        *best_energy = actual_e;
+        true
+    } else {
+        glyph.entries[idx] = prev_entry;
+        false
+    }
+}
+
 fn accept_density_verified_entry(
     idx: usize,
     cand_entry: KageEntry,
@@ -1370,18 +1448,16 @@ fn accept_density_verified_entry(
     store: &dyn ComponentStore,
     best_energy: &mut f32,
 ) -> bool {
-    let prev_entry = glyph.entries[idx].clone();
-    glyph.entries[idx] = cand_entry;
-    let trial = cache.updated(glyph, store);
-    let actual_e = fast_energy_64(target64, &trial.composite());
-    if actual_e + 1e-4 < *best_energy {
-        *cache = trial;
-        *best_energy = actual_e;
-        true
-    } else {
-        glyph.entries[idx] = prev_entry;
-        false
-    }
+    accept_density_verified_entry_tol(
+        idx,
+        cand_entry,
+        glyph,
+        cache,
+        target64,
+        store,
+        best_energy,
+        1e-4,
+    )
 }
 
 fn polish_entries_round(
@@ -1471,8 +1547,191 @@ fn polish_entries_round(
                 }
             }
             KageEntry::Stroke(s) if config.optimize_strokes => {
+                let kind = s.kind;
                 let n_pts = s.points.len();
+                let (is_horiz_bar, is_vert_stem) = if kind == StrokeKind::Straight && n_pts == 2 {
+                    let dx = (s.points[1].x - s.points[0].x).abs();
+                    let dy = (s.points[1].y - s.points[0].y).abs();
+                    (dy <= 4.0 && dx >= 12.0, dx <= 4.0 && dy >= 12.0)
+                } else {
+                    (false, false)
+                };
+
                 for &step in steps {
+                    if is_horiz_bar {
+                        // 1. Parallel vertical shifts preserve horizontality
+                        for &dir in &[-1.0f32, 1.0] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                cs.points[0].y = (cs.points[0].y + dir * step).clamp(4.0, 196.0);
+                                cs.points[1].y = (cs.points[1].y + dir * step).clamp(4.0, 196.0);
+                            }
+                            let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                            let comp = cache.composite_with_candidate(idx, &mask);
+                            let e = fast_energy_64(target64, &comp);
+                            if e + 1e-4 < *best_energy
+                                && accept_density_verified_entry(
+                                    idx,
+                                    cand_entry,
+                                    glyph,
+                                    cache,
+                                    target64,
+                                    store,
+                                    best_energy,
+                                )
+                            {
+                                improved_any = true;
+                            }
+                        }
+                        // 2. Horizontal endpoint stretch / retract (keep left-to-right order)
+                        for p_idx in 0..2 {
+                            for &dir in &[-1.0f32, 1.0] {
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                    let nx = (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
+                                    cs.points[p_idx].x = nx;
+                                    if cs.points[0].x + 4.0 > cs.points[1].x {
+                                        continue;
+                                    }
+                                }
+                                let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                                let comp = cache.composite_with_candidate(idx, &mask);
+                                let e = fast_energy_64(target64, &comp);
+                                if e + 1e-4 < *best_energy
+                                    && accept_density_verified_entry(
+                                        idx,
+                                        cand_entry,
+                                        glyph,
+                                        cache,
+                                        target64,
+                                        store,
+                                        best_energy,
+                                    )
+                                {
+                                    improved_any = true;
+                                }
+                            }
+                        }
+                        // 3. Guarded micro-tilt only if clearly worthwhile and within <= 8 KAGE
+                        for p_idx in 0..2 {
+                            for &dir in &[-1.0f32, 1.0] {
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                    cs.points[p_idx].y =
+                                        (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+                                    if (cs.points[1].y - cs.points[0].y).abs() > 8.0 {
+                                        continue;
+                                    }
+                                }
+                                let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                                let comp = cache.composite_with_candidate(idx, &mask);
+                                let e = fast_energy_64(target64, &comp);
+                                if e + 0.0008 < *best_energy
+                                    && accept_density_verified_entry_tol(
+                                        idx,
+                                        cand_entry,
+                                        glyph,
+                                        cache,
+                                        target64,
+                                        store,
+                                        best_energy,
+                                        0.0008,
+                                    )
+                                {
+                                    improved_any = true;
+                                }
+                            }
+                        }
+                        continue;
+                    }
+
+                    if is_vert_stem {
+                        // 1. Parallel horizontal shifts preserve verticality
+                        for &dir in &[-1.0f32, 1.0] {
+                            let mut cand_entry = glyph.entries[idx].clone();
+                            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                cs.points[0].x = (cs.points[0].x + dir * step).clamp(4.0, 196.0);
+                                cs.points[1].x = (cs.points[1].x + dir * step).clamp(4.0, 196.0);
+                            }
+                            let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                            let comp = cache.composite_with_candidate(idx, &mask);
+                            let e = fast_energy_64(target64, &comp);
+                            if e + 1e-4 < *best_energy
+                                && accept_density_verified_entry(
+                                    idx,
+                                    cand_entry,
+                                    glyph,
+                                    cache,
+                                    target64,
+                                    store,
+                                    best_energy,
+                                )
+                            {
+                                improved_any = true;
+                            }
+                        }
+                        // 2. Vertical endpoint stretch / retract (keep top-to-bottom order)
+                        for p_idx in 0..2 {
+                            for &dir in &[-1.0f32, 1.0] {
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                    let ny = (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+                                    cs.points[p_idx].y = ny;
+                                    if cs.points[0].y + 4.0 > cs.points[1].y {
+                                        continue;
+                                    }
+                                }
+                                let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                                let comp = cache.composite_with_candidate(idx, &mask);
+                                let e = fast_energy_64(target64, &comp);
+                                if e + 1e-4 < *best_energy
+                                    && accept_density_verified_entry(
+                                        idx,
+                                        cand_entry,
+                                        glyph,
+                                        cache,
+                                        target64,
+                                        store,
+                                        best_energy,
+                                    )
+                                {
+                                    improved_any = true;
+                                }
+                            }
+                        }
+                        // 3. Guarded micro-tilt only within <= 8 KAGE and strict gain
+                        for p_idx in 0..2 {
+                            for &dir in &[-1.0f32, 1.0] {
+                                let mut cand_entry = glyph.entries[idx].clone();
+                                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                    cs.points[p_idx].x =
+                                        (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
+                                    if (cs.points[1].x - cs.points[0].x).abs() > 8.0 {
+                                        continue;
+                                    }
+                                }
+                                let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
+                                let comp = cache.composite_with_candidate(idx, &mask);
+                                let e = fast_energy_64(target64, &comp);
+                                if e + 0.0008 < *best_energy
+                                    && accept_density_verified_entry_tol(
+                                        idx,
+                                        cand_entry,
+                                        glyph,
+                                        cache,
+                                        target64,
+                                        store,
+                                        best_energy,
+                                        0.0008,
+                                    )
+                                {
+                                    improved_any = true;
+                                }
+                            }
+                        }
+                        continue;
+                    }
+
                     for p_idx in 0..n_pts {
                         for axis in 0..2 {
                             for &dir in &[-1.0f32, 1.0] {

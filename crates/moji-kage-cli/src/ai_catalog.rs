@@ -174,8 +174,8 @@ mod tests {
         let ov = overlay_ai_catalog(&mut store, &path).unwrap();
 
         assert_eq!(ov.applied_count, 2709);
-        assert_eq!(ov.phase.as_deref(), Some("GJ-2026-12-13.1"));
-        assert_eq!(ov.deps_added, 248);
+        assert_eq!(ov.phase.as_deref(), Some("GJ-2026-12-13.2"));
+        assert_eq!(ov.deps_added, 281);
         for name in ov.ai_match_kinds.keys() {
             let glyph = expand_glyph(&store, name, 12);
             assert!(!glyph.strokes.is_empty(), "empty {name}");
@@ -191,7 +191,7 @@ mod tests {
             .values()
             .filter(|v| v.as_str() == "ai_jgj_review")
             .count();
-        assert_eq!(high, 1996);
-        assert_eq!(review, 713);
+        assert_eq!(high, 2618);
+        assert_eq!(review, 91);
     }
 }

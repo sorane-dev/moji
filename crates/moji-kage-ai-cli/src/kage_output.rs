@@ -233,23 +233,164 @@ pub struct GjShowcasePack {
 }
 
 fn improves(base: &QualityReport, trial: &QualityReport) -> bool {
-    trial.iou >= base.iou
-        && trial.composite_score > base.composite_score
-        && trial.topology.missing_marks <= base.topology.missing_marks
-        && trial.topology.opened_counters <= base.topology.opened_counters
-        && trial.topology.new_counters <= base.topology.new_counters
+    use moji_kage_ai::TriageStatus;
+    let rank = |s: TriageStatus| match s {
+        TriageStatus::HighConfidence => 2,
+        TriageStatus::NeedsReview => 1,
+        TriageStatus::Abstain => 0,
+    };
+    if trial.topology.missing_marks > base.topology.missing_marks
+        || trial.topology.opened_counters > base.topology.opened_counters
+        || trial.topology.new_counters > base.topology.new_counters
+    {
+        return false;
+    }
+    let promoted_hc = base.status != TriageStatus::HighConfidence
+        && trial.status == TriageStatus::HighConfidence
+        && trial.iou >= 0.80
+        && trial.iou
+            + if base.topology.errors() > 0 {
+                0.030
+            } else {
+                0.025
+            }
+            >= base.iou;
+    let promoted_other = rank(trial.status) > rank(base.status)
+        && trial.iou + 0.008 >= base.iou
+        && trial.iou >= base.iou;
+    let topo_fixed = trial.topology.errors() < base.topology.errors()
+        && ((trial.iou + 0.008 >= base.iou && trial.iou >= 0.78)
+            || (trial.iou >= base.iou && trial.composite_score > base.composite_score));
+    let blob_fixed = trial.topology.errors() == 0
+        && base.topology.errors() == 0
+        && rank(trial.status) >= rank(base.status)
+        && trial.max_extra_blob.max(trial.max_missing_blob)
+            < base.max_extra_blob.max(base.max_missing_blob)
+        && trial.iou + 0.003 >= base.iou
+        && trial.composite_score + 0.002 >= base.composite_score;
+    let score_gain = rank(trial.status) >= rank(base.status)
+        && trial.iou >= base.iou
+        && trial.composite_score > base.composite_score;
+    promoted_hc || promoted_other || topo_fixed || blob_fixed || score_gain
 }
 
 fn prefer_draft(base: &QualityReport, trial: &QualityReport) -> bool {
     use moji_kage_ai::TriageStatus::*;
+    let promoted_to_hc = base.status != HighConfidence && trial.status == HighConfidence;
+    let chamfer_ok = if promoted_to_hc || trial.topology.errors() < base.topology.errors() {
+        trial.chamfer_kage <= base.chamfer_kage + 0.20
+    } else {
+        trial.chamfer_kage <= base.chamfer_kage
+    };
     improves(base, trial)
-        && trial.chamfer_kage <= base.chamfer_kage
+        && chamfer_ok
         && !matches!(
             (base.status, trial.status),
             (HighConfidence, NeedsReview | Abstain) | (NeedsReview, Abstain)
         )
-        // Keep reusable components unless replacing them fixes a structural discrepancy.
-        && (base.component_count == 0 || trial.component_count > 0 || trial.topology != base.topology)
+        // Keep reusable components unless replacing them fixes a structural discrepancy or achieves HighConfidence.
+        && (base.component_count == 0
+            || trial.component_count > 0
+            || trial.topology != base.topology
+            || promoted_to_hc)
+}
+
+fn collect_representative_parts(
+    pack: &GjShowcasePack,
+    store: &dyn GlyphStore,
+    limit: usize,
+) -> Vec<KageEntry> {
+    let mut counts: HashMap<String, (usize, KageEntry)> = HashMap::new();
+    for item in &pack.items {
+        if item.reviewer_status != "high_confidence" {
+            continue;
+        }
+        let (parsed, _) = parse_kage_lossy(&item.kage);
+        for entry in parsed.entries {
+            if let KageEntry::Component(ref c) = entry {
+                if store.get(&c.name).is_none() {
+                    continue;
+                }
+                let key = format!(
+                    "{}:{}:{}:{}:{}",
+                    c.name,
+                    (c.x1 / 8.0).round() as i32,
+                    (c.y1 / 8.0).round() as i32,
+                    (c.x2 / 8.0).round() as i32,
+                    (c.y2 / 8.0).round() as i32
+                );
+                counts
+                    .entry(key)
+                    .and_modify(|(n, _)| *n += 1)
+                    .or_insert((1, entry));
+            }
+        }
+    }
+    let mut list: Vec<(usize, String, KageEntry)> =
+        counts.into_iter().map(|(k, (n, e))| (n, k, e)).collect();
+    list.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let mut out: Vec<KageEntry> = list.into_iter().take(limit).map(|(_, _, e)| e).collect();
+    if out.len() < limit {
+        for name in pack.dependencies.keys() {
+            if out.len() >= limit {
+                break;
+            }
+            if store.get(name).is_none() {
+                continue;
+            }
+            let entry = KageEntry::Component(moji_kage_format::doc::ComponentRef {
+                a1: 0,
+                a2: 0,
+                x1: 0.0,
+                y1: 0.0,
+                x2: 200.0,
+                y2: 200.0,
+                name: name.clone(),
+                stretch: None,
+            });
+            if !out.contains(&entry) {
+                out.push(entry);
+            }
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn passes_256_iou_guard(
+    orig: &moji_kage_format::doc::KageGlyph,
+    orig_q: &QualityReport,
+    cand: &moji_kage_format::doc::KageGlyph,
+    cand_q: &QualityReport,
+    store: &dyn GlyphStore,
+    style: moji_kage_engine::FontStyle,
+    font: &[u8],
+    cp: u32,
+) -> bool {
+    let Ok(ref_256) =
+        moji_glyph_io::rasterize_font_glyph_by_codepoint(font, cp, FontAlignMode::EmBox, 256)
+    else {
+        return true;
+    };
+    let params = moji_kage_engine::StyleParams::for_style(style);
+    let orig_256 = moji_kage_engine::rasterize_doc_glyph(orig, store, params, 256);
+    let cand_256 = moji_kage_engine::rasterize_doc_glyph(cand, store, params, 256);
+    let orig_iou = iou_masks(&ref_256, &orig_256, 0.35);
+    let cand_iou = iou_masks(&ref_256, &cand_256, 0.35);
+    let tol = if orig_q.status != moji_kage_ai::TriageStatus::HighConfidence
+        && cand_q.status == moji_kage_ai::TriageStatus::HighConfidence
+    {
+        if orig_q.topology.errors() > 0 {
+            0.030
+        } else {
+            0.025
+        }
+    } else if cand_q.topology.errors() < orig_q.topology.errors() {
+        0.006
+    } else {
+        0.003
+    };
+    cand_iou + tol >= orig_iou
 }
 
 pub fn refine_catalog(
@@ -257,8 +398,12 @@ pub fn refine_catalog(
     font: &[u8],
     drafts: &BTreeMap<String, SavedDraftRecord>,
     mut store: moji_kage_format::MemoryGlyphStore,
+    phase: &str,
 ) -> Result<usize, String> {
-    use moji_kage_ai::{evaluate_kage, polish_final_mincho_v2};
+    use moji_kage_ai::{
+        TriageStatus, canonicalize_if_acceptable, count_kage_pathologies, evaluate_kage,
+        polish_final_mincho_v2, reconstruct,
+    };
     use moji_kage_engine::FontStyle;
     use moji_kage_format::doc::{expand_doc_glyph, parse_kage_doc};
 
@@ -266,6 +411,13 @@ pub fn refine_catalog(
     for (name, raw) in &pack.dependencies {
         store.insert(name, raw);
     }
+    let parts = collect_representative_parts(pack, &store, 256);
+    let rank_status = |s: TriageStatus| match s {
+        TriageStatus::HighConfidence => 2u8,
+        TriageStatus::NeedsReview => 1,
+        TriageStatus::Abstain => 0,
+    };
+
     let changes: Result<Vec<_>, String> = pack
         .items
         .par_iter_mut()
@@ -297,40 +449,210 @@ pub fn refine_catalog(
                 }
                 Ok(glyph)
             };
-            let glyph = parse(&item.kage)?;
+            let orig_glyph = parse(&item.kage)?;
             let style = FontStyle::Mincho;
-            item.quality = evaluate_kage(&target, &glyph, &store, style);
+            let orig_quality = evaluate_kage(&target, &orig_glyph, &store, style);
+            item.quality = orig_quality.clone();
+            let mut cur_glyph = orig_glyph.clone();
             let mut changed = false;
-            if item.quality.topology.errors() > 0 {
-                let (trial, _) = polish_final_mincho_v2(&target, &glyph, &store, style);
-                let raw = trial.to_kage_string();
-                let saved = parse(&raw)?;
-                let q = evaluate_kage(&target, &saved, &store, style);
-                if improves(&item.quality, &q) {
-                    item.kage = raw;
-                    item.quality = q;
-                    item.source_reference
-                        .get_or_insert_with(String::new)
-                        .push_str("+refine");
-                    changed = true;
+
+            if item.quality.status == TriageStatus::HighConfidence {
+                if let Some(draft) = drafts.get(&item.figure_name) {
+                    if let Some(hex) = &draft.provisional_codepoint_hex
+                        && crate::parse_codepoint(hex)? != cp
+                    {
+                        return Err(format!("Mismatched codepoint for {}", item.figure_name));
+                    }
+                    let other = parse(&draft.kage)?;
+                    let q = evaluate_kage(&target, &other, &store, style);
+                    if prefer_draft(&item.quality, &q)
+                        && passes_256_iou_guard(
+                            &orig_glyph,
+                            &orig_quality,
+                            &other,
+                            &q,
+                            &store,
+                            style,
+                            font,
+                            cp,
+                        )
+                    {
+                        item.kage.clone_from(&draft.kage);
+                        item.source_reference.clone_from(&draft.source_reference);
+                        item.strategy.clone_from(&draft.strategy);
+                        item.quality = q;
+                        cur_glyph = other;
+                        changed = true;
+                    }
+                }
+
+                let old_p = count_kage_pathologies(&cur_glyph).total();
+                if old_p > 0 {
+                    let (canon_g, _) =
+                        canonicalize_if_acceptable(&target, &cur_glyph, &store, style);
+                    let canon_raw = canon_g.to_kage_string();
+                    if canon_raw != item.kage {
+                        let saved = parse(&canon_raw)?;
+                        let q = evaluate_kage(&target, &saved, &store, style);
+                        let new_p = count_kage_pathologies(&saved).total();
+                        if q.status == TriageStatus::HighConfidence
+                            && (new_p < old_p || saved.entries.len() < cur_glyph.entries.len())
+                            && q.topology == item.quality.topology
+                            && (item.quality.component_count == 0 || q.component_count > 0)
+                            && q.iou + 0.004 >= item.quality.iou
+                            && passes_256_iou_guard(
+                                &orig_glyph,
+                                &orig_quality,
+                                &saved,
+                                &q,
+                                &store,
+                                style,
+                                font,
+                                cp,
+                            )
+                        {
+                            item.kage = canon_raw;
+                            item.quality = q;
+                            let src = item.source_reference.get_or_insert_with(String::new);
+                            if !src.ends_with("+canon") {
+                                src.push_str("+canon");
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+            } else {
+                // NeedsReview or Abstain: compare refined_orig vs draft vs refined_draft head-to-head
+                struct PoolCand {
+                    glyph: moji_kage_format::doc::KageGlyph,
+                    raw: String,
+                    q: QualityReport,
+                    src: Option<String>,
+                    strategy: Option<String>,
+                }
+
+                let mut pool: Vec<PoolCand> = Vec::new();
+                let mut push_cand = |g: moji_kage_format::doc::KageGlyph,
+                                     src: Option<String>,
+                                     strategy: Option<String>|
+                 -> Result<(), String> {
+                    let raw = g.to_kage_string();
+                    if raw == item.kage || pool.iter().any(|c| c.raw == raw) {
+                        return Ok(());
+                    }
+                    let saved = parse(&raw)?;
+                    let q = evaluate_kage(&target, &saved, &store, style);
+                    let comp_ok = orig_quality.component_count == 0
+                        || q.component_count > 0
+                        || q.topology != orig_quality.topology
+                        || q.status == TriageStatus::HighConfidence;
+                    if comp_ok && improves(&orig_quality, &q) {
+                        pool.push(PoolCand {
+                            glyph: saved,
+                            raw,
+                            q,
+                            src,
+                            strategy,
+                        });
+                    }
+                    Ok(())
+                };
+
+                let with_suffix = |base: &Option<String>, suf: &str| {
+                    let mut s = base.clone().unwrap_or_default();
+                    if !s.ends_with(suf) {
+                        s.push_str(suf);
+                    }
+                    Some(s)
+                };
+
+                let (polished, polished_q) =
+                    polish_final_mincho_v2(&target, &orig_glyph, &store, style);
+                let _ = push_cand(
+                    polished.clone(),
+                    with_suffix(&item.source_reference, "+refine"),
+                    item.strategy.clone(),
+                );
+                let recon_seed = if improves(&orig_quality, &polished_q) {
+                    polished
+                } else {
+                    orig_glyph.clone()
+                };
+                let (reconstructed, _, _) =
+                    reconstruct(&target, &recon_seed, &store, style, &parts, None);
+                let _ = push_cand(
+                    reconstructed.clone(),
+                    with_suffix(&item.source_reference, "+refine"),
+                    item.strategy.clone(),
+                );
+                if reconstructed != recon_seed {
+                    let (repolished, _) =
+                        polish_final_mincho_v2(&target, &reconstructed, &store, style);
+                    let _ = push_cand(
+                        repolished,
+                        with_suffix(&item.source_reference, "+refine"),
+                        item.strategy.clone(),
+                    );
+                }
+
+                if let Some(draft) = drafts.get(&item.figure_name) {
+                    if let Some(hex) = &draft.provisional_codepoint_hex
+                        && crate::parse_codepoint(hex)? != cp
+                    {
+                        return Err(format!("Mismatched codepoint for {}", item.figure_name));
+                    }
+                    let d_glyph = parse(&draft.kage)?;
+                    let d_q = evaluate_kage(&target, &d_glyph, &store, style);
+                    push_cand(
+                        d_glyph.clone(),
+                        draft.source_reference.clone(),
+                        draft.strategy.clone(),
+                    )?;
+                    if d_q.status != TriageStatus::HighConfidence {
+                        let (d_pol, _) = polish_final_mincho_v2(&target, &d_glyph, &store, style);
+                        let _ = push_cand(
+                            d_pol,
+                            with_suffix(&draft.source_reference, "+refine"),
+                            draft.strategy.clone(),
+                        );
+                    }
+                }
+
+                pool.sort_by(|a, b| {
+                    let ra = rank_status(a.q.status);
+                    let rb = rank_status(b.q.status);
+                    rb.cmp(&ra)
+                        .then_with(|| a.q.topology.errors().cmp(&b.q.topology.errors()))
+                        .then_with(|| {
+                            let sa = a.q.composite_score
+                                + if a.q.component_count > 0 { 0.008 } else { 0.0 };
+                            let sb = b.q.composite_score
+                                + if b.q.component_count > 0 { 0.008 } else { 0.0 };
+                            sb.total_cmp(&sa)
+                        })
+                });
+
+                for cand in pool {
+                    if passes_256_iou_guard(
+                        &orig_glyph,
+                        &orig_quality,
+                        &cand.glyph,
+                        &cand.q,
+                        &store,
+                        style,
+                        font,
+                        cp,
+                    ) {
+                        item.kage = cand.raw;
+                        item.quality = cand.q;
+                        item.source_reference = cand.src;
+                        item.strategy = cand.strategy;
+                        changed = true;
+                        break;
+                    }
                 }
             }
-            if let Some(draft) = drafts.get(&item.figure_name) {
-                if let Some(hex) = &draft.provisional_codepoint_hex
-                    && crate::parse_codepoint(hex)? != cp
-                {
-                    return Err(format!("Mismatched codepoint for {}", item.figure_name));
-                }
-                let other = parse(&draft.kage)?;
-                let q = evaluate_kage(&target, &other, &store, style);
-                if prefer_draft(&item.quality, &q) {
-                    item.kage.clone_from(&draft.kage);
-                    item.source_reference.clone_from(&draft.source_reference);
-                    item.strategy.clone_from(&draft.strategy);
-                    item.quality = q;
-                    changed = true;
-                }
-            }
+
             item.reviewer_status = item.quality.status.as_str().into();
             Ok(changed)
         })
@@ -349,7 +671,7 @@ pub fn refine_catalog(
             );
         }
     }
-    pack.generated_phase = "GJ structural refinement".into();
+    pack.generated_phase = phase.to_string();
     Ok(changed)
 }
 
@@ -524,6 +846,26 @@ mod tests {
         let mut broken = base;
         broken.topology.missing_marks = 1;
         assert!(prefer_draft(&broken, &other));
+    }
+
+    #[test]
+    fn promoted_to_hc_accepts_minor_iou_tradeoff_over_broken_baseline() {
+        let mut broken = dummy_quality();
+        broken.iou = 0.89;
+        broken.max_extra_blob = 32;
+        broken.status = TriageStatus::NeedsReview;
+
+        let mut clean = dummy_quality();
+        clean.iou = 0.875;
+        clean.chamfer_kage = 0.16;
+        clean.component_count = 0;
+        clean.status = TriageStatus::HighConfidence;
+        assert!(improves(&broken, &clean));
+        assert!(prefer_draft(&broken, &clean));
+
+        // Still refuse demotion or giant IoU loss (>0.03)
+        clean.iou = 0.84;
+        assert!(!improves(&broken, &clean));
     }
 
     #[test]

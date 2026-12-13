@@ -11,7 +11,7 @@ pub use error::GlyphIoError;
 pub use font::{
     FontAlignMode, FontGlyphCatalogEntry, extract_font_glyph_by_codepoint,
     extract_font_glyph_by_codepoint_opts, extract_font_glyph_by_id, extract_font_glyph_by_id_opts,
-    list_font_codepoints,
+    list_font_codepoints, rasterize_font_glyph_by_codepoint,
 };
 #[cfg(feature = "native-io")]
 pub use gj::{
