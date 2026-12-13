@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>変体仮名の筆跡 • moji</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="./reviews.css">
+<link rel="stylesheet" href="./cursive.css">
+<script type="module" src="./cursive.js"></script>
+</head>
+<body><main>
+<nav class="links"><a href="/">moji</a><a href="./">共同検査・ログイン</a><a href="/fit-gap/">Fit-Gap</a></nav>
+<header><h1>変体仮名の筆跡</h1><span id="identity"></span></header>
+<p>MJ変体仮名はmojiのフォント品質を検証するための見本です。検査結果はチーム内で共有し、GlyphWikiへの投稿には使いません。</p>
+<p id="notice" role="status">検査データを読み込んでいます。</p>
+<div class="bar" id="picker" hidden>
+<select id="filter" aria-label="対象"><option value="">全字</option><option value="priority">優先検査</option><option value="pending">検査待ち</option><option value="draft">下書き</option><option value="needs_review">差し戻し</option><option value="abstain">保留</option><option value="approved">承認済み</option></select>
+<select id="glyph" aria-label="字形"></select>
+<button id="prev">前へ</button><button id="next">次へ</button><button id="reload">更新</button>
+</div>
+<div id="editor" hidden>
+<header><h2 id="title"></h2><span id="badge"></span></header>
+<p id="flags"></p>
+<div class="workspace">
+<div>
+<div class="pair">
+<figure><img id="reference" alt="IPAmj原字"><figcaption>IPAmj 原字</figcaption></figure>
+<figure><canvas id="before" width="256" height="256"></canvas><figcaption id="caption">保存済み</figcaption></figure>
+</div>
+<div class="bar"><label>比較対象 <select id="compare"></select></label></div>
+<div class="bar"><label><input type="checkbox" id="line" checked> 中心線</label><label><input type="checkbox" id="diff"> 原字との差分</label></div>
+<small><span class="blue">青は不足</span>、<span class="red">朱は余分な墨</span>。IoUは256pxでの目安です。</small>
+<p id="score"></p>
+</div>
+<figure><canvas id="surface" width="640" height="640" aria-label="筆跡の制御点をドラッグして編集"></canvas><figcaption id="state"></figcaption></figure>
+<div>
+<h3>中心線と線幅</h3>
+<p>画を選び、丸い端点や四角い制御点をドラッグして修正します。</p>
+<label>画 <select id="path"></select></label>
+<label>区間 <select id="part"></select></label>
+<div id="widths"></div>
+<div class="bar"><button id="undo">元に戻す</button><button id="reset">編集を破棄</button></div>
+<p>線幅は200単位の字枠に対する太さです。共有する端点の太さは前後の区間に反映します。</p>
+</div>
+</div>
+<section>
+<h2>チームの検査記録</h2>
+<p id="feedback"></p>
+<textarea id="note" rows="2" maxlength="4000" placeholder="気になる位置や直した点を記入してください。承認時のみ省略できます。" aria-label="検査コメント"></textarea>
+<div class="bar">
+<button data-action="draft">下書きを共有</button><button data-action="pending">再検査を依頼</button>
+<button data-action="needs_review">差し戻す</button><button data-action="abstain">保留</button><button data-action="approved">承認</button>
+</div>
+<small>判定は検査待ちの保存済み版に対して行います。公開カタログは変更されません。</small>
+<details><summary>版の履歴</summary><ol id="history"></ol><button id="older">以前の版を表示</button></details>
+<details><summary>標準KAGEと編集中の筆跡データ</summary><pre id="data"></pre></details>
+</section>
+</div>
+</main></body></html>

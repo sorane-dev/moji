@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>変体仮名の筆跡と線幅 | moji</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f5f1;color:#142935;font:15px/1.65 system-ui,sans-serif;max-width:1230px;margin:auto;padding:2vw}
+h1{font-size:clamp(22px,3vw,34px);margin:0} h2{font-size:18px;margin:0}
+p{margin:6px 0 16px} header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}small{font-size:13px;color:#456}
+nav{padding:10px 0}select,button,input{font:inherit;color:inherit;padding:5px 9px;background:white;border:1px solid #bdc9ca;border-radius:5px;max-width:100%}
+button{cursor:pointer}button:hover{background:#d7ebe6}input[type=search]{width:160px}
+section{margin:14px 0;padding:15px;background:white;border-radius:10px;border:1px solid #dde4e1}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0}
+figure{margin:0;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+canvas{width:100%;display:block;background:#fafaf8;border-radius:5px}
+code{overflow-wrap:anywhere}pre{font:13px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:270px;overflow:auto}
+.good{color:#036a58}.risk{color:#b34623}summary{cursor:pointer;color:#295662}
+@media(max-width:750px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}section{padding:9px}figure{font-size:13px}}
+</style>
+<header><h1>変体仮名の筆跡と線幅</h1><small>moji　/　IPAmj 006.01　/　実験用・未承認</small></header>
+<p>数値は原字との重なり（IoU、256px）。128pxで調整し、別の解像度で描画を確認しました。標準案は画ごとの調整と接線補正から選択。固定幅・区間別・可変幅では中心線と丸いペン先を共通にしています。</p>
+<nav>
+<select id="mode" aria-label="比較">
+<option value="width">線幅とKAGEへの書き戻し</option>
+<option value="segment">画の途中の太さ</option>
+<option value="standard">標準KAGEの接線補正</option>
+<option value="merge">筆跡の連結と短い画の整理</option>
+</select>
+<select id="sort" aria-label="表示順">
+<option value="gain">可変幅の効果が大きい順</option>
+<option value="loss">標準案からの改善が小さい順</option>
+<option value="weak">可変幅のIoUが低い順</option>
+<option value="code">符号位置順</option>
+</select>
+<input type="search" id="query" placeholder="MJ番号・U+・文字" aria-label="絞り込み">
+<select id="risk" aria-label="検査の優先度">
+<option value="all">全字</option><option value="priority">優先検査</option><option value="warn">悪化の警告</option></select>
+<label><input id="diff" type="checkbox">差分</label>
+<label><input id="line" type="checkbox">中心線</label>
+</nav>
+<small>差分は<span class="risk">朱が余分な墨</span>、<span style="color:#1369cb">青が不足した墨</span>。警告は標準案に比べ128pxで重なり、離れた墨、穴、接続などのいずれかが悪化した字です。優先検査には構造の疑いが残る字と256pxのIoUが0.90未満の字も含めます。</small>
+<div class="row"><button id="prev">← 前へ</button><span id="count" aria-live="polite"></span><button id="next">次へ →</button></div>
+<main></main>
+<script>
+const rows=__ROWS__;
+const $=s=>document.querySelector(s);
+if(rows.every(r=>r.initial_brush)){
+ $('#mode').add(new Option('中心線の再探索','refine'),0);
+ $('#sort').add(new Option('再探索の効果が大きい順','refit'),0);
+ $('#mode').value='refine';$('#sort').value='refit';
+}
+const views={refine:['reference','fallback','tiered','initial','variable'],width:['reference','fallback','projected','fixed','variable'],segment:['reference','tiered','fixed','segment','variable'],standard:['reference','source','opt','smooth','fallback'],merge:['reference','fallback','separate','merged','variable']};
+const labels={initial:'再探索前',tiered:'既存の太さ指定',segment:'区間ごとに固定',reference:'原字',source:'元のKAGE',opt:'画ごと',smooth:'接線補正',fallback:'標準案',projected:'中心線をKAGE化',fixed:'固定幅',variable:'可変幅',separate:'連結なし',merged:'連結あり'};
+const delta=(r,key)=>r.metrics.variable.iou256-r.metrics[key].iou256;
+const signed=n=>(n>=0?'+':'')+n.toFixed(4);
+let page=0;
+function el(parent,tag,value,cls=''){
+ const n=document.createElement(tag);n.className=cls;if(value!==undefined)n.textContent=value;parent.append(n);return n;
+}
+async function ink(url){
+ const img=new Image();img.src=url;await img.decode();
+ const c=document.createElement('canvas');c.width=c.height=256;
+ const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,256,256);
+}
+async function draw(canvas,r,key,ref,diff,line){
+ const data=await ink(r.images[key==='fallback'?(r.use_smooth?'smooth':'opt'):key]);
+ const ctx=canvas.getContext('2d');
+ if(diff&&key!=='reference'){
+  const a=(await ref).data,b=data.data;
+  for(let i=0;i<a.length;i+=4){
+   const x=a[i+3],y=b[i+3],v=Math.max(x,y),t=Math.min(x,y)/v;
+   const color=x>y?[19,105,203]:[213,72,24];
+   for(let j=0;j<3;j++)b[i+j]=color[j]*(1-t)+b[i+j]*t;
+   b[i+3]=v;
+  }
+ }
+ ctx.putImageData(data,0,0);
+ if(line&&['initial','variable','fixed','segment','projected','reference'].includes(key)){
+  ctx.scale(1.28,1.28);ctx.strokeStyle='#e29927';ctx.lineWidth=1;
+  for(const path of (key==='initial'?r.initial_brush:r.brush).paths){
+   ctx.beginPath();ctx.moveTo(path.start.x,path.start.y);
+   for(const c of path.curves)ctx.bezierCurveTo(c.c1.x,c.c1.y,c.c2.x,c.c2.y,c.end.x,c.end.y);
+   ctx.stroke();
+  }
+ }
+ canvas.dataset.ready='yes';
+}
+function render(){
+ const q=$('#query').value.trim().toLowerCase(), mode=$('#mode').value;
+ const arr=rows.filter(r=>($('#risk').value==='all'||($('#risk').value==='warn'?r.regression:r.priority.length))&&(r.id+' '+r.id.replace('jmj-','MJ')+' '+r.cp+' '+String.fromCodePoint(parseInt(r.cp.slice(2),16))).toLowerCase().includes(q));
+ const score={refit:r=>-delta(r,'initial'),gain:r=>-delta(r,'fixed'),loss:r=>delta(r,'fallback'),weak:r=>r.metrics.variable.iou256,code:r=>r.cp.slice(2)}[$('#sort').value];
+ arr.sort((a,b)=>score(a)<score(b)?-1:score(a)>score(b)?1:0);
+ const start=page*8,main=$('main');main.replaceChildren();
+ $('#count').textContent=arr.length?(start+1)+'–'+Math.min(start+8,arr.length)+' / '+arr.length+' 字':'該当なし';
+ $('#prev').disabled=page===0;$('#next').disabled=start+8>=arr.length;
+ for(const r of arr.slice(start,start+8)){
+  const block=el(main,'section'),head=el(block,'header');
+  el(head,'h2',r.id.replace('jmj-','MJ')+'　'+r.cp);
+  const gain=delta(r,'fallback');
+  el(head,'span',(r.priority.length?'⚠ '+r.priority.join('・')+'　':'')+'標準案比 '+signed(gain)+(mode==='refine'?'　再探索前比 '+signed(delta(r,'initial')):'　固定幅比 '+signed(delta(r,'fixed'))),r.priority.length||gain<0?'risk':'good');
+  const grid=el(block,'div',undefined,'grid'),ref=ink(r.images.reference);
+  for(const k of views[mode]){
+   const fig=el(grid,'figure'),canvas=el(fig,'canvas');
+   canvas.width=canvas.height=256;draw(canvas,r,k,ref,$('#diff').checked,$('#line').checked);
+   el(fig,'figcaption',labels[k]+(k==='reference'?'':' '+r.metrics[k].iou256.toFixed(4)));
+  }
+  const m=r.metrics.variable;
+  el(block,'small','接線補正 '+(r.use_smooth?'採用':'見送り')+'　連結 '+(r.use_merged?r.merges:0)+' / '+r.merges+'　短画整理 '+r.pruned+'　穴 '+m.holes+'（原字 '+r.holes+'）　切断 '+m.connectivity.breaks+'　誤接続 '+m.connectivity.joins+'　離れた墨 '+m.distant+' px');
+  const more=el(block,'details');el(more,'summary','標準KAGE・筆跡データ・評価値');
+  el(more,'pre','標準案\n'+r.fallback+'\n\n既存の太さ指定を調整\n'+r.tiered+'\n\n中心線の書き戻し\n'+r.centerline+'\n\n'+JSON.stringify({brush:r.brush,pen:r.pen,metrics:r.metrics},null,2));
+ }
+}
+document.querySelectorAll('input,select').forEach(n=>n.oninput=()=>{if(n.type!=='checkbox')page=0;render()});
+$('#prev').onclick=()=>{page--;render()};$('#next').onclick=()=>{page++;render()};render();
+</script></html>

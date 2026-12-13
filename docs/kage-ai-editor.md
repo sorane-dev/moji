@@ -406,3 +406,5 @@ cargo build --release -p moji-kage-ai-cli
   - `https://moji.sorane.dev/kage-editor/gj-catalog.json` — 遅延ロード用 全未定義 GJ 2,709 字種コンパクトカタログ（[`crates/moji-kage-editor/public/gj-catalog.json`](../crates/moji-kage-editor/public/gj-catalog.json) · 参照 PNG / 複数候補省略）
 - 公開サイト上ではサーバー API 無しでも `/fit-gap/` からの基準字形重ね合わせ編集、`gj-showcase.json` + 遅延ロード `gj-catalog.json` による全未定義 GJ 2,709 字種の検索・閲覧・編集、`文選明朝 (mincho-v5)` 表示、`WASM スナップ`、ブラウザ IndexedDB 保存と **`レビューJSONL出力`**、SVG / **`TTF 出力`** / **`KAGE+依存出力`** がブラウザ完結で動作します（Burn AI によるリアルタイム再導出・複数文字一括 TTF 承認エクスポートを使う場合はローカルで `moji-kage-ai serve` を起動してください）。
 - PR や push の検証は [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) が全クレートの `cargo test` と WASM ビルドを自動チェックします。
+
+変体仮名の可変幅モデルと専用の編集・再検査フローは[変体仮名の共同検査](kage-cursive-fit.md)を参照してください。

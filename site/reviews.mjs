@@ -1,3 +1,4 @@
+import { cursiveHistory, cursiveList, revise } from "./cursive.mjs";
 import { answer, listRequests } from "./reinspections.mjs";
 import { mcp } from "./review-mcp.mjs";
 import { listReviews, saveReview } from "./review-store.mjs";
@@ -75,7 +76,7 @@ async function handle(request, db, evaluate) {
   let body;
   if (post) {
     if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json") return response({ error: "json" }, 415);
-    const max = (action === "save" || agent) ? 131072 : 8192;
+    const max = (action === "save" || action === "cursive" || agent) ? 131072 : 8192;
     if (Number(request.headers.get("Content-Length")) > max) return response({ error: "size" }, 413);
     const chunks = [];
     let size = 0;
@@ -93,6 +94,13 @@ async function handle(request, db, evaluate) {
   const { id, name, team, admin } = actor;
   if (!post) {
     if (action === "me") return response({ id, name, admin });
+    if (action === "cursive") {
+      const q = url.searchParams;
+      const result = q.has("id")
+        ? await cursiveHistory(db, team, q.get("id"), q.has("before") ? Number(q.get("before")) : null)
+        : await cursiveList(db, team, q.get("status"));
+      return result ? response(result) : response({ error: "missing" }, 404);
+    }
     if (action === "requests") {
       const page = await listRequests(db, team, Object.fromEntries(url.searchParams), true);
       return page ? response(page) : response({ error: "filter" }, 400);
@@ -110,6 +118,10 @@ async function handle(request, db, evaluate) {
   // A second tab may have signed in as someone else.
   if (body.actor !== id) return response({ error: "changed" }, 409);
   switch (action) {
+    case "cursive": {
+      const saved = await revise(db, actor, body);
+      return response(saved, !saved.error ? 201 : ["closed","conflict"].includes(saved.error) ? 409 : 400);
+    }
     case "logout":
       await db.prepare("DELETE FROM credentials WHERE digest=?").bind(actor.digest).run();
       return response({ ok: true }, 200, session("", 0));

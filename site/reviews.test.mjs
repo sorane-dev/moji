@@ -17,6 +17,7 @@ function setup(evaluate) {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("migrations/0001_reviews.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("migrations/0002_reinspections.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("migrations/0003_cursive.sql", import.meta.url), "utf8"));
   // Run the actual migration and Worker SQL, adapting only D1's result envelope.
   const KAGE_REVIEWS = {
     prepare(sql) {
@@ -107,10 +108,10 @@ test("MCP verifies origin, separates browser and read-only access, rejects unkno
   assert.equal((await (await call("initialize", { protocolVersion: "2025-11-25" })).json()).result.protocolVersion, "2025-11-25");
   assert.equal((await send("", "/mcp", { jsonrpc: "2.0", method: "notifications/initialized" }, headers)).status, 202);
   const tools = (await (await call("tools/list")).json()).result.tools;
-  assert.equal(tools.length, 3);
+  assert.equal(tools.length, 4);
   for (const tool of tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
-    if (tool.name === "list_kage_reinspections") continue;
+    if (["list_kage_reinspections","list_cursive_reviews"].includes(tool.name)) continue;
     const result = await (await call("tools/call", { name: tool.name, arguments: { id: review.id } })).json();
     assert.equal(result.result.structuredContent.rows[0].base_kage, review.base_kage);
     assert.equal(JSON.parse(result.result.content[0].text).rows[0].note, review.note);
@@ -251,4 +252,74 @@ test("structural pass accepts a changed count only within baseline error bounds"
   assert.equal((await run({ connectivity: { breaks: 2, joins: 0 } })).kage, "seed");
   assert.equal((await run({ connectivity: { breaks: 0, joins: 2 } })).kage, "seed");
   assert.equal((await run({ iou: .81 })).kage, "seed");
+});
+
+test("cursive edits, stale writes, scoped MCP return and human-only approval", async () => {
+  const { send, db } = setup();
+  const id = "jmj-090064", source_hash = "a".repeat(64);
+  const point = { x: 40, y: 10 };
+  const brush = { version: 1, paths: [{ start: point, radius: 3,
+    curves: [{ c1: point, c2: point, end: point, mid_radius: 2, end_radius: 1 }] }] };
+  db.prepare("INSERT INTO cursive_sources VALUES (?,?,?,?,?,?,?)")
+    .run("one",id,source_hash,"U+1B03D",1,0.95,JSON.stringify({ brush }));
+  const get = async who => send(who, "cursive?id="+id);
+  const save = (actor,revision,status,extra={}) => send(actor,"cursive",
+    { id, revision, status, source_hash, note: "feedback", ...extra });
+  assert.equal((await get("")).status,401);
+  assert.equal((await get("c")).status,404);
+  assert.equal((await save("c",0,"approved")).status,409);
+  assert.equal((await save("a",0,"pending",{ brush })).status,400);
+  brush.paths[0].radius = 4;
+  assert.equal((await save("a",0,"draft",{ brush, source_hash:"b".repeat(64) })).status,409);
+  assert.equal((await save("a",0,"draft",{ brush })).status,201);
+  assert.equal((await save("b",0,"needs_review")).status,409);
+  assert.equal((await save("b",1,"approved")).status,409);
+  assert.equal((await save("b",1,"pending",{ brush })).status,201);
+  assert.equal((await save("a",2,"needs_review",{ brush })).status,400);
+  assert.equal((await save("a",2,"needs_review")).status,201);
+  const issue = async (who,propose) => (await (await send(who,"key",{ propose })).json()).token;
+  const call = async (token,name,args) => (await send("","/mcp",
+    { jsonrpc:"2.0", id:1, method:"tools/call", params:{name, arguments:args} },
+    { Authorization:"Bearer "+token })).json();
+  const read = await issue("b",false), write = await issue("a",true);
+  const list = "list_cursive_reviews", ask = "request_cursive_reinspection";
+  const history = (await call(read,list,{ id })).result.structuredContent;
+  assert.equal(history.events[0].status,"needs_review");
+  assert.equal(history.events[0].brush.paths[0].radius,4);
+  assert.equal((await call(read,list,{status:"needs_review"})).result.structuredContent.rows.length,1);
+  const args = { id, revision:3, source_hash, model:"curve-2", brush, note:"narrowed start" };
+  assert.equal((await call(read,ask,args)).error.code,-32602);
+  assert.equal((await call(write,ask,args)).result.isError,true);
+  brush.paths[0].radius = 0;
+  assert.equal((await call(write,ask,args)).result.isError,true);
+  brush.paths[0].radius = 2;
+  assert.equal((await call(await issue("c",true),ask,args)).result.isError,true);
+  assert.equal((await call(write,ask,{...args,status:"approved"})).error.code,-32602);
+  assert.equal((await call(write,ask,args)).result.structuredContent.revision,4);
+  assert.equal((await call(write,ask,args)).result.isError,true);
+  assert.equal((await save("b",4,"approved")).status,201);
+  const saved = await (await get("a")).json();
+  assert.equal(saved.status,"approved");
+  assert.equal(saved.events[0].brush.paths[0].radius,2);
+  assert.equal(saved.events[1].model,"curve-2");
+  assert.equal(saved.events[1].channel,"agent");
+  assert.equal(saved.source.brush.paths[0].radius,3);
+  assert.equal((await call(write,ask,{...args,revision:5})).result.isError,true);
+});
+
+test("brush preview uses the middle radius and enforces the editable data contract", async () => {
+  const { validBrush } = await import("./cursive.mjs");
+  const { raster } = await import("./public/reviews/brush.js");
+  const curve = { c1:{x:40,y:100}, c2:{x:60,y:100}, end:{x:90,y:100}, mid_radius:2, end_radius:2 };
+  const brush = { version:1, paths:[{start:{x:10,y:100},radius:2,curves:[curve]}] };
+  assert.ok(validBrush(brush));
+  assert.equal(raster(brush,200)[105*200+50],0);
+  curve.mid_radius=8;
+  assert.equal(raster(brush,200)[105*200+50],255);
+  assert.ok(!validBrush({...brush, version:2}));
+  assert.ok(!validBrush({...brush, status:"approved"}));
+  assert.ok(!validBrush({...brush, paths:[]}));
+  assert.ok(!validBrush({...brush, paths:[{...brush.paths[0],curves:Array(129).fill(curve)}]}));
+  curve.end.x=Infinity;
+  assert.ok(!validBrush(brush));
 });
