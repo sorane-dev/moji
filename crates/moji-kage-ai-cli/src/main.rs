@@ -96,6 +96,8 @@ enum TrainModelArg {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Rerender a frozen Fit-Gap corpus with independent references.
+    RenderMilestone(cursive::milestone::Args),
     /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
@@ -419,6 +421,7 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
         Commands::FitCursive {
             lock_standard,
             refine,

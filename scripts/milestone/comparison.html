@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAGE 字形検査 ｜ 全件比較</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.55 system-ui,sans-serif;margin:0;background:#f4f5f2;color:#192c32;font-variant-numeric:tabular-nums}
+main{margin:auto;padding:20px 3vw 70px;max-width:1900px}
+h1{font-size:clamp(22px,3vw,32px);letter-spacing:.055em;margin:4px 0}p{margin:6px 0 14px}a{color:#146557}nav,.controls,footer,header{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}header{justify-content:space-between}
+label{display:grid;gap:3px;font-size:13px;color:#41555e}input,select,button{font:inherit;color:inherit;background:white;border:1px solid #aabbb8;border-radius:6px;padding:7px 10px;min-height:39px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled){background:#e2efe8}
+#status{margin-right:auto}nav,footer{margin:18px 0}#metrics{margin:22px 0;overflow:auto}
+table{border-collapse:collapse;background:white;width:100%;min-width:710px;text-align:right}th,td{border-bottom:1px solid #dbe1df;padding:7px 14px;white-space:nowrap}th:first-child{text-align:left}thead{background:#203a41;color:white}td:last-child{color:#06594b;font-weight:650}
+#tiles{overflow:auto}article{background:white;border-radius:8px;margin:0 0 16px;padding:12px;min-width:810px}h2{margin:0 0 10px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;font-size:16px}small{font-weight:400;color:#54696d;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;text-align:center}figure{margin:0}figcaption{font-size:14px;font-weight:600}
+.ink{background-size:600% 800%;aspect-ratio:1;margin:5px 0;border:1px solid #e5ebe9;background-origin:border-box}
+.none{background:#f1f2ef;display:grid;place-items:center;color:#657578}.alert{color:#a03a13;font-weight:600}
+#zoom{border:none;border-radius:9px;max-width:98vw}#zoom::backdrop{background:#172d34aa}#zoom .ink{width:min(40vw,64vh);cursor:default}.duo{display:flex;gap:14px;justify-content:center;text-align:center}#zoom h2{margin:0 auto 0 0}.ink:not(.none){cursor:zoom-in}
+</style>
+<main>
+<header><h1>KAGE 字形検査 <small>明朝 ｜ 256 px</small></h1>
+<nav><a href="comparison.csv">個票 CSV</a><a href="summary.json">集計 JSON</a><a href="missing-jis.csv">未対応区点</a></nav></header>
+<p>原字は IPAmj または行政事務標準文字追加明朝。筆跡補正には原字を使用。Noto Serif は採点のみに使用し、同一の文字列を描けた場合に限って比較します。</p>
+<div class="controls">
+<label>範囲<select id="group"></select></label>
+<label>絞り込み<select id="flag">
+<option value="all">すべて</option><option value="noto">Noto 対応あり</option><option value="miss">Noto 対応なし</option>
+<option value="error">原版で描画失敗</option><option value="trade">原字で改善・Noto で低下</option>
+<option value="risk">補正で構造差が拡大</option><option value="highRisk">補正で構造差拡大・IoU 0.9以上</option><option value="loss">補正で原字 IoU 低下</option>
+</select></label>
+<label>文字・名称・区点・符号位置<input id="query" type="search" placeholder="亜 / 5326 / 1-16-01 / U+4E9C"></label>
+<label>表示順<select id="order">
+<option value="jis">区点・名称順</option><option value="fitted_primary">筆跡補正 × 原字の低い順</option><option value="fitted_noto">筆跡補正 × Noto の低い順</option><option value="aligned_fitted_noto">補正 × Noto の位置・寸法調整後の低い順</option><option value="standard_noto">現行標準 × Noto の低い順</option><option value="standard_original">現行標準 × 原版の低い順</option><option value="engine">原版からの低下順</option><option value="gain">補正の改善順</option><option value="drop">補正の低下順</option><option value="nloss">補正の Noto 低下順</option><option value="strokes">画数の多い順</option>
+</select></label>
+<button id="reset">全件に戻す</button></div>
+<div id="metrics"></div>
+<small>表は4方式すべて描画成功した共通集合の平均 IoU。1 が完全一致です。位置・寸法調整では縦横比を維持し、黒の外接枠の中心と長辺を揃えます。個票の数値は原字 ／ Noto の順で、画像をクリックすると原字と並べて拡大できます。構造差は黒の連結成分と囲まれた白地の個数差の合計です。</small>
+<nav><span id="status"></span><button id="prev">前の8件</button><button id="next">次の8件</button></nav>
+<div id="tiles"></div><footer><button id="back">前の8件</button><button id="more">次の8件</button></footer>
+</main>
+<dialog id="zoom"><header><h2></h2><form method="dialog"><button>閉じる</button></form></header><div class="duo"></div></dialog>
+<script src="data.js"></script>
+<script>
+const el=id=>document.getElementById(id)
+const modes=["original","legacy","standard","fitted"],names=["原字","Noto Serif","原版 49232ba","kurgm 0.6.1","現行 mincho-v5","筆跡補正"]
+const fmt=n=>n==null?"—":n.toFixed(4)
+const count=n=>n.toLocaleString("ja-JP")
+const all=records.map(a=>{
+ const r={index:a[0]}
+ keys.forEach((k,i)=>r[k]=a[i+1])
+ r.match=[r.cp,r.ref,r.kage,r.jis,String.fromCodePoint(...r.cp.split("_").map(s=>parseInt(s.slice(2),16)))].join(" ").toLowerCase()
+ return r
+})
+function gap(r,k){return Math.abs(r.primary_cc-r[k+"_cc"])+Math.abs(r.primary_holes-r[k+"_holes"])}
+const flags={
+ all:()=>true,noto:r=>r.primary_noto!=null,miss:r=>r.primary_noto==null,error:r=>r.original_error,
+ trade:r=>r.primary_noto!=null&&r.fitted_primary>r.standard_primary&&r.fitted_noto<r.standard_noto,
+ risk:r=>gap(r,"fitted")>gap(r,"standard"),highRisk:r=>r.fitted_primary>=.9&&gap(r,"fitted")>gap(r,"standard"),loss:r=>r.fitted_primary<r.standard_primary
+}
+for(const [key,label] of Object.entries(labels))el("group").add(new Option(label,key))
+el("group").value="kanji"
+let subset=[],start=0
+function refresh(){
+ const q=el("query").value.trim().toLowerCase(),g=el("group").value,f=flags[el("flag").value],s=el("order").value
+ subset=all.filter(r=>r.groups.split(" ").includes(g)&&f(r)&&r.match.includes(q))
+ const sort={
+  jis:r=>(r.jis||"Z")+r.ref,engine:r=>r.original_primary==null?Infinity:r.standard_primary-r.original_primary,
+  drop:r=>r.fitted_primary-r.standard_primary,gain:r=>r.standard_primary-r.fitted_primary,
+  nloss:r=>r.primary_noto==null?Infinity:r.fitted_noto-r.standard_noto,strokes:r=>-r.strokes
+ }[s]||(r=>r[s]??Infinity)
+ subset.sort((a,b)=>sort(a)<sort(b)?-1:sort(a)>sort(b)?1:0)
+ const valid=subset.filter(r=>modes.every(k=>r[k+"_primary"]!=null)), common=valid.filter(r=>r.primary_noto!=null)
+ function line(label,rows,key,prefix=""){
+  const mean=k=>fmt(rows.reduce((sum,r)=>sum+r[prefix+k+"_"+key],0)/rows.length)
+  return "<tr><th>"+label+"</th><td>"+count(rows.length)+"</td>"+modes.map(k=>"<td>"+(rows.length?mean(k):"—")+"</td>").join("")+"</tr>"
+ }
+ el("metrics").innerHTML="<table><thead><tr><th>参照</th><th>共通件数</th>"+names.slice(2).map(k=>"<th>"+k+"</th>").join("")+"</tr></thead><tbody>"+line("原字",valid,"primary")+line("原字（Noto 共通）",common,"primary")+line("Noto Serif",common,"noto")+line("Noto（位置・寸法調整）",common,"noto","aligned_")+"</tbody></table>"
+ start=0
+ show()
+}
+function node(parent,tag,text){
+ const a=document.createElement(tag)
+ a.textContent=text||""
+ parent.append(a)
+ return a
+}
+function image(parent,r,i){
+ const fig=node(parent,"figure")
+ node(fig,"figcaption",i===0?(r.groups.split(" ").includes("gj")?"追加明朝":"IPAmj"):names[i])
+ const img=node(fig,"div")
+ img.className="ink"
+ if(i===1&&r.primary_noto==null || i>1&&r[modes[i-2]+"_primary"]==null){
+  img.classList.add("none")
+  img.textContent=i===1?"対象外":"描画失敗"
+  return
+ }
+ img.style.backgroundImage="url(tiles/"+Math.floor(r.index/8)+".png)"
+ img.style.backgroundPosition=(i*20)+"% "+(r.index%8*100/7)+"%"
+ if(i>1)node(fig,"small",fmt(r[modes[i-2]+"_primary"])+" ／ "+fmt(r[modes[i-2]+"_noto"]))
+ if(i===1)node(fig,"small","原字との IoU "+fmt(r.primary_noto))
+ if(i>0&&r.aligned_primary_noto!=null){
+  node(fig,"br")
+  node(fig,"small","調整後 "+fmt(i===1?r.aligned_primary_noto:r["aligned_"+modes[i-2]+"_noto"]))
+ }
+ if(i===0)node(fig,"small","黒 "+r.primary_cc+" ・ 白 "+r.primary_holes)
+ img.onclick=()=>{
+  const d=el("zoom"),pair=d.querySelector(".duo")
+  if(d.open)return
+  pair.replaceChildren()
+  d.querySelector("h2").textContent=r.ref+"　"+r.cp
+  image(pair,r,0)
+  image(pair,r,i||5)
+  d.showModal()
+ }
+}
+function show(){
+ const out=el("tiles")
+ out.replaceChildren()
+ for(const r of subset.slice(start,start+8)){
+  const a=node(out,"article")
+  const h=node(a,"h2",r.ref.toUpperCase()+"　"+r.cp)
+  node(h,"small",[r.kage,r.jis,r.strokes+"画","構造差 "+gap(r,"standard")+" → "+gap(r,"fitted")].filter(Boolean).join("　"))
+  if(r.original_error)node(h,"small","原版で描画失敗").className="alert"
+  if(!r.brush)node(h,"small","標準に戻した字").className="alert"
+  const grid=node(a,"div");grid.className="grid"
+  names.forEach((name,i)=>image(grid,r,i))
+ }
+ el("status").textContent=count(subset.length)+" 件中 "+(subset.length?start+1:0)+"〜"+Math.min(subset.length,start+8)+" 件"
+ el("prev").disabled=el("back").disabled=start===0
+ el("next").disabled=el("more").disabled=start+8>=subset.length
+}
+for(const id of ["group","flag","order"])el(id).onchange=refresh
+el("query").oninput=()=>{if(el("query").value)el("group").value="all";refresh()}
+el("reset").onclick=()=>{el("group").value=el("flag").value="all";el("query").value="";el("order").value="jis";refresh()}
+function step(n){start+=n;show();el("status").scrollIntoView({block:"start"})}
+el("prev").onclick=el("back").onclick=()=>step(-8)
+el("next").onclick=el("more").onclick=()=>step(8)
+refresh()
+</script>
+</html>

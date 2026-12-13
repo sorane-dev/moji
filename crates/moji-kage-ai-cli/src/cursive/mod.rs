@@ -2,6 +2,7 @@
 pub(super) mod audit;
 mod hook;
 mod join;
+pub(super) mod milestone;
 mod pen;
 mod select;
 mod terminal;
