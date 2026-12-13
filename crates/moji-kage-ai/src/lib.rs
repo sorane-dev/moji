@@ -41,4 +41,4 @@ pub use skeleton_trace::{
 };
 #[cfg(feature = "native")]
 pub use strategies::{DerivationStrategy, DerivedCandidate, fit_component_box_to_region};
-pub use topology::Topology;
+pub use topology::{Topology, TopologyReference};

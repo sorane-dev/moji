@@ -254,46 +254,206 @@ pub(super) fn fill(
     Some(trial)
 }
 
+// The sweep uses max alpha. Keep a prefix of already updated paths and
+// suffixes of paths still to update, rather than repainting the glyph for
+// every coordinate. Large inputs fall back to one path at a time.
+fn coordinate_pass(
+    paths: &mut [BrushPath],
+    size: usize,
+    mut update: impl FnMut(usize, &mut BrushPath, &[u8]),
+) {
+    if size * size * paths.len() > 16 * 1024 * 1024 {
+        for i in 0..paths.len() {
+            let mut rest = draw(&paths[..i], size);
+            paint(&paths[i + 1..], size, &mut rest).unwrap();
+            update(i, &mut paths[i], &rest);
+        }
+        return;
+    }
+    let mut suffix = Vec::with_capacity(paths.len());
+    let mut mask = vec![0; size * size];
+    for path in paths.iter().rev() {
+        suffix.push(mask.clone());
+        paint(std::slice::from_ref(path), size, &mut mask).unwrap();
+    }
+    mask.fill(0);
+    for (i, path) in paths.iter_mut().enumerate() {
+        let mut other = suffix.pop().unwrap();
+        for (x, &y) in other.iter_mut().zip(&mask) {
+            *x = (*x).max(y);
+        }
+        update(i, path, &other);
+        paint(std::slice::from_ref(path), size, &mut mask).unwrap();
+    }
+}
+
+// Partial sums reproduce compute_ious on the full image. Only the bounding
+// box of the moving curves needs to be cleared and scored on each trial.
+#[derive(Clone, Copy, Default)]
+struct Overlap {
+    inter: u32,
+    union: u32,
+    soft_inter: u32,
+    soft_union: u32,
+}
+impl Overlap {
+    fn add(&mut self, row: &[u8], target: &[u8]) {
+        let (mut a, mut b, mut c, mut d) = (0, 0, 0, 0);
+        for (&x, &y) in row.iter().zip(target) {
+            a += u32::from((x & y) >> 7);
+            b += u32::from((x | y) >> 7);
+            c += u32::from(x.min(y));
+            d += u32::from(x.max(y));
+        }
+        self.inter += a;
+        self.union += b;
+        self.soft_inter += c;
+        self.soft_union += d;
+    }
+    fn value(self) -> f64 {
+        let ratio = |a: u32, b: u32| if b == 0 { 1. } else { a as f64 / b as f64 };
+        0.25 * ratio(self.inter, self.union) + 0.75 * ratio(self.soft_inter, self.soft_union)
+    }
+}
+
+fn optimize_path(
+    path: &mut BrushPath,
+    indices: &[usize],
+    rest: &[u8],
+    reference: &[u8],
+    size: usize,
+    widths_only: bool,
+    step: f32,
+) {
+    let mut ink = rest.to_vec();
+    let mut cost = f64::INFINITY;
+    let mut trial = BrushPath {
+        start: path.start,
+        radius: path.radius,
+        curves: Vec::with_capacity(2),
+    };
+    // Endpoints influence the next curve too. Reuse all other curves in
+    // this path for the whole group of parameters.
+    for k in 0..path.curves.len() {
+        let end = (k + 2).min(path.curves.len());
+        let mut fixed = rest.to_vec();
+        if k > 0 {
+            let left = BrushPath {
+                start: path.start,
+                radius: path.radius,
+                curves: path.curves[..k].to_vec(),
+            };
+            paint(&[left], size, &mut fixed).unwrap();
+        }
+        if end < path.curves.len() {
+            let right = BrushPath {
+                start: path.curves[end - 1].end,
+                radius: path.curves[end - 1].end_radius,
+                curves: path.curves[end..].to_vec(),
+            };
+            paint(&[right], size, &mut fixed).unwrap();
+        }
+        let start = if k == 0 {
+            path.start
+        } else {
+            path.curves[k - 1].end
+        };
+        let mut lo = start;
+        let mut hi = start;
+        let mut maxr = if k == 0 {
+            path.radius
+        } else {
+            path.curves[k - 1].end_radius
+        };
+        for c in &path.curves[k..end] {
+            maxr = maxr.max(c.mid_radius).max(c.end_radius);
+            for v in [c.c1, c.c2, c.end] {
+                lo.x = lo.x.min(v.x);
+                lo.y = lo.y.min(v.y);
+                hi.x = hi.x.max(v.x);
+                hi.y = hi.y.max(v.y);
+            }
+        }
+        let scale = size as f32 / 200.;
+        let margin = (maxr + 2. * step + 1.) * scale + 2.;
+        let x0 = ((lo.x * scale - margin) as usize).min(size);
+        let x1 = ((hi.x * scale + margin) as usize).min(size);
+        let y0 = ((lo.y * scale - margin) as usize).min(size);
+        let y1 = ((hi.y * scale + margin) as usize).min(size);
+        let mut outer = Overlap::default();
+        outer.add(&fixed[..y0 * size], &reference[..y0 * size]);
+        for y in y0..y1 {
+            let line = y * size;
+            outer.add(&fixed[line..line + x0], &reference[line..line + x0]);
+            outer.add(
+                &fixed[line + x1..line + size],
+                &reference[line + x1..line + size],
+            );
+        }
+        outer.add(&fixed[y1 * size..], &reference[y1 * size..]);
+        let mut loss = |p: &BrushPath| {
+            trial.start = if k == 0 { p.start } else { p.curves[k - 1].end };
+            trial.radius = if k == 0 {
+                p.radius
+            } else {
+                p.curves[k - 1].end_radius
+            };
+            trial.curves.clear();
+            trial.curves.extend_from_slice(&p.curves[k..end]);
+            for y in y0..y1 {
+                let range = y * size + x0..y * size + x1;
+                ink[range.clone()].copy_from_slice(&fixed[range]);
+            }
+            paint(std::slice::from_ref(&trial), size, &mut ink).unwrap();
+            let mut total = outer;
+            for y in y0..y1 {
+                let range = y * size + x0..y * size + x1;
+                total.add(&ink[range.clone()], &reference[range]);
+            }
+            #[cfg(test)]
+            {
+                let mut full = rest.to_vec();
+                paint(std::slice::from_ref(p), size, &mut full).unwrap();
+                assert_eq!(total.value(), score(&full, reference));
+            }
+            penalty(p, indices) - total.value()
+        };
+        if k == 0 {
+            cost = loss(path);
+        }
+        let first = if k == 0 { 0 } else { 3 + 8 * k };
+        for n in first..3 + 8 * (k + 1) {
+            let (x, width) = param(path, n);
+            if widths_only && !width {
+                continue;
+            }
+            let orig = *x;
+            let mut best = orig;
+            for sign in [1., -1.] {
+                let value = orig + sign * step * if width { 0.65 } else { 1. };
+                *param(path, n).0 = if width {
+                    value.clamp(0.6, 10.)
+                } else {
+                    (10. * value).round().clamp(-8000., 8000.) / 10.
+                };
+                let score = loss(path);
+                if score + 1e-8 < cost {
+                    cost = score;
+                    best = *param(path, n).0;
+                }
+            }
+            *param(path, n).0 = best;
+        }
+    }
+}
+
 pub(super) fn adjust(paths: &mut [BrushPath], reference: &[u8], widths_only: bool, steps: &[f32]) {
     let size = reference.len().isqrt();
     let joins: Vec<_> = paths.iter().map(smooth_indices).collect();
     for &step in steps {
-        for (i, indices) in joins.iter().enumerate() {
-            // Alpha is the max of pen sweeps. Cache the rest for coordinate descent.
-            let mut rest = draw(&paths[..i], size);
-            paint(&paths[i + 1..], size, &mut rest).unwrap();
-            let path = &mut paths[i];
-            let mut ink = rest.clone();
-            let mut loss = |p: &BrushPath| {
-                ink.copy_from_slice(&rest);
-                paint(std::slice::from_ref(p), size, &mut ink).unwrap();
-                penalty(p, indices) - score(&ink, reference)
-            };
-            let mut cost = loss(path);
-            for n in 0..3 + 8 * path.curves.len() {
-                let (x, width) = param(path, n);
-                if widths_only && !width {
-                    continue;
-                }
-                let orig = *x;
-                let mut best = orig;
-                for sign in [1., -1.] {
-                    let value = orig + sign * step * if width { 0.65 } else { 1. };
-                    let value = if width {
-                        value.clamp(0.6, 10.)
-                    } else {
-                        (10. * value).round().clamp(-8000., 8000.) / 10.
-                    };
-                    *param(path, n).0 = value;
-                    let trial = loss(path);
-                    if trial + 1e-8 < cost {
-                        cost = trial;
-                        best = value;
-                    }
-                }
-                *param(path, n).0 = best;
-            }
-        }
+        coordinate_pass(paths, size, |i, path, rest| {
+            optimize_path(path, &joins[i], rest, reference, size, widths_only, step)
+        });
     }
 }
 
@@ -548,6 +708,34 @@ mod tests {
         refine(&mut paths, &t, &reference);
         assert!(compute_ious(&draw(&paths, 128), &reference).0 > 0.95);
         assert!(paths[0].curves[0].mid_radius > 4.);
+    }
+
+    #[test]
+    fn local_scoring_matches_full_repaint_on_multi_curve_paths() {
+        let curve = BrushCurve {
+            c1: P::new(26., 12.),
+            c2: P::new(38., -6.),
+            end: P::new(50., 4.),
+            mid_radius: 6.,
+            end_radius: 3.,
+        };
+        let mut path = BrushPath {
+            start: P::new(-1., 3.),
+            radius: 4.,
+            curves: vec![curve],
+        };
+        subdivide(&mut path, 0.);
+        subdivide(&mut path, 0.);
+        let mut second = path.clone();
+        second.start = P::new(39., 32.);
+        let mut paths = [path, second];
+        for size in [128, 384] {
+            let reference = draw(&paths, size);
+            paths[0].curves[2].end.y += 2.;
+            // The test build checks each trial against a full repaint.
+            adjust(&mut paths, &reference, false, &[1., 0.4]);
+            assert!(!draw(&paths, size).iter().all(|v| *v == 0));
+        }
     }
 
     #[test]

@@ -61,10 +61,29 @@ pub(super) fn repair(t: &TargetGlyph, reference: &[u8], paths: &mut [BrushPath])
     if baseline.structure == [0; 7] {
         return;
     }
+    let [marks, opened, closed, breaks, joins, components, holes] = baseline.structure;
+    let topo = (marks + opened + closed > 0)
+        .then(|| moji_kage_ai::TopologyReference::new(&t.features_128.ink));
+    let count = |data: &[u8]| {
+        let half = moji_glyph_io::downsample_ink_half(&floats(data), 128);
+        let bin = half.iter().map(|&v| v >= 0.40).collect::<Vec<_>>();
+        moji_glyph_io::connected_components(&bin, 64, 64).1 as isize
+    };
+    let bin = t
+        .features_64
+        .ink
+        .iter()
+        .map(|&v| v >= 0.4)
+        .collect::<Vec<_>>();
+    let cc = moji_glyph_io::connected_components(&bin, 64, 64).1 as isize;
+    let reference_holes = count_enclosed_counters(reference, 128).0;
     let mut best = None;
     let mut best_cost = f64::INFINITY;
-    let mut trial = paths.to_vec();
+    let mut m = ink.clone();
     for (i, p) in paths.iter().enumerate() {
+        let mut rest = pen::draw(&paths[..i], 128);
+        paint(&paths[i + 1..], 128, &mut rest).unwrap();
+        let mut trial = p.clone();
         for j in 0..=2 * p.curves.len() {
             let radius = |p: &mut BrushPath, delta: f32| {
                 let r = if j == 0 {
@@ -77,12 +96,38 @@ pub(super) fn repair(t: &TargetGlyph, reference: &[u8], paths: &mut [BrushPath])
                 *r = (*r + delta).clamp(0.6, 10.);
             };
             for delta in [-0.35, 0.35, -0.8, 0.8, -1.4, 1.4] {
-                trial[i].clone_from(p);
-                radius(&mut trial[i], delta);
-                let m = pen::draw(&trial, 128);
+                trial.clone_from(p);
+                radius(&mut trial, delta);
+                m.copy_from_slice(&rest);
+                paint(std::slice::from_ref(&trial), 128, &mut m).unwrap();
                 let (iou, soft) = compute_ious(&m, reference);
                 if iou + 0.004 < baseline.iou || soft + 0.004 < baseline.soft {
                     continue;
+                }
+                if -0.5 * (iou + soft) >= best_cost || distant_ink(t, &m) > baseline.distant {
+                    continue;
+                }
+                // No candidate can win without reducing at least one existing error.
+                // Test cheap counts first, then confirm all seven with the full scorer.
+                if !(components > 0 && (count(&m) - cc).unsigned_abs() < components)
+                    && !(holes > 0
+                        && count_enclosed_counters(&m, 128).0.abs_diff(reference_holes) < holes)
+                {
+                    let values = floats(&m);
+                    let improves_contact = (breaks + joins > 0) && {
+                        let c = moji_kage_ai::eval::connectivity_128(t, &values);
+                        c.breaks < breaks || c.joins < joins
+                    };
+                    if !improves_contact
+                        && !topo.as_ref().is_some_and(|r| {
+                            let x = r.compare(&values);
+                            x.missing_marks < marks
+                                || x.opened_counters < opened
+                                || x.new_counters < closed
+                        })
+                    {
+                        continue;
+                    }
                 }
                 let q = Measure::new(t, reference, &m);
                 if q.distant > baseline.distant
@@ -94,10 +139,9 @@ pub(super) fn repair(t: &TargetGlyph, reference: &[u8], paths: &mut [BrushPath])
                 let cost = q.structure.iter().sum::<usize>() as f64 - 0.5 * (iou + soft);
                 if cost < best_cost {
                     best_cost = cost;
-                    best = Some((i, trial[i].clone()));
+                    best = Some((i, trial.clone()));
                 }
             }
-            trial[i].clone_from(p);
         }
     }
     if let Some((i, path)) = best {
