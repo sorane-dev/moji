@@ -198,7 +198,7 @@ enum Commands {
         acgjm: PathBuf,
         #[arg(long)]
         out: PathBuf,
-        #[arg(long, default_value = "GJ-2026-12-13.2")]
+        #[arg(long, default_value = "GJ-2026-12-13.3")]
         phase: String,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list

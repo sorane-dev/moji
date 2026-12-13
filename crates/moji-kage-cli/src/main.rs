@@ -16,10 +16,7 @@ use moji_kage_eval::gothic::{
 };
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
-use moji_kage_eval::{
-    RefFont, build_corpus, evaluate_corpus, run_full_audit_with_ai_kinds, tune_params,
-    write_eval_outputs,
-};
+use moji_kage_eval::{RefFont, build_corpus, evaluate_corpus, tune_params, write_eval_outputs};
 use moji_kage_font::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf};
 use moji_kage_format::{GlyphStore, load_dump_with_history};
 
@@ -747,13 +744,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|p| RefFont::load(p, "acgjm"))
                 .transpose()?;
             let p = load_params(params.as_ref())?;
-            let cov = run_full_audit_with_ai_kinds(
+            let cov = moji_kage_eval::audit::run_full_audit_with_catalog(
                 &store,
                 &ipamj_ref,
                 acgjm_ref.as_ref(),
                 &p,
                 &out_dir,
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
+                overlay.as_ref().map(|ov| &ov.frozen),
             )?;
             println!(
                 "Full audit IPAmj: reachable={}, matched={}, evaluated={}, ref_empty={}, kage_empty={}, missing_refs={}, unmatched={}",

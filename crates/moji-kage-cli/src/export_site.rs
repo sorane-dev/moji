@@ -91,6 +91,8 @@ struct DetailEntry {
     ref_count: u16,
     expanded_stroke_count: usize,
     missing_refs: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review_iou: Option<f64>,
     raw_kage: Option<String>,
     direct_refs: Vec<DirectRefItem>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -289,17 +291,15 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
     });
 
     let mut store = load_dump_with_history(&args.dump)?;
-    let ai_catalog_note = args
+    let overlay = args
         .ai_catalog
         .as_ref()
-        .map(|p| -> Result<String, Box<dyn std::error::Error>> {
-            let ov = crate::ai_catalog::overlay_ai_catalog(&mut store, p)?;
-            Ok(match ov.phase {
-                Some(ref phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
-                None => format!("ai-gj:{}", ov.applied_count),
-            })
-        })
+        .map(|p| crate::ai_catalog::overlay_ai_catalog(&mut store, p))
         .transpose()?;
+    let ai_catalog_note = overlay.as_ref().map(|ov| match &ov.phase {
+        Some(phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
+        None => format!("ai-gj:{}", ov.applied_count),
+    });
     let ipamj = args
         .ipamj
         .as_ref()
@@ -432,9 +432,12 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                 let x_ref = (pair_col * 2 + 1) * tile_px;
                 let y0 = pair_row * tile_px;
 
-                let exp = expand_glyph(&store, &row.kage_name, max_depth);
+                let store = crate::serve::row_store(&store, overlay.as_ref(), row);
+                let exp = expand_glyph(store, &row.kage_name, max_depth);
                 let gen_path = args.render_opts.render_strokes(&exp.strokes);
-                let gen_mask = rasterize_kage_path(&gen_path, args.tile_size);
+                let gen_mask = args
+                    .render_opts
+                    .rasterize(store, row, &gen_path, args.tile_size);
                 blit_ink_as_luminance(&mut gray, sheet_w, x_gen, y0, tile_px, &gen_mask);
 
                 let ref_font = match row.source_id {
@@ -471,10 +474,11 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             let entries: Vec<DetailEntry> = chunk
                 .iter()
                 .map(|r| {
-                    let exp = expand_glyph(&store, &r.kage_name, max_depth);
+                    let store = crate::serve::row_store(&store, overlay.as_ref(), r);
+                    let exp = expand_glyph(store, &r.kage_name, max_depth);
                     let raw_kage = store.get(&r.kage_name).map(str::to_string);
-                    let direct_refs = collect_direct_refs(&store, raw_kage.as_deref());
-                    let nested_refs = collect_nested_refs(&store, &direct_refs, max_depth);
+                    let direct_refs = collect_direct_refs(store, raw_kage.as_deref());
+                    let nested_refs = collect_nested_refs(store, &direct_refs, max_depth);
                     DetailEntry {
                         soft_iou: round4(r.soft_iou),
                         best_dx_kage: round2(r.best_dx_kage),
@@ -497,6 +501,9 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                         ref_count: r.ref_count,
                         expanded_stroke_count: exp.strokes.len(),
                         missing_refs: exp.missing_refs,
+                        review_iou: overlay
+                            .as_ref()
+                            .and_then(|ov| ov.review_ious.get(&r.kage_name).copied()),
                         raw_kage,
                         direct_refs,
                         nested_refs,

@@ -2205,7 +2205,8 @@
     ].filter(Boolean).join(', ') || '基本直画のみ';
 
     const statsHtml = [
-      ['生 IoU / Soft IoU', `${d.iou.toFixed(4)}`, `Soft ${d.soft_iou.toFixed(4)}`],
+      ...(Number.isFinite(d.review_iou) ? [['共同検査 IoU', d.review_iou.toFixed(4), '128px・参照16階調・閾値0.40']] : []),
+      ['Fit-Gap IoU / Soft IoU（閾値0.50）', `${d.iou.toFixed(4)}`, `Soft ${d.soft_iou.toFixed(4)}`],
       ['位置合わせ後 Aligned IoU', `${d.aligned_iou.toFixed(4)}`, `Δ ${(d.aligned_iou - d.iou >= 0 ? '+' : '')}${(d.aligned_iou - d.iou).toFixed(4)}`],
       ['Chamfer / Hausdorff95', `${d.chamfer_px.toFixed(3)} px`, `H95 ${d.hausdorff95_px.toFixed(2)} px`],
       ['SSIM 類似度', `${d.ssim.toFixed(4)}`, `adv ${d.ref_advance_width}`],

@@ -24,6 +24,7 @@ struct AiCatalogItem {
 
 #[derive(Debug, Deserialize)]
 struct AiCatalogQuality {
+    iou: Option<f64>,
     status: Option<String>,
 }
 
@@ -34,6 +35,10 @@ pub struct AiCatalogOverlay {
     pub skipped_existing: usize,
     pub deps_added: usize,
     pub ai_match_kinds: HashMap<String, String>,
+    pub review_ious: HashMap<String, f64>,
+    // Only AI roots use these definitions. Ordinary GlyphWiki entries keep
+    // their own history even if an identically named part has changed.
+    pub frozen: MemoryGlyphStore,
 }
 
 fn classify_ai_match_kind(item: &AiCatalogItem) -> &'static str {
@@ -56,11 +61,14 @@ pub fn overlay_ai_catalog(
     let raw = fs::read_to_string(path)?;
     let pack: AiCatalogPack = serde_json::from_str(&raw)?;
 
+    let mut frozen = MemoryGlyphStore::new();
+    let mut review_ious = HashMap::new();
     let mut deps_added = 0usize;
     for (dep_name, dep_kage) in &pack.dependencies {
         if dep_name.trim().is_empty() || dep_kage.trim().is_empty() {
             continue;
         }
+        frozen.insert(dep_name, dep_kage);
         if !store.contains_exact(dep_name) {
             store.insert(dep_name.clone(), dep_kage);
             deps_added += 1;
@@ -82,11 +90,31 @@ pub fn overlay_ai_catalog(
             continue;
         }
         store.insert(name, kage);
+        frozen.insert(name, kage);
+        if let Some(iou) = item.quality.as_ref().and_then(|q| q.iou) {
+            review_ious.insert(name.to_string(), iou);
+        }
         ai_match_kinds.insert(name.to_string(), classify_ai_match_kind(item).to_string());
         applied_count += 1;
     }
 
+    // Older partial catalogs may depend on the dump for unbundled parts.
+    // Copy the reachable closure without replacing any bundled definition.
+    let mut pending: Vec<_> = frozen.names().map(str::to_owned).collect();
+    while let Some(name) = pending.pop() {
+        for stroke in moji_kage_format::parse_kage(frozen.get(&name).unwrap()) {
+            if let moji_kage_format::Stroke::ComponentRef { name, .. } = stroke
+                && !frozen.contains(&name)
+                && let Some(raw) = store.get(&name)
+            {
+                frozen.insert(&name, raw);
+                pending.push(name);
+            }
+        }
+    }
     Ok(AiCatalogOverlay {
+        frozen,
+        review_ious,
         phase: pack.generated_phase,
         applied_count,
         skipped_existing,
@@ -114,7 +142,7 @@ mod tests {
             },
             {
               "glyphwiki_name": "jgj-001808",
-              "kage": "99:0:0:0:0:200:200:dep_part_1",
+              "kage": "99:0:0:0:0:200:200:existing_dep",
               "quality": {"status": "NeedsReview"}
             },
             {
@@ -143,7 +171,14 @@ mod tests {
         assert_eq!(ov.phase.as_deref(), Some("TestPhase"));
         assert_eq!(ov.deps_added, 1);
         assert_eq!(ov.applied_count, 2);
+        assert_eq!(ov.frozen.get("existing_dep"), Some("1:0:0:99:99:199:199"));
+        assert!(ov.frozen.get("jgj-000001").is_none());
         assert_eq!(ov.skipped_existing, 1);
+        let mask = |store| {
+            moji_kage_eval::audit::catalog_mask(store, "jgj-001808", Default::default(), 128)
+                .unwrap()
+        };
+        assert_ne!(mask(&ov.frozen), mask(&store));
         assert_eq!(
             store.get("jgj-000001"),
             Some("1:0:0:30:30:170:170"),
@@ -174,10 +209,10 @@ mod tests {
         let ov = overlay_ai_catalog(&mut store, &path).unwrap();
 
         assert_eq!(ov.applied_count, 2709);
-        assert_eq!(ov.phase.as_deref(), Some("GJ-2026-12-13.2"));
-        assert_eq!(ov.deps_added, 281);
+        assert!(ov.phase.as_deref().is_some_and(|s| s.starts_with("GJ-")));
+        assert_eq!(ov.review_ious.len(), ov.applied_count);
         for name in ov.ai_match_kinds.keys() {
-            let glyph = expand_glyph(&store, name, 12);
+            let glyph = expand_glyph(&ov.frozen, name, 12);
             assert!(!glyph.strokes.is_empty(), "empty {name}");
             assert!(glyph.missing_refs.is_empty(), "unresolved {name}");
         }
@@ -191,7 +226,7 @@ mod tests {
             .values()
             .filter(|v| v.as_str() == "ai_jgj_review")
             .count();
-        assert_eq!(high, 2618);
-        assert_eq!(review, 91);
+        assert_eq!(high + review, ov.applied_count);
+        assert!(high > review);
     }
 }

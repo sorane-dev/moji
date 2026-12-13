@@ -625,6 +625,25 @@ enum EvalOutcome {
     Evaluated(Box<AuditRow>),
 }
 
+/// Use the editor's document expansion and per-stroke fill for AI glyphs.
+/// Standard Fit-Gap IoU still uses the common 0.5 threshold for every cohort.
+pub fn catalog_mask<S: GlyphStore>(
+    store: &S,
+    name: &str,
+    params: MinchoParams,
+    size: u32,
+) -> Option<Vec<u8>> {
+    let doc = moji_kage_format::doc::parse_kage_doc(store.get(name)?).ok()?;
+    let mut style = moji_kage_engine::StyleParams::mincho();
+    style.mincho = params;
+    Some(
+        moji_kage_engine::raster::rasterize_doc_glyph(&doc, store, style, size)
+            .into_iter()
+            .map(|v| (v * 255.).round() as u8)
+            .collect(),
+    )
+}
+
 fn evaluate_target<S: GlyphStore>(
     store: &S,
     ref_font: &RefFont,
@@ -698,8 +717,16 @@ fn evaluate_target<S: GlyphStore>(
     let has_oob_coords = has_oob(&exp.strokes);
 
     let gen_path = render_strokes(&exp.strokes, opts).unwrap_or_default();
-    let gen_128 = rasterize_kage_path(&gen_path, 128);
-    let gen_24 = rasterize_kage_path(&gen_path, 24);
+    let mask = |size| {
+        if target.match_kind.starts_with("ai_jgj_")
+            && let Some(ink) = catalog_mask(store, &target.kage_name, opts.params, size)
+        {
+            return ink;
+        }
+        rasterize_kage_path(&gen_path, size)
+    };
+    let gen_128 = mask(128);
+    let gen_24 = mask(24);
 
     let (iou, soft_iou) = compute_ious(&gen_128, &ref_128);
     let (chamfer_px, hausdorff95_px) = chamfer_and_hausdorff95(&gen_128, &ref_128, 128);
@@ -786,6 +813,7 @@ fn evaluate_target<S: GlyphStore>(
 }
 
 struct DiagnosticSheetArgs<'a, S: GlyphStore> {
+    frozen: Option<&'a S>,
     store: &'a S,
     ipamj: &'a RefFont,
     acgjm: Option<&'a RefFont>,
@@ -810,16 +838,28 @@ fn write_diagnostic_sheet<S: GlyphStore>(
                 None => continue,
             },
         };
-        let exp = expand_glyph(args.store, &row.kage_name, args.opts.max_depth);
+        let ai = row.match_kind.starts_with("ai_jgj_");
+        let store = if ai {
+            args.frozen.unwrap_or(args.store)
+        } else {
+            args.store
+        };
+        let exp = expand_glyph(store, &row.kage_name, args.opts.max_depth);
         let gen_path = if exp.strokes.is_empty() {
             kurbo::BezPath::new()
         } else {
             render_strokes(&exp.strokes, args.opts).unwrap_or_default()
         };
         let ref_path = ref_font.extract_kage_outline(GlyphId::new(row.gid))?;
-        let g128 = rasterize_kage_path(&gen_path, 128);
+        let mask = |size| {
+            if ai && let Some(ink) = catalog_mask(store, &row.kage_name, args.opts.params, size) {
+                return ink;
+            }
+            rasterize_kage_path(&gen_path, size)
+        };
+        let g128 = mask(128);
         let r128 = rasterize_kage_path(&ref_path, 128);
-        let g24 = rasterize_kage_path(&gen_path, 24);
+        let g24 = mask(24);
         let r24 = rasterize_kage_path(&ref_path, 24);
         let label = format!(
             "{} ({})\nIOU={:.3} ALN={:.3}\n{}",
@@ -867,6 +907,19 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
     out_dir: &Path,
     ai_match_kinds: Option<&HashMap<String, String>>,
 ) -> Result<AuditCoverageReport, EvalError> {
+    run_full_audit_with_catalog(store, ipamj, acgjm, params, out_dir, ai_match_kinds, None)
+}
+
+/// Audits may also supply a frozen store for the AI entries alone.
+pub fn run_full_audit_with_catalog<S: GlyphStore + Sync>(
+    store: &S,
+    ipamj: &RefFont,
+    acgjm: Option<&RefFont>,
+    params: &MinchoParams,
+    out_dir: &Path,
+    ai_match_kinds: Option<&HashMap<String, String>>,
+    frozen: Option<&S>,
+) -> Result<AuditCoverageReport, EvalError> {
     fs::create_dir_all(out_dir)?;
 
     let (ipamj_targets, mut ipamj_cov) = collect_font_targets(store, ipamj, SourceSet::Ipamj, None);
@@ -902,7 +955,12 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
                 SourceSet::Ipamj => ipamj,
                 SourceSet::Acgjm => acgjm.expect("acgjm target requires acgjm RefFont"),
             };
-            let res = evaluate_target(store, ref_font, t, &opts);
+            let source = if t.match_kind.starts_with("ai_jgj_") {
+                frozen.unwrap_or(store)
+            } else {
+                store
+            };
+            let res = evaluate_target(source, ref_font, t, &opts);
             let done = done_counter.fetch_add(1, Ordering::Relaxed) + 1;
             if done.is_multiple_of(5000) || done == total {
                 eprintln!("  audit progress: {done}/{total}");
@@ -1053,6 +1111,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
         false,
     );
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1071,6 +1130,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
         true,
     );
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1086,6 +1146,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
         false,
     );
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1101,6 +1162,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
         true,
     );
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1113,6 +1175,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
 
     let opt_stretch_worst = pick_sorted(&|r| r.used_99_opt_stretch, false);
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1125,6 +1188,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
 
     let box_xform_worst = pick_sorted(&|r| r.used_box_transform, false);
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1147,6 +1211,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
         false,
     );
     write_diagnostic_sheet(DiagnosticSheetArgs {
+        frozen,
         store,
         ipamj,
         acgjm,
@@ -1163,6 +1228,7 @@ pub fn run_full_audit_with_ai_kinds<S: GlyphStore + Sync>(
     );
     if !acgjm_ai_worst.is_empty() {
         write_diagnostic_sheet(DiagnosticSheetArgs {
+            frozen,
             store,
             ipamj,
             acgjm,
