@@ -81,30 +81,25 @@ pub struct LocalReviewOverride {
     pub kage: String,
     pub reviewer_status: String,
     pub quality: Option<QualityReport>,
+    #[serde(default)]
+    pub note: String,
+    pub base_kage: Option<String>,
+    pub catalog_version: Option<String>,
+    pub style: Option<String>,
+    pub reference: Option<String>,
+    pub source_reference: Option<String>,
+    #[serde(default)]
+    pub dependencies: std::collections::BTreeMap<String, String>,
+    pub event_id: Option<String>,
+    pub reviewed_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
 }
 
-const LOCAL_REVIEWS_KEY: &str = "moji_kage_reviews_v1";
-
-fn load_local_reviews() -> HashMap<String, LocalReviewOverride> {
-    let Some(win) = web_sys::window() else {
-        return HashMap::new();
-    };
-    let Ok(Some(storage)) = win.local_storage() else {
-        return HashMap::new();
-    };
-    let Ok(Some(raw)) = storage.get_item(LOCAL_REVIEWS_KEY) else {
-        return HashMap::new();
-    };
-    serde_json::from_str(&raw).unwrap_or_default()
-}
-
-fn persist_local_reviews(map: &HashMap<String, LocalReviewOverride>) {
-    if let Some(win) = web_sys::window() {
-        if let Ok(Some(storage)) = win.local_storage() {
-            if let Ok(json) = serde_json::to_string(map) {
-                let _ = storage.set_item(LOCAL_REVIEWS_KEY, &json);
-            }
-        }
+impl LocalReviewOverride {
+    fn matches(&self, item: &crate::api::StaticShowcaseItem, version: &str) -> bool {
+        self.catalog_version.as_deref() == Some(version)
+            && self.base_kage.as_deref() == Some(&item.kage)
     }
 }
 
@@ -157,6 +152,11 @@ pub struct EditorState {
     pub static_showcase: RwSignal<HashMap<String, crate::api::StaticShowcaseItem>>,
     pub static_catalog_loaded: RwSignal<bool>,
     pub static_catalog_loading: RwSignal<bool>,
+    pub review_note: RwSignal<String>,
+    pub review_base: RwSignal<Option<String>>,
+    pub catalog_version: RwSignal<String>,
+    pub saving_review: RwSignal<bool>,
+    pub review_db_error: RwSignal<Option<String>>,
     pub local_reviews: RwSignal<HashMap<String, LocalReviewOverride>>,
     pub search_query: RwSignal<String>,
     pub search_results: RwSignal<Vec<ComponentSearchHit>>,
@@ -243,7 +243,12 @@ impl EditorState {
             static_showcase: RwSignal::new(HashMap::new()),
             static_catalog_loaded: RwSignal::new(false),
             static_catalog_loading: RwSignal::new(false),
-            local_reviews: RwSignal::new(load_local_reviews()),
+            review_note: RwSignal::new(String::new()),
+            review_base: RwSignal::new(None),
+            catalog_version: RwSignal::new(String::new()),
+            saving_review: RwSignal::new(false),
+            review_db_error: RwSignal::new(None),
+            local_reviews: RwSignal::new(HashMap::new()),
             search_query: RwSignal::new(String::new()),
             search_results: RwSignal::new(initial_hits),
             busy: RwSignal::new(false),
@@ -381,6 +386,8 @@ impl EditorState {
         }));
         self.font_style.set(target_style);
         self.selected_script_hint.set(script_hint);
+        self.review_base.set(Some(payload.kage.clone()));
+        self.review_note.set(String::new());
         self.set_kage_with_history(payload.kage);
         self.selected_entry.set(Some(0));
 
@@ -550,10 +557,9 @@ impl EditorState {
     }
 
     pub fn save_local_review(&self, rec: LocalReviewOverride) {
-        let mut updated_map = self.local_reviews.get_untracked();
-        updated_map.insert(rec.id.clone(), rec.clone());
-        persist_local_reviews(&updated_map);
-        self.local_reviews.set(updated_map);
+        self.local_reviews.update(|map| {
+            map.insert(rec.id.clone(), rec.clone());
+        });
 
         self.gj_queue.update(|items| {
             for item in items.iter_mut() {
@@ -573,6 +579,7 @@ impl EditorState {
         pack: crate::api::StaticShowcasePack,
         overwrite_existing: bool,
     ) {
+        self.catalog_version.set(pack.generated_phase);
         if overwrite_existing {
             self.merge_dependencies(pack.dependencies);
         } else {
@@ -608,7 +615,13 @@ impl EditorState {
             return false;
         };
         let reviews = self.local_reviews.get_untracked();
-        let ov = reviews.get(&item.figure_name);
+        let saved = reviews.get(&item.figure_name);
+        let ov = saved.filter(|r| r.matches(item, &self.catalog_version.get_untracked()));
+        self.review_base.set(Some(item.kage.clone()));
+        self.review_note.set(ov.map(|r| r.note.clone()).unwrap_or_default());
+        if let Some(r) = ov {
+            self.merge_dependencies_if_missing(r.dependencies.clone().into_iter().collect());
+        }
 
         let effective_kage = ov.map(|r| r.kage.clone()).unwrap_or_else(|| item.kage.clone());
         let effective_status = ov
@@ -648,8 +661,9 @@ impl EditorState {
         self.ai_candidates.set(item.candidates.clone());
         self.selected_entry.set(Some(0));
         self.status_msg.set(format!(
-            "{} ({}) 読込 — 状態: {} · IoU {:.3}",
-            item.figure_name, item.provisional_codepoint_hex, effective_status, effective_iou
+            "{} ({}) 読込 — 状態: {} · IoU {:.3}{}",
+            item.figure_name, item.provisional_codepoint_hex, effective_status, effective_iou,
+            if saved.is_some() && ov.is_none() { " · 旧版のレビューは履歴に保持しています" } else { "" }
         ));
         true
     }
@@ -657,13 +671,14 @@ impl EditorState {
     pub fn filtered_static_queue(&self) -> Vec<MissingQueueItem> {
         let showcase = self.static_showcase.get();
         let reviews = self.local_reviews.get();
+        let version = self.catalog_version.get();
         let query = self.gj_filter.get().trim().to_ascii_lowercase();
         let status_filter = self.gj_status_filter.get();
 
         let mut list: Vec<MissingQueueItem> = showcase
             .values()
             .filter_map(|item| {
-                let ov = reviews.get(&item.figure_name);
+                let ov = reviews.get(&item.figure_name).filter(|r| r.matches(item, &version));
                 let effective_status = ov
                     .map(|r| r.reviewer_status.clone())
                     .unwrap_or_else(|| item.reviewer_status.clone());
@@ -687,9 +702,10 @@ impl EditorState {
                 }
 
                 let matches_status = match status_filter.as_str() {
-                    "needs_review" => effective_status == "needs_review" || item.quality.status == moji_kage_ai::TriageStatus::NeedsReview,
-                    "high_confidence" => effective_status == "high_confidence" || effective_status == "approved" || item.quality.status == moji_kage_ai::TriageStatus::HighConfidence,
+                    "needs_review" => effective_status == "needs_review",
+                    "high_confidence" => effective_status == "high_confidence" || effective_status == "approved",
                     "approved" => effective_status == "approved",
+                    "abstain" => effective_status == "abstain",
                     "has_comp" => item.quality.component_count > 0 || effective_kage.contains("99:"),
                     _ => true,
                 };
@@ -747,7 +763,13 @@ impl EditorState {
                 "script_hint": ov.script_hint,
                 "kage": ov.kage,
                 "reviewer_status": ov.reviewer_status,
-                "note": serde_json::Value::Null,
+                "note": ov.note,
+                "reviewed_at": ov.reviewed_at,
+                "event_id": ov.event_id,
+                "base_kage": ov.base_kage,
+                "catalog_version": ov.catalog_version,
+                "dependencies": ov.dependencies,
+                "style": ov.style,
                 "quality": quality,
                 "source_reference": fallback_item.and_then(|it| it.source_reference.clone()),
                 "strategy": fallback_item.and_then(|it| it.strategy.clone()),

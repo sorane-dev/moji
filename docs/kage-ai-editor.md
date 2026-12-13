@@ -35,7 +35,7 @@ flowchart LR
 | `crates/moji-glyph-io` | TTF/OTF 抽出（`ttf-parser`）、画像二値化・スケルトン・EDT、GlyphWiki データセット構築、未定義 GJ 監査 | `TargetGlyph`, `GlyphWikiDataset`, `GjAuditReport`, `audit_missing_gj` | Native / WASM (`native-io` 除く) |
 | `crates/moji-kage-ai` | 検索索引（`.mki`）、部品合成・骨格トレース・逆レンダリング座標最適化、Burn 学習・推論 | `GlyphIndex`, `HybridKageDeriver`, `GlyphEncoderNet`, `KageStrokeNet`, `optimize_kage`, `evaluate_kage` | Native / WASM (推論・最適化) |
 | `crates/moji-kage-ai-cli` | `moji-kage-ai` CLI（`audit-gj`, `index-glyphwiki`, `train`, `derive --resume --jobs`, `eval`, `bench`, `render`, `export-kage --ttf`, `export-showcase`, `serve`）と Axum API サーバー | `build_router`, `ServerState`, `SavedDraftRecord`, `collect_export_bundle`, `build_bundle_ttf`, `build_showcase_pack` | Native |
-| `crates/moji-kage-editor` | ブラウザ完結 Pure Rust Web KAGE エディター（`mincho-v4` 描画 + TTF/SVG 出力 + WASM スナップ + `/fit-gap/` `#import=` 連携 + 静的 `gj-showcase.json` レビュー & `localStorage`） | `App`, `EditorState`, `GlyphCanvas`, `StrokeInspector`, `LeftSidebar`, `AiPanel`, `decode_import_hash`, `build_single_glyph_ttf` | WASM (`wasm32-unknown-unknown`) |
+| `crates/moji-kage-editor` | ブラウザ完結 Pure Rust Web KAGE エディター（`mincho-v4` 描画 + TTF/SVG 出力 + WASM スナップ + `/fit-gap/` `#import=` 連携 + 静的 `gj-showcase.json` レビュー & IndexedDB） | `App`, `EditorState`, `GlyphCanvas`, `StrokeInspector`, `LeftSidebar`, `AiPanel`, `decode_import_hash`, `build_single_glyph_ttf` | WASM (`wasm32-unknown-unknown`) |
 
 ## 行政事務標準文字（GJ）の未KAGE定義監査
 
@@ -257,7 +257,23 @@ dump="$src/glyphwiki/dump.tar.gz"
 
 - **SVG 直接編集 + `文選明朝 (mincho-v4)`**: `moji-kage-engine`（既定 `mincho-v4` 文選明朝合成）・ゴシック・骨格の即時切替に対応しつつ、`200x200` 座標系での画・部品ドラッグ、制御点編集、グリッドスナップ、Undo / Redo、新規ストローク追加（直線/曲線/折れ/複曲線/縦払）、部品展開 (`Expand to Strokes`) がそのまま動作します。
 - **ブラウザ内 WASM 支援・直接フォント出力**: ローカル画像・TTF/OTF 読込、オーバーレイ・左右比較・差分ヒートマップ（`compute_diff_rgba`）、リアルタイム IoU / Chamfer 表示、`WASM スナップ`、オフライン複数候補導出（`derive_skeleton_candidates`）、`mincho-v4` + `linesweeper` 重なり除去 SVG 出力、単体 **`TTF 出力`**（`moji-kage-font` による Plane-16 / IVS 基底コードポイント・`U+E000` 入りの実 `.ttf` 生成）、および **`KAGE+依存出力`** を提供します。
-- **フィットギャップ監査ビューア（`/fit-gap/`）とのディープリンク連携 & 全 2,709 件静的レビュー**: フィットギャップ画面自体も [`crates/moji-kage-editor/public/gj-catalog.json`](../crates/moji-kage-editor/public/gj-catalog.json) を `--ai-catalog` としてオーバーレイ統合しており（[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) 既定有効）、既存の有効公式 3 字種（`jgj-001808` / `jgj-002662` / `jgj-006030`）を `acgjm 公式`（`6,714` 字）にそのまま保持しつつ未定義 2,706 字種を補完して `acgjm` 全 9,420 GJ 字種（`unmatched=0`）を網羅します。`AI補完 GJ`（`/fit-gap/?cohort=acgjm_ai`・2,706 字: `mincho-v4` Mean IoU `0.8630`, Median `0.8667`, p10 `0.8170`, p90 `0.9025`, Chamfer `0.40px`, `good_fit=2,700` / `style_parameter=6`）・`AI補完 要確認`（`/fit-gap/?cohort=acgjm_ai_review`・188 字: Mean IoU `0.8631`, Median `0.8701`, Chamfer `0.40px`）コホートから `mincho-v4` レンダリング結果と `acgjm.ttf` 差分を閲覧でき、詳細モーダルから `KAGE Studio で編集 ↗` を押すと KAGE 定義・`direct_refs` + `nested_refs`・検証済み戻り URL（`sanitize_return_url`）を `#import=<base64url>` で受け渡し、基準字形 PNG を `localStorage["moji_fitgap_handoff_v1"]` 経由で重ね合わせ編集できます（ローカルライブ API 利用時は `moji-kage serve --editor-dist site/public/kage-editor` で同一オリジン配信可）。また静的ホスティング時は自動で `gj-showcase.json`（初期 100 字種）を読み込みつつ、サイドバーの「全2,709件カタログ読込」ボタンまたは未掲載 `?gj=GJxxxxxx` 指定時に `gj-catalog.json`（全 2,709 字種）を自動遅延ロードしてマージし、ブラウザ `localStorage`（`moji_kage_reviews_v1`）保存・**`レビューJSONL出力`** が利用できます。
+- **フィットギャップ監査ビューアとの連携** — [要確認の字形一覧](https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai_review) から「KAGE Studio で編集」を開くと、参照画像と KAGE 定義、部品が引き継がれます。カタログには 2,709 字を収録し、監査ビューアでは既存の公式定義がある 3 字を優先します。
+
+### 人手レビューと coding agent への引き継ぎ
+
+1. [KAGE Studio](https://moji.sorane.dev/kage-editor/?gj=GJ008905) の「レビュー判定・書き出し」で理由を入力し、承認保存・要確認・保留のいずれかを押します。書き換えた定義と元の定義、参照部品、書体、判定、メモ、保存日時を履歴に追加します。
+2. 「Agent に渡す (.md)」で `kage-agent.md` を保存して coding agent に添付します。各字の最新判定を要確認・保留・承認済みの順で収録します。メモと定義は共有前に確認してください。外部への自動送信はありません。
+3. バックアップには「全履歴 JSONL」を使います。「レビューJSONL」は従来の学習用の最新判定です。端末上の履歴は同じブラウザ・プロファイル・オリジンの IndexedDB に保存されます。サイトデータの削除で失われるため、別端末へ渡す前やブラウザの初期化前に書き出してください。
+4. 旧 localStorage の `moji_kage_reviews_v1` は初回に移行します。元の版や定義が一致しない判定は履歴に保持し、新しい公開定義への自動適用を避けます。ローカルの `serve` 使用時には従来のサーバー下書きにも保存します。
+
+全履歴を手元の SQLite に取り込み、未解決の指摘だけを渡すこともできます。以下はリポジトリのルートで実行します。
+
+```bash
+python3 scripts/kage_reviews.py --db work/kage-reviews.sqlite \
+  --history ~/Downloads/kage-history.jsonl --agent work/kage-agent.md --pending-only
+```
+
+`kage_reviews` は全履歴、`kage_latest` は各字の最新判定です。同じイベントを再取り込みしても重複しません。`--history` を省けば既存 DB から再出力できます。`matches_current_catalog` が false の字は、現在の公開用定義との違いを先に確認してください。
 
 ## 実行手順
 
@@ -276,8 +292,8 @@ cargo build --release -p moji-kage-ai-cli
 ./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 55000
 ./target/release/moji-kage-ai derive --index ~/.cache/moji-work/glyphwiki.mki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --encoder-model ~/.cache/moji-work/encoder.bpk --stroke-model ~/.cache/moji-work/stroke.bpk --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --offset 0 --limit 0 --checkpoint-every 50 --resume --jobs 2 --out ~/.cache/moji-work/gj-drafts-all-2709.jsonl
 ./target/release/moji-kage-ai export-kage --drafts ~/.cache/moji-work/gj-drafts-all-2709.jsonl --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --min-status high_confidence --out-dir ~/.cache/moji-work/gj-export-all-2709 --ttf ~/.cache/moji-work/gj-export-all-2709/gj-kage-mincho-all.ttf
-./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out crates/moji-kage-editor/public/gj-showcase.json --phase "Phase 6B"
-./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-all-2709.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --no-ref-png --max-candidates 0 --out crates/moji-kage-editor/public/gj-catalog.json --phase "Phase 6B (All 2709)"
+./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-100.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --out ~/.cache/moji-work/gj-showcase.json --phase "Phase 6B"
+./target/release/moji-kage-ai export-showcase --drafts ~/.cache/moji-work/gj-drafts-all-2709.jsonl --missing-gj ~/.cache/moji-work/missing-gj.jsonl --acgjm ~/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --no-ref-png --max-candidates 0 --out ~/.cache/moji-work/gj-catalog.json --phase "Phase 6B (All 2709)"
 # ブラウザから出力した gj-local-reviews.jsonl 等を閉ループで再学習・索引へ還流する場合:
 ./target/release/moji-kage-ai train --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --model stroke --out ~/.cache/moji-work/stroke-v2.bpk --epochs 6 --batch-size 16 --max-samples 614 --device flex
 ./target/release/moji-kage-ai index-glyphwiki --dump ~/.cache/moji-originals/glyphwiki/dump.tar.gz --approved-drafts ~/.cache/moji-work/gj-local-reviews.jsonl --encoder-model ~/.cache/moji-work/encoder.bpk --out ~/.cache/moji-work/glyphwiki.mki --max-entries 55000
@@ -300,10 +316,10 @@ cargo build --release -p moji-kage-ai-cli
 [`.github/workflows/deploy-site.yml`](../.github/workflows/deploy-site.yml) により、`main` への反映時に `crates/moji-kage-editor` を `site/public/kage-editor/` へビルドしたうえで Cloudflare Worker `moji`（[`site/wrangler.jsonc`](../site/wrangler.jsonc)）およびキャッシュ・MIME ヘッダー設定（[`site/public/_headers`](../site/public/_headers)）とともに `https://moji.sorane.dev/` へデプロイします。
 
 - 公開パス:
-  - `https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai` — フィットギャップ監査ビューア（`mincho-v4` 評価 · IPAmj + acgjm 公式 + 未定義 AI補完 GJ 2,706 字種（既存公式 3 字保持で全 9,420 GJ 字種網羅）・`AI補完 要確認` 188 字種・`KAGE Studio で編集 ↗` 連携、[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) にて `--ai-catalog crates/moji-kage-editor/public/gj-catalog.json` を既定オーバーレイ）
+  - `https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai` — フィットギャップ監査ビューア（`mincho-v4` 評価 · IPAmj + acgjm 公式 + 未定義 AI補完 GJ 2,706 字種（既存公式 3 字保持で全 9,420 GJ 字種網羅）・`AI補完 要確認`・`KAGE Studio で編集 ↗` 連携、[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) にて `--ai-catalog crates/moji-kage-editor/public/gj-catalog.json` を既定オーバーレイ）
   - `https://moji.sorane.dev/kage-editor/` — Web 版 KAGE エディター（`mincho-v4` + 単体 `.ttf` 生成 + `/fit-gap/` `#import=` 連携 + 初期 100 字種 & 遅延ロード全 2,709 字種レビュー対応、`?gj=GJxxxxxx` 指定可）
-  - `https://moji.sorane.dev/kage-editor/report.html` — 全 2,710 件静的視覚精度レポート（[`crates/moji-kage-editor/public/report.html`](../crates/moji-kage-editor/public/report.html) · 各 GJ からエディター直結リンク対応）
+  - `https://moji.sorane.dev/kage-editor/report.html` — 現行カタログの集計と旧版 2,710 件の検証資料（[`crates/moji-kage-editor/public/report.html`](../crates/moji-kage-editor/public/report.html) · 各 GJ からエディター直結リンク対応）
   - `https://moji.sorane.dev/kage-editor/gj-showcase.json` — 初回読込・層別 100 字種レビューパック（[`crates/moji-kage-editor/public/gj-showcase.json`](../crates/moji-kage-editor/public/gj-showcase.json)）
   - `https://moji.sorane.dev/kage-editor/gj-catalog.json` — 遅延ロード用 全未定義 GJ 2,709 字種コンパクトカタログ（[`crates/moji-kage-editor/public/gj-catalog.json`](../crates/moji-kage-editor/public/gj-catalog.json) · 参照 PNG / 複数候補省略）
-- 公開サイト上ではサーバー API 無しでも `/fit-gap/` からの基準字形重ね合わせ編集、`gj-showcase.json` + 遅延ロード `gj-catalog.json` による全未定義 GJ 2,709 字種の検索・閲覧・編集、`文選明朝 (mincho-v4)` 表示、`WASM スナップ`、ブラウザ `localStorage` 保存と **`レビューJSONL出力`**、SVG / **`TTF 出力`** / **`KAGE+依存出力`** がブラウザ完結で動作します（Burn AI によるリアルタイム再導出・複数文字一括 TTF 承認エクスポートを使う場合はローカルで `moji-kage-ai serve` を起動してください）。
+- 公開サイト上ではサーバー API 無しでも `/fit-gap/` からの基準字形重ね合わせ編集、`gj-showcase.json` + 遅延ロード `gj-catalog.json` による全未定義 GJ 2,709 字種の検索・閲覧・編集、`文選明朝 (mincho-v4)` 表示、`WASM スナップ`、ブラウザ IndexedDB 保存と **`レビューJSONL出力`**、SVG / **`TTF 出力`** / **`KAGE+依存出力`** がブラウザ完結で動作します（Burn AI によるリアルタイム再導出・複数文字一括 TTF 承認エクスポートを使う場合はローカルで `moji-kage-ai serve` を起動してください）。
 - PR や push の検証は [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) が全クレートの `cargo test` と WASM ビルドを自動チェックします。

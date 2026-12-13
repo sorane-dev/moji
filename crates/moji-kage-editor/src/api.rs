@@ -27,6 +27,7 @@ pub struct GjDetailResponse {
 #[derive(Debug, Deserialize)]
 #[allow(dead_code)]
 pub struct SavedDraftDto {
+    pub note: Option<String>,
     pub kage: String,
     pub reviewer_status: String,
     pub quality: QualityReport,
@@ -154,6 +155,7 @@ pub async fn post_save_draft(
     id: &str,
     kage: &str,
     reviewer_status: &str,
+    note: &str,
     quality: Option<&QualityReport>,
     figure_name: Option<&str>,
     cp_hex: Option<&str>,
@@ -163,6 +165,7 @@ pub async fn post_save_draft(
     let body = serde_json::json!({
         "kage": kage,
         "reviewer_status": reviewer_status,
+        "note": note,
         "quality": quality,
         "figure_name": figure_name,
         "provisional_codepoint_hex": cp_hex,
