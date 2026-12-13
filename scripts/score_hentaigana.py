@@ -123,10 +123,17 @@ def evaluate(row, font, previews):
     cp = int(row["cp"].removeprefix("U+"), 16)
     ipa, current, proposal = row["drawings"]
     candidates = {"current": current, "proposal": proposal}
+    if "fit" in row:
+        candidates["seed"] = row["fit"]["seed_url"]
+        candidates["control"] = row["fit"]["control_url"]
     if previews:
         preview = json.loads((previews / f"{cp:X}.json").read_text())
         if not np.array_equal(alpha(preview["reference"]), alpha(ipa)):
             raise ValueError("mismatched preview for " + row["id"])
+        if "fit" in row:
+            if preview["base_kage"] != row["proposed"]:
+                raise ValueError("wrong width profile for " + row["id"])
+            candidates["width"] = preview["width_only"]
         candidates["variable"] = preview["variable"]
     noto = render(font, cp, 400)
     refs = {"ipa": Shape(alpha(ipa)), "noto": Shape(noto)}
@@ -139,7 +146,7 @@ def evaluate(row, font, previews):
     for name, url in candidates.items():
         shape = Shape(alpha(url))
         if name == "proposal" and (shape.raw[[0, -1], :].any() or shape.raw[:, [0, -1]].any()):
-            result["flags"] = [*result["flags"], "描画枠に接触"]
+            result["flags"] = list(dict.fromkeys([*result["flags"], "描画枠に接触"]))
         for key, ref in refs.items():
             metrics = compare(shape, ref)
             for metric, value in metrics.items():
@@ -154,6 +161,15 @@ def evaluate(row, font, previews):
             result["proposal_" + key + "_score"] - result["current_" + key + "_score"]
         )
     result["delta"] = result["proposal"] - result["current"]
+    if "fit" in row:
+        for name in ("seed", "control", "proposal"):
+            f = row["fit"]["shared" if name == "proposal" else name]
+            if abs(result[name] - f["score"]) > 1e-7:
+                raise ValueError("search score mismatch for " + row["id"])
+        result["fit_gain"] = result["proposal"] - result["seed"]
+        result["fit_noto"] = result["proposal_noto_score"] - result["seed_noto_score"]
+        result["fit_ipa"] = result["proposal_ipa_score"] - result["seed_ipa_score"]
+        result["kage"] = row["proposed"]
     result["images"] = {"ipa": ipa, "noto": data_url(noto), **candidates}
     return result
 

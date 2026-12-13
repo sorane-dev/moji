@@ -98,6 +98,9 @@ enum TrainModelArg {
 enum Commands {
     /// Experimental cursive fitting using expanded KAGE and IPAmj outlines.
     FitCursive {
+        /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
+        #[arg(long)]
+        lock_standard: bool,
         /// Refit displaced pen runs and subdivide long curves.
         #[arg(long)]
         refine: bool,
@@ -391,11 +394,12 @@ async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
         Commands::FitCursive {
+            lock_standard,
             refine,
             input,
             ipamj,
             out_dir,
-        } => cursive::run(&input, &ipamj, &out_dir, refine)?,
+        } => cursive::run(&input, &ipamj, &out_dir, refine, lock_standard)?,
         Commands::AuditGj {
             originals,
             gj_codes,

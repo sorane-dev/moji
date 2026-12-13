@@ -184,6 +184,10 @@ fn param(p: &mut BrushPath, i: usize) -> (&mut f32, bool) {
     }
 }
 pub(super) fn fit(paths: &mut [BrushPath], reference: &[u8]) {
+    fit_parameters(paths, reference, false);
+}
+
+pub(super) fn fit_parameters(paths: &mut [BrushPath], reference: &[u8], widths_only: bool) {
     let joins: Vec<_> = paths.iter().map(smooth_indices).collect();
     for step in [3., 2., 1.2, 0.7, 0.4, 0.2] {
         for (i, indices) in joins.iter().enumerate() {
@@ -200,6 +204,9 @@ pub(super) fn fit(paths: &mut [BrushPath], reference: &[u8]) {
             let mut cost = loss(path);
             for n in 0..3 + 8 * path.curves.len() {
                 let (x, width) = param(path, n);
+                if widths_only && !width {
+                    continue;
+                }
                 let orig = *x;
                 let mut best = orig;
                 for sign in [1., -1.] {
@@ -365,12 +372,12 @@ fn relocate(paths: &mut [BrushPath], t: &TargetGlyph, reference: &[u8]) {
 
 // Exact de Casteljau subdivision supplies two additional independent handles
 // at a long span's midpoint, retaining its original tangent and radius.
-fn subdivide(path: &mut BrushPath) {
+fn subdivide(path: &mut BrushPath, min_length: f32) {
     let mut start = path.start;
     let mut r = path.radius;
     let mut curves = Vec::new();
     for &c in &path.curves {
-        if start.dist(c.c1) + c.c1.dist(c.c2) + c.c2.dist(c.end) > 42. {
+        if min_length == 0. || start.dist(c.c1) + c.c1.dist(c.c2) + c.c2.dist(c.end) > min_length {
             let a = start.lerp(c.c1, 0.5);
             let b = c.c1.lerp(c.c2, 0.5);
             let d = c.c2.lerp(c.end, 0.5);
@@ -397,13 +404,36 @@ fn subdivide(path: &mut BrushPath) {
     path.curves = curves;
 }
 
+// Uniform splits keep the mapping from each KAGE stroke to its radii reversible.
+// Never quantize the new control points or move the centerline during this pass.
+pub(super) fn refine_widths(paths: &mut Vec<BrushPath>, t: &TargetGlyph, reference: &[u8]) -> u8 {
+    let mut best = draw(paths, 128);
+    let mut trial = paths.clone();
+    let mut depth = 0;
+    for split in 1..=2 {
+        for path in &mut trial {
+            subdivide(path, 0.);
+        }
+        fit_parameters(&mut trial, reference, true);
+        let ink = draw(&trial, 128);
+        if score(&ink, reference) > score(&best, reference) + 0.0001
+            && prefer(t, reference, &ink, &best)
+        {
+            paths.clone_from(&trial);
+            best = ink;
+            depth = split;
+        }
+    }
+    depth
+}
+
 pub(super) fn refine(paths: &mut Vec<BrushPath>, t: &TargetGlyph, reference: &[u8]) {
     let mut current = draw(paths, 128);
     for split in [false, true] {
         let mut trial = paths.clone();
         if split {
             for p in &mut trial {
-                subdivide(p)
+                subdivide(p, 42.)
             }
         } else {
             relocate(&mut trial, t, reference)
@@ -466,7 +496,7 @@ mod tests {
             radius: 1.,
             curves: vec![c],
         };
-        subdivide(&mut p);
+        subdivide(&mut p, 42.);
         assert_eq!(p.curves.len(), 2);
         for j in 0..=20 {
             let t = j as f32 / 20.;

@@ -10,7 +10,7 @@ small,label,summary{font-size:13px;color:#475e62}summary{cursor:pointer}nav,.bar
 nav{margin:17px 0 10px}input,select,button{background:white;padding:8px;border:1px solid #abbcb8;color:#153638;border-radius:6px;font:inherit;max-width:100%}
 button{cursor:pointer}button:disabled{opacity:.4}#count{margin-right:auto}article{background:white;padding:16px;border-radius:10px;margin:14px 0;border:1px solid #d7dfda}
 h2{margin:0;font-size:17px}.badge,.hold{padding:2px 9px;background:#def3ea;color:#005b4e;border-radius:4px;font-size:13px}
-.hold{background:#fbe9da;color:#893817}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));margin:10px 0}
+.hold{background:#fbe9da;color:#893817}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));margin:10px 0}
 figure{margin:0;text-align:center;font-size:13px}figure img{display:block;background:white;margin:6px auto;width:100%;max-width:256px;cursor:zoom-in}
 figure:nth-child(4){background:#eef6f3;font-weight:bold}figure:nth-child(5){color:#736379}
 .up{color:#007560}.down{color:#ae3d1e}b{font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
@@ -20,15 +20,15 @@ th,td{padding:4px 6px;border-bottom:1px solid #e4e9e6}th:first-child,td:first-ch
 <header><h1>変体仮名の筆画を比べる</h1><small>moji　内部検査用　｜　286字　｜　未承認・未投稿</small></header>
 <p>現行のGlyphWiki定義と標準KAGE案を、IPAmj明朝とNoto Serif Hentaiganaで比較。画像を押すと拡大します。</p>
 <details><summary>採点方法と検査候補の条件</summary>
-<p>各書体で原寸IoUを20%、位置と大きさをそろえたIoUを40%、同じ補正後の輪郭の近さを40%として採点。総合点は2書体の平均です。旧順位はIPAmjの原寸IoU順。書体間の一致は見本どうしの比較です。</p>
+<p>各書体で原寸IoUを20%、位置と大きさをそろえたIoUを40%、同じ補正後の輪郭の近さを40%として採点。総合点は2書体の平均です。単独順位は標準案のIPAmjの原寸IoU順。書体間の一致は見本どうしの比較です。</p>
 <p>検査候補は総合上位100字から両書体で改善し、Notoの太さ300と500でも改善、400で原寸・補正IoUに低下がなく、機械警告なし、単純参照3件以内、版固定参照なしに限定。追加の可変幅版は順位に含めません。字母、連綿、継ぎ目と参照先は人が確認します。</p></details>
 <nav>
 <select id="mode" aria-label="絞り込み">
 <option value="shortlist">検査候補</option><option value="top">総合上位100字</option><option value="both">両書体で改善</option>
-<option value="loss">Notoで低下</option><option value="old">旧上位100字</option><option value="past">前回の相談・保留例</option>
+<option value="loss">Notoで低下</option><option value="old">単独上位100字</option><option value="past">前回の相談・保留例</option>
 <option value="flags">機械警告あり</option><option value="all">全字</option>
 </select>
-<select id="order" aria-label="並び順"><option value="rank">総合順位順</option><option value="old_rank">旧順位順</option><option value="delta_noto">Notoの改善幅順</option><option value="agreement">書体間の一致が低い順</option></select>
+<select id="order" aria-label="並び順"><option value="rank">総合順位順</option><option value="old_rank">単独順位順</option><option value="delta_noto">Notoの改善幅順</option><option value="agreement">書体間の一致が低い順</option></select>
 <input type="search" id="q" placeholder="全字からMJ番号・符号位置で検索" aria-label="検索" size="30">
 </nav>
 <div class="bar"><b id="count" aria-live="polite"></b><button id="prev">前へ</button><button id="next">次へ</button></div>
@@ -39,18 +39,25 @@ const rows=__DATA__;
 const $=id=>document.getElementById(id), box=document.querySelector('dialog'), main=document.querySelector('main');
 const fmt=x=>x.toFixed(4), diff=x=>'<b class="'+(x>=0?'up':'down')+'">'+(x>0?'+':'')+fmt(x)+'</b>';
 const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const names={ipa:'IPAmj 明朝',noto:'Noto Serif Hentaigana',current:'現行',proposal:'標準KAGE案',variable:'可変幅版（別実験）'};
+const names={ipa:'IPAmj 明朝',noto:'Noto Serif Hentaigana',current:'現行',proposal:'標準KAGE案',seed:'前回の標準案',control:'IPAmjのみ再探索',width:'骨格固定・線幅調整',variable:'可変幅・曲線再調整'};
 const filters={shortlist:r=>r.shortlist,top:r=>r.rank<=100,both:r=>r.both,loss:r=>r.delta_noto<0,
  old:r=>r.old_rank<=100,past:r=>['jmj-090228','jmj-090297'].includes(r.id),flags:r=>r.flags.length,all:()=>true};
+if ('fit_gain' in rows[0]){
+ $('mode').add(new Option('標準案を更新','changed'));
+ $('order').add(new Option('前回からの改善幅順','fit_gain'));
+ filters.changed=r=>r.fit_gain>0;
+ document.querySelector('header+p').textContent='2書体で選んだ標準KAGE案と前回の案、IPAmjだけで再探索した案を比較。線幅・曲線調整はmoji専用の実験です。画像を押すと拡大します。';
+}
 let page=0;
 function card(r){
  const id=escapeText(r.id.replace('jmj-','MJ')),keys=Object.keys(r.images);
  const gallery=keys.map(k=>`<figure>${names[k]}<img tabindex="0" role="button" alt="${id} ${names[k]}" src="${escapeText(r.images[k])}">${k in r?fmt(r[k]):''}</figure>`).join('');
  const metrics=keys.slice(2).flatMap(k=>['ipa','noto'].map(f=>`<tr><td>${names[k]} × ${f==='ipa'?'IPAmj':'Noto'}</td>${['raw','aligned','boundary','score'].map(m=>'<td>'+fmt(r[k+'_'+f+'_'+m])+'</td>').join('')}</tr>`)).join('');
- return `<article><div class="bar"><h2>${id}　${escapeText(r.cp)}</h2><b>総合 ${r.rank}位</b><small>旧 ${r.old_rank}位</small>
+ return `<article><div class="bar"><h2>${id}　${escapeText(r.cp)}</h2><b>総合 ${r.rank}位</b><small>単独 ${r.old_rank}位</small>
  <span class="${r.both?'badge':'hold'}">${r.both?'両書体で改善':'書体別に要確認'}</span>${r.shortlist?'<span class="badge">検査候補</span>':''}
  ${r.flags.length?'<span class="hold">'+escapeText(r.flags.join('・'))+'</span>':''}</div>
  <div class="gallery">${gallery}</div><div class="bar"><b>現行との差</b><span>総合 ${diff(r.delta)}</span><span>IPAmj ${diff(r.delta_ipa)}</span><span>Noto ${diff(r.delta_noto)}</span><span>書体間の一致 ${fmt(r.agreement)}</span></div>
+ ${'fit_gain' in r?`<div class="bar"><b>前回案との差</b><span>総合 ${diff(r.fit_gain)}</span><span>IPAmj ${diff(r.fit_ipa)}</span><span>Noto ${diff(r.fit_noto)}</span></div><details><summary>標準KAGE定義を見る</summary><code style="overflow-wrap:anywhere">${escapeText(r.kage)}</code></details>`:''}
  <small>${escapeText(r.target)}@${Number(r.version)}　参照元 ${r.downstream}件（単純参照以外 ${r.dependent}件）　版固定 ${r.pinned}件</small>
  <details><summary>書体別の内訳と太さの影響</summary><div class="scroll"><table><tr><th>比較対象</th><th>原寸IoU</th><th>補正IoU</th><th>輪郭</th><th>書体別得点</th></tr>${metrics}</table></div>
  <p>Notoの太さ別の改善幅　300 ${diff(r.delta_w300)}　400 ${diff(r.delta_noto)}　500 ${diff(r.delta_w500)}</p></details></article>`;
@@ -58,7 +65,7 @@ function card(r){
 function render(){
  const q=$('q').value.trim().toLowerCase(),k=$('order').value;
  const results=rows.filter(r=>q?[r.id.replace('jmj-','mj'),r.cp,r.target,r.id].some(s=>s.toLowerCase().includes(q)):filters[$('mode').value](r))
- .sort((a,b)=>(a[k]-b[k])*(k==='delta_noto'?-1:1));
+ .sort((a,b)=>(a[k]-b[k])*(['delta_noto','fit_gain'].includes(k)?-1:1));
  const start=page*10;
  $('count').textContent=results.length?`${start+1}〜${Math.min(start+10,results.length)} / ${results.length}字`:'該当なし';
  $('prev').disabled=!page;$('next').disabled=start+10>=results.length;

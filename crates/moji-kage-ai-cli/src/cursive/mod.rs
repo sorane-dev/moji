@@ -90,7 +90,13 @@ fn quantize(paths: &mut [BrushPath]) {
         }
     }
 }
-fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Value, String> {
+fn evaluate(
+    font: &RefFont,
+    row: &Input,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+) -> Result<Value, String> {
     let id = &row.kage;
     let cp = crate::parse_codepoint(&row.cp)?;
     let ch = char::from_u32(cp).ok_or("invalid char")?;
@@ -122,12 +128,20 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Val
         optimize_ornaments: false,
         ..Default::default()
     };
-    let opt = optimize_kage(&t, &flat, &store, &cfg).0;
+    let opt = if lock_standard {
+        flat.clone()
+    } else {
+        optimize_kage(&t, &flat, &store, &cfg).0
+    };
     if opt.entries.len() != flat.entries.len() {
         return Err("stroke alignment lost".into());
     }
     let selected = join::selected(&flat);
-    let smooth = join::run(&selected, &opt, &refs[0]);
+    let smooth = if lock_standard {
+        opt.clone()
+    } else {
+        join::run(&selected, &opt, &refs[0])
+    };
     let parse = |g: &KageGlyph| parse_kage_doc(&g.to_kage_string()).map_err(|e| format!("{e:?}"));
     let opt = parse(&opt)?;
     let smooth = parse(&smooth)?;
@@ -145,6 +159,13 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Val
         && prefer(&t, &refs[0], &smooth_m[0], &opt_m[0]);
     let fallback = if use_smooth { &smooth } else { &opt };
     let mut separate = pen::infer(&t, fallback, &refs[0], false);
+    let width_only = lock_standard.then(|| {
+        let mut paths = separate.clone();
+        pen::fit_parameters(&mut paths, &refs[0], true);
+        let simple = pen::draw(&paths, 256);
+        let depth = pen::refine_widths(&mut paths, &t, &refs[0]);
+        (depth, paths, simple)
+    });
     let mut merged = pen::infer(&t, fallback, &refs[0], true);
     let merges = separate.len() - merged.len();
     paint(&separate, 128, &mut vec![0; 128 * 128])?;
@@ -204,9 +225,15 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Val
     if refine {
         record("initial", &initial);
     }
+    if let Some((_, paths, _)) = &width_only {
+        record("width_only", &masks(paths));
+    }
     record("variable", &variable);
+    if lock_standard {
+        images["base_kage"] = json!(fallback.to_kage_string());
+    }
     fs::write(out.join(format!("{cp:X}.json")), images.to_string()).map_err(|e| e.to_string())?;
-    Ok(json!({
+    let mut result = json!({
         "id": id, "cp": format!("U+{cp:X}"), "gid": gid.to_u32(), "metrics": metrics,
         "holes": count_enclosed_counters(&refs[0], 128).0,
         "angles_before": before, "angles_after": after, "use_smooth": use_smooth,
@@ -216,10 +243,22 @@ fn evaluate(font: &RefFont, row: &Input, out: &Path, refine: bool) -> Result<Val
         "fallback": fallback.to_kage_string(), "centerline": projection,
         "initial_brush":refine.then(|| json!({"version":1,"paths":initial_brush})),
         "brush": {"version": 1, "paths": paths}
-    }))
+    });
+    if let Some((depth, paths, simple)) = width_only {
+        result["unsplit_width_iou256"] = json!(compute_ious(&simple, &refs[1]).0);
+        result["width_splits"] = json!(depth);
+        result["width_only_brush"] = json!({"version":1, "paths":paths});
+    }
+    Ok(result)
 }
 
-pub(super) fn run(input: &Path, ipamj: &Path, out: &Path, refine: bool) -> Result<(), String> {
+pub(super) fn run(
+    input: &Path,
+    ipamj: &Path,
+    out: &Path,
+    refine: bool,
+    lock_standard: bool,
+) -> Result<(), String> {
     let font = RefFont::load(ipamj, "IPAmj").map_err(|e| e.to_string())?;
     let rows: Vec<Input> = serde_json::from_slice(&fs::read(input).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -236,7 +275,10 @@ pub(super) fn run(input: &Path, ipamj: &Path, out: &Path, refine: bool) -> Resul
     fs::create_dir_all(&previews).map_err(|e| e.to_string())?;
     let all = rows
         .par_iter()
-        .map(|row| evaluate(&font, row, &previews, refine).map_err(|e| format!("{}: {e}", row.cp)))
+        .map(|row| {
+            evaluate(&font, row, &previews, refine, lock_standard)
+                .map_err(|e| format!("{}: {e}", row.cp))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     fs::write(
         out.join("results.json"),
@@ -292,6 +334,20 @@ mod tests {
         assert_eq!(pen::prune(&mut paths, &ink, &target(&ink)), 1);
         assert_eq!(paths.len(), 1);
         assert_eq!(pen::draw(&paths, 128), ink);
+    }
+
+    #[test]
+    fn width_only_preserves_all_control_points() {
+        let g = parse_kage_doc(CONTINUATION).unwrap();
+        let ink = vec![255; 128 * 128];
+        let mut paths = pen::infer(&target(&ink), &g, &ink, false);
+        let before = centerline_kage(&paths);
+        pen::fit_parameters(&mut paths, &ink, true);
+        assert_eq!(
+            centerline_kage(&paths).to_kage_string(),
+            before.to_kage_string()
+        );
+        assert_eq!(paths.len(), 2);
     }
 
     #[test]
