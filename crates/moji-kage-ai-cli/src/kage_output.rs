@@ -159,6 +159,7 @@ pub fn build_bundle_ttf<S: GlyphStore + Sync + ?Sized>(
                     codepoints,
                     advance_width: None,
                     advance_height: None,
+                    has_overlaps: None,
                 });
             }
         }

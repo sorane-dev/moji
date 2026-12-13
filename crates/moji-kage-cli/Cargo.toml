@@ -15,7 +15,7 @@ clap.workspace = true
 kurbo.workspace = true
 moji-kage-engine.workspace = true
 moji-kage-eval.workspace = true
-moji-kage-font.workspace = true
+moji-kage-font = { workspace = true, features = ["parallel", "verify-raster"] }
 moji-kage-format.workspace = true
 png.workspace = true
 rayon.workspace = true

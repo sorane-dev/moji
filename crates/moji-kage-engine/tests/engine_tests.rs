@@ -727,3 +727,104 @@ fn gothic_katakana_horiz_bars_and_cubic_decoupling() {
         "cubic_width_ratio must not affect QuadCurve 2:32:7"
     );
 }
+
+#[cfg(feature = "boolean-ops")]
+#[test]
+fn remove_overlaps_checked_handles_cross_and_invalid_paths() {
+    use kurbo::{BezPath, Shape};
+    use moji_kage_engine::{inspect_outline, remove_overlaps_checked};
+
+    let mut store = sample_store();
+    store.insert("cross", "1:0:0:20:100:180:100$1:0:0:100:20:100:180");
+    let opts = RenderOptions::default();
+    let raw = render_glyph(&store, "cross", &opts).unwrap();
+    let (cleaned, ok) = remove_overlaps_checked(&raw);
+    assert!(ok, "expected valid cross overlap removal to succeed");
+    let clean_stats = inspect_outline(&cleaned);
+    assert_eq!(clean_stats.non_finite_coords, 0);
+    assert!(
+        cleaned.area() < raw.area() - 10.0,
+        "expected overlap removal to reduce sum area: raw={} cleaned={}",
+        raw.area(),
+        cleaned.area()
+    );
+    assert!(cleaned.area() > raw.area() * 0.75);
+    assert!((cleaned.bounding_box().width() - raw.bounding_box().width()).abs() < 1.0);
+    assert!((cleaned.bounding_box().height() - raw.bounding_box().height()).abs() < 1.0);
+
+    let box_raw = render_glyph(&store, "u53e3-j", &opts).unwrap();
+    let (box_clean, box_ok) = remove_overlaps_checked(&box_raw);
+    assert!(box_ok, "expected u53e3-j overlap removal to succeed");
+    let box_stats = inspect_outline(&box_clean);
+    assert_eq!(box_stats.outer_contours, 1);
+    assert_eq!(box_stats.hole_contours, 1);
+
+    let mut bad = BezPath::new();
+    bad.move_to((f64::NAN, 0.0));
+    bad.line_to((10.0, 10.0));
+    bad.close_path();
+    let (fallback, ok_bad) = remove_overlaps_checked(&bad);
+    assert!(!ok_bad, "expected non-finite path to fall back safely");
+    assert_eq!(fallback.elements().len(), bad.elements().len());
+}
+
+#[cfg(feature = "boolean-ops")]
+#[test]
+fn remove_overlaps_checked_handles_gothic_u2171_without_hanging() {
+    use kurbo::Shape;
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, inspect_outline, remove_overlaps_checked,
+        render_gothic_glyph,
+    };
+    use moji_kage_format::MemoryGlyphStore;
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert(
+        "u002e",
+        "6:32:0:50:155:44:155:44:164:50:164$6:32:0:50:155:56:155:56:164:50:164$1:32:32:50:154:50:165",
+    );
+    store.insert(
+        "u0131",
+        "1:32:32:50:85:50:168$1:2:2:30:87:56:82$1:2:2:30:168:70:168",
+    );
+    store.insert("u02d9", "99:0:0:0:-107:200:93:u002e");
+    store.insert("u0069", "99:0:0:0:0:200:200:u0131$99:0:0:0:0:200:200:u02d9");
+    store.insert(
+        "u2171",
+        "99:0:0:15:0:235:200:u0069@12$99:0:0:75:0:295:200:u0069@12",
+    );
+
+    let preset_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v3.json"))
+            .expect("valid gothic-v3.json");
+    let params: GothicParams =
+        serde_json::from_value(preset_json["params"].clone()).expect("valid gothic-v3 params");
+    let opts = GothicRenderOptions {
+        params,
+        ..GothicRenderOptions::default()
+    };
+
+    let raw = render_gothic_glyph(&store, "u2171", &opts).unwrap();
+    let (cleaned, ok) = remove_overlaps_checked(&raw);
+    assert!(
+        ok,
+        "expected Gothic u2171 overlap removal to succeed without hanging"
+    );
+    assert!(!cleaned.elements().is_empty());
+    let stats = inspect_outline(&cleaned);
+    assert_eq!(stats.non_finite_coords, 0);
+    assert!(stats.outer_contours >= 2);
+    assert!((cleaned.bounding_box().width() - raw.bounding_box().width()).abs() < 1.0);
+    assert!((cleaned.bounding_box().height() - raw.bounding_box().height()).abs() < 1.0);
+
+    #[cfg(feature = "raster")]
+    {
+        let raw_mask = moji_kage_engine::rasterize_path_f32(&raw, 128);
+        let clean_mask = moji_kage_engine::rasterize_path_f32(&cleaned, 128);
+        let iou = moji_kage_engine::iou_masks(&raw_mask, &clean_mask, 0.5);
+        assert!(
+            iou >= 0.95,
+            "expected high raster IoU for cleaned u2171, got {iou:.4}"
+        );
+    }
+}

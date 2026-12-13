@@ -20,7 +20,7 @@ pub use analyze::{
     AnalyzedStroke, DensityConfig, analyze_strokes, analyze_strokes_with_density,
     analyze_strokes_with_global_thin,
 };
-pub use boolean::{OutlineStats, inspect_outline, remove_overlaps};
+pub use boolean::{OutlineStats, inspect_outline, remove_overlaps, remove_overlaps_checked};
 pub use gothic::{
     GothicRenderOptions, render_gothic_glyph, render_gothic_kage, render_gothic_strokes,
     render_gothic_strokes_for_source_entry, render_gothic_strokes_per_stroke,

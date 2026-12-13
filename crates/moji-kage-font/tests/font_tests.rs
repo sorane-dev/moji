@@ -92,6 +92,7 @@ fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
             codepoints: vec!['\u{4E00}'],
             advance_width: None,
             advance_height: None,
+            has_overlaps: None,
         },
         GlyphEntry {
             name: "mj000002".into(),
@@ -99,6 +100,7 @@ fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
             codepoints: vec!['\u{8FBA}'],
             advance_width: None,
             advance_height: None,
+            has_overlaps: None,
         },
         GlyphEntry {
             name: "mj000003".into(),
@@ -106,6 +108,7 @@ fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
             codepoints: vec![],
             advance_width: None,
             advance_height: None,
+            has_overlaps: None,
         },
         GlyphEntry {
             name: "gj000001".into(),
@@ -113,6 +116,7 @@ fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
             codepoints: vec!['\u{100000}'],
             advance_width: None,
             advance_height: None,
+            has_overlaps: None,
         },
     ];
     let ivs = vec![
@@ -199,4 +203,205 @@ fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
     }
     let iou = inter as f64 / union as f64;
     assert!(iou > 0.97, "TTF roundtrip IoU too low: {iou:.4}");
+}
+
+#[test]
+fn compute_unicode_ranges_sets_expected_bits() {
+    let (r0, r1, r2, r3) =
+        moji_kage_font::compute_unicode_ranges(['A', 'あ', 'ア', '漢', '\u{100000}', '\u{FF71}']);
+    assert_ne!(r0 & (1 << 0), 0, "Basic Latin bit 0 missing");
+    assert_ne!(r1 & (1 << (49 - 32)), 0, "Hiragana bit 49 missing");
+    assert_ne!(r1 & (1 << (50 - 32)), 0, "Katakana bit 50 missing");
+    assert_ne!(r1 & (1 << (57 - 32)), 0, "Non-Plane 0 bit 57 missing");
+    assert_ne!(r1 & (1 << (59 - 32)), 0, "CJK Unified bit 59 missing");
+    assert_ne!(r2 & (1 << (68 - 64)), 0, "Half/Fullwidth bit 68 missing");
+    assert_ne!(r2 & (1 << (90 - 64)), 0, "Supp PUA bit 90 missing");
+    assert_eq!(r3, 0);
+}
+
+#[test]
+fn emits_japanese_name_halfwidth_hmtx_and_per_glyph_overlaps() {
+    let mut store = MemoryGlyphStore::new();
+    store.insert(
+        "u0041",
+        "1:0:0:25:30:25:170$1:0:0:25:30:75:30$1:0:0:75:30:75:170$1:0:0:25:100:75:100",
+    );
+    store.insert("u4e00-j", "1:0:0:14:101:186:101");
+
+    let opts = RenderOptions::default();
+    let p_a = render_glyph(&store, "u0041", &opts).unwrap();
+    let p_one = render_glyph(&store, "u4e00-j", &opts).unwrap();
+
+    let entries = vec![
+        GlyphEntry {
+            name: "u0041".into(),
+            path: p_a,
+            codepoints: vec!['A'],
+            advance_width: Some(1024),
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u4e00-j".into(),
+            path: p_one,
+            codepoints: vec!['一'],
+            advance_width: Some(2048),
+            advance_height: None,
+            has_overlaps: Some(true),
+        },
+    ];
+
+    let build_opts = FontBuildOptions {
+        family_name: "Bunsen Mincho Test".into(),
+        family_name_ja: Some("文選明朝テスト".into()),
+        has_overlaps: true,
+        panose: [2, 2, 5, 0, 0, 0, 0, 0, 0, 0],
+        ..Default::default()
+    };
+    let bytes = build_ttf(&entries, &[], &build_opts).unwrap();
+    let font = FontRef::new(&bytes).unwrap();
+
+    // Check Japanese (0x0411) and English (0x0409) family name records
+    let name_tbl = font.name().unwrap();
+    let str_data = name_tbl.string_data();
+    let mut has_en = false;
+    let mut has_ja = false;
+    for rec in name_tbl.name_record() {
+        if rec.name_id() == read_fonts::types::NameId::FAMILY_NAME {
+            let s: String = rec.string(str_data).unwrap().chars().collect();
+            if rec.language_id() == 0x0409 && s == "Bunsen Mincho Test" {
+                has_en = true;
+            }
+            if rec.language_id() == 0x0411 && s == "文選明朝テスト" {
+                has_ja = true;
+            }
+        }
+    }
+    assert!(has_en && has_ja, "missing expected EN/JA family names");
+
+    // Check hmtx halfwidth (1024) and fullwidth (2048)
+    let hmtx = font.hmtx().unwrap();
+    assert_eq!(hmtx.advance(skrifa::GlyphId::new(1)), Some(1024));
+    assert_eq!(hmtx.advance(skrifa::GlyphId::new(2)), Some(2048));
+
+    // Check per-glyph overlap bit on GID 1 (false) and GID 2 (true)
+    let glyf = font.glyf().unwrap();
+    let loca = font.loca(None).unwrap();
+    let g1 = loca.get_glyf(skrifa::GlyphId::new(1), &glyf).unwrap();
+    let g2 = loca.get_glyf(skrifa::GlyphId::new(2), &glyf).unwrap();
+    match g1 {
+        Some(read_fonts::tables::glyf::Glyph::Simple(sg)) => {
+            assert!(!sg.has_overlapping_contours())
+        }
+        _ => panic!("unexpected non-simple g1"),
+    }
+    match g2 {
+        Some(read_fonts::tables::glyf::Glyph::Simple(sg)) => {
+            assert!(sg.has_overlapping_contours())
+        }
+        _ => panic!("unexpected non-simple g2"),
+    }
+
+    // Check TooManyGlyphs guard at 65535 user entries (+1 .notdef = 65536 > u16::MAX)
+    let empty_entries: Vec<GlyphEntry> = (0..65535)
+        .map(|i| GlyphEntry {
+            name: format!("g{i}"),
+            path: BezPath::new(),
+            codepoints: vec![],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: None,
+        })
+        .collect();
+    assert!(matches!(
+        build_ttf(&empty_entries, &[], &build_opts),
+        Err(moji_kage_font::FontBuildError::TooManyGlyphs { count: 65536 })
+    ));
+}
+
+#[cfg(all(feature = "verify", feature = "verify-raster"))]
+#[test]
+fn verify_ttf_and_raster_parity_succeed_on_mincho_and_gothic() {
+    let mut store = MemoryGlyphStore::new();
+    store.insert("u4e00-j", "1:0:0:14:101:186:101");
+    store.insert("u8fba-j", "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167");
+    store.insert(
+        "u8fba-var",
+        "1:0:2:38:38:150:38$4:22:5:150:38:20:170:178:170",
+    );
+
+    let opts = RenderOptions::default();
+    let p_one = render_glyph(&store, "u4e00-j", &opts).unwrap();
+    let p_hen = render_glyph(&store, "u8fba-j", &opts).unwrap();
+    let p_hen_v = render_glyph(&store, "u8fba-var", &opts).unwrap();
+
+    let entries = vec![
+        GlyphEntry {
+            name: "mj000001".into(),
+            path: p_one.clone(),
+            codepoints: vec!['\u{4E00}'],
+            advance_width: Some(2048),
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "mj000002".into(),
+            path: p_hen.clone(),
+            codepoints: vec!['\u{8FBA}'],
+            advance_width: Some(2048),
+            advance_height: None,
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "mj000003".into(),
+            path: p_hen_v.clone(),
+            codepoints: vec![],
+            advance_width: Some(2048),
+            advance_height: None,
+            has_overlaps: None,
+        },
+    ];
+    let ivs = vec![
+        IvsMapping {
+            base: '\u{8FBA}',
+            selector: '\u{E0100}',
+            glyph_name: "mj000002".into(),
+        },
+        IvsMapping {
+            base: '\u{8FBA}',
+            selector: '\u{E0101}',
+            glyph_name: "mj000003".into(),
+        },
+    ];
+    let build_opts = FontBuildOptions {
+        family_name: "Bunsen Mincho Verify".into(),
+        family_name_ja: Some("文選明朝検証".into()),
+        ..Default::default()
+    };
+    let ttf = build_ttf(&entries, &ivs, &build_opts).unwrap();
+
+    let expected_cmap = vec![('\u{4E00}', "mj000001"), ('\u{8FBA}', "mj000002")];
+    let report = moji_kage_font::verify_ttf(&ttf, &expected_cmap, &ivs).unwrap();
+    assert_eq!(report.num_glyphs, 4);
+    assert_eq!(report.checked_cmap_ok, 2);
+    assert_eq!(report.checked_cmap_failed, 0);
+    assert_eq!(report.checked_ivs_ok, 2);
+    assert_eq!(report.checked_ivs_failed, 0);
+    assert_eq!(report.outline_draw_errors, 0);
+    assert_eq!(report.non_finite_coords, 0);
+    assert_eq!(report.fullwidth_glyphs, 3);
+    assert!(report.family_names.contains(&"文選明朝検証".to_string()));
+
+    let samples = vec![
+        ("mj000001", &p_one),
+        ("mj000002", &p_hen),
+        ("mj000003", &p_hen_v),
+    ];
+    let parity = moji_kage_font::verify_ttf_raster_parity(&ttf, &samples, 128).unwrap();
+    assert_eq!(parity.sample_count, 3);
+    assert!(
+        parity.mean_iou > 0.98,
+        "unexpected raster parity mean_iou={}",
+        parity.mean_iou
+    );
 }
