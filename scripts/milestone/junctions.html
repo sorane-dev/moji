@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>文選明朝 ｜ 画の接続を検査</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f7f6;
+      color: #132f39;
+      font:
+        15px/1.65 -apple-system,
+        BlinkMacSystemFont,
+        "Hiragino Sans",
+        sans-serif;
+    }
+    main {
+      margin: auto;
+      max-width: 1620px;
+      padding: 24px 3vw;
+    }
+    header,
+    nav,
+    section,
+    .tools,
+    .row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+    }
+    header,
+    section,
+    nav {
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    p,
+    figure {
+      margin: 0;
+    }
+    h1 {
+      font-weight: 650;
+      font-size: 23px;
+    }
+    h2 {
+      font-size: 19px;
+    }
+    small {
+      font-size: 13px;
+      color: #50616a;
+    }
+    a {
+      color: #116567;
+    }
+    select,
+    input,
+    button {
+      font: inherit;
+      border: 1px solid #c6d2d1;
+      padding: 6px 10px;
+      background: white;
+      border-radius: 6px;
+      color: inherit;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) {
+      background: #e0efec;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    input[type="search"] {
+      width: 230px;
+    }
+    #totals {
+      margin: 12px 0 18px;
+    }
+    strong {
+      font-weight: 650;
+    }
+    article {
+      background: white;
+      padding: 18px;
+      border: 1px solid #dae1df;
+      border-radius: 10px;
+    }
+    #badge {
+      font-size: 14px;
+      background: #fdf0de;
+      color: #8a4616;
+      padding: 4px 11px;
+      border-radius: 5px;
+    }
+    #badge.pass {
+      background: #e0f2ea;
+      color: #116451;
+    }
+    #pictures {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin: 14px 0;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      border: 1px solid #e1e8e6;
+      cursor: zoom-in;
+    }
+    figure {
+      text-align: center;
+      font-size: 14px;
+    }
+    figcaption {
+      font-weight: 650;
+      margin-bottom: 7px;
+    }
+    nav {
+      margin: 15px 0 10px;
+    }
+    #info {
+      margin-top: 10px;
+    }
+    dialog {
+      border: 1px solid #aabbba;
+      border-radius: 8px;
+      background: white;
+      color: inherit;
+      width: min(90vw, 85vh);
+    }
+    dialog canvas {
+      cursor: zoom-out;
+    }
+    dialog::backdrop {
+      background: #001b2580;
+    }
+    details {
+      margin-top: 16px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    #stats {
+      font-variant-numeric: tabular-nums;
+    }
+    #stats span {
+      white-space: nowrap;
+    }
+    label {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    #focus {
+      accent-color: #09837b;
+    }
+    #empty {
+      margin-top: 24px;
+    }
+    @media (max-width: 850px) {
+      #pictures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      main {
+        padding: 14px;
+      }
+      article {
+        padding: 10px;
+      }
+      .tools {
+        gap: 8px;
+      }
+      h1 {
+        font-size: 19px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>文選明朝　画の接続を検査</h1>
+      <div class="row">
+        <a href="review.csv">候補一覧</a><a href="comparison.csv">全件 CSV</a
+        ><a href="summary.json">集計</a>
+      </div>
+    </header>
+    <p id="totals"></p>
+    <div class="tools">
+      <input
+        id="q"
+        type="search"
+        aria-label="文字または番号"
+        placeholder="辛・MJ025725・GJ002332"
+      />
+      <select id="kind" aria-label="判定">
+        <option value="">すべての判定</option>
+        <option value="hold">保留すべて</option>
+      </select>
+      <select id="group" aria-label="字種">
+        <option value="">全字種</option>
+        <option value="jis">JIS 漢字</option>
+        <option value="han">その他の漢字</option>
+        <option value="ivs">IVS</option>
+        <option value="gj">GJ</option>
+      </select>
+      <select id="filter" aria-label="条件">
+        <option value="">追加条件なし</option>
+        <option value="clean">前回の構造差ゼロ</option>
+        <option value="noto">採用候補で Noto 低下</option>
+        <option value="small">採用候補で 16px 低下</option>
+      </select>
+      <button id="clear">リセット</button>
+    </div>
+    <nav>
+      <div class="row">
+        <button id="prev">← 前</button><span id="count"></span
+        ><button id="next">次 →</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="noto" />標準を Noto に切替</label>
+        <label><input type="checkbox" id="focus" checked />接続位置を囲む</label
+        ><label><input type="checkbox" id="crop" />接続部を拡大</label>
+      </div>
+    </nav>
+    <p id="empty" hidden>該当する字形がありません。</p>
+    <article id="card">
+      <section>
+        <div class="row">
+          <h2 id="name"></h2>
+          <small id="code"></small><span id="badge"></span>
+        </div>
+        <a id="link" target="_blank" rel="noopener">公開版で見る ↗</a>
+      </section>
+      <div id="pictures"></div>
+      <div class="row" id="stats"></div>
+      <small id="info"
+        >数値は前回 →
+        補正案。保留の字は全件集計で前回のままです。字形をクリックすると拡大します。</small
+      >
+    </article>
+    <details>
+      <summary>検査の範囲と読み方</summary>
+      <p>
+        原字と標準の両方で接続するT字の近くに、前回の選択版で1〜7pxの隙間がある字が対象です。原字はIPAmj明朝または行政事務標準文字の追加明朝です。端点を延長して接続を確認し、ほかの画の接続・白地・接続部から離れた輪郭・原字との一致度を検査しました。複数の問題がある場合は最初の保留理由を表示します。採用候補は機械判定で、人の承認は未変更です。Notoは採否を決めた後の比較用です。
+      </p>
+    </details>
+  </main>
+  <dialog id="zoom">
+    <section>
+      <strong id="title"></strong><button id="close">閉じる</button>
+    </section>
+    <canvas width="512" height="512" id="large"></canvas>
+  </dialog>
+  <script src="data.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      { summary: s, records, labels } = review,
+      num = (n) => n.toLocaleString("ja-JP");
+    $("totals").textContent =
+      "全 " +
+      num(s.total) +
+      " 件のうち、接続を検査した " +
+      num(s.cases) +
+      " 件を表示　　採用候補 " +
+      num(s.decisions.pass) +
+      " 件　／　保留 " +
+      num(s.remaining) +
+      " 件";
+    for (const key of Object.keys(labels))
+      if (s.decisions[key])
+        $("kind").add(
+          new Option(labels[key] + "　" + num(s.decisions[key]), key),
+        );
+    const names = ["原字", "標準 KAGE", "前回の選択版", "接続補正案"];
+    const canvases = names.map((name, i) => {
+      const f = document.createElement("figure"),
+        t = document.createElement("figcaption"),
+        canvas = document.createElement("canvas");
+      t.textContent = name;
+      canvas.width = canvas.height = 512;
+      f.append(t, canvas);
+      $("pictures").append(f);
+      canvas.onclick = () => {
+        $("title").textContent = $("name").textContent + "　" + t.textContent;
+        $("large").getContext("2d").drawImage(canvas, 0, 0);
+        $("zoom").showModal();
+      };
+      return canvas;
+    });
+    $("close").onclick = $("large").onclick = () => $("zoom").close();
+    const chars = records.map((r) =>
+      String.fromCodePoint(
+        ...r.cp.split("_").map((s) => parseInt(s.slice(2), 16)),
+      ),
+    );
+    const search = records.map((r, i) =>
+      [chars[i], r.ref, r.cp, r.kage].join(" ").toLowerCase(),
+    );
+    let list = [],
+      pos = 0,
+      serial = 0;
+    function paint(canvas, image, col, index, hits) {
+      const ctx = canvas.getContext("2d"),
+        points = hits.map((h) =>
+          h.horizontal
+            ? [(h.stem + h.bar) / 2, h.cross]
+            : [h.cross, (h.stem + h.bar) / 2],
+        );
+      const crop = $("crop").checked,
+        side = crop ? 96 : 256,
+        scale = 512 / side;
+      const [x, y] = points[0].map((v) =>
+        Math.min(256 - side, Math.max(0, Math.round(v - side / 2))),
+      );
+      ctx.drawImage(
+        image,
+        col * 256 + x,
+        (index % 8) * 256 + y,
+        side,
+        side,
+        0,
+        0,
+        512,
+        512,
+      );
+      if ($("focus").checked) {
+        ctx.strokeStyle = "#ce4a32";
+        ctx.lineWidth = 2.5;
+        for (const [u, v] of points) {
+          ctx.beginPath();
+          ctx.arc(
+            (u + 0.5 - x) * scale,
+            (v + 0.5 - y) * scale,
+            17 * scale,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+        }
+      }
+    }
+    const fmt = (x) => (x == null ? "—" : x.toFixed(5));
+    async function show() {
+      const epoch = ++serial,
+        idx = list[pos],
+        r = records[idx];
+      $("prev").disabled = pos <= 0;
+      $("next").disabled = pos + 1 >= list.length;
+      $("count").textContent =
+        (list.length ? num(pos + 1) : 0) + " / " + num(list.length);
+      $("empty").hidden = !!r;
+      $("card").hidden = !r;
+      if (!r) return;
+      $("name").textContent =
+        (r.route === "gj" ? "" : chars[idx] + "　") + r.ref.toUpperCase();
+      $("code").textContent = r.cp + "　" + r.kage;
+      $("link").href =
+        "https://moji.sorane.dev/fit-gap/mixed/?q=" + encodeURIComponent(r.ref);
+      $("badge").textContent =
+        (r.reason === "pass" ? "" : "保留 ・ ") + labels[r.reason];
+      $("badge").className = r.reason;
+      $("stats").replaceChildren();
+      for (const [i, label] of [
+        [0, "原字"],
+        [1, "Noto"],
+        [2, "16px"],
+        [3, "24px"],
+        [4, "48px"],
+        [5, "構造差"],
+      ]) {
+        if (r.old[i] == null) continue;
+        const span = document.createElement("span"),
+          f = i === 5 ? String : fmt;
+        span.textContent = label + " " + f(r.old[i]) + " → " + f(r.proposed[i]);
+        $("stats").append(span);
+      }
+      for (const c of canvases) c.getContext("2d").clearRect(0, 0, 512, 512);
+      const im = new Image();
+      im.src = "tiles/" + Math.floor(idx / 8) + ".png";
+      try {
+        await im.decode();
+      } catch {
+        if (epoch === serial) $("badge").textContent = "画像を読めません";
+        return;
+      }
+      if (epoch !== serial) return;
+      const noto = $("noto").checked && r.old[1] != null;
+      $("noto").disabled = r.old[1] == null;
+      canvases[1].previousElementSibling.textContent = noto
+        ? "Noto Serif"
+        : names[1];
+      canvases.forEach((c, i) =>
+        paint(c, im, i === 1 && noto ? 4 : i, idx, r.hits),
+      );
+    }
+    function refresh() {
+      const q = $("q").value.trim().toLowerCase(),
+        k = $("kind").value,
+        g = $("group").value,
+        v = $("filter").value;
+      list = records
+        .map((_, i) => i)
+        .filter((i) => {
+          const r = records[i];
+          return (
+            search[i].includes(q) &&
+            (!g || r.route === g) &&
+            (!k || (k === "hold" ? r.reason !== "pass" : k === r.reason)) &&
+            (!v ||
+              (v === "clean"
+                ? r.old[5] === 0
+                : r.reason === "pass" &&
+                  (v === "noto"
+                    ? r.proposed[1] < r.old[1]
+                    : r.proposed[2] < r.old[2])))
+          );
+        });
+      pos = 0;
+      show();
+    }
+    for (const id of ["q", "kind", "group", "filter"]) $(id).oninput = refresh;
+    $("clear").onclick = () => {
+      for (const id of ["q", "kind", "group", "filter"]) $(id).value = "";
+      refresh();
+    };
+    $("noto").onchange = $("focus").onchange = $("crop").onchange = show;
+    $("next").onclick = () => {
+      pos++;
+      show();
+    };
+    $("prev").onclick = () => {
+      pos--;
+      show();
+    };
+    document.addEventListener("keydown", (e) => {
+      if ($("zoom").open || ["INPUT", "SELECT"].includes(e.target.tagName))
+        return;
+      if (e.key === "ArrowRight") $("next").click();
+      if (e.key === "ArrowLeft") $("prev").click();
+    });
+    $("q").value = new URLSearchParams(location.search).get("q") || "";
+    refresh();
+  </script>
+</html>

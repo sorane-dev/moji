@@ -98,6 +98,8 @@ enum TrainModelArg {
 enum Commands {
     /// Compare Mincho refinements with and without brush guidance.
     FitMincho(cursive::mincho_fit::Args),
+    /// Repair split T junctions in a frozen selection without changing standard KAGE.
+    FitJunctions(cursive::mincho_fit::junction::Args),
     /// Rerender a frozen Fit-Gap corpus with independent references.
     RenderMilestone(cursive::milestone::Args),
     /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
@@ -423,6 +425,7 @@ async fn main() {
 async fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::FitJunctions(args) => cursive::mincho_fit::junction::run(args)?,
         Commands::FitMincho(args) => cursive::mincho_fit::run(args)?,
         Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
         Commands::FitCursive {
