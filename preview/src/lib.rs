@@ -225,7 +225,12 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             return prevent_indexing(Response::error("編集環境にログインしてください。", 401)?);
         };
         if path.starts_with("/editorial/") {
-            return prevent_indexing(editorial::route(request, db, &url, &actor).await?);
+            let solo_enabled = env
+                .var("EDITORIAL_SOLO_PUBLICATION")
+                .is_ok_and(|binding| binding.to_string() == "1");
+            return prevent_indexing(
+                editorial::route(request, db, &url, &actor, solo_enabled).await?,
+            );
         }
         if path == "/sitemap.xml" {
             return prevent_indexing(Response::error("ページが見つかりません。", 404)?);

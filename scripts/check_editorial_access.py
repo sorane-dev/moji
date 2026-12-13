@@ -120,7 +120,7 @@ def check_migration(d1, seed):
     d1("migrations", "apply", "DB")
     trace = d1("execute", "DB", "--json", "--command", """
         SELECT author.subject AS author, reviewer.subject AS reviewer, publisher.subject AS publisher,
-               reviews.verdict, published_at, publication_claims.status AS claim_status
+               reviews.verdict, reviews.assessment, published_at, publication_claims.status AS claim_status
         FROM editorial_releases AS release
         JOIN reviews ON reviews.id = release.review_id
         JOIN proposal_revisions AS rev ON rev.id = reviews.revision_id
@@ -135,7 +135,8 @@ def check_migration(d1, seed):
     """)
     assert json.loads(trace)[0]["results"] == [{
         "author": f"access:{AUTHOR}", "reviewer": f"access:{REVIEWER}", "publisher": f"access:{PUBLISHER}",
-        "verdict": "approved", "published_at": "2026-12-12 00:00:00", "claim_status": "included",
+        "verdict": "approved", "assessment": "independent_review",
+        "published_at": "2026-12-12 00:00:00", "claim_status": "included",
     }]
     assert json.loads(d1("execute", "DB", "--json", "--command", "PRAGMA foreign_key_check"))[0]["results"] == []
 
@@ -276,7 +277,7 @@ def main():
             assert json.loads(http(origin, query + "&version=preview-before", 200)[0]) == before
 
         trace = json.loads(d1("execute", "DB", "--json", "--command", """
-            SELECT proposer_id, reviewer_id, publisher_id
+            SELECT proposer_id, reviewer_id, publisher_id, assessment
             FROM editorial_releases
             JOIN reviews ON reviews.id = editorial_releases.review_id
             JOIN proposal_revisions ON proposal_revisions.id = reviews.revision_id
@@ -284,9 +285,69 @@ def main():
         """))
         assert trace[0]["results"] == [{
             "proposer_id": author_id, "reviewer_id": reviewer_id, "publisher_id": publisher_id,
+            "assessment": "independent_review",
+        }]
+        solo_config = {**config, "vars": {**config["vars"], "EDITORIAL_SOLO_PUBLICATION": "1"}}
+        with serve(file, solo_config, persistence, AUTHOR) as origin:
+            target = next(rel for rel in actual["relations"] if rel["kind"] == "specialized_semantic_variant")
+            fields = {"version": actual["version"], "claim": target["claim_id"]}
+            page, _ = http(origin, "/editorial/propose?" + urlencode(fields), 200)
+            fields["evidence"] = re.search(r'<option value="([0-9]+)">常用漢字表', page).group(1)
+            _, submitted = http(origin, "/editorial/propose", 303, {**fields, "reason": "単独確認用の提案"})
+            solo = submitted["Location"]
+            draft, _ = http(origin, solo, 200)
+            assert "単独確認で公開" not in draft
+            confirm = {"revision": "0", "reason": "試行版の資料と差分を確認"}
+            http(origin, solo + "/publish-solo", 403, confirm)
+
+        d1("execute", "DB", "--command", f"INSERT INTO editorial_roles VALUES ({author_id}, 'publisher')")
+        with serve(file, config, persistence, AUTHOR) as origin:
+            assert "単独確認で公開" not in http(origin, solo, 200)[0]
+            http(origin, solo + "/publish-solo", 404, confirm)
+
+        with serve(file, solo_config, persistence, PUBLISHER) as origin:
+            assert "単独確認で公開" not in http(origin, solo, 200)[0]
+            http(origin, solo + "/publish-solo", 403, confirm)
+
+        with serve(file, solo_config, persistence, AUTHOR) as origin:
+            draft, _ = http(origin, solo, 200)
+            assert "単独確認で公開" in draft
+            confirm["revision"] = revision(draft)
+            http(origin, solo + "/publish-solo", 400, {**confirm, "reason": " "})
+            http(origin, solo + "/publish-solo", 409, {**confirm, "revision": first})
+            http(origin, solo + "/review", 403, {**confirm, "verdict": "approved"})
+            http(origin, solo + "/publish", 400, confirm)
+            assert json.loads(http(origin, query, 200)[0]) == actual
+            http(origin, solo + "/publish-solo", 303, confirm)
+            http(origin, solo + "/publish-solo", 303, {**confirm, "reason": "再送で履歴は更新しない"})
+            released, _ = http(origin, solo, 200)
+            assert "公開済み（第三者未審査）" in released
+            assert f"確認者 <code>{author_id}</code>" in released
+            assert confirm["reason"] in released
+            result = json.loads(http(origin, query, 200)[0])
+            assert result["version"] == f"editorial-{confirm['revision']}"
+            assert result["relations"] == [rel for rel in actual["relations"] if rel != target]
+            assert result["cluster"] == actual["cluster"]
+            assert "第三者未審査" in http(origin, "/search", 200)[0]
+
+        history = json.loads(d1("execute", "DB", "--json", "--command", """
+            SELECT proposer_id, reviewer_id, publisher_id, assessment, review.reason,
+                   evidence.record_id AS evidence, claim.status
+            FROM editorial_releases AS release
+            JOIN reviews AS review ON review.id = release.review_id
+            JOIN proposal_revisions AS rev ON rev.id = review.revision_id
+            JOIN proposals ON proposals.id = rev.proposal_id
+            JOIN review_evidence AS evidence ON evidence.review_id = review.id
+            JOIN publication_claims AS claim ON claim.review_id = review.id AND claim.publication_key = release.publication_key
+            WHERE review.assessment = 'solo_confirmation';
+        """))
+        assert history[0]["results"] == [{
+            "proposer_id": author_id, "reviewer_id": author_id, "publisher_id": author_id,
+            "assessment": "solo_confirmation", "reason": confirm["reason"],
+            "evidence": int(fields["evidence"]), "status": "excluded",
         }]
         assert json.loads(d1(*count_users))[0]["results"] == [{"users": seed_users + 5}]
-    print("Local Access boundary, proposal ownership, independent review, and publication audit verified.")
+    print("Local Access boundary, proposal ownership, independent review, solo confirmation, and publication audit verified.")
 
 
 if __name__ == "__main__":
