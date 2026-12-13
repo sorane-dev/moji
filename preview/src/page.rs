@@ -124,10 +124,16 @@ fn relation_row(
     version: Option<&str>,
     editorial_base: Option<&str>,
 ) {
+    let label = escape(kind(&relation.kind));
+    out.push_str("<tr><td>");
+    if relation.kind == "registered_ivs" {
+        let _ = write!(out, "<a href=\"/glossary/#ivs\">{label}</a>");
+    } else {
+        out.push_str(&label);
+    }
     let _ = write!(
         out,
-        "<tr><td>{}</td><td>{}",
-        escape(kind(&relation.kind)),
+        "</td><td>{}",
         identifier_link(
             &relation.subject_namespace,
             &relation.subject_value,
@@ -189,7 +195,7 @@ fn relation_row(
 }
 
 fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
-    out.push_str("<section class=\"panel\"><h2>異体字クラスタ</h2>");
+    out.push_str("<section class=\"panel\"><h2>異体字クラスタ</h2><p class=\"secondary\"><a href=\"/glossary/#variant\">異体字クラスタとは</a></p>");
     if detail.cluster.is_empty() {
         out.push_str("<p class=\"secondary\">この版にクラスタの記録はありません。</p>");
     } else {
@@ -306,7 +312,9 @@ pub(super) fn render(
             link(example, None, None, None)
         );
     }
-    out.push_str("</nav></section>");
+    out.push_str(
+        "</nav><p class=\"secondary\"><a href=\"/glossary/\">文字の用語集</a></p></section>",
+    );
     if view.editorial {
         out.push_str("<nav aria-label=\"編集\"><a href=\"/editorial/proposals\">訂正提案を確認</a><a href=\"/editorial/account\">アカウント</a></nav>");
     } else {
