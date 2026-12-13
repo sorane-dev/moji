@@ -1,26 +1,21 @@
 use std::collections::HashMap;
 
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use leptos::prelude::*;
-use moji_glyph_io::{
-    build_target_glyph, FontGlyphCatalogEntry, ScriptHint, TargetGlyph,
-};
+use moji_glyph_io::{FontGlyphCatalogEntry, ScriptHint, TargetGlyph, build_target_glyph};
+use moji_kage_ai::{QualityReport, compute_diff_rgba, evaluate_kage};
 use moji_kage_engine::{
     FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
     render_doc_glyph as render_glyph, rendered_to_svg,
 };
 use moji_kage_format::doc::{
-    KageEntry, KageGlyph, KageStroke, Point, StrokeKind, expand_single_component,
-    parse_kage_lossy,
+    KageEntry, KageGlyph, KageStroke, Point, StrokeKind, expand_single_component, parse_kage_lossy,
 };
-use moji_kage_format::{
-    GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore,
-};
-use moji_kage_ai::{compute_diff_rgba, evaluate_kage, QualityReport};
+use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
 use serde::{Deserialize, Serialize};
 
 use crate::handoff::{
-    format_metrics_summary, sanitize_return_url, ImportedGlyphContext, UrlImportPayload,
+    ImportedGlyphContext, UrlImportPayload, format_metrics_summary, sanitize_return_url,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,10 +175,7 @@ pub fn default_demo_store() -> MemoryComponentStore {
         "u6728-01",
         "1:0:0:16:66:92:66$1:0:0:56:14:56:186$2:0:7:56:66:38:116:15:156$2:7:8:58:86:76:104:90:126",
     );
-    store.insert(
-        "u4ebb-01",
-        "2:7:7:72:16:48:76:16:124$1:0:0:54:68:54:186",
-    );
+    store.insert("u4ebb-01", "2:7:7:72:16:48:76:16:124$1:0:0:54:68:54:186");
     store.insert(
         "u53e3-02",
         "1:12:13:102:44:102:156$1:2:2:102:44:182:44$1:22:23:182:44:182:156$1:2:2:102:156:182:156",
@@ -482,9 +474,7 @@ impl EditorState {
                 vec![p0, Point::new(mid.x - 8.0, mid.y + 8.0), p1],
             ),
             StrokeKind::Bend => KageStroke::new(kind, 0, 0, vec![p0, Point::new(p1.x, p0.y), p1]),
-            StrokeKind::Otsu => {
-                KageStroke::new(kind, 0, 6, vec![p0, Point::new(p0.x, p1.y), p1])
-            }
+            StrokeKind::Otsu => KageStroke::new(kind, 0, 6, vec![p0, Point::new(p0.x, p1.y), p1]),
             StrokeKind::Cubic => KageStroke::new(
                 kind,
                 7,
@@ -517,13 +507,21 @@ impl EditorState {
         let target = self.reference_target.get()?;
         let (glyph, _) = self.parsed();
         let store = self.component_store.get();
-        let rendered = rasterize_glyph(&glyph, &store, StyleParams::for_style(self.font_style.get()), 128);
+        let rendered = rasterize_glyph(
+            &glyph,
+            &store,
+            StyleParams::for_style(self.font_style.get()),
+            128,
+        );
         let rgba = compute_diff_rgba(&target.features_128.ink, &rendered);
         let mut png_bytes = Vec::new();
         let enc = image::codecs::png::PngEncoder::new(&mut png_bytes);
         use image::ImageEncoder;
         let _ = enc.write_image(&rgba, 128, 128, image::ColorType::Rgba8.into());
-        Some(format!("data:image/png;base64,{}", BASE64.encode(png_bytes)))
+        Some(format!(
+            "data:image/png;base64,{}",
+            BASE64.encode(png_bytes)
+        ))
     }
 
     pub fn set_reference_from_png_data_url(
@@ -622,12 +620,15 @@ impl EditorState {
         let saved = reviews.get(&item.figure_name);
         let ov = saved.filter(|r| r.matches(item, &self.catalog_version.get_untracked()));
         self.review_base.set(Some(item.kage.clone()));
-        self.review_note.set(ov.map(|r| r.note.clone()).unwrap_or_default());
+        self.review_note
+            .set(ov.map(|r| r.note.clone()).unwrap_or_default());
         if let Some(r) = ov {
             self.merge_dependencies_if_missing(r.dependencies.clone().into_iter().collect());
         }
 
-        let effective_kage = ov.map(|r| r.kage.clone()).unwrap_or_else(|| item.kage.clone());
+        let effective_kage = ov
+            .map(|r| r.kage.clone())
+            .unwrap_or_else(|| item.kage.clone());
         let effective_status = ov
             .map(|r| r.reviewer_status.clone())
             .unwrap_or_else(|| item.reviewer_status.clone());
@@ -666,8 +667,15 @@ impl EditorState {
         self.selected_entry.set(Some(0));
         self.status_msg.set(format!(
             "{} ({}) 読込 — 状態: {} · IoU {:.3}{}",
-            item.figure_name, item.provisional_codepoint_hex, effective_status, effective_iou,
-            if saved.is_some() && ov.is_none() { " · 旧版のレビューは履歴に保持しています" } else { "" }
+            item.figure_name,
+            item.provisional_codepoint_hex,
+            effective_status,
+            effective_iou,
+            if saved.is_some() && ov.is_none() {
+                " · 旧版のレビューは履歴に保持しています"
+            } else {
+                ""
+            }
         ));
         true
     }
@@ -682,7 +690,9 @@ impl EditorState {
         let mut list: Vec<MissingQueueItem> = showcase
             .values()
             .filter_map(|item| {
-                let ov = reviews.get(&item.figure_name).filter(|r| r.matches(item, &version));
+                let ov = reviews
+                    .get(&item.figure_name)
+                    .filter(|r| r.matches(item, &version));
                 let effective_status = ov
                     .map(|r| r.reviewer_status.clone())
                     .unwrap_or_else(|| item.reviewer_status.clone());
@@ -707,10 +717,14 @@ impl EditorState {
 
                 let matches_status = match status_filter.as_str() {
                     "needs_review" => effective_status == "needs_review",
-                    "high_confidence" => effective_status == "high_confidence" || effective_status == "approved",
+                    "high_confidence" => {
+                        effective_status == "high_confidence" || effective_status == "approved"
+                    }
                     "approved" => effective_status == "approved",
                     "abstain" => effective_status == "abstain",
-                    "has_comp" => item.quality.component_count > 0 || effective_kage.contains("99:"),
+                    "has_comp" => {
+                        item.quality.component_count > 0 || effective_kage.contains("99:")
+                    }
                     _ => true,
                 };
                 if !matches_status {
@@ -745,23 +759,27 @@ impl EditorState {
         for k in keys {
             let ov = &reviews[k];
             let fallback_item = showcase.get(k);
-            let quality = ov.quality.clone().or_else(|| fallback_item.map(|it| it.quality.clone())).unwrap_or(QualityReport {
-                iou: 0.0,
-                dice: 0.0,
-                chamfer_kage: 100.0,
-                max_missing_blob: 0,
-                max_extra_blob: 0,
-                cc_diff: 0,
-                topology: Default::default(),
-                landmarks: Default::default(),
-                connectivity: Default::default(),
-                stroke_count: parse_kage_lossy(&ov.kage).0.stroke_count(),
-                component_count: 0,
-                tiny_stroke_count: 0,
-                structural_score: 1.0,
-                composite_score: 0.0,
-                status: moji_kage_ai::TriageStatus::NeedsReview,
-            });
+            let quality = ov
+                .quality
+                .clone()
+                .or_else(|| fallback_item.map(|it| it.quality.clone()))
+                .unwrap_or(QualityReport {
+                    iou: 0.0,
+                    dice: 0.0,
+                    chamfer_kage: 100.0,
+                    max_missing_blob: 0,
+                    max_extra_blob: 0,
+                    cc_diff: 0,
+                    topology: Default::default(),
+                    landmarks: Default::default(),
+                    connectivity: Default::default(),
+                    stroke_count: parse_kage_lossy(&ov.kage).0.stroke_count(),
+                    component_count: 0,
+                    tiny_stroke_count: 0,
+                    structural_score: 1.0,
+                    composite_score: 0.0,
+                    status: moji_kage_ai::TriageStatus::NeedsReview,
+                });
             let line = serde_json::json!({
                 "id": ov.id,
                 "figure_name": ov.figure_name,

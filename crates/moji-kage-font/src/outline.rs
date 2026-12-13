@@ -118,10 +118,11 @@ pub fn bezpath_to_simple_glyph(
         return Ok(Glyph::Empty);
     }
 
-    let mut simple = SimpleGlyph::from_bezpath(&quad_path).map_err(|e| FontBuildError::InvalidGlyph {
-        name: name.to_string(),
-        reason: format!("{e:?}"),
-    })?;
+    let mut simple =
+        SimpleGlyph::from_bezpath(&quad_path).map_err(|e| FontBuildError::InvalidGlyph {
+            name: name.to_string(),
+            reason: format!("{e:?}"),
+        })?;
     simple.overlaps = has_overlaps;
     Ok(Glyph::Simple(simple))
 }

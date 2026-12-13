@@ -2,7 +2,9 @@ use std::fs::File;
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
 
-use moji_glyph_io::{extract_features_from_ink, is_non_empty_kage, GlyphFeatures, GlyphWikiDataset};
+use moji_glyph_io::{
+    GlyphFeatures, GlyphWikiDataset, extract_features_from_ink, is_non_empty_kage,
+};
 use moji_kage_engine::{StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::doc::{parse_kage_lossy, resolve_glyph};
 use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
@@ -189,8 +191,9 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     }
 
     // Other BMP kanji variants (-jr, -g, -k, -s, -var-*, Ext-A variants) and 5-hex Ext-B..G
-    let is_ext_a_base =
-        base.len() == 5 && base.starts_with("u3") && matches!(base.as_bytes().get(2), Some(b'4'..=b'f'));
+    let is_ext_a_base = base.len() == 5
+        && base.starts_with("u3")
+        && matches!(base.as_bytes().get(2), Some(b'4'..=b'f'));
     if is_bmp_4_9 || is_ext_a_base {
         return Some((GlyphCategory::WholeKanji, 3));
     }
@@ -365,8 +368,10 @@ impl GlyphIndex {
             .enumerate()
             .filter(|(_, e)| {
                 if components_only {
-                    matches!(e.category, GlyphCategory::Component(_) | GlyphCategory::WholeKanji)
-                        && !matches!(e.category, GlyphCategory::GjExisting)
+                    matches!(
+                        e.category,
+                        GlyphCategory::Component(_) | GlyphCategory::WholeKanji
+                    ) && !matches!(e.category, GlyphCategory::GjExisting)
                 } else {
                     true
                 }
@@ -374,7 +379,8 @@ impl GlyphIndex {
             .map(|(idx, e)| {
                 let sim = score_entry_sim(&q64_f, query_neural, e);
                 // Slight positional priority bonus when searching components
-                let bonus = if components_only && matches!(e.category, GlyphCategory::Component(_)) {
+                let bonus = if components_only && matches!(e.category, GlyphCategory::Component(_))
+                {
                     0.04
                 } else {
                     0.0
@@ -424,8 +430,10 @@ impl GlyphIndex {
 
         let mut raw_scores: Vec<(usize, f32)> =
             pairs.iter().map(|&(idx, raw, _)| (idx, raw)).collect();
-        let mut neural_scores: Vec<(usize, f32)> =
-            pairs.iter().map(|&(idx, _, blended)| (idx, blended)).collect();
+        let mut neural_scores: Vec<(usize, f32)> = pairs
+            .iter()
+            .map(|&(idx, _, blended)| (idx, blended))
+            .collect();
         select_top_k(&mut raw_scores, top_k_raw);
         select_top_k(&mut neural_scores, top_k_neural);
 
@@ -498,7 +506,8 @@ impl GlyphIndex {
             })
             .map(|(idx, e)| {
                 let sim = score_entry_sim(&q64_f, query_neural, e);
-                let bonus = if matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad") {
+                let bonus = if matches!(&e.category, GlyphCategory::Component(tag) if tag == "-rad")
+                {
                     0.03
                 } else {
                     0.0

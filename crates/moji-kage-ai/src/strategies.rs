@@ -1,20 +1,20 @@
 use std::collections::HashSet;
 
 use moji_glyph_io::{
-    connected_components, downsample_ink_half, extract_features_from_ink, largest_blob_area,
-    ScriptHint, TargetGlyph,
+    ScriptHint, TargetGlyph, connected_components, downsample_ink_half, extract_features_from_ink,
+    largest_blob_area,
 };
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::{
-    ComponentRef, KAGE_CANVAS_SIZE, KageEntry, KageGlyph, ResolvedStroke, parse_kage_lossy,
-    expand_single_component, resolve_glyph,
+    ComponentRef, KAGE_CANVAS_SIZE, KageEntry, KageGlyph, ResolvedStroke, expand_single_component,
+    parse_kage_lossy, resolve_glyph,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::eval::{fast_energy_64, QualityReport};
+use crate::eval::{QualityReport, fast_energy_64};
 use crate::index::GlyphIndex;
-use crate::optimizer::{optimize_kage, OptimizeConfig};
+use crate::optimizer::{OptimizeConfig, optimize_kage};
 use crate::skeleton_trace::{
     derive_skeleton_candidates, extract_strokes_from_mask, fill_residual_holes,
 };
@@ -186,7 +186,8 @@ pub fn derive_whole_glyph_edit(
         });
 
         // Option A2: Component-preserving recursive surgery (+compswap / +partsurg)
-        if opt_clean.component_count() >= 1 && (hit_rank < 3 || (hit_rank < 5 && best_hc_iou < 0.85))
+        if opt_clean.component_count() >= 1
+            && (hit_rank < 3 || (hit_rank < 5 && best_hc_iou < 0.85))
         {
             let allow_compswap = hit_rank < 2 && (opt_clean_iou < 0.85 || structural_mismatch);
             let tree_cands = apply_component_preserving_surgery(
@@ -417,7 +418,9 @@ fn decompose_matching_components(
                     kept.push((KageEntry::Component(c.clone()), outside_ratio, local_iou));
                 } else if depth < 2 {
                     if let Some(mapped) = expand_single_component(c, store) {
-                        if mapped.len() >= 2 && mapped.iter().any(|e| matches!(e, KageEntry::Component(_))) {
+                        if mapped.len() >= 2
+                            && mapped.iter().any(|e| matches!(e, KageEntry::Component(_)))
+                        {
                             let (sub_kept, sub_mis) = decompose_matching_components(
                                 target,
                                 &mapped,
@@ -431,13 +434,11 @@ fn decompose_matching_components(
                         }
                     }
                     let mask64 = downsample_ink_half(&mask128, 128);
-                    let bbox =
-                        tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
+                    let bbox = tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
                     mismatched_comps.push((c.clone(), bbox, outside_ratio, local_iou));
                 } else {
                     let mask64 = downsample_ink_half(&mask128, 128);
-                    let bbox =
-                        tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
+                    let bbox = tight_ink_bbox_kage(&mask64, 64).unwrap_or([c.x1, c.y1, c.x2, c.y2]);
                     mismatched_comps.push((c.clone(), bbox, outside_ratio, local_iou));
                 }
             }
@@ -501,11 +502,11 @@ fn apply_component_preserving_surgery(
         .iter()
         .any(|(e, _, _)| matches!(e, KageEntry::Component(_)));
     if !has_kept_comp && mismatched_comps.len() >= 2 {
-        if let Some((best_idx, _)) = mismatched_comps
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1 .3.partial_cmp(&b.1 .3).unwrap_or(std::cmp::Ordering::Equal))
-        {
+        if let Some((best_idx, _)) = mismatched_comps.iter().enumerate().max_by(|a, b| {
+            a.1.3
+                .partial_cmp(&b.1.3)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }) {
             if mismatched_comps[best_idx].2 <= 0.42 && mismatched_comps[best_idx].3 >= 0.50 {
                 let (c, _bbox, out_r, loc_i) = mismatched_comps.remove(best_idx);
                 kept_meta.push((KageEntry::Component(c), out_r, loc_i));
@@ -597,8 +598,8 @@ fn apply_component_preserving_surgery(
                     if hbase != orig_base && !candidates.iter().any(|(n, _)| n == &h.name) {
                         let (cg, _) = parse_kage_lossy(&h.kage);
                         let cmask = rasterize_glyph(&cg, store, params, 64);
-                        let comp_bbox = tight_ink_bbox_kage(&cmask, 64)
-                            .unwrap_or([12.0, 12.0, 188.0, 188.0]);
+                        let comp_bbox =
+                            tight_ink_bbox_kage(&cmask, 64).unwrap_or([12.0, 12.0, 188.0, 188.0]);
                         let place = fit_component_box_to_region(comp_bbox, tight_target_box);
                         candidates.push((h.name, place));
                     }
@@ -1019,7 +1020,8 @@ pub fn derive_component_compose(
                     optimize_ornaments: false,
                     prune_redundant_strokes: true,
                 };
-                let (opt_hybrid, rep_hybrid) = optimize_kage(target, &hybrid_glyph, store, &hybrid_cfg);
+                let (opt_hybrid, rep_hybrid) =
+                    optimize_kage(target, &hybrid_glyph, store, &hybrid_cfg);
                 if rep_hybrid.composite_score > top_rep.composite_score {
                     out.push(DerivedCandidate {
                         strategy: DerivationStrategy::ComponentCompose,

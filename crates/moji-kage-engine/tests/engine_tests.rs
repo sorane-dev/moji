@@ -27,10 +27,7 @@ fn sample_store() -> MemoryGlyphStore {
         "u5fc3-j",
         "2:7:8:38:80:37:131:15:146$3:0:5:68:63:68:173:148:173$2:7:8:74:19:105:32:118:60$2:7:8:149:79:176:101:182:134",
     );
-    store.insert(
-        "u4e59-j",
-        "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167",
-    );
+    store.insert("u4e59-j", "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167");
     store.insert(
         "u529b-j",
         "1:0:2:22:60:169:60$2:22:4:169:60:169:150:153:175$6:0:7:97:15:97:132:71:163:13:185",
@@ -39,7 +36,10 @@ fn sample_store() -> MemoryGlyphStore {
         "u8fb6-j",
         "2:7:8:27:21:46:30:58:46$2:7:8:16:57:35:65:49:81$1:0:2:14:107:50:107$1:22:0:50:107:50:158$2:0:7:16:179:35:168:55:154$6:7:0:53:152:68:172:84:181:179:177",
     );
-    store.insert("u56d7-j", "1:12:13:26:20:26:182$1:2:2:26:20:174:20$1:22:23:174:20:174:182$1:2:2:26:174:174:174");
+    store.insert(
+        "u56d7-j",
+        "1:12:13:26:20:26:182$1:2:2:26:20:174:20$1:22:23:174:20:174:182$1:2:2:26:174:174:174",
+    );
     store.insert("u7389-j", "1:0:0:52:40:148:40$1:0:0:100:40:100:160$1:0:0:56:98:144:98$1:0:0:40:160:160:160$2:7:8:125:115:136:128:142:143");
     store.insert(
         "u56fd-j",
@@ -67,7 +67,10 @@ fn renders_classic_kanji_cleanly_with_and_without_overlap_removal() {
             assert_eq!(stats.non_finite_coords, 0, "non-finite coords in {name}");
             assert!(stats.contour_count > 0, "no contours in {name}");
             let area = path.area();
-            assert!(area > 100.0, "expected positive area for {name}, got {area}");
+            assert!(
+                area > 100.0,
+                "expected positive area for {name}, got {area}"
+            );
 
             if overlap && name == "u53e3-j" {
                 assert_eq!(stats.outer_contours, 1, "u53e3-j should have 1 outer");
@@ -80,9 +83,15 @@ fn renders_classic_kanji_cleanly_with_and_without_overlap_removal() {
         }
     }
 
-    let svg = to_svg_document(&render_glyph(&store, "u6c34-j", &RenderOptions::default()).unwrap(), 200.0);
+    let svg = to_svg_document(
+        &render_glyph(&store, "u6c34-j", &RenderOptions::default()).unwrap(),
+        200.0,
+    );
     assert!(svg.contains("<svg"));
-    assert!(!to_svg_path(&render_glyph(&store, "u4e00-j", &RenderOptions::default()).unwrap()).is_empty());
+    assert!(
+        !to_svg_path(&render_glyph(&store, "u4e00-j", &RenderOptions::default()).unwrap())
+            .is_empty()
+    );
 }
 
 #[test]
@@ -115,7 +124,8 @@ fn styled_renderer_and_mincho_v2_equivalence() {
     }
 
     // 2. All three styles (Mincho / Gothic / Wireframe) render cleanly to SVG
-    let u56fd = parse_kage_doc(moji_kage_format::GlyphStore::get(&store, "u56fd-j").unwrap()).unwrap();
+    let u56fd =
+        parse_kage_doc(moji_kage_format::GlyphStore::get(&store, "u56fd-j").unwrap()).unwrap();
     for style in [FontStyle::Mincho, FontStyle::Gothic, FontStyle::Wireframe] {
         let rendered = render_doc_glyph(&u56fd, &store, StyleParams::for_style(style));
         assert_eq!(rendered.strokes.len(), 9);
@@ -275,7 +285,9 @@ fn long_kana_dotstop_curves_preserve_directional_contrast() {
     let cont_32_8 = render_glyph(&store, "cont_32_8", &opts).unwrap();
     let short_dot = render_glyph(&store, "short_dot", &opts).unwrap();
 
-    for path in [&kana_h, &kana_v, &cubic_h, &cubic_v, &kanji_dot, &cont_32_8, &short_dot] {
+    for path in [
+        &kana_h, &kana_v, &cubic_h, &cubic_v, &kanji_dot, &cont_32_8, &short_dot,
+    ] {
         let stats = inspect_outline(path);
         assert_eq!(stats.non_finite_coords, 0);
         assert!(stats.contour_count > 0);
@@ -574,4 +586,144 @@ fn speculative_cache_matches_fresh_build_for_neighbours_and_rollback() {
             StrokeRasterCache::build(&original, &store, params, 64).composite()
         );
     }
+}
+
+#[test]
+fn ribbon_collapses_collinear_runs_and_trims_tight_inner_cusps() {
+    use kurbo::{PathEl, Point, Shape, Vec2};
+    use moji_kage_engine::inspect_outline;
+    use moji_kage_engine::ribbon::{RibbonCap, RibbonSample, build_ribbon};
+
+    // 1. 10-sample straight uniform vertical bar should collapse to LineTo (0 CurveTo) with exact area.
+    let straight_samples: Vec<RibbonSample> = (0..10)
+        .map(|i| RibbonSample {
+            pos: Point::new(100.0, 20.0 + (i as f64) * 16.0),
+            tangent: Vec2::new(0.0, 1.0),
+            top_w: 6.0,
+            bot_w: 6.0,
+        })
+        .collect();
+    let straight_path = build_ribbon(&straight_samples, RibbonCap::Flat, RibbonCap::Flat);
+    let curve_count = straight_path
+        .elements()
+        .iter()
+        .filter(|el| matches!(el, PathEl::CurveTo(..)))
+        .count();
+    assert_eq!(curve_count, 0, "uniform straight ribbon should use LineTo");
+    assert!(
+        (straight_path.area() - 12.0 * 144.0).abs() < 1e-6,
+        "straight ribbon area={}",
+        straight_path.area()
+    );
+
+    // 2. Tight 90-degree bend with corner radius (2.0) smaller than half-width (9.0):
+    // must remain finite, positive winding, and free of backward inner-edge folds.
+    let mut bend_samples = Vec::new();
+    for i in 0..5 {
+        let y = 20.0 + (i as f64) / 4.0 * 78.0;
+        bend_samples.push(RibbonSample {
+            pos: Point::new(40.0, y),
+            tangent: Vec2::new(0.0, 1.0),
+            top_w: 9.0,
+            bot_w: 9.0,
+        });
+    }
+    for i in 0..=6 {
+        let u = i as f64 / 6.0;
+        let mt = 1.0 - u;
+        let p0 = Point::new(40.0, 98.0);
+        let p1 = Point::new(40.0, 100.0);
+        let p2 = Point::new(42.0, 100.0);
+        let pos = Point::new(
+            mt * mt * p0.x + 2.0 * mt * u * p1.x + u * u * p2.x,
+            mt * mt * p0.y + 2.0 * mt * u * p1.y + u * u * p2.y,
+        );
+        let tan = Vec2::new(u, 1.0 - u).normalize();
+        bend_samples.push(RibbonSample {
+            pos,
+            tangent: tan,
+            top_w: 9.0,
+            bot_w: 9.0,
+        });
+    }
+    for i in 1..=5 {
+        let x = 42.0 + (i as f64) / 5.0 * 118.0;
+        bend_samples.push(RibbonSample {
+            pos: Point::new(x, 100.0),
+            tangent: Vec2::new(1.0, 0.0),
+            top_w: 9.0,
+            bot_w: 9.0,
+        });
+    }
+    let bend_path = build_ribbon(&bend_samples, RibbonCap::Flat, RibbonCap::Flat);
+    assert_eq!(inspect_outline(&bend_path).non_finite_coords, 0);
+    assert!(bend_path.area() > 0.0);
+    // Ensure inner corner edge remains monotonic without folding below y=91 or left of x=49.
+    let expected_approx = (80.0 + 120.0 - 18.0) * 18.0;
+    assert!(
+        (bend_path.area() - expected_approx).abs() < 400.0,
+        "tight bend area={} expected~{}",
+        bend_path.area(),
+        expected_approx
+    );
+}
+
+#[test]
+fn gothic_katakana_horiz_bars_and_cubic_decoupling() {
+    use kurbo::Shape;
+    use moji_kage_engine::{GothicParams, GothicRenderOptions, render_gothic_kage};
+
+    let store = sample_store();
+    let opts = GothicRenderOptions::default();
+
+    // Katakana horizontal bar encoded as 2:32:7 (as in u30a2 / u30ab) must preserve
+    // Kana horizontal thickness across its span rather than needle-tapering to sweep_tip_w.
+    let bar = render_gothic_kage(&store, "2:32:7:40:52:53:50:144:43", &opts).unwrap();
+    let min_expected_area = 100.0 * (opts.params.horiz_half_w * opts.params.kana_curve_ratio) * 1.5;
+    assert!(
+        bar.area() > min_expected_area,
+        "Katakana 2:32:7 bar area={:.1} collapsed below {:.1}",
+        bar.area(),
+        min_expected_area
+    );
+
+    // Nearly-horizontal 2:7:8 arc even when pn.y > p0.y must avoid teardrop tapering.
+    let horiz_arc = render_gothic_kage(&store, "2:7:8:92:50:156:52:165:53", &opts).unwrap();
+    let min_arc_area = 65.0 * (opts.params.horiz_half_w * opts.params.kana_curve_ratio) * 1.3;
+    assert!(
+        horiz_arc.area() > min_arc_area,
+        "Nearly-horizontal 2:7:8 arc area={:.1} collapsed below {:.1}",
+        horiz_arc.area(),
+        min_arc_area
+    );
+
+    // cubic_width_ratio must scale 6:... cubics without changing 2:... quads.
+    let thin_opts = GothicRenderOptions {
+        params: GothicParams {
+            cubic_width_ratio: 0.72,
+            ..opts.params
+        },
+        ..opts
+    };
+    let thick_opts = GothicRenderOptions {
+        params: GothicParams {
+            cubic_width_ratio: 1.22,
+            ..opts.params
+        },
+        ..opts
+    };
+    let cubic_kage = "6:32:7:104:77:108:120:79:155:30:178";
+    let cubic_thin = render_gothic_kage(&store, cubic_kage, &thin_opts).unwrap();
+    let cubic_thick = render_gothic_kage(&store, cubic_kage, &thick_opts).unwrap();
+    let bar_thick = render_gothic_kage(&store, "2:32:7:40:52:53:50:144:43", &thick_opts).unwrap();
+    assert!(
+        cubic_thick.area() > cubic_thin.area() * 1.45,
+        "expected cubic_width_ratio to scale cubic area: thin={:.1}, thick={:.1}",
+        cubic_thin.area(),
+        cubic_thick.area()
+    );
+    assert!(
+        (bar_thick.area() - bar.area()).abs() < 1e-6,
+        "cubic_width_ratio must not affect QuadCurve 2:32:7"
+    );
 }

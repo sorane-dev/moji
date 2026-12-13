@@ -102,7 +102,8 @@ mod tests {
 
     #[test]
     fn overlay_adds_missing_and_broken_aliases_without_overwriting_valid() {
-        let tmp = std::env::temp_dir().join(format!("moji-ai-cat-test-{}.json", std::process::id()));
+        let tmp =
+            std::env::temp_dir().join(format!("moji-ai-cat-test-{}.json", std::process::id()));
         let json = r#"{
           "generated_phase": "TestPhase",
           "items": [

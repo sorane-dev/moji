@@ -7,12 +7,15 @@ use crate::EngineError;
 use crate::analyze::{AnalyzedStroke, DensityConfig};
 use crate::geometry::{
     BendGeometry, Centerline, StraightOrientation, StrokeStylist, classify_curved_role,
-    classify_straight_delta, classify_straight_role, directional_half_w as shared_directional_half_w,
-    extended_head_scales, framing_affine_xy, pt, render_stylist_strokes,
-    render_stylist_strokes_for_source_entry, render_stylist_strokes_per_stroke,
+    classify_straight_delta, classify_straight_role,
+    directional_half_w as shared_directional_half_w, extended_head_scales, framing_affine_xy, pt,
+    render_stylist_strokes, render_stylist_strokes_for_source_entry,
+    render_stylist_strokes_per_stroke,
 };
 use crate::params::GothicParams;
-use crate::ribbon::{RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, unit_or_default};
+use crate::ribbon::{
+    RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, unit_or_default,
+};
 
 /// Options controlling clean-room Kaku-Gothic KAGE glyph synthesis.
 #[derive(Debug, Clone)]
@@ -129,23 +132,16 @@ fn curved_directional_half_w(
     let avg_scale = 0.5 * (scale_h + scale_v);
     let h = (params.horiz_half_w * 0.6 + params.curve_half_w * 0.4) * scale_h;
     let c = params.curve_half_w * avg_scale;
-    let frac = (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.75);
+    let frac =
+        (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.75);
     let blend = h + (c - h) * frac;
     (blend * mod_scale).max(0.35)
 }
 
-fn build_analyzed_stroke(
-    a: &AnalyzedStroke<'_>,
-    params: &GothicParams,
-    out: &mut Vec<BezPath>,
-) {
+fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mut Vec<BezPath>) {
     match a.stroke {
         ExpandedStroke::Straight {
-            head,
-            tail,
-            p1,
-            p2,
-            ..
+            head, tail, p1, p2, ..
         } => build_straight(a, *head, *tail, pt(*p1), pt(*p2), params, out),
         ExpandedStroke::QuadCurve {
             head,
@@ -165,7 +161,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), false, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            false,
+            params,
+            out,
+        ),
         ExpandedStroke::OtsuCurve {
             head,
             tail,
@@ -173,7 +179,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), true, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            true,
+            params,
+            out,
+        ),
         ExpandedStroke::CubicCurve {
             head,
             tail,
@@ -396,7 +412,10 @@ fn build_straight(
         TailShape::ConnectHoriz | TailShape::ConnectVert
     ) {
         base_hw * params.connect_overlap
-    } else if matches!(tail.tail_shape(), TailShape::SweepSharp | TailShape::DotStop) {
+    } else if matches!(
+        tail.tail_shape(),
+        TailShape::SweepSharp | TailShape::DotStop
+    ) {
         0.0
     } else {
         base_hw * params.open_end_ext
@@ -418,6 +437,7 @@ fn build_straight(
             role.is_right_sweep,
             role.is_short_dot,
             role.is_teardrop_dot,
+            false,
             a,
             params,
         );
@@ -443,6 +463,7 @@ fn stroke_width_profile(
     is_right_sweep: bool,
     is_short_dot: bool,
     is_teardrop_dot: bool,
+    is_horiz_kana_bar_sweep: bool,
     a: &AnalyzedStroke<'_>,
     params: &GothicParams,
 ) -> f64 {
@@ -479,7 +500,9 @@ fn stroke_width_profile(
 
     match t_shape {
         TailShape::SweepSharp => {
-            if taper_t > params.sweep_taper_start {
+            if is_horiz_kana_bar_sweep {
+                w *= params.kana_curve_ratio;
+            } else if taper_t > params.sweep_taper_start {
                 let u = ((taper_t - params.sweep_taper_start)
                     / (1.0 - params.sweep_taper_start).max(0.05))
                 .clamp(0.0, 1.0);
@@ -517,7 +540,20 @@ fn build_curved_centerline(
     let n = ((len / 6.0).ceil() as usize).clamp(14, 28);
     let (p0, t0) = cl.eval_pos_tan(0.0);
     let (pn, tn) = cl.eval_pos_tan(1.0);
-    let role = classify_curved_role(head, tail, p0, pn, cl, len, 62.0, a.dot_tail_chained);
+    let mut role = classify_curved_role(head, tail, p0, pn, cl, len, 62.0, a.dot_tail_chained);
+    let is_horiz_quad =
+        matches!(cl, Centerline::Quad(_)) && (pn.x - p0.x).abs() > 1.75 * (pn.y - p0.y).abs();
+    if is_horiz_quad {
+        role.is_teardrop_dot = false;
+    }
+    let is_horiz_kana_bar_sweep = is_horiz_quad
+        && head.head_shape() == HeadShape::ConnectVert
+        && tail.tail_shape() == TailShape::SweepSharp;
+    let cubic_scale = if cl.is_cubic() {
+        params.cubic_width_ratio
+    } else {
+        1.0
+    };
 
     let split_opt = cl.straight_split();
     let (head_sh, head_sv) = extended_head_scales(head);
@@ -546,14 +582,14 @@ fn build_curved_centerline(
             }
         } else {
             (
-                curved_directional_half_w(
+                (curved_directional_half_w(
                     tan,
                     params,
                     a.scale_h * head_sh,
                     a.scale_v * head_sv,
                     a.modifier_scale,
-                )
-                .max(0.45),
+                ) * cubic_scale)
+                    .max(0.45),
                 u,
             )
         };
@@ -566,6 +602,7 @@ fn build_curved_centerline(
             role.is_right_sweep,
             role.is_short_dot,
             role.is_teardrop_dot,
+            is_horiz_kana_bar_sweep,
             a,
             params,
         );
@@ -725,7 +762,9 @@ fn build_bend(
     }
 
     let pe = match tail.tail_shape() {
-        TailShape::ConnectHoriz | TailShape::ConnectVert => p3 + bg.d2 * (hw2 * params.connect_overlap),
+        TailShape::ConnectHoriz | TailShape::ConnectVert => {
+            p3 + bg.d2 * (hw2 * params.connect_overlap)
+        }
         TailShape::HookUpRight | TailShape::HookLeft | TailShape::SweepSharp => p3,
         _ => p3 + bg.d2 * (hw2 * params.open_end_ext),
     };
@@ -734,9 +773,8 @@ fn build_bend(
     for i in 1..=n2 {
         let u = i as f64 / n2 as f64;
         let w = if tail.tail_shape() == TailShape::SweepSharp && u > params.sweep_taper_start {
-            let tu = ((u - params.sweep_taper_start)
-                / (1.0 - params.sweep_taper_start).max(0.05))
-            .clamp(0.0, 1.0);
+            let tu = ((u - params.sweep_taper_start) / (1.0 - params.sweep_taper_start).max(0.05))
+                .clamp(0.0, 1.0);
             let taper = (1.0 - tu.powf(params.sweep_taper_exp)).max(0.0);
             let tip = (hw2 * params.sweep_tip_w).max(0.30);
             tip + (hw2 - tip) * taper
@@ -813,7 +851,8 @@ fn build_gothic_hook_polygon(
     let outer_base = anchor + s_perp * (stem_hw * 0.35);
     let outer_tip = anchor + hook_vec;
     let inner_tip = outer_tip + n_in * full_tip;
-    let inner_base = anchor - sdir * (stem_hw * 0.15) + s_perp * (stem_hw * 0.35) + n_in * full_heel;
+    let inner_base =
+        anchor - sdir * (stem_hw * 0.15) + s_perp * (stem_hw * 0.35) + n_in * full_heel;
 
     path.move_to(outer_base);
     path.line_to(outer_tip);

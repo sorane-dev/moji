@@ -1,6 +1,6 @@
 use burn::nn::{
-    conv::{Conv2d, Conv2dConfig},
     Embedding, EmbeddingConfig, LayerNorm, LayerNormConfig, Linear, LinearConfig, PaddingConfig2d,
+    conv::{Conv2d, Conv2dConfig},
 };
 use burn::prelude::*;
 use burn::tensor::activation::{gelu, log_softmax, sigmoid, softmax};
@@ -38,18 +38,12 @@ pub fn kind_to_idx(k: StrokeKind) -> usize {
 
 pub fn head_to_idx(h: u32) -> usize {
     let base = h % 100;
-    HEAD_VOCAB
-        .iter()
-        .position(|&v| v == base)
-        .unwrap_or(0)
+    HEAD_VOCAB.iter().position(|&v| v == base).unwrap_or(0)
 }
 
 pub fn tail_to_idx(t: u32) -> usize {
     let base = t % 100;
-    TAIL_VOCAB
-        .iter()
-        .position(|&v| v == base)
-        .unwrap_or(0)
+    TAIL_VOCAB.iter().position(|&v| v == base).unwrap_or(0)
 }
 
 #[derive(Debug, Clone)]
@@ -122,10 +116,7 @@ impl MultiHeadAttn {
             scores = scores + bias;
         }
         let probs = softmax(scores, 3);
-        let ctx = probs
-            .matmul(v)
-            .swap_dims(1, 2)
-            .reshape([b, tq, dm]);
+        let ctx = probs.matmul(v).swap_dims(1, 2).reshape([b, tq, dm]);
         self.wo.forward(ctx)
     }
 }
@@ -154,12 +145,7 @@ impl DecoderLayer {
         }
     }
 
-    fn forward(
-        &self,
-        x: Tensor<3>,
-        memory: Tensor<3>,
-        causal_bias: Tensor<4>,
-    ) -> Tensor<3> {
+    fn forward(&self, x: Tensor<3>, memory: Tensor<3>, causal_bias: Tensor<4>) -> Tensor<3> {
         let q1 = self.ln1.forward(x.clone());
         let x = x + self
             .self_attn
@@ -257,8 +243,7 @@ impl KageStrokeNet {
         // [B, 128, 8, 8] -> [B, 64, 128]
         let tokens = x.reshape([b, 128, 64]).swap_dims(1, 2);
         let pos_ids: Vec<i64> = (0..64i64).collect();
-        let pos = Tensor::<1, Int>::from_ints(pos_ids.as_slice(), &device)
-            .reshape([1, 64]);
+        let pos = Tensor::<1, Int>::from_ints(pos_ids.as_slice(), &device).reshape([1, 64]);
         let pos_emb = self.vis_pos.forward(pos);
         tokens + pos_emb
     }
@@ -283,7 +268,9 @@ impl KageStrokeNet {
             + self.step_pos_emb.forward(pos);
 
         let causal_bias = make_causal_bias(t, &device);
-        let x = self.layer1.forward(x, visual_memory.clone(), causal_bias.clone());
+        let x = self
+            .layer1
+            .forward(x, visual_memory.clone(), causal_bias.clone());
         let x = self.layer2.forward(x, visual_memory, causal_bias);
         let x = self.out_ln.forward(x);
 
@@ -307,7 +294,14 @@ impl KageStrokeNet {
             batch.prev_coords,
         );
 
-        let stop_loss = masked_ce_3d(out.stop_logits, batch.tgt_stop, batch.step_valid_mask, b, t, 2);
+        let stop_loss = masked_ce_3d(
+            out.stop_logits,
+            batch.tgt_stop,
+            batch.step_valid_mask,
+            b,
+            t,
+            2,
+        );
         let kind_loss = masked_ce_3d(
             out.kind_logits,
             batch.tgt_kind,
@@ -336,8 +330,7 @@ impl KageStrokeNet {
         let diff = (out.coords - batch.tgt_coords) * batch.coord_mask.clone();
         let abs_diff = diff.abs();
         let beta = 0.05f32;
-        let smooth_l1 = (abs_diff.clone() - beta * 0.5)
-            .clamp(0.0, 10.0)
+        let smooth_l1 = (abs_diff.clone() - beta * 0.5).clamp(0.0, 10.0)
             + (abs_diff.clamp(0.0, beta).powf_scalar(2.0) / (2.0 * beta));
         let coord_denom = batch.coord_mask.sum() + 1e-4;
         let coord_loss = smooth_l1.sum() / coord_denom;
@@ -374,10 +367,26 @@ impl KageStrokeNet {
                 break;
             }
 
-            let kind_v = out.kind_logits.into_data().try_to_vec::<f32>().unwrap_or_default();
-            let head_v = out.head_logits.into_data().try_to_vec::<f32>().unwrap_or_default();
-            let tail_v = out.tail_logits.into_data().try_to_vec::<f32>().unwrap_or_default();
-            let coord_v = out.coords.into_data().try_to_vec::<f32>().unwrap_or_default();
+            let kind_v = out
+                .kind_logits
+                .into_data()
+                .try_to_vec::<f32>()
+                .unwrap_or_default();
+            let head_v = out
+                .head_logits
+                .into_data()
+                .try_to_vec::<f32>()
+                .unwrap_or_default();
+            let tail_v = out
+                .tail_logits
+                .into_data()
+                .try_to_vec::<f32>()
+                .unwrap_or_default();
+            let coord_v = out
+                .coords
+                .into_data()
+                .try_to_vec::<f32>()
+                .unwrap_or_default();
 
             let k_idx = argmax(&kind_v[t * KIND_CLASSES..(t + 1) * KIND_CLASSES]);
             let h_idx = argmax(&head_v[t * HEAD_CLASSES..(t + 1) * HEAD_CLASSES]);

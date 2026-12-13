@@ -1,8 +1,8 @@
 use burn::prelude::*;
-use moji_glyph_io::{extract_features_from_ink, is_non_empty_kage, GlyphFeatures, GlyphWikiDataset};
-use moji_kage_engine::{
-    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
+use moji_glyph_io::{
+    GlyphFeatures, GlyphWikiDataset, extract_features_from_ink, is_non_empty_kage,
 };
+use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::doc::{
     KageEntry, KageGlyph, KageStroke, Point, parse_kage_lossy, resolve_glyph,
 };
@@ -10,8 +10,8 @@ use moji_kage_format::doc::{
 use crate::index::classify_glyphwiki_name;
 use crate::neural::batch_features_to_tensor;
 use crate::neural::stroke_net::{
-    head_to_idx, kind_to_idx, tail_to_idx, StrokeBatch, HEAD_CLASSES, MAX_STROKE_STEPS,
-    TAIL_CLASSES,
+    HEAD_CLASSES, MAX_STROKE_STEPS, StrokeBatch, TAIL_CLASSES, head_to_idx, kind_to_idx,
+    tail_to_idx,
 };
 
 #[derive(Debug, Clone)]
@@ -202,7 +202,12 @@ pub fn make_contrastive_views(
     for (i, name) in names.iter().enumerate() {
         let raw = gw.lookup(name).unwrap_or("1:0:0:20:100:180:100");
         let (parsed, _) = parse_kage_lossy(raw);
-        let m_a = rasterize_glyph(&parsed, &gw.store, StyleParams::for_style(FontStyle::Mincho), 64);
+        let m_a = rasterize_glyph(
+            &parsed,
+            &gw.store,
+            StyleParams::for_style(FontStyle::Mincho),
+            64,
+        );
 
         let expanded = resolve_glyph(&parsed, &gw.store, 12);
         let mut strokes: Vec<KageStroke> = expanded.into_iter().map(|e| e.stroke).collect();
@@ -317,7 +322,8 @@ pub fn collate_stroke_batch(samples: &[&StrokeTrainingSample], device: &Device) 
         tgt_head: Tensor::<1, Int>::from_ints(tgt_head.as_slice(), device).reshape([b, t]),
         tgt_tail: Tensor::<1, Int>::from_ints(tgt_tail.as_slice(), device).reshape([b, t]),
         tgt_coords: Tensor::<1>::from_floats(tgt_coords.as_slice(), device).reshape([b, t, 8]),
-        step_valid_mask: Tensor::<1>::from_floats(step_valid_mask.as_slice(), device).reshape([b, t]),
+        step_valid_mask: Tensor::<1>::from_floats(step_valid_mask.as_slice(), device)
+            .reshape([b, t]),
         stroke_active_mask: Tensor::<1>::from_floats(stroke_active_mask.as_slice(), device)
             .reshape([b, t]),
         coord_mask: Tensor::<1>::from_floats(coord_mask.as_slice(), device).reshape([b, t, 8]),

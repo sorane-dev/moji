@@ -280,6 +280,7 @@ pub fn write_gothic_eval_outputs(
         kanji_holdout: &'a AggregateSummary,
         by_bucket: &'a BTreeMap<String, AggregateSummary>,
         ivs_preservation_rate: f64,
+        ivs_pairs: &'a [IvsPairResult],
     }
 
     let summary_json = SummaryJson {
@@ -296,6 +297,7 @@ pub fn write_gothic_eval_outputs(
         kanji_holdout: &report.kanji_holdout,
         by_bucket: &report.by_bucket,
         ivs_preservation_rate: report.ivs_preservation_rate,
+        ivs_pairs: &report.ivs_pairs,
     };
     fs::write(
         out_dir.join("metrics.json"),
@@ -401,11 +403,7 @@ pub fn write_gothic_eval_outputs(
         .filter(|g| g.split == "specimen")
         .take(36)
         .collect();
-    render_sheet_for(
-        &specimens,
-        "specimens.png",
-        &format!("{title} - SPECIMENS"),
-    )?;
+    render_sheet_for(&specimens, "specimens.png", &format!("{title} - SPECIMENS"))?;
 
     let mut worst: Vec<&GothicGlyphEval> = report
         .items

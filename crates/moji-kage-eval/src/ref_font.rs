@@ -93,9 +93,15 @@ impl RefFont {
         };
 
         let font = FontRef::new(&bytes).map_err(|e| EvalError::FontRead(e.to_string()))?;
-        let head = font.head().map_err(|e| EvalError::FontRead(e.to_string()))?;
-        let hhea = font.hhea().map_err(|e| EvalError::FontRead(e.to_string()))?;
-        let maxp = font.maxp().map_err(|e| EvalError::FontRead(e.to_string()))?;
+        let head = font
+            .head()
+            .map_err(|e| EvalError::FontRead(e.to_string()))?;
+        let hhea = font
+            .hhea()
+            .map_err(|e| EvalError::FontRead(e.to_string()))?;
+        let maxp = font
+            .maxp()
+            .map_err(|e| EvalError::FontRead(e.to_string()))?;
 
         let units_per_em_raw = head.units_per_em();
         let units_per_em = f64::from(units_per_em_raw);

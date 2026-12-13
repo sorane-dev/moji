@@ -1,10 +1,10 @@
+use moji_kage_engine::{RenderOptions, render_glyph};
 use moji_kage_eval::metrics::{
     RefDistanceField, chamfer_and_hausdorff95, chamfer_and_hausdorff95_with_ref_dt,
     chamfer_with_ref_dt, compute_ious, compute_ssim, count_enclosed_counters,
     distance_transform_2d,
 };
 use moji_kage_eval::raster::rasterize_kage_path;
-use moji_kage_engine::{RenderOptions, render_glyph};
 use moji_kage_format::MemoryGlyphStore;
 
 #[test]
@@ -123,7 +123,11 @@ fn png_gray4_roundtrips_even_and_odd_widths() {
         let decoded = &buf[..frame.buffer_size()];
         let unpack = |x: usize, y: usize| -> u8 {
             let b = decoded[y * row_bytes + x / 2];
-            if x.is_multiple_of(2) { b >> 4 } else { b & 0x0F }
+            if x.is_multiple_of(2) {
+                b >> 4
+            } else {
+                b & 0x0F
+            }
         };
 
         assert_eq!(unpack(0, 0), 0); // 0 -> 0

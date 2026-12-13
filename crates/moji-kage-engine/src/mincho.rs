@@ -7,9 +7,10 @@ use crate::EngineError;
 use crate::analyze::{AnalyzedStroke, DensityConfig};
 use crate::geometry::{
     BendGeometry, Centerline, StraightOrientation, StrokeStylist, classify_curved_role,
-    classify_straight_delta, classify_straight_role, directional_half_w as shared_directional_half_w,
-    extended_head_scales, framing_affine_xy, pt, render_stylist_strokes,
-    render_stylist_strokes_for_source_entry, render_stylist_strokes_per_stroke,
+    classify_straight_delta, classify_straight_role,
+    directional_half_w as shared_directional_half_w, extended_head_scales, framing_affine_xy, pt,
+    render_stylist_strokes, render_stylist_strokes_for_source_entry,
+    render_stylist_strokes_per_stroke,
 };
 use crate::params::MinchoParams;
 use crate::ribbon::{
@@ -139,23 +140,16 @@ fn curved_directional_half_w(
     let sin2 = t.y * t.y;
     let h = (params.horiz_half_w * 1.15) * scale_h;
     let c = params.curve_half_w * scale_v;
-    let frac = (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.70);
+    let frac =
+        (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.70);
     let blend = h + (c - h) * frac;
     (blend * mod_scale).max(0.35)
 }
 
-fn build_analyzed_stroke(
-    a: &AnalyzedStroke<'_>,
-    params: &MinchoParams,
-    out: &mut Vec<BezPath>,
-) {
+fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &MinchoParams, out: &mut Vec<BezPath>) {
     match a.stroke {
         ExpandedStroke::Straight {
-            head,
-            tail,
-            p1,
-            p2,
-            ..
+            head, tail, p1, p2, ..
         } => build_straight(a, *head, *tail, pt(*p1), pt(*p2), params, out),
         ExpandedStroke::QuadCurve {
             head,
@@ -175,7 +169,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), false, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            false,
+            params,
+            out,
+        ),
         ExpandedStroke::OtsuCurve {
             head,
             tail,
@@ -183,7 +187,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), true, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            true,
+            params,
+            out,
+        ),
         ExpandedStroke::CubicCurve {
             head,
             tail,
@@ -330,7 +344,9 @@ fn build_straight(
         }
 
         let start_cap = match h_code.head_shape() {
-            HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+            HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+                RibbonCap::Flat
+            }
             HeadShape::CornerTopLeft => {
                 let over = params.corner_tl_overhang * a.scale_v;
                 let left_pt = s + Vec2::new(-hw - over * 0.5, -over);
@@ -447,12 +463,16 @@ fn build_straight(
         });
     }
     let start_cap = match head.head_shape() {
-        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+            RibbonCap::Flat
+        }
         HeadShape::ThinStart => RibbonCap::Round { bulge: 0.55 },
         _ => RibbonCap::Round { bulge: 0.45 },
     };
     let end_cap = match tail.tail_shape() {
-        TailShape::SweepSharp => RibbonCap::Pointed { tip_ext: base_hw * 1.2 },
+        TailShape::SweepSharp => RibbonCap::Pointed {
+            tip_ext: base_hw * 1.2,
+        },
         TailShape::ConnectHoriz | TailShape::ConnectVert => RibbonCap::Flat,
         _ => RibbonCap::Round { bulge: 0.5 },
     };
@@ -618,8 +638,7 @@ fn build_curved_centerline(
     let hook_damp = (len / 42.0).clamp(0.55, 1.0);
     let end_cap = if role.is_right_sweep {
         let max_w = params.right_sweep_max_w * a.scale_v * a.modifier_scale;
-        let foot_scale =
-            ((195.0 - pn.x) / params.right_sweep_foot_len.max(1.0)).clamp(0.4, 1.0);
+        let foot_scale = ((195.0 - pn.x) / params.right_sweep_foot_len.max(1.0)).clamp(0.4, 1.0);
         let eff_len = params.right_sweep_foot_len * a.scale_v * foot_scale;
         let foot_dir = unit_or_default(
             Vec2::new(eff_len, params.right_sweep_foot_drop * a.scale_v),
@@ -653,7 +672,10 @@ fn build_curved_centerline(
                 },
             },
             TailShape::HookLeft => {
-                let end_hw = samples.last().map(|s| s.top_w).unwrap_or(params.curve_half_w);
+                let end_hw = samples
+                    .last()
+                    .map(|s| s.top_w)
+                    .unwrap_or(params.curve_half_w);
                 out.push(build_hook_polygon(
                     pn,
                     tn,
@@ -667,7 +689,10 @@ fn build_curved_centerline(
                 RibbonCap::Round { bulge: 0.5 }
             }
             TailShape::HookUpRight => {
-                let end_hw = samples.last().map(|s| s.top_w).unwrap_or(params.curve_half_w);
+                let end_hw = samples
+                    .last()
+                    .map(|s| s.top_w)
+                    .unwrap_or(params.curve_half_w);
                 out.push(build_hook_polygon(
                     pn,
                     tn,
@@ -793,7 +818,10 @@ fn build_bend(
     }
 
     // Second leg: c_out -> p3
-    let has_hook = matches!(tail.tail_shape(), TailShape::HookUpRight | TailShape::HookLeft);
+    let has_hook = matches!(
+        tail.tail_shape(),
+        TailShape::HookUpRight | TailShape::HookLeft
+    );
     let n2 = ((bg.l2 - bg.r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
     for i in 1..=n2 {
         let u = i as f64 / n2 as f64;
@@ -811,7 +839,9 @@ fn build_bend(
     }
 
     let start_cap = match head.head_shape() {
-        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+            RibbonCap::Flat
+        }
         HeadShape::CornerTopRight => {
             let ex = params.corner_tr_extra_x * a.scale_v;
             let ey = params.corner_tr_extra_y * a.scale_v;

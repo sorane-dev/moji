@@ -3,15 +3,15 @@
 このドキュメントでは、`moji` における **クリーンルーム実装の Pure Rust KAGE エンジン**、**Pure Rust AI KAGE 導出エンジン**（[Burn](https://burn.dev/) + 構造解析のハイブリッド構成）、および **Leptos WASM 製の Web 版 KAGE エディター** の設計と検証結果をまとめています。
 
 > **クリーンルーム設計とコア統合**
-> すべての KAGE クレートはゼロから設計・実装しており、GPL-3.0 ライセンスの `kurgm/kage-engine` / `kurgm/kage-editor` のソースコードは参照・流用していません。以前は AI/エディター系と本流レンダラでパーサ・展開・描画クレートが並存していましたが、現在は全系統が [`crates/moji-kage-format`](kage-engine.md)（形式解析・部品展開）と [`crates/moji-kage-engine`](kage-engine.md)（既定 [`mincho-v4`](../presets/mincho-v4.json) 明朝・ゴシック・骨格レンダリング・SVG/ラスタ化）へ一本化されています（`MIT OR Apache-2.0`）。[`crates/moji-kage-engine`](kage-engine.md) および `crates/moji-kage-font`（TrueType `.ttf` 生成）を `moji-kage-ai-cli`（`export-kage --ttf`）と Web エディター（WASM 直接描画・SVG/TTF 書き出し）の双方へ統合し、AI 導出・フィットギャップ監査連携・エディター編集・実フォント生成を一気通貫のクリーンルーム・パイプラインとして運用できます。
+> すべての KAGE クレートはゼロから設計・実装しており、GPL-3.0 ライセンスの `kurgm/kage-engine` / `kurgm/kage-editor` のソースコードは参照・流用していません。以前は AI/エディター系と本流レンダラでパーサ・展開・描画クレートが並存していましたが、現在は全系統が [`crates/moji-kage-format`](kage-engine.md)（形式解析・部品展開）と [`crates/moji-kage-engine`](kage-engine.md)（既定 [`mincho-v5`](../presets/mincho-v5.json) 明朝・ゴシック・骨格レンダリング・SVG/ラスタ化）へ一本化されています（`MIT OR Apache-2.0`）。[`crates/moji-kage-engine`](kage-engine.md) および `crates/moji-kage-font`（TrueType `.ttf` 生成）を `moji-kage-ai-cli`（`export-kage --ttf`）と Web エディター（WASM 直接描画・SVG/TTF 書き出し）の双方へ統合し、AI 導出・フィットギャップ監査連携・エディター編集・実フォント生成を一気通貫のクリーンルーム・パイプラインとして運用できます。
 
 ## ワークスペース構成
 
-Web エディター・AI 導出系は共通の KAGE コア（`moji-kage-format` + `moji-kage-engine`）の上に構築し、ネイティブ（CLI/サーバー）と `wasm32-unknown-unknown`（ブラウザ WASM）の双方で同じ構造展開と `mincho-v4`・`moji-kage-font` 生成を利用します。
+Web エディター・AI 導出系は共通の KAGE コア（`moji-kage-format` + `moji-kage-engine`）の上に構築し、ネイティブ（CLI/サーバー）と `wasm32-unknown-unknown`（ブラウザ WASM）の双方で同じ構造展開と `mincho-v5`・`moji-kage-font` 生成を利用します。
 
 ```mermaid
 flowchart LR
-    FMT["moji-kage-format (構文・doc AST・部品展開)"] --> ENG["moji-kage-engine (mincho-v4 / ゴシック / 骨格 / ラスタ)"]
+    FMT["moji-kage-format (構文・doc AST・部品展開)"] --> ENG["moji-kage-engine (mincho-v5 / ゴシック / 骨格 / ラスタ)"]
     FMT --> IO["moji-glyph-io (TTF/PNG/GlyphWiki/GJ)"]
     FMT --> AI["moji-kage-ai (Hybrid + Burn 0.22.1)"]
     ENG --> AI
@@ -31,11 +31,11 @@ flowchart LR
 | クレート | 主な責務 | 主な型・関数 | ターゲット |
 | --- | --- | --- | --- |
 | `crates/moji-kage-format` | 200x200 KAGE パーサ、`doc` 編集 AST、`99:` 部品展開、GlyphWiki ダンプ読込（`native-io`） | `KageGlyph`, `parse_kage_doc`, `resolve_glyph`, `expand_glyph`, `MemoryGlyphStore` | Native / WASM (`native-io` 除く) |
-| `crates/moji-kage-engine` | `mincho-v4` 明朝・ゴシック・骨格の統一レンダラ、重なり除去（`boolean-ops`）、SVG/ラスタ化（`raster`） | `render_glyph`, `render_doc_glyph`, `rendered_to_svg`, `rasterize_doc_glyph`, `StyleParams` | Native / WASM |
+| `crates/moji-kage-engine` | `mincho-v5` 明朝・ゴシック・骨格の統一レンダラ、重なり除去（`boolean-ops`）、SVG/ラスタ化（`raster`） | `render_glyph`, `render_doc_glyph`, `rendered_to_svg`, `rasterize_doc_glyph`, `StyleParams` | Native / WASM |
 | `crates/moji-glyph-io` | TTF/OTF 抽出（`ttf-parser`）、画像二値化・スケルトン・EDT、GlyphWiki データセット構築、未定義 GJ 監査 | `TargetGlyph`, `GlyphWikiDataset`, `GjAuditReport`, `audit_missing_gj` | Native / WASM (`native-io` 除く) |
 | `crates/moji-kage-ai` | 検索索引（`.mki`）、部品合成・骨格トレース・逆レンダリング座標最適化、Burn 学習・推論 | `GlyphIndex`, `HybridKageDeriver`, `GlyphEncoderNet`, `KageStrokeNet`, `optimize_kage`, `evaluate_kage` | Native / WASM (推論・最適化) |
 | `crates/moji-kage-ai-cli` | `moji-kage-ai` CLI（`audit-gj`, `index-glyphwiki`, `train`, `derive --resume --jobs`, `eval`, `bench`, `render`, `export-kage --ttf`, `export-showcase`, `serve`）と Axum API サーバー | `build_router`, `ServerState`, `SavedDraftRecord`, `collect_export_bundle`, `build_bundle_ttf`, `build_showcase_pack` | Native |
-| `crates/moji-kage-editor` | ブラウザ完結 Pure Rust Web KAGE エディター（`mincho-v4` 描画 + TTF/SVG 出力 + WASM スナップ + `/fit-gap/` `#import=` 連携 + 静的 `gj-showcase.json` レビュー & IndexedDB） | `App`, `EditorState`, `GlyphCanvas`, `StrokeInspector`, `LeftSidebar`, `AiPanel`, `decode_import_hash`, `build_single_glyph_ttf` | WASM (`wasm32-unknown-unknown`) |
+| `crates/moji-kage-editor` | ブラウザ完結 Pure Rust Web KAGE エディター（`mincho-v5` 描画 + TTF/SVG 出力 + WASM スナップ + `/fit-gap/` `#import=` 連携 + 静的 `gj-showcase.json` レビュー & IndexedDB） | `App`, `EditorState`, `GlyphCanvas`, `StrokeInspector`, `LeftSidebar`, `AiPanel`, `decode_import_hash`, `build_single_glyph_ttf` | WASM (`wasm32-unknown-unknown`) |
 
 ## 行政事務標準文字（GJ）の未KAGE定義監査
 
@@ -255,8 +255,8 @@ dump="$src/glyphwiki/dump.tar.gz"
 
 [Leptos](https://leptos.dev/) (`0.8.23` / CSR) で構築し、`trunk build --release --public-url ./ --dist ../../site/public/kage-editor` で Pure Rust WASM バンドルを生成します。
 
-- **SVG 直接編集 + `文選明朝 (mincho-v4)`**: `moji-kage-engine`（既定 `mincho-v4` 文選明朝合成）・ゴシック・骨格の即時切替に対応しつつ、`200x200` 座標系での画・部品ドラッグ、制御点編集、グリッドスナップ、Undo / Redo、新規ストローク追加（直線/曲線/折れ/複曲線/縦払）、部品展開 (`Expand to Strokes`) がそのまま動作します。
-- **ブラウザ内 WASM 支援・直接フォント出力**: ローカル画像・TTF/OTF 読込、オーバーレイ・左右比較・差分ヒートマップ（`compute_diff_rgba`）、リアルタイム IoU / Chamfer 表示、`WASM スナップ`、オフライン複数候補導出（`derive_skeleton_candidates`）、`mincho-v4` + `linesweeper` 重なり除去 SVG 出力、単体 **`TTF 出力`**（`moji-kage-font` による Plane-16 / IVS 基底コードポイント・`U+E000` 入りの実 `.ttf` 生成）、および **`KAGE+依存出力`** を提供します。
+- **SVG 直接編集 + `文選明朝 (mincho-v5)`**: `moji-kage-engine`（既定 `mincho-v5` 文選明朝合成）・ゴシック・骨格の即時切替に対応しつつ、`200x200` 座標系での画・部品ドラッグ、制御点編集、グリッドスナップ、Undo / Redo、新規ストローク追加（直線/曲線/折れ/複曲線/縦払）、部品展開 (`Expand to Strokes`) がそのまま動作します。
+- **ブラウザ内 WASM 支援・直接フォント出力**: ローカル画像・TTF/OTF 読込、オーバーレイ・左右比較・差分ヒートマップ（`compute_diff_rgba`）、リアルタイム IoU / Chamfer 表示、`WASM スナップ`、オフライン複数候補導出（`derive_skeleton_candidates`）、`mincho-v5` + `linesweeper` 重なり除去 SVG 出力、単体 **`TTF 出力`**（`moji-kage-font` による Plane-16 / IVS 基底コードポイント・`U+E000` 入りの実 `.ttf` 生成）、および **`KAGE+依存出力`** を提供します。
 - **フィットギャップ監査ビューアとの連携** — [要確認の字形一覧](https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai_review) から「KAGE Studio で編集」を開くと、参照画像と KAGE 定義、部品が引き継がれます。カタログには 2,709 字を収録し、監査ビューアでは既存の公式定義がある 3 字を優先します。
 
 ### 共同検査と MCP
@@ -366,10 +366,10 @@ cargo build --release -p moji-kage-ai-cli
 [`.github/workflows/deploy-site.yml`](../.github/workflows/deploy-site.yml) により、`main` への反映時に `crates/moji-kage-editor` を `site/public/kage-editor/` へビルドしたうえで Cloudflare Worker `moji`（[`site/wrangler.jsonc`](../site/wrangler.jsonc)）およびキャッシュ・MIME ヘッダー設定（[`site/public/_headers`](../site/public/_headers)）とともに `https://moji.sorane.dev/` へデプロイします。
 
 - 公開パス:
-  - `https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai` — フィットギャップ監査ビューア（`mincho-v4` 評価 · IPAmj + acgjm 公式 + 未定義 AI補完 GJ 2,706 字種（既存公式 3 字保持で全 9,420 GJ 字種網羅）・`AI補完 要確認`・`KAGE Studio で編集 ↗` 連携、[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) にて `--ai-catalog crates/moji-kage-editor/public/gj-catalog.json` を既定オーバーレイ）
-  - `https://moji.sorane.dev/kage-editor/` — Web 版 KAGE エディター（`mincho-v4` + 単体 `.ttf` 生成 + `/fit-gap/` `#import=` 連携 + 初期 100 字種 & 遅延ロード全 2,709 字種レビュー対応、`?gj=GJxxxxxx` 指定可）
+  - `https://moji.sorane.dev/fit-gap/?cohort=acgjm_ai` — フィットギャップ監査ビューア（`mincho-v5` 評価 · IPAmj + acgjm 公式 + 未定義 AI補完 GJ 2,706 字種（既存公式 3 字保持で全 9,420 GJ 字種網羅）・`AI補完 要確認`・`KAGE Studio で編集 ↗` 連携、[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh) にて `--ai-catalog crates/moji-kage-editor/public/gj-catalog.json` を既定オーバーレイ）
+  - `https://moji.sorane.dev/kage-editor/` — Web 版 KAGE エディター（`mincho-v5` + 単体 `.ttf` 生成 + `/fit-gap/` `#import=` 連携 + 初期 100 字種 & 遅延ロード全 2,709 字種レビュー対応、`?gj=GJxxxxxx` 指定可）
   - `https://moji.sorane.dev/kage-editor/report.html` — 現行カタログの集計と旧版 2,710 件の検証資料（[`crates/moji-kage-editor/public/report.html`](../crates/moji-kage-editor/public/report.html) · 各 GJ からエディター直結リンク対応）
   - `https://moji.sorane.dev/kage-editor/gj-showcase.json` — 初回読込・層別 100 字種レビューパック（[`crates/moji-kage-editor/public/gj-showcase.json`](../crates/moji-kage-editor/public/gj-showcase.json)）
   - `https://moji.sorane.dev/kage-editor/gj-catalog.json` — 遅延ロード用 全未定義 GJ 2,709 字種コンパクトカタログ（[`crates/moji-kage-editor/public/gj-catalog.json`](../crates/moji-kage-editor/public/gj-catalog.json) · 参照 PNG / 複数候補省略）
-- 公開サイト上ではサーバー API 無しでも `/fit-gap/` からの基準字形重ね合わせ編集、`gj-showcase.json` + 遅延ロード `gj-catalog.json` による全未定義 GJ 2,709 字種の検索・閲覧・編集、`文選明朝 (mincho-v4)` 表示、`WASM スナップ`、ブラウザ IndexedDB 保存と **`レビューJSONL出力`**、SVG / **`TTF 出力`** / **`KAGE+依存出力`** がブラウザ完結で動作します（Burn AI によるリアルタイム再導出・複数文字一括 TTF 承認エクスポートを使う場合はローカルで `moji-kage-ai serve` を起動してください）。
+- 公開サイト上ではサーバー API 無しでも `/fit-gap/` からの基準字形重ね合わせ編集、`gj-showcase.json` + 遅延ロード `gj-catalog.json` による全未定義 GJ 2,709 字種の検索・閲覧・編集、`文選明朝 (mincho-v5)` 表示、`WASM スナップ`、ブラウザ IndexedDB 保存と **`レビューJSONL出力`**、SVG / **`TTF 出力`** / **`KAGE+依存出力`** がブラウザ完結で動作します（Burn AI によるリアルタイム再導出・複数文字一括 TTF 承認エクスポートを使う場合はローカルで `moji-kage-ai serve` を起動してください）。
 - PR や push の検証は [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) が全クレートの `cargo test` と WASM ビルドを自動チェックします。

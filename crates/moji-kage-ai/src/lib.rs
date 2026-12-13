@@ -3,10 +3,10 @@ pub mod deriver;
 pub mod eval;
 #[cfg(feature = "native")]
 pub mod index;
+mod landmarks;
 #[cfg(feature = "burn-ml")]
 pub mod neural;
 pub mod optimizer;
-mod landmarks;
 mod ranker;
 mod reconstruct;
 mod repair;
@@ -18,16 +18,16 @@ mod topology;
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
 pub use eval::{
-    compute_diff_rgba, count_tiny_strokes, evaluate_kage, evaluate_rendered_128,
-    evaluate_rendered_128_detailed, QualityReport, TriageStatus,
+    QualityReport, TriageStatus, compute_diff_rgba, count_tiny_strokes, evaluate_kage,
+    evaluate_rendered_128, evaluate_rendered_128_detailed,
 };
 #[cfg(feature = "native")]
 pub use index::{
-    classify_glyphwiki_name, compute_descriptor_64, merge_approved_into_dataset, quantize_unit_emb,
-    GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit,
+    GlyphCategory, GlyphIndex, IndexEntry, IndexSearchHit, classify_glyphwiki_name,
+    compute_descriptor_64, merge_approved_into_dataset, quantize_unit_emb,
 };
-pub use optimizer::{optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 pub use landmarks::{Connectivity, LandmarkErrors};
+pub use optimizer::{OptimizeConfig, optimize_kage, polish_final_mincho_v2};
 pub use ranker::ReviewRanker;
 pub use reconstruct::reconstruct;
 pub use skeleton_trace::{
@@ -36,5 +36,5 @@ pub use skeleton_trace::{
     trace_target_to_kage, trace_target_with_hint,
 };
 #[cfg(feature = "native")]
-pub use strategies::{fit_component_box_to_region, DerivationStrategy, DerivedCandidate};
+pub use strategies::{DerivationStrategy, DerivedCandidate, fit_component_box_to_region};
 pub use topology::Topology;

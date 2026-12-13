@@ -23,7 +23,7 @@ impl DensityConfig {
             density_global_thresh: p.density_global_thresh,
             modifier_thin_scale: p.modifier_thin_scale,
             global_slope: 0.015,
-            global_tau: 64.0,
+            global_tau: p.density_global_tau,
             chain_all_connect_starts: false,
         }
     }
@@ -35,7 +35,7 @@ impl DensityConfig {
             density_global_thresh: p.density_global_thresh,
             modifier_thin_scale: p.modifier_thin_scale,
             global_slope: 0.030,
-            global_tau: 20.0,
+            global_tau: p.density_global_tau,
             chain_all_connect_starts: true,
         }
     }
@@ -169,8 +169,9 @@ pub fn analyze_strokes_with_global_thin<'a>(
                 } else {
                     0.0
                 };
-                if y_dist <= 26.0 {
-                    crowd_h += 1.0;
+                if y_dist < 32.0 {
+                    let u = 1.0 - y_dist / 32.0;
+                    crowd_h += 1.25 * u * u * (3.0 - 2.0 * u);
                 }
             }
 
@@ -182,8 +183,9 @@ pub fn analyze_strokes_with_global_thin<'a>(
                 } else {
                     0.0
                 };
-                if x_dist <= 26.0 {
-                    crowd_v += 1.0;
+                if x_dist < 32.0 {
+                    let u = 1.0 - x_dist / 32.0;
+                    crowd_v += 1.25 * u * u * (3.0 - 2.0 * u);
                 }
             }
         }
@@ -226,9 +228,9 @@ pub fn analyze_strokes_with_global_thin<'a>(
             && !thin_connect_starts.is_empty()
         {
             let end_pt = stroke.end_point();
-            thin_connect_starts.iter().any(|&(j, sp)| {
-                j != i && (sp.x - end_pt.x).hypot(sp.y - end_pt.y) <= 10.0
-            })
+            thin_connect_starts
+                .iter()
+                .any(|&(j, sp)| j != i && (sp.x - end_pt.x).hypot(sp.y - end_pt.y) <= 10.0)
         } else {
             false
         };

@@ -456,7 +456,9 @@ pub(crate) fn collect_font_targets<S: GlyphStore>(
             });
         } else {
             unmatched += 1;
-            *match_kind_counts.entry("unmatched".to_string()).or_insert(0) += 1;
+            *match_kind_counts
+                .entry("unmatched".to_string())
+                .or_insert(0) += 1;
         }
     }
 
@@ -547,7 +549,11 @@ fn downsample_64(mask128: &[u8]) -> [bool; 64 * 64] {
     out
 }
 
-pub(crate) fn fast_aligned_iou_64(gen_128: &[u8], ref_128: &[u8], raw_iou: f64) -> (f64, f64, f64, f64) {
+pub(crate) fn fast_aligned_iou_64(
+    gen_128: &[u8],
+    ref_128: &[u8],
+    raw_iou: f64,
+) -> (f64, f64, f64, f64) {
     if raw_iou >= 0.76 {
         return (raw_iou, 0.0, 0.0, 1.0);
     }
@@ -790,7 +796,9 @@ struct DiagnosticSheetArgs<'a, S: GlyphStore> {
     selected: &'a [&'a AuditRow],
 }
 
-fn write_diagnostic_sheet<S: GlyphStore>(args: DiagnosticSheetArgs<'_, S>) -> Result<(), EvalError> {
+fn write_diagnostic_sheet<S: GlyphStore>(
+    args: DiagnosticSheetArgs<'_, S>,
+) -> Result<(), EvalError> {
     type SheetBuf = (String, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>);
     let mut bufs: Vec<SheetBuf> = Vec::with_capacity(args.selected.len());
 
@@ -815,7 +823,11 @@ fn write_diagnostic_sheet<S: GlyphStore>(args: DiagnosticSheetArgs<'_, S>) -> Re
         let r24 = rasterize_kage_path(&ref_path, 24);
         let label = format!(
             "{} ({})\nIOU={:.3} ALN={:.3}\n{}",
-            row.kage_name, row.cp_str, row.iou, row.aligned_iou, row.gap_cause.as_str()
+            row.kage_name,
+            row.cp_str,
+            row.iou,
+            row.aligned_iou,
+            row.gap_cause.as_str()
         );
         bufs.push((label, g128, r128, g24, r24));
     }

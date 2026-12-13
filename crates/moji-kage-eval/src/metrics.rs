@@ -692,7 +692,11 @@ pub fn summarize<'a>(items: impl Iterator<Item = &'a GlyphEval>) -> AggregateSum
 }
 
 /// Evaluate all entries and IVS pairs in `corpus` using `params`.
-pub fn evaluate_corpus(corpus: &Corpus, params: &MinchoParams, remove_overlaps: bool) -> EvalReport {
+pub fn evaluate_corpus(
+    corpus: &Corpus,
+    params: &MinchoParams,
+    remove_overlaps: bool,
+) -> EvalReport {
     let opts = RenderOptions {
         params: *params,
         max_depth: 12,
@@ -743,27 +747,65 @@ pub fn evaluate_corpus(corpus: &Corpus, params: &MinchoParams, remove_overlaps: 
     let mut by_bucket = BTreeMap::new();
     by_bucket.insert(
         "straight_only".into(),
-        summarize(items.iter().filter(|g| !g.has_quad && !g.has_bend_otsu && !g.has_cubic && !g.has_vert_sweep)),
+        summarize(
+            items
+                .iter()
+                .filter(|g| !g.has_quad && !g.has_bend_otsu && !g.has_cubic && !g.has_vert_sweep),
+        ),
     );
-    by_bucket.insert("has_quad".into(), summarize(items.iter().filter(|g| g.has_quad)));
-    by_bucket.insert("has_bend_otsu".into(), summarize(items.iter().filter(|g| g.has_bend_otsu)));
-    by_bucket.insert("has_cubic".into(), summarize(items.iter().filter(|g| g.has_cubic)));
-    by_bucket.insert("has_vert_sweep".into(), summarize(items.iter().filter(|g| g.has_vert_sweep)));
-    by_bucket.insert("low_density".into(), summarize(items.iter().filter(|g| g.stroke_count <= 5)));
+    by_bucket.insert(
+        "has_quad".into(),
+        summarize(items.iter().filter(|g| g.has_quad)),
+    );
+    by_bucket.insert(
+        "has_bend_otsu".into(),
+        summarize(items.iter().filter(|g| g.has_bend_otsu)),
+    );
+    by_bucket.insert(
+        "has_cubic".into(),
+        summarize(items.iter().filter(|g| g.has_cubic)),
+    );
+    by_bucket.insert(
+        "has_vert_sweep".into(),
+        summarize(items.iter().filter(|g| g.has_vert_sweep)),
+    );
+    by_bucket.insert(
+        "low_density".into(),
+        summarize(items.iter().filter(|g| g.stroke_count <= 5)),
+    );
     by_bucket.insert(
         "mid_density".into(),
         summarize(items.iter().filter(|g| (6..=12).contains(&g.stroke_count))),
     );
-    by_bucket.insert("high_density".into(), summarize(items.iter().filter(|g| g.stroke_count >= 13)));
+    by_bucket.insert(
+        "high_density".into(),
+        summarize(items.iter().filter(|g| g.stroke_count >= 13)),
+    );
 
     EvalReport {
         overall: summarize(items.iter()),
         tuning: summarize(items.iter().filter(|g| g.split == "tuning")),
         holdout: summarize(items.iter().filter(|g| g.split == "holdout")),
-        ipamj_tuning: summarize(items.iter().filter(|g| g.source == SourceSet::Ipamj && g.split == "tuning")),
-        ipamj_holdout: summarize(items.iter().filter(|g| g.source == SourceSet::Ipamj && g.split == "holdout")),
-        acgjm_tuning: summarize(items.iter().filter(|g| g.source == SourceSet::Acgjm && g.split == "tuning")),
-        acgjm_holdout: summarize(items.iter().filter(|g| g.source == SourceSet::Acgjm && g.split == "holdout")),
+        ipamj_tuning: summarize(
+            items
+                .iter()
+                .filter(|g| g.source == SourceSet::Ipamj && g.split == "tuning"),
+        ),
+        ipamj_holdout: summarize(
+            items
+                .iter()
+                .filter(|g| g.source == SourceSet::Ipamj && g.split == "holdout"),
+        ),
+        acgjm_tuning: summarize(
+            items
+                .iter()
+                .filter(|g| g.source == SourceSet::Acgjm && g.split == "tuning"),
+        ),
+        acgjm_holdout: summarize(
+            items
+                .iter()
+                .filter(|g| g.source == SourceSet::Acgjm && g.split == "holdout"),
+        ),
         specimens: summarize(items.iter().filter(|g| g.split == "specimen")),
         by_bucket,
         ivs_pairs,

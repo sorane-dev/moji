@@ -119,7 +119,13 @@ where
 
     for round in 0..rounds {
         let round_start: Vec<f64> = specs.iter().map(|s| (s.get)(&current)).collect();
-        let mut improved = pre_round(&mut current, &mut best_score, round, step_scale, &mut eval_counted);
+        let mut improved = pre_round(
+            &mut current,
+            &mut best_score,
+            round,
+            step_scale,
+            &mut eval_counted,
+        );
 
         // 1. Coordinate search with opportunistic acceleration steps
         for spec in specs {
@@ -251,7 +257,13 @@ where
             }
         }
 
-        if post_round(&mut current, &mut best_score, round, step_scale, &mut eval_counted) {
+        if post_round(
+            &mut current,
+            &mut best_score,
+            round,
+            step_scale,
+            &mut eval_counted,
+        ) {
             improved = true;
         }
 
@@ -326,42 +338,56 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
         remove_overlaps: false,
     };
     let side = size as usize;
-    let (sum_score, sum_ink_diff, dense_ink_diff, dense_count) = targets
-        .par_iter()
-        .map(|t| {
-            let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
-            let gen_mask = rasterize_kage_path(&path, size);
-            let (iou, soft_iou) = compute_ious(&gen_mask, &t.ref_mask);
-            let blended_iou = 0.35 * iou + 0.65 * soft_iou;
-            let chamfer = chamfer_with_ref_dt(&gen_mask, &t.ref_field);
-            let (gen_ink, gen_w, gen_h) = ink_and_bbox(&gen_mask, side);
-            let (gen_counters, _) = count_enclosed_counters(&gen_mask, side);
-            let counter_pen = if t.ref_counters > 0 {
-                (t.ref_counters.saturating_sub(gen_counters)) as f64 / t.ref_counters as f64
-            } else {
-                0.0
-            };
-            let bbox_pen = (gen_w - t.ref_w).abs() + (gen_h - t.ref_h).abs();
-            let ssim = compute_ssim(&gen_mask, &t.ref_mask, side);
-            let ink_err = gen_ink - t.ref_ink;
+    let (sum_score, sum_ink_diff, dense_ink_diff, dense_count, sparse_ink_diff, sparse_count) =
+        targets
+            .par_iter()
+            .map(|t| {
+                let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
+                let gen_mask = rasterize_kage_path(&path, size);
+                let (iou, soft_iou) = compute_ious(&gen_mask, &t.ref_mask);
+                let blended_iou = 0.35 * iou + 0.65 * soft_iou;
+                let chamfer = chamfer_with_ref_dt(&gen_mask, &t.ref_field);
+                let (gen_ink, gen_w, gen_h) = ink_and_bbox(&gen_mask, side);
+                let (gen_counters, _) = count_enclosed_counters(&gen_mask, side);
+                let counter_pen = if t.ref_counters > 0 {
+                    (t.ref_counters.saturating_sub(gen_counters)) as f64 / t.ref_counters as f64
+                } else {
+                    0.0
+                };
+                let bbox_pen = (gen_w - t.ref_w).abs() + (gen_h - t.ref_h).abs();
+                let ssim = compute_ssim(&gen_mask, &t.ref_mask, side);
+                let ink_err = gen_ink - t.ref_ink;
 
-            let glyph_score = 0.70 * blended_iou
-                + 0.30 * ssim
-                - 3.0 * (chamfer / f64::from(size))
-                - 1.8 * ink_err.abs()
-                - 0.20 * counter_pen
-                - 0.35 * bbox_pen;
-            let (di, dc) = if t.entry.stroke_count >= 23 {
-                (ink_err, 1usize)
-            } else {
-                (0.0, 0usize)
-            };
-            (glyph_score, ink_err, di, dc)
-        })
-        .reduce(
-            || (0.0_f64, 0.0_f64, 0.0_f64, 0usize),
-            |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
-        );
+                let glyph_score = 0.70 * blended_iou + 0.30 * ssim
+                    - 3.0 * (chamfer / f64::from(size))
+                    - 1.8 * ink_err.abs()
+                    - 0.20 * counter_pen
+                    - 0.35 * bbox_pen;
+                let (di, dc) = if t.entry.stroke_count >= 23 {
+                    (ink_err, 1usize)
+                } else {
+                    (0.0, 0usize)
+                };
+                let (si, sc) = if t.entry.stroke_count <= 5 {
+                    (ink_err, 1usize)
+                } else {
+                    (0.0, 0usize)
+                };
+                (glyph_score, ink_err, di, dc, si, sc)
+            })
+            .reduce(
+                || (0.0_f64, 0.0_f64, 0.0_f64, 0usize, 0.0_f64, 0usize),
+                |a, b| {
+                    (
+                        a.0 + b.0,
+                        a.1 + b.1,
+                        a.2 + b.2,
+                        a.3 + b.3,
+                        a.4 + b.4,
+                        a.5 + b.5,
+                    )
+                },
+            );
     let n = targets.len() as f64;
     let mean_score = sum_score / n;
     let mean_ink_bias = sum_ink_diff / n;
@@ -371,7 +397,13 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
     } else {
         0.0
     };
-    mean_score - 250.0 * mean_ink_bias * mean_ink_bias - dense_pen
+    let sparse_pen = if sparse_count > 0 {
+        let sb = sparse_ink_diff / sparse_count as f64;
+        60.0 * sb * sb
+    } else {
+        0.0
+    };
+    mean_score - 250.0 * mean_ink_bias * mean_ink_bias - dense_pen - sparse_pen
 }
 
 fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
@@ -380,7 +412,7 @@ fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
     p.curve_half_w = (p.curve_half_w * factor).clamp(4.5, 10.5);
     p.right_sweep_max_w = (p.right_sweep_max_w * factor).clamp(5.0, 12.5);
     p.dot_end_w = (p.dot_end_w * factor).clamp(4.5, 11.0);
-    p.uroko_w = (p.uroko_w * factor).clamp(6.0, 22.0);
+    p.uroko_w = (p.uroko_w * factor).clamp(6.0, 28.0);
     p.uroko_h = (p.uroko_h * factor).clamp(4.0, 15.0);
     p
 }
@@ -388,6 +420,8 @@ fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
 const MINCHO_COUPLED_PAIRS: &[(&str, &str)] = &[
     ("vert_half_w", "density_strength"),
     ("density_strength", "density_global_thresh"),
+    ("density_strength", "density_global_tau"),
+    ("density_global_thresh", "density_global_tau"),
     ("vert_half_w", "horiz_half_w"),
     ("scale_x", "scale_y"),
     ("hook_left_dx", "hook_left_dy"),

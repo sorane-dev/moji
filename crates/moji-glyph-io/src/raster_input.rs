@@ -1,5 +1,5 @@
 use crate::error::GlyphIoError;
-use crate::target::{build_target_glyph, ScriptHint, TargetGlyph};
+use crate::target::{ScriptHint, TargetGlyph, build_target_glyph};
 
 pub fn load_image_bytes(
     id: &str,
@@ -100,14 +100,7 @@ pub fn load_image_bytes(
         script_hint
     };
 
-    Ok(build_target_glyph(
-        id,
-        ink_128,
-        resolved_hint,
-        0.5,
-        1,
-        true,
-    ))
+    Ok(build_target_glyph(id, ink_128, resolved_hint, 0.5, 1, true))
 }
 
 fn otsu_threshold(values: &[f32]) -> f32 {

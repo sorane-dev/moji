@@ -7,7 +7,9 @@ use moji_kage_format::{EndpointCode, ExpandedStroke, GlyphStore, StrokeKind};
 use crate::geometry::{BendGeometry, Centerline, StrokeStylist, pt};
 use crate::gothic::{GothicRenderOptions, render_gothic_strokes_per_stroke};
 use crate::mincho::{RenderOptions, render_strokes_per_stroke};
-use crate::ribbon::{RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, unit_or_default};
+use crate::ribbon::{
+    RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, unit_or_default,
+};
 use crate::style::{FontStyle, StyleParams};
 use crate::svg::to_svg_path;
 

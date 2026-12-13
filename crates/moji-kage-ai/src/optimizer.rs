@@ -1,4 +1,4 @@
-use moji_glyph_io::{connected_components, largest_blob_area, GlyphFeatures, TargetGlyph};
+use moji_glyph_io::{GlyphFeatures, TargetGlyph, connected_components, largest_blob_area};
 use moji_kage_engine::{
     FontStyle, StyleParams,
     raster::{StrokeRasterCache, rasterize_doc_glyph as rasterize_glyph},
@@ -7,7 +7,7 @@ use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 use serde::{Deserialize, Serialize};
 
-use crate::eval::{evaluate_kage, fast_energy_64, QualityReport, TriageStatus};
+use crate::eval::{QualityReport, TriageStatus, evaluate_kage, fast_energy_64};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OptimizeConfig {
@@ -58,12 +58,7 @@ pub fn optimize_kage(
     if config.global_align {
         let mut best_energy = fast_energy_64(target64, &rasterize_glyph(&glyph, store, params, 64));
         for &step in &[6.0f32, 3.0, 1.5] {
-            for (dx, dy) in [
-                (-step, 0.0),
-                (step, 0.0),
-                (0.0, -step),
-                (0.0, step),
-            ] {
+            for (dx, dy) in [(-step, 0.0), (step, 0.0), (0.0, -step), (0.0, step)] {
                 let cand = transform_glyph_global(&glyph, dx, dy, 1.0, 1.0);
                 let e = fast_energy_64(target64, &rasterize_glyph(&cand, store, params, 64));
                 if e + 1e-4 < best_energy {
@@ -792,149 +787,149 @@ pub fn polish_final_mincho_v2(
             if cur_miss <= 18 || glyph.entries.len() >= 43 {
                 break;
             }
-        let miss_64 = missing_mask_64(&t_bin_64, &comp);
-        let (mb_area, mb_mask) = largest_blob_mask_64(&miss_64);
-        if mb_area <= 18 {
-            break;
-        }
-        let mut pts_kage = Vec::with_capacity(mb_area);
-        for y in 0..64usize {
-            for x in 0..64usize {
-                if mb_mask[y * 64 + x] {
-                    pts_kage.push((
-                        (x as f32 + 0.5) * 200.0 / 64.0,
-                        (y as f32 + 0.5) * 200.0 / 64.0,
-                    ));
+            let miss_64 = missing_mask_64(&t_bin_64, &comp);
+            let (mb_area, mb_mask) = largest_blob_mask_64(&miss_64);
+            if mb_area <= 18 {
+                break;
+            }
+            let mut pts_kage = Vec::with_capacity(mb_area);
+            for y in 0..64usize {
+                for x in 0..64usize {
+                    if mb_mask[y * 64 + x] {
+                        pts_kage.push((
+                            (x as f32 + 0.5) * 200.0 / 64.0,
+                            (y as f32 + 0.5) * 200.0 / 64.0,
+                        ));
+                    }
                 }
             }
-        }
-        if pts_kage.is_empty() {
-            break;
-        }
-        let (p0, p1) = principal_axis(&pts_kage);
-        let mid = p0.lerp(p1, 0.5);
+            if pts_kage.is_empty() {
+                break;
+            }
+            let (p0, p1) = principal_axis(&pts_kage);
+            let mid = p0.lerp(p1, 0.5);
 
-        let patch_cands = [
-            KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
-            KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
-            KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, mid, p1]),
-            KageStroke::new(StrokeKind::Curve, 7, 7, vec![p0, mid, p1]),
-        ];
-        let mut best_patch: Option<(f32, KageStroke)> = None;
-        for cand_s in patch_cands {
-            let cand_entry = KageEntry::Stroke(cand_s.clone());
-            let single_mask = cache.rasterize_single_entry(&cand_entry, store);
-            let mut cand_comp = comp.clone();
-            for (dst, &src) in cand_comp.iter_mut().zip(single_mask.iter()) {
-                if src > *dst {
-                    *dst = src;
+            let patch_cands = [
+                KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
+                KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
+                KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, mid, p1]),
+                KageStroke::new(StrokeKind::Curve, 7, 7, vec![p0, mid, p1]),
+            ];
+            let mut best_patch: Option<(f32, KageStroke)> = None;
+            for cand_s in patch_cands {
+                let cand_entry = KageEntry::Stroke(cand_s.clone());
+                let single_mask = cache.rasterize_single_entry(&cand_entry, store);
+                let mut cand_comp = comp.clone();
+                for (dst, &src) in cand_comp.iter_mut().zip(single_mask.iter()) {
+                    if src > *dst {
+                        *dst = src;
+                    }
+                }
+                let e = fast_energy_64(target64, &cand_comp);
+                let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &cand_comp);
+                let score = e
+                    + 0.004 * miss_w.saturating_sub(18) as f32
+                    + 0.005 * extra_w.saturating_sub(22) as f32;
+                if best_patch.as_ref().is_none_or(|b| score < b.0) {
+                    best_patch = Some((score, cand_s));
                 }
             }
-            let e = fast_energy_64(target64, &cand_comp);
-            let (miss_w, extra_w) = mask_blob_stats_64(&t_bin_64, &cand_comp);
-            let score = e
-                + 0.004 * miss_w.saturating_sub(18) as f32
-                + 0.005 * extra_w.saturating_sub(22) as f32;
-            if best_patch.as_ref().is_none_or(|b| score < b.0) {
-                best_patch = Some((score, cand_s));
-            }
-        }
-        let Some((_, chosen_patch)) = best_patch else {
-            break;
-        };
+            let Some((_, chosen_patch)) = best_patch else {
+                break;
+            };
 
-        let mut trial_glyph = glyph.clone();
-        trial_glyph.entries.push(KageEntry::Stroke(chosen_patch));
-        let mut trial_cache = StrokeRasterCache::build(&trial_glyph, store, params, 64);
-        let last_idx = trial_glyph.entries.len() - 1;
-        let mut trial_energy = fast_energy_64(target64, &trial_cache.composite());
-        let n_patch_pts = match &trial_glyph.entries[last_idx] {
-            KageEntry::Stroke(s) => s.points.len(),
-            _ => 0,
-        };
-        for &step in &[3.0f32, 1.5] {
-            for p_idx in 0..n_patch_pts {
-                for axis in 0..2 {
-                    for &dir in &[-1.0f32, 1.0] {
-                        let mut cand_entry = trial_glyph.entries[last_idx].clone();
-                        if let KageEntry::Stroke(cs) = &mut cand_entry {
-                            if axis == 0 {
-                                cs.points[p_idx].x =
-                                    (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
-                            } else {
-                                cs.points[p_idx].y =
-                                    (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+            let mut trial_glyph = glyph.clone();
+            trial_glyph.entries.push(KageEntry::Stroke(chosen_patch));
+            let mut trial_cache = StrokeRasterCache::build(&trial_glyph, store, params, 64);
+            let last_idx = trial_glyph.entries.len() - 1;
+            let mut trial_energy = fast_energy_64(target64, &trial_cache.composite());
+            let n_patch_pts = match &trial_glyph.entries[last_idx] {
+                KageEntry::Stroke(s) => s.points.len(),
+                _ => 0,
+            };
+            for &step in &[3.0f32, 1.5] {
+                for p_idx in 0..n_patch_pts {
+                    for axis in 0..2 {
+                        for &dir in &[-1.0f32, 1.0] {
+                            let mut cand_entry = trial_glyph.entries[last_idx].clone();
+                            if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                if axis == 0 {
+                                    cs.points[p_idx].x =
+                                        (cs.points[p_idx].x + dir * step).clamp(4.0, 196.0);
+                                } else {
+                                    cs.points[p_idx].y =
+                                        (cs.points[p_idx].y + dir * step).clamp(4.0, 196.0);
+                                }
                             }
-                        }
-                        let mask =
-                            trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
-                        let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
-                        let e = fast_energy_64(target64, &ccomp);
-                        if e + 1e-4 < trial_energy {
-                            let _ = accept_density_verified_entry(
-                                last_idx,
-                                cand_entry,
-                                &mut trial_glyph,
-                                &mut trial_cache,
-                                target64,
-                                store,
-                                &mut trial_energy,
-                            );
+                            let mask =
+                                trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
+                            let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
+                            let e = fast_energy_64(target64, &ccomp);
+                            if e + 1e-4 < trial_energy {
+                                let _ = accept_density_verified_entry(
+                                    last_idx,
+                                    cand_entry,
+                                    &mut trial_glyph,
+                                    &mut trial_cache,
+                                    target64,
+                                    store,
+                                    &mut trial_energy,
+                                );
+                            }
                         }
                     }
                 }
             }
-        }
-        for &(h, t) in &[
-            (0u32, 0u32),
-            (2, 2),
-            (0, 2),
-            (2, 0),
-            (7, 7),
-            (7, 8),
-            (32, 7),
-        ] {
-            let mut cand_entry = trial_glyph.entries[last_idx].clone();
-            if let KageEntry::Stroke(cs) = &mut cand_entry {
-                if cs.head == h && cs.tail == t {
-                    continue;
+            for &(h, t) in &[
+                (0u32, 0u32),
+                (2, 2),
+                (0, 2),
+                (2, 0),
+                (7, 7),
+                (7, 8),
+                (32, 7),
+            ] {
+                let mut cand_entry = trial_glyph.entries[last_idx].clone();
+                if let KageEntry::Stroke(cs) = &mut cand_entry {
+                    if cs.head == h && cs.tail == t {
+                        continue;
+                    }
+                    cs.head = h;
+                    cs.tail = t;
                 }
-                cs.head = h;
-                cs.tail = t;
+                let mask = trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
+                let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
+                let e = fast_energy_64(target64, &ccomp);
+                if e + 1e-4 < trial_energy {
+                    let _ = accept_density_verified_entry(
+                        last_idx,
+                        cand_entry,
+                        &mut trial_glyph,
+                        &mut trial_cache,
+                        target64,
+                        store,
+                        &mut trial_energy,
+                    );
+                }
             }
-            let mask = trial_cache.rasterize_candidate_entry(last_idx, &cand_entry, store);
-            let ccomp = trial_cache.composite_with_candidate(last_idx, &mask);
-            let e = fast_energy_64(target64, &ccomp);
-            if e + 1e-4 < trial_energy {
-                let _ = accept_density_verified_entry(
-                    last_idx,
-                    cand_entry,
-                    &mut trial_glyph,
-                    &mut trial_cache,
-                    target64,
-                    store,
-                    &mut trial_energy,
-                );
-            }
-        }
 
-        let actual_comp = trial_cache.composite();
-        let actual_e = fast_energy_64(target64, &actual_comp);
-        let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
-        if (actual_miss <= 18 || actual_miss + 3 <= cur_miss)
-            && actual_extra <= cur_extra.max(20) + 2
-            && actual_e <= cur_energy + 0.004
-        {
-            glyph = trial_glyph;
-            cache = trial_cache;
-            comp = actual_comp;
-            cur_energy = actual_e;
-            cur_miss = actual_miss;
-            cur_extra = actual_extra;
-        } else {
-            break;
+            let actual_comp = trial_cache.composite();
+            let actual_e = fast_energy_64(target64, &actual_comp);
+            let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
+            if (actual_miss <= 18 || actual_miss + 3 <= cur_miss)
+                && actual_extra <= cur_extra.max(20) + 2
+                && actual_e <= cur_energy + 0.004
+            {
+                glyph = trial_glyph;
+                cache = trial_cache;
+                comp = actual_comp;
+                cur_energy = actual_e;
+                cur_miss = actual_miss;
+                cur_extra = actual_extra;
+            } else {
+                break;
+            }
         }
-    }
     }
 
     // Pass 4: 1-round fine mincho-v2 coordinate + paired-ornament polish
@@ -1072,11 +1067,11 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    let (fixed, report) = crate::repair::repair_topology(target, best_glyph, best_rep, store, style);
+    let (fixed, report) =
+        crate::repair::repair_topology(target, best_glyph, best_rep, store, style);
     if report.topology.errors() > 0 && initial_rep.topology.errors() > 0 {
-        let (direct, direct_report) = crate::repair::repair_topology(
-            target, initial.clone(), initial_rep, store, style,
-        );
+        let (direct, direct_report) =
+            crate::repair::repair_topology(target, initial.clone(), initial_rep, store, style);
         if direct_report.topology.errors() < report.topology.errors()
             && direct_report.composite_score > report.composite_score
         {

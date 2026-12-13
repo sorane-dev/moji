@@ -1,14 +1,16 @@
 use std::collections::HashSet;
 
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use moji_kage_ai::{
+    OptimizeConfig, derive_skeleton_candidates, optimize_kage, polish_final_mincho_v2,
+};
 use moji_kage_engine::{
     FontStyle, StyleParams, render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
 };
 use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
-use moji_kage_ai::{derive_skeleton_candidates, optimize_kage, polish_final_mincho_v2, OptimizeConfig};
 use wasm_bindgen::JsCast;
 
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
@@ -88,7 +90,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let hint = state.selected_script_hint.get_untracked();
 
         if active_gj.is_none() && target_opt.is_none() {
-            state.status_msg.set("先に未定義GJ・画像・フォントから参照文字を読み込んでください".into());
+            state
+                .status_msg
+                .set("先に未定義GJ・画像・フォントから参照文字を読み込んでください".into());
             return;
         }
 
@@ -143,7 +147,8 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                             && quality.topology.errors() > 0
                         {
                             let glyph = parse_kage_lossy(raw).0;
-                            let (fixed, report) = polish_final_mincho_v2(&target, &glyph, &store, style);
+                            let (fixed, report) =
+                                polish_final_mincho_v2(&target, &glyph, &store, style);
                             if report.composite_score > quality.composite_score {
                                 *raw = fixed.to_kage_string();
                                 *quality = report;
@@ -167,7 +172,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                                 top_rep.iou, top_rep.stroke_count
                             ));
                         } else {
-                            state.status_msg.set("オフラインWASM導出: 候補を生成できませんでした".into());
+                            state
+                                .status_msg
+                                .set("オフラインWASM導出: 候補を生成できませんでした".into());
                         }
                     }
                 }
@@ -178,7 +185,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
 
     let run_wasm_snap_optimize = move |_| {
         let Some(target) = state.reference_target.get_untracked() else {
-            state.status_msg.set("参照グリフを読み込むと座標最適化が使えます".into());
+            state
+                .status_msg
+                .set("参照グリフを読み込むと座標最適化が使えます".into());
             return;
         };
         let (glyph, _) = parse_kage_lossy(&state.kage_text.get_untracked());
@@ -223,7 +232,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         });
     };
     let cannot_save = move || {
-        state.saving_review.get() || state.busy.get() || retry.with(|r| r.is_some())
+        state.saving_review.get()
+            || state.busy.get()
+            || retry.with(|r| r.is_some())
             || matches!(state.team_session.get(), crate::team::Session::Loading)
     };
     let save_review_status = move |status: &'static str| {
@@ -232,16 +243,26 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         }
         let kage = state.kage_text.get_untracked();
         if kage.trim().is_empty() || moji_kage_format::doc::parse_kage_doc(&kage).is_err() {
-            state.status_msg.set("保存前に KAGE 定義を確認してください".into());
+            state
+                .status_msg
+                .set("保存前に KAGE 定義を確認してください".into());
             return;
         }
         let active_gj = state.active_gj.get_untracked();
         let imported = state.imported_glyph.get_untracked();
-        let id = active_gj.as_ref().map(|g| g.figure_name.clone())
-            .or_else(|| imported.as_ref().map(|i| crate::reviews::canonical_id(&i.id)))
+        let id = active_gj
+            .as_ref()
+            .map(|g| g.figure_name.clone())
+            .or_else(|| {
+                imported
+                    .as_ref()
+                    .map(|i| crate::reviews::canonical_id(&i.id))
+            })
             .or_else(|| state.reference_target.get_untracked().map(|t| t.id))
             .unwrap_or_else(|| "custom-draft".to_string());
-        let hint = active_gj.as_ref().map(|g| g.script_hint)
+        let hint = active_gj
+            .as_ref()
+            .map(|g| g.script_hint)
             .unwrap_or_else(|| state.selected_script_hint.get_untracked());
         let mut dependencies = Vec::new();
         let base = state.review_base.get_untracked();
@@ -250,14 +271,22 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         for definition in std::iter::once(&kage).chain(base.iter()) {
             collect_transitive_deps_wasm(definition, &store, &mut seen, &mut dependencies, 0);
         }
-        let item = state.static_showcase.with_untracked(|items| items.get(&id).cloned());
+        let item = state
+            .static_showcase
+            .with_untracked(|items| items.get(&id).cloned());
         let version = state.catalog_version.get_untracked();
-        let from_catalog = item.as_ref().is_some_and(|i| Some(&i.kage) == base.as_ref());
+        let from_catalog = item
+            .as_ref()
+            .is_some_and(|i| Some(&i.kage) == base.as_ref());
         let local_rec = LocalReviewOverride {
             id: id.clone(),
-            figure_name: active_gj.as_ref().map(|g| g.figure_name.clone())
+            figure_name: active_gj
+                .as_ref()
+                .map(|g| g.figure_name.clone())
                 .or_else(|| item.as_ref().map(|g| g.figure_name.clone())),
-            provisional_codepoint_hex: active_gj.as_ref().map(|g| g.provisional_codepoint_hex.clone())
+            provisional_codepoint_hex: active_gj
+                .as_ref()
+                .map(|g| g.provisional_codepoint_hex.clone())
                 .or_else(|| imported.as_ref().and_then(|i| i.cp.clone())),
             script_hint: hint,
             kage,
@@ -267,7 +296,14 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             base_kage: base,
             catalog_version: from_catalog.then_some(version),
             style: Some(format!("{:?}", state.font_style.get_untracked())),
-            reference: imported.as_ref().map(|i| format!("{} / {} / {:?}", i.font_source.as_deref().unwrap_or(""), i.id, i.gid)),
+            reference: imported.as_ref().map(|i| {
+                format!(
+                    "{} / {} / {:?}",
+                    i.font_source.as_deref().unwrap_or(""),
+                    i.id,
+                    i.gid
+                )
+            }),
             source_reference: item.and_then(|i| i.source_reference),
             dependencies: dependencies.into_iter().collect(),
             event_id: None,
@@ -287,11 +323,22 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         spawn_local(async move {
             let result = crate::reviews::append(&local_rec).await;
             let remote = if live {
-                Some(post_save_draft(
-                    &id, &local_rec.kage, status, &local_rec.note, local_rec.quality.as_ref(),
-                    local_rec.figure_name.as_deref(), local_rec.provisional_codepoint_hex.as_deref(), hint,
-                ).await)
-            } else { None };
+                Some(
+                    post_save_draft(
+                        &id,
+                        &local_rec.kage,
+                        status,
+                        &local_rec.note,
+                        local_rec.quality.as_ref(),
+                        local_rec.figure_name.as_deref(),
+                        local_rec.provisional_codepoint_hex.as_deref(),
+                        hint,
+                    )
+                    .await,
+                )
+            } else {
+                None
+            };
             let msg = match result {
                 Ok(row) => {
                     state.review_db_error.set(None);
@@ -308,7 +355,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 Some(Err(_)) => "。サーバー保存失敗",
                 None => "",
             };
-            state.status_msg.set(format!("{id} ({status}) を{msg}{sync}"));
+            state
+                .status_msg
+                .set(format!("{id} ({status}) を{msg}{sync}"));
             state.saving_review.set(false);
         });
     };
@@ -317,13 +366,17 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         spawn_local(async move {
             let rows = match crate::reviews::history().await {
                 Ok(rows) if rows.is_empty() => {
-                    state.status_msg.set("判定を保存してから書き出してください".into());
+                    state
+                        .status_msg
+                        .set("判定を保存してから書き出してください".into());
                     return;
                 }
                 Ok(rows) => rows,
                 Err(e) => {
                     state.review_db_error.set(Some(e));
-                    state.status_msg.set("レビューDBを読み出せませんでした".into());
+                    state
+                        .status_msg
+                        .set("レビューDBを読み出せませんでした".into());
                     return;
                 }
             };
@@ -331,14 +384,27 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 let latest: std::collections::BTreeMap<_, _> =
                     rows.into_iter().map(|row| (row.id.clone(), row)).collect();
                 let rows: Vec<_> = latest.into_values().collect();
-                trigger_file_download("kage-agent.md", "text/markdown;charset=utf-8", &crate::reviews::handoff(&rows));
+                trigger_file_download(
+                    "kage-agent.md",
+                    "text/markdown;charset=utf-8",
+                    &crate::reviews::handoff(&rows),
+                );
                 rows.len()
             } else {
-                let lines: Vec<_> = rows.iter().map(|r| serde_json::to_string(r).unwrap()).collect();
-                trigger_file_download("kage-history.jsonl", "application/x-ndjson;charset=utf-8", &lines.join("\n"));
+                let lines: Vec<_> = rows
+                    .iter()
+                    .map(|r| serde_json::to_string(r).unwrap())
+                    .collect();
+                trigger_file_download(
+                    "kage-history.jsonl",
+                    "application/x-ndjson;charset=utf-8",
+                    &lines.join("\n"),
+                );
                 rows.len()
             };
-            state.status_msg.set(format!("レビュー {count} 件を書き出しました"));
+            state
+                .status_msg
+                .set(format!("レビュー {count} 件を書き出しました"));
         });
     };
 
@@ -348,7 +414,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
             let nav = win.navigator();
             let cb = nav.clipboard();
             let _ = cb.write_text(&kage);
-            state.status_msg.set("KAGE定義をクリップボードへコピーしました".into());
+            state
+                .status_msg
+                .set("KAGE定義をクリップボードへコピーしました".into());
         }
     };
 
@@ -357,28 +425,28 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let store = state.component_store.get_untracked();
         let style = state.font_style.get_untracked();
         let svg = match style {
-            FontStyle::Mincho => crate::engine_bridge::render_mincho_svg_doc(
-                &kage_str, &store, true, 400.0,
-            )
-            .or_else(|_| {
-                crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, false, 400.0)
-            })
-            .unwrap_or_else(|_| {
-                let (glyph, _) = parse_kage_lossy(&kage_str);
-                let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
-                to_svg(&rendered, 400)
-            }),
-            FontStyle::Gothic => crate::engine_bridge::render_gothic_svg_doc(
-                &kage_str, &store, true, 400.0,
-            )
-            .or_else(|_| {
-                crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, false, 400.0)
-            })
-            .unwrap_or_else(|_| {
-                let (glyph, _) = parse_kage_lossy(&kage_str);
-                let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
-                to_svg(&rendered, 400)
-            }),
+            FontStyle::Mincho => {
+                crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, true, 400.0)
+                    .or_else(|_| {
+                        crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, false, 400.0)
+                    })
+                    .unwrap_or_else(|_| {
+                        let (glyph, _) = parse_kage_lossy(&kage_str);
+                        let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                        to_svg(&rendered, 400)
+                    })
+            }
+            FontStyle::Gothic => {
+                crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, true, 400.0)
+                    .or_else(|_| {
+                        crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, false, 400.0)
+                    })
+                    .unwrap_or_else(|_| {
+                        let (glyph, _) = parse_kage_lossy(&kage_str);
+                        let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                        to_svg(&rendered, 400)
+                    })
+            }
             FontStyle::Wireframe => {
                 let (glyph, _) = parse_kage_lossy(&kage_str);
                 let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
@@ -415,9 +483,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let cp = cp_str.and_then(crate::engine_bridge::parse_codepoint_hex);
         let cp_val = cp.unwrap_or('\u{E000}');
         let style_tag = if style == FontStyle::Gothic {
-            "gothic-v2"
+            "gothic-v3"
         } else {
-            "mincho-v4"
+            "mincho-v5"
         };
         match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &store, cp, style) {
             Ok(bytes) => {

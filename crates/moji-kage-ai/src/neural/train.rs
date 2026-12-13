@@ -2,15 +2,15 @@ use std::path::Path;
 
 use burn::optim::{AdamWConfig, GradientsParams};
 use burn::prelude::*;
-use moji_glyph_io::{is_non_empty_kage, GlyphWikiDataset};
+use moji_glyph_io::{GlyphWikiDataset, is_non_empty_kage};
 use serde::{Deserialize, Serialize};
 
-use crate::index::{classify_glyphwiki_name, GlyphCategory};
+use crate::index::{GlyphCategory, classify_glyphwiki_name};
 use crate::neural::dataset::{
-    build_multi_script_samples_with_priority, collate_stroke_batch, make_contrastive_views,
-    sample_strided, shuffle_deterministic, StrokeTrainingSample,
+    StrokeTrainingSample, build_multi_script_samples_with_priority, collate_stroke_batch,
+    make_contrastive_views, sample_strided, shuffle_deterministic,
 };
-use crate::neural::encoder::{nt_xent_loss, GlyphEncoderNet};
+use crate::neural::encoder::{GlyphEncoderNet, nt_xent_loss};
 use crate::neural::stroke_net::KageStrokeNet;
 use crate::neural::{resolve_burn_device, save_module_bpk};
 
@@ -78,7 +78,9 @@ pub fn train_encoder(
         if let Some((cat, prio)) = classify_glyphwiki_name(name) {
             match cat {
                 GlyphCategory::Component(_) => components.push(name.clone()),
-                GlyphCategory::Kana | GlyphCategory::Hentaigana => kana_hentaigana.push(name.clone()),
+                GlyphCategory::Kana | GlyphCategory::Hentaigana => {
+                    kana_hentaigana.push(name.clone())
+                }
                 GlyphCategory::GjExisting => gj_existing.push(name.clone()),
                 GlyphCategory::WholeKanji if prio <= 2 => bmp_kanji.push(name.clone()),
                 _ => {}
@@ -196,7 +198,8 @@ pub fn train_stroke_net(
         let mut total_loss = 0.0f32;
         let mut steps = 0usize;
         for idx_chunk in indices.chunks(cfg.batch_size.max(1)) {
-            let chunk: Vec<&StrokeTrainingSample> = idx_chunk.iter().map(|&i| &samples[i]).collect();
+            let chunk: Vec<&StrokeTrainingSample> =
+                idx_chunk.iter().map(|&i| &samples[i]).collect();
             let batch = collate_stroke_batch(&chunk, &autodiff_device);
             let loss = model.forward_loss(batch);
             let loss_val = loss.clone().into_scalar::<f32>();

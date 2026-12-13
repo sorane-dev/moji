@@ -181,7 +181,9 @@ fn collect_gothic_audit_targets<S: GlyphStore>(
             });
         } else {
             unmatched += 1;
-            *match_kind_counts.entry("unmatched".to_string()).or_insert(0) += 1;
+            *match_kind_counts
+                .entry("unmatched".to_string())
+                .or_insert(0) += 1;
         }
     }
 
@@ -581,12 +583,8 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
     let is_clean = |r: &GothicAuditRow| {
         r.stroke_count > 0 && r.missing_ref_count == 0 && !r.truncated_depth && !r.has_oob_coords
     };
-    let is_kanji_block = |b: &str| {
-        matches!(
-            b,
-            "CJK_URO" | "CJK_ExtA" | "CJK_Compat" | "CJK_SIP_TIP"
-        )
-    };
+    let is_kanji_block =
+        |b: &str| matches!(b, "CJK_URO" | "CJK_ExtA" | "CJK_Compat" | "CJK_SIP_TIP");
     let fullwidth_min_adv = (ref_font.units_per_em() * 0.75) as u16;
     let tier1_overall = summarize_gothic(rows.iter().filter(|r| is_clean(r)).map(|r| &r.eval));
     let tier1_fullwidth_all = summarize_gothic(

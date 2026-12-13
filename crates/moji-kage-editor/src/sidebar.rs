@@ -1,8 +1,8 @@
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use moji_glyph_io::{
-    extract_font_glyph_by_codepoint, list_font_codepoints, load_image_bytes, FontAlignMode,
-    ScriptHint,
+    FontAlignMode, ScriptHint, extract_font_glyph_by_codepoint, list_font_codepoints,
+    load_image_bytes,
 };
 use moji_kage_format::doc::{ComponentRef, KageEntry, parse_kage_lossy};
 use wasm_bindgen::JsCast;
@@ -12,7 +12,7 @@ use crate::api::{
     fetch_component, fetch_gj_detail, fetch_missing_gj, fetch_static_catalog,
     fetch_static_showcase, post_derive_gj_or_ink, search_components,
 };
-use crate::state::{render_preview_svg, EditorState, MissingQueueItem, SidebarTab};
+use crate::state::{EditorState, MissingQueueItem, SidebarTab, render_preview_svg};
 
 fn query_param(key: &str) -> Option<String> {
     let win = web_sys::window()?;
@@ -46,7 +46,9 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         state.review_base.set(None);
         state.active_gj.set(Some(item.clone()));
         state.busy.set(true);
-        state.status_msg.set(format!("{} を読込中...", item.figure_name));
+        state
+            .status_msg
+            .set(format!("{} を読込中...", item.figure_name));
         spawn_local(async move {
             match fetch_gj_detail(&item.figure_name).await {
                 Ok(detail) => {
@@ -116,7 +118,9 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         } else {
             false
         };
-        let imported_id = state.imported_glyph.get_untracked()
+        let imported_id = state
+            .imported_glyph
+            .get_untracked()
             .map(|item| crate::reviews::canonical_id(&item.id));
         let requested_gj = if has_url_import {
             None
@@ -161,15 +165,19 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             let showcase_count = pack.items.len();
                             state.merge_static_pack(pack, !has_url_import);
                             if let Some(id) = imported_id.filter(|id| id.starts_with("GJ")) {
-                                if !state.static_showcase.with_untracked(|items| items.contains_key(&id))
+                                if !state
+                                    .static_showcase
+                                    .with_untracked(|items| items.contains_key(&id))
                                     && let Ok(pack) = fetch_static_catalog().await
                                 {
                                     state.merge_static_pack(pack, false);
                                     state.static_catalog_loaded.set(true);
                                 }
-                                if let Some(saved) = state.local_reviews.with_untracked(|m| m.get(&id).cloned())
+                                if let Some(saved) =
+                                    state.local_reviews.with_untracked(|m| m.get(&id).cloned())
                                     && saved.base_kage == state.review_base.get_untracked()
-                                    && saved.catalog_version.as_deref() == Some(&state.catalog_version.get_untracked())
+                                    && saved.catalog_version.as_deref()
+                                        == Some(&state.catalog_version.get_untracked())
                                     && state.review_note.get_untracked().is_empty()
                                 {
                                     state.review_note.set(saved.note);
@@ -214,18 +222,24 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         let Some(file) = files.get(0) else { return };
         let fname = file.name();
         spawn_local(async move {
-            let Ok(ab) = JsFuture::from(file.array_buffer()).await else { return };
+            let Ok(ab) = JsFuture::from(file.array_buffer()).await else {
+                return;
+            };
             let bytes = js_sys::Uint8Array::new(&ab).to_vec();
             let hint = state.selected_script_hint.get_untracked();
             match load_image_bytes(&fname, &bytes, hint) {
                 Ok(target) => {
-                    state.reference_data_url.set(target.preview_png_data_url.clone());
+                    state
+                        .reference_data_url
+                        .set(target.preview_png_data_url.clone());
                     state.reference_target.set(Some(target));
                     state.active_gj.set(None);
                     state.imported_glyph.set(None);
                     state.review_note.set(String::new());
                     state.review_base.set(None);
-                    state.status_msg.set(format!("画像 `{fname}` を読み込みました (Pure Rust WASM)"));
+                    state
+                        .status_msg
+                        .set(format!("画像 `{fname}` を読み込みました (Pure Rust WASM)"));
                 }
                 Err(e) => state.status_msg.set(format!("画像読込エラー: {e}")),
             }
@@ -238,14 +252,18 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
         let Some(file) = files.get(0) else { return };
         let fname = file.name();
         spawn_local(async move {
-            let Ok(ab) = JsFuture::from(file.array_buffer()).await else { return };
+            let Ok(ab) = JsFuture::from(file.array_buffer()).await else {
+                return;
+            };
             let bytes = js_sys::Uint8Array::new(&ab).to_vec();
             match list_font_codepoints(&bytes, 600) {
                 Ok(catalog) => {
                     let count = catalog.len();
                     state.uploaded_font_bytes.set(Some(bytes));
                     state.font_catalog.set(catalog);
-                    state.status_msg.set(format!("フォント `{fname}` から {count} グリフを抽出 (Pure Rust WASM)"));
+                    state.status_msg.set(format!(
+                        "フォント `{fname}` から {count} グリフを抽出 (Pure Rust WASM)"
+                    ));
                 }
                 Err(e) => state.status_msg.set(format!("フォント解析エラー: {e}")),
             }

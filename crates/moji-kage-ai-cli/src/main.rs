@@ -1,7 +1,7 @@
-mod kage_output;
-mod server;
-mod reviews;
 mod holdout;
+mod kage_output;
+mod reviews;
+mod server;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -13,37 +13,39 @@ use std::sync::{Arc, RwLock};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use moji_glyph_io::{
-    audit_missing_gj, extract_acgjm_ttf_from_zip, extract_font_glyph_by_codepoint_opts,
-    is_non_empty_kage, load_gj_codes_csv, load_glyphwiki_dump, load_image_bytes,
-    load_missing_gj_jsonl, write_audit_outputs, FontAlignMode, ScriptHint,
+    FontAlignMode, ScriptHint, audit_missing_gj, extract_acgjm_ttf_from_zip,
+    extract_font_glyph_by_codepoint_opts, is_non_empty_kage, load_gj_codes_csv,
+    load_glyphwiki_dump, load_image_bytes, load_missing_gj_jsonl, write_audit_outputs,
+};
+use moji_kage_ai::neural::dataset::apply_elastic_kuzushiji_warp;
+use moji_kage_ai::neural::{
+    GlyphEncoderNet, KageStrokeNet, TrainConfig, batch_features_to_tensor, load_module_bpk,
+    resolve_burn_device, train_encoder, train_stroke_net,
+};
+use moji_kage_ai::{
+    DerivationResult, GlyphIndex, HybridKageDeriver, TriageStatus, merge_approved_into_dataset,
+    quantize_unit_emb,
 };
 use moji_kage_engine::{
     FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
     render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
 };
 use moji_kage_format::MemoryGlyphStore as MemoryComponentStore;
-use moji_kage_format::doc::{
-    KageEntry, KageGlyph, parse_kage_lossy, resolve_glyph,
-};
-use moji_kage_ai::neural::dataset::apply_elastic_kuzushiji_warp;
-use moji_kage_ai::neural::{
-    batch_features_to_tensor, load_module_bpk, resolve_burn_device, train_encoder,
-    train_stroke_net, GlyphEncoderNet, KageStrokeNet, TrainConfig,
-};
-use moji_kage_ai::{
-    merge_approved_into_dataset, quantize_unit_emb, DerivationResult,
-    GlyphIndex, HybridKageDeriver, TriageStatus,
-};
+use moji_kage_format::doc::{KageEntry, KageGlyph, parse_kage_lossy, resolve_glyph};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::server::{
-    build_router, canonical_gj_glyphwiki_name, collect_export_bundle, load_drafts_jsonl,
-    persist_drafts_jsonl, SavedDraftRecord, ServerState,
+    SavedDraftRecord, ServerState, build_router, canonical_gj_glyphwiki_name,
+    collect_export_bundle, load_drafts_jsonl, persist_drafts_jsonl,
 };
 
 #[derive(Parser)]
-#[command(name = "moji-kage-ai", version, about = "Pure Rust KAGE AI Engine, GJ Auditor & Web Editor Server")]
+#[command(
+    name = "moji-kage-ai",
+    version,
+    about = "Pure Rust KAGE AI Engine, GJ Auditor & Web Editor Server"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -388,7 +390,11 @@ async fn run() -> Result<(), String> {
             let acgjm = extract_acgjm_ttf_from_zip(&zip_path).map_err(|e| e.to_string())?;
             eprintln!("Streaming GlyphWiki dump {}...", dump_path.display());
             let gw = load_glyphwiki_dump(&dump_path).map_err(|e| e.to_string())?;
-            eprintln!("Loaded {} GlyphWiki definitions. Auditing {} GJ entries...", gw.names.len(), codes.len());
+            eprintln!(
+                "Loaded {} GlyphWiki definitions. Auditing {} GJ entries...",
+                gw.names.len(),
+                codes.len()
+            );
 
             let report = audit_missing_gj(&codes, &gw, &acgjm).map_err(|e| e.to_string())?;
             write_audit_outputs(&report, &out_dir).map_err(|e| e.to_string())?;
@@ -419,7 +425,10 @@ async fn run() -> Result<(), String> {
             if let Some(ref dp) = approved_drafts {
                 let pairs = load_approved_pairs_from_jsonl(dp, include_high_confidence);
                 let merged = merge_approved_into_dataset(&mut gw, &pairs);
-                eprintln!("Merged {merged} approved drafts from {} into dataset", dp.display());
+                eprintln!(
+                    "Merged {merged} approved drafts from {} into dataset",
+                    dp.display()
+                );
             }
             eprintln!("Building visual+structural index (max_entries={max_entries:?})...");
             let mut index = GlyphIndex::build_from_dataset(&gw, max_entries, all);
@@ -484,7 +493,10 @@ async fn run() -> Result<(), String> {
             let mut priority_names = if let Some(ref dp) = approved_drafts {
                 let pairs = load_approved_pairs_from_jsonl(dp, include_high_confidence);
                 let merged = merge_approved_into_dataset(&mut gw, &pairs);
-                eprintln!("Merged {merged} approved drafts for Burn retraining from {}", dp.display());
+                eprintln!(
+                    "Merged {merged} approved drafts for Burn retraining from {}",
+                    dp.display()
+                );
                 pairs.into_iter().map(|(n, _)| n).collect()
             } else {
                 Vec::new()
@@ -506,8 +518,11 @@ async fn run() -> Result<(), String> {
                 TrainModelArg::Stroke => train_stroke_net(&gw, &cfg, &out)?,
             };
             let metrics_path = out.with_extension("metrics.json");
-            std::fs::write(&metrics_path, serde_json::to_string_pretty(&metrics).unwrap())
-                .map_err(|e| e.to_string())?;
+            std::fs::write(
+                &metrics_path,
+                serde_json::to_string_pretty(&metrics).unwrap(),
+            )
+            .map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&metrics).unwrap());
         }
 
@@ -644,11 +659,21 @@ async fn run() -> Result<(), String> {
             );
         }
 
-        Commands::RefineCatalog { catalog, acgjm, drafts, dump, out } => {
+        Commands::RefineCatalog {
+            catalog,
+            acgjm,
+            drafts,
+            dump,
+            out,
+        } => {
             let raw = std::fs::read(&catalog).map_err(|e| e.to_string())?;
             let mut pack = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             let font = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
-            let drafts = drafts.as_deref().map(reviews::records).transpose()?.unwrap_or_default();
+            let drafts = drafts
+                .as_deref()
+                .map(reviews::records)
+                .transpose()?
+                .unwrap_or_default();
             let store = match dump {
                 Some(path) => load_glyphwiki_dump(&path).map_err(|e| e.to_string())?.store,
                 None => MemoryComponentStore::new(),
@@ -658,7 +683,10 @@ async fn run() -> Result<(), String> {
             let mut temp = out.as_os_str().to_owned();
             temp.push(".tmp");
             let mut file = File::create_new(&temp).map_err(|e| e.to_string())?;
-            if let Err(e) = file.write_all(&data).and_then(|_| std::fs::rename(&temp, &out)) {
+            if let Err(e) = file
+                .write_all(&data)
+                .and_then(|_| std::fs::rename(&temp, &out))
+            {
                 let _ = std::fs::remove_file(&temp);
                 return Err(e.to_string());
             }
@@ -713,7 +741,8 @@ async fn run() -> Result<(), String> {
                     .file_stem()
                     .and_then(|s| s.to_str())
                     .unwrap_or("image");
-                let target = load_image_bytes(id, &bytes, script.into()).map_err(|e| e.to_string())?;
+                let target =
+                    load_image_bytes(id, &bytes, script.into()).map_err(|e| e.to_string())?;
                 let res = deriver.derive(&target, 5);
                 let rec = record_from_result(&res, None, None);
                 records.push((rec, target.preview_png_data_url));
@@ -758,7 +787,9 @@ async fn run() -> Result<(), String> {
                 let acgjm_zip = acgjm.ok_or("--acgjm required with --missing-gj")?;
                 let ttf = extract_acgjm_ttf_from_zip(&acgjm_zip).map_err(|e| e.to_string())?;
                 let ranker = match (rank_reviews, rank_drafts) {
-                    (Some(reviews), Some(drafts)) => Some(reviews::train(&reviews, &drafts, &ttf, &store, fstyle)?),
+                    (Some(reviews), Some(drafts)) => {
+                        Some(reviews::train(&reviews, &drafts, &ttf, &store, fstyle)?)
+                    }
                     _ => None,
                 };
                 let entries = load_missing_gj_jsonl(&gj_jsonl).map_err(|e| e.to_string())?;
@@ -843,9 +874,8 @@ async fn run() -> Result<(), String> {
                         .values()
                         .filter(|r| r.quality.status == TriageStatus::HighConfidence)
                         .count();
-                    let mean_iou_now: f32 =
-                        drafts_map.values().map(|r| r.quality.iou).sum::<f32>()
-                            / total_n.max(1) as f32;
+                    let mean_iou_now: f32 = drafts_map.values().map(|r| r.quality.iou).sum::<f32>()
+                        / total_n.max(1) as f32;
                     let elapsed_min = (batch_t0.elapsed().as_secs_f64() / 60.0).max(1e-4);
                     let rate_per_min = done_now as f64 / elapsed_min;
                     let rem_min = if rate_per_min > 0.0 {
@@ -872,8 +902,11 @@ async fn run() -> Result<(), String> {
 
             let n = drafts_map.len().max(1) as f32;
             let mean_iou: f32 = drafts_map.values().map(|r| r.quality.iou).sum::<f32>() / n;
-            let mean_chamfer: f32 =
-                drafts_map.values().map(|r| r.quality.chamfer_kage).sum::<f32>() / n;
+            let mean_chamfer: f32 = drafts_map
+                .values()
+                .map(|r| r.quality.chamfer_kage)
+                .sum::<f32>()
+                / n;
             let high = drafts_map
                 .values()
                 .filter(|r| r.quality.status == TriageStatus::HighConfidence)
@@ -912,7 +945,8 @@ async fn run() -> Result<(), String> {
         } => {
             let gw = load_glyphwiki_dump(&dump).map_err(|e| e.to_string())?;
             let mut index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
-            let all_eval = holdout::Holdout::select(&gw, (samples / 3).max(4)).reserve(&gw, &mut index);
+            let all_eval =
+                holdout::Holdout::select(&gw, (samples / 3).max(4)).reserve(&gw, &mut index);
             let enc = load_optional_encoder(encoder_model.as_ref())?;
             let snet = load_optional_stroke(stroke_model.as_ref())?;
 
@@ -948,7 +982,11 @@ async fn run() -> Result<(), String> {
                         name,
                         mask128,
                         *hint,
-                        if *hint == ScriptHint::Kanji { 0.2 } else { 0.85 },
+                        if *hint == ScriptHint::Kanji {
+                            0.2
+                        } else {
+                            0.85
+                        },
                         1,
                         false,
                     );
@@ -968,10 +1006,16 @@ async fn run() -> Result<(), String> {
             for (k, items) in by_script {
                 let n = items.len().max(1) as f32;
                 let mean_iou: f32 = items.iter().map(|r| r.best.quality.iou).sum::<f32>() / n;
-                let mean_chamfer: f32 =
-                    items.iter().map(|r| r.best.quality.chamfer_kage).sum::<f32>() / n;
-                let mean_blob: f32 =
-                    items.iter().map(|r| r.best.quality.max_missing_blob as f32).sum::<f32>() / n;
+                let mean_chamfer: f32 = items
+                    .iter()
+                    .map(|r| r.best.quality.chamfer_kage)
+                    .sum::<f32>()
+                    / n;
+                let mean_blob: f32 = items
+                    .iter()
+                    .map(|r| r.best.quality.max_missing_blob as f32)
+                    .sum::<f32>()
+                    / n;
                 let high = items
                     .iter()
                     .filter(|r| r.best.quality.status == TriageStatus::HighConfidence)
@@ -1011,9 +1055,13 @@ async fn run() -> Result<(), String> {
             let enc = load_optional_encoder(encoder_model.as_ref())?;
             let snet = load_optional_stroke(stroke_model.as_ref())?;
 
-            let target_names: std::collections::HashSet<_> = missing_entries.iter()
-                .map(|row| row.glyphwiki_name.as_str()).collect();
-            index.entries.retain(|e| !target_names.contains(e.name.as_str()));
+            let target_names: std::collections::HashSet<_> = missing_entries
+                .iter()
+                .map(|row| row.glyphwiki_name.as_str())
+                .collect();
+            index
+                .entries
+                .retain(|e| !target_names.contains(e.name.as_str()));
             let run_gj_slice = |offset: usize, limit: usize| -> Vec<BenchItem> {
                 let slice: Vec<_> = missing_entries.iter().skip(offset).take(limit).collect();
                 slice
@@ -1156,7 +1204,10 @@ async fn run() -> Result<(), String> {
             let index = GlyphIndex::load_from_file(&index_path).map_err(|e| e.to_string())?;
             let dump_path = originals.join("glyphwiki/dump.tar.gz");
             let store = if dump_path.exists() {
-                eprintln!("Loading full GlyphWiki component store from {}...", dump_path.display());
+                eprintln!(
+                    "Loading full GlyphWiki component store from {}...",
+                    dump_path.display()
+                );
                 load_glyphwiki_dump(&dump_path)
                     .map_err(|e| e.to_string())?
                     .store
@@ -1458,7 +1509,12 @@ fn print_bench_comparison(base: &BenchReport, cur: &BenchReport) {
     println!("{}", "-".repeat(100));
     for c in &cur.cohorts {
         if let Some(b) = base_map.get(c.name.as_str()) {
-            if !b.items.iter().map(|v| &v.id).eq(c.items.iter().map(|v| &v.id)) {
+            if !b
+                .items
+                .iter()
+                .map(|v| &v.id)
+                .eq(c.items.iter().map(|v| &v.id))
+            {
                 eprintln!("{}: skipped comparison because target IDs differ", c.name);
                 continue;
             }
@@ -1491,4 +1547,3 @@ fn print_bench_comparison(base: &BenchReport, cur: &BenchReport) {
         }
     }
 }
-

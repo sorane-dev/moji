@@ -4,9 +4,9 @@ use moji_kage_format::doc::{KageEntry, KageGlyph, expand_doc_glyph};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
 use crate::analyze::{DensityConfig, analyze_strokes_with_global_thin};
-use std::sync::{Arc, OnceLock};
 use crate::style::{FontStyle, StyleParams};
 use crate::styled::{RenderedGlyph, RenderedStroke, render_doc_glyph};
+use std::sync::{Arc, OnceLock};
 
 fn append_bez_path(pb: &mut PathBuilder, path: &BezPath) {
     for el in path.elements() {
@@ -149,7 +149,12 @@ fn compute_density_state<S: GlyphStore + ?Sized>(
         return (vec![(1.0, 1.0, 1.0); len], 1.0);
     }
     let expanded = expand_doc_glyph(glyph, store, 16);
-    compute_density_from_expanded(&expanded.strokes, &expanded.source_entry_indices, len, &params)
+    compute_density_from_expanded(
+        &expanded.strokes,
+        &expanded.source_entry_indices,
+        len,
+        &params,
+    )
 }
 
 fn compute_density_from_expanded(
@@ -291,12 +296,7 @@ impl StrokeRasterCache {
         self.global_thin
     }
 
-    pub fn scaled_style_params(
-        &self,
-        scale_h: f64,
-        scale_v: f64,
-        uroko_scale: f64,
-    ) -> StyleParams {
+    pub fn scaled_style_params(&self, scale_h: f64, scale_v: f64, uroko_scale: f64) -> StyleParams {
         let mut scaled = self.params;
         if scaled.style == FontStyle::Gothic {
             scaled.gothic.horiz_half_w *= scale_h;
@@ -358,7 +358,9 @@ impl StrokeRasterCache {
 
     pub fn composite_with_candidate(&self, entry_idx: usize, candidate_mask: &[f32]) -> Vec<f32> {
         let mut out = match self.backgrounds.get(entry_idx) {
-            Some(slot) => slot.get_or_init(|| self.composite_except(entry_idx)).clone(),
+            Some(slot) => slot
+                .get_or_init(|| self.composite_except(entry_idx))
+                .clone(),
             None => self.composite(),
         };
         for (dst, &src) in out.iter_mut().zip(candidate_mask) {
@@ -373,11 +375,11 @@ impl StrokeRasterCache {
         entry: &KageEntry,
         store: &S,
     ) -> Vec<f32> {
-        let (sh, sv, us) = self
-            .entry_density
-            .get(entry_idx)
-            .copied()
-            .unwrap_or((self.global_thin, self.global_thin, self.global_thin));
+        let (sh, sv, us) = self.entry_density.get(entry_idx).copied().unwrap_or((
+            self.global_thin,
+            self.global_thin,
+            self.global_thin,
+        ));
         let params = self.scaled_style_params(sh, sv, us);
         let single = KageGlyph {
             entries: vec![entry.clone()],
