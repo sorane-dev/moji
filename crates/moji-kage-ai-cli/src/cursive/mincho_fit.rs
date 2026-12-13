@@ -222,31 +222,36 @@ fn optimize(
 }
 
 fn fit(r: &Input, font: &RefFont) -> Result<([Vec<u8>; 5], Value), String> {
-    let cp = char::from_u32(crate::parse_codepoint(&r.cp)?).ok_or("bad Unicode scalar")?;
-    let gid = font.glyph_id_by_char(cp).ok_or("no reference")?;
-    if gid.to_u32().to_string() != r.gid {
+    let (cp, vs) = milestone::parse_sequence(&r.cp)?;
+    let (gid, path) = milestone::outline(font, cp, vs)?.ok_or("no reference")?;
+    if gid.to_string() != r.gid {
         return Err("GID mismatch".into());
     }
-    let reference = rasterize_kage_path(
-        &font.extract_kage_outline(gid).map_err(|e| e.to_string())?,
-        128,
-    );
     let mut store = MemoryGlyphStore::new();
     for (name, val) in &r.deps {
         store.insert(name, val);
     }
     store.insert(&r.kage, &r.raw);
     let ex = expand_glyph(&store, &r.kage, 12);
-    if !ex.missing_refs.is_empty()
-        || ex.truncated_depth
-        || ex.strokes.is_empty()
-        || ex.strokes.len() > 64
-    {
+    if !ex.missing_refs.is_empty() || ex.truncated_depth {
+        return Err("unresolved expansion".into());
+    }
+    fit_expanded(r, &path, &ex.strokes)
+}
+
+pub(super) fn fit_expanded(
+    r: &Input,
+    reference_path: &kurbo::BezPath,
+    strokes: &[Stroke],
+) -> Result<([Vec<u8>; 5], Value), String> {
+    // 256 accommodates the longest frozen expansion (225), and bounds the
+    // per-worker prefix/suffix cache used by the coordinate search.
+    if strokes.is_empty() || strokes.len() > 256 {
         return Err("unsupported expansion".into());
     }
+    let reference = rasterize_kage_path(reference_path, 128);
     let glyph = KageGlyph {
-        entries: ex
-            .strokes
+        entries: strokes
             .iter()
             .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s)))
             .collect(),
@@ -263,7 +268,7 @@ fn fit(r: &Input, font: &RefFont) -> Result<([Vec<u8>; 5], Value), String> {
     let mut brush = pen::infer(&target, &glyph, &reference, false);
     pen::fit(&mut brush, &reference);
     let p = MinchoParams::default();
-    let ctx = analyze_strokes(&ex.strokes, &p);
+    let ctx = analyze_strokes(strokes, &p);
     let guide: Vec<_> = ctx
         .iter()
         .zip(brush.iter())

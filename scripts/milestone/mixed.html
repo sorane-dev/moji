@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>文選明朝 ｜ 全字形の比較</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f5f3;
+      color: #19343e;
+      font:
+        15px/1.55 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 1540px;
+      margin: auto;
+      padding: 16px 3vw 56px;
+    }
+    header,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 9px 18px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: clamp(22px, 3.4vw, 32px);
+      margin: 5px 0;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 4px 0 10px;
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    small,
+    aside {
+      font-size: 13px;
+      color: #4b656d;
+      font-weight: 400;
+    }
+    a {
+      color: #126555;
+    }
+    p {
+      margin: 6px 0;
+    }
+    nav {
+      margin: 12px 0;
+    }
+    label {
+      display: grid;
+      font-size: 13px;
+      gap: 3px;
+    }
+    select,
+    input,
+    button {
+      font: inherit;
+      border: 1px solid #a6bab7;
+      border-radius: 6px;
+      min-height: 38px;
+      padding: 6px 9px;
+      color: inherit;
+      background: white;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #e0eee8;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    #status {
+      margin-right: auto;
+    }
+    .tools {
+      margin: 16px 0;
+      align-items: flex-end;
+    }
+    #query {
+      width: 232px;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      background: white;
+      text-align: right;
+      width: 100%;
+      white-space: nowrap;
+    }
+    th,
+    td {
+      padding: 7px 13px;
+      border-bottom: 1px solid #dbe5e2;
+    }
+    th:first-child {
+      text-align: left;
+    }
+    thead {
+      background: #1d3a43;
+      color: white;
+    }
+    tr:last-child td,
+    tr:last-child th {
+      font-weight: 650;
+    }
+    tbody tr:last-child {
+      color: #005b49;
+      background: #e5f3eb;
+    }
+    article {
+      background: white;
+      border-radius: 9px;
+      padding: 12px;
+      margin: 0 0 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      text-align: center;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .ink,
+    canvas {
+      width: 100%;
+      aspect-ratio: 1;
+      background-origin: border-box;
+      border: 1px solid #e5ebe9;
+      background-size: 700% 800%;
+      margin: 5px 0;
+      display: block;
+    }
+    .none {
+      background: #f4f6f4;
+      display: grid;
+      place-items: center;
+      color: #60707a;
+    }
+    .bad {
+      color: #a44221;
+    }
+    details {
+      margin: 12px 0;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    summary:focus {
+      outline-offset: 4px;
+    }
+    .public #glyphs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(435px, 100%), 1fr));
+      gap: 10px;
+    }
+    .public .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .public article {
+      margin: 0;
+    }
+    .local article {
+      min-width: 920px;
+    }
+    .local #glyphs {
+      overflow: auto;
+    }
+    .public .ink {
+      background-size: 1600% 1600%;
+    }
+    footer {
+      margin: 16px 0;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>
+        文選明朝　<small>全字形の比較　<span id="version"></span></small>
+      </h1>
+      <nav>
+        <a id="home" href="../">標準版 Fit-Gap</a
+        ><a href="summary.json">集計 JSON</a
+        ><a id="csv" href="comparison.csv">全件 CSV</a
+        ><a id="variants" href="variants.csv">異体字の検査</a>
+      </nav>
+    </header>
+    <p>
+      2026年12月14日の試作。明朝体の画を調整する方式と、崩し字向けの筆跡補正を使い分け、字ごとに現行標準と比較しました。選択版はフォント用の候補です。標準
+      KAGE の登録内容と人による承認状態は維持しています。
+    </p>
+    <div class="tools">
+      <label>範囲<select id="group"></select></label>
+      <label
+        >表示条件<select id="flag">
+          <option value="all">すべて</option>
+          <option value="nloss">Noto で低下</option>
+          <option value="small">16px で低下</option>
+          <option value="risk">選択版に構造差あり</option>
+          <option value="err">原版で描画失敗</option>
+          <option value="keep">標準を維持</option>
+          <option value="brush">筆跡を採用</option>
+          <option value="new">明朝体を調整</option>
+        </select></label
+      >
+      <label
+        >文字・名称・符号位置・区点<input
+          id="query"
+          type="search"
+          placeholder="俱 / GJ005326 / U+4E00"
+      /></label>
+      <label
+        >並び順<select id="order">
+          <option value="key">名称順</option>
+          <option value="bad">原字との一致度が低い順</option>
+          <option value="gain">標準からの改善順</option>
+          <option value="loss">Noto の低下順</option>
+          <option value="px">16px の低下順</option>
+          <option value="gap">構造差の大きい順</option>
+        </select></label
+      >
+      <button id="reset">全件に戻す</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>方式</th>
+            <th>原字 256px</th>
+            <th>Noto 256px</th>
+            <th>原字 16px</th>
+            <th>24px</th>
+            <th>48px</th>
+            <th>構造差あり</th>
+          </tr>
+        </thead>
+        <tbody id="stats"></tbody>
+      </table>
+    </div>
+    <p id="denom"></p>
+    <aside>
+      表は全方式が描けた共通集合の平均 IoU。1 が完全一致です。256px
+      は二値、縮小版は濃度の重なりで評価。個票の原字は IPAmj
+      明朝または追加文字行政事務標準明朝です。
+    </aside>
+    <details>
+      <summary>集計方法と字形の出典</summary>
+      <p>
+        原版は KAGE Engine 49232ba、派生版は @kurgm/kage-engine 0.6.1、標準は
+        mincho-v5。評価用の定義は GlyphWiki 0435d7ba6152 と GJ-2026-12-13.3
+        に固定しました。空白1件は平均から除外しました。Noto Serif CJK JP と Noto
+        Serif Hentaigana は文字列が一致し、採点できる字だけを比較しています。
+      </p>
+      <p>
+        原字を使って調整したため、原字との一致度には調整の効果が含まれます。構造差は、128px
+        で黒の連結成分数と囲まれた白地の数を原字と比較したものです。文字の同定や画の正しさには目視確認も必要です。GJ
+        の目視候補は字種が未確定です。
+      </p>
+      <p>
+        原字画像は比較用。IPAmj 明朝 006.01（IPA・文字情報技術促進協議会、IPA
+        フォントライセンス v1.0）、追加文字行政事務標準明朝
+        002.000（デジタル庁、SIL OFL 1.1）、Noto Serif（SIL OFL 1.1）。KAGE
+        定義は <a href="https://glyphwiki.org/">GlyphWiki</a>（GlyphWiki
+        License）と <a href="https://github.com/sorane-dev/moji">moji</a>（MIT
+        OR Apache-2.0）。
+      </p>
+    </details>
+    <aside id="hint"></aside>
+    <nav>
+      <span id="status"></span><button id="prev">前の8字</button
+      ><button id="next">次の8字</button>
+    </nav>
+    <div id="glyphs"></div>
+    <footer>
+      <button id="back">前の8字</button> <button id="more">次の8字</button>
+    </footer>
+  </main>
+  <script src="data.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      num = (n) => n.toLocaleString("ja-JP"),
+      fmt = (n) => (n == null ? "—" : (n / 100000).toFixed(4));
+    const modes = ["original", "legacy", "standard", "brush", "selected"],
+      labels = ["原版", "派生版", "現行標準", "前回の筆跡補正", "選択版"];
+    const methods = {
+      standard: "標準維持",
+      brush: "筆跡補正",
+      approved: "承認済み筆跡を維持",
+      control: "直接調整",
+      guided: "筆跡を明朝体に還元",
+      g75: "明朝体 75%",
+      g50: "明朝体 50%",
+      g25: "明朝体 25%",
+    };
+    document.body.className = meta.local ? "local" : "public";
+    $("version").textContent = meta.version;
+    $("home").hidden = meta.local;
+    $("csv").hidden = $("variants").hidden = !meta.local;
+    $("hint").textContent = meta.local
+      ? "各欄の値は原字 ／ Noto。横にスクロールして全方式を確認できます。"
+      : "原字と標準は現在の公開データから名称・文字列・GID を照合して取得します。標準の字形が評価時と異なる場合があります。画像は 128px の二値プレビュー。個票の数値は固定した評価時のものです。";
+    const keys = Object.fromEntries(meta.keys.map((k, i) => [k, i]));
+    const get = (i, k) => records[i][keys[k]];
+    const active = records
+      .map((_, i) => i)
+      .filter((i) => get(i, "route") !== "blank");
+    const gj = (i) => ["gj", "visual", "recorded"].includes(get(i, "route"));
+    const scans = records.map((_, i) => {
+      const cp = get(i, "cp");
+      return [
+        get(i, "ref"),
+        get(i, "kage"),
+        cp,
+        get(i, "jis"),
+        String.fromCodePoint(
+          ...cp.split("_").map((s) => parseInt(s.slice(2), 16)),
+        ),
+      ]
+        .join(" ")
+        .toLowerCase();
+    });
+    const group = {
+      all: () => true,
+      ipa: (i) => !gj(i),
+      additional: gj,
+      x0213: (i) => !!get(i, "jis"),
+      ai: (i) => get(i, "kind").startsWith("ai_"),
+      complex: (i) => +get(i, "strokes") > 64,
+      noto: (i) => get(i, "selected_noto") != null,
+    };
+    for (const [k, v] of Object.entries(meta.groups)) {
+      $("group").add(new Option(v, k));
+      if (!group[k]) group[k] = (i) => get(i, "route") === k;
+    }
+    const change = (i, s) => get(i, "selected_" + s) - get(i, "standard_" + s);
+    const flag = {
+      all: () => true,
+      nloss: (i) => change(i, "noto") < 0,
+      small: (i) => change(i, "s16") < 0,
+      risk: (i) => get(i, "selected_gap") > 0,
+      err: (i) => get(i, "original_error"),
+      keep: (i) => get(i, "method") === "standard",
+      brush: (i) => ["approved", "brush"].includes(get(i, "method")),
+      new: (i) =>
+        ["control", "guided", "g25", "g50", "g75"].includes(get(i, "method")),
+    };
+    const sort = {
+      key: (i) => get(i, "ref"),
+      bad: (i) => get(i, "selected_ipa"),
+      gain: (i) => -change(i, "ipa"),
+      loss: (i) => (group.noto(i) ? change(i, "noto") : Infinity),
+      px: (i) => change(i, "s16"),
+      gap: (i) => -get(i, "selected_gap"),
+    };
+    let filtered = [],
+      start = 0;
+    function elem(p, t, s = "") {
+      const a = document.createElement(t);
+      a.textContent = s;
+      p.append(a);
+      return a;
+    }
+    function refresh() {
+      const q = $("query").value.trim().toLowerCase(),
+        f = flag[$("flag").value],
+        g = group[$("group").value],
+        o = sort[$("order").value];
+      filtered = active.filter((i) => g(i) && f(i) && scans[i].includes(q));
+      filtered.sort((a, b) => (o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : 0));
+      const valid = filtered.filter((i) => !get(i, "original_error")),
+        noto = valid.filter(group.noto);
+      $("stats").replaceChildren();
+      modes.forEach((k, j) => {
+        const tr = elem($("stats"), "tr");
+        elem(tr, "th", labels[j]);
+        for (const s of ["ipa", "noto", "s16", "s24", "s48", "gap"]) {
+          const list = s === "noto" ? noto : valid;
+          const sum = list.reduce(
+            (a, i) =>
+              a +
+              (s === "gap"
+                ? Number(get(i, k + "_gap") > 0)
+                : get(i, k + "_" + s)),
+            0,
+          );
+          elem(
+            tr,
+            "td",
+            !list.length
+              ? "—"
+              : s === "gap"
+                ? num(sum)
+                : fmt(sum / list.length),
+          );
+        }
+      });
+      $("denom").textContent =
+        "共通 " +
+        num(valid.length) +
+        " 字　Noto " +
+        num(noto.length) +
+        " 字　原版の描画失敗 " +
+        num(filtered.length - valid.length) +
+        " 字";
+      start = 0;
+      show();
+    }
+    const live = meta.local
+      ? null
+      : fetch("../data/index.tsv", { cache: "no-cache" })
+          .then((r) => {
+            if (!r.ok) throw Error();
+            return r.text();
+          })
+          .then((s) => {
+            const lines = s.trimEnd().split("\n"),
+              header = lines.shift().split("\t"),
+              map = new Map();
+            const at = ["kage", "cp", "gid", "ref_diff"].map((k) =>
+              header.indexOf(k),
+            );
+            lines.forEach((l, i) => {
+              const a = l.split("\t");
+              map.set(at.map((n) => a[n]).join("|"), i);
+            });
+            return map;
+          })
+          .catch(() => null);
+    const sheets = new Map();
+    async function current(i, slots) {
+      try {
+        const map = await live;
+        const slot = map?.get(
+          ["kage", "cp", "gid", "ref"].map((k) => get(i, k)).join("|"),
+        );
+        if (slot == null) throw Error();
+        const sheet = Math.floor(slot / 32);
+        if (!sheets.has(sheet)) {
+          const img = new Image();
+          img.src =
+            "../data/sheets/s" +
+            String(sheet).padStart(4, "0") +
+            ".png?v=" +
+            meta.version;
+          sheets.set(
+            sheet,
+            img.decode().then(() => img),
+          );
+          if (sheets.size > 24) sheets.delete(sheets.keys().next().value);
+        }
+        const img = await sheets.get(sheet);
+        slots.forEach((canvas, col) => {
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(
+            img,
+            ((slot % 4) * 2 + 1 - col) * 128,
+            Math.floor((slot % 32) / 4) * 128,
+            128,
+            128,
+            0,
+            0,
+            128,
+            128,
+          );
+          const pixels = ctx.getImageData(0, 0, 128, 128);
+          for (let j = 0; j < pixels.data.length; j += 4)
+            pixels.data[j] =
+              pixels.data[j + 1] =
+              pixels.data[j + 2] =
+                pixels.data[j] >= 128 ? 255 : 0;
+          ctx.putImageData(pixels, 0, 0);
+        });
+      } catch {
+        for (const c of slots) c.replaceWith("照合できません");
+      }
+    }
+    function show() {
+      const box = $("glyphs");
+      box.replaceChildren();
+      $("status").textContent =
+        num(filtered.length) +
+        " 字中 " +
+        (filtered.length ? start + 1 : 0) +
+        "〜" +
+        Math.min(filtered.length, start + 8) +
+        " 字";
+      $("prev").disabled = $("back").disabled = !start;
+      $("next").disabled = $("more").disabled = start + 8 >= filtered.length;
+      for (const i of filtered.slice(start, start + 8)) {
+        const r = (k) => get(i, k),
+          a = elem(box, "article"),
+          method = r("method");
+        const h = elem(a, "h2", r("ref").toUpperCase() + "　" + r("cp"));
+        elem(
+          h,
+          "small",
+          [r("jis"), meta.groups[r("route")], methods[method] || "字面調整"]
+            .filter(Boolean)
+            .join(" ・ "),
+        );
+        if (r("original_error"))
+          elem(h, "small", "原版描画失敗").className = "bad";
+        const grid = elem(a, "div");
+        grid.className = "grid";
+        const slots = [];
+        for (const col of meta.local ? [0, 1, 2, 3, 4, 5, 6] : [0, 4, 6]) {
+          const fig = elem(grid, "figure"),
+            k = modes[col - 2];
+          elem(
+            fig,
+            "figcaption",
+            col === 0
+              ? gj(i)
+                ? "追加明朝"
+                : "IPAmj"
+              : col === 1
+                ? "Noto Serif"
+                : labels[col - 2],
+          );
+          if (!meta.local && col !== 6) {
+            const c = elem(fig, "canvas");
+            c.width = c.height = 128;
+            slots.push(c);
+          } else {
+            const ink = elem(fig, "div");
+            ink.className = "ink";
+            if (
+              (col === 1 && !group.noto(i)) ||
+              (col === 2 && r("original_error"))
+            ) {
+              ink.classList.add("none");
+              ink.textContent = col === 1 ? "対象外" : "描画失敗";
+            } else if (meta.local) {
+              ink.style.backgroundImage =
+                "url(tiles/" + Math.floor(i / 8) + ".png)";
+              ink.style.backgroundPosition =
+                (col / 6) * 100 + "% " + ((i % 8) / 7) * 100 + "%";
+            } else {
+              ink.style.backgroundImage =
+                "url(proof/" + Math.floor(i / 256) + ".png)";
+              ink.style.backgroundPosition =
+                ((i % 16) / 15) * 100 +
+                "% " +
+                (Math.floor((i % 256) / 16) / 15) * 100 +
+                "%";
+            }
+          }
+          if (col >= 2)
+            elem(
+              fig,
+              "small",
+              fmt(r(k + "_ipa")) +
+                (meta.local ? " ／ " + fmt(r(k + "_noto")) : ""),
+            );
+        }
+        if (!meta.local) current(i, slots);
+        elem(
+          a,
+          "small",
+          "構造差 " +
+            r("standard_gap") +
+            " → " +
+            r("selected_gap") +
+            "　16px " +
+            fmt(r("standard_s16")) +
+            " → " +
+            fmt(r("selected_s16")) +
+            "　Noto " +
+            fmt(r("standard_noto")) +
+            " → " +
+            fmt(r("selected_noto")),
+        );
+      }
+    }
+    function step(n) {
+      start += n;
+      show();
+      $("status").scrollIntoView();
+    }
+    $("prev").onclick = $("back").onclick = () => step(-8);
+    $("next").onclick = $("more").onclick = () => step(8);
+    for (const k of ["group", "flag", "query", "order"]) $(k).oninput = refresh;
+    $("reset").onclick = () => {
+      $("group").value = $("flag").value = "all";
+      $("order").value = "key";
+      $("query").value = "";
+      refresh();
+    };
+    const params = new URLSearchParams(location.search);
+    $("query").value = params.get("q") || "";
+    for (const k of ["group", "flag", "order"]) {
+      if ([...$(k).options].some((opt) => opt.value === params.get(k)))
+        $(k).value = params.get(k);
+    }
+    refresh();
+  </script>
+</html>

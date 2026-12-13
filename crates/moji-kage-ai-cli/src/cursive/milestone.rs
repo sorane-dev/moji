@@ -7,6 +7,9 @@ use std::path::PathBuf;
 pub(crate) struct Args {
     #[arg(long)]
     root: PathBuf,
+    /// Replay saved brushes and render mixed-script candidates.
+    #[arg(long)]
+    mixed: bool,
     #[arg(long)]
     ipamj: PathBuf,
     #[arg(long)]
@@ -23,6 +26,8 @@ pub(crate) struct Args {
 #[derive(Deserialize)]
 struct Row {
     src: String,
+    route: Option<String>,
+    approved: Option<Vec<BrushPath>>,
     #[serde(flatten)]
     input: Input,
 }
@@ -36,7 +41,7 @@ struct Fonts {
     noto: RefFont,
     kana: RefFont,
 }
-fn outline(
+pub(super) fn outline(
     font: &RefFont,
     cp: char,
     vs: Option<char>,
@@ -57,7 +62,7 @@ fn outline(
     )))
 }
 
-fn parse_sequence(s: &str) -> Result<(char, Option<char>), String> {
+pub(super) fn parse_sequence(s: &str) -> Result<(char, Option<char>), String> {
     let decode = |v: &str| {
         crate::parse_codepoint(v)
             .ok()
@@ -124,8 +129,14 @@ fn fit_mj(
 struct Record {
     masks: [Vec<u8>; 4],
     meta: Value,
+    candidates: Option<[Vec<u8>; 5]>,
 }
-fn render(row: &Row, fonts: &Fonts, saved: &BTreeMap<String, Saved>) -> Result<Record, String> {
+fn render(
+    row: &Row,
+    fonts: &Fonts,
+    saved: &BTreeMap<String, Saved>,
+    prior: Option<&Option<Vec<BrushPath>>>,
+) -> Result<Record, String> {
     let r = &row.input;
     let (cp, vs) = parse_sequence(&r.cp)?;
     let gj = match row.src.as_str() {
@@ -167,7 +178,9 @@ fn render(row: &Row, fonts: &Fonts, saved: &BTreeMap<String, Saved>) -> Result<R
         }
     }
     let derived;
-    let brush = if gj {
+    let brush = if let Some(prev) = prior {
+        prev.as_ref()
+    } else if gj {
         saved.get(&r.gid).map(|s| &s.paths)
     } else {
         let glyph = KageGlyph {
@@ -184,14 +197,85 @@ fn render(row: &Row, fonts: &Fonts, saved: &BTreeMap<String, Saved>) -> Result<R
     if let Some(paths) = brush {
         fitted.fill(0);
         paint(paths, 256, &mut fitted)?;
-        meta["brush"] = json!(paths);
+        if prior.is_none() {
+            meta["brush"] = json!(paths);
+        }
     } else if gj && cp != ' ' {
         return Err("missing GJ brush".into());
     }
+    let candidates = if prior.is_some() {
+        let route = row.route.as_deref().ok_or("missing route")?;
+        meta["route"] = json!(route);
+        meta["approved"] = json!(row.approved.is_some());
+        let draws = match route {
+            "blank" if gj && cp == ' ' => std::array::from_fn(|_| standard.clone()),
+            "kana" if kana && !gj => std::array::from_fn(|_| fitted.clone()),
+            "recorded" | "visual" if gj => {
+                let mut ink = fitted.clone();
+                if let Some(p) = &row.approved {
+                    ink.fill(0);
+                    paint(p, 256, &mut ink)?;
+                }
+                std::array::from_fn(|_| ink.clone())
+            }
+            "layout" if !gj => layout(&ex.strokes, &path, &mut meta)?,
+            "gj" if gj => fit_mixed(r, &path, &ex.strokes, &mut meta)?,
+            "jis" | "ivs" | "han" if !gj => fit_mixed(r, &path, &ex.strokes, &mut meta)?,
+            _ => return Err(format!("incompatible route {route}")),
+        };
+        Some(draws)
+    } else {
+        None
+    };
     Ok(Record {
+        candidates,
         masks: [reference, noto, standard, fitted],
         meta,
     })
+}
+
+fn fit_mixed(
+    r: &Input,
+    path: &kurbo::BezPath,
+    strokes: &[moji_kage_format::ExpandedStroke],
+    meta: &mut Value,
+) -> Result<[Vec<u8>; 5], String> {
+    let (ink, paths) = mincho_fit::fit_expanded(r, path, strokes)?;
+    meta["paths"] = paths;
+    Ok(ink)
+}
+
+// Symbols and narrow glyphs: keep the artwork rigid, varying placement
+// and uniform em scale only. The reference uses its actual advance.
+fn layout(
+    strokes: &[moji_kage_format::ExpandedStroke],
+    reference: &kurbo::BezPath,
+    meta: &mut Value,
+) -> Result<[Vec<u8>; 5], String> {
+    use kurbo::{Affine, Shape};
+    let base = render_strokes(strokes, &RenderOptions::default()).map_err(|e| e.to_string())?;
+    let (src, dst) = (base.bounding_box(), reference.bounding_box());
+    let scale =
+        (dst.width().max(dst.height()) / src.width().max(src.height()).max(0.1)).clamp(0.35, 1.8);
+    let mut paths = json!({});
+    let masks = [
+        ("control", 1., 1.),
+        ("guided", scale, 1.),
+        ("g75", scale, 0.75),
+        ("g50", scale, 0.50),
+        ("g25", scale, 0.25),
+    ]
+    .map(|(key, s, t)| {
+        let center = src.center().lerp(dst.center(), t);
+        let x = Affine::translate(center.to_vec2())
+            * Affine::scale(1. + t * (s - 1.))
+            * Affine::translate(-src.center().to_vec2());
+        let path = x * &base;
+        paths[key] = json!(moji_kage_engine::to_svg_path(&path));
+        rasterize_kage_path(&path, 256)
+    });
+    meta["paths"] = paths;
+    Ok(masks)
 }
 
 pub(crate) fn run(args: Args) -> Result<(), String> {
@@ -212,16 +296,26 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
             fs::read(args.root.join(folder).join(format!("{n:03}.json"))).map_err(|e| e.to_string())
         };
         let rows: Vec<Row> =
-            serde_json::from_slice(&input("chunks")?).map_err(|e| e.to_string())?;
-        let saved: BTreeMap<String, Saved> = if rows.iter().any(|r| r.src == "1") {
+            serde_json::from_slice(&input(if args.mixed { "inputs" } else { "chunks" })?)
+                .map_err(|e| e.to_string())?;
+        let saved: BTreeMap<String, Saved> = if !args.mixed && rows.iter().any(|r| r.src == "1") {
             serde_json::from_slice(&input("saved")?).map_err(|e| e.to_string())?
         } else {
             BTreeMap::new()
         };
+        let previous: Vec<Option<Vec<BrushPath>>> = if args.mixed {
+            serde_json::from_slice(&input("previous")?).map_err(|e| e.to_string())?
+        } else {
+            Vec::new()
+        };
+        if args.mixed && previous.len() != rows.len() {
+            return Err("brush count mismatch".into());
+        }
         let results = rows
             .par_iter()
-            .map(|r| {
-                render(r, &fonts, &saved)
+            .enumerate()
+            .map(|(j, r)| {
+                render(r, &fonts, &saved, previous.get(j))
                     .map_err(|e| format!("{} {}: {e}", r.input.cp, r.input.kage))
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -231,6 +325,16 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                 .flat_map(|r| r.masks[i].iter().copied())
                 .collect::<Vec<_>>();
             fs::write(out.join(format!("{n:03}-{name}.bin")), masks).map_err(|e| e.to_string())?;
+        }
+        if args.mixed {
+            use std::io::Write;
+            let mut file = fs::File::create(out.join(format!("{n:03}-choices.bin")))
+                .map_err(|e| e.to_string())?;
+            for row in &results {
+                for mask in row.candidates.as_ref().ok_or("missing mixed result")? {
+                    file.write_all(mask).map_err(|e| e.to_string())?;
+                }
+            }
         }
         let metadata = results.into_iter().map(|r| r.meta).collect::<Vec<_>>();
         fs::write(
