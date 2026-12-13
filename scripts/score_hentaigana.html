@@ -17,7 +17,7 @@ figure:nth-child(4){background:#eef6f3;font-weight:bold}figure:nth-child(5){colo
 th,td{padding:4px 6px;border-bottom:1px solid #e4e9e6}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}dialog{border:none;border-radius:10px;max-width:95vw}dialog img{width:min(75vh,80vw,660px);display:block;cursor:zoom-out}
 @media(max-width:660px){body{padding:10px}article{padding:10px}.gallery{grid-template-columns:repeat(2,1fr)}nav>*{width:100%}h1{font-size:22px}}
 </style>
-<header><h1>変体仮名の筆画を比べる</h1><small>moji　内部検査用　｜　286字　｜　未承認・未投稿</small></header>
+<header><h1>変体仮名の筆画を比べる</h1><small>moji　内部検査用　｜　286字　｜　GlyphWiki提案対象外</small></header>
 <p>現行のGlyphWiki定義と標準KAGE案を、IPAmj明朝とNoto Serif Hentaiganaで比較。画像を押すと拡大します。</p>
 <details><summary>採点方法と検査候補の条件</summary>
 <p>各書体で原寸IoUを20%、位置と大きさをそろえたIoUを40%、同じ補正後の輪郭の近さを40%として採点。総合点は2書体の平均です。単独順位は標準案のIPAmjの原寸IoU順。書体間の一致は見本どうしの比較です。</p>
@@ -25,7 +25,7 @@ th,td{padding:4px 6px;border-bottom:1px solid #e4e9e6}th:first-child,td:first-ch
 <nav>
 <select id="mode" aria-label="絞り込み">
 <option value="shortlist">検査候補</option><option value="top">総合上位100字</option><option value="both">両書体で改善</option>
-<option value="loss">Notoで低下</option><option value="old">単独上位100字</option><option value="past">前回の相談・保留例</option>
+<option value="loss">Notoで低下</option><option value="old">単独上位100字</option><option value="past">前回の比較例</option>
 <option value="flags">機械警告あり</option><option value="all">全字</option>
 </select>
 <select id="order" aria-label="並び順"><option value="rank">総合順位順</option><option value="old_rank">単独順位順</option><option value="delta_noto">Notoの改善幅順</option><option value="agreement">書体間の一致が低い順</option></select>
