@@ -3,10 +3,10 @@ use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, KageGlyph, expand_doc_glyph};
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
-use crate::analyze::{DensityConfig, analyze_strokes_with_density};
-use std::sync::{Arc, OnceLock};
+use crate::analyze::{DensityConfig, analyze_strokes_with_global_thin};
 use crate::style::{FontStyle, StyleParams};
 use crate::styled::{RenderedGlyph, RenderedStroke, render_doc_glyph};
+use std::sync::{Arc, OnceLock};
 
 fn append_bez_path(pb: &mut PathBuilder, path: &BezPath) {
     for el in path.elements() {
@@ -149,7 +149,12 @@ fn compute_density_state<S: GlyphStore + ?Sized>(
         return (vec![(1.0, 1.0, 1.0); len], 1.0);
     }
     let expanded = expand_doc_glyph(glyph, store, 16);
-    compute_density_from_expanded(&expanded.strokes, &expanded.source_entry_indices, len, &params)
+    compute_density_from_expanded(
+        &expanded.strokes,
+        &expanded.source_entry_indices,
+        len,
+        &params,
+    )
 }
 
 fn compute_density_from_expanded(
@@ -163,13 +168,7 @@ fn compute_density_from_expanded(
         FontStyle::Gothic => DensityConfig::from_gothic(&params.gothic),
         FontStyle::Wireframe => return (vec![(1.0, 1.0, 1.0); entry_count], 1.0),
     };
-    let n = strokes.len();
-    let excess_strokes = (n as f64 - cfg.density_global_thresh).max(0.0);
-    let effective_excess = excess_strokes / (1.0 + excess_strokes / cfg.global_tau);
-    let global_thin = (1.0 - cfg.density_strength * cfg.global_slope * effective_excess)
-        .clamp(cfg.density_min_scale, 1.0);
-
-    let analyzed = analyze_strokes_with_density(strokes, &cfg);
+    let (analyzed, global_thin) = analyze_strokes_with_global_thin(strokes, &cfg);
     let mut sums = vec![(0.0f64, 0.0f64, 0.0f64, 0usize); entry_count];
     for (idx, a) in analyzed.iter().enumerate() {
         if let Some(&src_idx) = source_entry_indices.get(idx)
@@ -297,12 +296,7 @@ impl StrokeRasterCache {
         self.global_thin
     }
 
-    pub fn scaled_mincho_params(
-        &self,
-        scale_h: f64,
-        scale_v: f64,
-        uroko_scale: f64,
-    ) -> StyleParams {
+    pub fn scaled_style_params(&self, scale_h: f64, scale_v: f64, uroko_scale: f64) -> StyleParams {
         let mut scaled = self.params;
         if scaled.style == FontStyle::Gothic {
             scaled.gothic.horiz_half_w *= scale_h;
@@ -364,7 +358,9 @@ impl StrokeRasterCache {
 
     pub fn composite_with_candidate(&self, entry_idx: usize, candidate_mask: &[f32]) -> Vec<f32> {
         let mut out = match self.backgrounds.get(entry_idx) {
-            Some(slot) => slot.get_or_init(|| self.composite_except(entry_idx)).clone(),
+            Some(slot) => slot
+                .get_or_init(|| self.composite_except(entry_idx))
+                .clone(),
             None => self.composite(),
         };
         for (dst, &src) in out.iter_mut().zip(candidate_mask) {
@@ -379,12 +375,12 @@ impl StrokeRasterCache {
         entry: &KageEntry,
         store: &S,
     ) -> Vec<f32> {
-        let (sh, sv, us) = self
-            .entry_density
-            .get(entry_idx)
-            .copied()
-            .unwrap_or((self.global_thin, self.global_thin, self.global_thin));
-        let params = self.scaled_mincho_params(sh, sv, us);
+        let (sh, sv, us) = self.entry_density.get(entry_idx).copied().unwrap_or((
+            self.global_thin,
+            self.global_thin,
+            self.global_thin,
+        ));
+        let params = self.scaled_style_params(sh, sv, us);
         let single = KageGlyph {
             entries: vec![entry.clone()],
         };
@@ -397,7 +393,7 @@ impl StrokeRasterCache {
         entry: &KageEntry,
         store: &S,
     ) -> Vec<f32> {
-        let params = self.scaled_mincho_params(self.global_thin, self.global_thin, self.global_thin);
+        let params = self.scaled_style_params(self.global_thin, self.global_thin, self.global_thin);
         let single = KageGlyph {
             entries: vec![entry.clone()],
         };

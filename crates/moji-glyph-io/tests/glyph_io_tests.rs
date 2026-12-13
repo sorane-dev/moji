@@ -2,8 +2,8 @@ use std::path::Path;
 
 use image::{ColorType, ImageEncoder};
 use moji_glyph_io::{
-    build_target_glyph, connected_components, edt_2d, extract_font_glyph_by_codepoint,
-    load_image_bytes, parse_glyphwiki_reader, zhang_suen_thinning, FontAlignMode, ScriptHint,
+    FontAlignMode, ScriptHint, build_target_glyph, connected_components, edt_2d,
+    extract_font_glyph_by_codepoint, load_image_bytes, parse_glyphwiki_reader, zhang_suen_thinning,
 };
 use moji_kage_engine::{StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::MemoryGlyphStore;
@@ -33,7 +33,10 @@ fn edt_and_sdf_and_skeleton_work_accurately() {
 
     let skel = zhang_suen_thinning(&bin, size, size);
     let skel_count: usize = skel.iter().filter(|&&v| v > 0.5).count();
-    assert!(skel_count > 30 && skel_count < 70, "skel_count={skel_count}");
+    assert!(
+        skel_count > 30 && skel_count < 70,
+        "skel_count={skel_count}"
+    );
 
     let (_labels, cc) = connected_components(&bin, size, size);
     assert_eq!(cc, 1);
@@ -53,7 +56,8 @@ fn image_bytes_importer_normalizes_dark_on_light_png() {
     }
     let mut png_buf = Vec::new();
     let enc = image::codecs::png::PngEncoder::new(&mut png_buf);
-    enc.write_image(&rgb, 64, 64, ColorType::Rgb8.into()).unwrap();
+    enc.write_image(&rgb, 64, 64, ColorType::Rgb8.into())
+        .unwrap();
 
     let target = load_image_bytes("test-bar", &png_buf, ScriptHint::Kanji).unwrap();
     assert_eq!(target.features_128.size, 128);
@@ -82,7 +86,8 @@ fn glyphwiki_reader_parses_pipe_dump() {
 
 #[test]
 fn acgjm_alignment_check_when_cache_present() {
-    let zip_path = Path::new("/home/antigravity/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip");
+    let zip_path =
+        Path::new("/home/antigravity/.cache/moji-originals/gj-reference-font/acgjm-20260818.zip");
     if !zip_path.exists() {
         return;
     }

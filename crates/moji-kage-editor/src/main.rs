@@ -59,11 +59,11 @@ fn App() -> impl IntoView {
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Mincho
                         on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"文選明朝 (v4)"</button>
+                    >"文選明朝 (v5)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
-                    >"文選ゴシック (v2)"</button>
+                    >"文選ゴシック (v3)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Wireframe
                         on:click=move |_| state.font_style.set(FontStyle::Wireframe)
@@ -117,7 +117,7 @@ fn App() -> impl IntoView {
 
             <footer class="status-bar">
                 <span>{move || state.status_msg.get()}</span>
-                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v4 / gothic-v2) + moji-kage-font + moji-kage-ai (WASM)"</span>
+                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v5 / gothic-v3) + moji-kage-font + moji-kage-ai (WASM)"</span>
             </footer>
         </div>
     }

@@ -9,9 +9,9 @@ use burn::prelude::*;
 use burn::store::{BurnpackStore, ModuleSnapshot};
 use moji_glyph_io::GlyphFeatures;
 
-pub use encoder::{nt_xent_loss, GlyphEncoderNet};
-pub use stroke_net::{KageStrokeNet, StrokeBatch, MAX_STROKE_STEPS};
-pub use train::{train_encoder, train_stroke_net, TrainConfig, TrainMetrics};
+pub use encoder::{GlyphEncoderNet, nt_xent_loss};
+pub use stroke_net::{KageStrokeNet, MAX_STROKE_STEPS, StrokeBatch};
+pub use train::{TrainConfig, TrainMetrics, train_encoder, train_stroke_net};
 
 pub fn resolve_burn_device(name: &str) -> Device {
     match name.trim().to_lowercase().as_str() {

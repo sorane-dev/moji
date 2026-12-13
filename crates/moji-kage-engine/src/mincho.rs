@@ -1,12 +1,17 @@
-use kurbo::{Affine, BezPath, CubicBez, ParamCurve, PathEl, Point, QuadBez, Vec2};
+use kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, QuadBez, Vec2};
 use moji_kage_format::{
-    EndpointCode, ExpandedStroke, GlyphStore, HeadShape, Point2, TailShape, expand_glyph,
-    expand_kage,
+    EndpointCode, ExpandedStroke, GlyphStore, HeadShape, TailShape, expand_glyph, expand_kage,
 };
 
 use crate::EngineError;
-use crate::analyze::{AnalyzedStroke, analyze_strokes};
-use crate::boolean::remove_overlaps;
+use crate::analyze::{AnalyzedStroke, DensityConfig};
+use crate::geometry::{
+    BendGeometry, Centerline, StraightOrientation, StrokeStylist, classify_curved_role,
+    classify_straight_delta, classify_straight_role,
+    directional_half_w as shared_directional_half_w, extended_head_scales, framing_affine_xy, pt,
+    render_stylist_strokes, render_stylist_strokes_for_source_entry,
+    render_stylist_strokes_per_stroke,
+};
 use crate::params::MinchoParams;
 use crate::ribbon::{
     RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, top_normal, unit_or_default,
@@ -30,6 +35,20 @@ impl Default for RenderOptions {
     }
 }
 
+impl StrokeStylist for MinchoParams {
+    fn density_config(&self) -> DensityConfig {
+        DensityConfig::from_mincho(self)
+    }
+
+    fn framing_affine(&self) -> Affine {
+        framing_affine_xy(self.scale_x, self.scale_y, self.offset_x, self.offset_y)
+    }
+
+    fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>) {
+        build_analyzed_stroke(a, self, out);
+    }
+}
+
 /// Expand and render a named glyph from a `GlyphStore` into a `kurbo::BezPath`.
 pub fn render_glyph<S: GlyphStore + ?Sized>(
     store: &S,
@@ -50,43 +69,12 @@ pub fn render_kage<S: GlyphStore + ?Sized>(
     render_strokes(&expanded.strokes, options)
 }
 
-/// Return the global EM framing affine transform applied to synthesized Mincho outlines.
-pub(crate) fn framing_affine(params: &MinchoParams) -> Affine {
-    Affine::translate(Vec2::new(100.0 + params.offset_x, 100.0 + params.offset_y))
-        * Affine::scale_non_uniform(params.scale_x, params.scale_y)
-        * Affine::translate(Vec2::new(-100.0, -100.0))
-}
-
 /// Synthesize a Mincho `kurbo::BezPath` from already-expanded KAGE primitive strokes.
 pub fn render_strokes(
     strokes: &[ExpandedStroke],
     options: &RenderOptions,
 ) -> Result<BezPath, EngineError> {
-    let params = &options.params;
-    let analyzed = analyze_strokes(strokes, params);
-
-    let mut stroke_paths: Vec<BezPath> = Vec::with_capacity(analyzed.len() * 2);
-    for a in &analyzed {
-        build_analyzed_stroke(a, params, &mut stroke_paths);
-    }
-
-    let mut combined = BezPath::new();
-    for sp in stroke_paths {
-        if sp.elements().is_empty() {
-            continue;
-        }
-        for el in sp.elements() {
-            combined.push(*el);
-        }
-    }
-
-    if options.remove_overlaps && !combined.elements().is_empty() {
-        combined = remove_overlaps(&combined)?;
-    }
-
-    combined.apply_affine(framing_affine(params));
-
-    Ok(combined)
+    render_stylist_strokes(&options.params, strokes, options.remove_overlaps)
 }
 
 /// Synthesize one Mincho `kurbo::BezPath` per input stroke in `strokes`.
@@ -97,33 +85,7 @@ pub fn render_strokes_per_stroke(
     strokes: &[ExpandedStroke],
     options: &RenderOptions,
 ) -> Result<Vec<BezPath>, EngineError> {
-    let params = &options.params;
-    let analyzed = analyze_strokes(strokes, params);
-    let framing = framing_affine(params);
-    let mut out = Vec::with_capacity(analyzed.len());
-
-    for a in &analyzed {
-        let mut per = Vec::with_capacity(4);
-        build_analyzed_stroke(a, params, &mut per);
-        let mut combined = BezPath::new();
-        for sp in per {
-            if sp.elements().is_empty() {
-                continue;
-            }
-            for el in sp.elements() {
-                combined.push(*el);
-            }
-        }
-        if options.remove_overlaps && !combined.elements().is_empty() {
-            combined = remove_overlaps(&combined)?;
-        }
-        if !combined.elements().is_empty() {
-            combined.apply_affine(framing);
-        }
-        out.push(combined);
-    }
-
-    Ok(out)
+    render_stylist_strokes_per_stroke(&options.params, strokes, options.remove_overlaps)
 }
 
 /// Synthesize only the Mincho `kurbo::BezPath` elements belonging to `target_entry_idx`,
@@ -134,34 +96,7 @@ pub fn render_strokes_for_source_entry(
     target_entry_idx: usize,
     options: &RenderOptions,
 ) -> BezPath {
-    let params = &options.params;
-    let analyzed = analyze_strokes(strokes, params);
-    let mut stroke_paths = Vec::with_capacity(4);
-
-    for (idx, a) in analyzed.iter().enumerate() {
-        if sources.get(idx).copied() == Some(target_entry_idx) {
-            build_analyzed_stroke(a, params, &mut stroke_paths);
-        }
-    }
-
-    let mut combined = BezPath::new();
-    for sp in stroke_paths {
-        if sp.elements().is_empty() {
-            continue;
-        }
-        for el in sp.elements() {
-            combined.push(*el);
-        }
-    }
-    if !combined.elements().is_empty() {
-        combined.apply_affine(framing_affine(params));
-    }
-    combined
-}
-
-#[inline]
-fn pt(p: Point2) -> Point {
-    Point::new(p.x, p.y)
+    render_stylist_strokes_for_source_entry(&options.params, strokes, sources, target_entry_idx)
 }
 
 #[inline]
@@ -174,13 +109,24 @@ fn ordered_start_cap(anchor: Point, tangent: Vec2, a: Point, b: Point) -> Ribbon
     }
 }
 
-fn directional_half_w(tangent: Vec2, params: &MinchoParams, scale_h: f64, scale_v: f64, mod_scale: f64) -> f64 {
-    let t = unit_or_default(tangent, Vec2::new(1.0, 0.0));
-    let sin2 = t.y * t.y;
-    let h = params.horiz_half_w * scale_h;
-    let v = params.vert_half_w * scale_v;
-    let blend = h + (v - h) * (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt());
-    (blend * mod_scale).max(0.3)
+#[inline]
+fn directional_half_w(
+    tangent: Vec2,
+    params: &MinchoParams,
+    scale_h: f64,
+    scale_v: f64,
+    mod_scale: f64,
+) -> f64 {
+    shared_directional_half_w(
+        tangent,
+        params.horiz_half_w,
+        params.vert_half_w,
+        params.diag_contrast,
+        scale_h,
+        scale_v,
+        mod_scale,
+        0.3,
+    )
 }
 
 fn curved_directional_half_w(
@@ -194,36 +140,16 @@ fn curved_directional_half_w(
     let sin2 = t.y * t.y;
     let h = (params.horiz_half_w * 1.15) * scale_h;
     let c = params.curve_half_w * scale_v;
-    let frac = (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.70);
+    let frac =
+        (sin2 * params.diag_contrast + (1.0 - params.diag_contrast) * sin2.sqrt()).powf(0.70);
     let blend = h + (c - h) * frac;
     (blend * mod_scale).max(0.35)
 }
 
-fn extended_head_scales(head: EndpointCode) -> (f64, f64) {
-    if head.raw >= 1000 {
-        let tier = (head.raw / 1000).clamp(0, 9) as f64;
-        // Gentle, continuous attenuation for extended head tiers (e.g. 4032, 7032, 8032)
-        // so symbol/punctuation vertical stems slim modestly without crushing horizontal bars.
-        let scale_v = (1.0 - 0.022 * tier).clamp(0.80, 1.0);
-        let scale_h = (1.0 - 0.010 * tier).clamp(0.92, 1.0);
-        (scale_h, scale_v)
-    } else {
-        (1.0, 1.0)
-    }
-}
-
-fn build_analyzed_stroke(
-    a: &AnalyzedStroke<'_>,
-    params: &MinchoParams,
-    out: &mut Vec<BezPath>,
-) {
+fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &MinchoParams, out: &mut Vec<BezPath>) {
     match a.stroke {
         ExpandedStroke::Straight {
-            head,
-            tail,
-            p1,
-            p2,
-            ..
+            head, tail, p1, p2, ..
         } => build_straight(a, *head, *tail, pt(*p1), pt(*p2), params, out),
         ExpandedStroke::QuadCurve {
             head,
@@ -243,7 +169,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), false, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            false,
+            params,
+            out,
+        ),
         ExpandedStroke::OtsuCurve {
             head,
             tail,
@@ -251,7 +187,17 @@ fn build_analyzed_stroke(
             p2,
             p3,
             ..
-        } => build_bend(a, *head, *tail, pt(*p1), pt(*p2), pt(*p3), true, params, out),
+        } => build_bend(
+            a,
+            *head,
+            *tail,
+            pt(*p1),
+            pt(*p2),
+            pt(*p3),
+            true,
+            params,
+            out,
+        ),
         ExpandedStroke::CubicCurve {
             head,
             tail,
@@ -300,10 +246,9 @@ fn build_straight(
     }
     let dir = delta / len;
     let (head_sh, head_sv) = extended_head_scales(head);
-    let is_horiz = delta.y.abs() <= delta.x.abs() * 0.35 + 1.0;
-    let is_vert = !is_horiz && delta.x.abs() <= delta.y.abs() * 0.35 + 1.0;
+    let orientation = classify_straight_delta(delta);
 
-    if is_horiz {
+    if orientation == StraightOrientation::Horizontal {
         // Ensure canonical left-to-right direction for horizontal bar uroko/entry logic
         let (s, e, h_code, t_code) = if p2.x >= p1.x {
             (p1, p2, head, tail)
@@ -366,7 +311,7 @@ fn build_straight(
         return;
     }
 
-    if is_vert {
+    if orientation == StraightOrientation::Vertical {
         let (s, e, h_code, t_code) = if p2.y >= p1.y {
             (p1, p2, head, tail)
         } else {
@@ -399,7 +344,9 @@ fn build_straight(
         }
 
         let start_cap = match h_code.head_shape() {
-            HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+            HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+                RibbonCap::Flat
+            }
             HeadShape::CornerTopLeft => {
                 let over = params.corner_tl_overhang * a.scale_v;
                 let left_pt = s + Vec2::new(-hw - over * 0.5, -over);
@@ -490,15 +437,7 @@ fn build_straight(
         a.modifier_scale,
     )
     .max(0.45);
-    let is_right_sweep = matches!(head.head_shape(), HeadShape::ThinStart)
-        && tail.tail_shape() == TailShape::Open
-        && p2.x > p1.x + 15.0
-        && p2.y >= p1.y - 5.0;
-    let is_short_dot = len <= 72.0;
-    let is_teardrop_dot = tail.tail_shape() == TailShape::DotStop
-        && head.head_shape() == HeadShape::ThinStart
-        && !a.dot_tail_chained
-        && p2.y > p1.y;
+    let role = classify_straight_role(head, tail, p1, p2, len, 72.0, a.dot_tail_chained);
     let samples = 12usize;
     let mut ribbon = Vec::with_capacity(samples);
     for i in 0..samples {
@@ -510,9 +449,9 @@ fn build_straight(
             t,
             head,
             tail,
-            is_right_sweep,
-            is_short_dot,
-            is_teardrop_dot,
+            role.is_right_sweep,
+            role.is_short_dot,
+            role.is_teardrop_dot,
             a,
             params,
         );
@@ -524,110 +463,20 @@ fn build_straight(
         });
     }
     let start_cap = match head.head_shape() {
-        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+            RibbonCap::Flat
+        }
         HeadShape::ThinStart => RibbonCap::Round { bulge: 0.55 },
         _ => RibbonCap::Round { bulge: 0.45 },
     };
     let end_cap = match tail.tail_shape() {
-        TailShape::SweepSharp => RibbonCap::Pointed { tip_ext: base_hw * 1.2 },
+        TailShape::SweepSharp => RibbonCap::Pointed {
+            tip_ext: base_hw * 1.2,
+        },
         TailShape::ConnectHoriz | TailShape::ConnectVert => RibbonCap::Flat,
         _ => RibbonCap::Round { bulge: 0.5 },
     };
     out.push(build_ribbon(&ribbon, start_cap, end_cap));
-}
-
-enum Centerline {
-    Quad(QuadBez),
-    Cubic(CubicBez),
-    VertSweep {
-        p1: Point,
-        p2: Point,
-        p3: Point,
-        p4: Point,
-    },
-}
-
-impl Centerline {
-    fn eval_pos_tan(&self, t: f64) -> (Point, Vec2) {
-        let t = t.clamp(0.0, 1.0);
-        match self {
-            Self::Quad(q) => {
-                let p = q.eval(t);
-                // derivative of quadratic Bezier
-                let d1 = q.p1 - q.p0;
-                let d2 = q.p2 - q.p1;
-                let deriv = d1 * (2.0 * (1.0 - t)) + d2 * (2.0 * t);
-                let tan = if deriv.hypot2() > 1e-12 {
-                    deriv
-                } else {
-                    q.p2 - q.p0
-                };
-                (p, unit_or_default(tan, Vec2::new(0.0, 1.0)))
-            }
-            Self::Cubic(c) => {
-                let p = c.eval(t);
-                let d1 = c.p1 - c.p0;
-                let d2 = c.p2 - c.p1;
-                let d3 = c.p3 - c.p2;
-                let mt = 1.0 - t;
-                let deriv = d1 * (3.0 * mt * mt) + d2 * (6.0 * mt * t) + d3 * (3.0 * t * t);
-                let tan = if deriv.hypot2() > 1e-12 {
-                    deriv
-                } else {
-                    c.p3 - c.p0
-                };
-                (p, unit_or_default(tan, Vec2::new(0.0, 1.0)))
-            }
-            Self::VertSweep { p1, p2, p3, p4 } => {
-                let q = QuadBez::new(*p2, *p3, *p4);
-                let split = self.straight_split().unwrap_or(0.4);
-                if t <= split {
-                    let lt = (t / split).clamp(0.0, 1.0);
-                    let pos = p1.lerp(*p2, lt);
-                    let tan = unit_or_default(*p2 - *p1, Vec2::new(0.0, 1.0));
-                    (pos, tan)
-                } else {
-                    let lt = ((t - split) / (1.0 - split)).clamp(0.0, 1.0);
-                    let pos = q.eval(lt);
-                    let d1 = q.p1 - q.p0;
-                    let d2 = q.p2 - q.p1;
-                    let deriv = d1 * (2.0 * (1.0 - lt)) + d2 * (2.0 * lt);
-                    let tan = if deriv.hypot2() > 1e-12 {
-                        deriv
-                    } else {
-                        q.p2 - q.p0
-                    };
-                    (pos, unit_or_default(tan, Vec2::new(-1.0, 1.0)))
-                }
-            }
-        }
-    }
-
-    fn straight_split(&self) -> Option<f64> {
-        match self {
-            Self::VertSweep { p1, p2, p3, p4 } => {
-                let straight_len = (*p2 - *p1).hypot();
-                let curve_len = (*p3 - *p2).hypot() + (*p4 - *p3).hypot();
-                let split = if straight_len + curve_len > 1e-6 {
-                    (straight_len / (straight_len + curve_len)).clamp(0.08, 0.85)
-                } else {
-                    0.4
-                };
-                Some(split)
-            }
-            _ => None,
-        }
-    }
-
-    fn approx_len(&self) -> f64 {
-        match self {
-            Self::Quad(q) => (q.p1 - q.p0).hypot() + (q.p2 - q.p1).hypot(),
-            Self::Cubic(c) => (c.p1 - c.p0).hypot() + (c.p2 - c.p1).hypot() + (c.p3 - c.p2).hypot(),
-            Self::VertSweep { p1, p2, p3, p4 } => {
-                (*p2 - *p1).hypot() + (*p3 - *p2).hypot() + (*p4 - *p3).hypot()
-            }
-        }
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -724,22 +573,11 @@ fn build_curved_centerline(
     let n = ((len / 6.0).ceil() as usize).clamp(14, 28);
     let (p0, t0) = cl.eval_pos_tan(0.0);
     let (pn, tn) = cl.eval_pos_tan(1.0);
-    let is_right_sweep = matches!(head.head_shape(), HeadShape::ThinStart)
-        && tail.tail_shape() == TailShape::Open
-        && pn.x > p0.x + 15.0
-        && pn.y >= p0.y - 5.0;
-    let is_short_dot = len <= 72.0;
-    let is_cubic = matches!(cl, Centerline::Cubic(_));
-    let is_quad_kana_arc = matches!(cl, Centerline::Quad(q) if q.p2.y <= q.p0.y);
-    let is_teardrop_dot = tail.tail_shape() == TailShape::DotStop
-        && head.head_shape() == HeadShape::ThinStart
-        && !is_cubic
-        && !a.dot_tail_chained
-        && !is_quad_kana_arc;
+    let role = classify_curved_role(head, tail, p0, pn, cl, len, 72.0, a.dot_tail_chained);
 
     let split_opt = cl.straight_split();
     let (head_sh, head_sv) = extended_head_scales(head);
-    let cubic_scale = if is_cubic { 0.92 } else { 1.0 };
+    let cubic_scale = if cl.is_cubic() { 0.92 } else { 1.0 };
     let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
     let mut samples = Vec::with_capacity(n + 3);
@@ -782,9 +620,9 @@ fn build_curved_centerline(
             taper_t,
             head,
             tail,
-            is_right_sweep,
-            is_short_dot,
-            is_teardrop_dot,
+            role.is_right_sweep,
+            role.is_short_dot,
+            role.is_teardrop_dot,
             a,
             params,
         );
@@ -798,10 +636,9 @@ fn build_curved_centerline(
 
     // Add flared two-sample foot extension for right sweep (右払い)
     let hook_damp = (len / 42.0).clamp(0.55, 1.0);
-    let end_cap = if is_right_sweep {
+    let end_cap = if role.is_right_sweep {
         let max_w = params.right_sweep_max_w * a.scale_v * a.modifier_scale;
-        let foot_scale =
-            ((195.0 - pn.x) / params.right_sweep_foot_len.max(1.0)).clamp(0.4, 1.0);
+        let foot_scale = ((195.0 - pn.x) / params.right_sweep_foot_len.max(1.0)).clamp(0.4, 1.0);
         let eff_len = params.right_sweep_foot_len * a.scale_v * foot_scale;
         let foot_dir = unit_or_default(
             Vec2::new(eff_len, params.right_sweep_foot_drop * a.scale_v),
@@ -826,7 +663,7 @@ fn build_curved_centerline(
         match tail.tail_shape() {
             TailShape::SweepSharp => RibbonCap::Pointed { tip_ext: 1.8 },
             TailShape::DotStop => RibbonCap::Round {
-                bulge: if is_teardrop_dot && is_short_dot {
+                bulge: if role.is_teardrop_dot && role.is_short_dot {
                     0.95
                 } else if a.dot_tail_chained {
                     0.35
@@ -835,7 +672,10 @@ fn build_curved_centerline(
                 },
             },
             TailShape::HookLeft => {
-                let end_hw = samples.last().map(|s| s.top_w).unwrap_or(params.curve_half_w);
+                let end_hw = samples
+                    .last()
+                    .map(|s| s.top_w)
+                    .unwrap_or(params.curve_half_w);
                 out.push(build_hook_polygon(
                     pn,
                     tn,
@@ -849,7 +689,10 @@ fn build_curved_centerline(
                 RibbonCap::Round { bulge: 0.5 }
             }
             TailShape::HookUpRight => {
-                let end_hw = samples.last().map(|s| s.top_w).unwrap_or(params.curve_half_w);
+                let end_hw = samples
+                    .last()
+                    .map(|s| s.top_w)
+                    .unwrap_or(params.curve_half_w);
                 out.push(build_hook_polygon(
                     pn,
                     tn,
@@ -913,40 +756,24 @@ fn build_bend(
     params: &MinchoParams,
     out: &mut Vec<BezPath>,
 ) {
-    let v1 = p2 - p1;
-    let v2 = p3 - p2;
-    let l1 = v1.hypot();
-    let l2 = v2.hypot();
-    if l1 < 0.2 || l2 < 0.2 {
-        return;
-    }
-    let d1 = v1 / l1;
-    let d2 = v2 / l2;
-
-    let max_r = if is_otsu {
-        0.48 * l1.min(l2)
-    } else {
-        0.44 * l1.min(l2)
-    };
     let target_r = if is_otsu {
         params.bend_radius * 2.8
     } else {
         params.bend_radius
     };
-    let r = target_r.min(max_r).max(1.0);
-
-    let c_in = p2 - d1 * r;
-    let c_out = p2 + d2 * r;
-    let corner_q = QuadBez::new(c_in, p2, c_out);
+    let max_r_frac = if is_otsu { 0.48 } else { 0.44 };
+    let Some(bg) = BendGeometry::new(p1, p2, p3, target_r, max_r_frac) else {
+        return;
+    };
 
     let mut samples = Vec::with_capacity(28);
 
     // First leg: p1 -> c_in
     let (head_sh, head_sv) = extended_head_scales(head);
-    let n1 = ((l1 - r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
+    let n1 = ((bg.l1 - bg.r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
     let v_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
     let hw1 = directional_half_w(
-        d1,
+        bg.d1,
         params,
         a.scale_h * head_sh,
         a.scale_v * head_sv,
@@ -954,7 +781,7 @@ fn build_bend(
     )
     .max(0.45);
     let hw2 = directional_half_w(
-        d2,
+        bg.d2,
         params,
         a.scale_h * head_sh,
         a.scale_v * head_sv,
@@ -966,8 +793,8 @@ fn build_bend(
     for i in 0..n1 {
         let u = i as f64 / n1 as f64;
         samples.push(RibbonSample {
-            pos: p1.lerp(c_in, u),
-            tangent: d1,
+            pos: p1.lerp(bg.c_in, u),
+            tangent: bg.d1,
             top_w: hw1,
             bot_w: hw1,
         });
@@ -977,10 +804,10 @@ fn build_bend(
     let nc = 10usize;
     for i in 0..=nc {
         let u = i as f64 / nc as f64;
-        let pos = corner_q.eval(u);
-        let deriv = (corner_q.p1 - corner_q.p0) * (2.0 * (1.0 - u))
-            + (corner_q.p2 - corner_q.p1) * (2.0 * u);
-        let tan = unit_or_default(deriv, d1.lerp(d2, u));
+        let pos = bg.corner_q.eval(u);
+        let deriv = (bg.corner_q.p1 - bg.corner_q.p0) * (2.0 * (1.0 - u))
+            + (bg.corner_q.p2 - bg.corner_q.p1) * (2.0 * u);
+        let tan = unit_or_default(deriv, bg.d1.lerp(bg.d2, u));
         let w = hw1 + (hw2 - hw1) * u;
         samples.push(RibbonSample {
             pos,
@@ -991,8 +818,11 @@ fn build_bend(
     }
 
     // Second leg: c_out -> p3
-    let has_hook = matches!(tail.tail_shape(), TailShape::HookUpRight | TailShape::HookLeft);
-    let n2 = ((l2 - r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
+    let has_hook = matches!(
+        tail.tail_shape(),
+        TailShape::HookUpRight | TailShape::HookLeft
+    );
+    let n2 = ((bg.l2 - bg.r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
     for i in 1..=n2 {
         let u = i as f64 / n2 as f64;
         let swell = if has_hook && u > 0.65 {
@@ -1001,32 +831,34 @@ fn build_bend(
             1.0
         };
         samples.push(RibbonSample {
-            pos: c_out.lerp(p3, u),
-            tangent: d2,
+            pos: bg.c_out.lerp(p3, u),
+            tangent: bg.d2,
             top_w: hw2 * swell,
             bot_w: hw2 * swell,
         });
     }
 
     let start_cap = match head.head_shape() {
-        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => RibbonCap::Flat,
+        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+            RibbonCap::Flat
+        }
         HeadShape::CornerTopRight => {
             let ex = params.corner_tr_extra_x * a.scale_v;
             let ey = params.corner_tr_extra_y * a.scale_v;
             ordered_start_cap(
                 p1,
-                d1,
+                bg.d1,
                 p1 + Vec2::new(-hw1 * 0.85, -ey),
                 p1 + Vec2::new(hw1 + ex, -ey * 0.35),
             )
         }
-        HeadShape::Open if d1.y.abs() >= d1.x.abs() * 0.5 => {
+        HeadShape::Open if bg.d1.y.abs() >= bg.d1.x.abs() * 0.5 => {
             let ex = params.vert_head_extra_x * a.scale_v;
             let ey = params.vert_head_extra_y * a.scale_v;
             let sl = params.vert_head_slant * a.scale_v;
             ordered_start_cap(
                 p1,
-                d1,
+                bg.d1,
                 p1 + Vec2::new(-hw1 - ex * 0.4, -ey),
                 p1 + Vec2::new(hw1 + sl, ey * 0.35),
             )
@@ -1034,12 +866,12 @@ fn build_bend(
         _ => RibbonCap::Round { bulge: 0.45 },
     };
 
-    let hook_damp = (l2 / 42.0).clamp(0.55, 1.0);
+    let hook_damp = (bg.l2 / 42.0).clamp(0.55, 1.0);
     let end_cap = match tail.tail_shape() {
         TailShape::HookUpRight => {
             out.push(build_hook_polygon(
                 p3,
-                d2,
+                bg.d2,
                 hw2,
                 Vec2::new(
                     params.hook_up_dx * a.scale_v * hook_damp,
@@ -1052,7 +884,7 @@ fn build_bend(
         TailShape::HookLeft => {
             out.push(build_hook_polygon(
                 p3,
-                d2,
+                bg.d2,
                 hw2,
                 Vec2::new(
                     -params.hook_left_dx * a.scale_v * hook_damp,
@@ -1070,7 +902,7 @@ fn build_bend(
     out.push(build_ribbon(&samples, start_cap, end_cap));
 }
 
-pub(crate) fn build_hook_polygon(
+fn build_hook_polygon(
     anchor: Point,
     _stem_tan: Vec2,
     stem_hw: f64,
@@ -1097,23 +929,4 @@ pub(crate) fn build_hook_polygon(
     path.close_path();
     normalize_positive_winding(&mut path);
     path
-}
-
-/// Helper to check whether every coordinate in a `BezPath` is finite.
-pub fn path_is_finite(path: &BezPath) -> bool {
-    path.elements().iter().all(|el| match el {
-        PathEl::MoveTo(p) | PathEl::LineTo(p) => p.x.is_finite() && p.y.is_finite(),
-        PathEl::QuadTo(p1, p2) => {
-            p1.x.is_finite() && p1.y.is_finite() && p2.x.is_finite() && p2.y.is_finite()
-        }
-        PathEl::CurveTo(p1, p2, p3) => {
-            p1.x.is_finite()
-                && p1.y.is_finite()
-                && p2.x.is_finite()
-                && p2.y.is_finite()
-                && p3.x.is_finite()
-                && p3.y.is_finite()
-        }
-        PathEl::ClosePath => true,
-    })
 }

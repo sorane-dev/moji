@@ -319,9 +319,7 @@ impl ExpandedStroke {
     pub fn end_point(&self) -> Point2 {
         match self {
             Self::Straight { p2, .. } => *p2,
-            Self::QuadCurve { p3, .. }
-            | Self::Bend { p3, .. }
-            | Self::OtsuCurve { p3, .. } => *p3,
+            Self::QuadCurve { p3, .. } | Self::Bend { p3, .. } | Self::OtsuCurve { p3, .. } => *p3,
             Self::CubicCurve { p4, .. } | Self::VertSweep { p4, .. } => *p4,
         }
     }
@@ -332,8 +330,9 @@ impl ExpandedStroke {
             Self::QuadCurve { p1, p2, p3, .. }
             | Self::Bend { p1, p2, p3, .. }
             | Self::OtsuCurve { p1, p2, p3, .. } => vec![*p1, *p2, *p3],
-            Self::CubicCurve { p1, p2, p3, p4, .. }
-            | Self::VertSweep { p1, p2, p3, p4, .. } => vec![*p1, *p2, *p3, *p4],
+            Self::CubicCurve { p1, p2, p3, p4, .. } | Self::VertSweep { p1, p2, p3, p4, .. } => {
+                vec![*p1, *p2, *p3, *p4]
+            }
         }
     }
 
@@ -350,8 +349,7 @@ impl ExpandedStroke {
                 *p2 = f(*p2);
                 *p3 = f(*p3);
             }
-            Self::CubicCurve { p1, p2, p3, p4, .. }
-            | Self::VertSweep { p1, p2, p3, p4, .. } => {
+            Self::CubicCurve { p1, p2, p3, p4, .. } | Self::VertSweep { p1, p2, p3, p4, .. } => {
                 *p1 = f(*p1);
                 *p2 = f(*p2);
                 *p3 = f(*p3);

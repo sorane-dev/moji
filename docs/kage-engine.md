@@ -16,22 +16,22 @@
 ```mermaid
 flowchart LR
     Dump["GlyphWiki ダンプ (.txt / .tar.gz)"] --> Fmt["moji-kage-format (構文・部品展開)"]
-    Fmt --> Eng["moji-kage-engine (kurbo + linesweeper 明朝合成)"]
-    Params["MinchoParams (presets/mincho-v4.json)"] --> Eng
+    Fmt --> Eng["moji-kage-engine (geometry + mincho-v5 / gothic-v3)"]
+    Params["MinchoParams / GothicParams (presets/mincho-v5.json, gothic-v3.json)"] --> Eng
     Eng --> Font["moji-kage-font (write-fonts TrueType 生成)"]
-    Eng --> Eval["moji-kage-eval (IoU / Chamfer / SSIM / 内白 / IVS / 全件監査)"]
-    Ref["基準フォント (ipamjm.ttf / acgjm.ttf)"] --> Eval
-    Eval --> Tune["bounded pattern search (大域パラメータ最適化)"]
+    Eng --> Eval["moji-kage-eval (DT Chamfer / IoU / SSIM / 内白 / IVS / 全件監査)"]
+    Ref["基準フォント (ipamjm.ttf / acgjm.ttf / NotoSansCJKjp)"] --> Eval
+    Eval --> Tune["bounded_pattern_search (結合座標・Powell 最適化)"]
     Tune --> Params
 ```
 
 | クレート | 役割 | 主な技術要素 |
 | :--- | :--- | :--- |
 | `moji-kage-format` | `dump_newest_only.txt`・`dump_all_versions.txt`（`.tar.gz` / 隣接ファイル）からの推移的 `@N` 版履歴読込（`load_dump_with_history`）、基本筆画・修飾コード・部品参照（`99:` 11列 2軸伸縮含む）・ボックス変換の実解決キー循環判定付き再帰展開、`doc` 編集 AST | 単一アリーナ `MemoryGlyphStore`（最新版 `2,100,848` 行＋履歴 `@N` `166,742` 行＝計 `2,267,590` 行） |
-| `moji-kage-engine` | `mincho-v4` 明朝・ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
+| `moji-kage-engine` | `mincho-v5` 明朝・`gothic-v3` ゴシック・骨格の統一レンダラ（CLI / `/fit-gap/` / AI / WASM エディター共通）、`geometry.rs` 共通幾何カーネル＋`ribbon.rs` 共線畳み込み・内角カスプ切除、重なり除去（`boolean-ops`）、ラスタ化（`raster`） | `kurbo`・`linesweeper`・`tiny-skia` |
 | `moji-kage-font` | KAGE 座標（`200x200` y-down）から EM 座標（`upem=2048, ascender=1802, descender=-246`）への変換と SFNT 出力 | `write-fonts`（`cmap` Format 4/12/14 IVS, `post` v2.0, `vhea`/`vmtx`） |
-| `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、ギャップ原因分類、33 パラメータ＋`--scope weight-density`・連動太さスケーリング探索、全到達可能グリフ監査（`audit-all` + `summary.json`）、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
-| `moji-kage-cli` | 単体描画（`render`）・評価（`eval`）・最適化（`tune`）・全件監査（`audit-all`）・Web ビューア起動（`serve`）・静的出力（`export-site`）・TTF 生成（`build-font`）を提供する `moji-kage` CLI | `clap` |
+| `moji-kage-eval` | 基準フォントのラスタ比較（128px / 96px / 24px）、`RefDistanceField` 事前計算 Chamfer、ギャップ原因分類、`bounded_pattern_search`（結合ペア＋Powell 外挿＋`--scope weight-density`）、明朝・ゴシック全件監査、コンタクトシート生成 | `read-fonts`・`skrifa`・`tiny-skia`・`rayon` |
+| `moji-kage-cli` | 単体描画（`render`）・評価（`eval` / `eval-gothic`）・最適化（`tune` / `tune-gothic`）・全件監査（`audit-all` / `audit-gothic`）・Web ビューア起動（`serve`）・静的出力（`export-site`）・TTF 生成（`build-font`）を提供する `moji-kage` CLI | `clap` |
 
 ### CLI の主な使い方
 
@@ -48,33 +48,33 @@ cargo run --release -p moji-kage-cli -- tune \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --out-dir /tmp/moji-eval/tune --rounds 4
+  --out-dir /tmp/moji-eval/tune --rounds 5 --eval-size 96
 
-# 全到達可能グリフ監査（IPAmj 60,783 字 + acgjm 6,715 字 + コホート別 summary.json）
+# 全到達可能グリフ監査（IPAmj 60,783 字 + acgjm 9,421 字 + コホート別 summary.json）
 cargo run --release -p moji-kage-cli -- audit-all \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v4.json \
-  --out-dir /tmp/moji-eval/full-scan
+  --params presets/mincho-v5.json \
+  --out-dir /tmp/moji-eval/full-scan-v5
 
 # 全件監査結果のオンデマンド Web 比較ビューアを起動（--editor-dist で /kage-editor/ 連携も同時配信）
 cargo run --release -p moji-kage-cli -- serve \
-  --audit-dir /tmp/moji-eval/full-scan \
+  --audit-dir /tmp/moji-eval/full-scan-v5 \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v4.json \
+  --params presets/mincho-v5.json \
   --editor-dist site/public/kage-editor \
   --host 127.0.0.1 --port 8787
 
-# ゴシック体（gothic-v2 vs Noto Sans CJK JP）のライブ API ビューアを起動
+# ゴシック体（gothic-v3 vs Noto Sans CJK JP）のライブ API ビューアを起動
 cargo run --release -p moji-kage-cli -- serve \
   --style gothic \
-  --audit-dir /tmp/moji-eval/full-scan-gothic-v2 \
+  --audit-dir /tmp/moji-eval/full-scan-gothic-v3 \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ref-font /tmp/moji-originals/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf \
-  --params presets/gothic-v2.json \
+  --params presets/gothic-v3.json \
   --host 127.0.0.1 --port 8787
 
 # Cloudflare Workers Static Assets 向けの静的バンドル出力（明朝 + ゴシック両書体一括出力時は --style both）
@@ -82,8 +82,8 @@ bash scripts/build_fit_gap_site.sh \
   --style both \
   --out site/public/fit-gap \
   --originals /tmp/moji-originals \
-  --audit-dir /tmp/moji-eval/full-scan \
-  --gothic-audit-dir /tmp/moji-eval/full-scan-gothic-v2 \
+  --audit-dir /tmp/moji-eval/full-scan-v5 \
+  --gothic-audit-dir /tmp/moji-eval/full-scan-gothic-v3 \
   --data-only
 
 # 静的サイトをローカルでプレビュー（http://127.0.0.1:8787/fit-gap/ および /fit-gap/?style=gothic）
@@ -94,8 +94,8 @@ cargo run --release -p moji-kage-cli -- build-font \
   --dump /tmp/moji-originals/glyphwiki/dump_newest_only.txt \
   --ipamj /tmp/moji-originals/ipamj-reference-font/ipamjm00601.zip \
   --acgjm /tmp/moji-originals/gj-reference-font/acgjm-20260818.zip \
-  --params presets/mincho-v4.json \
-  --out /tmp/moji-eval/sample-mincho.ttf --limit 500
+  --params presets/mincho-v5.json \
+  --out /tmp/moji-eval/sample-mincho-v5.ttf --limit 500
 ```
 
 ## 基準フォントとのフィットギャップ計測・改善ループ
@@ -285,10 +285,10 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 
 ## プリセットとサンプル TrueType フォント検証
 
-- 明朝系プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）、[presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）、[presets/mincho-v3.json](../presets/mincho-v3.json)（Stage 4）を保持し、最新の仮名・高画数均衡版 `mincho-v4` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v4.json](../presets/mincho-v4.json) として規定した。
-- 角ゴシック系プリセットとして [presets/gothic-v1.json](../presets/gothic-v1.json)（Stage 7）を保持し、最新の密度・角ゴシック幾何改善版 `gothic-v2` を [presets/gothic-v2.json](../presets/gothic-v2.json) および `GothicParams::default()` として規定した（`per_glyph.tsv` 差分 0）。
-- **明朝サンプル TTF**: `moji-kage build-font` による `500` グリフ出力（`sample-mincho.ttf`、`593,848` バイト）をバイナリ検査した結果、`.notdef` を含む `501` グリフすべてが空でない `glyf` 輪郭を持ち、全 12 テーブル（`OS/2`, `cmap`, `glyf`, `head`, `hhea`, `hmtx`, `loca`, `maxp`, `name`, `post`, `vhea`, `vmtx`）、`cmap` Format 4/12/14（IVS 25 マッピング・4 セレクタ）、`post` v2.0 グリフ名（`gj000001` 等）が正しく格納されていることを確認した。
-- **ゴシックサンプル TTF**: `moji-kage build-font --style gothic --params presets/gothic-v2.json` による `500` グリフ出力（`sample-gothic-v2.ttf`、`504,776` バイト）も `.notdef` 含む `501` グリフ・25 IVS マッピング・ファミリ名 `Moji KAGE Gothic`・全 12 SFNT テーブルが正常構築されることを確認した。
+- 明朝系プリセットとして [presets/mincho-v1.json](../presets/mincho-v1.json)（Iteration 2）、[presets/mincho-v2.json](../presets/mincho-v2.json)（Stage 2 / `iter3c`）、[presets/mincho-v3.json](../presets/mincho-v3.json)（Stage 4）、[presets/mincho-v4.json](../presets/mincho-v4.json)（Stage 5 / 6）を保持し、最新の `mincho-v5` を `crates/moji-kage-engine/src/params.rs` の `MinchoParams::default()` および [presets/mincho-v5.json](../presets/mincho-v5.json) として規定した（既定値と `presets/mincho-v5.json` は `metrics.json` 差分 0）。
+- 角ゴシック系プリセットとして [presets/gothic-v1.json](../presets/gothic-v1.json)（Stage 7）、[presets/gothic-v2.json](../presets/gothic-v2.json)（Stage 8）を保持し、最新の仮名・密度・幾何改善版 `gothic-v3` を [presets/gothic-v3.json](../presets/gothic-v3.json) および `GothicParams::default()` として規定した（`per_glyph.tsv` 差分 0）。
+- **明朝サンプル TTF (`mincho-v5`)**: `moji-kage build-font --style mincho --params presets/mincho-v5.json --limit 500` による出力（`sample-mincho-v5.ttf`、`551,280` バイト、`.notdef` 含む `501` グリフ・25 IVS マッピング、`mincho-v4` の `593,848` バイトから `-7.2%` 軽量化）を検証した。
+- **ゴシックサンプル TTF (`gothic-v3`)**: `moji-kage build-font --style gothic --params presets/gothic-v3.json --limit 500` による出力（`sample-gothic-v3.ttf`、`459,992` バイト、`.notdef` 含む `501` グリフ・25 IVS マッピング、`gothic-v2` の `504,776` バイトから `-8.9%` 軽量化）を検証した。
 
 ## Stage 8: 角ゴシック `gothic-v2` 精度改善（密度曲線・角ゴシック幾何・全件監査）
 
@@ -328,4 +328,47 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 - **Tier 2 内在構造監査（MJ/GJ 全 `67,501` 件）**: `clean=67,495` (`invalid_path=0`, `missing_refs=0`, `truncated_depth=0`), `mean_ink=0.3296`, `p95_ink=0.4028` (`v1 0.4168`), `dense (N=47,933) mean_ink=0.3492` (`v1 0.3631`), **24px 内白保持率 `99.61%`（`55,357 / 55,573`）**。
 - **明朝 0 回帰と既定値一致**: `moji-kage eval --params presets/mincho-v4.json` は `mincho-v4` 記録値と全 612 字で完全一致（`metrics.json` 差分 0）、`moji-kage eval-gothic` 既定値と `presets/gothic-v2.json` も `per_glyph.tsv` 差分 0 を確認した。
 - **フィットギャップビューア / KAGE Studio 連携**: [`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh)・[`site/public/fit-gap/index.html`](../site/public/fit-gap/index.html)・[`moji-kage-editor`](../crates/moji-kage-editor/src/main.rs)（`文選ゴシック (v2)` 表示、`handoff.rs` で `gothic` / `gothic-v1` / `gothic-v2` 後方互換受理、`ai_panel.rs` `gothic-v2` タグ出力）を更新した。
+
+## Stage 9: コア幾何共通化・DT Chamfer・結合最適化と `mincho-v5` / `gothic-v3`
+
+`mincho-v4` と `gothic-v2` の基盤を共通化し、探索アルゴリズムと輪郭生成品質を一段引き上げたうえで、両書体を同時に再最適化（`mincho-v5`・`gothic-v3`）した。
+
+1. **クリーンルーム幾何カーネル共通化・リボン輪郭改善（[`geometry.rs`](../crates/moji-kage-engine/src/geometry.rs)・[`ribbon.rs`](../crates/moji-kage-engine/src/ribbon.rs)）**:
+   - `mincho.rs` / `gothic.rs` に重複していた向き判定・直線/ベジエ中心線（`Centerline`）・折れ幾何（`BendGeometry`）・統一描画ドライバ（`StrokeStylist`）・汎用パラメータメタデータ（`ParamSpec<P>`）を `geometry.rs` へ集約（0 回帰を確認）。
+   - [`ribbon.rs`](../crates/moji-kage-engine/src/ribbon.rs) に共線 `LineTo` 畳み込みと急峻内角カスプ切除（`remove_inner_cusps`）を導入し、フォント輪郭を `7.2%`–`8.9%` 軽量化しつつ IoU/内白回帰 0（`<= 0.00001`）を達成。
+2. **評価・最適化基盤刷新（[`moji-kage-eval`](../crates/moji-kage-eval/src/optimize.rs)）**:
+   - 事前計算済み基準距離場 [`RefDistanceField`](../crates/moji-kage-eval/src/metrics.rs) による `O(N)` `chamfer_with_ref_dt` と、単軸・結合ペア対角探索・Powell/Hooke-Jeeves 多次元外挿を組み合わせた汎用 `bounded_pattern_search` を実装（`gothic/` サブモジュール分割）。
+   - 両書体に可変 `density_global_tau` と `C¹` smoothstep 近接密集カーネル（`< 32px`）を導入し、飽和していた明朝 10 軸・ゴシック 3 軸の探索境界を拡張。
+   - ゴシック体では横向きカタカナ `2:32:7` 上辺（`is_horiz_kana_bar_sweep`）の針先細り解消、ほぼ水平な `2:7:8` 孤のしずく化抑止、3 次ベジエ太さ比 `cubic_width_ratio` の分離を実施し、`gothic/optimize.rs` に `RefDistanceField` Chamfer・中密漢字（`14–24` 画）均衡項・ひらがな/カタカナ（`U+31F0..U+31FF` 含む）分離評価を導入。
+3. **`mincho-v4` → `mincho-v5` 定量評価・全件監査結果（67,498 字）**:
+
+| 評価セット / コホート | 件数 (`N`) | IoU (`v4 → v5`) | `Aligned IoU` (`v4 → v5`) | `Chamfer` (`v4 → v5`) | `ink_diff` (`v4 → v5`) | 内白保持 (`v5`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Tuning Split | `300` | `0.5038 → 0.5055` | `0.5959 → 0.5979` | `1.71 → 1.70 px` | `+0.0001 → +0.0009` | `0.945` |
+| **Holdout Split（全体）** | `300` | **`0.4971 → 0.5009`** | **`0.5920 → 0.5952`** | **`1.70 → 1.68 px`** | `-0.0001 → +0.0007` | **`0.959`** |
+| **IPAmj Holdout** | `200` | **`0.5213 → 0.5254`** | **`0.6064 → 0.6098`** | **`1.57 → 1.55 px`** | **`-0.0009 → +0.0000`** | **`0.970`** |
+| **acgjm Holdout** | `100` | **`0.4486 → 0.4518`** | **`0.5633 → 0.5659`** | **`1.97 → 1.96 px`** | `+0.0013 → +0.0020` | `0.936` |
+| 構造バケット全 8 帯域 | `612` | 全 8 帯域改善（例: `low_density 0.4495 → 0.4558`, `has_bend_otsu 0.4969 → 0.5018`） | — | — | `IVS 100.0%` 維持 | `0.953` |
+| **全件監査 `ipamj_total`** | `60,783` | **`0.5045 → 0.5064`** | **`0.5528 → 0.5546`** | **`1.66 → 1.65 px`** | `+0.00031 → +0.00047` | **`0.9302`** |
+| **全件監査 `ipamj_kanji_clean`** | `58,481` | **`0.5114 → 0.5134`** | **`0.5566 → 0.5584`** | **`1.56 → 1.54 px`** | `+0.00036 → +0.00053` | **`0.9300`** |
+| **全件監査 `acgjm_clean`** | `6,714` | **`0.4935 → 0.4957`** | **`0.5465 → 0.5483`** | **`1.66 → 1.64 px`** | `+0.00025 → +0.00049` | `0.9300` |
+| `acgjm_ai`（AI 補完 GJ） | `2,706` | `0.8690` | `0.8690` | `0.39 px` | `+0.00663` | `0.9419` |
+
+4. **`gothic-v2` → `gothic-v3` 定量評価・全件 2 階層監査結果（45,368 + 67,501 字）**:
+
+| 評価セット / コホート | 件数 (`N`) | IoU (`v2 → v3`) | `Aligned IoU` (`v2 → v3`) | `Chamfer` (`v2 → v3`) | `ink_diff` (`v2 → v3`) | 内白保持 (`v3`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Overall Corpus (`713`) | `713` | `0.5654 → 0.5678` | `0.6603 → 0.6632` | `2.26 → 2.26 px` | **`-0.0028 → +0.0001`** | `0.984` |
+| **Holdout Split（全体）** | `300` | **`0.5607 → 0.5637`** | **`0.6526 → 0.6553`** | `2.28 → 2.28 px` | **`-0.0019 → +0.0010`** | **`0.982`** |
+| **Holdout（Kanji）** | `246` | **`0.5900 → 0.5935`** | **`0.6746 → 0.6777`** | `2.11 → 2.11 px` | **`-0.0025 → +0.0008`** | **`0.980`** |
+| **Holdout（Kana）** | `54` | **`0.4274 → 0.4278`** | **`0.5529 → 0.5530`** | `3.06 → 3.07 px` | `+0.0005 → +0.0023` | `0.993` (`IVS 90.0%`) |
+| **Tier 1 全件監査（`NotoSansCJKjp`）** | `45,364` | **`0.5068 → 0.5103`** | **`0.5898 → 0.5924`** | `2.40 → 2.40 px` | **`-0.0059 → -0.0029`** | **`0.955`** |
+| Tier 1 全角コホート | `44,827` | **`0.5096 → 0.5131`** | **`0.5907 → 0.5933`** | **`2.35 → 2.34 px`** | **`-0.0060 → -0.0030`** | **`0.954`** |
+| **Tier 1 漢字コホート** | `30,937` | **`0.5941 → 0.5983`** | **`0.6323 → 0.6364`** | **`1.84 → 1.83 px`** | **`-0.0066 → -0.0020`** | **`0.963`** |
+| **Tier 1 仮名コホート** | `201` | **`0.4575 → 0.4600`** | **`0.5755 → 0.5785`** | `2.99 → 3.00 px` | `-0.0005 → +0.0013` | `0.998` |
+| Tier 1 カタカナ（全角/拡張） | `111` | **`0.4162 → 0.4212`** | **`0.5620 → 0.5669`** | — | **`-0.0091 → -0.0063`** | ratio `0.936 → 0.956` |
+| Tier 1 高密漢字（`12–16` / `17–24` 画） | `21,916` | 全 9 漢字画数帯（`1–60` 画）すべて IoU 上昇 | — | — | `-0.0080 → -0.0039` | `0.961` |
+| **Tier 2 内在構造（MJ/GJ 全件）** | `67,501` | `clean = 67,495` (`invalid_path=0`, `missing_refs=0`) | — | — | `mean_ink = 0.3339` | 24px 内白保持 **`99.69%`** (`v2 99.61%`) |
+- ビューア / Studio / ビルドスクリプト ([`build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh)・[`fit-gap/index.html`](../site/public/fit-gap/index.html)・[`moji-kage-editor`](../crates/moji-kage-editor/src/main.rs)) も `mincho-v5` / `gothic-v3`（`handoff.rs` 後方互換維持）へ同期した。
+
 

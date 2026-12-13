@@ -165,11 +165,7 @@ pub fn expand_indexed_strokes<S: GlyphStore + ?Sized>(
     out
 }
 
-fn push_expanded(
-    out: &mut ExpandResult,
-    expanded: ExpandedStroke,
-    source_entry_idx: usize,
-) {
+fn push_expanded(out: &mut ExpandResult, expanded: ExpandedStroke, source_entry_idx: usize) {
     out.strokes.push(expanded);
     out.source_entry_indices.push(source_entry_idx);
 }

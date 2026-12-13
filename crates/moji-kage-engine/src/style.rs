@@ -28,8 +28,6 @@ pub struct StyleParams {
     pub mincho: MinchoParams,
     /// Typographic parameters used when rendering in `FontStyle::Gothic`.
     pub gothic: GothicParams,
-    /// Legacy uniform half-width kept for deserialization backwards compatibility.
-    pub gothic_half_width: f64,
     /// Wireframe stroke half-width when rasterized or exported as SVG fills.
     pub wireframe_half_width: f64,
 }
@@ -46,7 +44,6 @@ impl StyleParams {
             style: FontStyle::Mincho,
             mincho: MinchoParams::default(),
             gothic: GothicParams::default(),
-            gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }
     }
@@ -56,7 +53,6 @@ impl StyleParams {
             style: FontStyle::Gothic,
             mincho: MinchoParams::default(),
             gothic: GothicParams::default(),
-            gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }
     }
@@ -66,7 +62,6 @@ impl StyleParams {
             style: FontStyle::Wireframe,
             mincho: MinchoParams::default(),
             gothic: GothicParams::default(),
-            gothic_half_width: 4.8,
             wireframe_half_width: 1.6,
         }
     }

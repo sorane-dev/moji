@@ -6,18 +6,18 @@ use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::parse_kage_lossy;
 use serde::{Deserialize, Serialize};
 
-use crate::eval::{evaluate_kage, TriageStatus};
+use crate::eval::{TriageStatus, evaluate_kage};
 use crate::index::GlyphIndex;
 use crate::optimizer::polish_final_mincho_v2;
 #[cfg(feature = "burn-ml")]
-use crate::optimizer::{optimize_kage, OptimizeConfig};
+use crate::optimizer::{OptimizeConfig, optimize_kage};
 use crate::strategies::{
-    derive_component_compose, derive_skeleton_trace, derive_whole_glyph_edit, DerivationStrategy,
-    DerivedCandidate,
+    DerivationStrategy, DerivedCandidate, derive_component_compose, derive_skeleton_trace,
+    derive_whole_glyph_edit,
 };
 
 #[cfg(feature = "burn-ml")]
-use crate::neural::{features_to_tensor, GlyphEncoderNet, KageStrokeNet};
+use crate::neural::{GlyphEncoderNet, KageStrokeNet, features_to_tensor};
 #[cfg(feature = "burn-ml")]
 use burn::prelude::Device;
 
@@ -107,7 +107,9 @@ impl<'a> HybridKageDeriver<'a> {
             .fold(0.0f32, f32::max);
 
         // 2. Structural spatial decomposition + positional `99:...` component composition
-        let best_match = all_candidates.iter().max_by(|a,b| a.quality.iou.total_cmp(&b.quality.iou));
+        let best_match = all_candidates
+            .iter()
+            .max_by(|a, b| a.quality.iou.total_cmp(&b.quality.iou));
         if best_wge_hc_iou < 0.78 || best_match.is_some_and(|c| c.quality.topology.errors() > 0) {
             all_candidates.extend(derive_component_compose(
                 target,
@@ -206,7 +208,8 @@ impl<'a> HybridKageDeriver<'a> {
                     continue;
                 }
                 let (parsed, _) = parse_kage_lossy(&cand.kage);
-                let (pol_g, pol_q) = polish_final_mincho_v2(target, &parsed, self.store, self.style);
+                let (pol_g, pol_q) =
+                    polish_final_mincho_v2(target, &parsed, self.store, self.style);
                 let pol_kage = pol_g.to_kage_string();
                 if pol_kage != cand.kage {
                     cand.kage = pol_kage;
@@ -249,10 +252,10 @@ impl<'a> HybridKageDeriver<'a> {
                     .filter(|e| matches!(e, moji_kage_format::doc::KageEntry::Component(c) if self.store.get(&c.name).is_some()))
                     .collect();
                 let initial = parse_kage_lossy(&merged[0].kage).0;
-                let (glyph, quality, steps) = crate::reconstruct(
-                    target, &initial, self.store, self.style, &parts, ranker,
-                );
-                if !steps.is_empty() && quality.composite_score >= merged[0].quality.composite_score {
+                let (glyph, quality, steps) =
+                    crate::reconstruct(target, &initial, self.store, self.style, &parts, ranker);
+                if !steps.is_empty() && quality.composite_score >= merged[0].quality.composite_score
+                {
                     let mut candidate = merged[0].clone();
                     candidate.kage = glyph.to_kage_string();
                     candidate.quality = quality;

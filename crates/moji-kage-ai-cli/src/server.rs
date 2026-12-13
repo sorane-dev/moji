@@ -9,18 +9,18 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use moji_glyph_io::{
-    build_target_glyph, extract_font_glyph_by_codepoint_opts, load_image_bytes, FontAlignMode,
-    GjAuditEntry, ScriptHint, TargetGlyph,
+    FontAlignMode, GjAuditEntry, ScriptHint, TargetGlyph, build_target_glyph,
+    extract_font_glyph_by_codepoint_opts, load_image_bytes,
 };
-use moji_kage_engine::FontStyle;
-use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
-use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
 use moji_kage_ai::neural::{GlyphEncoderNet, KageStrokeNet};
 use moji_kage_ai::{
     DerivationResult, DerivedCandidate, GlyphIndex, HybridKageDeriver, QualityReport, TriageStatus,
 };
+use moji_kage_engine::FontStyle;
+use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
+use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
@@ -124,7 +124,9 @@ pub fn collect_export_bundle(
                         stack.push(top_rec.kage.clone());
                     } else if let Some(def) = store.get(&c.name) {
                         if !top_names.contains(&c.name) {
-                            dep_rows.entry(c.name.clone()).or_insert_with(|| def.to_string());
+                            dep_rows
+                                .entry(c.name.clone())
+                                .or_insert_with(|| def.to_string());
                         }
                         stack.push(def.to_string());
                     } else {
@@ -324,13 +326,18 @@ async fn handle_gj_missing(
     for g in &state.missing_gj {
         if !filter_lc.is_empty()
             && !g.figure_name.to_lowercase().contains(&filter_lc)
-            && !g.provisional_codepoint_hex.to_lowercase().contains(&filter_lc)
+            && !g
+                .provisional_codepoint_hex
+                .to_lowercase()
+                .contains(&filter_lc)
         {
             continue;
         }
         let draft = drafts.get(&g.figure_name);
         if !status_filter.is_empty() {
-            let st = draft.map(|d| d.reviewer_status.as_str()).unwrap_or("unprocessed");
+            let st = draft
+                .map(|d| d.reviewer_status.as_str())
+                .unwrap_or("unprocessed");
             if st != status_filter {
                 continue;
             }
@@ -690,15 +697,19 @@ async fn handle_save_draft(
             .figure_name
             .or_else(|| existing.as_ref().and_then(|e| e.figure_name.clone()))
             .or_else(|| Some(id.clone())),
-        provisional_codepoint_hex: req
-            .provisional_codepoint_hex
-            .or_else(|| existing.as_ref().and_then(|e| e.provisional_codepoint_hex.clone())),
+        provisional_codepoint_hex: req.provisional_codepoint_hex.or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|e| e.provisional_codepoint_hex.clone())
+        }),
         script_hint: req
             .script_hint
             .or_else(|| existing.as_ref().map(|e| e.script_hint))
             .unwrap_or(ScriptHint::Kanji),
         kage: req.kage,
-        reviewer_status: req.reviewer_status.unwrap_or_else(|| "approved".to_string()),
+        reviewer_status: req
+            .reviewer_status
+            .unwrap_or_else(|| "approved".to_string()),
         note: req.note,
         quality,
         source_reference: existing.as_ref().and_then(|e| e.source_reference.clone()),
@@ -712,7 +723,10 @@ async fn handle_save_draft(
             Json(serde_json::json!({"error": e.to_string()})),
         );
     }
-    (StatusCode::OK, Json(serde_json::json!({ "ok": true, "draft": rec })))
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({ "ok": true, "draft": rec })),
+    )
 }
 
 #[cfg(test)]
@@ -750,14 +764,24 @@ mod tests {
         let app = build_router(state, None);
         let resp = app
             .clone()
-            .oneshot(Request::builder().uri("/api/gj/missing").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/gj/missing")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
 
         let resp2 = app
             .clone()
-            .oneshot(Request::builder().uri("/api/gj/GJ000557").body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/gj/GJ000557")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap();
         // acgjm_ttf is None in unit test -> expects 503 (never 403!)
@@ -787,7 +811,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp4.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(resp4.into_body(), usize::MAX).await.unwrap();
+        let bytes = axum::body::to_bytes(resp4.into_body(), usize::MAX)
+            .await
+            .unwrap();
         let bundle: ExportBundle = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(bundle.exported_count, 1);
         assert_eq!(bundle.manifest[0].glyphwiki_name, "jgj-000557");
@@ -840,6 +866,10 @@ mod tests {
         .expect("moji-kage-format dump load");
         let expanded = moji_kage_format::expand_glyph(&loaded, "jgj-006442", 16);
         assert!(!expanded.strokes.is_empty());
-        assert!(expanded.missing_refs.is_empty(), "missing={:?}", expanded.missing_refs);
+        assert!(
+            expanded.missing_refs.is_empty(),
+            "missing={:?}",
+            expanded.missing_refs
+        );
     }
 }

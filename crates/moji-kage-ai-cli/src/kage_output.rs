@@ -2,19 +2,19 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use moji_glyph_io::{
-    encode_ink_to_png_data_url, extract_font_glyph_by_codepoint_opts, FontAlignMode, GjAuditEntry,
-    ScriptHint,
+    FontAlignMode, GjAuditEntry, ScriptHint, encode_ink_to_png_data_url,
+    extract_font_glyph_by_codepoint_opts,
 };
 use moji_kage_ai::{DerivedCandidate, QualityReport};
 use moji_kage_engine::raster::{iou_masks, rasterize_path_f32};
-use moji_kage_engine::{render_kage, MinchoParams, RenderOptions};
-use moji_kage_font::{build_ttf, FontBuildOptions, GlyphEntry};
-use moji_kage_format::doc::{parse_kage_lossy, KageEntry};
+use moji_kage_engine::{MinchoParams, RenderOptions, render_kage};
+use moji_kage_font::{FontBuildOptions, GlyphEntry, build_ttf};
 use moji_kage_format::GlyphStore;
+use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::server::{canonical_gj_glyphwiki_name, ExportBundle, SavedDraftRecord};
+use crate::server::{ExportBundle, SavedDraftRecord, canonical_gj_glyphwiki_name};
 
 struct OverlayGlyphStore<'a, S: GlyphStore + Sync + ?Sized> {
     base: &'a S,
@@ -179,8 +179,7 @@ pub fn build_bundle_ttf<S: GlyphStore + Sync + ?Sized>(
 
     let face = ttf_parser::Face::parse(&ttf_bytes, 0)
         .map_err(|e| format!("ttf_parser verification failed: {e}"))?;
-    let verified_by_ttf_parser =
-        face.number_of_glyphs() >= entries.len() as u16 + 1;
+    let verified_by_ttf_parser = face.number_of_glyphs() >= entries.len() as u16 + 1;
     if !verified_by_ttf_parser {
         return Err(format!(
             "unexpected glyph count in TTF: got {}, expected >= {}",
@@ -341,7 +340,13 @@ pub fn refine_catalog(
     for (item, updated) in pack.items.iter().zip(changes?) {
         if updated {
             changed += 1;
-            collect_transitive_deps_into(&item.kage, &store, &mut pack.dependencies, &mut visited, 0);
+            collect_transitive_deps_into(
+                &item.kage,
+                &store,
+                &mut pack.dependencies,
+                &mut visited,
+                0,
+            );
         }
     }
     pack.generated_phase = "GJ structural refinement".into();
@@ -523,9 +528,18 @@ mod tests {
 
     #[test]
     fn parse_provisional_codepoint_handles_u_plus_and_plane16() {
-        assert_eq!(parse_provisional_codepoint("U+10030B"), char::from_u32(0x10030B));
-        assert_eq!(parse_provisional_codepoint("u+5b57"), char::from_u32(0x5B57));
-        assert_eq!(parse_provisional_codepoint("0x10030F"), char::from_u32(0x10030F));
+        assert_eq!(
+            parse_provisional_codepoint("U+10030B"),
+            char::from_u32(0x10030B)
+        );
+        assert_eq!(
+            parse_provisional_codepoint("u+5b57"),
+            char::from_u32(0x5B57)
+        );
+        assert_eq!(
+            parse_provisional_codepoint("0x10030F"),
+            char::from_u32(0x10030F)
+        );
         assert_eq!(parse_provisional_codepoint(""), None);
         assert_eq!(parse_provisional_codepoint("U+D800"), None);
     }
@@ -582,7 +596,9 @@ mod tests {
         let face = ttf_parser::Face::parse(&bytes, 0).unwrap();
         for cp in [0x10030Bu32, 0x10030Fu32] {
             let ch = char::from_u32(cp).unwrap();
-            let gid = face.glyph_index(ch).expect("expected Plane-16 glyph in cmap");
+            let gid = face
+                .glyph_index(ch)
+                .expect("expected Plane-16 glyph in cmap");
             assert_ne!(gid.0, 0);
             let mut ops = CountOutlineOps(0);
             assert!(face.outline_glyph(gid, &mut ops).is_some());
@@ -627,18 +643,14 @@ mod tests {
             ink_ratio: 0.12,
             existing_kage: None,
         };
-        let pack = build_showcase_pack(
-            &[rec],
-            &[entry],
-            None,
-            &store,
-            "Phase 6B Catalog",
-            false,
-            0,
-        );
+        let pack =
+            build_showcase_pack(&[rec], &[entry], None, &store, "Phase 6B Catalog", false, 0);
         assert_eq!(pack.items.len(), 1);
         assert!(pack.items[0].ref_png_data_url.is_empty());
         assert!(pack.items[0].candidates.is_empty());
-        assert_eq!(pack.dependencies.get("u4e00").map(String::as_str), Some("1:0:2:20:100:180:100"));
+        assert_eq!(
+            pack.dependencies.get("u4e00").map(String::as_str),
+            Some("1:0:2:20:100:180:100")
+        );
     }
 }

@@ -2,15 +2,15 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes};
+use moji_kage_engine::{MinchoParams, ParamSpec, RenderOptions, render_strokes};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::EvalError;
 use crate::corpus::{Corpus, CorpusEntry};
 use crate::metrics::{
-    EvalReport, chamfer_and_hausdorff95, compute_ious, compute_ssim, count_enclosed_counters,
-    evaluate_corpus,
+    EvalReport, RefDistanceField, chamfer_with_ref_dt, compute_ious, compute_ssim,
+    count_enclosed_counters, evaluate_corpus,
 };
 use crate::raster::rasterize_kage_path;
 
@@ -65,9 +65,231 @@ pub struct TuneResult {
     pub after: EvalReport,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct PatternSearchResult<P> {
+    pub best: P,
+    pub objective_before: f64,
+    pub objective_after: f64,
+    pub evaluations: usize,
+}
+
+/// Shared bounded pattern search combining coordinate probing, correlated pair diagonals,
+/// and round-level Powell/Hooke-Jeeves pattern extrapolation.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn bounded_pattern_search<P, F, Pre, Post>(
+    initial: &P,
+    specs: &[ParamSpec<P>],
+    coupled_pairs: &[(&str, &str)],
+    rounds: usize,
+    label: &str,
+    mut evaluate: F,
+    mut pre_round: Pre,
+    mut post_round: Post,
+) -> PatternSearchResult<P>
+where
+    P: Copy,
+    F: FnMut(&P) -> f64,
+    Pre: FnMut(&mut P, &mut f64, usize, f64, &mut dyn FnMut(&P) -> f64) -> bool,
+    Post: FnMut(&mut P, &mut f64, usize, f64, &mut dyn FnMut(&P) -> f64) -> bool,
+{
+    let mut current = *initial;
+    for spec in specs {
+        let v = (spec.get)(&current);
+        (spec.set)(&mut current, v);
+    }
+
+    let objective_before = evaluate(&current);
+    let mut best_score = objective_before;
+    let evals = std::cell::Cell::new(1usize);
+    let mut eval_counted = |cand: &P| -> f64 {
+        evals.set(evals.get() + 1);
+        evaluate(cand)
+    };
+
+    let pair_indices: Vec<(usize, usize)> = coupled_pairs
+        .iter()
+        .filter_map(|&(na, nb)| {
+            let ia = specs.iter().position(|s| s.name == na)?;
+            let ib = specs.iter().position(|s| s.name == nb)?;
+            Some((ia, ib))
+        })
+        .collect();
+
+    let mut step_scale = 1.0_f64;
+
+    for round in 0..rounds {
+        let round_start: Vec<f64> = specs.iter().map(|s| (s.get)(&current)).collect();
+        let mut improved = pre_round(
+            &mut current,
+            &mut best_score,
+            round,
+            step_scale,
+            &mut eval_counted,
+        );
+
+        // 1. Coordinate search with opportunistic acceleration steps
+        for spec in specs {
+            let cur_val = (spec.get)(&current);
+            let delta = spec.step * step_scale;
+            let mut best_cand = None;
+            let mut best_dir = 0.0_f64;
+            for dir in [-1.0_f64, 1.0_f64] {
+                let next_val = (cur_val + dir * delta).clamp(spec.min, spec.max);
+                if (next_val - cur_val).abs() < 1e-9 {
+                    continue;
+                }
+                let mut cand = current;
+                (spec.set)(&mut cand, next_val);
+                let sc = eval_counted(&cand);
+                if sc > best_score + 1e-5 {
+                    best_score = sc;
+                    best_cand = Some(cand);
+                    best_dir = dir;
+                }
+            }
+            if let Some(cand) = best_cand {
+                current = cand;
+                improved = true;
+                for _step in 0..3 {
+                    let v = (spec.get)(&current);
+                    let next_val = (v + best_dir * delta).clamp(spec.min, spec.max);
+                    if (next_val - v).abs() < 1e-9 {
+                        break;
+                    }
+                    let mut next_cand = current;
+                    (spec.set)(&mut next_cand, next_val);
+                    let sc = eval_counted(&next_cand);
+                    if sc > best_score + 1e-5 {
+                        best_score = sc;
+                        current = next_cand;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 2. Coupled-pair diagonal search to break axis-aligned ridges
+        for &(ia, ib) in &pair_indices {
+            let sa = specs[ia];
+            let sb = specs[ib];
+            let cur_a = (sa.get)(&current);
+            let cur_b = (sb.get)(&current);
+            let da_mag = sa.step * 0.75 * step_scale;
+            let db_mag = sb.step * 0.75 * step_scale;
+            let mut best_cand = None;
+            let mut best_signs = (0.0_f64, 0.0_f64);
+
+            for (sa_sign, sb_sign) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+                let na = (cur_a + sa_sign * da_mag).clamp(sa.min, sa.max);
+                let nb = (cur_b + sb_sign * db_mag).clamp(sb.min, sb.max);
+                if (na - cur_a).abs() < 1e-9 || (nb - cur_b).abs() < 1e-9 {
+                    continue;
+                }
+                let mut cand = current;
+                (sa.set)(&mut cand, na);
+                (sb.set)(&mut cand, nb);
+                let sc = eval_counted(&cand);
+                if sc > best_score + 1e-5 {
+                    best_score = sc;
+                    best_cand = Some(cand);
+                    best_signs = (sa_sign, sb_sign);
+                }
+            }
+            if let Some(cand) = best_cand {
+                current = cand;
+                improved = true;
+                for _step in 0..2 {
+                    let va = (sa.get)(&current);
+                    let vb = (sb.get)(&current);
+                    let na = (va + best_signs.0 * da_mag).clamp(sa.min, sa.max);
+                    let nb = (vb + best_signs.1 * db_mag).clamp(sb.min, sb.max);
+                    if (na - va).abs() < 1e-9 || (nb - vb).abs() < 1e-9 {
+                        break;
+                    }
+                    let mut next_cand = current;
+                    (sa.set)(&mut next_cand, na);
+                    (sb.set)(&mut next_cand, nb);
+                    let sc = eval_counted(&next_cand);
+                    if sc > best_score + 1e-5 {
+                        best_score = sc;
+                        current = next_cand;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. Powell / Hooke-Jeeves multi-axis pattern extrapolation along the round displacement
+        let dv: Vec<f64> = specs
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.get)(&current) - round_start[i])
+            .collect();
+        let moved_dims = dv.iter().filter(|&&d| d.abs() > 1e-9).count();
+        if moved_dims >= 2 {
+            let cur_vals: Vec<f64> = specs.iter().map(|s| (s.get)(&current)).collect();
+            let mut best_extrap = None;
+            for alpha in [0.5_f64, 1.0, 1.5] {
+                let mut cand = current;
+                let mut changed = false;
+                for (i, spec) in specs.iter().enumerate() {
+                    if dv[i].abs() > 1e-9 {
+                        let nv = (cur_vals[i] + alpha * dv[i]).clamp(spec.min, spec.max);
+                        if (nv - cur_vals[i]).abs() > 1e-9 {
+                            (spec.set)(&mut cand, nv);
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    let sc = eval_counted(&cand);
+                    if sc > best_score + 1e-5 {
+                        best_score = sc;
+                        best_extrap = Some(cand);
+                    }
+                }
+            }
+            if let Some(cand) = best_extrap {
+                current = cand;
+                improved = true;
+            }
+        }
+
+        if post_round(
+            &mut current,
+            &mut best_score,
+            round,
+            step_scale,
+            &mut eval_counted,
+        ) {
+            improved = true;
+        }
+
+        eprintln!(
+            "  {label} round {}/{} | step_scale={:.3} best_obj={:.5} evals={}",
+            round + 1,
+            rounds,
+            step_scale,
+            best_score,
+            evals.get()
+        );
+        step_scale *= if improved { 0.65 } else { 0.5 };
+    }
+
+    PatternSearchResult {
+        best: current,
+        objective_before,
+        objective_after: best_score,
+        evaluations: evals.get(),
+    }
+}
+
 struct FastTuneTarget<'a> {
     entry: &'a CorpusEntry,
     ref_mask: Vec<u8>,
+    ref_field: RefDistanceField,
     ref_ink: f64,
     ref_counters: usize,
     ref_w: f64,
@@ -116,42 +338,56 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
         remove_overlaps: false,
     };
     let side = size as usize;
-    let (sum_score, sum_ink_diff, dense_ink_diff, dense_count) = targets
-        .par_iter()
-        .map(|t| {
-            let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
-            let gen_mask = rasterize_kage_path(&path, size);
-            let (iou, soft_iou) = compute_ious(&gen_mask, &t.ref_mask);
-            let blended_iou = 0.35 * iou + 0.65 * soft_iou;
-            let (chamfer, _) = chamfer_and_hausdorff95(&gen_mask, &t.ref_mask, side);
-            let (gen_ink, gen_w, gen_h) = ink_and_bbox(&gen_mask, side);
-            let (gen_counters, _) = count_enclosed_counters(&gen_mask, side);
-            let counter_pen = if t.ref_counters > 0 {
-                (t.ref_counters.saturating_sub(gen_counters)) as f64 / t.ref_counters as f64
-            } else {
-                0.0
-            };
-            let bbox_pen = (gen_w - t.ref_w).abs() + (gen_h - t.ref_h).abs();
-            let ssim = compute_ssim(&gen_mask, &t.ref_mask, side);
-            let ink_err = gen_ink - t.ref_ink;
+    let (sum_score, sum_ink_diff, dense_ink_diff, dense_count, sparse_ink_diff, sparse_count) =
+        targets
+            .par_iter()
+            .map(|t| {
+                let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
+                let gen_mask = rasterize_kage_path(&path, size);
+                let (iou, soft_iou) = compute_ious(&gen_mask, &t.ref_mask);
+                let blended_iou = 0.35 * iou + 0.65 * soft_iou;
+                let chamfer = chamfer_with_ref_dt(&gen_mask, &t.ref_field);
+                let (gen_ink, gen_w, gen_h) = ink_and_bbox(&gen_mask, side);
+                let (gen_counters, _) = count_enclosed_counters(&gen_mask, side);
+                let counter_pen = if t.ref_counters > 0 {
+                    (t.ref_counters.saturating_sub(gen_counters)) as f64 / t.ref_counters as f64
+                } else {
+                    0.0
+                };
+                let bbox_pen = (gen_w - t.ref_w).abs() + (gen_h - t.ref_h).abs();
+                let ssim = compute_ssim(&gen_mask, &t.ref_mask, side);
+                let ink_err = gen_ink - t.ref_ink;
 
-            let glyph_score = 0.70 * blended_iou
-                + 0.30 * ssim
-                - 3.0 * (chamfer / f64::from(size))
-                - 1.8 * ink_err.abs()
-                - 0.20 * counter_pen
-                - 0.35 * bbox_pen;
-            let (di, dc) = if t.entry.stroke_count >= 23 {
-                (ink_err, 1usize)
-            } else {
-                (0.0, 0usize)
-            };
-            (glyph_score, ink_err, di, dc)
-        })
-        .reduce(
-            || (0.0_f64, 0.0_f64, 0.0_f64, 0usize),
-            |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3),
-        );
+                let glyph_score = 0.70 * blended_iou + 0.30 * ssim
+                    - 3.0 * (chamfer / f64::from(size))
+                    - 1.8 * ink_err.abs()
+                    - 0.20 * counter_pen
+                    - 0.35 * bbox_pen;
+                let (di, dc) = if t.entry.stroke_count >= 23 {
+                    (ink_err, 1usize)
+                } else {
+                    (0.0, 0usize)
+                };
+                let (si, sc) = if t.entry.stroke_count <= 5 {
+                    (ink_err, 1usize)
+                } else {
+                    (0.0, 0usize)
+                };
+                (glyph_score, ink_err, di, dc, si, sc)
+            })
+            .reduce(
+                || (0.0_f64, 0.0_f64, 0.0_f64, 0usize, 0.0_f64, 0usize),
+                |a, b| {
+                    (
+                        a.0 + b.0,
+                        a.1 + b.1,
+                        a.2 + b.2,
+                        a.3 + b.3,
+                        a.4 + b.4,
+                        a.5 + b.5,
+                    )
+                },
+            );
     let n = targets.len() as f64;
     let mean_score = sum_score / n;
     let mean_ink_bias = sum_ink_diff / n;
@@ -161,7 +397,13 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
     } else {
         0.0
     };
-    mean_score - 250.0 * mean_ink_bias * mean_ink_bias - dense_pen
+    let sparse_pen = if sparse_count > 0 {
+        let sb = sparse_ink_diff / sparse_count as f64;
+        60.0 * sb * sb
+    } else {
+        0.0
+    };
+    mean_score - 250.0 * mean_ink_bias * mean_ink_bias - dense_pen - sparse_pen
 }
 
 fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
@@ -170,12 +412,24 @@ fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
     p.curve_half_w = (p.curve_half_w * factor).clamp(4.5, 10.5);
     p.right_sweep_max_w = (p.right_sweep_max_w * factor).clamp(5.0, 12.5);
     p.dot_end_w = (p.dot_end_w * factor).clamp(4.5, 11.0);
-    p.uroko_w = (p.uroko_w * factor).clamp(6.0, 22.0);
+    p.uroko_w = (p.uroko_w * factor).clamp(6.0, 28.0);
     p.uroko_h = (p.uroko_h * factor).clamp(4.0, 15.0);
     p
 }
 
-/// Optimize global `MinchoParams` on the `tuning` split using parallel bounded pattern search,
+const MINCHO_COUPLED_PAIRS: &[(&str, &str)] = &[
+    ("vert_half_w", "density_strength"),
+    ("density_strength", "density_global_thresh"),
+    ("density_strength", "density_global_tau"),
+    ("density_global_thresh", "density_global_tau"),
+    ("vert_half_w", "horiz_half_w"),
+    ("scale_x", "scale_y"),
+    ("hook_left_dx", "hook_left_dy"),
+    ("uroko_w", "uroko_h"),
+    ("sweep_head_ratio", "sweep_taper_exp"),
+];
+
+/// Optimize global `MinchoParams` on the `tuning` split using coupled pattern search,
 /// then evaluate before/after across both `tuning` and `holdout` splits.
 pub fn tune_params(
     corpus: &Corpus,
@@ -196,11 +450,13 @@ pub fn tune_params(
             } else {
                 entry.ref_128.clone()
             };
+            let ref_field = RefDistanceField::from_mask(&ref_mask, side);
             let (ref_ink, ref_w, ref_h) = ink_and_bbox(&ref_mask, side);
             let (ref_counters, _) = count_enclosed_counters(&ref_mask, side);
             FastTuneTarget {
                 entry,
                 ref_mask,
+                ref_field,
                 ref_ink,
                 ref_counters,
                 ref_w,
@@ -213,77 +469,44 @@ pub fn tune_params(
         TuneScope::Full => MinchoParams::tunable_specs(),
         TuneScope::WeightDensity => MinchoParams::tunable_weight_density_specs(),
     };
-    let mut current = *initial;
-    for spec in specs {
-        let v = (spec.get)(&current);
-        (spec.set)(&mut current, v);
-    }
-    let objective_before = score_params(&targets, &current, cfg.eval_size);
-    let mut best_score = objective_before;
 
-    let mut step_scale = 1.0_f64;
-
-    for round in 0..cfg.rounds {
-        let mut improved = false;
-        let round_factors: Vec<f64> = match (cfg.scope, round) {
-            (TuneScope::WeightDensity, _) => Vec::new(),
-            (TuneScope::Full, 0) => vec![0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02],
-            (TuneScope::Full, _) => vec![1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale],
-        };
-        let mut best_scaled: Option<MinchoParams> = None;
-        for factor in round_factors {
-            let cand = scale_stem_weights(&current, factor);
-            let sc = score_params(&targets, &cand, cfg.eval_size);
-            if sc > best_score + 1e-5 {
-                best_score = sc;
-                best_scaled = Some(cand);
+    let scope = cfg.scope;
+    let search = bounded_pattern_search(
+        initial,
+        specs,
+        MINCHO_COUPLED_PAIRS,
+        cfg.rounds,
+        "tune",
+        |cand| score_params(&targets, cand, cfg.eval_size),
+        |current, best_score, round, step_scale, eval| {
+            if scope != TuneScope::Full {
+                return false;
             }
-        }
-        if let Some(cand) = best_scaled {
-            current = cand;
-            improved = true;
-        }
-        for spec in specs {
-            let cur_val = (spec.get)(&current);
-            let delta = spec.step * step_scale;
-            let mut best_cand = None;
-            let mut best_dir = 0.0_f64;
-            for dir in [-1.0_f64, 1.0_f64] {
-                let next_val = (cur_val + dir * delta).clamp(spec.min, spec.max);
-                if (next_val - cur_val).abs() < 1e-9 {
-                    continue;
-                }
-                let mut cand = current;
-                (spec.set)(&mut cand, next_val);
-                let sc = score_params(&targets, &cand, cfg.eval_size);
-                if sc > best_score + 1e-5 {
-                    best_score = sc;
-                    best_cand = Some(cand);
-                    best_dir = dir;
+            let round_factors: &[f64] = if round == 0 {
+                &[0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02]
+            } else {
+                &[1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale]
+            };
+            let mut best_scaled: Option<MinchoParams> = None;
+            for &factor in round_factors {
+                let cand = scale_stem_weights(current, factor);
+                let sc = eval(&cand);
+                if sc > *best_score + 1e-5 {
+                    *best_score = sc;
+                    best_scaled = Some(cand);
                 }
             }
-            if let Some(cand) = best_cand {
-                current = cand;
-                improved = true;
-                for _step in 0..3 {
-                    let v = (spec.get)(&current);
-                    let next_val = (v + best_dir * delta).clamp(spec.min, spec.max);
-                    if (next_val - v).abs() < 1e-9 {
-                        break;
-                    }
-                    let mut next_cand = current;
-                    (spec.set)(&mut next_cand, next_val);
-                    let sc = score_params(&targets, &next_cand, cfg.eval_size);
-                    if sc > best_score + 1e-5 {
-                        best_score = sc;
-                        current = next_cand;
-                    } else {
-                        break;
-                    }
-                }
+            if let Some(cand) = best_scaled {
+                *current = cand;
+                true
+            } else {
+                false
             }
-        }
-        if cfg.scope == TuneScope::Full {
+        },
+        |current, best_score, _round, step_scale, eval| {
+            if scope != TuneScope::Full {
+                return false;
+            }
             let post_factors = [
                 1.0 - 0.015 * step_scale,
                 1.0 - 0.0075 * step_scale,
@@ -292,34 +515,24 @@ pub fn tune_params(
             ];
             let mut best_post: Option<MinchoParams> = None;
             for factor in post_factors {
-                let cand = scale_stem_weights(&current, factor);
-                let sc = score_params(&targets, &cand, cfg.eval_size);
-                if sc > best_score + 1e-5 {
-                    best_score = sc;
+                let cand = scale_stem_weights(current, factor);
+                let sc = eval(&cand);
+                if sc > *best_score + 1e-5 {
+                    *best_score = sc;
                     best_post = Some(cand);
                 }
             }
             if let Some(cand) = best_post {
-                current = cand;
-                improved = true;
+                *current = cand;
+                true
+            } else {
+                false
             }
-        }
-        eprintln!(
-            "  tune round {}/{} | step_scale={:.3} best_obj={:.5}",
-            round + 1,
-            cfg.rounds,
-            step_scale,
-            best_score
-        );
-        if !improved {
-            step_scale *= 0.5;
-        } else {
-            step_scale *= 0.65;
-        }
-    }
+        },
+    );
 
     let before = evaluate_corpus(corpus, initial, cfg.remove_overlaps);
-    let after = evaluate_corpus(corpus, &current, cfg.remove_overlaps);
+    let after = evaluate_corpus(corpus, &search.best, cfg.remove_overlaps);
 
     let dump_sha256 = sha256_file(dump_path)?;
     let ipamj_sha256 = sha256_file(ipamj_path)?;
@@ -335,13 +548,13 @@ pub fn tune_params(
         tuning_glyphs: before.tuning.count,
         holdout_glyphs: before.holdout.count,
         rounds: cfg.rounds,
-        objective_before,
-        objective_after: best_score,
+        objective_before: search.objective_before,
+        objective_after: search.objective_after,
     };
 
     Ok(TuneResult {
         initial_params: *initial,
-        tuned_params: current,
+        tuned_params: search.best,
         provenance,
         before,
         after,
@@ -460,4 +673,54 @@ pub fn sha256_file(path: &Path) -> Result<String, EvalError> {
         let _ = write!(hex, "{word:08x}");
     }
     Ok(hex)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Copy)]
+    struct Vec2Params {
+        x: f64,
+        y: f64,
+    }
+
+    #[test]
+    fn bounded_pattern_search_escapes_rotated_valley() {
+        let specs = [
+            ParamSpec {
+                name: "x",
+                min: 0.0,
+                max: 2.0,
+                step: 0.25,
+                get: |p: &Vec2Params| p.x,
+                set: |p: &mut Vec2Params, v| p.x = v.clamp(0.0, 2.0),
+            },
+            ParamSpec {
+                name: "y",
+                min: 0.0,
+                max: 2.0,
+                step: 0.25,
+                get: |p: &Vec2Params| p.y,
+                set: |p: &mut Vec2Params, v| p.y = v.clamp(0.0, 2.0),
+            },
+        ];
+        let res = bounded_pattern_search(
+            &Vec2Params { x: 0.0, y: 0.0 },
+            &specs,
+            &[("x", "y")],
+            6,
+            "valley-test",
+            |p| -25.0 * (p.x - p.y).powi(2) - (p.x + p.y - 2.0).powi(2),
+            |_, _, _, _, _| false,
+            |_, _, _, _, _| false,
+        );
+        assert!(
+            (res.best.x - 1.0).abs() < 0.05 && (res.best.y - 1.0).abs() < 0.05,
+            "failed to escape ridge: ({}, {}) obj={}",
+            res.best.x,
+            res.best.y,
+            res.objective_after
+        );
+    }
 }

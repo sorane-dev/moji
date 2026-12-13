@@ -1,9 +1,10 @@
+use moji_kage_engine::{RenderOptions, render_glyph};
 use moji_kage_eval::metrics::{
-    chamfer_and_hausdorff95, compute_ious, compute_ssim, count_enclosed_counters,
+    RefDistanceField, chamfer_and_hausdorff95, chamfer_and_hausdorff95_with_ref_dt,
+    chamfer_with_ref_dt, compute_ious, compute_ssim, count_enclosed_counters,
     distance_transform_2d,
 };
 use moji_kage_eval::raster::rasterize_kage_path;
-use moji_kage_engine::{RenderOptions, render_glyph};
 use moji_kage_format::MemoryGlyphStore;
 
 #[test]
@@ -40,6 +41,39 @@ fn edt_and_chamfer_are_exact_on_known_squares() {
     let (chamfer_shift, h95_shift) = chamfer_and_hausdorff95(&a, &b, side);
     assert!(chamfer_shift > 0.3 && chamfer_shift <= 2.0);
     assert!((h95_shift - 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn ref_distance_field_matches_chamfer_and_handles_empty_masks() {
+    let side = 32usize;
+    let mut a = vec![0u8; side * side];
+    let mut b = vec![0u8; side * side];
+    for y in 6..22 {
+        for x in 7..23 {
+            a[y * side + x] = 255;
+        }
+    }
+    for y in 9..26 {
+        for x in 10..27 {
+            b[y * side + x] = 255;
+        }
+    }
+
+    let rf_b = RefDistanceField::from_mask(&b, side);
+    let (ref_ch, ref_h95) = chamfer_and_hausdorff95(&a, &b, side);
+    let cached_ch = chamfer_with_ref_dt(&a, &rf_b);
+    let (cached_ch2, cached_h95) = chamfer_and_hausdorff95_with_ref_dt(&a, &rf_b);
+    assert!((cached_ch - ref_ch).abs() < 1e-12);
+    assert!((cached_ch2 - ref_ch).abs() < 1e-12);
+    assert!((cached_h95 - ref_h95).abs() < 1e-12);
+
+    let empty = vec![0u8; side * side];
+    let rf_empty = RefDistanceField::from_mask(&empty, side);
+    assert!((chamfer_with_ref_dt(&a, &rf_empty) - side as f64).abs() < 1e-12);
+    assert!((chamfer_with_ref_dt(&empty, &rf_b) - side as f64).abs() < 1e-12);
+    let (e_ch, e_h95) = chamfer_and_hausdorff95_with_ref_dt(&empty, &rf_b);
+    assert!((e_ch - side as f64).abs() < 1e-12);
+    assert!((e_h95 - side as f64).abs() < 1e-12);
 }
 
 #[test]
@@ -89,7 +123,11 @@ fn png_gray4_roundtrips_even_and_odd_widths() {
         let decoded = &buf[..frame.buffer_size()];
         let unpack = |x: usize, y: usize| -> u8 {
             let b = decoded[y * row_bytes + x / 2];
-            if x.is_multiple_of(2) { b >> 4 } else { b & 0x0F }
+            if x.is_multiple_of(2) {
+                b >> 4
+            } else {
+                b & 0x0F
+            }
         };
 
         assert_eq!(unpack(0, 0), 0); // 0 -> 0

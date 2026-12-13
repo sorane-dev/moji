@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use base64::{
-    engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD},
     Engine as _,
+    engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD},
 };
 use moji_kage_engine::FontStyle;
 use serde::{Deserialize, Serialize};
@@ -37,8 +37,8 @@ pub struct UrlImportPayload {
 
 pub fn parse_font_style(raw: &str) -> Option<FontStyle> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "gothic" | "gothic-v1" | "gothic-v2" => Some(FontStyle::Gothic),
-        "mincho" | "mincho-v4" => Some(FontStyle::Mincho),
+        "gothic" | "gothic-v1" | "gothic-v2" | "gothic-v3" => Some(FontStyle::Gothic),
+        "mincho" | "mincho-v4" | "mincho-v5" => Some(FontStyle::Mincho),
         _ => None,
     }
 }
@@ -104,10 +104,7 @@ pub fn decode_import_hash(hash: &str) -> Option<UrlImportPayload> {
     None
 }
 
-pub fn parse_kage_query(
-    search: &str,
-    decode: impl Fn(&str) -> String,
-) -> Option<UrlImportPayload> {
+pub fn parse_kage_query(search: &str, decode: impl Fn(&str) -> String) -> Option<UrlImportPayload> {
     let q = search.trim().strip_prefix('?').unwrap_or(search.trim());
     if q.is_empty() {
         return None;
@@ -193,9 +190,7 @@ pub fn sanitize_return_url(raw: &str, current_origin: Option<&str>) -> Option<St
         let origin_clean = origin.trim_end_matches('/');
         if !origin_clean.is_empty() && s.starts_with(origin_clean) {
             let rest = &s[origin_clean.len()..];
-            if rest == "/fit-gap"
-                || rest.starts_with("/fit-gap/")
-                || rest.starts_with("/fit-gap?")
+            if rest == "/fit-gap" || rest.starts_with("/fit-gap/") || rest.starts_with("/fit-gap?")
             {
                 return Some(s.to_string());
             }
@@ -303,8 +298,10 @@ mod tests {
         assert_eq!(parse_font_style("gothic"), Some(FontStyle::Gothic));
         assert_eq!(parse_font_style("GOTHIC-V1"), Some(FontStyle::Gothic));
         assert_eq!(parse_font_style("gothic-v2"), Some(FontStyle::Gothic));
+        assert_eq!(parse_font_style("gothic-v3"), Some(FontStyle::Gothic));
         assert_eq!(parse_font_style("mincho"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v4"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v5"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("unknown"), None);
 
         let gothic_payload = UrlImportPayload {

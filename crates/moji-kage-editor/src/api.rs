@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use gloo_net::http::Request;
 use moji_glyph_io::ScriptHint;
-use moji_kage_engine::FontStyle;
 use moji_kage_ai::QualityReport;
+use moji_kage_engine::FontStyle;
 use serde::Deserialize;
 
 use crate::state::{CandidateView, ComponentSearchHit, MissingQueueItem};
@@ -112,7 +112,10 @@ pub async fn search_components(query: &str) -> Result<GwSearchResponse, String> 
 }
 
 pub async fn fetch_component(name: &str) -> Result<GwComponentResponse, String> {
-    let url = format!("/api/glyphwiki/component/{}", js_sys::encode_uri_component(name));
+    let url = format!(
+        "/api/glyphwiki/component/{}",
+        js_sys::encode_uri_component(name)
+    );
     let resp = Request::get(&url).send().await.map_err(|e| e.to_string())?;
     if !resp.ok() {
         return Err(format!("HTTP {}", resp.status()));

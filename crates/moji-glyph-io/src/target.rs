@@ -1,4 +1,4 @@
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use image::{ColorType, ImageEncoder};
 use moji_kage_format::doc::Point;
 use serde::{Deserialize, Serialize};
@@ -181,7 +181,11 @@ pub fn edt_2d(mask: &[bool], w: usize, h: usize, foreground_is_zero: bool) -> Ve
 
     let mut grid = vec![0.0f32; w * h];
     for i in 0..(w * h) {
-        let is_zero = if foreground_is_zero { mask[i] } else { !mask[i] };
+        let is_zero = if foreground_is_zero {
+            mask[i]
+        } else {
+            !mask[i]
+        };
         grid[i] = if is_zero { 0.0 } else { INF };
     }
 

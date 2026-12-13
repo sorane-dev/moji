@@ -193,7 +193,11 @@ pub(crate) fn format_index_row(
     )
 }
 
-fn clean_stale_files(dir: &Path, prefix: &str, ext: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn clean_stale_files(
+    dir: &Path,
+    prefix: &str,
+    ext: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     if !dir.exists() {
         return Ok(());
     }

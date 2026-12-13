@@ -3,7 +3,7 @@ use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 use crate::error::GlyphIoError;
-use crate::target::{build_target_glyph, ScriptHint, TargetGlyph};
+use crate::target::{ScriptHint, TargetGlyph, build_target_glyph};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum FontAlignMode {
@@ -22,7 +22,10 @@ pub struct FontGlyphCatalogEntry {
     pub preview_char: Option<String>,
 }
 
-pub fn list_font_codepoints(font_bytes: &[u8], limit: usize) -> Result<Vec<FontGlyphCatalogEntry>, GlyphIoError> {
+pub fn list_font_codepoints(
+    font_bytes: &[u8],
+    limit: usize,
+) -> Result<Vec<FontGlyphCatalogEntry>, GlyphIoError> {
     let face = Face::parse(font_bytes, 0).map_err(|e| GlyphIoError::FontParse(e.to_string()))?;
     let mut entries = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -174,10 +177,12 @@ pub fn extract_font_glyph_by_id_opts(
 
     let total_segs = (collector.curves + collector.lines).max(1) as f32;
     let curve_ratio = collector.curves as f32 / total_segs;
-    let script_hint = script_override.unwrap_or_else(|| infer_script_hint(codepoint, curve_ratio, collector.contours));
+    let script_hint = script_override
+        .unwrap_or_else(|| infer_script_hint(codepoint, curve_ratio, collector.contours));
 
     let size = 128u32;
-    let mut pixmap = Pixmap::new(size, size).ok_or_else(|| GlyphIoError::Format("pixmap alloc failed".into()))?;
+    let mut pixmap = Pixmap::new(size, size)
+        .ok_or_else(|| GlyphIoError::Format("pixmap alloc failed".into()))?;
 
     let upem = (face.units_per_em() as f32).max(1.0);
     let asc = face.ascender() as f32;
@@ -199,7 +204,10 @@ pub fn extract_font_glyph_by_id_opts(
             Box::new(move |x, y| (ox + (x - xmin) * scale, oy + (ymax - y) * scale))
         }
         _ => {
-            let h_adv = face.glyph_hor_advance(gid).map(|a| a as f32).unwrap_or(upem);
+            let h_adv = face
+                .glyph_hor_advance(gid)
+                .map(|a| a as f32)
+                .unwrap_or(upem);
             let x_offset = ((upem - h_adv) * 0.5).max(0.0);
             let kage_scale_x = 200.0 / upem;
             let kage_scale_y = 200.0 / v_span;

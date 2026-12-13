@@ -17,10 +17,7 @@ fn parses_classic_kanji_strokes() {
         "u5fc3-j",
         "2:7:8:38:80:37:131:15:146$3:0:5:68:63:68:173:148:173$2:7:8:74:19:105:32:118:60$2:7:8:149:79:176:101:182:134",
     );
-    store.insert(
-        "u4e59-j",
-        "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167",
-    );
+    store.insert("u4e59-j", "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167");
     store.insert(
         "u529b-j",
         "1:0:2:22:60:169:60$2:22:4:169:60:169:150:153:175$6:0:7:97:15:97:132:71:163:13:185",
@@ -201,10 +198,7 @@ fn parses_psql_dump_format() {
     let store = load_dump_reader(BufReader::new(sample.as_bytes())).unwrap();
     assert_eq!(store.len(), 2);
     assert_eq!(store.get("u4e00-j"), Some("1:0:0:14:101:186:101"));
-    assert_eq!(
-        store.get("jmj-000001"),
-        Some("99:0:0:0:0:200:200:u4e00-j")
-    );
+    assert_eq!(store.get("jmj-000001"), Some("99:0:0:0:0:200:200:u4e00-j"));
 }
 
 #[test]

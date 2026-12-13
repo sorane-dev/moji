@@ -431,11 +431,8 @@ mod tests {
         fn new(prefix: &str) -> Self {
             static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let id = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!(
-                "moji_{prefix}_{}_{}",
-                std::process::id(),
-                id
-            ));
+            let dir =
+                std::env::temp_dir().join(format!("moji_{prefix}_{}_{}", std::process::id(), id));
             std::fs::create_dir_all(&dir).unwrap();
             Self(dir)
         }

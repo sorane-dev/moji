@@ -100,13 +100,8 @@ pub fn build_ttf(
         p.close_path();
         p
     };
-    let notdef_glyph = bezpath_to_simple_glyph(
-        ".notdef",
-        &notdef_path,
-        m,
-        options.quad_tolerance_em,
-        false,
-    )?;
+    let notdef_glyph =
+        bezpath_to_simple_glyph(".notdef", &notdef_path, m, options.quad_tolerance_em, false)?;
     glyf_builder
         .add_glyph(&notdef_glyph)
         .map_err(|e| FontBuildError::Build(format!("adding .notdef: {e}")))?;
@@ -126,10 +121,7 @@ pub fn build_ttf(
         x_max: 0,
         y_max: 0,
     });
-    h_metrics.push(LongMetric::new(
-        m.default_advance_width,
-        notdef_bbox.x_min,
-    ));
+    h_metrics.push(LongMetric::new(m.default_advance_width, notdef_bbox.x_min));
     v_metrics.push(LongMetric::new(
         m.default_advance_height,
         m.ascender.saturating_sub(notdef_bbox.y_max),
@@ -145,7 +137,7 @@ pub fn build_ttf(
     let mut min_tsb = m.ascender.saturating_sub(notdef_bbox.y_max);
     let mut min_bsb: i16 = (i32::from(m.ascender) - i32::from(m.default_advance_height)
         + i32::from(notdef_bbox.y_min))
-        .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+    .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
     let mut y_max_extent: i16 = (i32::from(m.ascender) - i32::from(notdef_bbox.y_min))
         .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
     let mut max_ah = m.default_advance_height;
@@ -187,8 +179,8 @@ pub fn build_ttf(
         if let Some(bb) = glyph.bbox() {
             font_bbox = font_bbox.union(bb);
             min_lsb = min_lsb.min(bb.x_min);
-            let rsb = (i32::from(aw) - i32::from(bb.x_max))
-                .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+            let rsb = (i32::from(aw) - i32::from(bb.x_max)).clamp(i16::MIN as i32, i16::MAX as i32)
+                as i16;
             min_rsb = min_rsb.min(rsb);
             x_max_extent = x_max_extent.max(bb.x_max);
 
@@ -306,8 +298,8 @@ pub fn build_ttf(
         s_typo_line_gap: m.line_gap,
         us_win_ascent: m.ascender.max(0) as u16,
         us_win_descent: (-m.descender).max(0) as u16,
-        ul_unicode_range_1: 1 << 0,        // Basic Latin bit
-        ul_unicode_range_2: 1 << (59 - 32), // CJK Unified Ideographs bit
+        ul_unicode_range_1: 1 << 0,          // Basic Latin bit
+        ul_unicode_range_2: 1 << (59 - 32),  // CJK Unified Ideographs bit
         ul_code_page_range_1: Some(1 << 17), // JIS/Japan
         ul_code_page_range_2: Some(0),
         sx_height: Some((f64::from(m.units_per_em) * 0.5) as i16),

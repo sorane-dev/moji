@@ -264,9 +264,10 @@ impl KageStroke {
         let head = expanded.head().raw.max(0) as u32;
         let tail = expanded.tail().raw.max(0) as u32;
         let (kind, points) = match expanded {
-            ExpandedStroke::Straight { p1, p2, .. } => {
-                (StrokeKind::Straight, vec![Point::from_point2(*p1), Point::from_point2(*p2)])
-            }
+            ExpandedStroke::Straight { p1, p2, .. } => (
+                StrokeKind::Straight,
+                vec![Point::from_point2(*p1), Point::from_point2(*p2)],
+            ),
             ExpandedStroke::QuadCurve { p1, p2, p3, .. } => (
                 StrokeKind::Curve,
                 vec![
@@ -794,8 +795,10 @@ pub fn expand_single_component<S: GlyphStore + ?Sized>(
                 expanded.push(KageEntry::Stroke(s));
             }
             KageEntry::Component(mut c) => {
-                let p1 = Point::from_point2(mapper.map_point(Point2::new(c.x1 as f64, c.y1 as f64)));
-                let p2 = Point::from_point2(mapper.map_point(Point2::new(c.x2 as f64, c.y2 as f64)));
+                let p1 =
+                    Point::from_point2(mapper.map_point(Point2::new(c.x1 as f64, c.y1 as f64)));
+                let p2 =
+                    Point::from_point2(mapper.map_point(Point2::new(c.x2 as f64, c.y2 as f64)));
                 c.x1 = p1.x;
                 c.y1 = p1.y;
                 c.x2 = p2.x;

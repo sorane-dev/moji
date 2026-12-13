@@ -36,10 +36,17 @@ fn rasterize_kage_path(path: &BezPath, size: u32) -> Vec<u8> {
         match *el {
             PathEl::MoveTo(p) => pb.move_to(p.x as f32, p.y as f32),
             PathEl::LineTo(p) => pb.line_to(p.x as f32, p.y as f32),
-            PathEl::QuadTo(p1, p2) => pb.quad_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32),
-            PathEl::CurveTo(p1, p2, p3) => {
-                pb.cubic_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32, p3.x as f32, p3.y as f32)
+            PathEl::QuadTo(p1, p2) => {
+                pb.quad_to(p1.x as f32, p1.y as f32, p2.x as f32, p2.y as f32)
             }
+            PathEl::CurveTo(p1, p2, p3) => pb.cubic_to(
+                p1.x as f32,
+                p1.y as f32,
+                p2.x as f32,
+                p2.y as f32,
+                p3.x as f32,
+                p3.y as f32,
+            ),
             PathEl::ClosePath => pb.close(),
         }
     }
@@ -48,7 +55,13 @@ fn rasterize_kage_path(path: &BezPath, size: u32) -> Vec<u8> {
     paint.set_color_rgba8(255, 255, 255, 255);
     paint.anti_alias = true;
     let s = size as f32 / 200.0;
-    pixmap.fill_path(&skia_path, &paint, FillRule::Winding, Transform::from_scale(s, s), None);
+    pixmap.fill_path(
+        &skia_path,
+        &paint,
+        FillRule::Winding,
+        Transform::from_scale(s, s),
+        None,
+    );
     pixmap.data().iter().skip(3).step_by(4).copied().collect()
 }
 
@@ -56,10 +69,7 @@ fn rasterize_kage_path(path: &BezPath, size: u32) -> Vec<u8> {
 fn builds_and_roundtrips_ttf_with_ivs_and_plane16() {
     let mut store = MemoryGlyphStore::new();
     store.insert("u4e00-j", "1:0:0:14:101:186:101");
-    store.insert(
-        "u8fba-j",
-        "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167",
-    );
+    store.insert("u8fba-j", "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167");
     store.insert(
         "u8fba-var",
         "1:0:2:38:38:150:38$4:22:5:150:38:20:170:178:170",

@@ -1,6 +1,6 @@
 use moji_glyph_io::{
-    connected_components, downsample_ink_half, edt_2d, largest_blob_area, GlyphFeatures,
-    ScriptHint, TargetGlyph,
+    GlyphFeatures, ScriptHint, TargetGlyph, connected_components, downsample_ink_half, edt_2d,
+    largest_blob_area,
 };
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::GlyphStore as ComponentStore;
@@ -201,8 +201,12 @@ pub fn evaluate_rendered_128_detailed(
     let blob_penalty = ((max_missing_blob + max_extra_blob) as f32 / 140.0).clamp(0.0, 1.0);
 
     let budget = match target.script_hint {
-        ScriptHint::Kana | ScriptHint::Kuzushiji => (target.features_64.ink_ratio * 95.0).clamp(8.0, 24.0),
-        ScriptHint::Kanji | ScriptHint::Unknown => (target.features_64.ink_ratio * 140.0).clamp(12.0, 42.0),
+        ScriptHint::Kana | ScriptHint::Kuzushiji => {
+            (target.features_64.ink_ratio * 95.0).clamp(8.0, 24.0)
+        }
+        ScriptHint::Kanji | ScriptHint::Unknown => {
+            (target.features_64.ink_ratio * 140.0).clamp(12.0, 42.0)
+        }
     };
     let excess_pen = ((stroke_count as f32 - budget).max(0.0) / 40.0).clamp(0.0, 0.45);
     let tiny_pen = (tiny_stroke_count.saturating_sub(2) as f32 / 18.0).clamp(0.0, 0.35);
@@ -210,8 +214,10 @@ pub fn evaluate_rendered_128_detailed(
     // Whole marks carry more weight than small changes in contact at 64 px.
     let topology_pen = 0.20 * topology.missing_marks as f32
         + 0.10 * (topology.opened_counters + topology.new_counters) as f32;
-    let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus - topology_pen
-        - 0.01 * cc_diff.unsigned_abs().min(5) as f32).clamp(0.0, 1.0);
+    let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus
+        - topology_pen
+        - 0.01 * cc_diff.unsigned_abs().min(5) as f32)
+        .clamp(0.0, 1.0);
 
     let composite_score =
         (0.58 * iou + 0.20 * chamfer_score + 0.10 * (1.0 - blob_penalty) + 0.12 * structural_score)

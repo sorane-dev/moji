@@ -1,7 +1,7 @@
 use burn::nn::{
+    Linear, LinearConfig, PaddingConfig2d,
     conv::{Conv2d, Conv2dConfig},
     loss::CrossEntropyLossConfig,
-    Linear, LinearConfig, PaddingConfig2d,
 };
 use burn::prelude::*;
 use burn::tensor::activation::gelu;

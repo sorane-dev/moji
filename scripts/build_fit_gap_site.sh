@@ -7,10 +7,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLE="mincho"
 OUT_DIR="$REPO_ROOT/site/public/fit-gap"
 ORIGINALS="/tmp/moji-originals"
-AUDIT_DIR="/tmp/moji-eval/full-scan-r2"
-GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v2"
-PARAMS="$REPO_ROOT/presets/mincho-v4.json"
-GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v2.json"
+AUDIT_DIR="/tmp/moji-eval/full-scan-v5"
+GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v3"
+PARAMS="$REPO_ROOT/presets/mincho-v5.json"
+GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v3.json"
 REF_FONT=""
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 TILE_SIZE=128
@@ -28,10 +28,10 @@ Options:
   --style <mincho|gothic|both> Style(s) to build (default: mincho)
   --out <DIR>                  Output directory (default: site/public/fit-gap)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
-  --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-r2)
-  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v2)
-  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v4.json)
-  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v2.json)
+  --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-v5)
+  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v3)
+  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v5.json)
+  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v3.json)
   --ref-font <PATH>            Gothic reference font override (default: <originals>/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf)
   --ai-catalog <PATH>          Overlay AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay

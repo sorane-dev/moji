@@ -8,7 +8,7 @@ use ttf_parser::Face;
 use zip::ZipArchive;
 
 use crate::error::GlyphIoError;
-use crate::font::{extract_font_glyph_by_codepoint_opts, FontAlignMode};
+use crate::font::{FontAlignMode, extract_font_glyph_by_codepoint_opts};
 use crate::glyphwiki::GlyphWikiDataset;
 use crate::target::ScriptHint;
 
@@ -56,7 +56,8 @@ pub struct GjAuditReport {
 }
 
 pub fn load_gj_codes_csv(path: &Path) -> Result<Vec<GjCodeEntry>, GlyphIoError> {
-    let mut reader = csv::Reader::from_path(path).map_err(|e| GlyphIoError::Format(e.to_string()))?;
+    let mut reader =
+        csv::Reader::from_path(path).map_err(|e| GlyphIoError::Format(e.to_string()))?;
     let mut out = Vec::new();
     for rec_res in reader.records() {
         let rec = rec_res.map_err(|e| GlyphIoError::Format(e.to_string()))?;
@@ -213,7 +214,8 @@ pub fn audit_missing_gj(
 pub fn write_audit_outputs(report: &GjAuditReport, out_dir: &Path) -> Result<(), GlyphIoError> {
     std::fs::create_dir_all(out_dir)?;
     let csv_path = out_dir.join("missing-gj.csv");
-    let mut wtr = csv::Writer::from_path(&csv_path).map_err(|e| GlyphIoError::Format(e.to_string()))?;
+    let mut wtr =
+        csv::Writer::from_path(&csv_path).map_err(|e| GlyphIoError::Format(e.to_string()))?;
     wtr.write_record([
         "figure_name",
         "glyphwiki_name",
@@ -242,7 +244,8 @@ pub fn write_audit_outputs(report: &GjAuditReport, out_dir: &Path) -> Result<(),
         ])
         .map_err(|err| GlyphIoError::Format(err.to_string()))?;
     }
-    wtr.flush().map_err(|e| GlyphIoError::Format(e.to_string()))?;
+    wtr.flush()
+        .map_err(|e| GlyphIoError::Format(e.to_string()))?;
 
     let jsonl_path = out_dir.join("missing-gj.jsonl");
     let mut f = File::create(jsonl_path)?;

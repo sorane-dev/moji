@@ -39,7 +39,8 @@ pub fn inspect_outline(path: &BezPath) -> OutlineStats {
                 sub.line_to(*p);
             }
             PathEl::QuadTo(p1, p2) => {
-                if !p1.x.is_finite() || !p1.y.is_finite() || !p2.x.is_finite() || !p2.y.is_finite() {
+                if !p1.x.is_finite() || !p1.y.is_finite() || !p2.x.is_finite() || !p2.y.is_finite()
+                {
                     stats.non_finite_coords += 1;
                 }
                 sub.quad_to(*p1, *p2);

@@ -144,8 +144,7 @@ impl IndexedRow {
 
     #[inline]
     pub(crate) fn is_ipamj_kanji(&self) -> bool {
-        self.source_id == 0
-            && (self.match_kind == "post_jmj" || self.match_kind == "ivs_post_jmj")
+        self.source_id == 0 && (self.match_kind == "post_jmj" || self.match_kind == "ivs_post_jmj")
     }
 
     #[inline]
@@ -183,7 +182,9 @@ impl IndexedRow {
             "ipamj_total" => self.source_id == 0,
             "ipamj_kanji_clean" => self.is_ipamj_kanji() && self.is_clean(),
             "acgjm_total" => self.source_id == 1,
-            "acgjm_clean" => self.source_id == 1 && self.match_kind == "post_jgj" && self.is_clean(),
+            "acgjm_clean" => {
+                self.source_id == 1 && self.match_kind == "post_jgj" && self.is_clean()
+            }
             "acgjm_ai" => self.is_ai_gj(),
             "acgjm_ai_review" => self.source_id == 1 && self.match_kind == "ai_jgj_review",
             "nonkanji_fullwidth" => {
@@ -661,9 +662,7 @@ pub fn percent_decode(s: &str) -> String {
                 i += 1;
             }
             b'%' if i + 2 < bytes.len() => {
-                if let (Some(hi), Some(lo)) =
-                    (hex_val(bytes[i + 1]), hex_val(bytes[i + 2]))
-                {
+                if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
                     out.push((hi << 4) | lo);
                     i += 3;
                 } else {
@@ -735,7 +734,10 @@ fn render_gen_and_ref_paths(
     (gen_path, ref_path, exp.missing_refs, expanded_count)
 }
 
-pub(crate) fn collect_direct_refs(store: &MemoryGlyphStore, raw_kage: Option<&str>) -> Vec<DirectRefItem> {
+pub(crate) fn collect_direct_refs(
+    store: &MemoryGlyphStore,
+    raw_kage: Option<&str>,
+) -> Vec<DirectRefItem> {
     let Some(kage) = raw_kage else {
         return Vec::new();
     };
@@ -922,7 +924,10 @@ fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) ->
                 "ink_abs_desc" => b.ink_diff.abs().total_cmp(&a.ink_diff.abs()),
                 "ctrs_asc" => a.counter_preservation.total_cmp(&b.counter_preservation),
                 "strokes_desc" => b.stroke_count.cmp(&a.stroke_count),
-                "gid_asc" => a.source_id.cmp(&b.source_id).then_with(|| a.gid.cmp(&b.gid)),
+                "gid_asc" => a
+                    .source_id
+                    .cmp(&b.source_id)
+                    .then_with(|| a.gid.cmp(&b.gid)),
                 _ => a.iou.total_cmp(&b.iou),
             };
             ord.then_with(|| a.source_id.cmp(&b.source_id))
@@ -983,7 +988,8 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         render_gen_and_ref_paths(state, r);
     let raw_kage = state.store.get(&r.kage_name).map(str::to_string);
     let direct_refs = collect_direct_refs(&state.store, raw_kage.as_deref());
-    let nested_refs = collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth());
+    let nested_refs =
+        collect_nested_refs(&state.store, &direct_refs, state.render_opts.max_depth());
 
     let resp = GlyphDetailResponse {
         source: r.source,
@@ -1114,7 +1120,9 @@ fn handle_tile(
 fn viewer_html_api(style: &str) -> String {
     VIEWER_HTML.replacen(
         "</head>",
-        &format!("<script>window.__MOJI_MODE__='api';window.__MOJI_STYLE__='{style}';</script></head>"),
+        &format!(
+            "<script>window.__MOJI_MODE__='api';window.__MOJI_STYLE__='{style}';</script></head>"
+        ),
         1,
     )
 }
@@ -1382,7 +1390,11 @@ fn resolve_static_target(root_canonical: &Path, raw_path: &str) -> StaticResolve
     let mut rel_parts: Vec<String> = Vec::new();
     for seg in raw_path.split('/') {
         let decoded = percent_decode(seg);
-        if decoded.contains('\0') || decoded.contains('/') || decoded.contains('\\') || decoded == ".." {
+        if decoded.contains('\0')
+            || decoded.contains('/')
+            || decoded.contains('\\')
+            || decoded == ".."
+        {
             return StaticResolve::NotFound;
         }
         if decoded.is_empty() || decoded == "." {
@@ -1451,10 +1463,7 @@ fn handle_client_static(mut stream: TcpStream, root_canonical: &Path) {
         StaticResolve::File(file_path) => match fs::read(&file_path) {
             Ok(bytes) => {
                 let ctype = content_type_for_path(&file_path);
-                let cache = if file_path
-                    .components()
-                    .any(|c| c.as_os_str() == "sheets")
-                {
+                let cache = if file_path.components().any(|c| c.as_os_str() == "sheets") {
                     "public, max-age=31536000, immutable"
                 } else {
                     "no-cache"
@@ -1742,10 +1751,7 @@ mod tests {
             "application/wasm"
         );
         assert_eq!(content_type_for_path(Path::new("font.ttf")), "font/ttf");
-        assert_eq!(
-            content_type_for_path(Path::new("font.woff2")),
-            "font/woff2"
-        );
+        assert_eq!(content_type_for_path(Path::new("font.woff2")), "font/woff2");
     }
 
     #[test]
@@ -1843,17 +1849,19 @@ mod tests {
         assert_eq!(source_from_segment("NotoSansCJKjp"), Some(2));
         assert_eq!(source_from_segment("noto"), Some(2));
 
-        let tmp = std::env::temp_dir().join(format!(
-            "moji-serve-gothic-test-{}",
-            std::process::id()
-        ));
+        let tmp =
+            std::env::temp_dir().join(format!("moji-serve-gothic-test-{}", std::process::id()));
         let _ = fs::create_dir_all(&tmp);
         let tsv_path = tmp.join("results.tsv");
         let header = "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tivs\tadv_w\tstrokes\trefs\tmissing\ttrunc\t99s\t99o\tbox\tquad\tbend\tcubic\tsweep\toob\tiou\tsoft\taln\tdx\tdy\tscale\tchamfer\th95\tssim\tink_g\tink_r\tink_d\tcx\tcy\tdw\tdh\tg0\tg1\tg2\tg3\tr0\tr1\tr2\tr3\tcg128\tcr128\tcg24\tcr24\tcpres\tcause";
         let r_kanji = "NotoSansCJKjp\t10\tcid10\tu6f22-j\tjp_j\tU+6F22\tCJK_URO\t0\t1000\t14\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.65000\t0.70000\t0.68000\t0.00\t0.00\t1.00\t1.200\t2.400\t0.80000\t0.25000\t0.24000\t+0.01000\t+0.000\t+0.000\t+0.0000\t+0.0000\t10.00\t10.00\t190.00\t190.00\t10.00\t10.00\t190.00\t190.00\t0\t0\t0\t0\t1.0000\tstyle_parameter";
         let r_kana = "NotoSansCJKjp\t20\tcid20\tu3042\tjp_base\tU+3042\tKana\t0\t1000\t3\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.50000\t0.60000\t0.55000\t0.00\t0.00\t1.00\t1.500\t3.000\t0.75000\t0.20000\t0.21000\t-0.01000\t+0.000\t+0.000\t+0.0000\t+0.0000\t20.00\t20.00\t180.00\t180.00\t20.00\t20.00\t180.00\t180.00\t0\t0\t0\t0\t1.0000\tstroke_rendering";
         let r_half = "NotoSansCJKjp\t30\tcid30\tu0041\tjp_base\tU+0041\tASCII\t0\t500\t3\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0.60000\t0.65000\t0.62000\t0.00\t0.00\t1.00\t1.100\t2.200\t0.81000\t0.15000\t0.15000\t+0.00000\t+0.000\t+0.000\t+0.0000\t+0.0000\t40.00\t20.00\t160.00\t180.00\t40.00\t20.00\t160.00\t180.00\t0\t0\t0\t0\t1.0000\tgood_fit";
-        fs::write(&tsv_path, format!("{header}\n{r_kanji}\n{r_kana}\n{r_half}\n")).unwrap();
+        fs::write(
+            &tsv_path,
+            format!("{header}\n{r_kanji}\n{r_kana}\n{r_half}\n"),
+        )
+        .unwrap();
 
         let rows = load_results_tsv(&tsv_path).unwrap();
         assert_eq!(rows.len(), 3);

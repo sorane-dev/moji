@@ -30,7 +30,10 @@ enum CliStyle {
 }
 
 #[derive(Parser)]
-#[command(name = "moji-kage", about = "Clean-room Rust KAGE Engine & evaluator CLI")]
+#[command(
+    name = "moji-kage",
+    about = "Clean-room Rust KAGE Engine & evaluator CLI"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -94,6 +97,8 @@ enum Command {
         tuning_count: usize,
         #[arg(long, default_value_t = 200)]
         holdout_count: usize,
+        #[arg(long, default_value_t = 128)]
+        eval_size: u32,
     },
     /// Build a TrueType .ttf font from KAGE glyphs (optionally mapping UCS & IVS from reference fonts)
     BuildFont {
@@ -266,9 +271,7 @@ fn load_params(path: Option<&PathBuf>) -> Result<MinchoParams, Box<dyn std::erro
     }
 }
 
-fn load_gothic_params(
-    path: Option<&PathBuf>,
-) -> Result<GothicParams, Box<dyn std::error::Error>> {
+fn load_gothic_params(path: Option<&PathBuf>) -> Result<GothicParams, Box<dyn std::error::Error>> {
     match path {
         Some(p) => {
             let txt = fs::read_to_string(p)?;
@@ -361,7 +364,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let p = load_params(params.as_ref())?;
             let report = evaluate_corpus(&corpus, &p, remove_overlaps);
-            write_eval_outputs(&out_dir, &corpus, &report, &p, remove_overlaps, "moji-kage eval")?;
+            write_eval_outputs(
+                &out_dir,
+                &corpus,
+                &report,
+                &p,
+                remove_overlaps,
+                "moji-kage eval",
+            )?;
 
             println!(
                 "OVERALL N={} | mean_iou={:.4} med_iou={:.4} p10={:.4} chamfer={:.2}px ssim={:.4} ink_diff={:+.4} counter={:.3}",
@@ -395,6 +405,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             scope,
             tuning_count,
             holdout_count,
+            eval_size,
         } => {
             let tune_scope = match scope.as_str() {
                 "full" => TuneScope::Full,
@@ -427,7 +438,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &init,
                 &TuneConfig {
                     rounds,
-                    eval_size: 128,
+                    eval_size,
                     remove_overlaps: false,
                     scope: tune_scope,
                 },
@@ -510,15 +521,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }),
                 CliStyle::Mincho => None,
             };
-            let render_font_glyph = |gname: &str| -> Result<kurbo::BezPath, Box<dyn std::error::Error>> {
-                if let Some(ref opts) = mincho_opts {
-                    Ok(render_glyph(&store, gname, opts)?)
-                } else if let Some(ref opts) = gothic_opts {
-                    Ok(render_gothic_glyph(&store, gname, opts)?)
-                } else {
-                    unreachable!()
-                }
-            };
+            let render_font_glyph =
+                |gname: &str| -> Result<kurbo::BezPath, Box<dyn std::error::Error>> {
+                    if let Some(ref opts) = mincho_opts {
+                        Ok(render_glyph(&store, gname, opts)?)
+                    } else if let Some(ref opts) = gothic_opts {
+                        Ok(render_gothic_glyph(&store, gname, opts)?)
+                    } else {
+                        unreachable!()
+                    }
+                };
 
             let mut entries: Vec<GlyphEntry> = Vec::new();
             let mut ivs_list: Vec<IvsMapping> = Vec::new();
@@ -765,10 +777,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     gj.unmatched
                 );
             }
-            println!("\nAudit cohort summary (results written to {}):", out_dir.join("summary.json").display());
+            println!(
+                "\nAudit cohort summary (results written to {}):",
+                out_dir.join("summary.json").display()
+            );
             println!(
                 "  {:<22} {:>7}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}  {:>7}  {:>9}  {:>7}",
-                "Cohort", "N", "MeanIoU", "p50IoU", "p10IoU", "p90IoU", "AlnIoU", "Champx", "InkDiff", "Ctrs"
+                "Cohort",
+                "N",
+                "MeanIoU",
+                "p50IoU",
+                "p10IoU",
+                "p90IoU",
+                "AlnIoU",
+                "Champx",
+                "InkDiff",
+                "Ctrs"
             );
             let print_cohort = |name: &str, c: &moji_kage_eval::AuditCohortStats| {
                 println!(
@@ -825,8 +849,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "Built Gothic corpus: {} entries (tuning={}, holdout={}, kana={}), {} IVS pairs",
                 corpus.entries.len(),
-                corpus.entries.iter().filter(|e| e.split == "tuning").count(),
-                corpus.entries.iter().filter(|e| e.split == "holdout").count(),
+                corpus
+                    .entries
+                    .iter()
+                    .filter(|e| e.split == "tuning")
+                    .count(),
+                corpus
+                    .entries
+                    .iter()
+                    .filter(|e| e.split == "holdout")
+                    .count(),
                 corpus.entries.iter().filter(|e| e.is_kana).count(),
                 corpus.ivs_pairs.len()
             );
@@ -1054,10 +1086,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Some(dir) = static_dir {
                 serve::run_serve_static(dir, host, port)?;
             } else {
-                let audit_dir = audit_dir
-                    .ok_or("--audit-dir and --dump are required unless --static-dir is specified")?;
-                let dump = dump
-                    .ok_or("--audit-dir and --dump are required unless --static-dir is specified")?;
+                let audit_dir = audit_dir.ok_or(
+                    "--audit-dir and --dump are required unless --static-dir is specified",
+                )?;
+                let dump = dump.ok_or(
+                    "--audit-dir and --dump are required unless --static-dir is specified",
+                )?;
                 let render_opts = match style {
                     CliStyle::Mincho => {
                         if ipamj.is_none() {

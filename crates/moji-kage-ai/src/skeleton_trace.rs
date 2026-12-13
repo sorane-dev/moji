@@ -1,13 +1,13 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use kurbo::{CubicBez, ParamCurve, Point as KPoint, QuadBez};
-use moji_glyph_io::{connected_components, GlyphFeatures, ScriptHint, TargetGlyph};
+use moji_glyph_io::{GlyphFeatures, ScriptHint, TargetGlyph, connected_components};
 use moji_kage_engine::{FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph};
 use moji_kage_format::GlyphStore as ComponentStore;
 use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
-use crate::eval::{evaluate_kage, QualityReport};
-use crate::optimizer::{optimize_kage, OptimizeConfig};
+use crate::eval::{QualityReport, evaluate_kage};
+use crate::optimizer::{OptimizeConfig, optimize_kage};
 
 pub fn effective_script_hint(target: &TargetGlyph) -> ScriptHint {
     if target.script_hint == ScriptHint::Kana
@@ -48,7 +48,13 @@ pub fn extract_strokes_from_features(
     script_hint: ScriptHint,
     min_chain_px: usize,
 ) -> Vec<KageStroke> {
-    extract_strokes_from_grid(&feat.skeleton, &feat.sdf, feat.size as usize, script_hint, min_chain_px)
+    extract_strokes_from_grid(
+        &feat.skeleton,
+        &feat.sdf,
+        feat.size as usize,
+        script_hint,
+        min_chain_px,
+    )
 }
 
 fn is_truly_isolated_chain(skel: &[bool], size: usize, chain: &[(usize, usize)]) -> bool {
@@ -92,7 +98,12 @@ fn extract_strokes_from_grid(
                 if p0.dist(p1) >= 4.0 {
                     let mid = p0.lerp(p1, 0.5);
                     let p_ctrl = Point::new(mid.x + 2.0, mid.y + 1.0);
-                    strokes.push(KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, p_ctrl, p1]));
+                    strokes.push(KageStroke::new(
+                        StrokeKind::Curve,
+                        7,
+                        8,
+                        vec![p0, p_ctrl, p1],
+                    ));
                 }
             }
             continue;
@@ -504,7 +515,9 @@ fn trace_continuous_chains(
                 let candidates: Vec<(usize, usize)> = cur_nbs
                     .iter()
                     .copied()
-                    .filter(|&nxt| nxt != prev && !*visited_edge.get(&edge_key(cur, nxt)).unwrap_or(&false))
+                    .filter(|&nxt| {
+                        nxt != prev && !*visited_edge.get(&edge_key(cur, nxt)).unwrap_or(&false)
+                    })
                     .collect();
                 if candidates.is_empty() {
                     break;
@@ -636,8 +649,12 @@ fn chain_join_params(
         }
         for step in 1..=3 {
             let t = step as f32 / 4.0;
-            let sx = (p_a.0 as f32 + dx * t).round().clamp(0.0, (size - 1) as f32) as usize;
-            let sy = (p_a.1 as f32 + dy * t).round().clamp(0.0, (size - 1) as f32) as usize;
+            let sx = (p_a.0 as f32 + dx * t)
+                .round()
+                .clamp(0.0, (size - 1) as f32) as usize;
+            let sy = (p_a.1 as f32 + dy * t)
+                .round()
+                .clamp(0.0, (size - 1) as f32) as usize;
             if sdf[sy * size + sx] > 0.05 {
                 return None;
             }
@@ -668,7 +685,9 @@ fn merge_collinear_fragments(
                 }
                 let mut best: Option<(bool, bool, f32)> = None;
                 for (rev_a, rev_b) in [(false, false), (false, true), (true, false), (true, true)] {
-                    if let Some(cost) = chain_join_params(&chains[i], rev_a, &chains[j], rev_b, sdf, size) {
+                    if let Some(cost) =
+                        chain_join_params(&chains[i], rev_a, &chains[j], rev_b, sdf, size)
+                    {
                         if best.map_or(true, |b| cost < b.2) {
                             best = Some((rev_a, rev_b, cost));
                         }
@@ -770,7 +789,11 @@ fn infer_head_tail(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> (u
     let head = if n >= 4 && widths[0] < widths[n / 3] * 0.58 {
         7
     } else if script_hint == ScriptHint::Kana || script_hint == ScriptHint::Kuzushiji {
-        if widths[0] < widths[n / 2] * 0.72 { 7 } else { 0 }
+        if widths[0] < widths[n / 2] * 0.72 {
+            7
+        } else {
+            0
+        }
     } else {
         0
     };
@@ -781,7 +804,11 @@ fn infer_head_tail(pts: &[Point], widths: &[f32], script_hint: ScriptHint) -> (u
     } else if dx > 12.0 && dy > 12.0 && n >= 5 && widths[n * 3 / 4] > widths[n - 1] * 1.3 {
         4
     } else if script_hint == ScriptHint::Kana || script_hint == ScriptHint::Kuzushiji {
-        if widths[n - 1] < widths[n / 2] * 0.65 { 7 } else { 8 }
+        if widths[n - 1] < widths[n / 2] * 0.65 {
+            7
+        } else {
+            8
+        }
     } else {
         0
     };
@@ -878,7 +905,10 @@ fn fit_quad_control(pts: &[Point]) -> Point {
     if den < 1e-4 {
         p0.lerp(p2, 0.5)
     } else {
-        Point::new((num_x / den).clamp(0.0, 200.0), (num_y / den).clamp(0.0, 200.0))
+        Point::new(
+            (num_x / den).clamp(0.0, 200.0),
+            (num_y / den).clamp(0.0, 200.0),
+        )
     }
 }
 
@@ -1062,7 +1092,11 @@ pub fn derive_skeleton_candidates(
         let raw_rep = evaluate_kage(target, &traced, store, style);
 
         if let Some((fg, fq)) = fill_residual_holes(target, &opt_glyph, &opt_rep, store, style) {
-            out.push(("medial_axis+optimize+fill".to_string(), fg.to_kage_string(), fq));
+            out.push((
+                "medial_axis+optimize+fill".to_string(),
+                fg.to_kage_string(),
+                fq,
+            ));
         }
         let opt_composite = opt_rep.composite_score;
         out.push((
@@ -1079,8 +1113,7 @@ pub fn derive_skeleton_candidates(
         }
     }
 
-    if target.script_hint == ScriptHint::Kanji
-        && effective_script_hint(target) == ScriptHint::Kana
+    if target.script_hint == ScriptHint::Kanji && effective_script_hint(target) == ScriptHint::Kana
     {
         let kana_traced = trace_target_with_hint(target, ScriptHint::Kana);
         if !kana_traced.entries.is_empty() {
