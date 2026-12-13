@@ -1,6 +1,7 @@
 //! Rerun just the selected Mincho trial, keeping the original stroke types,
 //! terminal codes, widths, and density context. All coordinates in a Hit are
 //! pixel indices in the 256px comparison, not KAGE units.
+mod spacing;
 use super::*;
 use std::io::{BufWriter, Write};
 
@@ -14,6 +15,9 @@ pub(crate) struct Args {
     acgjm: PathBuf,
     #[arg(long)]
     out_dir: PathBuf,
+    /// Search for incorrectly touching strokes after reconnecting each junction.
+    #[arg(long)]
+    spacing: bool,
 }
 #[derive(Deserialize)]
 struct Case {
@@ -119,7 +123,11 @@ fn image(trials: &[Trial], ctx: &[AnalyzedStroke<'_>], params: &MinchoParams) ->
     path
 }
 
-fn repair(case: &Case, font: &RefFont) -> Result<(Vec<u8>, Vec<u8>, Value), String> {
+fn repair(
+    case: &Case,
+    font: &RefFont,
+    spacing_dir: Option<&Path>,
+) -> Result<(Vec<u8>, Vec<u8>, Value), String> {
     let r = &case.input;
     let (cp, vs) = milestone::parse_sequence(&r.cp)?;
     let (gid, path) = milestone::outline(font, cp, vs)?.ok_or("no reference")?;
@@ -195,6 +203,9 @@ fn repair(case: &Case, font: &RefFont) -> Result<(Vec<u8>, Vec<u8>, Value), Stri
             edits.push(json!({"hit":h,"stroke":i,"extension_px":px}));
         }
     }
+    if let Some(dir) = spacing_dir {
+        spacing::search(dir, case, &trials, &ctx, &p, &target, &before, &ink)?;
+    }
     // The sidecar is consumed independently of the optimizer. Verify the
     // serialized outline itself before passing the mask to selection.
     let svg = image(&trials, &ctx, &p).to_svg();
@@ -216,6 +227,14 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
         serde_json::from_slice(&fs::read(&args.input).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     fs::create_dir_all(&args.out_dir).map_err(|e| e.to_string())?;
+    let spacing_dir = args.spacing.then(|| args.out_dir.join("spacing"));
+    if let Some(directory) = &spacing_dir {
+        fs::create_dir_all(directory).map_err(|e| e.to_string())?;
+        let mut ids = std::collections::HashSet::new();
+        if cases.iter().any(|c| !ids.insert(c.index)) {
+            return Err("duplicate case index".into());
+        }
+    }
     for (n, chunk) in cases.chunks(128).enumerate() {
         let results = chunk
             .par_iter()
@@ -225,7 +244,8 @@ pub(crate) fn run(args: Args) -> Result<(), String> {
                     ("1", "gj") => &gj,
                     _ => return Err("unsupported route".into()),
                 };
-                repair(c, font).map_err(|e| format!("{}: {e}", c.input.kage))
+                repair(c, font, spacing_dir.as_deref())
+                    .map_err(|e| format!("{}: {e}", c.input.kage))
             })
             .collect::<Result<Vec<_>, String>>()?;
         let file = fs::File::create(args.out_dir.join(format!("{n:03}.bin")))

@@ -16,7 +16,8 @@ def plates(job):
     masks = np.memmap(out / "render" / f"{n:03}.bin", dtype="u1", mode="r").reshape(
         -1, 2, 256, 256
     )
-    strip = np.full((8, 256, 5, 256), 255, np.uint8)
+    spacing = any("spacing" in case for case in batch)
+    strip = np.full((8, 256, 6 if spacing else 5, 256), 255, np.uint8)
     for i, case in enumerate(batch):
         if i % 8 == 0:
             strip.fill(255)
@@ -25,7 +26,14 @@ def plates(job):
         old, new = masks[i]
         if not np.array_equal(old, r[6]):
             raise ValueError(case["kage"])
-        strip[i % 8] = 255 - np.stack([r[0], r[4], old, new, r[1]], axis=1)
+        views = [r[0], r[4], old, new, r[1]]
+        if spacing:
+            views.append(
+                np.fromfile(out / "joined" / f"{pos}.bin", np.uint8).reshape(256, 256)
+                if "spacing" in case
+                else new
+            )
+        strip[i % 8] = 255 - np.stack(views, axis=1)
         if i % 8 == 7 or i + 1 == len(batch):
             path = out / "site/tiles" / f"{n * 16 + i // 8}.png"
             if not cv2.imwrite(

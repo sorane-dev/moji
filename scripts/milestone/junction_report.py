@@ -110,6 +110,8 @@ def run(root, out):
                 "route": r["route"],
                 "reason": reason,
                 "hits": c["hits"],
+                "spacing": c.get("spacing"),
+                "spacing_status": c.get("spacing_status"),
                 "old": [
                     float(r["selected_" + k]) if r["selected_" + k] else None
                     for k in METRICS
@@ -144,6 +146,18 @@ def run(root, out):
         "detected": compare(eligible),
         "corrected": compare(passed),
     }
+    screened = [c for c in cases if "spacing_status" in c]
+    if screened:
+        added = [c for c in screened if "spacing" in c]
+        if any((c["kage"] in accepted) != ("spacing" in c) for c in screened):
+            raise ValueError("spacing decisions changed; rerun selection")
+        summary["spacing"] = {
+            "tested": len(screened),
+            "decisions": Counter(c["spacing_status"] for c in screened),
+            "modes": Counter(c["spacing"]["mode"] for c in added),
+            "routes": Counter(c["route"] for c in added),
+            "added": compare([rows[c["index"]] for c in added]),
+        }
     (site / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
     )
@@ -156,9 +170,27 @@ def run(root, out):
         w.writerows(rows)
     with (site / "review.csv").open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["ref", "cp", "decision", *proposals[0].keys()])
+        w.writerow(
+            [
+                "ref",
+                "cp",
+                "decision",
+                "spacing_status",
+                "spacing_mode",
+                *proposals[0].keys(),
+            ]
+        )
         for r, s in zip(records, proposals):
-            w.writerow([r["ref"], r["cp"], r["reason"], *s.values()])
+            w.writerow(
+                [
+                    r["ref"],
+                    r["cp"],
+                    r["reason"],
+                    r["spacing_status"],
+                    (r["spacing"] or {}).get("mode"),
+                    *s.values(),
+                ]
+            )
     with (out / "accepted.jsonl").open("w") as f:
         for i, record in enumerate(records):
             if i % 128 == 0:

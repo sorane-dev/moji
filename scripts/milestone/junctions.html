@@ -226,9 +226,12 @@
         ><button id="next">次 →</button>
       </div>
       <div class="row">
-        <label><input type="checkbox" id="noto" />標準を Noto に切替</label>
-        <label><input type="checkbox" id="focus" checked />接続位置を囲む</label
-        ><label><input type="checkbox" id="crop" />接続部を拡大</label>
+        <label><input type="checkbox" id="noto" />Noto と比較</label>
+        <label><input type="checkbox" id="focus" checked />補正位置を囲む</label
+        ><label><input type="checkbox" id="crop" />補正部を拡大</label>
+        <label id="pick" hidden
+          ><input type="checkbox" id="gap" checked />間隔を中心に拡大</label
+        >
       </div>
     </nav>
     <p id="empty" hidden>該当する字形がありません。</p>
@@ -251,6 +254,9 @@
       <summary>検査の範囲と読み方</summary>
       <p>
         原字と標準の両方で接続するT字の近くに、前回の選択版で1〜7pxの隙間がある字が対象です。原字はIPAmj明朝または行政事務標準文字の追加明朝です。端点を延長して接続を確認し、ほかの画の接続・白地・接続部から離れた輪郭・原字との一致度を検査しました。複数の問題がある場合は最初の保留理由を表示します。採用候補は機械判定で、人の承認は未変更です。Notoは採否を決めた後の比較用です。
+      </p>
+      <p id="spacingNote" hidden>
+        間隔も補正した字では、赤がつないだ箇所、青が離した箇所です。原字の白地と、分離した画がそれぞれ原字の別の領域に対応することを検査しました。「画の調整」は画の端点や位置を、「輪郭補正」はフォント用の輪郭を調整しています。数値は前回の選択版から今回の案への変化を示します。
       </p>
     </details>
   </main>
@@ -280,6 +286,35 @@
         $("kind").add(
           new Option(labels[key] + "　" + num(s.decisions[key]), key),
         );
+    const modes = {
+      stroke: "画の調整",
+      outline: "片側の輪郭補正",
+      paired: "両側の輪郭補正",
+    };
+    const holds = {
+      partition: "原字との領域の対応が不確か",
+      no_contact: "接触箇所を特定できず",
+      no_fit: "条件に合う間隔なし",
+      unsupported: "原字の白地と不一致",
+      island: "黒の領域数の差が残る",
+      split: "接続に隙間",
+      white: "白地が変化",
+      remote: "補正範囲外が変化",
+      merge: "想定外の結合",
+      score: "一致度の低下",
+    };
+    if (s.spacing) {
+      $("spacingNote").hidden = false;
+      $("totals").textContent +=
+        "　採用候補のうち間隔も補正 " + num(s.spacing.decisions.pass) + " 件";
+      for (const [id, text] of Object.entries({
+        spacing: "接続と間隔を補正",
+        pending: "間隔を再検査して保留",
+        ...modes,
+      })) {
+        $("filter").add(new Option(text, id));
+      }
+    }
     const names = ["原字", "標準 KAGE", "前回の選択版", "接続補正案"];
     const canvases = names.map((name, i) => {
       const f = document.createElement("figure"),
@@ -308,17 +343,19 @@
     let list = [],
       pos = 0,
       serial = 0;
-    function paint(canvas, image, col, index, hits) {
+    function paint(canvas, image, col, index, hits, spacing) {
       const ctx = canvas.getContext("2d"),
         points = hits.map((h) =>
           h.horizontal
             ? [(h.stem + h.bar) / 2, h.cross]
             : [h.cross, (h.stem + h.bar) / 2],
         );
+      const origin =
+        spacing && $("gap").checked ? [spacing.x, spacing.y] : points[0];
       const crop = $("crop").checked,
         side = crop ? 96 : 256,
         scale = 512 / side;
-      const [x, y] = points[0].map((v) =>
+      const [x, y] = origin.map((v) =>
         Math.min(256 - side, Math.max(0, Math.round(v - side / 2))),
       );
       ctx.drawImage(
@@ -340,6 +377,18 @@
           ctx.arc(
             (u + 0.5 - x) * scale,
             (v + 0.5 - y) * scale,
+            17 * scale,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+        }
+        if (spacing) {
+          ctx.strokeStyle = "#0076a8";
+          ctx.beginPath();
+          ctx.arc(
+            (spacing.x - x) * scale,
+            (spacing.y - y) * scale,
             17 * scale,
             0,
             Math.PI * 2,
@@ -368,6 +417,13 @@
       $("badge").textContent =
         (r.reason === "pass" ? "" : "保留 ・ ") + labels[r.reason];
       $("badge").className = r.reason;
+      $("pick").style.display = r.spacing ? "inline-flex" : "none";
+      if (r.spacing) {
+        $("badge").textContent += " ・ " + modes[r.spacing.mode];
+        $("code").textContent += "　赤は接続、青は間隔";
+      } else if (r.spacing_status) {
+        $("badge").textContent = "間隔を保留 ・ " + holds[r.spacing_status];
+      }
       $("stats").replaceChildren();
       for (const [i, label] of [
         [0, "原字"],
@@ -395,12 +451,18 @@
       if (epoch !== serial) return;
       const noto = $("noto").checked && r.old[1] != null;
       $("noto").disabled = r.old[1] == null;
-      canvases[1].previousElementSibling.textContent = noto
-        ? "Noto Serif"
-        : names[1];
-      canvases.forEach((c, i) =>
-        paint(c, im, i === 1 && noto ? 4 : i, idx, r.hits),
-      );
+      const columns = r.spacing ? [0, 2, 5, 3] : [0, 1, 2, 3];
+      const captions = r.spacing
+        ? ["原字", "前回の選択版", "接続のみ", "接続と間隔を補正"]
+        : names.slice();
+      if (noto) {
+        columns[1] = 4;
+        captions[1] = "Noto Serif";
+      }
+      canvases.forEach((c, i) => {
+        c.previousElementSibling.textContent = captions[i];
+        paint(c, im, columns[i], idx, r.hits, r.spacing);
+      });
     }
     function refresh() {
       const q = $("q").value.trim().toLowerCase(),
@@ -416,12 +478,18 @@
             (!g || r.route === g) &&
             (!k || (k === "hold" ? r.reason !== "pass" : k === r.reason)) &&
             (!v ||
-              (v === "clean"
-                ? r.old[5] === 0
-                : r.reason === "pass" &&
-                  (v === "noto"
-                    ? r.proposed[1] < r.old[1]
-                    : r.proposed[2] < r.old[2])))
+              (v === "spacing"
+                ? !!r.spacing
+                : v === "pending"
+                  ? !!r.spacing_status && !r.spacing
+                  : Object.hasOwn(modes, v)
+                    ? r.spacing?.mode === v
+                    : v === "clean"
+                      ? r.old[5] === 0
+                      : r.reason === "pass" &&
+                        (v === "noto"
+                          ? r.proposed[1] < r.old[1]
+                          : r.proposed[2] < r.old[2])))
           );
         });
       pos = 0;
@@ -432,7 +500,11 @@
       for (const id of ["q", "kind", "group", "filter"]) $(id).value = "";
       refresh();
     };
-    $("noto").onchange = $("focus").onchange = $("crop").onchange = show;
+    $("gap").onchange =
+      $("noto").onchange =
+      $("focus").onchange =
+      $("crop").onchange =
+        show;
     $("next").onclick = () => {
       pos++;
       show();
@@ -447,7 +519,14 @@
       if (e.key === "ArrowRight") $("next").click();
       if (e.key === "ArrowLeft") $("prev").click();
     });
-    $("q").value = new URLSearchParams(location.search).get("q") || "";
+    const params = new URLSearchParams(location.search);
+    $("q").value = params.get("q") || "";
+    if (
+      Array.from($("filter").options).some(
+        (o) => o.value === params.get("filter"),
+      )
+    )
+      $("filter").value = params.get("filter");
     refresh();
   </script>
 </html>

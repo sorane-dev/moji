@@ -55,7 +55,79 @@ def check_merges(old, new, hits):
     )
 
 
-def score_one(case, meta, primary, standard, noto, old, new):
+def components(ink, size):
+    if size != 256:
+        ink = cv2.resize(ink, (size, size), interpolation=cv2.INTER_AREA)
+    return cv2.connectedComponentsWithStats(
+        (ink >= 128).astype(np.uint8), connectivity=8
+    )
+
+
+def supported_split(reference, joined, proposed, size, position):
+    # Each new component has exactly one parent. Both children of a split
+    # must have independent, substantial support in the reference.
+    n, a, _, _ = joined
+    m, b, areas, _ = components(proposed, size)
+    if m < n or m > n + 1 or (size == 128 and m == n):
+        return False
+    overlap = (a != 0) & (b != 0)
+    pairs = np.flatnonzero(np.bincount(a[overlap] * m + b[overlap]))
+    parents, children = pairs // m, pairs % m
+    if len(pairs) != m - 1 or len(set(children)) != m - 1 or len(set(parents)) != n - 1:
+        return False
+    if m == n:
+        return True
+    r = reference[1]
+    # Reject a break inferred from a different part of a long stroke.
+    x, y = (int(v * size / 256) for v in position)
+    radius = size // 16
+    patch = np.s_[
+        max(0, y - radius) : y + radius + 1, max(0, x - radius) : x + radius + 1
+    ]
+    witnesses = set()
+    for child in children[parents == np.bincount(parents).argmax()]:
+        shared = np.bincount(r[b == child], minlength=reference[0])
+        shared[0] = 0
+        label = shared.argmax()
+        if (
+            label in witnesses
+            or shared[label] < 4
+            or shared[label] * 4 < shared.sum() * 3
+            or shared[label] * 3 < areas[child, 4]
+        ):
+            return False
+        local = r[patch][b[patch] == child]
+        own = np.count_nonzero(local == label)
+        if own < 3 or own * 4 < np.count_nonzero(local) * 3:
+            return False
+        witnesses.add(label)
+    return len(witnesses) == 2
+
+
+def spacing_controls(ref, joined):
+    return {n: (components(ref, n), components(joined, n)) for n in [128, 256]}
+
+
+def separation_problem(ref, joined, candidate, proposal, controls):
+    x, y = int(proposal["x"]), int(proposal["y"])
+    patch = np.s_[max(0, y - 8) : y + 9, max(0, x - 8) : x + 9]
+    freed = (joined[patch] >= 128) & (candidate[patch] < 128)
+    if not freed.any() or np.count_nonzero(ref[patch][freed] < 128) * 2 < freed.sum():
+        return "unsupported"
+    if not all(supported_split(*controls[n], candidate, n, (x, y)) for n in controls):
+        return "partition"
+
+    def iou(mask):
+        return np.count_nonzero((mask >= 128) & (ref >= 128)) / max(
+            1, np.count_nonzero((mask >= 128) | (ref >= 128))
+        )
+
+    if iou(candidate) < iou(joined):
+        return "score"
+    return None
+
+
+def score_one(case, meta, primary, standard, noto, old, new, *, joined=None):
     hits = case["hits"]
     edits = [hits[e["hit"]] for e in meta["edits"]]
     ink = primary >= 128
@@ -68,6 +140,10 @@ def score_one(case, meta, primary, standard, noto, old, new):
             max(0, min(y, v) - 15) : max(y, v) + 16,
             max(0, min(x, u) - 15) : max(x, u) + 16,
         ] = True
+    if joined is not None:
+        move = meta["spacing"]
+        x, y = round(move["x"]), round(move["y"])
+        within[max(0, y - 15) : y + 16, max(0, x - 15) : x + 16] = True
     # Ignore small changes of antialias coverage, but never a moved outline
     # elsewhere. The binary check alone misses greyscale movement.
     far = cv2.absdiff(old, new)
@@ -95,7 +171,7 @@ def score_one(case, meta, primary, standard, noto, old, new):
         "outside_peak": int(far.max()),
         "counters_delta": counters(new) - counters(old),
         "outside": int((delta & ~within).sum()),
-        "merges": int(check_merges(old, new, edits)),
+        "merges": int(check_merges(old, new if joined is None else joined, edits)),
         "unjoined": sum(not connected(new, h) for h in hits),
         "remaining": len(detect(primary, standard, new)),
         "proposal_ipa": score(ink),
@@ -132,7 +208,16 @@ def measure(args):
             or not np.array_equal(old, before)
         ):
             raise ValueError(f"baseline mismatch {i}")
-        scores.append(score_one(case, m, ref, std, noto, old, after))
+        joined = None
+        if "spacing" in m:
+            joined = np.fromfile(out / "joined" / f"{i}.bin", dtype="u1").reshape(
+                256, 256
+            )
+            if m["spacing"] != case["spacing"] or separation_problem(
+                ref, joined, after, m["spacing"], spacing_controls(ref, joined)
+            ):
+                raise ValueError(f"spacing mismatch {i}")
+        scores.append(score_one(case, m, ref, std, noto, old, after, joined=joined))
     return scores
 
 
