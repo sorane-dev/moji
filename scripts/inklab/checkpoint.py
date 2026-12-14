@@ -136,6 +136,28 @@ def collect(root):
         result["weights"][name] = select(c, ["selected", "steps", "seed", "parameters"]) | dict(
             sha256=hash_of(p)
         )
+    comparison = take("loop-comparison-test")
+    motions = {}
+    for style in ("gothic", "mincho"):
+        data = take("loop-axes/" + style)
+        motions[style] = {
+            label: select(d, ["group", "count", "name", "points", "sha", "check"])
+            | dict(characters=len(d["forms"]))
+            for label, d in data.items()
+        }
+    result["component_outlines"] = dict(
+        covered=comparison,
+        diagnostic={k: d["summary"] for k, d in take("loop-data/study").items()},
+        fitted={
+            s: select(take(f"loop-model/{s}/config"), ["parameters", "guide", "support"])
+            for s in motions
+        },
+        pipeline={s: take(f"loop-test/{s}/report")["table"] for s in motions},
+        at_size={
+            s: select(take(f"lens-test/{s}/summary"), ["table", "n", "sizes"]) for s in motions
+        },
+        axes=motions,
+    )
     result["inputs_sha256"] = refs
     return result
 

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>偏と冠を動かす　作字実験室</title>
+<style>
+/*CSS*/
+body{max-width:1380px}
+#stage{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(380px,1fr);gap:16px;align-items:start}
+#stage>.panel{padding:clamp(12px,1.4vw,20px)}
+#stage figure{align-self:stretch}
+#play{background:white;width:min(100%,470px);margin:0 auto}
+#panelTitle{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin:0 0 10px}
+#panelTitle>div{display:flex;gap:11px;align-items:center;flex-wrap:wrap}
+#layer{min-height:20px}
+#chars{margin:14px 0 18px;max-height:92px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
+#chars button{color:var(--ink);background:var(--white);padding:3px}
+#chars button[aria-pressed=true]{color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal);background:var(--mint)}
+#headerLine{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:16px 0 0}
+#headerLine h1{margin:0;font-size:clamp(23px,3vw,35px)}
+.short{margin:6px 0;color:var(--sub)}
+.axis{border-top:var(--rule);padding:8px 0}
+.axis>div{display:flex;align-items:center;gap:12px}
+.axis label{flex-grow:1;justify-content:space-between;font-weight:600}
+.axis input{width:100%;margin:6px 0 3px}
+.axis output{font:500 15px ui-monospace,monospace;color:var(--teal);width:4ch;text-align:right}
+.axis .mono{color:var(--sub);font-size:12px;font-weight:400;letter-spacing:.08em}
+.axis .unit{display:flex;justify-content:space-between;gap:3px;font-size:12px;color:var(--sub)}
+.actions{padding-top:13px;display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:var(--rule);padding-top:14px;margin-top:10px}
+#stat b{font-size:21px;display:block;font-weight:500;line-height:1.3}
+#shelf{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:12px 0 15px}
+#shelf button{padding:4px;background:white}
+#shelf svg{width:100%;padding:2px}
+#badge{display:inline-block;padding:0 7px;color:var(--teal);border-radius:4px;background:var(--mint);font-size:13px}
+#titleTxt{font-size:23px;letter-spacing:.08em}
+#notice{margin-top:13px;overflow-wrap:anywhere;font-size:13px;color:var(--wine);min-height:20px}
+#terms{white-space:pre-wrap;max-height:300px;overflow:auto;word-break:break-word}
+#handbook{margin-top:16px}
+#handbook p{font-size:14px;margin:9px 0}
+#compare{border-top:var(--rule);margin:18px 0 3px;padding-top:16px}
+figcaption{margin:8px 0 0;color:var(--sub);font-size:13px}
+#selection{font-size:13px;color:var(--sub)}
+.heading button{padding:6px 11px}
+.plates{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 0}
+.plates div{font-size:13px;color:var(--sub);background:white;padding:3px;text-align:center}
+.plates svg{width:100%;max-width:162px;margin:auto}
+#help{display:block;padding:8px;background:var(--mint);margin:8px 0}
+#intro{padding:5px 0 2px}
+.subtle{font-size:13px;color:var(--sub)}
+@media(max-width:805px){#stage{grid-template-columns:1fr}#play{max-width:345px}#shelf{grid-template-columns:repeat(4,1fr)}.plates{gap:4px}.plates div{font-size:11px}#stat b{font-size:17px}}
+@media print{#axes input,#chars,button,.actions,.heading label{display:none}#stage{grid-template-columns:1fr 1fr}#notice{color:var(--ink)}}
+</style>
+</head>
+<body>
+<header><b>作字実験室　／　活字</b><span class="mono" id="edition"></span></header>
+<main>
+<div id="headerLine">
+<h1>偏と冠を動かす</h1>
+<div class="group heading">
+<label>部品<select id="family"></select></label>
+<button id="mincho" aria-pressed="true">明朝</button>
+<button id="gothic" aria-pressed="false">ゴシック</button>
+</div>
+</div>
+<p class="short" id="intro">別の字に繰り返し現れる部品から、どこを一緒に、どこを独立に動かせるか学んだ。字を選び、平らな端や曲線の動きを比べられる。</p>
+<div id="chars" aria-label="収録字"></div>
+<div id="stage">
+<figure class="panel">
+<div id="panelTitle">
+<div><b id="titleTxt"></b><span id="badge"></span></div>
+<div class="group"><label><input id="color" type="checkbox" checked>部品の色</label><label><input id="nodes" type="checkbox">節点</label><label><input id="shadow" type="checkbox" checked>初期位置</label></div>
+</div>
+<svg viewBox="-35 -35 1070 1070" role="img" id="play" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="squares" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M0 100V0H100" fill="none" stroke="#e2e8e3" stroke-width="2"/></pattern></defs>
+<rect width="1000" height="1000" fill="url(#squares)" stroke="#9eafab" stroke-width="2"/>
+<path d="M0 500h1000 M500 0v1000" fill="none" stroke="#97b2aa" stroke-width="1.8"/>
+<g id="layer"></g></svg>
+<figcaption id="caption"></figcaption>
+<div id="stat"></div>
+</figure>
+<section class="panel">
+<div class="bar between"><h2>動かし方</h2><button id="reset">すべて 0 に戻す</button></div>
+<p id="source" class="subtle"></p>
+<div id="axes"></div>
+<div class="actions"><button class="primary" id="svg">この形を SVG に保存</button><button id="otf">可変フォントを保存</button></div>
+<div id="notice" aria-live="polite"></div>
+</section>
+</div>
+<div class="bar between" id="compare"><h2 id="groupTitle">同じ操作をほかの字に</h2><button id="next">次の8字</button></div>
+<div id="shelf"></div>
+<p class="subtle">下の4枚では相手の部品を固定して、色の付いた部分だけを差し替えている。最初の3枚に現在のスライダーの値は反映しない。</p>
+<div class="plates" id="plates"></div>
+<details id="handbook" class="panel">
+<summary>この実験の読み方と収録範囲</summary>
+<p>出発点は明朝・ゴシックの別の漢字に含まれる輪郭。字の構成式が同じ位置に同じ部品を含むとき、直線と曲線の並びが共通する用例を集めた。表示中の字そのものは輪郭の学習から除いてある。</p>
+<p>初期位置の 0 は字ごとに予測した位置。幅・縦の配分・墨量は、学習した動きをその部品の平均形のまわりで測って順に整理したもの。幅が変わっただけで面積が変わる分は墨量の軸に入れない。高さがほぼ固定される部品では、2軸目に黒の重心を上下させる方向を使う。最後の軸は残った変化のうち最大のもの。どの値も長さや百分率を直接指定する値ではない。−100 と 100 は学習した方向に約0.72標準偏差動かす設定。端まで動かすと線が重なったり細部が壊れたりする場合がある。</p>
+<p>幅と高さは選択した部品だけの外接枠を千分の一字で表示。黒はその部品が全角の正方形に占める面積をブラウザで計測した概算。朱の細線は部品の初期位置。節点は朱の丸が曲線の制御点、緑の丸が線の通る点。</p>
+<p>可変フォントは同じ部品を共有する収録字に対し同時に働く。保存した ZIP を展開し、CFF2 に対応するソフトで同じ4軸を設定する。スライダーの現在値を固定して保存したい場合は SVG を使う。SVG では部品ごとに別のパスを編集できる。</p>
+<p>これは実験用の候補。部品が交差する字、同じ位置の例が少ない字では、脱画や余分な線が残る。かな・欧文・記号・全文字は収録していない。</p>
+</details>
+<footer>Ink Lab　／　Noto Sans CJK JP・Noto Serif CJK JP の訓練用輪郭と BabelStone IDS による。外部通信なし。
+<details><summary>フォントの出典と利用条件</summary><div id="terms"><!--NOTICE--></div></details>
+</footer>
+</main>
+<script>const PARAMS=/*DATA*/;
+/*APP*/
+</script>
+</body>
+</html>

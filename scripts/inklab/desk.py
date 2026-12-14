@@ -21,6 +21,11 @@ TRIALS = [
     (
         "漢字と書体",
         [
+            (
+                "motions",
+                "偏と冠を動かす",
+                "学習した輪郭を調整。376字の明朝・ゴシック。SVG と可変フォントを保存",
+            ),
             ("tree", "構成式を読む", "明朝・ゴシックの633字。部品の位置、入れ子、重ね合わせで絞る"),
             ("cast", "新しい書体の手本", "学習に使わなかった書体に残る部品の形を借りる"),
             ("roles", "偏・旁・冠・脚", "「員」「唄」など、同じ部品が位置によって変わる様子を見る"),
@@ -95,7 +100,7 @@ def notices(root):
 def build(root=ROOT, include_proofs=True):
     root.mkdir(exist_ok=True, parents=True)
     base = HERE.parents[1] / "presets" / "ink-lab"
-    for src, name in (("index", "specimen"), ("spelling", "spelling")):
+    for src, name in (("index", "specimen"), ("spelling", "spelling"), ("motions", "motions")):
         path = base / (src + ".html")
         dest = root / (name + ".html")
         if include_proofs and path.is_file() and path.resolve() != dest.resolve():

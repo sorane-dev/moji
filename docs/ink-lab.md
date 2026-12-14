@@ -8,6 +8,8 @@
 
 [試し刷りの HTML](../presets/ink-lab/index.html) をダウンロードし、ブラウザで開く。フォント、選択肢、照合結果とクレジットをこの1ファイルに収録した。GPU、Python、ネット接続はいらない。オンラインでの検索や追加学習は行わない。
 
+[偏と冠を動かす](../presets/ink-lab/motions.html) は、木偏、さんずい、草冠など10部品、明朝とゴシック各376字の可変フォント実験。1ファイルを保存してブラウザで開き、「杜」を選んで「左右の幅」を動かす。木偏の縦線と払いがどう連動するか、ほかの字の木偏も動かして比べられる。節点の表示、現在の形の SVG、部品を共有する字の CFF2 可変フォント（OFLの告知を含むZIP）を用意した。保存したフォントでは4軸の初期値は0になる。
+
 [変体仮名の使い分け](../presets/ink-lab/spelling.html) も単独で開ける。「はるのよにはなをみる」の二つの「は」を押し、候補、字母、符号位置を見比べる。用例を追加すると、各候補をその本でどのくらい使うかの予測が変わる。ここでは4個の学習済みモデルがブラウザで候補の確率を計算する。文字の印影はあらかじめ生成したもの。
 
 * 漢字は完成字を訓練から除いた633字。入力例で「図州壷我逢岩」を選ぶと、別の文字と判定された箇所に朱点が付く。字を押すと両書体の拡大図、構成式、数値が出る。判定器の取り違えと実際の誤字は一致するとは限らない。
@@ -66,6 +68,40 @@ python "$p/draft.py" tree --text 図逢衛我壷鬱 --mode backoff --style gothi
 ```
 
 `same` は同じ位置の部品用例、`single` は単独の用例、`peers` は他の位置、`tree` は入れ子の分解も許す。`expand` は近似部品も展開する。`inverse` は他の完成字の一部として現れる対象を復元する経路で、符号位置を入力する。`backoff` は先に分解を試す。後二者には通常の構成式だけの試験と異なる情報がある。採点と表示には `print_data.py`、`score_tree.py --split test` と `--split gallery`、`audit_viewer.py tree` を順に使う。IPAex は照合時の参照専用。
+
+### 既存の完成字から部品の輪郭の動きを学ぶ
+
+上で学習した漢字モデルを版面の予測に使う。`loop_data` 以降の各段階は、同じ段階なら両書体で並列に実行してもよい。評価用の IPAex の画像は `print_data.py` で準備する。`loop_prior.py` の出力は訓練側だけに使う。
+
+```sh
+python "$p/print_data.py" --workers 4
+for set in val test; do
+  python "$p/score_tree.py" --split "$set" --methods backoff --reuse
+done
+python "$p/loop_prior.py" --mode compose
+for stage in loop_data loop_affinity loop_parts loop_templates loop_features train_loops; do
+  for style in mincho gothic; do
+    python "$p/$stage.py" --style "$style"
+  done
+done
+python "$p/loop_study.py"
+for set in val test; do
+  for style in mincho gothic; do
+    python "$p/score_loops.py" --style "$style" --split "$set" --methods center companion guide blend chosen registered elastic seated
+    for method in lend balance; do
+      python "$p/loop_lend.py" --style "$style" --split "$set" --method "$method"
+    done
+  done
+done
+for style in mincho gothic; do
+  python "$p/loop_quality.py" --style "$style"
+done
+python "$p/loop_report.py"
+python "$p/loop_axes.py"
+python "$p/motion_viewer.py"
+```
+
+`loop-test` と `lend-test` の配下には、構成可能な文字の CFF、訓練中の用例、選んだ群・係数、再印刷の評価を保存する。`balance` は欠けている黒の量にも反応する追加実験。`loop-axes` に頻出10部品の可変フォントと告知を置く。輪郭群は学習で決めたものなので、構成式があるだけではこの経路で描けない。「我」「図」「長」など40字は対象外。共通593字で画像生成の輪郭化と比べ、輪郭の点数は原字に近付き、合流と穴の消失は減るが、独立した黒の欠落は増えた。[変動の分析と失敗例](ink-lab-research.md#部品のどの点を一緒に動かしてよいか)も参照。
 
 ### 古典籍の単字と変体仮名
 
