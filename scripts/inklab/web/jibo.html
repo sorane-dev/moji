@@ -62,7 +62,7 @@ article section h3{margin-bottom:6px}
 #lab{padding:13px}
 #sample span{font-size:65px}}
 </style></head><body>
-<header><a href="index.html">作字実験室</a><nav><a href="archive.html">単字</a><a href="columns.html">縦の続き</a><a href="sorts.html">古活字</a><a href="#lab">字を起こす</a><a href="#explain">全体の成績</a></nav></header>
+<header><a href="index.html">作字実験室</a><nav><a href="spelling.html">文脈で選ぶ</a><a href="archive.html">単字</a><a href="columns.html">縦の続き</a><a href="sorts.html">古活字</a><a href="#lab">字を起こす</a><a href="#explain">全体の成績</a></nav></header>
 <main>
 <h1>同じ読みを書き分ける</h1>
 <p id="intro">翻刻された仮名を一つ選ぶと、字母や崩し方の異なる形が縦に並びます。原資料の文字も生成した候補も、押して拡大できます。</p>
@@ -130,7 +130,8 @@ const data=/*DATA*/, stats=data.metrics, gen=stats.each;
 const q=new URLSearchParams(location.search), local=location.protocol==='file:';
 const catalog=data.catalog, letters=data.entries, readings=[...new Set(letters.map(x=>x.sound))];
 const dict=new Map(letters.map(x=>[x.char,x])), keys=Object.keys(data.methods);
-const chosen0=letters.find(x=>x.char===q.get('form'));
+const passed=Array.from(new Set(Array.from(new URLSearchParams(location.hash.slice(1)).get('forms')||'').filter(c=>dict.has(c)))).slice(0,32);
+const chosen0=letters.find(x=>x.char===(passed[0]||q.get('form')));
 let sound=chosen0?.sound||(readings.includes(q.get('sound'))?q.get('sound'):readings.includes('に')?'に':readings[0]);
 let selected=chosen0||letters.find(x=>x.sound===sound&&x.base==='爾')||letters.find(x=>x.sound===sound);
 let method=keys.includes(q.get('method'))?q.get('method'):'full';
@@ -355,4 +356,8 @@ $('#draw').onclick=generate;
 $('#vary').onclick=()=>{$('#seed').value=crypto.getRandomValues(new Uint32Array(1))[0]};
 $('#save').onclick=()=>saveFile('jibo-'+stats.split+'.json',JSON.stringify({metrics:stats,source:data.license},null,1));
 render();
+if(passed.length){
+ if(passed.length>24)$('#count').value='1';
+ setText(passed.join(''));$('#lab').scrollIntoView({block:'start'})
+}
 </script></body></html>

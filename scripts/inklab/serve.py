@@ -25,7 +25,7 @@ import studio
 from sources import ROOT
 from viewer import stylesheet
 
-PAGES = "index studio jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
+PAGES = "index studio specimen spelling jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
 CAST_DIRS = ["cast-test-test/fonts", "cast-test-gallery/fonts"]
 DIRECTORIES = [
     "jibo-demo",
@@ -339,6 +339,9 @@ def serve(root, port=8765, threads=3):
     from mixed_viewer import render
 
     render(root)
+    from desk import build
+
+    build(root)
     with ThreadingHTTPServer(("127.0.0.1", port), Local) as srv:
         srv.root = root
         srv.assets = set(proof_assets(root)) | {p + ".html" for p in PAGES}

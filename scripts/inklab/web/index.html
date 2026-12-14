@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作字実験室　漢字・かな・崩し字を学ぶ</title>
+<!--STYLE-->
+<style>
+#open{display:grid;grid-template-columns:1fr minmax(300px,1fr);align-items:center;gap:clamp(16px,4vw,60px);margin:24px 0}
+#open>div{max-width:34em}
+#open h1{font-size:clamp(32px,5vw,64px);font-weight:500;margin:12px 0}
+#open p{font-size:clamp(15px,1.2vw,17px);line-height:1.9;color:var(--sub);margin-bottom:16px}
+#open .btn{font-size:15px;padding:11px 18px;text-decoration:none}
+#open .first{background:var(--teal);border-color:var(--teal);color:white}
+#open .first:hover{background:#004f4b}
+#open img{border:var(--rule)}
+#open nav{display:flex;gap:9px;flex-wrap:wrap}
+#rail{display:flex;gap:10px;flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--ink)}
+#rail a{text-decoration:none;font-size:14px;padding:4px 8px}
+#rail a:hover{background:var(--mint)}
+#tests section{margin:28px 0;scroll-margin-top:14px}
+#tests h2{margin-bottom:12px}
+em{font:13px/1.4 ui-monospace,monospace;letter-spacing:.08em;color:var(--teal);margin-right:12px}
+#tests .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#tests article{display:flex;flex-direction:column;gap:6px}
+#tests .panel{padding:15px 18px 14px;border-radius:3px;text-decoration:none;color:var(--ink)}
+#tests .panel:hover{border-color:var(--teal);color:var(--teal)}
+.panel h3{font-size:16px;letter-spacing:.03em}
+.panel h3::after{content:" →";color:var(--teal)}
+.panel p{margin:0;font-size:13px;color:var(--sub)}
+@media(max-width:920px){#open{grid-template-columns:1fr 1fr}#tests .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){#open{display:block}#open img{margin-top:15px}#tests .grid{grid-template-columns:1fr}}
+</style>
+</head><body>
+<header><b>MOJI　／　作字実験室</b><nav><a href="#rail">実験一覧</a><a href="notices.html">原資料・利用条件</a><a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab.md">研究記録</a></nav></header>
+<main>
+<section id="open"><div>
+<div class="kicker">INK LAB　／　字を起こし、版面で比べる</div>
+<h1>作字実験室</h1>
+<p>漢字は組み立て、かなは曲線のつながり、崩し字は字母の選択と一行の運びを手がかりにしました。文字を選んで試し刷りを比べ、手本を変えながら、修正したい箇所を探せます。</p>
+<nav id="start"></nav>
+<p id="state" class="sub"></p>
+</div><a id="show"><img id="plate" alt="明朝、ゴシック、かな、変体仮名の生成例。右端は失敗を含む"></a></section>
+<nav id="rail"></nav><div id="tests"></div>
+</main>
+<footer>校正前の研究用資料です。自動判定には誤りがあり、字形や歴史的な妥当性の保証はありません。原資料と生成した候補の区別、書体や画像の出典を各ページと<a href="notices.html">利用条件</a>で確認してください。</footer>
+<script>
+"use strict";
+const view=/*DATA*/;
+const el=(tag,txt="",cls="")=>{const e=document.createElement(tag);e.textContent=txt;e.className=cls;return e};
+const link=(url,text="",cls="")=>{const a=el("a",text,cls);a.href=url;return a};
+const page=key=>document.getElementById(key);
+const online=location.protocol!=="file:";
+const available=new Set(view.sections.flatMap(x=>x.items.map(i=>i.name)));
+const launch=(id,label)=>{if(available.has(id))page("start").append(link(id+".html",label,"btn"))};
+if(view.specimen){
+ page("show").href="specimen.html";page("start").append(link("specimen.html","試し刷りを開く","btn first"))
+}
+if(view.plate)page("plate").src="data:image/png;base64,"+view.plate;else page("plate").hidden=true;
+launch("spelling","変体仮名を選ぶ");
+if(online)launch("studio","作字する");
+page("state").textContent=online?"この端末で起動した実験室です。"+available.size+"ページを用意しています。":"保存した資料を表示中です。新しく字を起こすにはローカルサーバーを使います。";
+view.sections.forEach(({title,items},i)=>{
+ const id="group-"+i,s=el("section"),h=el("h2",title),g=el("div","","grid"),n=String(i+1).padStart(2,"0");
+ h.prepend(el("em",n));s.id=id;page("rail").append(link("#"+id,title));
+ for(const item of items){
+  const a=link(item.name+".html","","panel"),article=el("article");
+  article.append(el("h3",item.label),el("p",item.hint));
+  a.append(article);g.append(a)
+ }
+ s.append(h,g);page("tests").append(s)
+})
+</script>
+</body></html>

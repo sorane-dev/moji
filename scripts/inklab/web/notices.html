@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原資料と利用条件　作字実験室</title>
+<!--STYLE-->
+<style>
+main{max-width:900px;margin:auto}
+h2{margin-top:21px;border-bottom:var(--rule);padding-bottom:4px}
+p,li{line-height:1.9}
+li{margin-bottom:11px}
+details{padding:8px 0;border-bottom:var(--rule)}
+summary{font-size:13px;color:var(--teal);overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:420px;overflow:auto;padding:8px;background:white}
+</style>
+</head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="#fonts">試作フォントの表示</a></nav></header>
+<main>
+<h1>原資料と利用条件</h1>
+<p>ここには資料画像、集計、生成した印字、文字コードに対応させた試作フォントが混在します。資料ごとに出典や利用条件が異なります。コードのライセンスはリポジトリの LICENSE を参照してください。</p>
+<h2>活字・書体</h2>
+<ul>
+<li>Noto CJK、Noto JP と Google Fonts の書体を読み込み、印字や輪郭を比較・加工・学習しました。使用した書体は試験によって異なります。派生する試作フォントについては同梱の SIL Open Font License と著作権表示を保持してください。</li>
+<li>部品の構成式は Andrew West, <a href="https://www.babelstone.co.uk/CJK/IDS.HTML">BabelStone IDS</a> を解析し、日本の字形を優先しました。分解表に複数の可能性があり、字形が常に日本の字体に合うわけではありません。</li>
+<li>外部の比較対象は <a href="https://moji.or.jp/ipafont/">IPAex</a>、<a href="https://moji.or.jp/mojikiban/font/">IPAmj明朝</a>（IPAフォントライセンス v1.0）。原フォントの配布を目的としません。MJ番号等は独立行政法人情報処理推進機構（IPA）<a href="https://moji.or.jp/mojikiban/mjlist/">MJ文字情報一覧表 変体仮名編</a>を加工。比較の初期字形には <a href="https://glyphwiki.org/">GlyphWiki</a> © 2009 GlyphWiki Project を使用しました。</li>
+</ul>
+<h2>古典籍と古活字</h2>
+<ul>
+<li>『<a href="https://doi.org/10.20676/00000340">日本古典籍くずし字データセット</a>』（国文研ほか所蔵／CODH加工）。<a href="https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco">Kotomiya07 による COCO 形式</a>を使用。画像の切り抜き、縮尺・濃淡調整、配置と形の学習、字形の合成を行いました。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。</li>
+<li>Michael R. Zeng, Herman Chau, Paul S. Atkins（2026）<a href="https://doi.org/10.5281/zenodo.18765466">Jibo-labeled classical hiragana image dataset</a>。画像の対応を調べて注釈と翻刻を結び、字形の分類、頻度と文脈の学習、変体仮名の生成を行いました。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。</li>
+<li>『<a href="https://codh.rois.ac.jp/soan/dataset/">そあん（soan）データセット</a>』（カラーヌワット・タリン／CODH作成）。原資料『徒然草』国立国会図書館蔵。旧版の活字を選別し、印字を重ね、組み合わせの学習、輪郭化、試作書体への変換を行いました。<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</li>
+</ul>
+<h2>手書きの経路と筆順</h2>
+<p>筆跡を再標本化して重ね、印字への変換と比較に使いました。<a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel and contributors は <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>。Hiroyuki Komatsu の <a href="https://github.com/hiroyuki-komatsu/tomoe_data/">Tomoe</a> と <a href="https://strokelod.watneru.com/export">Handwritten Stroke LOD</a> は <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</p>
+<h2 id="fonts">試作フォントに同梱した表示</h2>
+<p>同じ表示はまとめました。保存時は字形とともに出典、変更事項、著作権表示、使用条件を残してください。ユーザーの手本を読み込んだ場合はその出典と利用条件も確認してください。</p>
+<div id="items"></div>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/;
+for(const r of data){
+ const entry=document.createElement("details"), label=document.createElement("summary"),text=document.createElement("pre");
+ label.textContent=r.files[0]+(r.files.length>1?"　ほか"+(r.files.length-1)+"件":"");
+ text.textContent=r.files.join("\n")+"\n\n"+r.text;
+ entry.append(label,text);document.getElementById("items").append(entry)
+}
+</script>
+</body></html>

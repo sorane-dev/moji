@@ -8,6 +8,8 @@
 
 [試し刷りの HTML](../presets/ink-lab/index.html) をダウンロードし、ブラウザで開く。フォント、選択肢、照合結果とクレジットをこの1ファイルに収録した。GPU、Python、ネット接続はいらない。オンラインでの検索や追加学習は行わない。
 
+[変体仮名の使い分け](../presets/ink-lab/spelling.html) も単独で開ける。「はるのよにはなをみる」の二つの「は」を押し、候補、字母、符号位置を見比べる。用例を追加すると、各候補をその本でどのくらい使うかの予測が変わる。ここでは4個の学習済みモデルがブラウザで候補の確率を計算する。文字の印影はあらかじめ生成したもの。
+
 * 漢字は完成字を訓練から除いた633字。入力例で「図州壷我逢岩」を選ぶと、別の文字と判定された箇所に朱点が付く。字を押すと両書体の拡大図、構成式、数値が出る。判定器の取り違えと実際の誤字は一致するとは限らない。
 * かなは12文字。上段と下段を見比べ、字を押すと別の輪郭を選べる。試作では「ウへせル」を手本にし、`き` と `さ` は初期案も指定した。
 * 崩し字は48の読み、137の符号位置、各2案。下の選択欄を使うと、例えば「に」の中で字母「爾」に対応する2種類を選び分けられる。原資料の注釈と MJ での呼称の違いも確かめられる。
@@ -86,6 +88,35 @@ python "$p/draft.py" jibo はに --all-forms --count 2 --out "$d/forms"
 ```
 
 `jibo_proofs.py --split test` で判定の前に候補を保存し、`score_jibo.py --split test --neighbors --complete` で採点する。`jibo_viewer.py` は採点に使った全候補と対応する出典を閲覧できる HTML を作る。作字した字形を資料の記載と取り違えないようにする。注釈の由来や採用した符号位置を `recipe.json` に保存する。
+
+### 翻刻列から仮名を選ぶ
+
+上の単字と変体仮名の処理後、行の対応表を作り文脈モデルを調整する。試験に使った分割を再現するため、列の文字IDをすべて照合できるページに限定する。
+
+```sh
+python "$p/columns.py"
+python "$p/column_bank.py"
+python "$p/spelling_data.py"
+python "$p/spelling_count.py"
+python "$p/train_spelling.py"
+python "$p/train_spelling.py" --prior mixed --out "$d/spelling-mixed"
+python "$p/train_spelling.py" --prior global --out "$d/spelling-global"
+python "$p/train_spelling.py" --prior book --seed 710114 --out "$d/spelling-second"
+python "$p/score_spelling.py"
+python "$p/spelling_engine.py"
+python "$p/draft.py" spelling 'はるのよにはなをみる' --volume 200003967 --fix '1=は' --count 2 --out "$d/chosen"
+```
+
+`--volume` は表記の比率、`--book` は印字の生成に伝える本の指定。`--volume` の代わりに `--examples '𛂞𛂞は'` で用例を渡せる。`--fix` は漢字等を含め1から数えた文字の位置。`--sample` で確率から一案を抽選する。`sequence.txt` には本文、`choices.json` には各位置の候補と確率、試作フォントには選ばれたかなだけを収録する。`--text-only` なら表記の選択で止まる。
+
+学習資料にない4点で、手本のある28,563か所を同じ条件で比べたところ、頻度のみで73.84%、前後の頻度表を加えると77.21%、ネットワークによる補正では77.37%が資料の表記と一致。うち20,035か所は『雨月物語』から。補正方法による1位の僅差は明確な優劣を示さない。字形の生成については別に評価した。評価資料に実例が十分ある121分類の各16字で、分類を指定して学習し直したモデルの93.08%が指定通りに自動判定された。両方を掛けて end-to-end の正答率にすることはできない。
+
+ブラウザ版を作り直す場合は上のモデルと以下を使う。`--verify` には Playwright と Chrome が必要となる。`--chrome` で実行ファイルを変更できる。
+
+```sh
+python "$p/draft.py" jibo あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわゐゑをん --all-forms --count 2 --engine full --seed 5820714 --steps 18 --out "$d/jibo-demo"
+python "$p/spelling_viewer.py" --verify
+```
 
 ## 原資料と利用範囲
 

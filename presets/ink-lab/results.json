@@ -1,5 +1,5 @@
 {
- "schema": 1,
+ "schema": 2,
  "reconstruction": {
   "n": 286,
   "dump": "a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759",
@@ -4739,6 +4739,3013 @@
    "hash": "a90022bdf301b0bbee8d653fdc3505101b1e84416bc6030601f7508066353e75"
   }
  },
+ "jibo_join": {
+  "doi": "10.5281/zenodo.18765466",
+  "credit": "Michael R. Zeng, Herman Chau, and Paul S. Atkins (2026). Jibo-labeled classical hiragana image dataset. https://doi.org/10.5281/zenodo.18765466　『日本古典籍くずし字データセット』（国文研ほか所蔵／CODH加工）https://doi.org/10.20676/00000340　CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "joins": {
+   "images": 670332,
+   "not_in_crops_or_duplicate": 39944,
+   "unparsed": 20,
+   "unassigned": 134,
+   "not_in_mj": 16,
+   "duplicate_binding": 0,
+   "confirmed": 630218
+  },
+  "versions": {
+   "pages": "3950c79d9436372197663ebaf0fdd1b11603ee29",
+   "mj": "d4fbeb012d1519a5fd7256084587e7163fe4f89b1a9b789145cbbe1a548b9262"
+  }
+ },
+ "jibo_clusters": {
+  "majority": {
+   "overall": 0.73262,
+   "multiple": 0.713258,
+   "balanced": 0.330579
+  },
+  "old": {
+   "overall": 0.943074,
+   "multiple": 0.939213,
+   "balanced": 0.810333
+  },
+  "pure": {
+   "overall": 0.955448,
+   "multiple": 0.95235,
+   "balanced": 0.915576
+  }
+ },
+ "jibo": {
+  "sounds": 40,
+  "eligible": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60,
+   61,
+   63,
+   64,
+   65,
+   68,
+   69,
+   70,
+   71,
+   72,
+   73,
+   74,
+   75,
+   76,
+   77,
+   78,
+   79,
+   80,
+   81,
+   82,
+   83,
+   85,
+   86,
+   87,
+   88,
+   89,
+   90,
+   92,
+   93,
+   94,
+   95,
+   96,
+   97,
+   99,
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109,
+   112,
+   114,
+   115,
+   117,
+   118,
+   119,
+   120,
+   121,
+   122,
+   123,
+   124,
+   125,
+   126,
+   127,
+   128,
+   129,
+   130,
+   131,
+   134,
+   135,
+   136
+  ],
+  "each": 16,
+  "comparisons": {
+   "retag-plain": {
+    "form": {
+     "delta": 0.3646694,
+     "lo": 0.3237156,
+     "hi": 0.4040009,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.4333678,
+     "lo": 0.3936965,
+     "hi": 0.4704198,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": -0.1110537,
+     "lo": -0.1504812,
+     "hi": -0.0711799,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0421542,
+     "lo": -0.0542906,
+     "hi": -0.0302713,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.1094725,
+     "lo": 0.0962203,
+     "hi": 0.1220834,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "prefer-retag": {
+    "form": {
+     "delta": 0.0748967,
+     "lo": 0.0531798,
+     "hi": 0.0969493,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.0795455,
+     "lo": 0.0587591,
+     "hi": 0.1009615,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": -0.0030992,
+     "lo": -0.0155069,
+     "hi": 0.0089962,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0252811,
+     "lo": -0.0303809,
+     "hi": -0.019955,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.014057,
+     "lo": 0.0107332,
+     "hi": 0.0171779,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "regroup-retag": {
+    "form": {
+     "delta": 0.1172521,
+     "lo": 0.0893577,
+     "hi": 0.1444696,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.1270661,
+     "lo": 0.0964273,
+     "hi": 0.1572425,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0061983,
+     "lo": -0.0213979,
+     "hi": 0.0330579,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": 4.4e-06,
+     "lo": -0.0068467,
+     "hi": 0.0072327,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0248882,
+     "lo": 0.0189378,
+     "hi": 0.0305783,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-regroup": {
+    "form": {
+     "delta": 0.1358471,
+     "lo": 0.1069079,
+     "hi": 0.1644237,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.0717975,
+     "lo": 0.050717,
+     "hi": 0.0934687,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.1048554,
+     "lo": 0.0794057,
+     "hi": 0.1308773,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0126415,
+     "lo": -0.0161107,
+     "hi": -0.0093557,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0140113,
+     "lo": 0.0117823,
+     "hi": 0.0162568,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-without": {
+    "form": {
+     "delta": 0.0841942,
+     "lo": 0.0636062,
+     "hi": 0.1045259,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.0542355,
+     "lo": 0.0352564,
+     "hi": 0.0747863,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0490702,
+     "lo": 0.0307458,
+     "hi": 0.0670292,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0063341,
+     "lo": -0.0084605,
+     "hi": -0.0043784,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0084062,
+     "lo": 0.0066856,
+     "hi": 0.0102173,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-token": {
+    "form": {
+     "delta": 0.1079545,
+     "lo": 0.0814076,
+     "hi": 0.1342786,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.0454545,
+     "lo": 0.0210128,
+     "hi": 0.0715002,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.1317149,
+     "lo": 0.1030702,
+     "hi": 0.1592262,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0001875,
+     "lo": -0.0067419,
+     "hi": 0.0061784,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0717347,
+     "lo": 0.0669167,
+     "hi": 0.076619,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-token_old": {
+    "form": {
+     "delta": 0.107438,
+     "lo": 0.0748965,
+     "hi": 0.1402589,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.1053719,
+     "lo": 0.0699541,
+     "hi": 0.1426411,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0129132,
+     "lo": -0.0088584,
+     "hi": 0.034305,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0033451,
+     "lo": -0.0105569,
+     "hi": 0.0042978,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.024424,
+     "lo": 0.0183114,
+     "hi": 0.0306218,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-token_mean": {
+    "form": {
+     "delta": 0.0160124,
+     "lo": -0.004065,
+     "hi": 0.037,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": -0.0030992,
+     "lo": -0.0164196,
+     "hi": 0.0100971,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0475207,
+     "lo": 0.0273438,
+     "hi": 0.0687986,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": 0.0788939,
+     "lo": 0.0705882,
+     "hi": 0.0872128,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0370357,
+     "lo": 0.0303865,
+     "hi": 0.0443107,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "average-regroup": {
+    "form": {
+     "delta": -0.1048554,
+     "lo": -0.1359657,
+     "hi": -0.0752953,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": -0.0418388,
+     "lo": -0.0615532,
+     "hi": -0.0222455,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": -0.1136364,
+     "lo": -0.1449359,
+     "hi": -0.0835041,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0743078,
+     "lo": -0.0831986,
+     "hi": -0.0654854,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": -0.0432202,
+     "lo": -0.0512561,
+     "hi": -0.0357456,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-plain": {
+    "form": {
+     "delta": 0.6177686,
+     "lo": 0.5785366,
+     "hi": 0.6516475,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.6322314,
+     "lo": 0.5917056,
+     "hi": 0.6666704,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0,
+     "lo": -0.0371771,
+     "hi": 0.034501,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0547913,
+     "lo": -0.0669137,
+     "hi": -0.0425662,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.148372,
+     "lo": 0.1331709,
+     "hi": 0.1621959,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "regroup-pure_chart": {
+    "form": {
+     "delta": 0.4214876,
+     "lo": 0.358577,
+     "hi": 0.4885882,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.1818182,
+     "lo": 0.142094,
+     "hi": 0.2224414,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.5501033,
+     "lo": 0.4893382,
+     "hi": 0.6129036,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": 0.032494,
+     "lo": 0.0247941,
+     "hi": 0.0400216,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": -0.0134432,
+     "lo": -0.0208497,
+     "hi": -0.0062914,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "full-pure_chart": {
+    "form": {
+     "delta": 0.5573347,
+     "lo": 0.4988343,
+     "hi": 0.614674,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.2536157,
+     "lo": 0.2062473,
+     "hi": 0.299317,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.6549587,
+     "lo": 0.5912277,
+     "hi": 0.7163472,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": 0.0198525,
+     "lo": 0.0130005,
+     "hi": 0.026775,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0005681,
+     "lo": -0.0062499,
+     "hi": 0.0070626,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "token-plain": {
+    "form": {
+     "delta": 0.509814,
+     "lo": 0.4699796,
+     "hi": 0.5455009,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.5867769,
+     "lo": 0.546875,
+     "hi": 0.621124,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": -0.1317149,
+     "lo": -0.1698722,
+     "hi": -0.0934731,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0546038,
+     "lo": -0.0681039,
+     "hi": -0.0411184,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0766373,
+     "lo": 0.0601536,
+     "hi": 0.0922513,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "regroup-prefer": {
+    "form": {
+     "delta": 0.0423554,
+     "lo": 0.0140504,
+     "hi": 0.0709826,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.0475207,
+     "lo": 0.0177163,
+     "hi": 0.0788467,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": 0.0092975,
+     "lo": -0.0182292,
+     "hi": 0.0382261,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": 0.0252855,
+     "lo": 0.018611,
+     "hi": 0.0320279,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.0108312,
+     "lo": 0.0060379,
+     "hi": 0.0156428,
+     "unit": "sound",
+     "units": 40
+    }
+   },
+   "regroup-plain": {
+    "form": {
+     "delta": 0.4819215,
+     "lo": 0.4385965,
+     "hi": 0.5227737,
+     "unit": "sound",
+     "units": 40
+    },
+    "known": {
+     "delta": 0.5604339,
+     "lo": 0.5171865,
+     "hi": 0.5982791,
+     "unit": "sound",
+     "units": 40
+    },
+    "transcription": {
+     "delta": -0.1048554,
+     "lo": -0.146154,
+     "hi": -0.0641734,
+     "unit": "sound",
+     "units": 40
+    },
+    "diversity": {
+     "delta": -0.0421498,
+     "lo": -0.053182,
+     "hi": -0.030874,
+     "unit": "sound",
+     "units": 40
+    },
+    "nearest": {
+     "delta": 0.1343607,
+     "lo": 0.1194809,
+     "hi": 0.147824,
+     "unit": "sound",
+     "units": 40
+    }
+   }
+  },
+  "readers": {
+   "fine": "825769ac72359ebd787aeee9b0c197091753d1198e22ec7b2bc67e95f40b2803",
+   "coarse": "53651e73fba71e1ade90a6c0bcc222ce66278ac4179099db12245219d3b98598"
+  },
+  "source": "a90022bdf301b0bbee8d653fdc3505101b1e84416bc6030601f7508066353e75",
+  "metrics": {
+   "real": {
+    "primary": {
+     "n": 121,
+     "form": 0.9407713,
+     "known": 0.9607438,
+     "transcription": 0.8794766,
+     "family": 0.9745179,
+     "diversity": 0.7336124,
+     "density": 0.1454786,
+     "nearest": 0.5051654,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.9166667,
+     "known": 0.9520202,
+     "transcription": 0.6792929,
+     "family": 0.9520202,
+     "diversity": 0.7356529,
+     "density": 0.1409278,
+     "nearest": 0.4290175,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.9498106,
+     "known": 0.9640152,
+     "transcription": 0.9545455,
+     "family": 0.9829545,
+     "diversity": 0.7328472,
+     "density": 0.1471851,
+     "nearest": 0.5337209,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.9625,
+     "known": 0.9770833,
+     "transcription": 0.9666667,
+     "family": 0.9833333,
+     "diversity": 0.7439924,
+     "density": 0.1434033,
+     "nearest": 0.5394885,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.9300412,
+     "known": 0.9526749,
+     "transcription": 0.8364198,
+     "family": 0.9701646,
+     "diversity": 0.7284865,
+     "density": 0.1465034,
+     "nearest": 0.4882157,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 121,
+     "form": 0.9407713,
+     "known": 0.9607438,
+     "transcription": 0.8794766,
+     "family": 0.9745179,
+     "diversity": 0.7336124,
+     "density": 0.1454786,
+     "nearest": 0.5051654,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.880787,
+      "both_given": 0.9108796,
+      "collision": 0.0231481,
+      "identical": 0.0,
+      "distance": 0.84354
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.7727273,
+      "both_given": 0.780303,
+      "collision": 0.1287879,
+      "identical": 0.0,
+      "distance": 0.7962809
+     }
+    }
+   },
+   "plain": {
+    "primary": {
+     "n": 121,
+     "form": 0.3130165,
+     "known": 0.3295455,
+     "transcription": 0.9106405,
+     "family": 0.9436983,
+     "diversity": 0.7492756,
+     "density": 0.1526644,
+     "nearest": 0.4328717,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.0340909,
+     "known": 0.0416667,
+     "transcription": 0.9280303,
+     "family": 0.9640152,
+     "diversity": 0.7375006,
+     "density": 0.1567335,
+     "nearest": 0.3153133,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.4176136,
+     "known": 0.4375,
+     "transcription": 0.9041193,
+     "family": 0.9360795,
+     "diversity": 0.7536912,
+     "density": 0.1511385,
+     "nearest": 0.476956,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.5765625,
+     "known": 0.5953125,
+     "transcription": 0.9203125,
+     "family": 0.95,
+     "diversity": 0.7470717,
+     "density": 0.1514289,
+     "nearest": 0.5188709,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.1828704,
+     "known": 0.1983025,
+     "transcription": 0.9058642,
+     "family": 0.9405864,
+     "diversity": 0.7503639,
+     "density": 0.1532745,
+     "nearest": 0.3904029,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.3343978,
+     "known": 0.350365,
+     "transcription": 0.9169708,
+     "family": 0.9461679,
+     "diversity": 0.7457153,
+     "density": 0.1517767,
+     "nearest": 0.4353196,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.0,
+      "both_given": 0.0,
+      "collision": 1.0,
+      "identical": 1.0,
+      "distance": 0.0
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.0,
+      "both_given": 0.0,
+      "collision": 1.0,
+      "identical": 1.0,
+      "distance": 0.0
+     }
+    }
+   },
+   "retag": {
+    "primary": {
+     "n": 121,
+     "form": 0.677686,
+     "known": 0.7629132,
+     "transcription": 0.7995868,
+     "family": 0.8579545,
+     "diversity": 0.7071214,
+     "density": 0.1540146,
+     "nearest": 0.5423442,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.3693182,
+     "known": 0.4981061,
+     "transcription": 0.6401515,
+     "family": 0.7518939,
+     "diversity": 0.6989579,
+     "density": 0.1561289,
+     "nearest": 0.4561729,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.7933239,
+     "known": 0.8622159,
+     "transcription": 0.859375,
+     "family": 0.8977273,
+     "diversity": 0.7101828,
+     "density": 0.1532218,
+     "nearest": 0.5746584,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.8203125,
+     "known": 0.86875,
+     "transcription": 0.9078125,
+     "family": 0.9265625,
+     "diversity": 0.7163843,
+     "density": 0.1521714,
+     "nearest": 0.5855567,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.6072531,
+     "known": 0.7106481,
+     "transcription": 0.746142,
+     "family": 0.8240741,
+     "diversity": 0.7025472,
+     "density": 0.1549248,
+     "nearest": 0.5210047,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.6619526,
+     "known": 0.7399635,
+     "transcription": 0.8097628,
+     "family": 0.8622263,
+     "diversity": 0.7080425,
+     "density": 0.1534624,
+     "nearest": 0.5361968,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.3993056,
+      "both_given": 0.5182292,
+      "collision": 0.1835938,
+      "identical": 0.1115451,
+      "distance": 0.6839429
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.2897727,
+      "both_given": 0.3636364,
+      "collision": 0.4147727,
+      "identical": 0.2784091,
+      "distance": 0.503901
+     }
+    }
+   },
+   "prefer": {
+    "primary": {
+     "n": 121,
+     "form": 0.7525826,
+     "known": 0.8424587,
+     "transcription": 0.7964876,
+     "family": 0.8610537,
+     "diversity": 0.6818403,
+     "density": 0.1554395,
+     "nearest": 0.5564011,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.4204545,
+     "known": 0.5738636,
+     "transcription": 0.5984848,
+     "family": 0.7140152,
+     "diversity": 0.6609397,
+     "density": 0.1578683,
+     "nearest": 0.4727427,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.8771307,
+     "known": 0.9431818,
+     "transcription": 0.8707386,
+     "family": 0.9161932,
+     "diversity": 0.689678,
+     "density": 0.1545287,
+     "nearest": 0.5877731,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.8703125,
+     "known": 0.9171875,
+     "transcription": 0.9140625,
+     "family": 0.9328125,
+     "diversity": 0.7049084,
+     "density": 0.1522411,
+     "nearest": 0.5913751,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.6944444,
+     "known": 0.8055556,
+     "transcription": 0.7384259,
+     "family": 0.8256173,
+     "diversity": 0.6704487,
+     "density": 0.157019,
+     "nearest": 0.5391302,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.7331204,
+     "known": 0.8161496,
+     "transcription": 0.8047445,
+     "family": 0.8645073,
+     "diversity": 0.6808079,
+     "density": 0.1549046,
+     "nearest": 0.5506161,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.5217014,
+      "both_given": 0.6684028,
+      "collision": 0.0959201,
+      "identical": 0.0234375,
+      "distance": 0.7477649
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.4261364,
+      "both_given": 0.5170455,
+      "collision": 0.3068182,
+      "identical": 0.1420455,
+      "distance": 0.6055753
+     }
+    }
+   },
+   "regroup": {
+    "primary": {
+     "n": 121,
+     "form": 0.794938,
+     "known": 0.8899793,
+     "transcription": 0.8057851,
+     "family": 0.8615702,
+     "diversity": 0.7071258,
+     "density": 0.1530914,
+     "nearest": 0.5672324,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.5738636,
+     "known": 0.7594697,
+     "transcription": 0.5587121,
+     "family": 0.7102273,
+     "diversity": 0.7028817,
+     "density": 0.1563069,
+     "nearest": 0.5042219,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.8778409,
+     "known": 0.9389205,
+     "transcription": 0.8984375,
+     "family": 0.9183239,
+     "diversity": 0.7087173,
+     "density": 0.1518856,
+     "nearest": 0.5908613,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.890625,
+     "known": 0.9328125,
+     "transcription": 0.91875,
+     "family": 0.94375,
+     "diversity": 0.7151046,
+     "density": 0.1510442,
+     "nearest": 0.596598,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.7476852,
+     "known": 0.8688272,
+     "transcription": 0.75,
+     "family": 0.8209877,
+     "diversity": 0.7031856,
+     "density": 0.1541024,
+     "nearest": 0.5527309,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.7855839,
+     "known": 0.8854927,
+     "transcription": 0.7974453,
+     "family": 0.8535584,
+     "diversity": 0.7028998,
+     "density": 0.1526898,
+     "nearest": 0.5654098,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.593316,
+      "both_given": 0.7751736,
+      "collision": 0.0529514,
+      "identical": 0.0,
+      "distance": 0.7706353
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.5965909,
+      "both_given": 0.7045455,
+      "collision": 0.1590909,
+      "identical": 0.0,
+      "distance": 0.6765584
+     }
+    }
+   },
+   "average": {
+    "primary": {
+     "n": 121,
+     "form": 0.6900826,
+     "known": 0.8481405,
+     "transcription": 0.6921488,
+     "family": 0.7644628,
+     "diversity": 0.6328179,
+     "density": 0.1545335,
+     "nearest": 0.5240122,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.3977273,
+     "known": 0.6458333,
+     "transcription": 0.405303,
+     "family": 0.5719697,
+     "diversity": 0.6511182,
+     "density": 0.1564613,
+     "nearest": 0.4652644,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.7997159,
+     "known": 0.9240057,
+     "transcription": 0.7997159,
+     "family": 0.8366477,
+     "diversity": 0.6259554,
+     "density": 0.1538106,
+     "nearest": 0.5460426,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.828125,
+     "known": 0.925,
+     "transcription": 0.84375,
+     "family": 0.8703125,
+     "diversity": 0.6255333,
+     "density": 0.1513677,
+     "nearest": 0.5518054,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.6219136,
+     "known": 0.8101852,
+     "transcription": 0.617284,
+     "family": 0.7121914,
+     "diversity": 0.6364153,
+     "density": 0.1560968,
+     "nearest": 0.5102872,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.6865876,
+     "known": 0.8435219,
+     "transcription": 0.6957117,
+     "family": 0.7645985,
+     "diversity": 0.6293492,
+     "density": 0.1543308,
+     "nearest": 0.5252817,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.4474826,
+      "both_given": 0.6857639,
+      "collision": 0.0625,
+      "identical": 0.0,
+      "distance": 0.695568
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.3920455,
+      "both_given": 0.5625,
+      "collision": 0.2045455,
+      "identical": 0.0,
+      "distance": 0.5005355
+     }
+    }
+   },
+   "token": {
+    "primary": {
+     "n": 121,
+     "form": 0.8228306,
+     "known": 0.9163223,
+     "transcription": 0.7789256,
+     "family": 0.8863636,
+     "diversity": 0.6946718,
+     "density": 0.1469362,
+     "nearest": 0.509509,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.6477273,
+     "known": 0.8295455,
+     "transcription": 0.5132576,
+     "family": 0.7632576,
+     "diversity": 0.7126633,
+     "density": 0.1474008,
+     "nearest": 0.4387308,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.8884943,
+     "known": 0.9488636,
+     "transcription": 0.8785511,
+     "family": 0.9325284,
+     "diversity": 0.687925,
+     "density": 0.1467619,
+     "nearest": 0.5360508,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.8953125,
+     "known": 0.95,
+     "transcription": 0.890625,
+     "family": 0.9359375,
+     "diversity": 0.6883688,
+     "density": 0.146376,
+     "nearest": 0.5435707,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.787037,
+     "known": 0.8996914,
+     "transcription": 0.7237654,
+     "family": 0.8618827,
+     "diversity": 0.6977844,
+     "density": 0.1472128,
+     "nearest": 0.4926884,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.8134124,
+     "known": 0.9133212,
+     "transcription": 0.7691606,
+     "family": 0.8763686,
+     "diversity": 0.6937888,
+     "density": 0.1468152,
+     "nearest": 0.5077531,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.6380208,
+      "both_given": 0.8012153,
+      "collision": 0.0525174,
+      "identical": 0.0,
+      "distance": 0.6947271
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.4943182,
+      "both_given": 0.5625,
+      "collision": 0.2386364,
+      "identical": 0.0,
+      "distance": 0.466242
+     }
+    }
+   },
+   "without": {
+    "primary": {
+     "n": 121,
+     "form": 0.8465909,
+     "known": 0.9075413,
+     "transcription": 0.8615702,
+     "family": 0.9121901,
+     "diversity": 0.7008184,
+     "density": 0.1573143,
+     "nearest": 0.5728375,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.6609848,
+     "known": 0.8011364,
+     "transcription": 0.6534091,
+     "family": 0.7859848,
+     "diversity": 0.69874,
+     "density": 0.1597748,
+     "nearest": 0.5080302,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.9161932,
+     "known": 0.9474432,
+     "transcription": 0.9396307,
+     "family": 0.959517,
+     "diversity": 0.7015978,
+     "density": 0.1563917,
+     "nearest": 0.5971403,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.9265625,
+     "known": 0.9453125,
+     "transcription": 0.953125,
+     "family": 0.9765625,
+     "diversity": 0.7104292,
+     "density": 0.1550749,
+     "nearest": 0.6019224,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.8070988,
+     "known": 0.8888889,
+     "transcription": 0.816358,
+     "family": 0.8804012,
+     "diversity": 0.6960723,
+     "density": 0.1584202,
+     "nearest": 0.5584747,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.8398723,
+     "known": 0.9046533,
+     "transcription": 0.8499088,
+     "family": 0.9055657,
+     "diversity": 0.6960626,
+     "density": 0.1571707,
+     "nearest": 0.5710663,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.6935764,
+      "both_given": 0.8072917,
+      "collision": 0.0503472,
+      "identical": 0.0,
+      "distance": 0.7675094
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.6818182,
+      "both_given": 0.7670455,
+      "collision": 0.1306818,
+      "identical": 0.0,
+      "distance": 0.6788825
+     }
+    }
+   },
+   "full": {
+    "primary": {
+     "n": 121,
+     "form": 0.9307851,
+     "known": 0.9617769,
+     "transcription": 0.9106405,
+     "family": 0.964876,
+     "diversity": 0.6944843,
+     "density": 0.1554494,
+     "nearest": 0.5812436,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.8598485,
+     "known": 0.9431818,
+     "transcription": 0.7575758,
+     "family": 0.9109848,
+     "diversity": 0.6882961,
+     "density": 0.15595,
+     "nearest": 0.5215116,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.9573864,
+     "known": 0.96875,
+     "transcription": 0.9680398,
+     "family": 0.9850852,
+     "diversity": 0.6968048,
+     "density": 0.1552616,
+     "nearest": 0.6036432,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.9453125,
+     "known": 0.9578125,
+     "transcription": 0.975,
+     "family": 0.984375,
+     "diversity": 0.7073799,
+     "density": 0.1538788,
+     "nearest": 0.6064466,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.9236111,
+     "known": 0.9637346,
+     "transcription": 0.878858,
+     "family": 0.9552469,
+     "diversity": 0.6881161,
+     "density": 0.1562249,
+     "nearest": 0.5687978,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.9288321,
+     "known": 0.9625912,
+     "transcription": 0.9032847,
+     "family": 0.962135,
+     "diversity": 0.6891899,
+     "density": 0.1554188,
+     "nearest": 0.5796784,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.8541667,
+      "both_given": 0.9175347,
+      "collision": 0.0247396,
+      "identical": 0.0,
+      "distance": 0.7810415
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.8181818,
+      "both_given": 0.8579545,
+      "collision": 0.0909091,
+      "identical": 0.0,
+      "distance": 0.6879596
+     }
+    }
+   },
+   "token_old": {
+    "primary": {
+     "n": 121,
+     "form": 0.8233471,
+     "known": 0.856405,
+     "transcription": 0.8977273,
+     "family": 0.9452479,
+     "diversity": 0.6978293,
+     "density": 0.1554985,
+     "nearest": 0.5568197,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.6325758,
+     "known": 0.7026515,
+     "transcription": 0.7708333,
+     "family": 0.8806818,
+     "diversity": 0.6912289,
+     "density": 0.1552269,
+     "nearest": 0.4734309,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.8948864,
+     "known": 0.9140625,
+     "transcription": 0.9453125,
+     "family": 0.9694602,
+     "diversity": 0.7003045,
+     "density": 0.1556003,
+     "nearest": 0.5880905,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.9,
+     "known": 0.9125,
+     "transcription": 0.9578125,
+     "family": 0.9765625,
+     "diversity": 0.7080299,
+     "density": 0.1545828,
+     "nearest": 0.5950323,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.7854938,
+     "known": 0.8287037,
+     "transcription": 0.8680556,
+     "family": 0.929784,
+     "diversity": 0.692792,
+     "density": 0.1559507,
+     "nearest": 0.5379493,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.8033759,
+     "known": 0.8366788,
+     "transcription": 0.8914234,
+     "family": 0.9365876,
+     "diversity": 0.6985532,
+     "density": 0.1553552,
+     "nearest": 0.5514618,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.6345486,
+      "both_given": 0.6857639,
+      "collision": 0.1085069,
+      "identical": 0.0,
+      "distance": 0.7155059
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.4772727,
+      "both_given": 0.5,
+      "collision": 0.3409091,
+      "identical": 0.0,
+      "distance": 0.5454481
+     }
+    }
+   },
+   "token_mean": {
+    "primary": {
+     "n": 121,
+     "form": 0.9147727,
+     "known": 0.964876,
+     "transcription": 0.8631198,
+     "family": 0.9452479,
+     "diversity": 0.6155903,
+     "density": 0.1567124,
+     "nearest": 0.5442079,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.8295455,
+     "known": 0.9280303,
+     "transcription": 0.6609848,
+     "family": 0.8901515,
+     "diversity": 0.629556,
+     "density": 0.1555643,
+     "nearest": 0.4874609,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.946733,
+     "known": 0.9786932,
+     "transcription": 0.9389205,
+     "family": 0.9659091,
+     "diversity": 0.6103532,
+     "density": 0.1571429,
+     "nearest": 0.5654881,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.93125,
+     "known": 0.971875,
+     "transcription": 0.94375,
+     "family": 0.95625,
+     "diversity": 0.6183934,
+     "density": 0.1543564,
+     "nearest": 0.5653902,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.9066358,
+     "known": 0.9614198,
+     "transcription": 0.8233025,
+     "family": 0.9398148,
+     "diversity": 0.6142061,
+     "density": 0.1578758,
+     "nearest": 0.5337477,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.9146898,
+     "known": 0.9648723,
+     "transcription": 0.8581204,
+     "family": 0.9438869,
+     "diversity": 0.6117918,
+     "density": 0.1569294,
+     "nearest": 0.5454428,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.8233507,
+      "both_given": 0.9157986,
+      "collision": 0.0238715,
+      "identical": 0.0,
+      "distance": 0.7282587
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.7159091,
+      "both_given": 0.7670455,
+      "collision": 0.1534091,
+      "identical": 0.0,
+      "distance": 0.5385767
+     }
+    }
+   },
+   "pure_chart": {
+    "primary": {
+     "n": 121,
+     "form": 0.3734504,
+     "known": 0.7081612,
+     "transcription": 0.2556818,
+     "family": 0.4354339,
+     "diversity": 0.6746318,
+     "density": 0.1385831,
+     "nearest": 0.5806756,
+     "exact": 0,
+     "over90": 0
+    },
+    "rare": {
+     "n": 33,
+     "form": 0.1117424,
+     "known": 0.4602273,
+     "transcription": 0.1041667,
+     "family": 0.2026515,
+     "diversity": 0.6421294,
+     "density": 0.1372951,
+     "nearest": 0.5028279,
+     "exact": 0,
+     "over90": 0
+    },
+    "common": {
+     "n": 88,
+     "form": 0.4715909,
+     "known": 0.8011364,
+     "transcription": 0.3125,
+     "family": 0.5227273,
+     "diversity": 0.6868202,
+     "density": 0.1390661,
+     "nearest": 0.6098685,
+     "exact": 0,
+     "over90": 0
+    },
+    "current": {
+     "n": 40,
+     "form": 0.5328125,
+     "known": 0.8171875,
+     "transcription": 0.3515625,
+     "family": 0.6109375,
+     "diversity": 0.6946952,
+     "density": 0.1379433,
+     "nearest": 0.608691,
+     "exact": 0,
+     "over90": 0
+    },
+    "variant": {
+     "n": 81,
+     "form": 0.2947531,
+     "known": 0.654321,
+     "transcription": 0.2083333,
+     "family": 0.3487654,
+     "diversity": 0.6647239,
+     "density": 0.1388991,
+     "nearest": 0.5668408,
+     "exact": 0,
+     "over90": 0
+    },
+    "all": {
+     "n": 137,
+     "form": 0.3594891,
+     "known": 0.7112226,
+     "transcription": 0.2427007,
+     "family": 0.4215328,
+     "diversity": 0.6633981,
+     "density": 0.1385122,
+     "nearest": 0.5788097,
+     "exact": 0,
+     "over90": 0
+    },
+    "pairs": {
+     "overall": {
+      "count": 144,
+      "both": 0.1128472,
+      "both_given": 0.4552951,
+      "collision": 0.1128472,
+      "identical": 0.0,
+      "distance": 0.8683822
+     },
+     "repeated_base": {
+      "count": 11,
+      "both": 0.1647727,
+      "both_given": 0.4715909,
+      "collision": 0.1647727,
+      "identical": 0.0,
+      "distance": 0.7885181
+     }
+    }
+   }
+  }
+ },
+ "context": {
+  "config": {
+   "models": {
+    "volume": {
+     "folder": "spelling-model",
+     "sha": "a60539aa0095078b728737eb5e3a63ed22979c7f59fe3d302adc1a910be107cc",
+     "tokens": 1685,
+     "trained": "book",
+     "choice": 1000,
+     "seed": 496124
+    },
+    "mixed": {
+     "folder": "spelling-mixed",
+     "sha": "392456a949a7dce8ed5e86cc43fb216cec9d524a1df7b3bb5c004f6ca7dacc84",
+     "tokens": 1685,
+     "trained": "mixed",
+     "choice": 1000,
+     "seed": 496124
+    },
+    "uniform": {
+     "folder": "spelling-global",
+     "sha": "d0ae0604e3edf3ad356646c62e23f3ed44acc68dfe5097e4ac792e627bb883e0",
+     "tokens": 1685,
+     "trained": "global",
+     "choice": 1000,
+     "seed": 496124
+    },
+    "repeat": {
+     "folder": "spelling-second",
+     "sha": "93f30eafc60e169471c697c9596a95c807d017fa00b78e66500788b7fb0203ba",
+     "tokens": 1685,
+     "trained": "book",
+     "choice": 800,
+     "seed": 710114
+    }
+   },
+   "base": {
+    "weights": {
+     "edge": 10.0,
+     "left_kind": 10.0,
+     "right_kind": 1000.0,
+     "kind": 100.0,
+     "left": 30.0,
+     "right": 100.0,
+     "pair": 30.0,
+     "near_left": 30.0,
+     "near_right": 30.0
+    },
+    "scale": 4.0,
+    "degree": 1.25,
+    "bank": "1b3457ff45e1705c8f4181f6a964f9b492957188c4a7593d8d7d92ed517df0e0"
+   },
+   "calibration": {
+    "unseen": {
+     "volume": {
+      "scale": 0.7,
+      "loss": 1.1821563406776299
+     },
+     "mixed": {
+      "scale": 0.7,
+      "loss": 1.178319211460323
+     },
+     "uniform": {
+      "scale": 0.7,
+      "loss": 1.175030686199999
+     },
+     "repeat": {
+      "scale": 0.7,
+      "loss": 1.1900998385858883
+     },
+     "ensemble": {
+      "scale": 0.85,
+      "loss": 1.1724089375725373
+     }
+    },
+    "supported": {
+     "volume": {
+      "scale": 0.7,
+      "loss": 0.8689332012307543
+     },
+     "mixed": {
+      "scale": 0.7,
+      "loss": 0.8708252389396396
+     },
+     "uniform": {
+      "scale": 0.7,
+      "loss": 0.8703634305851876
+     },
+     "repeat": {
+      "scale": 0.7,
+      "loss": 0.8773929689457104
+     },
+     "ensemble": {
+      "scale": 0.85,
+      "loss": 0.8631901591678712
+     }
+    }
+   },
+   "validation": "266343de396a3cdc240e9e17e6ee6afb0bd2b60cb0555b59fef54e76a9f927f3",
+   "training": "2424329dd97de49c73e686b5a902cc2b81c918a13388b2f3e3d955218bd43441"
+  },
+  "curve": {
+   "0": {
+    "sizes": {
+     "2": 0,
+     "8": 0,
+     "14": 0,
+     "20": 0
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 1.1785917,
+     "top1": 0.6834016,
+     "macro": 0.3529412,
+     "brier": 0.4609506
+    },
+    "context": {
+     "n": 28563,
+     "bits": 1.1071292,
+     "top1": 0.6884431,
+     "macro": 0.4090983,
+     "brier": 0.4298513
+    }
+   },
+   "16": {
+    "sizes": {
+     "2": 16,
+     "8": 16,
+     "14": 5,
+     "20": 16
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 1.1392414,
+     "top1": 0.6798306,
+     "macro": 0.3624707,
+     "brier": 0.442193
+    },
+    "context": {
+     "n": 28563,
+     "bits": 1.0719861,
+     "top1": 0.7008017,
+     "macro": 0.413678,
+     "brier": 0.4132236
+    }
+   },
+   "64": {
+    "sizes": {
+     "2": 64,
+     "8": 64,
+     "14": 5,
+     "20": 64
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 1.0369386,
+     "top1": 0.7001716,
+     "macro": 0.3791821,
+     "brier": 0.4063522
+    },
+    "context": {
+     "n": 28563,
+     "bits": 0.9660909,
+     "top1": 0.7281098,
+     "macro": 0.4237372,
+     "brier": 0.3759483
+    }
+   },
+   "256": {
+    "sizes": {
+     "2": 256,
+     "8": 256,
+     "14": 5,
+     "20": 256
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 0.9093916,
+     "top1": 0.7206876,
+     "macro": 0.3934702,
+     "brier": 0.3564404
+    },
+    "context": {
+     "n": 28563,
+     "bits": 0.8402224,
+     "top1": 0.7686868,
+     "macro": 0.4465834,
+     "brier": 0.3263018
+    }
+   },
+   "1024": {
+    "sizes": {
+     "2": 492,
+     "8": 673,
+     "14": 5,
+     "20": 1024
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 0.836718,
+     "top1": 0.7371425,
+     "macro": 0.4023112,
+     "brier": 0.3392579
+    },
+    "context": {
+     "n": 28563,
+     "bits": 0.772246,
+     "top1": 0.7698421,
+     "macro": 0.4447768,
+     "brier": 0.3099607
+    }
+   },
+   "full": {
+    "sizes": {
+     "2": 492,
+     "8": 673,
+     "14": 5,
+     "20": 2933
+    },
+    "unigram": {
+     "n": 28563,
+     "bits": 0.8204392,
+     "top1": 0.7384378,
+     "macro": 0.4072733,
+     "brier": 0.335626
+    },
+    "context": {
+     "n": 28563,
+     "bits": 0.7546981,
+     "top1": 0.7737282,
+     "macro": 0.4538254,
+     "brier": 0.3052736
+    }
+   }
+  },
+  "unseen": {
+   "n": 32537,
+   "books": 4,
+   "pages": 247,
+   "paired": {
+    "ensemble-constant": {
+     "bits": {
+      "delta": -0.0713484,
+      "lo": -0.0767579,
+      "hi": -0.0660299
+     },
+     "top1": {
+      "delta": 0.0040569,
+      "lo": 0.0004639,
+      "hi": 0.0075132
+     },
+     "pages": 247,
+     "books": 4
+    },
+    "ensemble-counts": {
+     "bits": {
+      "delta": -0.0319027,
+      "lo": -0.03614,
+      "hi": -0.0276638
+     },
+     "top1": {
+      "delta": 0.0100808,
+      "lo": 0.007126,
+      "hi": 0.0129566
+     },
+     "pages": 247,
+     "books": 4
+    },
+    "ensemble-scripts": {
+     "bits": {
+      "delta": -0.0540698,
+      "lo": -0.0581198,
+      "hi": -0.0498558
+     },
+     "top1": {
+      "delta": 0.0301196,
+      "lo": 0.0272121,
+      "hi": 0.03303
+     },
+     "pages": 247,
+     "books": 4
+    },
+    "ensemble-swap": {
+     "bits": {
+      "delta": -0.1383153,
+      "lo": -0.1459527,
+      "hi": -0.1308564
+     },
+     "top1": {
+      "delta": 0.0363279,
+      "lo": 0.032556,
+      "hi": 0.0400447
+     },
+     "pages": 247,
+     "books": 4
+    },
+    "ensemble-volume": {
+     "bits": {
+      "delta": -0.0084974,
+      "lo": -0.0101864,
+      "hi": -0.0068191
+     },
+     "top1": {
+      "delta": -9.22e-05,
+      "lo": -0.0016931,
+      "hi": 0.0014832
+     },
+     "pages": 247,
+     "books": 4
+    },
+    "ensemble-uniform": {
+     "bits": {
+      "delta": -0.0060338,
+      "lo": -0.0083514,
+      "hi": -0.003723
+     },
+     "top1": {
+      "delta": 0.0108185,
+      "lo": 0.0085792,
+      "hi": 0.0129749
+     },
+     "pages": 247,
+     "books": 4
+    }
+   },
+   "scores": {
+    "constant": {
+     "top1": 0.6842671,
+     "bits": 1.176636,
+     "macro": 0.3529412,
+     "brier": 0.4601365,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.84928,
+       "top1": 0.8399128,
+       "macro": 0.4880952,
+       "brier": 0.3244866
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9550354,
+       "top1": 0.7926874,
+       "macro": 0.4166667,
+       "brier": 0.3537665
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.1901085,
+       "top1": 0.6428571,
+       "macro": 0.5454545,
+       "brier": 0.4567503
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2886478,
+       "top1": 0.6303645,
+       "macro": 0.3652174,
+       "brier": 0.5100506
+      }
+     },
+     "book_mean": {
+      "bits": 1.0707679,
+      "top1": 0.7264555,
+      "macro": 0.4538585,
+      "brier": 0.4112635
+     }
+    },
+    "counts": {
+     "top1": 0.6782432,
+     "bits": 1.1371904,
+     "macro": 0.3714372,
+     "brier": 0.4447669,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.8182806,
+       "top1": 0.8198111,
+       "macro": 0.5139675,
+       "brier": 0.3118183
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9201904,
+       "top1": 0.7839122,
+       "macro": 0.4386703,
+       "brier": 0.3398298
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.1063751,
+       "top1": 0.7321429,
+       "macro": 0.6212121,
+       "brier": 0.4271208
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2466867,
+       "top1": 0.6273053,
+       "macro": 0.3859502,
+       "brier": 0.4938858
+      }
+     },
+     "book_mean": {
+      "bits": 1.0228832,
+      "top1": 0.7407929,
+      "macro": 0.48995,
+      "brier": 0.3931637
+     }
+    },
+    "volume": {
+     "top1": 0.6884163,
+     "bits": 1.1137851,
+     "macro": 0.397499,
+     "brier": 0.431937,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.7940362,
+       "top1": 0.8142407,
+       "macro": 0.5340665,
+       "brier": 0.302752
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9261878,
+       "top1": 0.7725777,
+       "macro": 0.4773312,
+       "brier": 0.3435791
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0957363,
+       "top1": 0.6964286,
+       "macro": 0.5606061,
+       "brier": 0.4194897
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2163727,
+       "top1": 0.6455729,
+       "macro": 0.4134601,
+       "brier": 0.4764007
+      }
+     },
+     "book_mean": {
+      "bits": 1.0080832,
+      "top1": 0.732205,
+      "macro": 0.496366,
+      "brier": 0.3855554
+     }
+    },
+    "mixed": {
+     "top1": 0.6859268,
+     "bits": 1.1142988,
+     "macro": 0.3979278,
+     "brier": 0.4340369,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.7899252,
+       "top1": 0.8227174,
+       "macro": 0.541246,
+       "brier": 0.301551
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9179218,
+       "top1": 0.7793419,
+       "macro": 0.4754161,
+       "brier": 0.3400973
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0770486,
+       "top1": 0.7321429,
+       "macro": 0.6060606,
+       "brier": 0.4210787
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2198669,
+       "top1": 0.6387991,
+       "macro": 0.4131492,
+       "brier": 0.4804318
+      }
+     },
+     "book_mean": {
+      "bits": 1.0011906,
+      "top1": 0.7432503,
+      "macro": 0.508968,
+      "brier": 0.3857897
+     }
+    },
+    "uniform": {
+     "top1": 0.6775056,
+     "bits": 1.1113215,
+     "macro": 0.3915217,
+     "brier": 0.4341828,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.7785355,
+       "top1": 0.813272,
+       "macro": 0.5412444,
+       "brier": 0.2991794
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9008522,
+       "top1": 0.7767824,
+       "macro": 0.4682557,
+       "brier": 0.3325593
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0480181,
+       "top1": 0.75,
+       "macro": 0.6515152,
+       "brier": 0.4029825
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.22184,
+       "top1": 0.6290971,
+       "macro": 0.4031001,
+       "brier": 0.4829136
+      }
+     },
+     "book_mean": {
+      "bits": 0.9873114,
+      "top1": 0.7422879,
+      "macro": 0.5160288,
+      "brier": 0.3794087
+     }
+    },
+    "repeat": {
+     "top1": 0.6794419,
+     "bits": 1.1232315,
+     "macro": 0.3934824,
+     "brier": 0.4349222,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.7843204,
+       "top1": 0.8265924,
+       "macro": 0.5477857,
+       "brier": 0.298044
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9325195,
+       "top1": 0.7727605,
+       "macro": 0.470841,
+       "brier": 0.3457577
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0740001,
+       "top1": 0.7321429,
+       "macro": 0.6212121,
+       "brier": 0.4135434
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2300978,
+       "top1": 0.6304519,
+       "macro": 0.4072872,
+       "brier": 0.4809889
+      }
+     },
+     "book_mean": {
+      "bits": 1.0052345,
+      "top1": 0.7404869,
+      "macro": 0.5117815,
+      "brier": 0.3845835
+     }
+    },
+    "ensemble": {
+     "top1": 0.6883241,
+     "bits": 1.1052876,
+     "macro": 0.4067915,
+     "brier": 0.4290865,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.775185,
+       "top1": 0.8212642,
+       "macro": 0.551345,
+       "brier": 0.2958203
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9134421,
+       "top1": 0.7720293,
+       "macro": 0.4825105,
+       "brier": 0.3386123
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0541657,
+       "top1": 0.7321429,
+       "macro": 0.6212121,
+       "brier": 0.4071306
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2108401,
+       "top1": 0.6442182,
+       "macro": 0.4218674,
+       "brier": 0.4748158
+      }
+     },
+     "book_mean": {
+      "bits": 0.9884082,
+      "top1": 0.7424137,
+      "macro": 0.5192338,
+      "brier": 0.3790948
+     }
+    },
+    "scripts": {
+     "top1": 0.6582045,
+     "bits": 1.1593575,
+     "macro": 0.3711031,
+     "brier": 0.4494768,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.8037058,
+       "top1": 0.8055219,
+       "macro": 0.512692,
+       "brier": 0.310618
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 0.9461759,
+       "top1": 0.7478976,
+       "macro": 0.4420695,
+       "brier": 0.3488438
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.0757046,
+       "top1": 0.7321429,
+       "macro": 0.6212121,
+       "brier": 0.4076278
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.2747003,
+       "top1": 0.6099991,
+       "macro": 0.3868756,
+       "brier": 0.4986925
+      }
+     },
+     "book_mean": {
+      "bits": 1.0250716,
+      "top1": 0.7238904,
+      "macro": 0.4907123,
+      "brier": 0.3914455
+     }
+    },
+    "swap": {
+     "top1": 0.6519962,
+     "bits": 1.2436029,
+     "macro": 0.3568139,
+     "brier": 0.4794582,
+     "books": {
+      "100249371": {
+       "n": 4129,
+       "bits": 0.8495847,
+       "top1": 0.8098813,
+       "macro": 0.4927623,
+       "brier": 0.3256059
+      },
+      "200003803": {
+       "n": 5470,
+       "bits": 1.0065539,
+       "top1": 0.7361974,
+       "macro": 0.4264666,
+       "brier": 0.3741239
+      },
+      "200006663": {
+       "n": 56,
+       "bits": 1.1197224,
+       "top1": 0.7142857,
+       "macro": 0.5909091,
+       "brier": 0.4309648
+      },
+      "200014740": {
+       "n": 22882,
+       "bits": 1.3716729,
+       "top1": 0.6032252,
+       "macro": 0.3617657,
+       "brier": 0.5325196
+      }
+     },
+     "book_mean": {
+      "bits": 1.0868835,
+      "top1": 0.7158974,
+      "macro": 0.4679759,
+      "brier": 0.4158036
+     }
+    }
+   }
+  },
+  "supported": {
+   "n": 28563,
+   "books": 4,
+   "pages": 217,
+   "paired": {
+    "ensemble-constant": {
+     "bits": {
+      "delta": -0.0657411,
+      "lo": -0.0710036,
+      "hi": -0.0606395
+     },
+     "top1": {
+      "delta": 0.0352904,
+      "lo": 0.031235,
+      "hi": 0.0391532
+     },
+     "pages": 217,
+     "books": 4
+    },
+    "ensemble-counts": {
+     "bits": {
+      "delta": -0.0209273,
+      "lo": -0.0246881,
+      "hi": -0.0171341
+     },
+     "top1": {
+      "delta": 0.0016105,
+      "lo": -0.0013979,
+      "hi": 0.0045877
+     },
+     "pages": 217,
+     "books": 4
+    },
+    "ensemble-scripts": {
+     "bits": {
+      "delta": -0.0446217,
+      "lo": -0.0487413,
+      "hi": -0.0406401
+     },
+     "top1": {
+      "delta": 0.0196058,
+      "lo": 0.0162688,
+      "hi": 0.0228592
+     },
+     "pages": 217,
+     "books": 4
+    },
+    "ensemble-swap": {
+     "bits": {
+      "delta": -0.1389104,
+      "lo": -0.1462491,
+      "hi": -0.1319504
+     },
+     "top1": {
+      "delta": 0.0468438,
+      "lo": 0.0429263,
+      "hi": 0.0507274
+     },
+     "pages": 217,
+     "books": 4
+    },
+    "ensemble-volume": {
+     "bits": {
+      "delta": -0.0057629,
+      "lo": -0.007311,
+      "hi": -0.0042239
+     },
+     "top1": {
+      "delta": -7e-05,
+      "lo": -0.0020286,
+      "hi": 0.0019197
+     },
+     "pages": 217,
+     "books": 4
+    },
+    "ensemble-uniform": {
+     "bits": {
+      "delta": -0.0125039,
+      "lo": -0.0145891,
+      "hi": -0.0104754
+     },
+     "top1": {
+      "delta": 0.0061968,
+      "lo": 0.0039299,
+      "hi": 0.0084508
+     },
+     "pages": 217,
+     "books": 4
+    }
+   },
+   "scores": {
+    "constant": {
+     "top1": 0.7384378,
+     "bits": 0.8204392,
+     "macro": 0.4072733,
+     "brier": 0.335626,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5583618,
+       "top1": 0.8641096,
+       "macro": 0.5060241,
+       "brier": 0.2115495
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6357287,
+       "top1": 0.8305015,
+       "macro": 0.4421053,
+       "brier": 0.2370997
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.1083275,
+       "top1": 0.6538462,
+       "macro": 0.5625,
+       "brier": 0.4357388
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.9119303,
+       "top1": 0.6935862,
+       "macro": 0.3652174,
+       "brier": 0.3817034
+      }
+     },
+     "book_mean": {
+      "bits": 0.8035871,
+      "top1": 0.7605109,
+      "macro": 0.4689617,
+      "brier": 0.3165229
+     }
+    },
+    "counts": {
+     "top1": 0.7721178,
+     "bits": 0.7756253,
+     "macro": 0.4463157,
+     "brier": 0.3149482,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5376107,
+       "top1": 0.850137,
+       "macro": 0.5070317,
+       "brier": 0.2048297
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6050171,
+       "top1": 0.8450062,
+       "macro": 0.4596682,
+       "brier": 0.2247919
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.0008575,
+       "top1": 0.75,
+       "macro": 0.640625,
+       "brier": 0.3972939
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8594984,
+       "top1": 0.7404043,
+       "macro": 0.4005973,
+       "brier": 0.3565128
+      }
+     },
+     "book_mean": {
+      "bits": 0.7507459,
+      "top1": 0.7963869,
+      "macro": 0.5019805,
+      "brier": 0.2958571
+     }
+    },
+    "volume": {
+     "top1": 0.7737983,
+     "bits": 0.7604609,
+     "macro": 0.4506687,
+     "brier": 0.3074385,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5156059,
+       "top1": 0.8578082,
+       "macro": 0.5408535,
+       "brier": 0.1968801
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.5977226,
+       "top1": 0.8485288,
+       "macro": 0.4684531,
+       "brier": 0.2204638
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.0102499,
+       "top1": 0.6923077,
+       "macro": 0.5625,
+       "brier": 0.3988097
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8436208,
+       "top1": 0.7407038,
+       "macro": 0.4096355,
+       "brier": 0.3482933
+      }
+     },
+     "book_mean": {
+      "bits": 0.7417998,
+      "top1": 0.7848371,
+      "macro": 0.4953605,
+      "brier": 0.2911117
+     }
+    },
+    "mixed": {
+     "top1": 0.7706473,
+     "bits": 0.762264,
+     "macro": 0.4504826,
+     "brier": 0.3088135,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5217273,
+       "top1": 0.8528767,
+       "macro": 0.5290112,
+       "brier": 0.2000399
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.5979238,
+       "top1": 0.8452134,
+       "macro": 0.4688047,
+       "brier": 0.2215881
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.0119099,
+       "top1": 0.7307692,
+       "macro": 0.609375,
+       "brier": 0.4063086
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8450233,
+       "top1": 0.7378088,
+       "macro": 0.4066169,
+       "brier": 0.3493877
+      }
+     },
+     "book_mean": {
+      "bits": 0.7441461,
+      "top1": 0.791667,
+      "macro": 0.5034519,
+      "brier": 0.2943311
+     }
+    },
+    "uniform": {
+     "top1": 0.7675314,
+     "bits": 0.7672019,
+     "macro": 0.4477858,
+     "brier": 0.3113253,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5252216,
+       "top1": 0.8454795,
+       "macro": 0.5252848,
+       "brier": 0.2028883
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6075832,
+       "top1": 0.8493576,
+       "macro": 0.4776622,
+       "brier": 0.2259162
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 0.9693042,
+       "top1": 0.7692308,
+       "macro": 0.671875,
+       "brier": 0.381827
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8492104,
+       "top1": 0.7336162,
+       "macro": 0.4005303,
+       "brier": 0.3514707
+      }
+     },
+     "book_mean": {
+      "bits": 0.7378299,
+      "top1": 0.799421,
+      "macro": 0.5188381,
+      "brier": 0.2905256
+     }
+    },
+    "repeat": {
+     "top1": 0.7721878,
+     "bits": 0.7641291,
+     "macro": 0.4542763,
+     "brier": 0.3093832,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5055622,
+       "top1": 0.8635616,
+       "macro": 0.5452634,
+       "brier": 0.1923826
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6021109,
+       "top1": 0.8472855,
+       "macro": 0.4670458,
+       "brier": 0.2225454
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.012616,
+       "top1": 0.7307692,
+       "macro": 0.625,
+       "brier": 0.3985688
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8496169,
+       "top1": 0.7375593,
+       "macro": 0.4058963,
+       "brier": 0.3513844
+      }
+     },
+     "book_mean": {
+      "bits": 0.7424765,
+      "top1": 0.7947939,
+      "macro": 0.5108014,
+      "brier": 0.2912203
+     }
+    },
+    "ensemble": {
+     "top1": 0.7737282,
+     "bits": 0.7546981,
+     "macro": 0.4538254,
+     "brier": 0.3052736,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5117437,
+       "top1": 0.8515068,
+       "macro": 0.5460961,
+       "brier": 0.1970891
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.5955352,
+       "top1": 0.8483216,
+       "macro": 0.4825663,
+       "brier": 0.2201891
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 0.9842224,
+       "top1": 0.7307692,
+       "macro": 0.625,
+       "brier": 0.3898999
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.836703,
+       "top1": 0.741702,
+       "macro": 0.4113828,
+       "brier": 0.3452582
+      }
+     },
+     "book_mean": {
+      "bits": 0.7320511,
+      "top1": 0.7930749,
+      "macro": 0.5162613,
+      "brier": 0.2881091
+     }
+    },
+    "scripts": {
+     "top1": 0.7541225,
+     "bits": 0.7993198,
+     "macro": 0.4286355,
+     "brier": 0.3239714,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.531371,
+       "top1": 0.8463014,
+       "macro": 0.5295687,
+       "brier": 0.2035925
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6406224,
+       "top1": 0.8255284,
+       "macro": 0.4432641,
+       "brier": 0.241167
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 0.9813379,
+       "top1": 0.7307692,
+       "macro": 0.625,
+       "brier": 0.3858451
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.8858894,
+       "top1": 0.7201897,
+       "macro": 0.3900712,
+       "brier": 0.3656874
+      }
+     },
+     "book_mean": {
+      "bits": 0.7598052,
+      "top1": 0.7806972,
+      "macro": 0.496976,
+      "brier": 0.299073
+     }
+    },
+    "swap": {
+     "top1": 0.7268844,
+     "bits": 0.8936085,
+     "macro": 0.4129308,
+     "brier": 0.3645351,
+     "books": {
+      "100249371": {
+       "n": 3650,
+       "bits": 0.5873178,
+       "top1": 0.8490411,
+       "macro": 0.5065186,
+       "brier": 0.2225826
+      },
+      "200003803": {
+       "n": 4826,
+       "bits": 0.6928824,
+       "top1": 0.8147534,
+       "macro": 0.4366537,
+       "brier": 0.2625816
+      },
+      "200006663": {
+       "n": 52,
+       "bits": 1.0548219,
+       "top1": 0.7115385,
+       "macro": 0.59375,
+       "brier": 0.4202031
+      },
+      "200014740": {
+       "n": 20035,
+       "bits": 0.997341,
+       "top1": 0.6835039,
+       "macro": 0.3643743,
+       "brier": 0.4148101
+      }
+     },
+     "book_mean": {
+      "bits": 0.8330908,
+      "top1": 0.7647092,
+      "macro": 0.4753242,
+      "brier": 0.3300443
+     }
+    }
+   }
+  }
+ },
  "weights": {
   "tree": {
    "selected": 29760,
@@ -4776,12 +7783,40 @@
    "parameters": 1924937,
    "sha256": "825769ac72359ebd787aeee9b0c197091753d1198e22ec7b2bc67e95f40b2803"
   },
+  "jibo-model": {
+   "selected": 24000,
+   "steps": 24000,
+   "seed": 4813087,
+   "parameters": 4134096,
+   "sha256": "e698b6241a087521cb186fc6de0729794e07e33751a7259f0ea3a5ddee9bb3ed"
+  },
   "spelling-model": {
    "selected": 1000,
    "steps": 7600,
    "seed": 496124,
    "parameters": 133152,
    "sha256": "a60539aa0095078b728737eb5e3a63ed22979c7f59fe3d302adc1a910be107cc"
+  },
+  "spelling-mixed": {
+   "selected": 1000,
+   "steps": 7600,
+   "seed": 496124,
+   "parameters": 133152,
+   "sha256": "392456a949a7dce8ed5e86cc43fb216cec9d524a1df7b3bb5c004f6ca7dacc84"
+  },
+  "spelling-global": {
+   "selected": 1000,
+   "steps": 7600,
+   "seed": 496124,
+   "parameters": 133152,
+   "sha256": "d0ae0604e3edf3ad356646c62e23f3ed44acc68dfe5097e4ac792e627bb883e0"
+  },
+  "spelling-second": {
+   "selected": 800,
+   "steps": 7600,
+   "seed": 710114,
+   "parameters": 133152,
+   "sha256": "93f30eafc60e169471c697c9596a95c807d017fa00b78e66500788b7fb0203ba"
   }
  },
  "inputs_sha256": {
@@ -4796,12 +7831,20 @@
   "spelling/test-counts": "8102bf489958b6b4aff87607479aa4b0019996aa58a6d16ecc7433a605edb20d",
   "jibo/control": "ebbe8e404b835ed2af91384152c48d8df5da47aafdfe59f31fcab5f5ade21d60",
   "jibo/groups": "71cb73f80c4bb1dfb4938bb0713331679e2bcbd00eafa77b06d4b3c018a4ca23",
+  "jibo/catalog": "17a551b35153d4e7ef7a3fbcce1d9eb2983f7427c84493668d72726fdb1102b3",
+  "jibo/clusters": "b89a2ad2ab0cc45f7cc5b35aa7a4e3d35a516c93c3fd7644a464abfe41e2c2f6",
+  "jibo-test/summary": "a5eab0a83f9639a2ebfb2933d75aa451287d7eeff614ea6f58de80ebaabfecf5",
+  "spelling/ensemble-test": "e444856598f3907aa1fe9b5e121f0b1a01956cc42c5eb11bf65b614fd8a0c326",
   "tree/config": "7986f963aaba7a1ba827a9f0c18e39ead4ad8d97076ae900a816ad9501d28fa2",
   "cast/config": "5b7d7592ded0f490d0cc720bf75764faf118f1526e947b849dc1b7b08f9244a3",
   "modes/config": "10f403939eba000bf2fc687efa5d50619dc0fb86fa333818dc1b8baf0a87dfc1",
   "scribe/config": "64ad90f0eba4b687da460eaf69cadf1c1df09c6b44a1ddbe0c66f851ef85e178",
   "column-ink/config": "ac924e2c876a0aca4cf15b6293deda196aa20e4656ec68dc4d4e81dcda8eef60",
   "jibo-reader/config": "d755c9ea1a2a4674d0d866ce035dae820e8c4abf135d773a173c1e13ae785828",
-  "spelling-model/config": "f645451b8540f8477c037a145e65642871e492a090b739bf6c9788ead1f8f122"
+  "jibo-model/config": "c0faea110d6e74c4a432b36b1da69bb77a9a8c4fef8b2ca3ee6a6d34fd12ae99",
+  "spelling-model/config": "f645451b8540f8477c037a145e65642871e492a090b739bf6c9788ead1f8f122",
+  "spelling-mixed/config": "73932eb44ae2732bb6d633fa1d0bb1729ad1a3675b0b9f779612270a01af3f04",
+  "spelling-global/config": "cb9104c51dd9bf74ae0269f0cb01071ddc8e3f44fa299f1dd7ddbd1d136ec465",
+  "spelling-second/config": "0334f528849f9b5bb71629463f7322a862fd6f3253852d6640d7d7a87edf0c52"
  }
 }

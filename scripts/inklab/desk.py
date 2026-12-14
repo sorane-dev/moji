@@ -1,0 +1,127 @@
+"""Make a navigable index and source notes for whichever trials are present."""
+
+import argparse
+from base64 import b64encode
+from pathlib import Path
+from shutil import copyfile
+
+from sources import ROOT, HERE
+from viewer import write_page
+
+TRIALS = [
+    (
+        "作字と校正",
+        [
+            ("studio", "作字する", "構成式や手本を与え、SVGやフォントを手元で作る"),
+            ("foundry", "手本で補字", "明朝・ゴシックの部品の用例と作字手順を指定する"),
+            ("mixed", "漢字とかなを組む", "縦・横・字送りを試し、混植の違和感を探す"),
+            ("check", "校正台", "穴の消失や意図しない接触を疑う字から確認し、メモを残す"),
+        ],
+    ),
+    (
+        "漢字と書体",
+        [
+            ("tree", "構成式を読む", "明朝・ゴシックの633字。部品の位置、入れ子、重ね合わせで絞る"),
+            ("cast", "新しい書体の手本", "学習に使わなかった書体に残る部品の形を借りる"),
+            ("roles", "偏・旁・冠・脚", "「員」「唄」など、同じ部品が位置によって変わる様子を見る"),
+            ("frames", "囲む線と中の白", "部品の太さと空間を変え、囲みの中の密度を比較する"),
+            ("pieces", "組み合わせの比較", "完成字から取り出した実例や単独の字で左右と上下を組む"),
+            (
+                "press",
+                "明朝とゴシックの肉付け",
+                "同じ文字の元書体を使える場合に、別書体の筆端と太さを移す",
+            ),
+            ("proof", "文の中で比べる", "生成した文字を見本の文字の間に置いて判断する"),
+            ("bench", "記法の制約を調べる", "変体仮名286字。KAGE で目標画像を再構成する比較実験"),
+        ],
+    ),
+    (
+        "かなと筆の運び",
+        [
+            ("kana", "かなの輪郭", "かなを何字か指定し、ふところ、接続、曲げ方を選ぶ"),
+            ("rules", "どの字を見せるか", "書体の何を知りたいかで、必要な最初の手本を変える"),
+            ("marks", "濁点・半濁点", "点の位置だけでなく、本体がどう変わったかを見る"),
+            ("outline", "制御点から太さを出す", "可変フォントの中間の太さを隠して測る"),
+            ("sketch", "筆跡と印字", "順序を保ったまま筆跡の幅や起筆・終筆を変える"),
+        ],
+    ),
+    (
+        "古典籍の崩し字",
+        [
+            (
+                "spelling",
+                "変体仮名の使い分け",
+                "翻刻と手本から位置ごとに候補を予測する。任意の字を固定できる",
+            ),
+            ("jibo", "字母と字形", "48の読み、137の符号位置。実資料と描き分けた形を比べる"),
+            ("columns", "一列の運び", "4字・8字の連なり。読み、字間の白、線のつながりを確かめる"),
+            (
+                "folio",
+                "本による書風",
+                "異なる16文字の手本から、別の字にどれだけ書風が残るか確かめる",
+            ),
+            ("pair", "前後二字", "次の一字を変えたとき、末尾やつなぎ目にどう影響するかを見る"),
+            ("archive", "単字を生成", "実例から崩し方をまとめ、同じ読みの多様な形を起こす"),
+            ("rare", "少数の実例", "少ない実例の文字や文字種別の違いを確かめる"),
+            ("few", "未学習の字", "文字自体を隠した場合に、別ページの手本で何が補えるかを見る"),
+        ],
+    ),
+    (
+        "古活字と印影",
+        [
+            ("sorts", "何字で一個の活字か", "翻刻と字母を手がかりに、複数の文字を一つにつなぐ"),
+            ("recurring", "同じ字の重ね合わせ", "別の刷りに共通する線を探す"),
+            ("sizes", "小さく刷る", "太さの補正と細い白の残り方を確かめる"),
+        ],
+    ),
+]
+
+
+def notices(root):
+    files = {}
+    from serve import proof_assets
+
+    for key in proof_assets(root):
+        if not key.endswith(".txt"):
+            continue
+        raw = (root / key).read_text(encoding="utf-8-sig").strip()
+        files.setdefault(raw, []).append(key)
+    return [
+        {"files": sorted(group), "text": text}
+        for text, group in sorted(files.items(), key=lambda v: v[1][0])
+    ]
+
+
+def build(root=ROOT, include_proofs=True):
+    root.mkdir(exist_ok=True, parents=True)
+    base = HERE.parents[1] / "presets" / "ink-lab"
+    for src, name in (("index", "specimen"), ("spelling", "spelling")):
+        path = base / (src + ".html")
+        dest = root / (name + ".html")
+        if include_proofs and path.is_file() and path.resolve() != dest.resolve():
+            copyfile(path, dest)
+    sections = []
+    for title, trials in TRIALS:
+        items = []
+        for name, label, hint in trials:
+            file = root / (name + ".html")
+            if file.is_file():
+                items.append(dict(name=name, label=label, hint=hint))
+        if items:
+            sections.append(dict(title=title, items=items))
+    image = base / "specimen.png"
+    doc = dict(
+        sections=sections,
+        specimen=(root / "specimen.html").is_file(),
+        plate=b64encode(image.read_bytes()).decode("ascii") if image.is_file() else "",
+    )
+    write_page(root, "notices", notices(root))
+    write_page(root, "index", doc)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root", type=Path, default=ROOT)
+    p.add_argument("--no-copy", action="store_true")
+    args = p.parse_args()
+    build(args.root, not args.no_copy)

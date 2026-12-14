@@ -30,7 +30,7 @@ def collect(root):
         assert scribe[k] == modes[k]
     columns = take("column-test/summary")
     result = dict(
-        schema=1,
+        schema=2,
         reconstruction=fit,
         tree=dict(
             total=tree["total"],
@@ -90,8 +90,47 @@ def collect(root):
         )
     result["jibo_data"] = take("jibo/control")
     result["jibo_counts"] = take("jibo/groups")["splits"]
+    annotated = take("jibo/catalog")
+    assert not annotated["provisional"]
+    result["jibo_join"] = select(annotated, ["doi", "credit", "joins", "versions"])
+    result["jibo_clusters"] = {
+        name: select(row, ["overall", "multiple", "balanced"])
+        for name, row in take("jibo/clusters")["test"].items()
+    }
+    labels = take("jibo-test/summary")
+    result["jibo"] = select(
+        labels, ["sounds", "eligible", "each", "comparisons", "readers", "source"]
+    ) | dict(
+        metrics={
+            k: select(v, ["primary", "rare", "common", "current", "variant", "all"])
+            | dict(pairs=select(v["pairs"], ["overall", "repeated_base"]))
+            for k, v in labels["metrics"].items()
+        }
+    )
+    context = take("spelling/ensemble-test")
+    result["context"] = select(context, ["config", "curve"])
+    for split in ("unseen", "supported"):
+        state = context[split]
+        result["context"][split] = select(state, ["n", "books", "pages", "paired"]) | dict(
+            scores={
+                k: select(s, ["top1", "bits", "macro", "brier", "books", "book_mean"])
+                for k, s in state["scores"].items()
+            }
+        )
     result["weights"] = {}
-    for name in ["tree", "cast", "modes", "scribe", "column-ink", "jibo-reader", "spelling-model"]:
+    for name in [
+        "tree",
+        "cast",
+        "modes",
+        "scribe",
+        "column-ink",
+        "jibo-reader",
+        "jibo-model",
+        "spelling-model",
+        "spelling-mixed",
+        "spelling-global",
+        "spelling-second",
+    ]:
         p = root / name / "model.safetensors"
         c = take(name + "/config")
         result["weights"][name] = select(c, ["selected", "steps", "seed", "parameters"]) | dict(

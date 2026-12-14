@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>変体仮名の使い分け　作字実験室</title>
+<style>
+/*CSS*/
+@font-face{font-family:Book;src:url(data:font/woff2;base64,/*FONT*/) format('woff2');font-display:block}
+body{max-width:1340px}
+#space{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(360px,1.35fr);gap:16px;align-items:start}
+.heading{margin-bottom:14px}
+.heading p{margin:5px 0}
+#story,#examples,#picked{display:block;width:100%;resize:vertical}
+#story{font:500 21px/1.6 var(--serif)}
+#picked,#examples{font:25px/1.5 Book,var(--serif);color:var(--ink)}
+#examples{font-size:23px}
+#style{max-width:240px}
+label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size:13px}
+.scale{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#strength{flex:1;min-width:60px}
+#run{margin:10px 0 0;padding:11px;font-size:15px;width:100%}
+#stats{font-size:13px;margin:12px 0;color:var(--sub)}
+.scroll{max-height:363px}
+#words{display:flex;gap:5px 3px;flex-wrap:wrap;align-items:stretch}
+#words button,#words .other{display:grid;place-items:center;grid-template-rows:18px 56px 18px;min-width:0;padding:2px 0 3px;width:58px;font-size:12px;text-align:center}
+#words button{border-color:transparent;border-radius:3px}
+#words button[aria-pressed=true]{border-color:var(--teal)}
+#words button:hover{border-color:var(--line)}
+#words button.lock{box-shadow:inset 0 -2px var(--wine)}
+#words small{font:11px/1 ui-monospace,monospace}
+#words .other{color:var(--sub);box-shadow:inset 0 -1px #bfbfb9}
+#words .other b{font:22px var(--serif)}
+#words .newline{flex-basis:100%;height:1px;background:var(--line)}
+.letter{font:51px/1 Book;display:grid;place-items:center;color:var(--ink);font-synthesis:none}
+.alt .letter{font-feature-settings:"ss01" 1}
+#scaleLabel{display:inline-block;width:42px}
+#heading{line-height:1.5}
+#choices{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(127px,1fr));padding-top:10px}
+#choices button{padding:9px;text-align:left;min-width:0}
+#choices span{display:block}
+#choices .letter{text-align:center;font-size:clamp(65px,7vw,95px);margin:6px 0}
+#choices small{display:block}
+#choices .mono{font-size:11px}
+#choices .percent{font-weight:bold;margin-top:8px;font-size:18px}
+#choices .gauge{width:100%;height:5px;background:#e8e8e1;margin:3px 0 10px}
+#choices .gauge i{height:100%;display:block;background:var(--teal)}
+#active,#detail{font-size:13px;overflow-wrap:anywhere;margin:8px 0}
+#selected{margin-top:14px;padding-top:16px;border-top:var(--rule)}
+.smallnum{font:13px ui-monospace,monospace;word-break:break-all}
+#matrix{padding:4px 0 8px}
+#matrix button{font-size:37px;padding:5px;width:50px;display:inline-grid;margin:2px}
+#policy .bar{gap:7px;margin:7px 0}
+#policy h2{font-size:19px}
+#policy .note{font-size:13px;color:var(--sub)}
+#history{padding:10px 0}
+#history summary{font-weight:bold}
+#status{font-weight:500;color:var(--wine)}
+#pressed{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:13px;overflow:auto;min-height:55px;margin:12px 0;background:#fffef8;padding:10px;border:var(--rule)}
+#pressed .bookline{writing-mode:vertical-rl;text-orientation:upright;font:39px/1.32 Book,var(--serif);max-height:520px;word-break:break-all;white-space:pre-wrap;flex-shrink:0}
+#pressed .bookline span{font:21px/1.8 var(--serif);color:var(--sub)}
+#pressed.alt{font-feature-settings:"ss01" 1}
+@media(max-width:850px){#space{grid-template-columns:1fr}#words button,#words .other{width:49px;grid-template-rows:18px 48px 18px}.letter{font-size:44px}#choices{grid-template-columns:repeat(auto-fit,minmax(121px,1fr))}}
+@media print{#space,header,.controls,h1,.heading,#history{display:none}#pressed{overflow:visible;margin:8px 0;flex-wrap:wrap}#pressed .bookline{max-height:720px}footer{font-size:11px}}
+</style>
+</head><body>
+<header><b>作字実験室　／　古典籍</b><nav><a href="index.html" id="top" hidden>一覧</a><a href="#selected">字ごとの選択</a><a href="#view">縦組み</a><a href="#history">学習と利用条件</a></nav></header>
+<div class="heading">
+ <h1>変体仮名の使い分け</h1>
+ <p class="sub">同じ「は」でも、周囲の文字と本ごとの好みで候補が変わります。生成済みの137字を使い、入力した文章に合わせてこの端末で推定します。</p>
+</div>
+<main>
+<div id="space">
+<section id="policy" class="panel">
+ <div class="bar between"><h2>翻刻を入れる</h2><select id="presets" aria-label="例文"><option value="">例文を選ぶ</option><option>はるのよのさくらの花</option><option>いろはにほへとちりぬるを</option><option>四の君にあはせ給</option><option>山の花のさくころには</option><option>春の野の若菜つみにと来しものを</option></select></div>
+ <textarea id="story" aria-label="本文" rows="3" maxlength="512" spellcheck="false">はるのよにはなをみる</textarea>
+ <p class="note">一行は縦の一列。前後4字までを使います。改行をまたぎません。入力に含む変体仮名はその位置に固定します。</p>
+ <div class="bar between"><h2>手本</h2><select id="style" aria-label="本の選択"><option value="">学習した15点を合わせる</option><option value="sample">自分で用例を指定</option></select></div>
+ <p class="note" id="source"></p>
+ <div id="personal" hidden>
+  <label class="line" for="examples">用例を平仮名・変体仮名で入力するか、下の一覧から追加</label>
+  <textarea id="examples" rows="2" maxlength="4096" placeholder="は𛂞𛂞" spellcheck="false"></textarea>
+  <div class="bar"><label>読み <select id="sound"></select></label><button id="clear">用例を消す</button></div>
+  <div id="matrix"></div>
+ </div>
+ <p class="note">選んだ資料でその読みの各形が何回出たかを使います。筆跡は変化しません。</p>
+ <div class="scale"><label for="strength">文脈の強さ</label><input id="strength" type="range" min="0" max="2" step="0.05" value="1"><output id="scaleLabel" for="strength">1.00</output></div>
+ <p class="note">0は頻度だけ、1は検証資料で調整した重みです。</p>
+ <button id="run" class="primary">候補を推定</button>
+ <div class="bar between"><button id="chance">確率で一案を引く</button><button id="reset">初期状態に戻す</button></div>
+ <p id="status" role="status"></p>
+</section>
+<section class="panel">
+ <div class="edge bar between"><h2>一字を選んで見比べる</h2><label><input id="second" type="checkbox">別の印字案</label></div>
+ <div class="scroll"><div id="words"></div></div>
+ <div id="stats"></div>
+ <div id="selected">
+  <div class="bar between"><h2 id="heading"></h2><button id="unlock">この位置の固定を外す</button></div>
+  <p id="active"></p>
+  <div id="choices"></div>
+  <p id="detail"></p>
+  <p class="sub">上の数字が文脈を加えた候補の確率です。「全体」は15点の頻度、「手本」は全体で補った指定資料の頻度です。正しい表記を保証する確率ではありません。</p>
+ </div>
+</section>
+</div>
+<section id="view">
+<div class="bar between"><h2>縦の試し刷り</h2><div class="group controls"><button id="plain">この選択を本文に移す</button><button id="download">選択と確率を保存</button><a class="btn" id="cast" hidden>選んだ仮名を作字</a><button id="print">印刷</button></div></div>
+<div id="pressed"></div>
+<div class="controls">
+<label class="line" for="picked">選択した Unicode 文字列</label>
+<textarea id="picked" rows="2" readonly></textarea>
+<p class="sub">墨色は生成字、灰色は収録外の文字を端末の書体で表示。単字を縦組みにしたもので、字をまたぐ連綿は含みません。用例の字形も同じ試作フォントで示しています。</p>
+</div>
+</section>
+<details id="history">
+ <summary>学習条件・読み方</summary>
+ <p>列の順番を確認でき、字母ラベルが付いた学習用の15点、156,015か所を利用。前後4字以内の翻刻・文字種・位置から、4個の小さなニューラルネットワークが頻度の補正量を予測します。仮名を固定しても周囲にその指定は伝えません。</p>
+ <p>学習と検証の資料から外した4点で、約12%の別ページから手本を取った場合に、残る28,563か所で資料と一致した第1候補は77.4%。手本の頻度だけでは73.8%。位置を交換した対照では72.7%。28,563件中20,035件を『雨月物語』が占めます。一般の古文や現代語で同じ割合になるとは限りません。</p>
+ <p>資料名は<a href="https://www.jstage.jst.go.jp/article/jjsai/35/3/35_366/_pdf/-char/ja#page=3">『人工知能』35巻3号の表1</a>に従いました。訓練と評価の分割はこの実験で別に設定しました。</p>
+</details>
+</main>
+<footer><b>研究用の試作　／　作字実験室</b><p>学習済みパラメーター、頻度表、生成フォントの出典と利用条件</p><p><!--ACK--></p><p>字母注釈と翻刻列を対応づけ、使用頻度の集計と文脈モデルの学習を行いました。これらのデータと生成字には <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> を適用します。入力した本文はブラウザ内で処理します。</p></footer>
+<script>
+"use strict";
+/*ENGINE*/
+const bundle=/*PARAMS*/;
+const rule=makeRules(bundle);
+const names={"100241706":"虚南留別志","100249376":"御前菓子秘伝抄","100249476":"飯百珍","100249537":"料理珍味集","200003076":"好色一代男","200003967":"おらが春","200004148":"椿説弓張月","200005598":"傾城買四十八手","200005798":"世間胸算用","200006665":"吉利支丹物語","200008316":"武家義理物語","200010454":"源氏物語","200014685":"南総里見八犬伝","200015779":"浮世風呂","200021637":"当世料理"};
+const $=id=>document.getElementById(id), tag=(el,txt,cls="")=>{const e=document.createElement(el);e.textContent=txt;e.className=cls;return e};
+const clicker=(txt,fn,cls)=>{const e=tag("button",txt,cls);e.onclick=fn;return e};
+const pct=x=>(100*x).toFixed(1)+"%";
+const shape=v=>v.base?"字母「"+v.base+"」":"平仮名";
+let fixed={}, current=1, doc=null, draws=null, timer=null;
+function quality(){
+ $("scaleLabel").value=Number($("strength").value).toFixed(2);
+}
+function guide(){
+ const id=$("style").value;
+ $("personal").hidden=id!=="sample";
+ $("source").textContent=id==="sample"?"下の用例の出現回数で調整します。":id?"『"+names[id]+"』 "+id+"　"+bundle.books[id].reduce((a,b)=>a+b,0).toLocaleString()+"か所":"全15点　156,015か所";
+}
+function alphabet(){
+ $("matrix").replaceChildren();
+ for(const v of bundle.choices[rule.bySound.get($("sound").value)].filter(Boolean)){
+  const f=rule.form(v);
+  const b=clicker(f.char,()=>{if($("examples").value.length<4094)$("examples").value+=f.char;run()},"letter");
+  b.title=shape(f)+"　U+"+f.scalar.toString(16).toUpperCase();
+  b.setAttribute("aria-label",b.title);$("matrix").append(b)
+ }
+}
+function constrain(i,c){
+ if(c===null){
+  delete fixed[i];
+  const tok=Array.from($("story").value);
+  tok[i-1]=Array.from(doc.transcript)[i-1];$("story").value=tok.join("")
+ }else fixed[i]=c;
+ run()
+}
+function focus(){
+ const pos=doc.positions.find(p=>p.index===current)||doc.positions[0];
+ $("selected").hidden=!pos;
+ if(!pos)return;
+ current=pos.index;
+ document.querySelectorAll("#words button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.index==current)));
+ $("heading").textContent=pos.index+"字目　「"+pos.sound+"」";
+ $("unlock").disabled=!pos.locked;
+ $("active").textContent=(pos.locked?"この位置は固定中。":draws?"確率に応じて抽選。":"第1候補を選択。")+"下の字を押すとこの位置だけを固定できます。";
+ const box=$("choices");box.replaceChildren();
+ for(const f of [...pos.candidates].sort((a,b)=>a.rank-b.rank)){
+  const el=clicker("",()=>constrain(pos.index,f.char));
+  el.setAttribute("aria-pressed",String(f.char===pos.char));el.title=shape(f)+" "+f.code;
+  el.setAttribute("aria-label",el.title+" "+pct(f.probability));
+  const val=tag("span","","gauge"),bar=tag("i","");bar.style.width=pct(f.probability);val.append(bar);
+  el.append(tag("small",f.code,"mono"),tag("span",f.char,"letter"),tag("b",shape(f)),tag("span",pct(f.probability),"percent"),val,
+    tag("small","全体　"+pct(f.pooled)),tag("small",doc.examples?"手本　"+pct(f.book)+"（"+f.count+"例）":"手本　未指定"));
+  box.append(el)
+ }
+ const f=pos.candidates.find(t=>t.char===pos.char);
+ $("detail").textContent="選択中　"+f.code+"　"+(f.mj||"")+"　／　資料の注釈　"+f.source.join("、");
+ $("sound").value=pos.sound;alphabet()
+}
+function render(){
+ const entries=new Map(doc.positions.map(p=>[p.index,p]));
+ const original=Array.from(doc.transcript);
+ const panel=$("words"), paper=$("pressed"),txt=$("picked");
+ const scroll=panel.parentNode.scrollTop;
+ panel.replaceChildren();paper.replaceChildren();
+ const glyphs=Array.from(doc.result);
+ let line=tag("div","","bookline");
+ let changes=0;
+ for(let i=0;i<glyphs.length;i++){
+  const c=glyphs[i];
+  if(c==="\n"){
+    panel.append(tag("div","","newline"));
+    paper.append(line);line=tag("div","","bookline");continue
+  }
+  const p=entries.get(i+1);
+  if(p){
+   const el=clicker("",()=>{current=p.index;focus()},p.locked?"lock":"");
+   const selected=p.candidates.find(f=>f.char===c);
+   const freq=p.candidates.reduce((a,b)=>a.book>=b.book?a:b);
+   const changed=p.best!==freq.char;
+   if(changed)changes++;
+   el.dataset.index=p.index;
+   el.title=p.index+"字目　"+original[i]+"　"+shape(selected)+"　"+selected.code;
+   el.setAttribute("aria-label",el.title);
+   el.append(tag("span",original[i],changed?"caution":""),tag("span",c,"letter"),tag("small",p.locked?"固定":pct(selected.probability)));
+   panel.append(el);line.append(document.createTextNode(c))
+  }else{
+   const el=tag("div","","other");
+   el.append(tag("span",""),tag("b",c),tag("small","—"));
+   panel.append(el);line.append(tag("span",c))
+  }
+ }
+ paper.append(line);txt.value=doc.result;
+ panel.parentNode.scrollTop=scroll;
+ $("stats").textContent="対象 "+doc.positions.length+"か所。文脈で第1候補が変わった読みを朱色で表示（"+changes+"か所）。下線は手動の指定です。";
+ $("download").disabled=!doc.positions.length;
+ const selected=Array.from(new Set(doc.positions.map(p=>p.char)));
+ $("cast").hidden=!served||!selected.length||selected.length>32;
+ $("cast").href="jibo.html#forms="+encodeURIComponent(selected.join(""));
+ focus()
+}
+function run(){
+ clearTimeout(timer);$("status").textContent="";
+ try{
+   const source=$("style").value,book=source==="sample"?"":source;
+   const sample=source==="sample"?$("examples").value:"";
+   const text=$("story").value;
+   doc=rule.choose(text,book,sample,Number($("strength").value),fixed,draws);
+   render();
+   if(!doc.positions.length)$("status").textContent="平仮名か変体仮名を入れてください。";
+ }catch(e){
+   $("status").textContent=e.message;
+   doc=null;$("cast").hidden=true;
+   $("download").disabled=true;$("selected").hidden=true;
+   $("words").replaceChildren();$("stats").textContent="";$("pressed").replaceChildren();$("picked").value="";
+ }
+}
+function pending(){
+ clearTimeout(timer);timer=setTimeout(run,170)
+}
+function startOver(){
+ fixed={};draws=null;current=1;pending()
+}
+function reset(){
+ $("style").value="";$("presets").value="";$("story").value=$("story").defaultValue;
+ $("examples").value="";$("strength").value="1";$("second").checked=false;
+ switchPrint();quality();guide();fixed={};current=1;draws=null;run()
+}
+function switchPrint(){
+ for(const name of ["words","choices","pressed"])$(name).classList.toggle("alt",$("second").checked)
+}
+function save(){
+ if(!doc)return;
+ const exportDoc={...doc,models:bundle.settings.models,source:bundle.source,alternate:$("second").checked,
+   examplesText:$("style").value==="sample"?$("examples").value:""};
+ const uri=URL.createObjectURL(new Blob([JSON.stringify(exportDoc,null,1)],{type:"application/json;charset=utf-8"}));
+ const el=tag("a","");el.href=uri;el.download="InkLab-choices.json";el.click();setTimeout(()=>URL.revokeObjectURL(uri),1100)
+}
+for(const id of Object.keys(bundle.books))$("style").add(new Option(names[id],id));
+for(const c of rule.bySound.keys())$("sound").add(new Option(c,c));
+$("sound").value="は";
+$("strength").oninput=()=>{quality();pending()};
+$("presets").onchange=()=>{if($("presets").value){$("story").value=$("presets").value;startOver();run()}};
+$("story").oninput=()=>{$("presets").value="";startOver()};
+$("style").onchange=()=>{guide();run()};
+$("examples").oninput=pending;$("sound").onchange=alphabet;
+$("clear").onclick=()=>{$("examples").value="";run()};
+$("unlock").onclick=()=>constrain(current,null);
+$("run").onclick=()=>{draws=null;run()};
+$("chance").onclick=()=>{draws=Float64Array.from(crypto.getRandomValues(new Uint32Array(512)),v=>v/4294967296);run()};
+$("reset").onclick=reset;$("second").onchange=switchPrint;
+$("print").onclick=()=>window.print();$("download").onclick=save;
+$("plain").onclick=()=>{if(doc){$("story").value=doc.result;fixed={};draws=null;run()}};
+const params=new URLSearchParams(location.search);
+const served=["127.0.0.1","localhost"].includes(location.hostname)&&location.pathname==="/spelling.html";
+$("top").hidden=!served;
+if(params.has("text"))$("story").value=Array.from(params.get("text")).slice(0,128).join("");
+if(params.has("book")&&Object.hasOwn(names,params.get("book")))$("style").value=params.get("book");
+guide();quality();run();
+Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>document.body.classList.add("ready")).catch(()=>{$("status").textContent="試し刷りフォントの読み込みに失敗しました。"});
+</script>
+</body>
+</html>

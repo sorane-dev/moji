@@ -307,6 +307,11 @@ def main():
     jibo_draft.arguments(
         command("jibo", jibo_draft.run, "同じ翻刻の異なる字形を選んで崩し字を生成")
     )
+    import spelling_engine
+
+    spelling_engine.arguments(
+        command("spelling", spelling_engine.make, "文章から変体仮名を選び、試作フォントにする")
+    )
     import column_draft
 
     column_draft.arguments(
