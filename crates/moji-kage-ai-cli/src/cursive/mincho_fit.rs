@@ -1,5 +1,6 @@
 //! Return brush measurements to Mincho strokes, preserving stroke order,
 //! endpoints' codes and the renderer's own terminals. No Noto data enters here.
+pub(crate) mod junction;
 use super::*;
 use moji_kage_engine::{
     AnalyzedStroke, MinchoParams, analyze_strokes, mincho::render_analyzed_stroke, to_svg_path,
@@ -239,6 +240,36 @@ fn fit(r: &Input, font: &RefFont) -> Result<([Vec<u8>; 5], Value), String> {
     fit_expanded(r, &path, &ex.strokes)
 }
 
+fn guidance(
+    r: &Input,
+    strokes: &[Stroke],
+    reference: &[u8],
+    ctx: &[AnalyzedStroke<'_>],
+    p: &MinchoParams,
+) -> Vec<Trial> {
+    let glyph = KageGlyph {
+        entries: strokes
+            .iter()
+            .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s)))
+            .collect(),
+    };
+    let target = build_target_glyph(
+        &r.kage,
+        floats(reference),
+        ScriptHint::Unknown,
+        0.95,
+        1,
+        false,
+    );
+    // No path joining, trimming, terminal additions or reordering.
+    let mut brush = pen::infer(&target, &glyph, reference, false);
+    pen::fit(&mut brush, reference);
+    ctx.iter()
+        .zip(brush.iter())
+        .map(|(a, b)| project(a, b, p))
+        .collect()
+}
+
 pub(super) fn fit_expanded(
     r: &Input,
     reference_path: &kurbo::BezPath,
@@ -250,30 +281,9 @@ pub(super) fn fit_expanded(
         return Err("unsupported expansion".into());
     }
     let reference = rasterize_kage_path(reference_path, 128);
-    let glyph = KageGlyph {
-        entries: strokes
-            .iter()
-            .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s)))
-            .collect(),
-    };
-    let target = build_target_glyph(
-        &r.kage,
-        floats(&reference),
-        ScriptHint::Unknown,
-        0.95,
-        1,
-        false,
-    );
-    // No path joining, trimming, terminal additions or reordering.
-    let mut brush = pen::infer(&target, &glyph, &reference, false);
-    pen::fit(&mut brush, &reference);
     let p = MinchoParams::default();
     let ctx = analyze_strokes(strokes, &p);
-    let guide: Vec<_> = ctx
-        .iter()
-        .zip(brush.iter())
-        .map(|(a, b)| project(a, b, &p))
-        .collect();
+    let guide = guidance(r, strokes, &reference, &ctx, &p);
     let control = optimize(&ctx, &p, &reference, None);
     let guided = optimize(&ctx, &p, &reference, Some(&guide));
     let mut data = json!({"kage":r.kage,"cp":r.cp});
