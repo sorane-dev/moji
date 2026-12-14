@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校正台｜作字実験室</title>
+<!--STYLE-->
+<style>
+#queue{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px;max-height:138px;overflow:auto;padding:2px}
+#queue button{padding:3px;font-size:11px}
+#queue [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--teal)}
+#queue .swatch{margin:0;mix-blend-mode:multiply}
+#queue .seen{border-bottom:3px solid var(--teal)}
+#queue .seen.flag{border-bottom-color:var(--wine)}
+#queue small{font-size:11px;text-align:center;display:block}
+#upper{display:flex;align-items:flex-end;gap:16px;justify-content:space-between}
+#upper p{margin-bottom:3px}
+#zoom{margin-top:6px;cursor:crosshair;width:min(100%,450px)}
+#words{font-size:14px;margin-bottom:6px;min-height:3.2em}
+#notes{width:100%;margin:8px 0}
+#metrics{margin:15px 0}
+#notes-status{overflow-wrap:anywhere}
+#alternatives .swatch{mix-blend-mode:multiply}
+#alternatives{grid-template-columns:repeat(4,minmax(0,1fr))}
+#tally{font:16px/1.6 var(--serif)}
+#tally strong{font-size:27px}
+#burden{display:flex;height:14px;gap:1px;border-radius:2px;overflow:hidden}
+#burden span{display:block;min-width:0}
+#comparison{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+#definitions{max-width:80ch}
+#grade button[aria-pressed=true]{background:var(--teal);color:white}
+#grade button[data-grade="check"][aria-pressed=true]{background:var(--wine)}
+@media(max-width:950px){#upper{display:block}#alternatives{grid-template-columns:repeat(3,minmax(0,1fr))}#comparison{grid-template-columns:1fr}}
+@media(max-width:580px){#queue{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));max-height:112px}#alternatives{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="roles.html">構成式と用例</a><a href="pieces.html">漢字を組む</a><a href="studio.html?input=roles&amp;engine=proof">校正しながら作る</a></nav></header>
+<main>
+<div id="upper"><div><h1>校正台</h1><p>崩れた箇所はどこか。別の字での用例と候補どうしを比べ、先に見たい字と場所を提案します。</p></div><p class="kicker">CJK　／　PROOF</p></div>
+<div class="bar between controls">
+<div class="group">
+<select id="set" aria-label="文字群"><option value="test">評価401字</option><option value="gallery">展示63字</option></select>
+<select id="cut" aria-label="書体"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select>
+<select id="policy" aria-label="選び方"></select>
+<select id="sort" aria-label="並び方"><option value="risk">要確認度順</option><option value="code">文字コード順</option><option value="later">低い順</option></select>
+<select id="filter" aria-label="絞り込み">
+<option value="all">すべて</option><option value="due">未確認</option><option value="flag">見直し</option>
+<option value="miss">構造に差</option><option value="quiet">低いのに差</option><option value="unlike">別字と照合</option>
+<option value="fixed">自動選択で解消</option><option value="introduced">自動選択で新たに差</option>
+</select><input type="search" id="search" size="10" placeholder="字・式・部品" aria-label="字か構成式で検索">
+</div>
+<div class="group"><button id="prev" aria-label="一つ前">←</button><button id="next" aria-label="次へ">→</button><small id="count"></small></div>
+</div>
+<div id="queue" class="controls" aria-label="校正する字を選ぶ"></div>
+<p class="sub" id="summary"></p>
+<section id="inspect" class="atlas grid">
+<article class="panel">
+<div class="bar between"><h2 id="title"></h2><span class="kicker" id="cp"></span></div>
+<div class="group controls">
+<label><input type="checkbox" id="marks" checked>見直しの提案</label>
+<label><input type="checkbox" id="truth">実物との差</label>
+<label><input type="checkbox" id="overlay">印字を重ねる</label>
+</div>
+<canvas id="zoom" width="512" height="512" class="large-print" aria-label="字面と点検位置。押すと自分の印が付く"></canvas>
+<p class="sub" id="key"><b class="caution">朱丸</b>は優先箇所、<strong>緑の四角</strong>は実物との差の推定位置です。画面上を押すと青の印を残せます。</p>
+<p id="words"></p>
+<div id="grade" class="group controls"><button data-grade="ok">確認済み</button><button data-grade="check">見直し</button><button id="clear">印を消す</button><button data-grade="">保留</button></div>
+<textarea rows="2" placeholder="部品の違い、左右の空き、つぶれなど" id="notes" aria-label="校正メモ"></textarea>
+<div class="group controls"><button id="save">記録を保存</button><label class="btn" for="read">続きから</label><input id="read" type="file" accept=".json" hidden><button id="todo">次の未確認</button></div>
+<p id="notes-status" class="sub" role="status"></p>
+</article>
+<article class="panel">
+<div class="bar between"><h2>どの案を使うか</h2><a class="btn" id="edit">作字画面で選び直す</a></div>
+<p id="basis"></p>
+<div id="alternatives" class="squares"></div>
+<p class="sub" id="pick-text"></p>
+<p class="sub">番号が同じ案は同じ形。要確認度は校正を先に行う目安です。書体としての良し悪しや誤字の確率を示す値ではありません。</p>
+<div class="group"><a id="detail">他の作り方と比較</a><a id="font" download>この条件の OTF</a><a id="ofl" download>利用条件</a></div>
+<details id="answer">
+<summary>採点後の実物と照合する</summary>
+<div id="reference" class="squares"></div>
+<p id="test-score" class="sub"></p>
+</details>
+</article></section>
+<section id="comparison" class="grid">
+<article class="panel"><h2>点検する順序の効果</h2>
+<p id="coverage"></p>
+<div class="group"><label>先に見る割合 <input id="fraction" type="range" min="5" max="95" value="50" step="5"><output id="ratio"></output></label></div>
+<div id="tally"></div><div id="burden" aria-label="構造に差がある字形のうち先に拾う数と残る数"></div>
+<p id="pending" class="sub"></p>
+<div class="scroll"><table><thead><tr><th>推定に使う情報</th><th>AUC ↑</th><th>95%区間</th><th>先に拾う割合</th></tr></thead><tbody id="tests"></tbody></table></div>
+<p class="sub">表は「隙間を確保」で半数の印字を先に点検した結果です。AUC は構造に差のある字が差のない字より先になる確率に相当し、同点は半分。印字の違いが明らかな場合でも書体の許容範囲内の変化かもしれません。</p></article>
+<article class="panel">
+<h2>候補を取り替えるとどうなるか</h2>
+<p id="scope"></p>
+<div class="scroll"><table><thead><tr><th>採用基準</th><th>構造に差 ↓</th><th>別書体で照合 ↑</th><th>黒み差 ↓</th><th>IoU ↑</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="diff"></p>
+<p id="sites"></p>
+<p class="sub">黒み差は面積率の差の絶対値（ポイント）。IoU は128画素、被覆率約50%で見た重なり。照合は別書体の同じ字も含む辞書で勾配の分布が最も近かった割合です。</p>
+<button id="report">この群の集計を保存</button>
+</article></section>
+<details id="definitions"><summary>学習と検査の条件</summary>
+<p>構成式と明朝・ゴシックの指定から、学習した他の完成字を参照し、部品の出典、画間、輪郭の調整を変えた案を最大21個作ります。各案をいったん OTF にしてから印字しました。要確認度の推定には、同じ位置の用例数、予測した濃度や横断した黒い区間の数とのずれ、黒い島や閉じた白の数、八方向から走査したときの島の発生や合流などを使います。作字・校正の提案とも、実物やその文字の別書体を見せていません。</p>
+<p>学習外の開発用428字について作った候補を使って、要確認度、候補を替えたときの効果、見直す位置を別々に学習しました。採点用の実物では、一つだった黒い島が分かれる、複数の島がつながる、島や穴が増減するといった対応の違いを数えます。7画素に満たない領域は除きます。この検査には、位置のずれ、線の接触、字体として有意な違いが混ざっています。</p>
+<p>四角の位置は実物と候補の両方から求めた近似です。増減した島や穴なら重心に近い領域内の点、結合・分離なら両者が重なる部分のうち近接した二領域の中間を取ります。校正者の判断と照合した正解ではありません。候補を替えると点検位置も変化します。95%区間は明朝とゴシックを同じ字で束ねて2,000回再標本化しました。</p>
+</details>
+</main>
+<footer>メモはこの画面だけで扱います。タブを閉じる前に「記録を保存」で書き出してください。<a href="notices.html">出典と利用条件</a></footer>
+<!--LIB--><!--COMPARE-->
+<script>
+const D=/*DATA*/;
+const labels={narrow:'隙間を確保',pressure:'画間と輪郭',matched:'用例を選んだ直後',risk:'要確認度が低い案',gap:'接触と切れを重視',balanced:'形と黒みと接触',cautious:'改善幅が大きい場合',fit:'形を重視',real:'実物'};
+const names={support:'用例と出典',field:'＋墨の分布',lines:'＋線の数',loops:'＋島と穴',all:'＋出現と合流',count_only:'島と穴だけ',events_only:'出現と合流だけ',margin:'照合の得点差'};
+const errors={added:'島が増加',lost:'島が消失',split:'島が分離',merged:'島が結合',lost_counter:'穴が消失',extra_counter:'穴が増加'};
+const q=new URLSearchParams(location.search),el=id=>$('#'+id),val=id=>el(id).value;
+const policy=()=>val('policy'),group=()=>D.experiments[val('set')],font=()=>group().data.find(r=>r.style===val('cut'));
+const entries=new Map(),key=(r,k=policy())=>[r.kind,r.style,r.letter,r.methods[k].no].join('/');
+const notes=(r,k=policy())=>entries.get(key(r,k))||{grade:'',text:'',points:[]};
+const show=(id,t)=>el(id).textContent=t;
+let all=[],row,which=0;
+function update(change){
+ if(!row)return;
+ const state=Object.assign({},notes(row),change);
+ if(!state.grade&&!state.text&&!state.points.length)entries.delete(key(row));else entries.set(key(row),state);
+ reflect();display();
+}
+function reflect(){
+ if(!row)return;
+ const state=notes(row);
+ for(const b of $$('#grade button[data-grade]'))b.setAttribute('aria-pressed',String(state.grade===b.dataset.grade));
+ const here=el('queue').children[which];
+ if(here){
+    here.classList.toggle('seen',!!state.grade);here.classList.toggle('flag',state.grade==='check')
+ }
+ show('notes-status',entries.size+' 件をこの画面で保持中。同じ形の案は記録を共有します。閉じる前に保存してください。')
+}
+function reset(want){
+ let rows=font().rows.slice();
+ const k=policy(),filter=val('filter'),s=val('search').trim();
+ if(s)rows=rows.filter(r=>(r.letter+r.formula).includes(s));
+ const ok=r=>r.methods[k];
+ const use={all:()=>true,due:r=>!notes(r).grade,flag:r=>notes(r).grade==='check',
+  miss:r=>ok(r).sites.length,quiet:r=>ok(r).risk<.35&&ok(r).sites.length,unlike:r=>ok(r).identity!==r.letter,
+  fixed:r=>r.methods.narrow.sites.length&&!r.methods.cautious.sites.length,
+  introduced:r=>!r.methods.narrow.sites.length&&r.methods.cautious.sites.length};
+ if(val('filter')!=='all')rows=rows.filter(use[filter]);
+ const sort=val('sort');
+ rows.sort((a,b)=>sort==='code'?a.letter.codePointAt(0)-b.letter.codePointAt(0):(sort==='later'?-1:1)*(ok(b).risk-ok(a).risk));
+ all=rows;
+ const queue=el('queue');
+ queue.replaceChildren(...all.map((r,i)=>{
+   const b=swatch(r,k,'',percentage(ok(r).risk,0),()=>pick(i));
+   b.setAttribute('aria-label',r.letter+' '+r.formula);b.title=r.letter+'　'+r.formula;
+   b.classList.toggle('seen',!!notes(r).grade);b.classList.toggle('flag',notes(r).grade==='check');return b;
+ }));
+ for(const c of ['next','prev'])el(c).disabled=!all.length;
+ el('inspect').hidden=!all.length;
+ show('summary',all.length?'下線のある字は確認済みか見直しです。絞り込みは選び直したときに更新します。':'該当する字がありません。条件を変えてください。');
+ if(all.length)pick(Math.max(0,all.findIndex(r=>r.letter===want)));
+ else{row=null;show('count','0 字')}
+ statistics()
+}
+function pick(j){
+ if(!all.length)return;
+ which=(j+all.length)%all.length;
+ row=all[which];
+ const k=policy(),m=row.methods[k],r=row;
+ show('title',r.letter+'　'+r.formula);
+ show('cp',cpText(r.letter.codePointAt(0)));
+ show('count',(which+1)+' / '+all.length+' 字');
+ show('words','案 '+m.no+'　要確認度 '+percentage(m.risk)+'　島・穴の予想 '+r.estimate.map(x=>Math.max(0,x).toFixed(1)).join('・')+'　印字 '+m.ink.join('・'));
+ show('basis',labels[k]+'　'+r.candidates+'案から採用した第'+m.no+'案。元字は「'+m.sources[0]+'」「'+m.sources[1]+'」。');
+ show('pick-text','この位置での用例は順に '+r.formulaCounts.map(n=>n.toLocaleString('ja-JP')).join('、')+' 字。各条件で選んだ案の番号と要確認度を表示しています。');
+ const queue=el('queue');
+ Array.from(queue.children).forEach((e,i)=>e.setAttribute('aria-pressed',String(i===which)));
+ const button=queue.children[which],h=button.offsetHeight;
+ const y=button.getBoundingClientRect().top-queue.getBoundingClientRect().top;
+ if(y<0||y+h>queue.clientHeight)queue.scrollTop+=y-(queue.clientHeight-h)*.5;
+ el('notes').value=notes(r).text;
+ el('alternatives').replaceChildren(...D.policies.map(w=>swatch(r,w,labels[w],'案 '+r.methods[w].no+' ・ '+percentage(r.methods[w].risk),()=>switchMode(w),k===w)));
+ el('reference').replaceChildren(...['real',k].map(w=>swatch(r,w,labels[w],'',()=>{el('overlay').checked=w==='real';display()})));
+ show('test-score','IoU '+friendly(m.iou)+'　別書体での照合 '+m.identity+'　対応の差　'+(m.sites.map(s=>errors[s[0]]).join('、')||'検出なし'));
+ el('font').href=font().source+'/InkLabCheck-'+r.style+'-'+k+'.otf';
+ el('ofl').href=font().license;
+ el('detail').href='roles.html?'+new URLSearchParams({char:r.letter,style:r.style,method:'narrow'});
+ el('edit').href='studio.html?'+new URLSearchParams({input:'roles',ids:r.formula,char:r.letter,style:r.style,engine:'proof',policy:k});
+ reflect();display()
+}
+function switchMode(k){
+ el('policy').value=k;reset(row?.letter)
+}
+function display(){
+ if(!row)return;
+ const k=policy(),m=row.methods[k],state=notes(row);
+ drawPrint(el('zoom'),row,k,'real',el('overlay').checked,(ctx,n)=>{
+   ctx.save();ctx.scale(n/128,n/128);
+   if(el('marks').checked)m.points.forEach(([x,y],i)=>{
+     ctx.lineWidth=1.25;ctx.strokeStyle=['#be4223','#cd6b47','#de9f70'][i];
+     ctx.setLineDash(i?[4,2]:[]);ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.stroke()
+   });
+   ctx.setLineDash([]);
+   if(el('truth').checked)for(const [t,x,y] of m.sites){
+     ctx.lineWidth=1.3;ctx.strokeStyle='#007161';ctx.strokeRect(x-5,y-5,10,10)
+   }
+   for(const [x,y] of state.points){
+     circle(ctx,x,y,2.5,'white');circle(ctx,x,y,1.8,'#2863c7')
+   }
+   ctx.restore()
+ });
+}
+function progress(){
+ const summary=group().summary,portion=Number(val('fraction'))/100;
+ const a=group().data.flatMap(g=>g.rows.map(r=>r.methods[policy()])).sort((x,y)=>y.risk-x.risk);
+ const n=Math.round(a.length*portion),hits=a.filter(x=>x.sites.length).length;
+ const earlier=a.slice(0,n).filter(x=>x.sites.length).length;
+ show('ratio',percentage(portion,0));
+ show('coverage',labels[policy()]+'　'+summary.n+'文字の明朝とゴシック、計'+a.length+'字形をまとめて要確認度順に並べます。');
+ const v=document.createElement('strong');v.textContent=percentage(earlier/hits);
+ el('tally').replaceChildren('先に '+n+' 字形を見て、違いの ',v,' を発見');
+ el('burden').replaceChildren(...[earlier,hits-earlier].map((w,i)=>{
+   const s=document.createElement('span');s.style.flex=w+' 1 0';s.style.background=i?'#dfb794':'var(--teal)';return s
+ }));
+ show('pending','構造に差のある '+hits+' 件のうち '+earlier+' 件。残りの '+(a.length-n)+' 字形にも '+(hits-earlier)+' 件あります。')
+}
+function statistics(){
+ const summary=group().summary;
+ progress();
+ el('tests').replaceChildren();
+ for(const z of [...summary.detectors,{method:'margin',...summary.margin}]){
+   addRow(el('tests'),[names[z.method],friendly(z.auc),z.ci.map(x=>friendly(x)).join('〜'),percentage(z.queue['50'].recall)],z.method==='all');
+ }
+ const table=el('results');table.replaceChildren();
+ show('scope',summary.trials.toLocaleString('ja-JP')+' 案を作り、字形ごとに一つずつ採用して集計しました。');
+ const k=policy(),m=summary.methods[k];
+ for(const w of D.policies){
+   const v=summary.methods[w];
+   addRow(table,[clickLabel(labels[w],()=>switchMode(w)),percentage(v.gap),percentage(v.identify),friendly(v.black,2),friendly(v.iou)],k===w)
+ }
+ const delta=m.delta.error;
+ show('diff',k==='narrow'?'「隙間を確保」が比較の起点です。':'「隙間を確保」と比べて '+m.fixed+' 件の差が解消し、'+m.introduced+' 件で新たに差が出ました。変化は '+friendly(100*delta.mean,2)+' ポイント、95%区間は '+delta.ci.map(x=>friendly(x*100,2)).join('〜')+' ポイント。');
+ const a=m.localization.estimated;
+ show('sites','差の出た '+a.n+' 件のうち、第1候補の位置と対応の違いが同じ16画素四方のマスに入った割合は '+percentage(a[1].exact)+'、周囲8マスも含めると '+percentage(a[1].near)+' です。')
+}
+el('zoom').onclick=e=>{
+ if(!row)return;const box=e.target.getBoundingClientRect();
+ const x=Math.min(127,Math.max(0,Math.floor((e.clientX-box.left)*128/box.width))),y=Math.min(127,Math.max(0,Math.floor((e.clientY-box.top)*128/box.height)));
+ const p=notes(row).points.slice();
+ const i=p.findIndex(([a,b])=>Math.hypot(x-a,y-b)<4);
+ if(i>=0)p.splice(i,1);else if(p.length<40)p.push([x,y]);
+ update({points:p})
+};
+el('clear').onclick=()=>update({points:[]});
+for(const b of $$('#grade button[data-grade]'))b.onclick=()=>update({grade:b.dataset.grade});
+el('notes').maxLength=2000;el('notes').oninput=()=>update({text:el('notes').value});
+el('save').onclick=()=>saveFile('InkLab-review.json',JSON.stringify({format:'inklab-check-1',model:group().summary.model,entries:Array.from(entries)},null,2));
+el('read').onchange=async()=>{
+ const src=el('read').files[0];if(!src)return;
+ try{
+   if(src.size>16000000)throw Error();
+   const obj=JSON.parse(await src.text());
+   if(obj.format!=='inklab-check-1'||obj.model!==group().summary.model||!Array.isArray(obj.entries))throw Error();
+   const valid=new Set();
+   for(const ex of Object.values(D.experiments))for(const a of ex.data)for(const r of a.rows)for(const k of D.policies)valid.add(key(r,k));
+   const x=new Map(obj.entries);
+   for(const [k,v] of x){
+    if(!valid.has(k)||typeof v.text!=='string'||v.text.length>2000||!['','ok','check'].includes(v.grade)||!Array.isArray(v.points)||v.points.length>40||!v.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<128)))throw Error()
+   }
+   let cnt=0;
+   for(const [k,v] of x)if(!entries.has(k)){entries.set(k,v);cnt++}
+   reset(row?.letter);
+   show('notes-status',cnt+' 件を追加しました。この画面にあった記録を優先しています。')
+ }catch{show('notes-status','同じモデルの校正記録を選んでください。')}
+ el('read').value='';
+};
+el('todo').onclick=()=>{
+ for(let i=1;i<=all.length;i++)if(!notes(all[(which+i)%all.length]).grade){pick(which+i);return}
+ show('notes-status','表示中の全件を確認しました。記録を保存できます。')
+};
+el('report').onclick=()=>saveFile('InkLab-metrics-'+val('set')+'.json',JSON.stringify(group().summary,null,2));
+el('next').onclick=()=>pick(which+1);
+el('prev').onclick=()=>pick(which-1);
+for(const i of ['overlay','marks','truth'])el(i).onchange=display;
+for(const i of ['set','filter','sort'])el(i).onchange=()=>reset();
+for(const i of ['policy','cut'])el(i).onchange=()=>reset(row?.letter);
+el('fraction').oninput=progress;
+el('search').oninput=()=>reset();
+optionList(el('policy'),D.policies.map(k=>[k,labels[k]]));
+for(const i of ['policy','cut','set','filter']){
+ const init=q.get(i==='cut'?'style':i);
+ if(Array.from(el(i).options).some(o=>o.value===init))el(i).value=init
+}
+reset(q.get('char'));
+</script></html>

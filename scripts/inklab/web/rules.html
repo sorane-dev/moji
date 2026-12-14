@@ -1,0 +1,229 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>どの字を手本にするか　作字実験室</title>
+<!--STYLE--><style>
+#desk{grid-template-columns:minmax(300px, .8fr) minmax(0,1.24fr);align-items:start}
+#pool{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#pool button{padding:2px;position:relative}
+#pool button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--teal)}
+#pool button[aria-pressed=true] canvas{mix-blend-mode:multiply}
+#pool button:nth-child(17){grid-column:1}
+#targets{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
+#targets button{padding:0;background:white;border-color:transparent}
+#targets button[aria-pressed=true]{border-color:var(--teal)}
+#targets button:nth-child(20){grid-column:1}
+#check{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;margin-top:16px}
+#check figure{max-width:240px}
+#check canvas{background:white;width:100%;margin:auto}
+#check figcaption{font-size:13px;text-align:center}
+#check table{font-size:13px}
+#check td,#check th{padding:6px 4px}
+#check td:nth-child(2),#check th:nth-child(2){color:var(--teal);font-weight:600}
+#shots{overflow-wrap:anywhere;font:600 24px/1.5 var(--serif);letter-spacing:.06em;min-height:40px;margin:4px 0}
+#report{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px}
+#score{font-size:24px;letter-spacing:.015em}
+#more{margin-top:18px}
+#setting label{flex-wrap:wrap}
+#download{margin-right:10px}
+#member{overflow-wrap:anywhere;color:var(--teal)}
+.mini strong{font-size:18px;margin:0 8px 0 4px}
+.mini{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;align-items:baseline}
+#draw{margin:10px 0}
+.legend{font-size:12px;display:flex;gap:12px;flex-wrap:wrap}
+.legend span:before{display:inline-block;content:"";height:8px;width:8px;background:var(--color);margin-right:5px}
+@media(max-width:940px){#desk,#report{grid-template-columns:auto}#pool{grid-template-columns:repeat(12,minmax(0,1fr))}}
+@media(max-width:580px){#pool{grid-template-columns:repeat(9,minmax(0,1fr))}#check{grid-template-columns:auto;gap:4px}#check figure{margin:auto}#targets{grid-template-columns:repeat(7,minmax(0,1fr))}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="kana.html">かなを生成</a><a href="press.html">書体を移す</a><a href="marks.html">濁点</a><a href="notices.html">出典</a></nav></header>
+<main><h1>どの字を手本にするか</h1>
+<p>かなの書体を知るために、最初に一字だけ頼めるとしたら。40書体から、ある字の黒みや広がりが他の字についてどの程度の情報を持つかを学びました。</p>
+<div id="setting" class="bar between">
+<label>手本の書体 <select id="font"></select></label><small id="member"></small>
+<div class="group"><label>手本の選び方 <select id="rule"></select></label><div class="group" id="n"></div></div>
+</div>
+<div class="grid" id="desk">
+<section class="panel"><span class="kicker">INPUT　／　手本を追加・解除</span>
+<div id="shots" aria-live="polite"></div>
+<div class="group"><button id="empty">見本なし</button><button id="random">無作為に選び直す</button><button id="fill">全て使う</button></div>
+<p class="sub">先頭の16字が漢字。今回は左右の欄に同じ字はありません。手本に選んだ字だけを測って予測します。</p>
+<div id="pool"></div><div class="bar"><button id="download">計測を JSON 保存</button><a id="make">選んだ手本で作字</a></div>
+</section>
+<section class="panel">
+<span class="kicker">PREDICTION　／　残り38字の予測誤差</span>
+<div class="mini" id="values"></div>
+<p class="sub">各字を選ぶと予測と実測の違いが見られます。下の灰色の字は照合用の実物です。</p>
+<div id="targets"></div>
+<div id="check"><figure><canvas id="canvas" width="512" height="512"></canvas><figcaption id="caption"></figcaption></figure>
+<div class="scroll"><table><thead><tr><th>測定量</th><th>予測</th><th>実測</th></tr></thead><tbody id="measure"></tbody></table></div></div>
+<p class="sub">楕円は墨の重心と散らばりを表します。<strong>緑の実線が予測</strong>、<b class="caution">朱の破線が実測</b>です。重心と広がりは1,000分の一字単位。形の良し悪しや読みやすさの尺度ではありません。</p>
+</section></div>
+<section id="more"><h2>一字から十六字まで</h2>
+<div class="bar"><label>評価の対象 <select id="set"><option value="test">未学習の13書体</option><option value="extra">追加した9書体</option><option value="final">IPAex 2書体</option></select></label>
+<label>予測の誤差 <select id="feature"><option value="mae">10項目の標準化誤差</option><option value="ink_pp">面積率の差（ポイント）</option><option value="center_em">重心間の距離（千分の一字）</option><option value="spread_pct">広がりの対数差 × 100</option></select></label></div>
+<div id="report" class="grid"><div><div class="legend" id="legend"></div><svg role="img" id="draw" viewBox="0 0 550 275" aria-label="手本の数と予測誤差"></svg></div>
+<div class="scroll"><table><thead><tr><th>見本数</th><th>予測から選択</th><th>無作為</th><th>かな固定</th><th>漢字固定</th></tr></thead><tbody id="results"></tbody></table></div></div>
+<p id="writeup"></p>
+<details><summary>実験の読み方</summary>
+<p>文字ごとに平均的な計測値を持ち、他の書体で観測した変化と、全文字に共通の変化、漢字・平仮名・片仮名に共通の変化を加えます。手元の見本を与えたあと、予測の分散を最も下げそうな字から順に追加しました。選定の基準は訓練分だけで決めたため、同じ目標なら手本の書体を替えても順序は変わりません。</p>
+<p>黒みの対数、重心の二座標、広がりの対数二つ、傾きを表す相関、縁の強さの総量の対数、縁の向きの指標三つを比べます。各項目の差を学習書体のばらつきで割り、38字について絶対値の平均を求めました。下の図表はさらに書体の系列を等重みにした値です。追加9書体には袋文字やドット体も含みます。</p>
+</details></section></main>
+<footer>字の画像は各書体を FreeType で描画した見本です。日本語のかな・漢字を含む試験での結果です。<a href="notices.html">書体と利用条件</a></footer>
+<!--LIB--><script>
+const {model,sequence,pool,query,orders,faces,stats}=/*DATA*/;
+const byCode=c=>sequence.indexOf(c);
+const rules={all:'全体の予測',black:'黒み',position:'重心と広がり',hira:'平仮名重視',kata:'片仮名重視',kanji:'漢字から選ぶ',standard:'比較用かな16字',ref:'比較用漢字16字'};
+const counts=[1,2,4,8,16];
+let db,selected='ウへきル',char='か',face,picture,estimate,serial=0;
+const groupNames={test:'評価用',final:'追加確認',extra:'追加の9書体',val:'調整用'};
+function compute(observed,letters){
+ const {d,mean,basis,std,noise}=db,C=new Float64Array(d*d),z=new Float64Array(d),v=new Float64Array(d);
+ for(let r=0;r<d;r++)C[r*d+r]=1;
+ for(const c of letters){
+  const i=byCode(c);
+  for(let j=0;j<26;j++){
+   const b=basis[i][j];
+   let residual=(observed[i][j]-mean[i][j])/std[i][j],div=noise[j];
+   for(let k=0;k<d;k++){
+    let s=0;
+    for(let r=0;r<d;r++)s+=C[k*d+r]*b[r];
+    v[k]=s;div+=s*b[k];residual-=z[k]*b[k];
+   }
+   for(let k=0;k<d;k++){
+     const t=v[k]/div;z[k]+=t*residual;
+     for(let r=0;r<d;r++)C[k*d+r]-=t*v[r];
+   }
+  }
+ }
+ return [...query].map(c=>{
+  const i=byCode(c);
+  return mean[i].map((m,j)=>m+std[i][j]*basis[i][j].reduce((s,b,k)=>s+b*z[k],0))
+ });
+}
+function canvas(c,size=96){
+ const el=document.createElement('canvas');el.width=el.height=size;
+ const i=byCode(c);
+ const ctx=el.getContext('2d');
+ ctx.imageSmoothingQuality='high';
+ ctx.drawImage(picture,(i%12)*128,Math.floor(i/12)*128,128,128,0,0,size,size);
+ return el;
+}
+function letters(){
+ for(const [key,chars] of [['pool',pool],['targets',query]]){
+  $('#'+key).replaceChildren(...[...chars].map(c=>{
+    const b=document.createElement('button');b.title=c;b.dataset.char=c;b.ariaLabel=c;
+    b.append(canvas(c));b.onclick=()=>{
+      if(key==='pool'){selected=selected.includes(c)?selected.replace(c,''):selected+c;predict()}
+      else{char=c;inspect()}
+    };return b;
+  }));
+ }
+}
+function predict(){
+ if(!face||!db)return;
+ estimate=compute(face.features,selected);
+ $('#shots').textContent=selected||'なし';
+ for(const el of $$('#pool button'))el.ariaPressed=String(selected.includes(el.dataset.char));
+ for(const b of $$('#n button'))b.ariaPressed=String(orders[$('#rule').value].slice(0,Number(b.value))===selected);
+ const rows=estimate.map((v,k)=>{
+   const i=byCode(query[k]),y=face.features[i];
+   return [v.slice(0,10).reduce((s,t,j)=>s+Math.abs(t-y[j])/db.std[i][j]/10,0),Math.abs(Math.exp(v[0])-Math.exp(y[0]))*100,Math.hypot(v[1]-y[1],v[2]-y[2])*1000];
+ });
+ const mean=k=>rows.reduce((s,r)=>s+r[k],0)/rows.length;
+ $('#values').replaceChildren();
+ for(const [k,title] of ['標準化','面積率の差','重心の差'].entries()){
+   const el=document.createElement('span'),v=document.createElement('strong');el.append(title,v);
+   v.textContent=mean(k).toFixed([3,2,1][k])+['',' pt',''][k];v.id='value'+k;$('#values').append(el)
+ }
+ $('#make').href='studio.html?input=kana&char='+encodeURIComponent(char)+'&style='+encodeURIComponent(face.name)+'&refs='+encodeURIComponent(selected);
+ inspect();
+}
+function inspect(){
+ if(!estimate)return;
+ const x=estimate[query.indexOf(char)],y=face.features[byCode(char)];
+ for(const el of $$('#targets button'))el.ariaPressed=String(el.dataset.char===char);
+ const out=$('#canvas'),g=out.getContext('2d');g.clearRect(0,0,512,512);
+ g.globalAlpha=.4;g.drawImage(canvas(char,512),0,0);g.globalAlpha=1;
+ for(const [i,z] of [y,x].entries()){
+   const [u,v]=z.slice(1,3).map(a=>512*a),[a,b]=z.slice(3,5).map(t=>512*Math.exp(t)),r=z[5];
+   const color=i?'#006a5e':'#bb4228';
+   g.beginPath();g.strokeStyle=color;g.setLineDash(i?[]:[12,8]);g.lineWidth=4;
+   for(let j=0;j<=120;j++){
+     const t=j*Math.PI/60;
+     g.lineTo(u+1.42*a*Math.cos(t),v+1.42*b*(r*Math.cos(t)+Math.sqrt(Math.max(0,1-r*r))*Math.sin(t)));
+   }
+   g.stroke();g.setLineDash([]);circle(g,u,v,6,color);
+ }
+ $('#caption').textContent=char+'　'+cpText(char.codePointAt(0));
+ $('#measure').replaceChildren();
+ for(const [j,title] of ['黒み','左右の重心','上下の重心','横の広がり','縦の広がり','相関','縁の総量','縦横の偏り','斜めの偏り','軸への集中'].entries()){
+   const row=$('#measure').insertRow();row.insertCell().textContent=title;
+   for(const z of [x[j],y[j]])row.insertCell().textContent=!j?percentage(Math.exp(z),2):j<=4?((j<=2?z:Math.exp(z))*1000).toFixed(1):(j===6?Math.exp(z):z).toFixed(3);
+ }
+ $('#make').href='studio.html?input=kana&char='+encodeURIComponent(char)+'&style='+encodeURIComponent(face.name)+'&refs='+encodeURIComponent(selected);
+}
+async function change(){
+ const t=++serial,f=faces[$('#font').value],img=await imageOf(img64(f.ink));
+ if(t!==serial)return;
+ face=f;picture=img;
+ $('#member').textContent=groupNames[face.split]+'　'+face.name;
+ letters();predict();
+}
+function plot(){
+ const a=stats[$('#set').value],key=$('#feature').value;
+ const options=[['all','予測から選択','#007869'],['rand_kana','無作為のかな','#4d60a2'],['fixed','かな固定','#a77218'],['common','漢字固定','#b74a2c']];
+ const data=options.map(([m])=>counts.map(n=>a[m+'_'+n][key]));
+ const max=Math.max(...data.flat())*1.07,min=Math.max(0,Math.min(...data.flat())*.82);
+ const x=i=>71+110*i,y=v=>238-(v-min)/(max-min)*212;
+ const svg=$('#draw');
+ svg.replaceChildren();
+ const add=(tag,props,content)=>{
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(props))e.setAttribute(k,v);
+  if(content!=null)e.textContent=content;svg.append(e)
+ };
+ for(let j=0;j<=4;j++){
+   const v=min+(max-min)*j/4;
+   add('line',{x1:62,x2:525,y1:y(v),y2:y(v),stroke:'#c1cdc8'});
+   add('text',{x:54,y:y(v)+5,'text-anchor':'end',fill:'#4f6260'},v.toFixed(max<1?3:2))
+ }
+ $('#legend').replaceChildren();$('#results').replaceChildren();
+ for(const [j,d] of data.entries()){
+   const [,title,color]=options[j],label=document.createElement('span');
+   label.style.setProperty('--color',color);label.textContent=title;$('#legend').append(label);
+   add('polyline',{points:d.map((v,i)=>[x(i),y(v)].join(',')).join(' '),fill:'none',stroke:color,'stroke-width':j===0?3:1.8});
+   d.forEach((v,i)=>add('circle',{cx:x(i),cy:y(v),r:4,fill:color}));
+ }
+ counts.forEach((n,i)=>{
+  add('text',{x:x(i),y:263,'text-anchor':'middle',fill:'#4f6260'},n+' 字');
+  const row=$('#results').insertRow();row.insertCell().textContent=n+' 字';
+  const vals=data.map(v=>v[i]);
+  for(const v of vals){
+    const cell=row.insertCell();cell.textContent=v.toFixed(3);
+    if(v===Math.min(...vals)){cell.style.color='#006c62';cell.style.fontWeight='700'}
+  }
+ });
+ $('#writeup').textContent='小さいほど実測に近い値です。緑の線は「'+orders.all+'」の先頭から使った結果。無作為は候補のかな54字から128通りを選んだ平均です。比較のかなは「'+orders.standard+'」、漢字は「'+orders.ref+'」です。';
+}
+function choose(n){selected=orders[$('#rule').value].slice(0,n);predict()}
+async function init(){
+ optionList($('#font'),faces.map((r,i)=>[i,r.name]));$('#font').value='3';
+ optionList($('#rule'),Object.entries(rules));
+ for(const n of counts){
+  const b=document.createElement('button');b.textContent=n+'字';b.value=n;b.onclick=()=>choose(n);$('#n').append(b);
+ }
+ $('#rule').onchange=()=>choose(Math.min(selected.length||4,16));
+ $('#font').onchange=change;
+ $('#empty').onclick=()=>{selected='';predict()};
+ $('#fill').onclick=()=>{selected=pool;predict()};
+ $('#random').onclick=()=>{
+   const a=[...pool],n=selected.length||4;
+   for(let j=0;j<n;j++){const k=j+Math.floor(Math.random()*(a.length-j));[a[k],a[j]]=[a[j],a[k]]}
+   selected=a.slice(0,n).join('');predict();
+ };
+ $('#set').onchange=$('#feature').onchange=plot;
+ $('#download').onclick=()=>saveFile('InkLab-kana-rules.json',JSON.stringify({source:face.name,selected,query,prediction:estimate,actual:[...query].map(c=>face.features[byCode(c)])},null,1));
+ plot();
+ db=await unpackData(model);await change();
+}
+init();
+</script></body></html>

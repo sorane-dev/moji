@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>制御点で太さを作る｜作字実験室</title>
+<!--STYLE-->
+<style>
+.layout{grid-template-columns:1.13fr 1fr;align-items:start}
+#board{touch-action:none;width:100%;aspect-ratio:1;background:white;cursor:crosshair}
+#chooser{width:min(225px,70vw)}
+#query{width:11em}
+#weight{flex:1;min-width:134px}
+#value{font:bold 25px/1 ui-monospace,monospace;color:var(--teal);min-width:46px}
+#presets{gap:4px}
+#presets button{font-size:13px;padding:5px 10px}
+.pair{grid-template-columns:1fr 1fr;gap:12px}
+.pair figure svg{background:white}
+.pair figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:baseline;font-size:14px;font-weight:600;padding:8px 0}
+#hint{min-height:22px}
+#work.panel{padding:8px 18px 13px}
+#work .bar{margin:8px 0}
+#selection{font-size:20px}
+#comparison{background:white}
+.legend span{white-space:nowrap}
+#weightselect{background:#e9ebe4;padding:12px 17px;border-radius:6px}
+#dataTable{margin-top:16px}
+#dataTable tr.hot{background:var(--mint)}
+#truthbox svg,#controlbox svg{aspect-ratio:1}
+aside p{font-size:14px;margin-top:15px}
+.controls button:disabled{cursor:auto}
+#meta{margin-top:16px}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.pair{gap:8px}#board{max-height:70vh}#work.panel{padding:6px 10px 10px}}
+</style>
+<header><a href="index.html">作字実験室</a><b>02　／　活字の輪郭</b></header>
+<main>
+<h1>同じ字の太さを設計する</h1>
+<p>元の書体の太さ400から、筆画の内外の輪郭を動かして別の太さを作ります。候補の点をドラッグして、自分で直すこともできます。</p>
+<div class="bar controls">
+<select id="family" aria-label="書体"></select>
+<input id="query" type="search" placeholder="文字・U+・読み・字母" aria-label="文字を検索">
+<div class="group"><button id="prev" aria-label="前の字">←</button><select id="chooser" aria-label="字を選択"></select><button id="next" aria-label="次の字">→</button><small id="counter"></small></div>
+<label>順序<select id="order"><option value="stored">通常</option><option value="difficult">誤差が大きい順</option><option value="easy">誤差が小さい順</option></select></label>
+</div>
+<div id="weightselect" class="bar controls">
+<label for="weight">ウェイト</label><output id="value" for="weight">700</output>
+<input id="weight" aria-label="太さ" type="range" min="200" max="900" value="700">
+<div class="group" id="presets"></div>
+</div>
+<div id="loading" role="status">制御点を読み込んでいます。</div>
+<div class="grid layout" id="interactive" hidden>
+<section id="work" class="panel">
+<div class="bar between"><h2 id="selection"></h2><div class="group controls"><button id="overlay" aria-pressed="false">差分</button><button id="handles" aria-pressed="true">制御点</button></div></div>
+<canvas id="board" width="1100" height="1100" aria-label="生成候補を表示。制御点をドラッグして編集できます"></canvas>
+<div class="bar between"><small id="hint"></small><strong id="result"></strong></div>
+<div class="bar controls"><button class="primary" id="ttf">この一字を TTF 保存</button><button id="svg">SVG 保存</button><button id="json">編集データ</button><button id="undo">戻す</button><button id="restore">初期化</button></div>
+<small class="legend"><span style="color:#007660">● 輪郭上の点</span>　<span style="color:#a65c00">◆ ハンドル</span>　<span style="color:#007eb9">■ 手本にだけある墨</span>　<span class="caution">■ 出過ぎた墨</span></small>
+</section>
+<aside>
+<section class="panel">
+<h2>候補を比べる</h2>
+<div class="grid pair">
+<figure id="basebox"><figcaption>入力の字形 <small>400</small></figcaption><svg viewBox="0 0 1000 1000"><path/></svg></figure>
+<figure id="linearbox"><figcaption>一次式で補正 <small id="linearScore"></small></figcaption><svg viewBox="0 0 1000 1000"><path/></svg></figure>
+<figure id="controlbox"><figcaption>学習した輪郭 <small id="netScore"></small></figcaption><svg viewBox="0 0 1000 1000"><path/></svg></figure>
+<figure id="truthbox"><figcaption>元書体の正解 <small id="targetLabel"></small></figcaption><svg viewBox="0 0 1000 1000"><path/></svg></figure>
+</div>
+<small id="comparisonNote"></small>
+</section>
+<div class="panel" id="meta">
+<h3>太さの変化を決めるもの</h3>
+<p id="weightNote"></p>
+<a id="font" download>この書体の試作可変フォントを保存</a><br>
+<small>可変版は編集前の全候補です。一字だけを保存するときや、直したものをまとめたいときは静的 TTF を使えます。ブラウザを更新すると編集内容は消えます。</small>
+<div class="bar controls"><button id="allttf">同じ太さの全文字を TTF 保存</button><button id="forget">この字の編集を消す</button></div>
+<small id="saved" aria-live="polite"></small>
+</div>
+</aside>
+</div>
+<section id="dataTable" class="panel">
+<div class="bar between"><h2>評価に使った全書体の平均</h2>
+<select id="scope" aria-label="集計対象"><option value="all">全体</option><option value="kanji">漢字</option><option value="kana">仮名</option><option value="hentaigana">変体仮名</option></select></div>
+<div class="scroll"><table><thead><tr><th>太さ</th><th>字数</th><th>入力のまま</th><th>一次補正</th><th>学習した輪郭</th><th>黒みの誤差</th><th>塊・穴の不一致</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="sub">前の3列は、試作フォントを128画素で印字して手本と比べた墨の重なり（IoU）。後の2列は学習した輪郭の値で、字面内の墨量の差を仮想ボディに対する百分率の差で示し、墨の塊か閉じた白の個数が違う字の割合を添えました。文字ごとに同じ重みで集計し、複数書体にある同じ文字はそれぞれ数えます。</p>
+</section>
+</main>
+<footer>原書体は Noto Sans JP、Noto Serif JP、M PLUS 1、Noto Serif Hentaigana、Murecho。配布用試作は Ink Lab Contour 1〜5 として改名・部分化し、予測した点移動を追加。各書体の著作権表示と <a href="https://openfontlicense.org/">SIL Open Font License 1.1</a> は <a id="notices">同梱フォルダ</a>にあります。変体仮名の字母・読みは独立行政法人情報処理推進機構「<a href="https://moji.or.jp/mojikiban/mjlist/">MJ文字情報一覧表 変体仮名編 002.01</a>」を抜粋・編集（<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>）。</footer>
+<!--LIB-->
+<!--PROOF-->
+<script>
+const data=/*DATA*/;
+const names=['Noto Sans JP','Noto Serif JP','M PLUS 1','Noto Serif Hentaigana','Murecho'];
+const pending=new Map();
+const cache={},board=$('#board'),ctx=board.getContext('2d');
+const weight=()=>Number($('#weight').value);
+const family=()=>Number($('#family').value);
+const enabled=id=>$(id).getAttribute('aria-pressed')==='true';
+let face,row,pool=[],xy=[],undo=[],drag=null,token=0,hover=null;
+const mj=r=>data.mj[r.cp];
+const display=r=>mj(r)?mj(r).readings+'〈'+mj(r).base+'〉':String.fromCodePoint(r.cp);
+const mapped=()=>interpolateMap(face.axis,weight());
+const format=v=>v===undefined?'':v.toFixed(3);
+function instance(mode,sample=row){
+  const v=mapped(),lo=v<=400?200:v<=700?400:700,hi=v<=400?400:v<=700?700:900;
+  const a=lo===400?sample.base:sample[mode][lo],b=hi===400?sample.base:sample[mode][hi];
+  return a.map((x,i)=>x+(b[i]-x)*(v-lo)/(hi-lo));
+}
+function table(){
+  const q=$('#scope').value;
+  const body=[];
+  for(const k of data.weights){
+    const rec=data.summary[k][q];
+    if(!rec)continue;
+    const m=rec.net;
+    body.push('<tr class="'+(+k===weight()?'hot':'')+'"><td>'+k+'</td><td>'+m.n.toLocaleString()+'</td><td>'+format(rec.static.iou)+'</td><td>'+format(rec.linear.iou)+'</td><td><strong>'+format(m.iou)+'</strong></td><td>'+m.area_pp.toFixed(2)+' pt</td><td>'+percentage(m.combined)+'</td></tr>');
+  }
+  $('#results').innerHTML=body.join('');
+}
+function fill(first=false){
+  let q=$('#query').value.trim().toLowerCase();
+  pool=face.data.filter(r=>[cpText(r.cp),String.fromCodePoint(r.cp),display(r),mj(r)?.mj||''].join(' ').toLowerCase().includes(q));
+  if($('#order').value!=='stored'){
+    const w=data.weights.includes(weight())?weight():data.weights.includes(700)?700:data.weights[0];
+    const sign=$('#order').value==='difficult'?1:-1;
+    pool.sort((a,b)=>sign*(a.scores.net[w]-b.scores.net[w]));
+  }
+  optionList($('#chooser'),pool.map(r=>[r.cp,display(r)+'　'+cpText(r.cp)]));
+  if(!pool.length){$('#counter').textContent='該当なし';$('#next').disabled=$('#prev').disabled=true;return}
+  if(first===true||!pool.includes(row))row=pool[0];
+  reset();
+}
+async function choose(){
+  const k=family(),v=++token;
+  $('#interactive').hidden=true;$('#loading').hidden=false;
+  try{
+    if(!cache[k])cache[k]=await unpackData(data.faces[k].z);
+    if(v!==token)return;
+    face=cache[k];
+    row=face.data.find(r=>mj(r)||['ぬ','ほ','り','林'].includes(String.fromCodePoint(r.cp)))||face.data[0];
+    $('#query').value='';$('#order').value='stored';
+    $('#font').href=data.fontPath+data.prefix+(k+1)+'-VF.ttf';
+    $('#loading').hidden=true;$('#interactive').hidden=false;
+    fill();
+  }catch(e){$('#loading').textContent='読み込めませんでした。Chrome、Edge または Firefox の現行版でお試しください。';throw e}
+}
+function reset(){
+  xy=pending.get(currentKey())?.slice()||instance('net');undo=[];drag=null;hover=null;
+  $('#counter').textContent=(pool.indexOf(row)+1)+' / '+pool.length;
+  $('#prev').disabled=$('#next').disabled=pool.length<2;
+  $('#chooser').value=row.cp;
+  $('#selection').textContent=display(row)+'　'+cpText(row.cp);
+  $('#value').textContent=weight();
+  const truth=row.truth[weight()];
+  for(const [id,pts] of [['base',row.base],['linear',instance('linear')],['control',instance('net')],['truth',truth]]){
+    $('#'+id+'box path').setAttribute('d',pts?pathFromNodes(pts,row.curve):'');
+  }
+  $('#linearScore').textContent=format(row.scores.linear[weight()]);
+  $('#netScore').textContent=format(row.scores.net[weight()]);
+  $('#targetLabel').textContent=truth?weight():'未採点';
+  $('#comparisonNote').textContent=truth?'数値は編集前の書き出し結果と手本の IoU です。表示用の点は整数に丸めています。':'正解を記録した太さは上のボタンから選べます。';
+  $('#overlay').disabled=!truth;
+  $$('#presets button').forEach(b=>b.setAttribute('aria-pressed',Number(b.textContent)===weight()));
+  const w=weight();
+  const u=w<400?200:w<=700?400:700,v=w<400?400:w<=700?700:900;
+  const amount=(mapped()-u)/(v-u);
+  $('#weightNote').textContent='この書体の '+w+' は、点の移動量で見ると '+u+' から '+v+' までの '+percentage(amount)+' の位置です。学習側の24字でウェイトの進み方を求めました。';
+  paint();table();
+}
+function paint(){
+  const path=new Path2D(pathFromNodes(xy,row.curve)),truth=row.truth[weight()];
+  ctx.setTransform(1,0,0,1,50,50);
+  ctx.fillStyle='#fff';ctx.fillRect(-50,-50,1100,1100);
+  ctx.lineWidth=1;ctx.strokeStyle='#d9dfdc';
+  for(let i=0;i<=1000;i+=250){
+    ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,1000);ctx.moveTo(0,i);ctx.lineTo(1000,i);ctx.stroke();
+  }
+  if(enabled('#overlay')&&truth){
+    const ref=new Path2D(pathFromNodes(truth,row.curve));
+    ctx.fillStyle='#0588c5';ctx.fill(ref);
+    ctx.fillStyle='#c45334';ctx.fill(path);
+    ctx.save();ctx.clip(ref);ctx.fillStyle='#1c3032';ctx.fill(path);ctx.restore();
+  }else{ctx.fillStyle='#202d2e';ctx.fill(path)}
+  if(enabled('#handles')){
+    ctx.strokeStyle='#39b391';ctx.lineWidth=1.8;ctx.stroke(path);
+    let first=0;
+    for(let i=0;i<row.curve.length;i++){
+      const on=row.curve[i]&1,last=row.curve[i]&2;
+      let x=xy[2*i],y=880-xy[2*i+1];
+      const j=last?first:i+1;
+      if(!on||!(row.curve[j]&1)){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xy[2*j],880-xy[2*j+1]);ctx.strokeStyle='#5ea693';ctx.stroke();
+      }
+      if(i===hover)circle(ctx,x,y,13,'#ed8069');
+      if(on){circle(ctx,x,y,6,'white');circle(ctx,x,y,4.5,'#007660')}
+      else{ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle='#e4aa3c';ctx.fillRect(-5,-5,10,10);ctx.restore()}
+      if(last)first=i+1;
+    }
+  }
+  $('#hint').textContent=hover===null?row.curve.length+' 点 ／ '+row.curve.filter(q=>q&2).length+' 輪郭':'点 '+(hover+1)+'　x '+Math.round(xy[2*hover])+'　y '+Math.round(xy[2*hover+1]);
+  const changed=pending.has(currentKey());
+  $('#result').textContent=changed?'手修正あり':'生成候補';
+  $('#undo').disabled=!undo.length;
+  $('#restore').disabled=$('#forget').disabled=!changed;
+  const modified=face.data.filter(r=>pending.has(currentKey(r))).length;
+  $('#saved').textContent='選択中の書体・太さで '+modified+' 字を編集中。文字を切り替えても修正を保持します。';
+}
+function coords(e){
+  const b=board.getBoundingClientRect(),m=Math.min(b.width,b.height);
+  return [(e.clientX-b.left-(b.width-m)/2)*1100/m-50,930-(e.clientY-b.top-(b.height-m)/2)*1100/m];
+}
+function hit(e){
+  if(!enabled('#handles'))return null;
+  const [x,y]=coords(e);
+  let limit=e.pointerType==='touch'?32:18,best=null;
+  for(let i=0;i<xy.length;i+=2){
+    const d=Math.hypot(x-xy[i],y-xy[i+1]);
+    if(d<limit){limit=d;best=i/2}
+  }
+  return best;
+}
+board.onpointerdown=e=>{
+  const i=hit(e);if(i===null)return;
+  board.setPointerCapture(e.pointerId);undo.push(xy.slice());drag=hover=i;paint();
+};
+board.onpointermove=e=>{
+  if(drag===null){const v=hit(e);if(v!==hover){hover=v;paint()}return}
+  const [x,y]=coords(e);xy[2*drag]=Math.round(Math.min(1400,Math.max(-400,x)));xy[2*drag+1]=Math.round(Math.min(1280,Math.max(-520,y)));stage();paint();
+};
+board.onpointerup=board.onpointercancel=()=>{drag=null;hover=null;paint()};
+board.onpointerleave=()=>{if(drag===null){hover=null;paint()}};
+function shift(n){if(pool.length){row=pool[(pool.indexOf(row)+n+pool.length)%pool.length];reset()}}
+function file(){return 'InkLab-'+(family()+1)+'-'+cpText(row.cp)+'-'+weight()}
+function currentKey(sample=row){return face.name+'/'+weight()+'/'+sample.cp}
+function stage(){
+  const base=instance('net');
+  if(xy.every((v,j)=>v===base[j]))pending.delete(currentKey());
+  else pending.set(currentKey(),xy.slice());
+}
+$('#undo').onclick=()=>{if(undo.length)xy=undo.pop();stage();paint()};
+$('#restore').onclick=$('#forget').onclick=()=>{pending.delete(currentKey());reset()};
+function compile(all){
+  const chosen=(all?face.data:[row]).map(r=>({cp:r.cp,xy:pending.get(currentKey(r))||instance('net',r),flags:r.curve}));
+  const font=editFont(chosen,data.template,weight(),family()+1,face.license,face.copyright);
+  saveFile((all?'InkLab-Set-'+(family()+1)+'-'+weight():file())+'.ttf',font,'font/ttf');
+}
+$('#ttf').onclick=()=>compile(false);
+$('#allttf').onclick=()=>compile(true);
+$('#svg').onclick=()=>saveFile(file()+'.svg',svgDoc(pathFromNodes(xy,row.curve)),'image/svg+xml');
+$('#json').onclick=()=>saveFile(file()+'.json',JSON.stringify({em:1000,ascent:880,cp:row.cp,family:face.name,weight:weight(),xy,flags:row.curve,modified:pending.has(currentKey())},null,1));
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#chooser').onchange=()=>{row=pool[$('#chooser').selectedIndex];reset()};
+$('#family').onchange=choose;$('#order').onchange=()=>fill(true);$('#query').oninput=fill;
+$('#weight').oninput=()=>{if(face)reset()};$('#scope').onchange=table;
+for(const id of ['#overlay','#handles'])$(id).onclick=()=>{$(id).setAttribute('aria-pressed',!enabled(id));paint()};
+for(const w of [...new Set([400,...data.weights])].sort((a,b)=>a-b)){
+  const b=document.createElement('button');b.textContent=w;b.onclick=()=>{$('#weight').value=w;reset()};$('#presets').appendChild(b);
+}
+optionList($('#family'),data.faces.map((f,i)=>[i,names[i]+'　'+f.count+'字']));$('#family').value='1';
+$('#notices').href=data.fontPath;
+choose();
+</script>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四字から起こすかな｜作字実験室</title>
+<!--STYLE-->
+<style>
+#guide{width:min(100%,338px);margin:6px 0;mix-blend-mode:multiply}
+#specimen{display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:1px}
+#specimen button{border:1px solid transparent;padding:2px;background:transparent}
+#specimen .swatch{margin:0;mix-blend-mode:multiply}
+#specimen button[aria-pressed=true],#specimen button:hover{border-color:var(--teal);background:var(--mint)}
+#zoom{margin:10px auto}
+#samples p,#layers p{font-size:14px}
+#styles #cut{max-width:100%}
+#panes{grid-template-columns:minmax(0,1.4fr) minmax(310px,1fr);margin-top:14px}
+#archive{overflow-wrap:anywhere}
+#copy{max-width:100%}
+#guide-info{overflow-wrap:anywhere}
+#cuttable .on,#scores .on{background:var(--mint)}
+#script{max-height:90px;overflow:auto}
+#caption{word-break:break-all}
+#banner{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center}
+#banner figure{max-width:300px;text-align:center}
+#banner img{background:white}
+@media(max-width:960px){#panes{grid-template-columns:1fr}}
+@media(max-width:720px){#specimen{grid-template-columns:repeat(10,minmax(0,1fr))}#banner{grid-template-columns:1fr;gap:0}#banner figure{text-align:left;margin:auto}#guide{width:226px}#cut,#member{width:100%}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="rules.html">手本の選び方</a><a href="marks.html">濁点</a><a href="press.html">書風の比較</a><a href="studio.html?input=kana">作ってみる</a></nav></header>
+<main>
+<div id="banner">
+<div><h1>四字から起こすかな</h1>
+<p>「ウへきル」を手本に字面の大きさ、黒み、線の向きや間隔を学び、別の38字を作ります。文字コードから墨を生成する方法、元字の曲線を動かす方法、40書体の曲線を対応づけて新たな形を作る方法を比べます。</p></div>
+<figure><img id="guide" alt="手本にした四字"><figcaption id="guide-info" class="sub"></figcaption></figure>
+</div>
+<div class="bar between controls" id="styles"><div class="group">
+<select id="dataset" aria-label="書体群"><option value="test">未学習13書体</option><option value="final">IPAex 2書体</option><option value="extra">装飾など9書体</option></select>
+<select id="cut" aria-label="手本にする書体"></select>
+<select id="method" aria-label="方式"></select></div>
+<div class="group"><button id="prev">←</button><button id="next">→</button><small id="count"></small></div></div>
+<div id="specimen" aria-label="38字の試し刷り"></div>
+<p class="sub" id="caption"></p>
+<section class="atlas grid">
+<article class="panel" id="layers">
+<div class="bar between"><h2 id="name"></h2><span id="cp" class="kicker"></span></div>
+<div class="bar controls"><label><input type="checkbox" id="overlay">重ねる</label><select id="against" aria-label="比較対象"></select></div>
+<canvas class="large-print" id="zoom" width="512" height="512" aria-label="試し刷りと比較対象"></canvas>
+<p id="legend" class="sub" hidden>共通する墨は黒　<strong>選択中は青緑</strong>　<span class="caution">比較対象は朱</span></p>
+<p id="letter"></p><div id="detail" class="sub"></div>
+<div class="bar controls"><a id="edit" class="btn">手本を変えて作る</a><a id="font" download>この方式の38字</a> <a id="ofl" download>利用条件</a></div>
+<details><summary>この字の物理量</summary>
+<div class="scroll"><table><thead><tr><th>計測値</th><th>手本の書体</th><th>四字から推定</th><th>表示中</th></tr></thead><tbody id="measurements"></tbody></table></div>
+<p class="sub">推定列は四字から求めた共通の計画です。生成条件によって異なる値を用いる場合があります。</p></details>
+</article>
+<article class="panel" id="samples">
+<div class="bar between"><h2>一点ずつ比べる</h2><select id="compare" aria-label="比較の軸"><option value="methods">作り方</option><option value="atlas">曲線の生成</option><option value="faces">書体</option><option value="adjust">手動調整</option><option value="all">全条件</option></select></div>
+<p id="explain"></p>
+<div id="tiles" class="squares"></div>
+<p id="guide-caption" class="sub"></p>
+</article></section>
+<section class="grid" id="panes">
+<article class="panel">
+<div class="bar between"><h2>字面と識別</h2><select id="stat" aria-label="集計対象"><option value="group">系統を同じ重みで平均</option><option value="cut">選択中の書体だけ</option></select></div>
+<p id="samples-count" class="sub"></p>
+<div class="scroll"><table><thead><tr><th>作り方</th><th>黒み差 ↓</th><th>10項の差 ↓</th><th>IoU ↑</th><th>島・穴の差 ↓</th><th>かな ↑</th><th>書体 ↑</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p class="sub">黒み差は印字面積率の絶対差（ポイント）、10項は書体の計測値を学習時の尺度で標準化した平均絶対差、IoU は同じ位置での重なりです。島・穴の差は黒い島の数または閉じた白の数が手本と違う割合です。</p>
+<button id="save">集計と区間推定を保存</button>
+</article>
+<article class="panel">
+<h2>曲線を調整した後の点検</h2>
+<p>元の曲線と調整後の OTF を印字し、島と穴の数を比較。下の表は13書体・494字のうち変化があった件数です。</p>
+<div class="scroll"><table><thead><tr><th>検査</th><th>局所補正</th><th>256のみ</th><th>輪郭と2サイズ</th></tr></thead><tbody id="guard"></tbody></table></div>
+<p class="sub">数が同じでも対応する位置や意味が違うことがあります。元字と手本の違いも残ります。</p>
+<h2>二つの識別器</h2>
+<p>かなは学習用の実物で訓練した92字の分類器。書体は別の文字で得た特徴を使い、同じ試験群から選択します。書体数や描き方で正答率が変わるので、群をまたぐ比較には使えません。</p>
+<p class="sub">「手本の書体」は採点に使った実物です。「計測値を開示」は答えの26項目を入力した診断で、通常の生成には使いません。「同じ字から」は別書体の同じ文字と32字の手本を使います。</p>
+</article></section>
+</main>
+<footer>試し刷りの生成結果には誤字や余分な穴があり得ます。収録書体の著作権表示や利用条件は<a href="notices.html">出典と利用条件</a>に記載しています。</footer>
+<!--LIB--><!--COMPARE-->
+<script>
+const D=/*DATA*/;
+
+const names={real:'手本の書体',mean:'見本なし',one:'1字から',four:'4字から',kana:'かな16字',kanji:'漢字16字',both:'両方32字',full:'全70字',repeat:'乱数を変える',nearest4:'近い書体',printed4:'4字から TTF',weak:'密度も参考に',sixteen:'選んだ16字',vector_base:'元の曲線',vector_pose:'位置・大きさ',vector_nib:'太さ・傾き',vector_local:'局所補正',vector_safe:'接近を抑制',vector_guard:'256で検査',vector_stable:'輪郭と2サイズ',source32:'同じ字から',oracle:'計測値を開示'};
+const atlasLabels={mean:'群の平均',common:'多数の形に固定',vote:'形を選択',shape:'形を弱く補正',profile:'形を強く補正',gentle:'弱く補正＋調整',finish:'強く補正＋調整',elastic:'形を選択＋調整',unconditioned:'書体の配分を固定'};
+for(const [k,label] of Object.entries(atlasLabels))names['atlas_'+k]='合成・'+label;
+const changes={weight:'黒みを増す',horizontal:'右へ',vertical:'下へ',size:'大きく',stress:'方向差を増す'};
+for(const [k,w] of Object.entries(changes)){names[k]='生成・'+w;names['vector_'+k]='曲線・'+w}
+const sample={methods:['real','mean','one','four','repeat','printed4','kana','kanji','both','nearest4','vector_stable','atlas_vote','atlas_gentle','source32'],atlas:['real','four','vector_stable',...Object.keys(atlasLabels).map(k=>'atlas_'+k)],adjust:['real','four',...D.changes,'vector_guard',...D.changes.map(k=>'vector_'+k)]};
+const names2=['黒み（%）','横重心','縦重心','横の広がり','縦の広がり','傾き','輪郭長の対数','縦横の差','斜めの差','方向の第4次成分'];
+const params=new URLSearchParams(location.search);
+const el=i=>$('#'+i),val=i=>el(i).value;
+let catalog,style,series,row,num=0,pos=0,method=params.get('method')||'atlas_gentle';
+function start(){
+  catalog=D.groups[val('dataset')];
+  num=val('dataset')==='test'?3:0;
+  const i=catalog.cuts.findIndex(a=>a.name===params.get('style'));if(i>=0)num=i;
+  optionList(el('cut'),catalog.cuts.map((v,j)=>[j,v.name]));
+  if(!catalog.keys.includes(method))method='four';
+  optionList(el('method'),catalog.keys.map(k=>[k,names[k]]));
+  optionList(el('against'),catalog.keys.map(k=>[k,names[k]]));
+  el('against').value='real';
+  el('compare').querySelector('[value="adjust"]').disabled=!catalog.keys.includes('weight');
+  if(val('compare')==='adjust'&&!catalog.keys.includes('weight'))el('compare').value='methods';
+  choose(num);
+}
+function choose(n){
+  num=n;style=catalog.cuts[num];el('cut').value=num;
+  series=style.rows;
+  el('guide').src=img64(style.example);
+  el('guide-info').textContent=style.name;
+  pick(pos);
+}
+function pick(i){
+  pos=(i+series.length)%series.length;row=series[pos];
+  el('count').textContent=(pos+1)+' / '+series.length+' 字';
+  el('cp').textContent=cpText(row.letter.codePointAt(0));
+  el('name').textContent=row.letter+'　'+names[method];
+  el('method').value=method;
+  el('specimen').replaceChildren(...series.map((r,j)=>{
+    const b=swatch(r,method,'','',()=>pick(j),j===pos);
+    b.title=r.letter;b.setAttribute('aria-label',r.letter);return b;
+  }));
+  const x=row.methods[method];
+  const target=row.methods.real;
+  const same=x.top===row.letter;
+  el('letter').textContent='黒み '+percentage(x.black,2)+'　手本 '+percentage(target.black,2)+'　IoU '+friendly(x.iou)+
+      '　島と穴の数 '+(x.different?'手本と差あり':'手本と一致');
+  const atlas=method.startsWith('atlas_');
+  const origin=atlas?'　形 '+x.form+'（'+x.support+' 書体・'+x.dim+' 軸）　島 '+x.expected[0]+'、穴 '+x.expected[1]+'　群の重み '+percentage(x.chance)+'　輪郭の数 '+(x.verified?'維持':'要確認'):method.startsWith('vector_')?'　補正を適用した割合 '+percentage(x.kept):'';
+  el('detail').textContent='かな識別 '+x.top+'　IPAex 照合 '+x.label+'　最も近い書体 '+catalog.cuts[x.cut].name+
+      '　学習用の同じ文字との最大 IoU '+friendly(x.near)+origin;
+  el('detail').classList.toggle('caution',!same||(atlas&&!x.verified));
+  const notice=atlas?'学習した曲線から合成　'+names[method].slice(3):method.startsWith('vector_')?'三次曲線の元字　'+style.carrier:
+    (method==='nearest4'?'近い書体をそのまま印字　'+style.carrier:
+    (method==='real'?'比較用の実物':method==='oracle'?'正解の26項目を入力した診断':method==='source32'?'既存の同じ文字と32字の手本から生成':'文字コードと書風の計測値から生成'));
+  let letters=catalog.letters[method]??catalog.letters.four;
+  el('caption').textContent=notice+(['real','oracle','source32'].includes(method)?'':'　使用した手本　'+(letters||'なし'));
+  const m=el('measurements');m.replaceChildren();
+  names2.forEach((v,j)=>{
+    const f=x=>j===0?(100*Math.exp(x)).toFixed(2):[3,4].includes(j)?Math.exp(x).toFixed(3):x.toFixed(3);
+    addRow(m,[v,f(target.values[j]),f(row.goal[j]),f(x.values[j])]);
+  });
+  if(method==='real'&&val('against')==='real')el('against').value='four';
+  else if(val('against')===method&&method!=='real')el('against').value='real';
+  const file=style.fonts[method]||(method==='four'?style.fonts.printed4:null);
+  el('font').hidden=!file;el('font').href=file||'';
+  el('font').textContent=file?.endsWith('.ttf')?'4字からの試作 TTF':'38字の試作 OTF';
+  el('ofl').hidden=!(method.startsWith('vector_')||atlas);el('ofl').href=atlas?'atlas-'+val('dataset')+'/Training-OFL.txt':style.licenses[0];
+  const seed=catalog.seed+pos+(method==='repeat'?802165:0);
+  const variant=method.slice('vector_'.length);
+  const k=method.startsWith('vector_')?variant:method;
+  const vector=method.startsWith('vector_')||method==='nearest4';
+  const q=new URLSearchParams({input:'kana',engine:atlas?'atlas':vector?'cubic':'flow',style:style.name,char:row.letter,seed,
+      mode:method==='nearest4'?'base':D.changes.includes(k)?'guard':variant,refs:letters});
+  if(D.changes.includes(k))q.set(k,'1');
+  if(atlas)q.set('atlas',method.slice(6));
+  if(method==='weak')q.set('consistency','.20');
+  el('edit').href='studio.html?'+q;
+  el('edit').textContent=['real','source32','oracle'].includes(method)?'同じ字を四字の手本で作る':'作字画面で調整';
+  draw();tiles();report();
+}
+function draw(){
+  const overlay=el('overlay').checked;
+  el('legend').hidden=!overlay;
+  drawPrint(el('zoom'),row,method,val('against'),overlay);
+}
+function show(k){method=k;pick(pos)}
+function tiles(){
+  const mode=val('compare'),group=el('tiles');
+  let list=mode==='faces'?catalog.cuts.map((c,i)=>[c.rows[pos],method,c.name,i===num,()=>choose(i)]):
+    (sample[mode]||catalog.keys).filter(k=>row.methods[k]).map(k=>[row,k,names[k],k===method,()=>show(k)]);
+  group.replaceChildren(...list.map(([r,k,name,on,choose])=>{
+    const x=r.methods[k],b=swatch(r,k,name,percentage(x.black)+' ・ '+x.top,choose,on);
+    b.style.overflowWrap='anywhere';return b;
+  }));
+  el('explain').textContent=mode==='faces'?'同じ文字と作り方で書体を選び直せます。':'同じ文字を選んだ書体で比較します。小見本は黒みとかな識別の結果です。';
+  el('guide-caption').textContent=mode==='atlas'?'島と穴の数が等しい書体をまとめ、曲線上で対応する点の動きを学びます。形の選択は群の重み、補正は統計的な形の変化、調整は黒み・重心・線の間隔を満たすように曲線を動かす処理です。群の重みは正解率を示す値ではありません。':mode==='adjust'?'一度に一つのつまみだけを +1 にしました。曲線は256画素で検査します。':
+     '「4字から」は生成した墨、「4字から TTF」はそれを二次曲線にして印字し直したものです。曲線を調整する方式は三次曲線の OTF を印字しています。';
+}
+function report(){
+  const body=el('scores');body.replaceChildren();
+  const global=val('stat')==='group';
+  el('samples-count').textContent=(global?catalog.cuts.length+'書体・'+catalog.count+'系統':style.name)+'　各38字の平均。すべての方式を同じ文字で比較します。';
+  for(const k of catalog.keys){
+    const v=field=>global?catalog.metrics[k][field].mean:catalog.results[style.name][k][field];
+    const b=clickLabel(names[k],()=>show(k));
+    if(global){
+      const ci=catalog.metrics[k].ink_pp.ci;
+      b.title='黒み差の系統単位95%区間　'+ci.map(x=>friendly(x,2)).join(' 〜 ');
+    }
+    addRow(body,[b,friendly(v('ink_pp'),2),friendly(v('mae'),3),friendly(v('iou'),3),percentage(v('combined')),percentage(v('kana92')),percentage(v('cut'))],method===k);
+  }
+}
+for(const k of ['vector',32,64,96,128,192,256,384])addRow(el('guard'),[k==='vector'?'輪郭':k+' px',...['local','guard','stable'].map(v=>D.guard[v][k].different)],k===128||k===256);
+el('method').onchange=()=>show(val('method'));el('stat').onchange=report;el('compare').onchange=tiles;
+el('next').onclick=()=>pick(pos+1);el('prev').onclick=()=>pick(pos-1);
+el('against').onchange=()=>{el('overlay').checked=true;draw()};
+el('overlay').onchange=draw;
+el('cut').onchange=()=>choose(Number(val('cut')));
+el('dataset').onchange=start;
+el('save').onclick=()=>saveFile('kana-'+val('dataset')+'.json',JSON.stringify({letters:catalog.letters,metrics:catalog.metrics,comparisons:catalog.contrast,controls:catalog.controls,faces:catalog.results},null,2));
+if(Object.hasOwn(D.groups,params.get('group')))el('dataset').value=params.get('group');
+if(method.startsWith('atlas_'))el('compare').value='atlas';
+pos=Math.max(0,D.letters.indexOf(params.get('char')||'め'));
+start();
+</script></html>

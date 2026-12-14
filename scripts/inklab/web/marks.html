@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>かなに点を添える｜作字実験室</title>
+<!--STYLE-->
+<style>
+#work{grid-template-columns:minmax(270px,1fr) minmax(340px,1.15fr);align-items:start}
+#plate{touch-action:none;cursor:move;background:white;border:var(--rule);width:100%;max-width:480px;margin:8px auto 14px}
+#axes{display:grid;gap:8px}
+#axes label{display:grid;grid-template-columns:5em 1fr 4em;gap:8px;align-items:center;font-size:14px}
+#axes input{width:100%;margin:0;padding:0}
+#axes output{font:13px/1.6 ui-monospace,monospace;text-align:right}
+#compare{grid-template-columns:1fr 1fr}
+#compare img{width:100%;background:white;border:var(--rule)}
+#compare figcaption{font-size:14px;padding-top:4px}
+#pool{margin-bottom:16px;display:flex;flex-wrap:wrap;gap:4px;max-height:137px;overflow:auto}
+#pool button{padding:3px;width:54px;aspect-ratio:1}
+#pool button img{width:100%;mix-blend-mode:multiply}
+#pool button[aria-pressed=true]{border:2px solid var(--teal);background:var(--mint)}
+#work .panel{padding:clamp(12px,1.8vw,24px)}
+#info{font-size:14px}
+#measures{margin-top:18px}
+#marks{overflow-wrap:anywhere}
+tr.focus td{background:var(--mint);font-weight:600;color:var(--teal)}
+@media(max-width:780px){#work{grid-template-columns:1fr}#pool{max-height:103px}#pool button{width:45px}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="pieces.html">漢字を組む</a><a href="press.html">書風を移す</a><a href="outline.html">太さを変える</a><a href="archive.html">崩し字</a></nav></header>
+<main>
+<h1>かなに点を添える</h1>
+<p>清音から濁音・半濁音を起こします。「づ・ぺ・ヅ・ペ」と、それぞれの清音を手本に使います。点が入る余白を見積もり、横画を短くする量や点の位置を調整します。</p>
+<div class="bar controls between">
+<div class="group"><select id="style" aria-label="書体"></select>
+<select id="filter" aria-label="分類"><option value="all">すべて</option><option value="known">合成済み文字あり</option><option value="rare">結合文字列だけ</option><option value="fix">再調整した字</option></select></div>
+<div class="group"><button id="prev" aria-label="前の字">←</button><select id="pick" aria-label="文字"></select><button id="next" aria-label="次の字">→</button><small id="count"></small></div>
+</div>
+<div class="controls" id="pool"></div>
+<p role="status" id="status">かなを読み込み中…</p>
+<section class="grid" id="work" hidden>
+<article class="panel">
+<div class="bar between"><h2 id="title"></h2><span class="kicker" id="codes"></span></div>
+<div class="group controls"><button id="color" aria-pressed="true">点を色分け</button><button id="goals" aria-pressed="false">手本を重ねる</button><button id="undo">元に戻す</button></div>
+<svg id="plate" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" aria-label="点をドラッグして調整">
+<image id="ghost" x="0" y="0" width="1000" height="1000" opacity=".34"></image>
+<path id="ink" fill="#1b2627"/><path id="point"/></svg>
+<div class="controls" id="axes">
+<label>左右<input id="x" type="range" min="-320" max="320" value="0"><output></output></label>
+<label>上下<input id="y" type="range" min="-320" max="320" value="0"><output></output></label>
+<label>点の大きさ<input id="size" type="range" min="55" max="145" value="100"><output></output></label>
+</div>
+<p class="sub">点をドラッグできます。座標は 1 em を 1,000 とした値。手で動かした後は衝突を再検査しません。</p>
+<div class="group controls"><button id="download" class="primary">調整した SVG を保存</button><button id="copy">文字列をコピー</button></div>
+<p role="status" id="notice" class="sub"></p>
+</article>
+<article class="panel">
+<div class="bar between"><h2>清音からの変化</h2><span id="markfrom"></span></div>
+<div id="compare" class="grid"></div>
+<p id="info"></p>
+<p id="seen" class="sub"></p>
+<div class="bar controls"><a class="btn" id="font" download>編集前の OTF</a><a id="license" download>利用条件</a></div>
+<small>保存したフォントはこの書体の試作分だけを収録します。清音と結合文字の並びから一つの字形になるよう OpenType の ccmp に置換を登録し、横・縦の送りを検査しました。稀な組み合わせは構成の実験です。</small>
+</article></section>
+<section class="panel" id="measures">
+<div class="bar between"><h2>清音と点は離れているか</h2><select id="subset" aria-label="評価対象"><option value="test">評価用の13書体</option><option value="single">選択中の書体</option><option value="final">別評価の IPAex 2書体</option></select></div>
+<div class="scroll"><table><thead><tr><th>作り方</th><th>手本との重なり</th><th>清音と点の接触</th><th>塊・穴の数の不一致</th><th>黒みの誤差</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p class="sub" id="marks"></p>
+<p class="sub">接触は清音と点を別々に 128 px で描き、墨が重なるか上下左右・斜めに隣接した割合です。接触を意図した書体もあります。最後の行は評価時に残った接触を調べた後の追加実験で、新たな書体での保証はありません。</p>
+</section>
+<footer>かなの作字例と OTF は各書体の原輪郭を改変した試作。配布時は各書体の <a href="https://openfontlicense.org/">SIL Open Font License 1.1</a> と著作権表示を含めてください。参考　<a href="https://staffblog.typeproject.com/3482">タイププロジェクト「濁点・半濁点つき、小書き」</a>、<a href="https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-18/">Unicode Standard `18.4</a>。</footer>
+</main>
+<!--LIB-->
+<script>
+const D=/*DATA*/;
+const current=()=>$('#style').value,all={},offsets=new Map(),ranges=[$('#x'),$('#y'),$('#size')];
+let rows=[],row,active,center,drag=null,serial=0;
+function stats(){
+  const who=$('#subset').value;
+  const values=who==='single'?D.byname[current()]:D[who];
+  $('#stats').replaceChildren();
+  if(!values){$('#marks').textContent='この書体は訓練用のため採点していません。';return}
+  let n;
+  for(const [id,label] of [['anchor','同じ位置に置く'],['guard','余白だけ調整'],['predict','学習による推定'],['optical','書体の傾向と余白を反映'],['proof','輪郭にして再調整']]){
+    const v=who==='single'?values[id]:values[id].all;
+    const tr=document.createElement('tr');
+    n=v.n;
+    if(id==='proof')tr.className='focus';
+    for(const msg of [label,v.iou.toFixed(3),percentage(v.touch),percentage(v.combined),v.area_pp.toFixed(2)+' pt']){
+      const td=document.createElement('td');td.textContent=msg;tr.append(td)
+    }$('#stats').append(tr);
+  }
+  $('#marks').textContent=n.toLocaleString('ja-JP')+' 例を採点。墨の重なりは IoU、黒みは全角の枠に対する墨面積の差の絶対値。評価した24字は清音の系列ごと平仮名・片仮名を合わせて訓練から外しました。';
+}
+function render(){
+  const k=current()+row.seq;
+  const [x,y,s]=ranges.map((el,i)=>{el.nextElementSibling.textContent=el.value+(i===2?'%':'');return +el.value});
+  offsets.set(k,[x,y,s]);
+  $('#point').setAttribute('transform','translate('+(x+center.x)+' '+(y+center.y)+') scale('+s/100+') translate('+(-center.x)+' '+(-center.y)+')');
+  $('#point').setAttribute('fill',$('#color').ariaPressed==='true'?'#ad452d':'#1b2627');
+  $('#ghost').style.display=$('#goals').ariaPressed==='true' && row.images.goal?'':'none';
+}
+function choose(i){
+  row=rows[(i+rows.length)%rows.length];
+  if(!row)return;
+  $('#pick').value=row.seq;
+  $('#notice').textContent='';
+  $$('#pool button').forEach((el,j)=>el.setAttribute('aria-pressed',rows[j]===row));
+  $('#title').textContent=row.seq[0]+' ＋ '+(row.seq[1]==='\u3099'?'濁点':'半濁点');
+  $('#markfrom').textContent='点の見本　'+row.source;
+  $('#codes').textContent=Array.from(row.seq,c=>cpText(c.codePointAt(0))).join(' ＋ ');
+  $('#goals').disabled=!row.images.goal;
+  $('#ghost').setAttribute('href',row.images.goal?img64(row.images.goal):img64(row.images.ready));
+  $('#ink').setAttribute('d',row.paths[0]);$('#point').setAttribute('d',row.paths[1]);
+  const b=$('#point').getBBox();center={x:b.x+b.width/2,y:b.y+b.height/2};
+  const values=offsets.get(current()+row.seq)||[0,0,100];
+  ranges.forEach((f,j)=>f.value=values[j]);render();
+  $('#compare').replaceChildren();
+  for(const [id,title] of [['anchor','同じ位置に置く'],['estimate','傾向を学んで移動'],['ready','余白を調整した輪郭'],['goal','書体にある字']]){
+    if(!row.images[id])continue;
+    const f=document.createElement('figure'),im=new Image(),caption=document.createElement('figcaption');
+    im.src=img64(row.images[id]);im.alt=row.text;caption.textContent=title;f.append(im,caption);$('#compare').append(f);
+  }
+  const m=row.measure;
+  $('#info').textContent=(m?('墨の重なり　'+m.anchor_iou.toFixed(3)+' → '+m.proof_iou.toFixed(3)+'。'+
+    (m.anchor_touch?'最初は清音と点が接触。':'最初から点が分離。')+'編集前の最小間隔は約 '+m.proof_gap.toFixed(1)+' px（128 px 表示）。'):'採点外の作例です。')+
+    (row.check.adjusted?'輪郭を出力した後にも余白を調整しました。':'');
+  $('#seen').textContent=(D.data[current()].seen?'学習に使った書体です。':'学習から外した書体です。')+(row.text.length===1?'合成済みの符号は '+cpText(row.text.codePointAt(0))+'。':'単独の符号は割り当てていません。')+'グリフ番号 '+row.gid+'。';
+}
+async function reset(){
+  const token=++serial;
+  const style=current(),meta=D.data[style];
+  const prev=row?.seq;
+  const group=$('#filter').value;
+  const base=all[style]||(all[style]=await unpackData(meta.data));
+  if(token!==serial)return;
+  rows=base.filter(z=>group==='known'?z.text.length===1:group==='rare'?z.text.length>1:group==='fix'?z.check.adjusted:true);
+  $('#work').hidden=!rows.length;
+  $('#status').hidden=!!rows.length;
+  $('#status').textContent='この条件の作例はありません。';
+  $('#count').textContent=rows.length+' 字';
+  $('#pool').replaceChildren();
+  $('#font').href=meta.font;$('#license').href=meta.notice;
+  optionList($('#pick'),rows.map(z=>[z.seq,z.text+'　'+(z.seq[1]==='\u3099'?'濁':'半濁')]));
+  rows.forEach((z,i)=>{
+    const btn=document.createElement('button'),im=new Image();im.src=img64(z.images.ready);im.alt=z.text;btn.title=z.text;btn.append(im);btn.onclick=()=>choose(i);$('#pool').append(btn);
+  });
+  stats();
+  if(rows.length)choose(Math.max(0,rows.findIndex(q=>q.seq===(prev||'ほ\u309a'))));
+}
+optionList($('#style'),Object.keys(D.data).map(k=>[k,k+(D.data[k].seen?'　参考':'')]));
+$('#style').value='BIZUDGothic-Bold';
+$('#style').onchange=$('#filter').onchange=reset;
+$('#subset').onchange=stats;
+$('#pick').onchange=e=>choose(e.target.selectedIndex);
+$('#prev').onclick=()=>choose(rows.indexOf(row)-1);
+$('#next').onclick=()=>choose(rows.indexOf(row)+1);
+$('#undo').onclick=()=>{ranges.forEach((q,i)=>q.value=i===2?100:0);render()};
+for(const el of ranges)el.oninput=render;
+for(const h of ['color','goals'])$('#'+h).onclick=e=>{e.currentTarget.setAttribute('aria-pressed',e.currentTarget.ariaPressed!=='true');render()};
+$('#plate').onpointerdown=e=>{
+  if(e.button!==0)return;
+  e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
+  drag=[e.clientX,e.clientY,+ranges[0].value,+ranges[1].value,1000/e.currentTarget.getBoundingClientRect().width];
+};
+$('#plate').onpointermove=e=>{
+  if(!drag)return;
+  const [x,y,a,b,r]=drag;ranges[0].value=a+(e.clientX-x)*r;ranges[1].value=b+(e.clientY-y)*r;render();
+};
+$('#plate').onpointerup=$('#plate').onpointercancel=$('#plate').onlostpointercapture=()=>drag=null;
+$('#download').onclick=()=>{
+  const text='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><title>'+row.text+'</title><desc>'+current()+' / SIL OFL 1.1</desc><path fill="#161b1b" d="'+row.paths[0]+'"/><path fill="#161b1b" transform="'+$('#point').getAttribute('transform')+'" d="'+row.paths[1]+'"/></svg>';
+  saveFile('InkLab-'+current()+'-'+row.text+'.svg',text,'image/svg+xml');
+};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(row.seq);$('#notice').textContent='結合文字列をコピーしました。'}catch{$('#notice').textContent='次の文字列を選択してコピーしてください　'+row.seq}};
+reset();
+</script></html>

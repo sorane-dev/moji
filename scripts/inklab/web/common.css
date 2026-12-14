@@ -1,0 +1,62 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#f4f2ec;--white:#fffefa;--ink:#202d2e;--sub:#526567;--teal:#006c62;--mint:#e0efea;--wine:#ad452d;--line:#d5d8d1;--rule:1px solid var(--line);--serif:InkLabIDC,"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif}
+body{margin:0 auto;padding:0 clamp(16px,4vw,64px) 50px;max-width:1500px;background:var(--paper);color:var(--ink);font:15px/1.7 InkLabIDC,"Yu Gothic", "Noto Sans CJK JP",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-underline-offset:3px}
+header{font-size:13px;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid var(--ink);padding:17px 0;gap:8px;flex-wrap:wrap}
+header b,header a:first-child{font-weight:700;text-decoration:none;letter-spacing:.13em;color:var(--ink)}
+header nav{display:flex;flex-wrap:wrap;gap:8px 20px}
+small,.sub{font-size:13px;color:var(--sub)}
+main{display:block}
+h1,h2,h3{margin:0;font-weight:600}
+h1{font-family:var(--serif);font-size:clamp(24px,3vw,38px);line-height:1.45;letter-spacing:.06em;margin-top:20px}
+h2{font-family:var(--serif);font-size:clamp(18px,2.1vw,26px);letter-spacing:.04em}
+h3{font-size:15px}
+p{margin:.45em 0 1em}
+section,article{min-width:0}
+.bar{display:flex;align-items:center;gap:9px 16px;flex-wrap:wrap;margin:13px 0}
+.between{justify-content:space-between}
+.group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button, input,select,textarea,.btn{font:inherit;font-size:14px;color:inherit;background:var(--white);border:1px solid #b9c4c0;padding:7px 12px;line-height:1.5;max-width:100%;border-radius:5px}
+button,select,.btn,input[type=checkbox],input[type=radio]{cursor:pointer}
+button:hover,button[aria-pressed=true],.btn:hover{background:var(--mint);border-color:var(--teal);color:var(--teal)}
+button:disabled{cursor:auto;opacity:.46}
+button.primary,button.primary:hover,button.selected{background:var(--teal);color:white;border-color:var(--teal)}
+input{min-width:0;accent-color:var(--teal)}
+input[type=range]{accent-color:var(--teal);padding:0;vertical-align:middle}
+:focus-visible{outline:3px solid #179fba;outline-offset:2px}
+label{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+code,.mono{font-size:.94em;font-family:ui-monospace,Consolas,monospace;letter-spacing:.012em}
+.panel{background:var(--white);border:var(--rule);border-radius:8px;padding:clamp(12px,1.5vw,22px);min-width:0}
+.kicker{font:600 12px/1.8 ui-monospace,monospace;letter-spacing:.1em;color:var(--teal)}
+.scroll{overflow:auto}
+.grid{display:grid;gap:14px}
+strong{font-weight:700;color:var(--teal)}
+.caution{color:var(--wine)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:var(--rule);text-align:right;white-space:nowrap;padding:8px}
+th{color:var(--sub);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:none}
+img,canvas,svg{display:block;max-width:100%;height:auto}
+figure{margin:0;min-width:0}
+footer{font-size:13px;color:var(--sub);line-height:1.9;margin-top:28px;border-top:var(--rule);padding-top:16px}
+summary{cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:600px){.bar{gap:8px}body{font-size:14px}button,input,select{font-size:13px;padding:7px 9px}header{font-size:12px}}
+@media print{body{padding:0;background:white}header nav,.controls{display:none}.panel,figure{break-inside:avoid}}
+
+.swatch{width:100%;display:grid;place-items:center;aspect-ratio:1;background:white;margin:0 auto 5px;color:var(--sub)}
+.tray{display:flex;gap:5px;flex-wrap:wrap;max-height:112px;margin:12px 0 18px;overflow:auto}
+.tray button{padding:3px;width:50px}
+.tray .swatch{margin:0;mix-blend-mode:multiply}
+.squares{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:7px}
+.squares button{text-align:left;padding:6px;width:100%;font-size:13px;line-height:1.45}
+.squares button small{display:block;font-size:12px}
+.tray [aria-pressed=true],.squares [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--teal)}
+.large-print{width:100%;max-width:385px;background:white;margin:auto;border:var(--rule)}
+.atlas{grid-template-columns:minmax(350px,1fr) minmax(0,1.35fr);align-items:start}
+.atlas canvas{touch-action:none}
+.atlas .panel p:last-child{margin-bottom:0}
+tr.on{background:var(--mint)}
+.scroll td button{font-size:13px;padding:4px 8px}
+@media(max-width:780px){.atlas{grid-template-columns:1fr}.squares{grid-template-columns:repeat(3,minmax(0,1fr))}.squares button{font-size:12px}.squares button small{font-size:11px}}

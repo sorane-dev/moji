@@ -1,0 +1,991 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>手を動かす　作字実験室</title>
+<!--STYLE-->
+<style>
+#work{display:grid;grid-template-columns:minmax(348px,.92fr) minmax(0,1.22fr);gap:18px;align-items:start}
+#kinds{border-bottom:var(--rule);display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 20px}
+#kinds button{color:var(--sub);font-size:15px;font-weight:600;padding:11px 12px;background:none;border:0;border-radius:0;border-bottom:3px solid transparent}
+#kinds button[aria-pressed=true]{color:var(--teal);border-bottom-color:var(--teal)}
+#kinds button:hover{background:var(--mint)}
+#kinds span{margin-right:8px;color:var(--teal);font:12px ui-monospace,monospace}
+#draw{width:min(100%,324px);aspect-ratio:1;display:block;margin:10px auto;cursor:crosshair;border:var(--rule);background:white;touch-action:none}
+#results{position:sticky;top:13px}
+#review-choices{display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(73px,1fr));max-height:248px;overflow:auto}
+#review-choices button{padding:4px;font-size:12px}
+#review-choices button[aria-pressed=true]{background:var(--mint);border-color:var(--teal)}
+#review-image,#review-choices img{display:block;width:100%;background:white}
+#review-image{max-width:300px;margin:6px auto}
+#review-pane{border-top:var(--rule);margin:8px 0;padding:10px 0}
+#review-pane p{margin:7px 0}
+#review-part,#token-picks{font-family:InkLabIDC,"Noto Sans CJK JP",sans-serif;max-width:100%}
+#results h2{font-size:22px}
+#stage{background:white;border:var(--rule);padding:10px;display:flex;align-items:center;justify-content:center;min-height:240px;overflow:hidden;position:relative}
+#stage img{width:auto;height:auto;max-height:420px;max-width:100%;object-fit:contain}
+#stage.busy{opacity:.52}
+#stage.archive img{image-rendering:auto}
+#small{min-height:38px;display:flex;align-items:center}
+#recipe, #hint,#sourceline, #status, #alphabet{overflow-wrap:anywhere}
+#recipe{max-height:160px;white-space:pre-wrap;overflow:auto;font:12px/1.55 ui-monospace,monospace}
+#status{min-height:1.7em;margin:4px 0;font-size:13px}
+#notice{margin-top:14px}
+#notice code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:white}
+#diagnostics{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:9px 0 12px}
+#diagnostics img,#pinned img{object-fit:contain;background:white;max-height:160px;margin:auto}
+figcaption{font-size:12px;color:var(--sub);padding:4px 0;overflow-wrap:anywhere}
+#sourceline{font-size:12px;line-height:1.6}
+#pinned{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:16px}
+#pinned img{max-height:230px}
+#pinned button{font-size:12px;padding:4px 9px}
+#examples button,#style-chips button{padding:3px 11px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.grow{flex:1}
+.wide{display:block;width:100%;padding:10px;margin:4px 0;font-size:18px}
+.short{width:62px}
+.stretch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+.stretch input[type=range]{flex:1;width:110px}
+.stretch output{font-size:14px;min-width:46px;text-align:right;font-family:ui-monospace,monospace;color:var(--teal)}
+#run{font-weight:600;display:block;width:100%;padding:11px;font-size:16px}
+.tight{margin:7px 0}
+textarea{resize:vertical;width:100%}
+.help{font-size:13px;color:var(--sub);line-height:1.75}
+#alphabet{max-height:200px;overflow:auto}
+#alphabet button{font-size:16px;padding:2px;min-width:29px;margin:1px}
+#paint-tools{justify-content:center}
+#lot-keys,#quick-archive,#lot-index{display:flex;gap:6px;flex-wrap:wrap}
+#submission{border-top:var(--rule);margin-top:12px;padding-top:14px}
+#word,#char,#ids,#marks,#assignment,#parts,#sref{font-family:InkLabIDC,"Noto Sans CJK JP",sans-serif}
+#line-index,#line-save,#kana-select{display:flex;flex-wrap:wrap;gap:5px}
+#kana-select{gap:7px}
+#kana-select button{padding:6px}
+#kana-select button.active{background:var(--mint);color:var(--teal)}
+#kana-form{max-width:100%}
+#alts{display:flex;flex-wrap:wrap;gap:6px;max-height:215px;overflow:auto}
+#alts img{width:70px;background:white;display:block}
+#alts button{font-size:12px;padding:4px}
+#line-index{max-height:200px;overflow:auto}
+#line-rules th,#line-rules td{text-align:center;padding:5px 1px}
+#line-rules select{padding:4px 1px;font-size:13px}
+#line-rules{margin:3px 0 8px;font-variant-numeric:tabular-nums}
+#fieldnote{padding:8px 0 0;border-top:var(--rule)}
+#pen-meta{font-size:12px}
+#filehelp{overflow-wrap:anywhere}
+#hints{font-size:13px}
+#style-chips{margin-top:4px}
+#results aside{margin-top:12px}
+@media(max-width:770px){#work{grid-template-columns:minmax(0,1fr);gap:12px}#results{position:static}#kinds button{font-size:14px;padding:8px 10px}#kinds span{display:none}#stage{min-height:160px}#draw{width:min(100%,300px)}#diagnostics{grid-template-columns:repeat(auto-fit,minmax(83px,1fr))}}
+</style></head>
+<body>
+<header><a href="index.html">作字実験室</a><nav><a href="mixed.html">混植</a><a href="foundry.html">手本で補字</a><a href="sketch.html">筆跡の比較</a><a href="roles.html">漢字の構成</a><a href="pieces.html">部品</a><a href="press.html">書風</a><a href="marks.html">濁点</a><a href="outline.html">輪郭</a><a href="archive.html?local">くずし字</a><a href="sorts.html">古活字</a></nav></header>
+<main>
+<div class="bar between"><h1>字をつくる</h1><span class="kicker" id="mode">INK LAB　／　LOCAL</span></div>
+<section id="notice" hidden class="panel">
+<h2>この端末で作字する</h2>
+<p>生成には学習済みの重みと手元の Python 環境を使います。moji のルートで次のコマンドを実行し、表示されたアドレスを開いてください。</p>
+<code>source work/inklab/env
+python scripts/inklab/serve.py</code>
+<p><a href="index.html">作例と比較実験を見る</a>　保存済みの作例と輪郭の編集はそのまま開けます。</p></section>
+<div id="online" hidden>
+<nav id="kinds" aria-label="入力方法"></nav>
+<div id="work"><section class="panel" aria-label="作字の条件">
+<p class="sub" id="intro"></p>
+<fieldset id="controls">
+<div data-show="sketch">
+<div class="group"><label>筆跡 <select id="trace-source"><option value="tomoe">Tomoe</option><option value="kanjivg">KanjiVG</option></select></label>
+<input id="char" aria-label="筆跡の例" value="永" maxlength="2" class="short"><button id="load">呼び出す</button></div>
+<div class="bar between tight"><div class="group" id="examples"></div><span class="sub" id="pen-meta"></span></div>
+<canvas id="draw" width="768" height="768" aria-label="ペンまたはマウスで一文字を描けます"></canvas>
+<div class="bar tight" id="paint-tools"><button id="undo">一画戻す</button><button id="clear">白紙にする</button><label><input id="prepared" type="checkbox">枠に合わせ済み</label></div>
+<div class="bar tight"><label>墨の作り方 <select id="penengine"><option value="curve">一画ごとの筆幅</option><option value="nib">字全体の墨</option><option value="hybrid">筆幅と墨の混合</option><option value="sweep">筆幅・等間隔の積分</option></select></label>
+<label id="pen-start" hidden>開始番号 <input type="number" min="0" id="penseed" value="4182" style="width:105px"></label></div>
+<p id="pennote" class="sub">一画ずつの位置と幅を生成後に編集できます。</p>
+<label class="stretch">ゴシック<input type="range" id="contrast" min="0" max="1" step=".05" value="1">明朝 <output></output></label>
+<label class="stretch">細め<input type="range" id="heft" min="-1" max="1" step=".05" value="0">太め <output></output></label>
+<label class="stretch">線を整える<input type="range" id="strength" min="0" max="1.5" step=".05" value="1"><output></output></label>
+<div class="group"><label>割り当て <input class="short" id="assignment" maxlength="2"></label><small>空欄で私用領域 U+E000</small></div>
+</div>
+<div data-show="compound">
+<label for="ids">左右・上下・囲みの構成式（空白で区切る）</label>
+<textarea id="ids" class="wide" rows="2" spellcheck="false">⿰禾雲 ⿱雨田 ⿰氵⿱日月</textarea>
+<div class="group" id="operators"><button data-part="⿰">⿰ 左右</button><button data-part="⿱">⿱ 上下</button></div>
+<details id="shells"><summary>囲み・たれ・にょうを使う</summary>
+<div id="frames" class="group"></div>
+<button id="frame-example">囲みと入れ子の例に替える</button>　<a href="frames.html">実験結果</a></details>
+<p class="help">式は最大6個、各式に2〜8部品を指定できます。例の「氵」「日」「月」は、日と月を上下に組んでから右に置きます。</p>
+<label>書体 <select id="cut"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select></label>
+<label class="stretch">前を狭く<input type="range" id="balance" min="-1" max="1" step=".05" value="0">前を広く<output></output></label>
+<label><input id="isolated" type="checkbox">偏や旁で使われた字形を借りず、単体から組む</label>
+</div>
+<div data-show="marks">
+<label for="marks">濁点・半濁点の付くかな</label><input class="wide" id="marks" value="がぞぼぽヴヷか゚カ゚ツ゚ト゚ㇷ゚あ゙">
+<p class="help">合成済みの字と、かなに U+3099 または U+309A を続けた並びに対応。書体によっては清音の字がありません。</p>
+<label class="stretch">余白<input type="range" id="gap" min="0" max="8" step=".25" value="2.75">画素 <output></output></label>
+<label><input type="checkbox" id="guard" checked>印字後に点の接触を再点検する</label>
+</div>
+<div data-show="press weight">
+<label for="word">作る文字</label><input class="wide" id="word" value="雪月花かぜ" spellcheck="false">
+</div>
+<div data-show="press">
+<details><summary>完成字を使わず、部品から組んで書風を移す</summary>
+<label for="parts" class="help">上に指定した文字と同じ数だけ構成式を入力。空欄なら2書体の同じ字を参照。最大4式。</label>
+<input id="parts" class="wide" placeholder="⿰木木 ⿱日月">
+<button id="parts-example">部品の例を使う</button></details>
+</div>
+<div data-show="compound press">
+<div id="framing">
+<label>しんにゅう <select id="frame-dots"><option value="0">学習した代表形</option><option value="1">一点</option><option value="2">二点</option></select></label>
+<label>囲み <select id="framing-type">
+<option value="spaced">太さと余白を調整</option><option value="adaptive">太さと総量</option><option value="pressure">局所の太さ</option><option value="clear">一律の太さと余白</option><option value="ink">一律の太さ</option><option value="learned">位置と大きさ</option><option value="slot">固定の枠</option>
+</select></label>
+<p class="help">囲みの外側には用例のある形を使います。配分を右に寄せると内側が大きくなります。</p>
+</div>
+</div>
+<div data-show="press marks">
+<label for="style" class="tight">見本の書体</label>
+<select id="style" class="wide"></select><div id="style-chips" class="group"></div>
+</div>
+<div data-show="press">
+<label class="tight"><input id="kana" type="checkbox" checked>漢字16字に、かな16字を加える</label>
+<p id="hint" class="help"></p>
+<div class="bar tight"><label>出力<select id="engine"><option value="budget">黒みを整えた曲線</option><option value="stress">縦横の配分も整える</option><option value="field">予測した墨を輪郭に</option><option value="control">一様補正</option><option value="warp">予測した移動量のみ</option></select></label>
+<label>元の曲線<select id="base"><option value="auto">画の先で選ぶ</option><option value="overlap">重なりで選ぶ</option><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select></label></div>
+<details><summary>自分の見本を使う</summary>
+<p class="help">横4列の白地に、上の順序で正方形のマスを並べた PNG または JPEG。読み込むと書体の選択に優先します。</p>
+<button id="template">見本用の画像を保存</button>
+<input id="upload" type="file" accept="image/png,image/jpeg" aria-label="見本画像"><button id="unset">見本を外す</button></details>
+</div>
+<div data-show="weight">
+<label>太さの規則 <select id="family"></select></label>
+<label class="stretch">太さ<input id="weight" type="range" min="200" max="900" value="700" step="5"><output></output></label>
+<p class="help">標準の制御点から太さの軸を生成。可変の TrueType と、指定した太さでの SVG を保存します。変体仮名には Noto Serif Hentaigana を使用してください。</p>
+<button id="henta">変体仮名を試す</button>
+</div>
+<div data-show="archive">
+<label for="sref">一字、または縦に並ぶ二字</label><input id="sref" class="wide" value="か">
+<div id="quick-archive"></div><p class="sub" id="coverage"></p>
+<details><summary>収録している文字を選ぶ</summary><div id="alphabet"></div></details>
+<label class="stretch">候補数<input type="range" id="count" min="1" max="8" value="4" step="1"><output></output></label>
+<div class="bar tight"><label>開始番号 <input type="number" min="0" id="seed" value="3041" style="width:112px"></label><button id="dice">次の番号</button></div>
+<div class="bar tight"><label>字形 <select id="variant"></select></label>
+<label id="join-label">境界 <select id="connect"><option value="auto">自動</option><option value="yes">つなぐ</option><option value="no">離す</option></select></label></div>
+<label class="stretch">生成の段数<input id="archive-steps" type="range" min="8" max="40" step="1" value="28"><output></output></label>
+<label class="stretch">翻刻への誘導<input id="guide" type="range" min="0" max="3.5" step=".05" value="1.65"><output></output></label>
+<label class="stretch">手本への誘導<input id="match" type="range" min="0" max="1.3" step=".05" value="0"><output></output></label>
+<details><summary>資料と追加の手本</summary>
+<p class="help">学習した書誌ID、または一文字を切り出した白地の手本を選べます。手本は1〜12点、PNG または JPEG、合計8 MBまで。手本から追加学習する場合には時間がかかります。</p>
+<label>書誌ID <select id="book"></select></label><br>
+<input type="file" multiple id="custom" accept="image/png,image/jpeg" aria-label="一字の追加見本">
+<button id="discard">手本を外す</button></details>
+<p class="help caution">実際にその本にある字形や筆者を保証できません。翻刻と合わない字や、線の途切れも生成されます。</p>
+</div>
+<div data-show="compound">
+<label>割り当て <input id="dest" placeholder="省略可" style="width:154px"></label>
+<p class="help">空欄なら U+E000 から順に割り当てます。割当先の形は参照しません。</p>
+</div>
+<div data-show="sorts">
+<label for="lot">一〜三字の翻字</label><input id="lot" class="wide" value="はかり" autocomplete="off">
+<div id="lot-keys"></div>
+<p id="lot-note" class="sub" aria-live="polite"></p>
+<div class="bar tight"><label>字母 <select id="parent"></select></label>
+<label>送り <select id="extent"></select></label></div>
+<p class="help">割合は学習した字母の出現傾向です。縦の長さは印影の縦横比から推定します。どちらも変更できます。</p>
+<label class="stretch">候補数<input type="range" id="lot-count" min="1" max="5" value="2" step="1"><output></output></label>
+<div class="bar tight"><label>開始番号 <input type="number" min="0" id="lot-seed" value="878221" style="width:120px"></label><button id="lot-next">次の番号</button></div>
+<details><summary>収録した翻字</summary><p class="help">押すと一文字加えます。三文字の後は新しい活字になります。</p><div id="lot-index"></div></details>
+<details><summary>字母や送りの異なる候補も入れる</summary>
+<p class="help">翻字/字母/送り の順で指定し、複数の語はスペースで区切ります。上の候補数がそれぞれに適用されます。合計12個まで。</p>
+<label for="lot-extra">追加の活字</label><input class="wide" id="lot-extra" placeholder="はかり/者可利/3 人の/人能/2">
+<button id="alt-lot">はかり の二例を比べる</button>
+</details>
+<details><summary>墨の生成と輪郭化</summary>
+<label>配置 <select id="lot-mode"><option value="joint">字母と位置から</option><option value="alone">単字を手本に</option><option value="plain">配置の手本を使わない</option></select></label>
+<label class="stretch">誘導<input id="lot-guide" type="range" min="0" max="3.5" step=".05" value="1.55"><output></output></label>
+<label class="stretch">墨の閾値<input id="lot-edge" type="range" min="72" max="156" step="1" value="106"><output></output></label>
+<label>小サイズ用の追加フォント <select id="lot-size"><option value="none">作らない</option><option value="fine">細い箇所を補う</option><option value="balanced">太い箇所から墨を移す</option><option value="uniform">全体に墨を足す</option></select></label>
+<p class="help">選ぶと元の TTF と 12〜48 pt の opsz 軸付き TTF を両方保存します。接続を保つために太らせると小さな穴が塞がることもあります。</p>
+<label id="lot-rest"><input type="checkbox" id="lot-filter">他の刷りに共通する墨を推定してから輪郭化</label>
+</details>
+<p class="help">縦組みで dlig を有効にすると一個の活字に切り替わります。同じ翻字の二つ目以降は ss01、ss02 などで選べます。横組みと標準の縦組みでは単字のままです。</p>
+<p class="help caution">国立国会図書館蔵『徒然草』の旧版データを学習した生成候補です。原資料や正しい字母の証拠には使えません。</p>
+</div>
+<div data-show="column">
+<label for="line-text">縦に書く文章　2〜12字</label><input class="wide" id="line-text" value="さくらの花" maxlength="24">
+<div class="group" id="line-keys"></div>
+<p class="sub" id="line-info"></p>
+<details><summary>対象の文字を選ぶ</summary><div id="line-index"></div></details>
+<div class="bar"><label>筆跡の例 <select id="line-book"></select></label></div>
+<label>墨の生成 <select id="line-method"></select></label>
+<p id="line-mix" class="help" hidden>一字の中央では単字モデルの予測を、境目では行全体の予測を重くします。幅を広げると筆のつながりが出やすくなります。</p>
+<div class="bar tight"><label>開始番号 <input id="line-seed" type="number" min="0" value="188108" style="width:120px"></label><button id="line-new">次の番号</button></div>
+<label class="stretch">候補数<input id="line-count" type="range" min="1" max="6" step="1" value="3"><output></output></label>
+<label class="stretch">淡く<input id="line-ink" type="range" min="-1" max="1" step=".05" value="0">濃く<output></output></label>
+<label class="stretch">詰める<input id="line-height" type="range" min="-.8" max=".8" step=".05" value="0">伸ばす<output></output></label>
+<div class="bar"><span>境目の墨</span><div class="group" id="line-links"></div></div>
+<details id="line-details" open><summary>字ごとの指定</summary>
+<div class="scroll"><table id="line-rules"><thead><tr><th>字</th><th>次へ</th><th>群</th><th>送り</th><th>黒み</th></tr></thead><tbody></tbody></table></div>
+<button id="line-clear">全て自動に戻す</button>
+<p class="help">「つなぐ」「離す」は墨を通すかどうかの希望です。群は学習した形の違いで、字母の分類には対応しません。送りは横幅を1とした高さです。黒みは面積率の目安です。</p>
+</details>
+<details><summary>行の生成条件</summary>
+<label><input type="checkbox" id="line-base">一字ごとに独立して計画を立てる</label>
+<label class="stretch">選択の幅<input id="line-temp" type="range" min=".2" max="2" step=".05" value="1"><output></output></label>
+<label class="stretch">字形の群に寄せる<input id="line-match" type="range" min="0" max="1" step=".02" value="0"><output></output></label>
+<label class="stretch">入力を重視<input id="line-guide" type="range" min=".5" max="3" step=".05" value="1.55"><output></output></label>
+<label class="stretch">生成の段数<input id="line-steps" type="range" min="8" max="40" step="1" value="20"><output></output></label>
+<p class="help">独立の場合も墨を生成する段階で前後の字を見ます。指定した形の情報は後続の選択にも影響します。</p></details>
+<p class="help caution">生成した列は史料として使えません。脱落・誤字・不自然な接続が含まれる可能性があります。<a href="columns.html">実験結果を見る</a></p></div>
+<div data-show="roles">
+<div class="bar"><label>漢字から式を引く<input id="token-lookup" value="募答員唄" size="10" maxlength="24"></label><button id="lookup" type="button">式と割り当てに反映</button></div>
+<p class="help" id="token-lookup-info" aria-live="polite">BabelStone IDS 16.0 を引きます。入力した字の画像は読みません。式は下で変更できます。</p>
+<label for="token-input">左右・上下の構成式（空白で区切る）</label>
+<textarea class="wide" id="token-input" rows="2" spellcheck="false">⿰口貝 ⿱口貝 ⿰日月 ⿱日月</textarea>
+<div class="group" id="token-examples"></div>
+<label>辞書 <select id="token-dict"><option value="strict">基本</option></select></label>
+<div class="scroll"><table id="token-list"><thead><tr><th>式</th><th>左／上の例</th><th>右／下の例</th></tr></thead><tbody></tbody></table></div>
+<div class="bar">
+<label>書体<select id="token-cut"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select></label>
+<label>出力<select id="token-engine"><option value="direct">直接予測</option></select></label>
+</div>
+<p class="help" id="token-witness" hidden>各部品が同じ位置にある別の完成字を一つずつ添えます。例の選択に使った字は試し刷りと一緒に表示します。</p>
+<p class="help" hidden id="token-fragments">他の完成字に共通する形から部品の境界を推定し、その元字の三次曲線を組みます。輪郭が分けられず印字から引き直した部分には ＊ を付けます。試し刷りで部品の取り違えや接触を点検してください。</p>
+<div id="token-proof" hidden>
+<label class="bar">採用基準<select id="token-policy"><option value="cautious">改善幅が大きいときだけ交換</option><option value="balanced">形と黒みと接触</option><option value="gap">接触と切れを重視</option><option value="fit">形を重視</option><option value="risk">要確認度が低い案</option><option value="narrow">隙間を確保した案</option><option value="pressure">画間と輪郭を調整した案</option><option value="matched">用例を選んだ直後</option></select></label>
+<label>指定する案の番号<input class="wide" id="token-picks" placeholder="空欄で自動選択"></label>
+<p class="help">式の順に空白で区切って入力。0 は自動選択。試し刷りの小見本からも選び直せます。<a href="check.html">校正の実験を見る</a></p>
+</div>
+<label>割り当て<input id="token-dest" placeholder="省略可" size="12"></label>
+<p class="help">各式は二部品、全体で12式まで。割り当ては省略時に U+E000 から。上の表は学習した完成字で、各部品がその位置に現れた回数です。</p>
+<div id="token-settings" hidden><label>開始番号<input type="number" id="token-seed" value="541082" min="0" max="1000000000000"></label>
+<button id="token-next">次の番号</button>
+<label class="stretch">生成の段数<input id="token-steps" type="range" min="4" max="40" value="18" step="1"><output></output></label></div>
+<button id="send-ids">同じ式を部品の輪郭から組む</button>　<a href="roles.html">比較する</a>
+</div>
+<div data-show="kana">
+<label for="kana-text">作るかな</label>
+<input id="kana-text" class="wide" value="かなめ" spellcheck="false">
+<div class="group" id="kana-quick"></div>
+<p class="help" id="kana-check"></p>
+<label class="bar">作り方<select id="kana-build"><option value="flow">文字コードから生成</option><option value="cubic">元の曲線を調整</option></select></label>
+<div id="kana-atlas" hidden>
+<label class="bar">合成方法<select id="kana-approach">
+<option value="gentle">弱く補正して黒みを調整</option><option value="finish">強く補正して黒みを調整</option>
+<option value="elastic">選んだ形の黒みを調整</option><option value="shape">弱く補正のみ</option>
+<option value="profile">強く補正のみ</option><option value="vote">形を選択のみ</option>
+<option value="common">最多の構造で合成</option><option value="mean">最多の構造で平均</option>
+<option value="unconditioned">書体の配分を固定</option><option value="soft">幅広い書体を混ぜる</option><option value="hard">近い書体を優先</option></select></label>
+<div id="kana-select" class="group" aria-label="字別の調整"></div>
+<label class="bar"><strong id="kana-current"></strong><select id="kana-form" aria-label="文字の形"></select></label>
+<details><summary>この形の曲線を動かす</summary>
+<p class="help">学習書体で変化の大きい順に並べた軸です。軸の意味は文字と形ごとに変わります。候補を選ぶと全軸を使えます。</p>
+<div id="kana-axes"></div><button id="kana-undo">この字の設定を戻す</button></details>
+<label><input id="kana-alts" type="checkbox" checked>別の形もフォントに入れる</label>
+<p class="help">40書体の曲線を対応づけ、島と穴の数ごとに形を学びました。自動選択は手本から推定します。別の形を試すときは、生成後に下の小見本を選びます。</p>
+</div>
+<div id="kana-vector" hidden>
+<label for="kana-graph">元の輪郭</label><select class="wide" id="kana-graph"></select>
+<label class="bar">補正<select id="kana-mode"><option value="stable">輪郭と二つの大きさで検査</option><option value="guard">256画素で検査</option><option value="safe">線の接近を抑える</option><option value="local">局所的に曲線を動かす</option><option value="nib">太さと傾き</option><option value="pose">大きさと位置</option><option value="base">元の形のまま</option></select></label>
+<p class="help">学習に使った書体から一つを選び、ベジェ曲線を動かしてOTFを作ります。初期設定では、輪郭と128・256画素で元の島や穴の数が変わると補正を弱めます。位置や形の誤り、他のサイズでの線のつぶれは残り得ます。</p>
+</div><label for="kana-cut">書風を測る書体</label>
+<select class="wide" id="kana-cut"></select>
+<label for="kana-refs">作る字と重ならない手本</label>
+<textarea rows="2" id="kana-refs" class="wide" spellcheck="false">ウへきル</textarea>
+<div class="group" id="kana-sets"></div>
+<p class="help">手本は入力順に一字ずつ。空欄で平均的な書風。<a href="rules.html">手本を選ぶ実験</a>　<a href="kana.html">生成結果の比較</a></p>
+<details><summary>手書きや独自の見本を使う</summary>
+<p class="help" id="kana-plan"></p>
+<button id="kana-template">指定した文字の台紙を保存</button>
+<input type="file" id="kana-image" aria-label="かなの見本画像" accept="image/png,image/jpeg">
+<button id="kana-clear">見本画像を外す</button></details>
+<label class="stretch">黒み<input id="kana-weight" type="range" min="-1.5" max="1.5" value="0" step=".05"><output></output></label>
+<label class="stretch">字面の大きさ<input id="kana-size" type="range" min="-1.5" max="1.5" value="0" step=".05"><output></output></label>
+<label class="stretch">方向による太さの差<input id="kana-stress" type="range" min="-1.5" max="1.5" value="0" step=".05"><output></output></label>
+<details><summary>重心と生成時の設定</summary>
+<label class="stretch">重心を右へ<input id="kana-horizontal" type="range" min="-1.5" max="1.5" value="0" step=".05"><output></output></label>
+<label class="stretch">重心を下へ<input id="kana-vertical" type="range" min="-1.5" max="1.5" value="0" step=".05"><output></output></label>
+<label class="stretch kana-sample">墨の分布に寄せる<input id="kana-prior" type="range" min="0" max=".6" value="0" step=".02"><output></output></label>
+<p class="help kana-sample">書風の計測値から32×32の濃さを推定します。0.2 前後から試せます。強めると細い文字で線が消えることがあります。</p>
+<label class="stretch kana-sample">書風に寄せる<input id="kana-guide" type="range" min="0" max="3" value="1.24" step=".02"><output></output></label>
+<label class="stretch kana-sample">生成の段数<input id="kana-steps" type="range" min="4" max="40" value="18" step="1"><output></output></label>
+</details>
+<div class="group"><button id="kana-reset">調整を戻す</button><label class="kana-sample">開始番号<input type="number" id="kana-seed" value="541082" min="0" max="1000000000000"></label><button id="kana-next" class="kana-sample">次の番号</button></div>
+<p class="help">スライダーは生成の目標値です。出力後に計測した黒みを試し刷りの下に表示します。細い画の途切れや濁点のような余分な墨に注意してください。</p>
+</div>
+<div data-show="archive sketch press sorts column kana roles">
+<details><summary>輪郭の細かさ</summary><label class="stretch">少なく<input id="detail" type="range" min=".5" max="2" step=".1" value="1">細かく<output></output></label><p class="help">自由な輪郭を二次曲線に直すときに使います。書風では「予測した墨を輪郭に」、かなでは「文字コードから生成」と「学習した曲線を合成」で使います。</p></details>
+</div></fieldset>
+<div id="submission"><button id="run" class="primary">試し刷りを作る</button><div id="status" role="status" aria-live="polite"></div></div>
+</section>
+<section id="results" class="panel"><div class="bar between tight"><h2>試し刷り</h2><span class="kicker" id="stamp"></span></div>
+<div id="stage"><span class="sub">入力を選んで候補を作れます。</span></div>
+<div id="small"></div>
+<section id="review-pane" hidden>
+<div class="bar between"><label>要確認度順 <select id="review-part"></select></label><label><input type="checkbox" id="review-marks" checked>印を付ける</label></div>
+<img id="review-image" alt="">
+<p id="review-hint"></p><p class="sub" id="review-counts"></p>
+<div id="review-choices"></div>
+<p class="help">要確認度は、島や穴の対応が実物とずれる可能性の推定値です。丸は優先して見る場所を表します。別の案を選んで「選択を反映」すると、新しいフォントを作ります。</p>
+<div class="group"><button id="review-update" class="primary">選択を反映</button><button id="review-reset">この字を戻す</button><button id="review-take">この案の SVG</button></div>
+<p class="sub" id="review-changed"></p></section>
+<div class="grid" id="diagnostics"></div><div id="fieldnote" class="sub"></div>
+<div id="line-save"></div><div id="alts" aria-label="別の形に替える"></div><div id="downloads" hidden>
+<div class="bar"><button id="zip" class="primary">一式を保存</button><button id="pin">比較に残す</button><button id="openlaw" hidden>筆の位置と幅を編集</button></div>
+<div class="group"><label>輪郭 <select id="pick"></select></label><button id="vector">SVG を保存</button></div>
+<details class="tight"><summary>生成条件とファイル</summary><pre id="recipe"></pre></details></div>
+<p id="sourceline" class="sub"></p>
+<aside class="sub" id="filehelp"></aside>
+</section></div>
+<section id="saved" hidden><div class="bar between"><h2>並べて比べる</h2><small>この画面で直近の6件まで。必要な候補を保存してから閉じてください。</small></div>
+<div class="grid" id="pinned"></div></section>
+</div>
+</main>
+<footer>試し刷りには未校正の曲線や隙間が含まれます。外部送信は行いません。生成はこの端末の CPU で実行し、手本・筆跡の送信先は起動したローカルサーバーだけです。保存する資料には見本に応じた出典と条件があります。<a href="index.html">実験の範囲と出典</a></footer>
+<!--LIB--><!--REVIEW-->
+<script>
+
+
+const actions={
+  sketch:['描く','枠に一字を描くか、筆跡の例を呼び出します。線の位置を推定し、画の向き・端・周りの余白から墨の形を予測します。'],
+  roles:['式だけで作る','⿰や⿱と部品名、書体を指定します。作る字の見本は不要です。直接予測は辞書と学習済みモデルだけを使い、曲線を使う方法では別の完成字の輪郭も読みます。'],
+  compound:['組む','部品だけを渡して、偏や旁の幅、画の寄せ方、黒みを予測します。合体した曲線は SVG の部品ごとに編集できます。'],
+  press:['書風を移す','作る文字の形は別の2書体から取り、指定した見本から画の太さと傾向を推定します。部品から構成することもできます。'],
+  kana:['かなを起こす','清音と「ん・ン」について、別の字から書体の黒み・重心・線の方向を推定します。文字コードから墨を生成したり、複数の書体の曲線を合成したり、元字の輪郭を調整したりできます。'],
+  marks:['濁点を置く','清音と「づ・ぺ・ヅ・ペ」の例を使い、点の場所と清音側の縮め方を推定します。'],
+  weight:['太さを変える','画の接点と向かいの白を考慮しながら、曲線の制御点を動かします。'],
+  sorts:['古活字','一つの活字が何文字を表すか、どの字母を使い、何字分の長さを取るかを別々に決めて、ひと続きの字面を作ります。'],
+  column:['縦の一行','文章を入れると、字の形、次とのつながり、縦の送りと黒みを順に決めます。墨は行全体を一緒に作り、候補ごとに一つの SVG にします。'],
+  archive:['くずし字','翻刻と字形の群から歴史的な筆跡を試作します。手本のある字では、手本にどの程度沿うかも選べます。']
+};
+const labels={proposal:'墨の位置の予測',donor1:'左・上の参照字',donor2:'右・下の参照字','kana-start':'曲線を調整する前','role-base':'線を移す前の予測','role-part1':'左または上の用例から採った線','role-part2':'右または下の用例から採った線','role-moved':'用例を移して重ねたところ','role-trust':'用例の重み（黒いほど強い）',sum:'二つの部品の効果を足した段階',cells:'縦を等間隔にした生成時の墨',choices:'各字で選んだ群の平均','static-24':'無補正 24px','optical-24':'光学補正 24px','static-16':'無補正 16px','optical-16':'光学補正 16px',apart:'合字を使わずに組んだ場合',unfiltered:'刷りの推定前',start:'線をそのまま引く',planned:'線を整える',alpha:'墨の予測',layout:'配分を予測',borrow:'部品の用例を反映',field:'墨の予測'};
+const v=id=>$('#'+id).value, num=id=>Number(v(id)), checked=id=>$('#'+id).checked;
+const set=(id,val)=>{$('#'+id).value=val;};
+let action='sketch',data,last,origin='input',label='',line=[],strokes=[],active=null,running=false;
+let original='',stamp='',drawing=false;
+const canvas=$('#draw'),ctx=canvas.getContext('2d');
+function tell(s,err=false){$('#status').textContent=s;$('#status').classList.toggle('caution',err)}
+function paint(){
+  ctx.setTransform(6,0,0,6,0,0);ctx.clearRect(0,0,128,128);
+  ctx.strokeStyle='#ccdcd7';ctx.lineWidth=.38;ctx.setLineDash([1,1.6]);
+  ctx.beginPath();
+  for(const n of [8,64,120]){
+    ctx.moveTo(0,n);ctx.lineTo(128,n);ctx.moveTo(n,0);ctx.lineTo(n,128);
+  }
+  ctx.stroke();ctx.setLineDash([]);
+  for(const s of [...strokes,line]){
+    if(!s.length)continue;
+    ctx.lineWidth=1.8;ctx.strokeStyle='#172c2b';ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(...s[0]);s.forEach(p=>ctx.lineTo(...p));ctx.stroke();
+    circle(ctx,...s[0],1.11,'#a54029');
+  }
+  $('#pen-meta').textContent=strokes.length+'画　'+label;
+  $('#undo').disabled=!strokes.length;
+}
+function reset(){
+  strokes=[];line=[];label='';active=null;origin='input';original='';set('assignment','');
+  $('#prepared').checked=false;paint();tell('枠の中にペンかマウスで描いてください。');
+}
+function move(e){
+  if(e.pointerId!==active||line.length>=4096)return;
+  const r=canvas.getBoundingClientRect(),limit=u=>Math.max(0,Math.min(128,u*128));
+  const xy=[limit((e.clientX-r.left)/r.width),limit((e.clientY-r.top)/r.height)];
+  const p=line[line.length-1];if(!p||Math.hypot(p[0]-xy[0],p[1]-xy[1])>.12)line.push(xy);
+  paint();
+}
+canvas.onpointerdown=e=>{
+  if(running||active!==null||e.button!==0)return;
+  if(strokes.length>=42)return tell('一字42画までです。',true);
+  active=e.pointerId;canvas.setPointerCapture(active);line=[];move(e);e.preventDefault();
+};
+canvas.onpointermove=move;
+canvas.onpointerup=e=>{
+  if(e.pointerId!==active)return;
+  move(e);active=null;
+  if(line.length)strokes.push(line);line=[];paint();
+};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===active){active=null;line=[];paint()}};
+$('#undo').onclick=()=>{strokes.pop();if(!strokes.length)reset();else paint()};
+$('#clear').onclick=reset;
+async function request(path,value){
+  const response=await fetch(path,value?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)}:{});
+  const x=await response.json();
+  if(!response.ok)throw new Error(x.error||'応答を読み取れませんでした');
+  return x;
+}
+function busy(state){
+  running=state;$('#controls').disabled=state;
+  $('#run').disabled=state;$('#stage').classList.toggle('busy',state);
+  for(const el of $$('#kinds button'))el.disabled=state;
+}
+async function example(text){
+  if(running)return;
+  busy(true);
+  try{
+    const r=await request('trace',{source:v('trace-source'),text});
+    strokes=r.sheet.strokes;origin=r.source;line=[];original=r.notice;set('char',text);set('assignment',text);
+    const part={train:'学習',val:'検証',test:'評価',show:'展示'}[r.part];
+    label=r.text+'・'+part;$('#prepared').checked=origin==='kanjivg';paint();tell('赤い点が各画の始まりです。');
+  }catch(e){tell(e.message,true)}
+  finally{busy(false)}
+}
+$('#load').onclick=()=>example(v('char'));
+$('#trace-source').onchange=$('#load').onclick;
+function chip(target,text,fn){
+ const b=document.createElement('button');b.textContent=text;b.onclick=fn;$(target).append(b);return b
+}
+for(const t of '永か令な漢')chip('#examples',t,()=>example(t));
+function addPart(s){const e=$('#ids');e.setRangeText(s,e.selectionStart,e.selectionEnd,'end');e.focus();showFrames()}
+for(const b of $$('#operators button'))b.onclick=()=>addPart(b.dataset.part);
+function showFrames(){
+  const exists=/[⿴-⿺]/u.test(v(action==='press'?'parts':'ids'));
+  $('#framing').hidden=!exists;$('#isolated').disabled=exists;
+  if(exists)$('#isolated').checked=false;
+}
+$('#parts').addEventListener('input',showFrames);
+$('#ids').addEventListener('input',showFrames);
+$('#frame-example').onclick=()=>{set('ids','⿴囗音 ⿵門木 ⿺辶雲 ⿸疒⿱日月 ⿰氵⿴囗玉');set('dest','');set('frame-dots','1');showFrames()};
+$('#parts-example').onclick=()=>{set('word','林昌');set('parts','⿰木木 ⿱日日');showFrames()};
+$('#henta').onclick=()=>{set('family','NotoSerifHentaigana');set('word',String.fromCodePoint(0x1b002,0x1b005,0x1b00a))};
+$('#unset').onclick=()=>set('upload','');
+$('#kana').onchange=()=>{$('#hint').textContent=Array.from(data.refs+(checked('kana')?data.krefs:'')).join(' ')};
+$('#engine').onchange=()=>{$('#base').disabled=v('engine')==='field'};
+function sliders(){
+  for(const input of $$('input[type=range]')){
+    input.oninput=()=>{input.parentElement.querySelector('output').textContent=(input.step==='1'||input.id==='weight')?input.value:Number(input.value).toFixed(2)};
+    input.oninput();
+  }
+}
+const kanaAxes=['weight','size','stress','horizontal','vertical'];
+const fragments={proof:'候補を作り校正する',joint:'別位置も参照',routed:'白をたどる',routed_narrow:'白をたどり間を空ける',layer:'重なる墨を分ける',layer_narrow:'重なりを分け間を空ける',stock:'完成字から抽出',average:'抽出して平均の位置へ',context:'抽出して位置を予測',matched:'予測から用例を選ぶ',axes:'抽出した部品の画間を調整',pressure:'画間と輪郭を調整',narrow:'狭い隙間を残す',air:'部品の白を確保',open:'部品の白を広く',slide:'部品を離す'};
+const transfers={transport:'線の移動と本数',moved:'線の移動だけ',counted:'本数だけ'};
+function setupTokens(q,group){
+ const usesSample=value=>value.includes('witness')||Object.hasOwn(transfers,value)||Object.hasOwn(fragments,value);
+ const separate=()=>v('token-input').trim().split(/\s+/u).filter(Boolean);
+ function inspect(){
+  const body=$('#token-list tbody');body.replaceChildren();
+  const allow=v('token-dict')==='strict';
+  if(!allow&&usesSample(v('token-engine')))set('token-engine','direct');
+  for(const item of $('#token-engine').options)if(usesSample(item.value))item.disabled=!allow;
+  $('#token-settings').hidden=!v('token-engine').startsWith('flow');
+  $('#token-witness').hidden=!usesSample(v('token-engine'))||Object.hasOwn(fragments,v('token-engine'));
+  $('#token-proof').hidden=v('token-engine')!=='proof';
+  $('#token-fragments').hidden=!Object.hasOwn(fragments,v('token-engine'));
+  for(const expr of separate().slice(0,12)){
+   const [op,a,b]=Array.from(expr),good=Array.from(expr).length===3&&'⿰⿱'.includes(op);
+   const tr=body.insertRow();
+   tr.insertCell().textContent=expr;
+   if(!good){const col=tr.insertCell();col.colSpan=2;col.textContent='式を確認してください';continue}
+   const method=v('token-dict');
+   const strictOK=group.counts[op+a+'*']&&group.counts[op+'*'+b];
+   for(const [ch,key] of [[a,op+a+'*'],[b,op+'*'+b]]){
+     const basic=group.counts[key]||0;
+     const cell=tr.insertCell(),n=method==='strict'?basic:method==='more'||!strictOK?group.more[key]:basic;
+     const infer=['extend','affine'].includes(method);
+     const note=n?n.toLocaleString('ja-JP'):infer&&group.symbols.includes(ch)?'他の位置':infer&&group.single.includes(ch)?'構成から':'なし';
+     cell.textContent=ch+'　'+note;
+     if(!n)cell.className='caution'
+   }
+  }
+ }
+ if(group.more)$('#token-dict').append(new Option('用例を追加した辞書','more'));
+ if(group.symbols){
+   $('#token-dict').append(new Option('不足時に別の位置から推定','extend'),new Option('不足時に別の位置から拡縮','affine'));
+   chip('#token-examples','別の位置から',()=>{set('token-input','⿰日音 ⿰忄吾 ⿰氵許 ⿱艹位');set('token-dest','');set('token-dict','extend');inspect()})
+ }
+ $('#lookup').onclick=async()=>{
+   const message=$('#token-lookup-info');
+   try{
+    const list=await request('/ids?'+new URLSearchParams({text:v('token-lookup').trim()}));
+    set('token-input',list.map(x=>x.id).join(' '));set('token-dest',list.map(x=>x.c).join(''));
+    $('#token-input').oninput();
+    const training=list.filter(x=>x.training).map(x=>x.c).join(''),noJ=list.filter(x=>!x.hasJ).map(x=>x.c).join('');
+    message.textContent='BabelStone IDS 16.0 を参照。'+(training?'基本辞書の学習に字または式が含まれます　'+training+'。':'')+(noJ?'日本の指定がないため先頭の式を使用　'+noJ+'。':'')+'部品ごとの用例数もご確認ください。';
+   }catch(error){message.textContent=error.message}
+ };
+ $('#token-dict').onchange=inspect;
+ $('#token-input').oninput=()=>{set('token-picks','');inspect()};
+ $('#token-cut').onchange=$('#token-policy').onchange=()=>set('token-picks','');
+ for(const row of [['口と貝','⿰口貝 ⿱口貝'],['日と月','⿰日月 ⿱日月'],['同じ部品を二つ','⿰木木 ⿱木木'],['雪や雨','⿱雨田 ⿱雨林 ⿱雨月'],['六例',group.examples.join(' ')]])
+  chip('#token-examples',row[0],()=>{set('token-input',row[1]);set('token-dest','');$('#token-input').oninput()});
+ for(const mode of group.fragments||[])$('#token-engine').append(new Option(fragments[mode],mode));
+ if(group.flow)$('#token-engine').append(new Option('確率的な生成','flow'));
+ if(group.direct_witness)$('#token-engine').append(new Option('代表例を添えて予測','witness'));
+ if(group.flow_witness)$('#token-engine').append(new Option('代表例を添えて確率的に生成','flow-witness'));
+ for(const mode of group.transforms||[])$('#token-engine').append(new Option(transfers[mode],mode));
+ $('#token-engine').onchange=inspect;
+ $('#token-next').onclick=()=>set('token-seed',num('token-seed')+Math.max(1,separate().length));
+ $('#send-ids').onclick=()=>{set('ids',separate().slice(0,6).join(' '));set('dest',Array.from(v('token-dest')).slice(0,6).join(''));set('cut',v('token-cut'));use('compound')};
+ if(q.get('input')==='roles'){
+    if(q.get('ids'))set('token-input',q.get('ids'));
+    if(q.has('picks')&&/^[0-9 ]{1,56}$/.test(q.get('picks')))set('token-picks',q.get('picks'));
+    if(Array.from($('#token-policy').options).some(x=>x.value===q.get('policy')))set('token-policy',q.get('policy'));
+    if(q.get('char'))set('token-dest',q.get('char'));
+    if(q.get('style')==='gothic')set('token-cut','gothic');
+    if(Array.from($('#token-engine').options).some(x=>x.value===q.get('engine')))set('token-engine',q.get('engine'));
+    if(Array.from($('#token-dict').options).some(x=>x.value===q.get('dictionary')))set('token-dict',q.get('dictionary'));
+    if(/^\d{1,12}$/.test(q.get('seed')))set('token-seed',q.get('seed'))
+ }
+ $('#token-engine').onchange();inspect()
+}
+let atlasRequest=()=>({}),chooseForm=()=>{};
+function setupAtlas(q,db){
+ const forms=new Map(),shifts=new Map(),select=$('#kana-form'),axes=$('#kana-axes'),list=$('#kana-select');
+ const letters=()=>Array.from(new Set(v('kana-text'))).filter(c=>db.atlas[c]);
+ let current='';
+ if(q.get('input')==='kana'){
+   if(Array.from($('#kana-approach').options).some(o=>o.value===q.get('atlas')))set('kana-approach',q.get('atlas'));
+   if(q.get('alternates')==='0')$('#kana-alts').checked=false;
+   for(const token of (q.get('forms')||'').split(/\s+/u)){
+     const [c,n]=Array.from(token);if(db.atlas[c]?.[Number(n)-1])forms.set(c,Number(n))
+   }
+ }
+ function render(){
+   const chars=letters();
+   if(!chars.includes(current))current=chars[0]||'';
+   list.replaceChildren();select.replaceChildren();axes.replaceChildren();
+   $('#kana-current').textContent=current;
+   if(!current)return;
+   for(const c of chars){
+     const b=document.createElement('button');b.type='button';b.textContent=c+(forms.get(c)||'');
+     b.classList.toggle('active',c===current);b.setAttribute('aria-pressed',c===current?'true':'false');
+     b.onclick=()=>{current=c;render()};list.append(b)
+   }
+   const options=db.atlas[current],active=forms.get(current)||0;
+   optionList(select,[[0,'自動（'+options.length+'候補）'],...options.map((e,j)=>[j+1,`形 ${j+1}　島 ${e.topology[0]}・穴 ${e.topology[1]}　${e.n}書体`])]);
+   select.value=String(active);
+   const n=active?options[active-1].dim:Math.min(...options.map(e=>e.dim));
+   if(!shifts.has(current))shifts.set(current,Array(7).fill(0));
+   const edit=shifts.get(current);
+   for(let j=0;j<n;j++){
+      const line=document.createElement('label'),s=document.createElement('input'),o=document.createElement('output');
+      line.className='stretch';s.type='range';s.min='-.65';s.max='.65';s.value=edit[j];s.step='.01';s.value=edit[j];
+      s.addEventListener('input',()=>{edit[j]=Number(s.value);o.textContent=edit[j].toFixed(2)});
+      o.textContent=edit[j].toFixed(2);line.append('第'+(j+1)+'軸',s,o);axes.append(line)
+   }
+ }
+ chooseForm=(c,n)=>{
+   if(v('kana-build')!=='atlas'||!letters().includes(c)){tell('同じ文字を曲線の合成で指定してください',true);return}
+   current=c;forms.set(c,n);shifts.delete(c);render();
+   tell(c+' の形を変更しました。「作る」で新しい形を確認できます。')
+ };
+ select.onchange=()=>chooseForm(current,Number(select.value));
+ $('#kana-undo').onclick=()=>chooseForm(current,0);
+ atlasRequest=()=>({
+    atlas:v('kana-approach'),alternates:checked('kana-alts'),
+    forms:letters().filter(c=>forms.get(c)).map(c=>c+forms.get(c)).join(' '),
+    move:letters().flatMap(c=>(shifts.get(c)||[]).flatMap((s,k)=>s?[c+'/'+(k+1)+'/'+s.toFixed(2)]:[])).join(' ')
+ });
+ $('#kana-build').append(new Option('学習した曲線を合成','atlas'));
+ return render
+}
+function setupKana(q,db){
+ const refresh=db.atlas?setupAtlas(q,db):()=>{};
+ const cut=$('#kana-cut'),refs=$('#kana-refs'),letters=$('#kana-text');
+ for(const [name,title] of [['test','未学習'],['extra','追加の未学習'],['final','IPAex'],['val','検証'],['train','学習に使用']]){
+   const list=document.createElement('optgroup');list.label=title;
+   for(const face of db.groups[name])list.append(new Option(face,face));cut.append(list)
+ }
+ cut.value='BIZUDMincho-Regular';
+ optionList($('#kana-graph'),[['auto','手本から自動で選ぶ'],...db.groups.train.map(n=>[n,n])]);
+ $('#kana-build').onchange=()=>{
+    const vector=v('kana-build')==='cubic',atlas=v('kana-build')==='atlas';
+    $('#kana-atlas').hidden=!atlas;if(atlas)refresh();
+    $('#kana-vector').hidden=!vector;
+    for(const el of $$('.kana-sample'))el.hidden=vector||atlas;
+ };
+ const noImage=()=>{$('#kana-image').value=''};
+ function check(){
+   const seen=Array.from(refs.value.trim()),target=Array.from(letters.value);
+   const n=seen.length,cols=Math.min(4,n),rows=Math.ceil(n/(cols||1));
+   $('#kana-plan').textContent=n?`横 ${cols} 列、縦 ${rows} 段の正方形に、手本を左から右、上から下の順に入れます。白地に黒。PNGかJPEG、4 MBまで。`:'先に手本の字を指定してください。';
+   const invalid=target.filter(c=>!db.kana.includes(c)).join(''),same=target.filter(c=>seen.includes(c)).join('');
+   const warn=invalid?'対応していない字　'+invalid:same?'見本にも入っている字　'+same:seen.some(c=>!db.supported.includes(c))?'手本の文字を確認してください':new Set(seen).size!==n?'重複した手本があります':'';
+   $('#kana-check').textContent=warn||'清音と「ん・ン」各46字から最大12字まで。見本は '+n+' 字。';
+   $('#kana-check').classList.toggle('caution',!!warn);if(v('kana-build')==='atlas')refresh()
+ }
+ refs.oninput=()=>{noImage();check()};letters.oninput=check;
+ $('#kana-clear').onclick=noImage;
+ for(const word of ['かなめ','さくら','かもめ','サクラ','ユメノモリ','かなカナ'])chip('#kana-quick',word,()=>{letters.value=word;check()});
+ for(const [label,s] of [['なし',''],['1字',db.order.slice(0,1)],['4字',db.first],['16字',db.order],['漢字',data.refs],['漢字＋かな',data.refs+data.krefs]]){
+   chip('#kana-sets',label,()=>{refs.value=Array.from(s).filter(c=>!letters.value.includes(c)).join('');refs.oninput()})
+ }
+ $('#kana-template').onclick=async()=>{
+  try{
+   const z=await request('api',{kind:'kana-sheet',style:cut.value,refs:refs.value.trim()});
+   const a=document.createElement('a');a.download='InkLab-kana-sheet.png';a.href=img64(z.preview.sheet);a.click()
+  }catch(e){tell(e.message,true)}
+ };
+ $('#kana-next').onclick=()=>set('kana-seed',num('kana-seed')+Math.max(1,letters.value.length));
+ $('#kana-reset').onclick=()=>{for(const key of kanaAxes)set('kana-'+key,'0');set('kana-guide','1.24');set('kana-prior','0');set('kana-steps','18');sliders()};
+ if(q.get('input')==='kana'){
+  if(q.get('engine')==='atlas'&&db.atlas)set('kana-build','atlas');
+  if(q.get('engine')==='cubic')set('kana-build','cubic');
+  if(db.groups.train.includes(q.get('carrier')))set('kana-graph',q.get('carrier'));
+  if(Array.from($('#kana-mode').options).some(el=>el.value===q.get('mode')))set('kana-mode',q.get('mode'));
+  if(q.has('char'))letters.value=q.get('char');
+  if(q.has('refs'))refs.value=q.get('refs');
+  if(q.has('consistency'))set('kana-prior',q.get('consistency'));
+  for(const key of kanaAxes)if(q.has(key))set('kana-'+key,q.get(key));
+  if(db.faces.includes(q.get('style')))cut.value=q.get('style');
+  if(/^\d{1,12}$/.test(q.get('seed')))set('kana-seed',q.get('seed'))
+ }
+ $('#kana-build').onchange();check()
+}
+function lineRules(records){
+  const chars=Array.from(v('line-text')),db=data.column;
+  const bad=chars.filter(x=>!db.shapes[x]);
+  $('#line-info').textContent=bad.length?'対象外の文字　'+bad.join(''):'対象は'+Object.keys(db.shapes).length+'字。番号を変えると別の組み合わせになります。';
+  const tbody=$('#line-rules tbody');tbody.replaceChildren();
+  if(bad.length||chars.length>12||chars.length<2)return;
+  chars.forEach((c,k)=>{
+    const r=tbody.insertRow();
+    r.insertCell().textContent=c;
+    for(const [j,options] of [
+      ['次へ',k===chars.length-1?[]:['離す','つなぐ']],
+      ['字形の群',Array.from({length:db.shapes[c]},(_,i)=>i+1)],
+      ['送り',db.pitch.map(v=>v.toFixed(2))],
+      ['黒み',db.ink.map(v=>Math.round(v*100)+'%')]
+    ].entries()){
+      const el=document.createElement('select');
+      el.ariaLabel=(k+1)+'字目 '+c+' の'+options[0];
+      el.dataset.factor=j;
+      optionList(el,[['',options[1].length?'自動':'―'],...options[1].map((s,i)=>[i,s])]);
+      el.disabled=!options[1].length;
+      if(records&&records[k][j]!=null)el.value=records[k][j];
+      r.insertCell().append(el);
+    }
+  });
+}
+const lineOrder=()=>$$('#line-rules tbody tr').map(tr=>Array.from(tr.querySelectorAll('select')).map(el=>el.value===''?null:Number(el.value)));
+function setLine(text){set('line-text',text);lineRules()}
+const lineModes={planned:'行全体',center:'行と単字（同じ見本）',aligned:'行と単字（別の見本）',cores:'単字を重視',narrow:'単字を重視・境目は狭く',broad:'単字を重視・境目は広く',border:'字間を予測・平均の形',stroke:'字間を予測・一つ選ぶ',faint:'字間で見本を弱める',clear:'見分けやすい字形',distinct:'見分けやすさを重視',common:'出現しやすい字形',soft:'見分けやすさと連綿',lucid:'見分けやすさを重視・連綿',calm:'連綿・にじみを抑える'};
+function lineSetup(q){
+  optionList($('#line-method'),data.column.methods.map(s=>[s,lineModes[s]]));
+  const mix=$('#line-mix'),mixDescription=mix.textContent;
+  $('#line-method').onchange=()=>{
+    const key=v('line-method'),edge=['border','stroke','faint'].includes(key);
+    mix.hidden=key==='planned';
+    mix.textContent=key==='faint'?'字の中央で字形の見本を強くし、境目に近づくにつれて弱めます。':edge?'前後の字形と送りから、字と字を渡る墨の形を予測します。平均を使うか、一案を選びます。':mixDescription;
+    const prefer=['clear','distinct','soft','lucid','calm'].includes(key);
+    if(prefer)mix.textContent='原本の用例で、別の文字と紛れにくい字形を優先します。選ばれる字形の幅は狭まります。'+(['soft','lucid'].includes(key)?'字間では見本の形を弱めます。':'');
+    if(key==='calm')mix.textContent+='境目と終盤では見本を弱め、筆画から離れた紙面に墨が残るのを抑えます。';
+    if(key==='common')mix.textContent='一列の選び方のうち確率の高いものを優先します。';
+    if((edge||prefer||key==='common')&&+v('line-match')===0)set('line-match',.54);
+  };
+  optionList($('#line-book'),[['','指定なし'],...data.column.books.map(s=>[s,s])]);
+  for(const word of ['さくらの花','春の夜','いろはにほへと','月の光','花もみぢ','それを見て','ものがたり','古今和歌'])if(Array.from(word).every(c=>data.column.shapes[c]))chip('#line-keys',word,()=>setLine(word));
+  for(const c of Object.keys(data.column.shapes))chip('#line-index',c,()=>setLine(v('line-text').length<12?v('line-text')+c:c));
+  for(const [k,s] of [['','自動'],['1','つなぐ'],['0','離す']])chip('#line-links',s,()=>{
+    for(const sel of $$('#line-rules select[data-factor="0"]'))if(!sel.disabled)sel.value=k;
+  });
+  $('#line-text').oninput=$('#line-clear').onclick=()=>lineRules();
+  $('#line-new').onclick=()=>set('line-seed',num('line-seed')+num('line-count'));
+  let fixed;
+  if(q.get('input')==='column'){
+    if(data.column.methods.includes(q.get('method')))set('line-method',q.get('method'));
+    $('#line-method').onchange();
+    if(q.has('char'))set('line-text',Array.from(q.get('char')).slice(0,12).join(''));
+    if(/^\d{1,12}$/.test(q.get('seed')))set('line-seed',q.get('seed'));
+    if(q.get('count')==='1')set('line-count','1');
+    if(q.has('match')&&Number.isFinite(+q.get('match')))set('line-match',+q.get('match'));
+    if(q.get('base')==='1')$('#line-base').checked=true;
+    if(q.has('fixed')&&q.get('fixed').length<=900){
+      try{
+        const p=JSON.parse(q.get('fixed'));
+        if(Array.isArray(p)&&p.length===Array.from(v('line-text')).length&&p.every(t=>Array.isArray(t)&&t.length===4&&t.every(x=>x==null||Number.isInteger(x))))fixed=p;
+      }catch{}
+    }
+  }
+  lineRules(fixed);
+}
+function lineNotes(meta){
+  const div=$('#line-save');
+  const label=document.createElement('p');label.className='help';
+  label.textContent='右から順に並んでいます。候補を選ぶと送りや群を固定して次の調整に移れます。括弧内は墨が通った境目の数です。';
+  div.append(label);
+  for(const r of meta.candidates){
+    chip('#line-save','#'+r.seed+'（'+r.crossed.filter(Boolean).length+' / '+r.crossed.length+'）',()=>{
+      set('line-text',meta.text);set('line-seed',r.seed);set('line-count','1');
+      set('line-method',meta.method);$('#line-method').onchange();
+      set('line-book',meta.book);set('line-guide',meta.guide);set('line-steps',meta.steps);
+      set('line-ink',meta.amount);set('line-height',meta.height);set('line-match',meta.consistency);
+      set('detail',meta.detail);set('line-temp',meta.temp);$('#line-base').checked=meta.independent;
+      lineRules(r.decisions);sliders();$('#line-details').open=true;
+      $('#line-details').scrollIntoView({block:'center'});tell('候補 #'+r.seed+' の指定を反映しました');
+    });
+  }
+}
+
+function archiveSelect(){
+  const w=v('sref'),pair=Array.from(w).length===2,learned=!!data.branches[w],count=data.branches[w]||0;
+  const given=$('#custom').files.length,support=!pair&&(!learned||given);
+  let options=[['auto','自動']];
+  if(support)options.push(['central','手本の中心に近い例']);
+  else if(!given)options.push(['plain','翻刻だけ']);
+  if(pair&&!given)options.push(['consensus','単字と二字のモデルを併用']);
+  if(learned&&!given)for(let i=1;i<=count;i++)options.push(['#'+i,'第 '+i+' 群']);
+  optionList($('#variant'),options);
+  if(pair&&!given)set('variant','consensus');
+  optionList($('#book'),[['','指定しない'],...(pair?data.pair_books:data.books).map(k=>[k,k])]);
+  $('#book').disabled=!!support;$('#join-label').hidden=!pair;
+  set('connect','auto');set('match',support ? .8 : pair ? .45 : 0);$('#variant').onchange();sliders();
+  $('#coverage').textContent=given?'追加の手本 '+given+'枚':pair?'二字とも学習済みの文字が必要です。':learned?'学習済み　'+count+'群':data.supported.includes(w)&&w?'学習から外した字　手本12枚':'この字の手本を追加してください。';
+}
+$('#custom').onchange=$('#sref').oninput=archiveSelect;
+$('#discard').onclick=()=>{set('custom','');archiveSelect()};
+$('#variant').onchange=()=>{
+ const plain=v('variant')==='plain';
+ if(Array.from(v('sref')).length===2&&v('variant')==='auto'){set('match','.45');sliders()}
+ $('#connect').disabled=plain;$('#match').disabled=plain||v('variant')==='consensus';
+ if(v('variant')==='consensus'){set('match','0');sliders()}
+ if(plain){set('match','0');set('connect','auto');sliders()}
+};
+$('#dice').onclick=()=>set('seed',num('seed')+num('count'));
+let lots=[],stampLot=0;
+function lotExtent(){
+  const item=lots.find(x=>x.jibo===v('parent'))||lots[0];
+  optionList($('#extent'),[['0','自動'],...Object.entries(item?.body||{}).map(([b,p])=>[b,b+'字分　'+percentage(p,0)])]);
+}
+async function lotSelect(preferred='',length=0){
+  const text=v('lot'),ticket=++stampLot;
+  lots=[];optionList($('#parent'),[['','自動']]);lotExtent();
+  if(!text){$('#lot-note').textContent='翻字を指定してください。';return}
+  try{
+    const r=await request('trace',{kind:'sorts',text});
+    if(ticket!==stampLot)return;
+    lots=r.variants;
+    optionList($('#parent'),[['','自動'],...lots.map(x=>[x.jibo,x.jibo+'　'+percentage(x.prob,1)])]);
+    if(lots.some(x=>x.jibo===preferred))set('parent',preferred);
+    lotExtent();
+    if(Array.from($('#extent').options).some(o=>Number(o.value)===Number(length)))set('extent',String(length));
+    $('#lot-note').textContent='字母の組合せ '+lots.length+' 通り　最多 '+lots[0].jibo+'　'+percentage(lots[0].prob,1);
+  }catch(e){if(ticket===stampLot)$('#lot-note').textContent=e.message}
+}
+$('#lot-next').onclick=()=>set('lot-seed',num('lot-seed')+num('lot-count'));
+$('#parent').onchange=lotExtent;
+$('#lot').oninput=()=>lotSelect();
+$('#alt-lot').onclick=async()=>{
+  set('lot','はかり');set('lot-extra','はかり/者可利/3');set('lot-count','1');sliders();await lotSelect('八可利',2);
+};
+function use(k){
+  action=k;
+  for(const el of $$('[data-show]'))el.hidden=!el.dataset.show.split(' ').includes(k);
+  $$('#kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===k?'true':'false'));
+  $('#intro').textContent=actions[k][1];tell('');
+  $('#run').textContent=k==='column'?'行の候補を作る':k==='archive'?'くずし字の候補を作る':'試し刷りを作る';
+  showFrames();
+  if(last?.kind!==k){
+    $('#stage').replaceChildren();$('#stage').textContent='「'+actions[k][0]+'」の結果がここに表示されます。';
+    $('#downloads').hidden=true;
+    $('#review-pane').hidden=true;
+    for(const id of ['line-save','alts','diagnostics','filehelp','small','fieldnote','stamp','sourceline'])$('#'+id).replaceChildren();
+  }else render(last)
+}
+function encoded(file){
+  if(file.size>4_400_000)throw new Error('手本は一枚4 MBまでです');
+  return new Promise((resolve,reject)=>{
+    const f=new FileReader();f.onload=()=>resolve(f.result.split(',')[1]);f.onerror=()=>reject(new Error('画像を読み出せません'));f.readAsDataURL(file)
+  });
+}
+async function input(){
+  const r={kind:action,detail:num('detail')};
+  const parts=id=>v(id).trim().split(/\s+/u).filter(Boolean);
+  if(action==='sketch')return {...r,text:v('assignment'),pen:{width:128,height:128,strokes},prepared:checked('prepared'),attribution:origin,weight:num('heft'),contrast:num('contrast'),strength:num('strength'),engine:v('penengine'),seed:num('penseed')};
+  if(['compound','press'].includes(action))Object.assign(r,{frame:v('framing-type'),dots:num('frame-dots')});
+  if(action==='roles')return {...r,ids:parts('token-input'),policy:v('token-policy'),picks:v('token-engine')==='proof'?v('token-picks').trim():'',text:v('token-dest'),style:v('token-cut'),dictionary:v('token-dict'),flow:v('token-engine').startsWith('flow'),witness:v('token-engine').includes('witness'),fragment:Object.hasOwn(fragments,v('token-engine'))?v('token-engine'):'',transform:Object.hasOwn(transfers,v('token-engine'))?v('token-engine'):'',seed:num('token-seed'),steps:num('token-steps')};
+  if(action==='kana'){
+    const req={...r,engine:v('kana-build'),mode:v('kana-mode'),carrier:v('kana-graph'),style:v('kana-cut'),text:v('kana-text'),refs:v('kana-refs').trim(),seed:num('kana-seed'),steps:num('kana-steps'),guide:num('kana-guide'),consistency:num('kana-prior')};
+    if(req.engine==='atlas')Object.assign(req,atlasRequest());
+    for(const key of kanaAxes)req[key]=num('kana-'+key);
+    if($('#kana-image').files.length)req.sheet=await encoded($('#kana-image').files[0]);
+    return req
+  }
+  if(action==='compound')return {...r,ids:parts('ids'),text:v('dest'),style:v('cut'),balance:num('balance'),isolated:checked('isolated')};
+  if(action==='press')return {...r,text:v('word'),style:v('style'),ids:parts('parts'),kana:checked('kana'),base:v('base'),engine:v('engine'),sheet:$('#upload').files.length?await encoded($('#upload').files[0]):undefined};
+  if(action==='marks')return {...r,text:v('marks'),style:v('style'),gap:num('gap'),no_check:!checked('guard')};
+  if(action==='weight')return {...r,text:v('word'),family:v('family'),weight:num('weight')};
+  if(action==='column')return {...r,text:v('line-text'),method:v('line-method'),book:v('line-book'),seed:num('line-seed'),steps:num('line-steps'),guide:num('line-guide'),temp:num('line-temp'),count:num('line-count'),amount:num('line-ink'),height:num('line-height'),consistency:num('line-match'),manual:lineOrder(),independent:checked('line-base')};
+  if(action==='sorts')return {...r,text:v('lot'),jibo:v('parent'),body:num('extent'),count:num('lot-count'),seed:num('lot-seed'),mode:v('lot-mode'),guide:num('lot-guide'),threshold:num('lot-edge'),optical:v('lot-size'),polish:checked('lot-filter'),extra:parts('lot-extra')};
+  if(action==='archive'){
+    const choice=v('variant'),files=Array.from($('#custom').files);
+    if(files.length>12||files.reduce((s,f)=>s+f.size,0)>8e6)throw new Error('手本は合わせて8 MBまで、12点以内です');
+    return {...r,text:v('sref'),seed:num('seed'),count:num('count'),steps:num('archive-steps'),book:v('book'),connect:v('connect'),guide:num('guide'),consistency:num('match'),mode:choice[0]==='#'?'auto':choice,branch:choice[0]==='#'?Number(choice.slice(1)):0,refs:await Promise.all(files.map(encoded))};
+  }
+}
+function shortnote(r){
+  if(r.kind==='sketch')return (r.text||'私用領域')+'　'+$('#penengine').selectedOptions[0].textContent+'　明朝 '+Math.round(r.contrast*100)+'%　太さ '+r.weight+'　補正 '+r.strength;
+  if(r.kind==='roles')return r.ids.join(' ')+'　'+(r.style==='mincho'?'明朝':'ゴシック')+(r.witness?'　代表例':'')+(r.fragment?'　'+fragments[r.fragment]:r.transform?'　'+transfers[r.transform]:r.flow?'　#'+r.seed:'　直接予測');
+  if(r.kind==='kana')return (r.sheet?'手本画像':r.refs?r.style:'平均')+'　'+r.text+(r.engine==='cubic'?'　曲線の調整':r.engine==='atlas'?'　曲線の合成':'　#'+r.seed);
+  if(r.kind==='compound')return r.ids.join(' ')+'　'+(r.style==='mincho'?'明朝':'ゴシック')+'　配分 '+r.balance;
+  if(r.kind==='press')return (r.sheet?'見本画像':r.style)+'　'+r.text+'　'+(r.kana?32:16)+'字';
+  if(r.kind==='weight')return r.family+'　'+r.text+'　wght '+r.weight;
+  if(r.kind==='marks')return r.style+'　'+r.text+'　余白 '+r.gap;
+  if(r.kind==='column')return r.text+'　'+lineModes[r.method]+'　#'+r.seed+'　墨 '+r.amount+'　送り '+r.height;
+  if(r.kind==='sorts')return '生成　'+r.text+'　#'+r.seed;
+  if(r.kind==='archive')return '生成　'+r.text+'　#'+r.seed+'　'+(r.branch?'第'+r.branch+'群':({consensus:'単字と二字を併用',auto:'自動',central:'手本の中心に近い例',plain:'翻刻だけ'})[r.mode]);
+}
+function img(data,alt){
+  const im=new Image();im.src=img64(data);im.alt=alt;return im
+}
+function exportZip(x){saveFile('InkLab-'+x.kind+'-'+x.serial+'.zip',Uint8Array.from(atob(x.result.zip),c=>c.charCodeAt(0)),'application/zip')}
+function render(x){
+  const {kind,result:z,title,seconds}=x,pr=z.preview,meta=z.info;
+  const ink=pr['proof-192']||pr.ink;
+  $('#stage').classList.toggle('archive',kind==='archive');
+  $('#stage').replaceChildren(img(ink,title));
+  $('#stage img').style.width=kind==='archive'?'100%':kind==='sketch'||Object.keys(z.svg).length===1?'min(100%, 380px)':'100%';
+  $('#small').replaceChildren();if(pr['proof-32'])$('#small').append(img(pr['proof-32'],'32画素で確認'));
+  $('#diagnostics').replaceChildren();
+  for(const [name,desc] of Object.entries(labels)){
+    if(!pr[name])continue;
+    const fig=document.createElement('figure'),cap=document.createElement('figcaption');
+    cap.textContent=desc;fig.append(img(pr[name],desc),cap);$('#diagnostics').append(fig);
+  }
+  $('#review-pane').hidden=!meta.review;
+  if(meta.review)proofView(z,{
+    current:info=>v('token-engine')==='proof'&&info.style===v('token-cut')&&info.ids.join(' ')===v('token-input').trim().split(/\s+/u).join(' '),
+    setPicks:p=>set('token-picks',p),regenerate:()=>go(true),notice:tell
+  });
+  $('#stamp').textContent=actions[kind][0]+'　'+seconds+' s';
+  $('#line-save').replaceChildren();$('#alts').replaceChildren();
+  if(kind==='column')lineNotes(meta);
+  $('#fieldnote').textContent=title;
+  if(kind==='roles'&&meta.fragment)$('#fieldnote').textContent+='　元字　'+meta.values.map(s=>s.ids+' ← '+s.evidence.map(z=>z.witness+(z.traced?'＊':'')).join('・')+(s.overlap?'（重なり '+s.overlap+'画素）':'')).join('　');
+  if(kind==='roles'&&meta.witness&&!meta.fragment)$('#fieldnote').textContent+='　代表例　'+meta.values.map(s=>s.ids+' ← '+s.evidence.map(z=>z.witness).join('・')).join('　');
+  if(kind==='roles'&&meta.sections)$('#fieldnote').textContent+='　中央の黒い区間数（予測 → 印字）　'+meta.values.map(s=>s.ids+'　'+s.section_goal.toFixed(1)+' → '+s.section_printed.toFixed(1)).join('、')+'。左右は横、上下は縦に測った中央16画素幅の平均です。';
+  if(kind==='roles'&&meta.occurrences.flat().includes(0))$('#fieldnote').textContent+='　用例のない位置を補った箇所があります。';
+  if(kind==='kana')$('#fieldnote').textContent+='　黒みの目標 → 印字　'+meta.planned.map((x,i)=>meta.text[i]+' '+percentage(x)+' → '+percentage(meta.ink[i])).join('　');
+  if(kind==='kana'&&meta.engine==='atlas'){
+    $('#fieldnote').textContent+='　採用した形　'+Object.entries(meta.decisions).map(([c,d])=>c+d.choice+(d.valid?'':'（要確認）')).join('、');
+    if(meta.alternates.length)$('#fieldnote').textContent+='　別の形に変更';
+    for(const item of meta.alternates){
+      const b=document.createElement('button'),im=new Image();b.type='button';
+      im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(z.svg[item.svg]);
+      im.alt=item.char+' の形 '+item.mode;b.append(im,item.feature+'='+item.value+(item.valid?'':' ＊'));
+      b.title=item.char+' の形 '+item.mode+' を使う';b.onclick=()=>chooseForm(item.char,item.mode);$('#alts').append(b)
+    }
+  }
+  if(kind==='kana'&&meta.engine==='cubic')$('#fieldnote').textContent+='　元の輪郭　'+meta.carrier+(['guard','stable'].includes(meta.mode)?'　補正を適用した割合　'+meta.kept.map((n,j)=>meta.text[j]+' '+percentage(n)).join('　'):'');
+  if(kind==='sorts')$('#fieldnote').textContent+='　'+meta.blocks.filter(x=>!x.fallback).map(x=>x.text+'（'+x.jibo+'・'+x.body+'字分・'+(x.set||'dlig')+'）').join('　');
+  if(meta.profiles&&meta.engine!=='field')$('#fieldnote').textContent+='　漢字の元曲線 '+(meta.profiles[0].anchor?'明朝':'ゴシック');
+  if(meta.branch)$('#fieldnote').textContent+='　使用した群 '+meta.branch.join('、');
+  if(meta.crossing)$('#fieldnote').textContent+='　中央で墨が通る例 '+meta.crossing.filter(Boolean).length+' / '+meta.crossing.length;
+  $('#downloads').hidden=false;
+  optionList($('#pick'),Object.keys(z.svg).map(s=>[s,s]));
+  $('#recipe').textContent=z.files.join('\n')+'\n\n'+JSON.stringify(meta,null,2);
+  $('#filehelp').textContent=meta.font?'ZIP に '+meta.font+' と一字ごとの SVG、条件、試し刷りを収録。':'ZIP に候補ごとの SVG・PNG、条件と出典を収録。';
+  if(kind==='sorts')$('#filehelp').textContent='ZIP に縦用の合字を含む TTF、各活字の SVG と生成画像、置換規則、HarfBuzz の組版記録を収録。';
+  if(meta.optical)$('#filehelp').textContent+='　追加の可変フォントは '+meta.optical.font+' です。';
+  $('#sourceline').textContent=meta.source&&kind==='sorts'?meta.source:meta.origin||meta.notice||'元書体の利用条件と著作権表示をご確認ください。';
+  $('#zip').onclick=()=>exportZip(x);
+  $('#vector').onclick=()=>saveFile(v('pick'),z.svg[v('pick')],'image/svg+xml');
+  $('#pin').onclick=()=>pin(x);
+  $('#openlaw').hidden=!z.law;
+  $('#openlaw').onclick=()=>{
+    const win=window.open('sketch.html?edit=1','_blank');
+    if(!win)return tell('新しいタブが開けません。保存後に筆跡の比較で *-law.json を開いてください。');
+    const listener=e=>{
+      if(e.origin!==location.origin||e.source!==win||e.data!=='inklab-receive')return;
+      win.postMessage({law:z.law,text:meta.assignment||''},location.origin);
+      window.removeEventListener('message',listener);
+    };
+    window.addEventListener('message',listener);
+    setTimeout(()=>window.removeEventListener('message',listener),30000);
+  };
+}
+function pin(x){
+  const area=$('#pinned'),f=document.createElement('figure'),cap=document.createElement('figcaption');
+  f.className='panel';cap.textContent=x.title;const p=x.result.preview;
+  f.append(img(p['proof-192']||p.ink,x.title),cap);
+  const save=document.createElement('button'),drop=document.createElement('button');
+  save.textContent='一式を保存';save.onclick=()=>exportZip(x);
+  drop.textContent='取り除く';drop.onclick=()=>{f.remove();$('#saved').hidden=!area.childElementCount};
+  f.append(save,drop);area.prepend(f);if(area.childElementCount>6)area.lastChild.remove();$('#saved').hidden=false;
+}
+async function go(quiet=false){
+  if(running)return;
+  const start=performance.now();busy(true);tell('生成しています。');
+  const timer=setInterval(()=>tell('生成中　'+Math.floor((performance.now()-start)/1000)+' 秒'),1000);
+  try{
+    const req=await input(), title=shortnote(req),result=await request('api',req);
+    last={kind:req.kind,title,result,seconds:((performance.now()-start)/1000).toFixed(2),serial:Date.now()};
+    render(last);tell('候補を作成しました。');
+    if(!quiet&&matchMedia('(max-width:770px)').matches)$('#results').scrollIntoView({behavior:'smooth'});
+  }catch(e){tell(e.message,true)}
+  finally{clearInterval(timer);busy(false)}
+}
+$('#run').onclick=()=>go();
+$('#template').onclick=async()=>{
+  busy(true);
+  try{
+    const z=await request('api',{kind:'template',style:v('style'),kana:checked('kana')});
+    const a=document.createElement('a');a.download='sheet.png';a.href=img64(z.preview.sheet);a.click();
+  }catch(e){tell(e.message,true)}
+  finally{busy(false)}
+};
+async function init(){
+  if(!/^https?:$/.test(location.protocol)){$('#notice').hidden=false;return}
+  try{data=await request('options')}catch(e){$('#notice').hidden=false;return}
+  $('#online').hidden=false;
+  $('#mode').textContent='ON DEVICE　／　CPU';
+  if(!data.column)delete actions.column;
+  if(!data.scripts.roles)delete actions.roles;
+  if(!data.scripts.kana)delete actions.kana;
+  Object.keys(actions).forEach((k,i)=>{
+    const b=chip('#kinds',actions[k][0],()=>use(k));
+    b.dataset.kind=k;const n=document.createElement('span');n.textContent=String(i+1).padStart(2,'0');b.prepend(n);
+  });
+  optionList($('#style'),data.styles.map(z=>[z,z]));
+  optionList($('#family'),data.families.map(z=>[z,z]));
+  set('style','BIZUDMincho-Regular');set('family','NotoSerifJP');
+  for(const [name,cut] of [['UD明朝','BIZUDMincho-Regular'],['UDゴシック','BIZUDGothic-Regular'],['しっぽり明朝','ShipporiMincho-Regular']])
+    if(data.styles.includes(cut))chip('#style-chips',name,()=>set('style',cut));
+  for(const s of ['か','人','かな','もの',Array.from(data.supported)[0]])chip('#quick-archive',s,()=>{set('sref',s);archiveSelect()});
+  for(const [key,title] of [['common','学習した字'],['supported','追加の手本がある字']]){
+    const h=document.createElement('h3');h.textContent=title+'　'+Array.from(data[key]).length+'字';$('#alphabet').append(h);
+    for(const s of data[key])chip('#alphabet',s,()=>{set('sref',s);archiveSelect()});
+  }
+  sliders();$('#kana').onchange();paint();archiveSelect();
+  const q=new URLSearchParams(location.search),key=q.get('input');
+  if(data.column)lineSetup(q);
+  if(data.scripts.roles)setupTokens(q,data.scripts.roles);
+  if(data.scripts.kana)setupKana(q,data.scripts.kana);
+  $('#shells').hidden=!data.frames?.length;
+  for(const frame of data.frames||[])chip('#frames',frame,()=>addPart(frame));
+  if(['compound','press'].includes(key)&&q.has('ids')){
+    set(key==='press'?'parts':'ids',q.get('ids'));
+    set(key==='press'?'word':'dest',q.get('char')||'');
+    if(q.get('style')&&['mincho','gothic'].includes(q.get('style')))set('cut',q.get('style'));
+    if(['0','1','2'].includes(q.get('dots')))set('frame-dots',q.get('dots'));
+    if(Array.from($('#framing-type').options).some(o=>o.value===q.get('frame')))set('framing-type',q.get('frame'));
+  }
+  if(data.sorts){
+    $('#lot-rest').hidden=!data.polish;
+    for(const s of ['はかり','には','人の','いとも','あり'])chip('#lot-keys',s,()=>{set('lot',s);set('lot-extra','');lotSelect()});
+    for(const s of data.sorts)chip('#lot-index',s,()=>{
+      set('lot',(Array.from(v('lot')).length<3?v('lot'):'')+s);lotSelect();
+    });
+    if(key==='sorts'&&q.has('char')){
+      set('lot',q.get('char'));
+      if(q.has('seed')&&/^\d{1,12}$/.test(q.get('seed')))set('lot-seed',q.get('seed'))
+    }
+    await lotSelect(q.get('jibo'),q.get('body'));
+  }
+  if(data.brush)$('#penengine').append(new Option('確率的な肉付け','brush'));
+  $('#penengine').onchange=()=>{
+    const m=v('penengine');$('#pen-start').hidden=m!=='brush';
+    $('#pennote').textContent=({curve:'一画ずつの位置と幅を生成後に編集できます。',nib:'全ての線から一枚の墨を予測します。細い画の切れに注意してください。',hybrid:'一画ずつの墨と字全体の墨を混ぜます。編集に渡すのは筆幅の部分です。',sweep:'積分点の間隔を一定にした比較条件。長い細線が途切れることがあります。',brush:'開始番号を変えると別の候補を生成します。'})[m];
+  };
+  if(Array.from($('#penengine').options).some(o=>o.value===q.get('engine')))set('penengine',q.get('engine'));
+  $('#penengine').onchange();
+  use(Object.hasOwn(actions,key)?key:'sketch');
+  if(action==='archive'&&q.has('char')){
+    set('sref',q.get('char'));archiveSelect();
+    if(q.has('seed')&&/^\d{1,12}$/.test(q.get('seed')))set('seed',q.get('seed'));
+    if(Array.from($('#variant').options).some(x=>x.value===q.get('mode'))){set('variant',q.get('mode'));$('#variant').onchange()}
+  }
+  if(action==='sketch'){
+    if(['tomoe','kanjivg'].includes(q.get('source')))set('trace-source',q.get('source'));
+    await example(q.get('char')||v('char'));
+    if(strokes.length)await go(true);
+  }
+}
+init();
+</script></body></html>

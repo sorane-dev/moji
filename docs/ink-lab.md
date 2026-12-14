@@ -1,0 +1,84 @@
+# 作字実験室　漢字・かな・崩し字を別々の単位で学ぶ
+
+**目的は手本にない字を起こし、設計者が形を選び、線を修正できるようにすること。** 前の[文選 作字室](type-lab.md)で肉付けに使った KAGE を外し、どこまで進めるかを調べた。調査の根拠と採用しなかった方法は[研究地図](ink-lab-research.md)、実装は [scripts/inklab](../scripts/inklab/)、数値と入力ファイルの指紋は[集計記録](../presets/ink-lab/results.json)にある。
+
+## 最初に何を指定するか
+
+| 作りたい字 | 指定するもの | 学習するもの | 確かめる箇所 |
+| --- | --- | --- | --- |
+| 漢字 | 部品と位置関係を表す IDS。別の経路では書体の手本も指定 | 単独・偏・旁・脚などの役割による変形、組み合わせたときに残す白、明朝・ゴシックの線 | 合流、欠画、穴のつぶれ、部品の異同 |
+| かな | 見本数文字、離すかつなぐかなどの形の選択 | 輪郭の対応、曲がり、太細、字面。濁点、捨て仮名、縦横の送りは別の判断 | ループ、ふところ、濁点の誤接触、組んだときの濃さ |
+| 古典籍の崩し字 | 翻刻、必要なら変体仮名の符号位置、本、隣接文字 | 同じ翻刻に属する複数の形、配置から墨への生成過程、続け字の運び | 読み、字母・形の指定、隣の字への食い込み、同じ形ばかりにならないか |
+| 古活字 | 翻字列と字母列、活字の縦の長さ | 一つの活字が受け持つ文字のまとまり、反復する印影に共通する線 | 同じ活字か別彫りか、小さく刷っても線が残るか |
+
+いずれも研究用。高い自動照合率から正字、歴史的な妥当性、書体としての美しさは保証できない。資料の状態、対象文字の選び方、訓練と検証の区別を確認した上で試し刷りを校正する。
+
+## 先に結論を読む
+
+* **表現の上限と生成の難しさを分ける。** 正解を見せた変体仮名286字の再構成で、KAGE の段階的な補正は墨の IoU が 0.8515、可変幅まで使うと 0.9337。自由な輪郭の制御点を元の座標点数に合わせた場合は 0.7666、2倍なら 0.9567 だった。同じバイト数の比較ではない。固定した記法と予算の制約はあるが、有限回の探索で KAGE 全体の理論上限は決められない。
+* **漢字では同じ役割の実例が効く。** 完成字の正解を訓練から外した633字に、BabelStone IDS、学習済みの部分効果、明朝とゴシックを同時に予測するネットワークを使った。訓練中の別の字に対象の部品が含まれることは許した。構成式だけで通常の分解をたどれるのは626字。近似部品の展開や、対象の文字自体が別の文字の一部として現れる場合の逆推定を含めて633字。両書体での外部字形照合は全体 93.4% に対し、重ね合わせ12字では29.2%だった。出せることと正しいことは区別する。
+* **補字で手本をどう使うか。** 同一の明朝・ゴシック4書体と共通の337字で、以前の KAGE 経路の IoU は 0.6310、固定14字と位置が一致する部品の用例を最大2字使った `pressure` は 0.7842。入力の内容が異なる。対象482字すべてで出せた値でもない。13書体8系統を等しく重み付けすると `pressure` は 0.6187、手本から得た部品の合成 `stock` は 0.6363。全体で上回るとは言えない。黒い島や穴の違う割合は 0.5918 から 0.5442 に減った。手本は一度の補字に最大16字で、337字を作る過程では BIZ UD 各書体で581字に触れている。用例のどこかに同一印影があった「澗」「醤」は該当2書体の比較から除いた。
+* **かなは輪郭のつながりを先に選べる。** 40書体で輪郭を対応付けた。対象92字のうち、4書体以上に例のあるつながり方が複数あったのは37字。制御点と接線に分解した三次曲線を動かし、異体は OpenType の `cv01` 以降と `aalt` に収録できる。複数書体の統計を使っても、一書体の良い見本を常に超えるわけではない。
+* **崩し字の翻刻には一つの正解画像を置けない。** 29冊で訓練、7冊で検証、8冊で評価。397文字種各16例で、文字ラベルから直接生成した場合の独立判定器の正答率は54.6%。同じ文字の訓練例を群分けし、16×16の平均配置を条件に加えると87.3%、実例は95.2%。同じ文字内での墨のばらつきは実例より狭い。未学習196字への別試験では、一字12例で文字コードに対応する埋め込みを推定し、そのうち近い3例の配置を使うと81.95%だった。
+* **一行ではつなぎ目と読みを両方見る。** 学習時に外した隣接文字の組を含む実際の翻刻列を使い、4字1,445列、8字396列を比較した。連なりをまとめて生成し、境界に近づくにつれ配置の拘束を弱くする方式の全字一致率は82.3%と68.4%。実例でも89.1%と80.6%。平均配置に強く引き戻すと墨のかすみが出るため、途中で拘束を弱める別案も用意した。
+* **どの異体を使うかは本にも依存する。** 字母付き注釈と列順が対応する4冊で、同じ読みの候補が複数ある場合を比較。約12%のページの注釈を手本にして残り28,563字を予測すると、訓練全体の頻度では68.3%、本ごとの頻度では73.8%、そこに前後の文字も加えると77.2%。別ページの手本を一切使わない場合には、文脈で確率予測が改善しても最多候補の一致率は下がった。『雨月物語』が20,035字を占める。全時代に共通の規則とは解釈しない。
+
+## 手元で再現する
+
+Python 3.12を使用。作業ディレクトリはリポジトリのルート。`work/inklab` に資料と実験ごとの出力を置く。比較用の `work/type-lab` とは独立。画像資料や学習途中の状態、個人の手本は Git の対象にしていない。以下の学習手順は大規模で、全実験を同時に保存するには数十GB以上必要になる。
+
+```sh
+python3.12 -m venv work/inklab/venv
+. work/inklab/venv/bin/activate
+python -m pip install -r scripts/inklab/requirements.txt
+# CPU で試す場合。GPU には環境に合う PyTorch ビルドを選ぶ
+python -m pip install torch
+p=scripts/inklab
+d=work/inklab
+device=cpu
+export OMP_NUM_THREADS=3 MKL_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
+```
+
+実測では Linux、Radeon VII と ROCm 対応 PyTorch を使い `device=cuda` とした。[試験時のバージョン](../scripts/inklab/requirements-tested.txt)も参照。PyTorch の HIP デバイス名は `cuda`。長いGPU学習は一つずつ行う。`cool.py` は Linux で取得できる AMD GPU のジャンクション温度を読み、同期と休止で負荷を抑える。この試験機では同時学習時に高温となったため導入した。複数GPUやセンサーのない環境での温度管理は別途必要。デバイスの設定は変更しない。
+
+### 構成式から漢字を生成する
+
+```sh
+python "$p/sources.py"
+python "$p/tree_data.py"
+python "$p/tree_ridge.py"
+python "$p/train_tree.py" --device "$device" --batch 22 --steps 57600 --check 960 --resume
+python "$p/draft.py" tree '⿱口貝' '⿰口貝' --text 員唄 --style mincho --out "$d/my-mincho"
+python "$p/draft.py" tree --text 図逢衛我壷鬱 --mode backoff --style gothic --out "$d/my-gothic"
+```
+
+`same` は同じ位置の部品用例、`single` は単独の用例、`peers` は他の位置、`tree` は入れ子の分解も許す。`expand` は近似部品も展開する。`inverse` は他の完成字の一部として現れる対象を復元する経路で、符号位置を入力する。`backoff` は先に分解を試す。後二者には通常の構成式だけの試験と異なる情報がある。採点と表示には `print_data.py`、`score_tree.py --split test` と `--split gallery`、`audit_viewer.py tree` を順に使う。IPAex は照合時の参照専用。
+
+### 古典籍の単字と変体仮名
+
+```sh
+python "$p/historical_data.py"
+python "$p/crops.py" --workers 4
+python "$p/train_kuzu.py" --device "$device" --resume
+python "$p/recognize.py" --device "$device" --resume
+python "$p/modes.py"
+python "$p/train_kuzu.py" --device "$device" --planned --steps 24000 --check 1000 --lr .00025 --seed 121404 --resume
+python "$p/score_kuzu.py" --device "$device" --guide 1.65 1.0 2.4
+python "$p/score_kuzu.py" --device "$device" --planned --guide 1.65 1.0 2.4
+python "$p/sources.py"
+python "$p/jibo_data.py" --fetch --images
+python "$p/jibo_records.py"
+python "$p/jibo_bank.py"
+python "$p/train_jibo_reader.py" --device cpu --resume
+python "$p/train_jibo.py" --device "$device" --resume
+python "$p/draft.py" jibo はに --all-forms --count 2 --out "$d/forms"
+```
+
+`jibo_proofs.py --split test` で判定の前に候補を保存し、`score_jibo.py --split test --neighbors --complete` で採点する。`jibo_viewer.py` は採点に使った全候補と対応する出典を閲覧できる HTML を作る。作字した字形を資料の記載と取り違えないようにする。注釈の由来や採用した符号位置を `recipe.json` に保存する。
+
+## 原資料と利用範囲
+
+- このリポジトリで書いたコードと文書には[リポジトリのライセンス](../LICENSE)を適用する。原資料や生成したフォントはそれぞれの条件に従う。
+- 漢字・かなは Noto CJK と Google Fonts の OFL 書体を使用。[書体と照合用資料の台帳](../scripts/inklab/faces.json)と[かな用の追加資料](../scripts/inklab/kana-sources.json)で参照ファイルとハッシュを固定した。[BabelStone IDS](https://www.babelstone.co.uk/CJK/IDS.HTML) は構成式の入力。IPAex と IPAmj のフォントは同梱していない。
+- 『[日本古典籍くずし字データセット](https://doi.org/10.20676/00000340)』（国文研ほか所蔵／CODH加工）、[COCO 形式](https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco)から切り抜き・分類・濃淡調整。Michael R. Zeng, Herman Chau, Paul S. Atkins（2026）[Jibo-labeled classical hiragana image dataset](https://doi.org/10.5281/zenodo.18765466) の字母情報と突き合わせた。[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
+- 『[そあん（soan）データセット](https://codh.rois.ac.jp/soan/dataset/)』（カラーヌワット・タリン／CODH作成）、原資料『徒然草』国立国会図書館蔵。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。旧版を使った探索であり、後の訂正版の評価と区別する。

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>変体仮名の輪郭と筆画を比較する｜作字実験室</title>
+<!--STYLE-->
+<style>
+#plates{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:var(--rule);overflow:hidden;border-radius:8px}
+figure{padding:12px 10px;background:var(--white);position:relative}
+figure h3{font-weight:600}
+figure canvas{aspect-ratio:1;width:100%;margin:8px 0}
+figure em{font:600 23px ui-monospace,monospace;color:var(--teal)}
+figcaption{font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-height:29px}
+#metrics td:nth-child(3){width:28%;background:linear-gradient(90deg,var(--mint) var(--fill),transparent var(--fill))}
+#metrics td{cursor:pointer}
+#metrics tr.active td{border-top:1px solid var(--teal);border-bottom:1px solid var(--teal);font-weight:bold}
+#metrics tr:hover{color:var(--teal)}
+.lower{grid-template-columns:1.4fr 1fr;margin-top:16px;align-items:start}
+#order{max-width:140px}#query{width:12em}#choice{width:min(260px,87vw)}
+#key{font-size:13px}
+#key span{padding:0 6px}
+#key .miss{color:#087bb5}#key .extra{color:#bd4426}
+#chart{width:100%;cursor:crosshair}
+@media(max-width:980px){.lower{grid-template-columns:1fr}#plates{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){#plates{grid-template-columns:1fr 1fr}#plates figure:first-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}#plates figure:first-child canvas{grid-row:1/3;grid-column:1;width:80%;margin:auto}figcaption{font-size:12px}}
+</style>
+<header><a href="index.html">作字実験室</a><b>01　／　輪郭の再構成</b></header>
+<main>
+<h1>筆画と輪郭は、どこまで字形を保てるか</h1>
+<p>同じ変体仮名の手本を128画素で渡し、256画素で測り直しました。手本があるときの表現力を調べる実験です。</p>
+<div class="bar controls">
+<div class="group"><input id="query" aria-label="文字の検索" placeholder="読み・字母・MJ・U+" type="search">
+<select id="order" aria-label="並び順"><option value="code">符号位置順</option><option value="tiered">KAGE の低い順</option><option value="worst">輪郭の低い順</option><option value="gap">輪郭が得意</option><option value="inv">可変幅が得意</option></select></div>
+<div class="group"><button id="prev" aria-label="前の字">←</button><select id="choice" aria-label="字の選択"></select><button id="next" aria-label="次の字">→</button><small id="count"></small></div>
+</div>
+<div class="bar between"><h2 id="heading"></h2>
+<div class="group controls"><label>自由輪郭の点数<select id="budget"></select></label><button aria-pressed="true" id="diff">差分</button><button aria-pressed="false" id="nodes">制御点</button></div>
+</div>
+<div id="plates"></div>
+<div class="bar between"><small id="note"></small><div id="key"><span>■ 一致</span><span class="miss">■ 手本にだけある墨</span><span class="extra">■ 出過ぎた墨</span></div></div>
+<div class="grid lower">
+<section class="panel"><h2>全286字の平均</h2>
+<p class="sub">IoU は二つの墨の和集合のうち、重なった部分の割合です。下の自由輪郭の行を選ぶと、上の比較も切り替わります。</p>
+<div class="scroll"><table><thead><tr><th>方式</th><th>座標対</th><th>IoU</th><th>塊・穴の不一致</th><th>可変幅に勝つ字数</th></tr></thead><tbody id="metrics"></tbody></table></div>
+</section>
+<section class="panel"><h2>同じ字で比べる</h2>
+<p class="sub">横軸が可変幅の筆、縦軸が自由輪郭の IoU。斜線より上は自由輪郭が手本に近い字です。点を選ぶとその字を表示します。</p>
+<canvas id="chart" width="760" height="420" aria-label="各文字を可変幅と輪郭のIoUでプロットした散布図"></canvas>
+<small id="plotnote"></small>
+</section>
+</div>
+<section>
+<h2 style="margin-top:22px">比べ方と限界</h2>
+<p>左から、IPAmj 明朝の手本、GlyphWiki 由来の初期字形、段階的に当てはめた KAGE、筆幅を連続的に変える拡張、閉じた二次曲線です。最後の方式だけ、墨の境界から複数の輪郭を取り出して制御点を割り振ります。手本は全方式で共通です。</p>
+<p>「同点数」は KAGE の座標対の数を、「画種等を含む」はそれに画の先頭3項を足した数値の合計の半分を、「可変幅相当」は可変幅の中心線と幅の数値の合計の半分を上限としました。小数は切り捨てです。各方式は座標の精度や符号の意味、閉路や画の区切りなど別の情報も持ちます。同じファイル容量を意味しません。</p>
+<p>塊は8近傍で繋がった墨、穴は4近傍で外部に繋がらない白領域です。面積10画素未満の塊と穴は除き、どちらかの個数が手本と異なる字を数えています。基準や初期形が違う比較を含むため、ここから記法の数学的な限界や手本のない字の完成度は決められません。</p>
+</section>
+</main>
+<footer>手本は <a href="https://moji.or.jp/mojikiban/font/">IPAmj明朝 006.01</a>（IPAフォントライセンス v1.0）。初期字形は <a href="https://glyphwiki.org/">GlyphWiki</a> © 2009 GlyphWiki Project。字母・読み・MJ番号は独立行政法人情報処理推進機構（IPA）「<a href="https://moji.or.jp/mojikiban/mjlist/">MJ文字情報一覧表 変体仮名編 002.01</a>」を抜粋・編集（<a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>）。U+1B001 の歴史的仮名を含みます。</footer>
+<!--LIB-->
+<script>
+const {stats:s,rows}=/*DATA*/;
+const budgets={same:'同点数',slots:'画種等を含む',pen:'可変幅相当',double:'座標対の2倍',quad:'座標対の4倍'};
+const labels={reference:'手本',source:'初期字形',tiered:'KAGE 調整後',variable:'可変幅の筆'};
+const fmt=v=>v.toFixed(3);
+let focusRow=rows[1],pool=rows,version=0,points=[];
+const current=()=>$('#budget').value;
+const nameOf=r=>r.cp+'　'+r.base+'（'+r.readings+'）';
+const on=id=>$(id).getAttribute('aria-pressed')==='true';
+function refill(first=false){
+  const q=$('#query').value.trim().toLowerCase(),k=current();
+  const f={code:()=>0,tiered:r=>r.tiered,worst:r=>r[k],gap:r=>r.variable-r[k],inv:r=>r[k]-r.variable}[$('#order').value];
+  pool=rows.filter(r=>[nameOf(r),r.mj,r.origin,String.fromCodePoint(parseInt(r.cp.slice(2),16))].join(' ').toLowerCase().includes(q)).sort((a,b)=>f(a)-f(b));
+  optionList($('#choice'),pool.map(r=>[r.cp,nameOf(r)]));
+  if((first===true||!pool.includes(focusRow))&&pool.length)focusRow=pool[0];
+  paint();
+}
+function shift(n){if(pool.length){focusRow=pool[(pool.indexOf(focusRow)+n+pool.length)%pool.length];paint()}}
+const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+async function decode(s){
+  const im=await imageOf(img64(s)),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(im,0,0);return ctx.getImageData(0,0,256,256).data;
+}
+function draw(out,A,B,delta,ctrl){
+  const g=out.getContext('2d'),m=g.createImageData(256,256);
+  for(let i=0;i<A.length;i+=4){
+    let u=A[i]/255,v=B[i]/255;
+    if(delta){u=+(u>=.5);v=+(v>=.5)}
+    const rgb=delta&&u!==v?(u?[197,70,33]:[0,129,198]):[28,42,42];
+    const strength=delta?Math.max(u,v):u;
+    for(let j=0;j<3;j++)m.data[i+j]=255-strength*(255-rgb[j]);
+    m.data[i+3]=255;
+  }
+  g.putImageData(m,0,0);
+  if(ctrl)for(const a of ctrl){
+    g.beginPath();g.strokeStyle='#4cc6a6';g.lineWidth=.8;
+    for(let j=0;j<a.length;j+=2)g.lineTo(a[j]*.128,a[j+1]*.128);
+    g.closePath();g.stroke();
+    for(let j=0;j<a.length;j+=2)circle(g,a[j]*.128,a[j+1]*.128,1.9,'#e6ac21');
+  }
+}
+function plot(){
+  const plot=$('#chart'),g=plot.getContext('2d'),k=current();
+  const lo=Math.floor(10*Math.min(...rows.flatMap(r=>[r.variable,r[k]])))/10;
+  const x=u=>75+(u-lo)/(1-lo)*645,y=v=>365-(v-lo)/(1-lo)*340;
+  g.clearRect(0,0,760,420);g.fillStyle='#516563';g.font='20px system-ui';
+  for(let i=Math.round(lo*10);i<=10;i++){
+    let v=i/10;g.strokeStyle='#d7dddb';g.beginPath();g.moveTo(x(v),25);g.lineTo(x(v),365);
+    g.moveTo(x(lo),y(v));g.lineTo(x(1),y(v));g.stroke();
+    g.fillText(v.toFixed(1),x(v)-16,397);g.fillText(v.toFixed(1),16,y(v)+7);
+  }
+  g.strokeStyle='#526966';g.beginPath();g.moveTo(x(lo),y(lo));g.lineTo(x(1),y(1));g.stroke();
+  points=rows.map(r=>[x(r.variable),y(r[k]),r]);
+  for(const [a,b,r] of points)circle(g,a,b,5.5,r[k]>r.variable?'#08756788':'#b04f2f99');
+  circle(g,x(focusRow.variable),y(focusRow[k]),11,'#102324');
+  circle(g,x(focusRow.variable),y(focusRow[k]),6,'#fbca49');
+  $('#plotnote').textContent=nameOf(focusRow)+'　可変幅 '+fmt(focusRow.variable)+' ／ 自由輪郭 '+fmt(focusRow[k]);
+}
+async function paint(){
+  const r=focusRow,k=current(),token=++version;
+  $('#choice').value=r.cp;
+  $('#count').textContent=pool.length?(pool.indexOf(r)+1)+' / '+pool.length:'該当なし・直前の字を表示中';
+  $('#prev').disabled=$('#next').disabled=pool.length<2;
+  $('#heading').textContent=r.readings+'　字母「'+r.base+'」　'+r.cp;
+  $('#note').textContent=r.mj+'　KAGE '+r.n+' 座標対 ／ 可変幅 '+r.pen_scalars+' 数値 ／ 自由輪郭 '+r[k+'_xy']+' 点';
+  $('#key').hidden=!on('#diff');
+  let lines='';
+  for(const a of ['source','tiered','variable',...Object.keys(budgets)]){
+    const obj=s[a],free=!!budgets[a],iou=free?obj.iou:obj;
+    lines+='<tr data-kind="'+a+'" class="'+(k===a?'active':'')+'"><td>'+(free?'輪郭・'+budgets[a]:labels[a])+'</td><td>'+(free?obj.points.toFixed(1):a==='tiered'?s.avg_xy.toFixed(1):'—')+'</td><td style="--fill:'+percentage(iou)+'">'+fmt(iou)+'</td><td>'+(free?obj.changed:'—')+'</td><td>'+(free?obj.better_variable:'—')+'</td></tr>';
+  }
+  $('#metrics').innerHTML=lines;plot();
+  const columns={...labels,[k]:'自由輪郭'},keys=Object.keys(columns);
+  const pics=await Promise.all(keys.map(a=>decode(r.images[a])));
+  if(version!==token)return;
+  $('#plates').replaceChildren(...keys.map((a,i)=>{
+    const el=document.createElement('figure');
+    el.innerHTML='<h3>'+columns[a]+'</h3><canvas width="256" height="256"></canvas><figcaption>'+(i?'<em>'+fmt(r[a])+'</em> '+(a===k?r[k+'_xy']+' 点':'IoU'):'IPAmj 明朝')+'</figcaption>';
+    draw(el.querySelector('canvas'),pics[i],pics[0],i&&on('#diff'),a===k&&on('#nodes')&&r.curves[k]);
+    return el;
+  }));
+}
+optionList($('#budget'),Object.entries(budgets));$('#budget').value='double';
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#choice').onchange=()=>{focusRow=pool[$('#choice').selectedIndex];paint()};
+$('#order').onchange=()=>refill(true);
+$('#query').oninput=refill;$('#budget').onchange=refill;
+for(const id of ['#diff','#nodes'])$(id).onclick=()=>{$(id).setAttribute('aria-pressed',!on(id));paint()};
+$('#metrics').onclick=e=>{const a=e.target.closest('tr')?.dataset.kind;if(budgets[a]){$('#budget').value=a;refill()}};
+$('#chart').onclick=e=>{
+  const box=e.target.getBoundingClientRect(),d=([x,y])=>(x-e.offsetX*760/box.width)**2+(y-e.offsetY*420/box.height)**2;
+  focusRow=points.slice().sort((a,b)=>d(a)-d(b))[0][2];$('#query').value='';refill();
+};
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1)};
+refill();
+</script>
+</html>

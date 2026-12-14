@@ -1,0 +1,146 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>刷りを重ねて見る　作字実験室</title>
+<!--STYLE-->
+<style>
+#query{width:9.2em}
+#pieces{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:start}
+#pieces button{display:grid;justify-items:center;gap:5px;width:100%;padding:7px 4px}
+#pieces canvas{width:min(100%,135px);background:white}
+#pieces small{font-size:12px}
+#app{grid-template-columns:minmax(290px,1fr) 1.3fr;align-items:start;margin-top:16px}
+#detail{width:min(100%,500px);margin:auto;background:white}
+#paths{overflow-wrap:anywhere;display:flex;gap:6px;flex-wrap:wrap}
+#paths a{font-size:13px}
+#counter{font-size:13px}
+#keys{display:flex;gap:4px;flex-wrap:wrap}
+#keys button{font-family:var(--serif);padding:3px 8px}
+#score{margin:15px 0}
+#words{font-size:24px}
+@media(max-width:940px){#pieces{grid-template-columns:repeat(4,minmax(0,1fr))}#app{grid-template-columns:1fr}}
+@media(max-width:580px){#pieces{grid-template-columns:repeat(3,minmax(0,1fr))}#pieces button{font-size:12px}#pieces small{font-size:10px}#mode{max-width:180px}#pieces canvas{max-width:88px}#query{width:7em}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="sorts.html">古活字の合字</a><a href="pair.html">二字の境目</a><a href="studio.html?input=sorts">字をつくる</a></nav></header>
+<main>
+<h1>刷りを重ねて見る</h1>
+<p>同じ字母で組んだ別の印影を並べると、どこまでが字の形で、どこからが一度の刷りで生じた違いか。『徒然草』の一枚から、似た印影に共通しそうな線と、判断が難しい場所を予測しました。</p>
+<div class="bar between"><div class="group">
+<input type="search" id="query" aria-label="翻字か字母で探す" placeholder="翻字・字母で検索">
+<select id="mode" aria-label="順序と抽出"><option value="all">原資料の順</option><option value="high">ぼかしより改善した順</option><option value="low">ぼかしより悪化した順</option><option value="cross">接続判定が変わった例</option><option value="distance">他の刷りと違いが大きい順</option></select>
+<button id="clear">全件</button>
+</div><div class="group"><small id="counter"></small><button id="prev">前</button><button id="next">次</button><button id="random">無作為に一件</button></div></div>
+<details><summary>翻字の一覧</summary><div id="keys"></div></details>
+<section id="focus">
+<div class="bar between"><div class="group"><h2 id="words"></h2><span id="page" class="sub"></span></div><div class="group"><label><input type="checkbox" id="ratio" checked> 印影の縦横比</label><a id="fresh">この字母で生成</a></div></div>
+<div id="pieces" class="grid"></div>
+<div class="grid" id="app">
+<div class="panel">
+<h2 id="title"></h2><p class="sub" id="desc"></p>
+<canvas id="detail" width="570" height="420"></canvas>
+<div class="bar"><label><input type="checkbox" id="gap" checked> <span style="color:#00756b">共通</span>・<span style="color:#bd5433">選択側だけ</span>・<span style="color:#3556ac">平均側だけ</span></label></div>
+<label>重ねる相手 <select id="against"><option value="3">別刷りの平均</option><option value="0">観察した一枚</option><option value="5">一枚からの推定</option></select></label>
+</div>
+<div class="panel">
+<h2>この例で比べた印影</h2>
+<p id="match"></p><div id="paths"></div>
+<p class="sub">リンク先は公開ミラーの元画像です。表示した別刷りは上位二例で、位置を合わせています。元画像の寸法は手を加える前のものです。</p>
+<h2>留保した翻字での比較</h2>
+<div class="scroll"><table id="score"><thead><tr><th>入力への操作</th><th>濃度誤差 ↓</th><th>墨の重なり ↑</th><th>字母列一致 ↑</th></tr></thead><tbody></tbody></table></div>
+<p id="report"></p><p id="flags"></p>
+</div></div></section>
+<h2>平均をどこまで信用できるか</h2>
+<p>学習時に見せなかった翻字で、文字列・字母と長さが同じ印影を探し、位置を合わせました。コサイン類似度の高い別の二〜五枚の平均が照合相手です。重ね合わせに入力を使い、違いの大きい例を除外するため、参照にも偏りがあります。別の活字が混じる場合もあります。</p>
+<p>濃度誤差は各画像での二乗平均平方根、墨の重なりは濃度106以上での IoU です。字母列の一致は学習用の印影で訓練した別の分類器によるものです。字面の質や元の活字の復元精度を直接表しません。境目をまたぐ墨は、仮の区切り前後17行で濃度128以上の画素が斜めを含めて通った場合に数えます。</p>
+</main>
+<footer>『そあん（soan）データセット』（カラーヌワット・タリン／CODH作成）旧版。原資料『徒然草』国立国会図書館蔵。印影を再標本化・位置合わせのうえ、学習・推定・合成。<a href="https://codh.rois.ac.jp/soan/dataset/">出典</a>　<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>　<a href="notices.html">各資料の表示</a></footer>
+<!--LIB--><script>
+const {items,stats,url}=/*DATA*/;
+const names=['観察した一枚','他の刷り 1','他の刷り 2','別刷りの平均','ぼかし','一枚から推定','推定の難しさ'];
+const notes=[
+ '実資料を幅64画素、翻字一字につき高さ64画素に縮めた入力です。',
+ '位置合わせの後、入力に最も近かった別の印影です。',
+ '二番目に近い別の印影。細部の違いを確認してください。',
+ '照合用です。入力自身は加えていません。原版そのものではありません。',
+ '検証データで選んだ標準偏差 '+stats.sigma+' 画素でぼかした比較条件です。',
+ '一枚の観察から推定した共通部分です。翻字・字母・他の刷りは予測の入力に使いません。',
+ '濃いほど、平均からの誤差が大きいと予測した場所です。濃度差0.30で黒になります。'];
+const fields=['capture',null,null,null,'gaussian','recurring',null];
+let selected=[],at=0,pick=5,current=[],serial=0;
+const value=id=>$('#'+id).value;
+function detail(){
+  if(!current.length)return;
+  const card=current[pick],other=current[Number(value('against'))];
+  const w=card.width,h=card.height;
+  $('#title').textContent=names[pick];$('#desc').textContent=notes[pick];
+  $('#pieces').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',pick===i?'true':'false'));
+  const z=$('#detail'),context=z.getContext('2d');
+  const diff=pick!==6&&$('#gap').checked;
+  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;
+  const g=overlay.getContext('2d');
+  const a=card.getContext('2d').getImageData(0,0,w,h),b=other.getContext('2d').getImageData(0,0,w,h);
+  if(diff){
+    const p=a.data;
+    for(let j=0;j<p.length;j+=4){
+      const l=1-p[j]/255,r=1-b.data[j]/255,m=Math.min(l,r),col=[0,0,0];
+      for(let k=0;k<3;k++)p[j+k]=255*(1-Math.max(l,r))+[0,117,107][k]*m+[189,84,51][k]*(l-m)+[53,86,172][k]*(r-m);
+    }
+  }
+  g.putImageData(a,0,0);
+  context.clearRect(0,0,z.width,z.height);
+  const scale=Math.min(171,405/ratio());
+  for(let j=0;j<3;j++)context.drawImage([card,overlay,other][j],190*j+(190-scale)/2,5,scale,scale*ratio());
+  $('#gap').disabled=pick===6;$('#against').disabled=pick===6;
+  $('#gap').parentElement.lastElementChild.textContent=Number(value('against'))===3?'平均側だけ':'比較側だけ';
+}
+function ratio(){const item=selected[at];return $('#ratio').checked?item.h/100:Array.from(item.text).length}
+async function present(){
+  const ticket=++serial;
+  $('#counter').textContent=selected.length?(at+1)+' / '+selected.length:'該当なし';
+  $('#focus').hidden=!selected.length;
+  for(const id of ['prev','next','random'])$('#'+id).disabled=selected.length<2;
+  if(!selected.length)return;
+  const p=selected[at],source=await imageOf(img64(p.image));
+  if(ticket!==serial)return;
+  $('#words').textContent=p.text+'　／　'+p.parent;
+  $('#page').textContent=p.paths[0].split('/').at(-1)+'　100 × '+p.h;
+  $('#fresh').href='studio.html?input=sorts&char='+encodeURIComponent(p.text)+'&jibo='+encodeURIComponent(p.parent)+'&body='+Math.round(p.h/100);
+  $('#match').textContent='別の刷り '+p.scores.length+' 点。入力との類似度 '+p.scores.map(x=>x.toFixed(3)).join('、')+'。';
+  $('#paths').replaceChildren();
+  p.paths.forEach((path,i)=>{
+    const a=document.createElement('a');a.href=url+path;a.target='_blank';a.rel='noreferrer';a.textContent=i?'別刷り '+i:'入力';$('#paths').append(a)
+  });
+  current=[];$('#pieces').replaceChildren();
+  names.forEach((label,i)=>{
+    const b=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('small');
+    c.width=64;c.height=source.naturalHeight;c.style.aspectRatio='1 / '+ratio();
+    c.getContext('2d').drawImage(source,-64*i,0);
+    s.textContent=fields[i]?'誤差 '+p[fields[i]].toFixed(4):['','別の印影','別の印影','照合用','','','予測誤差'][i];
+    b.append(c,label,s);b.onclick=()=>{pick=i;detail()};
+    current.push(c);$('#pieces').append(b)
+  });detail();
+}
+function filter(){
+  const needle=value('query'),sort=value('mode');
+  selected=items.filter(r=>(r.text.includes(needle)||r.parent.includes(needle))&&(sort!=='cross'||r.new));
+  const gain=p=>p.gaussian-p.recurring;
+  selected.sort((a,b)=>({all:a.id-b.id,high:gain(b)-gain(a),low:gain(a)-gain(b),distance:b.capture-a.capture,cross:a.id-b.id})[sort]);
+  at=0;present()
+}
+for(const s of [...new Set(items.map(p=>p.text))].sort()){
+  const b=document.createElement('button');b.textContent=s;b.onclick=()=>{$('#query').value=s;filter()};$('#keys').append(b)
+}
+for(const [id,name] of [['capture','元の一枚'],['gaussian','ぼかし'],['median','中央値'],['recurring','一枚から推定']]){
+  const s=stats[id],row=$('#score tbody').insertRow();
+  for(const v of [name,s.rmse.mean.toFixed(4),s.iou.mean.toFixed(3),percentage(s.full.mean)])row.insertCell().textContent=v;
+  if(id==='recurring')row.style.color='var(--teal)';
+}
+$('#report').textContent='対象は他の刷りを照合できた '+stats.capture.rmse.count+' 種類の翻字、'+items.length.toLocaleString('ja-JP')+' 枚です。各翻字を同じ重みで集計しています。回数の少ない翻字にはそのまま外挿できません。';
+$('#flags').textContent='元の墨から2画素以内で、推定の難しさが上位10%の場所に、誤差の '+percentage(stats.recurring.risk.mean)+' が集まりました。単に濃度のばらつきが大きい場所を選ぶと '+percentage(stats.recurring.variance.mean)+' でした。';
+$('#query').oninput=$('#mode').onchange=filter;
+$('#clear').onclick=()=>{$('#mode').value='all';$('#query').value='';filter()};
+$('#ratio').onchange=present;$('#gap').onchange=$('#against').onchange=detail;
+$('#prev').onclick=()=>{at=(at+selected.length-1)%selected.length;present()};
+$('#next').onclick=()=>{at=(at+1)%selected.length;present()};
+$('#random').onclick=()=>{at=Math.floor(Math.random()*selected.length);present()};
+$('#query').value=new URLSearchParams(location.search).get('char')||'はかり';filter()
+</script></body></html>

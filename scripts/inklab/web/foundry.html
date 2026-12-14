@@ -1,0 +1,469 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>手本から補字する｜作字実験室</title>
+<!--STYLE-->
+<style>
+main{--c1:#006c62;--c2:#aa422a}
+#bench{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.6fr);gap:22px;align-items:start}
+#recipe label.l{display:block;font-weight:600;margin:0 0 4px}
+#recipe .field{margin-bottom:13px}
+#recipe select,#recipe input[type=text],#recipe textarea{width:100%;font-family:inherit}
+#recipe input[type=text]{font-size:20px;letter-spacing:.08em}
+#recipe textarea{font-size:18px;resize:vertical;line-height:1.65}
+#recipe details, #result details{margin:12px 0 8px;border-top:var(--rule);padding:10px 0}
+#recipe summary,#result summary{font-weight:600;font-size:14px}
+#recipe #order{font-size:15px}
+#stamp{margin:auto;max-width:320px}
+#sample{overflow-wrap:anywhere;font-family:var(--serif);letter-spacing:.06em;font-size:19px}
+#status{margin:0;overflow-wrap:anywhere}
+#folio{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(166px,1fr);gap:16px}
+#paper{border:var(--rule);background:#fff;touch-action:none;position:relative;cursor:default}
+#paper.move{cursor:move}
+#piece{width:100%}
+#strip{display:flex;gap:6px;overflow:auto;margin:0 0 16px;padding:1px 0 6px}
+#strip button{flex:none;width:clamp(59px,8vw,99px);padding:5px 4px}
+#strip canvas{background:#fff;width:100%}
+#from{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#from b{font-size:19px}
+#from canvas{border:var(--rule);background:white}
+#from article{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.part1{color:var(--c1)}.part2{color:var(--c2)}
+#blueprint{max-height:420px;overflow:auto;overflow-wrap:anywhere}
+#blueprint div{font-size:13px;border-left:2px solid var(--line);padding-left:8px;margin:6px 0}
+#blueprint b{font-size:16px;color:var(--teal)}
+#subtitle{font-size:13px;color:var(--sub)}
+#adjust label{display:grid;grid-template-columns:auto 1fr 4.5em;margin:8px 0}
+#adjust input{width:100%}
+#adjust output{text-align:right;font-family:ui-monospace,monospace}
+#adjust .group{margin:9px 0}
+#proof{display:block;background:white;max-width:100%;margin:auto}
+#result{overflow-wrap:anywhere}
+#estimate{display:flex;gap:12px}
+#estimate figure{flex:1}
+#estimate canvas{border:var(--rule)}
+figcaption{font-size:13px}
+#save{border-top:var(--rule);padding:14px 0 0}
+#mode{display:flex;gap:7px;flex-wrap:wrap}
+#mode button{font-size:16px;padding:8px 16px}
+#mode button[aria-pressed=true]{background:var(--ink);color:white}
+#empty{border:1px dashed #afbbb3;text-align:center;padding:4em 1.5em}
+#empty strong{font-size:21px;font-family:var(--serif)}
+#sampleInfo,#recipe small{display:block;overflow-wrap:anywhere}
+#recipe label small{display:inline;font-weight:400}
+#stamp{max-height:330px;object-fit:contain}
+#transfer{border-top:var(--rule);margin-top:16px}
+#sheetctrl input[type=file]{font-size:13px}
+#recipe button[type=submit]{width:100%;margin:9px 0 12px;font-size:16px}
+#result[aria-busy=true]{opacity:.6}
+#examples button{padding:4px 7px;font-size:13px}
+@media(max-width:940px){#folio{grid-template-columns:minmax(0,1fr)}#paper{max-width:360px;margin:auto}#from{max-width:340px}#estimate{max-width:370px}}
+@media(max-width:775px){#bench{grid-template-columns:minmax(0,1fr)}#mode button{font-size:14px;padding:8px 10px}#strip button{width:65px}header{padding:10px 0}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="mixed.html">漢字とかなを組む</a><a href="studio.html">他の作字法</a><a href="roles.html">部品の学習</a><a href="check.html">校正の試験</a><a href="kana.html">かな</a><a href="columns.html">崩し字</a></nav></header>
+<main>
+<h1>手本から補字する</h1>
+<div class="bar between"><div id="mode"><button data-kind="cast">書体に合わせる</button><button data-kind="tree">構成を展開する</button></div>
+<small id="modeinfo"></small></div>
+<p id="offline" class="caution" hidden>新たに作字するには <code>python scripts/inklab/serve.py</code> を起動して、<a href="http://127.0.0.1:8765/foundry.html">作字画面</a>を開いてください。</p>
+<div id="bench">
+<section class="panel">
+<form id="recipe">
+<div class="field">
+<label class="l" for="text">補いたい字</label><input type="text" id="text" value="員唄清答" autocomplete="off" spellcheck="false">
+<small>異なる字を12字まで。式だけ指定すると私用領域に収めます。</small>
+<div class="bar" id="examples"></div></div>
+<div class="field"><label class="l" for="ids">構成式 <small>省略可</small></label>
+<textarea id="ids" rows="2" spellcheck="false" placeholder="⿱口貝　⿰口貝　⿰氵青　⿱𥫗合"></textarea>
+<small id="syntax"></small></div>
+<div class="field"><label class="l" for="style" id="styletitle">手本の書体</label><select id="style"></select></div>
+<div class="field"><label class="l" for="engine">作り方</label><select id="engine"></select><small id="technique"></small></div>
+<details id="sheetctrl">
+<summary>自分の手本を使う</summary>
+<p class="sub">今の設定で必要な字だけを並べます。自作の字と置き換え、同じ順で読み込んでください。</p>
+<div class="group"><button type="button" id="fetch">見本を並べる</button><button type="button" id="sampleSave" hidden>PNG で保存</button><button type="button" id="sampleZip" hidden>出典付き ZIP</button></div>
+<p id="sample"></p><img id="stamp" hidden alt="手本の配置例">
+<label class="l" for="sheet">手本シート</label>
+<input type="file" id="sheet" accept="image/png,image/jpeg">
+<label class="l" for="order">字の順序</label><input type="text" id="order" autocomplete="off">
+<small>白地に黒、正方形のマスを横に4列。罫線なし。手本の書体は用例の選択に使います。画像の処理は手元のサーバー内で完結します。</small>
+<button type="button" id="clear">持ち込みを外す</button>
+</details>
+<div class="field" id="quality" hidden><label for="detail">輪郭の細かさ <input type="range" min="50" max="200" step="5" value="125" id="detail"><output id="qval">1.25</output></label></div>
+<button type="submit" id="draw" class="primary" disabled>活字を起こす</button>
+<p class="sub" id="status" aria-live="polite" role="status">手本の一覧を準備しています。</p>
+</form>
+</section>
+<section id="empty"><strong>試し刷り</strong><p>左の条件で作った字を、一字ずつ確かめられます。</p><a href="roles.html?char=員">保存してある作例を見る</a></section>
+<section class="panel" id="result" hidden>
+<div class="bar between" style="margin-top:0"><h2 id="title">試し刷り</h2><span id="subtitle"></span></div>
+<div id="strip" aria-label="確認する文字"></div>
+<div id="folio">
+<div>
+<div id="paper"><canvas id="piece" width="800" height="800" aria-label="拡大した輪郭"></canvas></div>
+<div class="bar"><label id="split"><input type="checkbox" id="color" checked>部品別</label><label><input type="checkbox" id="grid">方眼</label>
+<button id="svg">SVG を保存</button></div>
+<div id="adjust">
+<div class="group"><label for="which">動かす部品</label><select id="which"></select></div>
+<label>左右<input type="range" id="dx" min="-200" max="200" step="1"><output id="vx"></output></label>
+<label>上下<input type="range" id="dy" min="-200" max="200" step="1"><output id="vy"></output></label>
+<p class="sub">ドラッグでも動かせます。移動量は全角の千分の一。正で右、下へ動きます。</p>
+<div class="group"><button id="undo">この字を戻す</button><button class="primary" id="apply">位置を確定して再出力</button></div>
+</div></div>
+<div><h3 id="label">使った用例</h3><p id="origin" class="sub"></p><div id="from"></div>
+<div id="blueprint"></div>
+<p id="stat" class="sub"></p>
+<div id="estimate"></div>
+<p class="sub" id="condition"></p></div>
+</div>
+<div id="transfer">
+<div class="bar between"><label>試し刷り<select id="scale"><option value="32">32 px</option><option value="128" selected>128 px</option><option value="192">192 px</option></select></label><small>出力フォントを FreeType で再描画</small></div>
+<img id="proof" alt="出力後の字の並び">
+</div>
+<div class="bar" id="save"><button id="zip" class="primary">一式を保存</button><button id="font">OTF</button><button id="png">試し刷り PNG</button></div>
+<small id="dirty" class="caution" hidden>仮の移動があります。位置を確定すると試し刷りとファイルが更新されます。</small>
+<details><summary>手本と出典</summary><p id="sampleInfo"></p><p class="sub" id="credit"></p><code id="version"></code></details>
+</section>
+</div></main>
+<footer>出力は校正用です。式が同じでも規格や異体字で字形が異なり、画の欠落・接触や見本の取り違えも生じます。ZIP に構成、部品の出典、SVG、試し刷りとライセンスの記録が入ります。<br>
+構成資料は <a href="https://www.babelstone.co.uk/CJK/IDS.TXT">BabelStone IDS</a>、基準書体は Noto Sans CJK JP と Noto Serif CJK JP。持ち込んだ手本を含む場合は、その使用条件も確認してください。</footer>
+<!--LIB-->
+<script>
+const el=id=>document.getElementById(id);
+const methodInfo={
+ pressure:['墨の強弱を反映','手本の曲線を生かし、学習した配置・変形と墨の強弱を組み合わせます。'],
+ transfer:['学習した変形まで','手本の曲線に、部品ごとに予測した変形を適用します。'],
+ placed:['部品ごとに伸縮','縦横の伸縮と移動だけで組む比較用です。'],
+ light:['小さなすき間','墨の強弱に加え、二つの部品が触れにくいようわずかに離します。'],
+ open:['広めのすき間','一層広めに離します。本来つながるべき画も離れることがあります。'],
+ traced:['予測した濃淡から輪郭化','手本の曲線を転用せず、予測した墨の分布から一つにまとめて輪郭を起こします。'],
+ bare:['固定14字だけで輪郭化','部品の手本を省き、濃淡を予測します。'],
+ same:['同じ位置の用例','偏には偏など、同じ役割をもつ部品の統計だけを使います。'],
+ single:['単独の字を加える','同じ位置の用例に、単独で現れる形も加えます。'],
+ peers:['他の位置も使う','別の位置の部品も使って一段の式で生成します。'],
+ tree:['必要な部品を順に生成','使える手本がないときは、さらに小さい単位に分けてから組み直します。'],
+ expand:['未符号化部分の近似を許す','資料に付記された近似記述で、展開できない部品を補う場合があります。'],
+ inverse:['部品から単独の形を推定','別の字の一部として現れた用例から、独立した字を推定します。式欄は空にしてください。'],
+ backoff:['近似や単独形の推定も使う','通常の展開、資料に付された近似、単独形の推定の順に試します。手入力の式に最後の手段は使いません。']
+};
+const examples={
+ cast:[['上下と左右','員唄清答','','pressure'],['同じ部品','員唄','⿱口貝 ⿰口貝','light'],['私用領域','','⿱莫力 ⿰氵青','placed']],
+ tree:[['囲みと三分割','図逢衛','','tree'],['入れ子','','⿴囗⿱⺀㐅 ⿱𥫗合','tree'],['単独の形','我身已','','inverse'],['補助手段','壷我図','','backoff']]
+};
+const args=new URLSearchParams(location.search);
+let available={},source=null,mode,ready=false,working=false,position=0,layer=0;
+let last=null,files=null,cells={},ink=[],changes=[],template=null,drag=null;
+const binary=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
+function status(msg,warn=false){el('status').textContent=msg;el('status').classList.toggle('caution',warn)}
+function hint(){
+  const k=el('engine').value;
+  el('technique').textContent=methodInfo[k][1];
+  el('ids').disabled=working||k==='inverse';
+  el('modeinfo').textContent=mode==='tree'?'Noto の二書体を同時に推定':(k==='bare'?'固定の14字だけ':'一字につき固定の14字と最大2字の用例');
+}
+function busy(on){
+  working=on;
+  for(const b of $$('#recipe button, #mode button, #recipe select, #recipe textarea, #recipe input, #apply'))b.disabled=on;
+  el('draw').disabled=on||!available[mode];
+  el('result').setAttribute('aria-busy',String(on));
+  hint();toggleDownloads();
+}
+function example(t){
+  el('text').value=t[1];el('ids').value=t[2];el('engine').value=t[3];hint();
+  resetInput();
+  if(available[mode])status('「活字を起こす」でこの設定を試せます。');
+}
+function resetInput(){
+  el('order').value='';el('sheet').value='';template=null;
+  for(const key of ['stamp','sampleSave','sampleZip'])el(key).hidden=true;
+  el('sample').textContent='';
+}
+function selectMode(kind){
+  if(working||!ready||mode===kind)return;
+  mode=kind;
+  const cast=mode==='cast';
+  for(const b of $$('#mode button'))b.setAttribute('aria-pressed',String(b.dataset.kind===mode));
+  el('sheetctrl').hidden=!cast;el('quality').hidden=cast;
+  el('syntax').textContent=cast?'左右 ⿰ か上下 ⿱ を一段だけ使います。式の間に空白を入れてください。':'三分割、囲み、重ね合わせ、入れ子も指定できます。式の間に空白を入れてください。';
+  el('ids').placeholder=cast?'⿱口貝　⿰口貝　⿰氵青　⿱𥫗合':'⿴囗⿱⺀㐅';
+  el('styletitle').textContent=cast?'手本の書体':'出力する書体';
+  optionList(el('style'),cast?source.styles.map(x=>[x,x]):[['mincho','明朝'],['gothic','ゴシック']]);
+  el('style').value=cast?source.default:'mincho';
+  optionList(el('engine'),(cast?source.engines:source.modes).map(k=>[k,methodInfo[k][0]]));
+  el('examples').replaceChildren(...examples[mode].map(t=>{
+    const b=document.createElement('button');b.type='button';b.textContent=t[0];b.onclick=()=>example(t);return b;
+  }));
+  example(examples[mode][0]);
+  el('result').hidden=true;el('empty').hidden=false;last=null;files=null;changes=[];busy(false);
+  if(!available[mode])status('このモデルは準備中です。',true);
+}
+function request(){
+  const text=el('text').value.trim();
+  const ids=el('engine').value==='inverse'?[]:el('ids').value.trim().split(/\s+/u).filter(Boolean);
+  if(!text&&!ids.length)throw Error('補いたい字か構成式を指定してください。');
+  if(Math.max(Array.from(text).length,ids.length)>12)throw Error('一度に12字までです。');
+  const opt={kind:mode,text,ids,style:el('style').value},m=el('engine').value;
+  if(mode==='tree'){opt.mode=m;opt.detail=el('detail').value/100}
+  else opt.engine=m;
+  return opt;
+}
+async function ask(opt){
+  const resp=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opt)});
+  const result=await resp.json();if(!resp.ok)throw Error(result.error||'作字に失敗しました。');return result;
+}
+function useSample(res){
+  template=res;
+  const {order,cols,rows}=res.info;
+  el('stamp').src=img64(res.preview.sheet);
+  for(const key of ['stamp','sampleSave','sampleZip'])el(key).hidden=false;
+  el('sample').textContent=cols+'列 × '+rows+'段　'+order;
+  el('order').value=order;
+}
+async function sample(){
+  if(working)return;
+  try{
+    const req=request();req.kind='cast-sheet';
+    busy(true);status('手本を選んでいます。');
+    useSample(await ask(req));
+    status('見本を同じ字順で置き換え、画像を指定してください。');
+  }catch(e){status(e.message,true)}
+  finally{busy(false)}
+}
+async function loadSheet(file){
+  if(file.size>4400000)throw Error('画像は約4 MB以内です。');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('画像を読み込めませんでした。'));reader.readAsDataURL(file);
+  });
+}
+function rowPlans(p,index){
+  const item=document.createElement('div');
+  const title=document.createElement('b');title.textContent=p.recipe;item.append(title);
+  const note=s=>{const small=document.createElement('small');small.textContent=s;item.append(document.createElement('br'),small)};
+  const step=files.info.steps[index];
+  if(p.children.length || p.depth!==files.info.values[position].plan.depth){
+    const img=drawCell(item,'composition',index,82);
+    img.style.width='74px';
+  }
+  if(p.alias)note('近似記述を使用　'+p.alias);
+  if(p.policy==='inverse')note('部品の用例から単独形を推定');
+  for(const v of p.evidence){
+    const slot='第'+(v.slot+1)+'部　';
+    for(const [name,r] of [['同じ位置',v.role],['別の位置',v.other]]){
+      if(!r)continue;
+      note((p.policy==='inverse'?'部品　':slot+name+'　')+r.key+'　'+r.count+'例　'+r.examples);
+    }
+    if(v.whole)note(slot+'単独　'+v.whole);
+    if(v.generated)note(slot+'次の式から生成');
+    for(const child of p.children)if(child.slot===v.slot)item.append(rowPlans(child.plan,step.sources.find(t=>t[0]===child.slot)[1]));
+  }
+  return item;
+}
+function drawCell(out,k,i,limit=128){
+  const img=cells[k];
+  const cv=document.createElement('canvas');
+  cv.width=cv.height=limit;const ctx=cv.getContext('2d');
+  const cols=Math.min(6,k==='composition'?files.info.steps.length:files.info.values.length);
+  ctx.drawImage(img,128*(i%cols),128*Math.floor(i/cols),128,128,0,0,limit,limit);
+  out.append(cv);return cv;
+}
+function showSources(v){
+  const tree=files.info.kind==='tree';
+  el('label').textContent=tree?'構成と手がかり':v.parts.length?'使った用例':'固定の手本';
+  el('origin').textContent=tree?'同じ位置に現れた字など、各部の用例を最大6字ずつ示します。':v.parts.length?'各字から条件に使った部品を色で示します。':source.probes;
+  el('from').replaceChildren();el('blueprint').replaceChildren();
+  if(tree)el('blueprint').append(rowPlans(v.plan,v.index));
+  else v.parts.forEach((p,j)=>{
+    const a=document.createElement('article'),cv=drawCell(a,'donor'+(j+1),position);
+    const ctx=cv.getContext('2d'),[x,y,r,b]=p.box;
+    ctx.fillStyle=j?'#ce553029':'#08786f2d';ctx.fillRect(x,y,r-x,b-y);
+    ctx.lineWidth=1;ctx.strokeStyle=j?'#aa422a':'#006c62';ctx.strokeRect(x,y,r-x,b-y);
+    const t=document.createElement('b');t.className='part'+(j+1);t.textContent=p.char;
+    a.append(t,'　'+p.formula,document.createElement('br'),files.info.engine==='traced'?'墨の手本':p.traced?'画像から輪郭化':'原曲線を利用');
+    el('from').append(a);
+  });
+  el('estimate').replaceChildren();
+  for(const [k,label] of tree?[['estimate','輪郭化の前'],['paired','対の書体']]:[['estimate','予測した濃淡'],['field','OTF の実印字']]){
+    const fig=document.createElement('figure');drawCell(fig,k,position);
+    const t=document.createElement('figcaption');t.textContent=label;fig.append(t);el('estimate').append(fig);
+  }
+}
+function fileKey(i){return 'u'+files.info.values[i].assignment.toString(16)+'.svg'}
+function value(i,j,axis){
+  const v=files.info.values[i];
+  return Math.round(1000*v.move[j][axis])+(changes[i][j][axis]||0);
+}
+function dirty(){
+  if(!files||!changes.length)return false;
+  return changes.some(groups=>groups.some(x=>x.some(a=>a!==0)));
+}
+function toggleDownloads(){
+  const changed=dirty();el('dirty').hidden=!changed;
+  for(const k of ['svg','zip','font','png'])el(k).disabled=changed||working;
+  el('apply').disabled=!changed||working;
+}
+function render(){
+  if(!files)return;
+  const canvas=el('piece'),ctx=canvas.getContext('2d'),size=canvas.width;
+  ctx.setTransform(size/1000,0,0,size/1000,0,0);
+  ctx.clearRect(0,0,1000,1000);
+  if(el('grid').checked){
+    for(let i=0;i<=1000;i+=50){
+      ctx.fillStyle=i===500?'#ac775b90':i%250?'#dadedb81':'#adc4c2cd';
+      ctx.fillRect(0,i,1000,1.5);ctx.fillRect(i,0,1.5,1000);
+    }
+  }
+  const pair=ink.length===2;
+  ink.forEach((path,j)=>{
+    ctx.save();
+    if(pair)ctx.translate(...changes[position][j]);
+    ctx.fillStyle=pair&&el('color').checked?['#006c62','#aa422a'][j]:'#171e21';
+    ctx.fill(path,'nonzero');ctx.restore();
+  });
+  if(pair){
+    for(const [i,a] of ['x','y'].entries()){
+      const v=value(position,layer,i);
+      el('d'+a).value=v;el('v'+a).value=(v>0?'+':'')+v;
+    }
+  }
+  toggleDownloads();
+}
+function show(i){
+  if(!files)return;
+  position=i;layer=0;
+  $$('#strip button').forEach((button,j)=>button.setAttribute('aria-pressed',String(j===i)));
+  const m=files.info,v=m.values[i];
+  const doc=new DOMParser().parseFromString(files.svg[fileKey(i)],'image/svg+xml');
+  ink=Array.from(doc.querySelectorAll('path'),p=>new Path2D(p.getAttribute('d')));
+  el('title').textContent=v.char+'　'+v.ids;
+  el('subtitle').textContent=(m.style==='mincho'?'明朝':m.style==='gothic'?'ゴシック':m.style)+'　'+methodInfo[m.engine||m.mode][0];
+  el('stat').textContent=v.loops+'輪郭　'+v.points+'点　黒み '+(v.black*100).toFixed(1)+'%';
+  const train=v.train;
+  el('condition').textContent=(train?'この字または同じ式を学習に使用。':'構成の学習に同じ字・式の完成例なし。')+'部品としての用例は含み得ます。';
+  el('condition').classList.toggle('caution',train);
+  el('adjust').hidden=el('split').hidden=ink.length!==2;
+  el('paper').classList.toggle('move',ink.length===2);
+  if(ink.length===2)optionList(el('which'),Array.from(v.ids).slice(1).map((char,j)=>[j,(j+1)+'　'+char]));
+  showSources(v);render();
+}
+function print(){
+  if(!files)return;
+  const k=el('scale').value;
+  const name=k==='128'?'field':'proof-'+k;
+  el('proof').src=img64(files.preview[name]);
+  el('proof').style.width=(Math.min(files.info.values.length,6)*Number(k))+'px';
+}
+function writeLink(r){
+  const url=new URL(location.href);url.search='';
+  const put=(key,value)=>url.searchParams.set(key,value);
+  put('kind',r.kind);put('text',r.text);
+  if(r.ids.length)put('ids',r.ids.join(' '));
+  put('style',r.style);put('engine',r.engine||r.mode);
+  if(r.detail)put('detail',r.detail);
+  if(r.move)put('move',r.move);
+  if(r.sheet)put('sheet','local');
+  history.replaceState(null,'',url);
+}
+async function result(res,req,preserve){
+  const maps={};
+  await Promise.all(['field','estimate','composition','paired','donor1','donor2'].map(async k=>{
+    if(res.preview[k])maps[k]=await imageOf(img64(res.preview[k]));
+  }));
+  files=res;last=req;cells=maps;
+  changes=res.info.values.map(()=>[[0,0],[0,0]]);
+  el('strip').replaceChildren(...res.info.values.map((v,j)=>{
+    const b=document.createElement('button');
+    drawCell(b,'field',j);b.append(v.char);b.onclick=()=>show(j);return b;
+  }));
+  el('empty').hidden=true;el('result').hidden=false;
+  el('credit').textContent=res.info.notice;
+  el('sampleInfo').textContent=res.info.order?'手本の順序　'+res.info.order:'使った式　'+res.info.ids.join('　');
+  el('version').textContent='SHA-256　'+res.info.model;
+  print();show(preserve?position:0);writeLink(req);
+}
+function adjustment(){
+  const list=[];
+  changes.forEach((items,i)=>items.forEach((_,j)=>{
+    const dx=value(i,j,0),dy=value(i,j,1);
+    if(dx||dy)list.push([i+1,j+1,dx/1000,dy/1000].join('/'));
+  }));
+  return list.join(' ');
+}
+async function generate(update=false,shift=''){
+  if(working||!ready||!available[mode])return;
+  try{
+    const req=update?{...last,move:adjustment()}:request();
+    if(!update&&mode==='cast'){
+      const upload=el('sheet').files[0];
+      if(upload){
+        if(!el('order').value)throw Error('見本を並べて字の順序を確認してください。');
+        req.sheet=await loadSheet(upload);req.order=el('order').value.trim();
+      }
+      if(shift)req.move=shift;
+    }
+    busy(true);status('部品の用例を調べ、輪郭を作って試し刷りしています。');
+    const res=await ask(req);
+    await result(res,req,update);
+    status(Array.from(res.info.text).length+'字を出力しました。'+(req.sheet?' 持ち込んだ画像は URL に含まれません。':''));
+  }catch(e){status((e.message||'作字に失敗しました。')+(files?' 表示中の字は直前の出力です。':''),true)}
+  finally{busy(false)}
+}
+function dragTo(x,y){
+  const from=files.info.values[position].move[layer];
+  changes[position][layer]=[x,y].map((v,j)=>Math.round(Math.min(200,Math.max(-200,v)))-Math.round(from[j]*1000));render();
+}
+el('recipe').onsubmit=e=>{e.preventDefault();generate()};
+el('recipe').addEventListener('input',()=>{if(files)status('条件が変わりました。表示中の字は前回の出力です。')});
+el('which').onchange=()=>{layer=Number(el('which').value);render()};
+el('dx').oninput=el('dy').oninput=()=>dragTo(+el('dx').value,+el('dy').value);
+el('undo').onclick=()=>{changes[position]=[[0,0],[0,0]];render()};
+el('color').onchange=el('grid').onchange=render;
+el('apply').onclick=()=>generate(true);
+el('scale').onchange=print;
+el('detail').oninput=()=>el('qval').value=(el('detail').value/100).toFixed(2);
+const panel=el('piece');
+panel.onpointerdown=e=>{
+  if(working||ink.length!==2)return;
+  const rect=panel.getBoundingClientRect(),x=(e.clientX-rect.left)*1000/rect.width,y=(e.clientY-rect.top)*1000/rect.height;
+  const ctx=panel.getContext('2d');ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  for(const j of [1,0])if(ctx.isPointInPath(ink[j],x-changes[position][j][0],y-changes[position][j][1])){layer=j;break}
+  ctx.restore();el('which').value=String(layer);
+  drag=[e.clientX,e.clientY,value(position,layer,0),value(position,layer,1),1000/rect.width];
+  panel.setPointerCapture(e.pointerId);render();
+};
+panel.onpointermove=e=>{
+  if(drag)dragTo(drag[2]+(e.clientX-drag[0])*drag[4],drag[3]+(e.clientY-drag[1])*drag[4]);
+};
+panel.onpointercancel=panel.onpointerup=panel.onlostpointercapture=()=>{drag=null};
+el('engine').onchange=hint;
+el('fetch').onclick=sample;
+el('clear').onclick=resetInput;
+el('sampleSave').onclick=()=>saveFile('sheet.png',binary(template.preview.sheet),'image/png');
+el('sampleZip').onclick=()=>saveFile('sheet.zip',binary(template.zip),'application/zip');
+el('zip').onclick=()=>saveFile('InkLab-'+files.info.kind+'.zip',binary(files.zip),'application/zip');
+el('svg').onclick=()=>saveFile(fileKey(position),files.svg[fileKey(position)],'image/svg+xml');
+el('font').onclick=()=>saveFile(files.info.font,binary(files.font),'font/otf');
+el('png').onclick=()=>saveFile('print-'+el('scale').value+'.png',binary(el('proof').src.split(',')[1]),'image/png');
+for(const b of $$('#mode button'))b.onclick=()=>selectMode(b.dataset.kind);
+async function start(){
+  if(location.protocol==='file:'){
+    el('offline').hidden=false;status('このページではサーバーを使います。');return;
+  }
+  try{
+    const opt=await (await fetch('options')).json();
+    source=opt.foundry;available=opt.ready;ready=true;
+    selectMode(args.get('kind')==='tree'?'tree':'cast');
+    for(const key of ['text','ids','style','engine']){
+      const v=args.get(key);
+      if(v!==null&&(el(key).tagName!=='SELECT'||Array.from(el(key).options).some(o=>o.value===v)))el(key).value=v;
+    }
+    if(args.has('detail')){el('detail').value=Number(args.get('detail'))*100;el('detail').oninput()}
+    hint();
+    if(mode==='cast'&&args.get('sheet')==='local'){
+      el('sheetctrl').open=true;
+      await sample();
+      status('前回は持ち込み画像で作字しました。同じ画像を再度指定してください。',true);
+    }else if(available[mode])await generate(false,args.get('move')||'');
+  }catch(e){status(e.message||'作字実験室に接続できません。',true)}
+}
+start();
+</script></body></html>

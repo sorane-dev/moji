@@ -1,0 +1,213 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文字数と活字の長さ　作字実験室</title>
+<!--STYLE--><style>
+#live-panel{grid-template-columns:1fr minmax(330px,1.3fr);align-items:center}
+#live{display:flex;background:#f5f3ed;align-items:flex-start;justify-content:center;gap:clamp(8px,2vw,26px);padding:11px}
+#live figure{text-align:center;align-items:center;display:grid;justify-items:center;gap:7px;flex:1}
+#live figcaption{font-size:13px;line-height:1.7}
+.ink-live{display:inline-block;background:white;color:#191f20;writing-mode:vertical-rl;line-height:1;letter-spacing:0;font-family:Lot;font-size:var(--px);align-self:start;white-space:pre}
+#live .paper{display:flex;gap:3px;justify-content:center;width:100%;min-height:calc(3*var(--px));align-items:start;position:relative}
+.paper img{width:var(--px)}
+#query{width:8.4em}
+#badge{font:600 26px var(--serif);letter-spacing:.08em}
+#list{max-height:170px;overflow:auto;display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+#list button,#also button{font:16px var(--serif);padding:6px}
+#tabs{border-bottom:var(--rule);padding-bottom:12px}
+#ink{grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:10px;align-items:start}
+#ink figure{display:grid;background:white;justify-items:center;align-items:start;width:100%;border:var(--rule);padding:10px 6px;gap:7px}
+#ink figure.selected{border:1.5px solid var(--teal)}
+#ink button{display:flex;align-items:flex-start;justify-content:center;background:white;border:none;padding:0;width:100%;cursor:zoom-in}
+#ink button:hover{outline:1px solid var(--teal)}
+#ink figcaption{display:grid;font-size:13px;text-align:center;line-height:1.7}
+#ink canvas{width:min(100%,144px)}
+#ink span,#ink b{font-size:14px}
+#notes{grid-template-columns:minmax(180px,.65fr) 1.2fr;align-items:start;margin:18px 0}
+#large{background:white;width:min(100%,235px);max-height:530px;object-fit:contain;margin:auto}
+#sources{overflow-wrap:anywhere}
+#details{margin-bottom:8px}
+#live-panel h2{margin-bottom:8px}
+#count{font-size:13px}
+#ink .actual{color:var(--wine)}
+#ink .chosen{color:var(--teal)}
+#stat tr.current{background:var(--mint)}
+@media(max-width:970px){#ink{grid-template-columns:repeat(3,minmax(0,1fr))}#live-panel{grid-template-columns:auto}}
+@media(max-width:560px){#ink{gap:5px}#ink figure{padding:6px 3px}#ink b,#ink span,#ink figcaption{font-size:12px}#notes{grid-template-columns:auto}#query{width:7.2em}#view{max-width:175px}#badge{font-size:20px}#live{padding:6px;gap:5px}#live figcaption{font-size:11px}#live .paper{gap:1px}#tabs button{font-size:12px}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="recurring.html">刷りの違い</a><a href="sizes.html">小さく刷る</a><a href="pair.html">二字の間</a><a href="archive.html">崩し字</a><a href="studio.html?input=sorts">字をつくる</a></nav></header>
+<main><h1>一個の活字に何文字が入るか</h1>
+<p>『徒然草』の印影から、一〜三字をひとまとまりで起こす方法を試しました。読みが同じでも、仮名のもとになった漢字「字母」の選び方で、字の姿も組んだ長さも変わります。</p>
+<div class="grid panel" id="live-panel">
+<div><span class="kicker">LIVE TYPE　／　縦組みの試作</span>
+<h2>入力は同じ。字母と送りを選ぶ</h2>
+<div class="group" id="examples"></div>
+<p id="live-desc"></p>
+<p class="sub">各組の左はお使いのブラウザー。右は同じ試作フォントを HarfBuzz と FreeType で刷ったものです。全て生成候補です。ブラウザーが漢字と仮名を別々に組むと、「人の」のような合字は反映されません。</p>
+<div class="group"><button class="primary" id="font">試作 TTF を保存</button><a href="studio.html?input=sorts" id="type">自分で組む</a><a href="#source">資料と条件</a></div>
+</div><div id="live"></div>
+</div>
+<h2 style="margin-top:24px">学習から外した翻字で比べる</h2>
+<div class="bar between"><div class="group">
+<input id="query" type="search" aria-label="翻字または字母を検索" placeholder="翻字・字母">
+<select id="view" aria-label="絞り込み"><option value="all">全て</option><option value="length">文字数と送りが違う</option><option value="alt">複数の字母列がある</option><option value="miss">字母判定がずれた</option><option value="bridge">読めて墨も通った</option><option value="auto">推定した字母が違う</option></select>
+<button id="clear">解除</button></div>
+<div class="group"><span id="count"></span><button id="prev">前</button><button id="next">次</button><button id="random">無作為に一例</button></div></div>
+<details><summary>翻字と字母を選ぶ</summary><div id="list"></div></details>
+<section id="case">
+<div class="bar between"><div class="group"><span id="badge"></span><span id="num" class="sub"></span></div><div class="group" id="also"></div></div>
+<div class="bar between" id="tabs">
+<div class="group"><button data-key="basic">連綿と読み</button><button data-key="shape">字母と送り</button><button data-key="plans">手本を変える</button><button data-key="font">実際の印刷</button></div>
+<div class="group"><label><input type="checkbox" id="metric" checked> 長さを反映</label><label><input type="checkbox" id="cuts"> 仮の区切り</label></div></div>
+<div id="ink" class="grid"></div>
+<div class="grid panel" id="notes">
+<canvas id="large"></canvas><section><span class="kicker" id="position"></span><h2 id="which"></h2>
+<p id="details"></p><p id="prediction"></p><p id="where" class="sub"></p>
+<div id="sources" class="sub"></div>
+<div class="bar"><a class="btn" id="redo">作字台で新しい候補を作る</a><a id="more">似た印影を探す</a></div>
+<p class="sub">画像を選ぶと拡大します。読みと字母は学習側の印影だけで訓練した別の認識器の出力です。文字通り筆がつながっていたか、正しい字母かを判定するものではありません。</p></section>
+</div></section>
+<h2>試験全体の結果</h2><p id="size"></p>
+<div class="scroll"><table id="stat"><thead><tr><th>作り方</th><th>翻字列一致</th><th>字母まで一致</th><th>意図した字母列</th><th>境目に墨</th><th>墨の量</th></tr></thead><tbody></tbody></table></div>
+<p id="inference"></p>
+<details><summary>測り方と制約</summary>
+<p>「はかり」と「人の」を指定し、残りは翻字のハッシュで留保。二字の留保語を含む三字のブロックも学習から除外し、使う各文字・字母に学習用の単字がある場合に絞りました。自動指定以外は資料の字母と、縦横比から推定した体の長さを指定します。画像の縦の長さは実物の活字の寸法を保証しません。</p>
+<p>先頭・中間・末尾に現れる文字と字母ごとに、ほかの語の墨を16画素角に縮めて平均しました。生成器はランダムなノイズから全体の墨を起こします。単字の生成と一括生成は、どちらも同じモデルを使用しています。</p>
+<p>字母まで一致は、資料に割り当てられた文字と字母の組が全部合った割合。意図した字母列は生成時の入力との比較で、自動指定のときには資料と異なることがあります。境目に墨は仮の区切り前後17行を通る連結成分の比率。二文字以上のブロックでも元々離れている例があります。</p>
+<p>試作の縦組みフォントは、単字を vert で縦専用の形に置き換えてから、任意の合字 dlig を適用します。代替形は ss01 など。印刷後の判定では、送りの違いを戻して一字あたり64画素角に正規化しています。</p>
+</details></main>
+<footer id="source">『そあん（soan）データセット』（カラーヌワット・タリン／CODH作成）。原資料『徒然草』国立国会図書館蔵。旧版36,869点を整理・再標本化し、学習・生成・輪郭化した実験です。新版では注釈に訂正があります。生成した字形を史料としては扱えません。<a href="https://codh.rois.ac.jp/soan/dataset/">出典</a>　<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>　<a href="notices.html">全資料の表示</a></footer>
+<!--LIB--><script>
+const db=/*DATA*/;
+const items=db.rows,stats=db.stats;
+const titles={real:'留保した実例',type:'実在の単字',blur:'墨の平均のみ',joint:'一括で生成',alone:'各字を生成',plain:'配置の手本なし',single_plan:'単字を手本に',auto:'字母も自動',normal:'文字数で組む',projected:'平均に寄せる',input64:'輪郭化 64px',input24:'輪郭化 24px',common:'共通形の推定',common64:'推定後 64px'};
+const groups={basic:['real','type','alone','plain','joint'],shape:['real','normal','joint','auto','alone'],plans:['real','blur','single_plan','joint','projected'],font:['real','joint','input64','input24','common','common64']};
+const explain={
+ real:'比較のために留保した実際の印影です。学習にも生成器の手本にも渡していません。',
+ type:'同じ字母の単字を学習側の印影から一つずつ無作為に選び、縦に並べました。',
+ joint:'字母、位置と長さから得た手本を使い、全体を一つの活字として生成しました。',
+ blur:'字母と位置ごとに別の語を集めた16画素角の平均を、4倍に拡大しただけの比較条件です。',
+ alone:'同じ生成器で各字を独立に起こしてから縦に並べました。',
+ plain:'文字、字母、長さを指定し、低解像度の手本を外して生成しました。',
+ single_plan:'位置に応じた手本を外し、全ての文字に単字の平均を渡して一括生成しました。',
+ projected:'一括生成の途中で、見えてきた墨を平均に戻す処理を加えました。細い線の消失に注意してください。',
+ auto:'入力は翻字だけです。位置や隣の文字を使って字母と長さを推定し、一括生成します。',
+ normal:'資料の字母を指定して、文字数と同じ長さで組むように生成しました。',
+ input64:'二次曲線に変換して合字にし、HarfBuzz と FreeType で一辺64画素相当で組んだ結果です。',
+ input24:'同じフォントを一辺24画素相当で組んだ結果です。判定前に正規化した画像を拡大しています。',
+ common:'生成した墨を、別の刷りに共通する部分を推定するフィルターにかけました。原資料は使いません。',
+ common64:'フィルターの結果を輪郭に変換し、試作フォントで縦に組んだ結果です。'
+};
+let example=0;
+function live(){
+  const opt=db.demo.examples[example],paper=$('#live');
+  const size=Math.min(90,Math.floor((paper.clientWidth-40)/6.7));
+  paper.style.setProperty('--px',Math.max(size,30)+'px');
+  paper.replaceChildren();$$('#examples button').forEach((b,i)=>b.ariaPressed=String(i===example));
+  $('#type').href='studio.html?input=sorts&char='+encodeURIComponent(opt.word);
+  $('#live-desc').textContent='「'+opt.word+'」を左から単字、合字、合字の別案で表示します。後ろ二つは '+opt.choices.slice(1).map(x=>x.caption+' で '+x.em+' 字分').join('、')+'。';
+  for(const choice of opt.choices){
+    const g=document.createElement('figure'),box=document.createElement('div'),span=document.createElement('span'),im=new Image(),cap=document.createElement('figcaption');
+    box.className='paper';span.textContent=opt.word;span.className='ink-live';
+    span.style.fontFeatureSettings=choice.feature==='off'?'"dlig" 0':choice.feature==='dlig'?'"dlig" 1':'"dlig" 1, "'+choice.feature+'" 1';
+    im.src=img64(choice.img);im.alt='HarfBuzz '+choice.caption;
+    cap.textContent=choice.caption+' ・ '+choice.em+'字分';
+    box.append(span,im);g.append(box,cap);paper.append(g);
+  }
+}
+function button(title,cb){const b=document.createElement('button');b.textContent=title;b.onclick=cb;return b}
+db.demo.examples.forEach(({word},i)=>$('#examples').append(button(word,()=>{example=i;live()})));
+const font=new FontFace('Lot','url(data:font/ttf;base64,'+db.demo.embedded+') format("truetype")');
+document.fonts.add(font);font.load().then(live).catch(()=>{$('#live-desc').textContent='フォントを読み込めません。TTF を保存してお試しください。'});
+$('#font').onclick=()=>saveFile('InkLabSorts.ttf',Uint8Array.from(atob(db.demo.embedded),c=>c.charCodeAt(0)),'font/ttf');
+window.addEventListener('resize',live);
+let active='basic',rows=[],pos=0,ticket=0,focus='joint';
+const current=()=>rows[pos];
+const len=p=>Array.from(p.text).length;
+const width=(p,k)=>k==='auto'?p.proposed:['type','alone','normal'].includes(k)?len(p):p.extent;
+const intent=(p,k)=>k==='auto'?p.auto:p.parent;
+function select(){
+  const q=$('#query').value,mode=$('#view').value;
+  rows=items.filter(p=>{
+    if(!p.text.includes(q)&&!p.parent.includes(q))return false;
+    const m=p.scores.joint;
+    return ({all:true,alt:items.some(x=>x.text===p.text&&x.parent!==p.parent),miss:!m[3],length:len(p)!==p.extent,auto:p.auto!==p.parent,bridge:m[3]&&m[2].every(Boolean)})[mode];
+  });
+  $('#list').replaceChildren(...rows.map((r,i)=>button(r.text+'／'+r.parent,()=>{pos=i;show()})));
+  pos=0;show()
+}
+function info(k){
+  focus=k;
+  const p=current(),m=p.scores[k],parent=intent(p,k),body=width(p,k);
+  $('#position').textContent='指定　'+p.text+' ／ '+parent+'　'+body+'字分';
+  $('#which').textContent=titles[k];
+  $('#details').textContent=explain[k];
+  $('#prediction').textContent='認識器の判定　'+m[0]+' ／ '+m[1]+'　'+(m[3]?'指定通り':'指定と異なる')+'。境目は上から '+m[2].map(x=>x?'墨が通る':'途切れる').join('、')+'。';
+  $('#where').textContent='印影 '+p.source.split('/').at(-1)+'　100 × '+p.height+' 画素　生成の開始番号 '+p.seed;
+  $('#sources').replaceChildren();
+  [p.source,...(k==='type'?p.type_ids:[])].forEach((path,i)=>{
+    const a=document.createElement('a');a.href=db.url+path;a.target='_blank';a.rel='noreferrer';a.textContent=i?'　単字 '+i:'元の印影';$('#sources').append(a)
+  });
+  for(const fig of $$('#ink figure')){
+    fig.classList.toggle('selected',fig.dataset.field===k);
+    if(fig.dataset.field===k){
+      const c=fig.querySelector('canvas'),l=$('#large');l.width=c.width;l.height=c.height;
+      l.getContext('2d').drawImage(c,0,0)
+    }
+  }
+  $('#redo').href='studio.html?input=sorts&char='+encodeURIComponent(p.text)+'&jibo='+encodeURIComponent(parent)+'&body='+body+'&seed='+p.seed;
+  $('#more').href='recurring.html?char='+encodeURIComponent(p.text);
+}
+async function show(){
+  const step=++ticket,p=current();
+  $('#case').hidden=!p;
+  $('#count').textContent=p?(pos+1)+' / '+rows.length:'該当なし';
+  for(const id of ['prev','next','random'])$('#'+id).disabled=!rows.length;
+  if(!p)return;
+  $('#badge').textContent=p.text+' ／ '+p.parent;
+  $('#num').textContent=p.extent+'字分　同じ条件 '+p.num+' 例';
+  const also=items.filter(q=>q.text===p.text&&q!==p);
+  $('#also').replaceChildren(...also.map(x=>button('別例 '+x.parent+'・'+x.extent+'字分',()=>{
+    $('#query').value=x.text;$('#view').value='all';select();pos=rows.indexOf(x);show()
+  })));
+  $$('#tabs button').forEach(b=>b.ariaPressed=String(b.dataset.key===active));
+  $$('#list button').forEach((b,i)=>b.ariaPressed=String(i===pos));
+  const list=groups[active],image=await imageOf(img64(p.img));
+  if(step!==ticket)return;
+  $('#ink').style.setProperty('--cols',list.length);
+  $('#ink').replaceChildren(...list.map(k=>{
+    const fig=document.createElement('figure'),cap=document.createElement('figcaption'),b=button('',()=>info(k)),c=document.createElement('canvas'),t=document.createElement('b');
+    const values=p.scores[k],h=width(p,k),label=intent(p,k);
+    b.setAttribute('aria-label',titles[k]+'を拡大');
+    fig.dataset.field=k;
+    t.textContent=titles[k];t.className=k==='real'?'actual':k==='joint'?'chosen':'';
+    const scale=$('#metric').checked?h:len(p);
+    c.width=192;c.height=192*scale;
+    const g=c.getContext('2d');g.drawImage(image,db.fields.indexOf(k)*64,0,64,len(p)*64,0,0,c.width,c.height);
+    if($('#cuts').checked){
+      g.strokeStyle='#198575';g.lineWidth=1.6;g.setLineDash([5,3]);
+      for(let i=1;i<len(p);i++){const y=c.height*i/len(p);g.strokeRect(0,y-1,c.width,1)}
+    }
+    b.append(c);cap.append(label+' ・ '+h+'字分');
+    const status=document.createElement('span');status.textContent=values[3]?'指定と一致':'判定 '+values[1];status.className=values[3]?'':'caution';
+    cap.append(status);
+    fig.append(t,b,cap);return fig
+  }));
+  info(list.includes(focus)?focus:'joint');
+  $$('#stat tr[data-k]').forEach(row=>row.classList.toggle('current',list.includes(row.dataset.k)))
+}
+for(const k of [...db.fields]){
+  const rec=stats[k]||db.proof[k];
+  const row=$('#stat tbody').insertRow();row.dataset.k=k;
+  for(const x of [titles[k],percentage((rec.full_read||rec.read).mean),percentage(rec.full.mean),percentage((rec.assigned||rec.full).mean),percentage(rec.bridge.mean),percentage(rec.ink.mean)])row.insertCell().textContent=x
+}
+$('#size').textContent='全 '+stats.joint.full.count+' 種類の翻字、'+stats.joint.full.n.toLocaleString('ja-JP')+' 例を評価し、翻字ごとに同じ重みで集計しました。展示は翻字・字母列・縦の長さごとに最初の例を一つずつ選んだ '+items.length+' 件です。';
+$('#inference').textContent='字母を選ぶ段階だけでみると、単純な頻度で字母列が一致した割合は '+percentage(db.choices.jibo.plain.exact.mean)+'。位置、語長と隣の翻字を加えると '+percentage(db.choices.jibo.context.exact.mean)+' でした。';
+$('#prev').onclick=()=>{pos=(pos+rows.length-1)%rows.length;show()};
+$('#next').onclick=()=>{pos=(pos+1)%rows.length;show()};
+$('#random').onclick=()=>{pos=Math.floor(Math.random()*rows.length);show()};
+for(const b of $$('#tabs button'))b.onclick=()=>{active=b.dataset.key;show()};
+$('#query').oninput=$('#view').onchange=select;
+$('#metric').onchange=$('#cuts').onchange=show;
+$('#clear').onclick=()=>{$('#query').value='';$('#view').value='all';select()};
+$('#query').value=new URLSearchParams(location.search).get('char')||'はかり';select();
+</script></body></html>

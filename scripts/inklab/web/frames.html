@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>囲みと内側｜作字実験室</title>
+<!--STYLE-->
+<style>
+#work{grid-template-columns:minmax(315px,1fr) minmax(340px,1.1fr);gap:18px;align-items:start}
+#plate{background:white;border:var(--rule);touch-action:none;cursor:move;max-width:504px;width:100%;margin:12px auto}
+#axes{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+#axes label{display:grid;grid-template-columns:2em 1fr 3.5em}
+#axes input{width:100%;margin:0}
+#axes output{text-align:right;font:14px ui-monospace,monospace}
+#strip{display:flex;gap:5px;flex-wrap:wrap;max-height:123px;margin:10px 0 18px;overflow:auto}
+#strip button{padding:3px;width:51px}
+#strip img{width:100%;mix-blend-mode:multiply}
+#strip button.on{background:var(--mint);border:2px solid var(--teal)}
+#comparisons{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+#comparisons button{padding:5px;text-align:left}
+#comparisons img,#comparisons svg{margin-bottom:5px;width:100%;background:white}
+#comparisons button small{display:block}
+#detail{min-height:4.5em;margin-bottom:3px}
+#results{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(285px,.83fr);gap:14px;margin-top:14px;align-items:start}
+#effect tr.on{background:var(--mint)}
+#dots{grid-template-columns:1fr 1fr;margin-top:12px}
+#dots svg{background:white;width:100%}
+#dots a{font-size:14px;display:block}
+#name{font-family:InkLabIDC,var(--serif)}
+@media(max-width:930px){#results{grid-template-columns:1fr}#axes{grid-template-columns:1fr}#dots svg{max-width:220px}}
+@media(max-width:770px){#work{grid-template-columns:1fr}#comparisons{gap:5px}#comparisons button{font-size:12px}#comparisons small{font-size:11px}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="pieces.html">左右と上下</a><a href="press.html">書風を移す</a><a href="studio.html?input=compound">作ってみる</a></nav></header>
+<main>
+<h1>囲みと内側</h1>
+<p>門構えやくにがまえの中に何を、どんな太さで置くか。外側の線を別の用例から切り出し、単独の部品を組み込みます。内側の面積、線を挟む両側の白、隣の画との距離が手掛かりです。</p>
+<div class="bar between controls">
+<div class="group">
+<select aria-label="書体" id="style"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select>
+<select id="sample" aria-label="表示する標本"><option value="all">すべて</option><option value="test">未学習の評価字</option><option value="gallery">展示用の字</option><option value="jp">日本の構成式が明示された評価字</option><option value="failed">連結数か穴数が違う評価字</option><option value="loss">固定の枠より重なりが減る評価字</option></select>
+<select id="outer" aria-label="外側の種類"></select>
+<input id="search" placeholder="字か部品を検索" aria-label="字か部品を検索" size="12">
+</div>
+<div class="group"><button id="prev" aria-label="前へ">←</button><button id="next" aria-label="次へ">→</button><small id="count"></small></div>
+</div>
+<div id="strip" class="controls"></div>
+<p id="status" role="status">活字を読み込み中…</p>
+<section class="grid" id="work" hidden>
+<article class="panel">
+<div class="bar between"><h2 id="name"></h2><span class="kicker" id="kind"></span></div>
+<div class="bar controls"><select id="mode" aria-label="作り方"></select><button aria-pressed="true" id="tint">色分け</button><button aria-pressed="false" id="reveal">原字を重ねる</button></div>
+<svg id="plate" viewBox="0 0 1000 1000" role="img" aria-label="部品ごとに操作できる合成結果">
+<image id="goal" x="0" y="0" width="1000" height="1000" opacity=".37" visibility="hidden"/>
+<path id="wall"/><path id="inside"/></svg>
+<p class="sub">ドラッグで内側を移動。上下左右は 1000 分の一字、幅と高さは % で表示。</p>
+<div id="axes" class="controls"></div>
+<div class="bar controls">
+<button id="reset">移動と大きさを戻す</button><button id="save" class="primary">編集した SVG</button>
+<a id="to-studio">別の条件で作る</a></div>
+<p id="detail"></p>
+</article>
+<article class="panel">
+<div class="bar between"><h2>同じ外側で比較</h2><span class="kicker">7 METHODS</span></div>
+<p class="sub">下の字を選ぶと拡大して調整できます。数値は編集前の OTF を 128 px で印字し、原字との面積の重なりを測った IoU です。</p>
+<div id="comparisons" class="grid"></div>
+<p id="measure"></p>
+<div class="group"><a id="font" download>この方式の全字 OTF</a><a id="ofl" download>OFL と著作権表示</a></div>
+<p class="sub">OTF は各組の印字見本です。編集や色分けは SVG にだけ反映します。</p>
+</article>
+</section>
+<section id="results">
+<article class="panel">
+<h2>未学習の組み合わせで測る</h2>
+<p>257 字を明朝とゴシックで試作しました。文字ごとに二書体を平均し、さらに全字を平均した値です。外側にはすでに用例のある 22 種を使っています。</p>
+<div class="scroll"><table id="effect"><thead><tr><th>内側の調整</th><th>全体 IoU</th><th>内側 IoU</th><th>黒み誤差</th><th>構造の差</th></tr></thead><tbody></tbody></table></div>
+<p class="sub">内側は借りた外枠から 2 px より離れた領域。黒みは一字の面積に対する墨の割合で、差の絶対値をポイントで表示。構造の差は連結数か穴の数が異なる割合です。</p>
+<p id="delta"></p>
+<p>「包」のように末端が大きく変わる部品、鹿の中に別の部品が入り込む場合に誤りが残ります。展示用の 49 字は集計に含めていません。</p>
+</article>
+<article class="panel">
+<h2>「辶」の点はいくつか</h2>
+<p>訓練用の文字から一点と二点を別々に集めて、同じ「雲」と組みました。作字する人が用途に合わせて指定できます。</p>
+<div class="grid" id="dots"></div>
+<p class="sub">この二つは構成の実験です。Unicode の文字との対応や特定の規格への適合を示すものではありません。</p>
+</article>
+</section>
+</main>
+<footer>原字と曲線は Noto Sans CJK JP、Noto Serif CJK JP Regular に基づく試作。© 2017–2024 Adobe。<a href="https://openfontlicense.org/open-font-license-official-text/">SIL Open Font License 1.1</a>。構成式は <a href="https://www.babelstone.co.uk/CJK/IDS.TXT">BabelStone IDS</a> から日本向け記載を優先して選択。部品の境界は同じ位置で繰り返し使われる輪郭から推定しています。<a href="notices.html">資料と利用条件</a></footer>
+<!--LIB-->
+<script>
+const D=/*DATA*/;
+const NS='http://www.w3.org/2000/svg';
+const titles=['固定の枠','位置と寸法','一律の太さ','一律と余白','局所の太さ','局所と総量','局所と総量・余白'];
+const fields=[['x','左右',-180,180,0],['y','上下',-180,180,0],['w','幅',72,128,100],['h','高さ',72,128,100]];
+let data,list=[],row,drag;
+const style=()=>$('#style').value,mode=()=>$('#mode').value;
+const pressed=s=>$(s).getAttribute('aria-pressed')==='true';
+const jump=(q,c='',d=0)=>'studio.html?'+new URLSearchParams({input:'compound',ids:q,char:c,style:style(),dots:String(d),frame:mode()});
+function make(name,props={}){
+ const node=document.createElementNS(NS,name);
+ for(const [k,v] of Object.entries(props))node.setAttribute(k,v);
+ return node;
+}
+function mini(frame,inside='',color=false){
+ const el=make('svg',{viewBox:'0 0 1000 1000'});
+ el.append(make('path',{d:frame,fill:color?'#006c62':'#202d2e'}));
+ if(inside)el.append(make('path',{d:inside,fill:color?'#ad452d':'#202d2e'}));
+ return el;
+}
+function draw(){
+ const [x,y,w,h]=fields.map(([k])=>{
+   const t=$('#'+k);t.nextElementSibling.value=t.value;return Number(t.value)
+ });
+ const m=row.meta,b=m.bounds,u=(b[0]+b[2])*500/128,v=(b[1]+b[3])*500/128;
+ $('#inside').setAttribute('transform',`translate(${x+u} ${y+v}) scale(${w/100} ${h/100}) translate(${-u} ${-v})`);
+ $('#wall').setAttribute('fill',pressed('#tint')?'#006c62':'#202d2e');
+ $('#inside').setAttribute('fill',pressed('#tint')?'#ad452d':'#202d2e');
+ $('#goal').setAttribute('visibility',pressed('#reveal')?'visible':'hidden');
+}
+function reset(){for(const [k,,,,v] of fields)$('#'+k).value=v;draw()}
+function show(){
+ const m=row.meta,method=mode();
+ $('#name').textContent=row.c+'　'+row.q;
+ $('#kind').textContent=(row.split==='test'?'評価':'展示')+'　'+cpText(row.c.codePointAt(0));
+ $('#goal').setAttribute('href',img64(row.real));
+ $('#wall').setAttribute('d',row.frame);
+ $('#inside').setAttribute('d',row.paths[method]);
+ $('#detail').textContent='外側の「'+m.component+'」は「'+m.outer+'」から採取。'+(m.dots?m.dots+'点の形です。':'')+'内側の「'+m.inside+'」に見積もった黒みは一字の '+percentage(m.budget/(128*128),2)+'。'+(method==='spaced'||method==='clear'?'輪郭に沿って測った外側までの最短距離は '+m[method==='clear'?'white':'spaced'].after.toFixed(2)+' px。負の値は重なりを示します。':'');
+ const tiles=$('#comparisons');tiles.replaceChildren();
+ for(const [i,key] of [...D.modes,'wall','real'].entries()){
+   const tile=document.createElement(D.modes.includes(key)?'button':'figure');
+   if(key==='real'){const img=new Image();img.src=img64(row.real);img.alt=row.c;tile.append(img,'原字')}
+   else if(key==='wall')tile.append(mini(row.frame),'借りた外側');
+   else {
+    tile.append(mini(row.frame,row.paths[key]),titles[i]);const small=document.createElement('small');
+    small.textContent='IoU '+row.scores[key][0].toFixed(3);tile.append(small);
+    tile.setAttribute('aria-pressed',key===method);tile.onclick=()=>{$('#mode').value=key;show()}
+   }
+   tiles.append(tile);
+ }
+ let [iou,core,area,diff]=row.scores[method];
+ $('#measure').textContent=`内側 IoU ${core.toFixed(3)}　黒み誤差 ${area.toFixed(2)} ポイント　${diff?'連結数か穴数に差あり':'連結数と穴数が一致'}`;
+ $('#measure').classList.toggle('caution',Boolean(diff));
+ const path='frame-'+row.split+'/fonts/'+style()+'/';
+ $('#font').href=path+'InkLabFrame-'+method+'.otf';
+ $('#ofl').href=path+'Noto'+(style()==='mincho'?'Serif':'Sans')+'CJK-Regular-OFL.txt';
+ $('#to-studio').href=jump(row.q,row.c);
+ $('#dots').replaceChildren(...D.examples[style()].map(({paths,placement:m})=>{
+   const f=document.createElement('figure'),a=document.createElement('a');
+   a.href=jump('⿺辶雲','',m.dots);a.textContent=(m.dots===1?'一点':'二点')+'で作る　↗';
+   f.append(mini(...paths,true),a);return f
+ }));
+ $$('#effect tbody tr').forEach((tr,i)=>tr.classList.toggle('on',D.modes[i]===method));
+ reset();
+}
+function pick(i,scroll=false){
+ row=list[(i+list.length)%list.length];
+ $('#count').textContent=(list.indexOf(row)+1)+' / '+list.length;
+ $$('#strip button').forEach((b,j)=>b.classList.toggle('on',list[j]===row));
+ if(scroll)$('#strip .on').scrollIntoView({block:'nearest'});
+ show();
+}
+function filter(prefer){
+ const key=$('#sample').value,q=$('#search').value.trim(),outer=$('#outer').value,old=prefer||row?.c;
+ list=data[style()].filter(r=>{
+   const test=r.split==='test',x=r.scores.spaced;
+   const take={all:true,test,gallery:!test,failed:test&&x[3],loss:test&&x[0]<r.scores.slot[0],jp:test&&r.explicit}[key];
+   return take&&(r.c+r.q).includes(q)&&(!outer||r.q.startsWith(outer));
+ });
+ $('#strip').replaceChildren(...list.map((r,i)=>{
+   const b=document.createElement('button'),im=new Image();
+   im.src=img64(r.real);im.alt=r.c;b.title=r.c+' '+r.q;b.append(im);b.onclick=()=>pick(i);return b
+ }));
+ $('#work').hidden=!list.length;$('#status').hidden=!!list.length;
+ $('#status').textContent='該当する字がありません。絞り込みを変えてください。';
+ $('#prev').disabled=$('#next').disabled=!list.length;$('#count').textContent='0 / 0';
+ if(list.length)pick(Math.max(0,list.findIndex(r=>r.c===old)),Boolean(old));
+}
+async function init(){
+ data=await unpackData(D.data);
+ const q=new URLSearchParams(location.search);
+ if(q.get('style')==='gothic')$('#style').value='gothic';
+ const keys=[...new Set(data.mincho.map(r=>Array.from(r.q).slice(0,2).join('')))].sort();
+ optionList($('#outer'),[['','外側を選ぶ'],...keys.map(x=>[x,x])]);
+ optionList($('#mode'),D.modes.map((k,i)=>[k,titles[i]]));$('#mode').value='spaced';
+ for(const [k,title,low,high] of fields){
+  const label=document.createElement('label'),e=document.createElement('input');
+  Object.assign(e,{type:'range',min:low,max:high,id:k});e.oninput=draw;
+  label.append(title,e,document.createElement('output'));$('#axes').append(label)
+ }
+ for(const [i,k] of D.modes.entries()){
+  const tr=$('#effect tbody').insertRow(),z=D.stats.scores[k];
+  for(const t of [titles[i],z.iou.mean.toFixed(3),z.core.mean.toFixed(3),z.area_pp.mean.toFixed(2),percentage(z.combined.mean)])tr.insertCell().textContent=t
+ }
+ const dv=D.stats.spaced_minus_slot;
+ $('#delta').textContent='固定の枠に比べて局所・総量・余白の調整で内側 IoU は平均 '+dv.core.mean.toFixed(3)+' 上昇。文字単位の再標本化による 95% 区間は '+dv.core.ci.map(x=>x.toFixed(3)).join('〜')+'。連結数と穴数が一致する割合の改善は確認できません。';
+ for(const s of ['#style','#sample','#outer','#search'])$(s).oninput=()=>filter();
+ $('#mode').onchange=show;
+ for(const s of ['#tint','#reveal'])$(s).onclick=()=>{$(s).setAttribute('aria-pressed',!pressed(s));draw()};
+ $('#prev').onclick=()=>pick(list.indexOf(row)-1,true);$('#next').onclick=()=>pick(list.indexOf(row)+1,true);
+ $('#reset').onclick=reset;
+ $('#save').onclick=()=>{
+   const doc=make('svg',{viewBox:'0 0 1000 1000'}),note=make('desc');
+   note.textContent='Ink Lab '+row.q+' '+style()+' '+mode()+'. Noto CJK © 2017–2024 Adobe. https://openfontlicense.org/open-font-license-official-text/';
+   doc.append(note,$('#wall').cloneNode(),$('#inside').cloneNode());
+   saveFile('InkLab-'+row.c+'-'+mode()+'.svg',new XMLSerializer().serializeToString(doc),'image/svg+xml');
+ };
+ const el=$('#plate');
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,Number($('#x').value),Number($('#y').value)]};
+ el.onpointermove=e=>{if(!drag)return;const [x,y,u,v]=drag,r=1000/el.clientWidth;$('#x').value=u+(e.clientX-x)*r;$('#y').value=v+(e.clientY-y)*r;draw()};
+ el.onlostpointercapture=()=>{drag=null};
+ filter(q.get('char')||'圄');
+}
+init().catch(e=>{$('#status').textContent=e.message;console.error(e)});
+</script></html>

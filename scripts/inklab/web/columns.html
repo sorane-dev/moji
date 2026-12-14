@@ -1,0 +1,309 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>崩し字を一列に書く　作字実験室</title><!--STYLE-->
+<style>
+#work{grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:start}
+#chart{display:flex;gap:8px;overflow:auto;padding:2px 0 10px;align-items:stretch}
+#chart figure{min-width:110px;flex:1;background:white;border:1px solid var(--line);cursor:pointer;text-align:center;padding:8px 4px}
+#chart figure:focus-visible,#chart figure.selected{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+#chart b{font:600 16px/2 var(--serif)}
+#chart canvas{width:100%;max-width:var(--cw,128px);margin:4px auto}
+#chart figcaption{font:14px/1.8 var(--serif);letter-spacing:.04em}
+#chart .count{font:12px/2 sans-serif;color:var(--sub);letter-spacing:0}
+#text{font:600 clamp(21px,3vw,31px)/1.5 var(--serif);letter-spacing:.12em;overflow-wrap:anywhere}
+#origin{overflow-wrap:anywhere}
+#find{width:9em}
+#list{display:flex;gap:5px;max-height:160px;overflow:auto;flex-wrap:wrap;margin:8px 0}
+#list button{font:16px/1.45 var(--serif);padding:4px 11px}
+#choice b{color:var(--teal)}
+#results tr.active{background:var(--mint)}
+#config td,#config th{padding:5px 6px}
+#config .cross{color:var(--teal);font-weight:bold}
+#data-delta{margin:18px 0}
+a.disabled{opacity:.5;pointer-events:none}
+#tip{font-size:14px}
+#steps{line-height:1.75}
+#scope{margin:24px 0}
+@media(max-width:950px){#work{grid-template-columns:minmax(0,1fr)}#chart figure{min-width:96px}#chart b{font-size:14px}}
+@media(max-width:560px){#chart{gap:5px}#chart figure{min-width:86px}#chart canvas{max-width:110px}#chart figcaption{font-size:13px}}
+</style></head>
+<body>
+<header><a href="index.html">作字実験室</a><nav><a href="archive.html">一字の揺れ</a><a href="pair.html">二字の連綿</a><a href="sorts.html">古活字</a><a href="studio.html?input=column">縦の一行を作る</a></nav></header>
+<h1>崩し字を一列に書く</h1>
+<p>漢字とかなを交ぜた縦書きで、字形・接続・字の送り・黒みを選び、列全体に墨を置く。<strong>同じ翻刻文</strong>について原資料と生成結果を比べます。原資料以外の列は合成です。</p>
+<div class="bar controls">
+<label>長さ<select id="len"><option value="4">4字</option><option value="8">8字</option></select></label>
+<label>書誌<select id="book"></select></label>
+<label>含む文字<input id="find" type="search" placeholder="さくら、の、人…"></label>
+<label>絞り込み<select id="filter"></select></label>
+<button id="prev">前へ</button><button id="next">次へ</button><span class="mono" id="position" aria-live="polite"></span>
+</div>
+<details class="panel"><summary>該当する列から選ぶ</summary><div id="list"></div></details>
+<section id="work" class="grid">
+<div>
+<div class="bar between"><span id="text"></span><a id="edit" class="btn" href="studio.html?input=column">この列を書き直す</a></div>
+<div class="bar controls">
+<label>比べる方法<select id="group"></select></label>
+<label><input type="checkbox" id="ruler">字の境目</label>
+<label><input type="checkbox" id="equal">等間隔に戻す</label>
+<label><input type="checkbox" id="alt">単字用の認識器で読む</label>
+</div>
+<div id="chart"></div>
+<div class="sub" id="origin"></div>
+<p class="sub">下の読みは画像を一字ずつ機械に渡した結果です。<span class="caution">赤い文字</span>は入力と異なる箇所。字の上の数は、墨が上下に通った境目です。境目を表示すると、行モデルの訓練列にない字の並びには赤線が入ります。</p>
+</div>
+<aside class="panel" style="margin-top:15px"><div class="kicker">DETAIL</div>
+<h2 id="focus">行全体</h2><p id="tip"></p>
+<div id="choice"></div>
+<div class="scroll"><table id="config"><thead><tr><th>字</th><th>読み</th><th>送り</th><th>接続</th><th>墨</th></tr></thead><tbody></tbody></table></div>
+<p class="sub" id="steps"></p>
+<p class="sub">列を選ぶとこの表が変わります。送りは横幅を1とした高さ。最後の2列は希望と結果です。「通」は黒い連結成分が境界の上下各9画素に届いたという判定です。実際の筆順や筆の連続を確認したものではありません。</p>
+</aside>
+</section>
+<p id="empty" class="panel caution" hidden>条件に合う列がありません。書誌か文字を変えてください。</p>
+<section id="scope" class="panel">
+<h2>本と文字の並びを分けて試す</h2>
+<p id="population"></p>
+<div class="scroll"><table id="results"><thead><tr><th>生成方法</th><th>一字単位</th><th>全字一致</th><th>内側の字</th><th>墨が通る</th><th>全字一致＋接続</th><th>接続の指定通り</th><th>黒み</th><th>平均送り</th></tr></thead><tbody></tbody></table></div>
+<div id="data-delta"></div>
+<p class="sub">「全字一致＋接続」は全ての字が認識結果と一致し、一箇所以上で墨が通った列の割合。列の長さごとに文字列が同じ例や、同じ注釈を共有する窓を除きました。分母が異なる長さの間に重複はあり得ます。表は検索条件に関係なく長さごとの全件で計算し、指定の精度は対象の方式にのみ表示します。区間は頁ごとの平均差に対する95%ブートストラップ区間。同じ本の頁間に依存が残ります。</p>
+<details id="paper"><summary>墨のにじみと線の太さ</summary>
+<p>正規化した縦列の白を0、黒を1とします。半調は各画素の濃度を a としたときの a(1−a) の総和を墨量で割ったものです。紙の汚れは濃度0.5以上の領域を半径2画素で膨らませた外に残る墨の比率。小点は5画素未満の黒の島の一字あたりの数です。線幅は墨面積の2倍を横と縦の濃度変化の総和で割った近似値です。原資料の紙の色も調整しています。</p>
+<div class="scroll"><table><thead><tr><th>方法</th><th>半調</th><th>紙の汚れ</th><th>小点</th><th>濃度92%超</th><th>線幅</th></tr></thead><tbody id="tone"></tbody></table></div>
+</details>
+<details id="variety"><summary>字形の多様さと原本への近さ</summary>
+<p>「実効候補数」は、字形を選ぶときの平均エントロピーを等確率の候補数に換算した値です。実際に選んだ字形は文字ごとに異なる群を数えました。右の二列は生成後の一字分の墨を同じ訓練文字から探し、最も近い二値画像との重なりと完全一致数を示します。原資料についても同じ検索を行います。</p>
+<div class="scroll"><table><thead><tr><th>方法</th><th>実効候補数</th><th>採用した群</th><th>最近傍 IoU</th><th>二値で一致</th></tr></thead><tbody id="diversity"></tbody></table></div>
+</details>
+<details><summary>どの本で読みが崩れるか</summary><div class="scroll"><table id="books"></table></div></details>
+<details><summary>墨を置く前の計画を調べる</summary><p id="plan"></p><p>実際の先行字の情報を与え、次の観測値に割り当てた確率を測りました。字形群は訓練資料をまとめたもので、字母名と一致するとは限りません。ここでは連続した窓どうしの重なりを許し、同じ読みの実例も含めています。</p></details>
+</section>
+<footer>実例は『日本古典籍くずし字データセット』（国文研ほか所蔵／CODH加工）から正規化・再配置したもの。<a href="https://doi.org/10.20676/00000340">原資料と帰属</a>　<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。表示は16階調、測定は256階調です。<a href="notices.html">出典と使い方</a></footer>
+<!--LIB--><script>
+const X=/*DATA*/;
+const names={calm:'にじみ抑制',calm_linked:'抑制・接',calm_unlinked:'抑制・離',faint:'字間を自由に',common:'高確率優先',clear:'判別・弱',distinct:'判別・強',soft:'弱と連綿',lucid:'強と連綿',lucid_linked:'判別・接',lucid_unlinked:'判別・離',strong:'形を重視',strong_linked:'重視・接',strong_unlinked:'重視・離',real:'原資料',solo:'一字ずつ',transfer:'二字用で延長',base:'独立計画',planned:'行全体',narrow:'行と単字',linked:'全てつなぐ',unlinked:'全て離す',narrow_linked:'併用・接',narrow_unlinked:'併用・離',blank:'文字だけ',no_links:'接続を隠す',no_meter:'量を隠す',projected:'形に寄せる'};
+const desc={
+calm:'強と連綿と同じ字形を選び、生成の終盤で見本の拘束を解きます。濃い線から離れた紙面に墨が残るのを抑えます。',
+faint:'字形に寄せる強さを境界だけで徐々に弱め、行のモデルに任せます。',
+common:'次の一手ごとに確率の高い字形・接続・送り・墨量を優先します。文字間の紛らわしさは使いません。',
+clear:'原本で他の文字と紛れにくい字形の選択確率を少し高めます。機械の読みを使って選び直す工程はありません。',
+distinct:'他の文字と紛れにくい字形をさらに優先します。選ばれる形の多様さと筆のつながりも比較してください。',
+soft:'見分けやすい字形を少し優先し、境界の形の制約を緩めます。',
+lucid:'見分けやすさを強く優先し、境界の形の制約を緩めます。',
+real:'注釈の周囲を列として切り出した実物。手本として生成には渡していません。墨の濃度と縮尺を調整した画像です。',
+solo:'一字ずつ生成して等しい高さで連ねます。字の境目には元々余白が入っています。',
+base:'個別の字ごとの確率で、前後と独立に設計します。墨は行全体で一緒に生成します。',
+planned:'次の文字と今までの選択を見て計画を立て、一枚の面に行全体を生成します。',
+narrow:'同じ生成途中の墨を二つのモデルで予測します。字の中央は単字、境目は行全体の予測を重くします。',
+transfer:'二字の連綿だけで学習したモデルを、長い文字列でそのまま使います。',
+blank:'文字だけで行を作り、字形・接続・黒み・送りの計画は与えません。',
+no_links:'字形・送り・黒みを使い、次へつなぐかの指定を隠します。',
+no_meter:'字形と接続は使い、送りと黒みを隠します。',
+strong:'形に寄せる強さを0.22から0.54に変えます。検証用の別の本で比較してから、評価に使う設定を選びました。',
+projected:'生成の途中で、一字ずつ選んだ粗い字形に近づくよう修正します。'};
+const keys=X.keys,hasMix=keys.includes('narrow');
+const groups={tone:['real','planned','strong','lucid','calm'],calmLinks:['real','calm_unlinked','calm','calm_linked'],clarity:['real','strong','common','clear','distinct'],linkage:['real','faint','soft','lucid','distinct'],directed:['real','lucid_unlinked','lucid','lucid_linked'],main:['real','solo','base','planned','strong'],join:['real','unlinked','planned','linked'],pressed:['real','strong_unlinked','strong','strong_linked'],trace:['real','narrow_unlinked','narrow','narrow_linked'],omit:['real','blank','no_links','no_meter','planned'],methods:['real','transfer','planned','projected','strong','narrow']};
+const isLinked=k=>k==='linked'||k.endsWith('_linked'), isUnlinked=k=>k==='unlinked'||k.endsWith('_unlinked');
+const clarity=keys.includes('lucid');
+optionList($('#group'),[['main','一字と一列'],...(keys.includes('calm')?[['tone','墨のにじみ']]:[]),...(keys.includes('calm_linked')?[['calmLinks','抑制と連綿']]:[]),...(clarity?[[ 'clarity','判別のしやすさ'],['linkage','字形と連綿'],['directed','境目を変える・判別と連綿']]:[]),['join','境目を変える'],...(hasMix?[['trace','境目を変える・単字併用'],['pressed','境目を変える・形を重視']]:[]),['omit','指定を減らす'],['methods','墨を作る手順']]);
+optionList($('#filter'),[['','全て'],...(clarity?[[ 'gain','判別優先で改善'],['loss','判別優先で悪化'],['break','読めるが接続を失った']]:[]),['read','全字一致・行全体'],['fail','読み違い・行全体'],['hit','全字一致と接続'],['novel','未見の並びが複数'],['counter','つなぐと離すの逆転'],...(hasMix?[['rescue','単字を併用すると改善'],['reverse','単字を併用すると悪化']]:[])]);
+let shown=[],current=0,serial=0,focusKey=keys.includes('strong')?'strong':'planned';
+const size=()=>+$('#len').value;
+const selected=()=>groups[$('#group').value].filter(k=>keys.includes(k));
+const letters=s=>Array.from(s);
+const score=(r,k)=>letters(r.values[k][0]).filter((v,i)=>v===letters(r.text)[i]).length;
+const passed=(r,k)=>r.values[k][2].split('1').length-1;
+
+function fit(r){
+ if(letters(r.text).length!==size()||!r.text.includes($('#find').value.trim()))return false;
+ if($('#book').value&&r.book!==$('#book').value)return false;
+ const ok=score(r,'planned')===size();
+ switch($('#filter').value){
+ case 'read':return ok;
+ case 'fail':return !ok;
+ case 'hit':return ok&&passed(r,'planned')>0;
+ case 'novel':return r.seams.length>=2;
+ case 'counter':return passed(r,'unlinked')>passed(r,'linked');
+ case 'gain':return score(r,'distinct')>score(r,'strong');
+ case 'loss':return score(r,'distinct')<score(r,'strong');
+ case 'break':return score(r,'distinct')===size()&&passed(r,'distinct')<passed(r,'strong');
+ case 'rescue':return score(r,'narrow')>score(r,'planned');
+ case 'reverse':return score(r,'narrow')<score(r,'planned');
+ default:return true;
+ }
+}
+function addText(container,text,cls){
+ const el=document.createElement('span');el.textContent=text;if(cls)el.className=cls;container.append(el);return el;
+}
+function decisions(r,k){
+ if(['solo','real','blank','transfer'].includes(k))return null;
+ return (r.settings[k]||r.decision).map(([link,shape,pitch,ink],i)=>[
+    i+1===size()||k==='no_links'?null:isLinked(k)?1:isUnlinked(k)?0:link,shape,k==='no_meter'?null:pitch,k==='no_meter'?null:ink
+ ]);
+}
+function details(k){
+ focusKey=k;
+ const r=shown[current],txt=letters(r.text),v=r.values[k],pick=$('#alt').checked?1:0;
+ $('#focus').textContent=names[k];
+ $('#tip').textContent=desc[k]||('行の計画を固定し、接続の指定だけを全て「'+(isLinked(k)?'つなぐ':'離す')+'」に変えた場合です。'+(k.startsWith('narrow')?'単字モデルも併用します。':k.startsWith('strong')?'字形に寄せる強さは0.54です。':k.startsWith('lucid')?desc.lucid:''));
+ const body=$('#config tbody');body.replaceChildren();
+ const plan=decisions(r,k);
+ for(let i=0;i<txt.length;i++){
+   const tr=body.insertRow(),char=letters(v[pick])[i];
+   tr.insertCell().textContent=txt[i];
+   addText(tr.insertCell(),char,char===txt[i]?'':'caution');
+   tr.insertCell().textContent=(v[3][i]/1000).toFixed(2);
+   const q=plan?.[i]?.[0],dot=tr.insertCell(),ink=tr.insertCell();
+   dot.textContent=q==null?'—':q?'つなぐ':'離す';
+   ink.textContent=i===txt.length-1?'—':v[2][i]==='1'?'通':'離';
+   if(q!=null)ink.className=Number(v[2][i])===q?'cross':'caution';
+   if(r.seams.includes(i))tr.cells[0].className='caution';
+ }
+ const ch=$('#choice');ch.replaceChildren();addText(ch,'照合　');
+ letters(v[pick]).forEach((x,i)=>addText(ch,x,x===txt[i]?'':'caution'));
+ $('#steps').textContent=plan?'字形群（上から）　'+plan.map(a=>a[1]+1).join('・')+(plan[0][3]==null?'':'　目標の黒み　'+plan.map(a=>percentage(.165*Math.exp((a[3]-5)*.145),0)).join('・')):'';
+ const able=!!plan&&!['no_links','no_meter'].includes(k);
+ const family=k.split('_')[0],adaptive=['clear','soft','common','distinct','lucid','faint','calm'].includes(family);
+ const edit=$('#edit'),method=adaptive||family==='narrow'?family:'planned';
+ const args=new URLSearchParams({input:'column',char:r.text,method,seed:r.seed});
+ if(able){
+   args.set('fixed',JSON.stringify(plan));args.set('count','1');
+   if(k==='projected')args.set('match','0.22');
+   if(adaptive||k.startsWith('strong'))args.set('match','0.54');
+   if(k==='base')args.set('base','1');
+ }
+ edit.textContent=able?'この設定で書き直す':'この文字列で作る';
+ edit.href='studio.html?'+args;
+ for(const el of $$('#chart figure')){el.classList.toggle('selected',el.dataset.key===k);el.setAttribute('aria-pressed',String(el.dataset.key===k))}
+ for(const el of $$('#results tbody tr'))el.classList.toggle('active',el.dataset.key===k);
+}
+async function show(){
+ const tick=++serial;
+ $('#position').textContent=(shown.length?current+1:0)+' / '+shown.length;
+ $('#prev').disabled=$('#next').disabled=shown.length<2;
+ $('#work').hidden=!shown.length;$('#empty').hidden=!!shown.length;
+ if(!shown.length)return;
+ const row=shown[current],text=letters(row.text),n=text.length;
+ $('#text').textContent=row.text;
+ const origin=$('#origin');origin.replaceChildren();
+ addText(origin,row.page+'　注釈 '+row.indices.map(x=>x+1).join('・')+'　乱数 '+row.seed);
+ if(location.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
+   const a=document.createElement('a'),params=new URLSearchParams({name:row.page});
+   for(const idx of row.indices)params.append('index',String(idx));
+   a.textContent='　元の頁と照合';a.target='_blank';a.rel='noopener';a.href='page?'+params;origin.append(a)
+ }
+ for(const btn of $$('#list button'))btn.setAttribute('aria-pressed',String(Number(btn.dataset.i)===current));
+ const choose=selected();
+ if(!choose.includes(focusKey))focusKey=choose.includes('planned')?'planned':choose.includes('lucid')?'lucid':choose.at(-1);
+ const img=await imageOf(img64(row.chart));
+ if(tick!==serial)return;
+ const container=$('#chart');container.replaceChildren();container.style.setProperty('--cw',n===4?'128px':'88px');
+ for(const k of choose){
+   const v=row.values[k],top=letters(v[$('#alt').checked?1:0]);
+   const pad=6,w=192,heights=v[3].map(h=>$('#equal').checked?w:h*w/1000);
+   const fig=document.createElement('figure'),label=document.createElement('b'),cv=document.createElement('canvas'),cap=document.createElement('figcaption');
+   label.textContent=names[k];
+   fig.tabIndex=0;fig.dataset.key=k;fig.setAttribute('role','button');
+   fig.setAttribute('aria-label',names[k]+' の '+row.text+' の判定を開く');
+   fig.onclick=()=>details(k);
+   fig.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();details(k)}};
+   fig.append(label);addText(fig,'通 '+passed(row,k)+' / '+(n-1),'sub').style.display='block';
+   fig.append(cv,cap);container.append(fig);
+   cv.width=w;cv.height=2*pad+Math.round(heights.reduce((t,h)=>t+h,0));
+   const ctx=cv.getContext('2d');
+   ctx.fillStyle='white';ctx.fillRect(0,0,w,cv.height);
+   const offset=keys.indexOf(k)*64;
+   let y=pad;
+   const boundaries=[];
+   for(let j=0;j<n;j++){
+     const p=Math.round(y);y+=heights[j];
+     ctx.drawImage(img,offset,j*64,64,64,0,p,w,Math.round(y)-p);
+     boundaries.push(Math.round(y));
+     addText(cap,top[j],top[j]===text[j]?'':'caution')
+   }
+   if($('#ruler').checked)for(let j=0;j<n-1;j++){
+      ctx.fillStyle=row.seams.includes(j)?'#ba4229c0':'#006c62a0';
+      ctx.fillRect(0,boundaries[j]-1,w,2);
+   }
+ }
+ details(focusKey);
+}
+function refresh(want=''){
+ shown=X.rows.filter(fit);
+ current=Math.max(0,shown.findIndex(r=>r.text===want));
+ const list=$('#list');list.replaceChildren();
+ for(let i=0;i<shown.length;i++){
+   const b=document.createElement('button');b.dataset.i=i;b.textContent=shown[i].text;b.onclick=()=>{current=i;show()};list.append(b)
+ }
+ show()
+}
+function stats(){
+ const n=size(),m=X.summary.metrics[n],keys=Object.keys(m.book);
+ $('#population').textContent=keys.length+'冊、'+m.pages+'頁の'+n+'字列 '+m.n.toLocaleString('ja-JP')+'例。各列は少なくとも一組、行モデルの訓練列にない隣り合う文字を含みます。'+(X.small?'上部の試し刷りは抜粋です。':'上部で全ての列を確認できます。');
+ const body=$('#results tbody');body.replaceChildren();
+ for(const k of X.keys){
+   const v=m.methods[k],tr=body.insertRow();tr.dataset.key=k;
+   tr.insertCell().textContent=names[k];
+   for(const key of ['tiles','full','inner','bridge','joint','agreement','black','pitch']){
+      tr.insertCell().textContent=!v[key]?'—':key==='pitch'?v[key].mean.toFixed(3):percentage(v[key].mean);
+   }
+ }
+ const d=$('#data-delta');d.replaceChildren();
+ const fmt=x=>(x>0?'+':'')+(x*100).toFixed(1);
+ for(const [name,measure,title] of [
+   ['planned_minus_base','full','前後を考えた計画と独立計画の全字一致率の差'],
+   ['projected_minus_planned','full','形に寄せる操作を加えたときの全字一致率の差'],
+   ['strong_minus_projected','full','形に寄せる強さを0.22から0.54に増やしたときの全字一致率の差'],
+   ['common_minus_strong','full','高確率の形を優先したときの全字一致率の差'],
+   ['clear_minus_strong','full','判別を少し優先したときの全字一致率の差'],
+   ['distinct_minus_strong','full','判別を強く優先したときの全字一致率の差'],
+   ['distinct_minus_strong','bridge','判別を強く優先したときの接続率の差'],
+   ['lucid_minus_strong','full','判別優先と境目の緩和による全字一致率の差'],
+   ['lucid_minus_strong','bridge','判別優先と境目の緩和による接続率の差'],
+   ['lucid_linked_minus_lucid_unlinked','bridge','判別優先で接続の指定を変えたときの接続率の差'],
+   ['calm_minus_lucid','haze','終盤で見本を弱めたときの線から離れた墨の差'],
+   ['calm_minus_lucid','full','同じ条件での全字一致率の差'],
+   ['calm_linked_minus_calm_unlinked','bridge','にじみを抑えて接続の指定を変えたときの接続率の差'],
+   ['narrow_minus_planned','full','単字の予測も使った場合の全字一致率の差'],
+   ['linked_minus_unlinked','bridge','「つなぐ」と「離す」を入れ替えたときの接続率の差'],
+   ['strong_linked_minus_strong_unlinked','bridge','形を重視した場合の接続率の差'],
+   ['narrow_linked_minus_narrow_unlinked','bridge','単字の予測も使った場合の接続率の差']]){
+   const r=m.differences[name]?.[measure];
+   if(!r)continue;
+   const line=document.createElement('div');line.textContent=title+'　頁平均 '+fmt(r.per_page)+'ポイント（'+r.ci_pages.map(fmt).join(' 〜 ')+'）';d.append(line)
+ }
+ const tone=$('#tone');tone.replaceChildren();$('#paper').hidden=!m.methods.real.haze;
+ if(m.methods.real.haze)for(const key of X.keys){
+   const tr=tone.insertRow(),o=m.methods[key];
+   for(const item of [names[key],percentage(o.halftone.mean),percentage(o.haze.mean),o.specks.mean.toFixed(2),percentage(o.solid.mean),o.stroke.mean.toFixed(2)])tr.insertCell().textContent=item;
+ }
+ const v=X.variety?.[n],table=$('#diversity');table.replaceChildren();
+ $('#variety').hidden=!v;
+ if(v)for(const [key,line] of Object.entries(v)){
+    const tr=table.insertRow();
+    for(const item of [names[key],line.effective?.toFixed(2)??'—',line.used??'—',line.neighbor?.mean.toFixed(3)??'—',line.identical??'—'])tr.insertCell().textContent=item;
+ }
+ const tab=$('#books');tab.replaceChildren();
+ const header=tab.insertRow(),modes=['real','solo','planned','projected',...(hasMix?['narrow','strong']:[]),...(clarity?['distinct','lucid']:[]),...(X.keys.includes('calm')?['calm']:[])];
+ for(const v of ['書誌 ID','列数',...modes.map(k=>names[k])])header.insertCell().textContent=v;
+ for(const name of keys){
+    const line=tab.insertRow(),set=m.book[name];
+    for(const v of [name,set.n,...modes.map(k=>percentage(set.metrics[k].full))])line.insertCell().textContent=v
+ }
+ const g=X.plan[n].gain;
+ $('#plan').textContent='重なりを含む '+g.n.toLocaleString('ja-JP')+'列で、独立計画からの短縮は一字当たり'+g.bits_per_tile.toFixed(3)+'ビット。内訳は接続・字形・送り・黒みの順に '+['contact','form','advance','ink'].map(k=>g.terms[k].toFixed(3)).join('、')+' ビットでした。';
+}
+function books(){
+ optionList($('#book'),[['','全ての本'],...Object.keys(X.summary.metrics[size()].book).map(b=>[b,b])])
+}
+const url=new URLSearchParams(location.search);
+if(Object.hasOwn(groups,url.get('group'))&&groups[url.get('group')].every(k=>keys.includes(k)))$('#group').value=url.get('group');
+if(keys.includes(url.get('method')))focusKey=url.get('method');
+if(Array.from($('#filter').options).some(o=>o.value===url.get('filter')))$('#filter').value=url.get('filter');
+if(url.get('n')==='8')$('#len').value='8';
+$('#len').onchange=()=>{books();stats();refresh()};
+for(const id of ['book','find','filter'])$('#'+id).oninput=()=>refresh();
+for(const id of ['ruler','equal','group','alt'])$('#'+id).oninput=()=>show();
+$('#prev').onclick=()=>{current=(current+shown.length-1)%shown.length;show()};
+$('#next').onclick=()=>{current=(current+1)%shown.length;show()};
+books();stats();refresh(url.get('text')||'');
+</script></body></html>

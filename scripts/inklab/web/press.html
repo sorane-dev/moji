@@ -1,0 +1,197 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画の先と黒み　作字実験室</title>
+<!--STYLE--><style>
+#test{display:grid;grid-template-columns:minmax(208px,.85fr) minmax(0,3fr);gap:18px;margin-top:12px}
+#refs img{width:100%;background:white}
+#refs{max-width:490px}
+#refinfo{line-height:1.8;overflow-wrap:anywhere}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(35px,1fr));gap:4px;max-height:303px;overflow:auto}
+#list button{padding:4px;font:20px var(--serif)}
+#list button.warn{border-bottom:2px solid var(--wine)}
+#list button.selected{border-color:var(--teal)}
+#proofs{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#proofs figure{position:relative}
+#proofs button{width:100%;padding:3px;background:white;border:1px solid var(--line);position:relative}
+#proofs button[aria-pressed=true]{border-color:var(--teal);outline:1px solid var(--teal)}
+#proofs button canvas{width:100%;aspect-ratio:1;image-rendering:auto}
+#proofs button span{position:absolute;left:8px;bottom:3px;color:var(--wine)}
+#proofs figcaption{font-size:13px;line-height:1.6;margin-top:4px}
+#proofs figcaption small{display:block;font-size:12px}
+#compare{grid-template-columns:minmax(0,1fr) minmax(187px,1fr);align-items:center;margin-top:16px}
+#diff{width:100%;max-width:358px;margin:auto;aspect-ratio:1}
+#compinfo{line-height:1.7}
+.swatch{display:inline-block;width:11px;height:11px;margin-right:5px;background:var(--teal)}
+#fitlinks{gap:12px}
+#summary{margin-top:18px}
+#summary tr.em td{font-weight:600;background:var(--mint)}
+.help{line-height:1.8}
+#narrow{font-size:12px}
+#letter{font-size:28px}
+#face{max-width:100%}
+#fitlinks a{font-size:13px}
+@media(max-width:900px){#test{grid-template-columns:1fr}#list{max-height:105px}#refs{max-width:none;display:grid;grid-template-columns:1fr 1fr}#refinfo{font-size:12px}#pressside{order:2}#proofs{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+@media(max-width:600px){#proofs{grid-template-columns:repeat(2,minmax(0,1fr))}#compare{grid-template-columns:minmax(0,1fr)}#diff{max-width:242px}#face{font-size:13px}#query{width:88px}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="pieces.html">部品から</a><a href="sketch.html">手描きから</a><a href="marks.html">濁点を置く</a><a href="outline.html">太さを変える</a><a href="studio.html?input=press">自分で試す</a></nav></header>
+<main>
+<h1>画の先と黒みから書風を移す</h1>
+<p>手本の漢字16字を見て、別の文字をその書体に合わせます。形の出発点は Noto の明朝とゴシック。太さや字面の一様な調整、自由な墨の予測、元の曲線を動かした試し刷りを比較します。</p>
+<div class="bar between">
+<div class="group"><label>手本 <select id="face"></select></label><label>文字 <select id="script"><option value="all">すべて</option><option value="kanji">漢字</option><option value="kana">かな</option><option value="issue">塊・穴が違う</option></select></label><input id="query" size="9" placeholder="字・U+…" aria-label="展示字の検索"></div>
+<div class="group"><button id="previous">前の字</button><strong id="letter"></strong><code id="code"></code><button id="next">次の字</button></div></div>
+<div id="test">
+<section class="panel" id="pressside"><h3>見本にした文字</h3>
+<div id="refs"></div>
+<p class="sub" id="refinfo"></p>
+<details><summary>手本の選び方</summary><p class="sub">上の2段の16字を基本に、下の2段を加えた条件でかなを再度生成しました。「一」「三」の横画の中央と終端で太さと持ち上がりを測り、Noto 2書体を結ぶ直線への射影で漢字の元曲線を選びます。0 がゴシック寄り、1 が明朝寄り。値が範囲を超える場合もあります。</p></details>
+<div class="bar between"><h3>展示字</h3><small id="n"></small></div><div id="list"></div>
+<p class="sub" id="narrow">各書体で順に並ぶ漢字から等間隔に52字、かなは40字すべて。赤い下線は、曲線版で墨の塊か穴の数が手本と異なる字です。実測は下の表で全字を集計しています。</p>
+<div class="group" id="fitlinks"></div>
+</section>
+<section class="panel"><div class="bar between"><h2>字形を照合する</h2><span id="count" class="sub"></span></div>
+<div id="proofs" class="grid"></div>
+<div id="compare" class="grid">
+<canvas id="diff" width="512" height="512" aria-label="選んだ候補と手本の差"></canvas>
+<div><span class="kicker">128 PX　／　EM</span><h3 id="entry"></h3>
+<p id="compinfo"></p>
+<div class="group"><label><input type="radio" name="vis" value="overlay" checked>差を重ねる</label><label><input type="radio" name="vis" value="curtain">左右で比べる</label></div>
+<input type="range" id="curtain" min="0" max="128" value="64" aria-label="左右の境界" hidden>
+<p class="sub" id="legend"><span class="swatch"></span>候補だけ　<span class="swatch" style="background:var(--wine)"></span>手本だけ　黒が一致した墨</p>
+<p id="warning" class="caution"></p></div></div>
+<p class="sub help" id="note"></p>
+</section></div>
+<section class="panel" id="summary">
+<div class="bar between"><h2>実測値を読む</h2>
+<div class="group"><select id="group" aria-label="書体の範囲"><option value="one">今の書体</option><option value="biz">BIZ UD 4書体</option><option value="test">評価 13書体</option><option value="ipa">IPAex 2書体</option></select>
+<select id="scope" aria-label="文字の範囲"><option value="kanji">漢字</option><option value="kana">かな</option></select></div></div>
+<p id="domain"></p>
+<div class="scroll"><table><thead><tr><th>条件</th><th>重なり</th><th>黒みの差</th><th>字面の差</th><th>閉じた白の差</th><th>塊・穴が違う</th><th>重心の差</th></tr></thead><tbody id="body"></tbody></table></div>
+<p id="comparetitle" class="sub"></p>
+<details open><summary>何が変わったか</summary>
+<p>漢字の黒みは、画の向きと白い隙間に沿って墨量がどう変わるかを複数の書体で学び、16字の実測でその書体の予測を更新します。輪郭ごとに画の厚みを調整し、補正が利きすぎるときは制限をかけます。「一」「三」の横画の先で選ぶ方法は、BIZ UD明朝でゴシックの輪郭を選びがちだったことから試しました。</p>
+<p>書体の種類を判別する小さな独立モデルも試しました。黒みの量を揃えた訓練でも、本物の BIZ UD明朝の Regular で正しく明朝と判定できたのは 4.7%。縦横の太さの関係を変える訓練を追加すると 72.4% でした。生成物の品質を分類器だけで測ることには慎重さが必要です。</p></details>
+<p class="sub help">重なりは仮想ボディを固定し、濃さ128以上の画素で計算した IoU。黒みは濃度の総和、字面は外接矩形、閉じた白は矩形内の閉じた白の割合で、一字ずつ絶対差を百分率の差に直して平均しています。重心の差は 1000 分の1 em 単位。塊と穴は8近傍の黒・4近傍の白で数え、手本と片方でも違う率を示します。複数書体の欄は書体を等しく重み付けしました。図の濃淡は16階調、数値は元の8ビット印字を使います。曲線版は試作 OTF を印字、IPAex の比較のみメモリ上でレンダリングしています。</p>
+<p class="sub help">「KAGE 前作」は GlyphWiki の対象文字の骨格と前回のモデルを用います。新方式は別の書体の完成字を2つ与えています。同じ目標に対する試作例で、入力情報の等しい競争ではありません。漢字の構成だけを渡す実験は<a href="pieces.html">部品からの作字</a>で分けています。</p>
+</section></main>
+<footer>手本と出発書体は Google Fonts などの <a href="https://openfontlicense.org/">SIL OFL 1.1</a> 書体と <a href="https://moji.or.jp/ipafont/">IPAex フォント</a>。試作書体の改変に用いた原書体の表示と利用条件は各フォルダに同梱しています。KAGE 前作には <a href="https://glyphwiki.org/">GlyphWiki</a> のデータを使用。図は試作の検証用です。</footer>
+<!--LIB-->
+<script>
+const data=/*DATA*/;
+
+
+const names={anchor:'出発書体',legacy_standard:'KAGE 標準',legacy_probes:'KAGE 手本補正',legacy_flow:'KAGE 前作',calibrated:'一様補正',closest:'近い既存書体',adjusted:'近い書体を補正',press:'初期の墨',flow:'変形だけ',refined:'墨の予測 16字',blend:'混合した墨',control:'曲線の一様補正',warp:'曲線の変形',overlap:'重なりで曲線を選ぶ',budget:'曲線版 16字',mixed:'墨の予測 32字',budget32:'曲線版 32字',target:'評価用の手本'};
+const notes={anchor:'見本16字の重なりが大きい方の Noto をそのまま表示。',legacy_flow:'前作の KAGE から生成したフォント。同じ目標でも入力情報の量が違います。',calibrated:'見本の重なりで選んだ Noto に対して、16字から求めた縦横の拡大率・移動量・太さの6変数を一律に適用。',adjusted:'40書体に候補を広げ、いちばん近い既存書体に6変数で補正。出発書体を増やすことの効果を見る参考条件です。',refined:'2書体からニューラルネットで生成した墨。見本16字に合わせて書風の表現だけを再調整しています。',overlap:'元曲線を見本の重なりだけで選んだ場合。以降の処理は曲線版16字と同じです。',budget:'画の先で元の輪郭を選び、ニューラルネットで予測した位置と墨の分布をもとに曲線を動かし、黒みを整えます。',mixed:'漢字16字とかな16字を使った墨の予測。',budget32:'かな16字も加えて、かなには独自の元曲線選択と補正を使います。',target:'採点用に保留した手本。この字のこの書体は生成の入力に与えていません。'};
+let face,row,choice='',pool=[],selected='budget',serial=0,samples={};
+const preferred='BIZUDMincho-Regular';
+const point=x=>x.toFixed(2)+' pt',name=k=>names[k]||k;
+function refreshFace(){
+ face=data.faces[$('#face').value];
+ const {signature:s,meta:t}=face;
+ $('#refs').replaceChildren(...face.probes.map((z,i)=>{const a=new Image();a.alt=data.chars.slice(i*8,i*8+8);a.src=img64(z);return a}));
+ const c=['ゴシック','明朝'];
+ $('#refinfo').textContent='一・三の先端 '+(s.score===null?'判定保留':s.score.toFixed(2))+'　重なりで選ぶと'+c[t.selection[0].nearest]+'、画の先で選ぶと'+c[t.selection[0].anchor]+'。最も近い既存書体は '+face.neighbor+'。';
+ $('#fitlinks').replaceChildren();
+ t.archives.forEach((r,i)=>{
+  if(!r.path)return;
+  const link=document.createElement('a');link.href=r.path;link.textContent=i?'かな OTF 32字参照':'全字 OTF 16字参照';link.download='';
+  const copy=document.createElement('a');copy.href=r.path.replace(/[^/]+$/,'');copy.textContent='出典・OFL';
+  $('#fitlinks').append(link,copy);
+ });
+ filter();summary();
+}
+function primary(r){return r.kana?'budget32':'budget'}
+function filter(){
+ const q=$('#query').value.toUpperCase().trim(),k=$('#script').value;
+ pool=face.rows.filter(r=>(!q||r.text===q||cpText(r.text.codePointAt(0)).includes(q))&&
+   (k==='all'||k==='kanji'&&!r.kana||k==='kana'&&r.kana||k==='issue'&&r.scores[primary(r)][2]));
+ $('#n').textContent=pool.length+'字';
+ $('#list').replaceChildren(...pool.map(t=>{
+   const b=document.createElement('button');b.textContent=t.text;b.classList.toggle('warn',!!t.scores[primary(t)][2]);
+   b.onclick=()=>openRow(t);return b
+ }));
+ $('#previous').disabled=$('#next').disabled=pool.length<2;
+ if(!pool.length){$('#n').textContent='展示字にありません';return}
+ openRow(pool.find(t=>t.text===choice)||pool[0]);
+}
+async function openRow(t){
+ row=t;choice=t.text;
+ $$('#list button').forEach(b=>b.classList.toggle('selected',b.textContent===t.text));
+ $('#letter').textContent=t.text;$('#code').textContent=cpText(t.text.codePointAt(0));
+ $('#count').textContent=(pool.indexOf(t)+1)+' / '+pool.length+'　候補を選ぶと手本と重ねられます';
+ $('#scope').value=t.kana?'kana':'kanji';summary();
+ const id=++serial;
+ const im=await imageOf(img64(t.image));if(id!==serial)return;
+ $('#proofs').replaceChildren();samples={};
+ if(!t.columns.includes(selected)||['budget','budget32'].includes(selected))selected=primary(t);
+ t.columns.forEach((k,j)=>{
+   const a=document.createElement('figure'),c=document.createElement('canvas'),b=document.createElement('button'),d=document.createElement('figcaption');
+   c.width=c.height=128;
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(im,128*j,0,128,128,0,0,128,128);samples[k]=ctx.getImageData(0,0,128,128).data;
+   b.append(c);b.dataset.key=k;b.ariaLabel=name(k);b.onclick=()=>select(k);
+   const [iou,area,mismatch]=t.scores[k];
+   d.textContent=name(k);
+   if(mismatch){const mark=document.createElement('span');mark.textContent='▲';b.append(mark)}
+   const s=document.createElement('small');s.textContent=k==='target'?'生成には不使用':iou.toFixed(3)+'　'+point(area);
+   d.append(s);a.append(b,d);$('#proofs').append(a);
+ });
+ select(selected);
+}
+function select(k){
+ selected=k;
+ $$('#proofs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===k)));
+ $('#entry').textContent=name(k);
+ const [u,a,m,c]=row.scores[k];
+ $('#compinfo').textContent='重なり '+u.toFixed(3)+'　黒みの差 '+point(a)+'　閉じた白の差 '+point(c);
+ $('#note').textContent=notes[k]+'  図の下の数値は左から墨の重なりと黒みの差です。';
+ $('#warning').textContent=m?'▲　手本と墨の塊または穴の数が違います。':'';
+ paint();
+}
+function paint(){
+ if(!samples[selected])return;
+ const overlay=$('input[name=vis]:checked').value==='overlay';
+ $('#curtain').hidden=overlay;$('#legend').textContent=overlay?'緑が候補のみ、朱が手本のみ。黒は一致した墨。':'左が候補、右が手本。スライダーで境界を動かせます。';
+ const a=samples[selected],b=samples.target;
+ const base=document.createElement('canvas');base.width=base.height=128;
+ const g=base.getContext('2d'),img=g.createImageData(128,128);
+ const color0=[2,119,108],color1=[193,71,38];
+ const q=Number($('#curtain').value);
+ for(let j=0;j<a.length;j+=4){
+   const left=(j/4)%128<q;
+   for(let k=0;k<3;k++)img.data[j+k]=overlay?Math.min(a[j],b[j])+Math.abs(a[j]-b[j])*(a[j]<b[j]?color0[k]:color1[k])/255:left?a[j]:b[j];
+   img.data[j+3]=255;
+ }
+ g.putImageData(img,0,0);
+ const h=$('#diff').getContext('2d');h.drawImage(base,0,0,512,512);
+ if(!overlay){h.fillStyle='#a64e36';h.fillRect(4*q,0,2,512)}
+}
+function summary(){
+ const kind=$('#group').value,script=$('#scope').value;
+ const z=data.groups[kind],rows=kind==='one'?face.meta[script]:z[script].scores;
+ const n=kind==='one'?rows.budget.n:z[script].n;
+ $('#domain').textContent=(kind==='one'?$('#face').value:z[script].cuts+' 書体')+'　延べ '+n.toLocaleString()+' 字　'+(script==='kanji'?'漢字':'ひらがな・カタカナ');
+ $('#body').replaceChildren();
+ for(const [k,title] of Object.entries(names)){
+   if(!rows[k]||k==='target')continue;
+   const d=rows[k],tr=document.createElement('tr');if(k===(script==='kanji'?'budget':'budget32'))tr.className='em';
+   for(const item of [title,d.iou.toFixed(3),point(d.area_pp),point(d.face_pp),point(d.counter_pp),percentage(d.combined),d.center.toFixed(1)]){
+     const td=document.createElement('td');td.textContent=item;tr.append(td)
+   }
+   $('#body').append(tr);
+ }
+ let caption='集計を切り替えると、書体または文字を単位に再抽出した差の区間を表示します。';
+ if(z){
+  const text=script==='kanji'?'曲線版16字と一様補正':'曲線版32字と曲線版16字';
+  const p=z.paired[script==='kanji'?'kanji_budget-calibrated_iou':'kana_budget32-budget_iou'];
+  const unit=p.unit==='family'?'ファミリー':'文字';
+  caption=text+'の重なりの差は '+p.delta.toFixed(4)+'。'+p.n+' '+unit+' を等しく数えたブートストラップ95%区間は ['+p.ci.map(x=>x.toFixed(4)).join(', ')+']。ファミリー集計では、同じファミリーの太さ違いを先に平均するため、表の差とは異なります。';
+ }
+ $('#comparetitle').textContent=caption;
+}
+optionList($('#face'),Object.keys(data.faces).map(s=>[s,s]));$('#face').value=preferred;
+$('#face').onchange=refreshFace;$('#query').oninput=$('#script').onchange=filter;
+$('#scope').onchange=$('#group').onchange=summary;
+$('#curtain').oninput=paint;$$('input[name=vis]').forEach(e=>e.onchange=paint);
+for(const [s,j] of [['#next',1],['#previous',-1]])$(s).onclick=()=>openRow(pool[(pool.indexOf(row)+j+pool.length)%pool.length]);
+refreshFace();
+</script></body></html>

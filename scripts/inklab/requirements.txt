@@ -1,0 +1,12 @@
+# Install an appropriate PyTorch build separately. Python 3.12 tested.
+numpy>=2.1
+fonttools>=4.56
+freetype-py>=2.5
+pillow>=11.2
+scipy>=1.14
+scikit-image>=0.25
+opencv-python-headless>=4.11
+safetensors>=0.5
+pyarrow>=19.0
+skia-pathops>=0.9
+uharfbuzz>=0.48

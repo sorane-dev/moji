@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品から漢字を組む｜作字実験室</title>
+<!--STYLE-->
+<style>
+#desk{grid-template-columns:minmax(0,1fr) minmax(310px,.92fr);align-items:start}
+#query{width:10em}#choice{width:220px}
+#plate{width:100%;max-width:560px;aspect-ratio:1;touch-action:none;margin:auto;background:white;border:1px solid var(--line);cursor:move}
+#title{font-weight:600}
+#controls{display:grid;grid-template-columns:1fr 1fr;gap:9px 16px;margin:12px 0}
+#controls label{display:grid;grid-template-columns:2.5rem 1fr 3.4rem;gap:5px}
+#controls input{width:100%;margin:0}
+#controls output{text-align:right;font:13px ui-monospace,monospace}
+#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:12px auto}
+#tiles img,#tiles svg{aspect-ratio:1;width:100%;background:white}
+#tiles figcaption{font-size:13px;color:var(--sub)}
+#tiles figure:last-child figcaption{font-weight:bold;color:var(--teal)}
+#sources{margin:7px 0 9px}
+#sources p{padding:6px 0;margin:0;border-bottom:var(--rule);font-size:14px}
+#sources b{font-size:20px;margin-right:7px}
+#sources small{display:block}
+#sources p:first-child b{color:var(--teal)}#sources p:last-child b{color:var(--wine)}
+#foot{margin-top:14px}
+#picks button{padding:4px 10px}
+#measure{font:600 14px/1.5 ui-monospace,monospace;color:var(--teal)}
+#rebuild{margin-bottom:3px}
+#notice{max-width:820px}
+code{word-break:break-all}
+.tags{display:inline-block;padding:2px 10px;font-size:13px;color:var(--teal);background:var(--mint);border-radius:4px}
+#foot tr.highlight{background:var(--mint)}
+@media(max-width:970px){#desk{grid-template-columns:1fr 1fr}#tiles{grid-template-columns:1fr 1fr}#controls{grid-template-columns:1fr}}
+@media(max-width:720px){#desk{grid-template-columns:1fr}#tiles{grid-template-columns:repeat(2,1fr)}#tiles figcaption{font-size:12px}#choice{width:160px}#query{width:8em}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="frames.html">囲みと内側</a><a href="press.html">書風を移す</a><a href="outline.html">太さを変える</a><a href="archive.html">崩し字</a></nav></header>
+<main>
+<h1>部品から漢字を組む</h1>
+<p id="notice">左右や上下の関係と、部品に使う字を指定します。偏や旁になったときの形を別の字から借り、配置と墨の量を学習結果に沿って調整します。完成字の手本は比較のために表示しています。</p>
+<div class="bar controls">
+<div class="group">
+<select id="style" aria-label="書体"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select>
+<select id="filter" aria-label="分類"><option value="all">すべて</option><option value="test">評価字</option><option value="gallery">作例</option><option value="examples">構成の実験</option><option value="isolated">単体から補作</option><option value="hard">誤差が大きい順</option><option value="alert">つながりを要確認</option></select>
+<input id="query" type="search" aria-label="文字と構成式を検索" placeholder="字・部品・構成式"></div>
+<div class="group"><button id="prev" aria-label="前の字">←</button><select id="choice" aria-label="文字を選択"></select><button id="next" aria-label="次の字">→</button><small id="count"></small></div>
+</div>
+<div class="group controls" id="picks"></div>
+<p id="status" role="status">部品を準備中…</p>
+<section class="grid" id="desk" hidden>
+<article class="panel">
+<div class="bar between"><h2 id="title"></h2><span class="tags" id="label"></span></div>
+<div class="bar controls between"><div class="group"><button id="left" aria-pressed="true">左</button><button id="right" aria-pressed="false">右</button></div>
+<div class="group"><button id="colors" aria-pressed="true">色分け</button><button id="guides" aria-pressed="true">方眼</button><button id="proof" aria-pressed="false">手本</button></div></div>
+<svg id="plate" xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 1080 1080" aria-label="選んだ部品をドラッグして動かせます">
+<defs><pattern id="subgrid" width="125" height="125" patternUnits="userSpaceOnUse"><path fill="none" stroke="#d5dfdf" stroke-width="2" d="M125 0H0V125"/></pattern></defs>
+<g id="guide"><rect x="0" y="0" width="1000" height="1000" fill="url(#subgrid)" stroke="#bccdc4" stroke-width="2"/><path d="M0 500H1000M500 0V1000" stroke="#b0bdb6" stroke-width="2"/></g>
+<image id="example" x="0" y="0" width="1000" height="1000" opacity=".24" style="mix-blend-mode:multiply"/>
+<g id="parts"><path id="p0"/><path id="p1"/></g>
+<rect id="outline" fill="none" stroke="#009c8a" stroke-dasharray="12 7" stroke-width="2" pointer-events="none"/>
+</svg>
+<div id="controls" class="controls"></div>
+<div class="bar controls"><button id="save" class="primary">部品別 SVG 保存</button><button id="json">配置を保存</button><button id="reset">配置を戻す</button></div>
+<small>輪郭を直接つかんで移動できます。各部品の幅と高さは中心を基準に変わります。編集内容はこの画面を開いている間だけ保持します。</small>
+</article>
+<aside class="panel">
+<div class="bar between"><h2>作り方の違い</h2><span id="measure"></span></div>
+<div id="tiles"></div>
+<p class="sub" id="evidence"></p>
+<h3>部品の出どころ</h3>
+<div id="sources"></div>
+<p id="identity" class="sub"></p>
+<div class="bar" id="rebuild"><a download id="font">試作 OTF</a><a id="license" download>書体の利用条件</a></div>
+<small>OTF には編集前の輪郭が入っています。SVG には編集後の二つの部品が独立したパスとして入ります。</small>
+</aside>
+</section>
+<section id="foot" class="panel">
+<div class="bar between"><h2 id="summary"></h2>
+<select id="subset" aria-label="集計範囲"><option value="all">全件</option><option value="known">両方の役割に例あり</option><option value="absent">片方以上の例なし</option></select></div>
+<div class="scroll"><table><thead><tr><th>生成方法</th><th>墨の重なり</th><th>黒みの誤差</th><th>塊・穴の数の不一致</th><th>同じ字を検索</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p class="sub">両方に使用例がある場合でも、輪郭が分けにくいときは単体から補います。黒みは全角の枠に対する墨面積の差の絶対値、単位はパーセントポイント。最後の列はIPAexの明朝・ゴシック6,531字の中で、勾配分布が最も近い字が正解だった割合です。人の読字試験とは異なります。</p>
+</section>
+</main>
+<footer>輪郭の出典は Noto Serif CJK JP および Noto Sans CJK JP。抽出・再配置・再設計した書体の利用条件は <a href="https://openfontlicense.org/">SIL Open Font License 1.1</a>。構成の照合には Andrew West 氏の <a href="https://www.babelstone.co.uk/CJK/IDS.TXT">BabelStone IDS</a>（Unicode 16.0、2025年6月27日版）を用いました。同じ式でも地域や字体によって異なる字に対応します。この試作で構成式を見つけられないことは、字が未収録である根拠になりません。</footer>
+<!--LIB-->
+<script>
+const D=/*DATA*/;
+const cache={},changes=new Map(),plate=$('#plate'),style=()=>$('#style').value;
+const ids=['left','right'],colors=['#006c62','#ad452d'];
+const kind={test:'評価字',gallery:'作例',examples:'構成の実験'};
+let rows=[],pool=[],row=null,side=0,drag=null,version=0;
+function key(){return style()+'-'+row.split+'-'+row.cp}
+function positions(){
+  if(!changes.has(key()))changes.set(key(),[{x:0,y:0,w:100,h:100},{x:0,y:0,w:100,h:100}]);
+  return changes.get(key());
+}
+function matrix(i){
+  const [x,y,u,v]=row.box[i],a=positions()[i];
+  const cx=(x+u)*500/128,cy=(y+v)*500/128;
+  return [a.w/100,0,0,a.h/100,a.x+cx*(1-a.w/100),a.y+cy*(1-a.h/100)].map(s=>+s.toFixed(3));
+}
+function pressed(id){return $('#'+id).getAttribute('aria-pressed')==='true'}
+function choose(i){
+  side=i;
+  ids.forEach((name,k)=>$('#'+name).setAttribute('aria-pressed',i===k));
+  paint();
+}
+const axes=[['x','左右',-200,200],['y','上下',-200,200],['w','幅',55,150],['h','高さ',55,150]];
+for(const [attr,name,min,max] of axes){
+  const el=document.createElement('label');
+  el.innerHTML=name+'<input type="range" min="'+min+'" max="'+max+'" id="range-'+attr+'"><output for="range-'+attr+'" id="out-'+attr+'"></output>';
+  el.querySelector('input').oninput=e=>{positions()[side][attr]=+e.target.value;paint()};
+  $('#controls').append(el);
+}
+function paint(){
+  for(let i=0;i<2;i++){
+    const item=$('#p'+i);
+    item.setAttribute('d',row.paths[i]);
+    item.setAttribute('transform','matrix('+matrix(i).join(' ')+')');
+    item.setAttribute('fill',pressed('colors')?colors[i]:'#202d2e');
+  }
+  const [x,y,u,v]=row.box[side].map(v=>v*1000/128);
+  const rect=$('#outline');
+  for(const [k,z] of Object.entries({x,y,width:u-x,height:v-y,stroke:colors[side],transform:'matrix('+matrix(side).join(' ')+')'}))rect.setAttribute(k,z);
+  for(const id of ['guide','outline'])$('#'+id).style.display=pressed('guides')?'':'none';
+  $('#example').style.display=pressed('proof')&&row.images.target?'':'none';
+  for(const [k] of axes){
+    const x=positions()[side][k];
+    $('#range-'+k).value=x;
+    $('#out-'+k).textContent=x+('wh'.includes(k)?'%':'');
+  }
+}
+function point(e){
+  const pt=plate.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  return pt.matrixTransform(plate.getScreenCTM().inverse());
+}
+plate.onpointerdown=e=>{
+  if(['p0','p1'].includes(e.target.id))choose(+e.target.id[1]);
+  const {x,y}=positions()[side];
+  const p=point(e);drag={x:x-p.x,y:y-p.y};
+  plate.setPointerCapture(e.pointerId);
+};
+plate.onpointermove=e=>{
+  if(!drag)return;
+  const p=point(e),adjust=v=>Math.max(-200,Math.min(200,Math.round(v)));
+  Object.assign(positions()[side],{x:adjust(p.x+drag.x),y:adjust(p.y+drag.y)});
+  paint();
+};
+plate.onpointerup=plate.onpointercancel=()=>{drag=null};
+function originalSVG(paths){
+  const s=document.createElementNS(plate.namespaceURI,'svg');
+  s.setAttribute('viewBox','0 0 1000 1000');
+  for(const d of paths){
+    const p=document.createElementNS(plate.namespaceURI,'path');
+    p.setAttribute('d',d);
+    s.append(p);
+  }
+  return s;
+}
+function paintRow(){
+  const earlier=row.split==='examples';
+  const direction=row.ids[0]==='⿰'?['左','右']:['上','下'];
+  $('#choice').value=String(rows.indexOf(row));
+  $('#count').textContent=pool.length?(pool.indexOf(row)+1)+' / '+pool.length:'該当なし';
+  $('#status').hidden=!!pool.length;
+  $('#status').textContent='条件に合う字がありません。';
+  $('#desk').hidden=!pool.length;
+  if(!pool.length)return;
+  $('#title').textContent=(row.char?row.char+'　':'')+row.ids;
+  $('#label').textContent=kind[row.split];
+  ids.forEach((k,i)=>$('#'+k).textContent=direction[i]+'の部品');
+  $('#proof').disabled=earlier;
+  if(earlier)$('#proof').setAttribute('aria-pressed','false');
+  if(row.images.target)$('#example').setAttribute('href',img64(row.images.target));
+  const tiles=$('#tiles');
+  tiles.replaceChildren();
+  for(const [field,title] of [['half','等分'],['context','単体を配置'],['no_donor','用例なしで予測'],['borrow','役割ごとの例'],['net','墨の予測'],['original','曲線を配置'],['target','手本の字'],['paths','曲線を補正']]){
+    if(!row.images[field]&&!row[field])continue;
+    const el=document.createElement('figure'),caption=document.createElement('figcaption');
+    if(row.images[field]){
+      const im=new Image();im.src=img64(row.images[field]);im.alt=title;el.append(im);
+    }else el.append(originalSVG(row[field]));
+    caption.textContent=title;el.append(caption);tiles.append(el);
+  }
+  $('#measure').textContent=row.score?'IoU '+row.score.iou.toFixed(3):'採点外';
+  $('#evidence').textContent=earlier?'構成を自由に変えた試し刷りです。直接の手本、正解との比較はありません。':'最終候補は編集前の OTF を採点。黒みの誤差は '+row.score.area_pp.toFixed(2)+' ポイント。'+(row.score.combined?'手本と比べて墨の塊か穴の数が異なります。':'手本と墨の塊・穴の数が一致しました。')+(row.score.retrieve?'':'別書体を使った検索で違う文字が最上位になりました。');
+  $('#sources').replaceChildren();
+  row.sources.forEach((r,i)=>{
+    const box=document.createElement('p'),label=document.createElement('b'),small=document.createElement('small');
+    label.textContent=r.component;
+    box.append(label,direction[i]+'側　'+(r.from_char?'「'+r.from_char+'」から輪郭を抽出':r.sub?'下位の式を合成':'単体の輪郭を使用'));
+    small.textContent=(r.from_char?'分割時の境界誤差の指標 '+r.cost.toFixed(3)+'。':'')+'予測した墨の面積 '+(row.ink_target[i]*100/16384).toFixed(1)+'%。';
+    box.append(small);$('#sources').append(box);
+  });
+  $('#identity').textContent=earlier?('試作内の一時割り当て '+cpText(row.cp)+'。'+(row.matches.length?'照合表の同じ式に '+row.matches.map(c=>c+' '+cpText(c.codePointAt(0))).join('、')+' があります。':'照合した IDS 表には同じ式がありません。')):cpText(row.cp)+'　'+(row.jp?'IDS 表に J の印あり。':'J の印なし。')+'この字は組み立ての訓練から除外。';
+  const path='cubic-'+row.split+'/fonts/';
+  const name=style()==='mincho'?'Serif':'Sans';
+  $('#font').href=path+(earlier?'InkLabCustom':'InkLabCompose')+name+'.otf';
+  $('#font').textContent=kind[row.split]+'の OTF を保存';
+  $('#license').href=path+'Noto'+name+'CJK-Regular-OFL.txt';
+  choose(0);
+}
+function fill(){
+  const q=$('#query').value.trim().toLowerCase(),f=$('#filter').value;
+  pool=rows.filter(r=>(r.ids+r.char+cpText(r.cp)).toLowerCase().includes(q)&&(
+    f==='all'||r.split===f||f==='hard'&&r.score||f==='alert'&&r.score?.combined||f==='isolated'&&r.sources.some(s=>!s.from_char)));
+  if(f==='hard')pool.sort((a,b)=>a.score.iou-b.score.iou);
+  optionList($('#choice'),pool.map(r=>[rows.indexOf(r),(r.char||'試')+'　'+r.ids]));
+  $('#next').disabled=$('#prev').disabled=pool.length<2;
+  if(!pool.includes(row)||f==='hard')row=pool[0]||row;
+  paintRow();
+}
+function stats(){
+  const subset=$('#subset').value;
+  const r=D.raster[style()][subset];
+  const v=D.vector[style()];
+  $('#summary').textContent=(D.main==='test'?'訓練から外した字':'作例での試行')+'　'+r.net.n+' 字';
+  const list=[];
+  for(const [name,m,highlight] of [['等分して圧縮',r.half],['単体から配置を学習',r.layout],['単体から墨も予測',r.no_donor],['役割ごとの例を配置',r.borrow],['役割と相手から墨を予測',r.net,true],['元の曲線を配置',v.layout[subset]],['輪郭と配置を補正した OTF',v[D.variant][subset],true],['元の手本を検索',r.target]]){
+    const cols=[m.iou.toFixed(3),m.area_pp.toFixed(2),percentage(m.combined),m.retrieve===undefined?'—':percentage(m.retrieve)];
+    list.push('<tr'+(highlight?' class="highlight"':'')+'><td>'+name+'</td><td>'+cols.join('</td><td>')+'</td></tr>');
+  }
+  $('#stats').innerHTML=list.join('');
+}
+async function changeStyle(){
+  const id=style(),previous=rows.indexOf(row),current=++version;
+  $('#desk').hidden=true;$('#status').hidden=false;$('#status').textContent='読み込み中…';
+  if(!cache[id])cache[id]=await unpackData(D.images[id]);
+  if(version!==current)return;
+  rows=cache[id];row=rows[previous]||rows.find(r=>r.char==='林')||rows[0];
+  fill();stats();
+}
+$('#style').onchange=changeStyle;
+$('#choice').onchange=e=>{row=rows[+e.target.value];paintRow()};
+$('#query').oninput=fill;$('#filter').onchange=fill;$('#subset').onchange=stats;
+$('#reset').onclick=()=>{changes.delete(key());paint()};
+for(const id of ['colors','guides','proof'])$('#'+id).onclick=e=>{e.target.setAttribute('aria-pressed',!pressed(id));paint()};
+$('#left').onclick=()=>choose(0);$('#right').onclick=()=>choose(1);
+function step(i){
+ if(!pool.length)return;
+ row=pool[(pool.indexOf(row)+pool.length+i)%pool.length];paintRow();
+}
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)};
+for(const k of ['林','明','森','海','休','語','橋','露','雲','⿰雨虹','⿱雨虹','⿰禾雲','⿰雲禾','⿰氵⿱日月']){
+  const b=document.createElement('button');b.textContent=k;
+  b.onclick=()=>{
+    $('#filter').value='all';$('#query').value='';
+    row=rows.find(r=>r.char===k||r.ids===k)||row;
+    fill();
+  };
+  $('#picks').append(b);
+}
+function file(){return 'InkLab-'+style()+'-'+cpText(row.cp)}
+$('#json').onclick=()=>saveFile(file()+'.json',JSON.stringify({em:1000,cp:row.cp,style:style(),ids:row.ids,paths:row.paths,sources:row.sources,matrix:[matrix(0),matrix(1)]},null,1));
+$('#save').onclick=()=>{
+ const s=originalSVG(row.paths);
+ s.setAttribute('xmlns',plate.namespaceURI);
+ for(const i of [0,1]){
+   const p=s.children[i];p.setAttribute('id','part-'+(i+1));p.setAttribute('transform','matrix('+matrix(i).join(' ')+')');
+ }
+ const note=document.createElementNS(plate.namespaceURI,'desc');
+ note.textContent=row.ids+' / Derived from Noto '+(style()==='mincho'?'Serif':'Sans')+' CJK JP. SIL Open Font License 1.1.';
+ s.append(note);
+ saveFile(file()+'.svg',new XMLSerializer().serializeToString(s),'image/svg+xml');
+};
+changeStyle();
+</script>
+</html>

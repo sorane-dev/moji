@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>書体と組み立て　作字実験室</title><!--STYLE-->
+<style>
+#style,#method,#group,#test{max-width:100%}
+#formula{overflow-wrap:anywhere}
+#details{margin-top:14px;border-top:var(--rule);padding-top:13px}
+.traces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;margin-top:6px}
+.ref{padding:7px 11px;background:var(--paper);font-size:14px;overflow-wrap:anywhere}
+.ref figure{width:min(48%,126px)}
+.ref .bar{justify-content:flex-start;gap:6px;margin:6px 0}
+.ref figcaption{font-size:12px;text-align:center;color:var(--sub)}
+.ref .piece{background-color:#fff;background-repeat:no-repeat;width:100%;aspect-ratio:1}
+.node{display:flex;align-items:flex-start;gap:10px;margin:6px 0;border-left:2px solid #aecdc3;padding:6px 0 6px 11px}
+.node>figure{min-width:54px;width:min(20%,110px)}
+.node .node>figure{width:72px;min-width:min(52px,20%)}
+.node b{color:var(--teal)}
+.node .node{border-color:#c3cbc9}
+.node .node .node{display:block}
+.node>div{min-width:0;overflow-wrap:anywhere}
+.node ul{list-style:none;padding:0;margin:0}
+.node li{font-size:13px}
+.node .muted{color:var(--sub)}
+#work .panel .bar:first-child{margin-top:0}
+#scores td{font-variant-numeric:tabular-nums}
+#table{margin-top:16px;grid-template-columns:1.16fr .84fr}
+#work h2{font-size:clamp(18px,2vw,24px)}
+#lead{max-width:78em}
+#about p:last-child{margin-bottom:0}
+#inspector{font:500 15px/1.7 var(--serif)}
+#strip{max-height:116px}
+#legend{margin-top:7px;display:block}
+#work canvas{max-width:min(100%,512px);margin:auto}
+#summary{white-space:pre-line}
+#showdata{border-top:var(--rule);padding-top:13px}
+#sourceInfo{white-space:pre-line}
+@media(max-width:1000px){#table{grid-template-columns:1fr}.squares{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){.node{gap:5px;padding-left:6px}.node .node{display:block}#pick{display:grid;grid-template-columns:1fr 1fr}#pick input{max-width:100%}#pick select:first-child{grid-column:1/-1}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="foundry.html">手本から補字</a><a href="roles.html">左右と上下</a><a id="peer"></a><a href="check.html">校正の試験</a><a href="mixed.html">漢字とかなを組む</a></nav></header>
+<main>
+<h1 id="heading"></h1>
+<p id="lead"></p>
+<div class="bar between controls">
+<div class="group" id="pick">
+<select id="style" aria-label="書体"></select>
+<select id="filter" aria-label="選ぶ条件"></select>
+<input id="search" size="13" placeholder="字・式・部品" aria-label="字か式を検索">
+</div>
+<div class="group"><button id="prev" aria-label="前の字">←</button><button id="next" aria-label="次の字">→</button><small id="count"></small></div>
+</div>
+<div class="tray controls" id="strip"></div>
+<p id="empty" role="status" hidden>該当する字がありません。検索条件や書体を変えてください。</p>
+<section class="atlas grid" id="work" hidden>
+<article class="panel">
+<div class="bar between"><h2 id="formula"></h2><span class="kicker" id="cp"></span></div>
+<div class="bar controls"><select id="method" aria-label="作り方"></select><label><input type="checkbox" id="overlay">実物と重ねる</label></div>
+<canvas id="face" class="large-print" width="512" height="512" aria-label="選んだ方式の試し刷り"></canvas>
+<small id="legend" hidden>黒は共通　<strong>青緑は生成だけ</strong>　<span class="caution">朱は実物だけ</span></small>
+<p id="inspector"></p>
+<p id="issue" class="caution"></p>
+<div class="bar controls"><a class="btn" id="make">この字を作り直す</a><a id="font" download>この組の出力フォント</a></div>
+<small id="sourceInfo"></small>
+</article>
+<article class="panel">
+<div class="bar between"><h2>生成の過程を比べる</h2><small>数字は実物との重なり</small></div>
+<div id="tiles" class="squares"></div>
+<div id="details"><div class="bar between"><h3 id="evidence"></h3><small id="stage"></small></div>
+<div id="refs"></div><p id="why" class="sub"></p></div>
+</article>
+</section>
+<section class="grid" id="table">
+<article class="panel">
+<div class="bar between"><h2>評価字で比較</h2><div class="group"><select id="test" aria-label="評価する書体"></select><select id="group" aria-label="集計の単位"></select></div></div>
+<p class="sub" id="summary"></p>
+<div class="scroll"><table><thead><tr><th>方式</th><th>重なり ↑</th><th>黒み誤差 ↓</th><th>区間誤差 ↓</th><th>照合 ↑</th><th>構造差 ↓</th><th id="ncol">字数</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p class="sub" id="showdata">重なりは二値画像の積集合と和集合の面積比です。黒みは墨の面積率の絶対差を百分率の差で表示します。区間は縦横に走査線を引いたときに通過する黒い区間の数。字面の外周を含む128画素で測っています。</p>
+<button id="save">この集計を保存</button>
+</article>
+<article class="panel" id="about"><h2>試験の読み方</h2>
+<div id="cast" hidden>
+<p>未知の書体で補いたい字があるとき、固定した14字「一三川井口日中土大山青春海朝」と、偏や旁などの位置が一致する2字を見ます。候補を選ぶ際に使えるのは学習時の用例と、手本の書体にどの字があるかという情報です。</p>
+<p>固定14字は、追加の見本2字をモデルの入力から隠した場合です。用例が揃わなかった字はこの方式も比較から外しています。上の作例には展示用も含めました。評価字は別に取り置き、書体ごとの対応数と分母を添えました。必要な手本は最大で1回16字、評価全体ではもっと多くなります。</p>
+<p>「手本の曲線」から「白を広く」までは、切り分けた輪郭から作ります。「引き直し」は予測した墨の分布から輪郭化します。元の輪郭を分離できなかった部分は、その部品だけ引き直した記録があります。残りは画像での比較です。</p>
+<p>「基準の完成字」は同じ文字を別書体で持っている場合だけの対照です。旧方式、配置の比較、元の書体を使う方式は入力条件が違います。全書体の比較は同じ系統の中でウェイトなどを平均してから系統ごとに等しく扱いました。</p>
+</div>
+<div id="tree" hidden>
+<p>2万8336字の Noto Sans CJK JP と Noto Serif CJK JP で、部品の種類、位置と組み合わせが字面に与える影響を学習しました。同じ文字、同じグリフ番号、同一の刷り、展開した式が一致する完成字を学習から除きました。別の字の一部分として含まれる場合はあります。</p>
+<p>同じ役割、単独の形、他の役割を組み合わせて生成します。手本がない部品は、より小さい形から先に生成して一つ上の段に渡します。「近似」は構成資料に付された代用の式を含みます。</p>
+<p>式が解けなければ、目的字の名前を手がかりに、別の文字の一部として現れた例から単独形を推定します。「独立形の推定」も同じ方式を単独で試します。「同じ役割のみ」「単独形を追加」では使える情報を制限します。</p>
+<p>左右・上下用の旧方式を同じ字と同じ式のときに併記しました。利用できる用例数や成り立ちが違います。字数と条件が異なる行では数値の大小だけで優劣を決められません。</p>
+</div>
+<p>照合は IPAex 2書体の計<span id="catalog"></span>文字から、濃淡の勾配が最も近い字を検索した一致率です。人が読んだ結果ではありません。構造差は黒い島や閉じた白の増減、分裂や接触が少なくとも一つ検出された割合です。位置の違いに敏感で、微小な領域は省いています。</p>
+</article></section></main>
+<footer>構成情報は BabelStone IDS。試作は研究用です。フォントには書体ごとに利用条件があります。<a href="notices.html">出典と利用条件</a></footer>
+<!--LIB--><!--COMPARE-->
+<script>
+const D=/*DATA*/;
+
+const cast=D.kind==='cast';
+const el=id=>$('#'+id),get=id=>el(id).value,txt=(id,text)=>el(id).textContent=text;
+const params=new URLSearchParams(location.search);
+const styles={gothic:'ゴシック',mincho:'明朝'};
+const titles=cast?{
+ real:'実物',bare:'固定14字',stock:'切り出したまま',placed:'手本の曲線',transfer:'動きの予測',pressure:'太さと画間',light:'白を少し',open:'白を広く',traced:'引き直し',field:'予測した墨',hint:'手本の変形',free:'自由な場',affine:'伸縮だけの場',legacy:'KAGE 系',uniform:'一律の補正',fused:'構成と書風',intact:'基準の完成字'
+}:{
+ real:'実物',same:'同じ役割のみ',single:'単独形を追加',inverse:'独立形の推定',backoff:'必要なら展開',
+ direct:'二分割から予測',extend:'二分割の補完',pressure:'二分割の曲線',routed:'白をたどる',layer:'重なる墨を分ける',layer_narrow:'間を空ける',net:'部品を与える'
+};
+const actions={same:'同じ位置の手本',single:'単独形が必要',peers:'別の位置が必要',tree:'さらに分解',expand:'近似を使用',inverse:'字名から推定',missing:'展開できず'};
+const groups={all:'全ての評価字',catalog:'照合が可能',standard:'左右・上下',other:'他の構成',triple:'三分割',enclose:'囲み',overlay:'重ね合わせ',atomic:'分解なし',no_approx:'近似を除く',recursive:'二段以上・近似を除く',no_evidence:'同位置だけでは不可・近似を除く',at_least_three:'三段以上',strict:'二分割の基本と共通',former:'部品入力と共通'};
+for(const [k,v] of Object.entries(actions))groups['need_'+k]=v;
+const filters={all:'すべての作例',test:'評価字',gallery:'展示用',lr:'左右',tb:'上下',
+ ...(cast?{original:'両方とも原曲線',retraced:'部品を引き直した字',clear:'詰まりを調整した字'}:
+ {triple:'三分割',enclose:'囲み',overlay:'重ね合わせ',next:'二段以上',help:'近似か字名を使用',...actions}),
+ miss:'別字に照合',hole:'閉じた白が消えた',gap:'構造差を検出',ok:'照合と構造検査を通過'};
+const issues={merged:'合流',split:'分裂',lost:'島の消失',added:'島の増加',lost_counter:'穴の消失',extra_counter:'穴の増加'};
+const primary=cast?'pressure':'backoff';
+let char=params.get('char')||(cast?'緑':'図'),rows=[],active=null,choice=params.get('method')||primary;
+function put(id,key){
+ if(Array.from(el(id).options).some(o=>o.value===key))el(id).value=key;
+}
+function scope(){return D.bank[get('style')]}
+function selectRows(){
+ const text=get('search').trim(),q=get('filter');
+ return scope().rows.filter(row=>{
+   const m=row.methods[primary];
+   if(text&&![row.letter,row.formula,...(row.writers||[]).map(r=>r[0]+r[1])].some(f=>f.includes(text))&&!text.includes(row.letter))return false;
+   if(q==='all'||q===row.part||q===row.first)return true;
+   if(q==='lr'||q==='tb')return row.formula.startsWith(q==='lr'?'⿰':'⿱');
+   if(q==='original'||q==='retraced')return row.writers.some(s=>s[2])===(q==='retraced');
+   if(q==='clear')return row.shift.some(v=>v>0);
+   if(q==='triple')return ['⿲','⿳'].includes(row.operator);
+   if(q==='enclose')return '⿴⿵⿶⿷⿸⿹⿺⿼⿽'.includes(row.operator);
+   if(q==='overlay')return row.operator==='⿻';
+   if(q==='next')return row.depth>1;
+   if(q==='help')return ['expand','inverse'].includes(row.first);
+   if(!m)return false;
+   if(q==='miss')return m.rank>1;
+   if(q==='gap')return m.gap_error;
+   if(q==='hole')return m.lost_counter;
+   if(q==='ok')return m.rank===1&&!m.gap_error;
+   return false;
+ });
+}
+function element(name,cls,value){
+ const x=document.createElement(name);if(cls)x.className=cls;if(value!=null)x.textContent=value;return x;
+}
+function crop(row,i,caption){
+ const f=element('figure'),p=element('div','piece');
+ p.style.backgroundImage='url("'+img64(row.images)+'")';
+ p.style.backgroundSize=(row.total*100)+'% 100%';
+ p.style.backgroundPosition=(100*i/Math.max(1,row.total-1))+'% 0';
+ f.append(p);if(caption)f.append(element('figcaption',null,caption));return f;
+}
+function explainCast(row,key){
+ const root=el('refs');root.className='traces';root.replaceChildren();
+ for(const [c,q,traced,index] of row.writers){
+   const v=element('div','ref'),stack=element('div','bar');
+   stack.append(crop(row,index,'手本'),crop(row,index+1,'位置で分離'));
+   v.append(element('b',null,c+'　'+q),stack,element('small',null,traced?'元の線が分かれず引き直し':'手本から曲線を取り出せた'));
+   root.append(v);
+ }
+ txt('stage','固定と用例で合計'+row.count+'字');
+ txt('evidence','この字に選んだ用例');
+ const without=['legacy','uniform','fused','intact','real','bare'];
+ const m=without.includes(key)?'この表示方式は追加した用例2字を使いません。':
+    key==='light'||key==='open'?'部品を離した量は128画素あたり '+friendly(row.shift[key==='light'?0:1],2)+' です。':'手本の隣は切り出したときの形です。';
+ txt('why',m+'　検索の「別字」や「構造差」は「太さと画間」の結果です。');
+}
+function node(row,plan){
+ const base=element('div','node');
+ if(plan.at!=null)base.append(crop(row,plan.at,''));
+ const right=element('div');
+ right.append(element('b',null,plan.q+(plan.alias?'（'+plan.alias+' の近似）':'')));
+ const list=element('ul');
+ for(const [number,a,b,whole,sub] of plan.cells){
+   const entry=element('li');
+   const title=element('b',null,(plan.short?'例':'第')+number+(plan.short?'':'部')+'　');
+   entry.append(title);
+   let found=false;
+   function item(message){
+     if(found)entry.append(element('br'));found=true;
+     entry.append(message);
+   }
+   for(const ref of [a,b])if(ref){
+     const [sign,slot,key,n,examples]=ref;
+     item((plan.short?'':ref===a?'同じ位置　':'別の位置　')+sign+' の '+slot+' 番目の '+key+'　'+n+'例 ');
+     entry.append(element('span','muted',examples));
+   }
+   if(whole)item('単独　'+whole);
+   if(sub){item('この段で生成');entry.append(node(row,sub))}
+   list.append(entry);
+ }
+ right.append(list);base.append(right);return base;
+}
+function explainTree(row,key){
+ const section=el('refs');section.className='ref';section.replaceChildren();
+ const which=key in row.plans?key:'backoff';
+ const plan=row.plans[which];
+ if(plan)section.append(node(row,plan));
+ txt('stage',actions[row.first]+'　'+(plan?.short?'単独形':row.depth+'段'));
+ txt('evidence','「'+titles[which]+'」の用例');
+ txt('why',(plan?.short?'記号として目的字を渡す比較です。':'下の段の予測を上の段の入力に使います。')+'　検索の「別字」や「構造差」は「必要なら展開」の結果です。');
+}
+
+function formUrl(row,k){
+ const opt={kind:D.kind,text:row.letter,style:get('style')};
+ if(cast){
+    opt.ids=row.formula;
+    opt.engine=k in scope().fonts[row.part]||k==='bare'?k:'pressure';
+ }else opt.engine=k in row.plans?k:'backoff';
+ return 'foundry.html?'+new URLSearchParams(opt);
+}
+function update(row){
+ active=row;char=row.letter;
+ const methods=D.keys.filter(k=>row.methods[k]);
+ const selected=methods.includes(choice)?choice:methods.includes(primary)?primary:'real';
+ const m=row.methods[selected];
+ const other=scope().fonts[row.part][selected];
+ txt('count',String(rows.indexOf(row)+1)+' / '+rows.length);
+ txt('formula',char+'　'+row.formula);
+ txt('cp',(row.part==='test'?'評価':'展示')+'　'+cpText(char.codePointAt(0)));
+ optionList(el('method'),methods.map(k=>[k,titles[k]]));put('method',selected);
+ const on=el('overlay').checked;
+ el('legend').hidden=!on;
+ drawPrint(el('face'),row,selected,'real',on).catch(()=>txt('issue','試し刷りの読み込みに失敗しました。plates フォルダーが必要です。'));
+ const read=m.rank==null?'照合の対象外':(m.rank===1?'照合は一致':'照合は「'+m.top+'」・正解は'+m.rank+'番目');
+ txt('inspector','重なり '+friendly(m.iou)+'　黒みの差 '+friendly(m.area_pp,2)+' pt　区間差 '+friendly(m.cross_error,2)+'　'+read);
+ const problems=Object.entries(issues).filter(([k,v])=>m[k]).map(([k,v])=>v+' '+m[k]);
+ txt('issue',problems.length?problems.join('　'):'');
+ const go=el('make');go.href=formUrl(row,selected);
+ const file=el('font');file.hidden=!other;
+ if(other){file.href=other;file.download=other.split('/').at(-1)}
+ const which=cast?'この書体':'この側の書体';
+ txt('sourceInfo',other?which+'の'+(row.part==='test'?'評価字':'展示字')+'のうち同じ方式で作れた字を収録しています。':'');
+ const alt=el('tiles');alt.replaceChildren(...methods.map(k=>swatch(row,k,titles[k],k==='real'?'比較用':friendly(row.methods[k].iou),()=>setMethod(k),selected===k)));
+ if(cast)explainCast(row,selected);else explainTree(row,selected);
+ if(!rows.length)return;
+ const now=new URL(location.href);now.search=new URLSearchParams({char,style:get('style'),method:selected,filter:get('filter'),...(on?{overlay:'1'}:{})});
+ try{history.replaceState(null,'',now)}catch{}
+ const current=el('strip').querySelector('[aria-pressed="true"]');
+ if(current)current.setAttribute('aria-pressed','false');
+ const tile=el('strip').children[rows.indexOf(row)];
+ if(tile){
+   tile.setAttribute('aria-pressed','true');
+   const y=tile.getBoundingClientRect().top-el('strip').getBoundingClientRect().top;
+   if(y<0||y+tile.offsetHeight>el('strip').clientHeight)el('strip').scrollTop+=y-(el('strip').clientHeight-tile.offsetHeight)/2;
+ }
+ for(const b of $$('#scores tr'))b.classList.toggle('on',b.dataset.method===selected);
+}
+function show(){
+ rows=selectRows();
+ el('work').hidden=!rows.length;el('empty').hidden=!!rows.length;
+ el('prev').disabled=el('next').disabled=rows.length<2;
+ if(!rows.length){
+   el('strip').replaceChildren();txt('count','0');active=null;return;
+ }
+ const row=rows.find(x=>x.letter===char)||rows[0];
+ gallery(el('strip'),rows,primary,row,update);update(row)
+}
+function setMethod(k){choice=k;if(active)update(active)}
+function move(x){if(active)update(rows[(rows.indexOf(active)+rows.length+x)%rows.length])}
+function totals(){
+ const key=get('test'),g=get('group');
+ const grouped=cast&&D.groups[key];
+ const stored=cast?(grouped||D.scores[key]):D.scores[key][g];
+ const s=cast?stored.scores:stored;
+ if(grouped){
+    txt('summary',grouped.n+'件 / '+grouped.denominator+'件　'+
+       (grouped.unit==='family'?grouped.units+'系統に等しい重みを付けて集計。':grouped.units+'字。各字で4書体を平均。'));
+ }else if(cast){
+    txt('summary',stored.n+'字 / '+stored.requested+'字　そのうち部品の引き直しは '+stored.traced+'字。\n手本は1字あたり平均'+friendly(stored.mean_per_letter,1)+'字、最大'+stored.max_per_letter+'字。全体の異なる手本は'+stored.references+'字。');
+ }else{
+    txt('summary','対象は'+D.groups.n[g]+'字。'+(key==='all'?'二書体を平均。':'')+'照合の対象外があるため、照合欄で分母が異なる行は字数を括弧に入れました。');
+ }
+ el('ncol').hidden=cast;
+ const tbody=el('scores');tbody.replaceChildren();
+ for(const k of D.keys){
+   const m=s[k];if(!m||m.n===0)continue;
+   const b=clickLabel(titles[k],()=>setMethod(k));
+   b.title='この方式を上の比較で選ぶ。適用外の字は標準方式を表示します';
+   const rank=m.right==null?'—':percentage(m.right)+(m.labeled!=null&&m.labeled!==m.n?'（'+m.labeled+'）':'');
+   const line=addRow(tbody,[b,friendly(m.iou),friendly(m.area_pp,2),friendly(m.cross_error,2),rank,m.gap_error==null?'—':percentage(m.gap_error),...(cast?[]:[m.n])],get('method')===k);
+   line.dataset.method=k;
+ }
+ el('save').onclick=()=>saveFile(D.kind+'-'+key+(cast?'':'-'+g)+'.json',JSON.stringify({style:key,group:g,summary:stored},null,2));
+}
+
+const title=cast?'二つの用例で補う':'構成をどこまで展開できるか';
+txt('heading',title);document.title=title+'　作字実験室';
+txt('lead',cast?'目的の漢字がどの書体にもないとき、要求ごとに同じ位置の手本を追加して組み立てます。部品を取り出したときの線を、太さと画間を調整した結果と比べてください。':'一段では組めない字を分解します。囲みや三分割を含む字で、どこまで式から作れたか、どこで名前を使ったかを確かめられます。');
+el('peer').href=cast?'tree.html':'cast.html';txt('peer',cast?'構成を展開する':'二つの用例で補う');
+txt('catalog',D.catalog.toLocaleString('ja-JP'));el(D.kind).hidden=false;
+const allStyles=Object.keys(D.bank).map(k=>[k,styles[k]||k]);
+optionList(el('style'),allStyles);
+put('style',cast?'BIZUDMincho-Regular':'mincho');put('style',params.get('style'));
+if(!scope().rows.some(r=>r.letter===char)&&!params.has('style')){
+ const suitable=Object.keys(D.bank).find(k=>D.bank[k].rows.some(r=>r.letter===char));if(suitable)put('style',suitable);
+}
+optionList(el('filter'),Object.entries(filters));put('filter',params.get('filter'));
+if(cast){
+ optionList(el('test'),[...Object.keys(D.groups).map(k=>[k,k==='biz'?'BIZ UD の4書体':'書体系統を等しく集計']),...allStyles]);
+ el('group').hidden=true;
+}else{
+ optionList(el('test'),[['all','二書体の平均'],...allStyles]);
+ optionList(el('group'),Object.keys(D.groups.n).map(k=>[k,groups[k]||k]));
+ put('group',params.get('group'));
+}
+put('test',params.get('test'));
+el('overlay').checked=params.get('overlay')==='1';
+el('overlay').onchange=()=>update(active);el('style').onchange=()=>{show();put('test',get('style'));totals()};
+el('filter').onchange=el('search').oninput=show;
+el('test').onchange=el('group').onchange=totals;
+el('method').onchange=()=>setMethod(get('method'));
+el('prev').onclick=()=>move(-1);el('next').onclick=()=>move(1);
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,select,textarea'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){move(e.key==='ArrowRight'?1:-1);e.preventDefault()}
+});
+show();totals();
+</script></body></html>

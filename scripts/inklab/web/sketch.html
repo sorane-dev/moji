@@ -1,0 +1,300 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一画の幅を直す　作字実験室</title><!--STYLE-->
+<style>
+#desk{grid-template-columns:minmax(250px,1fr) minmax(240px,.91fr) minmax(190px,.7fr);align-items:start}
+#desk>section{height:100%}
+h2{font-size:21px}
+#paper{width:100%;max-width:490px;background:#fff;touch-action:none;cursor:crosshair;margin:0 auto;border:var(--rule)}
+#brush{display:none}
+#preview{width:min(100%,276px);margin:5px auto}
+#editor input[type=range]{width:100%;min-width:60px}
+#editor .axis{display:grid;grid-template-columns:6em auto 3em;align-items:center;margin:11px 0}
+#editor output{text-align:right;font-variant-numeric:tabular-nums}
+#knots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:13px}
+#knots button{padding:4px 0;font-size:13px}
+#strokes{width:100%}
+@media(min-width:1051px){#row{grid-template-columns:repeat(var(--n,7),minmax(0,1fr))}}
+#row{gap:8px}
+#row figcaption{font-size:13px;text-align:center;padding:6px 0 2px}
+#row figure{background:white;border:var(--rule);padding:6px}
+#row canvas{width:100%;margin:auto}
+#notes{overflow-wrap:anywhere}
+#compare,#scores{margin-top:16px}
+#values{font-size:12px;color:var(--sub)}
+#assign{width:5.5em}
+#items{max-height:148px;overflow:auto;padding:5px;display:flex;flex-wrap:wrap;gap:3px}
+#items button{font-family:var(--serif);font-size:17px;padding:3px 8px}
+#sample{max-width:185px}
+#smallfont{display:flex;align-items:center;justify-content:center;gap:10px}
+#status{min-height:1.6em;overflow-wrap:anywhere}
+#home .sub{margin:0}
+#undoarea{display:flex;flex-wrap:wrap;gap:6px}
+#choosefile{width:1px;height:1px;position:absolute;opacity:0}
+#facts{overflow-wrap:anywhere}
+#tracebar{margin:6px 0 0}
+#lookup{width:6em}
+#scores tr.hot{background:var(--mint)}
+@media(max-width:1050px){#desk{grid-template-columns:1fr 1fr}#proof{grid-column:1/-1;display:grid;grid-template-columns:35% auto;gap:18px}#row{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){#desk{grid-template-columns:1fr;gap:8px}#row{grid-template-columns:repeat(3,minmax(0,1fr))}#proof{grid-template-columns:minmax(110px,.7fr) 1fr;gap:8px}#proof button{padding:6px}#knots button{font-size:12px}#preview{max-width:160px}#smallfont{flex-wrap:wrap}#editor .axis{margin:7px 0}#paper{max-width:min(100%,48vh)}#source{max-width:152px}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="pieces.html">部品から起こす</a><a href="outline.html">曲線を動かす</a><a href="studio.html?input=sketch">新しく描く</a></nav></header>
+<main>
+<h1>一画の幅を直す</h1>
+<p>一画につき20点で、筆が通る位置と墨の広がりを学習しました。点をドラッグしたり、縦横の広がりを変えたりできます。朱色が選択点、緑が筆の軌跡です。</p>
+<div class="bar between" id="home">
+<div class="group"><label>筆跡 <select id="source"><option value="kanjivg">KanjiVG</option><option value="tomoe">Tomoe</option><option value="hand">手書き平仮名</option></select></label>
+<label>例 <select id="sample"></select></label><button id="prev">前</button><button id="next">次</button>
+<label>仕上げ <select id="cut"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select></label></div>
+<div class="group"><button id="choose">筆の記録を開く</button><input id="choosefile" type="file" accept=".json,application/json" tabindex="-1"><a class="btn" id="fresh">この筆跡で試す</a></div>
+</div>
+<details><summary>字の一覧</summary><div id="items"></div></details>
+<div class="bar between" id="tracebar"><span id="facts" class="sub"></span><span id="status" role="status"></span></div>
+<div id="desk" class="grid" hidden>
+<section class="panel">
+<canvas id="paper" width="640" height="640" aria-label="選択した画の点をドラッグできます"></canvas><canvas id="brush" width="256" height="256"></canvas>
+<div class="bar between"><label><input type="checkbox" id="only"> 選択した画だけ</label><label><input type="checkbox" id="guides" checked> 補助線</label><label><input type="checkbox" id="mesh"> 方眼</label></div>
+<div class="sub" id="values"></div>
+</section>
+<section class="panel" id="editor"><div class="bar between" style="margin-top:0"><h2>画を選ぶ</h2><strong id="which"></strong></div>
+<select id="strokes" aria-label="画番号"></select>
+<div id="knots"></div><div class="bar between"><label>効かせ方 <select id="group"><option value="2">前後の点にも</option><option value="0">この点のみ</option><option value="20">一画全体</option></select></label><label><input type="checkbox" id="lock">縦横を連動</label></div>
+<label class="axis">横の広がり<input id="xwidth" type="range" min=".2" max="14" step=".05"><output></output></label>
+<label class="axis">縦の広がり<input id="ywidth" type="range" min=".2" max="14" step=".05"><output></output></label>
+<label class="axis">左右の位置<input id="xpos" type="range" min="-8" max="136" step=".25"><output></output></label>
+<label class="axis">上下の位置<input id="ypos" type="range" min="-8" max="136" step=".25"><output></output></label>
+<div class="bar between"><label><input type="checkbox" id="smooth"> 滑らかな積分</label></div>
+<div id="undoarea"><button id="undo">元に戻す</button><button id="redo">やり直す</button><button id="reset">最初の予測</button></div>
+<p class="sub">広がりは濃度分布の標準偏差です。実際の筆圧は記録されていません。滑らかな積分では細線の途切れを防ぐため、広がりに下限を置きます。</p>
+</section>
+<section class="panel" id="proof"><div><h2>試し刷り</h2><canvas id="preview" width="256" height="256"></canvas><div id="smallfont"></div></div>
+<div><p id="quality" class="sub"></p><div class="bar"><button id="saveknots" class="primary">筆の記録を保存</button><button id="image">PNG</button></div>
+<label>割当先 <input id="assign" maxlength="2" placeholder="U+E000"></label>
+<div class="bar"><button id="export">TTF・SVG 一式</button></div>
+<small id="helper">記録を保存すると後で位置と幅を編集できます。試し刷りとフォントの再描画にはわずかな差があります。</small></div></section>
+</div>
+<section id="compare" class="panel"><div class="bar between" style="margin-top:0"><h2>同じ筆跡から生成した原稿</h2><span id="initial" class="sub"></span></div>
+<div class="grid" id="row"></div>
+<p class="sub">数値は右端の比較用字形との墨の重なりです。補正前と位置補正は同じ単純な線幅で描き、以降は補正済みの軌跡に肉付けしました。筆幅からの生成は上で編集できます。ここには編集前の画像を16階調で載せています。</p></section>
+<section class="panel" id="scores"><div class="bar between" style="margin-top:0"><h2>学習から外した字の成績</h2><label>集計 <select id="script"><option value="all">全て</option><option value="kanji">漢字</option><option value="kana">かな</option></select></label></div>
+<p id="population"></p>
+<div class="scroll"><table><thead><tr><th>生成方法</th><th>重なり</th><th>黒みの差</th><th>塊・穴が違う</th><th>小さな塊あり</th><th>画の追跡失敗</th><th>IPAex 照合</th></tr></thead><tbody id="report"></tbody></table></div>
+<details><summary>比較条件・数え方</summary>
+<p>評価には Noto Sans CJK JP・Noto Serif CJK JP の Regular を使用しました。推論時には目標の印字や文字番号を入力しません。かなには濁音・小書きなどと基底形が他の分割に入る場合があります。KanjiVG と Tomoe はこの試作に使った各字の先頭の一例ずつです。手書き平仮名は同じ字の別筆跡を全て含み、書き手で分けていません。</p>
+<p>重なりは128画素の枠で黒の共通部分を和集合で割った値。黒みの差は塗り面積率の絶対差です。黒の塊と白い穴の個数を調べ、8画素以下の小さい黒い塊も数えます。画の追跡失敗は、補正後の線上で同じ連続した黒い塊を約3画素以内に追える点が8割未満だった画の割合です。見本の字体が違った場合も失敗扱いになります。IPAex 照合は別書体の勾配特徴で元の字が一位に来た率です。どちらも人による可読性の判定とは異なります。</p>
+</details>
+</section>
+</main>
+<footer><div id="notes"></div>筆跡は <a href="https://kanjivg.tagaini.net/">KanjiVG</a>、<a href="https://github.com/hiroyuki-komatsu/tomoe_data/">Tomoe</a>、<a href="https://strokelod.watneru.com/export">Handwritten Stroke LOD</a> から再標本化。使用書体は Noto Sans CJK JP、Noto Serif CJK JP。<a href="notices.html">出典と利用条件</a>。作例の変更や割り当ての前に記録を保存してください。</footer>
+<!--LIB--><!--LAW--><script>
+const data=/*DATA*/;
+const titles={raw:'補正前',plan:'位置補正',nib:'字全体の墨',sweep:'筆幅・等間隔',curve:'筆幅・滑らか',hybrid:'筆幅と墨の混合',brush:'確率生成 1',brush2:'確率生成 2',target:'印字見本'};
+const params=new URLSearchParams(location.search),read=s=>$('#'+s).value;
+const say=(t,bad=false)=>{$('#status').textContent=t;$('#status').className=bad?'caution':'sub'};
+let law=null,initial=null,stroke=0,index=8,drag=null,version=0;
+const undo=[],redo=[];
+const current=()=>law.knots[stroke][index];
+const active=()=>data.rows[read('source')][Number(read('sample'))];
+const paper=$('#paper'),ctx=paper.getContext('2d'),brush=$('#brush'),preview=$('#preview');
+const submit=location.protocol==='http:';
+if(!submit){$('#export').hidden=true;$('#helper').textContent='本機の作字台でこの画面を開くと TTF と SVG も保存できます。保存した記録は draft.py sketch --law からも使えます。'}
+const sliders=['xpos','ypos','xwidth','ywidth'];
+let pending=0;
+function selectPoint(){
+ const k=current();
+ $('#which').textContent=(stroke+1)+'画目　点 '+(index+1);
+ $('#strokes').value=stroke;
+ $$('#knots button').forEach((b,i)=>b.ariaPressed=String(index===i));
+ sliders.forEach((name,i)=>{
+   const v=$('#'+name);v.value=k[i];v.nextElementSibling.textContent=k[i].toFixed(2)
+ });
+ $('#values').textContent='座標 ('+k[0].toFixed(2)+', '+k[1].toFixed(2)+')　1辺128単位';
+ $('#smooth').checked=law.smooth;
+ $('#undo').disabled=!undo.length;$('#redo').disabled=!redo.length;
+}
+function paint(){
+ pending=0;if(!law)return;
+ fillLaw(preview,law);
+ if($('#only').checked)fillLaw(brush,law,stroke);
+ ctx.setTransform(5,0,0,5,0,0);ctx.drawImage($('#only').checked?brush:preview,0,0,128,128);
+ for(const tile of $$('#smallfont canvas')){
+   const g=tile.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(preview,0,0,tile.width,tile.height);
+ }
+ const bytes=preview.getContext('2d').getImageData(0,0,256,256).data;
+ let black=0,hit=false;
+ for(let i=0;i<65536;i++){
+   const a=255-bytes[i*4];black+=a;
+   if(a>=128&&(i<256||i>=65280||i%256===0||i%256===255))hit=true;
+ }
+ $('#quality').textContent='墨面積 '+percentage(black/255/65536)+'　'+(hit?'枠に接触':'枠内');
+ $('#quality').classList.toggle('caution',hit);
+ if($('#mesh').checked){
+   ctx.lineWidth=.18;ctx.strokeStyle='#66593266';ctx.beginPath();
+   for(let i=16;i<128;i+=16){ctx.moveTo(0,i);ctx.lineTo(128,i);ctx.moveTo(i,0);ctx.lineTo(i,128)}ctx.stroke()
+ }
+ if(!$('#guides').checked)return;
+ const pts=law.knots[stroke],k=current();
+ ctx.beginPath();for(const q of pts)ctx.lineTo(q[0],q[1]);ctx.strokeStyle='#008575';ctx.lineWidth=.66;ctx.stroke();
+ pts.forEach((p,i)=>{circle(ctx,p[0],p[1],1.2,'#ffffff');circle(ctx,p[0],p[1],.88,i===0?'#cf6900':'#007d71')});
+ ctx.beginPath();ctx.ellipse(k[0],k[1],k[2],k[3],0,0,Math.PI*2);ctx.strokeStyle='#dc4c2d';ctx.lineWidth=.59;ctx.stroke();
+ circle(ctx,k[0],k[1],1.84,'#fff');circle(ctx,k[0],k[1],1.38,'#c33622');
+}
+function update(){
+ selectPoint();if(!pending)pending=requestAnimationFrame(paint);
+}
+function snapshot(){
+ undo.push(structuredClone(law));if(undo.length>80)undo.shift();redo.length=0;
+}
+function move(from,to){
+ if(!from.length)return;
+ to.push(law);law=from.pop();update();
+}
+$('#undo').onclick=()=>move(undo,redo);$('#redo').onclick=()=>move(redo,undo);
+$('#reset').onclick=()=>{snapshot();law=structuredClone(initial);update()};
+$('#smooth').onchange=()=>{snapshot();law.smooth=$('#smooth').checked;update()};
+$('#only').onchange=$('#mesh').onchange=$('#guides').onchange=update;
+$('#strokes').onchange=()=>{stroke=Number(read('strokes'));update()};
+for(let i=0;i<20;i++){
+ const b=document.createElement('button');b.textContent=i+1;b.ariaLabel='点 '+(i+1);b.onclick=()=>{index=i;update()};$('#knots').append(b)
+}
+for(const n of [16,32,48]){
+ const c=document.createElement('canvas');c.width=c.height=n;$('#smallfont').append(c)
+}
+let backup=null;
+sliders.forEach((s,i)=>{
+ const b=$('#'+s);
+ b.oninput=()=>{
+   if(!backup){snapshot();backup=structuredClone(law.knots[stroke])}
+   const dx=Number(b.value)-backup[index][i],w=i>=2;
+   const delta=w&&$('#lock').checked?[dx,dx]:i%2?[0,dx]:[dx,0];
+   const row=law.knots[stroke]=structuredClone(backup);
+   interpolateKnot(row,index,Number(read('group')),delta,w);
+   update();
+ };
+ b.onchange=b.onblur=()=>{backup=null};
+});
+function at(ev){
+ const r=paper.getBoundingClientRect();return [(ev.clientX-r.left)*128/r.width,(ev.clientY-r.top)*128/r.height]
+}
+paper.onpointerdown=e=>{
+ if(!law||drag)return;
+ const [x,y]=at(e);let best=10;
+ law.knots.forEach((row,i)=>{
+   if($('#only').checked&&stroke!==i)return;
+   row.forEach((q,j)=>{
+    const d=Math.hypot(q[0]-x,q[1]-y)+(i===stroke?0:1);
+    if(d<best){best=d;stroke=i;index=j}
+   });
+ });
+ if(best===10)return;
+ drag={x,y,row:structuredClone(law.knots[stroke]),moved:false,id:e.pointerId};
+ paper.setPointerCapture(e.pointerId);$('#guides').checked=true;update();
+};
+paper.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const [x,y]=at(e);
+ if(!drag.moved){snapshot();drag.moved=true}
+ const row=law.knots[stroke]=structuredClone(drag.row);
+ interpolateKnot(row,index,Number(read('group')),[x-drag.x,y-drag.y]);update();
+};
+paper.onpointerup=paper.onpointercancel=paper.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+function install(obj,assignment=''){
+ initial=checkedLaw(obj);
+ law=structuredClone(initial);stroke=0;index=8;
+ undo.length=redo.length=0;drag=null;backup=null;
+ $('#assign').value=assignment;
+ $('#notes').textContent=law.notice;
+ $('#desk').hidden=false;
+ optionList($('#strokes'),law.knots.map((p,i)=>[i,(i+1)+' 画目　全 '+law.knots.length+' 画']));
+ update();
+}
+function imported(o,letter){
+ ++version;install(o,letter);
+ $('#compare').hidden=true;$('#facts').textContent='読み込んだ筆　'+law.knots.length+'画';
+ $('#fresh').hidden=true;say('読み込みました。見本を変える前に記録を保存してください。');
+}
+$('#choose').onclick=()=>$('#choosefile').click();
+$('#choosefile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+   if(file.size>1500000)throw new Error('記録が大きすぎます');
+   imported(JSON.parse(await file.text()),'');
+ }catch(e){say(e.message,true)}finally{$('#choosefile').value=''}
+};
+$('#saveknots').onclick=()=>saveFile('InkLab-law.json',JSON.stringify(law,null,2));
+$('#image').onclick=()=>{paint();preview.toBlob(blob=>saveFile('InkLab-pen.png',blob,'image/png'))};
+$('#export').onclick=async()=>{
+ $('#export').disabled=true;say('輪郭を整えています');
+ try{
+    const r=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'law',law,text:read('assign')})});
+    const out=await r.json();if(!r.ok)throw new Error(out.error);
+    saveFile('InkLab-pen.zip',Uint8Array.from(atob(out.zip),c=>c.charCodeAt(0)),'application/zip');
+    say('フォント・統合輪郭・画別の輪郭と編集記録を保存しました。');
+ }catch(e){say(e.message,true)}finally{$('#export').disabled=false}
+};
+function summary(){
+ const src=read('source'),kind=read('cut');
+ const stats=data.metrics[src][kind],body=$('#report');
+ $('#script').options[1].disabled=!stats.curve.kanji;
+ if(!stats.curve[read('script')])$('#script').value='all';
+ const group=read('script');
+ body.replaceChildren();
+ for(const k of data.methods){
+   const s=stats[k][group];if(!s)continue;
+   const tr=document.createElement('tr');tr.classList.toggle('hot',k==='curve');
+   for(const item of [titles[k],s.iou.toFixed(3),s.area_pp.toFixed(2)+' pt',...[s.combined,s.tiny,s.untraced,s.retrieve].map(q=>percentage(q))]){
+     const td=document.createElement('td');td.textContent=item;tr.append(td)
+   }
+   body.append(tr)
+ }
+ $('#population').textContent=$('#source').selectedOptions[0].textContent+'　'+$('#cut').selectedOptions[0].textContent+'　'+stats.curve[group].n+' 例。表には一覧に載っていない字も含みます。';
+}
+async function load(){
+ const token=++version;
+ const src=read('source'),kind=read('cut'),entry=active();
+ const [knots,image]=await Promise.all([unpackData(entry.law),imageOf(img64(entry[kind].ink))]);
+ if(token!==version)return;
+
+ install({schema:'inklab-pen-1',source:src,weight:0,smooth:true,knots:knots[Number(kind==='mincho')]},entry.c);
+ $('#compare').hidden=false;
+ $('#fresh').hidden=src==='hand';
+ $('#fresh').href='studio.html?input=sketch&engine=curve&source='+src+'&char='+encodeURIComponent(entry.c);
+ $('#facts').textContent=(src==='hand'?'記録番号 '+entry.id+'　':'')+(entry.group==='show'?'作例用':'評価用')+'　'+law.knots.length+'画';
+ $('#initial').textContent=entry.c+'　'+$('#cut').selectedOptions[0].textContent;
+ say('');
+ $('#row').style.setProperty('--n',data.methods.length);
+ $('#row').replaceChildren(...data.methods.map((k,i)=>{
+   const f=document.createElement('figure'),v=document.createElement('canvas'),cap=document.createElement('figcaption');
+   v.width=v.height=128;v.getContext('2d').drawImage(image,i*128,0,128,128,0,0,128,128);
+   const val=entry[kind].scores[k];cap.textContent=titles[k]+'　'+val[0].toFixed(2);
+   f.append(v,cap);return f;
+ }));
+ $$('#items button').forEach((b,i)=>b.ariaPressed=String(Number(read('sample'))===i));
+ summary();
+}
+function list(goal){
+ const rows=data.rows[read('source')];
+ optionList($('#sample'),rows.map((r,i)=>[i,r.c+(read('source')==='hand'?'　#'+r.id:'')]));
+ $('#sample').selectedIndex=Math.max(0,rows.findIndex(r=>r.c===goal));
+ $('#items').replaceChildren(...rows.map((r,i)=>{
+   const b=document.createElement('button');b.textContent=r.c;b.title=r.c+' #'+r.id;
+   b.onclick=()=>{$('#sample').selectedIndex=i;load()};return b;
+ }));
+ load();
+}
+$('#prev').onclick=()=>{const el=$('#sample');el.selectedIndex=(el.selectedIndex+el.length-1)%el.length;load()};
+$('#next').onclick=()=>{const el=$('#sample');el.selectedIndex=(el.selectedIndex+1)%el.length;load()};
+$('#source').onchange=()=>list($('#assign').value);
+$('#cut').onchange=$('#sample').onchange=load;
+$('#script').onchange=summary;
+if(Object.hasOwn(data.rows,params.get('source')))$('#source').value=params.get('source');
+list(params.get('char')||'永');
+if(params.has('edit')&&window.opener&&submit){
+ window.addEventListener('message',e=>{
+   if(e.origin===location.origin&&e.source===window.opener&&e.data?.law){
+    try{imported(e.data.law,e.data.text||'');summary()}catch(err){say(err.message,true)}
+   }
+ });
+ window.opener.postMessage('inklab-receive',location.origin);
+}
+</script></body></html>

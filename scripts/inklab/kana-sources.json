@@ -1,0 +1,38 @@
+{
+ "delagothicone": {
+  "OFL.txt": "c0014792d4f4abc0508c295b277f2b17ae44465c8dc88d12af9cea48279b5fda",
+  "DelaGothicOne-Regular.ttf": "4ff87a0965f1b0505e5a2c58424bc6ad3cff27e56a82f21c2fc9d6b0e3857ee2"
+ },
+ "dotgothic16": {
+  "OFL.txt": "b6630c61ea078cacd7fabe37d14ffe557a0b45b06683374a9aa9e24262993e33",
+  "DotGothic16-Regular.ttf": "3ad9af88726d42b40f7f365f0dcac785af73cf20ea6f1d5b44e57cc21150b8f1"
+ },
+ "mochiypopone": {
+  "OFL.txt": "76be26178f13ef82866cf6a5c54272191bb583c203ad7035021c7681c9043558",
+  "MochiyPopOne-Regular.ttf": "9e009430e1316c271a5f34759c6b65fc343c4e806f193042528887e7235a92c6"
+ },
+ "pottaone": {
+  "OFL.txt": "fe55933bcfad354914050fe0e7c879bd666a623f1e363a651198ac40c271cd26",
+  "PottaOne-Regular.ttf": "bde843868b56e429e1c863da2efa76df533162b226d990efcb96d533b0ca2a93"
+ },
+ "rampartone": {
+  "OFL.txt": "1286896706738557c1fb98f0f66006d4ca675e475d681ca85976fd0da9daa353",
+  "RampartOne-Regular.ttf": "a4c60ee835175fa147eb483fac0dd8ff9007c37884ef77af86b0a868fa554d49"
+ },
+ "reggaeone": {
+  "OFL.txt": "2756c3dcd85ad997b742330f91332fb478afad302708d4149f7bcd4600543ce2",
+  "ReggaeOne-Regular.ttf": "aebe62598732d76036f30ec11bb0ec5f68938e373a06d1b4ceb6b9cf1abf3db2"
+ },
+ "rocknrollone": {
+  "OFL.txt": "b2f42a005a6a48ead81e369021e300184f0cbecb48aee6f831e46c7897f6055b",
+  "RocknRollOne-Regular.ttf": "dc0f5ff975851827f63f2c6bfed128ffbca14b6399a10fb5e1711215c0108526"
+ },
+ "stick": {
+  "OFL.txt": "35187dd015d0c0006d57f99815fb3f81304c4445f04c3fa35bc533a7a4b00676",
+  "Stick-Regular.ttf": "0e582d72b5125c7847d1c46b658333194f7a3f70bfa210d2f8cae1a596a17857"
+ },
+ "trainone": {
+  "OFL.txt": "709f9689eabbab61e913ddc288187e7e3d09550339f7df894a909548f90af814",
+  "TrainOne-Regular.ttf": "07d67ad14231a4a41f0ee501b14bd6f9c7a9beada5ee6af2924114863a034623"
+ }
+}

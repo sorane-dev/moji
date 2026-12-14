@@ -1,0 +1,172 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二字の間をつくる　作字実験室</title><!--STYLE-->
+<style>
+#ink{display:grid;grid-template-columns:repeat(var(--cols,6),minmax(0,1fr));gap:10px}
+#ink figure{text-align:center;background:white;border:var(--rule);padding:9px 3px}
+#ink figure img,#ink figure canvas{margin:0 auto;width:min(100%,150px)}
+#ink figcaption{display:grid;gap:3px;justify-items:center;font-size:13px}
+#ink b{font-weight:600;font-size:14px}
+#ink .result{font-size:13px;letter-spacing:.05em;font-family:var(--serif)}
+#glass{width:min(100%,670px);border:var(--rule)}
+#menu input{width:7.8em}
+#menu select{max-width:100%}
+#finds{display:flex;flex-wrap:wrap;gap:4px;max-height:180px;overflow:auto;padding:4px}
+#finds button{font:17px/1.5 var(--serif);padding:3px 10px}
+#metric{margin-top:18px}
+#metric tr.active{background:var(--mint)}
+#spot{font:600 25px/1.3 var(--serif);letter-spacing:.08em}
+#source{overflow-wrap:anywhere}
+#scope{background:white}
+#reading{grid-template-columns:1.1fr 1fr;align-items:center}
+#tabs{gap:5px}
+@media(max-width:940px){#ink{grid-template-columns:repeat(4,minmax(0,1fr))}#reading{grid-template-columns:auto}}
+@media(max-width:570px){#ink{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#ink b,#ink figcaption,#ink .result{font-size:12px}#tabs button{font-size:12px;padding:6px}#menu select{max-width:165px}#menu input{width:6em}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="archive.html">一字の揺れ</a><a href="few.html">少数の手本</a><a href="sorts.html">古活字と字母</a><a href="studio.html?input=archive">字をつくる</a></nav></header>
+<main>
+<h1>二字の間をつくる</h1>
+<p>縦に並んだ二字を、どこまで続けて書けるか。ここでは書籍も上下の文字の組も、二字の学習用から外しました。左端の実例は照合用です。生成には渡していません。</p>
+<div class="bar between" id="menu"><div class="group">
+<input id="query" aria-label="翻刻字から探す" placeholder="一字から検索">
+<select id="filter" aria-label="事例の絞り込み"><option value="all">全ての組</option><option value="good">両字を認識し墨も通る</option><option value="miss">読み違いを含む</option><option value="reverse">接続の指定が逆に出た</option><option value="sensitive">閾値で判定が変わる</option></select>
+<button id="clear">解除</button><small id="base"></small></div><div class="group"><span class="kicker" id="total"></span><button id="back">前</button><button id="next">次</button><button id="shuffle">無作為に一組</button></div></div>
+<details><summary>文字の一覧から選ぶ</summary><div id="finds"></div></details>
+<section id="card">
+<div class="bar between"><div class="group"><span id="spot"></span><a id="again">作字台へ</a></div><div id="tabs" class="group">
+<button data-tab="main">方法を比べる</button><button data-tab="control">接続指定を変える</button><button data-tab="simple">翻刻だけで作る</button></div></div>
+<div id="ink"></div>
+<div class="bar between">
+<label><input id="band" type="checkbox" checked> 境目を測る帯を表示</label>
+<label>判定条件 <select id="test"><option>25行・墨128以上</option><option>17行・墨128以上</option><option>25行・墨96以上</option><option>25行・墨160以上</option></select></label></div>
+<div class="grid panel" id="reading">
+<div><h2 id="name"></h2><p id="explain"></p><small id="source"></small></div>
+<div><canvas id="glass"></canvas><small>全幅64画素の墨を拡大。交差した連結成分を朱で示します。</small></div>
+</div>
+</section>
+<section class="panel" id="metric">
+<div class="bar between"><h2>二字の読みと、境目の墨</h2><select id="split" aria-label="評価対象"><option value="test-novel">学習にない組</option></select></div>
+<p id="text" class="sub"></p>
+<div class="scroll"><table><thead><tr><th>方法</th><th>両字を認識</th><th>両字が5位内</th><th>帯を横断</th><th>墨面積</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p id="effect"></p>
+<details><summary>どこまで分かるか</summary>
+<p>上下64画素ずつを別の認識器で412種類から読みます。一字ずつ正方形に入れる方法に有利な測り方です。墨の交差は、上下の端まで同じ黒い塊が縦横斜めのいずれかでつながった場合です。印刷の汚れ、隣接する画、切り出しのずれでも生じます。筆を離さず書いたという意味にはなりません。</p>
+<p>表示は組ごとに抽出順の最初の一例。判定した8ビットの原稿を収録しています。表は全ての標本を数えます。実例の調子や手本と同じ形になることを目標にしていません。</p></details>
+</section></main>
+<footer>加工した実例と生成候補を並べています。『日本古典籍くずし字データセット』（国文研ほか所蔵／CODH加工）<a href="https://doi.org/10.20676/00000340">出典</a>。切り出し・濃度変換・生成を実施。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。<a href="notices.html">利用条件</a></footer>
+<!--LIB--><script>
+const data=/*DATA*/;
+const names={real:'史料の実例',apart:'別々に生成',joint:'一括生成',separate:'字形群から別々に',natural:'字形群から一括',projected:'字形群に寄せる',consensus:'境目に二字モデル',open:'離す指定',closed:'続ける指定',signal_off:'信号のみ 離す',signal_on:'信号のみ 続ける'};
+const layouts={main:['real','separate','joint','natural','projected','consensus'],control:['real','open','closed','signal_off','signal_on'],simple:['real','apart','joint','separate','projected']};
+const expl={main:'字形群は他の用例を16画素角に縮めてまとめたものです。上の字と下の字で別々に選び、一枚の画像を生成します。',control:'「離す」「続ける」は字形群の選択と接続信号を変えます。右二列は選んだ字形群も乱数も固定して、信号だけを変えました。',simple:'別々の生成では各字の周りに余白ができます。一括生成では上下の境目も含む縦長のノイズから、二字を一度に書き出します。'};
+let tab='main',pos=0,rows=data.rows,mode=data.window?'consensus':'projected',ticket=0;
+let focus=mode;
+$('#base').textContent='絞り込み対象　'+names[mode]+'（逆転のみ接続指定二例を比較）';
+const condition=()=>$('#test').selectedIndex;
+function matches(row){
+ const v=row.detail[mode];
+ switch($('#filter').value){
+   case 'good':return v[0]&&v[1]&&v[condition()+2];
+   case 'miss':return !v[0]||!v[1];
+   case 'reverse':return row.detail.open[2]&&!row.detail.closed[2];
+   case 'sensitive':return v.slice(2).some(k=>k!==v[2]);
+   default:return true;
+ }
+}
+function refresh(){
+ const old=rows[pos],q=$('#query').value.trim();
+ rows=data.rows.filter(r=>r.text.includes(q)&&matches(r));pos=Math.max(0,rows.indexOf(old));
+ $('#finds').replaceChildren(...rows.map((r,i)=>{
+   const b=document.createElement('button');b.textContent=r.text;b.onclick=()=>{pos=i;show()};return b;
+ }));
+ show()
+}
+function metrics(){
+ const s=$('#split').value,q=data.summary[s],body=$('#metrics');
+ $('#text').textContent=q.book_count+'冊・'+q.label_pairs+'種類・'+q.n.toLocaleString()+'例を評価。'+(s==='test'?'ここに表示した見本は未見の組です。':'上の絞り込みは表に影響しません。');
+ body.replaceChildren();
+ for(const k of data.fields){
+   const r=q[k];if(!r)continue;
+   const cross=condition()===0?r.bridge:r.sensitivity[condition()-1];
+   const line=document.createElement('tr');line.classList.toggle('active',layouts[tab].includes(k));
+   for(const x of [names[k],percentage(r.both),percentage(r.both5),percentage(cross),percentage(r.ink)]){
+     const el=document.createElement('td');el.textContent=x;line.append(el);
+   }
+   body.append(line);
+ }
+ const a=q.combined_control.delta,b=q.fixed_hints.delta;
+ $('#effect').textContent='組を等しく数えると、接続指定による交差率の変化は、字形群と信号を一緒に変えた場合が '+percentage(a.per_pair).slice(0,-1)+' ポイント、信号だけが '+percentage(b.per_pair).slice(0,-1)+' ポイント。どちらも25行・墨128以上での値です。';
+}
+async function show(){
+ const n=++ticket;
+ metrics();
+ const count=rows.length;
+ $('#total').textContent=count?(pos+1)+' / '+count:'該当なし';$('#card').hidden=!count;
+ for(const key of ['#next','#back','#shuffle'])$(key).disabled=!count;
+ if(!count)return;
+ $$('#finds button').forEach((b,i)=>b.ariaPressed=String(i===pos));
+ $$('#tabs button').forEach(b=>b.ariaPressed=String(b.dataset.tab===tab));
+ const row=rows[pos],list=layouts[tab].filter(k=>data.fields.includes(k));
+ $('#ink').style.setProperty('--cols',list.length);
+ $('#spot').textContent=row.text;
+ $('#again').href='studio.html?input=archive&char='+encodeURIComponent(row.text)+'&seed='+row.seed+'&mode='+(data.window?'consensus':'auto');
+ const image=await imageOf(img64(row.ink));if(n!==ticket)return;
+ $('#explain').textContent=expl[tab]+(tab==='main'&&data.window?' 「境目に二字モデル」では墨を少しずつ生成するたびに、字の中央は一字モデル、帯では二字モデルの予測に重みを置きます。':'')+' 見本を選ぶと帯を拡大できます。';
+ const src=row.origin;
+ $('#source').textContent=src.book+'　'+src.page+'　注釈 '+(src.n+1)+'・'+(src.m+1)+'　実例の推定境界 '+src.seam+' 行目　乱数 '+row.seed;
+ if(location.protocol==='http:'){
+   const a=document.createElement('a');a.href='page?name='+encodeURIComponent(src.page)+'&index='+src.n+'&index='+src.m;a.target='_blank';a.textContent='　元の頁を見る';$('#source').append(a);
+ }
+ const margin=condition()===1?8:12;
+ $('#ink').replaceChildren(...list.map(k=>{
+   const fig=document.createElement('figure'),cap=document.createElement('figcaption'),canvas=document.createElement('canvas');
+   const title=document.createElement('b'),r=document.createElement('span'),e=document.createElement('span'),values=row.detail[k];
+   title.textContent=names[k];r.className='result';
+   r.textContent=Array.from(row.text,(c,i)=>c+(values[i]?'○':'×')).join(' ');r.classList.toggle('caution',!values[0]||!values[1]);
+   e.textContent=values[condition()+2]?'墨が通る':'交差なし';
+   if(values[condition()+2])e.className='caution';
+   canvas.width=192;canvas.height=384;
+   const g=canvas.getContext('2d');g.scale(3,3);g.drawImage(image,64*data.fields.indexOf(k),0,64,128,0,0,64,128);
+   if($('#band').checked){
+     g.strokeStyle='#006c62';g.lineWidth=.48;g.setLineDash([2,1]);g.strokeRect(0,64-margin,64,2*margin+1);
+   }
+   cap.append(title,r,e);fig.append(canvas,cap);fig.dataset.mode=k;
+   fig.tabIndex=0;fig.role='button';fig.style.cursor='pointer';fig.onclick=()=>inspect(k);
+   fig.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();fig.click()}};
+   return fig;
+ }));
+ function inspect(k){
+   focus=k;$('#name').textContent=names[k]+' の境目';
+   $$('#ink figure').forEach(f=>{f.style.borderColor=f.dataset.mode===k?'var(--teal)':''});
+   const c=$('#glass'),w=64,h=margin*2+1;
+   c.width=w*8;c.height=h*8;const g=c.getContext('2d');
+   g.imageSmoothingEnabled=false;g.drawImage(image,64*data.fields.indexOf(k),64-margin,w,h,0,0,c.width,c.height);
+   const raw=g.getImageData(0,0,c.width,c.height).data,seen=new Set();
+   for(let i=0;i<w*h;i++){
+     if(seen.has(i))continue;
+     const stack=[i],ink=[];
+     while(stack.length){
+       const p=stack.pop(),x=p%w,y=Math.floor(p/w);
+       if(seen.has(p))continue;seen.add(p);
+       if(255-raw[4*(y*8*c.width+x*8)]<[128,128,96,160][condition()])continue;
+       ink.push(p);
+       for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(x+a>=0&&x+a<w&&y+b>=0&&y+b<h)stack.push(p+a+b*w);
+     }
+     if(ink.some(t=>t<w)&&ink.some(t=>t>=w*(h-1))){
+       g.fillStyle='#ad452d';for(const p of ink)g.fillRect(8*(p%w),8*Math.floor(p/w),8,8)
+     }
+   }
+ }
+ inspect(list.includes(focus)?focus:list.at(-1));
+}
+$$('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;show()});
+$('#query').oninput=$('#filter').onchange=$('#test').onchange=refresh;
+$('#band').onchange=show;
+$('#split').onchange=metrics;
+$('#clear').onclick=()=>{$('#query').value='';$('#filter').value='all';refresh()};
+$('#next').onclick=()=>{pos=(pos+1)%rows.length;show()};
+$('#back').onclick=()=>{pos=(pos+rows.length-1)%rows.length;show()};
+$('#shuffle').onclick=()=>{pos=Math.floor(Math.random()*rows.length);show()};
+if(data.summary.test)$('#split').append(new Option('既知の組・別の本','test'));
+const marker=new URLSearchParams(location.search).get('char')||'松の';
+pos=Math.max(0,rows.findIndex(r=>r.text===marker));refresh();
+</script></body></html>

@@ -1,0 +1,141 @@
+<!doctype html><html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小さく刷ったときの線　作字実験室</title>
+<!--STYLE--><style>
+#desk{grid-template-columns:minmax(260px,1fr) minmax(420px,1.25fr);align-items:start}
+#desk .bar label{flex-wrap:wrap}
+#typeset{background:#f2f1eb;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:15px 10px;align-items:start}
+#typeset figure{text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+#typeset img{image-rendering:pixelated;image-rendering:crisp-edges}
+#typeset .group{justify-content:center;align-items:start;min-height:106px}
+.live{display:inline-block;background:white;writing-mode:vertical-rl;line-height:1;font-family:LotOpt;letter-spacing:0;white-space:pre}
+#zoom{background:white}
+#pick{max-width:210px}
+#menu{margin-top:25px}
+#query{width:8em}
+#ink{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:start}
+#ink figure{display:grid;justify-items:center;gap:8px}
+#ink canvas{width:min(100%,146px)}
+#ink figcaption{font-size:14px;text-align:center}
+#ink b{display:block}
+#example{font:600 22px/1.5 var(--serif);letter-spacing:.06em}
+#table tr.on{background:var(--mint)}
+@media(max-width:880px){#desk{grid-template-columns:auto}}
+@media(max-width:630px){#ink{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#ink figcaption{font-size:12px}#typeset{gap:5px;padding:8px 5px}#typeset .group{min-height:0}#typeset img{max-width:60px}#menu select{max-width:172px}#query{width:7em}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="sorts.html">古活字と字母</a><a href="recurring.html">同じ語の刷り</a><a href="studio.html?input=sorts">自分で作る</a></nav></header>
+<main><h1>小さく刷ったときの線</h1>
+<p>繊細な線が消えかけるとき、どこに墨を足すか。生成した古活字の太さと隣の画までの白を測り、小さいサイズのための輪郭を追加しました。</p>
+<div class="grid panel" id="desk">
+<section>
+<span class="kicker">OPTICAL SIZE　／　可変フォント</span>
+<h2>同じ大きさで、設計を替える</h2>
+<div class="bar"><label>生成した字 <select id="pick"></select></label>
+<label>組む大きさ <select id="size"><option value="24">24px</option><option value="16">16px</option><option value="64">64px</option></select></label></div>
+<p>左は48ポイント用の輪郭。右はブラウザーで光学サイズ軸を変更できます。各組で隣に置いた画像は、実験で出力した FreeType の見本です。</p>
+<div class="bar"><label>右側のブラウザー表示　opsz <input id="point" type="range" min="12" max="48" step="1" value="18"><output id="num"></output></label><button id="reset">見本と揃える</button></div>
+<p class="sub">下段は FreeType の見本を拡大しています。ブラウザーによっては「人の」のように書記体系をまたぐ合字が働きません。光学サイズの単位は pt。ここでは 96 dpi 相当に換算しました。</p>
+<div class="group"><button id="download" class="primary">可変 TTF を保存</button><a href="sorts.html">無補正の TTF へ</a></div>
+</section>
+<section id="typeset"></section></div>
+<h2 id="menu">試験に使った合字</h2>
+<div class="bar between"><div class="group">
+<input type="search" id="query" placeholder="翻字・字母" aria-label="翻字または字母">
+<select id="filter" aria-label="判定で絞る"><option value="all">全て</option><option value="gain">補って接続が戻る</option><option value="loss">補っても接続が消える</option><option value="extra">余分に接続する</option><option value="miss">補正で字母判定が変わる</option></select>
+<button id="clear">全件</button></div>
+<div class="group"><span id="count"></span><button id="prev">前</button><button id="next">次</button><button id="random">無作為に一例</button></div></div>
+<section id="case"><div class="bar between"><span id="example"></span>
+<div class="group"><button data-size="24">24px</button><button data-size="16">16px</button><label><input type="checkbox" id="bands"> 濃度128で二値化</label><a id="redo">作字台へ</a></div></div>
+<div class="grid" id="ink"></div>
+<p id="note" class="sub"></p></section>
+<h2 style="margin-top:18px">線と読みの両方を調べる</h2><p id="intro"></p>
+<div class="scroll"><table><thead><tr><th>一辺と補正</th><th>元の接続を保持</th><th>余分な接続</th><th>墨の面積率</th><th>字母列の一致</th><th>縮小対応の認識器</th></tr></thead><tbody id="table"></tbody></table></div>
+<p class="sub">大きい見本で接続していた箇所のうち、小さい見本でも接続した割合を全境界で計算。それ以外の列は翻字ごとの等重みです。余分な接続は、各例の全境界に対して新たに接続した箇所の割合です。人の読みやすさや、資料に対する復元精度を測った値ではありません。</p>
+<p>立ち上がりの急な細線や払いの先は、画素の境目に乗るだけで薄くなります。曲線の内側に向かって黒の厚みを、外側に向かって白の広さを測りました。白がすでに細いところや、急に方向の変わるところの補正は抑えます。一様補正は同程度の墨を輪郭全体に配る比較条件です。配分補正は、細い箇所に足した墨を太い箇所から一部戻します。</p>
+</main>
+<footer>表示は全て学習モデルによる生成とその補正です。学習用の旧版は『そあん（soan）データセット』（カラーヌワット・タリン／CODH作成）。『徒然草』国立国会図書館蔵。<a href="https://codh.rois.ac.jp/soan/dataset/">出典</a>　<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>　<a href="notices.html">各資料の表示</a></footer>
+<!--LIB--><script>
+const {items,demo,stats,small,fields}=/*DATA*/;
+const font=new FontFace('LotOpt','url(data:font/ttf;base64,'+demo.font+') format("truetype")');
+document.fonts.add(font);
+optionList($('#pick'),demo.rows.map((r,i)=>[i,r.word+' ／ '+r.parent]));
+const size=()=>Number($('#size').value);
+function display(){
+  const r=demo.rows[Number($('#pick').value)],px=size();
+  $('#typeset').replaceChildren();
+  for(let j=0;j<2;j++){
+    const axis=j?Number($('#point').value):48,actual=j ? .75*px : 48;
+    const fig=document.createElement('figure'),sample=document.createElement('span'),im=new Image(),large=new Image(),cap=document.createElement('b'),stage=document.createElement('div'),caption=document.createElement('small');
+    cap.textContent=j?'細い箇所を補う':'無補正';
+    sample.textContent=r.word;sample.className='live';sample.style.fontSize=px+'px';sample.style.fontVariationSettings='"opsz" '+axis;sample.style.fontOpticalSizing='none';
+    sample.style.fontFeatureSettings='"dlig" 1'+(r.set?', "'+r.set+'" 1':'');
+    stage.className='group';im.src=large.src=img64(r.img[px][j]);im.alt='実際に刷った見本';large.alt='実際に刷った見本の拡大';large.style.width='min(100%,136px)';large.style.maxWidth='100%';
+    stage.append(sample,im);caption.textContent='見本　'+actual+' pt';fig.append(cap,stage,caption,large);$('#typeset').append(fig);
+  }
+  $('#num').textContent=$('#point').value+' pt';
+}
+$('#point').oninput=$('#pick').onchange=display;
+$('#reset').onclick=()=>{$('#point').value=size()*.75;display()};
+font.load().then(display);
+$('#download').onclick=()=>saveFile('InkLabSortsOptical.ttf',Uint8Array.from(atob(demo.font),c=>c.charCodeAt(0)),'font/ttf');
+const modes=['base','uniform','fine','balanced'];
+const captions=['元の64px','無補正','一様補正','細部の補正','配分補正'];
+let px=24,filtered=[],pos=0,ticket=0;
+const channel=s=>px+'_0_'+s;
+function filter(){
+ const q=$('#query').value;
+ filtered=items.filter(p=>{
+   if(!p.word.includes(q)&&!p.parent.includes(q))return false;
+   const a=p.data.large,b=p.data[channel('base')],c=p.data[channel('fine')];
+   return ({all:true,gain:b.q<a.q&&c.q===a.q,loss:c.q<a.q,extra:c.q>a.q,miss:b.read!==c.read})[$('#filter').value];
+ });
+ pos=0;show();
+}
+function change(value){
+  $('#size').value=value;$('#reset').click();if(value!==64){px=value;filter()}
+}
+for(const b of $$('[data-size]'))b.onclick=()=>change(Number(b.dataset.size));
+$('#size').onchange=()=>change(size());
+function rows(){
+  $('#table').replaceChildren();
+  for(const r of [24,16]){
+    for(let i=0;i<modes.length;i++){
+      const k=r+'_0_'+modes[i],v=stats[k],row=$('#table').insertRow();
+      const cells=[r+'px　'+captions[i+1],percentage(v.recall),percentage(v.added.mean),percentage(v.black.mean,2),percentage(v.full.mean),small?percentage(small.full[k].mean):'計測中'];
+      for(const s of cells)row.insertCell().textContent=s;
+      row.classList.toggle('on',px===r&&modes[i]==='fine');
+    }
+  }
+}
+async function show(){
+ const id=++ticket,p=filtered[pos];
+ rows();
+ $$('[data-size]').forEach(b=>b.ariaPressed=String(Number(b.dataset.size)===px));
+ $('#case').hidden=!p;$('#count').textContent=p?(pos+1)+' / '+filtered.length:'該当なし';
+ for(const s of ['prev','next','random'])$('#'+s).disabled=!p;
+ if(!p)return;
+ $('#example').textContent=p.word+' ／ '+p.parent+'　'+p.body+'字分';
+ $('#redo').href='studio.html?input=sorts&char='+encodeURIComponent(p.word)+'&jibo='+encodeURIComponent(p.parent)+'&body='+p.body+'&seed='+p.seed;
+ const image=await imageOf(img64(p.ink));if(id!==ticket)return;
+ $('#ink').replaceChildren(...['large',...modes.map(channel)].map((key,i)=>{
+   const a=p.data[key],fig=document.createElement('figure'),cap=document.createElement('figcaption'),c=document.createElement('canvas'),s=document.createElement('span'),t=document.createElement('b');
+   t.textContent=captions[i];s.textContent='接続 '+Math.round(a.q*(Array.from(p.word).length-1))+'　判定 '+a.read;if(a.read!==p.parent)s.className='caution';
+   c.width=64;c.height=64*Array.from(p.word).length;c.style.aspectRatio='1 / '+p.body;
+   const g=c.getContext('2d');g.drawImage(image,-64*fields.indexOf(key),0);
+   if($('#bands').checked){
+     const d=g.getImageData(0,0,c.width,c.height);
+     for(let j=0;j<d.data.length;j+=4){d.data[j]=d.data[j+1]=d.data[j+2]=d.data[j]>=128?255:0}
+     g.putImageData(d,0,0)
+   }
+   cap.append(t,s);fig.append(c,cap);return fig;
+ }));
+ $('#note').textContent='中央の17行を墨が通る箇所の数と、認識器が推定した字母です。実際の印刷結果を判定用に拡大した後、見本の縦横比に戻しています。';
+}
+$('#intro').textContent='生成した '+stats.large.full.n.toLocaleString('ja-JP')+' 例の合字を全て実際に組み、同じフォントで大きく刷った形を基準にしました。字母の判定には元の印影で訓練した認識器と、縮小した印影で訓練した認識器を使いました。展示は翻字・字母・長さごとに一例です。';
+$('#query').oninput=$('#filter').onchange=filter;
+$('#clear').onclick=()=>{$('#filter').value='all';$('#query').value='';filter()};
+$('#next').onclick=()=>{pos=(pos+1)%filtered.length;show()};
+$('#prev').onclick=()=>{pos=(pos+filtered.length-1)%filtered.length;show()};
+$('#random').onclick=()=>{pos=Math.floor(Math.random()*filtered.length);show()};
+$('#query').value='はかり';filter();
+</script></body></html>

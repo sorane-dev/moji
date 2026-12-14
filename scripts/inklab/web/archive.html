@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>古典籍から崩し方を探る｜作字実験室</title>
+<!--STYLE-->
+<style>
+#exam{grid-template-columns:1fr 300px;align-items:start}
+#query{width:10em}
+#choice{width:min(190px,75vw)}
+#grid{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;border-top:var(--rule);padding:9px 0}
+.row:first-child{border-top:none;padding-top:0}
+.row header{display:block;padding:0;border:0}
+.row h3{font-size:14px;line-height:1.5}
+.row strong{font-size:18px}
+.strip{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+.cell{position:relative;padding:0;aspect-ratio:1;border:1px solid transparent;background-color:white;background-image:var(--art);background-size:var(--scale) 100%;background-position:var(--offset) center;background-repeat:no-repeat;border-radius:2px;touch-action:manipulation}
+.cell:hover,.cell[aria-current=true]{outline:2px solid var(--teal);outline-offset:0;background-image:var(--art)}
+.cell.fail::after{content:"";position:absolute;right:2px;bottom:2px;width:7px;height:7px;border-radius:50%;background:var(--wine)}
+#focus{position:sticky;top:12px}
+#enlarged,#neighbor{background-color:white;aspect-ratio:1;width:100%;background-repeat:no-repeat;background-size:var(--scale) 100%;background-position:var(--offset) center;background-image:var(--art)}
+#neighbor{cursor:pointer}
+#context{font-size:14px;overflow-wrap:anywhere;min-height:98px;margin:10px 0}
+#source-ids{display:block;padding-top:5px;overflow-wrap:anywhere}
+#companion{align-items:center;grid-template-columns:104px 1fr;border-top:var(--rule);padding-top:13px}
+#companion p{margin:0}
+#caption{min-height:26px}
+#presets{margin-top:7px}
+#presets button{font-size:17px;padding:4px 12px}
+#shelf{margin-top:16px}
+#intro{max-width:80ch}
+#board h2{margin-bottom:8px}
+#model p{font-size:14px}
+#summary{margin-top:13px}
+#summary tr.active{background:var(--mint)}
+#flag{background:var(--mint);display:inline-block;color:var(--teal);padding:2px 10px;border-radius:4px;font-size:13px}
+#trace{font-size:12px}
+@media(max-width:1040px){#exam{grid-template-columns:1fr 255px}.row{grid-template-columns:1fr;gap:5px}.row header{display:flex;align-items:center;gap:10px}.row h3{font-size:14px}.row strong{font-size:14px}}
+@media(max-width:760px){#exam{display:flex;flex-direction:column-reverse;gap:10px}#focus{width:100%;display:grid;grid-template-columns:105px minmax(0,1fr);gap:9px;align-items:center;position:static}#board{width:100%}#companion{grid-column:1/-1;grid-template-columns:67px 1fr}#focus h3{grid-column:1/-1}#context{margin:0;font-size:13px}.strip{gap:3px}.cell.fail::after{width:5px;height:5px}.row{padding:6px 0}#grid{gap:6px}}
+</style>
+<header><a href="index.html">作字実験室</a><nav><a href="archive.html">翻刻から</a><a href="rare.html">手本の数</a><a href="few.html">未知字の学習</a><a href="pair.html">縦二字</a></nav></header>
+<main>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<div class="bar controls">
+<div class="group"><input id="query" placeholder="翻刻字・U+" aria-label="翻刻字で検索" type="search">
+<select id="kind" aria-label="文字種"><option value="all">全字種</option><option value="hiragana">平仮名</option><option value="katakana">片仮名</option><option value="kanji">漢字</option></select>
+<select id="order" aria-label="並び順"><option value="regular">符号位置順</option><option value="hard">誤読の多い順</option><option value="closest">学習例に近い順</option><option value="largest">改善の大きい順</option></select></div>
+<div class="group"><button id="prev" aria-label="前の字">←</button><select id="choice" aria-label="翻刻字選択"></select><button id="next" aria-label="次の字">→</button><small id="count"></small></div>
+<button id="more" aria-pressed="false">比較行を増やす</button>
+</div>
+<div id="presets" class="group controls"></div>
+<div id="shelf" class="grid">
+<section id="exam" class="grid">
+<article id="board" class="panel">
+<h2 id="name"></h2>
+<p class="sub" id="caption"></p>
+<div id="grid"></div>
+<small>字を選ぶと拡大と出典が切り替わります。<b class="caution">●</b> は読字モデルの第一候補が指定字と違う例です。割合は各行の全試行での一致率です。</small>
+</article>
+<aside id="focus" class="panel">
+<h3 id="current"></h3><div id="enlarged" role="img" aria-label="選択した字形"></div>
+<div id="context"></div>
+<div id="companion" class="grid"><div id="neighbor" role="button" tabindex="0" aria-label="一番近い画像を開く"></div><p class="sub" id="reason"></p></div>
+</aside>
+</section>
+<section id="summary" class="panel"><h2 id="summaryTitle"></h2>
+<div class="scroll"><table><thead><tr><th>入力と方法</th><th>第1候補</th><th>上位5候補</th><th>形の幅</th><th>黒み</th><th>学習例との最大 IoU の平均</th></tr></thead><tbody id="scores"></tbody></table></div>
+<div id="model"></div>
+</section>
+</div>
+<p class="sub">形の幅は、同じ字の組み合わせをすべて作り、墨が重ならない割合（1 − IoU）を平均したもの。誌面の濃淡や切り出し方の影響も受けます。右端は同じ翻刻の学習側画像すべてを対象にした、位置を動かさない二値比較です。この数値だけでは記憶の有無を判定できません。</p>
+</main>
+<footer>『日本古典籍くずし字データセット』（国文研ほか所蔵／CODH加工）<a href="https://doi.org/10.20676/00000340">doi:10.20676/00000340</a>。<a href="https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco">COCO 変換版</a>から切り出しと濃度調整、縮小、集計、生成を実施。掲載例とその加工物の利用条件は <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。<a href="https://codh.rois.ac.jp/char-shape/book/">書誌一覧</a>も参照できます。表示用の縮小画像は16階調、採点は8ビット画像を使用。</footer>
+<!--LIB-->
+<script>
+const D=/*DATA*/;
+const {items,holdout,rare,principal,take,n,info}=D;
+const titles=holdout?{real:'別の本の実例',support:'手本12例',bicubic:'1例を拡大',single:'1例で生成',adherence:'1例に寄せる',average:'12例の平均',near:'似た3例で生成',near_dc:'似た3例に寄せる',blank:'字の学習のみ',token:'学習＋平均',mixed:'学習＋3例',projected:'学習＋3例に寄せる',central:'学習＋中央の1例',nearest:'最も近い実例'}:rare?{real:'別の本の実例',support:'手本12例',bicubic1:'1例を拡大',sample1:'1例で生成',bicubic4:'4例の平均',sample4:'4例で生成',bicubic12:'12例の平均',sample12:'12例で生成',nearest:'最も近い実例'}:
+  {real:'別の本の実例',base:'翻刻だけ',no_chart:'群情報を隠す',class_mean:'字ごとの平均から',bicubic:'群平均の拡大', 'g1.00':'誘導 1.00','g1.65':'誘導 1.65','g2.40':'誘導 2.40',nearest:'最も近い実例'};
+const short=holdout?['real','support','single','adherence','near_dc','projected','central','nearest']:rare?['real','support','sample1','sample4','sample12','nearest']:['real','base','bicubic','g1.65','g2.40','nearest'];
+const scopeTitle={all:'全字種',hiragana:'平仮名',katakana:'片仮名',kanji:'漢字'};
+const char=x=>String.fromCodePoint(x.cp);
+const freq=a=>a.reduce((p,q)=>p+q,0)/a.length;
+const score=(r,key)=>freq(r.top[key]);
+let pool=items,active=items.find(r=>char(r)===(rare?'春':'あ'))||items[0],key=principal,col=0;
+function fill(first=false){
+  const q=$('#query').value.trim().toLowerCase(),kind=$('#kind').value;
+  pool=items.filter(r=>(kind==='all'||r.kind===kind)&&(char(r)+cpText(r.cp)).toLowerCase().includes(q));
+  const base=holdout?'single':rare?'sample1':'base';
+  const order={regular:r=>r.cp,hard:r=>score(r,principal),closest:r=>-Math.max(...r.iou),largest:r=>score(r,base)-score(r,principal)}[$('#order').value];
+  pool.sort((a,b)=>order(a)-order(b));
+  optionList($('#choice'),pool.map(x=>[x.cp,char(x)+'　'+cpText(x.cp)]));
+  $('#prev').disabled=$('#next').disabled=pool.length<2;
+  if(first===true||!pool.includes(active))active=pool[0]||active;
+  paint();stats();
+}
+function geometry(el,name,i){
+  const tiles=name==='support'?12:take;
+  el.style.setProperty('--scale',100*tiles+'%');
+  el.style.setProperty('--offset',100*i/Math.max(1,tiles-1)+'%');
+}
+function art(el,name){
+  el.style.setProperty('--art','url('+img64(active.images[name])+')');
+}
+function focusOn(name,i){
+  key=name;col=i;
+  for(const el of $$('.cell'))el.setAttribute('aria-current',el.dataset.key===key&&+el.dataset.col===col);
+  $('#current').textContent=titles[key]+'　'+(col+1)+'列目';
+  const large=$('#enlarged');
+  geometry(large,key,col);art(large,key);
+  const ctx=$('#context'),source=active.sources[key]?.[col];
+  ctx.replaceChildren();
+  const badge=document.createElement('span');badge.id='flag';
+  const more=document.createElement('div');
+  if(source){
+    badge.textContent=key==='real'?'評価書籍の実例':key==='support'?'手本の実例':'学習側の実例';
+    const note=document.createElement('code');note.id='source-ids';
+    note.textContent=source.page;
+    const [x,y,w,h]=source.box;
+    const number=document.createElement('div');
+    number.textContent='注釈 '+(source.n+1)+'　左上 ('+x+', '+y+')　'+w+' × '+h+' px';
+    const link=document.createElement('a');
+    link.href='https://codh.rois.ac.jp/char-shape/book/'+encodeURIComponent(source.book)+'/';
+    link.textContent='書誌ID '+source.book;
+    more.append(note,number,link);
+    if(location.protocol.startsWith('http')&&new URLSearchParams(location.search).has('local')){
+      const src=document.createElement('a');src.href='page?name='+encodeURIComponent(source.page)+'&index='+source.n;src.target='_blank';src.textContent='　原画像';more.append(src);
+    }
+  }else{
+    const chart=key.startsWith('bicubic');
+    badge.textContent=chart?'平均・拡大処理':'生成した候補';
+    let text=chart?'':('乱数種 '+(active.seed+col)+'。');
+    if(holdout){
+      const how={
+        bicubic:'手本の同じ列を縮小して拡大。',single:'同じ列の手本を使用。',adherence:'生成の途中で同じ列の手本の濃淡に寄せます。',
+        average:'全12点の平均を使用。',near:'近い3点を6対2.5対1.5で平均。',near_dc:'3点の加重平均に寄せます。',
+        blank:'12例から学んだ字の特徴のみ。',token:'学んだ字の特徴と12例の平均。',mixed:'学んだ字の特徴と3例の加重平均。',
+        projected:'学んだ字の特徴を使い、似た3例の加重平均に寄せます。',central:'学んだ字の特徴と代表的な6例から1点。'
+      };
+      text+=how[key];
+    }else if(rare){
+      const shots=Number(key.match(/\d+/)[0]);
+      text+='手本の '+(1+col)+' 列目から順に '+shots+' 例を平均。末尾の次は先頭です。';
+    }else if(!['base','no_chart','class_mean'].includes(key)){
+      text+='この字の群 '+active.branch[col]+'（'+active.count[col]+'例）の粗い墨の分布を使用。';
+    }else if(key==='class_mean'){text+='同じ翻刻ラベルの全訓練例の平均を使用。'}
+    else if(key==='no_chart'){text+='群を使うモデルの分布入力をゼロに固定。'}
+    else{text+='最初に学習したラベル条件のモデルを使用。'}
+    more.textContent=text;
+  }
+  ctx.append(badge,more);
+  if(active.top[key]?.[col]!==undefined){
+    const check=document.createElement('small');
+    check.textContent=active.top[key][col]?'読字モデルが指定字と一致':'読字モデルが別の字を選択';
+    if(!active.top[key][col])check.className='caution';
+    ctx.append(check);
+  }
+  const related=$('#neighbor');
+  const j=col%take;
+  const partner=key===principal?'nearest':principal;
+  $('#companion').hidden=col>=take;
+  geometry(related,partner,j);art(related,partner);
+  $('#reason').textContent=(partner==='nearest'?'この候補に最も近い同じ翻刻の学習側実例。':'同じ列の「'+titles[principal]+'」の結果。')+([principal,'nearest'].includes(key)?' 二値 IoU '+active.iou[j].toFixed(3):'');
+  related.onclick=()=>focusOn(partner,j);
+}
+function paint(){
+  $('#name').textContent='「'+char(active)+'」　'+cpText(active.cp);
+  $('#choice').value=active.cp;
+  $('#count').textContent=pool.length?(pool.indexOf(active)+1)+' / '+pool.length:'該当なし・直前の例を表示';
+  $('#caption').textContent='全'+n+'試行中、先頭'+take+'列を表示。'+(rare?'手本は全12例。':'生成行の列ごとに乱数を揃えています。')+' 最下段は「'+titles[principal]+'」との照合です。';
+  const list=$('#more').getAttribute('aria-pressed')==='true'?Object.keys(titles):short;
+  const graph=$('#grid');
+  graph.replaceChildren();
+  for(const name of list){
+    const r=document.createElement('section');r.className='row';
+    const count=name==='support'?12:take;
+    r.innerHTML='<header><h3>'+titles[name]+'</h3>'+(active.top[name]?'<strong>'+percentage(score(active,name),1)+'</strong>':'<small>同ラベル</small>')+'</header>';
+    const strip=document.createElement('div');strip.className='strip';art(strip,name);
+    strip.style.setProperty('--n',Math.min(count,take));
+    for(let j=0;j<count;j++){
+      const b=document.createElement('button');
+      b.className='cell'+(active.top[name]?.[j]===0?' fail':'');b.dataset.key=name;b.dataset.col=j;
+      b.setAttribute('aria-label',titles[name]+' '+(j+1)+'列目');geometry(b,name,j);b.onclick=()=>focusOn(name,j);strip.append(b);
+    }
+    r.append(strip);graph.append(r);
+  }
+  if(!list.includes(key)){key=principal;col=0}
+  focusOn(key,col);
+}
+function stats(){
+  const scope=$('#kind').value;
+  const v=info[principal][scope];
+  $('#summaryTitle').textContent=scopeTitle[scope]+'　'+v.classes+'字・'+v.n.toLocaleString()+'例';
+  const t=[];
+  for(const k of Object.keys(titles)){
+    if(k==='nearest')continue;
+    const r=info[k][scope],u=info[k].same_label_train;
+    t.push('<tr class="'+(k===principal?'active':'')+'"><td>'+titles[k]+'</td><td>'+percentage(r.top1)+'</td><td>'+percentage(r.top5)+'</td><td>'+r.diversity.toFixed(3)+'</td><td>'+percentage(r.ink)+'</td><td>'+(scope==='all'?u.avg.toFixed(3):'—')+'</td></tr>');
+  }
+  $('#scores').innerHTML=t.join('');
+}
+function shift(n){if(pool.length){active=pool[(pool.indexOf(active)+n+pool.length)%pool.length];paint()}}
+$('#title').textContent=holdout?'知らない字を、手本から学ぶ':rare?'未知の字を、少数の手本から':'同じ読みの、異なる崩し方';
+$('#intro').textContent=holdout?'生成器の学習から外した196字について、字ごとの特徴を実例12点から推定しました。手本への近さ、読みやすさ、候補の多様さを比較できます。':rare?'生成器が学習していない341字を試します。字の符号を与えず、1・4・12例を16×16の濃淡にまとめて候補を発生させました。':'学習した古典籍の翻刻ごとに、墨の分布が似た実例を集めました。群の形を粗く伝え、細部が異なる候補を作ります。群から字母や筆者を断定することはできません。';
+$('#model').innerHTML=holdout?'<p>最初の341字で試した方法を別の196字で評価しました。各字の手本12点は読字モデルの学習から除外。生成器本体を固定し、12点から各字256個の値を調整しています。「寄せる」は生成途中の16×16の濃淡を手本に近づける操作です。各字8回評価し、上では最初の6回を表示。手本の行の数値も先頭8点です。代表的な1例を選ぶ方法は手本への類似も高くなるので、最も近い実例もご覧ください。</p>':rare?'<p>生成器は412字で学習しました。追加の341字では、学習側の本から各12例を手本に分け、読字モデルの訓練からも除外しています。候補ごとに1例または4例の組を入れ替え、12例では共通の平均を使います。正解と比較する実例は別の本から取りました。手本と最も近い実例は、学習側の書籍に属します。生成器の訓練にはこの341字の画像を使っていません。</p>':'<p>412字で学び、評価用の8冊に16例以上ある397字を調べました。誘導を強くすると指定字と一致しやすい一方で、似た形が増えます。「翻刻だけ」は初期モデル。群情報を隠す、字ごとの平均を使う、群ごとの平均を使う、の3行は同じ追加学習済みモデルに同じ乱数と誘導1.65を与えた比較です。</p>';
+$('#model').innerHTML+='<p>読字モデルは実例で別途学習しました。数値は機械が同じ翻刻ラベルを選べるかを示します。<strong>生成した候補は史料の実例や釈読の根拠には使えません。</strong></p>';
+for(const opt of [...$('#kind').options])opt.disabled=!info[principal][opt.value];
+for(const r of (rare?items.filter((r,i)=>!(i%(holdout?20:34))):Array.from('あいかのはなゐゑん人心月日手子').map(c=>items.find(r=>char(r)===c)).filter(Boolean))){
+  const b=document.createElement('button');b.textContent=char(r);b.onclick=()=>{active=r;$('#query').value='';$('#kind').value='all';fill()};$('#presets').append(b);
+}
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#choice').onchange=()=>{active=pool[$('#choice').selectedIndex];paint()};
+$('#more').onclick=()=>{$('#more').setAttribute('aria-pressed',$('#more').getAttribute('aria-pressed')!=='true');paint()};
+$('#order').onchange=()=>fill(true);$('#query').oninput=fill;$('#kind').onchange=fill;
+$('#neighbor').onkeydown=e=>{if(['Enter',' '].includes(e.key)){$('#neighbor').click();e.preventDefault()}};
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowLeft')shift(-1);if(e.key==='ArrowRight')shift(1)};
+fill();
+</script>
+</html>

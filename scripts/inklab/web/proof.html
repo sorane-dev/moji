@@ -1,0 +1,240 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文の中で比べる　作字実験室</title><!--STYLE-->
+<style>
+#paper{background:white;border:var(--rule);min-height:200px;padding:clamp(14px,3vw,40px);display:grid;gap:20px;align-items:center}
+#paper.vert{grid-template-columns:1fr 1fr;max-width:660px;margin:auto}
+.trial{display:flex;flex-direction:column;align-items:center;gap:12px}
+.trial canvas{max-width:100%;height:auto}
+.trial figcaption{display:flex;align-items:center;gap:12px;font-size:13px;min-height:23px}
+kbd{border:1px solid var(--line);border-radius:4px;padding:1px 8px;font:500 13px ui-monospace,monospace;color:var(--teal)}
+#choices{justify-content:center}
+#choices button{padding:9px clamp(10px,2vw,32px)}
+#choices button[aria-pressed=true]{background:var(--teal);color:white}
+#sheets{margin-top:15px}
+#candidates{grid-template-columns:repeat(8,1fr);gap:12px}
+#candidates button{border-color:var(--line);padding:3px;background:white;width:100%;height:auto}
+#candidates canvas{width:100%;height:auto}
+#candidates button[aria-pressed=true]{border-color:var(--teal);outline:2px solid var(--teal)}
+#candidates button.current{border-color:var(--wine);outline:2px solid var(--wine)}
+#candidates figcaption{font-size:13px;margin-top:6px;text-align:center}
+#sheets table,#report table{min-width:520px}
+#history{display:flex;flex-wrap:wrap;gap:5px}
+#history button{font-family:var(--serif);font-size:18px;padding:4px 8px}
+#history button.marked{background:var(--mint);color:var(--teal)}
+#history button.selected{background:var(--teal);color:white}
+#answer{font-family:var(--serif)}
+#word{font-weight:600}
+#sheets details{margin-top:15px}
+#footerline{margin:11px 0 0}
+#now{font-size:16px;color:var(--teal)}
+#opt{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#opt input[type=range]{width:123px}
+#sizeout{min-width:42px}
+#condition{max-width:100%}
+#score{overflow-wrap:anywhere}
+#records{margin-top:14px}
+#records textarea{width:100%}
+@media(max-width:810px){#candidates{grid-template-columns:repeat(4,1fr)}#paper{gap:12px}}
+@media(max-width:500px){#opt{gap:7px}#opt button{padding:6px 8px}#sheets h2{font-size:18px}#sizes{display:none}#condition{font-size:13px}#candidates{grid-template-columns:repeat(3,1fr)}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="press.html">書風の実測</a><a href="pieces.html">組み方を直す</a><a href="studio.html">字をつくる</a></nav></header>
+<main><h1>文の中で比べる</h1>
+<p>同じ短文の一字だけを差し替えました。太さ、字面の大きさ、行の白い流れを見比べてください。方法名の表示は回答後です。</p>
+<div class="bar between"><div class="group"><label>本文 <select id="font"></select></label>
+<label>文字 <select id="group"><option value="kanji">漢字</option><option value="kana">かな</option></select></label>
+<label>比較 <select id="condition"></select></label></div>
+<div class="group"><span class="kicker" id="now"></span><button id="back">前</button><button id="next">次</button></div></div>
+<section class="panel">
+<div id="opt">
+<div class="group"><button id="horizontal" aria-pressed="true">横組</button><button id="vertical" aria-pressed="false">縦組</button></div>
+<label>大きさ <input type="range" id="size" min="12" max="72" step="1" value="32"><output id="sizeout">32 px</output></label>
+<div id="sizes" class="group"></div>
+<label><input type="checkbox" id="mark">位置を示す</label>
+<label><input type="checkbox" id="shade">濃淡を反転</label>
+</div>
+<div id="paper" class="bar">
+<figure class="trial"><figcaption><kbd>A</kbd><span id="nameA">候補</span></figcaption><canvas id="A"></canvas></figure>
+<figure class="trial"><figcaption><kbd>B</kbd><span id="nameB">候補</span></figcaption><canvas id="B"></canvas></figure>
+</div>
+<h3 style="text-align:center">周りの文字になじむのはどちらですか</h3>
+<div class="bar" id="choices">
+<button data-answer="A">A</button><button data-answer="B">B</button><button data-answer="same">差なし</button><button data-answer="bad">両方要修正</button><button id="open">投票せず見る</button></div>
+<p id="answer" role="status" style="text-align:center"></p>
+<p class="sub" id="footerline">どの方式が A・B になるかはこのタブを開くときにくじで決め、一つの比較条件で左右が同数になります。表示は同じ128画素の原稿を指定サイズに縮小。端末幅に収まらないときはさらに縮小します。</p>
+</section>
+<section id="sheets" class="panel" hidden>
+<div class="bar between"><h2 id="word"></h2><div class="group"><a id="fontfile" download>OTF</a><a id="stressfile" download>縦横補正 OTF</a><a href="notices.html">利用条件</a></div></div>
+<div class="grid" id="candidates"></div>
+<p id="score" class="sub"></p><button id="original">回答時の組に戻す</button>
+<details><summary>方法ごとの数値</summary><div class="scroll"><table><thead><tr><th>出力</th><th>重なり</th><th>黒みの差</th><th>閉じた白の差</th><th>塊・穴が違う</th><th class="detail">縦横差の誤差</th><th class="detail">書体の照合</th></tr></thead><tbody id="numbers"></tbody></table></div><p class="sub" id="denom"></p></details>
+</section>
+<section id="records" class="panel"><div class="bar between"><h2>見直しの記録</h2><span id="count"></span></div>
+<div id="history"></div>
+<p class="sub">薄緑の番号が回答済みです。結果を開いた設問への再投票はできません。</p>
+<label for="memo">この組に関するメモ</label>
+<textarea id="memo" rows="2" placeholder="例　左の白が狭い、払いの先に孤立した点がある"></textarea>
+<div class="bar between"><span class="sub" id="tally"></span><button id="save">全条件の記録を保存</button></div>
+<small>このタブを閉じるとメモと回答は消えます。記録は端末内で JSON にできます。集計は回答時に方式を開示していないものだけ。個人の校正補助用で、読者一般の評価ではありません。</small></section>
+</main>
+<footer>元書体は BIZ UD明朝・BIZ UDゴシック。試作の部品と元曲線に Noto Serif CJK JP・Noto Sans CJK JP を使用。改変版 OTF はフォントと同じフォルダの SIL OFL 1.1 と著作権表示に従ってください。前作の KAGE は <a href="https://glyphwiki.org/">GlyphWiki</a> に基づく試作。ここでの縦組は字を正立に置いた短文で、フォントの縦組機能や読書速度の検証は含みません。</footer>
+<!--LIB--><script>
+const book=/*DATA*/;
+
+
+const names={stress:'縦横の太さを補正',parts:'部品を配置',uniform:'部品に一様補正',ink:'部品から墨を予測',fused:'部品から曲線版',legacy:'KAGE 前作',intact:'完成字から曲線版',target:'元の印字',anchor:'出発書体',calibrated:'一様補正',refined:'墨の予測 16字',budget:'曲線版 16字',mixed:'墨の予測 32字',budget32:'曲線版 32字'};
+const pairs={kanji:[['legacy','fused'],['uniform','fused'],['fused','intact'],['fused','target'],['ink','fused'],['intact','target'],['parts','fused'],['fused','stress'],['uniform','stress'],['stress','target']],kana:[['budget','budget32'],['budget32','target'],['mixed','budget32'],['calibrated','budget32'],['mixed','target'],['anchor','budget32']]};
+const answers={},plans={},seen=new Set();
+const id=k=>$('#'+k).value;
+const planID=()=>[id('font'),id('group'),id('condition')].join('/');
+const key=()=>planID()+'/'+at;
+const modes=()=>pairs[id('group')][Number(id('condition'))];
+let at=0,vertical=false,bank,row,pool,layout,active=[],initial=[],loading=0;
+let sample,spots=[],output;
+const cls=['A','B'];
+function shuffled(n){
+ const r=Array.from({length:n},(_,i)=>i);
+ for(let i=n-1;i>0;i--){
+  const j=Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*(i+1));
+  [r[i],r[j]]=[r[j],r[i]];
+ }
+ return r;
+}
+function score(){
+ const saved=Object.values(answers);
+ const recorded=saved.filter(s=>s.condition===planID()&&s.pick);
+ const counts=modes().map(k=>recorded.filter(s=>s.result===k&&!s.exposed).length);
+ const total=saved.filter(s=>s.pick).length;
+ $('#count').textContent='この組 '+recorded.length+' / '+pool.length+'　全体 '+total+' 件';
+ const unshown=recorded.filter(s=>!s.exposed);
+ const other=unshown.filter(s=>!modes().includes(s.result)).length;
+ $('#tally').textContent=seen.has(key())?modes().map((k,i)=>names[k]+' '+counts[i]).join('　')+'　差なし等 '+other:'全条件の回答とメモを一緒に保存できます。';
+ $$('#history button').forEach((b,i)=>{
+   b.classList.toggle('selected',i===at);b.classList.toggle('marked',!!answers[planID()+'/'+i]?.pick);
+ });
+ $('#save').disabled=!saved.length;
+}
+function record(){
+ const o=answers[key()]??{condition:planID(),face:id('font'),group:id('group'),pair:modes(),index:at,
+      layout:initial.slice(),text:row.text,focus:row.char,ids:row.ids,sha:row.sha};
+ answers[key()]=o;return o
+}
+function vote(pick){
+ if(pick!=='show'){
+   const r=record();
+   r.pick=pick;r.result=cls.includes(pick)?initial[cls.indexOf(pick)]:pick;
+   r.exposed=seen.has(key());r.size=Number(id('size'));r.vertical=vertical;r.reverse=$('#shade').checked;r.mark=$('#mark').checked;
+   r.displayedSize=$('#A').getBoundingClientRect()[vertical?'height':'width']/spots.length;
+ }
+ seen.add(key());active=initial.slice();show();
+}
+function fill(which){
+ const c=$('#'+cls[which]),g=c.getContext('2d'),mark=$('#mark').checked;
+ const n=Number(id('size')),d=window.devicePixelRatio||1,cell=Math.round(n*d);
+ const image=bank.keys.indexOf(active[which]),length=spots.length;
+ const margin=mark?Math.ceil(4*d):0;
+ c.width=(vertical?cell:length*cell)+(vertical?margin:0);
+ c.height=(vertical?length*cell:cell)+(vertical?0:margin);
+ c.style.width=c.width/d+'px';c.style.height='auto';
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+ g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+ for(let j=0;j<length;j++){
+   const test=j===row.pos,x=vertical?0:cell*j,y=vertical?cell*j:0;
+   g.drawImage(test?sample:spots[j],test?image*128:0,0,128,128,x,y,cell,cell);
+   if(test&&mark){
+     g.fillStyle='#a03c2c';
+     if(vertical)g.fillRect(cell+margin*.45,cell*j,margin*.48,cell);
+     else g.fillRect(cell*j,cell+margin*.45,cell,margin*.48);
+   }
+ }
+ c.style.filter=$('#shade').checked?'invert(1)':'none';
+}
+function paint(){
+ if(!sample)return;
+ $('#horizontal').ariaPressed=String(!vertical);$('#vertical').ariaPressed=String(vertical);
+ $('#sizeout').textContent=id('size')+' px';
+ $('#paper').classList.toggle('vert',vertical);
+ $('#paper').style.backgroundColor=$('#shade').checked?'black':'white';
+ $('#paper').style.color=$('#shade').checked?'white':'inherit';
+ for(let i=0;i<2;i++)fill(i);
+}
+function show(){
+ if(!sample)return;
+ const visible=seen.has(key()),answer=answers[key()];
+ paint();
+ cls.forEach((q,i)=>{$('#name'+q).textContent=visible?names[active[i]]:'候補'});
+ $$('#choices button[data-answer]').forEach(b=>{
+   b.ariaPressed=String(b.dataset.answer===answer?.pick);b.disabled=visible;
+ });
+ $('#open').hidden=visible;
+ $('#sheets').hidden=!visible;
+ $('#answer').textContent=!visible?'':answer?.pick?'記録しました。下の候補を選ぶと B に入ります。':'方法を開示しました。下の候補を選ぶと B に入ります。';
+ if(visible){
+   $('#word').textContent=row.text+'　'+row.ids;
+   $('#fontfile').href=bank.file;$('#fontfile').textContent=id('group')==='kanji'?'部品からの OTF':'曲線版 OTF 16字参照';
+   $('#stressfile').hidden=!bank.lineal;
+   $('#stressfile').href=bank.lineal||'';
+   $$('#sheets .detail').forEach(h=>h.hidden=!bank.lineal);
+   $('#candidates').replaceChildren();$('#numbers').replaceChildren();
+   bank.keys.forEach((k,i)=>{
+      const fig=document.createElement('figure'),btn=document.createElement('button'),pic=document.createElement('canvas'),cap=document.createElement('figcaption');
+      pic.width=pic.height=128;pic.getContext('2d').drawImage(sample,128*i,0,128,128,0,0,128,128);
+      cap.textContent=names[k];btn.ariaLabel=names[k];btn.ariaPressed=String(k===active[0]);btn.classList.toggle('current',k===active[1]);
+      btn.onclick=()=>{active[1]=k;show()};
+      btn.append(pic);fig.append(btn,cap);$('#candidates').append(fig);
+      const v=bank.scores[k];if(!v)return;
+      const tr=document.createElement('tr');
+      for(const col of [names[k],v.iou.toFixed(3),v.area_pp.toFixed(2)+' pt',v.counter_pp.toFixed(2)+' pt',percentage(v.combined),...(bank.lineal?[v.stress_pp.toFixed(2)+' pt',percentage(v.style)]:[])]){
+        const td=document.createElement('td');td.textContent=col;tr.append(td);
+      }
+      $('#numbers').append(tr);
+   });
+   $('#denom').textContent='同じ書体の'+(id('group')==='kanji'?'評価漢字482字':'評価かな40字')+'の平均です。白は字面内の閉領域の面積率。重なりと黒みの定義は書風の実測を参照してください。'+(bank.lineal?' 縦横差は、墨の上で線分を縦または横に延ばしたとき、どこまで黒が続くかの方向差です。書体照合は別のモデルで17書体中の正しい書体に最も近かった字の比率です。読者の好みや完成度を表す値ではありません。':'');
+   $('#score').textContent='緑が A、朱が B。回答時の並びは A が「'+names[initial[0]]+'」、B が「'+names[initial[1]]+'」です。';
+ }
+ score();
+}
+async function load(){
+ sample=null;
+ const token=++loading;
+ const tag=planID();
+ bank=book[id('font')][id('group')];
+ if(!plans[tag]){
+  const n=bank.rows.length;
+  plans[tag]={order:shuffled(n),swap:shuffled(n).map(k=>k<n/2)};
+ }
+ layout=plans[tag];pool=layout.order;
+ at=(at+pool.length)%pool.length;
+ initial=modes().slice();if(layout.swap[at])initial.reverse();active=initial.slice();
+ row=bank.rows[pool[at]];
+ $('#history').replaceChildren(...pool.map((j,i)=>{
+   const b=document.createElement('button');b.textContent=i+1;
+   b.onclick=()=>{at=i;load()};return b
+ }));
+ $('#now').textContent=(at+1)+' / '+pool.length;
+ $('#memo').value=answers[key()]?.memo||'';
+ $('#sheets').hidden=true;$('#choices').inert=true;
+ const all=await Promise.all([imageOf(img64(row.images)),...Array.from(row.text,c=>imageOf(img64(bank.tiles[c])))]);
+ if(token!==loading)return;
+ [sample,...spots]=all;$('#choices').inert=false;show();
+}
+function change(){
+ optionList($('#condition'),pairs[id('group')].map((q,i)=>[i,q.map(k=>names[k]).join('・')]));
+ at=0;load();
+}
+optionList($('#font'),Object.keys(book).map(k=>[k,k]));
+$('#font').value='BIZUDMincho-Regular';
+$('#group').onchange=change;$('#font').onchange=$('#condition').onchange=()=>{at=0;load()};
+$('#horizontal').onclick=()=>{vertical=false;paint()};
+$('#vertical').onclick=()=>{vertical=true;paint()};
+$('#size').oninput=$('#mark').onchange=$('#shade').onchange=paint;
+for(const size of [12,16,24,36,48]){
+ const b=document.createElement('button');b.textContent=size;b.onclick=()=>{$('#size').value=size;paint()};$('#sizes').append(b);
+}
+$('#next').onclick=()=>{at++;load()};$('#back').onclick=()=>{at--;load()};
+$('#original').onclick=()=>{active=initial.slice();show()};
+$('#open').onclick=()=>vote('show');
+$$('#choices button[data-answer]').forEach(b=>b.onclick=()=>vote(b.dataset.answer));
+$('#memo').oninput=()=>{record().memo=$('#memo').value;score()};
+$('#save').onclick=()=>saveFile('inklab-reading.json',JSON.stringify({protocol:'InkLab reading v1',results:Object.values(answers)},null,2));
+change();
+</script></body></html>

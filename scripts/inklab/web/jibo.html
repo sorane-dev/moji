@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同じ読みを書き分ける　作字実験室</title><!--STYLE-->
+<style>
+#letters{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:18px 0}
+#letters button{font:500 19px/1.6 var(--serif);padding:4px 0;position:relative}
+#letters sup{font:11px/1 system-ui,sans-serif;color:var(--sub);margin-left:3px}
+#model,#name{max-width:100%}
+h1{margin-bottom:.22em}
+article section h3{margin-bottom:6px}
+#viewer{grid-template-columns:minmax(0,1.45fr) minmax(330px,1fr);align-items:start}
+.entry{display:grid;grid-template-columns:1.5fr repeat(2,1fr) .11fr repeat(4,1fr);gap:4px;align-items:center;padding:9px 0;border-top:var(--rule)}
+.entry.on{background:linear-gradient(90deg,var(--mint),transparent 45%)}
+.entry .label{display:grid;padding-left:5px;text-align:left;border:none;background:none;font-size:16px}
+.entry small{font-size:11px;line-height:1.45}
+.entry .example{position:relative;background-color:white;border:1px solid #d5d8d1;padding:0;min-width:0}
+.entry button[aria-pressed=true].example{outline:2px solid var(--teal);outline-offset:0}
+.entry span.fence{align-self:stretch;background-color:var(--wine);width:2px;justify-self:center}
+#rowhead{padding:0 0 5px;color:var(--sub);font-size:12px;border:none}
+.tile{display:block;width:100%;aspect-ratio:1;background-color:white;background-repeat:no-repeat;image-rendering:auto}
+#large{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+#large .hero{grid-row:span 2}
+#large .hero .tile{margin-bottom:5px;border:var(--rule)}
+#large figcaption{font-size:13px;color:var(--sub);line-height:1.55}
+#large figcaption a{overflow-wrap:anywhere}
+#large figure:not(.hero) .tile{max-width:128px}
+#selected{font-size:15px;overflow-wrap:anywhere}
+#inspection{margin-top:14px;border-top:var(--rule);padding-top:11px}
+#lab{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#lab p{margin-bottom:0}
+#lab .bar{margin:9px 0}
+#lab label{flex-wrap:wrap}
+#feature{font:500 14px/1.65 var(--serif);overflow-wrap:anywhere}
+#output .squares{grid-template-columns:repeat(auto-fit,minmax(min(80px,100%),1fr))}
+#text{width:100%;font:22px/1.5 var(--serif)}
+#sample{display:flex;flex-wrap:wrap;gap:5px 11px;width:100%;font-size:13px}
+#sample figure{margin-bottom:8px;text-align:center;background:white;padding:5px 3px}
+#sample span{display:block;font-size:78px;line-height:1.14}
+#sample button{padding:4px 6px;border:none;border-bottom:var(--rule)}
+#model,#engine,#book{min-width:0;max-width:100%}
+#explain{margin-top:16px}
+#study{max-width:84em}
+#status,#brew{overflow-wrap:anywhere}
+#scorebox{margin-top:12px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+#lettername{letter-spacing:.04em}
+#status{color:var(--teal)}
+#chosen{background:var(--mint);border-left:3px solid var(--teal);padding:9px 13px}
+#count,#layout,#seed,#threshold,#steps{max-width:116px}
+#feature[hidden] + #sample{margin-top:10px}
+@media(max-width:1020px){#letters{grid-template-columns:repeat(16,1fr)}
+#viewer,#lab,#scorebox{grid-template-columns:1fr}
+#viewer{gap:12px}#large{grid-template-columns:1.55fr 1fr 1fr}#large .hero{grid-row:auto}
+#large figure:not(.hero) .tile{max-width:190px}}
+@media(max-width:580px){#letters{grid-template-columns:repeat(8,1fr)}
+#letters button{font-size:18px}#letters sup{font-size:10px;margin-left:1px}
+#viewer article.panel{padding:10px}
+.entry{gap:2px;grid-template-columns:1.55fr repeat(2,1fr) .09fr repeat(4,1fr)}
+.entry .label{padding-left:1px;padding-right:0;font-size:14px}.entry small{font-size:10px}
+#rowhead{font-size:11px}
+#large{gap:8px;grid-template-columns:1.36fr 1fr}#large .hero{grid-row:span 2}
+#large figure:not(.hero) .tile{max-width:100px}
+#lab{padding:13px}
+#sample span{font-size:65px}}
+</style></head><body>
+<header><a href="index.html">作字実験室</a><nav><a href="archive.html">単字</a><a href="columns.html">縦の続き</a><a href="sorts.html">古活字</a><a href="#lab">字を起こす</a><a href="#explain">全体の成績</a></nav></header>
+<main>
+<h1>同じ読みを書き分ける</h1>
+<p id="intro">翻刻された仮名を一つ選ぶと、字母や崩し方の異なる形が縦に並びます。原資料の文字も生成した候補も、押して拡大できます。</p>
+<div id="letters" aria-label="読みと収録した形の数"></div>
+<div class="bar between">
+<h2 id="lettername"></h2>
+<div class="group"><label>生成の条件<select id="model"></select></label>
+<button id="prev" aria-label="前の4例">←</button><span class="mono" id="range"></span><button id="next" aria-label="次の4例">→</button></div></div>
+<div class="grid" id="viewer">
+<article class="panel">
+<div id="rowhead" class="entry"><span>字母等</span><span style="grid-column:span 2" id="label0">史料</span><span></span><span style="grid-column:span 4" id="label1">生成　縦は同じ乱数</span></div>
+<div id="rows"></div>
+<div class="bar between"><small id="hint"></small><label><input type="checkbox" id="training">左を訓練例に替える</label></div>
+<div class="sub" id="explanation"></div>
+</article>
+<article class="panel">
+<div class="bar between" style="margin-top:0"><h2 id="chosenTitle"></h2><code id="code"></code></div>
+<div id="large"></div><p id="selected"></p>
+<div id="inspection" class="sub"></div>
+<div class="bar"><button id="use" class="primary">この形を作字へ</button><button id="copy">文字を追加</button></div>
+</article></div>
+<section id="lab" class="panel">
+<div><h2>自分の候補を起こす</h2>
+<p class="sub">同じ読みでも、入力した符号位置ごとに別の字を収録します。現行形を含めると、OpenType の異体字機能でも選べます。</p>
+<div class="bar"><label for="text">収録する文字</label><button id="all">この読みの全形</button><button id="clear">空にする</button></div>
+<input id="text" type="text" autocomplete="off" spellcheck="false">
+<p id="brew" class="sub"></p>
+<div class="bar"><label>作り方<select id="engine"></select></label><label>候補数<select id="count"></select></label></div>
+<div class="bar"><label>本の指定<select id="book"></select></label><label>乱数<input id="seed" type="number" min="0" max="1000000000000" value="5820714"></label><button id="vary">変える</button></div>
+<details><summary>形の選び方と輪郭</summary>
+<div class="bar"><label>選択中の形の配置<select id="layout"></select></label><label>拘束<input type="number" min="0" max="1.2" step=".05" id="match" value="0" style="width:80px"></label></div>
+<p class="sub" id="layoutInfo"></p>
+<div class="bar"><label>生成の段数<input type="number" min="4" max="36" value="18" id="steps"></label>
+<label>輪郭のしきい値<input type="number" min="50" max="190" value="112" id="threshold"></label></div>
+</details>
+<div class="bar"><button id="draw" class="primary">生成して試し刷り</button><a href="#" id="zip" download="InkLabJibo.zip" hidden>一式を保存</a></div>
+<p id="status" role="status" aria-live="polite"></p>
+</div>
+<div id="output"><h2>活字の試し刷り</h2>
+<p id="feature">入力した形をフォントにし、この場で組みます。出力一式に TrueType、SVG、生成条件、出典と機能定義が入ります。</p>
+<div id="sample"></div><p class="sub" id="verify"></p>
+<p id="demo" hidden><a href="jibo-demo/InkLabJibo.ttf" download>試作書体を保存</a>　<a href="jibo-demo/SOURCE.txt">出典</a></p>
+</div>
+</section>
+<section id="explain" class="panel">
+<div class="bar between" style="margin-top:0"><h2>どこまで指示どおりに書けたか</h2><select id="group" aria-label="評価の対象"><option value="primary">比較できる全分類</option><option value="current">現行の符号位置</option><option value="variant">変体仮名</option><option value="rare">訓練が500例未満</option></select></div>
+<p class="sub" id="study"></p>
+<div class="grid" id="scorebox">
+<div class="scroll"><table><thead><tr><th>作り方</th><th>字形 ↑</th><th>読み既知 ↑</th><th>翻刻 ↑</th><th>描き分け ↑</th><th>ばらつき</th><th>最近例</th></tr></thead><tbody id="scores"></tbody></table></div>
+<div>
+<p id="chosen"></p>
+<p>「字形」は分類名を伏せたまま137分類から選ぶ判定器の正答率です。「読み既知」はその読みの範囲で選び直した正答率です。「翻刻」は別の412分類の文字判定器で読みを照合します。どちらも実例のみで学び、人工の文字は学習に入れていません。</p>
+<p>「描き分け」は、同じ読みの2形を同じ乱数で起こし、両方を正しく判定できた割合です。すべての組で集計しています。「ばらつき」は同じ形での墨の差、「最近例」は同じ分類の訓練例の中で最も墨が重なるものとの重なりです。二値化した積集合と和集合の面積比を使い、差はその値を1から引きます。</p>
+<p class="sub">自動判定は正しい字母や筆致の保証にはなりません。原資料には注釈の誤りや別の字の線も混じります。人手で照合してください。</p>
+<button id="save">集計を保存</button></div></div>
+</section>
+</main>
+<footer>
+<p>Michael R. Zeng, Herman Chau, Paul S. Atkins（2026）<a href="https://doi.org/10.5281/zenodo.18765466">Jibo-labeled classical hiragana image dataset</a> の注釈を使用。『<a href="https://doi.org/10.20676/00000340">日本古典籍くずし字データセット</a>』（国文研ほか所蔵／CODH加工）から切り抜き・縮小・濃淡調整。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。生成した文字は史料の画像とは別物です。</p>
+<p>字母の表記は<a href="https://moji.or.jp/mojikiban/">文字情報基盤</a>の変体仮名一覧に合わせました。現行の仮名は「現行」と表示します。同じ字母に複数の符号位置があるため、番号も表示します。研究用の試作です。</p>
+</footer><!--LIB-->
+<script>
+"use strict";
+const data=/*DATA*/, stats=data.metrics, gen=stats.each;
+const q=new URLSearchParams(location.search), local=location.protocol==='file:';
+const catalog=data.catalog, letters=data.entries, readings=[...new Set(letters.map(x=>x.sound))];
+const dict=new Map(letters.map(x=>[x.char,x])), keys=Object.keys(data.methods);
+const chosen0=letters.find(x=>x.char===q.get('form'));
+let sound=chosen0?.sound||(readings.includes(q.get('sound'))?q.get('sound'):readings.includes('に')?'に':readings[0]);
+let selected=chosen0||letters.find(x=>x.sound===sound&&x.base==='爾')||letters.find(x=>x.sound===sound);
+let method=keys.includes(q.get('method'))?q.get('method'):'full';
+let offset=Math.floor(Math.min(gen-1,Math.max(0,Number(q.get('k'))||0))/4)*4;
+let focus=Math.min(gen-1,Math.max(0,Math.floor(Number(q.get('k'))||0))), mode='made', orig=0;
+const label=x=>(x.base||'現行')+' '+cpText(x.scalar);
+const members=()=>letters.filter(x=>x.sound===sound);
+const current=()=>selected.treatments[method];
+const link=()=>{const u=new URLSearchParams({form:selected.char,method,k:focus});if(!local)history.replaceState({},'',location.pathname+'?'+u)};
+const flip=(d,k,tot)=>tot<1?0:(k+d+tot)%tot;
+function elem(tag,s,cl=''){
+ const t=document.createElement(tag);if(s!==undefined)t.textContent=s;if(cl)t.className=cl;return t;
+}
+function toggle(b,on){b.setAttribute('aria-pressed',String(on))}
+function button(title,fn,cl=''){let b=elem('button',title,cl);b.onclick=fn;return b}
+function art(data,k,n){
+ const t=elem('span',undefined,'tile');t.style.backgroundImage='url("'+img64(data)+'")';t.style.backgroundSize=(n*100)+'% 100%';t.style.backgroundPosition=(n===1?0:k*100/(n-1))+'% 0';return t;
+}
+function original(t){
+ const force=$('#training').checked;return force?t.trainref:t.original;
+}
+function where(dest,ref){
+ const text=ref.page+' '+(ref.n+1), a=elem(local?'span':'a',text);
+ if(!local){a.target='_blank';a.rel='noopener';a.href='page?name='+encodeURIComponent(ref.page)+'&index='+ref.n}
+ dest.append(a);
+}
+function chooseRead(c){
+ sound=c;selected=members()[0];mode='made';render();
+}
+function drawMenu(){
+ const nav=$('#letters');
+ for(const c of readings){
+  const n=letters.filter(x=>x.sound===c).length;
+  const b=button(c,()=>chooseRead(c));b.append(elem('sup',n));b.dataset.c=c;b.title=c+'の'+n+'分類';nav.append(b);
+ }
+ optionList($('#model'),keys.map(k=>[k,data.methods[k]]));
+ optionList($('#engine'),keys.filter(k=>!['plain','pure_chart'].includes(k)).map(k=>[k,data.methods[k]]));
+ optionList($('#book'),[['','全体から'],...data.books.map(b=>[b,b])]);
+ optionList($('#count'),[1,2,3,4].map(n=>[String(n),n+' 点']));
+ $('#count').value='2';
+ $('#engine').value=['plain','pure_chart'].includes(method)?'full':method;
+ $('#text').value=members().map(x=>x.char).join('');
+}
+function row(t){
+ const e=elem('div',undefined,'entry'+(selected===t?' on':''));
+ const title=button(t.base||'現行',()=>{selected=t;mode='made';render()},'label');
+ title.append(elem('small',cpText(t.scalar)));e.append(title);
+ const real=original(t);
+ for(let j=0;j<2;j++){
+  if(!real||j>=real.where.length){e.append(elem('small','—'));continue}
+  const b=button('',()=>{selected=t;mode='original';orig=j;render()},'example');
+  b.append(art(real.image,j,real.where.length));b.title=label(t)+'　史料 '+(j+1);b.setAttribute('aria-label',b.title);
+  toggle(b,t===selected&&mode==='original'&&orig===j);e.append(b);
+ }
+ e.append(elem('span','','fence'));
+ const obj=t.treatments[method];
+ for(let j=offset;j<Math.min(offset+4,gen);j++){
+  const b=button('',()=>{selected=t;mode='made';focus=j;render()},'example');
+  b.append(art(obj.image,j,gen));b.title=label(t)+'　候補 '+(j+1);b.setAttribute('aria-label',b.title);
+  toggle(b,t===selected&&mode==='made'&&focus===j);e.append(b);
+ }
+ return e;
+}
+function render(){
+ const group=members();
+ $('#lettername').textContent='「'+sound+'」の'+group.length+'分類';
+ for(let b of $$('#letters button'))toggle(b,b.dataset.c===sound);
+ $('#rows').replaceChildren(...group.map(row));
+ $('#range').textContent=(offset+1)+'–'+Math.min(offset+4,gen)+' / '+gen;
+ $('#label0').textContent=$('#training').checked?'訓練資料':stats.split==='test'?'別の本':'検証資料';
+ $('#hint').textContent='番号は Unicode。史料がない欄は「—」。';
+ $('#model').value=method;
+ const methodText={
+ plain:'読みだけで生成。同じ乱数なら、どの行も同じ字になります。',
+ prefer:'元の配置のうち一つの分類が占める割合の高い群を優先します。',
+ retag:'翻刻ごとに学んだ配置に後から字形のラベルを付け、出現頻度に応じて選びます。',
+ regroup:'分類の内側で配置をまとめ直し、以前の生成器に渡します。生成器の重みは同じです。',
+ average:'訓練例の分類ごとの平均配置を使います。細かい形の群分けは省きます。',
+ token:'形の分類を直接条件にして学び直した生成器に、読みと分類だけを渡します。',
+ without:'形の分類も学んだ生成器に、配置と読みだけを渡します。',
+ full:'読み・分類・その分類の中での配置を与えます。配置には訓練例の平均だけを使います。',
+ token_old:'分類まで学んだ生成器に、以前の配置を出現頻度に応じて与えます。',
+ token_mean:'分類を指定し、分類ごとの平均配置を渡します。',
+ pure_chart:'16×16の平均配置を拡大しただけの対照です。生成器は通していません。'};
+ $('#explanation').textContent=methodText[method];
+ $('#label1').textContent=method==='pure_chart'?'平均配置を拡大':'生成　縦は同じ乱数';
+ inspect();scores();updateBrew();link();
+}
+function inspect(){
+ const t=selected,obj=current(),real=original(t),root=$('#large');
+ $('#chosenTitle').textContent=t.sound+'　'+(t.base||'現行');
+ $('#code').textContent=cpText(t.scalar);
+ root.replaceChildren();
+ function show(title,image,pos,n,ref=null){
+  const x=elem('figure'),caption=elem('figcaption',title);
+  if(!root.childNodes.length)x.className='hero';
+  x.append(art(image,pos,n),caption);
+  if(ref){caption.append(elem('br'));where(caption,ref)}
+  root.append(x);
+ }
+ if(mode==='original'&&(!real||!real.where[orig]))mode='made';
+ if(mode==='original'){
+  show('実例',real.image,orig,real.where.length,real.where[orig]);
+  show('同じ分類を指定',obj.image,focus,gen);
+  if(obj.plan)show('生成に渡した配置',obj.plan,focus,gen);
+  $('#selected').textContent='注釈の枠　'+real.where[orig].box.join('，')+'　左上の座標と幅・高さ。';
+ }else{
+  show((method==='pure_chart'?'拡大のみ':'候補')+' '+(focus+1)+'　乱数 '+t.seeds[focus],obj.image,focus,gen);
+  if(obj.plan&&method!=='pure_chart')show('配置 '+obj.k[focus],obj.plan,focus,gen);
+  if(obj.trainImages){
+   const near=obj.trainIndex[focus];
+   show('最も近い訓練例　'+percentage(obj.iou[focus]),obj.trainImages,focus,gen,{page:near[0],n:near[1]});
+  }
+  const found=catalog[obj.pred[focus]-1],known=catalog[obj.given[focus]-1];
+  let p=$('#selected');p.replaceChildren();
+  p.append(elem(obj.pred[focus]===t.v?'strong':'span','自動判定　'+found.sound+' '+label(found),obj.pred[focus]===t.v?'':'caution'),elem('br'));
+  p.append(elem('small','読みを教えた場合　'+label(known)+'　　別の判定器の翻刻「'+obj.transcript[focus]+'」'));
+ }
+ const log=$('#inspection');
+ log.replaceChildren(elem('div','訓練 '+t.train.toLocaleString('ja-JP')+' 枚　配置 '+t.layouts+' 種　'+(stats.split==='test'?'評価 ':'検証 ')+t[stats.split].toLocaleString('ja-JP')+' 枚'));
+ log.append(elem('div','指定した形に一致　'+Math.round(obj.score*gen)+' / '+gen+' 例　'+(t.eligible?'集計対象':'集計外')));
+ log.append(elem('div','公開資料の分類　'+t.source.join('・')+(t.mj?'　'+t.mj:'')));
+}
+function scores(){
+ const g=$('#group').value,body=$('#scores');body.replaceChildren();
+ let sample=stats.summary[method][g];
+ $('#study').textContent=(stats.split==='test'?'訓練と検証に含まれない8冊':'検証用7冊')+'で12例以上あり、同じ読みが複数の形を取る'+stats.sounds+'音・'+stats.eligible+'分類のうち'+sample.n+'分類を比較。分類を等しく重み付けしました。生成は各'+gen+'例、実例は各12例です。';
+ function cell(x){return x===null||x===undefined?'—':percentage(x)}
+ for(const k of ['real',...keys]){
+  const row=elem('tr');if(k===method)row.className='on';
+  const v=stats.summary[k],s=v[g];
+  let td=elem('td');
+  if(k==='real')td.textContent='史料の実例';
+  else td.append(button(data.methods[k],()=>{method=k;mode='made';render()}));
+  row.append(td);
+  for(const val of [s.form,s.known,s.transcription,k!=='real'&&g==='primary'?v.pairs.both:null,s.diversity,s.nearest])row.append(elem('td',cell(val)));
+  body.append(row);
+ }
+ const comb=stats.summary[method], pair=comb.pairs,same=comb.repeated;
+ let str='全体で、同じ読みの'+pair.count+'組のうち両方を指定どおりと判定した割合は '+cell(pair.both)+'。';
+ if(same.count)str+='字母まで同じ'+same.count+'組に限ると '+cell(same.both)+'。';
+ if(stats.all_real)str+='全実例 '+stats.all_real.n.toLocaleString('ja-JP')+' 枚から対象分類を抜き、分類ごとに平均した正答率は '+cell(stats.all_real.form.balanced)+'。';
+ $('#chosen').textContent=str;
+}
+function chars(){return [...new Set([...$('#text').value.trim()])]}
+function setText(c){$('#text').value=c;updateBrew()}
+let layoutFor=null;
+function updateBrew(){
+ const t=selected,k=$('#engine').value;
+ const a=chars(),total=a.length*Number($('#count').value);
+ const unsupported=a.filter(x=>!dict.has(x));
+ $('#brew').textContent=unsupported.length?'対象外　'+unsupported.join(''):a.map(x=>{const t=dict.get(x);return t.sound+'（'+label(t)+'）'}).join('　')+'　合計 '+total+' 個';
+ if(layoutFor!==t){
+  optionList($('#layout'),[['0','自動'],...Array.from({length:t.layouts},(_,i)=>[i+1,String(i+1)+' 番'])]);layoutFor=t;
+ }
+ const ok=a.includes(t.char)&&['regroup','full','without'].includes(k);
+ $('#layout').disabled=!ok;
+ $('#match').disabled=k==='token';
+ $('#layoutInfo').textContent=ok?t.sound+' '+label(t)+' の配置を固定できます。他の文字は自動で選びます。':'拡大中の形を含め、分類内で配置を選ぶ方式を使うと有効になります。';
+ $('#draw').disabled=local||!!unsupported.length||!total||total>48||working;
+ if(local)$('#status').textContent='保存作例はこのまま閲覧できます。新規の生成にはローカルサーバーを使ってください。';
+ else if(!working&&total>48)$('#status').textContent='一度に作れるのは48個までです。';
+ else if(!working)$('#status').textContent='';
+}
+function liveConfig(){
+ const layout=$('#layout'),match=$('#match');
+ const arg={kind:'jibo',engine:$('#engine').value,book:$('#book').value,text:chars().join(''),
+  layout:layout.disabled||layout.value==='0'?'':selected.char+'='+layout.value,
+  match:match.disabled?0:Number(match.value)};
+ for(let k of ['count','seed','steps','threshold'])arg[k]=Number($('#'+k).value);
+ return arg;
+}
+let working=false,fontLive,zipUrl,epoch=0;
+async function generate(){
+ const arg=liveConfig();
+ if(working||local)return;
+ working=true;updateBrew();$('#status').textContent='候補を生成し、輪郭と縦横の送りを確認しています。';
+ try{
+  const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(arg)});
+  const z=await res.json();if(!res.ok||z.error)throw Error(z.error||'生成できませんでした');
+  const id='InkJiboLive'+(++epoch);
+  const bytes=x=>Uint8Array.from(atob(x),t=>t.charCodeAt(0));
+  const face=await new FontFace(id,bytes(z.font)).load();
+  document.fonts.add(face);
+  if(fontLive)document.fonts.delete(fontLive);
+  fontLive=face;
+  if(zipUrl)URL.revokeObjectURL(zipUrl);
+  zipUrl=URL.createObjectURL(new Blob([bytes(z.zip)],{type:'application/zip'}));
+  $('#zip').href=zipUrl;$('#zip').hidden=false;
+  const sample=$('#sample');sample.replaceChildren();
+  for(const row of z.info.values){
+   const fig=elem('figure'),gl=elem('span',row.char);
+   gl.style.fontFamily=id;
+   if(row.set)gl.style.fontFeatureSettings='"'+row.set+'" 1';
+   const caption=elem('figcaption',row.base||row.sound);
+   caption.append(elem('br'),elem('small',row.code));
+   if(row.cv)caption.append(elem('br'),elem('small',row.cv+'='+row.value));
+   if(row.set)caption.append(elem('br'),elem('small',row.set));
+   fig.append(gl,caption,button('SVG',()=>saveFile(row.file,z.svg[row.file],'image/svg+xml')));
+   sample.append(fig);
+  }
+  $('#feature').textContent=data.methods[arg.engine]+'　乱数 '+arg.seed+'　'+z.info.values.length+' 個。下の文字は生成したフォントで表示しています。';
+  $('#verify').textContent='現行の文字を入力し、表示の cv 番号と値で形を選べます。ss は同じ形の別の候補です。文字を直接入力する場合は U+ の番号を使います。';
+  working=false;updateBrew();$('#status').textContent='書き出しました。SVG は個別に保存できます。';
+ }catch(e){working=false;updateBrew();$('#status').textContent='生成できませんでした。'+e.message}
+}
+drawMenu();
+$('#demo').hidden=!data.demo;
+if(data.pilot)$('#intro').textContent='動作確認用の縮小版です。数値は予備値です。';
+$('#model').onchange=e=>{method=e.target.value;mode='made';render()};
+$('#training').onchange=render;
+function move(d){offset=flip(d,Math.floor(offset/4),Math.ceil(gen/4))*4;focus=offset;mode='made';render()}
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
+$('#use').onclick=()=>{setText(selected.char);$('#lab').scrollIntoView({block:'start'})};
+$('#copy').onclick=()=>setText([...new Set([...chars(),selected.char])].join(''));
+$('#all').onclick=()=>setText(members().map(x=>x.char).join(''));
+$('#clear').onclick=()=>setText('');
+$('#group').onchange=scores;
+$('#text').oninput=updateBrew;
+$('#engine').onchange=$('#count').onchange=updateBrew;
+$('#draw').onclick=generate;
+$('#vary').onclick=()=>{$('#seed').value=crypto.getRandomValues(new Uint32Array(1))[0]};
+$('#save').onclick=()=>saveFile('jibo-'+stats.split+'.json',JSON.stringify({metrics:stats,source:data.license},null,1));
+render();
+</script></body></html>
