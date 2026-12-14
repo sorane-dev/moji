@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>試し刷り　作字実験室</title>
+<style>
+/*FONTS*/
+*{box-sizing:border-box}
+:root{--ink:#172a2d;--paper:#f9f7f0;--rust:#ad3f2f;--muted:#546461;--rule:1px solid #c9ccc1;--green:#006156;--serif:"Yu Mincho","Noto Serif CJK JP",serif;--em:110px}
+body{margin:0;background:#ebe9df;color:var(--ink);font:15px/1.7 "Yu Gothic","Noto Sans CJK JP",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;border:var(--rule);border-radius:2px;background:white;padding:6px 10px;min-height:40px;min-width:0;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--green);background:#e2eee7;color:var(--green)}
+:focus-visible{outline:3px solid #658791;outline-offset:2px}
+a{color:var(--green);text-underline-offset:4px}
+[hidden]{display:none!important}
+b,h1,h2,p{margin:0}
+h1,h2{font:600 clamp(22px,3vw,34px)/1.5 var(--serif);letter-spacing:.08em}
+h2{font-size:19px}
+small,.note,footer{font-size:13px;color:var(--muted)}
+.red{color:var(--rust)}
+main,#print{max-width:1160px;background:var(--paper);padding:20px clamp(15px,4vw,52px) 32px;margin:auto}
+header,nav,.bar,.flex,.edge{display:flex;align-items:center;gap:9px 13px;flex-wrap:wrap}
+header,.edge{justify-content:space-between}
+header{border-bottom:2px solid;font-size:14px;padding:0 0 14px}
+header strong{letter-spacing:.2em}
+.stamp{border:1px solid var(--rust);color:var(--rust);font:600 17px/1.2 var(--serif);padding:7px 6px;display:inline-block}
+.tight{letter-spacing:.13em;font:12px ui-monospace,monospace;color:var(--muted)}
+nav{gap:0;border-bottom:var(--rule);margin:14px 0 20px}
+nav button{flex:1;font-weight:bold;padding:12px 0;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;font-size:clamp(13px,2vw,16px)}
+nav button[aria-pressed=true],nav button:hover{background:none;color:var(--rust);border-bottom-color:var(--rust)}
+nav span{font:13px ui-monospace,monospace;margin-right:.6em}
+.bar{margin:14px 0}
+#query{flex:1;min-width:155px}
+input[type=range]{padding:0;min-height:20px;accent-color:var(--green);width:120px}
+#warning{color:var(--rust);overflow-wrap:anywhere}
+#sheet{border-block:1px solid;background:#fffef9;padding:0 10px;margin:12px 0}
+.series,.press{display:flex;align-items:center;padding:10px 0;gap:8px}
+.series+.series,.press+.press{border-top:var(--rule)}
+.tag{display:block;font-weight:600;width:5.5rem;flex:none;font-size:14px;letter-spacing:.1em}
+.letters{display:flex;align-items:center;gap:1px;flex-wrap:wrap;flex:1;min-width:0}
+.sample{font-weight:400;font-size:var(--em);line-height:1.1;font-synthesis:none;letter-spacing:0}
+button.sample{position:relative;min-height:0;width:1.1em;height:1.16em;background:transparent;border:1px solid transparent;padding:0;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+button.sample:hover,button.sample[aria-pressed=true]{border-color:#b5cbc6;color:var(--ink);background:#edf4ef}
+button.bad::after{position:absolute;bottom:3px;right:4px;width:6px;height:6px;border-radius:50%;content:"";background:var(--rust)}
+.m{font-family:InkMin}.g{font-family:InkSan}.k{font-family:InkKana}.j{font-family:InkBook}
+.focus{display:grid;grid-template-columns:minmax(210px,1fr) minmax(320px,1.7fr);gap:26px;border-top:var(--rule);margin:20px 0;padding:18px 0}
+#large{display:flex;gap:5px;align-items:flex-start}
+#large span{font-size:clamp(116px,16vw,190px);background:linear-gradient(#c7d9d370,#c7d9d370) center / 1px 100% no-repeat,linear-gradient(#c7d9d370,#c7d9d370) center / 100% 1px no-repeat,#fffef9;border:var(--rule);display:grid;place-content:center;aspect-ratio:1;min-width:0;flex:1}
+#facts p{margin:.4em 0;overflow-wrap:anywhere}
+#choices{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+#choices button{display:flex;flex-direction:column;align-items:center;flex:1;min-width:76px;padding:5px;max-width:120px}
+#choices .sample{font-size:64px}
+#choices small{font:11px/1.7 ui-monospace,monospace}
+summary{color:var(--green);padding:9px 0}
+#inventory{line-height:2;margin:8px 0;max-height:220px;overflow-y:auto}
+#inventory button{padding:3px 6px;min-height:35px;margin:1px}
+footer{border-top:1px solid var(--ink);padding:14px 0}
+pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+footer p{margin:.45em 0}
+#print{padding:34px 52px 24px}
+#print h1{font-size:32px;margin:0}
+#print header{margin-bottom:6px}
+#print .tag{font-size:16px;width:112px}
+#print .press{padding:14px 0}
+#print .sample{font-size:110px;display:flex;flex:1;justify-content:space-between}
+#print footer{margin-top:10px;padding-bottom:0}
+@media(max-width:660px){
+ .series{display:block}.tag{width:auto;font-size:12px}
+ .focus{display:block}#large{max-width:380px;margin:0 auto 16px}
+ .sample{font-size:min(var(--em),22vw)}nav span{display:none}header .tight{display:none}
+}
+@media print{body{background:white}nav,.bar,details,#choices,#large,.stamp{display:none}.focus{display:block}.series{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div id="print" hidden>
+ <header><div class="flex"><span class="stamp">試<br>刷</span><h1>作字実験室</h1></div><strong>漢字・かな・崩し字</strong><span class="tight">MOJI &nbsp; / &nbsp; INK LAB &nbsp; 01</span></header>
+ <div id="press"></div>
+ <footer><div class="edge"><b>作字したフォントの出力例　要校正</b><span>漢字・かな　SIL OFL 1.1　／　古典籍の生成字　CC BY-SA 4.0</span></div>
+ <p>『日本古典籍くずし字データセット』（国文研ほか所蔵／CODH加工）と Zeng, Chau &amp; Atkins（2026）による字母注釈から学習。<br>https://doi.org/10.20676/00000340　 ·　https://doi.org/10.5281/zenodo.18765466　 ·　https://creativecommons.org/licenses/by-sa/4.0/</p></footer>
+</div>
+<main>
+ <header><div class="flex"><span class="stamp">試刷</span><strong>作字実験室</strong><span class="tight">MOJI &nbsp; / &nbsp; INK LAB</span></div><a href="#info">資料・利用条件</a></header>
+ <nav aria-label="字の種類"><button id="kanji"><span>01</span>漢字</button><button id="kana"><span>02</span>かな</button><button id="jibo"><span>03</span>崩し字</button></nav>
+ <div class="edge"><h1 id="title"></h1><label class="flex note">大きさ<input type="range" min="36" max="178" value="110" id="size"></label></div>
+ <p id="lead" class="note"></p>
+ <div class="bar"><input type="text" id="query" autocomplete="off" aria-label="試し刷りに使う文字" maxlength="64"><select id="samples" aria-label="例文"></select><button id="reset">最初に戻す</button></div>
+ <p class="note" id="warning" role="status"></p>
+ <div id="sheet"></div>
+ <div class="note" id="legend"></div>
+ <section class="focus"><div id="large"></div><div><h2 id="target"></h2><div id="facts"></div><div id="choices"></div></div></section>
+ <details id="letters"><summary id="listTitle"></summary><div id="inventory"></div></details>
+ <footer id="info">
+ <p>このページは生成済みの字を組み、比較する試し刷りです。4本のフォントを内蔵しています。構成式の {数値} は分解表の部品番号、[U+…] は補助面の文字です。入力は端末内で処理します。未収録の字をほかのフォントで補いません。</p>
+ <p>漢字とかなは学習に用いた Noto CJK ほか各書体の表示に従い SIL OFL 1.1。構成式は <a href="https://www.babelstone.co.uk/CJK/IDS.HTML">BabelStone IDS</a> を参照。比較用の正解フォントは含みません。</p>
+ <p>崩し字は『<a href="https://doi.org/10.20676/00000340">日本古典籍くずし字データセット</a>』（国文研ほか所蔵／CODH加工）および Zeng, Chau &amp; Atkins（2026）の<a href="https://doi.org/10.5281/zenodo.18765466">字母注釈</a>から学習し、濃淡を生成して輪郭化したもの。<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。実物の忠実な復刻や文字の正しさを保証しません。</p>
+ <details><summary>書体の著作権表示、使用条件、原ファイルの確認値</summary><pre><!--NOTICES--></pre></details>
+ </footer>
+</main>
+<script>
+"use strict";
+const d=/*DATA*/;
+const q=id=>document.getElementById(id), make=(tag,txt="",cls="")=>{const el=document.createElement(tag);el.textContent=txt;el.className=cls;return el};
+const formats={
+ kanji:["明朝とゴシック","完成字を学習から外した633字。構成式から部品の形と間隔を推定し、同じ構成から二つの書体を起こしました。",["桜嵐綾紙蒼鮮","石夕砦尋農葉","図州壷我逢岩","綾給紙紺紘約","釣鎧鋭銅鎚鉛","逢建衛珊誇農"]],
+ kana:["かなの形を選ぶ","ウ・へ・せ・ルを手本に、40書体に現れる輪郭の組み合わせを学習。字ごとに別の形を指定できます。",["きさそなふも","きさそなふもりを","アタネヨ","もりをきりふ"]],
+ jibo:["同じ読み、異なる姿","48の翻刻に対応する137種を収録。各2案を生成しました。字母の異同と、同じ符号位置での字形差を別々に選べます。",["はしにのわか","いろはにほへと","ちりぬるを","あさきゆめみし","わかよたれそ","をりふしの"]]
+};
+const modeTitles={same:"同じ位置の用例",single:"単独の字を含む",peers:"他の位置の用例も含む",tree:"入れ子まで分解",expand:"近似部品も展開",inverse:"他の字に含まれる形から逆推定"};
+let tab="kanji", active="", chosen={}, alias=new Map();
+for(const [sound,forms] of Object.entries(d.jibo))for(const f of forms)alias.set(f.char,sound);
+const read=c=>tab==="jibo"?alias.get(c):c;
+const pick=c=>{const h=read(c);if(tab==="jibo"&&h!==c)return d.jibo[h].findIndex(f=>f.char===c);return chosen[h]||0};
+const code=c=>"U+"+c.codePointAt(0).toString(16).toUpperCase();
+function glyph(tag,c,face,i=0,alt=0){
+ let text=c,setting="normal";
+ if(face==="j"){const v=d.jibo[alias.get(c)][i];text=v.char;if(alt)setting='"ss01" 1'}
+ if(face==="k"&&i){const a=d.kana[c][i];setting='"'+a[0]+'" '+a[1]}
+ const node=make(tag,text,"sample "+face);node.style.fontFeatureSettings=setting;return node
+}
+const names=Array.from("⿰⿱⿲⿳⿴⿵⿶⿷⿸⿹⿺⿻⿼⿽⿾⿿㇯"), ops=["左右","上下","左中右","上中下","囲み","上囲み","下囲み","左囲み","左上","右上","左下","重ね","右囲み","右下","反転","回転","除去"];
+function explanation(expr){
+ const seq=(expr.match(/\{\d+\}|./gu)||[]).reverse();
+ function next(){
+   const ch=seq.pop();if(!ch)return "？";
+   const pos=names.indexOf(ch);
+   if(pos<0)return ch.codePointAt(0)>0xffff?"["+code(ch)+"]":ch;
+   return ops[pos]+"（"+Array.from({length:[2,3].includes(pos)?3:[14,15].includes(pos)?1:2},next).join("・")+"）"
+ }
+ const result=[];while(seq.length)result.push(next());return result.join(" ")
+}
+function focus(){
+ const box=q("facts"),opts=q("choices"),art=q("large");box.replaceChildren();art.replaceChildren();opts.replaceChildren();
+ const c=active,s=read(c),i=pick(c),items=d[tab][s],note=(t,cls="")=>box.append(make("p",t,cls));
+ if(tab==="kanji"){
+  q("target").textContent=c+"　"+code(c);
+  note((explanation(items[0])||"構成式なし")+"　·　"+modeTitles[items[1]]);box.lastChild.title=items[0];
+  ["m","g"].forEach((face,j)=>{
+   const [pred,area,holes]=items[2+j];
+   art.append(glyph("span",c,face));
+   note((j?"ゴシック":"明朝")+"　照合先「"+pred+"」　墨の重なり "+area.toFixed(3)+"　島・穴の数"+(holes?"に差":"が一致"),pred!==c?"red":"")
+  });
+  note("照合先は IPAex の参照字から自動で選んだ候補です。墨の重なりは目標書体に対する IoU で、1 が完全一致です。", "note");
+ }else{
+  const book=tab==="jibo", f=items[i];
+  q("target").textContent=book?s+"　"+(f.base?"字母「"+f.base+"」":"平仮名の符号位置")+"　"+f.code:c+"　"+code(c)+"　候補 "+f[2];
+  if(book){
+   art.append(glyph("span",c,"j",i),glyph("span",c,"j",i,1));
+   note([f.mj||"平仮名",f.cv?f.cv+" = "+f.value:"標準",f.examples.toLocaleString("ja-JP")+"例から学習"].join("　·　"));
+   note("字母注釈の表記　"+f.source.join("、")+"　／　乱数の種 "+f.seeds.join("、"),"note")
+  }else{
+   art.append(glyph("span",c,"k"),glyph("span",c,"k",i));
+   note("左は標準、右は選択した形。"+(i?f[0]+" = "+f[1]+" を適用。":"この字は "+items.length+" 案あります。"))
+  }
+  items.forEach((v,j)=>{
+   const el=make("button");el.setAttribute("aria-pressed",String(i===j));
+   el.append(glyph("span",c,book?"j":"k",j),make("span",book?v.base||"平仮名":j?"候補 "+v[2]:"標準"),make("small",book?v.code:j?v[0]+" = "+v[1]:"default"));
+   el.onclick=()=>{chosen[s]=j;if(book&&c!==s){q("query").value=q("query").value.replaceAll(c,s);active=s}draw()};opts.append(el)
+  });
+ }
+ document.querySelectorAll("#sheet button").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.letter===c)))
+}
+function draw(){
+ const chars=Array.from(q("query").value).filter(c=>c.trim()),valid=chars.filter(c=>Object.hasOwn(d[tab],read(c))),missing=chars.filter(c=>!valid.includes(c));
+ if(!valid.includes(active))active=valid[0];
+ q("warning").textContent=missing.length?"未収録　"+[...new Set(missing)].join(" "):"";
+ const sheet=q("sheet");sheet.replaceChildren();document.querySelector(".focus").hidden=!active;
+ if(!valid.length){sheet.append(make("p","字を入力するか、下の収録字から選んでください。"));return}
+ const pairs=tab==="kanji"?[["明朝","m"],["ゴシック","g"]]:tab==="kana"?[["標準","k"],["選択","k"]]:[["第一案","j"],["第二案","j"]];
+ pairs.forEach(([label,face],row)=>{
+  const line=make("div","","series"),cells=make("div","","letters");
+  for(const c of valid){
+   const b=glyph("button",c,face,face==="k"&&!row?0:pick(c),row);
+   b.dataset.letter=c;b.title=c+"　"+label;b.setAttribute("aria-label",b.title);
+   if(tab==="kanji"&&d.kanji[c][2+row][0]!==c)b.classList.add("bad");
+   b.onclick=()=>{active=c;focus()};cells.append(b)
+  }
+  line.append(make("span",label,"tag"),cells);sheet.append(line)
+ });focus()
+}
+function reset(){
+ active="";chosen=tab==="kana"?Object.fromEntries(Object.keys(d.kana).map(c=>[c,1])):{};
+ if(tab==="jibo")for(const c of "はしにのわか")chosen[c]=Math.min(1,d.jibo[c].length-1);
+ q("query").value=formats[tab][2][0];q("samples").selectedIndex=0;draw()
+}
+function enter(name){
+ tab=name;
+ for(const k of Object.keys(formats))q(k).setAttribute("aria-pressed",String(tab===k));
+ const [title,lead,examples]=formats[tab];q("title").textContent=title;q("lead").textContent=lead;
+ q("samples").replaceChildren(make("option","入力例を選ぶ"),...examples.map(ex=>make("option",ex)));q("samples").firstChild.disabled=true;
+ q("legend").textContent=tab==="kanji"?"字を押して拡大。右下の朱点は、別の文字が照合で一位になった例です。":"字を押すと、下の欄で形を選べます。同じ文字にまとめて適用します。";
+ const keys=Object.keys(d[tab]);q("listTitle").textContent="収録"+(tab==="jibo"?"した読み":"字")+"一覧　"+keys.length+"　／　押すと末尾に追加";
+ q("inventory").replaceChildren(...keys.map(c=>{const b=make("button",c);b.onclick=()=>{let v=Array.from(q("query").value);q("query").value=v.slice(-30).join("")+c;active=c;draw()};return b}));
+ reset()
+}
+function printSheet(){
+ document.querySelector("main").hidden=true;q("print").hidden=false;
+ for(const [title,face,txt,index] of [["明朝","m","桜嵐綾紙蒼鮮図州",0],["ゴシック","g","桜嵐綾紙蒼鮮図州",0],["かな","k","ききささももなな",1],["変体仮名","j","ははににののしし",1]]){
+  const row=make("div","","press"),line=make("div","","sample");
+  let i=0;for(const c of txt)line.append(glyph("span",c,face,i++%2?index:0));
+  row.append(make("span",title,"tag"),line);q("press").append(row)
+ }
+ q("press").append(make("p","漢字の末尾「図・州」は取り違えた例。かなは一字ずつ形を選択。最下段は同じ翻刻の異なる符号位置を並べたものです。","note"))
+}
+const params=new URLSearchParams(location.search);
+for(const key of Object.keys(formats))q(key).onclick=()=>enter(key);
+q("reset").onclick=reset;q("query").oninput=()=>{q("samples").selectedIndex=0;draw()};q("samples").onchange=()=>{q("query").value=q("samples").value;draw()};
+q("size").oninput=()=>document.documentElement.style.setProperty("--em",q("size").value+"px");
+if(params.has("print"))printSheet();
+else{
+ const initial=params.get("show");enter(Object.hasOwn(formats,initial)?initial:"kanji");
+ if(params.has("text")){q("query").value=Array.from(params.get("text")).slice(0,32).join("");draw()}
+}
+Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>document.body.classList.add("ready")).catch(()=>q("warning").textContent="試し刷りのフォントを読み込めませんでした。");
+</script>
+</body>
+</html>

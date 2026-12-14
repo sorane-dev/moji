@@ -10,3 +10,4 @@ safetensors>=0.5
 pyarrow>=19.0
 skia-pathops>=0.9
 uharfbuzz>=0.48
+Brotli>=1.1
