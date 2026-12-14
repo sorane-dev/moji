@@ -1,0 +1,460 @@
+{
+  "reader": "5ed6fd93e57d6fefbcf920032040fc6a933c22ef0b25d4cacf4c7d00dbe009ca",
+  "classes": 6355,
+  "fonts": {
+    "Mincho": {
+      "face": "NotoSerifCJK-Regular",
+      "sha256": "5cf5a423cdb1c8993c43a06c9b11557956487baf287ac9a00738b6ad2c8552af",
+      "rendered": 10050,
+      "ttf": {
+        "checked_cmap_failed": 0,
+        "checked_cmap_ok": 10050,
+        "checked_ivs_failed": 0,
+        "checked_ivs_ok": 0,
+        "cmap_mappings": 10050,
+        "empty_glyphs": 0,
+        "family_names": [
+          "Moji Draft Mincho 958B1774",
+          "作字試作 明朝 958B1774"
+        ],
+        "file_bytes": 12906756,
+        "fullwidth_glyphs": 10050,
+        "halfwidth_glyphs": 0,
+        "ivs_mappings": 0,
+        "max_contours": 42,
+        "max_points": 1493,
+        "non_empty_glyphs": 10051,
+        "non_finite_coords": 0,
+        "num_glyphs": 10051,
+        "os2_unicode_ranges": [
+          0,
+          704643072,
+          0,
+          0
+        ],
+        "other_width_glyphs": 0,
+        "outline_draw_errors": 0,
+        "total_commands": 2744941,
+        "total_contours": 154895,
+        "units_per_em": 2048
+      },
+      "raster": {
+        "mean_iou": 0.9925385986014751,
+        "min_iou": 0.9201003224650662,
+        "sample_count": 10050,
+        "worst_glyph": "u5183"
+      },
+      "scores": {
+        "48": {
+          "count": 6355,
+          "correct": 6350,
+          "top3": 6355,
+          "ce": 0.042855
+        },
+        "24": {
+          "count": 6355,
+          "correct": 6349,
+          "top3": 6355,
+          "ce": 0.045335
+        },
+        "16": {
+          "count": 6355,
+          "correct": 6337,
+          "top3": 6355,
+          "ce": 0.065741
+        }
+      },
+      "flagged": 20
+    },
+    "Gothic": {
+      "face": "NotoSansCJK-Regular",
+      "sha256": "ce174e53dab986a4b02f950d7c8b1e7118b85e1b31fbd1d108cf72e7cfc02051",
+      "rendered": 10050,
+      "ttf": {
+        "checked_cmap_failed": 0,
+        "checked_cmap_ok": 10050,
+        "checked_ivs_failed": 0,
+        "checked_ivs_ok": 0,
+        "cmap_mappings": 10050,
+        "empty_glyphs": 0,
+        "family_names": [
+          "Moji Draft Gothic 6968C0C4",
+          "作字試作 ゴシック 6968C0C4"
+        ],
+        "file_bytes": 10663724,
+        "fullwidth_glyphs": 10050,
+        "halfwidth_glyphs": 0,
+        "ivs_mappings": 0,
+        "max_contours": 42,
+        "max_points": 1305,
+        "non_empty_glyphs": 10051,
+        "non_finite_coords": 0,
+        "num_glyphs": 10051,
+        "os2_unicode_ranges": [
+          0,
+          704643072,
+          0,
+          0
+        ],
+        "other_width_glyphs": 0,
+        "outline_draw_errors": 0,
+        "total_commands": 2207258,
+        "total_contours": 154895,
+        "units_per_em": 2048
+      },
+      "raster": {
+        "mean_iou": 0.9940715010504871,
+        "min_iou": 0.9353638688677052,
+        "sample_count": 10050,
+        "worst_glyph": "u5E74"
+      },
+      "scores": {
+        "48": {
+          "count": 6355,
+          "correct": 6351,
+          "top3": 6355,
+          "ce": 0.053527
+        },
+        "24": {
+          "count": 6355,
+          "correct": 6349,
+          "top3": 6355,
+          "ce": 0.055339
+        },
+        "16": {
+          "count": 6355,
+          "correct": 6340,
+          "top3": 6355,
+          "ce": 0.088462
+        }
+      },
+      "flagged": 17
+    }
+  },
+  "disagreements": [
+    [
+      "Mincho",
+      "煕",
+      "熙",
+      48
+    ],
+    [
+      "Mincho",
+      "瞹",
+      "曖",
+      48
+    ],
+    [
+      "Mincho",
+      "箏",
+      "筝",
+      48
+    ],
+    [
+      "Mincho",
+      "鶇",
+      "鶫",
+      48
+    ],
+    [
+      "Mincho",
+      "熙",
+      "煕",
+      48
+    ],
+    [
+      "Mincho",
+      "捜",
+      "搜",
+      24
+    ],
+    [
+      "Mincho",
+      "哲",
+      "晢",
+      24
+    ],
+    [
+      "Mincho",
+      "煕",
+      "熙",
+      24
+    ],
+    [
+      "Mincho",
+      "瞹",
+      "曖",
+      24
+    ],
+    [
+      "Mincho",
+      "矇",
+      "曚",
+      24
+    ],
+    [
+      "Mincho",
+      "鶇",
+      "鶫",
+      24
+    ],
+    [
+      "Mincho",
+      "奥",
+      "奧",
+      16
+    ],
+    [
+      "Mincho",
+      "諌",
+      "諫",
+      16
+    ],
+    [
+      "Mincho",
+      "卿",
+      "卯",
+      16
+    ],
+    [
+      "Mincho",
+      "鳥",
+      "烏",
+      16
+    ],
+    [
+      "Mincho",
+      "畷",
+      "啜",
+      16
+    ],
+    [
+      "Mincho",
+      "瞥",
+      "暼",
+      16
+    ],
+    [
+      "Mincho",
+      "輸",
+      "輪",
+      16
+    ],
+    [
+      "Mincho",
+      "瞭",
+      "暸",
+      16
+    ],
+    [
+      "Mincho",
+      "囗",
+      "口",
+      16
+    ],
+    [
+      "Mincho",
+      "潁",
+      "穎",
+      16
+    ],
+    [
+      "Mincho",
+      "煕",
+      "熙",
+      16
+    ],
+    [
+      "Mincho",
+      "瞹",
+      "曖",
+      16
+    ],
+    [
+      "Mincho",
+      "矇",
+      "曚",
+      16
+    ],
+    [
+      "Mincho",
+      "箏",
+      "筝",
+      16
+    ],
+    [
+      "Mincho",
+      "鑽",
+      "鑚",
+      16
+    ],
+    [
+      "Mincho",
+      "陜",
+      "陝",
+      16
+    ],
+    [
+      "Mincho",
+      "鶇",
+      "鶫",
+      16
+    ],
+    [
+      "Mincho",
+      "熙",
+      "煕",
+      16
+    ],
+    [
+      "Gothic",
+      "洶",
+      "洵",
+      48
+    ],
+    [
+      "Gothic",
+      "箏",
+      "筝",
+      48
+    ],
+    [
+      "Gothic",
+      "紿",
+      "給",
+      48
+    ],
+    [
+      "Gothic",
+      "鶇",
+      "鶫",
+      48
+    ],
+    [
+      "Gothic",
+      "瞥",
+      "暼",
+      24
+    ],
+    [
+      "Gothic",
+      "寶",
+      "寳",
+      24
+    ],
+    [
+      "Gothic",
+      "洶",
+      "洵",
+      24
+    ],
+    [
+      "Gothic",
+      "瞹",
+      "曖",
+      24
+    ],
+    [
+      "Gothic",
+      "箏",
+      "筝",
+      24
+    ],
+    [
+      "Gothic",
+      "鶇",
+      "鶫",
+      24
+    ],
+    [
+      "Gothic",
+      "顔",
+      "顏",
+      16
+    ],
+    [
+      "Gothic",
+      "繊",
+      "纎",
+      16
+    ],
+    [
+      "Gothic",
+      "釆",
+      "采",
+      16
+    ],
+    [
+      "Gothic",
+      "輸",
+      "輪",
+      16
+    ],
+    [
+      "Gothic",
+      "輪",
+      "輸",
+      16
+    ],
+    [
+      "Gothic",
+      "寶",
+      "寳",
+      16
+    ],
+    [
+      "Gothic",
+      "洶",
+      "洵",
+      16
+    ],
+    [
+      "Gothic",
+      "煕",
+      "熙",
+      16
+    ],
+    [
+      "Gothic",
+      "筺",
+      "筐",
+      16
+    ],
+    [
+      "Gothic",
+      "箏",
+      "筝",
+      16
+    ],
+    [
+      "Gothic",
+      "紿",
+      "給",
+      16
+    ],
+    [
+      "Gothic",
+      "繩",
+      "縄",
+      16
+    ],
+    [
+      "Gothic",
+      "譛",
+      "譖",
+      16
+    ],
+    [
+      "Gothic",
+      "闡",
+      "闥",
+      16
+    ],
+    [
+      "Gothic",
+      "鶇",
+      "鶫",
+      16
+    ]
+  ]
+}

@@ -1,0 +1,457 @@
+{
+  "audit": "4d95ae5bafa901f8a04c6bb9ee8c4f581b4bc3a961d8bd5ec55f9a9f70e42130",
+  "sizes": [
+    48,
+    24,
+    16
+  ],
+  "options": [
+    {},
+    {
+      "seed": 1
+    },
+    {
+      "seed": 2
+    },
+    {
+      "seed": 3
+    },
+    {
+      "seed": 4
+    },
+    {
+      "seed": 5
+    },
+    {
+      "seed": 6
+    },
+    {
+      "seed": 7
+    },
+    {
+      "seed": 8
+    },
+    {
+      "seed": 9
+    },
+    {
+      "seed": 10
+    },
+    {
+      "seed": 11
+    },
+    {
+      "seed": 12
+    },
+    {
+      "seed": 0,
+      "aperture": -0.3
+    },
+    {
+      "seed": 0,
+      "aperture": 0.3
+    },
+    {
+      "seed": 0,
+      "size": 0.98
+    },
+    {
+      "seed": 0,
+      "size": 1.02
+    },
+    {
+      "seed": 0,
+      "horizontal": 0.94
+    },
+    {
+      "seed": 0,
+      "vertical": 0.94
+    },
+    {
+      "seed": 1,
+      "aperture": -0.3
+    },
+    {
+      "seed": 1,
+      "aperture": 0.3
+    },
+    {
+      "seed": 1,
+      "size": 0.98
+    },
+    {
+      "seed": 1,
+      "size": 1.02
+    },
+    {
+      "seed": 1,
+      "horizontal": 0.94
+    },
+    {
+      "seed": 1,
+      "vertical": 0.94
+    },
+    {
+      "seed": 2,
+      "aperture": -0.3
+    },
+    {
+      "seed": 2,
+      "aperture": 0.3
+    },
+    {
+      "seed": 2,
+      "size": 0.98
+    },
+    {
+      "seed": 2,
+      "size": 1.02
+    },
+    {
+      "seed": 2,
+      "horizontal": 0.94
+    },
+    {
+      "seed": 2,
+      "vertical": 0.94
+    },
+    {
+      "seed": 3,
+      "aperture": -0.3
+    },
+    {
+      "seed": 3,
+      "aperture": 0.3
+    },
+    {
+      "seed": 3,
+      "size": 0.98
+    },
+    {
+      "seed": 3,
+      "size": 1.02
+    },
+    {
+      "seed": 3,
+      "horizontal": 0.94
+    },
+    {
+      "seed": 3,
+      "vertical": 0.94
+    }
+  ],
+  "suggestions": {
+    "Mincho": {
+      "卿": {
+        "index": 13,
+        "distance": 0.008299,
+        "font_sha256": "a5049976af14354d8ea6a9a5773c556f6e72ed6066f95a4e398c6701a8322aa0",
+        "margins": [
+          5.5589,
+          5.5057,
+          3.492
+        ]
+      },
+      "哲": {
+        "index": 8,
+        "distance": 0.098425,
+        "font_sha256": "ceeaa97b62826baa3d87ed7a4c7efa63472a5f7234e090dd62594620d58337de",
+        "margins": [
+          3.8135,
+          3.5159,
+          1.9699
+        ]
+      },
+      "囗": {
+        "index": 3,
+        "distance": 0.053967,
+        "font_sha256": "7e166ac5553b9df2aa282950d78c75a90002c3dc6f933ea502a45c87b7539906",
+        "margins": [
+          6.5702,
+          7.9723,
+          8.1
+        ]
+      },
+      "奥": {
+        "index": 12,
+        "distance": 0.026123,
+        "font_sha256": "c296014580578cbabb5010c924a11e3b01f05184ff494100c26091f26a259ece",
+        "margins": [
+          3.9864,
+          3.8463,
+          3.2308
+        ]
+      },
+      "捜": {
+        "index": 13,
+        "distance": 0.028951,
+        "font_sha256": "a5049976af14354d8ea6a9a5773c556f6e72ed6066f95a4e398c6701a8322aa0",
+        "margins": [
+          2.6304,
+          2.3279,
+          1.6516
+        ]
+      },
+      "潁": {
+        "index": 34,
+        "distance": 0.917831,
+        "font_sha256": "013362a92f669fd6674be0df0717c8e92237d51121f3bd3368f2a5bec5f51f39",
+        "margins": [
+          3.7103,
+          2.7714,
+          0.0472
+        ]
+      },
+      "煕": {
+        "index": 2,
+        "distance": 0.044341,
+        "font_sha256": "6adebfe2c14ba44ec16455190e184031a0d786e6dcdf711c39013880a3139a6a",
+        "margins": [
+          0.5749,
+          0.3284,
+          1.1404
+        ]
+      },
+      "畷": {
+        "index": 31,
+        "distance": 0.043482,
+        "font_sha256": "cd1cc272e710df0546a1a638b4e02076aa419e57d445842a54e74b7c767c85c0",
+        "margins": [
+          6.7721,
+          6.9038,
+          5.0268
+        ]
+      },
+      "瞥": {
+        "index": 9,
+        "distance": 0.056807,
+        "font_sha256": "5d5851630ba0be7b5845599cd8266009978ff22680550b06128fbe6c33a52cd4",
+        "margins": [
+          1.055,
+          1.7366,
+          2.7883
+        ]
+      },
+      "瞭": {
+        "index": 19,
+        "distance": 0.036036,
+        "font_sha256": "392d967215c251ca6ebbaa7a916610111944d6801944612fd0b3959cf6fddb04",
+        "margins": [
+          0.3679,
+          1.5043,
+          0.8932
+        ]
+      },
+      "矇": {
+        "index": 9,
+        "distance": 0.020685,
+        "font_sha256": "5d5851630ba0be7b5845599cd8266009978ff22680550b06128fbe6c33a52cd4",
+        "margins": [
+          0.2908,
+          0.0093,
+          0.5348
+        ]
+      },
+      "諌": {
+        "index": 20,
+        "distance": 0.042667,
+        "font_sha256": "cc977c9af5bb6f3b1cd5c83100ef6440ae2d5c307f8da70f12c989bdb38e7736",
+        "margins": [
+          4.4192,
+          4.2469,
+          3.1705
+        ]
+      },
+      "輸": {
+        "index": 14,
+        "distance": 0.002559,
+        "font_sha256": "47484ada34c89c5cc3037c75a228ee3a254a7c7beb7528ba31ddb4841a5cea72",
+        "margins": [
+          2.4743,
+          2.0086,
+          1.7053
+        ]
+      },
+      "鑽": {
+        "index": 20,
+        "distance": 0.036374,
+        "font_sha256": "cc977c9af5bb6f3b1cd5c83100ef6440ae2d5c307f8da70f12c989bdb38e7736",
+        "margins": [
+          4.4203,
+          5.1642,
+          3.0811
+        ]
+      },
+      "陜": {
+        "index": 3,
+        "distance": 0.279276,
+        "font_sha256": "7e166ac5553b9df2aa282950d78c75a90002c3dc6f933ea502a45c87b7539906",
+        "margins": [
+          1.5289,
+          0.8971,
+          0.0115
+        ]
+      },
+      "鳥": {
+        "index": 15,
+        "distance": 0.677499,
+        "font_sha256": "bdb005d76c101233de3394702b4395fe1fb1689567d8bee4434f0d735e67259e",
+        "margins": [
+          1.3416,
+          0.8836,
+          0.054
+        ]
+      }
+    },
+    "Gothic": {
+      "洶": {
+        "index": 19,
+        "distance": 0.048764,
+        "font_sha256": "05294d9273d52bfaa7d32409933a8a1bdba43be27dec23e297c2c86c051828b1",
+        "margins": [
+          1.3752,
+          1.9637,
+          1.5434
+        ]
+      },
+      "煕": {
+        "index": 32,
+        "distance": 0.049244,
+        "font_sha256": "dfc6fb8ab95654029843ca6b62c8b710215bf9d0e2e20c3304943ce71ec6fdd7",
+        "margins": [
+          0.1488,
+          0.5796,
+          0.0081
+        ]
+      },
+      "瞥": {
+        "index": 19,
+        "distance": 0.063426,
+        "font_sha256": "05294d9273d52bfaa7d32409933a8a1bdba43be27dec23e297c2c86c051828b1",
+        "margins": [
+          0.8538,
+          0.0321,
+          0.8573
+        ]
+      },
+      "瞹": {
+        "index": 26,
+        "distance": 0.051977,
+        "font_sha256": "f582f24b63e919f8e1306883c53d15ccf93ed6f59c122fcd433f35eb582bec50",
+        "margins": [
+          1.8095,
+          1.0154,
+          2.0946
+        ]
+      },
+      "筺": {
+        "index": 10,
+        "distance": 0.051599,
+        "font_sha256": "a321de9b2db270c7695081d764bba7cd9ee3427ba4aad1b5f6c47b776e4acd7c",
+        "margins": [
+          1.7646,
+          0.6021,
+          0.6442
+        ]
+      },
+      "繊": {
+        "index": 11,
+        "distance": 0.065132,
+        "font_sha256": "f1402a903390c89dd86619f3043ce028cb36b1ef39a64abf5c3a57d62893f59c",
+        "margins": [
+          1.7104,
+          0.9325,
+          0.29
+        ]
+      },
+      "繩": {
+        "index": 32,
+        "distance": 0.150533,
+        "font_sha256": "dfc6fb8ab95654029843ca6b62c8b710215bf9d0e2e20c3304943ce71ec6fdd7",
+        "margins": [
+          4.2372,
+          1.0564,
+          5.4143
+        ]
+      },
+      "譛": {
+        "index": 11,
+        "distance": 0.155504,
+        "font_sha256": "f1402a903390c89dd86619f3043ce028cb36b1ef39a64abf5c3a57d62893f59c",
+        "margins": [
+          4.1496,
+          3.7553,
+          2.3241
+        ]
+      },
+      "輪": {
+        "index": 2,
+        "distance": 0.016052,
+        "font_sha256": "ac95e1bae183d512f82c7c88655a9196d96f9a7cea22bfcdab229bc10f4323fa",
+        "margins": [
+          7.8685,
+          5.5294,
+          2.8142
+        ]
+      },
+      "輸": {
+        "index": 13,
+        "distance": 0.028459,
+        "font_sha256": "22d5f9cebc8efb3fd22be3bf4a9c07cf2c6eb77f8f8a59f7d1e877e6246cca52",
+        "margins": [
+          2.296,
+          2.7288,
+          1.2389
+        ]
+      },
+      "釆": {
+        "index": 25,
+        "distance": 0.039728,
+        "font_sha256": "ef2158c0396585b4dae44fa75f1c4ad2a301ad565a4fd0e68aef09ad6d1616e2",
+        "margins": [
+          2.0753,
+          2.8455,
+          0.0463
+        ]
+      },
+      "闡": {
+        "index": 31,
+        "distance": 0.046889,
+        "font_sha256": "dff557fb8b0193c9f52be05dbbb59d2d8be89721d8157abe84c7eadf19f5f385",
+        "margins": [
+          4.6848,
+          4.4971,
+          1.8766
+        ]
+      },
+      "顔": {
+        "index": 6,
+        "distance": 0.166828,
+        "font_sha256": "7867ccc1c4c91cafe4aea1c4ddca2e89e5f74fa79da9cd0562a46e886dbb3b93",
+        "margins": [
+          2.4491,
+          4.0101,
+          1.9478
+        ]
+      }
+    }
+  },
+  "unresolved": {
+    "Mincho": [
+      "熙",
+      "瞹",
+      "箏",
+      "鶇"
+    ],
+    "Gothic": [
+      "寶",
+      "箏",
+      "紿",
+      "鶇"
+    ]
+  },
+  "preview": {
+    "Mincho": "5849c7b7708d07296455d498495ad5d28b22d3272fbb6a616ef2c85a15929e42",
+    "Gothic": "6db5e05a92b343eb4dded1feb7d395360c22912e746ed195c3a1ad0e4dafcb6a"
+  }
+}

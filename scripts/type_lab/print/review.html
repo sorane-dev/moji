@@ -1,0 +1,54 @@
+<div class="intro">
+  <h1>読み違いの候補を校正する</h1>
+  <p class="note">試作フォントの漢字6,355字を48・24・16 px で描き、識別器の第一候補と入力が異なる箇所を集めました。明朝 {{m}} 字、ゴシック {{g}} 字です。字形や読みやすさに問題があるかは、目で確認してください。</p>
+  <p class="note">各組の左が入力。右は第一候補の文字を同じ試作フォントで描いたものです。識別時の実寸と拡大図を並べました。</p>
+  <p class="note">{{alternatives}} 件は「別案と見比べる」で調整例も開けます。初案と別案を見比べてから、作字室で必要な画を直してください。</p>
+</div>
+<div class="filters row">
+  <div class="row">
+    <select id="style" aria-label="書体"><option value="">両書体</option><option value="Mincho">明朝</option><option value="Gothic">ゴシック</option></select>
+    <select id="px" aria-label="文字サイズ"><option value="">全サイズ</option><option value="16">16 px</option><option value="24">24 px</option><option value="48">48 px</option></select>
+    <input id="q" aria-label="字または符号で検索" placeholder="漢字・U+…">
+    <select id="filter" aria-label="判断で絞り込む"><option value="">全件</option><option>未確認</option><option>要修正</option><option>確認済</option></select>
+  </div>
+  <div class="row">
+    <small id="counter" aria-live="polite"></small>
+    <button type="button" id="csv" class="chip">校正結果を保存</button>
+  </div>
+</div>
+<small class="screen">判断はこのページを開いている間だけ保持します。必要に応じて全件を CSV で保存してください。</small>
+<div class="grid">{{pairs}}</div>
+<section>
+  <h2>この表の見方</h2>
+  <p class="note">識別器は実在の22書体・ウェイトを学習した、6,355字から一字を選ぶ評価専用のモデルです。入力には作字モデルが学習した字も含みます。第一候補が合っていても字体・字形が正しいとは限りません。異体字の扱いや印刷時の品質は別途ご確認ください。残り3,695字と新しい合成字は、識別対象の範囲外です。</p>
+  <p class="note">別案は、墨の塊と閉じた白の数を保ち、黒みや字面の変化を抑えた候補から、同じ識別器で三つのサイズとも入力と一致した案を選びました。人による可読性の検証はこれからです。配布する試作フォントは初案のままです。</p>
+</section>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const items=Array.from(document.querySelectorAll("article"));
+function filter() {
+  let count=0;
+  const q=$("q").value.toUpperCase().trim();
+  for(const el of items) {
+    const d=el.dataset;
+    const ok=(!$("style").value||d.style===$("style").value)&&(!$("px").value||d.sizes.split("/").includes($("px").value))
+      &&(!$("filter").value||el.querySelector("select").value===$("filter").value)&&(!q||d.keys.includes(q));
+    el.hidden=!ok;
+    if(ok) count++;
+  }
+  $("counter").textContent=count+" / "+items.length+" 組";
+}
+document.addEventListener("input",filter);
+$("csv").onclick=()=>{
+ const rows=["書体,入力,入力符号,第一候補,候補符号,サイズ(px),判断"];
+ for(const item of items) {
+   const d=item.dataset;
+   rows.push([d.name,...d.keys.split(" "),d.sizes,item.querySelector("select").value].join(","));
+ }
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+ a.download="moji-review.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+filter();
+</script>

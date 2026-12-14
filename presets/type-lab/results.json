@@ -1,0 +1,2122 @@
+{
+  "model": "a8ed7c39db4869b85426a990f92ef667b7969647ec8c8535a0eaf56c8ebfa2bc",
+  "layout_model": "28a014505d913b3464b3de5ec90b8008ead5a49805e706966c6e39d0cc1eb675",
+  "dictionary": "137f2f2d0a51e98fe56bea5575ca09b861cb11e7f816bdcb6de019c2d520ec24",
+  "profiles": "e01e0aea4a5c8c8769c60c0432941d9a29c4c2f4ba2c777610c82c31508ae5cf",
+  "test": "89942d83efa00383642ee2cd685e50be47a50d851a617af994a79ebebf548e22",
+  "optics": {
+    "all": {
+      "cases": 18924,
+      "characters": 696,
+      "flow": {
+        "ink": 0.715148,
+        "center": 1.797929,
+        "span": 1.940129,
+        "gap": 1.435148,
+        "topology": 0.562989,
+        "horizontal": 0.734088,
+        "vertical": 1.115199,
+        "entry": 2.918623,
+        "middle": 2.52528,
+        "exit": 2.296091,
+        "gray25": 14.493526,
+        "iou": 0.599678
+      },
+      "global": {
+        "ink": 0.72127,
+        "center": 1.828584,
+        "span": 1.922268,
+        "gap": 1.464041,
+        "topology": 0.566793,
+        "horizontal": 0.951467,
+        "vertical": 1.397328,
+        "entry": 3.343815,
+        "middle": 3.044268,
+        "exit": 2.567779,
+        "gray25": 14.49456,
+        "iou": 0.599727
+      },
+      "heuristic": {
+        "ink": 0.724769,
+        "center": 1.828558,
+        "span": 1.979893,
+        "gap": 1.442893,
+        "topology": 0.577256,
+        "horizontal": 0.768277,
+        "vertical": 1.233413,
+        "entry": 2.930781,
+        "middle": 2.55847,
+        "exit": 2.332438,
+        "gray25": 14.663846,
+        "iou": 0.597076
+      },
+      "local": {
+        "ink": 1.306653,
+        "center": 3.230303,
+        "span": 4.436747,
+        "gap": 1.74882,
+        "topology": 0.553319,
+        "horizontal": 0.51407,
+        "vertical": 0.808673,
+        "entry": 2.681789,
+        "middle": 2.307954,
+        "exit": 2.109202,
+        "gray25": 15.921608,
+        "iou": 0.56807
+      },
+      "mean": {
+        "ink": 0.711249,
+        "center": 1.790383,
+        "span": 1.934263,
+        "gap": 1.433817,
+        "topology": 0.564257,
+        "horizontal": 0.733989,
+        "vertical": 1.114093,
+        "entry": 2.921081,
+        "middle": 2.530171,
+        "exit": 2.303095,
+        "gray25": 14.490071,
+        "iou": 0.59988
+      },
+      "no_brush": {
+        "ink": 0.714861,
+        "center": 1.821189,
+        "span": 1.925095,
+        "gap": 1.443131,
+        "topology": 0.561879,
+        "horizontal": 0.741196,
+        "vertical": 1.259184,
+        "entry": 3.513461,
+        "middle": 3.195893,
+        "exit": 2.626895,
+        "gray25": 14.583859,
+        "iou": 0.598071
+      },
+      "probes": {
+        "ink": 2.044495,
+        "center": 3.274659,
+        "span": 4.219642,
+        "gap": 1.747183,
+        "topology": 0.596438,
+        "horizontal": 0.928419,
+        "vertical": 1.23839,
+        "entry": 3.568579,
+        "middle": 3.195247,
+        "exit": 2.876653,
+        "gray25": 15.735225,
+        "iou": 0.570778
+      },
+      "sampled": {
+        "ink": 1.852085,
+        "center": 3.463869,
+        "span": 4.426126,
+        "gap": 1.831465,
+        "topology": 0.568484,
+        "horizontal": 0.928618,
+        "vertical": 1.243142,
+        "entry": 3.146858,
+        "middle": 2.674576,
+        "exit": 2.423212,
+        "gray25": 16.105024,
+        "iou": 0.562449
+      },
+      "standard": {
+        "ink": 8.631624,
+        "center": 3.039078,
+        "span": 5.441741,
+        "gap": 3.270095,
+        "topology": 0.585394,
+        "horizontal": 2.53557,
+        "vertical": 4.337316,
+        "entry": 4.859853,
+        "middle": 4.815265,
+        "exit": 4.625886,
+        "gray25": 17.42573,
+        "iou": 0.524062
+      },
+      "uncalibrated": {
+        "ink": 0.830139,
+        "center": 1.794453,
+        "span": 1.998203,
+        "gap": 1.491427,
+        "topology": 0.563623,
+        "horizontal": 0.697423,
+        "vertical": 1.180135,
+        "entry": 2.880389,
+        "middle": 2.513575,
+        "exit": 2.301193,
+        "gray25": 14.540675,
+        "iou": 0.598155
+      },
+      "unprotected": {
+        "ink": 0.706435,
+        "center": 1.772436,
+        "span": 1.866968,
+        "gap": 1.435775,
+        "topology": 0.632424,
+        "horizontal": 0.700857,
+        "vertical": 1.010595,
+        "entry": 2.93581,
+        "middle": 2.46851,
+        "exit": 2.298866,
+        "gray25": 14.318238,
+        "iou": 0.602978
+      },
+      "wins_over_sampled": {
+        "ink": 14497,
+        "gap": 12690,
+        "span": 15720,
+        "center": 15053,
+        "topology": 1600
+      }
+    },
+    "random": {
+      "cases": 17160,
+      "characters": 633,
+      "flow": {
+        "ink": 0.715884,
+        "center": 1.794686,
+        "span": 1.931469,
+        "gap": 1.431427,
+        "topology": 0.581061,
+        "horizontal": 0.736381,
+        "vertical": 1.128928,
+        "entry": 2.910122,
+        "middle": 2.542044,
+        "exit": 2.32028,
+        "gray25": 14.675592,
+        "iou": 0.597178
+      },
+      "global": {
+        "ink": 0.723415,
+        "center": 1.825327,
+        "span": 1.916783,
+        "gap": 1.458984,
+        "topology": 0.586014,
+        "horizontal": 0.96519,
+        "vertical": 1.411938,
+        "entry": 3.333467,
+        "middle": 3.047812,
+        "exit": 2.588243,
+        "gray25": 14.684345,
+        "iou": 0.597015
+      },
+      "heuristic": {
+        "ink": 0.726685,
+        "center": 1.826833,
+        "span": 1.975087,
+        "gap": 1.440858,
+        "topology": 0.59458,
+        "horizontal": 0.774546,
+        "vertical": 1.243404,
+        "entry": 2.918872,
+        "middle": 2.567636,
+        "exit": 2.35117,
+        "gray25": 14.846348,
+        "iou": 0.594573
+      },
+      "local": {
+        "ink": 1.319368,
+        "center": 3.252418,
+        "span": 4.430012,
+        "gap": 1.757555,
+        "topology": 0.57162,
+        "horizontal": 0.518151,
+        "vertical": 0.814824,
+        "entry": 2.664373,
+        "middle": 2.314015,
+        "exit": 2.125143,
+        "gray25": 16.179938,
+        "iou": 0.564014
+      },
+      "mean": {
+        "ink": 0.712071,
+        "center": 1.786709,
+        "span": 1.927914,
+        "gap": 1.430455,
+        "topology": 0.581876,
+        "horizontal": 0.736304,
+        "vertical": 1.128652,
+        "entry": 2.910981,
+        "middle": 2.550213,
+        "exit": 2.328955,
+        "gray25": 14.671891,
+        "iou": 0.597362
+      },
+      "no_brush": {
+        "ink": 0.715939,
+        "center": 1.817272,
+        "span": 1.920804,
+        "gap": 1.438322,
+        "topology": 0.580128,
+        "horizontal": 0.744483,
+        "vertical": 1.271055,
+        "entry": 3.513747,
+        "middle": 3.205783,
+        "exit": 2.649172,
+        "gray25": 14.769096,
+        "iou": 0.595509
+      },
+      "probes": {
+        "ink": 2.072312,
+        "center": 3.319573,
+        "span": 4.198543,
+        "gap": 1.750521,
+        "topology": 0.61352,
+        "horizontal": 0.940515,
+        "vertical": 1.258764,
+        "entry": 3.564863,
+        "middle": 3.211017,
+        "exit": 2.889939,
+        "gray25": 15.979059,
+        "iou": 0.567047
+      },
+      "sampled": {
+        "ink": 1.870655,
+        "center": 3.500805,
+        "span": 4.420775,
+        "gap": 1.838089,
+        "topology": 0.586247,
+        "horizontal": 0.938611,
+        "vertical": 1.259018,
+        "entry": 3.131945,
+        "middle": 2.674623,
+        "exit": 2.431159,
+        "gray25": 16.372138,
+        "iou": 0.558152
+      },
+      "standard": {
+        "ink": 8.665326,
+        "center": 3.07331,
+        "span": 5.396154,
+        "gap": 3.270226,
+        "topology": 0.602564,
+        "horizontal": 2.524614,
+        "vertical": 4.305901,
+        "entry": 4.824725,
+        "middle": 4.791583,
+        "exit": 4.611142,
+        "gray25": 17.592174,
+        "iou": 0.522334
+      },
+      "uncalibrated": {
+        "ink": 0.833668,
+        "center": 1.791038,
+        "span": 1.991434,
+        "gap": 1.489689,
+        "topology": 0.58176,
+        "horizontal": 0.701802,
+        "vertical": 1.19349,
+        "entry": 2.872746,
+        "middle": 2.526894,
+        "exit": 2.327465,
+        "gray25": 14.723383,
+        "iou": 0.595626
+      },
+      "unprotected": {
+        "ink": 0.706799,
+        "center": 1.766872,
+        "span": 1.856498,
+        "gap": 1.43362,
+        "topology": 0.650117,
+        "horizontal": 0.702305,
+        "vertical": 1.019647,
+        "entry": 2.931623,
+        "middle": 2.4847,
+        "exit": 2.334326,
+        "gray25": 14.495808,
+        "iou": 0.600557
+      },
+      "wins_over_sampled": {
+        "ink": 13180,
+        "gap": 11583,
+        "span": 14269,
+        "center": 13765,
+        "topology": 1470
+      },
+      "paired_95_probes": {
+        "ink": [
+          1.29529,
+          1.41581
+        ],
+        "center": [
+          1.42276,
+          1.62476
+        ],
+        "span": [
+          2.17252,
+          2.35814
+        ],
+        "gap": [
+          0.28379,
+          0.35386
+        ],
+        "topology": [
+          0.02143,
+          0.04363
+        ]
+      },
+      "paired_95_sampled": {
+        "ink": [
+          1.09404,
+          1.21756
+        ],
+        "center": [
+          1.60661,
+          1.80577
+        ],
+        "span": [
+          2.39311,
+          2.58404
+        ],
+        "gap": [
+          0.37406,
+          0.43794
+        ],
+        "topology": [
+          -0.00332,
+          0.0145
+        ]
+      }
+    },
+    "held_family": {
+      "cases": 2532,
+      "characters": 633,
+      "flow": {
+        "ink": 1.250942,
+        "center": 2.422011,
+        "span": 3.273104,
+        "gap": 1.541931,
+        "topology": 0.636651,
+        "horizontal": 1.269983,
+        "vertical": 1.689365,
+        "entry": 3.735311,
+        "middle": 3.301097,
+        "exit": 2.903844,
+        "gray25": 16.371584,
+        "iou": 0.630936
+      },
+      "global": {
+        "ink": 1.238762,
+        "center": 2.522957,
+        "span": 3.32109,
+        "gap": 1.576194,
+        "topology": 0.642575,
+        "horizontal": 1.325582,
+        "vertical": 1.801585,
+        "entry": 3.880742,
+        "middle": 3.723419,
+        "exit": 3.11917,
+        "gray25": 16.159561,
+        "iou": 0.634637
+      },
+      "heuristic": {
+        "ink": 1.261457,
+        "center": 2.495191,
+        "span": 3.163507,
+        "gap": 1.558185,
+        "topology": 0.620853,
+        "horizontal": 1.345586,
+        "vertical": 1.770886,
+        "entry": 3.756343,
+        "middle": 3.306168,
+        "exit": 2.949023,
+        "gray25": 16.625754,
+        "iou": 0.626792
+      },
+      "local": {
+        "ink": 1.795308,
+        "center": 3.13758,
+        "span": 4.084321,
+        "gap": 1.828618,
+        "topology": 0.593207,
+        "horizontal": 0.924298,
+        "vertical": 1.62522,
+        "entry": 3.371089,
+        "middle": 3.019949,
+        "exit": 2.743423,
+        "gray25": 17.584523,
+        "iou": 0.606664
+      },
+      "mean": {
+        "ink": 1.245093,
+        "center": 2.411654,
+        "span": 3.250987,
+        "gap": 1.548192,
+        "topology": 0.638626,
+        "horizontal": 1.270749,
+        "vertical": 1.715665,
+        "entry": 3.719255,
+        "middle": 3.295542,
+        "exit": 2.918585,
+        "gray25": 16.359411,
+        "iou": 0.631167
+      },
+      "no_brush": {
+        "ink": 1.249475,
+        "center": 2.487185,
+        "span": 3.294036,
+        "gap": 1.538636,
+        "topology": 0.630332,
+        "horizontal": 1.218626,
+        "vertical": 2.000389,
+        "entry": 4.091718,
+        "middle": 3.970531,
+        "exit": 3.229225,
+        "gray25": 16.301882,
+        "iou": 0.632283
+      },
+      "probes": {
+        "ink": 2.229265,
+        "center": 3.216916,
+        "span": 3.902251,
+        "gap": 1.899002,
+        "topology": 0.666272,
+        "horizontal": 1.323559,
+        "vertical": 1.450274,
+        "entry": 4.107833,
+        "middle": 3.722851,
+        "exit": 3.525322,
+        "gray25": 17.386365,
+        "iou": 0.606641
+      },
+      "sampled": {
+        "ink": 2.346281,
+        "center": 3.392593,
+        "span": 4.148499,
+        "gap": 1.983106,
+        "topology": 0.567141,
+        "horizontal": 1.319095,
+        "vertical": 1.523352,
+        "entry": 3.420715,
+        "middle": 3.121008,
+        "exit": 2.925137,
+        "gray25": 17.829784,
+        "iou": 0.599993
+      },
+      "standard": {
+        "ink": 11.864926,
+        "center": 3.132769,
+        "span": 8.673381,
+        "gap": 3.614283,
+        "topology": 0.572275,
+        "horizontal": 4.504203,
+        "vertical": 4.284284,
+        "entry": 5.709045,
+        "middle": 5.719891,
+        "exit": 6.125926,
+        "gray25": 20.457384,
+        "iou": 0.517308
+      },
+      "uncalibrated": {
+        "ink": 2.076642,
+        "center": 2.431968,
+        "span": 3.83985,
+        "gap": 1.823938,
+        "topology": 0.628752,
+        "horizontal": 0.960227,
+        "vertical": 2.085358,
+        "entry": 3.499341,
+        "middle": 3.141097,
+        "exit": 2.935519,
+        "gray25": 16.568537,
+        "iou": 0.623933
+      },
+      "unprotected": {
+        "ink": 1.245782,
+        "center": 2.371255,
+        "span": 3.319905,
+        "gap": 1.554077,
+        "topology": 0.737362,
+        "horizontal": 1.216488,
+        "vertical": 1.66501,
+        "entry": 3.745788,
+        "middle": 3.238038,
+        "exit": 2.940026,
+        "gray25": 16.186437,
+        "iou": 0.634216
+      },
+      "wins_over_sampled": {
+        "ink": 1801,
+        "gap": 1616,
+        "span": 1454,
+        "center": 1703,
+        "topology": 172
+      },
+      "paired_95_probes": {
+        "ink": [
+          0.89922,
+          1.05995
+        ],
+        "center": [
+          0.67416,
+          0.91463
+        ],
+        "span": [
+          0.49486,
+          0.76106
+        ],
+        "gap": [
+          0.30513,
+          0.40854
+        ],
+        "topology": [
+          0.01263,
+          0.04818
+        ]
+      },
+      "paired_95_sampled": {
+        "ink": [
+          1.00566,
+          1.18095
+        ],
+        "center": [
+          0.85329,
+          1.08035
+        ],
+        "span": [
+          0.73736,
+          1.01166
+        ],
+        "gap": [
+          0.39115,
+          0.48978
+        ],
+        "topology": [
+          -0.08768,
+          -0.05055
+        ]
+      }
+    },
+    "specimens": {
+      "cases": 1764,
+      "characters": 63,
+      "standard": {
+        "ink": 8.303768,
+        "center": 2.70608,
+        "span": 5.885204,
+        "gap": 3.268821,
+        "topology": 0.418367,
+        "horizontal": 2.641521,
+        "vertical": 4.638457,
+        "entry": 5.254905,
+        "middle": 5.079874,
+        "exit": 4.790723,
+        "gray25": 15.806583,
+        "iou": 0.54087
+      },
+      "probes": {
+        "ink": 1.773898,
+        "center": 2.837746,
+        "span": 4.424887,
+        "gap": 1.714713,
+        "topology": 0.430272,
+        "horizontal": 0.811454,
+        "vertical": 1.043087,
+        "entry": 3.610379,
+        "middle": 3.01905,
+        "exit": 2.728129,
+        "gray25": 13.363237,
+        "iou": 0.607076
+      },
+      "sampled": {
+        "ink": 1.67144,
+        "center": 3.104557,
+        "span": 4.478175,
+        "gap": 1.767024,
+        "topology": 0.395692,
+        "horizontal": 0.83198,
+        "vertical": 1.090953,
+        "entry": 3.314571,
+        "middle": 2.674055,
+        "exit": 2.334366,
+        "gray25": 13.506567,
+        "iou": 0.604249
+      },
+      "flow": {
+        "ink": 0.707987,
+        "center": 1.829476,
+        "span": 2.024376,
+        "gap": 1.471348,
+        "topology": 0.387188,
+        "horizontal": 0.711916,
+        "vertical": 0.983593,
+        "entry": 3.014228,
+        "middle": 2.337971,
+        "exit": 2.025662,
+        "gray25": 12.722406,
+        "iou": 0.624004
+      },
+      "wins_over_sampled": {
+        "ink": 1317,
+        "gap": 1107,
+        "span": 1451,
+        "center": 1288,
+        "topology": 130
+      }
+    },
+    "dense": {
+      "cases": 2700,
+      "characters": 103,
+      "standard": {
+        "ink": 9.430282,
+        "center": 3.135687,
+        "span": 5.207778,
+        "gap": 2.803191,
+        "topology": 0.859259,
+        "horizontal": 2.316518,
+        "vertical": 3.759764,
+        "entry": 4.654728,
+        "middle": 4.295857,
+        "exit": 4.454405,
+        "gray25": 19.474296,
+        "iou": 0.530549
+      },
+      "probes": {
+        "ink": 2.945174,
+        "center": 3.450839,
+        "span": 4.13463,
+        "gap": 1.515553,
+        "topology": 0.825185,
+        "horizontal": 1.469934,
+        "vertical": 1.99548,
+        "entry": 4.248648,
+        "middle": 3.943239,
+        "exit": 3.571513,
+        "gray25": 18.045418,
+        "iou": 0.565425
+      },
+      "sampled": {
+        "ink": 2.376607,
+        "center": 3.514563,
+        "span": 4.348333,
+        "gap": 1.558398,
+        "topology": 0.825926,
+        "horizontal": 1.34824,
+        "vertical": 1.847104,
+        "entry": 3.545654,
+        "middle": 3.171688,
+        "exit": 2.879967,
+        "gray25": 18.544737,
+        "iou": 0.552731
+      },
+      "flow": {
+        "ink": 0.82723,
+        "center": 1.503444,
+        "span": 1.818704,
+        "gap": 1.044596,
+        "topology": 0.821111,
+        "horizontal": 0.864867,
+        "vertical": 1.367524,
+        "entry": 3.257218,
+        "middle": 2.951707,
+        "exit": 2.731842,
+        "gray25": 16.461618,
+        "iou": 0.598609
+      },
+      "wins_over_sampled": {
+        "ink": 2146,
+        "gap": 1979,
+        "span": 2260,
+        "center": 2297,
+        "topology": 227
+      }
+    },
+    "regular": {
+      "cases": 4923,
+      "characters": 633,
+      "standard": {
+        "ink": 3.199867,
+        "center": 3.051125,
+        "span": 4.884826,
+        "gap": 1.628712,
+        "topology": 0.547227,
+        "horizontal": 1.272888,
+        "vertical": 0.968681,
+        "entry": 2.315357,
+        "middle": 2.122938,
+        "exit": 2.080547,
+        "gray25": 15.606917,
+        "iou": 0.538187
+      },
+      "probes": {
+        "ink": 1.698763,
+        "center": 3.125037,
+        "span": 4.062462,
+        "gap": 1.617904,
+        "topology": 0.540727,
+        "horizontal": 0.61472,
+        "vertical": 0.644559,
+        "entry": 2.239218,
+        "middle": 2.20079,
+        "exit": 2.059903,
+        "gray25": 16.054345,
+        "iou": 0.532911
+      },
+      "sampled": {
+        "ink": 1.43989,
+        "center": 3.367396,
+        "span": 4.080743,
+        "gap": 1.587671,
+        "topology": 0.511477,
+        "horizontal": 0.650757,
+        "vertical": 0.680021,
+        "entry": 2.092202,
+        "middle": 1.892273,
+        "exit": 1.663765,
+        "gray25": 16.171563,
+        "iou": 0.532734
+      },
+      "flow": {
+        "ink": 0.648228,
+        "center": 1.852361,
+        "span": 2.08115,
+        "gap": 1.357349,
+        "topology": 0.515133,
+        "horizontal": 0.482714,
+        "vertical": 0.722292,
+        "entry": 1.90395,
+        "middle": 1.733678,
+        "exit": 1.518474,
+        "gray25": 14.6825,
+        "iou": 0.570196
+      },
+      "wins_over_sampled": {
+        "ink": 3649,
+        "gap": 3111,
+        "span": 3805,
+        "center": 3813,
+        "topology": 362
+      }
+    },
+    "training_faces": {
+      "cases": 13362,
+      "characters": 633,
+      "standard": {
+        "ink": 8.245365,
+        "center": 3.063817,
+        "span": 4.812753,
+        "gap": 3.339185,
+        "topology": 0.61151,
+        "horizontal": 2.201,
+        "vertical": 4.435496,
+        "entry": 4.754004,
+        "middle": 4.701424,
+        "exit": 4.399366,
+        "gray25": 17.233601,
+        "iou": 0.519543
+      },
+      "probes": {
+        "ink": 2.086596,
+        "center": 3.330816,
+        "span": 4.231477,
+        "gap": 1.742163,
+        "topology": 0.600883,
+        "horizontal": 0.870936,
+        "vertical": 1.24891,
+        "entry": 3.486007,
+        "middle": 3.12378,
+        "exit": 2.797622,
+        "gray25": 15.698803,
+        "iou": 0.557239
+      },
+      "sampled": {
+        "ink": 1.823158,
+        "center": 3.512021,
+        "span": 4.459999,
+        "gap": 1.83694,
+        "topology": 0.589957,
+        "horizontal": 0.865466,
+        "vertical": 1.226372,
+        "entry": 3.083906,
+        "middle": 2.58412,
+        "exit": 2.340066,
+        "gray25": 16.093398,
+        "iou": 0.547946
+      },
+      "flow": {
+        "ink": 0.621052,
+        "center": 1.697701,
+        "span": 1.703562,
+        "gap": 1.423165,
+        "topology": 0.569975,
+        "horizontal": 0.645725,
+        "vertical": 1.046905,
+        "entry": 2.781633,
+        "middle": 2.413978,
+        "exit": 2.225135,
+        "gray25": 14.38678,
+        "iou": 0.588232
+      },
+      "wins_over_sampled": {
+        "ink": 10445,
+        "gap": 9118,
+        "span": 11666,
+        "center": 10990,
+        "topology": 1207
+      }
+    },
+    "held_weight": {
+      "cases": 1266,
+      "characters": 633,
+      "standard": {
+        "ink": 6.698614,
+        "center": 3.054583,
+        "span": 4.99921,
+        "gap": 1.85428,
+        "topology": 0.56872,
+        "horizontal": 1.975812,
+        "vertical": 2.984202,
+        "entry": 3.804879,
+        "middle": 3.888936,
+        "exit": 3.820025,
+        "gray25": 15.646305,
+        "iou": 0.561854
+      },
+      "probes": {
+        "ink": 1.607647,
+        "center": 3.406212,
+        "span": 4.443523,
+        "gap": 1.541769,
+        "topology": 0.64139,
+        "horizontal": 0.907573,
+        "vertical": 0.979687,
+        "entry": 3.310802,
+        "middle": 3.108713,
+        "exit": 2.594737,
+        "gray25": 16.122408,
+        "iou": 0.591379
+      },
+      "sampled": {
+        "ink": 1.420706,
+        "center": 3.598854,
+        "span": 4.551343,
+        "gap": 1.560187,
+        "topology": 0.585308,
+        "horizontal": 0.948319,
+        "vertical": 1.074406,
+        "entry": 3.060905,
+        "middle": 2.737346,
+        "exit": 2.404706,
+        "gray25": 16.398801,
+        "iou": 0.582182
+      },
+      "flow": {
+        "ink": 0.646674,
+        "center": 1.563663,
+        "span": 1.653633,
+        "gap": 1.297625,
+        "topology": 0.586888,
+        "horizontal": 0.624505,
+        "vertical": 0.872392,
+        "entry": 2.614825,
+        "middle": 2.37656,
+        "exit": 2.157994,
+        "gray25": 14.331881,
+        "iou": 0.624079
+      },
+      "wins_over_sampled": {
+        "ink": 934,
+        "gap": 849,
+        "span": 1149,
+        "center": 1072,
+        "topology": 91
+      }
+    }
+  },
+  "additional": {
+    "cases": 7390,
+    "characters": 3695,
+    "flow": {
+      "ink": 0.572139,
+      "center": 1.872065,
+      "span": 1.467253,
+      "gap": 1.269433,
+      "topology": 0.571042,
+      "horizontal": 0.432994,
+      "vertical": 0.606199,
+      "entry": 1.833922,
+      "middle": 1.759655,
+      "exit": 1.633243,
+      "gray25": 14.424475,
+      "iou": 0.576493
+    },
+    "probes": {
+      "ink": 1.284516,
+      "center": 3.606974,
+      "span": 4.479026,
+      "gap": 1.511686,
+      "topology": 0.608796,
+      "horizontal": 0.716546,
+      "vertical": 0.742956,
+      "entry": 2.243431,
+      "middle": 2.247686,
+      "exit": 2.092421,
+      "gray25": 16.322576,
+      "iou": 0.532844
+    },
+    "sampled": {
+      "ink": 1.221146,
+      "center": 3.867209,
+      "span": 4.446279,
+      "gap": 1.490355,
+      "topology": 0.581055,
+      "horizontal": 0.742975,
+      "vertical": 0.781277,
+      "entry": 2.127602,
+      "middle": 2.135926,
+      "exit": 1.786723,
+      "gray25": 16.487705,
+      "iou": 0.529758
+    },
+    "standard": {
+      "ink": 1.919944,
+      "center": 3.30948,
+      "span": 3.864276,
+      "gap": 1.386186,
+      "topology": 0.623139,
+      "horizontal": 0.831955,
+      "vertical": 0.990087,
+      "entry": 2.188559,
+      "middle": 2.148577,
+      "exit": 2.101949,
+      "gray25": 14.851317,
+      "iou": 0.55645
+    },
+    "wins_over_sampled": {
+      "ink": 5465,
+      "gap": 4739,
+      "span": 6735,
+      "center": 6234,
+      "topology": 634
+    }
+  },
+  "layout": {
+    "NotoSerifCJK-Regular": {
+      "failed": [],
+      "tb": {
+        "n": 459,
+        "edge_mae": 2.261,
+        "interval_mae": 6.0556,
+        "before_negative": 126,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6,
+        "minimum_gap": 4
+      },
+      "lr": {
+        "n": 1792,
+        "edge_mae": 1.4827,
+        "interval_mae": 6.065,
+        "before_negative": 370,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6.0,
+        "minimum_gap": 4
+      }
+    },
+    "NotoSansCJK-Regular": {
+      "failed": [],
+      "tb": {
+        "n": 459,
+        "edge_mae": 2.2895,
+        "interval_mae": 6.4291,
+        "before_negative": 123,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6,
+        "minimum_gap": 4
+      },
+      "lr": {
+        "n": 1792,
+        "edge_mae": 1.5129,
+        "interval_mae": 6.2675,
+        "before_negative": 359,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6.0,
+        "minimum_gap": 4
+      }
+    },
+    "NotoSerifCJK-Bold": {
+      "failed": [],
+      "tb": {
+        "n": 459,
+        "edge_mae": 2.4541,
+        "interval_mae": 8.7444,
+        "before_negative": 178,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6,
+        "minimum_gap": 4
+      },
+      "lr": {
+        "n": 1792,
+        "edge_mae": 1.7884,
+        "interval_mae": 9.5526,
+        "before_negative": 670,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 5.0,
+        "minimum_gap": 4
+      }
+    },
+    "NotoSansCJK-Bold": {
+      "failed": [],
+      "tb": {
+        "n": 459,
+        "edge_mae": 2.5622,
+        "interval_mae": 9.9482,
+        "before_negative": 196,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 6,
+        "minimum_gap": 4
+      },
+      "lr": {
+        "n": 1792,
+        "edge_mae": 1.9142,
+        "interval_mae": 10.6697,
+        "before_negative": 719,
+        "after_negative": 0,
+        "below_four": 0,
+        "median_gap": 5.0,
+        "minimum_gap": 4
+      }
+    }
+  },
+  "nested": {
+    "NotoSerifCJK-Regular": {
+      "n": 512,
+      "failed": [],
+      "before_negative": 334,
+      "after_negative": 0,
+      "below_four": 0,
+      "minimum_gap": 4,
+      "median_gap": 5.0,
+      "review": []
+    },
+    "NotoSansCJK-Regular": {
+      "n": 512,
+      "failed": [],
+      "before_negative": 301,
+      "after_negative": 0,
+      "below_four": 0,
+      "minimum_gap": 4,
+      "median_gap": 5.0,
+      "review": []
+    },
+    "NotoSerifCJK-Bold": {
+      "n": 512,
+      "failed": [],
+      "before_negative": 412,
+      "after_negative": 0,
+      "below_four": 0,
+      "minimum_gap": 4,
+      "median_gap": 5.0,
+      "review": []
+    },
+    "NotoSansCJK-Bold": {
+      "n": 512,
+      "failed": [],
+      "before_negative": 410,
+      "after_negative": 0,
+      "below_four": 0,
+      "minimum_gap": 4,
+      "median_gap": 5.0,
+      "review": []
+    }
+  },
+  "external": {
+    "random": {
+      "cases": 2333,
+      "characters": 633,
+      "standard": {
+        "ink": 3.900108,
+        "center": 4.627857,
+        "span": 5.48907,
+        "gap": 2.301549,
+        "topology": 0.619803,
+        "horizontal": 1.29016,
+        "vertical": 2.165174,
+        "entry": 3.676481,
+        "middle": 2.827391,
+        "exit": 2.394518,
+        "gray25": 19.360425,
+        "iou": 0.458921
+      },
+      "probes": {
+        "ink": 2.674353,
+        "center": 3.512547,
+        "span": 5.113588,
+        "gap": 2.299849,
+        "topology": 0.623232,
+        "horizontal": 0.701468,
+        "vertical": 0.908867,
+        "entry": 2.962945,
+        "middle": 2.632246,
+        "exit": 2.749692,
+        "gray25": 17.674565,
+        "iou": 0.499557
+      },
+      "sampled": {
+        "ink": 1.919135,
+        "center": 4.032991,
+        "span": 5.313116,
+        "gap": 2.062887,
+        "topology": 0.557651,
+        "horizontal": 0.696608,
+        "vertical": 0.927401,
+        "entry": 2.739695,
+        "middle": 2.367911,
+        "exit": 2.222677,
+        "gray25": 18.265556,
+        "iou": 0.491433
+      },
+      "flow": {
+        "ink": 1.341682,
+        "center": 3.127436,
+        "span": 3.815474,
+        "gap": 1.819432,
+        "topology": 0.568796,
+        "horizontal": 0.663813,
+        "vertical": 1.001136,
+        "entry": 2.939081,
+        "middle": 2.305665,
+        "exit": 2.372324,
+        "gray25": 17.918733,
+        "iou": 0.50076
+      },
+      "wins_over_sampled": {
+        "ink": 1475,
+        "gap": 1400,
+        "span": 1604,
+        "center": 1526,
+        "topology": 154
+      },
+      "paired_95_sampled": {
+        "ink": [
+          0.5076,
+          0.6441
+        ],
+        "center": [
+          0.79736,
+          1.01324
+        ],
+        "span": [
+          1.39178,
+          1.59981
+        ],
+        "gap": [
+          0.20531,
+          0.27964
+        ],
+        "topology": [
+          -0.02718,
+          0.00556
+        ]
+      }
+    },
+    "HinaMincho-Regular_random": {
+      "cases": 633,
+      "characters": 633,
+      "standard": {
+        "ink": 4.141103,
+        "center": 4.332293,
+        "span": 8.559242,
+        "gap": 1.776482,
+        "topology": 0.552923,
+        "horizontal": 0.5429,
+        "vertical": 0.977798,
+        "entry": 2.107659,
+        "middle": 2.444338,
+        "exit": 1.961357,
+        "gray25": 18.291456,
+        "iou": 0.416832
+      },
+      "probes": {
+        "ink": 2.558795,
+        "center": 3.683952,
+        "span": 4.766983,
+        "gap": 2.262909,
+        "topology": 0.548183,
+        "horizontal": 0.405787,
+        "vertical": 0.689361,
+        "entry": 2.004716,
+        "middle": 2.355658,
+        "exit": 1.785539,
+        "gray25": 17.772481,
+        "iou": 0.439454
+      },
+      "sampled": {
+        "ink": 1.9393,
+        "center": 4.042219,
+        "span": 4.448657,
+        "gap": 2.04157,
+        "topology": 0.488152,
+        "horizontal": 0.41562,
+        "vertical": 0.73671,
+        "entry": 2.163362,
+        "middle": 2.421165,
+        "exit": 1.834668,
+        "gray25": 17.836979,
+        "iou": 0.446534
+      },
+      "flow": {
+        "ink": 1.6633,
+        "center": 3.458709,
+        "span": 3.853081,
+        "gap": 1.832904,
+        "topology": 0.508689,
+        "horizontal": 0.410955,
+        "vertical": 0.585723,
+        "entry": 2.059273,
+        "middle": 2.073308,
+        "exit": 1.563326,
+        "gray25": 17.72036,
+        "iou": 0.448971
+      },
+      "wins_over_sampled": {
+        "ink": 376,
+        "gap": 397,
+        "span": 357,
+        "center": 379,
+        "topology": 33
+      }
+    },
+    "additional": {
+      "cases": 1019,
+      "characters": 408,
+      "standard": {
+        "ink": 3.395141,
+        "center": 3.816134,
+        "span": 5.426889,
+        "gap": 2.178925,
+        "topology": 0.704612,
+        "horizontal": 1.13394,
+        "vertical": 2.333727,
+        "entry": 3.467579,
+        "middle": 2.604275,
+        "exit": 2.195033,
+        "gray25": 18.14534,
+        "iou": 0.47217
+      },
+      "probes": {
+        "ink": 2.945527,
+        "center": 3.550281,
+        "span": 5.164377,
+        "gap": 2.213778,
+        "topology": 0.68106,
+        "horizontal": 0.655594,
+        "vertical": 0.9004,
+        "entry": 2.755625,
+        "middle": 2.615783,
+        "exit": 2.769514,
+        "gray25": 18.037319,
+        "iou": 0.481261
+      },
+      "sampled": {
+        "ink": 1.964767,
+        "center": 3.926533,
+        "span": 5.102061,
+        "gap": 1.971604,
+        "topology": 0.648675,
+        "horizontal": 0.652645,
+        "vertical": 0.909393,
+        "entry": 2.58015,
+        "middle": 2.349717,
+        "exit": 2.325239,
+        "gray25": 18.124884,
+        "iou": 0.482069
+      },
+      "flow": {
+        "ink": 1.395318,
+        "center": 2.935508,
+        "span": 3.464671,
+        "gap": 1.754943,
+        "topology": 0.651619,
+        "horizontal": 0.616216,
+        "vertical": 1.010503,
+        "entry": 2.780416,
+        "middle": 2.175872,
+        "exit": 2.456104,
+        "gray25": 17.979413,
+        "iou": 0.486979
+      },
+      "wins_over_sampled": {
+        "ink": 645,
+        "gap": 600,
+        "span": 738,
+        "center": 695,
+        "topology": 63
+      },
+      "paired_95_sampled": {
+        "ink": [
+          0.48026,
+          0.6609
+        ],
+        "center": [
+          0.84876,
+          1.13609
+        ],
+        "span": [
+          1.51077,
+          1.76677
+        ],
+        "gap": [
+          0.16712,
+          0.26495
+        ],
+        "topology": [
+          -0.02424,
+          0.01959
+        ]
+      }
+    },
+    "HinaMincho-Regular_additional": {
+      "cases": 280,
+      "characters": 280,
+      "standard": {
+        "ink": 4.180692,
+        "center": 4.352239,
+        "span": 8.914286,
+        "gap": 1.731325,
+        "topology": 0.678571,
+        "horizontal": 0.638129,
+        "vertical": 1.015651,
+        "entry": 1.989623,
+        "middle": 2.367896,
+        "exit": 1.939272,
+        "gray25": 18.458957,
+        "iou": 0.417643
+      },
+      "probes": {
+        "ink": 2.597612,
+        "center": 3.872878,
+        "span": 4.664286,
+        "gap": 2.237018,
+        "topology": 0.653571,
+        "horizontal": 0.479825,
+        "vertical": 0.733284,
+        "entry": 1.889941,
+        "middle": 2.316215,
+        "exit": 1.778258,
+        "gray25": 17.982017,
+        "iou": 0.439076
+      },
+      "sampled": {
+        "ink": 1.784023,
+        "center": 4.268038,
+        "span": 4.317857,
+        "gap": 1.993295,
+        "topology": 0.614286,
+        "horizontal": 0.487553,
+        "vertical": 0.770804,
+        "entry": 2.025723,
+        "middle": 2.479189,
+        "exit": 2.032115,
+        "gray25": 18.075044,
+        "iou": 0.446176
+      },
+      "flow": {
+        "ink": 1.563503,
+        "center": 3.533225,
+        "span": 3.526786,
+        "gap": 1.786203,
+        "topology": 0.596429,
+        "horizontal": 0.484902,
+        "vertical": 0.577632,
+        "entry": 1.92754,
+        "middle": 2.029428,
+        "exit": 1.564152,
+        "gray25": 18.110913,
+        "iou": 0.447001
+      },
+      "wins_over_sampled": {
+        "ink": 162,
+        "gap": 172,
+        "span": 159,
+        "center": 182,
+        "topology": 13
+      }
+    },
+    "IBMPlexSansJP-Regular_random": {
+      "cases": 633,
+      "characters": 633,
+      "standard": {
+        "ink": 2.976632,
+        "center": 2.771438,
+        "span": 3.125592,
+        "gap": 2.693725,
+        "topology": 0.601896,
+        "horizontal": 1.389406,
+        "vertical": 2.998867,
+        "entry": 3.498456,
+        "middle": 2.22304,
+        "exit": 1.819151,
+        "gray25": 18.082779,
+        "iou": 0.530945
+      },
+      "probes": {
+        "ink": 2.068435,
+        "center": 3.035157,
+        "span": 5.246445,
+        "gap": 1.861474,
+        "topology": 0.484992,
+        "horizontal": 0.686134,
+        "vertical": 0.543163,
+        "entry": 2.395337,
+        "middle": 1.851405,
+        "exit": 2.017442,
+        "gray25": 18.420573,
+        "iou": 0.489644
+      },
+      "sampled": {
+        "ink": 1.487397,
+        "center": 3.349806,
+        "span": 5.390995,
+        "gap": 1.734275,
+        "topology": 0.511848,
+        "horizontal": 0.711425,
+        "vertical": 0.562853,
+        "entry": 2.040595,
+        "middle": 1.599294,
+        "exit": 1.553316,
+        "gray25": 18.520805,
+        "iou": 0.494979
+      },
+      "flow": {
+        "ink": 1.165942,
+        "center": 2.121999,
+        "span": 2.201422,
+        "gap": 1.754354,
+        "topology": 0.518167,
+        "horizontal": 0.608044,
+        "vertical": 1.267231,
+        "entry": 2.454281,
+        "middle": 1.78778,
+        "exit": 1.799716,
+        "gray25": 17.163297,
+        "iou": 0.535245
+      },
+      "wins_over_sampled": {
+        "ink": 363,
+        "gap": 310,
+        "span": 574,
+        "center": 445,
+        "topology": 44
+      }
+    },
+    "IBMPlexSansJP-Regular_additional": {
+      "cases": 389,
+      "characters": 389,
+      "standard": {
+        "ink": 2.885982,
+        "center": 2.749738,
+        "span": 2.892031,
+        "gap": 2.537791,
+        "topology": 0.670951,
+        "horizontal": 1.317959,
+        "vertical": 2.914433,
+        "entry": 3.222815,
+        "middle": 2.134971,
+        "exit": 1.908127,
+        "gray25": 18.504,
+        "iou": 0.52484
+      },
+      "probes": {
+        "ink": 2.185483,
+        "center": 3.056434,
+        "span": 5.147815,
+        "gap": 1.72712,
+        "topology": 0.557841,
+        "horizontal": 0.713202,
+        "vertical": 0.563773,
+        "entry": 2.380613,
+        "middle": 1.846081,
+        "exit": 2.035319,
+        "gray25": 18.910427,
+        "iou": 0.481105
+      },
+      "sampled": {
+        "ink": 1.48066,
+        "center": 3.576024,
+        "span": 5.242931,
+        "gap": 1.595502,
+        "topology": 0.586118,
+        "horizontal": 0.739188,
+        "vertical": 0.593537,
+        "entry": 2.051806,
+        "middle": 1.521422,
+        "exit": 1.670765,
+        "gray25": 19.030406,
+        "iou": 0.486854
+      },
+      "flow": {
+        "ink": 1.217443,
+        "center": 2.085484,
+        "span": 2.248072,
+        "gap": 1.651353,
+        "topology": 0.596401,
+        "horizontal": 0.62887,
+        "vertical": 1.295032,
+        "entry": 2.371672,
+        "middle": 1.782013,
+        "exit": 1.90435,
+        "gray25": 17.701527,
+        "iou": 0.527991
+      },
+      "wins_over_sampled": {
+        "ink": 207,
+        "gap": 189,
+        "span": 358,
+        "center": 303,
+        "topology": 33
+      }
+    },
+    "KaiseiTokumin-Regular_random": {
+      "cases": 633,
+      "characters": 633,
+      "standard": {
+        "ink": 4.091724,
+        "center": 3.34339,
+        "span": 5.513428,
+        "gap": 2.029431,
+        "topology": 0.755134,
+        "horizontal": 1.325762,
+        "vertical": 3.375102,
+        "entry": 5.542331,
+        "middle": 3.663858,
+        "exit": 2.438361,
+        "gray25": 15.272852,
+        "iou": 0.487729
+      },
+      "probes": {
+        "ink": 3.152776,
+        "center": 3.810585,
+        "span": 5.424171,
+        "gap": 2.276469,
+        "topology": 0.867299,
+        "horizontal": 0.585045,
+        "vertical": 1.244835,
+        "entry": 4.281197,
+        "middle": 3.643952,
+        "exit": 4.014422,
+        "gray25": 16.256729,
+        "iou": 0.5225
+      },
+      "sampled": {
+        "ink": 1.907587,
+        "center": 3.672631,
+        "span": 5.349921,
+        "gap": 1.955985,
+        "topology": 0.733017,
+        "horizontal": 0.560978,
+        "vertical": 1.203842,
+        "entry": 3.93529,
+        "middle": 3.000451,
+        "exit": 3.003335,
+        "gray25": 15.99923,
+        "iou": 0.516235
+      },
+      "flow": {
+        "ink": 1.119108,
+        "center": 2.957019,
+        "span": 4.704581,
+        "gap": 1.717654,
+        "topology": 0.707741,
+        "horizontal": 0.574965,
+        "vertical": 1.175168,
+        "entry": 4.135841,
+        "middle": 2.821409,
+        "exit": 3.621609,
+        "gray25": 16.912895,
+        "iou": 0.488151
+      },
+      "wins_over_sampled": {
+        "ink": 450,
+        "gap": 370,
+        "span": 366,
+        "center": 399,
+        "topology": 45
+      }
+    },
+    "KaiseiTokumin-Regular_additional": {
+      "cases": 301,
+      "characters": 301,
+      "standard": {
+        "ink": 3.161016,
+        "center": 3.574053,
+        "span": 5.659468,
+        "gap": 1.931318,
+        "topology": 0.800664,
+        "horizontal": 1.20673,
+        "vertical": 3.019872,
+        "entry": 5.090635,
+        "middle": 3.375619,
+        "exit": 2.54083,
+        "gray25": 15.890116,
+        "iou": 0.470072
+      },
+      "probes": {
+        "ink": 4.23797,
+        "center": 3.76795,
+        "span": 5.669435,
+        "gap": 2.582377,
+        "topology": 0.900332,
+        "horizontal": 0.640864,
+        "vertical": 1.420941,
+        "entry": 3.966769,
+        "middle": 3.854611,
+        "exit": 4.532787,
+        "gray25": 16.941553,
+        "iou": 0.507652
+      },
+      "sampled": {
+        "ink": 2.648928,
+        "center": 3.728133,
+        "span": 5.420266,
+        "gap": 2.183934,
+        "topology": 0.787375,
+        "horizontal": 0.578076,
+        "vertical": 1.355663,
+        "entry": 3.680012,
+        "middle": 3.228343,
+        "exit": 3.350513,
+        "gray25": 16.47042,
+        "iou": 0.505014
+      },
+      "flow": {
+        "ink": 1.453639,
+        "center": 3.127148,
+        "span": 4.802326,
+        "gap": 1.706153,
+        "topology": 0.800664,
+        "horizontal": 0.602011,
+        "vertical": 1.045,
+        "entry": 3.82782,
+        "middle": 2.709746,
+        "exit": 3.924663,
+        "gray25": 17.785931,
+        "iou": 0.464802
+      },
+      "wins_over_sampled": {
+        "ink": 246,
+        "gap": 203,
+        "span": 184,
+        "center": 179,
+        "topology": 14
+      }
+    },
+    "SawarabiGothic-Regular_random": {
+      "cases": 434,
+      "characters": 434,
+      "standard": {
+        "ink": 4.616047,
+        "center": 9.640007,
+        "span": 4.422811,
+        "gap": 2.892263,
+        "topology": 0.546083,
+        "horizontal": 2.215676,
+        "vertical": 0.927261,
+        "entry": 3.501185,
+        "middle": 3.052592,
+        "exit": 3.81866,
+        "gray25": 28.744852,
+        "iou": 0.37324
+      },
+      "probes": {
+        "ink": 3.028851,
+        "center": 3.524139,
+        "span": 4.97235,
+        "gap": 3.027208,
+        "topology": 0.578341,
+        "horizontal": 1.34867,
+        "vertical": 1.268042,
+        "entry": 3.277757,
+        "middle": 2.699633,
+        "exit": 3.381094,
+        "gray25": 18.511632,
+        "iou": 0.568211
+      },
+      "sampled": {
+        "ink": 2.536268,
+        "center": 5.541567,
+        "span": 6.406682,
+        "gap": 2.729187,
+        "topology": 0.470046,
+        "horizontal": 1.305107,
+        "vertical": 1.329589,
+        "entry": 2.86572,
+        "middle": 2.492851,
+        "exit": 2.629172,
+        "gray25": 21.823855,
+        "iou": 0.515573
+      },
+      "flow": {
+        "ink": 1.453543,
+        "center": 4.359277,
+        "span": 4.817972,
+        "gap": 2.04315,
+        "topology": 0.52765,
+        "horizontal": 1.265602,
+        "vertical": 0.967698,
+        "entry": 3.193894,
+        "middle": 2.657421,
+        "exit": 2.561957,
+        "gray25": 20.776926,
+        "iou": 0.544387
+      },
+      "wins_over_sampled": {
+        "ink": 286,
+        "gap": 323,
+        "span": 307,
+        "center": 303,
+        "topology": 32
+      }
+    },
+    "SawarabiGothic-Regular_additional": {
+      "cases": 49,
+      "characters": 49,
+      "standard": {
+        "ink": 4.386565,
+        "center": 10.70562,
+        "span": 4.193878,
+        "gap": 3.408687,
+        "topology": 0.530612,
+        "horizontal": 2.165571,
+        "vertical": 1.009498,
+        "entry": 3.925084,
+        "middle": 2.95087,
+        "exit": 3.950714,
+        "gray25": 27.359444,
+        "iou": 0.378504
+      },
+      "probes": {
+        "ink": 3.028145,
+        "center": 4.290295,
+        "span": 5.05102,
+        "gap": 3.680199,
+        "topology": 0.469388,
+        "horizontal": 1.37183,
+        "vertical": 1.31229,
+        "entry": 3.259569,
+        "middle": 2.794082,
+        "exit": 3.356326,
+        "gray25": 18.153057,
+        "iou": 0.561447
+      },
+      "sampled": {
+        "ink": 2.638102,
+        "center": 5.976432,
+        "span": 6.510204,
+        "gap": 3.529136,
+        "topology": 0.489796,
+        "horizontal": 1.455769,
+        "vertical": 1.453103,
+        "entry": 3.195384,
+        "middle": 2.820358,
+        "exit": 2.86282,
+        "gray25": 21.38409,
+        "iou": 0.508228
+      },
+      "flow": {
+        "ink": 1.488113,
+        "center": 5.090915,
+        "span": 4.55102,
+        "gap": 2.698403,
+        "topology": 0.489796,
+        "horizontal": 1.446999,
+        "vertical": 1.012703,
+        "entry": 4.597104,
+        "middle": 2.935043,
+        "exit": 2.842764,
+        "gray25": 20.622599,
+        "iou": 0.526084
+      },
+      "wins_over_sampled": {
+        "ink": 30,
+        "gap": 36,
+        "span": 37,
+        "center": 31,
+        "topology": 3
+      }
+    },
+    "manifest": "955453e987125b01e7f3171001f891d1eede99096084a4e28e0b4471dd5eb952"
+  },
+  "beyond": {
+    "queries": 17919,
+    "excluded": 10050,
+    "ipamj_archive": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68",
+    "ipamjm": {
+      "cases": 14445,
+      "characters": 14445,
+      "standard": {
+        "ink": 0.734438,
+        "center": 2.786843,
+        "span": 2.782451,
+        "gap": 1.129625,
+        "topology": 0.652752,
+        "horizontal": 0.274635,
+        "vertical": 0.791638,
+        "entry": 1.817285,
+        "middle": 2.064435,
+        "exit": 1.481992,
+        "gray25": 13.431687,
+        "iou": 0.51848
+      },
+      "probes": {
+        "ink": 1.137863,
+        "center": 3.210597,
+        "span": 2.955209,
+        "gap": 1.205234,
+        "topology": 0.629076,
+        "horizontal": 0.268863,
+        "vertical": 0.367706,
+        "entry": 1.562961,
+        "middle": 1.89137,
+        "exit": 1.609446,
+        "gray25": 14.448714,
+        "iou": 0.480613
+      },
+      "sampled": {
+        "ink": 0.996881,
+        "center": 3.673098,
+        "span": 2.794012,
+        "gap": 1.21168,
+        "topology": 0.588647,
+        "horizontal": 0.28346,
+        "vertical": 0.383367,
+        "entry": 1.572771,
+        "middle": 1.708857,
+        "exit": 1.39062,
+        "gray25": 14.573258,
+        "iou": 0.479904
+      },
+      "flow": {
+        "ink": 0.873732,
+        "center": 2.418136,
+        "span": 2.575874,
+        "gap": 1.176344,
+        "topology": 0.554933,
+        "horizontal": 0.229605,
+        "vertical": 0.563282,
+        "entry": 1.486788,
+        "middle": 1.680131,
+        "exit": 1.375361,
+        "gray25": 14.638432,
+        "iou": 0.478156
+      },
+      "wins_over_sampled": {
+        "ink": 8130,
+        "gap": 7340,
+        "span": 6776,
+        "center": 10463,
+        "topology": 1305
+      },
+      "paired_95_sampled": {
+        "ink": [
+          0.10986,
+          0.13601
+        ],
+        "center": [
+          1.22298,
+          1.29135
+        ],
+        "span": [
+          0.19178,
+          0.24591
+        ],
+        "gap": [
+          0.02593,
+          0.04388
+        ],
+        "topology": [
+          0.02783,
+          0.04029
+        ]
+      },
+      "font": "a3e84f495f3c388db7a1473bf1985c1c076d0c814100f10a027ca6853eb1e8cb"
+    },
+    "NotoSerifCJK-Regular": {
+      "cases": 17919,
+      "characters": 17919,
+      "standard": {
+        "ink": 2.077534,
+        "center": 3.111546,
+        "span": 4.625286,
+        "gap": 1.345937,
+        "topology": 0.669903,
+        "horizontal": 0.674253,
+        "vertical": 0.663337,
+        "entry": 1.91658,
+        "middle": 2.154656,
+        "exit": 1.896808,
+        "gray25": 14.650886,
+        "iou": 0.502452
+      },
+      "probes": {
+        "ink": 1.088532,
+        "center": 3.49589,
+        "span": 4.02302,
+        "gap": 1.521803,
+        "topology": 0.675038,
+        "horizontal": 0.467267,
+        "vertical": 0.552186,
+        "entry": 2.021954,
+        "middle": 2.268914,
+        "exit": 1.792436,
+        "gray25": 16.030443,
+        "iou": 0.487681
+      },
+      "sampled": {
+        "ink": 1.056925,
+        "center": 3.759273,
+        "span": 3.815615,
+        "gap": 1.553108,
+        "topology": 0.618394,
+        "horizontal": 0.490382,
+        "vertical": 0.563111,
+        "entry": 1.88506,
+        "middle": 1.854664,
+        "exit": 1.62334,
+        "gray25": 16.221049,
+        "iou": 0.481076
+      },
+      "flow": {
+        "ink": 0.627584,
+        "center": 2.019868,
+        "span": 1.747531,
+        "gap": 1.319109,
+        "topology": 0.617389,
+        "horizontal": 0.24367,
+        "vertical": 0.658905,
+        "entry": 1.638043,
+        "middle": 1.650706,
+        "exit": 1.417717,
+        "gray25": 14.777614,
+        "iou": 0.515203
+      },
+      "wins_over_sampled": {
+        "ink": 12336,
+        "gap": 11801,
+        "span": 14834,
+        "center": 14549,
+        "topology": 1290
+      },
+      "paired_95_sampled": {
+        "ink": [
+          0.41703,
+          0.44111
+        ],
+        "center": [
+          1.71114,
+          1.76602
+        ],
+        "span": [
+          2.04015,
+          2.09657
+        ],
+        "gap": [
+          0.22536,
+          0.24239
+        ],
+        "topology": [
+          -0.00469,
+          0.00647
+        ]
+      },
+      "font": "5d9c31a059600193c9d7968a998bde886ccdc77e934006ad243b41794c496a7d"
+    },
+    "NotoSansCJK-Regular": {
+      "cases": 17893,
+      "characters": 17893,
+      "standard": {
+        "ink": 1.488881,
+        "center": 3.306804,
+        "span": 2.994802,
+        "gap": 1.680512,
+        "topology": 0.690717,
+        "horizontal": 1.106036,
+        "vertical": 1.456803,
+        "entry": 2.642472,
+        "middle": 2.283607,
+        "exit": 2.375384,
+        "gray25": 16.239368,
+        "iou": 0.592232
+      },
+      "probes": {
+        "ink": 1.503108,
+        "center": 3.568764,
+        "span": 5.190605,
+        "gap": 1.70927,
+        "topology": 0.659476,
+        "horizontal": 1.075526,
+        "vertical": 1.081195,
+        "entry": 2.59249,
+        "middle": 2.328134,
+        "exit": 2.414305,
+        "gray25": 18.330553,
+        "iou": 0.548468
+      },
+      "sampled": {
+        "ink": 1.469397,
+        "center": 3.818567,
+        "span": 5.437657,
+        "gap": 1.671393,
+        "topology": 0.626781,
+        "horizontal": 1.106183,
+        "vertical": 1.113765,
+        "entry": 2.553156,
+        "middle": 2.591314,
+        "exit": 2.188294,
+        "gray25": 18.549992,
+        "iou": 0.547642
+      },
+      "flow": {
+        "ink": 1.038185,
+        "center": 1.978304,
+        "span": 1.892668,
+        "gap": 1.513326,
+        "topology": 0.638797,
+        "horizontal": 0.673283,
+        "vertical": 0.80938,
+        "entry": 2.347698,
+        "middle": 2.148885,
+        "exit": 2.178401,
+        "gray25": 16.463716,
+        "iou": 0.590919
+      },
+      "wins_over_sampled": {
+        "ink": 11060,
+        "gap": 10566,
+        "span": 16755,
+        "center": 14519,
+        "topology": 1324
+      },
+      "paired_95_sampled": {
+        "ink": [
+          0.41226,
+          0.44987
+        ],
+        "center": [
+          1.80932,
+          1.87099
+        ],
+        "span": [
+          3.51215,
+          3.5764
+        ],
+        "gap": [
+          0.14652,
+          0.1697
+        ],
+        "topology": [
+          -0.01794,
+          -0.00626
+        ]
+      },
+      "font": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a"
+    }
+  }
+}

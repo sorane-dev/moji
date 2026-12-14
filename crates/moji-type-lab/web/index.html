@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; img-src data: blob:">
+<title>文選 作字室 ｜ Moji Type Lab</title>
+<style>{{css}}</style>
+</head>
+<body>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="arrow" viewBox="0 0 20 20"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></symbol>
+  <symbol id="reset" viewBox="0 0 20 20"><path d="M3 4v5h5M3 9a7 7 0 1 1 1 6"/></symbol>
+  <symbol id="edit" viewBox="0 0 20 20"><path d="m3 13 10-10 4 4L7 17l-5 1zm8-8 4 4"/></symbol>
+  <symbol id="next" viewBox="0 0 20 20"><path d="M2 5h3c4 0 6 10 10 10h3l-3-3m0 6 3-3M2 15h3q1 0 3-3m4-4q2-3 3-3h3l-3-3m0 6 3-3"/></symbol>
+</svg>
+<header class="mast">
+  <div class="brand">
+    <svg width="38" height="38" viewBox="0 0 40 40" role="img" aria-label="文選">
+      <rect width="40" height="40" rx="2" fill="currentColor"/>
+      <g fill="none" stroke="#fffdf6" stroke-width="2.6" stroke-linecap="square">
+        <path d="M19 6l2.5 3M7 14h26M12 15q4 13 20 18M28 15Q23 28 8 33"/>
+      </g>
+    </svg>
+    <h1>文選<span>作字室</span></h1><span class="latin">MOJI TYPE LAB</span>
+  </div>
+  <button id="preview-link" aria-label="作字プレビューに戻る"><svg id="mini" viewBox="0 0 200 200"></svg>プレビュー ↑</button>
+  <div class="actions">
+    <span id="status" role="status">読み込み中</span>
+    <button class="quiet" data-modal="help">使い方</button>
+    <button id="open" class="quiet">開く</button><input id="file" type="file" hidden accept=".json,.kage,.txt">
+    <button class="primary" id="export" data-modal="save" disabled><svg class="icon"><use href="#arrow"/></svg>書き出す</button>
+  </div>
+</header>
+<noscript>作字室を開くには JavaScript と WebAssembly が使えるブラウザーが必要です。</noscript>
+<main>
+  <div id="error" role="alert" hidden></div>
+  <div class="desk">
+    <aside class="left">
+      <section class="source">
+        <div class="heading"><h2>文字の構成</h2><button id="edit-source" class="link"><svg class="icon"><use href="#edit"/></svg>KAGE</button></div>
+        <div class="seg" id="mode" aria-label="構成を選択">
+          <button data-mode="single" aria-pressed="false"><i class="layout"></i>一字</button>
+          <button data-mode="lr" aria-pressed="true"><i class="layout lr"></i>左右</button>
+          <button data-mode="tb" aria-pressed="false"><i class="layout tb"></i>上下</button>
+        </div>
+        <div id="parts" class="parts">
+          <label><span id="first-label">左</span><input aria-label="最初の字" id="first" value="木" autocomplete="off" spellcheck="false"></label>
+          <button id="swap" class="swap" aria-label="部品の順を入れ替える" title="部品の順を入れ替える">⇄</button>
+          <label id="second-wrap"><span id="second-label">右</span><input aria-label="二番目の字" id="second" value="永" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <button id="raw" class="raw" hidden>入力した骨格を編集</button>
+        <div id="balance-wrap" class="slider">
+          <label for="balance">部品の配分</label><output for="balance"></output>
+          <input type="range" min="-100" max="100" value="0" id="balance">
+        </div>
+        <div class="examples" aria-label="作例">
+          <button data-example="永">永</button><button data-example="書">書</button><button data-example="鬱">鬱</button>
+          <button data-example="⿰木永" title="木と永を左右に組む"><i class="layout lr"></i>木永</button>
+          <button data-example="⿱雨田" title="雨と田を上下に組む"><i class="layout tb"></i>雨田</button>
+          <button data-example="⿰魚空" title="魚と空を左右に組む"><i class="layout lr"></i>魚空</button>
+        </div>
+        <button class="link more-parts" data-example="⿰氵⿱日月" title="氵の右に日と月を上下に組む">三部品を試す　⿰氵⿱日月</button>
+      </section>
+      <section class="reference">
+        <div class="heading"><h2>書体の手本</h2><small>16字から採寸</small></div>
+        <div class="seg" id="style">
+          <button data-mincho="true" aria-pressed="true">明朝体</button>
+          <button data-mincho="false" aria-pressed="false">ゴシック体</button>
+        </div>
+        <select id="family" aria-label="書体名"></select>
+        <select id="weight" aria-label="ウェイト"></select>
+        <div class="pens" title="見本の横画・縦画の太さ。全角を200とした値です。"><span id="nominal-h"></span><span id="nominal-v"></span></div>
+        <button class="upload" data-modal="upload">＋ 手元の書体を採寸</button>
+      </section>
+    </aside>
+
+    <section class="proof">
+      <div class="toolbar">
+        <div class="seg" id="view"><button aria-pressed="true" data-view="draft">試作</button><button aria-pressed="false" data-view="compare">標準と比較</button></div>
+        <div class="options">
+          <label><input type="checkbox" id="grid" checked>枠線</label>
+          <label><input type="checkbox" id="bones">骨格</label>
+          <button id="negative" class="bare" title="白黒を反転" aria-label="白黒を反転" aria-pressed="false"><span></span></button>
+        </div>
+      </div>
+      <div id="paper" aria-busy="true">
+        <div class="plate" id="prior-plate" hidden><svg id="prior" viewBox="-3 -3 206 206" role="img" aria-label="標準のKAGE"></svg><span>標準 KAGE</span></div>
+        <div class="plate"><svg id="draft" tabindex="0" viewBox="-3 -3 206 206" aria-label="生成した文字。画を選んでドラッグか矢印キーで移動"></svg><span id="new-label" hidden>試作</span></div>
+        <span id="loading">辞書とモデルを展開しています</span>
+      </div>
+      <div class="legend">
+        <div><strong id="codepoint"></strong><span id="key"></span></div>
+        <div class="alternates">
+          <button id="original" class="link" hidden>初案へ</button><span id="number"></span>
+          <button class="outlined" id="alternate"><svg class="icon"><use href="#next"/></svg>別案</button>
+        </div>
+      </div>
+      <dl id="metrics">
+        <div><dt>黒み</dt><dd id="ink">—</dd></div>
+        <div><dt>字面の幅 × 高さ</dt><dd id="span">—</dd></div>
+        <div><dt>墨の中心</dt><dd id="center">—</dd></div>
+        <div><dt>画間の白　横 / 縦</dt><dd id="gap">—</dd></div>
+      </dl>
+      <div class="audit-row"><div id="audit" aria-live="polite"></div><div class="options">
+        <button class="link" id="size-proof" disabled>小サイズの校正 ↗</button><button class="link" id="detail">設計の内訳 ↗</button>
+      </div></div>
+    </section>
+
+    <aside class="right">
+      <section>
+        <div class="heading"><h2>肉付けと字面</h2><button class="link" id="reset-all"><svg class="icon"><use href="#reset"/></svg>戻す</button></div>
+        <div class="slider"><label for="horizontal">横画の太さ</label><output for="horizontal"></output><input id="horizontal" min="55" max="155" value="100" type="range"></div>
+        <div class="slider"><label for="vertical">縦画の太さ</label><output for="vertical"></output><input id="vertical" min="55" max="155" value="100" type="range"></div>
+        <div class="slider"><label for="aperture">ふところ</label><output for="aperture"></output><input id="aperture" min="-100" max="100" value="0" type="range"></div>
+        <div class="slider"><label for="terminals" id="term-label">うろこ・はね</label><output for="terminals"></output><input id="terminals" min="0" max="160" value="100" type="range"></div>
+        <div class="slider"><label for="size">字面の大きさ</label><output for="size"></output><input id="size" min="82" max="112" value="100" type="range"></div>
+        <label class="safe"><input type="checkbox" id="protect" checked>画の接触を自動で抑える</label>
+      </section>
+      <section class="local">
+        <div class="heading"><h2>一画の調整</h2><small id="count"></small></div>
+        <select id="stroke" aria-label="画を選択"><option>文字上の画を選択</option></select>
+        <div id="nudge" hidden>
+          <label>横<input id="offset-x" aria-label="横の移動量" type="number" min="-16" max="16" step="0.5" value="0"></label>
+          <label>縦<input id="offset-y" aria-label="縦の移動量" type="number" min="-16" max="16" step="0.5" value="0"></label>
+          <button class="link" id="center-stroke">元の位置</button>
+        </div>
+        <div class="slider"><label for="thickness">選んだ画の太さ</label><output for="thickness"></output><input id="thickness" min="40" max="180" value="100" type="range" disabled></div>
+        <div id="pressure" hidden>
+          <div class="profile-row"><strong>線幅の変化</strong><svg id="pressure-graph" viewBox="0 0 128 38" aria-label="太さの補正倍率"></svg></div>
+          <div class="pressure-controls">
+            <div class="slider"><label for="entry">入り</label><output for="entry"></output><input type="range" id="entry" min="50" max="150" value="100"></div>
+            <div class="slider"><label for="middle">中</label><output for="middle"></output><input type="range" id="middle" min="50" max="150" value="100"></div>
+            <div class="slider"><label for="exit">終わり</label><output for="exit"></output><input type="range" id="exit" min="50" max="150" value="100"></div>
+          </div>
+        </div>
+        <div class="selected"><span id="nib">試作の画を直接選べます</span><button id="clear" class="link" hidden>選択解除</button></div>
+        <button class="upload" id="teach" hidden>線幅の修正を似た画にも反映</button>
+        <div id="preference" hidden><small id="learned"></small><button class="link" id="forget">1件外す</button></div>
+      </section>
+    </aside>
+  </div>
+  <section class="setting">
+    <div class="heading">
+      <h2>組み見本</h2>
+      <div class="line-settings">
+        <label id="actual-wrap" hidden><input type="checkbox" id="actual" checked> 周囲を手元の書体で表示</label>
+        <label><input type="checkbox" id="show-ink"> 黒みと字間</label>
+        <input id="line" aria-label="組み見本の文字列。四角に試作が入ります" value="明朝活字□東京印刷" spellcheck="false" autocomplete="off">
+        <div class="seg"><button id="horiz" aria-pressed="true">横組</button><button id="vert" aria-pressed="false">縦組</button></div>
+      </div>
+    </div>
+    <div id="lines"></div>
+    <div id="ink-row" hidden>
+      <div id="ink-strip"></div>
+      <small id="ink-label"></small>
+    </div>
+    <div id="line-finish">
+      <button class="outlined" id="fit-line" disabled>前後の字に合わせる ↗</button>
+      <button class="outlined" id="clear-fit" hidden>字間の調整を外す</button>
+      <small id="fit-hint"></small>
+    </div>
+    <small id="line-note">□ に試作を入れます。漢字と □ で32字まで指定できます。</small>
+  </section>
+  <footer><span>文選 作字室　試作版</span><span>GlyphWiki の骨格 {{count}} 定義を内蔵</span><button class="link" data-modal="sources">データと手法</button></footer>
+</main>
+<dialog id="fit-dialog" aria-labelledby="fit-title">
+  <div class="heading"><h2 id="fit-title">前後の字に合わせる</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p class="note">前後の字の端と試作の墨を見て、中央の一字を全角の枠内で調整します。両端の移動は各3単位まで、伸縮は2%以内です。全角の送り幅は変えません。</p>
+  <div id="fit-pair"></div>
+  <details id="fit-details" hidden><summary>輪郭を重ねて差を見る</summary>
+    <p class="note"><span>青緑が減った墨</span>　<span>朱が増えた墨</span>　黒が共通部分</p>
+    <svg id="fit-overlay" role="img" aria-label="中央の一字の輪郭の変化" viewBox="0 0 200 200"></svg>
+  </details>
+  <p role="status" id="fit-message"></p>
+  <div class="actions"><button class="primary" id="apply-fit" hidden>この一字に反映</button></div>
+</dialog>
+<dialog id="screen-proof" aria-labelledby="screen-title">
+  <div class="heading"><h2 id="screen-title">小サイズの校正</h2><button class="close" aria-label="閉じる">×</button></div>
+  <div id="screen-options">
+    <label>全角 <select id="screen-size"><option>12</option><option>14</option><option selected>16</option><option>18</option><option>24</option><option>32</option><option>48</option></select> px</label>
+    <label>位置 <select id="phase"><option>基準</option><option>横半画素</option><option>縦半画素</option><option>縦横半画素</option></select></label>
+    <label><input type="checkbox" id="spots" checked> 注意箇所</label>
+  </div>
+  <div id="sizes"></div>
+  <p class="note" id="screen-note" role="status"></p>
+  <div class="actions"><button class="outlined" id="undo-size" hidden>調整前に戻す</button><button class="primary" id="accept-size" hidden>調整案を反映</button></div>
+  <details><summary>何を測っているか</summary>
+    <p class="note">輪郭を全角200に描いて面積平均で縮め、半画素ずつずらした4通りで検査します。黒い線や画間の白に対し、左右または上下のどちらかとの濃度差が32/255未満の割合を表示します。検査点のうち3通り以上で差が小さい箇所を色で示します。</p>
+    <p class="note">これは簡易な縮小表示です。端末の描画やヒンティング、実際の読みやすさは試作フォントでも確かめてください。調整案は黒みの変化を1.8ポイント以内に収め、全角200での墨の塊と閉じた白の個数を保ちます。</p>
+  </details>
+</dialog>
+
+<dialog id="analysis" aria-labelledby="analysis-title">
+  <div class="heading"><h2 id="analysis-title">設計の内訳</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p>採寸は手本の16字で合わせた共通の設定、目標はこの骨格に対するモデルの予測です。試作には自動補正と手動の調整も入ります。</p>
+  <table>
+    <thead><tr><th>指標</th><th>標準</th><th>採寸</th><th>目標</th><th>試作</th></tr></thead>
+    <tbody id="measurements"></tbody>
+  </table>
+  <p class="note">黒みは面積率、ほかの数値は全角を200とした値です。中心の原点は左上です。画間の白は平均で、計測できない軸は「—」で示します。</p>
+  <h3>一画ごとの肉付け</h3>
+  <p class="note">点と払いの倍率は、補正前の筆の太さに対する入り・中・終わりの順です。行を選ぶとその画を編集できます。</p>
+  <div id="pressure-list"></div>
+</dialog>
+
+<dialog id="save" aria-labelledby="save-title">
+  <div class="heading"><h2 id="save-title">書き出す</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p id="map"></p>
+  <div class="downloads">
+    <button data-download="svg"><b>SVG</b><span>試作の輪郭を一字分</span></button>
+    <button data-download="ttf"><b>TTF</b><span>一字の試し刷り用フォント</span></button>
+    <button data-download="line"><b>TTF ＋ 組み見本</b><span id="line-export">周囲の試作漢字も収録</span></button>
+    <button data-download="json"><b>設計 JSON</b><span>書体・調整値・輪郭を保存。次回「開く」で再編集</span></button>
+    <button data-download="kage"><b>KAGE 原文</b><span>部品参照を保持。展開には対応する辞書が必要です</span></button>
+    <button data-download="flat"><b>展開 KAGE</b><span>部品を画に展開。座標は丸められます</span></button>
+  </div>
+  <p class="note">KAGE には肉付けや画間の補正を含みません。書体や文字の収録条件は配布前にご確認ください。</p>
+  <div class="feedback" role="alert"></div>
+</dialog>
+
+<dialog id="upload" aria-labelledby="upload-title">
+  <div class="heading"><h2 id="upload-title">手元の書体を採寸</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p>手本の種類を選び、漢字を収録した TTF・OTF・TTC を開きます。フォントはこの端末の中で読み、16字の採寸値だけを設計に使います。</p>
+  <div class="probe">一三川井口日中土大山青春海朝語機</div>
+  <div class="upload-row"><select aria-label="手本の種類" id="class"><option value="true">明朝体</option><option value="false">ゴシック体</option></select>
+  <label>TTC 収録番号 <input type="number" id="index" value="0" min="0" max="65535"></label></div>
+  <input type="file" id="font" accept=".ttf,.otf,.ttc,.otc">
+  <div class="feedback" role="alert"></div>
+  <button class="primary" id="measure">採寸して使う</button>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <div class="heading"><h2 id="editor-title">骨格を編集</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p>一行に一つの画や部品を書きます。反映すると配分を固定し、外字として扱います。</p>
+  <textarea aria-label="KAGE 定義" id="kage" rows="10" spellcheck="false"></textarea>
+  <div class="feedback" role="alert"></div>
+  <div class="actions"><button class="outlined" id="expand">展開した画を入れる</button><button class="primary" id="apply">骨格を反映</button></div>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="heading"><h2 id="help-title">作字室の使い方</h2><button class="close" aria-label="閉じる">×</button></div>
+  <h3>骨格を決める</h3><p>「一字」で辞書の漢字を選ぶか、「左右」「上下」で新しい文字を組みます。最初の入力欄には「⿰木永」や「⿱⿰木木心」のような IDS も貼り付けられます。⿰ と ⿱ で四部品まで組めます。配分の調整は最も外側に効きます。独自の骨格は「KAGE」から入力します。</p>
+  <h3>字の表情を比べる</h3><p>「書体の手本」は16字を採寸した値です。標準との比較では、同じ骨格を既定の KAGE 明朝・ゴシックで描きます。「別案」で黒みや墨の中心などの目標を振り直せます。</p>
+  <h3>白と黒を調える</h3><p>画をクリックして太さを変えられます。点や払いの曲線は、入り・中・終わりを個別に調整できます。「戻す」は一画ごとの指定を含めて調整を初期化します。ほかの字にも反映した例は残ります。接触の表示は見直す場所の目安です。小さな組み見本でも点や画の欠けを確認してください。</p>
+  <h3>自分の直しを別の字にも</h3><p>「永」の点を選んで少し細くし、「線幅の修正を似た画にも反映」を押します。試しに「海」を入力してみてください。同じ手本の、同じ役割を持つ画だけに似かよった度合いに応じて修正が移ります。手本ごとに16件まで、このページを閉じるまで覚えます。「1件外す」で最後の例を取り除けます。</p>
+  <h3>位置を直す</h3><p>画を選び、画面上でドラッグするか、プレビューにフォーカスして矢印キーで動かします。全角を200とした単位で左右・上下に16まで移せます。移動はこの字にだけ効きます。部品間の白を狭めたときは接触にご注意ください。</p>
+  <h3>行の中で見る</h3><p>組み見本の □ に試作を置きます。「黒みと字間」で一字ずつの濃さと、隣の字との間に残る白が見えます。白は各走査線で墨の濃度が半分以上になる位置どうしを測った目安です。横組と縦組で測る方向も切り替わります。手元の書体を採寸すると、周囲の漢字や仮名をその書体で表示できます。周囲の輪郭は設計や出力に含めません。縦組は全角の字をそのまま並べる簡易表示です。</p>
+  <h3>字間を調える</h3><p>「前後の字に合わせる」では、□ の両隣の字と試作の端を見て、余白の調整を提案します。漢字の並びで学習しており、手本や並びによっては悪化します。反映した調整はその字の設計に残り、行や組方向を変えても固定です。「字間の調整を外す」でこの処理だけを取り消せます。</p>
+  <h3>版を残す</h3><p>「書き出す」から設計 JSON を保存すると、後で「開く」から続けられます。手元のフォント自体は保存しません。左右・上下の合成字と直接編集した KAGE は私用領域 U+E000 に割り当てます。</p>
+</dialog>
+<dialog id="sources" aria-labelledby="sources-title">
+  <div class="heading"><h2 id="sources-title">データと手法</h2><button class="close" aria-label="閉じる">×</button></div>
+  <p>GlyphWiki の画・部品をもとに、画どうしの関係を読む Transformer が局所の太さを、条件付きフローマッチングが全体の目標を推定します。別のモデルが二部品の配置と画どうしの接続を予測します。輪郭は Rust 版 KAGE で描きます。</p>
+  <p>黒みは全角内の墨の面積率、墨の中心は面積重心です。画間の白は両側を墨に挟まれた区間の平均です。単位は全角の 1/200。視覚的な重心や読みやすさは人の判断が必要です。</p>
+  <p>手本は Noto CJK JP、Zen、しっぽり明朝、M PLUS 1p、BIZ UD の採寸値です。BIZ UD と Noto の Medium は学習から除きました。手本のフォントファイルは同梱していません。</p>
+  <p>ブラウザー内で計算し、外部へ送信しません。詳細な出典と評価はリポジトリの docs/type-lab.md にあります。</p>
+  <pre>{{notice}}</pre>
+  <small id="version"></small>
+</dialog>
+<script type="application/json" id="profiles">{{profiles}}</script>
+<script type="application/json" id="ids">{{ids}}</script>
+<script type="text/plain" id="worker">{{worker}}</script>
+<script type="application/json" id="assets">{{assets}}</script>
+<script>{{js}}</script>
+</body>
+</html>

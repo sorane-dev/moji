@@ -1,0 +1,1373 @@
+{
+  "ipaex": "bcf8374ab3f9672c421120430dd19a51c99f5265cf06fc340d9a661ddfd7974b",
+  "reader": "5ed6fd93e57d6fefbcf920032040fc6a933c22ef0b25d4cacf4c7d00dbe009ca",
+  "dictionary": "137f2f2d0a51e98fe56bea5575ca09b861cb11e7f816bdcb6de019c2d520ec24",
+  "model": "a8ed7c39db4869b85426a990f92ef667b7969647ec8c8535a0eaf56c8ebfa2bc",
+  "rhythm": "d7e0d4aab52cc75f607119520994136e02598dccc19f6112939b7940c7cab7d0",
+  "queries": "ed4cf26b016cacef105da4e9a3bbfb42f407ef51b7b9b2523f82dc92010a1606",
+  "additional": "7eed78def439fa41a5b1ca484665b574bb82b9dea30af114a8fbab9bb1388617",
+  "scores": {
+    "test": {
+      "ipaexm": {
+        "n": 633,
+        "flow": {
+          "ink": 0.731181,
+          "center": 2.414023,
+          "span": 2.810427,
+          "spread": 1.162062,
+          "gap": 1.277353,
+          "horizontal": 0.222597,
+          "vertical": 0.530094,
+          "entry": 1.468958,
+          "middle": 1.560406,
+          "exit": 1.291596,
+          "topology": 0.442338,
+          "marks": 0.470774,
+          "holes": 0.229068,
+          "lost": 0.374408,
+          "gray25": 13.388677,
+          "iou": 0.48878,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 1.193565,
+          "center": 3.000014,
+          "span": 3.033965,
+          "spread": 1.07354,
+          "gap": 1.234265,
+          "horizontal": 0.231862,
+          "vertical": 0.297623,
+          "entry": 1.411339,
+          "middle": 1.703008,
+          "exit": 1.657435,
+          "topology": 0.480253,
+          "marks": 0.546603,
+          "holes": 0.279621,
+          "lost": 0.483412,
+          "gray25": 12.98994,
+          "iou": 0.494457,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 1.023269,
+          "center": 3.342054,
+          "span": 2.906793,
+          "spread": 1.02848,
+          "gap": 1.23492,
+          "horizontal": 0.241333,
+          "vertical": 0.317994,
+          "entry": 1.453958,
+          "middle": 1.499585,
+          "exit": 1.06826,
+          "topology": 0.451817,
+          "marks": 0.50079,
+          "holes": 0.208531,
+          "lost": 0.440758,
+          "gray25": 13.089507,
+          "iou": 0.494008,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 0.639518,
+          "center": 2.635284,
+          "span": 2.868878,
+          "spread": 1.193208,
+          "gap": 1.117373,
+          "horizontal": 0.293543,
+          "vertical": 0.701773,
+          "entry": 1.604243,
+          "middle": 1.790672,
+          "exit": 1.460586,
+          "topology": 0.508689,
+          "marks": 0.611374,
+          "holes": 0.301738,
+          "lost": 0.556082,
+          "gray25": 11.904097,
+          "iou": 0.534138,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 277,
+          "gap": 235,
+          "span": 264,
+          "center": 336,
+          "topology": 72
+        },
+        "wins_probes": {
+          "ink": 465,
+          "gap": 285,
+          "span": 297,
+          "center": 392,
+          "topology": 60
+        },
+        "wins_sampled": {
+          "ink": 414,
+          "gap": 272,
+          "span": 282,
+          "center": 421,
+          "topology": 46
+        }
+      },
+      "ipaexg": {
+        "n": 633,
+        "flow": {
+          "ink": 1.180353,
+          "center": 2.094886,
+          "span": 2.695893,
+          "spread": 0.913989,
+          "gap": 1.372102,
+          "horizontal": 0.641854,
+          "vertical": 0.560802,
+          "entry": 2.167805,
+          "middle": 1.874151,
+          "exit": 1.738398,
+          "topology": 0.507109,
+          "marks": 0.533965,
+          "holes": 0.309637,
+          "lost": 0.369668,
+          "gray25": 14.159906,
+          "iou": 0.6118,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 2.658032,
+          "center": 2.893629,
+          "span": 4.360979,
+          "spread": 1.245495,
+          "gap": 1.804112,
+          "horizontal": 0.993207,
+          "vertical": 0.654883,
+          "entry": 2.73861,
+          "middle": 2.601118,
+          "exit": 2.873887,
+          "topology": 0.519747,
+          "marks": 0.597156,
+          "holes": 0.252765,
+          "lost": 0.458136,
+          "gray25": 15.044943,
+          "iou": 0.580901,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 1.768147,
+          "center": 3.008917,
+          "span": 4.370458,
+          "spread": 1.232088,
+          "gap": 1.59092,
+          "horizontal": 1.031379,
+          "vertical": 0.704469,
+          "entry": 2.123174,
+          "middle": 1.915045,
+          "exit": 2.11434,
+          "topology": 0.529226,
+          "marks": 0.578199,
+          "holes": 0.270142,
+          "lost": 0.42812,
+          "gray25": 15.147068,
+          "iou": 0.585888,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 1.642483,
+          "center": 3.647543,
+          "span": 4.620853,
+          "spread": 1.026412,
+          "gap": 1.490958,
+          "horizontal": 0.753085,
+          "vertical": 1.564956,
+          "entry": 2.511004,
+          "middle": 1.953823,
+          "exit": 1.985061,
+          "topology": 0.559242,
+          "marks": 0.679305,
+          "holes": 0.309637,
+          "lost": 0.589258,
+          "gray25": 14.761218,
+          "iou": 0.608156,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 366,
+          "gap": 355,
+          "span": 461,
+          "center": 514,
+          "topology": 76
+        },
+        "wins_probes": {
+          "ink": 538,
+          "gap": 463,
+          "span": 483,
+          "center": 396,
+          "topology": 57
+        },
+        "wins_sampled": {
+          "ink": 447,
+          "gap": 421,
+          "span": 479,
+          "center": 418,
+          "topology": 46
+        }
+      },
+      "both": {
+        "n": 1266,
+        "flow": {
+          "ink": 0.955767,
+          "center": 2.254455,
+          "span": 2.75316,
+          "spread": 1.038025,
+          "gap": 1.324727,
+          "horizontal": 0.432225,
+          "vertical": 0.545448,
+          "entry": 1.816882,
+          "middle": 1.71647,
+          "exit": 1.515188,
+          "topology": 0.474724,
+          "marks": 0.50237,
+          "holes": 0.269352,
+          "lost": 0.372038,
+          "gray25": 13.774292,
+          "iou": 0.55029,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 1.925798,
+          "center": 2.946822,
+          "span": 3.697472,
+          "spread": 1.159518,
+          "gap": 1.519189,
+          "horizontal": 0.612535,
+          "vertical": 0.476253,
+          "entry": 2.072126,
+          "middle": 2.149748,
+          "exit": 2.266182,
+          "topology": 0.5,
+          "marks": 0.57188,
+          "holes": 0.266193,
+          "lost": 0.470774,
+          "gray25": 14.017441,
+          "iou": 0.537679,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 1.395708,
+          "center": 3.175485,
+          "span": 3.638626,
+          "spread": 1.130284,
+          "gap": 1.41292,
+          "horizontal": 0.636356,
+          "vertical": 0.511231,
+          "entry": 1.78713,
+          "middle": 1.706244,
+          "exit": 1.591748,
+          "topology": 0.490521,
+          "marks": 0.539494,
+          "holes": 0.239336,
+          "lost": 0.434439,
+          "gray25": 14.118288,
+          "iou": 0.539948,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 1.141001,
+          "center": 3.141413,
+          "span": 3.744866,
+          "spread": 1.10981,
+          "gap": 1.304166,
+          "horizontal": 0.523314,
+          "vertical": 1.133364,
+          "entry": 2.055678,
+          "middle": 1.871827,
+          "exit": 1.723048,
+          "topology": 0.533965,
+          "marks": 0.64534,
+          "holes": 0.305687,
+          "lost": 0.57267,
+          "gray25": 13.332657,
+          "iou": 0.571147,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 643,
+          "gap": 590,
+          "span": 725,
+          "center": 850,
+          "topology": 148
+        },
+        "wins_probes": {
+          "ink": 1003,
+          "gap": 748,
+          "span": 780,
+          "center": 788,
+          "topology": 117
+        },
+        "wins_sampled": {
+          "ink": 861,
+          "gap": 693,
+          "span": 761,
+          "center": 839,
+          "topology": 92
+        }
+      }
+    },
+    "extra": {
+      "ipaexm": {
+        "n": 3695,
+        "flow": {
+          "ink": 0.765208,
+          "center": 2.40258,
+          "span": 2.593099,
+          "spread": 1.173604,
+          "gap": 1.235933,
+          "horizontal": 0.236345,
+          "vertical": 0.548715,
+          "entry": 1.485537,
+          "middle": 1.7128,
+          "exit": 1.397434,
+          "topology": 0.490934,
+          "marks": 0.599729,
+          "holes": 0.287415,
+          "lost": 0.51502,
+          "gray25": 13.838791,
+          "iou": 0.490125,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 1.099722,
+          "center": 3.066355,
+          "span": 2.968336,
+          "spread": 1.133289,
+          "gap": 1.253523,
+          "horizontal": 0.265614,
+          "vertical": 0.316714,
+          "entry": 1.459866,
+          "middle": 1.800861,
+          "exit": 1.611016,
+          "topology": 0.569418,
+          "marks": 0.797564,
+          "holes": 0.366171,
+          "lost": 0.742625,
+          "gray25": 13.436995,
+          "iou": 0.495815,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 0.964564,
+          "center": 3.473165,
+          "span": 2.860487,
+          "spread": 1.072237,
+          "gap": 1.260989,
+          "horizontal": 0.275739,
+          "vertical": 0.3358,
+          "entry": 1.503901,
+          "middle": 1.67555,
+          "exit": 1.218706,
+          "topology": 0.533424,
+          "marks": 0.68525,
+          "holes": 0.2682,
+          "lost": 0.620027,
+          "gray25": 13.563562,
+          "iou": 0.494744,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 0.69646,
+          "center": 2.639552,
+          "span": 2.861434,
+          "spread": 1.26537,
+          "gap": 1.164917,
+          "horizontal": 0.275414,
+          "vertical": 0.741823,
+          "entry": 1.712659,
+          "middle": 1.95663,
+          "exit": 1.465343,
+          "topology": 0.590257,
+          "marks": 0.861164,
+          "holes": 0.398376,
+          "lost": 0.819215,
+          "gray25": 12.397417,
+          "iou": 0.535333,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 1727,
+          "gap": 1543,
+          "span": 1719,
+          "center": 2040,
+          "topology": 543
+        },
+        "wins_probes": {
+          "ink": 2528,
+          "gap": 1839,
+          "span": 1895,
+          "center": 2381,
+          "topology": 487
+        },
+        "wins_sampled": {
+          "ink": 2221,
+          "gap": 1829,
+          "span": 1767,
+          "center": 2594,
+          "topology": 376
+        }
+      },
+      "ipaexg": {
+        "n": 3695,
+        "flow": {
+          "ink": 1.103625,
+          "center": 2.16357,
+          "span": 2.517456,
+          "spread": 0.901703,
+          "gap": 1.366531,
+          "horizontal": 0.708526,
+          "vertical": 0.679736,
+          "entry": 2.153988,
+          "middle": 1.903584,
+          "exit": 1.850244,
+          "topology": 0.549932,
+          "marks": 0.6341,
+          "holes": 0.376455,
+          "lost": 0.548309,
+          "gray25": 14.530053,
+          "iou": 0.60246,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 2.299907,
+          "center": 2.954891,
+          "span": 4.403383,
+          "spread": 1.268705,
+          "gap": 1.695478,
+          "horizontal": 1.149724,
+          "vertical": 0.712595,
+          "entry": 2.647261,
+          "middle": 2.393794,
+          "exit": 2.615674,
+          "topology": 0.577267,
+          "marks": 0.715291,
+          "holes": 0.328552,
+          "lost": 0.664141,
+          "gray25": 15.326405,
+          "iou": 0.575254,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 1.604593,
+          "center": 3.130325,
+          "span": 4.440189,
+          "spread": 1.245881,
+          "gap": 1.536508,
+          "horizontal": 1.196227,
+          "vertical": 0.762114,
+          "entry": 2.154113,
+          "middle": 2.071685,
+          "exit": 2.304444,
+          "topology": 0.584303,
+          "marks": 0.720974,
+          "holes": 0.318539,
+          "lost": 0.637889,
+          "gray25": 15.473875,
+          "iou": 0.579623,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 1.948999,
+          "center": 3.616475,
+          "span": 4.709608,
+          "spread": 1.041291,
+          "gap": 1.437881,
+          "horizontal": 0.785594,
+          "vertical": 1.819904,
+          "entry": 2.509464,
+          "middle": 2.005651,
+          "exit": 1.989933,
+          "topology": 0.64682,
+          "marks": 0.902842,
+          "holes": 0.42544,
+          "lost": 0.883897,
+          "gray25": 15.172264,
+          "iou": 0.599433,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 2491,
+          "gap": 2010,
+          "span": 2923,
+          "center": 2903,
+          "topology": 579
+        },
+        "wins_probes": {
+          "ink": 2927,
+          "gap": 2525,
+          "span": 2966,
+          "center": 2407,
+          "topology": 412
+        },
+        "wins_sampled": {
+          "ink": 2462,
+          "gap": 2309,
+          "span": 2937,
+          "center": 2502,
+          "topology": 344
+        }
+      },
+      "both": {
+        "n": 7390,
+        "flow": {
+          "ink": 0.934417,
+          "center": 2.283075,
+          "span": 2.555277,
+          "spread": 1.037654,
+          "gap": 1.301232,
+          "horizontal": 0.472468,
+          "vertical": 0.614216,
+          "entry": 1.817865,
+          "middle": 1.807901,
+          "exit": 1.623082,
+          "topology": 0.520433,
+          "marks": 0.616915,
+          "holes": 0.331935,
+          "lost": 0.531664,
+          "gray25": 14.184422,
+          "iou": 0.546293,
+          "shrunk": 0.0
+        },
+        "probes": {
+          "ink": 1.699814,
+          "center": 3.010623,
+          "span": 3.685859,
+          "spread": 1.200997,
+          "gap": 1.4745,
+          "horizontal": 0.70773,
+          "vertical": 0.514627,
+          "entry": 2.050194,
+          "middle": 2.096424,
+          "exit": 2.111665,
+          "topology": 0.573342,
+          "marks": 0.756428,
+          "holes": 0.347361,
+          "lost": 0.703383,
+          "gray25": 14.3817,
+          "iou": 0.535534,
+          "shrunk": 0.0
+        },
+        "sampled": {
+          "ink": 1.284578,
+          "center": 3.301745,
+          "span": 3.650338,
+          "spread": 1.159059,
+          "gap": 1.398748,
+          "horizontal": 0.736046,
+          "vertical": 0.548927,
+          "entry": 1.827161,
+          "middle": 1.873014,
+          "exit": 1.759759,
+          "topology": 0.558863,
+          "marks": 0.703112,
+          "holes": 0.293369,
+          "lost": 0.628958,
+          "gray25": 14.518718,
+          "iou": 0.537184,
+          "shrunk": 0.0
+        },
+        "standard": {
+          "ink": 1.322729,
+          "center": 3.128014,
+          "span": 3.785521,
+          "spread": 1.153331,
+          "gap": 1.301399,
+          "horizontal": 0.530539,
+          "vertical": 1.280788,
+          "entry": 2.1088,
+          "middle": 1.981066,
+          "exit": 1.72676,
+          "topology": 0.618539,
+          "marks": 0.882003,
+          "holes": 0.411908,
+          "lost": 0.851556,
+          "gray25": 13.78484,
+          "iou": 0.567383,
+          "shrunk": 0.0
+        },
+        "wins_standard": {
+          "ink": 4218,
+          "gap": 3553,
+          "span": 4642,
+          "center": 4943,
+          "topology": 1122
+        },
+        "wins_probes": {
+          "ink": 5455,
+          "gap": 4364,
+          "span": 4861,
+          "center": 4788,
+          "topology": 899
+        },
+        "wins_sampled": {
+          "ink": 4683,
+          "gap": 4138,
+          "span": 4704,
+          "center": 5096,
+          "topology": 720
+        }
+      }
+    }
+  },
+  "fitting": {
+    "test": {
+      "ipaexm": {
+        "n": 633,
+        "horizontal": {
+          "before": 3.09117,
+          "after": 2.53675,
+          "other_context": 2.57114,
+          "changed": 598,
+          "improved": 483,
+          "worse": 114,
+          "ink_center_span": [
+            [
+              0.73118,
+              2.41402,
+              2.81043
+            ],
+            [
+              0.6698,
+              2.30804,
+              2.45498
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.64011,
+          "after": 2.21207,
+          "other_context": 2.28131,
+          "changed": 583,
+          "improved": 413,
+          "worse": 169,
+          "ink_center_span": [
+            [
+              0.73118,
+              2.41402,
+              2.81043
+            ],
+            [
+              0.66411,
+              2.35359,
+              2.89968
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 3.10482,
+          "after": 2.55728,
+          "other_context": 2.58106,
+          "changed": 604,
+          "improved": 496,
+          "worse": 102,
+          "ink_center_span": [
+            [
+              0.73118,
+              2.41402,
+              2.81043
+            ],
+            [
+              0.66987,
+              2.308,
+              2.44629
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.67512,
+          "after": 2.24041,
+          "other_context": 2.32,
+          "changed": 578,
+          "improved": 410,
+          "worse": 160,
+          "ink_center_span": [
+            [
+              0.73118,
+              2.41402,
+              2.81043
+            ],
+            [
+              0.66283,
+              2.35084,
+              2.90205
+            ]
+          ]
+        }
+      },
+      "ipaexg": {
+        "n": 633,
+        "horizontal": {
+          "before": 2.7928,
+          "after": 2.26736,
+          "other_context": 2.38411,
+          "changed": 615,
+          "improved": 466,
+          "worse": 146,
+          "ink_center_span": [
+            [
+              1.18035,
+              2.09489,
+              2.69589
+            ],
+            [
+              1.07599,
+              2.16769,
+              2.47946
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.08686,
+          "after": 2.01487,
+          "other_context": 2.06385,
+          "changed": 592,
+          "improved": 293,
+          "worse": 292,
+          "ink_center_span": [
+            [
+              1.18035,
+              2.09489,
+              2.69589
+            ],
+            [
+              1.08456,
+              2.33946,
+              3.10269
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 2.7491,
+          "after": 2.24578,
+          "other_context": 2.35746,
+          "changed": 604,
+          "improved": 461,
+          "worse": 141,
+          "ink_center_span": [
+            [
+              1.18035,
+              2.09489,
+              2.69589
+            ],
+            [
+              1.08071,
+              2.16958,
+              2.49289
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.13387,
+          "after": 2.05959,
+          "other_context": 2.09904,
+          "changed": 586,
+          "improved": 292,
+          "worse": 285,
+          "ink_center_span": [
+            [
+              1.18035,
+              2.09489,
+              2.69589
+            ],
+            [
+              1.0807,
+              2.32909,
+              3.10427
+            ]
+          ]
+        }
+      },
+      "both": {
+        "n": 1266,
+        "horizontal": {
+          "before": 2.94198,
+          "after": 2.40205,
+          "other_context": 2.47762,
+          "changed": 1213,
+          "improved": 949,
+          "worse": 260,
+          "ink_center_span": [
+            [
+              0.95577,
+              2.25445,
+              2.75316
+            ],
+            [
+              0.87289,
+              2.23786,
+              2.46722
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.36348,
+          "after": 2.11347,
+          "other_context": 2.17258,
+          "changed": 1175,
+          "improved": 706,
+          "worse": 461,
+          "ink_center_span": [
+            [
+              0.95577,
+              2.25445,
+              2.75316
+            ],
+            [
+              0.87433,
+              2.34653,
+              3.00118
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 2.92696,
+          "after": 2.40153,
+          "other_context": 2.46926,
+          "changed": 1208,
+          "improved": 957,
+          "worse": 243,
+          "ink_center_span": [
+            [
+              0.95577,
+              2.25445,
+              2.75316
+            ],
+            [
+              0.87529,
+              2.23879,
+              2.46959
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.40449,
+          "after": 2.15,
+          "other_context": 2.20952,
+          "changed": 1164,
+          "improved": 702,
+          "worse": 445,
+          "ink_center_span": [
+            [
+              0.95577,
+              2.25445,
+              2.75316
+            ],
+            [
+              0.87176,
+              2.33997,
+              3.00316
+            ]
+          ]
+        }
+      }
+    },
+    "extra": {
+      "ipaexm": {
+        "n": 3695,
+        "horizontal": {
+          "before": 3.1834,
+          "after": 2.57264,
+          "other_context": 2.61488,
+          "changed": 3511,
+          "improved": 2883,
+          "worse": 611,
+          "ink_center_span": [
+            [
+              0.76521,
+              2.40258,
+              2.5931
+            ],
+            [
+              0.70331,
+              2.29689,
+              2.21015
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.58775,
+          "after": 2.12714,
+          "other_context": 2.20053,
+          "changed": 3468,
+          "improved": 2536,
+          "worse": 907,
+          "ink_center_span": [
+            [
+              0.76521,
+              2.40258,
+              2.5931
+            ],
+            [
+              0.70361,
+              2.38271,
+              2.70487
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 3.19084,
+          "after": 2.59232,
+          "other_context": 2.63838,
+          "changed": 3501,
+          "improved": 2886,
+          "worse": 593,
+          "ink_center_span": [
+            [
+              0.76521,
+              2.40258,
+              2.5931
+            ],
+            [
+              0.70381,
+              2.29909,
+              2.20595
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.57764,
+          "after": 2.11084,
+          "other_context": 2.19297,
+          "changed": 3453,
+          "improved": 2548,
+          "worse": 895,
+          "ink_center_span": [
+            [
+              0.76521,
+              2.40258,
+              2.5931
+            ],
+            [
+              0.70212,
+              2.37565,
+              2.70487
+            ]
+          ]
+        }
+      },
+      "ipaexg": {
+        "n": 3695,
+        "horizontal": {
+          "before": 2.67292,
+          "after": 2.14731,
+          "other_context": 2.22669,
+          "changed": 3498,
+          "improved": 2665,
+          "worse": 804,
+          "ink_center_span": [
+            [
+              1.10363,
+              2.16357,
+              2.51746
+            ],
+            [
+              1.031,
+              2.19305,
+              2.33843
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.14867,
+          "after": 2.07312,
+          "other_context": 2.12291,
+          "changed": 3483,
+          "improved": 1745,
+          "worse": 1682,
+          "ink_center_span": [
+            [
+              1.10363,
+              2.16357,
+              2.51746
+            ],
+            [
+              1.0374,
+              2.43183,
+              2.97023
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 2.66178,
+          "after": 2.14613,
+          "other_context": 2.22787,
+          "changed": 3498,
+          "improved": 2685,
+          "worse": 790,
+          "ink_center_span": [
+            [
+              1.10363,
+              2.16357,
+              2.51746
+            ],
+            [
+              1.03363,
+              2.19575,
+              2.33911
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.15561,
+          "after": 2.08897,
+          "other_context": 2.12869,
+          "changed": 3478,
+          "improved": 1710,
+          "worse": 1719,
+          "ink_center_span": [
+            [
+              1.10363,
+              2.16357,
+              2.51746
+            ],
+            [
+              1.03919,
+              2.43233,
+              2.95886
+            ]
+          ]
+        }
+      },
+      "both": {
+        "n": 7390,
+        "horizontal": {
+          "before": 2.92816,
+          "after": 2.35997,
+          "other_context": 2.42079,
+          "changed": 7009,
+          "improved": 5548,
+          "worse": 1415,
+          "ink_center_span": [
+            [
+              0.93442,
+              2.28308,
+              2.55528
+            ],
+            [
+              0.86715,
+              2.24497,
+              2.27429
+            ]
+          ]
+        },
+        "vertical": {
+          "before": 2.36821,
+          "after": 2.10013,
+          "other_context": 2.16172,
+          "changed": 6951,
+          "improved": 4281,
+          "worse": 2589,
+          "ink_center_span": [
+            [
+              0.93442,
+              2.28308,
+              2.55528
+            ],
+            [
+              0.8705,
+              2.40727,
+              2.83755
+            ]
+          ]
+        },
+        "draft_horizontal": {
+          "before": 2.92631,
+          "after": 2.36923,
+          "other_context": 2.43312,
+          "changed": 6999,
+          "improved": 5571,
+          "worse": 1383,
+          "ink_center_span": [
+            [
+              0.93442,
+              2.28308,
+              2.55528
+            ],
+            [
+              0.86872,
+              2.24742,
+              2.27253
+            ]
+          ]
+        },
+        "draft_vertical": {
+          "before": 2.36663,
+          "after": 2.0999,
+          "other_context": 2.16083,
+          "changed": 6931,
+          "improved": 4258,
+          "worse": 2614,
+          "ink_center_span": [
+            [
+              0.93442,
+              2.28308,
+              2.55528
+            ],
+            [
+              0.87066,
+              2.40399,
+              2.83187
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "strikes": {
+    "ipaex": {
+      "horizontal": {
+        "48": {
+          "n": 1266,
+          "mae": [
+            3.284212,
+            2.796017
+          ],
+          "recognized": [
+            1264,
+            1265
+          ],
+          "gained": 1,
+          "lost": 0
+        },
+        "24": {
+          "n": 1266,
+          "mae": [
+            3.983456,
+            3.617035
+          ],
+          "recognized": [
+            1263,
+            1263
+          ],
+          "gained": 0,
+          "lost": 0
+        },
+        "16": {
+          "n": 1266,
+          "mae": [
+            5.372482,
+            4.98124
+          ],
+          "recognized": [
+            1264,
+            1262
+          ],
+          "gained": 0,
+          "lost": 2
+        }
+      },
+      "vertical": {
+        "48": {
+          "n": 1266,
+          "mae": [
+            2.882959,
+            2.672733
+          ],
+          "recognized": [
+            1264,
+            1265
+          ],
+          "gained": 1,
+          "lost": 0
+        },
+        "24": {
+          "n": 1266,
+          "mae": [
+            5.247279,
+            5.202848
+          ],
+          "recognized": [
+            1263,
+            1262
+          ],
+          "gained": 0,
+          "lost": 1
+        },
+        "16": {
+          "n": 1266,
+          "mae": [
+            7.339801,
+            7.442239
+          ],
+          "recognized": [
+            1264,
+            1263
+          ],
+          "gained": 0,
+          "lost": 1
+        }
+      }
+    },
+    "eight": {
+      "horizontal": {
+        "48": {
+          "n": 5064,
+          "mae": [
+            2.839076,
+            2.527132
+          ],
+          "recognized": [
+            5058,
+            5059
+          ],
+          "gained": 1,
+          "lost": 0
+        },
+        "24": {
+          "n": 5064,
+          "mae": [
+            3.538869,
+            3.287229
+          ],
+          "recognized": [
+            5051,
+            5052
+          ],
+          "gained": 4,
+          "lost": 3
+        },
+        "16": {
+          "n": 5064,
+          "mae": [
+            4.611288,
+            4.420295
+          ],
+          "recognized": [
+            5040,
+            5040
+          ],
+          "gained": 3,
+          "lost": 3
+        }
+      },
+      "vertical": {
+        "48": {
+          "n": 5064,
+          "mae": [
+            3.14797,
+            2.756008
+          ],
+          "recognized": [
+            5058,
+            5057
+          ],
+          "gained": 0,
+          "lost": 1
+        },
+        "24": {
+          "n": 5064,
+          "mae": [
+            4.030219,
+            3.831238
+          ],
+          "recognized": [
+            5051,
+            5050
+          ],
+          "gained": 1,
+          "lost": 2
+        },
+        "16": {
+          "n": 5064,
+          "mae": [
+            7.096354,
+            6.909681
+          ],
+          "recognized": [
+            5040,
+            5045
+          ],
+          "gained": 6,
+          "lost": 1
+        }
+      }
+    },
+    "biz": {
+      "horizontal": {
+        "48": {
+          "n": 2532,
+          "mae": [
+            3.104499,
+            2.874114
+          ],
+          "recognized": [
+            2530,
+            2530
+          ],
+          "gained": 0,
+          "lost": 0
+        },
+        "24": {
+          "n": 2532,
+          "mae": [
+            3.758831,
+            3.541612
+          ],
+          "recognized": [
+            2527,
+            2527
+          ],
+          "gained": 2,
+          "lost": 2
+        },
+        "16": {
+          "n": 2532,
+          "mae": [
+            4.643069,
+            4.483857
+          ],
+          "recognized": [
+            2520,
+            2520
+          ],
+          "gained": 2,
+          "lost": 2
+        }
+      },
+      "vertical": {
+        "48": {
+          "n": 2532,
+          "mae": [
+            3.268853,
+            2.827077
+          ],
+          "recognized": [
+            2530,
+            2530
+          ],
+          "gained": 0,
+          "lost": 0
+        },
+        "24": {
+          "n": 2532,
+          "mae": [
+            4.100843,
+            3.956304
+          ],
+          "recognized": [
+            2527,
+            2525
+          ],
+          "gained": 0,
+          "lost": 2
+        },
+        "16": {
+          "n": 2532,
+          "mae": [
+            6.216677,
+            5.978476
+          ],
+          "recognized": [
+            2520,
+            2523
+          ],
+          "gained": 4,
+          "lost": 1
+        }
+      }
+    }
+  }
+}

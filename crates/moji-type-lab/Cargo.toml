@@ -1,0 +1,30 @@
+[package]
+name = "moji-type-lab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental reference-free glyph drafting with learned Japanese typographic controls"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kurbo.workspace = true
+moji-kage-engine = { workspace = true, default-features = false, features = ["raster"] }
+moji-kage-font.workspace = true
+moji-kage-format = { workspace = true, default-features = false }
+safetensors = "0.3.3"
+serde.workspace = true
+serde_json.workspace = true
+ttf-parser.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+clap.workspace = true
+moji-kage-format = { workspace = true, default-features = true }
+moji-kage-font = { workspace = true, features = ["verify-raster"] }
+rayon.workspace = true
+sha2 = "0.10.9"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true

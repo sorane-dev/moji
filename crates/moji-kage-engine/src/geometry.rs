@@ -6,6 +6,25 @@ use crate::analyze::{AnalyzedStroke, DensityConfig, analyze_strokes_with_density
 use crate::boolean::remove_overlaps;
 use crate::ribbon::unit_or_default;
 
+/// Smooth interpolation of relative nib widths. Constant input (including the
+/// renderer default [1; 3]) passes through without changing the outline.
+#[inline]
+pub(crate) fn pressure_at(samples: [f64; 3], t: f64) -> f64 {
+    let [entry, middle, exit] = samples;
+    if samples == [1.; 3] {
+        return 1.;
+    }
+    // A single smooth profile avoids a stationary point at each observation
+    // station, which otherwise causes visible bands on small dots.
+    let u = -(std::f64::consts::PI * t).cos();
+    let v = middle + u * (0.5 * (exit - entry) + u * (0.5 * (entry + exit) - middle));
+    if v.is_finite() {
+        v.clamp(0.25, 3.0)
+    } else {
+        1.0
+    }
+}
+
 #[inline]
 pub(crate) fn pt(p: Point2) -> Point {
     Point::new(p.x, p.y)

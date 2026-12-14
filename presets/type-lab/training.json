@@ -1,0 +1,180 @@
+{
+  "dataset": "d1df2d2b169e1e2faa81d8a7b6bcf6dc7a0289c96d3b6e0cc9e00be9cada853d",
+  "seed": 1214,
+  "steps": 16000,
+  "batch": 384,
+  "lr": 0.001,
+  "torch": "2.14.0+rocm10.3.0a20261113",
+  "hip": "7.18.26452",
+  "device": "AMD Radeon VII",
+  "parameters": 122135,
+  "n": 105464,
+  "val": 13970,
+  "best_step": 13500,
+  "peak_mib": 474,
+  "sha256": "a8ed7c39db4869b85426a990f92ef667b7969647ec8c8535a0eaf56c8ebfa2bc",
+  "glyphwiki": "bcf1240ddd5971528c214f412aceb8ea6e552956f0b317411936a507c40a0b7e",
+  "fonts": "b6a67a0c47ea4a2cc2ddc3094f78a609cc92fbde555775313610812c42306244",
+  "links": {
+    "seed": 9081,
+    "steps": 12000,
+    "batch": 4096,
+    "parameters": 15585,
+    "train": 3980477,
+    "val": 521929,
+    "same_rate": 0.662835419178009,
+    "distance_accuracy": 0.8365563750267029,
+    "best_step": 11500,
+    "validation_loss": 0.23040565848350525,
+    "accuracy": 0.8947960734367371,
+    "peak_mib": 3368
+  },
+  "counts": {
+    "chars": {
+      "train": 4980,
+      "val": 663,
+      "test": 696,
+      "probes": 16
+    },
+    "fonts": {
+      "BIZUDGothic-Bold": "held-out",
+      "BIZUDGothic-Regular": "held-out",
+      "BIZUDMincho-Bold": "held-out",
+      "BIZUDMincho-Regular": "held-out",
+      "MPLUS1p-Bold": {
+        "train": 3956,
+        "val": 509
+      },
+      "MPLUS1p-Light": {
+        "train": 3956,
+        "val": 509
+      },
+      "MPLUS1p-Medium": {
+        "train": 3956,
+        "val": 509
+      },
+      "MPLUS1p-Regular": {
+        "train": 3956,
+        "val": 509
+      },
+      "NotoSansCJK-Bold": {
+        "train": 4980,
+        "val": 663
+      },
+      "NotoSansCJK-Light": {
+        "train": 4980,
+        "val": 663
+      },
+      "NotoSansCJK-Medium": "held-out",
+      "NotoSansCJK-Regular": {
+        "train": 4980,
+        "val": 663
+      },
+      "NotoSerifCJK-Bold": {
+        "train": 4980,
+        "val": 663
+      },
+      "NotoSerifCJK-Light": {
+        "train": 4980,
+        "val": 663
+      },
+      "NotoSerifCJK-Medium": "held-out",
+      "NotoSerifCJK-Regular": {
+        "train": 4980,
+        "val": 663
+      },
+      "ShipporiMincho-Bold": {
+        "train": 4980,
+        "val": 663
+      },
+      "ShipporiMincho-Medium": {
+        "train": 4980,
+        "val": 663
+      },
+      "ShipporiMincho-Regular": {
+        "train": 4980,
+        "val": 663
+      },
+      "ShipporiMincho-SemiBold": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenKakuGothicNew-Bold": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenKakuGothicNew-Light": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenKakuGothicNew-Medium": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenKakuGothicNew-Regular": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenOldMincho-Bold": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenOldMincho-Medium": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenOldMincho-Regular": {
+        "train": 4980,
+        "val": 663
+      },
+      "ZenOldMincho-SemiBold": {
+        "train": 4980,
+        "val": 663
+      }
+    },
+    "observations": {
+      "train": 105464,
+      "val": 13970,
+      "stems": 922705,
+      "tips": 116884,
+      "entry": 322356,
+      "middle": 341015,
+      "exit": 354006
+    }
+  },
+  "selection": {
+    "step": 13500,
+    "seconds": 506.07,
+    "score": 2.589515,
+    "losses": [
+      0.301531,
+      0.032992,
+      0.12103
+    ],
+    "mae": [
+      0.153741,
+      0.243849,
+      0.266365,
+      0.168548,
+      0.124412,
+      0.210386,
+      0.178527,
+      0.237698,
+      0.20536,
+      0.15297,
+      0.243587,
+      0.265589,
+      0.168018,
+      0.123617,
+      0.209812,
+      0.1778,
+      0.23652,
+      0.204797,
+      0.212193,
+      0.226478,
+      0.395627,
+      0.354909,
+      0.342379
+    ]
+  }
+}

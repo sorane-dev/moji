@@ -1,0 +1,41 @@
+.filters { position:sticky; top:0; background:#f8f7f1; border-block:1px solid; padding:12px 0; margin:6px 0 4px; z-index:1 }
+.filters .row { gap:10px }
+button,select,input { background:#fffef9; font:inherit;line-height:1.4; font-size:13px; color:var(--ink); border:1px solid var(--line); border-radius:3px; padding:7px 9px; height:36px }
+button,select{cursor:pointer}
+input { width:124px }
+.grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(345px,100%),1fr));gap:16px;margin:18px 0 24px }
+article { background:#fffef9; border:1px solid var(--line); border-top:2px solid var(--green); padding:16px; break-inside:avoid }
+article[data-style="Mincho"] { border-top-color:var(--red) }
+article .tag{ font-family:var(--serif); font-size:15px; color:var(--red); font-weight:600 }
+article[data-style="Gothic"] .tag{ color:var(--green) }
+article .tag+span{ font:13px var(--mono) }
+.pair {display:flex; justify-content:center; margin:10px 0; gap:14px }
+.pair div { width:46%; min-width:0; text-align:center }
+.pair img { width:100%; height:auto; max-width:134px; image-rendering:pixelated; vertical-align:middle }
+.pair strong { font:600 19px/1 var(--serif); margin-right:5px }
+.pair p{ line-height:1.35 }
+article .label {font-size:12px;color:var(--weak)}
+.sizes { display:flex; justify-content:center;flex-wrap:wrap; align-items:center; min-height:52px;gap:12px; margin:8px 0 12px }
+.sizes span { display:inline-flex;align-items:center; gap:2px }
+.sizes small { margin-right:4px }
+.sizes img { image-rendering:pixelated }
+article .bottom { border-top:1px solid var(--line); padding-top:10px; font-size:13px }
+article .bottom a{color:var(--red)}
+details,.absent{display:block;margin-top:12px;padding:7px 10px;font-size:13px;color:var(--green);background:#f0f3ed}
+details summary { cursor:pointer }
+details[open] summary{border-bottom:1px solid var(--line);padding-bottom:6px}
+details a{color:var(--red)}
+.absent{color:var(--weak);background:transparent}
+.grid { align-items:start }
+@media(max-width:680px) {
+  .filters{gap:10px;position:static}
+  .filters .row{gap:6px}
+  .grid{grid-template-columns:1fr}
+  article{padding:12px}
+}
+@media print{
+  .grid{grid-template-columns:1fr 1fr}
+  article{padding:8px}
+  .bottom{display:none}
+  .filters,.screen{display:none}
+}

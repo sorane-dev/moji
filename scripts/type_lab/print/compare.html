@@ -1,0 +1,123 @@
+<div id="voting">
+  <div class="intro">
+    <h1>行の釣り合いを比べる</h1>
+    <p class="note">同じ八字を大・中・小で組みました。太さと白の配分が行全体で自然に感じられる方を選んでください。方式名と手本の書体名は、全16問を終えるまで伏せています。</p>
+  </div>
+  <section>
+    <div class="row track"><span id="count" aria-live="polite"></span>
+      <progress id="progress" max="16" value="0" aria-label="回答済みの問題数"></progress>
+      <button type="button" id="back">← 一つ戻る</button></div>
+    <div id="stage">
+      <figure><figcaption>A</figcaption><div id="a"></div></figure>
+      <figure><figcaption>B</figcaption><div id="b"></div></figure>
+    </div>
+    <div id="buttons">
+      <button type="button" data-choice="A">A が自然</button>
+      <button type="button" data-choice="B">B が自然</button>
+      <button type="button" data-choice="差なし">差を感じない</button>
+      <button type="button" data-choice="保留">保留</button>
+    </div>
+    <p class="note">判断に迷ったら「保留」を選べます。このページを閉じると回答は消えます。集計画面で CSV を保存できます。</p>
+  </section>
+</div>
+<div id="results" hidden>
+  <div class="intro">
+    <h1 tabindex="-1" id="done">今回の選択</h1>
+    <p class="note">比べたのは、手本16字の採寸と規則で作った案と、そこに学習による調整を加えた初案です。どちらも同じ骨格と手本を使いました。各組で A と B の割り当てを変えています。</p>
+  </div>
+  <section>
+    <dl id="tally"></dl>
+    <div class="row"><p class="note">個人の好みを記録したもので、一般の読みやすさを示す結果ではありません。</p>
+      <button type="button" id="csv" class="chip">回答を CSV で保存</button>
+    </div>
+    <div class="sheet">
+      <table><thead><tr><th>問</th><th>手本</th><th>字列</th><th>A の方式</th><th>B の方式</th><th>回答</th><th>選んだ方式</th></tr></thead>
+        <tbody id="list"></tbody></table>
+    </div>
+    <p class="note">各行の字列を開くともう一度比べられます。回答はこの端末内で集計し、外部へ送りません。最初からやり直す場合はページを再読込してください。</p>
+  </section>
+</div>
+<noscript>比較にはブラウザーの JavaScript を有効にしてください。</noscript>
+<script>
+"use strict";
+const cases={{cases}};
+const byId = id => document.getElementById(id);
+const methods = ["採寸と規則","学習を加えた初案"];
+// One of each method on top for each face. Balance both text types across weights.
+const draw = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+const flags = Array.from({length:4}, () => Math.floor(2*draw()));
+const order = cases.map((item,i) => {
+  const f = Math.floor(i/2);
+  return {...item, top:flags[(f>>2)*2+(f&1)] ^ ((f>>1)&1) ^ (i&1)};
+});
+for (let i=order.length-1;i>0;--i) {
+  const j=Math.floor(draw()*(i+1));
+  [order[i],order[j]]=[order[j],order[i]];
+}
+let pos=0;
+const choices=[...document.querySelectorAll("[data-choice]")];
+function show() {
+  const item=order[pos];
+  byId("count").textContent="第 "+String(pos+1).padStart(2,"0")+" 問　/　"+order.length;
+  byId("back").disabled=pos===0;
+  byId("progress").value=pos;
+  byId("a").innerHTML=item.images[item.top];
+  byId("b").innerHTML=item.images[1-item.top];
+  for (const b of choices) b.setAttribute("aria-pressed",String(b.dataset.choice===item.answer));
+}
+function result(item) {
+  if (item.answer==="A") return methods[item.top];
+  if (item.answer==="B") return methods[1-item.top];
+  return item.answer;
+}
+function row(item,i) {
+  return [i+1,item.face,item.text,methods[item.top],methods[1-item.top],item.answer,result(item)];
+}
+function finish() {
+  byId("voting").hidden=true;
+  for (const name of [...methods,"差なし","保留"]) {
+    const box=document.createElement("div");
+    const dt=document.createElement("dt");
+    dt.textContent=name;
+    const dd=document.createElement("dd");
+    dd.textContent=order.filter(item=>result(item)===name).length+" 組";
+    box.append(dt,dd);
+    byId("tally").append(box);
+  }
+  order.forEach((item,i)=>{
+    const tr=byId("list").insertRow();
+    row(item,i).forEach((value,k)=>{
+      const cell=tr.insertCell();
+      if (k!==2) {cell.textContent=value;return;}
+      const detail=document.createElement("details");
+      const header=document.createElement("summary");
+      header.textContent=value;
+      detail.append(header);
+      for (const [id,name] of [[item.top,"A"],[1-item.top,"B"]]){
+        const el=document.createElement("div");
+        el.innerHTML=name+item.images[id];
+        detail.append(el);
+      }
+      cell.append(detail);
+    });
+  });
+  byId("results").hidden=false;
+  byId("done").focus();
+}
+for(const button of choices) button.onclick=event=>{
+  if (event.detail>1 || pos>=order.length) return;
+  order[pos].answer=button.dataset.choice;
+  if (++pos===order.length) finish();
+  else show();
+};
+byId("back").onclick=()=>{if(pos>0){--pos;show();}};
+byId("csv").onclick=()=>{
+  const rows=["問,手本,字列,Aの方式,Bの方式,回答,選んだ方式,種類,手本ID"];
+  order.forEach((item,i)=>rows.push([...row(item,i),item.kind,item.id].join(",")));
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+  a.download="moji-compare.csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+show();
+</script>

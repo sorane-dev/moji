@@ -1,0 +1,50 @@
+.hero { display:grid;grid-template-columns:83px repeat(4,minmax(0,1fr));gap:0;background:#fffef9;border-block:1px solid var(--ink);margin:8px 0 17px;align-items:stretch }
+.hero .id { text-align:center; font:15px var(--mono); color:var(--green); padding:14px 2px; background:#eeefe8; border-bottom:1px solid var(--line) }
+.hero .id:first-child { font-size:11px; letter-spacing:.08em; padding-top:15px }
+.hero .label { display:flex;justify-content:center;align-items:center;flex-direction:column; font:600 16px var(--serif); gap:8px }
+.hero .label small { font:11px var(--mono); color:var(--weak) }
+.hero .glyph { padding:clamp(9px,1vw,14px) 10%;position:relative;align-content:center }
+.hero .glyph:hover { background:#f3ede2 }
+.hero .glyph:focus-visible{z-index:1}
+.hero .glyph svg{ display:block;width:100%;height:auto;max-height:186px;fill:var(--ink);margin:auto }
+.hero>:nth-child(n+11){border-top:1px solid #e1e1d7}
+.hero>:not(:nth-child(5n+1)){border-left:1px solid #e1e1d7}
+.hero .glyph:after{content:"↗";position:absolute;top:4px;right:9px;font-size:12px;color:var(--weak)}
+.lines { display:grid;grid-template-columns:83px 1fr;row-gap:11px;align-items:center; margin-top:18px }
+.lines b { font:13px var(--mono); text-align:center; color:var(--weak) }
+.lines div{font-size:clamp(18px,4.55vw,55px);padding-left:2%;line-height:1.18;letter-spacing:.02em;overflow-wrap:anywhere}
+.lines div.small { font-size:clamp(16px,2.4vw,28px) }
+.compare {display:grid; grid-template-columns:1fr 1fr; gap:38px; margin-top:20px}
+.compare article {min-width:0}
+.compare a {display:block}
+.compare .example { font-size:clamp(25px,4.9vw,58px);letter-spacing:.02em;line-height:1.5;border-bottom:1px solid var(--line);margin-bottom:4px}
+.compare label { font-size:12px; color:var(--weak) }
+.compare .stat {color:var(--green);font:12px var(--mono)}
+.readings {display:flex; gap:16px; flex-wrap:wrap;margin-top:21px}
+.readings div {flex:1;border-top:1px solid var(--ink);min-width:210px; padding-top:8px}
+dd {font:24px/1.9 var(--mono); color:var(--green)}
+dt {font-size:13px}
+@media(max-width:760px){
+  .hero {grid-template-columns:43px repeat(4,minmax(0,1fr))}
+  .hero .id, .hero .label{font-size:clamp(10px,2.7vw,15px)}
+  .hero .label small,.hero .glyph:after{display:none}
+  .hero .glyph{padding:6px}
+  .lines {grid-template-columns:50px 1fr}
+  .lines b{font-size:11px}
+  .lines div{font-size:4.65vw}
+  .lines div.small{font-size:4.1vw}
+  .compare {grid-template-columns:1fr;gap:20px}
+  .compare .example{font-size:9.5vw}
+  .readings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .readings div{min-width:0}
+  .readings dd{font-size:19px}
+}
+@media print{
+  .comparison{break-before:page}
+  .hero .glyph svg{max-height:142px}
+  .compare .example{font-size:36px}
+  .lines div{font-size:35px}
+  .lines div.small{font-size:19px}
+  .readings div {min-width:150px}
+  .readings dd {font-size:17px}
+}

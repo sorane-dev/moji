@@ -4905,6 +4905,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "moji-type-lab"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "kurbo",
+ "moji-kage-engine",
+ "moji-kage-font",
+ "moji-kage-format",
+ "rayon",
+ "safetensors 0.3.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ttf-parser",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,32 @@
+<div class="intro">
+  <h1>明朝とゴシックの作字見本</h1>
+  <p class="note">同じ部品から、二通りの活字を起こしました。字を選ぶと作字室で、骨格・部品の配分・一画の太さや位置を編集できます。</p>
+  <p class="note screen"><a href="compare.html">方式名を伏せて、組んだときの釣り合いを比べる →</a></p>
+</div>
+<div class="hero">{{glyphs}}</div>
+<div class="row">
+  <p class="note">⿰ は左右、⿱ は上下の組み方です。合成字に入れた U+E000 は作業用の仮の符号です。</p>
+  <span class="micro">全角 200　／　横組</span>
+</div>
+<section style="border-top:0">
+  <h2><i>01</i>組んだときの黒み</h2>
+  <p class="note">字面と行の濃さ、画数の違う字どうしの釣り合いを見ます。下の二行は同じ試作書体を小さくしたものです。</p>
+  <div class="lines">{{lines}}</div>
+</section>
+<section class="comparison">
+  <h2><i>02</i>肉付けを変えて比べる</h2>
+  <p class="note">同じ骨格のまま、手本の採寸と学習がそれぞれどこに効くかを比べます。各行の数値は見本九字の全角に占める墨の面積率です。</p>
+  <div class="compare">{{comparison}}</div>
+  <p class="note">上の合成字と組み見本には Noto CJK JP の Regular、比較の下二段には Bold を手本として使いました。各手本で採寸するのは「一三川井口日中土大山青春海朝語機」の16字です。</p>
+</section>
+<section>
+  <h2><i>03</i>未学習の文字でどれだけ変わったか</h2>
+  <p class="note">作例を除く{{n}}字、28書体・ウェイトで測れた{{cases}}件の平均誤差です。数値の左が採寸と規則、右が学習を加えた試作です。黒みはパーセントポイント、他は全角200に対する値です。</p>
+  <dl class="readings">{{readings}}</dl>
+  <p class="note">開発中にこの組の途中経過を参照したので、設定を固定して別の4書体も調べました。測れた{{outside}}件で黒みの誤差は {{before}} → {{after}} でした。一方、縦画の太さは書体によって誤差が増えました。</p>
+  <p class="note">墨の中心は面積重心で、視覚的な重心とは異なります。似た文字の識別や細部の接続には人の校正が必要です。<a class="chip" href="review.html">校正表を見る ↗</a></p>
+</section>
+<section class="row">
+  <div><h2>試作フォント</h2><p class="note">各10,050字。JIS X 0213 の漢字だけを収録し、合成字と仮名は含みません。</p></div>
+  <nav><a class="chip" href="fonts/MojiDraft-Mincho.ttf" download>明朝 TTF</a><a class="chip" href="fonts/MojiDraft-Gothic.ttf" download>ゴシック TTF</a></nav>
+</section>

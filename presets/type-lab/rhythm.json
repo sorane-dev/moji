@@ -1,0 +1,3590 @@
+{
+  "model": "a8ed7c39db4869b85426a990f92ef667b7969647ec8c8535a0eaf56c8ebfa2bc",
+  "sha256": "d7e0d4aab52cc75f607119520994136e02598dccc19f6112939b7940c7cab7d0",
+  "dictionary": "137f2f2d0a51e98fe56bea5575ca09b861cb11e7f816bdcb6de019c2d520ec24",
+  "sets": {
+    "test": {
+      "text": "ed4cf26b016cacef105da4e9a3bbfb42f407ef51b7b9b2523f82dc92010a1606",
+      "groups": {
+        "biz": {
+          "n": 2532,
+          "horizontal": {
+            "before": 2.85742,
+            "after": 2.58254,
+            "other_context": 2.67011,
+            "changed": 2333,
+            "improved": 1487,
+            "worse": 829,
+            "ink_center_span": [
+              [
+                1.25094,
+                2.42201,
+                3.2731
+              ],
+              [
+                1.28022,
+                2.41196,
+                3.23006
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.721,
+            "after": 2.32517,
+            "other_context": 2.3877,
+            "changed": 2365,
+            "improved": 1661,
+            "worse": 670,
+            "ink_center_span": [
+              [
+                1.25094,
+                2.42201,
+                3.2731
+              ],
+              [
+                1.24878,
+                2.44813,
+                3.25849
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.85263,
+            "after": 2.56988,
+            "other_context": 2.64186,
+            "changed": 2345,
+            "improved": 1474,
+            "worse": 855,
+            "ink_center_span": [
+              [
+                1.25094,
+                2.42201,
+                3.2731
+              ],
+              [
+                1.27499,
+                2.41084,
+                3.21544
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.72044,
+            "after": 2.32085,
+            "other_context": 2.39282,
+            "changed": 2360,
+            "improved": 1654,
+            "worse": 677,
+            "ink_center_span": [
+              [
+                1.25094,
+                2.42201,
+                3.2731
+              ],
+              [
+                1.24794,
+                2.4454,
+                3.25612
+              ]
+            ]
+          }
+        },
+        "all": {
+          "n": 19493,
+          "horizontal": {
+            "before": 2.56157,
+            "after": 2.14408,
+            "other_context": 2.24083,
+            "changed": 18208,
+            "improved": 12601,
+            "worse": 5465,
+            "ink_center_span": [
+              [
+                0.79078,
+                1.95419,
+                2.15695
+              ],
+              [
+                0.82361,
+                2.09412,
+                2.32227
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.38954,
+            "after": 2.00001,
+            "other_context": 2.08771,
+            "changed": 18132,
+            "improved": 12644,
+            "worse": 5343,
+            "ink_center_span": [
+              [
+                0.79078,
+                1.95419,
+                2.15695
+              ],
+              [
+                0.81682,
+                2.06155,
+                2.39742
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.57065,
+            "after": 2.17061,
+            "other_context": 2.26757,
+            "changed": 18264,
+            "improved": 12379,
+            "worse": 5734,
+            "ink_center_span": [
+              [
+                0.79078,
+                1.95419,
+                2.15695
+              ],
+              [
+                0.82484,
+                2.09303,
+                2.32432
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.40181,
+            "after": 2.0118,
+            "other_context": 2.10082,
+            "changed": 18128,
+            "improved": 12592,
+            "worse": 5377,
+            "ink_center_span": [
+              [
+                0.79078,
+                1.95419,
+                2.15695
+              ],
+              [
+                0.81504,
+                2.06444,
+                2.39635
+              ]
+            ]
+          }
+        },
+        "eight": {
+          "n": 5064,
+          "horizontal": {
+            "before": 2.55631,
+            "after": 2.18373,
+            "other_context": 2.28219,
+            "changed": 4686,
+            "improved": 3202,
+            "worse": 1447,
+            "ink_center_span": [
+              [
+                0.96411,
+                2.04143,
+                2.44876
+              ],
+              [
+                0.99658,
+                2.1255,
+                2.51461
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.43304,
+            "after": 1.99451,
+            "other_context": 2.07746,
+            "changed": 4707,
+            "improved": 3391,
+            "worse": 1264,
+            "ink_center_span": [
+              [
+                0.96411,
+                2.04143,
+                2.44876
+              ],
+              [
+                0.9777,
+                2.10194,
+                2.57474
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.55435,
+            "after": 2.19826,
+            "other_context": 2.29286,
+            "changed": 4712,
+            "improved": 3124,
+            "worse": 1555,
+            "ink_center_span": [
+              [
+                0.96411,
+                2.04143,
+                2.44876
+              ],
+              [
+                0.99378,
+                2.12518,
+                2.51145
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.45014,
+            "after": 2.0008,
+            "other_context": 2.09229,
+            "changed": 4717,
+            "improved": 3400,
+            "worse": 1266,
+            "ink_center_span": [
+              [
+                0.96411,
+                2.04143,
+                2.44876
+              ],
+              [
+                0.97611,
+                2.10399,
+                2.57188
+              ]
+            ]
+          }
+        },
+        "training": {
+          "n": 13362,
+          "horizontal": {
+            "before": 2.41201,
+            "after": 1.95583,
+            "other_context": 2.05443,
+            "changed": 12501,
+            "improved": 8853,
+            "worse": 3552,
+            "ink_center_span": [
+              [
+                0.62105,
+                1.6977,
+                1.70356
+              ],
+              [
+                0.65385,
+                1.87532,
+                1.9307
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.20146,
+            "after": 1.74638,
+            "other_context": 1.84303,
+            "changed": 12382,
+            "improved": 8956,
+            "worse": 3341,
+            "ink_center_span": [
+              [
+                0.62105,
+                1.6977,
+                1.70356
+              ],
+              [
+                0.6455,
+                1.80257,
+                1.9954
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.4193,
+            "after": 1.99209,
+            "other_context": 2.09361,
+            "changed": 12527,
+            "improved": 8655,
+            "worse": 3765,
+            "ink_center_span": [
+              [
+                0.62105,
+                1.6977,
+                1.70356
+              ],
+              [
+                0.65602,
+                1.87444,
+                1.93463
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.21772,
+            "after": 1.76206,
+            "other_context": 1.85742,
+            "changed": 12401,
+            "improved": 8969,
+            "worse": 3332,
+            "ink_center_span": [
+              [
+                0.62105,
+                1.6977,
+                1.70356
+              ],
+              [
+                0.64347,
+                1.80345,
+                1.99263
+              ]
+            ]
+          }
+        },
+        "medium": {
+          "n": 1266,
+          "horizontal": {
+            "before": 2.18697,
+            "after": 1.73752,
+            "other_context": 1.84946,
+            "changed": 1183,
+            "improved": 832,
+            "worse": 342,
+            "ink_center_span": [
+              [
+                0.64667,
+                1.56366,
+                1.65363
+              ],
+              [
+                0.66425,
+                1.75148,
+                1.83096
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.0838,
+            "after": 1.63206,
+            "other_context": 1.75374,
+            "changed": 1180,
+            "improved": 854,
+            "worse": 315,
+            "ink_center_span": [
+              [
+                0.64667,
+                1.56366,
+                1.65363
+              ],
+              [
+                0.70156,
+                1.64975,
+                1.96367
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.19681,
+            "after": 1.76043,
+            "other_context": 1.89242,
+            "changed": 1188,
+            "improved": 824,
+            "worse": 358,
+            "ink_center_span": [
+              [
+                0.64667,
+                1.56366,
+                1.65363
+              ],
+              [
+                0.66301,
+                1.74309,
+                1.83886
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.10178,
+            "after": 1.64359,
+            "other_context": 1.77223,
+            "changed": 1173,
+            "improved": 842,
+            "worse": 322,
+            "ink_center_span": [
+              [
+                0.64667,
+                1.56366,
+                1.65363
+              ],
+              [
+                0.69727,
+                1.65199,
+                1.98341
+              ]
+            ]
+          }
+        },
+        "external": {
+          "n": 2333,
+          "horizontal": {
+            "before": 3.30035,
+            "after": 2.96704,
+            "other_context": 3.05487,
+            "changed": 2191,
+            "improved": 1429,
+            "worse": 742,
+            "ink_center_span": [
+              [
+                1.34168,
+                3.12744,
+                3.81547
+              ],
+              [
+                1.38677,
+                3.18822,
+                3.84634
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 3.27288,
+            "after": 3.29943,
+            "other_context": 3.34474,
+            "changed": 2205,
+            "improved": 1173,
+            "worse": 1017,
+            "ink_center_span": [
+              [
+                1.34168,
+                3.12744,
+                3.81547
+              ],
+              [
+                1.39173,
+                3.34879,
+                4.00086
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.33431,
+            "after": 2.98227,
+            "other_context": 3.0612,
+            "changed": 2204,
+            "improved": 1426,
+            "worse": 756,
+            "ink_center_span": [
+              [
+                1.34168,
+                3.12744,
+                3.81547
+              ],
+              [
+                1.39098,
+                3.18991,
+                3.85255
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 3.27322,
+            "after": 3.30654,
+            "other_context": 3.3563,
+            "changed": 2194,
+            "improved": 1127,
+            "worse": 1046,
+            "ink_center_span": [
+              [
+                1.34168,
+                3.12744,
+                3.81547
+              ],
+              [
+                1.39178,
+                3.36959,
+                3.99957
+              ]
+            ]
+          }
+        }
+      },
+      "fonts": {
+        "BIZUDGothic-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.53638,
+            "after": 2.27166,
+            "other_context": 2.38433,
+            "changed": 585,
+            "improved": 350,
+            "worse": 233,
+            "ink_center_span": [
+              [
+                1.1821,
+                2.59639,
+                2.92022
+              ],
+              [
+                1.24072,
+                2.609,
+                2.85624
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.68621,
+            "after": 2.36039,
+            "other_context": 2.40853,
+            "changed": 598,
+            "improved": 401,
+            "worse": 190,
+            "ink_center_span": [
+              [
+                1.1821,
+                2.59639,
+                2.92022
+              ],
+              [
+                1.25631,
+                2.55088,
+                3.07662
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.5197,
+            "after": 2.25603,
+            "other_context": 2.32246,
+            "changed": 583,
+            "improved": 352,
+            "worse": 227,
+            "ink_center_span": [
+              [
+                1.1821,
+                2.59639,
+                2.92022
+              ],
+              [
+                1.23042,
+                2.62043,
+                2.83175
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.67095,
+            "after": 2.32588,
+            "other_context": 2.40776,
+            "changed": 597,
+            "improved": 396,
+            "worse": 189,
+            "ink_center_span": [
+              [
+                1.1821,
+                2.59639,
+                2.92022
+              ],
+              [
+                1.26028,
+                2.54972,
+                3.08215
+              ]
+            ]
+          }
+        },
+        "BIZUDGothic-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.71799,
+            "after": 2.43934,
+            "other_context": 2.52611,
+            "changed": 589,
+            "improved": 370,
+            "worse": 215,
+            "ink_center_span": [
+              [
+                0.93907,
+                2.51073,
+                2.85782
+              ],
+              [
+                0.91552,
+                2.51844,
+                2.73697
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.70869,
+            "after": 2.43959,
+            "other_context": 2.47742,
+            "changed": 589,
+            "improved": 374,
+            "worse": 200,
+            "ink_center_span": [
+              [
+                0.93907,
+                2.51073,
+                2.85782
+              ],
+              [
+                1.01133,
+                2.40523,
+                2.95656
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.67117,
+            "after": 2.38471,
+            "other_context": 2.43817,
+            "changed": 585,
+            "improved": 369,
+            "worse": 211,
+            "ink_center_span": [
+              [
+                0.93907,
+                2.51073,
+                2.85782
+              ],
+              [
+                0.90769,
+                2.52731,
+                2.76224
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.72294,
+            "after": 2.41409,
+            "other_context": 2.48498,
+            "changed": 587,
+            "improved": 393,
+            "worse": 190,
+            "ink_center_span": [
+              [
+                0.93907,
+                2.51073,
+                2.85782
+              ],
+              [
+                1.01292,
+                2.40586,
+                2.95103
+              ]
+            ]
+          }
+        },
+        "BIZUDMincho-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.79913,
+            "after": 2.56453,
+            "other_context": 2.68188,
+            "changed": 583,
+            "improved": 355,
+            "worse": 222,
+            "ink_center_span": [
+              [
+                1.84435,
+                2.37231,
+                3.25987
+              ],
+              [
+                1.96985,
+                2.33223,
+                3.46367
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.8694,
+            "after": 2.28765,
+            "other_context": 2.3691,
+            "changed": 599,
+            "improved": 467,
+            "worse": 128,
+            "ink_center_span": [
+              [
+                1.84435,
+                2.37231,
+                3.25987
+              ],
+              [
+                1.76008,
+                2.59579,
+                3.0782
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.82889,
+            "after": 2.58712,
+            "other_context": 2.69823,
+            "changed": 586,
+            "improved": 330,
+            "worse": 251,
+            "ink_center_span": [
+              [
+                1.84435,
+                2.37231,
+                3.25987
+              ],
+              [
+                1.97169,
+                2.31637,
+                3.43918
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.87682,
+            "after": 2.33648,
+            "other_context": 2.41403,
+            "changed": 602,
+            "improved": 446,
+            "worse": 149,
+            "ink_center_span": [
+              [
+                1.84435,
+                2.37231,
+                3.25987
+              ],
+              [
+                1.7602,
+                2.58961,
+                3.09242
+              ]
+            ]
+          }
+        },
+        "BIZUDMincho-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 3.37618,
+            "after": 3.05464,
+            "other_context": 3.08812,
+            "changed": 576,
+            "improved": 412,
+            "worse": 159,
+            "ink_center_span": [
+              [
+                1.03826,
+                2.20861,
+                4.0545
+              ],
+              [
+                0.9948,
+                2.18816,
+                3.86335
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.61972,
+            "after": 2.21303,
+            "other_context": 2.29575,
+            "changed": 579,
+            "improved": 419,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                1.03826,
+                2.20861,
+                4.0545
+              ],
+              [
+                0.96738,
+                2.24062,
+                3.92259
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.39077,
+            "after": 3.05166,
+            "other_context": 3.10856,
+            "changed": 591,
+            "improved": 423,
+            "worse": 166,
+            "ink_center_span": [
+              [
+                1.03826,
+                2.20861,
+                4.0545
+              ],
+              [
+                0.99015,
+                2.17927,
+                3.82859
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.61106,
+            "after": 2.20694,
+            "other_context": 2.2645,
+            "changed": 574,
+            "improved": 419,
+            "worse": 149,
+            "ink_center_span": [
+              [
+                1.03826,
+                2.20861,
+                4.0545
+              ],
+              [
+                0.95837,
+                2.23642,
+                3.89889
+              ]
+            ]
+          }
+        },
+        "MPLUS1p-Bold": {
+          "n": 492,
+          "horizontal": {
+            "before": 2.446,
+            "after": 1.96888,
+            "other_context": 2.07002,
+            "changed": 446,
+            "improved": 316,
+            "worse": 128,
+            "ink_center_span": [
+              [
+                1.22551,
+                1.97412,
+                2.40041
+              ],
+              [
+                1.28252,
+                2.08223,
+                2.51728
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.19037,
+            "after": 1.60291,
+            "other_context": 1.72634,
+            "changed": 452,
+            "improved": 352,
+            "worse": 98,
+            "ink_center_span": [
+              [
+                1.22551,
+                1.97412,
+                2.40041
+              ],
+              [
+                1.15283,
+                2.14853,
+                2.66667
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.58872,
+            "after": 2.09467,
+            "other_context": 2.2164,
+            "changed": 458,
+            "improved": 330,
+            "worse": 125,
+            "ink_center_span": [
+              [
+                1.22551,
+                1.97412,
+                2.40041
+              ],
+              [
+                1.28682,
+                2.09103,
+                2.51118
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.21976,
+            "after": 1.64628,
+            "other_context": 1.7623,
+            "changed": 451,
+            "improved": 351,
+            "worse": 97,
+            "ink_center_span": [
+              [
+                1.22551,
+                1.97412,
+                2.40041
+              ],
+              [
+                1.14901,
+                2.14501,
+                2.66972
+              ]
+            ]
+          }
+        },
+        "MPLUS1p-Light": {
+          "n": 492,
+          "horizontal": {
+            "before": 3.47053,
+            "after": 2.84699,
+            "other_context": 2.94657,
+            "changed": 470,
+            "improved": 356,
+            "worse": 109,
+            "ink_center_span": [
+              [
+                0.54731,
+                2.02609,
+                2.17581
+              ],
+              [
+                0.55492,
+                2.25226,
+                2.6189
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.74242,
+            "after": 2.25817,
+            "other_context": 2.35496,
+            "changed": 459,
+            "improved": 332,
+            "worse": 123,
+            "ink_center_span": [
+              [
+                0.54731,
+                2.02609,
+                2.17581
+              ],
+              [
+                0.5392,
+                2.14606,
+                2.51931
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.52984,
+            "after": 3.00886,
+            "other_context": 3.1175,
+            "changed": 476,
+            "improved": 350,
+            "worse": 122,
+            "ink_center_span": [
+              [
+                0.54731,
+                2.02609,
+                2.17581
+              ],
+              [
+                0.55729,
+                2.24858,
+                2.55691
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.73945,
+            "after": 2.31193,
+            "other_context": 2.4177,
+            "changed": 464,
+            "improved": 321,
+            "worse": 138,
+            "ink_center_span": [
+              [
+                0.54731,
+                2.02609,
+                2.17581
+              ],
+              [
+                0.5429,
+                2.13262,
+                2.51524
+              ]
+            ]
+          }
+        },
+        "MPLUS1p-Medium": {
+          "n": 492,
+          "horizontal": {
+            "before": 2.53703,
+            "after": 2.01553,
+            "other_context": 2.09069,
+            "changed": 463,
+            "improved": 339,
+            "worse": 117,
+            "ink_center_span": [
+              [
+                0.97787,
+                1.92751,
+                2.24898
+              ],
+              [
+                0.98472,
+                2.1166,
+                2.54167
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.30587,
+            "after": 1.70423,
+            "other_context": 1.80539,
+            "changed": 464,
+            "improved": 360,
+            "worse": 102,
+            "ink_center_span": [
+              [
+                0.97787,
+                1.92751,
+                2.24898
+              ],
+              [
+                0.95636,
+                2.08603,
+                2.56707
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.65154,
+            "after": 2.15825,
+            "other_context": 2.23787,
+            "changed": 462,
+            "improved": 329,
+            "worse": 130,
+            "ink_center_span": [
+              [
+                0.97787,
+                1.92751,
+                2.24898
+              ],
+              [
+                0.99374,
+                2.11644,
+                2.47561
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.31112,
+            "after": 1.7636,
+            "other_context": 1.87526,
+            "changed": 451,
+            "improved": 344,
+            "worse": 104,
+            "ink_center_span": [
+              [
+                0.97787,
+                1.92751,
+                2.24898
+              ],
+              [
+                0.95676,
+                2.08616,
+                2.5498
+              ]
+            ]
+          }
+        },
+        "MPLUS1p-Regular": {
+          "n": 492,
+          "horizontal": {
+            "before": 2.91114,
+            "after": 2.36085,
+            "other_context": 2.45569,
+            "changed": 461,
+            "improved": 346,
+            "worse": 111,
+            "ink_center_span": [
+              [
+                0.75482,
+                1.88573,
+                2.10467
+              ],
+              [
+                0.75439,
+                2.08922,
+                2.48984
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.44161,
+            "after": 1.90102,
+            "other_context": 2.02632,
+            "changed": 461,
+            "improved": 335,
+            "worse": 120,
+            "ink_center_span": [
+              [
+                0.75482,
+                1.88573,
+                2.10467
+              ],
+              [
+                0.73102,
+                2.01903,
+                2.44411
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.01898,
+            "after": 2.54081,
+            "other_context": 2.61337,
+            "changed": 458,
+            "improved": 333,
+            "worse": 123,
+            "ink_center_span": [
+              [
+                0.75482,
+                1.88573,
+                2.10467
+              ],
+              [
+                0.76526,
+                2.07639,
+                2.43191
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.45831,
+            "after": 1.97108,
+            "other_context": 2.04372,
+            "changed": 467,
+            "improved": 325,
+            "worse": 139,
+            "ink_center_span": [
+              [
+                0.75482,
+                1.88573,
+                2.10467
+              ],
+              [
+                0.74162,
+                2.00766,
+                2.43699
+              ]
+            ]
+          }
+        },
+        "ShipporiMincho-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.50493,
+            "after": 1.86028,
+            "other_context": 1.97701,
+            "changed": 601,
+            "improved": 464,
+            "worse": 134,
+            "ink_center_span": [
+              [
+                0.69341,
+                1.72044,
+                1.8278
+              ],
+              [
+                0.7226,
+                1.95494,
+                2.00711
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.18223,
+            "after": 1.62706,
+            "other_context": 1.76175,
+            "changed": 604,
+            "improved": 433,
+            "worse": 164,
+            "ink_center_span": [
+              [
+                0.69341,
+                1.72044,
+                1.8278
+              ],
+              [
+                0.73401,
+                1.96057,
+                2.10111
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.51267,
+            "after": 1.9087,
+            "other_context": 2.04962,
+            "changed": 607,
+            "improved": 454,
+            "worse": 148,
+            "ink_center_span": [
+              [
+                0.69341,
+                1.72044,
+                1.8278
+              ],
+              [
+                0.73607,
+                1.94303,
+                2.0237
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.22365,
+            "after": 1.67112,
+            "other_context": 1.78468,
+            "changed": 607,
+            "improved": 445,
+            "worse": 155,
+            "ink_center_span": [
+              [
+                0.69341,
+                1.72044,
+                1.8278
+              ],
+              [
+                0.72783,
+                1.96267,
+                2.07978
+              ]
+            ]
+          }
+        },
+        "ShipporiMincho-Medium": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.2775,
+            "after": 1.7572,
+            "other_context": 1.86934,
+            "changed": 596,
+            "improved": 440,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                0.48461,
+                1.60999,
+                1.49605
+              ],
+              [
+                0.52674,
+                1.81476,
+                1.80569
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.17814,
+            "after": 1.63632,
+            "other_context": 1.76122,
+            "changed": 601,
+            "improved": 462,
+            "worse": 134,
+            "ink_center_span": [
+              [
+                0.48461,
+                1.60999,
+                1.49605
+              ],
+              [
+                0.52056,
+                1.7632,
+                1.81991
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.2472,
+            "after": 1.76964,
+            "other_context": 1.86629,
+            "changed": 589,
+            "improved": 415,
+            "worse": 171,
+            "ink_center_span": [
+              [
+                0.48461,
+                1.60999,
+                1.49605
+              ],
+              [
+                0.52663,
+                1.80252,
+                1.83254
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.20793,
+            "after": 1.66346,
+            "other_context": 1.7761,
+            "changed": 588,
+            "improved": 456,
+            "worse": 131,
+            "ink_center_span": [
+              [
+                0.48461,
+                1.60999,
+                1.49605
+              ],
+              [
+                0.51881,
+                1.76272,
+                1.81596
+              ]
+            ]
+          }
+        },
+        "ShipporiMincho-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.21818,
+            "after": 1.7616,
+            "other_context": 1.85878,
+            "changed": 595,
+            "improved": 440,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                0.40767,
+                1.61571,
+                1.39889
+              ],
+              [
+                0.45162,
+                1.77391,
+                1.72512
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.09472,
+            "after": 1.6345,
+            "other_context": 1.73711,
+            "changed": 577,
+            "improved": 438,
+            "worse": 137,
+            "ink_center_span": [
+              [
+                0.40767,
+                1.61571,
+                1.39889
+              ],
+              [
+                0.44244,
+                1.71995,
+                1.73934
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.16855,
+            "after": 1.76902,
+            "other_context": 1.85719,
+            "changed": 581,
+            "improved": 410,
+            "worse": 167,
+            "ink_center_span": [
+              [
+                0.40767,
+                1.61571,
+                1.39889
+              ],
+              [
+                0.44754,
+                1.76496,
+                1.72749
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.12749,
+            "after": 1.64915,
+            "other_context": 1.76423,
+            "changed": 586,
+            "improved": 452,
+            "worse": 131,
+            "ink_center_span": [
+              [
+                0.40767,
+                1.61571,
+                1.39889
+              ],
+              [
+                0.44384,
+                1.7321,
+                1.73381
+              ]
+            ]
+          }
+        },
+        "ShipporiMincho-SemiBold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.33959,
+            "after": 1.77164,
+            "other_context": 1.88346,
+            "changed": 598,
+            "improved": 445,
+            "worse": 153,
+            "ink_center_span": [
+              [
+                0.56926,
+                1.61237,
+                1.5387
+              ],
+              [
+                0.60543,
+                1.84019,
+                1.79226
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.18961,
+            "after": 1.637,
+            "other_context": 1.7539,
+            "changed": 595,
+            "improved": 457,
+            "worse": 137,
+            "ink_center_span": [
+              [
+                0.56926,
+                1.61237,
+                1.5387
+              ],
+              [
+                0.61649,
+                1.78327,
+                1.84044
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.3516,
+            "after": 1.82428,
+            "other_context": 1.92817,
+            "changed": 603,
+            "improved": 434,
+            "worse": 163,
+            "ink_center_span": [
+              [
+                0.56926,
+                1.61237,
+                1.5387
+              ],
+              [
+                0.61507,
+                1.83168,
+                1.81596
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.22657,
+            "after": 1.67221,
+            "other_context": 1.78131,
+            "changed": 588,
+            "improved": 449,
+            "worse": 137,
+            "ink_center_span": [
+              [
+                0.56926,
+                1.61237,
+                1.5387
+              ],
+              [
+                0.60656,
+                1.77977,
+                1.80727
+              ]
+            ]
+          }
+        },
+        "ZenKakuGothicNew-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.23809,
+            "after": 1.91599,
+            "other_context": 2.00039,
+            "changed": 597,
+            "improved": 386,
+            "worse": 208,
+            "ink_center_span": [
+              [
+                0.89829,
+                1.55725,
+                1.77725
+              ],
+              [
+                0.94307,
+                1.7166,
+                2.03002
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.01062,
+            "after": 1.52626,
+            "other_context": 1.60771,
+            "changed": 579,
+            "improved": 420,
+            "worse": 154,
+            "ink_center_span": [
+              [
+                0.89829,
+                1.55725,
+                1.77725
+              ],
+              [
+                0.93398,
+                1.65193,
+                2.07741
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.19373,
+            "after": 1.86839,
+            "other_context": 1.98256,
+            "changed": 593,
+            "improved": 385,
+            "worse": 203,
+            "ink_center_span": [
+              [
+                0.89829,
+                1.55725,
+                1.77725
+              ],
+              [
+                0.93378,
+                1.71871,
+                2.05529
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.01131,
+            "after": 1.52919,
+            "other_context": 1.59575,
+            "changed": 579,
+            "improved": 423,
+            "worse": 150,
+            "ink_center_span": [
+              [
+                0.89829,
+                1.55725,
+                1.77725
+              ],
+              [
+                0.92538,
+                1.65918,
+                2.06477
+              ]
+            ]
+          }
+        },
+        "ZenKakuGothicNew-Light": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.55033,
+            "after": 2.26457,
+            "other_context": 2.38641,
+            "changed": 600,
+            "improved": 375,
+            "worse": 218,
+            "ink_center_span": [
+              [
+                0.42704,
+                1.81508,
+                2.02212
+              ],
+              [
+                0.45453,
+                1.96364,
+                2.19352
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.23415,
+            "after": 2.03643,
+            "other_context": 2.08076,
+            "changed": 566,
+            "improved": 340,
+            "worse": 221,
+            "ink_center_span": [
+              [
+                0.42704,
+                1.81508,
+                2.02212
+              ],
+              [
+                0.43433,
+                1.88204,
+                2.24329
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.56221,
+            "after": 2.29074,
+            "other_context": 2.3721,
+            "changed": 591,
+            "improved": 363,
+            "worse": 225,
+            "ink_center_span": [
+              [
+                0.42704,
+                1.81508,
+                2.02212
+              ],
+              [
+                0.45906,
+                1.96472,
+                2.22196
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.21605,
+            "after": 2.01313,
+            "other_context": 2.04185,
+            "changed": 565,
+            "improved": 340,
+            "worse": 213,
+            "ink_center_span": [
+              [
+                0.42704,
+                1.81508,
+                2.02212
+              ],
+              [
+                0.43719,
+                1.87262,
+                2.27567
+              ]
+            ]
+          }
+        },
+        "ZenKakuGothicNew-Medium": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.19275,
+            "after": 1.88107,
+            "other_context": 1.99284,
+            "changed": 586,
+            "improved": 390,
+            "worse": 191,
+            "ink_center_span": [
+              [
+                0.70636,
+                1.50182,
+                1.67773
+              ],
+              [
+                0.73535,
+                1.65117,
+                1.93523
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 1.93725,
+            "after": 1.57975,
+            "other_context": 1.62371,
+            "changed": 592,
+            "improved": 410,
+            "worse": 177,
+            "ink_center_span": [
+              [
+                0.70636,
+                1.50182,
+                1.67773
+              ],
+              [
+                0.74685,
+                1.57068,
+                1.99368
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.16703,
+            "after": 1.84972,
+            "other_context": 1.97678,
+            "changed": 593,
+            "improved": 376,
+            "worse": 208,
+            "ink_center_span": [
+              [
+                0.70636,
+                1.50182,
+                1.67773
+              ],
+              [
+                0.74235,
+                1.66671,
+                1.92812
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 1.92038,
+            "after": 1.54299,
+            "other_context": 1.60896,
+            "changed": 595,
+            "improved": 416,
+            "worse": 173,
+            "ink_center_span": [
+              [
+                0.70636,
+                1.50182,
+                1.67773
+              ],
+              [
+                0.73904,
+                1.57159,
+                1.98104
+              ]
+            ]
+          }
+        },
+        "ZenKakuGothicNew-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.35017,
+            "after": 2.03423,
+            "other_context": 2.13823,
+            "changed": 580,
+            "improved": 377,
+            "worse": 198,
+            "ink_center_span": [
+              [
+                0.52417,
+                1.59687,
+                1.797
+              ],
+              [
+                0.54805,
+                1.72709,
+                2.00395
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.0113,
+            "after": 1.78942,
+            "other_context": 1.81769,
+            "changed": 572,
+            "improved": 355,
+            "worse": 214,
+            "ink_center_span": [
+              [
+                0.52417,
+                1.59687,
+                1.797
+              ],
+              [
+                0.55856,
+                1.67986,
+                2.02528
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.33144,
+            "after": 2.01627,
+            "other_context": 2.1085,
+            "changed": 595,
+            "improved": 383,
+            "worse": 207,
+            "ink_center_span": [
+              [
+                0.52417,
+                1.59687,
+                1.797
+              ],
+              [
+                0.55129,
+                1.72407,
+                1.99131
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 1.9912,
+            "after": 1.71423,
+            "other_context": 1.76973,
+            "changed": 584,
+            "improved": 379,
+            "worse": 199,
+            "ink_center_span": [
+              [
+                0.52417,
+                1.59687,
+                1.797
+              ],
+              [
+                0.55779,
+                1.67958,
+                2.06003
+              ]
+            ]
+          }
+        },
+        "ZenOldMincho-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.47788,
+            "after": 1.95627,
+            "other_context": 2.07073,
+            "changed": 599,
+            "improved": 423,
+            "worse": 172,
+            "ink_center_span": [
+              [
+                0.59459,
+                1.63558,
+                1.58373
+              ],
+              [
+                0.64383,
+                1.84627,
+                1.74961
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.17027,
+            "after": 1.64676,
+            "other_context": 1.76785,
+            "changed": 597,
+            "improved": 449,
+            "worse": 145,
+            "ink_center_span": [
+              [
+                0.59459,
+                1.63558,
+                1.58373
+              ],
+              [
+                0.6617,
+                1.73481,
+                1.91232
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.47997,
+            "after": 2.01041,
+            "other_context": 2.13494,
+            "changed": 604,
+            "improved": 415,
+            "worse": 181,
+            "ink_center_span": [
+              [
+                0.59459,
+                1.63558,
+                1.58373
+              ],
+              [
+                0.64688,
+                1.86017,
+                1.77251
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.19005,
+            "after": 1.68553,
+            "other_context": 1.80608,
+            "changed": 605,
+            "improved": 441,
+            "worse": 162,
+            "ink_center_span": [
+              [
+                0.59459,
+                1.63558,
+                1.58373
+              ],
+              [
+                0.65798,
+                1.72955,
+                1.89258
+              ]
+            ]
+          }
+        },
+        "ZenOldMincho-Medium": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.37662,
+            "after": 1.93848,
+            "other_context": 1.99532,
+            "changed": 594,
+            "improved": 401,
+            "worse": 186,
+            "ink_center_span": [
+              [
+                0.50466,
+                1.68781,
+                1.43128
+              ],
+              [
+                0.54616,
+                1.8827,
+                1.59558
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.31319,
+            "after": 1.8537,
+            "other_context": 1.9552,
+            "changed": 590,
+            "improved": 424,
+            "worse": 165,
+            "ink_center_span": [
+              [
+                0.50466,
+                1.68781,
+                1.43128
+              ],
+              [
+                0.53131,
+                1.76749,
+                1.72038
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.36755,
+            "after": 1.91594,
+            "other_context": 1.9922,
+            "changed": 589,
+            "improved": 409,
+            "worse": 174,
+            "ink_center_span": [
+              [
+                0.50466,
+                1.68781,
+                1.43128
+              ],
+              [
+                0.54232,
+                1.89265,
+                1.60506
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.33231,
+            "after": 1.8936,
+            "other_context": 1.98254,
+            "changed": 585,
+            "improved": 419,
+            "worse": 163,
+            "ink_center_span": [
+              [
+                0.50466,
+                1.68781,
+                1.43128
+              ],
+              [
+                0.53047,
+                1.76792,
+                1.72749
+              ]
+            ]
+          }
+        },
+        "ZenOldMincho-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.47556,
+            "after": 2.05899,
+            "other_context": 2.1106,
+            "changed": 596,
+            "improved": 405,
+            "worse": 190,
+            "ink_center_span": [
+              [
+                0.50656,
+                1.82956,
+                1.56714
+              ],
+              [
+                0.5388,
+                2.01179,
+                1.62717
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.4518,
+            "after": 2.04599,
+            "other_context": 2.13292,
+            "changed": 585,
+            "improved": 414,
+            "worse": 168,
+            "ink_center_span": [
+              [
+                0.50656,
+                1.82956,
+                1.56714
+              ],
+              [
+                0.52424,
+                1.91256,
+                1.80411
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.45348,
+            "after": 2.03684,
+            "other_context": 2.1119,
+            "changed": 594,
+            "improved": 408,
+            "worse": 179,
+            "ink_center_span": [
+              [
+                0.50656,
+                1.82956,
+                1.56714
+              ],
+              [
+                0.54032,
+                2.01475,
+                1.64613
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.44258,
+            "after": 2.05804,
+            "other_context": 2.1364,
+            "changed": 577,
+            "improved": 407,
+            "worse": 166,
+            "ink_center_span": [
+              [
+                0.50656,
+                1.82956,
+                1.56714
+              ],
+              [
+                0.52353,
+                1.90756,
+                1.81754
+              ]
+            ]
+          }
+        },
+        "ZenOldMincho-SemiBold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.39058,
+            "after": 1.89757,
+            "other_context": 1.98017,
+            "changed": 597,
+            "improved": 412,
+            "worse": 179,
+            "ink_center_span": [
+              [
+                0.51904,
+                1.62289,
+                1.44313
+              ],
+              [
+                0.56419,
+                1.83944,
+                1.6248
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.20438,
+            "after": 1.73319,
+            "other_context": 1.83727,
+            "changed": 592,
+            "improved": 439,
+            "worse": 150,
+            "ink_center_span": [
+              [
+                0.51904,
+                1.62289,
+                1.44313
+              ],
+              [
+                0.57777,
+                1.72436,
+                1.72986
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.39633,
+            "after": 1.9336,
+            "other_context": 2.01812,
+            "changed": 596,
+            "improved": 408,
+            "worse": 180,
+            "ink_center_span": [
+              [
+                0.51904,
+                1.62289,
+                1.44313
+              ],
+              [
+                0.56604,
+                1.85344,
+                1.66114
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.24305,
+            "after": 1.78169,
+            "other_context": 1.87499,
+            "changed": 596,
+            "improved": 442,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                0.51904,
+                1.62289,
+                1.44313
+              ],
+              [
+                0.57439,
+                1.7153,
+                1.72512
+              ]
+            ]
+          }
+        },
+        "NotoSansCJK-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.09196,
+            "after": 1.67861,
+            "other_context": 1.82068,
+            "changed": 580,
+            "improved": 421,
+            "worse": 154,
+            "ink_center_span": [
+              [
+                0.93004,
+                1.63316,
+                1.80332
+              ],
+              [
+                0.99586,
+                1.80997,
+                1.97946
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.08599,
+            "after": 1.5781,
+            "other_context": 1.66058,
+            "changed": 587,
+            "improved": 438,
+            "worse": 143,
+            "ink_center_span": [
+              [
+                0.93004,
+                1.63316,
+                1.80332
+              ],
+              [
+                0.95537,
+                1.77355,
+                2.0545
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.12624,
+            "after": 1.73839,
+            "other_context": 1.88512,
+            "changed": 583,
+            "improved": 409,
+            "worse": 170,
+            "ink_center_span": [
+              [
+                0.93004,
+                1.63316,
+                1.80332
+              ],
+              [
+                0.99425,
+                1.79926,
+                1.98894
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.12204,
+            "after": 1.61291,
+            "other_context": 1.70079,
+            "changed": 592,
+            "improved": 431,
+            "worse": 156,
+            "ink_center_span": [
+              [
+                0.93004,
+                1.63316,
+                1.80332
+              ],
+              [
+                0.95167,
+                1.77897,
+                2.04502
+              ]
+            ]
+          }
+        },
+        "NotoSansCJK-Light": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.5778,
+            "after": 2.13365,
+            "other_context": 2.22155,
+            "changed": 578,
+            "improved": 421,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                0.43819,
+                1.67314,
+                1.56793
+              ],
+              [
+                0.46477,
+                1.79256,
+                1.90837
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.20022,
+            "after": 1.87739,
+            "other_context": 1.94188,
+            "changed": 572,
+            "improved": 382,
+            "worse": 182,
+            "ink_center_span": [
+              [
+                0.43819,
+                1.67314,
+                1.56793
+              ],
+              [
+                0.4689,
+                1.70362,
+                1.92417
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.60147,
+            "after": 2.14621,
+            "other_context": 2.25013,
+            "changed": 582,
+            "improved": 425,
+            "worse": 152,
+            "ink_center_span": [
+              [
+                0.43819,
+                1.67314,
+                1.56793
+              ],
+              [
+                0.46078,
+                1.7747,
+                1.87915
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.19179,
+            "after": 1.83874,
+            "other_context": 1.90989,
+            "changed": 580,
+            "improved": 391,
+            "worse": 182,
+            "ink_center_span": [
+              [
+                0.43819,
+                1.67314,
+                1.56793
+              ],
+              [
+                0.46377,
+                1.71717,
+                1.91706
+              ]
+            ]
+          }
+        },
+        "NotoSansCJK-Medium": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.15398,
+            "after": 1.74695,
+            "other_context": 1.85943,
+            "changed": 584,
+            "improved": 406,
+            "worse": 173,
+            "ink_center_span": [
+              [
+                0.76641,
+                1.55767,
+                1.84676
+              ],
+              [
+                0.79139,
+                1.71328,
+                2.00316
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.02194,
+            "after": 1.58415,
+            "other_context": 1.6839,
+            "changed": 587,
+            "improved": 413,
+            "worse": 168,
+            "ink_center_span": [
+              [
+                0.76641,
+                1.55767,
+                1.84676
+              ],
+              [
+                0.81867,
+                1.63694,
+                2.17141
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.19423,
+            "after": 1.75962,
+            "other_context": 1.90633,
+            "changed": 588,
+            "improved": 406,
+            "worse": 177,
+            "ink_center_span": [
+              [
+                0.76641,
+                1.55767,
+                1.84676
+              ],
+              [
+                0.78839,
+                1.70587,
+                2.0
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.02504,
+            "after": 1.56875,
+            "other_context": 1.68354,
+            "changed": 585,
+            "improved": 414,
+            "worse": 164,
+            "ink_center_span": [
+              [
+                0.76641,
+                1.55767,
+                1.84676
+              ],
+              [
+                0.81303,
+                1.64134,
+                2.1793
+              ]
+            ]
+          }
+        },
+        "NotoSansCJK-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.26286,
+            "after": 1.84682,
+            "other_context": 1.92447,
+            "changed": 580,
+            "improved": 409,
+            "worse": 164,
+            "ink_center_span": [
+              [
+                0.61321,
+                1.58842,
+                1.53081
+              ],
+              [
+                0.6387,
+                1.73742,
+                1.76382
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.11329,
+            "after": 1.67142,
+            "other_context": 1.75207,
+            "changed": 586,
+            "improved": 422,
+            "worse": 156,
+            "ink_center_span": [
+              [
+                0.61321,
+                1.58842,
+                1.53081
+              ],
+              [
+                0.6416,
+                1.63066,
+                1.89415
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.26491,
+            "after": 1.8557,
+            "other_context": 1.95575,
+            "changed": 591,
+            "improved": 408,
+            "worse": 177,
+            "ink_center_span": [
+              [
+                0.61321,
+                1.58842,
+                1.53081
+              ],
+              [
+                0.64025,
+                1.75073,
+                1.75908
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.11967,
+            "after": 1.65408,
+            "other_context": 1.7366,
+            "changed": 579,
+            "improved": 433,
+            "worse": 140,
+            "ink_center_span": [
+              [
+                0.61321,
+                1.58842,
+                1.53081
+              ],
+              [
+                0.6387,
+                1.63706,
+                1.891
+              ]
+            ]
+          }
+        },
+        "NotoSerifCJK-Bold": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.52817,
+            "after": 1.88687,
+            "other_context": 1.99676,
+            "changed": 593,
+            "improved": 470,
+            "worse": 117,
+            "ink_center_span": [
+              [
+                0.74006,
+                1.8311,
+                1.81991
+              ],
+              [
+                0.76507,
+                2.04313,
+                1.86651
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.22603,
+            "after": 1.69013,
+            "other_context": 1.81041,
+            "changed": 588,
+            "improved": 442,
+            "worse": 145,
+            "ink_center_span": [
+              [
+                0.74006,
+                1.8311,
+                1.81991
+              ],
+              [
+                0.76444,
+                1.99147,
+                2.00158
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.55035,
+            "after": 1.96259,
+            "other_context": 2.09318,
+            "changed": 600,
+            "improved": 443,
+            "worse": 154,
+            "ink_center_span": [
+              [
+                0.74006,
+                1.8311,
+                1.81991
+              ],
+              [
+                0.76793,
+                2.0437,
+                1.88389
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.28701,
+            "after": 1.73311,
+            "other_context": 1.8718,
+            "changed": 602,
+            "improved": 446,
+            "worse": 149,
+            "ink_center_span": [
+              [
+                0.74006,
+                1.8311,
+                1.81991
+              ],
+              [
+                0.76237,
+                2.00095,
+                1.98657
+              ]
+            ]
+          }
+        },
+        "NotoSerifCJK-Light": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.09101,
+            "after": 1.76978,
+            "other_context": 1.87215,
+            "changed": 591,
+            "improved": 402,
+            "worse": 184,
+            "ink_center_span": [
+              [
+                0.40215,
+                1.64187,
+                1.39336
+              ],
+              [
+                0.42544,
+                1.77694,
+                1.65719
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.18842,
+            "after": 1.78191,
+            "other_context": 1.9064,
+            "changed": 582,
+            "improved": 424,
+            "worse": 156,
+            "ink_center_span": [
+              [
+                0.40215,
+                1.64187,
+                1.39336
+              ],
+              [
+                0.4216,
+                1.64441,
+                1.69984
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.04833,
+            "after": 1.78566,
+            "other_context": 1.85378,
+            "changed": 589,
+            "improved": 378,
+            "worse": 207,
+            "ink_center_span": [
+              [
+                0.40215,
+                1.64187,
+                1.39336
+              ],
+              [
+                0.42905,
+                1.76558,
+                1.69431
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.20848,
+            "after": 1.78002,
+            "other_context": 1.91363,
+            "changed": 576,
+            "improved": 422,
+            "worse": 151,
+            "ink_center_span": [
+              [
+                0.40215,
+                1.64187,
+                1.39336
+              ],
+              [
+                0.42423,
+                1.65418,
+                1.70774
+              ]
+            ]
+          }
+        },
+        "NotoSerifCJK-Medium": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.21995,
+            "after": 1.72809,
+            "other_context": 1.83949,
+            "changed": 599,
+            "improved": 426,
+            "worse": 169,
+            "ink_center_span": [
+              [
+                0.52694,
+                1.56965,
+                1.46051
+              ],
+              [
+                0.5371,
+                1.78967,
+                1.65877
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.14566,
+            "after": 1.67997,
+            "other_context": 1.82359,
+            "changed": 593,
+            "improved": 441,
+            "worse": 147,
+            "ink_center_span": [
+              [
+                0.52694,
+                1.56965,
+                1.46051
+              ],
+              [
+                0.58445,
+                1.66256,
+                1.75592
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.19938,
+            "after": 1.76123,
+            "other_context": 1.87851,
+            "changed": 600,
+            "improved": 418,
+            "worse": 181,
+            "ink_center_span": [
+              [
+                0.52694,
+                1.56965,
+                1.46051
+              ],
+              [
+                0.53763,
+                1.78031,
+                1.67773
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.17851,
+            "after": 1.71844,
+            "other_context": 1.86092,
+            "changed": 588,
+            "improved": 428,
+            "worse": 158,
+            "ink_center_span": [
+              [
+                0.52694,
+                1.56965,
+                1.46051
+              ],
+              [
+                0.58151,
+                1.66263,
+                1.78752
+              ]
+            ]
+          }
+        },
+        "NotoSerifCJK-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.13784,
+            "after": 1.72733,
+            "other_context": 1.8352,
+            "changed": 600,
+            "improved": 415,
+            "worse": 183,
+            "ink_center_span": [
+              [
+                0.42581,
+                1.59068,
+                1.3436
+              ],
+              [
+                0.45211,
+                1.76568,
+                1.58689
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.15502,
+            "after": 1.71573,
+            "other_context": 1.84578,
+            "changed": 581,
+            "improved": 428,
+            "worse": 150,
+            "ink_center_span": [
+              [
+                0.42581,
+                1.59068,
+                1.3436
+              ],
+              [
+                0.46512,
+                1.62734,
+                1.61374
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.0828,
+            "after": 1.74989,
+            "other_context": 1.84139,
+            "changed": 593,
+            "improved": 390,
+            "worse": 199,
+            "ink_center_span": [
+              [
+                0.42581,
+                1.59068,
+                1.3436
+              ],
+              [
+                0.44783,
+                1.76439,
+                1.59795
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.19066,
+            "after": 1.72289,
+            "other_context": 1.8579,
+            "changed": 584,
+            "improved": 436,
+            "worse": 144,
+            "ink_center_span": [
+              [
+                0.42581,
+                1.59068,
+                1.3436
+              ],
+              [
+                0.46433,
+                1.63334,
+                1.62796
+              ]
+            ]
+          }
+        },
+        "HinaMincho-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 3.41621,
+            "after": 3.40359,
+            "other_context": 3.44272,
+            "changed": 587,
+            "improved": 291,
+            "worse": 285,
+            "ink_center_span": [
+              [
+                1.6633,
+                3.45871,
+                3.85308
+              ],
+              [
+                1.66753,
+                3.6818,
+                3.89258
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 3.27635,
+            "after": 3.19861,
+            "other_context": 3.24749,
+            "changed": 598,
+            "improved": 317,
+            "worse": 278,
+            "ink_center_span": [
+              [
+                1.6633,
+                3.45871,
+                3.85308
+              ],
+              [
+                1.63817,
+                3.51941,
+                3.93207
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.46787,
+            "after": 3.41833,
+            "other_context": 3.47638,
+            "changed": 589,
+            "improved": 302,
+            "worse": 282,
+            "ink_center_span": [
+              [
+                1.6633,
+                3.45871,
+                3.85308
+              ],
+              [
+                1.66483,
+                3.67877,
+                3.89968
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 3.23316,
+            "after": 3.12695,
+            "other_context": 3.18689,
+            "changed": 588,
+            "improved": 311,
+            "worse": 270,
+            "ink_center_span": [
+              [
+                1.6633,
+                3.45871,
+                3.85308
+              ],
+              [
+                1.63126,
+                3.53236,
+                3.92022
+              ]
+            ]
+          }
+        },
+        "IBMPlexSansJP-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 2.91594,
+            "after": 2.34321,
+            "other_context": 2.47183,
+            "changed": 590,
+            "improved": 453,
+            "worse": 132,
+            "ink_center_span": [
+              [
+                1.16594,
+                2.122,
+                2.20142
+              ],
+              [
+                1.22799,
+                2.13083,
+                2.40916
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.49325,
+            "after": 1.97499,
+            "other_context": 2.05927,
+            "changed": 585,
+            "improved": 452,
+            "worse": 128,
+            "ink_center_span": [
+              [
+                1.16594,
+                2.122,
+                2.20142
+              ],
+              [
+                1.30226,
+                2.01963,
+                2.47314
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.94776,
+            "after": 2.38332,
+            "other_context": 2.49916,
+            "changed": 604,
+            "improved": 450,
+            "worse": 148,
+            "ink_center_span": [
+              [
+                1.16594,
+                2.122,
+                2.20142
+              ],
+              [
+                1.23166,
+                2.1475,
+                2.42812
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.56368,
+            "after": 2.02712,
+            "other_context": 2.11438,
+            "changed": 588,
+            "improved": 444,
+            "worse": 140,
+            "ink_center_span": [
+              [
+                1.16594,
+                2.122,
+                2.20142
+              ],
+              [
+                1.30778,
+                2.03172,
+                2.46919
+              ]
+            ]
+          }
+        },
+        "KaiseiTokumin-Regular": {
+          "n": 633,
+          "horizontal": {
+            "before": 3.55106,
+            "after": 3.12741,
+            "other_context": 3.18433,
+            "changed": 604,
+            "improved": 415,
+            "worse": 188,
+            "ink_center_span": [
+              [
+                1.11911,
+                2.95702,
+                4.70458
+              ],
+              [
+                1.17692,
+                2.89259,
+                4.53791
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 3.31951,
+            "after": 3.16763,
+            "other_context": 3.20915,
+            "changed": 599,
+            "improved": 347,
+            "worse": 247,
+            "ink_center_span": [
+              [
+                1.11911,
+                2.95702,
+                4.70458
+              ],
+              [
+                1.16999,
+                2.96866,
+                4.85703
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.55286,
+            "after": 3.0625,
+            "other_context": 3.11662,
+            "changed": 609,
+            "improved": 431,
+            "worse": 171,
+            "ink_center_span": [
+              [
+                1.11911,
+                2.95702,
+                4.70458
+              ],
+              [
+                1.17727,
+                2.87339,
+                4.53002
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 3.30027,
+            "after": 3.16967,
+            "other_context": 3.18891,
+            "changed": 595,
+            "improved": 329,
+            "worse": 262,
+            "ink_center_span": [
+              [
+                1.11911,
+                2.95702,
+                4.70458
+              ],
+              [
+                1.17113,
+                2.97549,
+                4.8981
+              ]
+            ]
+          }
+        },
+        "SawarabiGothic-Regular": {
+          "n": 434,
+          "horizontal": {
+            "before": 3.32638,
+            "after": 3.00629,
+            "other_context": 3.15074,
+            "changed": 410,
+            "improved": 270,
+            "worse": 137,
+            "ink_center_span": [
+              [
+                1.45354,
+                4.35928,
+                4.81797
+              ],
+              [
+                1.51493,
+                4.44173,
+                4.86636
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 4.33694,
+            "after": 5.57046,
+            "other_context": 5.55922,
+            "changed": 423,
+            "improved": 57,
+            "worse": 364,
+            "ink_center_span": [
+              [
+                1.45354,
+                4.35928,
+                4.81797
+              ],
+              [
+                1.4862,
+                5.59297,
+                5.08065
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 3.38454,
+            "after": 3.10286,
+            "other_context": 3.19459,
+            "changed": 402,
+            "improved": 243,
+            "worse": 155,
+            "ink_center_span": [
+              [
+                1.45354,
+                4.35928,
+                4.81797
+              ],
+              [
+                1.53562,
+                4.45892,
+                4.87327
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 4.32707,
+            "after": 5.63417,
+            "other_context": 5.65889,
+            "changed": 423,
+            "improved": 43,
+            "worse": 374,
+            "ink_center_span": [
+              [
+                1.45354,
+                4.35928,
+                4.81797
+              ],
+              [
+                1.48682,
+                5.6583,
+                5.03687
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "additional": {
+      "text": "7eed78def439fa41a5b1ca484665b574bb82b9dea30af114a8fbab9bb1388617",
+      "groups": {
+        "training": {
+          "n": 7390,
+          "horizontal": {
+            "before": 2.25756,
+            "after": 1.84923,
+            "other_context": 1.98466,
+            "changed": 6785,
+            "improved": 4786,
+            "worse": 1944,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60245,
+                2.00849,
+                1.68633
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.13605,
+            "after": 1.72018,
+            "other_context": 1.8012,
+            "changed": 6838,
+            "improved": 4911,
+            "worse": 1878,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61186,
+                1.95927,
+                1.7705
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.27607,
+            "after": 1.88259,
+            "other_context": 2.00584,
+            "changed": 6846,
+            "improved": 4768,
+            "worse": 2021,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60549,
+                2.01242,
+                1.70568
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.13901,
+            "after": 1.71979,
+            "other_context": 1.80572,
+            "changed": 6831,
+            "improved": 4887,
+            "worse": 1894,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61156,
+                1.96288,
+                1.7793
+              ]
+            ]
+          }
+        },
+        "all": {
+          "n": 7390,
+          "horizontal": {
+            "before": 2.25756,
+            "after": 1.84923,
+            "other_context": 1.98466,
+            "changed": 6785,
+            "improved": 4786,
+            "worse": 1944,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60245,
+                2.00849,
+                1.68633
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.13605,
+            "after": 1.72018,
+            "other_context": 1.8012,
+            "changed": 6838,
+            "improved": 4911,
+            "worse": 1878,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61186,
+                1.95927,
+                1.7705
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.27607,
+            "after": 1.88259,
+            "other_context": 2.00584,
+            "changed": 6846,
+            "improved": 4768,
+            "worse": 2021,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60549,
+                2.01242,
+                1.70568
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.13901,
+            "after": 1.71979,
+            "other_context": 1.80572,
+            "changed": 6831,
+            "improved": 4887,
+            "worse": 1894,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61156,
+                1.96288,
+                1.7793
+              ]
+            ]
+          }
+        },
+        "eight": {
+          "n": 7390,
+          "horizontal": {
+            "before": 2.25756,
+            "after": 1.84923,
+            "other_context": 1.98466,
+            "changed": 6785,
+            "improved": 4786,
+            "worse": 1944,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60245,
+                2.00849,
+                1.68633
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.13605,
+            "after": 1.72018,
+            "other_context": 1.8012,
+            "changed": 6838,
+            "improved": 4911,
+            "worse": 1878,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61186,
+                1.95927,
+                1.7705
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.27607,
+            "after": 1.88259,
+            "other_context": 2.00584,
+            "changed": 6846,
+            "improved": 4768,
+            "worse": 2021,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.60549,
+                2.01242,
+                1.70568
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.13901,
+            "after": 1.71979,
+            "other_context": 1.80572,
+            "changed": 6831,
+            "improved": 4887,
+            "worse": 1894,
+            "ink_center_span": [
+              [
+                0.57214,
+                1.87207,
+                1.46725
+              ],
+              [
+                0.61156,
+                1.96288,
+                1.7793
+              ]
+            ]
+          }
+        }
+      },
+      "fonts": {
+        "NotoSerifCJK-Regular": {
+          "n": 3695,
+          "horizontal": {
+            "before": 2.2196,
+            "after": 1.79885,
+            "other_context": 1.92991,
+            "changed": 3376,
+            "improved": 2375,
+            "worse": 977,
+            "ink_center_span": [
+              [
+                0.48348,
+                1.90241,
+                1.40149
+              ],
+              [
+                0.50648,
+                2.05318,
+                1.60325
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.18913,
+            "after": 1.74103,
+            "other_context": 1.83227,
+            "changed": 3408,
+            "improved": 2538,
+            "worse": 852,
+            "ink_center_span": [
+              [
+                0.48348,
+                1.90241,
+                1.40149
+              ],
+              [
+                0.51994,
+                1.94795,
+                1.65101
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.23661,
+            "after": 1.83576,
+            "other_context": 1.95953,
+            "changed": 3421,
+            "improved": 2392,
+            "worse": 1000,
+            "ink_center_span": [
+              [
+                0.48348,
+                1.90241,
+                1.40149
+              ],
+              [
+                0.50856,
+                2.05265,
+                1.62693
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.2001,
+            "after": 1.74525,
+            "other_context": 1.84369,
+            "changed": 3400,
+            "improved": 2541,
+            "worse": 844,
+            "ink_center_span": [
+              [
+                0.48348,
+                1.90241,
+                1.40149
+              ],
+              [
+                0.52104,
+                1.95192,
+                1.66969
+              ]
+            ]
+          }
+        },
+        "NotoSansCJK-Regular": {
+          "n": 3695,
+          "horizontal": {
+            "before": 2.29551,
+            "after": 1.8996,
+            "other_context": 2.03941,
+            "changed": 3409,
+            "improved": 2411,
+            "worse": 967,
+            "ink_center_span": [
+              [
+                0.6608,
+                1.84172,
+                1.53302
+              ],
+              [
+                0.69842,
+                1.96381,
+                1.76942
+              ]
+            ]
+          },
+          "vertical": {
+            "before": 2.08297,
+            "after": 1.69933,
+            "other_context": 1.77013,
+            "changed": 3430,
+            "improved": 2373,
+            "worse": 1026,
+            "ink_center_span": [
+              [
+                0.6608,
+                1.84172,
+                1.53302
+              ],
+              [
+                0.70377,
+                1.97059,
+                1.88999
+              ]
+            ]
+          },
+          "draft_horizontal": {
+            "before": 2.31553,
+            "after": 1.92942,
+            "other_context": 2.05215,
+            "changed": 3425,
+            "improved": 2376,
+            "worse": 1021,
+            "ink_center_span": [
+              [
+                0.6608,
+                1.84172,
+                1.53302
+              ],
+              [
+                0.70241,
+                1.9722,
+                1.78444
+              ]
+            ]
+          },
+          "draft_vertical": {
+            "before": 2.07792,
+            "after": 1.69433,
+            "other_context": 1.76775,
+            "changed": 3431,
+            "improved": 2346,
+            "worse": 1050,
+            "ink_center_span": [
+              [
+                0.6608,
+                1.84172,
+                1.53302
+              ],
+              [
+                0.70207,
+                1.97384,
+                1.8889
+              ]
+            ]
+          }
+        }
+      }
+    }
+  }
+}

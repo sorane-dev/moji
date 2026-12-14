@@ -45,7 +45,7 @@ impl StrokeStylist for GothicParams {
     }
 
     fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>) {
-        build_analyzed_stroke(a, self, out);
+        build_analyzed_stroke(a, self, [1.0; 3], out);
     }
 }
 
@@ -86,6 +86,28 @@ pub fn render_gothic_strokes_per_stroke(
     options: &GothicRenderOptions,
 ) -> Result<Vec<BezPath>, EngineError> {
     render_stylist_strokes_per_stroke(&options.params, strokes, options.remove_overlaps)
+}
+
+/// Render a single stroke while retaining the neighborhood and connection
+/// decisions made for the whole glyph, as in Mincho's `render_analyzed_stroke`.
+pub fn render_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams) -> BezPath {
+    render_analyzed_stroke_with_pressure(a, params, [1.0; 3])
+}
+
+/// Draw an analyzed stroke with local multipliers along a curved centerline.
+/// Multipliers control entry, middle and exit. Straight lines and bends
+/// keep their standard construction.
+pub fn render_analyzed_stroke_with_pressure(
+    a: &AnalyzedStroke<'_>,
+    params: &GothicParams,
+    pressure: [f64; 3],
+) -> BezPath {
+    let mut parts = Vec::with_capacity(4);
+    build_analyzed_stroke(a, params, pressure, &mut parts);
+    let mut path = BezPath::new();
+    crate::geometry::append_paths(&mut path, parts);
+    path.apply_affine(params.framing_affine());
+    path
 }
 
 /// Synthesize only the Kaku-Gothic `kurbo::BezPath` elements belonging to `target_entry_idx`,
@@ -138,7 +160,12 @@ fn curved_directional_half_w(
     (blend * mod_scale).max(0.35)
 }
 
-fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mut Vec<BezPath>) {
+fn build_analyzed_stroke(
+    a: &AnalyzedStroke<'_>,
+    params: &GothicParams,
+    pressure: [f64; 3],
+    out: &mut Vec<BezPath>,
+) {
     match a.stroke {
         ExpandedStroke::Straight {
             head, tail, p1, p2, ..
@@ -152,7 +179,7 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             ..
         } => {
             let q = QuadBez::new(pt(*p1), pt(*p2), pt(*p3));
-            build_curved_centerline(a, *head, *tail, &Centerline::Quad(q), params, out);
+            build_curved_centerline(a, *head, *tail, &Centerline::Quad(q), params, pressure, out);
         }
         ExpandedStroke::Bend {
             head,
@@ -200,7 +227,15 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             ..
         } => {
             let c = CubicBez::new(pt(*p1), pt(*p2), pt(*p3), pt(*p4));
-            build_curved_centerline(a, *head, *tail, &Centerline::Cubic(c), params, out);
+            build_curved_centerline(
+                a,
+                *head,
+                *tail,
+                &Centerline::Cubic(c),
+                params,
+                pressure,
+                out,
+            );
         }
         ExpandedStroke::VertSweep {
             head,
@@ -217,7 +252,7 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
                 p3: pt(*p3),
                 p4: pt(*p4),
             };
-            build_curved_centerline(a, *head, *tail, &c, params, out);
+            build_curved_centerline(a, *head, *tail, &c, params, pressure, out);
         }
     }
 }
@@ -531,6 +566,7 @@ fn build_curved_centerline(
     tail: EndpointCode,
     cl: &Centerline,
     params: &GothicParams,
+    pressure: [f64; 3],
     out: &mut Vec<BezPath>,
 ) {
     let len = cl.approx_len();
@@ -606,6 +642,7 @@ fn build_curved_centerline(
             a,
             params,
         );
+        let w = w * crate::geometry::pressure_at(pressure, u);
         samples.push(RibbonSample {
             pos,
             tangent: tan,

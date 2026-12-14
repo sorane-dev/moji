@@ -1,0 +1,365 @@
+{
+  "size": 16,
+  "queries": "6d8b9f72e0f8e66c30c123d6cdce9c5bf8623f2c56b61562e873239a3d35c915",
+  "reader": "5ed6fd93e57d6fefbcf920032040fc6a933c22ef0b25d4cacf4c7d00dbe009ca",
+  "generator": "a8ed7c39db4869b85426a990f92ef667b7969647ec8c8535a0eaf56c8ebfa2bc",
+  "faces": {
+    "NotoSerifCJK-Regular": {
+      "cases": 633,
+      "adjusted": 427,
+      "mean_absolute_ink_change": 0.59426,
+      "before": [
+        0.215238,
+        0.23604
+      ],
+      "after": [
+        0.19855,
+        0.213101
+      ],
+      "48": {
+        "correct": [
+          632,
+          633
+        ],
+        "lost": 0,
+        "gained": 1,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          630,
+          631
+        ],
+        "lost": 0,
+        "gained": 1,
+        "unchanged_raster_changes": 0
+      },
+      "16": {
+        "correct": [
+          630,
+          633
+        ],
+        "lost": 0,
+        "gained": 3,
+        "unchanged_raster_changes": 0
+      }
+    },
+    "NotoSansCJK-Regular": {
+      "cases": 633,
+      "adjusted": 325,
+      "mean_absolute_ink_change": 0.201687,
+      "before": [
+        0.162992,
+        0.177097
+      ],
+      "after": [
+        0.150071,
+        0.159888
+      ],
+      "48": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          632,
+          632
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "16": {
+        "correct": [
+          631,
+          630
+        ],
+        "lost": 1,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      }
+    },
+    "NotoSerifCJK-Bold": {
+      "cases": 633,
+      "adjusted": 342,
+      "mean_absolute_ink_change": 0.294608,
+      "before": [
+        0.190013,
+        0.222677
+      ],
+      "after": [
+        0.178507,
+        0.20568
+      ],
+      "48": {
+        "correct": [
+          631,
+          631
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 43
+      },
+      "24": {
+        "correct": [
+          631,
+          631
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 132
+      },
+      "16": {
+        "correct": [
+          629,
+          628
+        ],
+        "lost": 1,
+        "gained": 0,
+        "unchanged_raster_changes": 13
+      }
+    },
+    "NotoSansCJK-Bold": {
+      "cases": 633,
+      "adjusted": 271,
+      "mean_absolute_ink_change": 0.177312,
+      "before": [
+        0.137715,
+        0.155397
+      ],
+      "after": [
+        0.124524,
+        0.139821
+      ],
+      "48": {
+        "correct": [
+          632,
+          632
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 44
+      },
+      "24": {
+        "correct": [
+          631,
+          630
+        ],
+        "lost": 1,
+        "gained": 0,
+        "unchanged_raster_changes": 22
+      },
+      "16": {
+        "correct": [
+          630,
+          629
+        ],
+        "lost": 1,
+        "gained": 0,
+        "unchanged_raster_changes": 22
+      }
+    },
+    "BIZUDMincho-Regular": {
+      "cases": 633,
+      "adjusted": 370,
+      "mean_absolute_ink_change": 0.425908,
+      "before": [
+        0.204141,
+        0.222239
+      ],
+      "after": [
+        0.190067,
+        0.20327
+      ],
+      "48": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          632,
+          632
+        ],
+        "lost": 1,
+        "gained": 1,
+        "unchanged_raster_changes": 0
+      },
+      "16": {
+        "correct": [
+          630,
+          630
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      }
+    },
+    "BIZUDGothic-Regular": {
+      "cases": 633,
+      "adjusted": 297,
+      "mean_absolute_ink_change": 0.184919,
+      "before": [
+        0.156081,
+        0.164493
+      ],
+      "after": [
+        0.143011,
+        0.149543
+      ],
+      "48": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "16": {
+        "correct": [
+          632,
+          632
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      }
+    },
+    "BIZUDMincho-Bold": {
+      "cases": 633,
+      "adjusted": 289,
+      "mean_absolute_ink_change": 0.193407,
+      "before": [
+        0.15477,
+        0.172853
+      ],
+      "after": [
+        0.144105,
+        0.159918
+      ],
+      "48": {
+        "correct": [
+          631,
+          632
+        ],
+        "lost": 0,
+        "gained": 1,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          629,
+          630
+        ],
+        "lost": 0,
+        "gained": 1,
+        "unchanged_raster_changes": 4
+      },
+      "16": {
+        "correct": [
+          627,
+          627
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      }
+    },
+    "BIZUDGothic-Bold": {
+      "cases": 633,
+      "adjusted": 230,
+      "mean_absolute_ink_change": 0.122385,
+      "before": [
+        0.138996,
+        0.155645
+      ],
+      "after": [
+        0.129322,
+        0.143506
+      ],
+      "48": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "24": {
+        "correct": [
+          633,
+          633
+        ],
+        "lost": 0,
+        "gained": 0,
+        "unchanged_raster_changes": 0
+      },
+      "16": {
+        "correct": [
+          631,
+          629
+        ],
+        "lost": 2,
+        "gained": 0,
+        "unchanged_raster_changes": 11
+      }
+    }
+  },
+  "all": {
+    "cases": 5064,
+    "adjusted": 2551,
+    "mean_absolute_ink_change": 0.274311,
+    "before": [
+      0.169993,
+      0.188305
+    ],
+    "after": [
+      0.15727,
+      0.171841
+    ],
+    "48": {
+      "correct": [
+        5058,
+        5060
+      ],
+      "lost": 0,
+      "gained": 2
+    },
+    "24": {
+      "correct": [
+        5051,
+        5052
+      ],
+      "lost": 2,
+      "gained": 3
+    },
+    "16": {
+      "correct": [
+        5040,
+        5038
+      ],
+      "lost": 5,
+      "gained": 3
+    }
+  }
+}

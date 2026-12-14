@@ -1,0 +1,51 @@
+:root {
+  color-scheme:light;
+  --ink:#21241f; --weak:#60645e; --line:#c8c8be; --red:#ab3924; --green:#28635e;
+  --serif:"Noto Serif CJK JP","Hiragino Mincho ProN","Yu Mincho",serif;
+  --mono:ui-monospace,Consolas,"Liberation Mono",monospace;
+  background:#f8f7f1; color:var(--ink); font:15px/1.8 "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+h1,h2,h3,p,body,figure,dl,dd { margin:0 }
+body { width:min(1140px,94%); margin:auto; padding:18px 0 36px }
+main { min-height:80vh }
+header, nav, footer, .row { display:flex; align-items:center; gap:20px; justify-content:space-between; flex-wrap:wrap }
+header { padding:0 0 14px; border-bottom:1.5px solid }
+header div { display:flex; align-items:center; gap:15px; font-family:var(--serif); font-size:20px; letter-spacing:.11em; font-weight:600 }
+header div b { font:600 22px/34px var(--serif); color:white; background:var(--red); width:34px; height:34px; text-align:center; letter-spacing:0; border-radius:2px }
+header small { border-left:1px solid; padding-left:15px }
+nav { gap:18px; font-size:13px }
+h1 { font:600 clamp(25px,3.1vw,40px)/1.4 var(--serif); letter-spacing:.07em; margin:20px 0 8px }
+h2 { font:600 clamp(20px,2vw,24px)/1.6 var(--serif); letter-spacing:.06em; margin:7px 0 }
+h3 { font:600 18px/1.5 var(--serif); margin:.3em 0 }
+h2 i, h1 i { display:inline-block; padding-right:.7em; font:normal 15px var(--mono); color:var(--red); vertical-align:middle }
+a { color:inherit; text-decoration:none; text-underline-offset:.3em }
+a:hover { color:var(--red); text-decoration:underline }
+small, .micro { font:12px/1.6 var(--mono); color:var(--weak) }
+.note { font-size:14px; color:var(--weak); max-width:74em; line-height:1.9 }
+.intro { padding:5px 0 16px }
+.chip { font:inherit;font-size:13px;line-height:1.6; color:var(--red); border:1px solid var(--red); padding:5px 13px; border-radius:3px; white-space:nowrap }
+section { padding:14px 0 22px; border-top:1px solid var(--line); break-inside:avoid }
+footer { border-top:1px solid; padding-top:10px; font-size:12px; color:var(--weak) }
+footer p { max-width:60em }
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--red); outline-offset:3px }
+@media(max-width:680px){
+  :root{font-size:14px}
+  body{padding-top:12px}
+  header{gap:10px}
+  header div{font-size:18px;gap:10px}
+  nav{gap:14px;font-size:12px}
+  .row{gap:8px}
+  .note{font-size:13px}
+}
+@media print {
+  :root{color:black;background:white}
+  body{width:auto;padding:0}
+  nav,button,.filters,.screen{display:none!important}
+  *{print-color-adjust:exact}
+  header div b{background:white;color:black;border:1px solid}
+  a{color:inherit!important}
+  @page{size:A4;margin:14mm}
+}

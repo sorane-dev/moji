@@ -1,0 +1,44 @@
+main { width:min(100%,990px); margin:auto }
+#voting { width:min(100%,820px); margin:auto }
+button { background:transparent; border:1px solid var(--line); border-radius:3px; color:var(--ink); padding:.6em 1em; cursor:pointer; font:inherit; touch-action:manipulation }
+button:hover, button[aria-pressed=true] { border-color:var(--red); color:var(--red) }
+button:disabled { color:var(--weak); opacity:.55; cursor:default }
+.track { font:14px var(--mono); color:var(--green) }
+#back { border:0; padding:6px 0 }
+progress { min-width:0; width:10%; height:7px; flex:1; accent-color:var(--green) }
+#stage { margin-top:8px; background:white; border:1px solid var(--line) }
+figure { padding:26px 12px; position:relative }
+figure+figure { border-top:1px solid var(--line) }
+figcaption { left:4%; position:absolute; font:24px var(--mono); color:var(--green); top:50%; transform:translateY(-50%) }
+.strike { display:flex; justify-content:center; margin:0 auto }
+.strike+.strike { margin-top:16px }
+.strike img { display:block; min-width:0; max-width:12.5%; height:auto }
+.n64 { max-width:512px }
+#buttons { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px auto 10px }
+#buttons button { background:#fffefa }
+#buttons button:nth-child(-n+2) { border-color:var(--green); color:var(--green); font-weight:600 }
+#buttons button[aria-pressed=true] { border-color:var(--red); color:var(--red); background:#f9e9df }
+#buttons button:focus-visible { outline-color:var(--ink) }
+@media(hover:hover) {
+  #buttons button:hover { border-color:var(--red); color:var(--red) }
+}
+#tally { display:grid; grid-template-columns:repeat(4,1fr); gap:1em; margin:10px auto 20px; color:var(--green) }
+dd { font-size:24px }
+.sheet { overflow:auto; margin:18px auto }
+table { border-collapse:collapse; margin:auto; width:100%; white-space:nowrap; font-size:13px }
+th,td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top }
+th { background:#eeede6; font-weight:500 }
+td:last-child { color:var(--green) }
+summary { cursor:pointer; color:var(--red) }
+details[open] { width:224px }
+details>div { color:var(--weak); background:white; padding:8px; margin-top:5px }
+details .strike+.strike{margin-top:8px}
+@media(max-width:680px) {
+  figure { padding:16px 8px 16px 33px }
+  figcaption { left:3%; font-size:18px }
+  .strike+.strike { margin-top:11px }
+  #buttons, #tally { grid-template-columns:1fr 1fr; gap:7px }
+  #buttons { margin-top:11px }
+  #buttons button { padding:8px 0 }
+  #count,#back { font-size:12px }
+}

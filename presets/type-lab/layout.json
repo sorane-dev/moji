@@ -1,0 +1,31 @@
+{
+  "seed": 1214,
+  "steps": 6500,
+  "best_step": 6500,
+  "train": 12110,
+  "val": 1556,
+  "test": 2251,
+  "sha256": "28a014505d913b3464b3de5ec90b8008ead5a49805e706966c6e39d0cc1eb675",
+  "lr": {
+    "n": 1792,
+    "positional": {
+      "edge_mae": 4.344063758850098,
+      "interval_mae": 15.393940925598145
+    },
+    "model": {
+      "edge_mae": 1.2915886640548706,
+      "interval_mae": 3.229907512664795
+    }
+  },
+  "tb": {
+    "n": 459,
+    "positional": {
+      "edge_mae": 6.1132426261901855,
+      "interval_mae": 21.073673248291016
+    },
+    "model": {
+      "edge_mae": 2.111713409423828,
+      "interval_mae": 3.9477219581604004
+    }
+  }
+}
