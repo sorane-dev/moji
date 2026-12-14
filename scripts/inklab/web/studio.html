@@ -926,6 +926,7 @@ async function init(){
   $('#online').hidden=false;
   $('#mode').textContent='ON DEVICE　／　CPU';
   if(!data.column)delete actions.column;
+  if(!data.common)delete actions.archive;
   if(!data.scripts.roles)delete actions.roles;
   if(!data.scripts.kana)delete actions.kana;
   Object.keys(actions).forEach((k,i)=>{
@@ -937,7 +938,7 @@ async function init(){
   set('style','BIZUDMincho-Regular');set('family','NotoSerifJP');
   for(const [name,cut] of [['UD明朝','BIZUDMincho-Regular'],['UDゴシック','BIZUDGothic-Regular'],['しっぽり明朝','ShipporiMincho-Regular']])
     if(data.styles.includes(cut))chip('#style-chips',name,()=>set('style',cut));
-  for(const s of ['か','人','かな','もの',Array.from(data.supported)[0]])chip('#quick-archive',s,()=>{set('sref',s);archiveSelect()});
+  for(const s of ['か','人','かな','もの',Array.from(data.supported)[0]].filter(Boolean))chip('#quick-archive',s,()=>{set('sref',s);archiveSelect()});
   for(const [key,title] of [['common','学習した字'],['supported','追加の手本がある字']]){
     const h=document.createElement('h3');h.textContent=title+'　'+Array.from(data[key]).length+'字';$('#alphabet').append(h);
     for(const s of data[key])chip('#alphabet',s,()=>{set('sref',s);archiveSelect()});

@@ -103,6 +103,46 @@ python "$p/motion_viewer.py"
 
 `loop-test` と `lend-test` の配下には、構成可能な文字の CFF、訓練中の用例、選んだ群・係数、再印刷の評価を保存する。`balance` は欠けている黒の量にも反応する追加実験。`loop-axes` に頻出10部品の可変フォントと告知を置く。輪郭群は学習で決めたものなので、構成式があるだけではこの経路で描けない。「我」「図」「長」など40字は対象外。共通593字で画像生成の輪郭化と比べ、輪郭の点数は原字に近付き、合流と穴の消失は減るが、独立した黒の欠落は増えた。[変動の分析と失敗例](ink-lab-research.md#部品のどの点を一緒に動かしてよいか)も参照。
 
+### 部品を取り替え、節点に触れる
+
+入れ子の部品も内側から組む `native` では、先ほどの40字のうち33字も構成できた。**輪郭で組めることと、正しい字形になることは別**。例えば「図」は中の二点を作るために「头」の余計な線を借りてしまう。`native.html` で「図」を開き、部品「⺀」の出所を「冬」などに変え、位置を調整する。「杜」では木偏の幅を動かしてから「点を編集」で払いを調整できる。保存は静的 OTF、SVG、再開できる JSON。出典も必要な場合は「一式を保存」を選ぶ。
+
+```sh
+python "$p/draft.py" native --text 杜図員唄蓋覚 --style mincho --out "$d/first"
+python "$p/draft.py" native '⿰木貝' '⿱艹貝' --engine strict --out "$d/custom"
+python "$p/body_data.py"
+python "$p/body_model.py" --steps 4800 --inspect
+python "$p/body_model.py"
+python "$p/draft.py" native --text 縄図 --engine optical --style gothic --out "$d/second"
+python "$p/draft.py" native --restore "$d/first/edits.json" --out "$d/replay"
+python "$p/serve.py" --port 8765
+```
+
+[ローカルの作字画面](http://127.0.0.1:8765/native.html?engine=optical&text=杜図縄) と [実験一覧](http://127.0.0.1:8765/index.html) を開ける。`127.0.0.1` でのみ待ち受ける。訓練済みのモデルが必要で、目録の別の実験には独自の準備がある。下の採点は別の端末で行うかサーバーを止めた後に行う。
+
+| `--engine` | 選択肢 |
+| --- | --- |
+| `outline` | 位置の合う輪郭と他の位置の用例を使い、組めない場合に予測画像から起こす。既定値 |
+| `optical` | さらに `body_model` が予測した部品の四辺、重心、黒の量と分布で用例と配置を再検討 |
+| `strict` | `outline` で予測画像からの輪郭化が必要な場合は停止 |
+| `seated` | 末端の通常の式を同じ位置の用例から構成。入れ子を配置する段階では他の用例も参照 |
+| `image` | 比較用にすべて予測画像から輪郭化 |
+
+式だけを渡すと U+E000 から順に収録。割り当てる符号を変えても、組めなかった式をその文字で置き換えない。コマンドでは64字、画面では12字まで。上書きしない出力先を指定する。`--restore` は文字・式・書体・輪郭の条件と調整を読み直す。`--edits` は調整部分だけを渡す。位置、拡縮、変動軸、節点の移動は整数で記録し、部品を取り替えるとその部品の調整がリセットされる。再生時に調整対象の輪郭や変動軸が以前と異なれば停止する。ベジェの自己交差や隣の部品との衝突は最後に人が確認する。
+
+```sh
+for set in val test; do
+  for engine in outline optical; do
+    for style in mincho gothic; do
+      python "$p/score_native.py" --engine "$engine" --style "$style" --split "$set"
+    done
+  done
+  python "$p/native_report.py" --split "$set"
+done
+```
+
+[版面の予測と全633字の成績](ink-lab-research.md#部品の周囲にいくら白を残すか)を参照。
+
 ### 古典籍の単字と変体仮名
 
 ```sh

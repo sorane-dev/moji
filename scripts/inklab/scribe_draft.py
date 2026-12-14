@@ -56,15 +56,25 @@ def supports(root):
 
 
 def inventory(root):
-    meta = json.loads((root / "modes/config.json").read_text())
+    # Other desks, including the CFF editor, can be used independently.
+    files = root / "modes"
+    join = root / "joining/config.json"
+    pair_books = json.loads(join.read_text())["train_books"] if join.is_file() else []
+    if not (files / "config.json").is_file() or not (files / "bank.npz").is_file():
+        return dict(common="", supported="", branches={}, books=[], pair_books=pair_books)
+    meta = json.loads((files / "config.json").read_text())
     bank = choices(root, False)
+    extra = all(
+        (files / (name + ".npz")).is_file()
+        for name in ("support", "tokens", "holdout", "holdout-tokens")
+    )
     common = "".join(map(chr, meta["classes"]))
     return dict(
         common=common,
-        supported="".join(map(chr, sorted(supports(root)))),
+        supported="".join(map(chr, sorted(supports(root)))) if extra else "",
         branches={ch: int(np.sum(bank.cls == j)) for j, ch in enumerate(common, 1)},
         books=meta["train_books"],
-        pair_books=json.loads((root / "joining/config.json").read_text())["train_books"],
+        pair_books=pair_books,
     )
 
 

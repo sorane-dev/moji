@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品から作字する　作字実験室</title>
+<!--STYLE-->
+<style>
+body{max-width:1560px;padding-inline:clamp(10px,3vw,58px)}
+#intro{font-size:14px;color:var(--sub);margin:4px 0 12px}
+#space{display:grid;grid-template-columns:minmax(225px,.72fr) minmax(330px,1.4fr) minmax(269px,1fr);align-items:start;gap:14px}
+.panel{padding:clamp(12px,1.25vw,19px)}
+select,input[type=text],textarea{width:100%}
+#text{font-size:20px;letter-spacing:1px}
+textarea{font-size:16px;resize:vertical;display:block}
+#tools h2,#recipe h2{font-size:21px}
+#recipe>label{display:block;margin:12px 0 3px;font-weight:600}
+#recipe select{padding:7px 6px;font-size:13px}
+#recipe small{display:block;margin-top:4px;line-height:1.6}
+#recipe button{margin:3px 0}
+#samples{margin:4px 0 7px;gap:5px}
+#samples button,.minor{font-size:12px;padding:4px 7px}
+#recipe #go{margin:12px 0 5px;width:100%;padding-block:11px;font-size:15px}
+#recipe summary{font-size:14px;font-weight:600;line-height:1.5}
+#recipe details{margin-top:14px;padding-top:10px;border-top:var(--rule)}
+#recipe input[type=file]{width:100%;font-size:12px}
+#flash{font-size:13px;min-height:20px;margin:3px 0;overflow-wrap:anywhere}
+#letters{display:flex;max-width:100%;gap:6px;overflow:auto;padding:2px 0 6px;margin-bottom:8px}
+#letters button{background:white;width:clamp(61px,6.4vw,85px);font-size:12px;flex:none;padding:5px}
+#letters button.on,#alts button.on{border-color:var(--teal);box-shadow:inset 0 0 0 1.5px var(--teal);color:var(--teal)}
+#letters button.warn{background:#fcf3ea}
+#letters b{font-weight:400}
+#glass{display:block;width:100%;border:var(--rule);background:#fff;aspect-ratio:1;touch-action:none;cursor:move;max-height:610px}
+#glass text{pointer-events:none}
+#drawing h2{font-size:22px;overflow-wrap:anywhere}
+#panelHead{margin:0 0 8px}
+#panelHead .group{gap:7px}
+#printline{margin-top:11px;display:grid;grid-template-columns:repeat(3,1fr);gap:7px;align-items:end}
+#printline canvas{margin:auto;background:white;max-width:100%}
+figcaption{font-size:12px;color:var(--sub);text-align:center}
+#view{margin-top:9px}
+#view label{font-size:13px}
+#caption,#warning{overflow-wrap:anywhere;font-size:13px;margin:8px 0 0}
+#picker{margin:10px 0 6px}
+#picker button{font-size:14px;overflow-wrap:anywhere;max-width:100%;padding:5px 8px}
+#details{font-size:13px;margin-block:7px 9px;overflow-wrap:anywhere;line-height:1.65;color:var(--sub)}
+#alts{display:flex;overflow-x:auto;gap:6px;margin-bottom:9px;padding:2px}
+#alts button{width:66px;flex:none;padding:3px 3px 5px;font-size:12px;background:white;line-height:1.35}
+#alts svg{width:54px;height:57px;margin:3px auto}
+#tools details{border-top:var(--rule);margin-top:10px;padding:10px 0 0;font-size:13px}
+#tools details[open] summary{margin-bottom:5px}
+#tools summary{font-size:14px;font-weight:600}
+#controls label{display:grid;grid-template-columns:5.5em minmax(45px,1fr) 4.75em;gap:8px;font-size:13px;margin:7px 0}
+#controls input{width:100%;margin:0}
+#controls input[type=number]{font:13px ui-monospace,monospace;padding:5px 0 5px 4px;text-align:right}
+#learned{margin-top:8px;border-top:var(--rule);padding-top:10px}
+#learned p{font-size:13px;margin-bottom:5px}
+#files{border-top:var(--rule);padding-top:14px;margin-top:11px}
+#files .group{gap:6px}
+#files small{display:block;margin-top:5px}
+#files button{font-size:13px;padding:7px 10px}
+#stats{font-size:13px;color:var(--sub)}
+#zones{margin:6px 0 12px;gap:6px}
+#zones button{padding:6px 10px}
+#help{margin-top:15px}
+#help p{margin:7px 0;font-size:14px}
+#notice{font-size:13px;color:var(--sub)}
+#mob{display:none}
+@media(max-width:1050px){#space{grid-template-columns:minmax(310px,1fr) minmax(258px,.8fr)}#recipe{grid-column:1/-1;display:grid;grid-template-columns:minmax(160px,1fr) minmax(230px,1fr);column-gap:17px}#recipe>*{grid-column:1/-1}#recipe>label{margin-top:6px}#recipe>textarea{grid-column:1/-1}#recipe #go{margin-top:7px}#recipe h2{display:none}#recipe details{margin-top:2px}#recipe label[for=style]{grid-column:1;grid-row:8}#recipe #style{grid-column:1;grid-row:9}#recipe label[for=engine]{grid-column:2;grid-row:8}#recipe #engine{grid-column:2;grid-row:9}}
+@media(max-width:695px){#space{grid-template-columns:1fr;gap:9px}#recipe{display:block}#recipe>label{font-size:13px;margin:5px 0 3px}#recipe small{margin-top:0}#recipe textarea{font-size:15px}#recipe #go{margin:9px 0 0}#letters button{width:55px}#mob{display:inline-block}h1{font-size:24px;margin-top:12px}#glass{max-width:min(80vw,400px);margin:auto}}
+@media print{header,#tools,#recipe,#letters,#view,#panelHead .group{display:none}#space{display:block}#glass{max-width:450px;margin:auto}}
+</style>
+</head>
+<body>
+<header><a href="index.html">作字実験室</a>
+<nav><a href="motions.html">可変フォント</a><a href="tree.html">構成式の試験</a><a href="foundry.html">手本で補字</a><a href="mixed.html">混植</a><a href="studio.html">かな・崩し字</a></nav></header>
+<main>
+<div class="bar between"><h1>部品から作字する</h1><span class="kicker">明朝・ゴシック　／　CFF</span></div>
+<p id="intro">漢字か構成式を入力し、用例から推定した輪郭を整えます。式だけなら私用領域に割り当てます。</p>
+<div id="space">
+<form id="recipe" class="panel">
+<h2>字を選ぶ</h2>
+<label for="text">収録する字</label>
+<input type="text" id="text" value="杜蓋順員唄覚" spellcheck="false" autocomplete="off">
+<small>重複しない12字まで</small>
+<div class="group" id="samples"></div>
+<label for="ids">構成式　<small style="display:inline">省略可</small></label>
+<textarea id="ids" rows="2" spellcheck="false" placeholder="⿱口貝 ⿰口貝"></textarea>
+<small>空白で区切り、上の字と同じ順に指定</small>
+<label for="style">書体</label>
+<select id="style"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select>
+<label for="engine">輪郭の出し方</label>
+<select id="engine"><option value="outline">輪郭優先・不足時は画像</option><option value="optical">黒みと位置を再推定</option><option value="strict">部品の輪郭に限定</option><option value="seated">同じ位置の用例に限定</option><option value="image">比較用に画像から輪郭化</option></select>
+<button id="go" class="primary" type="submit">候補を作る</button>
+<p id="flash" role="status" aria-live="polite"></p>
+<details id="load"><summary>調整の続きから開く</summary>
+<small>この画面で保存した edits.json を選択</small>
+<input type="file" accept=".json,application/json" id="file"></details>
+</form>
+<section class="panel" id="drawing" hidden>
+<div id="letters" role="group" aria-label="編集する字"></div>
+<div class="bar between" id="panelHead"><h2 id="title"></h2><div class="group"><button class="minor" id="undo">元に戻す</button><button class="minor" id="redo">やり直す</button></div></div>
+<svg id="glass" xmlns="http://www.w3.org/2000/svg" tabindex="0" viewBox="-40 -40 1080 1080" role="application" aria-label="描画面。選んだ部品を矢印キーで移動">
+<defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M0 50V0H50" fill="none" stroke="#e5eae5" stroke-width="2"/></pattern></defs>
+<g id="lines"><rect width="1000" height="1000" fill="url(#grid)" stroke="#8d9e98" stroke-width="2.4"/>
+<path d="M500 0v1000M0 500h1000" stroke="#aec1b8" fill="none" stroke-width="2.6"/></g>
+<g id="ink"></g><g id="knots"></g>
+</svg>
+<div class="group" id="view">
+<label><input id="showGrid" type="checkbox" checked>方眼</label>
+<label><input id="colored" type="checkbox" checked>色分け</label>
+<label><input id="showNodes" type="checkbox">点を編集</label>
+<label><input id="before" type="checkbox">元の輪郭</label>
+<button id="mob" class="minor">部品の選択へ</button>
+</div>
+<p id="caption"></p><p id="warning" class="caution"></p>
+<div id="printline">
+<figure><canvas id="target" width="128" height="128"></canvas><figcaption>全体の予測</figcaption></figure>
+<figure><canvas id="normal" width="128" height="128"></canvas><figcaption>最初の形</figcaption></figure>
+<figure><canvas id="live" width="128" height="128"></canvas><figcaption>調整中</figcaption></figure>
+</div>
+</section>
+<section class="panel" id="tools" hidden>
+<div class="bar between"><h2>部品を調整する</h2><button class="minor" id="reset">この部品を戻す</button></div>
+<div class="group" id="picker"></div>
+<p id="details"></p>
+<div id="alts" aria-label="取り替えられる用例"></div>
+<div id="controls"><div id="position"></div><div id="learned"></div></div>
+<details id="pointEdit"><summary>節点と制御点の扱い</summary>
+<label><input type="checkbox" id="link" checked>水平・垂直な線と接線を保つ</label>
+<p>「点を編集」にチェックを入れ、緑の節点または朱の制御点をドラッグします。点を選んでから矢印キーで微調整、Shift と同時に押すと10単位ずつ。Esc で部品に戻ります。</p>
+<div class="group"><span id="chosen"></span><button class="minor" id="unpin">点の調整を消す</button></div>
+</details>
+<div id="files">
+<div class="group"><button class="primary" id="font">OTF を保存</button><button id="svg">この字の SVG</button><button id="zip">一式を保存</button><button id="save">調整を保存</button></div>
+<small id="stats"></small>
+<small>一式には編集用 JSON、SVG、試し刷りと出典を同梱。OTF は調整を反映した静的フォント。</small>
+</div>
+</section>
+</div>
+<details id="help" class="panel">
+<summary>作り方と注意点</summary>
+<p>部品を選ぶと、学習した形の用例と出所が表示されます。小さな絵を押すと、別の字の部品に差し替わります。移動量は千分の一字、拡縮は各方向に百分率。自動で選んだ用例の一部は幅や墨量などの変化も学習しています。軸の −100 と +100 は、およそ標準偏差の0.7倍です。</p>
+<p>「黒みと位置を再推定」は、他の字での線の数や重心、隣の部品の特徴から、部品の必要な広さと墨量をもう一度予測します。用例が少ない部品では、予測に合う形に入れ替わることがあります。いずれも部品の輪郭が使えない場合は予測画像から起こします。「部品の輪郭に限定」ではこの代用をしません。</p>
+<p>構成式は BabelStone IDS を使い、字だけを指定した場合は辞書に基づいて展開します。明示した式で組めなければ、指定した別の字の姿で代用せず停止します。式の内部にある符号化されていない部品では、辞書の近似表現に頼ることがあります。数字を中かっこで囲んだ記号は辞書に固有の識別子です。</p>
+<p>元の活字の中で複数の部品が一つの輪郭に合流している場合など、他の字の線が混じったり、重要な一画が欠けることがあります。予測との食い違いは要確認の目安で、完成度の保証には使えません。表示の字や構成式自体が学習資料にあればその旨を示します。画面の小さな文字の表示には端末のフォントも使います。</p>
+<p>ネットワークに接続しないローカルの試作です。新しい編集の読込みや再生成の前に必要な調整を保存してください。予測の条件が変わって輪郭が一致しなくなった編集は、そのまま再適用できません。</p>
+</details>
+<p id="notice">Noto CJK JP の学習用輪郭、BabelStone IDS を使用。成果物のフォントには SIL Open Font License 1.1 が適用されます。</p>
+</main>
+<!--NATIVE-->
+</body></html>

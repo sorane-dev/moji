@@ -120,6 +120,7 @@ def collect(root):
     result["weights"] = {}
     for name in [
         "tree",
+        "body-model",
         "cast",
         "modes",
         "scribe",
@@ -158,6 +159,8 @@ def collect(root):
         },
         axes=motions,
     )
+    result["native"] = take("native-comparison-test")
+    result["body_diagnostic"] = take("body-pilot/config")["trace"][-1]
     result["inputs_sha256"] = refs
     return result
 

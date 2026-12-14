@@ -15,6 +15,7 @@ import draft
 import pen_draft
 import cast_draft
 import tree_draft
+import native_draft
 import mixed_type
 import column_draft
 import jibo_draft
@@ -30,6 +31,7 @@ ACTIONS = {
     "jibo": jibo_draft.run,
     "mixed": mixed_type.run,
     "tree": tree_draft.run,
+    "native": native_draft.run,
     "cast": cast_draft.make,
     "cast-sheet": cast_draft.describe,
     "roles": script_draft.run_role,
@@ -173,6 +175,19 @@ def process(root, obj, folder):
         a.scale = number(obj, "scale", 0.0, -1.5, 1.5)
         a.margin = number(obj, "margin", 16.0, 0.0, 80.0)
         a.size = number(obj, "size", 88, 12, 192, True)
+    if kind == "native":
+        a.ids = stringlist(obj, "ids", 12, 128)
+        a.style = select(obj, "style", tree_draft.STYLES, "mincho")
+        a.mode = select(obj, "mode", tree_draft.MODES, "backoff")
+        a.detail = number(obj, "detail", 1.25, 0.5, 2.0)
+        a.engine = select(obj, "engine", native_draft.ENGINES, "outline")
+        a.edits = native_draft.clean(obj.get("edits", {}))
+        if a.engine == "optical" and not (root / "body-model/config.json").is_file():
+            raise ValueError("部品の位置を学習してください。body_data と body_model が必要です")
+        if not (root / "tree/model.safetensors").is_file() or (
+            a.engine != "image" and not (root / "loop-model" / a.style / "config.json").is_file()
+        ):
+            raise ValueError("学習済みの輪郭がありません。手順を確認してください")
     if kind in ("cast", "cast-sheet", "tree"):
         a.ids = stringlist(obj, "ids", 12, 128 if kind == "tree" else 3)
         if kind == "tree":
@@ -405,13 +420,13 @@ def create(root, obj):
             if k not in ("embedding", "sources", "values", "other_shapes")
         }
         svg = {p.name: p.read_text() for p in paths if p.suffix == ".svg"}
-        if obj["kind"] in ("roles", "tree", "cast", "mixed", "jibo"):
+        if obj["kind"] in ("roles", "tree", "native", "cast", "mixed", "jibo"):
             summary["values"] = report["values"]
         if obj["kind"] in ("law", "sketch"):
             summary["assignment"] = obj.get("text", "")
         law = next((json.loads(p.read_text()) for p in paths if p.name.endswith("-law.json")), None)
         font = None
-        if obj["kind"] in ("cast", "tree", "mixed", "jibo"):
+        if obj["kind"] in ("cast", "tree", "native", "mixed", "jibo"):
             font = b64encode((folder / "data" / report["font"]).read_bytes()).decode("ascii")
         return dict(
             font=font,

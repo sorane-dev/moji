@@ -123,7 +123,7 @@ def write_page(root, name, data, filename=None, template=None):
     data = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     page = page.replace("<!--STYLE-->", "<style>" + stylesheet() + "</style>")
     page = page.replace("<!--LIB-->", "<script>" + read(WEB / "common.js") + "</script>")
-    for script in ["proof", "law", "compare", "review"]:
+    for script in ["proof", "law", "compare", "review", "native"]:
         tag = "<!--" + script.upper() + "-->"
         if tag in page:
             page = page.replace(tag, "<script>" + read(WEB / (script + ".js")) + "</script>")

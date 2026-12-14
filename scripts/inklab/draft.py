@@ -302,6 +302,9 @@ def main():
     import tree_draft
 
     tree_draft.arguments(command)
+    import native_draft
+
+    native_draft.arguments(command)
     import jibo_draft
 
     jibo_draft.arguments(
