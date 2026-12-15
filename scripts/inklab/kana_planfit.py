@@ -48,9 +48,9 @@ class Planner(Composer):
     def stamp(self, keys):
         return dict(differential=stamps(), settings={k: OPTIONS[k] for k in keys})
 
-    def fit(self, c, goal, contrast, w, mode, choice=None, steps=4):
+    def fit(self, c, goal, contrast, w, mode, choice=None, steps=4, change=None):
         start, local, ink, strength, prior, mass, *guard = OPTIONS[mode]
-        outline, note = super().fit(c, goal, contrast, w, start, choice, 6)
+        outline, note = super().fit(c, goal, contrast, w, start, choice, 6, change)
         form = self.library.forms[c][note["mode"] - 1]
         x, rings = cubic(outline)
         assert rings == form["lengths"]

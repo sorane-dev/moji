@@ -679,6 +679,34 @@ python "$p/checkpoint.py"
 
 [各案の比較と適用範囲](ink-lab-research.md#きの書き方からさのつなぎを選べるか)と `results.json` の `kana_choices` を参照。`panel-test/both-air` の `both-rooms-02.otf` は、明朝の太字32字から推定した38字。`panel-test/both-grid/both-exact-02.otf` は同じ案を接線補正付き・小数16ビットで保存したもの。どちらも元書体と別名で、利用条件は隣の `Training-OFL.txt` に収録した。
 
+#### かなの筆端をほかの字から学ぶ
+
+![手本のきからさの横画を作る](../presets/ink-lab/endings.png)
+
+前節までの書体と手本を使う。下の2つの学習ループは順番に実行する。`device` は `cpu` または ROCm 版 PyTorch の `cuda`。`term_book.py` は既存の制御点を移動する。`cap_book.py` は切り口の間に新しい節点を作る。学習は別々で、お互いの結果には依存しない。
+
+```sh
+python "$p/term_data.py"
+for variant in arc linear nib patch world; do
+  python "$p/train_terms.py" --kind "$variant" --device "$device" --resume
+done
+python "$p/term_export.py"
+python "$p/term_book.py" --split val test final --refs four kanji kana both
+
+python "$p/verify_caps.py"
+python "$p/cap_data.py"
+for variant in plain single sharp synth; do
+  python "$p/train_caps.py" --kind "$variant" --device "$device" --resume
+done
+python "$p/cap_evaluate.py"
+python "$p/cap_book.py" --split val test final --refs four kanji kana both
+python "$p/cap_prints.py" --split val test final
+python "$p/cap_specimen.py"
+python "$p/checkpoint.py"
+```
+
+上図に用いた出力は `panel-test/both-caps/both-form-02.otf`。筆端の重みは `tips/specimen.json` にある。`results.json` の `kana_endings` に各書体の端の対応数、未処理との比較、アブレーションの結果を収録した。[局所と文字全体の評価](ink-lab-research.md#形を離したまま別の文字から筆端を起こす)も参照。
+
 ### 古典籍の単字と変体仮名
 
 ```sh

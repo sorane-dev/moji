@@ -190,7 +190,7 @@ class Composer:
         _, coeff = self.atlas.model(c, k, w, goal, 0.36)
         return form, k, prob, coeff
 
-    def fit(self, c, goal, contrast, w, mode, choice=None, steps=6):
+    def fit(self, c, goal, contrast, w, mode, choice=None, steps=6, change=None):
         form, k, prob, code = self.start(c, goal, w, choice)
         neutral = np.array(form["neutral"])
         sizes = form["lengths"]
@@ -199,6 +199,8 @@ class Composer:
         for fraction in LIMIT:
             z = neutral + fraction * (code - neutral)
             draft = self.library.draft(form, z, goal)
+            if change is not None:
+                draft = change(form, draft, fraction)
             rough = self.press.apply(draft, sizes, count, mode=6)
             if not rough and incumbent is not None and fraction > 0:
                 continue

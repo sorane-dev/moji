@@ -413,6 +413,10 @@ def collect(root):
             from joined_record import record as join_record
 
             result["kana_choices"] = join_record(root, take, result["kana_context"])
+        if (root / "panel-final/both-caps/tips.json").is_file():
+            from term_record import record as terms
+
+            result["kana_endings"] = terms(root, take, result["kana_context"])
     result["inputs_sha256"] = refs
     return result
 
