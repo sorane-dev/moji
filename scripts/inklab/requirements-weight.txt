@@ -1,0 +1,11 @@
+# Standalone CFF2 generator. Does not require PyTorch or the training data.
+# Tested on CPython 3.12. Includes Pillow for user-drawn PNG references.
+numpy>=2.1
+fonttools>=4.61
+freetype-py>=2.5
+pillow>=11.2
+scipy>=1.14
+opencv-python-headless>=4.11
+safetensors>=0.5
+# HarfBuzz is used only by the optional verification scripts.
+uharfbuzz>=0.48

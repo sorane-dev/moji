@@ -14,7 +14,6 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from loop_prior import open_guess
 from pieces_data import STYLES
 from sources import ROOT, hash_of
 
@@ -122,6 +121,8 @@ def measurements(x, slot, count, turn, style, feat):
 
 
 def encode(root, style):
+    from loop_prior import open_guess
+
     t = monotonic()
     d = root / "counterform-data" / style
     config = json.loads((d / "config.json").read_text())

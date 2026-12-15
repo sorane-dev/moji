@@ -314,6 +314,42 @@ def collect(root):
                             assert (
                                 values["gap_error"] == study[k][section]["rows"][name]["gap_error"]
                             )
+    if (root / "cut-test/results.json").is_file():
+        row = result["weight"] = dict()
+        record = row["test"] = take("cut-test/results")
+        row["validation"] = take("cut-model/validation")
+        assert not row["validation"]["limit"]
+        weights = row["networks"] = {}
+        for k, sha in zip(
+            ("cut-model", "cut-plain", "gap-model", "gap-blind"), record["models"], strict=True
+        ):
+            assert hash_of(root / k / "model.safetensors") == sha
+            weights[k] = dict(sha=sha, config=take(k + "/config"), best=take(k + "/best"))
+            if k.startswith("gap"):
+                for part in ["val", "test"]:
+                    z = take(k + "/" + part)
+                    assert z["model"] == sha
+                    weights[k][part] = z
+        assert row["validation"]["model"] == weights["cut-model"]["sha"]
+        row["corpus"] = {
+            k: select(v, ["src", "dst", "groups"]) for k, v in take("cut-audit").items()
+        }
+        assert record["kanji"]["n"] == 1899 and record["kana"]["n"] == 120
+        if (root / "kit-proof/ui.json").is_file():
+            kit = Path("presets/ink-lab/weight")
+            browser = row["browser"] = take("kit-proof/ui")
+            proof = row["interpolation"] = take("kit-proof/proof")
+            parity = row["portable"] = take("cut-port")
+            assert browser["source"] == hash_of(root / "kit-proof/proof.json")
+            assert browser["file"] == hash_of(kit.with_suffix(".html"))
+            assert parity["catalog"] == proof["catalog"] == hash_of(kit / "catalog.json")
+            assert not parity["limit"]
+            for file, name in [("pressure", "cut-model"), ("opening", "gap-model")]:
+                assert hash_of(kit / (file + ".safetensors")) == weights[name]["sha"]
+            assert set(proof["profiles"]) == set(browser["checks"])
+            for k, v in proof["profiles"].items():
+                for file, sha in v["sha"].items():
+                    assert hash_of(root / "kit-proof" / k / file) == sha
     result["inputs_sha256"] = refs
     return result
 

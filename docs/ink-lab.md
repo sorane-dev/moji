@@ -13,6 +13,12 @@
 
 部品は明朝7,133、ゴシック7,148通り。最上位が左右か上下で、両部品を引ける式を持つ符号位置は少なくとも一方で58,977、両方で58,733。**試験済みの字数ではない。** J 指定のない式や稀な部品では、地域字形の違い、欠画、衝突に特に注意。手直しは同じ部品に明示的に転記する機能で、重みの再訓練はしない。
 
+**太さを展開するなら [太さを作る](../presets/ink-lab/weight.html)**。約2.5 MB の HTML を保存して開く。学習済みの移動量が入った208字の単独見本。7通りの変化から一つを選び、太さの途中と端、画の間に残す白を調整できる。
+
+1. 初めの「森」を標準と重ねる。木の縦画と横画で太り方が違う。UD ゴシックに切り替え、「実物と重ねる」で不足した黒と余分な黒を確かめる。「隙間の保護」を下げるとどの場所が動くかを見る。標準側ではこの軸は動かない。
+2. 「お」を選び「点を直す」。緑の節点、黄の制御点をドラッグか矢印キーで調整する。キーボードでは字形にフォーカスを合わせ、角括弧 `[` `]` で点を選べる。Shift と矢印キーで10単位。推定した太さの端だけを直し、標準は固定する。
+3. 横組み・縦組みで確認し「可変フォントを保存」。今の書体の全208字、太さと隙間の2軸の CFF2、現在の一字の SVG、編集記録、出所が入った ZIP を作る。`wght` は標準400から300、600または700まで。`CNTR` は100で白を保護、0で一部の合流を許す。読み込み直す場合は同じ版で `edit.json` を指定する。
+
 **崩し字の生成を試すなら [ことばを連ねる](../presets/ink-lab/brush.html)**。GitHub のファイル画面で「Download raw file」を押し、約12 MB の HTML を保存してブラウザで開く。この1ファイルに字母を提案するモデル、字の配置を組むモデル、一列の墨を生成するモデルとフォント出力を収めた。Python、GPU、通信は不要。
 
 1. 「山の花の色」の二つの「の」を見る。右の A から左の B へ、最初の「の」だけ `𛂙`（乃、U+1B099）に変えた。表示を「A と B の差」にすると、隣の字にまで届く変化を見られる。
@@ -62,6 +68,39 @@
 * **崩し字の翻刻には一つの正解画像を置けない。** 29冊で訓練、7冊で検証、8冊で評価。397文字種各16例で、文字ラベルから直接生成した場合の独立判定器の正答率は54.6%。同じ文字の訓練例を群分けし、16×16の平均配置を条件に加えると87.3%、実例は95.2%。同じ文字内での墨のばらつきは実例より狭い。未学習196字への別試験では、一字12例で文字コードに対応する埋め込みを推定し、そのうち近い3例の配置を使うと81.95%だった。
 * **一行ではつなぎ目と読みを両方見る。** 学習時に外した隣接文字の組を含む実際の翻刻列を使い、4字1,445列、8字396列を比較した。連なりをまとめて生成し、境界に近づくにつれ配置の拘束を弱くする方式の全字一致率は82.3%と68.4%。実例でも89.1%と80.6%。平均配置に強く引き戻すと墨のかすみが出るため、途中で拘束を弱める別案も用意した。
 * **どの異体を使うかは本にも依存する。** 字母付き注釈と列順が対応する4冊で、同じ読みの候補が複数ある場合を比較。約12%のページの注釈を手本にして残り28,563字を予測すると、訓練全体の頻度では68.3%、本ごとの頻度では73.8%、そこに前後の文字も加えると77.2%。別ページの手本を一切使わない場合には、文脈で確率予測が改善しても最多候補の一致率は下がった。『雨月物語』が20,035字を占める。全時代に共通の規則とは解釈しない。
+
+## 持ち込みの字に太さを加える
+
+学習の再実行、素材の一括取得、PyTorch は不要。Python 3.12 の新しい仮想環境に少数のパッケージだけを入れる。コマンドはリポジトリのルートで実行する。
+
+```sh
+python3.12 -m venv work/weight-venv
+. work/weight-venv/bin/activate
+p=scripts/inklab
+python -m pip install -r "$p/requirements-weight.txt"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python "$p/verify_weight_local.py" -v
+python "$p/weight.py" --profile ud-mincho --text 杜図縄雪書きかた --out work/ud-proof
+```
+
+`work/ud-proof/variable.otf` が2軸の可変フォント。併せて `base.otf`、`result.otf`、一字ごとの SVG、検査値と計算条件の `report.json` を作る。`--full` を加えると対照案、全節点と制御点の整数座標も残る。手本にも含まれている字を `seen` に記録する。実行ごとに新しい出力先を指定する。
+
+```sh
+# 「偏と旁を組む」の ZIP から展開した OTF や、自分で描いた標準の書体
+python "$p/weight.py" --source my-glyphs.otf --profile mincho --text 杜松桜 --out work/my-cuts
+
+# 手持ちの標準・太字の書体を見本に、同じ標準にある別の字を太らせる
+python "$p/weight.py" --source Regular.otf --goal Bold.otf --text 和風かな --out work/my-pair
+
+# 太字の手本が画像の場合。対象の書体に手本の字がないときは --guide で標準の見本を指定
+python "$p/weight.py" --source my-glyphs.otf --guide Regular.otf --goal samples \
+  --kanji 一三山川 --kana '' --text 杜松桜 --out work/my-images
+```
+
+- `--profile` は `mincho`、`gothic`、`ud-mincho`、`ud-gothic`、`klee`、`fine-mincho`、`fine-gothic`。前二つと最後の二つは Noto CJK に基づく。プロファイルと入力書体が同族でなくても数値は出るが、太さや設計が合う保証はない。`--weight` は可変フォントで推定の端に付ける座標。字形の変化を強める指定ではない。
+- `--goal` の既定は漢字「一三川井口日中土大山青春海朝語機」、かな「あきすねのひへむアイエシツマリヤ」を手本にする。`--kanji` と `--kana` で変更可能。使わない文字種には空文字列を渡す。手本2字でも計算できるが、画の密度や方向に偏りが生じる。出力に使わない字も手本として与えてよい。TTC の書体番号は `--index`、`--guide-index`、`--goal-index` で0から指定する。
+- 画像は例えば「一」を `samples/U+4E00.png`、「あ」を `samples/U+3042.png` とする。黒い字を白か透明の背景に、余白を含む正方形の全角枠で渡す。32〜4,096角、計算時128角。標準の見本のベースラインと字面位置に合わせる。字ごとの外接枠への拡大は行わない。
+- 作業用の全角フォント。元フォントの仮名詰め、異体字切替、縦専用の字形、縦組み用約物、ヒンティングなどを移植する処理はない。ひらがな・カタカナ以外は漢字の指定に従う。曲線に沿って移動できても、画の描き直しや部品の差し替えは別途必要。持ち込み書体の著作権表示とライセンス情報は入力の name テーブルから記録する。`--notice` で別のテキストを添付できる。再配布時は元の条件と名前の指定も確認する。
 
 ## 手元で再現する
 
@@ -277,6 +316,40 @@ python "$p/checkpoint.py"
 ```
 
 最後の照合は、両分割の生成済みフォントを検査する。`wide_data.py` は IPAmj に含まれない字のため、[BabelStone Han](https://www.babelstone.co.uk/Fonts/Han.html) と [AR PL UMing](https://packages.ubuntu.com/source/resolute/i386/fonts/fonts-arphic-uming) を取得する。`dpkg-deb` が必要。ハッシュを確認してフォントファイルだけを取り出し、システムにはインストールしない。追加の書体は照合専用で、配布物には含めない。`wide_score.py` は元の書体そのものも照合し、各文字の順位と第一候補を `wide-judge` に残す。照合に使う書体や候補数により数値は変わる。
+
+### 互換性のない静的な書体を使って太さの展開を再訓練する
+
+先に `sources.py` と `print_data.py` を実行する。メインの移動予測は ROCm で各30,000ステップ、隙間の予測は CPU で各14,000ステップ。試験条件や手本の一覧は `cut_design.py` と `cut_style.py` にある。空間検査のうち正解の曲線を開く `cut_audit.py` は学習に使わない。採択した重みと検証の結果を保ち、試験の処理を最後に分ける。
+
+```sh
+python "$p/cut_data.py"
+python "$p/cut_audit.py"
+python "$p/verify_cut.py"
+python "$p/gap_data.py"
+for arg in '' '--blind'; do
+  python "$p/train_gap.py" $arg
+  python "$p/train_gap.py" $arg --evaluate val
+done
+python "$p/train_cut.py" --device "$device" --visible --resume
+python "$p/train_cut.py" --device "$device" --visible --resume --plain
+python "$p/select_cut.py"
+python "$p/train_gap.py" --evaluate test
+python "$p/train_gap.py" --evaluate test --blind
+for family in BIZUDMincho BIZUDGothic KleeOne; do
+  python "$p/score_cut.py" --family "$family"
+done
+python "$p/report_cut.py"
+```
+
+次の処理は学習後に配布物を更新する場合に使う。`cut_profiles.py` は `presets/ink-lab/weight` にモデル、校正値、試し刷り用に変換した標準の抜粋と出所を保存する。`verify_weight.py --make` は各書体につき新しい作業用ディレクトリに出力する。既存の `kit-proof` を検査だけする場合は `--make` を外す。
+
+```sh
+python "$p/cut_profiles.py"
+python "$p/verify_cut_port.py"
+python "$p/verify_weight.py" --make
+python "$p/weight_page.py"
+python "$p/verify_weight_ui.py"
+```
 
 ### 古典籍の単字と変体仮名
 

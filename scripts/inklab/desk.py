@@ -19,6 +19,11 @@ TRIALS = [
                 "完成像を与えず二つの輪郭から作字。試し刷りの組版と OTF を保存する単独版",
             ),
             (
+                "weight",
+                "太さを作る",
+                "手本16字から縦横の太りと隙間を推定。曲線を直し2軸の可変フォントにする単独版",
+            ),
+            (
                 "native",
                 "部品から作字",
                 "任意の構成式から輪郭を組む。用例の入替・点の編集・OTF の出力",
@@ -142,6 +147,7 @@ def build(root=ROOT, include_proofs=True):
         ("recheck", "recheck"),
         ("brush", "brush"),
         ("compose", "compose"),
+        ("weight", "weight"),
         ("forms", "forms"),
         ("books", "books"),
     ):

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>太さを作る　作字実験室</title>
+<!--STYLE-->
+</head>
+<body>
+<header><b>作字実験室　／　明朝とゴシック</b><nav><a href="#art">一字</a><a href="#print">組み見本</a><a href="#credits">仕組みと出典</a><span>単独版</span></nav></header>
+<main>
+<div class="line between intro"><div><h1>太さを作る</h1><p>十六字の手本から、縦画・横画の太り方と、残す隙間を推定しました。</p></div>
+<div class="line"><button id="open">編集を再開</button><input id="file" type="file" accept=".json" hidden><button id="download" class="primary">可変フォントを保存</button></div></div>
+<div role="status" aria-live="polite" id="status">試し刷りを開いています…</div>
+<noscript>このファイルを開いた環境で JavaScript を有効にしてください。</noscript>
+<div id="bench" aria-busy="true">
+<section class="panel" id="sources">
+<div class="line between"><h2>書体と文字</h2><span id="count" class="sub"></span></div>
+<label for="profile" class="sub">元の書体と太さの方向</label>
+<select id="profile"></select>
+<div id="faces" class="line small"></div>
+<div class="line find">
+<label for="letter">一字</label><input id="letter" type="text" size="3" autocomplete="off" aria-controls="art"><button id="choose">表示</button>
+<button id="prev" aria-label="前の文字">←</button><button id="next" aria-label="次の文字">→</button></div>
+<div id="choices" aria-label="試せる文字"></div>
+<div id="category" class="sub"></div>
+<div class="rule"></div>
+<h3>太さの手本</h3><p id="reference"></p>
+<div class="line between"><span class="sub">片側の太りの推定値</span><span class="sub">全角1,000単位</span></div>
+<div class="read">
+<div><span class="vertical"></span><span>縦画</span><strong id="vertical"></strong></div>
+<div><span class="horizontal"></span><span>横画</span><strong id="horizontal"></strong></div>
+</div>
+</section>
+<section id="art" aria-label="作字中の輪郭">
+<div id="titleline" class="line between"><span><b id="mark"></b>　<small id="code"></small></span>
+<div class="line"><button id="undo">戻す</button><button id="redo">やり直す</button><button id="reset">一字を戻す</button></div></div>
+<svg id="canvas" tabindex="0" viewBox="-65 -65 1130 1130" role="img" aria-label="推定した字形。点の編集では選択して矢印キーで移動" xmlns="http://www.w3.org/2000/svg">
+<g id="grid" stroke="#c4d6d4" stroke-width="2" fill="none"><rect width="1000" height="1000"/>
+<path d="M500 0V1000M0 500H1000M0 0L1000 1000M0 1000L1000 0" stroke-dasharray="8 10"/></g>
+<path id="base"/><path id="current"/><g id="nodes"></g>
+</svg>
+<div class="line between mode"><div class="segment">
+<button data-mode="ink">墨</button><button data-mode="diff">標準と重ねる</button><button data-mode="answer">実物と重ねる</button>
+<button data-mode="edit">点を直す</button></div><label><input type="checkbox" id="showGrid" checked>地割</label></div>
+<p id="legend" class="sub"></p>
+</section>
+<section class="panel" id="tools">
+<h2>太さと白を調える</h2>
+<div class="line between label"><label for="weight">太さ　<code>wght</code></label><output id="amount" for="weight"></output></div>
+<input type="range" id="weight">
+<div class="line between"><button data-ratio="0">標準</button><button data-ratio=".5">中間</button><button data-ratio="1" id="to">太く</button></div>
+<div class="line between label"><label for="gaps">隙間の保護　<code>CNTR</code></label><output id="gapout" for="gaps"></output></div>
+<input type="range" id="gaps" min="0" max="100" value="100" step="1">
+<div class="line between"><button data-guard="0">合流を許す</button><button data-guard="100">白を残す</button></div>
+<p class="sub" id="explain"></p>
+<div class="rule"></div>
+<div class="line between"><h3>線のつくりを比べる</h3><span id="unit" class="sub"></span></div>
+<div class="stages" id="stages"></div>
+<p id="difference" class="sub"></p>
+<div id="refine" hidden><div class="rule"></div>
+<label><input id="handles" type="checkbox" checked>節点に接する制御点も動かす</label>
+<p id="picked" class="sub"></p><button id="clear">選んだ点を戻す</button>
+</div>
+</section>
+</div>
+<section class="panel" id="print">
+<div class="line between">
+<h2>組み見本</h2><div class="line">
+<label for="pt">大きさ　<output id="px"></output></label><input type="range" min="12" max="144" value="60" id="pt">
+<label><input type="checkbox" id="tate">縦組み</label><label><input type="checkbox" id="night">白抜き</label></div></div>
+<div id="letters" class="line"><input type="text" id="text" value="森の木々と小径　春の朝、光と雪。" aria-label="組み見本の文字列" maxlength="240"><button id="examples">例文を替える</button></div>
+<div id="proof" tabindex="0"><p id="specimen"></p></div>
+<div class="line between"><p class="sub" id="missing"></p><button id="saveSVG">今の一字を SVG で保存</button></div>
+</section>
+<footer id="credits">
+<h2>手本と作字の仕組み</h2>
+<p id="about"></p>
+<p>この単独版には、あらかじめ推定した各字の移動量が入っています。標準を固定して、推定した側の節点や制御点を直せます。編集は書体ごとに分けて、このページを開いている間だけ保持します。「可変フォントを保存」で編集を含む全字の CFF2 と、現在の一字の SVG、編集記録、利用条件を ZIP にします。再開するときは同じ版で ZIP 内の edit.json を選んでください。</p>
+<p>実物は印刷結果を確かめるための独立した見本です。比較欄の字形はフォントに入りません。太さの変更で線の数や接続が大きく変わる字では補正しきれないことがあります。推定結果と組版をよく確かめてください。</p>
+<details><summary>書体・モデルの記録と利用条件</summary><pre id="details"></pre></details>
+</footer></main>
+<!--SOURCE-->
+</body></html>
