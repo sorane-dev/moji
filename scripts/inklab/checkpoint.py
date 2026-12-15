@@ -425,6 +425,10 @@ def collect(root):
                 from proof_record import record as print_checks
 
                 result["kana_print"] = print_checks(root, take)
+                if (root / "ribbons/ribbons.json").is_file():
+                    from ribbon_record import record as read_strokes
+
+                    result["kana_mark"] = read_strokes(root, take)
     result["inputs_sha256"] = refs
     return result
 

@@ -189,6 +189,10 @@ OTF には通常の空白を含め234符号位置、縦用・結合用・別形1
 - **全字を検査**は墨のまとまりと囲まれた白の数が変わる箇所や、曲線の交差が疑われる字を列挙する。印面の試算は独自の面積積分で、組版ソフトの描画結果には差がある。字ごとに「この字は補正案を使う」を外せる。固定した字は初期状態で対象から外す。
 - **一式を保存**は選択した案で OTF と各字の SVG を作る。`press.tsv` は仮想ボディーの外まで含む検査で、`check.tsv` は従来通り枠内だけを調べる。`kana.json` を「作業を開く」で戻せば原稿を編集でき、試し刷りでは保存時の補正と除外を再現できる。手本の画素も含むので取り扱いに注意する。元画面の「フォントを作る」では補正前を保存する。
 
+#### 「き」から「さ」の横画と折り返しを推定する
+
+[初稿からの変化](../presets/ink-lab/ribbons.png)と[改善・低下が大きい各4字](../presets/ink-lab/ribbon-cases.png)を用意した。32字の手本で線の向き・反り・太さ・位置を一つずつ推定し直した試験。初稿の輪郭と同じ数の制御点を使う。試験13書体×38字で128角のIoUが .54675→.57171、実際に刷って再測定した1,715本の角度誤差は4.10°→3.63°。[研究と失敗例](ink-lab-research.md#交差の向こうの画を別の文字から学ぶ)、[数値](../presets/ink-lab/ribbons.json)、[再現手順](#画の対応と終筆を再学習する)を参照。下記の Python / Rust による実験で、従来のかな作字室の初期設定は変えていない。
+
 ## 手元で再現する
 
 Python 3.12を使用。作業ディレクトリはリポジトリのルート。`work/inklab` に資料と実験ごとの出力を置く。比較用の `work/type-lab` とは独立。画像資料や学習途中の状態、個人の手本は Git の対象にしていない。以下の学習手順は大規模で、全実験を同時に保存するには数十GB以上必要になる。
@@ -775,6 +779,36 @@ python "$p/checkpoint.py"
 ```
 
 出力は `work/inklab/proof-bank/syllables.html`。集計は `results.json` の `kana_print`。`total` は字枠の外を含む20条件の不一致件数、`clipped` は同じ条件での枠内の不一致件数、`new` は元の輪郭で不一致がなかったのに生じた件数。`screens` の各行は順に em 当たりの画素数、横と縦の移動量（1/64画素単位）。[方式と結果](ink-lab-research.md#縮小したときにも線と白を残す)。
+
+#### 画の対応と終筆を再学習する
+
+上で作った `kana/ink.npy`、`proof-bank` と `proof-extra/proof-bank`、`proof_press.rs` のネイティブ版が必要。作字室の初稿のうち清音の標準形を使用する。1つの GPU で順に行う。`ribbon_archive.py` が線の探索用の共有ライブラリを作る。重みの選択用の文字・書体は `train_links.py` と `term_data.py` で固定した。
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python "$p/train_ribbons.py" --device "$device" --model compact --width 80 --steps 12000
+python "$p/ribbon_archive.py" --model compact
+python "$p/ribbon_trials.py" --model compact
+python "$p/ribbon_refine.py" --device "$device"
+python "$p/ribbon_archive.py" --model mixture
+python "$p/ribbon_trials.py" --model mixture
+python "$p/ribbon_families.py" --model mixture
+python "$p/train_links.py" --device "$device"
+python "$p/ribbon_report.py"
+python "$p/ribbon_types.py"
+rustc --edition=2024 -D warnings -O --crate-type cdylib "$p/ribbon_warp.rs" -o "$d/ribbons/warp.so"
+for part in search warp; do
+  rustc --edition=2024 -D warnings -O --test "$p/ribbon_$part.rs" -o "$d/ribbons/unit"
+  "$d/ribbons/unit"
+done
+python "$p/ribbon_exam.py"
+python "$p/verify_ribbons.py"
+python "$p/ribbon_results.py"
+python "$p/ribbon_board.py"
+python "$p/checkpoint.py"
+```
+
+`work/inklab/ribbons/` の `ribbons.png` と `ribbon-cases.png` が試し刷り。`ribbons.json` の `occlusion` が交差の分解、`prediction` が予測、`proof` が印面比較、`readback` が再測定、`drawing` が文字別・書体別のIoU。`press` は印刷補正を加える前の作字室の初稿、`assured` は画の補正まで、`all` は必要に応じて終筆も変更。IPAex のように1系列しかない場合には再抽出区間を解釈しない。
 
 ### 古典籍の単字と変体仮名
 
