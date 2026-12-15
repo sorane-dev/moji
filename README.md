@@ -17,6 +17,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
   - [旧試作、原稿の復元前後、実物を並べた8字](presets/ink-lab/comparison.png) · [全633字を見比べる。方式を隠した読み比べもできる](presets/ink-lab/comparison.html)
   - 書体の設計　[「口」の直しや手本をほかの字に移す。創作字も読み込み、OTF を保存](presets/ink-lab/family.html) · [自分のフォントで試す](docs/ink-lab.md#手元のフォントや手描きの見本から書体を作る)
+  - かなの作字　[別形・白・筆端を設計して、縦組みと結合濁点に対応した OTF を作る](presets/ink-lab/syllables.html) · [操作画面](presets/ink-lab/syllables.png) · [手書きの手本も使える](docs/ink-lab.md#かなの作字室を使う)
   - 漢字の作字　[偏と旁を組む。新しい組み合わせを編集し、明朝・ゴシックの OTF と SVG を保存](presets/ink-lab/compose.html)（HTML を保存して開く）
   - 画と余白　[どこをつなぐか、どの線を太らせるかを指定して曲線を解き直す](presets/ink-lab/intervals.html) · [手元のフォントの編集画面を作る](docs/ink-lab.md#画と余白を自分の書体で試す)
   - 太さの展開　[標準の字形から太さと隙間を調整し、可変フォントを保存](presets/ink-lab/weight.html) · [自分の字形と手描きの見本を使う](docs/ink-lab.md#持ち込みの字に太さを加える)

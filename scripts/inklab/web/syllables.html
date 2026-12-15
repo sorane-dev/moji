@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src blob:; base-uri 'none'; form-action 'none'">
+<title>かなの作字室　作字実験室</title>
+<!--STYLE-->
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+    <path fill="none" stroke="currentColor" stroke-width="1.4" d="M2 2H38V38H2ZM2 20H38M20 2V38"/>
+    <path fill="currentColor" d="M9 14Q21 13 29 10L31 14Q19 17 9 17ZM17 6Q18 4 21 6Q23 15 29 22L27 25L23 22Q19 16 17 6ZM12 21Q8 30 27 28L28 32Q5 34 12 21"/>
+  </svg><div><small>作字実験室</small><h1>かなの作字室</h1></div></div>
+  <nav aria-label="作業"><button id="undo" disabled>戻す</button><button id="redo" disabled>進む</button>
+  <button id="records">作業を開く</button><button id="saveWork">編集を保存</button>
+  <button class="accent" id="export">フォントを作る<span> ↓</span></button></nav>
+</header>
+<main>
+<div id="loading" role="status"><strong>曲線と手本を展開しています…</strong><div>読み込みが終わると、ここで作字できます。ネット接続は不要です。</div></div>
+<noscript>JavaScript と WebAssembly が利用できるブラウザで開いてください。</noscript>
+<div id="desk" hidden>
+<div id="strip"><span id="notice" role="status" aria-live="polite"></span><a href="#notes">使い方と出典</a></div>
+<div class="workbench">
+<aside class="settings" aria-label="手本と設計">
+ <div class="line"><h2>手本</h2><button class="link" id="editHand">差し替える ↗</button></div>
+ <div id="profiles" class="toggle" aria-label="付属の手本"><button data-profile="2">明朝 太</button><button data-profile="3">明朝</button><button data-profile="0">ゴシック 太</button><button data-profile="1">ゴシック</button></div>
+ <div class="line sub"><span id="handName"></span><span id="count"></span></div>
+ <div id="masks" class="mask" aria-label="手本の字を選んで編集"></div>
+ <select id="set" aria-label="手本の組み合わせ"><option value="both">漢字とかな　32字</option><option value="kanji">漢字だけ　16字</option><option value="kana">かなだけ　16字</option><option value="four">ウ・へ・き・ル　4字</option><option value="own" disabled>自分の手本</option></select>
+ <hr>
+ <div class="line"><h2>字の設計</h2><button id="resetPlan" class="link">標準に戻す</button></div>
+ <div class="toggle" id="scope" aria-label="調整する範囲"><button data-scope="all">書体全体</button><button data-scope="one">この字だけ</button></div>
+ <div id="axes"></div>
+ <div class="checks"><label><input type="checkbox" id="useSpace" checked>囲みの白を推定</label><label><input type="checkbox" id="guard">細い線を保護</label></div>
+</aside>
+<section class="drawing" aria-label="作字">
+  <div class="drawingTop">
+    <button id="prev" class="step" aria-label="一つ前の字">‹</button>
+    <label class="focusLabel"><input id="focus" aria-label="作字する一文字" value="さ" maxlength="5" spellcheck="false"><span id="unicode"></span></label>
+    <button id="next" class="step" aria-label="次の字">›</button>
+    <span id="stateBadge"></span><div class="stretch"></div>
+    <button class="link" id="lock">形を固定</button>
+    <button id="svgOut" title="この一字を SVG で保存">SVG ↓</button>
+  </div>
+  <div class="square">
+    <svg id="stage" viewBox="-4 -4 136 136" xmlns="http://www.w3.org/2000/svg" aria-label="生成した輪郭" role="img">
+      <defs><pattern id="lattice" width="16" height="16" patternUnits="userSpaceOnUse">
+        <path fill="none" d="M16 0H0V16" stroke="#c4ccc7" stroke-width=".20"/>
+      </pattern></defs>
+      <g id="gridLines"><rect x="0" y="0" width="128" height="128" fill="url(#lattice)" stroke="#acbcb5" stroke-width=".3"/>
+      <path fill="none" d="M64 -3V131M-3 64H131" stroke="#659790" stroke-width=".28" stroke-dasharray="1.4 1.4"/>
+      <path d="M6 0H0V6 M122 0H128V6 M0 122V128H6 M128 122V128H122" fill="none" stroke="#40746d" stroke-width=".54"/></g>
+      <image id="sampleImage" width="128" height="128" opacity=".6" hidden/>
+      <path id="ghost" fill="#c0502e" opacity=".5"/>
+      <path id="ink" fill="#182527" fill-rule="nonzero"/>
+      <g id="accentLayer"></g><g id="editLayer"></g>
+    </svg>
+    <div id="stageFlag" hidden></div>
+  </div>
+  <div class="options">
+    <label><input id="grid" type="checkbox" checked>方眼</label>
+    <label><input id="skeleton" type="checkbox">輪郭線</label>
+    <label><input id="prior" type="checkbox">調整前</label>
+    <label id="showSample"><input id="sample" type="checkbox">手本を重ねる</label>
+    <span class="stretch"></span>
+    <button class="link" id="zoom">拡大</button>
+  </div>
+  <dl id="numbers"><div><dt>黒み</dt><dd id="mass"></dd></div><div><dt>墨の重心</dt><dd id="center"></dd></div>
+    <div><dt>囲みの白</dt><dd id="area"></dd></div><div><dt>筆端の変更</dt><dd id="used"></dd></div></dl>
+</section>
+<aside class="inspector" aria-label="字形の編集">
+  <div id="tabs" class="toggle"><button data-mode="form">別形</button><button data-mode="tip">筆端</button><button data-mode="edit">制御点</button></div>
+  <div id="panel"></div>
+</aside>
+</div>
+
+<section id="proof">
+ <div class="line">
+ <h2>組み見本</h2>
+ <div class="group"><button class="link" id="importHan">漢字を加える</button><span id="nHan"></span><button class="link" id="clearHan" hidden>外す</button></div>
+ <div class="stretch"></div>
+ <div class="toggle" id="writing"><button data-dir="row">横</button><button data-dir="col">縦</button></div>
+ <label class="group" id="sizes">字幅<input type="range" min="16" max="112" step="2" value="62" id="size"><output for="size" id="sizeValue"></output></label>
+ <label><input id="invert" type="checkbox">白抜き</label>
+ <button class="link" id="savePrint">PNG ↓</button>
+ </div>
+ <div class="line textRow"><input id="line" maxlength="160" spellcheck="false" aria-label="組み見本の文章" value="さくらが、さらさら。"><select id="example" aria-label="見本の文章">
+   <option value="">例文を選ぶ</option>
+   <option>さくらが、さらさら。</option>
+   <option>「きょうも、いいてんき。」</option>
+   <option>カーテンをあけると、うみ。</option>
+   <option>ゐどのかたへにゑがく。</option>
+   <option>「コーヒー」と『カフェ』</option>
+   <option>がぎぐげご　ばびぶべぼ　ぱぴぷぺぽ</option>
+   <option>さきふり　ぬめゆね　はほまよ</option>
+ </select></div>
+ <div id="sampleText" aria-label="生成した文字による校正。クリックで選択"></div>
+ <div id="unmet" role="status"></div>
+</section>
+<section id="shelf">
+ <div class="line"><h2>文字を選ぶ</h2><div class="toggle" id="group"><button data-group="h">ひらがな</button><button data-group="k">カタカナ</button><button data-group="plus">小書き・記号</button><button data-group="han">追加の漢字</button></div>
+ <span class="stretch"></span><small>右上の朱点に別形があります。</small></div>
+ <div id="characters"></div>
+</section>
+<details id="notes"><summary>使い方・実験の範囲・出典</summary><div class="reading">
+ <h3>手本と別の字を作る</h3>
+ <p>付属の見本は BIZ UD 明朝・ゴシックです。手本から黒み、重心、線の抑揚などを読み、学習した曲線を組みます。「さ」は付属の手本に入っていません。手本の「き」が離れているとき、別の字にも同じ書き方を求めるかを「別形」で選んでください。候補の割合は、この条件での相対的な重みです。正解率を表しません。</p>
+ <h3>筆端と制御点</h3>
+ <p>「筆端」で図の丸を選ぶと、参照した線の端が分かります。手本が漢字だけのときは、かなの筆端を移植しません。「制御点」で輪郭上の点やハンドルを動かすと、この一字を固定します。閉じた空きの面積、黒み、線の接触は128角の印面で確認してください。太さと空きの両方を守れない場合は、変更量を抑えます。</p>
+ <h3>入力と保存</h3>
+ <p>「差し替える」から手書きやフォントを読み込めます。処理はこの画面の中だけで行います。保存した作業 JSON には使用した見本の画素も含まれます。手元のデータを使う際は利用範囲をご確認ください。「漢字を加える」で、作字実験室の漢字の構成画面が出力した curves.json、または書体の画面の family.json を併合できます。文字が重なる場合はこの画面のかなを使います。</p>
+ <p>出力は試し刷り用の CFF OpenType です。縦用字形、結合文字、別形の一部に OpenType 機能を使います。表示は組版アプリに依存します。外字の文字同定とライセンス、極細の線や小サイズの潰れも確認してください。</p>
+ <p>清音92字で学んだ方法を歴史的仮名や約物に広げました。アイヌ語表記などに使われる小書きカタカナ拡張16字は、ほかの小書きからの推定です。すべての濁点の組み合わせを収めてはいません。</p>
+ <h3>研究と資料</h3><p>学習用40書体と付属の手本の著作者、SIL Open Font License を同梱しています。出力にも表記を添えます。</p>
+ <p><button id="credits">著作権表示とライセンスを保存</button>　<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-research.md" target="_blank" rel="noopener noreferrer">実験の記録と参考文献 ↗</a></p>
+</div></details>
+</div>
+</main>
+<!--MODALS-->
+<!--APP-->
+</body></html>

@@ -112,6 +112,11 @@ def dequantize(data, scale):
 def compile_form(atlas, c, item, detail):
     bank = atlas.basis(item["id"])
     mean = atlas.rules.mean[index(c)[0]]
+    return compile_basis(bank, mean, item, detail)
+
+
+def compile_basis(bank, mean, item, detail):
+    """Fit a registered drawing with its own measurement population."""
     scale = np.exp(mean[3:5]) * 128.0
     coords = np.concatenate([bank["center"][None], bank["basis"]]).astype(float) * scale
     counts = bank["n"]

@@ -1,0 +1,40 @@
+<dialog id="handModal">
+ <form method="dialog" class="line"><h2>手本を作る</h2><button aria-label="閉じる">閉じる</button></form>
+ <div class="specimen">
+  <section>
+   <div class="line">
+    <select id="paper" aria-label="見本の文字"></select>
+    <button id="writePen" aria-pressed="true">筆</button><button id="erasePen">消しゴム</button>
+    <button id="clearInk" class="link">消去</button></div>
+   <canvas width="512" height="512" id="sketch" aria-label="手本を書く正方形の枠"></canvas>
+   <div class="line"><label class="group">筆幅<input type="range" min="1" max="24" value="8" id="nib"><output id="nibWidth">8</output></label>
+    <button id="addInk">この字を使う</button></div>
+   <p class="sub">一辺を128として描きます。ペン入力は筆圧にも対応します。</p>
+  </section>
+  <section>
+   <h3>選んだ手本 <span id="handTotal"></span></h3>
+   <p>一字を押すと左の枠で編集できます。既存の字を取り除くには、字を選んで「手本から外す」を押します。</p>
+   <div id="chosen" class="mask"></div>
+   <div class="line"><button id="removeInk">手本から外す</button><button id="emptyHand" class="link">すべて外す</button></div>
+   <hr>
+   <h3>フォントから取り込む</h3><p>選んだセットの字を上書きします。ファイルは送信されません。</p>
+   <div class="line"><select id="fontGroup" aria-label="取り込む文字"><option value="both">漢字とかな　32字</option><option value="four">まず4字</option>
+    <option value="kanji">漢字16字</option><option value="kana">かな16字</option><option value="current">選んだ一字</option></select>
+   <button id="fontLoad">ファイル選択</button></div>
+   <p class="sub">単体の OTF・TTF・WOFF・WOFF2 が対象です。字がない場合は代替の字が入ることがあるため、上の一覧を確認してください。</p>
+  </section>
+ </div>
+ <div class="line"><div id="handMessage" role="status"></div><button class="accent" id="useHand">手本を反映する</button></div>
+</dialog>
+<dialog id="fileModal">
+ <form method="dialog" class="line"><h2>フォントを作る</h2><button id="dismiss">閉じる</button></form>
+ <p id="fileCount"></p>
+ <p>OTF、各字の SVG、検字表、編集記録、ライセンスを ZIP にまとめます。作業に使った手本の画素も編集記録に含まれます。</p>
+ <div id="exportInfo" aria-live="polite"></div>
+ <progress id="progress" value="0" max="100" hidden></progress>
+ <div class="line"><button id="otfOnly">OTF だけ保存</button><button class="accent" id="zipAll">一式を保存 ↓</button></div>
+</dialog>
+<dialog id="zoomed"><form method="dialog" class="line"><h2 id="zoomName">拡大</h2><button>閉じる</button></form><div id="bigGlyph"></div></dialog>
+<input hidden type="file" id="fontFile" accept=".otf,.ttf,.woff,.woff2">
+<input hidden type="file" id="jsonFile" accept=".json,application/json">
+<input hidden type="file" id="mixedFile" accept=".json,application/json">

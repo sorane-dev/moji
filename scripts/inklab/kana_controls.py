@@ -14,6 +14,12 @@ def revise(rules, text, values, weight=0.0, size=0.0, stress=0.0, horizontal=0.0
         return values.copy()
     ids = index(text)
     raw = rules.basis[ids] * rules.scale[ids, :, None]
+    return values + response(raw, controls)
+
+
+def response(raw, controls):
+    """Transfer control changes to all observations of the same glyph."""
+    weight, size, stress, horizontal, vertical = controls
     g = len(PANEL["train"])
     # The empirical part excludes the global and script-specific independent
     # offsets. Use it to infer the associated directional autocorrelations.
@@ -37,4 +43,4 @@ def revise(rules, text, values, weight=0.0, size=0.0, stress=0.0, horizontal=0.0
         :, :, 0
     ]
     other[:, dims] = delta
-    return values + other
+    return other

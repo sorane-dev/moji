@@ -164,6 +164,20 @@ python "$p/family.py" --edits family.json --text 杜桜飴 --out work/revised
 - `design.otf` と字別の SVG に加えて、先頭96字までの `proof.png`、生成条件と検査値の `report.json`、出典の `Sources` を書き出す。全角1,000単位の試作用で、フォント全体の組版情報のコピーは行わない。持ち込み資料の権利表示は `--notice` で複数添付できる。手本を描き直した `family.json` にはその画像も含めて保存する。
 - 手本で作るときは原則 `tangent`。ブラウザと `--edits`、`--width` は対話用の `edit`。共通の係数をその都度解き直し、曲線の接線と点の順序を整える。実験版の全字別の墨量補正を省いている。保存済みの字は座標を読み戻し、追加の字には共有した修正を反映する。学習対象にない書体での極端な変更、新しい画の追加、かなへの流用には注意。
 
+### かなの作字室を使う
+
+[かなの作字室](../presets/ink-lab/syllables.html)を GitHub の「Download raw file」で保存し、Chrome などで開く。約7 MB の一枚で動く。ネット送信もローカルサーバーも不要。実験室を起動中なら[「さ」の筆端から始める](http://127.0.0.1:8765/syllables.html?char=さ&tips)。
+
+![さの横画の右端を選び、手本のきの赤丸と変更前後を比べる](../presets/ink-lab/syllables.png)
+
+1. **「き」から「さ」を作る**。付属の手本に「さ」はない。別形を「線のつながりを優先」から「線の特徴とつながりを両立」に切り替える。初期の太い明朝では、下を離す案とつなぐ案の順位が入れ替わる。自分で「き」の別形を指定して「さ」の重みを見ることもできる。
+2. **筆端を選ぶ**。丸を押すと「変更前」「現在」と、参照した手本の上位4箇所が出る。手本を一つ指定して差し替えるか「元のまま」を選ぶ。数字はモデル内部の重み。同じ文字の手本は筆端の候補から外す。手本が漢字だけなら自動で筆端を替えない。
+3. **白と輪郭を直す**。「ぬ」「め」などで「この字だけ」を選び「白の広さ」を動かす。「制御点」の緑の節を動かすと両側のハンドルも移る。朱色のハンドルで方向を直す。手直しした輪郭は固定される。意図した太さと空きを同時に満たせないときは変更を抑える。
+4. **自分の手本を使う**。「差し替える」から一字ずつ描くか、単体の OTF・TTF・WOFF・WOFF2 を読み込む。対象は漢字16字と清音92字。「手本にない字」の評価を自分でする場合は目的字を手本から外す。入力したフォントに欠字がある場合は、一覧で代替字形の混入を確認する。
+5. **組んで保存する**。画面下の「漢字を加える」に [漢字の構成画面](../presets/ink-lab/compose.html) の `curves.json` や[書体の編集画面](../presets/ink-lab/family.html)の `family.json` を入れる。重複するかなは作字室の案を使う。ZIP には OTF、SVG、検字表 `check.tsv`、作業を再開できる `kana.json`、権利表記が入る。**手元の見本を使うと JSON にも画素が入る**。共有範囲に注意する。
+
+OTF には通常の空白を含め234符号位置、縦用・結合用・別形139枠、`.notdef` を収める。`vert`・`vrt2`、`ccmp`、`aalt` と個別の `cv01`〜`cv92` に対応。追加漢字は最大1,500字。付属の「さ」は `cv11` で別形を選べる。表示できる機能は組版アプリによって異なる。全角の試し刷り用で、字間の自動調整は行わない。
+
 ## 手元で再現する
 
 Python 3.12を使用。作業ディレクトリはリポジトリのルート。`work/inklab` に資料と実験ごとの出力を置く。比較用の `work/type-lab` とは独立。画像資料や学習途中の状態、個人の手本は Git の対象にしていない。以下の学習手順は大規模で、全実験を同時に保存するには数十GB以上必要になる。
@@ -706,6 +720,26 @@ python "$p/checkpoint.py"
 ```
 
 上図に用いた出力は `panel-test/both-caps/both-form-02.otf`。筆端の重みは `tips/specimen.json` にある。`results.json` の `kana_endings` に各書体の端の対応数、未処理との比較、アブレーションの結果を収録した。[局所と文字全体の評価](ink-lab-research.md#形を離したまま別の文字から筆端を起こす)も参照。
+
+#### 単独版のかな作字室を作り直す
+
+清音、26項の調整、別形、白と筆端の学習、小書きの `small_kana.py` を先に済ませる。漢字原稿の読み込みにリポジトリ同梱の `presets/ink-lab/family` の点種別と出典を使う。端末での作り直しには Rust の `wasm32-unknown-unknown` と `rustc`、ブラウザ試験には Playwright と Chrome が必要。Chrome の位置は各検査の `--chrome` で指定できる。
+
+```sh
+python "$p/syllables.py" --compile --verify
+rustc --edition=2024 -D warnings --test -O "$p/syllables.rs" -o "$d/syllables/unit"
+"$d/syllables/unit"
+python "$p/syllable_extra.py"
+python "$p/syllable_voice.py" --threads 4
+python "$p/syllable_page.py" --inspect
+python "$p/verify_syllables.py" --all
+python "$p/voice_proof.py" --split val test final
+python "$p/syllable_proof.py" --split test val final
+python "$p/verify_syllable_ui.py"
+python "$p/checkpoint.py"
+```
+
+出力は `work/inklab/syllables/syllables.html`。最後の4つの検査と集計は同じ HTML を使う。`results.json` の `kana_editor` に感度、数値差、再印刷で注意の必要な文字と GID、使用ファイルのハッシュがある。[濁点の配置と書き出しの検証](ink-lab-research.md#手本にない濁点の置き方を決める)。
 
 ### 古典籍の単字と変体仮名
 

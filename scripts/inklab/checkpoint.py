@@ -417,6 +417,10 @@ def collect(root):
             from term_record import record as terms
 
             result["kana_endings"] = terms(root, take, result["kana_context"])
+        if (root / "syllables/fonts.json").is_file():
+            from syllable_record import record as portable_kana
+
+            result["kana_editor"] = portable_kana(root, take)
     result["inputs_sha256"] = refs
     return result
 
