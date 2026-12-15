@@ -262,8 +262,73 @@ def collect(root):
                         by_size={key: val["mean"] for key, val in levels.items()},
                         leave_one_out_4=levels["4"]["leaving_one_out"],
                     )
+    if (root / "linked-test/pipeline.json").is_file() and (
+        root / "linked-test/summary.json"
+    ).is_file():
+        result["linked"] = linked_results(take, root)
+        for key in ("column-reader", "column-plan", "linked-reader", "linked-plan", "linked-ink"):
+            fields = take(key + "/config")
+            best = take(key + "/best")
+            result["weights"][key] = select(
+                fields, ["seed", "steps", "params", "parameters", "omit", "lr", "batch"]
+            ) | dict(
+                selected={x: v for x, v in best.items() if x not in ("sec", "peak_mib", "peak")},
+                sha256=hash_of(root / key / "model.safetensors"),
+            )
     result["inputs_sha256"] = refs
     return result
+
+
+def linked_results(take, root):
+    from linked_draft import DEFAULT
+
+    chosen = take("linked-compare/selected")
+    assert (
+        chosen["source"] == hash_of(root / "linked-compare/summary.json")
+        and chosen["method"] == DEFAULT
+    )
+    primary = take("linked-test/summary")
+    pipeline = take("linked-test/pipeline")
+    assert primary["judges"] == pipeline["judges"]
+    for k, v in primary["judges"].items():
+        assert hash_of(root / k / "model.safetensors") == v
+    doc = dict(selection=chosen, slices={}, judges=primary["judges"])
+    bank = take("linked-bank/config")
+    doc["training"] = bank["splits"]["train"]
+    for n in ["4", "8"]:
+        explicit = primary["records"][n]
+        automatic = pipeline["records"][n]
+        assert explicit["data"] == automatic["data"] == take("linked-data/test-" + n)
+        assert explicit["data"]["bank"] == bank["bank"]
+        block = doc["slices"][n] = select(explicit, ["n", "data", "pages", "sources"])
+        block.update(results={}, differences={}, artifacts={})
+        for source in [explicit, automatic]:
+            for method, v in source["results"].items():
+                if method in block["results"]:
+                    assert block["results"][method] == v
+                block["results"][method] = v
+            block["differences"].update(source["differences"])
+            for method, v in source["files"].items():
+                assert hash_of(root / f"linked-test/{n}-{method}.npz") == v["hash"]
+                block["artifacts"][method] = v
+        assert "predicted-" + DEFAULT + "-frequent" in block["differences"]
+    if (root / "portable/shaping.json").is_file():
+        deployed = doc["browser"] = dict(output=take("portable/shaping"))
+        for key in ("verification", "standard"):
+            run = take("portable/" + key)
+            assert run["model"] == hash_of(root / "linked-ink/model.safetensors")
+            deployed[key] = run
+        if (root / "portable/columns/scores.json").is_file():
+            runs = deployed["benchmark"] = take("portable/columns/scores")
+            assert runs["judges"] == primary["judges"]
+            for digits, panel in runs["cohorts"].items():
+                assert panel["query"] == doc["slices"][digits]["data"]["query"]
+                assert panel["rows"] == doc["slices"][digits]["n"]
+                assert (
+                    panel["runs"]["web12"]["cfg"]["archive"]
+                    == deployed["output"]["checks"][0]["hash"]
+                )
+    return doc
 
 
 def export(root, out):

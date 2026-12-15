@@ -311,11 +311,16 @@ def score(a):
                 }
                 show(f"{n} {key}", row)
                 references = prior.setdefault(kind, {})
+                if kind == "frequent" and method in prior.get("predicted", {}):
+                    reference = prior["predicted"][method]
+                    meta["differences"]["predicted-" + method + "-frequent"] = contrasts(
+                        reference, stat, pg, d["book"]
+                    )
                 for old, ref in references.items():
                     if old == "real":
                         continue
                     meta["differences"][key + "-" + old] = contrasts(stat, ref, pg, d["book"])
-                if method in a.baselines:
+                if method in a.baselines or kind == "predicted":
                     references[method] = stat
         print(n, "time", round(monotonic() - t, 1), flush=True)
     (out / (a.name + ".json")).write_text(json.dumps(overall, indent=1, allow_nan=False) + "\n")
