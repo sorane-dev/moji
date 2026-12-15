@@ -271,8 +271,12 @@ for style in mincho gothic; do
   python "$p/score_rays.py" --root "$r" --style "$style" --split test
 done
 python "$p/report_counterform.py" --reserve
+python "$p/wide_data.py"
+OPENBLAS_NUM_THREADS=3 python "$p/wide_score.py"
 python "$p/checkpoint.py"
 ```
+
+最後の照合は、両分割の生成済みフォントを検査する。`wide_data.py` は IPAmj に含まれない字のため、[BabelStone Han](https://www.babelstone.co.uk/Fonts/Han.html) と [AR PL UMing](https://packages.ubuntu.com/source/resolute/i386/fonts/fonts-arphic-uming) を取得する。`dpkg-deb` が必要。ハッシュを確認してフォントファイルだけを取り出し、システムにはインストールしない。追加の書体は照合専用で、配布物には含めない。`wide_score.py` は元の書体そのものも照合し、各文字の順位と第一候補を `wide-judge` に残す。照合に使う書体や候補数により数値は変わる。
 
 ### 古典籍の単字と変体仮名
 

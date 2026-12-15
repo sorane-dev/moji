@@ -297,6 +297,23 @@ def collect(root):
             study = row["study"] = take("choice-pairs")
         for trial in row["numeric"]["results"]:
             assert trial["method"] == study["selection"]["vector"]
+        if (root / "wide-judge/summary.json").is_file():
+            wide = row["wide"] = take("wide-judge/summary")
+            assert wide["policy"] == [study["selection"][k] for k in ("spacing", "vector")]
+            assert wide["index"] == hash_of(root / "wide-judge/index.json")
+            for k in ("primary", "reserve"):
+                trial = wide[k]
+                assert trial["corpus"] == study[k]["corpus"]
+                assert trial["files"] == {p: study[k]["files"][p] for p in trial["files"]}
+                assert trial["scans"] == hash_of(root / "wide-judge" / (k + ".npz"))
+                for section in ("image", "vector"):
+                    assert trial[section]["cases"] == study[k][section]["cases"]
+                    for name, values in trial[section]["rows"].items():
+                        assert values["reader"] == values["n"] == trial[section]["cases"]
+                        if name != "real":
+                            assert (
+                                values["gap_error"] == study[k][section]["rows"][name]["gap_error"]
+                            )
     result["inputs_sha256"] = refs
     return result
 
