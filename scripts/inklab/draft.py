@@ -320,6 +320,13 @@ def main():
     spelling_engine.arguments(
         command("spelling", spelling_engine.make, "文章から変体仮名を選び、試作フォントにする")
     )
+    import linked_draft
+
+    linked_draft.arguments(
+        command(
+            "linked", linked_draft.run, "字母を指定して一続きの縦の列を生成し、組版用の合字を作る"
+        )
+    )
     import column_draft
 
     column_draft.arguments(

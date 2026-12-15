@@ -18,6 +18,7 @@ import tree_draft
 import native_draft
 import mixed_type
 import column_draft
+import linked_draft
 import jibo_draft
 import folio_draft
 import frames
@@ -40,6 +41,7 @@ ACTIONS = {
     "kana": script_draft.run_kana,
     "kana-sheet": script_draft.template,
     "column": column_draft.run,
+    "linked": linked_draft.run,
     "sorts": sorts_draft.run,
     "sketch": pen_draft.run,
     "law": pen_draft.run,
@@ -294,6 +296,26 @@ def process(root, obj, folder):
         formset = jibo_draft.system(root, "cpu").forms
         if len(jibo_draft.spell(formset, a.text, a.all_forms)) * a.count > 48:
             raise ValueError("画面での生成は異体を含め一度に48個までです")
+    if kind == "linked":
+        if not (root / "linked-ink/model.safetensors").is_file():
+            raise ValueError("字母を指定する列のモデルがまだありません")
+        a.method = select(obj, "method", linked_draft.CHOICES, linked_draft.DEFAULT)
+        a.policy = select(obj, "policy", linked_draft.POLICIES, "literal")
+        a.book = string(obj, "book", limit=32)
+        a.volume = string(obj, "volume", limit=32)
+        a.examples = string(obj, "examples", limit=256)
+        a.fix = string(obj, "fix", limit=96)
+        a.compare = string(obj, "compare", limit=96)
+        a.links = string(obj, "links", "auto", 11)
+        a.count = number(obj, "count", 1, 1, 3, True)
+        a.steps = number(obj, "steps", 20, 6, 32, True)
+        a.seed = number(obj, "seed", linked_draft.SEED, 0, 10**12, True)
+        a.guide = number(obj, "guide", 1.55, 0, 3.5)
+        a.amount = number(obj, "amount", 0, -1.25, 1.25)
+        a.height = number(obj, "height", 0, -1, 1)
+        a.context = number(obj, "context", 1, 0, 2)
+        a.temp = number(obj, "temp", 1, 0.1, 3)
+        a.sample = obj.get("sample") is True
     if kind == "column":
         a.method = select(
             obj,
@@ -460,7 +482,7 @@ def create(root, obj):
             summary["assignment"] = obj.get("text", "")
         law = next((json.loads(p.read_text()) for p in paths if p.name.endswith("-law.json")), None)
         font = None
-        if obj["kind"] in ("cast", "tree", "native", "mixed", "jibo", "folio"):
+        if obj["kind"] in ("cast", "tree", "native", "mixed", "jibo", "folio", "linked"):
             font = b64encode((folder / "data" / report["font"]).read_bytes()).decode("ascii")
         return dict(
             font=font,

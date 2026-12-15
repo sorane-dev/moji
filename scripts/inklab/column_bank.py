@@ -77,7 +77,7 @@ def global_features(x, metrics, ident):
     return links, nearest(PITCH, height), nearest(AMOUNT, amount)
 
 
-def describe(means, count, y, tags, codes):
+def describe(means, count, y, tags, codes, entry=None):
     # Geometry attached to alternative forms. Do not feed a complete held
     # out glyph or held out measurement to synthesis.
     keys = np.column_stack((y, tags[:, 1]))
@@ -101,7 +101,7 @@ def describe(means, count, y, tags, codes):
     def avg(values):
         return hist(values) / np.maximum(count, 1)
 
-    start = np.r_[-1, tags[:-1, 0]]
+    start = np.r_[-1, tags[:-1, 0]] if entry is None else entry
     end = tags[:, 0]
 
     def link(v):

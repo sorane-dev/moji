@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>ことばを連ねる　作字実験室</title>
+<style>
+/*CSS*/
+body{max-width:1360px}
+main{display:grid;grid-template-columns:minmax(320px,345px) minmax(0,1fr);align-items:start;gap:18px}
+h1{margin-top:15px}
+#left,#right{display:grid;gap:13px;min-width:0}
+form{display:grid;gap:11px}
+form .bar,main .head{margin:0}
+#phrase{font:25px/1.45 Letter,var(--serif);width:100%}
+#sets{display:grid;gap:10px}
+#sets label,label.line{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center}
+#examples{gap:8px}#examples button{padding:5px 9px}
+input[type=range]{min-width:0;width:100%;padding:0}
+#seed{width:136px}
+#message{min-height:1.8em;overflow-wrap:anywhere}
+#indicator{width:100%;height:5px;background:var(--mint);border-radius:2px;overflow:hidden;margin-top:4px}
+#progress{height:100%;background:var(--teal);transition:width .2s}
+#letters{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 4.9em;align-items:center;gap:5px}
+#suggestion{display:grid;gap:6px;background:#f6f3ed;border-radius:6px;padding:8px 10px}
+#proposal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}
+#proposal small{overflow-wrap:anywhere;font:18px Letter,var(--serif)}
+#proposal select{min-width:0;width:100%;font-size:13px}
+#proposal button{padding:7px 9px}
+#scoreList{display:grid;gap:4px}
+#scoreList div{font-size:12px}#scoreList b{color:var(--teal)}
+#letters .different{background:#fff1e9;color:var(--wine)}
+#letters select{padding:5px 4px;font-size:13px;width:100%}
+#letters small,#letters span{text-align:center;white-space:nowrap}#letters small{font-size:12px}
+#letters span{font-size:14px}
+#known{max-height:170px;overflow:auto;letter-spacing:.14em}
+#generate{flex:1}
+#left button:disabled,#save button:disabled{opacity:.56;cursor:default}
+#paper{display:grid;gap:12px;min-width:0;background:#fff;border:var(--rule);border-radius:8px;padding:clamp(12px,2vw,26px)}
+#paper.empty{min-height:400px;align-content:start}
+#paper h2{display:flex;align-items:center;gap:12px}
+#strips{display:flex;justify-content:center;gap:clamp(16px,3vw,44px);align-items:flex-start;min-width:0}
+#strips figure{display:grid;gap:6px;min-width:0;width:var(--scale,131px)}
+#strips figcaption{font-size:14px;text-align:center;color:var(--sub)}
+#strips canvas{width:100%}
+#legend{font-size:13px;text-align:center;color:var(--sub);margin:0}
+#saving{margin-top:8px}
+#display{max-width:164px}
+#copy{display:grid;gap:5px;line-height:1.55;overflow-wrap:anywhere}
+#copy .label{font:22px Letter,var(--serif)}
+#copy button{padding:3px 8px;font-size:12px}
+#copy b{color:var(--teal)}
+#props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 18px}
+#props label{font-size:13px;color:var(--sub);display:flex;gap:10px;align-items:center;white-space:nowrap}
+#props output{font-size:13px;color:var(--ink)}
+#assess{overflow:auto}
+#assess td,#assess th{padding:6px;font-size:13px}
+#recipe{border-top:var(--rule);padding-top:11px}
+#about{overflow-wrap:anywhere}
+#shapeTag{font:13px/1.5 monospace;color:var(--teal)}
+#load{display:none}#read{padding:5px 10px}
+#numbers{font-size:12px;color:var(--sub)}
+@media(max-width:880px){main{grid-template-columns:minmax(290px,330px) minmax(0,1fr);gap:10px}#props{grid-template-columns:minmax(0,1fr)}#letters{grid-template-columns:2em minmax(0,1fr) minmax(0,1fr) 4.4em}#letters select{font-size:12px}#seed{width:110px}#strips{gap:12px}}
+@media(max-width:730px){main{grid-template-columns:minmax(0,1fr)}#left{gap:9px}form{gap:8px}#strips{gap:18px}header{padding:10px 0}#more{order:2}}
+@media print{body{padding:0}main{display:block}#left,#save,#tune,footer,header,h1,#lead,#output,#legend,#views,#review{display:none}#strips{gap:2cm}#paper{border:none}}
+</style>
+<header><b>作字実験室</b><span id="device">単独版　／　このブラウザで計算</span></header>
+<h1>ことばを連ねる</h1>
+<p id="lead">仮名と漢字を合わせて、続けて書いた一列を作ります。変体仮名を一字だけ替え、前後のつながりを比べてみてください。通信は行いません。</p>
+<main>
+<section id="left">
+<form id="compose" class="panel">
+<div class="bar between"><label for="phrase"><strong>書きたい言葉</strong></label><small id="length"></small></div>
+<input id="phrase" required autocomplete="off" value="山の花の色">
+<div class="group" id="examples"><button type="button">山の花の色</button><button type="button">春の夜</button><button type="button">四の君にあはせ給</button></div>
+<label class="line">本の指定<select id="book"></select></label>
+<div id="suggestion" hidden>
+<div id="proposal">
+<select id="plan" aria-label="仮名の選び方"><option value="joint">文脈と繰り返し</option><option value="independent">文脈のみ</option><option value="frequency">本の頻度のみ</option></select>
+<button id="choose" type="button">B に使う</button>
+<small id="candidate"></small><button id="match" type="button">B を A に戻す</button>
+</div>
+<details id="why"><summary>候補の根拠</summary><div id="scoreList"></div>
+<small>本文と本の指定から仮名を選びます。本文中の変体仮名は固定します。数字は各位置の推定確率です。組で選ぶと、その位置の1位と異なることがあります。</small></details>
+</div>
+<div id="letters"></div>
+<small>同じ読みの仮名から形を選びます。漢字と数字は変体仮名の字母と符号位置の末尾です。接続は次の字との間の希望を指定します。</small>
+<div class="group"><label>乱数 <input id="seed" type="number" min="0" max="4294967295" required></label><button type="button" id="another">次の案</button></div>
+<details id="preferences"><summary>墨と送りの調整</summary>
+<div id="sets" style="margin-top:10px">
+<label>墨の濃さ<input id="amount" type="range" min="-1.2" max="1.2" step=".05" value="0"></label>
+<label>縦の送り<input id="height" type="range" min="-1" max="1" step=".05" value="0"></label>
+<label>形の揺れ<input id="temp" type="number" min=".1" max="3" step=".05" value="1" required></label>
+<label>指定の強さ<input id="guide" type="number" min="0" max="3.5" step=".05" value="1.55" required></label>
+<label>生成の手順<select id="method"></select></label>
+<label>計算量<select id="steps"><option value="6">速く　6段</option><option value="12" selected>標準　12段</option><option value="20">詳しく　20段</option><option value="30">30段</option></select></label>
+<small>実資料から、墨の量と送りのばらつきを学びました。指定した値は二列の共通の補正です。</small>
+</div></details>
+<div class="group"><button class="primary" disabled id="generate">生成する</button><button id="stop" type="button" hidden>中止</button></div>
+<div><div id="message" class="sub" aria-live="polite">学習済みモデルを開いています。</div><div id="indicator"><div id="progress" style="width:0"></div></div></div>
+<details><summary>指定できる文字</summary><p id="coverage" class="sub"></p><div id="known"></div></details>
+<div id="recipe"><div class="group"><button id="read" type="button">設定を読み込む</button><input type="file" accept=".json" id="load"><small>保存した recipe.json</small></div></div>
+</form>
+</section>
+<section id="right">
+<article id="paper" class="empty">
+<div class="bar between head" id="views"><h2>試し刷り <span id="shapeTag"></span></h2>
+<div class="group"><select id="display" aria-label="表示方法"><option value="ink">生成した墨</option><option value="outline">輪郭</option><option value="nodes">制御点</option><option value="diff">A と B の差</option><option value="chart">配置の見本</option></select>
+<label><input type="checkbox" id="rows"> 字境</label><button id="gotoSave" hidden>保存へ</button></div></div>
+<div id="strips"></div>
+<p id="legend">初期の例から描きます。文字を替えたら生成ボタンを押してください。</p>
+</article>
+<section id="output" class="panel" hidden>
+<div class="bar between head"><h3>文字列と輪郭</h3><span id="numbers"></span></div>
+<div id="copy"></div>
+<div id="tune">
+<div class="bar between"><small>輪郭にする濃さを動かすと印字の太さが変わります。</small><button id="reset">元の線</button></div>
+<div id="props">
+<label>輪郭の閾値<input type="range" min="25" max="74" value="50" id="cut"><output id="level">.50</output></label>
+<label>節点の量<input type="range" min="55" max="180" step="5" value="100" id="detail"><output id="density">1</output></label>
+</div></div>
+<div class="bar" id="save"><button class="primary" id="archive">試作一式とフォント</button><button id="svgA">A の SVG</button><button id="svgB">B の SVG</button><button id="png">印面 PNG</button><button id="json">設定</button><button id="print">印刷</button></div>
+<div id="saving" class="sub" aria-live="polite"></div>
+<details id="review"><summary>一字ごとの送り・墨と接続を確かめる</summary>
+<div id="assess"></div>
+<small>字境の上下9画素をつなぐ黒があるかを、送りを反映する前の画像で判定しました。接続の指定どおりに描けるとは限りません。変化は字ごとに濃さの差の絶対値を平均しています。</small></details>
+</section>
+<section class="panel" id="more">
+<h3>使い方</h3>
+<p>B 欄で変えたい字形を選びます。A と B は乱数、各字の送り、墨量の指定、接続、ほかの字の配置を共有します。列の全体を描き直すため、隣の字も少し変わります。</p>
+<p class="sub">「試作一式とフォント」では単字も別に生成します。出力した文字列を同じフォントで縦組みにし、任意の合字 <code>dlig</code> をオンにしてください。漢字とかなの切れ目で書体や処理単位が変わると合字にならない場合があります。列の字形を保つには SVG も使えます。</p>
+</section>
+</section>
+</main>
+<footer id="about"><p><strong>生成した作字例です。</strong> 史料の複製ではありません。書物の指定は学習に使った書誌を条件に加えます。筆者・筆順・字母を歴史的に同定する機能はありません。</p>
+<details><summary>資料とモデル</summary><p id="credit"></p><p id="model"></p></details>
+</footer>
+<script id="language" type="application/json">/*LANGUAGE*/</script>
+<script id="weights" type="application/json">/*ARCHIVE*/</script>
+<script type="text/plain" id="network">
+/*ENGINE*/
+</script>
+<script>
+"use strict";
+/*RULES*/
+/*PRINT*/
+/*UI*/
+</script>
+</html>

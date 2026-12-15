@@ -4,6 +4,14 @@
 
 ## まず自分で見比べる
 
+**入力から作字までを試すなら [ことばを連ねる](../presets/ink-lab/brush.html)**。GitHub のファイル画面で「Download raw file」を押し、約12 MB の HTML を保存してブラウザで開く。この1ファイルに字母を提案するモデル、字の配置を組むモデル、一列の墨を生成するモデルとフォント出力を収めた。Python、GPU、通信は不要。
+
+1. 「山の花の色」の二つの「の」を見る。右の A から左の B へ、最初の「の」だけ `𛂙`（乃、U+1B099）に変えた。表示を「A と B の差」にすると、隣の字にまで届く変化を見られる。
+2. 書きたい言葉に「はるのよにはなをみる」を入れ、「本の指定」を替える。「候補の根拠」で二つの「は」を比べ、「B に使う」を押す。表で一つずつ字母を替えてもよい。「二列を描き比べる」を押して確認する。
+3. 「輪郭」と「制御点」で確認し、太さを調整する。「試作一式とフォント」を押すと、単字も生成して TrueType、SVG、PNG、文字列、条件、出典を ZIP にまとめる。縦組みで任意の合字 `dlig` を有効にしたとき、収録した列を一つのグリフに置き換える。漢字とかなで組版が分かれる環境には SVG が使える。
+
+対応は2〜12字、漢字・かな等を合わせて翻刻412種。48の仮名については通常の平仮名を含む136種の字形指定ができる。単字版の `𛀬` は列に訓練例がなく対象外。学習した列の長さは2〜8字。9〜12字は範囲外への試行で、筆順・史実・読みの保証はない。
+
 ![同じ構成式の明朝とゴシック、形を変えたかな、読みの同じ変体仮名。漢字の末尾は不首尾な例](../presets/ink-lab/specimen.png)
 
 [試し刷りの HTML](../presets/ink-lab/index.html) をダウンロードし、ブラウザで開く。フォント、選択肢、照合結果とクレジットをこの1ファイルに収録した。GPU、Python、ネット接続はいらない。オンラインでの検索や追加学習は行わない。
@@ -283,6 +291,61 @@ python "$p/draft.py" spelling 'はるのよにはなをみる' --volume 20000396
 ```sh
 python "$p/draft.py" jibo あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわゐゑをん --all-forms --count 2 --engine full --seed 5820714 --steps 18 --out "$d/jibo-demo"
 python "$p/spelling_viewer.py" --verify
+```
+
+### 変体仮名の指定を保ちながら一列を生成する
+
+上の単字・字母・翻刻列の準備に続けて実行する。`pair` は上下二字、`joining` はその配置を指定する初期モデル。`column` は複数字の連続した墨、`linked` は同じ読みに属する字母の指定も受け付ける。
+
+```sh
+python "$p/train_kuzu.py" --device "$device" --two --steps 21000 --check 1000 --lr .00022 --seed 121402 --resume
+python "$p/pair_modes.py"
+python "$p/train_kuzu.py" --device "$device" --two --planned --steps 16000 --check 1000 --lr .00023 --seed 121405 --resume
+python "$p/column_reader.py" --resume
+python "$p/column_plan.py" --resume
+python "$p/column_clarity.py"
+python "$p/train_column.py" --device "$device" --resume
+python "$p/read_linked.py" --resume
+python "$p/linked_bank.py"
+python "$p/column_plan.py" --linked --seed 243366 --steps 7200 --lr .00053 --batch 52 --check 400 --resume
+python "$p/train_column.py" --linked --device "$device" --seed 248771 --steps 24000 --lr .000147 --batch 72 --check 800 --resume
+python "$p/draft.py" linked '山の花の色' --book 200008316 --compare '2=𛂙' --links '?1?0' --count 1 --out "$d/linked-sample"
+python "$p/draft.py" linked 'はるのよにはなをみる' --book 200008316 --policy joint --fix '1=は' --out "$d/linked-choice"
+```
+
+`--policy literal` は入力した文字を使う。`joint` は同じ読みの繰り返しも考慮する。`--fix` と `--compare` の位置は先頭を1と数える。`--links` は次の文字へのつながりを `1` で希望、`0` で避け、`?` は自動とする。第1例では最初の「の」だけを別の字形にし、次の「花」との間をつなぎ、最後の「の」と「色」を離す指定にした。結果は毎回確認する。全文字が続く合字と個々の字の印字を比べられる。`serve.py` では[一列を生成](http://127.0.0.1:8765/linked.html)で試せる。
+
+#### ブラウザだけで生成できるファイルを作る
+
+`rustc` と `wasm32-unknown-unknown` ターゲットで `field.rs` をコンパイルする。Rust 1.98.1 を使用。`verify_brush.py` は配布用ファイルだけでも検査できる。`--root "$d"` を付けると字母の提案も Python モデルと比較する。後の二つは数値誤差と制御点の別の検査。
+
+```sh
+rustup target add wasm32-unknown-unknown
+python "$p/portable_field.py"
+python "$p/verify_brush.py" --root "$d"
+python "$p/verify_field.py"
+python "$p/verify_field.py" --standard --count 5 --out "$d/portable/standard.json"
+rustc --edition=2024 --test -O "$p/field.rs" -o "$d/portable/fieldtest"
+"$d/portable/fieldtest"
+```
+
+単独版は Chrome で検査した。CPU の Wasm SIMD と Web Worker で動き、対応環境では Relaxed SIMD も使う。大きな行列は出力ごとに尺度を持つ符号付き8ビットで保存し、計算前に単精度へ戻す。ブラウザ版は初期値12段、コマンド版は20段。乱数発生器が異なるため、数字だけ合わせて両者の同じ絵を得ることはできない。試した絵を残すには ZIP を保存する。`recipe.json` の再現には同じ版のファイルを使う。
+
+#### 字母の制御と読みの評価
+
+同じ訓練・検証・試験の分割で、手で指定した字母と推定した字母を分けて調べる。検証は4字の先頭160列。`select_linked.py` が選んだ設定は `quiet`。テスト用の各処理は切り分けて繰り返せる。`score_portable.py` は Chrome で全1,841列を3通り描画するため時間がかかる。最初は `--cut 4 --out "$d/portable/quick"` を加えるとよい。
+
+```sh
+python "$p/linked_data.py"
+pool='calm prefer charts tokens flow clear unweighted gentle extra lucid pressure sharp quiet quiet_extra'
+python "$p/linked_proofs.py" --device "$device" --split val --out "$d/linked-compare" --lengths 4 --cut 160 --methods $pool --reuse
+python "$p/score_linked.py" --split val --out "$d/linked-compare" --lengths 4 --cut 160 --methods $pool --reuse
+python "$p/select_linked.py"
+python "$p/linked_proofs.py" --device "$device" --split test --methods calm prefer charts clear quiet --reuse
+python "$p/score_linked.py" --split test --methods calm prefer charts clear quiet --reuse
+python "$p/linked_proofs.py" --device "$device" --split test --methods quiet --conditions predicted frequent --reuse
+python "$p/score_linked.py" --split test --methods quiet --conditions predicted frequent --baselines --name pipeline --reuse
+python "$p/score_portable.py" --reuse
 ```
 
 ## 原資料と利用範囲

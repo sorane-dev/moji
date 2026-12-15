@@ -15,11 +15,16 @@ EM = 1000
 TIMESTAMP = 3849984000
 
 
-def ttf_glyph(points, on, ends):
+def ttf_glyph(points, on, ends, *, long_line=False):
     point = np.rint(points).astype("int32")
     if len(point) != len(on) or len(point) != len(ends) or not len(point) or not ends[-1]:
         raise ValueError("Incomplete TrueType outline")
-    if not np.isfinite(points).all() or np.max(np.abs(points)) > 16000:
+    limit = 32000 if long_line else 16000
+    if (
+        not np.isfinite(points).all()
+        or np.max(np.abs(points)) > limit
+        or (long_line and np.ptp(point, axis=0).max() > 32767)
+    ):
         raise ValueError("Point outside the supported coordinate range")
     glyph = Glyph()
     glyph.endPtsOfContours = np.flatnonzero(ends).tolist()

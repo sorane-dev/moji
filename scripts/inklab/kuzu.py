@@ -151,17 +151,23 @@ def sample(
     embedding=None,
     consistency=0.0,
     contact=None,
+    initial_noise=None,
 ):
     dev = next(net.parameters()).device
     y = torch.as_tensor(y, device=dev, dtype=torch.long)
     b = torch.as_tensor(b, device=dev, dtype=torch.long)
     n, tile = y.shape
     assert len(seeds) == n == len(b)
-    arr = [
-        torch.randn((64 * tile, 64), generator=torch.Generator().manual_seed(int(seed)))
-        for seed in seeds
-    ]
-    x = torch.stack(arr).to(dev)
+    if initial_noise is None:
+        arr = [
+            torch.randn((64 * tile, 64), generator=torch.Generator().manual_seed(int(seed)))
+            for seed in seeds
+        ]
+        x = torch.stack(arr).to(dev)
+    else:
+        x = torch.as_tensor(initial_noise, device=dev, dtype=torch.float32)
+        if x.shape != (n, 64 * tile, 64) or not torch.isfinite(x).all():
+            raise ValueError("initial_noise must match the requested column")
     bias, sigma = getattr(net, "ink_stats", (BIAS, SIGMA))
     if init is not None:
         x = x * math.cos(keep * math.pi / 2) + math.sin(keep * math.pi / 2) * (

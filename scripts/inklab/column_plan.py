@@ -134,7 +134,17 @@ class Composer(nn.Module):
 
     @torch.inference_mode()
     def choose(
-        self, y, b, seed, links=None, base=False, temp=1.0, prefix=None, fixed=None, preference=None
+        self,
+        y,
+        b,
+        seed,
+        links=None,
+        base=False,
+        temp=1.0,
+        prefix=None,
+        fixed=None,
+        preference=None,
+        per_location=None,
     ):
         """Sample left-to-right in temporal order, top-to-bottom on the page."""
         if not 0.1 <= temp <= 3.0:
@@ -169,6 +179,8 @@ class Composer(nn.Module):
                 z = p if base else self.factor(j, letter, h, p, token)[0]
                 if j == 1 and preference is not None:
                     z = z + preference[letter]
+                if j == 1 and per_location is not None:
+                    z = z + per_location[:, k : k + 1]
                 q = (z / float(temp)).softmax(-1)
                 label = (
                     (q.cumsum(-1) < levels[:, k, j, None, None]).sum(-1).clamp(max=q.size(2) - 1)
@@ -186,21 +198,25 @@ class Composer(nn.Module):
         return tags[:, history:].cpu().numpy()
 
 
-def platform(root, device="cpu"):
-    folder = root / "column-plan"
+def platform(root, device="cpu", linked=False):
+    folder = root / ("linked-plan" if linked else "column-plan")
     c = json.loads((folder / "config.json").read_text())
     net = Composer(c["size"], c["books"], c["width"])
     return load_weights(net, folder / "model.safetensors", device)
 
 
-def strip(d, idx, n, drop=False):
+def strip(d, idx, n, drop=False, missing=None):
     p = idx[:, None] + np.arange(n)
     tags = d["tags"][p].copy()
     tags[:, -1, 0] = -1
     book = d["b"][idx].copy()
     if drop:
         book.fill(0)
-    return tuple(torch.as_tensor(v, dtype=torch.long) for v in [d["y"][p], book, tags])
+    y = d["y"][p]
+    if missing is not None:
+        y = np.where(missing, d["original"][p], y)
+        tags[:, :, 1] = np.where(missing, d["before"][p], tags[:, :, 1])
+    return tuple(torch.as_tensor(v, dtype=torch.long) for v in [y, book, tags])
 
 
 def entropy(scores, tags):
@@ -238,15 +254,34 @@ def check(net, samples):
 
 def fit(a):
     seed_all(a.seed)
-    folder = a.out or a.root / "column-plan"
+    extra = getattr(a, "linked", False)
+    folder = a.out or a.root / ("linked-plan" if extra else "column-plan")
     folder.mkdir(parents=True, exist_ok=True)
-    train = load(a.root, "train")
-    valid = load(a.root, "val")
-    cfg = json.loads((a.root / "column-bank/config.json").read_text())
-    model = Composer(len(cfg["classes"]) + 1, len(cfg["books"]), a.width)
-    model.priors.copy_(torch.from_numpy(marginals(train, model.priors.size(0))))
-    with np.load(a.root / "column-bank/bank.npz") as z:
-        model.faces.copy_(torch.from_numpy(z["features"]))
+    if extra:
+        from linked_bank import linked
+        from sources import hash_of
+
+        base = a.root / "linked-bank"
+        cfg = json.loads((base / "config.json").read_text())
+        assert cfg["bank"] == hash_of(base / "bank.npz")
+        train = linked(a.root, "train")
+        valid = linked(a.root, "val")
+        initial = platform(a.root)
+        model = Composer(cfg["size"], initial.book.num_embeddings - 1, a.width)
+        state = initial.state_dict()
+        with np.load(base / "bank.npz") as z:
+            state["code.weight"] = state["code.weight"][torch.from_numpy(z["parent"])]
+            state["faces"] = torch.from_numpy(z["features"])
+            state["priors"] = torch.from_numpy(z["priors"])
+        model.load_state_dict(state)
+    else:
+        train = load(a.root, "train")
+        valid = load(a.root, "val")
+        cfg = json.loads((a.root / "column-bank/config.json").read_text())
+        model = Composer(len(cfg["classes"]) + 1, len(cfg["books"]), a.width)
+        model.priors.copy_(torch.from_numpy(marginals(train, model.priors.size(0))))
+        with np.load(a.root / "column-bank/bank.npz") as z:
+            model.faces.copy_(torch.from_numpy(z["features"]))
     ema = copy.deepcopy(model).eval().requires_grad_(False)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.04, betas=(0.9, 0.96))
     rng = np.random.default_rng(a.seed)
@@ -270,6 +305,13 @@ def fit(a):
         source=cfg["bank"],
         params=sum(p.numel() for p in model.parameters()),
     )
+    if extra:
+        cfg.update(
+            from_model=hash_of(a.root / "column-plan/model.safetensors"),
+            omit=a.omit,
+            linked=True,
+            check=a.check,
+        )
     path = folder / "resume.pt"
     best = float("inf")
     start = 0
@@ -292,7 +334,8 @@ def fit(a):
                 a.lr * min(1, i / 260) * (0.12 + 0.88 * math.cos(i * math.pi * 0.5 / a.steps) ** 2)
             )
         n = int(rng.choice(lengths, p=[0.12, 0.15, 0.17, 0.16, 0.14, 0.10, 0.08, 0.08]))
-        y, b, tags = strip(train, rng.choice(pools[n], a.batch), n)
+        incomplete = rng.random((a.batch, n)) < a.omit if extra else None
+        y, b, tags = strip(train, rng.choice(pools[n], a.batch), n, missing=incomplete)
         b[torch.rand(len(y)) < 0.49] = 0
         pred = model(y, b, tags)
         loss = entropy(pred, tags).sum(2).mean()
@@ -335,6 +378,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--root", type=Path, default=ROOT)
     p.add_argument("--out", type=Path)
+    p.add_argument(
+        "--linked", action="store_true", help="use explicit allograph labels on annotated tiles"
+    )
+    p.add_argument("--omit", type=float, default=0.21)
     p.add_argument("--width", type=int, default=96)
     p.add_argument("--lr", type=float, default=0.00081)
     p.add_argument("--batch", type=int, default=48)

@@ -110,7 +110,7 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
 </section>
 </div>
 <section id="view">
-<div class="bar between"><h2>縦の試し刷り</h2><div class="group controls"><button id="plain">この選択を本文に移す</button><button id="download">選択と確率を保存</button><a class="btn" id="cast" hidden>選んだ仮名を作字</a><button id="print">印刷</button></div></div>
+<div class="bar between"><h2>縦の試し刷り</h2><div class="group controls"><button id="plain">この選択を本文に移す</button><button id="download">選択と確率を保存</button><a class="btn" id="cast" hidden>選んだ仮名を作字</a><a id="linked" class="btn" hidden>一列を生成</a><button id="print">印刷</button></div></div>
 <div id="pressed"></div>
 <div class="controls">
 <label class="line" for="picked">選択した Unicode 文字列</label>
@@ -133,7 +133,7 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
 /*ENGINE*/
 const bundle=/*PARAMS*/;
 const rule=makeRules(bundle);
-const names={"100241706":"虚南留別志","100249376":"御前菓子秘伝抄","100249476":"飯百珍","100249537":"料理珍味集","200003076":"好色一代男","200003967":"おらが春","200004148":"椿説弓張月","200005598":"傾城買四十八手","200005798":"世間胸算用","200006665":"吉利支丹物語","200008316":"武家義理物語","200010454":"源氏物語","200014685":"南総里見八犬伝","200015779":"浮世風呂","200021637":"当世料理"};
+const names={"100241706":"虚南留別志","100249376":"御前菓子秘伝抄","100249476":"飯百珍伝","100249537":"料理珍味集","200003076":"好色一代男","200003967":"おらが春","200004148":"椿説弓張月","200005598":"傾城買四十八手","200005798":"世間胸算用","200006665":"吉利支丹物語","200008316":"武家義理物語","200010454":"源氏物語","200014685":"南総里見八犬伝","200015779":"浮世風呂","200021637":"当世料理"};
 const $=id=>document.getElementById(id), tag=(el,txt,cls="")=>{const e=document.createElement(el);e.textContent=txt;e.className=cls;return e};
 const clicker=(txt,fn,cls)=>{const e=tag("button",txt,cls);e.onclick=fn;return e};
 const pct=x=>(100*x).toFixed(1)+"%";
@@ -237,6 +237,9 @@ function render(){
  const selected=Array.from(new Set(doc.positions.map(p=>p.char)));
  $("cast").hidden=!served||!selected.length||selected.length>32;
  $("cast").href="jibo.html#forms="+encodeURIComponent(selected.join(""));
+ const seq=$("picked").value, cells=Array.from(seq);
+ $("linked").hidden=!served||cells.length<2||cells.length>12||/\s/u.test(seq);
+ $("linked").href="linked.html#"+new URLSearchParams({text:seq,policy:"literal",book:$("style").value==="sample"?"":$("style").value});
  focus()
 }
 function run(){
@@ -252,7 +255,7 @@ function run(){
    if(!doc.positions.length)$("status").textContent="平仮名か変体仮名を入れてください。";
  }catch(e){
    $("status").textContent=e.message;
-   doc=null;$("cast").hidden=true;
+   doc=null;$("cast").hidden=true;$("linked").hidden=true;
    $("download").disabled=true;$("selected").hidden=true;
    $("words").replaceChildren();$("stats").textContent="";$("pressed").replaceChildren();$("picked").value="";
  }

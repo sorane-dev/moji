@@ -8,6 +8,7 @@ alternative blocks with their own vertical advances. No private use encoding.
 from collections import defaultdict
 from ctypes import string_at
 from io import BytesIO
+from hashlib import sha256
 
 import cv2
 import freetype as ft
@@ -56,6 +57,8 @@ def designate(rows):
         if index > 19:
             raise ValueError("字母候補は入力あたり20個までです")
         name = "blk" + ".".join(f"{ord(c):X}" for c in text)
+        if len(name) > 54:
+            name = "long" + sha256(text.encode()).hexdigest()[:24]
         item["glyph"] = name + f".{index + 1}"
         if len(text) == 1 and not index:
             item["glyph"] = name_for(ord(text))
@@ -67,7 +70,18 @@ def designate(rows):
     return groups
 
 
-def font(rows, title="Ink Lab Sorts", detail=1.0, threshold=106, opsize=None, gain=None):
+def font(
+    rows,
+    title="Ink Lab Sorts",
+    detail=1.0,
+    threshold=106,
+    opsize=None,
+    gain=None,
+    *,
+    limit=3,
+    credit=NOTICE,
+    url=URL,
+):
     variable = {}
     if opsize:
         import optical
@@ -88,8 +102,10 @@ def font(rows, title="Ink Lab Sorts", detail=1.0, threshold=106, opsize=None, ga
     lig = []
     variants = defaultdict(list)
     for text, forms in sorted(groups.items(), key=lambda p: (-len(p[0]), p[0])):
-        if not 1 <= len(text) <= 3:
-            raise ValueError("1〜3字の活字を指定してください")
+        if not 1 <= len(text) <= limit or (
+            len(text) > 3 and any("_master" not in r for r in forms)
+        ):
+            raise ValueError(f"1〜{limit}字の活字と長い列の輪郭を指定してください")
         for j, item in enumerate(forms):
             name = item["glyph"]
             nodes = item.get("_master")
@@ -97,11 +113,14 @@ def font(rows, title="Ink Lab Sorts", detail=1.0, threshold=106, opsize=None, ga
                 nodes = shape(item["ink"], item["body"], detail, threshold)
             if opsize:
                 nodes, variable[name] = optical.versions(nodes, opsize, gain)
-            ink = ttf_glyph(*nodes)
+            ink = ttf_glyph(*nodes, long_line=len(text) > 3)
             tables[name] = ink
             item["svg"] = svg_path(*nodes)
             hm[name] = (1000, round(float(nodes[0][:, 0].min())))
-            vm[name] = (item["body"] * 1000, ASC - round(float(nodes[0][:, 1].max())))
+            vm[name] = (
+                item.get("advance", item["body"] * 1000),
+                ASC - round(float(nodes[0][:, 1].max())),
+            )
             if j:
                 source = forms[0]["glyph"] + (".v" if len(text) == 1 else "")
                 variants[item["set"]].append(f"sub {source} by {name};")
@@ -137,8 +156,8 @@ def font(rows, title="Ink Lab Sorts", detail=1.0, threshold=106, opsize=None, ga
             uniqueFontIdentifier=post + "-0.100",
             version="Version 0.100",
             description="Experimental generated type. Vertical Japanese, opt in with dlig. Review each character.",
-            licenseDescription=NOTICE,
-            licenseInfoURL=URL,
+            licenseDescription=credit,
+            licenseInfoURL=url,
         )
     )
     b.setupOS2(
@@ -216,7 +235,7 @@ def verify(blob, rows):
             assert all(v["dx"] == 1000 and v["dy"] == 0 for v in flat)
             g = joined[0]
             assert (
-                g["dy"] == -1000 * row["body"]
+                g["dy"] == -row.get("advance", 1000 * row["body"])
                 and g["dx"] == 0
                 and g["x"] == -500
                 and g["y"] == -ASC

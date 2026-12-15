@@ -25,7 +25,7 @@ import studio
 from sources import ROOT
 from viewer import stylesheet
 
-PAGES = "index studio specimen motions native forms recheck spelling folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
+PAGES = "index studio specimen motions native forms recheck spelling linked brush folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
 CAST_DIRS = ["cast-test-test/fonts", "cast-test-gallery/fonts"]
 DIRECTORIES = [
     "jibo-demo",
@@ -211,10 +211,13 @@ class Local(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        self.send_header(
-            "Content-Security-Policy",
-            "default-src 'none'; img-src data: blob: 'self'; style-src 'unsafe-inline'; font-src 'self' data: blob:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        standalone = urlsplit(self.path).path == "/brush.html"
+        policy = (
+            "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            if standalone
+            else "default-src 'none'; img-src data: blob: 'self'; style-src 'unsafe-inline'; font-src 'self' data: blob:; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
+        self.send_header("Content-Security-Policy", policy)
         self.end_headers()
         self.wfile.write(data)
 
@@ -346,6 +349,10 @@ def serve(root, port=8765, threads=3):
         from folio_draft import inventory
 
         write_page(root, "folio", inventory(root))
+    if (root / "linked-ink/model.safetensors").exists():
+        from linked_draft import inventory as linked_inventory
+
+        write_page(root, "linked", linked_inventory(root))
     from mixed_viewer import render
 
     render(root)
