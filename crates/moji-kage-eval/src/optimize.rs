@@ -7,11 +7,12 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::EvalError;
-use crate::corpus::{Corpus, CorpusEntry};
+use crate::corpus::{Corpus, CorpusEntry, IvsPair, SourceSet};
 use crate::metrics::{
     EvalReport, RefDistanceField, chamfer_with_ref_dt, compute_ious, compute_ssim,
     count_enclosed_counters, evaluate_corpus,
 };
+use crate::quality::{PreparedRefTopology, resample_mask};
 use crate::raster::rasterize_kage_path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -21,6 +22,7 @@ pub enum TuneScope {
     WeightDensity,
     KanaBalance,
     KanaOnly,
+    MultiObjective,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +53,8 @@ pub struct TuneProvenance {
     pub ipamj_sha256: String,
     pub acgjm_path: Option<String>,
     pub acgjm_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
     pub tuning_glyphs: usize,
     pub holdout_glyphs: usize,
     pub rounds: usize,
@@ -291,10 +295,18 @@ where
 struct FastTuneTarget<'a> {
     entry: &'a CorpusEntry,
     ref_mask: Vec<u8>,
+    ref_24: Vec<u8>,
+    ref_16: Vec<u8>,
     ref_field: RefDistanceField,
+    ref_topo: Option<PreparedRefTopology>,
     ref_ink: f64,
     ref_counters: usize,
     ref_counters_24: usize,
+}
+
+struct FastIvsTarget<'a> {
+    pair: &'a IvsPair,
+    ref_pair_iou: f64,
 }
 
 fn mask_ink(mask: &[u8], side: usize) -> f64 {
@@ -413,6 +425,187 @@ fn score_params(targets: &[FastTuneTarget<'_>], params: &MinchoParams, size: u32
     mean_score - mean_ink_pen - sparse_pen - dense_pen - very_dense_pen
 }
 
+fn score_params_multi_objective(
+    targets: &[FastTuneTarget<'_>],
+    ivs_targets: &[FastIvsTarget<'_>],
+    params: &MinchoParams,
+) -> f64 {
+    if targets.is_empty() {
+        return 0.0;
+    }
+    let opts = RenderOptions {
+        params: *params,
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+
+    #[derive(Default)]
+    struct Acc {
+        sum_score: f64,
+        sum_ink_diff: f64,
+        b_1_6_ink: f64,
+        b_1_6_cnt: usize,
+        b_7_12_ink: f64,
+        b_7_12_cnt: usize,
+        b_13_18_ink: f64,
+        b_13_18_cnt: usize,
+        b_19_24_ink: f64,
+        b_19_24_cnt: usize,
+        b_25p_ink: f64,
+        b_25p_cnt: usize,
+        acgjm_ink: f64,
+        acgjm_cnt: usize,
+    }
+
+    let acc = targets
+        .par_iter()
+        .map(|t| {
+            let path = render_strokes(&t.entry.strokes, &opts).unwrap_or_default();
+            let gen_128 = rasterize_kage_path(&path, 128);
+            let gen_24 = rasterize_kage_path(&path, 24);
+            let gen_16 = resample_mask(&gen_128, 16);
+
+            let (iou_128, soft_iou_128) = compute_ious(&gen_128, &t.ref_mask);
+            let (iou_24, soft_iou_24) = compute_ious(&gen_24, &t.ref_24);
+            let (iou_16, soft_iou_16) = compute_ious(&gen_16, &t.ref_16);
+            let chamfer = chamfer_with_ref_dt(&gen_128, &t.ref_field);
+            let ssim = compute_ssim(&gen_128, &t.ref_mask, 128);
+            let gen_ink = mask_ink(&gen_128, 128);
+            let ink_err = gen_ink - t.ref_ink;
+
+            let (gen_c128, _) = count_enclosed_counters(&gen_128, 128);
+            let (gen_c24, _) = count_enclosed_counters(&gen_24, 24);
+            let (missing_marks, opened_counters, new_counters) = t
+                .ref_topo
+                .as_ref()
+                .expect("128px PreparedRefTopology required for MultiObjective")
+                .count_errors(&gen_128);
+            let pen_24 = if t.ref_counters_24 > 0 {
+                (t.ref_counters_24.saturating_sub(gen_c24)) as f64 / t.ref_counters_24 as f64
+            } else {
+                0.0
+            };
+            let mc24_loss = if gen_c128 > 0 && gen_c24 == 0 {
+                1.0
+            } else {
+                0.0
+            };
+
+            let glyph_score = 0.65 * iou_128 + 0.35 * soft_iou_128 + 0.14 * ssim
+                - 1.35 * (chamfer / 128.0)
+                + 0.06 * (0.5 * iou_24 + 0.5 * soft_iou_24)
+                + 0.04 * (0.5 * iou_16 + 0.5 * soft_iou_16)
+                - 0.075 * (missing_marks as f64)
+                - 0.055 * (opened_counters as f64)
+                - 0.008 * (new_counters as f64)
+                - 0.07 * pen_24
+                - 0.03 * mc24_loss
+                - 0.35 * ink_err.abs();
+
+            let mut item = Acc {
+                sum_score: glyph_score,
+                sum_ink_diff: ink_err,
+                ..Default::default()
+            };
+            match t.entry.stroke_count {
+                0..=6 => {
+                    item.b_1_6_ink = ink_err;
+                    item.b_1_6_cnt = 1;
+                }
+                7..=12 => {
+                    item.b_7_12_ink = ink_err;
+                    item.b_7_12_cnt = 1;
+                }
+                13..=18 => {
+                    item.b_13_18_ink = ink_err;
+                    item.b_13_18_cnt = 1;
+                }
+                19..=24 => {
+                    item.b_19_24_ink = ink_err;
+                    item.b_19_24_cnt = 1;
+                }
+                _ => {
+                    item.b_25p_ink = ink_err;
+                    item.b_25p_cnt = 1;
+                }
+            }
+            if t.entry.source == SourceSet::Acgjm {
+                item.acgjm_ink = ink_err;
+                item.acgjm_cnt = 1;
+            }
+            item
+        })
+        .reduce(Acc::default, |mut a, b| {
+            a.sum_score += b.sum_score;
+            a.sum_ink_diff += b.sum_ink_diff;
+            a.b_1_6_ink += b.b_1_6_ink;
+            a.b_1_6_cnt += b.b_1_6_cnt;
+            a.b_7_12_ink += b.b_7_12_ink;
+            a.b_7_12_cnt += b.b_7_12_cnt;
+            a.b_13_18_ink += b.b_13_18_ink;
+            a.b_13_18_cnt += b.b_13_18_cnt;
+            a.b_19_24_ink += b.b_19_24_ink;
+            a.b_19_24_cnt += b.b_19_24_cnt;
+            a.b_25p_ink += b.b_25p_ink;
+            a.b_25p_cnt += b.b_25p_cnt;
+            a.acgjm_ink += b.acgjm_ink;
+            a.acgjm_cnt += b.acgjm_cnt;
+            a
+        });
+
+    let n = targets.len() as f64;
+    let mean_score = acc.sum_score / n;
+    let mean_ink_bias = acc.sum_ink_diff / n;
+    let mean_ink_pen = 18.0 * mean_ink_bias * mean_ink_bias;
+    let band_pen = |sum: f64, cnt: usize, weight: f64| -> f64 {
+        if cnt > 0 {
+            let b = sum / cnt as f64;
+            weight * b * b
+        } else {
+            0.0
+        }
+    };
+    let total_band_pen = band_pen(acc.b_1_6_ink, acc.b_1_6_cnt, 15.0)
+        + band_pen(acc.b_7_12_ink, acc.b_7_12_cnt, 20.0)
+        + band_pen(acc.b_13_18_ink, acc.b_13_18_cnt, 20.0)
+        + band_pen(acc.b_19_24_ink, acc.b_19_24_cnt, 20.0)
+        + band_pen(acc.b_25p_ink, acc.b_25p_cnt, 15.0)
+        + band_pen(acc.acgjm_ink, acc.acgjm_cnt, 20.0);
+
+    let ivs_score = if !ivs_targets.is_empty() {
+        let (sum_margin, confused_cnt, collapsed_cnt) = ivs_targets
+            .par_iter()
+            .map(|t| {
+                let pa = render_strokes(&t.pair.strokes_a, &opts).unwrap_or_default();
+                let pb = render_strokes(&t.pair.strokes_b, &opts).unwrap_or_default();
+                let ga = rasterize_kage_path(&pa, 128);
+                let gb = rasterize_kage_path(&pb, 128);
+                let (own_a, _) = compute_ious(&ga, &t.pair.ref_a_128);
+                let (own_b, _) = compute_ious(&gb, &t.pair.ref_b_128);
+                let (cross_ab, _) = compute_ious(&ga, &t.pair.ref_b_128);
+                let (cross_ba, _) = compute_ious(&gb, &t.pair.ref_a_128);
+                let min_margin = (own_a - cross_ab).min(own_b - cross_ba);
+                let (gen_pair_iou, _) = compute_ious(&ga, &gb);
+                let confused = usize::from(min_margin <= 0.0);
+                let collapsed = usize::from(t.ref_pair_iou < 0.92 && gen_pair_iou >= 0.96);
+                (min_margin, confused, collapsed)
+            })
+            .reduce(
+                || (0.0_f64, 0usize, 0usize),
+                |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2),
+            );
+        let ivs_n = ivs_targets.len() as f64;
+        let mean_min_margin = sum_margin / ivs_n;
+        let confused_rate = confused_cnt as f64 / ivs_n;
+        let collapsed_rate = collapsed_cnt as f64 / ivs_n;
+        0.10 * mean_min_margin - 0.04 * confused_rate - 0.12 * collapsed_rate
+    } else {
+        0.0
+    };
+
+    mean_score - mean_ink_pen - total_band_pen + ivs_score
+}
+
 fn scale_stem_weights(base: &MinchoParams, factor: f64) -> MinchoParams {
     let mut p = *base;
     p.vert_half_w = (p.vert_half_w * factor).clamp(4.5, 10.5);
@@ -464,25 +657,38 @@ pub fn tune_params(
     ipamj_path: &Path,
     acgjm_path: Option<&Path>,
 ) -> Result<TuneResult, EvalError> {
-    let side = cfg.eval_size as usize;
+    let eval_size = if cfg.scope == TuneScope::MultiObjective {
+        128
+    } else {
+        cfg.eval_size
+    };
+    let side = eval_size as usize;
     let targets: Vec<FastTuneTarget<'_>> = corpus
         .entries
         .iter()
         .filter(|e| e.split == "tuning")
         .map(|entry| {
-            let ref_mask = if cfg.eval_size == 96 {
+            let ref_mask = if eval_size == 96 {
                 entry.ref_96.clone()
             } else {
                 entry.ref_128.clone()
             };
             let ref_field = RefDistanceField::from_mask(&ref_mask, side);
+            let ref_topo = if eval_size == 128 {
+                Some(PreparedRefTopology::from_mask(&ref_mask))
+            } else {
+                None
+            };
             let ref_ink = mask_ink(&ref_mask, side);
             let (ref_counters, _) = count_enclosed_counters(&ref_mask, side);
             let (ref_counters_24, _) = count_enclosed_counters(&entry.ref_24, 24);
             FastTuneTarget {
                 entry,
                 ref_mask,
+                ref_24: entry.ref_24.clone(),
+                ref_16: resample_mask(&entry.ref_128, 16),
                 ref_field,
+                ref_topo,
                 ref_ink,
                 ref_counters,
                 ref_counters_24,
@@ -490,8 +696,19 @@ pub fn tune_params(
         })
         .collect();
 
+    let ivs_targets: Vec<FastIvsTarget<'_>> = corpus
+        .ivs_pairs
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % 2 == 0)
+        .map(|(_, pair)| FastIvsTarget {
+            pair,
+            ref_pair_iou: compute_ious(&pair.ref_a_128, &pair.ref_b_128).0,
+        })
+        .collect();
+
     let specs = match cfg.scope {
-        TuneScope::Full => MinchoParams::tunable_specs(),
+        TuneScope::Full | TuneScope::MultiObjective => MinchoParams::tunable_specs(),
         TuneScope::WeightDensity | TuneScope::KanaBalance | TuneScope::KanaOnly => {
             MinchoParams::tunable_weight_density_specs()
         }
@@ -504,18 +721,30 @@ pub fn tune_params(
         MINCHO_COUPLED_PAIRS,
         cfg.rounds,
         "tune",
-        |cand| score_params(&targets, cand, cfg.eval_size),
+        |cand| {
+            if scope == TuneScope::MultiObjective {
+                score_params_multi_objective(&targets, &ivs_targets, cand)
+            } else {
+                score_params(&targets, cand, eval_size)
+            }
+        },
         |current, best_score, round, step_scale, eval| {
-            if scope != TuneScope::Full {
+            if !matches!(scope, TuneScope::Full | TuneScope::MultiObjective) {
                 return false;
             }
-            let round_factors: &[f64] = if round == 0 {
-                &[0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02]
+            let round_factors: Vec<f64> = if scope == TuneScope::MultiObjective {
+                if round == 0 {
+                    vec![0.985, 0.992, 1.008, 1.015]
+                } else {
+                    vec![1.0 - 0.015 * step_scale, 1.0 + 0.015 * step_scale]
+                }
+            } else if round == 0 {
+                vec![0.92, 0.94, 0.95, 0.96, 0.97, 0.98, 1.02]
             } else {
-                &[1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale]
+                vec![1.0 - 0.025 * step_scale, 1.0 + 0.025 * step_scale]
             };
             let mut best_scaled: Option<MinchoParams> = None;
-            for &factor in round_factors {
+            for factor in round_factors {
                 let cand = scale_stem_weights(current, factor);
                 let sc = eval(&cand);
                 if sc > *best_score + 1e-5 {
@@ -531,7 +760,7 @@ pub fn tune_params(
             }
         },
         |current, best_score, _round, step_scale, eval| {
-            if scope != TuneScope::Full {
+            if !matches!(scope, TuneScope::Full | TuneScope::MultiObjective) {
                 return false;
             }
             let post_factors = [
@@ -565,6 +794,14 @@ pub fn tune_params(
     let ipamj_sha256 = sha256_file(ipamj_path)?;
     let acgjm_sha256 = acgjm_path.map(sha256_file).transpose()?;
 
+    let scope_name = match cfg.scope {
+        TuneScope::Full => "full",
+        TuneScope::WeightDensity => "weight-density",
+        TuneScope::KanaBalance => "kana-balance",
+        TuneScope::KanaOnly => "kana-only",
+        TuneScope::MultiObjective => "multi-objective",
+    };
+
     let provenance = TuneProvenance {
         dump_path: dump_path.display().to_string(),
         dump_sha256,
@@ -572,6 +809,7 @@ pub fn tune_params(
         ipamj_sha256,
         acgjm_path: acgjm_path.map(|p| p.display().to_string()),
         acgjm_sha256,
+        scope: Some(scope_name.to_string()),
         tuning_glyphs: before.tuning.count,
         holdout_glyphs: before.holdout.count,
         rounds: cfg.rounds,
@@ -748,6 +986,90 @@ mod tests {
             res.best.x,
             res.best.y,
             res.objective_after
+        );
+    }
+
+    #[test]
+    fn score_params_multi_objective_penalizes_spurious_new_counters() {
+        use crate::quality::compute_topology_summary;
+        use moji_kage_format::{MemoryGlyphStore, expand_glyph};
+
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "test-divided-box",
+            "1:12:13:42:46:42:154$1:2:2:42:46:158:46$1:22:23:158:46:158:154$1:2:2:42:154:158:154$1:2:2:42:100:158:100",
+        );
+        let strokes = expand_glyph(&store, "test-divided-box", 12).strokes;
+        let params = MinchoParams::default();
+        let opts = RenderOptions {
+            params,
+            max_depth: 12,
+            remove_overlaps: false,
+        };
+        let path = render_strokes(&strokes, &opts).unwrap();
+        let clean_128 = rasterize_kage_path(&path, 128);
+        let clean_24 = rasterize_kage_path(&path, 24);
+
+        // Open a narrow 8px gap at the middle of the inner divider bar so reference has 1 counter
+        // while generated output closes it into 2 counters (triggering spurious new_counters = 1).
+        let mut ref_128_single_counter = clean_128.clone();
+        for y in 56..72 {
+            for x in 60..68 {
+                ref_128_single_counter[y * 128 + x] = 0;
+            }
+        }
+        let topo_spurious = compute_topology_summary(&ref_128_single_counter, &clean_128);
+        assert!(
+            topo_spurious.new_counters >= 1,
+            "expected at least 1 spurious new counter, got {:?}",
+            topo_spurious
+        );
+
+        let make_entry = |ref_128: Vec<u8>| CorpusEntry {
+            id: "test-divided-box".into(),
+            ref_name: "U+53E3".into(),
+            source: SourceSet::Ipamj,
+            split: "tuning".into(),
+            label: "test".into(),
+            strokes: strokes.clone(),
+            stroke_count: strokes.len(),
+            has_quad: false,
+            has_bend_otsu: false,
+            has_cubic: false,
+            has_vert_sweep: false,
+            ref_96: resample_mask(&ref_128, 96),
+            ref_24: clean_24.clone(),
+            ref_128,
+        };
+
+        let entry_clean = make_entry(clean_128.clone());
+        let entry_spurious = make_entry(ref_128_single_counter);
+
+        fn make_target(entry: &CorpusEntry) -> FastTuneTarget<'_> {
+            let ref_field = RefDistanceField::from_mask(&entry.ref_128, 128);
+            let ref_topo = Some(PreparedRefTopology::from_mask(&entry.ref_128));
+            let ref_ink = mask_ink(&entry.ref_128, 128);
+            let (ref_counters, _) = count_enclosed_counters(&entry.ref_128, 128);
+            let (ref_counters_24, _) = count_enclosed_counters(&entry.ref_24, 24);
+            FastTuneTarget {
+                entry,
+                ref_mask: entry.ref_128.clone(),
+                ref_24: entry.ref_24.clone(),
+                ref_16: resample_mask(&entry.ref_128, 16),
+                ref_field,
+                ref_topo,
+                ref_ink,
+                ref_counters,
+                ref_counters_24,
+            }
+        }
+
+        let sc_clean = score_params_multi_objective(&[make_target(&entry_clean)], &[], &params);
+        let sc_spurious =
+            score_params_multi_objective(&[make_target(&entry_spurious)], &[], &params);
+        assert!(
+            sc_clean - sc_spurious > 0.008,
+            "expected multi-objective score to strongly penalize spurious new_counters: clean={sc_clean:.5} spurious={sc_spurious:.5}"
         );
     }
 }

@@ -338,17 +338,15 @@ pub fn build_corpus<S: GlyphStore + Sync>(
         )?);
     }
 
-    // 4. IVS discrimination pairs from IPAmj
+    // 4. IVS discrimination pairs from IPAmj (strided across Unicode, up to 60 pairs)
     let mut ivs_bases: Vec<char> = ipamj.ivs_entries().keys().copied().collect();
     ivs_bases.sort();
     let mut ivs_pairs = Vec::new();
-    for base in ivs_bases {
-        if ivs_pairs.len() >= 20 {
-            break;
-        }
+    let mut seen_ivs_bases = HashSet::new();
+    let try_collect_ivs = |base: char, ivs_pairs: &mut Vec<IvsPair>| -> Result<(), EvalError> {
         let vars = &ipamj.ivs_entries()[&base];
         if vars.len() < 2 {
-            continue;
+            return Ok(());
         }
         let mut matched = Vec::new();
         for &(_vs, gid) in vars {
@@ -373,7 +371,7 @@ pub fn build_corpus<S: GlyphStore + Sync>(
             let pa = ipamj.extract_kage_outline(*ga)?;
             let pb = ipamj.extract_kage_outline(*gb)?;
             if pa.elements().is_empty() || pb.elements().is_empty() {
-                continue;
+                return Ok(());
             }
             ivs_pairs.push(IvsPair {
                 base_char: format!("U+{:04X}", base as u32),
@@ -384,6 +382,26 @@ pub fn build_corpus<S: GlyphStore + Sync>(
                 ref_a_128: rasterize_kage_path(&pa, 128),
                 ref_b_128: rasterize_kage_path(&pb, 128),
             });
+        }
+        Ok(())
+    };
+    let ivs_stride = (ivs_bases.len() / 180).max(1);
+    for &base in ivs_bases.iter().step_by(ivs_stride) {
+        if ivs_pairs.len() >= 60 {
+            break;
+        }
+        seen_ivs_bases.insert(base);
+        try_collect_ivs(base, &mut ivs_pairs)?;
+    }
+    if ivs_pairs.len() < 60 {
+        for &base in &ivs_bases {
+            if ivs_pairs.len() >= 60 {
+                break;
+            }
+            if !seen_ivs_bases.insert(base) {
+                continue;
+            }
+            try_collect_ivs(base, &mut ivs_pairs)?;
         }
     }
 

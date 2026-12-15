@@ -422,3 +422,42 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 3. **静的 Fit-Gap ビューア更新値**:
    - **明朝 (`site/public/fit-gap/data/`)**: `70,204` 字（`IPAmj` `60,783` `MeanIoU = 0.5087`, `acgjm_clean` `6,714` `0.4985`, `acgjm_ai` `2,706` `0.8666`）を `2,194` シート・`275` 詳細シャード（`301.14 MiB`）で出力。
    - **ゴシック (`site/public/fit-gap/data-gothic/`)**: `45,368` 字（`NotoSansCJKjp` Tier 1 `45,364` `MeanIoU = 0.5104`, `tier1_kanji` `30,937` `0.5984`, `tier1_kana` `201` `0.5220`）を `1,418` シート・`178` 詳細シャード（`168.02 MiB`）で出力。
+
+## Stage 12: 多目的パラメーター最適化基盤（`--scope multi-objective`）と 70k 全件検証（`mincho-v6` / `gothic-v4` 据え置き判定）
+
+1. **多目的最適化器・高速化・境界整合の実装**:
+   - **[`params.rs`](../crates/moji-kage-engine/src/params.rs) & [`engine_tests.rs`](../crates/moji-kage-engine/tests/engine_tests.rs)**: [`GothicParams::tunable_specs`](../crates/moji-kage-engine/src/params.rs) と [`GothicParams::tunable_kana_balance_specs`](../crates/moji-kage-engine/src/params.rs) の探索境界を現行規定値と整合させ（`hook_left_dx <= 36.0`・`hook_left_dy >= 0.0`・`sweep_tip_w >= 0.04`・`kana_ornament_scale >= 0.20`・`kana_scale_x <= 1.15`・`kana_short_y_boost <= 0.50`）、エントリー時のクランプを解消した。回帰テスト `default_params_lie_within_tunable_specs_bounds` を追加。
+   - **[`quality.rs`](../crates/moji-kage-eval/src/quality.rs) & [`metrics.rs`](../crates/moji-kage-eval/src/metrics.rs)**: 最適化ループでのトポロジ評価・距離変換・穴数計数をゼロアロケーション化するため、参照画像側の [`PreparedRefTopology`](../crates/moji-kage-eval/src/quality.rs)（`TopoEvalScratch`）とスレッドローカルな `EdtScratch` / `CounterScratch` を導入し、厳密等価テスト `prepared_ref_topology_matches_compute_topology_summary` を追加した。
+   - **[`corpus.rs`](../crates/moji-kage-eval/src/corpus.rs)・[`optimize.rs`](../crates/moji-kage-eval/src/optimize.rs)・[`gothic/optimize.rs`](../crates/moji-kage-eval/src/gothic/optimize.rs)・[`main.rs`](../crates/moji-kage-cli/src/main.rs)**: IPAmj IVS サンプルを Unicode 全体へ層化抽出（最大 `60` ペア）へ拡張し、`tune` / `tune-gothic` に `--scope multi-objective`・`--ai-catalog`・`--overlay-kage` を統合した（`score_params_multi_objective`・`score_gothic_params_multi_objective`・偽新規穴ペナルティ単体テスト `score_params_multi_objective_penalizes_spurious_new_counters`）。
+
+2. **Sweep 1（`mo1`）・Sweep 2（`mo2`）フルスケール監査結果（基準: `mincho-v6` / `gothic-v4` + PR #59）**:
+
+   **明朝（`quality-audit` 70,203 字 & `audit-all`）**:
+
+| 指標 / コホート | 基準 (`mincho-v6` + PR #59) | Sweep 1 (`mo1`) | Sweep 2 (`mo2`) |
+| :--- | :---: | :---: | :---: |
+| `overall_all` `IoU128` / `IoU48` / `IoU24` / `IoU16` | `0.52151` / `0.51265` / `0.54788` / `0.55788` | `0.51848` / `0.50930` / `0.54477` / `0.55455` | `0.52093` / `0.51179` / `0.54710` / **`0.55881`** |
+| `overall_all` `MInkDiff` / `MC24%` | `+0.00383` / `87.42%` | **`-0.00012`** / `86.74%` | `+0.00229` / `86.69%` |
+| `overall_all` `TopoErr` (`open` / `new` / `miss`) | `22,162` (`2,847` / `36,567` / `474`) | **`21,089`** (`2,909` / **`33,839`** / `485`) | `22,299` (**`2,769`** / `36,976` / `480`) |
+| `overall_all` `TGaps` (`decl` / `prox`) | `1,177` (`29` / `1,150`) | `1,261` (`33` / `1,231`) | `1,244` (`31` / `1,215`) |
+| `acgjm_ai` (`N=2,706`) `M_IoU128` / `M_IoU24` / `M_TopoErr` / `TGaps` | `0.86656` / `0.85985` / `54` / `22 (d=8)` | `0.86346` / `0.85743` / `132` / `28 (d=10)` | **`0.86762`** / **`0.86173`** / `138` / `28 (d=10)` |
+| `IVS` (`8,261` pairs) `margin` / `confused` / `collapsed` | `+0.01586` / `2,861` / `59` | `+0.01565` / `2,895` / `65` | `+0.01568` / `2,866` / `59` |
+| `audit-all` `ipamj_total` (`60,783`) `MeanIoU` / `Cham` / `InkDiff` / `Ctrs` | `0.50869` / `1.6387px` / `+0.00363` / `0.94909` | `0.50568` / `1.6398px` / `-0.00035` / `0.94632` | `0.50807` / **`1.6373px`** / `+0.00212` / `0.94738` |
+| `audit-all` `acgjm_clean` (`6,714`) `MeanIoU` | `0.49851` | `0.49538` | `0.49768` |
+
+   **ゴシック（`audit-gothic` & `quality-audit`）**:
+
+| 指標 / コホート | 基準 (`gothic-v4` + PR #59) | Sweep 1 (`mo1`) | Sweep 2 (`mo2`) |
+| :--- | :---: | :---: | :---: |
+| `tier1_overall` (`45,364`) `MeanIoU` / `Cham` / `InkDiff` / `Ctrs` | `0.51043` / `2.3963px` / `-0.00211` / `0.95616` | **`0.51046`** / **`2.3880px`** / `-0.00590` / `0.95489` | `0.50854` / `2.3960px` / `-0.00478` / `0.95447` |
+| `tier1_kanji` (`30,937`) `MeanIoU` / `InkDiff` / `Ctrs` | `0.59845` / `-0.00055` / `0.96542` | `0.59706` / `-0.00665` / `0.96176` | `0.59618` / `-0.00545` / `0.96212` |
+| `tier1_kana` (`201`) `MeanIoU` / `Cham` / `InkDiff` / `Ctrs` | `0.52198` / `2.6518px` / `+0.00758` / `0.99801` | `0.51653` / `2.6039px` / `-0.00097` / `0.99502` | **`0.52257`** / **`2.6232px`** / **`+0.00576`** / **`1.00000`** |
+| `tier1_high_density` (`33,617`) / `tier1_nonkanji` (`14,226`) `MeanIoU` | `0.49298` / `0.31885` | **`0.49336`** / **`0.32203`** | `0.49148` / `0.31776` |
+| `QA` `GTGaps` / `GC24%` / `IVS collapsed(G)` | `567` / `99.71%` / `108` | **`563`** / `99.60%` / `106` | `784` / `99.69%` / **`102`** |
+| `acgjm_ai` (`N=2,706`) `GTGaps` / `zero_ctr128` / `ctr_loss>=2` | `15` / `6` / `3` | `30` / `12` / `8` | `76` / `21` / `14` |
+
+3. **ゼロ回帰ゲート判定と既定プリセット据え置き判断**:
+   - **明朝**: Sweep 2 (`mo2`) で `acgjm_ai MeanIoU` (`0.86656 -> 0.86762`) や全件 `Chamfer` (`1.6387 -> 1.6373px`)・`IoU16` は伸びたものの、細線化側に振れて全件 `overall IoU128` (`0.52151 -> 0.52093`)・`ipamj_total Ctrs` (`0.94909 -> 0.94738`)・`TopoErr`（`22,162 -> 22,299`, `acgjm_ai` `54 -> 138`）・`TGaps`（`1,177 -> 1,244`）がゼロ回帰ゲートを下回ったため、`mincho-v7` への無理な昇格は見送り **`mincho-v6` を維持** した。
+   - **ゴシック**: Sweep 2 (`mo2`) で仮名コホート（`tier1_kana MeanIoU 0.52198 -> 0.52257`, `Ctrs 1.00000`）は顕著に改善した一方、`density_global_thresh` 低下（`9.52 -> 7.87`）と `open_end_ext` 縮小（`0.228 -> 0.150`）により漢字コホート `MeanIoU`（`0.59845 -> 0.59618`）および `acgjm_ai`（`GTGaps 15 -> 76`, `zero_ctr 6 -> 21`）が後退したため、`gothic-v5` への昇格も見送り **`gothic-v4` を維持** した。
+   - この結果は、グローバルな線形スタイルパラメーター調整単体が現行エンジンのパレートフロンティア近傍に達していることを裏付けており、次段階では **KAGE 定義パッチ・部品共有構造・AI GJ / IVS の直接修正** によってトポロジ欠陥と結合隙間を局所解消する方針を採る。
+

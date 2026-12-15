@@ -83,6 +83,10 @@ enum Command {
         #[arg(long)]
         acgjm: Option<PathBuf>,
         #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
@@ -174,6 +178,8 @@ enum Command {
         dump: PathBuf,
         #[arg(long)]
         ref_font: PathBuf,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
         #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
@@ -463,6 +469,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             dump,
             ipamj,
             acgjm,
+            ai_catalog,
+            overlay_kage,
             out_dir,
             params,
             rounds,
@@ -474,14 +482,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let tune_scope = match scope.as_str() {
                 "full" => TuneScope::Full,
                 "weight-density" => TuneScope::WeightDensity,
+                "multi-objective" => TuneScope::MultiObjective,
                 other => {
                     return Err(format!(
-                        "invalid --scope '{other}' (expected 'full' or 'weight-density')"
+                        "invalid --scope '{other}' (expected 'full', 'weight-density', or 'multi-objective')"
                     )
                     .into());
                 }
             };
-            let store = load_dump_with_history(&dump)?;
+            let mut store = load_dump_with_history(&dump)?;
+            if let Some(ref p) = ai_catalog {
+                let ov = ai_catalog::overlay_ai_catalog(&mut store, p)?;
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
+                );
+            }
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
                 .as_ref()
@@ -531,29 +562,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
 
             println!(
-                "Tuning complete ({} rounds): obj {:.5} -> {:.5}",
-                rounds, res.provenance.objective_before, res.provenance.objective_after
+                "Tuning complete ({} rounds, scope={}): obj {:.5} -> {:.5}",
+                rounds, scope, res.provenance.objective_before, res.provenance.objective_after
             );
             println!(
-                "  Tuning:        IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px",
+                "  Tuning:        IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
                 res.before.tuning.mean_iou,
                 res.after.tuning.mean_iou,
                 res.before.tuning.mean_chamfer_px,
-                res.after.tuning.mean_chamfer_px
+                res.after.tuning.mean_chamfer_px,
+                res.before.tuning.mean_ink_diff,
+                res.after.tuning.mean_ink_diff
             );
             println!(
-                "  IPAmj Holdout: IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px",
+                "  IPAmj Holdout: IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
                 res.before.ipamj_holdout.mean_iou,
                 res.after.ipamj_holdout.mean_iou,
                 res.before.ipamj_holdout.mean_chamfer_px,
-                res.after.ipamj_holdout.mean_chamfer_px
+                res.after.ipamj_holdout.mean_chamfer_px,
+                res.before.ipamj_holdout.mean_ink_diff,
+                res.after.ipamj_holdout.mean_ink_diff
             );
             println!(
-                "  acgjm Holdout: IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px",
+                "  acgjm Holdout: IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
                 res.before.acgjm_holdout.mean_iou,
                 res.after.acgjm_holdout.mean_iou,
                 res.before.acgjm_holdout.mean_chamfer_px,
-                res.after.acgjm_holdout.mean_chamfer_px
+                res.after.acgjm_holdout.mean_chamfer_px,
+                res.before.acgjm_holdout.mean_ink_diff,
+                res.after.acgjm_holdout.mean_ink_diff
+            );
+            println!(
+                "  IVS preserved ({} pairs): {:.1}% -> {:.1}%",
+                corpus.ivs_pairs.len(),
+                res.before.ivs_preservation_rate * 100.0,
+                res.after.ivs_preservation_rate * 100.0
             );
         }
         Command::BuildFont {
@@ -811,6 +854,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::TuneGothic {
             dump,
             ref_font,
+            overlay_kage,
             out_dir,
             params,
             rounds,
@@ -824,14 +868,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "weight-density" => TuneScope::WeightDensity,
                 "kana-balance" => TuneScope::KanaBalance,
                 "kana-only" => TuneScope::KanaOnly,
+                "multi-objective" => TuneScope::MultiObjective,
                 other => {
                     return Err(format!(
-                        "invalid --scope '{other}' (expected 'full', 'weight-density', 'kana-balance', or 'kana-only')"
+                        "invalid --scope '{other}' (expected 'full', 'weight-density', 'kana-balance', 'kana-only', or 'multi-objective')"
                     )
                     .into());
                 }
             };
-            let store = load_dump_with_history(&dump)?;
+            let mut store = load_dump_with_history(&dump)?;
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
+                );
+            }
             let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
             let corpus = build_gothic_corpus(&store, &ref_f, tuning_count, holdout_count)?;
             let init = load_gothic_params(params.as_ref())?;
@@ -869,8 +923,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
 
             println!(
-                "Gothic tuning complete ({} rounds): obj {:.5} -> {:.5}",
-                rounds, res.provenance.objective_before, res.provenance.objective_after
+                "Gothic tuning complete ({} rounds, scope={}): obj {:.5} -> {:.5}",
+                rounds, scope, res.provenance.objective_before, res.provenance.objective_after
             );
             println!(
                 "  Tuning:        IoU {:.4} -> {:.4} | Chamfer {:.2} -> {:.2}px | Ink {:+.4} -> {:+.4}",
@@ -891,11 +945,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 res.after.holdout.mean_ink_diff
             );
             println!(
-                "  Kana Holdout:  IoU {:.4} -> {:.4} | Kanji Holdout: IoU {:.4} -> {:.4}",
+                "  Kana Holdout:  IoU {:.4} -> {:.4} (Ink {:+.4} -> {:+.4}) | Kanji Holdout: IoU {:.4} -> {:.4} (Ink {:+.4} -> {:+.4})",
                 res.before.kana_holdout.mean_iou,
                 res.after.kana_holdout.mean_iou,
+                res.before.kana_holdout.mean_ink_diff,
+                res.after.kana_holdout.mean_ink_diff,
                 res.before.kanji_holdout.mean_iou,
-                res.after.kanji_holdout.mean_iou
+                res.after.kanji_holdout.mean_iou,
+                res.before.kanji_holdout.mean_ink_diff,
+                res.after.kanji_holdout.mean_ink_diff
             );
         }
         Command::AuditGothic {
