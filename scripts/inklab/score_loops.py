@@ -34,12 +34,12 @@ def predictions(root, split, style):
         return rows, z["raw"][:, k], z[style], record
 
 
-def freeze(folder, style, name, shapes, record, credit):
+def freeze(folder, style, name, shapes, record, credit, *, preserve=False):
     valid = [i for i, letter in enumerate(record["chars"]) if ord(letter) in shapes]
     assert valid and len(valid) == len(shapes)
     title = "Ink Lab Loops " + style.title() + " " + name.replace("_", " ").title()
     file = folder / (name + ".otf")
-    file.write_bytes(build_otf(shapes, title, credit))
+    file.write_bytes(build_otf(shapes, title, credit, preserve=preserve))
     points = np.array([sum(len(p) for _, p in paths) for paths in shapes.values()])
     return dict(path=file.name, sha=hash_of(file), indices=valid, points=points.tolist())
 

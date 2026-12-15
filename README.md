@@ -15,6 +15,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 - [文選 作字室の試作。手本16字から明朝・ゴシックの肉付けと余白を学ぶ](docs/type-lab.md)
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
+  - 漢字の作字　[偏と旁を組む。新しい組み合わせを編集し、明朝・ゴシックの OTF と SVG を保存](presets/ink-lab/compose.html)（HTML を保存して開く）
   - 漢字とかな　[試し刷り](presets/ink-lab/specimen.png) · [偏と冠を動かす](presets/ink-lab/motions.html) · [輪郭を直してフォントを作る](presets/ink-lab/forms.html) · [2,048字で欠けた線を探す](presets/ink-lab/recheck.html)
   - 崩し字　[古典籍7冊の書風を比べる](presets/ink-lab/books.html) · [変体仮名を選ぶ](presets/ink-lab/spelling.html) · [ことばを連ねる。自分の文を生成して縦組みフォントにする](presets/ink-lab/brush.html)（HTML を保存して開く）
 

@@ -275,6 +275,28 @@ def collect(root):
                 selected={x: v for x, v in best.items() if x not in ("sec", "peak_mib", "peak")},
                 sha256=hash_of(root / key / "model.safetensors"),
             )
+    if (root / "compose/numeric.json").is_file() and (root / "compose/actions.json").is_file():
+        row = result["composer"] = {}
+        row["numeric"] = take("compose/numeric")
+        row["edits"] = take("compose/actions")
+        assert row["numeric"]["file"] == row["edits"]["file"]
+        row["layers"] = {}
+        for style in ("mincho", "gothic"):
+            v = take("optical-val/" + style + "/spatial")
+            assert v["records"] == hash_of(root / "optical-val" / style / "spatial.npz")
+            row["layers"][style] = v
+        trained = hash_of(root / "rays-model/model.safetensors")
+        for trial in row["numeric"]["results"]:
+            assert trial["stamp"]["network"] == trained
+            for style in ("mincho", "gothic"):
+                assert trial["stamp"][style] == hash_of(root / "rays" / style / "shape.bin")
+        if (root / "study-pairs.json").exists():
+            study = row["study"] = take("study-pairs")
+            assert study["primary"]["networks"]["rays-model"]["stamp"] == trained
+        else:
+            study = row["study"] = take("choice-pairs")
+        for trial in row["numeric"]["results"]:
+            assert trial["method"] == study["selection"]["vector"]
     result["inputs_sha256"] = refs
     return result
 

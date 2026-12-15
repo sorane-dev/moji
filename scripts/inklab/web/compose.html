@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>偏と旁を組む　作字実験室</title>
+<!--STYLE-->
+</head>
+<body>
+<header><b>作字実験室　／　漢字</b><nav><a href="#art">字形</a><a href="#shelf">試し刷り</a><a href="#notes">出典</a><span>単独版</span></nav></header>
+<main>
+<div id="lead"><div><h1>偏と旁を組む</h1><p>相手の線と余白を読み、元の曲線の節点と制御点を動かします。</p></div>
+<div id="type" class="seg"><button data-style="mincho" aria-pressed="true">明朝</button><button data-style="gothic" aria-pressed="false">ゴシック</button></div></div>
+<p id="status" role="status" aria-live="polite">部品と推定器を開いています…</p>
+<noscript>ローカルで計算するため、このファイルで JavaScript を有効にしてください。</noscript>
+<div id="bench" aria-busy="true">
+<section id="source" class="panel">
+<h2><span class="num">一</span>文字を選ぶ</h2>
+<form id="lookup" class="line"><input id="request" type="text" value="杜" autocomplete="off" spellcheck="false" aria-label="一文字または左右・上下の構成式" placeholder="漢字 または ⿰木土"><button class="primary">組む</button></form>
+<div id="examples" class="line"></div>
+<div id="origin"></div>
+<div class="space"></div>
+<div class="line spread"><h3>部品の組み合わせ</h3><div id="op" class="seg"><button data-op="⿰">左右</button><button data-op="⿱">上下</button></div></div>
+<div id="slots"></div>
+<div class="line">
+<button id="apply" class="wide">この二つで組む</button>
+<button id="swap" title="二つの入力を交換" aria-label="二つの部品の入力を交換">入替</button>
+</div>
+<div id="matches"></div>
+<p class="sub" id="size"></p>
+</section>
+<section id="art" aria-labelledby="formula">
+<div id="titlebar" class="line spread"><b id="formula"></b><small id="category"></small><span class="push"></span>
+<button id="undo" title="一つ戻す（Ctrl Z）">戻す</button><button id="redo" title="やり直す（Ctrl Shift Z）">進む</button></div>
+<div id="paper">
+<svg id="drawing" tabindex="0" role="img" aria-label="作字中の輪郭。矢印キーで部品や選択点を動かせます" viewBox="-55 -55 1110 1110" xmlns="http://www.w3.org/2000/svg">
+<g id="grid">
+<path d="M0 0H1000V1000H0Z"/>
+<path d="M0 500H1000M500 0V1000 M250 0V1000 M750 0V1000 M0 250H1000 M0 750H1000 M0 0L1000 1000 M1000 0L0 1000" stroke-dasharray="8 10"/>
+</g>
+<g id="before"></g><g id="ink"></g><g id="knots"></g>
+</svg>
+</div>
+<div class="line spread" id="views"><div class="seg"><button data-view="print">墨</button><button data-view="parts">部品</button><button data-view="diff">補正前と重ねる</button><button data-view="nodes">点を直す</button></div>
+<label><input type="checkbox" id="mesh" checked>地割</label></div>
+<div id="legend" class="sub"></div>
+</section>
+<section class="panel" id="motion">
+<h2><span class="num">二</span>線と余白を調える</h2>
+<div id="thumbnails"></div>
+<div class="line spread"><label for="strength">推定した移動量</label><output id="percent" for="strength"></output></div>
+<input id="strength" type="range" min="0" max="160" step="1" value="100">
+<div class="line" id="levels"><button data-level="0">据え置き</button><button data-level="100">推定値</button><button data-level="140">強め</button></div>
+<small id="measure"></small>
+<div class="space"></div>
+<div class="line spread"><h3>手で補正</h3><div class="seg" id="side"><button data-side="0">左</button><button data-side="1">右</button></div></div>
+<div id="tools"></div>
+<div id="handle"></div>
+<button id="restore">この部品を戻す</button>
+<details id="carry"><summary>この部品の修正をほかの字にも使う</summary>
+<p class="sub">試し刷りのうち、同じ位置で同じ用例の輪郭を使っている字に、位置・倍率・点の修正を写します。各字の推定は残ります。</p>
+<button id="transfer">対象を見る</button></details>
+</section>
+</div>
+<section id="shelf" class="panel">
+<div class="line spread"><h2><span class="num">三</span>試し刷り</h2><small id="total"></small></div>
+<div class="line assemble">
+<label for="point">割り当て</label><input id="point" type="text" spellcheck="false" autocomplete="off" maxlength="10" placeholder="U+E000" aria-label="漢字、私用文字またはU+の文字番号">
+<button id="private">空き私用字</button>
+<button class="primary" id="keep">組版に加える</button>
+<span class="push"></span>
+<label for="many">まとめて</label><input id="many" type="text" placeholder="杜桜松樺杵" autocomplete="off" aria-label="一度に加える漢字"><button id="addMany">加える</button></div>
+<div id="assigned" class="sub"></div>
+<div id="cards"></div>
+<div id="specimen"></div>
+<div class="line" id="proofControls">
+<button id="remove">選択字を外す</button>
+<label>大きさ<input id="printSize" type="range" min="14" max="128" value="48"><output id="px">48 px</output></label>
+<label><input type="checkbox" id="tategaki">縦組み</label>
+<label><input type="checkbox" id="invert">白抜き</label>
+</div>
+<div class="space"></div>
+<div class="line">
+<button id="download" class="primary">一式を保存</button>
+<button id="pick">編集記録を開く</button><input type="file" id="file" accept=".json" hidden>
+<button id="copySVG">作字中の SVG</button><span class="sub" id="scope"></span>
+</div>
+<p class="sub">一式は試作フォント（OTF）、部品を別々のパスにした SVG、編集記録（JSON）、出典と利用条件を含む ZIP。編集記録は同じ版で開けます。試し刷りは書体ごとに保持し、ページを閉じると消えます。</p>
+</section>
+<section id="notes">
+<h2>作り方と出典</h2>
+<div class="notes">
+<div><h3>どこまで学習したか</h3>
+<p>位置を区別して部品の輪郭を集め、その代表を入力にします。線の両側を通る断面、隣り合う点や相手との関係から、同じ曲線の点をどこに動かすかを推定します。用例数はその形を集めた字の数です。手直しはこのページの中だけに残ります。</p></div>
+<div><h3>校正してから使う</h3>
+<p>辞書の件数は組み合わせを引けた数です。日本語の字形、画の過不足、交差、端の欠け、印刷品質は保証できません。対象は左右と上下の二部品です。「試験字」は完成字を学習から外し、その部品がほかの字に出ることは許しました。既存の字も試作の形で表示されます。</p></div>
+<div><h3>資料と利用条件</h3>
+<p>書体資料は Adobe の Noto CJK。派生フォントは SIL Open Font License 1.1 に従います。構成式は Andrew West の <a href="https://babelstone.co.uk/CJK/IDS.HTML" rel="noreferrer">BabelStone IDS</a>（2025年6月27日）。J 指定を優先。外部通信なしで生成・保存できます。</p>
+<details><summary>権利表示と利用条件</summary><pre id="notice"></pre></details></div>
+</div>
+</section>
+</main>
+<!--PAIR-->
+</body>
+</html>

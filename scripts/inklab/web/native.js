@@ -190,6 +190,7 @@ function selectLayer(j){
     text+="　輪郭 "+t.totals.observed[0]+" 点 ／ 推定 "+Math.round(t.totals.expected[0])+" 点";
     if(t.totals.penalty>160)text+="　点数の差が大きいため要確認";
   }
+  if(t.revision&&t.shift)text+="　線と余白から再推定　2部品の座標移動は平均 "+(t.shift.mean*1000/128).toFixed(1)+"（千分の一字）";
   if(t.correction)text+="　"+({marks:"点の配置を補正",repeat:"繰り返しの間隔を補正",complexity:"別の用例を使用"}[t.correction]||"");
   $("details").textContent=text;
   $("alts").replaceChildren();

@@ -14,6 +14,11 @@ TRIALS = [
         [
             ("studio", "作字する", "構成式や手本を与え、SVGやフォントを手元で作る"),
             (
+                "compose",
+                "偏と旁を組む",
+                "完成像を与えず二つの輪郭から作字。試し刷りの組版と OTF を保存する単独版",
+            ),
+            (
                 "native",
                 "部品から作字",
                 "任意の構成式から輪郭を組む。用例の入替・点の編集・OTF の出力",
@@ -136,6 +141,7 @@ def build(root=ROOT, include_proofs=True):
         ("motions", "motions"),
         ("recheck", "recheck"),
         ("brush", "brush"),
+        ("compose", "compose"),
         ("forms", "forms"),
         ("books", "books"),
     ):

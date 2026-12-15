@@ -235,6 +235,7 @@ def build_otf(
     variants=None,
     positions=None,
     vertical=None,
+    preserve=False,
 ):
     """Sequences map a character string to a shape key. Internal keys above
     Unicode are deliberately left out of all cmap subtables.
@@ -260,7 +261,9 @@ def build_otf(
         if ch is not None:
             draw(shapes[ch], pen, True, True)
             draw(shapes[ch], bounds_pen, True, True)
-        strings[g] = pen.getCharString()
+        # The local composer allows moving each individual point. A
+        # Type 2 optimizer may coalesce even a short backtracking line.
+        strings[g] = pen.getCharString(optimize=not preserve)
         if ch is not None and sum(len(p) for _, p in shapes[ch]) > 8000:
             # A severely undertrained image model may yield pure noise.
             # Don't hand the user a font the rasterizer will refuse to load.

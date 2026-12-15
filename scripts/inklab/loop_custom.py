@@ -16,7 +16,7 @@ from loop_model import Lexicon
 from loop_press import Unsupported
 from pieces_data import STYLES
 
-ENGINES = ["outline", "strict", "seated", "image", "optical", "counts", "guard"]
+ENGINES = ["outline", "strict", "seated", "image", "optical", "counts", "guard", "spacing"]
 
 
 @lru_cache(maxsize=2)
@@ -144,7 +144,7 @@ def bottom_up(lib, work, raw, style, engine, detail):
         from loop_totals import Totals
 
         counts = Totals(lib.corpus.folder.parent, lib)
-    if engine in ("optical", "counts", "guard"):
+    if engine in ("optical", "counts", "guard", "spacing"):
         from body_balance import query, retouch
 
         advice = query(lib, work.units)
@@ -180,7 +180,7 @@ def bottom_up(lib, work, raw, style, engine, detail):
                 meta = by_role(lib, q, marks)
             if not all(len(f) for f in forms):
                 raise Unsupported("部品が空になりました")
-            if engine in ("optical", "counts", "guard") and i in advice:
+            if engine in ("optical", "counts", "guard", "spacing") and i in advice:
                 forms, meta = retouch(lib, forms, meta, guide, advice[i], counts=counts)
                 if engine == "guard":
                     from loop_guard import review
@@ -210,7 +210,16 @@ def bottom_up(lib, work, raw, style, engine, detail):
                     next_meta.append(m | dict(operator=op, position=slot, location=[slot]))
             forms, meta = next_forms, next_meta
         result.append((forms, meta))
-    return [result[i] for i in work.index]
+    ordered = [result[i] for i in work.index]
+    if engine == "spacing":
+        from counterform_edit import revise, valid, SELECTED
+
+        rows = []
+        for i, (parts, ports) in zip(work.index, ordered, strict=True):
+            f = work.units[i].recipe
+            rows.append((parts, ports, f, valid(ports, f)))
+        return revise(lib.corpus.folder.parent, style, rows, raw[work.index, s], SELECTED)
+    return ordered
 
 
 def branch_pen(root, style, ids, chars, mode, engine, detail, custom, device):

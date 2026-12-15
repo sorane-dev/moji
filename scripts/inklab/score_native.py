@@ -13,7 +13,7 @@ from role_notice import notices
 from sources import ROOT, hash_of
 from score_loops import predictions, freeze, scores, save
 
-ENGINES = ["outline", "optical", "counts", "guard"]
+ENGINES = ["outline", "optical", "counts", "guard", "spacing"]
 
 
 def run(a):
@@ -46,8 +46,10 @@ def run(a):
     )
     if a.engine in ("counts", "guard"):
         record["totals"] = hash_of(root / "loop-totals" / (a.style + ".json"))
-    if a.engine in ("optical", "counts", "guard"):
+    if a.engine in ("optical", "counts", "guard", "spacing"):
         record["layout"] = hash_of(root / "body-model/config.json")
+    if a.engine == "spacing":
+        record["revision"] = hash_of(root / "counterform/model.safetensors")
     paper = {}
     for ch, (parts, notes) in zip(record["chars"], results, strict=True):
         copied = any(p.get("traced", False) for p in notes)

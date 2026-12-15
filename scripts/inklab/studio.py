@@ -192,10 +192,12 @@ def process(root, obj, folder):
         ):
             raise ValueError("部品の点数を推定するには loop_totals を実行してください")
         if (
-            a.engine in ("optical", "counts", "guard")
+            a.engine in ("optical", "counts", "guard", "spacing")
             and not (root / "body-model/config.json").is_file()
         ):
             raise ValueError("部品の位置を学習してください。body_data と body_model が必要です")
+        if a.engine == "spacing" and not (root / "counterform/model.safetensors").is_file():
+            raise ValueError("線と余白の補正には train_counterform で学習した重みが必要です")
         if not (root / "tree/model.safetensors").is_file() or (
             a.engine != "image" and not (root / "loop-model" / a.style / "config.json").is_file()
         ):

@@ -301,6 +301,9 @@ def run(a):
         engine=a.engine,
         mode=a.mode,
         model=hash_of(a.root / "tree/model.safetensors"),
+        revision=hash_of(a.root / "counterform/model.safetensors")
+        if a.engine == "spacing"
+        else None,
         book=lib.book.stamp if lib is not None else None,
         specified=bool(a.ids),
         notice=note,

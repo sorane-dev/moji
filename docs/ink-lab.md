@@ -4,7 +4,16 @@
 
 ## まず自分で見比べる
 
-**入力から作字までを試すなら [ことばを連ねる](../presets/ink-lab/brush.html)**。GitHub のファイル画面で「Download raw file」を押し、約12 MB の HTML を保存してブラウザで開く。この1ファイルに字母を提案するモデル、字の配置を組むモデル、一列の墨を生成するモデルとフォント出力を収めた。Python、GPU、通信は不要。
+**漢字の作字なら [偏と旁を組む](../presets/ink-lab/compose.html)**。GitHub の「Download raw file」で約14 MB の HTML を保存し、現行の Chrome などで開く。1ファイルで動き、学習環境もネット接続も不要。KAGE、目的字の見本画像、画像生成モデルは使わない。位置が決まった二部品の曲線を入力にして、両側の線と空きに合わせて点を動かす。
+
+1. 「杜」を選ぶ。「補正前と重ねる」で、木偏の縦棒と、土の二本の横棒が動く量を比べる。「据え置き」なら学習した部品の代表をそのまま並べる。「蓋」では上下の部品で試せる。
+2. 「まとめて」に「杜松桜樺飴蓋」を入れて「加える」。杜の木偏を左へ動かし、「この部品の修正をほかの字にも使う」を開く。同じ位置で同じ用例を使う松・桜・樺に移せる。杜自体は「組版を更新」で変更を反映する。1字だけ違う用例を使いたいときは、左の部品見本で変更し、改めて更新する。
+3. 創作字は左右や上下を指定して二つの部品を選ぶか、`⿰木石` のような式を直接入れる。明示的に文字を指定するまでは私用領域に置く。同じ式の登録字があれば、その番号も選べる。「点を直す」で節点や制御点を選び、矢印キーで1単位、Shift と併用で10単位動かす。全角1,000単位。
+4. 「一式を保存」で試し刷りの全字を1本の CFF 形式 OTF と字別 SVG にする。出典、ライセンス、組み方、座標も同梱。編集を再開するときは ZIP から `edit.json` を展開して同じ版で開く。試し刷りが空なら作字中の1字を保存する。明朝とゴシックを別々に最大96字ずつ置ける。閉じる前に各々保存する。
+
+部品は明朝7,133、ゴシック7,148通り。最上位が左右か上下で、両部品を引ける式を持つ符号位置は少なくとも一方で58,977、両方で58,733。**試験済みの字数ではない。** J 指定のない式や稀な部品では、地域字形の違い、欠画、衝突に特に注意。手直しは同じ部品に明示的に転記する機能で、重みの再訓練はしない。
+
+**崩し字の生成を試すなら [ことばを連ねる](../presets/ink-lab/brush.html)**。GitHub のファイル画面で「Download raw file」を押し、約12 MB の HTML を保存してブラウザで開く。この1ファイルに字母を提案するモデル、字の配置を組むモデル、一列の墨を生成するモデルとフォント出力を収めた。Python、GPU、通信は不要。
 
 1. 「山の花の色」の二つの「の」を見る。右の A から左の B へ、最初の「の」だけ `𛂙`（乃、U+1B099）に変えた。表示を「A と B の差」にすると、隣の字にまで届く変化を見られる。
 2. 書きたい言葉に「はるのよにはなをみる」を入れ、「本の指定」を替える。「候補の根拠」で二つの「は」を比べ、「B に使う」を押す。表で一つずつ字母を替えてもよい。「二列を描き比べる」を押して確認する。
@@ -141,6 +150,7 @@ python "$p/serve.py" --port 8765
 | --- | --- |
 | `outline` | 位置の合う輪郭と他の位置の用例を使い、組めない場合に予測画像から起こす。既定値 |
 | `optical` | さらに `body_model` が予測した部品の四辺、重心、黒の量と分布で用例と配置を再検討 |
+| `spacing` | `optical` の二部品を印面の予測に基づいて動かす。後述の `counterform` を学習しておく |
 | `counts` | `optical` で他の字から借りた部品の点数を、完成字の総点数から別に学んだ予測と照合 |
 | `guard` | `counts` に点の配置、繰り返しや囲みの補正を加えた探索用。過剰に整列させる場合もある |
 | `strict` | `outline` で予測画像からの輪郭化が必要な場合は停止 |
@@ -199,6 +209,47 @@ python "$p/recheck.py" --root "$r"
 ```
 
 [試験方法と結果](ink-lab-research.md#取り置く文字を替えても穴や合流の傾向は再現するか)を参照。`recheck.py` は採点に使った二値の印面を全件書き出す。
+
+### 二部品の線と余白を学習し、単独版を作る
+
+`loop-model`、`body-model`、`loop-data/compose.npy` と `optical-val`、`optical-test` の生成まで済ませる。`counterform_data` は学習字の完成した三次曲線を他の字の対応点と並べる。`counterform_features` は印面を使う補正、`rays_data` は輪郭だけから作る補正のための前処理。後者はホスト上の `rustc`、HTML の作成にはさらに `wasm32-unknown-unknown` ターゲットが必要。Rust 1.98.1で検証した。
+
+```sh
+for style in mincho gothic; do
+  for split in val test; do
+    python "$p/portions.py" --style "$style" --split "$split"
+  done
+  python "$p/proof_spacing.py" --style "$style" --split val
+  for stage in counterform_data counterform_features rays_data rays_inventory; do
+    python "$p/$stage.py" --style "$style"
+  done
+done
+python "$p/train_counterform.py" --device "$device" --resume
+python "$p/train_counterform.py" --device "$device" --vector --resume
+python "$p/train_counterform.py" --device "$device" --vector --plain --resume
+modes="point soft strong contour stem sure"
+for style in mincho gothic; do
+  python "$p/score_counterform.py" --style "$style" --split val --out "$d/fixed-val"
+  python "$p/score_counterform.py" --style "$style" --split val --methods optical $modes --out "$d/motion-val"
+  python "$p/score_rays.py" --style "$style" --split val --methods center regress $modes affine --out "$d/rays-sweep"
+done
+python "$p/report_counterform.py" --select-only
+for style in mincho gothic; do
+  python "$p/score_native.py" --engine spacing --style "$style" --split test
+  python "$p/score_counterform.py" --style "$style" --split test --methods optical separate contour soft
+  python "$p/score_rays.py" --style "$style" --split test
+done
+python "$p/report_counterform.py"
+python "$p/portable_pair.py"
+python "$p/verify_pair.py" --count 192 --out "$d/compose/numeric.json"
+python "$p/verify_pair_ui.py" --out "$d/compose/actions.json"
+rustc --edition=2024 --test -O "$p/rays.rs" -o "$d/compose/raystest"
+"$d/compose/raystest"
+```
+
+`train_counterform.py --vector` は試験字の画像を生成器に渡さない。`--plain` は同じ形のネットワークで断面と面積など64変数を伏せる対照。`report_counterform` はこの実験で選んだ補正の強さと再実行した検証の最良設定が一致するか確認する。乱数やライブラリの違いで選択が変わった場合は、試験結果を開く前に `counterform_edit.py` の `SELECTED` と `rays_inventory.py` の `VECTOR_MODE` を検証結果に合わせ、`affine` と `plain` を同じ強さで再計算する。
+
+`verify_pair` は PyTorch と配布版の点の移動、整数への丸め、Python の CFF とブラウザの CFF の再印刷を照合する。`verify_pair_ui` は実際に字形を編集し、ほかの字に写し、SVG と OTF を照合して編集記録を再読込する。フォントの読み込みには Chrome と HarfBuzz を使う。`spacing` は画像予測を使う経路。単独版と別に、[ローカルの輪郭編集](http://127.0.0.1:8765/native.html?engine=spacing&text=杜図縄)で試せる。
 
 ### 古典籍の単字と変体仮名
 

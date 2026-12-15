@@ -25,7 +25,7 @@ import studio
 from sources import ROOT
 from viewer import stylesheet
 
-PAGES = "index studio specimen motions native forms recheck spelling linked brush folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
+PAGES = "index studio specimen motions native forms compose recheck spelling linked brush folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
 CAST_DIRS = ["cast-test-test/fonts", "cast-test-gallery/fonts"]
 DIRECTORIES = [
     "jibo-demo",
@@ -211,7 +211,7 @@ class Local(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        standalone = urlsplit(self.path).path == "/brush.html"
+        standalone = urlsplit(self.path).path in ("/brush.html", "/compose.html")
         policy = (
             "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
             if standalone
