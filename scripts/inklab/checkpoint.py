@@ -409,6 +409,10 @@ def collect(root):
         from panel_record import record as panels
 
         result["kana_context"] = panels(root, take)
+        if (root / "panel-final/air-counter.json").is_file():
+            from joined_record import record as join_record
+
+            result["kana_choices"] = join_record(root, take, result["kana_context"])
     result["inputs_sha256"] = refs
     return result
 

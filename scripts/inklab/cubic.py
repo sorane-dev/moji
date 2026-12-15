@@ -39,12 +39,15 @@ def unpack_commands(record):
         raise ValueError("open subpath")
 
 
-def draw(paths, pen, up=True, rounded=False):
+def draw(paths, pen, up=True, rounded=False, fraction_bits=0):
     for ops, p in paths:
         coords = p.astype("float64") * (1000.0 / 128.0)
         if up:
             coords[:, 1] = 880 - coords[:, 1]
-        if rounded:
+        if rounded and fraction_bits:
+            unit = 1 << fraction_bits
+            coords = np.rint(coords * unit) / unit
+        elif rounded:
             coords = coords.round().astype("int32")
         xy = list(map(tuple, coords.tolist()))
         i = 0
@@ -236,10 +239,16 @@ def build_otf(
     positions=None,
     vertical=None,
     preserve=False,
+    fraction_bits=0,
 ):
     """Sequences map a character string to a shape key. Internal keys above
     Unicode are deliberately left out of all cmap subtables.
+
+    If requested, snap absolute coordinates on a binary subgrid before
+    differencing. All Type 2 relative operands are then exactly representable.
     """
+    if fraction_bits not in range(17):
+        raise ValueError("CFF fractional precision must be between 0 and 16 bits")
     builder = FontBuilder(1000, isTTF=False)
     builder.font.recalcTimestamp = False
     builder.font["head"].created = builder.font["head"].modified = TIMESTAMP
@@ -256,15 +265,17 @@ def build_otf(
     vmetrics = {}
     for ch, g in [(None, ".notdef"), (None, "space"), *cmap.items()]:
         advance = 0 if ch in zero_width else 500 if g == "space" else 1000
-        pen = T2CharStringPen(advance, None)
+        pen = T2CharStringPen(advance, None, roundTolerance=0.0 if fraction_bits else 0.5)
         bounds_pen = BoundsPen(None)
         if ch is not None:
-            draw(shapes[ch], pen, True, True)
-            draw(shapes[ch], bounds_pen, True, True)
+            draw(shapes[ch], pen, True, True, fraction_bits)
+            draw(shapes[ch], bounds_pen, True, True, fraction_bits)
         # The local composer allows moving each individual point. A
         # Type 2 optimizer may coalesce even a short backtracking line.
         strings[g] = pen.getCharString(optimize=not preserve)
-        if ch is not None and sum(len(p) for _, p in shapes[ch]) > 8000:
+        if ch is not None and sum(len(p) for _, p in shapes[ch]) > (
+            5000 if fraction_bits else 8000
+        ):
             # A severely undertrained image model may yield pure noise.
             # Don't hand the user a font the rasterizer will refuse to load.
             import copy

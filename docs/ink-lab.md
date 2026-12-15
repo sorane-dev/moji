@@ -658,6 +658,27 @@ python "$p/touch_counter.py"
 
 `touch-series/switch.json` などに検索の成績を保存する。`panel-test/both-touch` で比較できる。`old` は前節の `cord` と同じ指定で作字したもの。`morph` では複数の見本の線の曲がり方の分布と方向の平均も使った。`panel-test/touch-counter.json` は字の大きさと閉じた白の検査結果。
 
+#### かなの別形の選択、閉じた白、接線の精度
+
+`kana_fit.py` と `kana_lens.py` の出力と `touch_metric.py` までの訓練済み重みを使う。上で `--refs` に全4条件を入れて試し刷りを済ませておく。`--split extra` は選択可能な別形の範囲だけを検証する。`kana_joinery.py` は実際に CFF で保存したファイルを開き直して計測する。`--report` は4条件の出力が揃った時に使う。
+
+```bash
+python "$p/link_check.py"
+python "$p/kana_elect.py" --train --split val test final extra
+python "$p/joined_book.py" --split val test final --refs four kanji kana both
+python "$p/touch_counter.py" --layout joined
+python "$p/counter_rules.py" --build --split val test final
+rustc --edition=2024 -D warnings --test -O "$p/kana_space.rs" -o "$d/kana-cubic/spacetest"
+"$d/kana-cubic/spacetest"
+python "$p/kana_space.py" --compile --verify
+python "$p/air_book.py" --split val test final --refs four kanji kana both
+python "$p/touch_counter.py" --layout air
+python "$p/kana_joinery.py" --split val test final --refs four kanji kana both --report
+python "$p/checkpoint.py"
+```
+
+[各案の比較と適用範囲](ink-lab-research.md#きの書き方からさのつなぎを選べるか)と `results.json` の `kana_choices` を参照。`panel-test/both-air` の `both-rooms-02.otf` は、明朝の太字32字から推定した38字。`panel-test/both-grid/both-exact-02.otf` は同じ案を接線補正付き・小数16ビットで保存したもの。どちらも元書体と別名で、利用条件は隣の `Training-OFL.txt` に収録した。
+
 ### 古典籍の単字と変体仮名
 
 ```sh

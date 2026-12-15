@@ -64,14 +64,23 @@ def editions(root, take, key, pose, methods, kind, plan):
         assert info["config"]["differential"] == stamps()
         assert info["config"]["settings"] == {k: list(OPTIONS[k]) for k in methods if k != "base"}
         results["tuning"] = info["config"]["settings"]
-    if kind == "touch":
+    if kind in ("touch", "joined", "air"):
         from kana_lens import stamps
         from kana_planfit import OPTIONS
 
         assert info["config"]["differential"] == stamps()
         assert info["config"]["metric"] == hash_of(root / "touch-metric/weights.json")
         assert info["config"]["settings"] == dict(cord=list(OPTIONS["cord"]))
-    if kind in ("cubic", "optics", "touch"):
+    if kind in ("joined", "air"):
+        assert info["config"]["alternates"] == hash_of(root / "kana-cubic/alternates.json")
+    if kind == "air":
+        from air_book import RECIPES
+        from kana_space import version
+
+        assert info["config"]["counter"] == hash_of(root / "kana-cubic/counter-model.json")
+        assert info["config"]["widen"] == version()
+        assert info["config"]["recipes"] == {k: list(v) for k, v in RECIPES.items()}
+    if kind in ("cubic", "optics", "touch", "joined", "air"):
         audit = take(part + "/audit")
         assert audit["edition"] == metrics["edition"]
         assert info["config"]["engine"] == hash_of(Path(__file__).with_name("kana_pressure.rs"))
