@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f7f2">
+<meta name="description" content="明朝とゴシックの鱗・払い・はねを手本16字から生成する、ブラウザで動く作字の実験室。KAGEと見比べて、SVGと試作フォントに書き出せます。">
+<title>筆端の実験室 ｜ moji</title>
+<link rel="stylesheet" href="ink.css">
+</head>
+<body>
+<header class="mast">
+ <div class="row"><a class="brand" href="/"><svg width="34" height="25" viewBox="0 0 34 25" aria-hidden="true"><path d="M1 14H16V18H1Z" fill="currentColor"/><path d="M16 14H20L25 6Q34 13 33 16Q33 18 30 18H16Z" fill="#ad402d"/></svg>moji</a><span class="tag">作字研究</span></div>
+ <nav><a href="#space">画間の白</a><a href="#study">実験結果</a><button data-choice class="textbutton">目隠し比較</button></nav>
+</header>
+<main>
+<section class="intro">
+ <div>
+  <h1>筆端の実験室</h1>
+  <p>字の骨格を保ったまま、手本16字から鱗・払い・はねを描き直します。</p>
+ </div>
+ <div class="row tools"><button id="openSource" class="quiet">手本・編集の読込</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
+</section>
+<div id="progress" role="status">生成モデルを準備しています…</div>
+<noscript>このページの作字と比較には JavaScript と WebAssembly が必要です。</noscript>
+<div id="workspace" hidden>
+<section id="editor" aria-label="筆端の作字">
+ <div class="setup">
+  <div class="types">
+   <form id="lookup"><label for="letter">漢字</label><input id="letter" value="木" maxlength="4" autocomplete="off" spellcheck="false"><button title="この字を表示" aria-label="この字を表示">→</button></form>
+   <div id="picks" class="row" aria-label="おすすめの漢字"></div>
+  </div>
+  <div class="choose"><label for="style">手本</label><select id="style"></select><button id="handInfo" aria-label="手本の筆端を見る">手本を見る</button></div>
+ </div>
+ <div id="warning" role="alert" hidden></div>
+ <div class="desk">
+  <section class="pair" aria-label="同じ骨格での比較">
+   <div class="displays">
+    <figure><figcaption><b>元の字</b><span id="engine"></span></figcaption><div id="before" class="bigGlyph"></div></figure>
+    <figure><figcaption><b>生成案</b><span id="draftTitle"></span></figcaption><div id="after" class="bigGlyph"></div></figure>
+   </div>
+   <div class="modes">
+    <div role="group" aria-label="表示方法" class="seg">
+     <button data-mode="red" aria-pressed="true">生成箇所</button><button data-mode="black" aria-pressed="false">墨一色</button><button data-mode="diff" aria-pressed="false">差分</button>
+    </div>
+    <span id="legend" class="fine" aria-live="polite"></span>
+   </div>
+  </section>
+  <aside class="focus">
+   <div class="row spread"><h2>筆端を選ぶ</h2><span id="total" class="fine"></span></div>
+   <div id="slots" class="row" role="group" aria-label="編集する筆端"></div>
+   <div id="info">
+    <div class="lens">
+     <figure><div id="originalTip"></div><figcaption>元の筆端</figcaption></figure>
+     <figure><div id="newTip"></div><figcaption id="which">生成案</figcaption></figure>
+    </div>
+    <div class="row spread captools">
+     <label class="tick"><input id="points" type="checkbox" checked>角を表示</label>
+     <span class="fine" id="curveCount"></span>
+    </div>
+    <div class="row spread actions">
+     <button id="variant" class="solid">ここだけ別案</button>
+     <button id="standard">標準案</button>
+     <button id="original">元に戻す</button>
+    </div>
+    <p id="explain" class="fine"></p>
+   </div>
+   <p id="noTip" hidden>この字には切り分けられる筆端がありません。元の形を保っています。</p>
+   <div class="row spread tools footControls">
+    <button class="textbutton" id="back" disabled>一つ戻す</button><button class="textbutton" id="forward" disabled>やり直す</button>
+    <button class="textbutton" id="resetGlyph">この字をリセット</button>
+   </div>
+  </aside>
+ </div>
+ <div id="smoothing" hidden><label class="tick"><input type="checkbox" id="smooth" checked>手本に角がないとき、滑らかにつなぐ</label><span class="fine">追加の試みです。まれにある角も消えるため、切り替えて確認してください。</span></div>
+</section>
+<section class="lineproof">
+ <div class="row spread">
+  <div class="row"><h2>試し刷り</h2><span class="fine" id="coverage"></span></div>
+  <label class="row sizeLabel">大きさ<input type="range" min="16" max="96" step="2" value="48" id="size"><output id="sizeLabel" for="size"></output></label>
+ </div>
+ <div id="line" aria-label="文字を押して編集"></div>
+ <div class="compose">
+  <form id="reprint"><input id="words" aria-label="試し刷りの漢字列" autocomplete="off" spellcheck="false" maxlength="64" value="木立　小川　水面　春風　森林　活字"><button>組み直す</button></form>
+  <p id="lineHelp" class="fine">字を押すと編集できます。選択字とここに並ぶ漢字を一緒に保存します。</p>
+ </div>
+</section>
+<section id="space" class="spreadBlock">
+ <div class="story">
+  <span class="kicker">01　画間の白</span>
+  <h2>隣の画を動かしたら</h2>
+  <p id="spaceCaption">切り口と手本を固定し、上の画だけを動かします。</p>
+  <div class="seg" role="group" aria-label="隣の画を動かす字">
+   <button data-space="言" aria-pressed="true">言</button>
+   <button data-space="小" aria-pressed="false">小</button>
+   <button data-space="三" aria-pressed="false">三</button>
+  </div>
+  <div class="spaceControl"><label for="spaceSlide" id="spaceLabel">上の画との間隔</label><output id="gap" for="spaceSlide"></output><input type="range" id="spaceSlide" min="0" max="17" step="1" value="7"></div>
+  <button id="spaceReset">元の位置へ</button>
+ </div>
+ <div class="interact">
+  <div class="row"><div id="moved"></div><div id="movingTip"></div></div>
+  <div class="row spread"><span class="fine"><i class="sw blue"></i>動かす画　<i class="sw red"></i>生成箇所</span><strong id="height"></strong></div>
+  <p class="fine">全角を1,000とした値。灰色の線は初期位置での生成案です。切り口以外の輪郭を固定し、KAGEの再調整は行いません。変化が逆向きになることもあります。</p>
+ </div>
+</section>
+<section id="compare" class="spreadBlock">
+ <div class="story"><span class="kicker">02　目隠し比較</span>
+  <h2>どちらが自然に見えますか</h2>
+  <p>同じ字の筆端を一か所だけ変えて、二つの組み方を見比べます。拡大したときと本文の大きさで、違いは見えるでしょうか。</p>
+  <button class="solid" data-choice>名前を隠して比べる　→</button>
+ </div>
+ <div class="memo">
+  <strong>全16問　／　選択中の手本</strong>
+  <p>左右の順番は無作為です。比較するのは元のKAGEと標準の生成案です。編集や追加の滑らかさ調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
+  <p>回答は送信されません。最後に方式名を開いて、手元に結果を保存できます。</p>
+ </div>
+</section>
+</div>
+<section class="spreadBlock" id="study">
+ <div class="story">
+  <span class="kicker">03　実験結果</span>
+  <h2>手本の形にどこまで近づくか</h2>
+  <p>生成器は手本の活字から、先端を消した線の続きを学びます。描くときにはKAGEの画を途中で切り、周囲の線と白を読み、切り口から先の輪郭を引きます。</p>
+  <p>学習に使わなかった633字と6種類の手本を組み合わせると、615字、延べ10,692か所で対応が取れました。特に差が出たのは、はねの形でした。</p>
+  <p class="note">手本の形に近づいたかを測りました。美しさや読みやすさは未評価です。</p>
+ </div>
+ <div class="metrics">
+  <table><caption>輪郭のずれ　小さいほど手本に近い</caption>
+  <thead><tr><th>筆端</th><th>KAGE</th><th>調整後</th><th>生成案</th></tr></thead>
+  <tbody>
+   <tr><th>横画の右端</th><td>17.24</td><td>16.37</td><td>14.62</td></tr>
+   <tr><th>左払い</th><td>20.48</td><td>20.28</td><td>19.09</td></tr>
+   <tr><th>右払い</th><td>23.11</td><td>20.11</td><td>18.23</td></tr>
+   <tr><th>はね</th><td>26.98</td><td>26.98</td><td>20.62</td></tr>
+  </tbody>
+  <tfoot><tr><th>4種平均</th><td>21.95</td><td>20.93</td><td>18.14</td></tr></tfoot></table>
+  <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。</p>
+ </div>
+</section>
+<details class="method">
+ <summary>何を学んだか、どこで失敗するか</summary>
+ <div class="twocol">
+  <section><h3>手本から描く</h3>
+   <p>「一三川井口日中土大山青春海朝語機」から切り出せる筆端を集めます。生成器に見せるのは、横画の右端・左払い・右払い・左に返す縦はねの区別、線の切り口、周りに残る線と白、手本です。出力した97点に対し、角の位置や線の向きを推定し、直線とベジェ曲線に戻します。別案は、同じ条件で形の細かな違いを確率的に生成します。</p>
+   <p>全角を1,000とし、筆端の弧に沿った97か所の対応点間の距離を測ります。太さや書体によって結果は異なります。対象の骨格はKAGEに依存し、字の重心や組版を含む一書体の自動制作には至っていません。</p>
+  </section>
+  <section><h3>限界と失敗例</h3>
+   <p>近くの画と接触する、払いが短くなる、細かい角を作りすぎることがあります。BIZ UD明朝の太字では、手本から形を移す単純な方法のほうが輪郭のずれは小さくなりました。</p>
+   <p>滑らかなひな明朝の復元で、2,111か所に余分な角を737個作りました。手本から角が一つも見つからないときに滑らかにつなぐ選択肢を追加しました。この対策では、まれにある本来の角も消えます。</p>
+  </section>
+ </div>
+</details>
+<footer><span>moji　／　筆端の実験室</span><a href="report/">初日の研究報告</a><a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-nibs.md">実験条件と再現方法</a><button class="textbutton" id="credits">出典とライセンス</button></footer>
+</main>
+<dialog id="popup" aria-labelledby="popupTitle"><div class="row spread dialogHead"><h2 id="popupTitle">詳細</h2><button id="closePopup" class="quiet">閉じる</button></div><div id="popupContent"></div></dialog>
+<dialog id="blind" aria-labelledby="blindTitle">
+ <div class="row spread dialogHead"><h2 id="blindTitle">目隠し比較</h2><button id="blindClose" class="quiet">閉じる</button></div>
+ <div id="questions"></div>
+</dialog>
+
+<script src="ink.js" defer></script>
+</body>
+</html>
