@@ -1,4 +1,5 @@
 pub mod canonicalize;
+pub mod cross_style_repair;
 #[cfg(feature = "native")]
 pub mod deriver;
 pub mod eval;
@@ -18,6 +19,11 @@ mod topology;
 
 pub use canonicalize::{
     KagePathologies, canonicalize_if_acceptable, canonicalize_kage_glyph, count_kage_pathologies,
+};
+pub use cross_style_repair::{
+    CrossStyleEval, CrossStyleRepairStats, accepts_cross_style_edit, count_enclosed_counters_128,
+    detect_t_junction_gaps_detailed, evaluate_cross_style, is_better_cross_style,
+    repair_cross_style_junctions_and_counters,
 };
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
