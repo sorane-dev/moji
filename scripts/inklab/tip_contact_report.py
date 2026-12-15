@@ -129,7 +129,7 @@ def check_nei(o, base):
     )
 
 
-def summarize(root, policy, label, release, replay, replay_dir=None):
+def summarize(root, policy, label, release, replay, replay_dir=None, glyphs=6355):
     folder = root / label
     meta = {}
     for suffix in ["vector", "font"]:
@@ -138,7 +138,7 @@ def summarize(root, policy, label, release, replay, replay_dir=None):
         for d in details:
             stem = d["hand"]
             manifest = read(folder / (stem + ".json"))
-            assert d["n"] == manifest["n"] == 6355
+            assert d["n"] == manifest["n"] == glyphs
             assert d["policy"] == manifest["policy"] == policy
             assert d["integer"] == (suffix == "font")
             assert d["source"] == manifest["sha"] == hash_of(folder / (stem + ".jsonl"))

@@ -1,4 +1,4 @@
-"""Bring sixteen local kanji to the pen. No font file is sent or embedded.
+"""Bring 16 local kanji and up to 16 practice kanji to the pen. No font file is sent or embedded.
 
 Only share a saved reference pack if the design can be shared. The
 optional font is opened on this machine. The target glyph is not needed.
@@ -88,18 +88,26 @@ def builtin(root, name, label, sans):
 
 def extract_reference(root, file, label, sans):
     marks = json.loads((HERE / "tip-probes.json").read_text())["hints"]
+    extra = json.loads((HERE / "tip-practice.json").read_text())
+    marks.update(extra["hints"])
+    batch = sorted(CHARS["probes"]) + sorted(extra["letters"])
+    targets = []
     reader = Contours(file)
     symbols = []
     joint = []
     index = [0]
     straight = []
     try:
-        for c in sorted(CHARS["probes"]):
+        for letter, c in enumerate(batch):
             if c not in marks or ord(c) not in reader.map:
                 continue
             rings = curves(reader.get(c))
             for t in extract(rings, marks[c][1]):
                 f = np.r_[t.anchor, t.depth, t.width, t.run.ravel()].astype("float32")
+                if letter < 16 or t.kind != 0:
+                    targets.append((letter, t.kind, f, t.path.astype("float32")))
+                if letter >= 16:
+                    continue
                 symbols.append((t.kind, f, t.path.astype("float32")))
                 line, knots = features(rings[t.layer], t.kind, (t.before, t.after), f, t.path)
                 straight.append(line)
@@ -112,7 +120,13 @@ def extract_reference(root, file, label, sans):
     edges = dense(
         np.asarray(index), np.asarray(joint, np.float32).reshape(-1, 8), np.stack(straight)
     )
-    return from_observations(root, *map(np.stack, zip(*symbols)), edges, label, sans)
+    record = from_observations(root, *map(np.stack, zip(*symbols)), edges, label, sans)
+    letter, kind, f, path = map(np.stack, zip(*targets))
+    mean, basis, scale = table(root)
+    value = (encode(path, f) - mean) @ basis.T / scale
+    assert len(kind) <= 384
+    record["sheet"] = zip32(np.column_stack([letter, kind, f, value]))
+    return record
 
 
 def main(a):

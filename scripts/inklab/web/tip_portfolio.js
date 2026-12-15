@@ -11,6 +11,18 @@ async function portfolio(){
   })().catch(e=>{portfolioTask=null;throw e});
   return portfolioTask;
 }
+let practiceGalleryTask=null;
+async function practiceGallery(){
+  if(!practiceGalleryTask)practiceGalleryTask=(async()=>{
+    const [pack,alt,guide,exchange]=await Promise.all([
+      tipPacket(tipsData.studies),ensureTransfer(),ensurePractice(),twoLetters()
+    ]);
+    if(pack.profiles[0]!==tipsData.transfer.sha||pack.profiles[1]!==tipsData.practice.sha)
+      throw Error("試し書きと見本の版が違います。");
+    return {...pack,base:alt,tool:guide,hands:exchange.nib.hands};
+  })().catch(e=>{practiceGalleryTask=null;throw e});
+  return practiceGalleryTask;
+}
 async function galleryHand(key){
   if(pen.hands.has(key))return true;
   if(!tipsData.portfolio)return false;
@@ -23,11 +35,12 @@ async function galleryHand(key){
   return true;
 }
 async function actualCuts(record){
-  const {base,tool}=await portfolio();
+  const practice=!!record.detail;
+  const {base,tool,hands,sources}=await (practice?practiceGallery():portfolio());
   const {c,face,layer,role}=record;
-  const h=base.hands.get(face);
-  await book.need([c]);
-  const raw=book.get(c,h.sans);
+  const h=(hands||base.hands).get(face);
+  if(!practice)await book.need([c]);
+  const raw=practice?sources[c][+h.sans]:book.get(c,h.sans);
   const parts=contours(raw);
   const original={parts,layer,end:parts[layer].end};
   const target=contours([record.master]);
@@ -45,11 +58,12 @@ async function actualCuts(record){
   }
   const draft=drawing(base,record.previous);
   const move=drawing(tool,record.current);
-  return {record,items:[original,draft,move,goal],h,slot:move.slot};
+  return {record,items:[original,draft,move,goal],h,slot:move.slot,practice};
 }
 function cardSet(group,ink){
   const {items,record:r,h}=group;
-  const heads=["元のKAGE","原稿になじませる","手本を移す","実際の活字"];
+  const heads=group.practice?["元のKAGE","手本を移す","試し書きで補正","実際の活字"]:
+    ["元のKAGE","原稿になじませる","手本を移す","実際の活字"];
   const note={aimed:"位置を補正",redrawn:"再生成",contact:"元に戻した",guard:"元に戻した",center:""};
   const box=frame(bounds(items.map(t=>registerTwin(t.end)),10),1.65);
   const cards=items.map((t,j)=>{
@@ -58,9 +72,12 @@ function cardSet(group,ink){
     const full=svgBox(inkPath(paths)+(ink?inkPath([end],paint):""));
     const tip=svgBox(inkPath([registerTwin(end)],paint),box);
     const value=j===3?"比較の基準":"ずれ　"+r.scores[j].toFixed(1);
+    const size=group.practice?'<div class="printSize">'+svgBox(inkPath(paths))+'</div>':"";
+    const feature=["高さ","先端の位置","先端の位置","張り出し"][r.role];
+    const amt=group.practice?'<div class="measure">'+feature+'　'+r.detail[j].toFixed(1)+'</div>':"";
     return '<figure><figcaption>'+heads[j]+'</figcaption><div class="actual">'+full+
-      '</div><div class="terminal">'+tip+'</div><div class="cost"><span>'+value+
-      '</span><small>'+(note[t.action]||"")+'</small></div></figure>';
+      '</div><div class="terminal">'+tip+'</div>'+size+'<div class="cost"><span>'+value+
+      '</span><small>'+(note[t.action]||"")+'</small></div>'+amt+'</figure>';
   }).join("");
   const kind=h.sans&&r.role===0?"横画の端":KINDS[r.role];
   const title='<div class="sampleHead"><b>'+r.font+'　「'+r.c+'」の'+kind+'</b><span>全'+r.total.toLocaleString("ja-JP")+
@@ -88,11 +105,23 @@ function startPortfolio(){
   const choose=$("exampleFamily"),role=$("exampleKind"),rank=$("exampleRank");
   const start=$("exampleStart"),panel=$("examplePane"),area=$("exampleContent"),open=$("exampleOpen");
   const msg=$("exampleMessage"),ink=$("exampleInk");
-  let data,current,ticket=0;
+  const study=$("practiceStart"),buttons=[start,study];
+  study.hidden=$("gotoPractice").hidden=!tipsData.studies;
+  $("practiceSummary").hidden=!tipsData.practice;
+  let data,current,ticket=0,view=null,target=null;
   function redraw(){
     if(!current)return;
     area.innerHTML=cardSet(current,ink.checked);
     open.hidden=personal.has(current.record.c);
+    const r=current.record,detail=$("exampleDetail");
+    detail.hidden=!current.practice;
+    if(current.practice){
+      const change=r.scores[1]-r.scores[2];
+      const direction=Math.abs(change)<.05?"変化は0.1未満です。":
+        "実物とのずれが"+Math.abs(change).toFixed(1)+(change>0?"減りました。":"増えました。");
+      const units=["高さは横画の上縁から上への張り出しです。","先端の位置は切り口の中心を通る左下向きの軸からのずれで、左上が正です。","先端の位置は切り口の中心を通る右下向きの軸からのずれで、左下が正です。","張り出しは縦画の左縁から左への距離です。"];
+      detail.textContent="「手本を移す」と比べて、"+direction+units[r.role]+" 小さな字は24pxでの見え方です。";
+    }
   }
   function currentIndex(){
     return data.findIndex(e=>e.face===choose.value&&e.role===+role.value&&e.quantile===+rank.value);
@@ -100,6 +129,7 @@ function startPortfolio(){
   async function draw(index=currentIndex()){
     const num=++ticket;
     const r=data[index];
+    if(!r)return;
     choose.value=r.face;role.value=String(r.role);rank.value=String(r.quantile);
     open.hidden=true;current=null;
     msg.textContent="見本を準備しています…";
@@ -109,40 +139,55 @@ function startPortfolio(){
       current=example;msg.textContent="";redraw();
     }catch(e){if(num===ticket){area.replaceChildren();msg.textContent=e.message}}
   }
-  async function launch(){
-    start.disabled=true;start.textContent="生成器を読み込んでいます…";
+  async function launch(practice=false){
+    const button=buttons[+practice],text=button.textContent;
+    target=practice;const id=++ticket;
+    buttons.forEach(b=>b.disabled=true);button.textContent="準備中…";
     try{
-      const {records}=await portfolio();
+      const {records}=await (practice?practiceGallery():portfolio());
+      if(id!==ticket)return;
+      view=practice;
+      $("exampleHelp").textContent=(practice?
+        "試し書きで直した結果を「手本を移す」と比べます。追加の漢字とBIZ UDの4書体、48,674か所が対象です。":
+        "「手本を移す」と「原稿になじませる」を比べます。最初の試験の6書体、10,692か所が対象です。")+
+        "画種と書体ごとに、改善の小さい方から10%、50%、90%の例を選びました。生成案は対象の筆端だけを差し替えています。";
+      press(buttons,b=>b===button);
       data=records;
       choose.replaceChildren();role.replaceChildren();
       for(const [f,label] of new Map(data.map(g=>[g.face,g.font])))choose.append(new Option(label,f));
       ["横画の右端",...KINDS.slice(1)].forEach((v,i)=>role.append(new Option(v,String(i))));
-      panel.hidden=false;start.hidden=true;
-      await draw(data.findIndex(r=>r.face==="BIZUDMincho-Bold"&&r.role===2&&r.quantile===50));
-      if(location.hash==="#examples")$("examples").scrollIntoView({block:"start"});
+      panel.hidden=false;
+      await draw(data.findIndex(r=>r.face==="BIZUDMincho-Bold"&&r.role===(practice?3:2)&&r.quantile===50));
+      if(["#examples","#practice"].includes(location.hash))$("examples").scrollIntoView({block:"start"});
       else panel.scrollIntoView({block:"nearest"});
-    }catch(e){start.textContent="もう一度開く";notice(e.message)}
-    finally{start.disabled=false}
+    }catch(e){msg.textContent=e.message;panel.hidden=false;notice(e.message)}
+    finally{
+      button.textContent=text;buttons.forEach(b=>b.disabled=false);
+      if(target!==practice)launch(target);
+    }
   }
   open.onclick=async()=>{
     const u=current;
     if(!u||personal.has(u.record.c))return;
     const {record:r}=u;
-    await galleryHand(r.face);
+    try{await Promise.all([galleryHand(r.face),book.need(r.c)])}catch(e){msg.textContent=e.message;return}
     if(current!==u||personal.has(r.c))return;
     remember();
-    state.key=r.face;state.c=r.c;state.transfer=true;
+    state.key=r.face;state.c=r.c;state.transfer=true;state.practice=u.practice;
     selected=u.slot;
     notice(state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":"");
     sync();$("editor").scrollIntoView({block:"start"});
   };
-  start.onclick=launch;
-  for(const el of [choose,role,rank])el.onchange=()=>draw();
+  start.onclick=()=>launch(false);
+  study.onclick=()=>launch(true);
+  for(const el of [choose,role,rank])el.onchange=()=>{if(data)draw()};
   ink.onchange=redraw;
   $("exampleBack").onclick=()=>draw((currentIndex()+data.length-1)%data.length);
   $("exampleNext").onclick=()=>draw((currentIndex()+1)%data.length);
   function visit(){
-    if(location.hash==="#examples"&&!start.disabled&&!start.hidden)launch();
+    if(location.hash!=="#examples"&&(location.hash!=="#practice"||!tipsData.studies))return;
+    target=location.hash==="#practice";
+    if(!start.disabled&&view!==target)launch(target);
   }
   addEventListener("hashchange",visit);requestAnimationFrame(visit);
 }

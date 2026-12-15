@@ -117,6 +117,15 @@ def score(row, ends, integer):
     return changes, checks, failures, reasons
 
 
+def atlas(root, wide):
+    for folder in [root, root / "nibs" / "wide"] if wide else [root]:
+        path = folder / "nibs" / "atlas.jsonl"
+        if hash_of(path) != json.loads(path.with_suffix(".json").read_text())["sha"]:
+            raise ValueError("KAGE path or order changed")
+        with path.open() as stream:
+            yield from stream
+
+
 def run_face(args):
     root, src, name, integer, limit = args
     t = monotonic()
@@ -125,39 +134,37 @@ def run_face(args):
     if doc["sha"] != hash_of(program):
         raise ValueError("arc file mismatch")
     cases = dict(map(json.loads, program.open()))
-    base = root / "nibs" / "atlas.jsonl"
-    if hash_of(base) != json.loads(base.with_suffix(".json").read_text())["sha"]:
-        raise ValueError("KAGE path or order changed")
+    assert len(cases) == doc["n"]
     n = count = failures = 0
     result = {}
     totals = Counter()
     roles = [Counter() for i in range(4)]
     outcomes = Counter()
-    with base.open() as f:
-        for line in f:
-            c, rows = json.loads(line)
-            if c not in cases:
-                continue
-            changed, checks, bad, reasons = score(rows[int(doc["sans"])], cases[c], integer)
-            n += 1
-            outcomes.update(reasons)
-            count += checks
-            failures += bad
-            if changed:
-                result[c] = changed
-            for j, i, r, s, u, v, a, b in changed:
-                key = "joined" if v > u else "separated"
-                totals[key] += 1
-                roles[r][key] += 1
-                if s >= 0:
-                    totals["both"] += 1
-                if a == b:
-                    totals["sameStroke"] += 1
-                for size in (4, 25, 100):
-                    if max(u, v) >= size:
-                        totals[key + str(size)] += 1
-            if limit and n >= limit:
-                break
+    for line in atlas(root, len(cases) > 6355):
+        c, rows = json.loads(line)
+        if c not in cases:
+            continue
+        changed, checks, bad, reasons = score(rows[int(doc["sans"])], cases[c], integer)
+        n += 1
+        outcomes.update(reasons)
+        count += checks
+        failures += bad
+        if changed:
+            result[c] = changed
+        for j, i, r, s, u, v, a, b in changed:
+            key = "joined" if v > u else "separated"
+            totals[key] += 1
+            roles[r][key] += 1
+            if s >= 0:
+                totals["both"] += 1
+            if a == b:
+                totals["sameStroke"] += 1
+            for size in (4, 25, 100):
+                if max(u, v) >= size:
+                    totals[key + str(size)] += 1
+        if limit and n >= limit:
+            break
+    assert n == (min(len(cases), limit) if limit else len(cases))
     stats = dict(
         source=doc["sha"],
         hand=name,

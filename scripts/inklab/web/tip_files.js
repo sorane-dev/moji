@@ -3,7 +3,7 @@ const recordData=obj=>JSON.stringify(obj,null,2)+"\n";
 function saveDialog(){
   const selection=safeGlyphs(state.c+state.line);
   modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、SVG（KAGE原稿は画ごと、輪郭原稿は一つの複合パス）、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵素材だけで作ったフォントには同梱のSIL Open Font Licenseを適用します。お手元の原稿や手本の利用条件は別途ご確認ください。</p>');
-  $("saveWhat").textContent=hand().name+"　"+(state.transfer?"手本を移す":"原稿になじませる")+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
+  $("saveWhat").textContent=hand().name+"　"+generationName()+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
   if(personal.size){
     $("saveFiles").hidden=false;
     $("saveFiles").textContent="編集記録には、この手本の全編集と、登録した原稿"+personal.size+"字をすべて含めます。輪郭原稿には元の字の形も含まれます。共有前に内容を確認してください。";
@@ -15,6 +15,7 @@ function saveDialog(){
     }
     const file={schema:"moji-nibs-edit-2",model:chosenModel(),aim:tipsData.aim,protect:state.protect,finish:tipsData.finish,engine:tipsData.preset["kage.jsonl"],
       style:state.key,letter:state.c,line:state.line,edit:current,smooth:state.soft,zoom:parseInt($("size").value)};
+    if(tipsData.extra)file.extra=tipsData.extra.atlas;
     const outlines=outlineFiles();
     if(outlines.length){
       const {sha,cut}=tipsData.finder;
@@ -57,7 +58,7 @@ function saveDialog(){
         (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
         (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
-        "\n方式　"+(state.transfer?"手本を移す":"原稿になじませる")+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
+        "\n方式　"+generationName()+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
       for(const [path,v] of Object.entries(sources))group["notices/"+path]=v;
       download(formZip(group),ps+".zip");msg.textContent="保存用のファイルを作りました。";
     }catch(e){msg.textContent=e.message}
@@ -72,9 +73,11 @@ async function openProject(doc){
   const isProject=modern||doc?.schema==="moji-nibs-edit-1";
   if(modern&&(doc.aim!==tipsData.aim||typeof doc.protect!=="boolean"))throw Error("位置調整のモデルか設定が違います。");
   if(!isSample&&!isProject)throw Error("手本か編集記録のJSONを選んでください。");
-  const transfer=!!(modern&&tipsData.transfer&&doc.model===tipsData.transfer.sha);
+  const practice=!!(modern&&tipsData.practice&&doc.model===tipsData.practice.sha);
+  const transfer=practice||!!(modern&&tipsData.transfer&&doc.model===tipsData.transfer.sha);
   if(isProject&&((!transfer&&doc.model!==tipsData.weights)||doc.finish!==tipsData.finish||doc.engine!==tipsData.preset["kage.jsonl"]))throw Error("生成器または骨格の版が違います。");
-  if(transfer)await ensureTransfer();
+  if(practice)await ensurePractice();else if(transfer)await ensureTransfer();
+  if(isProject&&doc.extra&&doc.extra!==tipsData.extra?.atlas)throw Error("追加の収録文字の版が違います。");
   const sample=isSample?doc:doc.style==="local"?doc.reference:null;
   if(sample&&(sample.schema!=="moji-tip-reference-1"||sample.basis!==tipsData.basis))throw Error("手本の版が違います。");
   const key=isSample?"local":doc.style;
@@ -125,9 +128,10 @@ async function openProject(doc){
   }
   if(sample){
     if(!sample.sample)throw Error("手本の値を確認してください。");
-    const {rows,joins,sans,name}=sample.sample;
-    const h=await pen.add({id:"local",name,sans,rows,joins});
-    localReference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name}};
+    const {rows,joins,sans,name,sheet}=sample.sample;
+    if(sheet!==undefined&&(typeof sheet!=="string"||!sheet))throw Error("試し書きの値を確認してください。");
+    const h=await pen.add({id:"local",name,sans,rows,joins,sheet});
+    localReference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet}};
     $("style").querySelector('option[value="local"]')?.remove();
     $("style").append(new Option("持込　"+h.name,"local"));
     cache.clear();defaults.clear();
@@ -137,7 +141,7 @@ async function openProject(doc){
   if(!isSample){personal=files;cache.clear();defaults.clear()}
   const keep=Object.fromEntries(Object.entries(state.edit).filter(([id])=>
     !id.startsWith(key+"/")&&hasGlyph(id.split("/").at(-1))&&(isSample||(!old.has(id.split("/").at(-1))&&!personal.has(id.split("/").at(-1))))));
-  state={c,key,line,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
+  state={c,key,line,practice:isSample?state.practice:practice,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
   session=null;selected=0;
   if(isProject&&Number.isInteger(doc.zoom))$("size").value=clamp(doc.zoom,16,96);
   notice();sync();

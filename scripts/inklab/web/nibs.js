@@ -7,7 +7,7 @@ const randomWord=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const historyPast=[],historyNext=[];
 const cache=new Map(),defaults=new Map();
 let pen,book,tests,design,selected=0,mode="red",spatial="言",code=0;
-let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false};
+let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false,practice:false};
 const hand=()=>pen.hands.get(state.key);
 const roleNames=()=>hand().sans?["横画の端",...KINDS.slice(1)]:KINDS;
 const intrinsicallySmooth=h=>h.joins.every((x,j)=>j%4!==3||x===0);
@@ -37,7 +37,7 @@ function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()
   const raw=editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
   const tool=drawingTool();
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+!!state.transfer;
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode();
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
@@ -233,6 +233,14 @@ function spacePaint(){
 function handInfo(){
   const h=hand();
   modal("手本にした先端",'<p id="handName"></p><div class="handset" id="handset"></div><p>「'+tipsData.probes+'」から切り口が取れた箇所です。図は手本の輪郭を学習時と同じ形式で圧縮し、画種ごとに例を一つ復元しました。</p><p class="fine">選んだ手本の書体は、線の先の形を伝えます。字全体のバランスや線の太さはKAGE側に残ります。ゴシック系の手本を選ぶと骨格の描画もゴシックに切り替わります。</p>');
+  if(state.practice){
+    const counts=practiceTool.coach(h,printedSource(state.c)).fits;
+    const summary=document.createElement("p");
+    summary.className="fine";
+    const labels=roleNames();
+    summary.textContent="試し書きで対応した手本　"+counts.map((f,i)=>labels[i]+(f?" "+f.letters+"字・"+f.count+"か所":"は補正なし")).join("、")+"。";
+    $("handset").after(summary);
+  }
   $("handName").textContent=h.name+"　"+h.counts.reduce((a,b)=>a+b,0)+"か所";
   for(let k=0;k<4;k++){
     const raw=pen.examples(h,k)[0];
@@ -286,7 +294,12 @@ async function start(){
       $("lineHelp").textContent="試し刷りの字を押すと、その字の筆端を編集できます。";
     }catch(err){notice(err.message);$("lineHelp").textContent=err.message}
   };
-  $("coverage").textContent="収録 "+tipsData.letters.length.toLocaleString("ja-JP")+"字";
+  $("coverage").textContent="収録 "+[...tipsData.letters].length.toLocaleString("ja-JP")+"字";
+  if(tipsData.editable){
+    const [a,b]=tipsData.editable.map(x=>x.toLocaleString("ja-JP"));
+    $("activeLetters").hidden=false;
+    $("activeLetters").textContent="筆端の候補がある字は明朝 "+a+"字、ゴシック "+b+"字。";
+  }
   $("size").oninput=proofLine;
   events($$("[data-space]"),e=>spaceChooser(e.dataset.space));
   $("spaceReset").onclick=()=>spaceChooser(spatial);

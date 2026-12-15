@@ -66,14 +66,18 @@ def write(source, folder):
         group.update(file=path.relative_to(folder).as_posix(), sha=key)
         chunks.add(path.name)
         n += len(group["letters"])
-    if n != len(set(content["letters"])) or n != 6355:
+    if n != len(set(content["letters"])) or n != (10049 if "extra" in content else 6355):
         raise ValueError("incomplete alphabet")
-    if "transfer" in content:
-        entry = content["transfer"]
+    extras = set()
+    for model in ("transfer", "practice", "studies"):
+        if model not in content:
+            continue
+        entry = content[model]
         data = b64decode(entry.pop("data"), validate=True)
         if digest(zlib.decompress(data)) != entry["sha"]:
             raise ValueError("bad alternate generator")
-        entry["file"] = "transfer-" + entry["sha"][:16] + ".bin"
+        entry["file"] = model + "-" + entry["sha"][:16] + ".bin"
+        extras.add(entry["file"])
         (folder / entry["file"]).write_bytes(data)
     for label in ("port", "reader"):
         if label not in content:
@@ -121,11 +125,12 @@ def write(source, folder):
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = set(p.name for p in files.glob("*.bin")) - chunks
-    transfer = content.get("transfer", {}).get("file")
     if (
         extra
         or any(p.name != name for p in folder.glob("pen-*.bin"))
-        or any(p.name != transfer for p in folder.glob("transfer-*.bin"))
+        or any(
+            p.name not in extras for p in folder.glob("*-*.bin") if not p.name.startswith("pen-")
+        )
     ):
         raise ValueError("export to a fresh empty directory to avoid carrying stale binaries")
     for p in sorted(folder.rglob("*")):

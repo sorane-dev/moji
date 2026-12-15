@@ -122,7 +122,7 @@ def inspect_specimen(page, folder):
     expect(page.locator("#faceCount")).to_contain_text("27")
     page.locator("#faceName").fill("試作")
     hand = download(page, "#faceDownload")
-    assert set(json.loads(hand)["sample"]) == {"name", "sans", "rows", "joins"}
+    assert set(json.loads(hand)["sample"]) == {"name", "sans", "rows", "joins", "sheet"}
     assert b"NotoSerifCJK" not in hand
     adopt.click()
     page.wait_for_selector("#popup", state="hidden")
@@ -553,6 +553,163 @@ def inspect_transfer(page, folder):
     )
 
 
+def inspect_studies(page):
+    page.locator("#practiceStart").click()
+    expect(page.locator("#exampleContent")).to_contain_text("はね")
+    assert page.locator(".sampleArt svg").count() == 12
+    expect(page.locator("#exampleDetail")).to_be_visible()
+    r = page.evaluate("""async()=>{
+      const {records}=await practiceGallery();
+      const selected=records.map(r=>r.c);
+      await book.need(selected);
+      for (const r of records){
+        const u=await actualCuts(r);
+        const a=book.get(r.c,u.h.sans);
+        if(!u.practice||JSON.stringify(a)!==JSON.stringify((await practiceGallery()).sources[r.c][+u.h.sans]))throw Error("skeleton changed");
+        const html=cardSet(u,true);
+        if(/NaN|undefined|Infinity/.test(html)||u.slot===undefined||!u.items.every(t=>t.end.every(Number.isFinite)))throw Error(r.c);
+      }
+      return [records.length,new Set(selected).size];
+    }""")
+    assert r[0] == 48 and r[1] > 35
+    for width in [320, 375, 550, 740, 820, 1000, 1240]:
+        page.set_viewport_size({"width": width, "height": 845})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        assert page.locator("#examples").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    page.locator("#exampleKind").select_option("0")
+    page.locator("#exampleRank").select_option("90")
+    expect(page.locator("#exampleDetail")).to_contain_text("高さ")
+    page.locator("#exampleOpen").click()
+    page.wait_for_function(
+        "state.practice&&state.key==='BIZUDMincho-Bold'&&design.cuts[selected].kind===0"
+    )
+    assert page.evaluate("""async()=>{
+        const {records}=await practiceGallery();
+        const u=await actualCuts(records.find(r=>r.face===state.key&&r.c===state.c&&r.role===0&&r.quantile===90));
+        const t=design.cuts[selected];
+        return JSON.stringify(t.ok?t.alt:t.end)===JSON.stringify(u.items[2].end);
+    }""")
+    page.locator("#exampleStart").click()
+    expect(page.locator("#exampleContent")).to_contain_text("洛")
+    assert page.locator(".sampleArt svg").count() == 8
+    print(
+        "pass 48 practice examples, frozen target, editor decision, switch, narrow view", flush=True
+    )
+
+
+def inspect_practice(page, folder):
+    def hit(name):
+        page.locator("#" + name).click()
+
+    def toggle(n):
+        btn = page.locator(f'[data-transfer="{n}"]')
+        btn.click()
+        expect(btn).to_have_attribute("aria-pressed", "true")
+
+    def read(c):
+        field = page.locator("#letter")
+        field.fill(c)
+        field.press("Enter")
+        page.wait_for_function("c=>state.c===c", arg=c)
+
+    def pen_paths():
+        return page.evaluate("compound(design.shapes)")
+
+    def replay(custom=False):
+        data = pen_paths()
+        hit("save")
+        with ZipFile(BytesIO(download(page, "#zip"))) as archive:
+            expected = "".join(page.evaluate("safeGlyphs(state.c+state.line)"))
+            inspect_font(
+                archive.read(next(n for n in archive.namelist() if n.endswith(".otf"))),
+                expected,
+                custom,
+            )
+            doc = json.loads(archive.read("nibs.json"))
+            assert doc["model"] == page.evaluate("tipsData.practice.sha")
+            assert "試し書きで補正" in archive.read("README.txt").decode()
+            assert doc["extra"] == page.evaluate("tipsData.extra.atlas")
+        hit("closePopup")
+        path = folder / "restore.json"
+        path.write_text(json.dumps(doc, ensure_ascii=False))
+        page.reload()
+        page.wait_for_selector("#workspace")
+        assert page.evaluate("!transferTool&&!practiceTool")
+        hit("openSource")
+        page.locator("#sourceFile").set_input_files(path)
+        page.wait_for_selector("#popup", state="hidden")
+        assert page.evaluate("state.practice&&state.transfer")
+        assert data == pen_paths()
+        return doc
+
+    page.reload()
+    page.wait_for_selector("#workspace")
+    assert page.evaluate("!practiceTool")
+    toggle(1)
+    before = pen_paths()
+    toggle(2)
+    after = pen_paths()
+    assert before != after
+    hit("back")
+    assert pen_paths() == before
+    hit("forward")
+    assert pen_paths() == after
+    hit("variant")
+    assert pen_paths() != after
+    hit("back")
+    assert pen_paths() == after
+    for width in (320, 360, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 786})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if page.evaluate("!!tipsData.extra"):
+        read("𠮟")
+        expect(page.locator("#noTip")).to_be_visible()
+        read("𡷠")
+        assert page.evaluate("new Set(design.cuts.map(t=>t.kind)).size===4")
+        page.locator("#words").fill("𡷠𠮟㐂木")
+        page.locator("#words").press("Enter")
+        page.wait_for_function('state.line==="𡷠𠮟㐂木"')
+        expect(page.locator("#line button")).to_have_count(4)
+        assert replay()["letter"] == "𡷠"
+    hit("openSource")
+    page.locator("#faceInput").set_input_files(fonts(ROOT)["NotoSerifCJK-Regular"])
+    expect(page.locator("#faceAdopt")).to_be_enabled()
+    hit("secondHead")
+    extras = page.locator("#secondRows button")
+    n = extras.count()
+    assert n >= 12
+    extras.first.click()
+    hit("secondUse")
+    expect(page.locator("#secondRows")).to_be_hidden()
+    hit("secondUse")
+    hit("faceAdopt")
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.evaluate("hand().practice.length-hand().refs.length/56") == n - 1
+    expect(page.locator("#generationNote")).to_contain_text("か所")
+    doc = replay(True)
+    assert doc["style"] == "local" and doc["reference"]["sample"]["sheet"]
+    hit("ownPrint")
+    page.locator("#paperExamples button").first.click()
+    expect(page.locator("#paperRows figure")).to_have_count(10)
+    hit("paperAdd")
+    assert page.evaluate("design.native&&state.practice")
+    expect(page.locator("#generationNote")).to_contain_text("Noto")
+    assert replay()["ink"]["files"]
+    awaitable = """async e=>{
+      const ref=structuredClone(e.reference);
+      ref.sample.sheet='abcdefgh';
+      try{await openProject(ref);return false}catch{}
+      delete ref.sample.sheet;
+      await openProject(ref);
+      return !hand().practice&&state.practice&&$("generationNote").textContent.includes('不足');
+    }"""
+    assert page.evaluate(awaitable, doc)
+    print(
+        "pass practice, undo, extra characters, supplementary cmap, chosen and legacy panels, print and project replay",
+        flush=True,
+    )
+
+
 def inspect_page(page, source, folder, reference, online=False):
     errors = []
     remote = []
@@ -583,7 +740,9 @@ def inspect_page(page, source, folder, reference, online=False):
     else:
         page.goto(source)
     page.wait_for_selector("#workspace", state="visible")
-    assert "6,355" in page.inner_text("#coverage")
+    assert ("10,049" if page.evaluate("!!tipsData.extra") else "6,355") in page.inner_text(
+        "#coverage"
+    )
     assert page.locator("#style option").count() == 11
 
     def click(i):
@@ -723,12 +882,15 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_twins(page)
     if page.evaluate("!!tipsData.portfolio"):
         inspect_transfer(page, folder)
+    if page.evaluate("!!tipsData.studies"):
+        inspect_studies(page)
+    if page.evaluate("!!tipsData.practice"):
+        inspect_practice(page, folder)
     if online:
         # Exercise every on-demand data path, independent of user input.
-        assert (
-            page.evaluate("async()=>{await book.need(tipsData.letters);return book.entries.size}")
-            == 6355
-        )
+        assert page.evaluate(
+            "async()=>{await book.need(tipsData.letters);return book.entries.size}"
+        ) == (10049 if page.evaluate("!!tipsData.extra") else 6355)
         page.locator('a[href="report/"]').click()
         page.wait_for_selector("[data-example]")
         page.locator("[data-example]").last.click()

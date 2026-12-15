@@ -12,13 +12,23 @@ from tip_contact_report import read, summarize
 from tip_web import OUT
 
 
-def report(root, page, out, replay):
+def report(root, page, out, replay, practice=False):
     base = root / "nibs"
-    folder = base / "transfer"
+    mode = "practice" if practice else "transfer"
+    folder = base / mode
     release = hash_of(page)
-    pen = read(folder / "pen.json")["sha"]
-    assert bundle(page)[1]["transfer"]["sha"] == pen
-    results = summarize(folder, "editor", "audit", release, replay, folder / "replay")
+    pen = hash_of(folder / "sheet.json") if practice else read(folder / "pen.json")["sha"]
+    data = bundle(page)[1]
+    assert data[mode]["sha"] == pen
+    results = summarize(
+        folder,
+        "editor",
+        "audit",
+        release,
+        replay,
+        folder / "replay",
+        10049 if practice or "extra" in data else 6355,
+    )
     for d in results["vector"]["faces"]:
         for name in ["audit", "replay"] if replay else ["audit"]:
             manifest = read(folder / name / (d["hand"] + ".json"))
@@ -27,12 +37,15 @@ def report(root, page, out, replay):
     audit = dict(
         page=release,
         atlas=hash_of(base / "atlas.jsonl"),
-        transfer=pen,
+        **{mode: pen},
         method="change across area > 0.25, distinct contour pairs, at least one edited",
         units="1000 UPM",
         pathops=pathops.__version__,
         editor=results,
     )
+    if "extra" in data:
+        audit["wideAtlas"] = hash_of(base / "wide/nibs/atlas.jsonl")
+        assert audit["wideAtlas"] == data["extra"]["atlas"]
     for kind, row in results.items():
         print(kind, *(row[k] for k in ("n", "attempts", "checked", "skipped", "affected")))
     out.write_text(json.dumps(audit, ensure_ascii=False, indent=1, allow_nan=False) + "\n")
@@ -46,4 +59,8 @@ if __name__ == "__main__":
     p.add_argument(
         "--replay", action="store_true", help="match every arc against the final release"
     )
-    report(**vars(p.parse_args()))
+    p.add_argument("--practice", action="store_true")
+    opts = p.parse_args()
+    if opts.practice and opts.out.name == "nibs-transfer-contacts.json":
+        opts.out = opts.out.with_name("nibs-practice-contacts.json")
+    report(**vars(opts))

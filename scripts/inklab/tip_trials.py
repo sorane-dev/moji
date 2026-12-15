@@ -49,7 +49,11 @@ def run(a):
         page.wait_for_selector("#workspace", state="visible")
         if a.module:
             page.add_script_tag(path=str(WEB / "tip_contacts.js"))
-        if a.transfer:
+        if a.practice:
+            page.evaluate(
+                "async()=>{await ensurePractice();state.transfer=true;state.practice=true}"
+            )
+        elif a.transfer:
             page.evaluate("async()=>{await ensureTransfer();state.transfer=true}")
         names, chars, weights = page.evaluate(
             "[Array.from(pen.hands.values(),h=>[h.id,!!h.sans]),Array.from(tipsData.letters),state.transfer?chosenModel():tipsData.weights]"
@@ -98,5 +102,7 @@ if __name__ == "__main__":
         "--policy", default="plain", choices=["plain", "filter", "retry", "preserve", "editor"]
     )
     p.add_argument("--indices", type=int, nargs="+", default=[0, 6, 3, 5, 8, 1, 2, 4, 7, 9, 10])
-    p.add_argument("--transfer", action="store_true")
+    choice = p.add_mutually_exclusive_group()
+    choice.add_argument("--transfer", action="store_true")
+    choice.add_argument("--practice", action="store_true")
     run(p.parse_args())

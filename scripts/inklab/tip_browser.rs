@@ -45,7 +45,10 @@ impl Net {
         self.linear(&format!("{key}.{}", offset + 2), &v)
     }
     fn blocks(&self, key: &str, x: &mut [f32]) {
-        for j in 0..3 {
+        self.layers(key, x, 3);
+    }
+    fn layers(&self, key: &str, x: &mut [f32], count: usize) {
+        for j in 0..count {
             let k = format!("{key}.{j}.f");
             let delta = self.pair(&k, &self.norm(&format!("{k}.0"), x), 1);
             sum(x, &delta);
@@ -200,6 +203,54 @@ pub extern "C" fn draw(steps: usize) -> *const f32 {
         let n = p.exchange.len();
         assert!(n % IN == 0 && n > 0 && steps <= 16 && n <= IN * 256);
         p.exchange = p.net.draw(&p.shelf, &p.exchange, steps);
+        p.exchange.as_ptr()
+    })
+}
+
+/// A horizontal query uses the unmodified surrounding ink, the transfer
+/// pen's code, current rise and a 24-value summary of the demonstration.
+/// See tip_serif.Rise(group=False) and tip_serif_path.Shape(opening=True).
+#[unsafe(no_mangle)]
+pub extern "C" fn turn() -> *const f32 {
+    const PEAK: usize = 464 + K;
+    const STRIDE: usize = PEAK + 1 + 24;
+    PEN.with_borrow_mut(|p| {
+        let n = p.exchange.len() / STRIDE;
+        assert!(n > 0 && n <= 256 && p.exchange.len() == n * STRIDE);
+        let mut shape = Vec::with_capacity(n * 58);
+        let mut photo = Vec::with_capacity(n * 448);
+        for q in p.exchange.chunks_exact(STRIDE) {
+            shape.extend_from_slice(&q[..16]);
+            shape.extend_from_slice(&q[PEAK + 3..]);
+            shape.extend_from_slice(&[0.; 20]);
+            photo.extend_from_slice(&q[16..464]);
+        }
+        let net = &p.net;
+        let mut v = net.pair("rise.shape", &shape, 0);
+        sum(&mut v, &net.pair("rise.view", &photo, 0));
+        net.layers("rise.mix", &mut v, 2);
+        let rel = net.linear("rise.mix.3", &net.norm("rise.mix.2", &v));
+        let mut query = Vec::with_capacity(n * 82);
+        for (q, r) in p.exchange.chunks_exact(STRIDE).zip(rel.chunks_exact(8)) {
+            let h = &q[PEAK + 1..];
+            let peak = q[PEAK];
+            let want = (h[0] + h[1] * r[0]).clamp(0., 150.);
+            let drive = (want - peak).clamp(-40., 40.) / 30.;
+            query.extend_from_slice(&q[..16]);
+            query.extend_from_slice(&q[464..PEAK]);
+            query.extend_from_slice(&[drive, peak / 40. - 1., want / 40. - 1., h[11] - q[7]]);
+            query.extend_from_slice(&h[2..]);
+        }
+        let mut z = net.pair("shape.map", &query, 0);
+        net.layers("shape.join", &mut z, 2);
+        let shift = net.linear("shape.shift", &net.norm("shape.join.2", &z));
+        let mut out = Vec::with_capacity(n * K);
+        for (q, w) in query.chunks_exact(82).zip(shift.chunks_exact(2 * K)) {
+            for i in 0..K {
+                out.push(q[16 + i] + w[i] * q[56] + w[K + i] * q[59].clamp(-2., 2.));
+            }
+        }
+        p.exchange = out;
         p.exchange.as_ptr()
     })
 }

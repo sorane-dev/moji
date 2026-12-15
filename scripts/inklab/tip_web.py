@@ -63,12 +63,18 @@ def parameters(model):
     aim = model.parent / "aim/model.safetensors"
     if aim.is_file():
         weights.update({"aim." + key: val for key, val in load_file(aim).items()})
+    return quantize(weights)
+
+
+def quantize(weights):
     data = bytearray()
     spec = []
     for name in sorted(weights):
         x = weights[name]
         if name.startswith("hints.2."):
             x = np.pad(x, [(0, 4)] + [(0, 0)] * (x.ndim - 1))
+        if name.startswith("rise.mix.3."):
+            x = np.pad(x, [(0, 7)] + [(0, 0)] * (x.ndim - 1))
         if x.ndim == 2:
             key = name.removesuffix(".weight")
             cols = x.shape[1]
@@ -162,6 +168,7 @@ def license_info(root, dump):
     if local.exists():
         source["ttf-parser-0.25.1-MIT.txt"] = local.read_text()
         source["KanjiVG-probes.json"] = (HERE / "tip-probes.json").read_text()
+        source["KanjiVG-practice.json"] = (HERE / "tip-practice.json").read_text()
     source["About.txt"] = (
         "moji / Ink Lab, experimental CFF proof.\n"
         "Built-in KAGE skeletons use GlyphWiki. See GlyphWiki.txt.\n"
@@ -230,6 +237,19 @@ def edition(root, method, out, dump, limit=0, static=False):
         content["transfer"] = package_transfer(root, settings["model"], settings["floor"])
         if content["transfer"]["sha"] != settings["sha"]:
             raise ValueError("transfer weights or context changed")
+    packet = base / "practice" / "sheet.json"
+    if "transfer" in content and packet.is_file():
+        study = json.loads(packet.read_text())
+        if (
+            study["parent"] != content["transfer"]["sha"]
+            or study["basis"] != content["basis"]
+            or study["reader"] != hash_of(HERE / "tip-practice.json")
+            or study["source"] != hash_of(base / "atlas.jsonl")
+        ):
+            raise ValueError("practice sheet and pen differ")
+        content["practice"] = dict(
+            sha=hash_of(packet), data=squeeze(packet.read_bytes()), letters=study["letters"]
+        )
     importer = base / "port" / "tip_port.wasm"
     if importer.exists():
         worker = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_worker.js").read_bytes()
@@ -260,6 +280,7 @@ def edition(root, method, out, dump, limit=0, static=False):
             engine=hash_of(reader),
             parser=sha256(script).hexdigest(),
             hints=probes["hints"],
+            extra=json.loads((HERE / "tip-practice.json").read_text())["hints"],
         )
     exchange = base / "exchange" / "swap.json"
     if exchange.exists():
@@ -270,6 +291,12 @@ def edition(root, method, out, dump, limit=0, static=False):
             if json.loads(examples.read_text())["profiles"] != expected:
                 raise ValueError("proofs from a different version")
             content["portfolio"] = squeeze(examples.read_bytes())
+    gallery = base / "practice" / "gallery.json"
+    if "portfolio" in content and "practice" in content and gallery.is_file():
+        expected = [content[k]["sha"] for k in ["transfer", "practice"]]
+        if json.loads(gallery.read_text())["profiles"] != expected:
+            raise ValueError("typesetter or practice sheet changed")
+        content["studies"] = dict(sha=hash_of(gallery), data=squeeze(gallery.read_bytes()))
     source = base / "atlas.jsonl"
     meta = json.loads((base / "atlas.json").read_text())
     if hash_of(source) != meta["sha"]:
@@ -281,11 +308,33 @@ def edition(root, method, out, dump, limit=0, static=False):
     out.parent.mkdir(parents=True, exist_ok=True)
     with source.open("rb") as stream:
         chunks = {json.loads(line[: line.find(b",")].decode()[1:]): line for line in stream}
+    wide = base / "wide" / "nibs"
+    if (wide / "atlas.jsonl").is_file():
+        new = json.loads((wide / "kage.json").read_text())
+        primary = content["preset"]
+        for key in ["revision", "dump_newest_only.txt", "mincho-v6.json", "gothic-v4.json"]:
+            if new[key] != primary[key]:
+                raise ValueError("additional skeletons use different materials")
+        check = json.loads((wide / "atlas.json").read_text())
+        if check["raw"] != new["kage.jsonl"] or hash_of(wide / "atlas.jsonl") != check["sha"]:
+            raise ValueError("unexpected additional glyphs")
+        remaining = set(CHARS["extra"]) - {"葼"}
+        with (wide / "atlas.jsonl").open("rb") as stream:
+            for line in stream:
+                c = json.loads(line[: line.find(b",")].decode()[1:])
+                if c in chunks or c not in remaining:
+                    raise ValueError("unexpected or duplicate character")
+                remaining.remove(c)
+                chunks[c] = line
+        assert not remaining
+        content["extra"] = {"atlas": check["sha"], "kage": check["raw"]}
     ordered = list(
         dict.fromkeys(
             BOOT
             + FEATURED
-            + "".join(x for k in ("show", "probes", "test", "val", "train") for x in CHARS[k])
+            + "".join(
+                x for k in ("show", "probes", "test", "val", "train", "extra") for x in CHARS[k]
+            )
         )
     )
     ordered = [c for c in ordered if c in chunks]
@@ -293,6 +342,11 @@ def edition(root, method, out, dump, limit=0, static=False):
         ordered = ordered[:limit]
     if not set(BOOT).intersection(chunks).issubset(ordered):
         raise ValueError("the limit omits required demo characters")
+    if not limit:
+        content["editable"] = [c["all"] for c in meta["counts"]]
+        if "extra" in content:
+            for j, value in enumerate(check["counts"]):
+                content["editable"][j] += value["all"]
     content["letters"] = "".join(ordered)
     content["demo"] = "".join(c for c in dict.fromkeys(FEATURED) if c in ordered)
     assert len(ordered) == (min(limit, len(chunks)) if limit else len(chunks))
@@ -354,6 +408,7 @@ def emit(root, method, out, dump, limit, static):
             "tip_choice",
             "tip_swap",
             "tip_transfer",
+            "tip_practice",
             "tip_portfolio",
             "nibs",
         ]

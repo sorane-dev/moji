@@ -15,7 +15,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 - [文選 作字室の試作。手本16字から明朝・ゴシックの肉付けと余白を学ぶ](docs/type-lab.md)
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
-  - [筆端の実験室　同じ骨格から鱗・払い・はねを描く](docs/ink-lab-nibs.md) · [試し刷り](presets/ink-lab/nibs.png) · [6,355字と自分の外字で試す](presets/ink-lab/nibs.html) · [「幅」のはねを調整](presets/ink-lab/nibs-adjust.png) · [KAGE を通さずに筆端を探す](presets/ink-lab/nibs-prints.png) · [「刊・払」のはねを描き分ける](presets/ink-lab/nibs-exchange.png) · [「洛」の右払いを活字と見比べる](presets/ink-lab/nibs-transfer.png)
+  - [筆端の実験室　同じ骨格から鱗・払い・はねを描く](docs/ink-lab-nibs.md) · [試し刷り](presets/ink-lab/nibs.png) · [10,049字と自分の外字で試す](presets/ink-lab/nibs.html) · [「幅」のはねを調整](presets/ink-lab/nibs-adjust.png) · [KAGE を通さずに筆端を探す](presets/ink-lab/nibs-prints.png) · [「刊・払」のはねを描き分ける](presets/ink-lab/nibs-exchange.png) · [「洛」の右払いを活字と見比べる](presets/ink-lab/nibs-transfer.png) · [試し書きで補正した4字](presets/ink-lab/nibs-practice.png)
   - [同じ骨格から、自然な活字を描けるか。研究報告を1枚で読む](output/pdf/ink-lab-day-one.pdf) · [試し刷りから作字室を開く](presets/ink-lab/report.html)
   - [旧試作、原稿の復元前後、実物を並べた8字](presets/ink-lab/comparison.png) · [全633字を見比べる。方式を隠した読み比べもできる](presets/ink-lab/comparison.html)
   - 書体の設計　[「口」の直しや手本をほかの字に移す。創作字も読み込み、OTF を保存](presets/ink-lab/family.html) · [自分のフォントで試す](docs/ink-lab.md#手元のフォントや手描きの見本から書体を作る)

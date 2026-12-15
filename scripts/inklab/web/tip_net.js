@@ -60,18 +60,21 @@ class TipPen{
     const [module,dict,raw]=await Promise.all([unpress(data.wasm),unpress(data.origin),unpress(data.net.data)]);
     const {instance}=await WebAssembly.instantiate(module,{});
     const pen=new TipPen(instance.exports,new Float32Array(dict));
-    const values=new Int16Array(raw);
-    let at=0;
-    for(const [name,rows,cols,scale] of data.net.spec){
-      const n=(rows||1)*cols;
-      const memory=pen.buffer(name.length+n);
-      for(let i=0;i<name.length;i++)memory[i]=name.charCodeAt(i);
-      for(let i=0;i<n;i++)memory[i+name.length]=values[at++]*scale;
-      pen.core.register(name.length,rows,cols);
-    }
-    if(at!==values.length||pen.scale.length!==40)throw Error("モデルが読み取れません。");
+    pen.register(data.net,raw);
     for(const hand of data.hands)await pen.add(hand);
     return pen;
+  }
+  register(net,raw){
+    const values=new Int16Array(raw);
+    let at=0;
+    for(const [name,rows,cols,scale] of net.spec){
+      const n=(rows||1)*cols;
+      const memory=this.buffer(name.length+n);
+      for(let i=0;i<name.length;i++)memory[i]=name.charCodeAt(i);
+      for(let i=0;i<n;i++)memory[i+name.length]=values[at++]*scale;
+      this.core.register(name.length,rows,cols);
+    }
+    if(at!==values.length||this.scale.length!==40)throw Error("モデルが読み取れません。");
   }
   buffer(n){
     const ptr=this.core.buffer(n);
@@ -94,7 +97,8 @@ class TipPen{
     const joins=new Float32Array(await unpress(hand.joins,4*97*4*4));
     if(joins.length!==4*97*4||!joins.every(v=>Number.isFinite(v)&&v>=0&&v<=48))
       throw Error("角の値を確認してください。");
-    const entry={...hand,refs,joins,counts};
+    const practice=hand.sheet?await readPractice(hand.sheet):null;
+    const entry={...hand,refs,joins,counts,practice};
     this.hands.set(hand.id,entry);
     return entry;
   }
@@ -191,14 +195,8 @@ class TipPen{
     const n=queries.length;
     const input=this.buffer(n*504);
     for(let i=0;i<n;i++){
-      const {kind,f,ink,noise}=queries[i],base=i*504;
-      input.set(shapeInput(kind,f),base);
-      if(typeof ink==="string"){
-        if(ink.length!==896)throw Error("画の観測値が不足しています。");
-        for(let j=0;j<448;j++)input[base+16+j]=parseInt(ink.slice(j*2,j*2+2),16)/128-.32;
-      }else{
-        for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
-      }
+      const {kind,noise}=queries[i],base=i*504;
+      penInput(queries[i],input,base);
       if(this.prior)this.prior(hand,kind,input,base);
       if(steps)input.set(noise,base+464);
     }
@@ -246,6 +244,16 @@ class TipBook{
     return this.entries.get(c)?.[Number(sans)];
   }
 }
+function penInput({kind,f,ink},input,base){
+  input.set(shapeInput(kind,f),base);
+  if(typeof ink==="string"){
+    if(ink.length!==896)throw Error("画の観測値が不足しています。");
+    for(let j=0;j<448;j++)input[base+16+j]=parseInt(ink.slice(j*2,j*2+2),16)/128-.32;
+  }else{
+    if(ink.length!==448)throw Error("画の観測値が不足しています。");
+    for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
+  }
+}
 function queryFor(mark,seed){
-  return {kind:mark[1],f:mark[2],ink:mark[3],noise:seed?sketchNoise(seed):null};
+  return {native:mark.length>=7,kind:mark[1],f:mark[2],ink:mark[3],noise:seed?sketchNoise(seed):null};
 }

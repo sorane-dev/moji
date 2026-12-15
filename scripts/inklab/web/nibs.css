@@ -463,3 +463,33 @@ dialog .panel{padding:14px;background:var(--bg);margin-top:16px;border-radius:4p
  .metrics:has(th:nth-child(5)) th,.metrics:has(th:nth-child(5)) td{padding:7px 3px}
  .metrics:has(th:nth-child(5)) th{font-size:11px}
 }
+@media(max-width:530px){
+ #conditions .seg{max-width:100%;display:flex;flex:1 1 100%}
+ #conditions .seg button{flex:auto;padding:9px 4px;white-space:normal;font-size:clamp(11px,3.2vw,14px);min-height:42px}
+}
+#examples>.row>.row{flex-wrap:wrap;gap:8px}
+#examples button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+#examples button[aria-pressed=false]{color:var(--ink);background:var(--paper);border-color:#bdc9c2}
+#examples button[aria-pressed=false]:hover{background:var(--soft)}
+#exampleDetail{padding:.9em 1.2em;background:var(--soft);max-width:none;color:var(--ink);margin:15px 0 8px}
+#practice{scroll-margin-top:1rem}
+#activeLetters{margin:.35em 0 .8em}
+.sampleArt .printSize{width:24px;height:24px;margin:12px auto 0}
+.sampleArt .printSize svg{width:24px;height:24px}
+.sampleArt .measure{font-size:13px;color:var(--grey);font-variant-numeric:tabular-nums}
+#secondSheet{margin:12px 0;padding:12px;background:var(--soft)}
+#secondSheet>summary{font-weight:600;font-size:14px}
+#secondSheet label{display:block;margin:10px 0}
+#secondSheet .sampleSet{padding-top:4px}
+#secondSheet .fine{margin-top:12px}
+#practiceSummary{border-top:1px solid var(--line)}
+#practiceSummary p+p{margin-top:12px}
+@media(max-width:750px){
+ #examples>.row>.row .tick{flex-basis:100%}
+ #examples #exampleStart,#practiceStart{padding:6px 10px}
+ .sampleArt .measure{font-size:12px}
+}
+@media(max-width:380px){
+ #exampleFamily{max-width:57%}
+ .sampleArt figure{padding:7px}
+}

@@ -17,7 +17,7 @@
 <section class="intro">
  <div>
   <h1>筆端の実験室</h1>
-  <p>字の骨格を保ったまま、手本16字から鱗・払い・はねを描き直します。</p>
+  <p>手本を読み、試し書きを重ねて、鱗・払い・はねを描き直します。</p>
  </div>
  <div class="row tools"><button id="ownPrint" class="quiet" hidden>輪郭から作字</button><button id="ownFile" class="quiet" hidden>骨格を持ち込む</button><button id="openSource" class="quiet">フォント・編集を開く</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
 </section>
@@ -36,9 +36,11 @@
   <div role="group" class="seg" aria-label="筆端の生成方法">
    <button data-transfer="0" aria-pressed="true">原稿になじませる</button>
    <button data-transfer="1" aria-pressed="false">手本を移す</button>
+   <button data-transfer="2" aria-pressed="false" hidden>試し書きで補正</button>
   </div>
   <span id="generationNote" role="status" class="fine"></span>
-  <a href="#examples" id="gotoExamples" class="textbutton" hidden>実例を見る</a>
+  <a href="#practice" id="gotoPractice" class="textbutton" hidden>試し書きの実例</a>
+  <a href="#examples" id="gotoExamples" class="textbutton" hidden>転写の実例</a>
  </div>
  <div id="personal" class="row" hidden><span class="fine">原稿</span><div id="personalList" class="row"></div><button class="textbutton" id="revise" hidden>この骨格を編集</button></div>
  <div id="warning" role="alert" hidden></div>
@@ -100,6 +102,7 @@
   <div class="row"><h2>試し刷り</h2><span class="fine" id="coverage"></span></div>
   <label class="row sizeLabel">大きさ<input type="range" min="16" max="96" step="2" value="48" id="size"><output id="sizeLabel" for="size"></output></label>
  </div>
+ <p class="fine" id="activeLetters" hidden></p>
  <div id="line" aria-label="文字を押して編集"></div>
  <div class="compose">
   <form id="reprint"><input id="words" aria-label="試し刷りの漢字列" autocomplete="off" spellcheck="false" maxlength="128" value="木立　小川　水面　春風　森林　活字"><button>組み直す</button></form>
@@ -159,15 +162,37 @@
   <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。表と目隠し比較では、画の接触と滑らかさの追加調整を使いません。</p>
  </div>
 </section>
+<section class="spreadBlock" id="practiceSummary" hidden>
+ <div class="story">
+  <span class="kicker">追加試験　／　3,614字</span>
+  <h2>試し書きで、はねが近づく</h2>
+  <p>生成器に手本の字を一度描かせ、どこがずれたかを画種ごとに覚えさせました。横画は16字、払いとはねは32字で試します。補正の効き具合は、試し書きした字を一字ずつ回帰から外して決めます。</p>
+  <p>新たな漢字をBIZ UD明朝とゴシックの標準・太字で比較しました。はねの輪郭が最も近づきました。横画は張り出す高さが合っても、先端の輪郭全体では少し遠ざかっています。</p>
+ </div>
+ <div class="metrics">
+  <table><thead><tr><th>筆端</th><th>KAGE</th><th>転写</th><th>補正</th></tr></thead>
+   <tbody>
+    <tr><th>横画の右端</th><td>19.74</td><td>16.96</td><td>17.24</td></tr>
+    <tr><th>左払い</th><td>22.49</td><td>17.99</td><td>17.83</td></tr>
+    <tr><th>右払い</th><td>23.00</td><td>16.08</td><td>15.68</td></tr>
+    <tr><th>はね</th><td>26.27</td><td>13.98</td><td>12.41</td></tr>
+   </tbody>
+   <tfoot><tr><th>4種平均</th><td>22.87</td><td>16.25</td><td>15.79</td></tr></tfoot>
+  </table>
+  <p class="fine">追加の原稿3,694字のうち、実際の活字と対応した48,674か所。全角1,000での曲線化前のずれ。小さいほど近い。27,109か所で近づき、21,564か所で遠ざかりました。1か所はほぼ同じです。</p>
+  <p class="fine">接触を調整して整数座標にした後の4種平均はKAGEが22.88、転写が16.78、補正が16.44。下の48例はこの段階で選びました。</p>
+ </div>
+</section>
 <section id="examples" hidden>
  <div class="row spread">
-  <h2>活字と見比べる</h2>
+  <h2 id="practice">活字と見比べる</h2>
   <div class="row">
    <label class="tick"><input id="exampleInk" type="checkbox" checked>比べる箇所を赤く</label>
-   <button class="solid" id="exampleStart">72例を開く</button>
+   <button class="solid" id="practiceStart" hidden aria-pressed="false">補正の48例</button>
+   <button id="exampleStart" aria-pressed="false">転写の72例</button>
   </div>
  </div>
- <p>原稿と手本の書体が違うとき、一つの筆端がどう変わるか。各書体と画種で、誤差の改善が小さい方から10%、50%、90%の位置にある字を選びました。</p>
+ <p id="exampleHelp">試し書きで、鱗の立ち上がりや払う方向はどう変わるか。各書体と画種で、改善が小さい方から10%、50%、90%の位置にある字を選びました。手本から遠ざかった例も含みます。</p>
  <div id="examplePane" hidden>
   <div class="row spread sampleFilters">
    <div class="row">
@@ -187,8 +212,9 @@
   </div>
   <div id="exampleMessage" role="status"></div>
   <div id="exampleContent"></div>
+  <p id="exampleDetail" class="fine" hidden></p>
   <div class="row spread" id="exampleFooter">
-   <p class="fine">拡大図は切り口で閉じ、4点とも同じ倍率です。値は全角1,000で整数に丸めた後のずれで、小さいほど実物に近いことを示します。生成時に、この字の実物は見せていません。</p>
+   <p class="fine">拡大図は切り口で閉じ、4点とも同じ倍率です。値は全角1,000で整数に丸めた後のずれで、小さいほど実物に近い値です。生成器に比較する字の実物は渡していません。</p>
    <button id="exampleOpen" hidden>作字室でこの字を開く</button>
   </div>
  </div>
@@ -242,12 +268,14 @@
   <section><h3>手本から描く</h3>
    <p>「一三川井口日中土大山青春海朝語機」から切り出せる筆端を集めます。生成器に見せるのは、横画の右端・左払い・右払い・左に返す縦はねの区別、線の切り口、周りに残る線と白、手本です。出力した97点に対し、角の位置や線の向きを推定し、直線とベジェ曲線に戻します。別案は、同じ条件で形の細かな違いを確率的に生成します。</p>
    <p>全角を1,000とし、筆端の弧に沿った97か所の対応点間の距離を測ります。太さや書体によって結果は異なります。表と目隠し比較の骨格はKAGEです。字の重心や組版を含む一書体の自動制作には至っていません。</p>
+   <h3>試し書きで補正する場合</h3>
+   <p>横画の端は手本の16字、払いとはねは追加の「協倹篠択搬霧券梨幣李楚隷励狭饗披」も使い、見本と生成案の違いを覚えます。対応が4か所未満または3字未満の画種は「手本を移す」で描きます。試し書きの原稿は、骨格ならKAGE、輪郭ならNoto明朝またはNotoゴシックです。</p>
    <h3>輪郭から作字する場合</h3>
    <p>KAGEを通さず、一つにつながった輪郭から複数の筆端を探します。候補選びには元の先端も使います。生成器には元の先端を消した画像と切り口の情報を渡します。</p>
    <p>6書体の試験では、自動対応が付いた11,534か所のうち9,956か所を発見しました。選んだ11,805か所のうち1,849か所には対応がありません。重複を除く前の数です。目印に使った筆順データにもずれがあるので、赤い範囲を確認してください。</p>
   </section>
   <section><h3>限界と失敗例</h3>
-   <p>近くの画と接触する、払いが短くなる、細かい角を作りすぎることがあります。BIZ UD明朝の太字では、手本から形を移す単純な方法のほうが輪郭のずれは小さくなりました。</p>
+   <p>近くの画と接触する、払いが短くなる、細かい角を作りすぎることがあります。試し書きで横画の高さが手本に近づいても、鱗の肩や先端が遠ざかることがあります。</p>
    <p>滑らかなひな明朝の復元で、2,111か所に余分な角を737個作りました。手本から角が一つも見つからないときに滑らかにつなぐ選択肢を追加しました。この対策では、まれにある本来の角も消えます。</p>
   </section>
  </div>

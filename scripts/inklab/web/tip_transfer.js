@@ -69,10 +69,14 @@ async function ensureTransfer(){
   if(!transferPromise)transferPromise=openTransfer().catch(error=>{transferPromise=null;throw error});
   return transferPromise;
 }
+const generationMode=()=>state.practice?2:state.transfer?1:0;
+const generationName=()=>["原稿になじませる","手本を移す","試し書きで補正"][generationMode()];
 function chosenModel(){
+  if(state.practice)return tipsData.practice.sha;
   return state.transfer?tipsData.transfer.sha:tipsData.weights;
 }
 function drawingTool(){
+  if(state.practice&&practiceTool)return practiceTool;
   if(!state.transfer)return pen;
   if(!transferTool)throw Error("生成器を準備しています。");
   return transferTool;
@@ -81,22 +85,39 @@ function connectTransfer(){
   $("conditions").hidden=false;
   const buttons=$$("[data-transfer]");
   const note=$("generationNote");
+  buttons[2].hidden=!tipsData.practice;
   events(buttons,async button=>{
-    const alternate=button.dataset.transfer==="1";
-    if(!!state.transfer===alternate)return;
+    const mode=Number(button.dataset.transfer);
+    if(mode===generationMode())return;
     for(const b of buttons)b.disabled=true;
     try{
-      if(alternate){
+      if(mode===2){
+        note.textContent="手本の筆端を試し書きしています…";
+        const practice=await ensurePractice();
+        practice.coach(hand(),!!printedSource(state.c));
+      }else if(mode){
         note.textContent="手本の特徴を移すモデルを準備しています…";
         await ensureTransfer();
       }
-      remember();state.transfer=alternate;notice();sync();
+      remember();state.transfer=mode!==0;state.practice=mode===2;notice();sync();
     }catch(err){notice(err.message);reflectTransfer()}
     finally{for(const b of buttons)b.disabled=false}
   });
 }
 function reflectTransfer(){
-  press($$("[data-transfer]"),b=>(b.dataset.transfer==="1")===!!state.transfer);
+  press($$("[data-transfer]"),b=>Number(b.dataset.transfer)===generationMode());
+  if(state.practice){
+    const paper=!!printedSource(state.c);
+    const {fits}=practiceTool.coach(hand(),paper);
+    const note=$("generationNote");
+    if(!fits.some(Boolean)){
+      note.textContent="対応する手本が不足しているので「手本を移す」で描いています。フォントから手本を取り直すと試し書きができます。";
+      return;
+    }
+    const desc=fits.map((f,j)=>roleNames()[j]+(f?f.count+"か所":"は補正なし")).join("、");
+    note.textContent=(paper?(hand().sans?"Noto ゴシック":"Noto 明朝"):"KAGE")+"で試し書き。"+desc+"。";
+    return;
+  }
   $("generationNote").textContent=state.transfer?
     "別の書体の同じ画から学習。手本で繰り返す形は、字による変化を抑えます。":
     "活字の先端を消し、周りの線から同じ書体の続きを描くように学習。";

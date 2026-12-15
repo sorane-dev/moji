@@ -52,7 +52,11 @@ def render(o, letters):
             page = browser.new_page()
             page.goto(o.page.resolve().as_uri())
             page.wait_for_selector("#workspace")
-            if o.transfer:
+            if o.practice:
+                page.evaluate(
+                    "async()=>{await ensurePractice();state.transfer=true;state.practice=true}"
+                )
+            elif o.transfer:
                 page.evaluate("async()=>{await ensureTransfer();state.transfer=true}")
             model = page.evaluate("typeof chosenModel==='function'?chosenModel():tipsData.weights")
             for j, name in enumerate(FAMILIES):
@@ -204,5 +208,7 @@ if __name__ == "__main__":
     p.add_argument("--browser", default=which("google-chrome") or which("chromium"))
     p.add_argument("--series", type=Path)
     p.add_argument("--reference", type=Path)
-    p.add_argument("--transfer", action="store_true")
+    choice = p.add_mutually_exclusive_group()
+    choice.add_argument("--transfer", action="store_true")
+    choice.add_argument("--practice", action="store_true")
     run(p.parse_args())
