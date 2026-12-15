@@ -184,6 +184,47 @@ def collect(root):
             ]
         },
     )
+    result["folio"] = {}
+    for split in ("val", "test"):
+        prefix = f"folio-{split}/"
+        main = take(prefix + "summary")
+        scale = take(prefix + "scale")
+        normalized = take(prefix + "shape")
+        assert scale["proofs"] == normalized["proofs"] == hash_of(root / prefix / "ready.json")
+        assert main["evaluator"] == scale["eye"] == normalized["eye"]
+        record = result["folio"][split] = dict(
+            protocol=main["meta"],
+            evaluator=main["evaluator"],
+            reader=main["reader"],
+            proofs=scale["proofs"],
+            trials=scale["trials"],
+            seed=scale["seed"],
+            methods={},
+        )
+        for name, items in main["methods"].items():
+            output = record["methods"][name] = {}
+            for lang, x in items.items():
+                row = output[lang] = select(x, ["n", "distinct", "diversity"]) | dict(
+                    stats=select(
+                        x["stats"], ["correct", "density", "duplicate", "top5", "similarity"]
+                    ),
+                    tests={},
+                )
+                for condition in ["gray", "binary", "mass", "fixed_width"]:
+                    if condition in scale["methods"]:
+                        levels = scale["methods"][condition][name][lang]
+                        style = x["style"]["eye" if condition == "gray" else "binary"]
+                    else:
+                        trial = normalized["methods"][condition][name][lang]
+                        levels = trial["sizes"]
+                        style = trial["whole"]
+                    row["tests"][condition] = select(
+                        style,
+                        ["pairs", "contrast", "amplitude", "centered", "uncentered", "permutation"],
+                    ) | dict(
+                        by_size={key: val["mean"] for key, val in levels.items()},
+                        leave_one_out_4=levels["4"]["leaving_one_out"],
+                    )
     result["inputs_sha256"] = refs
     return result
 

@@ -46,15 +46,22 @@ def pairwise(a, b):
     dy = b[:, 0] - b[:, 1]
     xx = np.sum(dx**2)
     yy = np.sum(dy**2)
+    # A null control can differ by a few grey values at the GPU's
+    # rounding threshold, or at float precision inside the observer.
+    # Do not normalize near-zero differences into apparent directions.
+    small = xx <= 1.0e-6 * max(yy, 1.0e-15)
     xy = (dx * dy).sum(1)
+    if small:
+        xy[:] = 0.0
     win = np.where(abs(xy) < 1.0e-11, 0.5, xy > 0).astype(np.float64)
     return dict(
         pairs=mean(win),
         winning=win.tolist(),
-        contrast=round(float(xy.sum() / np.sqrt(max(1.0e-18, xx * yy))), 6),
+        contrast=None if small else round(float(xy.sum() / np.sqrt(max(1.0e-18, xx * yy))), 6),
+        unresolved=bool(small),
         fraction=round(float(1.0 - ((dx - dy) ** 2).sum() / max(1.0e-18, yy)), 6),
         amplitude=round(float(np.sqrt(xx / max(1.0e-18, yy))), 6),
-        cosine=mean((unit(dx) * unit(dy)).sum(1)),
+        cosine=None if small else mean((unit(dx) * unit(dy)).sum(1)),
         distance=mean(np.linalg.norm(a - b, axis=2)),
     )
 
@@ -63,6 +70,8 @@ def school(a, b):
     delta = np.linalg.norm(a[:, None] - b[None], axis=-1)
     aa = a - a.mean(0)
     bb = b - b.mean(0)
+    if np.sum(aa**2) <= 1.0e-6 * max(np.sum(bb**2), 1.0e-15):
+        aa = np.zeros_like(aa)
     residual = np.linalg.norm(aa[:, None] - bb[None], axis=-1)
     score = aa.astype(np.float64) @ bb.astype(np.float64).T
     permutation_score = score[np.arange(7)[None, :], PERM].sum(1)

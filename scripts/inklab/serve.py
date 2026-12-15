@@ -25,7 +25,7 @@ import studio
 from sources import ROOT
 from viewer import stylesheet
 
-PAGES = "index studio specimen motions native forms spelling jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
+PAGES = "index studio specimen motions native forms spelling folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
 CAST_DIRS = ["cast-test-test/fonts", "cast-test-gallery/fonts"]
 DIRECTORIES = [
     "jibo-demo",
@@ -155,7 +155,12 @@ def facsimile(root, query):
         boxes.append(
             f'<rect x="{x}" y="{y}" width="{width}" height="{height}" stroke="{color}" stroke-width="4" fill="{color}" fill-opacity=".08"/>'
         )
-        label = escape(obj["category"][index])
+        code = obj["category"][index]
+        label = escape(code)
+        if re.fullmatch(r"U\+[0-9A-Fa-f]{4,6}", code) and int(code[2:], 16) <= 0x10FFFF:
+            ch = chr(int(code[2:], 16))
+            if ch.isprintable():
+                label = escape(ch) + "　" + label
         captions.append(f'<b style="color:{color}">注釈 {index + 1}　{label}</b>')
     return f"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>版面を照合</title>
 <style>{stylesheet()} input:not(:checked)~svg rect{{display:none}} svg{{width:100%}}</style>
@@ -337,6 +342,10 @@ def serve(root, port=8765, threads=3):
     write_page(root, "studio", {})
     write_page(root, "foundry", {})
     write_page(root, "native", {})
+    if (root / "folio-flow/model.safetensors").exists() and (root / "folio/test.npz").exists():
+        from folio_draft import inventory
+
+        write_page(root, "folio", inventory(root))
     from mixed_viewer import render
 
     render(root)

@@ -305,6 +305,11 @@ def main():
     import native_draft
 
     native_draft.arguments(command)
+    import folio_draft
+
+    folio_draft.arguments(
+        command("folio", folio_draft.run, "手本から異なる字を起こし、二冊の書風を比べる")
+    )
     import jibo_draft
 
     jibo_draft.arguments(

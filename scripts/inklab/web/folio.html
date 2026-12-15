@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手本から起こす　作字実験室</title>
+<!--STYLE-->
+<style>
+main{display:grid;gap:20px;grid-template-columns:minmax(270px,340px) minmax(0,1fr);align-items:start}
+#form{display:grid;gap:13px}
+#form>label,#custom label{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:center}
+input[type=range]{width:100%}input[type=number]{width:112px}
+#custom{display:grid;gap:9px;border-left:3px solid var(--teal);padding-left:10px}
+details>.bar{gap:7px;justify-content:space-between}
+.book{display:grid;grid-template-columns:1fr;gap:6px}
+#references{display:grid;gap:14px}
+.letters{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.sample{text-align:center;line-height:1.4;font-size:12px;color:var(--sub)}
+.sample img{width:100%;background:white}
+.sample.muted{opacity:.22}
+#printer{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#printer h3{margin-bottom:3px}
+#printMode{max-width:100%}
+.line{display:flex;gap:4px}
+.cell{display:grid;gap:1px;padding:3px;font-size:11px;min-width:60px;max-width:134px;flex:1 1 110px;color:var(--sub);text-align:center}
+.cell:hover,.cell[aria-pressed=true]{outline:1px solid var(--teal)}
+.cell canvas{width:100%;background:white}
+#imprint{line-height:1.2;font-size:clamp(32px,5vw,76px);min-height:1.2em;background:white;overflow-wrap:anywhere}
+#imprint.vertical{writing-mode:vertical-rl;height:min(60vh,420px);width:100%;overflow:auto}
+#note,#status{overflow-wrap:anywhere}
+#text{font-family:var(--serif);font-size:19px}
+#contact{margin-top:14px}
+#about{max-height:160px;overflow:auto;letter-spacing:.12em}
+#zoom{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+#zoom img,#zoom canvas{width:100%;background:white;border:var(--rule)}
+#grade{display:flex;gap:9px;align-items:center}
+@media(max-width:1060px){.letters{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);gap:10px}#form{gap:9px}.cell{min-width:46px}#references{gap:10px}}
+</style>
+<header><a href="index.html">作字実験室</a>
+<nav><a href="books.html" id="compare" hidden>7冊の検証</a><a href="jibo.html">字母と字形</a><a href="columns.html">一列の運び</a><a href="notices.html">出典</a></nav></header>
+<h1>手本から起こす</h1>
+<p>別々の本にあるかなを手本に、同じ文字を作ります。乱数を揃えて、墨の太さや運びの違いを見比べてください。</p>
+<main>
+<section class="panel">
+<form id="form">
+<label>起こす字<input id="text" value="あいの春山人" autocomplete="off" required></label>
+<label>手本 A<select id="book"></select></label>
+<div id="custom" hidden>
+<label>読み<input id="labels" value="けせほれかきつとなひめらもやよる"></label>
+<label>横の字数<input type="number" min="1" max="16" id="cols" value="4"></label>
+<input id="sheet" type="file" aria-label="手本の画像" accept="image/png,image/jpeg">
+<small>手元の画像を1枚。1〜16字を左上から右へ等間隔に、白地に黒で。縦一列なら横は1字。罫線や余白は除きます。画像はこの端末内で処理します。</small>
+</div>
+<label>手本 B<select id="other"></select></label>
+<label>中間<select id="between"><option value="0">両端だけ</option><option value="1" selected>半分ずつも試す</option><option value="3">5段階で試す</option></select></label>
+<label>使う手本<select id="take"><option value="0">全て</option><option value="4">4字</option><option value="1">1字</option></select></label>
+<label>推定方法<select id="method"></select></label>
+<label>強さ<span id="grade"><input id="amount" type="range" min="0" max="1.8" step=".05" value="1"><output id="power">1.00</output></span></label>
+<label>候補数<select id="count"><option value="1">一組</option><option value="2">二組</option><option value="3">三組</option></select></label>
+<div class="group"><label>乱数<input id="seed" type="number" min="0" max="1000000000000" required></label><button type="button" id="next">次の案</button></div>
+<details id="advanced"><summary>誘導と輪郭の設定</summary>
+<div class="bar"><label>誘導<input id="guide" type="number" step=".05" min="0" max="3.5" value="1.55" required></label><label>生成の回数<input id="steps" type="number" min="4" max="32" value="18" required></label></div>
+<div class="bar"><label>輪郭の閾値<input id="threshold" type="number" min="50" max="190" value="112" required></label><label>節点の量<input id="detail" type="number" min=".5" max="2" step=".05" value="1" required></label></div>
+<small>閾値を上げると淡い部分の線が消えます。中間の強さは手本の特徴に対して設定します。配置だけの対照では強さを使いません。</small>
+</details>
+<button class="primary" id="draw">生成して試し刷り</button>
+<div id="status" aria-live="polite" class="sub"></div>
+<details><summary id="countChars">対応する字</summary><div id="about" class="sub"></div></details>
+</form>
+</section>
+<section>
+<div class="panel" id="references"></div>
+<div class="panel" id="contact">
+<div class="bar between" style="margin-top:0"><h2>生成した候補</h2>
+<select id="printMode" aria-label="表示方法"><option value="series">生成した墨</option><option value="outline">輪郭を印字</option><option value="diff">A との差</option></select></div>
+<p id="note" class="sub">ここに選んだ手本から作った新しい字が並びます。</p>
+<div class="scroll"><div id="printer"></div></div>
+<div id="after" hidden>
+<p id="colors" class="sub" hidden><strong>緑</strong> は A より濃い部分、<b class="caution">朱</b> は A より薄い部分。各組の A と比較しています。</p>
+<div class="bar"><button class="primary" id="download">一式を保存</button><button id="saveTtf">試作 TTF</button><button id="saveSheet">生成字の PNG</button></div>
+<h3 id="record"></h3>
+<div id="zoom">
+<figure><canvas id="ink" width="64" height="64"></canvas><figcaption>生成した墨</figcaption></figure>
+<figure><img id="outline" alt="選んだ字の輪郭"><figcaption>SVG</figcaption></figure>
+<figure><canvas id="delta" width="64" height="64"></canvas><figcaption>A との差</figcaption></figure>
+</div>
+<div class="bar"><button id="saveSvg">選択した SVG</button><small id="info"></small></div>
+<div class="bar between">
+<h3>選択した組で印字</h3>
+<label><input type="checkbox" id="vertical">縦組み</label></div>
+<div id="imprint"></div>
+<p class="sub">最初の行が標準字形です。別の段階や候補には OpenType の ss01 以降を使います。同じ符号の字には同じ字形を使います。ZIP に元の濃淡、試し刷り、SVG、TTF、生成条件と出典を含めました。</p>
+</div>
+</div>
+</section>
+</main>
+<footer>生成した字は実在の史料と区別してください。書物ごとの墨・版・紙・撮影条件も学びます。筆者や筆順の推定には使えません。<br>
+『<a href="https://doi.org/10.20676/00000340">日本古典籍くずし字データセット</a>』（国文研ほか所蔵／CODH加工）の <a href="https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco">COCO 版</a>から手本を切り抜き、縮小・濃淡調整。生成字と試作書体は <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。持ち込みの画像は利用条件をご確認ください。</footer>
+<!--LIB-->
+<script>
+const data=/*DATA*/, params=new URLSearchParams(location.search), el=id=>document.getElementById(id);
+const text=(tag,str,cls='')=>{const n=document.createElement(tag);n.textContent=str;n.className=cls;return n};
+el('compare').hidden=!data.benchmark;
+const form=el('form'), current=k=>el(k).value, num=k=>Number(current(k));
+const sourceList=data.books.map(b=>[b.id,b.name]);
+const preset=(key,fallback)=>{const v=params.get(key);el(key).value=[...el(key).options].some(o=>o.value===v)?v:fallback};
+optionList(el('book'),[...sourceList,['sheet','手元の画像を使う']]);
+optionList(el('other'),[['','比較しない'],...sourceList]);
+optionList(el('method'),Object.entries(data.methods));
+preset('book','200021869');preset('other','umgy00000');preset('method','panel');
+preset('between','1');preset('take','0');
+if(params.get('text'))el('text').value=params.get('text');
+el('seed').value=params.get('seed')||data.seed;
+if(params.has('amount')&&Number.isFinite(+params.get('amount')))el('amount').value=params.get('amount');
+el('countChars').textContent+='　'+[...data.letters].length+'種';
+el('about').textContent=data.letters;
+let result,plate,focusIndex=0,font,origin,waiting=false,changed=false;
+function controls(){
+  const custom=current('book')==='sheet', b=current('other'),used=num('take');
+  el('custom').hidden=!custom;
+  el('between').disabled=!b;
+  el('amount').disabled=['choice','neutral'].includes(current('method'));
+  el('power').textContent=el('amount').disabled?'—':num('amount').toFixed(2);
+  const area=el('references');
+  area.replaceChildren();
+  for(const [j,id] of [current('book'),b].entries()){
+    if(!id)continue;
+    const wrap=text('div','','book');
+    area.append(wrap);
+    const src=data.books.find(v=>v.id===id);
+    wrap.append(text('h3','手本 '+(j?'B':'A')+'　'+(src?src.name:'手元の画像')));
+    if(!src){
+      if(origin){const im=new Image();im.src=origin;im.style.maxHeight='130px';im.alt='持ち込みの手本';wrap.append(im)}
+      wrap.append(text('small','読み　'+current('labels')));
+      continue;
+    }
+    const list=text('div','','letters');
+    src.images.forEach((x,i)=>{
+      const c=text('figure','',used&&!data.order.slice(0,used).includes(i)?'sample muted':'sample');
+      const im=new Image();im.src=img64(x);im.alt=data.support[i]+' の手本';c.append(im,text('figcaption',data.support[i]));list.append(c);
+    });wrap.append(list);
+  }
+  if(result){el('status').textContent='入力を変更しました。下には前回の結果を表示しています。'}
+}
+form.oninput=()=>{changed=true;controls()};
+el('sheet').onchange=()=>{
+  if(origin)URL.revokeObjectURL(origin);
+  const f=el('sheet').files[0];origin=f?URL.createObjectURL(f):null;controls();
+};
+const bytes=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
+function tile(j){
+  const w=[...result.info.forms].length;
+  return plate.getContext('2d').getImageData(64*(j%w),64*Math.floor(j/w),64,64);
+}
+function color(j){
+  const base=tile(j-result.info.values[j].group*[...result.info.forms].length), out=tile(j);
+  for(let k=0;k<out.data.length;k+=4){
+    const a=base.data[k],b=out.data[k],h=Math.min(a,b),s=.3*h+178;
+    const v=Math.abs(a-b)/255, tone=a>b?[0,106,98]:[183,64,28];
+    for(let u=0;u<3;u++)out.data[k+u]=s*(1-v)+tone[u]*v;
+  }
+  return out;
+}
+const svg=j=>result.svg[result.info.values[j].file];
+const pathURL=j=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(j));
+function show(j){
+  focusIndex=j;
+  const row=result.info.values[j],i=result.info;
+  $$('.cell').forEach((e,k)=>e.setAttribute('aria-pressed',k===j));
+  el('ink').getContext('2d').putImageData(tile(j),0,0);
+  el('delta').getContext('2d').putImageData(color(j),0,0);
+  el('outline').src=pathURL(j);
+  el('record').textContent='「'+row.char+'」　'+title(row)+'　'+(row.set||'標準');
+  el('info').textContent=row.points+'節点　印字との重なり '+percentage(row.reprint)+'　乱数 '+row.seed;
+  el('imprint').style.fontFeatureSettings=row.set?'"'+row.set+'" 1':'normal';
+  el('imprint').textContent=i.text;
+}
+function title(row){
+  const r=result.info.references;
+  const key=(!row.group?'A　'+r[0].title:row.fraction===1?'B　'+r[1].title:'A '+percentage(1-row.fraction,0)+'　B '+percentage(row.fraction,0));
+  return (result.info.count>1?(row.rep+1)+'組目　':'')+key;
+}
+function paint(){
+  if(!result)return;
+  const i=result.info, d=el('printer'), mode=current('printMode');
+  d.replaceChildren();el('colors').hidden=mode!=='diff';
+  let band;
+  i.values.forEach((row,j)=>{
+    if(j%[...i.forms].length===0){
+      const box=text('div');band=text('div','','line');
+      box.append(text('h3',title(row)+'　'+(row.set||'標準')),band);d.append(box);
+    }
+    const card=text('button','','cell'), canvas=document.createElement('canvas');
+    canvas.width=canvas.height=mode==='outline'?176:64;
+    const ctx=canvas.getContext('2d');
+    if(mode==='outline'){
+      const icon=new Image();icon.onload=()=>ctx.drawImage(icon,0,0,176,176);icon.src=pathURL(j);
+    }else ctx.putImageData(mode==='series'?tile(j):color(j),0,0);
+    card.append(canvas,text('span',row.char));card.onclick=()=>show(j);
+    card.title=title(row)+' の「'+row.char+'」';band.append(card);
+  });
+  show(focusIndex);
+}
+el('printMode').onchange=paint;
+el('vertical').onchange=()=>el('imprint').classList.toggle('vertical',el('vertical').checked);
+el('download').onclick=()=>saveFile('InkLabFolio.zip',bytes(result.zip),'application/zip');
+el('saveTtf').onclick=()=>saveFile(result.info.font,bytes(result.font),'font/ttf');
+el('saveSheet').onclick=()=>saveFile('InkLabFolio.png',bytes(result.preview.series),'image/png');
+el('saveSvg').onclick=()=>saveFile(result.info.values[focusIndex].file,svg(focusIndex),'image/svg+xml');
+el('next').onclick=()=>{el('seed').value=(num('seed')+1)%1000000000001;form.requestSubmit()};
+async function draft(){
+  if(waiting)return;
+  waiting=true;changed=false;
+  el('draw').disabled=el('next').disabled=true;
+  const s=el('status');
+  s.textContent='生成しています。反復推定には時間がかかります。';s.className='sub';
+  try{
+    const payload={kind:'folio',text:current('text'),book:current('book'),other:current('other'),method:current('method'),
+      between:current('other')?num('between'):0};
+    for(const k of ['take','amount','count','seed','steps','guide','threshold','detail'])payload[k]=num(k);
+    if(payload.book==='sheet'){
+      payload.book='';payload.labels=current('labels');payload.columns=num('cols');
+      const file=el('sheet').files[0];
+      if(!file||file.size>4300000)throw Error('PNG または JPEG を約4 MB以内で選んでください。');
+      payload.sheet=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(Error('画像を読み取れません'));r.readAsDataURL(file)});
+    }
+    const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const r=await response.json();
+    if(!response.ok||r.error)throw Error(r.error||'生成できませんでした');
+    const im=await imageOf(img64(r.preview.series)), face=new FontFace('FolioProof',bytes(r.font));
+    await face.load();if(font)document.fonts.delete(font);font=face;document.fonts.add(font);
+    result=r;plate=document.createElement('canvas');plate.width=im.width;plate.height=im.height;
+    plate.getContext('2d').drawImage(im,0,0);focusIndex=[...r.info.forms].length*(r.info.positions.length-1);
+    el('imprint').style.fontFamily='FolioProof';el('after').hidden=false;
+    const overlap=[...new Set(r.info.references.flatMap(v=>[...v.overlap]))].join('');
+    el('note').textContent=[data.methods[r.info.method],r.info.references.map(a=>[...a.labels].length+'字').join('・')+'の手本',r.info.values.length+'案',
+      overlap?'手本と共通の字　'+overlap:'手本と異なる字だけを生成'].join('　／　');
+    paint();
+    s.textContent=changed?'入力が変わっています。表示は前の設定での結果です。':'試し刷りができました。字を選ぶと拡大します。';
+  }catch(error){s.className='caution';s.textContent=error.message}
+  finally{waiting=false;el('draw').disabled=el('next').disabled=false}
+}
+form.onsubmit=e=>{e.preventDefault();draft()};
+controls();
+if(current('book')!=='sheet')form.requestSubmit();
+</script></html>

@@ -19,6 +19,7 @@ import native_draft
 import mixed_type
 import column_draft
 import jibo_draft
+import folio_draft
 import frames
 import script_draft
 import sorts_draft
@@ -29,6 +30,7 @@ from print_data import REF, KREF
 STYLES = sum([FACES[k] for k in ("content", "test", "val", "train")], [])
 ACTIONS = {
     "jibo": jibo_draft.run,
+    "folio": folio_draft.run,
     "mixed": mixed_type.run,
     "tree": tree_draft.run,
     "native": native_draft.run,
@@ -254,6 +256,30 @@ def process(root, obj, folder):
             a.consistency = number(obj, "consistency", 0.0, 0, 2)
             for name in script_draft.AXES:
                 setattr(a, name, number(obj, name, 0, -1.5, 1.5))
+    if kind == "folio":
+        a.book = string(obj, "book", limit=32)
+        a.other = string(obj, "other", limit=32)
+        a.labels = string(obj, "labels", limit=16)
+        if obj.get("sheet"):
+            a.sheet = image(string(obj, "sheet", limit=6_000_000), folder / "sheet.png")
+        a.refs = [
+            image(t, folder / f"sample-{j}.png")
+            for j, t in enumerate(stringlist(obj, "refs", 16, 6_000_000))
+        ]
+        a.columns = number(obj, "columns", 0, 0, 16, True)
+        a.method = select(obj, "method", folio_draft.METHODS, "panel")
+        a.steps = number(obj, "steps", 18, 4, 32, True)
+        a.take = number(obj, "take", 0, 0, 16, True)
+        a.between = number(obj, "between", 0, 0, 3, True)
+        a.favor = number(obj, "favor", 0, 0, 1) if obj.get("favor") is not None else None
+        a.amount = number(obj, "amount", 1, 0, 1.8)
+        a.guide = number(obj, "guide", 1.55, 0, 3.5)
+        a.seed = number(obj, "seed", folio_draft.SEED, 0, 10**12, True)
+        a.threshold = number(obj, "threshold", 112, 50, 190, True)
+        a.count = number(obj, "count", 1, 1, 6, True)
+        a.rounds = number(obj, "rounds", 144, 1, 144, True)
+        if len(set(a.text)) * a.count * (a.between + 2 if a.other else 1) > 60:
+            raise ValueError("一度に生成するのは60字分までです")
     if kind == "jibo":
         a.engine = select(obj, "engine", jibo_draft.METHODS, "full")
         a.seed = number(obj, "seed", jibo_draft.SEED, 0, 10**12, True)
@@ -428,13 +454,13 @@ def create(root, obj):
             if k not in ("embedding", "sources", "values", "other_shapes")
         }
         svg = {p.name: p.read_text() for p in paths if p.suffix == ".svg"}
-        if obj["kind"] in ("roles", "tree", "native", "cast", "mixed", "jibo"):
+        if obj["kind"] in ("roles", "tree", "native", "cast", "mixed", "jibo", "folio"):
             summary["values"] = report["values"]
         if obj["kind"] in ("law", "sketch"):
             summary["assignment"] = obj.get("text", "")
         law = next((json.loads(p.read_text()) for p in paths if p.name.endswith("-law.json")), None)
         font = None
-        if obj["kind"] in ("cast", "tree", "native", "mixed", "jibo"):
+        if obj["kind"] in ("cast", "tree", "native", "mixed", "jibo", "folio"):
             font = b64encode((folder / "data" / report["font"]).read_bytes()).decode("ascii")
         return dict(
             font=font,

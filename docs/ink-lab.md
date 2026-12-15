@@ -14,6 +14,10 @@
 
 [変体仮名の使い分け](../presets/ink-lab/spelling.html) も単独で開ける。「はるのよにはなをみる」の二つの「は」を押し、候補、字母、符号位置を見比べる。用例を追加すると、各候補をその本でどのくらい使うかの予測が変わる。ここでは4個の学習済みモデルがブラウザで候補の確率を計算する。文字の印影はあらかじめ生成したもの。
 
+[本による書風](../presets/ink-lab/books.html) には資料の抜粋と生成例の両方を収録した。下の「自分の目で合わせる」では左右を伏せて実資料と生成字を対応付けられる。最初の組は見分けやすい。「源氏物語と竹斎」や「鼎左秘録と雨月物語」も見てほしい。資料の注釈と読みは生成字に対する自動判定と区別する。
+
+冒頭の試し刷りの収録範囲は以下の通り。
+
 * 漢字は完成字を訓練から除いた633字。入力例で「図州壷我逢岩」を選ぶと、別の文字と判定された箇所に朱点が付く。字を押すと両書体の拡大図、構成式、数値が出る。判定器の取り違えと実際の誤字は一致するとは限らない。
 * かなは12文字。上段と下段を見比べ、字を押すと別の輪郭を選べる。試作では「ウへせル」を手本にし、`き` と `さ` は初期案も指定した。
 * 崩し字は48の読み、137の符号位置、各2案。下の選択欄を使うと、例えば「に」の中で字母「爾」に対応する2種類を選び分けられる。原資料の注釈と MJ での呼称の違いも確かめられる。
@@ -174,6 +178,41 @@ python "$p/draft.py" jibo はに --all-forms --count 2 --out "$d/forms"
 ```
 
 `jibo_proofs.py --split test` で判定の前に候補を保存し、`score_jibo.py --split test --neighbors --complete` で採点する。`jibo_viewer.py` は採点に使った全候補と対応する出典を閲覧できる HTML を作る。作字した字形を資料の記載と取り違えないようにする。注釈の由来や採用した符号位置を `recipe.json` に保存する。
+
+### 異なる字から書風を移す
+
+上の `modes` と `kuzu-reader` を作ってから実行する。変体仮名の注釈は使わない。`folio_data.py` が手本と採点用画像を別のファイルに分ける。実験途中に追加で作った候補は別ディレクトリに保存する。
+
+```sh
+python "$p/folio_data.py"
+python "$p/folio_style.py"
+python "$p/folio_episodes.py"
+python "$p/folio_eye.py"
+python "$p/train_folio.py" --device "$device" --resume
+for split in val test; do
+  python "$p/folio_proofs.py" --split "$split" --device "$device" --batch 80 --reuse
+  python "$p/score_folio.py" --split "$split" --neighbors
+  python "$p/folio_scale.py" --split "$split"
+  python "$p/folio_shape.py" --split "$split"
+done
+python "$p/book_viewer.py" --out presets/ink-lab
+python "$p/verify_folio.py"
+```
+
+`verify_folio.py` には Chrome と Playwright が必要。HTML の全画像をブラウザで開き、画素ごとに照合する。[本による書風](../presets/ink-lab/books.html) は単独でも使える。`serve.py` から開くと、資料のページ番号を押して注釈の位置を引き直し、同じ組を使って新しく作字できる。
+
+```sh
+python "$p/draft.py" folio あいの春山人 --book 200021869 --other umgy00000 --between 3 --out "$d/gradations"
+python "$p/draft.py" folio あいの春山人 --method invert --book 200014740 --out "$d/reverse"
+# 手元の画像を使う場合。4列なら読みは左上から1段4字ずつ
+python "$p/draft.py" folio ふにあ --labels けせほれかきつと --sheet my-examples.png --columns 4 --out "$d/my-book"
+# 画像を個別に用意してもよい
+python "$p/draft.py" folio ふにあ --labels けせ --refs ke.png se.png --out "$d/two-examples"
+```
+
+`folio.html` では手本 A に自分の画像も使える。対応する読みは412種。参照画像は1〜16字。白地の上に1升1字、罫線なし、余白は小さめにとる。入力は静止画の PNG、JPEG。研究用の7冊から選ぶなら `--take 1` で「せ」、`--take 4` で「せかとる」。自分で用意した場合は先頭から使う。A と B を比較する際、同じ字を同じ乱数で描く。`--between` は混ぜた中間を0〜3段、`--count` は異なる乱数で何組描くか、`--amount` は手本の影響を表す。配置の選択を追加すると途中でくずし方が変わる場合がある。中間を含め、生成結果は実在した本の推定ではない。
+
+出力 `series.png` は左から文字、上から手本の段階ごと。重複字は1字にまとめる。`InkLabFolio.ttf` は上段が標準で、それ以降を `ss01` から順に収録。`recipe.json` に文字ごとの乱数・配置・組・手本との共通字・正規化した手本のハッシュを記録する。手元の入力画像そのものは ZIP に入らない。古典籍の出典、生成条件と限界は[書風の比較](ink-lab-research.md#手本にない字に書物の差は残るか)にまとめた。
 
 ### 翻刻列から仮名を選ぶ
 

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本による書風　作字実験室</title>
+<!--STYLE-->
+<style>
+:root{--rouge:#a23c25}
+#headerNote{max-width:76em}
+#titles{display:flex;gap:24px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+select{min-width:0}label{min-width:0}
+#sample{margin-top:14px;display:grid;gap:14px;grid-template-columns:minmax(0,1.85fr) minmax(280px,1fr);align-items:start}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.duet{font-size:13px;line-height:1.45;background-color:#f6f5ef;padding:5px;border-color:var(--line)}
+.duet>div{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.duet b{font:600 16px var(--serif)}
+.duet .source{border-bottom:2px solid var(--ink);margin:2px 0 4px}
+.duet .fake{border-bottom:2px solid var(--teal)}
+.duet[aria-pressed=true]{outline:1.5px solid var(--teal)}
+.duet canvas,#close canvas,.strip canvas,.exercise canvas{width:100%;background:white}
+#close{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 7px}
+#close a,#close .small{font:11px/1.4 system-ui;overflow-wrap:anywhere;display:block;margin-top:4px}
+#close h3{font-weight:600;font-size:14px}
+#close h3.synthetic{color:var(--teal)}
+#inspection{position:sticky;top:8px}
+#info{font-size:13px;margin:.55em 0;line-height:1.6}
+#summary{background:var(--mint);padding:10px;border-radius:5px;font-size:13px}
+#summary span{color:var(--teal);font-weight:600}
+#exhibit{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:13px}
+#stats{margin-top:17px}
+#stats button{font-size:13px}
+#stats tr.active{background:var(--mint)}
+#tab td{white-space:nowrap}
+#compare{margin-top:14px;padding:13px 0;border-top:var(--rule)}
+#switches{min-width:0}
+.strip{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:5px 0 12px}
+.strip button{padding:2px;line-height:1.4;min-width:0;border:none;border-radius:0;display:grid;font-size:12px}
+.strip .pass{opacity:.22}
+#prompts h3{font-weight:500}
+#contest{margin-top:20px}
+.question{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.exercise{display:flex;align-items:center;gap:6px}
+.exercise span{min-width:3em}
+.exercise canvas{min-width:0;max-width:104px}
+#result{min-height:1.7em}
+#referenceTag{font-size:12px;overflow-wrap:anywhere}
+#info .miss{color:var(--wine);font-weight:600}
+#cards .issue b{color:var(--wine)}
+.links{overflow-wrap:anywhere}
+@media(max-width:900px){#sample{grid-template-columns:minmax(0,1fr)}#cards{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}#close{grid-template-columns:repeat(4,minmax(0,1fr))}#inspection{grid-row:1;position:static}.question{grid-template-columns:minmax(0,1fr)}.exercise canvas{max-width:19%}}
+@media(max-width:620px){#close{gap:10px 4px}#close h3{font-size:11px}#titles{gap:6px}.strip{grid-template-columns:repeat(8,minmax(0,1fr))}#cards{gap:6px;grid-template-columns:repeat(4,1fr)}.duet{padding:3px}#summary{font-size:12px}label{max-width:100%}select{max-width:81vw}#close .small,#close a{font-size:10px}#switches{max-width:100%}#pick{max-width:75vw}}
+</style>
+<header><b>作字実験室　／　古典籍</b><nav id="nav" hidden><a href="index.html">一覧</a><a href="folio.html" id="try">この2冊で作る</a><a href="notices.html">出典</a></nav></header>
+<h1>本による書風</h1>
+<p id="headerNote">ある本のかなを手本に、別のページの別の文字を起こせるでしょうか。学習から外した7冊を2冊ずつ組にして、同じ乱数で一字ずつ描かせました。本ごとの違いには筆のほか、版や保存状態、撮影の影響も含まれます。</p>
+<p id="waiting">試し刷りを開いています。</p>
+<main hidden>
+<section id="titles">
+<div class="group" id="switches">
+<label>組<select id="pick"></select></label>
+<button id="next">次の組</button>
+<label>対象<select id="lang"><option value="kana">かな20字</option><option value="kanji">漢字8字</option></select></label>
+</div>
+<div class="group"><label>方式<select id="method"></select></label><button id="random">幾何変換と往復</button></div>
+</section>
+<div id="sample">
+<section class="panel">
+<div class="bar between" style="margin-top:0"><h2 id="exTitle"></h2><label><input id="errors" type="checkbox">照合器の誤読に印</label></div>
+<p id="exhibit" class="sub">左が A、右が B。各枠の上段が資料の切り抜き、<strong>下段が生成字</strong>です。例は全て初回のものです。文字を選ぶと拡大します。</p>
+<div id="cards"></div>
+<div id="compare">
+<h3>生成に使った手本</h3>
+<p class="sub" id="hint"></p>
+<div id="prompts"></div>
+<p id="referenceTag" class="sub">字に触れると切り抜いたページの番号が分かります。</p>
+</div>
+</section>
+<aside class="panel" id="inspection">
+<div class="bar between" style="margin-top:0"><h2 id="zoom"></h2><div class="group"><button id="prevChar">前の字</button><button id="nextChar">次の字</button></div></div>
+<div id="close"></div>
+<div id="info"></div>
+<div id="summary"></div>
+</aside>
+</div>
+<section class="panel" id="stats">
+<div class="bar between" style="margin-top:0"><h2>2冊を見分けるには何文字いるか</h2>
+<label>検証に使う画像<select id="condition">
+<option value="gray">濃淡を残す</option><option value="binary">二値化</option><option value="mass">黒を512画素に統一</option><option value="fixed_width">細線化して同じ線幅に</option>
+</select></label></div>
+<p id="explanation"></p>
+<div class="scroll"><table id="tab"></table></div>
+<p id="definition" class="sub"></p>
+<details><summary>測定の読み方と注意点</summary>
+<p>各組で同じ文字を選び、生成した A と B の特徴ベクトルの差を求めます。実資料同士の差と内積が正なら、逆に対応させるよりも合っていたと数えます。差を見分けられないときは半分を計上します。同じ処理で、生成側も実際の切り抜きにした対照を示しました。実資料から2枚を取るときは字ごとに別の標本です。</p>
+<p>1字は全ての組み合わせを集計し、2字以上は異なる字を一つずつ取った組を各1,024回抽出しました。「全例の向き」は、かな20種各8例、漢字8種各4例を平均した差が、実資料での差と同じ向きだった組数です。実資料同士の比較では偶数・奇数回の例に二分します。「翻刻」は別に学習した照合器で、加工前の画像が予定の読みと一致した割合です。いずれも人による校閲とは異なります。</p>
+<p>全21組は同じ7冊を共有します。漢字は両方の本で実例の残る字が異なるので、組ごとに8字を取り直しました。各列で表示する値は組を等しく扱った平均です。書物を判別する特徴は訓練に用いた本から学んでおり、生成器には渡していません。</p>
+</details>
+</section>
+<section class="panel" id="contest">
+<h2>自分の目で合わせる</h2>
+<p>実資料の A に対応する生成字はどちらでしょう。異なる4字を選び、生成字の左右の並びを隠します。初回の生成例だけを使う見比べ用で、上の統計とは別です。</p>
+<div class="bar"><button id="quiz">別の4字で試す</button><span id="type"></span></div>
+<div class="question" id="question"></div>
+<div class="bar"><button id="one">A は ①</button><button id="two">A は ②</button><span aria-live="polite" id="result"></span></div>
+</section>
+</main>
+<footer class="links">
+<b>このページで見られる資料</b>
+<p id="titlesList"></p>
+<p>『<a href="https://doi.org/10.20676/00000340">日本古典籍くずし字データセット</a>』（国文研ほか所蔵／CODH加工）を <a href="https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco">Kotomiya07 の COCO 版</a>から切り抜き、縮小・濃淡調整。実資料の一部分と、別の字の手本から条件を推定して生成した試し刷りを収録。加工画像と生成例は <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。生成した字は史料ではありません。</p>
+</footer>
+<!--LIB-->
+<script>
+const file=location.protocol==='file:', param=new URLSearchParams(location.search);
+const elem=(tag,body='',cls='')=>{const n=document.createElement(tag);n.textContent=body;n.className=cls;return n};
+const id=key=>document.getElementById(key);
+let d,pair,which=0,lang='kana',method='panel',condition='gray',bank,images={},number=0,flip=false,same=false;
+function crop(sheet,i,n=28){
+  const c=elem('canvas');c.width=c.height=64;
+  c.getContext('2d').drawImage(sheet,64*(i%n),64*Math.floor(i/n),64,64,0,0,64,64);
+  return c;
+}
+function tile(name,i){
+  return crop(images[name],i);
+}
+function page(src){
+  const [name,i]=src, a=elem(file?'span':'a',name+'　注釈 '+(i+1),'small');
+  if(!file){
+    a.href='page?name='+encodeURIComponent(name)+'&index='+i;
+    a.rel='noopener';a.target='_blank';
+  }
+  return a;
+}
+function link(){
+  if(file)return;
+  const query=new URLSearchParams({pair:String(number+1),method,lang,char:[...pair.chars][which],condition});
+  history.replaceState({},'',location.pathname+'?'+query);
+  const [a,b]=pair.book.map(k=>d.books[k].id);
+  const cfg=new URLSearchParams({book:a,other:b,text:[...pair.chars].slice(Math.min(which,[...pair.chars].length-5),Math.min(which+5,[...pair.chars].length)).join(''),
+    amount:String(method==='panel_more'?1.5:method==='panel_null'?0:1),
+    method:Object.hasOwn({panel_one:1,panel_four:1,panel_null:1,panel_more:1},method)?'panel':method,take:String(d.trial[method].prompt.length===16?0:d.trial[method].prompt.length)});
+  id('try').href='folio.html?'+cfg;
+}
+function titles(){
+  return pair.book.map(k=>d.books[k].title);
+}
+function setup(){
+  id('exTitle').textContent=titles().map((v,j)=>['A　','B　'][j]+v).join('　　');
+  const prompt=d.trial[method].prompt;
+  const disabled=['neutral','panel_null'].includes(method);
+  id('hint').textContent=disabled?'この対照では手本の差を生成結果に反映しません。':
+    'この方式で使うのは「'+[...d.labels].filter((_,k)=>prompt.includes(k)).join('')+'」。薄い字は使いません。';
+  id('referenceTag').textContent='字を選ぶと採取したページと注釈の番号が分かります。';
+  const r=id('prompts');r.replaceChildren();
+  pair.book.forEach((key,j)=>{
+    const b=d.books[key], strip=elem('div','','strip');
+    r.append(elem('h3',(j?'B　':'A　')+b.title),strip);
+    [...d.labels].forEach((ch,k)=>{
+      const btn=elem('button','',disabled||!prompt.includes(k)?'pass':'');
+      btn.append(crop(bank,key*16+k,16),elem('span',ch));
+      btn.onclick=()=>id('referenceTag').replaceChildren(b.title+'「'+ch+'」　',page(b.source[k]));
+      strip.append(btn);
+    });
+  });
+}
+function zoom(k){
+  const chars=[...pair.chars], n=chars.length;
+  which=(k+n)%n;
+  const ch=chars[which], field=id('close');
+  id('zoom').textContent='「'+ch+'」';
+  $$('.duet').forEach((button,j)=>button.setAttribute('aria-pressed',which===j));
+  field.replaceChildren();
+  for(const role of ['real',method]){
+    const isReal=role==='real';
+    pair.ids.forEach((row,j)=>{
+      const pos=row[which], fig=elem('figure');
+      fig.append(elem('h3',(isReal?'資料 ':'生成 ')+(j?'B':'A'),isReal?'':'synthetic'),tile(role,pos));
+      if(isReal)fig.append(page(d.sources[pos]));
+      else fig.append(elem('span','乱数 '+d.seed[pos],'small'));
+      field.append(fig);
+    });
+  }
+  const info=id('info');
+  info.replaceChildren('生成した字の照合結果　');
+  pair.ids.forEach((row,j)=>{
+    const pos=row[which], t=d.trial[method],guess=[...t.guess][pos];
+    info.append(elem('span',(j?'B ':'A ')+guess+'（'+ch+' は'+t.rank[pos]+'位） ',guess===ch?'':'miss'));
+  });
+  const s=d.stats[method][lang].rows[condition],v=s.sizes['4'];
+  const verdict=s.winners[number];
+  id('summary').replaceChildren(
+    'この組で異なる4字を選ぶと ',elem('span',percentage(v.per_pair[number])),
+    ' で2冊を正しく対応付けました。全例を平均した差の向きは',
+    elem('span',verdict===.5?'判別不能':verdict?'一致':'逆向き'),'。',elem('br'),
+    '測定条件　'+id('condition').selectedOptions[0].textContent,
+  );
+  link();
+}
+function chart(){
+  const names={real:'実資料同士',...d.methods}, cols=lang==='kana'?[1,2,4,8,16,20]:[1,2,4,8];
+  const base=id('tab');base.replaceChildren();
+  const row=base.createTHead().insertRow();
+  for(const name of ['方式',...cols.map(x=>x+'字'),'全例の向き','翻刻'])row.append(elem('th',name));
+  const body=base.createTBody();
+  for(const [name,label] of Object.entries(names)){
+    const v=d.stats[name][lang], z=v.rows[condition], r=body.insertRow();
+    if(name===method)r.className='active';
+    const cell=r.insertCell();
+    if(name==='real')cell.textContent=label;
+    else{
+      const btn=elem('button',label);btn.onclick=()=>{id('method').value=name;draw();id('titles').scrollIntoView()};cell.append(btn);
+    }
+    for(const n of cols){
+      const cell=r.insertCell();cell.textContent=percentage(z.sizes[n].mean);
+      const arr=z.sizes[n].leaving_one_out;
+      cell.title='一冊ずつ除いた範囲　'+percentage(Math.min(...arr))+'〜'+percentage(Math.max(...arr));
+    }
+    r.insertCell().textContent=z.contrast===null?'判別不能':z.winners.reduce((u,w)=>u+w,0)+' / 21';
+    r.insertCell().textContent=percentage(v.correct);
+  }
+  id('explanation').textContent='選択中の方式で、'+(lang==='kana'?'かな':'漢字')+'を各1字だけ見ると、実資料と生成字を正しく対応付けたのは21組平均で'+percentage(d.stats[method][lang].rows[condition].sizes['1'].mean)+'でした。2択で偶然に当たる割合は50%です。';
+  id('definition').textContent=({gray:'元の墨の濃淡を保ちます。',binary:'墨の濃度を128で二分します。',mass:'重心を揃え、境界からの距離で512画素を黒にします。',fixed_width:'細線化の後、全ての点を同じ半径で太らせます。'})[condition]+
+    ' 検証条件は数値にだけ適用します。拡大図と翻刻照合は元の画像です。'+(lang==='kana'?'2択から7択に変え、7冊の平均を引いて一番近い資料を選ぶと、正解は7冊中'+(d.stats[method][lang].rows[condition].centered*7).toFixed(1).replace(/\.0$/,'')+'冊。':'');
+}
+function question(){
+  const indices=Array.from([...pair.chars].keys());
+  const four=Array.from({length:4},()=>indices.splice(Math.floor(Math.random()*indices.length),1)[0]);
+  flip=Math.random()<.5;
+  const block=id('question');block.replaceChildren();
+  const sets=[];
+  for(const name of ['real',method]){
+    const list=elem('div');
+    list.append(elem('h3',name==='real'?'実資料':'生成字'));
+    for(let j=0;j<2;j++){
+      const poses=pair.ids[name==='real'||!flip?j:1-j],row=elem('div','','exercise');
+      row.append(elem('span',name==='real'?'AB'[j]:'①②'[j]));
+      const fingerprints=[];
+      for(const i of four){
+        const c=tile(name,poses[i]);
+        row.append(c);if(name!=='real')fingerprints.push(c.toDataURL());
+      }
+      if(name!=='real')sets.push(fingerprints.join(''));
+      list.append(row);
+    }
+    block.append(list);
+  }
+  same=sets[0]===sets[1]||['panel_null','neutral'].includes(method);
+  id('one').disabled=id('two').disabled=same;
+  id('result').textContent=same?'この条件では生成字の差を見分けられません。':'';
+  id('type').textContent='「'+four.map(i=>[...pair.chars][i]).join('')+'」　'+d.methods[method];
+}
+function answer(v){
+  id('result').textContent=(v===flip?'一致しました。':'逆でした。')+' A は '+(flip?'②':'①')+'、B は '+(flip?'①':'②')+'。';
+  id('one').disabled=id('two').disabled=true;
+}
+function draw(){
+  method=id('method').value;lang=id('lang').value;number=Number(id('pick').value);
+  pair=d.pairs[2*number+(lang==='kanji'?1:0)];condition=id('condition').value;
+  const root=id('cards');root.replaceChildren();
+  [...pair.chars].forEach((ch,k)=>{
+    const b=elem('button','','duet');b.append(elem('b',ch));
+    for(const name of ['real',method]){
+      const row=elem('div','',name==='real'?'source':'fake');
+      for(const ids of pair.ids)row.append(tile(name,ids[k]));
+      b.append(row);
+    }
+    if(id('errors').checked&&pair.ids.some(ids=>d.trial[method].rank[ids[k]]>1))b.classList.add('issue');
+    b.onclick=()=>zoom(k);b.setAttribute('aria-label','「'+ch+'」を拡大');
+    root.append(b);
+  });
+  setup();zoom(which);chart();question();
+}
+async function openArchive(){
+  d=await unpackData(/*DATA*/);
+  bank=await imageOf(img64(d.ref));
+  await Promise.all(Object.entries(d.sheets).map(async([name,value])=>{images[name]=await imageOf(img64(value))}));
+  id('nav').hidden=file;
+  id('waiting').hidden=true;$('main').hidden=false;
+  optionList(id('pick'),d.pairs.filter(v=>v.language==='kana').map((v,i)=>[String(i),(i+1)+'　'+v.book.map(k=>d.books[k].title).join(' と ')]));
+  optionList(id('method'),Object.entries(d.methods));
+  const set=(key,v)=>{if([...id(key).options].some(o=>o.value===v))id(key).value=v};
+  set('pick',String(Number(param.get('pair')||21)-1));
+  for(const k of ['lang','method','condition'])set(k,param.get(k));
+  const data=d.pairs[2*Number(id('pick').value)+(id('lang').value==='kanji'?1:0)];
+  which=Math.max(0,[...data.chars].indexOf(param.get('char')||'い'));
+  d.books.forEach(b=>{
+    const a=elem('a',b.title+'（'+b.id+'）');a.href='https://codh.rois.ac.jp/char-shape/book/'+b.id+'/';
+    id('titlesList').append(a,'　');
+  });
+  for(const x of ['pick','method','lang','condition','errors'])id(x).onchange=draw;
+  id('next').onclick=()=>{id('pick').value=String((number+1)%21);draw()};
+  id('prevChar').onclick=()=>zoom(which-1);id('nextChar').onclick=()=>zoom(which+1);
+  let previous='panel';
+  id('random').onclick=()=>{if(method!=='geometry')previous=method;id('method').value=method==='geometry'?previous:'geometry';draw()};
+  id('quiz').onclick=question;id('one').onclick=()=>answer(false);id('two').onclick=()=>answer(true);
+  draw();
+}
+openArchive().catch(e=>{id('waiting').hidden=false;id('waiting').textContent='試し刷りを開けませんでした。新しいブラウザでお試しください。 '+e.message;throw e});
+</script></html>
