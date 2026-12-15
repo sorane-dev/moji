@@ -41,6 +41,7 @@ struct Case {
     gid: u32,
     kage: String,
     region: Option<(usize, usize)>,
+    focus: Option<Vec<Vec<usize>>>,
 }
 
 type Key = (u32, u32, u32);
@@ -225,14 +226,19 @@ fn candidates(
     job: &Case,
     g: &KageGlyph,
     store: &MemoryGlyphStore,
-    index: &Index,
+    hits: Vec<Hit>,
     font: &RefFont,
 ) -> io::Result<Value> {
-    let hits = find(g, index);
     let count = hits.len();
     let geometry: Vec<_> = hits
         .iter()
-        .map(|h| json!({"first":h.first,"count":h.count,"name":h.c.name,"rms":h.rms}))
+        .map(|h| {
+            let mut r = json!({"first":h.first,"count":h.count,"name":h.c.name,"rms":h.rms});
+            if job.focus.is_some() {
+                r["indices"] = json!(h.indices);
+            }
+            r
+        })
         .collect();
     let mut trials = vec![];
     if count > 0 {
@@ -258,12 +264,12 @@ fn candidates(
             ]
         };
         let baseline = metrics(g);
-        for h in hits.into_iter().take(12) {
+        let limit = if job.focus.is_some() { count } else { 12 };
+        for h in hits.into_iter().take(limit) {
             let mut glyph = g.clone();
-            glyph.entries.splice(
-                h.first..h.first + h.count,
-                [KageEntry::Component(h.c.clone())],
-            );
+            for &i in h.indices[1..].iter().rev() {
+                glyph.entries.remove(i);
+            }
             let mut test = |c: &ComponentRef| -> io::Result<f32> {
                 let raw = entry(c);
                 let mut parsed = parse_kage_doc(&raw).map_err(io::Error::other)?;
@@ -282,6 +288,9 @@ fn candidates(
                 Ok(a.min(b) + 0.10 * (a + b) + 0.35 * (m[2] - baseline[2]).min(0.))
             };
             let mut record = json!({"first":h.first,"count":h.count,"name":c.name,"rms":h.rms,"seed":seed,"fit":entry(&c),"initial":initial,"iou":best});
+            if job.focus.is_some() {
+                record["indices"] = json!(h.indices);
+            }
             if best >= baseline[0] - 0.020 {
                 let start = if weighted(&c)? > weighted(&h.c)? {
                     c
@@ -499,6 +508,49 @@ fn boundary(local: &[RenderedStroke], other: &[RenderedStroke], mask: &[f32]) ->
            "lead_inner":contact(&local[1..]), "lead_outer":contact(other)})
 }
 
+// The second stroke of 凵 (third of 山) forms its base. Count contacts
+// away from the two side joints. Keep strokes distinct across both styles.
+fn joints(
+    local: &[RenderedStroke],
+    other: &[RenderedStroke],
+    mask: &[f32],
+    span: std::ops::Range<usize>,
+) -> Value {
+    let base = rasterize_rendered_strokes(&local[local.len() - 2..local.len() - 1], 128);
+    let bar = base
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| **v >= 0.4)
+        .map(|(p, _)| p % 128);
+    let (left, right) = (bar.clone().min().unwrap_or(0), bar.max().unwrap_or(0));
+    let edge = (right - left) / 6;
+    let mut contacts = Vec::new();
+    let mut skipped = Vec::new();
+    for (i, s) in other.iter().enumerate() {
+        let ink = rasterize_rendered_strokes(std::slice::from_ref(s), 128);
+        let mut touch = 0;
+        let mut middle = 0;
+        for (p, &v) in ink.iter().enumerate() {
+            if v < 0.4 {
+                continue;
+            }
+            if mask[p] >= 0.4 {
+                touch += 1;
+            }
+            if base[p] >= 0.4 && (left + edge..=right - edge).contains(&(p % 128)) {
+                middle += 1;
+            }
+        }
+        if middle > 0 {
+            contacts.push([i, middle, s.source_entry_idx]);
+        }
+        if span.contains(&s.source_entry_idx) && touch > 0 {
+            skipped.push([i, touch]);
+        }
+    }
+    json!({"base":contacts,"skipped":skipped})
+}
+
 // Paint in context so the unchanged entries retain any interactions with the
 // replaced strokes. Compare the untouched outlines independently in both styles.
 fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) -> io::Result<Value> {
@@ -509,6 +561,18 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) ->
     if count == 0 || first.saturating_add(count) > g.entries.len() {
         return Err(io::Error::other("invalid region"));
     }
+    let span = first..first + count;
+    let selection = match job.focus.as_deref() {
+        None => span.clone().collect::<Vec<_>>(),
+        Some([indices])
+            if !indices.is_empty()
+                && indices.windows(2).all(|w| w[0] < w[1])
+                && indices.iter().all(|i| span.contains(i)) =>
+        {
+            indices.clone()
+        }
+        _ => return Err(io::Error::other("invalid stroke selection")),
+    };
     let mut out = json!({"id":job.id});
     for (name, style) in [
         ("mincho", StyleParams::mincho()),
@@ -518,13 +582,16 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) ->
         let (local, other): (Vec<_>, Vec<_>) = glyph
             .strokes
             .into_iter()
-            .partition(|s| (first..first + count).contains(&s.source_entry_idx));
+            .partition(|s| selection.contains(&s.source_entry_idx));
         let mask = rasterize_rendered_strokes(&local, 128);
         if !mask.iter().any(|v| *v >= 0.4) {
             return Err(io::Error::other("empty region"));
         }
         if inspect {
             out[name] = boundary(&local, &other, &mask);
+            if job.focus.is_some() && local.len() >= 3 {
+                out[name]["joints"] = joints(&local, &other, &mask, span.clone());
+            }
             continue;
         }
         out[name] = json!({"local":png(&mask,128,[181,65,22]),"other":png(&rasterize_rendered_strokes(&other,128),128,[27,43,37])});
@@ -593,7 +660,16 @@ fn main() -> io::Result<()> {
             if args[0] == "measure" {
                 metrics(job, &g, &store, font)
             } else {
-                candidates(job, &g, &store, &index, font)
+                let hits = match &job.focus {
+                    None => find(&g, &index),
+                    Some(groups) if groups.is_empty() => vec![],
+                    Some(groups) => trie
+                        .find(&g)
+                        .into_iter()
+                        .filter(|h| groups.contains(&h.indices))
+                        .collect(),
+                };
+                candidates(job, &g, &store, hits, font)
             }
         })
         .collect();
@@ -668,6 +744,7 @@ mod tests {
             gid: 1,
             kage: "1:0:0:10:199:180:199$99:0:0:11:22:170:188:unit@2".into(),
             region: None,
+            focus: None,
         };
         let g = parse_kage_doc(&job.kage).unwrap();
         let c = controls(&job, &g, &store, &indexed, true).unwrap();
@@ -694,6 +771,28 @@ mod tests {
     }
 
     #[test]
+    fn excluded_stem_is_a_neighbor_of_the_open_base() {
+        let store = MemoryGlyphStore::new();
+        let mut job = Case {
+            id: "bowl".into(),
+            gid: 0,
+            kage: "1:0:13:32:30:32:170$1:0:32:100:10:100:170$1:2:2:32:170:168:170$1:0:23:168:30:168:170".into(),
+            region: Some((0,4)),
+            focus: Some(vec![vec![0,2,3]]),
+        };
+        let g = parse_kage_doc(&job.kage).unwrap();
+        let evidence = layers(&job, &g, &store, true).unwrap();
+        for style in ["mincho", "gothic"] {
+            let view = &evidence[style];
+            assert_eq!(view["strokes"], 3);
+            assert_eq!(view["joints"]["base"][0][2], 1);
+            assert_eq!(view["joints"]["skipped"][0][0], 0);
+        }
+        job.focus = Some(vec![vec![0, 2, 4]]);
+        assert!(layers(&job, &g, &store, true).is_err());
+    }
+
+    #[test]
     fn two_neighbors_are_not_one_crossing() {
         let store = MemoryGlyphStore::new();
         let frame =
@@ -706,6 +805,7 @@ mod tests {
                 id: "box".into(),
                 gid: 0,
                 region: Some((0, 4)),
+                focus: None,
                 kage: format!("{frame}${extra}"),
             };
             let g = parse_kage_doc(&job.kage).unwrap();

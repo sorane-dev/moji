@@ -17,8 +17,8 @@ from crown_strokes import fonts
 from crown_usage import unicode_base
 
 
-def cli():
-    p = argparse.ArgumentParser(description=__doc__)
+def cli(parser=None):
+    p = parser or argparse.ArgumentParser(description=__doc__)
     for name in ("catalog", "dictionary", "subset", "index", "fonts", "bin", "out"):
         p.add_argument("--" + name, required=True, type=Path)
     args = p.parse_args()
@@ -87,7 +87,9 @@ def run(args, mode, jobs):
             *([list(fonts(args.fonts))[1]] if mode in ("scan", "measure") else []),
         ],
         input="".join(
-            json.dumps({k: j[k] for k in ("id", "gid", "kage", "region") if k in j})
+            json.dumps(
+                {k: j[k] for k in ("id", "gid", "kage", "region", "focus") if k in j}
+            )
             + "\n"
             for j in jobs
         ),
@@ -126,18 +128,25 @@ def scan(args, data):
 def replace(job, trial, arm, lib):
     fields = job["kage"].split("$")
     first = trial["first"]
-    end = first + trial["count"]
+    indices = trial.get("indices", list(range(first, first + trial["count"])))
     entry = trial[arm]
     if (
-        not 0 <= first < end <= len(fields)
+        not indices
+        or first != indices[0]
+        or len(indices) != trial["count"]
+        or indices != sorted(set(indices))
+        or not 0 <= first <= indices[-1] < len(fields)
         or trial["count"] < 3
         or "$" in entry
-        or any(part(e) or e.startswith("0:") for e in fields[first:end])
+        or any(part(fields[i]) for i in indices)
+        or any(e.startswith("0:") for e in fields[first : indices[-1] + 1])
         or part(entry) != trial["name"]
         or not part(entry)
     ):
         raise ValueError("unsafe replacement")
-    fields[first:end] = [entry]
+    for i in reversed(indices[1:]):
+        del fields[i]
+    fields[first] = entry
     return reachable({**job, "kage": "$".join(fields), "deps": lib["deps"]})
 
 
@@ -244,6 +253,12 @@ def regressions(test, base):
     return issues
 
 
+def members(trial):
+    if "indices" in trial:
+        return frozenset(trial["indices"])
+    return frozenset(range(trial["first"], trial["first"] + trial["count"]))
+
+
 def choose(candidates, geometry):
     if not candidates:
         return "quality", []
@@ -252,21 +267,17 @@ def choose(candidates, geometry):
     groups = {}
     for c in candidates:
         t = c["trial"]
-        groups.setdefault((t["first"], t["count"], family(t["name"])), c)
+        groups.setdefault((members(t), family(t["name"])), c)
     choices = list(groups.values())
     for t in groups:
         for u in groups:
-            if t != u and max(t[0], u[0]) < min(t[0] + t[1], u[0] + u[1]):
+            if t != u and t[0] & u[0]:
                 return "overlap", choices
     for c in choices:
         w = c["trial"]
         if not distinct(
             w,
-            [
-                x
-                for x in geometry
-                if (x["first"], x["count"]) == (w["first"], w["count"])
-            ],
+            [x for x in geometry if members(x) == members(w)],
         ):
             return "ambiguous", choices
     return "candidate", choices[:1]
@@ -424,21 +435,27 @@ def stats(args, data, matches, cards, ctrl):
     return summary
 
 
-def gallery(args, data, cards, summary):
+def gallery(args, data, cards, summary, additional=()):
     jobs = []
     displays = []
 
     def tile(f):
         return {k: f[k] for k in (*SIZES, "image", "image256")}
 
-    for n, card in cards.items():
+    for n, card in [*cards.items(), *additional]:
         if not card["choices"]:
             continue
         for c in card["choices"] + card.get("alternatives", []):
             t = c["trial"]
+            before = {**card["job"], "region": [t["first"], t["count"]]}
+            if "indices" in t:
+                before.update(
+                    focus=[t["indices"]],
+                    region=[t["first"], t["indices"][-1] + 1 - t["first"]],
+                )
             jobs.extend(
                 [
-                    {**card["job"], "region": [t["first"], t["count"]]},
+                    before,
                     {**c["job"], "region": [t["first"], 1]},
                 ]
             )
@@ -460,6 +477,11 @@ def gallery(args, data, cards, summary):
                     "base": tile(card["base"]),
                     "after": tile(c["fit"]),
                     "first": t["first"] + 1,
+                    **(
+                        {"indices": [i + 1 for i in t["indices"]]}
+                        if "indices" in t
+                        else {}
+                    ),
                     "entry": t[t["arm"]],
                     "gain": c["score"],
                     "inside": t["name"] in data["original"],
