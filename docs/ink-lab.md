@@ -229,12 +229,19 @@ python "$p/train_spelling.py" --prior global --out "$d/spelling-global"
 python "$p/train_spelling.py" --prior book --seed 710114 --out "$d/spelling-second"
 python "$p/score_spelling.py"
 python "$p/spelling_engine.py"
+python "$p/alternation_data.py"
+python "$p/fit_alternation.py"
+python "$p/score_alternation.py"
+python "$p/verify_alternation.py"
+python "$p/draft.py" spelling '山の花の色' --volume 200008316 --sequence joint --fix '4=𛂙' --out "$d/locked"
 python "$p/draft.py" spelling 'はるのよにはなをみる' --volume 200003967 --fix '1=は' --count 2 --out "$d/chosen"
 ```
 
 `--volume` は表記の比率、`--book` は印字の生成に伝える本の指定。`--volume` の代わりに `--examples '𛂞𛂞は'` で用例を渡せる。`--fix` は漢字等を含め1から数えた文字の位置。`--sample` で確率から一案を抽選する。`sequence.txt` には本文、`choices.json` には各位置の候補と確率、試作フォントには選ばれたかなだけを収録する。`--text-only` なら表記の選択で止まる。
 
 学習資料にない4点で、手本のある28,563か所を同じ条件で比べたところ、頻度のみで73.84%、前後の頻度表を加えると77.21%、ネットワークによる補正では77.37%が資料の表記と一致。うち20,035か所は『雨月物語』から。補正方法による1位の僅差は明確な優劣を示さない。字形の生成については別に評価した。評価資料に実例が十分ある121分類の各16字で、分類を指定して学習し直したモデルの93.08%が指定通りに自動判定された。両方を掛けて end-to-end の正答率にすることはできない。
+
+[同じ読みが繰り返される場合](ink-lab-research.md#同じ読みが続いたときに前の形を繰り返すか)は `--sequence joint` で組全体の確率が最大になる選び方、`marginal` でその組を考慮した各位置の第1候補、`independent` で従来の独立選択を試せる。初期値は `independent`。同音の組を考慮した場合、「前だけ」「後ろだけ」を固定すると同じ行で相手になる字の確率も変わる。改行はまたがない。`--sample` を加えると条件付きで一組を引く。字形が一致しにくい傾向は一律の禁止ではない。「山の花の色」のボタンで手本と推定方式を呼び出し、「の」を一つずつ指定して試せる。
 
 ブラウザ版を作り直す場合は上のモデルと以下を使う。`--verify` には Playwright と Chrome が必要となる。`--chrome` で実行ファイルを変更できる。
 

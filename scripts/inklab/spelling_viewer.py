@@ -35,7 +35,9 @@ def numeric(root):
             raw = t.detach().cpu().numpy().astype("<f4", copy=False).tobytes()
             layer[k] = b64encode(raw).decode("ascii")
         weights.append(layer)
-    return dict(tokens=tokens, weights=weights, choices=e.a.choices.tolist(), **e.data)
+    return dict(
+        tokens=tokens, weights=weights, choices=e.a.choices.tolist(), chains=e.chains, **e.data
+    )
 
 
 def build(root, out):
@@ -103,6 +105,35 @@ def verify(root, out, chrome):
                         assert np.isclose(a[field], b[field], atol=1e-6)
                     n += 1
         print(f"Python / JS max probability difference {delta:.8g} over {n} candidates")
+        if e.chains:
+            trials = [
+                ("ははのはは", "200003967", "", {1: "は"}),
+                ("ははのはは", "200003967", "", {5: "𛂞"}),
+                ("りけりのものの光\nりけり", "", "", {}),
+                ("山の花のさくころに\nもとのものに", "", "の𛂙の", {2: "の"}),
+                ("".join(e.code), "", "", {}),
+                ("に" * 83, "", "", {2: "に", 80: "𛂋"}),
+            ]
+            tested = 0
+            for txt, b, s, locks in trials:
+                for mode in ("joint", "marginal"):
+                    expected = e.decide(txt, b, s, locks, sequence=mode)
+                    got = page.evaluate("a=>rule.choose(...a)", [txt, b, s, 1, locks, None, mode])
+                    assert got["result"] == expected["result"], (
+                        mode,
+                        txt,
+                        got["result"],
+                        expected["result"],
+                    )
+                    for u, v in zip(expected["positions"], got["positions"], strict=True):
+                        for r, t in zip(u["candidates"], v["candidates"], strict=True):
+                            delta = max(delta, abs(r["probability"] - t["probability"]))
+                            assert abs(r["probability"] - t["probability"]) < 2.0e-6
+                            tested += 1
+                    for u, v in zip(expected["links"], got["links"], strict=True):
+                        assert (u["left"], u["right"]) == (v["left"], v["right"])
+                        assert abs(u["same"] - v["same"]) < 2.0e-6
+            print("repeated forms", tested, "maximum", delta)
         assert not errors, errors
         browser.close()
 

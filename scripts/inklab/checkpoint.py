@@ -117,6 +117,34 @@ def collect(root):
                 for k, s in state["scores"].items()
             }
         )
+    repeated = take("spelling/alternation-data")
+    chain = take("spelling/chain")
+    result["repeated_kana"] = dict(
+        chain=chain, source=select(repeated, ["seed", "trials"]), cases={}
+    )
+    for split in ["train", "val", "test"]:
+        sums = repeated["splits"][split]
+        view = result["repeated_kana"]["cases"][split] = dict(
+            input=sums["input"],
+            observed={
+                k: select(v, ["n", "pages", "same", "independent", "volume", "pairings"])
+                for k, v in sums["range"].items()
+            },
+        )
+        if split == "train":
+            continue
+        stats = take("spelling/chain-" + split)
+        assert (
+            stats["chain"] == refs["spelling/chain"]
+            and stats["source"] == sums["input"]
+            and stats["forecast"] == sums["prior"]
+        )
+        for cond, methods in stats["cases"].items():
+            view[cond] = {}
+            for k, r in methods.items():
+                view[cond][k] = select(
+                    r, ["total", "intervals", "chain_count", "whole", "joint_saved"]
+                ) | dict(gaps=select(r["by_gap"], ["1", "2", "3"]))
     result["weights"] = {}
     for name in [
         "tree",
@@ -135,6 +163,8 @@ def collect(root):
         "spelling-mixed",
         "spelling-global",
         "spelling-second",
+        "folio-flow",
+        "folio-eye",
     ]:
         p = root / name / "model.safetensors"
         c = take(name + "/config")

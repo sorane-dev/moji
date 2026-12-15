@@ -73,7 +73,7 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
 <main>
 <div id="space">
 <section id="policy" class="panel">
- <div class="bar between"><h2>翻刻を入れる</h2><select id="presets" aria-label="例文"><option value="">例文を選ぶ</option><option>はるのよのさくらの花</option><option>いろはにほへとちりぬるを</option><option>四の君にあはせ給</option><option>山の花のさくころには</option><option>春の野の若菜つみにと来しものを</option></select></div>
+ <div class="bar between"><h2>翻刻を入れる</h2><select id="presets" aria-label="例文"><option value="">例文を選ぶ</option><option>はるのよのさくらの花</option><option>ははのはは</option><option>山の花のさきけり</option><option>いろはにほへとちりぬるを</option><option>四の君にあはせ給</option><option>山の花のさくころには</option><option>春の野の若菜つみにと来しものを</option></select></div>
  <textarea id="story" aria-label="本文" rows="3" maxlength="512" spellcheck="false">はるのよにはなをみる</textarea>
  <p class="note">一行は縦の一列。前後4字までを使います。改行をまたぎません。入力に含む変体仮名はその位置に固定します。</p>
  <div class="bar between"><h2>手本</h2><select id="style" aria-label="本の選択"><option value="">学習した15点を合わせる</option><option value="sample">自分で用例を指定</option></select></div>
@@ -86,7 +86,12 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
  </div>
  <p class="note">選んだ資料でその読みの各形が何回出たかを使います。筆跡は変化しません。</p>
  <div class="scale"><label for="strength">文脈の強さ</label><input id="strength" type="range" min="0" max="2" step="0.05" value="1"><output id="scaleLabel" for="strength">1.00</output></div>
- <p class="note">0は頻度だけ、1は検証資料で調整した重みです。</p>
+ <p class="note">0は頻度だけ、1は検証資料で調整した文脈の重みです。同音の組の効果は別に設定します。</p>
+ <label id="chainLabel">同じ読み
+  <select id="sequence"><option value="independent">一字ずつ選ぶ</option><option value="joint">組として選ぶ</option><option value="marginal">組を考慮して一字ずつ選ぶ</option></select>
+ </label>
+ <p class="note" id="chainTip"></p>
+ <button id="demonstrate">「山の花の色」の二つの「の」を比べる</button>
  <button id="run" class="primary">候補を推定</button>
  <div class="bar between"><button id="chance">確率で一案を引く</button><button id="reset">初期状態に戻す</button></div>
  <p id="status" role="status"></p>
@@ -97,7 +102,7 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
  <div id="stats"></div>
  <div id="selected">
   <div class="bar between"><h2 id="heading"></h2><button id="unlock">この位置の固定を外す</button></div>
-  <p id="active"></p>
+  <p id="active"></p><div class="bar" id="adjacent"></div>
   <div id="choices"></div>
   <p id="detail"></p>
   <p class="sub">上の数字が文脈を加えた候補の確率です。「全体」は15点の頻度、「手本」は全体で補った指定資料の頻度です。正しい表記を保証する確率ではありません。</p>
@@ -115,7 +120,9 @@ label.line{display:block;width:100%;margin-bottom:5px;color:var(--sub);font-size
 </section>
 <details id="history">
  <summary>学習条件・読み方</summary>
- <p>列の順番を確認でき、字母ラベルが付いた学習用の15点、156,015か所を利用。前後4字以内の翻刻・文字種・位置から、4個の小さなニューラルネットワークが頻度の補正量を予測します。仮名を固定しても周囲にその指定は伝えません。</p>
+ <p>列の順番を確認でき、字母ラベルが付いた学習用の15点、156,015か所を利用。前後4字以内の翻刻・文字種・位置から、4個の小さなニューラルネットワークが頻度の補正量を予測します。初期設定では仮名の固定はほかの字に影響しません。</p>
+ <p>「組」の推定では、同じ行の中で同じ読みがもう一度出たとき、間隔と候補確率から同じ形の出やすさを補正します。字を固定すると、同じ行の同じ読みにだけ指定が伝わります。組全体で一番ありそうな並びと、一字ずつの確率が最も高いものを選んだ並びは異なる場合があります。</p>
+ <p>学習・検証から外した資料で一字おいて同じ読みが出た333組のうち、前の形が既知のときの後ろの正解率は65.8%から71.2%、後ろが既知のときの前の正解率は61.9%から72.1%でした。3点の資料に限る結果です。形の違いには語や位置の影響もあります。</p>
  <p>学習と検証の資料から外した4点で、約12%の別ページから手本を取った場合に、残る28,563か所で資料と一致した第1候補は77.4%。手本の頻度だけでは73.8%。位置を交換した対照では72.7%。28,563件中20,035件を『雨月物語』が占めます。一般の古文や現代語で同じ割合になるとは限りません。</p>
  <p>資料名は<a href="https://www.jstage.jst.go.jp/article/jjsai/35/3/35_366/_pdf/-char/ja#page=3">『人工知能』35巻3号の表1</a>に従いました。訓練と評価の分割はこの実験で別に設定しました。</p>
 </details>
@@ -165,7 +172,16 @@ function focus(){
  document.querySelectorAll("#words button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.index==current)));
  $("heading").textContent=pos.index+"字目　「"+pos.sound+"」";
  $("unlock").disabled=!pos.locked;
- $("active").textContent=(pos.locked?"この位置は固定中。":draws?"確率に応じて抽選。":"第1候補を選択。")+"下の字を押すとこの位置だけを固定できます。";
+ $("active").textContent=(pos.locked?"この位置は固定中。":draws?"確率に応じて抽選。":doc.sequence==="joint"?"組全体で選択。":"第1候補を選択。")+"下の字を押すと固定できます。";
+ const box2=$("adjacent");box2.replaceChildren();
+ for(const edge of doc.links||[]){
+   if(edge.left!==current&&edge.right!==current)continue;
+   const k=edge.left===current?edge.right:edge.left;
+   const msg=k+"字目と同じ形になる確率　"+pct(edge.base_same)+" → "+pct(edge.same);
+   const button=clicker(msg,()=>{current=k;focus()});
+   button.title="独立した場合と、固定と組を考慮した場合を比較。押すと相手の字に移ります。";
+   box2.append(button);
+ }
  const box=$("choices");box.replaceChildren();
  for(const f of [...pos.candidates].sort((a,b)=>a.rank-b.rank)){
   const el=clicker("",()=>constrain(pos.index,f.char));
@@ -174,6 +190,7 @@ function focus(){
   const val=tag("span","","gauge"),bar=tag("i","");bar.style.width=pct(f.probability);val.append(bar);
   el.append(tag("small",f.code,"mono"),tag("span",f.char,"letter"),tag("b",shape(f)),tag("span",pct(f.probability),"percent"),val,
     tag("small","全体　"+pct(f.pooled)),tag("small",doc.examples?"手本　"+pct(f.book)+"（"+f.count+"例）":"手本　未指定"));
+  if(f.single!==undefined)el.append(tag("small","独立　"+pct(f.single)));
   box.append(el)
  }
  const f=pos.candidates.find(t=>t.char===pos.char);
@@ -228,7 +245,9 @@ function run(){
    const source=$("style").value,book=source==="sample"?"":source;
    const sample=source==="sample"?$("examples").value:"";
    const text=$("story").value;
-   doc=rule.choose(text,book,sample,Number($("strength").value),fixed,draws);
+   const seq=$("sequence").value;
+   doc=rule.choose(text,book,sample,Number($("strength").value),fixed,draws,seq);
+   $("chainTip").textContent=seq==="independent"?"固定はその位置だけに効きます。":(doc.links.length?doc.links.length+"組。同じ行の同じ読みには、固定した形の情報が伝わります。":"同じ行に同じ読みの仮名が複数あるときに使います。");
    render();
    if(!doc.positions.length)$("status").textContent="平仮名か変体仮名を入れてください。";
  }catch(e){
@@ -246,7 +265,7 @@ function startOver(){
 }
 function reset(){
  $("style").value="";$("presets").value="";$("story").value=$("story").defaultValue;
- $("examples").value="";$("strength").value="1";$("second").checked=false;
+ $("examples").value="";$("strength").value="1";$("sequence").value="independent";$("second").checked=false;
  switchPrint();quality();guide();fixed={};current=1;draws=null;run()
 }
 function switchPrint(){
@@ -262,6 +281,12 @@ function save(){
 for(const id of Object.keys(bundle.books))$("style").add(new Option(names[id],id));
 for(const c of rule.bySound.keys())$("sound").add(new Option(c,c));
 $("sound").value="は";
+$("demonstrate").onclick=()=>{
+ $("style").value="200008316";$("presets").value="";
+ $("story").value="山の花の色";$("sequence").value="joint";$("strength").value=1;
+ fixed={};draws=null;current=2;guide();quality();run();
+};
+$("sequence").onchange=()=>{draws=null;run()};
 $("strength").oninput=()=>{quality();pending()};
 $("presets").onchange=()=>{if($("presets").value){$("story").value=$("presets").value;startOver();run()}};
 $("story").oninput=()=>{$("presets").value="";startOver()};
@@ -279,6 +304,8 @@ const served=["127.0.0.1","localhost"].includes(location.hostname)&&location.pat
 $("top").hidden=!served;
 if(params.has("text"))$("story").value=Array.from(params.get("text")).slice(0,128).join("");
 if(params.has("book")&&Object.hasOwn(names,params.get("book")))$("style").value=params.get("book");
+if(!bundle.chains?.supported){$("chainLabel").hidden=$("demonstrate").hidden=true}
+else if(["marginal","joint"].includes(params.get("sequence")))$("sequence").value=params.get("sequence");
 guide();quality();run();
 Promise.all(Array.from(document.fonts,f=>f.load())).then(()=>document.body.classList.add("ready")).catch(()=>{$("status").textContent="試し刷りフォントの読み込みに失敗しました。"});
 </script>

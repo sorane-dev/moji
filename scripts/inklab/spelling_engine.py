@@ -58,6 +58,13 @@ class Engine:
         self.net = Ensemble(root, NETWORKS)
         self.a = a = self.net.a
         self.options = self.data["settings"]
+        self.chains = {}
+        file = root / "spelling/chain.json"
+        if file.is_file():
+            fitted = read(file)
+            if fitted["sources"]["profiles.json"] != hash_of(root / "spelling/profiles.json"):
+                raise ValueError("連続する仮名の推定器を作り直してください")
+            self.chains = {k: v["fit"][v["selected"]] for k, v in fitted["cases"].items()}
         if self.net.info != self.options["models"]:
             raise ValueError("文字列の学習モデルに対応する profiles.json が必要です")
         self.books = self.data["books"]
@@ -94,7 +101,17 @@ class Engine:
         score = combine(local, delta, alpha * strength)
         return labels, prior, local, delta, score
 
-    def decide(self, text, book="", sample="", fixed=None, strength=1.0, random=False, seed=34057):
+    def decide(
+        self,
+        text,
+        book="",
+        sample="",
+        fixed=None,
+        strength=1.0,
+        random=False,
+        seed=34057,
+        sequence="independent",
+    ):
         if not text or len(text) > 4096 or not 0 <= strength <= 2:
             raise ValueError("本文は1〜4096字、文脈の強さは0〜2で入力してください")
         if not 0 <= seed <= 10**12:
@@ -166,7 +183,7 @@ class Engine:
                     candidates=row,
                 )
             )
-        return dict(
+        doc = dict(
             text=text,
             transcript=raw,
             result="".join(out),
@@ -179,6 +196,16 @@ class Engine:
             models={k: v["sha"] for k, v in self.net.info.items()},
             source=ACK,
         )
+        if sequence == "independent":
+            return doc
+        if sequence not in ("joint", "marginal"):
+            raise ValueError("文字ごと・組・位置ごとのいずれかを指定してください")
+        if not self.chains:
+            raise ValueError("fit_alternation.py で同音仮名の組を学習してください")
+        from alternation import revise
+
+        cfg = self.chains["supported" if h.sum() else "unseen"]
+        return revise(doc, cfg, "sample" if random else sequence, rng)
 
 
 @lru_cache(maxsize=1)
@@ -201,7 +228,14 @@ def assignments(raw):
 
 def spell(a):
     return engine(a.root).decide(
-        a.text, a.volume, a.examples, assignments(a.fix), a.context, a.sample, a.seed
+        a.text,
+        a.volume,
+        a.examples,
+        assignments(a.fix),
+        a.context,
+        a.sample,
+        a.seed,
+        getattr(a, "sequence", "independent"),
     )
 
 
@@ -233,6 +267,12 @@ def arguments(part, font=True):
     g.add_argument("--volume", default="", help="字形の比率を借りる学習資料の番号")
     g.add_argument("--examples", default="", help="平仮名と変体仮名で表した手本列")
     part.add_argument("--context", type=float, default=1.0, help="文脈の強さ。0で頻度だけを使う")
+    part.add_argument(
+        "--sequence",
+        choices=["independent", "joint", "marginal"],
+        default="independent",
+        help="同音仮名の選び方。独立・同時確率最大・周辺確率最大",
+    )
     part.add_argument("--sample", action="store_true", help="確率に応じて候補の一つを選ぶ")
     part.add_argument("--fix", default="", help="1から数えた文字位置ごとに固定　1=は 4=𛂋")
 

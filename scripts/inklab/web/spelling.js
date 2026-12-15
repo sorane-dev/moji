@@ -71,7 +71,81 @@ function makeRules(data) {
     if(examples && !histogram.some(Boolean))throw new Error("手本に対象のかながありません");
     return histogram
   }
-  function choose(text,book="",examples="",strength=1,fixed={},draws=null){
+  // Exact inference on a chain of occurrences, separated by line breaks.
+  function repeated(doc,seq,draws){
+    const mode=doc.examples?'supported':'unseen';
+    const cfg=data.chains?.[mode];
+    if(!cfg)throw Error('同音仮名の係数がありません');
+    const groups=new Map(),out=Array.from(doc.result),links=[];
+    const rows=[];let page=0;
+    for(const c of doc.transcript){rows.push(page);if(c==='\n')page++}
+    for(const v of doc.positions){
+      if(v.candidates.length===1)continue;
+      const key=rows[v.index-1]+'_'+v.sound;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(v)
+    }
+    for(const list of groups.values()){
+      const n=list.length;if(n<2)continue;
+      const p=list.map(f=>normalize(f.candidates.map(t=>t.probability)));
+      const x=list.map((f,i)=>f.locked?f.candidates.map(v=>+(v.char===f.char)):p[i]);
+      const inner=(a,b)=>a.reduce((z,w,j)=>z+w*b[j],0);
+      const effects=[];
+      for(let i=1;i<n;i++){
+        const a=p[i-1],b=p[i],d=list[i].index-list[i-1].index;
+        const bins=[1,2,3,5,8,12,1000000],z=bins.findIndex(k=>k>=d);
+        const f=bins.map((_,j)=>+(z===j));
+        const t=[2*(inner(a,b)-.6),2-Math.max(...a)-Math.max(...b)-.5,2*(a.reduce((s,r,k)=>s+Math.abs(r-b[k]),0)-.22)];
+        let feature=f;
+        if(cfg.kind==='flexible')feature=f.concat(t.map(r=>d<=2?r:0),t.map(r=>d>2?r:0));
+        if(cfg.kind==='flex')feature=f.slice(0,3).concat(t.map(r=>d<=2?r:0));
+        if(['independent','near','discourage'].includes(cfg.kind))feature=f.slice(0,2);
+        if(feature.length!==cfg.coef.length)throw Error('同音仮名の係数を確認してください');
+        effects.push(Math.max(-12,Math.min(12,inner(feature,cfg.coef))));
+      }
+      const update=(r,a,w)=>normalize(r.map((v,j)=>v*(1+Math.expm1(w)*a[j])));
+      const f=[x[0]],g=[];g[n-1]=x[n-1];
+      for(let i=1;i<n;i++)f.push(update(x[i],f[i-1],effects[i-1]));
+      for(let i=n-2;i>=0;i--)g[i]=update(x[i],g[i+1],effects[i]);
+      const q=f.map((r,i)=>i===n-1?r:update(r,g[i+1],effects[i]));
+      const argmax=v=>v.indexOf(Math.max(...v));
+      const path=[];
+      if(draws){
+        for(let i=n-1;i>=0;i--){
+          const r=normalize(f[i].map((v,j)=>v*(j===path[i+1]?Math.exp(effects[i]):1)));
+          let amount=draws[list[i].index-1];path[i]=r.length-1;
+          for(let j=0;j<r.length;j++){amount-=r[j];if(amount<0){path[i]=j;break}}
+        }
+      }else if(seq==='joint'){
+        let best=x[0].map(Math.log);const back=[];
+        for(let i=1;i<n;i++){
+          back[i]=[];
+          best=x[i].map((v,j)=>{
+            const score=best.map((s,k)=>s+(k===j?effects[i-1]:0));
+            const loc=argmax(score);back[i].push(loc);return Math.log(v)+score[loc];
+          })
+        }
+        path[n-1]=argmax(best);
+        for(let i=n-1;i>0;i--)path[i-1]=back[i][path[i]];
+      }else q.forEach(v=>path.push(argmax(v)));
+      for(let i=0;i<n;i++){
+        const pos=list[i];
+        if(i>0){
+          const mass=inner(f[i-1],g[i]),w=effects[i-1];
+          links.push({left:list[i-1].index,right:pos.index,gap:pos.index-list[i-1].index,
+            sound:pos.sound,coefficient:w,base_same:inner(p[i-1],p[i]),same:Math.exp(w)*mass/(1+Math.expm1(w)*mass)})
+        }
+        pos.independent=pos.best;
+        pos.candidates.forEach((v,k)=>{
+          v.single=v.probability;v.probability=q[i][k];v.rank=1+q[i].filter(p=>p>v.probability).length;
+        });
+        pos.best=pos.candidates[argmax(q[i])].char;
+        pos.char=pos.candidates[path[i]].char;out[pos.index-1]=pos.char;
+      }
+    }
+    return {...doc,result:out.join(''),sequence:draws?'sample':seq,links,chain:cfg}
+  }
+  function choose(text,book="",examples="",strength=1,fixed={},draws=null,sequence="independent"){
     const tokens=Array.from(text);
     if(tokens.length>512)throw new Error("本文は512字以内です");
     if(!(strength>=0&&strength<=2))throw new Error("文脈の強さを確認してください");
@@ -110,7 +184,8 @@ function makeRules(data) {
       }
       origin+=cp.length+1
     }
-    return {text,transcript:src.join(""),result:out.join(""),positions,examples:n,reference:book,strength}
+    const doc={text,transcript:src.join(""),result:out.join(""),positions,examples:n,reference:book,strength};
+    return sequence==='independent'?doc:repeated(doc,sequence,draws)
   }
   return {choose,form,byChar,bySound}
 }
