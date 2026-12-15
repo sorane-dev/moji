@@ -1272,3 +1272,300 @@ fn gothic_v3_preset_deserializes_with_neutral_v4_defaults_and_v4_preset_loads_cl
     assert!(v4.kana_ornament_scale >= 0.20);
     assert!(v4.kana_dakuten_offset_y > 0.0);
 }
+
+#[test]
+fn mincho_v6_horiz_density_and_enclosed_ratio_protect_box_bars_without_bloating_curves_or_uroko() {
+    use kurbo::Shape;
+    use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes_per_stroke};
+    use moji_kage_format::{MemoryGlyphStore, expand_kage};
+
+    let store = MemoryGlyphStore::new();
+    let mut parts = vec![
+        "1:2:2:40:100:160:100".to_string(),
+        "1:0:0:40:130:160:130".to_string(),
+        "2:0:7:40:155:100:155:155:175".to_string(),
+    ];
+    for i in 0..12 {
+        let x = 25 + i * 13;
+        parts.push(format!("1:0:2:{x}:18:{x}:62"));
+    }
+    let dense_strokes = expand_kage(&store, &parts.join("$"), 4).strokes;
+
+    let base_params = MinchoParams {
+        scale_x: 1.0,
+        scale_y: 1.0,
+        offset_x: 0.0,
+        offset_y: 0.0,
+        density_strength: 0.65,
+        density_min_scale: 0.50,
+        density_global_thresh: 4.0,
+        density_global_tau: 40.0,
+        horiz_density_ratio: 1.0,
+        horiz_enclosed_ratio: 1.0,
+        ..MinchoParams::default()
+    };
+    let protected_params = MinchoParams {
+        horiz_density_ratio: 0.25,
+        ..base_params
+    };
+    let enclosed_params = MinchoParams {
+        horiz_enclosed_ratio: 1.25,
+        ..protected_params
+    };
+
+    let per_base = render_strokes_per_stroke(
+        &dense_strokes,
+        &RenderOptions {
+            params: base_params,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let per_prot = render_strokes_per_stroke(
+        &dense_strokes,
+        &RenderOptions {
+            params: protected_params,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let per_enc = render_strokes_per_stroke(
+        &dense_strokes,
+        &RenderOptions {
+            params: enclosed_params,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    // horiz_density_ratio < 1.0 resists thinning on straight horizontal bars without bloating curves
+    assert!(per_prot[0].area().abs() > per_base[0].area().abs() + 20.0);
+    assert!(per_prot[1].area().abs() > per_base[1].area().abs() + 20.0);
+    assert!(
+        (per_prot[2].area().abs() - per_base[2].area().abs()).abs() < 1e-6,
+        "curved stroke must ignore horiz_density_ratio"
+    );
+
+    // horiz_enclosed_ratio affects enclosed bars (1:2:2) without changing open bars (1:0:0) or curves
+    assert!(per_enc[0].area().abs() > per_prot[0].area().abs() + 30.0);
+    assert!(
+        (per_enc[1].area().abs() - per_prot[1].area().abs()).abs() < 1e-6,
+        "open horizontal bar must ignore horiz_enclosed_ratio"
+    );
+    assert!(
+        (per_enc[2].area().abs() - per_prot[2].area().abs()).abs() < 1e-6,
+        "curved stroke must ignore horiz_enclosed_ratio"
+    );
+
+    // Uroko peak height still shrinks under dense glyphs even when horiz_density_ratio == 0.0
+    let sparse_bar = expand_kage(&store, "1:0:0:40:130:160:130", 4).strokes;
+    let zero_hdr_opts = RenderOptions {
+        params: MinchoParams {
+            horiz_density_ratio: 0.0,
+            horiz_enclosed_ratio: 1.0,
+            ..base_params
+        },
+        ..Default::default()
+    };
+    let per_sparse = render_strokes_per_stroke(&sparse_bar, &zero_hdr_opts).unwrap();
+    let per_dense_zero_hdr = render_strokes_per_stroke(&dense_strokes, &zero_hdr_opts).unwrap();
+    let sparse_bb = per_sparse[0].bounding_box();
+    let dense_bb = per_dense_zero_hdr[1].bounding_box();
+    assert!(
+        dense_bb.y0 > sparse_bb.y0 + 0.5,
+        "uroko serif should still thin under density even when horiz_density_ratio=0 (sparse y0={}, dense y0={})",
+        sparse_bb.y0,
+        dense_bb.y0
+    );
+}
+
+#[test]
+fn mincho_v6_flat_sweep_head_boost_and_cubic_box_ratios_apply_selectively() {
+    use kurbo::Shape;
+    use moji_kage_engine::{MinchoParams, RenderOptions, render_kage};
+    use moji_kage_format::MemoryGlyphStore;
+
+    let store = MemoryGlyphStore::new();
+    let base = MinchoParams {
+        scale_x: 1.0,
+        scale_y: 1.0,
+        offset_x: 0.0,
+        offset_y: 0.0,
+        density_strength: 0.0,
+        flat_sweep_head_boost: 0.0,
+        cubic_width_ratio: 1.0,
+        box_bottom_right_ratio: 1.0,
+        ..MinchoParams::default()
+    };
+    let opts_base = RenderOptions {
+        params: base,
+        ..Default::default()
+    };
+    let opts_boost = RenderOptions {
+        params: MinchoParams {
+            flat_sweep_head_boost: 0.60,
+            ..base
+        },
+        ..Default::default()
+    };
+
+    // 1. flat_sweep_head_boost thickens flat 2:0:7 sweeps without changing steep 2:0:7 sweeps or cubics
+    let flat_kage = "2:0:7:160:40:100:45:40:80";
+    let steep_kage = "2:0:7:100:25:95:95:40:165";
+    let cubic_kage = "6:0:7:160:40:120:42:80:55:40:80";
+    let flat_0 = render_kage(&store, flat_kage, &opts_base)
+        .unwrap()
+        .area()
+        .abs();
+    let flat_1 = render_kage(&store, flat_kage, &opts_boost)
+        .unwrap()
+        .area()
+        .abs();
+    assert!(
+        flat_1 > flat_0 + 20.0,
+        "flat sweep boost did not thicken: {flat_0} -> {flat_1}"
+    );
+
+    let steep_0 = render_kage(&store, steep_kage, &opts_base)
+        .unwrap()
+        .area()
+        .abs();
+    let steep_1 = render_kage(&store, steep_kage, &opts_boost)
+        .unwrap()
+        .area()
+        .abs();
+    assert!(
+        (steep_1 - steep_0).abs() < 1e-6,
+        "steep sweep changed: {steep_0} -> {steep_1}"
+    );
+
+    let cub_s0 = render_kage(&store, cubic_kage, &opts_base)
+        .unwrap()
+        .area()
+        .abs();
+    let cub_s1 = render_kage(&store, cubic_kage, &opts_boost)
+        .unwrap()
+        .area()
+        .abs();
+    assert!(
+        (cub_s1 - cub_s0).abs() < 1e-6,
+        "cubic stroke changed: {cub_s0} -> {cub_s1}"
+    );
+
+    // 2. cubic_width_ratio scales CubicCurve without affecting QuadCurve
+    let opts_cubic = RenderOptions {
+        params: MinchoParams {
+            cubic_width_ratio: 0.80,
+            ..base
+        },
+        ..Default::default()
+    };
+    let cubic_arc = "6:0:7:150:40:140:110:90:150:35:175";
+    let quad_arc = "2:0:7:150:40:120:120:35:175";
+    let ca_1 = render_kage(&store, cubic_arc, &opts_base)
+        .unwrap()
+        .area()
+        .abs();
+    let ca_08 = render_kage(&store, cubic_arc, &opts_cubic)
+        .unwrap()
+        .area()
+        .abs();
+    assert!(
+        ca_08 < ca_1 * 0.90,
+        "cubic_width_ratio did not scale cubic: {ca_1} -> {ca_08}"
+    );
+
+    let qa_1 = render_kage(&store, quad_arc, &opts_base)
+        .unwrap()
+        .area()
+        .abs();
+    let qa_08 = render_kage(&store, quad_arc, &opts_cubic)
+        .unwrap()
+        .area()
+        .abs();
+    assert!(
+        (qa_08 - qa_1).abs() < 1e-6,
+        "cubic_width_ratio affected quad: {qa_1} -> {qa_08}"
+    );
+
+    // 3. box_bottom_right_ratio scales CornerBottomRight (t=23) without affecting CornerBottomLeft (t=13)
+    let opts_box = RenderOptions {
+        params: MinchoParams {
+            box_bottom_right_ratio: 0.50,
+            ..base
+        },
+        ..Default::default()
+    };
+    let br_stem = "1:22:23:160:30:160:150";
+    let bl_stem = "1:12:13:40:30:40:150";
+    let br_1 = render_kage(&store, br_stem, &opts_base)
+        .unwrap()
+        .bounding_box();
+    let br_05 = render_kage(&store, br_stem, &opts_box)
+        .unwrap()
+        .bounding_box();
+    assert!(
+        br_05.y1 < br_1.y1 - 2.0,
+        "CornerBottomRight overhang did not shrink: {} -> {}",
+        br_1.y1,
+        br_05.y1
+    );
+
+    let bl_1 = render_kage(&store, bl_stem, &opts_base)
+        .unwrap()
+        .bounding_box();
+    let bl_05 = render_kage(&store, bl_stem, &opts_box)
+        .unwrap()
+        .bounding_box();
+    assert!(
+        (bl_05.y1 - bl_1.y1).abs() < 1e-6,
+        "box_bottom_right_ratio affected CornerBottomLeft"
+    );
+}
+
+#[test]
+fn mincho_v5_preset_deserializes_with_neutral_v6_defaults_and_v6_preset_loads_cleanly() {
+    use moji_kage_engine::MinchoParams;
+
+    let v5_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v5.json"))
+            .expect("parse mincho-v5.json");
+    let v5: MinchoParams =
+        serde_json::from_value(v5_json["params"].clone()).expect("deserialize mincho-v5 params");
+    assert_eq!(v5.horiz_density_ratio, 1.0);
+    assert_eq!(v5.horiz_enclosed_ratio, 1.0);
+    assert_eq!(v5.cubic_width_ratio, 0.92);
+    assert_eq!(v5.box_bottom_right_ratio, 0.75);
+    assert_eq!(v5.flat_sweep_head_boost, 0.0);
+
+    let v6_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v6.json"))
+            .expect("parse mincho-v6.json");
+    let v6: MinchoParams =
+        serde_json::from_value(v6_json["params"].clone()).expect("deserialize mincho-v6 params");
+    let v6_map = serde_json::to_value(v6)
+        .expect("serialize v6")
+        .as_object()
+        .unwrap()
+        .clone();
+    let def_map = serde_json::to_value(MinchoParams::default())
+        .expect("serialize default")
+        .as_object()
+        .unwrap()
+        .clone();
+    assert_eq!(v6_map.len(), def_map.len());
+    for (k, dv) in &def_map {
+        let vv = v6_map
+            .get(k)
+            .unwrap_or_else(|| panic!("missing field {k} in v6"));
+        let diff = (vv.as_f64().unwrap() - dv.as_f64().unwrap()).abs();
+        assert!(
+            diff < 1e-12,
+            "field {k} mismatch: preset={vv}, default={dv}"
+        );
+    }
+    assert!(v6.horiz_half_w > v5.horiz_half_w);
+    assert!(v6.cubic_width_ratio < 0.92);
+    assert!(v6.flat_sweep_head_boost > 0.0);
+    assert!(v6.box_bottom_right_ratio > 0.75);
+}

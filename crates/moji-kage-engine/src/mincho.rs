@@ -268,7 +268,25 @@ fn build_straight(
         };
         let d = unit_or_default(e - s, Vec2::new(1.0, 0.0));
         let n_up = Vec2::new(d.y, -d.x);
-        let hw = (params.horiz_half_w * a.scale_h * head_sh * a.modifier_scale).max(0.45);
+        let h_scale = if (params.horiz_density_ratio - 1.0).abs() < 1e-12 {
+            a.scale_h
+        } else {
+            (1.0 - (1.0 - a.scale_h) * params.horiz_density_ratio.clamp(0.0, 1.0))
+                .clamp(params.density_min_scale, 1.0)
+        };
+        let is_enclosed_horiz = matches!(
+            h_code.head_shape(),
+            HeadShape::ConnectHoriz | HeadShape::ConnectVert
+        ) && matches!(
+            t_code.tail_shape(),
+            TailShape::ConnectHoriz | TailShape::ConnectVert | TailShape::CornerBottomRight
+        );
+        let enc_ratio = if is_enclosed_horiz {
+            params.horiz_enclosed_ratio
+        } else {
+            1.0
+        };
+        let hw = (params.horiz_half_w * h_scale * enc_ratio * head_sh * a.modifier_scale).max(0.45);
 
         let left_ext = match h_code.head_shape() {
             HeadShape::ConnectHoriz | HeadShape::ConnectVert => 0.0,
@@ -398,7 +416,10 @@ fn build_straight(
                 RibbonCap::custom2(br, bl)
             }
             TailShape::CornerBottomRight | TailShape::CornerBottomRightAlt => {
-                let ext = params.box_bottom_overhang * a.scale_v * len_damp * 0.75;
+                let ext = params.box_bottom_overhang
+                    * a.scale_v
+                    * len_damp
+                    * params.box_bottom_right_ratio;
                 let br = e + Vec2::new(hw, ext * 0.5);
                 let bl = e + Vec2::new(-hw, ext * 0.85);
                 RibbonCap::custom2(br, bl)
@@ -588,7 +609,16 @@ fn build_curved_centerline(
 
     let split_opt = cl.straight_split();
     let (head_sh, head_sv) = extended_head_scales(head);
-    let cubic_scale = if cl.is_cubic() { 0.92 } else { 1.0 };
+    let cubic_scale = if cl.is_cubic() {
+        params.cubic_width_ratio
+    } else {
+        1.0
+    };
+    let is_flat_open_sweep = !cl.is_cubic()
+        && split_opt.is_none()
+        && head.head_shape() == HeadShape::Open
+        && tail.tail_shape() == TailShape::SweepSharp
+        && t0.y.abs() < t0.x.abs() * 0.6;
     let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
 
     let mut samples = Vec::with_capacity(n + 3);
@@ -613,17 +643,21 @@ fn build_curved_centerline(
                 (vert_hw + (c_w - vert_hw) * blend, tt)
             }
         } else {
-            (
-                (curved_directional_half_w(
-                    tan,
-                    params,
-                    a.scale_h * head_sh,
-                    a.scale_v * head_sv,
-                    a.modifier_scale,
-                ) * cubic_scale)
-                    .max(0.45),
-                u,
-            )
+            let mut bw = curved_directional_half_w(
+                tan,
+                params,
+                a.scale_h * head_sh,
+                a.scale_v * head_sv,
+                a.modifier_scale,
+            ) * cubic_scale;
+            if is_flat_open_sweep && params.flat_sweep_head_boost > 0.0 && u < 0.55 {
+                let target = params.curve_half_w * a.scale_v * head_sv * a.modifier_scale;
+                if target > bw {
+                    let decay = 1.0 - u / 0.55;
+                    bw += (target - bw) * params.flat_sweep_head_boost.clamp(0.0, 1.0) * decay;
+                }
+            }
+            (bw.max(0.45), u)
         };
         let w = stroke_width_profile(
             base_w,
@@ -791,6 +825,10 @@ fn build_bend(
         a.modifier_scale,
     )
     .max(0.45);
+    let has_hook = matches!(
+        tail.tail_shape(),
+        TailShape::HookUpRight | TailShape::HookLeft
+    );
     let hw2 = directional_half_w(
         bg.d2,
         params,
@@ -829,10 +867,6 @@ fn build_bend(
     }
 
     // Second leg: c_out -> p3
-    let has_hook = matches!(
-        tail.tail_shape(),
-        TailShape::HookUpRight | TailShape::HookLeft
-    );
     let n2 = ((bg.l2 - bg.r) / 8.0).ceil().clamp(4.0, 10.0) as usize;
     for i in 1..=n2 {
         let u = i as f64 / n2 as f64;
