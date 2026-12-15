@@ -38,6 +38,7 @@
    <button data-transfer="1" aria-pressed="false">手本を移す</button>
    <button data-transfer="2" aria-pressed="false" hidden>試し書きで補正</button>
   </div>
+  <button type="button" class="solid" id="craftDemo" hidden>手本で仕上げる</button>
   <button type="button" id="matchWidth" hidden>手本の太さで引き直す</button>
   <button type="button" id="edgeDemo" hidden>同じ太さで筆端を比べる</button>
   <button type="button" class="textbutton" id="restoreWidth" hidden>この字の太さを戻す</button>
@@ -134,11 +135,13 @@
 <section id="compare" class="spreadBlock">
  <div class="story"><span class="kicker">02　目隠し比較</span>
   <h2>どちらが自然に見えますか</h2>
-  <p>同じ字の筆端を一か所だけ変えて、二つの組み方を見比べます。拡大したときと本文の大きさで、違いは見えるでしょうか。</p>
+  <p>同じ語を二つの方法で作字しました。二字のまとまりを比べるか、筆端一か所に絞って比べるかを選べます。拡大したときと本文の大きさで、違いは見えるでしょうか。</p>
   <div class="row tools">
-   <button class="solid" id="edgeBlind" hidden>同じ太さで比べる</button>
+   <button class="solid" id="craftBlind" hidden>仕上げを比べる</button>
+   <button id="edgeBlind" hidden>同じ太さで比べる</button>
    <button data-choice>KAGE と比べる</button>
   </div>
+  <p class="fine" id="craftBlindInfo" hidden>「仕上げを比べる」では二字の全体を見ます。前版と新案で画の太さや位置、点、折れ、筆端まで変わります。</p>
   <p class="fine" id="edgeBlindInfo" hidden>「同じ太さで比べる」では、線の太さと位置をそろえて筆端を二通りに描きます。最後に違う箇所を朱で確かめられます。</p>
  </div>
  <div class="memo">
