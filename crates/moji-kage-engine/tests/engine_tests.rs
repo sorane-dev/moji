@@ -1041,3 +1041,234 @@ fn svg_serializer_is_compact_and_roundtrips_with_kurbo() {
     assert!(doc.contains(&format!("d=\"{d}\"")));
     assert!(doc.ends_with("</svg>\n"));
 }
+
+#[test]
+fn gothic_v4_topology_detects_kana_single_bend_dakuten_and_excludes_kanji() {
+    use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_topology};
+    use moji_kage_engine::{GothicParams, classify_glyph_topology};
+    use moji_kage_format::expand_kage;
+
+    let mut store = sample_store();
+    let hi = "2:7:8:133:59:150:63:152:79$2:32:7:148:75:111:93:59:104$2:7:8:42:35:58:36:65:51$3:32:0:59:43:59:153:66:157$2:32:8:67:158:85:168:159:162";
+    let bi = "2:7:8:133:59:150:63:152:79$2:32:7:148:75:111:93:59:104$2:7:8:42:35:58:36:65:51$3:32:0:59:43:59:153:66:157$2:32:8:67:158:85:168:159:162$2:7:8:139:23:155:33:163:53$2:7:8:159:12:176:21:184:39";
+    let pi = "2:7:8:133:59:150:63:152:79$2:32:7:148:75:111:93:59:104$2:7:8:42:35:58:36:65:51$3:32:0:59:43:59:153:66:157$2:32:8:67:158:85:168:159:162$6:4032:0:167:21:159:21:152:28:152:36$6:4032:0:152:36:152:44:159:51:167:51$6:4032:0:167:21:175:21:182:28:182:36$6:4032:0:182:36:182:44:175:51:167:51";
+    let se = "2:7:8:23:87:24:104:44:107$2:32:7:35:105:59:101:154:75$2:7:8:103:91:151:76:162:81$2:7:8:142:80:160:70:168:85$2:32:7:164:82:149:102:113:132$2:7:8:56:33:69:33:82:47$3:32:0:77:42:77:155:84:159$2:32:8:85:160:103:170:161:164";
+    let ze = "2:7:8:23:87:24:104:44:107$2:32:7:35:105:59:101:154:75$2:7:8:103:91:151:76:162:81$2:7:8:142:80:160:70:168:85$2:32:7:164:82:149:102:113:132$2:7:8:56:33:69:33:82:47$3:32:0:77:42:77:155:84:159$2:32:8:85:160:103:170:161:164$2:7:8:137:27:153:37:161:57$2:7:8:157:16:174:25:182:43";
+    let sym = "2:4007:8:30:80:50:90:70:100$2:4032:7:65:95:90:120:130:140$6:4032:0:120:30:140:30:160:50:160:70";
+    store.insert("sym", sym);
+
+    let cfg = DensityConfig::from_gothic(&GothicParams::default());
+
+    for (label, kage, expect_dak) in [
+        ("hi", hi, false),
+        ("bi", bi, true),
+        ("pi", pi, true),
+        ("se", se, false),
+        ("ze", ze, true),
+    ] {
+        let strokes = expand_kage(&store, kage, 4).strokes;
+        let topo = classify_glyph_topology(&strokes);
+        assert!(
+            topo.is_calligraphic_kana,
+            "{label} should classify as calligraphic kana"
+        );
+        assert_eq!(
+            topo.has_kana_dakuten, expect_dak,
+            "{label} dakuten mismatch"
+        );
+        let (analyzed, _, _) = analyze_strokes_with_topology(&strokes, &cfg);
+        if label == "bi" {
+            assert!(analyzed[5].is_kana_dakuten && analyzed[6].is_kana_dakuten);
+            assert!(analyzed[..5].iter().all(|a| !a.is_kana_dakuten));
+        } else if label == "pi" {
+            assert!(analyzed[5..9].iter().all(|a| a.is_kana_dakuten));
+            assert!(analyzed[..5].iter().all(|a| !a.is_kana_dakuten));
+        } else if label == "ze" {
+            assert!(analyzed[8].is_kana_dakuten && analyzed[9].is_kana_dakuten);
+            assert!(analyzed[..8].iter().all(|a| !a.is_kana_dakuten));
+        } else {
+            assert!(analyzed.iter().all(|a| !a.is_kana_dakuten));
+        }
+    }
+
+    for gid in ["u53e3-j", "u65e5-j", "u6c34-j", "sym"] {
+        let expanded = moji_kage_format::expand_glyph(&store, gid, 4);
+        let topo = classify_glyph_topology(&expanded.strokes);
+        assert!(
+            !topo.is_calligraphic_kana,
+            "{gid} must NOT classify as calligraphic kana"
+        );
+        assert!(!topo.has_kana_dakuten, "{gid} must NOT detect dakuten");
+    }
+}
+
+#[test]
+fn gothic_v4_ornament_guard_preserves_corner_bridges_in_no_and_ro() {
+    use moji_kage_engine::GothicParams;
+    use moji_kage_engine::analyze::{DensityConfig, analyze_strokes_with_topology};
+    use moji_kage_format::{MemoryGlyphStore, expand_kage};
+
+    let store = MemoryGlyphStore::new();
+    let cfg = DensityConfig::from_gothic(&GothicParams::default());
+
+    let no_kage = "2:7:8:86:41:100:46:101:60$2:32:8:101:54:81:134:52:150$6:32:8:56:148:37:159:24:132:30:99$6:32:7:29:102:35:69:60:43:103:39$6:7:8:82:42:130:34:167:54:171:99$6:32:7:171:96:175:149:136:167:92:171$6:7:8:82:42:130:34:165:56:169:100$6:32:7:168:91:174:144:135:164:92:171";
+    let no_strokes = expand_kage(&store, no_kage, 4).strokes;
+    let (no_analyzed, no_topo, _) = analyze_strokes_with_topology(&no_strokes, &cfg);
+    assert!(no_topo.is_calligraphic_kana && no_topo.has_kana_cubic);
+    assert!(
+        !no_analyzed[0].is_kana_ornament,
+        "corner-bridge [0] in の must remain a primary stroke"
+    );
+
+    let ro_kage = "2:7:8:27:49:37:50:48:64$2:32:8:45:62:47:88:51:159$2:7:8:49:58:51:65:65:70$2:32:7:62:69:80:67:149:60$2:7:8:90:69:144:62:153:65$2:7:8:141:62:148:53:160:72$1:32:32:154:68:140:137$2:32:7:53:146:65:145:134:139$2:7:8:87:146:139:140:151:143";
+    let ro_strokes = expand_kage(&store, ro_kage, 4).strokes;
+    let (ro_analyzed, ro_topo, _) = analyze_strokes_with_topology(&ro_strokes, &cfg);
+    assert!(ro_topo.is_calligraphic_kana && !ro_topo.has_kana_cubic);
+    assert!(
+        !ro_analyzed[2].is_kana_ornament && !ro_analyzed[5].is_kana_ornament,
+        "interior corner-bridges [2] and [5] in ロ must remain intact"
+    );
+}
+
+#[test]
+fn gothic_v4_framing_separates_short_angular_cursive_small_and_dakuten_shift() {
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, render_gothic_kage, render_gothic_strokes_per_stroke,
+    };
+    use moji_kage_format::{MemoryGlyphStore, expand_kage};
+
+    let store = MemoryGlyphStore::new();
+    let e_kage = "2:7:8:45:54:45:66:61:73$2:32:7:55:71:70:70:135:63$2:7:8:83:71:138:64:148:66$2:7:8:128:66:139:56:152:69$2:7:8:85:72:97:73:102:86$1:32:32:100:82:100:138$2:7:8:24:126:23:140:42:147$2:32:7:35:144:62:144:161:137$2:7:8:96:144:159:138:172:142$2:7:8:142:138:164:132:176:145";
+    let tsu_kage = "2:7:8:19:66:22:91:41:93$6:32:7:37:92:58:81:83:60:115:60$6:7:8:88:62:138:49:178:69:167:113$6:32:7:168:110:159:144:113:162:64:160$6:7:8:88:62:138:49:174:70:166:112$6:32:7:166:109:156:145:113:158:64:160";
+    let small_yu = "2:7:8:59.25:80.86:59.25:92.13:72.94:97.77$2:32:7:67.3:96.16:80.98:94.55:114.8:89.72$2:7:8:89.84:96.16:117.21:90.52:126.06:92.13$2:7:8:117.21:88.1:125.26:84.08:130.89:96.16$1:32:32:127.67:93.74:116.41:150.09$2:7:8:38.32:140.43:37.52:151.7:52.81:157.33$2:32:7:47.17:154.92:68.91:154.92:148.6:149.28$2:7:8:96.28:154.92:147.0:150.09:157.46:153.31$2:7:8:133.31:150.09:151.02:145.26:160.68:155.72";
+    let bi_kage = "2:7:8:133:59:150:63:152:79$2:32:7:148:75:111:93:59:104$2:7:8:42:35:58:36:65:51$3:32:0:59:43:59:153:66:157$2:32:8:67:158:85:168:159:162$2:7:8:139:23:155:33:163:53$2:7:8:159:12:176:21:184:39";
+
+    let neutral = GothicRenderOptions {
+        params: GothicParams {
+            scale_x: 1.0,
+            scale_y: 1.0,
+            offset_x: 0.0,
+            offset_y: 0.0,
+            kana_scale_x: 1.0,
+            kana_scale_y: 1.0,
+            kana_offset_x: 0.0,
+            kana_offset_y: 0.0,
+            kana_short_y_boost: 0.0,
+            kana_voiced_offset_x: 0.0,
+            kana_voiced_offset_y: 0.0,
+            kana_dakuten_offset_x: 0.0,
+            kana_dakuten_offset_y: 0.0,
+            kana_ornament_scale: 1.0,
+            cursive_kana_scale: 1.0,
+            cursive_kana_offset_x: 0.0,
+            cursive_kana_offset_y: 0.0,
+            cursive_kana_width_ratio: 1.0,
+            small_kana_scale: 1.0,
+            small_kana_offset_y: 0.0,
+            ..GothicParams::default()
+        },
+        ..GothicRenderOptions::default()
+    };
+
+    // 1. short_y_boost expands centered angular kana (エ) without affecting cursive (つ) or small (ュ).
+    let mut boosted = neutral.clone();
+    boosted.params.kana_short_y_boost = 0.40;
+    let e0 = render_gothic_kage(&store, e_kage, &neutral)
+        .unwrap()
+        .bounding_box();
+    let e1 = render_gothic_kage(&store, e_kage, &boosted)
+        .unwrap()
+        .bounding_box();
+    assert!((e1.y1 - e1.y0) > (e0.y1 - e0.y0) + 12.0);
+
+    let tsu0 = render_gothic_kage(&store, tsu_kage, &neutral)
+        .unwrap()
+        .bounding_box();
+    let tsu1 = render_gothic_kage(&store, tsu_kage, &boosted)
+        .unwrap()
+        .bounding_box();
+    assert!(((tsu1.y1 - tsu1.y0) - (tsu0.y1 - tsu0.y0)).abs() < 1e-6);
+
+    let syu0 = render_gothic_kage(&store, small_yu, &neutral)
+        .unwrap()
+        .bounding_box();
+    let syu1 = render_gothic_kage(&store, small_yu, &boosted)
+        .unwrap()
+        .bounding_box();
+    assert!(((syu1.y1 - syu1.y0) - (syu0.y1 - syu0.y0)).abs() < 1e-6);
+
+    // 2. small_kana_offset_y shifts small kana independently without moving normal kana.
+    let mut small_shifted = neutral.clone();
+    small_shifted.params.small_kana_offset_y = -5.0;
+    let syu_shift = render_gothic_kage(&store, small_yu, &small_shifted)
+        .unwrap()
+        .bounding_box();
+    assert!((syu_shift.y0 - syu0.y0 + 5.0).abs() < 1e-4);
+    let e_unshifted = render_gothic_kage(&store, e_kage, &small_shifted)
+        .unwrap()
+        .bounding_box();
+    assert!((e_unshifted.y0 - e0.y0).abs() < 1e-6);
+
+    // 3. kana_dakuten_offset_y translates only dakuten strokes downward relative to base strokes.
+    let mut dak_shifted = neutral.clone();
+    dak_shifted.params.kana_dakuten_offset_y = 8.0;
+    let bi_strokes = expand_kage(&store, bi_kage, 4).strokes;
+    let per0 = render_gothic_strokes_per_stroke(&bi_strokes, &neutral).unwrap();
+    let per1 = render_gothic_strokes_per_stroke(&bi_strokes, &dak_shifted).unwrap();
+    for idx in 0..5 {
+        let b0 = per0[idx].bounding_box();
+        let b1 = per1[idx].bounding_box();
+        assert!((b1.y0 - b0.y0).abs() < 1e-6, "base stroke {idx} moved");
+    }
+    for idx in 5..7 {
+        let b0 = per0[idx].bounding_box();
+        let b1 = per1[idx].bounding_box();
+        assert!(
+            (b1.y0 - b0.y0 - 8.0).abs() < 1e-4,
+            "dakuten stroke {idx} did not shift by +8.0"
+        );
+    }
+}
+
+#[test]
+fn gothic_v3_preset_deserializes_with_neutral_v4_defaults_and_v4_preset_loads_cleanly() {
+    use moji_kage_engine::GothicParams;
+
+    let v3_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v3.json"))
+            .expect("parse gothic-v3.json");
+    let v3: GothicParams =
+        serde_json::from_value(v3_json["params"].clone()).expect("deserialize gothic-v3 params");
+    assert_eq!(v3.kana_scale_x, 1.0);
+    assert_eq!(v3.kana_scale_y, 1.0);
+    assert_eq!(v3.kana_offset_x, 0.0);
+    assert_eq!(v3.kana_offset_y, 0.0);
+    assert_eq!(v3.kana_short_y_boost, 0.0);
+    assert_eq!(v3.kana_voiced_offset_x, 0.0);
+    assert_eq!(v3.kana_voiced_offset_y, 0.0);
+    assert_eq!(v3.kana_dakuten_offset_x, 0.0);
+    assert_eq!(v3.kana_dakuten_offset_y, 0.0);
+    assert_eq!(v3.kana_ornament_scale, 1.0);
+    assert_eq!(v3.cursive_kana_scale, 1.0);
+    assert_eq!(v3.cursive_kana_offset_x, 0.0);
+    assert_eq!(v3.cursive_kana_offset_y, 0.0);
+    assert_eq!(v3.cursive_kana_width_ratio, 1.0);
+    assert_eq!(v3.small_kana_scale, 1.0);
+    assert_eq!(v3.small_kana_offset_y, 0.0);
+
+    let v4_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v4.json"))
+            .expect("parse gothic-v4.json");
+    let v4: GothicParams =
+        serde_json::from_value(v4_json["params"].clone()).expect("deserialize gothic-v4 params");
+    let def = GothicParams::default();
+    assert_eq!(v4.scale_x, v3.scale_x);
+    assert_eq!(v4.horiz_half_w, v3.horiz_half_w);
+    assert_eq!(v4.vert_half_w, v3.vert_half_w);
+    assert_eq!(v4.density_strength, v3.density_strength);
+    assert_eq!(v4.kana_scale_x, def.kana_scale_x);
+    assert_eq!(v4.kana_dakuten_offset_y, def.kana_dakuten_offset_y);
+    assert_eq!(v4.small_kana_offset_y, def.small_kana_offset_y);
+    assert!(v4.kana_ornament_scale >= 0.20);
+    assert!(v4.kana_dakuten_offset_y > 0.0);
+}

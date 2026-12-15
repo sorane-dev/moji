@@ -4,7 +4,7 @@ use moji_kage_format::{
 };
 
 use crate::EngineError;
-use crate::analyze::{AnalyzedStroke, DensityConfig};
+use crate::analyze::{AnalyzedStroke, DensityConfig, GlyphTopology};
 use crate::geometry::{
     BendGeometry, Centerline, StraightOrientation, StrokeStylist, classify_curved_role,
     classify_straight_delta, classify_straight_role,
@@ -42,6 +42,61 @@ impl StrokeStylist for GothicParams {
 
     fn framing_affine(&self) -> Affine {
         framing_affine_xy(self.scale_x, self.scale_y, self.offset_x, self.offset_y)
+    }
+
+    fn framing_affine_for_topology(&self, topo: &GlyphTopology) -> Affine {
+        if !topo.is_calligraphic_kana {
+            return self.framing_affine();
+        }
+        let [bx0, by0, bx1, by1] = topo.base_bbox;
+        let kw = (bx1 - bx0).max(0.0);
+        let kh = (by1 - by0).max(0.0);
+        let kcx = 0.5 * (bx0 + bx1);
+        let kcy = 0.5 * (by0 + by1);
+        let is_small_kana = kcy >= 115.0 && kh > 10.0 && kh < 140.0;
+
+        let base_af = if topo.has_kana_cubic {
+            let sx = self.scale_x * self.cursive_kana_scale;
+            let sy = self.scale_y * self.cursive_kana_scale;
+            let mut ox = self.offset_x + self.cursive_kana_offset_x;
+            let mut oy = self.offset_y + self.cursive_kana_offset_y;
+            if topo.has_kana_dakuten {
+                ox += self.kana_voiced_offset_x;
+                oy += self.kana_voiced_offset_y;
+            }
+            framing_affine_xy(sx, sy, ox, oy)
+        } else {
+            let sx = self.scale_x * self.kana_scale_x;
+            let mut sy = self.scale_y * self.kana_scale_y;
+            let mut ox = self.offset_x + self.kana_offset_x;
+            let mut oy = self.offset_y + self.kana_offset_y;
+            // Centered wide-short angular Kana (エ, ニ, コ, ロ, ユ, ハ, マ, ヱ) expand vertically
+            // toward Gothic square proportions; excludes small Kana (kcy >= 115) and cursive Kana.
+            if !is_small_kana
+                && (65.0..130.0).contains(&kh)
+                && kw >= 110.0
+                && (kcy - 100.0).abs() <= 13.0
+            {
+                let u = ((130.0 - kh) / 45.0).clamp(0.0, 1.0);
+                sy *= 1.0 + self.kana_short_y_boost * u;
+            }
+            if topo.has_kana_dakuten {
+                ox += self.kana_voiced_offset_x;
+                oy += self.kana_voiced_offset_y;
+            }
+            framing_affine_xy(sx, sy, ox, oy)
+        };
+
+        if is_small_kana
+            && ((self.small_kana_scale - 1.0).abs() > 1e-6 || self.small_kana_offset_y.abs() > 1e-6)
+        {
+            let local = Affine::translate(Vec2::new(kcx, kcy + self.small_kana_offset_y))
+                * Affine::scale(self.small_kana_scale)
+                * Affine::translate(Vec2::new(-kcx, -kcy));
+            base_af * local
+        } else {
+            base_af
+        }
     }
 
     fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>) {
@@ -139,6 +194,10 @@ fn curved_directional_half_w(
 }
 
 fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mut Vec<BezPath>) {
+    if a.is_kana_ornament && params.kana_ornament_scale < 0.08 {
+        return;
+    }
+    let start_len = out.len();
     match a.stroke {
         ExpandedStroke::Straight {
             head, tail, p1, p2, ..
@@ -218,6 +277,17 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
                 p4: pt(*p4),
             };
             build_curved_centerline(a, *head, *tail, &c, params, out);
+        }
+    }
+    if a.is_kana_dakuten
+        && (params.kana_dakuten_offset_x.abs() > 1e-6 || params.kana_dakuten_offset_y.abs() > 1e-6)
+    {
+        let shift = Affine::translate(Vec2::new(
+            params.kana_dakuten_offset_x,
+            params.kana_dakuten_offset_y,
+        ));
+        for p in &mut out[start_len..] {
+            p.apply_affine(shift);
         }
     }
 }
@@ -302,7 +372,7 @@ fn build_straight(
         };
 
         let len_damp = (len / 28.0).clamp(0.55, 1.0);
-        let hook_damp = (len / 42.0).clamp(0.55, 1.0);
+        let hook_damp = (len / 56.0).clamp(0.40, 1.0);
         let mut end_ext = hw * params.open_end_ext;
         let end_cap = match t_code.tail_shape() {
             TailShape::ConnectHoriz | TailShape::ConnectVert => {
@@ -438,6 +508,8 @@ fn build_straight(
     let ps = p1 - dir * ext_s;
     let pe = p2 + dir * ext_e;
 
+    let is_upward_flick =
+        tail.tail_shape() == TailShape::SweepSharp && p2.y < p1.y - 4.0 && p2.x > p1.x + 4.0;
     let samples = 12usize;
     let mut ribbon = Vec::with_capacity(samples);
     for i in 0..samples {
@@ -447,12 +519,15 @@ fn build_straight(
             base_hw,
             t,
             t,
+            len,
             head,
             tail,
             role.is_right_sweep,
             role.is_short_dot,
             role.is_teardrop_dot,
             false,
+            false,
+            is_upward_flick,
             a,
             params,
         );
@@ -473,17 +548,25 @@ fn stroke_width_profile(
     base_hw: f64,
     t: f64,
     taper_t: f64,
+    len: f64,
     head: EndpointCode,
     tail: EndpointCode,
     is_right_sweep: bool,
     is_short_dot: bool,
     is_teardrop_dot: bool,
     is_horiz_kana_bar_sweep: bool,
+    is_cubic: bool,
+    is_upward_flick: bool,
     a: &AnalyzedStroke<'_>,
     params: &GothicParams,
 ) -> f64 {
     let h_shape = head.head_shape();
     let t_shape = tail.tail_shape();
+    let kana_mult = if is_cubic {
+        1.0
+    } else {
+        params.kana_curve_ratio
+    };
 
     // Right sweep (右払い): clean monotonic transition from entry to broad terminal cut
     if is_right_sweep {
@@ -495,13 +578,16 @@ fn stroke_width_profile(
     // Teardrop dot vs chained/long Kana DotStop
     if h_shape == HeadShape::ThinStart && t_shape == TailShape::DotStop {
         if is_teardrop_dot {
-            let s_w = base_hw * params.dot_start_w;
-            let e_w = base_hw * params.dot_end_w;
+            let long_blend = ((len - 48.0) / 28.0).clamp(0.0, 1.0);
+            let start_ratio = params.dot_start_w + (kana_mult - params.dot_start_w) * long_blend;
+            let end_ratio = params.dot_end_w + (kana_mult - params.dot_end_w) * long_blend;
+            let s_w = base_hw * start_ratio;
+            let e_w = base_hw * end_ratio;
             let exp = if is_short_dot { 0.85 } else { 0.65 };
             return (s_w + (e_w - s_w) * t.powf(exp)).max(0.35);
         } else {
-            let target = base_hw * params.kana_curve_ratio;
-            let start = (target * 0.86).max(0.35);
+            let target = base_hw * kana_mult;
+            let start = (target * 0.88).max(0.35);
             return (start + (target - start) * t.powf(0.55)).max(0.35);
         }
     }
@@ -516,19 +602,29 @@ fn stroke_width_profile(
     match t_shape {
         TailShape::SweepSharp => {
             if is_horiz_kana_bar_sweep {
-                w *= params.kana_curve_ratio;
-            } else if taper_t > params.sweep_taper_start {
-                let u = ((taper_t - params.sweep_taper_start)
-                    / (1.0 - params.sweep_taper_start).max(0.05))
-                .clamp(0.0, 1.0);
-                let taper = (1.0 - u.powf(params.sweep_taper_exp)).max(0.0);
-                let tip = (base_hw * params.sweep_tip_w).max(0.30);
-                w = tip + (w - tip) * taper;
+                w *= kana_mult;
+            } else {
+                if a.is_calligraphic_kana && !a.is_kana_ornament && !is_cubic {
+                    w *= kana_mult;
+                }
+                if taper_t > params.sweep_taper_start {
+                    let u = ((taper_t - params.sweep_taper_start)
+                        / (1.0 - params.sweep_taper_start).max(0.05))
+                    .clamp(0.0, 1.0);
+                    let taper = (1.0 - u.powf(params.sweep_taper_exp)).max(0.0);
+                    let tip_ratio = if is_upward_flick {
+                        params.sweep_tip_w.max(0.45)
+                    } else {
+                        params.sweep_tip_w
+                    };
+                    let tip = (w * tip_ratio).max(0.30);
+                    w = tip + (w - tip) * taper;
+                }
             }
         }
         TailShape::DotStop => {
             if h_shape == HeadShape::ConnectVert || a.dot_tail_chained {
-                w *= params.kana_curve_ratio;
+                w *= kana_mult;
             } else {
                 let e_w = (base_hw * params.dot_end_w).max(w);
                 w += (e_w - w) * t.powf(1.1);
@@ -564,7 +660,12 @@ fn build_curved_centerline(
     let is_horiz_kana_bar_sweep = is_horiz_quad
         && head.head_shape() == HeadShape::ConnectVert
         && tail.tail_shape() == TailShape::SweepSharp;
-    let cubic_scale = if cl.is_cubic() {
+    let is_cubic = cl.is_cubic();
+    let is_upward_flick = !is_horiz_kana_bar_sweep
+        && tail.tail_shape() == TailShape::SweepSharp
+        && pn.y < p0.y - 4.0
+        && pn.x > p0.x + 4.0;
+    let cubic_scale = if is_cubic {
         params.cubic_width_ratio
     } else {
         1.0
@@ -608,19 +709,28 @@ fn build_curved_centerline(
                 u,
             )
         };
-        let w = stroke_width_profile(
+        let mut w = stroke_width_profile(
             base_w,
             u,
             taper_t,
+            len,
             head,
             tail,
             role.is_right_sweep,
             role.is_short_dot,
             role.is_teardrop_dot,
             is_horiz_kana_bar_sweep,
+            is_cubic,
+            is_upward_flick,
             a,
             params,
         );
+        if a.is_cursive_kana && !a.is_kana_ornament {
+            w = (w * params.cursive_kana_width_ratio).max(0.35);
+        }
+        if a.is_kana_ornament {
+            w = (w * params.kana_ornament_scale).max(0.35);
+        }
         samples.push(RibbonSample {
             pos,
             tangent: tan,
@@ -646,7 +756,7 @@ fn build_curved_centerline(
 
     let start_cap = RibbonCap::Flat;
 
-    let hook_damp = (len / 42.0).clamp(0.55, 1.0);
+    let hook_damp = (len / 56.0).clamp(0.40, 1.0);
     let end_cap = if role.is_right_sweep {
         RibbonCap::Flat
     } else {
@@ -695,6 +805,18 @@ fn build_curved_centerline(
             _ => RibbonCap::Flat,
         }
     };
+
+    if a.is_kana_dakuten
+        && (params.kana_voiced_offset_x != 0.0 || params.kana_voiced_offset_y != 0.0)
+    {
+        let shift = Vec2::new(
+            0.55 * params.kana_voiced_offset_x,
+            0.75 * params.kana_voiced_offset_y,
+        );
+        for s in &mut samples {
+            s.pos += shift;
+        }
+    }
 
     out.push(build_ribbon(&samples, start_cap, end_cap));
 }
@@ -804,7 +926,7 @@ fn build_bend(
         });
     }
 
-    let hook_damp = (bg.l2 / 42.0).clamp(0.55, 1.0);
+    let hook_damp = (bg.l2 / 56.0).clamp(0.40, 1.0);
     let end_cap = match tail.tail_shape() {
         TailShape::HookUpRight => {
             out.push(build_gothic_hook_polygon(
