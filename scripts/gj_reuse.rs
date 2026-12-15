@@ -1,0 +1,530 @@
+//! Offline example for moji-kage-ai, built with the engine used for the catalog.
+//! Locate ordered runs of explicit strokes without knowing an expected part name.
+use moji_glyph_io::{ScriptHint, build_target_glyph};
+use moji_kage_ai::evaluate_cross_style;
+use moji_kage_engine::{
+    StyleParams, iou_masks, rasterize_doc_glyph, rasterize_rendered, render_doc_glyph,
+};
+use moji_kage_eval::{
+    RefFont,
+    metrics::{compute_ious, count_enclosed_counters},
+    rasterize_kage_path,
+};
+use moji_kage_format::{
+    MemoryGlyphStore,
+    doc::{
+        ComponentRef, KageEntry, KageGlyph, KageStroke, Point, expand_doc_glyph, parse_kage_doc,
+        resolve_glyph,
+    },
+};
+use rayon::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io::{self, BufRead},
+    path::Path,
+};
+
+#[derive(Deserialize)]
+struct Library {
+    deps: BTreeMap<String, String>,
+    names: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Case {
+    id: String,
+    gid: u32,
+    kage: String,
+    region: Option<(usize, usize)>,
+}
+
+type Key = (u32, u32, u32);
+fn key(s: &KageStroke) -> Key {
+    (s.raw_kind(), s.head, s.tail)
+}
+
+struct Pattern {
+    name: String,
+    points: Vec<Point>,
+}
+type Index = HashMap<Vec<Key>, Vec<Pattern>>;
+
+fn index(names: Vec<String>, store: &MemoryGlyphStore) -> io::Result<Index> {
+    let mut index = Index::new();
+    for name in names {
+        if name.contains(['$', ':']) {
+            return Err(io::Error::other("invalid component name"));
+        }
+        let unit =
+            parse_kage_doc(&format!("99:0:0:0:0:200:200:{name}")).map_err(io::Error::other)?;
+        let ex = expand_doc_glyph(&unit, store, 16);
+        if ex.truncated_depth || !ex.missing_refs.is_empty() {
+            return Err(io::Error::other(format!("missing dependency of {name}")));
+        }
+        if !(3..=12).contains(&ex.strokes.len()) {
+            continue;
+        }
+        let strokes = resolve_glyph(&unit, store, 16);
+        let signature = strokes.iter().map(|r| key(&r.stroke)).collect();
+        let points = strokes.into_iter().flat_map(|r| r.stroke.points).collect();
+        index
+            .entry(signature)
+            .or_default()
+            .push(Pattern { name, points });
+    }
+    Ok(index)
+}
+
+// Regress the two independent axes from endpoints AND control points.
+// Reject reflections and degenerate runs such as a stack of isolated dots.
+fn fit(pattern: &Pattern, points: &[Point]) -> Option<(ComponentRef, f32)> {
+    if points.len() != pattern.points.len() {
+        return None;
+    }
+    let axis = |coord: fn(&Point) -> f32| {
+        let (mut x, mut y, mut xx, mut xy) = (0., 0., 0., 0.);
+        for (a, b) in pattern.points.iter().zip(points) {
+            let (u, v) = (coord(a), coord(b));
+            x += u;
+            y += v;
+            xx += u * u;
+            xy += u * v;
+        }
+        let n = points.len() as f32;
+        let var = xx - x * x / n;
+        if var < 16. * n {
+            return None;
+        }
+        let scale = (xy - x * y / n) / var;
+        let start = (y - x * scale) / n;
+        let end = start + scale * 200.;
+        (scale >= 0.12 && scale <= 2. && start >= -220. && end <= 420.).then_some((start, end))
+    };
+    let (x1, x2) = axis(|p| p.x)?;
+    let (y1, y2) = axis(|p| p.y)?;
+    let mut err = 0.;
+    for (a, b) in pattern.points.iter().zip(points) {
+        let d = Point::new(x1 + (x2 - x1) * a.x / 200., y1 + (y2 - y1) * a.y / 200.).dist(*b);
+        if d > 8. {
+            return None;
+        }
+        err += d * d;
+    }
+    let rms = (err / points.len() as f32).sqrt();
+    if rms > 3.5 {
+        return None;
+    }
+    Some((
+        ComponentRef {
+            a1: 0,
+            a2: 0,
+            x1,
+            y1,
+            x2,
+            y2,
+            name: pattern.name.clone(),
+            stretch: None,
+        },
+        rms,
+    ))
+}
+
+struct Hit {
+    first: usize,
+    count: usize,
+    c: ComponentRef,
+    rms: f32,
+}
+fn find(g: &KageGlyph, index: &Index) -> Vec<Hit> {
+    let mut hits = vec![];
+    for first in 0..g.entries.len() {
+        let mut keys = vec![];
+        let mut points = vec![];
+        for e in g.entries[first..].iter().take(12) {
+            let KageEntry::Stroke(s) = e else { break };
+            keys.push(key(s));
+            points.extend_from_slice(&s.points);
+            let Some(patterns) = index.get(&keys) else {
+                continue;
+            };
+            for pattern in patterns {
+                if let Some((c, rms)) = fit(pattern, &points) {
+                    hits.push(Hit {
+                        first,
+                        count: keys.len(),
+                        c,
+                        rms,
+                    });
+                }
+            }
+        }
+    }
+    hits.sort_by(|a, b| a.rms.total_cmp(&b.rms).then(b.count.cmp(&a.count)));
+    hits
+}
+
+fn entry(c: &ComponentRef) -> String {
+    KageGlyph {
+        entries: vec![KageEntry::Component(c.clone())],
+    }
+    .to_kage_string()
+}
+
+// Coordinate search on the serialized component only. Keep the old 128 px
+// optimization as a separate arm to expose gains that disappear at 256 px.
+fn polish(
+    mut c: ComponentRef,
+    mut test: impl FnMut(&ComponentRef) -> io::Result<f32>,
+    balanced: bool,
+) -> io::Result<(ComponentRef, f32)> {
+    let mut best = test(&c)?;
+    let steps: &[f32] = if balanced {
+        &[3., 1.5, 0.7, 0.3, 0.1]
+    } else {
+        &[3., 1., 0.4]
+    };
+    for &step in steps {
+        for axis in 0..if balanced { 6 } else { 4 } {
+            let center = c.clone();
+            for delta in [-step, step] {
+                let mut trial = center.clone();
+                if axis == 0 || axis == 4 {
+                    trial.x1 += delta
+                }
+                if axis == 1 || axis == 5 {
+                    trial.y1 += delta
+                }
+                if axis == 2 || axis == 4 {
+                    trial.x2 += delta
+                }
+                if axis == 3 || axis == 5 {
+                    trial.y2 += delta
+                }
+                if trial.x1 >= trial.x2 || trial.y1 >= trial.y2 {
+                    continue;
+                }
+                let score = test(&trial)?;
+                if score > best {
+                    best = score;
+                    c = trial;
+                }
+            }
+        }
+    }
+    Ok((c, best))
+}
+
+fn candidates(
+    job: &Case,
+    g: &KageGlyph,
+    store: &MemoryGlyphStore,
+    index: &Index,
+    font: &RefFont,
+) -> io::Result<Value> {
+    let hits = find(g, index);
+    let count = hits.len();
+    let geometry: Vec<_> = hits
+        .iter()
+        .map(|h| json!({"first":h.first,"count":h.count,"name":h.c.name,"rms":h.rms}))
+        .collect();
+    let mut trials = vec![];
+    if count > 0 {
+        let path = font
+            .extract_kage_outline(skrifa::GlyphId::new(job.gid))
+            .map_err(io::Error::other)?;
+        let reference: Vec<_> = rasterize_kage_path(&path, 128)
+            .into_iter()
+            .map(|a| f32::from((u16::from(a) + 8) / 17 * 17) / 255.)
+            .collect();
+        let high = moji_kage_engine::rasterize_path_f32(&path, 256);
+        let small = rasterize_kage_path(&path, 24);
+        let metrics = |g: &KageGlyph| {
+            let view = render_doc_glyph(g, store, StyleParams::mincho());
+            let ink: Vec<_> = rasterize_rendered(&view, 24)
+                .iter()
+                .map(|v| (v * 255.).round() as u8)
+                .collect();
+            [
+                iou_masks(&reference, &rasterize_rendered(&view, 128), 0.4),
+                iou_masks(&high, &rasterize_rendered(&view, 256), 0.4),
+                compute_ious(&ink, &small).0 as f32,
+            ]
+        };
+        let baseline = metrics(g);
+        for h in hits.into_iter().take(12) {
+            let mut glyph = g.clone();
+            glyph.entries.splice(
+                h.first..h.first + h.count,
+                [KageEntry::Component(h.c.clone())],
+            );
+            let mut test = |c: &ComponentRef| -> io::Result<f32> {
+                let raw = entry(c);
+                let mut parsed = parse_kage_doc(&raw).map_err(io::Error::other)?;
+                glyph.entries[h.first] = parsed.entries.remove(0);
+                let ink = rasterize_doc_glyph(&glyph, store, StyleParams::mincho(), 128);
+                Ok(iou_masks(&reference, &ink, 0.4))
+            };
+            let seed = entry(&h.c);
+            let initial = test(&h.c)?;
+            let (c, best) = polish(h.c.clone(), test, false)?;
+            let mut weighted = |trial: &ComponentRef| -> io::Result<f32> {
+                let mut parsed = parse_kage_doc(&entry(trial)).map_err(io::Error::other)?;
+                glyph.entries[h.first] = parsed.entries.remove(0);
+                let m = metrics(&glyph);
+                let (a, b) = (m[0] - baseline[0], m[1] - baseline[1]);
+                Ok(a.min(b) + 0.10 * (a + b) + 0.35 * (m[2] - baseline[2]).min(0.))
+            };
+            let mut record = json!({"first":h.first,"count":h.count,"name":c.name,"rms":h.rms,"seed":seed,"fit":entry(&c),"initial":initial,"iou":best});
+            if best >= baseline[0] - 0.020 {
+                let start = if weighted(&c)? > weighted(&h.c)? {
+                    c
+                } else {
+                    h.c
+                };
+                let (winner, _) = polish(start, weighted, true)?;
+                let raw = entry(&winner);
+                glyph.entries[h.first] = parse_kage_doc(&raw)
+                    .map_err(io::Error::other)?
+                    .entries
+                    .remove(0);
+                record["balanced"] = json!(raw);
+                record["balanced_iou"] = json!(metrics(&glyph)[0]);
+            }
+            trials.push(record);
+        }
+    }
+    Ok(json!({"id":job.id,"hits":count,"geometry":geometry,"trials":trials}))
+}
+
+fn metrics(
+    job: &Case,
+    g: &KageGlyph,
+    store: &MemoryGlyphStore,
+    font: &RefFont,
+) -> io::Result<Value> {
+    let path = font
+        .extract_kage_outline(skrifa::GlyphId::new(job.gid))
+        .map_err(io::Error::other)?;
+    let source = rasterize_kage_path(&path, 128);
+    let target = build_target_glyph(
+        &job.id,
+        source.iter().map(|v| f32::from(*v) / 255.).collect(),
+        ScriptHint::Kanji,
+        0.4,
+        1,
+        false,
+    );
+    let x = evaluate_cross_style(&target, Some(&source), g, store);
+    if !x.is_complete || !x.gothic_valid_path {
+        return Err(io::Error::other("incomplete cross-style rendering"));
+    }
+    let reference = rasterize_kage_path(&path, 24);
+    let view = render_doc_glyph(g, store, StyleParams::mincho());
+    let ink: Vec<_> = rasterize_rendered(&view, 24)
+        .iter()
+        .map(|v| (v * 255.).round() as u8)
+        .collect();
+    let diff = count_enclosed_counters(&reference, 24)
+        .0
+        .abs_diff(count_enclosed_counters(&ink, 24).0);
+    Ok(
+        json!({"id":job.id,"small":compute_ious(&ink,&reference).0,"counter_error":diff,
+        "strokes":view.strokes.len(),"status":x.mincho.status.as_str(),
+        "landmarks":x.mincho.landmarks.total(),
+        "cross":{"mincho_gaps":x.mincho_decl_tgaps+x.mincho_prox_tgaps,
+          "gothic_gaps":x.gothic_decl_tgaps+x.gothic_prox_tgaps,
+          "mincho_loss":x.ref_counters_128.saturating_sub(x.mincho_counters_128),
+          "gothic_loss":x.gothic_ctr_loss(),
+          "mincho_extra":x.mincho_counters_128.saturating_sub(x.ref_counters_128),
+          "gothic_extra":x.gothic_counters_128.saturating_sub(x.ref_counters_128)}}),
+    )
+}
+
+// Hide one existing component at a time. Find on the full edited root, then
+// evaluate the exact span, including every alternative name before pruning.
+fn controls(
+    job: &Case,
+    g: &KageGlyph,
+    store: &MemoryGlyphStore,
+    index: &Index,
+) -> io::Result<Value> {
+    let mut rows = vec![];
+    for (first, e) in g.entries.iter().enumerate() {
+        let KageEntry::Component(c) = e else { continue };
+        let group = resolve_glyph(
+            &KageGlyph {
+                entries: vec![e.clone()],
+            },
+            store,
+            16,
+        );
+        let count = group.len();
+        if !(3..=12).contains(&count) {
+            continue;
+        }
+        let mut row = json!({"position":first,"count":count,"expected":c.name});
+        for mode in ["flat", "jitter"] {
+            let mut hidden = g.clone();
+            let edits = group.iter().enumerate().map(|(s, r)| {
+                let mut stroke = r.stroke.clone();
+                if mode == "jitter" {
+                    for (i, p) in stroke.points.iter_mut().enumerate() {
+                        // Deterministic +/- 2 KAGE units per coordinate.
+                        p.x += ((7 * s + 3 * i + 1) % 5) as f32 - 2.;
+                        p.y += ((3 * s + 7 * i + 4) % 5) as f32 - 2.;
+                    }
+                }
+                KageEntry::Stroke(stroke)
+            });
+            hidden.entries.splice(first..=first, edits);
+            let parsed = parse_kage_doc(&hidden.to_kage_string()).map_err(io::Error::other)?;
+            let all = find(&parsed, index);
+            let matches: Vec<_> = all
+                .iter()
+                .filter(|h| h.first == first && h.count == count)
+                .map(|h| json!({"name":h.c.name,"rms":h.rms}))
+                .collect();
+            row[mode] = json!(matches);
+        }
+        rows.push(row);
+    }
+    Ok(json!({"id":job.id,"controls":rows}))
+}
+
+// Paint in context so the unchanged entries retain any interactions with the
+// replaced strokes. Compare the untouched outlines independently in both styles.
+fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore) -> io::Result<Value> {
+    use moji_glyph_io::encode_ink_to_png_data_url as png;
+    use moji_kage_engine::raster::rasterize_rendered_strokes;
+    let (first, count) = job
+        .region
+        .ok_or_else(|| io::Error::other("missing region"))?;
+    if count == 0 || first.saturating_add(count) > g.entries.len() {
+        return Err(io::Error::other("invalid region"));
+    }
+    let mut out = json!({"id":job.id});
+    for (name, style) in [
+        ("mincho", StyleParams::mincho()),
+        ("gothic", StyleParams::gothic()),
+    ] {
+        let glyph = render_doc_glyph(g, store, style);
+        let (local, other): (Vec<_>, Vec<_>) = glyph
+            .strokes
+            .into_iter()
+            .partition(|s| (first..first + count).contains(&s.source_entry_idx));
+        let mask = rasterize_rendered_strokes(&local, 128);
+        if !mask.iter().any(|v| *v >= 0.4) {
+            return Err(io::Error::other("empty region"));
+        }
+        out[name] = json!({"local":png(&mask,128,[181,65,22]),"other":png(&rasterize_rendered_strokes(&other,128),128,[27,43,37])});
+    }
+    Ok(out)
+}
+
+fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.len() != 3 || !matches!(&*args[0], "scan" | "measure" | "controls" | "layers") {
+        return Err(io::Error::other(
+            "expected scan|measure|controls|layers library.json gj-font",
+        ));
+    }
+    let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
+    let font = RefFont::load(Path::new(&args[2]), "reference").map_err(io::Error::other)?;
+    let mut store = MemoryGlyphStore::new();
+    store.ignore_version = false;
+    for (k, v) in lib.deps {
+        store.insert(k, v);
+    }
+    let index = index(lib.names, &store)?;
+    let jobs = io::stdin()
+        .lock()
+        .lines()
+        .map(|l| Ok(serde_json::from_str::<Case>(&l?)?))
+        .collect::<io::Result<Vec<_>>>()?;
+    let results: Vec<io::Result<Value>> = jobs
+        .par_iter()
+        .map(|job| {
+            let g = parse_kage_doc(&job.kage).map_err(io::Error::other)?;
+            let ex = expand_doc_glyph(&g, &store, 16);
+            if ex.truncated_depth
+                || !ex.missing_refs.is_empty()
+                || g.entries.len() != job.kage.split('$').count()
+                || g.entries
+                    .iter()
+                    .any(|e| matches!(e, KageEntry::Transform(t) if !t.is_marker_only))
+            {
+                return Err(io::Error::other(format!("{} invalid root", job.id)));
+            }
+            if args[0] == "layers" {
+                return layers(job, &g, &store);
+            }
+            if args[0] == "controls" {
+                return controls(job, &g, &store, &index);
+            }
+            if args[0] == "measure" {
+                metrics(job, &g, &store, &font)
+            } else {
+                candidates(job, &g, &store, &index, &font)
+            }
+        })
+        .collect();
+    for row in results {
+        println!("{}", row?)
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const RAW: &str = "1:0:0:13:39:187:39$1:0:0:72:13:72:64$1:0:0:128:13:128:64";
+    fn setup() -> (MemoryGlyphStore, Index) {
+        let mut store = MemoryGlyphStore::new();
+        store.ignore_version = false;
+        store.insert("unit@2", RAW);
+        let library = index(vec!["unit@2".to_string()], &store).unwrap();
+        (store, library)
+    }
+
+    #[test]
+    fn fitting_is_ordered_and_respects_version_and_endpoints() {
+        let (store, indexed) = setup();
+        assert!(index(vec!["unit@1".to_string()], &store).is_err());
+        let raw = format!("99:0:0:0:0:200:200:unit@2${RAW}");
+        let hit = find(&parse_kage_doc(&raw).unwrap(), &indexed);
+        assert_eq!(hit.len(), 1);
+        assert_eq!(hit[0].first, 1);
+        assert_eq!(hit[0].count, 3);
+        assert!(hit[0].rms < 0.0001);
+        assert_eq!(hit[0].c.name, "unit@2");
+        let changed = raw.replacen("1:0:0:72", "1:12:0:72", 1);
+        assert!(find(&parse_kage_doc(&changed).unwrap(), &indexed).is_empty());
+        let interrupted = RAW.replacen('$', "$0:0:0:0$", 1);
+        assert!(find(&parse_kage_doc(&interrupted).unwrap(), &indexed).is_empty());
+    }
+
+    #[test]
+    fn hidden_component_at_end_roundtrips_even_with_a_neighbor() {
+        let (store, indexed) = setup();
+        let job = Case {
+            id: "test".into(),
+            gid: 1,
+            kage: "1:0:0:10:199:180:199$99:0:0:11:22:170:188:unit@2".into(),
+            region: None,
+        };
+        let g = parse_kage_doc(&job.kage).unwrap();
+        let c = controls(&job, &g, &store, &indexed).unwrap();
+        assert_eq!(c["controls"][0]["flat"][0]["name"], "unit@2");
+        assert_eq!(c["controls"][0]["position"], 1);
+    }
+
+    #[test]
+    fn reflections_and_collapsed_axes_do_not_match() {
+        let (_, indexed) = setup();
+        for replacement in ["187:39:13:39", "13:39:13:39"] {
+            let raw = RAW.replace("13:39:187:39", replacement);
+            assert!(find(&parse_kage_doc(&raw).unwrap(), &indexed).is_empty())
+        }
+    }
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画から部品へ ｜ GJ 字形比較</title>
+<style>
+:root{color-scheme:light;--ink:#153d38;--accent:#a13f17;--line:#dadfd7}
+*{box-sizing:border-box}
+body{background:#f5f5ef;color:#213a35;font:15px/1.65 system-ui,sans-serif;margin:0}
+main{max-width:1100px;margin:auto;padding:36px 22px}h1{font:600 clamp(26px,4vw,35px) serif;margin:4px 0 8px}small{letter-spacing:.09em;color:#40675d}
+p{margin:6px 0}strong{color:var(--accent)}nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 0;background:#f5f5ef;border-bottom:1px solid #becfc4;position:sticky;top:0;z-index:2}select,input,button{font:inherit;padding:6px 10px;color:var(--ink);border:1px solid #a6bcb0;border-radius:6px;background:white}button,select{cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:white}input{width:160px}#total{margin-left:auto;white-space:nowrap}
+article{padding:16px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.23fr);gap:12px;align-items:center}
+h2{font-size:18px;line-height:1.3;margin:0 0 8px}code{font-size:13px;overflow-wrap:anywhere}figure{background:#fff;border-radius:6px;margin:0;text-align:center;position:relative;padding:4px 0 8px;min-width:0}figcaption{color:#52685e;font-size:13px}
+.pane{display:grid;width:100%;max-width:174px;margin:auto}.pane img{width:100%;display:block;grid-area:1/1}
+.note{font-size:13px;color:#684326}.tag{padding:1px 7px;background:#e0ece3;color:#15534a;display:inline-block;font-size:13px;border-radius:3px}.warn{background:#fbe9d8;color:#8e3a14}
+table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:4px 0;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}footer{padding:24px 0;font-size:13px}
+@media(max-width:830px){article{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.info,.score{grid-column:1/-1}.info h2,.info p,.info code,.info span{display:inline-block;margin-right:7px;line-height:2}.score{display:flex;align-items:center;gap:10px}.score table{max-width:330px}main{padding:16px 10px}nav{gap:6px}select,input,button{padding:5px;font-size:14px}input{flex:1;min-width:100px}.note{font-size:12px}figcaption{font-size:12px}}
+</style>
+<main>
+<small>文字の研究室　／　GJ 部品再利用実験</small>
+<h1>画から部品へ</h1>
+<p>原字と現行の GJ を見比べながら、<strong>茶色の画</strong>を一つの部品に置き換えた結果を確認できます。候補はすべて未承認です。</p>
+<nav>
+<select id="scope" aria-label="絞り込み">
+<option value="candidate">機械検査を通過</option>
+<option value="stable">周囲の描画も同じ</option>
+<option value="outside">周囲に描画差あり</option>
+<option value="crown">草冠の候補と保留</option>
+<option value="hold">部品の特定を保留</option>
+<option value="all">すべて</option>
+</select>
+<input id="query" placeholder="GJ 番号・部品名" type="search" aria-label="検索">
+<button id="mincho" aria-pressed="true">明朝</button>
+<button id="gothic" aria-pressed="false">ゴシック</button>
+<button id="plain" aria-pressed="false">明朝 256 px</button>
+<span id="total" aria-live="polite"></span>
+</nav>
+<div id="list"></div>
+<footer>数値は明朝と原字の IoU です。部品の系統が複数残る場合は保留とし、同じ字形の別案を併記しています。画の番号は現行の KAGE 定義での位置です。「明朝 256 px」では、置換前と置換案の画像を押すと原寸で開けます。</footer>
+</main>
+<script>
+const cards=__CARDS__;
+const $=id=>document.getElementById(id), el=(name,text,css)=>{const x=document.createElement(name);x.textContent=text||"";if(css)x.className=css;return x};
+let mode="mincho";
+function figure(label,images){
+ const wrap=el("figure"),pane=el("div","","pane");
+ for(const src of images){const im=new Image();im.alt=label;im.src=src;pane.append(im)}
+ wrap.append(el("figcaption",label),pane);return wrap
+}
+function row(c){
+ const a=el("article"),info=el("div","","info"),ok=c.status==="candidate";
+ const labels={candidate:"候補",ambiguous:"系統が不明",overlap:"別案と競合"};
+ info.append(el("h2",c.id.replace("jgj-","GJ")),el("span",labels[c.status],ok?"tag":"tag warn"),el("p",c.first+"〜"+(c.first+c.count-1)+" 番目の "+c.count+" 画"),el("code",c.name));
+ const image=(layer,f)=>mode==="plain"?[f.image256]:[layer[mode].other,layer[mode].local];
+ const b=figure("置換前",image(c.beforeLayer,c.base)),d=figure("置換案",image(c.afterLayer,c.after));
+ if(mode==="plain"){for(const block of [b,d])block.querySelector("img").onclick=e=>{const w=window.open("","_blank");if(w){w.opener=null;w.document.body.append(e.target.cloneNode())}}}
+ const stats=el("div","","score"),table=el("table");
+ for(const [key,name] of [["","IoU"],["small","24 px"],["iou","128 px"],["high","256 px"]]){
+  const tr=el("tr");
+  for(const t of [name,key?c.base[key].toFixed(4):"置換前",key?c.after[key].toFixed(4):"置換案"])tr.append(el(key?"td":"th",t));
+  table.append(tr)
+ }
+ stats.append(table,el("p",c.outside.length?"周囲の濃淡に差あり　"+c.outside.map(k=>k==="mincho"?"明朝":"ゴシック").join("・"):"周囲の描画は両書体で一致","note"));
+ a.append(info,figure("原字",[c.ref]),b,d,stats);return a
+}
+function show(){
+ const q=$("query").value.trim().toLowerCase(),scope=$("scope").value;
+ const rows=cards.filter(c=>({all:true,candidate:c.status==="candidate",hold:c.status!=="candidate",crown:c.crown,stable:c.status==="candidate"&&!c.outside.length,outside:c.status==="candidate"&&c.outside.length})[scope]&&(c.id.replace("jgj-","gj").includes(q)||c.name.includes(q)));
+ $("total").textContent=new Set(rows.map(c=>c.id)).size+" 字形・"+rows.length+" 案";
+ $("list").replaceChildren(...rows.map(row));
+ if(!rows.length)$("list").append(el("p","該当する候補がありません。"));
+ for(const k of ["mincho","gothic","plain"])$(k).setAttribute("aria-pressed",String(mode===k));
+}
+$("scope").onchange=$("query").oninput=show;
+for(const k of ["mincho","gothic","plain"])$(k).onclick=()=>{mode=k;show()};
+show();
+</script>
+</html>
