@@ -24,6 +24,11 @@ TRIALS = [
                 "一字で指示した太さや手本からほかの字を補正。部品から組んだ創作字も読み込める単独版",
             ),
             (
+                "comparison",
+                "同じ一字を刷り比べる",
+                "固定16字から生成した633字。旧試作・復元前後・実物を比較し、方式を隠して読む",
+            ),
+            (
                 "intervals",
                 "画と余白",
                 "線の太さや接触を一か所ずつ指定。周囲の線と一緒に解き直し、可変フォントを保存",
@@ -158,6 +163,7 @@ def build(root=ROOT, include_proofs=True):
         ("brush", "brush"),
         ("compose", "compose"),
         ("family", "family"),
+        ("comparison", "comparison"),
         ("weight", "weight"),
         ("intervals", "intervals"),
         ("forms", "forms"),

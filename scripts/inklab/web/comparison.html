@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>同じ一字を刷り比べる　作字実験室</title>
+<!--STYLE-->
+</head>
+<body>
+<header><b>作字実験室　／　比較</b>
+<div class="group"><button id="look">印影と結果</button><button id="masked">名前を伏せて見る</button></div>
+</header>
+<div id="warning" role="alert"></div>
+<main id="study" hidden>
+<div class="head">
+<h1>名前を伏せて見る</h1><span id="progress" role="status"></span>
+</div>
+<section class="panel" id="setup">
+<h2>一字を読むことと、書体が揃うこと</h2>
+<p>初めに一字ずつ見て、何の字に読めたか答えます。次に16字の手本を見ながら、書体がより揃って見える方を選びます。正解や方法は最後に表示します。1組32問で、同じ字は二度出ません。</p>
+<p>印影を見てから始めると先に見た字が出ることがあります。別の人に試してもらう場合は、最初にこの画面を開くようにしてください。回答は送信されません。閉じる前にファイルに保存できます。</p>
+<div class="bar">
+<label>出題番号 <input type="number" id="seed" min="1" max="999999999" step="1"></label>
+<button id="fresh">新しい番号</button>
+<label>割り当て<select id="group"><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+<label>問題数<select id="size"><option>32</option><option>64</option><option>96</option></select></label>
+<label>一字の大きさ<select id="scale"><option>48</option><option>24</option><option>72</option><option>96</option><option>128</option></select>px</label>
+</div>
+<button class="primary" id="begin">始める</button>
+<details><summary>割り当てと条件</summary><p>同じ出題番号・問題数を4人に使い、A〜Dを1人ずつに割り当てると、誰がどの字をどの方式で見るかが入れ替わります。書体の比較では同じ組の左右を反転します。4書体を同数使います。大きさは CSS ピクセルで、環境により実寸や印刷は異なります。機器による差、覚えたことによる差、変換候補の影響には注意してください。</p></details>
+</section>
+<section class="panel stage" id="questions" hidden>
+<h2 id="task"></h2>
+<div id="showrefs"></div>
+<div id="stimulus" aria-live="polite"></div>
+<div id="typed">
+<label>読めた字 <input id="reply" autocomplete="off" autocorrect="off" spellcheck="false" size="4" maxlength="4"></label>
+<button class="primary" id="nextAnswer">次へ</button><button id="unknown">わからない</button>
+</div>
+<div id="choice">
+<button class="primary" data-vote="left">左</button><button data-vote="same">同程度</button><button class="primary" data-vote="right">右</button><button data-vote="unknown">わからない</button>
+</div><small id="responseHint"></small>
+</section>
+<section class="panel" id="finish" hidden>
+<h2>今回の回答</h2>
+<div id="counts"></div>
+<div class="bar"><button id="answers" class="primary">回答を JSON で保存</button><button id="again">出題の設定に戻る</button></div>
+<p>この端末での一回分です。文字の一致は入力と目的字の符号位置で判定しました。異体字や変換間違いを含み得ます。選好は正誤として扱いません。</p>
+<div class="scroll" id="review"></div>
+</section>
+</main>
+<main id="desk" hidden>
+<div class="head">
+<div><h1>同じ一字を刷り比べる</h1><p>明朝とゴシック、標準と太字。手本を16字に固定した全633字。</p></div>
+<label>書体<select id="face"><option>明朝　標準</option><option>明朝　太字</option><option>ゴシック　標準</option><option>ゴシック　太字</option></select></label>
+</div>
+<section class="panel">
+<div class="tools">
+<div class="group">
+<button id="prev" aria-label="前の字">‹</button>
+<input type="text" id="find" size="7" spellcheck="false" placeholder="字・U+番号" aria-label="一字か番号">
+<button id="jump">表示</button><button id="next" aria-label="次の字">›</button>
+</div>
+<b id="info"></b>
+<div class="group" id="views"><button data-view="ink">墨</button><button data-view="over">実物との差</button><button data-view="binary">二値</button></div>
+</div>
+<div class="bar between subline">
+<div id="examples" class="group"></div>
+<div class="group"><label><input id="small" type="checkbox">小さく</label><button id="export">見本を保存</button></div>
+</div>
+<div id="board" aria-live="polite" aria-busy="true"></div>
+<div class="tools leg">
+<div id="key"><i class="lost"></i>不足　<i class="excess"></i>余分　<i class="ink"></i>共通</div>
+<span id="effect"></span>
+</div>
+<p id="aside" hidden></p>
+<div id="from"></div>
+<details id="measures"><summary>線や穴の判定と、近いとされた書体</summary>
+<div class="scroll" id="detail"></div>
+<p class="sub">文字照合は IPAex 2書体の6,531字、書体照合は別の32字から求めた17書体の代表を使います。島・穴の判定は実物と比較し、128角で重なりが小さ過ぎるものも検出します。誤字や美しさの判定とは異なります。</p>
+</details>
+</section>
+<section id="search" class="panel">
+<div class="tools">
+<h2>字を探す <span id="population"></span></h2>
+<div class="group">
+<select id="filter" aria-label="表示する字">
+<option value="all">全ての字</option>
+<option value="adopted">部品から復元</option>
+<option value="rest">復元を採らず</option>
+<option value="overlap">重ねる構成</option>
+<option value="loss">旧試作より重なりが低い</option>
+<option value="lost">文字照合で新たに不一致</option>
+<option value="found">文字照合が一致に変化</option>
+<option value="counter">穴が消えた可能性</option>
+<option value="bad">文字照合で不一致</option>
+<option value="real">実物も文字照合で不一致</option>
+<option value="failure">新案のみ不一致（実物との比較）</option>
+<option value="same">両案で文字と島・穴が一致</option>
+</select>
+<select id="order" aria-label="順序">
+<option value="source">収録順</option>
+<option value="gain">旧試作から改善した順</option>
+<option value="loss">旧試作から悪化した順</option>
+<option value="restore">復元で改善した順</option>
+<option value="undo">復元で悪化した順</option>
+<option value="lowest">実物との重なりが低い順</option>
+</select>
+</div>
+</div>
+<div id="letters"></div>
+<div class="group" id="pager"><button id="back">前の組</button><span id="offset"></span><button id="more">次の組</button></div>
+<div class="group"><i class="plus"></i>新案で重なりが増加　<i class="minus"></i>減少　<u>下線</u>は新案の文字照合が不一致</div>
+</section>
+<section class="panel" id="totals">
+<div class="tools"><h2>まとめて比べる</h2>
+<div class="group"><button id="global">4書体・全633字</button><button id="partial">今の書体と絞り込み</button></div></div>
+<div id="which"></div><div class="scroll" id="numbers"></div>
+<details><summary>比較した条件と見方</summary>
+<p>新案では、他の字の部品、構成式と別の字に含まれる同名の部品から復元した原稿を使います。117字が復元から、516字が構成から来ています。BIZ UD 明朝・ゴシックの手本は標準・太字ごとに一三川井口日中土大山青春海朝語機だけ。作りたい文字そのものの完成字は渡していません。旧試作には対象字の KAGE による記述を使います。使用した学習資料や入力の違う試作全体の比較です。</p>
+<p>重なりは黒い画素の共通部分を和集合で割った値。面積誤差は画面全体に対する黒い面積の比の絶対差で、単位はパーセントポイント。構造の違いは黒い島や白い穴の合流、分離、増減のいずれかを検出した割合です。人がどれだけ読めたかを示す値ではありません。</p>
+<p>測定値は128角、濃淡256段の印影から。表示は8段に丸め、二値化で使用する全画素の白黒を維持しました。「実物との差」は二値の差。拡大したときに見える四角い点はこの解像度によるものです。</p>
+</details>
+<details><summary>資料と利用条件</summary><pre id="credits"></pre></details>
+</section>
+</main>
+<noscript>JavaScript が必要です。</noscript>
+<!--DATA-->
+<!--LOGIC-->
+</body>
+</html>

@@ -4,6 +4,10 @@
 
 ## まず自分で見比べる
 
+[旧試作と何が変わったかを見比べる](../presets/ink-lab/comparison.html)。GitHub では「Download raw file」で約15 MB の単独版を保存して開く。[組んだ字の復元](ink-lab-research.md#別の漢字の中から押し込まれる前の姿を復元する)で良くなった「申」、逆に一部が消えてしまった「声」を起点に、明朝とゴシック、標準と太字を比べられる。初めに方式を伏せて試すには、保存した HTML のアドレスの末尾に `?study` を加える。手元で起動中なら[直接開く](http://127.0.0.1:8765/comparison.html?study)。
+
+![明朝・ゴシックの8字。復元で申や臣の形が戻る場合と声の下が消える場合](../presets/ink-lab/comparison.png)
+
 **漢字の作字なら [偏と旁を組む](../presets/ink-lab/compose.html)**。GitHub の「Download raw file」で約14 MB の HTML を保存し、現行の Chrome などで開く。1ファイルで動き、学習環境もネット接続も不要。KAGE、目的字の見本画像、画像生成モデルは使わない。位置が決まった二部品の曲線を入力にして、両側の線と空きに合わせて点を動かす。
 
 1. 「杜」を選ぶ。「補正前と重ねる」で、木偏の縦棒と、土の二本の横棒が動く量を比べる。「据え置き」なら学習した部品の代表をそのまま並べる。「蓋」では上下の部品で試せる。
@@ -452,6 +456,28 @@ python "$p/verify_design_cli.py" --reuse
 ```
 
 Rust と `wasm32-unknown-unknown`、ブラウザ検査には Chrome と Playwright が要る。`verify_design_cli.py` は PyTorch を読み込まないことも確認する。最初の実行では `--reuse` を省き、途中から再開するときは生成済みの書体をそのまま使える。
+
+#### 濃淡を読む効果と、方式を伏せた比較
+
+周囲の濃淡を入力する枝を外し、残りの訓練・選択・試験を同様に行う。墨の分布を調整する仕上げの学習済みモデルは元と共通。
+
+```sh
+python "$p/train_family.py" --device "$device" --resume --blind
+python "$p/family_trial.py" --model "$d/family-blind" --optical "$d/family" --out "$d/family-blind-set" --limit 663 --methods linear free full tangent guard
+python "$p/family_trial.py" --model "$d/family-blind" --optical "$d/family" --out "$d/family-blind-named" --recipe named --split test --methods free full tangent guard
+python "$p/score_composed.py" --out "$d/family-blind-named" --main tangent --only
+python "$p/family_impact.py"
+```
+
+比較用の単独版には上記の旧試作の採点ファイルも必要。`--prepare` で印刷結果・判定を突き合わせて原稿を作る。`verify_comparison.py` は全画像を復号し、仮の入力で操作とダウンロードを確かめる。人が答えた結果は含めない。
+
+```sh
+python "$p/compare_book.py" --prepare
+python "$p/compare_plate.py"
+python "$p/verify_comparison.py"
+```
+
+回答はブラウザで最後まで進め「回答を JSON で保存」。個人名の入力や外部送信はない。手元の回答だけで `python "$p/compare_panel.py" inspection-*.json` とすると、出題番号から順序を検算し、表示サイズと先に見比べる画面を開いたかで分けて集計する。`letter` は入力した文字の一致、`style` は新案を選んだ数 `draw`、相手を選んだ数 `rival`、同程度と不明の数。`possible_repeats` は前のファイルと全く同じ内容だった入力の順番で、集計から自動で除かない。
 
 ### 互換性のない静的な書体を使って太さの展開を再訓練する
 

@@ -52,6 +52,24 @@ def record(root, take):
         "family-test",
         "family-hints-soft",
     ]
+    blind = None
+    if (root / "family/paired.json").is_file():
+        ablate = take("family/paired")
+        blind = hash_of(root / "family-blind/model.safetensors")
+        assert ablate["models"] == [net, blind]
+        assert all(hash_of(root / file) == h for file, h in ablate["files"].items())
+        pick = take("family-blind-set/selection")
+        assert pick["model"] == blind and pick["optics"] == optics
+        config = take("family-blind/config")
+        assert config["model"]["blind"] and config["train"] == cfg["train"]
+        meta["no_local_coverage"] = dict(
+            model=blind,
+            parameters=config["parameters"],
+            best=take("family-blind/best"),
+            selection=pick["rank"],
+            paired=ablate["results"],
+        )
+        names.append("family-blind-named")
     for extra in ["family-named", "composed-test-named"]:
         if (root / extra / "summary.json").is_file():
             names.append(extra)
@@ -62,7 +80,7 @@ def record(root, take):
         assert results["source"] == hash_of(folder / "generated.json")
         assert gen["refs"] == results["refs"]
         if name.startswith("family-"):
-            assert gen["model"] == net
+            assert gen["model"] == (blind if name == "family-blind-named" else net)
             if "optics" in gen:
                 assert gen["optics"] == optics and results["main"] == "tangent"
         elif "kit" in gen:
@@ -142,4 +160,34 @@ def record(root, take):
             assert row["letters"] == len(ref["chars"])
             style = face.removeprefix("BIZUD").lower()
             assert row["cpu"] == hash_of(root / "design" / ("new-" + style) / "design.otf")
+    if (root / "comparison/web.json").exists():
+        import json
+
+        atlas = take("comparison/inventory")
+        web = take("comparison/web")
+        assert hash_of(root / "comparison/photos.json") == atlas["data"]
+        assert web["source"] == hash_of(root / "comparison/inventory.json")
+        assert web["file"] == hash_of(kits / "comparison.html")
+        assert web["tiles"] == atlas["photos"] and web["digest"] == atlas["tiles"]
+        assert all(hash_of(root / file) == h for file, h in atlas["files"].items())
+        book = json.loads((root / "comparison/photos.json").read_text())
+        assert book["chars"] == CHARS["test"] and book["refs"] == runs["family-named"]["refs"]
+        from collections import Counter
+
+        cases = Counter()
+        for face in book["faces"]:
+            text = book["chars"]
+            correct = face["rows"]["target"]["label"]
+            for i, c in enumerate(text):
+                if c != correct[i]:
+                    cases["real"] += 1
+                for tag, entry in face["rows"].items():
+                    guess = entry["label"][i]
+                    if guess != c:
+                        cases[tag + "_wrong"] += 1
+                        if correct[i] != c:
+                            cases[tag + "_both_wrong"] += 1
+                            if correct[i] == guess:
+                                cases[tag + "_same_wrong"] += 1
+        meta["inspection"] = dict(web=web, control=cases, plate=hash_of(kits / "comparison.png"))
     return dict(model=meta, runs=runs)
