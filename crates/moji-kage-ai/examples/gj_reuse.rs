@@ -4,6 +4,8 @@
 mod contacts;
 #[path = "gj_reuse/parents.rs"]
 mod parents;
+#[path = "gj_reuse/probe.rs"]
+mod probe;
 #[path = "gj_reuse/scattered.rs"]
 mod scattered;
 #[path = "gj_reuse/stretch.rs"]
@@ -179,6 +181,21 @@ struct Hit {
     c: ComponentRef,
     rms: f32,
 }
+
+impl Hit {
+    fn points(&self, g: &KageGlyph) -> Vec<Point> {
+        self.indices
+            .iter()
+            .flat_map(|&i| {
+                let KageEntry::Stroke(s) = &g.entries[i] else {
+                    unreachable!()
+                };
+                s.points.iter().copied()
+            })
+            .collect()
+    }
+}
+
 fn find(g: &KageGlyph, index: &Index, stretch: Option<Stretch<'_>>) -> Vec<Hit> {
     let mut hits = vec![];
     for first in 0..g.entries.len() {
@@ -265,6 +282,7 @@ fn candidates(
     store: &MemoryGlyphStore,
     hits: Vec<Hit>,
     font: &RefFont,
+    probe_stretch: bool,
 ) -> io::Result<Value> {
     let count = hits.len();
     let geometry: Vec<_> = hits
@@ -307,6 +325,7 @@ fn candidates(
             12
         };
         for h in hits.into_iter().take(limit) {
+            let points = (probe_stretch && h.c.stretch.is_some()).then(|| h.points(g));
             let mut glyph = g.clone();
             for &i in h.indices[1..].iter().rev() {
                 glyph.entries.remove(i);
@@ -336,7 +355,7 @@ fn candidates(
                 let start = if weighted(&c)? > weighted(&h.c)? {
                     c
                 } else {
-                    h.c
+                    h.c.clone()
                 };
                 let (winner, _) = polish(start, weighted, true)?;
                 let raw = entry(&winner);
@@ -346,6 +365,14 @@ fn candidates(
                     .remove(0);
                 record["balanced"] = json!(raw);
                 record["balanced_iou"] = json!(metrics(&glyph)[0]);
+                if let Some(points) = points
+                    && stretch::replay(&h.c, points.iter().copied(), store, 0.1001).is_none()
+                {
+                    record["probe"] = probe::nearby(&winner, &points, store, baseline, |saved| {
+                        glyph.entries[h.first] = KageEntry::Component(saved);
+                        metrics(&glyph)
+                    });
+                }
             }
             trials.push(record);
         }
@@ -643,12 +670,15 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) ->
 fn main() -> io::Result<()> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
     let include_short = args.last().is_some_and(|a| a == "--noisy-all");
-    let noisy = include_short || args.last().is_some_and(|a| a == "--noisy-stretch");
+    let probe_stretch = args.last().is_some_and(|a| a == "--probe-stretch");
+    let noisy =
+        include_short || probe_stretch || args.last().is_some_and(|a| a == "--noisy-stretch");
     let recover_stretch = noisy || args.last().is_some_and(|a| a == "--recover-stretch");
     if recover_stretch {
         args.pop();
     }
     if !(2..=3).contains(&args.len())
+        || (probe_stretch && args[0] != "scan")
         || (recover_stretch && !matches!(&*args[0], "locate" | "scan"))
         || !matches!(
             &*args[0],
@@ -664,7 +694,7 @@ fn main() -> io::Result<()> {
         )
     {
         return Err(io::Error::other(
-            "expected scan|contacts|parents|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch|--noisy-stretch|--noisy-all (locate or scan)]",
+            "expected scan|contacts|parents|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch|--noisy-stretch|--noisy-all (locate or scan) | --probe-stretch (scan)]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -727,16 +757,7 @@ fn main() -> io::Result<()> {
                     let mut row =
                         json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)});
                     if recover_stretch {
-                        let points: Vec<_> = h
-                            .indices
-                            .iter()
-                            .flat_map(|&i| {
-                                let KageEntry::Stroke(s) = &g.entries[i] else {
-                                    unreachable!()
-                                };
-                                s.points.iter().copied()
-                            })
-                            .collect();
+                        let points = h.points(&g);
                         // The jitter probes add at most 2, then round to tenths.
                         row["bounded"] =
                             json!(stretch::bounded(templates[&h.c.name], &points, 2.0501));
@@ -791,7 +812,7 @@ fn main() -> io::Result<()> {
                             .collect(),
                     }
                 };
-                candidates(job, &g, &store, hits, font)
+                candidates(job, &g, &store, hits, font, probe_stretch)
             }
         })
         .collect();

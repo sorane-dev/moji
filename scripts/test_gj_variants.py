@@ -11,6 +11,7 @@ from gj_variants import (
     competitors,
     dominance,
     improvements,
+    noisy_trials,
     regions,
     stages,
     targets,
@@ -63,6 +64,34 @@ class VariantTests(unittest.TestCase):
         for h in [None, hit("x", 0, 2, 3)]:
             self.plan["choices"]["box"] = h
             self.assertFalse(list(stages([self.plan], set(), None)))
+
+    def test_noisy_audit_distinguishes_repeated_names_and_positions(self):
+        h = dict(self.a, joint=True, seed="seed")
+        gap = dict(h, indices=[1, 2, 3, 4, 5, 7])
+        plan = {"id": "a", "choices": {"box": h}, "hits": [h, gap, self.b]}
+        trial = {
+            "trial": {
+                "first": 1,
+                "count": 6,
+                "seed": "seed",
+                "arm": "fit",
+                "fit": "saved",
+            },
+            "fit": {"iou": 0.9, "high": 0.75, "small": 0.8},
+            "issues": ["high"],
+        }
+        card = {
+            "balanced": "quality",
+            "trials": [trial],
+            "base": dict.fromkeys(["iou", "high", "small"], 0.8),
+        }
+        measured, skipped = noisy_trials([plan], {"a": card})
+        self.assertTrue(measured["chosen"])
+        self.assertFalse(measured["proposed"])
+        self.assertEqual(measured["issues"], "high")
+        self.assertAlmostEqual(measured["delta_high"], -0.05)
+        self.assertEqual(skipped["arm"], "not_rendered")
+        self.assertTrue(skipped["gapped"])
 
     def test_challenger_compared_to_actual_incumbent(self):
         def trial(name, gain):

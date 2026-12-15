@@ -237,9 +237,59 @@ def check_parents(args, cards):
     return {"checked": len(rows), "held": sum(bool(r["parents"]) for r in rows)}
 
 
+def noisy_trials(decisions, cards):
+    """Trace every noisy hit, including gaps and alternatives never rendered."""
+    for plan in decisions:
+        n = plan["id"]
+        card = cards.get(n, {})
+        for h in plan["hits"]:
+            if not h.get("joint"):
+                continue
+            row = {
+                "id": n,
+                "indices": ",".join(map(str, h["indices"])),
+                "name": h["name"],
+                "seed": h["seed"],
+                "chosen": plan["choices"]["box"] == h,
+                "gapped": bool(gaps(h)),
+            }
+            trials = [
+                c
+                for c in card.get("trials", [])
+                if c["trial"]["seed"] == h["seed"]
+                and reuse.members(c["trial"]) == set(h["indices"])
+            ]
+            if not trials:
+                yield {**row, "arm": "not_rendered"}
+            for c in trials:
+                t = c["trial"]
+                yield {
+                    **row,
+                    "arm": t["arm"],
+                    "entry": t[t["arm"]],
+                    **{
+                        f"probe_{k}": v
+                        for k, v in t.get("probe", {}).items()
+                        if t[t["arm"]] == t["balanced"]
+                    },
+                    **{
+                        f"delta_{size}": c["fit"][size] - card["base"][size]
+                        for size in reuse.SIZES
+                    },
+                    "issues": ",".join(c["issues"]),
+                    "proposed": card["balanced"] == "candidate"
+                    and c == card["choices"][0],
+                }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--probe-stretch",
+        action="store_true",
+        help="run noisy stretch and measure neighboring placements without changing selection",
+    )
     mode.add_argument(
         "--noisy-stretch",
         action="store_true",
@@ -256,6 +306,8 @@ def main():
         help="hold a replacement nested inside a larger part matching all but one point",
     )
     args = reuse.cli(parser)
+    if args.probe_stretch:
+        args.noisy_stretch = True
     if any(args.out.iterdir()):
         raise ValueError("choose an empty output directory")
     data = reuse.prepare(args)
@@ -272,6 +324,7 @@ def main():
     }
     if args.noisy_stretch:
         stats["noisy_stretch"] = True
+        stats["probe_stretch"] = args.probe_stretch
     elif args.recover_stretch:
         stats["recover_stretch"] = True
     stats["first"] = run_stage(args, "first", data, jobs, initial, cards)
@@ -288,6 +341,8 @@ def main():
     finalize(args, data, cards, matches, allowed)
     if args.check_parents:
         stats["parents"] = check_parents(args, cards)
+    if args.noisy_stretch:
+        write(args.out / "noisy.tsv", list(noisy_trials(decisions, cards)))
     stats["replayed"] = reuse.verify(args, data, cards)
     stats["direct_strokes"] = sum(c["trial"]["count"] for c in reuse.selected(cards))
     audit = []

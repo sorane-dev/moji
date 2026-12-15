@@ -88,7 +88,9 @@ def prefer_replayed(hits):
 def run(args, mode, jobs):
     flags = []
     if mode in ("locate", "scan"):
-        if getattr(args, "noisy_all", False):
+        if mode == "scan" and getattr(args, "probe_stretch", False):
+            flags.append("--probe-stretch")
+        elif getattr(args, "noisy_all", False):
             flags.append("--noisy-all")
         elif getattr(args, "noisy_stretch", False):
             flags.append("--noisy-stretch")
