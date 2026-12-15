@@ -79,6 +79,7 @@ pub struct ServeArgs {
     pub acgjm: Option<PathBuf>,
     pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
+    pub overlay_kage: Option<PathBuf>,
     pub editor_dist: Option<PathBuf>,
     pub render_opts: RenderStyleOptions,
     pub host: String,
@@ -1595,6 +1596,15 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
         println!(
             "Overlaid AI GJ catalog: applied={}, skipped_existing={}, deps_added={}",
             ov.applied_count, ov.skipped_existing, ov.deps_added
+        );
+    }
+    if let Some(ref ov_path) = args.overlay_kage {
+        let rep = crate::kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+        println!(
+            "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+            ov_path.display(),
+            rep.applied,
+            rep.skipped_upstream_changed
         );
     }
     let ipamj = args

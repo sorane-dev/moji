@@ -248,6 +248,9 @@ enum Commands {
         out: PathBuf,
         #[arg(long, default_value = "GJ-2026-12-13.3")]
         phase: String,
+        /// Run reference-verified Mincho+Gothic junction and counter-leak repair across catalog
+        #[arg(long)]
+        cross_style: bool,
     },
     /// Derive KAGE definitions from image, font glyph, or missing-GJ list
     Derive {
@@ -757,20 +760,28 @@ async fn run() -> Result<(), String> {
             dump,
             out,
             phase,
+            cross_style,
         } => {
             let raw = std::fs::read(&catalog).map_err(|e| e.to_string())?;
             let mut pack = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             let font = extract_acgjm_ttf_from_zip(&acgjm).map_err(|e| e.to_string())?;
-            let drafts = drafts
-                .as_deref()
-                .map(reviews::records)
-                .transpose()?
-                .unwrap_or_default();
             let store = match dump {
                 Some(path) => load_glyphwiki_dump(&path).map_err(|e| e.to_string())?.store,
                 None => MemoryComponentStore::new(),
             };
-            let changed = kage_output::refine_catalog(&mut pack, &font, &drafts, store, &phase)?;
+            let changed = if cross_style {
+                let summary =
+                    kage_output::cross_style_repair_catalog(&mut pack, &font, store, &phase)?;
+                eprintln!("{summary}");
+                summary.changed_items
+            } else {
+                let drafts = drafts
+                    .as_deref()
+                    .map(reviews::records)
+                    .transpose()?
+                    .unwrap_or_default();
+                kage_output::refine_catalog(&mut pack, &font, &drafts, store, &phase)?
+            };
             let data = serde_json::to_vec(&pack).map_err(|e| e.to_string())?;
             let mut temp = out.as_os_str().to_owned();
             temp.push(".tmp");

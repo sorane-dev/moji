@@ -23,6 +23,7 @@ pub struct ExportSiteArgs {
     pub acgjm: Option<PathBuf>,
     pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
+    pub overlay_kage: Option<PathBuf>,
     pub render_opts: RenderStyleOptions,
     pub out_dir: PathBuf,
     pub data_subdir: String,
@@ -296,6 +297,15 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         .as_ref()
         .map(|p| crate::ai_catalog::overlay_ai_catalog(&mut store, p))
         .transpose()?;
+    if let Some(ref ov_path) = args.overlay_kage {
+        let rep = crate::kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+        println!(
+            "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+            ov_path.display(),
+            rep.applied,
+            rep.skipped_upstream_changed
+        );
+    }
     let ai_catalog_note = overlay.as_ref().map(|ov| match &ov.phase {
         Some(phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
         None => format!("ai-gj:{}", ov.applied_count),

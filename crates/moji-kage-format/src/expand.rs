@@ -79,6 +79,12 @@ impl MemoryGlyphStore {
     pub fn contains_exact(&self, name: &str) -> bool {
         self.index.contains_key(name)
     }
+
+    pub fn get_exact(&self, name: &str) -> Option<&str> {
+        self.index
+            .get(name)
+            .map(|&(start, len)| &self.arena[start..start + len])
+    }
 }
 
 impl GlyphStore for MemoryGlyphStore {

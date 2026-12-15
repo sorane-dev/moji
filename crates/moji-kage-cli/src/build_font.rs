@@ -127,69 +127,7 @@ impl StyleRenderConfig {
     }
 }
 
-fn parse_codepoint_token(tok: &str) -> Option<char> {
-    let s = tok.trim();
-    let hex = s
-        .strip_prefix("U+")
-        .or_else(|| s.strip_prefix("u+"))
-        .or_else(|| s.strip_prefix("0x"))
-        .or_else(|| s.strip_prefix("0X"))?;
-    let val = u32::from_str_radix(hex, 16).ok()?;
-    char::from_u32(val)
-}
-
-#[derive(Debug, Clone)]
-struct OverlayEntry {
-    name: String,
-    codepoint: Option<char>,
-}
-
-fn load_overlay_file(
-    store: &mut MemoryGlyphStore,
-    path: &Path,
-) -> Result<Vec<OverlayEntry>, Box<dyn std::error::Error>> {
-    let raw = fs::read_to_string(path)?;
-    let mut entries = Vec::new();
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty()
-            || trimmed.starts_with('#')
-            || trimmed.starts_with("---")
-            || (trimmed.contains('|')
-                && trimmed.contains("name")
-                && trimmed.contains("related")
-                && trimmed.contains("data"))
-        {
-            continue;
-        }
-        let (name, kage, cp_opt) = if trimmed.contains('\t') {
-            let cols: Vec<&str> = trimmed.split('\t').collect();
-            if cols.len() < 2 {
-                continue;
-            }
-            let cp = cols.get(2).and_then(|c| parse_codepoint_token(c));
-            (cols[0].trim().to_string(), cols[1].trim().to_string(), cp)
-        } else if trimmed.contains('|') {
-            let cols: Vec<&str> = trimmed.split('|').collect();
-            if cols.len() < 3 {
-                continue;
-            }
-            let cp = cols.get(3).and_then(|c| parse_codepoint_token(c));
-            (cols[0].trim().to_string(), cols[2].trim().to_string(), cp)
-        } else {
-            continue;
-        };
-        if name.is_empty() || kage.is_empty() {
-            continue;
-        }
-        store.insert(name.clone(), kage.clone());
-        entries.push(OverlayEntry {
-            name,
-            codepoint: cp_opt,
-        });
-    }
-    Ok(entries)
-}
+use crate::kage_overlay::{OverlayEntry, load_kage_overlay};
 
 fn collect_mj_targets(store: &MemoryGlyphStore, ipamj_ref: &RefFont) -> (Vec<GlyphTarget>, usize) {
     let rev = ipamj_ref.reverse_post_names();
@@ -1030,13 +968,14 @@ pub fn run_build_font(
     };
 
     let overlay_entries = if let Some(ref ov_path) = args.overlay_kage {
-        let list = load_overlay_file(&mut store, ov_path)?;
+        let rep = load_kage_overlay(&mut store, ov_path)?;
         println!(
-            "Loaded custom KAGE overlay {}: {} entries",
+            "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
             ov_path.display(),
-            list.len()
+            rep.applied,
+            rep.skipped_upstream_changed
         );
-        list
+        rep.entries
     } else {
         Vec::new()
     };
@@ -1557,7 +1496,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("moji-ov-test-{}.txt", std::process::id()));
         fs::write(&tmp, "# comment\norg-0001\t1:0:0:20:20:180:180\tU+E010\n").unwrap();
         let mut store = MemoryGlyphStore::new();
-        let ov = load_overlay_file(&mut store, &tmp).unwrap();
+        let ov = load_kage_overlay(&mut store, &tmp).unwrap().entries;
         let _ = fs::remove_file(&tmp);
         assert_eq!(ov.len(), 1);
         assert!(store.get("org-0001").is_some());

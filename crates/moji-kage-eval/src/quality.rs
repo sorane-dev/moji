@@ -66,6 +66,10 @@ pub struct CohortQualityStats {
     pub cc_diff_nonzero_glyphs: usize,
     pub t_junction_gap_glyphs: usize,
     pub t_junction_gap_total: usize,
+    pub declared_t_gap_glyphs: usize,
+    pub declared_t_gap_total: usize,
+    pub proximity_t_gap_glyphs: usize,
+    pub proximity_t_gap_total: usize,
     pub mincho_counters_128_nonzero: usize,
     pub mincho_counters_24_retained: usize,
     pub mincho_counter_24_retention: f64,
@@ -80,6 +84,10 @@ pub struct CohortQualityStats {
     pub gothic_counters_128_nonzero: usize,
     pub gothic_counters_24_retained: usize,
     pub gothic_counter_24_retention: f64,
+    pub gothic_t_gap_glyphs: usize,
+    pub gothic_t_gap_total: usize,
+    pub gothic_declared_t_gap_total: usize,
+    pub gothic_proximity_t_gap_total: usize,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -129,6 +137,9 @@ pub struct AiGjCrossStyleSummary {
     pub mincho_opened_counters_total: usize,
     pub mincho_new_counters_total: usize,
     pub t_junction_gap_glyphs: usize,
+    pub declared_t_gap_glyphs: usize,
+    pub proximity_t_gap_glyphs: usize,
+    pub gothic_t_gap_glyphs: usize,
     pub mincho_mean_ink: f64,
     pub gothic_mean_ink: f64,
     pub gothic_over_dark_count: usize,
@@ -189,6 +200,8 @@ struct QualityRow {
     cg_m_24: usize,
     topo: TopoSummary,
     t_junction_gap_count: usize,
+    declared_t_gap_count: usize,
+    proximity_t_gap_count: usize,
     max_t_junction_gap_kage: f64,
     gothic_valid_path: bool,
     gothic_ink: f64,
@@ -196,6 +209,10 @@ struct QualityRow {
     gothic_bbox_h: f64,
     cg_g_128: usize,
     cg_g_24: usize,
+    gothic_t_junction_gap_count: usize,
+    gothic_declared_t_gap_count: usize,
+    gothic_proximity_t_gap_count: usize,
+    gothic_max_t_junction_gap_kage: f64,
 }
 
 impl QualityRow {
@@ -402,28 +419,32 @@ fn confirm_bridge_gap(
     gap: f64,
 ) -> bool {
     let steps = (gap * 2.0).ceil().clamp(3.0, 16.0) as usize;
+    let mut saw_gen_hole = false;
     for step in 0..=steps {
         let t = step as f64 / steps as f64;
         let kx = ax + (bx - ax) * t;
         let ky = ay + (by - ay) * t;
         let px = ((kx * 128.0 / 200.0).round() as isize).clamp(0, 127);
         let py = ((ky * 128.0 / 200.0).round() as isize).clamp(0, 127);
-        if gen_128[(py as usize) * 128 + (px as usize)] < 102
-            && has_ink_within_radius(ref_128, px, py, 2, 102)
-        {
-            return true;
+        if !has_ink_within_radius(ref_128, px, py, 1, 102) {
+            return false;
+        }
+        if gen_128[(py as usize) * 128 + (px as usize)] < 102 {
+            saw_gen_hole = true;
         }
     }
-    false
+    saw_gen_hole
 }
 
 /// Detect orthogonal straight-stroke T-junction gaps confirmed by missing rendered ink in `gen_128`
-/// where `ref_128` has solid ink.
+/// where `ref_128` continuously bridges the junction.
+///
+/// Returns `(declared_gaps, proximity_gaps, max_gap)`.
 pub fn detect_t_junction_gaps(
     strokes: &[ExpandedStroke],
     gen_128: &[u8],
     ref_128: &[u8],
-) -> (usize, f64) {
+) -> (usize, usize, f64) {
     struct Horiz {
         y: f64,
         x0: f64,
@@ -475,12 +496,18 @@ pub fn detect_t_junction_gaps(
         }
     }
 
-    let is_conn = |raw: i32| matches!(raw.rem_euclid(100), 2 | 12 | 22 | 32);
-    let mut gap_count = 0usize;
+    let is_declared_head = |raw: i32| matches!(raw.rem_euclid(100), 2 | 32);
+    let is_declared_horiz_tail = |raw: i32| matches!(raw.rem_euclid(100), 2 | 23 | 32);
+    let is_declared_vert_tail = |raw: i32| matches!(raw.rem_euclid(100), 2 | 32);
+    let mut declared_gaps = 0usize;
+    let mut proximity_gaps = 0usize;
     let mut max_gap = 0.0f64;
 
     for h in &horiz {
-        for (pt, other, code) in [(h.p1, h.p2, h.head_raw), (h.p2, h.p1, h.tail_raw)] {
+        for (pt, other, declared) in [
+            (h.p1, h.p2, is_declared_head(h.head_raw)),
+            (h.p2, h.p1, is_declared_horiz_tail(h.tail_raw)),
+        ] {
             let mut best: Option<(f64, f64)> = None;
             for v in &vert {
                 if pt.y < v.y0 - 3.0 || pt.y > v.y1 + 3.0 {
@@ -490,8 +517,7 @@ pub fn detect_t_junction_gaps(
                     continue;
                 }
                 let gap = (v.x - pt.x).abs();
-                let eligible = (gap > 0.0 && gap <= 10.0) || (is_conn(code) && gap <= 10.0);
-                if eligible && best.is_none_or(|(bg, _)| gap < bg) {
+                if gap <= 10.0 && best.is_none_or(|(bg, _)| gap < bg) {
                     best = Some((gap, v.x));
                 }
             }
@@ -499,14 +525,21 @@ pub fn detect_t_junction_gaps(
                 && gap > 0.0
                 && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, vx, pt.y, gap)
             {
-                gap_count += 1;
+                if declared {
+                    declared_gaps += 1;
+                } else {
+                    proximity_gaps += 1;
+                }
                 max_gap = max_gap.max(gap);
             }
         }
     }
 
     for v in &vert {
-        for (pt, other, code) in [(v.p1, v.p2, v.head_raw), (v.p2, v.p1, v.tail_raw)] {
+        for (pt, other, declared) in [
+            (v.p1, v.p2, is_declared_head(v.head_raw)),
+            (v.p2, v.p1, is_declared_vert_tail(v.tail_raw)),
+        ] {
             let mut best: Option<(f64, f64)> = None;
             for h in &horiz {
                 if pt.x < h.x0 - 3.0 || pt.x > h.x1 + 3.0 {
@@ -516,8 +549,7 @@ pub fn detect_t_junction_gaps(
                     continue;
                 }
                 let gap = (h.y - pt.y).abs();
-                let eligible = (gap > 0.0 && gap <= 10.0) || (is_conn(code) && gap <= 10.0);
-                if eligible && best.is_none_or(|(bg, _)| gap < bg) {
+                if gap <= 10.0 && best.is_none_or(|(bg, _)| gap < bg) {
                     best = Some((gap, h.y));
                 }
             }
@@ -525,13 +557,17 @@ pub fn detect_t_junction_gaps(
                 && gap > 0.0
                 && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, pt.x, hy, gap)
             {
-                gap_count += 1;
+                if declared {
+                    declared_gaps += 1;
+                } else {
+                    proximity_gaps += 1;
+                }
                 max_gap = max_gap.max(gap);
             }
         }
     }
 
-    (gap_count, max_gap)
+    (declared_gaps, proximity_gaps, max_gap)
 }
 
 fn count_asset_hazards(strokes: &[ExpandedStroke]) -> (usize, usize) {
@@ -613,6 +649,10 @@ fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
     let mut cc_diff_nonzero_glyphs = 0usize;
     let mut t_junction_gap_glyphs = 0usize;
     let mut t_junction_gap_total = 0usize;
+    let mut declared_t_gap_glyphs = 0usize;
+    let mut declared_t_gap_total = 0usize;
+    let mut proximity_t_gap_glyphs = 0usize;
+    let mut proximity_t_gap_total = 0usize;
     let mut m_c128 = 0usize;
     let mut m_c24 = 0usize;
 
@@ -629,6 +669,14 @@ fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
         if r.t_junction_gap_count > 0 {
             t_junction_gap_glyphs += 1;
             t_junction_gap_total += r.t_junction_gap_count;
+        }
+        if r.declared_t_gap_count > 0 {
+            declared_t_gap_glyphs += 1;
+            declared_t_gap_total += r.declared_t_gap_count;
+        }
+        if r.proximity_t_gap_count > 0 {
+            proximity_t_gap_glyphs += 1;
+            proximity_t_gap_total += r.proximity_t_gap_count;
         }
         if r.cg_m_128 > 0 {
             m_c128 += 1;
@@ -647,12 +695,22 @@ fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
     let gothic_over_dark_count = g_clean.iter().filter(|r| r.gothic_ink > 0.55).count();
     let mut g_c128 = 0usize;
     let mut g_c24 = 0usize;
+    let mut g_t_gap_glyphs = 0usize;
+    let mut g_t_gap_total = 0usize;
+    let mut g_declared_t_gap_total = 0usize;
+    let mut g_proximity_t_gap_total = 0usize;
     for r in &g_clean {
         if r.cg_g_128 > 0 {
             g_c128 += 1;
             if r.cg_g_24 > 0 {
                 g_c24 += 1;
             }
+        }
+        if r.gothic_t_junction_gap_count > 0 {
+            g_t_gap_glyphs += 1;
+            g_t_gap_total += r.gothic_t_junction_gap_count;
+            g_declared_t_gap_total += r.gothic_declared_t_gap_count;
+            g_proximity_t_gap_total += r.gothic_proximity_t_gap_count;
         }
     }
 
@@ -683,6 +741,10 @@ fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
         cc_diff_nonzero_glyphs,
         t_junction_gap_glyphs,
         t_junction_gap_total,
+        declared_t_gap_glyphs,
+        declared_t_gap_total,
+        proximity_t_gap_glyphs,
+        proximity_t_gap_total,
         mincho_counters_128_nonzero: m_c128,
         mincho_counters_24_retained: m_c24,
         mincho_counter_24_retention: if m_c128 > 0 {
@@ -705,6 +767,10 @@ fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
         } else {
             1.0
         },
+        gothic_t_gap_glyphs: g_t_gap_glyphs,
+        gothic_t_gap_total: g_t_gap_total,
+        gothic_declared_t_gap_total: g_declared_t_gap_total,
+        gothic_proximity_t_gap_total: g_proximity_t_gap_total,
     }
 }
 
@@ -989,6 +1055,8 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                     cg_m_24: 0,
                     topo: TopoSummary::default(),
                     t_junction_gap_count: 0,
+                    declared_t_gap_count: 0,
+                    proximity_t_gap_count: 0,
                     max_t_junction_gap_kage: 0.0,
                     gothic_valid_path: false,
                     gothic_ink: 0.0,
@@ -996,6 +1064,10 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                     gothic_bbox_h: 0.0,
                     cg_g_128: 0,
                     cg_g_24: 0,
+                    gothic_t_junction_gap_count: 0,
+                    gothic_declared_t_gap_count: 0,
+                    gothic_proximity_t_gap_count: 0,
+                    gothic_max_t_junction_gap_kage: 0.0,
                 })));
             }
 
@@ -1020,13 +1092,25 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let (cg_m_128, _) = count_enclosed_counters(&m_128, 128);
             let (cg_m_24, _) = count_enclosed_counters(&m_24, 24);
             let topo = compute_topology_summary(&ref_128, &m_128);
-            let (t_junction_gap_count, max_t_junction_gap_kage) =
+            let (declared_t_gap_count, proximity_t_gap_count, max_t_junction_gap_kage) =
                 detect_t_junction_gaps(&exp.strokes, &m_128, &ref_128);
+            let t_junction_gap_count = declared_t_gap_count + proximity_t_gap_count;
 
             let gothic_ink = mask_ink_fraction(&g_128);
             let (_, _, _, gothic_bbox_w, gothic_bbox_h, _) = mask_geometry_kage(&g_128, 128);
             let (cg_g_128, _) = count_enclosed_counters(&g_128, 128);
             let (cg_g_24, _) = count_enclosed_counters(&g_24, 24);
+            let (
+                gothic_declared_t_gap_count,
+                gothic_proximity_t_gap_count,
+                gothic_max_t_junction_gap_kage,
+            ) = if !oob && g_valid {
+                detect_t_junction_gaps(&exp.strokes, &g_128, &ref_128)
+            } else {
+                (0, 0, 0.0)
+            };
+            let gothic_t_junction_gap_count =
+                gothic_declared_t_gap_count + gothic_proximity_t_gap_count;
 
             Ok(QualityOutcome::Evaluated(Box::new(QualityRow {
                 source: t.source,
@@ -1055,6 +1139,8 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 cg_m_24,
                 topo,
                 t_junction_gap_count,
+                declared_t_gap_count,
+                proximity_t_gap_count,
                 max_t_junction_gap_kage,
                 gothic_valid_path: g_valid,
                 gothic_ink,
@@ -1062,6 +1148,10 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 gothic_bbox_h,
                 cg_g_128,
                 cg_g_24,
+                gothic_t_junction_gap_count,
+                gothic_declared_t_gap_count,
+                gothic_proximity_t_gap_count,
+                gothic_max_t_junction_gap_kage,
             })))
         })
         .collect();
@@ -1126,11 +1216,20 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
     // T-junction gaps TSV + PNG
     let mut t_gaps: Vec<&QualityRow> = rows
         .iter()
-        .filter(|r| r.is_clean() && r.t_junction_gap_count > 0)
+        .filter(|r| {
+            r.is_clean()
+                && (r.t_junction_gap_count > 0
+                    || (r.is_gothic_clean() && r.gothic_t_junction_gap_count > 0))
+        })
         .collect();
     t_gaps.sort_by(|a, b| {
-        b.t_junction_gap_count
-            .cmp(&a.t_junction_gap_count)
+        b.declared_t_gap_count
+            .cmp(&a.declared_t_gap_count)
+            .then_with(|| b.t_junction_gap_count.cmp(&a.t_junction_gap_count))
+            .then_with(|| {
+                b.gothic_t_junction_gap_count
+                    .cmp(&a.gothic_t_junction_gap_count)
+            })
             .then_with(|| {
                 b.max_t_junction_gap_kage
                     .total_cmp(&a.max_t_junction_gap_kage)
@@ -1141,7 +1240,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
     let mut t_tsv = BufWriter::new(File::create(out_dir.join("t_junction_gaps.tsv"))?);
     writeln!(
         t_tsv,
-        "source\tkage_name\tmatch_kind\tcp\tblock\tstrokes\tgap_count\tmax_gap_kage\tiou_128\tiou_24\tmissing_marks\topened_counters\tnew_counters"
+        "source\tkage_name\tmatch_kind\tcp\tblock\tstrokes\tgap_count\tdeclared_gaps\tproximity_gaps\tmax_gap_kage\tgothic_gap_count\tgothic_declared_gaps\tgothic_proximity_gaps\tgothic_max_gap_kage\tiou_128\tiou_24\tmissing_marks\topened_counters\tnew_counters"
     )?;
     for r in &t_gaps {
         let src = match r.source {
@@ -1150,7 +1249,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
         };
         writeln!(
             t_tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{:.4}\t{:.4}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{}\t{}\t{}\t{:.2}\t{:.4}\t{:.4}\t{}\t{}\t{}",
             src,
             r.kage_name,
             r.match_kind,
@@ -1158,7 +1257,13 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             r.unicode_block,
             r.stroke_count,
             r.t_junction_gap_count,
+            r.declared_t_gap_count,
+            r.proximity_t_gap_count,
             r.max_t_junction_gap_kage,
+            r.gothic_t_junction_gap_count,
+            r.gothic_declared_t_gap_count,
+            r.gothic_proximity_t_gap_count,
+            r.gothic_max_t_junction_gap_kage,
             r.iou_128,
             r.iou_24,
             r.topo.missing_marks,
@@ -1198,14 +1303,16 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let r128 = rasterize_kage_path(&ref_path, 128);
             let r24 = rasterize_kage_path(&ref_path, 24);
             let label = format!(
-                "{} ({})\ngaps={} max={:.1} strk={}\nIoU={:.3} open={}",
+                "{} ({})\ngaps={}(d={},p={}) g={}\nIoU={:.3} open={} max={:.1}",
                 r.kage_name,
                 r.cp_str,
                 r.t_junction_gap_count,
-                r.max_t_junction_gap_kage,
-                r.stroke_count,
+                r.declared_t_gap_count,
+                r.proximity_t_gap_count,
+                r.gothic_t_junction_gap_count,
                 r.iou_128,
-                r.topo.opened_counters
+                r.topo.opened_counters,
+                r.max_t_junction_gap_kage,
             );
             bufs.push((label, m128, r128, m24, r24));
         }
@@ -1219,10 +1326,8 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 ref_24: r24.as_slice(),
             })
             .collect();
-        let (w, h, rgba) = render_contact_sheet(
-            &sheet_rows,
-            "Mincho v6 Confirmed T-Junction Gaps (MINCHO | REF)",
-        );
+        let (w, h, rgba) =
+            render_contact_sheet(&sheet_rows, "Confirmed T-Junction Gaps (MINCHO | REF)");
         write_png_rgba(&out_dir.join("contact_t_junction_gaps.png"), w, h, &rgba)?;
     }
 
@@ -1307,7 +1412,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
     let mut ai_tsv = BufWriter::new(File::create(out_dir.join("ai_gj_cross_style.tsv"))?);
     writeln!(
         ai_tsv,
-        "kage_name\tmatch_kind\tcp\tstrokes\tref_cg_128\tmincho_iou_128\tmincho_iou_24\tmincho_topo_errors\tmincho_ink\tmincho_cg_128\tgothic_ink_128\tgothic_cg_128\tgothic_cg_24\tgothic_valid_path\tgothic_over_dark\tgothic_counter_collapse\tgothic_counter_loss\tink_delta\ttiny_strokes\tcurve_start_22\tt_junction_gaps"
+        "kage_name\tmatch_kind\tcp\tstrokes\tref_cg_128\tmincho_iou_128\tmincho_iou_24\tmincho_topo_errors\tmincho_ink\tmincho_cg_128\tgothic_ink_128\tgothic_cg_128\tgothic_cg_24\tgothic_valid_path\tgothic_over_dark\tgothic_counter_collapse\tgothic_counter_loss\tink_delta\ttiny_strokes\tcurve_start_22\tt_junction_gaps\tdeclared_t_gaps\tproximity_t_gaps\tgothic_t_gaps"
     )?;
     for r in &ai_sorted {
         let g_over = r.gothic_ink > 0.55;
@@ -1315,7 +1420,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
         let g_loss = r.cr_128.saturating_sub(r.cg_g_128);
         writeln!(
             ai_tsv,
-            "{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{}\t{:.4}\t{}\t{:.4}\t{}\t{}\t{}\t{}\t{}\t{}\t{:+.4}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{}\t{:.4}\t{}\t{:.4}\t{}\t{}\t{}\t{}\t{}\t{}\t{:+.4}\t{}\t{}\t{}\t{}\t{}\t{}",
             r.kage_name,
             r.match_kind,
             r.cp_str,
@@ -1336,7 +1441,10 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             r.gothic_ink - r.mincho_ink,
             r.tiny_strokes,
             r.curve_start_22_strokes,
-            r.t_junction_gap_count
+            r.t_junction_gap_count,
+            r.declared_t_gap_count,
+            r.proximity_t_gap_count,
+            r.gothic_t_junction_gap_count
         )?;
     }
     ai_tsv.flush()?;
@@ -1389,7 +1497,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             .collect();
         let (w, h, rgba) = render_tri_style_contact_sheet(
             &sheet_rows,
-            "AI GJ Cross-Style Worst (REF | MINCHO v6 | GOTHIC v4)",
+            "AI GJ Cross-Style Worst (REF | MINCHO | GOTHIC)",
             ["REF", "MINCHO", "GOTHIC"],
         );
         write_png_rgba(
@@ -1413,6 +1521,18 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
         t_junction_gap_glyphs: ai_clean
             .iter()
             .filter(|r| r.t_junction_gap_count > 0)
+            .count(),
+        declared_t_gap_glyphs: ai_clean
+            .iter()
+            .filter(|r| r.declared_t_gap_count > 0)
+            .count(),
+        proximity_t_gap_glyphs: ai_clean
+            .iter()
+            .filter(|r| r.proximity_t_gap_count > 0)
+            .count(),
+        gothic_t_gap_glyphs: ai_clean
+            .iter()
+            .filter(|r| r.is_gothic_clean() && r.gothic_t_junction_gap_count > 0)
             .count(),
         mincho_mean_ink: mean(&ai_clean.iter().map(|r| r.mincho_ink).collect::<Vec<_>>()),
         gothic_mean_ink: mean(&ai_clean.iter().map(|r| r.gothic_ink).collect::<Vec<_>>()),
@@ -1654,12 +1774,35 @@ mod tests {
                 gapped[y * 128 + x] = 0;
             }
         }
-        let (gaps, max_gap) = detect_t_junction_gaps(&exp.strokes, &gapped, &ref_128);
-        assert_eq!(gaps, 1);
+        let (decl, prox, max_gap) = detect_t_junction_gaps(&exp.strokes, &gapped, &ref_128);
+        assert_eq!(decl, 1);
+        assert_eq!(prox, 0);
         assert!((max_gap - 6.0).abs() < 0.1);
 
-        let (closed_gaps, _) = detect_t_junction_gaps(&full_exp.strokes, &ref_128, &ref_128);
-        assert_eq!(closed_gaps, 0);
+        // Open endpoint (tail=0) within proximity reports as proximity_gap, not declared_gap
+        let mut prox_store = MemoryGlyphStore::new();
+        prox_store.insert("tprox", "1:0:0:100:20:100:180$1:0:0:30:100:94:100");
+        let prox_exp = expand_glyph(&prox_store, "tprox", 12);
+        let (p_decl, p_prox, p_max) = detect_t_junction_gaps(&prox_exp.strokes, &gapped, &ref_128);
+        assert_eq!(p_decl, 0);
+        assert_eq!(p_prox, 1);
+        assert!((p_max - 6.0).abs() < 0.1);
+
+        // Discontinuous reference across the bridge rejects false-positive gap
+        let mut broken_ref = ref_128.clone();
+        for y in 0..128 {
+            for x in 59..64 {
+                broken_ref[y * 128 + x] = 0;
+            }
+        }
+        let (b_decl, b_prox, _) = detect_t_junction_gaps(&exp.strokes, &gapped, &broken_ref);
+        assert_eq!(b_decl, 0);
+        assert_eq!(b_prox, 0);
+
+        let (closed_decl, closed_prox, _) =
+            detect_t_junction_gaps(&full_exp.strokes, &ref_128, &ref_128);
+        assert_eq!(closed_decl, 0);
+        assert_eq!(closed_prox, 0);
     }
 
     #[test]
@@ -1715,6 +1858,8 @@ mod tests {
             cg_m_24: 1,
             topo: TopoSummary::default(),
             t_junction_gap_count: 0,
+            declared_t_gap_count: 0,
+            proximity_t_gap_count: 0,
             max_t_junction_gap_kage: 0.0,
             gothic_valid_path: true,
             gothic_ink: 0.3,
@@ -1722,6 +1867,10 @@ mod tests {
             gothic_bbox_h: 22.0,
             cg_g_128: 1,
             cg_g_24: 0,
+            gothic_t_junction_gap_count: 0,
+            gothic_declared_t_gap_count: 0,
+            gothic_proximity_t_gap_count: 0,
+            gothic_max_t_junction_gap_kage: 0.0,
         };
         let mut r2 = r1.clone();
         r2.mincho_ink = 0.4;

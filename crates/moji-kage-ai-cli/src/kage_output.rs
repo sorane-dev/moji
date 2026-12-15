@@ -223,6 +223,8 @@ pub struct GjShowcaseItem {
     pub candidates: Vec<DerivedCandidate>,
     #[serde(default)]
     pub ref_png_data_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_fit: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -231,6 +233,10 @@ pub struct GjShowcasePack {
     pub total_missing_gj: usize,
     pub items: Vec<GjShowcaseItem>,
     pub dependencies: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evaluation: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_snapshot: Option<serde_json::Value>,
 }
 
 fn improves(base: &QualityReport, trial: &QualityReport) -> bool {
@@ -358,15 +364,14 @@ fn collect_representative_parts(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn passes_256_iou_guard(
+fn passes_256_iou_guard_with_tol(
     orig: &moji_kage_format::doc::KageGlyph,
-    orig_q: &QualityReport,
     cand: &moji_kage_format::doc::KageGlyph,
-    cand_q: &QualityReport,
     store: &dyn GlyphStore,
     style: moji_kage_engine::FontStyle,
     font: &[u8],
     cp: u32,
+    tol: f32,
 ) -> bool {
     let Ok(ref_256) =
         moji_glyph_io::rasterize_font_glyph_by_codepoint(font, cp, FontAlignMode::EmBox, 256)
@@ -378,6 +383,20 @@ fn passes_256_iou_guard(
     let cand_256 = moji_kage_engine::rasterize_doc_glyph(cand, store, params, 256);
     let orig_iou = iou_masks(&ref_256, &orig_256, 0.35);
     let cand_iou = iou_masks(&ref_256, &cand_256, 0.35);
+    cand_iou + tol >= orig_iou
+}
+
+#[allow(clippy::too_many_arguments)]
+fn passes_256_iou_guard(
+    orig: &moji_kage_format::doc::KageGlyph,
+    orig_q: &QualityReport,
+    cand: &moji_kage_format::doc::KageGlyph,
+    cand_q: &QualityReport,
+    store: &dyn GlyphStore,
+    style: moji_kage_engine::FontStyle,
+    font: &[u8],
+    cp: u32,
+) -> bool {
     let tol = if orig_q.status != moji_kage_ai::TriageStatus::HighConfidence
         && cand_q.status == moji_kage_ai::TriageStatus::HighConfidence
     {
@@ -391,7 +410,7 @@ fn passes_256_iou_guard(
     } else {
         0.003
     };
-    cand_iou + tol >= orig_iou
+    passes_256_iou_guard_with_tol(orig, cand, store, style, font, cp, tol)
 }
 
 pub fn refine_catalog(
@@ -687,6 +706,443 @@ pub fn refine_catalog(
     Ok(changed)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct CrossStyleCatalogSummary {
+    pub total_items: usize,
+    pub eligible_items: usize,
+    pub attempted_items: usize,
+    pub changed_items: usize,
+    pub before_high_confidence: usize,
+    pub after_high_confidence: usize,
+    pub before_needs_review: usize,
+    pub after_needs_review: usize,
+    pub before_gothic_zero_ctr: usize,
+    pub after_gothic_zero_ctr: usize,
+    pub before_gothic_ctr_loss_ge2: usize,
+    pub after_gothic_ctr_loss_ge2: usize,
+    pub before_mincho_zero_ctr: usize,
+    pub after_mincho_zero_ctr: usize,
+    pub before_mincho_topo_err_glyphs: usize,
+    pub after_mincho_topo_err_glyphs: usize,
+    pub before_mincho_decl_tgap_glyphs: usize,
+    pub after_mincho_decl_tgap_glyphs: usize,
+    pub before_mincho_tgap_glyphs: usize,
+    pub after_mincho_tgap_glyphs: usize,
+    pub before_gothic_tgap_glyphs: usize,
+    pub after_gothic_tgap_glyphs: usize,
+    pub before_mean_mincho_iou: f64,
+    pub after_mean_mincho_iou: f64,
+    pub before_gothic_over_dark: usize,
+    pub after_gothic_over_dark: usize,
+    pub before_gothic_invalid_path: usize,
+    pub after_gothic_invalid_path: usize,
+}
+
+impl std::fmt::Display for CrossStyleCatalogSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            f,
+            "Cross-style repair summary: total={}, eligible={}, attempted={}, changed={}",
+            self.total_items, self.eligible_items, self.attempted_items, self.changed_items
+        )?;
+        writeln!(
+            f,
+            "  HighConfidence:   {} -> {}",
+            self.before_high_confidence, self.after_high_confidence
+        )?;
+        writeln!(
+            f,
+            "  NeedsReview:      {} -> {}",
+            self.before_needs_review, self.after_needs_review
+        )?;
+        writeln!(
+            f,
+            "  Mean Mincho IoU:  {:.6} -> {:.6}",
+            self.before_mean_mincho_iou, self.after_mean_mincho_iou
+        )?;
+        writeln!(
+            f,
+            "  Mincho topo err:  {} -> {}",
+            self.before_mincho_topo_err_glyphs, self.after_mincho_topo_err_glyphs
+        )?;
+        writeln!(
+            f,
+            "  Mincho zero_ctr:  {} -> {}",
+            self.before_mincho_zero_ctr, self.after_mincho_zero_ctr
+        )?;
+        writeln!(
+            f,
+            "  Mincho decl_tgap: {} -> {}",
+            self.before_mincho_decl_tgap_glyphs, self.after_mincho_decl_tgap_glyphs
+        )?;
+        writeln!(
+            f,
+            "  Mincho t_gaps:    {} -> {}",
+            self.before_mincho_tgap_glyphs, self.after_mincho_tgap_glyphs
+        )?;
+        writeln!(
+            f,
+            "  Gothic zero_ctr:  {} -> {}",
+            self.before_gothic_zero_ctr, self.after_gothic_zero_ctr
+        )?;
+        writeln!(
+            f,
+            "  Gothic loss>=2:   {} -> {}",
+            self.before_gothic_ctr_loss_ge2, self.after_gothic_ctr_loss_ge2
+        )?;
+        writeln!(
+            f,
+            "  Gothic t_gaps:    {} -> {}",
+            self.before_gothic_tgap_glyphs, self.after_gothic_tgap_glyphs
+        )?;
+        write!(
+            f,
+            "  Gothic over_dark: {} -> {}, invalid_path: {} -> {}",
+            self.before_gothic_over_dark,
+            self.after_gothic_over_dark,
+            self.before_gothic_invalid_path,
+            self.after_gothic_invalid_path
+        )
+    }
+}
+
+pub fn cross_style_repair_catalog(
+    pack: &mut GjShowcasePack,
+    font: &[u8],
+    mut store: moji_kage_format::MemoryGlyphStore,
+    phase: &str,
+) -> Result<CrossStyleCatalogSummary, String> {
+    use moji_kage_ai::{
+        CrossStyleEval, TriageStatus, evaluate_cross_style, is_better_cross_style,
+        polish_final_mincho_v2, reconstruct, repair_cross_style_junctions_and_counters,
+    };
+    use moji_kage_engine::FontStyle;
+    use moji_kage_format::doc::{KageGlyph, expand_doc_glyph, parse_kage_doc};
+
+    for (name, raw) in &pack.dependencies {
+        store.insert(name, raw);
+    }
+    let parts = collect_representative_parts(pack, &store, 256);
+
+    struct RowStat {
+        eligible: bool,
+        attempted: bool,
+        changed: bool,
+        before: CrossStyleEval,
+        after: CrossStyleEval,
+    }
+
+    let results: Result<Vec<RowStat>, String> = pack
+        .items
+        .par_iter_mut()
+        .map(|item| {
+            let cp = crate::parse_codepoint(&item.provisional_codepoint_hex)?;
+            let ref_f32_full = moji_glyph_io::rasterize_font_glyph_by_codepoint(
+                font,
+                cp,
+                FontAlignMode::EmBox,
+                128,
+            )
+            .map_err(|e| e.to_string())?;
+            let ref_u8_full: Vec<u8> = ref_f32_full
+                .iter()
+                .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+                .collect();
+            let mut ink_q4 = ref_f32_full;
+            for pixel in &mut ink_q4 {
+                *pixel = (*pixel * 15.0).round() / 15.0;
+            }
+            let target = moji_glyph_io::build_target_glyph(
+                &item.figure_name,
+                ink_q4,
+                ScriptHint::Kanji,
+                0.4,
+                1,
+                false,
+            );
+            let parse = |raw: &str| {
+                let glyph = parse_kage_doc(raw).map_err(|e| e.to_string())?;
+                let expanded = expand_doc_glyph(&glyph, &store, 16);
+                if expanded.truncated_depth
+                    || !expanded.missing_refs.is_empty()
+                    || expanded.strokes.is_empty()
+                {
+                    return Err(format!("Incomplete definition for {}", item.figure_name));
+                }
+                Ok(glyph)
+            };
+
+            let orig_glyph = parse(&item.kage)?;
+            let orig_eval = evaluate_cross_style(&target, Some(&ref_u8_full), &orig_glyph, &store);
+            let eligible = matches!(
+                item.reviewer_status.as_str(),
+                "high_confidence" | "needs_review" | "ai_draft" | "abstain"
+            );
+            if !eligible || !orig_eval.needs_repair() {
+                return Ok(RowStat {
+                    eligible,
+                    attempted: false,
+                    changed: false,
+                    before: orig_eval.clone(),
+                    after: orig_eval,
+                });
+            }
+
+            let (mut best_glyph, mut best_eval, _) = repair_cross_style_junctions_and_counters(
+                &target,
+                Some(&ref_u8_full),
+                &orig_glyph,
+                &store,
+                6,
+            );
+
+            if best_eval.mincho.topology.errors() > 0
+                && orig_eval.mincho.status != TriageStatus::HighConfidence
+            {
+                let try_fallback =
+                    |candidate: KageGlyph,
+                     best_glyph: &mut KageGlyph,
+                     best_eval: &mut CrossStyleEval| {
+                        let raw = candidate.to_kage_string();
+                        let Ok(parsed_seed) = parse(&raw) else {
+                            return;
+                        };
+                        let direct_ev =
+                            evaluate_cross_style(&target, Some(&ref_u8_full), &parsed_seed, &store);
+                        let (repaired_g, repaired_ev, _) =
+                            repair_cross_style_junctions_and_counters(
+                                &target,
+                                Some(&ref_u8_full),
+                                &parsed_seed,
+                                &store,
+                                6,
+                            );
+                        for (cg, cev) in [(parsed_seed, direct_ev), (repaired_g, repaired_ev)] {
+                            let c_raw = cg.to_kage_string();
+                            if c_raw == item.kage {
+                                continue;
+                            }
+                            let comp_ok = orig_eval.mincho.component_count == 0
+                                || cev.mincho.component_count > 0
+                                || cev.mincho.topology != orig_eval.mincho.topology
+                                || cev.mincho.status == TriageStatus::HighConfidence;
+                            let gothic_ok = cev.is_complete
+                                && cev.gothic_valid_path
+                                && cev.gothic_ink <= 0.54f64.max(orig_eval.gothic_ink + 0.005)
+                                && (orig_eval.gothic_counters_128 == 0
+                                    || cev.gothic_counters_128 > 0)
+                                && cev.gothic_ctr_loss() <= orig_eval.gothic_ctr_loss()
+                                && cev.gothic_counters_128
+                                    <= orig_eval
+                                        .gothic_counters_128
+                                        .max(orig_eval.ref_counters_128)
+                                        + 1;
+                            let mincho_ctr_ok =
+                                orig_eval.mincho_counters_128 == 0 || cev.mincho_counters_128 > 0;
+                            let not_demoted = !matches!(
+                                (orig_eval.mincho.status, cev.mincho.status),
+                                (
+                                    TriageStatus::HighConfidence,
+                                    TriageStatus::NeedsReview | TriageStatus::Abstain
+                                ) | (TriageStatus::NeedsReview, TriageStatus::Abstain)
+                            );
+                            if comp_ok
+                                && gothic_ok
+                                && mincho_ctr_ok
+                                && not_demoted
+                                && improves(&orig_eval.mincho, &cev.mincho)
+                                && is_better_cross_style(&cev, best_eval)
+                            {
+                                *best_glyph = cg;
+                                *best_eval = cev;
+                            }
+                        }
+                    };
+
+                let (polished, _) =
+                    polish_final_mincho_v2(&target, &best_glyph, &store, FontStyle::Mincho);
+                try_fallback(polished, &mut best_glyph, &mut best_eval);
+                let (reconstructed, _, _) = reconstruct(
+                    &target,
+                    &best_glyph,
+                    &store,
+                    FontStyle::Mincho,
+                    &parts,
+                    None,
+                );
+                try_fallback(reconstructed, &mut best_glyph, &mut best_eval);
+            }
+
+            let best_raw = best_glyph.to_kage_string();
+            let mut changed = false;
+            let mut final_eval = orig_eval.clone();
+            if best_raw != item.kage {
+                let promoted_hc = orig_eval.mincho.status != TriageStatus::HighConfidence
+                    && best_eval.mincho.status == TriageStatus::HighConfidence;
+                let tol = if promoted_hc {
+                    if orig_eval.mincho.topology.errors() > 0 {
+                        0.030
+                    } else {
+                        0.025
+                    }
+                } else if (orig_eval.gothic_zero_ctr() && !best_eval.gothic_zero_ctr())
+                    || best_eval.mincho.topology.errors() < orig_eval.mincho.topology.errors()
+                {
+                    0.006
+                } else if best_eval.gothic_ctr_loss() < orig_eval.gothic_ctr_loss() {
+                    0.005
+                } else {
+                    0.001
+                };
+                if passes_256_iou_guard_with_tol(
+                    &orig_glyph,
+                    &best_glyph,
+                    &store,
+                    FontStyle::Mincho,
+                    font,
+                    cp,
+                    tol,
+                ) {
+                    item.kage = best_raw;
+                    item.quality = best_eval.mincho.clone();
+                    item.reviewer_status = item.quality.status.as_str().into();
+                    let src = item.source_reference.get_or_insert_with(String::new);
+                    if !src.ends_with("+xfix") {
+                        src.push_str("+xfix");
+                    }
+                    if item
+                        .render_fit
+                        .as_ref()
+                        .and_then(|v| v.get("applies_to_item"))
+                        .and_then(|v| v.as_bool())
+                        == Some(true)
+                    {
+                        item.render_fit = Some(serde_json::json!({
+                            "source": "catalog_updated",
+                            "applies_to_item": false,
+                        }));
+                    }
+                    final_eval = best_eval;
+                    changed = true;
+                }
+            }
+
+            Ok(RowStat {
+                eligible,
+                attempted: true,
+                changed,
+                before: orig_eval,
+                after: final_eval,
+            })
+        })
+        .collect();
+
+    let results = results?;
+    let mut visited = HashSet::new();
+    let mut summary = CrossStyleCatalogSummary {
+        total_items: pack.items.len(),
+        ..Default::default()
+    };
+    let mut sum_before_iou = 0.0f64;
+    let mut sum_after_iou = 0.0f64;
+
+    for (item, row) in pack.items.iter().zip(results.iter()) {
+        if row.eligible {
+            summary.eligible_items += 1;
+        }
+        if row.attempted {
+            summary.attempted_items += 1;
+        }
+        if row.changed {
+            summary.changed_items += 1;
+            collect_transitive_deps_into(
+                &item.kage,
+                &store,
+                &mut pack.dependencies,
+                &mut visited,
+                0,
+            );
+        }
+
+        let b = &row.before;
+        let a = &row.after;
+        sum_before_iou += f64::from(b.mincho.iou);
+        sum_after_iou += f64::from(a.mincho.iou);
+        if b.mincho.status == TriageStatus::HighConfidence {
+            summary.before_high_confidence += 1;
+        } else if b.mincho.status == TriageStatus::NeedsReview {
+            summary.before_needs_review += 1;
+        }
+        if a.mincho.status == TriageStatus::HighConfidence {
+            summary.after_high_confidence += 1;
+        } else if a.mincho.status == TriageStatus::NeedsReview {
+            summary.after_needs_review += 1;
+        }
+        if b.gothic_zero_ctr() {
+            summary.before_gothic_zero_ctr += 1;
+        }
+        if a.gothic_zero_ctr() {
+            summary.after_gothic_zero_ctr += 1;
+        }
+        if b.gothic_ctr_loss() >= 2 {
+            summary.before_gothic_ctr_loss_ge2 += 1;
+        }
+        if a.gothic_ctr_loss() >= 2 {
+            summary.after_gothic_ctr_loss_ge2 += 1;
+        }
+        if b.mincho_zero_ctr() {
+            summary.before_mincho_zero_ctr += 1;
+        }
+        if a.mincho_zero_ctr() {
+            summary.after_mincho_zero_ctr += 1;
+        }
+        if b.mincho.topology.errors() > 0 {
+            summary.before_mincho_topo_err_glyphs += 1;
+        }
+        if a.mincho.topology.errors() > 0 {
+            summary.after_mincho_topo_err_glyphs += 1;
+        }
+        if b.mincho_decl_tgaps > 0 {
+            summary.before_mincho_decl_tgap_glyphs += 1;
+        }
+        if a.mincho_decl_tgaps > 0 {
+            summary.after_mincho_decl_tgap_glyphs += 1;
+        }
+        if b.mincho_decl_tgaps + b.mincho_prox_tgaps > 0 {
+            summary.before_mincho_tgap_glyphs += 1;
+        }
+        if a.mincho_decl_tgaps + a.mincho_prox_tgaps > 0 {
+            summary.after_mincho_tgap_glyphs += 1;
+        }
+        if b.gothic_decl_tgaps + b.gothic_prox_tgaps > 0 {
+            summary.before_gothic_tgap_glyphs += 1;
+        }
+        if a.gothic_decl_tgaps + a.gothic_prox_tgaps > 0 {
+            summary.after_gothic_tgap_glyphs += 1;
+        }
+        if b.gothic_valid_path && b.gothic_ink > 0.55 {
+            summary.before_gothic_over_dark += 1;
+        }
+        if a.gothic_valid_path && a.gothic_ink > 0.55 {
+            summary.after_gothic_over_dark += 1;
+        }
+        if !b.gothic_valid_path {
+            summary.before_gothic_invalid_path += 1;
+        }
+        if !a.gothic_valid_path {
+            summary.after_gothic_invalid_path += 1;
+        }
+    }
+
+    if summary.total_items > 0 {
+        summary.before_mean_mincho_iou = sum_before_iou / summary.total_items as f64;
+        summary.after_mean_mincho_iou = sum_after_iou / summary.total_items as f64;
+    }
+
+    pack.generated_phase = phase.to_string();
+    Ok(summary)
+}
+
 fn collect_transitive_deps_into(
     kage: &str,
     store: &dyn GlyphStore,
@@ -783,6 +1239,7 @@ pub fn build_showcase_pack(
             strategy: rec.strategy.clone(),
             candidates: cands,
             ref_png_data_url,
+            render_fit: None,
         });
     }
 
@@ -791,6 +1248,8 @@ pub fn build_showcase_pack(
         total_missing_gj: missing_entries.len(),
         items,
         dependencies,
+        evaluation: None,
+        render_snapshot: None,
     }
 }
 

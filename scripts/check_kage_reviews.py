@@ -60,7 +60,10 @@ class Reviews(unittest.TestCase):
         for row in catalog["items"]:
             fit = row["render_fit"]
             if not fit["applies_to_item"]:
-                self.assertEqual(fit, {"source": "glyphwiki", "applies_to_item": False})
+                self.assertIn(fit, (
+                    {"source": "glyphwiki", "applies_to_item": False},
+                    {"source": "catalog_updated", "applies_to_item": False},
+                ))
                 continue
             self.assertEqual(fit["sha256"], hashlib.sha256(row["kage"].encode()).hexdigest())
             self.assertEqual(fit["url"], catalog["render_snapshot"]["path"] + "?q=" + row["figure_name"])
