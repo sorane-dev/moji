@@ -405,6 +405,10 @@ def collect(root):
         from family_record import record
 
         result["cross_design"] = record(root, take)
+    if (root / "panel-test/four-gentle/summary.json").is_file():
+        from panel_record import record as panels
+
+        result["kana_context"] = panels(root, take)
     result["inputs_sha256"] = refs
     return result
 

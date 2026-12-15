@@ -1,0 +1,171 @@
+"""Trace reference selection and curve interventions back to printed fonts."""
+
+from pathlib import Path
+import json
+
+import numpy as np
+
+from kana_data import HIRA, KATA, QUERY, PANEL, OFFER, SEQUENCE
+from kana_rules import groups
+from panel_context import DOMAIN, PLATES
+from panel_estimate import NETWORKS, METHODS, stats
+from sources import hash_of
+
+
+def differences(x, y):
+    keys = x.keys() & y.keys()
+    ordered = {k: np.array(v) for k, v in x.items() if k in keys}
+    return stats(ordered, y)
+
+
+def editions(root, take, key, pose, methods, kind, plan):
+    part = "panel-" + key + "/" + pose + "-" + kind
+    folder = root / part
+    info = take(part + "/edition")
+    metrics = take(part + "/summary")
+    assert metrics["edition"] == hash_of(folder / "edition.json")
+    assert info["variant"] == kind and info["split"] == key and info["letters"] == QUERY
+    assert info["refs"] == PLATES[pose] and info["inputs"] == plan["files"][pose]
+    assert (
+        hash_of(folder / "Training-OFL.txt")
+        == info["license"]
+        == hash_of(root / "kana-atlas/Training-OFL.txt")
+    )
+    assert tuple(info["inventory"]) == tuple(methods)
+    assert metrics["reader"] == hash_of(root / "kana-reader/model.safetensors")
+    assert metrics["style"] == hash_of(root / "style-rank/model.safetensors")
+    assert metrics["others"] == "".join(c for c in OFFER if c not in "".join(PLATES.values()))
+    assert metrics["prints"] == hash_of(folder / "prints.npz")
+    assert set(metrics["groups"]) == set(methods) | {"truth"}
+    for name, rows in info["inventory"].items():
+        assert len(rows) == len(PANEL[key])
+        for i, row in enumerate(rows):
+            font = folder / row["file"]
+            proof = font.with_suffix(".json")
+            assert hash_of(proof) == row["manifest"]
+            report = json.loads(proof.read_text())
+            assert hash_of(font) == report["sha"] == row["sha"]
+            assert "".join(item["char"] for item in report["items"]) == QUERY
+            assert (
+                report["settings"]["kind"] == name
+                and report["settings"]["source"] == info["inputs"]
+            )
+            assert report["settings"]["design"] == PANEL[key][i]
+    results = dict(
+        edition=metrics["edition"],
+        estimates=metrics["metrics"],
+        changes=metrics["changes"],
+        prints=metrics["prints"],
+    )
+    if kind == "cubic":
+        audit = take(part + "/audit")
+        assert audit["edition"] == metrics["edition"]
+        assert info["config"]["engine"] == hash_of(Path(__file__).with_name("kana_pressure.rs"))
+        assert info["config"]["drawing"] == hash_of(root / "kana-cubic/splines.json")
+        assert info["config"]["table"] == hash_of(root / "kana-cubic/width.json")
+        results["curves"] = audit["metrics"]
+        results["steps"] = info["config"]["steps"]
+        results["curve_delta"] = {
+            name: differences(a, audit["groups"]["base"])
+            for name, a in audit["groups"].items()
+            if name != "base"
+        }
+    return results, metrics
+
+
+def record(root, take):
+    face = take(DOMAIN + "/faces")
+    assert hash_of(root / DOMAIN / "faces.npz") == face["sha"]
+    assert face["metric"] == hash_of(root / "kana-atlas/style.json") and face["raw_sha"] == hash_of(
+        root / "kana/ink.npy"
+    )
+    assert face["train"] == PANEL["train"] and face["validation"] == PANEL["val"]
+    assert face["labels"] == SEQUENCE and face["target"] == QUERY and face["panels"] == PLATES
+    assert all(not set(QUERY) & set(c) for c in PLATES.values())
+    header = hash_of(root / DOMAIN / "faces.json")
+    doc = dict(training=face, net={}, panels={})
+    for key in NETWORKS:
+        folder = "panel-" + key
+        cfg = take(folder + "/config")
+        best = take(folder + "/best")
+        ckpt = hash_of(root / folder / "model.safetensors")
+        scores = [
+            json.loads(line) for line in (root / folder / "record.jsonl").read_text().splitlines()
+        ]
+        assert cfg["source"] == header and cfg["mode"] == key and scores[-1]["step"] == cfg["steps"]
+        assert max(scores, key=lambda a: a["score"]) == best
+        doc["net"][key] = dict(config=cfg, validation=best, model=ckpt)
+    if (root / "kana-proof/inference.json").is_file():
+        test = doc["parity"] = take("kana-proof/inference")
+        assert test["model"] == {k: v["model"] for k, v in doc["net"].items()}
+        assert test["curves"] == hash_of(root / "kana-cubic/splines.json")
+        assert test["engine"] == hash_of(Path(__file__).with_name("kana_pressure.rs"))
+        assert max(test["maximum"].values()) < 1.0e-4
+    if (root / "kana-cubic/width.json").is_file():
+        widths = take("kana-cubic/width")
+        assert widths["rust"] == hash_of(Path(__file__).with_name("kana_pressure.rs"))
+        assert widths["results"] == hash_of(root / "kana-cubic/width.npy")
+        assert widths["letters"] == HIRA + KATA and list(widths["files"]) == PANEL["train"]
+        curves = take("kana-cubic/splines")
+        assert curves["rules"] == hash_of(root / "kana/rules.npz")
+        assert curves["sha"] == hash_of(root / "kana-cubic/splines.npz")
+        assert curves["registration"] == hash_of(root / "kana-atlas/basis.json")
+        rows = sum(curves["forms"].values(), [])
+        doc["cubic"] = dict(
+            widths=widths,
+            drawings=curves["sha"],
+            letters=len(curves["forms"]),
+            forms=len(rows),
+            segments=sum(sum(r["lengths"]) for r in rows),
+            corners=sum(len(r["corners"]) for r in rows),
+            fallback=[r["tag"] for r in rows if not r["center"]],
+        )
+    for split in ("val", "test", "final", "extra"):
+        folder = "panel-" + split
+        plan = take(folder + "/plan")
+        values = take(folder + "/property")
+        assert values["source"] == hash_of(root / folder / "plan.json")
+        assert plan["refs"] == PLATES and plan["source"] == header
+        assert (
+            plan["split"] == split and plan["sequence"] == QUERY and plan["faces"] == PANEL[split]
+        )
+        assert plan["model"] == {k: v["model"] for k, v in doc["net"].items()}
+        assert values["groups"] == len(groups(PANEL[split]))
+        for plate in PLATES:
+            assert plan["files"][plate] == hash_of(root / folder / (plate + ".npz"))
+        result = doc["panels"][split] = dict(plan=plan, attributes=values)
+        if split == "extra":
+            continue
+        layouts = ["gentle"]
+        if (root / folder / "four-cubic/audit.json").exists():
+            layouts.append("cubic")
+        for layout in layouts:
+            if layout == "gentle":
+                methods = METHODS
+            else:
+                from kana_fit import METHODS as modes
+
+                methods = ["base", *modes]
+            shelf = result[layout] = dict(books={}, comparisons={})
+            panels = {}
+            for ref in PLATES:
+                book, meta = editions(root, take, split, ref, methods, layout, plan)
+                readers = {name: meta[name] for name in ["style", "reader", "others"]}
+                assert readers == doc.setdefault("judges", readers)
+                shelf["books"][ref] = book
+                panels[ref] = meta["groups"]
+                if layout != "gentle":
+                    assert (
+                        book["estimates"]["base"]
+                        == result["gentle"]["books"][ref]["estimates"]["base"]
+                    )
+            for a, b in [("kana", "kanji"), ("both", "kana"), ("kana", "four")]:
+                shelf["comparisons"][a + "_minus_" + b] = {
+                    m: differences(panels[a][m], panels[b][m]) for m in methods
+                }
+            if layout == "gentle":
+                for ref in PLATES:
+                    shelf["books"][ref]["by_query"] = differences(
+                        panels[ref]["attend"], panels[ref]["shared"]
+                    )
+    return doc

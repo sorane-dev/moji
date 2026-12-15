@@ -592,6 +592,40 @@ python "$p/section_demo.py" --save work/inklab/section-kit
 python "$p/verify_section_ui.py"
 ```
 
+### 漢字とかなの手本から別のかなを作る
+
+`sources.py` と `print_data.py` の出力を使う。下の `kana_data.py` は訓練と別の9書体も取得する。`kana_augment.py` の4組のうち、ここで曲線の学習に使うのは元の印面を測った0番目。文字の読みと書体の評価器は一度用意すれば共通で使える。数値は[研究ノート](ink-lab-research.md#漢字からどこまでかなが分かるか)を参照。
+
+```sh
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+for name in kana_data kana_rules kana_augment atlas_data; do python "$p/$name.py"; done
+python "$p/atlas_match.py" --rounds 2 --minimum 4
+python "$p/atlas_style.py"
+python "$p/atlas_notice.py"
+python "$p/kana_reader.py" --resume
+python "$p/style_rank.py" --resume
+python "$p/panel_context.py"
+python "$p/train_panel.py" --device cpu --resume
+python "$p/train_panel.py" --device cpu --shared --resume
+python "$p/train_panel.py" --device cpu --pure --resume
+python "$p/panel_estimate.py" --split val test extra final --plan --check
+python "$p/panel_fonts.py" --split val test final --refs four kanji kana both --generate --score --reuse
+```
+
+`panel-test/kana-gentle` などの下に、OTF、書体別の推定値、刷り直した画像と `summary.json` を作る。フルの輪郭を作り直す場合は `--reuse` を外す。`extra` は計画の採点だけ。次の処理は同じ手本を使い、制御点の対応を保つ三次曲線と太さの補正を比較する。実測は Linux と Rust 1.98.1。ネイティブとブラウザ用を同じソースから作る。
+
+```sh
+rustup target add wasm32-unknown-unknown
+python "$p/kana_master.py"
+python "$p/kana_fit.py" --compile --profile
+rustc --edition=2024 --test -O "$p/kana_pressure.rs" -o "$d/kana-cubic/rusttest"
+"$d/kana-cubic/rusttest"
+python "$p/verify_panel.py"
+python "$p/kana_compare.py" --split val test final --refs four kanji kana both --generate --score --audit
+```
+
+`panel-test/kana-cubic` などに比較用のフォントが並ぶ。`base` は前段の書き出しと同じファイル。`draft` は曲線の生成、`pose` は位置と広がりの調整、`weight` は太さ、`balance` は縦横の抑揚、`taper` は残すべき間隔の局所調整まで進めたもの。`audit.json` で各案が自分で選んだ島と穴の数を保てたか、`summary.json` で実際の書体との隔たりを読める。
+
 ### 古典籍の単字と変体仮名
 
 ```sh
