@@ -390,6 +390,62 @@ def inspect_paper(page, folder):
     print("native contours, private-code invariance, mixed replay and CFF passed", flush=True)
 
 
+def inspect_twins(page):
+    # The deck has no editing or preference state in common with the user drawing.
+    def click(key):
+        page.locator("#" + key).click()
+
+    def ready():
+        page.wait_for_selector(".twinCard")
+
+    start = page.evaluate("compound(design.shapes)")
+    click("twinStart")
+    ready()
+    assert "刊 ・ 払" in page.inner_text("#twinLabel")
+    assert page.locator("#twinName option").count() == 91
+    assert page.locator(".twinCard").count() == 3
+    assert page.locator(".twinMeasure").all_inner_texts()[0].count("152.9") == 2
+
+    def drawings():
+        return page.locator(".twinGlyphs").evaluate_all("items=>items.map(e=>e.innerHTML)")
+
+    a = drawings()
+    click("twinFlip")
+    b = drawings()
+    assert [x == y for x, y in zip(a, b)] == [True, False, True]
+    click("twinFlip")
+    assert a == drawings()
+    click("twinRed")
+    assert a != drawings()
+    click("twinRed")
+    click("twinQuiz")
+    assert page.locator(".twinCard").count() == 2
+    assert page.locator("#twinReadout button").count() == 3
+    assert "元の組み方" not in page.inner_text("#twinView")
+    page.locator("#twinReadout button").last.click()
+    assert "元の組み方" in page.inner_text("#twinView")
+    assert "元の活字は" in page.inner_text("#twinReadout")
+    click("twinMore")
+    ready()
+    assert "訴 ・ 搓" in page.inner_text("#twinLabel")
+    assert page.locator("#twinReadout button").count() == 3
+    click("twinQuiz")
+    page.set_viewport_size({"width": 320, "height": 700})
+    for v, n in [("3", 40), ("0", 51), ("miss", 25), ("hit", 66), ("base", 2), ("curve", 2)]:
+        page.locator("#twinFilter").select_option(v)
+        ready()
+        assert page.locator("#twinName option").count() == n
+        assert page.locator("#twinBoard").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    assert "竢 ・ 須" in page.inner_text("#twinLabel")
+    assert "曲線化後は" in page.inner_text("#twinReadout")
+    click("twinPrev")
+    ready()
+    assert "岩 ・ 草" in page.inner_text("#twinLabel")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    assert page.evaluate("compound(design.shapes)") == start
+    print("pass exchange of held cuts, readout, narrow viewport and quiz", flush=True)
+
+
 def inspect_page(page, source, folder, reference, online=False):
     errors = []
     remote = []
@@ -556,6 +612,8 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_edits(page, folder)
     if page.evaluate("!!tipsData.finder"):
         inspect_paper(page, folder)
+    if page.evaluate("!!tipsData.exchange"):
+        inspect_twins(page)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert (

@@ -295,6 +295,7 @@ async function start(){
   $("revise").onclick=()=>printedSource(state.c)?removePaper(state.c):ownDialog(state.c);
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
+  if(tipsData.exchange)startTwins();
   $("save").onclick=saveDialog;
   for(const btn of $$("[data-choice]")){btn.disabled=false;btn.onclick=openBlind}
   sync();

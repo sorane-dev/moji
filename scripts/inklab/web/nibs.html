@@ -151,6 +151,48 @@
   <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。表と目隠し比較では、画の接触と滑らかさの追加調整を使いません。</p>
  </div>
 </section>
+<section id="exchange" hidden>
+ <div class="twinIntro">
+  <div class="story">
+   <span class="kicker">04　筆端の描き分け</span>
+   <h2>同じ太さなら、同じ筆端でいい？</h2>
+   <p>太さも、入ってくる線の向きもそろった二つの横画。上に白が広く空いているときと、ほかの画が迫っているときに、同じ鱗を置くでしょうか。</p>
+  </div>
+  <div class="memo">
+   <strong>条件がそろった91組を、すべて見る</strong>
+   <p>横画51組と縦はね40組。KAGEは89組でほぼ同じ形になり、2組で元の活字に沿って描き分けました。生成器は66組で元の組み合わせに近く、25組は入れ替えた方が近くなりました。</p>
+   <button id="twinStart" class="solid">二つの字を見比べる</button>
+  </div>
+ </div>
+ <div id="twinBoard" hidden>
+  <div class="row spread twinControls">
+   <div class="row twinIndex">
+    <label class="sr-only" for="twinFilter">見たい条件</label>
+    <select id="twinFilter">
+     <option value="all">全91組</option>
+     <option value="0">横画 51組</option>
+     <option value="3">縦はね 40組</option>
+     <option value="miss">入れ替えが近い 25組</option>
+     <option value="hit">元の対応が近い 66組</option>
+     <option value="base">KAGEも描き分けた 2組</option>
+     <option value="curve" hidden>曲線化で判定が変わる 2組</option>
+    </select>
+    <button id="twinPrev" aria-label="前の組">←</button>
+    <select aria-label="見比べる2字" id="twinName"></select>
+    <button id="twinNext" aria-label="次の組">→</button>
+   </div>
+   <div class="row">
+    <label class="tick"><input type="checkbox" id="twinRed" checked>筆端を赤く</label>
+    <button id="twinQuiz" class="quiet">活字を当てる</button>
+   </div>
+  </div>
+  <div class="row spread" id="twinLabel"></div>
+  <div id="twinStatus" role="status"></div>
+  <div id="twinView"></div>
+  <div id="twinReadout" aria-live="polite"></div>
+  <p class="fine">全角1,000で、切り口の幅・向き・深さが組内でほぼ一致する2字を選びました。KAGE側と手本の活字側では値が違います。色を付けた一か所だけを比較し、拡大図は切り口で閉じています。集計は曲線にする前の97点を使い、張り出しだけでなく先端全体の形で比べます。人の目にも自然かどうかは、まだわかりません。</p>
+ </div>
+</section>
 <details class="method">
  <summary>何を学んだか、どこで失敗するか</summary>
  <div class="twocol">

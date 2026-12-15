@@ -1,0 +1,7683 @@
+{
+ "scope": "held",
+ "source": "fa6c07b9c033783a37274d921d3403b4fb4945bc2c8f81ae6fa934e9303c9dcf",
+ "models": {
+  "seam": {
+   "sha": "0543b1d4352cc448cd4d032924e31f9f840cf774c54200b66f8932f17a0daff3",
+   "step": 2500
+  },
+  "place": {
+   "sha": "ed767216c6099b12fcedca1f1dc8bf36f8ebf4079293e5dbe55d0085dba05092",
+   "step": 3500
+  },
+  "outer": {
+   "sha": "30dd7491d02662ccdd079d2f9cd8f97fe1661fb30e02c1c3ecf93bf26eb4e8f2",
+   "step": 3000
+  },
+  "surround": {
+   "sha": "fa299b33193c9d65432c9e57b56e002a006fc683e82c288d9056869a7feee75e",
+   "step": 3000
+  },
+  "full": {
+   "sha": "b8dce8f1b897fa6e166e13cca5cc6fdb9b4aed3b676c73ee40eeef3331482927",
+   "step": 3000
+  }
+ },
+ "draw": {
+  "blind": "235932dfcf4e1722464bad82a8c54c5ae4785907059edac08be490a1e4c884ae",
+  "echo-long": "07c9b48e4855af50b6b20e4cb419ffc91a8ddc2185e65a642d3f4b6b50fff5ee"
+ },
+ "reference": "professional endpoint assignment",
+ "tieCredit": 0.5,
+ "print": {
+  "blind": {
+   "all": {
+    "n": 3814,
+    "wins": 2687,
+    "ties": 5,
+    "rate": 0.7051652
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 750,
+    "ties": 5,
+    "rate": 0.5598958
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 684,
+     "ties": 2,
+     "rate": 0.5440826
+    },
+    {
+     "n": 1566,
+     "wins": 1319,
+     "ties": 0,
+     "rate": 0.8422733
+    },
+    {
+     "n": 338,
+     "wins": 267,
+     "ties": 0,
+     "rate": 0.7899408
+    },
+    {
+     "n": 651,
+     "wins": 417,
+     "ties": 3,
+     "rate": 0.6428571
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 505,
+     "ties": 2,
+     "rate": 0.5343189
+    },
+    {
+     "n": 1,
+     "wins": 1,
+     "ties": 0,
+     "rate": 1.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 244,
+     "ties": 3,
+     "rate": 0.6199495
+    }
+   ],
+   "macro": 0.7047885,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 438,
+      "ties": 0,
+      "rate": 0.7087379
+     },
+     "exact": {
+      "n": 103,
+      "wins": 58,
+      "ties": 0,
+      "rate": 0.5631068
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 341,
+      "ties": 3,
+      "rate": 0.7018443
+     },
+     "exact": {
+      "n": 214,
+      "wins": 131,
+      "ties": 3,
+      "rate": 0.6191589
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 667,
+      "ties": 1,
+      "rate": 0.6499513
+     },
+     "exact": {
+      "n": 549,
+      "wins": 291,
+      "ties": 1,
+      "rate": 0.5309654
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 499,
+      "ties": 1,
+      "rate": 0.6503906
+     },
+     "exact": {
+      "n": 315,
+      "wins": 160,
+      "ties": 1,
+      "rate": 0.5095238
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 411,
+      "ties": 0,
+      "rate": 0.7965116
+     },
+     "exact": {
+      "n": 88,
+      "wins": 57,
+      "ties": 0,
+      "rate": 0.6477273
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 331,
+      "ties": 0,
+      "rate": 0.8337531
+     },
+     "exact": {
+      "n": 75,
+      "wins": 53,
+      "ties": 0,
+      "rate": 0.7066667
+     }
+    }
+   }
+  },
+  "echo-long": {
+   "all": {
+    "n": 3814,
+    "wins": 3196,
+    "ties": 0,
+    "rate": 0.8379654
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 1047,
+    "ties": 0,
+    "rate": 0.7790179
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 941,
+     "ties": 0,
+     "rate": 0.7474186
+    },
+    {
+     "n": 1566,
+     "wins": 1417,
+     "ties": 0,
+     "rate": 0.9048531
+    },
+    {
+     "n": 338,
+     "wins": 293,
+     "ties": 0,
+     "rate": 0.8668639
+    },
+    {
+     "n": 651,
+     "wins": 545,
+     "ties": 0,
+     "rate": 0.8371736
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 714,
+     "ties": 0,
+     "rate": 0.7539599
+    },
+    {
+     "n": 1,
+     "wins": 1,
+     "ties": 0,
+     "rate": 1.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 332,
+     "ties": 0,
+     "rate": 0.8383838
+    }
+   ],
+   "macro": 0.8390773,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 508,
+      "ties": 0,
+      "rate": 0.8220065
+     },
+     "exact": {
+      "n": 103,
+      "wins": 80,
+      "ties": 0,
+      "rate": 0.776699
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 380,
+      "ties": 0,
+      "rate": 0.7786885
+     },
+     "exact": {
+      "n": 214,
+      "wins": 155,
+      "ties": 0,
+      "rate": 0.7242991
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 886,
+      "ties": 0,
+      "rate": 0.8627069
+     },
+     "exact": {
+      "n": 549,
+      "wins": 446,
+      "ties": 0,
+      "rate": 0.8123862
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 607,
+      "ties": 0,
+      "rate": 0.7903646
+     },
+     "exact": {
+      "n": 315,
+      "wins": 226,
+      "ties": 0,
+      "rate": 0.7174603
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 459,
+      "ties": 0,
+      "rate": 0.8895349
+     },
+     "exact": {
+      "n": 88,
+      "wins": 73,
+      "ties": 0,
+      "rate": 0.8295455
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 356,
+      "ties": 0,
+      "rate": 0.8967254
+     },
+     "exact": {
+      "n": 75,
+      "wins": 67,
+      "ties": 0,
+      "rate": 0.8933333
+     }
+    }
+   }
+  },
+  "echo-average": {
+   "all": {
+    "n": 3814,
+    "wins": 2726,
+    "ties": 115,
+    "rate": 0.7298112
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 728,
+    "ties": 113,
+    "rate": 0.5837054
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 699,
+     "ties": 98,
+     "rate": 0.5941223
+    },
+    {
+     "n": 1566,
+     "wins": 1344,
+     "ties": 0,
+     "rate": 0.8582375
+    },
+    {
+     "n": 338,
+     "wins": 272,
+     "ties": 0,
+     "rate": 0.8047337
+    },
+    {
+     "n": 651,
+     "wins": 411,
+     "ties": 17,
+     "rate": 0.6443932
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 501,
+     "ties": 96,
+     "rate": 0.5797254
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 227,
+     "ties": 17,
+     "rate": 0.594697
+    }
+   ],
+   "macro": 0.7253717,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 436,
+      "ties": 8,
+      "rate": 0.7119741
+     },
+     "exact": {
+      "n": 103,
+      "wins": 58,
+      "ties": 7,
+      "rate": 0.5970874
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 308,
+      "ties": 20,
+      "rate": 0.6516393
+     },
+     "exact": {
+      "n": 214,
+      "wins": 107,
+      "ties": 19,
+      "rate": 0.5443925
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 678,
+      "ties": 45,
+      "rate": 0.6820837
+     },
+     "exact": {
+      "n": 549,
+      "wins": 268,
+      "ties": 45,
+      "rate": 0.5291439
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 563,
+      "ties": 38,
+      "rate": 0.7578125
+     },
+     "exact": {
+      "n": 315,
+      "wins": 192,
+      "ties": 38,
+      "rate": 0.6698413
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 416,
+      "ties": 1,
+      "rate": 0.8071705
+     },
+     "exact": {
+      "n": 88,
+      "wins": 53,
+      "ties": 1,
+      "rate": 0.6079545
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 325,
+      "ties": 3,
+      "rate": 0.8224181
+     },
+     "exact": {
+      "n": 75,
+      "wins": 50,
+      "ties": 3,
+      "rate": 0.6866667
+     }
+    }
+   }
+  },
+  "echo-exchange": {
+   "all": {
+    "n": 3814,
+    "wins": 1653,
+    "ties": 0,
+    "rate": 0.4334033
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 359,
+    "ties": 0,
+    "rate": 0.2671131
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 400,
+     "ties": 0,
+     "rate": 0.3177125
+    },
+    {
+     "n": 1566,
+     "wins": 920,
+     "ties": 0,
+     "rate": 0.587484
+    },
+    {
+     "n": 338,
+     "wins": 176,
+     "ties": 0,
+     "rate": 0.5207101
+    },
+    {
+     "n": 651,
+     "wins": 157,
+     "ties": 0,
+     "rate": 0.2411674
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 277,
+     "ties": 0,
+     "rate": 0.2925026
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 82,
+     "ties": 0,
+     "rate": 0.2070707
+    }
+   ],
+   "macro": 0.4167685,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 248,
+      "ties": 0,
+      "rate": 0.4012945
+     },
+     "exact": {
+      "n": 103,
+      "wins": 20,
+      "ties": 0,
+      "rate": 0.1941748
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 215,
+      "ties": 0,
+      "rate": 0.4405738
+     },
+     "exact": {
+      "n": 214,
+      "wins": 63,
+      "ties": 0,
+      "rate": 0.2943925
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 400,
+      "ties": 0,
+      "rate": 0.3894839
+     },
+     "exact": {
+      "n": 549,
+      "wins": 123,
+      "ties": 0,
+      "rate": 0.2240437
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 363,
+      "ties": 0,
+      "rate": 0.4726562
+     },
+     "exact": {
+      "n": 315,
+      "wins": 118,
+      "ties": 0,
+      "rate": 0.3746032
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 238,
+      "ties": 0,
+      "rate": 0.4612403
+     },
+     "exact": {
+      "n": 88,
+      "wins": 20,
+      "ties": 0,
+      "rate": 0.2272727
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 189,
+      "ties": 0,
+      "rate": 0.4760705
+     },
+     "exact": {
+      "n": 75,
+      "wins": 15,
+      "ties": 0,
+      "rate": 0.2
+     }
+    }
+   }
+  },
+  "seam": {
+   "all": {
+    "n": 3814,
+    "wins": 2273,
+    "ties": 1295,
+    "rate": 0.7657315
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 20,
+    "ties": 1295,
+    "rate": 0.4966518
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 235,
+     "ties": 921,
+     "rate": 0.5524226
+    },
+    {
+     "n": 1566,
+     "wins": 1493,
+     "ties": 1,
+     "rate": 0.9537037
+    },
+    {
+     "n": 338,
+     "wins": 329,
+     "ties": 0,
+     "rate": 0.9733728
+    },
+    {
+     "n": 651,
+     "wins": 216,
+     "ties": 373,
+     "rate": 0.6182796
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 10,
+     "ties": 921,
+     "rate": 0.4968321
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 1,
+     "rate": 0.5
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 10,
+     "ties": 373,
+     "rate": 0.4962121
+    }
+   ],
+   "macro": 0.7744447,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 446,
+      "ties": 93,
+      "rate": 0.7969256
+     },
+     "exact": {
+      "n": 103,
+      "wins": 5,
+      "ties": 93,
+      "rate": 0.5
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 251,
+      "ties": 197,
+      "rate": 0.7161885
+     },
+     "exact": {
+      "n": 214,
+      "wins": 6,
+      "ties": 197,
+      "rate": 0.4883178
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 455,
+      "ties": 545,
+      "rate": 0.7083739
+     },
+     "exact": {
+      "n": 549,
+      "wins": 1,
+      "ties": 545,
+      "rate": 0.4981785
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 398,
+      "ties": 307,
+      "rate": 0.718099
+     },
+     "exact": {
+      "n": 315,
+      "wins": 3,
+      "ties": 307,
+      "rate": 0.4968254
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 414,
+      "ties": 87,
+      "rate": 0.8866279
+     },
+     "exact": {
+      "n": 88,
+      "wins": 1,
+      "ties": 87,
+      "rate": 0.5056818
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 309,
+      "ties": 66,
+      "rate": 0.861461
+     },
+     "exact": {
+      "n": 75,
+      "wins": 4,
+      "ties": 66,
+      "rate": 0.4933333
+     }
+    }
+   }
+  },
+  "place": {
+   "all": {
+    "n": 3814,
+    "wins": 3118,
+    "ties": 2,
+    "rate": 0.8177766
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 865,
+    "ties": 2,
+    "rate": 0.6443452
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 828,
+     "ties": 0,
+     "rate": 0.6576648
+    },
+    {
+     "n": 1566,
+     "wins": 1491,
+     "ties": 0,
+     "rate": 0.9521073
+    },
+    {
+     "n": 338,
+     "wins": 332,
+     "ties": 0,
+     "rate": 0.9822485
+    },
+    {
+     "n": 651,
+     "wins": 467,
+     "ties": 2,
+     "rate": 0.718894
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 604,
+     "ties": 0,
+     "rate": 0.6378036
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 261,
+     "ties": 2,
+     "rate": 0.6616162
+    }
+   ],
+   "macro": 0.8277287,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 503,
+      "ties": 0,
+      "rate": 0.8139159
+     },
+     "exact": {
+      "n": 103,
+      "wins": 62,
+      "ties": 0,
+      "rate": 0.6019417
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 387,
+      "ties": 2,
+      "rate": 0.795082
+     },
+     "exact": {
+      "n": 214,
+      "wins": 137,
+      "ties": 2,
+      "rate": 0.6448598
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 800,
+      "ties": 0,
+      "rate": 0.7789679
+     },
+     "exact": {
+      "n": 549,
+      "wins": 351,
+      "ties": 0,
+      "rate": 0.6393443
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 599,
+      "ties": 0,
+      "rate": 0.7799479
+     },
+     "exact": {
+      "n": 315,
+      "wins": 201,
+      "ties": 0,
+      "rate": 0.6380952
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 468,
+      "ties": 0,
+      "rate": 0.9069767
+     },
+     "exact": {
+      "n": 88,
+      "wins": 61,
+      "ties": 0,
+      "rate": 0.6931818
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 361,
+      "ties": 0,
+      "rate": 0.9093199
+     },
+     "exact": {
+      "n": 75,
+      "wins": 53,
+      "ties": 0,
+      "rate": 0.7066667
+     }
+    }
+   }
+  },
+  "outer": {
+   "all": {
+    "n": 3814,
+    "wins": 2993,
+    "ties": 2,
+    "rate": 0.7850026
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 1062,
+    "ties": 1,
+    "rate": 0.7905506
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 992,
+     "ties": 1,
+     "rate": 0.7883241
+    },
+    {
+     "n": 1566,
+     "wins": 1222,
+     "ties": 0,
+     "rate": 0.7803321
+    },
+    {
+     "n": 338,
+     "wins": 268,
+     "ties": 0,
+     "rate": 0.7928994
+    },
+    {
+     "n": 651,
+     "wins": 511,
+     "ties": 1,
+     "rate": 0.7857143
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 750,
+     "ties": 0,
+     "rate": 0.7919747
+    },
+    {
+     "n": 1,
+     "wins": 1,
+     "ties": 0,
+     "rate": 1.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 311,
+     "ties": 1,
+     "rate": 0.7866162
+    }
+   ],
+   "macro": 0.7868175,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 471,
+      "ties": 0,
+      "rate": 0.7621359
+     },
+     "exact": {
+      "n": 103,
+      "wins": 71,
+      "ties": 0,
+      "rate": 0.6893204
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 337,
+      "ties": 1,
+      "rate": 0.6915984
+     },
+     "exact": {
+      "n": 214,
+      "wins": 143,
+      "ties": 0,
+      "rate": 0.6682243
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 836,
+      "ties": 0,
+      "rate": 0.8140214
+     },
+     "exact": {
+      "n": 549,
+      "wins": 468,
+      "ties": 0,
+      "rate": 0.852459
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 599,
+      "ties": 0,
+      "rate": 0.7799479
+     },
+     "exact": {
+      "n": 315,
+      "wins": 238,
+      "ties": 0,
+      "rate": 0.7555556
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 417,
+      "ties": 1,
+      "rate": 0.8091085
+     },
+     "exact": {
+      "n": 88,
+      "wins": 76,
+      "ties": 1,
+      "rate": 0.8693182
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 333,
+      "ties": 0,
+      "rate": 0.8387909
+     },
+     "exact": {
+      "n": 75,
+      "wins": 66,
+      "ties": 0,
+      "rate": 0.88
+     }
+    }
+   }
+  },
+  "surround": {
+   "all": {
+    "n": 3814,
+    "wins": 3311,
+    "ties": 0,
+    "rate": 0.8681175
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 1076,
+    "ties": 0,
+    "rate": 0.8005952
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 1003,
+     "ties": 0,
+     "rate": 0.796664
+    },
+    {
+     "n": 1566,
+     "wins": 1465,
+     "ties": 0,
+     "rate": 0.9355045
+    },
+    {
+     "n": 338,
+     "wins": 324,
+     "ties": 0,
+     "rate": 0.9585799
+    },
+    {
+     "n": 651,
+     "wins": 519,
+     "ties": 0,
+     "rate": 0.797235
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 759,
+     "ties": 0,
+     "rate": 0.8014784
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 317,
+     "ties": 0,
+     "rate": 0.8005051
+    }
+   ],
+   "macro": 0.8719959,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 521,
+      "ties": 0,
+      "rate": 0.8430421
+     },
+     "exact": {
+      "n": 103,
+      "wins": 75,
+      "ties": 0,
+      "rate": 0.7281553
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 385,
+      "ties": 0,
+      "rate": 0.7889344
+     },
+     "exact": {
+      "n": 214,
+      "wins": 146,
+      "ties": 0,
+      "rate": 0.682243
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 934,
+      "ties": 0,
+      "rate": 0.909445
+     },
+     "exact": {
+      "n": 549,
+      "wins": 483,
+      "ties": 0,
+      "rate": 0.8797814
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 621,
+      "ties": 0,
+      "rate": 0.8085938
+     },
+     "exact": {
+      "n": 315,
+      "wins": 228,
+      "ties": 0,
+      "rate": 0.7238095
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 481,
+      "ties": 0,
+      "rate": 0.9321705
+     },
+     "exact": {
+      "n": 88,
+      "wins": 81,
+      "ties": 0,
+      "rate": 0.9204545
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 369,
+      "ties": 0,
+      "rate": 0.929471
+     },
+     "exact": {
+      "n": 75,
+      "wins": 63,
+      "ties": 0,
+      "rate": 0.84
+     }
+    }
+   }
+  },
+  "full": {
+   "all": {
+    "n": 3814,
+    "wins": 3342,
+    "ties": 0,
+    "rate": 0.8762454
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 1093,
+    "ties": 0,
+    "rate": 0.813244
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 996,
+     "ties": 0,
+     "rate": 0.7911041
+    },
+    {
+     "n": 1566,
+     "wins": 1477,
+     "ties": 0,
+     "rate": 0.9431673
+    },
+    {
+     "n": 338,
+     "wins": 327,
+     "ties": 0,
+     "rate": 0.9674556
+    },
+    {
+     "n": 651,
+     "wins": 542,
+     "ties": 0,
+     "rate": 0.8325653
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 761,
+     "ties": 0,
+     "rate": 0.8035903
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 332,
+     "ties": 0,
+     "rate": 0.8383838
+    }
+   ],
+   "macro": 0.8835731,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 520,
+      "ties": 0,
+      "rate": 0.8414239
+     },
+     "exact": {
+      "n": 103,
+      "wins": 74,
+      "ties": 0,
+      "rate": 0.7184466
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 387,
+      "ties": 0,
+      "rate": 0.7930328
+     },
+     "exact": {
+      "n": 214,
+      "wins": 145,
+      "ties": 0,
+      "rate": 0.6775701
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 930,
+      "ties": 0,
+      "rate": 0.9055501
+     },
+     "exact": {
+      "n": 549,
+      "wins": 478,
+      "ties": 0,
+      "rate": 0.870674
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 648,
+      "ties": 0,
+      "rate": 0.84375
+     },
+     "exact": {
+      "n": 315,
+      "wins": 248,
+      "ties": 0,
+      "rate": 0.7873016
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 487,
+      "ties": 0,
+      "rate": 0.9437984
+     },
+     "exact": {
+      "n": 88,
+      "wins": 83,
+      "ties": 0,
+      "rate": 0.9431818
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 370,
+      "ties": 0,
+      "rate": 0.9319899
+     },
+     "exact": {
+      "n": 75,
+      "wins": 65,
+      "ties": 0,
+      "rate": 0.8666667
+     }
+    }
+   }
+  },
+  "full-average": {
+   "all": {
+    "n": 3814,
+    "wins": 2958,
+    "ties": 2,
+    "rate": 0.7758259
+   },
+   "exact": {
+    "n": 1344,
+    "wins": 722,
+    "ties": 2,
+    "rate": 0.5379464
+   },
+   "roles": [
+    {
+     "n": 1259,
+     "wins": 697,
+     "ties": 0,
+     "rate": 0.553614
+    },
+    {
+     "n": 1566,
+     "wins": 1491,
+     "ties": 0,
+     "rate": 0.9521073
+    },
+    {
+     "n": 338,
+     "wins": 331,
+     "ties": 0,
+     "rate": 0.9792899
+    },
+    {
+     "n": 651,
+     "wins": 439,
+     "ties": 2,
+     "rate": 0.6758833
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 947,
+     "wins": 480,
+     "ties": 0,
+     "rate": 0.5068638
+    },
+    {
+     "n": 1,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 396,
+     "wins": 242,
+     "ties": 2,
+     "rate": 0.6136364
+    }
+   ],
+   "macro": 0.7902236,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 618,
+      "wins": 507,
+      "ties": 0,
+      "rate": 0.8203883
+     },
+     "exact": {
+      "n": 103,
+      "wins": 69,
+      "ties": 0,
+      "rate": 0.6699029
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 488,
+      "wins": 355,
+      "ties": 2,
+      "rate": 0.7295082
+     },
+     "exact": {
+      "n": 214,
+      "wins": 106,
+      "ties": 2,
+      "rate": 0.5
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1027,
+      "wins": 733,
+      "ties": 0,
+      "rate": 0.7137293
+     },
+     "exact": {
+      "n": 549,
+      "wins": 286,
+      "ties": 0,
+      "rate": 0.5209472
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 768,
+      "wins": 541,
+      "ties": 0,
+      "rate": 0.7044271
+     },
+     "exact": {
+      "n": 315,
+      "wins": 150,
+      "ties": 0,
+      "rate": 0.4761905
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 516,
+      "wins": 468,
+      "ties": 0,
+      "rate": 0.9069767
+     },
+     "exact": {
+      "n": 88,
+      "wins": 60,
+      "ties": 0,
+      "rate": 0.6818182
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 397,
+      "wins": 354,
+      "ties": 0,
+      "rate": 0.8916877
+     },
+     "exact": {
+      "n": 75,
+      "wins": 51,
+      "ties": 0,
+      "rate": 0.68
+     }
+    }
+   }
+  }
+ },
+ "transfer": {
+  "kage": {
+   "all": {
+    "n": 3514,
+    "wins": 2287,
+    "ties": 161,
+    "rate": 0.6737336
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 800,
+    "ties": 125,
+    "rate": 0.6686047
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 734,
+     "ties": 96,
+     "rate": 0.6627119
+    },
+    {
+     "n": 1410,
+     "wins": 968,
+     "ties": 5,
+     "rate": 0.6882979
+    },
+    {
+     "n": 292,
+     "wins": 203,
+     "ties": 0,
+     "rate": 0.6952055
+    },
+    {
+     "n": 632,
+     "wins": 382,
+     "ties": 60,
+     "rate": 0.6518987
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 562,
+     "ties": 79,
+     "rate": 0.6690768
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 238,
+     "ties": 46,
+     "rate": 0.6675192
+    }
+   ],
+   "macro": 0.6745285,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 383,
+      "ties": 14,
+      "rate": 0.6701031
+     },
+     "exact": {
+      "n": 100,
+      "wins": 66,
+      "ties": 8,
+      "rate": 0.7
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 225,
+      "ties": 12,
+      "rate": 0.6488764
+     },
+     "exact": {
+      "n": 169,
+      "wins": 101,
+      "ties": 11,
+      "rate": 0.6301775
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 690,
+      "ties": 51,
+      "rate": 0.7155
+     },
+     "exact": {
+      "n": 549,
+      "wins": 369,
+      "ties": 49,
+      "rate": 0.7167577
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 437,
+      "ties": 56,
+      "rate": 0.6258412
+     },
+     "exact": {
+      "n": 313,
+      "wins": 171,
+      "ties": 34,
+      "rate": 0.600639
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 316,
+      "ties": 15,
+      "rate": 0.6971983
+     },
+     "exact": {
+      "n": 86,
+      "wins": 48,
+      "ties": 13,
+      "rate": 0.6337209
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 236,
+      "ties": 13,
+      "rate": 0.6571816
+     },
+     "exact": {
+      "n": 73,
+      "wins": 45,
+      "ties": 10,
+      "rate": 0.6849315
+     }
+    }
+   }
+  },
+  "tuned": {
+   "all": {
+    "n": 3514,
+    "wins": 2300,
+    "ties": 156,
+    "rate": 0.6767217
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 815,
+    "ties": 123,
+    "rate": 0.6794574
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 753,
+     "ties": 91,
+     "rate": 0.6766949
+    },
+    {
+     "n": 1410,
+     "wins": 956,
+     "ties": 5,
+     "rate": 0.6797872
+    },
+    {
+     "n": 292,
+     "wins": 209,
+     "ties": 0,
+     "rate": 0.7157534
+    },
+    {
+     "n": 632,
+     "wins": 382,
+     "ties": 60,
+     "rate": 0.6518987
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 577,
+     "ties": 77,
+     "rate": 0.6846496
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 238,
+     "ties": 46,
+     "rate": 0.6675192
+    }
+   ],
+   "macro": 0.6810335,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 371,
+      "ties": 11,
+      "rate": 0.6469072
+     },
+     "exact": {
+      "n": 100,
+      "wins": 66,
+      "ties": 8,
+      "rate": 0.7
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 233,
+      "ties": 11,
+      "rate": 0.6699438
+     },
+     "exact": {
+      "n": 169,
+      "wins": 107,
+      "ties": 10,
+      "rate": 0.6627219
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 688,
+      "ties": 52,
+      "rate": 0.714
+     },
+     "exact": {
+      "n": 549,
+      "wins": 370,
+      "ties": 50,
+      "rate": 0.71949
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 449,
+      "ties": 54,
+      "rate": 0.640646
+     },
+     "exact": {
+      "n": 313,
+      "wins": 179,
+      "ties": 32,
+      "rate": 0.6230032
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 319,
+      "ties": 15,
+      "rate": 0.7036638
+     },
+     "exact": {
+      "n": 86,
+      "wins": 48,
+      "ties": 13,
+      "rate": 0.6337209
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 240,
+      "ties": 13,
+      "rate": 0.6680217
+     },
+     "exact": {
+      "n": 73,
+      "wins": 45,
+      "ties": 10,
+      "rate": 0.6849315
+     }
+    }
+   }
+  },
+  "blind": {
+   "all": {
+    "n": 3514,
+    "wins": 2207,
+    "ties": 9,
+    "rate": 0.6293398
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 830,
+    "ties": 2,
+    "rate": 0.644186
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 729,
+     "ties": 0,
+     "rate": 0.6177966
+    },
+    {
+     "n": 1410,
+     "wins": 890,
+     "ties": 5,
+     "rate": 0.6329787
+    },
+    {
+     "n": 292,
+     "wins": 179,
+     "ties": 0,
+     "rate": 0.6130137
+    },
+    {
+     "n": 632,
+     "wins": 409,
+     "ties": 4,
+     "rate": 0.6503165
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 565,
+     "ties": 0,
+     "rate": 0.6284761
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 265,
+     "ties": 2,
+     "rate": 0.6803069
+    }
+   ],
+   "macro": 0.6285264,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 363,
+      "ties": 1,
+      "rate": 0.6245704
+     },
+     "exact": {
+      "n": 100,
+      "wins": 71,
+      "ties": 1,
+      "rate": 0.715
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 219,
+      "ties": 0,
+      "rate": 0.6151685
+     },
+     "exact": {
+      "n": 169,
+      "wins": 100,
+      "ties": 0,
+      "rate": 0.591716
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 673,
+      "ties": 2,
+      "rate": 0.674
+     },
+     "exact": {
+      "n": 549,
+      "wins": 378,
+      "ties": 1,
+      "rate": 0.6894353
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 429,
+      "ties": 5,
+      "rate": 0.5807537
+     },
+     "exact": {
+      "n": 313,
+      "wins": 172,
+      "ties": 0,
+      "rate": 0.5495208
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 284,
+      "ties": 0,
+      "rate": 0.612069
+     },
+     "exact": {
+      "n": 86,
+      "wins": 55,
+      "ties": 0,
+      "rate": 0.6395349
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 239,
+      "ties": 1,
+      "rate": 0.6490515
+     },
+     "exact": {
+      "n": 73,
+      "wins": 54,
+      "ties": 0,
+      "rate": 0.739726
+     }
+    }
+   }
+  },
+  "echo-long": {
+   "all": {
+    "n": 3514,
+    "wins": 2529,
+    "ties": 0,
+    "rate": 0.7196927
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 997,
+    "ties": 0,
+    "rate": 0.7728682
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 884,
+     "ties": 0,
+     "rate": 0.7491525
+    },
+    {
+     "n": 1410,
+     "wins": 934,
+     "ties": 0,
+     "rate": 0.6624113
+    },
+    {
+     "n": 292,
+     "wins": 208,
+     "ties": 0,
+     "rate": 0.7123288
+    },
+    {
+     "n": 632,
+     "wins": 503,
+     "ties": 0,
+     "rate": 0.7958861
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 684,
+     "ties": 0,
+     "rate": 0.7608454
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 313,
+     "ties": 0,
+     "rate": 0.8005115
+    }
+   ],
+   "macro": 0.7299447,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 403,
+      "ties": 0,
+      "rate": 0.6924399
+     },
+     "exact": {
+      "n": 100,
+      "wins": 79,
+      "ties": 0,
+      "rate": 0.79
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 241,
+      "ties": 0,
+      "rate": 0.6769663
+     },
+     "exact": {
+      "n": 169,
+      "wins": 109,
+      "ties": 0,
+      "rate": 0.6449704
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 768,
+      "ties": 0,
+      "rate": 0.768
+     },
+     "exact": {
+      "n": 549,
+      "wins": 452,
+      "ties": 0,
+      "rate": 0.8233151
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 528,
+      "ties": 0,
+      "rate": 0.7106326
+     },
+     "exact": {
+      "n": 313,
+      "wins": 228,
+      "ties": 0,
+      "rate": 0.7284345
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 333,
+      "ties": 0,
+      "rate": 0.7176724
+     },
+     "exact": {
+      "n": 86,
+      "wins": 65,
+      "ties": 0,
+      "rate": 0.755814
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 256,
+      "ties": 0,
+      "rate": 0.6937669
+     },
+     "exact": {
+      "n": 73,
+      "wins": 64,
+      "ties": 0,
+      "rate": 0.8767123
+     }
+    }
+   }
+  },
+  "echo-average": {
+   "all": {
+    "n": 3514,
+    "wins": 2147,
+    "ties": 20,
+    "rate": 0.6138304
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 775,
+    "ties": 11,
+    "rate": 0.6050388
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 668,
+     "ties": 9,
+     "rate": 0.5699153
+    },
+    {
+     "n": 1410,
+     "wins": 878,
+     "ties": 5,
+     "rate": 0.6244681
+    },
+    {
+     "n": 292,
+     "wins": 186,
+     "ties": 0,
+     "rate": 0.6369863
+    },
+    {
+     "n": 632,
+     "wins": 415,
+     "ties": 6,
+     "rate": 0.6613924
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 507,
+     "ties": 7,
+     "rate": 0.5678532
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 268,
+     "ties": 4,
+     "rate": 0.6905371
+    }
+   ],
+   "macro": 0.6231905,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 363,
+      "ties": 2,
+      "rate": 0.6254296
+     },
+     "exact": {
+      "n": 100,
+      "wins": 73,
+      "ties": 2,
+      "rate": 0.74
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 201,
+      "ties": 3,
+      "rate": 0.5688202
+     },
+     "exact": {
+      "n": 169,
+      "wins": 92,
+      "ties": 3,
+      "rate": 0.5532544
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 587,
+      "ties": 4,
+      "rate": 0.589
+     },
+     "exact": {
+      "n": 549,
+      "wins": 306,
+      "ties": 3,
+      "rate": 0.5601093
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 470,
+      "ties": 8,
+      "rate": 0.6379542
+     },
+     "exact": {
+      "n": 313,
+      "wins": 194,
+      "ties": 1,
+      "rate": 0.6214058
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 296,
+      "ties": 2,
+      "rate": 0.6400862
+     },
+     "exact": {
+      "n": 86,
+      "wins": 58,
+      "ties": 2,
+      "rate": 0.6860465
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 230,
+      "ties": 1,
+      "rate": 0.6246612
+     },
+     "exact": {
+      "n": 73,
+      "wins": 52,
+      "ties": 0,
+      "rate": 0.7123288
+     }
+    }
+   }
+  },
+  "echo-exchange": {
+   "all": {
+    "n": 3514,
+    "wins": 1471,
+    "ties": 0,
+    "rate": 0.4186113
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 344,
+    "ties": 0,
+    "rate": 0.2666667
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 327,
+     "ties": 0,
+     "rate": 0.2771186
+    },
+    {
+     "n": 1410,
+     "wins": 789,
+     "ties": 0,
+     "rate": 0.5595745
+    },
+    {
+     "n": 292,
+     "wins": 155,
+     "ties": 0,
+     "rate": 0.5308219
+    },
+    {
+     "n": 632,
+     "wins": 200,
+     "ties": 0,
+     "rate": 0.3164557
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 225,
+     "ties": 0,
+     "rate": 0.2502781
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 119,
+     "ties": 0,
+     "rate": 0.3043478
+    }
+   ],
+   "macro": 0.4209927,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 263,
+      "ties": 0,
+      "rate": 0.45189
+     },
+     "exact": {
+      "n": 100,
+      "wins": 24,
+      "ties": 0,
+      "rate": 0.24
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 150,
+      "ties": 0,
+      "rate": 0.4213483
+     },
+     "exact": {
+      "n": 169,
+      "wins": 57,
+      "ties": 0,
+      "rate": 0.3372781
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 335,
+      "ties": 0,
+      "rate": 0.335
+     },
+     "exact": {
+      "n": 549,
+      "wins": 109,
+      "ties": 0,
+      "rate": 0.1985428
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 303,
+      "ties": 0,
+      "rate": 0.4078062
+     },
+     "exact": {
+      "n": 313,
+      "wins": 97,
+      "ties": 0,
+      "rate": 0.3099042
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 244,
+      "ties": 0,
+      "rate": 0.5258621
+     },
+     "exact": {
+      "n": 86,
+      "wins": 35,
+      "ties": 0,
+      "rate": 0.4069767
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 176,
+      "ties": 0,
+      "rate": 0.4769648
+     },
+     "exact": {
+      "n": 73,
+      "wins": 22,
+      "ties": 0,
+      "rate": 0.3013699
+     }
+    }
+   }
+  },
+  "seam": {
+   "all": {
+    "n": 3514,
+    "wins": 2035,
+    "ties": 96,
+    "rate": 0.5927718
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 717,
+    "ties": 75,
+    "rate": 0.5848837
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 654,
+     "ties": 60,
+     "rate": 0.579661
+    },
+    {
+     "n": 1410,
+     "wins": 831,
+     "ties": 3,
+     "rate": 0.5904255
+    },
+    {
+     "n": 292,
+     "wins": 193,
+     "ties": 0,
+     "rate": 0.6609589
+    },
+    {
+     "n": 632,
+     "wins": 357,
+     "ties": 33,
+     "rate": 0.590981
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 484,
+     "ties": 49,
+     "rate": 0.5656285
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 233,
+     "ties": 26,
+     "rate": 0.629156
+    }
+   ],
+   "macro": 0.6055066,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 344,
+      "ties": 8,
+      "rate": 0.5979381
+     },
+     "exact": {
+      "n": 100,
+      "wins": 66,
+      "ties": 5,
+      "rate": 0.685
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 211,
+      "ties": 8,
+      "rate": 0.6039326
+     },
+     "exact": {
+      "n": 169,
+      "wins": 99,
+      "ties": 7,
+      "rate": 0.6065089
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 614,
+      "ties": 32,
+      "rate": 0.63
+     },
+     "exact": {
+      "n": 549,
+      "wins": 343,
+      "ties": 32,
+      "rate": 0.6539162
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 346,
+      "ties": 35,
+      "rate": 0.4892328
+     },
+     "exact": {
+      "n": 313,
+      "wins": 113,
+      "ties": 19,
+      "rate": 0.3913738
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 296,
+      "ties": 6,
+      "rate": 0.6443966
+     },
+     "exact": {
+      "n": 86,
+      "wins": 54,
+      "ties": 6,
+      "rate": 0.6627907
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 224,
+      "ties": 7,
+      "rate": 0.6165312
+     },
+     "exact": {
+      "n": 73,
+      "wins": 42,
+      "ties": 6,
+      "rate": 0.6164384
+     }
+    }
+   }
+  },
+  "place": {
+   "all": {
+    "n": 3514,
+    "wins": 2233,
+    "ties": 5,
+    "rate": 0.6361696
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 844,
+    "ties": 1,
+    "rate": 0.6546512
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 772,
+     "ties": 0,
+     "rate": 0.6542373
+    },
+    {
+     "n": 1410,
+     "wins": 861,
+     "ties": 3,
+     "rate": 0.6117021
+    },
+    {
+     "n": 292,
+     "wins": 199,
+     "ties": 0,
+     "rate": 0.6815068
+    },
+    {
+     "n": 632,
+     "wins": 401,
+     "ties": 2,
+     "rate": 0.6360759
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 586,
+     "ties": 0,
+     "rate": 0.6518354
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 258,
+     "ties": 1,
+     "rate": 0.6611253
+    }
+   ],
+   "macro": 0.6458805,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 371,
+      "ties": 1,
+      "rate": 0.6383162
+     },
+     "exact": {
+      "n": 100,
+      "wins": 63,
+      "ties": 1,
+      "rate": 0.635
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 211,
+      "ties": 0,
+      "rate": 0.5926966
+     },
+     "exact": {
+      "n": 169,
+      "wins": 95,
+      "ties": 0,
+      "rate": 0.5621302
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 664,
+      "ties": 0,
+      "rate": 0.664
+     },
+     "exact": {
+      "n": 549,
+      "wins": 374,
+      "ties": 0,
+      "rate": 0.6812386
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 452,
+      "ties": 3,
+      "rate": 0.6103634
+     },
+     "exact": {
+      "n": 313,
+      "wins": 197,
+      "ties": 0,
+      "rate": 0.629393
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 307,
+      "ties": 0,
+      "rate": 0.6616379
+     },
+     "exact": {
+      "n": 86,
+      "wins": 62,
+      "ties": 0,
+      "rate": 0.7209302
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 228,
+      "ties": 1,
+      "rate": 0.6192412
+     },
+     "exact": {
+      "n": 73,
+      "wins": 53,
+      "ties": 0,
+      "rate": 0.7260274
+     }
+    }
+   }
+  },
+  "outer": {
+   "all": {
+    "n": 3514,
+    "wins": 2603,
+    "ties": 3,
+    "rate": 0.7411781
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 974,
+    "ties": 2,
+    "rate": 0.755814
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 881,
+     "ties": 0,
+     "rate": 0.7466102
+    },
+    {
+     "n": 1410,
+     "wins": 1023,
+     "ties": 0,
+     "rate": 0.7255319
+    },
+    {
+     "n": 292,
+     "wins": 228,
+     "ties": 0,
+     "rate": 0.7808219
+    },
+    {
+     "n": 632,
+     "wins": 471,
+     "ties": 3,
+     "rate": 0.7476266
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 682,
+     "ties": 0,
+     "rate": 0.7586207
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 292,
+     "ties": 2,
+     "rate": 0.7493606
+    }
+   ],
+   "macro": 0.7501476,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 423,
+      "ties": 1,
+      "rate": 0.7276632
+     },
+     "exact": {
+      "n": 100,
+      "wins": 72,
+      "ties": 1,
+      "rate": 0.725
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 235,
+      "ties": 0,
+      "rate": 0.6601124
+     },
+     "exact": {
+      "n": 169,
+      "wins": 105,
+      "ties": 0,
+      "rate": 0.6213018
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 764,
+      "ties": 0,
+      "rate": 0.764
+     },
+     "exact": {
+      "n": 549,
+      "wins": 445,
+      "ties": 0,
+      "rate": 0.8105647
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 559,
+      "ties": 1,
+      "rate": 0.7530283
+     },
+     "exact": {
+      "n": 313,
+      "wins": 226,
+      "ties": 0,
+      "rate": 0.7220447
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 345,
+      "ties": 1,
+      "rate": 0.7446121
+     },
+     "exact": {
+      "n": 86,
+      "wins": 66,
+      "ties": 1,
+      "rate": 0.7732558
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 277,
+      "ties": 0,
+      "rate": 0.7506775
+     },
+     "exact": {
+      "n": 73,
+      "wins": 60,
+      "ties": 0,
+      "rate": 0.8219178
+     }
+    }
+   }
+  },
+  "surround": {
+   "all": {
+    "n": 3514,
+    "wins": 2455,
+    "ties": 2,
+    "rate": 0.6989186
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 962,
+    "ties": 1,
+    "rate": 0.746124
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 856,
+     "ties": 0,
+     "rate": 0.7254237
+    },
+    {
+     "n": 1410,
+     "wins": 945,
+     "ties": 0,
+     "rate": 0.6702128
+    },
+    {
+     "n": 292,
+     "wins": 205,
+     "ties": 0,
+     "rate": 0.7020548
+    },
+    {
+     "n": 632,
+     "wins": 449,
+     "ties": 2,
+     "rate": 0.7120253
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 668,
+     "ties": 0,
+     "rate": 0.7430478
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 294,
+     "ties": 1,
+     "rate": 0.7531969
+    }
+   ],
+   "macro": 0.7024292,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 391,
+      "ties": 1,
+      "rate": 0.6726804
+     },
+     "exact": {
+      "n": 100,
+      "wins": 73,
+      "ties": 1,
+      "rate": 0.735
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 224,
+      "ties": 0,
+      "rate": 0.6292135
+     },
+     "exact": {
+      "n": 169,
+      "wins": 108,
+      "ties": 0,
+      "rate": 0.6390533
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 760,
+      "ties": 0,
+      "rate": 0.76
+     },
+     "exact": {
+      "n": 549,
+      "wins": 443,
+      "ties": 0,
+      "rate": 0.8069217
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 489,
+      "ties": 1,
+      "rate": 0.6588156
+     },
+     "exact": {
+      "n": 313,
+      "wins": 210,
+      "ties": 0,
+      "rate": 0.6709265
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 337,
+      "ties": 0,
+      "rate": 0.7262931
+     },
+     "exact": {
+      "n": 86,
+      "wins": 70,
+      "ties": 0,
+      "rate": 0.8139535
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 254,
+      "ties": 0,
+      "rate": 0.6883469
+     },
+     "exact": {
+      "n": 73,
+      "wins": 58,
+      "ties": 0,
+      "rate": 0.7945205
+     }
+    }
+   }
+  },
+  "full": {
+   "all": {
+    "n": 3514,
+    "wins": 2463,
+    "ties": 0,
+    "rate": 0.7009106
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 969,
+    "ties": 0,
+    "rate": 0.7511628
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 843,
+     "ties": 0,
+     "rate": 0.7144068
+    },
+    {
+     "n": 1410,
+     "wins": 938,
+     "ties": 0,
+     "rate": 0.6652482
+    },
+    {
+     "n": 292,
+     "wins": 225,
+     "ties": 0,
+     "rate": 0.7705479
+    },
+    {
+     "n": 632,
+     "wins": 457,
+     "ties": 0,
+     "rate": 0.7231013
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 673,
+     "ties": 0,
+     "rate": 0.7486096
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 296,
+     "ties": 0,
+     "rate": 0.7570332
+    }
+   ],
+   "macro": 0.718326,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 380,
+      "ties": 0,
+      "rate": 0.652921
+     },
+     "exact": {
+      "n": 100,
+      "wins": 65,
+      "ties": 0,
+      "rate": 0.65
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 212,
+      "ties": 0,
+      "rate": 0.5955056
+     },
+     "exact": {
+      "n": 169,
+      "wins": 96,
+      "ties": 0,
+      "rate": 0.5680473
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 763,
+      "ties": 0,
+      "rate": 0.763
+     },
+     "exact": {
+      "n": 549,
+      "wins": 456,
+      "ties": 0,
+      "rate": 0.8306011
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 494,
+      "ties": 0,
+      "rate": 0.6648721
+     },
+     "exact": {
+      "n": 313,
+      "wins": 219,
+      "ties": 0,
+      "rate": 0.6996805
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 357,
+      "ties": 0,
+      "rate": 0.7693966
+     },
+     "exact": {
+      "n": 86,
+      "wins": 78,
+      "ties": 0,
+      "rate": 0.9069767
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 257,
+      "ties": 0,
+      "rate": 0.696477
+     },
+     "exact": {
+      "n": 73,
+      "wins": 55,
+      "ties": 0,
+      "rate": 0.7534247
+     }
+    }
+   }
+  },
+  "full-average": {
+   "all": {
+    "n": 3514,
+    "wins": 2105,
+    "ties": 5,
+    "rate": 0.5997439
+   },
+   "exact": {
+    "n": 1290,
+    "wins": 753,
+    "ties": 1,
+    "rate": 0.5841085
+   },
+   "roles": [
+    {
+     "n": 1180,
+     "wins": 702,
+     "ties": 0,
+     "rate": 0.5949153
+    },
+    {
+     "n": 1410,
+     "wins": 849,
+     "ties": 3,
+     "rate": 0.6031915
+    },
+    {
+     "n": 292,
+     "wins": 194,
+     "ties": 0,
+     "rate": 0.6643836
+    },
+    {
+     "n": 632,
+     "wins": 360,
+     "ties": 2,
+     "rate": 0.5712025
+    }
+   ],
+   "exactRoles": [
+    {
+     "n": 899,
+     "wins": 521,
+     "ties": 0,
+     "rate": 0.5795328
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 391,
+     "wins": 232,
+     "ties": 1,
+     "rate": 0.5946292
+    }
+   ],
+   "macro": 0.6084232,
+   "faces": {
+    "HinaMincho-Regular": {
+     "all": {
+      "n": 582,
+      "wins": 350,
+      "ties": 1,
+      "rate": 0.6022337
+     },
+     "exact": {
+      "n": 100,
+      "wins": 61,
+      "ties": 1,
+      "rate": 0.615
+     }
+    },
+    "SawarabiMincho-Regular": {
+     "all": {
+      "n": 356,
+      "wins": 192,
+      "ties": 0,
+      "rate": 0.5393258
+     },
+     "exact": {
+      "n": 169,
+      "wins": 87,
+      "ties": 0,
+      "rate": 0.5147929
+     }
+    },
+    "BIZUDMincho-Regular": {
+     "all": {
+      "n": 1000,
+      "wins": 597,
+      "ties": 0,
+      "rate": 0.597
+     },
+     "exact": {
+      "n": 549,
+      "wins": 327,
+      "ties": 0,
+      "rate": 0.5956284
+     }
+    },
+    "BIZUDMincho-Bold": {
+     "all": {
+      "n": 743,
+      "wins": 435,
+      "ties": 3,
+      "rate": 0.5874832
+     },
+     "exact": {
+      "n": 313,
+      "wins": 172,
+      "ties": 0,
+      "rate": 0.5495208
+     }
+    },
+    "BIZUDGothic-Regular": {
+     "all": {
+      "n": 464,
+      "wins": 317,
+      "ties": 0,
+      "rate": 0.6831897
+     },
+     "exact": {
+      "n": 86,
+      "wins": 63,
+      "ties": 0,
+      "rate": 0.7325581
+     }
+    },
+    "BIZUDGothic-Bold": {
+     "all": {
+      "n": 369,
+      "wins": 214,
+      "ties": 1,
+      "rate": 0.5813008
+     },
+     "exact": {
+      "n": 73,
+      "wins": 43,
+      "ties": 0,
+      "rate": 0.5890411
+     }
+    }
+   }
+  }
+ },
+ "matched": 10692,
+ "strictBoth": {
+  "kage": {
+   "both": {
+    "n": 91,
+    "wins": 2,
+    "ties": 89,
+    "rate": 0.510989
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 2,
+    "ties": 115,
+    "rate": 0.508547
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 1,
+     "ties": 50,
+     "rate": 0.5098039
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 1,
+     "ties": 39,
+     "rate": 0.5125
+    }
+   ]
+  },
+  "tuned": {
+   "both": {
+    "n": 91,
+    "wins": 2,
+    "ties": 89,
+    "rate": 0.510989
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 3,
+    "ties": 113,
+    "rate": 0.508547
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 1,
+     "ties": 50,
+     "rate": 0.5098039
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 1,
+     "ties": 39,
+     "rate": 0.5125
+    }
+   ]
+  },
+  "blind": {
+   "both": {
+    "n": 91,
+    "wins": 48,
+    "ties": 2,
+    "rate": 0.5384615
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 62,
+    "ties": 8,
+    "rate": 0.5641026
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 27,
+     "ties": 0,
+     "rate": 0.5294118
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 21,
+     "ties": 2,
+     "rate": 0.55
+    }
+   ]
+  },
+  "echo-long": {
+   "both": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 85,
+    "ties": 0,
+    "rate": 0.7264957
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 38,
+     "ties": 0,
+     "rate": 0.745098
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 28,
+     "ties": 0,
+     "rate": 0.7
+    }
+   ]
+  },
+  "echo-average": {
+   "both": {
+    "n": 91,
+    "wins": 45,
+    "ties": 7,
+    "rate": 0.532967
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 53,
+    "ties": 15,
+    "rate": 0.517094
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 27,
+     "ties": 4,
+     "rate": 0.5686275
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 18,
+     "ties": 3,
+     "rate": 0.4875
+    }
+   ]
+  },
+  "echo-exchange": {
+   "both": {
+    "n": 91,
+    "wins": 28,
+    "ties": 0,
+    "rate": 0.3076923
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 34,
+    "ties": 0,
+    "rate": 0.2905983
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 14,
+     "ties": 0,
+     "rate": 0.2745098
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 14,
+     "ties": 0,
+     "rate": 0.35
+    }
+   ]
+  },
+  "seam": {
+   "both": {
+    "n": 91,
+    "wins": 8,
+    "ties": 75,
+    "rate": 0.5
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 12,
+    "ties": 96,
+    "rate": 0.5128205
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 1,
+     "ties": 49,
+     "rate": 0.5
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 7,
+     "ties": 26,
+     "rate": 0.5
+    }
+   ]
+  },
+  "place": {
+   "both": {
+    "n": 91,
+    "wins": 54,
+    "ties": 1,
+    "rate": 0.5989011
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 68,
+    "ties": 5,
+    "rate": 0.6025641
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 32,
+     "ties": 0,
+     "rate": 0.627451
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 22,
+     "ties": 1,
+     "rate": 0.5625
+    }
+   ]
+  },
+  "outer": {
+   "both": {
+    "n": 91,
+    "wins": 62,
+    "ties": 2,
+    "rate": 0.6923077
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 73,
+    "ties": 3,
+    "rate": 0.6367521
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 37,
+     "ties": 0,
+     "rate": 0.7254902
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 25,
+     "ties": 2,
+     "rate": 0.65
+    }
+   ]
+  },
+  "surround": {
+   "both": {
+    "n": 91,
+    "wins": 62,
+    "ties": 1,
+    "rate": 0.6868132
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 74,
+    "ties": 2,
+    "rate": 0.6410256
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 37,
+     "ties": 0,
+     "rate": 0.7254902
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 25,
+     "ties": 1,
+     "rate": 0.6375
+    }
+   ]
+  },
+  "full": {
+   "both": {
+    "n": 91,
+    "wins": 68,
+    "ties": 0,
+    "rate": 0.7472527
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 78,
+    "ties": 0,
+    "rate": 0.6666667
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 35,
+     "ties": 0,
+     "rate": 0.6862745
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 33,
+     "ties": 0,
+     "rate": 0.825
+    }
+   ]
+  },
+  "full-average": {
+   "both": {
+    "n": 91,
+    "wins": 45,
+    "ties": 1,
+    "rate": 0.5
+   },
+   "sameKAGE": {
+    "n": 117,
+    "wins": 52,
+    "ties": 5,
+    "rate": 0.465812
+   },
+   "roles": [
+    {
+     "n": 51,
+     "wins": 27,
+     "ties": 0,
+     "rate": 0.5294118
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 0,
+     "wins": 0,
+     "ties": 0,
+     "rate": 0.0
+    },
+    {
+     "n": 40,
+     "wins": 18,
+     "ties": 1,
+     "rate": 0.4625
+    }
+   ]
+  }
+ },
+ "page": "a56d5670446b3dff93e551855418da41dde362a7692c7f3077179fdaca1cbc9a",
+ "swap": "4e511db5464c1a4d331259c5e51ed8ce6748598340b9f42f3ba64eb85f20b7c4",
+ "preview": {
+  "cases": [
+   {
+    "number": 1,
+    "glyphs": "刊払",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 91,
+    "kageWidth": 60.15,
+    "masterWidth": 64.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      157.792,
+      135.982
+     ],
+     [
+      250,
+      181
+     ]
+    ]
+   },
+   {
+    "number": 2,
+    "glyphs": "訴搓",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 141,
+    "kageWidth": 29.45,
+    "masterWidth": 73.7305,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      53.926,
+      61.392
+     ],
+     [
+      47.375,
+      71.312
+     ]
+    ]
+   },
+   {
+    "number": 3,
+    "glyphs": "孟括",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 188,
+    "kageWidth": 81.0,
+    "masterWidth": 77.1484,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      125.938,
+      125.938
+     ],
+     [
+      137.48,
+      124.579
+     ],
+     [
+      140.125,
+      115.25
+     ]
+    ]
+   },
+   {
+    "number": 4,
+    "glyphs": "葷誅",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 199,
+    "kageWidth": 29.25,
+    "masterWidth": 71.2891,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.938,
+      51.938
+     ],
+     [
+      63.188,
+      52.648
+     ],
+     [
+      67.875,
+      46.875
+     ]
+    ]
+   },
+   {
+    "number": 5,
+    "glyphs": "下不",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 204,
+    "kageWidth": 30.65,
+    "masterWidth": 34.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      54.438,
+      54.5
+     ],
+     [
+      68.503,
+      66.11
+     ],
+     [
+      57,
+      46
+     ]
+    ]
+   },
+   {
+    "number": 6,
+    "glyphs": "竢須",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 240,
+    "kageWidth": 29.45,
+    "masterWidth": 72.7539,
+    "decision": 1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.312,
+      52.25
+     ],
+     [
+      57.972,
+      61.603
+     ],
+     [
+      72.312,
+      70.812
+     ]
+    ]
+   },
+   {
+    "number": 7,
+    "glyphs": "孕吊",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 269,
+    "kageWidth": 82.1,
+    "masterWidth": 109.8633,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.688
+     ],
+     [
+      163.511,
+      146.248
+     ],
+     [
+      161.125,
+      146
+     ]
+    ]
+   },
+   {
+    "number": 8,
+    "glyphs": "挙祢",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 345,
+    "kageWidth": 81.0,
+    "masterWidth": 106.9336,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      125.938,
+      125.938
+     ],
+     [
+      168.654,
+      119.898
+     ],
+     [
+      170.438,
+      132.812
+     ]
+    ]
+   },
+   {
+    "number": 9,
+    "glyphs": "搓涓",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 365,
+    "kageWidth": 57.8,
+    "masterWidth": 61.0352,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      146.875,
+      146.875
+     ],
+     [
+      131.152,
+      161.118
+     ],
+     [
+      119.125,
+      156.75
+     ]
+    ]
+   },
+   {
+    "number": 10,
+    "glyphs": "消哨",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 424,
+    "kageWidth": 58.2,
+    "masterWidth": 76.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      147.938,
+      147.938
+     ],
+     [
+      183.789,
+      167.589
+     ],
+     [
+      198,
+      183
+     ]
+    ]
+   },
+   {
+    "number": 11,
+    "glyphs": "沛邪",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 441,
+    "kageWidth": 82.1,
+    "masterWidth": 99.1211,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.688,
+      127.688
+     ],
+     [
+      94.075,
+      121.85
+     ],
+     [
+      107.938,
+      139.625
+     ]
+    ]
+   },
+   {
+    "number": 12,
+    "glyphs": "潮蝴",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 491,
+    "kageWidth": 55.85,
+    "masterWidth": 64.5928,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142,
+      141.938
+     ],
+     [
+      133.77,
+      127.366
+     ],
+     [
+      160.438,
+      128.438
+     ]
+    ]
+   },
+   {
+    "number": 13,
+    "glyphs": "替壷",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 538,
+    "kageWidth": 29.5,
+    "masterWidth": 67.8711,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      53.73,
+      54.701
+     ],
+     [
+      58.062,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 14,
+    "glyphs": "薩輝",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 606,
+    "kageWidth": 28.5,
+    "masterWidth": 24.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.5,
+      50.5
+     ],
+     [
+      52.726,
+      50.503
+     ],
+     [
+      68,
+      68
+     ]
+    ]
+   },
+   {
+    "number": 15,
+    "glyphs": "榻膂",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 620,
+    "kageWidth": 56.2,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.875,
+      142.938
+     ],
+     [
+      129.079,
+      147.772
+     ],
+     [
+      133.25,
+      172.812
+     ]
+    ]
+   },
+   {
+    "number": 16,
+    "glyphs": "悧珊",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 621,
+    "kageWidth": 81.0,
+    "masterWidth": 71.7773,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      126,
+      125.938
+     ],
+     [
+      130.369,
+      65.947
+     ],
+     [
+      146,
+      74.25
+     ]
+    ]
+   },
+   {
+    "number": 17,
+    "glyphs": "量掾",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 650,
+    "kageWidth": 29.25,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.875,
+      51.938
+     ],
+     [
+      55.869,
+      59.862
+     ],
+     [
+      52.25,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 18,
+    "glyphs": "儁頴",
+    "role": 3,
+    "family": 13,
+    "pairIndex": 693,
+    "kageWidth": 56.25,
+    "masterWidth": 111.3281,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.938,
+      142.938
+     ],
+     [
+      118.427,
+      76.959
+     ],
+     [
+      106,
+      84
+     ]
+    ]
+   },
+   {
+    "number": 19,
+    "glyphs": "哥咼",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 759,
+    "kageWidth": 77.05,
+    "masterWidth": 107.9102,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      119.75,
+      119.75
+     ],
+     [
+      151.446,
+      153.03
+     ],
+     [
+      175.812,
+      163.062
+     ]
+    ]
+   },
+   {
+    "number": 20,
+    "glyphs": "寿刈",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 809,
+    "kageWidth": 60.15,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      153
+     ],
+     [
+      151.023,
+      170.385
+     ],
+     [
+      173.812,
+      178.188
+     ]
+    ]
+   },
+   {
+    "number": 21,
+    "glyphs": "晢棒",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 933,
+    "kageWidth": 29.7,
+    "masterWidth": 66.8945,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      56.593,
+      47.724
+     ],
+     [
+      61.062,
+      41.938
+     ]
+    ]
+   },
+   {
+    "number": 22,
+    "glyphs": "綵綟",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 942,
+    "kageWidth": 28.85,
+    "masterWidth": 74.2188,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.188,
+      51.25
+     ],
+     [
+      60.387,
+      54.766
+     ],
+     [
+      65.938,
+      63
+     ]
+    ]
+   },
+   {
+    "number": 23,
+    "glyphs": "潮醤",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 975,
+    "kageWidth": 55.85,
+    "masterWidth": 80.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      142,
+      142
+     ],
+     [
+      147.103,
+      135.846
+     ],
+     [
+      146,
+      212
+     ]
+    ]
+   },
+   {
+    "number": 24,
+    "glyphs": "韋斌",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 990,
+    "kageWidth": 29.65,
+    "masterWidth": 67.8711,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      65.455,
+      54.159
+     ],
+     [
+      75.188,
+      65.938
+     ]
+    ]
+   },
+   {
+    "number": 25,
+    "glyphs": "笨勅",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1068,
+    "kageWidth": 29.9,
+    "masterWidth": 74.2188,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.062,
+      53
+     ],
+     [
+      64.647,
+      57.528
+     ],
+     [
+      81.062,
+      69.812
+     ]
+    ]
+   },
+   {
+    "number": 26,
+    "glyphs": "平廿",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1091,
+    "kageWidth": 30.7,
+    "masterWidth": 51.7578,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.375,
+      54.375
+     ],
+     [
+      63.301,
+      61.068
+     ],
+     [
+      64.938,
+      64.938
+     ]
+    ]
+   },
+   {
+    "number": 27,
+    "glyphs": "岩草",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1105,
+    "kageWidth": 30.1,
+    "masterWidth": 48.8281,
+    "decision": -1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.375,
+      53.438
+     ],
+     [
+      59.888,
+      57.145
+     ],
+     [
+      55.125,
+      59.125
+     ]
+    ]
+   },
+   {
+    "number": 28,
+    "glyphs": "頴遘",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1128,
+    "kageWidth": 28.7,
+    "masterWidth": 44.9219,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      50.68,
+      54.89
+     ],
+     [
+      46.875,
+      39.062
+     ]
+    ]
+   },
+   {
+    "number": 29,
+    "glyphs": "謙篶",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1199,
+    "kageWidth": 28.3,
+    "masterWidth": 44.9219,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.25,
+      50.188
+     ],
+     [
+      53.962,
+      51.953
+     ],
+     [
+      49.812,
+      37.062
+     ]
+    ]
+   },
+   {
+    "number": 30,
+    "glyphs": "補軻",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 1261,
+    "kageWidth": 57.3499,
+    "masterWidth": 76.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      145.938,
+      145.875
+     ],
+     [
+      111.817,
+      201.837
+     ],
+     [
+      139,
+      198
+     ]
+    ]
+   },
+   {
+    "number": 31,
+    "glyphs": "桜兼",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1316,
+    "kageWidth": 29.85,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.062,
+      53.062
+     ],
+     [
+      59.443,
+      57.632
+     ],
+     [
+      61.062,
+      54.188
+     ]
+    ]
+   },
+   {
+    "number": 32,
+    "glyphs": "骼膸",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1325,
+    "kageWidth": 54.8,
+    "masterWidth": 55.1758,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      139.312,
+      139.25
+     ],
+     [
+      106.447,
+      109.449
+     ],
+     [
+      105.438,
+      112.312
+     ]
+    ]
+   },
+   {
+    "number": 33,
+    "glyphs": "哦剥",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1332,
+    "kageWidth": 58.6,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      149,
+      149
+     ],
+     [
+      137.972,
+      156.016
+     ],
+     [
+      122.062,
+      170.938
+     ]
+    ]
+   },
+   {
+    "number": 34,
+    "glyphs": "石升",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1392,
+    "kageWidth": 30.65,
+    "masterWidth": 50.7812,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      61.858,
+      60.824
+     ],
+     [
+      63,
+      64.938
+     ]
+    ]
+   },
+   {
+    "number": 35,
+    "glyphs": "撹静",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1399,
+    "kageWidth": 56.2,
+    "masterWidth": 60.0586,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.938,
+      142.938
+     ],
+     [
+      130.671,
+      142.175
+     ],
+     [
+      109.812,
+      148.875
+     ]
+    ]
+   },
+   {
+    "number": 36,
+    "glyphs": "艚艝",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1405,
+    "kageWidth": 67.1,
+    "masterWidth": 62.0117,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      104.375,
+      104.312
+     ],
+     [
+      106.866,
+      80.799
+     ],
+     [
+      106,
+      110.875
+     ]
+    ]
+   },
+   {
+    "number": 37,
+    "glyphs": "哥咼",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1435,
+    "kageWidth": 77.05,
+    "masterWidth": 79.1016,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      119.75,
+      119.75
+     ],
+     [
+      192.385,
+      197.968
+     ],
+     [
+      178.188,
+      164.125
+     ]
+    ]
+   },
+   {
+    "number": 38,
+    "glyphs": "湍猿",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1472,
+    "kageWidth": 29.1,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      54.89,
+      56.447
+     ],
+     [
+      58.062,
+      52.75
+     ]
+    ]
+   },
+   {
+    "number": 39,
+    "glyphs": "約釣",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1563,
+    "kageWidth": 69.9734,
+    "masterWidth": 74.2968,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      191.625,
+      191.625
+     ],
+     [
+      222.483,
+      223.972
+     ],
+     [
+      244.688,
+      254.688
+     ]
+    ]
+   },
+   {
+    "number": 40,
+    "glyphs": "珊泰",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1569,
+    "kageWidth": 59.05,
+    "masterWidth": 64.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      150.125,
+      150.125
+     ],
+     [
+      115.122,
+      140.036
+     ],
+     [
+      140,
+      134
+     ]
+    ]
+   },
+   {
+    "number": 41,
+    "glyphs": "潅蔑",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1735,
+    "kageWidth": 29.1,
+    "masterWidth": 70.3125,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      53.914,
+      58.386
+     ],
+     [
+      66.938,
+      66.938
+     ]
+    ]
+   },
+   {
+    "number": 42,
+    "glyphs": "牛不",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1745,
+    "kageWidth": 30.65,
+    "masterWidth": 50.7812,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      54.375,
+      54.5
+     ],
+     [
+      64.304,
+      62.721
+     ],
+     [
+      65,
+      64
+     ]
+    ]
+   },
+   {
+    "number": 43,
+    "glyphs": "舖嘉",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1775,
+    "kageWidth": 28.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      54.692,
+      60.2
+     ],
+     [
+      48.375,
+      50.25
+     ]
+    ]
+   },
+   {
+    "number": 44,
+    "glyphs": "矛冉",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1868,
+    "kageWidth": 60.15,
+    "masterWidth": 63.9648,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      173.689,
+      184.874
+     ],
+     [
+      191.875,
+      171.875
+     ]
+    ]
+   },
+   {
+    "number": 45,
+    "glyphs": "鴉潮",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1903,
+    "kageWidth": 68.95,
+    "masterWidth": 88.8672,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      107.25,
+      107.25
+     ],
+     [
+      97.583,
+      110.83
+     ],
+     [
+      123.062,
+      106.938
+     ]
+    ]
+   },
+   {
+    "number": 46,
+    "glyphs": "腕腺",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1931,
+    "kageWidth": 56.6,
+    "masterWidth": 64.5893,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      143.875,
+      143.938
+     ],
+     [
+      120.003,
+      120.457
+     ],
+     [
+      143.438,
+      155.438
+     ]
+    ]
+   },
+   {
+    "number": 47,
+    "glyphs": "尓手",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1975,
+    "kageWidth": 82.1,
+    "masterWidth": 81.0547,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      221.975,
+      204.047
+     ],
+     [
+      168.938,
+      212.938
+     ]
+    ]
+   },
+   {
+    "number": 48,
+    "glyphs": "石下",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1987,
+    "kageWidth": 30.65,
+    "masterWidth": 86.9141,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      67.042,
+      69.54
+     ],
+     [
+      89.375,
+      94.25
+     ]
+    ]
+   },
+   {
+    "number": 49,
+    "glyphs": "翰鴒",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1990,
+    "kageWidth": 68.0,
+    "masterWidth": 88.8672,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      105.75,
+      93.25
+     ],
+     [
+      80.854,
+      64.397
+     ],
+     [
+      96.188,
+      67.875
+     ]
+    ]
+   },
+   {
+    "number": 50,
+    "glyphs": "于尓",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1991,
+    "kageWidth": 82.1,
+    "masterWidth": 113.7695,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      190.302,
+      200.396
+     ],
+     [
+      183.562,
+      158.188
+     ]
+    ]
+   },
+   {
+    "number": 51,
+    "glyphs": "陵辜",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2015,
+    "kageWidth": 29.45,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.312,
+      52.25
+     ],
+     [
+      57.354,
+      54.169
+     ],
+     [
+      52.25,
+      57.125
+     ]
+    ]
+   },
+   {
+    "number": 52,
+    "glyphs": "俚疹",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2020,
+    "kageWidth": 30.1,
+    "masterWidth": 47.8516,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.375,
+      53.375
+     ],
+     [
+      59.44,
+      61.449
+     ],
+     [
+      61,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 53,
+    "glyphs": "璞溏",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2069,
+    "kageWidth": 28.85,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.188,
+      51.25
+     ],
+     [
+      55.685,
+      56.511
+     ],
+     [
+      52.25,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 54,
+    "glyphs": "著浬",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2075,
+    "kageWidth": 29.65,
+    "masterWidth": 24.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.625,
+      52.625
+     ],
+     [
+      54.6,
+      60.136
+     ],
+     [
+      64,
+      59
+     ]
+    ]
+   },
+   {
+    "number": 55,
+    "glyphs": "捕財",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2092,
+    "kageWidth": 78.9,
+    "masterWidth": 76.1719,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      122.625,
+      122.75
+     ],
+     [
+      121.443,
+      195.432
+     ],
+     [
+      108.875,
+      158.188
+     ]
+    ]
+   },
+   {
+    "number": 56,
+    "glyphs": "篁閨",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2156,
+    "kageWidth": 28.85,
+    "masterWidth": 60.0586,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.25,
+      51.188
+     ],
+     [
+      48.297,
+      50.738
+     ],
+     [
+      48.812,
+      52.25
+     ]
+    ]
+   },
+   {
+    "number": 57,
+    "glyphs": "泰拳",
+    "role": 0,
+    "family": 10,
+    "pairIndex": 2199,
+    "kageWidth": 30.1,
+    "masterWidth": 28.5534,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.438,
+      53.438
+     ],
+     [
+      54.291,
+      47.775
+     ],
+     [
+      54,
+      44
+     ]
+    ]
+   },
+   {
+    "number": 58,
+    "glyphs": "汁余",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2237,
+    "kageWidth": 30.65,
+    "masterWidth": 49.8047,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.5
+     ],
+     [
+      58.288,
+      57.723
+     ],
+     [
+      62.938,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 59,
+    "glyphs": "手于",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 2240,
+    "kageWidth": 60.15,
+    "masterWidth": 65.918,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      184.302,
+      204.631
+     ],
+     [
+      193.375,
+      204.062
+     ]
+    ]
+   },
+   {
+    "number": 60,
+    "glyphs": "妲洋",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2253,
+    "kageWidth": 30.1,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.5,
+      53.438
+     ],
+     [
+      60.219,
+      57.744
+     ],
+     [
+      63.938,
+      57.125
+     ]
+    ]
+   },
+   {
+    "number": 61,
+    "glyphs": "綽敷",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2282,
+    "kageWidth": 28.7,
+    "masterWidth": 66.8945,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.875,
+      50.875
+     ],
+     [
+      65.829,
+      52.298
+     ],
+     [
+      65,
+      46.875
+     ]
+    ]
+   },
+   {
+    "number": 62,
+    "glyphs": "瘢幤",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2405,
+    "kageWidth": 68.95,
+    "masterWidth": 64.9414,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      107.25,
+      107.25
+     ],
+     [
+      92.398,
+      88.715
+     ],
+     [
+      93.312,
+      79.125
+     ]
+    ]
+   },
+   {
+    "number": 63,
+    "glyphs": "童竢",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2438,
+    "kageWidth": 29.45,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.312
+     ],
+     [
+      54.457,
+      56.895
+     ],
+     [
+      52.25,
+      58.125
+     ]
+    ]
+   },
+   {
+    "number": 64,
+    "glyphs": "身孕",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2475,
+    "kageWidth": 82.1,
+    "masterWidth": 79.1016,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.688,
+      127.625
+     ],
+     [
+      175.545,
+      192.437
+     ],
+     [
+      188,
+      157.188
+     ]
+    ]
+   },
+   {
+    "number": 65,
+    "glyphs": "掬頂",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 2592,
+    "kageWidth": 58.2,
+    "masterWidth": 61.0352,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      147.938,
+      147.938
+     ],
+     [
+      129.852,
+      142.04
+     ],
+     [
+      128.875,
+      159.188
+     ]
+    ]
+   },
+   {
+    "number": 66,
+    "glyphs": "居俚",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2628,
+    "kageWidth": 30.1,
+    "masterWidth": 25.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.438,
+      53.375
+     ],
+     [
+      62.24,
+      65.255
+     ],
+     [
+      64,
+      53
+     ]
+    ]
+   },
+   {
+    "number": 67,
+    "glyphs": "痊涯",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2673,
+    "kageWidth": 29.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.625,
+      52.625
+     ],
+     [
+      58.472,
+      59.211
+     ],
+     [
+      52.25,
+      58.125
+     ]
+    ]
+   },
+   {
+    "number": 68,
+    "glyphs": "壙類",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2698,
+    "kageWidth": 28.3,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      53.294,
+      57.926
+     ],
+     [
+      42,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 69,
+    "glyphs": "栃括",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2720,
+    "kageWidth": 30.1,
+    "masterWidth": 27.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.5,
+      53.438
+     ],
+     [
+      60.932,
+      62.604
+     ],
+     [
+      65,
+      68
+     ]
+    ]
+   },
+   {
+    "number": 70,
+    "glyphs": "疑璞",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2747,
+    "kageWidth": 28.85,
+    "masterWidth": 67.8711,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.25,
+      51.188
+     ],
+     [
+      50.395,
+      55.895
+     ],
+     [
+      60.062,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 71,
+    "glyphs": "了于",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2760,
+    "kageWidth": 82.1,
+    "masterWidth": 82.0312,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      227.378,
+      227.276
+     ],
+     [
+      205.062,
+      194.812
+     ]
+    ]
+   },
+   {
+    "number": 72,
+    "glyphs": "鮮講",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2909,
+    "kageWidth": 28.3,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      57.696,
+      54.756
+     ],
+     [
+      56.188,
+      49.75
+     ]
+    ]
+   },
+   {
+    "number": 73,
+    "glyphs": "宗寿",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 2983,
+    "kageWidth": 82.1,
+    "masterWidth": 108.8867,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      123.858,
+      127.064
+     ],
+     [
+      165,
+      157.25
+     ]
+    ]
+   },
+   {
+    "number": 74,
+    "glyphs": "止寿",
+    "role": 0,
+    "family": 10,
+    "pairIndex": 2999,
+    "kageWidth": 30.7,
+    "masterWidth": 28.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      59.156,
+      48.986
+     ],
+     [
+      54,
+      48
+     ]
+    ]
+   },
+   {
+    "number": 75,
+    "glyphs": "于才",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3003,
+    "kageWidth": 30.65,
+    "masterWidth": 85.9375,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      71.073,
+      70.506
+     ],
+     [
+      92.312,
+      86.938
+     ]
+    ]
+   },
+   {
+    "number": 76,
+    "glyphs": "頗誨",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3065,
+    "kageWidth": 28.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      58.794,
+      53.199
+     ],
+     [
+      58.125,
+      49.75
+     ]
+    ]
+   },
+   {
+    "number": 77,
+    "glyphs": "鬨誚",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 3069,
+    "kageWidth": 56.6,
+    "masterWidth": 64.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      143.938,
+      143.938
+     ],
+     [
+      120.645,
+      141.613
+     ],
+     [
+      130,
+      147
+     ]
+    ]
+   },
+   {
+    "number": 78,
+    "glyphs": "靴樺",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3134,
+    "kageWidth": 29.25,
+    "masterWidth": 44.9219,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.875,
+      51.938
+     ],
+     [
+      55.182,
+      57.184
+     ],
+     [
+      46.875,
+      51.75
+     ]
+    ]
+   },
+   {
+    "number": 79,
+    "glyphs": "刊矛",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3167,
+    "kageWidth": 82.05,
+    "masterWidth": 78.125,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.688,
+      127.688
+     ],
+     [
+      167.114,
+      198.0
+     ],
+     [
+      189.938,
+      198.25
+     ]
+    ]
+   },
+   {
+    "number": 80,
+    "glyphs": "鋭銅",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3179,
+    "kageWidth": 28.85,
+    "masterWidth": 41.0156,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.188,
+      51.188
+     ],
+     [
+      49.079,
+      50.929
+     ],
+     [
+      47.875,
+      47.812
+     ]
+    ]
+   },
+   {
+    "number": 81,
+    "glyphs": "余宗",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3207,
+    "kageWidth": 82.1,
+    "masterWidth": 78.125,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      170.836,
+      155.915
+     ],
+     [
+      159.188,
+      165.062
+     ]
+    ]
+   },
+   {
+    "number": 82,
+    "glyphs": "尊替",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3224,
+    "kageWidth": 29.5,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      56.66,
+      56.666
+     ],
+     [
+      56.125,
+      48.875
+     ]
+    ]
+   },
+   {
+    "number": 83,
+    "glyphs": "萍棒",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3235,
+    "kageWidth": 29.65,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      55.235,
+      57.333
+     ],
+     [
+      46.875,
+      54.188
+     ]
+    ]
+   },
+   {
+    "number": 84,
+    "glyphs": "亘尓",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3286,
+    "kageWidth": 30.7,
+    "masterWidth": 84.9609,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.375,
+      54.438
+     ],
+     [
+      65.198,
+      70.231
+     ],
+     [
+      86.938,
+      89.312
+     ]
+    ]
+   },
+   {
+    "number": 85,
+    "glyphs": "翰瞠",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3306,
+    "kageWidth": 28.3,
+    "masterWidth": 73.2422,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      55.445,
+      61.518
+     ],
+     [
+      64.938,
+      65.875
+     ]
+    ]
+   },
+   {
+    "number": 86,
+    "glyphs": "瓊饒",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3332,
+    "kageWidth": 27.8,
+    "masterWidth": 45.8984,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      49.25,
+      48.688
+     ],
+     [
+      58.364,
+      56.068
+     ],
+     [
+      55.188,
+      39.062
+     ]
+    ]
+   },
+   {
+    "number": 87,
+    "glyphs": "縟澗",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3336,
+    "kageWidth": 68.0,
+    "masterWidth": 71.7773,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      105.688,
+      105.75
+     ],
+     [
+      123.958,
+      122.891
+     ],
+     [
+      118.688,
+      139.188
+     ]
+    ]
+   },
+   {
+    "number": 88,
+    "glyphs": "迭孟",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3361,
+    "kageWidth": 30.1,
+    "masterWidth": 76.1719,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.438,
+      53.438
+     ],
+     [
+      56.931,
+      65.286
+     ],
+     [
+      76.188,
+      72.75
+     ]
+    ]
+   },
+   {
+    "number": 89,
+    "glyphs": "飭湍",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3381,
+    "kageWidth": 29.1,
+    "masterWidth": 77.6367,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      62.63,
+      53.81
+     ],
+     [
+      73.25,
+      50.25
+     ]
+    ]
+   },
+   {
+    "number": 90,
+    "glyphs": "乖矣",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3430,
+    "kageWidth": 30.55,
+    "masterWidth": 79.1016,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      54.188,
+      54.188
+     ],
+     [
+      65.76,
+      64.932
+     ],
+     [
+      73.25,
+      78.125
+     ]
+    ]
+   },
+   {
+    "number": 91,
+    "glyphs": "刈刊",
+    "role": 3,
+    "family": 13,
+    "pairIndex": 3499,
+    "kageWidth": 60.15,
+    "masterWidth": 127.9297,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      153,
+      152.938
+     ],
+     [
+      118.119,
+      119.512
+     ],
+     [
+      190.438,
+      185.062
+     ]
+    ]
+   }
+  ],
+  "rulings": {
+   "original": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "browserPoints": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "kage": {
+    "n": 91,
+    "wins": 10,
+    "ties": 76,
+    "rate": 0.5274725
+   },
+   "kageInteger": {
+    "n": 91,
+    "wins": 49,
+    "ties": 4,
+    "rate": 0.5604396
+   },
+   "generated": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "generatedInteger": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "printed": {
+    "n": 91,
+    "wins": 91,
+    "ties": 0,
+    "rate": 1.0
+   },
+   "printedInteger": {
+    "n": 91,
+    "wins": 91,
+    "ties": 0,
+    "rate": 1.0
+   }
+  },
+  "changed": {
+   "browserPoints": 0,
+   "generated": 2,
+   "generatedInteger": 2
+  },
+  "spread": {
+   "0": {
+    "n": 51,
+    "meanAbs": [
+     0.0465,
+     4.0293,
+     7.0429
+    ],
+    "medianAbs": [
+     0.062,
+     2.743,
+     5.374
+    ],
+    "meanAbsError": [
+     7.0257,
+     5.9675
+    ],
+    "tooClose": [
+     51,
+     7,
+     5
+    ]
+   },
+   "3": {
+    "n": 40,
+    "meanAbs": [
+     0.3344,
+     19.6868,
+     25.6078
+    ],
+    "medianAbs": [
+     0.0,
+     16.3285,
+     20.25
+    ],
+    "meanAbsError": [
+     25.286,
+     20.928
+    ],
+    "tooClose": [
+     39,
+     2,
+     0
+    ]
+   }
+  }
+ },
+ "columns": [
+  "KAGE",
+  "generated",
+  "professional"
+ ],
+ "measure": "rise over the upper shoulder or reach left of the left shoulder, per 1000 em units",
+ "development": {
+  "dev": {
+   "scope": "dev",
+   "source": "cfbf1f921646c474305bdfce32dbadd7765c19cd2426733036d02ec4d859209a",
+   "models": {
+    "seam": {
+     "sha": "0543b1d4352cc448cd4d032924e31f9f840cf774c54200b66f8932f17a0daff3",
+     "step": 2500
+    },
+    "place": {
+     "sha": "ed767216c6099b12fcedca1f1dc8bf36f8ebf4079293e5dbe55d0085dba05092",
+     "step": 3500
+    },
+    "outer": {
+     "sha": "30dd7491d02662ccdd079d2f9cd8f97fe1661fb30e02c1c3ecf93bf26eb4e8f2",
+     "step": 3000
+    },
+    "surround": {
+     "sha": "fa299b33193c9d65432c9e57b56e002a006fc683e82c288d9056869a7feee75e",
+     "step": 3000
+    },
+    "full": {
+     "sha": "b8dce8f1b897fa6e166e13cca5cc6fdb9b4aed3b676c73ee40eeef3331482927",
+     "step": 3000
+    }
+   },
+   "draw": {
+    "blind": "235932dfcf4e1722464bad82a8c54c5ae4785907059edac08be490a1e4c884ae",
+    "echo-long": "07c9b48e4855af50b6b20e4cb419ffc91a8ddc2185e65a642d3f4b6b50fff5ee"
+   },
+   "reference": "professional endpoint assignment",
+   "tieCredit": 0.5,
+   "print": {
+    "blind": {
+     "all": {
+      "n": 4499,
+      "wins": 3275,
+      "ties": 1,
+      "rate": 0.7280507
+     },
+     "exact": {
+      "n": 318,
+      "wins": 185,
+      "ties": 1,
+      "rate": 0.5833333
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 732,
+       "ties": 1,
+       "rate": 0.6425439
+      },
+      {
+       "n": 2009,
+       "wins": 1605,
+       "ties": 0,
+       "rate": 0.7989049
+      },
+      {
+       "n": 567,
+       "wins": 469,
+       "ties": 0,
+       "rate": 0.8271605
+      },
+      {
+       "n": 783,
+       "wins": 469,
+       "ties": 0,
+       "rate": 0.5989783
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 12,
+       "ties": 1,
+       "rate": 0.4807692
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 288,
+       "wins": 169,
+       "ties": 0,
+       "rate": 0.5868056
+      }
+     ],
+     "macro": 0.7168969
+    },
+    "echo-long": {
+     "all": {
+      "n": 4499,
+      "wins": 3692,
+      "ties": 0,
+      "rate": 0.8206268
+     },
+     "exact": {
+      "n": 318,
+      "wins": 257,
+      "ties": 0,
+      "rate": 0.8081761
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 858,
+       "ties": 0,
+       "rate": 0.7526316
+      },
+      {
+       "n": 2009,
+       "wins": 1729,
+       "ties": 0,
+       "rate": 0.8606272
+      },
+      {
+       "n": 567,
+       "wins": 473,
+       "ties": 0,
+       "rate": 0.8342152
+      },
+      {
+       "n": 783,
+       "wins": 632,
+       "ties": 0,
+       "rate": 0.807152
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 15,
+       "ties": 0,
+       "rate": 0.5769231
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 288,
+       "wins": 238,
+       "ties": 0,
+       "rate": 0.8263889
+      }
+     ],
+     "macro": 0.8136565
+    },
+    "echo-average": {
+     "all": {
+      "n": 4499,
+      "wins": 3331,
+      "ties": 32,
+      "rate": 0.7439431
+     },
+     "exact": {
+      "n": 318,
+      "wins": 160,
+      "ties": 31,
+      "rate": 0.5518868
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 846,
+       "ties": 11,
+       "rate": 0.7469298
+      },
+      {
+       "n": 2009,
+       "wins": 1613,
+       "ties": 0,
+       "rate": 0.802887
+      },
+      {
+       "n": 567,
+       "wins": 446,
+       "ties": 0,
+       "rate": 0.7865961
+      },
+      {
+       "n": 783,
+       "wins": 426,
+       "ties": 21,
+       "rate": 0.5574713
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 13,
+       "ties": 10,
+       "rate": 0.6923077
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 3,
+       "ties": 0,
+       "rate": 0.75
+      },
+      {
+       "n": 288,
+       "wins": 144,
+       "ties": 21,
+       "rate": 0.5364583
+      }
+     ],
+     "macro": 0.7234711
+    },
+    "echo-exchange": {
+     "all": {
+      "n": 4499,
+      "wins": 2436,
+      "ties": 0,
+      "rate": 0.5414537
+     },
+     "exact": {
+      "n": 318,
+      "wins": 74,
+      "ties": 0,
+      "rate": 0.2327044
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 756,
+       "ties": 0,
+       "rate": 0.6631579
+      },
+      {
+       "n": 2009,
+       "wins": 1177,
+       "ties": 0,
+       "rate": 0.5858636
+      },
+      {
+       "n": 567,
+       "wins": 319,
+       "ties": 0,
+       "rate": 0.5626102
+      },
+      {
+       "n": 783,
+       "wins": 184,
+       "ties": 0,
+       "rate": 0.2349936
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 10,
+       "ties": 0,
+       "rate": 0.3846154
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 2,
+       "ties": 0,
+       "rate": 0.5
+      },
+      {
+       "n": 288,
+       "wins": 62,
+       "ties": 0,
+       "rate": 0.2152778
+      }
+     ],
+     "macro": 0.5116563
+    },
+    "seam": {
+     "all": {
+      "n": 4499,
+      "wins": 3720,
+      "ties": 298,
+      "rate": 0.8599689
+     },
+     "exact": {
+      "n": 318,
+      "wins": 9,
+      "ties": 298,
+      "rate": 0.4968553
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 938,
+       "ties": 26,
+       "rate": 0.8342105
+      },
+      {
+       "n": 2009,
+       "wins": 1859,
+       "ties": 0,
+       "rate": 0.925336
+      },
+      {
+       "n": 567,
+       "wins": 527,
+       "ties": 4,
+       "rate": 0.9329806
+      },
+      {
+       "n": 783,
+       "wins": 396,
+       "ties": 268,
+       "rate": 0.6768838
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 0,
+       "ties": 26,
+       "rate": 0.5
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 0,
+       "ties": 4,
+       "rate": 0.5
+      },
+      {
+       "n": 288,
+       "wins": 9,
+       "ties": 268,
+       "rate": 0.4965278
+      }
+     ],
+     "macro": 0.8423527
+    },
+    "place": {
+     "all": {
+      "n": 4499,
+      "wins": 3842,
+      "ties": 0,
+      "rate": 0.8539675
+     },
+     "exact": {
+      "n": 318,
+      "wins": 205,
+      "ties": 0,
+      "rate": 0.6446541
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 919,
+       "ties": 0,
+       "rate": 0.8061404
+      },
+      {
+       "n": 2009,
+       "wins": 1837,
+       "ties": 0,
+       "rate": 0.9143853
+      },
+      {
+       "n": 567,
+       "wins": 515,
+       "ties": 0,
+       "rate": 0.9082892
+      },
+      {
+       "n": 783,
+       "wins": 571,
+       "ties": 0,
+       "rate": 0.7292465
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 22,
+       "ties": 0,
+       "rate": 0.8461538
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 288,
+       "wins": 179,
+       "ties": 0,
+       "rate": 0.6215278
+      }
+     ],
+     "macro": 0.8395153
+    },
+    "outer": {
+     "all": {
+      "n": 4499,
+      "wins": 3155,
+      "ties": 1,
+      "rate": 0.7013781
+     },
+     "exact": {
+      "n": 318,
+      "wins": 242,
+      "ties": 0,
+      "rate": 0.7610063
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 684,
+       "ties": 0,
+       "rate": 0.6
+      },
+      {
+       "n": 2009,
+       "wins": 1466,
+       "ties": 0,
+       "rate": 0.7297163
+      },
+      {
+       "n": 567,
+       "wins": 418,
+       "ties": 0,
+       "rate": 0.7372134
+      },
+      {
+       "n": 783,
+       "wins": 587,
+       "ties": 1,
+       "rate": 0.7503193
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 20,
+       "ties": 0,
+       "rate": 0.7692308
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 288,
+       "wins": 218,
+       "ties": 0,
+       "rate": 0.7569444
+      }
+     ],
+     "macro": 0.7043122
+    },
+    "surround": {
+     "all": {
+      "n": 4499,
+      "wins": 3760,
+      "ties": 0,
+      "rate": 0.8357413
+     },
+     "exact": {
+      "n": 318,
+      "wins": 247,
+      "ties": 0,
+      "rate": 0.7767296
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 814,
+       "ties": 0,
+       "rate": 0.7140351
+      },
+      {
+       "n": 2009,
+       "wins": 1824,
+       "ties": 0,
+       "rate": 0.9079144
+      },
+      {
+       "n": 567,
+       "wins": 505,
+       "ties": 0,
+       "rate": 0.8906526
+      },
+      {
+       "n": 783,
+       "wins": 617,
+       "ties": 0,
+       "rate": 0.7879949
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 22,
+       "ties": 0,
+       "rate": 0.8461538
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 288,
+       "wins": 221,
+       "ties": 0,
+       "rate": 0.7673611
+      }
+     ],
+     "macro": 0.8251493
+    },
+    "full": {
+     "all": {
+      "n": 4499,
+      "wins": 3719,
+      "ties": 0,
+      "rate": 0.8266281
+     },
+     "exact": {
+      "n": 318,
+      "wins": 247,
+      "ties": 0,
+      "rate": 0.7767296
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 773,
+       "ties": 0,
+       "rate": 0.6780702
+      },
+      {
+       "n": 2009,
+       "wins": 1826,
+       "ties": 0,
+       "rate": 0.9089099
+      },
+      {
+       "n": 567,
+       "wins": 517,
+       "ties": 0,
+       "rate": 0.9118166
+      },
+      {
+       "n": 783,
+       "wins": 603,
+       "ties": 0,
+       "rate": 0.7701149
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 19,
+       "ties": 0,
+       "rate": 0.7307692
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 3,
+       "ties": 0,
+       "rate": 0.75
+      },
+      {
+       "n": 288,
+       "wins": 225,
+       "ties": 0,
+       "rate": 0.78125
+      }
+     ],
+     "macro": 0.8172279
+    },
+    "full-average": {
+     "all": {
+      "n": 4499,
+      "wins": 3797,
+      "ties": 0,
+      "rate": 0.8439653
+     },
+     "exact": {
+      "n": 318,
+      "wins": 184,
+      "ties": 0,
+      "rate": 0.5786164
+     },
+     "roles": [
+      {
+       "n": 1140,
+       "wins": 901,
+       "ties": 0,
+       "rate": 0.7903509
+      },
+      {
+       "n": 2009,
+       "wins": 1859,
+       "ties": 0,
+       "rate": 0.925336
+      },
+      {
+       "n": 567,
+       "wins": 524,
+       "ties": 0,
+       "rate": 0.9241623
+      },
+      {
+       "n": 783,
+       "wins": 513,
+       "ties": 0,
+       "rate": 0.6551724
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 26,
+       "wins": 16,
+       "ties": 0,
+       "rate": 0.6153846
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 3,
+       "ties": 0,
+       "rate": 0.75
+      },
+      {
+       "n": 288,
+       "wins": 165,
+       "ties": 0,
+       "rate": 0.5729167
+      }
+     ],
+     "macro": 0.8237554
+    }
+   }
+  },
+  "valid": {
+   "scope": "valid",
+   "source": "3f0c47a748a3a8c7adb4b7cf4af64f5ab1009a17578c3ea3aea55fb11eaba038",
+   "models": {
+    "seam": {
+     "sha": "0543b1d4352cc448cd4d032924e31f9f840cf774c54200b66f8932f17a0daff3",
+     "step": 2500
+    },
+    "place": {
+     "sha": "ed767216c6099b12fcedca1f1dc8bf36f8ebf4079293e5dbe55d0085dba05092",
+     "step": 3500
+    },
+    "outer": {
+     "sha": "30dd7491d02662ccdd079d2f9cd8f97fe1661fb30e02c1c3ecf93bf26eb4e8f2",
+     "step": 3000
+    },
+    "surround": {
+     "sha": "fa299b33193c9d65432c9e57b56e002a006fc683e82c288d9056869a7feee75e",
+     "step": 3000
+    },
+    "full": {
+     "sha": "b8dce8f1b897fa6e166e13cca5cc6fdb9b4aed3b676c73ee40eeef3331482927",
+     "step": 3000
+    }
+   },
+   "draw": {
+    "blind": "235932dfcf4e1722464bad82a8c54c5ae4785907059edac08be490a1e4c884ae",
+    "echo-long": "07c9b48e4855af50b6b20e4cb419ffc91a8ddc2185e65a642d3f4b6b50fff5ee"
+   },
+   "reference": "professional endpoint assignment",
+   "tieCredit": 0.5,
+   "print": {
+    "blind": {
+     "all": {
+      "n": 10867,
+      "wins": 9000,
+      "ties": 11,
+      "rate": 0.8287016
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 3276,
+      "ties": 11,
+      "rate": 0.7360924
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3148,
+       "ties": 9,
+       "rate": 0.7567211
+      },
+      {
+       "n": 4009,
+       "wins": 3714,
+       "ties": 0,
+       "rate": 0.9264156
+      },
+      {
+       "n": 1042,
+       "wins": 935,
+       "ties": 0,
+       "rate": 0.8973129
+      },
+      {
+       "n": 1650,
+       "wins": 1203,
+       "ties": 2,
+       "rate": 0.729697
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 2752,
+       "ties": 9,
+       "rate": 0.7519094
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 2,
+       "ties": 0,
+       "rate": 0.5
+      },
+      {
+       "n": 788,
+       "wins": 522,
+       "ties": 2,
+       "rate": 0.6637056
+      }
+     ],
+     "macro": 0.8275366
+    },
+    "echo-long": {
+     "all": {
+      "n": 10867,
+      "wins": 9951,
+      "ties": 0,
+      "rate": 0.9157081
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 4002,
+      "ties": 0,
+      "rate": 0.897712
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3776,
+       "ties": 0,
+       "rate": 0.906385
+      },
+      {
+       "n": 4009,
+       "wins": 3796,
+       "ties": 0,
+       "rate": 0.9468695
+      },
+      {
+       "n": 1042,
+       "wins": 954,
+       "ties": 0,
+       "rate": 0.915547
+      },
+      {
+       "n": 1650,
+       "wins": 1425,
+       "ties": 0,
+       "rate": 0.8636364
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 3329,
+       "ties": 0,
+       "rate": 0.9080742
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 788,
+       "wins": 669,
+       "ties": 0,
+       "rate": 0.8489848
+      }
+     ],
+     "macro": 0.9081095
+    },
+    "echo-average": {
+     "all": {
+      "n": 10867,
+      "wins": 7851,
+      "ties": 274,
+      "rate": 0.7350695
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 2622,
+      "ties": 270,
+      "rate": 0.6184388
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 2527,
+       "ties": 238,
+       "rate": 0.6351416
+      },
+      {
+       "n": 4009,
+       "wins": 3509,
+       "ties": 0,
+       "rate": 0.8752806
+      },
+      {
+       "n": 1042,
+       "wins": 805,
+       "ties": 1,
+       "rate": 0.7730326
+      },
+      {
+       "n": 1650,
+       "wins": 1010,
+       "ties": 35,
+       "rate": 0.6227273
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 2179,
+       "ties": 236,
+       "rate": 0.6265685
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 3,
+       "ties": 0,
+       "rate": 0.75
+      },
+      {
+       "n": 788,
+       "wins": 440,
+       "ties": 34,
+       "rate": 0.5799492
+      }
+     ],
+     "macro": 0.7265455
+    },
+    "echo-exchange": {
+     "all": {
+      "n": 10867,
+      "wins": 3894,
+      "ties": 0,
+      "rate": 0.3583326
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 598,
+      "ties": 0,
+      "rate": 0.1341409
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 542,
+       "ties": 0,
+       "rate": 0.1301008
+      },
+      {
+       "n": 4009,
+       "wins": 2398,
+       "ties": 0,
+       "rate": 0.5981542
+      },
+      {
+       "n": 1042,
+       "wins": 544,
+       "ties": 0,
+       "rate": 0.5220729
+      },
+      {
+       "n": 1650,
+       "wins": 410,
+       "ties": 0,
+       "rate": 0.2484848
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 397,
+       "ties": 0,
+       "rate": 0.1082924
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 1,
+       "ties": 0,
+       "rate": 0.25
+      },
+      {
+       "n": 788,
+       "wins": 200,
+       "ties": 0,
+       "rate": 0.2538071
+      }
+     ],
+     "macro": 0.3747032
+    },
+    "seam": {
+     "all": {
+      "n": 10867,
+      "wins": 6240,
+      "ties": 4033,
+      "rate": 0.7597773
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 206,
+      "ties": 4033,
+      "rate": 0.4985419
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 571,
+       "ties": 3270,
+       "rate": 0.5295247
+      },
+      {
+       "n": 4009,
+       "wins": 3913,
+       "ties": 0,
+       "rate": 0.9760539
+      },
+      {
+       "n": 1042,
+       "wins": 1008,
+       "ties": 4,
+       "rate": 0.9692898
+      },
+      {
+       "n": 1650,
+       "wins": 748,
+       "ties": 759,
+       "rate": 0.6833333
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 196,
+       "ties": 3270,
+       "rate": 0.4994544
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 0,
+       "ties": 4,
+       "rate": 0.5
+      },
+      {
+       "n": 788,
+       "wins": 10,
+       "ties": 759,
+       "rate": 0.4942893
+      }
+     ],
+     "macro": 0.7895504
+    },
+    "place": {
+     "all": {
+      "n": 10867,
+      "wins": 9381,
+      "ties": 2,
+      "rate": 0.8633478
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 3299,
+      "ties": 2,
+      "rate": 0.7402423
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3127,
+       "ties": 0,
+       "rate": 0.7506001
+      },
+      {
+       "n": 4009,
+       "wins": 3906,
+       "ties": 0,
+       "rate": 0.9743078
+      },
+      {
+       "n": 1042,
+       "wins": 1004,
+       "ties": 0,
+       "rate": 0.9635317
+      },
+      {
+       "n": 1650,
+       "wins": 1344,
+       "ties": 2,
+       "rate": 0.8151515
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 2721,
+       "ties": 0,
+       "rate": 0.7422259
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 2,
+       "ties": 0,
+       "rate": 0.5
+      },
+      {
+       "n": 788,
+       "wins": 576,
+       "ties": 2,
+       "rate": 0.7322335
+      }
+     ],
+     "macro": 0.8758978
+    },
+    "outer": {
+     "all": {
+      "n": 10867,
+      "wins": 9291,
+      "ties": 1,
+      "rate": 0.8550198
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 3943,
+      "ties": 1,
+      "rate": 0.8845895
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3662,
+       "ties": 0,
+       "rate": 0.8790206
+      },
+      {
+       "n": 4009,
+       "wins": 3301,
+       "ties": 0,
+       "rate": 0.8233974
+      },
+      {
+       "n": 1042,
+       "wins": 885,
+       "ties": 0,
+       "rate": 0.8493282
+      },
+      {
+       "n": 1650,
+       "wins": 1443,
+       "ties": 1,
+       "rate": 0.8748485
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 3258,
+       "ties": 0,
+       "rate": 0.888707
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 2,
+       "ties": 0,
+       "rate": 0.5
+      },
+      {
+       "n": 788,
+       "wins": 683,
+       "ties": 1,
+       "rate": 0.8673858
+      }
+     ],
+     "macro": 0.8566487
+    },
+    "surround": {
+     "all": {
+      "n": 10867,
+      "wins": 10109,
+      "ties": 0,
+      "rate": 0.9302475
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 3992,
+      "ties": 0,
+      "rate": 0.8954688
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3727,
+       "ties": 0,
+       "rate": 0.8946231
+      },
+      {
+       "n": 4009,
+       "wins": 3878,
+       "ties": 0,
+       "rate": 0.9673235
+      },
+      {
+       "n": 1042,
+       "wins": 1001,
+       "ties": 0,
+       "rate": 0.9606526
+      },
+      {
+       "n": 1650,
+       "wins": 1503,
+       "ties": 0,
+       "rate": 0.9109091
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 3286,
+       "ties": 0,
+       "rate": 0.8963448
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 788,
+       "wins": 702,
+       "ties": 0,
+       "rate": 0.8908629
+      }
+     ],
+     "macro": 0.9333771
+    },
+    "full": {
+     "all": {
+      "n": 10867,
+      "wins": 10160,
+      "ties": 0,
+      "rate": 0.9349406
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 4054,
+      "ties": 0,
+      "rate": 0.9093764
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 3806,
+       "ties": 0,
+       "rate": 0.9135862
+      },
+      {
+       "n": 4009,
+       "wins": 3856,
+       "ties": 0,
+       "rate": 0.9618359
+      },
+      {
+       "n": 1042,
+       "wins": 1007,
+       "ties": 0,
+       "rate": 0.9664107
+      },
+      {
+       "n": 1650,
+       "wins": 1491,
+       "ties": 0,
+       "rate": 0.9036364
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 3353,
+       "ties": 0,
+       "rate": 0.9146208
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 4,
+       "ties": 0,
+       "rate": 1.0
+      },
+      {
+       "n": 788,
+       "wins": 697,
+       "ties": 0,
+       "rate": 0.8845178
+      }
+     ],
+     "macro": 0.9363673
+    },
+    "full-average": {
+     "all": {
+      "n": 10867,
+      "wins": 8411,
+      "ties": 2,
+      "rate": 0.7740867
+     },
+     "exact": {
+      "n": 4458,
+      "wins": 2505,
+      "ties": 2,
+      "rate": 0.5621355
+     },
+     "roles": [
+      {
+       "n": 4166,
+       "wins": 2404,
+       "ties": 0,
+       "rate": 0.5770523
+      },
+      {
+       "n": 4009,
+       "wins": 3879,
+       "ties": 0,
+       "rate": 0.967573
+      },
+      {
+       "n": 1042,
+       "wins": 1009,
+       "ties": 0,
+       "rate": 0.9683301
+      },
+      {
+       "n": 1650,
+       "wins": 1119,
+       "ties": 2,
+       "rate": 0.6787879
+      }
+     ],
+     "exactRoles": [
+      {
+       "n": 3666,
+       "wins": 2058,
+       "ties": 0,
+       "rate": 0.5613748
+      },
+      {
+       "n": 0,
+       "wins": 0,
+       "ties": 0,
+       "rate": 0.0
+      },
+      {
+       "n": 4,
+       "wins": 2,
+       "ties": 0,
+       "rate": 0.5
+      },
+      {
+       "n": 788,
+       "wins": 445,
+       "ties": 2,
+       "rate": 0.5659898
+      }
+     ],
+     "macro": 0.7979358
+    }
+   }
+  }
+ }
+}

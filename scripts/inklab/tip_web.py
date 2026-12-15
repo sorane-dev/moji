@@ -236,6 +236,9 @@ def edition(root, method, out, dump, limit=0, static=False):
             parser=sha256(script).hexdigest(),
             hints=probes["hints"],
         )
+    exchange = base / "exchange" / "swap.json"
+    if exchange.exists():
+        content["exchange"] = squeeze(exchange.read_bytes())
     source = base / "atlas.jsonl"
     meta = json.loads((base / "atlas.json").read_text())
     if hash_of(source) != meta["sha"]:
@@ -318,6 +321,7 @@ def emit(root, method, out, dump, limit, static):
             "tip_guard",
             "tip_paper",
             "tip_choice",
+            "tip_swap",
             "nibs",
         ]
     ]
