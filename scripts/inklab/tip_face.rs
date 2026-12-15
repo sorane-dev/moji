@@ -33,6 +33,7 @@ struct Draw<'a> {
     prev: [f64; 2],
     start: [f64; 2],
     count: usize,
+    first: usize,
     open: bool,
     bad: bool,
 }
@@ -42,7 +43,7 @@ impl Draw<'_> {
             f64::from(x) * self.scale,
             self.baseline - f64::from(y) * self.scale,
         ];
-        if !p.iter().all(|u| u.is_finite() && u.abs() <= 4096.0) {
+        if !p.iter().all(|u| u.is_finite()) {
             self.bad = true
         }
         p
@@ -77,6 +78,7 @@ impl OutlineBuilder for Draw<'_> {
             self.close()
         }
         let p = self.point(x, y);
+        self.first = self.buf.len();
         self.start = p;
         self.prev = p;
         self.add(&[0., p[0], p[1]]);
@@ -101,6 +103,11 @@ impl OutlineBuilder for Draw<'_> {
     fn close(&mut self) {
         if self.open {
             self.line(self.start);
+            // TT control-only single points do not describe any ink.
+            // Discard them before enforcing the visible coordinate limit.
+            if self.buf.len() == self.first + 3 {
+                self.buf.truncate(self.first);
+            }
             self.open = false
         }
     }
@@ -145,6 +152,7 @@ pub extern "C" fn letter(cp: u32, index: u32) -> i32 {
                 prev: [0.; 2],
                 start: [0.; 2],
                 count: 0,
+                first: 0,
                 open: false,
                 bad: false,
             };
@@ -154,7 +162,7 @@ pub extern "C" fn letter(cp: u32, index: u32) -> i32 {
             if p.open {
                 p.close()
             }
-            if p.bad {
+            if p.bad || p.buf.iter().any(|z| z.abs() > 4096.) {
                 return -2;
             }
             p.buf.len() as i32

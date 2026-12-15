@@ -137,7 +137,8 @@ self.onmessage=async e=>{
   try{
     const {file,wasm,index,guides}=e.data;
     const core=(await WebAssembly.instantiate(wasm,{})).instance.exports;
-    const faces=openFace(core,file,index);
+    const faces=file?openFace(core,file,index):1;
+    if(e.data.controls){postMessage({faces,rows:readPrinted(core,e.data)});return}
     postMessage({faces,...scanFace(core,index,guides)});
   }catch(e){
     postMessage({error:e instanceof WebAssembly.RuntimeError?"フォントを読み込めません。ファイルを確認してください。":String(e.message||e)});
