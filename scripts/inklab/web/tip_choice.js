@@ -30,7 +30,9 @@ function trials(){
   const cards=entries.map(t=>{
     const a=[],b=[];
     for(const [i,c] of Array.from(t.word).entries()){
-      const design=renderPlan(c,hand(),{},false);
+      // Always start with the shipped KAGE geometry. Don't consult the
+      // edited letter, a private replacement, or post-study settings.
+      const h=hand(),design=designSlots(pen,h,book.get(c,h.sans),[],.57);
       const index=design.cuts.findIndex(cut=>cut.stroke+1===t.stroke&&cut.kind===t.kind);
       if(i===t.focus){
         if(index<0)throw Error("比較用の画が見つかりません。");
@@ -105,7 +107,7 @@ function showAnswers(){
   $("questions").innerHTML='<h3>今回の選択</h3><p id="blindName"></p><table><thead><tr><th>条件</th><th>生成案</th><th>KAGE</th><th>判別なし</th></tr></thead><tbody>'+classes+'</tbody></table><p class="fine">一人の16問の結果です。同じ形に戻した場合も「判別なし」に含めます。一つの書体の優劣を決めるものではありません。</p><div class="row"><button id="saveAnswers" class="solid">結果を保存</button><button id="restart">もう一度</button></div><details><summary>各問の内訳</summary><table><thead><tr><th>語</th><th>筆端</th><th>配置</th><th>選択</th></tr></thead><tbody>'+rows+"</tbody></table></details>";
   $("blindName").textContent="手本　"+hand().name;
   $("saveAnswers").onclick=()=>{
-    const data={schema:"moji-nibs-study-1",trial:session.uid,model:session.model,finish:session.corner,style:session.style,items,answers};
+    const data={schema:"moji-nibs-study-1",trial:session.uid,model:session.model,finish:session.corner,style:session.style,condition:"fixed-base-057",engine:tipsData.preset["kage.jsonl"],items,answers};
     download(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}),"nibs-vote-"+session.uid.slice(0,8)+".json");
   };
   $("restart").onclick=beginTrial;

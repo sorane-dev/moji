@@ -117,7 +117,33 @@ class TipPen{
       p.push([depth*Math.sin(t*Math.PI)+200*a,width*(.5-t)+200*b]);
     }
     p[0]=[0,width*.5];p[96]=[0,-width*.5];
+    Object.defineProperty(p,"code",{value:code.slice()});
     return p;
+  }
+  leading(points,kind){
+    const [a,b]=[[.23,-1],[1,0],[1,-.2],[-.08,1]][kind];
+    const logit=points.map(([x,y])=>(x*a+y*b)*.25),max=Math.max(...logit);
+    let wx=0,wy=0,sum=0;
+    for(let j=0;j<points.length;j++){
+      const w=Math.exp(logit[j]-max);sum+=w;wx+=w*points[j][0];wy+=w*points[j][1];
+    }
+    return [wx/sum,wy/sum];
+  }
+  redirect(queries,points,motions){
+    const n=queries.length;
+    if(!tipsData.aim||!n||n>256||n!==points.length||n!==motions.length)
+      throw Error("先端の位置を指定できません。");
+    const input=this.buffer(n*60);
+    for(let i=0;i<n;i++){
+      const {f,kind}=queries[i],begin=60*i;
+      input.set(shapeInput(kind,f),begin);
+      input.set(points[i].code,begin+16);
+      input.set(this.leading(points[i],kind).map(v=>v/110),begin+56);
+      input.set(motions[i].map(x=>x/50),begin+58);
+    }
+    const ptr=this.core.redirect();
+    const out=new Float32Array(this.core.memory.buffer,ptr,n*40);
+    return queries.map(({f},i)=>this.path(out.subarray(i*40,i*40+40),f[2],f[3]));
   }
   examples(hand,kind){
     const refs=hand.refs;

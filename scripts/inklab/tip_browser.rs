@@ -29,11 +29,12 @@ impl Net {
     fn norm(&self, key: &str, x: &[f32]) -> Vec<f32> {
         let w = &self.vecs[&format!("{key}.weight")];
         let b = &self.vecs[&format!("{key}.bias")];
-        assert_eq!(w.len(), N);
+        let width = w.len();
+        assert!(width > 0 && x.len() % width == 0 && b.len() == width);
         let mut dst = vec![0.; x.len()];
-        for (a, y) in x.chunks_exact(N).zip(dst.chunks_exact_mut(N)) {
+        for (a, y) in x.chunks_exact(width).zip(dst.chunks_exact_mut(width)) {
             layer_norm(a, y);
-            for i in 0..N {
+            for i in 0..width {
                 y[i] = y[i] * w[i] + b[i]
             }
         }
@@ -203,6 +204,31 @@ pub extern "C" fn draw(steps: usize) -> *const f32 {
     })
 }
 
+/// Input is a description of the cut, current code, current landmark and
+/// desired displacement. Output is the new code, still in the shared basis.
+#[unsafe(no_mangle)]
+pub extern "C" fn redirect() -> *const f32 {
+    const STRIDE: usize = 16 + K + 4;
+    PEN.with_borrow_mut(|p| {
+        let n = p.exchange.len();
+        assert!(n > 0 && n % STRIDE == 0 && n <= STRIDE * 256);
+        let mut y = p.net.linear("aim.entry", &p.exchange);
+        p.net.blocks("aim.body", &mut y);
+        let w = p.net.linear("aim.exit", &p.net.norm("aim.body.3", &y));
+        let mut values = Vec::with_capacity(n / STRIDE * K);
+        for (entry, weights) in p.exchange.chunks_exact(STRIDE).zip(w.chunks_exact(K * 2)) {
+            for j in 0..K {
+                values.push(
+                    entry[16 + j]
+                        + entry[STRIDE - 2] * weights[j]
+                        + entry[STRIDE - 1] * weights[j + K],
+                );
+            }
+        }
+        p.exchange = values;
+        p.exchange.as_ptr()
+    })
+}
 mod tip_curves;
 const OBS: usize = 1 + 8 + 194 + 97 * 4;
 const EDGES: usize = 46;

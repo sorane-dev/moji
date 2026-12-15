@@ -10,6 +10,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from shutil import which
 import tempfile
 from threading import Thread
 from urllib.parse import urlsplit
@@ -19,7 +20,7 @@ import json
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import RecordingPen
 from PIL import ImageFont
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from sources import ROOT, fonts
 from tip_web import OUT
@@ -85,6 +86,174 @@ def download(page, selector):
     with page.expect_download() as info:
         page.locator(selector).click()
     return info.value.path().read_bytes()
+
+
+def inspect_specimen(page, folder):
+    page.locator("#openSource").click()
+    font = page.locator("#faceInput")
+    available = fonts(ROOT)
+    font.set_input_files({"name": "bad.otf", "mimeType": "font/otf", "buffer": b"xyz"})
+    expect(page.locator("#faceStatus")).to_contain_text("読めません")
+    font.set_input_files(available["NotoSerifCJK-Regular"])
+    adopt = page.locator("#faceAdopt")
+    expect(adopt).to_be_enabled()
+    expect(page.locator("#faceRows button")).to_have_count(28)
+    assert page.locator("#faceIndex option").count() == 5
+    page.locator("#faceIndex").select_option("2")
+    expect(page.locator("#faceRows button")).to_have_count(29)
+    page.locator("#faceIndex").select_option("0")
+    expect(page.locator("#faceRows button")).to_have_count(28)
+    page.set_viewport_size({"width": 320, "height": 720})
+    assert page.evaluate(
+        "document.querySelector('#popup').scrollWidth<=document.querySelector('#popup').clientWidth"
+    )
+    page.set_viewport_size({"width": 1240, "height": 815})
+    right = page.locator(".sampleSet").nth(2).locator("button")
+    assert right.count() == 2
+    right.nth(0).click()
+    right.nth(1).click()
+    expect(adopt).to_be_disabled()
+    right.nth(0).click()
+    expect(adopt).to_be_enabled()
+    expect(page.locator("#faceCount")).to_contain_text("27")
+    page.locator("#faceName").fill("試作")
+    hand = download(page, "#faceDownload")
+    assert set(json.loads(hand)["sample"]) == {"name", "sans", "rows", "joins"}
+    assert b"NotoSerifCJK" not in hand
+    adopt.click()
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.inner_text("#draftTitle") == "試作"
+    assert page.evaluate("hand().counts") == [17, 6, 1, 3]
+    custom = page.evaluate("compound(design.shapes)")
+    page.locator("#style").select_option("BIZUDMincho-Regular")
+    assert page.evaluate("compound(design.shapes)") != custom
+    ref = folder / "hand.json"
+    ref.write_bytes(hand)
+    page.locator("#openSource").click()
+    page.locator("#sourceFile").set_input_files(ref)
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.evaluate("compound(design.shapes)") == custom
+    page.locator("#openSource").click()
+    page.locator("#faceInput").set_input_files(available["BIZUDGothic-Regular"])
+    page.locator("#faceKind").select_option("1")
+    expect(adopt).to_be_enabled()
+    assert page.locator("#faceIndexBox").is_hidden()
+    adopt.click()
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.evaluate("hand().sans===true")
+    assert "ゴシック" in page.inner_text("#engine")
+    page.locator("#style").select_option("NotoSerifCJK-Regular")
+
+
+def inspect_edits(page, folder):
+    def click(i):
+        page.locator("#" + i).click()
+
+    def packed():
+        return page.evaluate("compound(design.shapes)")
+
+    def preview():
+        click("lookAt")
+        expect(page.locator("#lookAt")).to_be_enabled()
+
+    def reopened(source):
+        click("openSource")
+        page.locator("#sourceFile").set_input_files(source)
+        page.wait_for_selector("#popup", state="hidden")
+
+    assert page.is_checked("#protect")
+    page.locator("#style").select_option("NotoSerifCJK-Regular")
+    page.evaluate("async ()=>await chooseGlyph('幅')")
+    page.locator("#aimPanel summary").click()
+    page.wait_for_selector("#grip", state="attached")
+    assert page.evaluate("design.cuts.some(t=>t.reason==='aimed')")
+    original = packed()
+    view = page.locator("#newTip")
+    view.scroll_into_view_if_needed()
+    rect = view.bounding_box()
+    x, y = rect["x"] + rect["width"] * 0.5, rect["y"] + rect["height"] * 0.5
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 11, y - 5, steps=8)
+    page.mouse.up()
+    assert original != packed()
+    click("back")
+    assert original == packed()
+    page.locator("#aimY").press("ArrowLeft")
+    assert original != packed()
+    click("aimReset")
+    assert original == packed()
+    for width in (320, 375):
+        page.set_viewport_size({"width": width, "height": 720})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    click("ownFile")
+    assert page.evaluate(
+        """proposeCode("name | related | data\\n----+-----\\ncustom | | 99:0:0:0:0:200:200:u6728\\nu6728 | | 1:0:0:20:40:180:40")==='U+E000'"""
+    )
+    for bad, why in [
+        ("gone | | 99:0:0:0:0:200:200:dep", "ありません"),
+        ("cycle | | 99:0:0:0:0:200:200:cycle", "循環"),
+        ("1:0:0:1:66666:1:1", "数値"),
+    ]:
+        page.locator("#recipe").fill(bad)
+        preview()
+        assert page.locator("#ownUse").is_disabled()
+        assert why in page.inner_text("#ownStatus")
+    example = folder / "dependency.txt"
+    example.write_text(page.evaluate("tipsData.port.example"))
+    page.locator("#drawingFile").set_input_files(example)
+    expect(page.locator("#assign")).to_have_value("U+20BB7")
+    preview()
+    assert page.locator("#ownPreview figure").count() == 2
+    assert page.evaluate(
+        "document.querySelector('#popup').scrollWidth<=document.querySelector('#popup').clientWidth"
+    )
+    click("ownUse")
+    assert page.evaluate("state.c==='𠮷'")
+    click("ownFile")
+    click("freeSample")
+    preview()
+    click("ownUse")
+    assert page.locator("#letter").input_value() == "U+E000"
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({"width": 1240, "height": 815})
+    page.locator("#style").select_option("KaiseiOpti-Regular")
+    # A one-letter export must retain other drafts in the disclosed project.
+    click("save")
+    assert "2字" in page.inner_text("#saveFiles")
+    assert len(json.loads(download(page, "#jsonOnly"))["kage"]["files"]) == 2
+    click("closePopup")
+    page.locator("#words").fill("𠮷　木　\ue000")
+    page.locator("#words").press("Enter")
+    expect(page.locator("#line button")).to_have_count(3)
+    page.locator("#aimX").press("ArrowRight")
+    assert page.evaluate("shiftValue()[0]===1")
+    edited = packed()
+    click("save")
+    path = folder / "edits.json"
+    with ZipFile(BytesIO(download(page, "#zip"))) as archive:
+        assert archive.testzip() is None
+        assert archive.read("kage/U+20BB7.txt").decode() == example.read_text().strip()
+        assert archive.read("kage/U+E000.txt").decode() == page.evaluate("scratchKage")
+        path.write_bytes(archive.read("nibs.json"))
+        otf = next(x for x in archive.namelist() if x.endswith(".otf"))
+        inspect_font(archive.read(otf), "𠮷木\ue000")
+    click("closePopup")
+    page.reload()
+    page.wait_for_selector("#workspace")
+    reopened(path)
+    assert page.evaluate("personal.size===2&&shiftValue()[0]===1")
+    assert packed() == edited
+    click("revise")
+    click("ownClear")
+    assert page.evaluate("personal.size===1&&state.c==='木'")
+    legacy = json.loads((folder / "read.json").read_bytes())
+    legacy.update(schema="moji-nibs-edit-1")
+    for k in ("protect", "aim"):
+        legacy.pop(k)
+    path.write_text(json.dumps(legacy))
+    reopened(path)
+    assert page.evaluate("!personal.size&&!state.protect")
 
 
 def inspect_page(page, source, folder, reference, online=False):
@@ -220,12 +389,37 @@ def inspect_page(page, source, folder, reference, online=False):
     assert sum(t["small"] for t in answer["items"]) == 8
     assert sum(t["left"] for t in answer["items"]) == 8
     assert len(answer["answers"]) == 16
+    assert answer["condition"] == "fixed-base-057"
     assert all(t["px"] > 0 for t in answer["answers"])
     click("blindClose")
+    # Poison every study slot with an invalid private replacement. The
+    # printed study pair is required to ignore all of them as well as edits.
+    assert page.evaluate("""()=>{
+      const originals=personal,prev=state.protect;
+      try{
+        personal=new Map(Array.from(tipsData.letters,c=>[c,{row:[[],[]]}]));
+        const trial=trials();
+        return trial.cards.every((pair,i)=>{
+          const t=trial.items[i];
+          return Array.from(t.word).every((c,j)=>{
+            const h=hand(),p=designSlots(pen,h,book.get(c,h.sans),[],.57);
+            const slot=p.cuts.findIndex(c=>c.stroke+1===t.stroke&&c.kind===t.kind);
+            return pair.every((cell,k)=>{
+              const svg=svgBox(inkPath(strokePaths(p,n=>j===t.focus&&n===slot?+t.left!==k:t.context)));
+              return cell.includes(svg);
+            });
+          });
+        });
+      }finally{personal=originals;state.protect=prev}
+    }""")
     click("credits")
     page.wait_for_selector("#notices pre", state="attached")
     assert "GlyphWiki" in page.inner_text("#notices")
     click("closePopup")
+    if page.evaluate("!!tipsData.reader") and reference:
+        inspect_specimen(page, folder)
+    if page.evaluate("!!tipsData.port"):
+        inspect_edits(page, folder)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert (
@@ -243,7 +437,7 @@ def inspect_page(page, source, folder, reference, online=False):
     print(
         "pass",
         urlsplit(source).scheme,
-        "geometry, narrow layouts, CFF, replay, blind deck",
+        "geometry, narrow layouts, CFF, replay, blind deck, adjustments and KAGE input",
         "with site blocks and report" if online else "offline",
         flush=True,
     )
@@ -277,7 +471,7 @@ def run(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--browser", default="/usr/bin/google-chrome")
+    p.add_argument("--browser", default=which("google-chrome") or which("chromium"))
     p.add_argument("--page", type=Path, default=OUT)
     p.add_argument("--site", type=Path)
     p.add_argument("--sample", action="store_true")

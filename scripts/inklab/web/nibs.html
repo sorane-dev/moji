@@ -19,7 +19,7 @@
   <h1>筆端の実験室</h1>
   <p>字の骨格を保ったまま、手本16字から鱗・払い・はねを描き直します。</p>
  </div>
- <div class="row tools"><button id="openSource" class="quiet">手本・編集の読込</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
+ <div class="row tools"><button id="ownFile" class="quiet" hidden>骨格を持ち込む</button><button id="openSource" class="quiet">フォント・編集を開く</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
 </section>
 <div id="progress" role="status">生成モデルを準備しています…</div>
 <noscript>このページの作字と比較には JavaScript と WebAssembly が必要です。</noscript>
@@ -27,11 +27,12 @@
 <section id="editor" aria-label="筆端の作字">
  <div class="setup">
   <div class="types">
-   <form id="lookup"><label for="letter">漢字</label><input id="letter" value="木" maxlength="4" autocomplete="off" spellcheck="false"><button title="この字を表示" aria-label="この字を表示">→</button></form>
+   <form id="lookup"><label for="letter">漢字</label><input id="letter" value="木" maxlength="8" autocomplete="off" spellcheck="false"><button title="この字を表示" aria-label="この字を表示">→</button></form>
    <div id="picks" class="row" aria-label="おすすめの漢字"></div>
   </div>
   <div class="choose"><label for="style">手本</label><select id="style"></select><button id="handInfo" aria-label="手本の筆端を見る">手本を見る</button></div>
  </div>
+ <div id="personal" class="row" hidden><span class="fine">持ち込み</span><div id="personalList" class="row"></div><button class="textbutton" id="revise" hidden>この骨格を編集</button></div>
  <div id="warning" role="alert" hidden></div>
  <div class="desk">
   <section class="pair" aria-label="同じ骨格での比較">
@@ -64,6 +65,13 @@
      <button id="original">元に戻す</button>
     </div>
     <p id="explain" class="fine"></p>
+    <details id="aimPanel" hidden>
+     <summary>先端の位置を調整</summary>
+     <p class="fine">右の拡大図をドラッグするか、下で指定します。切り口を固定し、先端までの曲線を描き直します。</p>
+     <label class="aimRange">左右<input type="range" id="aimX" min="-48" max="48" step="1" value="0"><output for="aimX" id="aimXValue">0</output></label>
+     <label class="aimRange">上下<input type="range" id="aimY" min="-48" max="48" step="1" value="0"><output for="aimY" id="aimYValue">0</output></label>
+     <div class="row spread"><span class="fine">全角1,000に対する移動の指定量</span><button id="aimReset" class="textbutton">位置を戻す</button></div>
+    </details>
    </div>
    <p id="noTip" hidden>この字には切り分けられる筆端がありません。元の形を保っています。</p>
    <div class="row spread tools footControls">
@@ -71,6 +79,10 @@
     <button class="textbutton" id="resetGlyph">この字をリセット</button>
    </div>
   </aside>
+ </div>
+ <div id="contactOption" hidden>
+  <label class="tick"><input type="checkbox" id="protect" checked>自動生成で画の接触を保つ</label>
+  <span class="fine" id="contactNote" role="status"></span>
  </div>
  <div id="smoothing" hidden><label class="tick"><input type="checkbox" id="smooth" checked>手本に角がないとき、滑らかにつなぐ</label><span class="fine">追加の試みです。まれにある角も消えるため、切り替えて確認してください。</span></div>
 </section>
@@ -81,7 +93,7 @@
  </div>
  <div id="line" aria-label="文字を押して編集"></div>
  <div class="compose">
-  <form id="reprint"><input id="words" aria-label="試し刷りの漢字列" autocomplete="off" spellcheck="false" maxlength="64" value="木立　小川　水面　春風　森林　活字"><button>組み直す</button></form>
+  <form id="reprint"><input id="words" aria-label="試し刷りの漢字列" autocomplete="off" spellcheck="false" maxlength="128" value="木立　小川　水面　春風　森林　活字"><button>組み直す</button></form>
   <p id="lineHelp" class="fine">字を押すと編集できます。選択字とここに並ぶ漢字を一緒に保存します。</p>
  </div>
 </section>
@@ -112,7 +124,7 @@
  </div>
  <div class="memo">
   <strong>全16問　／　選択中の手本</strong>
-  <p>左右の順番は無作為です。比較するのは元のKAGEと標準の生成案です。編集や追加の滑らかさ調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
+  <p>左右の順番は無作為です。比較するのは元のKAGEと標準の生成案です。手動編集、画の接触や滑らかさの追加調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
   <p>回答は送信されません。最後に方式名を開いて、手元に結果を保存できます。</p>
  </div>
 </section>
@@ -135,7 +147,7 @@
    <tr><th>はね</th><td>26.98</td><td>26.98</td><td>20.62</td></tr>
   </tbody>
   <tfoot><tr><th>4種平均</th><td>21.95</td><td>20.93</td><td>18.14</td></tr></tfoot></table>
-  <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。</p>
+  <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。表と目隠し比較では、画の接触と滑らかさの追加調整を使いません。</p>
  </div>
 </section>
 <details class="method">

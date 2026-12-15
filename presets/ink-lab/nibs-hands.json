@@ -1,0 +1,524 @@
+{
+ "page": "7754ed0949d959d8330392fb2022645a31d3eccf1b9f133e2a2c2a3fbeed851d",
+ "reader": "850ac41908170ae66809482a0251ed7944e56b3f8503a31fed895400809289a2",
+ "parser": "439d66b93ae49c580d1c65bb466455084bbf3d4fc9e33219142bba44af42b4b9",
+ "summary": {
+  "reference": 831,
+  "candidate": 831,
+  "matched": 831,
+  "worst": 0.0320304407273308,
+  "corners": 5.960464477539063e-08,
+  "output": {
+   "arcs": 2940,
+   "mean": 0.0008347815079900385,
+   "maximum": 0.022730233058958965,
+   "changedDecisions": 0
+  }
+ },
+ "sets": {
+  "NotoSerifCJK-Light": {
+   "sha": "0a8fad491c0c2bf29b5b87e1e338c24162752713dec35f35acb48743a29ce433",
+   "hints": 12,
+   "available": 11,
+   "reference": 29,
+   "candidate": 29,
+   "matched": 29,
+   "mean": 0.00209800075117426,
+   "worst": 0.0320304407273308,
+   "seamMax": 0.005026730186134281,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.002289206511792552,
+    "maximum": 0.022730233058958965,
+    "changedDecisions": 0
+   }
+  },
+  "NotoSerifCJK-Regular": {
+   "sha": "5d9c31a059600193c9d7968a998bde886ccdc77e934006ad243b41794c496a7d",
+   "hints": 12,
+   "available": 11,
+   "reference": 28,
+   "candidate": 28,
+   "matched": 28,
+   "mean": 0.0009618404841045079,
+   "worst": 0.007017235095245284,
+   "seamMax": 0.0045531163214507725,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0009305682528287015,
+    "maximum": 0.00923672584020845,
+    "changedDecisions": 0
+   }
+  },
+  "NotoSerifCJK-Bold": {
+   "sha": "1505ee3b9c0890fae6302ee0e9c6fd74d690f4a55a6ace1d9944f3f6352d622d",
+   "hints": 12,
+   "available": 11,
+   "reference": 25,
+   "candidate": 25,
+   "matched": 25,
+   "mean": 0.000678989250064397,
+   "worst": 0.004220770506631181,
+   "seamMax": 0.005705729965739346,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00038728879211173206,
+    "maximum": 0.00364980929878635,
+    "changedDecisions": 0
+   }
+  },
+  "ShipporiMincho-Regular": {
+   "sha": "769b5269f0f9bc6534b352c0e6bd856a566e03ff788f107191c2d835863570b2",
+   "hints": 12,
+   "available": 11,
+   "reference": 32,
+   "candidate": 32,
+   "matched": 32,
+   "mean": 0.0011262127065671673,
+   "worst": 0.007592720165659201,
+   "seamMax": 0.005112676011647509,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00109001061391782,
+    "maximum": 0.005805501792920524,
+    "changedDecisions": 0
+   }
+  },
+  "ShipporiMincho-Bold": {
+   "sha": "63bc4eddc74793f671c3ab827c5175e773ffbe569d0bf50ee65375ea9e3bc286",
+   "hints": 12,
+   "available": 11,
+   "reference": 28,
+   "candidate": 28,
+   "matched": 28,
+   "mean": 0.0011393939040638217,
+   "worst": 0.007539655652513549,
+   "seamMax": 0.004838318029579412,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0007819331526399174,
+    "maximum": 0.009162374738911011,
+    "changedDecisions": 0
+   }
+  },
+  "ZenOldMincho-Regular": {
+   "sha": "4c051a78a21c4e8e9dccf1c754776d33f356b8cc6ef95d9b64761b9bae814b84",
+   "hints": 12,
+   "available": 11,
+   "reference": 28,
+   "candidate": 28,
+   "matched": 28,
+   "mean": 0.00046963920202200144,
+   "worst": 0.0026666383978285846,
+   "seamMax": 0.002384848997922259,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0004915688318176318,
+    "maximum": 0.002635310292335075,
+    "changedDecisions": 0
+   }
+  },
+  "ZenOldMincho-Bold": {
+   "sha": "d6b95c1ff45c8dac153d28961e4c37d7d03b648330c71f884d124dc652a13c0d",
+   "hints": 12,
+   "available": 11,
+   "reference": 24,
+   "candidate": 24,
+   "matched": 24,
+   "mean": 0.0010409818904188748,
+   "worst": 0.005871260673906545,
+   "seamMax": 0.00403643839310825,
+   "corners": 0,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0011439047675855206,
+    "maximum": 0.007653004681453754,
+    "changedDecisions": 0
+   }
+  },
+  "KaiseiOpti-Regular": {
+   "sha": "990cfb1fb00f311c8975c2c5f4778b2fe5462fd5eabf0884828a323dad3f18c0",
+   "hints": 12,
+   "available": 11,
+   "reference": 35,
+   "candidate": 35,
+   "matched": 35,
+   "mean": 0.0002629391704714178,
+   "worst": 0.001629817895953876,
+   "seamMax": 0.0014799495487538017,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00019974756026003328,
+    "maximum": 0.0014865559082020594,
+    "changedDecisions": 0
+   }
+  },
+  "KaiseiOpti-Bold": {
+   "sha": "48e0a6e35903eeaea2b9559ac62cbe83dac701b2c9355c7cff8927722c965acc",
+   "hints": 12,
+   "available": 11,
+   "reference": 33,
+   "candidate": 33,
+   "matched": 33,
+   "mean": 0.00020310121778338992,
+   "worst": 0.001795820212023553,
+   "seamMax": 0.0021374115098771276,
+   "corners": 2.9802322387695312e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00016154729418522976,
+    "maximum": 0.0011234014286852208,
+    "changedDecisions": 0
+   }
+  },
+  "KaiseiHarunoUmi-Regular": {
+   "sha": "176e2dac3ffb1659dd85c90666a3ee19d2bb4fce8a8a2315fe630625ac5ab6a7",
+   "hints": 12,
+   "available": 11,
+   "reference": 35,
+   "candidate": 35,
+   "matched": 35,
+   "mean": 0.0002629391704714178,
+   "worst": 0.001629817895953876,
+   "seamMax": 0.0014799495487538017,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00019974756026003328,
+    "maximum": 0.0014865559082020594,
+    "changedDecisions": 0
+   }
+  },
+  "HinaMincho-Regular": {
+   "sha": "8395fafa0c2721b4b5c274031e1336fea0f703d908b175ee21f8ba2f1ad566a0",
+   "hints": 12,
+   "available": 11,
+   "reference": 33,
+   "candidate": 33,
+   "matched": 33,
+   "mean": 0.000875439326769802,
+   "worst": 0.005747036965076297,
+   "seamMax": 0.003927108519655809,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.000806660729662685,
+    "maximum": 0.006093073797222275,
+    "changedDecisions": 0
+   }
+  },
+  "SawarabiMincho-Regular": {
+   "sha": "1f27e6b0c2543a311c31d2ba3e895e50028069bd24b5e0d20a5b6e0a0b03e9c4",
+   "hints": 12,
+   "available": 11,
+   "reference": 26,
+   "candidate": 26,
+   "matched": 26,
+   "mean": 0.0010432335566000852,
+   "worst": 0.005707472650109702,
+   "seamMax": 0.007069088455575598,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0006728558636505376,
+    "maximum": 0.004086634614172582,
+    "changedDecisions": 0
+   }
+  },
+  "BIZUDMincho-Regular": {
+   "sha": "468ee6d9b149ca144809e03841bf18740ecf014e055a00da6ecaf1aaf4165af2",
+   "hints": 12,
+   "available": 11,
+   "reference": 31,
+   "candidate": 31,
+   "matched": 31,
+   "mean": 0.0008659267263550353,
+   "worst": 0.006238012290257483,
+   "seamMax": 0.006412675171964802,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.000753470186502436,
+    "maximum": 0.004579307464608395,
+    "changedDecisions": 0
+   }
+  },
+  "BIZUDMincho-Bold": {
+   "sha": "1f077f8f84c1e09d5c4acdd6828048180c2f733ae5ae13271f48cf01bee4ae83",
+   "hints": 12,
+   "available": 11,
+   "reference": 25,
+   "candidate": 25,
+   "matched": 25,
+   "mean": 0.0006428866687087624,
+   "worst": 0.0067765213871993045,
+   "seamMax": 0.0027002728165082444,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.00044559030932734146,
+    "maximum": 0.0034039018463995186,
+    "changedDecisions": 0
+   }
+  },
+  "NotoSansCJK-Regular": {
+   "sha": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+   "hints": 12,
+   "available": 11,
+   "reference": 29,
+   "candidate": 29,
+   "matched": 29,
+   "mean": 0.0010908938135736261,
+   "worst": 0.00935617357220473,
+   "seamMax": 0.008499553761840556,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0012129698017035878,
+    "maximum": 0.0057751626039324044,
+    "changedDecisions": 0
+   }
+  },
+  "NotoSansCJK-Bold": {
+   "sha": "faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb",
+   "hints": 12,
+   "available": 11,
+   "reference": 23,
+   "candidate": 23,
+   "matched": 23,
+   "mean": 0.0007168044455247644,
+   "worst": 0.005756848269676181,
+   "seamMax": 0.004301670432177366,
+   "corners": 2.9802322387695312e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.001121131399439317,
+    "maximum": 0.0075634365263053975,
+    "changedDecisions": 0
+   }
+  },
+  "ZenKakuGothicNew-Regular": {
+   "sha": "b840cd07a67d89cacca44249ae49aa99ee7640eb5ce623be8d8983d6aabac801",
+   "hints": 12,
+   "available": 11,
+   "reference": 33,
+   "candidate": 33,
+   "matched": 33,
+   "mean": 0.0006749743886649977,
+   "worst": 0.00518391362407975,
+   "seamMax": 0.0033882454053134024,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0006293159962820834,
+    "maximum": 0.004781811186025093,
+    "changedDecisions": 0
+   }
+  },
+  "ZenKakuGothicNew-Bold": {
+   "sha": "0081cedabc4921982fcd061f845a005664ac7fb642af2dd34b4007bc63ccd235",
+   "hints": 12,
+   "available": 11,
+   "reference": 28,
+   "candidate": 28,
+   "matched": 28,
+   "mean": 0.0005190502134067735,
+   "worst": 0.0037323817157643296,
+   "seamMax": 0.002378102679917191,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0005341873442663747,
+    "maximum": 0.0037992114589781236,
+    "changedDecisions": 0
+   }
+  },
+  "MPLUS1p-Regular": {
+   "sha": "2f294ad496432b1608f070d310e3aa2adcf1de4af429f4901df97ec4bd361ed1",
+   "hints": 12,
+   "available": 11,
+   "reference": 25,
+   "candidate": 25,
+   "matched": 25,
+   "mean": 0.001207143788132764,
+   "worst": 0.012648355324172621,
+   "seamMax": 0.006935326377995319,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0018719478561893296,
+    "maximum": 0.01455086238086841,
+    "changedDecisions": 0
+   }
+  },
+  "BIZUDGothic-Regular": {
+   "sha": "709fcd41e3209fb765da750472f55ccdf925653e9fa7e1eb007cb65c8f749c75",
+   "hints": 12,
+   "available": 11,
+   "reference": 30,
+   "candidate": 30,
+   "matched": 30,
+   "mean": 0.0009004713071504735,
+   "worst": 0.008408940973066367,
+   "seamMax": 0.004429266869881753,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0005685274776054746,
+    "maximum": 0.0054335749274959586,
+    "changedDecisions": 0
+   }
+  },
+  "BIZUDGothic-Bold": {
+   "sha": "98a528b6b638463041968783cc0f63adaf4cdc26f5398afed68bab712d1113f3",
+   "hints": 12,
+   "available": 10,
+   "reference": 26,
+   "candidate": 26,
+   "matched": 26,
+   "mean": 0.000992168819979069,
+   "worst": 0.006446384648148489,
+   "seamMax": 0.005054634388286522,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0011304687546590628,
+    "maximum": 0.009371968962708376,
+    "changedDecisions": 0
+   }
+  },
+  "IBMPlexSansJP-Regular": {
+   "sha": "372f8bba95f386856ae435dc0e69f08db1cac29bed513d99171a0ae2d307ba2a",
+   "hints": 12,
+   "available": 11,
+   "reference": 29,
+   "candidate": 29,
+   "matched": 29,
+   "mean": 0.0009120502901038782,
+   "worst": 0.006456149211020947,
+   "seamMax": 0.004557385929752652,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.000797360485337567,
+    "maximum": 0.006841411899864125,
+    "changedDecisions": 0
+   }
+  },
+  "ZenMaruGothic-Regular": {
+   "sha": "a0c0b53543e0993ae2225e629c833f3d51495ad31720694ff112ce4ce11111ef",
+   "hints": 12,
+   "available": 11,
+   "reference": 32,
+   "candidate": 32,
+   "matched": 32,
+   "mean": 0.0006541099297821829,
+   "worst": 0.006949627896087547,
+   "seamMax": 0.005456555091680262,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0008220755548229669,
+    "maximum": 0.004008669171821204,
+    "changedDecisions": 0
+   }
+  },
+  "YujiSyuku-Regular": {
+   "sha": "82728ebafc8c97391e2dab633414a806f344b8e4e2227d307179f07b548fca61",
+   "hints": 12,
+   "available": 12,
+   "reference": 33,
+   "candidate": 33,
+   "matched": 33,
+   "mean": 0.000847588779609919,
+   "worst": 0.003627895892364656,
+   "seamMax": 0.003053817462415302,
+   "corners": 3.725290298461914e-09,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0003217349848150843,
+    "maximum": 0.0029093892821322053,
+    "changedDecisions": 0
+   }
+  },
+  "NewTegomin-Regular": {
+   "sha": "bcae8775f0f9b88e12e40434918c56817e96e3a291e2a6595a34fb38fe3e58fb",
+   "hints": 12,
+   "available": 11,
+   "reference": 34,
+   "candidate": 34,
+   "matched": 34,
+   "mean": 0.0013350070665463978,
+   "worst": 0.0072316492271355835,
+   "seamMax": 0.003528950539755077,
+   "corners": 2.9802322387695312e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.001653533676128626,
+    "maximum": 0.019036781321894423,
+    "changedDecisions": 0
+   }
+  },
+  "KleeOne-Regular": {
+   "sha": "bf4063f030cc2ae6adf0a11424a1888e5c0eb4438f1f6d02f52294af868e9b3a",
+   "hints": 12,
+   "available": 11,
+   "reference": 38,
+   "candidate": 38,
+   "matched": 38,
+   "mean": 0.000388548240291136,
+   "worst": 0.0035056286588127316,
+   "seamMax": 0.0032021850910307664,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0004692099971745984,
+    "maximum": 0.003158864045708528,
+    "changedDecisions": 0
+   }
+  },
+  "ShipporiAntique-Regular": {
+   "sha": "b88fd5138c77c1359406051786d45c88ab34e2040c6dfa385f00a4e17edaab52",
+   "hints": 12,
+   "available": 11,
+   "reference": 27,
+   "candidate": 27,
+   "matched": 27,
+   "mean": 0.0019102110011746064,
+   "worst": 0.016575135839300432,
+   "seamMax": 0.01105834668746379,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0016210088212607555,
+    "maximum": 0.010014150552742776,
+    "changedDecisions": 0
+   }
+  },
+  "KiwiMaru-Regular": {
+   "sha": "b0c3103b2639f690c1fcb44e060058383174bfd2eb72e6635bc9869b374dee87",
+   "hints": 12,
+   "available": 11,
+   "reference": 32,
+   "candidate": 32,
+   "matched": 32,
+   "mean": 0.0003462690408422794,
+   "worst": 0.0030685809962178925,
+   "seamMax": 0.002733140480469799,
+   "corners": 5.960464477539063e-08,
+   "output": {
+    "arcs": 105,
+    "mean": 0.0002663096474940812,
+    "maximum": 0.0026257553259931865,
+    "changedDecisions": 0
+   }
+  }
+ }
+}

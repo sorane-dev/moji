@@ -6,6 +6,7 @@ not recognizability of characters or absence of inter-stroke collisions.
 
 from argparse import ArgumentParser
 from pathlib import Path
+from shutil import which
 import json
 from time import monotonic
 from playwright.sync_api import sync_playwright
@@ -97,7 +98,7 @@ def run(opts):
 
 if __name__ == "__main__":
     p = ArgumentParser(description=__doc__)
-    p.add_argument("--browser", default="/usr/bin/google-chrome")
+    p.add_argument("--browser", default=which("google-chrome") or which("chromium"))
     p.add_argument("--page", type=Path, default=OUT)
     p.add_argument("--url")
     p.add_argument("--limit", type=int)

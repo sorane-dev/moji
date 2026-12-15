@@ -50,7 +50,7 @@ function designSlots(pen,hand,raw,seeds=[],joins=.57){
     for(let j=0;j<ids.length;j++){
       const i=ids[j],slot=cuts[i];
       const {main,end}=parts[slot.layer];
-      Object.assign(slot,{main,end},splice(raw[1][i],output[j],main));
+      Object.assign(slot,{main,end,base:values[j]},splice(raw[1][i],output[j],main));
       parts[slot.layer].slot=i;
     }
   }

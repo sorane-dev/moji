@@ -68,6 +68,15 @@ def write(source, folder):
         n += len(group["letters"])
     if n != len(set(content["letters"])) or n != 6355:
         raise ValueError("incomplete alphabet")
+    for label in ("port", "reader"):
+        if label not in content:
+            continue
+        entry = content[label]
+        code = zlib.decompress(b64decode(entry.pop("script"), validate=True))
+        if digest(code) != entry["parser"]:
+            raise ValueError("input worker changed")
+        entry["worker"] = "read-" + entry["parser"][:16] + ".js"
+        (folder / entry["worker"]).write_bytes(code)
     meta = json.dumps(content, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     payload = zlib.compress(meta.encode(), 9)
     name = "pen-" + digest(payload)[:16] + ".bin"

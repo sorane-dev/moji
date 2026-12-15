@@ -60,6 +60,9 @@ def parameters(model):
     weights = load_file(model / "model.safetensors")
     more = load_file(model.parent / "finish/model.safetensors")
     weights.update({"finish." + key: value for key, value in more.items()})
+    aim = model.parent / "aim/model.safetensors"
+    if aim.is_file():
+        weights.update({"aim." + key: val for key, val in load_file(aim).items()})
     data = bytearray()
     spec = []
     for name in sorted(weights):
@@ -136,6 +139,9 @@ def pen(root, method):
         weights=hash_of(model / "model.safetensors"),
         basis=config["basis"],
         finish=hash_of(folder / "finish/model.safetensors"),
+        aim=hash_of(folder / "aim/model.safetensors")
+        if (folder / "aim/model.safetensors").exists()
+        else None,
         preset=json.loads((folder / "kage.json").read_text()),
         probes=SAMPLES,
     )
@@ -149,6 +155,13 @@ def license_info(root, dump):
         copyrights = credits([available[name] for name in used], folder)
         source = {p.name: p.read_text() for p in sorted(folder.glob("*-OFL.txt"))}
     source["GlyphWiki.txt"] = (dump.parent / "LICENSE.txt").read_text(encoding="utf-8-sig")
+    port_notice = root / "nibs" / "port" / "notices.txt"
+    if port_notice.is_file():
+        source["KAGE-code.txt"] = port_notice.read_text()
+    local = root / "nibs" / "type" / "LICENSE-MIT"
+    if local.exists():
+        source["ttf-parser-0.25.1-MIT.txt"] = local.read_text()
+        source["KanjiVG-probes.json"] = (HERE / "tip-probes.json").read_text()
     source["About.txt"] = (
         "moji / Ink Lab, experimental CFF proof.\n"
         "Skeletons use GlyphWiki. See GlyphWiki.txt.\n"
@@ -187,6 +200,28 @@ def writer():
 def edition(root, method, out, dump, limit=0, static=False):
     base = root / "nibs"
     content = pen(root, method)
+    importer = base / "port" / "tip_port.wasm"
+    if importer.exists():
+        worker = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_worker.js").read_bytes()
+        demo = (base / "bundles" / "u20bb7-kage.txt").read_text()
+        content["port"] = dict(
+            wasm=squeeze(importer.read_bytes()),
+            script=squeeze(worker),
+            example=demo,
+            engine=hash_of(importer),
+            parser=sha256(worker).hexdigest(),
+        )
+    reader = base / "type" / "tip_face.wasm"
+    if reader.exists():
+        script = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_hands.js").read_bytes()
+        probes = json.loads((HERE / "tip-probes.json").read_text())
+        content["reader"] = dict(
+            wasm=squeeze(reader.read_bytes()),
+            script=squeeze(script),
+            engine=hash_of(reader),
+            parser=sha256(script).hexdigest(),
+            hints=probes["hints"],
+        )
     source = base / "atlas.jsonl"
     meta = json.loads((base / "atlas.json").read_text())
     if hash_of(source) != meta["sha"]:
@@ -243,10 +278,20 @@ def emit(root, method, out, dump, limit, static):
     html = (WEB / "nibs.html").read_text()
     js = [writer()] + [
         (WEB / (name + ".js")).read_text()
-        for name in ["tip_net", "tip_shape", "tip_files", "tip_choice", "nibs"]
+        for name in [
+            "tip_net",
+            "tip_shape",
+            "tip_contacts",
+            "tip_move",
+            "tip_read",
+            "tip_files",
+            "tip_specimen",
+            "tip_choice",
+            "nibs",
+        ]
     ]
     html = (
-        html.replace("@@CSS@@", (WEB / "nibs.css").read_text())
+        html.replace("@@CSS@@", (WEB / "nibs.css").read_text().rstrip() + "\n\n")
         .replace("@@HOME@@", "/" if static else "index.html")
         .replace("@@REPORT@@", "report.html")
         .replace("@@JS@@", "\n".join(js))

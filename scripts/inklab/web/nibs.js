@@ -5,16 +5,16 @@ const events=(nodes,fn)=>nodes.forEach(e=>e.onclick=()=>fn(e));
 const press=(nodes,test)=>nodes.forEach(e=>e.setAttribute("aria-pressed",String(test(e))));
 const randomWord=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const historyPast=[],historyNext=[];
-const cache=new Map();
+const cache=new Map(),defaults=new Map();
 let pen,book,tests,design,selected=0,mode="red",spatial="言",code=0;
-let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true};
+let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true,protect:false};
 const hand=()=>pen.hands.get(state.key);
 const roleNames=()=>hand().sans?["横画の端",...KINDS.slice(1)]:KINDS;
 const intrinsicallySmooth=h=>h.joins.every((x,j)=>j%4!==3||x===0);
 const softMode=()=>state.soft&&intrinsicallySmooth(hand());
 const entryId=(c=state.c)=>state.key+"/"+c;
 function safeGlyphs(value){
-  return Array.from(new Set(Array.from(value).filter(c=>tipsData.letters.includes(c))));
+  return Array.from(new Set(Array.from(value).filter(c=>hasGlyph(c))));
 }
 function notice(msg=""){
   $("warning").textContent=msg;
@@ -34,12 +34,19 @@ function modal(title,body){
   $("popup").scrollTop=0;
 }
 function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()){
-  const raw=book.get(c,h.sans);
+  const raw=editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
-  const key=h.id+"|"+c+"|"+JSON.stringify(change)+"|"+soft;
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect;
+  const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
-  const seeds=raw[1].map((_,j)=>change[j]?.seed||0);
-  const plan=designSlots(pen,h,raw,seeds,soft?1.01:.57);
+  const threshold=soft?1.01:.57;
+  if(!defaults.has(stamp)){
+    const center=designSlots(pen,h,raw,[],threshold);
+    if(state.protect)keepContacts(center,pen,h,raw,{threshold});
+    defaults.set(stamp,center);
+    if(defaults.size>168)defaults.delete(defaults.keys().next().value);
+  }
+  const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold);
   plan.enabled=j=>!change[j]?.off;
   plan.shapes=strokePaths(plan,plan.enabled);
   plan.glyph=svgBox(inkPath(plan.shapes));
@@ -65,17 +72,20 @@ function changePart(action){
   const old=cfg[selected]||{};
   const b={...old};
   if(action==="off")b.off=!b.off;
-  else{b.off=false;b.seed=action==="again"?randomWord()||1:0}
+  else{b.off=false;b.seed=action==="again"?randomWord()||1:0;delete b.shift}
   state.edit[id]={...cfg,[selected]:b};
   notice();sync();
 }
 async function chooseGlyph(c){
-  if(!tipsData.letters.includes(c)||Array.from(c).length!==1){
-    notice("収録している漢字を一字ずつ入力してください。現在の字はそのままです。");return;
+  if(/^U\+/i.test(c)){
+    try{c=assignment(c)}catch(e){notice(e.message);return}
+  }
+  if(!hasGlyph(c)){
+    notice("収録字または持ち込んだ字を1字入力してください。収録外の字は「骨格を持ち込む」から登録できます。");return;
   }
   const ticket=++code;
   try{
-    await book.need(c);if(ticket!==code)return;
+    await needForEdits(c);if(ticket!==code)return;
     state.c=c;selected=0;notice();sync();
   }catch(e){notice(e.message)}
 }
@@ -86,6 +96,13 @@ function focusView(){
   $("slots").hidden=$("info").hidden=!has;
   $("noTip").hidden=has;
   $("total").textContent=cuts.filter((t,i)=>t.ok&&design.enabled(i)).length+" / "+cuts.length+" か所を生成";
+  const parts=cuts.filter((t,i)=>design.enabled(i));
+  const n=parts.filter(t=>t.reason==="aimed"||t.reason==="redrawn").length;
+  const m=parts.filter(t=>t.reason==="contact").length;
+  const warnings=parts.filter(t=>t.warning).length;
+  $("contactNote").textContent=warnings?"手で直した"+warnings+"か所で、画の接触や隙間が変わる可能性があります。":
+    state.protect?(m||n?[n?"接触を保つため"+n+"か所を再生成。":"",m?m+"か所は元の先端を維持。":""].join(""):"元の画の重なりや隙間に応じて、必要な箇所だけを描き直します。"):
+    "画の接触と隙間は手本や周囲の白に応じて変わります。";
   if(!has)return;
   selected=clamp(selected,0,cuts.length-1);
   for(const [j,m] of cuts.entries()){
@@ -103,14 +120,21 @@ function focusView(){
   const t=cuts[selected],on=design.enabled(selected);
   const [orig,now]=focusImage(t,mode,on,$("points").checked);
   $("originalTip").innerHTML=orig;$("newTip").innerHTML=now;
-  $("which").textContent=on&&t.ok?t.seed?"別案":"標準案":"元の筆端";
+  $("which").textContent=!on||!t.ok?"元の筆端":t.rejected?"直す前の案":t.moved?"位置を調整":t.seed?"別案":t.reason?"接触を調整":"標準案";
   $("curveCount").textContent=on&&t.ok?"角 "+t.knots.length+"　区間 "+t.segments:"KAGEの形を維持";
   $("original").textContent=on?"元に戻す":"生成案を使う";
-  $("standard").disabled=on&&!t.seed;
-  $("explain").textContent=!t.ok?"形が崩れるおそれがあり、元の画を残しました。別案を試せます。":
+  $("standard").disabled=on&&!t.manual;
+  $("explain").textContent=t.rejected?"輪郭が交差しそうなため、自動生成時の案を表示しています。":
+    t.warning?"手動指定を優先しました。隣の画との接触や隙間を確認してください。":
+    on&&t.reason==="contact"?"元の画との接触を保てる候補が見つからず、ここは元の先端を残しました。":
+    !t.ok?"形が崩れるおそれがあり、元の画を残しました。別案を試せます。":
     !on?"この画は元の形を残しています。":
+    t.reason==="aimed"?"隣の画との関係を保つように先端の位置を選び、曲線を引き直しました。":
+    t.reason==="redrawn"?"隣の画との関係を保てる別案を採用しました。":
+    t.moved?"指定した位置に向けて、切り口から先を引き直しました。":
     t.seed?"この別案が試し刷りと保存に反映されます。":
     "拡大図は切り口で閉じています。別案で変わるのは選んだ先端だけです。";
+  refreshAim(t,on);
 }
 function setMode(name){
   mode=name;
@@ -140,7 +164,10 @@ function proofLine(){
 }
 function sync(){
   $("workspace").hidden=false;
-  $("letter").value=state.c;
+  const custom=personal.has(state.c);
+  $("letter").value=custom?codeLabel(state.c):state.c;
+  $("letter").classList.toggle("number",custom);
+  updateOwn();
   $("style").value=state.key;
   $("words").value=state.line;
   $("back").disabled=!historyPast.length;
@@ -148,6 +175,8 @@ function sync(){
   $("resetGlyph").disabled=!state.edit[entryId()];
   $("smoothing").hidden=!intrinsicallySmooth(hand());
   $("smooth").checked=state.soft;
+  $("contactOption").hidden=!tipsData.aim;
+  $("protect").checked=state.protect;
   design=renderPlan(state.c);
   $("engine").textContent=hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
   $("draftTitle").textContent=hand().name;
@@ -205,6 +234,7 @@ function handInfo(){
   }
 }
 async function start(){
+  state.protect=!!tipsData.aim;
   $("openSource").disabled=true;
   for(const btn of $$("[data-choice]"))btn.disabled=true;
   $("closePopup").onclick=()=>$("popup").close();
@@ -227,6 +257,8 @@ async function start(){
   $("handInfo").onclick=handInfo;
   $("smooth").onchange=()=>{remember();state.soft=$("smooth").checked;sync()};
   $("points").onchange=focusView;
+  $("protect").onchange=()=>{remember();state.protect=$("protect").checked;sync()};
+  if(tipsData.aim)startAim();
   $("variant").onclick=()=>changePart("again");
   $("standard").onclick=()=>changePart("center");
   $("original").onclick=()=>changePart("off");
@@ -236,13 +268,13 @@ async function start(){
   events($$("[data-mode]"),e=>setMode(e.dataset.mode));
   $("reprint").onsubmit=async e=>{
     e.preventDefault();
-    const value=$("words").value.trim(),missing=Array.from(new Set(Array.from(value).filter(c=>!tipsData.letters.includes(c)&&!/\s/u.test(c))));
-    if(!value||missing.length||value.length>64){
+    const value=$("words").value.trim(),missing=Array.from(new Set(Array.from(value).filter(c=>!hasGlyph(c)&&!/[ 　]/u.test(c))));
+    if(!value||missing.length||Array.from(value).length>64){
       notice(missing.length?"収録外の文字があります（"+missing.join("")+"）。漢字と空白だけでお試しください。":"1〜64文字を入力してください。");
       $("lineHelp").textContent=$("warning").textContent;return;
     }
     try{
-      await book.need(value);remember();state.line=value;notice();sync();
+      await needForEdits(value);remember();state.line=value;notice();sync();
       $("lineHelp").textContent="試し刷りの字を押すと、その字の筆端を編集できます。";
     }catch(err){notice(err.message);$("lineHelp").textContent=err.message}
   };
@@ -251,6 +283,9 @@ async function start(){
   events($$("[data-space]"),e=>spaceChooser(e.dataset.space));
   $("spaceReset").onclick=()=>spaceChooser(spatial);
   $("spaceSlide").oninput=spacePaint;
+  $("ownFile").hidden=!tipsData.port;
+  $("ownFile").onclick=()=>ownDialog();
+  $("revise").onclick=()=>ownDialog(state.c);
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
   $("save").onclick=saveDialog;

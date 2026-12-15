@@ -1,0 +1,1588 @@
+{
+ "page": "7754ed0949d959d8330392fb2022645a31d3eccf1b9f133e2a2c2a3fbeed851d",
+ "atlas": "cdc04fb4124ed786cd7e4b7f5aa11f93b4128eefacdafcb601e1feb57828d747",
+ "method": "area > 0.25, distinct contour pairs, at least one edited",
+ "unit": "1000 UPM",
+ "pathops": "0.9.2",
+ "plain": {
+  "vector": {
+   "n": 69905,
+   "checked": 4489321,
+   "skipped": 0,
+   "affected": 19217,
+   "counts": {
+    "joined": 15045,
+    "joined4": 13244,
+    "joined25": 10095,
+    "separated": 11985,
+    "separated4": 10251,
+    "separated25": 7335,
+    "separated100": 4487,
+    "both": 10340,
+    "joined100": 6015
+   },
+   "attempts": {
+    "draw": 373564,
+    "guard": 28
+   },
+   "faces": [
+    {
+     "source": "911ed2b116e76251bdbf075cc2ee0dd0297dfc07b97fe652d04890b87d60f38a",
+     "hand": "NotoSerifCJK-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411333,
+     "skipped": 0,
+     "affected": 1783,
+     "counts": {
+      "joined": 997,
+      "joined4": 855,
+      "joined25": 622,
+      "separated": 1526,
+      "separated4": 1299,
+      "separated25": 911,
+      "separated100": 518,
+      "both": 1003,
+      "joined100": 398
+     },
+     "byFirstRole": [
+      {
+       "joined": 322,
+       "separated": 445
+      },
+      {
+       "joined": 622,
+       "separated": 622
+      },
+      {
+       "separated": 16,
+       "joined": 18
+      },
+      {
+       "separated": 443,
+       "joined": 35
+      }
+     ],
+     "attempts": {
+      "draw": 33947,
+      "guard": 5
+     }
+    },
+    {
+     "source": "ac341450b787ea25181ce4c6b34c6218b4f5960f677ec23e9a66e917f796f150",
+     "hand": "ShipporiMincho-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411322,
+     "skipped": 0,
+     "affected": 1741,
+     "counts": {
+      "joined": 1028,
+      "joined4": 892,
+      "joined25": 652,
+      "separated": 1413,
+      "separated4": 1196,
+      "separated25": 823,
+      "separated100": 489,
+      "both": 927,
+      "joined100": 420
+     },
+     "byFirstRole": [
+      {
+       "joined": 339,
+       "separated": 340
+      },
+      {
+       "joined": 638,
+       "separated": 607
+      },
+      {
+       "separated": 13,
+       "joined": 19
+      },
+      {
+       "separated": 453,
+       "joined": 32
+      }
+     ],
+     "attempts": {
+      "draw": 33946,
+      "guard": 6
+     }
+    },
+    {
+     "source": "a16716c58fa109cc1916ff0c8fff95d2bc166573b1ae54abb18adfb81dc48993",
+     "hand": "ZenOldMincho-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411255,
+     "skipped": 0,
+     "affected": 1682,
+     "counts": {
+      "separated": 1469,
+      "joined": 934,
+      "joined4": 829,
+      "joined25": 654,
+      "separated4": 1232,
+      "separated25": 852,
+      "separated100": 507,
+      "both": 994,
+      "joined100": 415
+     },
+     "byFirstRole": [
+      {
+       "separated": 460,
+       "joined": 245
+      },
+      {
+       "separated": 680,
+       "joined": 614
+      },
+      {
+       "joined": 31,
+       "separated": 10
+      },
+      {
+       "separated": 319,
+       "joined": 44
+      }
+     ],
+     "attempts": {
+      "draw": 33940,
+      "guard": 12
+     }
+    },
+    {
+     "source": "5baa610839a14c481d6f2ba4baa3b4459082a453f18ebd7502fe9cae0f7812c8",
+     "hand": "KaiseiOpti-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411376,
+     "skipped": 0,
+     "affected": 1973,
+     "counts": {
+      "separated": 2094,
+      "both": 1167,
+      "separated4": 1859,
+      "separated25": 1411,
+      "separated100": 916,
+      "joined": 812,
+      "joined4": 725,
+      "joined25": 558,
+      "joined100": 349
+     },
+     "byFirstRole": [
+      {
+       "separated": 554,
+       "joined": 248
+      },
+      {
+       "separated": 972,
+       "joined": 518
+      },
+      {
+       "separated": 28,
+       "joined": 11
+      },
+      {
+       "separated": 540,
+       "joined": 35
+      }
+     ],
+     "attempts": {
+      "draw": 33950,
+      "guard": 2
+     }
+    },
+    {
+     "source": "e7fb6503281a543e7847b21f9a49a289f8d5864eb27b5a47402e2b1716996934",
+     "hand": "HinaMincho-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411375,
+     "skipped": 0,
+     "affected": 1768,
+     "counts": {
+      "separated": 1362,
+      "joined": 1160,
+      "joined4": 1036,
+      "joined25": 806,
+      "joined100": 514,
+      "separated4": 1140,
+      "separated25": 757,
+      "separated100": 428,
+      "both": 1019
+     },
+     "byFirstRole": [
+      {
+       "separated": 346,
+       "joined": 381
+      },
+      {
+       "separated": 656,
+       "joined": 718
+      },
+      {
+       "separated": 16,
+       "joined": 33
+      },
+      {
+       "separated": 344,
+       "joined": 28
+      }
+     ],
+     "attempts": {
+      "draw": 33950,
+      "guard": 2
+     }
+    },
+    {
+     "source": "bb8c6fe9c9a012e13fd7c3b7346e7bb36e8eb1ae44804720581ba8adbf0a837d",
+     "hand": "BIZUDMincho-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 411385,
+     "skipped": 0,
+     "affected": 2106,
+     "counts": {
+      "joined": 1861,
+      "both": 1209,
+      "joined4": 1643,
+      "joined25": 1289,
+      "joined100": 751,
+      "separated": 1185,
+      "separated4": 982,
+      "separated25": 651,
+      "separated100": 346
+     },
+     "byFirstRole": [
+      {
+       "joined": 376,
+       "separated": 347
+      },
+      {
+       "joined": 1415,
+       "separated": 433
+      },
+      {
+       "joined": 24,
+       "separated": 9
+      },
+      {
+       "separated": 396,
+       "joined": 46
+      }
+     ],
+     "attempts": {
+      "draw": 33951,
+      "guard": 1
+     }
+    },
+    {
+     "source": "7c240b68e3cfb61bfd88e560fbaa9807ad940829300d46fdce3165279de01c37",
+     "hand": "NotoSansCJK-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1711,
+     "counts": {
+      "joined": 1909,
+      "joined4": 1652,
+      "joined25": 1208,
+      "separated": 453,
+      "separated4": 386,
+      "both": 835,
+      "joined100": 718,
+      "separated25": 288,
+      "separated100": 204
+     },
+     "byFirstRole": [
+      {
+       "joined": 166,
+       "separated": 33
+      },
+      {
+       "joined": 1682,
+       "separated": 224
+      },
+      {
+       "separated": 13,
+       "joined": 19
+      },
+      {
+       "joined": 42,
+       "separated": 183
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "76385ffaf3a4bb7e92d8a820d2f0d63a4e71c7bbd9e3c8de8896462ea20436f9",
+     "hand": "ZenKakuGothicNew-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1671,
+     "counts": {
+      "joined": 1825,
+      "joined4": 1604,
+      "joined25": 1202,
+      "joined100": 643,
+      "both": 837,
+      "separated": 447,
+      "separated4": 381,
+      "separated25": 285,
+      "separated100": 196
+     },
+     "byFirstRole": [
+      {
+       "joined": 212,
+       "separated": 29
+      },
+      {
+       "joined": 1546,
+       "separated": 232
+      },
+      {
+       "joined": 20,
+       "separated": 14
+      },
+      {
+       "joined": 47,
+       "separated": 172
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "1e40d9d33e6bbdce5abf19ba81a1b1fa55b83f803204d3288492ca6ed1d4ee70",
+     "hand": "BIZUDGothic-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1793,
+     "counts": {
+      "joined": 2118,
+      "joined4": 1858,
+      "joined25": 1447,
+      "joined100": 854,
+      "both": 872,
+      "separated": 390,
+      "separated4": 338,
+      "separated25": 264,
+      "separated100": 196
+     },
+     "byFirstRole": [
+      {
+       "joined": 213,
+       "separated": 22
+      },
+      {
+       "joined": 1814,
+       "separated": 178
+      },
+      {
+       "joined": 22,
+       "separated": 10
+      },
+      {
+       "joined": 69,
+       "separated": 180
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "fa216edc5d825648dfa3ae9fd03bbbd189d304ed15638d489ee5d494cd6e3710",
+     "hand": "ZenMaruGothic-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1448,
+     "counts": {
+      "separated": 786,
+      "separated4": 682,
+      "joined": 1177,
+      "joined4": 1058,
+      "joined25": 843,
+      "joined100": 483,
+      "both": 719,
+      "separated25": 511,
+      "separated100": 310
+     },
+     "byFirstRole": [
+      {
+       "separated": 216,
+       "joined": 112
+      },
+      {
+       "separated": 354,
+       "joined": 1004
+      },
+      {
+       "joined": 20,
+       "separated": 28
+      },
+      {
+       "joined": 41,
+       "separated": 188
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "e5b1ffffaf601cd8ae8ff4af83162c16098f4f9a4abfed250ee66bc1a84a0a5d",
+     "hand": "KiwiMaru-Regular",
+     "policy": "plain",
+     "integer": false,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1541,
+     "counts": {
+      "separated": 860,
+      "separated4": 756,
+      "joined": 1224,
+      "both": 758,
+      "joined4": 1092,
+      "joined25": 814,
+      "joined100": 470,
+      "separated25": 582,
+      "separated100": 377
+     },
+     "byFirstRole": [
+      {
+       "separated": 251,
+       "joined": 101
+      },
+      {
+       "separated": 384,
+       "joined": 1067
+      },
+      {
+       "separated": 29,
+       "joined": 13
+      },
+      {
+       "separated": 196,
+       "joined": 43
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    }
+   ]
+  },
+  "font": {
+   "n": 69905,
+   "checked": 4489321,
+   "skipped": 0,
+   "affected": 19224,
+   "counts": {
+    "joined": 15050,
+    "joined4": 13239,
+    "joined25": 10113,
+    "separated": 11888,
+    "separated4": 10286,
+    "separated25": 7404,
+    "separated100": 4514,
+    "both": 10261,
+    "joined100": 6059
+   },
+   "attempts": {
+    "draw": 373564,
+    "guard": 28
+   },
+   "faces": [
+    {
+     "source": "911ed2b116e76251bdbf075cc2ee0dd0297dfc07b97fe652d04890b87d60f38a",
+     "hand": "NotoSerifCJK-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411333,
+     "skipped": 0,
+     "affected": 1789,
+     "counts": {
+      "joined": 1001,
+      "joined4": 856,
+      "joined25": 626,
+      "separated": 1510,
+      "separated4": 1302,
+      "separated25": 917,
+      "separated100": 519,
+      "both": 997,
+      "joined100": 395
+     },
+     "byFirstRole": [
+      {
+       "joined": 321,
+       "separated": 430
+      },
+      {
+       "joined": 625,
+       "separated": 621
+      },
+      {
+       "separated": 16,
+       "joined": 21
+      },
+      {
+       "separated": 443,
+       "joined": 34
+      }
+     ],
+     "attempts": {
+      "draw": 33947,
+      "guard": 5
+     }
+    },
+    {
+     "source": "ac341450b787ea25181ce4c6b34c6218b4f5960f677ec23e9a66e917f796f150",
+     "hand": "ShipporiMincho-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411322,
+     "skipped": 0,
+     "affected": 1746,
+     "counts": {
+      "joined": 1028,
+      "joined4": 895,
+      "joined25": 657,
+      "separated": 1413,
+      "separated4": 1209,
+      "separated25": 841,
+      "separated100": 492,
+      "both": 928,
+      "joined100": 424
+     },
+     "byFirstRole": [
+      {
+       "joined": 337,
+       "separated": 335
+      },
+      {
+       "joined": 637,
+       "separated": 611
+      },
+      {
+       "separated": 14,
+       "joined": 23
+      },
+      {
+       "separated": 453,
+       "joined": 31
+      }
+     ],
+     "attempts": {
+      "draw": 33946,
+      "guard": 6
+     }
+    },
+    {
+     "source": "a16716c58fa109cc1916ff0c8fff95d2bc166573b1ae54abb18adfb81dc48993",
+     "hand": "ZenOldMincho-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411255,
+     "skipped": 0,
+     "affected": 1680,
+     "counts": {
+      "separated": 1460,
+      "joined": 939,
+      "joined4": 828,
+      "joined25": 664,
+      "separated4": 1242,
+      "separated25": 854,
+      "separated100": 504,
+      "both": 984,
+      "joined100": 424
+     },
+     "byFirstRole": [
+      {
+       "separated": 451,
+       "joined": 244
+      },
+      {
+       "separated": 678,
+       "joined": 619
+      },
+      {
+       "joined": 31,
+       "separated": 10
+      },
+      {
+       "separated": 321,
+       "joined": 45
+      }
+     ],
+     "attempts": {
+      "draw": 33940,
+      "guard": 12
+     }
+    },
+    {
+     "source": "5baa610839a14c481d6f2ba4baa3b4459082a453f18ebd7502fe9cae0f7812c8",
+     "hand": "KaiseiOpti-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411376,
+     "skipped": 0,
+     "affected": 1975,
+     "counts": {
+      "separated": 2096,
+      "both": 1171,
+      "separated4": 1874,
+      "separated25": 1434,
+      "separated100": 926,
+      "joined": 817,
+      "joined4": 734,
+      "joined25": 567,
+      "joined100": 355
+     },
+     "byFirstRole": [
+      {
+       "separated": 549,
+       "joined": 249
+      },
+      {
+       "separated": 977,
+       "joined": 521
+      },
+      {
+       "separated": 28,
+       "joined": 12
+      },
+      {
+       "separated": 542,
+       "joined": 35
+      }
+     ],
+     "attempts": {
+      "draw": 33950,
+      "guard": 2
+     }
+    },
+    {
+     "source": "e7fb6503281a543e7847b21f9a49a289f8d5864eb27b5a47402e2b1716996934",
+     "hand": "HinaMincho-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411375,
+     "skipped": 0,
+     "affected": 1777,
+     "counts": {
+      "joined": 1163,
+      "joined4": 1042,
+      "joined25": 816,
+      "joined100": 517,
+      "separated": 1362,
+      "separated4": 1144,
+      "separated25": 767,
+      "separated100": 433,
+      "both": 1009
+     },
+     "byFirstRole": [
+      {
+       "separated": 340,
+       "joined": 387
+      },
+      {
+       "joined": 717,
+       "separated": 656
+      },
+      {
+       "separated": 17,
+       "joined": 30
+      },
+      {
+       "separated": 349,
+       "joined": 29
+      }
+     ],
+     "attempts": {
+      "draw": 33950,
+      "guard": 2
+     }
+    },
+    {
+     "source": "bb8c6fe9c9a012e13fd7c3b7346e7bb36e8eb1ae44804720581ba8adbf0a837d",
+     "hand": "BIZUDMincho-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 411385,
+     "skipped": 0,
+     "affected": 2108,
+     "counts": {
+      "joined": 1853,
+      "both": 1200,
+      "joined4": 1633,
+      "joined25": 1286,
+      "joined100": 751,
+      "separated": 1180,
+      "separated4": 988,
+      "separated25": 662,
+      "separated100": 354
+     },
+     "byFirstRole": [
+      {
+       "joined": 384,
+       "separated": 343
+      },
+      {
+       "joined": 1397,
+       "separated": 429
+      },
+      {
+       "joined": 26,
+       "separated": 10
+      },
+      {
+       "separated": 398,
+       "joined": 46
+      }
+     ],
+     "attempts": {
+      "draw": 33951,
+      "guard": 1
+     }
+    },
+    {
+     "source": "7c240b68e3cfb61bfd88e560fbaa9807ad940829300d46fdce3165279de01c37",
+     "hand": "NotoSansCJK-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1705,
+     "counts": {
+      "joined": 1914,
+      "joined4": 1647,
+      "joined25": 1206,
+      "separated": 441,
+      "separated4": 385,
+      "separated25": 292,
+      "both": 835,
+      "joined100": 718,
+      "separated100": 203
+     },
+     "byFirstRole": [
+      {
+       "joined": 163,
+       "separated": 35
+      },
+      {
+       "joined": 1690,
+       "separated": 213
+      },
+      {
+       "separated": 13,
+       "joined": 20
+      },
+      {
+       "joined": 41,
+       "separated": 180
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "76385ffaf3a4bb7e92d8a820d2f0d63a4e71c7bbd9e3c8de8896462ea20436f9",
+     "hand": "ZenKakuGothicNew-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1669,
+     "counts": {
+      "joined": 1833,
+      "joined4": 1595,
+      "joined25": 1200,
+      "joined100": 655,
+      "both": 824,
+      "separated": 434,
+      "separated4": 378,
+      "separated25": 288,
+      "separated100": 198
+     },
+     "byFirstRole": [
+      {
+       "joined": 210,
+       "separated": 28
+      },
+      {
+       "joined": 1555,
+       "separated": 224
+      },
+      {
+       "joined": 24,
+       "separated": 14
+      },
+      {
+       "joined": 44,
+       "separated": 168
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "1e40d9d33e6bbdce5abf19ba81a1b1fa55b83f803204d3288492ca6ed1d4ee70",
+     "hand": "BIZUDGothic-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1794,
+     "counts": {
+      "joined": 2106,
+      "joined4": 1852,
+      "joined25": 1447,
+      "joined100": 855,
+      "both": 860,
+      "separated": 382,
+      "separated4": 336,
+      "separated25": 264,
+      "separated100": 195
+     },
+     "byFirstRole": [
+      {
+       "joined": 203,
+       "separated": 22
+      },
+      {
+       "joined": 1812,
+       "separated": 174
+      },
+      {
+       "joined": 22,
+       "separated": 11
+      },
+      {
+       "joined": 69,
+       "separated": 175
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "fa216edc5d825648dfa3ae9fd03bbbd189d304ed15638d489ee5d494cd6e3710",
+     "hand": "ZenMaruGothic-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1444,
+     "counts": {
+      "separated": 772,
+      "separated4": 679,
+      "separated25": 509,
+      "joined": 1170,
+      "joined4": 1063,
+      "joined25": 840,
+      "joined100": 488,
+      "both": 709,
+      "separated100": 314
+     },
+     "byFirstRole": [
+      {
+       "separated": 215,
+       "joined": 104
+      },
+      {
+       "separated": 345,
+       "joined": 1002
+      },
+      {
+       "joined": 22,
+       "separated": 28
+      },
+      {
+       "joined": 42,
+       "separated": 184
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    },
+    {
+     "source": "e5b1ffffaf601cd8ae8ff4af83162c16098f4f9a4abfed250ee66bc1a84a0a5d",
+     "hand": "KiwiMaru-Regular",
+     "policy": "plain",
+     "integer": true,
+     "n": 6355,
+     "checked": 404255,
+     "skipped": 0,
+     "affected": 1537,
+     "counts": {
+      "separated": 838,
+      "separated4": 749,
+      "separated25": 576,
+      "joined": 1226,
+      "both": 744,
+      "joined4": 1094,
+      "joined25": 804,
+      "joined100": 477,
+      "separated100": 376
+     },
+     "byFirstRole": [
+      {
+       "separated": 244,
+       "joined": 100
+      },
+      {
+       "separated": 373,
+       "joined": 1071
+      },
+      {
+       "separated": 29,
+       "joined": 13
+      },
+      {
+       "separated": 192,
+       "joined": 42
+      }
+     ],
+     "attempts": {
+      "draw": 33976
+     }
+    }
+   ]
+  }
+ },
+ "editor": {
+  "vector": {
+   "n": 69905,
+   "checked": 4465965,
+   "skipped": 0,
+   "affected": 0,
+   "counts": {},
+   "attempts": {
+    "draw": 337190,
+    "aimed": 34235,
+    "redrawn": 70,
+    "contact": 2069,
+    "guard": 28
+   },
+   "faces": [
+    {
+     "source": "f8b70826677a396d5159deafaf28b24a00f33d08106a70da034f77303c304742",
+     "hand": "NotoSerifCJK-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 409273,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30530,
+      "aimed": 3228,
+      "redrawn": 8,
+      "contact": 181,
+      "guard": 5
+     }
+    },
+    {
+     "source": "2149ed9e20b04216fdb85f2c33a86f8dade8d0eaf4451051deb0d1cca0893c73",
+     "hand": "ShipporiMincho-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 409185,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30597,
+      "aimed": 3152,
+      "contact": 192,
+      "redrawn": 5,
+      "guard": 6
+     }
+    },
+    {
+     "source": "0d8127d042eb4f393015e29aeb32592eb76b2b2e416dc04f417c659838ca3364",
+     "hand": "ZenOldMincho-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 408491,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30782,
+      "aimed": 2904,
+      "contact": 248,
+      "redrawn": 6,
+      "guard": 12
+     }
+    },
+    {
+     "source": "e4d9fbbcf302b86afbca4f72aa357482909be1a9cfc24b6f30ff4593b7df285f",
+     "hand": "KaiseiOpti-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 408841,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30216,
+      "aimed": 3508,
+      "contact": 218,
+      "guard": 2,
+      "redrawn": 8
+     }
+    },
+    {
+     "source": "dc6bf1acb8ed89878b97b26a030965c1374817bcc18105eba8d72de486c0aa23",
+     "hand": "HinaMincho-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 408981,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30533,
+      "aimed": 3193,
+      "contact": 215,
+      "redrawn": 9,
+      "guard": 2
+     }
+    },
+    {
+     "source": "d022cddf664a88c9e4a0790e919dc636937605ffac8d8cc4cd97b4580adc4327",
+     "hand": "BIZUDMincho-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 408788,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 29628,
+      "aimed": 4089,
+      "contact": 227,
+      "guard": 1,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "3ab6c61d9e1191d22bdfdf3b211cd606015d498332b05bc5e017676acf9f5e59",
+     "hand": "NotoSansCJK-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 402482,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30910,
+      "aimed": 2902,
+      "contact": 157,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "04683feca028727d4cc8aacc7fbc995dc33b0eb6fdc113dff31bc797233ab1ec",
+     "hand": "ZenKakuGothicNew-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 402774,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31017,
+      "aimed": 2817,
+      "contact": 139,
+      "redrawn": 3
+     }
+    },
+    {
+     "source": "d0521743623a3e70ca2282500db82ba64f72a74ff5ab7b2f4818a9b0728b305f",
+     "hand": "BIZUDGothic-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 402499,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30794,
+      "aimed": 3018,
+      "contact": 157,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "99374059c879f112b2f8edc309a4fc2ef637fbcc34972cfd14faa68b9fdcb006",
+     "hand": "ZenMaruGothic-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 402345,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31169,
+      "aimed": 2638,
+      "contact": 167,
+      "redrawn": 2
+     }
+    },
+    {
+     "source": "c24738bd969b524512307f9d20878ce66788cf5972a723f3760df3b8ed6bc518",
+     "hand": "KiwiMaru-Regular",
+     "policy": "editor",
+     "integer": false,
+     "n": 6355,
+     "checked": 402306,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31014,
+      "aimed": 2786,
+      "contact": 168,
+      "redrawn": 8
+     }
+    }
+   ]
+  },
+  "font": {
+   "n": 69905,
+   "checked": 4465965,
+   "skipped": 0,
+   "affected": 1,
+   "counts": {
+    "separated": 1,
+    "separated4": 1
+   },
+   "attempts": {
+    "draw": 337190,
+    "aimed": 34235,
+    "redrawn": 70,
+    "contact": 2069,
+    "guard": 28
+   },
+   "faces": [
+    {
+     "source": "f8b70826677a396d5159deafaf28b24a00f33d08106a70da034f77303c304742",
+     "hand": "NotoSerifCJK-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 409273,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30530,
+      "aimed": 3228,
+      "redrawn": 8,
+      "contact": 181,
+      "guard": 5
+     }
+    },
+    {
+     "source": "2149ed9e20b04216fdb85f2c33a86f8dade8d0eaf4451051deb0d1cca0893c73",
+     "hand": "ShipporiMincho-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 409185,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30597,
+      "aimed": 3152,
+      "contact": 192,
+      "redrawn": 5,
+      "guard": 6
+     }
+    },
+    {
+     "source": "0d8127d042eb4f393015e29aeb32592eb76b2b2e416dc04f417c659838ca3364",
+     "hand": "ZenOldMincho-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 408491,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30782,
+      "aimed": 2904,
+      "contact": 248,
+      "redrawn": 6,
+      "guard": 12
+     }
+    },
+    {
+     "source": "e4d9fbbcf302b86afbca4f72aa357482909be1a9cfc24b6f30ff4593b7df285f",
+     "hand": "KaiseiOpti-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 408841,
+     "skipped": 0,
+     "affected": 1,
+     "counts": {
+      "separated": 1,
+      "separated4": 1
+     },
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {
+       "separated": 1
+      }
+     ],
+     "attempts": {
+      "draw": 30216,
+      "aimed": 3508,
+      "contact": 218,
+      "guard": 2,
+      "redrawn": 8
+     }
+    },
+    {
+     "source": "dc6bf1acb8ed89878b97b26a030965c1374817bcc18105eba8d72de486c0aa23",
+     "hand": "HinaMincho-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 408981,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30533,
+      "aimed": 3193,
+      "contact": 215,
+      "redrawn": 9,
+      "guard": 2
+     }
+    },
+    {
+     "source": "d022cddf664a88c9e4a0790e919dc636937605ffac8d8cc4cd97b4580adc4327",
+     "hand": "BIZUDMincho-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 408788,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 29628,
+      "aimed": 4089,
+      "contact": 227,
+      "guard": 1,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "3ab6c61d9e1191d22bdfdf3b211cd606015d498332b05bc5e017676acf9f5e59",
+     "hand": "NotoSansCJK-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 402482,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30910,
+      "aimed": 2902,
+      "contact": 157,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "04683feca028727d4cc8aacc7fbc995dc33b0eb6fdc113dff31bc797233ab1ec",
+     "hand": "ZenKakuGothicNew-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 402774,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31017,
+      "aimed": 2817,
+      "contact": 139,
+      "redrawn": 3
+     }
+    },
+    {
+     "source": "d0521743623a3e70ca2282500db82ba64f72a74ff5ab7b2f4818a9b0728b305f",
+     "hand": "BIZUDGothic-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 402499,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 30794,
+      "aimed": 3018,
+      "contact": 157,
+      "redrawn": 7
+     }
+    },
+    {
+     "source": "99374059c879f112b2f8edc309a4fc2ef637fbcc34972cfd14faa68b9fdcb006",
+     "hand": "ZenMaruGothic-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 402345,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31169,
+      "aimed": 2638,
+      "contact": 167,
+      "redrawn": 2
+     }
+    },
+    {
+     "source": "c24738bd969b524512307f9d20878ce66788cf5972a723f3760df3b8ed6bc518",
+     "hand": "KiwiMaru-Regular",
+     "policy": "editor",
+     "integer": true,
+     "n": 6355,
+     "checked": 402306,
+     "skipped": 0,
+     "affected": 0,
+     "counts": {},
+     "byFirstRole": [
+      {},
+      {},
+      {},
+      {}
+     ],
+     "attempts": {
+      "draw": 31014,
+      "aimed": 2786,
+      "contact": 168,
+      "redrawn": 8
+     }
+    }
+   ]
+  }
+ },
+ "control": {
+  "hand": "KaiseiOpti-Regular",
+  "letter": "禰",
+  "rings": [
+   10,
+   19
+  ],
+  "export": "98b2cf056d0515b0f7c199a5b5a73de977fa65e691c3f79661b3a10f5216f3e0",
+  "ringsMatched": 20,
+  "flagged": [
+   [
+    10,
+    19,
+    3,
+    -1,
+    5.947,
+    0.0,
+    10,
+    19
+   ]
+  ],
+  "segmentsPerCubic": [
+   16,
+   64,
+   256,
+   1024,
+   4096
+  ],
+  "polygonIntersection": [
+   3.8727832,
+   4.1308782,
+   4.1470191,
+   4.1480352,
+   4.1480988
+  ],
+  "shapely": "2.2.0"
+ }
+}
