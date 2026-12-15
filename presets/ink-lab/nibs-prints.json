@@ -1,0 +1,573 @@
+{
+ "records": [
+  {
+   "name": "HinaMincho-Regular",
+   "style": "KaiseiOpti-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    633,
+    5797,
+    2120,
+    1803,
+    2113
+   ],
+   "roles": [
+    [
+     822,
+     906,
+     757,
+     906,
+     906,
+     757
+    ],
+    [
+     840,
+     785,
+     660,
+     780,
+     779,
+     657
+    ],
+    [
+     187,
+     168,
+     149,
+     167,
+     167,
+     149
+    ],
+    [
+     262,
+     261,
+     237,
+     261,
+     261,
+     237
+    ]
+   ],
+   "contours": 4275,
+   "controls": {
+    "center": 2067,
+    "aimed": 46,
+    "kept": 7
+   },
+   "counts": {
+    "withSelection": 609,
+    "withChange": 609,
+    "sameOuter": 404,
+    "float_sourceCross": 3,
+    "float_auto_risk": 30,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 2,
+    "otf_auto_risk": 30,
+    "otf_locked_risk": 0,
+    "float_auto_any": 30,
+    "float_auto_newPair": 30,
+    "otf_auto_any": 30,
+    "otf_auto_newPair": 30,
+    "float_auto_lostPair": 1,
+    "otf_auto_lostPair": 1
+   },
+   "review": []
+  },
+  {
+   "name": "SawarabiMincho-Regular",
+   "style": "KaiseiOpti-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    337,
+    3271,
+    1343,
+    1009,
+    1320
+   ],
+   "roles": [
+    [
+     449,
+     605,
+     401,
+     605,
+     600,
+     396
+    ],
+    [
+     473,
+     499,
+     398,
+     499,
+     485,
+     390
+    ],
+    [
+     95,
+     89,
+     73,
+     87,
+     87,
+     71
+    ],
+    [
+     150,
+     150,
+     137,
+     150,
+     148,
+     136
+    ]
+   ],
+   "contours": 2747,
+   "controls": {
+    "kept": 23,
+    "center": 1195,
+    "aimed": 124,
+    "redrawn": 1
+   },
+   "counts": {
+    "withSelection": 328,
+    "withChange": 328,
+    "sameOuter": 130,
+    "float_sourceCross": 10,
+    "float_auto_risk": 47,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 9,
+    "otf_auto_risk": 47,
+    "otf_locked_risk": 0,
+    "float_auto_any": 47,
+    "float_auto_lostPair": 14,
+    "otf_auto_any": 47,
+    "otf_auto_lostPair": 14,
+    "float_auto_newPair": 34,
+    "otf_auto_newPair": 34,
+    "float_auto_resolvedCross": 1,
+    "otf_auto_resolvedCross": 1
+   },
+   "review": []
+  },
+  {
+   "name": "BIZUDMincho-Regular",
+   "style": "KaiseiOpti-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    633,
+    7244,
+    2341,
+    2103,
+    2336
+   ],
+   "roles": [
+    [
+     1015,
+     1100,
+     960,
+     1100,
+     1099,
+     959
+    ],
+    [
+     855,
+     800,
+     733,
+     799,
+     798,
+     732
+    ],
+    [
+     202,
+     179,
+     162,
+     178,
+     177,
+     160
+    ],
+    [
+     265,
+     262,
+     248,
+     262,
+     262,
+     248
+    ]
+   ],
+   "contours": 4113,
+   "controls": {
+    "center": 2302,
+    "aimed": 34,
+    "kept": 5
+   },
+   "counts": {
+    "withSelection": 614,
+    "withChange": 614,
+    "sameOuter": 450,
+    "float_sourceCross": 0,
+    "float_auto_risk": 15,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 0,
+    "otf_auto_risk": 17,
+    "otf_locked_risk": 0,
+    "float_auto_any": 15,
+    "float_auto_newPair": 10,
+    "otf_auto_any": 17,
+    "otf_auto_newPair": 10,
+    "otf_auto_newCross": 7,
+    "otf_auto_lostPair": 4,
+    "implicitZeroClose": 6,
+    "float_auto_newCross": 5,
+    "float_auto_lostPair": 2
+   },
+   "review": []
+  },
+  {
+   "name": "BIZUDMincho-Bold",
+   "style": "KaiseiOpti-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    633,
+    5899,
+    1871,
+    1605,
+    1820
+   ],
+   "roles": [
+    [
+     813,
+     886,
+     712,
+     884,
+     883,
+     711
+    ],
+    [
+     687,
+     628,
+     552,
+     624,
+     624,
+     548
+    ],
+    [
+     186,
+     147,
+     140,
+     136,
+     136,
+     129
+    ],
+    [
+     230,
+     210,
+     201,
+     177,
+     177,
+     172
+    ]
+   ],
+   "contours": 3802,
+   "controls": {
+    "center": 1776,
+    "aimed": 44,
+    "kept": 51
+   },
+   "counts": {
+    "withSelection": 600,
+    "withChange": 596,
+    "sameOuter": 390,
+    "float_sourceCross": 0,
+    "float_auto_risk": 22,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 1,
+    "otf_auto_risk": 23,
+    "otf_locked_risk": 0,
+    "float_auto_any": 22,
+    "float_auto_newCross": 11,
+    "float_auto_lostPair": 6,
+    "otf_auto_any": 23,
+    "otf_auto_newCross": 12,
+    "otf_auto_lostPair": 6,
+    "implicitZeroClose": 6,
+    "float_auto_newPair": 11,
+    "otf_auto_newPair": 11
+   },
+   "review": []
+  },
+  {
+   "name": "BIZUDGothic-Regular",
+   "style": "ZenMaruGothic-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    633,
+    6866,
+    2141,
+    1830,
+    2139
+   ],
+   "roles": [
+    [
+     886,
+     1025,
+     825,
+     1024,
+     1024,
+     825
+    ],
+    [
+     786,
+     689,
+     620,
+     689,
+     688,
+     619
+    ],
+    [
+     199,
+     171,
+     150,
+     171,
+     171,
+     150
+    ],
+    [
+     272,
+     256,
+     235,
+     256,
+     256,
+     235
+    ]
+   ],
+   "contours": 4048,
+   "controls": {
+    "center": 2126,
+    "aimed": 13,
+    "kept": 2
+   },
+   "counts": {
+    "withSelection": 612,
+    "withChange": 612,
+    "sameOuter": 425,
+    "float_sourceCross": 0,
+    "float_auto_risk": 7,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 0,
+    "otf_auto_risk": 9,
+    "otf_locked_risk": 0,
+    "float_auto_any": 7,
+    "float_auto_newCross": 3,
+    "float_auto_lostPair": 3,
+    "otf_auto_any": 9,
+    "otf_auto_newCross": 5,
+    "otf_auto_lostPair": 3,
+    "implicitZeroClose": 2,
+    "float_auto_newPair": 4,
+    "otf_auto_newPair": 4
+   },
+   "review": []
+  },
+  {
+   "name": "BIZUDGothic-Bold",
+   "style": "ZenMaruGothic-Regular",
+   "header": "000bf6d658efe321d350569cdfabfbd9f8e9f7399d293756590743a9b9e5f8a9",
+   "model": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "reader": "a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
+   "stats": [
+    633,
+    6419,
+    1910,
+    1580,
+    1906
+   ],
+   "roles": [
+    [
+     789,
+     949,
+     738,
+     948,
+     947,
+     737
+    ],
+    [
+     647,
+     579,
+     503,
+     577,
+     577,
+     502
+    ],
+    [
+     176,
+     153,
+     132,
+     153,
+     153,
+     132
+    ],
+    [
+     248,
+     229,
+     207,
+     229,
+     229,
+     207
+    ]
+   ],
+   "contours": 3867,
+   "controls": {
+    "center": 1889,
+    "aimed": 17,
+    "kept": 4
+   },
+   "counts": {
+    "withSelection": 603,
+    "withChange": 603,
+    "sameOuter": 392,
+    "float_sourceCross": 0,
+    "float_auto_risk": 8,
+    "float_locked_risk": 0,
+    "otf_sourceCross": 0,
+    "otf_auto_risk": 9,
+    "otf_locked_risk": 0,
+    "float_auto_any": 8,
+    "float_auto_newPair": 5,
+    "float_auto_lostPair": 3,
+    "otf_auto_any": 9,
+    "otf_auto_newPair": 6,
+    "otf_auto_lostPair": 3,
+    "implicitZeroClose": 6,
+    "float_auto_newCross": 3,
+    "otf_auto_newCross": 3
+   },
+   "review": []
+  }
+ ],
+ "fields": [
+  "aligned",
+  "selected",
+  "selectedAligned",
+  "unguarded",
+  "final",
+  "finalAligned"
+ ],
+ "roles": [
+  [
+   4774,
+   5471,
+   4393,
+   5467,
+   5459,
+   4385
+  ],
+  [
+   4288,
+   3980,
+   3466,
+   3968,
+   3951,
+   3448
+  ],
+  [
+   1045,
+   907,
+   806,
+   892,
+   891,
+   791
+  ],
+  [
+   1427,
+   1368,
+   1265,
+   1335,
+   1333,
+   1235
+  ]
+ ],
+ "counts": {
+  "withSelection": 3366,
+  "withChange": 3362,
+  "sameOuter": 2191,
+  "float_sourceCross": 13,
+  "float_auto_risk": 129,
+  "otf_sourceCross": 12,
+  "otf_auto_risk": 135,
+  "float_auto_any": 129,
+  "float_auto_newPair": 94,
+  "otf_auto_any": 135,
+  "otf_auto_newPair": 95,
+  "float_auto_lostPair": 29,
+  "otf_auto_lostPair": 31,
+  "float_auto_resolvedCross": 1,
+  "otf_auto_resolvedCross": 1,
+  "otf_auto_newCross": 27,
+  "implicitZeroClose": 20,
+  "float_auto_newCross": 22
+ },
+ "coverage": [
+  3502,
+  35496,
+  11726,
+  9930,
+  11634
+ ],
+ "changes": {
+  "center": 11355,
+  "aimed": 278,
+  "kept": 92,
+  "redrawn": 1
+ },
+ "page": "86a743cbaf061aab07aef5039eb1cf639692c62139faa26056a888ea8bf6efbf",
+ "discovery": "d1a6cd9dc50f71df870ec7c4cbb860e997dd13aa2c8a53dfdfe3c589d14e9957",
+ "spotWeights": "4dfa65b39c9a05a2e45fdfd25fce5998eced0e0cee449e49a54ed9a86246acbe",
+ "curveWeights": "07c9b48e4855af50b6b20e4cb419ffc91a8ddc2185e65a642d3f4b6b50fff5ee",
+ "means": "d5dfda167cf4fed70bc1954723b2ad629a988c712ed7622df2e5a34b069f7d6f",
+ "coverageFields": [
+  "sourceGlyphs",
+  "proposed",
+  "selected",
+  "selectedAligned",
+  "generated"
+ ],
+ "comparisons": {
+  "reference": {
+   "n": 35496,
+   "selected": 11805,
+   "positive": 11534,
+   "tp": 9956,
+   "precision": 0.843371,
+   "recall": 0.863187,
+   "f1": 0.853164,
+   "fhalf": 0.847261
+  },
+  "shipped": {
+   "n": 35496,
+   "selected": 11805,
+   "positive": 11534,
+   "tp": 9956,
+   "precision": 0.843371,
+   "recall": 0.863187,
+   "f1": 0.853164,
+   "fhalf": 0.847261
+  },
+  "changes": 0,
+  "maximum": 2.7418136596679688e-06,
+  "mean": 5.6379949597840096e-08
+ },
+ "zero": "Aggregate counts absent from counts are zero. Individual records include explicit *_risk entries.",
+ "summary": {
+  "sourceRings": 22852,
+  "sourceCFFs": 39,
+  "outputCFFs": 39,
+  "float_auto_risk": 129,
+  "float_locked_risk": 0,
+  "otf_auto_risk": 135,
+  "otf_locked_risk": 0
+ }
+}

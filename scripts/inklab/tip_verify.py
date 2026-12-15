@@ -58,13 +58,17 @@ def staged(path):
             t.join()
 
 
-def inspect_font(data, expected):
+def inspect_font(data, expected, custom=False):
     with TTFont(BytesIO(data), checkChecksums=2) as font:
         assert font["head"].unitsPerEm == 1000
         assert set(font.getBestCmap()) == set(map(ord, expected)) | {32}
         assert font["name"].getDebugName(1).startswith("Moji Nibs ")
         assert "GlyphWiki" in font["name"].getDebugName(0)
-        assert "Open Font License" in font["name"].getDebugName(13)
+        if custom:
+            assert "Local proof" in font["name"].getDebugName(13)
+            assert not font["name"].getDebugName(14)
+        else:
+            assert "Open Font License" in font["name"].getDebugName(13)
         assert len(font["vmtx"].metrics) == len(expected) + 2
         glyphs = font.getGlyphSet()
         for c in expected:
@@ -237,7 +241,7 @@ def inspect_edits(page, folder):
         assert archive.read("kage/U+E000.txt").decode() == page.evaluate("scratchKage")
         path.write_bytes(archive.read("nibs.json"))
         otf = next(x for x in archive.namelist() if x.endswith(".otf"))
-        inspect_font(archive.read(otf), "𠮷木\ue000")
+        inspect_font(archive.read(otf), "𠮷木\ue000", custom=True)
     click("closePopup")
     page.reload()
     page.wait_for_selector("#workspace")
@@ -254,6 +258,136 @@ def inspect_edits(page, folder):
     path.write_text(json.dumps(legacy))
     reopened(path)
     assert page.evaluate("!personal.size&&!state.protect")
+
+
+def inspect_paper(page, folder):
+    import xml.etree.ElementTree as et
+
+    def hit(name):
+        page.locator("#" + name).click()
+
+    def inspect():
+        hit("paperSee")
+        expect(page.locator("#paperSee")).to_be_enabled()
+
+    def drawing():
+        return page.evaluate("compound(design.shapes)")
+
+    def accept(path):
+        hit("openSource")
+        page.locator("#sourceFile").set_input_files(path)
+
+    def check_narrow():
+        for width in [320, 375, 560, 768, 930, 1200]:
+            page.set_viewport_size({"width": width, "height": 790})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+            assert page.evaluate(
+                "!$('popup').open||$('popup').scrollWidth<=$('popup').clientWidth"
+            ), width
+
+    page.reload()
+    page.wait_for_selector("#workspace")
+    hit("ownPrint")
+    check_narrow()
+    paper = page.locator("#paperFile")
+    paper.set_input_files({"name": "bad.otf", "mimeType": "font/otf", "buffer": b"bad"})
+    inspect()
+    assert not page.is_visible("#paperAdd")
+    assert page.inner_text("#paperMsg")
+    page.locator("#paperExamples button").last.click()
+    expect(page.locator("#paperRows figure")).to_have_count(10)
+    check_narrow()
+    page.locator("#paperExamples button").first.click()
+    expect(page.locator("#paperHand")).to_have_value("KaiseiOpti-Regular")
+    hit("paperAdd")
+    assert page.evaluate("design.native&&personal.size===10&&design.parts.length===1")
+    assert page.evaluate("design.cuts.map(t=>t.kind).sort()") == [0, 1, 2]
+    assert page.evaluate("design.cuts.every(t=>t.ok)")
+    check_narrow()
+    # Off/on must preserve the retained source controls exactly.
+    first = drawing()
+    for i in range(3):
+        page.locator("#slots button").nth(i).click()
+        hit("original")
+    assert drawing() == page.evaluate("compound(personal.get('木').source)")
+    hit("resetGlyph")
+    assert drawing() == first
+    page.locator("#aimPanel summary").click()
+    page.locator("#aimY").press("ArrowRight")
+    assert page.evaluate("shiftValue()[1]===1")
+    hit("variant")
+    page.locator("#slots button").nth(1).click()
+    hit("original")
+    keep = drawing()
+    hit("save")
+    saved = folder / "print.json"
+    with ZipFile(BytesIO(download(page, "#zip"))) as file:
+        assert file.testzip() is None
+        svg = et.fromstring(file.read("svg/森.svg"))
+        assert len(svg) == 1 and svg[0].get("id") == "outline"
+        assert svg[0].get("d").count("M") > 1
+        assert not any(x.startswith("kage/") for x in file.namelist())
+        otf = file.read(next(f for f in file.namelist() if f.endswith(".otf")))
+        inspect_font(otf, "木小三永水森寺泉風春")
+        saved.write_bytes(file.read("nibs.json"))
+    hit("closePopup")
+    hit("revise")
+    hit("paperClear")
+    expect(page.locator("#engine")).to_contain_text("KAGE")
+    accept(saved)
+    page.wait_for_selector("#popup", state="hidden")
+    assert drawing() == keep
+    doc = json.loads(saved.read_bytes())
+    assert doc["schema"] == "moji-nibs-edit-3" and "kage" not in doc
+    doc["ink"]["files"][0][1][0][-1] += 10
+    saved.write_text(json.dumps(doc))
+    accept(saved)
+    expect(page.locator("#readStatus")).to_contain_text("輪郭")
+    hit("closePopup")
+    assert drawing() == keep
+    page.reload()
+    page.wait_for_selector("#workspace")
+    hit("ownFile")
+    hit("freeSample")
+    hit("lookAt")
+    expect(page.locator("#ownUse")).to_be_enabled()
+    hit("ownUse")
+    hit("ownPrint")
+    page.locator("#paperFile").set_input_files(fonts(ROOT)["NotoSerifCJK-Regular"])
+    page.locator("#paperWords").fill("木𠮷日春")
+    page.locator("#paperIndex").fill("17")
+    inspect()
+    assert "番号" in page.inner_text("#paperMsg")
+    page.locator("#paperIndex").fill("0")
+    inspect()
+    expect(page.locator("#paperRows figure")).to_have_count(4)
+    hit("paperAdd")
+    assert page.evaluate("personal.size===5&&ownFiles().length===1&&outlineFiles().length===4")
+    assert page.evaluate("""async()=>{
+        const original=personal.get('木'),p=original.source;
+        const other=(await loadPrinted(null,[],0,[['\\ue167',p]])).files.get('\\ue167');
+        return !other.bundled&&JSON.stringify(other.row)===JSON.stringify(original.row)
+    }""")
+    page.locator("#words").fill("木𠮷日春\ue000")
+    page.locator("#words").press("Enter")
+    expect(page.locator("#line button")).to_have_count(5)
+    snapshot = page.inner_html("#line")
+    hit("save")
+    with ZipFile(BytesIO(download(page, "#zip"))) as file:
+        assert [p for p in file.namelist() if p.startswith("kage/")] == ["kage/U+E000.txt"]
+        assert file.read("svg/日.svg").count(b"M") >= 3
+        saved.write_bytes(file.read("nibs.json"))
+        inspect_font(
+            file.read(next(f for f in file.namelist() if f.endswith(".otf"))),
+            "木𠮷日春\ue000",
+            custom=True,
+        )
+    hit("closePopup")
+    accept(saved)
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.inner_html("#line") == snapshot
+    assert page.evaluate("personal.size===5&&ownFiles().length===1&&outlineFiles().length===4")
+    print("native contours, private-code invariance, mixed replay and CFF passed", flush=True)
 
 
 def inspect_page(page, source, folder, reference, online=False):
@@ -420,6 +554,8 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_specimen(page, folder)
     if page.evaluate("!!tipsData.port"):
         inspect_edits(page, folder)
+    if page.evaluate("!!tipsData.finder"):
+        inspect_paper(page, folder)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert (

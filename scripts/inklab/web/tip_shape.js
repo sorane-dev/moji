@@ -39,6 +39,7 @@ function splice(mark,drawn,main){
   return {...drawn,alt,points:drawn.knots.map(([,x,y])=>world(x,y))};
 }
 function designSlots(pen,hand,raw,seeds=[],joins=.57){
+  if(raw.native)return printSlots(pen,hand,raw,seeds,joins);
   const parts=contours(raw);
   const cuts=raw[1].map(([layer,kind,f],i)=>({layer,kind,stroke:parts[layer].stroke,f,seed:seeds[i]||0}));
   for(const random of [false,true]){
@@ -60,6 +61,7 @@ function joined(main,end){
   return end?main.concat(end.slice(2)):main;
 }
 function strokePaths(design,enabled){
+  if(design.native)return writtenPaths(design,enabled);
   return design.parts.map(({main,end,slot})=>{
     const t=design.cuts[slot];
     return joined(main,t?.ok&&enabled(slot)?t.alt:end);
@@ -144,6 +146,8 @@ function fontRow(letter,paths){
   return {cp:letter.codePointAt(0),parts:[{coords,on,ends,hidden:[]}]};
 }
 function editSvg(paths,parts){
+  // Inner rings must knock out paper in the same compound path.
+  if(parts[0]?.full)return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" fill="#000">\n<path id="outline" d="'+compound(paths)+'"/>\n</svg>\n';
   const groups=new Map();
   for(let i=0;i<paths.length;i++){
     const key=parts[i].stroke;

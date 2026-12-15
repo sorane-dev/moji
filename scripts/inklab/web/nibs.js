@@ -81,7 +81,7 @@ async function chooseGlyph(c){
     try{c=assignment(c)}catch(e){notice(e.message);return}
   }
   if(!hasGlyph(c)){
-    notice("収録字または持ち込んだ字を1字入力してください。収録外の字は「骨格を持ち込む」から登録できます。");return;
+    notice("収録字または持ち込んだ字を1字入力してください。「輪郭から作字」か「骨格を持ち込む」で追加できます。");return;
   }
   const ticket=++code;
   try{
@@ -95,6 +95,11 @@ function focusView(){
   $("slots").replaceChildren();
   $("slots").hidden=$("info").hidden=!has;
   $("noTip").hidden=has;
+  $("sourceInfo").hidden=!design.native;
+  if(design.native){
+    const raw=personal.get(state.c).row[0];
+    $("sourceInfo").textContent=raw[0].length+"本の輪郭で"+raw.scanned+"か所を調べ、"+cuts.length+"か所を選びました。番号は筆順と異なります。";
+  }
   $("total").textContent=cuts.filter((t,i)=>t.ok&&design.enabled(i)).length+" / "+cuts.length+" か所を生成";
   const parts=cuts.filter((t,i)=>design.enabled(i));
   const n=parts.filter(t=>t.reason==="aimed"||t.reason==="redrawn").length;
@@ -108,7 +113,7 @@ function focusView(){
   for(const [j,m] of cuts.entries()){
     const btn=document.createElement("button");
     const title=roleNames()[m.kind],hasChange=state.edit[entryId()]?.[j]?.seed;
-    btn.innerHTML="<small>"+(m.stroke+1)+"画</small>"+title+(hasChange?"*":"");
+    btn.innerHTML="<small>"+(design.native?"候補"+(j+1):(m.stroke+1)+"画")+"</small>"+title+(hasChange?"*":"");
     if(!design.enabled(j))btn.classList.add("disabled");
     btn.setAttribute("aria-pressed",String(j===selected));
     btn.onclick=()=>{selected=j;focusView();$("slots").children[j].focus({preventScroll:true})};
@@ -121,7 +126,7 @@ function focusView(){
   const [orig,now]=focusImage(t,mode,on,$("points").checked);
   $("originalTip").innerHTML=orig;$("newTip").innerHTML=now;
   $("which").textContent=!on||!t.ok?"元の筆端":t.rejected?"直す前の案":t.moved?"位置を調整":t.seed?"別案":t.reason?"接触を調整":"標準案";
-  $("curveCount").textContent=on&&t.ok?"角 "+t.knots.length+"　区間 "+t.segments:"KAGEの形を維持";
+  $("curveCount").textContent=on&&t.ok?"角 "+t.knots.length+"　区間 "+t.segments:"元の形を維持";
   $("original").textContent=on?"元に戻す":"生成案を使う";
   $("standard").disabled=on&&!t.manual;
   $("explain").textContent=t.rejected?"輪郭が交差しそうなため、自動生成時の案を表示しています。":
@@ -164,7 +169,7 @@ function proofLine(){
 }
 function sync(){
   $("workspace").hidden=false;
-  const custom=personal.has(state.c);
+  const custom=personal.has(state.c)&&(!printedSource(state.c)||isPrivate(state.c));
   $("letter").value=custom?codeLabel(state.c):state.c;
   $("letter").classList.toggle("number",custom);
   updateOwn();
@@ -178,7 +183,7 @@ function sync(){
   $("contactOption").hidden=!tipsData.aim;
   $("protect").checked=state.protect;
   design=renderPlan(state.c);
-  $("engine").textContent=hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
+  $("engine").textContent=design.native?personal.get(state.c).id:hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
   $("draftTitle").textContent=hand().name;
   $("before").innerHTML=svgBox(inkPath(strokePaths(design,()=>false)));
   press($$("#picks button"),b=>b.textContent===state.c);
@@ -285,7 +290,9 @@ async function start(){
   $("spaceSlide").oninput=spacePaint;
   $("ownFile").hidden=!tipsData.port;
   $("ownFile").onclick=()=>ownDialog();
-  $("revise").onclick=()=>ownDialog(state.c);
+  $("ownPrint").hidden=!tipsData.finder;
+  $("ownPrint").onclick=paperDialog;
+  $("revise").onclick=()=>printedSource(state.c)?removePaper(state.c):ownDialog(state.c);
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
   $("save").onclick=saveDialog;

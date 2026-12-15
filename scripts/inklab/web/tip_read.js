@@ -69,25 +69,27 @@ async function loadSources(files){
   }
 }
 function ownFiles(files=personal){
-  return Array.from(files,([c,v])=>[c,v.text]);
+  return Array.from(files).filter(([,v])=>v.type!=="outline").map(([c,v])=>[c,v.text]);
 }
 function updateOwn(){
   $("personal").hidden=!personal.size;
   $("revise").hidden=!personal.has(state.c);
+  $("revise").textContent=printedSource(state.c)?"この原稿を外す":"この骨格を編集";
   const list=$("personalList");
   list.replaceChildren();
   for(const [c,v] of personal){
     const button=document.createElement("button");
     button.type="button";
     button.title=codeLabel(c)+"　"+v.id;
-    button.textContent=c.codePointAt(0)>=0xe000&&c.codePointAt(0)<=0xf8ff||c.codePointAt(0)>=0xf0000?codeLabel(c):c+" "+codeLabel(c);
+    button.textContent=isPrivate(c)?codeLabel(c):printedSource(c)?c:c+" "+codeLabel(c);
+    button.classList.toggle("paper",printedSource(c)&&!isPrivate(c));
     button.onclick=()=>chooseGlyph(c);
     button.setAttribute("aria-pressed",String(c===state.c));list.append(button);
   }
 }
 function setOwn(c,value){
   const items=new Map(personal);
-  items.set(c,value);checkFiles(ownFiles(items));
+  items.set(c,value);validateCollection(items);
   // A new skeleton has its own stroke indices, even if the letter matches.
   for(const id of Object.keys(state.edit))if(id.endsWith("/"+c))delete state.edit[id];
   historyPast.length=historyNext.length=0;

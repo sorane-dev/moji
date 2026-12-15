@@ -164,12 +164,13 @@ def license_info(root, dump):
         source["KanjiVG-probes.json"] = (HERE / "tip-probes.json").read_text()
     source["About.txt"] = (
         "moji / Ink Lab, experimental CFF proof.\n"
-        "Skeletons use GlyphWiki. See GlyphWiki.txt.\n"
+        "Built-in KAGE skeletons use GlyphWiki. See GlyphWiki.txt.\n"
+        "Bundled print outlines are from Noto Serif CJK JP and Noto Sans CJK JP. See the OFL notices.\n"
         "Reference and training cuts are listed with their OFL notices.\n"
         "Training-time stroke categories were located with KanjiVG by Ulrich Apel and contributors, "
         "CC BY-SA 3.0, https://kanjivg.tagaini.net/ . No KanjiVG paths are embedded.\n"
-        "Proof fonts built with the bundled references are provided under the SIL Open Font License 1.1.\n"
-        "A custom sample may have different terms. Check its rights before sharing.\n"
+        "Proof fonts made solely with bundled materials are provided under the SIL Open Font License 1.1.\n"
+        "Custom samples, skeletons and input outlines may have different terms. Check before sharing.\n"
     )
     return squeeze(brief(source).encode()), "Copyright 2009 GlyphWiki Project.\n" + copyrights
 
@@ -187,12 +188,16 @@ def writer():
     return (
         program.replace("Ink Lab Pair ", "Moji Nibs ")
         .replace(
-            "(c) 2014-2024 Adobe. Derived work under the SIL Open Font License, Version 1.1.",
-            "GlyphWiki Project and typeface authors. See included notices. SIL OFL 1.1.",
+            '"(c) 2014-2024 Adobe. Derived work under the SIL Open Font License, Version 1.1."',
+            'proof.info.private?"Local proof with custom material. See notices and source terms.":'
+            '"GlyphWiki Project and typeface authors. See included notices. SIL OFL 1.1."',
         )
         .replace(
             "const records=[],store=[];",
-            "namesOut[0]=proof.info.credit;\n  const records=[],store=[];",
+            "namesOut[0]=proof.info.credit;\n"
+            '  if(proof.info.private){delete namesOut[14];namesOut[13]="Local proof. '
+            'Check terms of all sources, including custom input, before redistribution.";}\n'
+            "  const records=[],store=[];",
         )
     )
 
@@ -213,7 +218,16 @@ def edition(root, method, out, dump, limit=0, static=False):
         )
     reader = base / "type" / "tip_face.wasm"
     if reader.exists():
-        script = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_hands.js").read_bytes()
+        files = ["tip_input.js", "tip_hands.js"]
+        if (base / "spots" / "full" / "config.json").is_file():
+            from tip_discover import pack
+
+            content["finder"] = pack(root)
+            raw_demo = base / "type" / "examples.json"
+            if raw_demo.is_file():
+                content["papers"] = json.loads(raw_demo.read_text())
+            files.extend(["tip_spots.js", "tip_sheet.js"])
+        script = b"\n".join((WEB / name).read_bytes() for name in files)
         probes = json.loads((HERE / "tip-probes.json").read_text())
         content["reader"] = dict(
             wasm=squeeze(reader.read_bytes()),
@@ -273,10 +287,24 @@ def edition(root, method, out, dump, limit=0, static=False):
     return content
 
 
+def retain():
+    # Use identical curve splitting in the worker and the editor. The
+    # legacy KAGE reader keeps its original byte sequence for edit-2.
+    src = (WEB / "tip_input.js").read_text()
+    basic = src[src.index("const atPoint=") : src.index("function pointRing(")]
+    interval = src[src.index("function ringInterval(") : src.index("function packRing(")]
+    return (
+        "const retainedPath=(()=>{\n"
+        + basic
+        + interval
+        + "\nreturn (path,a,b)=>ringInterval({curves:readRing(path)},a,b);\n})();"
+    )
+
+
 def emit(root, method, out, dump, limit, static):
     doc = edition(root, method, out, dump, limit, static)
     html = (WEB / "nibs.html").read_text()
-    js = [writer()] + [
+    js = [writer(), retain()] + [
         (WEB / (name + ".js")).read_text()
         for name in [
             "tip_net",
@@ -286,6 +314,9 @@ def emit(root, method, out, dump, limit, static):
             "tip_read",
             "tip_files",
             "tip_specimen",
+            "tip_whole",
+            "tip_guard",
+            "tip_paper",
             "tip_choice",
             "nibs",
         ]

@@ -2,11 +2,11 @@
 const recordData=obj=>JSON.stringify(obj,null,2)+"\n";
 function saveDialog(){
   const selection=safeGlyphs(state.c+state.line);
-  modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、画ごとに編集できるSVG、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵手本からのフォントには同梱のSIL Open Font Licenseを適用します。ご自分の手本の利用条件は別途ご確認ください。</p>');
+  modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、SVG（KAGE原稿は画ごと、輪郭原稿は一つの複合パス）、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵素材だけで作ったフォントには同梱のSIL Open Font Licenseを適用します。お手元の原稿や手本の利用条件は別途ご確認ください。</p>');
   $("saveWhat").textContent=hand().name+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
   if(personal.size){
     $("saveFiles").hidden=false;
-    $("saveFiles").textContent="編集記録には、この手本の全編集と、持ち込んだ骨格"+personal.size+"字をすべて含めます。共有前に内容を確認してください。";
+    $("saveFiles").textContent="編集記録には、この手本の全編集と、登録した原稿"+personal.size+"字をすべて含めます。輪郭原稿には元の字の形も含まれます。共有前に内容を確認してください。";
   }
   function keys(){
     const current={};
@@ -15,13 +15,24 @@ function saveDialog(){
     }
     const file={schema:"moji-nibs-edit-2",model:tipsData.weights,aim:tipsData.aim,protect:state.protect,finish:tipsData.finish,engine:tipsData.preset["kage.jsonl"],
       style:state.key,letter:state.c,line:state.line,edit:current,smooth:state.soft,zoom:parseInt($("size").value)};
-    if(personal.size){
+    const outlines=outlineFiles();
+    if(outlines.length){
+      const {sha,cut}=tipsData.finder;
+      file.schema="moji-nibs-edit-3";
+      file.ink={wasm:tipsData.reader.engine,parser:tipsData.reader.parser,finder:sha,cut,files:outlines};
+    }
+    if(ownFiles().length){
       file.kage={wasm:tipsData.port.engine,parser:tipsData.port.parser,files:ownFiles()};
     }
     if(state.key==="local")file.reference=localReference;
-    return recordData(file);
+    const data=outlines.length?JSON.stringify(file)+"\n":recordData(file);
+    if(new Blob([data]).size>3000000)throw Error("編集記録が大きすぎます。原稿か編集数を減らしてください。");
+    return data;
   }
-  $("jsonOnly").onclick=()=>download(new Blob([keys()],{type:"application/json"}),"nibs.json");
+  $("jsonOnly").onclick=()=>{
+    try{download(new Blob([keys()],{type:"application/json"}),"nibs.json")}
+    catch(e){$("exportStatus").textContent=e.message}
+  };
   $("svgOnly").onclick=()=>download(new Blob([editSvg(design.shapes,design.parts)],{type:"image/svg+xml"}),state.c+".svg");
   $("zip").onclick=async()=>{
     const msg=$("exportStatus");$("zip").disabled=true;
@@ -34,17 +45,18 @@ function saveDialog(){
         rows.push(fontRow(c,plan.shapes));
         group["svg/"+c+".svg"]=editSvg(plan.shapes,plan.parts);
       }
-      const proof={dynamic:true,info:{values:selection,style:hand().sans?"gothic":"mincho",credit:tipsData.credit},template:tipsData.template};
+      const proof={dynamic:true,info:{private:ownsMaterial(selection),values:selection,style:hand().sans?"gothic":"mincho",credit:tipsData.credit},template:tipsData.template};
       const {bytes,ps}=formFont(proof,rows);
       group[ps+".otf"]=bytes;group["nibs.json"]=keys();
       for(const c of selection){
-        if(personal.has(c))group["kage/"+codeLabel(c)+".txt"]=personal.get(c).text;
+        if(personal.has(c)&&!printedSource(c))group["kage/"+codeLabel(c)+".txt"]=personal.get(c).text;
       }
       group["README.txt"]="moji  筆端の実験室\n\n手本　"+hand().name+"\n収録　"+selection.join("")+"\n"+
         "試し刷り　"+state.line+"\n\n同じ版の実験室で nibs.json を読み込むと編集を再開できます。\n"+
         "試作です。フォントの座標は全角1,000の整数に丸めています。\nSVGは小数の座標を保っています。\n"+
-        (personal.size?"編集記録に持ち込んだ骨格を含みます。各原稿の利用条件をご確認ください。\n":"")+
+        (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
+        (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
         "\n生成器　"+tipsData.weights+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
       for(const [path,v] of Object.entries(sources))group["notices/"+path]=v;
       download(formZip(group),ps+".zip");msg.textContent="保存用のファイルを作りました。";
@@ -55,7 +67,8 @@ function saveDialog(){
 let localReference=null;
 async function openProject(doc){
   const isSample=doc?.schema==="moji-tip-reference-1";
-  const modern=doc?.schema==="moji-nibs-edit-2";
+  const paper=doc?.schema==="moji-nibs-edit-3";
+  const modern=paper||doc?.schema==="moji-nibs-edit-2";
   const isProject=modern||doc?.schema==="moji-nibs-edit-1";
   if(modern&&(doc.aim!==tipsData.aim||typeof doc.protect!=="boolean"))throw Error("位置調整のモデルか設定が違います。");
   if(!isSample&&!isProject)throw Error("手本か編集記録のJSONを選んでください。");
@@ -69,6 +82,17 @@ async function openProject(doc){
     if(!tipsData.port||doc.kage.wasm!==tipsData.port.engine||doc.kage.parser!==tipsData.port.parser)
       throw Error("持ち込んだ骨格の描画エンジンが異なります。");
     files=await loadSources(doc.kage.files);
+  }
+  if(paper){
+    const d=doc.ink,s=tipsData.finder;
+    if(!d||!s||d.wasm!==tipsData.reader.engine||d.parser!==tipsData.reader.parser||s.sha!==d.finder||
+       JSON.stringify(s.cut)!==JSON.stringify(d.cut)||!Array.isArray(d.files))throw Error("輪郭を読み取る処理の版が違います。");
+    const material=await loadPrinted(null,[],0,d.files);
+    for(const [id,item] of material.files){
+      if(files.has(id))throw Error("同じ文字が二度登録されています。");
+      files.set(id,item);
+    }
+    validateCollection(files);
   }
   const c=isSample?state.c:doc.letter;
   const line=isSample?state.line:doc.line;
@@ -117,7 +141,7 @@ async function openProject(doc){
   notice();sync();
 }
 function readDialog(){
-  modal("フォント・編集を開く",'<h3>編集記録・手本のJSONを開く</h3><p class="fine">編集記録を開くと、その手本の編集と持ち込んだ骨格一覧が置き換わります。必要な作業は先に保存してください。</p><input type="file" id="sourceFile" accept=".json,application/json" aria-label="手本または編集記録のJSON"><p class="fine" role="status" id="readStatus"></p><div id="faceGuide"></div><details class="panel"><summary>Pythonで手本を用意する</summary><p>研究用コードの環境で、手本16字を含むフォントから次のようにJSONを書き出します。ゴシックは末尾に <code>--gothic</code> を追加します。</p><code>python scripts/inklab/tip_reference.py my.ttf my.json</code><p class="fine">フォントファイルはアップロードしません。この手本を使って保存した編集記録には、手本の特徴が含まれます。</p></details>');
+  modal("フォント・編集を開く",'<h3>編集記録・手本のJSONを開く</h3><p class="fine">編集記録を開くと、その手本の編集と登録した原稿一覧が置き換わります。必要な作業は先に保存してください。</p><input type="file" id="sourceFile" accept=".json,application/json" aria-label="手本または編集記録のJSON"><p class="fine" role="status" id="readStatus"></p><div id="faceGuide"></div><details class="panel"><summary>Pythonで手本を用意する</summary><p>研究用コードの環境で、手本16字を含むフォントから次のようにJSONを書き出します。ゴシックは末尾に <code>--gothic</code> を追加します。</p><code>python scripts/inklab/tip_reference.py my.ttf my.json</code><p class="fine">フォントファイルはアップロードしません。この手本を使って保存した編集記録には、手本の特徴が含まれます。</p></details>');
   setupSpecimen();
   $("sourceFile").onchange=async()=>{
     const f=$("sourceFile").files[0];

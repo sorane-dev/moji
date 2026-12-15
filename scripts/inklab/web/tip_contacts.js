@@ -154,6 +154,7 @@ function contactTest(design){
 }
 function keepContacts(design,pen,h,raw,options={},policy="preserve"){
   if(!design.cuts.length)return design;
+  if(design.native)return keepPrinted(design,pen,h,raw,options,policy);
   const {fixed,safe}=contactTest(design);
   const recheck=[];
   const order=design.cuts.map((_,i)=>i);
@@ -248,6 +249,7 @@ function manualGuides(plan,hand,raw,change,threshold){
     changed.push(i);
   }
   const draft={...plan,cuts};
+  if(changed.length&&draft.native){checkManualPrinted(draft,changed,change);return draft}
   if(changed.length){
     const {fixed,safe}=contactTest(draft);
     for(const [i,t] of cuts.entries()){

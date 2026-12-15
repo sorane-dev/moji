@@ -37,7 +37,7 @@ function describeOutline(rings,model){
     const r=rings[t.layer];
     const original=takeInterval(r,t.lo,t.hi);
     const rest=takeInterval(r,t.hi,t.lo);
-    layers[t.layer].spans.push({i});
+    layers[t.layer].spans.push({i,lo:t.lo,hi:t.hi});
     ends.push([t.layer,t.kind,t.f,t.ink,rest,original,t.confidence]);
   }
   for(const [j,layer] of layers.entries()){

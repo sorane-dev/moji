@@ -1,0 +1,933 @@
+{
+ "weakLabels": "KanjiVG role and contour matching",
+ "total": 35496,
+ "glyphs": 633,
+ "all": {
+  "overall": {
+   "n": 35496,
+   "selected": 35496,
+   "positive": 11534,
+   "tp": 11534,
+   "precision": 0.324938,
+   "recall": 1.0,
+   "f1": 0.490495,
+   "fhalf": 0.375656
+  },
+  "roles": [
+   {
+    "cutoff": 0.5,
+    "n": 8146,
+    "selected": 8146,
+    "positive": 4774,
+    "tp": 4774,
+    "precision": 0.586055,
+    "recall": 1.0,
+    "f1": 0.739009,
+    "fhalf": 0.638953
+   },
+   {
+    "cutoff": 0.5,
+    "n": 12709,
+    "selected": 12709,
+    "positive": 4288,
+    "tp": 4288,
+    "precision": 0.337399,
+    "recall": 1.0,
+    "f1": 0.50456,
+    "fhalf": 0.388941
+   },
+   {
+    "cutoff": 0.5,
+    "n": 10570,
+    "selected": 10570,
+    "positive": 1045,
+    "tp": 1045,
+    "precision": 0.098865,
+    "recall": 1.0,
+    "f1": 0.17994,
+    "fhalf": 0.1206
+   },
+   {
+    "cutoff": 0.5,
+    "n": 4071,
+    "selected": 4071,
+    "positive": 1427,
+    "tp": 1427,
+    "precision": 0.350528,
+    "recall": 1.0,
+    "f1": 0.519098,
+    "fhalf": 0.402857
+   }
+  ],
+  "macroF1": 0.485652,
+  "macroFhalf": 0.387838,
+  "byFont": {
+   "HinaMincho-Regular": {
+    "n": 5797,
+    "selected": 5797,
+    "positive": 2111,
+    "tp": 2111,
+    "precision": 0.364154,
+    "recall": 1.0,
+    "f1": 0.53389,
+    "fhalf": 0.41721
+   },
+   "SawarabiMincho-Regular": {
+    "n": 3271,
+    "selected": 3271,
+    "positive": 1167,
+    "tp": 1167,
+    "precision": 0.356772,
+    "recall": 1.0,
+    "f1": 0.525913,
+    "fhalf": 0.409445
+   },
+   "BIZUDMincho-Regular": {
+    "n": 7244,
+    "selected": 7244,
+    "positive": 2337,
+    "tp": 2337,
+    "precision": 0.322612,
+    "recall": 1.0,
+    "f1": 0.487841,
+    "fhalf": 0.373168
+   },
+   "BIZUDMincho-Bold": {
+    "n": 5899,
+    "selected": 5899,
+    "positive": 1916,
+    "tp": 1916,
+    "precision": 0.324801,
+    "recall": 1.0,
+    "f1": 0.490339,
+    "fhalf": 0.37551
+   },
+   "BIZUDGothic-Regular": {
+    "n": 6866,
+    "selected": 6866,
+    "positive": 2143,
+    "tp": 2143,
+    "precision": 0.312118,
+    "recall": 1.0,
+    "f1": 0.475746,
+    "fhalf": 0.361908
+   },
+   "BIZUDGothic-Bold": {
+    "n": 6419,
+    "selected": 6419,
+    "positive": 1860,
+    "tp": 1860,
+    "precision": 0.289765,
+    "recall": 1.0,
+    "f1": 0.44933,
+    "fhalf": 0.33774
+   }
+  }
+ },
+ "scores": {
+  "seam": {
+   "overall": {
+    "n": 35496,
+    "selected": 12343,
+    "positive": 11534,
+    "tp": 9421,
+    "precision": 0.763267,
+    "recall": 0.816802,
+    "f1": 0.789128,
+    "fhalf": 0.773405
+   },
+   "roles": [
+    {
+     "cutoff": 0.48,
+     "n": 8146,
+     "selected": 6012,
+     "positive": 4774,
+     "tp": 4296,
+     "precision": 0.714571,
+     "recall": 0.899874,
+     "f1": 0.796588,
+     "fhalf": 0.745264
+    },
+    {
+     "cutoff": 0.63,
+     "n": 12709,
+     "selected": 4261,
+     "positive": 4288,
+     "tp": 3376,
+     "precision": 0.792302,
+     "recall": 0.787313,
+     "f1": 0.7898,
+     "fhalf": 0.791299
+    },
+    {
+     "cutoff": 0.54,
+     "n": 10570,
+     "selected": 843,
+     "positive": 1045,
+     "tp": 646,
+     "precision": 0.766311,
+     "recall": 0.618182,
+     "f1": 0.684322,
+     "fhalf": 0.731266
+    },
+    {
+     "cutoff": 0.84,
+     "n": 4071,
+     "selected": 1227,
+     "positive": 1427,
+     "tp": 1103,
+     "precision": 0.898941,
+     "recall": 0.77295,
+     "f1": 0.831198,
+     "fhalf": 0.87056
+    }
+   ],
+   "macroF1": 0.775477,
+   "macroFhalf": 0.784597,
+   "byFont": {
+    "HinaMincho-Regular": {
+     "n": 5797,
+     "selected": 2210,
+     "positive": 2111,
+     "tp": 1722,
+     "precision": 0.779186,
+     "recall": 0.815727,
+     "f1": 0.797038,
+     "fhalf": 0.78623
+    },
+    "SawarabiMincho-Regular": {
+     "n": 3271,
+     "selected": 1355,
+     "positive": 1167,
+     "tp": 989,
+     "precision": 0.729889,
+     "recall": 0.847472,
+     "f1": 0.784298,
+     "fhalf": 0.750721
+    },
+    "BIZUDMincho-Regular": {
+     "n": 7244,
+     "selected": 2497,
+     "positive": 2337,
+     "tp": 2017,
+     "precision": 0.807769,
+     "recall": 0.863072,
+     "f1": 0.834506,
+     "fhalf": 0.818256
+    },
+    "BIZUDMincho-Bold": {
+     "n": 5899,
+     "selected": 2018,
+     "positive": 1916,
+     "tp": 1515,
+     "precision": 0.750743,
+     "recall": 0.79071,
+     "f1": 0.770208,
+     "fhalf": 0.75841
+    },
+    "BIZUDGothic-Regular": {
+     "n": 6866,
+     "selected": 2263,
+     "positive": 2143,
+     "tp": 1723,
+     "precision": 0.761379,
+     "recall": 0.804013,
+     "f1": 0.782115,
+     "fhalf": 0.76954
+    },
+    "BIZUDGothic-Bold": {
+     "n": 6419,
+     "selected": 2000,
+     "positive": 1860,
+     "tp": 1455,
+     "precision": 0.7275,
+     "recall": 0.782258,
+     "f1": 0.753886,
+     "fhalf": 0.73783
+    }
+   },
+   "model": "219dcec8e4407ae0712fb4487b308736666adeecad50a9bf5aad4f13950ca37a",
+   "packed": "1b8f49eb8f39f8ceedc93c36a6b286cb3a7c928ec4b584b9af9ebf1237b019f5",
+   "step": 8400,
+   "ntrain": 662890,
+   "dev": {
+    "n": 45680,
+    "selected": 14829,
+    "positive": 16243,
+    "tp": 11909,
+    "precision": 0.803089,
+    "recall": 0.733177,
+    "f1": 0.766542,
+    "fhalf": 0.78806
+   },
+   "familiar": {
+    "n": 90106,
+    "selected": 33350,
+    "positive": 31161,
+    "tp": 26423,
+    "precision": 0.792294,
+    "recall": 0.847951,
+    "f1": 0.819178,
+    "fhalf": 0.802833
+   },
+   "changed": 2
+  },
+  "shape": {
+   "overall": {
+    "n": 35496,
+    "selected": 13155,
+    "positive": 11534,
+    "tp": 10171,
+    "precision": 0.773166,
+    "recall": 0.881828,
+    "f1": 0.82393,
+    "fhalf": 0.792702
+   },
+   "roles": [
+    {
+     "cutoff": 0.41,
+     "n": 8146,
+     "selected": 6376,
+     "positive": 4774,
+     "tp": 4490,
+     "precision": 0.704203,
+     "recall": 0.940511,
+     "f1": 0.805381,
+     "fhalf": 0.741462
+    },
+    {
+     "cutoff": 0.665,
+     "n": 12709,
+     "selected": 4304,
+     "positive": 4288,
+     "tp": 3507,
+     "precision": 0.814823,
+     "recall": 0.817864,
+     "f1": 0.816341,
+     "fhalf": 0.81543
+    },
+    {
+     "cutoff": 0.48,
+     "n": 10570,
+     "selected": 1005,
+     "positive": 1045,
+     "tp": 886,
+     "precision": 0.881592,
+     "recall": 0.847847,
+     "f1": 0.86439,
+     "fhalf": 0.87463
+    },
+    {
+     "cutoff": 0.75,
+     "n": 4071,
+     "selected": 1470,
+     "positive": 1427,
+     "tp": 1288,
+     "precision": 0.87619,
+     "recall": 0.902593,
+     "f1": 0.889196,
+     "fhalf": 0.881347
+    }
+   ],
+   "macroF1": 0.843827,
+   "macroFhalf": 0.828217,
+   "byFont": {
+    "HinaMincho-Regular": {
+     "n": 5797,
+     "selected": 2315,
+     "positive": 2111,
+     "tp": 1836,
+     "precision": 0.793089,
+     "recall": 0.86973,
+     "f1": 0.829643,
+     "fhalf": 0.807317
+    },
+    "SawarabiMincho-Regular": {
+     "n": 3271,
+     "selected": 1400,
+     "positive": 1167,
+     "tp": 1064,
+     "precision": 0.76,
+     "recall": 0.91174,
+     "f1": 0.828983,
+     "fhalf": 0.786168
+    },
+    "BIZUDMincho-Regular": {
+     "n": 7244,
+     "selected": 2678,
+     "positive": 2337,
+     "tp": 2162,
+     "precision": 0.807319,
+     "recall": 0.925118,
+     "f1": 0.862213,
+     "fhalf": 0.828416
+    },
+    "BIZUDMincho-Bold": {
+     "n": 5899,
+     "selected": 2022,
+     "positive": 1916,
+     "tp": 1536,
+     "precision": 0.759644,
+     "recall": 0.80167,
+     "f1": 0.780091,
+     "fhalf": 0.767693
+    },
+    "BIZUDGothic-Regular": {
+     "n": 6866,
+     "selected": 2489,
+     "positive": 2143,
+     "tp": 1915,
+     "precision": 0.769385,
+     "recall": 0.893607,
+     "f1": 0.826857,
+     "fhalf": 0.791388
+    },
+    "BIZUDGothic-Bold": {
+     "n": 6419,
+     "selected": 2251,
+     "positive": 1860,
+     "tp": 1658,
+     "precision": 0.736562,
+     "recall": 0.891398,
+     "f1": 0.806616,
+     "fhalf": 0.763071
+    }
+   },
+   "model": "36196acaabd117790b9c03cb1c2c620a91283c34d0017e52d36a819ddf3e6705",
+   "packed": "8d73a623fe908322bcfe32d478c5cb884b070fcc41dd8d72298a1845f4ee5818",
+   "step": 7700,
+   "ntrain": 662890,
+   "dev": {
+    "n": 45680,
+    "selected": 16110,
+    "positive": 16243,
+    "tp": 12911,
+    "precision": 0.801428,
+    "recall": 0.794865,
+    "f1": 0.798133,
+    "fhalf": 0.800107
+   },
+   "familiar": {
+    "n": 90106,
+    "selected": 34348,
+    "positive": 31161,
+    "tp": 27825,
+    "precision": 0.810091,
+    "recall": 0.892943,
+    "f1": 0.849502,
+    "fhalf": 0.825408
+   },
+   "changed": 0
+  },
+  "no_arc": {
+   "overall": {
+    "n": 35496,
+    "selected": 11276,
+    "positive": 11534,
+    "tp": 9563,
+    "precision": 0.848084,
+    "recall": 0.829114,
+    "f1": 0.838492,
+    "fhalf": 0.844221
+   },
+   "roles": [
+    {
+     "cutoff": 0.505,
+     "n": 8146,
+     "selected": 5132,
+     "positive": 4774,
+     "tp": 4202,
+     "precision": 0.818784,
+     "recall": 0.880184,
+     "f1": 0.848375,
+     "fhalf": 0.830369
+    },
+    {
+     "cutoff": 0.715,
+     "n": 12709,
+     "selected": 3924,
+     "positive": 4288,
+     "tp": 3362,
+     "precision": 0.856779,
+     "recall": 0.784049,
+     "f1": 0.818802,
+     "fhalf": 0.841173
+    },
+    {
+     "cutoff": 0.69,
+     "n": 10570,
+     "selected": 955,
+     "positive": 1045,
+     "tp": 825,
+     "precision": 0.863874,
+     "recall": 0.789474,
+     "f1": 0.825,
+     "fhalf": 0.847893
+    },
+    {
+     "cutoff": 0.91,
+     "n": 4071,
+     "selected": 1265,
+     "positive": 1427,
+     "tp": 1174,
+     "precision": 0.928063,
+     "recall": 0.822705,
+     "f1": 0.872214,
+     "fhalf": 0.904887
+    }
+   ],
+   "macroF1": 0.841098,
+   "macroFhalf": 0.85608,
+   "byFont": {
+    "HinaMincho-Regular": {
+     "n": 5797,
+     "selected": 2035,
+     "positive": 2111,
+     "tp": 1734,
+     "precision": 0.852088,
+     "recall": 0.821412,
+     "f1": 0.836469,
+     "fhalf": 0.845771
+    },
+    "SawarabiMincho-Regular": {
+     "n": 3271,
+     "selected": 1277,
+     "positive": 1167,
+     "tp": 944,
+     "precision": 0.739233,
+     "recall": 0.808912,
+     "f1": 0.772504,
+     "fhalf": 0.752191
+    },
+    "BIZUDMincho-Regular": {
+     "n": 7244,
+     "selected": 2254,
+     "positive": 2337,
+     "tp": 2015,
+     "precision": 0.893966,
+     "recall": 0.862217,
+     "f1": 0.877804,
+     "fhalf": 0.887431
+    },
+    "BIZUDMincho-Bold": {
+     "n": 5899,
+     "selected": 1813,
+     "positive": 1916,
+     "tp": 1565,
+     "precision": 0.86321,
+     "recall": 0.816806,
+     "f1": 0.839367,
+     "fhalf": 0.853512
+    },
+    "BIZUDGothic-Regular": {
+     "n": 6866,
+     "selected": 2077,
+     "positive": 2143,
+     "tp": 1785,
+     "precision": 0.859413,
+     "recall": 0.832944,
+     "f1": 0.845972,
+     "fhalf": 0.853985
+    },
+    "BIZUDGothic-Bold": {
+     "n": 6419,
+     "selected": 1820,
+     "positive": 1860,
+     "tp": 1520,
+     "precision": 0.835165,
+     "recall": 0.817204,
+     "f1": 0.826087,
+     "fhalf": 0.83151
+    }
+   },
+   "model": "d908ac58efa45a293da79067e8eea6c996ac68c5b8c841163ac88a741f1708eb",
+   "packed": "b9f454c7d6708dfdbe00a5518c629ee59b4fc21800f49e52526db0082adcf9f9",
+   "step": 7000,
+   "ntrain": 662890,
+   "dev": {
+    "n": 45680,
+    "selected": 14741,
+    "positive": 16243,
+    "tp": 12922,
+    "precision": 0.876603,
+    "recall": 0.795543,
+    "f1": 0.834108,
+    "fhalf": 0.859096
+   },
+   "familiar": {
+    "n": 90106,
+    "selected": 30057,
+    "positive": 31161,
+    "tp": 26630,
+    "precision": 0.885983,
+    "recall": 0.854594,
+    "f1": 0.870006,
+    "fhalf": 0.879522
+   },
+   "changed": 0
+  },
+  "no_bitmap": {
+   "overall": {
+    "n": 35496,
+    "selected": 11609,
+    "positive": 11534,
+    "tp": 9856,
+    "precision": 0.848996,
+    "recall": 0.854517,
+    "f1": 0.851748,
+    "fhalf": 0.850095
+   },
+   "roles": [
+    {
+     "cutoff": 0.535,
+     "n": 8146,
+     "selected": 5105,
+     "positive": 4774,
+     "tp": 4164,
+     "precision": 0.815671,
+     "recall": 0.872225,
+     "f1": 0.843,
+     "fhalf": 0.826387
+    },
+    {
+     "cutoff": 0.64,
+     "n": 12709,
+     "selected": 4270,
+     "positive": 4288,
+     "tp": 3653,
+     "precision": 0.855504,
+     "recall": 0.851912,
+     "f1": 0.853704,
+     "fhalf": 0.854783
+    },
+    {
+     "cutoff": 0.715,
+     "n": 10570,
+     "selected": 910,
+     "positive": 1045,
+     "tp": 820,
+     "precision": 0.901099,
+     "recall": 0.784689,
+     "f1": 0.838875,
+     "fhalf": 0.875133
+    },
+    {
+     "cutoff": 0.845,
+     "n": 4071,
+     "selected": 1324,
+     "positive": 1427,
+     "tp": 1219,
+     "precision": 0.920695,
+     "recall": 0.85424,
+     "f1": 0.886223,
+     "fhalf": 0.906589
+    }
+   ],
+   "macroF1": 0.855451,
+   "macroFhalf": 0.865723,
+   "byFont": {
+    "HinaMincho-Regular": {
+     "n": 5797,
+     "selected": 2152,
+     "positive": 2111,
+     "tp": 1816,
+     "precision": 0.843866,
+     "recall": 0.860256,
+     "f1": 0.851982,
+     "fhalf": 0.847094
+    },
+    "SawarabiMincho-Regular": {
+     "n": 3271,
+     "selected": 1358,
+     "positive": 1167,
+     "tp": 1036,
+     "precision": 0.762887,
+     "recall": 0.887746,
+     "f1": 0.820594,
+     "fhalf": 0.784967
+    },
+    "BIZUDMincho-Regular": {
+     "n": 7244,
+     "selected": 2319,
+     "positive": 2337,
+     "tp": 2078,
+     "precision": 0.896076,
+     "recall": 0.889174,
+     "f1": 0.892612,
+     "fhalf": 0.894687
+    },
+    "BIZUDMincho-Bold": {
+     "n": 5899,
+     "selected": 1740,
+     "positive": 1916,
+     "tp": 1510,
+     "precision": 0.867816,
+     "recall": 0.7881,
+     "f1": 0.826039,
+     "fhalf": 0.850608
+    },
+    "BIZUDGothic-Regular": {
+     "n": 6866,
+     "selected": 2186,
+     "positive": 2143,
+     "tp": 1863,
+     "precision": 0.852242,
+     "recall": 0.869342,
+     "f1": 0.860707,
+     "fhalf": 0.855608
+    },
+    "BIZUDGothic-Bold": {
+     "n": 6419,
+     "selected": 1854,
+     "positive": 1860,
+     "tp": 1553,
+     "precision": 0.837648,
+     "recall": 0.834946,
+     "f1": 0.836295,
+     "fhalf": 0.837107
+    }
+   },
+   "model": "5317e44a5acf02ee090bc7f262db6949b2ff942a3952d484978452424cdd43d7",
+   "packed": "0ed490a4b61839573e98e5bd89f6a44f70efb347b6730545c6b345084c9d506a",
+   "step": 7700,
+   "ntrain": 662890,
+   "dev": {
+    "n": 45680,
+    "selected": 14752,
+    "positive": 16243,
+    "tp": 12946,
+    "precision": 0.877576,
+    "recall": 0.79702,
+    "f1": 0.835361,
+    "fhalf": 0.860188
+   },
+   "familiar": {
+    "n": 90106,
+    "selected": 30679,
+    "positive": 31161,
+    "tp": 27180,
+    "precision": 0.885948,
+    "recall": 0.872244,
+    "f1": 0.879043,
+    "fhalf": 0.883173
+   },
+   "changed": 0
+  },
+  "full": {
+   "overall": {
+    "n": 35496,
+    "selected": 11805,
+    "positive": 11534,
+    "tp": 9956,
+    "precision": 0.843371,
+    "recall": 0.863187,
+    "f1": 0.853164,
+    "fhalf": 0.847261
+   },
+   "roles": [
+    {
+     "cutoff": 0.38,
+     "n": 8146,
+     "selected": 5499,
+     "positive": 4774,
+     "tp": 4398,
+     "precision": 0.799782,
+     "recall": 0.92124,
+     "f1": 0.856225,
+     "fhalf": 0.821442
+    },
+    {
+     "cutoff": 0.71,
+     "n": 12709,
+     "selected": 4022,
+     "positive": 4288,
+     "tp": 3486,
+     "precision": 0.866733,
+     "recall": 0.812966,
+     "f1": 0.838989,
+     "fhalf": 0.855418
+    },
+    {
+     "cutoff": 0.795,
+     "n": 10570,
+     "selected": 911,
+     "positive": 1045,
+     "tp": 806,
+     "precision": 0.884742,
+     "recall": 0.771292,
+     "f1": 0.824131,
+     "fhalf": 0.859458
+    },
+    {
+     "cutoff": 0.815,
+     "n": 4071,
+     "selected": 1373,
+     "positive": 1427,
+     "tp": 1266,
+     "precision": 0.922068,
+     "recall": 0.887176,
+     "f1": 0.904286,
+     "fhalf": 0.914872
+    }
+   ],
+   "macroF1": 0.855908,
+   "macroFhalf": 0.862798,
+   "byFont": {
+    "HinaMincho-Regular": {
+     "n": 5797,
+     "selected": 2132,
+     "positive": 2111,
+     "tp": 1807,
+     "precision": 0.847561,
+     "recall": 0.855992,
+     "f1": 0.851756,
+     "fhalf": 0.849234
+    },
+    "SawarabiMincho-Regular": {
+     "n": 3271,
+     "selected": 1356,
+     "positive": 1167,
+     "tp": 1010,
+     "precision": 0.744838,
+     "recall": 0.865467,
+     "f1": 0.800634,
+     "fhalf": 0.766196
+    },
+    "BIZUDMincho-Regular": {
+     "n": 7244,
+     "selected": 2362,
+     "positive": 2337,
+     "tp": 2111,
+     "precision": 0.893734,
+     "recall": 0.903295,
+     "f1": 0.898489,
+     "fhalf": 0.89563
+    },
+    "BIZUDMincho-Bold": {
+     "n": 5899,
+     "selected": 1883,
+     "positive": 1916,
+     "tp": 1609,
+     "precision": 0.854488,
+     "recall": 0.83977,
+     "f1": 0.847065,
+     "fhalf": 0.851503
+    },
+    "BIZUDGothic-Regular": {
+     "n": 6866,
+     "selected": 2156,
+     "positive": 2143,
+     "tp": 1838,
+     "precision": 0.852505,
+     "recall": 0.857676,
+     "f1": 0.855083,
+     "fhalf": 0.853534
+    },
+    "BIZUDGothic-Bold": {
+     "n": 6419,
+     "selected": 1916,
+     "positive": 1860,
+     "tp": 1581,
+     "precision": 0.825157,
+     "recall": 0.85,
+     "f1": 0.837394,
+     "fhalf": 0.830008
+    }
+   },
+   "model": "4dfa65b39c9a05a2e45fdfd25fce5998eced0e0cee449e49a54ed9a86246acbe",
+   "packed": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "step": 4900,
+   "ntrain": 662890,
+   "dev": {
+    "n": 45680,
+    "selected": 14769,
+    "positive": 16243,
+    "tp": 12970,
+    "precision": 0.878191,
+    "recall": 0.798498,
+    "f1": 0.83645,
+    "fhalf": 0.861005
+   },
+   "familiar": {
+    "n": 90106,
+    "selected": 30873,
+    "positive": 31161,
+    "tp": 27174,
+    "precision": 0.880187,
+    "recall": 0.872052,
+    "f1": 0.8761,
+    "fhalf": 0.878547
+   },
+   "changed": 0
+  }
+ },
+ "inputs": "e8262d488f2e1e51c00e1da850e041d773781fd18b829777dd0f10f97559a4f3",
+ "thresholds": [
+  0.38,
+  0.71,
+  0.795,
+  0.815
+ ],
+ "fixed": {
+  "0.1": {
+   "n": 35496,
+   "selected": 14726,
+   "positive": 11534,
+   "tp": 11047,
+   "precision": 0.75017,
+   "recall": 0.957777,
+   "f1": 0.841356,
+   "fhalf": 0.784165
+  },
+  "0.5": {
+   "n": 35496,
+   "selected": 12369,
+   "positive": 11534,
+   "tp": 10282,
+   "precision": 0.831272,
+   "recall": 0.891451,
+   "f1": 0.86031,
+   "fhalf": 0.842649
+  },
+  "0.75": {
+   "n": 35496,
+   "selected": 10901,
+   "positive": 11534,
+   "tp": 9433,
+   "precision": 0.865333,
+   "recall": 0.817843,
+   "f1": 0.840918,
+   "fhalf": 0.855399
+  },
+  "0.9": {
+   "n": 35496,
+   "selected": 8973,
+   "positive": 11534,
+   "tp": 8044,
+   "precision": 0.896467,
+   "recall": 0.697416,
+   "f1": 0.784513,
+   "fhalf": 0.848058
+  },
+  "0.95": {
+   "n": 35496,
+   "selected": 7516,
+   "positive": 11534,
+   "tp": 6885,
+   "precision": 0.916046,
+   "recall": 0.596931,
+   "f1": 0.722835,
+   "fhalf": 0.827564
+  },
+  "0.99": {
+   "n": 35496,
+   "selected": 4046,
+   "positive": 11534,
+   "tp": 3823,
+   "precision": 0.944884,
+   "recall": 0.331455,
+   "f1": 0.490757,
+   "fhalf": 0.689624
+  }
+ }
+}
