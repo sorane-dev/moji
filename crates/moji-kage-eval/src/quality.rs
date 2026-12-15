@@ -397,11 +397,18 @@ pub fn compute_topology_summary(ref_128: &[u8], gen_128: &[u8]) -> TopoSummary {
     }
 }
 
-fn has_ink_within_radius(mask: &[u8], px: isize, py: isize, radius: isize, thresh: u8) -> bool {
-    for y in (py - radius).max(0)..=(py + radius).min(127) {
-        let row = (y as usize) * 128;
-        for x in (px - radius).max(0)..=(px + radius).min(127) {
-            if mask[row + (x as usize)] >= thresh {
+fn has_ink_perp(mask: &[u8], px: isize, py: isize, horiz_bridge: bool, thresh: u8) -> bool {
+    if horiz_bridge {
+        for dy in -1..=1 {
+            let y = (py + dy).clamp(0, 127) as usize;
+            if mask[y * 128 + (px as usize)] >= thresh {
+                return true;
+            }
+        }
+    } else {
+        for dx in -1..=1 {
+            let x = (px + dx).clamp(0, 127) as usize;
+            if mask[(py as usize) * 128 + x] >= thresh {
                 return true;
             }
         }
@@ -418,6 +425,7 @@ fn confirm_bridge_gap(
     by: f64,
     gap: f64,
 ) -> bool {
+    let horiz_bridge = (bx - ax).abs() >= (by - ay).abs();
     let steps = (gap * 2.0).ceil().clamp(3.0, 16.0) as usize;
     let mut saw_gen_hole = false;
     for step in 0..=steps {
@@ -426,7 +434,7 @@ fn confirm_bridge_gap(
         let ky = ay + (by - ay) * t;
         let px = ((kx * 128.0 / 200.0).round() as isize).clamp(0, 127);
         let py = ((ky * 128.0 / 200.0).round() as isize).clamp(0, 127);
-        if !has_ink_within_radius(ref_128, px, py, 1, 102) {
+        if !has_ink_perp(ref_128, px, py, horiz_bridge, 102) {
             return false;
         }
         if gen_128[(py as usize) * 128 + (px as usize)] < 102 {
@@ -508,9 +516,15 @@ pub fn detect_t_junction_gaps(
             (h.p1, h.p2, is_declared_head(h.head_raw)),
             (h.p2, h.p1, is_declared_horiz_tail(h.tail_raw)),
         ] {
+            let already_connected = vert
+                .iter()
+                .any(|v| pt.y >= v.y0 - 2.0 && pt.y <= v.y1 + 2.0 && (v.x - pt.x).abs() <= 0.5);
+            if already_connected {
+                continue;
+            }
             let mut best: Option<(f64, f64)> = None;
             for v in &vert {
-                if pt.y < v.y0 - 3.0 || pt.y > v.y1 + 3.0 {
+                if pt.y < v.y0 - 1.5 || pt.y > v.y1 + 1.5 {
                     continue;
                 }
                 if (v.x - pt.x) * (other.x - pt.x) >= 0.0 {
@@ -540,9 +554,15 @@ pub fn detect_t_junction_gaps(
             (v.p1, v.p2, is_declared_head(v.head_raw)),
             (v.p2, v.p1, is_declared_vert_tail(v.tail_raw)),
         ] {
+            let already_connected = horiz
+                .iter()
+                .any(|h| pt.x >= h.x0 - 2.0 && pt.x <= h.x1 + 2.0 && (h.y - pt.y).abs() <= 0.5);
+            if already_connected {
+                continue;
+            }
             let mut best: Option<(f64, f64)> = None;
             for h in &horiz {
-                if pt.x < h.x0 - 3.0 || pt.x > h.x1 + 3.0 {
+                if pt.x < h.x0 - 1.5 || pt.x > h.x1 + 1.5 {
                     continue;
                 }
                 if (h.y - pt.y) * (other.y - pt.y) >= 0.0 {
@@ -1641,6 +1661,130 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
     }
     ivs_tsv.flush()?;
 
+    let mut m_ivs_candidates: Vec<&IvsPairOutput> = ivs_pairs
+        .iter()
+        .filter(|p| !p.same_kage_name && p.ref_pair_iou < 0.94)
+        .collect();
+    m_ivs_candidates.sort_by(|a, b| {
+        b.mincho_collapsed
+            .cmp(&a.mincho_collapsed)
+            .then_with(|| b.mincho_pair_iou.total_cmp(&a.mincho_pair_iou))
+            .then_with(|| a.ref_pair_iou.total_cmp(&b.ref_pair_iou))
+            .then_with(|| a.base_str.cmp(&b.base_str))
+    });
+    if !m_ivs_candidates.is_empty() {
+        let mut bufs = Vec::with_capacity(20);
+        for p in m_ivs_candidates.into_iter().take(20) {
+            let ref_path = ipamj.extract_kage_outline(GlyphId::new(p.gid_a))?;
+            let r128 = rasterize_kage_path(&ref_path, 128);
+            let exp_a = expand_glyph(store, &p.kage_a, m_opts.max_depth);
+            let exp_b = expand_glyph(store, &p.kage_b, m_opts.max_depth);
+            let ma_path = render_strokes(&exp_a.strokes, &m_opts).unwrap_or_default();
+            let mb_path = render_strokes(&exp_b.strokes, &m_opts).unwrap_or_default();
+            let ma128 = rasterize_kage_path(&ma_path, 128);
+            let mb128 = rasterize_kage_path(&mb_path, 128);
+            let ma24 = rasterize_kage_path(&ma_path, 24);
+            let mb24 = rasterize_kage_path(&mb_path, 24);
+            let label = format!(
+                "{} {} vs {}\nref={:.3} m={:.3} g={:.3}\nmm={:+.3}",
+                p.base_str,
+                p.kage_a,
+                p.kage_b,
+                p.ref_pair_iou,
+                p.mincho_pair_iou,
+                p.gothic_pair_iou,
+                p.min_margin
+            );
+            bufs.push((label, r128, ma128, mb128, ma24, mb24));
+        }
+        let sheet_rows: Vec<TriStyleContactRow<'_>> = bufs
+            .iter()
+            .map(
+                |(label, r128, ma128, mb128, ma24, mb24)| TriStyleContactRow {
+                    label: label.as_str(),
+                    col1_128: r128.as_slice(),
+                    col2_128: ma128.as_slice(),
+                    col3_128: mb128.as_slice(),
+                    col2_24: ma24.as_slice(),
+                    col3_24: mb24.as_slice(),
+                },
+            )
+            .collect();
+        let (w, h, rgba) = render_tri_style_contact_sheet(
+            &sheet_rows,
+            "IVS Diff-KAGE Collapsed / Near-Collapsed Pairs (MINCHO)",
+            ["REF_A", "GEN_M_A", "GEN_M_B"],
+        );
+        write_png_rgba(
+            &out_dir.join("contact_ivs_collapsed_mincho.png"),
+            w,
+            h,
+            &rgba,
+        )?;
+    }
+
+    let mut g_ivs_candidates: Vec<&IvsPairOutput> = ivs_pairs
+        .iter()
+        .filter(|p| !p.same_kage_name && p.ref_pair_iou < 0.94)
+        .collect();
+    g_ivs_candidates.sort_by(|a, b| {
+        b.gothic_collapsed
+            .cmp(&a.gothic_collapsed)
+            .then_with(|| b.gothic_pair_iou.total_cmp(&a.gothic_pair_iou))
+            .then_with(|| a.ref_pair_iou.total_cmp(&b.ref_pair_iou))
+            .then_with(|| a.base_str.cmp(&b.base_str))
+    });
+    if !g_ivs_candidates.is_empty() {
+        let mut bufs = Vec::with_capacity(20);
+        for p in g_ivs_candidates.into_iter().take(20) {
+            let ref_path = ipamj.extract_kage_outline(GlyphId::new(p.gid_a))?;
+            let r128 = rasterize_kage_path(&ref_path, 128);
+            let exp_a = expand_glyph(store, &p.kage_a, g_opts.max_depth);
+            let exp_b = expand_glyph(store, &p.kage_b, g_opts.max_depth);
+            let ga_path = render_gothic_strokes(&exp_a.strokes, &g_opts).unwrap_or_default();
+            let gb_path = render_gothic_strokes(&exp_b.strokes, &g_opts).unwrap_or_default();
+            let ga128 = rasterize_kage_path(&ga_path, 128);
+            let gb128 = rasterize_kage_path(&gb_path, 128);
+            let ga24 = rasterize_kage_path(&ga_path, 24);
+            let gb24 = rasterize_kage_path(&gb_path, 24);
+            let label = format!(
+                "{} {} vs {}\nref={:.3} m={:.3} g={:.3}\nmm={:+.3}",
+                p.base_str,
+                p.kage_a,
+                p.kage_b,
+                p.ref_pair_iou,
+                p.mincho_pair_iou,
+                p.gothic_pair_iou,
+                p.min_margin
+            );
+            bufs.push((label, r128, ga128, gb128, ga24, gb24));
+        }
+        let sheet_rows: Vec<TriStyleContactRow<'_>> = bufs
+            .iter()
+            .map(
+                |(label, r128, ga128, gb128, ga24, gb24)| TriStyleContactRow {
+                    label: label.as_str(),
+                    col1_128: r128.as_slice(),
+                    col2_128: ga128.as_slice(),
+                    col3_128: gb128.as_slice(),
+                    col2_24: ga24.as_slice(),
+                    col3_24: gb24.as_slice(),
+                },
+            )
+            .collect();
+        let (w, h, rgba) = render_tri_style_contact_sheet(
+            &sheet_rows,
+            "IVS Diff-KAGE Collapsed / Near-Collapsed Pairs (GOTHIC)",
+            ["REF_A", "GEN_G_A", "GEN_G_B"],
+        );
+        write_png_rgba(
+            &out_dir.join("contact_ivs_collapsed_gothic.png"),
+            w,
+            h,
+            &rgba,
+        )?;
+    }
+
     let distinct_kage_pairs: Vec<&IvsPairOutput> =
         ivs_pairs.iter().filter(|p| !p.same_kage_name).collect();
     let ivs_summary = IvsQualitySummary {
@@ -1803,6 +1947,65 @@ mod tests {
             detect_t_junction_gaps(&full_exp.strokes, &ref_128, &ref_128);
         assert_eq!(closed_decl, 0);
         assert_eq!(closed_prox, 0);
+    }
+
+    #[test]
+    fn t_junction_gap_detector_ignores_already_connected_corner_near_second_wall() {
+        let mut store = MemoryGlyphStore::new();
+        // Horizontal bar (96:80 -> 165:80) is already connected cleanly at x=165 to vertical wall (165:80 -> 165:128).
+        // A second vertical wall above it (174:49 -> 174:78) must NOT trigger a false-positive T-junction gap.
+        store.insert(
+            "connected_corner",
+            "1:0:2:89:49:174:49$1:22:0:174:49:174:78$1:12:13:96:80:96:128$1:2:2:96:80:165:80$1:22:23:165:80:165:128$1:2:2:96:128:165:128",
+        );
+        let exp = expand_glyph(&store, "connected_corner", 12);
+        let m_opts = RenderOptions::default();
+        let gen_path = render_strokes(&exp.strokes, &m_opts).unwrap();
+        let gen_128 = rasterize_kage_path(&gen_path, 128);
+        let mut bridged_ref = gen_128.clone();
+        // Even if reference has ink between x=165..174 at y=80, an already-connected corner must not report a gap.
+        let py = ((80.0_f64 * 128.0 / 200.0).round() as usize).clamp(0, 127);
+        for dy in py.saturating_sub(2)..=(py + 2).min(127) {
+            for dx in 105..=112 {
+                bridged_ref[dy * 128 + dx] = 255;
+            }
+        }
+        let (decl, prox, max_gap) = detect_t_junction_gaps(&exp.strokes, &gen_128, &bridged_ref);
+        assert_eq!(decl, 0);
+        assert_eq!(prox, 0);
+        assert_eq!(max_gap, 0.0);
+    }
+
+    #[test]
+    fn t_junction_gap_detector_ignores_intentional_1px_white_gap_in_reference() {
+        let mut store = MemoryGlyphStore::new();
+        // Horizontal bar at y=36 (x=40..160) and vertical stem at x=100, y=41..120 (head=32, gap=5.0)
+        store.insert("roof_gap", "1:0:0:40:36:160:36$1:32:0:100:41:100:120");
+        let exp = expand_glyph(&store, "roof_gap", 12);
+        let m_opts = RenderOptions::default();
+        let gen_path = render_strokes(&exp.strokes, &m_opts).unwrap();
+        let gen_128 = rasterize_kage_path(&gen_path, 128);
+        let ref_128 = gen_128.clone();
+
+        // Both gen_128 and ref_128 share a clean 1-2px white gap between y=36 and y=41:
+        // perpendicular-only sampling must NOT hallucinate a reference bridge across that gap.
+        let (decl, prox, max_gap) = detect_t_junction_gaps(&exp.strokes, &gen_128, &ref_128);
+        assert_eq!(decl, 0);
+        assert_eq!(prox, 0);
+        assert_eq!(max_gap, 0.0);
+
+        // Once the reference genuinely bridges x=100 across y=36..41, it must be detected as a declared gap.
+        let mut bridged_ref = ref_128;
+        let px = ((100.0_f64 * 128.0 / 200.0).round() as usize).clamp(0, 127);
+        let py0 = ((36.0_f64 * 128.0 / 200.0).floor() as usize).clamp(0, 127);
+        let py1 = ((41.0_f64 * 128.0 / 200.0).ceil() as usize).clamp(0, 127);
+        for py in py0..=py1 {
+            bridged_ref[py * 128 + px] = 255;
+        }
+        let (b_decl, b_prox, b_max) = detect_t_junction_gaps(&exp.strokes, &gen_128, &bridged_ref);
+        assert_eq!(b_decl, 1);
+        assert_eq!(b_prox, 0);
+        assert!(b_max >= 4.9, "expected gap >= 4.9, got {b_max}");
     }
 
     #[test]
