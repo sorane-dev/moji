@@ -36,7 +36,7 @@ def get(path, letter):
         return next(data for c, data in map(json.loads, f) if c == letter)
 
 
-def export(o, letter, style):
+def export(o, letter, style, practice=False):
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=o.browser, args=["--disable-gpu"])
         try:
@@ -44,11 +44,13 @@ def export(o, letter, style):
             page.goto(o.page.resolve().as_uri())
             page.wait_for_selector("#workspace", state="visible")
             page.evaluate(
-                """async ([letter,style])=>{
+                """async ([letter,style,practice])=>{
               if(!state.protect||!state.soft)throw Error("expected the standard editor");
-              await book.need(letter);state.key=style;state.line=letter;await chooseGlyph(letter)
+              await book.need(letter);state.key=style;state.line=letter;
+              if(practice){await ensurePractice();state.transfer=true;state.practice=true}
+              await chooseGlyph(letter)
             }""",
-                [letter, style],
+                [letter, style, practice],
             )
             page.locator("#save").click()
             with ZipFile(BytesIO(download(page, "#zip"))) as archive:

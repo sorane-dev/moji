@@ -2,14 +2,36 @@
 
 from argparse import ArgumentParser
 from pathlib import Path
+from shutil import which
+from types import SimpleNamespace
 import json
 
 import pathops
+import shapely
 
 from sources import ROOT, hash_of
 from tip_site import bundle
-from tip_contact_report import read, summarize
+from tip_contact_report import export, polyline, read, summarize, verify_cff
 from tip_web import OUT
+
+
+def verify_practice(base, page):
+    face, letter, pair = "NotoSerifCJK-Regular", "愒", (14, 12)
+    options = SimpleNamespace(page=page, browser=which("google-chrome") or which("chromium"))
+    folder = base / "practice/audit"
+    report = read(folder / (face + ".font.json"))["changes"].get(letter, [])
+    loops, stamp = export(options, letter, face, practice=True)
+    verify_cff(base / "wide/nibs", folder, face, letter, loops)
+    levels = [16, 64, 256, 1024, 4096]
+    areas = []
+    for n in levels:
+        a, b = (polyline(loops[i], n) for i in pair)
+        areas.append(round(a.intersection(b).area, 7))
+    return dict(
+        hand=face, letter=letter, rings=pair, export=stamp, ringsMatched=len(loops),
+        flagged=report, segmentsPerCubic=levels, polygonIntersection=areas,
+        shapely=shapely.__version__,
+    )
 
 
 def report(root, page, out, replay, practice=False):
@@ -46,6 +68,9 @@ def report(root, page, out, replay, practice=False):
     if "extra" in data:
         audit["wideAtlas"] = hash_of(base / "wide/nibs/atlas.jsonl")
         assert audit["wideAtlas"] == data["extra"]["atlas"]
+    if practice:
+        audit["control"] = verify_practice(base, page)
+        print(audit["control"])
     for kind, row in results.items():
         print(kind, *(row[k] for k in ("n", "attempts", "checked", "skipped", "affected")))
     out.write_text(json.dumps(audit, ensure_ascii=False, indent=1, allow_nan=False) + "\n")
