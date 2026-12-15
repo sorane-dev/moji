@@ -400,3 +400,25 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 
 - 全 8 TTF で `verify-font` 全項目（`checked_cmap_ok == cmap_mappings`・`checked_ivs_ok == ivs_mappings`・`outline_draw_errors == 0`・`non_finite_coords == 0`・`missing_ref_glyphs == 0`）をパスし、`--remove-overlaps` 有効時の輪郭数は明朝 `MJ -46.3%` / `GJ -52.5%`・ゴシック `MJ -60.1%` / `GJ -66.4%` まで簡素化しつつ `min_iou >= 0.9657` を維持した。
 
+## Stage 11: `mincho-v6` / `gothic-v4` + PR #59 公開パッチ 70,207 字種リリースビルド・ビューア刷新
+
+1. **リリース再現スクリプトと静的 Fit-Gap パイプライン統合**:
+   - **[`scripts/build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh)**: `presets/mincho-v6.json` + `presets/gothic-v4.json` に `crates/moji-kage-editor/public/gj-catalog.json`（`GJ-2026-12-15.1`、`2,706` 件適用）と `data/public-kage-patches.json`（`8` 件適用、`skip=0`）を重ね、通常版／`--remove-overlaps` 版（`--both-variants`）の全 4 構成 × 8 TTF を `--set all --verify true` で再現ビルドできるようにした。
+   - **[`scripts/build_fit_gap_site.sh`](../scripts/build_fit_gap_site.sh)・[`export_site.rs`](../crates/moji-kage-cli/src/export_site.rs)・[`fit-gap/index.html`](../site/public/fit-gap/index.html)・[`deploy-site.yml`](../.github/workflows/deploy-site.yml)**: `--overlay-kage`（既定 `data/public-kage-patches.json`）を明朝・ゴシック双方の監査・静的エクスポートへ通し、`StaticBuildInfo.overlay_kage_note`（例: `kage-patches:8 (public-kage-patches)`）をキャッシュバストキー（`computeStaticDataVersion`）とフッター（`buildInfoFooter`）へ出力するとともに、本番デプロイキャッシュキーを `fit-gap-data-v4` へ更新した。
+
+2. **フルフォント検証結果（`mincho-v6` / `gothic-v4` + `GJ-2026-12-15.1` + PR #59 公開パッチ 8 件）**:
+
+| ビルド構成 | 分冊 | 字種数 (`cmap` / `IVS`) | 自己交差除去 / Fallback | 輪郭数 | ファイルサイズ | ビルド時間 | `draw_err` / 非有限 | 64 字ラスタ parity (`mean` / `min` IoU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **文選明朝 `v6` + PR #59（標準）** | `MJ` | `60,787` (`54,576` / `11,474`) | OFF | `1,031,211` | `48,037,032 B` | `20.21s` | `0` / `0` | `0.9917` / `0.9671` |
+| 文選明朝 `v6` + PR #59（標準） | `GJ` | `9,422` (`9,422` / `0`) | OFF | `168,659` | `8,313,308 B` | `1.70s` | `0` / `0` | `0.9878` / `0.9237` |
+| **文選明朝 `v6` + PR #59（`--remove-overlaps`）** | `MJ` | `60,787` (`54,576` / `11,474`) | `60,783` / **`0`** | **`553,443` (`-46.3%`)** | **`45,519,092 B` (`-5.2%`)** | `63.40s` | `0` / `0` | `0.9919` / `0.9674` |
+| 文選明朝 `v6` + PR #59（`--remove-overlaps`） | `GJ` | `9,422` (`9,422` / `0`) | `9,420` / **`0`** | **`80,311` (`-52.4%`)** | **`7,585,236 B` (`-8.8%`)** | `9.64s` | `0` / `0` | `0.9880` / `0.9242` |
+| **文選ゴシック `v4` + PR #59（標準）** | `MJ` | `60,787` (`54,576` / `11,474`) | OFF | `1,031,211` | `35,454,852 B` | `18.29s` | `0` / `0` | `0.9931` / `0.9687` |
+| 文選ゴシック `v4` + PR #59（標準） | `GJ` | `9,422` (`9,422` / `0`) | OFF | `168,659` | `6,008,368 B` | `1.39s` | `0` / `0` | `0.9942` / `0.9787` |
+| **文選ゴシック `v4` + PR #59（`--remove-overlaps`）** | `MJ` | `60,787` (`54,576` / `11,474`) | `60,783` / **`0`** | **`408,236` (`-60.4%`)** | **`33,544,036 B` (`-5.4%`)** | `48.45s` | `0` / `0` | `0.9933` / `0.9690` |
+| 文選ゴシック `v4` + PR #59（`--remove-overlaps`） | `GJ` | `9,422` (`9,422` / `0`) | `9,420` / **`0`** | **`56,733` (`-66.4%`)** | **`5,479,408 B` (`-8.8%`)** | `6.86s` | `0` / `0` | `0.9944` / `0.9788` |
+
+3. **静的 Fit-Gap ビューア更新値**:
+   - **明朝 (`site/public/fit-gap/data/`)**: `70,204` 字（`IPAmj` `60,783` `MeanIoU = 0.5087`, `acgjm_clean` `6,714` `0.4985`, `acgjm_ai` `2,706` `0.8666`）を `2,194` シート・`275` 詳細シャード（`301.14 MiB`）で出力。
+   - **ゴシック (`site/public/fit-gap/data-gothic/`)**: `45,368` 字（`NotoSansCJKjp` Tier 1 `45,364` `MeanIoU = 0.5104`, `tier1_kanji` `30,937` `0.5984`, `tier1_kana` `201` `0.5220`）を `1,418` シート・`178` 詳細シャード（`168.02 MiB`）で出力。

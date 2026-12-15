@@ -24,6 +24,7 @@ on:
       - 'scripts/package_handwriting_fonts.py'
       - 'scripts/fetch_sources.py'
       - 'data/sources.json'
+      - 'data/public-kage-patches.json'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/deploy-site.yml'
@@ -70,7 +71,7 @@ jobs:
           path: |
             site/public/fit-gap/data
             site/public/fit-gap/data-gothic
-          key: fit-gap-data-v3-${{ hashFiles('crates/moji-kage-format/**', 'crates/moji-kage-engine/**', 'crates/moji-kage-eval/**', 'crates/moji-kage-cli/**', 'crates/moji-kage-editor/public/gj-catalog.json', 'Cargo.toml', 'Cargo.lock', 'presets/**', 'data/sources.json', 'scripts/build_fit_gap_site.sh') }}
+          key: fit-gap-data-v4-${{ hashFiles('crates/moji-kage-format/**', 'crates/moji-kage-engine/**', 'crates/moji-kage-eval/**', 'crates/moji-kage-cli/**', 'crates/moji-kage-editor/public/gj-catalog.json', 'Cargo.toml', 'Cargo.lock', 'presets/**', 'data/sources.json', 'data/public-kage-patches.json', 'scripts/build_fit_gap_site.sh') }}
       - name: Build static fit-gap viewer datasets (Mincho + Gothic)
         if: steps.fit-gap-cache.outputs.cache-hit != 'true'
         run: |
