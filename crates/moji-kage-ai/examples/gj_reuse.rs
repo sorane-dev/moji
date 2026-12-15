@@ -1,5 +1,8 @@
 //! Offline example for moji-kage-ai, built with the engine used for the catalog.
 //! Locate ordered runs of explicit strokes without knowing an expected part name.
+#[path = "gj_reuse/scattered.rs"]
+mod scattered;
+
 use moji_glyph_io::{ScriptHint, build_target_glyph};
 use moji_kage_ai::evaluate_cross_style;
 use moji_kage_engine::{
@@ -132,6 +135,7 @@ fn fit(pattern: &Pattern, points: &[Point]) -> Option<(ComponentRef, f32)> {
 }
 
 struct Hit {
+    indices: Vec<usize>,
     first: usize,
     count: usize,
     c: ComponentRef,
@@ -152,6 +156,7 @@ fn find(g: &KageGlyph, index: &Index) -> Vec<Hit> {
             for pattern in patterns {
                 if let Some((c, rms)) = fit(pattern, &points) {
                     hits.push(Hit {
+                        indices: (first..first + keys.len()).collect(),
                         first,
                         count: keys.len(),
                         c,
@@ -532,11 +537,11 @@ fn main() -> io::Result<()> {
     if !(2..=3).contains(&args.len())
         || !matches!(
             &*args[0],
-            "scan" | "measure" | "controls" | "blind" | "layers" | "boundary"
+            "scan" | "locate" | "measure" | "controls" | "blind" | "layers" | "boundary"
         )
     {
         return Err(io::Error::other(
-            "expected scan|measure|controls|blind|layers|boundary library.json [gj-font]",
+            "expected scan|locate|measure|controls|blind|layers|boundary library.json [gj-font]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -550,6 +555,7 @@ fn main() -> io::Result<()> {
         store.insert(k, v);
     }
     let index = index(lib.names, &store)?;
+    let trie = scattered::Trie::new(&index);
     let jobs = io::stdin()
         .lock()
         .lines()
@@ -568,6 +574,12 @@ fn main() -> io::Result<()> {
                     .any(|e| matches!(e, KageEntry::Transform(t) if !t.is_marker_only))
             {
                 return Err(io::Error::other(format!("{} invalid root", job.id)));
+            }
+            if args[0] == "locate" {
+                let geometry: Vec<_> = trie.find(&g).into_iter().map(|h|
+                    json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)})
+                ).collect();
+                return Ok(json!({"id":job.id,"geometry":geometry}));
             }
             if matches!(&*args[0], "layers" | "boundary") {
                 return layers(job, &g, &store, args[0] == "boundary");
@@ -618,6 +630,34 @@ mod tests {
         assert!(find(&parse_kage_doc(&changed).unwrap(), &indexed).is_empty());
         let interrupted = RAW.replacen('$', "$0:0:0:0$", 1);
         assert!(find(&parse_kage_doc(&interrupted).unwrap(), &indexed).is_empty());
+    }
+
+    #[test]
+    fn scattered_search_keeps_order_and_respects_markers_and_total_skip_budget() {
+        let (_, indexed) = setup();
+        let trie = scattered::Trie::new(&indexed);
+        let (a, rest) = RAW.split_once('$').unwrap();
+        let (b, c) = rest.split_once('$').unwrap();
+        let extra = "1:12:13:20:20:20:80$";
+        for (left, right) in [(0, 0), (1, 0), (4, 4), (2, 7)] {
+            let raw = format!("{a}${}{b}${}{c}", extra.repeat(left), extra.repeat(right));
+            let hits = trie.find(&parse_kage_doc(&raw).unwrap());
+            if left + right > 8 {
+                assert!(hits.is_empty());
+            } else {
+                assert_eq!(hits.len(), 1);
+                assert_eq!(hits[0].indices, [0, 1 + left, 2 + left + right]);
+                assert_eq!(hits[0].c.name, "unit@2");
+            }
+        }
+        for raw in [format!("{b}${a}${c}"), format!("{a}$0:0:0:0${rest}")] {
+            assert!(trie.find(&parse_kage_doc(&raw).unwrap()).is_empty());
+        }
+        let raw = format!("{a}$99:0:0:0:0:200:200:unit@2${rest}");
+        assert_eq!(
+            trie.find(&parse_kage_doc(&raw).unwrap())[0].indices,
+            [0, 2, 3]
+        );
     }
 
     #[test]

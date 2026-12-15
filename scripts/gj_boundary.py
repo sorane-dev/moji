@@ -22,14 +22,14 @@ STYLES = ("mincho", "gothic")
 MODES = ("flat", "jitter")
 
 
-def usage_cases(db, names):
+def usage_cases(db, names, families=BOXES | {DAY, WHITE}):
     """Use only unqualified encoded parents with a direct reference. Keep
     GlyphWiki's definitions separate from the GJ catalog, even for homonyms."""
     (dump,) = db.execute(
         "SELECT value FROM metadata WHERE key='dump_sha256'"
     ).fetchone()
     locations = {}
-    for code in sorted(BOXES | {DAY, WHITE}):
+    for code in sorted(families):
         for n, i, child in db.execute(
             "SELECT parent,ordinal,part FROM placement WHERE part GLOB ?", (code + "*",)
         ):
@@ -50,7 +50,7 @@ def usage_cases(db, names):
         deps[n] = raw
         return raw
 
-    patterns = [n for n in names if family(n) in BOXES | {DAY, WHITE}]
+    patterns = [n for n in names if family(n) in families]
     for n in patterns:
         fetch(n)
     jobs = [
