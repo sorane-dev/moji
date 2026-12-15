@@ -391,6 +391,10 @@ def collect(root):
                 assert hash_of(kit / (key + ".safetensors")) == valid["networks"][name]
             for key, item in ui["results"].items():
                 assert item["source"] == hash_of(root / "section-kit" / key / "variable.otf")
+    if (root / "family-hints-soft/summary.json").is_file():
+        from family_record import record
+
+        result["cross_design"] = record(root, take)
     result["inputs_sha256"] = refs
     return result
 

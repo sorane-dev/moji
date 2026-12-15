@@ -69,6 +69,7 @@
 
 * **表現の上限と生成の難しさを分ける。** 正解を見せた変体仮名286字の再構成で、KAGE の段階的な補正は墨の IoU が 0.8515、可変幅まで使うと 0.9337。自由な輪郭の制御点を元の座標点数に合わせた場合は 0.7666、2倍なら 0.9567 だった。同じバイト数の比較ではない。固定した記法と予算の制約はあるが、有限回の探索で KAGE 全体の理論上限は決められない。
 * **漢字では同じ役割の実例が効く。** 完成字の正解を訓練から外した633字に、BabelStone IDS、学習済みの部分効果、明朝とゴシックを同時に予測するネットワークを使った。訓練中の別の字に対象の部品が含まれることは許した。構成式だけで通常の分解をたどれるのは626字。近似部品の展開や、対象の文字自体が別の文字の一部として現れる場合の逆推定を含めて633字。両書体での外部字形照合は全体 93.4% に対し、重ね合わせ12字では29.2%だった。出せることと正しいことは区別する。
+* **本当に固定の16字だけに絞るとどうなるか。** [書体に共通する作り方を推定する](ink-lab-research.md#16字だけを見て別の書体の全字に共通する作り方を推定する)実験も追加した。通常の構成式がある626字で、BIZ UD の4書体への重なりは旧試作の0.6314から0.6898に上がった。別書体から同じ字を探す試験は97.32%から93.81%に下がった。手本は同じで、文字側の入力は異なる。「口」の縦横の太さだけをほかの468字に移した試験もある。
 * **補字で手本をどう使うか。** 同一の明朝・ゴシック4書体と共通の337字で、以前の KAGE 経路の IoU は 0.6310、固定14字と位置が一致する部品の用例を最大2字使った `pressure` は 0.7842。入力の内容が異なる。対象482字すべてで出せた値でもない。13書体8系統を等しく重み付けすると `pressure` は 0.6187、手本から得た部品の合成 `stock` は 0.6363。全体で上回るとは言えない。黒い島や穴の違う割合は 0.5918 から 0.5442 に減った。手本は一度の補字に最大16字で、337字を作る過程では BIZ UD 各書体で581字に触れている。用例のどこかに同一印影があった「澗」「醤」は該当2書体の比較から除いた。
 * **かなは輪郭のつながりを先に選べる。** 40書体で輪郭を対応付けた。対象92字のうち、4書体以上に例のあるつながり方が複数あったのは37字。制御点と接線に分解した三次曲線を動かし、異体は OpenType の `cv01` 以降と `aalt` に収録できる。複数書体の統計を使っても、一書体の良い見本を常に超えるわけではない。
 * **崩し字の翻刻には一つの正解画像を置けない。** 29冊で訓練、7冊で検証、8冊で評価。397文字種各16例で、文字ラベルから直接生成した場合の独立判定器の正答率は54.6%。同じ文字の訓練例を群分けし、16×16の平均配置を条件に加えると87.3%、実例は95.2%。同じ文字内での墨のばらつきは実例より狭い。未学習196字への別試験では、一字12例で文字コードに対応する埋め込みを推定し、そのうち近い3例の配置を使うと81.95%だった。
@@ -337,6 +338,39 @@ python "$p/checkpoint.py"
 ```
 
 最後の照合は、両分割の生成済みフォントを検査する。`wide_data.py` は IPAmj に含まれない字のため、[BabelStone Han](https://www.babelstone.co.uk/Fonts/Han.html) と [AR PL UMing](https://packages.ubuntu.com/source/resolute/i386/fonts/fonts-arphic-uming) を取得する。`dpkg-deb` が必要。ハッシュを確認してフォントファイルだけを取り出し、システムにはインストールしない。追加の書体は照合専用で、配布物には含めない。`wide_score.py` は元の書体そのものも照合し、各文字の順位と第一候補を `wide-judge` に残す。照合に使う書体や候補数により数値は変わる。
+
+### 作った漢字に別書体の特徴を移す
+
+先に二部品の生成と `print_data.py` を済ませる。`legacy.py` は旧試作の `work/type-lab/reader` の TTF がある場合だけ使う。無ければ KAGE との比較を省く。`score_press.py` と `score_press_proof.py` は、別書体の完成字を渡した場合の比較用。生成本体の `compose_proof.py` では組み直した字が使われる。
+
+```sh
+python "$p/cut_data.py"
+python "$p/style_rank.py"
+python "$p/train_press.py" --device "$device" --resume
+python "$p/ink_budget.py"
+if test -d work/type-lab/reader; then python "$p/legacy.py"; fi
+biz='BIZUDGothic-Bold BIZUDGothic-Regular BIZUDMincho-Bold BIZUDMincho-Regular'
+python "$p/score_press.py" --split test --net-only --skip-kana --faces $biz
+python "$p/score_press_proof.py" --split test --names $biz
+for split in val test; do
+  for src in both soft; do
+    python "$p/compose_proof.py" --split "$split" --recipe "$src"
+    python "$p/score_composed.py" --split "$split" --recipe "$src"
+  done
+done
+python "$p/compose_strokes.py"
+python "$p/score_composed.py" --out "$d/composed-strokes-test" --main bridge --only
+python "$p/train_family.py" --device "$device" --resume
+python "$p/family_optics.py"
+python "$p/verify_family_model.py"
+python "$p/family_trial.py" --out "$d/family-set" --limit 663
+python "$p/family_trial.py" --split test --methods linear four free mass full tangent guard
+python "$p/score_composed.py" --out "$d/family-test" --main tangent
+python "$p/family_hints.py"
+python "$p/score_composed.py" --out "$d/family-hints-soft" --main width-all --only
+```
+
+`family-set/selection.json` で案を選び、`family-test/generated.json` で試験字の生成を確定し、`summary.json` で出力を再印刷して比較する。`family-hints-soft` は独立した一字の実験。`groups.unrelated` が「口」のない字の集計にあたる。対照案を含む[数値記録](../presets/ink-lab/results.json)の `cross_design` も参照。
 
 ### 互換性のない静的な書体を使って太さの展開を再訓練する
 
