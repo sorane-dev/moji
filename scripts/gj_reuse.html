@@ -27,6 +27,7 @@ table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:ta
 <option value="outside">周囲に描画差あり</option>
 <option value="crown">草冠の候補と保留</option>
 <option value="hold">部品の特定を保留</option>
+<option value="changes" hidden>境界判定で変わった案</option>
 <option value="all">すべて</option>
 </select>
 <input id="query" placeholder="GJ 番号・部品名" type="search" aria-label="検索">
@@ -41,6 +42,8 @@ table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:ta
 <script>
 const cards=__CARDS__;
 const $=id=>document.getElementById(id), el=(name,text,css)=>{const x=document.createElement(name);x.textContent=text||"";if(css)x.className=css;return x};
+const reasons={u53e3:"両書体で枠内が空",u56d7:"枠内に独立した画あり",through:"別の画が貫通",no_fit:"空の枠に合う「口」が画質検査を通らず",crossing:"内側の画が枠外へ出る",touching:"内側の画が枠に接触",open:"閉領域が一つにならず",mixed:"書体間で不一致",shared:"払いが周囲の画にも接触",nested:"異なる長さの案が競合",changed:"置換後に囲みが変化"};
+if(cards.some(c=>c.prior))document.querySelector('option[value="changes"]').hidden=false;
 let mode="mincho";
 function figure(label,images){
  const wrap=el("figure"),pane=el("div","","pane");
@@ -49,8 +52,9 @@ function figure(label,images){
 }
 function row(c){
  const a=el("article"),info=el("div","","info"),ok=c.status==="candidate";
- const labels={candidate:"候補",ambiguous:"系統が不明",overlap:"別案と競合"};
+ const labels={candidate:"候補",ambiguous:"系統が不明",overlap:"別案と競合",boundary:"境界で保留",alternative:"比較用の別案"};
  info.append(el("h2",c.id.replace("jgj-","GJ")),el("span",labels[c.status],ok?"tag":"tag warn"),el("p",c.first+"〜"+(c.first+c.count-1)+" 番目の "+c.count+" 画"),el("code",c.name));
+ if(c.reason)info.append(el("div",reasons[c.reason],"note"));
  const image=(layer,f)=>mode==="plain"?[f.image256]:[layer[mode].other,layer[mode].local];
  const b=figure("置換前",image(c.beforeLayer,c.base)),d=figure("置換案",image(c.afterLayer,c.after));
  if(mode==="plain"){for(const block of [b,d])block.querySelector("img").onclick=e=>{const w=window.open("","_blank");if(w){w.opener=null;w.document.body.append(e.target.cloneNode())}}}
@@ -65,7 +69,7 @@ function row(c){
 }
 function show(){
  const q=$("query").value.trim().toLowerCase(),scope=$("scope").value;
- const rows=cards.filter(c=>({all:true,candidate:c.status==="candidate",hold:c.status!=="candidate",crown:c.crown,stable:c.status==="candidate"&&!c.outside.length,outside:c.status==="candidate"&&c.outside.length})[scope]&&(c.id.replace("jgj-","gj").includes(q)||c.name.includes(q)));
+ const rows=cards.filter(c=>({all:true,candidate:c.status==="candidate",hold:!["candidate","alternative"].includes(c.status),changes:c.prior&&c.prior!==c.status&&c.status!=="alternative",crown:c.crown,stable:c.status==="candidate"&&!c.outside.length,outside:c.status==="candidate"&&c.outside.length})[scope]&&(c.id.replace("jgj-","gj").includes(q)||c.name.includes(q)));
  $("total").textContent=new Set(rows.map(c=>c.id)).size+" 字形・"+rows.length+" 案";
  $("list").replaceChildren(...rows.map(row));
  if(!rows.length)$("list").append(el("p","該当する候補がありません。"));

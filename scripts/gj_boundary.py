@@ -179,6 +179,114 @@ def assess(args, jobs, locations=None):
     return records, stats
 
 
+def through(context):
+    """A light touch on a serif should not veto a replacement. Look for the
+    same neighbor reaching well beyond the overlap on both sides in both styles."""
+
+    def substantial(view):
+        return {
+            idx
+            for idx, (inside, on, outside) in zip(view["indices"], view["neighbors"])
+            if on > 0 and min(inside, outside) * 2 >= on
+        }
+
+    return set.intersection(*(substantial(context[k]) for k in STYLES))
+
+
+def decide(status, choices, geometry):
+    """Operate only on representatives that passed the complete image checks."""
+    if not choices or any(c["issues"] for c in choices):
+        raise ValueError("expected quality-passing representatives")
+    if status == "candidate":
+        (c,) = choices
+        if through(c["before"]) or through(c["after"]):
+            return "boundary", "through", choices
+        return status, "", choices
+
+    forms = {family(c["trial"]["name"]) for c in choices}
+    spans = {(c["trial"]["first"], c["trial"]["count"]) for c in choices}
+    if forms == {DAY, WHITE}:
+        wide = next(c for c in choices if family(c["trial"]["name"]) == WHITE)
+        i = wide["trial"]["first"]
+        if spans == {(i, 6), (i + 1, 5)} and wide["trial"]["count"] == 6:
+            reasons = {leading(wide[k]) for k in ("before", "after")}
+            return status, "shared" if "shared" in reasons else "nested", choices
+    if len(spans) != 1 or not forms <= BOXES:
+        return status, "", choices
+
+    # Don't discard a different family that failed quality but tied in shape.
+    tied = {
+        family(g["name"])
+        for g in geometry
+        if (g["first"], g["count"]) in spans
+        and g["rms"] <= max(c["trial"]["rms"] for c in choices) + 0.5
+    }
+    if tied != BOXES:
+        return status, "", choices
+    intent = box(choices[0]["before"])
+    if intent not in BOXES:
+        return status, intent, choices
+    for c in choices:
+        if family(c["trial"]["name"]) == intent:
+            if box(c["after"]) != intent:
+                return status, "changed", choices
+            return "candidate", intent, [c]
+    return status, "no_fit", choices
+
+
+def resolve(args, cards, matches):
+    by_id = reuse.unique(matches)
+    jobs = []
+    for card in cards.values():
+        for c in card["choices"]:
+            t = c["trial"]
+            jobs.append({**card["job"], "region": [t["first"], t["count"]]})
+            jobs.append({**c["job"], "region": [t["first"], 1]})
+    layers = iter(reuse.run(args, "boundary", jobs))
+    audit = []
+    for n, card in cards.items():
+        if not card["choices"]:
+            continue
+        for c in card["choices"]:
+            c["before"], c["after"] = next(layers), next(layers)
+        prior = card["balanced"]
+        status, reason, picks = decide(prior, card["choices"], by_id[n]["geometry"])
+        card["prior"], card["reason"] = prior, reason
+        card["alternatives"] = [
+            c for c in card["choices"] if all(c is not p for p in picks)
+        ]
+        for c in card["choices"]:
+            audit.append(
+                {
+                    "id": n,
+                    "trial": c["trial"],
+                    "before": c["before"],
+                    "after": c["after"],
+                    "prior": prior,
+                    "status": "alternative" if c in card["alternatives"] else status,
+                    "reason": reason,
+                }
+            )
+        card["balanced"], card["choices"] = status, picks
+    save(args.out / "boundaries.jsonl", audit)
+
+
+def propose(args, controls):
+    args.fitter = args.bin / "crown_fit"
+    data = reuse.prepare(args)
+    matches = reuse.scan(args, data)
+    cards = reuse.classify(data, matches, reuse.measure(args, data, matches))
+    resolve(args, cards, matches)
+    summary = reuse.stats(args, data, matches, cards, controls)
+    summary["changes"] = {
+        n: [c["prior"], c["balanced"], c["reason"]]
+        for n, c in cards.items()
+        if "prior" in c and c["prior"] != c["balanced"]
+    }
+    reuse.gallery(args, data, cards, summary)
+    return summary
+
+
 def cli():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -190,7 +298,16 @@ def cli():
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--dictionary", type=Path)
     p.add_argument("--db", type=Path)
+    p.add_argument(
+        "--propose",
+        action="store_true",
+        help="also run the full GJ replacement experiment",
+    )
+    for name in ("index", "fonts", "subset"):
+        p.add_argument("--" + name, type=Path)
     args = p.parse_args()
+    if args.propose and not all((args.index, args.fonts, args.subset, args.dictionary)):
+        p.error("--propose needs --index, --fonts, --subset and --dictionary")
     if args.out.exists() and any(args.out.iterdir()):
         p.error("choose an empty output directory")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -208,7 +325,7 @@ def main():
         for item in doc["items"]
         if not reuse.locked(item)
     ]
-    _, gj = assess(args, jobs)
+    controls, gj = assess(args, jobs)
     summary = {
         "catalog": digest(args.catalog),
         "binary": digest(args.bin / "gj_reuse"),
@@ -232,6 +349,8 @@ def main():
             "placements": len(positions),
             "templates": len(units["names"]),
         }
+    if args.propose:
+        summary["proposals"] = propose(args, controls)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 

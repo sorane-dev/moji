@@ -460,7 +460,8 @@ fn counters(mask: &[f32], side: usize) -> (Vec<bool>, Vec<usize>) {
 fn boundary(local: &[RenderedStroke], other: &[RenderedStroke], mask: &[f32]) -> Value {
     let (inside, areas) = counters(mask, 128);
     let mut neighbors = Vec::new();
-    for stroke in other {
+    let mut indices = Vec::new();
+    for (i, stroke) in other.iter().enumerate() {
         let ink = rasterize_rendered_strokes(std::slice::from_ref(stroke), 128);
         let mut counts = [0usize; 3]; // inside, on boundary, outside
         for (p, &v) in ink.iter().enumerate() {
@@ -475,6 +476,7 @@ fn boundary(local: &[RenderedStroke], other: &[RenderedStroke], mask: &[f32]) ->
             }
         }
         if counts[0] != 0 {
+            indices.push(i);
             neighbors.push(counts);
         }
     }
@@ -488,7 +490,7 @@ fn boundary(local: &[RenderedStroke], other: &[RenderedStroke], mask: &[f32]) ->
             .filter(|&(&a, &b)| a >= 0.4 && b >= 0.4)
             .count()
     };
-    json!({"areas":areas, "neighbors":neighbors, "strokes":local.len(),
+    json!({"areas":areas, "neighbors":neighbors, "indices":indices, "strokes":local.len(),
            "lead_inner":contact(&local[1..]), "lead_outer":contact(other)})
 }
 

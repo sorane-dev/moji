@@ -383,6 +383,8 @@ def stats(args, data, matches, cards, ctrl):
             )
         if n in cards:
             card = cards[n]
+            if "prior" in card:
+                entry.update(prior=card["prior"], reason=card["reason"])
             entry["tested"] = len(card["trials"])
             entry["choices"] = " ".join(c["trial"]["name"] for c in card["choices"])
             for arm in STAGES:
@@ -432,7 +434,7 @@ def gallery(args, data, cards, summary):
     for n, card in cards.items():
         if not card["choices"]:
             continue
-        for c in card["choices"]:
+        for c in card["choices"] + card.get("alternatives", []):
             t = c["trial"]
             jobs.extend(
                 [
@@ -446,7 +448,14 @@ def gallery(args, data, cards, summary):
                     "name": t["name"],
                     "count": t["count"],
                     "crown": n in data["cohort"],
-                    "status": card["balanced"],
+                    "status": "alternative"
+                    if c in card.get("alternatives", [])
+                    else card["balanced"],
+                    **(
+                        {"reason": card["reason"], "prior": card["prior"]}
+                        if "prior" in card
+                        else {}
+                    ),
                     "ref": card["reference"],
                     "base": tile(card["base"]),
                     "after": tile(c["fit"]),
