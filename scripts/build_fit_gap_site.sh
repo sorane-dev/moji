@@ -13,6 +13,7 @@ PARAMS="$REPO_ROOT/presets/mincho-v6.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v4.json"
 REF_FONT=""
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
+OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
 TILE_SIZE=128
 ALLOW_ROLLING_GLYPHWIKI=false
 DATA_ONLY=false
@@ -35,6 +36,8 @@ Options:
   --ref-font <PATH>            Gothic reference font override (default: <originals>/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf)
   --ai-catalog <PATH>          Overlay AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
+  --overlay-kage <PATH>        Overlay public KAGE patch JSON/TSV (default: data/public-kage-patches.json)
+  --no-overlay-kage            Disable public KAGE patch overlay
   --tile-size <N>              Tile pixel size 24..256 (default: 128)
   --allow-rolling-glyphwiki    Fetch latest https://glyphwiki.org/dump.tar.gz if pinned SHA-256 differs
   --data-only                  Export only data/ subdirectory without overwriting index.html
@@ -65,6 +68,10 @@ while [[ $# -gt 0 ]]; do
       AI_CATALOG="$2"; shift 2 ;;
     --no-ai-catalog)
       AI_CATALOG=""; shift ;;
+    --overlay-kage)
+      OVERLAY_KAGE="$2"; shift 2 ;;
+    --no-overlay-kage)
+      OVERLAY_KAGE=""; shift ;;
     --tile-size)
       TILE_SIZE="$2"; shift 2 ;;
     --allow-rolling-glyphwiki)
@@ -150,6 +157,11 @@ if [[ "$SKIP_BUILD" != "true" || ! -x "$BIN" ]]; then
   cargo build --release --manifest-path "$REPO_ROOT/Cargo.toml" -p moji-kage-cli
 fi
 
+OVERLAY_KAGE_ARGS=()
+if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
+  OVERLAY_KAGE_ARGS=(--overlay-kage "$OVERLAY_KAGE")
+fi
+
 if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
   IPAMJ_ZIP="$ORIGINALS/ipamj-reference-font/ipamjm00601.zip"
   ACGJM_ZIP="$ORIGINALS/gj-reference-font/acgjm-20260818.zip"
@@ -167,6 +179,7 @@ if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
       --ipamj "$IPAMJ_ZIP" \
       --acgjm "$ACGJM_ZIP" \
       "${AI_CATALOG_ARGS[@]}" \
+      "${OVERLAY_KAGE_ARGS[@]}" \
       --params "$PARAMS" \
       --out-dir "$AUDIT_DIR"
   else
@@ -181,6 +194,7 @@ if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
     --ipamj "$IPAMJ_ZIP"
     --acgjm "$ACGJM_ZIP"
     "${AI_CATALOG_ARGS[@]}"
+    "${OVERLAY_KAGE_ARGS[@]}"
     --params "$PARAMS"
     --out "$OUT_DIR"
     --tile-size "$TILE_SIZE"
@@ -207,6 +221,7 @@ if [[ "$STYLE" == "gothic" || "$STYLE" == "both" ]]; then
     "$BIN" audit-gothic \
       --dump "$DUMP_TXT" \
       --ref-font "$REF_FONT" \
+      "${OVERLAY_KAGE_ARGS[@]}" \
       --params "$GOTHIC_PARAMS" \
       --out-dir "$GOTHIC_AUDIT_DIR"
   else
@@ -219,6 +234,7 @@ if [[ "$STYLE" == "gothic" || "$STYLE" == "both" ]]; then
     --audit-dir "$GOTHIC_AUDIT_DIR"
     --dump "$DUMP_TXT"
     --ref-font "$REF_FONT"
+    "${OVERLAY_KAGE_ARGS[@]}"
     --params "$GOTHIC_PARAMS"
     --out "$OUT_DIR"
     --data-subdir data-gothic

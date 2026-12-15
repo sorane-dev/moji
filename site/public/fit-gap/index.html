@@ -988,6 +988,7 @@
       bi.tile_size || '',
       bi.dump_note || '',
       bi.ai_catalog_note || '',
+      bi.overlay_kage_note || '',
     ].join('|');
     let hash = 0x811c9dc5;
     for (let i = 0; i < sig.length; i++) {
@@ -2670,7 +2671,7 @@
       staticStore.rows = parseStaticIndexTsv(idxText, meta.dicts || {});
       if (meta.build_info) {
         const bi = meta.build_info;
-        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}`;
+        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}${bi.overlay_kage_note ? ' | ' + bi.overlay_kage_note : ''}`;
       }
     }
 

@@ -58,6 +58,8 @@ struct StaticBuildInfo {
     dump_note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ai_catalog_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    overlay_kage_note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -297,7 +299,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         .as_ref()
         .map(|p| crate::ai_catalog::overlay_ai_catalog(&mut store, p))
         .transpose()?;
-    if let Some(ref ov_path) = args.overlay_kage {
+    let overlay_kage_note = if let Some(ref ov_path) = args.overlay_kage {
         let rep = crate::kage_overlay::load_kage_overlay(&mut store, ov_path)?;
         println!(
             "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
@@ -305,7 +307,14 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             rep.applied,
             rep.skipped_upstream_changed
         );
-    }
+        let label = ov_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("overlay");
+        Some(format!("kage-patches:{} ({})", rep.applied, label))
+    } else {
+        None
+    };
     let ai_catalog_note = overlay.as_ref().map(|ov| match &ov.phase {
         Some(phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
         None => format!("ai-gj:{}", ov.applied_count),
@@ -389,6 +398,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             tile_size: args.tile_size,
             dump_note: args.dump_note,
             ai_catalog_note,
+            overlay_kage_note,
         },
     };
     fs::write(
@@ -667,5 +677,28 @@ mod tests {
         r.ref_name = "jmj-015039".to_string();
         let line2 = format_index_row(&r, 0, 0, 0);
         assert_eq!(line2.split('\t').nth(2), Some(""));
+    }
+
+    #[test]
+    fn static_build_info_serializes_overlay_note_only_when_present() {
+        let with_note = StaticBuildInfo {
+            preset: "mincho-v6".to_string(),
+            tile_size: 128,
+            dump_note: Some("dump".to_string()),
+            ai_catalog_note: Some("ai-gj:2706 (GJ-2026-12-15.1)".to_string()),
+            overlay_kage_note: Some("kage-patches:8 (public-kage-patches)".to_string()),
+        };
+        let v_with: serde_json::Value = serde_json::to_value(&with_note).unwrap();
+        assert_eq!(
+            v_with["overlay_kage_note"],
+            "kage-patches:8 (public-kage-patches)"
+        );
+
+        let without_note = StaticBuildInfo {
+            overlay_kage_note: None,
+            ..with_note
+        };
+        let v_without: serde_json::Value = serde_json::to_value(&without_note).unwrap();
+        assert!(v_without.get("overlay_kage_note").is_none());
     }
 }
