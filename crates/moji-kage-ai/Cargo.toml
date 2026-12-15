@@ -36,3 +36,11 @@ required-features = ["native"]
 [[example]]
 name = "part_usage"
 required-features = ["native"]
+
+[[example]]
+name = "gj_reuse"
+required-features = ["native"]
+
+[[example]]
+name = "crown_cross"
+required-features = ["native"]

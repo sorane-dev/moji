@@ -72,7 +72,7 @@
 
 ## 再現
 
-[前回の出力](kage-crown-residual.md)を使う。以下は zsh または bash 用。3 つのリビジョンを別の worktree に展開し、それぞれにこの試作の `crates/moji-kage-ai/examples`、同クレートの `Cargo.toml` とルートの `Cargo.lock` を適用した。これら 3 版で元の依存関係は共通。#58 の作業ツリーに限り `scripts/crown_cross.rs` も同クレートの examples にコピーする。
+[前回の出力](kage-crown-residual.md)を使う。以下は zsh または bash 用。3 つのリビジョンを別の worktree に展開し、それぞれにこの試作の `crates/moji-kage-ai/examples`、同クレートの `Cargo.toml` とルートの `Cargo.lock` を適用した。これら 3 版で元の依存関係は共通。現在は `crown_cross.rs` と `gj_reuse.rs` も examples に含まれる。古い版では明示した example だけをビルドする。
 
 ```sh
 # 各作業ツリーで実行

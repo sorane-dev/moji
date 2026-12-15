@@ -47,17 +47,17 @@
 
 ## 再現方法
 
-前回の [実験用 Rust examples の準備](kage-crown-pair.md)に合わせ、`79f7162` の専用作業ツリーに `crates/moji-kage-ai/examples` とそのビルド用の Cargo.toml、Cargo.lock をコピーし、さらに `scripts/gj_reuse.rs` を同クレートの examples に置く。元の作業場所で次を実行する。`tree` は専用作業ツリー、`data` は以前と同じ Fit-Gap v5、`fonts` は原字フォントのディレクトリ。
+[前回の比較](kage-crown-pair.md)の出力を使う。実験の基準は `79f7162` のカタログとエンジン。このブランチでは以下をリポジトリ直下で実行できる。`data` は以前と同じ Fit-Gap v5、`fonts` は原字フォントのディレクトリ。
 
 ```sh
-(cd "$tree" && cargo build --release --locked -p moji-kage-ai \
-  --no-default-features --features native --example crown_fit --example gj_reuse)
+cargo build --release --locked -p moji-kage-ai \
+  --no-default-features --features native --example crown_fit --example gj_reuse
 root=target/kage-review/crowns-20261215
 python3 scripts/gj_reuse.py \
-  --catalog "$tree/crates/moji-kage-editor/public/gj-catalog.json" \
+  --catalog "crates/moji-kage-editor/public/gj-catalog.json" \
   --dictionary "$root/paired/final/catalog.json" --subset "$root/paired/compare/trial.jsonl" \
   --index "$data/index.tsv" --fonts "$fonts" \
-  --bin "$tree/target/release/examples" --out "$root/reuse/run"
+  --bin "target/release/examples" --out "$root/reuse/run"
 python3 -m unittest discover -s scripts -p test_gj_reuse.py
 ```
 

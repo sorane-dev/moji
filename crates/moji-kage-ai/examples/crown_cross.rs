@@ -1,4 +1,4 @@
-//! Copy into moji-kage-ai/examples on the cross-style branch (PR #58).
+//! Run the catalog comparison with both style presets from the same revision.
 //! Use the branch's detector and both of its own style presets on frozen inputs.
 use moji_glyph_io::{ScriptHint, build_target_glyph};
 use moji_kage_ai::evaluate_cross_style;
