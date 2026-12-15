@@ -11,7 +11,10 @@ use moji_kage_engine::{
 use moji_kage_format::doc::{
     KageEntry, KageGlyph, KageStroke, Point, StrokeKind, expand_single_component, parse_kage_lossy,
 };
-use moji_kage_format::{GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore};
+use moji_kage_format::{
+    GlyphStore as ComponentStore, MemoryGlyphStore as MemoryComponentStore, PartSubstitutionConfig,
+    ProfiledGlyphStore, ResolvedPartProfile,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::handoff::{
@@ -116,6 +119,8 @@ pub struct EditorState {
     pub undo_stack: RwSignal<Vec<String>>,
     pub redo_stack: RwSignal<Vec<String>>,
     pub component_store: RwSignal<MemoryComponentStore>,
+    pub parts_config: RwSignal<Option<PartSubstitutionConfig>>,
+    pub parts_profile: RwSignal<Option<String>>,
     pub selected_entry: RwSignal<Option<usize>>,
     pub dragging: RwSignal<Option<DragHandle>>,
     pub drawing_start: RwSignal<Option<Point>>,
@@ -207,6 +212,8 @@ impl EditorState {
             undo_stack: RwSignal::new(Vec::new()),
             redo_stack: RwSignal::new(Vec::new()),
             component_store: RwSignal::new(store),
+            parts_config: RwSignal::new(None),
+            parts_profile: RwSignal::new(None),
             selected_entry: RwSignal::new(Some(0)),
             dragging: RwSignal::new(None),
             drawing_start: RwSignal::new(None),
@@ -250,6 +257,18 @@ impl EditorState {
             busy: RwSignal::new(false),
             status_msg: RwSignal::new("準備完了 — Pure Rust KAGE Studio".to_string()),
         }
+    }
+
+    pub fn resolved_parts_profile(&self) -> Option<ResolvedPartProfile> {
+        let cfg = self.parts_config.get()?;
+        let name = self.parts_profile.get();
+        cfg.resolve_profile(name.as_deref()).ok()
+    }
+
+    pub fn resolved_parts_profile_untracked(&self) -> Option<ResolvedPartProfile> {
+        let cfg = self.parts_config.get_untracked()?;
+        let name = self.parts_profile.get_untracked();
+        cfg.resolve_profile(name.as_deref()).ok()
     }
 
     pub fn parsed(&self) -> (KageGlyph, Vec<String>) {
@@ -449,7 +468,9 @@ impl EditorState {
             return;
         };
         let store = self.component_store.get_untracked();
-        if let Some(expanded) = expand_single_component(comp, &store) {
+        let profile = self.resolved_parts_profile_untracked();
+        let profiled = ProfiledGlyphStore::new(&store, profile.as_ref());
+        if let Some(expanded) = expand_single_component(comp, &profiled) {
             let cur = glyph.to_kage_string();
             self.push_undo_snapshot(cur);
             glyph.entries.splice(idx..=idx, expanded);
@@ -499,17 +520,21 @@ impl EditorState {
         let target = self.reference_target.get()?;
         let (glyph, _) = self.parsed();
         let store = self.component_store.get();
+        let profile = self.resolved_parts_profile();
+        let profiled = ProfiledGlyphStore::new(&store, profile.as_ref());
         let style = self.font_style.get();
-        Some(evaluate_kage(&target, &glyph, &store, style))
+        Some(evaluate_kage(&target, &glyph, &profiled, style))
     }
 
     pub fn compute_diff_heatmap_url(&self) -> Option<String> {
         let target = self.reference_target.get()?;
         let (glyph, _) = self.parsed();
         let store = self.component_store.get();
+        let profile = self.resolved_parts_profile();
+        let profiled = ProfiledGlyphStore::new(&store, profile.as_ref());
         let rendered = rasterize_glyph(
             &glyph,
-            &store,
+            &profiled,
             StyleParams::for_style(self.font_style.get()),
             128,
         );

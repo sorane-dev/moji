@@ -56,6 +56,34 @@ pub fn populate_dump_history(
     resolve_history_passes(store, &source, &mut pending, &mut seen_ever, 0)
 }
 
+/// Transitively populate specific `@N` historical component revisions (for example,
+/// explicit substitution targets required by a [`crate::subst::PartSubstitutionConfig`])
+/// using `dump_all_versions.txt` or `dump.tar.gz` alongside `path`.
+pub fn populate_dump_history_for_refs(
+    store: &mut MemoryGlyphStore,
+    path: &Path,
+    extra_refs: impl IntoIterator<Item = String>,
+) -> Result<usize, FormatError> {
+    let Some(source) = find_history_source(path) else {
+        return Ok(0);
+    };
+    let mut pending = HashMap::new();
+    let mut seen_ever = HashSet::new();
+    for raw_ref in extra_refs {
+        let trimmed = raw_ref.trim();
+        if crate::subst::parse_glyph_ref(trimmed).1.is_some()
+            && !store.contains_exact(trimmed)
+            && seen_ever.insert(trimmed.to_string())
+        {
+            pending.insert(trimmed.replace('@', "\\@"), trimmed.to_string());
+        }
+    }
+    if pending.is_empty() {
+        return Ok(0);
+    }
+    resolve_history_passes(store, &source, &mut pending, &mut seen_ever, 0)
+}
+
 enum HistorySource {
     Archive(PathBuf),
     PlainFile(PathBuf),
@@ -564,5 +592,33 @@ mod tests {
         let store3 = load_dump_with_history(&newest3).unwrap();
         assert!(!store3.contains_exact("comp@2"));
         assert_eq!(store3.get("comp@2"), Some("1:0:0:0:0:200:200"));
+    }
+
+    #[test]
+    fn populate_dump_history_for_refs_loads_unreferenced_targets_and_transitive_deps() {
+        let latest_data = concat!(
+            "parent | u3013 | 99:0:0:0:0:200:200:rad\n",
+            "rad | u3013 | 1:0:0:20:20:180:20\n",
+        );
+        let history_data = concat!(
+            "rad\\@4 | u3013 | 99:0:0:0:0:200:200:sub@2\n",
+            "sub\\@2 | u3013 | 1:0:0:30:90:170:90\n",
+        );
+
+        let dir = TempDirGuard::new("extra_hist_refs");
+        let newest = dir.0.join(LATEST);
+        std::fs::write(&newest, latest_data).unwrap();
+        std::fs::write(dir.0.join(HISTORY), history_data).unwrap();
+
+        let mut store = load_dump_with_history(&newest).unwrap();
+        // Neither rad@4 nor sub@2 was referenced by dump_newest_only.txt
+        assert!(!store.contains_exact("rad@4"));
+        assert!(!store.contains_exact("sub@2"));
+
+        let loaded =
+            populate_dump_history_for_refs(&mut store, &newest, vec!["rad@4".into()]).unwrap();
+        assert_eq!(loaded, 2);
+        assert_eq!(store.get_exact("rad@4"), Some("99:0:0:0:0:200:200:sub@2"));
+        assert_eq!(store.get_exact("sub@2"), Some("1:0:0:30:90:170:90"));
     }
 }

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "default_profile": "approved-tgap",
+  "custom_parts": {},
+  "profiles": {
+    "default": {
+      "description": "Baseline GlyphWiki component definitions without part substitutions",
+      "rules": []
+    },
+    "approved-tgap": {
+      "description": "Approved T-junction shared radical repairs matching PR #59 public patches",
+      "rules": [
+        {
+          "source": "u7a74-03",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "moji_part_u7a74_03_snapped",
+          "note": "Snap declared T-junction stroke #0 tail y->43 (gap 1.7; upstream https://glyphwiki.org/wiki/u7a74-03)"
+        },
+        {
+          "source": "u7a74-03",
+          "selector": {
+            "kind": "exact",
+            "version": 11
+          },
+          "target": "moji_part_u7a74_03_at11_snapped",
+          "note": "Snap declared T-junction stroke #0 tail y->43 in historical revision @11 (gap 1.7)"
+        },
+        {
+          "source": "u5b80-03",
+          "selector": {
+            "kind": "exact",
+            "version": 8
+          },
+          "target": "moji_part_u5b80_03_at8_snapped",
+          "note": "Snap declared T-junction stroke #0 tail y->46 in historical revision @8 (gap 0.9)"
+        }
+      ],
+      "custom_parts": {
+        "moji_part_u7a74_03_snapped": "1:0:32:100:13:100:43$99:0:0:0:16:200:188:u5196-03$2:0:7:78:52:71:87:15:100$3:32:5:120:43:120:86:178:86",
+        "moji_part_u7a74_03_at11_snapped": "1:0:32:100:13:100:43$99:0:0:0:16:200:188:u5196-03@4$2:0:7:78:52:71:87:15:100$3:32:5:120:43:120:86:178:86",
+        "moji_part_u5b80_03_at8_snapped": "1:0:32:100:14:100:46$99:0:0:0:18:200:198:u5196-03@4"
+      }
+    }
+  }
+}

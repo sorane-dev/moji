@@ -2,8 +2,10 @@ mod ai_catalog;
 mod build_font;
 mod export_site;
 mod kage_overlay;
+mod parts_profile;
 mod serve;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -18,7 +20,9 @@ use moji_kage_eval::gothic::{
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
 use moji_kage_eval::{RefFont, build_corpus, evaluate_corpus, tune_params, write_eval_outputs};
-use moji_kage_format::load_dump_with_history;
+use moji_kage_format::{
+    ProfiledGlyphStore, expand_glyph, inspect_glyphs_with_profile, load_dump_with_history,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum CliStyle {
@@ -46,6 +50,14 @@ enum Command {
         glyph: String,
         #[arg(long)]
         out: PathBuf,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
+        report_json: Option<PathBuf>,
         #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
@@ -118,6 +130,10 @@ enum Command {
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
         #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
         style: CliStyle,
@@ -150,6 +166,10 @@ enum Command {
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
         #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
@@ -210,6 +230,10 @@ enum Command {
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
         #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
@@ -227,11 +251,40 @@ enum Command {
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
         #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
         mincho_params: Option<PathBuf>,
         #[arg(long)]
         gothic_params: Option<PathBuf>,
         #[arg(long)]
         out_dir: PathBuf,
+    },
+    /// Validate a part substitution profile, diagnose missing/cyclic targets, and list affected parent glyphs
+    InspectParts {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        parts_config: PathBuf,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        ipamj: Option<PathBuf>,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+        #[arg(long)]
+        glyphs: Option<PathBuf>,
+        #[arg(long)]
+        limit: Option<usize>,
+        #[arg(long)]
+        out_json: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        all_affected: bool,
     },
     /// Discover and strictly multi-glyph verify patches for public GlyphWiki KAGE definitions
     AuditPublicPatches {
@@ -269,6 +322,10 @@ enum Command {
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
         #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
         params: Option<PathBuf>,
         /// Serve a pre-built static site directory instead of live API rendering
         #[arg(long)]
@@ -299,6 +356,10 @@ enum Command {
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
         #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long)]
@@ -363,12 +424,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             dump,
             glyph,
             out,
+            overlay_kage,
+            parts_config,
+            parts_profile,
+            report_json,
             params,
             style,
             remove_overlaps,
             size,
         } => {
-            let store = load_dump_with_history(&dump)?;
+            let mut store = load_dump_with_history(&dump)?;
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
+                );
+            }
+            let prepared_profile = parts_profile::prepare_active_profile(
+                &mut store,
+                &dump,
+                parts_config.as_deref(),
+                parts_profile.as_deref(),
+                false,
+            )?;
+            let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
+            let profiled = ProfiledGlyphStore::new(&store, active_profile);
+            let exp = expand_glyph(&profiled, &glyph, 12);
             let path = match style {
                 CliStyle::Mincho => {
                     let p = load_params(params.as_ref())?;
@@ -377,7 +461,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    render_glyph(&store, &glyph, &opts)?
+                    render_glyph(&profiled, &glyph, &opts)?
                 }
                 CliStyle::Gothic => {
                     let p = load_gothic_params(params.as_ref())?;
@@ -386,9 +470,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    render_gothic_glyph(&store, &glyph, &opts)?
+                    render_gothic_glyph(&profiled, &glyph, &opts)?
                 }
             };
+            if let Some(parent) = out.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                fs::create_dir_all(parent)?;
+            }
             if out.extension().and_then(|e| e.to_str()) == Some("png") {
                 let mask = rasterize_kage_path(&path, size);
                 let rgba = grayscale_ink_to_rgba(&mask);
@@ -397,7 +486,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let svg = to_svg_document(&path, f64::from(size));
                 fs::write(&out, svg)?;
             }
-            println!("Rendered '{glyph}' -> {}", out.display());
+            if let Some(ref rj) = report_json {
+                let report = serde_json::json!({
+                    "glyph": glyph,
+                    "style": match style {
+                        CliStyle::Mincho => "mincho",
+                        CliStyle::Gothic => "gothic",
+                    },
+                    "profile": active_profile.map(|p| p.name.as_str()),
+                    "expanded_strokes": exp.strokes.len(),
+                    "missing_refs": exp.missing_refs,
+                    "cycle_refs": exp.cycle_refs,
+                    "substitutions": exp.substitutions,
+                });
+                if let Some(parent) = rj.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(rj, serde_json::to_string_pretty(&report)?)?;
+            }
+            println!(
+                "Rendered '{glyph}' -> {} (profile={}, substitutions={})",
+                out.display(),
+                active_profile.map(|p| p.name.as_str()).unwrap_or("none"),
+                exp.substitutions.len()
+            );
         }
         Command::Eval {
             dump,
@@ -607,6 +721,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             params,
             style,
             set,
@@ -637,6 +753,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     acgjm,
                     ai_catalog,
                     overlay_kage,
+                    parts_config,
+                    parts_profile,
                     params,
                     style,
                     set,
@@ -658,6 +776,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             out_dir,
             params,
         } => {
@@ -688,6 +808,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     rep.skipped_upstream_changed
                 );
             }
+            let prepared_profile = parts_profile::prepare_active_profile(
+                &mut store,
+                &dump,
+                parts_config.as_deref(),
+                parts_profile.as_deref(),
+                false,
+            )?;
+            let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
+            let profiled = ProfiledGlyphStore::new(&store, active_profile);
+            let profiled_frozen = overlay
+                .as_ref()
+                .map(|ov| ProfiledGlyphStore::new(&ov.frozen, None));
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
                 .as_ref()
@@ -695,13 +827,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .transpose()?;
             let p = load_params(params.as_ref())?;
             let cov = moji_kage_eval::audit::run_full_audit_with_catalog(
-                &store,
+                &profiled,
                 &ipamj_ref,
                 acgjm_ref.as_ref(),
                 &p,
                 &out_dir,
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
-                overlay.as_ref().map(|ov| &ov.frozen),
+                profiled_frozen.as_ref(),
             )?;
             println!(
                 "Full audit IPAmj: reachable={}, matched={}, evaluated={}, ref_empty={}, kage_empty={}, missing_refs={}, unmatched={}",
@@ -963,6 +1095,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             out_dir,
             params,
         } => {
@@ -993,6 +1127,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     rep.skipped_upstream_changed
                 );
             }
+            let prepared_profile = parts_profile::prepare_active_profile(
+                &mut store,
+                &dump,
+                parts_config.as_deref(),
+                parts_profile.as_deref(),
+                false,
+            )?;
+            let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
+            let profiled = ProfiledGlyphStore::new(&store, active_profile);
+            let profiled_frozen = overlay
+                .as_ref()
+                .map(|ov| ProfiledGlyphStore::new(&ov.frozen, None));
             let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
             let ipamj_ref = ipamj
                 .as_ref()
@@ -1004,14 +1150,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .transpose()?;
             let p = load_gothic_params(params.as_ref())?;
             let rep = moji_kage_eval::gothic::run_gothic_audit_with_catalog(
-                &store,
+                &profiled,
                 &ref_f,
                 ipamj_ref.as_ref(),
                 acgjm_ref.as_ref(),
                 &p,
                 &out_dir,
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
-                overlay.as_ref().map(|ov| &ov.frozen),
+                profiled_frozen.as_ref(),
             )?;
 
             println!(
@@ -1090,6 +1236,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             mincho_params,
             gothic_params,
             out_dir,
@@ -1121,6 +1269,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     rep.skipped_upstream_changed
                 );
             }
+            let prepared_profile = parts_profile::prepare_active_profile(
+                &mut store,
+                &dump,
+                parts_config.as_deref(),
+                parts_profile.as_deref(),
+                false,
+            )?;
+            let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
+            let profiled = ProfiledGlyphStore::new(&store, active_profile);
+            let profiled_frozen = overlay
+                .as_ref()
+                .map(|ov| ProfiledGlyphStore::new(&ov.frozen, None));
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
             let acgjm_ref = acgjm
                 .as_ref()
@@ -1129,14 +1289,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mp = load_params(mincho_params.as_ref())?;
             let gp = load_gothic_params(gothic_params.as_ref())?;
             let rep = moji_kage_eval::quality::run_quality_audit(
-                &store,
+                &profiled,
                 &ipamj_ref,
                 acgjm_ref.as_ref(),
                 &mp,
                 &gp,
                 &out_dir,
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
-                overlay.as_ref().map(|ov| &ov.frozen),
+                profiled_frozen.as_ref(),
             )?;
             println!(
                 "QualityAudit complete: queued={}, evaluated={}, ref_empty={} -> {}",
@@ -1304,6 +1464,152 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 out_dir.join("public_kage_patches_report.md").display()
             );
         }
+        Command::InspectParts {
+            dump,
+            parts_config,
+            parts_profile,
+            overlay_kage,
+            ai_catalog,
+            ipamj,
+            acgjm,
+            glyphs,
+            limit,
+            out_json,
+            all_affected,
+        } => {
+            let mut store = load_dump_with_history(&dump)?;
+            println!("Loaded {} glyphs from dump", store.len());
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
+            if let Some(ref ov) = overlay {
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
+                );
+            }
+            let prepared = parts_profile::prepare_active_profile(
+                &mut store,
+                &dump,
+                Some(&parts_config),
+                parts_profile.as_deref(),
+                true,
+            )?
+            .expect("parts_config was provided");
+
+            let ai_keys = overlay.as_ref().map(|ov| &ov.ai_match_kinds);
+            let mut target_set: BTreeSet<String> = BTreeSet::new();
+            if let Some(ref list_path) = glyphs {
+                let text = fs::read_to_string(list_path)?;
+                for line in text.lines() {
+                    let gname = line.trim();
+                    if !gname.is_empty() && !gname.starts_with('#') {
+                        target_set.insert(gname.to_string());
+                    }
+                }
+            } else if ipamj.is_some() || acgjm.is_some() {
+                if let Some(ref p) = ipamj {
+                    let ipamj_ref = RefFont::load(p, "IPAmj")?;
+                    for name in build_font::collect_mj_kage_names(&store, &ipamj_ref) {
+                        if !ai_keys.is_some_and(|m| m.contains_key(&name)) {
+                            target_set.insert(name);
+                        }
+                    }
+                }
+                if let Some(ref p) = acgjm {
+                    let acgjm_ref = RefFont::load(p, "acgjm")?;
+                    let empty_ai = std::collections::HashMap::new();
+                    let ai_map = ai_keys.unwrap_or(&empty_ai);
+                    for name in build_font::collect_gj_kage_names(&store, &acgjm_ref, ai_map) {
+                        if !ai_keys.is_some_and(|m| m.contains_key(&name)) {
+                            target_set.insert(name);
+                        }
+                    }
+                }
+            } else {
+                for name in store.names() {
+                    if !name.contains('@') && !ai_keys.is_some_and(|m| m.contains_key(name)) {
+                        target_set.insert(name.to_string());
+                    }
+                }
+            }
+
+            let mut targets: Vec<String> = target_set.into_iter().collect();
+            if let Some(lim) = limit {
+                targets.truncate(lim);
+            }
+
+            let summary = inspect_glyphs_with_profile(
+                &store,
+                &prepared.profile,
+                targets.iter().map(String::as_str),
+                12,
+                16,
+                all_affected,
+            );
+
+            println!(
+                "InspectParts summary: profile='{}', valid={}, diagnostics={}, checked_glyphs={}, affected_glyphs={}, total_hits={}",
+                summary.profile,
+                prepared.validation.is_valid,
+                summary.diagnostics.len(),
+                summary.total_glyphs_checked,
+                summary.affected_glyph_count,
+                summary.total_substitution_hits
+            );
+            for rule in &summary.rule_hits {
+                let pair_strs: Vec<String> = rule
+                    .resolved_pairs
+                    .iter()
+                    .map(|p| {
+                        format!(
+                            "{} (src={}) -> {} (tgt={})",
+                            p.requested_ref,
+                            p.source_resolved_key.as_deref().unwrap_or("missing"),
+                            rule.target,
+                            p.target_resolved_key.as_deref().unwrap_or("missing")
+                        )
+                    })
+                    .collect();
+                println!(
+                    "  rule #{} [{} ({}) -> {}]: hits={}, affected_glyphs={}, pairs=[{}], samples={:?}",
+                    rule.rule_index,
+                    rule.source,
+                    rule.selector.describe(),
+                    rule.target,
+                    rule.hit_count,
+                    rule.affected_glyph_count,
+                    pair_strs.join("; "),
+                    rule.sample_parent_glyphs
+                );
+            }
+
+            if let Some(ref out_path) = out_json {
+                if let Some(parent) = out_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::write(out_path, serde_json::to_string_pretty(&summary)?)?;
+                println!("Wrote InspectParts JSON -> {}", out_path.display());
+            }
+        }
         Command::Serve {
             style,
             audit_dir,
@@ -1313,6 +1619,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ref_font,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             params,
             static_dir,
             editor_dist,
@@ -1360,6 +1668,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ref_font,
                     ai_catalog,
                     overlay_kage,
+                    parts_config,
+                    parts_profile,
                     editor_dist,
                     render_opts,
                     host,
@@ -1376,6 +1686,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ref_font,
             ai_catalog,
             overlay_kage,
+            parts_config,
+            parts_profile,
             params,
             out,
             data_subdir,
@@ -1429,6 +1741,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ref_font,
                 ai_catalog,
                 overlay_kage,
+                parts_config,
+                parts_profile,
                 render_opts,
                 out_dir: out,
                 data_subdir: data_subdir.unwrap_or_else(|| default_subdir.to_string()),

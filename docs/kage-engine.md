@@ -461,3 +461,37 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
    - **ゴシック**: Sweep 2 (`mo2`) で仮名コホート（`tier1_kana MeanIoU 0.52198 -> 0.52257`, `Ctrs 1.00000`）は顕著に改善した一方、`density_global_thresh` 低下（`9.52 -> 7.87`）と `open_end_ext` 縮小（`0.228 -> 0.150`）により漢字コホート `MeanIoU`（`0.59845 -> 0.59618`）および `acgjm_ai`（`GTGaps 15 -> 76`, `zero_ctr 6 -> 21`）が後退したため、`gothic-v5` への昇格も見送り **`gothic-v4` を維持** した。
    - この結果は、グローバルな線形スタイルパラメーター調整単体が現行エンジンのパレートフロンティア近傍に達していることを裏付けており、次段階では **KAGE 定義パッチ・部品共有構造・AI GJ / IVS の直接修正** によってトポロジ欠陥と結合隙間を局所解消する方針を採る。
 
+## Stage 13: 版・描画プロファイル制御型の部品置換基盤（Issue #63）
+
+1. **参照版セレクタ・プロファイル駆動オーバーレイ・静的検証（`moji-kage-format`）**:
+   - [`subst.rs`](../crates/moji-kage-format/src/subst.rs) に [`VersionSelector`](../crates/moji-kage-format/src/subst.rs)（`latest_only` / `any` / `exact` / `range`）・[`PartSubstitutionRule`](../crates/moji-kage-format/src/subst.rs)・[`PartSubstitutionProfile`](../crates/moji-kage-format/src/subst.rs)（`extends` 継承対応）・[`PartSubstitutionConfig`](../crates/moji-kage-format/src/subst.rs)（JSON および `subst_parts.conf` 形式 [`from_subst_parts_conf`](../crates/moji-kage-format/src/subst.rs)）・[`ResolvedPartProfile`](../crates/moji-kage-format/src/subst.rs)・非破壊ラッパー [`ProfiledGlyphStore`](../crates/moji-kage-format/src/subst.rs) を実装した（`std::fs` 非依存のため Web KAGE Studio の `wasm32-unknown-unknown` 構成とも共有可能）。
+   - [`expand.rs`](../crates/moji-kage-format/src/expand.rs) および [`doc.rs`](../crates/moji-kage-format/src/doc.rs) で [`GlyphStore::get_exact`](../crates/moji-kage-format/src/expand.rs) / [`GlyphStore::resolve_component`](../crates/moji-kage-format/src/expand.rs) を追加し、`99:` 参照ごとにベースストアの `@N -> latest` フォールバックより先にプロファイル規則を評価するよう統合した。あわせて `validate_profile`（`MissingTarget`・`RuleChainCycle`・`ExpansionCycle`・`MissingTargetDependency` の検出）・`inspect_glyphs_with_profile` / `SubstitutionImpactBuilder`・[`SubstitutionEvent`](../crates/moji-kage-format/src/expand.rs) トレースを整備した。
+   - [`dump.rs`](../crates/moji-kage-format/src/dump.rs) に [`populate_dump_history_for_refs`](../crates/moji-kage-format/src/dump.rs) を追加し、ベースダンプから未参照の `@N` 置換先リビジョンと推移的依存だけを `dump_all_versions.txt` から事前ロードできるようにした。
+
+2. **承認済みプロファイルパック・CLI / プレビュー / フォントビルド統合**:
+   - [`part-substitution-profiles.json`](../data/part-substitution-profiles.json) に `default`（置換なし）と `approved-tgap`（PR #59 で多字種ゲート検証済みの共有部品 `u7a74-03` latest・`u7a74-03@11`・`u5b80-03@8` の 3 規則）を定義した。
+   - [`parts_profile.rs`](../crates/moji-kage-cli/src/parts_profile.rs)・[`main.rs`](../crates/moji-kage-cli/src/main.rs)・[`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs)・[`serve.rs`](../crates/moji-kage-cli/src/serve.rs)・[`export_site.rs`](../crates/moji-kage-cli/src/export_site.rs) に `--parts-config` / `--parts-profile`（`serve` では `/api/glyph/*`・`/api/tile/*` の `?profile=` 動的切替にも対応）および影響監査コマンド `inspect-parts` を統合した。AI GJ カタログの凍結ストア（`overlay.frozen` / `ai_frozen`）はプロファイル置換の対象外に保ち、他プロファイル導入時の欠損波及を防止した。
+   - [`moji-kage-editor`](../crates/moji-kage-editor/src/state.rs) のプレビュー描画・部品展開・SVG/TTF 出力に `ProfiledGlyphStore` を組み込み、単体テスト [`preview_and_font_build_expansion_match_under_part_profile`](../crates/moji-kage-editor/src/engine_bridge.rs) で両経路の展開一致を検証した。
+
+3. **約 7 万字実コーパスでの影響・品質検証（`mincho-v6` / `gothic-v4` + `gj-catalog.json`）**:
+   - **`inspect-parts` 影響集計（非 AI `67,500` 字）**:
+     - `approved-tgap`（[`part-substitution-profiles.json`](../data/part-substitution-profiles.json)）: `valid = true`・診断エラー `0`、対象 **`957` 字 / `961` ヒット**（`u7a74-03` latest: `464` 字・`u7a74-03@11`: `63` 字・`u5b80-03@8`: `431` 字 / `434` ヒット）。対象外リビジョン（`u5b80-03` latest 等）は非改変。
+     - `/tmp` 実験用範囲ピン留め試行（`radical-range-trial`: `approved-tgap` を継承し `u6c35-01 >=10,latest -> u6c35-01@8` と `u72ad-01 >=13,latest -> u72ad-01@5` を追加）: `valid = true`・診断エラー `0`、対象 **`4,238` 字 / `4,296` ヒット**（`u6c35-01`: `2,691` 字 / `2,694` ヒット [`latest`, `@10`, `@13`, `@14`, `@16`]、`u72ad-01`: `640` 字 / `641` ヒット）。
+   - **70k `quality-audit` 比較（`N = 70,203` 字クリーン評価）**:
+
+| 指標 / コホート | ベースライン（オーバーレイなし） | `approved-tgap`（同梱プロファイル） | `/tmp` `radical-range-trial`（未採用試行） |
+| :--- | :---: | :---: | :---: |
+| `overall_all` `IoU128` / `IoU48` / `IoU24` / `IoU16` | `0.52151` / `0.51265` / `0.54788` / `0.55788` | `0.52151` / `0.51265` / `0.54788` / `0.55788` | `0.52122` / `0.51230` / `0.54757` / `0.55802` |
+| `overall_all` `TopoErr` (`open` / `new` / `miss`) | `22,163` (`2,848` / `36,567` / `474`) | `22,163` (`2,848` / `36,567` / `474`) | `22,298` (`2,848` / `36,779` / `475`) |
+| `overall_all` 明朝 `TGaps` (`decl` / `prox`)・`MC24%` | `1,178` (`30` / `1,150`)・`87.42%` | `1,178` (`30` / `1,150`)・`87.42%` | `1,178` (`30` / `1,150`)・`87.46%` |
+| `overall_all` ゴシック `GTGaps` (`g_decl_tot` / `g_prox_tot`)・`GC24%` | `575` (`8` / `650`)・`99.71%` | **`568` (`1` / `650`)**・`99.71%` | `568` (`1` / `650`)・`99.70%` |
+| `acgjm_clean` (`N = 6,714`) `IoU128` / `TopoErr` / `TGaps` / `GTGaps` | `0.49851` / `1,744` / `103` / `43` | `0.49851` / `1,744` / `103` / `43` | **`0.49904`** / `1,753` / `103` / `43` |
+| `acgjm_ai` (`N = 2,706`) `IoU128` / `TopoErr` / `TGaps` / `GTGaps` | `0.86656` / `54` / `22` / `15` | `0.86656` / `54` / `22` / `15` | `0.86656` / `54` / `22` / `15` |
+| `IVS` (`8,261` ペア) `margin` / `confused` / `collapsed(M/G)` | `+0.01586` / `2,861` / `59` / `108` | `+0.01586` / `2,861` / `59` / `108` | `+0.01587` / `2,864` / `58` / `108` |
+
+   - **評価と判断**: `approved-tgap` は `IVS`・`acgjm_ai` への悪影響ゼロのままゴシック宣言 T-gap 総数を `8 -> 1`（`GTGaps 575 -> 568`）へ削減した一方、一括範囲ピン留め試行（`radical-range-trial`）では `acgjm_clean IoU128` 改善（`+0.00053`）と引き換えに全体 `IoU128` 低下（`-0.00029`）・`TopoErr +135`・`IVS confused +3` の副作用が観測された。そのため広範囲な仮説ルールはリポジトリの既定パックへ混入させず、`inspect-parts` と 70k `quality-audit` で非回帰を確認した規則のみをプロファイルへ昇格する運用を確立した。
+
+4. **プレビュー（`render`）vs フォントビルド（`build-font --verify true`）パリティ検証**:
+   - 代表 5 字（`jmj-032627` [`u7a74-03` latest], `jmj-012932` [`u7a74-03@11`], `jmj-056654` [`u5b80-03@8`], 非対象対照 `jmj-000740` [`u5b80-03` latest], 試行比較 `jmj-015227` [`u6c35-01` latest]）を `baseline` / `approved-tgap` / `radical-range-trial` でそれぞれ `render --report-json` と `build-font --verify true` に通した結果、`substitution_summary`（影響字種数・ヒット数 `0 / 3 / 4` および解決ペア集合）が完全一致し、非該当字種（`jmj-000740` 等）の画像バイト列が厳密一致、ビルド済み TTF 検証も全構成で `outline_draw_errors = 0`・`raster_parity min_iou = 0.9462`（`mean_iou = 0.9839〜0.9842`）を達成した。
+
+

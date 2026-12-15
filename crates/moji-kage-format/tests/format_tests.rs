@@ -324,3 +324,421 @@ fn exact_version_overrides_latest_and_allows_self_version_ref() {
     assert!(cyc.truncated_depth);
     assert_eq!(cyc.strokes.len(), 1);
 }
+
+#[test]
+fn part_substitution_selectors_profiles_and_stretch_preserve_non_matching_refs() {
+    use moji_kage_format::{
+        PartSubstitutionConfig, PartSubstitutionProfile, PartSubstitutionRule, ProfiledGlyphStore,
+        VersionSelector, inspect_glyphs_with_profile, validate_profile,
+    };
+    use std::collections::BTreeMap;
+
+    let mut store = MemoryGlyphStore::new();
+    // Base part and explicit versions
+    store.insert("rad", "1:0:0:10:20:190:20");
+    store.insert("rad@4", "1:0:0:10:40:190:40");
+    store.insert("rad@5", "1:0:0:10:50:190:50");
+    store.insert("rad@8", "1:0:0:10:80:190:80");
+    store.insert("rad@10", "1:0:0:10:100:190:100");
+    store.insert("other", "1:0:0:10:150:190:150");
+
+    // Alias -> nested versioned part
+    store.insert("alias_to_rad5", "99:0:0:0:0:200:200:rad@5");
+
+    // Parent glyphs exercising latest, @4, @8, @10, nested alias, missing history @12 fallback,
+    // non-matching other@9 fallback, and 99: stretch + bounding box framing
+    store.insert("p_latest", "99:0:0:20:10:120:190:rad");
+    store.insert("p_v4", "99:0:0:0:0:200:200:rad@4");
+    store.insert("p_v8", "99:0:0:0:0:200:200:rad@8");
+    store.insert("p_v10", "99:0:0:0:0:200:200:rad@10");
+    store.insert("p_fallback_v12", "99:0:0:0:0:200:200:rad@12");
+    store.insert("p_alias", "99:0:0:0:0:200:200:alias_to_rad5");
+    store.insert("p_other", "99:0:0:0:0:200:200:other@9");
+    store.insert("p_stretch", "99:20:-10:10:20:110:180:rad:0:0:0");
+
+    let mut config = PartSubstitutionConfig::default();
+    config.custom_parts.insert(
+        "custom_latest".to_string(),
+        "1:0:0:0:120:200:120".to_string(),
+    );
+    config.custom_parts.insert(
+        "custom_range".to_string(),
+        "1:0:0:0:140:200:140".to_string(),
+    );
+    config
+        .custom_parts
+        .insert("custom_any".to_string(), "1:0:0:0:160:200:160".to_string());
+
+    let base_prof = PartSubstitutionProfile {
+        description: Some("range+exact+latest".to_string()),
+        extends: None,
+        rules: vec![
+            PartSubstitutionRule {
+                source: "rad".to_string(),
+                selector: VersionSelector::Range {
+                    min: Some(4),
+                    max: Some(6),
+                    include_latest: false,
+                },
+                target: "custom_range".to_string(),
+                note: None,
+            },
+            PartSubstitutionRule {
+                source: "rad".to_string(),
+                selector: VersionSelector::Range {
+                    min: Some(10),
+                    max: None,
+                    include_latest: true,
+                },
+                target: "rad@8".to_string(),
+                note: Some("pin latest and >=10 to historical @8".to_string()),
+            },
+        ],
+        custom_parts: BTreeMap::new(),
+    };
+    let mut child_custom = BTreeMap::new();
+    child_custom.insert(
+        "custom_exact8".to_string(),
+        "1:0:0:0:180:200:180".to_string(),
+    );
+    let child_prof = PartSubstitutionProfile {
+        description: Some("child overrides latest + pins @8".to_string()),
+        extends: Some("base_prof".to_string()),
+        rules: vec![
+            PartSubstitutionRule {
+                source: "rad".to_string(),
+                selector: VersionSelector::LatestOnly,
+                target: "custom_latest".to_string(),
+                note: None,
+            },
+            PartSubstitutionRule {
+                source: "rad".to_string(),
+                selector: VersionSelector::Exact { version: 8 },
+                target: "custom_exact8".to_string(),
+                note: None,
+            },
+        ],
+        custom_parts: child_custom,
+    };
+    let any_prof = PartSubstitutionProfile {
+        description: None,
+        extends: None,
+        rules: vec![PartSubstitutionRule {
+            source: "rad".to_string(),
+            selector: VersionSelector::Any,
+            target: "custom_any".to_string(),
+            note: None,
+        }],
+        custom_parts: BTreeMap::new(),
+    };
+
+    config.profiles.insert("base_prof".to_string(), base_prof);
+    config.profiles.insert("child_prof".to_string(), child_prof);
+    config.profiles.insert("any_prof".to_string(), any_prof);
+
+    let r_base = config.resolve_profile(Some("base_prof")).unwrap();
+    let r_child = config.resolve_profile(Some("child_prof")).unwrap();
+    let r_any = config.resolve_profile(Some("any_prof")).unwrap();
+
+    assert!(validate_profile(&store, &r_base).is_valid);
+    assert!(validate_profile(&store, &r_child).is_valid);
+    assert!(validate_profile(&store, &r_any).is_valid);
+    assert_eq!(
+        config.collect_required_history_refs(Some("base_prof")),
+        vec!["rad@8".to_string()]
+    );
+
+    let y_of = |res: &moji_kage_format::ExpandResult| match &res.strokes[0] {
+        ExpandedStroke::Straight { p1, .. } => p1.y,
+        other => panic!("expected straight stroke, got {other:?}"),
+    };
+
+    // Profile = None on shared store: baseline behavior
+    let s_none = ProfiledGlyphStore::new(&store, None);
+    assert!((y_of(&expand_glyph(&s_none, "p_v4", 8)) - 40.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_none, "p_v8", 8)) - 80.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_none, "p_v10", 8)) - 100.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_none, "p_fallback_v12", 8)) - 20.0).abs() < 1e-12);
+
+    // Same store switched to base_prof: latest & @10 -> rad@8 (y=80), @4..=@6 -> custom_range (y=140), @8 untouched (y=80)
+    let s_base = ProfiledGlyphStore::new(&store, Some(&r_base));
+    assert!((y_of(&expand_glyph(&s_base, "p_v10", 8)) - 80.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_base, "p_fallback_v12", 8)) - 80.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_base, "p_v4", 8)) - 140.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_base, "p_other", 8)) - 150.0).abs() < 1e-12);
+
+    // Same store switched to child_prof: child LatestOnly overrides parent >=10+latest (y=120),
+    // Exact @8 -> custom_exact8 (y=180), @10 inherits parent rule -> rad@8 (y=80),
+    // nested alias -> rad@5 matches @4..=@6 -> custom_range (y=140)
+    let s_child = ProfiledGlyphStore::new(&store, Some(&r_child));
+    let exp_latest = expand_glyph(&s_child, "p_latest", 8);
+    match &exp_latest.strokes[0] {
+        ExpandedStroke::Straight { p1, p2, .. } => {
+            // Frame mapping [20..120, 10..190] preserved!
+            assert!((p1.x - 20.0).abs() < 1e-12);
+            assert!((p2.x - 120.0).abs() < 1e-12);
+            let expected_y = 10.0 + (120.0 / 200.0) * 180.0;
+            assert!((p1.y - expected_y).abs() < 1e-12);
+        }
+        other => panic!("unexpected stroke: {other:?}"),
+    }
+    assert!((y_of(&expand_glyph(&s_child, "p_v8", 8)) - 180.0).abs() < 1e-12);
+    assert!((y_of(&expand_glyph(&s_child, "p_v10", 8)) - 80.0).abs() < 1e-12);
+
+    let exp_alias = expand_glyph(&s_child, "p_alias", 8);
+    assert!((y_of(&exp_alias) - 140.0).abs() < 1e-12);
+    assert_eq!(exp_alias.substitutions.len(), 1);
+    assert_eq!(exp_alias.substitutions[0].requested_ref, "rad@5");
+    assert_eq!(
+        exp_alias.substitutions[0].source_resolved_key.as_deref(),
+        Some("rad@5")
+    );
+    assert_eq!(
+        exp_alias.substitutions[0].target_resolved_key.as_deref(),
+        Some("custom_range")
+    );
+    assert_eq!(exp_alias.substitutions[0].depth, 1);
+    assert_eq!(
+        exp_alias.substitutions[0].via_parent.as_deref(),
+        Some("alias_to_rad5")
+    );
+
+    // 99: stretch preservation check
+    let mut manual_store = MemoryGlyphStore::new();
+    manual_store.insert("rad", "1:0:0:0:120:200:120");
+    manual_store.insert("p_stretch", "99:20:-10:10:20:110:180:rad:0:0:0");
+    let expected_stretch = expand_glyph(&manual_store, "p_stretch", 8);
+    let actual_stretch = expand_glyph(&s_child, "p_stretch", 8);
+    match (&expected_stretch.strokes[0], &actual_stretch.strokes[0]) {
+        (
+            ExpandedStroke::Straight { p1: a1, p2: a2, .. },
+            ExpandedStroke::Straight { p1: b1, p2: b2, .. },
+        ) => {
+            assert!((a1.x - b1.x).abs() < 1e-12 && (a1.y - b1.y).abs() < 1e-12);
+            assert!((a2.x - b2.x).abs() < 1e-12 && (a2.y - b2.y).abs() < 1e-12);
+        }
+        other => panic!("unexpected stretch comparison: {other:?}"),
+    }
+
+    // Any selector catches all versions
+    let s_any = ProfiledGlyphStore::new(&store, Some(&r_any));
+    assert!((y_of(&expand_glyph(&s_any, "p_v4", 8)) - 160.0).abs() < 1e-12);
+    assert!(
+        (y_of(&expand_glyph(&s_any, "p_latest", 8)) - (10.0 + (160.0 / 200.0) * 180.0)).abs()
+            < 1e-12
+    );
+
+    // Impact summary tracks hits and pairs cleanly
+    let summary = inspect_glyphs_with_profile(
+        &store,
+        &r_child,
+        ["p_latest", "p_v4", "p_alias", "p_other"],
+        8,
+        4,
+        true,
+    );
+    assert!(summary.diagnostics.is_empty());
+    assert_eq!(summary.total_glyphs_checked, 4);
+    assert_eq!(summary.affected_glyph_count, 3);
+    assert_eq!(summary.total_substitution_hits, 3);
+    assert_eq!(summary.affected_glyphs.len(), 3);
+}
+
+#[test]
+fn part_substitution_diagnostics_catch_missing_targets_rule_cycles_and_alias_loops() {
+    use moji_kage_format::{
+        PartSubstitutionConfig, PartSubstitutionProfile, PartSubstitutionRule, ProfileDiagnostic,
+        ProfiledGlyphStore, SubstitutionConfigError, VersionSelector, validate_profile,
+    };
+    use std::collections::BTreeMap;
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert("part_a", "1:0:0:10:10:190:10");
+    store.insert("part_a@2", "1:0:0:10:25:190:25");
+    store.insert("part_b", "1:0:0:10:40:190:40");
+    store.insert("alias_b", "99:0:0:0:0:200:200:part_b");
+    store.insert("safe_parent", "99:0:0:0:0:200:200:part_a");
+    store.insert("alias_parent", "99:0:0:0:0:200:200:alias_b");
+    store.insert("missing_target_parent", "99:0:0:0:0:200:200:part_c");
+
+    // 1. Inheritance cycle detected cleanly
+    let mut cyc_cfg = PartSubstitutionConfig::default();
+    cyc_cfg.profiles.insert(
+        "p1".to_string(),
+        PartSubstitutionProfile {
+            extends: Some("p2".to_string()),
+            ..Default::default()
+        },
+    );
+    cyc_cfg.profiles.insert(
+        "p2".to_string(),
+        PartSubstitutionProfile {
+            extends: Some("p1".to_string()),
+            ..Default::default()
+        },
+    );
+    assert!(matches!(
+        cyc_cfg.resolve_profile(Some("p1")),
+        Err(SubstitutionConfigError::ProfileExtendsCycle(_))
+    ));
+
+    // 2. Missing explicit target must NOT fall back from @999 to latest, and triggers MissingTarget + MissingSubstitutionTarget
+    let mut miss_cfg = PartSubstitutionConfig::default();
+    miss_cfg.profiles.insert(
+        "miss".to_string(),
+        PartSubstitutionProfile {
+            rules: vec![PartSubstitutionRule {
+                source: "part_c".to_string(),
+                selector: VersionSelector::LatestOnly,
+                target: "part_a@999".to_string(),
+                note: None,
+            }],
+            ..Default::default()
+        },
+    );
+    store.insert("part_c", "1:0:0:0:0:200:200");
+    let r_miss = miss_cfg.resolve_profile(Some("miss")).unwrap();
+    let rep_miss = validate_profile(&store, &r_miss);
+    assert!(!rep_miss.is_valid);
+    assert!(matches!(
+        rep_miss.diagnostics[0],
+        ProfileDiagnostic::MissingTarget { .. }
+    ));
+    let s_miss = ProfiledGlyphStore::new(&store, Some(&r_miss));
+    let exp_miss = expand_glyph(&s_miss, "missing_target_parent", 8);
+    assert_eq!(exp_miss.missing_refs, vec!["part_a@999"]);
+    assert_eq!(exp_miss.substitutions.len(), 1);
+    assert_eq!(exp_miss.substitutions[0].target_resolved_key, None);
+
+    // 3. Rule-chain cycle + alias-mediated expansion cycle
+    let mut loop_custom = BTreeMap::new();
+    // part_b -> loop_entry -> alias_b -> part_b (latest) -> loop_entry!
+    loop_custom.insert(
+        "loop_entry".to_string(),
+        "99:0:0:0:0:200:200:alias_b".to_string(),
+    );
+    let mut loop_cfg = PartSubstitutionConfig::default();
+    loop_cfg.profiles.insert(
+        "bad_loops".to_string(),
+        PartSubstitutionProfile {
+            rules: vec![
+                PartSubstitutionRule {
+                    source: "part_a".to_string(),
+                    selector: VersionSelector::LatestOnly,
+                    target: "part_x".to_string(),
+                    note: None,
+                },
+                PartSubstitutionRule {
+                    source: "part_x".to_string(),
+                    selector: VersionSelector::LatestOnly,
+                    target: "part_a".to_string(),
+                    note: None,
+                },
+                PartSubstitutionRule {
+                    source: "part_b".to_string(),
+                    selector: VersionSelector::LatestOnly,
+                    target: "loop_entry".to_string(),
+                    note: None,
+                },
+            ],
+            custom_parts: loop_custom,
+            ..Default::default()
+        },
+    );
+    store.insert("part_x", "1:0:0:0:0:10:10");
+    let r_loop = loop_cfg.resolve_profile(Some("bad_loops")).unwrap();
+    let rep_loop = validate_profile(&store, &r_loop);
+    assert!(!rep_loop.is_valid);
+    assert!(
+        rep_loop
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d, ProfileDiagnostic::RuleChainCycle { .. })),
+        "expected RuleChainCycle in {:?}",
+        rep_loop.diagnostics
+    );
+    assert!(
+        rep_loop
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d, ProfileDiagnostic::ExpansionCycle { .. })),
+        "expected ExpansionCycle in {:?}",
+        rep_loop.diagnostics
+    );
+    let s_loop = ProfiledGlyphStore::new(&store, Some(&r_loop));
+    let exp_loop = expand_glyph(&s_loop, "alias_parent", 8);
+    assert!(exp_loop.truncated_depth);
+    assert_eq!(exp_loop.cycle_refs, vec!["alias_b"]);
+
+    // 4. Non-cyclic substitution referencing its own historical @2 version is VALID
+    let mut safe_custom = BTreeMap::new();
+    safe_custom.insert(
+        "part_a_patched".to_string(),
+        "99:0:0:0:0:200:200:part_a@2$1:0:0:10:80:190:80".to_string(),
+    );
+    let mut safe_cfg = PartSubstitutionConfig::default();
+    safe_cfg.profiles.insert(
+        "safe".to_string(),
+        PartSubstitutionProfile {
+            rules: vec![PartSubstitutionRule {
+                source: "part_a".to_string(),
+                selector: VersionSelector::LatestOnly,
+                target: "part_a_patched".to_string(),
+                note: None,
+            }],
+            custom_parts: safe_custom,
+            ..Default::default()
+        },
+    );
+    let r_safe = safe_cfg.resolve_profile(Some("safe")).unwrap();
+    let rep_safe = validate_profile(&store, &r_safe);
+    assert!(
+        rep_safe.is_valid,
+        "unexpected diag: {:?}",
+        rep_safe.diagnostics
+    );
+    let s_safe = ProfiledGlyphStore::new(&store, Some(&r_safe));
+    let exp_safe = expand_glyph(&s_safe, "safe_parent", 8);
+    assert!(!exp_safe.truncated_depth);
+    assert!(exp_safe.cycle_refs.is_empty());
+    assert_eq!(exp_safe.strokes.len(), 2);
+}
+
+#[test]
+fn parses_subst_parts_conf_syntax_cleanly() {
+    use moji_kage_format::{PartSubstitutionConfig, VersionSelector};
+
+    let conf = r#"
+# comment line
+u6c35-01>=10  u6c35-01@8
+u7a74-03     moji_u7a74_patched   # inline comment
+u5b80-03@8   u5b80-03@7
+u961d-01@4..=@9 u961d-01@11
+u72ad-01@*   u72ad-01@5
+"#;
+    let cfg = PartSubstitutionConfig::from_subst_parts_conf("editorial", conf).unwrap();
+    let prof = cfg.resolve_profile(Some("editorial")).unwrap();
+    assert_eq!(prof.rules.len(), 5);
+    assert_eq!(
+        prof.rules[0].selector,
+        VersionSelector::Range {
+            min: Some(10),
+            max: None,
+            include_latest: true,
+        }
+    );
+    assert_eq!(prof.rules[1].selector, VersionSelector::LatestOnly);
+    assert_eq!(
+        prof.rules[2].selector,
+        VersionSelector::Exact { version: 8 }
+    );
+    assert_eq!(
+        prof.rules[3].selector,
+        VersionSelector::Range {
+            min: Some(4),
+            max: Some(9),
+            include_latest: false,
+        }
+    );
+    assert_eq!(prof.rules[4].selector, VersionSelector::Any);
+}

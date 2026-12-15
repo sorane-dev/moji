@@ -423,33 +423,41 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
     let download_svg = move |_| {
         let kage_str = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
+        let profile = state.resolved_parts_profile_untracked();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
         let style = state.font_style.get_untracked();
         let svg = match style {
             FontStyle::Mincho => {
-                crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, true, 400.0)
+                crate::engine_bridge::render_mincho_svg_doc(&kage_str, &profiled, true, 400.0)
                     .or_else(|_| {
-                        crate::engine_bridge::render_mincho_svg_doc(&kage_str, &store, false, 400.0)
+                        crate::engine_bridge::render_mincho_svg_doc(
+                            &kage_str, &profiled, false, 400.0,
+                        )
                     })
                     .unwrap_or_else(|_| {
                         let (glyph, _) = parse_kage_lossy(&kage_str);
-                        let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                        let rendered =
+                            render_glyph(&glyph, &profiled, StyleParams::for_style(style));
                         to_svg(&rendered, 400)
                     })
             }
             FontStyle::Gothic => {
-                crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, true, 400.0)
+                crate::engine_bridge::render_gothic_svg_doc(&kage_str, &profiled, true, 400.0)
                     .or_else(|_| {
-                        crate::engine_bridge::render_gothic_svg_doc(&kage_str, &store, false, 400.0)
+                        crate::engine_bridge::render_gothic_svg_doc(
+                            &kage_str, &profiled, false, 400.0,
+                        )
                     })
                     .unwrap_or_else(|_| {
                         let (glyph, _) = parse_kage_lossy(&kage_str);
-                        let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                        let rendered =
+                            render_glyph(&glyph, &profiled, StyleParams::for_style(style));
                         to_svg(&rendered, 400)
                     })
             }
             FontStyle::Wireframe => {
                 let (glyph, _) = parse_kage_lossy(&kage_str);
-                let rendered = render_glyph(&glyph, &store, StyleParams::for_style(style));
+                let rendered = render_glyph(&glyph, &profiled, StyleParams::for_style(style));
                 to_svg(&rendered, 400)
             }
         };
@@ -466,6 +474,8 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
     let download_ttf = move |_| {
         let kage = state.kage_text.get_untracked();
         let store = state.component_store.get_untracked();
+        let profile = state.resolved_parts_profile_untracked();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
         let style = state.font_style.get_untracked();
         let active_gj = state.active_gj.get_untracked();
         let imported = state.imported_glyph.get_untracked();
@@ -487,7 +497,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         } else {
             "mincho-v6"
         };
-        match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &store, cp, style) {
+        match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &profiled, cp, style) {
             Ok(bytes) => {
                 let fname = format!("{name}.ttf");
                 trigger_binary_download(&fname, "font/ttf", &bytes);

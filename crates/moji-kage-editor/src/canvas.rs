@@ -24,8 +24,10 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
     let rendered = Memo::new(move |_| {
         let (glyph, _) = state.parsed();
         let store = state.component_store.get();
+        let profile = state.resolved_parts_profile();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
         let style = state.font_style.get();
-        render_glyph(&glyph, &store, StyleParams::for_style(style))
+        render_glyph(&glyph, &profiled, StyleParams::for_style(style))
     });
 
     let live_quality = Memo::new(move |_| state.compute_live_quality());

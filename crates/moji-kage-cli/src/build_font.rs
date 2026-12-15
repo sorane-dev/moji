@@ -16,7 +16,11 @@ use moji_kage_font::{
     RasterParityReport, build_ttf, verify_ttf, verify_ttf_raster_parity,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
-use moji_kage_format::{GlyphStore, MemoryGlyphStore, expand_glyph, load_dump_with_history};
+use moji_kage_format::{
+    ComponentLookup, ExpandResult, GlyphStore, MemoryGlyphStore, ProfileDiagnostic,
+    ProfiledGlyphStore, ResolvedPartProfile, SubstitutionImpactBuilder, SubstitutionImpactSummary,
+    expand_glyph, load_dump_with_history,
+};
 use rayon::prelude::*;
 use serde::Serialize;
 
@@ -41,6 +45,8 @@ pub struct BuildFontArgs {
     pub acgjm: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub overlay_kage: Option<PathBuf>,
+    pub parts_config: Option<PathBuf>,
+    pub parts_profile: Option<String>,
     pub params: Option<PathBuf>,
     pub style: CliStyle,
     pub set: CliFontSet,
@@ -77,6 +83,10 @@ pub struct VolumeManifest {
     pub overlap_fallback_count: usize,
     pub overlap_fallback_samples: Vec<String>,
     pub provenance_counts: BTreeMap<String, usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub substituted_glyph_count: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub substitution_summary: Option<SubstitutionImpactSummary>,
     pub file_bytes: usize,
     pub build_seconds: f64,
     pub verification: Option<FontVerificationReport>,
@@ -90,6 +100,10 @@ pub struct FontBuildManifest {
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
     pub overlay_kage_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts_config_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts_profile: Option<String>,
     pub remove_overlaps: bool,
     pub total_seconds: f64,
     pub volumes: Vec<VolumeManifest>,
@@ -117,7 +131,11 @@ enum StyleRenderConfig {
 }
 
 impl StyleRenderConfig {
-    fn render(&self, store: &MemoryGlyphStore, kage_name: &str) -> Result<BezPath, String> {
+    fn render<S: GlyphStore + ?Sized>(
+        &self,
+        store: &S,
+        kage_name: &str,
+    ) -> Result<BezPath, String> {
         match self {
             Self::Mincho(opts) => render_glyph(store, kage_name, opts).map_err(|e| e.to_string()),
             Self::Gothic(opts) => {
@@ -272,6 +290,20 @@ fn collect_gj_targets(
     }
 
     (targets, unmatched)
+}
+
+pub(crate) fn collect_mj_kage_names(store: &MemoryGlyphStore, ipamj_ref: &RefFont) -> Vec<String> {
+    let (targets, _) = collect_mj_targets(store, ipamj_ref);
+    targets.into_iter().map(|t| t.kage_name).collect()
+}
+
+pub(crate) fn collect_gj_kage_names(
+    store: &MemoryGlyphStore,
+    gj_ref: &RefFont,
+    ai_match_kinds: &HashMap<String, String>,
+) -> Vec<String> {
+    let (targets, _) = collect_gj_targets(store, gj_ref, ai_match_kinds);
+    targets.into_iter().map(|t| t.kage_name).collect()
 }
 
 fn collect_sample_targets(
@@ -506,19 +538,50 @@ impl OverlayExt for OverlayEntry {
     }
 }
 
-fn uses_versioned_history(store: &MemoryGlyphStore, root_name: &str) -> bool {
-    let mut stack = vec![(root_name.to_string(), 0usize)];
+fn uses_versioned_history<S: GlyphStore + ?Sized>(store: &S, root_name: &str) -> bool {
+    let mut stack = Vec::new();
     let mut visited = HashSet::new();
+    if let Some((root_key, raw)) = store.get_resolved(root_name) {
+        if root_key.contains('@') {
+            return true;
+        }
+        visited.insert(root_key.to_string());
+        if let Ok(doc) = parse_kage_doc(raw) {
+            for entry in doc.entries {
+                if let KageEntry::Component(c) = entry {
+                    if c.name.contains('@') {
+                        return true;
+                    }
+                    stack.push((c.name, 1usize));
+                }
+            }
+        }
+    }
     while let Some((name, depth)) = stack.pop() {
         if depth > 12 || !visited.insert(name.clone()) {
             continue;
         }
-        let Some((resolved_key, raw)) = store.get_resolved(&name) else {
-            continue;
+        let raw = match store.resolve_component(&name) {
+            ComponentLookup::Direct { resolved_key, kage } => {
+                if resolved_key.contains('@') {
+                    return true;
+                }
+                kage
+            }
+            ComponentLookup::Substituted {
+                target_resolved_key,
+                kage,
+                ..
+            } => {
+                if target_resolved_key.contains('@') {
+                    return true;
+                }
+                kage
+            }
+            ComponentLookup::MissingSubstitutionTarget { .. } | ComponentLookup::Missing => {
+                continue;
+            }
         };
-        if resolved_key.contains('@') {
-            return true;
-        }
         let Ok(doc) = parse_kage_doc(raw) else {
             continue;
         };
@@ -578,6 +641,7 @@ struct RenderedTarget {
     empty_path: bool,
     overlap_removed: bool,
     overlap_fallback: bool,
+    expanded: ExpandResult,
 }
 
 fn split_targets_into_chunks(targets: Vec<GlyphTarget>) -> Vec<Vec<GlyphTarget>> {
@@ -638,6 +702,8 @@ fn split_targets_into_chunks(targets: Vec<GlyphTarget>) -> Vec<Vec<GlyphTarget>>
 fn build_single_volume(
     store: &MemoryGlyphStore,
     ai_frozen: Option<&MemoryGlyphStore>,
+    active_profile: Option<&ResolvedPartProfile>,
+    validation_diagnostics: &[ProfileDiagnostic],
     render_cfg: &StyleRenderConfig,
     style: CliStyle,
     set_kind: &str,
@@ -669,17 +735,17 @@ fn build_single_volume(
     let rendered: Vec<RenderedTarget> = targets
         .into_par_iter()
         .map(|target| -> Result<RenderedTarget, String> {
-            let glyph_store = if target.provenance.starts_with("ai_") {
-                ai_frozen
-                    .filter(|f| f.get(&target.kage_name).is_some())
-                    .unwrap_or(store)
+            let glyph_store = if target.provenance.starts_with("ai_")
+                && let Some(frozen) = ai_frozen.filter(|f| f.get(&target.kage_name).is_some())
+            {
+                ProfiledGlyphStore::new(frozen, None)
             } else {
-                store
+                ProfiledGlyphStore::new(store, active_profile)
             };
-            let exp = expand_glyph(glyph_store, &target.kage_name, 12);
+            let exp = expand_glyph(&glyph_store, &target.kage_name, 12);
             let missing_refs = !exp.missing_refs.is_empty();
-            let used_history = uses_versioned_history(glyph_store, &target.kage_name);
-            let raw = render_cfg.render(glyph_store, &target.kage_name)?;
+            let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
+            let raw = render_cfg.render(&glyph_store, &target.kage_name)?;
             let aw = determine_advance_width(&target, &raw);
             let empty_raw = raw.elements().is_empty();
 
@@ -718,6 +784,7 @@ fn build_single_volume(
                 empty_path,
                 overlap_removed,
                 overlap_fallback,
+                expanded: exp,
             })
         })
         .collect::<Result<Vec<_>, _>>()
@@ -740,12 +807,17 @@ fn build_single_volume(
     let mut overlap_removed_count = 0usize;
     let mut overlap_fallback_count = 0usize;
     let mut overlap_fallback_samples: Vec<String> = Vec::new();
+    let mut subst_builder =
+        active_profile.map(|prof| SubstitutionImpactBuilder::new(prof, 12, false));
 
     if unmatched_count > 0 {
         provenance_counts.insert("unmatched_skipped".to_string(), unmatched_count);
     }
 
     for mut item in rendered {
+        if let Some(ref mut sb) = subst_builder {
+            sb.record(&item.target.kage_name, &item.expanded);
+        }
         let gid = (entries.len() + 1) as u16;
         if !used_post_names.insert(item.entry.name.clone()) {
             let mut cand = format!("{}.{gid}", item.entry.name);
@@ -903,6 +975,11 @@ fn build_single_volume(
         elapsed
     );
 
+    let substitution_summary = subst_builder.map(|sb| sb.finish(validation_diagnostics.to_vec()));
+    let substituted_glyph_count = substitution_summary
+        .as_ref()
+        .map(|s| s.affected_glyph_count);
+
     Ok(VolumeManifest {
         volume_name: volume_name.to_string(),
         style: match style {
@@ -929,6 +1006,8 @@ fn build_single_volume(
         overlap_fallback_count,
         overlap_fallback_samples,
         provenance_counts,
+        substituted_glyph_count,
+        substitution_summary,
         file_bytes: ttf_bytes.len(),
         build_seconds: elapsed,
         verification: verification_report,
@@ -979,6 +1058,19 @@ pub fn run_build_font(
     } else {
         Vec::new()
     };
+
+    let prepared_profile = crate::parts_profile::prepare_active_profile(
+        &mut store,
+        &args.dump,
+        args.parts_config.as_deref(),
+        args.parts_profile.as_deref(),
+        false,
+    )?;
+    let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
+    let validation_diags: Vec<ProfileDiagnostic> = prepared_profile
+        .as_ref()
+        .map(|p| p.validation.diagnostics.clone())
+        .unwrap_or_default();
 
     let render_cfg = match args.style {
         CliStyle::Mincho => StyleRenderConfig::Mincho(RenderOptions {
@@ -1051,6 +1143,8 @@ pub fn run_build_font(
             volumes.push(build_single_volume(
                 &store,
                 ai_frozen.as_ref(),
+                active_profile,
+                &validation_diags,
                 &render_cfg,
                 args.style,
                 "custom",
@@ -1094,6 +1188,8 @@ pub fn run_build_font(
                 volumes.push(build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
+                    active_profile,
+                    &validation_diags,
                     &render_cfg,
                     args.style,
                     "sample",
@@ -1138,6 +1234,8 @@ pub fn run_build_font(
                     volumes.push(build_single_volume(
                         &store,
                         ai_frozen.as_ref(),
+                        active_profile,
+                        &validation_diags,
                         &render_cfg,
                         args.style,
                         "mj",
@@ -1189,6 +1287,8 @@ pub fn run_build_font(
                     volumes.push(build_single_volume(
                         &store,
                         ai_frozen.as_ref(),
+                        active_profile,
+                        &validation_diags,
                         &render_cfg,
                         args.style,
                         "gj",
@@ -1248,6 +1348,8 @@ pub fn run_build_font(
                 volumes.push(build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
+                    active_profile,
+                    &validation_diags,
                     &render_cfg,
                     args.style,
                     "mj",
@@ -1283,6 +1385,8 @@ pub fn run_build_font(
                 volumes.push(build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
+                    active_profile,
+                    &validation_diags,
                     &render_cfg,
                     args.style,
                     "gj",
@@ -1319,6 +1423,8 @@ pub fn run_build_font(
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
         overlay_kage_path: args.overlay_kage.as_ref().map(|p| p.display().to_string()),
+        parts_config_path: args.parts_config.as_ref().map(|p| p.display().to_string()),
+        parts_profile: active_profile.map(|p| p.name.clone()),
         remove_overlaps: args.remove_overlaps,
         total_seconds,
         volumes,
@@ -1516,5 +1622,106 @@ mod tests {
 
         let chunks = split_targets_into_chunks(targets);
         assert_eq!(chunks.len(), 1);
+    }
+
+    #[test]
+    fn build_single_volume_applies_parts_profile_and_records_impact() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("part_a", "1:0:0:20:40:180:40");
+        store.insert("part_a@2", "1:0:0:20:40:180:40");
+        store.insert("part_a@3", "1:0:0:20:60:180:60");
+        store.insert("parent_hit", "99:0:0:0:0:200:200:part_a@2");
+        store.insert("parent_keep", "99:0:0:0:0:200:200:part_a@3");
+
+        let cfg: moji_kage_format::PartSubstitutionConfig = serde_json::from_str(
+            r#"{
+                "schema_version": 1,
+                "default_profile": "test",
+                "profiles": {
+                    "test": {
+                        "rules": [
+                            {
+                                "source": "part_a",
+                                "selector": { "kind": "exact", "version": 2 },
+                                "target": "part_custom"
+                            }
+                        ],
+                        "custom_parts": {
+                            "part_custom": "1:0:0:20:100:180:100$1:0:0:100:20:100:180"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let profile = cfg.resolve_profile(Some("test")).unwrap();
+        let validation = moji_kage_format::validate_profile(&store, &profile);
+        assert!(validation.is_valid);
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-build-parts-test-{}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        let out_ttf = out_dir.join("test.ttf");
+
+        let targets = vec![
+            GlyphTarget {
+                post_name: "p_hit".into(),
+                kage_name: "parent_hit".into(),
+                provenance: "glyph_list".into(),
+                base_cps: vec!['一'],
+                ivs_pairs: vec![],
+                ref_advance_width: 2048,
+            },
+            GlyphTarget {
+                post_name: "p_keep".into(),
+                kage_name: "parent_keep".into(),
+                provenance: "glyph_list".into(),
+                base_cps: vec!['丁'],
+                ivs_pairs: vec![],
+                ref_advance_width: 2048,
+            },
+        ];
+        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let manifest = build_single_volume(
+            &store,
+            None,
+            Some(&profile),
+            &validation.diagnostics,
+            &render_cfg,
+            CliStyle::Mincho,
+            "custom",
+            "TestVol",
+            &out_ttf,
+            targets,
+            0,
+            "Test Family".into(),
+            None,
+            "Version 0.1.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&out_dir);
+
+        assert_eq!(manifest.substituted_glyph_count, Some(1));
+        let summary = manifest.substitution_summary.as_ref().unwrap();
+        assert_eq!(summary.affected_glyph_count, 1);
+        assert_eq!(summary.total_substitution_hits, 1);
+        assert_eq!(summary.rule_hits.len(), 1);
+        assert_eq!(
+            summary.rule_hits[0].sample_parent_glyphs,
+            vec!["parent_hit".to_string()]
+        );
+        assert_eq!(
+            summary.rule_hits[0].resolved_pairs[0]
+                .target_resolved_key
+                .as_deref(),
+            Some("part_custom")
+        );
+        assert_eq!(
+            manifest.verification.as_ref().unwrap().outline_draw_errors,
+            0
+        );
+        assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
     }
 }

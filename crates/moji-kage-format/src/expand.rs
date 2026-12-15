@@ -1,7 +1,46 @@
 use std::collections::{HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 use crate::parser::parse_kage;
 use crate::types::{ExpandedStroke, Point2, Stroke, TransformKind};
+
+/// Recorded application (or missing-target hit) of a part substitution rule during expansion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubstitutionEvent {
+    pub requested_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_resolved_key: Option<String>,
+    pub target_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_resolved_key: Option<String>,
+    pub rule_index: usize,
+    pub depth: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via_parent: Option<String>,
+}
+
+/// Resolution result for a `99:` component reference.
+#[derive(Debug, Clone, Copy)]
+pub enum ComponentLookup<'a> {
+    Direct {
+        resolved_key: &'a str,
+        kage: &'a str,
+    },
+    Substituted {
+        source_resolved_key: Option<&'a str>,
+        target_ref: &'a str,
+        target_resolved_key: &'a str,
+        kage: &'a str,
+        rule_index: usize,
+    },
+    MissingSubstitutionTarget {
+        source_resolved_key: Option<&'a str>,
+        target_ref: &'a str,
+        rule_index: usize,
+    },
+    Missing,
+}
 
 /// Lookup store for KAGE glyph definitions by name.
 pub trait GlyphStore {
@@ -12,6 +51,38 @@ pub trait GlyphStore {
     /// and its KAGE definition string.
     fn get_resolved<'a>(&self, name: &'a str) -> Option<(&'a str, &str)> {
         self.get(name).map(|kage| (name, kage))
+    }
+
+    /// Look up `name` strictly without `@N -> latest` fallback.
+    fn get_exact(&self, name: &str) -> Option<&str> {
+        self.get(name)
+    }
+
+    /// Resolve a `99:` component reference, allowing profiled wrappers to intercept
+    /// before any base-store version fallback.
+    fn resolve_component<'a>(&'a self, name: &'a str) -> ComponentLookup<'a> {
+        match self.get_resolved(name) {
+            Some((resolved_key, kage)) => ComponentLookup::Direct { resolved_key, kage },
+            None => ComponentLookup::Missing,
+        }
+    }
+}
+
+impl<T: GlyphStore + ?Sized> GlyphStore for &T {
+    fn get(&self, name: &str) -> Option<&str> {
+        (**self).get(name)
+    }
+
+    fn get_resolved<'a>(&self, name: &'a str) -> Option<(&'a str, &str)> {
+        (**self).get_resolved(name)
+    }
+
+    fn get_exact(&self, name: &str) -> Option<&str> {
+        (**self).get_exact(name)
+    }
+
+    fn resolve_component<'a>(&'a self, name: &'a str) -> ComponentLookup<'a> {
+        (**self).resolve_component(name)
     }
 }
 
@@ -104,6 +175,10 @@ impl GlyphStore for MemoryGlyphStore {
         }
         None
     }
+
+    fn get_exact(&self, name: &str) -> Option<&str> {
+        MemoryGlyphStore::get_exact(self, name)
+    }
 }
 
 /// Result of expanding a KAGE glyph definition into flat primitive strokes.
@@ -113,6 +188,8 @@ pub struct ExpandResult {
     /// Index of the top-level entry in the expanded root glyph that produced each stroke.
     pub source_entry_indices: Vec<usize>,
     pub missing_refs: Vec<String>,
+    pub cycle_refs: Vec<String>,
+    pub substitutions: Vec<SubstitutionEvent>,
     pub truncated_depth: bool,
     pub used_99_stretch: bool,
     pub used_99_opt_stretch: bool,
@@ -135,7 +212,16 @@ pub fn expand_glyph<S: GlyphStore + ?Sized>(
     visiting.insert(resolved_key.to_string());
     let parsed = parse_kage(kage);
     let indexed: Vec<(usize, Stroke)> = parsed.into_iter().enumerate().collect();
-    expand_indexed_into(store, &indexed, max_depth, 0, None, &mut visiting, &mut out);
+    expand_indexed_into(
+        store,
+        &indexed,
+        max_depth,
+        0,
+        None,
+        None,
+        &mut visiting,
+        &mut out,
+    );
     out
 }
 
@@ -167,7 +253,16 @@ pub fn expand_indexed_strokes<S: GlyphStore + ?Sized>(
 ) -> ExpandResult {
     let mut out = ExpandResult::default();
     let mut visiting = HashSet::new();
-    expand_indexed_into(store, strokes, max_depth, 0, None, &mut visiting, &mut out);
+    expand_indexed_into(
+        store,
+        strokes,
+        max_depth,
+        0,
+        None,
+        None,
+        &mut visiting,
+        &mut out,
+    );
     out
 }
 
@@ -183,6 +278,7 @@ fn expand_indexed_into<S: GlyphStore + ?Sized>(
     max_depth: usize,
     depth: usize,
     top_entry_override: Option<usize>,
+    current_parent: Option<&str>,
     visiting: &mut HashSet<String>,
     out: &mut ExpandResult,
 ) {
@@ -330,31 +426,96 @@ fn expand_indexed_into<S: GlyphStore + ?Sized>(
                 if *sx > 100.0 || *sx2 != 0.0 || *sy2 != 0.0 {
                     out.used_99_opt_stretch = true;
                 }
-                if let Some((resolved_key, sub_kage)) = store.get_resolved(name) {
-                    if visiting.contains(resolved_key) {
-                        out.truncated_depth = true;
-                        continue;
+                enum LookupPlan {
+                    Expand {
+                        key: String,
+                        parsed: Vec<(usize, Stroke)>,
+                    },
+                    Cycle(String),
+                    Missing(String),
+                }
+                let plan = match store.resolve_component(name) {
+                    ComponentLookup::Direct { resolved_key, kage } => {
+                        if visiting.contains(resolved_key) {
+                            LookupPlan::Cycle(resolved_key.to_string())
+                        } else {
+                            LookupPlan::Expand {
+                                key: resolved_key.to_string(),
+                                parsed: parse_kage(kage).into_iter().enumerate().collect(),
+                            }
+                        }
                     }
-                    let sub_start = out.strokes.len();
-                    let sub_parsed: Vec<(usize, Stroke)> =
-                        parse_kage(sub_kage).into_iter().enumerate().collect();
-                    visiting.insert(resolved_key.to_string());
-                    expand_indexed_into(
-                        store,
-                        &sub_parsed,
-                        max_depth,
-                        depth + 1,
-                        Some(source_entry_idx),
-                        visiting,
-                        out,
-                    );
-                    visiting.remove(resolved_key);
-                    let sub_slice = &mut out.strokes[sub_start..];
-                    apply_component_mapping(
-                        sub_slice, *sx, *sy, *x1, *y1, *x2, *y2, *sx2, *sy2, *opt,
-                    );
-                } else {
-                    out.missing_refs.push(name.clone());
+                    ComponentLookup::Substituted {
+                        source_resolved_key,
+                        target_ref,
+                        target_resolved_key,
+                        kage,
+                        rule_index,
+                    } => {
+                        out.substitutions.push(SubstitutionEvent {
+                            requested_ref: name.clone(),
+                            source_resolved_key: source_resolved_key.map(str::to_string),
+                            target_ref: target_ref.to_string(),
+                            target_resolved_key: Some(target_resolved_key.to_string()),
+                            rule_index,
+                            depth,
+                            via_parent: current_parent.map(str::to_string),
+                        });
+                        if visiting.contains(target_resolved_key) {
+                            LookupPlan::Cycle(target_resolved_key.to_string())
+                        } else {
+                            LookupPlan::Expand {
+                                key: target_resolved_key.to_string(),
+                                parsed: parse_kage(kage).into_iter().enumerate().collect(),
+                            }
+                        }
+                    }
+                    ComponentLookup::MissingSubstitutionTarget {
+                        source_resolved_key,
+                        target_ref,
+                        rule_index,
+                    } => {
+                        out.substitutions.push(SubstitutionEvent {
+                            requested_ref: name.clone(),
+                            source_resolved_key: source_resolved_key.map(str::to_string),
+                            target_ref: target_ref.to_string(),
+                            target_resolved_key: None,
+                            rule_index,
+                            depth,
+                            via_parent: current_parent.map(str::to_string),
+                        });
+                        LookupPlan::Missing(target_ref.to_string())
+                    }
+                    ComponentLookup::Missing => LookupPlan::Missing(name.clone()),
+                };
+
+                match plan {
+                    LookupPlan::Expand { key, parsed } => {
+                        let sub_start = out.strokes.len();
+                        visiting.insert(key.clone());
+                        expand_indexed_into(
+                            store,
+                            &parsed,
+                            max_depth,
+                            depth + 1,
+                            Some(source_entry_idx),
+                            Some(key.as_str()),
+                            visiting,
+                            out,
+                        );
+                        visiting.remove(&key);
+                        let sub_slice = &mut out.strokes[sub_start..];
+                        apply_component_mapping(
+                            sub_slice, *sx, *sy, *x1, *y1, *x2, *y2, *sx2, *sy2, *opt,
+                        );
+                    }
+                    LookupPlan::Cycle(cycle_key) => {
+                        out.truncated_depth = true;
+                        out.cycle_refs.push(cycle_key);
+                    }
+                    LookupPlan::Missing(missing_name) => {
+                        out.missing_refs.push(missing_name);
+                    }
                 }
             }
             Stroke::Transform {
