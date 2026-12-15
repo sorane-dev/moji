@@ -178,6 +178,17 @@ python "$p/family.py" --edits family.json --text 杜桜飴 --out work/revised
 
 OTF には通常の空白を含め234符号位置、縦用・結合用・別形139枠、`.notdef` を収める。`vert`・`vrt2`、`ccmp`、`aalt` と個別の `cv01`〜`cv92` に対応。追加漢字は最大1,500字。付属の「さ」は `cv11` で別形を選べる。表示できる機能は組版アプリによって異なる。全角の試し刷り用で、字間の自動調整は行わない。
 
+#### 細い線やすき間が消える字を探す
+
+[「て」で試し刷りを開く](http://127.0.0.1:8765/syllables.html?char=て&press=book)。手元のファイルでは「て」を選び、上の「試し刷り」を押す。
+
+![ての右上を拡大し、囲まれた白い点を紙へ開く部分を朱で示した](../presets/ink-lab/proof.png)
+
+- **どこまで小さく刷るか**で補正の対象を決める。文字の一辺が128pxなら左、96pxまで使うなら中央、64pxまで使うなら右。下の3つのボタンは、同じ補正を別の大きさで見直すためのもの。実際に使うサイズで確認する。
+- **拡大**を選ぶと墨の変化が大きい場所に寄る。図を直接押してもよい。「墨の差」は変化を強調し、墨を増やす場所を緑、減らす場所を朱で示す。「二値」で濃度50%にした印面を見る。
+- **全字を検査**は墨のまとまりと囲まれた白の数が変わる箇所や、曲線の交差が疑われる字を列挙する。印面の試算は独自の面積積分で、組版ソフトの描画結果には差がある。字ごとに「この字は補正案を使う」を外せる。固定した字は初期状態で対象から外す。
+- **一式を保存**は選択した案で OTF と各字の SVG を作る。`press.tsv` は仮想ボディーの外まで含む検査で、`check.tsv` は従来通り枠内だけを調べる。`kana.json` を「作業を開く」で戻せば原稿を編集でき、試し刷りでは保存時の補正と除外を再現できる。手本の画素も含むので取り扱いに注意する。元画面の「フォントを作る」では補正前を保存する。
+
 ## 手元で再現する
 
 Python 3.12を使用。作業ディレクトリはリポジトリのルート。`work/inklab` に資料と実験ごとの出力を置く。比較用の `work/type-lab` とは独立。画像資料や学習途中の状態、個人の手本は Git の対象にしていない。以下の学習手順は大規模で、全実験を同時に保存するには数十GB以上必要になる。
@@ -740,6 +751,30 @@ python "$p/checkpoint.py"
 ```
 
 出力は `work/inklab/syllables/syllables.html`。最後の4つの検査と集計は同じ HTML を使う。`results.json` の `kana_editor` に感度、数値差、再印刷で注意の必要な文字と GID、使用ファイルのハッシュがある。[濁点の配置と書き出しの検証](ink-lab-research.md#手本にない濁点の置き方を決める)。
+
+#### 印刷補正と別の描画器による再検査
+
+上記の校正済みの画面を基に、独立の Wasm を加える。追加9書体には既存の資料を使う。別枠の12書体は[固定した Google Fonts のファイル](../scripts/inklab/proof-holdout.json)を検査して使う。新たな原字や手本は配布版の HTML に加えない。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+python "$p/proof_bank.py"
+rustc --edition=2024 -D warnings --test -O "$p/proof_press.rs" -o "$d/proof-bank/unit"
+"$d/proof-bank/unit"
+python "$p/proof_bench.py" --compile
+for set in extra fresh; do
+  python "$p/proof_bank.py" "--$set"
+  python "$p/proof_bench.py" --root "$d/proof-$set" --compile --labels "$set" --variants raw display book fine
+done
+python "$p/proof_page.py"
+for plan in display book fine; do
+  python "$p/verify_proof_book.py" --mode "$plan"
+done
+python "$p/verify_proof_ui.py"
+python "$p/checkpoint.py"
+```
+
+出力は `work/inklab/proof-bank/syllables.html`。集計は `results.json` の `kana_print`。`total` は字枠の外を含む20条件の不一致件数、`clipped` は同じ条件での枠内の不一致件数、`new` は元の輪郭で不一致がなかったのに生じた件数。`screens` の各行は順に em 当たりの画素数、横と縦の移動量（1/64画素単位）。[方式と結果](ink-lab-research.md#縮小したときにも線と白を残す)。
 
 ### 古典籍の単字と変体仮名
 

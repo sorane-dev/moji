@@ -1,0 +1,50 @@
+{
+ "cherrybombone": {
+  "OFL.txt": "0e04cbdaa14fc3e98b6ad1c9156b04d952cbdd0d31845766bae4cb543a71bcba",
+  "CherryBombOne-Regular.ttf": "9596c6793eb0335057d655b13751ce7ccb50ef0cd15cb52c58465fb62de2bb8f"
+ },
+ "darumadropone": {
+  "OFL.txt": "bd898c86fb555f060ee9e5d318d631bbdcd196b98ae8019e0077421f46da132f",
+  "DarumadropOne-Regular.ttf": "beef6d9031918823176ea0f9f729cb811a5f250598d7c8c684b3dee333810689"
+ },
+ "slacksideone": {
+  "OFL.txt": "7d4c49f4c5e195125c1bbec7b8c6b884b616555cdf7c7101b98b39a766f88945",
+  "SlacksideOne-Regular.ttf": "c32d67d921cfde2f89d2fe12b6e78a58618a41774a7cb1b0e321d5d1ae9a324a"
+ },
+ "rock3d": {
+  "OFL.txt": "91595b148d8e476851147257a1234aa4a1dba722424fcdbdfca8965450fb48ad",
+  "Rock3D-Regular.ttf": "c95e67174335f12678fc309e321ad4e4099e9411b5a7a2edfbb5011116123f16"
+ },
+ "tsukimirounded": {
+  "OFL.txt": "0d268d55bd00b6518d3f136afb63e7f01f49c922b06c4e55dd4a2841d3bd66e6",
+  "TsukimiRounded-Medium.ttf": "4e7ca0c575bc8efd1bd027ed7b07666d7d59da2a98611b129d647da75eca3dd2"
+ },
+ "yujimai": {
+  "OFL.txt": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+  "YujiMai-Regular.ttf": "05d83b65204a5de6fc34c222057fc082f8c6e2e44c05a0d28f4189b3e54c54c2"
+ },
+ "mochiypoppone": {
+  "OFL.txt": "76be26178f13ef82866cf6a5c54272191bb583c203ad7035021c7681c9043558",
+  "MochiyPopPOne-Regular.ttf": "0031243aa1290c63c7551f8cdf06b1631a5c72033d12b2b7c595e60660007252"
+ },
+ "kaiseidecol": {
+  "OFL.txt": "6c5445d4febbf6d84025b874a85c51e7e4bfa7495279eccdb4c317a6de857b46",
+  "KaiseiDecol-Bold.ttf": "0e3a6da5145fdbba32cfb1c806812d95457506e1698f5d61e8f834fb847f0d6f"
+ },
+ "kaiseitokumin": {
+  "OFL.txt": "6c5445d4febbf6d84025b874a85c51e7e4bfa7495279eccdb4c317a6de857b46",
+  "KaiseiTokumin-ExtraBold.ttf": "bf44bb3e23cc703bfb19111833f78e651998d0a2b1863eff9e88cecb38a8bc53"
+ },
+ "shipporiantiqueb1": {
+  "OFL.txt": "9ad629515fb62dfc2a831187b260bb53b4fcae1494dd4cb94c2b30da2466da51",
+  "ShipporiAntiqueB1-Regular.ttf": "0b55142100b58f6bd221b2229132cc2e344d1d3c803adafeb376624c6e3819c4"
+ },
+ "mplus2": {
+  "OFL.txt": "04971e3fcee60b247395150d93b3616f6a0b092572332c96187b472976553abc",
+  "MPLUS2[wght].ttf": "2e4f45c2391355fb03195da4854ffbe85fea49bfdff5cc51020238083af6b75c"
+ },
+ "zenantique": {
+  "OFL.txt": "c76594cc8f4af2ea35d1e05278b1911b22cc6227bc3b0ad404f68be03fe3f107",
+  "ZenAntique-Regular.ttf": "8c5cf7a136837ee705d06bbc133ea18ac06b7dd284f38aace91f5de36725c315"
+ }
+}

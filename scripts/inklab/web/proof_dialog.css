@@ -1,0 +1,53 @@
+
+#impression{width:938px;max-width:calc(100vw - 18px);max-height:calc(100dvh - 22px);padding:18px clamp(12px,2.4vw,28px) 16px}
+#impression h2{font-family:var(--serif);font-weight:600;font-size:24px;letter-spacing:.08em;margin:0}
+#impression :is(.pressHead,.pressTools,.pressBar,.pressSave,#pressWork){display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+#impression .pressHead{border-bottom:var(--rule);padding-bottom:9px}
+#pressClose,#pressMove{margin-left:auto}
+#impression .pressTools{margin:12px 0;align-items:flex-end}
+.pressLabel{display:block;color:var(--muted);font-size:12px;margin:0 0 4px;font-weight:600}
+.pressSelect{flex:1}
+.pressSelect>div{display:flex;gap:5px}
+#pressGlyph{flex:1;min-width:0;width:120px}
+#impression :is(.pressTools,.pressBar) .toggle{margin:0}
+#pressSizes button{padding-inline:16px}
+.pressPics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 8px}
+.pressPics>div{background:white;border:var(--rule);border-radius:5px;overflow:hidden}
+.pressPics>div:nth-child(2){border-color:#82aea3}
+.pressPics canvas{display:block;width:100%;aspect-ratio:1;max-height:34vh;object-fit:contain;image-rendering:pixelated;cursor:zoom-in}
+.pressPics b{display:block;padding:5px 10px 0;font-size:13px;letter-spacing:.1em}
+.pressPics>div:nth-child(2) b{color:var(--green)}
+.pressNote{font-size:12px;text-align:center;padding:3px 2px 6px;color:var(--muted)}
+.pressNote strong{color:#00675a}
+.pressNote em{color:#b9431b;font-weight:bold;font-style:normal}
+.pressWarn{color:var(--red);font-weight:bold}
+#pressCheck button{font-size:12px}
+#pressMove{color:var(--muted);font-size:12px}
+.pressSpot{padding:7px 12px;border-left:3px solid var(--green);background:#e8f1eb;margin-top:9px;font-size:13px}
+.pressSpot.risk{color:#913518;background:#fbede0;border-color:#b94821}
+#pressQueue{margin-top:8px}
+#pressTally,#pressMessage,#impression details{color:var(--muted);font-size:12px}
+#pressList{margin:4px 0;display:flex;flex-wrap:wrap;max-height:100px;overflow:auto;gap:4px}
+#pressList button{padding:2px 7px;font-size:14px}
+#impression .pressSave{border-top:var(--rule);padding-top:10px;margin-top:12px;gap:5px}
+.pressSave label{margin-right:auto}
+#impression :is(details,#pressMessage:not(:empty),#pressWork){margin-top:8px}
+#pressMessage:empty{display:none}
+#pressMessage.warn{color:var(--red)}
+#pressProgress{flex:1;margin:0;min-width:90px}
+@media(max-width:730px){
+ #impression{padding:12px}
+ .pressPics{gap:4px}
+ #impression .pressHead .sub{display:none}
+ #impression :is(.pressBar,.pressTools){gap:8px}
+ #impression .pressTools>div:first-child,.pressSave label{width:100%}
+ #pressSizes{display:flex}
+ #pressSizes button{flex:1;padding:5px}
+ #impression .pressSave button{font-size:12px;flex:1;padding:6px 4px}
+ #pressMove{width:100%}
+ #pressCheck button{padding:5px}
+ .pressPics b{font-size:12px;padding-inline:5px}
+ .pressNote{font-size:11px;line-height:1.4}
+ #impression .pressBar{font-size:12px}
+ #impression .pressSelect button{padding-inline:8px}
+}

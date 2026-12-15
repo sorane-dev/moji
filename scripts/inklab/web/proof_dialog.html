@@ -1,0 +1,62 @@
+<dialog id="impression" aria-labelledby="paperTitle">
+ <div class="pressHead">
+  <h2 id="paperTitle">試し刷り</h2>
+  <span class="sub">原稿を残して、印刷用に調整</span>
+  <button id="pressClose">閉じる</button>
+ </div>
+ <div class="pressTools">
+  <div>
+   <div class="pressLabel">どこまで小さく刷るか</div>
+   <div id="pressSizes" class="toggle">
+    <button data-plan="display">128 px</button><button data-plan="book">96 px</button><button data-plan="fine">64 px</button>
+   </div>
+  </div>
+  <div class="pressSelect">
+   <label class="pressLabel" for="pressGlyph">検字する字</label>
+   <div>
+    <button id="pressPrev" aria-label="一つ前の字">←</button>
+    <select id="pressGlyph"></select>
+    <button id="pressNext" aria-label="一つ後の字">→</button>
+   </div>
+  </div>
+  <button id="pressScan">全字を検査</button>
+ </div>
+ <div class="pressPics">
+  <div><b>原稿</b><canvas id="pressSource" aria-label="補正前の印面"></canvas>
+   <div class="pressNote" id="pressBefore"></div></div>
+  <div><b>補正案</b><canvas id="pressOutput" aria-label="補正後の印面"></canvas>
+   <div class="pressNote" id="pressAfter"></div></div>
+  <div><b>墨の差</b><canvas id="pressChange" aria-label="差を強調した印面"></canvas>
+   <div class="pressNote"><strong>＋ 濃く</strong>　<em>− 薄く</em></div></div>
+ </div>
+ <div class="pressBar">
+  <div id="pressCheck" class="toggle">
+   <button data-screen="128">128 px</button><button data-screen="96">96 px</button><button data-screen="64">64 px</button>
+  </div>
+  <label><input type="checkbox" id="pressThreshold"> 二値</label>
+  <label><input type="checkbox" id="pressZoom"> 拡大</label>
+  <span id="pressMove"></span>
+ </div>
+ <div class="pressSpot" id="pressAssessment" role="status"></div>
+ <div id="pressWork" hidden><progress id="pressProgress" max="1" value="0"></progress><button id="pressStop">中止</button></div>
+ <section id="pressQueue" hidden>
+  <div class="line"><span id="pressTally"></span>
+   <select aria-label="検字リスト" id="pressWhere"><option value="check">調整後も要確認</option>
+    <option value="fixed">つながりが改善</option><option value="moved">変更あり</option><option value="skip">原稿を使う字</option></select></div>
+  <div id="pressList"></div>
+ </section>
+ <div class="pressSave">
+   <label><input type="checkbox" id="pressUse"> この字は補正案を使う</label>
+   <button id="pressSvg">この字の SVG</button>
+   <button id="pressOTF">OTF だけ保存</button>
+   <button id="pressZip" class="accent">一式を保存 ↓</button>
+ </div>
+ <div id="pressMessage" role="status"></div>
+ <details>
+ <summary>どこを変えるか・保存される内容</summary>
+ <p>上段は設計対象の最小サイズ、下段は見比べるサイズです。小さいほど細線と白いすき間を広く取ります。図を押すとその位置を拡大します。差は濃度の変化を強調したものです。</p>
+ <p>短い折り返しで輪郭が交差する場合、まず節を移し、必要な場合だけ角のハンドルの向きも調整します。輪郭が意図した墨のまとまりと穴の数を、濃度50%で切った印面と比べます。墨は斜めの接触も含めます。枠外の余白も含めた面積積分による試算です。実機の表示、可読性や字形の正しさは別途確認してください。</p>
+ <p>かな・約物・縦用・別形が対象です。固定した字は初期状態で外します。取り込んだ漢字と単独の結合点はそのままです。この画面の保存ボタンでは選択中の補正を反映します。元の画面の「フォントを作る」では原稿を書き出します。</p>
+ <p>一式には補正後の OTF と SVG、編集用の kana.json、検字表、権利表記を含めます。kana.json に手本の画素が含まれます。press.tsv は枠外を含む検査、check.tsv は従来の枠内の検査です。</p>
+ </details>
+</dialog>

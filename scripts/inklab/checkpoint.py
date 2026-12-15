@@ -421,6 +421,10 @@ def collect(root):
             from syllable_record import record as portable_kana
 
             result["kana_editor"] = portable_kana(root, take)
+            if (root / "proof-bank/ui.json").is_file():
+                from proof_record import record as print_checks
+
+                result["kana_print"] = print_checks(root, take)
     result["inputs_sha256"] = refs
     return result
 
