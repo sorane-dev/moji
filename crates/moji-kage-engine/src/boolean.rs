@@ -2,6 +2,8 @@
 use kurbo::{Affine, Point, Vec2};
 use kurbo::{BezPath, PathEl, Shape};
 #[cfg(feature = "boolean-ops")]
+use linesweeper::sweep::Correctness;
+#[cfg(feature = "boolean-ops")]
 use linesweeper::topology::Topology;
 
 use crate::EngineError;
@@ -83,17 +85,33 @@ fn classify_sub(sub: &BezPath, stats: &mut OutlineStats) {
 
 #[cfg(feature = "boolean-ops")]
 fn split_closed_subpaths(path: &BezPath) -> Vec<BezPath> {
-    let mut subpaths = Vec::new();
-    let mut cur = BezPath::new();
-    let mut drawing_ops = 0usize;
-    let mut closed = false;
+    const MIN_SEG_LEN: f64 = 1e-4;
+    const MIN_AREA: f64 = 1e-3;
 
-    let flush = |subpaths: &mut Vec<BezPath>, mut sub: BezPath, ops: usize, is_closed: bool| {
-        if sub.elements().is_empty() || ops < 2 {
+    let mut subpaths = Vec::new();
+    let mut cur_els: Vec<PathEl> = Vec::new();
+    let mut start_pt = Point::ZERO;
+    let mut cursor = Point::ZERO;
+
+    let flush = |subpaths: &mut Vec<BezPath>, els: &mut Vec<PathEl>, start: Point| {
+        while matches!(els.last(), Some(PathEl::LineTo(p)) if (*p - start).hypot() < MIN_SEG_LEN) {
+            els.pop();
+        }
+        let drawing_ops = els.len().saturating_sub(1);
+        if els.is_empty() || drawing_ops < 2 {
+            els.clear();
             return;
         }
-        if !is_closed {
-            sub.close_path();
+        let mut sub = BezPath::new();
+        for el in els.iter() {
+            sub.push(*el);
+        }
+        els.clear();
+        sub.close_path();
+
+        let area = sub.area();
+        if !area.is_finite() || area.abs() < MIN_AREA {
+            return;
         }
         let bb = sub.bounding_box();
         if !bb.width().is_finite()
@@ -108,43 +126,43 @@ fn split_closed_subpaths(path: &BezPath) -> Vec<BezPath> {
     for el in path.elements() {
         match *el {
             PathEl::MoveTo(p) => {
-                flush(&mut subpaths, std::mem::take(&mut cur), drawing_ops, closed);
-                cur.move_to(p);
-                drawing_ops = 0;
-                closed = false;
+                flush(&mut subpaths, &mut cur_els, start_pt);
+                cur_els.push(PathEl::MoveTo(p));
+                start_pt = p;
+                cursor = p;
             }
             PathEl::LineTo(p) => {
-                if !cur.elements().is_empty() {
-                    cur.line_to(p);
-                    drawing_ops += 1;
-                    closed = false;
+                if !cur_els.is_empty() && (p - cursor).hypot() >= MIN_SEG_LEN {
+                    cur_els.push(PathEl::LineTo(p));
+                    cursor = p;
                 }
             }
             PathEl::QuadTo(p1, p2) => {
-                if !cur.elements().is_empty() {
-                    cur.quad_to(p1, p2);
-                    drawing_ops += 1;
-                    closed = false;
+                if !cur_els.is_empty() {
+                    let cpoly = (p1 - cursor).hypot() + (p2 - p1).hypot();
+                    if cpoly >= MIN_SEG_LEN {
+                        cur_els.push(PathEl::QuadTo(p1, p2));
+                        cursor = p2;
+                    }
                 }
             }
             PathEl::CurveTo(p1, p2, p3) => {
-                if !cur.elements().is_empty() {
-                    cur.curve_to(p1, p2, p3);
-                    drawing_ops += 1;
-                    closed = false;
+                if !cur_els.is_empty() {
+                    let cpoly = (p1 - cursor).hypot() + (p2 - p1).hypot() + (p3 - p2).hypot();
+                    if cpoly >= MIN_SEG_LEN {
+                        cur_els.push(PathEl::CurveTo(p1, p2, p3));
+                        cursor = p3;
+                    }
                 }
             }
             PathEl::ClosePath => {
-                if !cur.elements().is_empty() {
-                    cur.close_path();
-                    flush(&mut subpaths, std::mem::take(&mut cur), drawing_ops, true);
-                    drawing_ops = 0;
-                    closed = false;
+                if !cur_els.is_empty() {
+                    flush(&mut subpaths, &mut cur_els, start_pt);
                 }
             }
         }
     }
-    flush(&mut subpaths, cur, drawing_ops, closed);
+    flush(&mut subpaths, &mut cur_els, start_pt);
     subpaths
 }
 
@@ -286,8 +304,10 @@ fn max_abs_coord(path: &BezPath) -> Option<f64> {
 }
 
 #[cfg(feature = "boolean-ops")]
-fn linesweeper_raw(path: &BezPath, eps: f64) -> Result<BezPath, String> {
-    let topology = Topology::<i32>::from_path(path, eps).map_err(|e| format!("{e:?}"))?;
+fn linesweeper_raw(path: &BezPath, eps: f64, correctness: Correctness) -> Result<BezPath, String> {
+    let topology =
+        Topology::<i32>::from_paths_with_correctness(std::iter::once((path, ())), eps, correctness)
+            .map_err(|e| format!("{e:?}"))?;
     let contours = topology.contours(|&w| w != 0);
 
     let mut out = BezPath::new();
@@ -305,6 +325,26 @@ fn linesweeper_raw(path: &BezPath, eps: f64) -> Result<BezPath, String> {
     Ok(out)
 }
 
+#[cfg(feature = "boolean-ops")]
+enum SweepError {
+    #[cfg(not(target_arch = "wasm32"))]
+    TimedOut,
+    Failed(String),
+}
+
+#[cfg(feature = "boolean-ops")]
+impl From<SweepError> for EngineError {
+    fn from(err: SweepError) -> Self {
+        match err {
+            #[cfg(not(target_arch = "wasm32"))]
+            SweepError::TimedOut => {
+                EngineError::BooleanOp("linesweeper component timed out".into())
+            }
+            SweepError::Failed(msg) => EngineError::BooleanOp(msg),
+        }
+    }
+}
+
 #[cfg(all(feature = "boolean-ops", not(target_arch = "wasm32")))]
 mod worker {
     use std::cell::RefCell;
@@ -314,17 +354,17 @@ mod worker {
     use std::time::Duration;
 
     use kurbo::BezPath;
+    use linesweeper::sweep::Correctness;
 
-    use super::linesweeper_raw;
-    use crate::EngineError;
+    use super::{SweepError, linesweeper_raw};
 
-    const COMPONENT_TIMEOUT: Duration = Duration::from_millis(1500);
-    const MAX_ABANDONED_WORKERS: usize = 16;
+    const COMPONENT_TIMEOUT: Duration = Duration::from_millis(500);
+    const MAX_ABANDONED_WORKERS: usize = 4;
 
     static ABANDONED_WORKERS: AtomicUsize = AtomicUsize::new(0);
 
     struct SweepWorker {
-        tx: Sender<(BezPath, f64)>,
+        tx: Sender<(BezPath, f64, Correctness)>,
         rx: Receiver<Result<BezPath, String>>,
     }
 
@@ -332,20 +372,20 @@ mod worker {
         static SWEEP_WORKER: RefCell<Option<SweepWorker>> = const { RefCell::new(None) };
     }
 
-    fn spawn_worker() -> Result<SweepWorker, EngineError> {
+    fn spawn_worker() -> Result<SweepWorker, SweepError> {
         if ABANDONED_WORKERS.load(Ordering::Relaxed) >= MAX_ABANDONED_WORKERS {
-            return Err(EngineError::BooleanOp(
+            return Err(SweepError::Failed(
                 "abandoned linesweeper worker cap reached".into(),
             ));
         }
-        let (req_tx, req_rx) = mpsc::channel::<(BezPath, f64)>();
+        let (req_tx, req_rx) = mpsc::channel::<(BezPath, f64, Correctness)>();
         let (resp_tx, resp_rx) = mpsc::channel::<Result<BezPath, String>>();
         thread::Builder::new()
             .name("linesweeper-worker".into())
             .spawn(move || {
-                while let Ok((path, eps)) = req_rx.recv() {
+                while let Ok((path, eps, correctness)) = req_rx.recv() {
                     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        linesweeper_raw(&path, eps)
+                        linesweeper_raw(&path, eps, correctness)
                     }))
                     .unwrap_or_else(|_| Err("linesweeper panicked".to_string()));
                     if resp_tx.send(res).is_err() {
@@ -353,44 +393,44 @@ mod worker {
                     }
                 }
             })
-            .map_err(|e| EngineError::BooleanOp(format!("failed to spawn sweep worker: {e}")))?;
+            .map_err(|e| SweepError::Failed(format!("failed to spawn sweep worker: {e}")))?;
         Ok(SweepWorker {
             tx: req_tx,
             rx: resp_rx,
         })
     }
 
-    pub(super) fn run_raw_with_timeout(path: &BezPath, eps: f64) -> Result<BezPath, EngineError> {
+    pub(super) fn run_raw_with_timeout(
+        path: &BezPath,
+        eps: f64,
+        correctness: Correctness,
+    ) -> Result<BezPath, SweepError> {
         SWEEP_WORKER.with(|cell| {
             let mut slot = cell.borrow_mut();
             if slot.is_none() {
                 *slot = Some(spawn_worker()?);
             }
             if let Some(worker) = slot.as_ref()
-                && worker.tx.send((path.clone(), eps)).is_err()
+                && worker.tx.send((path.clone(), eps, correctness)).is_err()
             {
                 *slot = Some(spawn_worker()?);
                 let worker = slot.as_ref().unwrap();
                 worker
                     .tx
-                    .send((path.clone(), eps))
-                    .map_err(|_| EngineError::BooleanOp("failed to send to sweep worker".into()))?;
+                    .send((path.clone(), eps, correctness))
+                    .map_err(|_| SweepError::Failed("failed to send to sweep worker".into()))?;
             }
             let recv_res = slot.as_ref().unwrap().rx.recv_timeout(COMPONENT_TIMEOUT);
             match recv_res {
-                Ok(res) => res.map_err(EngineError::BooleanOp),
+                Ok(res) => res.map_err(SweepError::Failed),
                 Err(RecvTimeoutError::Timeout) => {
                     *slot = None;
                     ABANDONED_WORKERS.fetch_add(1, Ordering::Relaxed);
-                    Err(EngineError::BooleanOp(
-                        "linesweeper component timed out".into(),
-                    ))
+                    Err(SweepError::TimedOut)
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     *slot = None;
-                    Err(EngineError::BooleanOp(
-                        "linesweeper worker disconnected".into(),
-                    ))
+                    Err(SweepError::Failed("linesweeper worker disconnected".into()))
                 }
             }
         })
@@ -400,15 +440,20 @@ mod worker {
 #[cfg(all(feature = "boolean-ops", target_arch = "wasm32"))]
 mod worker {
     use kurbo::BezPath;
+    use linesweeper::sweep::Correctness;
 
-    use super::linesweeper_raw;
-    use crate::EngineError;
+    use super::{SweepError, linesweeper_raw};
 
-    pub(super) fn run_raw_with_timeout(path: &BezPath, eps: f64) -> Result<BezPath, EngineError> {
-        let res =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| linesweeper_raw(path, eps)))
-                .unwrap_or_else(|_| Err("linesweeper panicked".to_string()));
-        res.map_err(EngineError::BooleanOp)
+    pub(super) fn run_raw_with_timeout(
+        path: &BezPath,
+        eps: f64,
+        correctness: Correctness,
+    ) -> Result<BezPath, SweepError> {
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            linesweeper_raw(path, eps, correctness)
+        }))
+        .unwrap_or_else(|_| Err("linesweeper panicked".to_string()));
+        res.map_err(SweepError::Failed)
     }
 }
 
@@ -420,7 +465,7 @@ fn run_linesweeper_component(comp: &BezPath) -> Result<BezPath, EngineError> {
         .ok_or_else(|| EngineError::BooleanOp("non-finite coordinates in input".into()))?;
     let eps = (max_abs * 1e-6).max(1e-4);
 
-    if let Ok(out) = worker::run_raw_with_timeout(comp, eps) {
+    if let Ok(out) = worker::run_raw_with_timeout(comp, eps, Correctness::GoodEnough) {
         return Ok(out);
     }
 
@@ -442,7 +487,8 @@ fn run_linesweeper_component(comp: &BezPath) -> Result<BezPath, EngineError> {
     })?;
     let eps_retry = (max_abs_rot * 2e-6).max(2e-4);
 
-    let mut out = worker::run_raw_with_timeout(&rotated, eps_retry)?;
+    let mut out = worker::run_raw_with_timeout(&rotated, eps_retry, Correctness::ReallyCorrect)
+        .map_err(EngineError::from)?;
     out.apply_affine(inv);
     Ok(out)
 }

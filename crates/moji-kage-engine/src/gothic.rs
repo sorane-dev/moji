@@ -358,6 +358,21 @@ fn build_straight(
         let ps = s - d * start_ext;
         let pe = e + d * end_ext;
 
+        if h_code.head_shape() != HeadShape::ThinStart
+            && t_code.tail_shape() != TailShape::SweepSharp
+        {
+            let n_up = Vec2::new(d.y, -d.x);
+            let mut p = BezPath::new();
+            p.move_to(ps + n_up * hw);
+            p.line_to(pe + n_up * hw);
+            p.line_to(pe - n_up * hw);
+            p.line_to(ps - n_up * hw);
+            p.close_path();
+            normalize_positive_winding(&mut p);
+            out.push(p);
+            return;
+        }
+
         let samples = 10usize;
         let mut ribbon = Vec::with_capacity(samples);
         for i in 0..samples {

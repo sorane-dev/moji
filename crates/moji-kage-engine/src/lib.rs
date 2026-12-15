@@ -42,7 +42,7 @@ pub use styled::{
     render_expanded_doc_strokes, render_styled_strokes, rendered_to_svg, stroke_centerline,
     stroke_to_svg_path,
 };
-pub use svg::{to_svg_document, to_svg_path};
+pub use svg::{to_svg_document, to_svg_path, write_svg_path};
 
 use thiserror::Error;
 
