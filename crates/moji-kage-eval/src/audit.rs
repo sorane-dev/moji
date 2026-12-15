@@ -644,6 +644,24 @@ pub fn catalog_mask<S: GlyphStore>(
     )
 }
 
+/// Use the editor's document expansion and per-stroke fill for Gothic AI glyphs.
+pub fn catalog_gothic_mask<S: GlyphStore>(
+    store: &S,
+    name: &str,
+    params: moji_kage_engine::GothicParams,
+    size: u32,
+) -> Option<Vec<u8>> {
+    let doc = moji_kage_format::doc::parse_kage_doc(store.get(name)?).ok()?;
+    let mut style = moji_kage_engine::StyleParams::gothic();
+    style.gothic = params;
+    Some(
+        moji_kage_engine::raster::rasterize_doc_glyph(&doc, store, style, size)
+            .into_iter()
+            .map(|v| (v * 255.).round() as u8)
+            .collect(),
+    )
+}
+
 fn evaluate_target<S: GlyphStore>(
     store: &S,
     ref_font: &RefFont,

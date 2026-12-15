@@ -1,0 +1,1736 @@
+use std::collections::{BTreeMap, HashMap};
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+use kurbo::{BezPath, Shape};
+use moji_kage_engine::{
+    GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_gothic_strokes,
+    render_strokes,
+};
+use moji_kage_format::{ExpandedStroke, GlyphStore, expand_glyph};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use skrifa::GlyphId;
+
+use crate::EvalError;
+use crate::audit::{
+    AuditTarget, catalog_gothic_mask, catalog_mask, collect_font_targets, has_oob,
+    mask_geometry_kage,
+};
+use crate::corpus::SourceSet;
+use crate::metrics::{compute_ious, count_enclosed_counters};
+use crate::raster::{
+    ContactSheetRow, TriStyleContactRow, rasterize_kage_path, render_contact_sheet,
+    render_tri_style_contact_sheet, write_png_rgba,
+};
+use crate::ref_font::RefFont;
+
+const TOPO_THRESHOLDS: [u8; 3] = [102, 77, 128];
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct TopoSummary {
+    pub missing_marks: usize,
+    pub opened_counters: usize,
+    pub new_counters: usize,
+    pub cc_diff: isize,
+}
+
+impl TopoSummary {
+    pub fn errors(self) -> usize {
+        self.missing_marks + self.opened_counters + self.new_counters
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CohortQualityStats {
+    pub name: String,
+    pub count: usize,
+    pub clean_count: usize,
+    pub mean_iou_128: f64,
+    pub mean_iou_48: f64,
+    pub mean_iou_24: f64,
+    pub mean_iou_16: f64,
+    pub mincho_mean_ink: f64,
+    pub mincho_ink_stddev: f64,
+    pub mincho_ink_p10: f64,
+    pub mincho_ink_p90: f64,
+    pub mincho_mean_ink_diff: f64,
+    pub mincho_bbox_w_stddev: f64,
+    pub mincho_bbox_h_stddev: f64,
+    pub topo_error_glyphs: usize,
+    pub topo_error_rate: f64,
+    pub missing_marks_total: usize,
+    pub opened_counters_total: usize,
+    pub new_counters_total: usize,
+    pub cc_diff_nonzero_glyphs: usize,
+    pub t_junction_gap_glyphs: usize,
+    pub t_junction_gap_total: usize,
+    pub mincho_counters_128_nonzero: usize,
+    pub mincho_counters_24_retained: usize,
+    pub mincho_counter_24_retention: f64,
+    pub gothic_clean_count: usize,
+    pub gothic_mean_ink: f64,
+    pub gothic_ink_stddev: f64,
+    pub gothic_ink_p10: f64,
+    pub gothic_ink_p90: f64,
+    pub gothic_over_dark_count: usize,
+    pub gothic_bbox_w_stddev: f64,
+    pub gothic_bbox_h_stddev: f64,
+    pub gothic_counters_128_nonzero: usize,
+    pub gothic_counters_24_retained: usize,
+    pub gothic_counter_24_retention: f64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AssetHazardsSummary {
+    pub total: usize,
+    pub curve_start_22_glyphs: usize,
+    pub curve_start_22_strokes: usize,
+    pub tiny_stroke_glyphs: usize,
+    pub tiny_stroke_count: usize,
+    pub oob_glyphs: usize,
+    pub missing_ref_glyphs: usize,
+    pub truncated_depth_glyphs: usize,
+    pub invalid_gothic_path_glyphs: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AssetHazardGroups {
+    pub ipamj: AssetHazardsSummary,
+    pub acgjm_clean: AssetHazardsSummary,
+    pub acgjm_ai: AssetHazardsSummary,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct IvsQualitySummary {
+    pub base_codepoints_total: usize,
+    pub base_codepoints_evaluated: usize,
+    pub pair_count: usize,
+    pub distinct_kage_pair_count: usize,
+    pub same_kage_name_pair_count: usize,
+    pub mincho_mean_ref_pair_iou: f64,
+    pub mincho_mean_gen_pair_iou: f64,
+    pub gothic_mean_gen_pair_iou: f64,
+    pub mincho_mean_min_margin: f64,
+    pub mincho_confused_count: usize,
+    pub mincho_collapsed_count: usize,
+    pub gothic_collapsed_count: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct AiGjCrossStyleSummary {
+    pub total_targets: usize,
+    pub clean_rendered: usize,
+    pub mincho_mean_iou_128: f64,
+    pub mincho_mean_iou_24: f64,
+    pub mincho_topo_error_glyphs: usize,
+    pub mincho_missing_marks_total: usize,
+    pub mincho_opened_counters_total: usize,
+    pub mincho_new_counters_total: usize,
+    pub t_junction_gap_glyphs: usize,
+    pub mincho_mean_ink: f64,
+    pub gothic_mean_ink: f64,
+    pub gothic_over_dark_count: usize,
+    pub mincho_zero_ctr_when_ref_nonzero: usize,
+    pub gothic_zero_ctr_when_ref_nonzero: usize,
+    pub gothic_ctr_loss_ge2_count: usize,
+    pub gothic_invalid_path_count: usize,
+    pub curve_start_22_glyphs: usize,
+    pub tiny_stroke_glyphs: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QualityAuditReport {
+    pub total_queued: usize,
+    pub total_evaluated: usize,
+    pub ref_empty_count: usize,
+    pub overall_all: CohortQualityStats,
+    pub kanji_1_6: CohortQualityStats,
+    pub kanji_7_12: CohortQualityStats,
+    pub kanji_13_18: CohortQualityStats,
+    pub kanji_19_24: CohortQualityStats,
+    pub kanji_25_plus: CohortQualityStats,
+    pub kana: CohortQualityStats,
+    pub ascii_halfwidth: CohortQualityStats,
+    pub nonkanji_fullwidth: CohortQualityStats,
+    pub acgjm_clean: CohortQualityStats,
+    pub acgjm_ai: CohortQualityStats,
+    pub ivs_summary: IvsQualitySummary,
+    pub ai_gj_cross_style: AiGjCrossStyleSummary,
+    pub asset_hazards: AssetHazardGroups,
+}
+
+#[derive(Clone)]
+struct QualityRow {
+    source: SourceSet,
+    gid: u32,
+    kage_name: String,
+    match_kind: String,
+    cp_str: String,
+    unicode_block: String,
+    ref_advance_width: u16,
+    stroke_count: usize,
+    missing_refs: usize,
+    truncated_depth: bool,
+    has_oob: bool,
+    curve_start_22_strokes: usize,
+    tiny_strokes: usize,
+    iou_128: f64,
+    iou_48: f64,
+    iou_24: f64,
+    iou_16: f64,
+    mincho_ink: f64,
+    ink_diff: f64,
+    mincho_bbox_w: f64,
+    mincho_bbox_h: f64,
+    cr_128: usize,
+    cg_m_128: usize,
+    cg_m_24: usize,
+    topo: TopoSummary,
+    t_junction_gap_count: usize,
+    max_t_junction_gap_kage: f64,
+    gothic_valid_path: bool,
+    gothic_ink: f64,
+    gothic_bbox_w: f64,
+    gothic_bbox_h: f64,
+    cg_g_128: usize,
+    cg_g_24: usize,
+}
+
+impl QualityRow {
+    fn is_clean(&self) -> bool {
+        self.stroke_count > 0 && self.missing_refs == 0 && !self.truncated_depth
+    }
+
+    fn is_gothic_clean(&self) -> bool {
+        self.is_clean() && !self.has_oob && self.gothic_valid_path
+    }
+}
+
+#[inline]
+fn path_has_finite_nonempty_bounds(path: &BezPath) -> bool {
+    let bb = path.bounding_box();
+    bb.width() > 0.0
+        && bb.height() > 0.0
+        && bb.x0.is_finite()
+        && bb.y0.is_finite()
+        && bb.x1.is_finite()
+        && bb.y1.is_finite()
+}
+
+#[inline]
+fn mask_ink_fraction(mask: &[u8]) -> f64 {
+    let sum: u64 = mask.iter().map(|&v| u64::from(v)).sum();
+    sum as f64 / (mask.len() as f64 * 255.0)
+}
+
+fn resample_mask(mask_128: &[u8], dst_side: usize) -> Vec<u8> {
+    if dst_side == 128 {
+        return mask_128.to_vec();
+    }
+    let mut out = vec![0u8; dst_side * dst_side];
+    for y in 0..dst_side {
+        let y0 = (y * 128) / dst_side;
+        let y1 = (((y + 1) * 128) / dst_side).max(y0 + 1).min(128);
+        for x in 0..dst_side {
+            let x0 = (x * 128) / dst_side;
+            let x1 = (((x + 1) * 128) / dst_side).max(x0 + 1).min(128);
+            let mut sum = 0u32;
+            let mut cnt = 0u32;
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    sum += u32::from(mask_128[sy * 128 + sx]);
+                    cnt += 1;
+                }
+            }
+            out[y * dst_side + x] = (sum / cnt.max(1)) as u8;
+        }
+    }
+    out
+}
+
+fn extract_topo_regions(mask: &[u8], thresh: u8, ink: bool) -> Vec<Vec<usize>> {
+    let side = 128usize;
+    let pixels_len = side * side;
+    let mut seen = vec![false; pixels_len];
+    let mut out = Vec::new();
+    let mut queue = Vec::new();
+
+    for start in 0..pixels_len {
+        let is_ink = mask[start] >= thresh;
+        if seen[start] || is_ink != ink {
+            continue;
+        }
+        queue.clear();
+        queue.push(start);
+        seen[start] = true;
+        let mut border = false;
+        let mut cursor = 0usize;
+        while cursor < queue.len() {
+            let i = queue[cursor];
+            cursor += 1;
+            let x = i % side;
+            let y = i / side;
+            border |= x == 0 || y == 0 || x == side - 1 || y == side - 1;
+            for ny in y.saturating_sub(1)..=(y + 1).min(side - 1) {
+                for nx in x.saturating_sub(1)..=(x + 1).min(side - 1) {
+                    if !ink && nx != x && ny != y {
+                        continue;
+                    }
+                    let j = ny * side + nx;
+                    if !seen[j] && (mask[j] >= thresh) == ink {
+                        seen[j] = true;
+                        queue.push(j);
+                    }
+                }
+            }
+        }
+        if (ink && queue.len() >= 12) || (!ink && !border && queue.len() >= 4) {
+            out.push(std::mem::take(&mut queue));
+        }
+    }
+    out
+}
+
+fn unmatched_counters(counters: &[Vec<usize>], other: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    let mut labels = vec![0usize; 128 * 128];
+    for (id, cell) in counters.iter().enumerate() {
+        for &p in cell {
+            labels[p] = id + 1;
+        }
+    }
+    let mut covered = vec![false; counters.len() + 1];
+    let mut overlap = vec![0usize; counters.len() + 1];
+    for cell in other {
+        overlap.fill(0);
+        for &p in cell {
+            overlap[labels[p]] += 1;
+        }
+        let mut best = 0usize;
+        overlap[0] = 0;
+        for (id, &ov) in overlap.iter().enumerate().skip(1) {
+            if ov > overlap[best] {
+                best = id;
+            }
+        }
+        covered[best] = true;
+    }
+    counters
+        .iter()
+        .enumerate()
+        .filter(|(id, cell)| cell.len() >= 32 && !covered[id + 1])
+        .map(|(_, cell)| cell.clone())
+        .collect()
+}
+
+struct TopoDiff {
+    marks: Vec<Vec<usize>>,
+    opened: Vec<Vec<usize>>,
+    closed: Vec<Vec<usize>>,
+}
+
+fn compare_topo_at(reference: &[u8], rendered: &[u8], thresh: u8) -> (TopoDiff, isize) {
+    let ref_marks = extract_topo_regions(reference, thresh, true);
+    let ref_ink_cc = ref_marks.len();
+    let ref_counters = extract_topo_regions(reference, thresh, false);
+    let gen_marks = extract_topo_regions(rendered, thresh, true);
+    let gen_counters = extract_topo_regions(rendered, thresh, false);
+
+    let marks = ref_marks
+        .into_iter()
+        .filter(|part| !part.iter().any(|&i| rendered[i] >= thresh))
+        .collect();
+    let opened = unmatched_counters(&ref_counters, &gen_counters);
+    let closed = unmatched_counters(&gen_counters, &ref_counters);
+
+    let cc_diff = gen_marks.len() as isize - ref_ink_cc as isize;
+
+    (
+        TopoDiff {
+            marks,
+            opened,
+            closed,
+        },
+        cc_diff,
+    )
+}
+
+fn retain_matching_regions(regions: &mut Vec<Vec<usize>>, other: &[Vec<usize>]) {
+    regions.retain(|r| other.iter().any(|o| o.contains(&r[0]) || r.contains(&o[0])));
+}
+
+/// Detect whole missing marks, opened counters, newly closed counters, and 8-connected ink CC diff.
+pub fn compute_topology_summary(ref_128: &[u8], gen_128: &[u8]) -> TopoSummary {
+    let (mut diff, cc_diff) = compare_topo_at(ref_128, gen_128, TOPO_THRESHOLDS[0]);
+    for &thresh in &TOPO_THRESHOLDS[1..] {
+        if diff.marks.is_empty() && diff.opened.is_empty() && diff.closed.is_empty() {
+            break;
+        }
+        let (other, _) = compare_topo_at(ref_128, gen_128, thresh);
+        retain_matching_regions(&mut diff.marks, &other.marks);
+        retain_matching_regions(&mut diff.opened, &other.opened);
+        retain_matching_regions(&mut diff.closed, &other.closed);
+    }
+    TopoSummary {
+        missing_marks: diff.marks.len(),
+        opened_counters: diff.opened.len(),
+        new_counters: diff.closed.len(),
+        cc_diff,
+    }
+}
+
+fn has_ink_within_radius(mask: &[u8], px: isize, py: isize, radius: isize, thresh: u8) -> bool {
+    for y in (py - radius).max(0)..=(py + radius).min(127) {
+        let row = (y as usize) * 128;
+        for x in (px - radius).max(0)..=(px + radius).min(127) {
+            if mask[row + (x as usize)] >= thresh {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn confirm_bridge_gap(
+    gen_128: &[u8],
+    ref_128: &[u8],
+    ax: f64,
+    ay: f64,
+    bx: f64,
+    by: f64,
+    gap: f64,
+) -> bool {
+    let steps = (gap * 2.0).ceil().clamp(3.0, 16.0) as usize;
+    for step in 0..=steps {
+        let t = step as f64 / steps as f64;
+        let kx = ax + (bx - ax) * t;
+        let ky = ay + (by - ay) * t;
+        let px = ((kx * 128.0 / 200.0).round() as isize).clamp(0, 127);
+        let py = ((ky * 128.0 / 200.0).round() as isize).clamp(0, 127);
+        if gen_128[(py as usize) * 128 + (px as usize)] < 102
+            && has_ink_within_radius(ref_128, px, py, 2, 102)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Detect orthogonal straight-stroke T-junction gaps confirmed by missing rendered ink in `gen_128`
+/// where `ref_128` has solid ink.
+pub fn detect_t_junction_gaps(
+    strokes: &[ExpandedStroke],
+    gen_128: &[u8],
+    ref_128: &[u8],
+) -> (usize, f64) {
+    struct Horiz {
+        y: f64,
+        x0: f64,
+        x1: f64,
+        p1: moji_kage_format::Point2,
+        p2: moji_kage_format::Point2,
+        head_raw: i32,
+        tail_raw: i32,
+    }
+    struct Vert {
+        x: f64,
+        y0: f64,
+        y1: f64,
+        p1: moji_kage_format::Point2,
+        p2: moji_kage_format::Point2,
+        head_raw: i32,
+        tail_raw: i32,
+    }
+
+    let mut horiz = Vec::new();
+    let mut vert = Vec::new();
+    for s in strokes {
+        if let ExpandedStroke::Straight {
+            head, tail, p1, p2, ..
+        } = *s
+        {
+            if (p2.y - p1.y).abs() <= 2.5 && (p2.x - p1.x).abs() >= 10.0 {
+                horiz.push(Horiz {
+                    y: 0.5 * (p1.y + p2.y),
+                    x0: p1.x.min(p2.x),
+                    x1: p1.x.max(p2.x),
+                    p1,
+                    p2,
+                    head_raw: head.raw,
+                    tail_raw: tail.raw,
+                });
+            }
+            if (p2.x - p1.x).abs() <= 2.5 && (p2.y - p1.y).abs() >= 10.0 {
+                vert.push(Vert {
+                    x: 0.5 * (p1.x + p2.x),
+                    y0: p1.y.min(p2.y),
+                    y1: p1.y.max(p2.y),
+                    p1,
+                    p2,
+                    head_raw: head.raw,
+                    tail_raw: tail.raw,
+                });
+            }
+        }
+    }
+
+    let is_conn = |raw: i32| matches!(raw.rem_euclid(100), 2 | 12 | 22 | 32);
+    let mut gap_count = 0usize;
+    let mut max_gap = 0.0f64;
+
+    for h in &horiz {
+        for (pt, other, code) in [(h.p1, h.p2, h.head_raw), (h.p2, h.p1, h.tail_raw)] {
+            let mut best: Option<(f64, f64)> = None;
+            for v in &vert {
+                if pt.y < v.y0 - 3.0 || pt.y > v.y1 + 3.0 {
+                    continue;
+                }
+                if (v.x - pt.x) * (other.x - pt.x) >= 0.0 {
+                    continue;
+                }
+                let gap = (v.x - pt.x).abs();
+                let eligible = (gap > 0.0 && gap <= 10.0) || (is_conn(code) && gap <= 10.0);
+                if eligible && best.is_none_or(|(bg, _)| gap < bg) {
+                    best = Some((gap, v.x));
+                }
+            }
+            if let Some((gap, vx)) = best
+                && gap > 0.0
+                && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, vx, pt.y, gap)
+            {
+                gap_count += 1;
+                max_gap = max_gap.max(gap);
+            }
+        }
+    }
+
+    for v in &vert {
+        for (pt, other, code) in [(v.p1, v.p2, v.head_raw), (v.p2, v.p1, v.tail_raw)] {
+            let mut best: Option<(f64, f64)> = None;
+            for h in &horiz {
+                if pt.x < h.x0 - 3.0 || pt.x > h.x1 + 3.0 {
+                    continue;
+                }
+                if (h.y - pt.y) * (other.y - pt.y) >= 0.0 {
+                    continue;
+                }
+                let gap = (h.y - pt.y).abs();
+                let eligible = (gap > 0.0 && gap <= 10.0) || (is_conn(code) && gap <= 10.0);
+                if eligible && best.is_none_or(|(bg, _)| gap < bg) {
+                    best = Some((gap, h.y));
+                }
+            }
+            if let Some((gap, hy)) = best
+                && gap > 0.0
+                && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, pt.x, hy, gap)
+            {
+                gap_count += 1;
+                max_gap = max_gap.max(gap);
+            }
+        }
+    }
+
+    (gap_count, max_gap)
+}
+
+fn count_asset_hazards(strokes: &[ExpandedStroke]) -> (usize, usize) {
+    let mut curve_start_22 = 0usize;
+    let mut tiny_strokes = 0usize;
+    for s in strokes {
+        if matches!(
+            s,
+            ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. }
+        ) && s.head().raw == 22
+        {
+            curve_start_22 += 1;
+        }
+        let pts = s.all_points();
+        let len: f64 = pts
+            .windows(2)
+            .map(|w| (w[0].x - w[1].x).hypot(w[0].y - w[1].y))
+            .sum();
+        if len < 9.0 {
+            tiny_strokes += 1;
+        }
+    }
+    (curve_start_22, tiny_strokes)
+}
+
+fn is_ipamj_kanji_block(block: &str) -> bool {
+    matches!(block, "CJK_URO" | "CJK_ExtA" | "CJK_Compat" | "CJK_SIP_TIP")
+}
+
+fn is_kanji_row(r: &QualityRow) -> bool {
+    is_ipamj_kanji_block(&r.unicode_block)
+        || (r.source == SourceSet::Acgjm && r.unicode_block == "PUA")
+}
+
+fn mean(vals: &[f64]) -> f64 {
+    if vals.is_empty() {
+        0.0
+    } else {
+        vals.iter().sum::<f64>() / vals.len() as f64
+    }
+}
+
+fn stddev(vals: &[f64]) -> f64 {
+    if vals.len() <= 1 {
+        return 0.0;
+    }
+    let m = mean(vals);
+    let var = vals.iter().map(|v| (v - m).powi(2)).sum::<f64>() / vals.len() as f64;
+    var.sqrt()
+}
+
+fn percentile_sorted(sorted: &[f64], num: usize, den: usize) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let idx = ((sorted.len() - 1) * num) / den;
+    sorted[idx]
+}
+
+fn summarize_cohort(name: &str, rows: &[&QualityRow]) -> CohortQualityStats {
+    let count = rows.len();
+    let clean: Vec<&&QualityRow> = rows.iter().filter(|r| r.is_clean()).collect();
+    let clean_count = clean.len();
+
+    let iou128: Vec<f64> = clean.iter().map(|r| r.iou_128).collect();
+    let iou48: Vec<f64> = clean.iter().map(|r| r.iou_48).collect();
+    let iou24: Vec<f64> = clean.iter().map(|r| r.iou_24).collect();
+    let iou16: Vec<f64> = clean.iter().map(|r| r.iou_16).collect();
+    let mut m_inks: Vec<f64> = clean.iter().map(|r| r.mincho_ink).collect();
+    let m_ink_diffs: Vec<f64> = clean.iter().map(|r| r.ink_diff).collect();
+    let m_ws: Vec<f64> = clean.iter().map(|r| r.mincho_bbox_w).collect();
+    let m_hs: Vec<f64> = clean.iter().map(|r| r.mincho_bbox_h).collect();
+    m_inks.sort_by(f64::total_cmp);
+
+    let mut topo_error_glyphs = 0usize;
+    let mut missing_marks_total = 0usize;
+    let mut opened_counters_total = 0usize;
+    let mut new_counters_total = 0usize;
+    let mut cc_diff_nonzero_glyphs = 0usize;
+    let mut t_junction_gap_glyphs = 0usize;
+    let mut t_junction_gap_total = 0usize;
+    let mut m_c128 = 0usize;
+    let mut m_c24 = 0usize;
+
+    for r in &clean {
+        if r.topo.errors() > 0 {
+            topo_error_glyphs += 1;
+        }
+        missing_marks_total += r.topo.missing_marks;
+        opened_counters_total += r.topo.opened_counters;
+        new_counters_total += r.topo.new_counters;
+        if r.topo.cc_diff != 0 {
+            cc_diff_nonzero_glyphs += 1;
+        }
+        if r.t_junction_gap_count > 0 {
+            t_junction_gap_glyphs += 1;
+            t_junction_gap_total += r.t_junction_gap_count;
+        }
+        if r.cg_m_128 > 0 {
+            m_c128 += 1;
+            if r.cg_m_24 > 0 {
+                m_c24 += 1;
+            }
+        }
+    }
+
+    let g_clean: Vec<&&QualityRow> = rows.iter().filter(|r| r.is_gothic_clean()).collect();
+    let gothic_clean_count = g_clean.len();
+    let mut g_inks: Vec<f64> = g_clean.iter().map(|r| r.gothic_ink).collect();
+    let g_ws: Vec<f64> = g_clean.iter().map(|r| r.gothic_bbox_w).collect();
+    let g_hs: Vec<f64> = g_clean.iter().map(|r| r.gothic_bbox_h).collect();
+    g_inks.sort_by(f64::total_cmp);
+    let gothic_over_dark_count = g_clean.iter().filter(|r| r.gothic_ink > 0.55).count();
+    let mut g_c128 = 0usize;
+    let mut g_c24 = 0usize;
+    for r in &g_clean {
+        if r.cg_g_128 > 0 {
+            g_c128 += 1;
+            if r.cg_g_24 > 0 {
+                g_c24 += 1;
+            }
+        }
+    }
+
+    CohortQualityStats {
+        name: name.to_string(),
+        count,
+        clean_count,
+        mean_iou_128: mean(&iou128),
+        mean_iou_48: mean(&iou48),
+        mean_iou_24: mean(&iou24),
+        mean_iou_16: mean(&iou16),
+        mincho_mean_ink: mean(&m_inks),
+        mincho_ink_stddev: stddev(&m_inks),
+        mincho_ink_p10: percentile_sorted(&m_inks, 1, 10),
+        mincho_ink_p90: percentile_sorted(&m_inks, 9, 10),
+        mincho_mean_ink_diff: mean(&m_ink_diffs),
+        mincho_bbox_w_stddev: stddev(&m_ws),
+        mincho_bbox_h_stddev: stddev(&m_hs),
+        topo_error_glyphs,
+        topo_error_rate: if clean_count > 0 {
+            topo_error_glyphs as f64 / clean_count as f64
+        } else {
+            0.0
+        },
+        missing_marks_total,
+        opened_counters_total,
+        new_counters_total,
+        cc_diff_nonzero_glyphs,
+        t_junction_gap_glyphs,
+        t_junction_gap_total,
+        mincho_counters_128_nonzero: m_c128,
+        mincho_counters_24_retained: m_c24,
+        mincho_counter_24_retention: if m_c128 > 0 {
+            m_c24 as f64 / m_c128 as f64
+        } else {
+            1.0
+        },
+        gothic_clean_count,
+        gothic_mean_ink: mean(&g_inks),
+        gothic_ink_stddev: stddev(&g_inks),
+        gothic_ink_p10: percentile_sorted(&g_inks, 1, 10),
+        gothic_ink_p90: percentile_sorted(&g_inks, 9, 10),
+        gothic_over_dark_count,
+        gothic_bbox_w_stddev: stddev(&g_ws),
+        gothic_bbox_h_stddev: stddev(&g_hs),
+        gothic_counters_128_nonzero: g_c128,
+        gothic_counters_24_retained: g_c24,
+        gothic_counter_24_retention: if g_c128 > 0 {
+            g_c24 as f64 / g_c128 as f64
+        } else {
+            1.0
+        },
+    }
+}
+
+fn summarize_hazards(rows: &[&QualityRow]) -> AssetHazardsSummary {
+    let mut s = AssetHazardsSummary {
+        total: rows.len(),
+        ..Default::default()
+    };
+    for r in rows {
+        if r.curve_start_22_strokes > 0 {
+            s.curve_start_22_glyphs += 1;
+            s.curve_start_22_strokes += r.curve_start_22_strokes;
+        }
+        if r.tiny_strokes > 0 {
+            s.tiny_stroke_glyphs += 1;
+            s.tiny_stroke_count += r.tiny_strokes;
+        }
+        if r.has_oob {
+            s.oob_glyphs += 1;
+        }
+        if r.missing_refs > 0 {
+            s.missing_ref_glyphs += 1;
+        }
+        if r.truncated_depth {
+            s.truncated_depth_glyphs += 1;
+        }
+        if r.stroke_count > 0 && !r.gothic_valid_path {
+            s.invalid_gothic_path_glyphs += 1;
+        }
+    }
+    s
+}
+
+enum QualityOutcome {
+    RefEmpty,
+    Evaluated(Box<QualityRow>),
+}
+
+struct IvsPairOutput {
+    base_str: String,
+    var_a: String,
+    gid_a: u32,
+    kage_a: String,
+    var_b: String,
+    gid_b: u32,
+    kage_b: String,
+    same_kage_name: bool,
+    ref_pair_iou: f64,
+    mincho_pair_iou: f64,
+    gothic_pair_iou: f64,
+    own_iou_a: f64,
+    cross_iou_ab: f64,
+    margin_a: f64,
+    own_iou_b: f64,
+    cross_iou_ba: f64,
+    margin_b: f64,
+    min_margin: f64,
+    mincho_confused: bool,
+    mincho_collapsed: bool,
+    gothic_collapsed: bool,
+}
+
+fn evaluate_ivs_group<S: GlyphStore>(
+    store: &S,
+    ipamj: &RefFont,
+    base: char,
+    variants: &[(String, AuditTarget)],
+    m_opts: &RenderOptions,
+    g_opts: &GothicRenderOptions,
+) -> Result<Vec<IvsPairOutput>, EvalError> {
+    struct VariantMasks {
+        label: String,
+        target: AuditTarget,
+        ref_128: Vec<u8>,
+        m_128: Vec<u8>,
+        g_128: Vec<u8>,
+        own_iou: f64,
+    }
+
+    let mut rendered = Vec::with_capacity(variants.len());
+    for (label, target) in variants {
+        let ref_path = ipamj.extract_kage_outline(target.gid)?;
+        if ref_path.elements().is_empty() {
+            continue;
+        }
+        let ref_128 = rasterize_kage_path(&ref_path, 128);
+        let exp = expand_glyph(store, &target.kage_name, m_opts.max_depth);
+        if exp.strokes.is_empty() {
+            continue;
+        }
+        let m_path = render_strokes(&exp.strokes, m_opts).unwrap_or_default();
+        let m_128 = rasterize_kage_path(&m_path, 128);
+        let g_path = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
+        let g_128 = rasterize_kage_path(&g_path, 128);
+        let (own_iou, _) = compute_ious(&m_128, &ref_128);
+        rendered.push(VariantMasks {
+            label: label.clone(),
+            target: target.clone(),
+            ref_128,
+            m_128,
+            g_128,
+            own_iou,
+        });
+    }
+
+    let base_str = format!("U+{:04X}", base as u32);
+    let mut pairs = Vec::new();
+    for i in 0..rendered.len() {
+        for j in (i + 1)..rendered.len() {
+            let a = &rendered[i];
+            let b = &rendered[j];
+            let (ref_pair_iou, _) = compute_ious(&a.ref_128, &b.ref_128);
+            let (mincho_pair_iou, _) = compute_ious(&a.m_128, &b.m_128);
+            let (gothic_pair_iou, _) = compute_ious(&a.g_128, &b.g_128);
+            let (cross_iou_ab, _) = compute_ious(&a.m_128, &b.ref_128);
+            let (cross_iou_ba, _) = compute_ious(&b.m_128, &a.ref_128);
+            let margin_a = a.own_iou - cross_iou_ab;
+            let margin_b = b.own_iou - cross_iou_ba;
+            let min_margin = margin_a.min(margin_b);
+            let same_kage_name = a.target.kage_name == b.target.kage_name;
+            let mincho_confused = min_margin <= 0.0;
+            let mincho_collapsed = ref_pair_iou < 0.92 && mincho_pair_iou >= 0.96;
+            let gothic_collapsed = ref_pair_iou < 0.92 && gothic_pair_iou >= 0.96;
+            pairs.push(IvsPairOutput {
+                base_str: base_str.clone(),
+                var_a: a.label.clone(),
+                gid_a: a.target.gid.to_u32(),
+                kage_a: a.target.kage_name.clone(),
+                var_b: b.label.clone(),
+                gid_b: b.target.gid.to_u32(),
+                kage_b: b.target.kage_name.clone(),
+                same_kage_name,
+                ref_pair_iou,
+                mincho_pair_iou,
+                gothic_pair_iou,
+                own_iou_a: a.own_iou,
+                cross_iou_ab,
+                margin_a,
+                own_iou_b: b.own_iou,
+                cross_iou_ba,
+                margin_b,
+                min_margin,
+                mincho_confused,
+                mincho_collapsed,
+                gothic_collapsed,
+            });
+        }
+    }
+    Ok(pairs)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_target_masks<S: GlyphStore>(
+    effective_store: &S,
+    t: &AuditTarget,
+    exp_strokes: &[ExpandedStroke],
+    m_opts: &RenderOptions,
+    g_opts: &GothicRenderOptions,
+) -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool) {
+    let is_ai = t.match_kind.starts_with("ai_jgj_");
+    let m_path = render_strokes(exp_strokes, m_opts).unwrap_or_default();
+    let (m_128, m_24) = if is_ai {
+        let c128 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 128)
+            .unwrap_or_else(|| rasterize_kage_path(&m_path, 128));
+        let c24 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 24)
+            .unwrap_or_else(|| rasterize_kage_path(&m_path, 24));
+        (c128, c24)
+    } else {
+        (
+            rasterize_kage_path(&m_path, 128),
+            rasterize_kage_path(&m_path, 24),
+        )
+    };
+
+    let (g_valid, g_128, g_24) = if is_ai {
+        if let (Some(c128), Some(c24)) = (
+            catalog_gothic_mask(effective_store, &t.kage_name, g_opts.params, 128),
+            catalog_gothic_mask(effective_store, &t.kage_name, g_opts.params, 24),
+        ) {
+            let valid = c128.iter().any(|&v| v >= 20);
+            (valid, c128, c24)
+        } else {
+            let g_path = render_gothic_strokes(exp_strokes, g_opts).unwrap_or_default();
+            (
+                path_has_finite_nonempty_bounds(&g_path),
+                rasterize_kage_path(&g_path, 128),
+                rasterize_kage_path(&g_path, 24),
+            )
+        }
+    } else {
+        let g_path = render_gothic_strokes(exp_strokes, g_opts).unwrap_or_default();
+        (
+            path_has_finite_nonempty_bounds(&g_path),
+            rasterize_kage_path(&g_path, 128),
+            rasterize_kage_path(&g_path, 24),
+        )
+    };
+
+    (m_128, m_24, g_128, g_24, g_valid)
+}
+
+/// Run the unified 70k multi-axis Mincho + Gothic quality audit.
+#[allow(clippy::too_many_arguments)]
+pub fn run_quality_audit<S: GlyphStore + Sync>(
+    store: &S,
+    ipamj: &RefFont,
+    acgjm: Option<&RefFont>,
+    mincho_params: &MinchoParams,
+    gothic_params: &GothicParams,
+    out_dir: &Path,
+    ai_match_kinds: Option<&HashMap<String, String>>,
+    frozen: Option<&S>,
+) -> Result<QualityAuditReport, EvalError> {
+    fs::create_dir_all(out_dir)?;
+
+    let (ipamj_targets, _) = collect_font_targets(store, ipamj, SourceSet::Ipamj, None);
+    let mut all_targets = ipamj_targets.clone();
+    if let Some(gj) = acgjm {
+        let (gj_targets, _) = collect_font_targets(store, gj, SourceSet::Acgjm, ai_match_kinds);
+        all_targets.extend(gj_targets);
+    }
+    let total_queued = all_targets.len();
+
+    let m_opts = RenderOptions {
+        params: *mincho_params,
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+    let g_opts = GothicRenderOptions {
+        params: *gothic_params,
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+
+    let outcomes: Vec<Result<QualityOutcome, EvalError>> = all_targets
+        .par_iter()
+        .map(|t| {
+            let ref_font = match t.source {
+                SourceSet::Ipamj => ipamj,
+                SourceSet::Acgjm => acgjm.expect("acgjm target requires acgjm RefFont"),
+            };
+            let ref_path = ref_font.extract_kage_outline(t.gid)?;
+            if ref_path.elements().is_empty() {
+                return Ok(QualityOutcome::RefEmpty);
+            }
+            let effective_store = if t.match_kind.starts_with("ai_jgj_") {
+                frozen.unwrap_or(store)
+            } else {
+                store
+            };
+            let exp = expand_glyph(effective_store, &t.kage_name, m_opts.max_depth);
+            let ref_128 = rasterize_kage_path(&ref_path, 128);
+            let ref_24 = rasterize_kage_path(&ref_path, 24);
+            let (ink_ref, _, _, _, _, _) = mask_geometry_kage(&ref_128, 128);
+            let (cr_128, _) = count_enclosed_counters(&ref_128, 128);
+
+            if exp.strokes.is_empty() {
+                return Ok(QualityOutcome::Evaluated(Box::new(QualityRow {
+                    source: t.source,
+                    gid: t.gid.to_u32(),
+                    kage_name: t.kage_name.clone(),
+                    match_kind: t.match_kind.clone(),
+                    cp_str: t.cp_str.clone(),
+                    unicode_block: t.unicode_block.clone(),
+                    ref_advance_width: t.ref_advance_width,
+                    stroke_count: 0,
+                    missing_refs: exp.missing_refs.len(),
+                    truncated_depth: exp.truncated_depth,
+                    has_oob: false,
+                    curve_start_22_strokes: 0,
+                    tiny_strokes: 0,
+                    iou_128: 0.0,
+                    iou_48: 0.0,
+                    iou_24: 0.0,
+                    iou_16: 0.0,
+                    mincho_ink: 0.0,
+                    ink_diff: -ink_ref,
+                    mincho_bbox_w: 0.0,
+                    mincho_bbox_h: 0.0,
+                    cr_128,
+                    cg_m_128: 0,
+                    cg_m_24: 0,
+                    topo: TopoSummary::default(),
+                    t_junction_gap_count: 0,
+                    max_t_junction_gap_kage: 0.0,
+                    gothic_valid_path: false,
+                    gothic_ink: 0.0,
+                    gothic_bbox_w: 0.0,
+                    gothic_bbox_h: 0.0,
+                    cg_g_128: 0,
+                    cg_g_24: 0,
+                })));
+            }
+
+            let oob = has_oob(&exp.strokes);
+            let (curve_start_22_strokes, tiny_strokes) = count_asset_hazards(&exp.strokes);
+            let (m_128, m_24, g_128, g_24, g_valid) =
+                render_target_masks(effective_store, t, &exp.strokes, &m_opts, &g_opts);
+
+            let ref_48 = resample_mask(&ref_128, 48);
+            let ref_16 = resample_mask(&ref_128, 16);
+            let m_48 = resample_mask(&m_128, 48);
+            let m_16 = resample_mask(&m_128, 16);
+
+            let (iou_128, _) = compute_ious(&m_128, &ref_128);
+            let (iou_48, _) = compute_ious(&m_48, &ref_48);
+            let (iou_24, _) = compute_ious(&m_24, &ref_24);
+            let (iou_16, _) = compute_ious(&m_16, &ref_16);
+
+            let (mincho_ink, _, _, mincho_bbox_w, mincho_bbox_h, _) =
+                mask_geometry_kage(&m_128, 128);
+            let ink_diff = mincho_ink - ink_ref;
+            let (cg_m_128, _) = count_enclosed_counters(&m_128, 128);
+            let (cg_m_24, _) = count_enclosed_counters(&m_24, 24);
+            let topo = compute_topology_summary(&ref_128, &m_128);
+            let (t_junction_gap_count, max_t_junction_gap_kage) =
+                detect_t_junction_gaps(&exp.strokes, &m_128, &ref_128);
+
+            let gothic_ink = mask_ink_fraction(&g_128);
+            let (_, _, _, gothic_bbox_w, gothic_bbox_h, _) = mask_geometry_kage(&g_128, 128);
+            let (cg_g_128, _) = count_enclosed_counters(&g_128, 128);
+            let (cg_g_24, _) = count_enclosed_counters(&g_24, 24);
+
+            Ok(QualityOutcome::Evaluated(Box::new(QualityRow {
+                source: t.source,
+                gid: t.gid.to_u32(),
+                kage_name: t.kage_name.clone(),
+                match_kind: t.match_kind.clone(),
+                cp_str: t.cp_str.clone(),
+                unicode_block: t.unicode_block.clone(),
+                ref_advance_width: t.ref_advance_width,
+                stroke_count: exp.strokes.len(),
+                missing_refs: exp.missing_refs.len(),
+                truncated_depth: exp.truncated_depth,
+                has_oob: oob,
+                curve_start_22_strokes,
+                tiny_strokes,
+                iou_128,
+                iou_48,
+                iou_24,
+                iou_16,
+                mincho_ink,
+                ink_diff,
+                mincho_bbox_w,
+                mincho_bbox_h,
+                cr_128,
+                cg_m_128,
+                cg_m_24,
+                topo,
+                t_junction_gap_count,
+                max_t_junction_gap_kage,
+                gothic_valid_path: g_valid,
+                gothic_ink,
+                gothic_bbox_w,
+                gothic_bbox_h,
+                cg_g_128,
+                cg_g_24,
+            })))
+        })
+        .collect();
+
+    let mut rows = Vec::with_capacity(total_queued);
+    let mut ref_empty_count = 0usize;
+    for res in outcomes {
+        match res? {
+            QualityOutcome::RefEmpty => ref_empty_count += 1,
+            QualityOutcome::Evaluated(r) => rows.push(*r),
+        }
+    }
+
+    // Cohort breakdowns
+    let all_refs: Vec<&QualityRow> = rows.iter().collect();
+    let k_1_6: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| is_kanji_row(r) && (1..=6).contains(&r.stroke_count))
+        .collect();
+    let k_7_12: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| is_kanji_row(r) && (7..=12).contains(&r.stroke_count))
+        .collect();
+    let k_13_18: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| is_kanji_row(r) && (13..=18).contains(&r.stroke_count))
+        .collect();
+    let k_19_24: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| is_kanji_row(r) && (19..=24).contains(&r.stroke_count))
+        .collect();
+    let k_25_plus: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| is_kanji_row(r) && r.stroke_count >= 25)
+        .collect();
+    let kana_rows: Vec<&QualityRow> = rows.iter().filter(|r| r.unicode_block == "Kana").collect();
+    let ascii_hw_rows: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| {
+            r.source == SourceSet::Ipamj
+                && !is_ipamj_kanji_block(&r.unicode_block)
+                && r.ref_advance_width < 1500
+        })
+        .collect();
+    let nonkanji_fw_rows: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| {
+            r.source == SourceSet::Ipamj
+                && !is_ipamj_kanji_block(&r.unicode_block)
+                && r.ref_advance_width >= 1500
+        })
+        .collect();
+    let gj_clean_rows: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| r.source == SourceSet::Acgjm && r.match_kind == "post_jgj")
+        .collect();
+    let gj_ai_rows: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| r.source == SourceSet::Acgjm && r.match_kind.starts_with("ai_jgj_"))
+        .collect();
+
+    // T-junction gaps TSV + PNG
+    let mut t_gaps: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| r.is_clean() && r.t_junction_gap_count > 0)
+        .collect();
+    t_gaps.sort_by(|a, b| {
+        b.t_junction_gap_count
+            .cmp(&a.t_junction_gap_count)
+            .then_with(|| {
+                b.max_t_junction_gap_kage
+                    .total_cmp(&a.max_t_junction_gap_kage)
+            })
+            .then_with(|| a.iou_128.total_cmp(&b.iou_128))
+            .then_with(|| a.kage_name.cmp(&b.kage_name))
+    });
+    let mut t_tsv = BufWriter::new(File::create(out_dir.join("t_junction_gaps.tsv"))?);
+    writeln!(
+        t_tsv,
+        "source\tkage_name\tmatch_kind\tcp\tblock\tstrokes\tgap_count\tmax_gap_kage\tiou_128\tiou_24\tmissing_marks\topened_counters\tnew_counters"
+    )?;
+    for r in &t_gaps {
+        let src = match r.source {
+            SourceSet::Ipamj => "IPAmj",
+            SourceSet::Acgjm => "acgjm",
+        };
+        writeln!(
+            t_tsv,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{:.4}\t{:.4}\t{}\t{}\t{}",
+            src,
+            r.kage_name,
+            r.match_kind,
+            r.cp_str,
+            r.unicode_block,
+            r.stroke_count,
+            r.t_junction_gap_count,
+            r.max_t_junction_gap_kage,
+            r.iou_128,
+            r.iou_24,
+            r.topo.missing_marks,
+            r.topo.opened_counters,
+            r.topo.new_counters
+        )?;
+    }
+    t_tsv.flush()?;
+
+    if !t_gaps.is_empty() {
+        let mut bufs = Vec::new();
+        for r in t_gaps.iter().take(24) {
+            let effective_store = if r.match_kind.starts_with("ai_jgj_") {
+                frozen.unwrap_or(store)
+            } else {
+                store
+            };
+            let exp = expand_glyph(effective_store, &r.kage_name, m_opts.max_depth);
+            let target = AuditTarget {
+                source: r.source,
+                gid: GlyphId::new(r.gid),
+                ref_name: r.kage_name.clone(),
+                kage_name: r.kage_name.clone(),
+                match_kind: r.match_kind.clone(),
+                cp_str: r.cp_str.clone(),
+                unicode_block: r.unicode_block.clone(),
+                is_ivs: false,
+                ref_advance_width: r.ref_advance_width,
+            };
+            let (m128, m24, _, _, _) =
+                render_target_masks(effective_store, &target, &exp.strokes, &m_opts, &g_opts);
+            let ref_font = match r.source {
+                SourceSet::Ipamj => ipamj,
+                SourceSet::Acgjm => acgjm.expect("acgjm target requires RefFont"),
+            };
+            let ref_path = ref_font.extract_kage_outline(GlyphId::new(r.gid))?;
+            let r128 = rasterize_kage_path(&ref_path, 128);
+            let r24 = rasterize_kage_path(&ref_path, 24);
+            let label = format!(
+                "{} ({})\ngaps={} max={:.1} strk={}\nIoU={:.3} open={}",
+                r.kage_name,
+                r.cp_str,
+                r.t_junction_gap_count,
+                r.max_t_junction_gap_kage,
+                r.stroke_count,
+                r.iou_128,
+                r.topo.opened_counters
+            );
+            bufs.push((label, m128, r128, m24, r24));
+        }
+        let sheet_rows: Vec<ContactSheetRow<'_>> = bufs
+            .iter()
+            .map(|(label, m128, r128, m24, r24)| ContactSheetRow {
+                label: label.as_str(),
+                gen_128: m128.as_slice(),
+                ref_128: r128.as_slice(),
+                gen_24: m24.as_slice(),
+                ref_24: r24.as_slice(),
+            })
+            .collect();
+        let (w, h, rgba) = render_contact_sheet(
+            &sheet_rows,
+            "Mincho v6 Confirmed T-Junction Gaps (MINCHO | REF)",
+        );
+        write_png_rgba(&out_dir.join("contact_t_junction_gaps.png"), w, h, &rgba)?;
+    }
+
+    // Asset hazards TSV + grouped summary
+    let ipamj_rows: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| r.source == SourceSet::Ipamj)
+        .collect();
+    let asset_hazards = AssetHazardGroups {
+        ipamj: summarize_hazards(&ipamj_rows),
+        acgjm_clean: summarize_hazards(&gj_clean_rows),
+        acgjm_ai: summarize_hazards(&gj_ai_rows),
+    };
+    let mut hazards: Vec<&QualityRow> = rows
+        .iter()
+        .filter(|r| {
+            r.curve_start_22_strokes > 0
+                || r.tiny_strokes > 0
+                || r.has_oob
+                || r.missing_refs > 0
+                || r.truncated_depth
+                || (r.stroke_count > 0 && !r.gothic_valid_path)
+        })
+        .collect();
+    hazards.sort_by(|a, b| {
+        b.curve_start_22_strokes
+            .cmp(&a.curve_start_22_strokes)
+            .then_with(|| b.tiny_strokes.cmp(&a.tiny_strokes))
+            .then_with(|| b.has_oob.cmp(&a.has_oob))
+            .then_with(|| a.kage_name.cmp(&b.kage_name))
+    });
+    let mut h_tsv = BufWriter::new(File::create(out_dir.join("asset_hazards.tsv"))?);
+    writeln!(
+        h_tsv,
+        "source\tkage_name\tmatch_kind\tcp\tblock\tstrokes\tcurve_start_22\ttiny_strokes\thas_oob\tmissing_refs\ttruncated_depth\tgothic_valid_path"
+    )?;
+    for r in &hazards {
+        let src = match r.source {
+            SourceSet::Ipamj => "IPAmj",
+            SourceSet::Acgjm => "acgjm",
+        };
+        writeln!(
+            h_tsv,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            src,
+            r.kage_name,
+            r.match_kind,
+            r.cp_str,
+            r.unicode_block,
+            r.stroke_count,
+            r.curve_start_22_strokes,
+            r.tiny_strokes,
+            r.has_oob,
+            r.missing_refs,
+            r.truncated_depth,
+            r.gothic_valid_path
+        )?;
+    }
+    h_tsv.flush()?;
+
+    // Cross-style AI GJ summary, TSV, and tri-style PNG
+    let mut ai_sorted = gj_ai_rows.clone();
+    ai_sorted.sort_by(|a, b| {
+        let a_bad =
+            !a.gothic_valid_path || a.gothic_ink > 0.55 || (a.cr_128 > 0 && a.cg_g_128 == 0);
+        let b_bad =
+            !b.gothic_valid_path || b.gothic_ink > 0.55 || (b.cr_128 > 0 && b.cg_g_128 == 0);
+        let a_topo = a.topo.errors() > 0;
+        let b_topo = b.topo.errors() > 0;
+        let a_loss = a.cr_128.saturating_sub(a.cg_g_128);
+        let b_loss = b.cr_128.saturating_sub(b.cg_g_128);
+        b_bad
+            .cmp(&a_bad)
+            .then_with(|| b_loss.cmp(&a_loss))
+            .then_with(|| b_topo.cmp(&a_topo))
+            .then_with(|| b.topo.errors().cmp(&a.topo.errors()))
+            .then_with(|| b.gothic_ink.total_cmp(&a.gothic_ink))
+            .then_with(|| a.iou_128.total_cmp(&b.iou_128))
+            .then_with(|| a.kage_name.cmp(&b.kage_name))
+    });
+
+    let mut ai_tsv = BufWriter::new(File::create(out_dir.join("ai_gj_cross_style.tsv"))?);
+    writeln!(
+        ai_tsv,
+        "kage_name\tmatch_kind\tcp\tstrokes\tref_cg_128\tmincho_iou_128\tmincho_iou_24\tmincho_topo_errors\tmincho_ink\tmincho_cg_128\tgothic_ink_128\tgothic_cg_128\tgothic_cg_24\tgothic_valid_path\tgothic_over_dark\tgothic_counter_collapse\tgothic_counter_loss\tink_delta\ttiny_strokes\tcurve_start_22\tt_junction_gaps"
+    )?;
+    for r in &ai_sorted {
+        let g_over = r.gothic_ink > 0.55;
+        let g_collapse = r.cr_128 > 0 && r.cg_g_128 == 0;
+        let g_loss = r.cr_128.saturating_sub(r.cg_g_128);
+        writeln!(
+            ai_tsv,
+            "{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{}\t{:.4}\t{}\t{:.4}\t{}\t{}\t{}\t{}\t{}\t{}\t{:+.4}\t{}\t{}\t{}",
+            r.kage_name,
+            r.match_kind,
+            r.cp_str,
+            r.stroke_count,
+            r.cr_128,
+            r.iou_128,
+            r.iou_24,
+            r.topo.errors(),
+            r.mincho_ink,
+            r.cg_m_128,
+            r.gothic_ink,
+            r.cg_g_128,
+            r.cg_g_24,
+            r.gothic_valid_path,
+            g_over,
+            g_collapse,
+            g_loss,
+            r.gothic_ink - r.mincho_ink,
+            r.tiny_strokes,
+            r.curve_start_22_strokes,
+            r.t_junction_gap_count
+        )?;
+    }
+    ai_tsv.flush()?;
+
+    if !ai_sorted.is_empty()
+        && let Some(gj) = acgjm
+    {
+        let mut bufs = Vec::new();
+        let effective_store = frozen.unwrap_or(store);
+        for r in ai_sorted.iter().take(24) {
+            let exp = expand_glyph(effective_store, &r.kage_name, m_opts.max_depth);
+            let target = AuditTarget {
+                source: r.source,
+                gid: GlyphId::new(r.gid),
+                ref_name: r.kage_name.clone(),
+                kage_name: r.kage_name.clone(),
+                match_kind: r.match_kind.clone(),
+                cp_str: r.cp_str.clone(),
+                unicode_block: r.unicode_block.clone(),
+                is_ivs: false,
+                ref_advance_width: r.ref_advance_width,
+            };
+            let (m128, m24, g128, g24, _) =
+                render_target_masks(effective_store, &target, &exp.strokes, &m_opts, &g_opts);
+            let ref_path = gj.extract_kage_outline(GlyphId::new(r.gid))?;
+            let r128 = rasterize_kage_path(&ref_path, 128);
+            let label = format!(
+                "{} ({})\nMIoU={:.3} Mtopo={}\nGink={:.3} ctr R{} M{} G{}",
+                r.kage_name,
+                r.match_kind,
+                r.iou_128,
+                r.topo.errors(),
+                r.gothic_ink,
+                r.cr_128,
+                r.cg_m_128,
+                r.cg_g_128
+            );
+            bufs.push((label, r128, m128, g128, m24, g24));
+        }
+        let sheet_rows: Vec<TriStyleContactRow<'_>> = bufs
+            .iter()
+            .map(|(label, r128, m128, g128, m24, g24)| TriStyleContactRow {
+                label: label.as_str(),
+                col1_128: r128.as_slice(),
+                col2_128: m128.as_slice(),
+                col3_128: g128.as_slice(),
+                col2_24: m24.as_slice(),
+                col3_24: g24.as_slice(),
+            })
+            .collect();
+        let (w, h, rgba) = render_tri_style_contact_sheet(
+            &sheet_rows,
+            "AI GJ Cross-Style Worst (REF | MINCHO v6 | GOTHIC v4)",
+            ["REF", "MINCHO", "GOTHIC"],
+        );
+        write_png_rgba(
+            &out_dir.join("contact_ai_gj_cross_style_worst.png"),
+            w,
+            h,
+            &rgba,
+        )?;
+    }
+
+    let ai_clean: Vec<&&QualityRow> = gj_ai_rows.iter().filter(|r| r.is_clean()).collect();
+    let ai_gj_cross_style = AiGjCrossStyleSummary {
+        total_targets: gj_ai_rows.len(),
+        clean_rendered: ai_clean.len(),
+        mincho_mean_iou_128: mean(&ai_clean.iter().map(|r| r.iou_128).collect::<Vec<_>>()),
+        mincho_mean_iou_24: mean(&ai_clean.iter().map(|r| r.iou_24).collect::<Vec<_>>()),
+        mincho_topo_error_glyphs: ai_clean.iter().filter(|r| r.topo.errors() > 0).count(),
+        mincho_missing_marks_total: ai_clean.iter().map(|r| r.topo.missing_marks).sum(),
+        mincho_opened_counters_total: ai_clean.iter().map(|r| r.topo.opened_counters).sum(),
+        mincho_new_counters_total: ai_clean.iter().map(|r| r.topo.new_counters).sum(),
+        t_junction_gap_glyphs: ai_clean
+            .iter()
+            .filter(|r| r.t_junction_gap_count > 0)
+            .count(),
+        mincho_mean_ink: mean(&ai_clean.iter().map(|r| r.mincho_ink).collect::<Vec<_>>()),
+        gothic_mean_ink: mean(&ai_clean.iter().map(|r| r.gothic_ink).collect::<Vec<_>>()),
+        gothic_over_dark_count: ai_clean.iter().filter(|r| r.gothic_ink > 0.55).count(),
+        mincho_zero_ctr_when_ref_nonzero: ai_clean
+            .iter()
+            .filter(|r| r.cr_128 > 0 && r.cg_m_128 == 0)
+            .count(),
+        gothic_zero_ctr_when_ref_nonzero: ai_clean
+            .iter()
+            .filter(|r| r.cr_128 > 0 && r.cg_g_128 == 0)
+            .count(),
+        gothic_ctr_loss_ge2_count: ai_clean
+            .iter()
+            .filter(|r| r.cr_128.saturating_sub(r.cg_g_128) >= 2)
+            .count(),
+        gothic_invalid_path_count: gj_ai_rows
+            .iter()
+            .filter(|r| r.stroke_count > 0 && !r.gothic_valid_path)
+            .count(),
+        curve_start_22_glyphs: gj_ai_rows
+            .iter()
+            .filter(|r| r.curve_start_22_strokes > 0)
+            .count(),
+        tiny_stroke_glyphs: gj_ai_rows.iter().filter(|r| r.tiny_strokes > 0).count(),
+    };
+
+    // Axis 2: Full IPAmj IVS Discrimination Audit
+    let gid_to_target: HashMap<u32, &AuditTarget> =
+        ipamj_targets.iter().map(|t| (t.gid.to_u32(), t)).collect();
+    let cmap_by_char: HashMap<char, GlyphId> = ipamj.codepoint_mappings().collect();
+    let ivs_map = ipamj.ivs_entries();
+    let base_codepoints_total = ivs_map.len();
+
+    let mut groups: Vec<(char, Vec<(String, AuditTarget)>)> = Vec::new();
+    for (&base, variants) in ivs_map {
+        let mut seen_gids = BTreeMap::new();
+        if let Some(&base_gid) = cmap_by_char.get(&base)
+            && let Some(&t) = gid_to_target.get(&base_gid.to_u32())
+        {
+            seen_gids.insert(base_gid.to_u32(), ("base".to_string(), t.clone()));
+        }
+        for &(vs, ivs_gid) in variants {
+            if let Some(&t) = gid_to_target.get(&ivs_gid.to_u32()) {
+                seen_gids
+                    .entry(ivs_gid.to_u32())
+                    .or_insert_with(|| (format!("U+{:04X}", vs as u32), t.clone()));
+            }
+        }
+        if seen_gids.len() >= 2 {
+            let list: Vec<(String, AuditTarget)> = seen_gids.into_values().collect();
+            groups.push((base, list));
+        }
+    }
+    groups.sort_by_key(|(base, _)| *base as u32);
+    let base_codepoints_evaluated = groups.len();
+
+    let pair_batches: Vec<Result<Vec<IvsPairOutput>, EvalError>> = groups
+        .par_iter()
+        .map(|(base, vars)| evaluate_ivs_group(store, ipamj, *base, vars, &m_opts, &g_opts))
+        .collect();
+
+    let mut ivs_pairs = Vec::new();
+    for res in pair_batches {
+        ivs_pairs.extend(res?);
+    }
+    ivs_pairs.sort_by(|a, b| {
+        a.min_margin
+            .total_cmp(&b.min_margin)
+            .then_with(|| a.base_str.cmp(&b.base_str))
+            .then_with(|| a.var_a.cmp(&b.var_a))
+            .then_with(|| a.var_b.cmp(&b.var_b))
+    });
+
+    let mut ivs_tsv = BufWriter::new(File::create(out_dir.join("ivs_audit.tsv"))?);
+    writeln!(
+        ivs_tsv,
+        "base\tvar_a\tgid_a\tkage_a\tvar_b\tgid_b\tkage_b\tsame_kage_name\tref_pair_iou\tmincho_pair_iou\tgothic_pair_iou\town_iou_a\tcross_iou_ab\tmargin_a\town_iou_b\tcross_iou_ba\tmargin_b\tmin_margin\tmincho_confused\tmincho_collapsed\tgothic_collapsed"
+    )?;
+    for p in &ivs_pairs {
+        writeln!(
+            ivs_tsv,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:+.4}\t{:.4}\t{:.4}\t{:+.4}\t{:+.4}\t{}\t{}\t{}",
+            p.base_str,
+            p.var_a,
+            p.gid_a,
+            p.kage_a,
+            p.var_b,
+            p.gid_b,
+            p.kage_b,
+            p.same_kage_name,
+            p.ref_pair_iou,
+            p.mincho_pair_iou,
+            p.gothic_pair_iou,
+            p.own_iou_a,
+            p.cross_iou_ab,
+            p.margin_a,
+            p.own_iou_b,
+            p.cross_iou_ba,
+            p.margin_b,
+            p.min_margin,
+            p.mincho_confused,
+            p.mincho_collapsed,
+            p.gothic_collapsed
+        )?;
+    }
+    ivs_tsv.flush()?;
+
+    let distinct_kage_pairs: Vec<&IvsPairOutput> =
+        ivs_pairs.iter().filter(|p| !p.same_kage_name).collect();
+    let ivs_summary = IvsQualitySummary {
+        base_codepoints_total,
+        base_codepoints_evaluated,
+        pair_count: ivs_pairs.len(),
+        distinct_kage_pair_count: distinct_kage_pairs.len(),
+        same_kage_name_pair_count: ivs_pairs.iter().filter(|p| p.same_kage_name).count(),
+        mincho_mean_ref_pair_iou: mean(
+            &ivs_pairs.iter().map(|p| p.ref_pair_iou).collect::<Vec<_>>(),
+        ),
+        mincho_mean_gen_pair_iou: mean(
+            &ivs_pairs
+                .iter()
+                .map(|p| p.mincho_pair_iou)
+                .collect::<Vec<_>>(),
+        ),
+        gothic_mean_gen_pair_iou: mean(
+            &ivs_pairs
+                .iter()
+                .map(|p| p.gothic_pair_iou)
+                .collect::<Vec<_>>(),
+        ),
+        mincho_mean_min_margin: mean(
+            &distinct_kage_pairs
+                .iter()
+                .map(|p| p.min_margin)
+                .collect::<Vec<_>>(),
+        ),
+        mincho_confused_count: ivs_pairs.iter().filter(|p| p.mincho_confused).count(),
+        mincho_collapsed_count: ivs_pairs.iter().filter(|p| p.mincho_collapsed).count(),
+        gothic_collapsed_count: ivs_pairs.iter().filter(|p| p.gothic_collapsed).count(),
+    };
+
+    let report = QualityAuditReport {
+        total_queued,
+        total_evaluated: rows.len(),
+        ref_empty_count,
+        overall_all: summarize_cohort("overall_all", &all_refs),
+        kanji_1_6: summarize_cohort("kanji_1_6", &k_1_6),
+        kanji_7_12: summarize_cohort("kanji_7_12", &k_7_12),
+        kanji_13_18: summarize_cohort("kanji_13_18", &k_13_18),
+        kanji_19_24: summarize_cohort("kanji_19_24", &k_19_24),
+        kanji_25_plus: summarize_cohort("kanji_25_plus", &k_25_plus),
+        kana: summarize_cohort("kana", &kana_rows),
+        ascii_halfwidth: summarize_cohort("ascii_halfwidth", &ascii_hw_rows),
+        nonkanji_fullwidth: summarize_cohort("nonkanji_fullwidth", &nonkanji_fw_rows),
+        acgjm_clean: summarize_cohort("acgjm_clean", &gj_clean_rows),
+        acgjm_ai: summarize_cohort("acgjm_ai", &gj_ai_rows),
+        ivs_summary,
+        ai_gj_cross_style,
+        asset_hazards,
+    };
+
+    fs::write(
+        out_dir.join("quality_summary.json"),
+        serde_json::to_string_pretty(&report)?,
+    )?;
+
+    Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_kage_format::{EndpointCode, MemoryGlyphStore, Point2, expand_glyph};
+
+    fn solid_box_mask(x0: usize, y0: usize, x1: usize, y1: usize) -> Vec<u8> {
+        let mut mask = vec![0u8; 128 * 128];
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                mask[y * 128 + x] = 255;
+            }
+        }
+        mask
+    }
+
+    #[test]
+    fn topology_summary_detects_missing_marks_and_opened_counters() {
+        let mut closed = vec![0u8; 128 * 128];
+        for y in 20..100 {
+            for x in 20..100 {
+                if !(26..94).contains(&x) || !(26..94).contains(&y) {
+                    closed[y * 128 + x] = 255;
+                }
+            }
+        }
+        let mut divided = closed.clone();
+        for x in 26..94 {
+            for y in 58..64 {
+                divided[y * 128 + x] = 255;
+            }
+        }
+        let dot = solid_box_mask(54, 108, 66, 118);
+        let mut divided_with_dot = divided.clone();
+        for (dst, &src) in divided_with_dot.iter_mut().zip(dot.iter()) {
+            *dst = (*dst).max(src);
+        }
+
+        let topo = compute_topology_summary(&divided_with_dot, &closed);
+        assert_eq!(topo.missing_marks, 1);
+        assert_eq!(topo.opened_counters, 1);
+        assert_eq!(topo.new_counters, 0);
+        assert_eq!(topo.cc_diff, -1);
+
+        let rev = compute_topology_summary(&closed, &divided);
+        assert_eq!(rev.opened_counters, 0);
+        assert_eq!(rev.new_counters, 1);
+    }
+
+    #[test]
+    fn t_junction_gap_detector_confirms_broken_orthogonal_join() {
+        let mut store = MemoryGlyphStore::new();
+        // Horizontal bar ends at x=94, 6 KAGE units short of vertical stem at x=100
+        store.insert("tgap", "1:0:0:100:20:100:180$1:0:2:30:100:94:100");
+        let exp = expand_glyph(&store, "tgap", 12);
+        let m_opts = RenderOptions::default();
+        let gen_path = render_strokes(&exp.strokes, &m_opts).unwrap();
+        let gen_128 = rasterize_kage_path(&gen_path, 128);
+
+        let mut full_store = MemoryGlyphStore::new();
+        full_store.insert("tfull", "1:0:0:100:20:100:180$1:0:2:30:100:100:100");
+        let full_exp = expand_glyph(&full_store, "tfull", 12);
+        let ref_path = render_strokes(&full_exp.strokes, &m_opts).unwrap();
+        let ref_128 = rasterize_kage_path(&ref_path, 128);
+
+        // Zero out any tiny tip overshoot between x=61..64 on y=62..66 so gen clearly has a bridge gap
+        let mut gapped = gen_128.clone();
+        for y in 61..67 {
+            for x in 60..63 {
+                gapped[y * 128 + x] = 0;
+            }
+        }
+        let (gaps, max_gap) = detect_t_junction_gaps(&exp.strokes, &gapped, &ref_128);
+        assert_eq!(gaps, 1);
+        assert!((max_gap - 6.0).abs() < 0.1);
+
+        let (closed_gaps, _) = detect_t_junction_gaps(&full_exp.strokes, &ref_128, &ref_128);
+        assert_eq!(closed_gaps, 0);
+    }
+
+    #[test]
+    fn asset_hazard_counts_curve_start_22_and_tiny_strokes() {
+        let strokes = vec![
+            ExpandedStroke::QuadCurve {
+                modifier: 0,
+                head: EndpointCode::from_raw(22),
+                tail: EndpointCode::from_raw(0),
+                p1: Point2::new(50.0, 50.0),
+                p2: Point2::new(60.0, 80.0),
+                p3: Point2::new(80.0, 120.0),
+            },
+            ExpandedStroke::Straight {
+                modifier: 0,
+                head: EndpointCode::from_raw(0),
+                tail: EndpointCode::from_raw(0),
+                p1: Point2::new(100.0, 100.0),
+                p2: Point2::new(104.0, 103.0),
+            },
+        ];
+        let (c22, tiny) = count_asset_hazards(&strokes);
+        assert_eq!(c22, 1);
+        assert_eq!(tiny, 1);
+    }
+
+    #[test]
+    fn cohort_quality_stats_computes_stddev_and_retention() {
+        let r1 = QualityRow {
+            source: SourceSet::Ipamj,
+            gid: 1,
+            kage_name: "u4e00".into(),
+            match_kind: "post_u".into(),
+            cp_str: "U+4E00".into(),
+            unicode_block: "CJK_URO".into(),
+            ref_advance_width: 2048,
+            stroke_count: 1,
+            missing_refs: 0,
+            truncated_depth: false,
+            has_oob: false,
+            curve_start_22_strokes: 0,
+            tiny_strokes: 0,
+            iou_128: 0.8,
+            iou_48: 0.75,
+            iou_24: 0.7,
+            iou_16: 0.65,
+            mincho_ink: 0.2,
+            ink_diff: 0.0,
+            mincho_bbox_w: 160.0,
+            mincho_bbox_h: 20.0,
+            cr_128: 0,
+            cg_m_128: 1,
+            cg_m_24: 1,
+            topo: TopoSummary::default(),
+            t_junction_gap_count: 0,
+            max_t_junction_gap_kage: 0.0,
+            gothic_valid_path: true,
+            gothic_ink: 0.3,
+            gothic_bbox_w: 160.0,
+            gothic_bbox_h: 22.0,
+            cg_g_128: 1,
+            cg_g_24: 0,
+        };
+        let mut r2 = r1.clone();
+        r2.mincho_ink = 0.4;
+        r2.gothic_ink = 0.6;
+        let s = summarize_cohort("test", &[&r1, &r2]);
+        assert_eq!(s.clean_count, 2);
+        assert!((s.mincho_mean_ink - 0.3).abs() < 1e-6);
+        assert!((s.mincho_ink_stddev - 0.1).abs() < 1e-6);
+        assert_eq!(s.gothic_over_dark_count, 1);
+        assert!((s.gothic_counter_24_retention - 0.0).abs() < 1e-6);
+    }
+}

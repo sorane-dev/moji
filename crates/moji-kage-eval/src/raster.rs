@@ -344,6 +344,194 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
     (width, height, rgba)
 }
 
+/// Row entry for 3-column cross-style contact sheets (e.g. `REF | Mincho | Gothic | 24M | 24G`).
+pub struct TriStyleContactRow<'a> {
+    pub label: &'a str,
+    pub col1_128: &'a [u8],
+    pub col2_128: &'a [u8],
+    pub col3_128: &'a [u8],
+    pub col2_24: &'a [u8],
+    pub col3_24: &'a [u8],
+}
+
+/// Render a multi-row diagnostic PNG (`Label | Col1 128 | Col2 128 | Col3 128 | 24px Col2 | 24px Col3`).
+pub fn render_tri_style_contact_sheet(
+    rows: &[TriStyleContactRow<'_>],
+    title: &str,
+    col_headers: [&str; 3],
+) -> (u32, u32, Vec<u8>) {
+    let cell = 128u32;
+    let label_w = 240u32;
+    let pad = 8u32;
+    let small_cell = 64u32;
+    let header_h = 28u32;
+    let row_h = cell + pad;
+    let width = pad + label_w + pad + cell * 3 + pad * 3 + small_cell * 2 + pad * 2;
+    let height = header_h + (rows.len() as u32).max(1) * row_h + pad;
+
+    let mut rgba = vec![248u8; (width * height * 4) as usize];
+    draw_text(&mut rgba, width, height, pad, 8, title, 2, [30, 30, 30]);
+    let x_c1 = pad + label_w + pad;
+    let x_c2 = x_c1 + cell + pad;
+    let x_c3 = x_c2 + cell + pad;
+    let x_24_2 = x_c3 + cell + pad;
+    let x_24_3 = x_24_2 + small_cell + pad;
+    draw_text(
+        &mut rgba,
+        width,
+        height,
+        x_c1 + 24,
+        10,
+        col_headers[0],
+        2,
+        [40, 40, 40],
+    );
+    draw_text(
+        &mut rgba,
+        width,
+        height,
+        x_c2 + 18,
+        10,
+        col_headers[1],
+        2,
+        [40, 40, 40],
+    );
+    draw_text(
+        &mut rgba,
+        width,
+        height,
+        x_c3 + 18,
+        10,
+        col_headers[2],
+        2,
+        [40, 40, 40],
+    );
+    draw_text(
+        &mut rgba,
+        width,
+        height,
+        x_24_2 + 4,
+        10,
+        "24M",
+        2,
+        [40, 40, 40],
+    );
+    draw_text(
+        &mut rgba,
+        width,
+        height,
+        x_24_3 + 4,
+        10,
+        "24G",
+        2,
+        [40, 40, 40],
+    );
+
+    for (idx, row) in rows.iter().enumerate() {
+        let y0 = header_h + idx as u32 * row_h;
+        fill_rect(
+            &mut rgba,
+            width,
+            height,
+            0,
+            y0 - 2,
+            width,
+            1,
+            [220, 220, 220],
+        );
+        for (li, line) in row.label.lines().take(3).enumerate() {
+            draw_text(
+                &mut rgba,
+                width,
+                height,
+                pad,
+                y0 + 14 + li as u32 * 22,
+                line,
+                2,
+                [25, 25, 25],
+            );
+        }
+        draw_box(
+            &mut rgba,
+            width,
+            height,
+            x_c1,
+            y0,
+            cell,
+            cell,
+            [255, 255, 255],
+            [200, 200, 200],
+        );
+        draw_box(
+            &mut rgba,
+            width,
+            height,
+            x_c2,
+            y0,
+            cell,
+            cell,
+            [255, 255, 255],
+            [200, 200, 200],
+        );
+        draw_box(
+            &mut rgba,
+            width,
+            height,
+            x_c3,
+            y0,
+            cell,
+            cell,
+            [255, 255, 255],
+            [200, 200, 200],
+        );
+        draw_box(
+            &mut rgba,
+            width,
+            height,
+            x_24_2,
+            y0 + 32,
+            small_cell,
+            small_cell,
+            [255, 255, 255],
+            [200, 200, 200],
+        );
+        draw_box(
+            &mut rgba,
+            width,
+            height,
+            x_24_3,
+            y0 + 32,
+            small_cell,
+            small_cell,
+            [255, 255, 255],
+            [200, 200, 200],
+        );
+        blit_ink(&mut rgba, width, height, x_c1, y0, cell, row.col1_128);
+        blit_ink(&mut rgba, width, height, x_c2, y0, cell, row.col2_128);
+        blit_ink(&mut rgba, width, height, x_c3, y0, cell, row.col3_128);
+        blit_ink(
+            &mut rgba,
+            width,
+            height,
+            x_24_2 + 20,
+            y0 + 36,
+            24,
+            row.col2_24,
+        );
+        blit_ink(
+            &mut rgba,
+            width,
+            height,
+            x_24_3 + 20,
+            y0 + 36,
+            24,
+            row.col3_24,
+        );
+    }
+
+    (width, height, rgba)
+}
+
 fn set_px(rgba: &mut [u8], w: u32, h: u32, x: u32, y: u32, rgb: [u8; 3]) {
     if x < w && y < h {
         let idx = ((y * w + x) * 4) as usize;
