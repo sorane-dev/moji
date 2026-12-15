@@ -107,6 +107,11 @@ fn line_intersection_clamped(
 
 /// Remove inner offset bowties where high curvature causes edge segments to fold backwards
 /// relative to the centerline progression, preserving `pts[0]` and `pts[n - 1]` for caps.
+///
+/// If curvature exceeds offset radius across the entire stroke span so that both endpoints and
+/// the overall chord invert relative to the centerline (e.g. tiny semicircular arcs stroked at
+/// Gothic weight), collapse the inverted edge to a single interior pinch point to avoid
+/// bowtie self-intersections.
 fn remove_inner_cusps(samples: &[RibbonSample], pts: &[Point]) -> Vec<Point> {
     let n = pts.len();
     if n < 4 || samples.len() != n {
@@ -117,6 +122,24 @@ fn remove_inner_cusps(samples: &[RibbonSample], pts: &[Point]) -> Vec<Point> {
     let is_fold = |k: usize| -> bool {
         c_dir[k].hypot2() > 1e-12 && (pts[k + 1] - pts[k]).dot(c_dir[k]) < -1e-6
     };
+
+    let fold_count = (0..n - 1).filter(|&k| is_fold(k)).count();
+    let center_chord = samples[n - 1].pos - samples[0].pos;
+    let side_chord = pts[n - 1] - pts[0];
+    let full_inversion = fold_count == n - 1
+        || (fold_count >= 2 && center_chord.hypot2() > 1e-6 && side_chord.dot(center_chord) <= 0.0);
+    if full_inversion {
+        let pinch = if center_chord.hypot2() > 1e-4 {
+            samples[0].pos.midpoint(samples[n - 1].pos)
+        } else {
+            let inv = 1.0 / (n as f64);
+            let sum = samples
+                .iter()
+                .fold(Vec2::ZERO, |acc, s| acc + Vec2::new(s.pos.x, s.pos.y));
+            Point::new(sum.x * inv, sum.y * inv)
+        };
+        return vec![pinch];
+    }
 
     let mut out = Vec::with_capacity(n);
     out.push(pts[0]);
@@ -177,8 +200,281 @@ fn is_collinear_run(clean: &[Point], i: usize, j: usize) -> bool {
     len > prev_proj
 }
 
-/// Emit `pts` by collapsing collinear straight runs to `LineTo` and emitting C1-joined
-/// Catmull-Rom `CurveTo` splines across curved spans.
+#[inline]
+fn eval_cubic_pos(p0: Point, c1: Point, c2: Point, p3: Point, u: f64) -> Point {
+    let mt = 1.0 - u;
+    let b0 = mt * mt * mt;
+    let b1 = 3.0 * mt * mt * u;
+    let b2 = 3.0 * mt * u * u;
+    let b3 = u * u * u;
+    Point::new(
+        b0 * p0.x + b1 * c1.x + b2 * c2.x + b3 * p3.x,
+        b0 * p0.y + b1 * c1.y + b2 * c2.y + b3 * p3.y,
+    )
+}
+
+#[inline]
+fn eval_cubic_and_derivs(
+    p0: Point,
+    c1: Point,
+    c2: Point,
+    p3: Point,
+    u: f64,
+) -> (Point, Vec2, Vec2) {
+    let mt = 1.0 - u;
+    let b0 = mt * mt * mt;
+    let b1 = 3.0 * mt * mt * u;
+    let b2 = 3.0 * mt * u * u;
+    let b3 = u * u * u;
+    let q = Point::new(
+        b0 * p0.x + b1 * c1.x + b2 * c2.x + b3 * p3.x,
+        b0 * p0.y + b1 * c1.y + b2 * c2.y + b3 * p3.y,
+    );
+    let d1 = (c1 - p0) * 3.0;
+    let d2 = (c2 - c1) * 3.0;
+    let d3 = (p3 - c2) * 3.0;
+    let qp = d1 * (mt * mt) + d2 * (2.0 * mt * u) + d3 * (u * u);
+    let qpp = (d2 - d1) * (2.0 * mt) + (d3 - d2) * (2.0 * u);
+    (q, qp, qpp)
+}
+
+#[inline]
+fn solve_cubic_handles(
+    pts: &[Point],
+    t_hat1: Vec2,
+    t_hat2: Vec2,
+    u: &[f64],
+    chord: f64,
+    arc_len: f64,
+) -> (Point, Point, bool) {
+    let k = pts.len() - 1;
+    let p0 = pts[0];
+    let p3 = pts[k];
+
+    let mut c00 = 0.0_f64;
+    let mut c01 = 0.0_f64;
+    let mut c11 = 0.0_f64;
+    let mut r0 = 0.0_f64;
+    let mut r1 = 0.0_f64;
+
+    for i in 0..=k {
+        let ui = u[i];
+        let mt = 1.0 - ui;
+        let b0 = mt * mt * mt;
+        let b1 = 3.0 * mt * mt * ui;
+        let b2 = 3.0 * mt * ui * ui;
+        let b3 = ui * ui * ui;
+
+        let a1 = t_hat1 * b1;
+        let a2 = t_hat2 * b2;
+        c00 += a1.dot(a1);
+        c01 += a1.dot(a2);
+        c11 += a2.dot(a2);
+
+        let b01 = b0 + b1;
+        let b23 = b2 + b3;
+        let base_x = p0.x * b01 + p3.x * b23;
+        let base_y = p0.y * b01 + p3.y * b23;
+        let rhs = Vec2::new(pts[i].x - base_x, pts[i].y - base_y);
+        r0 += rhs.dot(a1);
+        r1 += rhs.dot(a2);
+    }
+
+    let det = c00 * c11 - c01 * c01;
+    let min_alpha = 1e-5 * arc_len;
+    let max_alpha = 0.75 * arc_len;
+    if det.abs() > 1e-12 {
+        let a1 = (r0 * c11 - r1 * c01) / det;
+        let a2 = (c00 * r1 - c01 * r0) / det;
+        if a1.is_finite()
+            && a2.is_finite()
+            && a1 > min_alpha
+            && a1 <= max_alpha
+            && a2 > min_alpha
+            && a2 <= max_alpha
+        {
+            return (p0 + t_hat1 * a1, p3 + t_hat2 * a2, true);
+        }
+    }
+
+    let fallback = chord / 3.0;
+    (p0 + t_hat1 * fallback, p3 + t_hat2 * fallback, false)
+}
+
+fn emit_hermite_span(path: &mut BezPath, pts: &[Point], dirs: &[Vec2]) {
+    for i in 0..pts.len() - 1 {
+        let p0 = pts[i];
+        let p1 = pts[i + 1];
+        let d = p1 - p0;
+        let chord = d.hypot();
+        if chord < 1e-6 {
+            continue;
+        }
+        let dir = d / chord;
+        let t0 = if dirs[i].hypot2() > 0.5 { dirs[i] } else { dir };
+        let t1 = if dirs[i + 1].hypot2() > 0.5 {
+            dirs[i + 1]
+        } else {
+            dir
+        };
+        if t0.dot(dir) > 0.0
+            && t1.dot(dir) > 0.0
+            && t0.cross(dir).abs() <= 0.02
+            && t1.cross(dir).abs() <= 0.02
+        {
+            path.line_to(p1);
+            continue;
+        }
+        let handle = chord / 3.0;
+        path.curve_to(p0 + t0 * handle, p1 - t1 * handle, p1);
+    }
+}
+
+fn fit_cubic_span(path: &mut BezPath, pts: &[Point], dirs: &[Vec2], depth: usize) {
+    const FIT_TOL: f64 = 0.06;
+    const FIT_TOL_SQ: f64 = FIT_TOL * FIT_TOL;
+    const LINE_TOL: f64 = 0.02;
+
+    let k = pts.len() - 1;
+    if k == 0 {
+        return;
+    }
+    if k == 1 {
+        emit_hermite_span(path, pts, dirs);
+        return;
+    }
+
+    let p0 = pts[0];
+    let p3 = pts[k];
+    let chord_vec = p3 - p0;
+    let chord = chord_vec.hypot();
+
+    // Shortcut to LineTo if interior points and endpoint tangents are collinear within LINE_TOL.
+    if chord >= 1e-6 {
+        let cdir = chord_vec / chord;
+        let mut straight = true;
+        let mut prev_proj = 0.0_f64;
+        for &p in &pts[1..k] {
+            let rel = p - p0;
+            let proj = rel.dot(cdir);
+            if proj <= prev_proj || proj >= chord {
+                straight = false;
+                break;
+            }
+            if cdir.cross(rel).abs() > LINE_TOL {
+                straight = false;
+                break;
+            }
+            prev_proj = proj;
+        }
+        if straight
+            && (dirs[0].hypot2() < 0.5
+                || (dirs[0].dot(cdir) > 0.0 && dirs[0].cross(cdir).abs() <= 0.06))
+            && (dirs[k].hypot2() < 0.5
+                || (dirs[k].dot(cdir) > 0.0 && dirs[k].cross(cdir).abs() <= 0.06))
+        {
+            path.line_to(p3);
+            return;
+        }
+    }
+
+    let t_hat1 = if dirs[0].hypot2() > 0.5 {
+        dirs[0]
+    } else {
+        unit_or_default(pts[1] - p0, Vec2::new(1.0, 0.0))
+    };
+    let t_hat2 = -if dirs[k].hypot2() > 0.5 {
+        dirs[k]
+    } else {
+        unit_or_default(p3 - pts[k - 1], Vec2::new(1.0, 0.0))
+    };
+
+    let mut stack_u = [0.0_f64; 64];
+    let mut heap_u: Vec<f64>;
+    let u: &mut [f64] = if k < 64 {
+        &mut stack_u[..=k]
+    } else {
+        heap_u = vec![0.0_f64; k + 1];
+        &mut heap_u[..=k]
+    };
+
+    let mut arc_len = 0.0_f64;
+    u[0] = 0.0;
+    for i in 1..=k {
+        arc_len += (pts[i] - pts[i - 1]).hypot();
+        u[i] = arc_len;
+    }
+    if arc_len < 1e-6 {
+        return;
+    }
+    let inv_arc = 1.0 / arc_len;
+    for ui in &mut u[1..k] {
+        *ui *= inv_arc;
+    }
+    u[k] = 1.0;
+
+    let (mut c1, mut c2, mut ls_valid) =
+        solve_cubic_handles(pts, t_hat1, t_hat2, u, chord, arc_len);
+
+    let measure_error = |c1: Point, c2: Point, u: &[f64]| -> (f64, usize) {
+        let mut max_sq = 0.0_f64;
+        let mut split_idx = k / 2;
+        for i in 1..k {
+            let q = eval_cubic_pos(p0, c1, c2, p3, u[i]);
+            let d2 = (q - pts[i]).hypot2();
+            if d2 > max_sq {
+                max_sq = d2;
+                split_idx = i;
+            }
+        }
+        (max_sq, split_idx)
+    };
+
+    let (mut max_err_sq, mut split_idx) = measure_error(c1, c2, u);
+
+    if max_err_sq > FIT_TOL_SQ && max_err_sq < FIT_TOL_SQ * 16.0 {
+        for i in 1..k {
+            let (q, qp, qpp) = eval_cubic_and_derivs(p0, c1, c2, p3, u[i]);
+            let diff = q - pts[i];
+            let num = diff.dot(qp);
+            let den = qp.dot(qp) + diff.dot(qpp);
+            if den.abs() > 1e-12 {
+                let u_new = u[i] - num / den;
+                if u_new.is_finite() {
+                    u[i] = u_new.clamp(0.0, 1.0);
+                }
+            }
+        }
+        let solved = solve_cubic_handles(pts, t_hat1, t_hat2, u, chord, arc_len);
+        c1 = solved.0;
+        c2 = solved.1;
+        ls_valid = solved.2;
+        let remeasured = measure_error(c1, c2, u);
+        max_err_sq = remeasured.0;
+        split_idx = remeasured.1;
+    }
+
+    if max_err_sq <= FIT_TOL_SQ {
+        path.curve_to(c1, c2, p3);
+        return;
+    }
+
+    if depth >= 6 {
+        if ls_valid {
+            path.curve_to(c1, c2, p3);
+        } else {
+            emit_hermite_span(path, pts, dirs);
+        }
+        return;
+    }
+
+    let split = split_idx.clamp(1, k - 1);
+    fit_cubic_span(path, &pts[..=split], &dirs[..=split], depth + 1);
+    fit_cubic_span(path, &pts[split..], &dirs[split..], depth + 1);
+}
+
+/// Emit `pts` by collapsing collinear straight runs to `LineTo` and fitting compact
+/// C1/G1 cubic `CurveTo` splines across curved spans.
 fn append_smooth_polyline(path: &mut BezPath, pts: &[Point]) {
     if pts.len() < 2 {
         return;
@@ -236,7 +532,14 @@ fn append_smooth_polyline(path: &mut BezPath, pts: &[Point]) {
             path.line_to(clean[span_end]);
             return;
         }
-        let mut dirs = vec![Vec2::ZERO; count];
+        let mut stack_dirs = [Vec2::ZERO; 64];
+        let mut heap_dirs: Vec<Vec2>;
+        let dirs: &mut [Vec2] = if count <= 64 {
+            &mut stack_dirs[..count]
+        } else {
+            heap_dirs = vec![Vec2::ZERO; count];
+            &mut heap_dirs[..count]
+        };
         for (local, dir_slot) in dirs.iter_mut().enumerate() {
             let g = span_start + local;
             if local == 0
@@ -261,26 +564,7 @@ fn append_smooth_polyline(path: &mut BezPath, pts: &[Point]) {
             let len = d.hypot();
             *dir_slot = if len > 1e-9 { d / len } else { Vec2::ZERO };
         }
-        for local in 0..count - 1 {
-            let p0 = clean[span_start + local];
-            let p1 = clean[span_start + local + 1];
-            let chord = (p1 - p0).hypot();
-            if chord < 1e-6 {
-                continue;
-            }
-            let handle = chord / 3.0;
-            let c1 = if dirs[local].hypot2() > 0.5 {
-                p0 + dirs[local] * handle
-            } else {
-                p0.lerp(p1, 1.0 / 3.0)
-            };
-            let c2 = if dirs[local + 1].hypot2() > 0.5 {
-                p1 - dirs[local + 1] * handle
-            } else {
-                p0.lerp(p1, 2.0 / 3.0)
-            };
-            path.curve_to(c1, c2, p1);
-        }
+        fit_cubic_span(path, &clean[span_start..=span_end], dirs, 0);
     };
 
     let mut pos = 0usize;

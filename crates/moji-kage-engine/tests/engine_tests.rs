@@ -805,10 +805,16 @@ fn remove_overlaps_checked_handles_gothic_u2171_without_hanging() {
     };
 
     let raw = render_gothic_glyph(&store, "u2171", &opts).unwrap();
+    let t0 = std::time::Instant::now();
     let (cleaned, ok) = remove_overlaps_checked(&raw);
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     assert!(
         ok,
         "expected Gothic u2171 overlap removal to succeed without hanging"
+    );
+    assert!(
+        elapsed_ms < 200.0,
+        "expected Gothic u2171 overlap removal < 200ms, got {elapsed_ms:.2}ms"
     );
     assert!(!cleaned.elements().is_empty());
     let stats = inspect_outline(&cleaned);
@@ -827,4 +833,211 @@ fn remove_overlaps_checked_handles_gothic_u2171_without_hanging() {
             "expected high raster IoU for cleaned u2171, got {iou:.4}"
         );
     }
+}
+
+#[cfg(feature = "boolean-ops")]
+#[test]
+fn remove_overlaps_checked_handles_gothic_u0145_and_u0156_fast_without_spike() {
+    use std::time::Instant;
+
+    use kurbo::Shape;
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, inspect_outline, remove_overlaps_checked,
+        render_gothic_glyph,
+    };
+    use moji_kage_format::MemoryGlyphStore;
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert(
+        "u004e",
+        "1:7032:32:20:33:20:168$1:7032:32:20:31:80:170$1:7032:32:24:31:80:160$1:7032:32:28:31:80:152$1:7032:32:80:33:80:168$1:0:2:6:33:22:33$1:0:2:6:168:34:168$1:0:2:66:33:94:33",
+    );
+    store.insert(
+        "u0052",
+        "1:32:32:29:33:29:168$1:0:2:9:33:52:33$2:32:7:84:66:83:33:43:32$1:2:2:28:101:50:101$2:32:7:84:64:83:99:46:101$1:32:32:49:101:80:170$1:0:2:9:168:49:168$1:0:2:74:168:97:168",
+    );
+    let u002e_def = "6:32:0:50:155:44:155:44:164:50:164$6:32:0:50:155:56:155:56:164:50:164$1:32:32:50:154:50:165";
+    store.insert("u002e", u002e_def);
+    store.insert("u002e@4", u002e_def);
+    store.insert(
+        "u002c",
+        "99:0:0:0:0:200:200:u002e$2:32:7:55:159:61:179:36:192",
+    );
+    store.insert(
+        "u002c@5",
+        "99:0:0:0:0:200:200:u002e@4$2:32:7:55:159:61:179:36:192",
+    );
+    store.insert("u0326", "99:0:0:0:55:200:220:u002c");
+    store.insert("u0326@2", "99:0:0:0:55:200:220:u002c@5");
+    store.insert(
+        "u0145",
+        "99:0:0:0:0:200:200:u004e$99:0:0:0:0:200:200:u0326@2",
+    );
+    store.insert("u0156", "99:0:0:0:0:200:200:u0052$99:0:0:0:0:200:200:u0326");
+
+    let preset_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v3.json"))
+            .expect("valid gothic-v3.json");
+    let params: GothicParams =
+        serde_json::from_value(preset_json["params"].clone()).expect("valid gothic-v3 params");
+    let opts = GothicRenderOptions {
+        params,
+        ..GothicRenderOptions::default()
+    };
+
+    for glyph in ["u0145", "u0156"] {
+        let raw = render_gothic_glyph(&store, glyph, &opts).unwrap();
+        let t0 = Instant::now();
+        let (cleaned, ok) = remove_overlaps_checked(&raw);
+        let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        assert!(ok, "expected Gothic {glyph} overlap removal to succeed");
+        assert!(
+            elapsed_ms < 200.0,
+            "expected {glyph} overlap removal < 200ms, got {elapsed_ms:.2}ms"
+        );
+        let stats = inspect_outline(&cleaned);
+        assert_eq!(stats.non_finite_coords, 0);
+        assert!(stats.outer_contours >= 1);
+        assert!((cleaned.bounding_box().width() - raw.bounding_box().width()).abs() < 1.0);
+        assert!((cleaned.bounding_box().height() - raw.bounding_box().height()).abs() < 1.0);
+
+        #[cfg(feature = "raster")]
+        {
+            let raw_mask = moji_kage_engine::rasterize_path_f32(&raw, 128);
+            let clean_mask = moji_kage_engine::rasterize_path_f32(&cleaned, 128);
+            let iou = moji_kage_engine::iou_masks(&raw_mask, &clean_mask, 0.5);
+            assert!(
+                iou >= 0.95,
+                "expected high raster IoU for cleaned {glyph}, got {iou:.4}"
+            );
+        }
+    }
+}
+
+#[test]
+fn ribbon_cubic_fitting_reduces_commands_and_handles_inverted_semicircle() {
+    use kurbo::{ParamCurve, PathEl, Point, QuadBez, Shape, Vec2};
+    use moji_kage_engine::inspect_outline;
+    use moji_kage_engine::ribbon::{RibbonCap, RibbonSample, build_ribbon};
+
+    // 1. 20-sample smooth curved stroke should fit into <= 8 CurveTo commands with accurate area.
+    let q = QuadBez::new(
+        Point::new(130.0, 30.0),
+        Point::new(110.0, 110.0),
+        Point::new(40.0, 170.0),
+    );
+    let curve_samples: Vec<RibbonSample> = (0..20)
+        .map(|i| {
+            let u = i as f64 / 19.0;
+            let pos = q.eval(u);
+            let d = (q.p1 - q.p0) * (2.0 * (1.0 - u)) + (q.p2 - q.p1) * (2.0 * u);
+            let w = 6.0 * (1.0 - 0.5 * u);
+            RibbonSample {
+                pos,
+                tangent: d.normalize(),
+                top_w: w,
+                bot_w: w,
+            }
+        })
+        .collect();
+    let path = build_ribbon(&curve_samples, RibbonCap::Flat, RibbonCap::Flat);
+    let curve_count = path
+        .elements()
+        .iter()
+        .filter(|el| matches!(el, PathEl::CurveTo(..)))
+        .count();
+    assert!(
+        curve_count <= 8,
+        "expected fitted cubics <= 8, got {curve_count}"
+    );
+    assert_eq!(inspect_outline(&path).non_finite_coords, 0);
+    assert!(
+        path.area() > 1100.0 && path.area() < 1700.0,
+        "unexpected fitted ribbon area: {}",
+        path.area()
+    );
+
+    // 2. Tiny semicircle (radius=3.7) with half_w=5.5 > radius must pinch cleanly without bowtie.
+    let n = 15usize;
+    let semi_samples: Vec<RibbonSample> = (0..n)
+        .map(|i| {
+            let u = i as f64 / (n - 1) as f64;
+            let theta = std::f64::consts::PI * u;
+            let pos = Point::new(50.0 - 3.7 * theta.sin(), 160.0 - 3.7 * theta.cos());
+            let tan = Vec2::new(-theta.cos(), theta.sin()).normalize();
+            RibbonSample {
+                pos,
+                tangent: tan,
+                top_w: 5.5,
+                bot_w: 5.5,
+            }
+        })
+        .collect();
+    let semi_path = build_ribbon(&semi_samples, RibbonCap::Flat, RibbonCap::Flat);
+    assert_eq!(inspect_outline(&semi_path).non_finite_coords, 0);
+    assert!(semi_path.area() > 20.0, "semi area={}", semi_path.area());
+    let bb = semi_path.bounding_box();
+    assert!(bb.max_x() <= 51.0 && bb.min_x() >= 40.0, "bbox={bb:?}");
+
+    #[cfg(feature = "boolean-ops")]
+    {
+        let (cleaned, ok) = moji_kage_engine::remove_overlaps_checked(&semi_path);
+        assert!(ok);
+        assert!(cleaned.area() > 20.0);
+    }
+}
+
+#[test]
+fn svg_serializer_is_compact_and_roundtrips_with_kurbo() {
+    use kurbo::{BezPath, PathEl, Point};
+    use moji_kage_engine::{to_svg_document, to_svg_path};
+
+    let mut path = BezPath::new();
+    path.move_to(Point::new(10.0, -0.001));
+    path.line_to(Point::new(25.5, 40.25));
+    path.quad_to(Point::new(30.10, 50.00), Point::new(40.0, 60.75));
+    path.curve_to(
+        Point::new(45.125, 65.0),
+        Point::new(50.0, 70.20),
+        Point::new(60.0, 80.0),
+    );
+    path.close_path();
+
+    let d = to_svg_path(&path);
+    assert_eq!(
+        d,
+        "M10,0L25.5,40.25Q30.1,50 40,60.75C45.13,65 50,70.2 60,80Z"
+    );
+
+    let parsed = BezPath::from_svg(&d).expect("kurbo should parse compact SVG path");
+    assert_eq!(parsed.elements().len(), path.elements().len());
+    for (orig, rec) in path.elements().iter().zip(parsed.elements().iter()) {
+        match (orig, rec) {
+            (PathEl::MoveTo(a), PathEl::MoveTo(b)) | (PathEl::LineTo(a), PathEl::LineTo(b)) => {
+                assert!((a.x - b.x).abs() <= 0.01 && (a.y - b.y).abs() <= 0.01);
+            }
+            (PathEl::QuadTo(a1, a2), PathEl::QuadTo(b1, b2)) => {
+                assert!((a1.x - b1.x).abs() <= 0.01 && (a1.y - b1.y).abs() <= 0.01);
+                assert!((a2.x - b2.x).abs() <= 0.01 && (a2.y - b2.y).abs() <= 0.01);
+            }
+            (PathEl::CurveTo(a1, a2, a3), PathEl::CurveTo(b1, b2, b3)) => {
+                assert!((a1.x - b1.x).abs() <= 0.01 && (a1.y - b1.y).abs() <= 0.01);
+                assert!((a2.x - b2.x).abs() <= 0.01 && (a2.y - b2.y).abs() <= 0.01);
+                assert!((a3.x - b3.x).abs() <= 0.01 && (a3.y - b3.y).abs() <= 0.01);
+            }
+            (PathEl::ClosePath, PathEl::ClosePath) => {}
+            other => panic!("mismatched element {other:?}"),
+        }
+    }
+
+    let mut non_finite = BezPath::new();
+    non_finite.move_to(Point::new(f64::NAN, f64::INFINITY));
+    non_finite.line_to(Point::new(12.34, -0.004));
+    non_finite.close_path();
+    assert_eq!(to_svg_path(&non_finite), "M0,0L12.34,0Z");
+
+    let doc = to_svg_document(&path, 200.0);
+    assert!(doc.starts_with("<svg "));
+    assert!(doc.contains(&format!("d=\"{d}\"")));
+    assert!(doc.ends_with("</svg>\n"));
 }
