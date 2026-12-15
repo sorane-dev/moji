@@ -156,20 +156,20 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
     let label_w = 240u32;
     let pad = 8u32;
     let small_cell = 64u32; // contains centered 24x24 (scaled 2x to 48px) and raw 24px
-    let header_h = 28u32;
+    let header_h = 48u32;
     let row_h = cell + pad;
     let width = pad + label_w + pad + cell * 3 + pad * 3 + small_cell * 2 + pad * 2;
     let height = header_h + (rows.len() as u32).max(1) * row_h + pad;
 
     let mut rgba = vec![248u8; (width * height * 4) as usize];
     // Header text
-    draw_text(&mut rgba, width, height, pad, 8, title, 2, [30, 30, 30]);
+    draw_text(&mut rgba, width, height, pad, 6, title, 2, [30, 30, 30]);
     draw_text(
         &mut rgba,
         width,
         height,
         pad + label_w + pad + 32,
-        10,
+        26,
         "GEN",
         2,
         [40, 40, 40],
@@ -179,7 +179,7 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
         width,
         height,
         pad + label_w + pad * 2 + cell + 32,
-        10,
+        26,
         "REF",
         2,
         [40, 40, 40],
@@ -189,7 +189,7 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
         width,
         height,
         pad + label_w + pad * 3 + cell * 2 + 24,
-        10,
+        26,
         "DIFF",
         2,
         [40, 40, 40],
@@ -199,7 +199,7 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
         width,
         height,
         pad + label_w + pad * 4 + cell * 3 + 4,
-        10,
+        26,
         "24G",
         2,
         [40, 40, 40],
@@ -209,7 +209,7 @@ pub fn render_contact_sheet(rows: &[ContactSheetRow<'_>], title: &str) -> (u32, 
         width,
         height,
         pad + label_w + pad * 5 + cell * 3 + small_cell + 4,
-        10,
+        26,
         "24R",
         2,
         [40, 40, 40],
@@ -364,13 +364,13 @@ pub fn render_tri_style_contact_sheet(
     let label_w = 240u32;
     let pad = 8u32;
     let small_cell = 64u32;
-    let header_h = 28u32;
+    let header_h = 48u32;
     let row_h = cell + pad;
     let width = pad + label_w + pad + cell * 3 + pad * 3 + small_cell * 2 + pad * 2;
     let height = header_h + (rows.len() as u32).max(1) * row_h + pad;
 
     let mut rgba = vec![248u8; (width * height * 4) as usize];
-    draw_text(&mut rgba, width, height, pad, 8, title, 2, [30, 30, 30]);
+    draw_text(&mut rgba, width, height, pad, 6, title, 2, [30, 30, 30]);
     let x_c1 = pad + label_w + pad;
     let x_c2 = x_c1 + cell + pad;
     let x_c3 = x_c2 + cell + pad;
@@ -381,7 +381,7 @@ pub fn render_tri_style_contact_sheet(
         width,
         height,
         x_c1 + 24,
-        10,
+        26,
         col_headers[0],
         2,
         [40, 40, 40],
@@ -391,7 +391,7 @@ pub fn render_tri_style_contact_sheet(
         width,
         height,
         x_c2 + 18,
-        10,
+        26,
         col_headers[1],
         2,
         [40, 40, 40],
@@ -401,7 +401,7 @@ pub fn render_tri_style_contact_sheet(
         width,
         height,
         x_c3 + 18,
-        10,
+        26,
         col_headers[2],
         2,
         [40, 40, 40],
@@ -411,7 +411,7 @@ pub fn render_tri_style_contact_sheet(
         width,
         height,
         x_24_2 + 4,
-        10,
+        26,
         "24M",
         2,
         [40, 40, 40],
@@ -421,7 +421,7 @@ pub fn render_tri_style_contact_sheet(
         width,
         height,
         x_24_3 + 4,
-        10,
+        26,
         "24G",
         2,
         [40, 40, 40],

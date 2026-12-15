@@ -739,19 +739,19 @@ fn build_curved_centerline(
         });
     }
 
-    // Extend start slightly on CornerTopRight/Connect so joints meet without notches
-    if matches!(
-        head.head_shape(),
-        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect
-    ) {
-        let ext = samples[0].top_w * params.connect_overlap;
-        samples[0].pos -= unit_or_default(t0, Vec2::new(1.0, 0.0)) * ext;
-    } else if matches!(
-        head.head_shape(),
-        HeadShape::CornerTopLeft | HeadShape::CornerTopRight
-    ) {
-        let ext = (params.horiz_half_w * a.scale_h).max(samples[0].top_w * params.corner_overhang);
-        samples[0].pos -= unit_or_default(t0, Vec2::new(0.0, 1.0)) * ext;
+    // Extend start on Corner/Connect/Open so curve joints meet without hairline counter cracks
+    let start_ext = match head.head_shape() {
+        HeadShape::ConnectHoriz | HeadShape::ConnectVert | HeadShape::ThinConnect => {
+            samples[0].top_w * params.connect_overlap
+        }
+        HeadShape::CornerTopLeft | HeadShape::CornerTopRight => {
+            (params.horiz_half_w * a.scale_h).max(samples[0].top_w * params.corner_overhang)
+        }
+        HeadShape::Open => samples[0].top_w * params.open_end_ext,
+        _ => 0.0,
+    };
+    if start_ext > 0.0 {
+        samples[0].pos -= unit_or_default(t0, Vec2::new(1.0, 0.0)) * start_ext;
     }
 
     let start_cap = RibbonCap::Flat;
@@ -760,12 +760,10 @@ fn build_curved_centerline(
     let end_cap = if role.is_right_sweep {
         RibbonCap::Flat
     } else {
+        let last_w = samples.last().map(|s| s.top_w).unwrap_or(1.0);
         match tail.tail_shape() {
             TailShape::HookLeft => {
-                let end_hw = samples
-                    .last()
-                    .map(|s| s.top_w)
-                    .unwrap_or(params.curve_half_w);
+                let end_hw = last_w;
                 out.push(build_gothic_hook_polygon(
                     pn,
                     tn,
@@ -779,10 +777,7 @@ fn build_curved_centerline(
                 RibbonCap::Flat
             }
             TailShape::HookUpRight => {
-                let end_hw = samples
-                    .last()
-                    .map(|s| s.top_w)
-                    .unwrap_or(params.curve_half_w);
+                let end_hw = last_w;
                 out.push(build_gothic_hook_polygon(
                     pn,
                     tn,
@@ -796,8 +791,39 @@ fn build_curved_centerline(
                 RibbonCap::Flat
             }
             TailShape::ConnectHoriz | TailShape::ConnectVert => {
-                let ext = samples.last().map(|s| s.top_w).unwrap_or(1.0) * params.connect_overlap;
-                if let Some(last) = samples.last_mut() {
+                let ext = last_w * params.connect_overlap;
+                if ext > 0.0
+                    && let Some(last) = samples.last_mut()
+                {
+                    last.pos += unit_or_default(tn, Vec2::new(1.0, 0.0)) * ext;
+                }
+                RibbonCap::Flat
+            }
+            TailShape::CornerBottomLeft
+            | TailShape::CornerBottomRight
+            | TailShape::CornerBottomRightAlt => {
+                let ext = last_w * params.connect_overlap;
+                if ext > 0.0
+                    && let Some(last) = samples.last_mut()
+                {
+                    last.pos += unit_or_default(tn, Vec2::new(1.0, 0.0)) * ext;
+                }
+                RibbonCap::Flat
+            }
+            TailShape::Open => {
+                let ext = last_w * params.open_end_ext;
+                if ext > 0.0
+                    && let Some(last) = samples.last_mut()
+                {
+                    last.pos += unit_or_default(tn, Vec2::new(1.0, 0.0)) * ext;
+                }
+                RibbonCap::Flat
+            }
+            TailShape::DotStop if a.dot_tail_chained || !role.is_short_dot => {
+                let ext = last_w * params.open_end_ext;
+                if ext > 0.0
+                    && let Some(last) = samples.last_mut()
+                {
                     last.pos += unit_or_default(tn, Vec2::new(1.0, 0.0)) * ext;
                 }
                 RibbonCap::Flat

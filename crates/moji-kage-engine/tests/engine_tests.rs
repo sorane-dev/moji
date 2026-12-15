@@ -1569,3 +1569,102 @@ fn mincho_v5_preset_deserializes_with_neutral_v6_defaults_and_v6_preset_loads_cl
     assert!(v6.flat_sweep_head_boost > 0.0);
     assert!(v6.box_bottom_right_ratio > 0.75);
 }
+
+#[test]
+fn gothic_curved_dotstop_extends_long_and_chained_but_not_short_dots() {
+    use moji_kage_engine::{GothicParams, GothicRenderOptions, render_gothic_kage};
+
+    let store = MemoryGlyphStore::new();
+    let base = GothicParams::default();
+    let opts_def = GothicRenderOptions {
+        params: base,
+        ..Default::default()
+    };
+    let opts_zero = GothicRenderOptions {
+        params: GothicParams {
+            open_end_ext: 0.0,
+            ..base
+        },
+        ..Default::default()
+    };
+
+    // Long curved DotStop (len > 62) extends tail when open_end_ext > 0
+    let long_dotstop = "2:7:8:60:40:60:100:60:160";
+    let lb_def = render_gothic_kage(&store, long_dotstop, &opts_def)
+        .unwrap()
+        .bounding_box();
+    let lb_zero = render_gothic_kage(&store, long_dotstop, &opts_zero)
+        .unwrap()
+        .bounding_box();
+    assert!(
+        lb_def.y1 > lb_zero.y1 + 0.5,
+        "expected long curved DotStop to extend tail under open_end_ext: def={} zero={}",
+        lb_def.y1,
+        lb_zero.y1
+    );
+
+    // Free-standing short DotStop (len <= 62, unchained) stays unchanged
+    let short_dotstop = "2:7:8:60:40:70:50:80:60";
+    let sb_def = render_gothic_kage(&store, short_dotstop, &opts_def)
+        .unwrap()
+        .bounding_box();
+    let sb_zero = render_gothic_kage(&store, short_dotstop, &opts_zero)
+        .unwrap()
+        .bounding_box();
+    assert!(
+        (sb_def.x0 - sb_zero.x0).abs() < 1e-6
+            && (sb_def.y0 - sb_zero.y0).abs() < 1e-6
+            && (sb_def.x1 - sb_zero.x1).abs() < 1e-6
+            && (sb_def.y1 - sb_zero.y1).abs() < 1e-6,
+        "expected short unchained DotStop not to extend under open_end_ext: def={sb_def:?} zero={sb_zero:?}"
+    );
+}
+
+#[test]
+fn gothic_curved_open_endpoints_match_straight_open_end_ext_parity() {
+    use moji_kage_engine::{GothicParams, GothicRenderOptions, render_gothic_kage};
+
+    let store = MemoryGlyphStore::new();
+    let base = GothicParams::default();
+    let opts_def = GothicRenderOptions {
+        params: base,
+        ..Default::default()
+    };
+    let opts_zero = GothicRenderOptions {
+        params: GothicParams {
+            open_end_ext: 0.0,
+            ..base
+        },
+        ..Default::default()
+    };
+
+    let curve_kage = "2:0:0:60:40:60:100:60:160";
+    let straight_kage = "1:0:0:60:40:60:160";
+
+    let cb_def = render_gothic_kage(&store, curve_kage, &opts_def)
+        .unwrap()
+        .bounding_box();
+    let cb_zero = render_gothic_kage(&store, curve_kage, &opts_zero)
+        .unwrap()
+        .bounding_box();
+    let sb_def = render_gothic_kage(&store, straight_kage, &opts_def)
+        .unwrap()
+        .bounding_box();
+
+    assert!(
+        cb_def.y0 < cb_zero.y0 - 0.5 && cb_def.y1 > cb_zero.y1 + 0.5,
+        "expected open_end_ext to extend both head and tail of curved Gothic stroke: def=({},{}) zero=({},{})",
+        cb_def.y0,
+        cb_def.y1,
+        cb_zero.y0,
+        cb_zero.y1
+    );
+    assert!(
+        (cb_def.y0 - sb_def.y0).abs() < 1.5 && (cb_def.y1 - sb_def.y1).abs() < 1.5,
+        "expected Gothic curved Open extension to match straight Open extent: curve=({},{}) straight=({},{})",
+        cb_def.y0,
+        cb_def.y1,
+        sb_def.y0,
+        sb_def.y1
+    );
+}

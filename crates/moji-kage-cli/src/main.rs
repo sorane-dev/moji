@@ -1030,7 +1030,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 out_dir.join("quality_summary.json").display()
             );
             println!(
-                "  {:<18} {:>7} {:>6} {:>6} {:>6} {:>6} {:>7} {:>7} {:>6} {:>6} {:>7} {:>7}",
+                "  {:<18} {:>7} {:>6} {:>6} {:>6} {:>6} {:>7} {:>7} {:>6} {:>5} {:>5} {:>6} {:>7} {:>6} {:>6}",
                 "Cohort",
                 "N",
                 "IoU128",
@@ -1040,8 +1040,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "MInkSD",
                 "TopoErr",
                 "TGaps",
+                "DeclT",
+                "ProxT",
                 "MC24%",
                 "GMeanIk",
+                "GTGaps",
                 "GC24%"
             );
             for c in [
@@ -1058,7 +1061,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &rep.acgjm_ai,
             ] {
                 println!(
-                    "  {:<18} {:>7} {:.4} {:.4} {:.4} {:.4}  {:.4} {:>7} {:>6} {:>5.1}%  {:.4} {:>5.1}%",
+                    "  {:<18} {:>7} {:.4} {:.4} {:.4} {:.4}  {:.4} {:>7} {:>6} {:>5} {:>5} {:>5.1}%  {:.4} {:>6} {:>5.1}%",
                     c.name,
                     c.clean_count,
                     c.mean_iou_128,
@@ -1068,8 +1071,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     c.mincho_ink_stddev,
                     c.topo_error_glyphs,
                     c.t_junction_gap_glyphs,
+                    c.declared_t_gap_glyphs,
+                    c.proximity_t_gap_glyphs,
                     c.mincho_counter_24_retention * 100.0,
                     c.gothic_mean_ink,
+                    c.gothic_t_gap_glyphs,
                     c.gothic_counter_24_retention * 100.0,
                 );
             }
@@ -1088,13 +1094,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 rep.ivs_summary.gothic_collapsed_count,
             );
             println!(
-                "  AI GJ Cross-Style: N={}, clean={}, M_IoU128={:.4}, M_IoU24={:.4}, M_topo_err={}, TGaps={}, M_ink={:.4}, G_ink={:.4}, G_over_dark={}, zero_ctr(M/G)={}/{}, G_loss>=2={}, G_invalid={}",
+                "  AI GJ Cross-Style: N={}, clean={}, M_IoU128={:.4}, M_IoU24={:.4}, M_topo_err={}, TGaps={}(d={},p={}), GTGaps={}, M_ink={:.4}, G_ink={:.4}, G_over_dark={}, zero_ctr(M/G)={}/{}, G_loss>=2={}, G_invalid={}",
                 rep.ai_gj_cross_style.total_targets,
                 rep.ai_gj_cross_style.clean_rendered,
                 rep.ai_gj_cross_style.mincho_mean_iou_128,
                 rep.ai_gj_cross_style.mincho_mean_iou_24,
                 rep.ai_gj_cross_style.mincho_topo_error_glyphs,
                 rep.ai_gj_cross_style.t_junction_gap_glyphs,
+                rep.ai_gj_cross_style.declared_t_gap_glyphs,
+                rep.ai_gj_cross_style.proximity_t_gap_glyphs,
+                rep.ai_gj_cross_style.gothic_t_gap_glyphs,
                 rep.ai_gj_cross_style.mincho_mean_ink,
                 rep.ai_gj_cross_style.gothic_mean_ink,
                 rep.ai_gj_cross_style.gothic_over_dark_count,
