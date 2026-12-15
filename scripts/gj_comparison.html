@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字形の比較検査 | moji</title>
+<style>
+* { box-sizing:border-box }
+:root { font:16px/1.55 system-ui,sans-serif; color:#21352e; background:#f8f7f1; font-variant-numeric:tabular-nums }
+body { margin:0 auto; padding:18px clamp(12px,3vw,36px) 32px; max-width:1060px }
+header,nav,.row,footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+header { padding-bottom:12px; border-bottom:1px solid #cbd4ca }
+h1,h2,p,figure { margin:0 }
+h1 { font-size:1.25rem; margin-right:auto }
+h1 span { font:normal 1.65rem Georgia,serif; margin-right:.65em }
+h2 { font-size:1.15rem }
+small,footer { font-size:.86rem; color:#4c6259 }
+button,input,select { font:inherit; color:inherit }
+button,select,input[type=text] { border:1px solid #afbeb3; border-radius:6px; background:white; padding:7px 12px; min-height:41px }
+button,select,label { cursor:pointer }
+button:hover:enabled, label:has(input[type=radio]):hover { background:#eef4eb }
+button:disabled { opacity:.46; cursor:default }
+input { accent-color:#175843 }
+button.primary { color:white; background:#175843; border-color:#175843 }
+button.primary:hover:enabled { background:#0c4231 }
+nav { margin:16px 0 6px }
+progress { height:10px; flex:1; min-width:50px; accent-color:#175843 }
+nav select,header button,footer button { font-size:.88rem }
+#instruction { margin:10px 0 }
+#figures { display:grid; grid-template-columns:repeat(3,1fr); gap:12px }
+figcaption { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-weight:650 }
+figcaption small { font-weight:400 }
+.picture { background:#fff; position:relative; border:1px solid #d2dad3; aspect-ratio:1 }
+img,canvas { position:absolute; width:100%; height:100%; inset:0 }
+#figures.big { grid-template-columns:1fr 1fr }
+#figures.big figure:first-child { grid-column:span 2; width:45%; margin:auto }
+.controls { justify-content:flex-end; margin:6px 0 13px; font-size:.9rem }
+.controls input { vertical-align:middle }
+fieldset { display:flex; padding:0; gap:8px; border:none; margin:0; flex-wrap:wrap }
+fieldset label { flex:auto; background:white; border:1px solid #afbeb3; border-radius:6px; padding:9px 5px; text-align:center }
+fieldset label:has(:checked) { color:white; background:#185844; border-color:#185844 }
+fieldset label:has(:checked):hover { background:#175843 }
+fieldset input { width:1px; height:1px; margin:0; opacity:0 }
+fieldset label:focus-within { outline:3px solid #df912f; outline-offset:2px }
+#reasons { margin:14px 0; font-size:.92rem }
+#note { width:100%; margin-bottom:14px }
+#forward { margin-left:auto }
+#warning { color:#963b16; font-weight:600; margin:8px 0 }
+footer { margin-top:20px; padding-top:12px; border-top:1px solid #cbd4ca }
+#saveState { margin-right:auto }
+table { width:100%; border-collapse:collapse; background:white; white-space:nowrap; font-size:.9rem }
+td,th { text-align:center; padding:8px; border-bottom:1px solid #dfe3dd }
+td:first-child,th:first-child { text-align:left }
+#report h2,#report p { margin:14px 0 }
+#report img { position:static; width:96px; height:96px; display:block }
+#details { overflow:auto }
+#details td:last-child { text-align:left; max-width:18em; min-width:8em; white-space:pre-wrap; overflow-wrap:anywhere }
+[hidden] { display:none!important }
+@media(max-width:680px) {
+  body { padding-top:10px }
+  header { gap:6px }
+  h1 { font-size:1rem }
+  h1 span { font-size:1.3rem }
+  #figures { grid-template-columns:1fr 1fr; gap:8px }
+  #figures figure:first-child { grid-column:span 2; width:47%; margin:auto }
+  #figures.big { grid-template-columns:1fr }
+  #figures.big figure:first-child { grid-column:auto; width:100% }
+  .row,nav { gap:6px }
+  fieldset label { font-size:.9rem; min-width:28%; padding:9px 3px }
+  #number { order:3 }
+  #summary:disabled { display:none }
+  #keys { display:none }
+  header button,nav select,button { padding:7px 9px }
+  #forward { flex:1 }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>moji</span>字形の比較検査</h1>
+  <select id="stage" aria-label="検査セット">
+    <option value="0">第1組　41字</option>
+    <option value="1">第2組　59字</option>
+  </select>
+  <button id="summary" disabled>集計を見る</button>
+</header>
+<p id="warning" role="alert"></p>
+<main>
+<section id="review">
+  <nav aria-label="検査の進み具合">
+    <select id="number" aria-label="比較する組"></select>
+    <progress id="progress" aria-label="判定済み"></progress>
+    <small id="count" aria-live="polite"></small>
+  </nav>
+  <p id="instruction">原字と見比べ、字形として採用できる案を選んでください。画の欠落や余分な線、接続、囲みの開閉を確認します。</p>
+  <div id="figures">
+    <figure><figcaption>原字 <small id="glyph"></small></figcaption><div class="picture"><img id="reference" alt="原字"></div></figure>
+    <figure><figcaption>候補 A</figcaption><div class="picture"><img id="A" alt="候補 A"><canvas width="128" height="128"></canvas></div></figure>
+    <figure><figcaption>候補 B</figcaption><div class="picture"><img id="B" alt="候補 B"><canvas width="128" height="128"></canvas></div></figure>
+  </div>
+  <div class="row controls">
+    <label><input id="quick" type="checkbox"> 選んだら次の未判定へ</label>
+    <label><input id="diff" type="checkbox"> A と B の違いを朱色で表示</label>
+    <label><input id="large" type="checkbox"> 拡大</label>
+  </div>
+  <fieldset id="choices" aria-label="判定">
+    <label><input type="radio" name="pick" value="A">A を採用</label>
+    <label><input type="radio" name="pick" value="B">B を採用</label>
+    <label><input type="radio" name="pick" value="both">両方とも可</label>
+    <label><input type="radio" name="pick" value="neither">両方とも不可</label>
+    <label><input type="radio" name="pick" value="unsure">判定保留</label>
+  </fieldset>
+  <div class="row" id="reasons">判断のポイント（任意）</div>
+  <input id="note" type="text" aria-label="メモ" maxlength="1000" placeholder="メモ（任意）　例　右下の縦画と横画が離れている">
+  <div class="row">
+    <button id="previous">前へ</button>
+    <button id="skip">次へ</button>
+    <button id="forward" class="primary">次の未判定へ</button>
+  </div>
+  <p><small id="tip"></small></p>
+  <small id="keys">数字キー 1〜5 で左から順に判定を選び、Enter で次の未判定に進めます。</small>
+</section>
+<section id="report" hidden>
+  <h2>判定結果</h2>
+  <p id="coverage"></p>
+  <div style="overflow:auto"><table>
+    <thead><tr><th>比較対象</th><th>基準のみ</th><th>比較案のみ</th><th>両方可</th><th>両方不可</th><th>保留</th></tr></thead>
+    <tbody id="totals"></tbody>
+  </table></div>
+  <p id="legend"></p>
+  <div class="row"><button class="primary" id="download">判定結果を保存（JSON）</button>
+  <button id="back">判定に戻る</button></div>
+  <h2>字ごとの判定</h2>
+  <div id="details"><table>
+    <thead><tr><th>図形名</th><th>原字</th><th>A ・ IoU</th><th>B ・ IoU</th><th>判定</th><th>理由・メモ</th></tr></thead>
+    <tbody id="records"></tbody>
+  </table></div>
+</section>
+</main>
+<footer>
+  <span id="saveState" role="status"></span>
+  <button id="backup">途中保存（JSON）</button>
+  <button id="restore">続きから開く</button>
+  <input hidden type="file" id="file" accept=".json">
+</footer>
+<script id="data" type="application/json">STUDY_DATA</script>
+<script>
+"use strict";
+const studyId = "STUDY_HASH";
+const el = id => document.getElementById(id);
+const { tasks, phase, evaluation, dependencies } = JSON.parse(el("data").textContent);
+const key = "moji.gjComparison.v1." + studyId;
+const groups = {
+  selection: ["現行調整", "選択変更"],
+  ranking: ["現行調整", "承認学習"],
+  curves: ["公開案", "現行調整", "筆跡補正の対象"],
+  contacts: ["公開案", "現行調整", "接続の指摘が多い字"],
+  clear: ["公開案", "現行調整", "接続の指摘なし"],
+  complex: ["公開案", "現行調整", "高画数の要確認字"],
+};
+const reasons = ["画の欠落", "余分な画", "接続", "囲み", "位置・太さ", "はね・払い"];
+const decisions = { A:"A を採用", B:"B を採用", both:"両方とも可", neither:"両方とも不可", unsure:"判定保留" };
+const sets = [tasks.slice(0,42), tasks.slice(42)];
+const idOf = task => task.id + "/" + task.group;
+for (const reason of reasons) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.value = reason;
+  label.append(input, reason);
+  el("reasons").append(label);
+}
+function shuffle(values) {
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+function start(set) {
+  const order = shuffle(set.map(idOf));
+  // Spread the two independent comparisons of the repeated glyph apart.
+  const repeat = set.find(task => set.some(other => other !== task && other.id === task.id));
+  if (repeat) {
+    const [first, second] = order.filter(id => id.startsWith(repeat.id + "/"));
+    order.splice(order.indexOf(first), 1);
+    order.splice(order.indexOf(second), 1);
+    order.splice(Math.floor(Math.random()*10), 0, first);
+    order.splice(order.length - Math.floor(Math.random()*10), 0, second);
+  }
+  const reversed = {};
+  for (const group of Object.keys(groups)) {
+    const ids = shuffle(set.filter(task => task.group === group).map(idOf));
+    const offset = Math.floor(Math.random()*2);
+    ids.forEach((id, i) => reversed[id] = (i + offset) % 2 === 1);
+  }
+  return { order, reversed, answers:{}, pos:0, revealed:false };
+}
+function validate(value) {
+  if (value.studyId !== studyId || ![0,1].includes(value.stage) || value.sessions.length !== 2) throw Error();
+  for (const [i, set] of sets.entries()) {
+    const s = value.sessions[i];
+    if (!Array.isArray(s.order) || s.order.length !== set.length || new Set(s.order).size !== set.length ||
+        !Number.isInteger(s.pos) || !s.order[s.pos] || typeof s.revealed !== "boolean" ||
+        !s.answers || Array.isArray(s.answers) || typeof s.answers !== "object") throw Error();
+    if (s.shown !== undefined && (!Array.isArray(s.shown) || s.shown.some(id=>!s.order.includes(id)))) throw Error();
+    for (const task of set) {
+      const id = idOf(task);
+      if (!s.order.includes(id) || typeof s.reversed[id] !== "boolean") throw Error();
+      const a = s.answers[id];
+      if (a === undefined) continue;
+      if (!a || !(a.pick === null || (typeof a.pick === "string" && Object.hasOwn(decisions,a.pick))) ||
+          typeof a.afterReveal !== "boolean" || !Array.isArray(a.reasons) ||
+          a.reasons.some(x => !reasons.includes(x)) || typeof a.note !== "string" || a.note.length > 1000) throw Error();
+    }
+  }
+  return value;
+}
+let state = {studyId, stage:0, sessions:sets.map(start)};
+let previousSave;
+try {
+  previousSave = localStorage.getItem(key);
+  if (previousSave) state = validate(JSON.parse(previousSave));
+} catch {
+  el("warning").textContent = "保存データを開けません。途中保存でファイルに残してください。";
+}
+const session = () => state.sessions[state.stage];
+const currentId = () => session().order[session().pos];
+const taskById = new Map(tasks.map(task => [idOf(task), task]));
+function options(id) {
+  const pair = taskById.get(id).options;
+  return session().reversed[id] ? [pair[1],pair[0]] : pair;
+}
+function save() {
+  try {
+    if (localStorage.getItem(key) !== previousSave) {
+      el("warning").textContent = "別の画面で保存がありました。ここでの回答は途中保存で取り出せます。";
+      el("saveState").textContent = "自動保存を停止中";
+      return;
+    }
+    const value = JSON.stringify(state);
+    localStorage.setItem(key,value);
+    previousSave = value;
+    el("saveState").textContent = "このブラウザーに自動保存済み";
+  } catch {
+    el("saveState").textContent = "自動保存できません。途中保存を使ってください。";
+  }
+}
+function progress() {
+  const s = session();
+  const done = s.order.filter(id => s.answers[id]?.pick).length;
+  const complete = done === s.order.length;
+  el("count").textContent = done + " / " + s.order.length + " 組を判定";
+  el("progress").max = s.order.length;
+  el("progress").value = done;
+  el("number").options[s.pos].textContent = (s.pos+1) + " 組目" + (s.answers[currentId()]?.pick ? "　済" : "");
+  el("summary").disabled = done === 0;
+  el("summary").textContent = complete ? "集計を見る" : "ここまでの集計";
+  el("forward").textContent = complete ? "集計を見る" : "次の未判定へ";
+  el("forward").disabled = !s.answers[currentId()]?.pick;
+}
+function record() {
+  session().answers[currentId()] = {
+    pick: document.querySelector("input[name=pick]:checked")?.value || null,
+    afterReveal: session().revealed || !!session().shown?.includes(currentId()),
+    reasons: [...el("reasons").querySelectorAll("input:checked")].map(input=>input.value),
+    note: el("note").value
+  };
+  progress();
+  save();
+}
+function differences() {
+  const canvases = document.querySelectorAll("canvas");
+  for (const canvas of canvases) canvas.hidden = !el("diff").checked;
+  if (!el("diff").checked) return;
+  const images = [el("A"), el("B")];
+  if (!images.every(image => image.complete && image.naturalWidth)) return;
+  const ctx = document.createElement("canvas").getContext("2d");
+  const masks = images.map(image => {
+    ctx.clearRect(0,0,128,128);
+    ctx.drawImage(image,0,0);
+    return ctx.getImageData(0,0,128,128).data;
+  });
+  const tint = ctx.createImageData(128,128);
+  for (let i=0; i<tint.data.length; i+=4) {
+    const delta = Math.abs(masks[0][i+3] - masks[1][i+3]);
+    if (delta > 10) tint.data.set([235,66,10,Math.min(220,delta*2)],i);
+  }
+  for (const canvas of canvases) canvas.getContext("2d").putImageData(tint,0,0);
+}
+function render() {
+  const s = session();
+  const id = currentId();
+  const task = taskById.get(id);
+  const answer = s.answers[id];
+  el("review").hidden = false;
+  el("report").hidden = true;
+  el("summary").hidden = false;
+  el("stage").value = state.stage;
+  el("glyph").textContent = task.id;
+  el("number").replaceChildren();
+  s.order.forEach((key,i) => el("number").add(new Option((i+1)+" 組目"+(s.answers[key]?.pick?"　済":""),i)));
+  el("number").value = s.pos;
+  el("previous").disabled = s.pos === 0;
+  el("skip").disabled = s.pos === s.order.length - 1;
+  el("reference").src = task.reference;
+  const [a,b] = options(id);
+  el("diff").checked = false;
+  differences();
+  el("A").src = a.image;
+  el("B").src = b.image;
+  for (const input of el("choices").querySelectorAll("input")) input.checked = input.value === answer?.pick;
+  for (const input of el("reasons").querySelectorAll("input")) input.checked = !!answer?.reasons.includes(input.value);
+  el("note").value = answer?.note || "";
+  el("tip").textContent = (state.stage === 0 ? "41字のうち1字を別の組み合わせでもう一度比べます。" : "") +
+    (s.revealed || s.shown?.includes(id) ? "この比較は集計を表示済みです。" : "判定した分だけ、いつでも集計できます。");
+  progress();
+  save();
+}
+function move(pos) {
+  session().pos = pos;
+  render();
+  window.scrollTo(0,0);
+}
+function results() {
+  const s = session();
+  return s.order.filter(id=>s.answers[id]?.pick).map(id => {
+    const task = taskById.get(id);
+    const [base,other] = groups[task.group];
+    const displayed = s.reversed[id] ? [other,base] : [base,other];
+    const {pick,reasons,note,afterReveal} = s.answers[id];
+    const [a,b] = options(id).map(({definition,metrics},i)=>({method:displayed[i],definition,metrics}));
+    return {id:task.id,group:task.group,A:a,B:b,pick,reasons,note,afterReveal};
+  });
+}
+function cell(row,text) {
+  row.insertCell().textContent = text;
+}
+function showReport() {
+  if (el("summary").disabled) return;
+  const s = session();
+  s.shown = s.order.filter(id=>s.answers[id]?.pick);
+  s.revealed = s.shown.length === s.order.length;
+  save();
+  el("review").hidden = true;
+  el("summary").hidden = true;
+  el("report").hidden = false;
+  el("records").replaceChildren();
+  el("totals").replaceChildren();
+  const rows = results();
+  el("coverage").textContent = s.order.length + " 組のうち、判定済みの " + rows.length +
+    " 組を集計しました。メモだけの比較は途中保存に残ります。";
+  for (const [group,[base,other,label]] of Object.entries(groups)) {
+    const samples = rows.filter(row=>row.group===group);
+    if (!samples.length) continue;
+    const tr = el("totals").insertRow();
+    cell(tr,label || other);
+    const votes = samples.map(row=>["A","B"].includes(row.pick)?row[row.pick].method:row.pick);
+    for (const vote of [base,other,"both","neither","unsure"]) cell(tr,votes.filter(v=>v===vote).length);
+  }
+  el("legend").textContent = state.stage === 0
+    ? "基準は現行の自動調整です。選択変更は接続の悪化や新たな欠損・余剰の警告を避け、高信頼の候補を優先します。承認学習は別の120字の承認前後を順位付けに使いました。"
+    : "基準は公開案、比較案は現行の自動調整です。画数の多い要確認字と、高信頼の3群から、調整で画像が変わる字を選んでいます。";
+  for (const row of rows) {
+    const tr = el("records").insertRow();
+    cell(tr,row.id);
+    const id = idOf(row);
+    const images = [taskById.get(id).reference, ...options(id).map(o=>o.image)];
+    for (const [j,option] of [null,row.A,row.B].entries()) {
+      const td = tr.insertCell();
+      const image = new Image();
+      image.alt = option?.method || "原字";
+      image.src = images[j];
+      td.append(image);
+      if (option) td.append(option.method,document.createElement("br"),option.metrics.iou.toFixed(4));
+    }
+    cell(tr,decisions[row.pick] + (row.afterReveal ? "（開示後に編集）" : ""));
+    cell(tr,[row.reasons.join("・"),row.note].filter(Boolean).join("\n"));
+  }
+  window.scrollTo(0,0);
+}
+function download(name,data) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download = name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+}
+el("reasons").onchange = el("note").oninput = record;
+el("choices").onchange = () => {
+  record();
+  if (el("quick").checked && el("progress").value < el("progress").max) nextUnanswered();
+};
+document.addEventListener("keydown", event => {
+  if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+      el("review").hidden || event.target.matches("select, input[type=text]")) return;
+  if (/^[1-5]$/.test(event.key)) {
+    event.preventDefault();
+    el("choices").querySelectorAll("input")[Number(event.key)-1].click();
+    if (!el("quick").checked) el("forward").focus({preventScroll:true});
+  }
+});
+el("A").onload = el("B").onload = el("diff").onchange = differences;
+el("large").onchange = () => el("figures").classList.toggle("big",el("large").checked);
+el("stage").onchange = () => { state.stage = Number(el("stage").value); render(); };
+el("previous").onclick = () => move(session().pos-1);
+el("skip").onclick = () => move(session().pos+1);
+el("number").onchange = () => move(Number(el("number").value));
+function nextUnanswered() {
+  const s = session();
+  let pos = s.order.findIndex((id,i)=>i>s.pos && !s.answers[id]?.pick);
+  if (pos<0) pos = s.order.findIndex(id=>!s.answers[id]?.pick);
+  move(pos);
+}
+el("forward").onclick = () => {
+  if (el("progress").value === el("progress").max) return showReport();
+  nextUnanswered();
+};
+el("summary").onclick = showReport;
+el("back").onclick = render;
+el("backup").onclick = () => download("moji-comparison-progress.json",state);
+el("download").onclick = () => download("moji-comparison-"+(state.stage+1)+".json", {
+  studyId, phase, evaluation, stage:state.stage, results:results(), dependencies
+});
+el("restore").onclick = () => el("file").click();
+el("file").onchange = async () => {
+  const file = el("file").files[0];
+  if (!file) return;
+  el("file").value="";
+  try {
+    const restored = validate(JSON.parse(await file.text()));
+    if (state.sessions.some(s=>Object.keys(s.answers).length) &&
+        !confirm("両方の組の回答を、選んだ途中保存ファイルの内容に置き換えますか？")) return;
+    state = restored;
+    el("warning").textContent = "";
+    render();
+  } catch {
+    el("warning").textContent = "この検査の途中保存ファイルを選んでください。";
+  }
+};
+render();
+</script>
+</body>
+</html>
