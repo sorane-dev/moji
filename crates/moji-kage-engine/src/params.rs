@@ -20,6 +20,14 @@ const fn default_zero() -> f64 {
     0.0
 }
 
+const fn default_mincho_cubic_width_ratio() -> f64 {
+    0.92
+}
+
+const fn default_mincho_box_bottom_right_ratio() -> f64 {
+    0.75
+}
+
 /// Global typographic parameters for the clean-room Mincho synthesizer.
 ///
 /// All linear dimensions are expressed in the 200x200 KAGE coordinate system
@@ -88,62 +96,77 @@ pub struct MinchoParams {
     pub density_global_thresh: f64,
     #[serde(default = "default_mincho_global_tau")]
     pub density_global_tau: f64,
+    #[serde(default = "default_one")]
+    pub horiz_density_ratio: f64,
+    #[serde(default = "default_one")]
+    pub horiz_enclosed_ratio: f64,
+    #[serde(default = "default_mincho_cubic_width_ratio")]
+    pub cubic_width_ratio: f64,
+    #[serde(default = "default_mincho_box_bottom_right_ratio")]
+    pub box_bottom_right_ratio: f64,
+    #[serde(default = "default_zero")]
+    pub flat_sweep_head_boost: f64,
 }
 
 impl Default for MinchoParams {
     fn default() -> Self {
         Self {
-            scale_x: 1.0189,
+            scale_x: 1.016703,
             scale_y: 1.013219375,
             offset_x: -0.78875,
             offset_y: 0.1992,
 
-            horiz_half_w: 2.726825,
-            vert_half_w: 6.10412,
-            curve_half_w: 6.827504687499999,
-            diag_contrast: 0.22768950000000002,
+            horiz_half_w: 3.0268249999999997,
+            vert_half_w: 5.91662,
+            curve_half_w: 6.9775046875,
+            diag_contrast: 0.15168950000000003,
             modifier_thin_scale: 0.84,
 
-            uroko_w: 24.7759375,
-            uroko_h: 11.093356250000001,
+            uroko_w: 24.250937500000003,
+            uroko_h: 10.74335625,
             uroko_curve: 0.312,
-            uroko_short_threshold: 40.0,
+            uroko_short_threshold: 46.5,
 
             vert_head_extra_x: 0.4832499999999999,
-            vert_head_extra_y: 3.0,
+            vert_head_extra_y: 2.4,
             vert_head_slant: 1.9634999999999996,
-            corner_tr_extra_x: 7.44,
-            corner_tr_extra_y: 8.5,
-            corner_tl_overhang: 1.6,
-            box_bottom_overhang: 13.999999999999996,
-            vert_tail_bulge: 0.8,
+            corner_tr_extra_x: 4.800000000000001,
+            corner_tr_extra_y: 9.2,
+            corner_tl_overhang: 2.4250000000000003,
+            box_bottom_overhang: 15.0,
+            vert_tail_bulge: 0.2773875,
 
-            hook_left_dx: 34.0,
+            hook_left_dx: 36.0,
             hook_left_dy: 11.660000000000002,
-            hook_left_w: 0.88,
-            hook_up_dx: -4.396275,
-            hook_up_dy: 38.0,
-            hook_up_w: 0.88,
+            hook_left_w: 1.35,
+            hook_up_dx: -4.8082125,
+            hook_up_dy: 40.0,
+            hook_up_w: 1.3440000000000003,
 
-            sweep_head_ratio: 0.12,
+            sweep_head_ratio: 0.10795082812499998,
             sweep_tip_w: 0.45,
-            sweep_taper_exp: 3.7121874999999993,
-            right_sweep_start_w: 3.6775874999999987,
+            sweep_taper_exp: 3.779564570312499,
+            right_sweep_start_w: 3.6558374999999983,
             right_sweep_max_w: 6.524657500000001,
-            right_sweep_foot_len: 12.5,
-            right_sweep_foot_drop: 3.4,
+            right_sweep_foot_len: 7.4119375000000005,
+            right_sweep_foot_drop: 2.82641875,
 
-            dot_start_w: 2.02766875,
-            dot_end_w: 6.153625,
-            dot_taper_exp: 0.68,
+            dot_start_w: 2.1033875,
+            dot_end_w: 6.256609375,
+            dot_taper_exp: 0.6115225,
 
-            bend_radius: 13.104249999999999,
-            bend_horiz_ratio: 1.11027625,
+            bend_radius: 10.959249999999999,
+            bend_horiz_ratio: 1.04027625,
 
-            density_strength: 0.433,
+            density_strength: 0.5142133281250001,
             density_min_scale: 0.64,
-            density_global_thresh: 6.7203125,
-            density_global_tau: 80.85900000000001,
+            density_global_thresh: 7.52983671875,
+            density_global_tau: 81.03125000000001,
+            horiz_density_ratio: 0.992,
+            horiz_enclosed_ratio: 1.01,
+            cubic_width_ratio: 0.8399672187500001,
+            box_bottom_right_ratio: 0.8340000000000001,
+            flat_sweep_head_boost: 0.18197000000000002,
         }
     }
 }
@@ -181,31 +204,43 @@ impl MinchoParams {
             param_spec!(Self, vert_half_w, 4.5, 10.5, 0.25),
             param_spec!(Self, curve_half_w, 4.5, 10.5, 0.25),
             param_spec!(Self, horiz_half_w, 1.6, 5.2, 0.20),
-            param_spec!(Self, diag_contrast, 0.22, 1.00, 0.08),
-            param_spec!(Self, density_strength, 0.0, 0.65, 0.06),
-            param_spec!(Self, density_min_scale, 0.50, 0.90, 0.05),
-            param_spec!(Self, density_global_thresh, 6.0, 16.0, 1.5),
-            param_spec!(Self, density_global_tau, 16.0, 140.0, 8.0),
+            param_spec!(Self, diag_contrast, 0.15, 1.00, 0.08),
+            param_spec!(Self, density_strength, 0.0, 1.15, 0.06),
+            param_spec!(Self, density_min_scale, 0.45, 0.90, 0.04),
+            param_spec!(Self, density_global_thresh, 2.5, 16.0, 1.0),
+            param_spec!(Self, density_global_tau, 12.0, 140.0, 8.0),
+            param_spec!(Self, horiz_density_ratio, 0.0, 1.0, 0.08),
+            param_spec!(Self, horiz_enclosed_ratio, 0.85, 1.40, 0.04),
             param_spec!(Self, uroko_w, 6.0, 28.0, 1.5),
             param_spec!(Self, uroko_h, 4.0, 15.0, 1.0),
             param_spec!(Self, uroko_curve, 0.0, 0.7, 0.12),
+            param_spec!(Self, uroko_short_threshold, 20.0, 75.0, 5.0),
             param_spec!(Self, right_sweep_max_w, 5.0, 12.5, 0.6),
             param_spec!(Self, right_sweep_start_w, 0.7, 4.8, 0.3),
             param_spec!(Self, right_sweep_foot_len, 2.0, 24.0, 2.0),
+            param_spec!(Self, right_sweep_foot_drop, 1.0, 8.0, 0.6),
             param_spec!(Self, dot_end_w, 4.5, 11.0, 0.5),
             param_spec!(Self, dot_start_w, 0.6, 2.8, 0.25),
-            param_spec!(Self, sweep_head_ratio, 0.12, 0.60, 0.06),
-            param_spec!(Self, sweep_taper_exp, 0.70, 3.80, 0.15),
+            param_spec!(Self, dot_taper_exp, 0.35, 1.20, 0.08),
+            param_spec!(Self, sweep_head_ratio, 0.08, 0.60, 0.06),
+            param_spec!(Self, sweep_taper_exp, 0.70, 4.50, 0.15),
+            param_spec!(Self, flat_sweep_head_boost, 0.0, 0.80, 0.08),
+            param_spec!(Self, cubic_width_ratio, 0.78, 1.18, 0.03),
             param_spec!(Self, vert_head_extra_x, 0.3, 7.0, 0.6),
             param_spec!(Self, vert_head_extra_y, 1.0, 7.0, 0.6),
             param_spec!(Self, vert_head_slant, 0.5, 6.0, 0.6),
             param_spec!(Self, corner_tr_extra_x, 1.5, 9.0, 0.8),
             param_spec!(Self, corner_tr_extra_y, 1.5, 12.0, 0.7),
-            param_spec!(Self, box_bottom_overhang, 0.5, 14.0, 0.7),
-            param_spec!(Self, hook_left_dx, 8.0, 34.0, 1.5),
+            param_spec!(Self, corner_tl_overhang, 0.0, 6.0, 0.5),
+            param_spec!(Self, box_bottom_overhang, 0.5, 15.0, 0.7),
+            param_spec!(Self, box_bottom_right_ratio, 0.35, 1.10, 0.06),
+            param_spec!(Self, vert_tail_bulge, 0.0, 2.5, 0.3),
+            param_spec!(Self, hook_left_dx, 8.0, 36.0, 1.5),
             param_spec!(Self, hook_left_dy, 2.0, 14.0, 1.2),
+            param_spec!(Self, hook_left_w, 0.55, 1.35, 0.08),
             param_spec!(Self, hook_up_dx, -6.0, 10.0, 1.5),
-            param_spec!(Self, hook_up_dy, 8.0, 38.0, 1.5),
+            param_spec!(Self, hook_up_dy, 8.0, 40.0, 1.5),
+            param_spec!(Self, hook_up_w, 0.55, 1.35, 0.08),
             param_spec!(Self, bend_radius, 8.0, 26.0, 2.0),
             param_spec!(Self, bend_horiz_ratio, 0.45, 1.25, 0.07),
             param_spec!(Self, scale_x, 0.90, 1.12, 0.008),
@@ -219,13 +254,17 @@ impl MinchoParams {
     /// without distorting already-converged Mincho serif/head/framing geometry.
     pub fn tunable_weight_density_specs() -> &'static [ParamSpec<Self>] {
         &[
-            param_spec!(Self, density_strength, 0.0, 0.65, 0.04),
-            param_spec!(Self, density_min_scale, 0.50, 0.90, 0.04),
-            param_spec!(Self, density_global_thresh, 6.0, 16.0, 1.0),
-            param_spec!(Self, density_global_tau, 16.0, 140.0, 6.0),
+            param_spec!(Self, density_strength, 0.0, 1.15, 0.04),
+            param_spec!(Self, density_min_scale, 0.45, 0.90, 0.04),
+            param_spec!(Self, density_global_thresh, 2.5, 16.0, 1.0),
+            param_spec!(Self, density_global_tau, 12.0, 140.0, 6.0),
+            param_spec!(Self, horiz_density_ratio, 0.0, 1.0, 0.08),
+            param_spec!(Self, horiz_enclosed_ratio, 0.85, 1.40, 0.04),
             param_spec!(Self, vert_half_w, 4.5, 10.5, 0.15),
             param_spec!(Self, curve_half_w, 4.5, 10.5, 0.15),
             param_spec!(Self, horiz_half_w, 1.6, 5.2, 0.10),
+            param_spec!(Self, cubic_width_ratio, 0.78, 1.18, 0.03),
+            param_spec!(Self, flat_sweep_head_boost, 0.0, 0.80, 0.08),
             param_spec!(Self, uroko_h, 4.0, 15.0, 0.5),
         ]
     }

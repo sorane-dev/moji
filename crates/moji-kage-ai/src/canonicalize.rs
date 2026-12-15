@@ -628,7 +628,8 @@ pub fn canonicalize_if_acceptable(
             && stage_rep.topology.missing_marks <= cur_rep.topology.missing_marks
             && stage_rep.topology.opened_counters <= cur_rep.topology.opened_counters
             && stage_rep.topology.new_counters <= cur_rep.topology.new_counters;
-        let iou_ok = stage_rep.iou >= cur_rep.iou - 0.004
+        let iou_slack = if new_p < old_p { 0.006 } else { 0.004 };
+        let iou_ok = stage_rep.iou >= cur_rep.iou - iou_slack
             || (stage_rep.topology.errors() < cur_rep.topology.errors()
                 && stage_rep.iou >= cur_rep.iou - 0.008);
         if no_demotion
