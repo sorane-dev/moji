@@ -202,9 +202,34 @@ def writer():
     )
 
 
+def package_transfer(root, method, floor):
+    """Second generator. Keep the frozen initial pen available for replay."""
+    from tip_prior import typical
+
+    folder = root / "nibs" / method
+    options = json.loads((folder / "config.json").read_text())
+    model = folder / "model.safetensors"
+    fields = dict(
+        net=parameters(folder),
+        floor=floor,
+        mean=typical(root).round(8).tolist(),
+        weights=hash_of(model),
+        basis=options["basis"],
+    )
+    # The complete identifier changes with the prior and the checkpoint.
+    payload = brief(fields).encode("utf-8")
+    return dict(sha=sha256(payload).hexdigest(), data=squeeze(payload))
+
+
 def edition(root, method, out, dump, limit=0, static=False):
     base = root / "nibs"
     content = pen(root, method)
+    profile = base / "transfer" / "pen.json"
+    if profile.is_file() and method == "echo-long":
+        settings = json.loads(profile.read_text())
+        content["transfer"] = package_transfer(root, settings["model"], settings["floor"])
+        if content["transfer"]["sha"] != settings["sha"]:
+            raise ValueError("transfer weights or context changed")
     importer = base / "port" / "tip_port.wasm"
     if importer.exists():
         worker = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_worker.js").read_bytes()
@@ -239,6 +264,12 @@ def edition(root, method, out, dump, limit=0, static=False):
     exchange = base / "exchange" / "swap.json"
     if exchange.exists():
         content["exchange"] = squeeze(exchange.read_bytes())
+        examples = base / "transfer" / "examples.json"
+        if "transfer" in content and examples.is_file():
+            expected = [content["weights"], content["transfer"]["sha"]]
+            if json.loads(examples.read_text())["profiles"] != expected:
+                raise ValueError("proofs from a different version")
+            content["portfolio"] = squeeze(examples.read_bytes())
     source = base / "atlas.jsonl"
     meta = json.loads((base / "atlas.json").read_text())
     if hash_of(source) != meta["sha"]:
@@ -322,6 +353,8 @@ def emit(root, method, out, dump, limit, static):
             "tip_paper",
             "tip_choice",
             "tip_swap",
+            "tip_transfer",
+            "tip_portfolio",
             "nibs",
         ]
     ]

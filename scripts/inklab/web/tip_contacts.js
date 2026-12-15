@@ -226,7 +226,7 @@ function pressToFit(cut,mark,pen,hand,threshold,safe,fixed){
 // Manual adjustments are applied last, after locking the other strokes.
 // A manual request may intentionally touch another stroke. Flag this in
 // the editor without silently reselecting any of the other terminals.
-function manualGuides(plan,hand,raw,change,threshold){
+function manualGuides(plan,hand,raw,change,threshold,tool=pen){
   const cuts=plan.cuts.map(t=>({...t}));
   const changed=[];
   for(let i=0;i<cuts.length;i++){
@@ -235,13 +235,13 @@ function manualGuides(plan,hand,raw,change,threshold){
     const [dx,dy]=item.shift||[0,0];
     if(!dx&&!dy&&!item.seed)continue;
     const q=queryFor(raw[1][i],item.seed);
-    let start=item.seed?pen.infer(hand,[q],8)[0]:cut.base;
+    let start=item.seed?tool.infer(hand,[q],8)[0]:cut.base;
     let points=start;
     if(dx||dy){
       const [a,b]=axes[cut.kind];
-      points=pen.redirect([q],[start],[[dx*a+dy*b,dy*a-dx*b]])[0];
+      points=tool.redirect([q],[start],[[dx*a+dy*b,dy*a-dx*b]])[0];
     }
-    const result=pen.polish(hand,[q],[points],threshold)[0];
+    const result=tool.polish(hand,[q],[points],threshold)[0];
     cut.manual=true;cut.moved=!!(dx||dy);cut.seed=item.seed;
     if(!result.ok){cut.rejected=true;continue}
     const choice=splice(raw[1][i],result,cut.main);

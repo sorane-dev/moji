@@ -129,7 +129,7 @@ def check_nei(o, base):
     )
 
 
-def summarize(root, policy, label, release, replay):
+def summarize(root, policy, label, release, replay, replay_dir=None):
     folder = root / label
     meta = {}
     for suffix in ["vector", "font"]:
@@ -145,7 +145,7 @@ def summarize(root, policy, label, release, replay):
             if replay:
                 # Can certify a newer HTML build by reproducing every arc
                 # byte-for-byte without modifying an earlier audit log.
-                test = root / ("replay-" + policy)
+                test = replay_dir if replay_dir is not None else root / ("replay-" + policy)
                 check = read(test / (stem + ".json"))
                 assert check["page"] == release
                 assert check["sha"] == hash_of(test / (stem + ".jsonl")) == d["source"]

@@ -37,7 +37,7 @@ RENDER = """async ([name,letters])=>{
     for(const [i,t] of b.cuts.entries()){
       const p=a.cuts[i];
       rows.push([c.codePointAt(0),t.layer,t.kind,t.f.slice(0,2),t.end,
-         p.ok?p.alt:p.end,t.ok?t.alt:t.end,t.reason||(t.ok?'center':'guard')]);
+         p.ok?p.alt:p.end,t.ok?t.alt:t.end,t.reason||(t.ok?'center':'guard'),Array.from(p.base.code)]);
     }
   }
   return JSON.stringify(rows);
@@ -52,6 +52,9 @@ def render(o, letters):
             page = browser.new_page()
             page.goto(o.page.resolve().as_uri())
             page.wait_for_selector("#workspace")
+            if o.transfer:
+                page.evaluate("async()=>{await ensureTransfer();state.transfer=true}")
+            model = page.evaluate("typeof chosenModel==='function'?chosenModel():tipsData.weights")
             for j, name in enumerate(FAMILIES):
                 if not STYLE[j]:
                     continue
@@ -66,7 +69,7 @@ def render(o, letters):
                 print(name, len(records), flush=True)
         finally:
             browser.close()
-    return records
+    return records, model
 
 
 def samples(arc, anchor, k):
@@ -110,7 +113,7 @@ def run(o):
     base = o.root / "nibs"
     source = base / "held"
     letters = list(CHARS["test"])
-    data = render(o, letters)
+    data, model = render(o, letters)
     ref = read(source / "engine2.npz")
     other = read(source / "choices2.npz")
     assert np.array_equal(ref["labels"], other["labels"])
@@ -125,6 +128,8 @@ def run(o):
         "oracle": other["oracle"][keep, 0],
     }
     results = []
+    generated = []
+    final_arcs = []
     reasons = []
     face = None
     for j, cp, split, k, i, target in labels:
@@ -133,11 +138,13 @@ def run(o):
             face = j
         tag = tags[i]
         assert tag[0] == cp and tag[1] == split == 2 and tag[-1] == k
-        role, anchor, (a, b, c, reason) = data.pop((j, cp, tag[3]))
+        role, anchor, (a, b, c, reason, code) = data.pop((j, cp, tag[3]))
         assert role == k and np.linalg.norm(anchor - feat[i, :2]) < 0.0001
         s = np.stack([samples(p, anchor, k) for p in [a, b, c]])
         results.append(np.linalg.norm(s - goal[target], axis=-1).mean(-1).ravel())
         reasons.append(reason)
+        generated.append(code)
+        final_arcs.append(s[2])
     for name, x in zip(
         (
             "original",
@@ -151,6 +158,20 @@ def run(o):
         strict=True,
     ):
         scores[name] = x
+    if o.series:
+        np.savez(
+            o.series,
+            tags=labels,
+            weights=model,
+            arcs=np.stack(final_arcs).astype("f"),
+            prediction=np.array(generated, "f"),
+            action=np.array(reasons),
+            **scores,
+        )
+    if o.reference:
+        with np.load(o.reference) as q:
+            assert np.array_equal(labels, q["tags"])
+            scores.update(reconstruction=q["editorRounded"], reconstructionCurve=q["editor"])
     info, _ = paired(
         labels, {k: v.astype(float) for k, v in scores.items()}, "editorRounded", letters
     )
@@ -162,6 +183,7 @@ def run(o):
         )
     info.update(
         page=hash_of(o.page),
+        model=model,
         actions=outcomes,
         comparison=hash_of(source / "engine2.npz"),
         selection=hash_of(source / "choices2.npz"),
@@ -180,4 +202,7 @@ if __name__ == "__main__":
     p.add_argument("--page", type=Path, default=OUT)
     p.add_argument("--out", type=Path, default=OUT.with_name("nibs-editor.json"))
     p.add_argument("--browser", default=which("google-chrome") or which("chromium"))
+    p.add_argument("--series", type=Path)
+    p.add_argument("--reference", type=Path)
+    p.add_argument("--transfer", action="store_true")
     run(p.parse_args())

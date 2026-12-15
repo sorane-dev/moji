@@ -32,7 +32,7 @@ function trials(){
     for(const [i,c] of Array.from(t.word).entries()){
       // Always start with the shipped KAGE geometry. Don't consult the
       // edited letter, a private replacement, or post-study settings.
-      const h=hand(),design=designSlots(pen,h,book.get(c,h.sans),[],.57);
+      const h=hand(),design=designSlots(drawingTool(),h,book.get(c,h.sans),[],.57);
       const index=design.cuts.findIndex(cut=>cut.stroke+1===t.stroke&&cut.kind===t.kind);
       if(i===t.focus){
         if(index<0)throw Error("比較用の画が見つかりません。");
@@ -44,13 +44,13 @@ function trials(){
     }
     return (t.left?[b,a]:[a,b]).map(x=>x.join(""));
   });
-  return {model:tipsData.weights,corner:tipsData.finish,items:entries,cards,
+  return {model:chosenModel(),corner:tipsData.finish,items:entries,cards,
           style:hand().id,uid:Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join(""),
           answers:[],seen:false};
 }
 function openBlind(){
   const d=$("blind"),area=$("questions");
-  if(session&&session.style===hand().id&&session.answers.length){
+  if(session&&session.model===chosenModel()&&session.style===hand().id&&session.answers.length){
     if(session.seen){showAnswers();d.showModal();return}
     area.innerHTML='<p>前回の続きがあります。前の回答を残したまま再開できます。</p><div class="row"><button id="resume" class="solid">続きから</button><button id="again">初めから</button></div>';
     $("resume").onclick=present;
@@ -105,7 +105,7 @@ function showAnswers(){
     return "<tr><th>"+t.word+"</th><td>"+roleNames()[t.kind]+"</td><td>"+arrow+"</td><td>"+word+"</td></tr>";
   }).join("");
   $("questions").innerHTML='<h3>今回の選択</h3><p id="blindName"></p><table><thead><tr><th>条件</th><th>生成案</th><th>KAGE</th><th>判別なし</th></tr></thead><tbody>'+classes+'</tbody></table><p class="fine">一人の16問の結果です。同じ形に戻した場合も「判別なし」に含めます。一つの書体の優劣を決めるものではありません。</p><div class="row"><button id="saveAnswers" class="solid">結果を保存</button><button id="restart">もう一度</button></div><details><summary>各問の内訳</summary><table><thead><tr><th>語</th><th>筆端</th><th>配置</th><th>選択</th></tr></thead><tbody>'+rows+"</tbody></table></details>";
-  $("blindName").textContent="手本　"+hand().name;
+  $("blindName").textContent="手本　"+hand().name+"　／　"+(session.model===tipsData.weights?"原稿になじませる":"手本を移す");
   $("saveAnswers").onclick=()=>{
     const data={schema:"moji-nibs-study-1",trial:session.uid,model:session.model,finish:session.corner,style:session.style,condition:"fixed-base-057",engine:tipsData.preset["kage.jsonl"],items,answers};
     download(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}),"nibs-vote-"+session.uid.slice(0,8)+".json");

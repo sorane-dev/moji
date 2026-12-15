@@ -7,7 +7,7 @@ const randomWord=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const historyPast=[],historyNext=[];
 const cache=new Map(),defaults=new Map();
 let pen,book,tests,design,selected=0,mode="red",spatial="言",code=0;
-let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true,protect:false};
+let state={key:tipsData.hands[0].id,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false};
 const hand=()=>pen.hands.get(state.key);
 const roleNames=()=>hand().sans?["横画の端",...KINDS.slice(1)]:KINDS;
 const intrinsicallySmooth=h=>h.joins.every((x,j)=>j%4!==3||x===0);
@@ -36,17 +36,18 @@ function modal(title,body){
 function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()){
   const raw=editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect;
+  const tool=drawingTool();
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+!!state.transfer;
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
   if(!defaults.has(stamp)){
-    const center=designSlots(pen,h,raw,[],threshold);
-    if(state.protect)keepContacts(center,pen,h,raw,{threshold});
+    const center=designSlots(tool,h,raw,[],threshold);
+    if(state.protect)keepContacts(center,tool,h,raw,{threshold});
     defaults.set(stamp,center);
     if(defaults.size>168)defaults.delete(defaults.keys().next().value);
   }
-  const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold);
+  const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold,tool);
   plan.enabled=j=>!change[j]?.off;
   plan.shapes=strokePaths(plan,plan.enabled);
   plan.glyph=svgBox(inkPath(plan.shapes));
@@ -182,6 +183,7 @@ function sync(){
   $("smooth").checked=state.soft;
   $("contactOption").hidden=!tipsData.aim;
   $("protect").checked=state.protect;
+  if(tipsData.transfer)reflectTransfer();
   design=renderPlan(state.c);
   $("engine").textContent=design.native?personal.get(state.c).id:hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
   $("draftTitle").textContent=hand().name;
@@ -210,8 +212,9 @@ function spacePaint(){
   const frame1=data.frames[Number($("spaceSlide").value)];
   const [tick,dx,dy]=frame1;
   const views=[data.frames[data.at],frame1].map(v=>({kind:mark[1],f:mark[2],ink:v[3]}));
-  const ar=pen.infer(h,views);
-  const paths=pen.polish(h,views,ar,softMode()?1.01:.57);
+  const tool=drawingTool();
+  const ar=tool.infer(h,views);
+  const paths=tool.polish(h,views,ar,softMode()?1.01:.57);
   const parts=contours(raw);
   const tips=paths.map(p=>p.ok?splice(mark,p,parts[mark[0]].main).alt:parts[mark[0]].end);
   const base=[],moved=[];
@@ -295,7 +298,9 @@ async function start(){
   $("revise").onclick=()=>printedSource(state.c)?removePaper(state.c):ownDialog(state.c);
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
-  if(tipsData.exchange)startTwins();
+  if(tipsData.transfer)connectTransfer();
+  if(tipsData.portfolio)startPortfolio();
+  if(tipsData.exchange){$("toTwins").hidden=false;startTwins()}
   $("save").onclick=saveDialog;
   for(const btn of $$("[data-choice]")){btn.disabled=false;btn.onclick=openBlind}
   sync();

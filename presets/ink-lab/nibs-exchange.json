@@ -3882,8 +3882,2388 @@
    ]
   }
  },
- "page": "a56d5670446b3dff93e551855418da41dde362a7692c7f3077179fdaca1cbc9a",
- "swap": "4e511db5464c1a4d331259c5e51ed8ce6748598340b9f42f3ba64eb85f20b7c4",
+ "transferPreview": {
+  "cases": [
+   {
+    "number": 1,
+    "glyphs": "刊払",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 91,
+    "kageWidth": 60.15,
+    "masterWidth": 64.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      166.587,
+      141.464
+     ],
+     [
+      250,
+      181
+     ]
+    ]
+   },
+   {
+    "number": 2,
+    "glyphs": "訴搓",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 141,
+    "kageWidth": 29.45,
+    "masterWidth": 73.7305,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      56.145,
+      59.108
+     ],
+     [
+      47.375,
+      71.312
+     ]
+    ]
+   },
+   {
+    "number": 3,
+    "glyphs": "孟括",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 188,
+    "kageWidth": 81.0,
+    "masterWidth": 77.1484,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      125.938,
+      125.938
+     ],
+     [
+      145.444,
+      116.794
+     ],
+     [
+      140.125,
+      115.25
+     ]
+    ]
+   },
+   {
+    "number": 4,
+    "glyphs": "葷誅",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 199,
+    "kageWidth": 29.25,
+    "masterWidth": 71.2891,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.938,
+      51.938
+     ],
+     [
+      58.757,
+      55.954
+     ],
+     [
+      67.875,
+      46.875
+     ]
+    ]
+   },
+   {
+    "number": 5,
+    "glyphs": "下不",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 204,
+    "kageWidth": 30.65,
+    "masterWidth": 34.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      54.438,
+      54.5
+     ],
+     [
+      66.772,
+      64.833
+     ],
+     [
+      57,
+      46
+     ]
+    ]
+   },
+   {
+    "number": 6,
+    "glyphs": "竢須",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 240,
+    "kageWidth": 29.45,
+    "masterWidth": 72.7539,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.312,
+      52.25
+     ],
+     [
+      58.524,
+      59.375
+     ],
+     [
+      72.312,
+      70.812
+     ]
+    ]
+   },
+   {
+    "number": 7,
+    "glyphs": "孕吊",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 269,
+    "kageWidth": 82.1,
+    "masterWidth": 109.8633,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.688
+     ],
+     [
+      180.498,
+      147.158
+     ],
+     [
+      161.125,
+      146
+     ]
+    ]
+   },
+   {
+    "number": 8,
+    "glyphs": "挙祢",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 345,
+    "kageWidth": 81.0,
+    "masterWidth": 106.9336,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      125.938,
+      125.938
+     ],
+     [
+      198.913,
+      129.335
+     ],
+     [
+      170.438,
+      132.812
+     ]
+    ]
+   },
+   {
+    "number": 9,
+    "glyphs": "搓涓",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 365,
+    "kageWidth": 57.8,
+    "masterWidth": 61.0352,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      146.875,
+      146.875
+     ],
+     [
+      128.07,
+      166.831
+     ],
+     [
+      119.125,
+      156.75
+     ]
+    ]
+   },
+   {
+    "number": 10,
+    "glyphs": "消哨",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 424,
+    "kageWidth": 58.2,
+    "masterWidth": 76.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      147.938,
+      147.938
+     ],
+     [
+      168.536,
+      154.429
+     ],
+     [
+      198,
+      183
+     ]
+    ]
+   },
+   {
+    "number": 11,
+    "glyphs": "沛邪",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 441,
+    "kageWidth": 82.1,
+    "masterWidth": 99.1211,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.688,
+      127.688
+     ],
+     [
+      101.3,
+      124.4
+     ],
+     [
+      107.938,
+      139.625
+     ]
+    ]
+   },
+   {
+    "number": 12,
+    "glyphs": "潮蝴",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 491,
+    "kageWidth": 55.85,
+    "masterWidth": 64.5928,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142,
+      141.938
+     ],
+     [
+      136.559,
+      136.45
+     ],
+     [
+      160.438,
+      128.438
+     ]
+    ]
+   },
+   {
+    "number": 13,
+    "glyphs": "替壷",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 538,
+    "kageWidth": 29.5,
+    "masterWidth": 67.8711,
+    "decision": 1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      56.64,
+      55.827
+     ],
+     [
+      58.062,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 14,
+    "glyphs": "薩輝",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 606,
+    "kageWidth": 28.5,
+    "masterWidth": 24.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      50.5,
+      50.5
+     ],
+     [
+      50.435,
+      49.894
+     ],
+     [
+      68,
+      68
+     ]
+    ]
+   },
+   {
+    "number": 15,
+    "glyphs": "榻膂",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 620,
+    "kageWidth": 56.2,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.875,
+      142.938
+     ],
+     [
+      130.497,
+      150.427
+     ],
+     [
+      133.25,
+      172.812
+     ]
+    ]
+   },
+   {
+    "number": 16,
+    "glyphs": "悧珊",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 621,
+    "kageWidth": 81.0,
+    "masterWidth": 71.7773,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      126,
+      125.938
+     ],
+     [
+      121.623,
+      77.84
+     ],
+     [
+      146,
+      74.25
+     ]
+    ]
+   },
+   {
+    "number": 17,
+    "glyphs": "量掾",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 650,
+    "kageWidth": 29.25,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.875,
+      51.938
+     ],
+     [
+      54.473,
+      57.011
+     ],
+     [
+      52.25,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 18,
+    "glyphs": "儁頴",
+    "role": 3,
+    "family": 13,
+    "pairIndex": 693,
+    "kageWidth": 56.25,
+    "masterWidth": 111.3281,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.938,
+      142.938
+     ],
+     [
+      148.217,
+      101.085
+     ],
+     [
+      106,
+      84
+     ]
+    ]
+   },
+   {
+    "number": 19,
+    "glyphs": "哥咼",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 759,
+    "kageWidth": 77.05,
+    "masterWidth": 107.9102,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      119.75,
+      119.75
+     ],
+     [
+      172.816,
+      157.033
+     ],
+     [
+      175.812,
+      163.062
+     ]
+    ]
+   },
+   {
+    "number": 20,
+    "glyphs": "寿刈",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 809,
+    "kageWidth": 60.15,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      153
+     ],
+     [
+      150.813,
+      172.941
+     ],
+     [
+      173.812,
+      178.188
+     ]
+    ]
+   },
+   {
+    "number": 21,
+    "glyphs": "晢棒",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 933,
+    "kageWidth": 29.7,
+    "masterWidth": 66.8945,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      58.541,
+      54.277
+     ],
+     [
+      61.062,
+      41.938
+     ]
+    ]
+   },
+   {
+    "number": 22,
+    "glyphs": "綵綟",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 942,
+    "kageWidth": 28.85,
+    "masterWidth": 74.2188,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.188,
+      51.25
+     ],
+     [
+      58.918,
+      58.056
+     ],
+     [
+      65.938,
+      63
+     ]
+    ]
+   },
+   {
+    "number": 23,
+    "glyphs": "潮醤",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 975,
+    "kageWidth": 55.85,
+    "masterWidth": 80.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142,
+      142
+     ],
+     [
+      135.868,
+      133.603
+     ],
+     [
+      146,
+      212
+     ]
+    ]
+   },
+   {
+    "number": 24,
+    "glyphs": "韋斌",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 990,
+    "kageWidth": 29.65,
+    "masterWidth": 67.8711,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      60.682,
+      56.86
+     ],
+     [
+      75.188,
+      65.938
+     ]
+    ]
+   },
+   {
+    "number": 25,
+    "glyphs": "笨勅",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1068,
+    "kageWidth": 29.9,
+    "masterWidth": 74.2188,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.062,
+      53
+     ],
+     [
+      60.653,
+      57.606
+     ],
+     [
+      81.062,
+      69.812
+     ]
+    ]
+   },
+   {
+    "number": 26,
+    "glyphs": "平廿",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1091,
+    "kageWidth": 30.7,
+    "masterWidth": 51.7578,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.375,
+      54.375
+     ],
+     [
+      59.536,
+      58.481
+     ],
+     [
+      64.938,
+      64.938
+     ]
+    ]
+   },
+   {
+    "number": 27,
+    "glyphs": "岩草",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1105,
+    "kageWidth": 30.1,
+    "masterWidth": 48.8281,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.375,
+      53.438
+     ],
+     [
+      59.031,
+      57.436
+     ],
+     [
+      55.125,
+      59.125
+     ]
+    ]
+   },
+   {
+    "number": 28,
+    "glyphs": "頴遘",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1128,
+    "kageWidth": 28.7,
+    "masterWidth": 44.9219,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      52.642,
+      53.758
+     ],
+     [
+      46.875,
+      39.062
+     ]
+    ]
+   },
+   {
+    "number": 29,
+    "glyphs": "謙篶",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1199,
+    "kageWidth": 28.3,
+    "masterWidth": 44.9219,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.25,
+      50.188
+     ],
+     [
+      53.931,
+      51.739
+     ],
+     [
+      49.812,
+      37.062
+     ]
+    ]
+   },
+   {
+    "number": 30,
+    "glyphs": "補軻",
+    "role": 3,
+    "family": 11,
+    "pairIndex": 1261,
+    "kageWidth": 57.3499,
+    "masterWidth": 76.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      145.938,
+      145.875
+     ],
+     [
+      110.533,
+      192.88
+     ],
+     [
+      139,
+      198
+     ]
+    ]
+   },
+   {
+    "number": 31,
+    "glyphs": "桜兼",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1316,
+    "kageWidth": 29.85,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.062,
+      53.062
+     ],
+     [
+      57.922,
+      56.25
+     ],
+     [
+      61.062,
+      54.188
+     ]
+    ]
+   },
+   {
+    "number": 32,
+    "glyphs": "骼膸",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1325,
+    "kageWidth": 54.8,
+    "masterWidth": 55.1758,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      139.312,
+      139.25
+     ],
+     [
+      104.769,
+      112.056
+     ],
+     [
+      105.438,
+      112.312
+     ]
+    ]
+   },
+   {
+    "number": 33,
+    "glyphs": "哦剥",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1332,
+    "kageWidth": 58.6,
+    "masterWidth": 62.0117,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      149,
+      149
+     ],
+     [
+      136.821,
+      155.685
+     ],
+     [
+      122.062,
+      170.938
+     ]
+    ]
+   },
+   {
+    "number": 34,
+    "glyphs": "石升",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1392,
+    "kageWidth": 30.65,
+    "masterWidth": 50.7812,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      59.981,
+      58.585
+     ],
+     [
+      63,
+      64.938
+     ]
+    ]
+   },
+   {
+    "number": 35,
+    "glyphs": "撹静",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1399,
+    "kageWidth": 56.2,
+    "masterWidth": 60.0586,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      142.938,
+      142.938
+     ],
+     [
+      128.559,
+      142.272
+     ],
+     [
+      109.812,
+      148.875
+     ]
+    ]
+   },
+   {
+    "number": 36,
+    "glyphs": "艚艝",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1405,
+    "kageWidth": 67.1,
+    "masterWidth": 62.0117,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      104.375,
+      104.312
+     ],
+     [
+      102.422,
+      92.576
+     ],
+     [
+      106,
+      110.875
+     ]
+    ]
+   },
+   {
+    "number": 37,
+    "glyphs": "哥咼",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1435,
+    "kageWidth": 77.05,
+    "masterWidth": 79.1016,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      119.75,
+      119.75
+     ],
+     [
+      198.692,
+      180.407
+     ],
+     [
+      178.188,
+      164.125
+     ]
+    ]
+   },
+   {
+    "number": 38,
+    "glyphs": "湍猿",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1472,
+    "kageWidth": 29.1,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      56.06,
+      54.981
+     ],
+     [
+      58.062,
+      52.75
+     ]
+    ]
+   },
+   {
+    "number": 39,
+    "glyphs": "約釣",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1563,
+    "kageWidth": 69.9734,
+    "masterWidth": 74.2968,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      191.625,
+      191.625
+     ],
+     [
+      226.933,
+      229.136
+     ],
+     [
+      244.688,
+      254.688
+     ]
+    ]
+   },
+   {
+    "number": 40,
+    "glyphs": "珊泰",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1569,
+    "kageWidth": 59.05,
+    "masterWidth": 64.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      150.125,
+      150.125
+     ],
+     [
+      121.753,
+      139.115
+     ],
+     [
+      140,
+      134
+     ]
+    ]
+   },
+   {
+    "number": 41,
+    "glyphs": "潅蔑",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1735,
+    "kageWidth": 29.1,
+    "masterWidth": 70.3125,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      57.123,
+      57.479
+     ],
+     [
+      66.938,
+      66.938
+     ]
+    ]
+   },
+   {
+    "number": 42,
+    "glyphs": "牛不",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1745,
+    "kageWidth": 30.65,
+    "masterWidth": 50.7812,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      54.375,
+      54.5
+     ],
+     [
+      60.282,
+      59.514
+     ],
+     [
+      65,
+      64
+     ]
+    ]
+   },
+   {
+    "number": 43,
+    "glyphs": "舖嘉",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 1775,
+    "kageWidth": 28.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      54.846,
+      58.355
+     ],
+     [
+      48.375,
+      50.25
+     ]
+    ]
+   },
+   {
+    "number": 44,
+    "glyphs": "矛冉",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 1868,
+    "kageWidth": 60.15,
+    "masterWidth": 63.9648,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      177.725,
+      180.866
+     ],
+     [
+      191.875,
+      171.875
+     ]
+    ]
+   },
+   {
+    "number": 45,
+    "glyphs": "鴉潮",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1903,
+    "kageWidth": 68.95,
+    "masterWidth": 88.8672,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      107.25,
+      107.25
+     ],
+     [
+      106.372,
+      109.577
+     ],
+     [
+      123.062,
+      106.938
+     ]
+    ]
+   },
+   {
+    "number": 46,
+    "glyphs": "腕腺",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 1931,
+    "kageWidth": 56.6,
+    "masterWidth": 64.5893,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      143.875,
+      143.938
+     ],
+     [
+      122.969,
+      125.615
+     ],
+     [
+      143.438,
+      155.438
+     ]
+    ]
+   },
+   {
+    "number": 47,
+    "glyphs": "尓手",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 1975,
+    "kageWidth": 82.1,
+    "masterWidth": 81.0547,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      206.296,
+      187.288
+     ],
+     [
+      168.938,
+      212.938
+     ]
+    ]
+   },
+   {
+    "number": 48,
+    "glyphs": "石下",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 1987,
+    "kageWidth": 30.65,
+    "masterWidth": 86.9141,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      62.808,
+      62.763
+     ],
+     [
+      89.375,
+      94.25
+     ]
+    ]
+   },
+   {
+    "number": 49,
+    "glyphs": "翰鴒",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1990,
+    "kageWidth": 68.0,
+    "masterWidth": 88.8672,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      105.75,
+      93.25
+     ],
+     [
+      88.365,
+      73.909
+     ],
+     [
+      96.188,
+      67.875
+     ]
+    ]
+   },
+   {
+    "number": 50,
+    "glyphs": "于尓",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 1991,
+    "kageWidth": 82.1,
+    "masterWidth": 113.7695,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      229.23,
+      216.107
+     ],
+     [
+      183.562,
+      158.188
+     ]
+    ]
+   },
+   {
+    "number": 51,
+    "glyphs": "陵辜",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2015,
+    "kageWidth": 29.45,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.312,
+      52.25
+     ],
+     [
+      56.248,
+      53.885
+     ],
+     [
+      52.25,
+      57.125
+     ]
+    ]
+   },
+   {
+    "number": 52,
+    "glyphs": "俚疹",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2020,
+    "kageWidth": 30.1,
+    "masterWidth": 47.8516,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.375,
+      53.375
+     ],
+     [
+      57.639,
+      58.321
+     ],
+     [
+      61,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 53,
+    "glyphs": "璞溏",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2069,
+    "kageWidth": 28.85,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.188,
+      51.25
+     ],
+     [
+      55.037,
+      56.277
+     ],
+     [
+      52.25,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 54,
+    "glyphs": "著浬",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2075,
+    "kageWidth": 29.65,
+    "masterWidth": 24.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.625,
+      52.625
+     ],
+     [
+      54.344,
+      61.485
+     ],
+     [
+      64,
+      59
+     ]
+    ]
+   },
+   {
+    "number": 55,
+    "glyphs": "捕財",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2092,
+    "kageWidth": 78.9,
+    "masterWidth": 76.1719,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      122.625,
+      122.75
+     ],
+     [
+      115.52,
+      190.219
+     ],
+     [
+      108.875,
+      158.188
+     ]
+    ]
+   },
+   {
+    "number": 56,
+    "glyphs": "篁閨",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2156,
+    "kageWidth": 28.85,
+    "masterWidth": 60.0586,
+    "decision": 1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.25,
+      51.188
+     ],
+     [
+      52.813,
+      52.602
+     ],
+     [
+      48.812,
+      52.25
+     ]
+    ]
+   },
+   {
+    "number": 57,
+    "glyphs": "泰拳",
+    "role": 0,
+    "family": 10,
+    "pairIndex": 2199,
+    "kageWidth": 30.1,
+    "masterWidth": 28.5534,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.438,
+      53.438
+     ],
+     [
+      46.938,
+      45.623
+     ],
+     [
+      54,
+      44
+     ]
+    ]
+   },
+   {
+    "number": 58,
+    "glyphs": "汁余",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2237,
+    "kageWidth": 30.65,
+    "masterWidth": 49.8047,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.5
+     ],
+     [
+      58.501,
+      57.717
+     ],
+     [
+      62.938,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 59,
+    "glyphs": "手于",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 2240,
+    "kageWidth": 60.15,
+    "masterWidth": 65.918,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      152.938,
+      152.938
+     ],
+     [
+      181.208,
+      196.224
+     ],
+     [
+      193.375,
+      204.062
+     ]
+    ]
+   },
+   {
+    "number": 60,
+    "glyphs": "妲洋",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2253,
+    "kageWidth": 30.1,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.5,
+      53.438
+     ],
+     [
+      57.991,
+      56.919
+     ],
+     [
+      63.938,
+      57.125
+     ]
+    ]
+   },
+   {
+    "number": 61,
+    "glyphs": "綽敷",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2282,
+    "kageWidth": 28.7,
+    "masterWidth": 66.8945,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.875,
+      50.875
+     ],
+     [
+      57.754,
+      55.669
+     ],
+     [
+      65,
+      46.875
+     ]
+    ]
+   },
+   {
+    "number": 62,
+    "glyphs": "瘢幤",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2405,
+    "kageWidth": 68.95,
+    "masterWidth": 64.9414,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      107.25,
+      107.25
+     ],
+     [
+      102.182,
+      95.86
+     ],
+     [
+      93.312,
+      79.125
+     ]
+    ]
+   },
+   {
+    "number": 63,
+    "glyphs": "童竢",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2438,
+    "kageWidth": 29.45,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.312
+     ],
+     [
+      55.507,
+      56.291
+     ],
+     [
+      52.25,
+      58.125
+     ]
+    ]
+   },
+   {
+    "number": 64,
+    "glyphs": "身孕",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2475,
+    "kageWidth": 82.1,
+    "masterWidth": 79.1016,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.688,
+      127.625
+     ],
+     [
+      163.718,
+      189.019
+     ],
+     [
+      188,
+      157.188
+     ]
+    ]
+   },
+   {
+    "number": 65,
+    "glyphs": "掬頂",
+    "role": 3,
+    "family": 12,
+    "pairIndex": 2592,
+    "kageWidth": 58.2,
+    "masterWidth": 61.0352,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      147.938,
+      147.938
+     ],
+     [
+      127.131,
+      132.324
+     ],
+     [
+      128.875,
+      159.188
+     ]
+    ]
+   },
+   {
+    "number": 66,
+    "glyphs": "居俚",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2628,
+    "kageWidth": 30.1,
+    "masterWidth": 25.0,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      53.438,
+      53.375
+     ],
+     [
+      61.382,
+      63.903
+     ],
+     [
+      64,
+      53
+     ]
+    ]
+   },
+   {
+    "number": 67,
+    "glyphs": "痊涯",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2673,
+    "kageWidth": 29.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.625,
+      52.625
+     ],
+     [
+      57.815,
+      57.177
+     ],
+     [
+      52.25,
+      58.125
+     ]
+    ]
+   },
+   {
+    "number": 68,
+    "glyphs": "壙類",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2698,
+    "kageWidth": 28.3,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      53.043,
+      56.572
+     ],
+     [
+      42,
+      53.25
+     ]
+    ]
+   },
+   {
+    "number": 69,
+    "glyphs": "栃括",
+    "role": 0,
+    "family": 11,
+    "pairIndex": 2720,
+    "kageWidth": 30.1,
+    "masterWidth": 27.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.5,
+      53.438
+     ],
+     [
+      61.781,
+      63.067
+     ],
+     [
+      65,
+      68
+     ]
+    ]
+   },
+   {
+    "number": 70,
+    "glyphs": "疑璞",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 2747,
+    "kageWidth": 28.85,
+    "masterWidth": 67.8711,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.25,
+      51.188
+     ],
+     [
+      54.118,
+      56.132
+     ],
+     [
+      60.062,
+      55.188
+     ]
+    ]
+   },
+   {
+    "number": 71,
+    "glyphs": "了于",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 2760,
+    "kageWidth": 82.1,
+    "masterWidth": 82.0312,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      222.214,
+      215.72
+     ],
+     [
+      205.062,
+      194.812
+     ]
+    ]
+   },
+   {
+    "number": 72,
+    "glyphs": "鮮講",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 2909,
+    "kageWidth": 28.3,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      56.492,
+      54.917
+     ],
+     [
+      56.188,
+      49.75
+     ]
+    ]
+   },
+   {
+    "number": 73,
+    "glyphs": "宗寿",
+    "role": 3,
+    "family": 20,
+    "pairIndex": 2983,
+    "kageWidth": 82.1,
+    "masterWidth": 108.8867,
+    "decision": 1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      148.671,
+      152.603
+     ],
+     [
+      165,
+      157.25
+     ]
+    ]
+   },
+   {
+    "number": 74,
+    "glyphs": "止寿",
+    "role": 0,
+    "family": 10,
+    "pairIndex": 2999,
+    "kageWidth": 30.7,
+    "masterWidth": 28.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      47.515,
+      46.749
+     ],
+     [
+      54,
+      48
+     ]
+    ]
+   },
+   {
+    "number": 75,
+    "glyphs": "于才",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3003,
+    "kageWidth": 30.65,
+    "masterWidth": 85.9375,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.438,
+      54.438
+     ],
+     [
+      63.293,
+      61.358
+     ],
+     [
+      92.312,
+      86.938
+     ]
+    ]
+   },
+   {
+    "number": 76,
+    "glyphs": "頗誨",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3065,
+    "kageWidth": 28.7,
+    "masterWidth": 47.8516,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.812,
+      50.875
+     ],
+     [
+      56.905,
+      54.632
+     ],
+     [
+      58.125,
+      49.75
+     ]
+    ]
+   },
+   {
+    "number": 77,
+    "glyphs": "鬨誚",
+    "role": 3,
+    "family": 10,
+    "pairIndex": 3069,
+    "kageWidth": 56.6,
+    "masterWidth": 64.0,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      143.938,
+      143.938
+     ],
+     [
+      137.06,
+      148.677
+     ],
+     [
+      130,
+      147
+     ]
+    ]
+   },
+   {
+    "number": 78,
+    "glyphs": "靴樺",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3134,
+    "kageWidth": 29.25,
+    "masterWidth": 44.9219,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      51.875,
+      51.938
+     ],
+     [
+      55.162,
+      55.052
+     ],
+     [
+      46.875,
+      51.75
+     ]
+    ]
+   },
+   {
+    "number": 79,
+    "glyphs": "刊矛",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3167,
+    "kageWidth": 82.05,
+    "masterWidth": 78.125,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      127.688,
+      127.688
+     ],
+     [
+      166.828,
+      192.356
+     ],
+     [
+      189.938,
+      198.25
+     ]
+    ]
+   },
+   {
+    "number": 80,
+    "glyphs": "鋭銅",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3179,
+    "kageWidth": 28.85,
+    "masterWidth": 41.0156,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.188,
+      51.188
+     ],
+     [
+      52.176,
+      53.485
+     ],
+     [
+      47.875,
+      47.812
+     ]
+    ]
+   },
+   {
+    "number": 81,
+    "glyphs": "余宗",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3207,
+    "kageWidth": 82.1,
+    "masterWidth": 78.125,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      127.625,
+      127.625
+     ],
+     [
+      168.542,
+      159.912
+     ],
+     [
+      159.188,
+      165.062
+     ]
+    ]
+   },
+   {
+    "number": 82,
+    "glyphs": "尊替",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3224,
+    "kageWidth": 29.5,
+    "masterWidth": 46.875,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      52.25,
+      52.25
+     ],
+     [
+      56.487,
+      55.275
+     ],
+     [
+      56.125,
+      48.875
+     ]
+    ]
+   },
+   {
+    "number": 83,
+    "glyphs": "萍棒",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3235,
+    "kageWidth": 29.65,
+    "masterWidth": 46.875,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      52.688,
+      52.625
+     ],
+     [
+      55.906,
+      55.073
+     ],
+     [
+      46.875,
+      54.188
+     ]
+    ]
+   },
+   {
+    "number": 84,
+    "glyphs": "亘尓",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3286,
+    "kageWidth": 30.7,
+    "masterWidth": 84.9609,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.375,
+      54.438
+     ],
+     [
+      62.417,
+      62.99
+     ],
+     [
+      86.938,
+      89.312
+     ]
+    ]
+   },
+   {
+    "number": 85,
+    "glyphs": "翰瞠",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3306,
+    "kageWidth": 28.3,
+    "masterWidth": 73.2422,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      50.188,
+      50.25
+     ],
+     [
+      56.047,
+      58.318
+     ],
+     [
+      64.938,
+      65.875
+     ]
+    ]
+   },
+   {
+    "number": 86,
+    "glyphs": "瓊饒",
+    "role": 0,
+    "family": 12,
+    "pairIndex": 3332,
+    "kageWidth": 27.8,
+    "masterWidth": 45.8984,
+    "decision": -1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      49.25,
+      48.688
+     ],
+     [
+      55.25,
+      54.343
+     ],
+     [
+      55.188,
+      39.062
+     ]
+    ]
+   },
+   {
+    "number": 87,
+    "glyphs": "縟澗",
+    "role": 3,
+    "family": 19,
+    "pairIndex": 3336,
+    "kageWidth": 68.0,
+    "masterWidth": 71.7773,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      105.688,
+      105.75
+     ],
+     [
+      130.907,
+      128.025
+     ],
+     [
+      118.688,
+      139.188
+     ]
+    ]
+   },
+   {
+    "number": 88,
+    "glyphs": "迭孟",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3361,
+    "kageWidth": 30.1,
+    "masterWidth": 76.1719,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      53.438,
+      53.438
+     ],
+     [
+      58.818,
+      60.399
+     ],
+     [
+      76.188,
+      72.75
+     ]
+    ]
+   },
+   {
+    "number": 89,
+    "glyphs": "飭湍",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3381,
+    "kageWidth": 29.1,
+    "masterWidth": 77.6367,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      51.562,
+      51.562
+     ],
+     [
+      59.893,
+      58.063
+     ],
+     [
+      73.25,
+      50.25
+     ]
+    ]
+   },
+   {
+    "number": 90,
+    "glyphs": "乖矣",
+    "role": 0,
+    "family": 13,
+    "pairIndex": 3430,
+    "kageWidth": 30.55,
+    "masterWidth": 79.1016,
+    "decision": 1,
+    "printedCurve": 1,
+    "measurements": [
+     [
+      54.188,
+      54.188
+     ],
+     [
+      60.045,
+      61.089
+     ],
+     [
+      73.25,
+      78.125
+     ]
+    ]
+   },
+   {
+    "number": 91,
+    "glyphs": "刈刊",
+    "role": 3,
+    "family": 13,
+    "pairIndex": 3499,
+    "kageWidth": 60.15,
+    "masterWidth": 127.9297,
+    "decision": -1,
+    "printedCurve": -1,
+    "measurements": [
+     [
+      153,
+      152.938
+     ],
+     [
+      152.155,
+      161.362
+     ],
+     [
+      190.438,
+      185.062
+     ]
+    ]
+   }
+  ],
+  "rulings": {
+   "original": {
+    "n": 91,
+    "wins": 67,
+    "ties": 0,
+    "rate": 0.7362637
+   },
+   "browserPoints": {
+    "n": 91,
+    "wins": 67,
+    "ties": 0,
+    "rate": 0.7362637
+   },
+   "kage": {
+    "n": 91,
+    "wins": 10,
+    "ties": 76,
+    "rate": 0.5274725
+   },
+   "kageInteger": {
+    "n": 91,
+    "wins": 49,
+    "ties": 4,
+    "rate": 0.5604396
+   },
+   "generated": {
+    "n": 91,
+    "wins": 65,
+    "ties": 0,
+    "rate": 0.7142857
+   },
+   "generatedInteger": {
+    "n": 91,
+    "wins": 66,
+    "ties": 0,
+    "rate": 0.7252747
+   },
+   "printed": {
+    "n": 91,
+    "wins": 91,
+    "ties": 0,
+    "rate": 1.0
+   },
+   "printedInteger": {
+    "n": 91,
+    "wins": 91,
+    "ties": 0,
+    "rate": 1.0
+   }
+  },
+  "changed": {
+   "browserPoints": 0,
+   "generated": 4,
+   "generatedInteger": 5
+  },
+  "spread": {
+   "0": {
+    "n": 51,
+    "meanAbs": [
+     0.0465,
+     1.6688,
+     7.0429
+    ],
+    "medianAbs": [
+     0.062,
+     1.309,
+     5.374
+    ],
+    "meanAbsError": [
+     7.0257,
+     6.5241
+    ],
+    "tooClose": [
+     51,
+     17,
+     5
+    ]
+   },
+   "3": {
+    "n": 40,
+    "meanAbs": [
+     0.3344,
+     20.1024,
+     25.6078
+    ],
+    "medianAbs": [
+     0.0,
+     14.736,
+     20.25
+    ],
+    "meanAbsError": [
+     25.286,
+     19.5398
+    ],
+    "tooClose": [
+     39,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ "page": "8fcb2df4017d2e0d67d524fdaf622cb52b319f01b70ade22801ff3879e1d9006",
+ "swap": "e33d8a0d28fd4444b9a95f0b6636b1181a95c8e3dbf9fe2d2e3e5de479be4a6f",
  "preview": {
   "cases": [
    {

@@ -6,6 +6,8 @@
 
 文字の骨格を決めても、右払いを細く抜くか先で広げるかは残る。[タイププロジェクトの開発記録](https://typeproject.com/story/story20260312/)には、この選択が試作と製品で変わった例がある。そこで[筆端の実験室](ink-lab-nibs.md)では、すでに同じ位置まで画を引いたと仮定して、そこから先の形を選ぶ課題に絞った。部品をどう組むかという課題と切り分ければ、配置が当たっても筆端が紋切り型になっている失敗を検出できる。
 
+[貂明朝のデザインについて西塚涼子さんに聞いた記事](https://blog.adobe.com/jp/publish/2017/12/08/tenmincho)には、漢字の鱗を拡大し、短くした点との釣り合いを取るため払いを伸ばした話がある。筆端を個別に当てるだけでは、ある画を控えた分を別の画で補う設計を評価できない。[別の書体へ筆使いを移す試験](ink-lab-nibs.md#違う書体の原稿に手本の筆使いを移す)では、字の中で役割が違う画を区別し、それぞれの先端にどれだけの差が残るかを測る。点はまだ生成の対象外で、貂明朝も学習や試験に使っていない。
+
 * [Park らの MX-Font](https://openaccess.thecvf.com/content/ICCV2021/papers/Park_Multiple_Heads_Are_Better_Than_One_Few-Shot_Font_Generation_With_ICCV_2021_paper.pdf) は少数の手本の局所特徴を複数の抽出器で扱う。今回の手本は端を画種別に切り出す。全体の黒みが似るだけで合格しないよう、横の終端、左右の払い、はねを同じ重みで評価した。
 * [Tang らの FSFont](https://openaccess.thecvf.com/content/CVPR2022/papers/Tang_Few-Shot_Font_Generation_by_Learning_Fine-Grained_Local_Styles_CVPR_2022_paper.pdf) が扱う見本と対象の局所特徴の対応と、[部位に着目した対照学習による書体生成](https://link.springer.com/article/10.1016/j.jksuci.2024.102028) を手掛かりに、同じ書体内での描き分けだけを取り出す試験を設けた。書体の名前が分かっても、「刊」と「払」のどちらに長いはねが付くかは決まらない。
 * [van den Oord らの対照予測符号化](https://arxiv.org/abs/1807.03748) から、候補自体の出やすさと、周囲を知ると予想できる部分を分ける考え方を借りた。ここでは先端の消えた二つの印面と二つの先端を使い、対応を入れ替えたときの点差を学ぶ。原論文の手法を再現した試験ではない。さらに[既存の生成器だけで対応が分かるか](ink-lab-nibs.md#切り口をそろえた結果)を測った。

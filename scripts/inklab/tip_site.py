@@ -68,6 +68,13 @@ def write(source, folder):
         n += len(group["letters"])
     if n != len(set(content["letters"])) or n != 6355:
         raise ValueError("incomplete alphabet")
+    if "transfer" in content:
+        entry = content["transfer"]
+        data = b64decode(entry.pop("data"), validate=True)
+        if digest(zlib.decompress(data)) != entry["sha"]:
+            raise ValueError("bad alternate generator")
+        entry["file"] = "transfer-" + entry["sha"][:16] + ".bin"
+        (folder / entry["file"]).write_bytes(data)
     for label in ("port", "reader"):
         if label not in content:
             continue
@@ -114,7 +121,12 @@ def write(source, folder):
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = set(p.name for p in files.glob("*.bin")) - chunks
-    if extra or any(p.name != name for p in folder.glob("pen-*.bin")):
+    transfer = content.get("transfer", {}).get("file")
+    if (
+        extra
+        or any(p.name != name for p in folder.glob("pen-*.bin"))
+        or any(p.name != transfer for p in folder.glob("transfer-*.bin"))
+    ):
         raise ValueError("export to a fresh empty directory to avoid carrying stale binaries")
     for p in sorted(folder.rglob("*")):
         if not p.is_file():

@@ -199,6 +199,7 @@ class TipPen{
       }else{
         for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
       }
+      if(this.prior)this.prior(hand,kind,input,base);
       if(steps)input.set(noise,base+464);
     }
     const ptr=this.core.draw(steps);

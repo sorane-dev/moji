@@ -441,9 +441,116 @@ def inspect_twins(page):
     click("twinPrev")
     ready()
     assert "岩 ・ 草" in page.inner_text("#twinLabel")
+    if page.evaluate("!!tipsData.portfolio"):
+        page.locator("#twinFilter").select_option("all")
+        ready()
+        page.locator("#twinName").select_option("0")
+        ready()
+        page.locator("#twinStyle").select_option("transfer")
+        # Raw .57 comparison. The normal editor may smooth the same stroke.
+        expect(page.locator(".twinMeasure").nth(1)).to_contain_text("166.6")
+        for value, n in [("miss", 24), ("hit", 67), ("curve", 4)]:
+            page.locator("#twinFilter").select_option(value)
+            ready()
+            assert page.locator("#twinName option").count() == n
+        page.locator("#twinStyle").select_option("base")
+        ready()
+        assert page.locator("#twinName option").count() == 2
     page.set_viewport_size({"width": 1280, "height": 900})
     assert page.evaluate("compound(design.shapes)") == start
     print("pass exchange of held cuts, readout, narrow viewport and quiz", flush=True)
+
+
+def inspect_transfer(page, folder):
+    def hit(key):
+        page.locator("#" + key).click()
+
+    def swap(on):
+        button = page.locator('[data-transfer="' + ("1" if on else "0") + '"]')
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+
+    def ink():
+        return page.evaluate("compound(design.shapes)")
+
+    page.reload()
+    page.wait_for_selector("#workspace")
+    assert page.evaluate("!transferTool")
+    before = ink()
+    swap(True)
+    after = ink()
+    assert before != after
+    hit("back")
+    assert ink() == before
+    hit("forward")
+    assert ink() == after
+    hit("variant")
+    assert ink() != after
+    hit("back")
+    assert ink() == after
+    hit("exampleStart")
+    expect(page.locator("#exampleContent")).to_contain_text("洛")
+    assert page.locator(".sampleArt svg").count() == 8
+    for width in [320, 375, 550, 740, 820, 1000, 1240]:
+        page.set_viewport_size({"width": width, "height": 845})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        assert page.locator("#examples").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    hit("exampleBack")
+    expect(page.locator(".sampleHead")).to_contain_text("奧")
+    hit("exampleNext")
+    expect(page.locator(".sampleHead")).to_contain_text("洛")
+    prior = page.locator(".sampleArt").inner_html()
+    hit("exampleInk")
+    assert prior != page.locator(".sampleArt").inner_html()
+    hit("exampleOpen")
+    expect(page.locator("#letter")).to_have_value("洛")
+    assert page.evaluate("state.key==='BIZUDMincho-Bold'&&design.cuts[selected].kind===2")
+    hit("handInfo")
+    assert page.locator("#handset figure").count() == 4
+    hit("closePopup")
+    sample = ink()
+    hit("save")
+    with ZipFile(BytesIO(download(page, "#zip"))) as z:
+        project = folder / "project-transfer.json"
+        project.write_bytes(z.read("nibs.json"))
+        assert "手本を移す" in z.read("README.txt").decode()
+        doc = json.loads(project.read_bytes())
+        assert doc["model"] == page.evaluate("tipsData.transfer.sha")
+        assert len([n for n in z.namelist() if n.endswith(".otf")]) == 1
+    hit("closePopup")
+    page.reload()
+    page.wait_for_selector("#workspace")
+    assert page.evaluate("!pen.hands.has('BIZUDMincho-Bold')&&!transferTool")
+    hit("openSource")
+    page.locator("#sourceFile").set_input_files(project)
+    page.wait_for_selector("#popup", state="hidden")
+    assert page.evaluate("state.transfer&&state.key==='BIZUDMincho-Bold'")
+    assert sample == ink()
+    hit("ownPrint")
+    page.locator("#paperExamples button").first.click()
+    expect(page.locator("#paperRows figure")).to_have_count(10)
+    hit("paperAdd")
+    assert page.evaluate("design.native&&state.transfer")
+    native = ink()
+    swap(False)
+    assert native != ink()
+    swap(True)
+    assert native == ink()
+    hit("save")
+    with ZipFile(BytesIO(download(page, "#zip"))) as z:
+        project.write_bytes(z.read("nibs.json"))
+        font = next(n for n in z.namelist() if n.endswith(".otf"))
+        inspect_font(z.read(font), "木小三永水森寺泉風春")
+    hit("closePopup")
+    swap(False)
+    hit("openSource")
+    page.locator("#sourceFile").set_input_files(project)
+    page.wait_for_selector("#popup", state="hidden")
+    assert native == ink() and page.evaluate("state.transfer")
+    print(
+        "pass optional pen, 72 example controls, active stroke, alternate-hand replay, printed sources and font",
+        flush=True,
+    )
 
 
 def inspect_page(page, source, folder, reference, online=False):
@@ -614,6 +721,8 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_paper(page, folder)
     if page.evaluate("!!tipsData.exchange"):
         inspect_twins(page)
+    if page.evaluate("!!tipsData.portfolio"):
+        inspect_transfer(page, folder)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert (

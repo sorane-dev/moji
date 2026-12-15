@@ -22,17 +22,18 @@ function drawTwin(nib,h,c,layer){
   return {original,generated:{parts,layer,end:t.ok?t.alt:parts[layer].end},
     f:mark[2],kind:mark[1],code:Array.from(pred[0].code),ok:t.ok};
 }
-async function twinSet(index){
+async function twinSet(index,other=false){
   const {records,nib}=await twoLetters();
   const {pair,votes}=records[index],h=nib.hands.get(pair[0].hand);
   await book.need(pair.map(z=>z.c));
-  const drafts=pair.map(d=>drawTwin(nib,h,d.c,d.layer));
+  const tool=other?await ensureTransfer():nib;
+  const drafts=pair.map(d=>drawTwin(tool,h,d.c,d.layer));
   const source=pair.map(d=>{
     const parts=contours([d.master]);
     return {parts,layer:d.part,end:parts[d.part].end};
   });
   if(drafts.some((t,i)=>t.kind!==pair[i].kind||Math.abs(t.f[3]-pair[i].width)>.0001))throw Error("比較する切り口が異なります。");
-  return {index,pair,votes,source,drafts,hand:h,original:drafts.map(d=>d.original),generated:drafts.map(d=>d.generated)};
+  return {index,pair,votes,other,source,drafts,hand:h,original:drafts.map(d=>d.original),generated:drafts.map(d=>d.generated)};
 }
 function shiftedEnd(where,from){
   const a=where.end,b=from.end;
@@ -94,6 +95,8 @@ function startTwins(){
   const begin=$("twinStart"),board=$("twinBoard"),menu=$("twinName"),mode=$("twinFilter");
   const label=$("twinLabel"),pane=$("twinView"),msg=$("twinStatus"),out=$("twinReadout");
   $("exchange").hidden=false;
+  const style=$("twinStyle");
+  if(tipsData.portfolio)$("twinCounts").textContent="「手本を移す」では、元の組み合わせが近いのは67組です。";
   let pair,selection,run=0,quiz=false,flipped=false,asked=false,random=0;
   function setQuestion(){
     asked=false;flipped=false;random=randomWord()%2;
@@ -137,14 +140,14 @@ function startTwins(){
     const width=x=>"幅 "+(Math.round(x*10)/10);
     const kw=width(p.pair[0].width);
     pane.innerHTML=fig("元のKAGE",kw,p.original)+fig(flipped?"生成案を交換":"生成案",kw,p.generated,flipped)+fig("実際の活字",width(p.pair[0].cut[3]),p.source);
-    const result=p.votes["echo-long"];
+    const result=p.other?p.votes.transfer:p.votes["echo-long"];
     const answer=v=>v>0?"元の組み合わせ":v<0?"入れ替えた組み合わせ":"どちらも同じ";
     const hint=p.votes.kage?"KAGEにも違いがありました。":"KAGEでは二つの筆端がほぼ同じです。";
     out.innerHTML='<div class="row tools"><button id="twinFlip"></button><span></span></div><p class="fine"></p>';
     $("twinFlip").textContent=flipped?"生成案を元に戻す":"生成案の筆端を交換";
     $("twinFlip").setAttribute("aria-pressed",String(flipped));
     $("twinFlip").onclick=()=>{flipped=!flipped;draw();$("twinFlip").focus({preventScroll:true})};
-    const after=p.votes.curve;
+    const after=p.other?p.votes.afterTransfer:p.votes.curve;
     out.querySelector("span").textContent="活字に近いのは、曲線化前は「"+answer(result)+"」"+
       (after===undefined?"。":after===result?"。曲線化後も同じ判定です。":"、曲線化後は「"+answer(after)+"」です。");
     out.querySelector("p").textContent=hint+(flipped?" 生成案だけ左右の筆端を取り替えました。":" 生成案はKAGEの一か所だけを変更しています。");
@@ -154,7 +157,7 @@ function startTwins(){
     setQuestion();pair=null;
     pane.replaceChildren();label.textContent="";out.replaceChildren();msg.textContent="2字を読み込んでいます…";
     try{
-      const item=await twinSet(Number(menu.value));
+      const item=await twinSet(Number(menu.value),style.value==="transfer");
       if(current!==run)return;
       pair=item;draw();
     }catch(e){
@@ -163,13 +166,24 @@ function startTwins(){
   }
   async function options(){
     const {records}=await twoLetters();
-    const choice=mode.value;
+    const previous=menu.value;
+    style.hidden=records[0].votes.transfer===undefined;
+    const other=style.value==="transfer";
+    const before=other?"transfer":"echo-long";
+    const after=other?"afterTransfer":"curve";
+    const count=test=>records.filter(({votes})=>test(votes)).length;
+    const change=count(v=>v[after]!==undefined&&v[after]!==v[before]);
     const curve=mode.querySelector('[value="curve"]');
-    curve.hidden=records[0].votes.curve===undefined;
+    curve.hidden=!change;
+    if(!change&&mode.value==="curve")mode.value="all";
+    curve.textContent="曲線化で判定が変わる "+change+"組";
+    mode.querySelector('[value="miss"]').textContent="入れ替えが近い "+count(v=>v[before]<0)+"組";
+    mode.querySelector('[value="hit"]').textContent="元の対応が近い "+count(v=>v[before]>0)+"組";
+    const choice=mode.value;
     selection=records.flatMap(({pair,votes},n)=>{
-      if(choice==="all"||choice===String(pair[0].kind)||choice==="miss"&&votes["echo-long"]<0||
-        choice==="hit"&&votes["echo-long"]>0||choice==="base"&&votes.kage!==0||
-        choice==="curve"&&votes.curve!==votes["echo-long"])return [n];
+      if(choice==="all"||choice===String(pair[0].kind)||choice==="miss"&&votes[before]<0||
+        choice==="hit"&&votes[before]>0||choice==="base"&&votes.kage!==0||
+        choice==="curve"&&votes[after]!==votes[before])return [n];
       return [];
     });
     menu.replaceChildren();
@@ -177,6 +191,7 @@ function startTwins(){
       const r=records[n];
       menu.append(new Option(String(n+1).padStart(2,"0")+"　"+r.pair.map(t=>t.c).join("・"),String(n)));
     }
+    if(previous!==""&&selection.includes(+previous)&&choice!=="curve")menu.value=previous;
     return show();
   }
   function move(delta){
@@ -193,7 +208,7 @@ function startTwins(){
     finally{begin.disabled=false}
   }
   begin.onclick=open;
-  menu.onchange=show;mode.onchange=options;
+  menu.onchange=show;mode.onchange=options;style.onchange=options;
   $("twinPrev").onclick=()=>move(-1);
   $("twinNext").onclick=()=>move(1);
   $("twinRed").onchange=draw;

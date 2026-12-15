@@ -11,7 +11,7 @@
 <body>
 <header class="mast">
  <div class="row"><a class="brand" href="@@HOME@@"><svg width="34" height="25" viewBox="0 0 34 25" aria-hidden="true"><path d="M1 14H16V18H1Z" fill="currentColor"/><path d="M16 14H20L25 6Q34 13 33 16Q33 18 30 18H16Z" fill="#ad402d"/></svg>moji</a><span class="tag">作字研究</span></div>
- <nav><a href="#space">画間の白</a><a href="#study">実験結果</a><button data-choice class="textbutton">目隠し比較</button></nav>
+ <nav><a href="#exchange" id="toTwins" hidden>2字を比較</a><a href="#space">画間の白</a><a href="#study">実験結果</a><button data-choice class="textbutton">目隠し比較</button></nav>
 </header>
 <main>
 <section class="intro">
@@ -31,6 +31,14 @@
    <div id="picks" class="row" aria-label="おすすめの漢字"></div>
   </div>
   <div class="choose"><label for="style">手本</label><select id="style"></select><button id="handInfo" aria-label="手本の筆端を見る">手本を見る</button></div>
+ </div>
+ <div id="conditions" class="row" hidden>
+  <div role="group" class="seg" aria-label="筆端の生成方法">
+   <button data-transfer="0" aria-pressed="true">原稿になじませる</button>
+   <button data-transfer="1" aria-pressed="false">手本を移す</button>
+  </div>
+  <span id="generationNote" role="status" class="fine"></span>
+  <a href="#examples" id="gotoExamples" class="textbutton" hidden>実例を見る</a>
  </div>
  <div id="personal" class="row" hidden><span class="fine">原稿</span><div id="personalList" class="row"></div><button class="textbutton" id="revise" hidden>この骨格を編集</button></div>
  <div id="warning" role="alert" hidden></div>
@@ -125,7 +133,7 @@
  </div>
  <div class="memo">
   <strong>全16問　／　選択中の手本</strong>
-  <p>左右の順番は無作為です。比較するのは元のKAGEと標準の生成案です。手動編集、画の接触や滑らかさの追加調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
+  <p>左右の順番は無作為です。元のKAGEと、上で選んだ方式による生成案を比べます。手動編集、画の接触や滑らかさの追加調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
   <p>回答は送信されません。最後に方式名を開いて、手元に結果を保存できます。</p>
  </div>
 </section>
@@ -151,6 +159,40 @@
   <p class="fine">全角1,000。曲線に整える前の97点で測定。調整後はKAGEの129通りの設定を手本16字で選んだものです。生成案を曲線に整えた後の平均は18.16です。表と目隠し比較では、画の接触と滑らかさの追加調整を使いません。</p>
  </div>
 </section>
+<section id="examples" hidden>
+ <div class="row spread">
+  <h2>活字と見比べる</h2>
+  <div class="row">
+   <label class="tick"><input id="exampleInk" type="checkbox" checked>比べる箇所を赤く</label>
+   <button class="solid" id="exampleStart">72例を開く</button>
+  </div>
+ </div>
+ <p>原稿と手本の書体が違うとき、一つの筆端がどう変わるか。各書体と画種で、誤差の改善が小さい方から10%、50%、90%の位置にある字を選びました。</p>
+ <div id="examplePane" hidden>
+  <div class="row spread sampleFilters">
+   <div class="row">
+    <label for="exampleFamily">手本</label><select id="exampleFamily"></select>
+    <select id="exampleKind" aria-label="画種"></select>
+   </div>
+   <div class="row">
+    <label for="exampleRank">改善の順</label>
+    <select id="exampleRank">
+     <option value="10">10%　小さい側</option>
+     <option value="50" selected>50%　中央</option>
+     <option value="90">90%　大きい側</option>
+    </select>
+    <button id="exampleBack" aria-label="前の例">←</button>
+    <button id="exampleNext" aria-label="次の例">→</button>
+   </div>
+  </div>
+  <div id="exampleMessage" role="status"></div>
+  <div id="exampleContent"></div>
+  <div class="row spread" id="exampleFooter">
+   <p class="fine">拡大図は切り口で閉じ、4点とも同じ倍率です。値は全角1,000で整数に丸めた後のずれで、小さいほど実物に近いことを示します。生成時に、この字の実物は見せていません。</p>
+   <button id="exampleOpen" hidden>作字室でこの字を開く</button>
+  </div>
+ </div>
+</section>
 <section id="exchange" hidden>
  <div class="twinIntro">
   <div class="story">
@@ -159,14 +201,15 @@
    <p>太さも、入ってくる線の向きもそろった二つの横画。上に白が広く空いているときと、ほかの画が迫っているときに、同じ鱗を置くでしょうか。</p>
   </div>
   <div class="memo">
-   <strong>条件がそろった91組を、すべて見る</strong>
-   <p>横画51組と縦はね40組。KAGEは89組でほぼ同じ形になり、2組で元の活字に沿って描き分けました。生成器は66組で元の組み合わせに近く、25組は入れ替えた方が近くなりました。</p>
+   <strong>条件がそろった91組で試す</strong>
+   <p>横画51組と縦はね40組。KAGEは89組でほぼ同じ形になり、2組で元の活字に沿って描き分けました。「原稿になじませる」は66組で元の組み合わせに近く、25組は入れ替えた方が近くなりました。<span id="twinCounts"></span></p>
    <button id="twinStart" class="solid">二つの字を見比べる</button>
   </div>
  </div>
  <div id="twinBoard" hidden>
   <div class="row spread twinControls">
    <div class="row twinIndex">
+    <select id="twinStyle" aria-label="2字を描く方式" hidden><option value="base">原稿になじませる</option><option value="transfer">手本を移す</option></select>
     <label class="sr-only" for="twinFilter">見たい条件</label>
     <select id="twinFilter">
      <option value="all">全91組</option>
@@ -190,7 +233,7 @@
   <div id="twinStatus" role="status"></div>
   <div id="twinView"></div>
   <div id="twinReadout" aria-live="polite"></div>
-  <p class="fine">全角1,000で、切り口の幅・向き・深さが組内でほぼ一致する2字を選びました。KAGE側と手本の活字側では値が違います。色を付けた一か所だけを比較し、拡大図は切り口で閉じています。集計は曲線にする前の97点を使い、張り出しだけでなく先端全体の形で比べます。人の目にも自然かどうかは、まだわかりません。</p>
+  <p class="fine">全角1,000で、切り口の幅・向き・深さが組内でほぼ一致する2字を選びました。KAGE側と手本の活字側では値が違います。色を付けた一か所だけを比較し、拡大図は切り口で閉じています。集計は曲線にする前の97点で、先端全体の形を比べます。ここでは画の接触と滑らかさを追加調整していません。曲線化後、元の組み合わせが近いのは復元が66組、転写が65組です。人の目にも自然かどうかは、まだわかりません。</p>
  </div>
 </section>
 <details class="method">

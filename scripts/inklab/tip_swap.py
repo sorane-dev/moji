@@ -56,6 +56,34 @@ def reviewed(root):
     return h, loc, stamps, f, a, b, scores, sel
 
 
+def assigned_transfer(root, h, loc, a, b):
+    from tip_matrix import Matrix, BAND
+
+    cache = root / "nibs" / "transfer-held"
+    config = root / "nibs" / "transfer" / "pen.json"
+    if not config.exists():
+        return None
+    spec = json.loads(config.read_text())
+    method = spec["model"] + "@" + str(spec["floor"])
+    expected = json.loads((cache / "measurements.json").read_text())
+    assert expected["weights"][method] == spec["weights"]
+    m = Matrix(root)
+    with np.load(cache / "held-kage.npz") as u:
+        left, right = u["pairs"].T
+        idx = np.full(len(h["tags"]), -1, np.int32)
+        idx[right] = np.arange(len(right))
+        assert np.array_equal(left, loc[right])
+        assert np.array_equal(u["tags"], h["tags"][right])
+        assert (idx[a] >= 0).all() and (idx[b] >= 0).all()
+        y = u[method + "-code"]
+        scale = m.scale**0.76 * BAND
+        v = (y[idx[a]] - y[idx[b]]) * scale
+        q = (h["y"][a] - h["y"][b]) * scale
+        value = (v * q).sum(1) / 97
+        value[np.linalg.norm(v, axis=1) < 0.05 * np.sqrt(97)] = 0
+        return value
+
+
 def outcome(x):
     return 1 if x > 1e-6 else -1 if x < -1e-6 else 0
 
@@ -112,6 +140,7 @@ def prepare(root):
         finally:
             font.close()
     records = []
+    second = assigned_transfer(root, h, loc, a, b)
     for v in sel:
         i, j = a[v], b[v]
         assert tag[i, 4] == tag[j, 4]
@@ -127,6 +156,8 @@ def prepare(root):
                 "outer",
             )
         }
+        if second is not None:
+            votes["transfer"] = outcome(second[v])
         records.append(dict(id=int(v), pair=[pieces[i], pieces[j]], votes=votes))
     print("both", len(records), Counter(t["votes"]["echo-long"] for t in records))
     return dict(hands=hands, records=records)

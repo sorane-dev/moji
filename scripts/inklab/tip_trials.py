@@ -28,8 +28,8 @@ READ = """async ([style, letters, policy])=>{
       if(!draft.shapes.every(p=>p.length>2&&p.every(Number.isFinite)&&p[0]===p.at(-2)&&p[1]===p.at(-1)))
         throw Error("invalid output "+c);
     }else{
-      draft=designSlots(pen,h,book.get(c,h.sans),[],threshold);
-      if(policy!=="plain")draft=keepContacts(draft,pen,h,book.get(c,h.sans),{threshold},policy);
+      draft=designSlots(state.transfer?drawingTool():pen,h,book.get(c,h.sans),[],threshold);
+      if(policy!=="plain")draft=keepContacts(draft,state.transfer?drawingTool():pen,h,book.get(c,h.sans),{threshold},policy);
     }
     const ends=draft.cuts.map(t=>[t.layer,t.kind,t.ok?(t.alt):null,t.reason||""]);
     return [c,ends];
@@ -49,8 +49,10 @@ def run(a):
         page.wait_for_selector("#workspace", state="visible")
         if a.module:
             page.add_script_tag(path=str(WEB / "tip_contacts.js"))
+        if a.transfer:
+            page.evaluate("async()=>{await ensureTransfer();state.transfer=true}")
         names, chars, weights = page.evaluate(
-            "[Array.from(pen.hands.values(),h=>[h.id,!!h.sans]),Array.from(tipsData.letters),tipsData.weights]"
+            "[Array.from(pen.hands.values(),h=>[h.id,!!h.sans]),Array.from(tipsData.letters),state.transfer?chosenModel():tipsData.weights]"
         )
         if a.limit:
             chars = chars[: a.limit]
@@ -96,4 +98,5 @@ if __name__ == "__main__":
         "--policy", default="plain", choices=["plain", "filter", "retry", "preserve", "editor"]
     )
     p.add_argument("--indices", type=int, nargs="+", default=[0, 6, 3, 5, 8, 1, 2, 4, 7, 9, 10])
+    p.add_argument("--transfer", action="store_true")
     run(p.parse_args())

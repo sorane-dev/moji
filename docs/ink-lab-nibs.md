@@ -1,6 +1,6 @@
 # 筆端の実験室　同じ骨格から、どんな終筆を描き分けられるか
 
-[単独で動く作字室をダウンロード](https://github.com/sorane-dev/moji/raw/refs/heads/feat/ink-lab/presets/ink-lab/nibs.html)（約44 MB） · [原寸の試し刷り](../presets/ink-lab/nibs.png) · [「刊・払」のはねを見比べる](../presets/ink-lab/nibs-exchange.png) · [初日の研究報告](../output/pdf/ink-lab-day-one.pdf)
+[単独で動く作字室をダウンロード](https://github.com/sorane-dev/moji/raw/refs/heads/feat/ink-lab/presets/ink-lab/nibs.html)（約47 MB） · [「洛」の右払いを活字と比較](../presets/ink-lab/nibs-transfer.png) · [原寸の試し刷り](../presets/ink-lab/nibs.png) · [「刊・払」のはねを見比べる](../presets/ink-lab/nibs-exchange.png) · [初日の研究報告](../output/pdf/ink-lab-day-one.pdf)
 
 **できたのは、骨格の決まった字に別の筆端を描く道具。** 横画の端やはねの形を活字から学び、周囲の白と手本に応じて、切り口の先に新しい輪郭を作る。KAGE の画種や描画式にその輪郭があらかじめ用意されている必要はない。手本に近づいた度合いは、左に返す縦はねでいちばん大きかった。字面全体の設計、読みやすさ、読者が自然に感じるかは別に確かめる必要がある。
 
@@ -10,11 +10,19 @@
 
 上段は moji の明朝 v6。下の各段で赤い部分を描き直した。手本に使ったフォント名を左に記した。各社のフォントからこの2字を印字したものではない。「木」は見本用、「小」は学習側で、形が分かりやすい例を選んだ。比較の対象は漢字の **横画の開いた右端、左払い、右払い、左へ返す縦はね**。ゴシックの横画の端も扱う。すべての画種や起筆を網羅していない。
 
+## 「洛」の右払いを描き替える
+
+![洛の右払い。元の KAGE、原稿になじませる、手本を移す、実際の活字の順に同じ先端を見る](../presets/ink-lab/nibs-transfer.png)
+
+「実例を見る」から「72例を開く」を押す。最初は BIZ UD明朝 太字の「洛」。原稿は KAGE、手本はこの書体の別の16字。右払いの折れと、その先が抜ける角度に注目してほしい。赤い部分の活字との距離は40.1から27.7、さらに21.1へ縮まった。改善幅を順に並べた160例の81番目に当たる。
+
+大きく改善する例も悪化する例も同じ画面で選べる。いずれもその字を作字室に呼び出し、筆端を直して保存できる。**違う書体から手本に寄せるときは「手本を移す」、もとの書体に合わせて直すときは「原稿になじませる」**から始めるのがおすすめ。後者が初期値。[違いを数値で見る](#転写と復元の使い分け)
+
 ## 同じ切り口に、同じ形を置くか
 
 ![左から元の KAGE、生成案、ひな明朝。刊と払の二つのはねを同じ拡大率で見比べる](../presets/ink-lab/nibs-exchange.png)
 
-「刊」と「払」の左への張り出しは、KAGE ではともに152.9。生成すると157.8と136.0になった。ひな明朝の250と181に比べて、差のつけ方はまだ小さい。手本にはこの2字を入れていない。
+「刊」と「払」の左への張り出しは、KAGE ではともに152.9。「原稿になじませる」では157.8と136.0、「手本を移す」では166.6と141.5になった。ひな明朝の250と181に比べて、差のつけ方はまだ小さい。手本にはこの2字を入れていない。
 
 単独版の「二つの字を見比べる」から、[条件のそろった全91組](#切り口をそろえた結果)を開く。二つの生成案の先だけ交換したときの納まりや、実際のフォントでの違いを確かめられる。「活字を当てる」はどちらが元の活字で、どちらが実物の先端を交換したものかを当てる。生成案への投票は別にある。ここでの回答は記録も送信もしない。
 
@@ -203,14 +211,30 @@ python "$p/tip_exchange.py" --scopes held
 for split in dev valid held; do
   python "$p/tip_place_score.py" --split "$split"
 done
+# 書体をまたぐ転写と、変えなくてよい形の判定
+python "$p/tip_transfer.py" --device "$device"
+python "$p/tip_transfer.py" --device "$device" --accent .32 --out accent
+python "$p/tip_transfer.py" --device "$device" --accent .32 --duet .65 --out paired
+m='echo-long parallel accent paired accent@1.5 paired@1.5'
+python "$p/tip_transfer_test.py" --methods $m --modes kage same parallel
+python "$p/tip_repeat.py" --methods $m
+python "$p/tip_transfer_test.py" --methods $m --run transfer-held --scopes held --modes kage same parallel
+python "$p/tip_repeat.py" --methods $m --run transfer-held --scopes held
+python "$p/tip_release.py" --model paired --floor 1.5
 python "$p/tip_swap.py"
 python -m pip install playwright shapely skia-pathops
 python -m playwright install chromium
 # ブラウザーで描いた後の判定を初回に追記し、再構築後にもすべて検算
 python "$p/tip_web.py" --out "$d/nibs/swap.html"
 python "$p/tip_twins.py" --page "$d/nibs/swap.html" --annotate
+s="$d/nibs/transfer"
+python "$p/tip_editor_score.py" --page "$d/nibs/swap.html" --series "$s/old.npz" --out "$s/old.json"
+python "$p/tip_editor_score.py" --page "$d/nibs/swap.html" --transfer --series "$s/new.npz" --reference "$s/old.npz" --out "$s/new.json"
+python "$p/tip_portfolio.py"
 python "$p/tip_web.py"
 python "$p/tip_twins.py" --view presets/ink-lab/nibs-exchange.png
+python "$p/tip_gallery_check.py" --view presets/ink-lab/nibs-transfer.png --out "$s/gallery.json"
+python "$p/tip_transfer_report.py"
 python "$p/tip_print_proof.py"
 node "$p/tip_print_check.mjs"
 python "$p/tip_print_audit.py"
@@ -240,6 +264,11 @@ for policy in plain editor; do
   python "$p/tip_audit.py" --source "$dest" --integer --out "$dest/font.json"
 done
 python "$p/tip_contact_report.py"
+dest="$d/nibs/transfer/audit"
+python "$p/tip_trials.py" --transfer --policy editor --out "$dest"
+python "$p/tip_audit.py" --source "$dest" --out "$dest/vector.json"
+python "$p/tip_audit.py" --source "$dest" --integer --out "$dest/font.json"
+python "$p/tip_transfer_audit.py"
 cut -d '"' -f2 "$d/nibs/atlas.jsonl" > "$d/nibs/ids.txt"
 python "$p/tip_bundles.py" --file "$d/nibs/ids.txt" --out "$d/nibs/alphabet"
 node "$p/tip_port_audit.mjs"
@@ -351,3 +380,32 @@ cp "$d/nibs/port/check.json" presets/ink-lab/nibs-kage.json
 * 比較用に、筆端の差を問わず、手本の切り口が同じ別字の全組を調べる。KAGE からの生成では KAGE 側でも切り口が同じ場合に限る。手本の RMS 差0.05未満を反復、平均距離2以上を描き分けとして、前者で予測の RMS 差2以上を余分な差として数え、後者には先の入れ替え課題を用いる。0.05と2は測定上の区分。全組に重複する先端があり、ウェイトによる件数の偏りも大きい。反復の傾向を調べる際に、保留分での従来モデルの分布も参照した。
 * 主比較は `paired@1.5`（「手本を移す」）と `echo-long`（「原稿になじませる」）の KAGE 入力10,692か所。97点の誤差の4種平均とその内訳、同じ判定での繰り返しと描き分け、活字だけの転写と復元も報告する。従来からの同じ保留6ウェイト・同じ保留文字での再試験。再び他の方式の方が優れても、方式の選び直しはしない。接触調整や整数化後の成績と分ける。人間による好みの測定ではない。
 * 追加生成器の重みの SHA-256 は `3cb946391cdc026dfe3af4763f4713ab3b9c3f8bbe5a5a727a27a668ce8702f3`。ブラウザーに渡す丸め済みの重みと画種平均などをまとめた識別子は `98c35a98bb4e742b64b68912a6dfec72e6dd9df7dbc4e5d72741f9e2a5a80a81`。
+
+### 転写と復元の使い分け
+
+[採点条件の記録](https://github.com/sorane-dev/moji/commit/6f27a8c5cd837e664bf8eb480154db122da31e58) · [採点と72例の選び方](../presets/ink-lab/nibs-transfer.json) · [書体ごとの内訳](../presets/ink-lab/nibs-transfer-details.json) · [全字の接触検査](../presets/ink-lab/nibs-transfer-contacts.json)
+
+**活字を別の書風に描き替えるときに手本が効く。** KAGE の輪郭を使わず、活字から別の活字へ変える33,044件で、4種平均の誤差は18.10から12.65に下がった。一方、同じ書体に戻す11,532件では5.70から6.58に増えた。2種類の学習結果を作字室に残した理由はここにある。
+
+KAGE 原稿では次の結果になった。全角1,000、値が小さいほど活字の終筆に近い。横画はゴシックの端も含む。対象は手本以外の615字、6ウェイトで、対応のとれた10,692か所。下の2行だけに、作字室の接触調整、曲線化、整数への丸めを適用した。
+
+| 原稿・方式 | 横画 4,616 | 左払い 3,860 | 右払い 862 | はね 1,354 | 4種平均 |
+|---|---:|---:|---:|---:|---:|
+| KAGE | 17.24 | 20.48 | 23.11 | 26.98 | 21.95 |
+| 手本16字で設定を選んだ KAGE | 16.37 | 20.28 | 20.11 | 26.98 | 20.93 |
+| 正解を見て端ごとに129設定から選べる場合 | 14.84 | 17.12 | 17.56 | 24.99 | 18.63 |
+| 原稿になじませる | 14.62 | 19.09 | 18.23 | 20.62 | 18.14 |
+| 手本を移す | 14.25 | 17.16 | 15.59 | 15.39 | 15.60 |
+| 作字室での「原稿になじませる」 | 14.94 | 18.94 | 18.23 | 21.19 | 18.33 |
+| 作字室での「手本を移す」 | 14.50 | 17.31 | 15.87 | 16.54 | 16.05 |
+
+* 追加学習の前後で、曲線化前は6,667か所で近づき、4,025か所で離れた。作字室の整数制御点では6,391か所で近づき、584か所は同点。文字単位で4,000回復元抽出した場合の平均改善幅の95%区間は2.15〜2.40。同じ6ウェイトで文字を変えたときの目安。ほかの書体への一般化を保証する区間ではない。特に BIZ UD明朝 太字で32.51から25.55に下がり、さわらび明朝では13.01から12.85にとどまった。
+* **鱗の高さは取りこぼした。** 曲線化前の横画で、切り口の上縁を超える高さの誤差は4.55から5.79に増えた。払いの先の横ずれも、左払いは26.22から21.29に減った一方、右払いは28.45から29.17に増えた。はねの左への張り出しは19.80から16.13。弧を平均した成績だけでは、局所に残ったずれを見落とす。
+* **そろえるか、変えるか。** 手本でも KAGE 原稿でも切り口をそろえ、活字が反復していた908組で、余分な差を作ったのは38組から9組に減った。ゴシックの横画に偏る。手本で差のある2,903組での正しい割り当ては78.7%から80.1%。端を再使用しない先の91組なら66組から67組で、横画は38から36、はねは28から31。新方式は作字室の入れ替え表示の曲線で65組、整数で66組。当てた組が丸めで変わるほど僅差のものがある。
+* 転写だけを加えた `parallel` の誤差は15.22で、この尺度では選んだ方式より小さい。ただし、反復すべき端で余分な差を78組に作った。`paired` で手本のばらつきによる調整を外すと74組。どれだけ描き分けるかを画種ごとに一つの値にまとめたため、特定の字でだけ鱗を大きくしたい場合にも抑えすぎる可能性がある。
+
+### 画面で確かめるときの注意
+
+* 72例は6ウェイトと4種の組ごとに、作字室での整数化後の改善幅を小さい順に並べ、10%、50%、90%の位置から選んだ。割合は好みの得票率ではない。手本と生成を切り口でそろえ、本文の字と拡大図を一緒に見る。2方式で画面から弧を読み直し、72例の記録との差は最大0.000016未満だった。
+* 「手本を移す」の作字室では10,692か所のうち9,544か所で中央の案、1,080か所で狙う位置の調整、10か所で描き直しを採用し、58か所で接触を守るために戻した。ここでの整数化は CFF に渡す制御点を丸めたもの。各字のフォントファイルを全部書き出して測った値ではない。
+* 追加で、標準の手本11種類それぞれについて6,355字の生成結果を検査した。編集中の輪郭とほかの輪郭の組を延べ4,461,768組調べ、面積0.25超を重なりとしたときの接触の増減は、曲線でも整数制御点でも0件。これは自動調整や差し戻しを含む値で、接線の不自然さや画間の白の取り方までは判定できない。持ち込みの原稿や手動で直した字は対象外。比較画面を整える前に行った検査は、最終版でも11種類すべてで筆端の記録がバイト単位で一致することを別途照合した。

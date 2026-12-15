@@ -17,15 +17,15 @@ from sources import ROOT, hash_of
 from tip_matrix import Matrix, scaffold, BAND
 from tip_editor_score import samples
 from tip_binding import agreement
-from tip_swap import reviewed, outcome
+from tip_swap import reviewed, outcome, assigned_transfer
 from tip_web import OUT
 
-JS = """async()=>{
+JS = """async other=>{
   const {records}=await twoLetters();
   const rows=[];
   for(let k=0;k<records.length;k++){
     const {id}=records[k];
-    const {drafts,original,generated,source,pair,votes}=await twinSet(k);
+    const {drafts,original,generated,source,pair,votes}=await twinSet(k,other);
     const blocks=[];
     for(const items of [original,generated,source]){
       const ext=items.map((t,j)=>twinExtent(t.end,pair[j].kind));
@@ -52,10 +52,14 @@ def load_demo(o):
             q = b.new_page(viewport=dict(width=1240, height=910), device_scale_factor=1.4)
             q.goto(o.page.resolve().as_uri() + "#exchange")
             q.wait_for_selector(".twinCard")
-            out = q.evaluate(JS)
+            out = q.evaluate(JS, False)
+            if out[0]["votes"].get("transfer") is not None:
+                second = q.evaluate(JS, True)
+            else:
+                second = None
             if o.view:
                 q.locator("#twinBoard").screenshot(path=o.view)
-            return out
+            return out, second
         finally:
             b.close()
 
@@ -68,7 +72,7 @@ def arm(values, goal):
     return score
 
 
-def analyze(root, raw):
+def analyze(root, raw, transfer=False):
     h, loc, stamps, f, a, b, votes, sel = reviewed(root)
     assert (sel == [r["id"] for r in raw]).all() and all(r["ok"] for r in raw)
     m = Matrix(root)
@@ -80,7 +84,7 @@ def analyze(root, raw):
     chars = h["tags"][idx, 2]
     code = np.array([r["codes"] for r in raw])
     pred = arm(code * m.scale**0.76 * BAND, goal)
-    original = votes["echo-long"][sel]
+    original = assigned_transfer(root, h, loc, a, b)[sel] if transfer else votes["echo-long"][sel]
     output = Counter()
     details = []
     for j, key in enumerate(["kage", "generated", "printed"]):
@@ -145,7 +149,7 @@ def run(o):
         mode: json.loads((folder / (mode + "-results.json")).read_text())
         for mode in ["dev", "valid"]
     }
-    rows = load_demo(o)
+    rows, second = load_demo(o)
     proof = analyze(o.root, rows)
     # Two-pass publication. Only render-time labels go back into the example deck.
     # The second pass must reproduce those labels on the same pairs.
@@ -160,6 +164,20 @@ def run(o):
             record["votes"]["curve"] = value
         else:
             assert row["votes"]["curve"] == value == record["votes"]["curve"]
+    if second:
+        extra = analyze(o.root, second, True)
+        for row, case, rec in zip(second, extra["cases"], original["records"], strict=True):
+            assert row["id"] == case["pairIndex"] == rec["id"]
+            assert row["votes"]["transfer"] == case["decision"] == rec["votes"]["transfer"]
+            if o.annotate:
+                rec["votes"]["afterTransfer"] = case["printedCurve"]
+            else:
+                assert (
+                    row["votes"]["afterTransfer"]
+                    == case["printedCurve"]
+                    == rec["votes"]["afterTransfer"]
+                )
+        doc["transferPreview"] = extra
     if o.annotate:
         path.write_text(
             json.dumps(original, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

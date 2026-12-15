@@ -18,7 +18,7 @@ from tip_exam import measure, MEASURES
 from tip_net import restore
 from tip_matrix import BAND, Matrix, scaffold
 from tip_parallel import data, trial, Bank, reference_shapes
-from tip_exchange import FACES
+from tip_exchange import FACES, HOLD
 from tip_prior import Context
 
 
@@ -84,6 +84,9 @@ def measure_case(root, m, bank, h, name, cast, models, pts, cache):
     f, g = source[a], h["features"][b]
     if name == "kage" and t[0, 3] == 2:
         old = np.load(root / "nibs" / "held" / "engine2.npz")["labels"]
+        # The previous archive also contains the known fonts and the duplicate.
+        old = old[np.isin(old[:, 0], [FACES.index(f) for f in HOLD])]
+        assert len(old) == 10692
         assert np.array_equal(old, np.c_[t[:, [0, 2, 3, 4]], a, t[:, 1]])
     methods = ["source", *models] if name != "same" else list(models)
     scores = {key: [] for key in methods}
