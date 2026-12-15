@@ -18,9 +18,11 @@ from sources import ROOT, HERE, hash_of
 from tip_arcs import curves, extract
 from tip_harvest import FAMILIES
 from tip_edges import features
+from tip_joint_record import describe, record as native_record
 from tip_priors import dense, signature, edge_set
 from tip_labels import CHARS
 from tip_matrix import encode, format_query
+from tip_mass import measure, proof, LETTERS
 
 
 def zip32(data):
@@ -92,24 +94,32 @@ def extract_reference(root, file, label, sans):
     marks.update(extra["hints"])
     batch = sorted(CHARS["probes"]) + sorted(extra["letters"])
     targets = []
+    samples = []
     reader = Contours(file)
     symbols = []
     joint = []
     index = [0]
     straight = []
+    cards, main_roles = {}, set()
     try:
         for letter, c in enumerate(batch):
-            if c not in marks or ord(c) not in reader.map:
+            if ord(c) not in reader.map:
                 continue
             rings = curves(reader.get(c))
+            if c in LETTERS and rings:
+                cards[c] = proof(rings)
+            if c not in marks:
+                continue
             for t in extract(rings, marks[c][1]):
                 f = np.r_[t.anchor, t.depth, t.width, t.run.ravel()].astype("float32")
-                if letter < 16 or t.kind != 0:
-                    targets.append((letter, t.kind, f, t.path.astype("float32")))
-                if letter >= 16:
+                targets.append((letter, t.kind, f, t.path.astype("float32")))
+                line, knots = features(rings[t.layer], t.kind, (t.before, t.after), f, t.path)
+                samples.extend(native_record(describe(knots, line)))
+                if letter < 16:
+                    main_roles.add(t.kind)
+                elif t.kind in main_roles or len(symbols) >= 128:
                     continue
                 symbols.append((t.kind, f, t.path.astype("float32")))
-                line, knots = features(rings[t.layer], t.kind, (t.before, t.after), f, t.path)
                 straight.append(line)
                 joint.extend(knots)
                 index.append(len(joint))
@@ -126,6 +136,10 @@ def extract_reference(root, file, label, sans):
     value = (encode(path, f) - mean) @ basis.T / scale
     assert len(kind) <= 384
     record["sheet"] = zip32(np.column_stack([letter, kind, f, value]))
+    record["turns"] = zip32(samples)
+    mass = measure(cards)
+    if mass:
+        record["mass"] = mass
     return record
 
 

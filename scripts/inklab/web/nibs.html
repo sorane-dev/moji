@@ -39,6 +39,7 @@
    <button data-transfer="2" aria-pressed="false" hidden>試し書きで補正</button>
   </div>
   <button type="button" id="matchWidth" hidden>手本の太さで引き直す</button>
+  <button type="button" id="edgeDemo" hidden>同じ太さで筆端を比べる</button>
   <button type="button" class="textbutton" id="restoreWidth" hidden>この字の太さを戻す</button>
   <span id="generationNote" role="status" class="fine"></span>
   <a href="#practice" id="gotoPractice" class="textbutton" hidden>試し書きの実例</a>
@@ -134,11 +135,15 @@
  <div class="story"><span class="kicker">02　目隠し比較</span>
   <h2>どちらが自然に見えますか</h2>
   <p>同じ字の筆端を一か所だけ変えて、二つの組み方を見比べます。拡大したときと本文の大きさで、違いは見えるでしょうか。</p>
-  <button class="solid" data-choice>名前を隠して比べる　→</button>
+  <div class="row tools">
+   <button class="solid" id="edgeBlind" hidden>同じ太さで比べる</button>
+   <button data-choice>KAGE と比べる</button>
+  </div>
+  <p class="fine" id="edgeBlindInfo" hidden>「同じ太さで比べる」では、線の太さと位置をそろえて筆端を二通りに描きます。最後に違う箇所を朱で確かめられます。</p>
  </div>
  <div class="memo">
-  <strong>全16問　／　選択中の手本</strong>
-  <p>左右の順番は無作為です。元のKAGEと、上で選んだ方式による生成案を比べます。手動編集、画の接触や滑らかさの追加調整は使いません。見分けにくいときは「差がわからない」を選べます。</p>
+  <strong>各16問　／　本文と拡大</strong>
+  <p>左右の順番は無作為です。「KAGE と比べる」では、元のKAGEと上で選んだ方式による生成案を使います。この比較では手動編集、画の接触や滑らかさの追加調整を使いません。見分けにくいときは「差がわからない」を選べます。</p>
   <p>回答は送信されません。最後に方式名を開いて、手元に結果を保存できます。</p>
  </div>
 </section>
@@ -200,6 +205,22 @@
   </table>
   <p class="fine">前の表と同じBIZ UD 4書体の48,674か所。接触を調整し、整数に丸めた後のずれです。全角1,000で小さいほど近い。「筆端だけ」より35,278か所が近づき、13,068か所が遠ざかり、328か所はほぼ同じでした。</p>
   <p class="fine">4種を均等に平均。開発中に使った例を含みます。人が自然に感じるかはまだ測っていません。</p>
+ </div>
+</section>
+<section class="spreadBlock" id="edgeSummary" hidden>
+ <div class="story">
+  <span class="kicker">32字の手本　／　同じ太さで比較</span>
+  <h2>鱗の折れ方、払いの細り方</h2>
+  <p>手本の輪郭から、角が現れる順序と曲線のつなぎ方を読み取ります。「木」で鱗を拡大して、同じ手本の「三」の上・中・下を比べてみてください。</p>
+  <p>明朝太字の横画では、角の順と向きが合う割合は36%から99%に上がりました。ただし、角の位置も近いかを測ると、F1 は0.643から0.648への変化にとどまります。</p>
+  <button class="solid" id="tryEdge">「木」の鱗を拡大する</button>
+ </div>
+ <div class="metrics">
+  <table><caption>手本とのずれ　小さいほど手本に近い</caption>
+   <thead><tr><th>比べる量</th><th>前の案</th><th>角と曲線</th></tr></thead>
+   <tbody id="edgeRows"></tbody>
+  </table>
+  <p class="fine">上と同じ4書体。全角1,000、面積はその単位の二乗。払いは付け根から先までの4断面で太さの変化を比べました。輪郭では22,525か所が改善し、24,379か所が悪化、1,770か所が同等。平均の改善には大きく変わった一部の字が効いています。</p>
  </div>
 </section>
 <section id="examples" hidden>

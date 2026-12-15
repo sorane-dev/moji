@@ -69,7 +69,7 @@ def write(source, folder):
     if n != len(set(content["letters"])) or n != (10049 if "extra" in content else 6355):
         raise ValueError("incomplete alphabet")
     extras = set()
-    for model in ("transfer", "practice", "studies", "pressure", "masters"):
+    for model in ("transfer", "practice", "studies", "pressure", "masters", "edge"):
         if model not in content:
             continue
         entry = content[model]

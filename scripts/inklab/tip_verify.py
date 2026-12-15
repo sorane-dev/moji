@@ -123,6 +123,8 @@ def inspect_specimen(page, folder):
     page.locator("#faceName").fill("試作")
     hand = download(page, "#faceDownload")
     fields = {"name", "sans", "rows", "joins", "sheet"}
+    if page.evaluate("!!tipsData.edge"):
+        fields.add("turns")
     if page.evaluate("!!tipsData.pressure"):
         fields.add("mass")
         values = json.loads(hand)["sample"]["mass"]
@@ -705,6 +707,10 @@ def inspect_practice(page, folder):
       ref.sample.sheet='abcdefgh';
       try{await openProject(ref);return false}catch{}
       delete ref.sample.sheet;
+      if(ref.sample.turns!==undefined){
+        try{await openProject(ref);return false}catch{}
+        delete ref.sample.turns;
+      }
       await openProject(ref);
       return !hand().practice&&state.practice&&$("generationNote").textContent.includes('不足');
     }"""
@@ -869,6 +875,263 @@ def inspect_pressure(page, folder):
     page.wait_for_selector("#workspace")
     print(
         "pass pressure, proof booklet, bounds, edits, rollback, 70%, custom KAGE, local font, exact replay and invalid projects",
+        flush=True,
+    )
+
+
+def inspect_preference(page):
+    """Synthetic left/right/undecided clicks only, with no saved participant data."""
+
+    def hit(key):
+        page.locator("#" + key).click()
+
+    page.set_viewport_size(dict(width=320, height=780))
+    hit("edgeBlind")
+    expect(page.locator("#edgeStudyHand")).to_have_value("BIZUDMincho-Bold")
+    hit("beginEdge")
+    expect(page.locator("[data-option]")).to_have_count(3, timeout=30000)
+    assert page.evaluate("""()=>{
+       const {items,cards}=edgeSession;
+       return items.length===16&&items.every((t,i)=>{
+         const pair=cards[i].map(s=>s.match(/<svg.+?<\\/svg>/g));
+         if(pair.some(a=>a.length!==2))return false;
+         const ids=items.filter(z=>z.kind===t.kind&&z.small===t.small);
+         return pair[0][1-t.focus]===pair[1][1-t.focus]&&
+           (pair[0][t.focus]===pair[1][t.focus])===t.restored&&
+           ids.length===2&&ids[0].context!==ids[1].context&&ids[0].left!==ids[1].left;
+       });
+    }""")
+    assert page.locator("#blind").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    page.locator("[data-option='0']").click()
+    hit("blindClose")
+    hit("edgeBlind")
+    hit("resumeEdge")
+    expect(page.locator("#questions")).to_contain_text("2 / 16")
+    hit("previous")
+    for j in range(16):
+        assert "新しい案" not in page.locator("#questions").inner_text()
+        page.locator("[data-option='" + str(j % 3) + "']").click()
+    expect(page.locator("#edgeReview article")).to_have_count(16)
+    expect(page.locator("#edgeReview svg")).to_have_count(64)
+    assert page.locator("#blind").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    raw = json.loads(download(page, "#saveEdgeAnswers"))
+    assert raw["schema"] == "moji-nibs-edge-study-1" and raw["condition"] == "one-weighted-end"
+    assert set(raw) == {
+        "schema",
+        "trial",
+        "condition",
+        "models",
+        "style",
+        "sans",
+        "items",
+        "answers",
+    }
+    assert raw["models"]["edge"] == page.evaluate("tipsData.edge.sha")
+    assert [r["choice"] for r in raw["answers"]] == [j % 3 for j in range(16)]
+    assert sum(t["left"] for t in raw["items"]) == sum(t["small"] for t in raw["items"]) == 8
+    assert sum(a["px"] == 22 for a in raw["answers"]) == 8
+    assert page.evaluate("""()=>{
+       const counts=[0,0,0,0];
+       edgeSession.items.forEach((t,i)=>{
+         const c=edgeSession.answers[i].choice;
+         counts[t.restored?3:c===2?2:Number((c===0)===t.left)]++;
+       });
+       return Array.from($("edgeTally").tBodies[0].rows[0].querySelectorAll("td"))
+         .every((x,i)=>Number(x.textContent)===counts[i]);
+    }""")
+    hit("blindClose")
+    hit("edgeBlind")
+    expect(page.locator("#edgeReview")).to_be_visible()
+    hit("retryEdge")
+    expect(page.locator("#beginEdge")).to_be_visible()
+    hit("blindClose")
+    page.set_viewport_size(dict(width=1240, height=880))
+    print(
+        "pass isolated one-ending comparison, shared context, balanced placement, resume, zoom and save",
+        flush=True,
+    )
+
+
+def inspect_edge(page, folder):
+    def hit(key):
+        page.locator("#" + key).click()
+
+    def plots():
+        return page.evaluate("""()=>safeGlyphs(state.c+state.line).map(c=>{
+          const p=renderPlan(c);
+          return [c,compound(p.shapes),savedPress(hand(),c),p.placement];
+        })""")
+
+    def record():
+        hit("save")
+        raw = download(page, "#zip")
+        with ZipFile(BytesIO(raw)) as archive:
+            assert archive.testzip() is None
+            chars = "".join(r[0] for r in plots())
+            inspect_font(
+                archive.read(next(n for n in archive.namelist() if n.endswith(".otf"))),
+                chars,
+                page.evaluate('state.key==="local"'),
+            )
+            assert "筆端の再調整" in archive.read("README.txt").decode()
+            for c in chars:
+                assert b"stroke-" in archive.read(f"svg/{c}.svg")
+            item = json.loads(archive.read("nibs.json"))
+        assert item["schema"] == "moji-nibs-edit-5"
+        assert item["press"]["edge"] == page.evaluate("tipsData.edge.sha")
+        hit("closePopup")
+        return item
+
+    def replay(doc):
+        snapshot = plots()
+        dest = folder / "edges.json"
+        dest.write_text(json.dumps(doc, ensure_ascii=False))
+        page.reload()
+        page.wait_for_selector("#workspace")
+        hit("openSource")
+        page.locator("#sourceFile").set_input_files(dest)
+        page.wait_for_selector("#popup", state="hidden", timeout=30000)
+        assert plots() == snapshot
+
+    page.reload()
+    page.wait_for_selector("#workspace")
+    assert page.evaluate("!detailRequest")
+    page.evaluate("location.hash='edge'")
+    expect(page.locator("#fitGoal svg")).to_be_visible(timeout=20000)
+    expect(page.locator("#fitZoom button")).to_have_count(4)
+    expect(page.locator("#fitEdge")).to_be_checked()
+    expect(page.locator("#fitDetail")).to_contain_text("112か所")
+    expect(page.locator("#fitSamples>div")).to_have_count(4)
+    paths = page.locator("#fitCompare svg path:first-child").evaluate_all(
+        "els=>els.map(e=>e.getAttribute('d'))"
+    )
+    assert len(set(paths)) == len(paths) == 4
+    for w in (320, 360, 768, 1260):
+        page.set_viewport_size(dict(width=w, height=812))
+        assert page.locator("#popup").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    page.evaluate(
+        "history.replaceState(null,'',location.pathname+location.search)"
+        if page.url.startswith("http")
+        else "location.hash=''"
+    )
+    for i in [2, 3, 1]:
+        page.locator("#fitZoom button").nth(i).click()
+        boxes = page.locator("#fitCompare svg").evaluate_all(
+            "els=>els.map(e=>e.getAttribute('viewBox'))"
+        )
+        assert len(boxes) == 4 and len(set(boxes)) == 1 and boxes[0] != "0 0 1000 1000"
+    expect(page.locator("#fitLessonTitle")).to_contain_text("33 / 33")
+    hit("fitLessonTitle")
+    expect(page.locator("#fitAfter svg circle")).to_have_count(4)
+    expect(page.locator("#fitPractice figure")).to_have_count(33)
+    expect(page.locator("#fitPractice circle")).to_have_count(132)
+    for w in (320, 760, 1240):
+        page.set_viewport_size(dict(width=w, height=850))
+        assert page.locator("#popup").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    hit("fitLessonTitle")
+    expect(page.locator("#fitAfter svg circle")).to_have_count(0)
+    page.locator("#fitProofs button").nth(4).click()
+    expect(page.locator("#fitLesson")).to_be_hidden()
+    expect(page.locator("#fitAfter svg")).to_have_attribute("viewBox", "0 0 1000 1000")
+    page.locator("#fitProofs button").first.click()
+    hit("fitAll")
+    assert plots()[0][1] == paths[2]
+    before = plots()
+    assert all(q[2] == "edge/100" for q in before)
+    hit("variant")
+    assert plots() != before
+    hit("back")
+    assert plots() == before
+    hit("matchWidth")
+    expect(page.locator("#fitEdge")).to_be_checked()
+    hit("fitEdge")
+    expect(page.locator("#fitZoom")).to_be_hidden()
+    expect(page.locator("#fitAfter svg")).to_be_visible()
+    hit("fitOne")
+    assert plots()[0][1] != paths[2] and plots()[0][2] == 100
+    hit("back")
+    assert plots() == before
+    hit("forward")
+    doc = record()
+    assert sorted(map(len, doc["press"]["rows"])) == [2, 3, 3, 3, 3]
+    replay(doc)
+    assert page.evaluate(
+        """async doc=>{
+      const saved=JSON.stringify(state);
+      for(const revise of [d=>d.schema='moji-nibs-edit-4',d=>delete d.press.edge,
+          d=>d.press.edge='invalid',d=>d.press.rows=[['木',70,'?']],d=>d.press.rows=[['木',100]]]){
+        const d=structuredClone(doc);revise(d);
+        try{await openProject(d);return false}catch{}
+      }
+      return JSON.stringify(state)===saved;
+    }""",
+        doc,
+    )
+    hit("edgeDemo")
+    expect(page.locator("#fitProofs button")).to_have_count(5, timeout=16000)
+    hit("fitSoften")
+    expect(page.locator("#fitView")).to_be_visible(timeout=16000)
+    hit("fitAll")
+    assert all(q[2] == "edge/70" for q in plots())
+    replay(record())
+    hit("openSource")
+    page.locator("#faceInput").set_input_files(fonts(ROOT)["NotoSerifCJK-Regular"])
+    expect(page.locator("#faceAdopt")).to_be_enabled(timeout=22000)
+    hit("faceAdopt")
+    hit("matchWidth")
+    page.locator("#fitEdge").check()
+    expect(page.locator("#fitView")).to_be_visible(timeout=18000)
+    assert page.locator("#fitHand").input_value() == "local"
+    hit("fitOne")
+    assert plots()[0][2] == "edge/100"
+    local = record()
+    replay(local)
+    assert page.evaluate(
+        """async d=>{
+        const prior=JSON.stringify(state),target=hand();
+        for(const value of [false,[],await compactFloat([7,0]),await compactFloat([0,0]),
+            await compactFloat([1,48,12,4,1,0,1,0,NaN,0,0])]){
+          const copy=structuredClone(d);
+          copy.reference.sample.turns=value;
+          try{await openProject(copy);return false}catch{}
+        }
+        return hand()===target&&JSON.stringify(state)===prior;
+    }""",
+        local,
+    )
+    if page.evaluate("!!tipsData.edgeResults"):
+        expect(page.locator("#edgeRows tr")).to_have_count(6)
+        hit("tryEdge")
+        expect(page.locator("#fitPractice circle")).to_have_count(132, timeout=16000)
+        expect(page.locator("#fitAfter svg circle")).to_have_count(4)
+        hit("closePopup")
+    extra = fonts(ROOT).get("WDXLLubrifontJPN-Regular")
+    if extra is not None and extra.exists():
+        hit("openSource")
+        page.locator("#faceKind").select_option("1")
+        page.locator("#faceInput").set_input_files(extra)
+        expect(page.locator("#faceAdopt")).to_be_enabled(timeout=22000)
+        expect(page.locator("#faceCount")).to_contain_text("右払いを5か所")
+        hit("secondHead")
+        page.locator("#secondUse").uncheck()
+        expect(page.locator("#faceAdopt")).to_be_disabled()
+        page.locator("#secondUse").check()
+        expect(page.locator("#faceAdopt")).to_be_enabled()
+        hit("faceAdopt")
+        page.wait_for_selector("#popup", state="hidden")
+        assert page.evaluate("hand().counts") == [14, 1, 5, 1]
+        assert page.evaluate("hand().practice.length===77&&hand().joints.length===77")
+    if "ZenKurenaido-Regular" in fonts(ROOT):
+        hit("openSource")
+        page.locator("#faceInput").set_input_files(fonts(ROOT)["ZenKurenaido-Regular"])
+        expect(page.locator("#faceAdopt")).to_be_enabled(timeout=22000)
+        hit("faceAdopt")
+        page.wait_for_selector("#popup", state="hidden")
+        assert page.evaluate("hand().practice.length===147&&hand().joints.length===147")
+    page.reload()
+    page.wait_for_selector("#workspace")
+    print(
+        "pass 32-letter pen, close-ups, line, variants, mixed modes, 70%, local hand, replay and rejected models",
         flush=True,
     )
 
@@ -1051,6 +1314,10 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_practice(page, folder)
     if page.evaluate("!!tipsData.pressure"):
         inspect_pressure(page, folder)
+    if page.evaluate("!!tipsData.edge"):
+        inspect_edge(page, folder)
+        if page.locator("#edgeBlind").count():
+            inspect_preference(page)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert page.evaluate(

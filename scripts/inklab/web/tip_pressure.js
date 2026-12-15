@@ -4,7 +4,16 @@
 const pressDrawings=new WeakMap();
 let stockRequest=null;
 const pressureId=(h,c)=>h.id+"/"+c;
-const appliedTo=(h,c)=>state.weighted?.[pressureId(h,c)]||0;
+const pressSetting=(level,edge)=>edge?"edge/"+level:level;
+const savedPress=(h,c)=>state.weighted?.[pressureId(h,c)]||0;
+const hasEdge=(h,c)=>typeof savedPress(h,c)==="string";
+const appliedTo=(h,c)=>hasEdge(h,c)?Number(savedPress(h,c).slice(5)):savedPress(h,c);
+let detailRequest=null;
+async function detailPacket(){
+  if(!tipsData.edge)throw Error("詳しい試し書きのデータがありません。");
+  if(!detailRequest)detailRequest=tipPacket(tipsData.edge).catch(e=>{detailRequest=null;throw e});
+  return detailRequest;
+}
 const allowedWeight=[100,70];
 function verifyMass(m){
   if(m===undefined)return;
@@ -56,25 +65,26 @@ function pressureEntry(h,c,level,files=personal){
   return collection?.get(c)||null;
 }
 function adoptedDraft(h,c){
-  const level=appliedTo(h,c);
+  const level=savedPress(h,c);
   if(!level)return null;
   const value=pressureEntry(h,c,level);
   if(!value)throw Error("太さの原稿をもう一度用意してください。");
   return value;
 }
-async function preparePress(h,chars,level,files=personal){
+async function preparePress(h,chars,level,files=personal,extra=false){
   if(!allowedWeight.includes(level)||chars.length>64)throw Error("一度に引き直せる字は64字です。");
   if(chars.some(c=>files.get(c)?.type==="outline"))throw Error("輪郭原稿では各画が分かれていないため、太さを保ちます。");
   if(h.id==="local"&&!h.mass)throw Error("太さのない手本です。16字のそろったフォントから手本を開き直してください。");
-  const [pack,guide]=await Promise.all([pressurePacket(),ensurePractice()]);
+  const [pack,guide,ends]=await Promise.all([pressurePacket(),ensurePractice(),extra?detailPacket():null]);
+  const key=pressSetting(level,extra);
   const card=h.id==="local"?massCondition(h):pack.card[h.id];
   if(!card||card[7]!==Number(h.sans))throw Error("太さの手本を見つけられません。");
   let store=pressDrawings.get(h);
   if(!store){store=new Map();pressDrawings.set(h,store)}
-  if(!store.has(level))store.set(level,{letters:new Map(),personal:new WeakMap(),tool:null});
-  const memo=store.get(level);
-  const missing=Array.from(new Set(chars)).filter(c=>!pressureEntry(h,c,level,files));
-  const proofs=memo.tool?[]:Array.from(tipsData.practice.letters.slice(0,16));
+  if(!store.has(key))store.set(key,{letters:new Map(),personal:new WeakMap(),tool:null});
+  const memo=store.get(key);
+  const missing=Array.from(new Set(chars)).filter(c=>!pressureEntry(h,c,key,files));
+  const proofs=memo.tool?[]:Array.from(tipsData.practice.letters.slice(0,extra?32:16));
   await Promise.all([book.need(proofs),needForEdits(missing,files)]);
   // A local replacement of a practice letter never changes the common panel.
   const requests=proofs.map(c=>[c,pack.samples[c],book.get(c,h.sans)]);
@@ -85,7 +95,10 @@ async function preparePress(h,chars,level,files=personal){
   }
   if(requests.length){
     const output=await pressureWorker(pack.module,pack.net,card,requests,level);
-    if(proofs.length)memo.tool=guide.atWidth(h,output.slice(0,proofs.length).map(([c,r])=>[c,r.row]));
+    if(proofs.length){
+      const controls=output.slice(0,proofs.length).map(([c,r])=>[c,r.row]);
+      memo.tool=extra?edgePractice(ends,guide,h,controls):guide.atWidth(h,controls);
+    }
     for(const [c,r] of output.slice(proofs.length)){
       const saved=files.get(c);
       if(saved&&!memo.personal.has(saved))memo.personal.set(saved,new Map());
@@ -93,7 +106,7 @@ async function preparePress(h,chars,level,files=personal){
       collection.set(c,{...r,tool:memo.tool});
     }
   }
-  return chars.map(c=>pressureEntry(h,c,level,files));
+  return chars.map(c=>pressureEntry(h,c,key,files));
 }
 function resetStockLetter(c){
   if(!state.weighted)return;
@@ -101,31 +114,47 @@ function resetStockLetter(c){
 }
 function weightRecord(h){
   return Object.entries(state.weighted||{}).filter(([id])=>id.startsWith(h.id+"/"))
-    .map(([id,level])=>[id.slice(h.id.length+1),level]);
+    .map(([id])=>{
+      const c=id.slice(h.id.length+1),v=[c,appliedTo(h,c)];
+      if(hasEdge(h,c))v.push("edge");
+      return v;
+    });
 }
 function saveWeights(file){
   const rows=weightRecord(hand());
   if(!rows.length)return;
-  file.schema="moji-nibs-edit-4";
+  const details=rows.some(r=>r.length===3);
+  file.schema=details?"moji-nibs-edit-5":"moji-nibs-edit-4";
   file.press={model:tipsData.pressure.sha,worker:tipsData.pressure.parser,frame:tipsData.pressure.frame,rows};
+  if(details)file.press.edge=tipsData.edge.sha;
 }
-async function restorePress(record,h,files){
+async function restorePress(record,h,files,details=false){
+  if(details?(!tipsData.edge||record?.edge!==tipsData.edge.sha):record?.edge!==undefined)
+    throw Error("筆端の補正モデルの版が違います。");
   if(!tipsData.pressure||record?.model!==tipsData.pressure.sha||record?.worker!==tipsData.pressure.parser||
      record?.frame!==tipsData.pressure.frame||!Array.isArray(record?.rows)||record.rows.length>64||!record.rows.length)
     throw Error("原稿の太さの記録かモデルの版が違います。");
   const state={};
   for(const v of record.rows){
-    if(!Array.isArray(v)||v.length!==2||!hasGlyph(v[0],files)||!allowedWeight.includes(v[1])||
+    if(!Array.isArray(v)||(v.length!==2&&!(details&&v.length===3&&v[2]==="edge"))||
+       !hasGlyph(v[0],files)||!allowedWeight.includes(v[1])||
        state[pressureId(h,v[0])])throw Error("引き直した字の記録を確認してください。");
-    state[pressureId(h,v[0])]=v[1];
+    state[pressureId(h,v[0])]=pressSetting(v[1],v.length===3);
   }
-  for(const level of allowedWeight){
-    const chars=record.rows.filter(t=>t[1]===level).map(t=>t[0]);
-    if(chars.length)await preparePress(h,chars,level,files);
+  if(details&&!record.rows.some(t=>t.length===3))throw Error("詳しい試し書きの記録がありません。");
+  for(const level of allowedWeight)for(const extra of [false,true]){
+    const chars=record.rows.filter(t=>t[1]===level&&(t.length===3)===extra).map(t=>t[0]);
+    if(chars.length)await preparePress(h,chars,level,files,extra);
   }
   return state;
 }
 
+function sheetNote(tool){
+  const sheet=tool.sheet;
+  if(!sheet||!sheet.usable.some(Boolean))return "対応する筆端が足りないため、前の描き方を保ちます。";
+  const n=sheet.count.reduce((t,c,k)=>t+(sheet.usable[k]?c:0),0);
+  return "手本で照合した"+n+"か所から筆端を再調整。";
+}
 function describeWidth(frame){
   const a=frame.stats.strength,s=a.reduce((n,x)=>n+x,0)/(frame.stats.levels*a.length);
   return a.filter(x=>x>0).length+" / "+a.length+"画を調整　・　提案した変化の平均"+Math.round(s*100)+"%"+
@@ -138,7 +167,7 @@ function reflectPressure(){
   $("restoreWidth").hidden=!row;
   $("sourceTitle").textContent=row?"太さ調整後":"元の字";
   if(row)$("engine").textContent=(h.sans?"ゴシック":"明朝")+"　"+appliedTo(h,c)+"% 適用";
-  if(row&&state.practice)$("generationNote").textContent="調整後の太さで横画を試し書き。"+describeWidth(row)+frameCaption(design);
+  if(row&&state.practice)$("generationNote").textContent=(hasEdge(h,c)?sheetNote(row.tool):"調整後の太さで横画を試し書き。")+describeWidth(row)+frameCaption(design);
 }
 function pressDefault(tool,h,raw){
   const threshold=intrinsicallySmooth(h)?1.01:.57;
@@ -159,10 +188,51 @@ async function printedProofs(h){
   return (await proofBook)[h.id]?.glyphs||{};
 }
 function printedProof(loops){return svgBox(inkPath(loops.map(openArc)))}
-function pressDialog(example=false){
-  const pressed="手本の太さで引き直す";
+function edgeLesson(item,cut){
+  const panel=$("fitLesson"),title=$("fitLessonTitle"),caption=$("fitLessonNote"),gallery=$("fitPractice");
+  const sheet=item.frame.tool.sheet,r=sheet?.programs?.[cut.kind];
+  gallery.replaceChildren();panel.hidden=false;
+  const n=sheet?.count[cut.kind]||0;
+  if(!r||!cut.ok||!cut.ordered){
+    title.textContent="この筆端の描き方";
+    caption.textContent=!cut.ok?"この部分は原稿の輪郭を残しました。":!sheet?.usable[cut.kind]?
+      "手本が不足したため前の生成案を使いました。":!r?
+      "角が少ない書体や、共通する並びが見つからない画種では、角の数を固定せずに輪郭を生成します。":
+      "角を指定した案を見送り、別の曲線で補いました。";
+    return;
+  }
+  const sign=r.signature,rows=r.observed;
+  title.textContent=sign.length+"つの角を学んだ手本　"+rows.length+" / "+n+"か所";
+  caption.textContent="この画種で角の数と曲がる向きがそろった例です。手本の輪郭は圧縮した特徴から復元し、角の位置は元の活字から測りました。朱は外に張る角、青は内に折れる角です。";
+  const local=putBack([0,cut.kind,[0,0]]);
+  const paths=rows.map(row=>{
+    const p=row.goal;
+    return transformArc(p[0].concat(...p.slice(1).map(v=>[1,...v])),local);
+  });
+  const view=frame(bounds(paths,13),1.45);
+  const pins=(pts,radius)=>pts.map(([x,y],i)=>dot(x,y,radius,sign[i]==="+"?"#16749a":"var(--red)")).join("");
+  const indices=rows.map((_,i)=>i).sort((i,j)=>rows[i].letter-rows[j].letter||
+    rows[i].g[1]-rows[j].g[1]||rows[i].g[0]-rows[j].g[0]);
+  for(const i of indices){
+    const row=rows[i],plate=document.createElement("figure"),tag=document.createElement("figcaption");
+    const knots=row.joint.turns.map(([,x,y])=>local(x,y));
+    plate.innerHTML=svgBox(inkPath([paths[i]])+pins(knots,7),view);
+    const same=rows.filter(r=>r.letter===row.letter).sort((a,b)=>a.g[1]-b.g[1]||a.g[0]-b.g[0]);
+    const number=same.length>1?"　"+(same.indexOf(row)+1)+"/"+same.length:"";
+    tag.textContent=tipsData.practice.letters[row.letter]+number;
+    plate.append(tag);gallery.append(plate);
+  }
+  if(panel.open){
+    const scale=item.fitted.placement||[1,0,0];
+    const framePoints=cut.points.map(([x,y])=>[x*scale[0]+scale[1],y*scale[0]+scale[2]]);
+    const svg=$("fitAfter").querySelector("svg");
+    svg.insertAdjacentHTML("beforeend",pins(framePoints,7));
+  }
+}
+function pressDialog(example=false,extended=false,lesson=false){
+  const pressed=extended?"同じ太さで筆端を比べる":"手本の太さで引き直す";
   modal(pressed,`<section id="widthSheet">
-  <p class="fine">同じ骨格で、筆端だけを描いた字と、線の太さ・位置から調整した字を見比べます。隣の画との空きを確保し、枠を越える字は移動や縮小で収めます。</p>
+  <p class="fine" id="fitExplain"></p>
   <div class="fitControls">
     <label>手本<select id="fitHand"></select></label>
     <label>漢字<input id="fitText" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label>
@@ -173,10 +243,12 @@ function pressDialog(example=false){
     <button class="textbutton" id="fitCurrent">作字中の字</button>
     <button class="textbutton" id="fitLine">試し刷りの行</button>
     <label class="tick"><input id="fitSoften" type="checkbox">変化を7割に抑える</label>
+    <label class="tick" id="fitEdgeOption"><input id="fitEdge" type="checkbox">32字で筆端を再調整</label>
   </div>
   <div id="fitNote" role="status" class="fine"></div>
   <div id="fitView" hidden>
     <div id="fitProofs" aria-label="拡大する字を選択"></div>
+    <div id="fitZoom" aria-label="拡大する筆端" hidden></div>
     <div class="fitTriple" id="fitCompare">
      <figure><figcaption>KAGE 原稿</figcaption><div id="fitBefore"></div></figure>
      <figure><figcaption>筆端だけ</figcaption><div id="fitCaps"></div></figure>
@@ -185,6 +257,11 @@ function pressDialog(example=false){
     </div>
     <div class="row spread fitDetails"><label class="tick"><input type="checkbox" id="fitColor">生成した筆端を朱で表示</label>
      <span class="fine" id="fitDetail"></span></div>
+    <details id="fitLesson" hidden>
+      <summary id="fitLessonTitle"></summary>
+      <p class="fine" id="fitLessonNote"></p>
+      <div id="fitPractice" aria-label="角の並びに使った手本"></div>
+    </details>
     <div id="fitSamples" aria-label="小さなサイズでの比較"></div>
     <p id="fitCredit" class="fine" hidden></p>
     <p class="fine">比較は各方式の標準案です。採用するとこの手本に切り替え、試し書きと接触の確認を有効にします。既存の筆端の編集は残ります。「一つ戻す」で採用前に戻せます。</p>
@@ -193,22 +270,65 @@ function pressDialog(example=false){
   <p class="fine">収録漢字と持ち込んだKAGE原稿が対象です。同じ手本で調整できるのは64字まで。つながった輪郭の原稿は元の太さで筆端だけを描けます。</p>
   </section>`);
   const menu=$("fitHand"),input=$("fitText"),run=$("fitRun"),note=$("fitNote"),board=$("fitView"),soft=$("fitSoften");
+  const details=$("fitEdge");
+  $("fitLesson").ontoggle=()=>{if(items.length)paint()};
+  details.checked=!!tipsData.edge&&(extended||(!example&&hasEdge(hand(),state.c)));
+  $("fitEdgeOption").hidden=!tipsData.edge;
+  function explain(){
+    const advanced=details.checked;
+    $("popupTitle").textContent=advanced?"同じ太さで筆端を比べる":"手本の太さで引き直す";
+    $("fitExplain").textContent=advanced?
+      "同じ原稿で筆端だけを描き替えます。番号を選ぶと、拡大図の下から角の並びに使った手本を確認できます。":
+      "同じ骨格で、筆端だけを描いた字と、線の太さ・位置から調整した字を見比べます。隣の画との空きを確保し、枠を越える字は移動や縮小で収めます。";
+  }
   for(const option of $("style").options)menu.add(new Option(option.textContent,option.value));
   for(const [id,label] of [["BIZUDMincho-Bold","BIZ UD明朝 太字"],["BIZUDGothic-Bold","BIZ UDゴシック 太字"],["SawarabiMincho-Regular","さわらび明朝"]]){
     if(!Array.from(menu.options).some(o=>o.value===id))menu.add(new Option(label,id));
   }
   menu.value=state.key;input.value=state.c;soft.checked=appliedTo(hand(),state.c)===70;
-  let ticket=0,items=[],focus=0,target,level,line,masters={};
+  let ticket=0,items=[],focus=0,target,level,line,masters={},advanced=false,zoom=-1;
+  function lens(){
+    const bar=$("fitZoom"),cuts=items[focus].fitted.cuts;
+    bar.hidden=!advanced||!cuts.length;
+    bar.replaceChildren();
+    if(bar.hidden)return;
+    const labels=target.sans?["横画",...KINDS.slice(1)]:KINDS;
+    for(let n=-1;n<cuts.length;n++){
+      const b=document.createElement("button");
+      b.textContent=n<0?"全体":(n+1)+" "+labels[cuts[n].kind];
+      b.onclick=()=>{zoom=n;paint()};
+      bar.append(b);
+    }
+  }
   function paint(){
     const item=items[focus],color=$("fitColor").checked;
-    $("fitBefore").innerHTML=pressPainting(item.prior,false);
-    $("fitCaps").innerHTML=pressPainting(item.prior,true,color);
+    const names=advanced?["太さを調整","前の生成案","新しい生成案"]:["KAGE 原稿","筆端だけ","太さと筆端"];
+    $("fitCompare").querySelectorAll("figcaption").forEach((el,k)=>{if(k<3)el.textContent=names[k]});
+    $("fitBefore").innerHTML=pressPainting(advanced?item.stock:item.prior,false);
+    $("fitCaps").innerHTML=pressPainting(advanced?item.first:item.prior,true,color);
     $("fitAfter").innerHTML=pressPainting(item.fitted,true,color);
     const master=masters[item.c];
     $("fitGoal").hidden=!master;
     $("fitMaster").innerHTML=master?printedProof(master):"";
     $("fitCompare").classList.toggle("withPrint",!!master);
-    $("fitDetail").textContent=describeWidth(item.frame)+frameCaption(item.fitted);
+    Array.from($("fitZoom").children).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===zoom+1)));
+    let detail=advanced?sheetNote(item.frame.tool):"";
+    if(item.fitted.priorPlacement)detail="枠内で画の重なりを保つため、再調整前の案を使いました。";
+    if(item.fitted.checkPlacement)detail="枠内に収めた後の画の重なりをご確認ください。";
+    $("fitLesson").hidden=true;
+    if(advanced&&zoom>=0){
+      const list=[item.stock,item.first,item.fitted];
+      const view=frame(bounds(list.map((v,j)=>{
+        const c=v.cuts[zoom];
+        return inFrame(v,j&&c.ok?c.alt:c.end);
+      }),62));
+      $("fitCompare").querySelectorAll("svg").forEach(svg=>svg.setAttribute("viewBox",view));
+      const cut=item.fitted.cuts[zoom];
+      edgeLesson(item,cut);
+      if(!cut.ok)detail="この筆端は画の接触などを保つため原稿に戻しました。";
+      else if(!item.frame.tool.sheet?.usable[cut.kind])detail="この画種は手本が足りず、前の描き方を保っています。";
+    }
+    $("fitDetail").textContent=detail+describeWidth(item.frame)+frameCaption(item.fitted);
     Array.from($("fitProofs").children).forEach((el,i)=>el.setAttribute("aria-pressed",String(i===focus)));
     $("fitOne").textContent="「"+item.c+"」を採用";
   }
@@ -218,15 +338,17 @@ function pressDialog(example=false){
       const button=document.createElement("button");
       button.setAttribute("aria-label",r.c+"を見比べる");
       button.innerHTML=pressPainting(r.fitted,true);
-      button.onclick=()=>{focus=i;paint()};buttons.append(button);
+      button.onclick=()=>{focus=i;zoom=-1;lens();paint()};buttons.append(button);
     }
     const samples=$("fitSamples");samples.replaceChildren();
     const byChar=new Map(items.map(t=>[t.c,t]));
-    for(const [label,key] of [["筆端だけ","prior"],["太さと筆端","fitted"]]){
+    const lines=advanced?[["太さを調整","stock"],["前の生成案","first"],["新しい生成案","fitted"]]:
+      [["筆端だけ","prior"],["太さと筆端","fitted"]];
+    for(const [label,key] of lines){
       const row=document.createElement("div"),name=document.createElement("b"),type=document.createElement("div");
       name.textContent=label;row.append(name,type);
       for(const c of line){
-        if(byChar.has(c))type.insertAdjacentHTML("beforeend",pressPainting(byChar.get(c)[key],true));
+        if(byChar.has(c))type.insertAdjacentHTML("beforeend",pressPainting(byChar.get(c)[key],key!=="stock"));
         else type.append(document.createElement("span"));
       }
       samples.append(row);
@@ -234,7 +356,13 @@ function pressDialog(example=false){
     $("fitDrop").hidden=!items.some(r=>appliedTo(target,r.c));
     $("fitAll").textContent=items.length>1?items.length+"字をまとめて採用":"試し刷りの行も差し替える";
     masters={};$("fitCredit").hidden=true;
-    focus=0;board.hidden=false;paint();
+    focus=0;zoom=-1;
+    if(lesson&&advanced&&items[0].c==="木"){
+      zoom=items[0].fitted.cuts.findIndex(t=>t.kind===0);
+      $("fitLesson").open=true;
+    }
+    lesson=false;
+    board.hidden=false;lens();paint();
   }
   async function reference(token){
     if(!tipsData.masters||!target.id.startsWith("BIZUD"))return;
@@ -265,7 +393,7 @@ function pressDialog(example=false){
     ticket++;note.textContent="";board.hidden=true;run.disabled=false;
   }
   async function prove(){
-    invalidate();const token=ticket;
+    invalidate();explain();const token=ticket,refine=details.checked;
     line=input.value.trim();
     run.disabled=true;note.textContent="骨格を展開して手本の太さを測っています…";
     try{
@@ -276,12 +404,17 @@ function pressDialog(example=false){
       const style=menu.value,amount=soft.checked?70:100;
       if(!await galleryHand(style))throw Error("手本がありません。");
       if(token!==ticket)return;
-      const h=pen.hands.get(style),frames=await preparePress(h,chars,amount);
+      const h=pen.hands.get(style),frames=await preparePress(h,chars,amount,personal,refine);
       if(token!==ticket||!note.isConnected||!$("popup").open)return;
-      target=h;level=amount;items=chars.map((c,i)=>({
-        c,frame:frames[i],prior:pressDefault(practiceTool,h,editingRaw(c,h.sans)),
-        fitted:setPrintFrame(pressDefault(frames[i].tool,h,frames[i].row))
-      }));
+      target=h;level=amount;advanced=refine;
+      items=chars.map((c,i)=>{
+        const frame=frames[i],fitted=setPrintFrame(pressDefault(frame.tool,h,frame.row));
+        if(!refine)return {c,frame,prior:pressDefault(practiceTool,h,editingRaw(c,h.sans)),fitted};
+        const first=pressDefault(frame.tool.firstProof||frame.tool,h,frame.row);
+        // Use the proposal's placement for all three views. Only the ends change.
+        first.placement=fitted.placement;
+        return {c,frame,stock:first,first,fitted};
+      });
       note.textContent=h.name+"　"+items.length+"字　／　下の字を選ぶと拡大できます";
       show();reference(token);
     }catch(err){if(token===ticket&&note.isConnected)note.textContent=err.message}
@@ -292,7 +425,7 @@ function pressDialog(example=false){
     const width={...state.weighted};
     for(const r of all?items:[items[focus]]){
       const id=pressureId(target,r.c);
-      if(reset)delete width[id];else width[id]=level;
+      if(reset)delete width[id];else width[id]=pressSetting(level,advanced);
     }
     const count=Object.keys(width).filter(id=>id.startsWith(target.id+"/")).length;
     if(count>64){note.textContent="この手本で調整した字が64字を超えます。先に別の字の太さを戻してください。";return}
@@ -306,7 +439,7 @@ function pressDialog(example=false){
     input.value="木藿柗煐擋";menu.value="BIZUDMincho-Bold";soft.checked=false;prove();
   }
   input.oninput=invalidate;input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)prove()};
-  menu.onchange=soft.onchange=run.onclick=prove;
+  menu.onchange=soft.onchange=details.onchange=run.onclick=prove;
   $("fitColor").onchange=paint;$("fitExample").onclick=demo;
   $("fitFamiliar").onclick=()=>{input.value="木水寺永林森";prove()};
   $("fitCurrent").onclick=()=>{input.value=state.c;prove()};
@@ -328,6 +461,28 @@ function connectPressure(){
   }
   $("matchWidth").onclick=()=>pressDialog();
   $("restoreWidth").onclick=()=>{remember();delete state.weighted[entryId()];notice();sync()};
-  function visit(){if(location.hash==="#weight"&&!$("popup").open)pressDialog(true)}
+  if(tipsData.edge){
+    if(tipsData.edgeResults){
+      const labels=["横画の立ち上がり","横画の先端の面積","左払いの太さの変化","右払いの太さの変化","はねの出幅","輪郭のずれ・4種平均"];
+      for(const [i,label] of labels.entries()){
+        const row=$("edgeRows").insertRow();
+        const th=document.createElement("th");th.textContent=label;row.append(th);
+        for(const v of tipsData.edgeResults)row.insertCell().textContent=v[i].toFixed(2);
+      }
+      $("edgeSummary").hidden=false;
+      $("tryEdge").onclick=()=>pressDialog(true,true,true);
+    }
+    $("edgeBlind").hidden=$("edgeBlindInfo").hidden=false;
+    $("edgeBlind").onclick=()=>introPreferences();
+    $("edgeDemo").hidden=false;
+    $("edgeDemo").onclick=()=>pressDialog(true,true);
+  }
+  function visit(){
+    if($("popup").open||$("blind").open)return;
+    if(location.hash==="#taste"&&tipsData.edge)introPreferences();
+    if(location.hash==="#weight")pressDialog(true);
+    if(location.hash==="#edge"&&tipsData.edge)pressDialog(true,true);
+    if(location.hash==="#serif"&&tipsData.edge)pressDialog(true,true,true);
+  }
   addEventListener("hashchange",visit);requestAnimationFrame(visit);
 }

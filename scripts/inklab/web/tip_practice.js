@@ -30,10 +30,10 @@ async function readPractice(blob,source=false){
   }
   return out;
 }
-function matchPractice(blank,target){
+function matchPractice(blank,target,extended=false){
   const pairs=[];
   for(const a of blank)for(const b of target){
-    if(a.kind!==b.kind||a.letter!==b.letter||(a.kind===0&&a.letter>=16))continue;
+    if(a.kind!==b.kind||a.letter!==b.letter||(!extended&&a.kind===0&&a.letter>=16))continue;
     const [x,y]=axes[a.kind],depth=a.f[2]-b.f[2];
     const d=Math.hypot(a.f[0]-b.f[0]+x*depth,a.f[1]-b.f[1]+y*depth);
     if(d<=96)pairs.push({a,b,d});
@@ -216,6 +216,7 @@ async function openPractice(){
   tool.register(data.net,raw);
   const cards=new Map(samples),fade=new Float32Array(taper);
   const cache=new WeakMap(),practice=Object.create(tool);
+  practice.examples=h=>h.practice||cards.get(h.id)||[];
   practice.coach=(h,native=false)=>{
     if(!cache.has(h))cache.set(h,{panel:handProfile(tool,h),bySource:[]});
     const {panel,bySource}=cache.get(h),idx=+!!native;

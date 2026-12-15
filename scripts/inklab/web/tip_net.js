@@ -98,7 +98,13 @@ class TipPen{
     if(joins.length!==4*97*4||!joins.every(v=>Number.isFinite(v)&&v>=0&&v<=48))
       throw Error("角の値を確認してください。");
     const practice=hand.sheet?await readPractice(hand.sheet):null;
-    const entry={...hand,refs,joins,counts,practice};
+    let joints=null;
+    if(hand.turns!==undefined){
+      if(typeof hand.turns!=="string"||hand.turns.length>120000||!practice)throw Error("角の記録を確認してください。");
+      const data=new Float32Array(await unpress(hand.turns,384*56*4));
+      joints=readKnots(data,practice.length);
+    }
+    const entry={...hand,refs,joins,counts,practice,joints};
     this.hands.set(hand.id,entry);
     return entry;
   }

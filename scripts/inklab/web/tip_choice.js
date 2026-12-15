@@ -17,7 +17,7 @@ function shuffle(array){
   return out;
 }
 let session=null;
-function trials(){
+function trialOrder(){
   const list=[];
   WORDS.forEach((items,kind)=>{
     const swap=[randomWord()%2,randomWord()%2];
@@ -26,7 +26,10 @@ function trials(){
       list.push({kind,word,focus,stroke,left,small:j<2,context:j%2===1});
     });
   });
-  const entries=shuffle(list);
+  return shuffle(list);
+}
+function trials(){
+  const entries=trialOrder();
   const cards=entries.map(t=>{
     const a=[],b=[];
     for(const [i,c] of Array.from(t.word).entries()){
@@ -49,11 +52,12 @@ function trials(){
           answers:[],seen:false};
 }
 function openBlind(){
+  $("blindTitle").textContent="目隠し比較";
   const d=$("blind"),area=$("questions");
   if(session&&session.model===chosenModel()&&session.style===hand().id&&session.answers.length){
     if(session.seen){showAnswers();d.showModal();return}
     area.innerHTML='<p>前回の続きがあります。前の回答を残したまま再開できます。</p><div class="row"><button id="resume" class="solid">続きから</button><button id="again">初めから</button></div>';
-    $("resume").onclick=present;
+    $("resume").onclick=()=>present();
     $("again").onclick=beginTrial;
   }else{
     area.innerHTML='<h3>同じ語を二つの形で表示します。</h3><p>一つの漢字の線の先だけが異なります。印刷したときに、文字として自然に見えるほうを選んでください。回答に正解はありません。</p><p>全16問。文字が小さくて差が見えないこともあります。どちらも同じなら「差がわからない」を選んでください。</p><p class="fine">回答はこのページの中だけで集計します。ページを閉じると消えます。結果は最後にファイルとして保存できます。</p><button id="begin" class="solid">比較を始める</button>';
@@ -64,22 +68,22 @@ function openBlind(){
 function beginTrial(){
   try{session=trials();present()}catch(e){$("questions").textContent=e.message}
 }
-function present(){
-  const {answers,items,cards}=session;
+function present(run=session,finish=showAnswers){
+  const {answers,items,cards}=run;
   const i=answers.length;
-  if(i===items.length){showAnswers();return}
+  if(i===items.length){finish(run);return}
   const t=items[i];
   const target=$("questions");
   const pair=cards[i].map((s,j)=>'<button data-option="'+j+'" aria-label="'+(j?"右":"左")+'の'+t.word+'"><strong>'+(j?"右":"左")+'</strong><span class="sample '+(t.small?"small":"large")+'">'+s+'</span></button>').join("");
   target.innerHTML='<div class="row spread"><h3>自然に見えるのはどちらですか</h3><span>'+(i+1)+' / '+items.length+'</span></div><div class="trial">'+pair+'</div><div class="row spread"><button id="previous" class="textbutton" '+(i?"":"disabled")+'>前の問に戻る</button><button data-option="2">差がわからない</button></div>';
   $("blind").scrollTop=0;
-  $("previous").onclick=()=>{answers.pop();present()};
+  $("previous").onclick=()=>{answers.pop();present(run,finish)};
   const fields=target.querySelectorAll("[data-option]");
   const size=target.querySelector(".sample svg").getBoundingClientRect().width;
   for(const b of fields)b.onclick=()=>{
     if(answers.length!==i||!b.isConnected)return;
     answers.push({choice:Number(b.dataset.option),px:Math.round(size*10)/10});
-    present();
+    present(run,finish);
   };
 }
 function outcome(t,a){

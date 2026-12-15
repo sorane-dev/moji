@@ -229,7 +229,7 @@ def package_transfer(root, method, floor):
     return dict(sha=sha256(payload).hexdigest(), data=squeeze(payload))
 
 
-def edition(root, method, out, dump, limit=0, static=False):
+def edition(root, method, out, dump, limit=0, static=False, detail="ribbon"):
     base = root / "nibs"
     content = pen(root, method)
     profile = base / "transfer" / "pen.json"
@@ -266,6 +266,34 @@ def edition(root, method, out, dump, limit=0, static=False):
             parser=sha256(script).hexdigest(),
             frame=hash_of(WEB / "tip_press_frame.js"),
         )
+        edge = base / "edge" / detail / "pen.json"
+        if edge.is_file():
+            detail = json.loads(edge.read_text())
+            if detail["basis"] != content["basis"] or detail["press"] != hash_of(press):
+                raise ValueError("edge and pressure pens differ")
+            content["edge"] = {"sha": hash_of(edge), "data": squeeze(edge.read_bytes())}
+            folder = base / "press/turn"
+            path = folder / "compare.json"
+            if path.is_file():
+                results = json.loads(path.read_text())
+                record = json.loads((folder / "report.json").read_text())
+                if all(
+                    z["traces"]["brush"]["edge"] == hash_of(edge) for z in record["faces"].values()
+                ):
+                    arms = results["arms"]
+                    assert arms["turn"]["trace"] == hash_of(folder / "report.json")
+                    assert arms["column"]["trace"] == hash_of(base / "press/column/report.json")
+                    content["edgeResults"] = [
+                        [
+                            m["metrics"]["height"][0],
+                            m["metrics"]["area"][0],
+                            m["roles"][1]["change"],
+                            m["roles"][2]["change"],
+                            m["metrics"]["height"][3],
+                            m["metrics"]["mean"],
+                        ]
+                        for m in (arms["column"], arms["turn"])
+                    ]
         results = base / "press" / "column" / "report.json"
         if results.is_file():
             report = json.loads(results.read_text())
@@ -309,8 +337,10 @@ def edition(root, method, out, dump, limit=0, static=False):
             script=squeeze(script),
             engine=hash_of(reader),
             parser=sha256(script).hexdigest(),
-            # The earlier parser used the same saved-outline selector.
-            # Only the separate measurement of a typeface card is new.
+            # These readers use exactly the same saved-outline selector.
+            # Practice measurements are a separate mode, never replayed.
+            preview="903da6b6b9dac8e9bd791cf3c756d486f1fbc15f000ded78b6895f9cda4adf74",
+            weighted="9a66d9b2272deff0d612e0cd4709ca2f894bc5919cf6a2765db318a0ef711077",
             previous="a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
             hints=probes["hints"],
             extra=json.loads((HERE / "tip-practice.json").read_text())["hints"],
@@ -428,8 +458,8 @@ def retain():
     )
 
 
-def emit(root, method, out, dump, limit, static):
-    doc = edition(root, method, out, dump, limit, static)
+def emit(root, method, out, dump, limit, static, detail="ribbon"):
+    doc = edition(root, method, out, dump, limit, static, detail)
     html = (WEB / "nibs.html").read_text()
     js = [writer(), retain()] + [
         (WEB / (name + ".js")).read_text()
@@ -445,9 +475,14 @@ def emit(root, method, out, dump, limit, static):
             "tip_guard",
             "tip_paper",
             "tip_choice",
+            "tip_preference",
             "tip_swap",
             "tip_transfer",
             "tip_practice",
+            "tip_edge",
+            "tip_edge_fit",
+            "tip_joint",
+            "tip_joint_pen",
             "tip_portfolio",
             "tip_press_frame",
             "tip_pressure",
@@ -471,6 +506,7 @@ if __name__ == "__main__":
     p = ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, default=ROOT)
     p.add_argument("--method", default="echo-long")
+    p.add_argument("--detail", default="ribbon")
     p.add_argument("--out", type=Path, default=OUT)
     p.add_argument(
         "--dump", type=Path, default=Path("work/type-lab/sources/glyphwiki/dump_newest_only.txt")

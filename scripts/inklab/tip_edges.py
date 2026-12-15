@@ -33,7 +33,17 @@ def corners(ring, start, end, frame):
     for i in np.arange(int(np.floor(start)) + 1, int(np.ceil(end))):
         j = int(i) % len(ring.lines)
         incoming = direction(ring.controls[j - 1], -1)
+        if not incoming.any():
+            continue
         outgoing = direction(ring.controls[j], 1)
+        # Bridge collapsed spans only once. A signed zero in atan2
+        # would otherwise look like a spurious 180-degree turn.
+        step = int(i) + 1
+        while not outgoing.any() and step < end:
+            outgoing = direction(ring.controls[step % len(ring.lines)], 1)
+            step += 1
+        if not outgoing.any():
+            continue
         x, y = incoming @ frame
         u, v = outgoing @ frame
         turn = np.arctan2(x * v - y * u, x * u + y * v)

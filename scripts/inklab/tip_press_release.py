@@ -36,11 +36,13 @@ def verify_font(kit, folder, data):
     hand = doc["style"]
     spec = data["pressure"]
     assert doc["model"] == data["practice"]["sha"]
+    active = doc["schema"] == "moji-nibs-edit-5"
     assert doc["press"] == {
         "model": spec["sha"],
         "worker": spec["parser"],
         "frame": spec["frame"],
-        "rows": [[c, 100] for c in doc["line"]],
+        "rows": [[c, 100, "edge"] if active else [c, 100] for c in doc["line"]],
+        **({"edge": data["edge"]["sha"]} if active else {}),
     }
     inspect_font(font, doc["line"])
     placements, _ = frame_rows(folder, hand)
@@ -81,8 +83,11 @@ def run_face(o, folder, scratch, doc, name):
             target.symlink_to(source.resolve(strict=True))
         assert target.samefile(source)
     for task in ("finish", "layout"):
+        edge = o.edge and task == "finish"
+        entry = "tip_edge_proof.mjs" if edge else "tip_press_" + task + ".mjs"
+        args = ["-", "", "fit"] if edge else []
         subprocess.run(
-            [o.node, str(HERE / ("tip_press_" + task + ".mjs")), str(scratch), name, str(o.page)],
+            [o.node, str(HERE / entry), str(scratch), name, str(o.page), *args],
             check=True,
         )
     brush = json.loads((scratch / (name + ".ink.json")).read_text())
@@ -112,6 +117,30 @@ def run(o):
     for v in report["faces"].values():
         trace = v["traces"]["draft"]
         assert trace["input"] == press["sha"] and trace["script"] == press["parser"]
+    if o.edge:
+        weight = data["edge"]
+        blob = zlib.decompress(b64decode(weight["data"]))
+        assert sha256(blob).hexdigest() == weight["sha"]
+        net = json.loads(blob)
+        assert set(net) == {
+            "model",
+            "weights",
+            "basis",
+            "press",
+            "revision",
+            "sha",
+            "step",
+            "slopes",
+            "script",
+            "turns",
+            "sheet",
+        }
+        assert net["sheet"] == data["practice"]["sha"] and net["press"] == press["sha"]
+        assert net["basis"] == data["basis"]
+        assert net["sha"] == hash_of(o.glance)
+        assert net["script"]["sha"] == hash_of(o.joints)
+        for v in report["faces"].values():
+            assert v["traces"]["brush"]["edge"] == weight["sha"]
     assert press["frame"] == hash_of(HERE / "web/tip_press_frame.js")
     assert report["weights"] == hash_of(o.weights)
     proof = verify_font(o.kit, folder, data)
@@ -137,6 +166,9 @@ if __name__ == "__main__":
     p.add_argument("--weights", type=Path, default=OUT.with_name("nibs-pressure.safetensors"))
     p.add_argument("--node", default="node")
     p.add_argument("--dest", default="column")
+    p.add_argument("--edge", action="store_true")
+    p.add_argument("--glance", type=Path, default=OUT.with_name("nibs-glance.safetensors"))
+    p.add_argument("--joints", type=Path, default=OUT.with_name("nibs-ribbon.safetensors"))
     p.add_argument("--kit-only", action="store_true")
     p.add_argument("--jobs", type=int, default=3)
     run(p.parse_args())

@@ -190,6 +190,7 @@ function keepContacts(design,pen,h,raw,options={},policy="preserve"){
       break;
     }
   }
+  if(pen.firstProof&&policy==="preserve")checkEdgeProof(design,pen,h,raw,options);
   return design;
 }
 

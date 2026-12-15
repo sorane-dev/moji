@@ -80,9 +80,16 @@ function readFeature(r,t){
     const x=times[j];
     if(!Number.isInteger(x))continue;
     const [a,b]=tangentOf(r.curves[(x+n-1)%n],-1);
-    const [u,v]=tangentOf(r.curves[x%n],1);
+    // Collapsed Beziers have no tangent. Bridge them once at the last
+    // non-empty incoming span. atan2(+0,-0) otherwise invents a half turn.
+    if(!a&&!b)continue;
+    let [u,v]=tangentOf(r.curves[x%n],1);
+    for(let next=x+1;!u&&!v&&next<stop;next++)
+      [u,v]=tangentOf(r.curves[next%n],1);
+    if(!u&&!v)continue;
     const theta=Math.atan2(a*v-b*u,a*u+b*v);
-    if(Math.abs(theta)>=.4)turns.push([d[j],theta]);
+    if(Math.abs(theta)>=.4)turns.push([d[j],theta,...localAxes(vectorTo(t.f,coords[j]),axis),
+      ...localAxes([a,b],axis),...localAxes([u,v],axis)]);
   }
   return {arc,line,turns,mid:atPoint(coords[0],coords.at(-1),.5).map((v,j)=>
     v+axis[j]*arc[48][0]+(j===0?-axis[1]:axis[0])*arc[48][1])};

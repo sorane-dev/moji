@@ -38,7 +38,7 @@ function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()
   const raw=revised?.row||editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
   const tool=state.practice&&revised?revised.tool:drawingTool();
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode()+"|"+appliedTo(h,c);
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode()+"|"+savedPress(h,c);
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
@@ -137,6 +137,7 @@ function focusView(){
     on&&t.reason==="contact"?"元の画との接触を保てる候補が見つからず、ここは元の先端を残しました。":
     !t.ok?"形が崩れるおそれがあり、元の画を残しました。別案を試せます。":
     !on?"この画は元の形を残しています。":
+    t.reason==="placement"?"字を枠に収めた後も画の重なりを保つため、再調整前の筆端を使いました。":
     t.reason==="aimed"?"隣の画との関係を保つように先端の位置を選び、曲線を引き直しました。":
     t.reason==="redrawn"?"隣の画との関係を保てる別案を採用しました。":
     t.moved?"指定した位置に向けて、切り口から先を引き直しました。":
