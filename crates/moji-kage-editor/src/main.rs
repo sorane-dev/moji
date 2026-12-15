@@ -117,7 +117,7 @@ fn App() -> impl IntoView {
 
             <footer class="status-bar">
                 <span>{move || state.status_msg.get()}</span>
-                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v5 / gothic-v3) + moji-kage-font + moji-kage-ai (WASM)"</span>
+                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v6 / gothic-v4) + moji-kage-font + moji-kage-ai (WASM)"</span>
             </footer>
         </div>
     }
