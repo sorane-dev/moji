@@ -207,11 +207,14 @@ def lookup(args, inputs, lib, primary):
     pending = [
         i
         for i, g in enumerate(boundaries)
-        if not reason_to_stop(g, first[i]["geometry"])
+        if len(lib["names"]) > len(primary)
+        and not reason_to_stop(g, first[i]["geometry"])
     ]
     pool = reuse.run(args, "locate", [inputs[i] for i in pending])
     pooled = dict(zip(pending, pool))
-    all_results = reuse.run(args, "locate", inputs)
+    all_results = (
+        reuse.run(args, "locate", inputs) if len(lib["names"]) > len(primary) else first
+    )
     results = []
     groups = []
     for i, graph in enumerate(boundaries):
@@ -315,7 +318,7 @@ def main():
         default=ROOT / "crates/moji-kage-editor/public/gj-catalog.json",
     )
     p.add_argument("--bin", type=Path, default=ROOT / "target/release/examples")
-    p.add_argument("--dictionary", type=Path, required=True)
+    p.add_argument("--dictionary", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--db", type=Path)
     args = p.parse_args()
@@ -323,7 +326,9 @@ def main():
         p.error("choose an empty output directory")
     args.out.mkdir(exist_ok=True, parents=True)
     doc = json.loads(args.catalog.read_text())
-    lib, primary, _ = reuse.library(doc, json.loads(args.dictionary.read_text()))
+    lib, primary, _ = reuse.library(
+        doc, json.loads(args.dictionary.read_text()) if args.dictionary else []
+    )
     (args.out / "library.json").write_text(json.dumps(lib))
     jobs = [
         {"id": item["glyphwiki_name"], "gid": 0, "kage": item["kage"]}
@@ -332,7 +337,7 @@ def main():
     ]
     summary = {
         "catalog": digest(args.catalog),
-        "dictionary": digest(args.dictionary),
+        "dictionary": digest(args.dictionary) if args.dictionary else None,
         "binary": digest(args.bin / "gj_reuse"),
         "names": len(lib["names"]),
         "primary": len(primary),

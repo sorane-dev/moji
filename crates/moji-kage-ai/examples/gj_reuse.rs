@@ -44,6 +44,8 @@ struct Case {
     kage: String,
     region: Option<(usize, usize)>,
     focus: Option<Vec<Vec<usize>>>,
+    // Exact start and component name for the staged, contiguous scan.
+    targets: Option<Vec<(usize, String)>>,
 }
 
 type Key = (u32, u32, u32);
@@ -266,7 +268,11 @@ fn candidates(
             ]
         };
         let baseline = metrics(g);
-        let limit = if job.focus.is_some() { count } else { 12 };
+        let limit = if job.focus.is_some() || job.targets.is_some() {
+            count
+        } else {
+            12
+        };
         for h in hits.into_iter().take(limit) {
             let mut glyph = g.clone();
             for &i in h.indices[1..].iter().rev() {
@@ -676,14 +682,33 @@ fn main() -> io::Result<()> {
             if args[0] == "measure" {
                 metrics(job, &g, &store, font)
             } else {
-                let hits = match &job.focus {
-                    None => find(&g, &index),
-                    Some(groups) if groups.is_empty() => vec![],
-                    Some(groups) => trie
-                        .find(&g)
-                        .into_iter()
-                        .filter(|h| groups.contains(&h.indices))
-                        .collect(),
+                let hits = if let Some(targets) = &job.targets {
+                    if job.focus.is_some() {
+                        return Err(io::Error::other("incompatible target filters"));
+                    }
+                    let mut hits = if targets.is_empty() {
+                        vec![]
+                    } else {
+                        find(&g, &index)
+                    };
+                    hits.retain(|h| targets.iter().any(|(i, n)| h.first == *i && &h.c.name == n));
+                    if hits.len() != targets.len() {
+                        return Err(io::Error::other(format!(
+                            "{} missing or duplicate targets",
+                            job.id
+                        )));
+                    }
+                    hits
+                } else {
+                    match &job.focus {
+                        None => find(&g, &index),
+                        Some(groups) if groups.is_empty() => vec![],
+                        Some(groups) => trie
+                            .find(&g)
+                            .into_iter()
+                            .filter(|h| groups.contains(&h.indices))
+                            .collect(),
+                    }
                 };
                 candidates(job, &g, &store, hits, font)
             }
@@ -761,6 +786,7 @@ mod tests {
             kage: "1:0:0:10:199:180:199$99:0:0:11:22:170:188:unit@2".into(),
             region: None,
             focus: None,
+            targets: None,
         };
         let g = parse_kage_doc(&job.kage).unwrap();
         let c = controls(&job, &g, &store, &indexed, true).unwrap();
@@ -794,7 +820,7 @@ mod tests {
             gid: 0,
             kage: "1:0:13:32:30:32:170$1:0:32:100:10:100:170$1:2:2:32:170:168:170$1:0:23:168:30:168:170".into(),
             region: Some((0,4)),
-            focus: Some(vec![vec![0,2,3]]),
+            focus: Some(vec![vec![0,2,3]]), targets: None,
         };
         let g = parse_kage_doc(&job.kage).unwrap();
         let evidence = layers(&job, &g, &store, true).unwrap();
@@ -822,6 +848,7 @@ mod tests {
                 gid: 0,
                 region: Some((0, 4)),
                 focus: None,
+                targets: None,
                 kage: format!("{frame}${extra}"),
             };
             let g = parse_kage_doc(&job.kage).unwrap();

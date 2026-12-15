@@ -88,7 +88,11 @@ def run(args, mode, jobs):
         ],
         input="".join(
             json.dumps(
-                {k: j[k] for k in ("id", "gid", "kage", "region", "focus") if k in j}
+                {
+                    k: j[k]
+                    for k in ("id", "gid", "kage", "region", "focus", "targets")
+                    if k in j
+                }
             )
             + "\n"
             for j in jobs

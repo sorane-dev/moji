@@ -43,7 +43,7 @@ table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:ta
 <script>
 const cards=__CARDS__;
 const $=id=>document.getElementById(id), el=(name,text,css)=>{const x=document.createElement(name);x.textContent=text||"";if(css)x.className=css;return x};
-const reasons={part:"底に接する画まで含む部品あり",stem:"底に別の画が接触。要確認",in_between:"飛ばした画が部品に接触",uncertain:"画順が変わるため保留",whole:"山全体では画質・構造の検査を通らず",u53e3:"両書体で枠内が空",u56d7:"枠内に独立した画あり",through:"別の画が貫通",no_fit:"空の枠に合う「口」が画質検査を通らず",crossing:"内側の画が枠外へ出る",touching:"内側の画が枠に接触",open:"閉領域が一つにならず",mixed:"書体間で不一致",shared:"払いが周囲の画にも接触",nested:"異なる長さの案が競合",changed:"置換後に囲みが変化"};
+const reasons={competitor:"競合検査だけの案",part:"底に接する画まで含む部品あり",stem:"底に別の画が接触。要確認",in_between:"飛ばした画が部品に接触",uncertain:"画順が変わるため保留",whole:"山全体では画質・構造の検査を通らず",u53e3:"両書体で枠内が空",u56d7:"枠内に独立した画あり",through:"別の画が貫通",no_fit:"空の枠に合う「口」が画質検査を通らず",crossing:"内側の画が枠外へ出る",touching:"内側の画が枠に接触",open:"閉領域が一つにならず",mixed:"書体間で不一致",shared:"払いが周囲の画にも接触",nested:"異なる長さの案が競合",changed:"置換後に囲みが変化"};
 if(cards.some(c=>c.status==="diagnostic"))document.querySelector('option[value="diagnostic"]').hidden=false;
 if(cards.some(c=>c.prior))document.querySelector('option[value="changes"]').hidden=false;
 let mode="mincho";
