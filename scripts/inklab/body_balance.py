@@ -87,7 +87,9 @@ def assessment(x, prior, table):
     return float(0.19 * mismatch + 0.31 * mass + 590.0 * border + 620.0 * center)
 
 
-def retouch(lib, forms, info, guide, model, weight=0.63):
+def retouch(lib, forms, info, guide, model, weight=0.63, counts=None):
+    from loop_totals import mismatch
+
     keys, pred, density = model
     if len(keys) != len(forms):
         return forms, info
@@ -108,17 +110,21 @@ def retouch(lib, forms, info, guide, model, weight=0.63):
         goal = guard(prior, ref)
         requested = expected(fields, other, ref)
         meta["predicted"] = np.round(prior.astype(float) * 1000.0, 2).tolist()
+        estimate = counts.guess(key[2]) if counts and meta["kind"] != "nested" else None
+        original, rec = mismatch(estimate, shapes[j])
+        if rec:
+            meta["totals"] = rec
         if meta["count"] >= 12 and meta["kind"] == "role":
             continue
         x = maps[j]
         err0 = loss(fields, x, other)
         err1 = assessment(x, prior, stats)
-        if err0 < 210 and err1 < 500:
+        if original < 130 and err0 < 210 and err1 < 500:
             continue
-        if meta["count"] >= 4 and err1 < 710 and err0 < 530:
+        if original < 130 and meta["count"] >= 4 and err1 < 710 and err0 < 530:
             continue
         priority = weight
-        best = err0 + priority * err1
+        best = err0 + priority * err1 + original
 
         def score(y):
             return loss(fields, y, other) + priority * assessment(y, prior, stats)
@@ -141,6 +147,10 @@ def retouch(lib, forms, info, guide, model, weight=0.63):
             choices = [paths, fit_box(paths, goal), fit_box(paths, target), breathing(paths, goal)]
             quick, id = min((score(mask_of(v)), k) for k, v in enumerate(choices))
             cost = 0.0 if meta is candidate else 24.0 + 14.0 * np.log1p(meta["count"])
+            if estimate:
+                charge, status = mismatch(estimate, paths)
+                candidate["totals"] = status
+                cost += charge
             top.append((quick + cost, choices[id], candidate, cost))
         selected = None
         for before, pair, record, price in sorted(top, key=lambda a: a[0])[:4]:

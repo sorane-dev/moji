@@ -8,6 +8,8 @@
 
 [試し刷りの HTML](../presets/ink-lab/index.html) をダウンロードし、ブラウザで開く。フォント、選択肢、照合結果とクレジットをこの1ファイルに収録した。GPU、Python、ネット接続はいらない。オンラインでの検索や追加学習は行わない。
 
+[輪郭を直す](../presets/ink-lab/forms.html) は、**ダウンロードした HTML 一つで編集と OTF の書き出しまで**試せる。明朝・ゴシック各72字。最初の組で「図」を選び、「同じ字の初期案」に切り替えて、余計な線の有無を確認する。部品を変えるには右欄の用例を押す。「輪郭ごとに移動」を選べば、点の一つを選んで動かせる。編集結果は「一式を保存」で12字のフォント・試し刷り・SVG・調整記録・出典をまとめて取り出せる。最新の Chrome で動作確認した。任意の新しい式で学習モデルを動かす場合は[ローカル版](#部品を取り替え節点に触れる)を使う。
+
 [偏と冠を動かす](../presets/ink-lab/motions.html) は、木偏、さんずい、草冠など10部品、明朝とゴシック各376字の可変フォント実験。1ファイルを保存してブラウザで開き、「杜」を選んで「左右の幅」を動かす。木偏の縦線と払いがどう連動するか、ほかの字の木偏も動かして比べられる。節点の表示、現在の形の SVG、部品を共有する字の CFF2 可変フォント（OFLの告知を含むZIP）を用意した。保存したフォントでは4軸の初期値は0になる。
 
 [変体仮名の使い分け](../presets/ink-lab/spelling.html) も単独で開ける。「はるのよにはなをみる」の二つの「は」を押し、候補、字母、符号位置を見比べる。用例を追加すると、各候補をその本でどのくらい使うかの予測が変わる。ここでは4個の学習済みモデルがブラウザで候補の確率を計算する。文字の印影はあらかじめ生成したもの。
@@ -113,6 +115,7 @@ python "$p/draft.py" native '⿰木貝' '⿱艹貝' --engine strict --out "$d/cu
 python "$p/body_data.py"
 python "$p/body_model.py" --steps 4800 --inspect
 python "$p/body_model.py"
+python "$p/loop_totals.py"
 python "$p/draft.py" native --text 縄図 --engine optical --style gothic --out "$d/second"
 python "$p/draft.py" native --restore "$d/first/edits.json" --out "$d/replay"
 python "$p/serve.py" --port 8765
@@ -124,6 +127,8 @@ python "$p/serve.py" --port 8765
 | --- | --- |
 | `outline` | 位置の合う輪郭と他の位置の用例を使い、組めない場合に予測画像から起こす。既定値 |
 | `optical` | さらに `body_model` が予測した部品の四辺、重心、黒の量と分布で用例と配置を再検討 |
+| `counts` | `optical` で他の字から借りた部品の点数を、完成字の総点数から別に学んだ予測と照合 |
+| `guard` | `counts` に点の配置、繰り返しや囲みの補正を加えた探索用。過剰に整列させる場合もある |
 | `strict` | `outline` で予測画像からの輪郭化が必要な場合は停止 |
 | `seated` | 末端の通常の式を同じ位置の用例から構成。入れ子を配置する段階では他の用例も参照 |
 | `image` | 比較用にすべて予測画像から輪郭化 |
@@ -132,14 +137,19 @@ python "$p/serve.py" --port 8765
 
 ```sh
 for set in val test; do
-  for engine in outline optical; do
+  for engine in outline optical counts guard; do
     for style in mincho gothic; do
       python "$p/score_native.py" --engine "$engine" --style "$style" --split "$set"
     done
   done
-  python "$p/native_report.py" --split "$set"
+  python "$p/native_report.py" --split "$set" --engines outline optical counts guard
 done
+python "$p/form_viewer.py" --draw
+# 検査は Playwright と Chrome が必要
+python "$p/verify_forms.py"
 ```
+
+`form_viewer.py` は `presets/ink-lab/forms.html` を書き出す。`--draw` を省くと作字済みの記録を使って HTML だけを更新する。検査コードは14組すべてのファイルと編集後の1組を実際にブラウザで生成し、FontTools の CFF と字形・印字・縦横のメトリクスを照合する。`--chrome` で実行ファイルを指定可能。単独版の `edits.json` も `--restore` で読める。単独版に含まれない字や異なる学習済みの輪郭への編集は持ち込めない。
 
 [版面の予測と全633字の成績](ink-lab-research.md#部品の周囲にいくら白を残すか)を参照。
 

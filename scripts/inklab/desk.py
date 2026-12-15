@@ -18,6 +18,11 @@ TRIALS = [
                 "部品から作字",
                 "任意の構成式から輪郭を組む。用例の入替・点の編集・OTF の出力",
             ),
+            (
+                "forms",
+                "輪郭を直す",
+                "初期案と補正後を比べ、節点と制御点を編集。明朝・ゴシック各72字の単独版",
+            ),
             ("foundry", "手本で補字", "明朝・ゴシックの部品の用例と作字手順を指定する"),
             ("mixed", "漢字とかなを組む", "縦・横・字送りを試し、混植の違和感を探す"),
             ("check", "校正台", "穴の消失や意図しない接触を疑う字から確認し、メモを残す"),
@@ -105,7 +110,12 @@ def notices(root):
 def build(root=ROOT, include_proofs=True):
     root.mkdir(exist_ok=True, parents=True)
     base = HERE.parents[1] / "presets" / "ink-lab"
-    for src, name in (("index", "specimen"), ("spelling", "spelling"), ("motions", "motions")):
+    for src, name in (
+        ("index", "specimen"),
+        ("spelling", "spelling"),
+        ("motions", "motions"),
+        ("forms", "forms"),
+    ):
         path = base / (src + ".html")
         dest = root / (name + ".html")
         if include_proofs and path.is_file() and path.resolve() != dest.resolve():

@@ -17,7 +17,7 @@ const glyph=()=>doc.info.values[position];
 const source=(j=layer,v=glyph())=>v.layers[j];
 const variant=(org,edit)=>edit?.choice?org.choices[edit.choice-1]:org;
 const current=(j=layer,v=glyph())=>variant(v.layers[j],edits[v.char]?.[j]);
-function clean(p,choice=0){return {choice,move:[0,0],scale:[0,0],axis:p.axes.map(()=>0),nodes:[],stamp:p.stamp}}
+function clean(p,choice=0){return {choice,move:[0,0],scale:[0,0],axis:p.axes.map(()=>0),nodes:[],hidden:[],stamp:p.stamp}}
 function adjust(j=layer,v=glyph()){
   const a=edits[v.char]?.[j];
   return a?{...clean(current(j,v)),...clone(a)}:clean(v.layers[j]);
@@ -25,7 +25,7 @@ function adjust(j=layer,v=glyph()){
 function modify(e){
   const v=glyph();
   if(!Object.hasOwn(edits,v.char))edits[v.char]=v.layers.map(()=>null);
-  const blank=!e.choice&&!e.move.some(Boolean)&&!e.scale.some(Boolean)&&!e.axis.some(Boolean)&&!e.nodes.length;
+  const blank=!e.choice&&!e.move.some(Boolean)&&!e.scale.some(Boolean)&&!e.axis.some(Boolean)&&!e.nodes.length&&!e.hidden.length;
   edits[v.char][layer]=blank?null:e;
   if(edits[v.char].every(r=>r===null))delete edits[v.char];
 }
@@ -64,9 +64,10 @@ function geometry(p,e=null){
   return x;
 }
 const anchor=(x,i)=>x[i*2]+" "+x[i*2+1];
-function outline(p,x,nodes=false){
+function outline(p,x,nodes=false,hidden=[]){
   let start=0,path="",marks="";
-  for(const end of p.ends){
+  for(const [id,end] of p.ends.entries()){
+    if(hidden.includes(id)){start=end;continue}
     path+="M"+anchor(x,start);
     let j=start;
     while(j<end){
@@ -82,16 +83,38 @@ function outline(p,x,nodes=false){
     path+="Z";start=end;
   }
   if(nodes)for(let i=0;i<p.on.length;i++){
+    if(hidden.includes(ringAt(p,i)))continue;
     const r=i===point?11:p.on[i]?7.6:6;
     marks+='<circle data-point="'+i+'" cx="'+x[i*2]+'" cy="'+x[i*2+1]+'" r="'+r+'" fill="'+(i===point?"#cf8b04":p.on[i]?green:red)+'" stroke="#fff" stroke-width="2.5"/>';
   }
   return {path,marks};
 }
+function ringAt(t,i=point){return i<0?-1:t.ends.findIndex(n=>n>i)}
+const ringStart=(t,i)=>i?t.ends[i-1]:0;
+function isolate(t,x,i){
+  const a=ringStart(t,i),b=t.ends[i];
+  return outline({on:t.on.slice(a,b),ends:[b-a]},x.slice(2*a,2*b)).path;
+}
+function ringTools(t,x,e){
+  const id=ringAt(t),active=$("island").checked&&id>=0;
+  $("ringEdit").hidden=!active;
+  if(!active)return "";
+  const sel=$("ringChoice");
+  const state=t.stamp+"-"+e.hidden.join("/");
+  if(sel.dataset.key!==state){
+    sel.dataset.key=state;
+    sel.replaceChildren(...t.ends.map((v,i)=>new Option((i+1)+" / "+t.ends.length+(e.hidden.includes(i)?" 非表示":""),String(i))));
+  }
+  sel.value=id;
+  $("omit").textContent=e.hidden.includes(id)?"印字に戻す":"印字しない";
+  const dashed=e.hidden.includes(id)?' stroke-dasharray="8 6"':"";
+  return '<path d="'+isolate(t,x,id)+'" stroke="'+red+'" fill="none" stroke-width="4" pointer-events="none"'+dashed+'/>';
+}
 function paths(v,original=false){
   return v.layers.map((p,j)=>{
     const e=original?null:edits[v.char]?.[j];
     const t=variant(p,e);
-    return outline(t,geometry(t,e)).path;
+    return outline(t,geometry(t,e),false,e?.hidden).path;
   });
 }
 function picture(forms,box="0 0 1000 1000"){
@@ -144,7 +167,7 @@ function block(id,p,label,ix,t){
   row.append(text,bar,num);$(id).append(row);
 }
 function selectLayer(j){
-  layer=j;point=-1;beforeSlider=null;
+  layer=j;point=$("island").checked?0:-1;beforeSlider=null;
   const v=glyph(),p=source(),t=current(),e=adjust();
   $("title").textContent=v.char+"　"+v.ids;
   const types=v.layers.map((origin,i)=>{
@@ -163,6 +186,11 @@ function selectLayer(j){
     text+="　推定値　幅 "+(x1-x0)+"　高さ "+(y1-y0)+"　重心 ("+cx+", "+cy+")　全角に占める黒 "+(area/10).toFixed(1)+"%";
     if(p.refit)text+="　位置を再調整";
   }
+  if(t.totals){
+    text+="　輪郭 "+t.totals.observed[0]+" 点 ／ 推定 "+Math.round(t.totals.expected[0])+" 点";
+    if(t.totals.penalty>160)text+="　点数の差が大きいため要確認";
+  }
+  if(t.correction)text+="　"+({marks:"点の配置を補正",repeat:"繰り返しの間隔を補正",complexity:"別の用例を使用"}[t.correction]||"");
   $("details").textContent=text;
   $("alts").replaceChildren();
   [p,...p.choices].forEach((alt,i)=>{
@@ -199,12 +227,12 @@ function paint(sync=true){
     tag.setAttribute("fill",j===layer&&$("colored").checked?green:inkColor);d.append(tag);
   });
   const base=$("before").checked?'<path stroke="'+red+'" fill="none" stroke-width="2.5" d="'+outline(source(),source().base).path+'"/>':"";
-  $("knots").innerHTML=base+(show?outline(t,x,true).marks:"");
+  $("knots").innerHTML=base+(show?outline(t,x,true,e.hidden).marks:"")+ringTools(t,x,e);
   if(sync){
     for(const el of $("controls").querySelectorAll("[data-kind]"))el.value=e[el.dataset.kind][+el.dataset.index];
   }
   const prefix=t.kind==="trace"?"輪郭化":"部品 "+(layer+1);
-  $("caption").textContent=prefix+"　"+t.ends.length+" 輪郭　"+t.on.length+" 点。"+(show?"点を選んでドラッグ、または矢印キーで移動。":"描画面で部品を選び、ドラッグで移動。");
+  $("caption").textContent=prefix+"　"+(t.ends.length-e.hidden.length)+" 輪郭を印字　"+t.on.length+" 点。"+($("island").checked?"動かす輪郭の近くを押すか番号を選択。":show?"点を選んでドラッグ、または矢印キーで移動。":"描画面で部品を選び、ドラッグで移動。");
   $("chosen").textContent=point<0?"点は未選択":"点 "+(point+1)+"　"+anchor(x,point);
   const notes=[];
   if(v.traced)notes.push("この字には画像から起こした輪郭があります。");
@@ -221,7 +249,7 @@ function paint(sync=true){
     for(const path of items)ctx.fill(new Path2D(path));
   }
   $("stats").textContent=doc.info.values.length+" 字中 "+Object.keys(edits).length+" 字を調整。"+
-     (saved===JSON.stringify(edits)?"印字用のデータを作成済み。":"保存時に印字データを更新。");
+     (onDisk()?"切り替えた組の調整はこのページで保持。":saved===JSON.stringify(edits)?"印字用のデータを作成済み。":"保存時に印字データを更新。");
 }
 
 function neighbors(t,i){
@@ -230,6 +258,7 @@ function neighbors(t,i){
 }
 function linkSet(t,x,i,k){
   const seen=new Set([i]);
+  if($("island").checked){const id=ringAt(t,i);for(let j=ringStart(t,id);j<t.ends[id];j++)seen.add(j);return seen}
   if(!$("link").checked)return seen;
   if(t.on[i])for(const j of neighbors(t,i))if(!t.on[j])seen.add(j);
   for(const u of seen)for(const v of neighbors(t,u))if(x[2*u+k]===x[2*v+k])seen.add(v);
@@ -268,15 +297,31 @@ canvas.onpointerdown=event=>{
   if(!doc||busy||gesture||event.button!==0)return;
   const p=xy(event);let which=-1;
   if($("showNodes").checked){
-    const t=current(),x=geometry(t,adjust());
+    const t=current(),edit=adjust(),x=geometry(t,edit);
     let best=Math.max(10,16/canvas.getScreenCTM().a);
     for(let j=0;j<t.on.length;j++){
+      if(edit.hidden.includes(ringAt(t,j)))continue;
       const d=Math.hypot(p.x-x[2*j],p.y-x[2*j+1]);
       if(d<best){which=j;best=d}
     }
   }
   if(which<0&&event.target.dataset.part!=null&&+event.target.dataset.part!==layer)
     selectLayer(+event.target.dataset.part);
+  if($("island").checked){
+    const t=current(),e=adjust(),x=geometry(t,e);
+    let best=Infinity;
+    const ctx=$("live").getContext("2d");
+    ctx.save();ctx.resetTransform();
+    for(let i=0;i<t.ends.length;i++){
+      if(e.hidden.includes(i))continue;
+      const path=new Path2D(isolate(t,x,i)),start=ringStart(t,i);
+      let distance=Infinity;
+      for(let j=start;j<t.ends[i];j++)distance=Math.min(distance,Math.hypot(p.x-x[j*2],p.y-x[j*2+1]));
+      if(!ctx.isPointInPath(path,p.x,p.y))distance+=60;
+      if(distance<best){best=distance;which=start}
+    }
+    ctx.restore();
+  }
   point=which;
   event.preventDefault();canvas.focus({preventScroll:true});
   canvas.setPointerCapture(event.pointerId);
@@ -293,7 +338,7 @@ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=event=>{
 canvas.onkeydown=event=>{
   if(!doc||busy||gesture)return;
   const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-  if(event.key==="Escape"){point=-1;paint(false);return}
+  if(event.key==="Escape"){point=-1;$("island").checked=false;paint(false);return}
   if(!Object.hasOwn(moves,event.key))return;
   event.preventDefault();
   const g=begin();change(g,...moves[event.key].map(x=>x*(event.shiftKey?10:1)));
@@ -314,6 +359,7 @@ function lock(on){
   $("space").setAttribute("aria-busy",String(on));historyButtons();
 }
 async function post(query){
+  if(onDisk())return readLocal(query);
   const res=await fetch("api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(query)});
   const body=await res.json();
   if(body.error||!res.ok)throw Error(body.error||"作字に失敗しました。");
@@ -324,6 +370,10 @@ function spec(){
        text:$("text").value.trim(),ids:$("ids").value.trim().split(/\s+/).filter(Boolean),mode:"backoff"};
 }
 function form(obj){
+  if(onDisk()){
+    $("batchText").textContent=obj.text;
+    $("groupSelect").value=String(shelf.groups.filter(v=>v.info.style===obj.style).findIndex(v=>sheetID(obj)===sheetID(v.info)));
+  }
   $("text").value=obj.text||"";
   $("ids").value=(obj.ids||[]).join(" ");
   for(const k of ["style","engine"]){
@@ -337,6 +387,7 @@ async function generate(q=spec(),preserve={}){
   try{
     const result=await post({...q,edits:preserve});
     const im=new Image();im.src="data:image/png;base64,"+result.preview.estimate;await im.decode();
+    if(onDisk()&&request)bySet.set(sheetID(request),clone(edits));
     doc=result;images.estimate=im;
     edits=clone(doc.info.edits);request=q;saved=JSON.stringify(edits);
     position=0;undo=[];redo=[];
@@ -344,6 +395,9 @@ async function generate(q=spec(),preserve={}){
     form(request);
     refreshThumbs();selectLayer(0);
     const t=doc.info.values.filter(v=>v.traced).length;
+    if(onDisk()){
+      status(doc.info.values.length+" 字 ／ "+$("engine").selectedOptions[0].textContent+"。");return;
+    }
     status(doc.info.values.length+" 字を組みました。"+(t?t+" 字で画像の輪郭を使用。":"すべて部品の輪郭を使用。"));
     const params=new URLSearchParams({style:q.style,engine:q.engine,text:q.text,ids:q.ids.join(" ")});
     history.replaceState(null,"",location.pathname+"?"+params);
@@ -360,6 +414,11 @@ async function output(kind){
   }
   lock(true);
   try{
+    if(onDisk()){
+      offlineFiles(kind,opts);
+      if(kind!=="svg"){saved=JSON.stringify(edits);paint(false)}
+      return;
+    }
     if(saved!==JSON.stringify(edits)){
       $("stats").textContent="編集を反映したフォントを作成しています。";
       doc=await post(opts);saved=JSON.stringify(edits);
@@ -373,8 +432,32 @@ async function output(kind){
   finally{lock(false)}
 }
 for(const id of ["font","svg","zip","save"])$(id).onclick=()=>output(id);
+$("ringChoice").onchange=()=>{point=ringStart(current(),+$("ringChoice").value);paint(false);canvas.focus({preventScroll:true})};
+$("omit").onclick=()=>{
+  if(point<0||busy)return;
+  const e=adjust(),t=current(),id=ringAt(t);
+  if(e.hidden.includes(id))e.hidden=e.hidden.filter(i=>i!==id);
+  else{
+    if(e.hidden.length+1>=t.ends.length)return status("この部品の輪郭を一つ以上残してください。",true);
+    e.hidden.push(id);e.hidden.sort((a,b)=>a-b);
+  }
+  commit(e);paint(false);refreshThumbs();
+  status("この部品の輪郭を "+(t.ends.length-e.hidden.length)+" 本印字します。");
+};
+$("ringReset").onclick=()=>{
+  if(point<0||busy)return;
+  const t=current(),e=adjust();
+  e.nodes=e.nodes.filter(([i])=>ringAt(t,i)!==ringAt(t));
+  commit(e);paint(false);refreshThumbs();
+};
+$("island").onchange=()=>{
+  if($("island").checked){$("showNodes").checked=false;if(point<0)point=0}
+  else point=-1;
+  canvas.style.cursor="move";paint(false);
+};
 for(const id of ["showGrid","showNodes","before","colored"])$(id).onchange=()=>{
-  if(!$("showNodes").checked)point=-1;
+  if(id==="showNodes"){$("island").checked=false;point=-1}
+  if(!$("showNodes").checked&&!$("island").checked)point=-1;
   canvas.style.cursor=$("showNodes").checked?"crosshair":"move";paint(false);
 };
 $("file").onchange=async e=>{
@@ -405,6 +488,7 @@ for(const [title,text,ids] of examples){
   $("samples").append(b);
 }
 function init(){
+  if(onDisk()){startShelf();return}
   if(location.protocol==="file:"){status("ローカルの作字サーバーから開いてください。",true);return}
   const q=spec();
   for(const k of ["text","style","engine"])if(args.has(k))q[k]=args.get(k);

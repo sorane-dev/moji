@@ -182,7 +182,15 @@ def process(root, obj, folder):
         a.detail = number(obj, "detail", 1.25, 0.5, 2.0)
         a.engine = select(obj, "engine", native_draft.ENGINES, "outline")
         a.edits = native_draft.clean(obj.get("edits", {}))
-        if a.engine == "optical" and not (root / "body-model/config.json").is_file():
+        if (
+            a.engine in ("counts", "guard")
+            and not (root / "loop-totals" / (a.style + ".npz")).is_file()
+        ):
+            raise ValueError("部品の点数を推定するには loop_totals を実行してください")
+        if (
+            a.engine in ("optical", "counts", "guard")
+            and not (root / "body-model/config.json").is_file()
+        ):
             raise ValueError("部品の位置を学習してください。body_data と body_model が必要です")
         if not (root / "tree/model.safetensors").is_file() or (
             a.engine != "image" and not (root / "loop-model" / a.style / "config.json").is_file()

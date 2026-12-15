@@ -121,6 +121,10 @@ def collect(root):
     for name in [
         "tree",
         "body-model",
+        "role-flow",
+        "role-flow-witness",
+        "role-direct",
+        "role-direct-witness",
         "cast",
         "modes",
         "scribe",
@@ -161,6 +165,25 @@ def collect(root):
     )
     result["native"] = take("native-comparison-test")
     result["body_diagnostic"] = take("body-pilot/config")["trace"][-1]
+    result["complexity"] = {s: take("loop-totals/" + s) for s in motions}
+    result["forms"] = take("form-viewer/check")
+    flow = take("roles-test/summary")
+    result["two_parts"] = dict(
+        scores=select(
+            flow["both"]["strict"],
+            ["linear", "direct", "witness", "flow", "reroll", "flow_witness", "layer", "routed"],
+        ),
+        paired={
+            k: select(v, ["right", "gap_error", "iou"])
+            for k, v in flow["contrasts"].items()
+            if k
+            in [
+                "flow_minus_direct_strict",
+                "flow_witness_minus_flow_strict",
+                "flow_witness_minus_witness_strict",
+            ]
+        },
+    )
     result["inputs_sha256"] = refs
     return result
 

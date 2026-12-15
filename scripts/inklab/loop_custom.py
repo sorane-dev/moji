@@ -16,7 +16,7 @@ from loop_model import Lexicon
 from loop_press import Unsupported
 from pieces_data import STYLES
 
-ENGINES = ["outline", "strict", "seated", "image", "optical"]
+ENGINES = ["outline", "strict", "seated", "image", "optical", "counts", "guard"]
 
 
 @lru_cache(maxsize=2)
@@ -139,7 +139,12 @@ def traced(recipe, guide, reason, detail=1.25):
 def bottom_up(lib, work, raw, style, engine, detail):
     s = STYLES.index(style)
     result = []
-    if engine == "optical":
+    counts = None
+    if engine in ("counts", "guard"):
+        from loop_totals import Totals
+
+        counts = Totals(lib.corpus.folder.parent, lib)
+    if engine in ("optical", "counts", "guard"):
         from body_balance import query, retouch
 
         advice = query(lib, work.units)
@@ -175,8 +180,12 @@ def bottom_up(lib, work, raw, style, engine, detail):
                 meta = by_role(lib, q, marks)
             if not all(len(f) for f in forms):
                 raise Unsupported("部品が空になりました")
-            if engine == "optical" and i in advice:
-                forms, meta = retouch(lib, forms, meta, guide, advice[i])
+            if engine in ("optical", "counts", "guard") and i in advice:
+                forms, meta = retouch(lib, forms, meta, guide, advice[i], counts=counts)
+                if engine == "guard":
+                    from loop_guard import review
+
+                    forms, meta = review(lib, forms, meta, guide, advice[i], counts)
         except Unsupported as e:
             if engine in ("strict", "seated"):
                 raise

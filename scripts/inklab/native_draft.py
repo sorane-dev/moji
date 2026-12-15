@@ -141,10 +141,20 @@ def replay(layer, edit):
         pts = (u * 100 + (u - base[None] * 50) * size[None] + 5000) // 10000 + delta + offset
         if abs(pts - 500).max() > 1100:
             raise ValueError("輪郭が版面から離れすぎています")
+    hidden = edit.get("hidden", []) if edit else []
+    n = len(layer["ends"])
+    if (
+        not isinstance(hidden, list)
+        or len(hidden) >= n
+        or not all(type(i) is int and 0 <= i < n for i in hidden)
+        or len(set(hidden)) != len(hidden)
+    ):
+        raise ValueError("出力する輪郭を一つ以上残してください")
     result = []
     start = 0
-    for last in layer["ends"]:
-        result.append(reconstruct(pts[start:last], np.array(layer["on"][start:last])))
+    for j, last in enumerate(layer["ends"]):
+        if j not in hidden:
+            result.append(reconstruct(pts[start:last], np.array(layer["on"][start:last])))
         start = last
     return result
 
@@ -163,7 +173,9 @@ def clean(edits):
         for layer in layers:
             if layer is not None and (
                 not isinstance(layer, dict)
-                or set(layer).difference({"stamp", "choice", "axis", "move", "scale", "nodes"})
+                or set(layer).difference(
+                    {"stamp", "choice", "axis", "move", "scale", "nodes", "hidden"}
+                )
             ):
                 raise ValueError("編集項目の形式を確認してください")
     return edits

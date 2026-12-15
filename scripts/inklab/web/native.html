@@ -15,6 +15,9 @@ textarea{font-size:16px;resize:vertical;display:block}
 #tools h2,#recipe h2{font-size:21px}
 #recipe>label{display:block;margin:12px 0 3px;font-weight:600}
 #recipe select{padding:7px 6px;font-size:13px}
+#collection label{display:block;margin:8px 0 4px;font-size:14px;font-weight:600}
+#batchText{margin:9px 0;font-size:18px;letter-spacing:.5px;max-width:7.5em;line-height:1.75;overflow-wrap:anywhere}
+#collection{grid-column:1/-1}
 #recipe small{display:block;margin-top:4px;line-height:1.6}
 #recipe button{margin:3px 0}
 #samples{margin:4px 0 7px;gap:5px}
@@ -49,6 +52,9 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 #tools details{border-top:var(--rule);margin-top:10px;padding:10px 0 0;font-size:13px}
 #tools details[open] summary{margin-bottom:5px}
 #tools summary{font-size:14px;font-weight:600}
+#ringEdit{display:flex;align-items:center;gap:7px;font-size:13px;flex-wrap:wrap;margin:7px 0}
+#ringEdit[hidden]{display:none}
+#ringEdit select{width:auto;padding:5px 7px;font-size:13px}
 #controls label{display:grid;grid-template-columns:5.5em minmax(45px,1fr) 4.75em;gap:8px;font-size:13px;margin:7px 0}
 #controls input{width:100%;margin:0}
 #controls input[type=number]{font:13px ui-monospace,monospace;padding:5px 0 5px 4px;text-align:right}
@@ -66,7 +72,10 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 #notice{font-size:13px;color:var(--sub)}
 #mob{display:none}
 @media(max-width:1050px){#space{grid-template-columns:minmax(310px,1fr) minmax(258px,.8fr)}#recipe{grid-column:1/-1;display:grid;grid-template-columns:minmax(160px,1fr) minmax(230px,1fr);column-gap:17px}#recipe>*{grid-column:1/-1}#recipe>label{margin-top:6px}#recipe>textarea{grid-column:1/-1}#recipe #go{margin-top:7px}#recipe h2{display:none}#recipe details{margin-top:2px}#recipe label[for=style]{grid-column:1;grid-row:8}#recipe #style{grid-column:1;grid-row:9}#recipe label[for=engine]{grid-column:2;grid-row:8}#recipe #engine{grid-column:2;grid-row:9}}
-@media(max-width:695px){#space{grid-template-columns:1fr;gap:9px}#recipe{display:block}#recipe>label{font-size:13px;margin:5px 0 3px}#recipe small{margin-top:0}#recipe textarea{font-size:15px}#recipe #go{margin:9px 0 0}#letters button{width:55px}#mob{display:inline-block}h1{font-size:24px;margin-top:12px}#glass{max-width:min(80vw,400px);margin:auto}}
+@media(max-width:695px){#space{grid-template-columns:1fr;gap:9px}#recipe{display:block}#recipe>label{font-size:13px;margin:5px 0 3px}#collection label{display:block;margin:8px 0 4px;font-size:14px;font-weight:600}
+#batchText{margin:9px 0;font-size:18px;letter-spacing:.5px;max-width:7.5em;line-height:1.75;overflow-wrap:anywhere}
+#collection{grid-column:1/-1}
+#recipe small{margin-top:0}#recipe textarea{font-size:15px}#recipe #go{margin:9px 0 0}#letters button{width:55px}#mob{display:inline-block}h1{font-size:24px;margin-top:12px}#glass{max-width:min(80vw,400px);margin:auto}}
 @media print{header,#tools,#recipe,#letters,#view,#panelHead .group{display:none}#space{display:block}#glass{max-width:450px;margin:auto}}
 </style>
 </head>
@@ -79,6 +88,7 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 <div id="space">
 <form id="recipe" class="panel">
 <h2>字を選ぶ</h2>
+<div id="collection" hidden><label for="groupSelect">試し刷りを選ぶ</label><select id="groupSelect"></select><p id="batchText"></p></div>
 <label for="text">収録する字</label>
 <input type="text" id="text" value="杜蓋順員唄覚" spellcheck="false" autocomplete="off">
 <small>重複しない12字まで</small>
@@ -89,7 +99,7 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 <label for="style">書体</label>
 <select id="style"><option value="mincho">明朝</option><option value="gothic">ゴシック</option></select>
 <label for="engine">輪郭の出し方</label>
-<select id="engine"><option value="outline">輪郭優先・不足時は画像</option><option value="optical">黒みと位置を再推定</option><option value="strict">部品の輪郭に限定</option><option value="seated">同じ位置の用例に限定</option><option value="image">比較用に画像から輪郭化</option></select>
+<select id="engine"><option value="outline">輪郭優先・不足時は画像</option><option value="optical">黒みと位置を再推定</option><option value="counts">部品の点数も照合</option><option value="guard">点や繰り返しを整える</option><option value="strict">部品の輪郭に限定</option><option value="seated">同じ位置の用例に限定</option><option value="image">比較用に画像から輪郭化</option></select>
 <button id="go" class="primary" type="submit">候補を作る</button>
 <p id="flash" role="status" aria-live="polite"></p>
 <details id="load"><summary>調整の続きから開く</summary>
@@ -109,9 +119,11 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 <label><input id="showGrid" type="checkbox" checked>方眼</label>
 <label><input id="colored" type="checkbox" checked>色分け</label>
 <label><input id="showNodes" type="checkbox">点を編集</label>
+<label><input id="island" type="checkbox">輪郭ごとに移動</label>
 <label><input id="before" type="checkbox">元の輪郭</label>
 <button id="mob" class="minor">部品の選択へ</button>
 </div>
+<div id="ringEdit" hidden><label for="ringChoice">輪郭</label><select id="ringChoice"></select><button class="minor" id="omit">印字しない</button><button class="minor" id="ringReset">移動を戻す</button></div>
 <p id="caption"></p><p id="warning" class="caution"></p>
 <div id="printline">
 <figure><canvas id="target" width="128" height="128"></canvas><figcaption>全体の予測</figcaption></figure>
@@ -141,11 +153,15 @@ figcaption{font-size:12px;color:var(--sub);text-align:center}
 <summary>作り方と注意点</summary>
 <p>部品を選ぶと、学習した形の用例と出所が表示されます。小さな絵を押すと、別の字の部品に差し替わります。移動量は千分の一字、拡縮は各方向に百分率。自動で選んだ用例の一部は幅や墨量などの変化も学習しています。軸の −100 と +100 は、およそ標準偏差の0.7倍です。</p>
 <p>「黒みと位置を再推定」は、他の字での線の数や重心、隣の部品の特徴から、部品の必要な広さと墨量をもう一度予測します。用例が少ない部品では、予測に合う形に入れ替わることがあります。いずれも部品の輪郭が使えない場合は予測画像から起こします。「部品の輪郭に限定」ではこの代用をしません。</p>
+<p>「部品の点数も照合」は完成字に含まれる点の総数から部品の複雑さを見積もります。「点や繰り返しを整える」では小さい点や重複する部品に補正を加えます。選んだ用例に別の線が混じる、他の配置の点を誤って並べるといった失敗があります。</p>
+<p>「輪郭ごとに移動」は一つの閉じた線を選んで動かすモードです。緑色の中の朱線が対象です。番号でも選択できます。「印字しない」を押すと、その線は SVG と OTF から除かれ、編集用の JSON には残ります。穴の境界だけを動かしたり隠したりすると、白と黒が逆転することがあります。</p>
 <p>構成式は BabelStone IDS を使い、字だけを指定した場合は辞書に基づいて展開します。明示した式で組めなければ、指定した別の字の姿で代用せず停止します。式の内部にある符号化されていない部品では、辞書の近似表現に頼ることがあります。数字を中かっこで囲んだ記号は辞書に固有の識別子です。</p>
 <p>元の活字の中で複数の部品が一つの輪郭に合流している場合など、他の字の線が混じったり、重要な一画が欠けることがあります。予測との食い違いは要確認の目安で、完成度の保証には使えません。表示の字や構成式自体が学習資料にあればその旨を示します。画面の小さな文字の表示には端末のフォントも使います。</p>
 <p>ネットワークに接続しないローカルの試作です。新しい編集の読込みや再生成の前に必要な調整を保存してください。予測の条件が変わって輪郭が一致しなくなった編集は、そのまま再適用できません。</p>
 </details>
 <p id="notice">Noto CJK JP の学習用輪郭、BabelStone IDS を使用。成果物のフォントには SIL Open Font License 1.1 が適用されます。</p>
 </main>
+<script>const bundle=/*DATA*/;</script>
+<!--NATIVE_WRITE-->
 <!--NATIVE-->
 </body></html>
