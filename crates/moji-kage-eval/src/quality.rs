@@ -242,7 +242,7 @@ fn mask_ink_fraction(mask: &[u8]) -> f64 {
     sum as f64 / (mask.len() as f64 * 255.0)
 }
 
-fn resample_mask(mask_128: &[u8], dst_side: usize) -> Vec<u8> {
+pub(crate) fn resample_mask(mask_128: &[u8], dst_side: usize) -> Vec<u8> {
     if dst_side == 128 {
         return mask_128.to_vec();
     }
@@ -394,6 +394,305 @@ pub fn compute_topology_summary(ref_128: &[u8], gen_128: &[u8]) -> TopoSummary {
         opened_counters: diff.opened.len(),
         new_counters: diff.closed.len(),
         cc_diff,
+    }
+}
+
+struct PreparedRefThresh {
+    ref_marks: Vec<Vec<u16>>,
+    ref_counters: Vec<Vec<u16>>,
+    ref_counter_labels: Vec<u16>,
+}
+
+impl PreparedRefThresh {
+    fn from_mask(ref_128: &[u8], thresh: u8) -> Self {
+        let ref_marks: Vec<Vec<u16>> = extract_topo_regions(ref_128, thresh, true)
+            .into_iter()
+            .map(|part| part.into_iter().map(|i| i as u16).collect())
+            .collect();
+        let ref_counters: Vec<Vec<u16>> = extract_topo_regions(ref_128, thresh, false)
+            .into_iter()
+            .map(|cell| cell.into_iter().map(|i| i as u16).collect())
+            .collect();
+        let mut ref_counter_labels = vec![0u16; 128 * 128];
+        for (id, cell) in ref_counters.iter().enumerate() {
+            let lbl = (id + 1) as u16;
+            for &p in cell {
+                ref_counter_labels[p as usize] = lbl;
+            }
+        }
+        Self {
+            ref_marks,
+            ref_counters,
+            ref_counter_labels,
+        }
+    }
+}
+
+/// Precomputed multi-threshold reference topology for fast exact evaluation across many candidates.
+pub(crate) struct PreparedRefTopology {
+    thresholds: [PreparedRefThresh; 3],
+}
+
+struct TopoEvalScratch {
+    seen: Vec<u32>,
+    epoch: u32,
+    queue: Vec<u16>,
+    gen_labels: Vec<u16>,
+    flat_pixels: Vec<u16>,
+    slices: Vec<(usize, usize)>,
+    overlap: Vec<usize>,
+    ref_covered: Vec<bool>,
+    gen_covered: Vec<bool>,
+}
+
+impl TopoEvalScratch {
+    fn new() -> Self {
+        Self {
+            seen: vec![0; 128 * 128],
+            epoch: 0,
+            queue: Vec::with_capacity(512),
+            gen_labels: vec![0; 128 * 128],
+            flat_pixels: Vec::with_capacity(2048),
+            slices: Vec::with_capacity(64),
+            overlap: Vec::with_capacity(64),
+            ref_covered: Vec::with_capacity(64),
+            gen_covered: Vec::with_capacity(64),
+        }
+    }
+
+    fn extract_gen_counters(&mut self, gen_128: &[u8], thresh: u8) {
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            self.seen.fill(0);
+            self.epoch = 1;
+        }
+        let epoch = self.epoch;
+        self.gen_labels.fill(0);
+        self.flat_pixels.clear();
+        self.slices.clear();
+
+        let side = 128usize;
+        let pixels_len = side * side;
+        for start in 0..pixels_len {
+            if self.seen[start] == epoch || gen_128[start] >= thresh {
+                continue;
+            }
+            self.queue.clear();
+            self.queue.push(start as u16);
+            self.seen[start] = epoch;
+            let mut border = false;
+            let mut cursor = 0usize;
+            while cursor < self.queue.len() {
+                let i = self.queue[cursor] as usize;
+                cursor += 1;
+                let x = i % side;
+                let y = i / side;
+                border |= x == 0 || y == 0 || x == side - 1 || y == side - 1;
+                if x > 0 {
+                    let j = i - 1;
+                    if self.seen[j] != epoch && gen_128[j] < thresh {
+                        self.seen[j] = epoch;
+                        self.queue.push(j as u16);
+                    }
+                }
+                if x + 1 < side {
+                    let j = i + 1;
+                    if self.seen[j] != epoch && gen_128[j] < thresh {
+                        self.seen[j] = epoch;
+                        self.queue.push(j as u16);
+                    }
+                }
+                if y > 0 {
+                    let j = i - side;
+                    if self.seen[j] != epoch && gen_128[j] < thresh {
+                        self.seen[j] = epoch;
+                        self.queue.push(j as u16);
+                    }
+                }
+                if y + 1 < side {
+                    let j = i + side;
+                    if self.seen[j] != epoch && gen_128[j] < thresh {
+                        self.seen[j] = epoch;
+                        self.queue.push(j as u16);
+                    }
+                }
+            }
+            if !border && self.queue.len() >= 4 {
+                let off = self.flat_pixels.len();
+                let len = self.queue.len();
+                self.flat_pixels.extend_from_slice(&self.queue);
+                self.slices.push((off, len));
+                let lbl = self.slices.len() as u16;
+                for &p in &self.queue {
+                    self.gen_labels[p as usize] = lbl;
+                }
+            }
+        }
+    }
+
+    fn mark_ref_covered(&mut self, ref_t: &PreparedRefThresh) {
+        let rc_len = ref_t.ref_counters.len() + 1;
+        self.ref_covered.clear();
+        self.ref_covered.resize(rc_len, false);
+        if self.overlap.len() < rc_len {
+            self.overlap.resize(rc_len, 0);
+        }
+        for &(off, len) in &self.slices {
+            self.overlap[..rc_len].fill(0);
+            for &p in &self.flat_pixels[off..off + len] {
+                let lbl = ref_t.ref_counter_labels[p as usize] as usize;
+                self.overlap[lbl] += 1;
+            }
+            let mut best = 0usize;
+            self.overlap[0] = 0;
+            for (id, &ov) in self.overlap[..rc_len].iter().enumerate().skip(1) {
+                if ov > self.overlap[best] {
+                    best = id;
+                }
+            }
+            self.ref_covered[best] = true;
+        }
+    }
+
+    fn mark_gen_covered(&mut self, ref_t: &PreparedRefThresh) {
+        let gc_len = self.slices.len() + 1;
+        self.gen_covered.clear();
+        self.gen_covered.resize(gc_len, false);
+        if self.overlap.len() < gc_len {
+            self.overlap.resize(gc_len, 0);
+        }
+        for cell in &ref_t.ref_counters {
+            self.overlap[..gc_len].fill(0);
+            for &p in cell {
+                let lbl = self.gen_labels[p as usize] as usize;
+                self.overlap[lbl] += 1;
+            }
+            let mut best = 0usize;
+            self.overlap[0] = 0;
+            for (id, &ov) in self.overlap[..gc_len].iter().enumerate().skip(1) {
+                if ov > self.overlap[best] {
+                    best = id;
+                }
+            }
+            self.gen_covered[best] = true;
+        }
+    }
+}
+
+thread_local! {
+    static TOPO_EVAL_SCRATCH: std::cell::RefCell<TopoEvalScratch> =
+        std::cell::RefCell::new(TopoEvalScratch::new());
+}
+
+impl PreparedRefTopology {
+    pub fn from_mask(ref_128: &[u8]) -> Self {
+        assert_eq!(ref_128.len(), 128 * 128);
+        Self {
+            thresholds: [
+                PreparedRefThresh::from_mask(ref_128, TOPO_THRESHOLDS[0]),
+                PreparedRefThresh::from_mask(ref_128, TOPO_THRESHOLDS[1]),
+                PreparedRefThresh::from_mask(ref_128, TOPO_THRESHOLDS[2]),
+            ],
+        }
+    }
+
+    /// Exact `(missing_marks, opened_counters, new_counters)` matching [`compute_topology_summary`].
+    pub fn count_errors(&self, gen_128: &[u8]) -> (usize, usize, usize) {
+        TOPO_EVAL_SCRATCH.with(|cell| {
+            let mut scratch = cell.borrow_mut();
+            let t0 = &self.thresholds[0];
+            let thresh0 = TOPO_THRESHOLDS[0];
+
+            let mut rem_marks: Vec<usize> = t0
+                .ref_marks
+                .iter()
+                .enumerate()
+                .filter(|(_, part)| !part.iter().any(|&p| gen_128[p as usize] >= thresh0))
+                .map(|(id, _)| id)
+                .collect();
+
+            scratch.extract_gen_counters(gen_128, thresh0);
+            scratch.mark_ref_covered(t0);
+            let mut rem_opened: Vec<usize> = t0
+                .ref_counters
+                .iter()
+                .enumerate()
+                .filter(|(id, c)| c.len() >= 32 && !scratch.ref_covered[id + 1])
+                .map(|(id, _)| id)
+                .collect();
+
+            scratch.mark_gen_covered(t0);
+            let mut rem_closed: Vec<Vec<u16>> = Vec::new();
+            for (id, &(off, len)) in scratch.slices.iter().enumerate() {
+                if len >= 32 && !scratch.gen_covered[id + 1] {
+                    rem_closed.push(scratch.flat_pixels[off..off + len].to_vec());
+                }
+            }
+
+            for idx in 1..3 {
+                if rem_marks.is_empty() && rem_opened.is_empty() && rem_closed.is_empty() {
+                    break;
+                }
+                let rt = &self.thresholds[idx];
+                let thresh = TOPO_THRESHOLDS[idx];
+
+                if !rem_marks.is_empty() {
+                    let prev_marks = &self.thresholds[0].ref_marks;
+                    let other_marks: Vec<&[u16]> = rt
+                        .ref_marks
+                        .iter()
+                        .filter(|part| !part.iter().any(|&p| gen_128[p as usize] >= thresh))
+                        .map(Vec::as_slice)
+                        .collect();
+                    rem_marks.retain(|&id| {
+                        let r = &prev_marks[id];
+                        other_marks
+                            .iter()
+                            .any(|o| o.contains(&r[0]) || r.contains(&o[0]))
+                    });
+                }
+
+                if !rem_opened.is_empty() || !rem_closed.is_empty() {
+                    scratch.extract_gen_counters(gen_128, thresh);
+                    if !rem_opened.is_empty() {
+                        scratch.mark_ref_covered(rt);
+                        let prev_counters = &self.thresholds[0].ref_counters;
+                        let other_opened: Vec<&[u16]> = rt
+                            .ref_counters
+                            .iter()
+                            .enumerate()
+                            .filter(|(id, c)| c.len() >= 32 && !scratch.ref_covered[id + 1])
+                            .map(|(_, c)| c.as_slice())
+                            .collect();
+                        rem_opened.retain(|&id| {
+                            let r = &prev_counters[id];
+                            other_opened
+                                .iter()
+                                .any(|o| o.contains(&r[0]) || r.contains(&o[0]))
+                        });
+                    }
+                    if !rem_closed.is_empty() {
+                        scratch.mark_gen_covered(rt);
+                        let mut unmatched_slices = Vec::new();
+                        for (id, &(off, len)) in scratch.slices.iter().enumerate() {
+                            if len >= 32 && !scratch.gen_covered[id + 1] {
+                                unmatched_slices.push((id + 1, off, len));
+                            }
+                        }
+                        rem_closed.retain(|r| {
+                            let r0 = r[0];
+                            let lbl_r0 = scratch.gen_labels[r0 as usize] as usize;
+                            unmatched_slices.iter().any(|&(id_lbl, off, len)| {
+                                lbl_r0 == id_lbl
+                                    || r.contains(&scratch.flat_pixels[off..off + len][0])
+                            })
+                        });
+                    }
+                }
+            }
+
+            (rem_marks.len(), rem_opened.len(), rem_closed.len())
+        })
     }
 }
 
@@ -2084,5 +2383,78 @@ mod tests {
         assert!((s.mincho_ink_stddev - 0.1).abs() < 1e-6);
         assert_eq!(s.gothic_over_dark_count, 1);
         assert!((s.gothic_counter_24_retention - 0.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn prepared_ref_topology_matches_compute_topology_summary() {
+        let mut base = vec![0u8; 128 * 128];
+        for y in 20..108 {
+            for x in 20..108 {
+                if !(28..100).contains(&x) || !(28..100).contains(&y) {
+                    base[y * 128 + x] = 255;
+                }
+            }
+        }
+        // Horizontal and vertical dividers making 4 internal counters + external dot
+        let mut ref_complex = base.clone();
+        for x in 28..100 {
+            for y in 61..67 {
+                ref_complex[y * 128 + x] = 255;
+            }
+        }
+        for y in 28..100 {
+            for x in 61..67 {
+                ref_complex[y * 128 + x] = 255;
+            }
+        }
+        let dot = solid_box_mask(10, 10, 18, 18);
+        for (d, &s) in ref_complex.iter_mut().zip(dot.iter()) {
+            *d = (*d).max(s);
+        }
+
+        let mut semi_gap = ref_complex.clone();
+        for y in 40..50 {
+            for x in 61..67 {
+                semi_gap[y * 128 + x] = 90; // sits between thresh 77 and 102/128
+            }
+        }
+        let mut broken_center = ref_complex.clone();
+        for y in 36..52 {
+            for x in 61..67 {
+                broken_center[y * 128 + x] = 0;
+            }
+        }
+        let mut merged_left = base.clone();
+        for x in 28..100 {
+            for y in 61..67 {
+                merged_left[y * 128 + x] = 255;
+            }
+        }
+        let empty = vec![0u8; 128 * 128];
+
+        let masks = [
+            &base,
+            &ref_complex,
+            &semi_gap,
+            &broken_center,
+            &merged_left,
+            &empty,
+        ];
+        for (ri, r) in masks.iter().enumerate() {
+            let prep = PreparedRefTopology::from_mask(r);
+            for (gi, g) in masks.iter().enumerate() {
+                let exact = compute_topology_summary(r, g);
+                let fast = prep.count_errors(g);
+                assert_eq!(
+                    fast,
+                    (
+                        exact.missing_marks,
+                        exact.opened_counters,
+                        exact.new_counters
+                    ),
+                    "mismatch for ref_idx={ri}, gen_idx={gi}: fast={fast:?} exact={exact:?}"
+                );
+            }
+        }
     }
 }

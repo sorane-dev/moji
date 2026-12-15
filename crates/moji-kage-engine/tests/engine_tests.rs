@@ -1668,3 +1668,42 @@ fn gothic_curved_open_endpoints_match_straight_open_end_ext_parity() {
         sb_def.y1
     );
 }
+
+#[test]
+fn default_params_lie_within_tunable_specs_bounds() {
+    use moji_kage_engine::{GothicParams, MinchoParams};
+
+    let m_def = MinchoParams::default();
+    for spec in MinchoParams::tunable_specs() {
+        let v = (spec.get)(&m_def);
+        assert!(
+            v >= spec.min && v <= spec.max,
+            "MinchoParams::default().{} = {v} out of bounds [{}..={}]",
+            spec.name,
+            spec.min,
+            spec.max
+        );
+    }
+
+    let g_def = GothicParams::default();
+    for spec in GothicParams::tunable_specs() {
+        let v = (spec.get)(&g_def);
+        assert!(
+            v >= spec.min && v <= spec.max,
+            "GothicParams::default().{} = {v} out of bounds [{}..={}]",
+            spec.name,
+            spec.min,
+            spec.max
+        );
+    }
+    for spec in GothicParams::tunable_kana_balance_specs() {
+        let v = (spec.get)(&g_def);
+        assert!(
+            v >= spec.min && v <= spec.max,
+            "GothicParams::default().{} = {v} out of kana-balance bounds [{}..={}]",
+            spec.name,
+            spec.min,
+            spec.max
+        );
+    }
+}

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use moji_kage_engine::{MinchoParams, RenderOptions, render_strokes};
 use rayon::prelude::*;
@@ -238,30 +238,121 @@ impl RefDistanceField {
     }
 }
 
+struct EdtScratch {
+    grid: Vec<f64>,
+    v: Vec<usize>,
+    z: Vec<f64>,
+    d: Vec<f64>,
+    col: Vec<f64>,
+}
+
+impl EdtScratch {
+    fn new() -> Self {
+        Self {
+            grid: Vec::new(),
+            v: Vec::new(),
+            z: Vec::new(),
+            d: Vec::new(),
+            col: Vec::new(),
+        }
+    }
+
+    fn ensure_side(&mut self, side: usize) {
+        let pixels = side * side;
+        if self.grid.len() < pixels {
+            self.grid.resize(pixels, 0.0);
+        }
+        if self.v.len() < side {
+            self.v.resize(side, 0);
+        }
+        if self.z.len() < side + 1 {
+            self.z.resize(side + 1, 0.0);
+        }
+        if self.d.len() < side {
+            self.d.resize(side, 0.0);
+        }
+        if self.col.len() < side {
+            self.col.resize(side, 0.0);
+        }
+    }
+}
+
+thread_local! {
+    static EDT_SCRATCH: std::cell::RefCell<EdtScratch> =
+        std::cell::RefCell::new(EdtScratch::new());
+}
+
 /// Fast symmetric Chamfer distance using a precomputed [`RefDistanceField`] (single runtime EDT).
 pub fn chamfer_with_ref_dt(gen_m: &[u8], ref_field: &RefDistanceField) -> f64 {
     let side = ref_field.side;
     if ref_field.boundary_indices.is_empty() {
         return side as f64;
     }
-    let b_gen = boundary_pixels(gen_m, side);
-    let mut gen_count = 0usize;
-    let mut sum_g2r = 0.0_f64;
-    for (i, &is_edge) in b_gen.iter().enumerate() {
-        if is_edge {
-            gen_count += 1;
-            sum_g2r += ref_field.dt[i];
+    EDT_SCRATCH.with(|cell| {
+        let mut s = cell.borrow_mut();
+        s.ensure_side(side);
+        let EdtScratch { grid, v, z, d, col } = &mut *s;
+        let big = 1e12_f64;
+        let mut gen_count = 0usize;
+        let mut sum_g2r = 0.0_f64;
+        for y in 0..side {
+            let row_off = y * side;
+            for x in 0..side {
+                let i = row_off + x;
+                let is_edge = gen_m[i] >= 128
+                    && (x == 0
+                        || y == 0
+                        || x + 1 == side
+                        || y + 1 == side
+                        || gen_m[i - 1] < 128
+                        || gen_m[i + 1] < 128
+                        || gen_m[i - side] < 128
+                        || gen_m[i + side] < 128);
+                if is_edge {
+                    grid[i] = 0.0;
+                    gen_count += 1;
+                    sum_g2r += ref_field.dt[i];
+                } else {
+                    grid[i] = big;
+                }
+            }
         }
-    }
-    if gen_count == 0 {
-        return side as f64;
-    }
+        if gen_count == 0 {
+            return side as f64;
+        }
 
-    let dt_gen = distance_transform_2d(&b_gen, side);
-    let sum_r2g: f64 = ref_field.boundary_indices.iter().map(|&i| dt_gen[i]).sum();
-    let mean_g2r = sum_g2r / gen_count as f64;
-    let mean_r2g = sum_r2g / ref_field.boundary_indices.len() as f64;
-    0.5 * (mean_g2r + mean_r2g)
+        // Column pass
+        for x in 0..side {
+            for y in 0..side {
+                col[y] = grid[y * side + x];
+            }
+            edt_1d(
+                &col[..side],
+                &mut v[..side],
+                &mut z[..=side],
+                &mut d[..side],
+            );
+            for y in 0..side {
+                grid[y * side + x] = d[y];
+            }
+        }
+
+        // Row pass (leave squared distances in grid, take sqrt only at ref_field.boundary_indices)
+        for y in 0..side {
+            let row = &grid[y * side..(y + 1) * side];
+            edt_1d(row, &mut v[..side], &mut z[..=side], &mut d[..side]);
+            grid[y * side..(y + 1) * side].copy_from_slice(&d[..side]);
+        }
+
+        let sum_r2g: f64 = ref_field
+            .boundary_indices
+            .iter()
+            .map(|&i| grid[i].sqrt())
+            .sum();
+        let mean_g2r = sum_g2r / gen_count as f64;
+        let mean_r2g = sum_r2g / ref_field.boundary_indices.len() as f64;
+        0.5 * (mean_g2r + mean_r2g)
+    })
 }
 
 /// Compute symmetric Chamfer distance and 95th-percentile Hausdorff distance using a cached [`RefDistanceField`].
@@ -439,82 +530,160 @@ pub(crate) fn mask_geometry(mask: &[u8], side: usize) -> (f64, f64, f64, f64, f6
     (ink, cx, cy, bw, bh)
 }
 
+struct CounterScratch {
+    visited: Vec<u32>,
+    epoch: u32,
+    queue: Vec<usize>,
+}
+
+impl CounterScratch {
+    fn new() -> Self {
+        Self {
+            visited: Vec::new(),
+            epoch: 0,
+            queue: Vec::with_capacity(1024),
+        }
+    }
+
+    fn begin(&mut self, total: usize) -> u32 {
+        if self.visited.len() < total {
+            self.visited.resize(total, 0);
+        }
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            self.visited.fill(0);
+            self.epoch = 1;
+        }
+        self.queue.clear();
+        self.epoch
+    }
+}
+
+thread_local! {
+    static COUNTER_SCRATCH: std::cell::RefCell<CounterScratch> =
+        std::cell::RefCell::new(CounterScratch::new());
+}
+
 /// Detect enclosed interior white counter spaces (`内白`) via border flood-fill.
 pub fn count_enclosed_counters(mask: &[u8], side: usize) -> (usize, f64) {
     let total = side * side;
-    let mut visited = vec![false; total];
-    let mut queue = VecDeque::new();
-
-    for x in 0..side {
-        for y in [0, side - 1] {
-            let i = y * side + x;
-            if mask[i] < 128 && !visited[i] {
-                visited[i] = true;
-                queue.push_back(i);
-            }
-        }
+    if total == 0 {
+        return (0, 0.0);
     }
-    for y in 0..side {
-        for x in [0, side - 1] {
-            let i = y * side + x;
-            if mask[i] < 128 && !visited[i] {
-                visited[i] = true;
-                queue.push_back(i);
-            }
-        }
-    }
+    COUNTER_SCRATCH.with(|cell| {
+        let mut s = cell.borrow_mut();
+        let epoch = s.begin(total);
+        let CounterScratch { visited, queue, .. } = &mut *s;
 
-    while let Some(idx) = queue.pop_front() {
-        let x = idx % side;
-        let y = idx / side;
-        let neighbors = [
-            x.checked_sub(1).map(|nx| y * side + nx),
-            (x + 1 < side).then(|| y * side + x + 1),
-            y.checked_sub(1).map(|ny| ny * side + x),
-            (y + 1 < side).then(|| (y + 1) * side + x),
-        ];
-        for n in neighbors.into_iter().flatten() {
-            if mask[n] < 128 && !visited[n] {
-                visited[n] = true;
-                queue.push_back(n);
-            }
-        }
-    }
-
-    let min_area = (total / 2500).max(2);
-    let mut count = 0usize;
-    let mut area = 0usize;
-
-    for start in 0..total {
-        if mask[start] < 128 && !visited[start] {
-            visited[start] = true;
-            queue.push_back(start);
-            let mut comp_area = 0usize;
-            while let Some(idx) = queue.pop_front() {
-                comp_area += 1;
-                let x = idx % side;
-                let y = idx / side;
-                let neighbors = [
-                    x.checked_sub(1).map(|nx| y * side + nx),
-                    (x + 1 < side).then(|| y * side + x + 1),
-                    y.checked_sub(1).map(|ny| ny * side + x),
-                    (y + 1 < side).then(|| (y + 1) * side + x),
-                ];
-                for n in neighbors.into_iter().flatten() {
-                    if mask[n] < 128 && !visited[n] {
-                        visited[n] = true;
-                        queue.push_back(n);
-                    }
+        for x in 0..side {
+            for y in [0, side - 1] {
+                let i = y * side + x;
+                if mask[i] < 128 && visited[i] != epoch {
+                    visited[i] = epoch;
+                    queue.push(i);
                 }
             }
-            if comp_area >= min_area {
-                count += 1;
-                area += comp_area;
+        }
+        for y in 0..side {
+            for x in [0, side - 1] {
+                let i = y * side + x;
+                if mask[i] < 128 && visited[i] != epoch {
+                    visited[i] = epoch;
+                    queue.push(i);
+                }
             }
         }
-    }
 
-    (count, area as f64 / total as f64)
+        let mut cursor = 0usize;
+        while cursor < queue.len() {
+            let idx = queue[cursor];
+            cursor += 1;
+            let x = idx % side;
+            let y = idx / side;
+            if x > 0 {
+                let n = idx - 1;
+                if mask[n] < 128 && visited[n] != epoch {
+                    visited[n] = epoch;
+                    queue.push(n);
+                }
+            }
+            if x + 1 < side {
+                let n = idx + 1;
+                if mask[n] < 128 && visited[n] != epoch {
+                    visited[n] = epoch;
+                    queue.push(n);
+                }
+            }
+            if y > 0 {
+                let n = idx - side;
+                if mask[n] < 128 && visited[n] != epoch {
+                    visited[n] = epoch;
+                    queue.push(n);
+                }
+            }
+            if y + 1 < side {
+                let n = idx + side;
+                if mask[n] < 128 && visited[n] != epoch {
+                    visited[n] = epoch;
+                    queue.push(n);
+                }
+            }
+        }
+
+        let min_area = (total / 2500).max(2);
+        let mut count = 0usize;
+        let mut area = 0usize;
+
+        for start in 0..total {
+            if mask[start] < 128 && visited[start] != epoch {
+                visited[start] = epoch;
+                queue.clear();
+                queue.push(start);
+                let mut cursor = 0usize;
+                while cursor < queue.len() {
+                    let idx = queue[cursor];
+                    cursor += 1;
+                    let x = idx % side;
+                    let y = idx / side;
+                    if x > 0 {
+                        let n = idx - 1;
+                        if mask[n] < 128 && visited[n] != epoch {
+                            visited[n] = epoch;
+                            queue.push(n);
+                        }
+                    }
+                    if x + 1 < side {
+                        let n = idx + 1;
+                        if mask[n] < 128 && visited[n] != epoch {
+                            visited[n] = epoch;
+                            queue.push(n);
+                        }
+                    }
+                    if y > 0 {
+                        let n = idx - side;
+                        if mask[n] < 128 && visited[n] != epoch {
+                            visited[n] = epoch;
+                            queue.push(n);
+                        }
+                    }
+                    if y + 1 < side {
+                        let n = idx + side;
+                        if mask[n] < 128 && visited[n] != epoch {
+                            visited[n] = epoch;
+                            queue.push(n);
+                        }
+                    }
+                }
+                let comp_area = queue.len();
+                if comp_area >= min_area {
+                    count += 1;
+                    area += comp_area;
+                }
+            }
+        }
+
+        (count, area as f64 / total as f64)
+    })
 }
 
 pub(crate) fn coarse_aligned_iou(gen_m: &[u8], ref_m: &[u8], side: usize) -> f64 {
