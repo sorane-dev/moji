@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -11,8 +11,8 @@ use skrifa::GlyphId;
 
 use crate::EvalError;
 use crate::audit::{
-    AuditTarget, classify_block, collect_font_targets, fast_aligned_iou_64, has_oob,
-    mask_geometry_kage,
+    AuditTarget, catalog_gothic_mask, classify_block, collect_font_targets, fast_aligned_iou_64,
+    has_oob, mask_geometry_kage,
 };
 use crate::corpus::{SourceSet, stroke_features};
 use crate::metrics::{
@@ -26,7 +26,8 @@ use super::corpus::{is_kana_char, resolve_jp_kage_name};
 use super::eval::summarize_gothic;
 use super::optimize::mask_ink_fraction;
 use super::{
-    GothicAuditReport, GothicCoverageSummary, GothicGlyphEval, GothicIntrinsicAuditSummary,
+    GothicAiGjIntrinsicSummary, GothicAuditReport, GothicCoverageSummary, GothicGlyphEval,
+    GothicIntrinsicAuditSummary,
 };
 
 struct GidReach {
@@ -438,6 +439,21 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
     params: &GothicParams,
     out_dir: &Path,
 ) -> Result<GothicAuditReport, EvalError> {
+    run_gothic_audit_with_catalog(store, ref_font, ipamj, acgjm, params, out_dir, None, None)
+}
+
+/// Run the 2-tier Gothic audit while using an optional AI GJ catalog overlay and frozen store.
+#[allow(clippy::too_many_arguments)]
+pub fn run_gothic_audit_with_catalog<S: GlyphStore + Sync>(
+    store: &S,
+    ref_font: &RefFont,
+    ipamj: Option<&RefFont>,
+    acgjm: Option<&RefFont>,
+    params: &GothicParams,
+    out_dir: &Path,
+    ai_match_kinds: Option<&HashMap<String, String>>,
+    frozen: Option<&S>,
+) -> Result<GothicAuditReport, EvalError> {
     fs::create_dir_all(out_dir)?;
 
     // Tier 1: Reference font fit/gap audit
@@ -684,14 +700,16 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
         tier2_targets.extend(t);
     }
     if let Some(gj) = acgjm {
-        let (t, _) = collect_font_targets(store, gj, SourceSet::Acgjm, None);
+        let (t, _) = collect_font_targets(store, gj, SourceSet::Acgjm, ai_match_kinds);
         tier2_targets.extend(t);
     }
 
     let tier2_intrinsic = if !tier2_targets.is_empty() {
         struct IntrinsicRow {
             source: &'static str,
+            gid: u32,
             kage_name: String,
+            match_kind: String,
             cp_str: String,
             unicode_block: String,
             stroke_count: usize,
@@ -702,20 +720,43 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
             ink_gen: f64,
             cg_128: usize,
             cg_24: usize,
+            cr_128: Option<usize>,
         }
 
         let i_rows: Vec<IntrinsicRow> = tier2_targets
             .par_iter()
             .map(|t| {
-                let exp = expand_glyph(store, &t.kage_name, opts.max_depth);
+                let is_ai = t.match_kind.starts_with("ai_jgj_");
+                let effective_store = if is_ai {
+                    frozen.unwrap_or(store)
+                } else {
+                    store
+                };
+                let exp = expand_glyph(effective_store, &t.kage_name, opts.max_depth);
                 let src = match t.source {
                     SourceSet::Ipamj => "IPAmj",
                     SourceSet::Acgjm => "acgjm",
                 };
+                let cr_128 = if is_ai {
+                    acgjm
+                        .and_then(|gj| gj.extract_kage_outline(t.gid).ok())
+                        .and_then(|ref_path| {
+                            if ref_path.elements().is_empty() {
+                                None
+                            } else {
+                                let r128 = rasterize_kage_path(&ref_path, 128);
+                                Some(count_enclosed_counters(&r128, 128).0)
+                            }
+                        })
+                } else {
+                    None
+                };
                 if exp.strokes.is_empty() {
                     return IntrinsicRow {
                         source: src,
+                        gid: t.gid.to_u32(),
                         kage_name: t.kage_name.clone(),
+                        match_kind: t.match_kind.clone(),
                         cp_str: t.cp_str.clone(),
                         unicode_block: t.unicode_block.clone(),
                         stroke_count: 0,
@@ -726,19 +767,41 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
                         ink_gen: 0.0,
                         cg_128: 0,
                         cg_24: 0,
+                        cr_128,
                     };
                 }
                 let oob = has_oob(&exp.strokes);
-                let path = render_gothic_strokes(&exp.strokes, &opts).unwrap_or_default();
-                let valid_path = path_has_finite_nonempty_bounds(&path);
-                let g128 = rasterize_kage_path(&path, 128);
-                let g24 = rasterize_kage_path(&path, 24);
+                let (valid_path, g128, g24) = if is_ai {
+                    if let (Some(m128), Some(m24)) = (
+                        catalog_gothic_mask(effective_store, &t.kage_name, *params, 128),
+                        catalog_gothic_mask(effective_store, &t.kage_name, *params, 24),
+                    ) {
+                        let non_empty = m128.iter().any(|&v| v >= 20);
+                        (non_empty, m128, m24)
+                    } else {
+                        let path = render_gothic_strokes(&exp.strokes, &opts).unwrap_or_default();
+                        (
+                            path_has_finite_nonempty_bounds(&path),
+                            rasterize_kage_path(&path, 128),
+                            rasterize_kage_path(&path, 24),
+                        )
+                    }
+                } else {
+                    let path = render_gothic_strokes(&exp.strokes, &opts).unwrap_or_default();
+                    (
+                        path_has_finite_nonempty_bounds(&path),
+                        rasterize_kage_path(&path, 128),
+                        rasterize_kage_path(&path, 24),
+                    )
+                };
                 let ink_gen = mask_ink_fraction(&g128);
                 let (cg_128, _) = count_enclosed_counters(&g128, 128);
                 let (cg_24, _) = count_enclosed_counters(&g24, 24);
                 IntrinsicRow {
                     source: src,
+                    gid: t.gid.to_u32(),
                     kage_name: t.kage_name.clone(),
+                    match_kind: t.match_kind.clone(),
                     cp_str: t.cp_str.clone(),
                     unicode_block: t.unicode_block.clone(),
                     stroke_count: exp.strokes.len(),
@@ -749,6 +812,7 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
                     ink_gen,
                     cg_128,
                     cg_24,
+                    cr_128,
                 }
             })
             .collect();
@@ -756,14 +820,15 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
         let mut t2_tsv = BufWriter::new(File::create(out_dir.join("tier2_mj_gj_intrinsic.tsv"))?);
         writeln!(
             t2_tsv,
-            "source\tkage_name\tcp\tblock\tstrokes\tmissing_refs\ttrunc\toob\tvalid_path\tink_gen\tcg_128\tcg_24"
+            "source\tkage_name\tmatch_kind\tcp\tblock\tstrokes\tmissing_refs\ttrunc\toob\tvalid_path\tink_gen\tcg_128\tcg_24"
         )?;
         for r in &i_rows {
             writeln!(
                 t2_tsv,
-                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{}\t{}",
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{}\t{}",
                 r.source,
                 r.kage_name,
+                r.match_kind,
                 r.cp_str,
                 r.unicode_block,
                 r.stroke_count,
@@ -849,6 +914,172 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
             1.0
         };
 
+        let ai_rows: Vec<&IntrinsicRow> = i_rows
+            .iter()
+            .filter(|r| r.match_kind.starts_with("ai_jgj_"))
+            .collect();
+        let ai_gj_summary = if !ai_rows.is_empty() {
+            let mut ai_clean = 0usize;
+            let mut ai_empty = 0usize;
+            let mut ai_missing = 0usize;
+            let mut ai_oob = 0usize;
+            let mut ai_invalid = 0usize;
+            let mut ai_over_dark = 0usize;
+            let mut ai_inks = Vec::new();
+            let mut ai_dense = 0usize;
+            let mut ai_dense_sum = 0.0;
+            let mut ai_c128 = 0usize;
+            let mut ai_c24 = 0usize;
+            let mut zero_counter_128_when_ref_nonzero = 0usize;
+            let mut counter_loss_ge2_count = 0usize;
+
+            for r in &ai_rows {
+                if r.stroke_count == 0 {
+                    ai_empty += 1;
+                    continue;
+                }
+                if r.missing_refs > 0 {
+                    ai_missing += 1;
+                }
+                if r.has_oob {
+                    ai_oob += 1;
+                }
+                if !r.valid_path {
+                    ai_invalid += 1;
+                }
+                if r.missing_refs == 0 && !r.truncated_depth && !r.has_oob && r.valid_path {
+                    ai_clean += 1;
+                    ai_inks.push(r.ink_gen);
+                    if r.ink_gen > 0.55 {
+                        ai_over_dark += 1;
+                    }
+                    if r.stroke_count >= 13 {
+                        ai_dense += 1;
+                        ai_dense_sum += r.ink_gen;
+                    }
+                    if r.cg_128 > 0 {
+                        ai_c128 += 1;
+                        if r.cg_24 > 0 {
+                            ai_c24 += 1;
+                        }
+                    }
+                    let ref_c = r.cr_128.unwrap_or(0);
+                    if ref_c > 0 && r.cg_128 == 0 {
+                        zero_counter_128_when_ref_nonzero += 1;
+                    }
+                    if ref_c.saturating_sub(r.cg_128) >= 2 {
+                        counter_loss_ge2_count += 1;
+                    }
+                }
+            }
+            ai_inks.sort_by(f64::total_cmp);
+            let ai_mean_ink = if ai_inks.is_empty() {
+                0.0
+            } else {
+                ai_inks.iter().sum::<f64>() / ai_inks.len() as f64
+            };
+            let ai_p95_ink = ai_inks
+                .get(((ai_inks.len().saturating_sub(1)) * 95) / 100)
+                .copied()
+                .unwrap_or(0.0);
+            let ai_max_ink = ai_inks.last().copied().unwrap_or(0.0);
+            let ai_dense_mean = if ai_dense > 0 {
+                ai_dense_sum / ai_dense as f64
+            } else {
+                0.0
+            };
+            let ai_c24_rate = if ai_c128 > 0 {
+                ai_c24 as f64 / ai_c128 as f64
+            } else {
+                1.0
+            };
+
+            if let Some(gj) = acgjm {
+                let mut worst = ai_rows.clone();
+                worst.sort_by(|a, b| {
+                    let a_bad =
+                        !a.valid_path || a.stroke_count == 0 || a.has_oob || a.missing_refs > 0;
+                    let b_bad =
+                        !b.valid_path || b.stroke_count == 0 || b.has_oob || b.missing_refs > 0;
+                    let a_zero = a.cr_128.unwrap_or(0) > 0 && a.cg_128 == 0;
+                    let b_zero = b.cr_128.unwrap_or(0) > 0 && b.cg_128 == 0;
+                    let a_loss = a.cr_128.unwrap_or(0).saturating_sub(a.cg_128);
+                    let b_loss = b.cr_128.unwrap_or(0).saturating_sub(b.cg_128);
+                    b_bad
+                        .cmp(&a_bad)
+                        .then_with(|| b_zero.cmp(&a_zero))
+                        .then_with(|| b_loss.cmp(&a_loss))
+                        .then_with(|| b.ink_gen.total_cmp(&a.ink_gen))
+                        .then_with(|| a.kage_name.cmp(&b.kage_name))
+                });
+                let effective_store = frozen.unwrap_or(store);
+                let mut bufs = Vec::new();
+                for r in worst.into_iter().take(24) {
+                    let exp = expand_glyph(effective_store, &r.kage_name, opts.max_depth);
+                    let (g128, g24) = if let (Some(m128), Some(m24)) = (
+                        catalog_gothic_mask(effective_store, &r.kage_name, *params, 128),
+                        catalog_gothic_mask(effective_store, &r.kage_name, *params, 24),
+                    ) {
+                        (m128, m24)
+                    } else {
+                        let path = render_gothic_strokes(&exp.strokes, &opts).unwrap_or_default();
+                        (
+                            rasterize_kage_path(&path, 128),
+                            rasterize_kage_path(&path, 24),
+                        )
+                    };
+                    let ref_path = gj.extract_kage_outline(GlyphId::new(r.gid))?;
+                    let r128 = rasterize_kage_path(&ref_path, 128);
+                    let r24 = rasterize_kage_path(&ref_path, 24);
+                    let label = format!(
+                        "{} ({})\nink={:.3} strk={}\nctr G={} R={}",
+                        r.kage_name,
+                        r.match_kind,
+                        r.ink_gen,
+                        r.stroke_count,
+                        r.cg_128,
+                        r.cr_128.unwrap_or(0)
+                    );
+                    bufs.push((label, g128, r128, g24, r24));
+                }
+                let sheet_rows: Vec<ContactSheetRow<'_>> = bufs
+                    .iter()
+                    .map(|(label, g128, r128, g24, r24)| ContactSheetRow {
+                        label: label.as_str(),
+                        gen_128: g128.as_slice(),
+                        ref_128: r128.as_slice(),
+                        gen_24: g24.as_slice(),
+                        ref_24: r24.as_slice(),
+                    })
+                    .collect();
+                let (w, h, rgba) =
+                    render_contact_sheet(&sheet_rows, "Gothic v4 AI GJ Worst (GOTHIC | ACGJM REF)");
+                write_png_rgba(&out_dir.join("contact_gothic_ai_gj_worst.png"), w, h, &rgba)?;
+            }
+
+            Some(GothicAiGjIntrinsicSummary {
+                total_targets: ai_rows.len(),
+                clean_rendered: ai_clean,
+                kage_empty: ai_empty,
+                with_missing_refs: ai_missing,
+                with_oob_coords: ai_oob,
+                non_finite_or_empty_path: ai_invalid,
+                mean_ink: ai_mean_ink,
+                p95_ink: ai_p95_ink,
+                max_ink: ai_max_ink,
+                over_dark_count: ai_over_dark,
+                dense_count: ai_dense,
+                dense_mean_ink: ai_dense_mean,
+                counters_128_nonzero: ai_c128,
+                counters_24_retained: ai_c24,
+                counter_24_retention_rate: ai_c24_rate,
+                zero_counter_128_when_ref_nonzero,
+                counter_loss_ge2_count,
+            })
+        } else {
+            None
+        };
+
         Some(GothicIntrinsicAuditSummary {
             total_targets: i_rows.len(),
             clean_rendered,
@@ -866,6 +1097,7 @@ pub fn run_gothic_audit<S: GlyphStore + Sync>(
             counters_128_nonzero,
             counters_24_retained,
             counter_24_retention_rate,
+            ai_gj_summary,
         })
     } else {
         None

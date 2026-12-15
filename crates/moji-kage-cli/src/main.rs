@@ -12,8 +12,7 @@ use moji_kage_engine::{
     render_gothic_glyph, to_svg_document,
 };
 use moji_kage_eval::gothic::{
-    build_gothic_corpus, evaluate_gothic_corpus, run_gothic_audit, tune_gothic_params,
-    write_gothic_eval_outputs,
+    build_gothic_corpus, evaluate_gothic_corpus, tune_gothic_params, write_gothic_eval_outputs,
 };
 use moji_kage_eval::optimize::{TuneConfig, TuneScope};
 use moji_kage_eval::raster::{grayscale_ink_to_rgba, rasterize_kage_path, write_png_rgba};
@@ -198,9 +197,28 @@ enum Command {
         #[arg(long)]
         acgjm: Option<PathBuf>,
         #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
+    },
+    /// Unified 70k multi-axis Mincho + Gothic quality audit (topology, T-junction gaps, IVS, multi-size uniformity, AI GJ cross-style & asset hazards)
+    QualityAudit {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ipamj: PathBuf,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        mincho_params: Option<PathBuf>,
+        #[arg(long)]
+        gothic_params: Option<PathBuf>,
+        #[arg(long)]
+        out_dir: PathBuf,
     },
     /// Serve an interactive fit/gap viewer web UI over an audit directory or pre-built static directory
     Serve {
@@ -847,11 +865,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ref_font,
             ipamj,
             acgjm,
+            ai_catalog,
             out_dir,
             params,
         } => {
-            let store = load_dump_with_history(&dump)?;
+            let mut store = load_dump_with_history(&dump)?;
             println!("Loaded {} glyphs from dump", store.len());
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
+            if let Some(ref ov) = overlay {
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
             let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
             let ipamj_ref = ipamj
                 .as_ref()
@@ -862,13 +897,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|p| RefFont::load(p, "acgjm"))
                 .transpose()?;
             let p = load_gothic_params(params.as_ref())?;
-            let rep = run_gothic_audit(
+            let rep = moji_kage_eval::gothic::run_gothic_audit_with_catalog(
                 &store,
                 &ref_f,
                 ipamj_ref.as_ref(),
                 acgjm_ref.as_ref(),
                 &p,
                 &out_dir,
+                overlay.as_ref().map(|ov| &ov.ai_match_kinds),
+                overlay.as_ref().map(|ov| &ov.frozen),
             )?;
 
             println!(
@@ -918,7 +955,166 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     t2.counters_24_retained,
                     t2.counters_128_nonzero
                 );
+                if let Some(ref ai) = t2.ai_gj_summary {
+                    println!(
+                        "Gothic Tier 2 AI GJ: total={}, clean={}, kage_empty={}, missing_refs={}, invalid_path={}, mean_ink={:.4}, p95_ink={:.4}, max_ink={:.4}, over_dark={}, dense(N={})_mean_ink={:.4}, ctrs24_ret={:.2}% ({}/{}), zero_ctr128_when_ref_nonzero={}, ctr_loss_ge2={}",
+                        ai.total_targets,
+                        ai.clean_rendered,
+                        ai.kage_empty,
+                        ai.with_missing_refs,
+                        ai.non_finite_or_empty_path,
+                        ai.mean_ink,
+                        ai.p95_ink,
+                        ai.max_ink,
+                        ai.over_dark_count,
+                        ai.dense_count,
+                        ai.dense_mean_ink,
+                        ai.counter_24_retention_rate * 100.0,
+                        ai.counters_24_retained,
+                        ai.counters_128_nonzero,
+                        ai.zero_counter_128_when_ref_nonzero,
+                        ai.counter_loss_ge2_count
+                    );
+                }
             }
+        }
+        Command::QualityAudit {
+            dump,
+            ipamj,
+            acgjm,
+            ai_catalog,
+            mincho_params,
+            gothic_params,
+            out_dir,
+        } => {
+            let mut store = load_dump_with_history(&dump)?;
+            println!("Loaded {} glyphs from dump", store.len());
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
+            if let Some(ref ov) = overlay {
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
+            let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
+            let acgjm_ref = acgjm
+                .as_ref()
+                .map(|p| RefFont::load(p, "acgjm"))
+                .transpose()?;
+            let mp = load_params(mincho_params.as_ref())?;
+            let gp = load_gothic_params(gothic_params.as_ref())?;
+            let rep = moji_kage_eval::quality::run_quality_audit(
+                &store,
+                &ipamj_ref,
+                acgjm_ref.as_ref(),
+                &mp,
+                &gp,
+                &out_dir,
+                overlay.as_ref().map(|ov| &ov.ai_match_kinds),
+                overlay.as_ref().map(|ov| &ov.frozen),
+            )?;
+            println!(
+                "QualityAudit complete: queued={}, evaluated={}, ref_empty={} -> {}",
+                rep.total_queued,
+                rep.total_evaluated,
+                rep.ref_empty_count,
+                out_dir.join("quality_summary.json").display()
+            );
+            println!(
+                "  {:<18} {:>7} {:>6} {:>6} {:>6} {:>6} {:>7} {:>7} {:>6} {:>6} {:>7} {:>7}",
+                "Cohort",
+                "N",
+                "IoU128",
+                "IoU48",
+                "IoU24",
+                "IoU16",
+                "MInkSD",
+                "TopoErr",
+                "TGaps",
+                "MC24%",
+                "GMeanIk",
+                "GC24%"
+            );
+            for c in [
+                &rep.overall_all,
+                &rep.kanji_1_6,
+                &rep.kanji_7_12,
+                &rep.kanji_13_18,
+                &rep.kanji_19_24,
+                &rep.kanji_25_plus,
+                &rep.kana,
+                &rep.ascii_halfwidth,
+                &rep.nonkanji_fullwidth,
+                &rep.acgjm_clean,
+                &rep.acgjm_ai,
+            ] {
+                println!(
+                    "  {:<18} {:>7} {:.4} {:.4} {:.4} {:.4}  {:.4} {:>7} {:>6} {:>5.1}%  {:.4} {:>5.1}%",
+                    c.name,
+                    c.clean_count,
+                    c.mean_iou_128,
+                    c.mean_iou_48,
+                    c.mean_iou_24,
+                    c.mean_iou_16,
+                    c.mincho_ink_stddev,
+                    c.topo_error_glyphs,
+                    c.t_junction_gap_glyphs,
+                    c.mincho_counter_24_retention * 100.0,
+                    c.gothic_mean_ink,
+                    c.gothic_counter_24_retention * 100.0,
+                );
+            }
+            println!(
+                "  IVS Audit: bases={}/{}, pairs={}, distinct_kage={}, mean_ref_iou={:.4}, mean_mincho_iou={:.4}, mean_gothic_iou={:.4}, mean_min_margin={:+.4}, confused={}, collapsed(M/G)={}/{}",
+                rep.ivs_summary.base_codepoints_evaluated,
+                rep.ivs_summary.base_codepoints_total,
+                rep.ivs_summary.pair_count,
+                rep.ivs_summary.distinct_kage_pair_count,
+                rep.ivs_summary.mincho_mean_ref_pair_iou,
+                rep.ivs_summary.mincho_mean_gen_pair_iou,
+                rep.ivs_summary.gothic_mean_gen_pair_iou,
+                rep.ivs_summary.mincho_mean_min_margin,
+                rep.ivs_summary.mincho_confused_count,
+                rep.ivs_summary.mincho_collapsed_count,
+                rep.ivs_summary.gothic_collapsed_count,
+            );
+            println!(
+                "  AI GJ Cross-Style: N={}, clean={}, M_IoU128={:.4}, M_IoU24={:.4}, M_topo_err={}, TGaps={}, M_ink={:.4}, G_ink={:.4}, G_over_dark={}, zero_ctr(M/G)={}/{}, G_loss>=2={}, G_invalid={}",
+                rep.ai_gj_cross_style.total_targets,
+                rep.ai_gj_cross_style.clean_rendered,
+                rep.ai_gj_cross_style.mincho_mean_iou_128,
+                rep.ai_gj_cross_style.mincho_mean_iou_24,
+                rep.ai_gj_cross_style.mincho_topo_error_glyphs,
+                rep.ai_gj_cross_style.t_junction_gap_glyphs,
+                rep.ai_gj_cross_style.mincho_mean_ink,
+                rep.ai_gj_cross_style.gothic_mean_ink,
+                rep.ai_gj_cross_style.gothic_over_dark_count,
+                rep.ai_gj_cross_style.mincho_zero_ctr_when_ref_nonzero,
+                rep.ai_gj_cross_style.gothic_zero_ctr_when_ref_nonzero,
+                rep.ai_gj_cross_style.gothic_ctr_loss_ge2_count,
+                rep.ai_gj_cross_style.gothic_invalid_path_count,
+            );
+            println!(
+                "  Asset Hazards: IPAmj(curve22={}, tiny={}, oob={}), acgjm_clean(curve22={}, tiny={}, oob={}), acgjm_ai(curve22={}, tiny={}, oob={})",
+                rep.asset_hazards.ipamj.curve_start_22_glyphs,
+                rep.asset_hazards.ipamj.tiny_stroke_glyphs,
+                rep.asset_hazards.ipamj.oob_glyphs,
+                rep.asset_hazards.acgjm_clean.curve_start_22_glyphs,
+                rep.asset_hazards.acgjm_clean.tiny_stroke_glyphs,
+                rep.asset_hazards.acgjm_clean.oob_glyphs,
+                rep.asset_hazards.acgjm_ai.curve_start_22_glyphs,
+                rep.asset_hazards.acgjm_ai.tiny_stroke_glyphs,
+                rep.asset_hazards.acgjm_ai.oob_glyphs,
+            );
         }
         Command::Serve {
             style,

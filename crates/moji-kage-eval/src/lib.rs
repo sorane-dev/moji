@@ -5,6 +5,7 @@ pub mod corpus;
 pub mod gothic;
 pub mod metrics;
 pub mod optimize;
+pub mod quality;
 pub mod raster;
 pub mod ref_font;
 pub mod report;

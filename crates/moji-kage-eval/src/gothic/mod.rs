@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::metrics::{AggregateSummary, GapCause, IvsPairResult};
 
-pub use audit::run_gothic_audit;
+pub use audit::{run_gothic_audit, run_gothic_audit_with_catalog};
 pub use corpus::{build_gothic_corpus, resolve_jp_kage_name};
 pub use eval::{evaluate_gothic_corpus, write_gothic_eval_outputs};
 pub use optimize::tune_gothic_params;
@@ -142,6 +142,27 @@ pub struct GothicCoverageSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GothicAiGjIntrinsicSummary {
+    pub total_targets: usize,
+    pub clean_rendered: usize,
+    pub kage_empty: usize,
+    pub with_missing_refs: usize,
+    pub with_oob_coords: usize,
+    pub non_finite_or_empty_path: usize,
+    pub mean_ink: f64,
+    pub p95_ink: f64,
+    pub max_ink: f64,
+    pub over_dark_count: usize,
+    pub dense_count: usize,
+    pub dense_mean_ink: f64,
+    pub counters_128_nonzero: usize,
+    pub counters_24_retained: usize,
+    pub counter_24_retention_rate: f64,
+    pub zero_counter_128_when_ref_nonzero: usize,
+    pub counter_loss_ge2_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GothicIntrinsicAuditSummary {
     pub total_targets: usize,
     pub clean_rendered: usize,
@@ -159,6 +180,8 @@ pub struct GothicIntrinsicAuditSummary {
     pub counters_128_nonzero: usize,
     pub counters_24_retained: usize,
     pub counter_24_retention_rate: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_gj_summary: Option<GothicAiGjIntrinsicSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -244,5 +267,52 @@ mod tests {
         assert!((rep.tuning.mean_iou - 1.0).abs() < 1e-6);
         assert_eq!(rep.items[0].counters_gen_128, 1);
         assert_eq!(rep.items[0].counters_gen_24, 1);
+    }
+
+    #[test]
+    fn catalog_gothic_mask_renders_doc_glyph() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "u53e3-ai",
+            "1:12:13:42.5:46.5:42.5:153.5$1:2:2:42.5:46.5:157.5:46.5$1:22:23:157.5:46.5:157.5:153.5$1:2:2:42.5:153.5:157.5:153.5",
+        );
+        let m128 = crate::audit::catalog_gothic_mask(
+            &store,
+            "u53e3-ai",
+            moji_kage_engine::GothicParams::default(),
+            128,
+        )
+        .expect("mask rendered");
+        assert_eq!(m128.len(), 128 * 128);
+        assert!(m128.iter().any(|&v| v >= 128));
+        let (ctrs, _) = crate::metrics::count_enclosed_counters(&m128, 128);
+        assert_eq!(ctrs, 1);
+    }
+
+    #[test]
+    fn gothic_ai_gj_summary_roundtrips_json() {
+        let ai = GothicAiGjIntrinsicSummary {
+            total_targets: 2706,
+            clean_rendered: 2700,
+            kage_empty: 0,
+            with_missing_refs: 0,
+            with_oob_coords: 6,
+            non_finite_or_empty_path: 0,
+            mean_ink: 0.24,
+            p95_ink: 0.38,
+            max_ink: 0.56,
+            over_dark_count: 3,
+            dense_count: 1500,
+            dense_mean_ink: 0.29,
+            counters_128_nonzero: 2500,
+            counters_24_retained: 2400,
+            counter_24_retention_rate: 0.96,
+            zero_counter_128_when_ref_nonzero: 12,
+            counter_loss_ge2_count: 45,
+        };
+        let v = serde_json::to_value(&ai).unwrap();
+        let back: GothicAiGjIntrinsicSummary = serde_json::from_value(v).unwrap();
+        assert_eq!(back.total_targets, 2706);
+        assert_eq!(back.zero_counter_128_when_ref_nonzero, 12);
     }
 }
