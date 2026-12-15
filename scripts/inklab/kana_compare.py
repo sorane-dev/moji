@@ -31,7 +31,7 @@ def leading(folder, src):
     return info["inventory"]["base"]
 
 
-def generate(root, split, ref, folder, methods, steps):
+def generate(root, split, ref, folder, methods, steps, solver=None):
     folder.mkdir(exist_ok=True, parents=True)
     start = monotonic()
     plan, bank = stamps(root, split, ref)
@@ -40,7 +40,7 @@ def generate(root, split, ref, folder, methods, steps):
     old = folder.parent / (ref + "-gentle")
     credit = copy(root, folder)
     files = dict(base=leading(folder, old))
-    training = Composer(root)
+    training = Composer(root) if solver is None else solver
     src = read(root)
     rows = []
     chars = [KANA.index(c) for c in QUERY]
@@ -49,7 +49,8 @@ def generate(root, split, ref, folder, methods, steps):
             g, b, w = training.plan(refs, src[seq, index(refs)])
             # The causal comparisons use exactly the same reference signals.
             assert np.max(np.abs(z["base"][i] - g[chars])) < 1.0e-5
-            assert np.max(np.abs(z["base_mixture"][i] - w[None])) < 1.0e-5
+            common = w["old"] if isinstance(w, dict) else w
+            assert np.max(np.abs(z["base_mixture"][i] - common[None])) < 1.0e-5
             rows.append((g[chars], b[chars], w))
     header = dict(
         steps=steps,
@@ -59,9 +60,11 @@ def generate(root, split, ref, folder, methods, steps):
         table=hash_of(root / FOLDER / "width.json"),
         version=training.atlas.version,
     )
+    if solver is not None:
+        header.update(solver.stamp(methods))
     for key in methods:
         outputs = files[key] = []
-        mode = METHODS.index(key)
+        mode = METHODS.index(key) if solver is None else key
         for i, (g, ratio, w) in enumerate(rows):
             glyphs = {}
             items = []
@@ -88,7 +91,7 @@ def generate(root, split, ref, folder, methods, steps):
             split=split,
             letters=QUERY,
             refs=refs,
-            variant="cubic",
+            variant="cubic" if solver is None else solver.label,
             config=header,
             inventory=files,
             license=hash_of(folder / "Training-OFL.txt"),

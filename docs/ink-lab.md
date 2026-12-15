@@ -626,6 +626,38 @@ python "$p/kana_compare.py" --split val test final --refs four kanji kana both -
 
 `panel-test/kana-cubic` などに比較用のフォントが並ぶ。`base` は前段の書き出しと同じファイル。`draft` は曲線の生成、`pose` は位置と広がりの調整、`weight` は太さ、`balance` は縦横の抑揚、`taper` は残すべき間隔の局所調整まで進めたもの。`audit.json` で各案が自分で選んだ島と穴の数を保てたか、`summary.json` で実際の書体との隔たりを読める。
 
+#### 印面の26項を曲線上で調整する
+
+上の `panel_fonts.py` と `kana_fit.py` の後で実行する。`kana_lens.py` の `--verify` は検証書体での測定と全145案の数値微分を行う。`kana_planfit.py` は32字を見た場合でも手本にない38字を出力する。
+
+```sh
+rustc --edition=2024 -D warnings --test -O "$p/kana_finish.rs" -o "$d/kana-cubic/finish.test"
+"$d/kana-cubic/finish.test"
+python "$p/kana_lens.py" --compile --verify
+python "$p/kana_planfit.py" --split val test final --refs four kanji kana both \
+  --methods related cord line steady --generate --score --audit
+```
+
+`panel-test/four-optics` の `four-cord-00.otf` は最初の試験書体について4字を見た場合。`audit.json` の `break_128` は128画素で元の案と島・穴の数が異なる割合。4種の手本を平均した指標は `results.json` の `kana_context.panels.test.optics` の中の `average` と `checks` にある。
+
+#### 輪郭の小片から、太さの違う同系列の特徴を調べる
+
+`touch_data.py` は `fields` から漢字の輪郭近くを切り出す。通常・検証・倍率を変えた訓練で計約4.1 GB。この後の `touch_infer.py` は別の仮名で検索を調べる。`--device` は学習時のみ。GPU は1件ずつ使う。
+
+```sh
+python "$p/touch_data.py"
+python "$p/touch_data.py" --zoom
+for key in series cut zoom; do
+  python "$p/train_touch.py" --group "$key" --device "$device" --resume
+done
+python "$p/touch_infer.py" --groups series cut zoom
+python "$p/touch_metric.py"
+python "$p/touch_book.py" --split val test final --refs four kanji kana both --generate --score --audit
+python "$p/touch_counter.py"
+```
+
+`touch-series/switch.json` などに検索の成績を保存する。`panel-test/both-touch` で比較できる。`old` は前節の `cord` と同じ指定で作字したもの。`morph` では複数の見本の線の曲がり方の分布と方向の平均も使った。`panel-test/touch-counter.json` は字の大きさと閉じた白の検査結果。
+
 ### 古典籍の単字と変体仮名
 
 ```sh

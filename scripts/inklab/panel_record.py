@@ -57,7 +57,21 @@ def editions(root, take, key, pose, methods, kind, plan):
         changes=metrics["changes"],
         prints=metrics["prints"],
     )
-    if kind == "cubic":
+    if kind == "optics":
+        from kana_lens import stamps
+        from kana_planfit import OPTIONS
+
+        assert info["config"]["differential"] == stamps()
+        assert info["config"]["settings"] == {k: list(OPTIONS[k]) for k in methods if k != "base"}
+        results["tuning"] = info["config"]["settings"]
+    if kind == "touch":
+        from kana_lens import stamps
+        from kana_planfit import OPTIONS
+
+        assert info["config"]["differential"] == stamps()
+        assert info["config"]["metric"] == hash_of(root / "touch-metric/weights.json")
+        assert info["config"]["settings"] == dict(cord=list(OPTIONS["cord"]))
+    if kind in ("cubic", "optics", "touch"):
         audit = take(part + "/audit")
         assert audit["edition"] == metrics["edition"]
         assert info["config"]["engine"] == hash_of(Path(__file__).with_name("kana_pressure.rs"))
@@ -70,7 +84,37 @@ def editions(root, take, key, pose, methods, kind, plan):
             for name, a in audit["groups"].items()
             if name != "base"
         }
+        metrics["audit_groups"] = audit["groups"]
     return results, metrics
+
+
+def cross_report(plates, methods):
+    # Average over reference conditions first. Resample independent groups
+    # of typefaces, keeping every reference choice and cut in the same draw.
+    ref = next(iter(plates.values()))
+    keys = set(ref[methods[0]])
+    for k in methods:
+        keys.intersection_update(ref[k])
+    each = {
+        method: {key: np.mean([p[method][key] for p in plates.values()], 0) for key in sorted(keys)}
+        for method in methods
+    }
+    tests = [
+        ("cord", "base"),
+        ("line", "base"),
+        ("cord", "related"),
+        ("line", "related"),
+        ("line", "cord"),
+    ]
+    if "old" in methods:
+        tests = [(k, "old") for k in methods if k != "old"] + [
+            ("hybrid", "morph"),
+            ("series", "cut"),
+        ]
+    return dict(
+        means={k: stats(v) for k, v in each.items()},
+        contrasts={a + "_minus_" + b: differences(each[a], each[b]) for a, b in tests},
+    )
 
 
 def record(root, take):
@@ -120,6 +164,10 @@ def record(root, take):
             corners=sum(len(r["corners"]) for r in rows),
             fallback=[r["tag"] for r in rows if not r["center"]],
         )
+    if (root / "panel-final/touch-counter.json").is_file():
+        from touch_record import record as touch_record
+
+        doc["local"] = touch_record(root, take)
     for split in ("val", "test", "final", "extra"):
         folder = "panel-" + split
         plan = take(folder + "/plan")
@@ -139,21 +187,45 @@ def record(root, take):
         layouts = ["gentle"]
         if (root / folder / "four-cubic/audit.json").exists():
             layouts.append("cubic")
+        if (root / folder / "four-optics/audit.json").is_file():
+            layouts.append("optics")
+            from kana_lens import stamps
+
+            lens = take("kana-cubic/lens")
+            assert lens["drawings"] == hash_of(root / "kana-cubic/splines.json")
+            assert lens["engine"] == stamps() and max(lens["maximum"]) < 3e-5
+            doc["differential"] = lens
+        if "local" in doc:
+            layouts.append("touch")
         for layout in layouts:
             if layout == "gentle":
                 methods = METHODS
+            elif layout == "touch":
+                from touch_book import METHODS as touch_methods
+
+                methods = ["base", *touch_methods]
+            elif layout == "optics":
+                methods = ["base", "related", "cord", "line", "steady"]
             else:
                 from kana_fit import METHODS as modes
 
                 methods = ["base", *modes]
             shelf = result[layout] = dict(books={}, comparisons={})
             panels = {}
+            audit = {}
             for ref in PLATES:
                 book, meta = editions(root, take, split, ref, methods, layout, plan)
                 readers = {name: meta[name] for name in ["style", "reader", "others"]}
                 assert readers == doc.setdefault("judges", readers)
                 shelf["books"][ref] = book
                 panels[ref] = meta["groups"]
+                if layout in ("optics", "touch"):
+                    audit[ref] = meta["audit_groups"]
+                if layout == "touch":
+                    assert (
+                        book["estimates"]["old"]
+                        == result["optics"]["books"][ref]["estimates"]["cord"]
+                    )
                 if layout != "gentle":
                     assert (
                         book["estimates"]["base"]
@@ -163,6 +235,9 @@ def record(root, take):
                 shelf["comparisons"][a + "_minus_" + b] = {
                     m: differences(panels[a][m], panels[b][m]) for m in methods
                 }
+            if layout in ("optics", "touch"):
+                shelf["average"] = cross_report(panels, methods)
+                shelf["checks"] = cross_report(audit, methods)
             if layout == "gentle":
                 for ref in PLATES:
                     shelf["books"][ref]["by_query"] = differences(
