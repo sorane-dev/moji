@@ -4,6 +4,8 @@
 
 ## まず自分で見比べる
 
+[研究報告・A4 1枚](../output/pdf/ink-lab-day-one.pdf) · [作例から各道具を開く](http://127.0.0.1:8765/report.html) · [単独版](../presets/ink-lab/report.html)。後者は同じフォルダーのほかのHTMLと一緒に保存すると各試作へ移動できる。
+
 [旧試作と何が変わったかを見比べる](../presets/ink-lab/comparison.html)。GitHub では「Download raw file」で約15 MB の単独版を保存して開く。[組んだ字の復元](ink-lab-research.md#別の漢字の中から押し込まれる前の姿を復元する)で良くなった「申」、逆に一部が消えてしまった「声」を起点に、明朝とゴシック、標準と太字を比べられる。初めに方式を伏せて試すには、保存した HTML のアドレスの末尾に `?study` を加える。手元で起動中なら[直接開く](http://127.0.0.1:8765/comparison.html?study)。
 
 ![明朝・ゴシックの8字。復元で申や臣の形が戻る場合と声の下が消える場合](../presets/ink-lab/comparison.png)
@@ -1036,3 +1038,29 @@ python "$p/score_portable.py" --reuse
 - 漢字・かなは Noto CJK と Google Fonts の OFL 書体を使用。[書体と照合用資料の台帳](../scripts/inklab/faces.json)と[かな用の追加資料](../scripts/inklab/kana-sources.json)で参照ファイルとハッシュを固定した。[BabelStone IDS](https://www.babelstone.co.uk/CJK/IDS.HTML) は構成式の入力。IPAex と IPAmj のフォントは同梱していない。
 - 『[日本古典籍くずし字データセット](https://doi.org/10.20676/00000340)』（国文研ほか所蔵／CODH加工）、[COCO 形式](https://huggingface.co/datasets/Kotomiya07/kuzushiji-dataset-coco)から切り抜き・分類・濃淡調整。Michael R. Zeng, Herman Chau, Paul S. Atkins（2026）[Jibo-labeled classical hiragana image dataset](https://doi.org/10.5281/zenodo.18765466) の字母情報と突き合わせた。[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
 - 『[そあん（soan）データセット](https://codh.rois.ac.jp/soan/dataset/)』（カラーヌワット・タリン／CODH作成）、原資料『徒然草』国立国会図書館蔵。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。旧版を使った探索であり、後の訂正版の評価と区別する。
+
+## 三つの「木」から「森」を作る実験を再現する
+
+`tree_data` と `loop_parts` の入力が必要。原稿と印刷結果は `work/inklab/nest` の下に置く。指定しなければ学習は ROCm/CUDA。必要なら学習プログラムに `--device cpu` を付ける。ラスター化とその逆伝播は CPU 上で動く。Rust 2024 edition と PyTorch が必要。
+
+```bash
+source work/inklab/env
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+p=scripts/inklab
+for style in mincho gothic; do
+  for part in divide data features basis; do
+    python "$p/nest_$part.py" --style "$style"
+  done
+done
+python "$p/nest_train.py"
+python "$p/nest_train.py" --blind --out blind
+python "$p/nest_ink.py"
+python "$p/nest_ink.py" --rank 0 --out rigid
+python "$p/nest_print.py" --split test val gallery
+python "$p/nest_score.py" --split val gallery test
+python "$p/nest_verify.py"
+```
+
+生成時に読み込むのは文字の構成、学習した重み、別の字から取った部品とその特徴。試験の印影を開く前に、各方式の出力を OTF に固定し、座標とハッシュも記録する。検証指標は64角での濃度の重なり、本試験は128角で二値化した墨の面積。全成績は [nesting.json](../presets/ink-lab/nesting.json)。GPU とライブラリの違いで学習結果は変わりうる。
+
+[1枚の報告](../scripts/inklab/day_report.py)はこの例に加え、漢字の新旧比較、かなの `ribbon_board`、`brush.html` を生成後に `python "$p/day_report.py"`。Chrome を `--chrome` で指定可能。PDF の確認に pypdf を使う。日付は実験日。ブラウザの既定設定で生成した「山の花の色」の二例を収録した。

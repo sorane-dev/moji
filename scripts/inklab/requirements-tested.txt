@@ -14,4 +14,5 @@ uharfbuzz==0.57.0
 Brotli==1.2.1
 # Development only
 playwright==1.66.0
+pypdf==7.4.0
 ruff==0.17.7

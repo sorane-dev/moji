@@ -12,6 +12,11 @@ TRIALS = [
     (
         "作字と校正",
         [
+            (
+                "report",
+                "一枚の研究報告",
+                "同じ骨格から、自然な活字を描けるか。旧試作と新案の実物を見る",
+            ),
             ("studio", "作字する", "構成式や手本を与え、SVGやフォントを手元で作る"),
             (
                 "compose",
@@ -167,6 +172,7 @@ def build(root=ROOT, include_proofs=True):
     base = HERE.parents[1] / "presets" / "ink-lab"
     for src, name in (
         ("index", "specimen"),
+        ("report", "report"),
         ("spelling", "spelling"),
         ("motions", "motions"),
         ("recheck", "recheck"),

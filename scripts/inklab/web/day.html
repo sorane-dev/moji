@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同じ骨格から、自然な活字を描けるか。｜作字実験室 01</title>
+<style>
+*{box-sizing:border-box} :root{--fg:#182725;--teal:#006d5c;--light:#f5f4ef;--line:#cdd5cd;--sub:#415450;--gold:#a44126;--serif:"Noto Serif CJK JP","Yu Mincho",serif}
+body{font:16px/1.74 "Noto Sans CJK JP","Yu Gothic",sans-serif;color:var(--fg);background:#e9ede9;margin:0;font-feature-settings:"palt" 0}
+article{background:#fff;max-width:970px;margin:30px auto;padding:46px 56px;border-top:7px solid var(--teal)}
+header,.flex,nav,.trim{display:flex;justify-content:space-between;align-items:center;gap:14px}
+header{color:var(--teal);font-weight:700;letter-spacing:.13em;font-size:.86em}header span{font:600 .95em monospace;letter-spacing:.08em}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--serif);line-height:1.45}
+h1{font-size:2.38em;letter-spacing:.012em;margin:.27em 0 .25em}
+.lead{font-size:1.06em;line-height:1.7}
+section{border-top:1.4px solid var(--fg);padding-top:1em;margin-top:1.37em}
+h2{font-size:1.49em}b,em,.accent{color:var(--teal)}em{font-style:normal;font-weight:700}
+.num{font:600 .8em monospace;letter-spacing:.06em;color:var(--teal);margin-right:.64em}
+.principal{display:grid;grid-template-columns:1.32fr 1fr;gap:1.7em;margin-top:1em}
+.row{display:grid;grid-template-columns:1.22fr repeat(4,1fr);align-items:center;text-align:center;border-bottom:1px solid var(--line);font-size:.91em}
+.row span{font-weight:700;text-align:left;margin-left:.64em}
+.row a{line-height:0;padding:.29em .35em}
+.row img{width:100%;aspect-ratio:1;max-height:79px;object-fit:contain}
+.row.draw,.row.draw span{background:#e4f3ee;color:var(--teal)}
+img{mix-blend-mode:multiply;vertical-align:middle}
+figcaption,small{font-size:.8em;color:var(--sub);line-height:1.65}
+figcaption{margin-top:.55em}
+.compare h3{font:700 .94em/1.4 inherit}
+.score{display:flex;align-items:center;gap:.25em;font:600 2.31em/1.4 var(--serif)}
+.score span{color:var(--sub);font-size:.74em}
+.compare p{font-size:.95em;line-height:1.67}
+.compare .end{margin-top:.6em}
+.warn{color:var(--gold);font-weight:700}
+.steps{display:grid;grid-template-columns:1.2fr 1fr;gap:1.7em;margin-top:.82em;align-items:center}
+.glyphs{display:flex;align-items:center;justify-content:space-around;background:var(--light);padding:.72em .55em}
+.glyphs div,.kana figure div{text-align:center;font-size:.87em;font-weight:600}
+.glyphs img{width:6.7em;display:block;margin:0 auto .24em}
+.glyphs span{color:var(--teal)}
+.aside{display:grid;grid-template-columns:1fr 1fr;gap:1.6em;font-size:.93em}
+.kana,.brush{display:flex;align-items:center;gap:1em}
+.kana figure{display:flex;gap:.36em}
+.kana img{width:3.65em;margin-bottom:.34em;display:block}
+.brush img{width:5em}
+h3{font-size:1.18em;margin:0 0 .2em}
+.finding{border-top:none;background:#e9f3ef;padding:1.1em 1.24em}
+.finding h2{font-size:1.27em;color:var(--teal);margin-bottom:.3em}
+footer{font-size:.74em;color:var(--sub);margin:1.3em 0 0;line-height:1.67}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:.22em}
+nav{margin:.9em auto 0;font-size:.88em;flex-wrap:wrap}
+.flip{margin-top:.8em;display:flex;gap:.7em}
+button{font:inherit;font-size:.85em;color:var(--teal);border:1px solid var(--teal);background:white;padding:.28em .77em;border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);color:white}
+[hidden]{display:none!important}
+@media screen and (max-width:850px){article{margin:0;padding:3.5vw}body{font-size:15px}.aside{gap:1em}}
+@media screen and (max-width:700px){
+h1{font-size:clamp(20px,5.7vw,32px);margin:.5em 0}.lead{font-size:1em}header{font-size:12px}header span{font-size:10px}article{padding:5vw}
+h2{font-size:1.26em}.principal,.steps,.aside{grid-template-columns:1fr;gap:1.1em}
+.score{font-size:2em}.glyphs img{width:21vw}.row span{font-size:.92em}.finding{padding:1em}
+}
+@page{size:A4;margin:0}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-size:13.4px;background:white}
+article{margin:0;padding:31px 41px 14px;max-width:none;border-top:6px solid var(--teal)}
+section{margin-top:1.18em;padding-top:.87em}
+.row img{width:64px;height:64px}.row a{padding:.25em}
+nav,.flip,.screen{display:none}a{color:inherit;text-decoration:none}.aside{font-size:.97em}
+footer{font-size:.76em} .glyphs img{width:6.6em}
+}
+</style></head>
+<body><article>
+<header>作字実験室　研究報告 01 <span>MOJI　/　2026.12.15</span></header>
+<h1>同じ骨格から、自然な活字を描けるか。</h1>
+<p class="lead">手本16字から明朝・ゴシックの特徴を読み、編集できる原案を起こせました。<br>線の太さや余白は目標に近づきました。人の目に自然に映るかは、まだ分かりません。</p>
+<section>
+<h2><span class="num">01</span>KAGEを使った旧試作と、同じ字を刷り比べる</h2>
+<div class="principal">
+<figure>
+<div id="compare" aria-live="polite">@@GRID@@</div>
+<figcaption>左から明朝3字とゴシック1字。違いが見える例を選びました。<span class="screen">字を押すと検字画面が開きます。</span></figcaption>
+<div class="flip"><button data-example="0" aria-pressed="true">申・杜・声・桜</button><button data-example="1" aria-pressed="false">臣・声・杜・岩</button></div>
+</figure>
+<div class="compare">
+<b>目標の活字と重なる割合の平均</b>
+<div class="score">0.631<span>→</span><em>0.710</em></div>
+<p>633字を明朝・ゴシックの標準と太字で試し、延べ2,532字を比較。重なる墨の面積を、双方の墨を合わせた面積で割った値です。美しさの評価は別に必要です。</p>
+<p class="end"><b>「杜」は木偏が目標に近づき、</b><br><span class="warn">「声」は下半分が欠けました。</span><br>別書体の見本で字を照合した正答率は、どちらも約97%でした。</p>
+</div></div>
+<p style="margin-top:.8em;font-size:.91em">旧試作は目的字のKAGE記述を使います。新案は構成式を読み、別の漢字の中にある形からも原案を復元します。入力情報と学習量が違うため、この差からKAGEの限界は決められません。</p>
+</section>
+<section>
+<h2><span class="num">02</span>「林」を使わず、三つの「木」から「森」を起こす</h2>
+<div class="steps">
+<div class="glyphs">@@MORI@@</div>
+<p>「柰」「椫」「炑」から木を一つずつ借り、周囲に合わせて位置、線の太さ、内側の白を調整しました。「森」の完成画像もKAGEの座標も使っていません。</p>
+</div>
+</section>
+<section class="aside" aria-label="ほかの試作">
+<div class="kana"><figure>@@KANA@@</figure><div><h3>かなは画ごとに</h3>「き」などの手本から線の傾きや筆端を読み、「さ」に移します。一画ずつ修正できます。</div></div>
+<div class="brush"><img src="@@BRUSH@@" alt="山の花の色の二案"><div><h3>崩し字は縦の連なりで</h3>「山の花の色」の二案。変体仮名を指定し、前後の字と一緒に描けます。長い列では誤字が増えます。</div></div>
+</section>
+<section class="finding">
+<h2>次の問い　細部を描き分ける力は、人の目にも届くか</h2>
+<p>たとえば、隣の画が近づくと、明朝の横線の先にある「ウロコ」はどう変わるか。字の骨格を揃え、線の端や交差の処理だけを変えます。どの方式で描いたかを伏せ、本文の中でどちらが自然に見えるかを比べます。</p>
+</section>
+<nav><a href="comparison.html?char=杜">刷り比べる</a><a href="family.html?review&amp;char=声">「声」を直す</a><a href="compose.html?char=杜">一字を組む</a><a href="ribbons.html?char=さ">かなを試す</a><a href="brush.html">崩し字を試す</a></nav>
+<footer><a href="https://github.com/sorane-dev/moji/tree/feat/ink-lab">sorane-dev/moji　feat/ink-lab</a>　｜　試し刷りに使用した資料　GlyphWiki Project、BabelStone IDS、Noto CJK、BIZ UD 明朝・ゴシック<br>崩し字の生成例　「日本古典籍くずし字データセット」（国文研ほか所蔵／CODH加工）および Zeng・Chau・Atkins（2026）の字母資料を利用。<br><a href="https://doi.org/10.20676/00000340">doi.org/10.20676/00000340</a>　<a href="https://doi.org/10.5281/zenodo.18765466">doi.org/10.5281/zenodo.18765466</a>　<a href="https://creativecommons.org/licenses/by-sa/4.0/">生成例は CC BY-SA 4.0</a>　｜　<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-research.md">方法と結果を読む</a></footer>
+</article>
+<script>
+const options=document.querySelectorAll("[data-example]"),views=document.querySelectorAll("#compare>div");
+function choose(i){options.forEach((b,j)=>{b.setAttribute("aria-pressed",String(i===j));views[j].hidden=i!==j})}
+options.forEach((b,i)=>b.onclick=()=>choose(i));
+</script>
+</body></html>
