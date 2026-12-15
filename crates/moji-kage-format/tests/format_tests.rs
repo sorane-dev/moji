@@ -83,6 +83,9 @@ fn expands_nested_components_and_version_fallback() {
     let res = expand_glyph(&store, "u56fd-j", 8);
     assert!(res.missing_refs.is_empty());
     assert_eq!(res.strokes.len(), 3);
+    assert_eq!(store.get("u7389-j@99"), Some("1:0:0:50:100:150:100"));
+    assert_eq!(store.get_exact("u7389-j@99"), None);
+    assert_eq!(store.get_exact("u7389-j"), Some("1:0:0:50:100:150:100"));
     match &res.strokes[2] {
         ExpandedStroke::Straight { p1, p2, .. } => {
             assert!((p1.x - 70.0).abs() < 1e-6);

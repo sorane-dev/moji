@@ -1,6 +1,7 @@
 mod ai_catalog;
 mod build_font;
 mod export_site;
+mod kage_overlay;
 mod serve;
 
 use std::fs;
@@ -144,6 +145,8 @@ enum Command {
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
@@ -199,12 +202,33 @@ enum Command {
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
         out_dir: PathBuf,
         #[arg(long)]
         params: Option<PathBuf>,
     },
     /// Unified 70k multi-axis Mincho + Gothic quality audit (topology, T-junction gaps, IVS, multi-size uniformity, AI GJ cross-style & asset hazards)
     QualityAudit {
+        #[arg(long)]
+        dump: PathBuf,
+        #[arg(long)]
+        ipamj: PathBuf,
+        #[arg(long)]
+        acgjm: Option<PathBuf>,
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        mincho_params: Option<PathBuf>,
+        #[arg(long)]
+        gothic_params: Option<PathBuf>,
+        #[arg(long)]
+        out_dir: PathBuf,
+    },
+    /// Discover and strictly multi-glyph verify patches for public GlyphWiki KAGE definitions
+    AuditPublicPatches {
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -237,6 +261,8 @@ enum Command {
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
         params: Option<PathBuf>,
         /// Serve a pre-built static site directory instead of live API rendering
         #[arg(long)]
@@ -265,6 +291,8 @@ enum Command {
         ref_font: Option<PathBuf>,
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
         #[arg(long)]
         params: Option<PathBuf>,
         #[arg(long)]
@@ -586,6 +614,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ipamj,
             acgjm,
             ai_catalog,
+            overlay_kage,
             out_dir,
             params,
         } => {
@@ -605,6 +634,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ov.applied_count,
                     ov.skipped_existing,
                     ov.deps_added
+                );
+            }
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
                 );
             }
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
@@ -866,6 +904,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ipamj,
             acgjm,
             ai_catalog,
+            overlay_kage,
             out_dir,
             params,
         } => {
@@ -885,6 +924,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ov.applied_count,
                     ov.skipped_existing,
                     ov.deps_added
+                );
+            }
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
                 );
             }
             let ref_f = RefFont::load(&ref_font, "NotoSansCJKjp")?;
@@ -983,6 +1031,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ipamj,
             acgjm,
             ai_catalog,
+            overlay_kage,
             mincho_params,
             gothic_params,
             out_dir,
@@ -1003,6 +1052,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ov.applied_count,
                     ov.skipped_existing,
                     ov.deps_added
+                );
+            }
+            if let Some(ref ov_path) = overlay_kage {
+                let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
+                println!(
+                    "Loaded custom KAGE overlay {}: applied={}, skipped_upstream_changed={}",
+                    ov_path.display(),
+                    rep.applied,
+                    rep.skipped_upstream_changed
                 );
             }
             let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
@@ -1125,6 +1183,69 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 rep.asset_hazards.acgjm_ai.oob_glyphs,
             );
         }
+        Command::AuditPublicPatches {
+            dump,
+            ipamj,
+            acgjm,
+            ai_catalog,
+            mincho_params,
+            gothic_params,
+            out_dir,
+        } => {
+            let mut store = load_dump_with_history(&dump)?;
+            println!("Loaded {} glyphs from dump", store.len());
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
+            if let Some(ref ov) = overlay {
+                println!(
+                    "Overlaid AI GJ catalog{}: applied={}, skipped_existing={}, deps_added={}",
+                    ov.phase
+                        .as_deref()
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default(),
+                    ov.applied_count,
+                    ov.skipped_existing,
+                    ov.deps_added
+                );
+            }
+            let ipamj_ref = RefFont::load(&ipamj, "IPAmj")?;
+            let acgjm_ref = acgjm
+                .as_ref()
+                .map(|p| RefFont::load(p, "acgjm"))
+                .transpose()?;
+            let mp = load_params(mincho_params.as_ref())?;
+            let gp = load_gothic_params(gothic_params.as_ref())?;
+            let rep = moji_kage_eval::public_patches::run_public_patch_audit(
+                &store,
+                &ipamj_ref,
+                acgjm_ref.as_ref(),
+                overlay.as_ref().map(|ov| &ov.ai_match_kinds),
+                &mp,
+                &gp,
+                None,
+                &out_dir,
+            )?;
+            println!(
+                "AuditPublicPatches complete: scanned={}, evaluated={}, candidate_nodes={}, patches_accepted={}, unique_affected_targets={}, total_target_hits={}, public_missing_marks={}",
+                rep.public_targets_scanned,
+                rep.public_evaluated,
+                rep.candidate_nodes_checked,
+                rep.patches_accepted,
+                rep.unique_affected_targets,
+                rep.total_affected_target_hits,
+                rep.public_missing_marks_glyphs
+            );
+            for (cat, count) in &rep.by_category {
+                println!("  category {:<18}: {}", cat, count);
+            }
+            println!(
+                "  outputs: {}, {}",
+                out_dir.join("public-kage-patches.json").display(),
+                out_dir.join("public_kage_patches_report.md").display()
+            );
+        }
         Command::Serve {
             style,
             audit_dir,
@@ -1133,6 +1254,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ref_font,
             ai_catalog,
+            overlay_kage,
             params,
             static_dir,
             editor_dist,
@@ -1179,6 +1301,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     acgjm,
                     ref_font,
                     ai_catalog,
+                    overlay_kage,
                     editor_dist,
                     render_opts,
                     host,
@@ -1194,6 +1317,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             acgjm,
             ref_font,
             ai_catalog,
+            overlay_kage,
             params,
             out,
             data_subdir,
@@ -1246,6 +1370,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 acgjm,
                 ref_font,
                 ai_catalog,
+                overlay_kage,
                 render_opts,
                 out_dir: out,
                 data_subdir: data_subdir.unwrap_or_else(|| default_subdir.to_string()),

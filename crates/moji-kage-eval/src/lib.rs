@@ -5,6 +5,7 @@ pub mod corpus;
 pub mod gothic;
 pub mod metrics;
 pub mod optimize;
+pub mod public_patches;
 pub mod quality;
 pub mod raster;
 pub mod ref_font;
@@ -24,6 +25,10 @@ pub use metrics::{
 pub use optimize::{
     PatternSearchResult, TuneConfig, TuneProvenance, TuneResult, TuneScope, bounded_pattern_search,
     tune_params,
+};
+pub use public_patches::{
+    PatchVerificationMetrics, PublicKagePatch, PublicKagePatchPack, PublicPatchAuditReport,
+    run_public_patch_audit,
 };
 pub use raster::{rasterize_kage_path, render_contact_sheet};
 pub use ref_font::RefFont;
