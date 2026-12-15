@@ -13,6 +13,12 @@
 
 部品は明朝7,133、ゴシック7,148通り。最上位が左右か上下で、両部品を引ける式を持つ符号位置は少なくとも一方で58,977、両方で58,733。**試験済みの字数ではない。** J 指定のない式や稀な部品では、地域字形の違い、欠画、衝突に特に注意。手直しは同じ部品に明示的に転記する機能で、重みの再訓練はしない。
 
+**線の関係を決めるなら [画と余白](../presets/ink-lab/intervals.html)**。約12 MB。ブラウザで解き直せる形で、各字の輪郭に働く条件を収録。UD 明朝・UD ゴシックは各25字、明朝・ゴシック・楷書風は各16字。漢字はそのうち各19字または10字。かなと約物の見本も同時に試せる。
+
+1. UD 明朝の「森」で「つながり」の1を選び、「つなぐ」。上の木と左下の木が寄る。他の組にも変化が起きたら、白のどこが狭くなったか、「印を隠す」と小さい印面で確認する。「離す」と「自動」にも切り替える。
+2. 「線の太さ」を選び、区間を指定して太り方を増減する。単位は全角の1/128。選択した区間での**目標値**が動く。接線の連続性や周りの線も考慮するので、出力の幅は目標値からずれることがある。
+3. 「試し刷り」でフォントの太さを変える。「可変フォントを保存」で、全収録字の1軸 CFF2、選択中の字の太い側の SVG、出所と `edits.json` をダウンロード。同じ版の画面か[コマンド](#画と余白を自分の書体で試す)に編集記録を読み戻せる。編集画面は完全にオフラインで動作する。
+
 **太さを展開するなら [太さを作る](../presets/ink-lab/weight.html)**。約2.5 MB の HTML を保存して開く。学習済みの移動量が入った208字の単独見本。7通りの変化から一つを選び、太さの途中と端、画の間に残す白を調整できる。
 
 1. 初めの「森」を標準と重ねる。木の縦画と横画で太り方が違う。UD ゴシックに切り替え、「実物と重ねる」で不足した黒と余分な黒を確かめる。「隙間の保護」を下げるとどの場所が動くかを見る。標準側ではこの軸は動かない。
@@ -101,6 +107,21 @@ python "$p/weight.py" --source my-glyphs.otf --guide Regular.otf --goal samples 
 - `--goal` の既定は漢字「一三川井口日中土大山青春海朝語機」、かな「あきすねのひへむアイエシツマリヤ」を手本にする。`--kanji` と `--kana` で変更可能。使わない文字種には空文字列を渡す。手本2字でも計算できるが、画の密度や方向に偏りが生じる。出力に使わない字も手本として与えてよい。TTC の書体番号は `--index`、`--guide-index`、`--goal-index` で0から指定する。
 - 画像は例えば「一」を `samples/U+4E00.png`、「あ」を `samples/U+3042.png` とする。黒い字を白か透明の背景に、余白を含む正方形の全角枠で渡す。32〜4,096角、計算時128角。標準の見本のベースラインと字面位置に合わせる。字ごとの外接枠への拡大は行わない。
 - 作業用の全角フォント。元フォントの仮名詰め、異体字切替、縦専用の字形、縦組み用約物、ヒンティングなどを移植する処理はない。ひらがな・カタカナ以外は漢字の指定に従う。曲線に沿って移動できても、画の描き直しや部品の差し替えは別途必要。持ち込み書体の著作権表示とライセンス情報は入力の name テーブルから記録する。`--notice` で別のテキストを添付できる。再配布時は元の条件と名前の指定も確認する。
+
+### 画と余白を自分の書体で試す
+
+上記と同じ `requirements-weight.txt` で動く。最小の例と、正体と太字が手元にある場合の例を示す。
+
+```sh
+python "$p/weight.py" --profile ud-mincho --text 森雪杜林図書語 --method bridge --editor --out work/intervals
+python "$p/weight.py" --source Regular.otf --goal Bold.otf --text 道風雪山あい --method bridge --editor --out work/review
+```
+
+- それぞれの出力先の `editor.html` を開く。漢字には `bridge` を適用し、かな・約物などは `airref` を採用。先の `--guide`、`--goal samples`、`--kanji`、`--kana` なども併用できる。自分で描いた手本も使用可。安定して対応する断面が一つもない向きでは、手本から測った一律の幅変化を使う。
+- 既定で各字の直線だけから幅を推定する。試験と同様に部品間を貫通する白を弱い入力に加えるには `--ids work/inklab/sources/IDS.TXT` を付ける。手本の側の係数は同梱版で既にこの情報を使用。目的字の指定に KAGE は要らない。
+- `--editor` は一字ずつ計算式を収録するので、作業する範囲を `--text` で区切るのがおすすめ。出力先にある編集画面には手元の字の曲線と計算用のデータ、出所が含まれる。再配布の前に入力書体の条件を確認する。
+- 画面で保存した ZIP から `edits.json` を取り出し、同じオプションに `--edits edits.json` を追加し別の出力先で実行すると、書き直した通常の OTF、可変 OTF、各字の SVG もまとめて生成できる。`--editor` と `--static-only` の併用は不可。2軸版の `edit.json` は別形式。
+- `report.json` の `bridge.sections` に各字で選べる区間と接触がある。編集記録の `contacts` は0始まりの組番号に対して −1 で離す、1 で寄せる。`bands` は0始まりの区間番号に対して目標幅の増減（−3〜3）。印刷される位置や線が本当に接したかは1000単位に丸めた後に点検する。`joined` は128角で再測定した接触が1、分離が0、判定外が −1。ブラウザの表示は Canvas での再測定で、FreeType と違う場合がある。
 
 ## 手元で再現する
 
@@ -349,6 +370,42 @@ python "$p/verify_cut_port.py"
 python "$p/verify_weight.py" --make
 python "$p/weight_page.py"
 python "$p/verify_weight_ui.py"
+```
+
+### 線幅・黒の接触を再訓練する
+
+上の太さの展開と `sources/IDS.TXT` の準備後に実行する。試験は、既存の633字と、太さの実験の訓練・検証・試験・見本から分離した追加3,695字。`section_freeze.py` でフォントを確定した後に `section_judge.py` が正解を読む。拡張した照合用辞書は IPAex のみ。`section_reader.py` と採点は学習には不要。
+
+```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python "$p/stroke_section.py"
+python "$p/stroke_archive.py"
+python "$p/stroke_archive.py" --size 128 --split val test
+python "$p/report_sections.py"
+python "$p/stroke_tasks.py"
+python "$p/shore_data.py"
+for opt in '' '--blind'; do
+  python "$p/train_sections.py" $opt
+  python "$p/train_shore.py" $opt
+done
+python "$p/score_sections.py" --split val
+python "$p/score_sections.py"
+python "$p/score_sections.py" --size 128
+python "$p/select_sections.py"
+python "$p/section_holdout.py"
+python "$p/section_freeze.py"
+python "$p/section_reader.py"
+python "$p/section_judge.py"
+python "$p/report_intervals.py"
+```
+
+`section_profiles.py` は上で作った `presets/ink-lab/weight` に4個の追加モデルと書体ごとの校正値を置く。`section_demo.py` の `--save` は新しい作業用ディレクトリを指定する。2回目以降、入力が変わらず HTML の操作部分だけ作り直す場合は `--reuse` を付ける。
+
+```sh
+python "$p/section_profiles.py"
+python "$p/verify_sections.py"
+python "$p/section_demo.py" --save work/inklab/section-kit
+python "$p/verify_section_ui.py"
 ```
 
 ### 古典籍の単字と変体仮名

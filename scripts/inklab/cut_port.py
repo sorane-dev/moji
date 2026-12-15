@@ -45,6 +45,8 @@ class Net:
 
 
 class Pressure(Net):
+    plain = False
+
     def __call__(self, item, condition, kana):
         x, base, g, v, links = (item[k] for k in ("x", "base", "geo", "view", "adj"))
         s = np.asarray(condition, np.float32)
@@ -54,7 +56,8 @@ class Pressure(Net):
         style = a("style.0", np.r_[s, np.float32(kana)][None])
         amplitude, bias = np.split(a("style.2", silu(style)), 2, axis=-1)
         h = a("geom", np.c_[g, seed * 0.4])
-        h += a("ink.2", silu(a("ink.0", v.astype(np.float32) / 127.5 - 1.0)))
+        if not self.plain:
+            h += a("ink.2", silu(a("ink.0", v.astype(np.float32) / 127.5 - 1.0)))
         h = h * (1.0 + amplitude) + bias
         for layer in range(3):
             k = f"blocks.{layer}."

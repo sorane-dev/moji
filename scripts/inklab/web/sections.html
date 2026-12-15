@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>画と余白　作字実験室</title>
+<style>/*__CSS__*/</style>
+<header class="row between"><div class="row"><strong>作字実験室</strong><span>漢字の太さを設計する</span></div><nav><a href="#print">試し刷り</a><a href="#note">使い方と出典</a></nav></header>
+<main>
+<section class="row between intro">
+<div><h1>画と余白</h1><p>どこをつなぐか、どの線を太らせるか。位置を選んで調整できます。</p></div>
+<div class="row"><button id="open">編集を再開</button><input type="file" id="file" accept=".json" hidden><button id="download" class="action">可変フォントを保存</button></div>
+</section>
+<div class="row between select">
+<div class="row"><select id="family" aria-label="書体"></select><button id="prev" aria-label="前の字">←</button><button id="next" aria-label="次の字">→</button><input id="find" aria-label="一字を探す" placeholder="一字" maxlength="8"><span id="code"></span></div>
+<div role="status" id="status">計算に必要なデータを開いています…</div></div>
+<noscript>編集には JavaScript が必要です。</noscript>
+<div id="shelf" aria-label="選べる文字"></div>
+<div id="bench" aria-busy="true">
+<div class="sheet">
+<div class="row between ruler"><span id="label">推定した太さ</span><div class="row views"><button id="over" aria-pressed="false">元を重ねる</button><button id="hide" aria-pressed="false">印を隠す</button></div></div>
+<svg viewBox="-4 -4 136 136" id="art" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="漢字の編集面">
+<path class="frame" d="M0 0H128V128H0Z"></path><path class="rule" d="M64 0V128M0 64H128M0 32H128M0 96H128M32 0V128M96 0V128"></path>
+<g transform="scale(.128)"><path id="glyph"/><path id="regular"/></g>
+<g id="marks"></g>
+</svg>
+<div class="row between caption"><span>全角 128 単位</span><span id="amount"></span></div>
+</div>
+<aside>
+<div class="row between history"><div class="row"><button id="undo">戻す</button><button id="redo">進む</button></div><button id="reset">この字を初期化</button></div>
+<div class="modes"><button id="links" aria-pressed="true">つながり <small id="pairs"></small></button><button id="lines" aria-pressed="false">線の太さ <small id="groups"></small></button></div>
+<p id="hint"></p>
+<div id="options" class="row"></div>
+<div id="selected">
+<h2 id="title"></h2>
+<div id="joining">
+<p id="estimate"></p><div class="seg"><button id="auto">自動</button><button id="keep">離す</button><button id="join">つなぐ</button></div>
+</div>
+<div id="thickening" hidden>
+<p id="predicted"></p><div class="row between"><label for="delta">目標幅の増減</label><output id="value"></output></div>
+<input type="range" id="delta" min="-3" max="3" step=".1" value="0">
+<div class="seg"><button id="less">− 0.5</button><button id="zero">自動に戻す</button><button id="more">＋ 0.5</button></div>
+</div>
+<div id="result" role="status"></div>
+</div>
+<section class="small"><div class="row between"><h2>印面で比較</h2><span id="metric"></span></div>
+<div class="mini"><div><span>標準</span><svg viewBox="0 0 1000 1000"><path id="before"/></svg></div><div><span>自動</span><svg viewBox="0 0 1000 1000"><path id="plain"/></svg></div><div><span>調整後</span><svg viewBox="0 0 1000 1000"><path id="after"/></svg></div></div>
+</section>
+</aside>
+</div>
+<section id="print">
+<div class="row between"><h2>試し刷り</h2><div class="row"><label for="weight">太さ <output id="number"></output></label><input type="range" id="weight" min="0" max="100" value="100"><select id="size" aria-label="大きさ"><option>20</option><option>32</option><option selected>56</option><option>88</option></select><span>px</span></div></div>
+<input id="text" aria-label="試す並び" maxlength="200">
+<div id="sample" aria-live="polite"></div><p id="missing"></p>
+</section>
+<section id="note"><h2>使い方と出典</h2>
+<p>推定した太さの端を編集します。「試し刷り」のスライダーで標準からの途中の形も確認できます。選べるのはこのファイルに入った字だけです。</p>
+<p>「つながり」は、標準で離れた黒い部分のうち互いに近い組です。数値は手本から計算したモデルの予測で、信頼度の保証はありません。「つなぐ」は一か所を寄せ、「離す」は組の間に白を求めます。他の画を経てつながる場合や、指定が両立しない場合があります。</p>
+<p>「線の太さ」は縦線、横線のうち安定して測れる区間です。交差部分で区切り、筆順は仮定しません。1単位は全角の128分の1。目標を動かすと、近くの線幅と接線、白の条件も考慮して制御点を解き直します。実際に動いた幅とは異なります。かな・約物は印面の確認に使えます。</p>
+<p>接触の確認にはブラウザで128角に刷った画像を使います。細い白やかすかな接触の扱いは印刷機やサイズ、表示ソフトで変わります。試し刷り用です。重なりや線の脱落を点検してください。</p>
+<p>処理は端末内で完結します。タブを閉じる前に保存してください。ZIPには可変フォント、標準から動かした端のSVG、編集記録 <code>edits.json</code> と出所が入ります。同じ版で「編集を再開」を選ぶと読み戻せます。再配布時は元の書体のライセンスにも従ってください。</p>
+<details><summary>書体・手本と利用条件</summary><pre id="credits"></pre></details>
+</section>
+</main>
+<script type="application/json" id="data">__DOC__</script>
+<script>/*__PROGRAM__*/</script>
+</html>

@@ -48,7 +48,7 @@ def master(row):
     )
 
 
-def template(file):
+def template(file, *, both=True):
     with TTFont(file, lazy=True) as f:
         tables = {k: encode(f.getTableData(k)) for k in f.reader.keys() if k != "CFF2"}
         cff = f.getTableData("CFF2")
@@ -56,9 +56,9 @@ def template(file):
         v = top.rawDict["VarStore"]
         w = int.from_bytes(cff[v : v + 2], "big")
         regions = cff[v : v + 2 + w]
-        assert top.VarStore.otVarStore.VarRegionList.RegionCount == 2
+        assert top.VarStore.otVarStore.VarRegionList.RegionCount == (2 if both else 1)
         assert top.rawDict["CharStrings"] == v + len(regions)
-        assert [k.axisTag for k in f["fvar"].axes] == ["wght", "CNTR"]
+        assert [k.axisTag for k in f["fvar"].axes] == (["wght", "CNTR"] if both else ["wght"])
         name = f["name"].getDebugName(1).split()[-1]
         assert len(name) == 12 and all(c in "0123456789abcdef" for c in name)
         cmap = f.getBestCmap()

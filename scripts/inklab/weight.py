@@ -23,14 +23,20 @@ from elastic_curves import Contours
 from sources import hash_of
 
 
-def settings(a, kit, profile, src):
+def settings(a, kit, profile, src, collect=None):
     if a.goal:
         if not a.source:
             raise ValueError("--goal と一緒に --source を指定してください")
         guides = a.guide or src
         number = a.guide_index if a.guide else a.index
         return make_rules(
-            kit, guides, a.goal, dict(kanji=a.kanji, kana=a.kana), number, a.goal_index
+            kit,
+            guides,
+            a.goal,
+            dict(kanji=a.kanji, kana=a.kana),
+            number,
+            a.goal_index,
+            collect=collect,
         )
     if (
         a.guide
@@ -86,7 +92,16 @@ def make(a, folder, model=None, doc=None):
         model, doc = load_kit(a.kit)
     spec = doc["profiles"][a.profile]
     src = a.source or a.kit / spec["example"]
-    config = settings(a, model, spec, src)
+    bridge = None
+    if a.method == "bridge":
+        from section_apply import Bridge
+
+        if a.editor and a.static_only:
+            raise ValueError("断面の画面には可変フォントの出力が必要です")
+        bridge = Bridge(a)
+    elif a.edits or a.editor or a.ids:
+        raise ValueError("--editor、--ids、--edits は --method bridge と一緒に指定してください")
+    config = settings(a, model, spec, src, bridge.calibrate if bridge else None)
     rules = load_rules(config)
     weight = (
         a.weight
@@ -107,6 +122,8 @@ def make(a, folder, model=None, doc=None):
         raise ValueError("--index は持ち込みの書体用です")
     mode = a.method
     methods = METHODS if a.full else ((CLOSED, OPEN) if mode in (CLOSED, OPEN) else (mode,))
+    if bridge and not a.full:
+        methods = ()
     glyphs = {}
     with closing(Contours(src, index=a.index)) as face:
         text = unique(a.text or "")
@@ -122,7 +139,10 @@ def make(a, folder, model=None, doc=None):
             if key not in rules:
                 raise ValueError("手本がありません　" + key)
             try:
-                glyphs[c] = Design.infer(model, face.get(c), rules[key], methods)
+                if bridge:
+                    glyphs[c] = bridge.draw(model, c, face.get(c), rules[key], methods)
+                else:
+                    glyphs[c] = Design.infer(model, face.get(c), rules[key], methods)
             except (ValueError, IndexError, KeyError) as e:
                 raise ValueError(f"「{c}」を処理できません　{e}") from e
     note, names = notices(a, folder, spec, src)
@@ -136,6 +156,9 @@ def make(a, folder, model=None, doc=None):
         networks={k: v for k, v in doc["files"].items() if k.endswith(".safetensors")},
         seen="".join(c for c in glyphs if c in "".join(q.letters for q in rules.values())),
     )
+    if bridge:
+        record["bridge"] = bridge.report()
+        tag += bridge.archive + (bridge.hash or "") + json.dumps(bridge.requests, sort_keys=True)
     token = sha256(
         json.dumps([tag, weight, mode, text, config], sort_keys=True).encode()
     ).hexdigest()[:12]
@@ -151,6 +174,10 @@ def make(a, folder, model=None, doc=None):
         static_only=a.static_only,
         debug=a.full,
     )
+    if bridge and a.editor:
+        from section_page import emit
+
+        emit(folder, glyphs, record, bridge.packed, spec["title"] if not a.goal else "持ち込み")
     info = (
         "作字実験室　太さを作る\n\n"
         "base.otf は入力の選んだ文字を全角の試し刷り用に変換した標準、result.otf は推定結果です。"
@@ -164,6 +191,12 @@ def make(a, folder, model=None, doc=None):
         "SVG の全角は1,000単位。report.json に予測の条件と検査値、Sources に出所を記録しました。"
         "試し刷り用です。曲線の折れ、重なり、組み合わせた線の欠落を確認してください。\n"
     )
+    if bridge:
+        info += (
+            "漢字には断面の推定と黒い部分の接触予測を使いました。かな・約物は airref のままです。\n"
+        )
+        if a.editor:
+            info += "editor.html で線幅や接触を調整できます。\n"
     if a.source:
         info += "配布する際は入力の書体と手本の利用条件、名称、必要な表示を確認してください。\n"
     (folder / "README.txt").write_text(info, encoding="utf8")
@@ -203,7 +236,16 @@ def parser():
     p.add_argument("--kanji", default=REFERENCES["kanji"])
     p.add_argument("--kana", default=REFERENCES["kana"])
     p.add_argument("--weight", type=int, help="coordinate label for the predicted end of wght")
-    p.add_argument("--method", choices=METHODS, default=OPEN)
+    p.add_argument("--method", choices=(*METHODS, "bridge"), default=OPEN)
+    p.add_argument(
+        "--ids", type=Path, help="optional BabelStone IDS.TXT to flag vertical or horizontal seams"
+    )
+    p.add_argument(
+        "--editor",
+        action="store_true",
+        help="include offline editor for bridge widths and contacts",
+    )
+    p.add_argument("--edits", type=Path, help="replay a bridge edits JSON on the same glyphs")
     p.add_argument(
         "--full", action="store_true", help="also record all control vertices and baselines"
     )

@@ -13,7 +13,6 @@ from pathlib import Path
 import cv2
 from fontTools.ttLib import TTFont
 import numpy as np
-import pathops
 
 from metrics import topology
 from outline_data import FAMILIES, HENTA
@@ -22,6 +21,8 @@ from sources import ROOT, FACES, fonts
 
 
 def rings(path):
+    import pathops
+
     # On integer paths Skia occasionally encounters a degeneracy on an
     # axis-aligned segment. A rigid rotation preserves winding and areas.
     for angle in (0.0, 0.17, 0.49, 1.064):
@@ -36,6 +37,8 @@ def rings(path):
 
 
 def outline(gs, glyph, upm):
+    import pathops
+
     path = pathops.Path()
     gs[glyph].draw(path.getPen(glyphSet=gs))
     sizes = np.array(rings(path), float).reshape(-1, 2)
@@ -98,6 +101,8 @@ def inspect(out, truth):
 
 
 def inspect_font(job):
+    import pathops
+
     name, original, model, weight, code, size = job
     a = Face(model, size, weight=weight)
     b = Face(original, size, weight=weight)

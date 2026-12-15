@@ -294,7 +294,7 @@ function formZip(files){
   return new Blob([...header,...index,end.b],{type:"application/zip"});
 }
 
-/* CFF2 writer. Base metrics, glyph order, two variation regions and
+/* CFF2 writer. Base metrics, glyph order, variation regions and
    licensing metadata stay fixed. Only endpoint motion is editable. */
 const WeightFont=(()=>{
   const unpack=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
@@ -325,9 +325,9 @@ const WeightFont=(()=>{
       if(op==="Z")continue;
       for(let k=0;k<(op==="C"?6:2);k++){
         const i=cursor++,j=i%2,sign=j?-1:1;
-        const u=row.a[i]*sign+(j?880:0),v=(row.b[i]+(edit[i]||0))*sign,w=row.c[i]*sign;
+        const u=row.a[i]*sign+(j?880:0),v=(row.b[i]+(edit[i]||0))*sign,w=row.c?row.c[i]*sign:0;
         put(a,u-p[j]);
-        if(v!==b[j]||w!==g[j]){put(a,v-b[j]);put(a,w-g[j]);a.push(140,16)}
+        if(v!==b[j]||w!==g[j]){put(a,v-b[j]);if(row.c)put(a,w-g[j]);a.push(140,16)}
         p[j]=u;b[j]=v;g[j]=w;
       }
       a.push(op==="M"?21:op==="L"?5:8);

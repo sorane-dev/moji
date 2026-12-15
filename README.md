@@ -16,6 +16,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [文選 作字室の試作。手本16字から明朝・ゴシックの肉付けと余白を学ぶ](docs/type-lab.md)
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
   - 漢字の作字　[偏と旁を組む。新しい組み合わせを編集し、明朝・ゴシックの OTF と SVG を保存](presets/ink-lab/compose.html)（HTML を保存して開く）
+  - 画と余白　[どこをつなぐか、どの線を太らせるかを指定して曲線を解き直す](presets/ink-lab/intervals.html) · [手元のフォントの編集画面を作る](docs/ink-lab.md#画と余白を自分の書体で試す)
   - 太さの展開　[標準の字形から太さと隙間を調整し、可変フォントを保存](presets/ink-lab/weight.html) · [自分の字形と手描きの見本を使う](docs/ink-lab.md#持ち込みの字に太さを加える)
   - 漢字とかな　[試し刷り](presets/ink-lab/specimen.png) · [偏と冠を動かす](presets/ink-lab/motions.html) · [輪郭を直してフォントを作る](presets/ink-lab/forms.html) · [2,048字で欠けた線を探す](presets/ink-lab/recheck.html)
   - 崩し字　[古典籍7冊の書風を比べる](presets/ink-lab/books.html) · [変体仮名を選ぶ](presets/ink-lab/spelling.html) · [ことばを連ねる。自分の文を生成して縦組みフォントにする](presets/ink-lab/brush.html)（HTML を保存して開く）

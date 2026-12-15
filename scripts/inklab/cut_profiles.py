@@ -41,7 +41,7 @@ def load_rules(doc):
     return {script: Rule(**row) for script, row in doc["rules"].items()}
 
 
-def make_rules(model, src, dst, refs=None, first=0, second=0):
+def make_rules(model, src, dst, refs=None, first=0, second=0, *, collect=None):
     # Avoid loading any target besides the actual support at inference.
     a = Face(src, index=first)
     b = Face(dst, index=second) if not dst.is_dir() else None
@@ -85,6 +85,8 @@ def make_rules(model, src, dst, refs=None, first=0, second=0):
                 target.append(y)
             rule = model.learn(text, paths, regular, target, script == "kana")
             rules[script] = rule.serialize()
+            if collect is not None and script == "kanji":
+                collect(rule, paths, regular, target, src, dst, first, second)
     finally:
         source.close()
     return dict(

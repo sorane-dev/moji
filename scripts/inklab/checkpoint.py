@@ -350,6 +350,47 @@ def collect(root):
             for k, v in proof["profiles"].items():
                 for file, sha in v["sha"].items():
                     assert hash_of(root / "kit-proof" / k / file) == sha
+    if (root / "section-proof/summary.json").is_file():
+        s = result["stroke_sections"] = {}
+        summary = s["frozen"] = take("section-proof/summary")
+        valid = take("stroke-model/validation")
+        assert summary["validation"] == refs["stroke-model/validation"]
+        assert not valid["limit"] and valid["selected"] == summary["selected"]
+        assert summary["networks"] == valid["networks"]
+        s["validation"] = select(valid, ["metrics", "choices", "scores", "selected"])
+        s["networks"] = {}
+        for name, digest in valid["networks"].items():
+            assert hash_of(root / name / "model.safetensors") == digest
+            if name.startswith(("stroke", "shore")):
+                s["networks"][name] = dict(best=take(name + "/best"), config=take(name + "/config"))
+        for size in [128, 256]:
+            group = "straight-" + str(size)
+            contrasts = take(group + "/contrast")
+            learned = take(group + "/learned-test")
+            for name, digest in learned["networks"].items():
+                assert digest == valid["networks"][name]
+            s[group] = dict(contrast=contrasts["cases"]["test"], learned=learned)
+        assert summary["test"]["total"] == 1899 and summary["ud"]["total"] == 7390
+        for split, rows in summary["sources"].items():
+            for name, entry in rows.items():
+                assert (
+                    hash_of(root / "section-proof" / split / name / "report.json") == entry["hash"]
+                )
+        if (root / "section-kit/ui.json").is_file():
+            kit = Path("presets/ink-lab/weight/sections")
+            port = s["local"] = take("section-port")
+            ui = s["offline"] = take("section-kit/ui")
+            assert ui["file"] == hash_of(kit.parent.parent / "intervals.html")
+            assert not port["limit"] and port["catalog"] == hash_of(kit / "profiles.json")
+            for key, name in [
+                ("width", "stroke-model"),
+                ("pair", "shore-model"),
+                ("pair-plain", "shore-blind"),
+                ("frame", "cut-plain"),
+            ]:
+                assert hash_of(kit / (key + ".safetensors")) == valid["networks"][name]
+            for key, item in ui["results"].items():
+                assert item["source"] == hash_of(root / "section-kit" / key / "variable.otf")
     result["inputs_sha256"] = refs
     return result
 
