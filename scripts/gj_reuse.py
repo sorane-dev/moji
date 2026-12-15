@@ -84,7 +84,7 @@ def run(args, mode, jobs):
             args.bin / "gj_reuse",
             mode,
             args.out / "library.json",
-            list(fonts(args.fonts))[1],
+            *([list(fonts(args.fonts))[1]] if mode in ("scan", "measure") else []),
         ],
         input="".join(
             json.dumps({k: j[k] for k in ("id", "gid", "kage", "region") if k in j})

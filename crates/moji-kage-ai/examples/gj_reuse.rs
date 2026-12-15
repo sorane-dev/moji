@@ -3,7 +3,8 @@
 use moji_glyph_io::{ScriptHint, build_target_glyph};
 use moji_kage_ai::evaluate_cross_style;
 use moji_kage_engine::{
-    StyleParams, iou_masks, rasterize_doc_glyph, rasterize_rendered, render_doc_glyph,
+    RenderedStroke, StyleParams, iou_masks, rasterize_doc_glyph, rasterize_rendered,
+    rasterize_rendered_strokes, render_doc_glyph,
 };
 use moji_kage_eval::{
     RefFont,
@@ -348,6 +349,7 @@ fn controls(
     g: &KageGlyph,
     store: &MemoryGlyphStore,
     index: &Index,
+    blind: bool,
 ) -> io::Result<Value> {
     let mut rows = vec![];
     for (first, e) in g.entries.iter().enumerate() {
@@ -386,17 +388,114 @@ fn controls(
                 .map(|h| json!({"name":h.c.name,"rms":h.rms}))
                 .collect();
             row[mode] = json!(matches);
+            if blind {
+                row[format!("{mode}_root")] = json!(hidden.to_kage_string());
+                // Include nested alternatives that end on the same entry.
+                let nested: Vec<_> = all
+                    .iter()
+                    .filter(|h| h.first + h.count == first + count && h.first.abs_diff(first) == 1)
+                    .map(|h| json!({"name":h.c.name,"first":h.first,"count":h.count,"rms":h.rms}))
+                    .collect();
+                row[format!("{mode}_nested")] = json!(nested);
+            }
         }
         rows.push(row);
     }
     Ok(json!({"id":job.id,"controls":rows}))
 }
 
+// Separate the exterior from each enclosed area using four-connected white
+// pixels. A gap, even at the edge of the canvas, opens the counter.
+fn counters(mask: &[f32], side: usize) -> (Vec<bool>, Vec<usize>) {
+    assert_eq!(mask.len(), side * side);
+    let mut seen: Vec<_> = mask.iter().map(|&v| v >= 0.4).collect();
+    let mut inside = vec![false; mask.len()];
+    let mut areas = Vec::new();
+    let mut pixels = Vec::new();
+    for start in 0..seen.len() {
+        if seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        pixels.clear();
+        pixels.push(start);
+        let mut i = 0;
+        let mut open = false;
+        while i < pixels.len() {
+            let at = pixels[i];
+            i += 1;
+            let (x, y) = (at % side, at / side);
+            open |= x == 0 || x + 1 == side || y == 0 || y + 1 == side;
+            let mut visit = |n: usize| {
+                if !seen[n] {
+                    seen[n] = true;
+                    pixels.push(n);
+                }
+            };
+            if x > 0 {
+                visit(at - 1);
+            }
+            if x + 1 < side {
+                visit(at + 1);
+            }
+            if y > 0 {
+                visit(at - side);
+            }
+            if y + 1 < side {
+                visit(at + side);
+            }
+        }
+        if !open {
+            areas.push(pixels.len());
+            for &p in &pixels {
+                inside[p] = true;
+            }
+        }
+    }
+    (inside, areas)
+}
+
+// Paint each neighbor separately. Two independent strokes on opposite sides
+// of a frame must not be mistaken for a single stroke crossing it.
+fn boundary(local: &[RenderedStroke], other: &[RenderedStroke], mask: &[f32]) -> Value {
+    let (inside, areas) = counters(mask, 128);
+    let mut neighbors = Vec::new();
+    for stroke in other {
+        let ink = rasterize_rendered_strokes(std::slice::from_ref(stroke), 128);
+        let mut counts = [0usize; 3]; // inside, on boundary, outside
+        for (p, &v) in ink.iter().enumerate() {
+            if v >= 0.4 {
+                counts[if inside[p] {
+                    0
+                } else if mask[p] >= 0.4 {
+                    1
+                } else {
+                    2
+                }] += 1;
+            }
+        }
+        if counts[0] != 0 {
+            neighbors.push(counts);
+        }
+    }
+    // For two nested spans compare the extra leading stroke with the rest
+    // of the proposed component and with the rest of the glyph separately.
+    let lead = rasterize_rendered_strokes(&local[..1], 128);
+    let contact = |group: &[RenderedStroke]| {
+        rasterize_rendered_strokes(group, 128)
+            .iter()
+            .zip(&lead)
+            .filter(|&(&a, &b)| a >= 0.4 && b >= 0.4)
+            .count()
+    };
+    json!({"areas":areas, "neighbors":neighbors, "strokes":local.len(),
+           "lead_inner":contact(&local[1..]), "lead_outer":contact(other)})
+}
+
 // Paint in context so the unchanged entries retain any interactions with the
 // replaced strokes. Compare the untouched outlines independently in both styles.
-fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore) -> io::Result<Value> {
+fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) -> io::Result<Value> {
     use moji_glyph_io::encode_ink_to_png_data_url as png;
-    use moji_kage_engine::raster::rasterize_rendered_strokes;
     let (first, count) = job
         .region
         .ok_or_else(|| io::Error::other("missing region"))?;
@@ -417,6 +516,10 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore) -> io::Result<Val
         if !mask.iter().any(|v| *v >= 0.4) {
             return Err(io::Error::other("empty region"));
         }
+        if inspect {
+            out[name] = boundary(&local, &other, &mask);
+            continue;
+        }
         out[name] = json!({"local":png(&mask,128,[181,65,22]),"other":png(&rasterize_rendered_strokes(&other,128),128,[27,43,37])});
     }
     Ok(out)
@@ -424,13 +527,21 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore) -> io::Result<Val
 
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.len() != 3 || !matches!(&*args[0], "scan" | "measure" | "controls" | "layers") {
+    if !(2..=3).contains(&args.len())
+        || !matches!(
+            &*args[0],
+            "scan" | "measure" | "controls" | "blind" | "layers" | "boundary"
+        )
+    {
         return Err(io::Error::other(
-            "expected scan|measure|controls|layers library.json gj-font",
+            "expected scan|measure|controls|blind|layers|boundary library.json [gj-font]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
-    let font = RefFont::load(Path::new(&args[2]), "reference").map_err(io::Error::other)?;
+    let font = args
+        .get(2)
+        .map(|path| RefFont::load(Path::new(path), "reference").map_err(io::Error::other))
+        .transpose()?;
     let mut store = MemoryGlyphStore::new();
     store.ignore_version = false;
     for (k, v) in lib.deps {
@@ -456,16 +567,19 @@ fn main() -> io::Result<()> {
             {
                 return Err(io::Error::other(format!("{} invalid root", job.id)));
             }
-            if args[0] == "layers" {
-                return layers(job, &g, &store);
+            if matches!(&*args[0], "layers" | "boundary") {
+                return layers(job, &g, &store, args[0] == "boundary");
             }
-            if args[0] == "controls" {
-                return controls(job, &g, &store, &index);
+            if matches!(&*args[0], "controls" | "blind") {
+                return controls(job, &g, &store, &index, args[0] == "blind");
             }
+            let font = font
+                .as_ref()
+                .ok_or_else(|| io::Error::other("expected gj-font"))?;
             if args[0] == "measure" {
-                metrics(job, &g, &store, &font)
+                metrics(job, &g, &store, font)
             } else {
-                candidates(job, &g, &store, &index, &font)
+                candidates(job, &g, &store, &index, font)
             }
         })
         .collect();
@@ -514,9 +628,52 @@ mod tests {
             region: None,
         };
         let g = parse_kage_doc(&job.kage).unwrap();
-        let c = controls(&job, &g, &store, &indexed).unwrap();
+        let c = controls(&job, &g, &store, &indexed, true).unwrap();
         assert_eq!(c["controls"][0]["flat"][0]["name"], "unit@2");
         assert_eq!(c["controls"][0]["position"], 1);
+        for mode in ["flat_root", "jitter_root"] {
+            let hidden = c["controls"][0][mode].as_str().unwrap();
+            assert!(!hidden.contains("unit"));
+            assert_eq!(hidden.split('$').count(), 4);
+        }
+    }
+
+    #[test]
+    fn white_regions_open_to_any_edge_are_not_counters() {
+        let mut mask = vec![0.; 25];
+        for i in [1, 5, 7, 11, 12, 13, 17, 19, 23] {
+            mask[i] = 0.4;
+        }
+        let (inside, areas) = counters(&mask, 5);
+        assert_eq!(areas, [1, 1]);
+        assert!(inside[6] && inside[18] && !inside[12]);
+        mask[23] = 0.39;
+        assert_eq!(counters(&mask, 5).1, [1]);
+    }
+
+    #[test]
+    fn two_neighbors_are_not_one_crossing() {
+        let store = MemoryGlyphStore::new();
+        let frame =
+            "1:12:13:30:30:30:170$1:2:2:30:30:170:30$1:22:23:170:30:170:170$1:2:2:30:170:170:170";
+        for (extra, crossing) in [
+            ("1:0:0:90:60:90:130$1:0:0:10:10:10:190", false),
+            ("1:0:0:90:10:90:190", true),
+        ] {
+            let job = Case {
+                id: "box".into(),
+                gid: 0,
+                region: Some((0, 4)),
+                kage: format!("{frame}${extra}"),
+            };
+            let g = parse_kage_doc(&job.kage).unwrap();
+            let result = layers(&job, &g, &store, true).unwrap();
+            for style in ["mincho", "gothic"] {
+                let touches = result[style]["neighbors"].as_array().unwrap();
+                assert_eq!(touches.len(), 1);
+                assert_eq!(touches[0][2].as_u64().unwrap() > 0, crossing);
+            }
+        }
     }
 
     #[test]
