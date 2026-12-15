@@ -4,7 +4,7 @@
 
 ## まず自分で見比べる
 
-**骨格が決まった後に、どんな終筆を描くか。** [筆端の実験室](ink-lab-nibs.md)では、手本の活字を読んで一画ずつ太さと位置を決め、鱗・払い・はねを描く。[手本32字から鱗の角と払いの細り方を学ぶ](ink-lab-nibs.md#手本から角の並びと曲線を学ぶ) · [実際の活字と同じ大きさで比べる](../presets/ink-lab/nibs-edge.png) · [試作18字のOTF・SVG・編集記録](../presets/ink-lab/nibs-edge.zip)。[筆順の分からないフォントの輪郭から筆端を見つける](../presets/ink-lab/nibs-prints.png)こともできる。同じ切り口から、白の量や手本の書体に応じて鱗・払い・はねを描く。[「木」と「小」の試し刷り](../presets/ink-lab/nibs.png) · [試し書きで補正した4字](../presets/ink-lab/nibs-practice.png) · [10,049字の単独版](../presets/ink-lab/nibs.html) · [外字を持ち込む](ink-lab-nibs.md#見本にない字で試す) · [先端を手で調整する](ink-lab-nibs.md#画と画の間に収める) · [保留した字での比較](ink-lab-nibs.md#先端をどこまで作れたか)
+**骨格が決まった後に、どんな終筆を描くか。** [筆端の実験室](ink-lab-nibs.md)では、手本の活字を読んで一画ずつ太さと位置を決め、鱗・払い・はねを描く。[64字の手本から「心」の上はねまで描く](ink-lab-nibs.md#上はねと画の間を学ぶ) · [明朝で比べる](../presets/ink-lab/nibs-craft.png) · [ゴシックで比べる](../presets/ink-lab/nibs-craft-gothic.png) · [64字×4書体のOTF・SVG・編集記録](../presets/ink-lab/nibs-craft.zip)。[筆順の分からないフォントの輪郭から筆端を見つける](../presets/ink-lab/nibs-prints.png)こともできる。同じ切り口から、白の量や手本の書体に応じて鱗・払い・はねを描く。[「木」と「小」の試し刷り](../presets/ink-lab/nibs.png) · [試し書きで補正した4字](../presets/ink-lab/nibs-practice.png) · [10,049字の単独版](../presets/ink-lab/nibs.html) · [外字を持ち込む](ink-lab-nibs.md#見本にない字で試す) · [先端を手で調整する](ink-lab-nibs.md#画と画の間に収める) · [保留した字での比較](ink-lab-nibs.md#先端をどこまで作れたか)
 
 [研究報告・A4 1枚](../output/pdf/ink-lab-day-one.pdf) · [作例から各道具を開く](http://127.0.0.1:8765/report.html) · [単独版](../presets/ink-lab/report.html)。後者は同じフォルダーのほかのHTMLと一緒に保存すると各試作へ移動できる。
 

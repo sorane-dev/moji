@@ -17,9 +17,9 @@ function shuffle(array){
   return out;
 }
 let session=null;
-function trialOrder(){
+function trialOrder(groups=WORDS){
   const list=[];
-  WORDS.forEach((items,kind)=>{
+  groups.forEach((items,kind)=>{
     const swap=[randomWord()%2,randomWord()%2];
     shuffle(items).forEach(([word,focus,stroke],j)=>{
       const left=(j%2)===swap[Math.floor(j/2)];

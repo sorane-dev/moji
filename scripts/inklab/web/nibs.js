@@ -98,10 +98,19 @@ function focusView(){
   $("slots").replaceChildren();
   $("slots").hidden=$("info").hidden=!has;
   $("noTip").hidden=has;
+  $("noTip").textContent=hasCraft(hand(),state.c)?
+    "この字に個別編集できる筆端はありません。「手本で仕上げる」で以前の案と見比べられます。":
+    adoptedDraft(hand(),state.c)?"太さと位置を調整しました。切り分けられる筆端はありません。":
+    "この字には切り分けられる筆端がありません。元の形を保っています。";
   $("sourceInfo").hidden=!design.native;
   if(design.native){
     const raw=personal.get(state.c).row[0];
     $("sourceInfo").textContent=raw[0].length+"本の輪郭で"+raw.scanned+"か所を調べ、"+cuts.length+"か所を選びました。番号は筆順と異なります。";
+  }
+  if(hasCraft(hand(),state.c)){
+    const text=craftSummary(adoptedDraft(hand(),state.c).stats);
+    $("sourceInfo").hidden=!text;
+    $("sourceInfo").textContent=text+"ここでは切り離せる筆端を編集できます。";
   }
   $("total").textContent=cuts.filter((t,i)=>t.ok&&design.enabled(i)).length+" / "+cuts.length+" か所を生成";
   const parts=cuts.filter((t,i)=>design.enabled(i));
@@ -128,12 +137,13 @@ function focusView(){
   const t=cuts[selected],on=design.enabled(selected);
   const [orig,now]=focusImage(t,mode,on,$("points").checked);
   $("originalTip").innerHTML=orig;$("newTip").innerHTML=now;
-  $("which").textContent=!on||!t.ok?"元の筆端":t.rejected?"直す前の案":t.moved?"位置を調整":t.seed?"別案":t.reason?"接触を調整":"標準案";
+  $("which").textContent=!on||!t.ok?"元の筆端":t.rejected?"直す前の案":t.moved?"位置を調整":t.seed?"別案":t.reason==="serif"?"手本の鱗":t.reason==="return"?"手本のはね":t.reason?"接触を調整":"標準案";
   $("curveCount").textContent=on&&t.ok?"角 "+t.knots.length+"　区間 "+t.segments:"元の形を維持";
   $("original").textContent=on?"元に戻す":"生成案を使う";
   $("standard").disabled=on&&!t.manual;
   $("explain").textContent=t.rejected?"輪郭が交差しそうなため、自動生成時の案を表示しています。":
     t.warning?"手動指定を優先しました。隣の画との接触や隙間を確認してください。":
+    on&&t.reason==="boundary"?"字枠に収めると画の重なりが変わるため、外側に伸びる先端を元に戻しました。":
     on&&t.reason==="contact"?"元の画との接触を保てる候補が見つからず、ここは元の先端を残しました。":
     !t.ok?"形が崩れるおそれがあり、元の画を残しました。別案を試せます。":
     !on?"この画は元の形を残しています。":
@@ -317,6 +327,7 @@ async function start(){
   $("openSource").onclick=readDialog;
   if(tipsData.transfer)connectTransfer();
   if(tipsData.pressure)connectPressure();
+  if(tipsData.craft)connectCraft();
   if(tipsData.portfolio)startPortfolio();
   if(tipsData.exchange){$("toTwins").hidden=false;startTwins()}
   $("save").onclick=saveDialog;

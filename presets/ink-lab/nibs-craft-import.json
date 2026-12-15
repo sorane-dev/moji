@@ -1,0 +1,2915 @@
+{
+ "plan": {
+  "schema": 2,
+  "level": 100,
+  "count": 633,
+  "sources": [
+   [
+    "KaiseiTokumin-Regular",
+    "other",
+    false,
+    "3fbdbec539369aed11bb1fa0cdda1d19ea246e795107357383dfa561848a427d"
+   ],
+   [
+    "WDXLLubrifontJPN-Regular",
+    "other",
+    true,
+    "f7a95e761a2d2c2ee6a90f8536e42ea9e50bae8840695f01704986e2bce34869"
+   ],
+   [
+    "SawarabiGothic-Regular",
+    "other",
+    true,
+    "04f2f9111bb69cb8d3706c27b44879c2c0fac593a11edf5cfe8cec1efc92c789"
+   ],
+   [
+    "ZenKakuGothicAntique-Bold",
+    "other",
+    true,
+    "c0c631a6a4e51d4c29c8c84c40fca30b820e966d9a521c039029a19b4e438c29"
+   ],
+   [
+    "NotoSerifCJK-Medium",
+    "related",
+    false,
+    "16fe6d7230f82155748e10e47420dd661a899a200e05a77ee029ab1eb0fb5f29"
+   ],
+   [
+    "ShipporiMincho-SemiBold",
+    "related",
+    false,
+    "bc7925544894a91466449adb73c6d943f50c3e53eb1c74d0673fe2dbafcd4d2d"
+   ],
+   [
+    "ZenOldMincho-Medium",
+    "related",
+    false,
+    "e60c7961e5110d0f08f902de43fe60865f1538845ff2092c779837257efac3bf"
+   ],
+   [
+    "ZenMaruGothic-Bold",
+    "related",
+    true,
+    "fe24426b9c8b5523a0146a8235c8674eccf0493af354a53ec895c3596d9eb745"
+   ],
+   [
+    "YujiBoku-Regular",
+    "expressive",
+    false,
+    "94fda16384f3bdac24376a000c57e99abfa314961bd89ef27badfb7410322003"
+   ],
+   [
+    "ZenAntiqueSoft-Regular",
+    "expressive",
+    false,
+    "ab566917267087f4ee3ee9662ce09ff13070e42c704e1e84b6de4c75457da1a5"
+   ],
+   [
+    "Yomogi-Regular",
+    "expressive",
+    true,
+    "ec280f473a03187292905618f24fdb08a6dcbf8620b52637e3b589fe745259b9"
+   ],
+   [
+    "ZenKurenaido-Regular",
+    "expressive",
+    true,
+    "58b8d930d9fc10c8a5810c085bae378dacb98d0779073ee6d53d919f19ee6a4f"
+   ]
+  ],
+  "letters": "d992e998029dbbab1aeb588cca096e09f695f19385e8da0de9caf3b237573151",
+  "panel": "一三中井口土大山川日春朝機海語青倹券励協幣択披搬李梨楚狭篠隷霧饗立父斧終谷必然恋糸示貝寒火少術烈化元孔宅礼巻己皆旨熊頃紫悪想忠念",
+  "selection": "All default samples and the extended print card.",
+  "pairs": "Original KAGE versus independent printed detector. Keep rejections.",
+  "primary": "Four-role mean arc error after rounding. Compare craft to edge.",
+  "secondary": [
+   "H rise and area",
+   "L/R breadth change",
+   "hook reach",
+   "signed turn sequence and F1"
+  ],
+  "arms": [
+   "KAGE",
+   "edge",
+   "craft"
+  ],
+  "page": "d26f8ac66e5a16d6a8cdd4390c66e2053ba49edb8b0dd80b9425b5e9fa30137c",
+  "modules": {
+   "practice": "123f1c66e0cd232e3a7a2673a2bf0d5934c11170cb404805135d21715c63737d",
+   "pressure": "2ab0b64d2bfeacd11791317234696f84c40fdae428c5498aabed4289c2605f24",
+   "edge": "553873ba3e603c9f00153ce1c10781565b82698363bb222b031ec9b746ea2ea8",
+   "finder": "98465459224b783784fdf48ae14645b16c6801319565829a7857281a683e7ef8",
+   "craft": "28eaf00514909eab08016ea37a934f3be52aa5b2c8f02048cf8d90fb3cb45dd7"
+  },
+  "worker": "1c5b0a9f23729036c10ad046b8adeca778a9cfbed1a7d149b9c395071915b809",
+  "craft_worker": "61eeb13c0288062f26388e3ff72043060680faf038932a077b5722effa5cf08e"
+ },
+ "id": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51",
+ "angle": 0.4,
+ "window": 2.5,
+ "stations": [
+  0.12,
+  0.33,
+  0.52,
+  0.7
+ ],
+ "groups": {
+  "all": {
+   "ends": 18997,
+   "letters": 622,
+   "active": [
+    18905,
+    18917,
+    10472
+   ],
+   "mean": {
+    "KAGE": 22.87856,
+    "edge": 12.165316,
+    "craft": 11.797553
+   },
+   "delta": -0.367763,
+   "outcome": [
+    10058,
+    8924,
+    15
+   ],
+   "roles": {
+    "horizontal": {
+     "n": 9076,
+     "active": [
+      9055,
+      9062,
+      6068
+     ],
+     "KAGE": {
+      "arc": 19.068105,
+      "offset": 9.224474,
+      "sequence": 0.15833,
+      "area": 904.761641,
+      "F1": 0.139892
+     },
+     "edge": {
+      "arc": 12.188412,
+      "offset": 4.032512,
+      "sequence": 0.925518,
+      "area": 385.20317,
+      "F1": 0.671384
+     },
+     "craft": {
+      "arc": 12.118807,
+      "offset": 3.887181,
+      "sequence": 0.929815,
+      "area": 370.119695,
+      "F1": 0.673353
+     }
+    },
+    "left": {
+     "n": 6051,
+     "active": [
+      6011,
+      6018,
+      2788
+     ],
+     "KAGE": {
+      "arc": 18.206673,
+      "offset": 24.788272,
+      "sequence": 0.150223,
+      "width": 16.610868,
+      "change": 8.450691,
+      "F1": 0.242673
+     },
+     "edge": {
+      "arc": 14.173799,
+      "offset": 15.158005,
+      "sequence": 0.821682,
+      "width": 8.488633,
+      "change": 5.780209,
+      "F1": 0.750571
+     },
+     "craft": {
+      "arc": 13.645838,
+      "offset": 14.97488,
+      "sequence": 0.821517,
+      "width": 6.796019,
+      "change": 5.39907,
+      "F1": 0.759781
+     }
+    },
+    "right": {
+     "n": 1350,
+     "active": [
+      1347,
+      1348,
+      660
+     ],
+     "KAGE": {
+      "arc": 24.615868,
+      "offset": 39.613218,
+      "sequence": 0.183704,
+      "width": 34.224424,
+      "change": 10.023782,
+      "F1": 0.092095
+     },
+     "edge": {
+      "arc": 10.309855,
+      "offset": 16.426696,
+      "sequence": 0.898519,
+      "width": 8.635694,
+      "change": 6.94035,
+      "F1": 0.86072
+     },
+     "craft": {
+      "arc": 9.743505,
+      "offset": 16.39684,
+      "sequence": 0.901481,
+      "width": 6.600753,
+      "change": 6.443898,
+      "F1": 0.861538
+     }
+    },
+    "hook": {
+     "n": 2520,
+     "active": [
+      2492,
+      2489,
+      956
+     ],
+     "KAGE": {
+      "arc": 29.623594,
+      "offset": 25.22184,
+      "sequence": 0.000794,
+      "F1": 0.146393
+     },
+     "edge": {
+      "arc": 11.9892,
+      "offset": 14.949131,
+      "sequence": 0.684524,
+      "F1": 0.751595
+     },
+     "craft": {
+      "arc": 11.682063,
+      "offset": 14.879137,
+      "sequence": 0.681349,
+      "F1": 0.750215
+     }
+    }
+   },
+   "characters95": [
+    -0.435594,
+    -0.302963
+   ]
+  },
+  "other": {
+   "ends": 5146,
+   "letters": 616,
+   "active": [
+    5114,
+    5120,
+    3643
+   ],
+   "mean": {
+    "KAGE": 23.055206,
+    "edge": 12.512729,
+    "craft": 12.182792
+   },
+   "delta": -0.329937,
+   "outcome": [
+    2452,
+    2689,
+    5
+   ],
+   "roles": {
+    "horizontal": {
+     "n": 2578,
+     "active": [
+      2574,
+      2575,
+      2479
+     ],
+     "KAGE": {
+      "arc": 18.739862,
+      "offset": 4.470438,
+      "sequence": 0.548875,
+      "area": 416.937158,
+      "F1": 0.178889
+     },
+     "edge": {
+      "arc": 13.938939,
+      "offset": 3.33112,
+      "sequence": 0.986036,
+      "area": 285.157526,
+      "F1": 0.643863
+     },
+     "craft": {
+      "arc": 14.278947,
+      "offset": 3.441793,
+      "sequence": 0.985648,
+      "area": 291.369733,
+      "F1": 0.645818
+     }
+    },
+    "left": {
+     "n": 1520,
+     "active": [
+      1502,
+      1507,
+      730
+     ],
+     "KAGE": {
+      "arc": 21.559864,
+      "offset": 35.66974,
+      "sequence": 0.511184,
+      "width": 24.18765,
+      "change": 9.54456,
+      "F1": 0.038551
+     },
+     "edge": {
+      "arc": 14.689595,
+      "offset": 17.139838,
+      "sequence": 0.786184,
+      "width": 9.557856,
+      "change": 5.796329,
+      "F1": 0.581167
+     },
+     "craft": {
+      "arc": 14.060466,
+      "offset": 17.178397,
+      "sequence": 0.7875,
+      "width": 7.07732,
+      "change": 5.794882,
+      "F1": 0.612717
+     }
+    },
+    "right": {
+     "n": 368,
+     "active": [
+      367,
+      367,
+      231
+     ],
+     "KAGE": {
+      "arc": 24.500061,
+      "offset": 31.209269,
+      "sequence": 0.603261,
+      "width": 30.044106,
+      "change": 11.281077,
+      "F1": 0.212521
+     },
+     "edge": {
+      "arc": 10.421114,
+      "offset": 16.236068,
+      "sequence": 0.964674,
+      "width": 9.186011,
+      "change": 5.903568,
+      "F1": 0.853377
+     },
+     "craft": {
+      "arc": 9.859924,
+      "offset": 16.748995,
+      "sequence": 0.964674,
+      "width": 6.341837,
+      "change": 5.633283,
+      "F1": 0.861614
+     }
+    },
+    "hook": {
+     "n": 680,
+     "active": [
+      671,
+      671,
+      203
+     ],
+     "KAGE": {
+      "arc": 27.421034,
+      "offset": 25.58458,
+      "sequence": 0.0,
+      "F1": 0.128084
+     },
+     "edge": {
+      "arc": 11.001269,
+      "offset": 14.431211,
+      "sequence": 0.813235,
+      "F1": 0.841624
+     },
+     "craft": {
+      "arc": 10.531832,
+      "offset": 13.978489,
+      "sequence": 0.813235,
+      "F1": 0.838193
+     }
+    }
+   },
+   "characters95": [
+    -0.43742,
+    -0.220919
+   ]
+  },
+  "related": {
+   "ends": 7874,
+   "letters": 615,
+   "active": [
+    7844,
+    7851,
+    6089
+   ],
+   "mean": {
+    "KAGE": 19.947035,
+    "edge": 9.955688,
+    "craft": 9.38323
+   },
+   "delta": -0.572459,
+   "outcome": [
+    4653,
+    3215,
+    6
+   ],
+   "roles": {
+    "horizontal": {
+     "n": 3763,
+     "active": [
+      3753,
+      3758,
+      2849
+     ],
+     "KAGE": {
+      "arc": 16.744758,
+      "offset": 8.039266,
+      "sequence": 0.0,
+      "area": 950.369217,
+      "F1": 0.136801
+     },
+     "edge": {
+      "arc": 9.847015,
+      "offset": 3.380516,
+      "sequence": 0.969439,
+      "area": 359.798235,
+      "F1": 0.775416
+     },
+     "craft": {
+      "arc": 9.589507,
+      "offset": 3.05088,
+      "sequence": 0.981398,
+      "area": 320.035839,
+      "F1": 0.77683
+     }
+    },
+    "left": {
+     "n": 2597,
+     "active": [
+      2586,
+      2589,
+      2058
+     ],
+     "KAGE": {
+      "arc": 16.021613,
+      "offset": 17.936004,
+      "sequence": 0.00077,
+      "width": 14.684261,
+      "change": 6.829767,
+      "F1": 0.445944
+     },
+     "edge": {
+      "arc": 13.079439,
+      "offset": 12.038985,
+      "sequence": 0.917597,
+      "width": 10.040724,
+      "change": 5.029171,
+      "F1": 0.929709
+     },
+     "craft": {
+      "arc": 12.299085,
+      "offset": 11.709479,
+      "sequence": 0.919908,
+      "width": 7.584503,
+      "change": 4.399901,
+      "F1": 0.933005
+     }
+    },
+    "right": {
+     "n": 548,
+     "active": [
+      547,
+      548,
+      429
+     ],
+     "KAGE": {
+      "arc": 23.012087,
+      "offset": 42.730668,
+      "sequence": 0.0,
+      "width": 33.133699,
+      "change": 10.192019,
+      "F1": 0.0
+     },
+     "edge": {
+      "arc": 8.170618,
+      "offset": 11.670312,
+      "sequence": 0.990876,
+      "width": 7.386567,
+      "change": 4.20183,
+      "F1": 0.971628
+     },
+     "craft": {
+      "arc": 7.302599,
+      "offset": 10.710285,
+      "sequence": 0.990876,
+      "width": 4.522233,
+      "change": 3.250433,
+      "F1": 0.97073
+     }
+    },
+    "hook": {
+     "n": 966,
+     "active": [
+      958,
+      956,
+      753
+     ],
+     "KAGE": {
+      "arc": 24.009682,
+      "offset": 22.656181,
+      "sequence": 0.0,
+      "F1": 0.116212
+     },
+     "edge": {
+      "arc": 8.725682,
+      "offset": 11.686787,
+      "sequence": 0.980331,
+      "F1": 0.935519
+     },
+     "craft": {
+      "arc": 8.341728,
+      "offset": 11.524227,
+      "sequence": 0.978261,
+      "F1": 0.934934
+     }
+    }
+   },
+   "characters95": [
+    -0.677262,
+    -0.469463
+   ]
+  },
+  "expressive": {
+   "ends": 5977,
+   "letters": 621,
+   "active": [
+    5947,
+    5946,
+    740
+   ],
+   "mean": {
+    "KAGE": 26.340188,
+    "edge": 14.569831,
+    "craft": 14.421709
+   },
+   "delta": -0.148121,
+   "outcome": [
+    2953,
+    3020,
+    4
+   ],
+   "roles": {
+    "horizontal": {
+     "n": 2735,
+     "active": [
+      2728,
+      2729,
+      740
+     ],
+     "KAGE": {
+      "arc": 22.574124,
+      "offset": 15.336301,
+      "sequence": 0.008044,
+      "area": 1301.833017,
+      "F1": 0.096137
+     },
+     "edge": {
+      "arc": 13.759826,
+      "offset": 5.590701,
+      "sequence": 0.808044,
+      "area": 514.459637,
+      "F1": 0.060228
+     },
+     "craft": {
+      "arc": 13.56265,
+      "offset": 5.457642,
+      "sequence": 0.806216,
+      "area": 513.257885,
+      "F1": 0.064921
+     }
+    },
+    "left": {
+     "n": 1934,
+     "active": [
+      1923,
+      1922,
+      0
+     ],
+     "KAGE": {
+      "arc": 18.505407,
+      "offset": 25.437449,
+      "sequence": 0.067218,
+      "width": 13.243078,
+      "change": 9.767576,
+      "F1": 0.084026
+     },
+     "edge": {
+      "arc": 15.237937,
+      "offset": 17.788672,
+      "sequence": 0.720786,
+      "width": 5.564123,
+      "change": 6.776042,
+      "F1": 0.281592
+     },
+     "craft": {
+      "arc": 15.128404,
+      "offset": 17.627879,
+      "sequence": 0.716132,
+      "width": 5.516148,
+      "change": 6.429684,
+      "F1": 0.283047
+     }
+    },
+    "right": {
+     "n": 434,
+     "active": [
+      433,
+      433,
+      0
+     ],
+     "KAGE": {
+      "arc": 26.739115,
+      "offset": 42.802827,
+      "sequence": 0.059908,
+      "width": 39.146255,
+      "change": 8.74526,
+      "F1": 0.115909
+     },
+     "edge": {
+      "arc": 12.916671,
+      "offset": 22.594093,
+      "sequence": 0.725806,
+      "width": 9.746305,
+      "change": 11.277321,
+      "F1": 0.115502
+     },
+     "craft": {
+      "arc": 12.726855,
+      "offset": 23.278497,
+      "sequence": 0.735023,
+      "width": 9.444785,
+      "change": 11.163542,
+      "F1": 0.108434
+     }
+    },
+    "hook": {
+     "n": 874,
+     "active": [
+      863,
+      862,
+      0
+     ],
+     "KAGE": {
+      "arc": 37.542105,
+      "offset": 27.775344,
+      "sequence": 0.002288,
+      "F1": 0.197654
+     },
+     "edge": {
+      "arc": 16.364889,
+      "offset": 18.957837,
+      "sequence": 0.257437,
+      "F1": 0.203947
+     },
+     "craft": {
+      "arc": 16.268928,
+      "offset": 19.287927,
+      "sequence": 0.250572,
+      "F1": 0.20022
+     }
+    }
+   },
+   "characters95": [
+    -0.237267,
+    -0.055656
+   ]
+  }
+ },
+ "faces": {
+  "KaiseiTokumin-Regular": {
+   "group": "other",
+   "hand": {
+    "name": "KaiseiTokumin-Regular",
+    "sha": "3fbdbec539369aed11bb1fa0cdda1d19ea246e795107357383dfa561848a427d",
+    "policy": {
+     "sans": false,
+     "mass": [
+      5.5293595,
+      3.0625,
+      0.1215427,
+      0.1782236,
+      0.2647642
+     ],
+     "smooth": false,
+     "counts": [
+      50,
+      45,
+      18,
+      23
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "72d705ba14477dbb9ba71b6256a928f3468ce2c37ca16804746ce56fff9ead22",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 610,
+    "lost": [],
+    "candidates": 2367,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 2263,
+    "letters": 609,
+    "active": [
+     2253,
+     2254,
+     1060
+    ],
+    "mean": {
+     "KAGE": 20.556142,
+     "edge": 10.512773,
+     "craft": 10.571916
+    },
+    "delta": 0.059143,
+    "outcome": [
+     1019,
+     1240,
+     4
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 1113,
+      "active": [
+       1111,
+       1111,
+       1060
+      ],
+      "KAGE": {
+       "arc": 17.778728,
+       "offset": 7.546558,
+       "sequence": 0.0,
+       "area": 896.517303,
+       "F1": 0.067754
+      },
+      "edge": {
+       "arc": 12.682237,
+       "offset": 5.376886,
+       "sequence": 0.972147,
+       "area": 575.479208,
+       "F1": 0.583554
+      },
+      "craft": {
+       "arc": 13.511538,
+       "offset": 5.624841,
+       "sequence": 0.971249,
+       "area": 587.235037,
+       "F1": 0.53081
+      }
+     },
+     "left": {
+      "n": 741,
+      "active": [
+       739,
+       740,
+       0
+      ],
+      "KAGE": {
+       "arc": 13.482557,
+       "offset": 18.170813,
+       "sequence": 0.11336,
+       "width": 6.437879,
+       "change": 4.749569,
+       "F1": 0.112985
+      },
+      "edge": {
+       "arc": 11.173545,
+       "offset": 10.850964,
+       "sequence": 0.641026,
+       "width": 5.813519,
+       "change": 6.788139,
+       "F1": 0.03271
+      },
+      "craft": {
+       "arc": 11.08025,
+       "offset": 10.438418,
+       "sequence": 0.643725,
+       "width": 5.894132,
+       "change": 6.776707,
+       "F1": 0.046948
+      }
+     },
+     "right": {
+      "n": 137,
+      "active": [
+       136,
+       136,
+       0
+      ],
+      "KAGE": {
+       "arc": 26.803244,
+       "offset": 19.914179,
+       "sequence": 0.0,
+       "width": 20.326433,
+       "change": 21.869792,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 7.871414,
+       "offset": 7.623111,
+       "sequence": 0.970803,
+       "width": 6.916656,
+       "change": 8.853409,
+       "F1": 0.871795
+      },
+      "craft": {
+       "arc": 7.881477,
+       "offset": 7.574894,
+       "sequence": 0.970803,
+       "width": 6.999171,
+       "change": 9.064141,
+       "F1": 0.879121
+      }
+     },
+     "hook": {
+      "n": 272,
+      "active": [
+       267,
+       267,
+       0
+      ],
+      "KAGE": {
+       "arc": 24.16004,
+       "offset": 22.51332,
+       "sequence": 0.0,
+       "F1": 0.071016
+      },
+      "edge": {
+       "arc": 10.323897,
+       "offset": 14.271579,
+       "sequence": 0.639706,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 9.814398,
+       "offset": 13.565836,
+       "sequence": 0.639706,
+       "F1": 0.0
+      }
+     }
+    }
+   }
+  },
+  "WDXLLubrifontJPN-Regular": {
+   "group": "other",
+   "hand": {
+    "name": "WDXLLubrifontJPN-Regular",
+    "sha": "f7a95e761a2d2c2ee6a90f8536e42ea9e50bae8840695f01704986e2bce34869",
+    "policy": {
+     "sans": true,
+     "mass": [
+      5.9242667,
+      5.90625,
+      0.1635404,
+      0.2487904,
+      0.4114606
+     ],
+     "smooth": true,
+     "counts": [
+      2,
+      27,
+      0,
+      5
+     ],
+     "used": [
+      false,
+      true,
+      false,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "b893ec1c991c8ae60230d5aa0024ed93577304cb782840f64d8845e20b12ed4f",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 401,
+    "lost": [],
+    "candidates": 660,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 99,
+    "letters": 85,
+    "active": [
+     97,
+     97,
+     0
+    ],
+    "mean": {
+     "KAGE": null,
+     "edge": null,
+     "craft": null
+    },
+    "delta": null,
+    "outcome": [
+     53,
+     46,
+     0
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 46,
+      "active": [
+       45,
+       45,
+       0
+      ],
+      "KAGE": {
+       "arc": 20.021178,
+       "offset": 1.586538,
+       "sequence": 0.0,
+       "area": 139.942589,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 14.838463,
+       "offset": 3.912011,
+       "sequence": 0.978261,
+       "area": 332.923516,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 14.608912,
+       "offset": 4.109243,
+       "sequence": 0.978261,
+       "area": 351.625141,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 37,
+      "active": [
+       37,
+       37,
+       0
+      ],
+      "KAGE": {
+       "arc": 37.140333,
+       "offset": 33.743372,
+       "sequence": 0.0,
+       "width": 50.778205,
+       "change": 24.654691,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 32.111927,
+       "offset": 29.97354,
+       "sequence": 1.0,
+       "width": 19.767418,
+       "change": 15.194553,
+       "F1": 1.0
+      },
+      "craft": {
+       "arc": 32.106314,
+       "offset": 29.077492,
+       "sequence": 1.0,
+       "width": 19.650941,
+       "change": 16.20468,
+       "F1": 1.0
+      }
+     },
+     "right": {
+      "n": 0
+     },
+     "hook": {
+      "n": 16,
+      "active": [
+       15,
+       15,
+       0
+      ],
+      "KAGE": {
+       "arc": 33.053147,
+       "offset": 39.954948,
+       "sequence": 0.0,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 25.061212,
+       "offset": 35.053131,
+       "sequence": 0.9375,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 23.290166,
+       "offset": 31.620326,
+       "sequence": 0.9375,
+       "F1": 0.0
+      }
+     }
+    }
+   }
+  },
+  "SawarabiGothic-Regular": {
+   "group": "other",
+   "hand": {
+    "name": "SawarabiGothic-Regular",
+    "sha": "04f2f9111bb69cb8d3706c27b44879c2c0fac593a11edf5cfe8cec1efc92c789",
+    "policy": {
+     "sans": true,
+     "mass": [
+      5.1988221,
+      4.96875,
+      0.1555058,
+      0.2279471,
+      0.3857928
+     ],
+     "smooth": false,
+     "counts": [
+      38,
+      39,
+      20,
+      20
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    "archive": "82b10af8abe45962332969e883a05fc091e9979b0a6549eba97c7b5b2114a627",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 434,
+    "active": 415,
+    "lost": [],
+    "candidates": 1378,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 1122,
+    "letters": 400,
+    "active": [
+     1113,
+     1119,
+     933
+    ],
+    "mean": {
+     "KAGE": 21.673723,
+     "edge": 14.259871,
+     "craft": 14.309597
+    },
+    "delta": 0.049727,
+    "outcome": [
+     472,
+     650,
+     0
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 594,
+      "active": [
+       593,
+       594,
+       594
+      ],
+      "KAGE": {
+       "arc": 15.422115,
+       "offset": 4.535751,
+       "sequence": 0.994949,
+       "area": 64.925527,
+       "F1": 0.510478
+      },
+      "edge": {
+       "arc": 14.216815,
+       "offset": 3.484323,
+       "sequence": 0.994949,
+       "area": 80.703127,
+       "F1": 0.696563
+      },
+      "craft": {
+       "arc": 14.755357,
+       "offset": 3.481682,
+       "sequence": 0.994949,
+       "area": 81.535298,
+       "F1": 0.681475
+      }
+     },
+     "left": {
+      "n": 248,
+      "active": [
+       240,
+       246,
+       246
+      ],
+      "KAGE": {
+       "arc": 24.757947,
+       "offset": 47.693262,
+       "sequence": 0.887097,
+       "width": 25.472671,
+       "change": 15.929635,
+       "F1": 0.019194
+      },
+      "edge": {
+       "arc": 17.903164,
+       "offset": 34.663754,
+       "sequence": 0.850806,
+       "width": 8.706529,
+       "change": 5.85414,
+       "F1": 0.594385
+      },
+      "craft": {
+       "arc": 17.373314,
+       "offset": 34.777384,
+       "sequence": 0.850806,
+       "width": 6.898466,
+       "change": 5.511508,
+       "F1": 0.64666
+      }
+     },
+     "right": {
+      "n": 93,
+      "active": [
+       93,
+       93,
+       93
+      ],
+      "KAGE": {
+       "arc": 18.506062,
+       "offset": 28.703132,
+       "sequence": 0.924731,
+       "width": 20.815153,
+       "change": 7.41088,
+       "F1": 0.401042
+      },
+      "edge": {
+       "arc": 12.296791,
+       "offset": 27.068455,
+       "sequence": 0.924731,
+       "width": 6.780816,
+       "change": 5.312503,
+       "F1": 0.838542
+      },
+      "craft": {
+       "arc": 12.420896,
+       "offset": 27.352177,
+       "sequence": 0.924731,
+       "width": 6.331525,
+       "change": 5.030579,
+       "F1": 0.84375
+      }
+     },
+     "hook": {
+      "n": 187,
+      "active": [
+       187,
+       186,
+       0
+      ],
+      "KAGE": {
+       "arc": 28.008769,
+       "offset": 28.010552,
+       "sequence": 0.0,
+       "F1": 0.219291
+      },
+      "edge": {
+       "arc": 12.622711,
+       "offset": 18.135698,
+       "sequence": 0.887701,
+       "F1": 0.915254
+      },
+      "craft": {
+       "arc": 12.688823,
+       "offset": 18.406434,
+       "sequence": 0.882353,
+       "F1": 0.902471
+      }
+     }
+    }
+   }
+  },
+  "ZenKakuGothicAntique-Bold": {
+   "group": "other",
+   "hand": {
+    "name": "ZenKakuGothicAntique-Bold",
+    "sha": "c0c631a6a4e51d4c29c8c84c40fca30b820e966d9a521c039029a19b4e438c29",
+    "policy": {
+     "sans": true,
+     "mass": [
+      7.9243882,
+      7.71875,
+      0.2271721,
+      0.311281,
+      0.4773577
+     ],
+     "smooth": false,
+     "counts": [
+      35,
+      32,
+      20,
+      16
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "archive": "6bae0acf439092a922a2fb2107ff31c07c3d42e53d8fcd9bac3207a1b64375e9",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 601,
+    "lost": [],
+    "candidates": 1746,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 1662,
+    "letters": 596,
+    "active": [
+     1651,
+     1650,
+     1650
+    ],
+    "mean": {
+     "KAGE": 27.570579,
+     "edge": 13.360369,
+     "craft": 12.271855
+    },
+    "delta": -1.088514,
+    "outcome": [
+     908,
+     753,
+     1
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 825,
+      "active": [
+       825,
+       825,
+       825
+      ],
+      "KAGE": {
+       "arc": 22.353854,
+       "offset": 0.434245,
+       "sequence": 0.998788,
+       "area": 38.832864,
+       "F1": 0.132041
+      },
+      "edge": {
+       "arc": 15.384118,
+       "offset": 0.4285,
+       "sequence": 0.998788,
+       "area": 38.031037,
+       "F1": 0.647486
+      },
+      "craft": {
+       "arc": 14.952837,
+       "offset": 0.430726,
+       "sequence": 0.998788,
+       "area": 39.941639,
+       "F1": 0.699576
+      }
+     },
+     "left": {
+      "n": 494,
+      "active": [
+       486,
+       484,
+       484
+      ],
+      "KAGE": {
+       "arc": 30.903353,
+       "offset": 56.026312,
+       "sequence": 0.95749,
+       "width": 48.175594,
+       "change": 12.399853,
+       "F1": 0.005988
+      },
+      "edge": {
+       "arc": 17.04547,
+       "offset": 16.814489,
+       "sequence": 0.955466,
+       "width": 14.837066,
+       "change": 3.575675,
+       "F1": 0.691654
+      },
+      "craft": {
+       "arc": 15.516047,
+       "offset": 17.56202,
+       "sequence": 0.955466,
+       "width": 8.000144,
+       "change": 3.684722,
+       "F1": 0.715642
+      }
+     },
+     "right": {
+      "n": 138,
+      "active": [
+       138,
+       138,
+       138
+      ],
+      "KAGE": {
+       "arc": 26.253002,
+       "offset": 44.111428,
+       "sequence": 0.985507,
+       "width": 45.910874,
+       "change": 3.377266,
+       "F1": 0.186715
+      },
+      "edge": {
+       "arc": 11.688296,
+       "offset": 17.486525,
+       "sequence": 0.985507,
+       "width": 13.059813,
+       "change": 3.373428,
+       "F1": 0.854578
+      },
+      "craft": {
+       "arc": 10.098163,
+       "offset": 18.710995,
+       "sequence": 0.985507,
+       "width": 5.696217,
+       "change": 2.633455,
+       "F1": 0.86535
+      }
+     },
+     "hook": {
+      "n": 205,
+      "active": [
+       202,
+       203,
+       203
+      ],
+      "KAGE": {
+       "arc": 30.772109,
+       "offset": 26.32507,
+       "sequence": 0.0,
+       "F1": 0.103187
+      },
+      "edge": {
+       "arc": 9.323594,
+       "offset": 9.654286,
+       "sequence": 0.965854,
+       "F1": 0.923261
+      },
+      "craft": {
+       "arc": 8.520375,
+       "offset": 9.109936,
+       "sequence": 0.970732,
+       "F1": 0.927885
+      }
+     }
+    }
+   }
+  },
+  "NotoSerifCJK-Medium": {
+   "group": "related",
+   "hand": {
+    "name": "NotoSerifCJK-Medium",
+    "sha": "16fe6d7230f82155748e10e47420dd661a899a200e05a77ee029ab1eb0fb5f29",
+    "policy": {
+     "sans": false,
+     "mass": [
+      5.2039308,
+      1.90625,
+      0.1044726,
+      0.1695256,
+      0.2849365
+     ],
+     "smooth": false,
+     "counts": [
+      42,
+      46,
+      18,
+      22
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "archive": "8ffa6c11cd53446dcb66b877279df81915ec80c32bfc524b2e713c03cc29d62b",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 608,
+    "lost": [],
+    "candidates": 2171,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 2098,
+    "letters": 606,
+    "active": [
+     2092,
+     2094,
+     2094
+    ],
+    "mean": {
+     "KAGE": 17.015958,
+     "edge": 8.956077,
+     "craft": 8.489464
+    },
+    "delta": -0.466614,
+    "outcome": [
+     1377,
+     719,
+     2
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 974,
+      "active": [
+       971,
+       973,
+       973
+      ],
+      "KAGE": {
+       "arc": 14.807577,
+       "offset": 9.991105,
+       "sequence": 0.0,
+       "area": 934.233087,
+       "F1": 0.318607
+      },
+      "edge": {
+       "arc": 8.249712,
+       "offset": 3.657397,
+       "sequence": 0.9846,
+       "area": 394.875817,
+       "F1": 0.815345
+      },
+      "craft": {
+       "arc": 7.614884,
+       "offset": 3.197512,
+       "sequence": 0.985626,
+       "area": 326.675354,
+       "F1": 0.816988
+      }
+     },
+     "left": {
+      "n": 725,
+      "active": [
+       723,
+       724,
+       724
+      ],
+      "KAGE": {
+       "arc": 12.627218,
+       "offset": 16.955286,
+       "sequence": 0.0,
+       "width": 5.075841,
+       "change": 4.979762,
+       "F1": 0.595013
+      },
+      "edge": {
+       "arc": 11.883967,
+       "offset": 10.900005,
+       "sequence": 0.907586,
+       "width": 8.908744,
+       "change": 3.626613,
+       "F1": 0.94463
+      },
+      "craft": {
+       "arc": 11.235094,
+       "offset": 10.524187,
+       "sequence": 0.908966,
+       "width": 6.732548,
+       "change": 3.106511,
+       "F1": 0.944982
+      }
+     },
+     "right": {
+      "n": 144,
+      "active": [
+       144,
+       144,
+       144
+      ],
+      "KAGE": {
+       "arc": 20.839798,
+       "offset": 40.314108,
+       "sequence": 0.0,
+       "width": 24.777343,
+       "change": 9.98632,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 7.008527,
+       "offset": 9.655098,
+       "sequence": 1.0,
+       "width": 6.298547,
+       "change": 2.387522,
+       "F1": 0.986111
+      },
+      "craft": {
+       "arc": 6.368021,
+       "offset": 8.385085,
+       "sequence": 1.0,
+       "width": 3.328517,
+       "change": 1.869581,
+       "F1": 0.988426
+      }
+     },
+     "hook": {
+      "n": 255,
+      "active": [
+       254,
+       253,
+       253
+      ],
+      "KAGE": {
+       "arc": 19.789241,
+       "offset": 23.158803,
+       "sequence": 0.0,
+       "F1": 0.192286
+      },
+      "edge": {
+       "arc": 8.682103,
+       "offset": 13.575977,
+       "sequence": 0.992157,
+       "F1": 0.934202
+      },
+      "craft": {
+       "arc": 8.739855,
+       "offset": 13.980515,
+       "sequence": 0.988235,
+       "F1": 0.919271
+      }
+     }
+    }
+   }
+  },
+  "ShipporiMincho-SemiBold": {
+   "group": "related",
+   "hand": {
+    "name": "ShipporiMincho-SemiBold",
+    "sha": "bc7925544894a91466449adb73c6d943f50c3e53eb1c74d0673fe2dbafcd4d2d",
+    "policy": {
+     "sans": false,
+     "mass": [
+      5.835639,
+      1.9375,
+      0.1173171,
+      0.1891375,
+      0.3127952
+     ],
+     "smooth": false,
+     "counts": [
+      37,
+      46,
+      19,
+      22
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      true,
+      true,
+      true
+     ]
+    },
+    "archive": "ad4d5758e484bd0a36c919ba2c3bb4170a020ca71972f740782272a21f9c6ba9",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 602,
+    "lost": [],
+    "candidates": 2012,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 1951,
+    "letters": 597,
+    "active": [
+     1946,
+     1947,
+     1921
+    ],
+    "mean": {
+     "KAGE": 20.487319,
+     "edge": 10.129219,
+     "craft": 9.300332
+    },
+    "delta": -0.828887,
+    "outcome": [
+     1190,
+     759,
+     2
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 894,
+      "active": [
+       892,
+       893,
+       867
+      ],
+      "KAGE": {
+       "arc": 16.916267,
+       "offset": 15.617715,
+       "sequence": 0.0,
+       "area": 2071.428259,
+       "F1": 0.035936
+      },
+      "edge": {
+       "arc": 9.103341,
+       "offset": 4.885415,
+       "sequence": 0.916107,
+       "area": 562.413092,
+       "F1": 0.668108
+      },
+      "craft": {
+       "arc": 8.931077,
+       "offset": 4.425057,
+       "sequence": 0.963087,
+       "area": 496.185397,
+       "F1": 0.666667
+      }
+     },
+     "left": {
+      "n": 666,
+      "active": [
+       665,
+       665,
+       665
+      ],
+      "KAGE": {
+       "arc": 13.707759,
+       "offset": 16.672001,
+       "sequence": 0.0,
+       "width": 6.304582,
+       "change": 6.195754,
+       "F1": 0.586977
+      },
+      "edge": {
+       "arc": 12.879766,
+       "offset": 10.734645,
+       "sequence": 0.906907,
+       "width": 9.553614,
+       "change": 4.657319,
+       "F1": 0.91474
+      },
+      "craft": {
+       "arc": 12.020304,
+       "offset": 10.158687,
+       "sequence": 0.906907,
+       "width": 7.134508,
+       "change": 3.957247,
+       "F1": 0.91763
+      }
+     },
+     "right": {
+      "n": 140,
+      "active": [
+       140,
+       140,
+       140
+      ],
+      "KAGE": {
+       "arc": 25.708024,
+       "offset": 44.711293,
+       "sequence": 0.0,
+       "width": 35.685238,
+       "change": 12.969432,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 8.770608,
+       "offset": 17.393053,
+       "sequence": 1.0,
+       "width": 9.111341,
+       "change": 2.973006,
+       "F1": 0.964286
+      },
+      "craft": {
+       "arc": 7.438719,
+       "offset": 16.182636,
+       "sequence": 1.0,
+       "width": 4.614358,
+       "change": 2.586134,
+       "F1": 0.959524
+      }
+     },
+     "hook": {
+      "n": 251,
+      "active": [
+       249,
+       249,
+       249
+      ],
+      "KAGE": {
+       "arc": 25.617226,
+       "offset": 27.762088,
+       "sequence": 0.0,
+       "F1": 0.042069
+      },
+      "edge": {
+       "arc": 9.76316,
+       "offset": 13.860859,
+       "sequence": 0.988048,
+       "F1": 0.908609
+      },
+      "craft": {
+       "arc": 8.811227,
+       "offset": 13.214553,
+       "sequence": 0.988048,
+       "F1": 0.92053
+      }
+     }
+    }
+   }
+  },
+  "ZenOldMincho-Medium": {
+   "group": "related",
+   "hand": {
+    "name": "ZenOldMincho-Medium",
+    "sha": "e60c7961e5110d0f08f902de43fe60865f1538845ff2092c779837257efac3bf",
+    "policy": {
+     "sans": false,
+     "mass": [
+      5.2119274,
+      1.84375,
+      0.1027827,
+      0.1682404,
+      0.2761626
+     ],
+     "smooth": false,
+     "counts": [
+      41,
+      39,
+      16,
+      20
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      true,
+      true,
+      true
+     ]
+    },
+    "archive": "e68a6a1139a730bf5ed4649f4606574aec53c8cf741800532bad0fbaf984d6c4",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 604,
+    "lost": [],
+    "candidates": 2215,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 2116,
+    "letters": 602,
+    "active": [
+     2112,
+     2112,
+     2074
+    ],
+    "mean": {
+     "KAGE": 17.479696,
+     "edge": 8.979013,
+     "craft": 8.494908
+    },
+    "delta": -0.484105,
+    "outcome": [
+     1138,
+     976,
+     2
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 1048,
+      "active": [
+       1048,
+       1047,
+       1009
+      ],
+      "KAGE": {
+       "arc": 12.30129,
+       "offset": 5.35794,
+       "sequence": 0.0,
+       "area": 690.662844,
+       "F1": 0.005216
+      },
+      "edge": {
+       "arc": 7.813397,
+       "offset": 3.473492,
+       "sequence": 0.985687,
+       "area": 349.769296,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 8.110837,
+       "offset": 3.359397,
+       "sequence": 0.984733,
+       "area": 352.569791,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 670,
+      "active": [
+       668,
+       669,
+       669
+      ],
+      "KAGE": {
+       "arc": 13.559486,
+       "offset": 16.783837,
+       "sequence": 0.002985,
+       "width": 6.523876,
+       "change": 6.369743,
+       "F1": 0.373346
+      },
+      "edge": {
+       "arc": 13.225696,
+       "offset": 11.458906,
+       "sequence": 0.919403,
+       "width": 11.743479,
+       "change": 3.296449,
+       "F1": 0.94247
+      },
+      "craft": {
+       "arc": 12.14812,
+       "offset": 11.404059,
+       "sequence": 0.925373,
+       "width": 7.759521,
+       "change": 3.254989,
+       "F1": 0.948755
+      }
+     },
+     "right": {
+      "n": 145,
+      "active": [
+       145,
+       145,
+       145
+      ],
+      "KAGE": {
+       "arc": 23.251068,
+       "offset": 56.917081,
+       "sequence": 0.0,
+       "width": 28.246239,
+       "change": 13.205016,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 7.762625,
+       "offset": 8.803642,
+       "sequence": 0.986207,
+       "width": 6.155294,
+       "change": 2.262624,
+       "F1": 0.969072
+      },
+      "craft": {
+       "arc": 7.014467,
+       "offset": 8.257358,
+       "sequence": 0.986207,
+       "width": 4.042979,
+       "change": 1.694904,
+       "F1": 0.965636
+      }
+     },
+     "hook": {
+      "n": 253,
+      "active": [
+       251,
+       251,
+       251
+      ],
+      "KAGE": {
+       "arc": 20.806941,
+       "offset": 14.26446,
+       "sequence": 0.0,
+       "F1": 0.173469
+      },
+      "edge": {
+       "arc": 7.114333,
+       "offset": 8.94124,
+       "sequence": 0.964427,
+       "F1": 0.974223
+      },
+      "craft": {
+       "arc": 6.706209,
+       "offset": 8.723183,
+       "sequence": 0.964427,
+       "F1": 0.978189
+      }
+     }
+    }
+   }
+  },
+  "ZenMaruGothic-Bold": {
+   "group": "related",
+   "hand": {
+    "name": "ZenMaruGothic-Bold",
+    "sha": "fe24426b9c8b5523a0146a8235c8674eccf0493af354a53ec895c3596d9eb745",
+    "policy": {
+     "sans": true,
+     "mass": [
+      7.9405507,
+      7.71875,
+      0.2270141,
+      0.2994812,
+      0.4707349
+     ],
+     "smooth": true,
+     "counts": [
+      36,
+      36,
+      19,
+      19
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "39130958f61d441396bfc7185fa93809735b33c36f83d9ba3f9ba2963f53e9b6",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 592,
+    "lost": [],
+    "candidates": 1781,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 1709,
+    "letters": 585,
+    "active": [
+     1694,
+     1698,
+     0
+    ],
+    "mean": {
+     "KAGE": 26.051697,
+     "edge": 12.151399,
+     "craft": 11.640878
+    },
+    "delta": -0.510522,
+    "outcome": [
+     948,
+     761,
+     0
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 847,
+      "active": [
+       842,
+       845,
+       0
+      ],
+      "KAGE": {
+       "arc": 24.289315,
+       "offset": 1.113417,
+       "sequence": 0.0,
+       "area": 106.995056,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 14.984972,
+       "offset": 1.358674,
+       "sequence": 0.988194,
+       "area": 118.012025,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 14.384746,
+       "offset": 1.050101,
+       "sequence": 0.991736,
+       "area": 86.222173,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 536,
+      "active": [
+       530,
+       531,
+       0
+      ],
+      "KAGE": {
+       "arc": 26.565623,
+       "offset": 22.273314,
+       "sequence": 0.0,
+       "width": 48.293268,
+       "change": 10.694923,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 14.76173,
+       "offset": 15.925374,
+       "sequence": 0.942164,
+       "width": 10.048664,
+       "change": 9.55423,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 14.273353,
+       "offset": 15.62141,
+       "sequence": 0.94403,
+       "width": 9.077233,
+       "change": 8.130512,
+       "F1": 0.0
+      }
+     },
+     "right": {
+      "n": 119,
+      "active": [
+       118,
+       119,
+       0
+      ],
+      "KAGE": {
+       "arc": 22.177856,
+       "offset": 26.038797,
+       "sequence": 0.0,
+       "width": 46.19909,
+       "change": 3.50209,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 9.368107,
+       "offset": 10.869252,
+       "sequence": 0.97479,
+       "width": 8.174308,
+       "change": 10.205868,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 8.624459,
+       "offset": 10.074775,
+       "sequence": 0.97479,
+       "width": 6.442313,
+       "change": 7.598301,
+       "F1": 0.0
+      }
+     },
+     "hook": {
+      "n": 207,
+      "active": [
+       204,
+       203,
+       0
+      ],
+      "KAGE": {
+       "arc": 31.173994,
+       "offset": 26.10234,
+       "sequence": 0.0,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 9.490787,
+       "offset": 10.079002,
+       "sequence": 0.975845,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 9.280953,
+       "offset": 9.872243,
+       "sequence": 0.971014,
+       "F1": 0.0
+      }
+     }
+    }
+   }
+  },
+  "YujiBoku-Regular": {
+   "group": "expressive",
+   "hand": {
+    "name": "YujiBoku-Regular",
+    "sha": "94fda16384f3bdac24376a000c57e99abfa314961bd89ef27badfb7410322003",
+    "policy": {
+     "sans": false,
+     "mass": [
+      5.6066379,
+      4.7207943,
+      0.1343928,
+      0.1964946,
+      0.3010192
+     ],
+     "smooth": false,
+     "counts": [
+      31,
+      22,
+      15,
+      7
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "62da79d4ddf2e96bfbee78df658da38e6d25b3125acc774d72caf477f7b1fc09",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 569,
+    "lost": [],
+    "candidates": 1464,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 1051,
+    "letters": 517,
+    "active": [
+     1045,
+     1045,
+     0
+    ],
+    "mean": {
+     "KAGE": 30.046055,
+     "edge": 19.472809,
+     "craft": 19.360788
+    },
+    "delta": -0.112022,
+    "outcome": [
+     592,
+     457,
+     2
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 511,
+      "active": [
+       509,
+       510,
+       0
+      ],
+      "KAGE": {
+       "arc": 29.687585,
+       "offset": 41.614198,
+       "sequence": 0.009785,
+       "area": 2291.823059,
+       "F1": 0.284613
+      },
+      "edge": {
+       "arc": 17.093016,
+       "offset": 7.074308,
+       "sequence": 0.072407,
+       "area": 491.563877,
+       "F1": 0.065834
+      },
+      "craft": {
+       "arc": 16.612685,
+       "offset": 7.097263,
+       "sequence": 0.062622,
+       "area": 480.396163,
+       "F1": 0.071101
+      }
+     },
+     "left": {
+      "n": 317,
+      "active": [
+       314,
+       314,
+       0
+      ],
+      "KAGE": {
+       "arc": 23.885133,
+       "offset": 34.879813,
+       "sequence": 0.227129,
+       "width": 20.157958,
+       "change": 11.415282,
+       "F1": 0.203745
+      },
+      "edge": {
+       "arc": 18.971213,
+       "offset": 21.158981,
+       "sequence": 0.173502,
+       "width": 9.453502,
+       "change": 10.211789,
+       "F1": 0.339554
+      },
+      "craft": {
+       "arc": 19.046962,
+       "offset": 20.609628,
+       "sequence": 0.160883,
+       "width": 9.962634,
+       "change": 9.457495,
+       "F1": 0.341493
+      }
+     },
+     "right": {
+      "n": 68,
+      "active": [
+       68,
+       68,
+       0
+      ],
+      "KAGE": {
+       "arc": 31.552491,
+       "offset": 19.834352,
+       "sequence": 0.264706,
+       "width": 61.595651,
+       "change": 12.361022,
+       "F1": 0.163636
+      },
+      "edge": {
+       "arc": 19.756669,
+       "offset": 20.890676,
+       "sequence": 0.132353,
+       "width": 28.382486,
+       "change": 32.6309,
+       "F1": 0.148438
+      },
+      "craft": {
+       "arc": 19.135798,
+       "offset": 19.392136,
+       "sequence": 0.191176,
+       "width": 28.52327,
+       "change": 32.583738,
+       "F1": 0.138996
+      }
+     },
+     "hook": {
+      "n": 155,
+      "active": [
+       154,
+       153,
+       0
+      ],
+      "KAGE": {
+       "arc": 35.059012,
+       "offset": 31.70535,
+       "sequence": 0.006452,
+       "F1": 0.198255
+      },
+      "edge": {
+       "arc": 22.070339,
+       "offset": 26.932062,
+       "sequence": 0.051613,
+       "F1": 0.297593
+      },
+      "craft": {
+       "arc": 22.647706,
+       "offset": 28.870518,
+       "sequence": 0.058065,
+       "F1": 0.302832
+      }
+     }
+    }
+   }
+  },
+  "ZenAntiqueSoft-Regular": {
+   "group": "expressive",
+   "hand": {
+    "name": "ZenAntiqueSoft-Regular",
+    "sha": "ab566917267087f4ee3ee9662ce09ff13070e42c704e1e84b6de4c75457da1a5",
+    "policy": {
+     "sans": false,
+     "mass": [
+      7.644725,
+      1.9375,
+      0.139075,
+      0.2293873,
+      0.3677138
+     ],
+     "smooth": true,
+     "counts": [
+      29,
+      35,
+      16,
+      17
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "355ed4856e61f3c588f9e086a1f9b98a944e25b827c7bd362356ebb25b616ce8",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 585,
+    "lost": [],
+    "candidates": 1685,
+    "slots": 3348
+   },
+   "result": {
+    "ends": 1619,
+    "letters": 581,
+    "active": [
+     1613,
+     1614,
+     740
+    ],
+    "mean": {
+     "KAGE": 27.176431,
+     "edge": 12.307938,
+     "craft": 11.72813
+    },
+    "delta": -0.579808,
+    "outcome": [
+     932,
+     687,
+     0
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 767,
+      "active": [
+       766,
+       766,
+       740
+      ],
+      "KAGE": {
+       "arc": 17.654452,
+       "offset": 16.272227,
+       "sequence": 0.0,
+       "area": 2253.489677,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 10.865072,
+       "offset": 8.570657,
+       "sequence": 0.997392,
+       "area": 906.273541,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 9.974531,
+       "offset": 8.043366,
+       "sequence": 0.997392,
+       "area": 901.655477,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 519,
+      "active": [
+       519,
+       519,
+       0
+      ],
+      "KAGE": {
+       "arc": 15.150946,
+       "offset": 17.607325,
+       "sequence": 0.057803,
+       "width": 9.488949,
+       "change": 7.252972,
+       "F1": 0.109149
+      },
+      "edge": {
+       "arc": 13.384303,
+       "offset": 12.592219,
+       "sequence": 0.83237,
+       "width": 7.885345,
+       "change": 10.913028,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 13.249704,
+       "offset": 12.463029,
+       "sequence": 0.83237,
+       "width": 7.616069,
+       "change": 10.270341,
+       "F1": 0.0
+      }
+     },
+     "right": {
+      "n": 139,
+      "active": [
+       138,
+       138,
+       0
+      ],
+      "KAGE": {
+       "arc": 36.445932,
+       "offset": 58.824413,
+       "sequence": 0.035971,
+       "width": 65.191079,
+       "change": 17.894458,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 14.057163,
+       "offset": 36.905106,
+       "sequence": 0.992806,
+       "width": 11.9019,
+       "change": 13.763617,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 13.828833,
+       "offset": 40.233733,
+       "sequence": 0.992806,
+       "width": 10.842611,
+       "change": 13.337441,
+       "F1": 0.0
+      }
+     },
+     "hook": {
+      "n": 194,
+      "active": [
+       190,
+       191,
+       0
+      ],
+      "KAGE": {
+       "arc": 39.454393,
+       "offset": 17.058251,
+       "sequence": 0.0,
+       "F1": 0.002571
+      },
+      "edge": {
+       "arc": 10.925213,
+       "offset": 10.414228,
+       "sequence": 0.974227,
+       "F1": 0.111111
+      },
+      "craft": {
+       "arc": 9.859453,
+       "offset": 9.493246,
+       "sequence": 0.979381,
+       "F1": 0.142857
+      }
+     }
+    }
+   }
+  },
+  "Yomogi-Regular": {
+   "group": "expressive",
+   "hand": {
+    "name": "Yomogi-Regular",
+    "sha": "ec280f473a03187292905618f24fdb08a6dcbf8620b52637e3b589fe745259b9",
+    "policy": {
+     "sans": true,
+     "mass": [
+      2.7256351,
+      2.7372813,
+      0.072428,
+      0.1233002,
+      0.2002477
+     ],
+     "smooth": false,
+     "counts": [
+      46,
+      37,
+      18,
+      17
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "58d13d5c294a81874d245c5ed487e3527854273e13b299fde4610d29978b0e3d",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 611,
+    "lost": [],
+    "candidates": 2140,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 1838,
+    "letters": 598,
+    "active": [
+     1832,
+     1831,
+     0
+    ],
+    "mean": {
+     "KAGE": 23.427646,
+     "edge": 13.88202,
+     "craft": 13.899333
+    },
+    "delta": 0.017313,
+    "outcome": [
+     738,
+     1100,
+     0
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 916,
+      "active": [
+       914,
+       914,
+       0
+      ],
+      "KAGE": {
+       "arc": 22.677791,
+       "offset": 1.075479,
+       "sequence": 0.018559,
+       "area": 65.501431,
+       "F1": 0.023231
+      },
+      "edge": {
+       "arc": 13.478133,
+       "offset": 1.07655,
+       "sequence": 0.954148,
+       "area": 60.791682,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 13.865542,
+       "offset": 1.09026,
+       "sequence": 0.95524,
+       "area": 60.199003,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 525,
+      "active": [
+       523,
+       523,
+       0
+      ],
+      "KAGE": {
+       "arc": 17.782762,
+       "offset": 20.369558,
+       "sequence": 0.053333,
+       "width": 14.809635,
+       "change": 10.242293,
+       "F1": 0.019737
+      },
+      "edge": {
+       "arc": 14.927603,
+       "offset": 17.427837,
+       "sequence": 0.750476,
+       "width": 3.853299,
+       "change": 4.531313,
+       "F1": 0.011299
+      },
+      "craft": {
+       "arc": 14.705782,
+       "offset": 17.350632,
+       "sequence": 0.75619,
+       "width": 3.805192,
+       "change": 4.446023,
+       "F1": 0.022599
+      }
+     },
+     "right": {
+      "n": 123,
+      "active": [
+       123,
+       123,
+       0
+      ],
+      "KAGE": {
+       "arc": 16.634071,
+       "offset": 33.892593,
+       "sequence": 0.02439,
+       "width": 19.174788,
+       "change": 2.535809,
+       "F1": 0.081784
+      },
+      "edge": {
+       "arc": 9.698205,
+       "offset": 13.074768,
+       "sequence": 0.853659,
+       "width": 3.177143,
+       "change": 3.713268,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 9.63597,
+       "offset": 12.683303,
+       "sequence": 0.853659,
+       "width": 3.197456,
+       "change": 3.632229,
+       "F1": 0.0
+      }
+     },
+     "hook": {
+      "n": 274,
+      "active": [
+       272,
+       271,
+       0
+      ],
+      "KAGE": {
+       "arc": 36.615959,
+       "offset": 22.183618,
+       "sequence": 0.00365,
+       "F1": 0.241935
+      },
+      "edge": {
+       "arc": 17.424141,
+       "offset": 20.361298,
+       "sequence": 0.014599,
+       "F1": 0.051756
+      },
+      "craft": {
+       "arc": 17.390039,
+       "offset": 20.415135,
+       "sequence": 0.00365,
+       "F1": 0.061706
+      }
+     }
+    }
+   }
+  },
+  "ZenKurenaido-Regular": {
+   "group": "expressive",
+   "hand": {
+    "name": "ZenKurenaido-Regular",
+    "sha": "58b8d930d9fc10c8a5810c085bae378dacb98d0779073ee6d53d919f19ee6a4f",
+    "policy": {
+     "sans": true,
+     "mass": [
+      3.2524453,
+      3.216575,
+      0.0788782,
+      0.1177532,
+      0.2248537
+     ],
+     "smooth": false,
+     "counts": [
+      39,
+      45,
+      17,
+      21
+     ],
+     "used": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "programs": [
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "archive": "46503c7e45ab75d113afacad2766ea048bf628a6f9491b5bd7f11ddef6993a70",
+    "count": 633,
+    "plan": "b59a17589b0eb124f617155b7c5c29179f12ebc1cb4bbdc5cf153be82d6fec51"
+   },
+   "detected": {
+    "glyphs": 633,
+    "active": 615,
+    "lost": [],
+    "candidates": 2242,
+    "slots": 3352
+   },
+   "result": {
+    "ends": 1469,
+    "letters": 566,
+    "active": [
+     1457,
+     1456,
+     0
+    ],
+    "mean": {
+     "KAGE": 25.76552,
+     "edge": 14.236119,
+     "craft": 14.271104
+    },
+    "delta": 0.034985,
+    "outcome": [
+     691,
+     776,
+     2
+    ],
+    "roles": {
+     "horizontal": {
+      "n": 541,
+      "active": [
+       539,
+       539,
+       0
+      ],
+      "KAGE": {
+       "arc": 22.654442,
+       "offset": 13.334547,
+       "sequence": 0.0,
+       "area": 1110.84256,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 15.192444,
+       "offset": 7.607729,
+       "sequence": 0.987061,
+       "area": 748.726394,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 15.255942,
+       "offset": 7.637725,
+       "sequence": 0.985213,
+       "area": 760.750161,
+       "F1": 0.0
+      }
+     },
+     "left": {
+      "n": 573,
+      "active": [
+       567,
+       566,
+       0
+      ],
+      "KAGE": {
+       "arc": 19.22963,
+       "offset": 31.949226,
+       "sequence": 0.0,
+       "width": 11.382578,
+       "change": 10.698694,
+       "F1": 0.0
+      },
+      "edge": {
+       "arc": 15.135866,
+       "offset": 20.961463,
+       "sequence": 0.895288,
+       "width": 2.877449,
+       "change": 3.184866,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 15.049414,
+       "offset": 20.910422,
+       "sequence": 0.881326,
+       "width": 2.721833,
+       "change": 3.093392,
+       "F1": 0.0
+      }
+     },
+     "right": {
+      "n": 104,
+      "active": [
+       104,
+       104,
+       0
+      ],
+      "KAGE": {
+       "arc": 22.569529,
+       "offset": 46.945276,
+       "sequence": 0.0,
+       "width": 13.277995,
+       "change": 1.496723,
+       "F1": 0.175299
+      },
+      "edge": {
+       "arc": 10.726508,
+       "offset": 15.839081,
+       "sequence": 0.605769,
+       "width": 2.449372,
+       "change": 2.938282,
+       "F1": 0.0
+      },
+      "craft": {
+       "arc": 10.719123,
+       "offset": 15.689108,
+       "sequence": 0.605769,
+       "width": 2.490808,
+       "change": 3.159757,
+       "F1": 0.0
+      }
+     },
+     "hook": {
+      "n": 251,
+      "active": [
+       247,
+       247,
+       0
+      ],
+      "KAGE": {
+       "arc": 38.608478,
+       "offset": 39.735893,
+       "sequence": 0.0,
+       "F1": 0.255443
+      },
+      "edge": {
+       "arc": 15.889658,
+       "offset": 19.104877,
+       "sequence": 0.095618,
+       "F1": 0.19943
+      },
+      "craft": {
+       "arc": 16.059938,
+       "offset": 19.710282,
+       "sequence": 0.075697,
+       "F1": 0.149254
+      }
+     }
+    }
+   }
+  }
+ }
+}

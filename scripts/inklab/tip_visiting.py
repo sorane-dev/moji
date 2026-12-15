@@ -1,6 +1,6 @@
 """Freeze a local-font trial. Exercise the same file picker as a reader.
 
-The browser receives only the 32-letter card via the public import worker.
+The browser receives only the specified card via the public import worker.
 The target reader runs separately, without any outline or KAGE input from
 the page under test. Only input hashes, decisions and aggregates are public.
 """
@@ -48,20 +48,23 @@ PICKS = {
 
 # Keep raw coordinates as well as placements. Neither program uses target
 # matches. Each arm has its own em placement, as on export.
-EVALUATE = """async letters=>{
+EVALUATE = """async ([letters,craft])=>{
  const h=hand();
  if(h.id!=="local"||!h.mass)throw Error("Not a local specimen");
- const frames=await preparePress(h,letters,100,personal,true);
+ const previous=await preparePress(h,letters,100,personal,true);
+ const frames=craft?await preparePress(h,letters,100,personal,"craft"):previous;
  const rows=letters.map((c,j)=>{
    const src=editingRaw(c,h.sans),r=frames[j];
-   const a=setPrintFrame(pressDefault(r.tool.firstProof||r.tool,h,r.row));
+   const a=craft?setPrintFrame(pressDefault(previous[j].tool,h,previous[j].row)):
+     setPrintFrame(pressDefault(r.tool.firstProof||r.tool,h,r.row));
    const b=setPrintFrame(pressDefault(r.tool,h,r.row));
    const cuts=src[1].map(([layer,k,f],i)=>{
      const [stroke,,cap]=src[0][layer],before=a.cuts[i],after=b.cuts[i];
      if(![before,after].every(p=>p.stroke===stroke&&p.kind===k))throw Error(c+": correspondence");
-     if(before.layer!==after.layer)throw Error(c+": different body");
+     if(!craft&&before.layer!==after.layer)throw Error(c+": different body");
      return [stroke,k,f,openArc(cap),after.f,after.end,
-       before.ok?before.alt:null,after.ok?after.alt:null,!!(after.ok&&after.ordered)];
+       before.ok?before.alt:null,after.ok?after.alt:null,!!(after.ok&&after.ordered),
+       ...(craft?[before.f,before.end]:[])];
    });
    return [c,a.placement,b.placement,cuts];
  });
@@ -104,9 +107,23 @@ def schedule(o):
         ],
         arms=["KAGE", "pressure", "edge"],
         page=hash_of(o.page),
-        modules={k: versions[k]["sha"] for k in ["practice", "pressure", "edge", "finder"]},
+        modules={
+            k: versions[k]["sha"] for k in ["practice", "pressure", "edge", "finder"]
+        },
         worker=versions["reader"]["parser"],
     )
+    if o.craft:
+        card = versions["craft"]
+        assert not set(letters).intersection(card["letters"])
+        policy["schema"] = 2
+        policy["panel"] = card["letters"]
+        policy["selection"] = "All default samples and the extended print card."
+        policy["primary"] = (
+            "Four-role mean arc error after rounding. Compare craft to edge."
+        )
+        policy["arms"] = ["KAGE", "edge", "craft"]
+        policy["modules"]["craft"] = card["sha"]
+        policy["craft_worker"] = card["parser"]
     return spec, policy
 
 
@@ -149,8 +166,18 @@ def collect(o, browser, item, letters):
                 reason=q.locator("#faceError").inner_text(),
             )
         assert q.locator("#secondUse").is_checked()
+        if o.craft:
+            assert (
+                q.locator("#faceCraft").is_visible()
+                and q.locator("#faceCraft").is_checked()
+            )
+        elif q.locator("#faceCraft").is_visible():
+            q.locator("#faceCraft").uncheck()
         q.locator("#faceAdopt").click()
-        q.wait_for_function('()=>!$("popup").open||$("faceError").textContent!==""')
+        q.wait_for_function(
+            '()=>!$("popup").open||(!$("faceAdopt").disabled&&$("faceError").textContent!=="")',
+            timeout=45000,
+        )
         if q.locator("#popup").is_visible():
             assert not errors
             return dict(
@@ -164,21 +191,28 @@ def collect(o, browser, item, letters):
         tmp = output.with_suffix(".draft.tmp")
         with tmp.open("w") as f:
             for i in range(0, len(letters), 48):
-                block = q.evaluate(EVALUATE, letters[i : i + 48])
+                block = q.evaluate(EVALUATE, [letters[i : i + 48], o.craft])
                 if policy is None:
                     policy = block["policy"]
                 assert policy == block["policy"] and policy["sans"] == sans
                 for r in block["rows"]:
                     seen.append(r[0])
                     f.write(
-                        json.dumps(r, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+                        json.dumps(
+                            r,
+                            allow_nan=False,
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
                         + "\n"
                     )
                 if i % 144 == 0:
                     print(name, len(seen), round(monotonic() - start), flush=True)
         assert seen == letters and not errors, (seen[:8], errors[:3])
         tmp.replace(output)
-        return dict(name=name, sha=sha, policy=policy, archive=hash_of(output), count=len(seen))
+        return dict(
+            name=name, sha=sha, policy=policy, archive=hash_of(output), count=len(seen)
+        )
     finally:
         q.close()
 
@@ -218,7 +252,9 @@ def run(o):
                 record = collect(o, b, item, spec["letters"])
                 record["plan"] = hash_of(o.folder / "plan.json")
                 log.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n")
-                print(item[0], record.get("archive", record.get("rejected")), flush=True)
+                print(
+                    item[0], record.get("archive", record.get("rejected")), flush=True
+                )
         finally:
             b.close()
 
@@ -229,10 +265,13 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--folder", type=Path, default=ROOT / "nibs/visiting")
     parser.add_argument("--page", type=Path, default=OUT)
-    parser.add_argument("--browser", default=which("google-chrome") or which("chromium"))
+    parser.add_argument(
+        "--browser", default=which("google-chrome") or which("chromium")
+    )
     parser.add_argument("--node", default="node")
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--craft", action="store_true")
     run(parser.parse_args())

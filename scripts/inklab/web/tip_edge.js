@@ -190,11 +190,34 @@ function edgeFrameRisk(plan){
   for(const v of maxima.values())if(v>.249&&v*scale2<.252)return true;
   return false;
 }
+// If the shaft still fits but both pens would force an unsafe scale,
+// keep original ends at the outer edge, checking after each change.
+// The contact check tests every candidate against its unmodified neighbours.
+function fitOriginalEnds(plan){
+  const {parts}=plan,cuts=plan.cuts.map(t=>({...t}));
+  const [a,b,c,d]=printBounds(strokePaths(plan,()=>false));
+  const order=[];
+  for(const t of cuts){
+    if(!t.ok)continue;
+    const [l,u,r,v]=printBounds([t.alt]);
+    const extra=Math.max(a-l,b-u,r-c,v-d);
+    if(extra>0)order.push({t,extra});
+  }
+  for(const {t}of order.sort((x,y)=>y.extra-x.extra)){
+    t.ok=false;t.reason="boundary";
+    if(!edgeFrameRisk({parts,cuts})){
+      plan.cuts=cuts;
+      return true;
+    }
+  }
+  return false;
+}
 function checkEdgeProof(plan,tool,h,raw,options){
   if(!edgeFrameRisk(plan))return;
   const old=designSlots(tool.firstProof,h,raw,[],options.threshold??.57);
   keepContacts(old,tool.firstProof,h,raw,options);
   if(edgeFrameRisk(old)){
+    if(raw.variants&&fitOriginalEnds(plan))return;
     plan.checkPlacement=true;
     return;
   }

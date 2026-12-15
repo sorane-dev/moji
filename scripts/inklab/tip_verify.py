@@ -129,6 +129,14 @@ def inspect_specimen(page, folder):
         fields.add("mass")
         values = json.loads(hand)["sample"]["mass"]
         assert len(values) == 5 and all(0 < x <= (30 if j < 2 else 1) for j, x in enumerate(values))
+    if page.evaluate("!!tipsData.craft"):
+        fields.add("craft")
+        sheet = json.loads(hand)["sample"]["craft"]
+        assert page.evaluate("x=>!!verifyCraft(x)", sheet)
+        page.locator("#faceCraft").uncheck()
+        opted_out = json.loads(download(page, "#faceDownload"))["sample"]
+        assert set(opted_out) == fields - {"craft"}
+        page.locator("#faceCraft").check()
     assert set(json.loads(hand)["sample"]) == fields
     assert b"NotoSerifCJK" not in hand
     adopt.click()
@@ -711,6 +719,10 @@ def inspect_practice(page, folder):
         try{await openProject(ref);return false}catch{}
         delete ref.sample.turns;
       }
+      if(ref.sample.craft!==undefined){
+        try{await openProject(ref);return false}catch{}
+        delete ref.sample.craft;
+      }
       await openProject(ref);
       return !hand().practice&&state.practice&&$("generationNote").textContent.includes('不足');
     }"""
@@ -860,7 +872,15 @@ def inspect_pressure(page, folder):
     hit("fitAll")
     doc = roundtrip(True)
     assert doc["style"] == "local" and len(doc["reference"]["sample"]["mass"]) == 5
-    page.evaluate("async ref=>{delete ref.sample.mass; await openProject(ref)}", doc["reference"])
+    assert page.evaluate("""async ref=>{
+       delete ref.sample.mass;
+       if(ref.sample.craft!==undefined){
+         try{await openProject(ref);return false}catch{}
+         delete ref.sample.craft;
+       }
+       await openProject(ref);
+       return !hand().mass;
+    }""", doc["reference"])
     hit("matchWidth")
     expect(page.locator("#fitNote")).to_contain_text("16字")
     hit("closePopup")
@@ -1314,6 +1334,11 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_practice(page, folder)
     if page.evaluate("!!tipsData.pressure"):
         inspect_pressure(page, folder)
+    if page.evaluate("!!tipsData.craft"):
+        from craft.verify import inspect_craft, inspect_words
+
+        inspect_craft(page, folder)
+        inspect_words(page, folder)
     if page.evaluate("!!tipsData.edge"):
         inspect_edge(page, folder)
         if page.locator("#edgeBlind").count():

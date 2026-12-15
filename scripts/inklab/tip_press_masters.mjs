@@ -15,7 +15,7 @@ const unzip=b=>inflateSync(Buffer.from(b,"base64"));
 const wasm=unzip(reader.wasm),src=unzip(reader.script);
 if(sha(wasm)!==reader.engine||sha(src)!==reader.parser)throw Error("reader mismatch");
 const impl=compileFunction(src.toString("utf8")+"\nreturn {openFace,readFace,takeInterval,packRing};",["self"])({});
-const letters=new Set([..."木水寺永林森大人冬風小月本校印刷活字明朝書体新春雨雪東京一三青山川教言朝日光語海機歯襷岵",
+const letters=new Set([..."木水寺永林森大人冬風小月本校鱗払跳心思花息悲回泳点氷馬烈聱艗雫泉飛電見光元札巴必女夜沐魚清夕愛恋志気視菜空読浪録紙和田旅行遠間窓景雪印刷活字明朝書体新春雨雪東京一三青山川教言朝日光語海機歯襷岵",
   ...gallery.records.map(r=>r.c)]);
 const references={};
 for(const [name,path,,digest] of inputs.fonts.slice(0,4)){

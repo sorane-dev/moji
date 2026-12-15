@@ -163,14 +163,17 @@ function setupSpecimen(){
     '<p class="fine">筆端を押して手本から外せます。4種類とも1か所以上残してください。最初の手本で見つからなかった画種は、追加分から補います。画の番号はKanjiVGの筆順です。追加の16字があれば、試し書きに使えます。下で選択できます。</p>'+
     '<div id="faceRows"></div><details id="secondSheet" hidden><summary id="secondHead">追加の試し書き</summary>'+
     '<p class="fine">払いとはねの試し書きに使います。「32字で筆端を再調整」では横画の右端にも使います。外した場所は保存や補正に使いません。</p>'+
-    '<label><input type="checkbox" id="secondUse" checked> 追加分も使い、手本に保存する</label><div id="secondRows"></div></details></div>'+
+    '<label><input type="checkbox" id="secondUse" checked> 追加分も使い、手本に保存する</label><div id="secondRows"></div></details>'+
+    '<div id="faceCraftBlock" hidden><label><input type="checkbox" id="faceCraft" checked> 細部の手本もとる</label><p class="fine">32字のほかに点・はねの32字も調べます。外した筆端のある字は細部の手本から字ごと除き、選んだ特徴だけを保存します。</p><details><summary>読む字を見る</summary><p id="faceCraftChars"></p></details></div></div>'+
     '<p class="fine">フォントは端末の外に送りません。手本・編集記録には選んだ輪郭の特徴が入ります。手本を替えると以前の持ち込み手本の編集をリセットします。共有前に利用条件を確認してください。</p>');
   const input=$("faceInput"),index=$("faceIndex"),kind=$("faceKind"),label=$("faceName"),
     status=$("faceStatus"),box=$("facePreview"),grid=$("faceRows"),accept=$("faceAdopt"),
     save=$("faceDownload"),count=$("faceCount"),err=$("faceError"),menu=$("faceIndexBox");
   const sans=()=>kind.value==="1";
   kind.value=String(+hand().sans);
-  let sequence=0,selectedRows=[],supplement=[],available=[],update=null,measurement=null;
+  let sequence=0,selectedRows=[],supplement=[],available=[],update=null,measurement=null,extraRows=[];
+  const useCraft=$("faceCraft");
+  if(tipsData.craft)$("faceCraftChars").textContent=tipsData.craft.letters;
   const second=$("secondSheet"),more=$("secondRows"),include=$("secondUse");
   include.onchange=()=>{more.hidden=!include.checked;refresh(selectedRows)};
   const borrowed=()=>include.checked?completeExamples(selectedRows,supplement,available):[];
@@ -181,6 +184,7 @@ function setupSpecimen(){
     const valid=!missing.length;
     count.textContent=rows.length+"か所を選択"+(plus.length?"　追加分から"+KINDS.filter((_,k)=>plus.some(t=>t.kind===k)).join("・")+"を"+plus.length+"か所補います":"");
     err.textContent=valid?"":missing.join("・")+"の手本が必要です。";
+    $("faceCraftBlock").hidden=!tipsData.craft||!measurement||!include.checked;
     accept.disabled=save.disabled=!valid;
   }
   kind.onchange=()=>update?.();
@@ -209,6 +213,7 @@ function setupSpecimen(){
       status.textContent=seen.filter(c=>tipsData.probes.includes(c)).length+"字を読み、"+new Set(samples.map(t=>t.c)).size+"字から"+samples.length+"か所を検出。";
       if(tipsData.pressure)status.textContent+=mass?" 太さと黒みも16字から測定。":" 太さは原稿のまま使います。";
       available=samples;
+      extraRows=extra;
       const primary=chooseSamples(grid,samples,sans,refresh);
       let additional=null;
       if(extra.length){
@@ -225,18 +230,31 @@ function setupSpecimen(){
   input.onchange=()=>load(0);
   index.onchange=()=>load(Number(index.value));
   async function commit(use){
-    const ticket=sequence;
+    const ticket=sequence,summary=status.textContent;
     if(!accept.isConnected||save.disabled||accept.disabled)return;
     try{
+      const wantCraft=!!tipsData.craft&&measurement&&include.checked&&useCraft.checked;
+      const keep=selectedRows.concat(include.checked?supplement:[]);
+      const skip=Array.from(new Set(available.concat(extraRows).filter(p=>!keep.includes(p)).map(p=>p.c)));
+      const source=input.files[0],face=Number(index.value||0),mass=measurement;
+      accept.disabled=save.disabled=true;
+      box.inert=true;
       err.textContent="";
+      status.textContent=wantCraft?"手本から鱗・払い・はねと画の太さを読み取っています…":"手本を保存しています…";
       const ref=await makeReference(selectedRows,sans(),label.value,include.checked?supplement:[],borrowed());
-      if(measurement)ref.sample.mass=measurement;
+      if(mass)ref.sample.mass=mass;
+      if(wantCraft)ref.sample.craft=await readCraft(source,face,skip);
       if(ticket!==sequence||!accept.isConnected||!$("popup").open)return;
+      err.textContent="";
       if(use){
         await openProject(ref);
         $("popup").close();
-      }else download(new Blob([recordData(ref)],{type:"application/json"}),"hand.json");
-    }catch(e){err.textContent=e.message}
+      }else download(new Blob([ref.sample.craft?JSON.stringify(ref):recordData(ref)],{type:"application/json"}),"hand.json");
+    }catch(e){if(ticket===sequence)err.textContent=e.message}
+    finally{
+      box.inert=false;
+      if(ticket===sequence){status.textContent=summary;accept.disabled=save.disabled=false}
+    }
   }
   accept.onclick=()=>commit(true);save.onclick=()=>commit(false);
 }

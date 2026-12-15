@@ -345,6 +345,22 @@ def edition(root, method, out, dump, limit=0, static=False, detail="ribbon"):
             hints=probes["hints"],
             extra=json.loads((HERE / "tip-practice.json").read_text())["hints"],
         )
+    craft = base / "craft" / "pen.json"
+    if "edge" in content and craft.is_file() and edge.parent.name == "ribbon":
+        from craft.program import worker as craft_worker
+
+        version = json.loads(craft.read_bytes())
+        script = craft_worker()
+        parser = sha256(script).hexdigest()
+        if (
+            version["parser"] != parser or version["reader"] != content["reader"]["engine"]
+            or version["edge"] != content["edge"]["sha"] or version["pressure"] != hash_of(press)
+        ):
+            raise ValueError("incompatible print, craft, or stroke model")
+        content["craft"] = {
+            "sha":hash_of(craft),"data":squeeze(craft.read_bytes()),
+            "script":squeeze(script),"parser":parser,"letters":version["frame"]["letters"],
+        }
     exchange = base / "exchange" / "swap.json"
     if exchange.exists():
         content["exchange"] = squeeze(exchange.read_bytes())
@@ -486,6 +502,8 @@ def emit(root, method, out, dump, limit, static, detail="ribbon"):
             "tip_portfolio",
             "tip_press_frame",
             "tip_pressure",
+            "tip_craft",
+            "tip_craft_trial",
             "nibs",
         ]
     ]

@@ -28,21 +28,49 @@ from tip_verify import inspect_font
 from tip_web import OUT
 
 
-def verify_font(kit, folder, data):
+def expected_ring(path):
+    """CFF implicitly closes an already-closed straight final segment.
+
+    The browser removes one repeated on-curve endpoint after grid fitting.
+    A closing line whose two endpoints *both* round to the start then
+    disappears. Never discard controls or any earlier zero-length lines.
+    """
+    points = [floor(v + 0.5) for v in path]
+    last = 2
+    cursor = 2
+    while cursor < len(points):
+        last = cursor
+        assert points[cursor] in (1, 3)
+        cursor += 1 + 2 * points[cursor]
+    assert cursor == len(points) and points[-2:] == points[:2]
+    if last > 2 and points[last] == 1 and points[last-2:last] == points[:2]:
+        return points[:last]
+    return points
+
+
+def verify_font(kit, folder, data, prefix=""):
     with ZipFile(kit) as z:
-        doc = json.loads(z.read("nibs.json"))
-        font = z.read(next(n for n in z.namelist() if n.endswith(".otf")))
+        doc = json.loads(z.read(prefix+"nibs.json"))
+        font = z.read(next(n for n in z.namelist() if n.startswith(prefix) and n.endswith(".otf")))
         assert z.testzip() is None and not doc["edit"]
     hand = doc["style"]
     spec = data["pressure"]
     assert doc["model"] == data["practice"]["sha"]
-    active = doc["schema"] == "moji-nibs-edit-5"
+    active = doc["schema"] in ("moji-nibs-edit-5","moji-nibs-edit-6")
+    if prefix:
+        from craft.proof import LETTERS,FOLDERS
+        from tip_wide import FONTS
+
+        assert hand==FONTS[FOLDERS.index(prefix.rstrip("/"))][0]
+        assert doc["line"]==LETTERS and doc["schema"]=="moji-nibs-edit-6"
+    variant = "craft" if prefix else "edge"
     assert doc["press"] == {
         "model": spec["sha"],
         "worker": spec["parser"],
         "frame": spec["frame"],
-        "rows": [[c, 100, "edge"] if active else [c, 100] for c in doc["line"]],
+        "rows": [[c, 100, variant] if active else [c, 100] for c in doc["line"]],
         **({"edge": data["edge"]["sha"]} if active else {}),
+        **({"craft":{"model":data["craft"]["sha"],"worker":data["craft"]["parser"]}}if prefix else{}),
     }
     inspect_font(font, doc["line"])
     placements, _ = frame_rows(folder, hand)
@@ -67,7 +95,7 @@ def verify_font(kit, folder, data):
                     for x, y in pts:
                         rings[-1].extend([x, 880 - y])
             for i, ((_, expected), observed) in enumerate(zip(parts, rings, strict=True)):
-                if [floor(v + 0.5) for v in expected] != observed:
+                if expected_ring(expected) != observed:
                     raise AssertionError(f"CFF mismatch {c} contour {i}")
             counts[c] = len(rings)
     assert set(counts) == set(doc["line"])
@@ -114,9 +142,27 @@ def run(o):
             raw = json.loads(blob)
             assert "masters" not in raw and raw["model"] == report["weights"]
             assert "glyphs" not in raw
+    reader=press["parser"]
+    if o.craft:
+        assert o.edge
+        packet=data["craft"]
+        reader=packet["parser"]
+        code=zlib.decompress(b64decode(packet["script"]))
+        assert sha256(code).hexdigest()==reader
+        contents=zlib.decompress(b64decode(packet["data"]))
+        assert sha256(contents).hexdigest()==packet["sha"]
+        stage=json.loads(contents)
+        assert set(stage)=={"version","pressure","edge","parser","source","reader","runs","model","banks","frame"}
+        assert stage["parser"]==reader and stage["pressure"]==press["sha"]
+        assert stage["edge"]==data["edge"]["sha"] and stage["reader"]==data["reader"]["engine"]
+        assert set(stage["frame"]["guides"])==set(stage["frame"]["letters"])==set(stage["frame"]["context"])
+        assert len(stage["frame"]["letters"])==64 and set(stage["banks"])==set(raw["card"])
+        assert "masters" not in stage and "glyphs" not in stage
     for v in report["faces"].values():
         trace = v["traces"]["draft"]
-        assert trace["input"] == press["sha"] and trace["script"] == press["parser"]
+        assert trace["input"] == press["sha"] and trace["script"] == reader
+        if o.craft:
+            assert trace["craft"]==packet["sha"]
     if o.edge:
         weight = data["edge"]
         blob = zlib.decompress(b64decode(weight["data"]))
@@ -143,8 +189,16 @@ def run(o):
             assert v["traces"]["brush"]["edge"] == weight["sha"]
     assert press["frame"] == hash_of(HERE / "web/tip_press_frame.js")
     assert report["weights"] == hash_of(o.weights)
-    proof = verify_font(o.kit, folder, data)
-    print("CFF", len(proof["counts"]), sum(proof["counts"].values()), flush=True)
+    if o.craft:
+        from craft.proof import FOLDERS
+        proof={}
+        for name in FOLDERS:
+            sample=verify_font(o.kit,folder,data,name+"/")
+            print(name,"CFF",len(sample["counts"]),sum(sample["counts"].values()),flush=True)
+            proof[name]=sample
+    else:
+        proof = verify_font(o.kit, folder, data)
+        print("CFF", len(proof["counts"]), sum(proof["counts"].values()), flush=True)
     if o.kit_only:
         return
     scratch = folder / "release"
@@ -167,6 +221,7 @@ if __name__ == "__main__":
     p.add_argument("--node", default="node")
     p.add_argument("--dest", default="column")
     p.add_argument("--edge", action="store_true")
+    p.add_argument("--craft", action="store_true")
     p.add_argument("--glance", type=Path, default=OUT.with_name("nibs-glance.safetensors"))
     p.add_argument("--joints", type=Path, default=OUT.with_name("nibs-ribbon.safetensors"))
     p.add_argument("--kit-only", action="store_true")

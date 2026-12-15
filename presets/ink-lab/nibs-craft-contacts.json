@@ -1,0 +1,60 @@
+{
+ "report": "f4369b337fdd1da578e705dfc98e2aa6362b8cd81b626517b71fbef06a0c753f",
+ "engine": "2.2.0",
+ "samples": [
+  256,
+  1024,
+  4096
+ ],
+ "faces": {
+  "BIZUDMincho-Regular": [],
+  "BIZUDGothic-Regular": [],
+  "BIZUDMincho-Bold": [
+   {
+    "letter": "歠",
+    "pair": [
+     5,
+     10
+    ],
+    "grid": "integer",
+    "original": [
+     456.868502,
+     0.0
+    ],
+    "independent": {
+     "screen": [
+      [
+       484.547150039,
+       64.973176031
+      ],
+      [
+       484.550838735,
+       64.976015209
+      ],
+      [
+       484.551069219,
+       64.976192511
+      ]
+     ],
+     "integer": [
+      [
+       456.864544262,
+       54.368835267
+      ],
+      [
+       456.868109195,
+       54.371503575
+      ],
+      [
+       456.868332061,
+       54.371670407
+      ]
+     ]
+    },
+    "stable": true,
+    "same": true
+   }
+  ],
+  "BIZUDGothic-Bold": []
+ }
+}

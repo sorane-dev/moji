@@ -20,19 +20,42 @@ from tip_press_audit import place_arc
 from tip_practice_eval import measurements, ROLES
 
 ARMS = ("KAGE", "pressure", "edge")
-FIELDS = ("arc", "offset", "area", "width", "change", "sequence", "hits", "ref", "drawn")
+FIELDS = (
+    "arc",
+    "offset",
+    "area",
+    "width",
+    "change",
+    "sequence",
+    "hits",
+    "ref",
+    "drawn",
+)
 
 
 def load_targets(base, policy, name, sha):
     log = json.loads((base / (name + ".json")).read_text())
     data = base / (name + ".f32")
     angles = base / (name + ".turns.json")
-    assert log["reader"] == policy["worker"] and log["finder"] == policy["modules"]["finder"]
-    assert log["sha"] == sha and log["archive"] == hash_of(data) and log["turns"] == hash_of(angles)
+    assert (
+        log["reader"] == policy["worker"]
+        and log["finder"] == policy["modules"]["finder"]
+    )
+    assert (
+        log["sha"] == sha
+        and log["archive"] == hash_of(data)
+        and log["turns"] == hash_of(angles)
+    )
     a = np.fromfile(data, dtype="<f4").reshape(-1, 206)
     turns = json.loads(angles.read_text())
     assert len(a) == len(turns)
-    return log, a[:, [0, 2, 1]].astype(np.int32), a[:, 4:12], a[:, 12:].reshape(-1, 97, 2), turns
+    return (
+        log,
+        a[:, [0, 2, 1]].astype(np.int32),
+        a[:, 4:12],
+        a[:, 12:].reshape(-1, 97, 2),
+        turns,
+    )
 
 
 def trace(f, curve, place, k, expected):
@@ -64,7 +87,10 @@ def visit(base, spec, doc, item):
         return record, None
     log, rows, g, goal, turns = load_targets(base, doc, name, sha)
     paper = base / (name + ".draft")
-    assert hash_of(paper) == facts["archive"] and facts["policy"]["sans"] == sans == log["sans"]
+    assert (
+        hash_of(paper) == facts["archive"]
+        and facts["policy"]["sans"] == sans == log["sans"]
+    )
     raw = [json.loads(line) for line in paper.read_text().splitlines()]
     assert [r[0] for r in raw] == spec["letters"]
     items = [(ord(c), a, b, cut) for c, a, b, cuts in raw for cut in cuts]
@@ -74,11 +100,16 @@ def visit(base, spec, doc, item):
     out = [[] for _ in ARMS]
     ids = []
     for i, j in zip(src, ref, strict=True):
-        cp, a, b, (s, k, f, old, v, raw, p, q, program) = items[i]
+        cp, a, b, (s, k, f, old, v, raw, p, q, program, *extra) = items[i]
+        if doc["schema"] == 2:
+            prev, origin = extra
+        else:
+            assert not extra
+            prev, origin = v, raw
         ids.append([cp, s, k, p is not None, q is not None, program])
         expected = turns[j]
         out[0].append(trace(f, old, [1, 0, 0], k, expected))
-        out[1].append(trace(v, p or raw, a, k, expected))
+        out[1].append(trace(prev, p or origin, a, k, expected))
         out[2].append(trace(v, q or raw, b, k, expected))
     tags = np.asarray(ids, dtype=int)
     role = tags[:, 2]
@@ -104,11 +135,13 @@ def rounded(z):
     return round(float(z), 6)
 
 
-def describe(tags, values):
+def describe(tags, values, arms=ARMS):
     changes = []
-    report = dict(ends=len(tags), letters=len(set(tags[:, 0])), active=tags[:, 3:].sum(0).tolist())
+    report = dict(
+        ends=len(tags), letters=len(set(tags[:, 0])), active=tags[:, 3:].sum(0).tolist()
+    )
     groups = {}
-    means = np.zeros(len(ARMS))
+    means = np.zeros(len(arms))
     for k, role in enumerate(ROLES):
         m = tags[:, 2] == k
         if not m.any():
@@ -118,7 +151,7 @@ def describe(tags, values):
         part = dict(n=int(m.sum()), active=tags[m, 3:].sum(0).tolist())
         averages = values[m].mean(0)
         means += averages[:, 0] / len(ROLES)
-        for name, v in zip(ARMS, averages, strict=True):
+        for name, v in zip(arms, averages, strict=True):
             useful = [0, 1, 5] + ([2] if k == 0 else [3, 4] if k in {1, 2} else [])
             part[name] = {FIELDS[i]: rounded(v[i]) for i in useful}
             part[name]["F1"] = rounded(2 * v[6] / (v[7] + v[8])) if v[7] + v[8] else 1.0
@@ -127,7 +160,7 @@ def describe(tags, values):
     delta = values[:, 2, 0] - values[:, 1, 0]
     win, loss = int((delta < -1.0e-6).sum()), int((delta > 1.0e-6).sum())
     report.update(
-        mean=dict(zip(ARMS, map(rounded, means), strict=True)),
+        mean=dict(zip(arms, map(rounded, means), strict=True)),
         delta=rounded(np.mean(changes)),
         outcome=[win, loss, len(tags) - win - loss],
         roles=groups,
@@ -135,7 +168,7 @@ def describe(tags, values):
     if len(changes) != len(ROLES):
         # Publish the observed subgroups, and do not silently rank a
         # three-role average alongside four-role scores.
-        report["mean"] = {name: None for name in ARMS}
+        report["mean"] = {name: None for name in arms}
         report["delta"] = None
     return report
 
@@ -166,7 +199,7 @@ def run(base, out):
         if scores is not None:
             for key in ("all", group):
                 groups.setdefault(key, []).append(scores)
-            record["result"] = describe(*scores)
+            record["result"] = describe(*scores, arms=doc["arms"])
             v = record["result"]
             print(
                 name,
@@ -181,7 +214,7 @@ def run(base, out):
     summary = {}
     for group, r in groups.items():
         tags, values = (np.concatenate(col) for col in zip(*r, strict=True))
-        result = describe(tags, values)
+        result = describe(tags, values, arms=doc["arms"])
         assert result["delta"] is not None, "pooled role missing"
         result["characters95"] = cluster(tags, values)
         summary[group] = result
@@ -195,7 +228,9 @@ def run(base, out):
         groups=summary,
         faces=archive,
     )
-    out.write_text(json.dumps(report, indent=1, ensure_ascii=False, allow_nan=False) + "\n")
+    out.write_text(
+        json.dumps(report, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
+    )
 
 
 if __name__ == "__main__":

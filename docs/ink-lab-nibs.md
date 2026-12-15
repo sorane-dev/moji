@@ -1,6 +1,17 @@
 # 筆端の実験室　同じ骨格から、どんな終筆を描き分けられるか
 
-[単独で動く作字室をダウンロード](https://github.com/sorane-dev/moji/raw/refs/heads/feat/ink-lab/presets/ink-lab/nibs.html)（約77 MB） · [試し書きの効果を4字で見る](../presets/ink-lab/nibs-practice.png) · [「洛」の右払いを活字と比較](../presets/ink-lab/nibs-transfer.png) · [原寸の試し刷り](../presets/ink-lab/nibs.png) · [「刊・払」のはねを見比べる](../presets/ink-lab/nibs-exchange.png) · [初日の研究報告](../output/pdf/ink-lab-day-one.pdf)
+[単独で動く作字室をダウンロード](https://github.com/sorane-dev/moji/raw/refs/heads/feat/ink-lab/presets/ink-lab/nibs.html)（約80 MB） · [試し書きの効果を4字で見る](../presets/ink-lab/nibs-practice.png) · [「洛」の右払いを活字と比較](../presets/ink-lab/nibs-transfer.png) · [原寸の試し刷り](../presets/ink-lab/nibs.png) · [「刊・払」のはねを見比べる](../presets/ink-lab/nibs-exchange.png) · [初日の研究報告](../output/pdf/ink-lab-day-one.pdf)
+
+**「心」の右下で、線がどこから上へ返るか。** 一番下の行を見ると、元の KAGE と前版では角に三角形が付いている。手本の活字では、下を走る太い線がそのまま丸く曲がり、持ち上がって細くなる。新案では曲がり始めから終わりまでを一続きに作り直した。内側に白ができ、右の点にも丸みが出た。手本に比べるとまだ左下が角張り、上に返る線は短い。
+
+[![木の鱗、水の左払い、永の縦のはね、心の上はねと点を原稿、前版、新案、実物の順で比べる](../presets/ink-lab/nibs-craft.png)](../presets/ink-lab/nibs-craft.png)
+
+* [ゴシックでも比べる](../presets/ink-lab/nibs-craft-gothic.png) · [試作64字の明朝とゴシック、標準と太字をまとめて開く](../presets/ink-lab/nibs-craft.zip) · [生成法と検証結果](#上はねと画の間を学ぶ)
+* 上の単独版を保存して開き、**「手本で仕上げる」→「上はねと点」→「心」**。「上はね」を拡大したり「前版との差分」を重ねたりできる。次に「鱗と払い」と「縦のはね」を試し、16 px の組み見本で字が重くなりすぎていないか確かめる。
+* 自分の原稿は外字として取り込み、「編集中の字」を選ぶ。手本は「フォント・編集を開く」から。「この一字を採用」か「この行を採用」で試し刷りへ戻す。投稿や送信はしない。ZIP の各フォルダーに OTF と画別の SVG、同じ版で再編集できる `nibs.json` を収めた。試作64字と手本64字は別の文字。
+* 「仕上げを比べる」では二字の語を16組、方式を隠して読み比べる。左右と大きさを振り分ける。点、間隔、太さを含む仕上げ全体の比較で、最後に結果の JSON を手元に保存できる。今のところ人の回答は集めていない。
+
+## 同じ太さで終筆だけを比べる
 
 **「木」の鱗なら、手本の「三」を見比べる。** 上・中・下の横画では、鱗が立ち上がる位置が違う。今の試作では、同じ書体の例から角をいくつ、どちら向きに置くかを決め、画ごとに角の位置と間の曲線を生成する。KAGE の原稿を土台にしつつ、この部分は元の筆端を切り落として描き直す。
 
@@ -854,4 +865,96 @@ python "$p/tip_joint_data.py"
 python "$p/tip_joint_train.py" --name ribbon --fair .32 --breadth 1
 python "$p/tip_joint_pack.py" --name ribbon
 python "$p/tip_web.py" --detail ribbon --out "$d/nibs/edge/new.html"
+```
+
+## 上はねと画の間を学ぶ
+
+### どこを原稿から引き継ぐか
+
+「心」の右下の空きは、終筆だけを伸ばせば埋まるとは限らない。右の点からどれだけ離すか、下を走る線をどこから太くするかで、立ち上げられる高さが変わる。そこで、前版の手本32字を生かし、点のための16字、上へ返る画のための16字を加えた。この64字は、すでに学習した推定器に新しい書体の描き方を教える手本だ。学習全体で使った文字はもっと多い。
+
+1. **輪郭から読む。** 解析時は KanjiVG の方向とおおよその位置を手がかりに、手本の活字から点の上下、鱗の折れ、はねの内外などを探す。生成には原稿と手本の特徴を渡す。文字の正解画像は渡さない。比較のために収録した活字の輪郭は完成後に表示する。
+2. **画を置く。** [7個の小さなモデル](../scripts/inklab/craft/pack.py)を追加した。合わせて67,632パラメーター。起筆、隣り合う線の幅と間隔、囲みと折れ、点、鱗、上はね、左右の払いと縦のはねを分担する。平行な画や囲みを一緒に調整し、残った白と同じ書体の曲線を見て端を仕上げる。上はねは曲がりを含めて輪郭を6区間に分け、手本から角の向きや各区間の形を移す。
+3. **候補を戻す。** 手本が不足したり、画どうしが離れたりくっついたりする案は、前の描き方や元の画を使える。編集者は一字ずつ戻せる。輪郭を作るモデルが部品名や字の同一性を決めることはない。新案で変わった線の形を現行の KAGE 定義だけで保存することもできない。続きから編集するには同じ版の作字室と `moji-nibs-edit-6`、線をそのまま持ち出すには SVG か OTF を使う。
+
+### 筆端と字全体に出た差
+
+[集計と文字リスト](../presets/ink-lab/nibs-craft.json)の `results.reserved` が対象。BIZ UD 明朝・ゴシックの標準と太字で各3,566字を比較した。追加3,695字から試作中に見た128字と比較元が欠けた「葼」を除外した。今回追加したモデルの訓練・検証・開発用633字・手本とは重ならない。以前の方式では同じ文字を含む集計を見ている。書体も過去から使っているため、新書体の性能を保証する試験ではない。
+
+| 比較項目 | 測定数 | KAGE | 前版 | 新案 |
+| --- | ---: | ---: | ---: | ---: |
+| 横画の終わり | 22,070 | 19.81 | 14.39 | 13.63 |
+| 左払い | 15,754 | 22.50 | 16.19 | 15.14 |
+| 右払い | 3,814 | 23.01 | 11.99 | 11.02 |
+| 縦のはね | 5,336 | 26.22 | 11.74 | 10.80 |
+| 4種を均等に平均 | 46,974 | 22.89 | 13.58 | 12.65 |
+| 上はねの重なり | 1,856 | 43.66% | 52.79% | 65.24% |
+| 字全体の重なり | 14,264 | 52.39% | 62.56% | 65.38% |
+
+* 上の5行は同じ抽出位置から弧長に沿って97点ずつ比べた輪郭のずれ。全角1,000で小さいほど手本に近い。前版に比べ、縦のはねの輪郭が近づいたのは3,019件、遠くなったのは2,315件。標準の明朝では、はねの出幅の誤差は15.02から15.33に増えた。鱗も大きくして手本に近づく字と、隣の画と釣り合わなくなる字がある。
+* 下の2行は大きいほど近い。上はねは[右側を切り出す共通の位置](../scripts/inklab/craft/windows.py)から先の面積の IoU。切り出せた536字の1,856か所で、前版から1,414改善、366悪化、76同等。字単位で2,000回再抽出した差の95%区間は +11.42〜+13.44 ポイント。字面の配置後でも52.74%から64.94%。測れなかった624か所も含めて同じ位置の40 px 四方で見た濃度の平均絶対誤差は0.235から0.205に下がった。候補2,480か所のうち上はねを実際に描き直したのは1,806か所で、描き直せなかった例も集計に残した。
+* 字全体は128 px の各画素の濃度の小さい方を足し、大きい方の合計で割った。別に濃度の絶対差でも測った。平均は0.1814から0.1651へ、10,675件が改善し3,588件が悪化、1件が同等。24 px へ面積平均で縮めた場合も0.1655から0.1503。この試験はヒント命令を実行していない。
+* [持ち込んだ12書体](../presets/ink-lab/nibs-craft-import.json)では別の633字を生成し、比較できた18,997か所で4種均等のずれが22.88、12.17、11.80となった。4種の揃った11書体のうち前版より近づいたのは7、遠くなったのは4。WDXL は右払いの対応を取れなかった。自分の書体に切り替えたときに必ず役立つとは言えない。
+
+### 不具合をどう調べたか
+
+[全数再生と保存記録](../presets/ink-lab/nibs-craft-replay.json)では4書体で各10,049字、合計219,862か所を検査した。配布する64字×4書体は生成時と書き出し後の CFF の命令・座標も照合した。画別の SVG と組み見本用のフォントは最終的な製品書体とは別で、縦組みやヒンティングは未調整。
+
+[接触検査](../presets/ink-lab/nibs-craft-proof.json)の比較対象は画面と整数化後それぞれ4,615,504組。接触面積のしきい値0.25をまたぐと判定された例を[別の手法で確認](../presets/ink-lab/nibs-craft-contacts.json)した。「歠」の明朝太字は整数化後に面積が456.87から0になるとの警告が出た。曲線を256、1,024、4,096分割し、巻数に従って塗る面積を再計算すると、4,096分割で456.87から54.37だった。つながりは残っているが細い。検出漏れや、人の目で見たときの危うさまでは保証できない。
+
+### 作字と採点を再現する
+
+[前版の検査](#筆端の検査を再現する)までの `column`、`turn`、`edge/ribbon`、`press/input.json` と元の書体、KanjiVG が必要。梱包は配布した重みでできる。既存の重みを残したい場合は別の作業用ディレクトリで行う。
+
+```sh
+p=scripts/inklab
+d=work/inklab
+q="$d/nibs/press"
+e="$d/nibs/craft"
+export PYTHONPATH="$p" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+mkdir -p "$q/craft" "$e"
+cp -a presets/ink-lab/nibs-craft/. "$e/"
+python -m craft.labels
+python -m craft.program
+node "$p/craft/dataset.mjs" "$e" cards
+python -m craft.pack
+node "$p/tip_press_masters.mjs" presets/ink-lab/nibs.html "$d/nibs"
+python "$p/tip_web.py" --out "$e/delta.html"
+python -m craft.held
+i=0
+for f in BIZUDMincho-Regular BIZUDGothic-Regular BIZUDMincho-Bold BIZUDGothic-Bold; do
+  node "$p/tip_press_corpus.mjs" "$d/nibs" craft "$f" 1 all craft
+  node "$p/tip_edge_proof.mjs" "$q/craft" "$f" "$e/delta.html"
+  node "$p/tip_press_layout.mjs" "$q/craft" "$f" "$e/delta.html"
+  python "$p/tip_press_audit.py" --dest craft --placed --face "$i"
+  i=$((i+1))
+done
+node "$p/craft/rises.mjs" "$e"
+for i in 0 1 2 3; do python -m craft.windows "$i"; done
+python "$p/tip_press_report.py" --dest craft
+python "$p/tip_press_confirm.py" --dest craft --out "$e/confirm.json"
+python -m craft.report
+python -m craft.proof --page "$e/delta.html" --out "$e/final.png" --kit "$e/final.zip"
+python "$p/tip_press_release.py" --edge --craft --dest craft --kit "$e/final.zip" \
+  --page "$e/delta.html" --report "$q/craft/report.json" --out "$e/replay.json" --jobs 3
+for act in draw read; do
+  python "$p/tip_visiting.py" --craft --page "$e/delta.html" --folder "$e/visits-v2" "$act"
+done
+python "$p/tip_visiting_score.py" --folder "$e/visits-v2"
+python -m craft.release --out "$e/published"
+```
+
+再学習は `craft.pack` の前に行う。前半2件に `--check`、残りに `--test` を付けて検証できる。ROCm 版 PyTorch のデバイス名は `cuda`。CPU の検証は `--device cpu`。
+
+```sh
+node "$p/craft/dataset.mjs" "$e" train val test join
+python -m craft.pages
+node "$p/craft/measure.mjs" "$e"
+python -m craft.learn_entry
+python -m craft.learn_space
+python -m craft.learn_doors
+python -m craft.learn_dots
+python -m craft.learn_turns serifs
+python -m craft.learn_turns risers
+python -m craft.learn_sweeps
 ```

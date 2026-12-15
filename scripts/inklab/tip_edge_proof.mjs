@@ -23,7 +23,9 @@ const {hand,practice,designSlots,keepContacts,tipsData,edgePractice,tipPacket,qu
 const h=hand(face);
 const base=folder+"/"+face;
 const meta=JSON.parse(readFileSync(base+".json","utf8"));
-if(!h||meta.input!==tipsData.pressure.sha||meta.script!==tipsData.pressure.parser||
+const script=meta.craft?tipsData.craft?.parser:tipsData.pressure.parser;
+if(meta.craft&&meta.craft!==tipsData.craft?.sha)throw Error("craft model mismatch");
+if(!h||meta.input!==tipsData.pressure.sha||meta.script!==script||
     meta.failures.length||meta.face!==face)throw Error("unrecognized stock");
 const threshold=h.joins.every((x,k)=>k%4!==3||x===0)?1.01:.57;
 const scan=()=>createInterface({input:createReadStream(base+".jsonl"),crlfDelay:Infinity});
@@ -65,7 +67,11 @@ if(check){
   const out=openSync(base+".ink.tmp","w"),prior=createHash("sha256"),finished=createHash("sha256");
   let n=0,total=0;
   for await(const line of scan()){
-    const [c,row]=JSON.parse(line);
+    const [c,row,stats]=JSON.parse(line);
+    if(meta.craft){
+      if(!stats.variants)throw Error("missing variants");
+      row.variants=stats.variants;
+    }
     prior.update(line+"\n");
     const plan=designSlots(adj,h,row,[],threshold);
     keepContacts(plan,adj,h,row,{threshold});

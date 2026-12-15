@@ -3,11 +3,22 @@ import { readFileSync, createReadStream, writeFileSync, openSync, closeSync, wri
 import { createInterface } from "node:readline";
 import { createHash } from "node:crypto";
 import { compileFunction } from "node:vm";
-const [root,where,face,extent="1",selection="all"]=process.argv.slice(2);
+const [root,where,face,extent="1",selection="all",mode="pressure"]=process.argv.slice(2);
 const folder=root+"/press/";
 const pack=JSON.parse(readFileSync(folder+"input.json","utf8"));
-const source=readFileSync(folder+"worker.js","utf8");
-const make=compileFunction(source+"\nreturn {pressNet,formDraft};",["self"])({});
+if(!["pressure","craft"].includes(mode))throw Error("unknown pen");
+const sha=x=>createHash("sha256").update(x).digest("hex");
+const source=readFileSync(mode==="craft"?root+"/craft/craft.js":folder+"worker.js","utf8");
+const program=mode==="craft"?"craftDraft":"formDraft";
+const make=compileFunction(source+"\nreturn {pressNet,generate:"+program+"};",["self"])({});
+const args=[+extent],signature={};
+if(mode==="craft"){
+  const buf=readFileSync(root+"/craft/pen.json"),job=JSON.parse(buf);
+  if(!job.banks[face]||+extent!==1||job.parser!==sha(source)||job.pressure!==sha(readFileSync(folder+"input.json")))
+    throw Error("incompatible craft packet");
+  args.unshift({...job.model,...job.banks[face]});
+  signature.craft=sha(buf);
+}
 const card=pack.card[face],net=make.pressNet(pack.net);
 const module=Buffer.from(pack.wasm,"base64");
 const {instance}=await WebAssembly.instantiate(module);
@@ -26,7 +37,8 @@ for(const base of ["","wide/nibs/"]){
     const raw=records[+card[7]];
     let output;
     try{
-      output=make.formDraft(instance.exports,net,card,pack.samples[c],raw,+extent);
+      output=make.generate(instance.exports,net,card,pack.samples[c],raw,...args);
+      if(output.variants)output.stats.variants=output.variants;
     }catch(e){
       failures.push([c,e.message]);
       if(failures.length<8)console.error(c,String(e.stack).slice(0,430));
@@ -48,8 +60,7 @@ for(const base of ["","wide/nibs/"]){
 }
 closeSync(sink);
 if(n!==(selected?.size??10049))throw Error(n);
-const sha=x=>createHash("sha256").update(x).digest("hex");
-const log={face,card,extent:+extent,n,count,changed,failures,sha:hash.digest("hex"),
+const log={...signature,face,card,extent:+extent,n,count,changed,failures,sha:hash.digest("hex"),
   script:sha(source),program:sha(module),input:sha(readFileSync(folder+"input.json"))};
 renameSync(target+".tmp",target+".jsonl");
 writeFileSync(target+".json",JSON.stringify(log)+"\n");

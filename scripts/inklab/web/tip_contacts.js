@@ -160,6 +160,21 @@ function keepContacts(design,pen,h,raw,options={},policy="preserve"){
   const order=design.cuts.map((_,i)=>i);
   for(const i of order){
     const cut=design.cuts[i];
+    // A locally learned serif or vertical return can move in ways
+    // the residual pen cannot express. Keep each independently editable.
+    if(!cut.seed&&policy==="preserve"&&raw.variants?.[i]&&pen.firstProof){
+      const mark=raw[1][i];
+      for(const candidate of raw.variants[i]){
+        if(!plausibleArc(candidate,queryFor(mark,0),cut.base))continue;
+        const next=splice(mark,candidate,cut.main);
+        const proposed=contactPair(cut.main,next.alt);
+        if(!safe(cut.layer,proposed))continue;
+        Object.assign(cut,next,{reason:cut.kind===3?"return":"serif"});
+        fixed[cut.layer]=proposed;
+        break;
+      }
+      if(fixed[cut.layer])continue;
+    }
     if(!cut.ok)continue;
     const pair=contactPair(cut.main,cut.alt);
     if(safe(cut.layer,pair))fixed[cut.layer]=pair;

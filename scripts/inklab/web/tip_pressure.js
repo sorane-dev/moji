@@ -4,10 +4,11 @@
 const pressDrawings=new WeakMap();
 let stockRequest=null;
 const pressureId=(h,c)=>h.id+"/"+c;
-const pressSetting=(level,edge)=>edge?"edge/"+level:level;
+const pressSetting=(level,edge)=>edge==="craft"?"craft/"+level:edge?"edge/"+level:level;
 const savedPress=(h,c)=>state.weighted?.[pressureId(h,c)]||0;
 const hasEdge=(h,c)=>typeof savedPress(h,c)==="string";
-const appliedTo=(h,c)=>hasEdge(h,c)?Number(savedPress(h,c).slice(5)):savedPress(h,c);
+const hasCraft=(h,c)=>savedPress(h,c)==="craft/100";
+const appliedTo=(h,c)=>hasEdge(h,c)?Number(savedPress(h,c).split("/")[1]):savedPress(h,c);
 let detailRequest=null;
 async function detailPacket(){
   if(!tipsData.edge)throw Error("詳しい試し書きのデータがありません。");
@@ -39,23 +40,28 @@ function pressurePacket(){
   })().catch(e=>{stockRequest=null;throw e});
   return stockRequest;
 }
-async function pressureWorker(module,net,card,files,extent){
-  const entry=tipsData.pressure;
+async function runPressWorker(entry,params,ms,transfer=[]){
   const src=entry.worker?new URL(entry.worker,document.baseURI):
     URL.createObjectURL(new Blob([await unpress(entry.script)],{type:"text/javascript"}));
   let worker,timer;
   try{
     worker=new Worker(src);
     return await new Promise((resolve,reject)=>{
-      timer=setTimeout(()=>reject(Error("太さの計算が長いため中断しました。文字を減らしてお試しください。")),10000+files.length*1100);
+      timer=setTimeout(()=>reject(Error("計算時間の上限を超えました。字数や手本を変えてお試しください。")),ms);
       worker.onerror=e=>{e.preventDefault();reject(Error("線の計算を開始できません。"))};
-      worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data.output);
-      worker.postMessage({module,net,card,files,extent:extent/100});
+      worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
+      worker.postMessage(params,transfer);
     });
   }finally{
     worker?.terminate();clearTimeout(timer);
     if(!entry.worker)URL.revokeObjectURL(src);
   }
+}
+async function pressureWorker(module,net,card,files,extent,brush=null){
+  const entry=brush?tipsData.craft:tipsData.pressure;
+  const params={module,net,card,files,extent:extent/100,brush};
+  const {output}=await runPressWorker(entry,params,10000+files.length*(brush?2400:1100));
+  return output;
 }
 function pressureEntry(h,c,level,files=personal){
   if(!level)return null;
@@ -75,7 +81,9 @@ async function preparePress(h,chars,level,files=personal,extra=false){
   if(!allowedWeight.includes(level)||chars.length>64)throw Error("一度に引き直せる字は64字です。");
   if(chars.some(c=>files.get(c)?.type==="outline"))throw Error("輪郭原稿では各画が分かれていないため、太さを保ちます。");
   if(h.id==="local"&&!h.mass)throw Error("太さのない手本です。16字のそろったフォントから手本を開き直してください。");
-  const [pack,guide,ends]=await Promise.all([pressurePacket(),ensurePractice(),extra?detailPacket():null]);
+  if(extra==="craft"&&level!==100)throw Error("細部の仕上げには手本の太さを使います。");
+  const [pack,guide,ends,brush]=await Promise.all([pressurePacket(),ensurePractice(),
+    extra?detailPacket():null,extra==="craft"?craftBrush(h):null]);
   const key=pressSetting(level,extra);
   const card=h.id==="local"?massCondition(h):pack.card[h.id];
   if(!card||card[7]!==Number(h.sans))throw Error("太さの手本を見つけられません。");
@@ -94,12 +102,13 @@ async function preparePress(h,chars,level,files=personal,extra=false){
     requests.push([c,text,raw]);
   }
   if(requests.length){
-    const output=await pressureWorker(pack.module,pack.net,card,requests,level);
+    const output=await pressureWorker(pack.module,pack.net,card,requests,level,brush);
     if(proofs.length){
       const controls=output.slice(0,proofs.length).map(([c,r])=>[c,r.row]);
       memo.tool=extra?edgePractice(ends,guide,h,controls):guide.atWidth(h,controls);
     }
     for(const [c,r] of output.slice(proofs.length)){
+      if(r.variants)r.row.variants=r.variants;
       const saved=files.get(c);
       if(saved&&!memo.personal.has(saved))memo.personal.set(saved,new Map());
       const collection=saved?memo.personal.get(saved):memo.letters;
@@ -116,7 +125,7 @@ function weightRecord(h){
   return Object.entries(state.weighted||{}).filter(([id])=>id.startsWith(h.id+"/"))
     .map(([id])=>{
       const c=id.slice(h.id.length+1),v=[c,appliedTo(h,c)];
-      if(hasEdge(h,c))v.push("edge");
+      if(hasEdge(h,c))v.push(hasCraft(h,c)?"craft":"edge");
       return v;
     });
 }
@@ -124,11 +133,16 @@ function saveWeights(file){
   const rows=weightRecord(hand());
   if(!rows.length)return;
   const details=rows.some(r=>r.length===3);
-  file.schema=details?"moji-nibs-edit-5":"moji-nibs-edit-4";
+  const finished=rows.some(r=>r[2]==="craft");
+  file.schema=finished?"moji-nibs-edit-6":details?"moji-nibs-edit-5":"moji-nibs-edit-4";
   file.press={model:tipsData.pressure.sha,worker:tipsData.pressure.parser,frame:tipsData.pressure.frame,rows};
   if(details)file.press.edge=tipsData.edge.sha;
+  if(finished)file.press.craft={model:tipsData.craft.sha,worker:tipsData.craft.parser};
 }
-async function restorePress(record,h,files,details=false){
+async function restorePress(record,h,files,details=false,finished=false){
+  if(finished?(!tipsData.craft||record?.craft?.model!==tipsData.craft.sha||
+    record?.craft?.worker!==tipsData.craft.parser):record?.craft!==undefined)
+    throw Error("細部の仕上げの版が違います。");
   if(details?(!tipsData.edge||record?.edge!==tipsData.edge.sha):record?.edge!==undefined)
     throw Error("筆端の補正モデルの版が違います。");
   if(!tipsData.pressure||record?.model!==tipsData.pressure.sha||record?.worker!==tipsData.pressure.parser||
@@ -136,14 +150,15 @@ async function restorePress(record,h,files,details=false){
     throw Error("原稿の太さの記録かモデルの版が違います。");
   const state={};
   for(const v of record.rows){
-    if(!Array.isArray(v)||(v.length!==2&&!(details&&v.length===3&&v[2]==="edge"))||
+    if(!Array.isArray(v)||(v.length!==2&&!(details&&v.length===3&&(v[2]==="edge"||(finished&&v[2]==="craft"&&v[1]===100))))||
        !hasGlyph(v[0],files)||!allowedWeight.includes(v[1])||
        state[pressureId(h,v[0])])throw Error("引き直した字の記録を確認してください。");
-    state[pressureId(h,v[0])]=pressSetting(v[1],v.length===3);
+    state[pressureId(h,v[0])]=pressSetting(v[1],v[2]);
   }
   if(details&&!record.rows.some(t=>t.length===3))throw Error("詳しい試し書きの記録がありません。");
-  for(const level of allowedWeight)for(const extra of [false,true]){
-    const chars=record.rows.filter(t=>t[1]===level&&(t.length===3)===extra).map(t=>t[0]);
+  if(finished&&!record.rows.some(t=>t[2]==="craft"))throw Error("仕上げた字がありません。");
+  for(const level of allowedWeight)for(const extra of [undefined,"edge","craft"]){
+    const chars=record.rows.filter(t=>t[1]===level&&t[2]===extra).map(t=>t[0]);
     if(chars.length)await preparePress(h,chars,level,files,extra);
   }
   return state;
@@ -167,7 +182,8 @@ function reflectPressure(){
   $("restoreWidth").hidden=!row;
   $("sourceTitle").textContent=row?"太さ調整後":"元の字";
   if(row)$("engine").textContent=(h.sans?"ゴシック":"明朝")+"　"+appliedTo(h,c)+"% 適用";
-  if(row&&state.practice)$("generationNote").textContent=(hasEdge(h,c)?sheetNote(row.tool):"調整後の太さで横画を試し書き。")+describeWidth(row)+frameCaption(design);
+  if(hasCraft(h,c))$("sourceTitle").textContent="手本で仕上げた原稿";
+  if(row&&state.practice)$("generationNote").textContent=(hasCraft(h,c)?craftSummary(row.stats):hasEdge(h,c)?sheetNote(row.tool):"調整後の太さで横画を試し書き。")+describeWidth(row)+frameCaption(design);
 }
 function pressDefault(tool,h,raw){
   const threshold=intrinsicallySmooth(h)?1.01:.57;

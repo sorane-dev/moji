@@ -29,7 +29,7 @@ function saveDialog(){
     }
     saveWeights(file);
     if(state.key==="local")file.reference=localReference;
-    const data=outlines.length?JSON.stringify(file)+"\n":recordData(file);
+    const data=outlines.length||file.reference?.sample?.craft?JSON.stringify(file)+"\n":recordData(file);
     if(new Blob([data]).size>3000000)throw Error("編集記録が大きすぎます。原稿か編集数を減らしてください。");
     return data;
   }
@@ -58,9 +58,10 @@ function saveDialog(){
       group["README.txt"]="moji  筆端の実験室\n\n手本　"+hand().name+"\n収録　"+selection.join("")+"\n"+
         "試し刷り　"+state.line+"\n\n同じ版の実験室で nibs.json を読み込むと編集を再開できます。\n"+
         "試作です。フォントの座標は全角1,000の整数に丸めています。\nSVGは小数の座標を保っています。\n"+
-        (adjusted.length?"太さを調整　"+adjusted.map(c=>c+" "+appliedTo(hand(),c)+"%"+(hasEdge(hand(),c)?"（筆端再調整）":"")).join("、")+"\n枠に収めるため、字全体の位置・大きさを調整する場合があります。\n線のモデル　"+tipsData.pressure.sha+"\n":"")+
+        (adjusted.length?"太さを調整　"+adjusted.map(c=>c+" "+appliedTo(hand(),c)+"%"+(hasCraft(hand(),c)?"（手本で仕上げ）":hasEdge(hand(),c)?"（筆端再調整）":"")).join("、")+"\n枠に収めるため、字全体の位置・大きさを調整する場合があります。\n線のモデル　"+tipsData.pressure.sha+"\n":"")+
         (adjusted.some(c=>hasEdge(hand(),c))?"筆端の再調整　"+tipsData.edge.sha+"\n":"")+
         (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
+        (adjusted.some(c=>hasCraft(hand(),c))?"細部の仕上げ　"+tipsData.craft.sha+"\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
         (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
         "\n方式　"+generationName()+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
@@ -73,7 +74,8 @@ function saveDialog(){
 let localReference=null;
 async function openProject(doc){
   const isSample=doc?.schema==="moji-tip-reference-1";
-  const detailed=doc?.schema==="moji-nibs-edit-5";
+  const finished=doc?.schema==="moji-nibs-edit-6";
+  const detailed=finished||doc?.schema==="moji-nibs-edit-5";
   const weighted=detailed||doc?.schema==="moji-nibs-edit-4";
   const paper=doc?.schema==="moji-nibs-edit-3"||(weighted&&!!doc.ink);
   const modern=weighted||paper||doc?.schema==="moji-nibs-edit-2";
@@ -137,13 +139,15 @@ async function openProject(doc){
   if(sample){
     if(!sample.sample)throw Error("手本の値を確認してください。");
     const {rows,joins,sans,name,sheet,mass,turns}=sample.sample;
+    const craft=verifyCraft(sample.sample.craft);
+    if(craft&&(!mass||!sheet||!turns))throw Error("仕上げには太さと試し書きが必要です。");
     verifyMass(mass);
     if(sheet!==undefined&&(typeof sheet!=="string"||!sheet))throw Error("試し書きの値を確認してください。");
     const temp=Object.create(pen);temp.hands=new Map();
-    target=await temp.add({id:"local",name,sans,rows,joins,sheet,mass,turns});
-    reference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet,mass,turns}};
+    target=await temp.add({id:"local",name,sans,rows,joins,sheet,mass,turns,craft});
+    reference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet,mass,turns,craft}};
   }
-  const adjusted=weighted?await restorePress(doc.press,target,files,detailed):{};
+  const adjusted=weighted?await restorePress(doc.press,target,files,detailed,finished):{};
   if(reference){
     pen.hands.set("local",target);
     localReference=reference;
