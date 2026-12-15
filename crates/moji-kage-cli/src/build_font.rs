@@ -1055,8 +1055,8 @@ pub fn run_build_font(
     };
 
     let default_version = match args.style {
-        CliStyle::Mincho => "Version 0.5.0 (mincho-v5)",
-        CliStyle::Gothic => "Version 0.3.0 (gothic-v3)",
+        CliStyle::Mincho => "Version 0.6.0 (mincho-v6)",
+        CliStyle::Gothic => "Version 0.4.0 (gothic-v4)",
     };
     let version_str = args
         .version_str
@@ -1068,8 +1068,8 @@ pub fn run_build_font(
         .and_then(|p| p.file_stem())
         .and_then(|s| s.to_str())
         .unwrap_or(match args.style {
-            CliStyle::Mincho => "mincho-v5",
-            CliStyle::Gothic => "gothic-v3",
+            CliStyle::Mincho => "mincho-v6",
+            CliStyle::Gothic => "gothic-v4",
         })
         .to_string();
 

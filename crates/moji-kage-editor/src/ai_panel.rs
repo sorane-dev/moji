@@ -483,9 +483,9 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let cp = cp_str.and_then(crate::engine_bridge::parse_codepoint_hex);
         let cp_val = cp.unwrap_or('\u{E000}');
         let style_tag = if style == FontStyle::Gothic {
-            "gothic-v3"
+            "gothic-v4"
         } else {
-            "mincho-v5"
+            "mincho-v6"
         };
         match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &store, cp, style) {
             Ok(bytes) => {

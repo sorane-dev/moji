@@ -694,7 +694,10 @@ pub fn reconstruct(
     {
         return (g, q, steps);
     }
-    for round in 0..6 {
+    for round in 0..10 {
+        if round >= 6 && q.topology.errors() == 0 {
+            break;
+        }
         let options = edits(
             &g,
             &target.features_128.ink,
@@ -732,13 +735,15 @@ pub fn reconstruct(
             let new = report.topology;
             let rank = score(&report, &q, model);
             let topo_improved = new.errors() < old.errors() && report.iou + 0.005 >= q.iou;
+            let landmarks_ok = report.landmarks.total() <= initial_errors
+                || (topo_improved && report.landmarks.total() <= initial_errors + 6);
             if (report.iou > q.iou || topo_improved)
                 && new.missing_marks <= old.missing_marks
                 && new.opened_counters <= old.opened_counters
                 && new.new_counters <= old.new_counters
                 && report.connectivity.breaks <= connections.breaks
                 && report.connectivity.joins <= connections.joins
-                && report.landmarks.total() <= initial_errors
+                && landmarks_ok
                 && rank > best_score
             {
                 best_score = rank;
