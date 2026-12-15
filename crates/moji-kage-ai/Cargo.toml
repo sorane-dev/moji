@@ -24,3 +24,15 @@ thiserror = { workspace = true }
 kurbo = { workspace = true }
 rayon = { workspace = true, optional = true }
 burn = { workspace = true, optional = true }
+
+[dev-dependencies]
+moji-kage-eval.workspace = true
+skrifa.workspace = true
+
+[[example]]
+name = "crown_fit"
+required-features = ["native"]
+
+[[example]]
+name = "part_usage"
+required-features = ["native"]

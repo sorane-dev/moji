@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>欠けた画から部品を探し直す｜文選</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f5ef;color:#203530;margin:0;font:15px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:34px 20px 80px}
+h1{font-size:clamp(21px,4vw,32px);margin:6px 0 12px}
+h2{font-size:19px;margin:6px 0 4px}
+p{margin:7px 0 12px}
+a,b,summary{color:#116454}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+section,.grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+article,.grid div{background:white;border:1px solid #d7e2d8;padding:16px;border-radius:12px}
+.grid div{padding:12px 16px}
+nav{margin:18px 0 12px}
+button,summary{cursor:pointer}
+button{padding:7px 12px;background:white;color:#145a4a;border:1px solid #b9d0c5;border-radius:8px;font:inherit}
+button:hover,button[aria-pressed=true]{background:#146555;color:white}
+summary{margin-top:5px}
+header b{font:600 16px ui-monospace,monospace}
+small{color:#53685e;font-size:13px}
+article>small,article>code{display:block}
+article>code{color:#53685e}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+figure{margin:0;min-width:0;text-align:center;color:#496156;font-size:14px}
+.frame{position:relative;overflow:hidden}
+img{display:block;width:100%}
+i{position:absolute;border:2px solid #df661b;box-shadow:0 0 0 1px #ffffffab;border-radius:5px}
+.zoom{aspect-ratio:2/1;background:#f6f7f5}
+.zoom img{position:absolute;max-width:none}
+.hide i{display:none}
+.note{color:#974716;font-weight:600}
+label{display:flex;align-items:center;gap:4px}input{width:17px;height:17px;accent-color:#146555}
+@media(max-width:780px){main{padding:16px 10px}.grid,section{grid-template-columns:minmax(0,1fr)}article{padding:12px}button{padding:6px 9px}nav{font-size:14px}}
+</style>
+<main>
+<header><b>MOJI　/　明朝体の部品選定</b><div><a href="audit.tsv">既存例の検査表</a>　<a href="omitted-audit.tsv">一画を抜いた検査表</a>　<a href="summary.json">集計</a></div></header>
+<h1>欠けた画から部品を探し直す</h1>
+<p>原字にあって前回の試作にない画を探し、下部の二つの部品のうち片方だけを替えた。枠内は、新しい一画が原字と重なる箇所。右端の図はすべて未承認の試作。</p>
+<div class="grid"><div><b>既存の試作</b><p id="natural"></p></div><div><b>一画を抜いた試験</b><p id="synthetic"></p></div></div>
+<nav><div><button id="real">既存の試作</button> <button id="sim">一画を抜いた試験</button></div><label><input id="box" type="checkbox" checked>検出位置を表示</label></nav>
+<p id="hint"></p>
+<section></section>
+</main>
+<script type="application/json" id="results">{{results}}</script>
+<script>
+const $=s=>document.querySelector(s), {cards,summary}=JSON.parse($('#results').textContent);
+const n=summary.natural, s=summary.omitted;
+$('#natural').textContent=n.total.toLocaleString()+' 件中、再検索で '+n.after_margin.proposed+' 件を提案した。既知の '+n.after_margin.match+' 件では替えた側の部品が定義と一致。うち '+n.wrong_to_correct+' 件は両方とも一致した。GJ '+n.after_margin.unknown+' 件の正解は未確認。';
+$('#synthetic').textContent='元の部品が定義と一致する '+s.total+' 件で一画を抜いた。'+s.after_margin.match+' 件で部品の位置と基底文字を復元。'+s.after_margin.mismatch+' 件は取り違え、'+s.after_margin.abstain+' 件は保留した。';
+const list=$('section');
+const character=k=>{const m=/^u([a-f0-9]{4,5})(?:$|[-@])/.exec(k);return m?String.fromCodePoint(parseInt(m[1],16)):k};
+const role={top:'上部',bottom:'下部',left:'左側',right:'右側'};
+function add(parent,tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
+function card(c){
+ const a=add(list,'article');a.id=c.id;
+ const head=add(a,'header');add(head,'b',c.id.replace('jmj-','MJ').replace('jgj-','GJ'));
+ const pos=role[c.roles.split(' ')[c.slot-1]];
+ add(head,'small',c.synthetic?'部品の '+c.removed+' 画目を除去':'元の下部の推定　'+c.lower);
+ add(a,'h2',pos+'　'+(c.synthetic?'一画を除去':character(c.previous))+' → '+character(c.proposed));
+ add(a,'code',c.previous+' → '+c.proposed);
+ const line=add(a,'div',null,'strip');
+ const [x,y,r,b]=c.box;
+ for(const [name,source] of [['原字',c.reference],[c.synthetic?'除去後':'前回',c.original],['再検索',c.image]]){
+   const f=add(line,'figure');add(f,'figcaption',name);const root=add(f,'div',null,'frame');
+   const im=add(root,'img');im.src=source;im.alt=name;
+   const box=add(root,'i');Object.assign(box.style,{left:(x-5)/2+'%',top:(y-5)/2+'%',width:(r-x+10)/2+'%',height:(b-y+10)/2+'%'});
+   const zoom=add(f,'div',null,'frame zoom'),crop=add(zoom,'img');crop.src=source;crop.alt='';
+   const k=Math.min(3,200/(r-x+15),100/(b-y+10));
+   Object.assign(crop.style,{width:100*k+'%',left:(50-k*(x+r)/4)+'%',top:(50-k*(y+b)/2)+'%'});
+ }
+ if(c.synthetic)add(a,'div',(c.tied?'僅差で保留':'取り違え')+'　元の部品は「'+character(c.wanted)+'」','note');
+ else if(c.match==null)add(a,'div','GJ のため正解未確認');
+ else if(!c.match)add(a,'div','変更した側が既存定義と不一致','note');
+ else if(c.sibling_match)add(a,'b','両方の部品が既存定義と一致');
+ else add(a,'div','変更した側は一致。もう一方は '+c.sibling+'、定義は '+c.sibling_wanted,'note');
+ const label=value=>value.toFixed(3);
+ add(a,'small','IoU　128px　'+label(c.before)+' → '+label(c.after)+'　256px　'+label(c.before256)+' → '+label(c.after256));
+ const d=add(a,'details');add(d,'summary','使用例・配置の比較・KAGE');
+ add(d,'div','辞書の代表例は '+c.host+'。異なる親字 '+c.hosts+' 種で使われた。追加の画が検出領域の '+c.pixels+' 画素と重なった。');
+ add(d,'small','元の部品の配置だけ調整した IoU　128px　'+label(c.control)+'　256px　'+label(c.control256));
+ for(const [title,kage] of [['変更前',c.before_kage],['再検索',c.kage]])add(d,'pre',title+'\n'+kage.replaceAll('$','\n'));
+}
+function show(sim){
+ $('#real').setAttribute('aria-pressed',String(!sim));$('#sim').setAttribute('aria-pressed',String(sim));
+ $('#hint').textContent=(sim?'誤った候補と、別の部品が僅差で並んだために保留した例を表示。':'検出した部分を下段に拡大。部品の一致は、字形を選んだ後で既存定義の基底文字と照合した。');
+ list.replaceChildren();cards.filter(c=>c.synthetic===sim).forEach(card);
+}
+$('#real').onclick=()=>show(false);$('#sim').onclick=()=>show(true);
+$('#box').onchange=e=>list.classList.toggle('hide',!e.target.checked);
+show(false);
+</script>
+</html>

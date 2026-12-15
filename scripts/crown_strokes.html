@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一画の調整で誤接続を解く｜文選</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f5f0;color:#182d29;margin:0;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;padding:34px 20px 60px;margin:auto}h1{font-size:clamp(22px,4vw,32px);margin:5px 0 12px}
+b,button,summary,a{color:#106255}strong{font-size:21px}p{margin:6px 0 12px}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+nav{margin:12px 0}.row{justify-content:start}
+article{border-radius:13px;background:#fff;padding:17px;border:1px solid #d6dfd8}
+button,input,select{font:inherit;color:inherit;padding:6px 10px;border:1px solid #bdcfc7;background:white;border-radius:8px}
+button,summary,select{cursor:pointer}
+button:hover:not(:disabled){background:#126456;color:white}button:disabled{opacity:.35;cursor:default}
+input{width:165px}header b{font:600 16px ui-monospace,monospace}summary{margin-top:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+figure{margin:0;text-align:center;color:#50675f;font-size:14px;min-width:0}
+figure div{position:relative}figure img{display:block;width:100%}figure i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #d06d23;
+width:22%;aspect-ratio:1;box-shadow:0 0 0 1px #fff9}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:13px 0}
+.no-focus i{display:none}.closeup{overflow:hidden;aspect-ratio:2/1;background:#f4f7f6}
+.closeup img{width:320%;position:absolute}
+small{font-size:13px;color:#526860}.flag{font-weight:600;color:#a34418}
+.tag{border-radius:16px;padding:2px 10px;background:#eaf4ed;color:#126456;font-size:13px}
+.wait{background:#f5eee5;color:#764d2e}
+label{display:inline-flex;align-items:center;gap:5px}label input{width:17px;height:17px;accent-color:#106255}
+@media(max-width:780px){main{padding:18px 11px}section{grid-template-columns:minmax(0,1fr)}article{padding:12px}
+nav{font-size:14px}.row{gap:6px}input{width:150px}}
+</style>
+<main>
+<header><b>MOJI　/　明朝体の部品選定</b><div><a href="audit.tsv">全件の検査表</a>　<a href="summary.json">集計</a></div></header>
+<h1>一画の調整で誤接続を解く</h1>
+<p id="stats"></p><a id="more" hidden></a>
+<p id="note"></p>
+<p>丸は調整した箇所。下段にその周辺を拡大した。画の番号は KAGE の展開順。候補は機械検査を通過した未承認の試作で、下部の一致は既存定義を使って後から調べた。</p>
+<div class="row">
+  <select aria-label="表示する試作" id="filter">
+    <option value="all">改善した全件</option>
+    <option value="kept">候補</option>
+    <option value="held">保留</option>
+    <option value="wrong">下部の不一致</option>
+    <option value="gj">GJ の候補</option>
+    <option value="remain">誤接続が残る字</option>
+  </select>
+  <select aria-label="調整方法" id="method"><option value="">すべての方法</option><option value="shorten">端を短縮</option><option value="compress">局所的に圧縮</option><option value="shift">短い画を移動</option></select>
+  <input type="search" id="search" aria-label="文字または番号" placeholder="音、MJ022278">
+  <label><input type="checkbox" id="focus" checked>丸を表示</label>
+</div>
+<nav><output aria-live="polite"></output><div class="row"><button id="prev">前の8件</button><button id="next">次の8件</button></div></nav>
+<section></section>
+</main>
+<script type="application/json" id="results">{{results}}</script>
+<script>
+const $=s=>document.querySelector(s), {summary,cards}=JSON.parse($('#results').textContent);
+const n=summary.all;
+const second=summary.round===2;
+if(second)$('h1').textContent='別の一画でもう一箇所を離す';
+if(second||summary.followup){
+ const more=$('#more');more.hidden=false;more.href=second?'../index.html':'second/index.html';
+ more.textContent=second?'最初の調整に戻る':'誤接続が残った字でもう一画を調整した結果を見る';
+ if(!second){const link=add(more.parentNode,'a','2回分の集計');link.href='combined.json';more.after('　',link)}
+}
+$('#stats').textContent=(second?'一画の調整で改善し、まだ誤接続が残った ':'部品置換後に誤接続が残った ')+n.total.toLocaleString()+' 件で、筆画の位置と長さを調整した。'+n.improved+' 件で誤接続が減り、うち '+n.resolved+' 件で誤接続がなくなった。';
+$('#note').textContent='前回からの保留条件を通過したのは既知字 '+n.known_kept+' 件と GJ '+summary.gj.kept+' 件。既知字の候補のうち '+n.wrong_kept+' 件は下部を取り違えた。GJ の正解は未確認。';
+const section=$('section'), filter=$('#filter'), method=$('#method'), query=$('#search');
+const modes={shorten:'の端を短縮',compress:'を局所的に圧縮',shift:'を移動'};
+const format=id=>id.replace('jgj-','GJ').replace('jmj-','MJ');
+const filters={all:()=>true,kept:c=>!c.hold,held:c=>!!c.hold,wrong:c=>c.hit===false,gj:c=>c.group==='gj'&&!c.hold,remain:c=>c.after_joins>0};
+function add(el,tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;el.append(node);return node}
+function card(c){
+ const box=add(section,'article'), head=add(box,'header');
+ add(head,'b',format(c.id));
+ add(head,'span',c.hold?'保留':'候補',c.hold?'tag wait':'tag');
+ const strip=add(box,'div',null,'strip');
+ for(const [name,src] of [['原字',c.reference],['調整前',c.prior],['調整後',c.image]]){
+  const fig=add(strip,'figure');add(fig,'figcaption',name);
+  const frame=add(fig,'div'), img=add(frame,'img');img.alt=name;img.src=src;
+  const dot=add(frame,'i');dot.style.left=c.x/128*100+'%';dot.style.top=c.y/128*100+'%';
+  const crop=add(fig,'div',null,'closeup'),detail=add(crop,'img');detail.alt='';detail.src=src;
+  detail.style.left=(50-c.x*2.5)+'%';detail.style.top=(50-c.y*5)+'%';
+ }
+ add(box,'b','誤接続 '+c.joins+' → '+c.after_joins+'　'+c.stroke+' 画目'+modes[c.mode]);
+ const label='下部の推定は「'+c.guess+'」　'+(c.target?'定義は「'+c.target+'」':'定義は未確認');
+ add(box,'div',label,c.hit===false?'flag':'');
+ if(c.hold)add(box,'div','保留の理由　'+c.hold);
+ const score=x=>x.toFixed(3);
+ add(box,'small','IoU　128px　'+score(c.iou)+' → '+score(c.after_iou)+'　256px　'+score(c.before256)+' → '+score(c.after256));
+ const d=add(box,'details');add(d,'summary',c.other+' 画目との接触と試作の KAGE');
+ add(d,'pre',['接触箇所 ('+c.x+', '+c.y+')','全体',c.kage.replaceAll('$','\n'),...Object.entries(c.defs).map(([k,v])=>k+'\n'+v.replaceAll('$','\n'))].join('\n'));
+}
+let start=0;
+function show(){
+ const q=query.value.trim().toLowerCase();
+ const items=cards.filter(c=>filters[filter.value](c)&&(!method.value||method.value===c.mode)&&
+ [c.id,format(c.id),c.guess,c.target,c.cp].some(v=>v&&v.toLowerCase().includes(q)));
+ section.replaceChildren(); items.slice(start,start+8).forEach(card);
+ $('output').textContent=items.length?(start+1)+'〜'+Math.min(start+8,items.length)+' / '+items.length+' 件':'該当なし';
+ $('#prev').disabled=start===0;$('#next').disabled=start+8>=items.length;
+}
+for(const el of [filter,method,query])el.oninput=()=>{start=0;show()};
+$('#prev').onclick=()=>{start-=8;show()};$('#next').onclick=()=>{start+=8;show()};
+$('#focus').onchange=e=>section.classList.toggle('no-focus',!e.target.checked);
+show();
+</script>
+</html>

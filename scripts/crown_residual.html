@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草冠の下の部品検索 | 検索と配置の比較</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f0;color:#1d332e;font:15px/1.62 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;padding:28px 16px 70px;margin:auto}
+h1,h2,h3,p{margin:0 0 .45em}h1{font-size:clamp(1.4rem,4vw,2rem)}h2{font-size:1.2rem}
+p,small,summary{color:#475d56}small,summary,.sub{font-size:13px}header small{font-weight:bold;color:#217057}
+nav,.filters,.heading,.steps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}nav{margin:19px 0 12px}
+button,select,input{font:inherit;max-width:100%;padding:6px 12px;border-radius:7px;border:1px solid #c0cbc6;background:white;color:inherit}
+button,select,summary{cursor:pointer}button[aria-pressed=true]{background:#175841;color:white;border-color:#175841}
+input{flex:1;min-width:150px}
+.wrap{overflow:auto;border:1px solid #d7e0d8;border-radius:9px}
+table{width:100%;border-collapse:collapse;background:white;text-align:right;font-size:14px;white-space:nowrap}
+th,td{padding:5px 15px}th:first-child,td:first-child{text-align:left}tr+tr{border-top:1px solid #e8ece5}
+th{color:#45594f;font-weight:600}tbody tr:last-child{background:#e1efe6;font-weight:650}
+summary{margin-top:8px}.filters{margin:22px 0 10px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(431px,100%),1fr));gap:14px;margin:12px 0}
+article{padding:16px;background:white;border:1px solid #d7e0d8;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.heading{margin:0 0 7px}.heading h2{margin:0}.pill{font-size:13px;background:#edf0eb;border-radius:5px;padding:2px 7px}
+.match{background:#ddf0e7;color:#165a40}.wrong,.damage{background:#ffebe3;color:#8d3214}.hold{background:#f9f0d9;color:#734815}
+.panels{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
+figure{margin:0;text-align:center;border-radius:5px;background:#f6f7f3;padding:6px 1px}
+figure span{font-size:13px;color:#42605a}
+figcaption{font-size:14px;font-weight:600}
+figure img{width:min(100%,128px);aspect-ratio:1;display:block;margin:auto;mix-blend-mode:multiply}
+.steps{font-size:13px;margin-top:8px}a{color:#18644c;text-underline-offset:3px}
+@media(max-width:630px){main{padding:15px 10px}article{padding:10px}figcaption,figure span{font-size:12px}button,select,input,td,th{padding:5px 8px;font-size:14px}.filters select{width:100%}.panels{gap:3px}th:first-child,td:first-child{position:sticky;left:0;background:#f3f7f3}}
+</style>
+<main>
+<header><small>オフライン評価　/　草冠</small><h1>冠と隣の画を考慮した部品検索</h1>
+<p id="intro"></p>
+<p class="sub">辞書と位置ごとの候補数を固定。検索時には既存定義の部品名を伏せ、選定後に照合しました。前回と同じ標本で条件を調整しています。公開・承認には反映していません。</p></header>
+<nav aria-label="試験の種類"></nav>
+<div class="wrap"><table id="stats"></table></div>
+<details><summary>検索方法と見方</summary>
+<p>「画数別の枠を統合」では画数差が ±1 までの候補をまとめて順位付けし、次に画数制限を外しました。「隣と冠を考慮」では、それらに近い墨の重みを下げます。従来の複数の検索方法が拾った形を残す条件も比較しました。</p>
+<p>「入替を制限」では追加候補の最大 1/4、上限 2 件を入れ替えます。再配置は辞書での伸縮を外し、試作の墨の範囲から始めます。最終案では元部品に原字との重なりが不足した画がある場合だけ再配置し、画数が 2 以上違う場合は二つの検索の首位が同じ基底文字であることを求めます。</p>
+<p>一致は変更した側の基底文字で判定。未照合には GJ と、下部の構成が違う例が含まれます。配置数は位置と寸法の追加探索で描画した延べ数です。各画像には 128 px の IoU を表示します。</p>
+</details>
+<div class="filters"><select id="filter" aria-label="条件"></select><input id="query" type="search" aria-label="字形の絞り込み" placeholder="MJ番号・文字・U+番号・部品名"><span id="count" aria-live="polite"></span></div>
+<p id="help" class="sub"></p>
+<div id="cards"></div>
+</main>
+<script type="application/json" id="data">{{results}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {cards,summary,methods}=JSON.parse($('data').textContent);
+$('data').remove();
+const groups={natural:'通常例',omit:'一画除去',add:'一画追加',swap:'部品交換'};
+const labels={base:'前回',pooled:'画数別の枠を統合',wide:'画数制限を解除',owned:'隣と冠を考慮',blend:'複数の検索を併用',reset:'併用 ＋ 再配置',plain:'入替を制限',limited:'入替制限 ＋ 再配置',weak:'重なり不足だけ再配置',guarded:'最終案・首位一致も確認'};
+const statuses={hold:'保留',match:'一致',wrong:'不一致',damage:'元の一致を破損',unverified:'未照合'};
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const glyph=c=>c.id.replace('jmj-','MJ').replace('jgj-','GJ');
+const n=x=>(x||0).toLocaleString('ja-JP');
+const score=x=>x==null?'—':x.toFixed(3);
+const better=c=>c.guarded==='match'&&c.base!=='match';
+const focus=c=>c.focus||better(c);
+const problem=c=>['wrong','damage'].includes(c.guarded);
+const figures=(ref,src,iou)=>'<figure><figcaption>'+ref+'</figcaption><img alt="'+ref+'" src="'+src+'"><span>'+iou+'</span></figure>';
+const f=summary.natural;
+$('intro').textContent='位置を照合できた '+n(f.aligned)+' 字形で、両側の一致は '+n(f.base.pair.match)+' 件から '+n(f.guarded.pair.match)+' 件へ。前回取りこぼした診断用の 7 例はすべて候補に入り、'+n(f.guarded.focus.match)+' 件で選ばれました。';
+let group='natural',set=[],filters=[];
+function card(c){
+ const status=c.guarded;
+ const rejected=c.failed;
+ const proposed=c.guarded_choice||rejected?.name||'';
+ let name=proposed.split('/').pop();
+ let m=name.match(/^u([0-9a-f]{4,6})(?:-|@|$)/);
+ const indicator=m&&parseInt(m[1],16)<=0x10ffff?String.fromCodePoint(parseInt(m[1],16))+'　':'';
+ const caption=rejected?'保留した候補':status==='hold'?'今回・保留':'今回の案';
+ const base=c.base==='hold'?'前回・保留':'前回案';
+ const badge=better(c)?'新たに一致':statuses[status];
+ let s='<article id="'+glyph(c)+'"><div class="heading"><h2>'+glyph(c)+'</h2><small>'+esc(c.cp)+'</small><span class="pill '+status+'">'+badge+'</span>'+(c.focus?'<span class="pill">診断用 7 例</span>':'')+'</div>';
+ s+='<div class="panels">'+figures('原字',c.reference,group==='natural'&&c.id.startsWith('jgj')?'GJ':'IPAmj')+figures(base,c.previous,score(c.base_iou??c.input_iou))+figures(caption,rejected?.image||c.image,score(rejected?.iou??c.guarded_iou??c.input_iou))+'</div>';
+ if(name)s+='<p>'+esc(indicator+name)+(c.guarded_reset?'　再配置':'')+'</p>';
+ if(rejected){
+  s+='<p class="sub">'+(rejected.reason==='support'?'最も重なりが少ない画で原字に沿う割合が '+(rejected.support*100).toFixed(1)+'%。基準は 75%。':rejected.reason==='structure'?'構造の検査で除外。切断 '+rejected.links.breaks+'、誤接続 '+rejected.links.joins+'、新しい穴 '+rejected.topology.new_counters+'。':'選定基準を満たさず保留。')+'</p>'
+ }
+ if(c.guarded_choice)s+='<p class="sub">256 px の IoU '+score(c.guarded_high)+'　画数差 '+(c.guarded_delta>0?'+':'')+c.guarded_delta+'　最も重なりが少ない画 '+(c.guarded_support*100).toFixed(1)+'%</p>';
+ if(c.guarded_pair&&c.guarded_pair!=='excluded')s+='<p class="sub">両側の照合　'+({match:'一致',different:'不一致あり',unknown:'同定保留'})[c.guarded_pair]+'</p>';
+ if(c.code)s+='<p class="sub">復元対象　'+esc(c.slot+' / '+c.code)+'</p>';
+ s+='<details><summary>各条件での選定</summary>'+methods.map(k=>'<div class="steps"><span>'+labels[k]+'</span><span class="pill '+c[k]+'">'+statuses[c[k]]+'</span>'+esc(c[k+'_choice']||'')+'</div>').join('')+'</details></article>';
+ return s
+}
+function render(){
+ const term=$('query').value.trim().toLowerCase();
+ const list=set.filter(c=>filters[+$('filter').value][1](c)&&[glyph(c),c.id,c.cp,c.guarded_choice,c.wanted,c.failed?.name,String.fromCodePoint(parseInt(c.cp.slice(2),16))].join(' ').toLowerCase().includes(term));
+ $('count').textContent=list.length+' 例';
+ $('cards').innerHTML=list.map(card).join('')||'<p>該当する例がありません。</p>'
+}
+function display(id){
+ group=id;
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.id===group);
+ const stats=summary[id];
+ const natural=id==='natural';
+ set=cards.filter(c=>c.group===id);
+ filters=[['新たに一致',better],['不一致',problem],['前回から選定が変化',c=>c.changed],['全比較例',()=>true]];
+ if(natural)filters.unshift(['新たに一致・診断用の保留',focus],['診断用の7例',c=>c.focus],['両側の照合まで一致',c=>c.guarded==='match'&&c.guarded_pair==='match'],['未照合で選定が変化',c=>c.changed&&c.guarded==='unverified']);
+ $('filter').replaceChildren(...filters.map(([label,test],i)=>new Option(label+'（'+set.filter(test).length+'）',i)));
+ $('query').value='';
+ $('stats').innerHTML='<thead><tr><th>条件</th><th>一致</th><th>不一致</th>'+(natural?'<th>未照合</th>':'')+'<th>保留</th><th>配置数</th></tr></thead><tbody>'+methods.map(k=>{
+  const d=stats[k];return '<tr><td>'+labels[k]+'</td><td>'+n(d.match)+'</td><td>'+n((d.wrong||0)+(d.damage||0))+'</td>'+(natural?'<td>'+n(d.unverified)+'</td>':'')+'<td>'+n(d.hold)+'</td><td>'+n(d.tested)+'</td></tr>'
+ }).join('')+'</tbody>';
+ $('help').textContent='候補は各条件で延べ '+n(stats.trials)+' 件。比較例には選定が変わった例と不一致を含みます。'+(natural?' 保留した候補の画像は診断用です。':'');
+ render()
+}
+for(const [id,label] of Object.entries(groups)){
+ const b=document.createElement('button');b.dataset.id=id;b.textContent=label+'　'+n(summary[id].total);b.onclick=()=>display(id);document.querySelector('nav').append(b)
+}
+$('query').oninput=()=>{if($('query').value)$('filter').selectedIndex=filters.length-1;render()};
+$('filter').onchange=()=>{$('query').value='';render()};
+display('natural');
+</script>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用途別の部品で誤接続は減るか｜文選</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f3;color:#20332e;font:15px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1020px;margin:auto;padding:36px 16px 70px}
+h1{font-size:clamp(21px,4vw,30px);margin:4px 0 14px}h2{font-size:20px;margin:30px 0 12px}
+a,b,summary{color:#136454}summary{cursor:pointer}.reason{color:#935219}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article,.scroll{border:1px solid #dce3dd;background:white;border-radius:12px}
+article{padding:16px;font-size:14px}header{display:flex;justify-content:space-between;margin-bottom:10px}
+header b{font:600 15px/1.6 ui-monospace,monospace}article p{margin:4px 0}
+figure{display:inline-block;vertical-align:top;width:33.33%;margin:0;text-align:center}
+img{width:100%;display:block;margin:4px auto}code{overflow-wrap:anywhere}
+figcaption{color:#53665e}summary{margin-top:10px}pre,.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th,td{padding:10px 14px;border-bottom:1px solid #e6ebe8}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border:none}
+@media(max-width:740px){main{padding:18px 10px}section{grid-template-columns:minmax(0,1fr)}article{padding:12px}}
+</style>
+<main><b>MOJI　/　GlyphWiki 部品使用辞書</b>
+<h1>別の字で使われた部品で、誤接続は減るか</h1>
+<p>前回、誤接続が残った字について、下部の文字の仮説を固定し、使用位置が近い部品を辞書から探した。下部全体のほか、偏・旁などの子部品を一つずつ入れ替えた。</p>
+<div class="scroll"><table><tr><th>対象</th><th>誤接続あり</th><th>別案あり</th><th>誤接続が減少</th><th>構造検査通過</th><th>候補</th></tr>{{table}}</table></div>
+<p>元の部品のまま同じ {{control_positions}} 箇所の配置を再調整すると、改善は {{control_improved}} 件。位置ごとに最も多くの親字に使われた別の部品を試すと {{first}} 件、複数を試すと <b>{{total}} 件</b> で改善した。内訳は子部品の置換が {{child}} 件、下部全体の置換が {{whole}} 件。部品を替えた試行は計 {{runs}} 案。</p>
+<p>前回と追加の標本には同じ親字の異体が含まれる。両方を合わせ、候補に残った親字は {{bases}} 種類。GJ は正解未確認のため別に数えた。</p>
+<p>新たな領域同士の接続がなく、切断・穴・点が悪化せず、IoU 低下が0.02以内で、展開後の KAGE 筆画本数が同じ、かつ走査線上の墨の区間数の平均誤差の増加が0.05以内の案を残した。「候補」は前回の保留条件も通過した未承認の試作。</p>
+<p><a href="trials.tsv" download>全試行の記録（TSV）</a>　<a href="summary.json">集計（JSON）</a></p>
+<h2>誤接続が減った字</h2>
+<p>既知の標本では、このうち {{mismatch}} 件で下部の仮説が元の定義と異なる。候補を先に、保留中の字を後に掲載した。<a href="#rejected">使用例があっても見送った例を見る</a></p><section>{{cards}}</section>
+<h2 id="rejected">使用例があっても見送った例</h2><section>{{rejected}}</section></main></html>

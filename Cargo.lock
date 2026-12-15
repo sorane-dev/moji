@@ -4773,10 +4773,12 @@ dependencies = [
  "kurbo",
  "moji-glyph-io",
  "moji-kage-engine",
+ "moji-kage-eval",
  "moji-kage-format",
  "rayon",
  "serde",
  "serde_json",
+ "skrifa",
  "thiserror 2.0.21",
 ]
 

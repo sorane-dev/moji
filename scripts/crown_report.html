@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>くさかんむりの自動検出と再構成｜文選</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f3;color:#20332e;font:15px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:40px 20px 70px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(21px,4vw,31px);margin:4px 0 12px;line-height:1.5}
+h2{font-size:21px;margin:34px 0 10px}
+h3{font-size:20px;margin:10px 0 6px}
+p{margin:6px 0 12px}
+a,b,summary{color:#136454}
+header>b,.line b{font:600 14px/1.5 ui-monospace,monospace;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.filters{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+input,select{font:inherit;max-width:100%;padding:5px 9px;background:white;border:1px solid #91a79f;border-radius:6px}
+.filters label{display:flex;align-items:center;gap:8px;white-space:nowrap}input{min-width:0;width:205px}
+article,.scroll{border:1px solid #dce3dd;background:white;border-radius:12px}
+article{padding:16px;font-size:14px}
+.line,.images{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.line{flex-wrap:wrap;border-bottom:1px solid #e3ebe7;padding-bottom:8px;margin-bottom:12px}
+.line span{font-size:13px}
+figure{flex:1;text-align:center}
+img{width:100%;max-width:156px;display:block;margin:4px auto}
+figcaption,small{color:#556760;font-size:13px}
+details{margin-top:8px;overflow-wrap:anywhere}
+summary{cursor:pointer}
+pre{overflow:auto;background:#f4f6f3;padding:6px;font-size:12px}
+.scroll{overflow:auto;margin-bottom:15px}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid #e6ebe8}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border:none}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){main{padding:18px 12px}.grid{grid-template-columns:minmax(0,1fr)}h2{font-size:18px}}
+</style>
+<main>
+<header><b>MOJI　/　部品選定の実験</b>
+<h1>くさかんむりを見つけて字を組み直す</h1>
+<p>原字の横画と縦画から草の形を推定し、切り位置を8通り試して、下部に似た字を MJ {{count}} 字形から検索した。首位の字の KAGE 部品を借り、筆画を加えずに位置と大きさを調整した。</p></header>
+{{analysis}}
+<h2>前回、つながりを指摘された3字</h2>
+<p>下部の候補と順位付けに使った点数を表示している。候補に残った字も未承認で、試作に対する追加の採点は不要。</p>
+<div class="grid">{{examples}}</div>
+{{gallerylink}}
+{{summary}}
+<h2>保留の条件</h2>
+<p>冠の縦画の下に空白がない、下部の類似度が0.80未満、次点との差が0.05未満、KAGE の展開に失敗、接続・穴・点に差を検出、または画素の一致度（IoU）が0.60未満の場合に保留した。{{thresholds}}いずれもこの試作での暫定基準。</p>
+<p><a href="ranks.tsv" download>字形別の検索結果と保留理由（TSV）</a>　<a href="summary.json">集計（JSON）</a></p>
+</main></html>

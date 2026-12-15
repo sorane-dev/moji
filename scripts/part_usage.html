@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部品をどこに置くか｜文選</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#20332e;font:15px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1010px;margin:auto;padding:32px 18px 70px}
+h1,h2,p{margin:4px 0 14px}h1{font-size:clamp(23px,4vw,32px)}h2{font-size:19px;margin:0 0 5px}
+header>b,a{color:#146956}button,input{font:inherit;color:inherit;background:white;border:1px solid #ccd8cf;border-radius:8px;padding:5px 11px}
+button{cursor:pointer}button:hover,button[aria-pressed=true]{background:#135f50;color:white}
+form,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+input{min-width:0;width:190px}output{display:block;margin:20px 0;font-size:19px;font-weight:600}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{border:1px solid #dce3dd;border-radius:12px;background:white;padding:16px}
+article b{float:right;font-weight:500;color:#416458}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:13px;table-layout:fixed;overflow-wrap:anywhere}
+td,th{padding:6px 4px;border-bottom:1px solid #eef1f0}th:nth-child(2),td:nth-child(2){width:20%;text-align:right}
+th:last-child,td:last-child{width:33%;padding-left:13px}summary{cursor:pointer;color:#135f50}details{margin-top:10px}
+small{color:#51655e;overflow-wrap:anywhere} @media(max-width:700px){section{grid-template-columns:1fr}main{padding:17px 10px}article{padding:12px}}
+</style>
+<main><header><b>MOJI　/　GlyphWiki 部品使用辞書</b><h1>同じ部品が、どこでどう使われるか</h1>
+<p>配置を記録した {{count}} 件を、展開した筆画の位置で分類した。字を入力すると、位置ごとの部品名、使用回数、親字の例を表示する。</p></header>
+<form id="search"><label for="letter">調べる字</label><input id="letter" value="音" placeholder="音、u97f3、U+97F3"><button>検索</button></form>
+<nav aria-label="例"></nav>
+<output aria-live="polite"></output><section></section>
+<p><small>同じ親字の複数箇所や異体の用例も数える。出現回数は字形の正しさを保証しない。文字コードが判別できる用例を検索できる。厳密な参照枠、識別できない部品を含む全件、原定義は SQLite に収録した。</small></p>
+<small>GlyphWiki dump　SHA-256　{{hash}}</small></main>
+<script type="application/json" id="corpus">{{data}}</script>
+<script>
+const db=JSON.parse(document.querySelector('#corpus').textContent);
+const roles={left:'偏・左側',right:'旁・右側',top:'冠・上部',bottom:'脚・下部',corner:'隅',other:'その他'};
+const field=document.querySelector('#letter'),section=document.querySelector('section');
+function add(parent,tag,label){const el=document.createElement(tag);if(label!=null)el.textContent=label;parent.append(el);return el}
+function show(value){
+  const v=value.trim(), code=/^u\+?[0-9a-f]{4,5}$/i.test(v)?parseInt(v.replace(/^u\+?/i,''),16):v.codePointAt(0);
+  const key=code?'u'+code.toString(16).padStart(4,'0'):'',data=db[key];
+  section.replaceChildren();
+  document.querySelector('output').textContent=data?String.fromCodePoint(code)+'　'+key+'　'+Object.values(data).flat().reduce((n,r)=>n+r[1],0).toLocaleString()+' 件':'該当する配置が見つかりません';
+  for(const button of document.querySelectorAll('nav button'))button.setAttribute('aria-pressed',button.textContent.codePointAt(0)===code);
+  if(!data)return;
+  for(const [role,label] of Object.entries(roles)){
+    const entries=data[role];if(!entries)continue;
+    const block=add(section,'article');
+    add(block,'b',entries.reduce((n,r)=>n+r[1],0).toLocaleString()+' 件');add(block,'h2',label);
+    function table(parent,rows){
+      const tab=add(parent,'table'),tr=add(tab,'tr');for(const head of ['部品名','使用回数','親字の例'])add(tr,'th',head);
+      for(const row of rows){const line=add(tab,'tr');for(const text of row)add(line,'td',text)}
+    }
+    table(block,entries.slice(0,5));
+    if(entries.length>5){const more=add(block,'details');add(more,'summary','ほかの '+(entries.length-5)+' 種を見る');table(more,entries.slice(5))}
+  }
+}
+for(const ch of '音取冬言日青告木水糸心艹'){
+  const btn=add(document.querySelector('nav'),'button',ch);btn.onclick=()=>{field.value=ch;show(ch)}
+}
+document.querySelector('#search').onsubmit=event=>{event.preventDefault();show(field.value)};
+show(field.value);
+</script></html>

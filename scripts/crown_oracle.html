@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草冠の字形比較 | 部品と配置</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f0;color:#192f2b;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:24px 18px 60px}
+h1,h2,h3,p{margin:0 0 .4rem}
+h1{font-size:1.6rem}h2{font-size:1.2rem}h3{font-size:1rem}
+small,.sub,summary{font-size:.85rem;color:#42605a}
+header small{letter-spacing:.08em;font-weight:700}
+nav,.head,.pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{margin:18px 0 10px}
+button,select,input{font:inherit;border:1px solid #bccbc3;background:white;color:inherit;border-radius:6px;padding:7px 10px;max-width:100%}
+button,select,summary{cursor:pointer}button:disabled{opacity:.45}
+input{flex:1;min-width:150px}
+article{margin:16px 0;padding:18px;background:white;border:1px solid #d8dfd7;border-radius:12px;overflow-wrap:anywhere}
+.head{margin-bottom:6px}.head h2{margin:0}
+a{color:#166355;text-decoration-thickness:1px;text-underline-offset:3px}
+.tag{display:inline-block;white-space:nowrap;padding:2px 9px;background:#eff2ee;border-radius:5px;font-size:13px}
+section>.sub:first-of-type{display:inline-block}.decision{display:inline-block;margin-right:10px}.clear{background:#dcf3e9;color:#115f50}.flagged,.different{color:#90391f;background:#fcebe1}
+.panels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:10px 0 14px}
+figure{margin:0;text-align:center;background:#f6f7f3;border-radius:6px;padding:7px 0}
+figure img{display:block;width:min(100%,128px);aspect-ratio:1;margin:auto;mix-blend-mode:multiply}
+figcaption{font-weight:600;font-size:14px}figure small{display:block;font-size:13px}
+summary{padding:8px 0}
+section,details{border-top:1px solid #e2e7e0;margin-top:12px}
+section{padding-top:12px}
+section .panels{margin-bottom:4px}
+code{font-size:13px}
+@media(max-width:680px){main{padding:14px 10px}article{padding:10px}.panels{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}figure small,figcaption{font-size:12px}figure small{letter-spacing:-.04em}select,input{width:100%}h1{font-size:1.35rem}}
+</style>
+<main>
+<header>
+<small>草冠の字形比較　/　オフライン評価</small>
+<h1>部品を替える効果と、位置を直す効果</h1>
+<p id="headline"></p>
+<p class="sub">数値は原字との重なり（IoU）の 128 px / 256 px。両方で 0.003 以上改善し、接続・切断、点・穴、位置関係に悪化を検出しなかった例を「検査通過」と表示。既存定義を使う実験です。掲載や採用の判定には使いません。</p>
+</header>
+<nav><select id="group" aria-label="比較する集合"></select><input id="query" type="search" aria-label="字形を検索" placeholder="MJ番号・文字・U+番号・部品名"><button id="reset">解除</button></nav>
+<div class="pager"><span id="count" aria-live="polite"></span><button id="prev">前へ</button><button id="next">次へ</button></div>
+<div id="cards"></div>
+</main>
+<script id="data" type="application/json">{{results}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {cards,summary:s,images}=JSON.parse($('data').textContent);
+$('data').remove();
+const slots=s.slots.all, g=s.groups;
+$('headline').textContent='配置を比較できる '+g.all.n.toLocaleString('ja-JP')+' 字形のうち、前回案と既存定義で部品の基底文字が異なるのは '+g.remaining.n+' 字形、計 '+slots.n+' か所。違う側だけに既存部品を与えると、隣を固定して '+slots.fixed.clear+' か所、隣も調整して '+slots.free.clear+' か所が検査を通りました。';
+const status={match:'両側一致',different:'不一致あり',unknown:'同定保留',excluded:'集計外',hold:'変更保留',both:'両側を回復',partial:'変更側のみ一致',clear:'検査通過',flagged:'改善・要確認',no_gain:'改善条件に届かず'};
+const stages={no_family:'辞書に該当部品なし',no_fit:'配置の試行に進まず',no_retrieval:'辞書から拾えず',not_selected:'配置後に選外'};
+const pools={active:'現行の辞書',rare:'低頻度の拡張分',excluded:'評価用に除外',absent:'同じ位置の用例が不足'};
+const hit=z=>z.pool==='active'&&z.donors.some(t=>t.outcome==='clear');
+const layout={same:'記述順と位置が一致',reversed:'記述順が逆',ambiguous:'位置を判別できず',moved:'提案で位置が変化',axis:'分割方向が違う',other_names:'別体系の部品名',different_tree:'分解が異なる',outside:'前回の検索対象外'};
+const roles={left:'左',right:'右',top:'上',bottom:'下'};
+const tags={exact:'参照名一致',version:'版違い',variant:'異体・用途違い',edited:'局所編集',same_body:'定義本文一致',alias:'別名',alias_version:'別名・参照版違い',unknown:'同定保留',different:'基底文字が違う'};
+const alerts={joins:'接続',breaks:'切断',new_counters:'穴の増加',opened_counters:'穴の消失',missing_marks:'点の欠落',pairs:'新規接続 128',pairs256:'新規接続 256',roles:'位置関係'};
+const words=(x,dict)=>x?x.split(' ').map(k=>dict[k]||k).join('・'):'';
+const filters=[
+ ['片側の交換で検査通過',r=>r.slots.some(z=>z.fixed==='clear')],
+ ['現行辞書に検査を通る候補あり',r=>r.slots.some(hit)],
+ ['現行辞書にあるが検索で落ちた',r=>r.slots.some(z=>hit(z)&&z.stage==='no_retrieval')],
+ ['片側の交換で改善・要確認',r=>r.slots.some(z=>z.fixed==='flagged')],
+ ['隣も動かすと悪化',r=>r.slots.some(z=>z.fixed==='clear'&&z.free!=='clear')],
+ ['前回案に不一致が残る',r=>r.after==='different'],
+ ['変更した側が不一致',r=>r.action==='different'],
+ ['変更前に不一致あり',r=>r.before==='different'],
+ ['両側に既存部品を与えて検査通過',r=>r.stronger==='clear'],
+ ['同じ部品で位置を直して検査通過',r=>r.placement==='clear'],
+ ['両側の基底文字が一致・参照名に差',r=>r.after==='match'&&r.after_exact!==2],
+ ['別名を解決して両側一致',r=>r.after==='match'&&r.after_literal!==2],
+ ['記述順が逆',r=>r.layout==='reversed'],
+ ['分割方向が違う・位置が曖昧',r=>['axis','ambiguous','moved'].includes(r.layout)],
+ ['同定保留',r=>r.after==='unknown'],
+ ['別体系の部品名',r=>r.layout==='other_names'],
+ ['異なる分解',r=>r.layout==='different_tree'],
+ ['すべての MJ 字形',()=>true]
+];
+filters.forEach(([label,f],i)=>$('group').add(new Option(label+'（'+cards.filter(f).length+'）',i)));
+const escape=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const pill=(k,label=status[k])=>'<span class="tag '+k+'">'+escape(label)+'</span>';
+const mj=r=>r.id.replace('jmj-','MJ');
+const digit=x=>x.toFixed(3);
+function partName(name){
+ const m=/^u([a-f0-9]{4,6})(?=[@-]|$)/.exec(name);
+ const cp=m?parseInt(m[1],16):0;
+ return (cp>=0x3400&&cp<=0x3347f?String.fromCodePoint(cp)+' ':'')+escape(name)
+}
+function panels(r,data,entries){
+ return '<div class="panels">'+entries.filter(([k])=>k==='reference'||Object.hasOwn(data.images,k)).map(([k,label])=>{
+  const ref=k==='reference';
+  const score=ref?'IPAmj':digit(data[k+'_128'])+' / '+digit(data[k+'_256']);
+  return '<figure><figcaption>'+label+'</figcaption><img alt="'+mj(r)+' '+label+'" src="'+(ref?r.reference:images[data.images[k]])+'"><small>'+score+'</small></figure>'
+ }).join('')+'</div>'
+}
+function row(r){
+ const id=mj(r);
+ let html='<article id="'+id+'"><div class="head"><h2><a href="#'+id+'">'+id+'</a></h2>'+escape(r.cp)+pill(r.after)+pill('layout',layout[r.layout]);
+ if(r.action)html+=pill(r.action,r.action==='different'?'変更側が不一致':status[r.action]);
+ if(r.supplement)html+=pill('layout','補助照合・'+status[r.supplement]);
+ html+='</div><p class="sub">前回案（'+(words(r.roles,roles)||'未確定')+'） '+escape(r.proposed)+'　既存定義（'+(words(r.definition_roles,roles)||'未確定')+'） '+escape(r.defined||'分解は詳細を参照')+'</p>';
+ if(r.tags)html+='<p class="sub">位置を合わせた照合　'+words(r.tags,tags)+'</p>';
+ for(const z of r.slots){
+  html+='<section><h3>'+roles[z.role]+'だけ交換　'+partName(z.source)+' → '+partName(z.target)+'</h3><span class="sub">'+stages[z.stage]+'</span>　<span class="decision">隣を固定 '+pill(z.fixed)+'</span><span class="decision">隣も調整 '+pill(z.free)+'</span>';
+  html+=panels(r,z,[['reference','原字'],['fixed_control','元・隣固定'],['fixed_forced','交換・隣固定'],['free_control','元・隣調整'],['free_forced','交換・隣調整']]);
+  if(z.fixed_flags||z.free_flags)html+='<p class="sub">前回案からの悪化　固定時 '+(words(z.fixed_flags,alerts)||'なし')+' ／ 調整時 '+(words(z.free_flags,alerts)||'なし')+'</p>';
+  if(z.donors.length){
+   html+='<details><summary>'+pools[z.pool]+'で同じ基底文字を試す　'+z.donors.filter(t=>t.outcome==='clear').length+' / '+z.donors.length+' 案が検査通過</summary>';
+   html+=panels(r,z,[['reference','原字'],['fixed_control','元・隣固定'],['fixed_forced','既存部品'],...z.donors.map((t,i)=>['option'+(i+1),'辞書案 '+(i+1)])]);
+   html+=z.donors.map((t,i)=>'<p class="sub">辞書案 '+(i+1)+'　'+escape(t.name)+'（親字 '+t.support+' 種） '+pill(t.outcome)+' '+words(t.flags,alerts)+'</p>').join('')+'</details>'
+  }else html+='<p class="sub">辞書との比較対象外　'+pools[z.pool]+'</p>';
+  html+='</section>'
+ }
+ if(r.aligned)html+='<section><h3>両側を調整　'+pill(r.stronger)+'</h3><p class="sub">元部品と既存部品は同じ墨の範囲から開始。位置のみは前回の配置から開始。既存部品を使った結果を、前回案を含む3案と比較。'+(r.flags?' 悪化項目　'+words(r.flags,alerts):'')+'</p>';
+ html+=panels(r,r,[['reference','原字'],['after','前回案'],['refine','位置のみ'],['control','元部品'],['forced','既存部品']]);
+ if(r.aligned)html+='</section>';
+ html+='<details'+(r.aligned?'':' open')+'><summary>前回の変更前と既存定義の配置を確認</summary>';
+ html+=panels(r,r,[['reference','原字'],['before','変更前'],['after','前回案'],['tree','冠のみ前回案'],['definition','既存定義']]);
+ return html+'<code>'+escape(r.body)+'</code></details></article>'
+}
+let page=0;
+const limit=8;
+function paint(){
+ const q=$('query').value.trim().toLowerCase();
+ const test=filters[Number($('group').value)][1];
+ const result=cards.filter(r=>test(r)&&[r.id,mj(r),r.cp,r.original,r.proposed,r.defined,String.fromCodePoint(parseInt(r.cp.slice(2),16))].join(' ').toLowerCase().includes(q));
+ const first=page*limit,last=Math.min(result.length,first+limit);
+ $('cards').innerHTML=result.slice(first,last).map(row).join('');
+ $('count').textContent=result.length?(first+1)+'–'+last+' / '+result.length+' 字形':'該当する字形がありません';
+ $('prev').disabled=!page;$('next').disabled=last>=result.length
+}
+function resetPage(){page=0;paint()}
+function search(){if($('query').value)$('group').selectedIndex=filters.length-1;resetPage()}
+function link(){if(/^#MJ\d{6}$/.test(location.hash)){$('query').value=location.hash.slice(1);search()}else resetPage()}
+$('prev').onclick=()=>{page--;paint()};
+$('next').onclick=()=>{page++;paint()};
+$('group').onchange=()=>{$('query').value='';resetPage()};
+$('query').oninput=search;
+$('reset').onclick=()=>{$('query').value='';$('group').selectedIndex=0;if(location.hash)location.hash="";resetPage()};
+window.onhashchange=link;
+link();
+</script>
+</html>

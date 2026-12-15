@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>草冠の下の部品を選び直す</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f1;color:#203831;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:32px auto 60px}
+small{letter-spacing:.08em;font-weight:650;color:#276754}
+h1{font:700 clamp(23px,4vw,36px)/1.4 serif;margin:.3em 0}
+p{margin:.3em 0;color:#52645e}
+nav,.filter,.meta,header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{margin:24px 0 12px}
+button,select,input{font:inherit;padding:7px 13px;color:inherit;border:1px solid #bdcfc5;border-radius:7px;background:white;max-width:100%}
+button,select{cursor:pointer}
+button[aria-pressed=true]{color:white;background:#175541;border-color:#175541}
+.table{overflow:auto;border-radius:12px;border:1px solid #dce3da}
+table{width:100%;border-collapse:collapse;text-align:right;background:white;white-space:nowrap}
+th,td{padding:6px 15px}
+th{font-size:13px;color:#617269}
+tr+tr{border-top:1px solid #eef1eb}
+td:first-child,th:first-child{text-align:left}
+tr:last-child{background:#e0efe6;font-weight:650}
+#note{font-size:13px;margin:.65em 0}
+.filter{margin:22px 0 12px}
+#counter{margin-left:auto;color:#52645e;font-size:14px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(435px,100%),1fr));gap:16px}
+article{border:1px solid #dce3da;background:white;padding:17px;border-radius:14px;min-width:0}
+header{justify-content:space-between}
+strong{font-size:19px}
+.tag{color:#255e46;background:#e2f0e6;padding:2px 10px;font-size:13px;border-radius:5px}
+.wrong,.damage{background:#ffeadf;color:#893f12}
+.unknown{background:#f0f0ea;color:#505654}
+.triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+figure{margin:0;min-width:0;text-align:center;font-size:13px;color:#52645e}
+img{width:100%;max-width:168px;display:block;aspect-ratio:1;object-fit:contain;margin:auto}
+.meta{justify-content:space-between;border-top:1px solid #e4eae3;padding-top:9px}
+.meta b{font-size:19px}
+details{font-size:13px;overflow-wrap:anywhere;color:#52645e}
+summary{cursor:pointer;padding:4px 0}
+@media(max-width:560px){main{margin-top:18px}article{padding:12px}nav{display:grid;grid-template-columns:1fr 1fr}button,select,input{font-size:14px;padding:6px 8px}td,th{padding:7px 4px;font-size:12px}td:first-child,th:first-child{white-space:normal}td:first-child{max-width:100px}td:last-child,th:last-child{padding-right:8px}td:first-child,th:first-child{padding-left:8px}input{width:142px}.meta{gap:4px;font-size:14px}}
+.triptych.four{grid-template-columns:repeat(4,1fr)}
+.layout{margin-top:6px;border-block:1px solid #dee6dc;padding-block:4px;color:#145540}
+.layout canvas{display:block;width:100%;height:auto;max-width:168px;margin:auto}
+.layout p{font-size:13px}
+@media(max-width:520px){.triptych.four{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<small>明朝体　／　部品選定の実験</small>
+<h1>草冠の下の部品を選び直す</h1>
+<p>原字と入力を比べ、片側の部品だけを替えた結果です。照合は部品の位置と基底文字まで。公開用の承認はしていません。</p>
+<nav aria-label="試験"></nav>
+<div class="table"><table id="scores"></table></div>
+<p id="note"></p>
+<details id="funnel"><summary></summary><div></div></details>
+<div class="filter">
+<select aria-label="判定" id="status"><option value="">全判定</option><option value="wrong">不一致</option><option value="match">一致</option><option value="unknown">未照合</option></select>
+<input type="search" aria-label="字形を検索" placeholder="番号・部品で検索" id="query">
+<span id="counter" aria-live="polite"></span>
+</div>
+<div id="cards"></div>
+</main>
+<script>
+const {stats,cards,retrieval,placement}=__REPORT__;
+const $=id=>document.getElementById(id);
+const labels={natural:'通常の字形',omit:'一画を除去',add:'一画を追加',swap:'似た部品に交換'};
+const methods=placement?{
+ base:'前回の部品選定',adjusted_only:'元部品の位置調整を拡大',best:'重なり首位を追加',multiple:'構造検査で別配置を試す',
+ restart:'初期位置を再試行・首位のみ',broad:'全候補で別配置を試す',joint:'再試行＋構造検査で別配置'
+}:retrieval?{
+ base:'前回の総合判定',deeper:'従来の検索を拡大',partial:'部分照合を追加',rare:'低頻度の配置を追加',
+ plain:'拡張辞書で従来検索',expanded:'拡張辞書で部分照合',han:'追加を漢字に限定',joint:'部分照合＋既知の部品'
+}:{previous:'前回の一画補完',iou:'重なりのみ',narrow:'候補を各2件に限定',guarded:'構造検査＋重なり',joint:'総合判定'};
+const verdict={match:'一致',wrong:'不一致',damage:'不一致',unknown:'未照合',variant:'同じ基底文字'};
+const stages={no_slot:'位置不明',no_family:'該当位置の辞書に登録なし',no_retrieval:'候補外',no_fit:'配置で脱落',not_selected:'選定で脱落',match:'一致'};
+const role={left:'左',right:'右',top:'上',bottom:'下'};
+const pretty=name=>name.replace(/^jmj-/,'MJ').replace(/^jgj-/,'GJ');
+const letter=name=>/^u[0-9a-f]{4,5}([-@]|$)/.test(name)?String.fromCodePoint(parseInt(name.slice(1),16)):name;
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=n=>n.toFixed(3);
+if(retrieval){
+ document.title=document.querySelector('h1').textContent='画が欠けても部品を拾えるか';
+ $('status').add(new Option('今回新たに一致','new'));
+ $('status').add(new Option('拡張辞書の誤置換','risk'));
+}
+if(placement){
+ document.title=document.querySelector('h1').textContent='部品の置き方と画のつながり';
+ $('status').add(new Option('今回新たに一致','new'));
+ $('status').add(new Option('別配置で検査を通過','rescued'));
+}
+let group='natural';
+function show(g){
+ group=g;
+ $('status').value='';$('query').value='';
+ for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.group===g);
+ const r=stats[g];
+ $('scores').innerHTML='<tr><th>選び方</th><th>一致</th><th>不一致</th><th>未照合・異体</th><th>保留</th></tr>'+Object.entries(methods).map(([m,label])=>{
+ const s=r[m];return '<tr><td>'+label+'</td><td>'+s.match+'</td><td>'+(s.wrong+s.damage)+'</td><td>'+(s.unknown+s.variant)+'</td><td>'+s.hold+'</td></tr>';
+ }).join('');
+ $('note').textContent=g==='natural'?
+ '位置を判別して既存定義と照合できたのは '+r.comparable+' 件。元の両側が一致した '+r.prior_match+' 件のうち、総合判定で不一致に変わったのは '+r.joint.broken+' 件。下に全提案を掲載。':
+ '元の部品が候補に入ったのは '+r.in_pool+' 件。下に総合判定の不一致全件と一致例を最大3件掲載。';
+ if(retrieval){
+  const risk=$('status').querySelector('[value=risk]');
+  risk.hidden=risk.disabled=g!=='natural';
+  const diff=r.comparison.joint;
+  $('note').textContent='最終行は追加の配置を、その位置で実績のある漢字の部品に限定。'+(g==='natural'?
+  '両側が合っていた '+r.prior_match+' 件で、拡張辞書のままでは '+r.expanded.broken+' 件を誤置換し、限定後は '+r.joint.broken+' 件でした。下の判定欄で誤置換の例を確認できます。':
+  '前回から新たに '+diff.recovered+' 件が一致し、以前の一致を '+diff.lost+' 件失いました。下に不一致全件と新たな一致例を最大3件掲載。');
+ }
+ if(placement){
+  $('note').textContent='最終行では、128 px の重なりが首位の配置が構造検査に落ちたときだけ、次点以下の配置を試します。'+(g==='natural'?
+  '両側が正しかった '+r.prior_match+' 件で誤置換は '+r.joint.broken+' 件。下に全提案を掲載。':'下に不一致全件と新たな一致例を最大3件掲載。');
+ }
+ const loss=Object.values(r.stages).reduce((a,b)=>a+b,0);
+ document.querySelector('#funnel summary').textContent=(g==='natural'?'既存定義と異なる部品':'変更した部品')+' '+loss+' 件の内訳';
+ document.querySelector('#funnel div').textContent=Object.entries(stages).filter(([k])=>r.stages[k]).map(([k,v])=>v+' '+r.stages[k]+' 件').join('　／　');
+ render();
+}
+function render(){
+ const q=$('query').value.trim().toLowerCase();
+ const kind=$('status').value;
+ function include(c){
+  if(kind==='risk'||c.risk)return kind==='risk'&&c.risk;
+  if(kind==='rescued')return !!c.rejected;
+  if(kind==='new')return c.joint==='match'&&c.base!=='match';
+  return !kind||kind===(c.joint==='damage'?'wrong':c.joint);
+ }
+ const shown=cards.filter(c=>c.group===group&&include(c)&&[pretty(c.id),c.id,c.from_part,c.to_part,c.expected||'',letter(c.from_part),letter(c.to_part),letter(c.expected||'')].join(' ').toLowerCase().includes(q));
+ shown.sort((a,b)=>['wrong','damage','match','unknown','variant'].indexOf(a.joint)-['wrong','damage','match','unknown','variant'].indexOf(b.joint));
+ $('counter').textContent=shown.length+' 件を表示';
+ $('cards').innerHTML=shown.map(c=>{
+ let from=esc(letter(c.from_part));
+ if(c.slot===c.changed_slot&&['omit','add'].includes(c.group))from+='（'+(c.group==='omit'?'一画不足':'一画過剰')+'）';
+ const pairs=[['原字',c.reference],['入力',c.input],[c.risk?'除外した案':'提案',c.image]];
+ if(c.previous_image&&c.prior_part!==c.to_part)pairs.splice(2,0,['前回案',c.previous_image]);
+ const tag=c.risk?'拡張時の誤置換':((retrieval||placement)&&c.joint==='match'&&c.base!=='match'?'新たに一致':verdict[c.joint])+(c.joint==='match'&&group==='natural'?(c.joint_pair?'・両側':'・変更側のみ'):'');
+ const expected=c.expected?(c.slot&&c.slot!==c.changed_slot?'変更対象は反対側　定義 ':'定義 ')+esc(letter(c.expected))+(c.joint!=='match'?(stages[c.stage]?'（'+stages[c.stage]+'）':''):''):'正解未確認';
+ return '<article><header><strong>'+esc(pretty(c.id))+'</strong><span class="tag '+c.joint+'">'+tag+'</span></header>'+
+ '<div class="triptych'+(pairs.length===4?' four':'')+'">'+pairs.map(([name,url])=>'<figure><img alt="'+name+'" src="'+esc(url)+'"><figcaption>'+name+'</figcaption></figure>').join('')+'</div>'+
+ '<div class="meta"><b>'+role[c.role]+'　'+from+' → '+esc(letter(c.to_part))+'</b><span>'+expected+'</span></div>'+
+ (c.rejected?layoutDetails(c):'')+
+ (c.risk?'<p>'+esc(c.from_part)+' → '+esc(c.to_part)+'　使用例は親字 '+c.hosts+' 種類</p></article>':
+ '<details><summary>IoU　'+fmt(c.before)+' → '+fmt(c.after)+'（128 px）</summary>'+
+ esc(c.from_part)+' → '+esc(c.to_part)+(c.expected?'　定義 '+esc(c.expected):'')+'　'+(c.prior_held?'下部の初期選定で保留':'')+'<br>128 px　位置調整のみ '+fmt(c.control)+'<br>256 px　'+fmt(c.before)+' → '+fmt(c.after)+'　位置調整のみ '+fmt(c.control256)+
+ '<br>不足 '+c.before_missing+' → '+c.after_missing+' px　過剰 '+c.before_excess+' → '+c.after_excess+' px<br>墨の区間数の差 '+c.before_runs+' → '+c.after_runs+'</details></article>');
+ }).join('')||'<p>該当する比較例がありません。</p>';
+}
+function layoutDetails(c){
+ return '<details class="layout"><summary>別配置で検査を通過　重なり順で '+c.donor_rank+' 位</summary>'+
+  '<p>誤接続 '+c.top_joins+' → '+c.chosen_joins+'　IoU '+fmt(c.top_iou)+' → '+fmt(c.after)+'</p>'+
+  '<div class="triptych"><figure><img alt="構造検査で除外" src="'+esc(c.rejected)+'"><figcaption>重なり首位</figcaption></figure>'+
+  '<figure><img alt="検査を通過" src="'+esc(c.image)+'"><figcaption>提案</figcaption></figure>'+
+  '<figure><canvas width="128" height="128" aria-label="重なり首位と提案の差"></canvas><figcaption>差分</figcaption></figure></div>'+
+  '<p>差分は首位の配置から減った墨を赤、増えた墨を青で示します。</p></details>';
+}
+$('cards').addEventListener('toggle',async e=>{
+ const d=e.target;
+ if(!d.open||!d.classList.contains('layout'))return;
+ const canvas=d.querySelector('canvas'), ctx=canvas.getContext('2d');
+ const images=[...d.querySelectorAll('img')];
+ await Promise.all(images.map(i=>i.decode()));
+ const [a,b]=images.map(img=>{
+  ctx.fillStyle='white';ctx.fillRect(0,0,128,128);ctx.drawImage(img,0,0);
+  return ctx.getImageData(0,0,128,128);
+ });
+ for(let i=0;i<b.data.length;i+=4){
+  const delta=b.data[i]-a.data[i], gray=130+b.data[i]*.48;
+  b.data.set(Math.abs(delta)<16?[gray,gray,gray,255]:delta>0?[205,55,30,255]:[12,91,202,255],i);
+ }
+ ctx.putImageData(b,0,0);
+},true);
+for (const [k,v] of Object.entries(labels)){const b=document.createElement('button');b.dataset.group=k;b.textContent=v+'　'+stats[k].total;b.onclick=()=>show(k);document.querySelector('nav').append(b);}
+$('query').oninput=render;$('status').onchange=render;show('natural');
+</script>
+</html>
