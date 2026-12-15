@@ -1,7 +1,9 @@
 import unittest
+from types import SimpleNamespace
 
 from gj_contacts import Boundary
-from gj_locality import compare, location, score, without_family
+from gj_locality import compare, location, score, seeded_probes, without_family
+from gj_reuse import prefer_replayed
 
 
 def hit(name, indices, replayed=False, rms=1.5):
@@ -62,3 +64,52 @@ class LocalityTests(unittest.TestCase):
         self.assertEqual(row["bounded"], "held")
         self.assertEqual(row["strict"], "held")
         self.assertEqual(row["location"], "approximate")
+
+    def test_joint_fit_is_bounded_but_not_precise(self):
+        joint = dict(self.other, joint=True)
+        self.assertEqual(location(joint, [joint]), "bounded")
+        self.assertEqual(location(self.match, [joint]), "replayed")
+        self.assertEqual(
+            location(dict(self.match, replayed=False), [joint]), "other_near"
+        )
+
+    def test_remove_family_before_preferring_precise_fit(self):
+        backup = dict(self.other, joint=True, indices=self.match["indices"])
+        separate = dict(self.other, joint=True)
+        self.assertEqual(
+            prefer_replayed([backup, self.match, separate]), [self.match, separate]
+        )
+        graph = Boundary({"strokes": list(range(6)), "boxes": [], "edges": []})
+        hits = [[self.match, backup]]
+        (row,) = compare(
+            SimpleNamespace(noisy_stretch=True),
+            [self.case],
+            [{}],
+            [graph],
+            hits,
+            hits,
+            {self.match["name"]},
+            True,
+        )
+        self.assertEqual(row["bounded"], "family")
+        self.assertEqual(row["strict"], "held")
+
+    def test_seeded_probes_change_coordinates_only(self):
+        raw = "1:0:2:10:20:30:40$99:0:0:0:0:200:200:frame$0:0:0$1:2:0:50:60:70:80"
+        job = {"kage": raw}
+        case = dict(self.case, mode="flat_gap", id="a", position=1)
+        cases, probes = seeded_probes(
+            [case, dict(case, mode="jitter_gap")], [job, job], [11, 37]
+        )
+        self.assertEqual([c["mode"] for c in cases], ["random_11", "random_37"])
+        self.assertEqual(probes, seeded_probes([case], [job], [11, 37])[1])
+        self.assertNotEqual(probes[0]["kage"], probes[1]["kage"])
+        rows = probes[0]["kage"].split("$")
+        self.assertEqual(rows[1:3], raw.split("$")[1:3])
+        for i in (0, 3):
+            src = raw.split("$")[i].split(":")
+            dst = rows[i].split(":")
+            self.assertEqual(src[:3], dst[:3])
+            error = [abs(float(u) - float(v)) for u, v in zip(src[3:], dst[3:])]
+            self.assertGreater(max(error), 0)
+            self.assertLessEqual(max(error), 2)

@@ -1,8 +1,6 @@
 //! Ordered subsequences of explicit KAGE strokes. A gap can contain an
 //! untouched reference. Never cross a transform, including a marker.
-use super::{
-    Hit, Index, KageEntry, KageGlyph, Key, MemoryGlyphStore, Pattern, Point, key, placement,
-};
+use super::{Hit, Index, KageEntry, KageGlyph, Key, Pattern, Point, Stretch, key, placement};
 use std::collections::HashMap;
 
 const MAX_SKIPS: usize = 8;
@@ -26,7 +24,7 @@ impl<'a> Trie<'a> {
         root
     }
 
-    pub(super) fn find(&self, g: &KageGlyph, stretch: Option<&MemoryGlyphStore>) -> Vec<Hit> {
+    pub(super) fn find(&self, g: &KageGlyph, stretch: Option<Stretch<'_>>) -> Vec<Hit> {
         let mut search = Search::default();
         self.visit(&g.entries, &mut search, stretch);
         search.hits.sort_by(|a, b| {
@@ -38,12 +36,7 @@ impl<'a> Trie<'a> {
         search.hits
     }
 
-    fn visit(
-        &self,
-        entries: &[KageEntry],
-        search: &mut Search,
-        stretch: Option<&MemoryGlyphStore>,
-    ) {
+    fn visit(&self, entries: &[KageEntry], search: &mut Search, stretch: Option<Stretch<'_>>) {
         // On deeper calls the total number skipped, not the size of any
         // individual gap, bounds the search. The trie caps depth at 12.
         let next = search.indices.last().map_or(0, |&i| i + 1);
@@ -63,7 +56,9 @@ impl<'a> Trie<'a> {
             search.points.extend_from_slice(&stroke.points);
             search.indices.push(i);
             for pattern in node.patterns {
-                if let Some((c, rms)) = placement(pattern, &search.points, stretch) {
+                if let Some((c, rms)) =
+                    placement(pattern, &search.points, search.indices.len(), stretch)
+                {
                     search.hits.push(Hit {
                         first: search.indices[0],
                         count: search.indices.len(),

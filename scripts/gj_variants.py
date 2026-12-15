@@ -43,6 +43,9 @@ def trial_key(c):
 def plans(args, data, jobs):
     graphs = reuse.run(args, "contacts", jobs)
     matches = reuse.run(args, "locate", jobs)
+    if args.noisy_stretch:
+        for m in matches:
+            m["geometry"] = reuse.prefer_replayed(m["geometry"])
     save(args.out / "locations.jsonl", matches)
     decisions = []
     groups = []
@@ -236,7 +239,13 @@ def check_parents(args, cards):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--noisy-stretch",
+        action="store_true",
+        help="also recover KAGE pivots with bounded coordinate errors",
+    )
+    mode.add_argument(
         "--recover-stretch",
         action="store_true",
         help="try KAGE stretch pivots in both lookup and placement",
@@ -261,7 +270,9 @@ def main():
         },
         "binaries": {k: digest(args.bin / k) for k in ("gj_reuse", "crown_fit")},
     }
-    if args.recover_stretch:
+    if args.noisy_stretch:
+        stats["noisy_stretch"] = True
+    elif args.recover_stretch:
         stats["recover_stretch"] = True
     stats["first"] = run_stage(args, "first", data, jobs, initial, cards)
     extra = targets(stages(decisions, data["original"], passing(cards)))

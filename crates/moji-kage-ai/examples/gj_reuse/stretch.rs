@@ -1,9 +1,28 @@
-//! Invert one interior KAGE stretch pivot per axis for nearly exact copies.
+//! Invert one interior KAGE stretch pivot per axis for exact and noisy copies.
 //! Also refine loose affine fits. No source reference,
 //! expected location or learned catalog-specific settings are needed.
 use super::{
     ComponentRef, KageEntry, MemoryGlyphStore, Pattern, Point, entry, parse_kage_doc, resolve_glyph,
 };
+
+#[path = "noise.rs"]
+mod noise;
+
+// Three strokes allow a very flexible fit. Only rescue such short
+// templates when they cover all the explicit strokes in the glyph.
+pub(super) fn minimum(g: &super::KageGlyph, include_short: bool) -> usize {
+    if include_short
+        || g.entries
+            .iter()
+            .filter(|e| matches!(e, KageEntry::Stroke(_)))
+            .count()
+            == 3
+    {
+        3
+    } else {
+        4
+    }
+}
 
 struct Axis {
     start: f32,
@@ -102,6 +121,38 @@ pub(super) fn recover(
     }
     let x = axis(&pattern.points, points, |p| p.x)?;
     let y = axis(&pattern.points, points, |p| p.y)?;
+    check(pattern, points, store, x, y, 0.1001)
+}
+
+fn pairs(src: &[Point], dst: &[Point], coord: fn(&Point) -> f32) -> Vec<(f64, f64)> {
+    src.iter()
+        .zip(dst)
+        .map(|(a, b)| (coord(a) as f64, coord(b) as f64))
+        .collect()
+}
+
+pub(super) fn recover_noisy(
+    pattern: &Pattern,
+    points: &[Point],
+    store: &MemoryGlyphStore,
+) -> Option<(ComponentRef, f32)> {
+    if pattern.points.len() != points.len() {
+        return None;
+    }
+    let x = noise::axis(&pairs(&pattern.points, points, |p| p.x))?;
+    let y = noise::axis(&pairs(&pattern.points, points, |p| p.y))?;
+    // Output box coordinates are independently rounded to tenths too.
+    check(pattern, points, store, x, y, 2.1001)
+}
+
+fn check(
+    pattern: &Pattern,
+    points: &[Point],
+    store: &MemoryGlyphStore,
+    x: Axis,
+    y: Axis,
+    tolerance: f32,
+) -> Option<(ComponentRef, f32)> {
     if x.source == x.dest && y.source == y.dest {
         return None;
     }
@@ -116,14 +167,14 @@ pub(super) fn recover(
         stretch: Some([0., (x.source - 100) as f32, (y.source - 100) as f32]),
     };
     // Check the actual saved, one-decimal KAGE entry with the normal resolver.
-    // Allow at most a tenth per coordinate for rounding both input and box.
-    replay(&c, points.iter().copied(), store)
+    replay(&c, points.iter().copied(), store, tolerance)
 }
 
 pub(super) fn replay(
     c: &ComponentRef,
     mut points: impl Iterator<Item = Point>,
     store: &MemoryGlyphStore,
+    tolerance: f32,
 ) -> Option<(ComponentRef, f32)> {
     let glyph = parse_kage_doc(&entry(c)).ok()?;
     let restored = resolve_glyph(&glyph, store, 16);
@@ -131,7 +182,7 @@ pub(super) fn replay(
     let mut count = 0;
     for a in restored.iter().flat_map(|s| &s.stroke.points) {
         let b = points.next()?;
-        if (a.x - b.x).abs() > 0.1001 || (a.y - b.y).abs() > 0.1001 {
+        if (a.x - b.x).abs() > tolerance || (a.y - b.y).abs() > tolerance {
             return None;
         }
         error += a.dist(b).powi(2);
@@ -143,43 +194,19 @@ pub(super) fn replay(
     (count > 0 && points.next().is_none()).then(|| (saved, (error / count as f32).sqrt()))
 }
 
-// Is *some* affine box consistent with bounded coordinate noise? The
-// least-squares box need not minimize the largest individual residual.
-// Each lower bound on translation must be <= every upper bound, which
-// gives an interval for scale. Also constrain the ends of the 200-unit box.
+// An affine box may be feasible even when the least-squares fit leaves
+// an individual point outside the permitted band.
 pub(super) fn bounded(src: &[Point], dst: &[Point], tolerance: f64) -> bool {
-    let axis = |coord: fn(&Point) -> f32| {
-        let (mut low, mut high) = (0.12_f64, 2.0_f64);
-        let mut constrain = |dx: f64, dy: f64| {
-            if dx > 0. {
-                low = low.max(dy / dx);
-            } else if dx < 0. {
-                high = high.min(dy / dx);
-            } else if dy > 0. {
-                return false;
-            }
-            low <= high
-        };
-        for (a, b) in src.iter().zip(dst) {
-            let (u, v) = (coord(a) as f64, coord(b) as f64);
-            if !constrain(u - 200., v - tolerance - 420.) || !constrain(-u, -220. - v - tolerance) {
-                return false;
-            }
-            for (c, d) in src.iter().zip(dst) {
-                if !constrain(u - coord(c) as f64, v - coord(d) as f64 - 2. * tolerance) {
-                    return false;
-                }
-            }
-        }
-        true
-    };
-    !src.is_empty() && src.len() == dst.len() && axis(|p| p.x) && axis(|p| p.y)
+    !src.is_empty()
+        && src.len() == dst.len()
+        && noise::scales(&pairs(src, dst, |p| p.x), tolerance).is_some()
+        && noise::scales(&pairs(src, dst, |p| p.y), tolerance).is_some()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{find, index, scattered::Trie};
+    use crate::{Stretch, find, index, scattered::Trie};
 
     #[test]
     fn coordinate_bands_need_one_box_for_all_points() {
@@ -214,17 +241,21 @@ mod tests {
     fn recover_two_pivots_in_contiguous_and_interleaved_inputs() {
         let mut store = MemoryGlyphStore::new();
         store.insert("frame", RAW);
+        let exact = Some(Stretch {
+            store: &store,
+            min_noisy: None,
+        });
         let lib = index(vec!["frame".into()], &store).unwrap();
         let g = parse_kage_doc(FLAT).unwrap();
         assert!(find(&g, &lib, None).is_empty());
-        let hits = find(&g, &lib, Some(&store));
+        let hits = find(&g, &lib, exact);
         assert_eq!(hits.len(), 1);
         assert!(hits[0].c.stretch.is_some());
         assert!(hits[0].rms < 0.1);
         let raw = FLAT.replacen('$', "$1:0:0:50:31:150:31$", 1);
         let g = parse_kage_doc(&raw).unwrap();
-        assert!(find(&g, &lib, Some(&store)).is_empty());
-        let sparse = Trie::new(&lib).find(&g, Some(&store));
+        assert!(find(&g, &lib, exact).is_empty());
+        let sparse = Trie::new(&lib).find(&g, exact);
         assert_eq!(sparse.len(), 1);
         assert_eq!(sparse[0].indices, [0, 2, 3, 4]);
         assert_eq!(sparse[0].c, hits[0].c);
@@ -234,19 +265,24 @@ mod tests {
     fn keep_exact_affine_and_reject_inconsistent_points() {
         let mut store = MemoryGlyphStore::new();
         store.insert("frame", RAW);
+        let exact = Some(Stretch {
+            store: &store,
+            min_noisy: None,
+        });
         let lib = index(vec!["frame".into()], &store).unwrap();
         let g = parse_kage_doc(RAW).unwrap();
-        let hits = find(&g, &lib, Some(&store));
+        let hits = find(&g, &lib, exact);
         assert_eq!(hits.len(), 1);
         assert!(hits[0].c.stretch.is_none());
         let points = lib.values().next().unwrap()[0].points.clone();
-        assert!(replay(&hits[0].c, points.iter().copied(), &store).is_some());
-        assert!(replay(&hits[0].c, points.iter().copied().skip(1), &store).is_none());
+        assert!(replay(&hits[0].c, points.iter().copied(), &store, 0.1001).is_some());
+        assert!(replay(&hits[0].c, points.iter().copied().skip(1), &store, 0.1001).is_none());
         assert!(
             replay(
                 &hits[0].c,
                 points.iter().copied().chain([points[0]]),
-                &store
+                &store,
+                0.1001
             )
             .is_none()
         );
@@ -255,7 +291,65 @@ mod tests {
             FLAT.replace("153.2", "16.0"),
             FLAT.replace("153.2", "20.1"),
         ] {
-            assert!(find(&parse_kage_doc(&bad).unwrap(), &lib, Some(&store)).is_empty());
+            assert!(find(&parse_kage_doc(&bad).unwrap(), &lib, exact).is_empty());
         }
+    }
+
+    #[test]
+    fn short_templates_must_cover_all_explicit_strokes() {
+        let three = RAW.rsplit_once('$').unwrap().0;
+        let raw = format!("99:0:0:0:0:200:200:other${three}");
+        assert_eq!(minimum(&parse_kage_doc(&raw).unwrap(), false), 3);
+        let four = parse_kage_doc(RAW).unwrap();
+        assert_eq!(minimum(&four, false), 4);
+        assert_eq!(minimum(&four, true), 3);
+    }
+
+    #[test]
+    fn recheck_noisy_two_axis_fit_after_serialization() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("frame", RAW);
+        let lib = index(vec!["frame".into()], &store).unwrap();
+        let pattern = &lib.values().next().unwrap()[0];
+        let source = parse_kage_doc("99:190:68:5:1:185:193:frame:0:-46:44").unwrap();
+        let mut strokes = resolve_glyph(&source, &store, 16);
+        let mut g = parse_kage_doc(RAW).unwrap();
+        let mut i = 0;
+        let mut points = vec![];
+        for (entry, resolved) in g.entries.iter_mut().zip(&mut strokes) {
+            let KageEntry::Stroke(stroke) = entry else {
+                unreachable!()
+            };
+            for point in &mut resolved.stroke.points {
+                point.x += if i % 2 == 0 { 2. } else { -2. };
+                point.y += if i % 3 == 0 { 1.9 } else { -1.8 };
+                points.push(*point);
+                i += 1;
+            }
+            *stroke = resolved.stroke.clone();
+        }
+        assert!(!bounded(&pattern.points, &points, noise::BAND));
+        assert!(recover(pattern, &points, &store).is_none());
+        let opts = Some(Stretch {
+            store: &store,
+            min_noisy: Some(4),
+        });
+        let hits = find(&g, &lib, opts);
+        assert_eq!(hits.len(), 1);
+        let c = &hits[0].c;
+        assert!(c.stretch.is_some());
+        assert!(replay(c, points.iter().copied(), &store, 0.1001).is_none());
+        assert!(replay(c, points.iter().copied(), &store, 2.1001).is_some());
+        g.entries.insert(
+            1,
+            parse_kage_doc("1:0:0:50:31:150:31")
+                .unwrap()
+                .entries
+                .remove(0),
+        );
+        let sparse = Trie::new(&lib).find(&g, opts);
+        assert_eq!(sparse.len(), 1);
+        assert_eq!(sparse[0].indices, [0, 2, 3, 4]);
+        assert_eq!(&sparse[0].c, c);
     }
 }

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import random
 import re
 import sqlite3
 from collections import Counter
@@ -57,9 +58,9 @@ def location(choice, hits):
         return "other_replayed"
     if choice["replayed"]:
         return "replayed"
-    if any(h["bounded"] for h in others):
+    if any(h["bounded"] or h.get("joint") for h in others):
         return "other_near"
-    return "bounded" if choice["bounded"] else "approximate"
+    return "bounded" if choice["bounded"] or choice.get("joint") else "approximate"
 
 
 def score(case, h):
@@ -89,6 +90,8 @@ def compare(args, cases, inputs, graphs, before, after, primary, omit):
             ]
 
         before, after = remove(before), remove(after)
+    if getattr(args, "noisy_stretch", False):
+        after = [reuse.prefer_replayed(hits) for hits in after]
     base = select(args, inputs, graphs, before, primary)
     fitted = select(args, inputs, graphs, after, primary)
     for c, a, b, hits in zip(cases, base, fitted, after):
@@ -114,14 +117,45 @@ def compare(args, cases, inputs, graphs, before, after, primary, omit):
         }
 
 
+def perturb(kage, seed):
+    """Perturb every explicit stroke, including unrelated ones. Input comes
+    from the normalized blind exporter, so all fields after tail are points."""
+    rng = random.Random(seed)
+    fields = kage.split("$")
+    for i, entry in enumerate(fields):
+        cols = entry.split(":")
+        if cols[0] in ("0", "99"):
+            continue
+        for j in range(3, len(cols)):
+            cols[j] = f"{float(cols[j]) + rng.randint(-20, 20) / 10:.1f}"
+        fields[i] = ":".join(cols)
+    return "$".join(fields)
+
+
+def seeded_probes(cases, inputs, seeds):
+    extra, jobs = [], []
+    for case, job in zip(cases, inputs):
+        if case["mode"] != "flat_gap":
+            continue
+        for seed in seeds:
+            extra.append({**case, "mode": f"random_{seed}"})
+            raw = perturb(job["kage"], f"{seed}/{case['id']}/{case['position']}")
+            jobs.append({"id": str(len(jobs)), "gid": 0, "kage": raw})
+    return extra, jobs
+
+
 def experiment(args, name, lib, jobs, primary, positions=None):
     run = SimpleNamespace(out=args.out / name, bin=args.bin)
     run.out.mkdir()
     (run.out / "library.json").write_text(json.dumps(lib))
     cases, inputs = graph_cases(run, jobs, positions)
+    if args.noise_seed:
+        cases, inputs = seeded_probes(cases, inputs, args.noise_seed)
     graphs = [Boundary(row) for row in reuse.run(run, "contacts", inputs)]
     before = [r["geometry"] for r in reuse.run(run, "locate", inputs)]
     run.recover_stretch = True
+    run.noisy_stretch = args.noisy_stretch
+    run.noisy_all = args.noisy_all
     after = [r["geometry"] for r in reuse.run(run, "locate", inputs)]
     summary = {"parents": len(jobs)}
     for arm, omit in [("available", False), ("withheld", True)]:
@@ -151,7 +185,27 @@ def main():
     p.add_argument("--dictionary", type=Path)
     p.add_argument("--db", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument(
+        "--noise-seed",
+        type=int,
+        action="append",
+        default=[],
+        help="use these random seeds on all explicit strokes of the interleaved probes instead of the fixed probes",
+    )
+    noise = p.add_mutually_exclusive_group()
+    noise.add_argument(
+        "--noisy-stretch",
+        action="store_true",
+        help="allow bounded coordinate errors and interior pivots",
+    )
+    noise.add_argument(
+        "--noisy-all",
+        action="store_true",
+        help="also deform short subsets and compete with precise placements",
+    )
     args = p.parse_args()
+    if len(set(args.noise_seed)) != len(args.noise_seed):
+        p.error("duplicate noise seed")
     if args.out.exists() and any(args.out.iterdir()):
         p.error("choose an empty output directory")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -169,6 +223,9 @@ def main():
         "dictionary": digest(args.dictionary) if args.dictionary else None,
         "binary": digest(args.bin / "gj_reuse"),
         "names": len(lib["names"]),
+        "noise_seeds": args.noise_seed,
+        "noisy_stretch": args.noisy_stretch,
+        "noisy_all": args.noisy_all,
         "gj": experiment(args, "gj", lib, jobs, primary),
     }
     if args.db:

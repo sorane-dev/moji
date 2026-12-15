@@ -78,15 +78,29 @@ def prepare(args):
     }
 
 
+def prefer_replayed(hits):
+    """Resolve a precise position before considering noisier deformations.
+    Apply only after removing any withheld family from the pool."""
+    exact = {tuple(h["indices"]) for h in hits if h.get("replayed")}
+    return [h for h in hits if not h.get("joint") or tuple(h["indices"]) not in exact]
+
+
 def run(args, mode, jobs):
-    stretch = mode in ("locate", "scan") and getattr(args, "recover_stretch", False)
+    flags = []
+    if mode in ("locate", "scan"):
+        if getattr(args, "noisy_all", False):
+            flags.append("--noisy-all")
+        elif getattr(args, "noisy_stretch", False):
+            flags.append("--noisy-stretch")
+        elif getattr(args, "recover_stretch", False):
+            flags.append("--recover-stretch")
     result = subprocess.run(
         [
             args.bin / "gj_reuse",
             mode,
             args.out / "library.json",
             *([list(fonts(args.fonts))[1]] if mode in ("scan", "measure") else []),
-            *(["--recover-stretch"] if stretch else []),
+            *flags,
         ],
         input="".join(
             json.dumps(
@@ -518,7 +532,7 @@ def gallery(args, data, cards, summary, additional=()):
         key=lambda x: (x["status"] != "candidate", not x["crown"], -x["gain"])
     )
     write_gallery(args.out / "index.html", displays)
-    if getattr(args, "recover_stretch", False):
+    if getattr(args, "recover_stretch", False) or getattr(args, "noisy_stretch", False):
         stretched = [c for c in displays if len(c["entry"].split(":")) == 11]
         write_gallery(args.out / "stretch.html", stretched, stretch=True)
 

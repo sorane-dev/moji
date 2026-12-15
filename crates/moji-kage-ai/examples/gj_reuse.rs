@@ -143,18 +143,31 @@ fn fit(pattern: &Pattern, points: &[Point]) -> Option<(ComponentRef, f32)> {
     ))
 }
 
+#[derive(Clone, Copy)]
+struct Stretch<'a> {
+    store: &'a MemoryGlyphStore,
+    min_noisy: Option<usize>,
+}
+
 fn placement(
     pattern: &Pattern,
     points: &[Point],
-    stretch: Option<&MemoryGlyphStore>,
+    count: usize,
+    stretch: Option<Stretch<'_>>,
 ) -> Option<(ComponentRef, f32)> {
     // A pair of coordinates rounded to tenths can differ by up to sqrt(2) / 10.
     let affine = fit(pattern, points);
-    if let Some(store) = stretch
+    if let Some(options) = stretch
         && affine.as_ref().is_none_or(|(_, rms)| *rms > 0.15)
-        && let Some(recovered) = stretch::recover(pattern, points, store)
     {
-        return Some(recovered);
+        if let Some(recovered) = stretch::recover(pattern, points, options.store) {
+            return Some(recovered);
+        }
+        if options.min_noisy.is_some_and(|min| count >= min)
+            && let Some(recovered) = stretch::recover_noisy(pattern, points, options.store)
+        {
+            return Some(recovered);
+        }
     }
     affine
 }
@@ -166,7 +179,7 @@ struct Hit {
     c: ComponentRef,
     rms: f32,
 }
-fn find(g: &KageGlyph, index: &Index, stretch: Option<&MemoryGlyphStore>) -> Vec<Hit> {
+fn find(g: &KageGlyph, index: &Index, stretch: Option<Stretch<'_>>) -> Vec<Hit> {
     let mut hits = vec![];
     for first in 0..g.entries.len() {
         let mut keys = vec![];
@@ -179,7 +192,7 @@ fn find(g: &KageGlyph, index: &Index, stretch: Option<&MemoryGlyphStore>) -> Vec
                 continue;
             };
             for pattern in patterns {
-                if let Some((c, rms)) = placement(pattern, &points, stretch) {
+                if let Some((c, rms)) = placement(pattern, &points, keys.len(), stretch) {
                     hits.push(Hit {
                         indices: (first..first + keys.len()).collect(),
                         first,
@@ -629,7 +642,9 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) ->
 
 fn main() -> io::Result<()> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
-    let recover_stretch = args.last().is_some_and(|a| a == "--recover-stretch");
+    let include_short = args.last().is_some_and(|a| a == "--noisy-all");
+    let noisy = include_short || args.last().is_some_and(|a| a == "--noisy-stretch");
+    let recover_stretch = noisy || args.last().is_some_and(|a| a == "--recover-stretch");
     if recover_stretch {
         args.pop();
     }
@@ -649,7 +664,7 @@ fn main() -> io::Result<()> {
         )
     {
         return Err(io::Error::other(
-            "expected scan|contacts|parents|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch (locate or scan)]",
+            "expected scan|contacts|parents|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch|--noisy-stretch|--noisy-all (locate or scan)]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -668,7 +683,6 @@ fn main() -> io::Result<()> {
         index(lib.names, &store)?
     };
     let trie = scattered::Trie::new(&index);
-    let stretch = recover_stretch.then_some(&store);
     let templates: HashMap<_, _> = if recover_stretch && args[0] == "locate" {
         index
             .values()
@@ -703,6 +717,10 @@ fn main() -> io::Result<()> {
             if args[0] == "parents" {
                 return parents::inspect(job, &g, &index);
             }
+            let stretch = recover_stretch.then(|| Stretch {
+                store: &store,
+                min_noisy: noisy.then(|| stretch::minimum(&g, include_short)),
+            });
             if args[0] == "locate" {
                 let mut geometry = vec![];
                 for h in trie.find(&g, stretch) {
@@ -722,8 +740,12 @@ fn main() -> io::Result<()> {
                         // The jitter probes add at most 2, then round to tenths.
                         row["bounded"] =
                             json!(stretch::bounded(templates[&h.c.name], &points, 2.0501));
-                        row["replayed"] =
-                            json!(stretch::replay(&h.c, points.into_iter(), &store).is_some());
+                        row["replayed"] = json!(
+                            stretch::replay(&h.c, points.into_iter(), &store, 0.1001).is_some()
+                        );
+                        if noisy {
+                            row["joint"] = json!(h.c.stretch.is_some() && row["replayed"] == false);
+                        }
                     }
                     geometry.push(row);
                 }
