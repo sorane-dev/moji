@@ -530,7 +530,7 @@ dialog:has(#widthSheet){width:min(900px,96vw)}
 #fitSamples>div>div{display:flex;flex-wrap:wrap;row-gap:5px}
 #fitSamples svg,#fitSamples span{width:24px;height:24px}
 #fitSamples span{width:14px}
-.fitApply{flex-wrap:wrap;gap:8px 12px;position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:10px 0;z-index:2}
+.fitApply{flex-wrap:wrap;gap:8px 12px;background:var(--paper);border-top:1px solid var(--line);padding:10px 0}
 @media(min-width:701px){
  #widthSheet>p:first-child{margin:0 0 8px}
  .fitTriple figure svg{max-height:min(23vh,210px)}
@@ -556,3 +556,41 @@ dialog:has(#widthSheet){width:min(900px,96vw)}
  .fitTriple.withPrint{grid-template-columns:repeat(2,minmax(0,1fr))}
  .fitTriple.withPrint figure svg{max-height:17vh}
 }
+
+#fitZoom{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:5px 0 10px}
+#fitZoom[hidden]{display:none}
+#fitZoom button{padding:4px 10px;font-size:13px;color:var(--shade);background:transparent}
+#fitZoom button[aria-pressed=true]{background:var(--shade);border-color:var(--shade);color:#fff}
+#fitEdgeOption{font-weight:600;color:var(--shade)}
+#fitEdgeOption[hidden]{display:none}
+#edgeDemo{border-color:var(--shade);color:var(--shade)}
+@media(max-width:630px){
+ .fitTriple.withPrint{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #fitZoom{gap:4px}
+ #fitZoom button{font-size:12px;padding:5px 8px}
+}
+#fitLesson{margin:0 0 13px;background:#f1f3ee;padding:7px 12px;border-radius:4px}
+#fitLesson summary{font-size:14px;cursor:pointer;color:var(--shade);font-weight:600}
+#fitLessonNote{margin:8px 0}
+#fitPractice{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
+#fitPractice figure{margin:0;padding:6px;background:var(--paper);text-align:center}
+#fitPractice figcaption{font-size:13px;color:var(--grey)}
+#fitPractice svg{display:block;width:100%;max-height:66px}
+@media(max-width:460px){
+ #fitPractice{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #fitLesson{padding:7px}
+}
+
+#edgeReview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(214px,100%),1fr));gap:10px}
+#edgeReview article{border:1px solid var(--line);padding:12px;text-align:center;font-size:14px}
+#edgeReview article>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:6px}
+#edgeReview svg{display:block;width:100%;height:auto}
+#edgeReview span{font-size:13px}
+#edgeStudyHand{max-width:100%}
+#edgeTally{table-layout:fixed}
+#edgeTally th,#edgeTally td{padding:8px 4px;text-align:center}
+#edgeTally th:first-child{width:30%;text-align:left}
+@media(max-width:480px){#edgeTally{font-size:12px}#edgeTally th,#edgeTally td{padding:6px 2px}}
+
+#edgeReview svg:nth-child(n+3){background:var(--bg)}
+#questions .edgeRecap{margin-top:24px}
