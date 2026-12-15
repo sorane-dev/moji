@@ -653,11 +653,11 @@ function difference(base,draft,key,box){
         '<g mask="url(#'+key+')">'+inkPath(draft,"var(--red)")+'</g>';
 }
 function hero(design,enabled,mode){
-  const draft=strokePaths(design,enabled);
-  if(mode==="diff")return svgBox(difference(strokePaths(design,()=>false),draft,"tipDiff",[-100,-100,1200,1200]));
+  const draft=placedPaths(design,enabled);
+  if(mode==="diff")return svgBox(difference(placedPaths(design,()=>false),draft,"tipDiff",[-100,-100,1200,1200]));
   let body=inkPath(draft);
   if(mode==="red"){
-    const fresh=design.cuts.flatMap((t,i)=>enabled(i)&&t.ok?[t.alt]:[]);
+    const fresh=design.cuts.flatMap((t,i)=>enabled(i)&&t.ok?[inFrame(design,t.alt)]:[]);
     body+=inkPath(fresh,"var(--red)");
   }
   return svgBox(body);
@@ -1137,13 +1137,13 @@ function setOwn(c,value){
   // A new skeleton has its own stroke indices, even if the letter matches.
   for(const id of Object.keys(state.edit))if(id.endsWith("/"+c))delete state.edit[id];
   historyPast.length=historyNext.length=0;
-  personal=items;
+  resetStockLetter(c);personal=items;
   state.c=c;selected=0;cache.clear();defaults.clear();notice();sync();
 }
 
 async function restoreOwn(c){
   if(tipsData.letters.includes(c))await book.need(c);
-  personal.delete(c);
+  resetStockLetter(c);personal.delete(c);
   for(const id of Object.keys(state.edit))if(id.endsWith("/"+c))delete state.edit[id];
   if(!hasGlyph(c)){
     state.c="木";
@@ -1234,6 +1234,8 @@ function saveDialog(){
   const selection=safeGlyphs(state.c+state.line);
   modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、SVG（KAGE原稿は画ごと、輪郭原稿は一つの複合パス）、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵素材だけで作ったフォントには同梱のSIL Open Font Licenseを適用します。お手元の原稿や手本の利用条件は別途ご確認ください。</p>');
   $("saveWhat").textContent=hand().name+"　"+generationName()+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
+  const adjusted=selection.filter(c=>appliedTo(hand(),c));
+  if(adjusted.length)$("saveWhat").textContent+="　／　太さ調整 "+adjusted.join("");
   if(personal.size){
     $("saveFiles").hidden=false;
     $("saveFiles").textContent="編集記録には、この手本の全編集と、登録した原稿"+personal.size+"字をすべて含めます。輪郭原稿には元の字の形も含まれます。共有前に内容を確認してください。";
@@ -1255,6 +1257,7 @@ function saveDialog(){
     if(ownFiles().length){
       file.kage={wasm:tipsData.port.engine,parser:tipsData.port.parser,files:ownFiles()};
     }
+    saveWeights(file);
     if(state.key==="local")file.reference=localReference;
     const data=outlines.length?JSON.stringify(file)+"\n":recordData(file);
     if(new Blob([data]).size>3000000)throw Error("編集記録が大きすぎます。原稿か編集数を減らしてください。");
@@ -1285,6 +1288,7 @@ function saveDialog(){
       group["README.txt"]="moji  筆端の実験室\n\n手本　"+hand().name+"\n収録　"+selection.join("")+"\n"+
         "試し刷り　"+state.line+"\n\n同じ版の実験室で nibs.json を読み込むと編集を再開できます。\n"+
         "試作です。フォントの座標は全角1,000の整数に丸めています。\nSVGは小数の座標を保っています。\n"+
+        (adjusted.length?"太さを調整　"+adjusted.map(c=>c+" "+appliedTo(hand(),c)+"%").join("、")+"\n枠に収めるため、字全体の位置・大きさを調整する場合があります。\n線のモデル　"+tipsData.pressure.sha+"\n":"")+
         (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
         (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
@@ -1298,8 +1302,9 @@ function saveDialog(){
 let localReference=null;
 async function openProject(doc){
   const isSample=doc?.schema==="moji-tip-reference-1";
-  const paper=doc?.schema==="moji-nibs-edit-3";
-  const modern=paper||doc?.schema==="moji-nibs-edit-2";
+  const weighted=doc?.schema==="moji-nibs-edit-4";
+  const paper=doc?.schema==="moji-nibs-edit-3"||(weighted&&!!doc.ink);
+  const modern=weighted||paper||doc?.schema==="moji-nibs-edit-2";
   const isProject=modern||doc?.schema==="moji-nibs-edit-1";
   if(modern&&(doc.aim!==tipsData.aim||typeof doc.protect!=="boolean"))throw Error("位置調整のモデルか設定が違います。");
   if(!isSample&&!isProject)throw Error("手本か編集記録のJSONを選んでください。");
@@ -1320,7 +1325,7 @@ async function openProject(doc){
   }
   if(paper){
     const d=doc.ink,s=tipsData.finder;
-    if(!d||!s||d.wasm!==tipsData.reader.engine||d.parser!==tipsData.reader.parser||s.sha!==d.finder||
+    if(!d||!s||d.wasm!==tipsData.reader.engine||!([tipsData.reader.parser,tipsData.reader.previous].filter(Boolean).includes(d.parser))||s.sha!==d.finder||
        JSON.stringify(s.cut)!==JSON.stringify(d.cut)||!Array.isArray(d.files))throw Error("輪郭を読み取る処理の版が違います。");
     const material=await loadPrinted(null,[],0,d.files);
     for(const [id,item] of material.files){
@@ -1356,14 +1361,22 @@ async function openProject(doc){
   for(const ch of Object.keys(data)){
     if(!editingRaw(ch,sans,files)||Object.keys(data[ch]).some(i=>Number(i)>=editingRaw(ch,sans,files)[1].length))throw Error("筆端の数が合いません。");
   }
+  let target=pen.hands.get(key),reference;
   if(sample){
     if(!sample.sample)throw Error("手本の値を確認してください。");
-    const {rows,joins,sans,name,sheet}=sample.sample;
+    const {rows,joins,sans,name,sheet,mass}=sample.sample;
+    verifyMass(mass);
     if(sheet!==undefined&&(typeof sheet!=="string"||!sheet))throw Error("試し書きの値を確認してください。");
-    const h=await pen.add({id:"local",name,sans,rows,joins,sheet});
-    localReference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet}};
+    const temp=Object.create(pen);temp.hands=new Map();
+    target=await temp.add({id:"local",name,sans,rows,joins,sheet,mass});
+    reference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet,mass}};
+  }
+  const adjusted=weighted?await restorePress(doc.press,target,files):{};
+  if(reference){
+    pen.hands.set("local",target);
+    localReference=reference;
     $("style").querySelector('option[value="local"]')?.remove();
-    $("style").append(new Option("持込　"+h.name,"local"));
+    $("style").append(new Option("持込　"+target.name,"local"));
     cache.clear();defaults.clear();
   }
   historyPast.length=historyNext.length=0;
@@ -1371,7 +1384,9 @@ async function openProject(doc){
   if(!isSample){personal=files;cache.clear();defaults.clear()}
   const keep=Object.fromEntries(Object.entries(state.edit).filter(([id])=>
     !id.startsWith(key+"/")&&hasGlyph(id.split("/").at(-1))&&(isSample||(!old.has(id.split("/").at(-1))&&!personal.has(id.split("/").at(-1))))));
-  state={c,key,line,practice:isSample?state.practice:practice,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
+  const keptWidths=Object.fromEntries(Object.entries(state.weighted||{}).filter(([id])=>
+    !id.startsWith(key+"/")&&(isSample||(!old.has(id.split("/").at(-1))&&!personal.has(id.split("/").at(-1))))));
+  state={c,key,line,weighted:{...keptWidths,...adjusted},practice:isSample?state.practice:practice,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
   session=null;selected=0;
   if(isProject&&Number.isInteger(doc.zoom))$("size").value=clamp(doc.zoom,16,96);
   notice();sync();
@@ -1417,7 +1432,7 @@ async function observeHand(source,index){
       timer=setTimeout(()=>reject(Error("輪郭の読み取りに時間がかかったため、処理を中断しました。")),12000);
       worker.onerror=e=>{e.preventDefault();reject(Error("フォントの読み取りを開始できません。"))};
       worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
-      worker.postMessage({wasm,file,index,guides:{...reader.hints,...(tipsData.practice?reader.extra:{})}},[wasm,file]);
+      worker.postMessage({wasm,file,index,weigh:!!tipsData.pressure,guides:{...reader.hints,...(tipsData.practice?reader.extra:{})}},[wasm,file]);
     });
   }finally{
     clearTimeout(timer);worker?.terminate();
@@ -1545,7 +1560,7 @@ function setupSpecimen(){
   if(!tipsData.reader||!guide)return;
   guide.insertAdjacentHTML("beforeend",
     '<h3>フォントから手本をとる</h3>'+
-    '<p class="fine">手元のTTF・OTF・TTC・OTCを読みます。手本16字のうち、画の目印がある12字を調べます。可変フォントは既定の太さです。</p>'+
+    '<p class="fine">手元のTTF・OTF・TTC・OTCを読みます。手本16字がそろえば、原稿の太さと黒みも測ります。画の目印がある12字で筆端を調べます。可変フォントは既定の太さです。</p>'+
     '<input type="file" id="faceInput" accept=".ttf,.otf,.ttc,.otc" aria-label="手本にするフォント">'+
     '<div class="faceOptions"><label for="faceKind">骨格</label><select id="faceKind"><option value="0">明朝 v6</option><option value="1">ゴシック v4</option></select>'+
     '<label for="faceName">手本名</label><input id="faceName" maxlength="40" autocomplete="off" value="私の手本"></div>'+
@@ -1563,7 +1578,7 @@ function setupSpecimen(){
     save=$("faceDownload"),count=$("faceCount"),err=$("faceError"),menu=$("faceIndexBox");
   const sans=()=>kind.value==="1";
   kind.value=String(+hand().sans);
-  let sequence=0,selectedRows=[],supplement=[],update=null;
+  let sequence=0,selectedRows=[],supplement=[],update=null,measurement=null;
   const second=$("secondSheet"),more=$("secondRows"),include=$("secondUse");
   include.onchange=()=>{more.hidden=!include.checked};
   function refresh(rows){
@@ -1587,16 +1602,18 @@ function setupSpecimen(){
     if(!file)return;
     status.textContent="フォントから筆端を探しています…";
     try{
-      const {faces,seen,samples:found}=await observeHand(file,active);
+      const {faces,seen,samples:found,mass}=await observeHand(file,active);
       const samples=found.filter(t=>tipsData.probes.includes(t.c));
       const extra=found.filter(t=>!tipsData.probes.includes(t.c)&&t.kind!==0);
       if(ticket!==sequence||!status.isConnected)return;
+      measurement=mass;
       if(faces>1&&index.options.length===0){
         for(let i=0;i<Math.min(faces,128);i++)index.append(new Option((i+1)+" / "+faces,i));
         index.value=String(active);menu.hidden=false;
       }
       if(!samples.length)throw Error("4種類の筆端が見つかりません。日本語の漢字を含む書体でお試しください。");
       status.textContent=seen.filter(c=>tipsData.probes.includes(c)).length+"字を読み、"+new Set(samples.map(t=>t.c)).size+"字から"+samples.length+"か所を検出。";
+      if(tipsData.pressure)status.textContent+=mass?" 太さと黒みも16字から測定。":" 太さは原稿のまま使います。";
       const primary=chooseSamples(grid,samples,sans,refresh);
       let additional=null;
       if(extra.length){
@@ -1618,6 +1635,7 @@ function setupSpecimen(){
     try{
       err.textContent="";
       const ref=await makeReference(selectedRows,sans(),label.value,include.checked?supplement:[]);
+      if(measurement)ref.sample.mass=measurement;
       if(ticket!==sequence||!accept.isConnected||!$("popup").open)return;
       if(use){
         await openProject(ref);
@@ -2731,13 +2749,26 @@ async function openPractice(){
     }
     return {panel,fits:bySource[idx]};
   };
-  practice.infer=(h,queries,steps=0)=>{
+  // Only the horizontal pen is calibrated again on the weighted draft.
+  // Tails and hooks retain the correction learnt on the first proof.
+  practice.atWidth=(h,controls)=>{
+    const {panel,fits}=practice.coach(h,false);
+    const blank=controls.flatMap(([c,row])=>row[1].filter(a=>a[1]===0).map(
+      ([,kind,f,ink])=>({letter:data.letters.indexOf(c),kind,f,ink})
+    ));
+    const updated=practiceDeck(tool,h,panel,h.practice||cards.get(h.id)||[],blank,fade)[0];
+    if(!updated)return practice;
+    const trial=Object.create(practice);
+    trial.coach=(target,native)=>target===h&&!native?{panel,fits:[updated,...fits.slice(1)]}:practice.coach(target,native);
+    return trial;
+  };
+  practice.infer=function(h,queries,steps=0){
     const paths=tool.infer(h,queries,steps);
     if(!queries.length)return paths;
-    const {panel}=practice.coach(h,queries[0].native);
+    const {panel}=this.coach(h,queries[0].native);
     const shaped=turnBars(tool,panel,queries,paths);
     return paths.map((p,i)=>{
-      const q=queries[i],fit=practice.coach(h,q.native).fits[q.kind];
+      const q=queries[i],fit=this.coach(h,q.native).fits[q.kind];
       if(!fit)return p;
       const z=correctCode(p.code,shaped[i],fit);
       if(!z.every(Number.isFinite))throw Error("試し書きから補正を求められません。");
@@ -2929,7 +2960,10 @@ function startPortfolio(){
     remember();
     state.key=r.face;state.c=r.c;state.transfer=true;state.practice=u.practice;
     selected=u.slot;
-    notice(state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":"");
+    const changed=state.weighted?.[entryId()];
+    if(changed)delete state.weighted[entryId()];
+    notice((changed?"見本と同じ太さに戻しました。「一つ戻す」で採用前の状態に戻せます。":"")+
+      (state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":""));
     sync();$("editor").scrollIntoView({block:"start"});
   };
   start.onclick=()=>launch(false);
@@ -2943,6 +2977,431 @@ function startPortfolio(){
     target=location.hash==="#practice";
     if(!start.disabled&&view!==target)launch(target);
   }
+  addEventListener("hashchange",visit);requestAnimationFrame(visit);
+}
+
+"use strict";
+// Register the *finished* letter, using whole-unit translations whenever
+// possible. In particular do not flatten a hook against the em boundary.
+// The unplaced curves and handle coordinates stay in the editing frame.
+function printBounds(paths){
+  const box=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const p of paths){
+    const v=contactOutline(p,false,.16);
+    box[0]=Math.min(box[0],v.ax);box[1]=Math.min(box[1],v.ay);
+    box[2]=Math.max(box[2],v.bx);box[3]=Math.max(box[3],v.by);
+  }
+  return box;
+}
+function printTransform(path,[scale,x,y]){
+  return transformArc(path,(u,v)=>[u*scale+x,v*scale+y]);
+}
+function printPlacement(paths,strokes){
+  const box=printBounds(paths),size=Math.max(box[2]-box[0],box[3]-box[1]);
+  // Leave at least .009 em on either side, including discrete rounding.
+  function translate(s,k){
+    const first=Math.ceil(10-box[k]*s),last=Math.floor(990-box[k+2]*s);
+    return clamp(Math.round(500*(1-s)),first,last);
+  }
+  if(size<=979)return [1,translate(1,0),translate(1,1)];
+  // A similarity leaves continuous intersections intact, but rounding
+  // its control points to integer font units can disturb a near-tangency.
+  const groups=new Map();
+  for(const [j,k] of strokes.entries()){
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(j);
+  }
+  const before=paths.map(p=>contactOutline(p,true)),pairs=[];
+  function level(all,u,v){
+    let touch=-10;
+    for(const i of u)for(const j of v){
+      const a=all[i],b=all[j];
+      if(gapBound(a,b)>=10)continue;
+      let area=contactLevel(a,b);
+      if(Math.abs(area-.25)<.035){
+        a.precise??=contactOutline(a.path,false,.0000004);
+        b.precise??=contactOutline(b.path,false,.0000004);
+        area=contactArea(a.precise,b.precise);
+      }
+      touch=Math.max(touch,area);
+    }
+    return touch;
+  }
+  for(const [m,u] of groups)for(const [n,v] of groups){
+    if(n>=m||u.every(i=>v.every(j=>gapBound(before[i],before[j])>4)))continue;
+    pairs.push([u,v,level(before,u,v)]);
+  }
+  // Keep away from the numerical threshold when alternatives permit it.
+  let fallback=null;
+  for(let trial=0;trial<176;trial++){
+    const s=(978-Math.floor(trial/22)*1.65)/size;
+    const shift=[s,translate(s,0)+(trial*.754877666%1),translate(s,1)+(trial*.569840291%1)];
+    const grid=paths.map(p=>contactOutline(printTransform(p,shift),true));
+    let stable=true;
+    const valid=pairs.every(([u,v,l])=>{
+      const t=level(grid,u,v);
+      if((l>.25)!==(t>.25)||Math.abs(t-.25)<.003)return false;
+      if(Math.abs(t-.25)<.018)stable=false;
+      if(l>3&&t<1)return false;
+      return l>=-2||t<=.35*l;
+    });
+    if(valid&&stable)return shift;
+    if(valid&&!fallback)fallback=shift;
+  }
+  if(fallback)return fallback;
+  const s=978/size;
+  return [s,translate(s,0),translate(s,1),1];
+}
+function setPrintFrame(plan,enable=()=>true){
+  const paths=strokePaths(plan,enable);
+  plan.placement=printPlacement(paths,plan.parts.map(t=>t.stroke));
+  return plan;
+}
+function inFrame(plan,path){
+  return plan.placement?printTransform(path,plan.placement):path;
+}
+function placedPaths(plan,enable){
+  return strokePaths(plan,enable).map(p=>inFrame(plan,p));
+}
+function frameCaption(plan){
+  if(!plan.placement)return "";
+  const [scale,x,y,flag]=plan.placement;
+  if(flag)return "　字面を調整。整数化した画の接触をご確認ください。";
+  if(scale!==1)return "　字面を"+(scale*100).toFixed(1)+"%に縮小";
+  return x||y?"　字面を移動":"";
+}
+
+"use strict";
+// An adopted draft belongs to one hand and one source character. Undo
+// records keep only keys. Invalidating a source also drops its selection.
+const pressDrawings=new WeakMap();
+let stockRequest=null;
+const pressureId=(h,c)=>h.id+"/"+c;
+const appliedTo=(h,c)=>state.weighted?.[pressureId(h,c)]||0;
+const allowedWeight=[100,70];
+function verifyMass(m){
+  if(m===undefined)return;
+  if(!Array.isArray(m)||m.length!==5||m.some((x,j)=>!Number.isFinite(x)||x<=0||x>(j<2?30:1)))
+    throw Error("太さと黒みの記録を確認してください。");
+}
+function massCondition(h){
+  verifyMass(h.mass);
+  const [v,w,...tones]=h.mass;
+  const [dv,dh]=h.sans?[7.785839234,6.345980187]:[5.91662,3.026825];
+  return [(v*100/64-dv)/6.5,(w*100/64-dh)/4.8,v/5-1,w/4-1,
+    ...tones.map(t=>t*4-1),Number(h.sans)];
+}
+function pressurePacket(){
+  if(!tipsData.pressure)throw Error("この版では太さを調整できません。");
+  if(!stockRequest)stockRequest=(async()=>{
+    const data=await tipPacket(tipsData.pressure);
+    if(data.version!==1||data.parent!==tipsData.practice.sha)throw Error("線と筆端のモデルの版が違います。");
+    const module=decode64(data.wasm);
+    if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",module)))!==data.program)
+      throw Error("線を引くプログラムを確認してください。");
+    return {...data,module};
+  })().catch(e=>{stockRequest=null;throw e});
+  return stockRequest;
+}
+async function pressureWorker(module,net,card,files,extent){
+  const entry=tipsData.pressure;
+  const src=entry.worker?new URL(entry.worker,document.baseURI):
+    URL.createObjectURL(new Blob([await unpress(entry.script)],{type:"text/javascript"}));
+  let worker,timer;
+  try{
+    worker=new Worker(src);
+    return await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error("太さの計算が長いため中断しました。文字を減らしてお試しください。")),10000+files.length*1100);
+      worker.onerror=e=>{e.preventDefault();reject(Error("線の計算を開始できません。"))};
+      worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data.output);
+      worker.postMessage({module,net,card,files,extent:extent/100});
+    });
+  }finally{
+    worker?.terminate();clearTimeout(timer);
+    if(!entry.worker)URL.revokeObjectURL(src);
+  }
+}
+function pressureEntry(h,c,level,files=personal){
+  if(!level)return null;
+  const memo=pressDrawings.get(h)?.get(level);
+  if(!memo)return null;
+  const collection=files.has(c)?memo.personal.get(files.get(c)):memo.letters;
+  return collection?.get(c)||null;
+}
+function adoptedDraft(h,c){
+  const level=appliedTo(h,c);
+  if(!level)return null;
+  const value=pressureEntry(h,c,level);
+  if(!value)throw Error("太さの原稿をもう一度用意してください。");
+  return value;
+}
+async function preparePress(h,chars,level,files=personal){
+  if(!allowedWeight.includes(level)||chars.length>64)throw Error("一度に引き直せる字は64字です。");
+  if(chars.some(c=>files.get(c)?.type==="outline"))throw Error("輪郭原稿では各画が分かれていないため、太さを保ちます。");
+  if(h.id==="local"&&!h.mass)throw Error("太さのない手本です。16字のそろったフォントから手本を開き直してください。");
+  const [pack,guide]=await Promise.all([pressurePacket(),ensurePractice()]);
+  const card=h.id==="local"?massCondition(h):pack.card[h.id];
+  if(!card||card[7]!==Number(h.sans))throw Error("太さの手本を見つけられません。");
+  let store=pressDrawings.get(h);
+  if(!store){store=new Map();pressDrawings.set(h,store)}
+  if(!store.has(level))store.set(level,{letters:new Map(),personal:new WeakMap(),tool:null});
+  const memo=store.get(level);
+  const missing=Array.from(new Set(chars)).filter(c=>!pressureEntry(h,c,level,files));
+  const proofs=memo.tool?[]:Array.from(tipsData.practice.letters.slice(0,16));
+  await Promise.all([book.need(proofs),needForEdits(missing,files)]);
+  // A local replacement of a practice letter never changes the common panel.
+  const requests=proofs.map(c=>[c,pack.samples[c],book.get(c,h.sans)]);
+  for(const c of missing){
+    const text=files.get(c)?.text??pack.samples[c],raw=editingRaw(c,h.sans,files);
+    if(typeof text!=="string"||!raw)throw Error("骨格を読み取れません。");
+    requests.push([c,text,raw]);
+  }
+  if(requests.length){
+    const output=await pressureWorker(pack.module,pack.net,card,requests,level);
+    if(proofs.length)memo.tool=guide.atWidth(h,output.slice(0,proofs.length).map(([c,r])=>[c,r.row]));
+    for(const [c,r] of output.slice(proofs.length)){
+      const saved=files.get(c);
+      if(saved&&!memo.personal.has(saved))memo.personal.set(saved,new Map());
+      const collection=saved?memo.personal.get(saved):memo.letters;
+      collection.set(c,{...r,tool:memo.tool});
+    }
+  }
+  return chars.map(c=>pressureEntry(h,c,level,files));
+}
+function resetStockLetter(c){
+  if(!state.weighted)return;
+  for(const key of Object.keys(state.weighted))if(key.endsWith("/"+c))delete state.weighted[key];
+}
+function weightRecord(h){
+  return Object.entries(state.weighted||{}).filter(([id])=>id.startsWith(h.id+"/"))
+    .map(([id,level])=>[id.slice(h.id.length+1),level]);
+}
+function saveWeights(file){
+  const rows=weightRecord(hand());
+  if(!rows.length)return;
+  file.schema="moji-nibs-edit-4";
+  file.press={model:tipsData.pressure.sha,worker:tipsData.pressure.parser,frame:tipsData.pressure.frame,rows};
+}
+async function restorePress(record,h,files){
+  if(!tipsData.pressure||record?.model!==tipsData.pressure.sha||record?.worker!==tipsData.pressure.parser||
+     record?.frame!==tipsData.pressure.frame||!Array.isArray(record?.rows)||record.rows.length>64||!record.rows.length)
+    throw Error("原稿の太さの記録かモデルの版が違います。");
+  const state={};
+  for(const v of record.rows){
+    if(!Array.isArray(v)||v.length!==2||!hasGlyph(v[0],files)||!allowedWeight.includes(v[1])||
+       state[pressureId(h,v[0])])throw Error("引き直した字の記録を確認してください。");
+    state[pressureId(h,v[0])]=v[1];
+  }
+  for(const level of allowedWeight){
+    const chars=record.rows.filter(t=>t[1]===level).map(t=>t[0]);
+    if(chars.length)await preparePress(h,chars,level,files);
+  }
+  return state;
+}
+
+function describeWidth(frame){
+  const a=frame.stats.strength,s=a.reduce((n,x)=>n+x,0)/(frame.stats.levels*a.length);
+  return a.filter(x=>x>0).length+" / "+a.length+"画を調整　・　提案した変化の平均"+Math.round(s*100)+"%"+
+    (frame.stats.extrapolated?"　・　学習範囲の32画を超えます":"");
+}
+function reflectPressure(){
+  const c=state.c,h=hand(),row=adoptedDraft(h,c);
+  $("matchWidth").hidden=false;
+  $("matchWidth").textContent=row?"太さの比較を開く":"手本の太さで引き直す";
+  $("restoreWidth").hidden=!row;
+  $("sourceTitle").textContent=row?"太さ調整後":"元の字";
+  if(row)$("engine").textContent=(h.sans?"ゴシック":"明朝")+"　"+appliedTo(h,c)+"% 適用";
+  if(row&&state.practice)$("generationNote").textContent="調整後の太さで横画を試し書き。"+describeWidth(row)+frameCaption(design);
+}
+function pressDefault(tool,h,raw){
+  const threshold=intrinsicallySmooth(h)?1.01:.57;
+  const plan=designSlots(tool,h,raw,[],threshold);
+  keepContacts(plan,tool,h,raw,{threshold});
+  return plan;
+}
+function pressPainting(plan,changed,withColor=false){
+  const paths=placedPaths(plan,()=>changed);
+  let ink=inkPath(paths);
+  if(withColor&&changed)for(const cut of plan.cuts)if(cut.ok)ink+=inkPath([inFrame(plan,cut.alt)],"var(--red)");
+  return svgBox(ink);
+}
+let proofBook=null;
+async function printedProofs(h){
+  if(!tipsData.masters||!/^BIZUD(Mincho|Gothic)-(Regular|Bold)$/.test(h.id))return {};
+  if(!proofBook)proofBook=tipPacket(tipsData.masters).catch(err=>{proofBook=null;throw err});
+  return (await proofBook)[h.id]?.glyphs||{};
+}
+function printedProof(loops){return svgBox(inkPath(loops.map(openArc)))}
+function pressDialog(example=false){
+  const pressed="手本の太さで引き直す";
+  modal(pressed,`<section id="widthSheet">
+  <p class="fine">同じ骨格で、筆端だけを描いた字と、線の太さ・位置から調整した字を見比べます。隣の画との空きを確保し、枠を越える字は移動や縮小で収めます。</p>
+  <div class="fitControls">
+    <label>手本<select id="fitHand"></select></label>
+    <label>漢字<input id="fitText" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label>
+    <button id="fitRun" class="solid">試し刷り</button>
+  </div>
+  <div class="row fitTools"><button class="textbutton" id="fitExample">太字の5字を試す</button>
+    <button class="textbutton" id="fitFamiliar">木水寺永林森</button>
+    <button class="textbutton" id="fitCurrent">作字中の字</button>
+    <button class="textbutton" id="fitLine">試し刷りの行</button>
+    <label class="tick"><input id="fitSoften" type="checkbox">変化を7割に抑える</label>
+  </div>
+  <div id="fitNote" role="status" class="fine"></div>
+  <div id="fitView" hidden>
+    <div id="fitProofs" aria-label="拡大する字を選択"></div>
+    <div class="fitTriple" id="fitCompare">
+     <figure><figcaption>KAGE 原稿</figcaption><div id="fitBefore"></div></figure>
+     <figure><figcaption>筆端だけ</figcaption><div id="fitCaps"></div></figure>
+     <figure class="fitResult"><figcaption>太さと筆端</figcaption><div id="fitAfter"></div></figure>
+     <figure id="fitGoal" hidden><figcaption>実際の活字</figcaption><div id="fitMaster"></div></figure>
+    </div>
+    <div class="row spread fitDetails"><label class="tick"><input type="checkbox" id="fitColor">生成した筆端を朱で表示</label>
+     <span class="fine" id="fitDetail"></span></div>
+    <div id="fitSamples" aria-label="小さなサイズでの比較"></div>
+    <p id="fitCredit" class="fine" hidden></p>
+    <p class="fine">比較は各方式の標準案です。採用するとこの手本に切り替え、試し書きと接触の確認を有効にします。既存の筆端の編集は残ります。「一つ戻す」で採用前に戻せます。</p>
+    <div class="row fitApply"><button id="fitOne">この一字を採用</button><button id="fitAll" class="solid">この行を採用</button><button id="fitDrop" class="textbutton">この行の太さを戻す</button></div>
+  </div>
+  <p class="fine">収録漢字と持ち込んだKAGE原稿が対象です。同じ手本で調整できるのは64字まで。つながった輪郭の原稿は元の太さで筆端だけを描けます。</p>
+  </section>`);
+  const menu=$("fitHand"),input=$("fitText"),run=$("fitRun"),note=$("fitNote"),board=$("fitView"),soft=$("fitSoften");
+  for(const option of $("style").options)menu.add(new Option(option.textContent,option.value));
+  for(const [id,label] of [["BIZUDMincho-Bold","BIZ UD明朝 太字"],["BIZUDGothic-Bold","BIZ UDゴシック 太字"],["SawarabiMincho-Regular","さわらび明朝"]]){
+    if(!Array.from(menu.options).some(o=>o.value===id))menu.add(new Option(label,id));
+  }
+  menu.value=state.key;input.value=state.c;soft.checked=appliedTo(hand(),state.c)===70;
+  let ticket=0,items=[],focus=0,target,level,line,masters={};
+  function paint(){
+    const item=items[focus],color=$("fitColor").checked;
+    $("fitBefore").innerHTML=pressPainting(item.prior,false);
+    $("fitCaps").innerHTML=pressPainting(item.prior,true,color);
+    $("fitAfter").innerHTML=pressPainting(item.fitted,true,color);
+    const master=masters[item.c];
+    $("fitGoal").hidden=!master;
+    $("fitMaster").innerHTML=master?printedProof(master):"";
+    $("fitCompare").classList.toggle("withPrint",!!master);
+    $("fitDetail").textContent=describeWidth(item.frame)+frameCaption(item.fitted);
+    Array.from($("fitProofs").children).forEach((el,i)=>el.setAttribute("aria-pressed",String(i===focus)));
+    $("fitOne").textContent="「"+item.c+"」を採用";
+  }
+  function show(){
+    const buttons=$("fitProofs");buttons.replaceChildren();
+    for(const [i,r] of items.entries()){
+      const button=document.createElement("button");
+      button.setAttribute("aria-label",r.c+"を見比べる");
+      button.innerHTML=pressPainting(r.fitted,true);
+      button.onclick=()=>{focus=i;paint()};buttons.append(button);
+    }
+    const samples=$("fitSamples");samples.replaceChildren();
+    const byChar=new Map(items.map(t=>[t.c,t]));
+    for(const [label,key] of [["筆端だけ","prior"],["太さと筆端","fitted"]]){
+      const row=document.createElement("div"),name=document.createElement("b"),type=document.createElement("div");
+      name.textContent=label;row.append(name,type);
+      for(const c of line){
+        if(byChar.has(c))type.insertAdjacentHTML("beforeend",pressPainting(byChar.get(c)[key],true));
+        else type.append(document.createElement("span"));
+      }
+      samples.append(row);
+    }
+    $("fitDrop").hidden=!items.some(r=>appliedTo(target,r.c));
+    $("fitAll").textContent=items.length>1?items.length+"字をまとめて採用":"試し刷りの行も差し替える";
+    masters={};$("fitCredit").hidden=true;
+    focus=0;board.hidden=false;paint();
+  }
+  async function reference(token){
+    if(!tipsData.masters||!target.id.startsWith("BIZUD"))return;
+    const notice=$("fitCredit");
+    try{
+      const glyphs=await printedProofs(target);
+      if(token!==ticket||!notice.isConnected)return;
+      masters=glyphs;
+      paint();
+      if(!items.some(t=>masters[t.c]))return;
+      if(items.every(t=>masters[t.c])){
+        const row=document.createElement("div"),name=document.createElement("b"),type=document.createElement("div");
+        name.textContent="実際の活字";row.append(name,type);
+        for(const c of line){
+          if(masters[c])type.insertAdjacentHTML("beforeend",printedProof(masters[c]));
+          else type.append(document.createElement("span"));
+        }
+        $("fitSamples").append(row);
+      }
+      notice.textContent="実際の活字は"+target.name+"です。比較用の91字を収録し、作字した後に表示しています。";
+    }catch(e){
+      if(token!==ticket||!notice.isConnected)return;
+      notice.textContent="比較用の活字を読み込めませんでした。作字は完了しています。";
+    }
+    notice.hidden=false;
+  }
+  function invalidate(){
+    ticket++;note.textContent="";board.hidden=true;run.disabled=false;
+  }
+  async function prove(){
+    invalidate();const token=ticket;
+    line=input.value.trim();
+    run.disabled=true;note.textContent="骨格を展開して手本の太さを測っています…";
+    try{
+      const chars=Array.from(new Set(Array.from(line).filter(c=>!/^[ 　]$/.test(c))));
+      if(!chars.length||Array.from(line).length>64)throw Error("漢字を1〜64字で入力してください。");
+      const absent=chars.filter(c=>!hasGlyph(c));
+      if(absent.length)throw Error("収録外の字です。 "+absent.join(" "));
+      const style=menu.value,amount=soft.checked?70:100;
+      if(!await galleryHand(style))throw Error("手本がありません。");
+      if(token!==ticket)return;
+      const h=pen.hands.get(style),frames=await preparePress(h,chars,amount);
+      if(token!==ticket||!note.isConnected||!$("popup").open)return;
+      target=h;level=amount;items=chars.map((c,i)=>({
+        c,frame:frames[i],prior:pressDefault(practiceTool,h,editingRaw(c,h.sans)),
+        fitted:setPrintFrame(pressDefault(frames[i].tool,h,frames[i].row))
+      }));
+      note.textContent=h.name+"　"+items.length+"字　／　下の字を選ぶと拡大できます";
+      show();reference(token);
+    }catch(err){if(token===ticket&&note.isConnected)note.textContent=err.message}
+    finally{if(token===ticket)run.disabled=false}
+  }
+  function apply(all,reset=false){
+    if(board.hidden||!items.length)return;
+    const width={...state.weighted};
+    for(const r of all?items:[items[focus]]){
+      const id=pressureId(target,r.c);
+      if(reset)delete width[id];else width[id]=level;
+    }
+    const count=Object.keys(width).filter(id=>id.startsWith(target.id+"/")).length;
+    if(count>64){note.textContent="この手本で調整した字が64字を超えます。先に別の字の太さを戻してください。";return}
+    code++;remember();state.key=target.id;state.weighted=width;
+    if(!reset){state.practice=true;state.transfer=true;state.protect=true;state.soft=true}
+    state.c=items[focus].c;if(all)state.line=line;
+    selected=0;notice();sync();$("popup").close();
+    $("editor").scrollIntoView({block:"start"});
+  }
+  function demo(){
+    input.value="木藿柗煐擋";menu.value="BIZUDMincho-Bold";soft.checked=false;prove();
+  }
+  input.oninput=invalidate;input.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)prove()};
+  menu.onchange=soft.onchange=run.onclick=prove;
+  $("fitColor").onchange=paint;$("fitExample").onclick=demo;
+  $("fitFamiliar").onclick=()=>{input.value="木水寺永林森";prove()};
+  $("fitCurrent").onclick=()=>{input.value=state.c;prove()};
+  $("fitLine").onclick=()=>{input.value=state.line;prove()};
+  $("fitOne").onclick=()=>apply(false);$("fitAll").onclick=()=>apply(true);
+  $("fitDrop").onclick=()=>apply(true,true);
+  if(example)demo();else prove();
+}
+function connectPressure(){
+  if(tipsData.pressResults){
+    const names=["横画の右端","左払い","右払い","はね","4種平均"];
+    for(const [i,label] of names.entries()){
+      const row=$("pressRows").insertRow();
+      const th=document.createElement("th");th.textContent=label;row.append(th);
+      for(const v of tipsData.pressResults)row.insertCell().textContent=v[i].toFixed(2);
+    }
+    $("weightSummary").hidden=false;
+    $("tryPress").onclick=()=>pressDialog(true);
+  }
+  $("matchWidth").onclick=()=>pressDialog();
+  $("restoreWidth").onclick=()=>{remember();delete state.weighted[entryId()];notice();sync()};
+  function visit(){if(location.hash==="#weight"&&!$("popup").open)pressDialog(true)}
   addEventListener("hashchange",visit);requestAnimationFrame(visit);
 }
 
@@ -2982,10 +3441,11 @@ function modal(title,body){
   $("popup").scrollTop=0;
 }
 function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()){
-  const raw=editingRaw(c,h.sans);
+  const revised=adoptedDraft(h,c);
+  const raw=revised?.row||editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
-  const tool=drawingTool();
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode();
+  const tool=state.practice&&revised?revised.tool:drawingTool();
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode()+"|"+appliedTo(h,c);
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
@@ -2997,7 +3457,8 @@ function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()
   }
   const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold,tool);
   plan.enabled=j=>!change[j]?.off;
-  plan.shapes=strokePaths(plan,plan.enabled);
+  if(revised)setPrintFrame(plan,plan.enabled);
+  plan.shapes=placedPaths(plan,plan.enabled);
   plan.glyph=svgBox(inkPath(plan.shapes));
   cache.set(key,plan);
   if(cache.size>256)cache.delete(cache.keys().next().value);
@@ -3134,8 +3595,9 @@ function sync(){
   if(tipsData.transfer)reflectTransfer();
   design=renderPlan(state.c);
   $("engine").textContent=design.native?personal.get(state.c).id:hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
+  if(tipsData.pressure)reflectPressure();
   $("draftTitle").textContent=hand().name;
-  $("before").innerHTML=svgBox(inkPath(strokePaths(design,()=>false)));
+  $("before").innerHTML=svgBox(inkPath(placedPaths(design,()=>false)));
   press($$("#picks button"),b=>b.textContent===state.c);
   setMode(mode);proofLine();spaceChooser(spatial);
   $("save").disabled=false;
@@ -3198,10 +3660,10 @@ function handInfo(){
   }
 }
 async function start(){
-  const result=await fetch("./pen-e029c7c38ae0686b.bin",{credentials:"omit"});
+  const result=await fetch("./pen-e1a28c0ae8247a07.bin",{credentials:"omit"});
   if(!result.ok)throw Error("モデルを読み込めません。");
   const packed=await result.arrayBuffer();
-  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="e029c7c38ae0686b57a4c82628c35beae3558c01f5d695e0a2e1393994328c32")throw Error("モデルが一致しません。");
+  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="e1a28c0ae8247a0786c14bed1dc50f8c08d814e9f72e323b859a485670e8b86a")throw Error("モデルが一致しません。");
   tipsData=await jsonPack(packed);
   state.key=tipsData.hands[0].id;
   state.protect=!!tipsData.aim;
@@ -3266,6 +3728,7 @@ async function start(){
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
   if(tipsData.transfer)connectTransfer();
+  if(tipsData.pressure)connectPressure();
   if(tipsData.portfolio)startPortfolio();
   if(tipsData.exchange){$("toTwins").hidden=false;startTwins()}
   $("save").onclick=saveDialog;

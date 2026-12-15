@@ -483,7 +483,11 @@ dialog .panel{padding:14px;background:var(--bg);margin-top:16px;border-radius:4p
 #secondSheet .sampleSet{padding-top:4px}
 #secondSheet .fine{margin-top:12px}
 #practiceSummary{border-top:1px solid var(--line)}
-#practiceSummary p+p{margin-top:12px}
+#practiceSummary p+p,#weightSummary p+p{margin-top:12px}
+#weightSummary .story button{margin-top:14px}
+#weightSummary td:last-child{color:var(--red)}
+#pressRows tr:last-child>*{font-weight:600;border-top:1px solid var(--ink)}
+@media(max-width:460px){#weightSummary table{font-size:13px}#weightSummary td,#weightSummary th{padding-inline:3px}}
 @media(max-width:750px){
  #examples>.row>.row .tick{flex-basis:100%}
  #examples #exampleStart,#practiceStart{padding:6px 10px}
@@ -492,4 +496,63 @@ dialog .panel{padding:14px;background:var(--bg);margin-top:16px;border-radius:4p
 @media(max-width:380px){
  #exampleFamily{max-width:57%}
  .sampleArt figure{padding:7px}
+}
+
+/* Stroke pressure proofs */
+#matchWidth{border-color:#71948a;color:var(--shade);background:#f7faf3;font-weight:600}
+#matchWidth:hover{background:#e4eee6}
+dialog:has(#widthSheet){width:min(900px,96vw)}
+#widthSheet .fine{font-size:14px}
+.fitControls{display:grid;grid-template-columns:minmax(160px,1fr) minmax(190px,1.25fr) auto;align-items:end;gap:12px}
+.fitControls label{font-size:13px;color:var(--grey);font-weight:500;min-width:0}
+.fitControls input,.fitControls select{width:100%;color:var(--ink);font-size:16px;display:block;margin-top:4px}
+.fitControls button{min-height:42px}
+.fitTools{flex-wrap:wrap;gap:6px 20px;margin:10px 0 15px}
+.fitTools .tick{margin-left:auto;font-size:14px}
+#fitNote{min-height:1.6em;color:var(--shade);margin:8px 0;font-weight:500}
+.fitTriple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.fitTriple.withPrint{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fitTriple figure{margin:0;padding:12px 10px 8px;background:var(--paper);text-align:center}
+.fitTriple figure.fitResult{background:#f0f4ed}
+.fitTriple figcaption{font-size:14px;font-weight:600;color:var(--grey)}
+.fitTriple figure.fitResult figcaption{color:var(--shade)}
+.fitTriple figure svg{display:block;width:100%;max-height:min(27vh,230px);margin:auto}
+.fitDetails{flex-wrap:wrap;padding:8px 0 14px;gap:4px}
+.fitDetails label{font-size:14px}
+#fitProofs{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px}
+#fitProofs button{padding:3px 4px;color:var(--ink);background:transparent;border-color:transparent}
+#fitProofs button:hover{border-color:#689686}
+#fitProofs button[aria-pressed=true]{border-color:#689686;background:#eaf3eb}
+#fitProofs svg{width:36px;height:36px;display:block}
+#fitSamples{border-block:1px solid var(--line);padding:4px 0}
+#fitSamples>div{display:grid;grid-template-columns:96px 1fr;align-items:start;margin:9px 0}
+#fitSamples b{font-size:13px;color:var(--grey);font-weight:500}
+#fitSamples>div>div{display:flex;flex-wrap:wrap;row-gap:5px}
+#fitSamples svg,#fitSamples span{width:24px;height:24px}
+#fitSamples span{width:14px}
+.fitApply{flex-wrap:wrap;gap:8px 12px;position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:10px 0;z-index:2}
+@media(min-width:701px){
+ #widthSheet>p:first-child{margin:0 0 8px}
+ .fitTriple figure svg{max-height:min(23vh,210px)}
+ .fitTriple figure{padding:7px 10px}
+ .fitTools{margin:6px 0}
+ #fitProofs{margin:6px 0}
+ #fitNote{margin:5px 0}
+}
+@media(max-width:600px){
+ .fitControls{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .fitControls label:first-child{grid-column:1/3}
+ .fitTools{gap:5px 12px}
+ .fitTools .tick{margin:0}
+ .fitTriple figure{padding:7px 2px}
+ .fitTriple figcaption{font-size:12px}
+ #fitSamples>div{grid-template-columns:80px 1fr}
+ #fitSamples svg{width:20px;height:20px}
+ .fitApply button{white-space:normal}
+ .fitApply{gap:5px;position:static}
+ .fitApply button{padding-inline:9px}
+ .fitDetails .fine{font-size:12px;line-height:1.5}
+ #fitDrop{width:100%;text-align:left}
+ .fitTriple.withPrint{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fitTriple.withPrint figure svg{max-height:17vh}
 }

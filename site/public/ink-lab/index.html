@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f7f2">
-<meta name="description" content="明朝とゴシックの鱗・払い・はねを手本16字から生成する、ブラウザで動く作字の実験室。KAGEと見比べて、SVGと試作フォントに書き出せます。">
+<meta name="description" content="手本の活字を読み、線の太さと鱗・払い・はねを生成する、ブラウザで動く作字の実験室。KAGEと見比べて、SVGと試作フォントに書き出せます。">
 <title>筆端の実験室 ｜ moji</title>
 <link rel="stylesheet" href="ink.css">
 </head>
@@ -17,7 +17,7 @@
 <section class="intro">
  <div>
   <h1>筆端の実験室</h1>
-  <p>手本を読み、試し書きを重ねて、鱗・払い・はねを描き直します。</p>
+  <p>手本の活字から線の太さを学び、鱗・払い・はねを描きます。</p>
  </div>
  <div class="row tools"><button id="ownPrint" class="quiet" hidden>輪郭から作字</button><button id="ownFile" class="quiet" hidden>骨格を持ち込む</button><button id="openSource" class="quiet">フォント・編集を開く</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
 </section>
@@ -38,6 +38,8 @@
    <button data-transfer="1" aria-pressed="false">手本を移す</button>
    <button data-transfer="2" aria-pressed="false" hidden>試し書きで補正</button>
   </div>
+  <button type="button" id="matchWidth" hidden>手本の太さで引き直す</button>
+  <button type="button" class="textbutton" id="restoreWidth" hidden>この字の太さを戻す</button>
   <span id="generationNote" role="status" class="fine"></span>
   <a href="#practice" id="gotoPractice" class="textbutton" hidden>試し書きの実例</a>
   <a href="#examples" id="gotoExamples" class="textbutton" hidden>転写の実例</a>
@@ -47,7 +49,7 @@
  <div class="desk">
   <section class="pair" aria-label="同じ骨格での比較">
    <div class="displays">
-    <figure><figcaption><b>元の字</b><span id="engine"></span></figcaption><div id="before" class="bigGlyph"></div></figure>
+    <figure><figcaption><b id="sourceTitle">元の字</b><span id="engine"></span></figcaption><div id="before" class="bigGlyph"></div></figure>
     <figure><figcaption><b>生成案</b><span id="draftTitle"></span></figcaption><div id="after" class="bigGlyph"></div></figure>
    </div>
    <div class="modes">
@@ -181,6 +183,23 @@
   </table>
   <p class="fine">追加の原稿3,694字のうち、実際の活字と対応した48,674か所。全角1,000での曲線化前のずれ。小さいほど近い。27,109か所で近づき、21,564か所で遠ざかりました。1か所はほぼ同じです。</p>
   <p class="fine">接触を調整して整数座標にした後の4種平均はKAGEが22.88、転写が16.78、補正が16.44。下の48例はこの段階で選びました。</p>
+ </div>
+</section>
+<section class="spreadBlock" id="weightSummary" hidden>
+ <div class="story">
+  <span class="kicker">追加試験　／　同じ3,614字、同じ筆端</span>
+  <h2>太さから描くと、何が変わるか</h2>
+  <p>はねの太さは、つながる縦画に左右されます。手本16字の縦横の太さや黒みを測り、一画ずつ位置と太さを調整してから、先端を描きました。</p>
+  <p>太字の変化が大きく、明朝太字の平均のずれは24.37から17.65になりました。一方、鱗の高さや右払いの先端の位置に限ると、平均のずれが増えました。</p>
+  <button class="solid" id="tryPress">太字の5字を見比べる</button>
+ </div>
+ <div class="metrics">
+  <table><caption>骨格と手本をそろえ、書き出す形で比較</caption>
+   <thead><tr><th>筆端</th><th>KAGE</th><th>筆端だけ</th><th>太さと筆端</th></tr></thead>
+   <tbody id="pressRows"></tbody>
+  </table>
+  <p class="fine">前の表と同じBIZ UD 4書体の48,674か所。接触を調整し、整数に丸めた後のずれです。全角1,000で小さいほど近い。「筆端だけ」より35,278か所が近づき、13,068か所が遠ざかり、328か所はほぼ同じでした。</p>
+  <p class="fine">4種を均等に平均。開発中に使った例を含みます。人が自然に感じるかはまだ測っていません。</p>
  </div>
 </section>
 <section id="examples" hidden>
