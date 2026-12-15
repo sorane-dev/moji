@@ -344,18 +344,21 @@ class TipPen{
     const [module,dict,raw]=await Promise.all([unpress(data.wasm),unpress(data.origin),unpress(data.net.data)]);
     const {instance}=await WebAssembly.instantiate(module,{});
     const pen=new TipPen(instance.exports,new Float32Array(dict));
-    const values=new Int16Array(raw);
-    let at=0;
-    for(const [name,rows,cols,scale] of data.net.spec){
-      const n=(rows||1)*cols;
-      const memory=pen.buffer(name.length+n);
-      for(let i=0;i<name.length;i++)memory[i]=name.charCodeAt(i);
-      for(let i=0;i<n;i++)memory[i+name.length]=values[at++]*scale;
-      pen.core.register(name.length,rows,cols);
-    }
-    if(at!==values.length||pen.scale.length!==40)throw Error("モデルが読み取れません。");
+    pen.register(data.net,raw);
     for(const hand of data.hands)await pen.add(hand);
     return pen;
+  }
+  register(net,raw){
+    const values=new Int16Array(raw);
+    let at=0;
+    for(const [name,rows,cols,scale] of net.spec){
+      const n=(rows||1)*cols;
+      const memory=this.buffer(name.length+n);
+      for(let i=0;i<name.length;i++)memory[i]=name.charCodeAt(i);
+      for(let i=0;i<n;i++)memory[i+name.length]=values[at++]*scale;
+      this.core.register(name.length,rows,cols);
+    }
+    if(at!==values.length||this.scale.length!==40)throw Error("モデルが読み取れません。");
   }
   buffer(n){
     const ptr=this.core.buffer(n);
@@ -378,7 +381,8 @@ class TipPen{
     const joins=new Float32Array(await unpress(hand.joins,4*97*4*4));
     if(joins.length!==4*97*4||!joins.every(v=>Number.isFinite(v)&&v>=0&&v<=48))
       throw Error("角の値を確認してください。");
-    const entry={...hand,refs,joins,counts};
+    const practice=hand.sheet?await readPractice(hand.sheet):null;
+    const entry={...hand,refs,joins,counts,practice};
     this.hands.set(hand.id,entry);
     return entry;
   }
@@ -475,14 +479,8 @@ class TipPen{
     const n=queries.length;
     const input=this.buffer(n*504);
     for(let i=0;i<n;i++){
-      const {kind,f,ink,noise}=queries[i],base=i*504;
-      input.set(shapeInput(kind,f),base);
-      if(typeof ink==="string"){
-        if(ink.length!==896)throw Error("画の観測値が不足しています。");
-        for(let j=0;j<448;j++)input[base+16+j]=parseInt(ink.slice(j*2,j*2+2),16)/128-.32;
-      }else{
-        for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
-      }
+      const {kind,noise}=queries[i],base=i*504;
+      penInput(queries[i],input,base);
       if(this.prior)this.prior(hand,kind,input,base);
       if(steps)input.set(noise,base+464);
     }
@@ -530,8 +528,18 @@ class TipBook{
     return this.entries.get(c)?.[Number(sans)];
   }
 }
+function penInput({kind,f,ink},input,base){
+  input.set(shapeInput(kind,f),base);
+  if(typeof ink==="string"){
+    if(ink.length!==896)throw Error("画の観測値が不足しています。");
+    for(let j=0;j<448;j++)input[base+16+j]=parseInt(ink.slice(j*2,j*2+2),16)/128-.32;
+  }else{
+    if(ink.length!==448)throw Error("画の観測値が不足しています。");
+    for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
+  }
+}
 function queryFor(mark,seed){
-  return {kind:mark[1],f:mark[2],ink:mark[3],noise:seed?sketchNoise(seed):null};
+  return {native:mark.length>=7,kind:mark[1],f:mark[2],ink:mark[3],noise:seed?sketchNoise(seed):null};
 }
 
 "use strict";
@@ -1225,7 +1233,7 @@ const recordData=obj=>JSON.stringify(obj,null,2)+"\n";
 function saveDialog(){
   const selection=safeGlyphs(state.c+state.line);
   modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、SVG（KAGE原稿は画ごと、輪郭原稿は一つの複合パス）、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵素材だけで作ったフォントには同梱のSIL Open Font Licenseを適用します。お手元の原稿や手本の利用条件は別途ご確認ください。</p>');
-  $("saveWhat").textContent=hand().name+"　"+(state.transfer?"手本を移す":"原稿になじませる")+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
+  $("saveWhat").textContent=hand().name+"　"+generationName()+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
   if(personal.size){
     $("saveFiles").hidden=false;
     $("saveFiles").textContent="編集記録には、この手本の全編集と、登録した原稿"+personal.size+"字をすべて含めます。輪郭原稿には元の字の形も含まれます。共有前に内容を確認してください。";
@@ -1237,6 +1245,7 @@ function saveDialog(){
     }
     const file={schema:"moji-nibs-edit-2",model:chosenModel(),aim:tipsData.aim,protect:state.protect,finish:tipsData.finish,engine:tipsData.preset["kage.jsonl"],
       style:state.key,letter:state.c,line:state.line,edit:current,smooth:state.soft,zoom:parseInt($("size").value)};
+    if(tipsData.extra)file.extra=tipsData.extra.atlas;
     const outlines=outlineFiles();
     if(outlines.length){
       const {sha,cut}=tipsData.finder;
@@ -1279,7 +1288,7 @@ function saveDialog(){
         (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
         (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
-        "\n方式　"+(state.transfer?"手本を移す":"原稿になじませる")+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
+        "\n方式　"+generationName()+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
       for(const [path,v] of Object.entries(sources))group["notices/"+path]=v;
       download(formZip(group),ps+".zip");msg.textContent="保存用のファイルを作りました。";
     }catch(e){msg.textContent=e.message}
@@ -1294,9 +1303,11 @@ async function openProject(doc){
   const isProject=modern||doc?.schema==="moji-nibs-edit-1";
   if(modern&&(doc.aim!==tipsData.aim||typeof doc.protect!=="boolean"))throw Error("位置調整のモデルか設定が違います。");
   if(!isSample&&!isProject)throw Error("手本か編集記録のJSONを選んでください。");
-  const transfer=!!(modern&&tipsData.transfer&&doc.model===tipsData.transfer.sha);
+  const practice=!!(modern&&tipsData.practice&&doc.model===tipsData.practice.sha);
+  const transfer=practice||!!(modern&&tipsData.transfer&&doc.model===tipsData.transfer.sha);
   if(isProject&&((!transfer&&doc.model!==tipsData.weights)||doc.finish!==tipsData.finish||doc.engine!==tipsData.preset["kage.jsonl"]))throw Error("生成器または骨格の版が違います。");
-  if(transfer)await ensureTransfer();
+  if(practice)await ensurePractice();else if(transfer)await ensureTransfer();
+  if(isProject&&doc.extra&&doc.extra!==tipsData.extra?.atlas)throw Error("追加の収録文字の版が違います。");
   const sample=isSample?doc:doc.style==="local"?doc.reference:null;
   if(sample&&(sample.schema!=="moji-tip-reference-1"||sample.basis!==tipsData.basis))throw Error("手本の版が違います。");
   const key=isSample?"local":doc.style;
@@ -1347,9 +1358,10 @@ async function openProject(doc){
   }
   if(sample){
     if(!sample.sample)throw Error("手本の値を確認してください。");
-    const {rows,joins,sans,name}=sample.sample;
-    const h=await pen.add({id:"local",name,sans,rows,joins});
-    localReference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name}};
+    const {rows,joins,sans,name,sheet}=sample.sample;
+    if(sheet!==undefined&&(typeof sheet!=="string"||!sheet))throw Error("試し書きの値を確認してください。");
+    const h=await pen.add({id:"local",name,sans,rows,joins,sheet});
+    localReference={schema:sample.schema,basis:sample.basis,sample:{rows,joins,sans,name,sheet}};
     $("style").querySelector('option[value="local"]')?.remove();
     $("style").append(new Option("持込　"+h.name,"local"));
     cache.clear();defaults.clear();
@@ -1359,7 +1371,7 @@ async function openProject(doc){
   if(!isSample){personal=files;cache.clear();defaults.clear()}
   const keep=Object.fromEntries(Object.entries(state.edit).filter(([id])=>
     !id.startsWith(key+"/")&&hasGlyph(id.split("/").at(-1))&&(isSample||(!old.has(id.split("/").at(-1))&&!personal.has(id.split("/").at(-1))))));
-  state={c,key,line,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
+  state={c,key,line,practice:isSample?state.practice:practice,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
   session=null;selected=0;
   if(isProject&&Number.isInteger(doc.zoom))$("size").value=clamp(doc.zoom,16,96);
   notice();sync();
@@ -1405,7 +1417,7 @@ async function observeHand(source,index){
       timer=setTimeout(()=>reject(Error("輪郭の読み取りに時間がかかったため、処理を中断しました。")),12000);
       worker.onerror=e=>{e.preventDefault();reject(Error("フォントの読み取りを開始できません。"))};
       worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
-      worker.postMessage({wasm,file,index,guides:reader.hints},[wasm,file]);
+      worker.postMessage({wasm,file,index,guides:{...reader.hints,...(tipsData.practice?reader.extra:{})}},[wasm,file]);
     });
   }finally{
     clearTimeout(timer);worker?.terminate();
@@ -1415,7 +1427,9 @@ async function observeHand(source,index){
 async function compactFloat(v){
   const s=new Blob([new Float32Array(v)]).stream().pipeThrough(new CompressionStream("deflate"));
   const a=new Uint8Array(await new Response(s).arrayBuffer());
-  return btoa(String.fromCharCode(...a));
+  let group="";
+  for(let j=0;j<a.length;j+=8192)group+=String.fromCharCode(...a.subarray(j,j+8192));
+  return btoa(group);
 }
 function encodeSample(sample){
   const {kind,f,arc}=sample,code=shapeInput(kind,f),r=[];
@@ -1471,14 +1485,21 @@ function featureSummary(group){
   const straight=blurSignature(line,2,true);
   return Array.from(pos,(p,i)=>[p,neg[i],straight[i],count]).flat();
 }
-async function makeReference(samples,sans,name){
+async function makeReference(samples,sans,name,extra=[]){
   if(!samples.length||samples.length>128)throw Error("手本にする筆端を確認してください。");
   if(!name.trim()||name.length>40||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(name))
     throw Error("手本名は40文字以内で指定してください。");
   const groups=KINDS.map((_,k)=>samples.filter(p=>p.kind===k));
   const [rows,joins]=await Promise.all([compactFloat(samples.flatMap(encodeSample)),
     compactFloat(groups.flatMap(featureSummary))]);
-  return {schema:"moji-tip-reference-1",basis:tipsData.basis,sample:{name:name.trim(),sans,rows,joins}};
+  const sample={name:name.trim(),sans,rows,joins};
+  if(tipsData.practice){
+    const panel=tipsData.practice.letters;
+    const cells=samples.concat(extra).map(t=>[panel.indexOf(t.c),t.kind,...t.f,...encodeSample(t).slice(16)]);
+    if(cells.length>384)throw Error("試し書きの手本が多すぎます。");
+    sample.sheet=await compactFloat(cells.flat());
+  }
+  return {schema:"moji-tip-reference-1",basis:tipsData.basis,sample};
 }
 function samplePicture(t){
   const path=t.arc[0].concat(...t.arc.slice(1).map(p=>[1,...p]));
@@ -1489,8 +1510,9 @@ function chooseSamples(panel,rows,sans,change){
   const enabled=new Set(rows);
   const list=document.createElement("div"),titles=[];
   for(const [k,name] of KINDS.entries()){
+    if(panel.id==="secondRows"&&k===0)continue;
     const group=document.createElement("div"),title=document.createElement("p");
-    title.className="fine";titles.push(title);
+    title.className="fine";titles[k]=title;
     group.className="sampleSet";list.append(title,group);
     for(const t of rows.filter(t=>t.kind===k)){
       const b=document.createElement("button"),note=document.createElement("span");
@@ -1508,9 +1530,10 @@ function chooseSamples(panel,rows,sans,change){
   function update(){
     const data=rows.filter(x=>enabled.has(x));
     for(const [k,title] of titles.entries()){
+      if(!title)continue;
       const n=data.filter(t=>t.kind===k).length;
       title.textContent=(k===0&&sans()?"横画の端":KINDS[k])+"　"+n+" / "+rows.filter(t=>t.kind===k).length+"か所";
-      title.classList.toggle("incomplete",n===0);
+      title.classList.toggle("incomplete",n===0&&panel.id!=="secondRows");
     }
     change(data);
   }
@@ -1530,15 +1553,19 @@ function setupSpecimen(){
     '<p role="status" id="faceStatus" class="fine"></p><div id="facePreview" hidden>'+
     '<div id="facePreviewBar"><div class="row tools"><button id="faceAdopt" class="solid" disabled>手本に使う</button><button id="faceDownload" disabled>手本を保存</button><span id="faceCount" class="fine"></span></div>'+
     '<p id="faceError" role="status" class="fine"></p></div>'+
-    '<p class="fine">筆端を押して手本から外せます。4種類とも1か所以上残してください。画の番号はKanjiVGの筆順です。選んだ先端の形だけを学習済みの生成器に渡します。</p>'+
-    '<div id="faceRows"></div></div>'+
+    '<p class="fine">筆端を押して手本から外せます。4種類とも1か所以上残してください。画の番号はKanjiVGの筆順です。追加の16字があれば、払いとはねの試し書きにも使います。下で選択できます。</p>'+
+    '<div id="faceRows"></div><details id="secondSheet" hidden><summary id="secondHead">追加の試し書き</summary>'+
+    '<p class="fine">払いとはねを補正するときだけ、さらに16字を調べます。押して外した先端は保存も補正もしません。手本の形を覚える16字は変わりません。</p>'+
+    '<label><input type="checkbox" id="secondUse" checked> 追加分も使い、手本に保存する</label><div id="secondRows"></div></details></div>'+
     '<p class="fine">フォントは端末の外に送りません。手本・編集記録には選んだ輪郭の特徴が入ります。手本を替えると以前の持ち込み手本の編集をリセットします。共有前に利用条件を確認してください。</p>');
   const input=$("faceInput"),index=$("faceIndex"),kind=$("faceKind"),label=$("faceName"),
     status=$("faceStatus"),box=$("facePreview"),grid=$("faceRows"),accept=$("faceAdopt"),
     save=$("faceDownload"),count=$("faceCount"),err=$("faceError"),menu=$("faceIndexBox");
   const sans=()=>kind.value==="1";
   kind.value=String(+hand().sans);
-  let sequence=0,selectedRows=[],update=null;
+  let sequence=0,selectedRows=[],supplement=[],update=null;
+  const second=$("secondSheet"),more=$("secondRows"),include=$("secondUse");
+  include.onchange=()=>{more.hidden=!include.checked};
   function refresh(rows){
     selectedRows=rows;
     const missing=KINDS.filter((_,j)=>!rows.some(v=>v.kind===j));
@@ -1553,20 +1580,33 @@ function setupSpecimen(){
     accept.disabled=save.disabled=true;
     box.hidden=true;status.textContent="";selectedRows=[];update=null;
     grid.replaceChildren();
+    second.hidden=true;second.open=false;more.replaceChildren();supplement=[];
+    include.checked=true;more.hidden=false;
     if(active===0){menu.hidden=true;index.replaceChildren()}
     const file=input.files[0];
     if(!file)return;
     status.textContent="フォントから筆端を探しています…";
     try{
-      const {faces,seen,samples}=await observeHand(file,active);
+      const {faces,seen,samples:found}=await observeHand(file,active);
+      const samples=found.filter(t=>tipsData.probes.includes(t.c));
+      const extra=found.filter(t=>!tipsData.probes.includes(t.c)&&t.kind!==0);
       if(ticket!==sequence||!status.isConnected)return;
       if(faces>1&&index.options.length===0){
         for(let i=0;i<Math.min(faces,128);i++)index.append(new Option((i+1)+" / "+faces,i));
         index.value=String(active);menu.hidden=false;
       }
       if(!samples.length)throw Error("4種類の筆端が見つかりません。日本語の漢字を含む書体でお試しください。");
-      status.textContent=seen.length+"字を読み、"+new Set(samples.map(t=>t.c)).size+"字から"+samples.length+"か所を検出。";
-      update=chooseSamples(grid,samples,sans,refresh);
+      status.textContent=seen.filter(c=>tipsData.probes.includes(c)).length+"字を読み、"+new Set(samples.map(t=>t.c)).size+"字から"+samples.length+"か所を検出。";
+      const primary=chooseSamples(grid,samples,sans,refresh);
+      let additional=null;
+      if(extra.length){
+        second.hidden=false;
+        additional=chooseSamples(more,extra,sans,rows=>{
+          supplement=rows;
+          $("secondHead").textContent="追加の試し書き　"+rows.length+" / "+extra.length+"か所";
+        });
+      }
+      update=()=>{primary();additional?.()};
       box.hidden=false;
     }catch(e){if(ticket===sequence)status.textContent=e.message}
   }
@@ -1577,7 +1617,7 @@ function setupSpecimen(){
     if(!accept.isConnected||save.disabled||accept.disabled)return;
     try{
       err.textContent="";
-      const ref=await makeReference(selectedRows,sans(),label.value);
+      const ref=await makeReference(selectedRows,sans(),label.value,include.checked?supplement:[]);
       if(ticket!==sequence||!accept.isConnected||!$("popup").open)return;
       if(use){
         await openProject(ref);
@@ -2106,7 +2146,7 @@ function showAnswers(){
     return "<tr><th>"+t.word+"</th><td>"+roleNames()[t.kind]+"</td><td>"+arrow+"</td><td>"+word+"</td></tr>";
   }).join("");
   $("questions").innerHTML='<h3>今回の選択</h3><p id="blindName"></p><table><thead><tr><th>条件</th><th>生成案</th><th>KAGE</th><th>判別なし</th></tr></thead><tbody>'+classes+'</tbody></table><p class="fine">一人の16問の結果です。同じ形に戻した場合も「判別なし」に含めます。一つの書体の優劣を決めるものではありません。</p><div class="row"><button id="saveAnswers" class="solid">結果を保存</button><button id="restart">もう一度</button></div><details><summary>各問の内訳</summary><table><thead><tr><th>語</th><th>筆端</th><th>配置</th><th>選択</th></tr></thead><tbody>'+rows+"</tbody></table></details>";
-  $("blindName").textContent="手本　"+hand().name+"　／　"+(session.model===tipsData.weights?"原稿になじませる":"手本を移す");
+  $("blindName").textContent="手本　"+hand().name+"　／　"+generationName();
   $("saveAnswers").onclick=()=>{
     const data={schema:"moji-nibs-study-1",trial:session.uid,model:session.model,finish:session.corner,style:session.style,condition:"fixed-base-057",engine:tipsData.preset["kage.jsonl"],items,answers};
     download(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}),"nibs-vote-"+session.uid.slice(0,8)+".json");
@@ -2410,10 +2450,14 @@ async function ensureTransfer(){
   if(!transferPromise)transferPromise=openTransfer().catch(error=>{transferPromise=null;throw error});
   return transferPromise;
 }
+const generationMode=()=>state.practice?2:state.transfer?1:0;
+const generationName=()=>["原稿になじませる","手本を移す","試し書きで補正"][generationMode()];
 function chosenModel(){
+  if(state.practice)return tipsData.practice.sha;
   return state.transfer?tipsData.transfer.sha:tipsData.weights;
 }
 function drawingTool(){
+  if(state.practice&&practiceTool)return practiceTool;
   if(!state.transfer)return pen;
   if(!transferTool)throw Error("生成器を準備しています。");
   return transferTool;
@@ -2422,25 +2466,290 @@ function connectTransfer(){
   $("conditions").hidden=false;
   const buttons=$$("[data-transfer]");
   const note=$("generationNote");
+  buttons[2].hidden=!tipsData.practice;
   events(buttons,async button=>{
-    const alternate=button.dataset.transfer==="1";
-    if(!!state.transfer===alternate)return;
+    const mode=Number(button.dataset.transfer);
+    if(mode===generationMode())return;
     for(const b of buttons)b.disabled=true;
     try{
-      if(alternate){
+      if(mode===2){
+        note.textContent="手本の筆端を試し書きしています…";
+        const practice=await ensurePractice();
+        practice.coach(hand(),!!printedSource(state.c));
+      }else if(mode){
         note.textContent="手本の特徴を移すモデルを準備しています…";
         await ensureTransfer();
       }
-      remember();state.transfer=alternate;notice();sync();
+      remember();state.transfer=mode!==0;state.practice=mode===2;notice();sync();
     }catch(err){notice(err.message);reflectTransfer()}
     finally{for(const b of buttons)b.disabled=false}
   });
 }
 function reflectTransfer(){
-  press($$("[data-transfer]"),b=>(b.dataset.transfer==="1")===!!state.transfer);
+  press($$("[data-transfer]"),b=>Number(b.dataset.transfer)===generationMode());
+  if(state.practice){
+    const paper=!!printedSource(state.c);
+    const {fits}=practiceTool.coach(hand(),paper);
+    const note=$("generationNote");
+    if(!fits.some(Boolean)){
+      note.textContent="対応する手本が不足しているので「手本を移す」で描いています。フォントから手本を取り直すと試し書きができます。";
+      return;
+    }
+    const desc=fits.map((f,j)=>roleNames()[j]+(f?f.count+"か所":"は補正なし")).join("、");
+    note.textContent=(paper?(hand().sans?"Noto ゴシック":"Noto 明朝"):"KAGE")+"で試し書き。"+desc+"。";
+    return;
+  }
   $("generationNote").textContent=state.transfer?
     "別の書体の同じ画から学習。手本で繰り返す形は、字による変化を抑えます。":
     "活字の先端を消し、周りの線から同じ書体の続きを描くように学習。";
+}
+
+"use strict";
+// Rehearse a hand on a short sheet. The ridge fits live only in the tab.
+// The model never sees a code point at generation time. See tip_practice.py.
+let rehearsalTask=null,practiceTool=null;
+async function tipPacket(entry){
+  const {file,sha}=entry;
+  let bytes=entry.data;
+  if(file){
+    const r=await fetch(file,{credentials:"omit"});
+    if(!r.ok)throw Error("試し書きのデータを開けません。");
+    bytes=await r.arrayBuffer();
+  }
+  const raw=await unpress(bytes);
+  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)))!==sha)
+    throw Error("試し書きのデータが一致しません。");
+  return JSON.parse(decodeText(raw));
+}
+async function readPractice(blob,source=false){
+  const msg="試し書きの手本を確認してください。",width=source?458:50;
+  if(typeof blob!=="string"||blob.length>(source?1050000:114000))throw Error(msg);
+  const data=new Float32Array(await unpress(blob,384*width*4));
+  if(data.length%width||!data.length||!data.every(Number.isFinite))throw Error(msg);
+  const out=[];
+  for(let i=0;i<data.length;i+=width){
+    const letter=data[i],kind=data[i+1],f=Array.from(data.subarray(i+2,i+10)),value=data.subarray(i+10,i+width);
+    if(!Number.isInteger(letter)||letter<0||letter>=32||!Number.isInteger(kind)||kind<0||kind>=4||
+       f[2]<=1||f[3]<=1||f.some((x,j)=>Math.abs(x)>(j<4?3000:2))||
+       !value.every(x=>source?x>=0&&x<=255:Math.abs(x)<32))throw Error(msg);
+    out.push(source?{letter,kind,f,ink:value}:{letter,kind,f,code:value});
+  }
+  return out;
+}
+function matchPractice(blank,target){
+  const pairs=[];
+  for(const a of blank)for(const b of target){
+    if(a.kind!==b.kind||a.letter!==b.letter||(a.kind===0&&a.letter>=16))continue;
+    const [x,y]=axes[a.kind],depth=a.f[2]-b.f[2];
+    const d=Math.hypot(a.f[0]-b.f[0]+x*depth,a.f[1]-b.f[1]+y*depth);
+    if(d<=96)pairs.push({a,b,d});
+  }
+  const seen=new Set(),match=new Map();
+  for(const {a,b} of pairs.sort((p,q)=>p.d-q.d)){
+    if(match.has(a)||seen.has(b))continue;
+    match.set(a,b);seen.add(b);
+  }
+  return blank.filter(a=>match.has(a)).map(a=>[a,match.get(a)]);
+}
+const strokeRise=(p,w)=>-Math.min(...p.map(v=>v[1]))-.5*w;
+function handProfile(tool,h){
+  const u=[],rise=[];
+  for(let i=0;i<h.refs.length;i+=56){
+    if(h.refs[i]!==1)continue;
+    const width=h.refs[i+7]*34+58,depth=h.refs[i+6]*42+165;
+    u.push([4,5,6,7,10,11].map(j=>h.refs[i+j]));
+    rise.push(strokeRise(tool.path(h.refs.subarray(i+16,i+56),depth,width),width));
+  }
+  const sorted=rise.slice().sort((a,b)=>a-b);
+  const q=[.1,.25,.5,.75,.9].map(t=>{
+    const p=t*(u.length-1),j=Math.floor(p);
+    return sorted[j]+(p-j)*(sorted[Math.ceil(p)]-sorted[j]);
+  });
+  const scale=clamp(.5*(q[4]-q[0]),1,20),center=q[2];
+  const w=rise.map(z=>clamp((z-center)/scale,-2,2));
+  const columns=fn=>u[0].map((_,j)=>u.reduce((sum,row,i)=>sum+fn(row[j],j,i),0)/u.length);
+  const mean=columns(v=>v),std=columns((v,j)=>(v-mean[j])**2).map(Math.sqrt);
+  const cov=columns((v,j,i)=>(v-mean[j])*w[i]);
+  return new Float32Array([center,scale,center/40-1,scale/10-1,...q.map(v=>(v-center)/scale),
+    (u.length-16)/12,mean[2],mean[3],...std,...cov]);
+}
+function turnBars(tool,panel,queries,before){
+  const out=before.map(p=>p.code),ids=[];
+  for(const [i,q] of queries.entries())if(q.kind===0)ids.push(i);
+  if(!ids.length)return out;
+  const input=tool.buffer(529*ids.length);
+  for(const [k,i] of ids.entries()){
+    const q=queries[i],p=k*529;
+    penInput(q,input,p);
+    input.set(before[i].code,p+464);
+    input[p+504]=strokeRise(before[i],q.f[3]);input.set(panel,p+505);
+  }
+  const ptr=tool.core.turn();
+  const codes=new Float32Array(tool.core.memory.buffer,ptr,ids.length*40);
+  if(!codes.every(Number.isFinite))throw Error("横画の高さを計算できません。");
+  ids.forEach((i,j)=>{out[i]=codes.slice(40*j,40*j+40)});
+  return out;
+}
+// Transfer the width inside the horizontal stroke but preserve protrusions.
+function registerBar(path,f,g){
+  const p=path.map(([x,y])=>[x*f[2]/g[2],y+clamp(y*2/g[3],-1,1)*(f[3]-g[3])*.5]);
+  const t=[0],arc=[];
+  for(let i=1;i<p.length;i++)t.push(t[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+  let j=0;
+  for(let i=0;i<97;i++){
+    const d=i*t[96]/96;
+    while(j<95&&t[j+1]<=d)j++;
+    const a=(d-t[j])/Math.max(1e-10,t[j+1]-t[j]);
+    arc.push([0,1].map(k=>p[j][k]*(1-a)+p[j+1][k]*a));
+  }
+  return encodeSample({arc,kind:0,f}).slice(16);
+}
+function markFeature(kind,p,width){
+  if(kind===0)return strokeRise(p,width);
+  if(kind===3)return Math.max(...p.map(v=>v[1]))-.5*width;
+  return p.reduce((a,b)=>a[0]>=b[0]?a:b)[1];
+}
+function raisedArea(p,width){
+  let sum=0,last=0;
+  for(let i=1;i<97;i++){
+    const h=Math.max(0,-p[i][1]-.5*width);
+    sum+=(last+h)*.5*(p[i-1][0]-p[i][0]);last=h;
+  }
+  return sum;
+}
+function practiceCost(tool,row,code){
+  const {kind,f,g,goal}=row,p=tool.path(code,f[2],f[3]);
+  const unit=(a,b,floor=.0001)=>{
+    const x=a[0]-b[0],y=a[1]-b[1],l=Math.max(floor,Math.hypot(x,y));return [x/l,y/l];
+  };
+  const angle=(a,b)=>Math.acos(clamp(a[0]*b[0]+a[1]*b[1],-1,1))*180/Math.PI;
+  let dist=0,dir=0;
+  for(let i=0;i<97;i++){
+    dist+=Math.hypot(p[i][0]-goal[i][0],p[i][1]-goal[i][1])/97;
+    if(i>=3)dir+=angle(unit(p[i],p[i-3]),unit(goal[i],goal[i-3]))/94;
+  }
+  const h=Math.abs(markFeature(kind,p,f[3])-markFeature(kind,goal,g[3]));
+  if(kind)return dist+.2*h+.17*dir;
+  const shoulder=.5*(angle(unit(p[4],p[0],.001),f.slice(4,6))+angle(unit(p[92],p[96],.001),f.slice(6)));
+  return .6*dist+.8*h+.0045*Math.abs(raisedArea(p,f[3])-raisedArea(goal,g[3]))+.22*dir+.22*shoulder;
+}
+// Fit only 12 coordinates, one right-hand side per output component.
+// Ridge makes the system positive definite even on a very small panel.
+function practiceFit(rows,shaped){
+  const n=rows.length,r=1.2*(n+12);
+  const mean=new Float64Array(12),scale=new Float64Array(12),offset=new Float64Array(40);
+  const system=Array.from(mean,()=>new Float64Array(52));
+  for(const row of rows){
+    for(let j=0;j<12;j++)mean[j]+=row.z[j]/n;
+    for(let j=0;j<40;j++)offset[j]+=(row.target[j]-row[shaped?"v":"z"][j])/n;
+  }
+  for(const row of rows)for(let j=0;j<12;j++)scale[j]+=(row.z[j]-mean[j])**2/n;
+  for(let j=0;j<12;j++)scale[j]=Math.max(.15,Math.sqrt(scale[j]));
+  for(const row of rows){
+    const x=mean.map((m,i)=>(row.z[i]-m)/scale[i]),y=row[shaped?"v":"z"];
+    for(let i=0;i<12;i++){
+      for(let j=0;j<12;j++)system[i][j]+=x[i]*x[j];
+      for(let j=0;j<40;j++)system[i][j+12]+=x[i]*(row.target[j]-y[j]-offset[j]);
+    }
+  }
+  for(let j=0;j<12;j++)system[j][j]+=r;
+  for(let j=0;j<12;j++){
+    const a=system[j],pivot=a[j];
+    for(let k=j;k<52;k++)a[k]/=pivot;
+    for(let i=0;i<12;i++)if(i!==j){
+      const b=system[i],s=b[j];
+      for(let k=j;k<52;k++)b[k]-=s*a[k];
+    }
+  }
+  return {mean,scale,weights:system.map(a=>a.slice(12)),offset,gate:0};
+}
+function correctCode(z,v,fit){
+  const code=fit.offset.map((x,j)=>z[j]+fit.gate*(v[j]-z[j])+x);
+  for(let j=0;j<12;j++){
+    const g=clamp((z[j]-fit.mean[j])/fit.scale[j],-3,3);
+    for(let i=0;i<40;i++)code[i]+=g*fit.weights[j][i];
+  }
+  return new Float32Array(code);
+}
+function fitRole(tool,taper,rows,kind){
+  const letters=new Set(rows.map(row=>row.letter));
+  if(letters.size<3||rows.length<4)return null;
+  const cost=new Float64Array(kind?2:4);
+  for(const letter of letters){
+    const rest=rows.filter(row=>row.letter!==letter);
+    const a=practiceFit(rest,false),b=kind?null:practiceFit(rest,true);
+    for(const row of rows)if(row.letter===letter){
+      const {z,v}=row,trial=correctCode(z,z,a);
+      const candidates=kind?[z,trial]:[z,v,trial,correctCode(z,v,{...b,gate:1})];
+      candidates.forEach((c,j)=>{cost[j]+=practiceCost(tool,row,c)/rows.length});
+    }
+  }
+  const best=Math.min(...cost),score=cost.map(c=>Math.exp((best-c)/2.5));
+  const norm=score.reduce((a,b)=>a+b),mix=score.map(v=>v/norm);
+  const fuse=(a,b)=>{
+    const out=new Float64Array(40);
+    for(let j=0;j<40;j++){
+      const x=kind?a[j]*mix[1]:a[j]*mix[2]+b[j]*mix[3];
+      for(let i=0;i<40;i++)out[i]+=x*taper[j*40+i];
+    }
+    return out;
+  };
+  const base=practiceFit(rows,false),alt=kind?null:practiceFit(rows,true);
+  const offset=fuse(base.offset,alt?.offset),weights=base.weights.map((w,j)=>fuse(w,alt?.weights[j]));
+  return {...base,offset,weights,gate:kind?0:mix[1]+mix[3],cost,mix,count:rows.length,letters:letters.size};
+}
+function practiceDeck(tool,h,panel,target,blank,taper){
+  const match=matchPractice(blank,target);
+  if(!match.length)return KINDS.map(()=>null);
+  const queries=match.map(pair=>pair[0]);
+  const base=tool.infer(h,queries),shaped=turnBars(tool,panel,queries,base);
+  const rows=match.map(([{kind,letter,f},{code,f:g}],i)=>{
+    const goal=tool.path(code,g[2],g[3]),target=kind?code:registerBar(goal,f,g);
+    return {kind,letter,f,g,z:base[i].code,v:shaped[i],goal,target};
+  });
+  return KINDS.map((_,k)=>fitRole(tool,taper,rows.filter(r=>k===r.kind),k));
+}
+async function openPractice(){
+  if(!tipsData.practice)throw Error("この版には試し書きがありません。");
+  const [tool,data]=await Promise.all([ensureTransfer(),tipPacket(tipsData.practice)]);
+  if(data.revision!==1||data.basis!==tipsData.basis||data.parent!==tipsData.transfer.sha||
+     data.letters!==tipsData.practice.letters)throw Error("試し書きと生成器の版が違います。");
+  const [raw,taper,control,samples]=await Promise.all([
+    unpress(data.net.data),unpress(data.taper),
+    Promise.all(data.control.flat().map(s=>readPractice(s,true))),
+    Promise.all(Object.entries(data.samples).map(async ([id,s])=>[id,await readPractice(s)]))
+  ]);
+  tool.register(data.net,raw);
+  const cards=new Map(samples),fade=new Float32Array(taper);
+  const cache=new WeakMap(),practice=Object.create(tool);
+  practice.coach=(h,native=false)=>{
+    if(!cache.has(h))cache.set(h,{panel:handProfile(tool,h),bySource:[]});
+    const {panel,bySource}=cache.get(h),idx=+!!native;
+    if(!bySource[idx]){
+      const refs=h.practice||cards.get(h.id)||[];
+      bySource[idx]=practiceDeck(tool,h,panel,refs,control[2*idx+Number(h.sans)],fade);
+    }
+    return {panel,fits:bySource[idx]};
+  };
+  practice.infer=(h,queries,steps=0)=>{
+    const paths=tool.infer(h,queries,steps);
+    if(!queries.length)return paths;
+    const {panel}=practice.coach(h,queries[0].native);
+    const shaped=turnBars(tool,panel,queries,paths);
+    return paths.map((p,i)=>{
+      const q=queries[i],fit=practice.coach(h,q.native).fits[q.kind];
+      if(!fit)return p;
+      const z=correctCode(p.code,shaped[i],fit);
+      if(!z.every(Number.isFinite))throw Error("試し書きから補正を求められません。");
+      return tool.path(z,q.f[2],q.f[3]);
+    });
+  };
+  practiceTool=practice;
+  return practice;
+}
+function ensurePractice(){
+  if(!rehearsalTask)rehearsalTask=openPractice().catch(e=>{rehearsalTask=null;throw e});
+  return rehearsalTask;
 }
 
 "use strict";
@@ -2456,6 +2765,18 @@ async function portfolio(){
   })().catch(e=>{portfolioTask=null;throw e});
   return portfolioTask;
 }
+let practiceGalleryTask=null;
+async function practiceGallery(){
+  if(!practiceGalleryTask)practiceGalleryTask=(async()=>{
+    const [pack,alt,guide,exchange]=await Promise.all([
+      tipPacket(tipsData.studies),ensureTransfer(),ensurePractice(),twoLetters()
+    ]);
+    if(pack.profiles[0]!==tipsData.transfer.sha||pack.profiles[1]!==tipsData.practice.sha)
+      throw Error("試し書きと見本の版が違います。");
+    return {...pack,base:alt,tool:guide,hands:exchange.nib.hands};
+  })().catch(e=>{practiceGalleryTask=null;throw e});
+  return practiceGalleryTask;
+}
 async function galleryHand(key){
   if(pen.hands.has(key))return true;
   if(!tipsData.portfolio)return false;
@@ -2468,11 +2789,12 @@ async function galleryHand(key){
   return true;
 }
 async function actualCuts(record){
-  const {base,tool}=await portfolio();
+  const practice=!!record.detail;
+  const {base,tool,hands,sources}=await (practice?practiceGallery():portfolio());
   const {c,face,layer,role}=record;
-  const h=base.hands.get(face);
-  await book.need([c]);
-  const raw=book.get(c,h.sans);
+  const h=(hands||base.hands).get(face);
+  if(!practice)await book.need([c]);
+  const raw=practice?sources[c][+h.sans]:book.get(c,h.sans);
   const parts=contours(raw);
   const original={parts,layer,end:parts[layer].end};
   const target=contours([record.master]);
@@ -2490,11 +2812,12 @@ async function actualCuts(record){
   }
   const draft=drawing(base,record.previous);
   const move=drawing(tool,record.current);
-  return {record,items:[original,draft,move,goal],h,slot:move.slot};
+  return {record,items:[original,draft,move,goal],h,slot:move.slot,practice};
 }
 function cardSet(group,ink){
   const {items,record:r,h}=group;
-  const heads=["元のKAGE","原稿になじませる","手本を移す","実際の活字"];
+  const heads=group.practice?["元のKAGE","手本を移す","試し書きで補正","実際の活字"]:
+    ["元のKAGE","原稿になじませる","手本を移す","実際の活字"];
   const note={aimed:"位置を補正",redrawn:"再生成",contact:"元に戻した",guard:"元に戻した",center:""};
   const box=frame(bounds(items.map(t=>registerTwin(t.end)),10),1.65);
   const cards=items.map((t,j)=>{
@@ -2503,9 +2826,12 @@ function cardSet(group,ink){
     const full=svgBox(inkPath(paths)+(ink?inkPath([end],paint):""));
     const tip=svgBox(inkPath([registerTwin(end)],paint),box);
     const value=j===3?"比較の基準":"ずれ　"+r.scores[j].toFixed(1);
+    const size=group.practice?'<div class="printSize">'+svgBox(inkPath(paths))+'</div>':"";
+    const feature=["高さ","先端の位置","先端の位置","張り出し"][r.role];
+    const amt=group.practice?'<div class="measure">'+feature+'　'+r.detail[j].toFixed(1)+'</div>':"";
     return '<figure><figcaption>'+heads[j]+'</figcaption><div class="actual">'+full+
-      '</div><div class="terminal">'+tip+'</div><div class="cost"><span>'+value+
-      '</span><small>'+(note[t.action]||"")+'</small></div></figure>';
+      '</div><div class="terminal">'+tip+'</div>'+size+'<div class="cost"><span>'+value+
+      '</span><small>'+(note[t.action]||"")+'</small></div>'+amt+'</figure>';
   }).join("");
   const kind=h.sans&&r.role===0?"横画の端":KINDS[r.role];
   const title='<div class="sampleHead"><b>'+r.font+'　「'+r.c+'」の'+kind+'</b><span>全'+r.total.toLocaleString("ja-JP")+
@@ -2533,11 +2859,23 @@ function startPortfolio(){
   const choose=$("exampleFamily"),role=$("exampleKind"),rank=$("exampleRank");
   const start=$("exampleStart"),panel=$("examplePane"),area=$("exampleContent"),open=$("exampleOpen");
   const msg=$("exampleMessage"),ink=$("exampleInk");
-  let data,current,ticket=0;
+  const study=$("practiceStart"),buttons=[start,study];
+  study.hidden=$("gotoPractice").hidden=!tipsData.studies;
+  $("practiceSummary").hidden=!tipsData.practice;
+  let data,current,ticket=0,view=null,target=null;
   function redraw(){
     if(!current)return;
     area.innerHTML=cardSet(current,ink.checked);
     open.hidden=personal.has(current.record.c);
+    const r=current.record,detail=$("exampleDetail");
+    detail.hidden=!current.practice;
+    if(current.practice){
+      const change=r.scores[1]-r.scores[2];
+      const direction=Math.abs(change)<.05?"変化は0.1未満です。":
+        "実物とのずれが"+Math.abs(change).toFixed(1)+(change>0?"減りました。":"増えました。");
+      const units=["高さは横画の上縁から上への張り出しです。","先端の位置は切り口の中心を通る左下向きの軸からのずれで、左上が正です。","先端の位置は切り口の中心を通る右下向きの軸からのずれで、左下が正です。","張り出しは縦画の左縁から左への距離です。"];
+      detail.textContent="「手本を移す」と比べて、"+direction+units[r.role]+" 小さな字は24pxでの見え方です。";
+    }
   }
   function currentIndex(){
     return data.findIndex(e=>e.face===choose.value&&e.role===+role.value&&e.quantile===+rank.value);
@@ -2545,6 +2883,7 @@ function startPortfolio(){
   async function draw(index=currentIndex()){
     const num=++ticket;
     const r=data[index];
+    if(!r)return;
     choose.value=r.face;role.value=String(r.role);rank.value=String(r.quantile);
     open.hidden=true;current=null;
     msg.textContent="見本を準備しています…";
@@ -2554,40 +2893,55 @@ function startPortfolio(){
       current=example;msg.textContent="";redraw();
     }catch(e){if(num===ticket){area.replaceChildren();msg.textContent=e.message}}
   }
-  async function launch(){
-    start.disabled=true;start.textContent="生成器を読み込んでいます…";
+  async function launch(practice=false){
+    const button=buttons[+practice],text=button.textContent;
+    target=practice;const id=++ticket;
+    buttons.forEach(b=>b.disabled=true);button.textContent="準備中…";
     try{
-      const {records}=await portfolio();
+      const {records}=await (practice?practiceGallery():portfolio());
+      if(id!==ticket)return;
+      view=practice;
+      $("exampleHelp").textContent=(practice?
+        "試し書きで直した結果を「手本を移す」と比べます。追加の漢字とBIZ UDの4書体、48,674か所が対象です。":
+        "「手本を移す」と「原稿になじませる」を比べます。最初の試験の6書体、10,692か所が対象です。")+
+        "画種と書体ごとに、改善の小さい方から10%、50%、90%の例を選びました。生成案は対象の筆端だけを差し替えています。";
+      press(buttons,b=>b===button);
       data=records;
       choose.replaceChildren();role.replaceChildren();
       for(const [f,label] of new Map(data.map(g=>[g.face,g.font])))choose.append(new Option(label,f));
       ["横画の右端",...KINDS.slice(1)].forEach((v,i)=>role.append(new Option(v,String(i))));
-      panel.hidden=false;start.hidden=true;
-      await draw(data.findIndex(r=>r.face==="BIZUDMincho-Bold"&&r.role===2&&r.quantile===50));
-      if(location.hash==="#examples")$("examples").scrollIntoView({block:"start"});
+      panel.hidden=false;
+      await draw(data.findIndex(r=>r.face==="BIZUDMincho-Bold"&&r.role===(practice?3:2)&&r.quantile===50));
+      if(["#examples","#practice"].includes(location.hash))$("examples").scrollIntoView({block:"start"});
       else panel.scrollIntoView({block:"nearest"});
-    }catch(e){start.textContent="もう一度開く";notice(e.message)}
-    finally{start.disabled=false}
+    }catch(e){msg.textContent=e.message;panel.hidden=false;notice(e.message)}
+    finally{
+      button.textContent=text;buttons.forEach(b=>b.disabled=false);
+      if(target!==practice)launch(target);
+    }
   }
   open.onclick=async()=>{
     const u=current;
     if(!u||personal.has(u.record.c))return;
     const {record:r}=u;
-    await galleryHand(r.face);
+    try{await Promise.all([galleryHand(r.face),book.need(r.c)])}catch(e){msg.textContent=e.message;return}
     if(current!==u||personal.has(r.c))return;
     remember();
-    state.key=r.face;state.c=r.c;state.transfer=true;
+    state.key=r.face;state.c=r.c;state.transfer=true;state.practice=u.practice;
     selected=u.slot;
     notice(state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":"");
     sync();$("editor").scrollIntoView({block:"start"});
   };
-  start.onclick=launch;
-  for(const el of [choose,role,rank])el.onchange=()=>draw();
+  start.onclick=()=>launch(false);
+  study.onclick=()=>launch(true);
+  for(const el of [choose,role,rank])el.onchange=()=>{if(data)draw()};
   ink.onchange=redraw;
   $("exampleBack").onclick=()=>draw((currentIndex()+data.length-1)%data.length);
   $("exampleNext").onclick=()=>draw((currentIndex()+1)%data.length);
   function visit(){
-    if(location.hash==="#examples"&&!start.disabled&&!start.hidden)launch();
+    if(location.hash!=="#examples"&&(location.hash!=="#practice"||!tipsData.studies))return;
+    target=location.hash==="#practice";
+    if(!start.disabled&&view!==target)launch(target);
   }
   addEventListener("hashchange",visit);requestAnimationFrame(visit);
 }
@@ -2601,7 +2955,7 @@ const randomWord=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const historyPast=[],historyNext=[];
 const cache=new Map(),defaults=new Map();
 let pen,book,tests,design,selected=0,mode="red",spatial="言",code=0;
-let state={key:null,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false};
+let state={key:null,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false,practice:false};
 const hand=()=>pen.hands.get(state.key);
 const roleNames=()=>hand().sans?["横画の端",...KINDS.slice(1)]:KINDS;
 const intrinsicallySmooth=h=>h.joins.every((x,j)=>j%4!==3||x===0);
@@ -2631,7 +2985,7 @@ function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()
   const raw=editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
   const tool=drawingTool();
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+!!state.transfer;
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode();
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
@@ -2827,6 +3181,14 @@ function spacePaint(){
 function handInfo(){
   const h=hand();
   modal("手本にした先端",'<p id="handName"></p><div class="handset" id="handset"></div><p>「'+tipsData.probes+'」から切り口が取れた箇所です。図は手本の輪郭を学習時と同じ形式で圧縮し、画種ごとに例を一つ復元しました。</p><p class="fine">選んだ手本の書体は、線の先の形を伝えます。字全体のバランスや線の太さはKAGE側に残ります。ゴシック系の手本を選ぶと骨格の描画もゴシックに切り替わります。</p>');
+  if(state.practice){
+    const counts=practiceTool.coach(h,printedSource(state.c)).fits;
+    const summary=document.createElement("p");
+    summary.className="fine";
+    const labels=roleNames();
+    summary.textContent="試し書きで対応した手本　"+counts.map((f,i)=>labels[i]+(f?" "+f.letters+"字・"+f.count+"か所":"は補正なし")).join("、")+"。";
+    $("handset").after(summary);
+  }
   $("handName").textContent=h.name+"　"+h.counts.reduce((a,b)=>a+b,0)+"か所";
   for(let k=0;k<4;k++){
     const raw=pen.examples(h,k)[0];
@@ -2836,10 +3198,10 @@ function handInfo(){
   }
 }
 async function start(){
-  const result=await fetch("./pen-34efbcca9dd8a453.bin",{credentials:"omit"});
+  const result=await fetch("./pen-e029c7c38ae0686b.bin",{credentials:"omit"});
   if(!result.ok)throw Error("モデルを読み込めません。");
   const packed=await result.arrayBuffer();
-  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="34efbcca9dd8a4531bd1f10d90909b5749c1335a71fe47d5f4724039ab0f6a2d")throw Error("モデルが一致しません。");
+  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="e029c7c38ae0686b57a4c82628c35beae3558c01f5d695e0a2e1393994328c32")throw Error("モデルが一致しません。");
   tipsData=await jsonPack(packed);
   state.key=tipsData.hands[0].id;
   state.protect=!!tipsData.aim;
@@ -2886,7 +3248,12 @@ async function start(){
       $("lineHelp").textContent="試し刷りの字を押すと、その字の筆端を編集できます。";
     }catch(err){notice(err.message);$("lineHelp").textContent=err.message}
   };
-  $("coverage").textContent="収録 "+tipsData.letters.length.toLocaleString("ja-JP")+"字";
+  $("coverage").textContent="収録 "+[...tipsData.letters].length.toLocaleString("ja-JP")+"字";
+  if(tipsData.editable){
+    const [a,b]=tipsData.editable.map(x=>x.toLocaleString("ja-JP"));
+    $("activeLetters").hidden=false;
+    $("activeLetters").textContent="筆端の候補がある字は明朝 "+a+"字、ゴシック "+b+"字。";
+  }
   $("size").oninput=proofLine;
   events($$("[data-space]"),e=>spaceChooser(e.dataset.space));
   $("spaceReset").onclick=()=>spaceChooser(spatial);
