@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
+<title>欠けた線を探す　作字実験室</title>
+<style>
+/*CSS*/
+main{display:grid;grid-template-columns:minmax(285px,320px) minmax(0,1fr);gap:18px;align-items:start}
+#filter{display:grid;gap:11px}
+#filter label{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center}
+#filter .bar,#picture .bar{margin:0}
+#picture{display:grid;gap:14px}
+#trial{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#trial figure{display:grid;align-content:start;gap:7px}
+#trial canvas{width:100%;background:white;border:var(--rule)}
+#trial h3{text-align:center;font-weight:500}
+#trial p{margin:0;font-size:13px;color:var(--sub)}
+#trial p b{font-weight:500;color:var(--wine)}
+#header .other{font:13px monospace;padding:5px;background:var(--mint);color:var(--teal);vertical-align:middle}
+#header{overflow-wrap:anywhere;font:clamp(22px,2.4vw,32px)/1.25 var(--serif)}
+#nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#nav button{padding:6px 11px}
+#legend{margin:0}
+#sample{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#sample button{display:grid;justify-items:center;align-items:center;font-size:12px;padding:3px;border-color:transparent}
+#sample button[aria-pressed=true]{outline:2px solid var(--teal)}
+#sample button canvas{background:#fff;width:100%}
+#sample button:hover{border-color:var(--teal)}
+#numbers{color:var(--teal)}
+#lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+#lists td,#lists th{font-size:13px;padding:5px}
+#lists button{font-size:13px;padding:3px 6px}
+#info{overflow-wrap:anywhere}
+#lic{white-space:pre-wrap;max-height:300px;overflow:auto;font-size:12px}
+#zoom{display:flex;gap:4px;align-items:center}
+#notes{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#note{flex:1;min-width:128px}
+h2 small{display:inline-block;line-height:1.7}
+@media(max-width:1120px){#lists{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr);gap:10px}#controls{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#sample{grid-template-columns:repeat(5,minmax(0,1fr))}#trial{gap:4px}#trial p{font-size:12px}#trial h3{font-size:13px}#filter{gap:4px}}
+@media(max-width:600px){#controls{grid-template-columns:minmax(0,1fr)}#sample{grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}#sample button{padding:1px}#pager{display:flex;align-items:center;gap:6px}#sample{width:100%}#pager button{padding:4px}#filter{grid-template-columns:1fr 1fr;gap:4px}#filter label{display:flex;align-items:stretch;flex-direction:column;font-size:12px;min-width:0}#filter label:last-child,#meta{grid-column:span 2}#filter input,#filter select{min-width:0}#trial canvas{border:none}#picture{padding:9px;gap:9px}#note{flex:1 1 100%}}
+</style>
+<header><b>作字実験室</b><span>印面と輪郭　／　2,048 字 × 2 書体</span></header>
+<h1>欠けた線を探す</h1>
+<p>学習から外した文字を、同じ構成式から二つの方法で作りました。印面を予測して線を引く A と、既存の文字から学んだ輪郭を組み直す B を比べます。</p>
+<div id="loading" aria-live="polite">印面を展開しています。</div>
+<main hidden>
+<aside class="panel" id="controls">
+<section id="filter">
+<label>書体<select id="style"><option value="mincho">明朝体</option><option value="gothic">ゴシック体</option></select></label>
+<label>照合範囲<select id="sampleSet"><option value="all">全て</option><option value="in">照合表の内側</option><option value="out">照合表の外側</option><option value="trace">B で一部を画像から</option></select></label>
+<label>点検項目<select id="issue"></select></label>
+<label>該当する案<select id="side"><option value="1">B だけ</option><option value="2">A だけ</option><option value="3">A と B の両方</option><option value="4">A か B</option><option value="0">どちらも該当せず</option><option value="5">絞り込みなし</option></select></label>
+<label>探す字<input autocomplete="off" id="query" placeholder="文字／部品／U+534A"></label>
+<div id="meta">
+<div class="bar between"><strong id="numbers"></strong><button id="clear">全件に戻す</button></div>
+<div class="sub" id="counts"></div>
+</div>
+</section>
+<section><div class="bar between" id="pager"><button id="prev">前頁</button><small id="page"></small><button id="next">次頁</button></div><div id="sample"></div></section>
+</aside>
+<section id="picture" class="panel">
+<div class="bar between"><h2 id="header"></h2>
+<div id="nav"><button id="back">← 前の字</button><button id="forward">次の字 →</button></div></div>
+<div id="info" class="sub"></div>
+<div class="bar between" id="options">
+<div class="group"><label><input type="checkbox" id="diff">墨の増減</label>
+<label><input type="checkbox" id="pin" checked>指摘箇所</label></div>
+<label id="zoom"><span>拡大</span><select id="zoomIn"><option value="1">全体</option><option value="2">2倍</option><option value="4">4倍</option></select></label></div>
+<div id="trial"></div>
+<p id="legend" class="sub"></p>
+<div id="notes"><label for="note">校正メモ</label><input id="note" maxlength="240" placeholder="この字と書体について記録"><button id="save">メモを保存</button></div>
+<section id="lists"></section>
+<small>数は選んだ範囲の字数です。行を押すとその項目に切り替わります。重なりは二つの印面の共通の黒を、いずれかが黒い面積で割った値です。</small>
+</section>
+</main>
+<footer>
+<p>印面は採点に使った128角、黒の閾値は128です。7画素以上の黒いまとまりは斜めも接続、穴は上下左右で接続します。小さい方の面積の8分の1以上、かつ2画素以上重なれば対応とします。印は近傍の代表点で、点と線のずれでも判定が変わります。正字や美しさの評価には校正が必要です。</p>
+<p>この画面は採点後の点検用です。原字の画像は候補の生成に使っていません。照合表にない字には外部検索の順位を付けていません。メモはこのタブを閉じると消えます。記録する場合は「メモを保存」を押してください。</p>
+<details><summary>資料と生成内容</summary><p>原字は Noto Serif CJK JP と Noto Sans CJK JP、構成式は BabelStone IDS から。A と B は別の字から組み直した試作です。二値の印影と採点位置のみを収録しています。</p><div id="lic"></div></details>
+</footer>
+<script>
+'use strict';
+const by=k=>document.getElementById(k),choice=k=>by(k).value;
+const node=(tag,value,cls='')=>{const el=document.createElement(tag);el.textContent=value??'';el.className=cls;return el};
+const labels=['黒の合流','黒の分離','黒の欠落','黒の増加','穴の消失','穴の増加','いずれかの差'];
+const hints=['別々の黒が同じ塊に入りました。','一つの黒が別々の塊に分かれました。','原字の黒い部分が案のどこに対応するかを調べます。','原字に対応しない黒があります。','対応する穴が見つかりません。','原字に対応しない穴があります。','黒や穴の対応を一つ以上外しています。'];
+const marks=new Map(),buttons=[];
+let meta,raw,all,pick=0,audit=0,windowSize=20,walk=[],view=[],focus=[64,64];
+const idx=()=>+choice('issue');
+const pair=i=>meta.characters[i].stages[choice('style')];
+const number=c=>'U+'+c.codePointAt(0).toString(16).toUpperCase();
+const has=(p,id)=>p.points.some(a=>a[0]===id||id===6);
+const code=(i,id)=>2*Number(has(pair(i)[0],id))+Number(has(pair(i)[1],id));
+const cell=(i,j)=>(meta.faces.indexOf(choice('style'))*meta.characters.length*3+i*3+j)*2048;
+const px=(k,x,y)=>(raw[k+y*16+(x>>3)]>>(x&7))&1;
+const percent=f=>(f/100).toFixed(2)+'%';
+async function bytes(v){
+ const s=atob(v),a=new Uint8Array(s.length);
+ for(let i=0;i<a.length;i++)a[i]=s.charCodeAt(i);
+ return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
+}
+function ink(i,j,delta){
+ const a=cell(i,j),base=cell(i,0);
+ const layer=node('canvas');layer.width=layer.height=128;
+ const ctx=layer.getContext('2d'),im=ctx.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+   const b=px(a,x,y),r=px(base,x,y),t=(y*128+x)*4;
+   const color=delta&&b!==r?b?[0,134,129]:[213,78,39]:b?[22,31,31]:[255,255,255];
+   im.data[t]=color[0];im.data[t+1]=color[1];im.data[t+2]=color[2];im.data[t+3]=255;
+ }
+ ctx.putImageData(im,0,0);return layer
+}
+function subset(){
+ const what=choice('sampleSet');
+ view=all.filter(i=>what==='all'||(what==='trace'?pair(i)[1].traced:meta.characters[i].catalog===(what==='in')));
+}
+function reset(want){
+ subset();
+ const q=choice('query').trim().toUpperCase();
+ const key=+choice('side');
+ walk=view.filter(i=>{
+    const row=meta.characters[i],k=code(i,idx());
+    return (key===5||(key===4?k>0:k===key))&&(!q||q.includes(row.char)||row.formula.includes(q)||number(row.char)===q||Array.from(row.formula).some(c=>number(c)===q))
+ });
+ pick=walk.includes(want)?walk.indexOf(want):0;
+ audit=Math.floor(pick/windowSize);
+ by('numbers').textContent=walk.length.toLocaleString('ja')+' 字 ／ '+view.length.toLocaleString('ja')+' 字';
+ by('counts').textContent=hints[idx()];
+ table();page();show()
+}
+function frequency(id){
+ const totals=[0,0,0,0];
+ for(const i of view)totals[code(i,id)]++;
+ return totals
+}
+function table(){
+ const box=by('lists');box.replaceChildren();
+ for(const group of [[0,1,2,3],[4,5,6]]){
+   const t=node('table'),head=node('tr');for(const name of ['指摘','A だけ','B だけ','両方'])head.append(node('th',name));
+   t.append(head);
+   for(const j of group){
+     const row=node('tr'),q=frequency(j);
+     const c=node('td'),btn=node('button',labels[j]);btn.setAttribute('aria-pressed',idx()===j);
+     btn.onclick=()=>{const i=walk[pick];by('issue').value=j;by('side').value='4';by('query').value='';reset(i)};
+     c.append(btn);row.append(c);
+     for(const w of [2,1,3])row.append(node('td',q[w]));
+     t.append(row)
+   }
+   box.append(t)
+ }
+}
+function page(){
+ by('page').textContent=walk.length?(audit+1)+' / '+Math.ceil(walk.length/windowSize):'該当なし';
+ by('prev').disabled=!audit;by('next').disabled=(audit+1)*windowSize>=walk.length;
+ const area=by('sample');area.replaceChildren();buttons.length=0;
+ for(let k=audit*windowSize;k<Math.min(walk.length,(audit+1)*windowSize);k++){
+   const i=walk[k],row=meta.characters[i];
+   const btn=node('button');btn.append(ink(i,0,false));btn.title=row.char+'　'+number(row.char);
+   btn.setAttribute('aria-label',btn.title);
+   btn.onclick=()=>go(k);btn.setAttribute('aria-pressed',k===pick);
+   area.append(btn);buttons.push(btn)
+ }
+}
+function paint(){
+ const i=walk[pick];if(i==null)return;
+ const cards=by('trial').querySelectorAll('canvas');
+ const z=+choice('zoomIn'),r=64/z;
+ const [u,v]=focus.map(a=>Math.min(128-r,Math.max(r,a)));
+ for(const [j,node]of Array.from(cards).entries()){
+   const ctx=node.getContext('2d');ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(ink(i,j,by('diff').checked),u-r,v-r,2*r,2*r,0,0,512,512);
+   if(!by('pin').checked||!j)continue;
+   for(const [kind,x,y]of pair(i)[j-1].points){
+     if(idx()!==6&&idx()!==kind)continue;
+     ctx.beginPath();ctx.arc((x+.5-u+r)*4*z,(y+.5-v+r)*4*z,22,0,Math.PI*2);
+     ctx.lineWidth=9;ctx.strokeStyle='#ffffffcc';ctx.stroke();
+     ctx.lineWidth=5;ctx.strokeStyle='#bd4315';ctx.stroke()
+   }
+ }
+ by('legend').textContent=(by('diff').checked?'朱は原字にあって案で消えた墨、緑は増えた墨です。':'')+(by('pin').checked?' 朱の丸は「'+labels[idx()]+'」の代表点です。':'')+' 印面を押すと、その位置を中心に三枚とも拡大します。'
+}
+function show(){
+ const i=walk[pick],area=by('trial');
+ const empty=i==null;
+ for(const el of ['notes','options','legend','info','nav','trial'])by(el).hidden=empty;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',audit*windowSize+j===pick));
+ area.replaceChildren();
+ if(empty){by('header').textContent='該当する字がありません';return}
+ const row=meta.characters[i];
+ by('header').replaceChildren();
+ for(const c of row.char+'　'+row.formula){
+    by('header').append(c.codePointAt(0)>65535?node('span',number(c),'other'):document.createTextNode(c))
+ }
+ by('info').textContent=[number(row.char),row.catalog?'照合表の内側':'照合表の外側',pair(i)[1].traced?'B で一部の輪郭を画像から生成':'B は学習した輪郭だけで構成',(pick+1)+' / '+walk.length].join('　・　');
+ focus=[64,64];
+ const site=pair(i).flatMap(o=>o.points).find(w=>w[0]===idx()||idx()===6);
+ if(site)focus=site.slice(1);
+ const key=choice('style')+'/'+row.char;
+ by('note').value=marks.get(key)||'';
+ by('note').oninput=()=>{const s=choice('note');if(s.trim())marks.set(key,s);else marks.delete(key)};
+ for(const [j,t]of ['原字','A　印面から','B　輪郭から'].entries()){
+    const f=node('figure'),picture=node('canvas');
+    picture.width=picture.height=512;picture.setAttribute('aria-label',row.char+' '+t);picture.setAttribute('role','img');
+    picture.onclick=e=>{
+       const z=+choice('zoomIn'),r=64/z;
+       focus=focus.map((w,k)=>Math.max(r,Math.min(w,128-r))+(k?e.offsetY/picture.clientHeight-.5:e.offsetX/picture.clientWidth-.5)*2*r);
+       if(z===1)by('zoomIn').value=2;paint()
+    };
+    const desc=node('p');
+    if(j===0)desc.textContent='Noto '+(choice('style')==='mincho'?'Serif':'Sans')+' CJK JP';
+    else{
+       const p=pair(i)[j-1];
+       desc.append('重なり '+percent(p.iou),node('br'),p.matches===null?'検索対象外':p.matches?'検索1位':'検索1位外',node('br'));
+       const names=labels.slice(0,-1).filter((_,n)=>has(p,n));
+       desc.append(node('b',names.join('、')||'指摘なし'))
+    }
+    f.append(node('h3',t),picture,desc);area.append(f)
+ }
+ paint();
+ const q=new URLSearchParams({char:row.char,style:choice('style'),sampleSet:choice('sampleSet'),issue:choice('issue'),side:choice('side')});
+ history.replaceState({},'','#'+q)
+}
+function go(index){
+ if(!walk.length)return;
+ pick=(index+walk.length)%walk.length;
+ if(audit!==Math.floor(pick/windowSize)){audit=Math.floor(pick/windowSize);page()}
+ show()
+}
+function setup(){
+ all=meta.characters.map((_,i)=>i);
+ labels.forEach((v,k)=>by('issue').add(new Option(v,k)));
+ const p=new URLSearchParams(location.hash.slice(1)||location.search);
+ for(const [key,def]of Object.entries({style:'mincho',sampleSet:'all',issue:'2',side:p.has('char')?'5':'1'})){
+    const v=p.get(key)||def;if([...by(key).options].some(o=>o.value===v))by(key).value=v;
+    by(key).onchange=()=>reset(walk[pick])
+ }
+ by('query').oninput=()=>{by('side').value=5;reset()};
+ for(const k of ['pin','diff','zoomIn'])by(k).onchange=paint;
+ by('back').onclick=()=>go(pick-1);by('forward').onclick=()=>go(pick+1);
+ by('next').onclick=()=>go((audit+1)*windowSize);by('prev').onclick=()=>go((audit-1)*windowSize);
+ by('clear').onclick=()=>{by('query').value='';by('sampleSet').value='all';by('side').value='5';reset()};
+ by('save').onclick=()=>{
+    const doc={panel:meta.reserved.order,comments:Object.fromEntries(marks)};
+    const file=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:'application/json'}));
+    const a=node('a');a.href=file;a.download='InkLab-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(file),2000)
+ };
+ by('lic').textContent=meta.credit.join('\n\n');
+ window.onkeydown=e=>{if(['SELECT','INPUT'].includes(e.target.tagName))return;if(e.key==='ArrowLeft')go(pick-1);if(e.key==='ArrowRight')go(pick+1)};
+ reset(meta.characters.findIndex(o=>o.char===p.get('char')));
+ by('loading').hidden=true;document.querySelector('main').hidden=false;document.body.classList.add('ready')
+}
+(async()=>{
+ meta=JSON.parse(new TextDecoder().decode(await bytes("/*JSON*/")));
+ raw=await bytes("/*BITS*/");
+ if(raw.length!==meta.characters.length*2*3*2048)throw new Error('印面のサイズを確認してください');
+ for(let i=0;i<raw.length;i++)if((i&2047)>=16)raw[i]^=raw[i-16];
+ setup()
+})().catch(e=>{by('loading').textContent='読み込めませんでした。 '+e.message});
+</script>
+</html>

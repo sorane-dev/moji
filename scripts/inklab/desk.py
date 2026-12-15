@@ -23,6 +23,7 @@ TRIALS = [
                 "輪郭を直す",
                 "初期案と補正後を比べ、節点と制御点を編集。明朝・ゴシック各72字の単独版",
             ),
+            ("recheck", "欠けた線を探す", "取り置いた2,048字で原字と生成結果を比べ、線や穴の消失を点検する"),
             ("foundry", "手本で補字", "明朝・ゴシックの部品の用例と作字手順を指定する"),
             ("mixed", "漢字とかなを組む", "縦・横・字送りを試し、混植の違和感を探す"),
             ("check", "校正台", "穴の消失や意図しない接触を疑う字から確認し、メモを残す"),
@@ -119,6 +120,7 @@ def build(root=ROOT, include_proofs=True):
         ("index", "specimen"),
         ("spelling", "spelling"),
         ("motions", "motions"),
+        ("recheck", "recheck"),
         ("forms", "forms"),
         ("books", "books"),
     ):

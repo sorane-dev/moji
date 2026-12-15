@@ -194,6 +194,13 @@ def collect(root):
         axes=motions,
     )
     result["native"] = take("native-comparison-test")
+    if (root / "reserve/recheck-summary.json").is_file():
+        second = take("reserve/recheck-summary")
+        replicate = take("reserve/native-comparison-test")
+        assert second["sources"] == replicate["source"]
+        result["reserve"] = dict(
+            audit=second, metrics=replicate, network=take("reserve/tree/config")
+        )
     result["body_diagnostic"] = take("body-pilot/config")["trace"][-1]
     result["complexity"] = {s: take("loop-totals/" + s) for s in motions}
     result["forms"] = take("form-viewer/check")

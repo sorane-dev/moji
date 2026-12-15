@@ -10,6 +10,8 @@
 
 [輪郭を直す](../presets/ink-lab/forms.html) は、**ダウンロードした HTML 一つで編集と OTF の書き出しまで**試せる。明朝・ゴシック各72字。最初の組で「図」を選び、「同じ字の初期案」に切り替えて、余計な線の有無を確認する。部品を変えるには右欄の用例を押す。「輪郭ごとに移動」を選べば、点の一つを選んで動かせる。編集結果は「一式を保存」で12字のフォント・試し刷り・SVG・調整記録・出典をまとめて取り出せる。最新の Chrome で動作確認した。任意の新しい式で学習モデルを動かす場合は[ローカル版](#部品を取り替え節点に触れる)を使う。
 
+[欠けた線を探す](../presets/ink-lab/recheck.html) は第二試験の全2,048字を収録した単独版。「評」の右側で何が起きたか、「墨の増減」にチェックを入れて確かめてみてほしい。丸のある位置をクリックすると原字と二案を一緒に拡大できる。画面の文字検索には「半」や `U+534A` も使える。
+
 [偏と冠を動かす](../presets/ink-lab/motions.html) は、木偏、さんずい、草冠など10部品、明朝とゴシック各376字の可変フォント実験。1ファイルを保存してブラウザで開き、「杜」を選んで「左右の幅」を動かす。木偏の縦線と払いがどう連動するか、ほかの字の木偏も動かして比べられる。節点の表示、現在の形の SVG、部品を共有する字の CFF2 可変フォント（OFLの告知を含むZIP）を用意した。保存したフォントでは4軸の初期値は0になる。
 
 [変体仮名の使い分け](../presets/ink-lab/spelling.html) も単独で開ける。「はるのよにはなをみる」の二つの「は」を押し、候補、字母、符号位置を見比べる。用例を追加すると、各候補をその本でどのくらい使うかの予測が変わる。ここでは4個の学習済みモデルがブラウザで候補の確率を計算する。文字の印影はあらかじめ生成したもの。
@@ -156,6 +158,39 @@ python "$p/verify_forms.py"
 `form_viewer.py` は `presets/ink-lab/forms.html` を書き出す。`--draw` を省くと作字済みの記録を使って HTML だけを更新する。検査コードは14組すべてのファイルと編集後の1組を実際にブラウザで生成し、FontTools の CFF と字形・印字・縦横のメトリクスを照合する。`--chrome` で実行ファイルを指定可能。単独版の `edits.json` も `--restore` で読める。単独版に含まれない字や異なる学習済みの輪郭への編集は持ち込めない。
 
 [版面の予測と全633字の成績](ink-lab-research.md#部品の周囲にいくら白を残すか)を参照。
+
+### 別の2,048字で漢字の評価をやり直す
+
+`tree_data.py` と `print_data.py` までを準備する。元のディレクトリにある入力資料と照合用データはリンクで共有し、重みと学習用の輪郭は別に作る。
+
+```sh
+r="$d/reserve"
+python "$p/reserve.py"
+python "$p/tree_ridge.py" --root "$r"
+python "$p/train_tree.py" --root "$r" --device "$device" --batch 22 --steps 57600 --check 960 --resume
+python "$p/score_tree.py" --root "$r" --split test --reuse --methods backoff
+for m in compose inverse; do
+  python "$p/loop_prior.py" --root "$r" --mode "$m"
+done
+for stage in loop_data loop_affinity loop_parts loop_templates loop_features train_loops; do
+  for style in mincho gothic; do
+    python "$p/$stage.py" --root "$r" --style "$style"
+  done
+done
+for x in body_data body_model loop_totals; do
+  python "$p/$x.py" --root "$r"
+done
+for style in mincho gothic; do
+  python "$p/loop_lend.py" --root "$r" --style "$style" --split test --method balance
+  for engine in outline optical counts guard; do
+    python "$p/score_native.py" --root "$r" --split test --style "$style" --engine "$engine"
+  done
+done
+python "$p/native_report.py" --root "$r" --engines outline optical counts guard
+python "$p/recheck.py" --root "$r"
+```
+
+[試験方法と結果](ink-lab-research.md#取り置く文字を替えても穴や合流の傾向は再現するか)を参照。`recheck.py` は採点に使った二値の印面を全件書き出す。
 
 ### 古典籍の単字と変体仮名
 
