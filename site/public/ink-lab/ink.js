@@ -483,6 +483,7 @@ class TipPen{
       }else{
         for(let j=0;j<448;j++)input[base+16+j]=ink[j]/128-.32;
       }
+      if(this.prior)this.prior(hand,kind,input,base);
       if(steps)input.set(noise,base+464);
     }
     const ptr=this.core.draw(steps);
@@ -922,7 +923,7 @@ function pressToFit(cut,mark,pen,hand,threshold,safe,fixed){
 // Manual adjustments are applied last, after locking the other strokes.
 // A manual request may intentionally touch another stroke. Flag this in
 // the editor without silently reselecting any of the other terminals.
-function manualGuides(plan,hand,raw,change,threshold){
+function manualGuides(plan,hand,raw,change,threshold,tool=pen){
   const cuts=plan.cuts.map(t=>({...t}));
   const changed=[];
   for(let i=0;i<cuts.length;i++){
@@ -931,13 +932,13 @@ function manualGuides(plan,hand,raw,change,threshold){
     const [dx,dy]=item.shift||[0,0];
     if(!dx&&!dy&&!item.seed)continue;
     const q=queryFor(raw[1][i],item.seed);
-    let start=item.seed?pen.infer(hand,[q],8)[0]:cut.base;
+    let start=item.seed?tool.infer(hand,[q],8)[0]:cut.base;
     let points=start;
     if(dx||dy){
       const [a,b]=axes[cut.kind];
-      points=pen.redirect([q],[start],[[dx*a+dy*b,dy*a-dx*b]])[0];
+      points=tool.redirect([q],[start],[[dx*a+dy*b,dy*a-dx*b]])[0];
     }
-    const result=pen.polish(hand,[q],[points],threshold)[0];
+    const result=tool.polish(hand,[q],[points],threshold)[0];
     cut.manual=true;cut.moved=!!(dx||dy);cut.seed=item.seed;
     if(!result.ok){cut.rejected=true;continue}
     const choice=splice(raw[1][i],result,cut.main);
@@ -1224,7 +1225,7 @@ const recordData=obj=>JSON.stringify(obj,null,2)+"\n";
 function saveDialog(){
   const selection=safeGlyphs(state.c+state.line);
   modal("試作を保存",'<p id="saveWhat"></p><p>選んだ字と試し刷りの漢字をまとめます。OpenTypeフォント、SVG（KAGE原稿は画ごと、輪郭原稿は一つの複合パス）、編集記録、出典をZIPに収めます。</p><p class="fine" id="saveFiles" hidden></p><div class="row tools"><button class="solid" id="zip">一式を保存</button><button id="svgOnly">今の一字をSVGに</button><button id="jsonOnly">編集記録のみ</button></div><p id="exportStatus" role="status" class="fine"></p><p class="fine">フォントは試作です。縦組み、ヒンティング、画の重なりは未調整です。内蔵素材だけで作ったフォントには同梱のSIL Open Font Licenseを適用します。お手元の原稿や手本の利用条件は別途ご確認ください。</p>');
-  $("saveWhat").textContent=hand().name+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
+  $("saveWhat").textContent=hand().name+"　"+(state.transfer?"手本を移す":"原稿になじませる")+"　"+selection.length+"字　"+selection.map(c=>personal.has(c)?codeLabel(c):c).join(" ");
   if(personal.size){
     $("saveFiles").hidden=false;
     $("saveFiles").textContent="編集記録には、この手本の全編集と、登録した原稿"+personal.size+"字をすべて含めます。輪郭原稿には元の字の形も含まれます。共有前に内容を確認してください。";
@@ -1234,7 +1235,7 @@ function saveDialog(){
     for(const [key,edit] of Object.entries(state.edit)){
       if(key.startsWith(state.key+"/"))current[key.slice(state.key.length+1)]=edit;
     }
-    const file={schema:"moji-nibs-edit-2",model:tipsData.weights,aim:tipsData.aim,protect:state.protect,finish:tipsData.finish,engine:tipsData.preset["kage.jsonl"],
+    const file={schema:"moji-nibs-edit-2",model:chosenModel(),aim:tipsData.aim,protect:state.protect,finish:tipsData.finish,engine:tipsData.preset["kage.jsonl"],
       style:state.key,letter:state.c,line:state.line,edit:current,smooth:state.soft,zoom:parseInt($("size").value)};
     const outlines=outlineFiles();
     if(outlines.length){
@@ -1278,7 +1279,7 @@ function saveDialog(){
         (personal.size?"編集記録には登録した原稿（骨格・元の輪郭）を含みます。各原稿の利用条件をご確認ください。\n":"")+
         (state.key==="local"?"持ち込んだ手本を含みます。再配布の前に利用条件を確認してください。\n":"")+
         (outlineFiles().length?"輪郭から作字　"+outlineFiles().map(([c])=>codeLabel(c)+" "+personal.get(c).id).join("、")+"\n判定器　"+tipsData.finder.sha+"\n":"")+
-        "\n生成器　"+tipsData.weights+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
+        "\n方式　"+(state.transfer?"手本を移す":"原稿になじませる")+"\n生成器　"+chosenModel()+"\n曲線　"+tipsData.finish+"\nKAGE　"+tipsData.preset.revision+"\n";
       for(const [path,v] of Object.entries(sources))group["notices/"+path]=v;
       download(formZip(group),ps+".zip");msg.textContent="保存用のファイルを作りました。";
     }catch(e){msg.textContent=e.message}
@@ -1293,11 +1294,13 @@ async function openProject(doc){
   const isProject=modern||doc?.schema==="moji-nibs-edit-1";
   if(modern&&(doc.aim!==tipsData.aim||typeof doc.protect!=="boolean"))throw Error("位置調整のモデルか設定が違います。");
   if(!isSample&&!isProject)throw Error("手本か編集記録のJSONを選んでください。");
-  if(isProject&&(doc.model!==tipsData.weights||doc.finish!==tipsData.finish||doc.engine!==tipsData.preset["kage.jsonl"]))throw Error("生成器または骨格の版が違います。");
+  const transfer=!!(modern&&tipsData.transfer&&doc.model===tipsData.transfer.sha);
+  if(isProject&&((!transfer&&doc.model!==tipsData.weights)||doc.finish!==tipsData.finish||doc.engine!==tipsData.preset["kage.jsonl"]))throw Error("生成器または骨格の版が違います。");
+  if(transfer)await ensureTransfer();
   const sample=isSample?doc:doc.style==="local"?doc.reference:null;
   if(sample&&(sample.schema!=="moji-tip-reference-1"||sample.basis!==tipsData.basis))throw Error("手本の版が違います。");
   const key=isSample?"local":doc.style;
-  if(!sample&&(key==="local"||!pen.hands.has(key)))throw Error("手本が見つかりません。");
+  if(!sample&&(key==="local"||!await galleryHand(key)))throw Error("手本が見つかりません。");
   let files=isSample?personal:new Map();
   if(modern&&doc.kage){
     if(!tipsData.port||doc.kage.wasm!==tipsData.port.engine||doc.kage.parser!==tipsData.port.parser)
@@ -1356,7 +1359,7 @@ async function openProject(doc){
   if(!isSample){personal=files;cache.clear();defaults.clear()}
   const keep=Object.fromEntries(Object.entries(state.edit).filter(([id])=>
     !id.startsWith(key+"/")&&hasGlyph(id.split("/").at(-1))&&(isSample||(!old.has(id.split("/").at(-1))&&!personal.has(id.split("/").at(-1))))));
-  state={c,key,line,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
+  state={c,key,line,transfer:isSample?state.transfer:transfer,edit:{...keep,...edits},soft:isSample||doc.smooth===true,protect:isSample?state.protect:modern&&doc.protect};
   session=null;selected=0;
   if(isProject&&Number.isInteger(doc.zoom))$("size").value=clamp(doc.zoom,16,96);
   notice();sync();
@@ -2030,7 +2033,7 @@ function trials(){
     for(const [i,c] of Array.from(t.word).entries()){
       // Always start with the shipped KAGE geometry. Don't consult the
       // edited letter, a private replacement, or post-study settings.
-      const h=hand(),design=designSlots(pen,h,book.get(c,h.sans),[],.57);
+      const h=hand(),design=designSlots(drawingTool(),h,book.get(c,h.sans),[],.57);
       const index=design.cuts.findIndex(cut=>cut.stroke+1===t.stroke&&cut.kind===t.kind);
       if(i===t.focus){
         if(index<0)throw Error("比較用の画が見つかりません。");
@@ -2042,13 +2045,13 @@ function trials(){
     }
     return (t.left?[b,a]:[a,b]).map(x=>x.join(""));
   });
-  return {model:tipsData.weights,corner:tipsData.finish,items:entries,cards,
+  return {model:chosenModel(),corner:tipsData.finish,items:entries,cards,
           style:hand().id,uid:Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,"0")).join(""),
           answers:[],seen:false};
 }
 function openBlind(){
   const d=$("blind"),area=$("questions");
-  if(session&&session.style===hand().id&&session.answers.length){
+  if(session&&session.model===chosenModel()&&session.style===hand().id&&session.answers.length){
     if(session.seen){showAnswers();d.showModal();return}
     area.innerHTML='<p>前回の続きがあります。前の回答を残したまま再開できます。</p><div class="row"><button id="resume" class="solid">続きから</button><button id="again">初めから</button></div>';
     $("resume").onclick=present;
@@ -2103,7 +2106,7 @@ function showAnswers(){
     return "<tr><th>"+t.word+"</th><td>"+roleNames()[t.kind]+"</td><td>"+arrow+"</td><td>"+word+"</td></tr>";
   }).join("");
   $("questions").innerHTML='<h3>今回の選択</h3><p id="blindName"></p><table><thead><tr><th>条件</th><th>生成案</th><th>KAGE</th><th>判別なし</th></tr></thead><tbody>'+classes+'</tbody></table><p class="fine">一人の16問の結果です。同じ形に戻した場合も「判別なし」に含めます。一つの書体の優劣を決めるものではありません。</p><div class="row"><button id="saveAnswers" class="solid">結果を保存</button><button id="restart">もう一度</button></div><details><summary>各問の内訳</summary><table><thead><tr><th>語</th><th>筆端</th><th>配置</th><th>選択</th></tr></thead><tbody>'+rows+"</tbody></table></details>";
-  $("blindName").textContent="手本　"+hand().name;
+  $("blindName").textContent="手本　"+hand().name+"　／　"+(session.model===tipsData.weights?"原稿になじませる":"手本を移す");
   $("saveAnswers").onclick=()=>{
     const data={schema:"moji-nibs-study-1",trial:session.uid,model:session.model,finish:session.corner,style:session.style,condition:"fixed-base-057",engine:tipsData.preset["kage.jsonl"],items,answers};
     download(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}),"nibs-vote-"+session.uid.slice(0,8)+".json");
@@ -2136,17 +2139,18 @@ function drawTwin(nib,h,c,layer){
   return {original,generated:{parts,layer,end:t.ok?t.alt:parts[layer].end},
     f:mark[2],kind:mark[1],code:Array.from(pred[0].code),ok:t.ok};
 }
-async function twinSet(index){
+async function twinSet(index,other=false){
   const {records,nib}=await twoLetters();
   const {pair,votes}=records[index],h=nib.hands.get(pair[0].hand);
   await book.need(pair.map(z=>z.c));
-  const drafts=pair.map(d=>drawTwin(nib,h,d.c,d.layer));
+  const tool=other?await ensureTransfer():nib;
+  const drafts=pair.map(d=>drawTwin(tool,h,d.c,d.layer));
   const source=pair.map(d=>{
     const parts=contours([d.master]);
     return {parts,layer:d.part,end:parts[d.part].end};
   });
   if(drafts.some((t,i)=>t.kind!==pair[i].kind||Math.abs(t.f[3]-pair[i].width)>.0001))throw Error("比較する切り口が異なります。");
-  return {index,pair,votes,source,drafts,hand:h,original:drafts.map(d=>d.original),generated:drafts.map(d=>d.generated)};
+  return {index,pair,votes,other,source,drafts,hand:h,original:drafts.map(d=>d.original),generated:drafts.map(d=>d.generated)};
 }
 function shiftedEnd(where,from){
   const a=where.end,b=from.end;
@@ -2208,6 +2212,8 @@ function startTwins(){
   const begin=$("twinStart"),board=$("twinBoard"),menu=$("twinName"),mode=$("twinFilter");
   const label=$("twinLabel"),pane=$("twinView"),msg=$("twinStatus"),out=$("twinReadout");
   $("exchange").hidden=false;
+  const style=$("twinStyle");
+  if(tipsData.portfolio)$("twinCounts").textContent="「手本を移す」では、元の組み合わせが近いのは67組です。";
   let pair,selection,run=0,quiz=false,flipped=false,asked=false,random=0;
   function setQuestion(){
     asked=false;flipped=false;random=randomWord()%2;
@@ -2251,14 +2257,14 @@ function startTwins(){
     const width=x=>"幅 "+(Math.round(x*10)/10);
     const kw=width(p.pair[0].width);
     pane.innerHTML=fig("元のKAGE",kw,p.original)+fig(flipped?"生成案を交換":"生成案",kw,p.generated,flipped)+fig("実際の活字",width(p.pair[0].cut[3]),p.source);
-    const result=p.votes["echo-long"];
+    const result=p.other?p.votes.transfer:p.votes["echo-long"];
     const answer=v=>v>0?"元の組み合わせ":v<0?"入れ替えた組み合わせ":"どちらも同じ";
     const hint=p.votes.kage?"KAGEにも違いがありました。":"KAGEでは二つの筆端がほぼ同じです。";
     out.innerHTML='<div class="row tools"><button id="twinFlip"></button><span></span></div><p class="fine"></p>';
     $("twinFlip").textContent=flipped?"生成案を元に戻す":"生成案の筆端を交換";
     $("twinFlip").setAttribute("aria-pressed",String(flipped));
     $("twinFlip").onclick=()=>{flipped=!flipped;draw();$("twinFlip").focus({preventScroll:true})};
-    const after=p.votes.curve;
+    const after=p.other?p.votes.afterTransfer:p.votes.curve;
     out.querySelector("span").textContent="活字に近いのは、曲線化前は「"+answer(result)+"」"+
       (after===undefined?"。":after===result?"。曲線化後も同じ判定です。":"、曲線化後は「"+answer(after)+"」です。");
     out.querySelector("p").textContent=hint+(flipped?" 生成案だけ左右の筆端を取り替えました。":" 生成案はKAGEの一か所だけを変更しています。");
@@ -2268,7 +2274,7 @@ function startTwins(){
     setQuestion();pair=null;
     pane.replaceChildren();label.textContent="";out.replaceChildren();msg.textContent="2字を読み込んでいます…";
     try{
-      const item=await twinSet(Number(menu.value));
+      const item=await twinSet(Number(menu.value),style.value==="transfer");
       if(current!==run)return;
       pair=item;draw();
     }catch(e){
@@ -2277,13 +2283,24 @@ function startTwins(){
   }
   async function options(){
     const {records}=await twoLetters();
-    const choice=mode.value;
+    const previous=menu.value;
+    style.hidden=records[0].votes.transfer===undefined;
+    const other=style.value==="transfer";
+    const before=other?"transfer":"echo-long";
+    const after=other?"afterTransfer":"curve";
+    const count=test=>records.filter(({votes})=>test(votes)).length;
+    const change=count(v=>v[after]!==undefined&&v[after]!==v[before]);
     const curve=mode.querySelector('[value="curve"]');
-    curve.hidden=records[0].votes.curve===undefined;
+    curve.hidden=!change;
+    if(!change&&mode.value==="curve")mode.value="all";
+    curve.textContent="曲線化で判定が変わる "+change+"組";
+    mode.querySelector('[value="miss"]').textContent="入れ替えが近い "+count(v=>v[before]<0)+"組";
+    mode.querySelector('[value="hit"]').textContent="元の対応が近い "+count(v=>v[before]>0)+"組";
+    const choice=mode.value;
     selection=records.flatMap(({pair,votes},n)=>{
-      if(choice==="all"||choice===String(pair[0].kind)||choice==="miss"&&votes["echo-long"]<0||
-        choice==="hit"&&votes["echo-long"]>0||choice==="base"&&votes.kage!==0||
-        choice==="curve"&&votes.curve!==votes["echo-long"])return [n];
+      if(choice==="all"||choice===String(pair[0].kind)||choice==="miss"&&votes[before]<0||
+        choice==="hit"&&votes[before]>0||choice==="base"&&votes.kage!==0||
+        choice==="curve"&&votes[after]!==votes[before])return [n];
       return [];
     });
     menu.replaceChildren();
@@ -2291,6 +2308,7 @@ function startTwins(){
       const r=records[n];
       menu.append(new Option(String(n+1).padStart(2,"0")+"　"+r.pair.map(t=>t.c).join("・"),String(n)));
     }
+    if(previous!==""&&selection.includes(+previous)&&choice!=="curve")menu.value=previous;
     return show();
   }
   function move(delta){
@@ -2307,7 +2325,7 @@ function startTwins(){
     finally{begin.disabled=false}
   }
   begin.onclick=open;
-  menu.onchange=show;mode.onchange=options;
+  menu.onchange=show;mode.onchange=options;style.onchange=options;
   $("twinPrev").onclick=()=>move(-1);
   $("twinNext").onclick=()=>move(1);
   $("twinRed").onchange=draw;
@@ -2322,6 +2340,259 @@ function startTwins(){
 }
 
 "use strict";
+// Repetitions come from the demonstrations. Normalized reference
+// outlines are used only to estimate their spread, never as output.
+let transferTool=null,transferPromise=null;
+function measuringFrame(path,depth){
+  const w=Math.max(path[0][1]*2,1),d=Math.max(depth,1);
+  const p=path.map(([x,y])=>[x*180/d,y*50/w]);
+  const measure=[0],out=[];
+  for(let i=1;i<p.length;i++)measure.push(measure[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+  let j=0;
+  for(let i=0;i<=96;i++){
+    const v=i*measure[96]/96;
+    while(j<95&&measure[j+1]<=v)j++;
+    const f=(v-measure[j])/Math.max(1e-10,measure[j+1]-measure[j]);
+    for(let k=0;k<2;k++)out.push(p[j][k]*(1-f)+p[j+1][k]*f);
+  }
+  return out;
+}
+function panelDispersion(nib,h,kind){
+  const group=[];
+  for(let p=0;p<h.refs.length;p+=56)if(h.refs[p+kind]===1){
+    const depth=h.refs[p+6]*42+165,width=h.refs[p+7]*34+58;
+    const path=nib.path(h.refs.subarray(p+16,p+56),depth,width);
+    group.push(measuringFrame(path,depth));
+  }
+  if(group.length<4)return Infinity;
+  const d=[];
+  for(let i=0;i<group.length;i++)for(let j=0;j<i;j++){
+    let sum=0;
+    for(let q=0;q<194;q++)sum+=(group[i][q]-group[j][q])**2;
+    d.push(Math.sqrt(sum/97));
+  }
+  d.sort((a,b)=>a-b);
+  return (d[Math.floor(d.length/2)]+d[Math.floor((d.length-1)/2)])*.5;
+}
+function contextPrior(nib,mean,floor){
+  const memo=new WeakMap();
+  nib.prior=(h,kind,x,p)=>{
+    if(!memo.has(h)){
+      memo.set(h,KINDS.map((_,k)=>1/(1+(panelDispersion(nib,h,k)/floor)**2)));
+    }
+    const s=memo.get(h)[kind];
+    if(!s)return;
+    const avg=mean[kind];
+    for(const j of [4,5,14,15])x[p+j]+=s*(avg[j]-x[p+j]);
+    for(let j=16;j<464;j++)x[p+j]+=s*(avg[j]-x[p+j]);
+  };
+}
+async function openTransfer(){
+  if(!tipsData.transfer)throw Error("この版では別書体の学習は使えません。");
+  const {file,data,sha}=tipsData.transfer;
+  let bytes=data;
+  if(file){
+    const r=await fetch(file,{credentials:"omit"});
+    if(!r.ok)throw Error("別書体で学習したモデルを読み込めません。");
+    bytes=await r.arrayBuffer();
+  }
+  const raw=await unpress(bytes);
+  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)))!==sha)
+    throw Error("別書体で学習したモデルが一致しません。");
+  const {net,mean,basis,floor}=JSON.parse(decodeText(raw));
+  if(basis!==tipsData.basis)throw Error("手本を読み取る処理の版が違います。");
+  const alt=await TipPen.create({...tipsData,net,hands:[]});
+  contextPrior(alt,mean,floor);
+  transferTool=alt;
+  return alt;
+}
+async function ensureTransfer(){
+  if(!transferPromise)transferPromise=openTransfer().catch(error=>{transferPromise=null;throw error});
+  return transferPromise;
+}
+function chosenModel(){
+  return state.transfer?tipsData.transfer.sha:tipsData.weights;
+}
+function drawingTool(){
+  if(!state.transfer)return pen;
+  if(!transferTool)throw Error("生成器を準備しています。");
+  return transferTool;
+}
+function connectTransfer(){
+  $("conditions").hidden=false;
+  const buttons=$$("[data-transfer]");
+  const note=$("generationNote");
+  events(buttons,async button=>{
+    const alternate=button.dataset.transfer==="1";
+    if(!!state.transfer===alternate)return;
+    for(const b of buttons)b.disabled=true;
+    try{
+      if(alternate){
+        note.textContent="手本の特徴を移すモデルを準備しています…";
+        await ensureTransfer();
+      }
+      remember();state.transfer=alternate;notice();sync();
+    }catch(err){notice(err.message);reflectTransfer()}
+    finally{for(const b of buttons)b.disabled=false}
+  });
+}
+function reflectTransfer(){
+  press($$("[data-transfer]"),b=>(b.dataset.transfer==="1")===!!state.transfer);
+  $("generationNote").textContent=state.transfer?
+    "別の書体の同じ画から学習。手本で繰り返す形は、字による変化を抑えます。":
+    "活字の先端を消し、周りの線から同じ書体の続きを描くように学習。";
+}
+
+"use strict";
+// The gallery is separate from the user's stencil and edit cache.
+// Use the full editor decision (including adjacent terminals) even
+// though the figure changes a single terminal for easier comparison.
+let portfolioTask=null;
+async function portfolio(){
+  if(!portfolioTask)portfolioTask=(async()=>{
+    const [set,base,tool]=await Promise.all([jsonPack(tipsData.portfolio),twoLetters(),ensureTransfer()]);
+    if(set.profiles[0]!==tipsData.weights||set.profiles[1]!==tipsData.transfer.sha)throw Error("見本とモデルの版が異なります。");
+    return {records:set.records,base:base.nib,tool};
+  })().catch(e=>{portfolioTask=null;throw e});
+  return portfolioTask;
+}
+async function galleryHand(key){
+  if(pen.hands.has(key))return true;
+  if(!tipsData.portfolio)return false;
+  const {nib}=await twoLetters(),h=nib.hands.get(key);
+  if(!h)return false;
+  if(!pen.hands.has(key)){
+    pen.hands.set(key,h);
+    $("style").append(new Option(h.name,key));
+  }
+  return true;
+}
+async function actualCuts(record){
+  const {base,tool}=await portfolio();
+  const {c,face,layer,role}=record;
+  const h=base.hands.get(face);
+  await book.need([c]);
+  const raw=book.get(c,h.sans);
+  const parts=contours(raw);
+  const original={parts,layer,end:parts[layer].end};
+  const target=contours([record.master]);
+  const goal={parts:target,layer:record.part,end:target[record.part].end};
+  function drawing(nib,expect){
+    const threshold=intrinsicallySmooth(h)?1.01:.57;
+    const d=designSlots(nib,h,raw,[],threshold);
+    keepContacts(d,nib,h,raw,{threshold});
+    const slot=d.cuts.findIndex(t=>t.layer===layer&&t.kind===role);
+    if(slot<0)throw Error("筆端を対応付けられません。");
+    const t=d.cuts[slot];
+    const action=t.reason||(t.ok?"center":"guard");
+    if(action!==expect)throw Error("作字時の処理が記録と違います。");
+    return {parts,layer,end:t.ok?t.alt:t.end,slot,action};
+  }
+  const draft=drawing(base,record.previous);
+  const move=drawing(tool,record.current);
+  return {record,items:[original,draft,move,goal],h,slot:move.slot};
+}
+function cardSet(group,ink){
+  const {items,record:r,h}=group;
+  const heads=["元のKAGE","原稿になじませる","手本を移す","実際の活字"];
+  const note={aimed:"位置を補正",redrawn:"再生成",contact:"元に戻した",guard:"元に戻した",center:""};
+  const box=frame(bounds(items.map(t=>registerTwin(t.end)),10),1.65);
+  const cards=items.map((t,j)=>{
+    const end=t.end,paint=ink?"var(--red)":"currentColor";
+    const paths=t.parts.map((part,i)=>joined(part.main,i===t.layer?end:part.end));
+    const full=svgBox(inkPath(paths)+(ink?inkPath([end],paint):""));
+    const tip=svgBox(inkPath([registerTwin(end)],paint),box);
+    const value=j===3?"比較の基準":"ずれ　"+r.scores[j].toFixed(1);
+    return '<figure><figcaption>'+heads[j]+'</figcaption><div class="actual">'+full+
+      '</div><div class="terminal">'+tip+'</div><div class="cost"><span>'+value+
+      '</span><small>'+(note[t.action]||"")+'</small></div></figure>';
+  }).join("");
+  const kind=h.sans&&r.role===0?"横画の端":KINDS[r.role];
+  const title='<div class="sampleHead"><b>'+r.font+'　「'+r.c+'」の'+kind+'</b><span>全'+r.total.toLocaleString("ja-JP")+
+    'か所のうち、小さい方から'+r.rank.toLocaleString("ja-JP")+'番目</span></div>';
+  return title+'<div class="sampleArt">'+cards+'</div>';
+}
+function reviseStudy(){
+  const panel=document.querySelector("#study .metrics");
+  const cells=[...panel.querySelectorAll("tr")];
+  ["手本を移す","14.25","17.16","15.59","15.39","15.60"].forEach((s,i)=>{
+    const row=cells[i];
+    if(!i){row.cells[2].textContent="設定選択";row.cells[3].innerHTML="<span>なじませる</span><span>復元</span>"}
+    const cell=document.createElement(i===0?"th":"td");
+    if(i===0)cell.innerHTML="<span>手本を移す</span><span>転写</span>";else cell.textContent=s;
+    row.append(cell);
+  });
+  panel.querySelector(".fine").textContent="全角1,000。切り口から先を曲線化前の97点で測った値です。設定選択はKAGEの129通りから手本16字で決めました。画の接触と曲線を調整し、整数に丸めた後の4種平均は「原稿になじませる」（復元）が18.33、「手本を移す」（転写）が16.05です。";
+  const text=document.querySelectorAll("#study .story p");
+  text[0].textContent="先端を消して同じ書体に戻す練習と、別の書体の同じ画に描き替える練習を比べました。どちらもKAGEの原稿に、手本16字から新しい筆端を描きます。";
+  text[1].textContent="学習に使わなかった633字と6種類の手本から、615字、延べ10,692か所で対応が取れました。手本を移す練習では、特にはねの輪郭が近づきました。横画では、鱗の高さだけを比べると以前より外すこともあります。";
+}
+function startPortfolio(){
+  reviseStudy();
+  $("examples").hidden=$("gotoExamples").hidden=false;
+  const choose=$("exampleFamily"),role=$("exampleKind"),rank=$("exampleRank");
+  const start=$("exampleStart"),panel=$("examplePane"),area=$("exampleContent"),open=$("exampleOpen");
+  const msg=$("exampleMessage"),ink=$("exampleInk");
+  let data,current,ticket=0;
+  function redraw(){
+    if(!current)return;
+    area.innerHTML=cardSet(current,ink.checked);
+    open.hidden=personal.has(current.record.c);
+  }
+  function currentIndex(){
+    return data.findIndex(e=>e.face===choose.value&&e.role===+role.value&&e.quantile===+rank.value);
+  }
+  async function draw(index=currentIndex()){
+    const num=++ticket;
+    const r=data[index];
+    choose.value=r.face;role.value=String(r.role);rank.value=String(r.quantile);
+    open.hidden=true;current=null;
+    msg.textContent="見本を準備しています…";
+    try{
+      const example=await actualCuts(r);
+      if(num!==ticket)return;
+      current=example;msg.textContent="";redraw();
+    }catch(e){if(num===ticket){area.replaceChildren();msg.textContent=e.message}}
+  }
+  async function launch(){
+    start.disabled=true;start.textContent="生成器を読み込んでいます…";
+    try{
+      const {records}=await portfolio();
+      data=records;
+      choose.replaceChildren();role.replaceChildren();
+      for(const [f,label] of new Map(data.map(g=>[g.face,g.font])))choose.append(new Option(label,f));
+      ["横画の右端",...KINDS.slice(1)].forEach((v,i)=>role.append(new Option(v,String(i))));
+      panel.hidden=false;start.hidden=true;
+      await draw(data.findIndex(r=>r.face==="BIZUDMincho-Bold"&&r.role===2&&r.quantile===50));
+      if(location.hash==="#examples")$("examples").scrollIntoView({block:"start"});
+      else panel.scrollIntoView({block:"nearest"});
+    }catch(e){start.textContent="もう一度開く";notice(e.message)}
+    finally{start.disabled=false}
+  }
+  open.onclick=async()=>{
+    const u=current;
+    if(!u||personal.has(u.record.c))return;
+    const {record:r}=u;
+    await galleryHand(r.face);
+    if(current!==u||personal.has(r.c))return;
+    remember();
+    state.key=r.face;state.c=r.c;state.transfer=true;
+    selected=u.slot;
+    notice(state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":"");
+    sync();$("editor").scrollIntoView({block:"start"});
+  };
+  start.onclick=launch;
+  for(const el of [choose,role,rank])el.onchange=()=>draw();
+  ink.onchange=redraw;
+  $("exampleBack").onclick=()=>draw((currentIndex()+data.length-1)%data.length);
+  $("exampleNext").onclick=()=>draw((currentIndex()+1)%data.length);
+  function visit(){
+    if(location.hash==="#examples"&&!start.disabled&&!start.hidden)launch();
+  }
+  addEventListener("hashchange",visit);requestAnimationFrame(visit);
+}
+
+"use strict";
 const $=id=>document.getElementById(id);
 const $$=selector=>Array.from(document.querySelectorAll(selector));
 const events=(nodes,fn)=>nodes.forEach(e=>e.onclick=()=>fn(e));
@@ -2330,7 +2601,7 @@ const randomWord=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const historyPast=[],historyNext=[];
 const cache=new Map(),defaults=new Map();
 let pen,book,tests,design,selected=0,mode="red",spatial="言",code=0;
-let state={key:null,c:"木",line:$("words").value,edit:{},soft:true,protect:false};
+let state={key:null,c:"木",line:$("words").value,edit:{},soft:true,protect:false,transfer:false};
 const hand=()=>pen.hands.get(state.key);
 const roleNames=()=>hand().sans?["横画の端",...KINDS.slice(1)]:KINDS;
 const intrinsicallySmooth=h=>h.joins.every((x,j)=>j%4!==3||x===0);
@@ -2359,17 +2630,18 @@ function modal(title,body){
 function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()){
   const raw=editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect;
+  const tool=drawingTool();
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+!!state.transfer;
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
   if(!defaults.has(stamp)){
-    const center=designSlots(pen,h,raw,[],threshold);
-    if(state.protect)keepContacts(center,pen,h,raw,{threshold});
+    const center=designSlots(tool,h,raw,[],threshold);
+    if(state.protect)keepContacts(center,tool,h,raw,{threshold});
     defaults.set(stamp,center);
     if(defaults.size>168)defaults.delete(defaults.keys().next().value);
   }
-  const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold);
+  const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold,tool);
   plan.enabled=j=>!change[j]?.off;
   plan.shapes=strokePaths(plan,plan.enabled);
   plan.glyph=svgBox(inkPath(plan.shapes));
@@ -2505,6 +2777,7 @@ function sync(){
   $("smooth").checked=state.soft;
   $("contactOption").hidden=!tipsData.aim;
   $("protect").checked=state.protect;
+  if(tipsData.transfer)reflectTransfer();
   design=renderPlan(state.c);
   $("engine").textContent=design.native?personal.get(state.c).id:hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
   $("draftTitle").textContent=hand().name;
@@ -2533,8 +2806,9 @@ function spacePaint(){
   const frame1=data.frames[Number($("spaceSlide").value)];
   const [tick,dx,dy]=frame1;
   const views=[data.frames[data.at],frame1].map(v=>({kind:mark[1],f:mark[2],ink:v[3]}));
-  const ar=pen.infer(h,views);
-  const paths=pen.polish(h,views,ar,softMode()?1.01:.57);
+  const tool=drawingTool();
+  const ar=tool.infer(h,views);
+  const paths=tool.polish(h,views,ar,softMode()?1.01:.57);
   const parts=contours(raw);
   const tips=paths.map(p=>p.ok?splice(mark,p,parts[mark[0]].main).alt:parts[mark[0]].end);
   const base=[],moved=[];
@@ -2562,10 +2836,10 @@ function handInfo(){
   }
 }
 async function start(){
-  const result=await fetch("./pen-f64fb5302214af6b.bin",{credentials:"omit"});
+  const result=await fetch("./pen-34efbcca9dd8a453.bin",{credentials:"omit"});
   if(!result.ok)throw Error("モデルを読み込めません。");
   const packed=await result.arrayBuffer();
-  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="f64fb5302214af6b7daa4aac4275cfe3c4575bfff853d2d8bfe9dde213da5ad9")throw Error("モデルが一致しません。");
+  if(crypto.subtle&&bytesHex(new Uint8Array(await crypto.subtle.digest("SHA-256",packed)))!=="34efbcca9dd8a4531bd1f10d90909b5749c1335a71fe47d5f4724039ab0f6a2d")throw Error("モデルが一致しません。");
   tipsData=await jsonPack(packed);
   state.key=tipsData.hands[0].id;
   state.protect=!!tipsData.aim;
@@ -2624,7 +2898,9 @@ async function start(){
   $("revise").onclick=()=>printedSource(state.c)?removePaper(state.c):ownDialog(state.c);
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
-  if(tipsData.exchange)startTwins();
+  if(tipsData.transfer)connectTransfer();
+  if(tipsData.portfolio)startPortfolio();
+  if(tipsData.exchange){$("toTwins").hidden=false;startTwins()}
   $("save").onclick=saveDialog;
   for(const btn of $$("[data-choice]")){btn.disabled=false;btn.onclick=openBlind}
   sync();
