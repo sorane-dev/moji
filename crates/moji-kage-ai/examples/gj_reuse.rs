@@ -2,6 +2,8 @@
 //! Locate ordered runs of explicit strokes without knowing an expected part name.
 #[path = "gj_reuse/contacts.rs"]
 mod contacts;
+#[path = "gj_reuse/parents.rs"]
+mod parents;
 #[path = "gj_reuse/scattered.rs"]
 mod scattered;
 #[path = "gj_reuse/stretch.rs"]
@@ -637,6 +639,7 @@ fn main() -> io::Result<()> {
             &*args[0],
             "scan"
                 | "contacts"
+                | "parents"
                 | "locate"
                 | "measure"
                 | "controls"
@@ -646,7 +649,7 @@ fn main() -> io::Result<()> {
         )
     {
         return Err(io::Error::other(
-            "expected scan|contacts|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch (locate or scan)]",
+            "expected scan|contacts|parents|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch (locate or scan)]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -687,6 +690,9 @@ fn main() -> io::Result<()> {
             }
             if args[0] == "contacts" {
                 return Ok(contacts::graph(&job.id, &g, &store));
+            }
+            if args[0] == "parents" {
+                return parents::inspect(job, &g, &index);
             }
             if args[0] == "locate" {
                 let geometry: Vec<_> = trie.find(&g, stretch).into_iter().map(|h| {

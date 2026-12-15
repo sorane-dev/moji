@@ -216,12 +216,35 @@ def finalize(args, data, cards, matches, allowed):
             card["reason"] = "competitor"
 
 
+def check_parents(args, cards):
+    """Inspect the original strokes before exporting any smaller replacement."""
+    jobs = []
+    for card in cards.values():
+        if card["balanced"] == "candidate":
+            t = card["choices"][0]["trial"]
+            jobs.append({**card["job"], "region": [t["first"], t["count"]]})
+    rows = reuse.run(args, "parents", jobs)
+    save(args.out / "parents.jsonl", rows)
+    for row in rows:
+        if row["parents"]:
+            card = cards[row["id"]]
+            card["balanced"] = "boundary"
+            card["reason"] = "partial_parent"
+            card["parents"] = row["parents"]
+    return {"checked": len(rows), "held": sum(bool(r["parents"]) for r in rows)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--recover-stretch",
         action="store_true",
         help="try KAGE stretch pivots in both lookup and placement",
+    )
+    parser.add_argument(
+        "--check-parents",
+        action="store_true",
+        help="hold a replacement nested inside a larger part matching all but one point",
     )
     args = reuse.cli(parser)
     if any(args.out.iterdir()):
@@ -252,6 +275,8 @@ def main():
     check = targets(competitors(decisions, allowed))
     stats["competition"] = run_stage(args, "competition", data, jobs, check, cards)
     finalize(args, data, cards, matches, allowed)
+    if args.check_parents:
+        stats["parents"] = check_parents(args, cards)
     stats["replayed"] = reuse.verify(args, data, cards)
     stats["direct_strokes"] = sum(c["trial"]["count"] for c in reuse.selected(cards))
     audit = []

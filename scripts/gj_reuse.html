@@ -56,7 +56,9 @@ function row(c){
  const a=el("article"),info=el("div","","info"),ok=c.status==="candidate";
  const labels={diagnostic:"検証用",candidate:"候補",ambiguous:"系統が不明",overlap:"別案と競合",boundary:"境界で保留",alternative:"比較用の別案"};
  info.append(el("h2",c.id.replace("jgj-","GJ")),el("span",labels[c.status],ok?"tag":"tag warn"),el("p",(c.indices?c.indices.join("・"):c.first+"〜"+(c.first+c.count-1))+" 番目の "+c.count+" 画"),el("code",c.name));
- if(c.reason)info.append(el("div",reasons[c.reason],"note"));
+ if(c.parents?.length){
+  for(const p of c.parents)info.append(el("div",p.name+" の "+p.total+" 点中 "+(p.total-1)+" 点が一致。残る1点は "+p.distance.toFixed(1)+" ずれています。","note"));
+ }else if(c.reason)info.append(el("div",reasons[c.reason],"note"));
  const image=(layer,f)=>mode==="plain"?[f.image256]:[layer[mode].other,layer[mode].local];
  const b=figure("置換前",image(c.beforeLayer,c.base)),d=figure("置換案",image(c.afterLayer,c.after));
  if(mode==="plain"){for(const block of [b,d])block.querySelector("img").onclick=e=>{const w=window.open("","_blank");if(w){w.opener=null;w.document.body.append(e.target.cloneNode())}}}

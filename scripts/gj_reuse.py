@@ -479,6 +479,7 @@ def gallery(args, data, cards, summary, additional=()):
                         if "prior" in card
                         else {}
                     ),
+                    **({"parents": card["parents"]} if "parents" in card else {}),
                     "ref": card["reference"],
                     "base": tile(card["base"]),
                     "after": tile(c["fit"]),
@@ -513,14 +514,25 @@ def gallery(args, data, cards, summary, additional=()):
         row["status"] == "candidate" and not row["outside"] for row in displays
     )
     save(args.out / "cards.jsonl", displays)
-    html = Path(__file__).with_suffix(".html").read_text()
     displays.sort(
         key=lambda x: (x["status"] != "candidate", not x["crown"], -x["gain"])
     )
+    write_gallery(args.out / "index.html", displays)
+    if getattr(args, "recover_stretch", False):
+        stretched = [c for c in displays if len(c["entry"].split(":")) == 11]
+        write_gallery(args.out / "stretch.html", stretched, stretch=True)
+
+
+def write_gallery(path, displays, *, stretch=False):
+    html = Path(__file__).with_suffix(".html").read_text()
     doc = html.replace(
         "__CARDS__", json.dumps(displays, ensure_ascii=False).replace("<", "\\u003c")
     )
-    (args.out / "index.html").write_text(doc)
+    if stretch:
+        doc = doc.replace("画から部品へ", "部分伸縮の候補と保留").replace(
+            '<option value="all">', '<option value="all" selected>'
+        )
+    path.write_text(doc)
 
 
 def finish(args, data, matches, rows, controls_data):

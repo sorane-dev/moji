@@ -1,8 +1,20 @@
 import unittest
 from collections import defaultdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from gj_variants import competitors, dominance, improvements, regions, stages, targets
+from gj_reuse import selected
+from gj_variants import (
+    check_parents,
+    competitors,
+    dominance,
+    improvements,
+    regions,
+    stages,
+    targets,
+)
 
 
 def hit(name, *indices):
@@ -71,3 +83,29 @@ class VariantTests(unittest.TestCase):
                 dominance({"id": {"trials": [a, b]}}, {"id": {(1, "u76ee-02")}})
             check.assert_called_once_with(b["fit"], a["fit"])
             self.assertEqual(bool(b["issues"]), rejected)
+
+    def test_single_outlier_only_blocks_a_smaller_proposal(self):
+        trial = {"trial": {"first": 1, "count": 6}}
+        cards = {
+            "a": {"balanced": "candidate", "choices": [trial], "job": {"id": "a"}},
+            "b": {"balanced": "candidate", "choices": [trial], "job": {"id": "b"}},
+            "c": {"balanced": "quality", "choices": []},
+        }
+        parent = {"name": "u8c9d-04", "total": 18, "point": 17}
+        with TemporaryDirectory() as out, patch("gj_variants.reuse.run") as run:
+            args = SimpleNamespace(out=Path(out))
+            run.return_value = [
+                {"id": "a", "parents": [parent]},
+                {"id": "b", "parents": []},
+            ]
+            self.assertEqual(check_parents(args, cards), {"checked": 2, "held": 1})
+            run.assert_called_once_with(
+                args,
+                "parents",
+                [{"id": "a", "region": [1, 6]}, {"id": "b", "region": [1, 6]}],
+            )
+        self.assertEqual(cards["a"]["balanced"], "boundary")
+        self.assertEqual(cards["a"]["parents"], [parent])
+        self.assertEqual(cards["a"]["choices"], [trial])
+        self.assertEqual(cards["b"]["balanced"], "candidate")
+        self.assertEqual(selected(cards), [trial])
