@@ -191,6 +191,16 @@ OTF には通常の空白を含め234符号位置、縦用・結合用・別形1
 
 #### 「き」から「さ」の横画と折り返しを推定する
 
+[画を編集する単独版](../presets/ink-lab/ribbons.html)を保存して開く。約13.4 MB、Chrome でオフラインでも動く。ローカル版なら[ゴシックの「さ」](http://127.0.0.1:8765/ribbons.html?char=さ)や[明朝の「さ」](http://127.0.0.1:8765/ribbons.html?char=さ&profile=3)から試せる。
+
+![初稿に重ねた5本の線と、傾きの手本を右に表示した「さ」](../presets/ink-lab/ribbon-desk.png)
+
+1. 「初稿を見る」と「仕上がりを見る」で折り返しと横画の変化を見る。番号は**初稿で見つかった線分**を区別する。筆順とは異なる。一筆が複数の線に分かれることもある。「下図を重ねる」を外すと黒だけになる。
+2. 1を選び「傾き」を見る。付属のゴシック標準では、手本の「き」の上の横画に42%、下の横画に15%の重みがある。傾きは初稿で −5.3°、直線化の目標が 0°、仕上がりをもう一度解析すると 0° になる。太さに切り替えると手本の重みも替わる。赤線の手本を押すと、その字を差し替えられる。
+3. 「補正」を動かすと、その字のその別形の、選んだ画と項目にだけ補正を加える。交差する線にも影響し得る。「この画を使う」を外すと、その画からの修正を止める。関連する画を手で直すと、折り返しの省略もいったん止める。
+4. 「画を調整」と「全字に共通する設定」は書体全体に効く。「画を調整」を外して全体を初稿に戻せる。「初稿を見る」は選んだ字の表示だけに効き、保存と組み見本には仕上がりを使う。
+5. 「筆端」では画の補正に入る前の曲線を編集し、「制御点」では補正後の曲線を編集してその字を固定する。上の作字室と同じ「試し刷り」、漢字原稿の取り込み、縦用字形付き OTF、SVG、ZIP 出力が使える。旧作字室の編集記録を開くと画の補正がオフになる。新しい記録には読取器の版と項目別の設定を残すので、新しい画面で開く。
+
 [初稿からの変化](../presets/ink-lab/ribbons.png)と[改善・低下が大きい各4字](../presets/ink-lab/ribbon-cases.png)を用意した。32字の手本で線の向き・反り・太さ・位置を一つずつ推定し直した試験。初稿の輪郭と同じ数の制御点を使う。試験13書体×38字で128角のIoUが .54675→.57171、実際に刷って再測定した1,715本の角度誤差は4.10°→3.63°。[研究と失敗例](ink-lab-research.md#交差の向こうの画を別の文字から学ぶ)、[数値](../presets/ink-lab/ribbons.json)、[再現手順](#画の対応と終筆を再学習する)を参照。下記の Python / Rust による実験で、従来のかな作字室の初期設定は変えていない。
 
 ## 手元で再現する
@@ -809,6 +819,37 @@ python "$p/checkpoint.py"
 ```
 
 `work/inklab/ribbons/` の `ribbons.png` と `ribbon-cases.png` が試し刷り。`ribbons.json` の `occlusion` が交差の分解、`prediction` が予測、`proof` が印面比較、`readback` が再測定、`drawing` が文字別・書体別のIoU。`press` は印刷補正を加える前の作字室の初稿、`assured` は画の補正まで、`all` は必要に応じて終筆も変更。IPAex のように1系列しかない場合には再抽出区間を解釈しない。
+
+#### ブラウザでの画の計測、保存、試し刷りを追試する
+
+前節までの学習と `proof-bank/syllables.html` とその動作確認結果を使う。初稿を生成する旧ページは固定したまま、追加分を別の単独版にまとめる。Rust の wasm32-unknown-unknown ターゲットと SIMD 対応ブラウザが必要。追加12書体には前節の `proof-fresh` を使う。
+
+```bash
+python "$p/ribbon_pack.py" --compile
+python "$p/ribbon_port.py"
+python "$p/ribbon_page.py"
+python "$p/verify_ribbon_ui.py"
+for group in base fresh; do
+    flags=()
+    if [ "$group" = fresh ]; then flags+=(--fresh); fi
+    python "$p/verify_ribbon_font.py" "${flags[@]}" --variant old
+    python "$p/verify_ribbon_font.py" "${flags[@]}"
+    for mode in display book fine; do
+        python "$p/verify_ribbon_font.py" "${flags[@]}" --press "$mode"
+    done
+done
+
+# 軽量版と比較する場合
+python "$p/ribbon_student.py" --device "$device"
+python "$p/ribbon_pack.py" --reader student
+python "$p/ribbon_trials.py" --model student
+python "$p/ribbon_port.py" --name student
+python "$p/ribbon_page.py" --reader student --basic
+python "$p/verify_ribbon_font.py" --reader student --variant trial
+python "$p/ribbon_delivery.py"
+```
+
+`work/inklab/portable-marks/mixture.html` が配布版。旧作字室の HTML と `ui.json` のハッシュが違うと、組み立てを止める。軽量版を含めて比較すると [delivery.json に相当する結果](../presets/ink-lab/ribbon-delivery.json)ができる。個別の OTF と未丸めの測定値は各方式の下に残す。ハッシュと時間は環境、処理系やビルドによって変わる。
 
 ### 古典籍の単字と変体仮名
 

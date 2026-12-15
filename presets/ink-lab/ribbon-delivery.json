@@ -1,0 +1,12323 @@
+{
+ "base": "30e89882f99bcd4ee402193b1ae786e510308db0b0e35ce8800f5ec580a921a3",
+ "session": {
+  "page": "a9ba6c462eddc4fddd7dd9d927d09617ad10a9629e57546b9ca80a9cad898268",
+  "inspection": {
+   "measurement": [
+    "-5.3°",
+    "0.0°",
+    "0.0°"
+   ],
+   "first": "き 42%",
+   "forms": 1,
+   "invalid": 6,
+   "overflow": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "all": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "press": {
+    "glyphs": 374,
+    "corrected": 152,
+    "notes": "369字のうち 153字を変更。試算で要確認 40 → 1字",
+    "overflow": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "sha": "b99b255602b6a593152dfc12d1d519420d0832d9d8463066436b588a50d8f81c"
+   }
+  }
+ },
+ "readers": {
+  "mixture": {
+   "model": "50c71ff4cc09796dc6df6448dca789c925923fd79b60821d5f33898a30f8744e",
+   "compiled": "a073a0a94392a3c3d7b6f58e54b14f7faf48ce8364ee04599c702c0d6025ad29",
+   "revision": "2618b9571fb0ee4bf0a69f27220018f9c93c35683d335e1de6b74278c5af4de8",
+   "matrix": [
+    377,
+    10,
+    310
+   ],
+   "task": {
+    "IoU": 0.9273668,
+    "public": 0.9429147,
+    "hidden": 0.8736682,
+    "recall": 0.9118476,
+    "spill": 0.0095923,
+    "support": 0.9725938,
+    "center": 0.3388031,
+    "width": 0.4040886
+   },
+   "agreement": {
+    "ref": {
+     "expected": 26562,
+     "actual": 26562,
+     "both": 26562,
+     "mismatch": 0,
+     "error": [
+      7.2e-06,
+      2.14e-05,
+      3.05e-05,
+      0.0026781
+     ]
+    },
+    "draft": {
+     "expected": 8660,
+     "actual": 8660,
+     "both": 8660,
+     "mismatch": 0,
+     "error": [
+      6.4e-06,
+      2.14e-05,
+      2.94e-05,
+      0.0040844
+     ]
+    }
+   }
+  },
+  "student": {
+   "model": "04ad18ffb8341be6954ed9e4d0e71152e46186727793e2a4f0bfbddc8a37c4a2",
+   "compiled": "1f7abb6116cef29a96ca60112e730033ae58ee64a35b73b020b697e395a754bb",
+   "revision": "8e2868fbad4e0d1512038af604b658fb195d7b4e21159a2bddc691faccc56efd",
+   "matrix": [
+    377,
+    10,
+    310
+   ],
+   "task": {
+    "IoU": 0.919144,
+    "public": 0.9380254,
+    "hidden": 0.8536708,
+    "recall": 0.8960929,
+    "spill": 0.0104752,
+    "support": 0.9721862,
+    "center": 0.3672356,
+    "width": 0.4746234
+   },
+   "agreement": {
+    "ref": {
+     "expected": 26562,
+     "actual": 26709,
+     "both": 26264,
+     "mismatch": 24565,
+     "error": [
+      2.0839284,
+      8.9295106,
+      15.2542216,
+      57.0
+     ]
+    },
+    "draft": {
+     "expected": 8660,
+     "actual": 8717,
+     "both": 8566,
+     "mismatch": 8087,
+     "error": [
+      2.761189,
+      9.7771699,
+      15.6657178,
+      63.0
+     ]
+    }
+   }
+  }
+ },
+ "files": {
+  "mixture-old": "49a648d7cd6394b78a4823b5281ca0af48f5f799ac1c4adfd5979c938e2c35d9",
+  "mixture": "04f1c8ba0ea4aecf5c5d5fc552baed6a3e4ff24a3b77cd6e0723879868b4a8a5",
+  "mixture-display": "36159c5e22417d07d23654c01f8fe087dfb6e2553c874362ee8b559067696a1b",
+  "mixture-book": "ef6a59add3eaaedda1c6a70a4dd2b5888b0556ff585d1d6849dedc6f7397ae24",
+  "mixture-fine": "06f86c4b733bc36f1e06128f9f0099361c17a6afb038d2d161cb95bf72b479fc",
+  "student-trial": "65e299e07f318b51bf95623506bf92f1cfdd334b1bbf7527f4689048480b554d",
+  "mixture-fresh-old": "3100d7aee0807feadfd6232eb6f5bdef7185d4ebfea71719a2a2ebb437cdf660",
+  "mixture-fresh": "be95b30e5fb7630aceb47318f6c4f600f8744e63ee00bef896ba740b4361021a",
+  "mixture-fresh-display": "8a9a3e6332338f3e6a57b3df95090b78931a68ae459987cf37c0ac29ca1c4624",
+  "mixture-fresh-book": "6b2d89ae99e887078f2345885defe6735f40315d418bd326292f53705dbc50c9",
+  "mixture-fresh-fine": "adfc3c3663fff9a1297eb4759f2311a63082243f8d9ea672ab3855834c072ace"
+ },
+ "glyphs": 374,
+ "tested": 369,
+ "letters": "かくこさたなぬふほまめもゆりれろわをんカクコサセタナヌヒフホメモユレロワヲン",
+ "sections": {
+  "val": {
+   "faces": [
+    "Murecho[wght]",
+    "Yomogi-Regular"
+   ],
+   "plate": "一三川井口日中土大山青春海朝語機あきすねのひへむアイエシツマリヤ",
+   "results": {
+    "old": {
+     "flags": [
+      0,
+      0
+     ],
+     "measures": {
+      "iou": 0.2131875,
+      "area_pp": 0.6111792,
+      "pixel_mae": 9.3864434,
+      "center": 19.7834249,
+      "holes": 0.1184211,
+      "closed": 0.0657895,
+      "parts": 0.0789474,
+      "combined": 0.1842105,
+      "empty": 0.0,
+      "face_pp": 5.3952669,
+      "counter_pp": 1.0883336,
+      "white_pp": 0.7043939,
+      "ink_pp": 0.6111792
+     },
+     "time": 5.07435,
+     "hash": {
+      "Murecho[wght]": "3050e5e5d2f35ed5dffc4308f423ff780f00fc43aff35fd58945276bec7eb68f",
+      "Yomogi-Regular": "a68e4e625bc8a292bd4fe5c9d3d6ab3d91200c11bb0e54768773b613e01ed88f"
+     },
+     "iou": [
+      0.1546104,
+      0.2717645
+     ],
+     "cropped": 17,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 0,
+      "families": 2,
+      "equal_weight": 0.0,
+      "interval": [
+       0.0,
+       0.0
+      ]
+     },
+     "full": [
+      16,
+      30,
+      109
+     ],
+     "press": [
+      0,
+      0,
+      85
+     ],
+     "small": [
+      0,
+      1,
+      5
+     ],
+     "large": [
+      0,
+      14,
+      108
+     ]
+    },
+    "main": {
+     "flags": [
+      0,
+      9
+     ],
+     "measures": {
+      "iou": 0.2559951,
+      "area_pp": 0.6725111,
+      "pixel_mae": 8.6437321,
+      "center": 20.4207486,
+      "holes": 0.0789474,
+      "closed": 0.0526316,
+      "parts": 0.0789474,
+      "combined": 0.1447368,
+      "empty": 0.0,
+      "face_pp": 4.8999987,
+      "counter_pp": 0.8143363,
+      "white_pp": 0.5713212,
+      "ink_pp": 0.6725111
+     },
+     "time": 9.5564,
+     "hash": {
+      "Murecho[wght]": "50904b41712f7f3efb9c3f723fae006d24678c681b600751bf46dccdedd778dc",
+      "Yomogi-Regular": "1ad8410845d27c54a7f501144b64fdf23f6997e510f51f44ac270be7cb00e0e5"
+     },
+     "iou": [
+      0.1946514,
+      0.3173389
+     ],
+     "cropped": 30,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 2,
+      "equal_weight": 0.0428077,
+      "interval": [
+       0.0400409,
+       0.0455744
+      ]
+     },
+     "full": [
+      29,
+      46,
+      133
+     ],
+     "remaining": {
+      "Murecho[wght]": [
+       [
+        "ね",
+        65,
+        1,
+        1,
+        2,
+        1
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        3,
+        0
+       ],
+       [
+        "ゼ",
+        140,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ワ",
+        191,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ヮ",
+        256,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "；",
+        301,
+        2,
+        0,
+        2,
+        3
+       ],
+       [
+        "お",
+        322,
+        2,
+        2,
+        3,
+        2
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        0
+       ],
+       [
+        "き",
+        325,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "せ",
+        330,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        3,
+        1
+       ],
+       [
+        "た",
+        333,
+        3,
+        1,
+        4,
+        0
+       ],
+       [
+        "ち",
+        334,
+        1,
+        1,
+        2,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        3,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "ふ",
+        344,
+        1,
+        1,
+        3,
+        1
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "む",
+        349,
+        1,
+        2,
+        4,
+        1
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        3,
+        0
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        2,
+        1
+       ],
+       [
+        "わ",
+        363,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        3,
+        0
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "ア",
+        366,
+        1,
+        0,
+        2,
+        0
+       ]
+      ],
+      "Yomogi-Regular": [
+       [
+        "ね",
+        65,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ]
+     }
+    },
+    "display": {
+     "flags": [
+      0,
+      9
+     ],
+     "measures": {
+      "iou": 0.2560677,
+      "area_pp": 0.6773013,
+      "pixel_mae": 8.6458278,
+      "center": 20.4310204,
+      "holes": 0.0921053,
+      "closed": 0.0657895,
+      "parts": 0.0526316,
+      "combined": 0.1447368,
+      "empty": 0.0,
+      "face_pp": 4.8999987,
+      "counter_pp": 0.814472,
+      "white_pp": 0.5714015,
+      "ink_pp": 0.6773013
+     },
+     "time": 10.3306,
+     "hash": {
+      "Murecho[wght]": "44b1346feb3e68b761baaa150227888bab6bb6c5460bddd9b93f32ccf26ca7ad",
+      "Yomogi-Regular": "47ce190c6d8a60e5a98ce134207f6376ee6a9c5190c8cdb92a91b6ee158a94a7"
+     },
+     "iou": [
+      0.1949838,
+      0.3171516
+     ],
+     "cropped": 1,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 2,
+      "equal_weight": 0.0428803,
+      "interval": [
+       0.0403734,
+       0.0453872
+      ]
+     },
+     "full": [
+      0,
+      19,
+      128
+     ],
+     "remaining": {
+      "Murecho[wght]": [],
+      "Yomogi-Regular": []
+     }
+    },
+    "book": {
+     "flags": [
+      0,
+      9
+     ],
+     "measures": {
+      "iou": 0.2561149,
+      "area_pp": 0.6802252,
+      "pixel_mae": 8.6459513,
+      "center": 20.445887,
+      "holes": 0.0921053,
+      "closed": 0.0657895,
+      "parts": 0.0526316,
+      "combined": 0.1447368,
+      "empty": 0.0,
+      "face_pp": 4.8999987,
+      "counter_pp": 0.8143428,
+      "white_pp": 0.5713212,
+      "ink_pp": 0.6802252
+     },
+     "time": 11.4427,
+     "hash": {
+      "Murecho[wght]": "440731ad8b95966f2302ca78511c6fcb4003c5894865d0d3088173e6db889fe7",
+      "Yomogi-Regular": "183179463891b79b0f7f439e2bd4cb2e55c78aec7cde0c4f2bd1b5c799720323"
+     },
+     "iou": [
+      0.1951467,
+      0.3170832
+     ],
+     "cropped": 1,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 2,
+      "equal_weight": 0.0429275,
+      "interval": [
+       0.0405362,
+       0.0453188
+      ]
+     },
+     "full": [
+      0,
+      1,
+      106
+     ],
+     "remaining": {
+      "Murecho[wght]": [
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        2
+       ]
+      ],
+      "Yomogi-Regular": []
+     }
+    },
+    "fine": {
+     "flags": [
+      0,
+      9
+     ],
+     "measures": {
+      "iou": 0.2566909,
+      "area_pp": 0.7049523,
+      "pixel_mae": 8.6610088,
+      "center": 20.6701443,
+      "holes": 0.0921053,
+      "closed": 0.0657895,
+      "parts": 0.0526316,
+      "combined": 0.1447368,
+      "empty": 0.0,
+      "face_pp": 4.8930921,
+      "counter_pp": 0.8179651,
+      "white_pp": 0.5735698,
+      "ink_pp": 0.7049523
+     },
+     "time": 15.4551,
+     "hash": {
+      "Murecho[wght]": "b4f6e160b04ab7f064a094a13d460c96252ff38bd5430ac4f869d48d8365dee5",
+      "Yomogi-Regular": "c46d0a9d8017f1479ca18a69b9cd4c2d16468a86949b35ee3958237a473f1ab6"
+     },
+     "iou": [
+      0.196391,
+      0.3169908
+     ],
+     "cropped": 3,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 2,
+      "equal_weight": 0.0435034,
+      "interval": [
+       0.0417806,
+       0.0452263
+      ]
+     },
+     "full": [
+      2,
+      3,
+      9
+     ],
+     "remaining": {
+      "Murecho[wght]": [
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        5,
+        0
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ヸ",
+        200,
+        3,
+        1,
+        4,
+        1
+       ],
+       [
+        "ヶ",
+        258,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        2,
+        1
+       ],
+       [
+        "は",
+        340,
+        2,
+        2,
+        3,
+        2
+       ],
+       [
+        "ふ",
+        344,
+        1,
+        1,
+        3,
+        1
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        3,
+        0
+       ]
+      ],
+      "Yomogi-Regular": []
+     }
+    },
+    "student": {
+     "flags": [
+      0,
+      13
+     ],
+     "measures": {
+      "iou": 0.2544739,
+      "area_pp": 0.6736388,
+      "pixel_mae": 8.6595442,
+      "center": 20.6280211,
+      "holes": 0.0789474,
+      "closed": 0.0526316,
+      "parts": 0.0921053,
+      "combined": 0.1578947,
+      "empty": 0.0,
+      "face_pp": 4.9799869,
+      "counter_pp": 0.8065384,
+      "white_pp": 0.5861784,
+      "ink_pp": 0.6736388
+     },
+     "time": 6.536,
+     "hash": {
+      "Murecho[wght]": "1971509f28319885199dc6990b88a861983f4a07bf2e93ed57b600eb91ee333d",
+      "Yomogi-Regular": "470a20d61a582e46b4e0d690cf39b6ef96eeae6e9290e03e21c8fb5252e1167f"
+     },
+     "iou": [
+      0.1909128,
+      0.3180349
+     ],
+     "cropped": 32,
+     "commands": 283134,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 2,
+      "equal_weight": 0.0412864,
+      "interval": [
+       0.0363024,
+       0.0462704
+      ]
+     }
+    }
+   }
+  },
+  "test": {
+   "faces": [
+    "BIZUDGothic-Bold",
+    "BIZUDGothic-Regular",
+    "BIZUDMincho-Bold",
+    "BIZUDMincho-Regular",
+    "HinaMincho-Regular",
+    "IBMPlexSansJP-Regular",
+    "SawarabiGothic-Regular",
+    "HachiMaruPop-Regular",
+    "KleeOne-Regular",
+    "KleeOne-SemiBold",
+    "SawarabiMincho-Regular",
+    "YujiBoku-Regular",
+    "YujiSyuku-Regular"
+   ],
+   "plate": "一三川井口日中土大山青春海朝語機あきすねのひへむアイエシツマリヤ",
+   "results": {
+    "old": {
+     "flags": [
+      0,
+      0
+     ],
+     "measures": {
+      "iou": 0.5469077,
+      "area_pp": 0.6919448,
+      "pixel_mae": 8.6302603,
+      "center": 19.0752986,
+      "holes": 0.1255061,
+      "closed": 0.1862348,
+      "parts": 0.0668016,
+      "combined": 0.1801619,
+      "empty": 0.0,
+      "face_pp": 3.0839928,
+      "counter_pp": 0.5608563,
+      "white_pp": 0.347332,
+      "ink_pp": 0.6919448
+     },
+     "time": 4.2116,
+     "hash": {
+      "BIZUDGothic-Bold": "b2ed7f60f8f0a36b7d37b7cb884ee3c4efff0b37db33ab738684d632bb4934ca",
+      "BIZUDGothic-Regular": "835d26b5c88e47d9d3df35909b4ca34e470d13b810ba25139fd256f759ac76a7",
+      "BIZUDMincho-Bold": "1fd7e8cec192603b8a1d9e913cecc2175c7209d7bd16190183b6a6c16f71c1c6",
+      "BIZUDMincho-Regular": "b02b41cc12202a6da57b201310f7ce038c3fa724aabee09931000749adf9fdc8",
+      "HinaMincho-Regular": "2e2f991968a5f509e13a2a9b6aedd67834bf672effb8f072787e77ee0a6478b7",
+      "IBMPlexSansJP-Regular": "96d7636d946dc959b028e110778e63e7333bb2469d801a21da54df8b34db3d7d",
+      "SawarabiGothic-Regular": "99370112d041f5460cc13dfa1bc60b6dc2e0172af67162511a96c155f3548a2e",
+      "HachiMaruPop-Regular": "a8f64ac7acf806aff24c4470c656190b1260e583541e360196bcfeae83c524a6",
+      "KleeOne-Regular": "512fec67fe695eb28b6c3d4b00e5f864fef347c0e8b432b7492c99785bccaf8c",
+      "KleeOne-SemiBold": "17cdc2c4a73f9357f45cfaa9c034399510bace2c13d8ee2354e2cfc3244f3bfa",
+      "SawarabiMincho-Regular": "89142506a98792e4eac3db5251f22b184aec5f215874dab144e671b5a74ad850",
+      "YujiBoku-Regular": "e6f24eedd4578ffe4c3393766f97429c2ecbab0d4cd386850f47171522f0ad8f",
+      "YujiSyuku-Regular": "efd7751d482417dd412a8fc0e77f5525bad9418680c553977035c54207f9761b"
+     },
+     "iou": [
+      0.7368187,
+      0.6675704,
+      0.7174727,
+      0.5557493,
+      0.4473735,
+      0.6633493,
+      0.6569834,
+      0.2579124,
+      0.4795469,
+      0.5656483,
+      0.521086,
+      0.335868,
+      0.5044212
+     ],
+     "cropped": 92,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 0,
+      "families": 8,
+      "equal_weight": 0.0,
+      "interval": [
+       0.0,
+       0.0
+      ]
+     },
+     "full": [
+      87,
+      113,
+      205
+     ],
+     "press": [
+      1,
+      1,
+      122
+     ],
+     "small": [
+      3,
+      2,
+      2
+     ],
+     "large": [
+      1,
+      57,
+      171
+     ]
+    },
+    "main": {
+     "flags": [
+      2,
+      13
+     ],
+     "measures": {
+      "iou": 0.5716135,
+      "area_pp": 0.6845618,
+      "pixel_mae": 8.0394894,
+      "center": 18.8865922,
+      "holes": 0.1214575,
+      "closed": 0.1842105,
+      "parts": 0.0668016,
+      "combined": 0.1740891,
+      "empty": 0.0,
+      "face_pp": 3.1580504,
+      "counter_pp": 0.495922,
+      "white_pp": 0.3267234,
+      "ink_pp": 0.6845618
+     },
+     "time": 8.9593,
+     "hash": {
+      "BIZUDGothic-Bold": "92d36f124b78bbc7f6c9a450f785887b8dd72d7fc765cb56666165527a4aab9d",
+      "BIZUDGothic-Regular": "6cda7eb5748a76dd33016f58c20db2e91e322eb6bcb9628936a7381be3244df3",
+      "BIZUDMincho-Bold": "0fb121a1d1c8d7c172c8d2aaef5974afb60c1917d167ca3a276227581a8cd165",
+      "BIZUDMincho-Regular": "ae46295c5f12b7a12e7966bf6ca9b2867b1dffc8c4ec614c44029c18ec420b35",
+      "HinaMincho-Regular": "75fe8a0ef2eac53451747b401f0ba52e44677493c7e215b8d94f6a5ca0494483",
+      "IBMPlexSansJP-Regular": "7dd58d11ed8e44ddf09176249485544c7b855151b725665105b8b8470b98c6b5",
+      "SawarabiGothic-Regular": "147e2cc7805c6e239e77ffefd46d733070ea84ee4d53da121368b3f6945051d4",
+      "HachiMaruPop-Regular": "1fddca934c2f68751982c14e7720fd20ec436421f2a744d617101770b12e7933",
+      "KleeOne-Regular": "7c60f661c0f0f1462570a6e1297bd1b3a296fc2f9421064d22011c31dda64db1",
+      "KleeOne-SemiBold": "67c625b5a0e9b961f6b0894ee3ad4240d59bfb3e3ae64e31177c90ae1a604359",
+      "SawarabiMincho-Regular": "be368ec5b514fa89709cd921f252bca081e61c1fcff6f9330034b408886c7f80",
+      "YujiBoku-Regular": "79140d71b18690392ebd44d7a517f407c4e9fa2ab10467bdec1b702642eebc15",
+      "YujiSyuku-Regular": "90560aeee532192da78195dadb6e04d6d9a21f357959c6f5e3f81ac5f6ae0b38"
+     },
+     "iou": [
+      0.7489539,
+      0.678462,
+      0.7317353,
+      0.5904957,
+      0.4870852,
+      0.6717053,
+      0.6587932,
+      0.2790708,
+      0.4992079,
+      0.5878984,
+      0.5627361,
+      0.3876896,
+      0.5471422
+     ],
+     "cropped": 93,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 13,
+      "families": 8,
+      "equal_weight": 0.0248652,
+      "interval": [
+       0.0143028,
+       0.0355811
+      ]
+     },
+     "full": [
+      88,
+      143,
+      228
+     ],
+     "remaining": {
+      "BIZUDGothic-Bold": [
+       [
+        "な",
+        336,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "や",
+        354,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "BIZUDGothic-Regular": [
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "BIZUDMincho-Bold": [
+       [
+        "え",
+        28,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ネ",
+        157,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "お",
+        322,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "も",
+        352,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "り",
+        359,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "BIZUDMincho-Regular": [
+       [
+        "ぴ",
+        72,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        0
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "れ",
+        360,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "HinaMincho-Regular": [
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "IBMPlexSansJP-Regular": [
+       [
+        "ひ",
+        70,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "た",
+        333,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "れ",
+        360,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "SawarabiGothic-Regular": [
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "HachiMaruPop-Regular": [
+       [
+        "ち",
+        53,
+        1,
+        1,
+        3,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        1,
+        4,
+        0
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゎ",
+        244,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "；",
+        301,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "な",
+        336,
+        2,
+        2,
+        3,
+        1
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        1
+       ]
+      ],
+      "KleeOne-Regular": [
+       [
+        "せ",
+        330,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "KleeOne-SemiBold": [
+       [
+        "も",
+        86,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "せ",
+        330,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "SawarabiMincho-Regular": [
+       [
+        "え",
+        28,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        3
+       ],
+       [
+        "き",
+        325,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "YujiBoku-Regular": [
+       [
+        "せ",
+        47,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "れ",
+        96,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        4
+       ]
+      ],
+      "YujiSyuku-Regular": [
+       [
+        "そ",
+        49,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ネ",
+        369,
+        2,
+        0,
+        1,
+        0
+       ]
+      ]
+     }
+    },
+    "display": {
+     "flags": [
+      2,
+      13
+     ],
+     "measures": {
+      "iou": 0.5715527,
+      "area_pp": 0.6854351,
+      "pixel_mae": 8.0396284,
+      "center": 18.8917419,
+      "holes": 0.1234818,
+      "closed": 0.1923077,
+      "parts": 0.0668016,
+      "combined": 0.1740891,
+      "empty": 0.0,
+      "face_pp": 3.1580504,
+      "counter_pp": 0.4957656,
+      "white_pp": 0.3266493,
+      "ink_pp": 0.6854351
+     },
+     "time": 9.5314,
+     "hash": {
+      "BIZUDGothic-Bold": "a07ea0b6f9972151e83ad74f7dbfcf7379abdb83b18ad5308463b1f7d178bb4b",
+      "BIZUDGothic-Regular": "ef1cea5ea599a3c521c0c04ea5711f2ff9db90ec47448a636353118aa55b04f3",
+      "BIZUDMincho-Bold": "4eac887b565332f77e1521e0317b86d0d3c55a84b6e59e37cb1fcb5ef533dd3f",
+      "BIZUDMincho-Regular": "c9d63853370a42f4f5895d5095a34d6825ea831f0d9b7ca83c9e8c97b09ad964",
+      "HinaMincho-Regular": "d52364d9a3a29b4f32be53a9db0705a66e4ca85df7b5e15119a0df91caed6d30",
+      "IBMPlexSansJP-Regular": "553e437627380adf3f0c4bc8cc0e611d1170ae23bd508da9269e50b708652273",
+      "SawarabiGothic-Regular": "d43e130a7ea8c8c06f3c3a813b6af96d8b1375d8d24dc11978ddfd502e49e9ec",
+      "HachiMaruPop-Regular": "7f1d57cd5a3a293ee3c9b3d8847b9317de9c4273769a7aef93da794b869b7889",
+      "KleeOne-Regular": "cad0e5713a94230866282a5d177271e8d57f510903fd920cae055c59ef532c7b",
+      "KleeOne-SemiBold": "020c744f64c9cd320d7852cdf0a6a32c790a8f1d4bc21ef33b7b20ae5a6e940e",
+      "SawarabiMincho-Regular": "a4cf94dd6ecb8137e3316f7af475cf173b6708f2cad6289db656743c1654f948",
+      "YujiBoku-Regular": "3a6fc5612a54200d5de1cfab2b660d4000661da4cc362042b6209cfd6ee84636",
+      "YujiSyuku-Regular": "5c2f53ee95bf405925b623aa6b31533092ea149733a072a26e552b20a6b0e7dc"
+     },
+     "iou": [
+      0.7489593,
+      0.6785469,
+      0.7316826,
+      0.5905797,
+      0.4869176,
+      0.6715694,
+      0.6587535,
+      0.2790391,
+      0.4991646,
+      0.5878521,
+      0.5625272,
+      0.3875595,
+      0.5470331
+     ],
+     "cropped": 6,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 13,
+      "families": 8,
+      "equal_weight": 0.0247755,
+      "interval": [
+       0.0142591,
+       0.0354614
+      ]
+     },
+     "full": [
+      1,
+      58,
+      182
+     ],
+     "remaining": {
+      "BIZUDGothic-Bold": [],
+      "BIZUDGothic-Regular": [],
+      "BIZUDMincho-Bold": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ]
+      ],
+      "BIZUDMincho-Regular": [],
+      "HinaMincho-Regular": [],
+      "IBMPlexSansJP-Regular": [],
+      "SawarabiGothic-Regular": [],
+      "HachiMaruPop-Regular": [],
+      "KleeOne-Regular": [],
+      "KleeOne-SemiBold": [],
+      "SawarabiMincho-Regular": [],
+      "YujiBoku-Regular": [],
+      "YujiSyuku-Regular": []
+     }
+    },
+    "book": {
+     "flags": [
+      2,
+      13
+     ],
+     "measures": {
+      "iou": 0.5714737,
+      "area_pp": 0.6862873,
+      "pixel_mae": 8.0405409,
+      "center": 18.8901018,
+      "holes": 0.1234818,
+      "closed": 0.1923077,
+      "parts": 0.0668016,
+      "combined": 0.1740891,
+      "empty": 0.0,
+      "face_pp": 3.1580504,
+      "counter_pp": 0.4956367,
+      "white_pp": 0.3265875,
+      "ink_pp": 0.6862873
+     },
+     "time": 10.2589,
+     "hash": {
+      "BIZUDGothic-Bold": "e4128673382bb4ccbb614382984f7ff57cfe0ad0ee963c29a5b8a01a14ad6f65",
+      "BIZUDGothic-Regular": "4d35dae6fbf505b5bfbce84fb6017cb9e67e60c335ab311b6604f2b0856c6661",
+      "BIZUDMincho-Bold": "55ff52b6d3f9ff8eff6c94bef2bbce6ff535009dfdd48858279b0b054aa8e0e5",
+      "BIZUDMincho-Regular": "4f770a36cc241eb216750a100a98272745be06e04cc9b15e23b6744ed531a48d",
+      "HinaMincho-Regular": "b303e5350ff6d7c31349d9546eb52a3227816049ae3dc0aa1faa33ceec94ea70",
+      "IBMPlexSansJP-Regular": "855141df008724309e59912352ccd856f19c237e76f682dc2fbc0206c8735432",
+      "SawarabiGothic-Regular": "feb55c748faee9f7c48fd45607681665f2b4885b2e819e4d79b7806242f226d7",
+      "HachiMaruPop-Regular": "f7f719c83096e3b87fbb0553d463093c4c92ad764f0b58683df78b1eaa2e9f2c",
+      "KleeOne-Regular": "0de901f53ad5fdcf3537e13c9bb601407a3925ca7f969b81f70f60cdcfdb1d5b",
+      "KleeOne-SemiBold": "747e9ea8ad639a1b4502fee93959fe5190dd5727defe351efa5e7d39b08c3680",
+      "SawarabiMincho-Regular": "2357b55032d4a2a11af0b85b1c24f8a58a96c962d917f566489b6eb8ddacb38e",
+      "YujiBoku-Regular": "2a90a02e9855926306e48ef221e10da4b662ad0fc5ddc2dd04ef36c0ad37e6f4",
+      "YujiSyuku-Regular": "6a9c774aa77494c397b6b1d97b10854a51442105699af7d655f4ce1e51b1eab5"
+     },
+     "iou": [
+      0.7489952,
+      0.6784476,
+      0.7316311,
+      0.5905786,
+      0.4868066,
+      0.6715516,
+      0.6584807,
+      0.2788365,
+      0.4990244,
+      0.5877708,
+      0.5625088,
+      0.3875359,
+      0.5469908
+     ],
+     "cropped": 6,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 13,
+      "families": 8,
+      "equal_weight": 0.0246761,
+      "interval": [
+       0.0141053,
+       0.0353857
+      ]
+     },
+     "full": [
+      1,
+      3,
+      132
+     ],
+     "remaining": {
+      "BIZUDGothic-Bold": [],
+      "BIZUDGothic-Regular": [],
+      "BIZUDMincho-Bold": [
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "BIZUDMincho-Regular": [],
+      "HinaMincho-Regular": [],
+      "IBMPlexSansJP-Regular": [],
+      "SawarabiGothic-Regular": [],
+      "HachiMaruPop-Regular": [],
+      "KleeOne-Regular": [],
+      "KleeOne-SemiBold": [],
+      "SawarabiMincho-Regular": [
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ]
+      ],
+      "YujiBoku-Regular": [],
+      "YujiSyuku-Regular": [
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ]
+      ]
+     }
+    },
+    "fine": {
+     "flags": [
+      2,
+      13
+     ],
+     "measures": {
+      "iou": 0.5714046,
+      "area_pp": 0.6881267,
+      "pixel_mae": 8.0425549,
+      "center": 18.8803575,
+      "holes": 0.1255061,
+      "closed": 0.1923077,
+      "parts": 0.0668016,
+      "combined": 0.1761134,
+      "empty": 0.0,
+      "face_pp": 3.1580504,
+      "counter_pp": 0.4950182,
+      "white_pp": 0.3262292,
+      "ink_pp": 0.6881267
+     },
+     "time": 12.7187,
+     "hash": {
+      "BIZUDGothic-Bold": "e371b1152df281c5ce83efea428c01162e761993bd8a3f56c234183bbc94a83d",
+      "BIZUDGothic-Regular": "7b34f2414948369b27270461338ba1789519afc28be107b3d6eee00984cb6b6d",
+      "BIZUDMincho-Bold": "300e04b941a4eec059969da7330052d38615f3f46f175811f8d1f0e7be433cf7",
+      "BIZUDMincho-Regular": "db6f52a18f99ec5718d8b9d89cbbc14a3aaa7d4c06598f769077916ca7f5c09c",
+      "HinaMincho-Regular": "64035214ee634782b73d22810786559ee0ce6b9b6e4fab2b9fb758093f15f794",
+      "IBMPlexSansJP-Regular": "3d7f7ba8ec24f61b01c77feecffc30efd130aee6759d3b437b104d93368ee6f2",
+      "SawarabiGothic-Regular": "c4f1a6410fefad79aff316c0d5ff43cc036d831557690bbfe165e09fc6c799da",
+      "HachiMaruPop-Regular": "80661d9150f39a46e1c8ca955f69951c00b132bf878bfcdd83026e69a47d2c17",
+      "KleeOne-Regular": "966c104e4d14d62dd0e2c1a8b73b95a3a48f4803a3c6621f664ed186bfacd608",
+      "KleeOne-SemiBold": "a74304161ca1cdfa77041a67add02ab7770b12e5e9f0c97146747c1090850b90",
+      "SawarabiMincho-Regular": "9cabd3604ed0d643bc3369bf215eef418ea6d7e2e1c9096960812b078ed05a67",
+      "YujiBoku-Regular": "d0b0c42c42b96d73d4177578e2ea1a2d0b0a29bccc7919303e45bfd47383163f",
+      "YujiSyuku-Regular": "df8d2e5119b832ea9b04b5d7a473d3de5e01cb4e32fc9f197eab091b9db280f4"
+     },
+     "iou": [
+      0.748915,
+      0.6783942,
+      0.7315581,
+      0.5905688,
+      0.4866303,
+      0.6716442,
+      0.6584204,
+      0.2788633,
+      0.4989051,
+      0.5877098,
+      0.5622709,
+      0.3875577,
+      0.5468223
+     ],
+     "cropped": 8,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 13,
+      "families": 8,
+      "equal_weight": 0.0246045,
+      "interval": [
+       0.0140737,
+       0.0352695
+      ]
+     },
+     "full": [
+      3,
+      5,
+      2
+     ],
+     "remaining": {
+      "BIZUDGothic-Bold": [
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ]
+      ],
+      "BIZUDGothic-Regular": [],
+      "BIZUDMincho-Bold": [
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ]
+      ],
+      "BIZUDMincho-Regular": [],
+      "HinaMincho-Regular": [],
+      "IBMPlexSansJP-Regular": [],
+      "SawarabiGothic-Regular": [],
+      "HachiMaruPop-Regular": [],
+      "KleeOne-Regular": [],
+      "KleeOne-SemiBold": [],
+      "SawarabiMincho-Regular": [],
+      "YujiBoku-Regular": [],
+      "YujiSyuku-Regular": []
+     }
+    },
+    "student": {
+     "flags": [
+      2,
+      12
+     ],
+     "measures": {
+      "iou": 0.5720453,
+      "area_pp": 0.6910478,
+      "pixel_mae": 8.0252117,
+      "center": 18.9334928,
+      "holes": 0.1295547,
+      "closed": 0.1842105,
+      "parts": 0.0647773,
+      "combined": 0.1821862,
+      "empty": 0.0,
+      "face_pp": 3.1376518,
+      "counter_pp": 0.4887068,
+      "white_pp": 0.3225844,
+      "ink_pp": 0.6910478
+     },
+     "time": 5.9369,
+     "hash": {
+      "BIZUDGothic-Bold": "95fd06a2fd959de2cb4b86bcd74c3e02878b897cd91dcb298c3e8f937834350d",
+      "BIZUDGothic-Regular": "0ed22b3e99943044a73b130becd9f543be1c7ffb897463791f8eec08c21c3015",
+      "BIZUDMincho-Bold": "315eec379648b16bafdc8f1ee2c8c9363b06f618638d3e5cf8049441463db1b8",
+      "BIZUDMincho-Regular": "e3ba7d7cfbf82780e98eb5439ae3bc005dec41c0f7b6204f0bc19cdad1a417ac",
+      "HinaMincho-Regular": "e2d1c1095e48407cc7d045b5cb9008d8d49d10426ddb959e30eeb41d8409253c",
+      "IBMPlexSansJP-Regular": "4305f30f389768083eff0c20aab094932631f2454471f1b468d8bfb42148a994",
+      "SawarabiGothic-Regular": "45d51eaf6fba4da12b9e339ca4fed7f6851aba1d4d49916b96ffe1363749a6bf",
+      "HachiMaruPop-Regular": "171cd51e7fc698ceb80b99fa4f5045331047c373a5bd64645b3029dd4baed735",
+      "KleeOne-Regular": "33a94b3d3a10b8a0b0e69ea0b93c816ade3d4f54ff7d18e7a1c2963a5fd0635d",
+      "KleeOne-SemiBold": "722247676d8b51c2148813bf9336b8dac190df931a3fc0153cdd478d6e9b65f1",
+      "SawarabiMincho-Regular": "cb5d667db34c1419e0b60b0150b27d02e517cc10cfb6ce23f460395fa72dac71",
+      "YujiBoku-Regular": "f7d6f800028391a1d9c985b900c955d94dec434d0563c9edd356880e714a2583",
+      "YujiSyuku-Regular": "1395e0347cb2d07795e961a546f59b6f4a878c29b4385df36819ff70588a41cd"
+     },
+     "iou": [
+      0.7465415,
+      0.6752409,
+      0.7307604,
+      0.5906094,
+      0.4814958,
+      0.6754221,
+      0.6648523,
+      0.2773391,
+      0.5062115,
+      0.5887286,
+      0.5631364,
+      0.3878252,
+      0.5484256
+     ],
+     "cropped": 93,
+     "commands": 1863336,
+     "maximum": 1e-06,
+     "substitutions": 2561,
+     "family": {
+      "better": 13,
+      "families": 8,
+      "equal_weight": 0.0255974,
+      "interval": [
+       0.0165357,
+       0.0352636
+      ]
+     }
+    }
+   }
+  },
+  "final": {
+   "faces": [
+    "ipaexg",
+    "ipaexm"
+   ],
+   "plate": "一三川井口日中土大山青春海朝語機あきすねのひへむアイエシツマリヤ",
+   "results": {
+    "old": {
+     "flags": [
+      0,
+      0
+     ],
+     "measures": {
+      "iou": 0.6456092,
+      "area_pp": 0.3169466,
+      "pixel_mae": 5.7543488,
+      "center": 10.6380956,
+      "holes": 0.0921053,
+      "closed": 0.1052632,
+      "parts": 0.0394737,
+      "combined": 0.1315789,
+      "empty": 0.0,
+      "face_pp": 2.2423995,
+      "counter_pp": 0.3807106,
+      "white_pp": 0.2188432,
+      "ink_pp": 0.3169466
+     },
+     "time": 4.07825,
+     "hash": {
+      "ipaexg": "23c07d5d499c981fefcfb683112b03c82505f84590003aef24be2d7a46bc07f7",
+      "ipaexm": "84ad8065ddf009c5ef631ab60d5f8e209a6f0d3fa39db502c3d98a138541e90f"
+     },
+     "iou": [
+      0.7224501,
+      0.5687682
+     ],
+     "cropped": 15,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 0,
+      "families": 1,
+      "equal_weight": 0.0,
+      "interval": [
+       0.0,
+       0.0
+      ]
+     },
+     "full": [
+      15,
+      15,
+      24
+     ],
+     "press": [
+      0,
+      0,
+      8
+     ],
+     "small": [
+      0,
+      0,
+      0
+     ],
+     "large": [
+      0,
+      6,
+      15
+     ]
+    },
+    "main": {
+     "flags": [
+      0,
+      2
+     ],
+     "measures": {
+      "iou": 0.6766541,
+      "area_pp": 0.3282221,
+      "pixel_mae": 5.1459148,
+      "center": 10.4290282,
+      "holes": 0.1052632,
+      "closed": 0.0921053,
+      "parts": 0.0394737,
+      "combined": 0.1447368,
+      "empty": 0.0,
+      "face_pp": 2.0425094,
+      "counter_pp": 0.3417657,
+      "white_pp": 0.1832661,
+      "ink_pp": 0.3282221
+     },
+     "time": 8.48375,
+     "hash": {
+      "ipaexg": "68d29930bbe7ce7d19b73dde3abb6829b21ce634e1a887b5ee1f0028e25b0d63",
+      "ipaexm": "e90dbade242b2703f2b82e28e0eccdeb5d33f4338973a02621a8c85969f9cce0"
+     },
+     "iou": [
+      0.7349698,
+      0.6183383
+     ],
+     "cropped": 14,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 1,
+      "equal_weight": 0.0310449,
+      "interval": [
+       0.0310449,
+       0.0310449
+      ]
+     },
+     "full": [
+      14,
+      19,
+      32
+     ],
+     "remaining": {
+      "ipaexg": [
+       [
+        "そ",
+        49,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "る",
+        95,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "ipaexm": [
+       [
+        "れ",
+        96,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "れ",
+        360,
+        1,
+        1,
+        1,
+        2
+       ]
+      ]
+     }
+    },
+    "display": {
+     "flags": [
+      0,
+      2
+     ],
+     "measures": {
+      "iou": 0.6765886,
+      "area_pp": 0.3284186,
+      "pixel_mae": 5.1454673,
+      "center": 10.4280141,
+      "holes": 0.0921053,
+      "closed": 0.1052632,
+      "parts": 0.0263158,
+      "combined": 0.1184211,
+      "empty": 0.0,
+      "face_pp": 2.0425094,
+      "counter_pp": 0.3415956,
+      "white_pp": 0.1831858,
+      "ink_pp": 0.3284186
+     },
+     "time": 9.2158,
+     "hash": {
+      "ipaexg": "d3a30e13dff97f3c6e0199af1ceaaebc45dffd60074aafabff9929375e049f8f",
+      "ipaexm": "ce92ee1127b35b87713ea31786f241fb4af87c3b53a42c1bdd99264bb7c5a2e5"
+     },
+     "iou": [
+      0.7348159,
+      0.6183613
+     ],
+     "cropped": 0,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 1,
+      "equal_weight": 0.0309794,
+      "interval": [
+       0.0309794,
+       0.0309794
+      ]
+     },
+     "full": [
+      0,
+      13,
+      21
+     ],
+     "remaining": {
+      "ipaexg": [],
+      "ipaexm": []
+     }
+    },
+    "book": {
+     "flags": [
+      0,
+      2
+     ],
+     "measures": {
+      "iou": 0.6765391,
+      "area_pp": 0.3262502,
+      "pixel_mae": 5.1462469,
+      "center": 10.4194664,
+      "holes": 0.0921053,
+      "closed": 0.1052632,
+      "parts": 0.0263158,
+      "combined": 0.1184211,
+      "empty": 0.0,
+      "face_pp": 2.0425094,
+      "counter_pp": 0.3415956,
+      "white_pp": 0.1831858,
+      "ink_pp": 0.3262502
+     },
+     "time": 9.76555,
+     "hash": {
+      "ipaexg": "5cf5d2ec0e7f0c50cd21d2994282ef95902757a62e414733485f7f284c91dbee",
+      "ipaexm": "78dd55229851a5b19d52c16f40bb480604f9046da1114ca44546a844d3e6ee39"
+     },
+     "iou": [
+      0.7348248,
+      0.6182533
+     ],
+     "cropped": 0,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 1,
+      "equal_weight": 0.0309299,
+      "interval": [
+       0.0309299,
+       0.0309299
+      ]
+     },
+     "full": [
+      0,
+      1,
+      17
+     ],
+     "remaining": {
+      "ipaexg": [],
+      "ipaexm": [
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ]
+      ]
+     }
+    },
+    "fine": {
+     "flags": [
+      0,
+      2
+     ],
+     "measures": {
+      "iou": 0.676469,
+      "area_pp": 0.3244356,
+      "pixel_mae": 5.1486378,
+      "center": 10.4023311,
+      "holes": 0.0921053,
+      "closed": 0.1052632,
+      "parts": 0.0263158,
+      "combined": 0.1184211,
+      "empty": 0.0,
+      "face_pp": 2.0425094,
+      "counter_pp": 0.3417327,
+      "white_pp": 0.1831055,
+      "ink_pp": 0.3244356
+     },
+     "time": 12.48615,
+     "hash": {
+      "ipaexg": "191d1f6904d220ae5db387f4c33727b49cf5aa7fe559cfd5fa2204378ba97f88",
+      "ipaexm": "29f4d199c10f7b136256fd536c0b48eeb32aead88fe05be027280f83e5e03671"
+     },
+     "iou": [
+      0.7346802,
+      0.6182578
+     ],
+     "cropped": 0,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 1,
+      "equal_weight": 0.0308598,
+      "interval": [
+       0.0308598,
+       0.0308598
+      ]
+     },
+     "full": [
+      0,
+      0,
+      0
+     ],
+     "remaining": {
+      "ipaexg": [],
+      "ipaexm": []
+     }
+    },
+    "student": {
+     "flags": [
+      0,
+      1
+     ],
+     "measures": {
+      "iou": 0.6751484,
+      "area_pp": 0.3252021,
+      "pixel_mae": 5.1590185,
+      "center": 10.4136401,
+      "holes": 0.0921053,
+      "closed": 0.1052632,
+      "parts": 0.0394737,
+      "combined": 0.1315789,
+      "empty": 0.0,
+      "face_pp": 2.0053261,
+      "counter_pp": 0.3376675,
+      "white_pp": 0.1680073,
+      "ink_pp": 0.3252021
+     },
+     "time": 5.8516,
+     "hash": {
+      "ipaexg": "ae3bd8ad958e6a3b91db654c8af0564a2197251f5c63b5a29f07dd06482a6cbb",
+      "ipaexm": "eeba46f3d076b64105b84c852a675a8533998e0fdde8795b58f1c2b1f2353962"
+     },
+     "iou": [
+      0.7361812,
+      0.6141155
+     ],
+     "cropped": 17,
+     "commands": 291312,
+     "maximum": 1e-06,
+     "substitutions": 394,
+     "family": {
+      "better": 2,
+      "families": 1,
+      "equal_weight": 0.0295392,
+      "interval": [
+       0.0295392,
+       0.0295392
+      ]
+     }
+    }
+   }
+  },
+  "extra": {
+   "faces": [
+    "DelaGothicOne-Regular",
+    "DotGothic16-Regular",
+    "MochiyPopOne-Regular",
+    "PottaOne-Regular",
+    "RampartOne-Regular",
+    "ReggaeOne-Regular",
+    "RocknRollOne-Regular",
+    "Stick-Regular",
+    "TrainOne-Regular"
+   ],
+   "plate": "一三川井口日中土大山青春海朝語機あきすねのひへむアイエシツマリヤ",
+   "results": {
+    "old": {
+     "flags": [
+      0,
+      0
+     ],
+     "measures": {
+      "iou": 0.5206435,
+      "area_pp": 2.1044017,
+      "pixel_mae": 14.853821,
+      "center": 25.7032808,
+      "holes": 0.2426901,
+      "closed": 0.2426901,
+      "parts": 0.2748538,
+      "combined": 0.4532164,
+      "empty": 0.0,
+      "face_pp": 5.5088333,
+      "counter_pp": 4.5548483,
+      "white_pp": 3.2591346,
+      "ink_pp": 2.1044017
+     },
+     "time": 4.3805,
+     "hash": {
+      "DelaGothicOne-Regular": "4b89ddbe35accbd4994a0aa6b8f6f5f487c1af9ab7f9a14e0c2b7195235a2d30",
+      "DotGothic16-Regular": "1e658c0912b709ae2999e33604e85f638be81970ac4aff09eca0fffb110cb318",
+      "MochiyPopOne-Regular": "89fc97bee6ee235bb43f6ec4714fcbf65506fc0f9c64701ea7d90f48ec7ef179",
+      "PottaOne-Regular": "da2efb4f4a688ec19a723dbfca4c4c3d6f0c93aaf0a22da2df34931f6a4e5e87",
+      "RampartOne-Regular": "73d5c35b11a6f35ac0dc97e53d2640235516eabe64a8c544395475a70ec517c9",
+      "ReggaeOne-Regular": "0074ab0ff521b3d958f55ccfeee2edf5fd1b52cfc8ffee4627ef3df82b4d28ba",
+      "RocknRollOne-Regular": "c14063118f68b8556a7f7693ed06648a09b63c6ac6b9b3f368b06e17f9d1160f",
+      "Stick-Regular": "68322114df767321039b4ca3defc4a56233e3a8168e400704fe0d51ee1660dea",
+      "TrainOne-Regular": "2bd4062f9c1fbcea8dec77cab4f0c59f4b2b69f0702a5a08ed342ae4caf5e566"
+     },
+     "iou": [
+      0.6890254,
+      0.4254226,
+      0.6889387,
+      0.6055296,
+      0.3219043,
+      0.5342,
+      0.6926012,
+      0.484365,
+      0.2438047
+     ],
+     "cropped": 300,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 0,
+      "families": 9,
+      "equal_weight": 0.0,
+      "interval": [
+       0.0,
+       0.0
+      ]
+     },
+     "full": [
+      297,
+      307,
+      417
+     ],
+     "press": [
+      8,
+      21,
+      249
+     ],
+     "small": [
+      9,
+      30,
+      68
+     ],
+     "large": [
+      9,
+      143,
+      344
+     ]
+    },
+    "main": {
+     "flags": [
+      2,
+      57
+     ],
+     "measures": {
+      "iou": 0.5281525,
+      "area_pp": 2.2610809,
+      "pixel_mae": 14.4974084,
+      "center": 25.4972198,
+      "holes": 0.2339181,
+      "closed": 0.2309942,
+      "parts": 0.2777778,
+      "combined": 0.4473684,
+      "empty": 0.0,
+      "face_pp": 5.5139731,
+      "counter_pp": 4.5618916,
+      "white_pp": 3.2534772,
+      "ink_pp": 2.2610809
+     },
+     "time": 8.8259,
+     "hash": {
+      "DelaGothicOne-Regular": "7788c041ea8dd9f4816462fec00a7a1319ae6b37148e6915ca6c136891c79182",
+      "DotGothic16-Regular": "da844ca1756dac36c595589d5ce2b4c0ff355ddcea1fef39a4f63b9b8b9785ad",
+      "MochiyPopOne-Regular": "e722f633d4edfa982b3da1dc866f77cca9589d5534a5964575eef20357d75224",
+      "PottaOne-Regular": "68dceb2e0519dd56f629a495ded01adb5833feb35562887b54c62ea1b7528d3e",
+      "RampartOne-Regular": "44c90546525fb175487bbca7e2ac93d28b2603e05e708a2bef013d37862fc0ea",
+      "ReggaeOne-Regular": "d3309ed274f30c6ac0e923d04373037988446b9103ab73630c36503353d96d6e",
+      "RocknRollOne-Regular": "6ffe2170c50463736418518fbc2b7b3d93254f5aefdb9f0610a663c8aa485036",
+      "Stick-Regular": "16c1fa46fb6feeb0e95ff6641f9ee7bbf0c4158c5f3f8fb2c0e876b7ee1c3f80",
+      "TrainOne-Regular": "93975a673b9d8c2819c4ddb126d6bf518dc02552bdef76575e00212a9a75f910"
+     },
+     "iou": [
+      0.6918688,
+      0.4494789,
+      0.7042528,
+      0.6193281,
+      0.3453855,
+      0.5593093,
+      0.7101116,
+      0.4886755,
+      0.1849617
+     ],
+     "cropped": 323,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 8,
+      "families": 9,
+      "equal_weight": 0.007509,
+      "interval": [
+       -0.0107959,
+       0.0196893
+      ]
+     },
+     "full": [
+      320,
+      336,
+      428
+     ],
+     "remaining": {
+      "DelaGothicOne-Regular": [
+       [
+        "ぉ",
+        29,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "お",
+        30,
+        2,
+        2,
+        2,
+        4
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぎ",
+        34,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ざ",
+        42,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "た",
+        51,
+        3,
+        1,
+        2,
+        5
+       ],
+       [
+        "だ",
+        52,
+        5,
+        1,
+        3,
+        7
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        65,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "ひ",
+        70,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ぴ",
+        72,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぶ",
+        74,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぼ",
+        80,
+        5,
+        2,
+        4,
+        2
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        3
+       ],
+       [
+        "を",
+        102,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        1,
+        7
+       ],
+       [
+        "ェ",
+        119,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ォ",
+        121,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ッ",
+        147,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ネ",
+        157,
+        3,
+        0,
+        1,
+        0
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ㇱ",
+        208,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ㇴ",
+        211,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ㇹ",
+        216,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "ァ",
+        247,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゥ",
+        249,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ㇱ",
+        260,
+        3,
+        0,
+        2,
+        8
+       ],
+       [
+        "ㇹ",
+        268,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "す",
+        329,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        333,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "な",
+        336,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ふ",
+        343,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        353,
+        2,
+        0,
+        1,
+        3
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヨ",
+        372,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "DotGothic16-Regular": [
+       [
+        "た",
+        333,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ち",
+        334,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "MochiyPopOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "に",
+        63,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ね",
+        65,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゎ",
+        98,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ",
+        99,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ァ",
+        113,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ァ",
+        247,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "け゚",
+        305,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "お",
+        322,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "PottaOne-Regular": [
+       [
+        "ぁ",
+        21,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "あ",
+        22,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        3
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        4
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        5
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        5
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        4
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        5
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        5
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        5
+       ],
+       [
+        "た",
+        51,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        4
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        10
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        5
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        2
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        5
+       ],
+       [
+        "ゎ",
+        98,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        3
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        3
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ぁ",
+        235,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ゎ",
+        244,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        5
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        4
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        333,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "も",
+        352,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ネ",
+        370,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヨ",
+        372,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "RampartOne-Regular": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "せ",
+        47,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "て",
+        58,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ね",
+        65,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ひ",
+        70,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ふ",
+        73,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "る",
+        95,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "を",
+        102,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "ゅ",
+        242,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "さ",
+        328,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "ReggaeOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "そ",
+        49,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "た",
+        51,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "ょ",
+        91,
+        2,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ゖ",
+        106,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ネ",
+        157,
+        2,
+        0,
+        1,
+        4
+       ],
+       [
+        "ょ",
+        243,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "お",
+        322,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "た",
+        333,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "RocknRollOne-Regular": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "だ",
+        52,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ひ",
+        70,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "び",
+        71,
+        4,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぴ",
+        72,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ょ",
+        91,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "る",
+        95,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        162,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ビ",
+        163,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ピ",
+        164,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ョ",
+        183,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇶ",
+        213,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ょ",
+        243,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ョ",
+        255,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇶ",
+        265,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "Stick-Regular": [
+       [
+        "ぁ",
+        21,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "え",
+        28,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "た",
+        51,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "だ",
+        52,
+        4,
+        0,
+        4,
+        1
+       ],
+       [
+        "ひ",
+        70,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "び",
+        71,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぴ",
+        72,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ゃ",
+        87,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヒ",
+        162,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ビ",
+        163,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ピ",
+        164,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ョ",
+        183,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇶ",
+        213,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ョ",
+        255,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇶ",
+        265,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "そ",
+        331,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "TrainOne-Regular": [
+       [
+        "せ",
+        47,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "そ",
+        49,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        51,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        4,
+        0,
+        4,
+        1
+       ],
+       [
+        "て",
+        58,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ね",
+        65,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        1,
+        1,
+        3
+       ],
+       [
+        "ゆ",
+        90,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "り",
+        94,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "れ",
+        96,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "を",
+        102,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ォ",
+        121,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゅ",
+        242,
+        1,
+        1,
+        1,
+        4
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        3,
+        2
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        0
+       ],
+       [
+        "そ",
+        331,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "や",
+        354,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "れ",
+        360,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        363,
+        1,
+        1,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ]
+      ]
+     }
+    },
+    "display": {
+     "flags": [
+      2,
+      57
+     ],
+     "measures": {
+      "iou": 0.5280354,
+      "area_pp": 2.2655713,
+      "pixel_mae": 14.4982243,
+      "center": 25.4887236,
+      "holes": 0.2105263,
+      "closed": 0.2426901,
+      "parts": 0.2807018,
+      "combined": 0.4385965,
+      "empty": 0.0,
+      "face_pp": 5.5139731,
+      "counter_pp": 4.5401845,
+      "white_pp": 3.2400031,
+      "ink_pp": 2.2655713
+     },
+     "time": 9.6841,
+     "hash": {
+      "DelaGothicOne-Regular": "13a81ff0d6af201328b7a3b0c482c9b2bcf0cb71ffc5c06086e93ea20bb5cc42",
+      "DotGothic16-Regular": "37cc5d3aa1c96aff27323a6bc0ddfa68964e8d8b7889ffbeec2a444534d6fd22",
+      "MochiyPopOne-Regular": "97db26517f459d85c8543d2743a49d1791a306dfec1a981650b0a3db1c4fbff9",
+      "PottaOne-Regular": "b8da0d45de0a7bc9a138cf60de76c3ba5f281603a52b4f27d0a85a7aaae91f3e",
+      "RampartOne-Regular": "10b9b695190ecf2a1c46ca2aacb5f9c1b4efaf3d96dcda66167a3cd9a06f67ef",
+      "ReggaeOne-Regular": "49000c74cc18d29c05cba9fa29744eebdad0a70b1c1aacab8ec26a7e1a05348e",
+      "RocknRollOne-Regular": "c537ee5e2aac155d612968a0969b24599cb10a8cffe294f9a8b24062ccfa5880",
+      "Stick-Regular": "6775c6852439e42578e1bdd73892872a685195c5af237ef911d6408d183a07df",
+      "TrainOne-Regular": "9a665290cc9b37dc69e334c97ddb457ed2ec982bc0a7237a93e9d5b34f5f2037"
+     },
+     "iou": [
+      0.6916456,
+      0.4494145,
+      0.7040459,
+      0.6192092,
+      0.3453978,
+      0.5591983,
+      0.7100927,
+      0.4886343,
+      0.1846805
+     ],
+     "cropped": 10,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 8,
+      "families": 9,
+      "equal_weight": 0.0073919,
+      "interval": [
+       -0.0109516,
+       0.0195955
+      ]
+     },
+     "full": [
+      7,
+      143,
+      346
+     ],
+     "remaining": {
+      "DelaGothicOne-Regular": [
+       [
+        "ェ",
+        119,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ォ",
+        121,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゥ",
+        249,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ]
+      ],
+      "DotGothic16-Regular": [],
+      "MochiyPopOne-Regular": [
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "PottaOne-Regular": [],
+      "RampartOne-Regular": [],
+      "ReggaeOne-Regular": [],
+      "RocknRollOne-Regular": [],
+      "Stick-Regular": [],
+      "TrainOne-Regular": [
+       [
+        "ね",
+        338,
+        1,
+        2,
+        1,
+        3
+       ]
+      ]
+     }
+    },
+    "book": {
+     "flags": [
+      2,
+      57
+     ],
+     "measures": {
+      "iou": 0.5279734,
+      "area_pp": 2.2681033,
+      "pixel_mae": 14.4989096,
+      "center": 25.4771052,
+      "holes": 0.2105263,
+      "closed": 0.2426901,
+      "parts": 0.2807018,
+      "combined": 0.4385965,
+      "empty": 0.0,
+      "face_pp": 5.5139731,
+      "counter_pp": 4.5406696,
+      "white_pp": 3.2401994,
+      "ink_pp": 2.2681033
+     },
+     "time": 10.5881,
+     "hash": {
+      "DelaGothicOne-Regular": "fa55c092d154ee0f9c9054989cafdf3107c4d63f9b5ad3ceff376eb3ee06b6a4",
+      "DotGothic16-Regular": "0ccd43557c20b66dd60bcbdd460d8ddf28dfc5b76e5542d082bc45fb1e52cb7b",
+      "MochiyPopOne-Regular": "9b9ebd69e6022ba2c4de5f4da74314a1c0d8865c4621344830015e1e1d989377",
+      "PottaOne-Regular": "57b61c78d0c60ce19ac0202a1f3d16f220a542ce3cd10020e3fed3913c7f31b3",
+      "RampartOne-Regular": "658a80eba27fa8eff6644331ce465ed8e52c0b8e32bae86c50b8f1a75bd9f3a8",
+      "ReggaeOne-Regular": "5b9fb84d579913cd18db3731d606c4b601dc887c9f4edb38f956c05ffd0db834",
+      "RocknRollOne-Regular": "552ea0a118982c337dd00358273adb4bf7aa45fd413f676b7fd5b6bea86bcf34",
+      "Stick-Regular": "99df3cadb01be14e7c91ddbd35d6e12fde504427ab88d79f66a6ff436c8350c2",
+      "TrainOne-Regular": "f7a3892c06156336c3e0a9681661deff976b7db22788de1dc805db579263881a"
+     },
+     "iou": [
+      0.691398,
+      0.4493615,
+      0.7040884,
+      0.6191224,
+      0.3454165,
+      0.5590991,
+      0.7100796,
+      0.4885579,
+      0.1846369
+     ],
+     "cropped": 11,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 8,
+      "families": 9,
+      "equal_weight": 0.0073299,
+      "interval": [
+       -0.0110132,
+       0.0195581
+      ]
+     },
+     "full": [
+      8,
+      15,
+      255
+     ],
+     "remaining": {
+      "DelaGothicOne-Regular": [
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "オ",
+        122,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        2,
+        1,
+        4
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を",
+        365,
+        1,
+        0,
+        1,
+        1
+       ]
+      ],
+      "DotGothic16-Regular": [],
+      "MochiyPopOne-Regular": [],
+      "PottaOne-Regular": [
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        2
+       ]
+      ],
+      "RampartOne-Regular": [],
+      "ReggaeOne-Regular": [],
+      "RocknRollOne-Regular": [],
+      "Stick-Regular": [
+       [
+        "だ",
+        52,
+        4,
+        0,
+        4,
+        1
+       ]
+      ],
+      "TrainOne-Regular": [
+       [
+        "ゅ",
+        89,
+        1,
+        1,
+        1,
+        3
+       ],
+       [
+        "ォ",
+        251,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "れ",
+        360,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        1,
+        3
+       ]
+      ]
+     }
+    },
+    "fine": {
+     "flags": [
+      2,
+      57
+     ],
+     "measures": {
+      "iou": 0.5279466,
+      "area_pp": 2.2713988,
+      "pixel_mae": 14.499808,
+      "center": 25.4654139,
+      "holes": 0.2105263,
+      "closed": 0.2426901,
+      "parts": 0.2807018,
+      "combined": 0.4385965,
+      "empty": 0.0,
+      "face_pp": 5.5139731,
+      "counter_pp": 4.5402878,
+      "white_pp": 3.2398782,
+      "ink_pp": 2.2713988
+     },
+     "time": 14.0354,
+     "hash": {
+      "DelaGothicOne-Regular": "d905c4be5d5ae139d1e0425cb050ff4b87965e972395f86175b727a3bd16649a",
+      "DotGothic16-Regular": "5b0327a1475cab989cfabd11858768a225bc5be1c7cf80fe85b66037239a2a4d",
+      "MochiyPopOne-Regular": "7f91a3f7faebb7647e245fbba60b97bf8ce7fa5a955f2b6d7fd4b0b0e697542d",
+      "PottaOne-Regular": "21ba76c5278aef0b8db5e0a364b95c80cbb8dda109b7845b5eecab84adb6794f",
+      "RampartOne-Regular": "256c937d074f970dfce0d7031d9b4ad8cd71da7b6937ca973bcbe1c595e81133",
+      "ReggaeOne-Regular": "cd05f57f67bd1129005c14f1bae259f5a56494ce8dc20b4f0a4e009c6cf6ce8b",
+      "RocknRollOne-Regular": "966de56f51346a853ec9993a7728d8ce61c1bdffa105d63ac96c59e181fabe63",
+      "Stick-Regular": "bbb061621ae4d910795948e0bf4c586c77d3a780c33dff2ca8f2ecb25fc29032",
+      "TrainOne-Regular": "1d9695b7bae522be03cdd9db2f8f9f833cc2d4024b800b925b79d1f2e848d041"
+     },
+     "iou": [
+      0.6912248,
+      0.4493793,
+      0.7041375,
+      0.6191114,
+      0.3453738,
+      0.5590109,
+      0.7101019,
+      0.4885846,
+      0.1845947
+     ],
+     "cropped": 11,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 8,
+      "families": 9,
+      "equal_weight": 0.0073031,
+      "interval": [
+       -0.0110176,
+       0.0195458
+      ]
+     },
+     "full": [
+      8,
+      27,
+      59
+     ],
+     "remaining": {
+      "DelaGothicOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        2
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        1,
+        3,
+        4
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぶ",
+        74,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ぼ",
+        80,
+        5,
+        2,
+        3,
+        2
+       ],
+       [
+        "も",
+        86,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "た",
+        333,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "め",
+        350,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        353,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "を",
+        365,
+        1,
+        0,
+        1,
+        4
+       ],
+       [
+        "ヨ",
+        372,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "DotGothic16-Regular": [],
+      "MochiyPopOne-Regular": [
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ァ",
+        113,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "PottaOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        3
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ネ",
+        369,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "RampartOne-Regular": [
+       [
+        "ぼ",
+        80,
+        5,
+        2,
+        4,
+        2
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        3,
+        2
+       ]
+      ],
+      "ReggaeOne-Regular": [
+       [
+        "た",
+        51,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ネ",
+        157,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "RocknRollOne-Regular": [
+       [
+        "ぞ",
+        50,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ョ",
+        183,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇶ",
+        265,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "Stick-Regular": [
+       [
+        "ㇶ",
+        213,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "TrainOne-Regular": [
+       [
+        "ゅ",
+        242,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "わ",
+        363,
+        1,
+        1,
+        1,
+        2
+       ]
+      ]
+     }
+    },
+    "student": {
+     "flags": [
+      2,
+      54
+     ],
+     "measures": {
+      "iou": 0.5284401,
+      "area_pp": 2.2614994,
+      "pixel_mae": 14.4672516,
+      "center": 25.4176359,
+      "holes": 0.2397661,
+      "closed": 0.2309942,
+      "parts": 0.2777778,
+      "combined": 0.4502924,
+      "empty": 0.0,
+      "face_pp": 5.480029,
+      "counter_pp": 4.5639729,
+      "white_pp": 3.2445004,
+      "ink_pp": 2.2614994
+     },
+     "time": 6.0553,
+     "hash": {
+      "DelaGothicOne-Regular": "9d8ff0e970683f06b258d4e3cefbbfa0774563a199f57235f8cc81309e9453bc",
+      "DotGothic16-Regular": "a1957a3d412f00e6ec90e85424e842232c3085fd88a4c5f7b1cbe64f501db13d",
+      "MochiyPopOne-Regular": "3318af95198c3a4da4c441489f9015a4c610534c75b9f0b1fb2aa7810a465720",
+      "PottaOne-Regular": "d16b673aa9428d3c80577fbfa993f1b017681fc271123c92cc4301ad979e0a26",
+      "RampartOne-Regular": "28ad8f1c80ddf42b914b6adb2a2fb649d4df9c8a083a634d0afd1ebaa6db70f0",
+      "ReggaeOne-Regular": "9badda239783a5aa94156a7255cc1c8c16040edbc36aa0aae61e760df814555b",
+      "RocknRollOne-Regular": "72da9234b175a8508dfe114961fc11be582e836530c9acf924c8db89351104fc",
+      "Stick-Regular": "9807f12c80be24a79cc757d9527e6935f03b4b80eaaefbb0f37b69a98815c423",
+      "TrainOne-Regular": "054b637c55302827dd7da3e7857ae05b099b0227b379f9011055732c34e4cef0"
+     },
+     "iou": [
+      0.6963852,
+      0.4497252,
+      0.7057799,
+      0.6189906,
+      0.3415991,
+      0.5599686,
+      0.7115156,
+      0.4857246,
+      0.1862721
+     ],
+     "cropped": 329,
+     "commands": 1316904,
+     "maximum": 1e-06,
+     "substitutions": 1773,
+     "family": {
+      "better": 8,
+      "families": 9,
+      "equal_weight": 0.0077966,
+      "interval": [
+       -0.010192,
+       0.0196276
+      ]
+     }
+    }
+   }
+  },
+  "fresh": {
+   "faces": [
+    "CherryBombOne-Regular",
+    "DarumadropOne-Regular",
+    "SlacksideOne-Regular",
+    "Rock3D-Regular",
+    "TsukimiRounded-Medium",
+    "YujiMai-Regular",
+    "MochiyPopPOne-Regular",
+    "KaiseiDecol-Bold",
+    "KaiseiTokumin-ExtraBold",
+    "ShipporiAntiqueB1-Regular",
+    "MPLUS2[wght]",
+    "ZenAntique-Regular"
+   ],
+   "plate": "あきすねのひへむアイエシツマリヤ",
+   "results": {
+    "old": {
+     "flags": [
+      0,
+      0
+     ],
+     "measures": {
+      "iou": 0.5177403,
+      "area_pp": 1.1309966,
+      "pixel_mae": 9.4589591,
+      "center": 29.1496881,
+      "holes": 0.2236842,
+      "closed": 0.6491228,
+      "parts": 0.1359649,
+      "combined": 0.3048246,
+      "empty": 0.0,
+      "face_pp": 3.9195814,
+      "counter_pp": 3.6452255,
+      "white_pp": 1.9647699,
+      "ink_pp": 1.1309966
+     },
+     "time": 4.08,
+     "hash": {
+      "CherryBombOne-Regular": "aebaa8ea23aad7ec4fff6c7913e242535014b4de0f8e0d57404cd173ca2ab855",
+      "DarumadropOne-Regular": "aaacdc7ef621e9551da2f644acea3e74eaf65ad29281c851f3fbb8e25e07f712",
+      "SlacksideOne-Regular": "b567acea29c31269f6af9dc048b0cd50f963159427a2c5e4c8a5380e65407a6b",
+      "Rock3D-Regular": "8673837183ad3bf1e7901d8f2924a39b8ca8b15750ec4e91ce670cd4c2bd7989",
+      "TsukimiRounded-Medium": "bc02be6e85dd2873fde480d2c11dffb55c76a99574eb2b5f19399217c6b22cdf",
+      "YujiMai-Regular": "0a5e29570f833d1d756834f6b6b6b3bb8dbace57b24eaa8866dd77b22f6cbc22",
+      "MochiyPopPOne-Regular": "1d71af8025a0a0558e79821f674cfaa1c6be937b32458d0ae02604be390f24c7",
+      "KaiseiDecol-Bold": "c604e3738a2f51d09d37feab19059e88e8beb8d2f68532ce65aff4c32722f220",
+      "KaiseiTokumin-ExtraBold": "0e9c77afd99bdb460dafe8f416d299ae11796956bc2ecf1a1fc581754aad0ab1",
+      "ShipporiAntiqueB1-Regular": "9090bd420db813d6990fae1ba71c06364c4a9cf2c1afa89caa8d262cf97f9daf",
+      "MPLUS2[wght]": "1263c7f883e95ac2cd79ebeea01cf2ef7bcde2e8019353df1909737f531d5c5b",
+      "ZenAntique-Regular": "09bbed5b1c70f6207a4917445cfacbe19dea742f008c605c30ad9b64aa8227c2"
+     },
+     "iou": [
+      0.6449978,
+      0.5356043,
+      0.3306296,
+      0.0729131,
+      0.5200382,
+      0.3166634,
+      0.6410893,
+      0.6827462,
+      0.7082041,
+      0.8247108,
+      0.138732,
+      0.7965547
+     ],
+     "cropped": 411,
+     "commands": 1700766,
+     "maximum": 1e-06,
+     "substitutions": 2364,
+     "family": {
+      "better": 0,
+      "families": 11,
+      "equal_weight": 0.0,
+      "interval": [
+       0.0,
+       0.0
+      ]
+     },
+     "full": [
+      408,
+      457,
+      655
+     ],
+     "press": [
+      55,
+      82,
+      478
+     ],
+     "small": [
+      71,
+      98,
+      166
+     ],
+     "large": [
+      62,
+      249,
+      577
+     ]
+    },
+    "main": {
+     "flags": [
+      0,
+      67
+     ],
+     "measures": {
+      "iou": 0.5214521,
+      "area_pp": 1.1086133,
+      "pixel_mae": 9.3504458,
+      "center": 29.6495222,
+      "holes": 0.2127193,
+      "closed": 0.6425439,
+      "parts": 0.1337719,
+      "combined": 0.2960526,
+      "empty": 0.0,
+      "face_pp": 4.0715134,
+      "counter_pp": 3.6311241,
+      "white_pp": 1.9339712,
+      "ink_pp": 1.1086133
+     },
+     "time": 8.17065,
+     "hash": {
+      "CherryBombOne-Regular": "3972bf64159f78d1a9b5431c344b669cfe3f911b4f2900a8dabdccc8bd859f32",
+      "DarumadropOne-Regular": "55e7db666a58acbe475d25fa8c54c9333e1409b46bac8afaae499b3c3985623b",
+      "SlacksideOne-Regular": "f33618804aa8b8822952e63c68f8eaeb13546fc779730efcf6069bd13a172d7d",
+      "Rock3D-Regular": "51159c7e01c5b056ac1a13bcc9b6b07d304259acb0c5134dfb4c0f95588e012f",
+      "TsukimiRounded-Medium": "5b67be145dc42245ea8d8a11c76e09ea84f16de46107ae041eaca18b838518a6",
+      "YujiMai-Regular": "8746027b52ac561c90ab49ad11ea033ebe523b282e21718656d931f5d78e7741",
+      "MochiyPopPOne-Regular": "0ec4afcc5db551aa353f3693eb5f34950ad3e4cc03f3cf244abdaf8fd31e5c46",
+      "KaiseiDecol-Bold": "104623ad7fb8632b15341c21629b34146fd83d0b343c6151433777a642c60a4c",
+      "KaiseiTokumin-ExtraBold": "57ad862be40deb03a4c61f7df02a10b199fd1b603b6ec3018b4d3e909f06bee3",
+      "ShipporiAntiqueB1-Regular": "65d2d5e4eac6def02d9e9bbe7fdb2954b8490fc131af77b43983342b2c2d0bc1",
+      "MPLUS2[wght]": "6f9c5f5e8e908fbbd5b43dac6f2d055efba86fef3e003239779a6c296df4b96b",
+      "ZenAntique-Regular": "254baffd8dcda3ecb01a606b82c8eada037b08b7e4e2a7fc5ad9b46847d60f6c"
+     },
+     "iou": [
+      0.6596399,
+      0.5328283,
+      0.3286677,
+      0.0729399,
+      0.542076,
+      0.3298339,
+      0.6489791,
+      0.6695315,
+      0.7246944,
+      0.7661492,
+      0.1973413,
+      0.7847438
+     ],
+     "cropped": 419,
+     "commands": 1700766,
+     "maximum": 1e-06,
+     "substitutions": 2364,
+     "family": {
+      "better": 7,
+      "families": 11,
+      "equal_weight": 0.0039004,
+      "interval": [
+       -0.0122716,
+       0.0194174
+      ]
+     },
+     "full": [
+      417,
+      464,
+      637
+     ],
+     "remaining": {
+      "CherryBombOne-Regular": [
+       [
+        "「",
+        13,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        9
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "も",
+        86,
+        1,
+        1,
+        1,
+        3
+       ],
+       [
+        "ゃ",
+        87,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゐ",
+        100,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ァ",
+        113,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ギ",
+        126,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "グ",
+        128,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ゲ",
+        130,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ゴ",
+        132,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        3
+       ],
+       [
+        "ズ",
+        138,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ゼ",
+        140,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        3
+       ],
+       [
+        "ダ",
+        144,
+        3,
+        1,
+        2,
+        6
+       ],
+       [
+        "ヂ",
+        146,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        4,
+        4
+       ],
+       [
+        "デ",
+        151,
+        4,
+        0,
+        3,
+        4
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        3
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ブ",
+        166,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ベ",
+        169,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        3
+       ],
+       [
+        "ヱ",
+        193,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヴ",
+        196,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ヸ",
+        200,
+        3,
+        1,
+        2,
+        5
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "ヺ",
+        202,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        4
+       ],
+       [
+        "！",
+        223,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ァ",
+        247,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        6
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "は",
+        340,
+        2,
+        2,
+        2,
+        1
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        352,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ネ",
+        369,
+        2,
+        0,
+        1,
+        3
+       ]
+      ],
+      "DarumadropOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        2
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "な",
+        62,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        6
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        3
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "も",
+        86,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "り",
+        94,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        6
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ギ",
+        126,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "グ",
+        128,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゲ",
+        130,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゴ",
+        132,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ズ",
+        138,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゼ",
+        140,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ダ",
+        144,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヂ",
+        146,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ッ",
+        147,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "デ",
+        151,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ト",
+        152,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ブ",
+        166,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ベ",
+        169,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ヴ",
+        196,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヸ",
+        200,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヺ",
+        202,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        5
+       ],
+       [
+        "ㇹ",
+        216,
+        3,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゅ",
+        242,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ァ",
+        247,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ト゚",
+        314,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        4
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "か",
+        323,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "な",
+        335,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ア",
+        366,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ネ",
+        369,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "SlacksideOne-Regular": [
+       [
+        "ぁ",
+        21,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "あ",
+        22,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "お",
+        30,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "か",
+        31,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぶ",
+        74,
+        6,
+        0,
+        5,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "め",
+        85,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ゃ",
+        87,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "や",
+        88,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ゕ",
+        105,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ギ",
+        126,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "グ",
+        128,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゲ",
+        130,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゴ",
+        132,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ズ",
+        138,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゼ",
+        140,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ダ",
+        144,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヂ",
+        146,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "デ",
+        151,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ブ",
+        166,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ベ",
+        169,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "マ",
+        174,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヴ",
+        196,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヸ",
+        200,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヺ",
+        202,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ぁ",
+        235,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        1,
+        2,
+        3
+       ],
+       [
+        "ゃ",
+        241,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゕ",
+        245,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゖ",
+        246,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        2,
+        3,
+        3
+       ],
+       [
+        "む",
+        349,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "め",
+        350,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        1
+       ]
+      ],
+      "Rock3D-Regular": [
+       [
+        "き",
+        33,
+        2,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        5,
+        0
+       ],
+       [
+        "き゚",
+        303,
+        3,
+        1,
+        4,
+        1
+       ],
+       [
+        "き",
+        325,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "け",
+        326,
+        2,
+        1,
+        2,
+        0
+       ],
+       [
+        "せ",
+        330,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "た",
+        333,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "な",
+        336,
+        2,
+        2,
+        2,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "む",
+        349,
+        1,
+        2,
+        2,
+        1
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        363,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        3,
+        0
+       ]
+      ],
+      "TsukimiRounded-Medium": [
+       [
+        "き",
+        33,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        4,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "き゚",
+        303,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "た",
+        332,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "ね",
+        337,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ね",
+        338,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "や",
+        354,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "YujiMai-Regular": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        65,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "や",
+        88,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        333,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        0
+       ]
+      ],
+      "MochiyPopPOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "ね",
+        65,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぴ",
+        72,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ゆ",
+        90,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "る",
+        95,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゎ",
+        98,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ",
+        99,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ネ",
+        157,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゎ",
+        244,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "む",
+        348,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "む",
+        349,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "よ",
+        357,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "KaiseiDecol-Bold": [
+       [
+        "そ",
+        49,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        51,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ょ",
+        91,
+        2,
+        1,
+        1,
+        2
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヒ",
+        162,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ビ",
+        163,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ピ",
+        164,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ㇶ",
+        213,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ょ",
+        243,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ㇶ",
+        265,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        2,
+        1
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "KaiseiTokumin-ExtraBold": [
+       [
+        "え",
+        28,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        2,
+        3,
+        3
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "て",
+        58,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ひ",
+        70,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "ほ",
+        79,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ぼ",
+        80,
+        5,
+        2,
+        4,
+        2
+       ],
+       [
+        "ぽ",
+        81,
+        4,
+        3,
+        3,
+        3
+       ],
+       [
+        "む",
+        84,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "る",
+        95,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ろ",
+        97,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "ゎ",
+        98,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゐ",
+        100,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "オ",
+        122,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        3,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "た",
+        333,
+        2,
+        0,
+        2,
+        2
+       ],
+       [
+        "な",
+        336,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "ね",
+        338,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "め",
+        350,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        352,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "り",
+        359,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "れ",
+        360,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        5
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "を",
+        365,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "タ",
+        367,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "ShipporiAntiqueB1-Regular": [
+       [
+        "そ",
+        49,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゃ",
+        87,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "わ",
+        99,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "を",
+        102,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "タ",
+        143,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ダ",
+        144,
+        3,
+        0,
+        3,
+        2
+       ],
+       [
+        "ゃ",
+        241,
+        1,
+        0,
+        1,
+        2
+       ],
+       [
+        "ゎ",
+        244,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        2,
+        3,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "さ",
+        328,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ね",
+        337,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "も",
+        353,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ト",
+        368,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "MPLUS2[wght]": [
+       [
+        "に",
+        63,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ん",
+        103,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ッ",
+        147,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ツ",
+        148,
+        3,
+        0,
+        5,
+        0
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        6,
+        0
+       ],
+       [
+        "ヌ",
+        156,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "ㇴ",
+        263,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "；",
+        301,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ツ゚",
+        313,
+        4,
+        1,
+        5,
+        1
+       ],
+       [
+        "す",
+        329,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "せ",
+        330,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "た",
+        333,
+        3,
+        1,
+        4,
+        0
+       ],
+       [
+        "な",
+        336,
+        2,
+        2,
+        2,
+        1
+       ],
+       [
+        "ふ",
+        344,
+        1,
+        1,
+        3,
+        1
+       ],
+       [
+        "ほ",
+        346,
+        3,
+        2,
+        3,
+        1
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "む",
+        348,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "も",
+        353,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "れ",
+        361,
+        1,
+        2,
+        3,
+        0
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        2,
+        1
+       ],
+       [
+        "わ",
+        363,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        2,
+        0
+       ],
+       [
+        "を",
+        365,
+        1,
+        2,
+        1,
+        1
+       ],
+       [
+        "ア",
+        366,
+        1,
+        0,
+        3,
+        0
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        3,
+        0
+       ]
+      ],
+      "ZenAntique-Regular": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        3,
+        2
+       ],
+       [
+        "ね",
+        337,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ほ",
+        345,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "も",
+        353,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "わ",
+        363,
+        1,
+        2,
+        1,
+        4
+       ],
+       [
+        "タ",
+        367,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ネ",
+        370,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ]
+      ]
+     }
+    },
+    "display": {
+     "flags": [
+      0,
+      67
+     ],
+     "measures": {
+      "iou": 0.5213521,
+      "area_pp": 1.1069896,
+      "pixel_mae": 9.3520966,
+      "center": 29.6517632,
+      "holes": 0.1929825,
+      "closed": 0.6535088,
+      "parts": 0.1315789,
+      "combined": 0.2741228,
+      "empty": 0.0,
+      "face_pp": 4.0715134,
+      "counter_pp": 3.6028346,
+      "white_pp": 1.9253781,
+      "ink_pp": 1.1069896
+     },
+     "time": 8.74185,
+     "hash": {
+      "CherryBombOne-Regular": "7a119912658d87f2177a50a312a06f7078b3bd02b2cb00d6aacf8712aad40a19",
+      "DarumadropOne-Regular": "936ee46bc8582eb63f316657f7588a511367b799b326d93407e8a06d17156dc2",
+      "SlacksideOne-Regular": "4257952388286c8f833a7c0975343e1a55edbd3ae23987019ff60fc78a6bd7c5",
+      "Rock3D-Regular": "eb80984a692851d0a1992d99e9fe7e2a35a3a6fae475fe1ab5fc3aa7080b6aad",
+      "TsukimiRounded-Medium": "a6b2de95569e5f086de4b1c14f7972f6f446a8bffed777d1c1f35276dd46b126",
+      "YujiMai-Regular": "31be10b303eec46e4db7f63b09d023740d21700fc9c32d418fd6af7d923ba3d2",
+      "MochiyPopPOne-Regular": "55923d6a0391693bae150fa1a19f7fa5de0b8be7a92bb737f2ed8803f4c826dd",
+      "KaiseiDecol-Bold": "75c81f26c8134a62b62026db1b03af2112cefaf78aeb9e897586a6650a48d850",
+      "KaiseiTokumin-ExtraBold": "3fe7d3bb4b6591def1b2f525b146045184cf534879c10e303ca753ddce7bf0f0",
+      "ShipporiAntiqueB1-Regular": "55166e4af37a9219778567539b305e22665bbfcf46b91f08c0cdbdb22a4edfa7",
+      "MPLUS2[wght]": "08bacbc7ac7a4be26f8a91d7677dd364b1f40a821bc02128dbe9a76d20a5a807",
+      "ZenAntique-Regular": "3f5a5b689ee873868f83b58c73bc0b0740c90b9bcc34b820e29f57790c9f3f73"
+     },
+     "iou": [
+      0.6594875,
+      0.5326275,
+      0.3286603,
+      0.0729247,
+      0.5420111,
+      0.3298294,
+      0.6487981,
+      0.6693206,
+      0.7246422,
+      0.7658465,
+      0.1973182,
+      0.7847587
+     ],
+     "cropped": 56,
+     "commands": 1700766,
+     "maximum": 1e-06,
+     "substitutions": 2364,
+     "family": {
+      "better": 7,
+      "families": 11,
+      "equal_weight": 0.0038032,
+      "interval": [
+       -0.012422,
+       0.01935
+      ]
+     },
+     "full": [
+      54,
+      220,
+      537
+     ],
+     "remaining": {
+      "CherryBombOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        4
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        3
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヺ",
+        202,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ]
+      ],
+      "DarumadropOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "な",
+        62,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゅ",
+        89,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ゅ",
+        242,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ]
+      ],
+      "SlacksideOne-Regular": [
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        3,
+        1,
+        4
+       ]
+      ],
+      "Rock3D-Regular": [],
+      "TsukimiRounded-Medium": [],
+      "YujiMai-Regular": [],
+      "MochiyPopPOne-Regular": [],
+      "KaiseiDecol-Bold": [],
+      "KaiseiTokumin-ExtraBold": [],
+      "ShipporiAntiqueB1-Regular": [
+       [
+        "ゎ",
+        244,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "MPLUS2[wght]": [],
+      "ZenAntique-Regular": []
+     }
+    },
+    "book": {
+     "flags": [
+      0,
+      67
+     ],
+     "measures": {
+      "iou": 0.521304,
+      "area_pp": 1.1073936,
+      "pixel_mae": 9.3530029,
+      "center": 29.6741861,
+      "holes": 0.1929825,
+      "closed": 0.6535088,
+      "parts": 0.1315789,
+      "combined": 0.2741228,
+      "empty": 0.0,
+      "face_pp": 4.0740565,
+      "counter_pp": 3.6020316,
+      "white_pp": 1.9248962,
+      "ink_pp": 1.1073936
+     },
+     "time": 9.7425,
+     "hash": {
+      "CherryBombOne-Regular": "599af4822ba7f1f198ee4ac7dd8df6be938e9a05ce587cf2830ae2851053047c",
+      "DarumadropOne-Regular": "400543a36fe45bc1be9314ee720a029b1bf9bad442994bc4b286a6e916c03eca",
+      "SlacksideOne-Regular": "095b7918c51cfff4e2d7a6ab7d134d9dc8c427783a9e624b7a5d556b573195bf",
+      "Rock3D-Regular": "5aa43cbbfb0db0a4b3c713a5f22fb4c99d6422ef2b1746c372d4fde4a85a6799",
+      "TsukimiRounded-Medium": "8e47ce89101f7d63e15ded8c14680baef7bf1433a687fc128a11eef6de5826da",
+      "YujiMai-Regular": "e30e1793666acc8380ac06681d20e15f8e568bcd226a6caee09028098f6d35d8",
+      "MochiyPopPOne-Regular": "2450c57d22f6b3de9268418c053ee2c42593e6f447a1f4a6b4af5e6083dd0599",
+      "KaiseiDecol-Bold": "041fe37525f516680c9d0f162356a7a533c315bb3660b2084342a507dfcebcbd",
+      "KaiseiTokumin-ExtraBold": "61f65c08f83438fcb7846ca32da507877bf6e9a04308629560ae916388fa33a8",
+      "ShipporiAntiqueB1-Regular": "77ddf79997a0c3609f308cfda867a0a0dff41a37027b48b1f0c3fa7ca26a9816",
+      "MPLUS2[wght]": "e0b387290335533adbc17221480d7e3a0767d0940b4060288d340b97037b09a1",
+      "ZenAntique-Regular": "e7f35ce69cd617954cc03c93c9e528a62da7f6ea8f760a033822399331f6f44d"
+     },
+     "iou": [
+      0.6594406,
+      0.5326053,
+      0.3285376,
+      0.0730033,
+      0.5419425,
+      0.3297546,
+      0.6487334,
+      0.66932,
+      0.7246289,
+      0.7657194,
+      0.1972352,
+      0.7847271
+     ],
+     "cropped": 60,
+     "commands": 1700766,
+     "maximum": 1e-06,
+     "substitutions": 2364,
+     "family": {
+      "better": 7,
+      "families": 11,
+      "equal_weight": 0.0037514,
+      "interval": [
+       -0.0124809,
+       0.0192771
+      ]
+     },
+     "full": [
+      58,
+      73,
+      432
+     ],
+     "remaining": {
+      "CherryBombOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "も",
+        86,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゐ",
+        100,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        1,
+        1,
+        2
+       ],
+       [
+        "ッ",
+        252,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "は",
+        340,
+        2,
+        2,
+        2,
+        1
+       ]
+      ],
+      "DarumadropOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "な",
+        62,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        2
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "グ",
+        128,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ㇳ",
+        262,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ト゚",
+        314,
+        2,
+        1,
+        2,
+        2
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        2
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ]
+      ],
+      "SlacksideOne-Regular": [
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゴ",
+        132,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ヸ",
+        200,
+        3,
+        1,
+        2,
+        1
+       ]
+      ],
+      "Rock3D-Regular": [],
+      "TsukimiRounded-Medium": [
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "YujiMai-Regular": [],
+      "MochiyPopPOne-Regular": [
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ]
+      ],
+      "KaiseiDecol-Bold": [],
+      "KaiseiTokumin-ExtraBold": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "れ",
+        360,
+        1,
+        2,
+        1,
+        3
+       ]
+      ],
+      "ShipporiAntiqueB1-Regular": [],
+      "MPLUS2[wght]": [
+       [
+        "ツ",
+        148,
+        3,
+        0,
+        5,
+        0
+       ]
+      ],
+      "ZenAntique-Regular": []
+     }
+    },
+    "fine": {
+     "flags": [
+      0,
+      67
+     ],
+     "measures": {
+      "iou": 0.5213965,
+      "area_pp": 1.1133008,
+      "pixel_mae": 9.3571208,
+      "center": 29.6860723,
+      "holes": 0.1929825,
+      "closed": 0.6535088,
+      "parts": 0.1315789,
+      "combined": 0.2741228,
+      "empty": 0.0,
+      "face_pp": 4.0740565,
+      "counter_pp": 3.6029425,
+      "white_pp": 1.9253379,
+      "ink_pp": 1.1133008
+     },
+     "time": 13.1309,
+     "hash": {
+      "CherryBombOne-Regular": "d101d0d3b4b375d7e8c0e276d6daacae1c56734aaff5000a487241d13200a32e",
+      "DarumadropOne-Regular": "f98f09c64c5bb2373991ab88616d73f04d145d43acfa60810b5616b23d00edc4",
+      "SlacksideOne-Regular": "f4c8960a2830617e8aa8fa724cd993013dd29b4d2e1278a23da9e57bfa13ccf7",
+      "Rock3D-Regular": "c62614b07ee9ef5ad874aad798aaee36401cf1bd80e21d422a6d74b9cc687b30",
+      "TsukimiRounded-Medium": "ae836a31e4a41dd0e5df74efbb19917a7845c94a455052456743b7b2b21319b3",
+      "YujiMai-Regular": "689ae39f43d6ea517c53e1bf2a877788e4daeec37f616e7c94c45604853bc3b7",
+      "MochiyPopPOne-Regular": "bd1ca061622af8c4e5d9ebb46347b52d2e14f7aada316bb01ca64df32468c6dc",
+      "KaiseiDecol-Bold": "246bb74b05287ef6d814ba05be15064deb4c945af5699e17794641dc0d685281",
+      "KaiseiTokumin-ExtraBold": "1ee42928b6f3b61cf25cac6affe1e8843c2c0d1eeecd5d2cd430088e0f41882c",
+      "ShipporiAntiqueB1-Regular": "8ebc58d95d80ef18f87fe31a754d3b2f7fcc0fc53b0f076e8aeedcc41131dab5",
+      "MPLUS2[wght]": "77c265780772f54044f3933622d347c26e602020079115a7a862ad48d29a1892",
+      "ZenAntique-Regular": "e9c8eecc4b7122a9b1b4cf1f176d45f084d542fcc6450fca100ac35a6d5cf650"
+     },
+     "iou": [
+      0.6592553,
+      0.5324076,
+      0.328393,
+      0.0731477,
+      0.5420813,
+      0.3296574,
+      0.6487424,
+      0.669351,
+      0.7245386,
+      0.7655988,
+      0.1989661,
+      0.7846192
+     ],
+     "cropped": 65,
+     "commands": 1700766,
+     "maximum": 1e-06,
+     "substitutions": 2364,
+     "family": {
+      "better": 7,
+      "families": 11,
+      "equal_weight": 0.003855,
+      "interval": [
+       -0.0125183,
+       0.0197459
+      ]
+     },
+     "full": [
+      63,
+      85,
+      161
+     ],
+     "remaining": {
+      "CherryBombOne-Regular": [
+       [
+        "ぇ",
+        27,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "も",
+        86,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ゐ",
+        100,
+        1,
+        2,
+        1,
+        6
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ゞ",
+        112,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゲ",
+        130,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        3
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        2
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ベ",
+        169,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヴ",
+        196,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        1,
+        1,
+        3
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ひ",
+        341,
+        2,
+        0,
+        1,
+        2
+       ],
+       [
+        "ゆ",
+        356,
+        1,
+        1,
+        1,
+        3
+       ]
+      ],
+      "DarumadropOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "げ",
+        38,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        2
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        5
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぶ",
+        74,
+        5,
+        0,
+        3,
+        0
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "も",
+        86,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "゛",
+        109,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ズ",
+        138,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゼ",
+        140,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ッ",
+        147,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "デ",
+        151,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ブ",
+        166,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ベ",
+        169,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぇ",
+        238,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ㇹ",
+        268,
+        3,
+        0,
+        1,
+        0
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        4
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "も",
+        351,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ネ",
+        369,
+        2,
+        0,
+        1,
+        1
+       ],
+       [
+        "ヲ",
+        373,
+        2,
+        0,
+        1,
+        1
+       ]
+      ],
+      "SlacksideOne-Regular": [
+       [
+        "が",
+        32,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぎ",
+        34,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ぐ",
+        36,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ご",
+        40,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ざ",
+        42,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "じ",
+        44,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ず",
+        46,
+        3,
+        1,
+        2,
+        3
+       ],
+       [
+        "ぜ",
+        48,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "だ",
+        52,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ぢ",
+        54,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "づ",
+        57,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "で",
+        59,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ど",
+        61,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ば",
+        68,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "び",
+        71,
+        3,
+        0,
+        2,
+        2
+       ],
+       [
+        "ぶ",
+        74,
+        6,
+        0,
+        5,
+        1
+       ],
+       [
+        "べ",
+        77,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ぼ",
+        80,
+        4,
+        1,
+        3,
+        1
+       ],
+       [
+        "ゔ",
+        104,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ガ",
+        124,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ギ",
+        126,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "グ",
+        128,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゲ",
+        130,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゴ",
+        132,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ジ",
+        136,
+        5,
+        0,
+        4,
+        1
+       ],
+       [
+        "ズ",
+        138,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ゾ",
+        142,
+        4,
+        0,
+        3,
+        1
+       ],
+       [
+        "ダ",
+        144,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヂ",
+        146,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ド",
+        153,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "バ",
+        160,
+        4,
+        0,
+        3,
+        0
+       ],
+       [
+        "ビ",
+        163,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ブ",
+        166,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ボ",
+        172,
+        5,
+        0,
+        4,
+        0
+       ],
+       [
+        "ヴ",
+        196,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヷ",
+        199,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ヹ",
+        201,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヺ",
+        202,
+        3,
+        0,
+        2,
+        1
+       ],
+       [
+        "ヾ",
+        206,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ぉ",
+        239,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゐ゙",
+        318,
+        3,
+        2,
+        2,
+        3
+       ],
+       [
+        "ゑ゙",
+        319,
+        3,
+        1,
+        2,
+        1
+       ],
+       [
+        "を゙",
+        320,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "め",
+        350,
+        1,
+        1,
+        1,
+        2
+       ]
+      ],
+      "Rock3D-Regular": [
+       [
+        "ぞ",
+        50,
+        3,
+        0,
+        4,
+        0
+       ],
+       [
+        "き",
+        325,
+        1,
+        1,
+        1,
+        0
+       ],
+       [
+        "ね",
+        337,
+        1,
+        3,
+        2,
+        2
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        1,
+        0
+       ]
+      ],
+      "TsukimiRounded-Medium": [],
+      "YujiMai-Regular": [
+       [
+        "ね",
+        337,
+        1,
+        3,
+        1,
+        4
+       ]
+      ],
+      "MochiyPopPOne-Regular": [
+       [
+        "ぬ",
+        64,
+        1,
+        3,
+        1,
+        4
+       ],
+       [
+        "ゑ",
+        101,
+        1,
+        1,
+        1,
+        2
+       ],
+       [
+        "ネ",
+        157,
+        3,
+        0,
+        2,
+        0
+       ],
+       [
+        "ゎ",
+        244,
+        1,
+        0,
+        1,
+        1
+       ],
+       [
+        "わ゙",
+        317,
+        3,
+        0,
+        3,
+        1
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        2,
+        1
+       ],
+       [
+        "わ",
+        362,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "ヒ",
+        371,
+        2,
+        0,
+        1,
+        0
+       ]
+      ],
+      "KaiseiDecol-Bold": [],
+      "KaiseiTokumin-ExtraBold": [
+       [
+        "な",
+        62,
+        2,
+        2,
+        2,
+        1
+       ],
+       [
+        "そ",
+        331,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "み",
+        347,
+        1,
+        2,
+        1,
+        3
+       ],
+       [
+        "も",
+        352,
+        2,
+        0,
+        1,
+        0
+       ],
+       [
+        "ネ",
+        370,
+        1,
+        0,
+        1,
+        1
+       ]
+      ],
+      "ShipporiAntiqueB1-Regular": [
+       [
+        "ゃ",
+        241,
+        1,
+        0,
+        1,
+        1
+       ]
+      ],
+      "MPLUS2[wght]": [
+       [
+        "ザ",
+        134,
+        3,
+        0,
+        5,
+        0
+       ],
+       [
+        "ツ",
+        148,
+        3,
+        0,
+        5,
+        0
+       ],
+       [
+        "ヅ",
+        149,
+        5,
+        0,
+        6,
+        0
+       ],
+       [
+        "ケ゚",
+        310,
+        2,
+        1,
+        1,
+        1
+       ],
+       [
+        "ち",
+        334,
+        1,
+        1,
+        2,
+        1
+       ],
+       [
+        "は",
+        340,
+        2,
+        2,
+        3,
+        2
+       ],
+       [
+        "ふ",
+        344,
+        1,
+        1,
+        2,
+        1
+       ],
+       [
+        "ら",
+        358,
+        1,
+        0,
+        2,
+        0
+       ],
+       [
+        "を",
+        364,
+        1,
+        1,
+        2,
+        0
+       ]
+      ],
+      "ZenAntique-Regular": [
+       [
+        "も",
+        353,
+        2,
+        0,
+        1,
+        0
+       ]
+      ]
+     }
+    }
+   }
+  }
+ }
+}

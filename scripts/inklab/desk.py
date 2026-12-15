@@ -24,6 +24,11 @@ TRIALS = [
                 "手本や修正を全体に移す。237字の原稿の選び直し、創作字の持ち込みにも対応する単独版",
             ),
             (
+                "ribbons",
+                "かなの画を設計する",
+                "「き」から「さ」を作る。手本のどの画から傾きや太さを読んだかを見て一画ずつ直す単独版",
+            ),
+            (
                 "syllables",
                 "かなの作字室",
                 "手本からかなを設計。別形・白の広さ・筆端を選び、縦組み用のフォントも作れる単独版",
@@ -169,6 +174,7 @@ def build(root=ROOT, include_proofs=True):
         ("compose", "compose"),
         ("family", "family"),
         ("syllables", "syllables"),
+        ("ribbons", "ribbons"),
         ("comparison", "comparison"),
         ("weight", "weight"),
         ("intervals", "intervals"),

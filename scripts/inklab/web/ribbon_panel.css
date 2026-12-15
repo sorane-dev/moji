@@ -1,0 +1,34 @@
+
+.rCurve,.rMark{cursor:pointer}
+.rTop,.rIndex{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rTop{justify-content:space-between}
+.rTop label,#rTools label{font-size:12px;display:inline-flex;align-items:center;white-space:nowrap}
+#rLook,.rList{margin:10px 0}
+#panel .rTop h3{margin:0;font-size:14px}
+.rIndex{gap:4px}
+.rIndex button{font:600 12px/1.23 sans-serif;min-height:28px;width:28px;padding:0;border-radius:50%}
+.rIndex button[aria-pressed=true]{background:#a63b19;color:#fff;border-color:#a63b19}
+#rTrait button,#tabs button{padding-inline:5px}
+.rValues{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;border:var(--rule);border-radius:5px}
+.rCell{text-align:center;padding:6px 1px;position:relative}
+.rCell dt{font-size:11px;color:var(--muted)}
+.rCell dd{font:500 17px/1.6 sans-serif;font-variant-numeric:tabular-nums}
+.rCell:nth-child(2){background:#f4f2ea}
+.rCell:last-child{color:var(--green)}
+.rRange{display:grid;grid-template-columns:4.5em minmax(50px,1fr) 3.2em;align-items:center;gap:5px;font-size:12px;margin-top:7px}
+.rRange input{width:100%;min-width:0}
+.rRange output{text-align:right}
+.rSolo{padding:4px 0}
+#rStatus{margin:0 0 8px;padding-bottom:9px;border-bottom:var(--rule)}
+.rRefs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:7px 0 12px}
+.rRefs button{padding:3px;min-width:0;font-size:clamp(10px,.87vw,12px);line-height:1.8}
+.rRefs canvas{display:block;width:100%;height:auto}
+#rTools{padding-top:8px;border-top:var(--rule);font-size:12px}
+#rTools summary{cursor:pointer;color:var(--green);font-weight:600}
+#rTools .checks{margin:10px 0 5px}
+@media(max-width:858px){.rRefs button{font-size:12px}}
+@media(max-width:420px){h1{font-size:18px}}
+
+#rCaption{position:absolute;bottom:0;right:0;color:#425f5a;background:#fffefaea;font-size:11px;line-height:1.6;padding:2px 7px;pointer-events:none}
+#rCaption:has(+ #stageFlag:not([hidden])){display:none}
+@media(max-width:480px){#rCaption{font-size:10px;padding-block:0}}

@@ -429,6 +429,10 @@ def collect(root):
                     from ribbon_record import record as read_strokes
 
                     result["kana_mark"] = read_strokes(root, take)
+                    if (root / "portable-marks/delivery.json").is_file():
+                        from ribbon_delivery import check as mark_editor
+
+                        result["kana_mark_editor"] = mark_editor(root, take)
     result["inputs_sha256"] = refs
     return result
 
