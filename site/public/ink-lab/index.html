@@ -19,7 +19,7 @@
   <h1>筆端の実験室</h1>
   <p>字の骨格を保ったまま、手本16字から鱗・払い・はねを描き直します。</p>
  </div>
- <div class="row tools"><button id="ownFile" class="quiet" hidden>骨格を持ち込む</button><button id="openSource" class="quiet">フォント・編集を開く</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
+ <div class="row tools"><button id="ownPrint" class="quiet" hidden>輪郭から作字</button><button id="ownFile" class="quiet" hidden>骨格を持ち込む</button><button id="openSource" class="quiet">フォント・編集を開く</button><button id="save" class="solid" disabled>試作を保存 <span aria-hidden="true">↓</span></button></div>
 </section>
 <div id="progress" role="status">生成モデルを準備しています…</div>
 <noscript>このページの作字と比較には JavaScript と WebAssembly が必要です。</noscript>
@@ -32,7 +32,7 @@
   </div>
   <div class="choose"><label for="style">手本</label><select id="style"></select><button id="handInfo" aria-label="手本の筆端を見る">手本を見る</button></div>
  </div>
- <div id="personal" class="row" hidden><span class="fine">持ち込み</span><div id="personalList" class="row"></div><button class="textbutton" id="revise" hidden>この骨格を編集</button></div>
+ <div id="personal" class="row" hidden><span class="fine">原稿</span><div id="personalList" class="row"></div><button class="textbutton" id="revise" hidden>この骨格を編集</button></div>
  <div id="warning" role="alert" hidden></div>
  <div class="desk">
   <section class="pair" aria-label="同じ骨格での比較">
@@ -49,6 +49,7 @@
   </section>
   <aside class="focus">
    <div class="row spread"><h2>筆端を選ぶ</h2><span id="total" class="fine"></span></div>
+   <p id="sourceInfo" class="fine" hidden></p>
    <div id="slots" class="row" role="group" aria-label="編集する筆端"></div>
    <div id="info">
     <div class="lens">
@@ -133,7 +134,7 @@
  <div class="story">
   <span class="kicker">03　実験結果</span>
   <h2>手本の形にどこまで近づくか</h2>
-  <p>生成器は手本の活字から、先端を消した線の続きを学びます。描くときにはKAGEの画を途中で切り、周囲の線と白を読み、切り口から先の輪郭を引きます。</p>
+  <p>生成器は手本の活字から、先端を消した線の続きを学びます。この表ではKAGEの画を途中で切り、周囲の線と白を読み、切り口から先の輪郭を引きました。</p>
   <p>学習に使わなかった633字と6種類の手本を組み合わせると、615字、延べ10,692か所で対応が取れました。特に差が出たのは、はねの形でした。</p>
   <p class="note">手本の形に近づいたかを測りました。美しさや読みやすさは未評価です。</p>
  </div>
@@ -155,7 +156,10 @@
  <div class="twocol">
   <section><h3>手本から描く</h3>
    <p>「一三川井口日中土大山青春海朝語機」から切り出せる筆端を集めます。生成器に見せるのは、横画の右端・左払い・右払い・左に返す縦はねの区別、線の切り口、周りに残る線と白、手本です。出力した97点に対し、角の位置や線の向きを推定し、直線とベジェ曲線に戻します。別案は、同じ条件で形の細かな違いを確率的に生成します。</p>
-   <p>全角を1,000とし、筆端の弧に沿った97か所の対応点間の距離を測ります。太さや書体によって結果は異なります。対象の骨格はKAGEに依存し、字の重心や組版を含む一書体の自動制作には至っていません。</p>
+   <p>全角を1,000とし、筆端の弧に沿った97か所の対応点間の距離を測ります。太さや書体によって結果は異なります。表と目隠し比較の骨格はKAGEです。字の重心や組版を含む一書体の自動制作には至っていません。</p>
+   <h3>輪郭から作字する場合</h3>
+   <p>KAGEを通さず、一つにつながった輪郭から複数の筆端を探します。候補選びには元の先端も使います。生成器には元の先端を消した画像と切り口の情報を渡します。</p>
+   <p>6書体の試験では、自動対応が付いた11,534か所のうち9,956か所を発見しました。選んだ11,805か所のうち1,849か所には対応がありません。重複を除く前の数です。目印に使った筆順データにもずれがあるので、赤い範囲を確認してください。</p>
   </section>
   <section><h3>限界と失敗例</h3>
    <p>近くの画と接触する、払いが短くなる、細かい角を作りすぎることがあります。BIZ UD明朝の太字では、手本から形を移す単純な方法のほうが輪郭のずれは小さくなりました。</p>

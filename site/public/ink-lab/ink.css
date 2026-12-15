@@ -293,3 +293,37 @@ dialog .panel{padding:14px;background:var(--bg);margin-top:16px;border-radius:4p
 .sampleSet svg{display:block;width:100%;max-height:58px;margin-bottom:2px}
 .sampleSet button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);background:#e9f1eb}
 .sampleSet button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+
+/* Printed outlines and built-in originals */
+#sourceInfo{margin-top:7px}
+.paperPanel{margin-top:16px;padding:14px;background:var(--bg)}
+.paperPanel .tools{margin:12px 0 4px}
+#paperWords{width:9em;flex:auto}
+#paperIndex{width:5em}
+#paperRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(96px,100%),1fr));gap:10px;margin-bottom:16px}
+#paperRows figure{text-align:center;max-width:152px}
+#paperRows svg{display:block;width:100%;height:auto}
+#paperRows figcaption{font-size:12px}
+#paperHand{max-width:100%}
+@media(min-width:821px){.intro .tools{justify-content:end}}
+@media(max-width:570px){
+ .intro .tools{gap:6px}
+ .intro .tools button{padding:5px 10px}
+ #paperExamples button{font-size:13px;padding:5px 10px}
+ #paperRows{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #paperRows figcaption{font-size:11px}
+}
+
+#personalList button.paper{font-size:16px;padding:3px 9px}
+#paperExamples,.paperPanel .tools,#paperActions .tools{justify-content:start}
+.paperPanel label{gap:8px;white-space:nowrap}
+#paperMsg{scroll-margin-top:75px}
+@media(max-width:560px){
+ .paperPanel .tools label:first-child{width:100%}
+ #paperExamples button{flex:1 1 145px}
+ #paperHand{flex:1}
+ .paperPanel label input[type=number]{width:4em;padding-inline:7px}
+}
+@media(max-width:365px){
+ #paperExamples button{flex:1 1 100%}
+}
