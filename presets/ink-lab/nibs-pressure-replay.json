@@ -1,0 +1,50 @@
+{
+ "page": "fcce8d6de8fe5988e948359a2dfa476acbf7c96bd6863f709726b13dfbb456d8",
+ "report": "8c19302bb97b3011de935bd14633b1440f536998354f33559a7402507974a3f8",
+ "kit": {
+  "kit": "21bfdc3b6928a2f7f874e766d2b60beba58833e1330046c85a56b0a0086de7f3",
+  "font": "eaadac32093c4c134480ebbf47a69122ad4a8ea4179e3f73fb8680d66b65f896",
+  "counts": {
+   "体": 7,
+   "刷": 11,
+   "印": 7,
+   "字": 9,
+   "寺": 7,
+   "明": 10,
+   "書": 12,
+   "朝": 14,
+   "木": 4,
+   "林": 8,
+   "森": 12,
+   "水": 6,
+   "永": 7,
+   "活": 11,
+   "擋": 20,
+   "柗": 11,
+   "煐": 13,
+   "藿": 20
+  }
+ },
+ "faces": {
+  "BIZUDMincho-Regular": {
+   "sha": "305754ae5d6886d4ea3072503acbe09cc3e709bcc5a1fd20f3b390eb27df91d2",
+   "positions": 10049,
+   "n": 54949
+  },
+  "BIZUDGothic-Regular": {
+   "sha": "d2043799338c9136f795bd09810257dab3d80918766ca1bc6b7ba42337525d91",
+   "positions": 10049,
+   "n": 54982
+  },
+  "BIZUDMincho-Bold": {
+   "sha": "8ca6228ff8777ccad2e7f1c4a0f05079b9a5ace92640a6c33bbab2aa24eb3b17",
+   "positions": 10049,
+   "n": 54949
+  },
+  "BIZUDGothic-Bold": {
+   "sha": "408cef24e30df14d4fa31a7139bcd70cf23b1b380e6fe367120aab03f0c6661e",
+   "positions": 10049,
+   "n": 54982
+  }
+ }
+}

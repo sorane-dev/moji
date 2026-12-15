@@ -122,7 +122,12 @@ def inspect_specimen(page, folder):
     expect(page.locator("#faceCount")).to_contain_text("27")
     page.locator("#faceName").fill("試作")
     hand = download(page, "#faceDownload")
-    assert set(json.loads(hand)["sample"]) == {"name", "sans", "rows", "joins", "sheet"}
+    fields = {"name", "sans", "rows", "joins", "sheet"}
+    if page.evaluate("!!tipsData.pressure"):
+        fields.add("mass")
+        values = json.loads(hand)["sample"]["mass"]
+        assert len(values) == 5 and all(0 < x <= (30 if j < 2 else 1) for j, x in enumerate(values))
+    assert set(json.loads(hand)["sample"]) == fields
     assert b"NotoSerifCJK" not in hand
     adopt.click()
     page.wait_for_selector("#popup", state="hidden")
@@ -710,6 +715,164 @@ def inspect_practice(page, folder):
     )
 
 
+def inspect_pressure(page, folder):
+    def hit(key):
+        page.locator("#" + key).click()
+
+    def proofs():
+        return page.evaluate("""()=>safeGlyphs(state.c+state.line).map(c=>{
+          const design=renderPlan(c);
+          return [c,compound(design.shapes),design.placement];
+        })""")
+
+    def roundtrip(custom=False):
+        before = proofs()
+        hit("save")
+        with ZipFile(BytesIO(download(page, "#zip"))) as archive:
+            assert archive.testzip() is None
+            chars = "".join(u[0] for u in before)
+            font = archive.read(next(n for n in archive.namelist() if n.endswith(".otf")))
+            inspect_font(font, chars, custom)
+            doc = json.loads(archive.read("nibs.json"))
+            assert doc["schema"] == "moji-nibs-edit-4"
+            assert doc["press"]["model"] == page.evaluate("tipsData.pressure.sha")
+            assert "線のモデル" in archive.read("README.txt").decode()
+            for c in chars:
+                svg = archive.read(f"svg/{c}.svg").decode()
+                assert "stroke-" in svg
+        hit("closePopup")
+        out = folder / "fitted.json"
+        out.write_text(json.dumps(doc, ensure_ascii=False))
+        page.reload()
+        page.wait_for_selector("#workspace")
+        hit("openSource")
+        page.locator("#sourceFile").set_input_files(out)
+        page.wait_for_selector("#popup", state="hidden")
+        assert proofs() == before
+        return doc
+
+    page.reload()
+    page.wait_for_selector("#workspace")
+    assert page.evaluate("!stockRequest&&!proofBook")
+    first = page.evaluate("compound(design.shapes)")
+    page.evaluate('location.hash="weight"')
+    expect(page.locator("#fitGoal svg")).to_be_visible(timeout=18000)
+    expect(page.locator("#fitProofs button")).to_have_count(5)
+    expect(page.locator("#fitHand option")).to_have_count(14)
+    assert page.locator("#fitCompare svg").count() == 4
+    for width in (320, 360, 768, 1260):
+        page.set_viewport_size(dict(width=width, height=812))
+        assert page.locator("#popup").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    page.evaluate(
+        "history.replaceState(null,'',location.pathname+location.search)"
+        if page.url.startswith("http")
+        else "location.hash=''"
+    )
+    page.locator("#fitProofs button").nth(2).click()
+    expect(page.locator("#fitOne")).to_contain_text("柗")
+    painted = page.locator("#fitAfter path").first.get_attribute("d")
+    hit("fitColor")
+    assert page.locator("#fitAfter path").count() > 1
+    hit("fitAll")
+    assert page.evaluate("state.practice&&state.protect&&state.c==='柗'&&state.line==='木藿柗煐擋'")
+    assert page.evaluate("compound(design.shapes)") == painted
+    drawn = proofs()
+    assert all(len(a) == 3 for _, _, a in drawn)
+    hit("back")
+    assert first == page.evaluate("compound(design.shapes)")
+    hit("forward")
+    assert proofs() == drawn
+    hit("restoreWidth")
+    assert page.evaluate("weightRecord(hand()).length===4&&!appliedTo(hand(),state.c)")
+    hit("back")
+    hit("variant")
+    assert proofs() != drawn
+    hit("back")
+    assert proofs() == drawn
+    doc = roundtrip()
+    assert len(doc["press"]["rows"]) == 5
+    assert page.evaluate(
+        """async doc=>{
+      const saved=JSON.stringify(state);
+      for(const rows of [[["木",90]],[["木",70],["木",70]],[],Array(65).fill(["木",100])]){
+        const clone=structuredClone(doc);clone.press.rows=rows;
+        try{await openProject(clone);return false}catch{}
+      }
+      for(const k of ["worker","frame","model"]){
+        const clone=structuredClone(doc);clone.press[k]="unknown";
+        try{await openProject(clone);return false}catch{}
+      }
+      return JSON.stringify(state)===saved;
+    }""",
+        doc,
+    )
+    hit("matchWidth")
+    expect(page.locator("#fitGoal")).to_be_visible()
+    page.locator("#fitText").fill("木A")
+    hit("fitRun")
+    expect(page.locator("#fitNote")).to_contain_text("収録外")
+    expect(page.locator("#fitView")).to_be_hidden()
+    page.locator("#fitText").fill("木" * 65)
+    hit("fitRun")
+    expect(page.locator("#fitNote")).to_contain_text("64")
+    page.locator("#fitText").fill("寺木𠮟")
+    hit("fitSoften")
+    expect(page.locator("#fitProofs button")).to_have_count(3)
+    hit("fitAll")
+    assert page.evaluate("weightRecord(hand()).length===7&&appliedTo(hand(),'木')===70")
+    assert page.evaluate("Math.min(...printBounds(design.shapes).map((v,i)=>i<2?v:1000-v))>=8")
+    assert sorted({v[1] for v in roundtrip()["press"]["rows"]}) == [70, 100]
+    hit("matchWidth")
+    hit("fitLine")
+    expect(page.locator("#fitProofs button")).to_have_count(3)
+    hit("fitDrop")
+    assert page.evaluate("weightRecord(hand()).length===4")
+    hit("back")
+    hit("ownFile")
+    page.locator("#recipe").fill(page.evaluate("tipsData.port.example"))
+    page.locator("#assign").fill("U+20BB7")
+    hit("lookAt")
+    expect(page.locator("#ownUse")).to_be_enabled()
+    hit("ownUse")
+    hit("matchWidth")
+    expect(page.locator("#fitProofs button")).to_have_count(1)
+    hit("fitOne")
+    assert page.evaluate("state.c==='𠮷'&&!!design.placement")
+    assert roundtrip(True)["kage"]["files"]
+    page.evaluate("async()=>await restoreOwn('𠮷')")
+    assert page.evaluate("!appliedTo(hand(),'𠮷')&&state.c==='木'")
+    hit("openSource")
+    page.locator("#faceInput").set_input_files(fonts(ROOT)["NotoSerifCJK-Regular"])
+    expect(page.locator("#faceAdopt")).to_be_enabled()
+    hit("faceAdopt")
+    expect(page.locator("#popup")).to_be_hidden()
+    assert page.evaluate("hand().id==='local'&&hand().mass.length===5")
+    hit("matchWidth")
+    hit("fitFamiliar")
+    expect(page.locator("#fitProofs button")).to_have_count(6, timeout=15000)
+    expect(page.locator("#fitGoal")).to_be_hidden()
+    hit("fitAll")
+    doc = roundtrip(True)
+    assert doc["style"] == "local" and len(doc["reference"]["sample"]["mass"]) == 5
+    page.evaluate("async ref=>{delete ref.sample.mass; await openProject(ref)}", doc["reference"])
+    hit("matchWidth")
+    expect(page.locator("#fitNote")).to_contain_text("16字")
+    hit("closePopup")
+    hit("ownPrint")
+    page.locator("#paperExamples button").first.click()
+    expect(page.locator("#paperRows figure")).to_have_count(10)
+    hit("paperAdd")
+    hit("matchWidth")
+    expect(page.locator("#fitNote")).to_contain_text("輪郭原稿")
+    hit("closePopup")
+    page.reload()
+    page.wait_for_selector("#workspace")
+    print(
+        "pass pressure, proof booklet, bounds, edits, rollback, 70%, custom KAGE, local font, exact replay and invalid projects",
+        flush=True,
+    )
+
+
 def inspect_page(page, source, folder, reference, online=False):
     errors = []
     remote = []
@@ -886,6 +1049,8 @@ def inspect_page(page, source, folder, reference, online=False):
         inspect_studies(page)
     if page.evaluate("!!tipsData.practice"):
         inspect_practice(page, folder)
+    if page.evaluate("!!tipsData.pressure"):
+        inspect_pressure(page, folder)
     if online:
         # Exercise every on-demand data path, independent of user input.
         assert page.evaluate(

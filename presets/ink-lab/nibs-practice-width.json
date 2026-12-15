@@ -1,0 +1,3365 @@
+{
+ "BIZUDMincho-Regular": {
+  "n": 6481,
+  "source": 28.88227653503418,
+  "target": 46.29534912109375,
+  "demo": 47.8515625,
+  "meanGap": 17.41307258605957,
+  "sameDepth": 4207,
+  "cases": {
+   "fixed-P": {
+    "arc": 13.8072,
+    "height": 4.93982,
+    "area": 808.51217,
+    "rise": 52.5067,
+    "target": 49.42971
+   },
+   "fixed-corrected": {
+    "arc": 14.1391,
+    "height": 4.41518,
+    "area": 515.67294,
+    "rise": 48.12068,
+    "target": 49.42971
+   },
+   "panel-P": {
+    "arc": 11.60157,
+    "height": 4.98059,
+    "area": 399.00846,
+    "rise": 48.88738,
+    "target": 49.42971
+   },
+   "panel-P-back": {
+    "arc": 15.33208,
+    "height": 5.09182,
+    "area": 398.19809,
+    "rise": 48.29638,
+    "target": 49.42971
+   },
+   "panel-corrected": {
+    "arc": 11.48202,
+    "height": 5.15648,
+    "area": 306.71068,
+    "rise": 46.62585,
+    "target": 49.42971
+   },
+   "panel-corrected-back": {
+    "arc": 15.72881,
+    "height": 5.38183,
+    "area": 305.70513,
+    "rise": 46.15526,
+    "target": 49.42971
+   },
+   "answer-P": {
+    "arc": 11.3728,
+    "height": 4.98175,
+    "area": 426.14123,
+    "rise": 49.12418,
+    "target": 49.42971
+   },
+   "answer-P-back": {
+    "arc": 15.23845,
+    "height": 5.06985,
+    "area": 425.55509,
+    "rise": 48.52643,
+    "target": 49.42971
+   },
+   "answer-corrected": {
+    "arc": 11.34102,
+    "height": 5.0923,
+    "area": 316.26107,
+    "rise": 46.69839,
+    "target": 49.42971
+   },
+   "answer-corrected-back": {
+    "arc": 15.64666,
+    "height": 5.31878,
+    "area": 315.2521,
+    "rise": 46.21653,
+    "target": 49.42971
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 2,
+    "cases": {
+     "fixed-P": {
+      "arc": 28.0215,
+      "height": 28.05087,
+      "area": 1752.40704,
+      "rise": 36.63388,
+      "target": 8.58301
+     },
+     "fixed-corrected": {
+      "arc": 25.9246,
+      "height": 20.71077,
+      "area": 1248.88306,
+      "rise": 29.29378,
+      "target": 8.58301
+     },
+     "panel-P": {
+      "arc": 31.3694,
+      "height": 29.07342,
+      "area": 1512.54858,
+      "rise": 37.65643,
+      "target": 8.58301
+     },
+     "panel-P-back": {
+      "arc": 25.15117,
+      "height": 28.39129,
+      "area": 1509.37317,
+      "rise": 36.9743,
+      "target": 8.58301
+     },
+     "panel-corrected": {
+      "arc": 28.90388,
+      "height": 21.01204,
+      "area": 1063.47156,
+      "rise": 29.59505,
+      "target": 8.58301
+     },
+     "panel-corrected-back": {
+      "arc": 23.11165,
+      "height": 20.70069,
+      "area": 1062.29218,
+      "rise": 29.2837,
+      "target": 8.58301
+     },
+     "answer-P": {
+      "arc": 28.2808,
+      "height": 28.49331,
+      "area": 1704.81775,
+      "rise": 37.07632,
+      "target": 8.58301
+     },
+     "answer-P-back": {
+      "arc": 26.46957,
+      "height": 27.89761,
+      "area": 1703.62267,
+      "rise": 36.48062,
+      "target": 8.58301
+     },
+     "answer-corrected": {
+      "arc": 26.08698,
+      "height": 20.86993,
+      "area": 1193.15607,
+      "rise": 29.45294,
+      "target": 8.58301
+     },
+     "answer-corrected-back": {
+      "arc": 24.258,
+      "height": 20.55599,
+      "area": 1192.98432,
+      "rise": 29.139,
+      "target": 8.58301
+     }
+    }
+   },
+   "5": {
+    "n": 595,
+    "cases": {
+     "fixed-P": {
+      "arc": 19.36264,
+      "height": 8.74692,
+      "area": 1014.21118,
+      "rise": 48.60431,
+      "target": 41.03871
+     },
+     "fixed-corrected": {
+      "arc": 18.68671,
+      "height": 5.79669,
+      "area": 609.97555,
+      "rise": 42.80915,
+      "target": 41.03871
+     },
+     "panel-P": {
+      "arc": 19.3277,
+      "height": 7.63205,
+      "area": 590.24241,
+      "rise": 45.67052,
+      "target": 41.03871
+     },
+     "panel-P-back": {
+      "arc": 18.8396,
+      "height": 7.35586,
+      "area": 588.22343,
+      "rise": 45.00748,
+      "target": 41.03871
+     },
+     "panel-corrected": {
+      "arc": 17.95304,
+      "height": 6.18947,
+      "area": 389.39813,
+      "rise": 41.48215,
+      "target": 41.03871
+     },
+     "panel-corrected-back": {
+      "arc": 18.66835,
+      "height": 6.24381,
+      "area": 387.4476,
+      "rise": 40.96335,
+      "target": 41.03871
+     },
+     "answer-P": {
+      "arc": 18.53219,
+      "height": 8.04963,
+      "area": 688.66546,
+      "rise": 46.49849,
+      "target": 41.03871
+     },
+     "answer-P-back": {
+      "arc": 18.69373,
+      "height": 7.71279,
+      "area": 687.51137,
+      "rise": 45.81598,
+      "target": 41.03871
+     },
+     "answer-corrected": {
+      "arc": 17.3175,
+      "height": 6.12353,
+      "area": 435.93947,
+      "rise": 41.81083,
+      "target": 41.03871
+     },
+     "answer-corrected-back": {
+      "arc": 18.46306,
+      "height": 6.16804,
+      "area": 434.36981,
+      "rise": 41.27486,
+      "target": 41.03871
+     }
+    }
+   },
+   "15": {
+    "n": 5874,
+    "cases": {
+     "fixed-P": {
+      "arc": 13.16639,
+      "height": 4.5007,
+      "area": 784.53299,
+      "rise": 52.91631,
+      "target": 50.33228
+     },
+     "fixed-corrected": {
+      "arc": 13.60099,
+      "height": 4.22655,
+      "area": 502.78945,
+      "rise": 48.68141,
+      "target": 50.33228
+     },
+     "panel-P": {
+      "arc": 10.74083,
+      "height": 4.65894,
+      "area": 375.9491,
+      "rise": 49.22408,
+      "target": 50.33228
+     },
+     "panel-P-back": {
+      "arc": 14.90227,
+      "height": 4.81035,
+      "area": 375.26244,
+      "rise": 48.64061,
+      "target": 50.33228
+     },
+     "panel-corrected": {
+      "arc": 10.74853,
+      "height": 5.00486,
+      "area": 294.78274,
+      "rise": 47.16881,
+      "target": 50.33228
+     },
+     "panel-corrected-back": {
+      "arc": 15.35689,
+      "height": 5.24847,
+      "area": 293.87321,
+      "rise": 46.70315,
+      "target": 50.33228
+     },
+     "answer-P": {
+      "arc": 10.59291,
+      "height": 4.62838,
+      "area": 396.67772,
+      "rise": 49.47026,
+      "target": 50.33228
+     },
+     "answer-P-back": {
+      "arc": 14.80983,
+      "height": 4.75959,
+      "area": 396.14264,
+      "rise": 48.87958,
+      "target": 50.33228
+     },
+     "answer-corrected": {
+      "arc": 10.68173,
+      "height": 4.9507,
+      "area": 301.2687,
+      "rise": 47.26433,
+      "target": 50.33228
+     },
+     "answer-corrected-back": {
+      "arc": 15.28563,
+      "height": 5.19613,
+      "area": 300.3094,
+      "rise": 46.78676,
+      "target": 50.33228
+     }
+    }
+   },
+   "30": {
+    "n": 10,
+    "cases": {
+     "fixed-P": {
+      "arc": 56.82535,
+      "height": 31.73633,
+      "area": 2466.00791,
+      "rise": 47.26631,
+      "target": 26.69871
+     },
+     "fixed-corrected": {
+      "arc": 57.28221,
+      "height": 29.75876,
+      "area": 2325.78489,
+      "rise": 38.55469,
+      "target": 26.69871
+     },
+     "panel-P": {
+      "arc": 53.54262,
+      "height": 31.33602,
+      "area": 2342.94768,
+      "rise": 44.76118,
+      "target": 26.69871
+     },
+     "panel-P-back": {
+      "arc": 57.14395,
+      "height": 31.05668,
+      "area": 2341.85842,
+      "rise": 44.04531,
+      "target": 26.69871
+     },
+     "panel-corrected": {
+      "arc": 53.82207,
+      "height": 29.5834,
+      "area": 2241.93055,
+      "rise": 37.14639,
+      "target": 26.69871
+     },
+     "panel-corrected-back": {
+      "arc": 57.81629,
+      "height": 29.36895,
+      "area": 2240.78058,
+      "rise": 36.6179,
+      "target": 26.69871
+     },
+     "answer-P": {
+      "arc": 40.11403,
+      "height": 25.30712,
+      "area": 1857.08362,
+      "rise": 4.47547,
+      "target": 26.69871
+     },
+     "answer-P-back": {
+      "arc": 59.17359,
+      "height": 25.499,
+      "area": 1860.41823,
+      "rise": 4.76993,
+      "target": 26.69871
+     },
+     "answer-corrected": {
+      "arc": 40.06004,
+      "height": 23.75494,
+      "area": 1826.53779,
+      "rise": 8.52338,
+      "target": 26.69871
+     },
+     "answer-corrected-back": {
+      "arc": 58.41457,
+      "height": 23.78284,
+      "area": 1829.54606,
+      "rise": 8.71009,
+      "target": 26.69871
+     }
+    }
+   }
+  }
+ },
+ "BIZUDGothic-Regular": {
+  "n": 6072,
+  "source": 58.67694854736328,
+  "target": 64.25550842285156,
+  "demo": 65.91796875,
+  "meanGap": 6.342344760894775,
+  "sameDepth": 3526,
+  "cases": {
+   "fixed-P": {
+    "arc": 14.39827,
+    "height": 0.78714,
+    "area": 48.12666,
+    "rise": 0.67599,
+    "target": 0.35962
+   },
+   "fixed-corrected": {
+    "arc": 14.26544,
+    "height": 0.73707,
+    "area": 60.43784,
+    "rise": 0.59703,
+    "target": 0.35962
+   },
+   "panel-P": {
+    "arc": 14.02124,
+    "height": 0.26797,
+    "area": 18.97558,
+    "rise": 0.13665,
+    "target": 0.35962
+   },
+   "panel-P-back": {
+    "arc": 14.53112,
+    "height": 0.26833,
+    "area": 18.98259,
+    "rise": 0.13677,
+    "target": 0.35962
+   },
+   "panel-corrected": {
+    "arc": 13.98531,
+    "height": 0.26661,
+    "area": 18.80089,
+    "rise": 0.11023,
+    "target": 0.35962
+   },
+   "panel-corrected-back": {
+    "arc": 14.40521,
+    "height": 0.26678,
+    "area": 18.80973,
+    "rise": 0.11047,
+    "target": 0.35962
+   },
+   "answer-P": {
+    "arc": 13.41867,
+    "height": 0.48231,
+    "area": 33.94434,
+    "rise": 0.35084,
+    "target": 0.35962
+   },
+   "answer-P-back": {
+    "arc": 14.57871,
+    "height": 0.46548,
+    "area": 33.76924,
+    "rise": 0.33339,
+    "target": 0.35962
+   },
+   "answer-corrected": {
+    "arc": 13.36429,
+    "height": 0.43551,
+    "area": 33.82159,
+    "rise": 0.27973,
+    "target": 0.35962
+   },
+   "answer-corrected-back": {
+    "arc": 14.48444,
+    "height": 0.42885,
+    "area": 33.68092,
+    "rise": 0.27284,
+    "target": 0.35962
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 2675,
+    "cases": {
+     "fixed-P": {
+      "arc": 10.84632,
+      "height": 0.56126,
+      "area": 36.04494,
+      "rise": 0.57154,
+      "target": 0.3812
+     },
+     "fixed-corrected": {
+      "arc": 10.76629,
+      "height": 0.53624,
+      "area": 44.10866,
+      "rise": 0.50972,
+      "target": 0.3812
+     },
+     "panel-P": {
+      "arc": 11.14546,
+      "height": 0.23785,
+      "area": 17.78664,
+      "rise": 0.23158,
+      "target": 0.3812
+     },
+     "panel-P-back": {
+      "arc": 11.00866,
+      "height": 0.23844,
+      "area": 17.78438,
+      "rise": 0.23182,
+      "target": 0.3812
+     },
+     "panel-corrected": {
+      "arc": 11.1522,
+      "height": 0.22789,
+      "area": 17.2332,
+      "rise": 0.18577,
+      "target": 0.3812
+     },
+     "panel-corrected-back": {
+      "arc": 10.90311,
+      "height": 0.22823,
+      "area": 17.23247,
+      "rise": 0.18616,
+      "target": 0.3812
+     },
+     "answer-P": {
+      "arc": 10.44781,
+      "height": 0.49868,
+      "area": 34.12195,
+      "rise": 0.50401,
+      "target": 0.3812
+     },
+     "answer-P-back": {
+      "arc": 10.97739,
+      "height": 0.47047,
+      "area": 33.84185,
+      "rise": 0.47446,
+      "target": 0.3812
+     },
+     "answer-corrected": {
+      "arc": 10.41721,
+      "height": 0.4601,
+      "area": 37.54858,
+      "rise": 0.43001,
+      "target": 0.3812
+     },
+     "answer-corrected-back": {
+      "arc": 10.92206,
+      "height": 0.44944,
+      "area": 37.30774,
+      "rise": 0.41845,
+      "target": 0.3812
+     }
+    }
+   },
+   "5": {
+    "n": 3251,
+    "cases": {
+     "fixed-P": {
+      "arc": 16.44611,
+      "height": 0.93256,
+      "area": 55.43323,
+      "rise": 0.71649,
+      "target": 0.35802
+     },
+     "fixed-corrected": {
+      "arc": 16.26725,
+      "height": 0.88166,
+      "area": 71.55504,
+      "rise": 0.64193,
+      "target": 0.35802
+     },
+     "panel-P": {
+      "arc": 15.55773,
+      "height": 0.30479,
+      "area": 20.80605,
+      "rise": 0.06468,
+      "target": 0.35802
+     },
+     "panel-P-back": {
+      "arc": 16.6048,
+      "height": 0.30497,
+      "area": 20.821,
+      "rise": 0.06471,
+      "target": 0.35802
+     },
+     "panel-corrected": {
+      "arc": 15.49074,
+      "height": 0.31044,
+      "area": 20.93515,
+      "rise": 0.05303,
+      "target": 0.35802
+     },
+     "panel-corrected-back": {
+      "arc": 16.46375,
+      "height": 0.31048,
+      "area": 20.95226,
+      "rise": 0.05316,
+      "target": 0.35802
+     },
+     "answer-P": {
+      "arc": 15.08381,
+      "height": 0.47196,
+      "area": 33.70984,
+      "rise": 0.22203,
+      "target": 0.35802
+     },
+     "answer-P-back": {
+      "arc": 16.70704,
+      "height": 0.46412,
+      "area": 33.6205,
+      "rise": 0.21413,
+      "target": 0.35802
+     },
+     "answer-corrected": {
+      "arc": 15.00936,
+      "height": 0.42523,
+      "area": 31.36202,
+      "rise": 0.15904,
+      "target": 0.35802
+     },
+     "answer-corrected-back": {
+      "arc": 16.58172,
+      "height": 0.4215,
+      "area": 31.30455,
+      "rise": 0.15561,
+      "target": 0.35802
+     }
+    }
+   },
+   "15": {
+    "n": 125,
+    "cases": {
+     "fixed-P": {
+      "arc": 30.8911,
+      "height": 1.73227,
+      "area": 109.98927,
+      "rise": 1.73227,
+      "target": 0.0
+     },
+     "fixed-corrected": {
+      "arc": 30.82021,
+      "height": 1.21902,
+      "area": 114.29974,
+      "rise": 1.21902,
+      "target": 0.0
+     },
+     "panel-P": {
+      "arc": 29.61586,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-P-back": {
+      "arc": 29.73552,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected": {
+      "arc": 29.49101,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected-back": {
+      "arc": 29.56814,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P": {
+      "arc": 29.07449,
+      "height": 0.48226,
+      "area": 41.945,
+      "rise": 0.48226,
+      "target": 0.0
+     },
+     "answer-P-back": {
+      "arc": 29.98117,
+      "height": 0.47218,
+      "area": 41.75713,
+      "rise": 0.47218,
+      "target": 0.0
+     },
+     "answer-corrected": {
+      "arc": 28.98403,
+      "height": 0.24954,
+      "area": 23.71457,
+      "rise": 0.24954,
+      "target": 0.0
+     },
+     "answer-corrected-back": {
+      "arc": 29.80943,
+      "height": 0.25145,
+      "area": 23.52995,
+      "rise": 0.25145,
+      "target": 0.0
+     }
+    }
+   },
+   "30": {
+    "n": 21,
+    "cases": {
+     "fixed-P": {
+      "arc": 51.65129,
+      "height": 1.42221,
+      "area": 87.75201,
+      "rise": 1.42221,
+      "target": 0.0
+     },
+     "fixed-corrected": {
+      "arc": 51.5529,
+      "height": 1.067,
+      "area": 98.81027,
+      "rise": 1.067,
+      "target": 0.0
+     },
+     "panel-P": {
+      "arc": 49.65384,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-P-back": {
+      "arc": 51.69848,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected": {
+      "arc": 49.51989,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected-back": {
+      "arc": 51.56924,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P": {
+      "arc": 40.88003,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P-back": {
+      "arc": 52.15114,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-corrected": {
+      "arc": 41.12066,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-corrected-back": {
+      "arc": 52.36435,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     }
+    }
+   }
+  }
+ },
+ "BIZUDMincho-Bold": {
+  "n": 4926,
+  "source": 28.889528274536133,
+  "target": 69.64285278320312,
+  "demo": 80.078125,
+  "meanGap": 40.75333023071289,
+  "sameDepth": 3129,
+  "cases": {
+   "fixed-P": {
+    "arc": 22.18861,
+    "height": 9.90342,
+    "area": 1003.17474,
+    "rise": 54.21075,
+    "target": 58.27911
+   },
+   "fixed-corrected": {
+    "arc": 22.77454,
+    "height": 6.70866,
+    "area": 748.45481,
+    "rise": 57.19956,
+    "target": 58.27911
+   },
+   "panel-P": {
+    "arc": 16.16746,
+    "height": 15.852,
+    "area": 1048.31745,
+    "rise": 44.58005,
+    "target": 58.27911
+   },
+   "panel-P-back": {
+    "arc": 27.20515,
+    "height": 16.06452,
+    "area": 1049.14649,
+    "rise": 44.26665,
+    "target": 58.27911
+   },
+   "panel-corrected": {
+    "arc": 15.25047,
+    "height": 8.08308,
+    "area": 663.25525,
+    "rise": 54.37693,
+    "target": 58.27911
+   },
+   "panel-corrected-back": {
+    "arc": 25.8446,
+    "height": 8.20345,
+    "area": 663.30282,
+    "rise": 53.9893,
+    "target": 58.27911
+   },
+   "answer-P": {
+    "arc": 14.65997,
+    "height": 15.1365,
+    "area": 1037.34264,
+    "rise": 46.20765,
+    "target": 58.27911
+   },
+   "answer-P-back": {
+    "arc": 26.41737,
+    "height": 15.31567,
+    "area": 1037.77821,
+    "rise": 45.91229,
+    "target": 58.27911
+   },
+   "answer-corrected": {
+    "arc": 14.19313,
+    "height": 8.04638,
+    "area": 667.63444,
+    "rise": 54.27614,
+    "target": 58.27911
+   },
+   "answer-corrected-back": {
+    "arc": 25.60151,
+    "height": 8.17975,
+    "area": 667.86928,
+    "rise": 53.89879,
+    "target": 58.27911
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 3,
+    "cases": {
+     "fixed-P": {
+      "arc": 25.41621,
+      "height": 25.06241,
+      "area": 2143.53874,
+      "rise": 43.92622,
+      "target": 18.86381
+     },
+     "fixed-corrected": {
+      "arc": 20.09209,
+      "height": 16.36614,
+      "area": 1142.25169,
+      "rise": 35.22994,
+      "target": 18.86381
+     },
+     "panel-P": {
+      "arc": 36.84792,
+      "height": 16.59373,
+      "area": 944.55206,
+      "rise": 35.45754,
+      "target": 18.86381
+     },
+     "panel-P-back": {
+      "arc": 21.02591,
+      "height": 16.14094,
+      "area": 944.92825,
+      "rise": 35.00474,
+      "target": 18.86381
+     },
+     "panel-corrected": {
+      "arc": 31.88067,
+      "height": 12.20875,
+      "area": 624.31091,
+      "rise": 31.07256,
+      "target": 18.86381
+     },
+     "panel-corrected-back": {
+      "arc": 20.49703,
+      "height": 11.69702,
+      "area": 624.29354,
+      "rise": 30.56083,
+      "target": 18.86381
+     },
+     "answer-P": {
+      "arc": 25.58175,
+      "height": 25.12266,
+      "area": 2108.97567,
+      "rise": 43.98647,
+      "target": 18.86381
+     },
+     "answer-P-back": {
+      "arc": 24.78847,
+      "height": 24.79572,
+      "area": 2106.82387,
+      "rise": 43.65953,
+      "target": 18.86381
+     },
+     "answer-corrected": {
+      "arc": 20.1725,
+      "height": 16.40609,
+      "area": 1126.09092,
+      "rise": 35.26989,
+      "target": 18.86381
+     },
+     "answer-corrected-back": {
+      "arc": 20.28673,
+      "height": 16.37096,
+      "area": 1126.28907,
+      "rise": 35.23477,
+      "target": 18.86381
+     }
+    }
+   },
+   "5": {
+    "n": 42,
+    "cases": {
+     "fixed-P": {
+      "arc": 13.57625,
+      "height": 21.0218,
+      "area": 1956.01281,
+      "rise": 46.12946,
+      "target": 25.10766
+     },
+     "fixed-corrected": {
+      "arc": 13.72169,
+      "height": 13.94473,
+      "area": 1058.42296,
+      "rise": 38.80316,
+      "target": 25.10766
+     },
+     "panel-P": {
+      "arc": 25.26351,
+      "height": 15.18925,
+      "area": 917.41127,
+      "rise": 39.91783,
+      "target": 25.10766
+     },
+     "panel-P-back": {
+      "arc": 13.31894,
+      "height": 14.74492,
+      "area": 919.34593,
+      "rise": 39.4162,
+      "target": 25.10766
+     },
+     "panel-corrected": {
+      "arc": 22.2354,
+      "height": 12.28553,
+      "area": 714.70932,
+      "rise": 37.07776,
+      "target": 25.10766
+     },
+     "panel-corrected-back": {
+      "arc": 14.3865,
+      "height": 11.91245,
+      "area": 715.32363,
+      "rise": 36.61427,
+      "target": 25.10766
+     },
+     "answer-P": {
+      "arc": 14.22489,
+      "height": 19.8826,
+      "area": 1656.63395,
+      "rise": 44.99026,
+      "target": 25.10766
+     },
+     "answer-P-back": {
+      "arc": 12.93173,
+      "height": 19.46169,
+      "area": 1655.46139,
+      "rise": 44.56935,
+      "target": 25.10766
+     },
+     "answer-corrected": {
+      "arc": 12.87632,
+      "height": 13.55161,
+      "area": 917.93665,
+      "rise": 38.27683,
+      "target": 25.10766
+     },
+     "answer-corrected-back": {
+      "arc": 13.7642,
+      "height": 13.3581,
+      "area": 919.97492,
+      "rise": 38.03141,
+      "target": 25.10766
+     }
+    }
+   },
+   "15": {
+    "n": 528,
+    "cases": {
+     "fixed-P": {
+      "arc": 16.47747,
+      "height": 11.54078,
+      "area": 1612.95352,
+      "rise": 49.6811,
+      "target": 39.3294
+     },
+     "fixed-corrected": {
+      "arc": 18.19738,
+      "height": 7.77673,
+      "area": 932.8294,
+      "rise": 44.97098,
+      "target": 39.3294
+     },
+     "panel-P": {
+      "arc": 20.70105,
+      "height": 8.4972,
+      "area": 707.37476,
+      "rise": 41.29538,
+      "target": 39.3294
+     },
+     "panel-P-back": {
+      "arc": 19.16509,
+      "height": 8.39328,
+      "area": 708.59212,
+      "rise": 40.89328,
+      "target": 39.3294
+     },
+     "panel-corrected": {
+      "arc": 19.44294,
+      "height": 7.7846,
+      "area": 656.60652,
+      "rise": 43.61238,
+      "target": 39.3294
+     },
+     "panel-corrected-back": {
+      "arc": 19.86685,
+      "height": 7.57212,
+      "area": 657.30458,
+      "rise": 43.07595,
+      "target": 39.3294
+     },
+     "answer-P": {
+      "arc": 14.56724,
+      "height": 9.56561,
+      "area": 1037.99102,
+      "rise": 45.92516,
+      "target": 39.3294
+     },
+     "answer-P-back": {
+      "arc": 17.61515,
+      "height": 9.35579,
+      "area": 1035.87193,
+      "rise": 45.55257,
+      "target": 39.3294
+     },
+     "answer-corrected": {
+      "arc": 14.83403,
+      "height": 7.38368,
+      "area": 706.65833,
+      "rise": 43.81326,
+      "target": 39.3294
+     },
+     "answer-corrected-back": {
+      "arc": 19.30249,
+      "height": 7.22998,
+      "area": 707.70392,
+      "rise": 43.40009,
+      "target": 39.3294
+     }
+    }
+   },
+   "30": {
+    "n": 4353,
+    "cases": {
+     "fixed-P": {
+      "arc": 22.96222,
+      "height": 9.58709,
+      "area": 919.23183,
+      "rise": 54.84523,
+      "target": 60.92485
+     },
+     "fixed-corrected": {
+      "arc": 23.41892,
+      "height": 6.50264,
+      "area": 722.82884,
+      "rise": 58.87547,
+      "target": 60.92485
+     },
+     "panel-P": {
+      "arc": 15.51554,
+      "height": 16.74999,
+      "area": 1091.00689,
+      "rise": 45.02974,
+      "target": 60.92485
+     },
+     "panel-P-back": {
+      "arc": 28.31861,
+      "height": 17.00769,
+      "area": 1091.77846,
+      "rise": 44.729,
+      "target": 60.92485
+     },
+     "panel-corrected": {
+      "arc": 14.66308,
+      "height": 8.07589,
+      "area": 663.5921,
+      "rise": 55.86559,
+      "target": 60.92485
+     },
+     "panel-corrected-back": {
+      "arc": 26.68391,
+      "height": 8.24183,
+      "area": 663.55534,
+      "rise": 55.49683,
+      "target": 60.92485
+     },
+     "answer-P": {
+      "arc": 14.66789,
+      "height": 15.75956,
+      "area": 1030.5502,
+      "rise": 46.25519,
+      "target": 60.92485
+     },
+     "answer-P-back": {
+      "arc": 27.61628,
+      "height": 15.99204,
+      "area": 1031.31294,
+      "rise": 45.97044,
+      "target": 60.92485
+     },
+     "answer-corrected": {
+      "arc": 14.12398,
+      "height": 8.06788,
+      "area": 660.17,
+      "rise": 55.71271,
+      "target": 60.92485
+     },
+     "answer-corrected-back": {
+      "arc": 26.48343,
+      "height": 8.23934,
+      "area": 660.28913,
+      "rise": 55.33819,
+      "target": 60.92485
+     }
+    }
+   }
+  }
+ },
+ "BIZUDGothic-Bold": {
+  "n": 5367,
+  "source": 58.75554275512695,
+  "target": 83.09136962890625,
+  "demo": 87.890625,
+  "meanGap": 24.5280818939209,
+  "sameDepth": 3027,
+  "cases": {
+   "fixed-P": {
+    "arc": 18.86418,
+    "height": 6.93341,
+    "area": 611.31957,
+    "rise": 6.92389,
+    "target": 0.36732
+   },
+   "fixed-corrected": {
+    "arc": 19.26744,
+    "height": 0.84028,
+    "area": 52.78648,
+    "rise": 0.68019,
+    "target": 0.36732
+   },
+   "panel-P": {
+    "arc": 16.52158,
+    "height": 0.28245,
+    "area": 23.0254,
+    "rise": 0.17167,
+    "target": 0.36732
+   },
+   "panel-P-back": {
+    "arc": 20.10418,
+    "height": 0.28313,
+    "area": 23.01666,
+    "rise": 0.1729,
+    "target": 0.36732
+   },
+   "panel-corrected": {
+    "arc": 16.09025,
+    "height": 0.28254,
+    "area": 22.59848,
+    "rise": 0.09372,
+    "target": 0.36732
+   },
+   "panel-corrected-back": {
+    "arc": 20.59705,
+    "height": 0.28296,
+    "area": 22.60426,
+    "rise": 0.09318,
+    "target": 0.36732
+   },
+   "answer-P": {
+    "arc": 14.61273,
+    "height": 1.45493,
+    "area": 120.6908,
+    "rise": 1.35803,
+    "target": 0.36732
+   },
+   "answer-P-back": {
+    "arc": 19.97102,
+    "height": 1.43731,
+    "area": 119.86093,
+    "rise": 1.34094,
+    "target": 0.36732
+   },
+   "answer-corrected": {
+    "arc": 14.5161,
+    "height": 0.34069,
+    "area": 26.36449,
+    "rise": 0.15119,
+    "target": 0.36732
+   },
+   "answer-corrected-back": {
+    "arc": 20.47042,
+    "height": 0.34404,
+    "area": 26.32267,
+    "rise": 0.15365,
+    "target": 0.36732
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 170,
+    "cases": {
+     "fixed-P": {
+      "arc": 11.85062,
+      "height": 8.63043,
+      "area": 760.90327,
+      "rise": 8.65707,
+      "target": 1.30749
+     },
+     "fixed-corrected": {
+      "arc": 11.05437,
+      "height": 1.6368,
+      "area": 117.95451,
+      "rise": 1.20245,
+      "target": 1.30749
+     },
+     "panel-P": {
+      "arc": 19.62853,
+      "height": 1.02849,
+      "area": 82.49674,
+      "rise": 0.79598,
+      "target": 1.30749
+     },
+     "panel-P-back": {
+      "arc": 8.29505,
+      "height": 1.03089,
+      "area": 82.40443,
+      "rise": 0.79713,
+      "target": 1.30749
+     },
+     "panel-corrected": {
+      "arc": 18.00049,
+      "height": 0.96159,
+      "area": 75.44602,
+      "rise": 0.42444,
+      "target": 1.30749
+     },
+     "panel-corrected-back": {
+      "arc": 8.92063,
+      "height": 0.96446,
+      "area": 75.4726,
+      "rise": 0.42224,
+      "target": 1.30749
+     },
+     "answer-P": {
+      "arc": 11.89978,
+      "height": 8.18176,
+      "area": 719.27468,
+      "rise": 8.22773,
+      "target": 1.30749
+     },
+     "answer-P-back": {
+      "arc": 10.33806,
+      "height": 8.17086,
+      "area": 714.87631,
+      "rise": 8.21688,
+      "target": 1.30749
+     },
+     "answer-corrected": {
+      "arc": 10.8807,
+      "height": 1.56296,
+      "area": 112.21871,
+      "rise": 1.13132,
+      "target": 1.30749
+     },
+     "answer-corrected-back": {
+      "arc": 9.7903,
+      "height": 1.58226,
+      "area": 111.75317,
+      "rise": 1.15482,
+      "target": 1.30749
+     }
+    }
+   },
+   "5": {
+    "n": 657,
+    "cases": {
+     "fixed-P": {
+      "arc": 14.02575,
+      "height": 7.65465,
+      "area": 679.48193,
+      "rise": 7.86647,
+      "target": 0.52708
+     },
+     "fixed-corrected": {
+      "arc": 14.0581,
+      "height": 0.94726,
+      "area": 63.29163,
+      "rise": 0.94879,
+      "target": 0.52708
+     },
+     "panel-P": {
+      "arc": 18.51803,
+      "height": 0.35443,
+      "area": 28.69711,
+      "rise": 0.43737,
+      "target": 0.52708
+     },
+     "panel-P-back": {
+      "arc": 13.72348,
+      "height": 0.35652,
+      "area": 28.66132,
+      "rise": 0.43975,
+      "target": 0.52708
+     },
+     "panel-corrected": {
+      "arc": 16.97592,
+      "height": 0.29652,
+      "area": 23.79947,
+      "rise": 0.23948,
+      "target": 0.52708
+     },
+     "panel-corrected-back": {
+      "arc": 14.15045,
+      "height": 0.29736,
+      "area": 23.81166,
+      "rise": 0.2384,
+      "target": 0.52708
+     },
+     "answer-P": {
+      "arc": 13.47061,
+      "height": 4.85436,
+      "area": 420.38447,
+      "rise": 5.025,
+      "target": 0.52708
+     },
+     "answer-P-back": {
+      "arc": 13.30218,
+      "height": 4.81711,
+      "area": 417.01926,
+      "rise": 4.98653,
+      "target": 0.52708
+     },
+     "answer-corrected": {
+      "arc": 12.38052,
+      "height": 0.53372,
+      "area": 38.45729,
+      "rise": 0.52894,
+      "target": 0.52708
+     },
+     "answer-corrected-back": {
+      "arc": 13.76332,
+      "height": 0.54161,
+      "area": 38.13307,
+      "rise": 0.53552,
+      "target": 0.52708
+     }
+    }
+   },
+   "15": {
+    "n": 3003,
+    "cases": {
+     "fixed-P": {
+      "arc": 16.25225,
+      "height": 6.82279,
+      "area": 600.73908,
+      "rise": 6.72338,
+      "target": 0.32537
+     },
+     "fixed-corrected": {
+      "arc": 16.85587,
+      "height": 0.82231,
+      "area": 50.98795,
+      "rise": 0.62396,
+      "target": 0.32537
+     },
+     "panel-P": {
+      "arc": 13.25454,
+      "height": 0.27907,
+      "area": 22.87611,
+      "rise": 0.10563,
+      "target": 0.32537
+     },
+     "panel-P-back": {
+      "arc": 18.31655,
+      "height": 0.27986,
+      "area": 22.86208,
+      "rise": 0.10682,
+      "target": 0.32537
+     },
+     "panel-corrected": {
+      "arc": 12.94651,
+      "height": 0.27615,
+      "area": 22.38636,
+      "rise": 0.0588,
+      "target": 0.32537
+     },
+     "panel-corrected-back": {
+      "arc": 18.93261,
+      "height": 0.27616,
+      "area": 22.38779,
+      "rise": 0.05858,
+      "target": 0.32537
+     },
+     "answer-P": {
+      "arc": 11.84851,
+      "height": 0.97472,
+      "area": 74.72648,
+      "rise": 0.80851,
+      "target": 0.32537
+     },
+     "answer-P-back": {
+      "arc": 17.96366,
+      "height": 0.95172,
+      "area": 74.20688,
+      "rise": 0.7857,
+      "target": 0.32537
+     },
+     "answer-corrected": {
+      "arc": 11.95591,
+      "height": 0.28552,
+      "area": 22.81275,
+      "rise": 0.0668,
+      "target": 0.32537
+     },
+     "answer-corrected-back": {
+      "arc": 18.61557,
+      "height": 0.28802,
+      "area": 22.83018,
+      "rise": 0.06897,
+      "target": 0.32537
+     }
+    }
+   },
+   "30": {
+    "n": 1537,
+    "cases": {
+     "fixed-P": {
+      "arc": 26.81133,
+      "height": 6.65354,
+      "area": 586.31064,
+      "rise": 6.72102,
+      "target": 0.27699
+     },
+     "fixed-corrected": {
+      "arc": 27.11436,
+      "height": 0.74159,
+      "area": 44.60207,
+      "rise": 0.61748,
+      "target": 0.27699
+     },
+     "panel-P": {
+      "arc": 21.7077,
+      "height": 0.17579,
+      "area": 14.31482,
+      "rise": 0.11808,
+      "target": 0.27699
+     },
+     "panel-P-back": {
+      "arc": 27.63047,
+      "height": 0.17545,
+      "area": 14.33726,
+      "rise": 0.11889,
+      "target": 0.27699
+     },
+     "panel-corrected": {
+      "arc": 21.64266,
+      "height": 0.21393,
+      "area": 16.65436,
+      "rise": 0.06306,
+      "target": 0.27699
+     },
+     "panel-corrected-back": {
+      "arc": 27.89616,
+      "height": 0.2147,
+      "area": 16.66359,
+      "rise": 0.06229,
+      "target": 0.27699
+     },
+     "answer-P": {
+      "arc": 20.80175,
+      "height": 0.19602,
+      "area": 16.18389,
+      "rise": 0.10438,
+      "target": 0.27699
+     },
+     "answer-P-back": {
+      "arc": 27.80908,
+      "height": 0.19659,
+      "area": 16.22623,
+      "rise": 0.10692,
+      "target": 0.27699
+     },
+     "answer-corrected": {
+      "arc": 20.83318,
+      "height": 0.2308,
+      "area": 18.63884,
+      "rise": 0.04619,
+      "target": 0.27699
+     },
+     "answer-corrected-back": {
+      "arc": 28.14268,
+      "height": 0.23209,
+      "area": 18.64884,
+      "rise": 0.04512,
+      "target": 0.27699
+     }
+    }
+   }
+  }
+ },
+ "ipaexm": {
+  "n": 6677,
+  "source": 28.87779426574707,
+  "target": 25.196224212646484,
+  "demo": 24.90234375,
+  "meanGap": 4.08269739151001,
+  "sameDepth": 4339,
+  "cases": {
+   "fixed-P": {
+    "arc": 12.60137,
+    "height": 4.94498,
+    "area": 567.18307,
+    "rise": 59.58437,
+    "target": 56.86558
+   },
+   "fixed-corrected": {
+    "arc": 12.46309,
+    "height": 4.20879,
+    "area": 539.74747,
+    "rise": 57.66662,
+    "target": 56.86558
+   },
+   "panel-P": {
+    "arc": 12.09758,
+    "height": 5.24081,
+    "area": 672.03807,
+    "rise": 60.52139,
+    "target": 56.86558
+   },
+   "panel-P-back": {
+    "arc": 12.66321,
+    "height": 4.83485,
+    "area": 668.61651,
+    "rise": 59.59253,
+    "target": 56.86558
+   },
+   "panel-corrected": {
+    "arc": 11.91852,
+    "height": 4.2212,
+    "area": 621.83609,
+    "rise": 58.04963,
+    "target": 56.86558
+   },
+   "panel-corrected-back": {
+    "arc": 12.66396,
+    "height": 4.15945,
+    "area": 618.78623,
+    "rise": 57.43142,
+    "target": 56.86558
+   },
+   "answer-P": {
+    "arc": 12.06228,
+    "height": 5.17413,
+    "area": 666.23156,
+    "rise": 60.42612,
+    "target": 56.86558
+   },
+   "answer-P-back": {
+    "arc": 12.64908,
+    "height": 4.77109,
+    "area": 662.84857,
+    "rise": 59.49718,
+    "target": 56.86558
+   },
+   "answer-corrected": {
+    "arc": 11.89098,
+    "height": 4.18064,
+    "area": 617.26828,
+    "rise": 57.99893,
+    "target": 56.86558
+   },
+   "answer-corrected-back": {
+    "arc": 12.64943,
+    "height": 4.12027,
+    "area": 614.23111,
+    "rise": 57.37997,
+    "target": 56.86558
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 5852,
+    "cases": {
+     "fixed-P": {
+      "arc": 13.01753,
+      "height": 5.02938,
+      "area": 594.96708,
+      "rise": 59.26423,
+      "target": 55.95401
+     },
+     "fixed-corrected": {
+      "arc": 12.83263,
+      "height": 4.23279,
+      "area": 556.25807,
+      "rise": 57.03769,
+      "target": 55.95401
+     },
+     "panel-P": {
+      "arc": 12.54631,
+      "height": 5.43629,
+      "area": 702.86288,
+      "rise": 60.16106,
+      "target": 55.95401
+     },
+     "panel-P-back": {
+      "arc": 13.02036,
+      "height": 4.93704,
+      "area": 699.2914,
+      "rise": 59.21681,
+      "target": 55.95401
+     },
+     "panel-corrected": {
+      "arc": 12.32601,
+      "height": 4.27301,
+      "area": 637.66966,
+      "rise": 57.41319,
+      "target": 55.95401
+     },
+     "panel-corrected-back": {
+      "arc": 12.95912,
+      "height": 4.17119,
+      "area": 634.50898,
+      "rise": 56.7922,
+      "target": 55.95401
+     },
+     "answer-P": {
+      "arc": 12.54522,
+      "height": 5.42626,
+      "area": 700.21821,
+      "rise": 60.13937,
+      "target": 55.95401
+     },
+     "answer-P-back": {
+      "arc": 13.00812,
+      "height": 4.92917,
+      "area": 696.67797,
+      "rise": 59.19413,
+      "target": 55.95401
+     },
+     "answer-corrected": {
+      "arc": 12.32774,
+      "height": 4.27076,
+      "area": 635.59043,
+      "rise": 57.4046,
+      "target": 55.95401
+     },
+     "answer-corrected-back": {
+      "arc": 12.9459,
+      "height": 4.16976,
+      "area": 632.43667,
+      "rise": 56.78211,
+      "target": 55.95401
+     }
+    }
+   },
+   "5": {
+    "n": 813,
+    "cases": {
+     "fixed-P": {
+      "arc": 8.87234,
+      "height": 3.77179,
+      "area": 337.12374,
+      "rise": 61.93567,
+      "target": 64.02697
+     },
+     "fixed-corrected": {
+      "arc": 9.07266,
+      "height": 3.52171,
+      "area": 393.73917,
+      "rise": 62.29119,
+      "target": 64.02697
+     },
+     "panel-P": {
+      "arc": 8.11939,
+      "height": 3.26245,
+      "area": 420.28689,
+      "rise": 63.16437,
+      "target": 64.02697
+     },
+     "panel-P-back": {
+      "arc": 9.35998,
+      "height": 3.5343,
+      "area": 417.94267,
+      "rise": 62.34779,
+      "target": 64.02697
+     },
+     "panel-corrected": {
+      "arc": 8.24072,
+      "height": 3.3285,
+      "area": 480.78972,
+      "rise": 62.72734,
+      "target": 64.02697
+     },
+     "panel-corrected-back": {
+      "arc": 9.81286,
+      "height": 3.56233,
+      "area": 478.54887,
+      "rise": 62.12983,
+      "target": 64.02697
+     },
+     "answer-P": {
+      "arc": 8.11394,
+      "height": 3.26512,
+      "area": 419.74335,
+      "rise": 63.15531,
+      "target": 64.02697
+     },
+     "answer-P-back": {
+      "arc": 9.35607,
+      "height": 3.5369,
+      "area": 417.44129,
+      "rise": 62.33853,
+      "target": 64.02697
+     },
+     "answer-corrected": {
+      "arc": 8.23758,
+      "height": 3.32666,
+      "area": 480.14498,
+      "rise": 62.72451,
+      "target": 64.02697
+     },
+     "answer-corrected-back": {
+      "arc": 9.80806,
+      "height": 3.56045,
+      "area": 477.91053,
+      "rise": 62.12639,
+      "target": 64.02697
+     }
+    }
+   },
+   "30": {
+    "n": 12,
+    "cases": {
+     "fixed-P": {
+      "arc": 62.29918,
+      "height": 43.26693,
+      "area": 2604.36494,
+      "rise": 56.40079,
+      "target": 16.22659
+     },
+     "fixed-corrected": {
+      "arc": 61.9561,
+      "height": 39.05484,
+      "area": 2380.14334,
+      "rise": 51.06413,
+      "target": 16.22659
+     },
+     "panel-P": {
+      "arc": 62.78673,
+      "height": 43.94668,
+      "area": 2695.94831,
+      "rise": 57.17843,
+      "target": 16.22659
+     },
+     "panel-P-back": {
+      "arc": 62.28713,
+      "height": 43.11205,
+      "area": 2692.64969,
+      "rise": 56.15144,
+      "target": 16.22659
+     },
+     "panel-corrected": {
+      "arc": 62.36838,
+      "height": 39.43734,
+      "area": 2456.21974,
+      "rise": 51.5047,
+      "target": 16.22659
+     },
+     "panel-corrected-back": {
+      "arc": 61.88655,
+      "height": 38.88992,
+      "area": 2452.40386,
+      "rise": 50.83851,
+      "target": 16.22659
+     },
+     "answer-P": {
+      "arc": 44.05063,
+      "height": 11.55495,
+      "area": 791.65213,
+      "rise": 15.36238,
+      "target": 16.22659
+     },
+     "answer-P-back": {
+      "arc": 60.65719,
+      "height": 11.30124,
+      "area": 791.71838,
+      "rise": 14.787,
+      "target": 16.22659
+     },
+     "answer-corrected": {
+      "arc": 46.41219,
+      "height": 18.08486,
+      "area": 972.26941,
+      "rise": 27.6753,
+      "target": 16.22659
+     },
+     "answer-corrected-back": {
+      "arc": 60.57425,
+      "height": 17.91261,
+      "area": 971.70864,
+      "rise": 27.36639,
+      "target": 16.22659
+     }
+    }
+   }
+  }
+ },
+ "ipaexg": {
+  "n": 5855,
+  "source": 58.718116760253906,
+  "target": 59.44782257080078,
+  "demo": 61.03515625,
+  "meanGap": 3.770470380783081,
+  "sameDepth": 3289,
+  "cases": {
+   "fixed-P": {
+    "arc": 14.52627,
+    "height": 0.53585,
+    "area": 33.61105,
+    "rise": 0.37293,
+    "target": 0.3143
+   },
+   "fixed-corrected": {
+    "arc": 14.50665,
+    "height": 0.79888,
+    "area": 61.53782,
+    "rise": 0.62579,
+    "target": 0.3143
+   },
+   "panel-P": {
+    "arc": 14.65716,
+    "height": 0.30818,
+    "area": 20.67066,
+    "rise": 0.14551,
+    "target": 0.3143
+   },
+   "panel-P-back": {
+    "arc": 14.31455,
+    "height": 0.30849,
+    "area": 20.66541,
+    "rise": 0.14559,
+    "target": 0.3143
+   },
+   "panel-corrected": {
+    "arc": 14.6699,
+    "height": 0.30148,
+    "area": 20.26301,
+    "rise": 0.12534,
+    "target": 0.3143
+   },
+   "panel-corrected-back": {
+    "arc": 14.2604,
+    "height": 0.3017,
+    "area": 20.25887,
+    "rise": 0.12525,
+    "target": 0.3143
+   },
+   "answer-P": {
+    "arc": 14.06943,
+    "height": 0.62203,
+    "area": 43.73397,
+    "rise": 0.45964,
+    "target": 0.3143
+   },
+   "answer-P-back": {
+    "arc": 14.5763,
+    "height": 0.59356,
+    "area": 43.4231,
+    "rise": 0.43062,
+    "target": 0.3143
+   },
+   "answer-corrected": {
+    "arc": 14.05161,
+    "height": 0.71521,
+    "area": 55.45825,
+    "rise": 0.5423,
+    "target": 0.3143
+   },
+   "answer-corrected-back": {
+    "arc": 14.59804,
+    "height": 0.71558,
+    "area": 55.11717,
+    "rise": 0.54235,
+    "target": 0.3143
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 4380,
+    "cases": {
+     "fixed-P": {
+      "arc": 13.32474,
+      "height": 0.38466,
+      "area": 23.39567,
+      "rise": 0.23471,
+      "target": 0.27338
+     },
+     "fixed-corrected": {
+      "arc": 13.28134,
+      "height": 0.61499,
+      "area": 46.29608,
+      "rise": 0.4579,
+      "target": 0.27338
+     },
+     "panel-P": {
+      "arc": 13.58339,
+      "height": 0.24054,
+      "area": 15.54147,
+      "rise": 0.09304,
+      "target": 0.27338
+     },
+     "panel-P-back": {
+      "arc": 13.18764,
+      "height": 0.24075,
+      "area": 15.54163,
+      "rise": 0.0932,
+      "target": 0.27338
+     },
+     "panel-corrected": {
+      "arc": 13.56796,
+      "height": 0.23837,
+      "area": 15.31829,
+      "rise": 0.07993,
+      "target": 0.27338
+     },
+     "panel-corrected-back": {
+      "arc": 13.08404,
+      "height": 0.2385,
+      "area": 15.31992,
+      "rise": 0.07989,
+      "target": 0.27338
+     },
+     "answer-P": {
+      "arc": 13.11907,
+      "height": 0.40452,
+      "area": 25.89937,
+      "rise": 0.25388,
+      "target": 0.27338
+     },
+     "answer-P-back": {
+      "arc": 13.31589,
+      "height": 0.38551,
+      "area": 25.72083,
+      "rise": 0.23465,
+      "target": 0.27338
+     },
+     "answer-corrected": {
+      "arc": 13.06716,
+      "height": 0.5611,
+      "area": 42.11288,
+      "rise": 0.4029,
+      "target": 0.27338
+     },
+     "answer-corrected-back": {
+      "arc": 13.30215,
+      "height": 0.55793,
+      "area": 41.83509,
+      "rise": 0.39941,
+      "target": 0.27338
+     }
+    }
+   },
+   "5": {
+    "n": 1436,
+    "cases": {
+     "fixed-P": {
+      "arc": 17.72746,
+      "height": 0.98594,
+      "area": 64.01551,
+      "rise": 0.77904,
+      "target": 0.44763
+     },
+     "fixed-corrected": {
+      "arc": 17.77227,
+      "height": 1.34659,
+      "area": 106.72241,
+      "rise": 1.11996,
+      "target": 0.44763
+     },
+     "panel-P": {
+      "arc": 17.46462,
+      "height": 0.52287,
+      "area": 36.87681,
+      "rise": 0.30952,
+      "target": 0.44763
+     },
+     "panel-P-back": {
+      "arc": 17.30539,
+      "height": 0.52347,
+      "area": 36.85491,
+      "rise": 0.30934,
+      "target": 0.44763
+     },
+     "panel-corrected": {
+      "arc": 17.55649,
+      "height": 0.50216,
+      "area": 35.8954,
+      "rise": 0.26727,
+      "target": 0.44763
+     },
+     "panel-corrected-back": {
+      "arc": 17.39344,
+      "height": 0.50266,
+      "area": 35.87355,
+      "rise": 0.26699,
+      "target": 0.44763
+     },
+     "answer-P": {
+      "arc": 16.6909,
+      "height": 1.19804,
+      "area": 90.18448,
+      "rise": 0.9954,
+      "target": 0.44763
+     },
+     "answer-P-back": {
+      "arc": 17.89291,
+      "height": 1.14238,
+      "area": 89.51402,
+      "rise": 0.93818,
+      "target": 0.44763
+     },
+     "answer-corrected": {
+      "arc": 16.76138,
+      "height": 1.14016,
+      "area": 91.67785,
+      "rise": 0.91766,
+      "target": 0.44763
+     },
+     "answer-corrected-back": {
+      "arc": 18.01137,
+      "height": 1.14908,
+      "area": 91.18237,
+      "rise": 0.92628,
+      "target": 0.44763
+     }
+    }
+   },
+   "15": {
+    "n": 21,
+    "cases": {
+     "fixed-P": {
+      "arc": 12.42837,
+      "height": 0.87197,
+      "area": 58.08058,
+      "rise": 0.87197,
+      "target": 0.0
+     },
+     "fixed-corrected": {
+      "arc": 13.11827,
+      "height": 1.16754,
+      "area": 99.46625,
+      "rise": 1.16754,
+      "target": 0.0
+     },
+     "panel-P": {
+      "arc": 14.1355,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-P-back": {
+      "arc": 10.6302,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected": {
+      "arc": 14.72818,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected-back": {
+      "arc": 11.22543,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P": {
+      "arc": 8.4232,
+      "height": 7.13274,
+      "area": 624.67784,
+      "rise": 7.13274,
+      "target": 0.0
+     },
+     "answer-P-back": {
+      "arc": 15.92035,
+      "height": 6.96757,
+      "area": 621.08835,
+      "rise": 6.96757,
+      "target": 0.0
+     },
+     "answer-corrected": {
+      "arc": 9.18071,
+      "height": 4.41322,
+      "area": 409.72714,
+      "rise": 4.41322,
+      "target": 0.0
+     },
+     "answer-corrected-back": {
+      "arc": 16.42477,
+      "height": 4.56758,
+      "area": 406.44996,
+      "rise": 4.56758,
+      "target": 0.0
+     }
+    }
+   },
+   "30": {
+    "n": 18,
+    "cases": {
+     "fixed-P": {
+      "arc": 53.96242,
+      "height": 1.02537,
+      "area": 65.20484,
+      "rise": 1.02537,
+      "target": 0.0
+     },
+     "fixed-corrected": {
+      "arc": 53.76051,
+      "height": 1.42246,
+      "area": 121.38663,
+      "rise": 1.42246,
+      "target": 0.0
+     },
+     "panel-P": {
+      "arc": 52.57689,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-P-back": {
+      "arc": 54.22663,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected": {
+      "arc": 52.45685,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "panel-corrected-back": {
+      "arc": 54.10241,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P": {
+      "arc": 42.77755,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-P-back": {
+      "arc": 55.11854,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-corrected": {
+      "arc": 43.10504,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     },
+     "answer-corrected-back": {
+      "arc": 55.48936,
+      "height": 0.0,
+      "area": 0.0,
+      "rise": 0.0,
+      "target": 0.0
+     }
+    }
+   }
+  }
+ },
+ "NotoSerifCJK-Regular": {
+  "n": 6072,
+  "source": 28.899503707885742,
+  "target": 29.52607536315918,
+  "demo": 29.0,
+  "meanGap": 1.2457859516143799,
+  "sameDepth": 4288,
+  "cases": {
+   "fixed-P": {
+    "arc": 8.03565,
+    "height": 3.90959,
+    "area": 323.32056,
+    "rise": 51.17684,
+    "target": 53.9538
+   },
+   "fixed-corrected": {
+    "arc": 7.8358,
+    "height": 3.15408,
+    "area": 291.21768,
+    "rise": 52.23348,
+    "target": 53.9538
+   },
+   "panel-P": {
+    "arc": 7.99288,
+    "height": 3.9106,
+    "area": 321.08131,
+    "rise": 51.14538,
+    "target": 53.9538
+   },
+   "panel-P-back": {
+    "arc": 8.29161,
+    "height": 4.26494,
+    "area": 321.86627,
+    "rise": 50.64026,
+    "target": 53.9538
+   },
+   "panel-corrected": {
+    "arc": 7.78764,
+    "height": 3.15746,
+    "area": 290.68974,
+    "rise": 52.21688,
+    "target": 53.9538
+   },
+   "panel-corrected-back": {
+    "arc": 8.02883,
+    "height": 3.41257,
+    "area": 289.9763,
+    "rise": 51.73336,
+    "target": 53.9538
+   },
+   "answer-P": {
+    "arc": 7.90844,
+    "height": 3.89335,
+    "area": 318.56761,
+    "rise": 51.00927,
+    "target": 53.9538
+   },
+   "answer-P-back": {
+    "arc": 8.30364,
+    "height": 4.24913,
+    "area": 319.39131,
+    "rise": 50.50671,
+    "target": 53.9538
+   },
+   "answer-corrected": {
+    "arc": 7.7189,
+    "height": 3.13759,
+    "area": 285.86674,
+    "rise": 52.1658,
+    "target": 53.9538
+   },
+   "answer-corrected-back": {
+    "arc": 8.03585,
+    "height": 3.39171,
+    "area": 285.19157,
+    "rise": 51.69029,
+    "target": 53.9538
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 6047,
+    "cases": {
+     "fixed-P": {
+      "arc": 7.87807,
+      "height": 3.80646,
+      "area": 317.88662,
+      "rise": 51.20969,
+      "target": 54.09258
+     },
+     "fixed-corrected": {
+      "arc": 7.67834,
+      "height": 3.05064,
+      "area": 285.34921,
+      "rise": 52.26795,
+      "target": 54.09258
+     },
+     "panel-P": {
+      "arc": 7.83611,
+      "height": 3.80785,
+      "area": 315.73905,
+      "rise": 51.17945,
+      "target": 54.09258
+     },
+     "panel-P-back": {
+      "arc": 8.13447,
+      "height": 4.1647,
+      "area": 316.53654,
+      "rise": 50.67461,
+      "target": 54.09258
+     },
+     "panel-corrected": {
+      "arc": 7.63073,
+      "height": 3.05423,
+      "area": 284.94738,
+      "rise": 52.25183,
+      "target": 54.09258
+     },
+     "panel-corrected-back": {
+      "arc": 7.87134,
+      "height": 3.31165,
+      "area": 284.24077,
+      "rise": 51.7684,
+      "target": 54.09258
+     },
+     "answer-P": {
+      "arc": 7.79752,
+      "height": 3.83455,
+      "area": 316.89022,
+      "rise": 51.13626,
+      "target": 54.09258
+     },
+     "answer-P-back": {
+      "arc": 8.14365,
+      "height": 4.19292,
+      "area": 317.71987,
+      "rise": 50.63465,
+      "target": 54.09258
+     },
+     "answer-corrected": {
+      "arc": 7.60032,
+      "height": 3.06006,
+      "area": 282.90497,
+      "rise": 52.23839,
+      "target": 54.09258
+     },
+     "answer-corrected-back": {
+      "arc": 7.87731,
+      "height": 3.31542,
+      "area": 282.2318,
+      "rise": 51.76212,
+      "target": 54.09258
+     }
+    }
+   },
+   "5": {
+    "n": 4,
+    "cases": {
+     "fixed-P": {
+      "arc": 10.21422,
+      "height": 12.54632,
+      "area": 657.23679,
+      "rise": 34.09369,
+      "target": 25.47477
+     },
+     "fixed-corrected": {
+      "arc": 10.01093,
+      "height": 13.63054,
+      "area": 893.06787,
+      "rise": 37.85919,
+      "target": 25.47477
+     },
+     "panel-P": {
+      "arc": 9.91541,
+      "height": 12.77862,
+      "area": 679.26894,
+      "rise": 33.46838,
+      "target": 25.47477
+     },
+     "panel-P-back": {
+      "arc": 10.54789,
+      "height": 12.74733,
+      "area": 677.44305,
+      "rise": 32.93903,
+      "target": 25.47477
+     },
+     "panel-corrected": {
+      "arc": 9.88155,
+      "height": 13.70997,
+      "area": 827.08737,
+      "rise": 37.64305,
+      "target": 25.47477
+     },
+     "panel-corrected-back": {
+      "arc": 10.31729,
+      "height": 13.54648,
+      "area": 824.5806,
+      "rise": 37.18166,
+      "target": 25.47477
+     },
+     "answer-P": {
+      "arc": 9.76876,
+      "height": 12.25278,
+      "area": 573.73581,
+      "rise": 32.76382,
+      "target": 25.47477
+     },
+     "answer-P-back": {
+      "arc": 10.44211,
+      "height": 12.31875,
+      "area": 572.80115,
+      "rise": 32.19069,
+      "target": 25.47477
+     },
+     "answer-corrected": {
+      "arc": 9.78335,
+      "height": 13.35796,
+      "area": 743.23947,
+      "rise": 37.32885,
+      "target": 25.47477
+     },
+     "answer-corrected-back": {
+      "arc": 10.21547,
+      "height": 13.22026,
+      "area": 742.55673,
+      "rise": 36.89629,
+      "target": 25.47477
+     }
+    }
+   },
+   "15": {
+    "n": 5,
+    "cases": {
+     "fixed-P": {
+      "arc": 23.89142,
+      "height": 30.54673,
+      "area": 1492.11213,
+      "rise": 47.60881,
+      "target": 34.99483
+     },
+     "fixed-corrected": {
+      "arc": 23.90802,
+      "height": 30.53125,
+      "area": 1669.33264,
+      "rise": 48.69227,
+      "target": 34.99483
+     },
+     "panel-P": {
+      "arc": 23.71091,
+      "height": 30.64756,
+      "area": 1455.39158,
+      "rise": 47.3711,
+      "target": 34.99483
+     },
+     "panel-P-back": {
+      "arc": 23.93327,
+      "height": 30.59955,
+      "area": 1453.43168,
+      "rise": 46.83628,
+      "target": 34.99483
+     },
+     "panel-corrected": {
+      "arc": 23.75144,
+      "height": 30.58058,
+      "area": 1642.08562,
+      "rise": 48.60756,
+      "target": 34.99483
+     },
+     "panel-corrected-back": {
+      "arc": 23.92629,
+      "height": 30.50828,
+      "area": 1639.64754,
+      "rise": 48.15554,
+      "target": 34.99483
+     },
+     "answer-P": {
+      "arc": 22.11834,
+      "height": 30.47236,
+      "area": 1093.33381,
+      "rise": 44.33362,
+      "target": 34.99483
+     },
+     "answer-P-back": {
+      "arc": 24.69488,
+      "height": 30.49699,
+      "area": 1090.58441,
+      "rise": 43.83118,
+      "target": 34.99483
+     },
+     "answer-corrected": {
+      "arc": 22.36567,
+      "height": 30.52429,
+      "area": 1382.67661,
+      "rise": 47.71493,
+      "target": 34.99483
+     },
+     "answer-corrected-back": {
+      "arc": 24.85169,
+      "height": 30.66414,
+      "area": 1381.21927,
+      "rise": 47.70704,
+      "target": 34.99483
+     }
+    }
+   },
+   "30": {
+    "n": 16,
+    "cases": {
+     "fixed-P": {
+      "arc": 62.0879,
+      "height": 32.40433,
+      "area": 1928.28558,
+      "rise": 44.14787,
+      "target": 14.54973
+     },
+     "fixed-corrected": {
+      "arc": 61.7783,
+      "height": 31.07363,
+      "area": 1928.01048,
+      "rise": 43.90486,
+      "target": 14.54973
+     },
+     "panel-P": {
+      "arc": 61.8491,
+      "height": 32.16893,
+      "area": 1896.10538,
+      "rise": 43.86756,
+      "target": 14.54973
+     },
+     "panel-P-back": {
+      "arc": 62.22884,
+      "height": 31.79802,
+      "area": 1893.66528,
+      "rise": 43.27482,
+      "target": 14.54973
+     },
+     "panel-corrected": {
+      "arc": 61.57582,
+      "height": 30.9633,
+      "area": 1904.53467,
+      "rise": 43.77941,
+      "target": 14.54973
+     },
+     "panel-corrected-back": {
+      "arc": 62.00999,
+      "height": 30.55146,
+      "area": 1902.22476,
+      "rise": 43.24745,
+      "target": 14.54973
+     },
+     "answer-P": {
+      "arc": 44.92333,
+      "height": 15.71988,
+      "area": 646.61038,
+      "rise": 9.66235,
+      "target": 14.54973
+     },
+     "answer-P-back": {
+      "arc": 63.11537,
+      "height": 15.27405,
+      "area": 646.74182,
+      "rise": 8.81954,
+      "target": 14.54973
+     },
+     "answer-corrected": {
+      "arc": 47.43951,
+      "height": 21.32416,
+      "area": 948.13258,
+      "rise": 29.832,
+      "target": 14.54973
+     },
+     "answer-corrected-back": {
+      "arc": 62.15358,
+      "height": 21.24642,
+      "area": 946.95054,
+      "rise": 29.48578,
+      "target": 14.54973
+     }
+    }
+   }
+  }
+ },
+ "NotoSansCJK-Regular": {
+  "n": 5911,
+  "source": 58.5938606262207,
+  "target": 62.79152297973633,
+  "demo": 69.0,
+  "meanGap": 5.974995136260986,
+  "sameDepth": 3308,
+  "cases": {
+   "fixed-P": {
+    "arc": 14.87028,
+    "height": 0.70232,
+    "area": 38.78236,
+    "rise": 0.53879,
+    "target": 0.44521
+   },
+   "fixed-corrected": {
+    "arc": 14.79289,
+    "height": 0.64825,
+    "area": 38.81412,
+    "rise": 0.44679,
+    "target": 0.44521
+   },
+   "panel-P": {
+    "arc": 14.91209,
+    "height": 0.33156,
+    "area": 21.87374,
+    "rise": 0.13358,
+    "target": 0.44521
+   },
+   "panel-P-back": {
+    "arc": 14.92463,
+    "height": 0.33143,
+    "area": 21.88788,
+    "rise": 0.1343,
+    "target": 0.44521
+   },
+   "panel-corrected": {
+    "arc": 14.90665,
+    "height": 0.3416,
+    "area": 22.10022,
+    "rise": 0.10749,
+    "target": 0.44521
+   },
+   "panel-corrected-back": {
+    "arc": 14.8608,
+    "height": 0.34119,
+    "area": 22.11682,
+    "rise": 0.10814,
+    "target": 0.44521
+   },
+   "answer-P": {
+    "arc": 13.97345,
+    "height": 0.69047,
+    "area": 46.70951,
+    "rise": 0.52167,
+    "target": 0.44521
+   },
+   "answer-P-back": {
+    "arc": 15.01878,
+    "height": 0.65526,
+    "area": 46.36221,
+    "rise": 0.48564,
+    "target": 0.44521
+   },
+   "answer-corrected": {
+    "arc": 13.95404,
+    "height": 0.56429,
+    "area": 38.15967,
+    "rise": 0.36031,
+    "target": 0.44521
+   },
+   "answer-corrected-back": {
+    "arc": 14.95585,
+    "height": 0.53998,
+    "area": 37.90588,
+    "rise": 0.33538,
+    "target": 0.44521
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 2796,
+    "cases": {
+     "fixed-P": {
+      "arc": 11.6028,
+      "height": 0.41536,
+      "area": 21.89736,
+      "rise": 0.39808,
+      "target": 0.2492
+     },
+     "fixed-corrected": {
+      "arc": 11.56145,
+      "height": 0.39024,
+      "area": 22.78775,
+      "rise": 0.33271,
+      "target": 0.2492
+     },
+     "panel-P": {
+      "arc": 12.2787,
+      "height": 0.14534,
+      "area": 10.15089,
+      "rise": 0.10647,
+      "target": 0.2492
+     },
+     "panel-P-back": {
+      "arc": 11.87601,
+      "height": 0.14522,
+      "area": 10.16913,
+      "rise": 0.10664,
+      "target": 0.2492
+     },
+     "panel-corrected": {
+      "arc": 12.29534,
+      "height": 0.16345,
+      "area": 11.01399,
+      "rise": 0.08575,
+      "target": 0.2492
+     },
+     "panel-corrected-back": {
+      "arc": 11.82562,
+      "height": 0.16337,
+      "area": 11.03482,
+      "rise": 0.08584,
+      "target": 0.2492
+     },
+     "answer-P": {
+      "arc": 11.21988,
+      "height": 0.43349,
+      "area": 25.1277,
+      "rise": 0.41539,
+      "target": 0.2492
+     },
+     "answer-P-back": {
+      "arc": 11.71784,
+      "height": 0.3929,
+      "area": 24.78587,
+      "rise": 0.37418,
+      "target": 0.2492
+     },
+     "answer-corrected": {
+      "arc": 11.21151,
+      "height": 0.38293,
+      "area": 23.48544,
+      "rise": 0.32443,
+      "target": 0.2492
+     },
+     "answer-corrected-back": {
+      "arc": 11.6794,
+      "height": 0.35158,
+      "area": 23.23642,
+      "rise": 0.29246,
+      "target": 0.2492
+     }
+    }
+   },
+   "5": {
+    "n": 3016,
+    "cases": {
+     "fixed-P": {
+      "arc": 17.31257,
+      "height": 0.90271,
+      "area": 50.51558,
+      "rise": 0.63492,
+      "target": 0.58203
+     },
+     "fixed-corrected": {
+      "arc": 17.19846,
+      "height": 0.82898,
+      "area": 49.97579,
+      "rise": 0.52912,
+      "target": 0.58203
+     },
+     "panel-P": {
+      "arc": 16.78812,
+      "height": 0.46158,
+      "area": 30.01568,
+      "rise": 0.15711,
+      "target": 0.58203
+     },
+     "panel-P-back": {
+      "arc": 17.21189,
+      "height": 0.46163,
+      "area": 30.02489,
+      "rise": 0.15817,
+      "target": 0.58203
+     },
+     "panel-corrected": {
+      "arc": 16.76365,
+      "height": 0.46349,
+      "area": 29.61173,
+      "rise": 0.12616,
+      "target": 0.58203
+     },
+     "panel-corrected-back": {
+      "arc": 17.1361,
+      "height": 0.46293,
+      "area": 29.62315,
+      "rise": 0.12717,
+      "target": 0.58203
+     },
+     "answer-P": {
+      "arc": 16.03315,
+      "height": 0.85881,
+      "area": 61.37543,
+      "rise": 0.5854,
+      "target": 0.58203
+     },
+     "answer-P-back": {
+      "arc": 17.50149,
+      "height": 0.82888,
+      "area": 61.03483,
+      "rise": 0.55443,
+      "target": 0.58203
+     },
+     "answer-corrected": {
+      "arc": 15.99936,
+      "height": 0.68007,
+      "area": 48.0391,
+      "rise": 0.37694,
+      "target": 0.58203
+     },
+     "answer-corrected-back": {
+      "arc": 17.41345,
+      "height": 0.66209,
+      "area": 47.7937,
+      "rise": 0.35851,
+      "target": 0.58203
+     }
+    }
+   },
+   "15": {
+    "n": 80,
+    "cases": {
+     "fixed-P": {
+      "arc": 28.34284,
+      "height": 1.26653,
+      "area": 67.25228,
+      "rise": 1.61407,
+      "target": 0.3554
+     },
+     "fixed-corrected": {
+      "arc": 28.42758,
+      "height": 0.97253,
+      "area": 59.15621,
+      "rise": 1.18942,
+      "target": 0.3554
+     },
+     "panel-P": {
+      "arc": 28.21217,
+      "height": 0.12946,
+      "area": 10.08749,
+      "rise": 0.22594,
+      "target": 0.3554
+     },
+     "panel-P-back": {
+      "arc": 26.58758,
+      "height": 0.12202,
+      "area": 10.14705,
+      "rise": 0.23338,
+      "target": 0.3554
+     },
+     "panel-corrected": {
+      "arc": 28.17074,
+      "height": 0.16674,
+      "area": 11.88478,
+      "rise": 0.18866,
+      "target": 0.3554
+     },
+     "panel-corrected-back": {
+      "arc": 26.50131,
+      "height": 0.15984,
+      "area": 11.9531,
+      "rise": 0.19556,
+      "target": 0.3554
+     },
+     "answer-P": {
+      "arc": 26.30994,
+      "height": 1.60187,
+      "area": 139.43813,
+      "rise": 1.95727,
+      "target": 0.3554
+     },
+     "answer-P-back": {
+      "arc": 28.06628,
+      "height": 1.54763,
+      "area": 138.56471,
+      "rise": 1.90303,
+      "target": 0.3554
+     },
+     "answer-corrected": {
+      "arc": 26.38539,
+      "height": 0.78474,
+      "area": 67.88851,
+      "rise": 1.07299,
+      "target": 0.3554
+     },
+     "answer-corrected-back": {
+      "arc": 28.01428,
+      "height": 0.76167,
+      "area": 67.09169,
+      "rise": 1.0434,
+      "target": 0.3554
+     }
+    }
+   },
+   "30": {
+    "n": 19,
+    "cases": {
+     "fixed-P": {
+      "arc": 51.29678,
+      "height": 8.74807,
+      "area": 541.17577,
+      "rise": 1.45992,
+      "target": 7.94737
+     },
+     "fixed-corrected": {
+      "arc": 51.06247,
+      "height": 8.56375,
+      "area": 539.80304,
+      "rise": 1.03912,
+      "target": 7.94737
+     },
+     "panel-P": {
+      "arc": 48.63956,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "panel-P-back": {
+      "arc": 51.37286,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "panel-corrected": {
+      "arc": 48.55661,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "panel-corrected-back": {
+      "arc": 51.32372,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "answer-P": {
+      "arc": 40.29125,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "answer-P-back": {
+      "arc": 51.74302,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "answer-corrected": {
+      "arc": 40.53007,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     },
+     "answer-corrected-back": {
+      "arc": 52.0165,
+      "height": 7.94737,
+      "area": 504.18431,
+      "rise": 0.0,
+      "target": 7.94737
+     }
+    }
+   }
+  }
+ },
+ "ShipporiMincho-Regular": {
+  "n": 5972,
+  "source": 28.907657623291016,
+  "target": 29.488359451293945,
+  "demo": 29.656906127929688,
+  "meanGap": 1.2680128812789917,
+  "sameDepth": 4021,
+  "cases": {
+   "fixed-P": {
+    "arc": 9.28373,
+    "height": 3.10338,
+    "area": 342.98838,
+    "rise": 53.25564,
+    "target": 54.5793
+   },
+   "fixed-corrected": {
+    "arc": 9.10573,
+    "height": 2.80749,
+    "area": 313.80177,
+    "rise": 53.79476,
+    "target": 54.5793
+   },
+   "panel-P": {
+    "arc": 9.2302,
+    "height": 3.13326,
+    "area": 344.77236,
+    "rise": 53.08777,
+    "target": 54.5793
+   },
+   "panel-P-back": {
+    "arc": 9.32244,
+    "height": 3.1878,
+    "area": 344.71913,
+    "rise": 52.95693,
+    "target": 54.5793
+   },
+   "panel-corrected": {
+    "arc": 9.07082,
+    "height": 2.81676,
+    "area": 310.62407,
+    "rise": 53.7331,
+    "target": 54.5793
+   },
+   "panel-corrected-back": {
+    "arc": 9.25738,
+    "height": 2.8455,
+    "area": 310.34017,
+    "rise": 53.58053,
+    "target": 54.5793
+   },
+   "answer-P": {
+    "arc": 9.17982,
+    "height": 3.03795,
+    "area": 334.35942,
+    "rise": 53.10451,
+    "target": 54.5793
+   },
+   "answer-P-back": {
+    "arc": 9.35098,
+    "height": 3.09755,
+    "area": 334.39594,
+    "rise": 52.96781,
+    "target": 54.5793
+   },
+   "answer-corrected": {
+    "arc": 9.01479,
+    "height": 2.78129,
+    "area": 307.01525,
+    "rise": 53.73086,
+    "target": 54.5793
+   },
+   "answer-corrected-back": {
+    "arc": 9.30127,
+    "height": 2.81367,
+    "area": 306.71254,
+    "rise": 53.57119,
+    "target": 54.5793
+   }
+  },
+  "widthBins": {
+   "0": {
+    "n": 5856,
+    "cases": {
+     "fixed-P": {
+      "arc": 9.30892,
+      "height": 3.04576,
+      "area": 339.13448,
+      "rise": 53.37646,
+      "target": 54.83019
+     },
+     "fixed-corrected": {
+      "arc": 9.13005,
+      "height": 2.75029,
+      "area": 307.75406,
+      "rise": 53.92669,
+      "target": 54.83019
+     },
+     "panel-P": {
+      "arc": 9.2581,
+      "height": 3.08381,
+      "area": 341.94621,
+      "rise": 53.21616,
+      "target": 54.83019
+     },
+     "panel-P-back": {
+      "arc": 9.34803,
+      "height": 3.14227,
+      "area": 341.89005,
+      "rise": 53.08843,
+      "target": 54.83019
+     },
+     "panel-corrected": {
+      "arc": 9.09827,
+      "height": 2.76334,
+      "area": 305.47262,
+      "rise": 53.86828,
+      "target": 54.83019
+     },
+     "panel-corrected-back": {
+      "arc": 9.28333,
+      "height": 2.79571,
+      "area": 305.19618,
+      "rise": 53.71692,
+      "target": 54.83019
+     },
+     "answer-P": {
+      "arc": 9.22509,
+      "height": 3.02172,
+      "area": 334.41328,
+      "rise": 53.30772,
+      "target": 54.83019
+     },
+     "answer-P-back": {
+      "arc": 9.36977,
+      "height": 3.08235,
+      "area": 334.45091,
+      "rise": 53.17528,
+      "target": 54.83019
+     },
+     "answer-corrected": {
+      "arc": 9.0553,
+      "height": 2.74689,
+      "area": 304.95538,
+      "rise": 53.89781,
+      "target": 54.83019
+     },
+     "answer-corrected-back": {
+      "arc": 9.32345,
+      "height": 2.78182,
+      "area": 304.63785,
+      "rise": 53.73911,
+      "target": 54.83019
+     }
+    }
+   },
+   "5": {
+    "n": 97,
+    "cases": {
+     "fixed-P": {
+      "arc": 3.88635,
+      "height": 3.50579,
+      "area": 374.0191,
+      "rise": 47.05827,
+      "target": 43.92173
+     },
+     "fixed-corrected": {
+      "arc": 3.76071,
+      "height": 3.40424,
+      "area": 472.84018,
+      "rise": 47.19305,
+      "target": 43.92173
+     },
+     "panel-P": {
+      "arc": 3.70375,
+      "height": 3.113,
+      "area": 325.13722,
+      "rise": 46.49339,
+      "target": 43.92173
+     },
+     "panel-P-back": {
+      "arc": 3.91005,
+      "height": 2.96543,
+      "area": 325.24628,
+      "rise": 46.18866,
+      "target": 43.92173
+     },
+     "panel-corrected": {
+      "arc": 3.57699,
+      "height": 3.21716,
+      "area": 423.11199,
+      "rise": 46.9645,
+      "target": 43.92173
+     },
+     "panel-corrected-back": {
+      "arc": 3.83511,
+      "height": 3.05682,
+      "area": 422.52699,
+      "rise": 46.74844,
+      "target": 43.92173
+     },
+     "answer-P": {
+      "arc": 3.82721,
+      "height": 2.49845,
+      "area": 263.64465,
+      "rise": 45.21263,
+      "target": 43.92173
+     },
+     "answer-P-back": {
+      "arc": 4.28866,
+      "height": 2.52001,
+      "area": 263.72127,
+      "rise": 44.86873,
+      "target": 43.92173
+     },
+     "answer-corrected": {
+      "arc": 3.74399,
+      "height": 2.85412,
+      "area": 332.78627,
+      "rise": 46.47902,
+      "target": 43.92173
+     },
+     "answer-corrected-back": {
+      "arc": 4.103,
+      "height": 2.74964,
+      "area": 333.31111,
+      "rise": 46.25385,
+      "target": 43.92173
+     }
+    }
+   },
+   "15": {
+    "n": 11,
+    "cases": {
+     "fixed-P": {
+      "arc": 9.54725,
+      "height": 9.65026,
+      "area": 953.03678,
+      "rise": 48.19032,
+      "target": 41.82377
+     },
+     "fixed-corrected": {
+      "arc": 9.58811,
+      "height": 8.91838,
+      "area": 1035.48111,
+      "rise": 47.69502,
+      "target": 41.82377
+     },
+     "panel-P": {
+      "arc": 9.40038,
+      "height": 9.24228,
+      "area": 879.95086,
+      "rise": 47.66226,
+      "target": 41.82377
+     },
+     "panel-P-back": {
+      "arc": 9.51254,
+      "height": 9.12722,
+      "area": 880.2043,
+      "rise": 47.45961,
+      "target": 41.82377
+     },
+     "panel-corrected": {
+      "arc": 9.39222,
+      "height": 8.74337,
+      "area": 981.27086,
+      "rise": 47.46865,
+      "target": 41.82377
+     },
+     "panel-corrected-back": {
+      "arc": 9.64642,
+      "height": 8.62269,
+      "area": 979.99118,
+      "rise": 47.2755,
+      "target": 41.82377
+     },
+     "answer-P": {
+      "arc": 9.40336,
+      "height": 8.56385,
+      "area": 569.39825,
+      "rise": 44.85163,
+      "target": 41.82377
+     },
+     "answer-P-back": {
+      "arc": 10.1841,
+      "height": 8.62611,
+      "area": 568.83035,
+      "rise": 44.61803,
+      "target": 41.82377
+     },
+     "answer-corrected": {
+      "arc": 9.29782,
+      "height": 8.24657,
+      "area": 728.2941,
+      "rise": 46.4339,
+      "target": 41.82377
+     },
+     "answer-corrected-back": {
+      "arc": 10.00801,
+      "height": 8.23129,
+      "area": 728.84423,
+      "rise": 46.34569,
+      "target": 41.82377
+     }
+    }
+   },
+   "30": {
+    "n": 8,
+    "cases": {
+     "fixed-P": {
+      "arc": 55.93006,
+      "height": 31.40216,
+      "area": 1948.97775,
+      "rise": 46.92394,
+      "target": 17.68771
+     },
+     "fixed-corrected": {
+      "arc": 55.44595,
+      "height": 29.03962,
+      "area": 1820.07578,
+      "rise": 45.65667,
+      "target": 17.68771
+     },
+     "panel-P": {
+      "arc": 55.58284,
+      "height": 31.17126,
+      "area": 1915.71906,
+      "rise": 46.52299,
+      "target": 17.68771
+     },
+     "panel-P-back": {
+      "arc": 55.95007,
+      "height": 31.04185,
+      "area": 1915.41897,
+      "rise": 46.32495,
+      "target": 17.68771
+     },
+     "panel-corrected": {
+      "arc": 55.14625,
+      "height": 28.91691,
+      "area": 1795.42712,
+      "rise": 45.46455,
+      "target": 17.68771
+     },
+     "panel-corrected-back": {
+      "arc": 55.47208,
+      "height": 28.78959,
+      "area": 1794.70298,
+      "rise": 45.25357,
+      "target": 17.68771
+     },
+     "answer-P": {
+      "arc": 40.63289,
+      "height": 13.86171,
+      "area": 829.17427,
+      "rise": 11.39104,
+      "target": 17.68771
+     },
+     "answer-P-back": {
+      "arc": 55.83431,
+      "height": 13.6237,
+      "area": 828.7362,
+      "rise": 10.78118,
+      "target": 17.68771
+     },
+     "answer-corrected": {
+      "arc": 42.88429,
+      "height": 19.56432,
+      "area": 923.10948,
+      "rise": 29.48729,
+      "target": 17.68771
+     },
+     "answer-corrected-back": {
+      "arc": 55.12293,
+      "height": 19.45848,
+      "area": 922.44696,
+      "rise": 29.31293,
+      "target": 17.68771
+     }
+    }
+   }
+  }
+ }
+}

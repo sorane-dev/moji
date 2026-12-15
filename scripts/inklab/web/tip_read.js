@@ -93,13 +93,13 @@ function setOwn(c,value){
   // A new skeleton has its own stroke indices, even if the letter matches.
   for(const id of Object.keys(state.edit))if(id.endsWith("/"+c))delete state.edit[id];
   historyPast.length=historyNext.length=0;
-  personal=items;
+  resetStockLetter(c);personal=items;
   state.c=c;selected=0;cache.clear();defaults.clear();notice();sync();
 }
 
 async function restoreOwn(c){
   if(tipsData.letters.includes(c))await book.need(c);
-  personal.delete(c);
+  resetStockLetter(c);personal.delete(c);
   for(const id of Object.keys(state.edit))if(id.endsWith("/"+c))delete state.edit[id];
   if(!hasGlyph(c)){
     state.c="木";

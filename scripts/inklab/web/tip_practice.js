@@ -225,13 +225,26 @@ async function openPractice(){
     }
     return {panel,fits:bySource[idx]};
   };
-  practice.infer=(h,queries,steps=0)=>{
+  // Only the horizontal pen is calibrated again on the weighted draft.
+  // Tails and hooks retain the correction learnt on the first proof.
+  practice.atWidth=(h,controls)=>{
+    const {panel,fits}=practice.coach(h,false);
+    const blank=controls.flatMap(([c,row])=>row[1].filter(a=>a[1]===0).map(
+      ([,kind,f,ink])=>({letter:data.letters.indexOf(c),kind,f,ink})
+    ));
+    const updated=practiceDeck(tool,h,panel,h.practice||cards.get(h.id)||[],blank,fade)[0];
+    if(!updated)return practice;
+    const trial=Object.create(practice);
+    trial.coach=(target,native)=>target===h&&!native?{panel,fits:[updated,...fits.slice(1)]}:practice.coach(target,native);
+    return trial;
+  };
+  practice.infer=function(h,queries,steps=0){
     const paths=tool.infer(h,queries,steps);
     if(!queries.length)return paths;
-    const {panel}=practice.coach(h,queries[0].native);
+    const {panel}=this.coach(h,queries[0].native);
     const shaped=turnBars(tool,panel,queries,paths);
     return paths.map((p,i)=>{
-      const q=queries[i],fit=practice.coach(h,q.native).fits[q.kind];
+      const q=queries[i],fit=this.coach(h,q.native).fits[q.kind];
       if(!fit)return p;
       const z=correctCode(p.code,shaped[i],fit);
       if(!z.every(Number.isFinite))throw Error("試し書きから補正を求められません。");

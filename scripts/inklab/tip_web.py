@@ -173,6 +173,7 @@ def license_info(root, dump):
         "moji / Ink Lab, experimental CFF proof.\n"
         "Built-in KAGE skeletons use GlyphWiki. See GlyphWiki.txt.\n"
         "Bundled print outlines are from Noto Serif CJK JP and Noto Sans CJK JP. See the OFL notices.\n"
+        "BIZ UD comparison outlines are for viewing only. See the OFL notices.\n"
         "Reference and training cuts are listed with their OFL notices.\n"
         "Training-time stroke categories were located with KanjiVG by Ulrich Apel and contributors, "
         "CC BY-SA 3.0, https://kanjivg.tagaini.net/ . No KanjiVG paths are embedded.\n"
@@ -250,6 +251,33 @@ def edition(root, method, out, dump, limit=0, static=False):
         content["practice"] = dict(
             sha=hash_of(packet), data=squeeze(packet.read_bytes()), letters=study["letters"]
         )
+    press = base / "press" / "input.json"
+    if "practice" in content and press.is_file():
+        from tip_press_pack import worker as pressure_worker
+
+        profile = json.loads(press.read_text())
+        if profile["parent"] != content["practice"]["sha"]:
+            raise ValueError("different practice sheet for the stroke model")
+        script = pressure_worker()
+        content["pressure"] = dict(
+            sha=hash_of(press),
+            data=squeeze(press.read_bytes()),
+            script=squeeze(script),
+            parser=sha256(script).hexdigest(),
+            frame=hash_of(WEB / "tip_press_frame.js"),
+        )
+        results = base / "press" / "column" / "report.json"
+        if results.is_file():
+            report = json.loads(results.read_text())
+            for hand in report["faces"].values():
+                q = hand["traces"]["draft"]
+                if q["input"] != hash_of(press) or q["script"] != content["pressure"]["parser"]:
+                    raise ValueError("stale pressure scores")
+            if report["all"]["n"] == 48674:
+                content["pressResults"] = [
+                    report["all"][k]["arc"] + [report["all"][k]["mean"]]
+                    for k in ("original", "practice", "combined")
+                ]
     importer = base / "port" / "tip_port.wasm"
     if importer.exists():
         worker = (WEB / "tip_input.js").read_bytes() + b"\n" + (WEB / "tip_worker.js").read_bytes()
@@ -272,6 +300,8 @@ def edition(root, method, out, dump, limit=0, static=False):
             if raw_demo.is_file():
                 content["papers"] = json.loads(raw_demo.read_text())
             files.extend(["tip_spots.js", "tip_sheet.js"])
+        if "pressure" in content:
+            files.append("tip_mass.js")
         script = b"\n".join((WEB / name).read_bytes() for name in files)
         probes = json.loads((HERE / "tip-probes.json").read_text())
         content["reader"] = dict(
@@ -279,6 +309,9 @@ def edition(root, method, out, dump, limit=0, static=False):
             script=squeeze(script),
             engine=hash_of(reader),
             parser=sha256(script).hexdigest(),
+            # The earlier parser used the same saved-outline selector.
+            # Only the separate measurement of a typeface card is new.
+            previous="a3985a9f71f0c7d53c5e0c1fa8b974c3335557a696c77aa7542586ef9b076b61",
             hints=probes["hints"],
             extra=json.loads((HERE / "tip-practice.json").read_text())["hints"],
         )
@@ -297,6 +330,12 @@ def edition(root, method, out, dump, limit=0, static=False):
         if json.loads(gallery.read_text())["profiles"] != expected:
             raise ValueError("typesetter or practice sheet changed")
         content["studies"] = dict(sha=hash_of(gallery), data=squeeze(gallery.read_bytes()))
+    booklet = base / "press" / "masters.json"
+    if "pressure" in content and booklet.is_file():
+        for name, hand in json.loads(booklet.read_text()).items():
+            if hand["sha"] != hash_of(fonts(root)[name]):
+                raise ValueError("typeface changed for comparison")
+        content["masters"] = dict(sha=hash_of(booklet), data=squeeze(booklet.read_bytes()))
     source = base / "atlas.jsonl"
     meta = json.loads((base / "atlas.json").read_text())
     if hash_of(source) != meta["sha"]:
@@ -410,6 +449,8 @@ def emit(root, method, out, dump, limit, static):
             "tip_transfer",
             "tip_practice",
             "tip_portfolio",
+            "tip_press_frame",
+            "tip_pressure",
             "nibs",
         ]
     ]

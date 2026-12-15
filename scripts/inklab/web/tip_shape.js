@@ -109,11 +109,11 @@ function difference(base,draft,key,box){
         '<g mask="url(#'+key+')">'+inkPath(draft,"var(--red)")+'</g>';
 }
 function hero(design,enabled,mode){
-  const draft=strokePaths(design,enabled);
-  if(mode==="diff")return svgBox(difference(strokePaths(design,()=>false),draft,"tipDiff",[-100,-100,1200,1200]));
+  const draft=placedPaths(design,enabled);
+  if(mode==="diff")return svgBox(difference(placedPaths(design,()=>false),draft,"tipDiff",[-100,-100,1200,1200]));
   let body=inkPath(draft);
   if(mode==="red"){
-    const fresh=design.cuts.flatMap((t,i)=>enabled(i)&&t.ok?[t.alt]:[]);
+    const fresh=design.cuts.flatMap((t,i)=>enabled(i)&&t.ok?[inFrame(design,t.alt)]:[]);
     body+=inkPath(fresh,"var(--red)");
   }
   return svgBox(body);

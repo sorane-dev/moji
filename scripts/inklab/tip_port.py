@@ -18,7 +18,7 @@ from tip_kage import PIN
 TARGET = "wasm32-unknown-unknown"
 
 
-def build(root, source):
+def build(root, source, press=False):
     source = source.resolve()
     revision = subprocess.check_output(
         ["git", "-C", source, "rev-parse", "HEAD"], text=True
@@ -42,7 +42,7 @@ def build(root, source):
         ],
         check=True,
     )
-    folder = (root / "nibs" / "port").resolve()
+    folder = (root / "nibs" / ("press/port" if press else "port")).resolve()
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / "target"
     with TemporaryDirectory(dir=folder) as place:
@@ -74,6 +74,9 @@ opt-level="s"
 """
         (base / "Cargo.toml").write_text(project)
         copyfile(HERE / "tip_port.rs", base / "tip_port.rs")
+        if press:
+            with (base / "tip_port.rs").open("a") as code:
+                code.write("\n" + (HERE / "tip_press_port.rs").read_text())
         lock = HERE / "tip-port.lock"
         copyfile(lock if lock.is_file() else source / "Cargo.lock", base / "Cargo.lock")
         for name in ("mincho-v6", "gothic-v4"):
@@ -124,5 +127,6 @@ if __name__ == "__main__":
     p = ArgumentParser(description=__doc__)
     p.add_argument("--source", type=Path, default=Path("work/inklab-v6"))
     p.add_argument("--root", type=Path, default=ROOT)
+    p.add_argument("--press", action="store_true")
     a = p.parse_args()
-    build(a.root, a.source)
+    build(a.root, a.source, a.press)

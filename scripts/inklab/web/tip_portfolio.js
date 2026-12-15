@@ -175,7 +175,10 @@ function startPortfolio(){
     remember();
     state.key=r.face;state.c=r.c;state.transfer=true;state.practice=u.practice;
     selected=u.slot;
-    notice(state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":"");
+    const changed=state.weighted?.[entryId()];
+    if(changed)delete state.weighted[entryId()];
+    notice((changed?"見本と同じ太さに戻しました。「一つ戻す」で採用前の状態に戻せます。":"")+
+      (state.edit[entryId()]?"保存中の編集を保ったまま、この字を開きました。":""));
     sync();$("editor").scrollIntoView({block:"start"});
   };
   start.onclick=()=>launch(false);

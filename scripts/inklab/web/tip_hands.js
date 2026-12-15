@@ -139,7 +139,11 @@ self.onmessage=async e=>{
     const core=(await WebAssembly.instantiate(wasm,{})).instance.exports;
     const faces=file?openFace(core,file,index):1;
     if(e.data.controls){postMessage({faces,rows:readPrinted(core,e.data)});return}
-    postMessage({faces,...scanFace(core,index,guides)});
+    const result=scanFace(core,index,guides);
+    if(e.data.weigh&&typeof measureCard==="function"){
+      try{result.mass=measureCard(core,index)}catch{result.mass=null}
+    }
+    postMessage({faces,...result});
   }catch(e){
     postMessage({error:e instanceof WebAssembly.RuntimeError?"フォントを読み込めません。ファイルを確認してください。":String(e.message||e)});
   }

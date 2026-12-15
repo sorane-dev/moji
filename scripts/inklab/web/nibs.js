@@ -34,10 +34,11 @@ function modal(title,body){
   $("popup").scrollTop=0;
 }
 function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()){
-  const raw=editingRaw(c,h.sans);
+  const revised=adoptedDraft(h,c);
+  const raw=revised?.row||editingRaw(c,h.sans);
   if(!raw)throw Error("字の情報がありません。");
-  const tool=drawingTool();
-  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode();
+  const tool=state.practice&&revised?revised.tool:drawingTool();
+  const stamp=h.id+"|"+c+"|"+soft+"|"+state.protect+"|"+generationMode()+"|"+appliedTo(h,c);
   const key=stamp+"|"+JSON.stringify(change);
   if(cache.has(key))return cache.get(key);
   const threshold=soft?1.01:.57;
@@ -49,7 +50,8 @@ function renderPlan(c,h=hand(),change=state.edit[entryId(c)]||{},soft=softMode()
   }
   const plan=manualGuides(defaults.get(stamp),h,raw,change,threshold,tool);
   plan.enabled=j=>!change[j]?.off;
-  plan.shapes=strokePaths(plan,plan.enabled);
+  if(revised)setPrintFrame(plan,plan.enabled);
+  plan.shapes=placedPaths(plan,plan.enabled);
   plan.glyph=svgBox(inkPath(plan.shapes));
   cache.set(key,plan);
   if(cache.size>256)cache.delete(cache.keys().next().value);
@@ -186,8 +188,9 @@ function sync(){
   if(tipsData.transfer)reflectTransfer();
   design=renderPlan(state.c);
   $("engine").textContent=design.native?personal.get(state.c).id:hand().sans?"KAGE ゴシック v4":"KAGE 明朝 v6";
+  if(tipsData.pressure)reflectPressure();
   $("draftTitle").textContent=hand().name;
-  $("before").innerHTML=svgBox(inkPath(strokePaths(design,()=>false)));
+  $("before").innerHTML=svgBox(inkPath(placedPaths(design,()=>false)));
   press($$("#picks button"),b=>b.textContent===state.c);
   setMode(mode);proofLine();spaceChooser(spatial);
   $("save").disabled=false;
@@ -312,6 +315,7 @@ async function start(){
   $("openSource").disabled=false;
   $("openSource").onclick=readDialog;
   if(tipsData.transfer)connectTransfer();
+  if(tipsData.pressure)connectPressure();
   if(tipsData.portfolio)startPortfolio();
   if(tipsData.exchange){$("toTwins").hidden=false;startTwins()}
   $("save").onclick=saveDialog;

@@ -15,7 +15,7 @@ async function observeHand(source,index){
       timer=setTimeout(()=>reject(Error("輪郭の読み取りに時間がかかったため、処理を中断しました。")),12000);
       worker.onerror=e=>{e.preventDefault();reject(Error("フォントの読み取りを開始できません。"))};
       worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
-      worker.postMessage({wasm,file,index,guides:{...reader.hints,...(tipsData.practice?reader.extra:{})}},[wasm,file]);
+      worker.postMessage({wasm,file,index,weigh:!!tipsData.pressure,guides:{...reader.hints,...(tipsData.practice?reader.extra:{})}},[wasm,file]);
     });
   }finally{
     clearTimeout(timer);worker?.terminate();
@@ -143,7 +143,7 @@ function setupSpecimen(){
   if(!tipsData.reader||!guide)return;
   guide.insertAdjacentHTML("beforeend",
     '<h3>フォントから手本をとる</h3>'+
-    '<p class="fine">手元のTTF・OTF・TTC・OTCを読みます。手本16字のうち、画の目印がある12字を調べます。可変フォントは既定の太さです。</p>'+
+    '<p class="fine">手元のTTF・OTF・TTC・OTCを読みます。手本16字がそろえば、原稿の太さと黒みも測ります。画の目印がある12字で筆端を調べます。可変フォントは既定の太さです。</p>'+
     '<input type="file" id="faceInput" accept=".ttf,.otf,.ttc,.otc" aria-label="手本にするフォント">'+
     '<div class="faceOptions"><label for="faceKind">骨格</label><select id="faceKind"><option value="0">明朝 v6</option><option value="1">ゴシック v4</option></select>'+
     '<label for="faceName">手本名</label><input id="faceName" maxlength="40" autocomplete="off" value="私の手本"></div>'+
@@ -161,7 +161,7 @@ function setupSpecimen(){
     save=$("faceDownload"),count=$("faceCount"),err=$("faceError"),menu=$("faceIndexBox");
   const sans=()=>kind.value==="1";
   kind.value=String(+hand().sans);
-  let sequence=0,selectedRows=[],supplement=[],update=null;
+  let sequence=0,selectedRows=[],supplement=[],update=null,measurement=null;
   const second=$("secondSheet"),more=$("secondRows"),include=$("secondUse");
   include.onchange=()=>{more.hidden=!include.checked};
   function refresh(rows){
@@ -185,16 +185,18 @@ function setupSpecimen(){
     if(!file)return;
     status.textContent="フォントから筆端を探しています…";
     try{
-      const {faces,seen,samples:found}=await observeHand(file,active);
+      const {faces,seen,samples:found,mass}=await observeHand(file,active);
       const samples=found.filter(t=>tipsData.probes.includes(t.c));
       const extra=found.filter(t=>!tipsData.probes.includes(t.c)&&t.kind!==0);
       if(ticket!==sequence||!status.isConnected)return;
+      measurement=mass;
       if(faces>1&&index.options.length===0){
         for(let i=0;i<Math.min(faces,128);i++)index.append(new Option((i+1)+" / "+faces,i));
         index.value=String(active);menu.hidden=false;
       }
       if(!samples.length)throw Error("4種類の筆端が見つかりません。日本語の漢字を含む書体でお試しください。");
       status.textContent=seen.filter(c=>tipsData.probes.includes(c)).length+"字を読み、"+new Set(samples.map(t=>t.c)).size+"字から"+samples.length+"か所を検出。";
+      if(tipsData.pressure)status.textContent+=mass?" 太さと黒みも16字から測定。":" 太さは原稿のまま使います。";
       const primary=chooseSamples(grid,samples,sans,refresh);
       let additional=null;
       if(extra.length){
@@ -216,6 +218,7 @@ function setupSpecimen(){
     try{
       err.textContent="";
       const ref=await makeReference(selectedRows,sans(),label.value,include.checked?supplement:[]);
+      if(measurement)ref.sample.mass=measurement;
       if(ticket!==sequence||!accept.isConnected||!$("popup").open)return;
       if(use){
         await openProject(ref);
