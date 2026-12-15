@@ -25,9 +25,6 @@ MODES = ("flat", "jitter")
 def usage_cases(db, names, families=BOXES | {DAY, WHITE}):
     """Use only unqualified encoded parents with a direct reference. Keep
     GlyphWiki's definitions separate from the GJ catalog, even for homonyms."""
-    (dump,) = db.execute(
-        "SELECT value FROM metadata WHERE key='dump_sha256'"
-    ).fetchone()
     locations = {}
     for code in sorted(families):
         for n, i, child in db.execute(
@@ -36,6 +33,13 @@ def usage_cases(db, names, families=BOXES | {DAY, WHITE}):
             if re.fullmatch(r"u[0-9a-f]{4,5}", n) and family(child) == code:
                 locations[n, i] = child
 
+    return resolved_cases(db, [n for n in names if family(n) in families], locations)
+
+
+def resolved_cases(db, patterns, locations):
+    (dump,) = db.execute(
+        "SELECT value FROM metadata WHERE key='dump_sha256'"
+    ).fetchone()
     deps = {}
 
     def fetch(n, path=()):
@@ -50,7 +54,6 @@ def usage_cases(db, names, families=BOXES | {DAY, WHITE}):
         deps[n] = raw
         return raw
 
-    patterns = [n for n in names if family(n) in families]
     for n in patterns:
         fetch(n)
     jobs = [

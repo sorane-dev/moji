@@ -1,5 +1,7 @@
 //! Offline example for moji-kage-ai, built with the engine used for the catalog.
 //! Locate ordered runs of explicit strokes without knowing an expected part name.
+#[path = "gj_reuse/contacts.rs"]
+mod contacts;
 #[path = "gj_reuse/scattered.rs"]
 mod scattered;
 
@@ -604,11 +606,18 @@ fn main() -> io::Result<()> {
     if !(2..=3).contains(&args.len())
         || !matches!(
             &*args[0],
-            "scan" | "locate" | "measure" | "controls" | "blind" | "layers" | "boundary"
+            "scan"
+                | "contacts"
+                | "locate"
+                | "measure"
+                | "controls"
+                | "blind"
+                | "layers"
+                | "boundary"
         )
     {
         return Err(io::Error::other(
-            "expected scan|locate|measure|controls|blind|layers|boundary library.json [gj-font]",
+            "expected scan|contacts|locate|measure|controls|blind|layers|boundary library.json [gj-font]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -621,7 +630,11 @@ fn main() -> io::Result<()> {
     for (k, v) in lib.deps {
         store.insert(k, v);
     }
-    let index = index(lib.names, &store)?;
+    let index = if args[0] == "contacts" {
+        Index::new()
+    } else {
+        index(lib.names, &store)?
+    };
     let trie = scattered::Trie::new(&index);
     let jobs = io::stdin()
         .lock()
@@ -641,6 +654,9 @@ fn main() -> io::Result<()> {
                     .any(|e| matches!(e, KageEntry::Transform(t) if !t.is_marker_only))
             {
                 return Err(io::Error::other(format!("{} invalid root", job.id)));
+            }
+            if args[0] == "contacts" {
+                return Ok(contacts::graph(&job.id, &g, &store));
             }
             if args[0] == "locate" {
                 let geometry: Vec<_> = trie.find(&g).into_iter().map(|h|

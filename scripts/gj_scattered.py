@@ -70,18 +70,22 @@ def probes(rows, locations):
                     )
 
 
-def pick(hits):
+def maximal(hits):
     # Geometry arrives in increasing RMS order. A smaller subset of the same
     # strokes should not win solely because it is easier to fit.
     larger = [set(h["indices"]) for h in hits]
-    maximal = [h for h, s in zip(hits, larger) if not any(s < t for t in larger)]
-    if not maximal:
+    return [h for h, s in zip(hits, larger) if not any(s < t for t in larger)]
+
+
+def pick(hits):
+    options = maximal(hits)
+    if not options:
         return None
-    best = maximal[0]
+    best = options[0]
     if any(
         (h["indices"] != best["indices"] or family(h["name"]) != family(best["name"]))
         and h["rms"] <= best["rms"] + 0.5
-        for h in maximal[1:]
+        for h in options[1:]
     ):
         return None
     return best
