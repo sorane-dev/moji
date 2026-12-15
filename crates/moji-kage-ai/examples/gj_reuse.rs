@@ -4,6 +4,8 @@
 mod contacts;
 #[path = "gj_reuse/scattered.rs"]
 mod scattered;
+#[path = "gj_reuse/stretch.rs"]
+mod stretch;
 
 use moji_glyph_io::{ScriptHint, build_target_glyph};
 use moji_kage_ai::evaluate_cross_style;
@@ -139,6 +141,22 @@ fn fit(pattern: &Pattern, points: &[Point]) -> Option<(ComponentRef, f32)> {
     ))
 }
 
+fn placement(
+    pattern: &Pattern,
+    points: &[Point],
+    stretch: Option<&MemoryGlyphStore>,
+) -> Option<(ComponentRef, f32)> {
+    // A pair of coordinates rounded to tenths can differ by up to sqrt(2) / 10.
+    let affine = fit(pattern, points);
+    if let Some(store) = stretch
+        && affine.as_ref().is_none_or(|(_, rms)| *rms > 0.15)
+        && let Some(recovered) = stretch::recover(pattern, points, store)
+    {
+        return Some(recovered);
+    }
+    affine
+}
+
 struct Hit {
     indices: Vec<usize>,
     first: usize,
@@ -146,7 +164,7 @@ struct Hit {
     c: ComponentRef,
     rms: f32,
 }
-fn find(g: &KageGlyph, index: &Index) -> Vec<Hit> {
+fn find(g: &KageGlyph, index: &Index, stretch: Option<&MemoryGlyphStore>) -> Vec<Hit> {
     let mut hits = vec![];
     for first in 0..g.entries.len() {
         let mut keys = vec![];
@@ -159,7 +177,7 @@ fn find(g: &KageGlyph, index: &Index) -> Vec<Hit> {
                 continue;
             };
             for pattern in patterns {
-                if let Some((c, rms)) = fit(pattern, &points) {
+                if let Some((c, rms)) = placement(pattern, &points, stretch) {
                     hits.push(Hit {
                         indices: (first..first + keys.len()).collect(),
                         first,
@@ -403,7 +421,7 @@ fn controls(
             });
             hidden.entries.splice(first..=first, edits);
             let parsed = parse_kage_doc(&hidden.to_kage_string()).map_err(io::Error::other)?;
-            let all = find(&parsed, index);
+            let all = find(&parsed, index, None);
             let matches: Vec<_> = all
                 .iter()
                 .filter(|h| h.first == first && h.count == count)
@@ -608,8 +626,13 @@ fn layers(job: &Case, g: &KageGlyph, store: &MemoryGlyphStore, inspect: bool) ->
 }
 
 fn main() -> io::Result<()> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mut args: Vec<_> = std::env::args().skip(1).collect();
+    let recover_stretch = args.last().is_some_and(|a| a == "--recover-stretch");
+    if recover_stretch {
+        args.pop();
+    }
     if !(2..=3).contains(&args.len())
+        || (recover_stretch && !matches!(&*args[0], "locate" | "scan"))
         || !matches!(
             &*args[0],
             "scan"
@@ -623,7 +646,7 @@ fn main() -> io::Result<()> {
         )
     {
         return Err(io::Error::other(
-            "expected scan|contacts|locate|measure|controls|blind|layers|boundary library.json [gj-font]",
+            "expected scan|contacts|locate|measure|controls|blind|layers|boundary library.json [gj-font] [--recover-stretch (locate or scan)]",
         ));
     }
     let lib: Library = serde_json::from_reader(std::fs::File::open(&args[1])?)?;
@@ -642,6 +665,7 @@ fn main() -> io::Result<()> {
         index(lib.names, &store)?
     };
     let trie = scattered::Trie::new(&index);
+    let stretch = recover_stretch.then_some(&store);
     let jobs = io::stdin()
         .lock()
         .lines()
@@ -665,9 +689,17 @@ fn main() -> io::Result<()> {
                 return Ok(contacts::graph(&job.id, &g, &store));
             }
             if args[0] == "locate" {
-                let geometry: Vec<_> = trie.find(&g).into_iter().map(|h|
-                    json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)})
-                ).collect();
+                let geometry: Vec<_> = trie.find(&g, stretch).into_iter().map(|h| {
+                    let mut row=json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)});
+                    if recover_stretch {
+                        let points=h.indices.iter().flat_map(|&i| {
+                            let KageEntry::Stroke(s)=&g.entries[i] else { unreachable!() };
+                            s.points.iter().copied()
+                        });
+                        row["replayed"]=json!(stretch::replay(&h.c, points, &store).is_some());
+                    }
+                    row
+                }).collect();
                 return Ok(json!({"id":job.id,"geometry":geometry}));
             }
             if matches!(&*args[0], "layers" | "boundary") {
@@ -689,7 +721,7 @@ fn main() -> io::Result<()> {
                     let mut hits = if targets.is_empty() {
                         vec![]
                     } else {
-                        find(&g, &index)
+                        find(&g, &index, stretch)
                     };
                     hits.retain(|h| targets.iter().any(|(i, n)| h.first == *i && &h.c.name == n));
                     if hits.len() != targets.len() {
@@ -701,10 +733,10 @@ fn main() -> io::Result<()> {
                     hits
                 } else {
                     match &job.focus {
-                        None => find(&g, &index),
+                        None => find(&g, &index, stretch),
                         Some(groups) if groups.is_empty() => vec![],
                         Some(groups) => trie
-                            .find(&g)
+                            .find(&g, stretch)
                             .into_iter()
                             .filter(|h| groups.contains(&h.indices))
                             .collect(),
@@ -737,16 +769,16 @@ mod tests {
         let (store, indexed) = setup();
         assert!(index(vec!["unit@1".to_string()], &store).is_err());
         let raw = format!("99:0:0:0:0:200:200:unit@2${RAW}");
-        let hit = find(&parse_kage_doc(&raw).unwrap(), &indexed);
+        let hit = find(&parse_kage_doc(&raw).unwrap(), &indexed, None);
         assert_eq!(hit.len(), 1);
         assert_eq!(hit[0].first, 1);
         assert_eq!(hit[0].count, 3);
         assert!(hit[0].rms < 0.0001);
         assert_eq!(hit[0].c.name, "unit@2");
         let changed = raw.replacen("1:0:0:72", "1:12:0:72", 1);
-        assert!(find(&parse_kage_doc(&changed).unwrap(), &indexed).is_empty());
+        assert!(find(&parse_kage_doc(&changed).unwrap(), &indexed, None).is_empty());
         let interrupted = RAW.replacen('$', "$0:0:0:0$", 1);
-        assert!(find(&parse_kage_doc(&interrupted).unwrap(), &indexed).is_empty());
+        assert!(find(&parse_kage_doc(&interrupted).unwrap(), &indexed, None).is_empty());
     }
 
     #[test]
@@ -758,7 +790,7 @@ mod tests {
         let extra = "1:12:13:20:20:20:80$";
         for (left, right) in [(0, 0), (1, 0), (4, 4), (2, 7)] {
             let raw = format!("{a}${}{b}${}{c}", extra.repeat(left), extra.repeat(right));
-            let hits = trie.find(&parse_kage_doc(&raw).unwrap());
+            let hits = trie.find(&parse_kage_doc(&raw).unwrap(), None);
             if left + right > 8 {
                 assert!(hits.is_empty());
             } else {
@@ -768,11 +800,11 @@ mod tests {
             }
         }
         for raw in [format!("{b}${a}${c}"), format!("{a}$0:0:0:0${rest}")] {
-            assert!(trie.find(&parse_kage_doc(&raw).unwrap()).is_empty());
+            assert!(trie.find(&parse_kage_doc(&raw).unwrap(), None).is_empty());
         }
         let raw = format!("{a}$99:0:0:0:0:200:200:unit@2${rest}");
         assert_eq!(
-            trie.find(&parse_kage_doc(&raw).unwrap())[0].indices,
+            trie.find(&parse_kage_doc(&raw).unwrap(), None)[0].indices,
             [0, 2, 3]
         );
     }
@@ -866,7 +898,7 @@ mod tests {
         let (_, indexed) = setup();
         for replacement in ["187:39:13:39", "13:39:13:39"] {
             let raw = RAW.replace("13:39:187:39", replacement);
-            assert!(find(&parse_kage_doc(&raw).unwrap(), &indexed).is_empty())
+            assert!(find(&parse_kage_doc(&raw).unwrap(), &indexed, None).is_empty())
         }
     }
 }

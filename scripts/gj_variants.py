@@ -217,7 +217,13 @@ def finalize(args, data, cards, matches, allowed):
 
 
 def main():
-    args = reuse.cli(argparse.ArgumentParser(description=__doc__))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--recover-stretch",
+        action="store_true",
+        help="try KAGE stretch pivots in both lookup and placement",
+    )
+    args = reuse.cli(parser)
     if any(args.out.iterdir()):
         raise ValueError("choose an empty output directory")
     data = reuse.prepare(args)
@@ -232,6 +238,8 @@ def main():
         },
         "binaries": {k: digest(args.bin / k) for k in ("gj_reuse", "crown_fit")},
     }
+    if args.recover_stretch:
+        stats["recover_stretch"] = True
     stats["first"] = run_stage(args, "first", data, jobs, initial, cards)
     extra = targets(stages(decisions, data["original"], passing(cards)))
     stats["extra"] = run_stage(args, "extra", data, jobs, extra, cards)

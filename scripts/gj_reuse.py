@@ -79,12 +79,14 @@ def prepare(args):
 
 
 def run(args, mode, jobs):
+    stretch = mode in ("locate", "scan") and getattr(args, "recover_stretch", False)
     result = subprocess.run(
         [
             args.bin / "gj_reuse",
             mode,
             args.out / "library.json",
             *([list(fonts(args.fonts))[1]] if mode in ("scan", "measure") else []),
+            *(["--recover-stretch"] if stretch else []),
         ],
         input="".join(
             json.dumps(
