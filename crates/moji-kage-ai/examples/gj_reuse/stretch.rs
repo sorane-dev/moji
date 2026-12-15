@@ -143,10 +143,68 @@ pub(super) fn replay(
     (count > 0 && points.next().is_none()).then(|| (saved, (error / count as f32).sqrt()))
 }
 
+// Is *some* affine box consistent with bounded coordinate noise? The
+// least-squares box need not minimize the largest individual residual.
+// Each lower bound on translation must be <= every upper bound, which
+// gives an interval for scale. Also constrain the ends of the 200-unit box.
+pub(super) fn bounded(src: &[Point], dst: &[Point], tolerance: f64) -> bool {
+    let axis = |coord: fn(&Point) -> f32| {
+        let (mut low, mut high) = (0.12_f64, 2.0_f64);
+        let mut constrain = |dx: f64, dy: f64| {
+            if dx > 0. {
+                low = low.max(dy / dx);
+            } else if dx < 0. {
+                high = high.min(dy / dx);
+            } else if dy > 0. {
+                return false;
+            }
+            low <= high
+        };
+        for (a, b) in src.iter().zip(dst) {
+            let (u, v) = (coord(a) as f64, coord(b) as f64);
+            if !constrain(u - 200., v - tolerance - 420.) || !constrain(-u, -220. - v - tolerance) {
+                return false;
+            }
+            for (c, d) in src.iter().zip(dst) {
+                if !constrain(u - coord(c) as f64, v - coord(d) as f64 - 2. * tolerance) {
+                    return false;
+                }
+            }
+        }
+        true
+    };
+    !src.is_empty() && src.len() == dst.len() && axis(|p| p.x) && axis(|p| p.y)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{find, index, scattered::Trie};
+
+    #[test]
+    fn coordinate_bands_need_one_box_for_all_points() {
+        let src = [
+            Point::new(0., 0.),
+            Point::new(100., 100.),
+            Point::new(100., 200.),
+        ];
+        let mut dst = [
+            Point::new(3., 4.),
+            Point::new(101., 102.),
+            Point::new(105., 206.),
+        ];
+        assert!(bounded(&src, &dst, 2.));
+        dst[2].x += 0.1;
+        assert!(!bounded(&src, &dst, 2.));
+        assert!(!bounded(&src, &dst[..2], 2.));
+        assert!(!bounded(&src, &[Point::new(0., 0.); 3], 2.));
+        assert!(!bounded(
+            &src,
+            &src.map(|p| Point::new(p.x + 240., p.y)),
+            2.
+        ));
+        assert!(!bounded(&src, &src.map(|p| Point::new(p.x, -p.y)), 2.));
+    }
 
     // GJ007303 with the component name and surrounding strokes removed.
     const RAW: &str = "7:0:7:54:100:54:135:54:176:14:188$1:0:0:146:100:146:186$1:2:2:54:116:146:116$1:2:2:54:144:146:144";

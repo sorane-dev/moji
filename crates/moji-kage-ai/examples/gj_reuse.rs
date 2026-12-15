@@ -669,6 +669,15 @@ fn main() -> io::Result<()> {
     };
     let trie = scattered::Trie::new(&index);
     let stretch = recover_stretch.then_some(&store);
+    let templates: HashMap<_, _> = if recover_stretch && args[0] == "locate" {
+        index
+            .values()
+            .flatten()
+            .map(|p| (&p.name, &p.points))
+            .collect()
+    } else {
+        HashMap::new()
+    };
     let jobs = io::stdin()
         .lock()
         .lines()
@@ -695,17 +704,29 @@ fn main() -> io::Result<()> {
                 return parents::inspect(job, &g, &index);
             }
             if args[0] == "locate" {
-                let geometry: Vec<_> = trie.find(&g, stretch).into_iter().map(|h| {
-                    let mut row=json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)});
+                let mut geometry = vec![];
+                for h in trie.find(&g, stretch) {
+                    let mut row =
+                        json!({"indices":h.indices,"name":h.c.name,"rms":h.rms,"seed":entry(&h.c)});
                     if recover_stretch {
-                        let points=h.indices.iter().flat_map(|&i| {
-                            let KageEntry::Stroke(s)=&g.entries[i] else { unreachable!() };
-                            s.points.iter().copied()
-                        });
-                        row["replayed"]=json!(stretch::replay(&h.c, points, &store).is_some());
+                        let points: Vec<_> = h
+                            .indices
+                            .iter()
+                            .flat_map(|&i| {
+                                let KageEntry::Stroke(s) = &g.entries[i] else {
+                                    unreachable!()
+                                };
+                                s.points.iter().copied()
+                            })
+                            .collect();
+                        // The jitter probes add at most 2, then round to tenths.
+                        row["bounded"] =
+                            json!(stretch::bounded(templates[&h.c.name], &points, 2.0501));
+                        row["replayed"] =
+                            json!(stretch::replay(&h.c, points.into_iter(), &store).is_some());
                     }
-                    row
-                }).collect();
+                    geometry.push(row);
+                }
                 return Ok(json!({"id":job.id,"geometry":geometry}));
             }
             if matches!(&*args[0], "layers" | "boundary") {
