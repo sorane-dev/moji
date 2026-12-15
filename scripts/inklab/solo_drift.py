@@ -52,9 +52,9 @@ def sample(s, truth, net):
     )
 
 
-def main(root):
+def main(root, methods, out):
     table = {}
-    for name in ["solo", "solo-guard"]:
+    for name in methods:
         folder = root / name
         checkpoint = json.loads((folder / "best.json").read_text())
         mem = torch.load(folder / "state.pt", map_location="cpu", weights_only=True)
@@ -91,10 +91,15 @@ def main(root):
                     ),
                     flush=True,
                 )
-    (root / "solo-drift.json").write_text(json.dumps(table, indent=1, allow_nan=False) + "\n")
+    out.write_text(json.dumps(table, indent=1, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":
     p = ArgumentParser(description=__doc__)
     p.add_argument("--root", type=Path, default=ROOT)
-    main(p.parse_args().root)
+    p.add_argument("--methods", nargs="+", default=["solo", "solo-guard"])
+    p.add_argument("--out", type=Path)
+    a = p.parse_args()
+    if a.methods != ["solo", "solo-guard"] and not a.out:
+        p.error("supply --out for a separate ablation study")
+    main(a.root, a.methods, a.out or a.root / "solo-drift.json")

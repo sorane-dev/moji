@@ -11,7 +11,7 @@
 <body>
 <header>
 <b>作字実験室　／　書体</b>
-<nav><a href="#board">輪郭</a><a href="#proof">組み見本</a><a href="#notes">使い方と出典</a><span>単独版</span></nav>
+<nav><a href="#board">輪郭</a><a id="reviewLink" href="#review" hidden>原稿の検字</a><a href="#proof">組み見本</a><a href="#notes">使い方と出典</a><span>単独版</span></nav>
 </header>
 <main>
 <div id="opening">
@@ -68,6 +68,7 @@
 <div class="row space smallrow"><b id="origin"></b><label><input type="checkbox" id="grid" checked>補助線</label></div>
 <div id="legend"><i class="less"></i>減った墨　<i class="more"></i>増えた墨　<span>原稿との差</span></div>
 <div id="measure"></div>
+<button id="lookAgain" hidden>二つの原稿を見比べる ↓</button>
 <div id="control" hidden>
 <div class="row space">
 <div class="row"><button id="prior" aria-label="前の点">‹</button><output id="num"></output><button id="next" aria-label="次の点">›</button></div>
@@ -104,6 +105,35 @@
 </div>
 </section>
 </div>
+<details class="panel" id="review" hidden>
+<summary>原稿の検字　<span id="reviewName"></span></summary>
+<div class="row space">
+<div class="row">
+<button id="checkPrev" aria-label="前の検字">‹</button><label for="checkList" class="sr">検字する原稿</label><select id="checkList"></select>
+<button id="checkNext" aria-label="次の検字">›</button><label>墨の過不足の予測 <select id="checkColor">
+<option value="0">色なし</option><option value="128">強い差</option><option value="64">広く</option>
+</select></label>
+</div>
+<div class="row"><label><input type="checkbox" id="checkAdd" checked>選んだ字を組み見本に入れる</label><button id="checkJump">輪郭を直す ↑</button></div>
+</div>
+<div id="checkStage">
+<div id="checkPair">
+<div><h3 id="checkLeft"></h3><canvas id="checkA" width="540" height="540"></canvas>
+<button id="useA"></button><small id="fromA"></small></div>
+<div><h3 id="checkRight"></h3><canvas id="checkB" width="540" height="540"></canvas>
+<button id="useB"></button><small id="fromB"></small></div>
+</div>
+<div id="checkSide">
+<div class="row space"><h3 id="checkSideTitle"></h3><button id="checkSwitch">この書体に移る</button></div>
+<div id="checkOther"><canvas id="checkC" width="288" height="288"></canvas><canvas id="checkD" width="288" height="288"></canvas></div>
+<small>手本や修正を適用する前の原稿を表示。二案は同じ順に並べています。</small>
+<div class="row"><h3>先に見る字</h3><small id="checkHowMany"></small></div>
+<div id="checkPriority"></div>
+<small id="checkLegend"><b>朱</b>は足りない墨、<b>青</b>は余分な墨の可能性。ほかの生成案との照合で、位置や太さの違いでも色が付きます。無色の部分にも誤りはありえます。</small>
+</div></div>
+<div id="checkFeedback" role="status"></div>
+<small>初めの原稿の予測評価が低い順です。編集後も順番は変わりません。変更後は上の「戻す」で一つ戻せます。</small>
+</details>
 <section class="panel" id="proof">
 <div class="row space">
 <h2>組み見本</h2>
@@ -147,8 +177,9 @@
 </article><article><h3>手本を用意する</h3>
 <p>台紙は全体が正方形で、枠線や余白はありません。左上から一三川井／口日中土／大山青春／海朝語機。各枠を全角とし、白い紙に黒で描きます。白紙の字を除き、手本のボタンで使う字を切り替えられます。</p>
 <p>手本から30個の係数を推定し、点ごとに周囲の曲線や隙間に応じて移動量を計算します。輪郭の追加や削除は行いません。かなは漢字で学んだ変化を適用する試行です。</p>
+<p>「原稿の検字」では二案ある字の初期の曲線を選べます。条件によっては正しい案のほうにも色が付きます。二案とも誤っている場合は部品からの作り直しも検討してください。</p>
 </article><article><h3>引き継ぐ</h3>
-<p>「偏と旁を組む」からは保存した ZIP 内の curves.json を読み込みます。同じ番号はその書体で読み込んだ原稿を優先します。二度目の読み込みで持ち込み分を置き換えます。</p>
+<p>「偏と旁を組む」からは保存した ZIP 内の curves.json を読み込みます。同じ番号はその書体で読み込んだ原稿を優先します。二度目の読み込みでは同じ番号だけを置き換えます。別の原稿と持ち込みを合わせて256字まで。</p>
 <p>「一式を保存」は今の書体の組み見本を最大256字の OTF と SVG にして、編集記録と出典をまとめます。同じ版で再開するときは ZIP から family.json を取り出します。明朝とゴシックは別々に保存してください。自分の手本を使った記録には、その手本の濃淡が含まれます。</p>
 </article></div>
 <p>画像処理と推論はこの端末の中で完結します。タブを閉じる前に保存してください。曲線の交差、欠画、潰れが生じることがあるため、実際の組版前に検字してください。</p>

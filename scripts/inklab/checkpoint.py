@@ -397,6 +397,10 @@ def collect(root):
         result["restoration"] = dict(primary=restored(root, take))
         if (root / "reserve/solo-mix/summary.json").is_file():
             result["restoration"]["reserve"] = restored(root, take, "reserve/")
+    if (root / "witness-mix/summary.json").is_file():
+        from witness_record import record as inspected
+
+        result["review"] = inspected(root, take)
     if (root / "family-hints-soft/summary.json").is_file():
         from family_record import record
 

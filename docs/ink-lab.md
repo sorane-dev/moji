@@ -24,6 +24,12 @@
 3. 「点を直す」で点をドラッグ。ふつうは全字に及ぶ指示になる。「この字だけ」は、その字の最終調整。指示は目標で、矛盾があったり既存の動きから外れていたりする場合には届かない。修正の履歴は「戻す」「進む」でたどれる。
 4. 上の「偏と旁を組む」から書き出した ZIP の **`curves.json`** を「創作字を読み込む」で開く。私用領域の字にも手本の特徴を移せる。「組み見本」で小さめの縦組みや白抜きを確かめ、「一式を保存」で最大256字の OTF、SVG、検査記録、出典を得る。続きを直すには `family.json` を同じ版で開く。
 
+**欠けた画を直すには [明朝の「声」で検字を試す](http://127.0.0.1:8765/family.html?review&char=声)**。単独版なら明朝で「声」を表示し「二つの原稿を見比べる」。
+
+1. 「殸」の中から復元した案では、下半分が消えている。小さく並んだゴシックの案も見比べる。明朝の左の「この原稿を使う」を押すと、部品から作ったほうに入れ替わる。その字を見本に加えて、直ちに手本や太さの指定を引き継げる。ゴシックの原稿はそのまま。
+2. 両方の原稿がある各237字について、最初の原稿を優先して調べたい順に並べた。「墨の過不足の予測」で「強い差」か「広く」を選ぶと、墨が足りない可能性を朱で、多い可能性を青で示す。訓練中の別の字を使って学習した推定値で、初めの原稿と別案に対する表示。目標書体の実物を参照した差分ではなく、太さや位置が異なるだけの場所にも色がつく。色がなくても欠画はありうる。[測り方と限界](ink-lab-research.md#検字する順番と見る場所を学べるか)も参照。
+3. 入れ替えるときは当該字にだけ出した点の指示を外す。上の「戻す」で指示ごと元へ戻せる。選び直した原稿は持ち込みと合わせて256字まで。保存した `family.json` には選んだ曲線が含まれる。`family.py --edits` で続けられる。
+
 **線の関係を決めるなら [画と余白](../presets/ink-lab/intervals.html)**。約12 MB。ブラウザで解き直せる形で、各字の輪郭に働く条件を収録。UD 明朝・UD ゴシックは各25字、明朝・ゴシック・楷書風は各16字。漢字はそのうち各19字または10字。かなと約物の見本も同時に試せる。
 
 1. UD 明朝の「森」で「つながり」の1を選び、「つなぐ」。上の木と左下の木が寄る。他の組にも変化が起きたら、白のどこが狭くなったか、「印を隠す」と小さい印面で確認する。「離す」と「自動」にも切り替える。
@@ -445,11 +451,48 @@ python "$p/score_composed.py" --out "$d/family-named" --main tangent
 
 `solo-mix/{gothic,mincho}/manifest.json` の `chosen` が復元を選んだかどうか、`notes` が部品の用例。`summary.json` の `group.all` は変えなかった字を含む。`detail` は用例のある字に限って比較した数字。別書体への転写は最初の633字に実施した。
 
+#### 点の移動制限だけで効果があるか
+
+最初の分割だけを使った要因別の追加試験。ここから採用済みの復元器を選び直さない。
+
+```sh
+python "$p/train_solo.py" --device "$device" --resume --out "$d/solo-short" --max-step 10
+python "$p/train_solo.py" --device "$device" --resume --out "$d/solo-wide" --guard --max-step 16
+python "$p/train_solo.py" --device "$device" --resume --out "$d/solo-no-pressure" --guard --projection 0
+for m in solo-short solo-wide solo-no-pressure; do
+  python "$p/solo_drift.py" --methods "$m" --out "$d/$m/drift.json"
+done
+```
+
+#### 検字の順番と場所を決める
+
+上の `solo-mix` を両分割で作った後に実行。共用の検出器は追加分割で訓練用に残した字だけで学習する。文字ごとの採否を決める回帰と、小区画の検出器は各分割の検証字を使う。
+
+```sh
+python "$p/witness_data.py"
+python "$p/train_witness.py" --device "$device" --resume
+for r in "$d" "$d/reserve"; do
+  python "$p/witness_probe.py" --root "$r" --prepare --net "$d/witness"
+  python "$p/witness_policy.py" --root "$r" --select
+  python "$p/witness_policy.py" --root "$r" --test
+  python "$p/witness_spots.py" --root "$r" --shapes --alerts
+  python "$p/fit_spots.py" --root "$r" --fit --emit
+done
+for r in "$d" "$d/reserve"; do
+  python "$p/score_witness.py" --root "$r"
+  python "$p/fit_spots.py" --root "$r" --score
+done
+```
+
+`witness-mix/summary.json` の `records` は採否による違い、`queue` は元の同じ原稿での検字の順番。`heat/summary.json` には小区画の照合結果を保存する。採点用の結果は配布する検字画面の作成には使わない。
+
 #### 書体の単独版とコマンドの確認
 
 ```sh
 python "$p/design_kit.py"
+python "$p/review_kit.py"
 python "$p/family_page.py"
+python "$p/verify_review.py"
 python "$p/verify_design.py"
 python "$p/verify_design_web.py" --out "$d/design/web.json"
 python "$p/verify_design_cli.py" --reuse

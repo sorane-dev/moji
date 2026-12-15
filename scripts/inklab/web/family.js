@@ -81,7 +81,11 @@ function verifyLine(s,line){
   return line.replace(/\s/gu,"");
 }
 function identify(c){
-  if(state.imports.has(c))return "持ち込み　"+cpName(c);
+  if(state.imports.has(c)){
+    const k=currentProposal(state,c);
+    if(k>=0)return "選び直し　"+reviewLabels(mode,c,k)+"　"+cpName(c);
+    return "持ち込み　"+cpName(c);
+  }
   const book=engine.book,i=[...book.query].indexOf(c);
   if(i<0)return (book.ref.includes(c)?"手本にもある字":"既存字")+"　Noto CJK";
   const prefix=book.chosen[i]?"他の字の中から復元":book.styles[mode].traced.includes(i)?"予測した墨から輪郭化":"部品から合成";
@@ -111,7 +115,7 @@ function refresh(full=false){
     basic:"6通りの変化だけを使い、縦横の太さ・位置・大きさを調整します。",
     detail:"手本の中で全体の太さ、位置、大きさと重なる変化を抑えます。"
   }[state.scope];
-  buttons();rulerValues();instructionList();paintArt();peerList();proofSoon();
+  buttons();rulerValues();instructionList();paintArt();peerList();proofSoon();showReview();
 }
 function begin(style){
   if(state)pages.set(mode,state);
@@ -127,7 +131,7 @@ function focusOn(c){
   if(!c||[...c].length!==1||!lookup(state,c))throw Error("「収録字を探す」から一字を選んでください。");
   state.focus=c;selected=0;
   $("focus").value=c;$("origin").textContent=identify(c);
-  paintArt();peerList();proofSoon();
+  paintArt();peerList();proofSoon();showReview();
 }
 function draft(c){
   if(!active.drafts.has(c)){
@@ -428,7 +432,7 @@ function lineFromBox(){
   const line=verifyLine(state,$("line").value);
   if(line!==state.line){remember();state.line=line;peerList()}
   $("line").value=state.line;
-  proofSoon();message("組み見本を更新しました。");
+  proofSoon();showReview();message("組み見本を更新しました。");
 }
 function exampleText(text){
   if(state.line!==text){remember();state.line=verifyLine(state,text)}
@@ -647,8 +651,9 @@ async function importFile(file,kind){
     const inputs=parseCurves(record);
     for(const c of inputs.keys())engine.letter(record.style,c,inputs);
     const prev=pages.get(record.style)||newState(record.style),next=snapshot(prev);
-    next.imports=inputs;
-    const keep=h=>!prev.imports.has(h[0])&&!inputs.has(h[0]);
+    next.imports=new Map([...prev.imports,...inputs]);
+    checkImports(next.imports);
+    const keep=h=>!inputs.has(h[0]);
     next.hints=next.hints.filter(keep);next.locals=next.locals.filter(keep);
     next.line=verifyLine(next,[...inputs.keys()].join(""));next.focus=[...inputs.keys()][0];
     replacePage(next);message("持ち込みの原稿 "+inputs.size+" 字を開きました。手本と他の字への指示を引き継ぎました。");
@@ -744,10 +749,14 @@ function bind(){
   $("sources").textContent=Object.entries(engine.credits).map(([k,v])=>k+"\n"+v).join("\n\n");
 }
 const designReady=DesignEngine.open().then(result=>{
-  engine=result;bind();const url=new URLSearchParams(location.search);
+  engine=result;bind();installReview();const url=new URLSearchParams(location.search);
   begin(url.get("style")==="gothic"?"gothic":"mincho");
   const c=url.get("char");
   if(c&&lookup(state,c))focusOn(c);
+  if(url.has("review")&&engine.review){
+    if(["64","128"].includes(url.get("mark")))$("checkColor").value=url.get("mark");
+    reviewOpen();
+  }
   $("bench").setAttribute("aria-busy","false");
   message("「口」の縦画を32、横画を18太くする指示を試しています。手本は未指定です。");
   return engine;

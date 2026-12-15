@@ -82,4 +82,29 @@ def record(root, take, prefix=""):
             for s, res in rec["validation"].items():
                 assert res["data"] == cases[s, "val"]["sha"]
             settings[k]["stability"] = rec
-    return dict(selection=decision, settings=settings, letters=styles, results=doc)
+    extra = {}
+    for tag in ("solo-short", "solo-wide", "solo-no-pressure"):
+        if not (folder / tag / "drift.json").exists():
+            continue
+        cfg = get(tag + "/config")
+        best = get(tag + "/best")
+        audit = get(tag + "/drift")[tag]
+        assert audit["model"] == sha(tag + "/model.safetensors")
+        assert all(cases[r["style"], r["split"]] == r for r in cfg["sources"])
+        assert audit["best"] == best["step"] and audit["last"] == cfg["steps"]
+        for key in ["seed", "lr", "limit", "steps", "weights", "batch", "hidden", "check"]:
+            assert cfg[key] == settings["solo"]["training"][key]
+        assert "rays" in cfg if tag != "solo-short" else "rays" not in cfg
+        assert cfg["model"]["limit"] == (16 if tag == "solo-wide" else 10)
+        assert cfg["projection"] == (0 if tag == "solo-no-pressure" else 0.19)
+        for s, res in audit["validation"].items():
+            assert res["data"] == cases[s, "val"]["sha"]
+        extra[tag] = dict(
+            best=best,
+            stability=audit,
+            training={k: v for k, v in cfg.items() if k != "sources"},
+        )
+    result = dict(selection=decision, settings=settings, letters=styles, results=doc)
+    if extra:
+        result["supplemental"] = extra
+    return result

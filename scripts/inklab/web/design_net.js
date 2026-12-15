@@ -313,7 +313,19 @@ class DesignEngine{
       const data=new Uint8Array(await pairBytes(buf));
       charts[key]=Array.from({length:16},(_,i)=>data.subarray(i*16384,(i+1)*16384));
     }));
-    return new DesignEngine({actions,library,obs,book,info,template,credits,stamp,charts,compatible:meta.compatible});
+    const review=meta.review;
+    if(review){
+      const chars=review.chars;
+      review.ids=new Map([...chars].map((c,i)=>[c,i]));
+      if(stamp!==review.stamp||review.version!==1)throw Error("検字用の原稿の版が違います。");
+      await Promise.all(Object.entries(review.styles).map(async ([style,entry])=>{
+        const [outlines,maps]=await Promise.all([pairBytes(entry.points),pairBytes(entry.heat)]);
+        entry.alt=rawLetters(style,{data:new Int16Array(outlines),sizes:entry.sizes,chars});
+        entry.maps=new Uint8Array(maps);entry.order=[...entry.order];
+        delete entry.points;delete entry.heat;
+      }));
+    }
+    return new DesignEngine({actions,library,obs,book,info,template,credits,stamp,charts,review,compatible:meta.compatible});
   }
   constructor(args){
     Object.assign(this,args);

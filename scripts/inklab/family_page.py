@@ -59,7 +59,13 @@ def payload(kit):
 
 
 def build(kit, out, core=False):
-    data = brief(payload(kit))
+    bundle = payload(kit)
+    review = kit / "review.json"
+    if review.is_file() and not core:
+        cfg = json.loads(review.read_text())
+        assert cfg["version"] == 1 and cfg["stamp"] == bundle["stamp"]
+        bundle["review"] = cfg
+    data = brief(bundle)
     sfnt = (WEB / "native_write.js").read_text().split("function validatePreset(")[0]
     svg = (WEB / "pair_net.js").read_text().split("// LDL")[0]
     engine = (WEB / "design_net.js").read_text()
@@ -79,7 +85,12 @@ def build(kit, out, core=False):
         )
         page = page.replace(
             "<!--DESIGN-->",
-            content + "<script>\n" + (WEB / "family.js").read_text() + "\n</script>\n",
+            content
+            + "<script>\n"
+            + (WEB / "proposals.js").read_text()
+            + "\n"
+            + (WEB / "family.js").read_text()
+            + "\n</script>\n",
         )
     out.parent.mkdir(exist_ok=True, parents=True)
     out.write_text(page)
