@@ -766,9 +766,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let tune_scope = match scope.as_str() {
                 "full" => TuneScope::Full,
                 "weight-density" => TuneScope::WeightDensity,
+                "kana-balance" => TuneScope::KanaBalance,
+                "kana-only" => TuneScope::KanaOnly,
                 other => {
                     return Err(format!(
-                        "invalid --scope '{other}' (expected 'full' or 'weight-density')"
+                        "invalid --scope '{other}' (expected 'full', 'weight-density', 'kana-balance', or 'kana-only')"
                     )
                     .into());
                 }

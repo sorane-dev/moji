@@ -24,6 +24,7 @@ struct GothicTuneTarget {
     ref_field: RefDistanceField,
     ref_ink: f64,
     ref_counters: usize,
+    ref_counters_24: usize,
 }
 
 fn resample_mask(mask_128: &[u8], dst_side: u32) -> Vec<u8> {
@@ -78,9 +79,12 @@ fn score_gothic_params(targets: &[GothicTuneTarget], params: &GothicParams, eval
         ink_diff_sum: f64,
         counter_pres_sum: f64,
         counter_ref_nonzero: usize,
-        sparse_ink_diff_sum: f64,
-        sparse_abs_ink_sum: f64,
-        sparse_count: usize,
+        very_sparse_ink_diff_sum: f64,
+        very_sparse_abs_ink_sum: f64,
+        very_sparse_count: usize,
+        mid_light_ink_diff_sum: f64,
+        mid_light_abs_ink_sum: f64,
+        mid_light_count: usize,
         mid_dense_ink_diff_sum: f64,
         mid_dense_abs_ink_sum: f64,
         mid_dense_count: usize,
@@ -124,15 +128,37 @@ fn score_gothic_params(targets: &[GothicTuneTarget], params: &GothicParams, eval
                 ..Default::default()
             };
 
-            if t.ref_counters > 0 {
-                let (cg, _) = count_enclosed_counters(&gen_m, side);
-                a.counter_pres_sum = (cg.min(t.ref_counters) as f64) / (t.ref_counters as f64);
+            if t.ref_counters > 0 || t.ref_counters_24 > 0 {
+                let pres_eval = if t.ref_counters > 0 {
+                    let (cg, _) = count_enclosed_counters(&gen_m, side);
+                    (cg.min(t.ref_counters) as f64) / (t.ref_counters as f64)
+                } else {
+                    1.0
+                };
+                let pres_24 = if t.ref_counters_24 > 0 {
+                    let gen_24 = rasterize_kage_path(&path, 24);
+                    let (cg24, _) = count_enclosed_counters(&gen_24, 24);
+                    (cg24.min(t.ref_counters_24) as f64) / (t.ref_counters_24 as f64)
+                } else {
+                    1.0
+                };
+                a.counter_pres_sum = if t.ref_counters > 0 && t.ref_counters_24 > 0 {
+                    0.6 * pres_eval + 0.4 * pres_24
+                } else if t.ref_counters > 0 {
+                    pres_eval
+                } else {
+                    pres_24
+                };
                 a.counter_ref_nonzero = 1;
             }
-            if !t.is_kana && t.stroke_count <= 9 {
-                a.sparse_ink_diff_sum = ink_diff;
-                a.sparse_abs_ink_sum = abs_ink;
-                a.sparse_count = 1;
+            if !t.is_kana && t.stroke_count <= 5 {
+                a.very_sparse_ink_diff_sum = ink_diff;
+                a.very_sparse_abs_ink_sum = abs_ink;
+                a.very_sparse_count = 1;
+            } else if !t.is_kana && (6..=12).contains(&t.stroke_count) {
+                a.mid_light_ink_diff_sum = ink_diff;
+                a.mid_light_abs_ink_sum = abs_ink;
+                a.mid_light_count = 1;
             }
             if !t.is_kana && (14..=24).contains(&t.stroke_count) {
                 a.mid_dense_ink_diff_sum = ink_diff;
@@ -174,9 +200,12 @@ fn score_gothic_params(targets: &[GothicTuneTarget], params: &GothicParams, eval
             acc.ink_diff_sum += x.ink_diff_sum;
             acc.counter_pres_sum += x.counter_pres_sum;
             acc.counter_ref_nonzero += x.counter_ref_nonzero;
-            acc.sparse_ink_diff_sum += x.sparse_ink_diff_sum;
-            acc.sparse_abs_ink_sum += x.sparse_abs_ink_sum;
-            acc.sparse_count += x.sparse_count;
+            acc.very_sparse_ink_diff_sum += x.very_sparse_ink_diff_sum;
+            acc.very_sparse_abs_ink_sum += x.very_sparse_abs_ink_sum;
+            acc.very_sparse_count += x.very_sparse_count;
+            acc.mid_light_ink_diff_sum += x.mid_light_ink_diff_sum;
+            acc.mid_light_abs_ink_sum += x.mid_light_abs_ink_sum;
+            acc.mid_light_count += x.mid_light_count;
             acc.mid_dense_ink_diff_sum += x.mid_dense_ink_diff_sum;
             acc.mid_dense_abs_ink_sum += x.mid_dense_abs_ink_sum;
             acc.mid_dense_count += x.mid_dense_count;
@@ -211,9 +240,16 @@ fn score_gothic_params(targets: &[GothicTuneTarget], params: &GothicParams, eval
     } else {
         1.0
     };
-    let sparse_penalty = if totals.sparse_count > 0 {
-        let sf = totals.sparse_count as f64;
-        1.6 * (totals.sparse_abs_ink_sum / sf) + 2.4 * (totals.sparse_ink_diff_sum / sf).abs()
+    let very_sparse_penalty = if totals.very_sparse_count > 0 {
+        let sf = totals.very_sparse_count as f64;
+        1.6 * (totals.very_sparse_abs_ink_sum / sf)
+            + 2.4 * (totals.very_sparse_ink_diff_sum / sf).abs()
+    } else {
+        0.0
+    };
+    let mid_light_penalty = if totals.mid_light_count > 0 {
+        let mf = totals.mid_light_count as f64;
+        1.2 * (totals.mid_light_abs_ink_sum / mf) + 2.0 * (totals.mid_light_ink_diff_sum / mf).abs()
     } else {
         0.0
     };
@@ -258,13 +294,14 @@ fn score_gothic_params(targets: &[GothicTuneTarget], params: &GothicParams, eval
         0.0
     };
 
-    0.45 * mean_soft_iou + 0.35 * mean_iou + 0.18 * mean_ssim + 0.10 * counter_score
+    0.45 * mean_soft_iou + 0.35 * mean_iou + 0.18 * mean_ssim + 0.22 * counter_score
         - 1.4 * (mean_chamfer / f64::from(eval_size))
         - 0.35 * mean_abs_ink
         - 0.80 * mean_ink_diff.abs()
         + hira_bonus
         + kata_bonus
-        - sparse_penalty
+        - very_sparse_penalty
+        - mid_light_penalty
         - mid_dense_penalty
         - dense_penalty
         - very_dense_penalty
@@ -285,10 +322,24 @@ const GOTHIC_COUPLED_PAIRS: &[(&str, &str)] = &[
     ("density_global_thresh", "density_global_tau"),
     ("vert_half_w", "horiz_half_w"),
     ("scale_x", "scale_y"),
+    ("offset_x", "offset_y"),
     ("hook_left_dx", "hook_left_dy"),
     ("sweep_taper_start", "sweep_taper_exp"),
     ("dot_start_w", "dot_end_w"),
     ("kana_curve_ratio", "cubic_width_ratio"),
+    ("kana_scale_x", "kana_scale_y"),
+    ("kana_offset_x", "kana_offset_y"),
+    ("kana_voiced_offset_x", "kana_voiced_offset_y"),
+    ("kana_short_y_boost", "kana_scale_y"),
+    ("kana_ornament_scale", "kana_curve_ratio"),
+    ("cursive_kana_offset_x", "cursive_kana_offset_y"),
+    ("cursive_kana_scale", "cursive_kana_width_ratio"),
+    ("small_kana_scale", "kana_scale_x"),
+    ("kana_dakuten_offset_x", "kana_dakuten_offset_y"),
+    ("kana_voiced_offset_y", "kana_dakuten_offset_y"),
+    ("kana_voiced_offset_x", "kana_dakuten_offset_x"),
+    ("small_kana_scale", "small_kana_offset_y"),
+    ("kana_offset_y", "small_kana_offset_y"),
 ];
 
 /// Coupled pattern search optimization over `GothicParams` using the `tuning` split.
@@ -300,15 +351,17 @@ pub fn tune_gothic_params(
     ref_font_path: &Path,
 ) -> Result<GothicTuneResult, EvalError> {
     let side = cfg.eval_size as usize;
+    let kana_only = cfg.scope == TuneScope::KanaOnly;
     let targets: Vec<GothicTuneTarget> = corpus
         .entries
         .iter()
-        .filter(|e| e.split == "tuning")
+        .filter(|e| e.split == "tuning" && (!kana_only || e.is_kana))
         .map(|e| {
             let ref_mask = resample_mask(&e.ref_128, cfg.eval_size);
             let ref_field = RefDistanceField::from_mask(&ref_mask, side);
             let ref_ink = mask_ink_fraction(&ref_mask);
             let (ref_counters, _) = count_enclosed_counters(&ref_mask, side);
+            let (ref_counters_24, _) = count_enclosed_counters(&e.ref_24, 24);
             let ch_code = e.label.chars().next().map(|c| c as u32);
             let is_hiragana = ch_code.is_some_and(|u| (0x3040..=0x309F).contains(&u));
             let is_katakana = ch_code
@@ -323,6 +376,7 @@ pub fn tune_gothic_params(
                 ref_field,
                 ref_ink,
                 ref_counters,
+                ref_counters_24,
             }
         })
         .collect();
@@ -330,6 +384,8 @@ pub fn tune_gothic_params(
     let specs: &[GothicParamSpec] = match cfg.scope {
         TuneScope::Full => GothicParams::tunable_specs(),
         TuneScope::WeightDensity => GothicParams::tunable_weight_density_specs(),
+        TuneScope::KanaBalance => GothicParams::tunable_kana_balance_specs(),
+        TuneScope::KanaOnly => GothicParams::tunable_kana_only_specs(),
     };
 
     let scope = cfg.scope;
@@ -349,7 +405,7 @@ pub fn tune_gothic_params(
             let mut best_pre: Option<GothicParams> = None;
             match scope {
                 TuneScope::Full => {
-                    for thresh in [4.5, 6.5, 8.5, 9.5, 10.5, initial_thresh] {
+                    for thresh in [3.0, 4.5, 6.5, 8.5, 9.5, initial_thresh] {
                         for factor in [0.95, 1.00, 1.05, 1.10, 1.15] {
                             let mut cand = scale_gothic_stem_weights(current, factor);
                             cand.density_global_thresh = thresh;
@@ -371,6 +427,7 @@ pub fn tune_gothic_params(
                         }
                     }
                 }
+                TuneScope::KanaBalance | TuneScope::KanaOnly => return false,
             }
             if let Some(cand) = best_pre {
                 *current = cand;
@@ -380,6 +437,9 @@ pub fn tune_gothic_params(
             }
         },
         |current, best_score, _round, step_scale, eval| {
+            if scope == TuneScope::KanaOnly {
+                return false;
+            }
             let post_factors = [
                 1.0 - 0.015 * step_scale,
                 1.0 - 0.0075 * step_scale,
@@ -421,6 +481,8 @@ pub fn tune_gothic_params(
         scope: match cfg.scope {
             TuneScope::Full => "full".to_string(),
             TuneScope::WeightDensity => "weight-density".to_string(),
+            TuneScope::KanaBalance => "kana-balance".to_string(),
+            TuneScope::KanaOnly => "kana-only".to_string(),
         },
         rounds: cfg.rounds,
         objective_before: search.objective_before,

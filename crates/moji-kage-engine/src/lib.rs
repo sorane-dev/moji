@@ -18,8 +18,8 @@ pub mod styled;
 pub mod svg;
 
 pub use analyze::{
-    AnalyzedStroke, DensityConfig, analyze_strokes, analyze_strokes_with_density,
-    analyze_strokes_with_global_thin,
+    AnalyzedStroke, DensityConfig, GlyphTopology, analyze_strokes, analyze_strokes_with_density,
+    analyze_strokes_with_global_thin, analyze_strokes_with_topology, classify_glyph_topology,
 };
 pub use boolean::{OutlineStats, inspect_outline, remove_overlaps, remove_overlaps_checked};
 pub use gothic::{

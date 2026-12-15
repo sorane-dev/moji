@@ -19,6 +19,8 @@ pub enum TuneScope {
     #[default]
     Full,
     WeightDensity,
+    KanaBalance,
+    KanaOnly,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -467,7 +469,9 @@ pub fn tune_params(
 
     let specs = match cfg.scope {
         TuneScope::Full => MinchoParams::tunable_specs(),
-        TuneScope::WeightDensity => MinchoParams::tunable_weight_density_specs(),
+        TuneScope::WeightDensity | TuneScope::KanaBalance | TuneScope::KanaOnly => {
+            MinchoParams::tunable_weight_density_specs()
+        }
     };
 
     let scope = cfg.scope;

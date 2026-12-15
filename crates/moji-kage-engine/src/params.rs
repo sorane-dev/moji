@@ -12,6 +12,14 @@ const fn default_gothic_cubic_width_ratio() -> f64 {
     1.0
 }
 
+const fn default_one() -> f64 {
+    1.0
+}
+
+const fn default_zero() -> f64 {
+    0.0
+}
+
 /// Global typographic parameters for the clean-room Mincho synthesizer.
 ///
 /// All linear dimensions are expressed in the 200x200 KAGE coordinate system
@@ -281,6 +289,40 @@ pub struct GothicParams {
     pub density_global_thresh: f64,
     #[serde(default = "default_gothic_global_tau")]
     pub density_global_tau: f64,
+
+    // --- Calligraphic Kana Framing, Voiced Marks & Ornament Attenuation ---
+    #[serde(default = "default_one")]
+    pub kana_scale_x: f64,
+    #[serde(default = "default_one")]
+    pub kana_scale_y: f64,
+    #[serde(default = "default_zero")]
+    pub kana_offset_x: f64,
+    #[serde(default = "default_zero")]
+    pub kana_offset_y: f64,
+    #[serde(default = "default_zero")]
+    pub kana_short_y_boost: f64,
+    #[serde(default = "default_zero")]
+    pub kana_voiced_offset_x: f64,
+    #[serde(default = "default_zero")]
+    pub kana_voiced_offset_y: f64,
+    #[serde(default = "default_one")]
+    pub kana_ornament_scale: f64,
+    #[serde(default = "default_one")]
+    pub cursive_kana_scale: f64,
+    #[serde(default = "default_zero")]
+    pub cursive_kana_offset_x: f64,
+    #[serde(default = "default_zero")]
+    pub cursive_kana_offset_y: f64,
+    #[serde(default = "default_one")]
+    pub cursive_kana_width_ratio: f64,
+    #[serde(default = "default_one")]
+    pub small_kana_scale: f64,
+    #[serde(default = "default_zero")]
+    pub kana_dakuten_offset_x: f64,
+    #[serde(default = "default_zero")]
+    pub kana_dakuten_offset_y: f64,
+    #[serde(default = "default_zero")]
+    pub small_kana_offset_y: f64,
 }
 
 impl Default for GothicParams {
@@ -317,7 +359,7 @@ impl Default for GothicParams {
 
             dot_start_w: 0.68,
             dot_end_w: 1.08,
-            kana_curve_ratio: 1.05,
+            kana_curve_ratio: 1.0075,
             cubic_width_ratio: 1.065,
 
             bend_radius: 11.025,
@@ -327,6 +369,23 @@ impl Default for GothicParams {
             density_min_scale: 0.54,
             density_global_thresh: 9.522965,
             density_global_tau: 16.25,
+
+            kana_scale_x: 1.1118684375,
+            kana_scale_y: 1.05791875,
+            kana_offset_x: 1.5,
+            kana_offset_y: -0.5499999999999999,
+            kana_short_y_boost: 0.34148531249999997,
+            kana_voiced_offset_x: -4.7465,
+            kana_voiced_offset_y: 3.5662000000000007,
+            kana_ornament_scale: 0.2,
+            cursive_kana_scale: 1.0243312500000001,
+            cursive_kana_offset_x: -0.00983609374999992,
+            cursive_kana_offset_y: -1.64366390625,
+            cursive_kana_width_ratio: 0.94700625,
+            small_kana_scale: 1.03228546875,
+            kana_dakuten_offset_x: 1.5575250000000007,
+            kana_dakuten_offset_y: 4.7833375,
+            small_kana_offset_y: -3.2116725,
         }
     }
 }
@@ -341,22 +400,22 @@ impl GothicParams {
             param_spec!(Self, diag_contrast, 0.00, 1.00, 0.08),
             param_spec!(Self, density_strength, 0.20, 1.60, 0.08),
             param_spec!(Self, density_min_scale, 0.40, 0.82, 0.04),
-            param_spec!(Self, density_global_thresh, 4.0, 16.0, 1.2),
+            param_spec!(Self, density_global_thresh, 2.5, 16.0, 1.0),
             param_spec!(Self, density_global_tau, 8.0, 80.0, 5.0),
             param_spec!(Self, cubic_width_ratio, 0.65, 1.25, 0.04),
-            param_spec!(Self, kana_curve_ratio, 1.05, 1.32, 0.04),
-            param_spec!(Self, open_end_ext, 0.22, 0.80, 0.08),
+            param_spec!(Self, kana_curve_ratio, 0.78, 1.32, 0.04),
+            param_spec!(Self, open_end_ext, 0.08, 0.80, 0.06),
             param_spec!(Self, connect_overlap, 0.20, 1.05, 0.08),
             param_spec!(Self, corner_overhang, 0.0, 1.80, 0.15),
             param_spec!(Self, box_bottom_overhang, 3.0, 13.0, 0.8),
-            param_spec!(Self, hook_left_dx, 10.0, 32.0, 1.2),
-            param_spec!(Self, hook_left_dy, 0.0, 10.0, 0.8),
+            param_spec!(Self, hook_left_dx, 10.0, 24.0, 1.2),
+            param_spec!(Self, hook_left_dy, 1.5, 10.0, 0.8),
             param_spec!(Self, hook_left_w, 0.55, 1.05, 0.05),
             param_spec!(Self, hook_up_dx, -6.0, 2.0, 0.8),
             param_spec!(Self, hook_up_dy, 10.0, 26.0, 1.5),
             param_spec!(Self, hook_up_w, 0.55, 1.05, 0.05),
             param_spec!(Self, sweep_taper_start, 0.05, 0.80, 0.08),
-            param_spec!(Self, sweep_tip_w, 0.06, 0.95, 0.08),
+            param_spec!(Self, sweep_tip_w, 0.16, 0.95, 0.08),
             param_spec!(Self, sweep_taper_exp, 0.80, 3.50, 0.20),
             param_spec!(Self, right_sweep_start_w, 0.35, 1.25, 0.08),
             param_spec!(Self, right_sweep_end_w, 0.75, 1.55, 0.08),
@@ -369,6 +428,22 @@ impl GothicParams {
             param_spec!(Self, scale_y, 0.90, 1.14, 0.008),
             param_spec!(Self, offset_x, -8.0, 8.0, 0.5),
             param_spec!(Self, offset_y, -8.0, 8.0, 0.5),
+            param_spec!(Self, kana_scale_x, 0.92, 1.12, 0.012),
+            param_spec!(Self, kana_scale_y, 0.92, 1.12, 0.012),
+            param_spec!(Self, kana_offset_x, -8.0, 8.0, 0.8),
+            param_spec!(Self, kana_offset_y, -8.0, 10.0, 0.8),
+            param_spec!(Self, kana_short_y_boost, 0.0, 0.38, 0.03),
+            param_spec!(Self, kana_voiced_offset_x, -12.0, 4.0, 1.0),
+            param_spec!(Self, kana_voiced_offset_y, -4.0, 14.0, 1.0),
+            param_spec!(Self, kana_ornament_scale, 0.0, 1.0, 0.08),
+            param_spec!(Self, cursive_kana_scale, 0.92, 1.08, 0.012),
+            param_spec!(Self, cursive_kana_offset_x, -8.0, 8.0, 0.8),
+            param_spec!(Self, cursive_kana_offset_y, -6.0, 10.0, 0.8),
+            param_spec!(Self, cursive_kana_width_ratio, 0.72, 1.15, 0.03),
+            param_spec!(Self, small_kana_scale, 0.98, 1.14, 0.015),
+            param_spec!(Self, kana_dakuten_offset_x, -6.0, 8.0, 0.8),
+            param_spec!(Self, kana_dakuten_offset_y, -4.0, 18.0, 1.2),
+            param_spec!(Self, small_kana_offset_y, -10.0, 6.0, 0.8),
         ]
     }
 
@@ -377,13 +452,70 @@ impl GothicParams {
         &[
             param_spec!(Self, density_strength, 0.20, 1.60, 0.05),
             param_spec!(Self, density_min_scale, 0.40, 0.82, 0.04),
-            param_spec!(Self, density_global_thresh, 4.0, 16.0, 1.0),
+            param_spec!(Self, density_global_thresh, 2.5, 16.0, 1.0),
             param_spec!(Self, density_global_tau, 8.0, 80.0, 4.0),
             param_spec!(Self, vert_half_w, 3.5, 10.5, 0.12),
             param_spec!(Self, horiz_half_w, 3.0, 9.5, 0.12),
             param_spec!(Self, curve_half_w, 3.5, 10.5, 0.12),
             param_spec!(Self, cubic_width_ratio, 0.65, 1.25, 0.03),
-            param_spec!(Self, kana_curve_ratio, 1.05, 1.32, 0.03),
+            param_spec!(Self, kana_curve_ratio, 0.78, 1.32, 0.03),
+        ]
+    }
+
+    /// Focused subset optimizing Kana framing/voiced/cursive parameters plus safe global
+    /// framing, density, and hook balance without drifting converged Kanji geometry.
+    pub fn tunable_kana_balance_specs() -> &'static [ParamSpec<Self>] {
+        &[
+            param_spec!(Self, kana_scale_x, 0.92, 1.12, 0.012),
+            param_spec!(Self, kana_scale_y, 0.92, 1.12, 0.012),
+            param_spec!(Self, kana_offset_x, -8.0, 8.0, 0.8),
+            param_spec!(Self, kana_offset_y, -8.0, 10.0, 0.8),
+            param_spec!(Self, kana_short_y_boost, 0.0, 0.38, 0.03),
+            param_spec!(Self, kana_voiced_offset_x, -12.0, 4.0, 1.0),
+            param_spec!(Self, kana_voiced_offset_y, -4.0, 14.0, 1.0),
+            param_spec!(Self, kana_ornament_scale, 0.0, 1.0, 0.08),
+            param_spec!(Self, kana_curve_ratio, 0.78, 1.28, 0.04),
+            param_spec!(Self, cursive_kana_scale, 0.92, 1.08, 0.012),
+            param_spec!(Self, cursive_kana_offset_x, -8.0, 8.0, 0.8),
+            param_spec!(Self, cursive_kana_offset_y, -6.0, 10.0, 0.8),
+            param_spec!(Self, cursive_kana_width_ratio, 0.72, 1.15, 0.03),
+            param_spec!(Self, scale_x, 1.03, 1.08, 0.006),
+            param_spec!(Self, scale_y, 1.03, 1.08, 0.006),
+            param_spec!(Self, offset_x, -1.5, 2.5, 0.4),
+            param_spec!(Self, offset_y, -1.5, 3.0, 0.4),
+            param_spec!(Self, vert_half_w, 7.3, 8.3, 0.12),
+            param_spec!(Self, horiz_half_w, 5.9, 6.65, 0.10),
+            param_spec!(Self, curve_half_w, 6.5, 7.5, 0.12),
+            param_spec!(Self, cubic_width_ratio, 0.85, 1.18, 0.03),
+            param_spec!(Self, density_strength, 0.75, 1.20, 0.05),
+            param_spec!(Self, density_global_thresh, 6.5, 12.0, 0.8),
+            param_spec!(Self, density_global_tau, 12.0, 30.0, 3.0),
+            param_spec!(Self, hook_left_dx, 14.0, 24.0, 1.2),
+            param_spec!(Self, hook_left_dy, 1.5, 8.0, 0.8),
+            param_spec!(Self, sweep_tip_w, 0.16, 0.45, 0.05),
+        ]
+    }
+
+    /// Strict Kana-only subset leaving all Kanji parameters untouched.
+    pub fn tunable_kana_only_specs() -> &'static [ParamSpec<Self>] {
+        &[
+            param_spec!(Self, kana_scale_x, 0.96, 1.12, 0.010),
+            param_spec!(Self, kana_scale_y, 0.96, 1.10, 0.010),
+            param_spec!(Self, kana_offset_x, -5.0, 6.0, 0.6),
+            param_spec!(Self, kana_offset_y, -4.0, 6.0, 0.6),
+            param_spec!(Self, kana_short_y_boost, 0.0, 0.50, 0.03),
+            param_spec!(Self, kana_voiced_offset_x, -10.0, 2.0, 0.8),
+            param_spec!(Self, kana_voiced_offset_y, -2.0, 10.0, 0.8),
+            param_spec!(Self, kana_dakuten_offset_x, -6.0, 8.0, 0.8),
+            param_spec!(Self, kana_dakuten_offset_y, -4.0, 18.0, 1.2),
+            param_spec!(Self, kana_ornament_scale, 0.20, 1.0, 0.08),
+            param_spec!(Self, kana_curve_ratio, 0.82, 1.28, 0.03),
+            param_spec!(Self, cursive_kana_scale, 0.95, 1.06, 0.010),
+            param_spec!(Self, cursive_kana_offset_x, -4.0, 6.0, 0.6),
+            param_spec!(Self, cursive_kana_offset_y, -3.0, 7.0, 0.6),
+            param_spec!(Self, cursive_kana_width_ratio, 0.80, 1.12, 0.03),
+            param_spec!(Self, small_kana_scale, 0.98, 1.14, 0.015),
+            param_spec!(Self, small_kana_offset_y, -10.0, 6.0, 0.8),
         ]
     }
 }

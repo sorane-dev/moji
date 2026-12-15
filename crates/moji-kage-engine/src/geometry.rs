@@ -2,7 +2,7 @@ use kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, QuadBez, Vec2};
 use moji_kage_format::{EndpointCode, ExpandedStroke, HeadShape, Point2, TailShape};
 
 use crate::EngineError;
-use crate::analyze::{AnalyzedStroke, DensityConfig, analyze_strokes_with_density};
+use crate::analyze::{AnalyzedStroke, DensityConfig, GlyphTopology, analyze_strokes_with_topology};
 use crate::boolean::remove_overlaps;
 use crate::ribbon::unit_or_default;
 
@@ -317,6 +317,9 @@ pub(crate) fn append_paths(combined: &mut BezPath, paths: Vec<BezPath>) {
 pub(crate) trait StrokeStylist {
     fn density_config(&self) -> DensityConfig;
     fn framing_affine(&self) -> Affine;
+    fn framing_affine_for_topology(&self, _topo: &GlyphTopology) -> Affine {
+        self.framing_affine()
+    }
     fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>);
 }
 
@@ -326,7 +329,7 @@ pub(crate) fn render_stylist_strokes<S: StrokeStylist>(
     remove_overlaps_flag: bool,
 ) -> Result<BezPath, EngineError> {
     let cfg = stylist.density_config();
-    let analyzed = analyze_strokes_with_density(strokes, &cfg);
+    let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
 
     let mut stroke_paths: Vec<BezPath> = Vec::with_capacity(analyzed.len() * 2);
     for a in &analyzed {
@@ -340,7 +343,7 @@ pub(crate) fn render_stylist_strokes<S: StrokeStylist>(
         combined = remove_overlaps(&combined)?;
     }
 
-    combined.apply_affine(stylist.framing_affine());
+    combined.apply_affine(stylist.framing_affine_for_topology(&topo));
 
     Ok(combined)
 }
@@ -351,8 +354,8 @@ pub(crate) fn render_stylist_strokes_per_stroke<S: StrokeStylist>(
     remove_overlaps_flag: bool,
 ) -> Result<Vec<BezPath>, EngineError> {
     let cfg = stylist.density_config();
-    let analyzed = analyze_strokes_with_density(strokes, &cfg);
-    let framing = stylist.framing_affine();
+    let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
+    let framing = stylist.framing_affine_for_topology(&topo);
     let mut out = Vec::with_capacity(analyzed.len());
 
     for a in &analyzed {
@@ -379,7 +382,7 @@ pub(crate) fn render_stylist_strokes_for_source_entry<S: StrokeStylist>(
     target_entry_idx: usize,
 ) -> BezPath {
     let cfg = stylist.density_config();
-    let analyzed = analyze_strokes_with_density(strokes, &cfg);
+    let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
     let mut stroke_paths = Vec::with_capacity(4);
 
     for (idx, a) in analyzed.iter().enumerate() {
@@ -391,7 +394,7 @@ pub(crate) fn render_stylist_strokes_for_source_entry<S: StrokeStylist>(
     let mut combined = BezPath::new();
     append_paths(&mut combined, stroke_paths);
     if !combined.elements().is_empty() {
-        combined.apply_affine(stylist.framing_affine());
+        combined.apply_affine(stylist.framing_affine_for_topology(&topo));
     }
     combined
 }

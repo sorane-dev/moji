@@ -256,7 +256,8 @@ pub fn render_styled_strokes(
                 max_depth: 16,
                 remove_overlaps: false,
             };
-            let framing = params.gothic.framing_affine();
+            let topo = crate::analyze::classify_glyph_topology(strokes);
+            let framing = params.gothic.framing_affine_for_topology(&topo);
             let outlines = render_gothic_strokes_per_stroke(strokes, &options).unwrap_or_default();
             build_rendered_strokes(strokes, sources, outlines, Some(framing))
         }
