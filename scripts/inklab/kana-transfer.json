@@ -1,0 +1,85 @@
+{
+ "aoboshione": {
+  "OFL.txt": "c0093b62824cfa8786df613c00a316fa483bdcb7ccd11ba5faca006bb692f68d",
+  "AoboshiOne-Regular.ttf": "3d197454026eeb34ee409d0d7eda75a8c7ee654a8dfa9c1a73ada2d9e525b7b1",
+  "METADATA.pb": "a4f4c2de7bd7b2a8466799a21a871784268014f80c582e5cf7f1deb4ce05e4f6"
+ },
+ "chokokutai": {
+  "OFL.txt": "55270f3e221dc526d84c2833e512cc0f399bcd2b4b1746f63d532345b23fae56",
+  "Chokokutai-Regular.ttf": "c622b971d1bdb2d8cd64f978746e6d52d361417ae4222c275cb57549e34e097e",
+  "METADATA.pb": "a223b986a495f2f805363699c618bd3cb2976b7b0472d1d3799cb419995c3c9e"
+ },
+ "kapakana": {
+  "OFL.txt": "89c5e961d4a259af9f3a187be51aa1e095a6fca13a7ad20b40a1d690be7cdc0a",
+  "Kapakana[wght].ttf": "5ff3af9e470b5b278d645099214818ceb3933b542fbfd4b38c0a9b0be29fd35e",
+  "METADATA.pb": "9d38f02a7552b4a4376e759ae4dd3f5bdd19e7c9222eb7a6bda632fad732a6fd"
+ },
+ "kosugi": {
+  "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "Kosugi-Regular.ttf": "f5e81d6a6b865d9b88c54d2d3c16bcaa3b239dfcefaf2a62976ac9dc7574bab7",
+  "METADATA.pb": "f0dab21ad93f4620edabff213a38fcb5d57de3cf1909ad99c3059a25573d230c"
+ },
+ "kosugimaru": {
+  "LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "KosugiMaru-Regular.ttf": "4b8d0022c8dadd090ef67cd1f71f130714767af7806cba2eb4ebe4b0271c1d68",
+  "METADATA.pb": "33c5b54d1c79c02017fd4a132de14cb187fa503fcfdabb156d48fd76b3677b3d"
+ },
+ "lineseedjp": {
+  "OFL.txt": "1cfc3752ddd076bc7d461b6680e42a345f2579f91319fa04192b754b3b993f65",
+  "LINESeedJP-Thin.ttf": "1f1777ab43e2e61c39f91beef2d305877508539fec4fcf770fba86290a439679",
+  "LINESeedJP-Regular.ttf": "5bd423688e032442b377e14687a629e7b2429998c10b9b06936537e7263493a5",
+  "LINESeedJP-Bold.ttf": "53490f437af892d2ae7cf3bdc5ebef9db33ded119d2a53a6d447ac451d61fbd7",
+  "METADATA.pb": "be2d2a87e375afde9dd80ea2d3e91c049d27ad1fa71eaf30b98a29205565a7cf"
+ },
+ "mplus1": {
+  "OFL.txt": "04971e3fcee60b247395150d93b3616f6a0b092572332c96187b472976553abc",
+  "MPLUS1[wght].ttf": "32dab296a06c3e87841ecd2bc9912434a964ad541e22ea19f764969dae93fced",
+  "METADATA.pb": "1b57acc0e2f22addf489de4c914fa90cd1c41febb1e24c52ddca585da84a8091"
+ },
+ "mplus1code": {
+  "OFL.txt": "04971e3fcee60b247395150d93b3616f6a0b092572332c96187b472976553abc",
+  "MPLUS1Code[wght].ttf": "ff68678c5bd7e9d9d6ab6d57e4355aabe30f6b8f8bff9bd59baf6a7807dcfd36",
+  "METADATA.pb": "c30dd581d92b33db705e3081582ef9ea5e6eaac957dbd306a42a9bf48dfcb14e"
+ },
+ "mplusrounded1c": {
+  "MPLUSRounded1c-Regular.ttf": "fd003ca21668b7f1ab5665accd1a785587b75e18b8edff65c663fa6facefd882",
+  "MPLUSRounded1c-Bold.ttf": "c698330e24aadd0da80cab1f321eee9c052d41b66ef84e7e5379e81fb084a890",
+  "METADATA.pb": "2d18325f7c495995984d2ad3158244a2896a4f80095fd71cfc08a3bfd750c732"
+ },
+ "mplusu": {
+  "OFL.txt": "795cd5988c81dd9b11e460de70e715ab0900ee72fbfbb6ce83c387b92990fbde",
+  "MPLUSU[wght].ttf": "b8a7510c3cf3d1e330018eed21b6b603122d6eb724e9d1d5b9a91ba4013c3019",
+  "METADATA.pb": "f4e4b2a346cf4679022e6b1780b19c14da389f38aef13127f412a60565b4064d"
+ },
+ "monomaniacone": {
+  "OFL.txt": "0e7bc933f607a0fe98e2635cef0df76dc9b6a0198a7a7ad035e8a2b8d329e137",
+  "MonomaniacOne-Regular.ttf": "4045d2b419268efce1b1ef33004603c74c045804137693f1fb98c79576f31c6f",
+  "METADATA.pb": "83e6ad8ecaf41a86cd523ffb0bb8baedbe9f8f7047c071937abd4cb9ceb5b019"
+ },
+ "palettemosaic": {
+  "OFL.txt": "3c1a085f9dbd44877f73b0e1e1917ab084eb79828328fba74323c3bcd4171c6a",
+  "PaletteMosaic-Regular.ttf": "6029de6a94670695b620b3df665794e3dae213d8b7aed8ac0327b2da5679b004",
+  "METADATA.pb": "bba1c82e0df194536234e0215a04123ddfb7480d417b022a6459a9a1cab847a4"
+ },
+ "shizuru": {
+  "OFL.txt": "82e1f1ecc4c04924c6490b5a3f03c39feacb81337a45911daa30b758c69df788",
+  "Shizuru-Regular.ttf": "5954562e5fbb40fffe6361cbbcac0d4a4c9c5e2897d7b20876f294fbcc243f7f",
+  "METADATA.pb": "aedde53088ec2841a7f549f8734034401714d22d074951e4c68a6ecc9c2c3be4"
+ },
+ "shipporiminchob1": {
+  "OFL.txt": "41fba056279be5f45ff9a99e44b7b53897b42732f5806d8e666e0ab49ac6bd38",
+  "ShipporiMinchoB1-Regular.ttf": "89403e4b2a9ca0db9f832b893cfbfd90506c7c674cd640ba8a0ee128c34de7a4",
+  "ShipporiMinchoB1-Bold.ttf": "d20f3981afb8bceda5fdf8f0fb29ba51eb21518644612ccd8a183e5bd433e25a",
+  "METADATA.pb": "d0b585e0600af0d161c5d062d9dff26fd0940eb5f958656ea6a6b4c7b338729a"
+ },
+ "yujihentaiganaakari": {
+  "OFL.txt": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+  "YujiHentaiganaAkari-Regular.ttf": "6fa6bfaff8851fd20f32a807dfb9a7dc15f54780af564ddc8f32e074004bde27",
+  "METADATA.pb": "75e9f2e4644cdf91a38876c09eb136736c91c97b1644608e06a6e1c330d12593"
+ },
+ "yujihentaiganaakebono": {
+  "OFL.txt": "ef7c85c72ae94381c8bc4832ae4e6fbabdeafa2bb8a31313cd75dce95a690256",
+  "YujiHentaiganaAkebono-Regular.ttf": "8e387eeb5c24cd2945d8804caab8f97985b694cec8d2b228da63cceb16c7a8f3",
+  "METADATA.pb": "b262f4f7f73e4e539add8ad30679bca855563de6dc515fb56af1731f8ca161ec"
+ }
+}

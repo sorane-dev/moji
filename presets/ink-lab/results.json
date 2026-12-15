@@ -379830,6 +379830,593 @@
    }
   }
  },
+ "kana_reference_check": {
+  "sizes": {
+   "other": {
+    "hash": {
+     "AoboshiOne-Regular": "ea17f4cf29a62bca6e16cbfbe71d711df76e58981ed6441f1242a962dc8eb190",
+     "Chokokutai-Regular": "7781b45ec772a6a2c5818f01cad59a186dbfefd8b9fcb6886045322626ffe567",
+     "Kapakana[wght]": "bd647bc57671d34f57c3b821c68956c91de2c35ccf2042f0c7e6b58d3426c91d",
+     "Kosugi-Regular": "7f4822b357b7a3d36370ece8aa467bb204802d357985f05cfb1b64920a965795",
+     "KosugiMaru-Regular": "0364627422be408a611b2a22c28400c2fee19dbd843d36555393a26bf399ec0a",
+     "LINESeedJP-Bold": "c6386bca53732f8aab4793a33b1944e298fa9d414a46dedf8cc27826340c2c69",
+     "LINESeedJP-Regular": "d94eac8f317a20c03ab0b6a37777d00c867359f353d5ce3671d37baa67ed171f",
+     "LINESeedJP-Thin": "f42a082d483e0421add3944c5e10595099a7b177b6dd85680097c9ac27c21927",
+     "MPLUS1Code[wght]": "a9891106bc50e7595edd57ca5c1be545aa58c274bcee189a58b51f8c77bcf11a",
+     "MPLUS1[wght]": "de16cacf41b213e1848f1bb740ec17683004cf696f4e47184b1ba44371525fd1",
+     "MPLUSRounded1c-Bold": "9e9735859dcdc8e6e156770f3f9a236818cefe094c013119658003ee7ba0379e",
+     "MPLUSRounded1c-Regular": "30f16b77b01990c9af6d39528dd1ae23f863a4784f902d43ddeba592331afb0e",
+     "MPLUSU[wght]": "364cbd3d50601020d385da06cc2205fded6a389a27807717a12adbad282f182e",
+     "MonomaniacOne-Regular": "75c6d5790dac9059e533757e59de1c0f430e50f4a9013851ab31da322fb48af7",
+     "PaletteMosaic-Regular": "b575df1bf5239210d1718d80357e22b87fb2a2e489939ab821f720371a0524e4",
+     "Shizuru-Regular": "6a4c5be1f96aad1d4c88b85f18552fdd6de5473447e26e3c6fd45cde86a26107"
+    },
+    "full": [
+     [
+      13,
+      58,
+      117
+     ],
+     [
+      10,
+      62,
+      116
+     ]
+    ]
+   },
+   "related": {
+    "hash": {
+     "ShipporiMinchoB1-Bold": "a2e638b16ed50e99baa2ad0b51ab06305254856ab3d620de69e27194b9321c0a",
+     "ShipporiMinchoB1-Regular": "192b76706a0644e01c92bf5a03c4ae8e5ff054b52e818e39eccb52daddc4ac97"
+    },
+    "full": [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      0,
+      1,
+      4
+     ]
+    ]
+   }
+  },
+  "original": "a9ba6c462eddc4fddd7dd9d927d09617ad10a9629e57546b9ca80a9cad898268",
+  "page": "880ca896078e52cca4c9dbf5c8f83a555da663a6d835baf2c0a262ef50600305",
+  "proof": "0b6bad978ff9d05a51805b722e3306d423c7098e7a09e6021de93b5deedacdc5",
+  "policy": {
+   "draft": {
+    "on": false
+   },
+   "main": {},
+   "soft": {
+    "axis": 0.45,
+    "brush": 0.45,
+    "layout": 0.45,
+    "straight": false
+   },
+   "brush": {
+    "axis": 0,
+    "brush": 1,
+    "layout": 0,
+    "release": false
+   },
+   "motion": {
+    "axis": 1,
+    "brush": 0,
+    "layout": 0,
+    "release": false
+   },
+   "layout": {
+    "axis": 0,
+    "brush": 0,
+    "layout": 1,
+    "release": false
+   },
+   "still": {
+    "axis": 1,
+    "brush": 1,
+    "layout": 0
+   },
+   "half": {
+    "axis": 1,
+    "brush": 1,
+    "layout": 0.5
+   },
+   "push": {
+    "axis": 1,
+    "brush": 1,
+    "layout": 1.4
+   },
+   "gentle": {
+    "axis": 0.62,
+    "brush": 0.7,
+    "layout": 0.65
+   },
+   "adjust": {
+    "axis": 0.6,
+    "brush": 0.5,
+    "layout": 1.2,
+    "straight": false
+   }
+  },
+  "letters": "かくこさたなぬふほまめもゆりれろわをんカクコサセタナヌヒフホメモユレロワヲン",
+  "replay": 55,
+  "written": 82,
+  "coordinates": 11747634,
+  "input": "47d78385e46269cd4ef1ec31c7b1cd3ea461003b9a00749e1feeed7c8c082867",
+  "summaries": {
+   "extra": {
+    "n": 9,
+    "families": 9,
+    "familyDelta": 0.0066432,
+    "interval": [
+     -2.21e-05,
+     0.0197304
+    ],
+    "published": [
+     0.5281525,
+     0.5347956
+    ],
+    "delta": 0.0066432,
+    "minimum": -9.96e-05,
+    "maximum": 0.058843,
+    "changed": 3,
+    "won": 2,
+    "lost": 1,
+    "medianSeconds": 4.096,
+    "validation": [
+     0.5121381,
+     0.518804,
+     0.5172732
+    ],
+    "predictions": [
+     0.5289898,
+     0.5310784,
+     0.5355425
+    ],
+    "errors": [
+     [
+      320,
+      336,
+      428
+     ],
+     [
+      310,
+      333,
+      408
+     ]
+    ],
+    "otherMetrics": [
+     [
+      2.2610809,
+      4.5618916,
+      25.4972198,
+      0.4473684
+     ],
+     [
+      2.0718127,
+      4.5320381,
+      25.1815733,
+      0.4415205
+     ]
+    ]
+   },
+   "final": {
+    "n": 2,
+    "families": 1,
+    "familyDelta": 0.0004456,
+    "interval": [
+     0.0004456,
+     0.0004456
+    ],
+    "published": [
+     0.6766541,
+     0.6770997
+    ],
+    "delta": 0.0004456,
+    "minimum": 0.0,
+    "maximum": 0.0008912,
+    "changed": 1,
+    "won": 1,
+    "lost": 0,
+    "medianSeconds": 4.57065,
+    "validation": [
+     0.6609392,
+     0.6625812,
+     0.6624082
+    ],
+    "predictions": [
+     0.6788754,
+     0.6784714,
+     0.6795983
+    ],
+    "errors": [
+     [
+      14,
+      19,
+      32
+     ],
+     [
+      12,
+      14,
+      27
+     ]
+    ],
+    "otherMetrics": [
+     [
+      0.3282221,
+      0.3417657,
+      10.4290282,
+      0.1447368
+     ],
+     [
+      0.3161577,
+      0.3501204,
+      10.3938973,
+      0.1315789
+     ]
+    ]
+   },
+   "fresh": {
+    "n": 12,
+    "families": 11,
+    "familyDelta": 0.0064272,
+    "interval": [
+     0.0011658,
+     0.0138139
+    ],
+    "published": [
+     0.5214521,
+     0.527816
+    ],
+    "delta": 0.006364,
+    "minimum": -0.0032325,
+    "maximum": 0.0381585,
+    "changed": 7,
+    "won": 6,
+    "lost": 1,
+    "medianSeconds": 2.3799,
+    "validation": [
+     0.5100634,
+     0.5209744,
+     0.5201374
+    ],
+    "predictions": [
+     0.5224441,
+     0.5278801,
+     0.5292083
+    ],
+    "errors": [
+     [
+      417,
+      464,
+      637
+     ],
+     [
+      399,
+      448,
+      616
+     ]
+    ],
+    "otherMetrics": [
+     [
+      1.1086133,
+      3.6311241,
+      29.6495222,
+      0.2960526
+     ],
+     [
+      1.1047686,
+      3.6185037,
+      29.1390004,
+      0.3026316
+     ]
+    ]
+   },
+   "other": {
+    "n": 16,
+    "families": 8,
+    "familyDelta": 0.0015746,
+    "interval": [
+     5.57e-05,
+     0.0039902
+    ],
+    "published": [
+     0.5285827,
+     0.5318413
+    ],
+    "delta": 0.0032586,
+    "minimum": 0.0,
+    "maximum": 0.0167425,
+    "changed": 6,
+    "won": 6,
+    "lost": 0,
+    "medianSeconds": 2.40245,
+    "validation": [
+     0.5001294,
+     0.5045975,
+     0.5034942
+    ],
+    "predictions": [
+     0.5302873,
+     0.5328779,
+     0.5331218
+    ],
+    "errors": [
+     [
+      394,
+      479,
+      791
+     ],
+     [
+      392,
+      496,
+      818
+     ]
+    ],
+    "otherMetrics": [
+     [
+      0.9898604,
+      1.9290192,
+      24.4992017,
+      0.2171053
+     ],
+     [
+      0.9808326,
+      1.9129838,
+      24.356993,
+      0.2138158
+     ]
+    ]
+   },
+   "related": {
+    "n": 2,
+    "families": 1,
+    "familyDelta": 0.0651494,
+    "interval": [
+     0.0651494,
+     0.0651494
+    ],
+    "published": [
+     0.739219,
+     0.8043683
+    ],
+    "delta": 0.0651494,
+    "minimum": 0.0547532,
+    "maximum": 0.0755456,
+    "changed": 2,
+    "won": 2,
+    "lost": 0,
+    "medianSeconds": 2.63455,
+    "validation": [
+     0.7077429,
+     0.7736392,
+     0.7736392
+    ],
+    "predictions": [
+     0.7384119,
+     0.8046532,
+     0.8046532
+    ],
+    "errors": [
+     [
+      31,
+      29,
+      47
+     ],
+     [
+      25,
+      30,
+      41
+     ]
+    ],
+    "otherMetrics": [
+     [
+      0.2780728,
+      0.3089961,
+      8.2524901,
+      0.1710526
+     ],
+     [
+      0.2762294,
+      0.1827997,
+      7.5680338,
+      0.1578947
+     ]
+    ]
+   },
+   "test": {
+    "n": 13,
+    "families": 7,
+    "familyDelta": 0.0021422,
+    "interval": [
+     0.0001248,
+     0.0041316
+    ],
+    "published": [
+     0.5716135,
+     0.5728763
+    ],
+    "delta": 0.0012628,
+    "minimum": -0.0070568,
+    "maximum": 0.0081616,
+    "changed": 5,
+    "won": 4,
+    "lost": 1,
+    "medianSeconds": 4.5823,
+    "validation": [
+     0.5550287,
+     0.5595682,
+     0.5576698
+    ],
+    "predictions": [
+     0.5717201,
+     0.570908,
+     0.5728633
+    ],
+    "errors": [
+     [
+      88,
+      143,
+      228
+     ],
+     [
+      88,
+      152,
+      228
+     ]
+    ],
+    "otherMetrics": [
+     [
+      0.6845618,
+      0.495922,
+      18.8865922,
+      0.1740891
+     ],
+     [
+      0.6828265,
+      0.4884058,
+      18.8819908,
+      0.1700405
+     ]
+    ]
+   },
+   "val": {
+    "n": 2,
+    "families": 2,
+    "familyDelta": 0.0127443,
+    "interval": [
+     0.0126464,
+     0.0128422
+    ],
+    "published": [
+     0.2559951,
+     0.2687395
+    ],
+    "delta": 0.0127443,
+    "minimum": 0.0126464,
+    "maximum": 0.0128422,
+    "changed": 2,
+    "won": 2,
+    "lost": 0,
+    "medianSeconds": 4.28595,
+    "validation": [
+     0.2350589,
+     0.2482914,
+     0.245842
+    ],
+    "predictions": [
+     0.2610972,
+     0.2687537,
+     0.273789
+    ],
+    "errors": [
+     [
+      29,
+      46,
+      133
+     ],
+     [
+      36,
+      56,
+      142
+     ]
+    ],
+    "otherMetrics": [
+     [
+      0.6725111,
+      0.8143363,
+      20.4207486,
+      0.1447368
+     ],
+     [
+      0.6717275,
+      0.7274106,
+      20.81184,
+      0.1842105
+     ]
+    ]
+   },
+   "development": {
+    "n": 38,
+    "families": 29,
+    "familyDelta": 0.005864,
+    "interval": [
+     0.0019218,
+     0.011071
+    ],
+    "published": [
+     0.5343966,
+     0.5391059
+    ],
+    "delta": 0.0047093,
+    "minimum": -0.0070568,
+    "maximum": 0.058843,
+    "changed": 18,
+    "won": 15,
+    "lost": 3,
+    "medianSeconds": 4.22355,
+    "validation": [
+     0.5194046,
+     0.5267648,
+     0.5253504
+    ],
+    "predictions": [
+     0.5353301,
+     0.5376453,
+     0.5401153
+    ],
+    "errors": [
+     [
+      868,
+      1008,
+      1458
+     ],
+     [
+      845,
+      1003,
+      1421
+     ]
+    ],
+    "otherMetrics": [
+     [
+      1.1724699,
+      2.4576238,
+      23.4866973,
+      0.2742382
+     ],
+     [
+      1.1251593,
+      2.4398612,
+      23.2678821,
+      0.2749307
+     ]
+    ]
+   }
+  },
+  "missing": {
+   "support Rock3D-Regular へ": 1,
+   "test Kapakana[wght] メ": 1
+  },
+  "fields": [
+   "area_pp",
+   "counter_pp",
+   "center",
+   "combined"
+  ],
+  "scoreOrder": [
+   "main",
+   "mean",
+   "penalized"
+  ],
+  "otfOrder": [
+   "main",
+   "penalized"
+  ]
+ },
  "inputs_sha256": {
   "fit/bench": "6e7d515518c6b0ed0aaf77856b6f6281934ac31ef4aefd8cba4774d35e45d111",
   "cast-test-test/summary": "99bd43d1006dc27651f4af7a67ee34ac759606f92b1dc052f5b616e8108587e5",
@@ -380484,6 +381071,7 @@
   "proof-bank/browser-fine": "022a9d25e0cc9e011b75ce76652d783629aeda6993d4a6a430dcabf3a53a1bd2",
   "ribbons/ribbons": "596c6dabe1cf6ca300f228ff30973a1b137a1d41dfef39d2a1fb32c442de61bb",
   "ribbons/masked": "c248a9d6ecd041a7656434c48335e72428d24d914e1048fc5a3c4ca7d89c3d41",
-  "portable-marks/delivery": "66f98db3979c270797a1f7371211adacd14eabe9bd03295aaa8e77415f5badb5"
+  "portable-marks/delivery": "66f98db3979c270797a1f7371211adacd14eabe9bd03295aaa8e77415f5badb5",
+  "portable-marks/adaptation": "2a33fa702f400c0172a2955b09daa6882567bc5398b6433c39e6ad3aec7d62d6"
  }
 }

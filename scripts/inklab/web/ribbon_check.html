@@ -1,0 +1,38 @@
+<dialog id="checkHand" aria-labelledby="checkTitle">
+  <form method="dialog" class="line">
+    <h2 id="checkTitle">手本を隠して試す</h2>
+    <button id="checkClose">閉じる</button>
+  </form>
+  <p id="checkIntro">手本のかなを4組に分けます。順に1組を隠し、残りの字から描き直します。標準の初稿を使うため、この画面の手直しや固定は採点に含みません。</p>
+  <div class="line"><span id="checkName"></span><span id="checkCount"></span></div>
+  <progress id="checkProgress" value="0" max="1" aria-label="描き直した手本"></progress>
+  <p id="checkMessage" role="status" aria-live="polite"></p>
+  <div id="checkBody" hidden>
+    <div class="fitBar">
+      <label for="checkChoice">試す設定</label>
+      <select id="checkChoice"></select>
+      <button id="checkBest">提案に戻る</button>
+    </div>
+    <div id="checkDesign"></div>
+    <dl class="fitRate">
+      <div><dt>標準の一致度</dt><dd id="checkBase"></dd></div>
+      <div><dt>選択した設定</dt><dd id="checkResult"></dd></div>
+      <div><dt>標準との差</dt><dd id="checkMargin"></dd></div>
+    </dl>
+    <p id="checkGain"></p>
+    <div class="line"><h3>隠した手本を選ぶ</h3><span id="checkGroup"></span></div>
+    <div id="checkList"></div>
+    <div id="checkSample"></div>
+    <div id="checkTrace" class="line"></div>
+    <details>
+      <summary>設定をどのように選ぶか</summary>
+      <p>手本と作字した字を128角で重ね、各点の薄い方の墨の総量を濃い方の総量で割ります。かすれや濃淡も含む一致度です。標準との差はパーセントポイントで表します。</p>
+      <p>全11通りを同じ手本で比較し、標準からの改善幅が字ごとにばらつくほど提案の順位を下げます。具体的には各字の差の平均から、標本標準偏差を字数の平方根で割った値を引きます。標準を上回る案がないときは標準を保ちます。手本を共有するため、この値を信頼区間には使えません。</p>
+      <p>ここでの一致度は別の字での成績を保証しません。漢字は手本として残し、組分けと採点はかなに限ります。「画」の共通設定だけが変わります。個別補正は残り、固定中の字はそのままです。</p>
+    </details>
+    <div class="fitFoot">
+      <span>反映した後も「戻す」で取り消せます。</span>
+      <button id="checkApply" class="accent">この設定を使う</button>
+    </div>
+  </div>
+</dialog>

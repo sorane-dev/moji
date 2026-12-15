@@ -203,6 +203,18 @@ OTF には通常の空白を含め234符号位置、縦用・結合用・別形1
 
 [初稿からの変化](../presets/ink-lab/ribbons.png)と[改善・低下が大きい各4字](../presets/ink-lab/ribbon-cases.png)を用意した。32字の手本で線の向き・反り・太さ・位置を一つずつ推定し直した試験。初稿の輪郭と同じ数の制御点を使う。試験13書体×38字で128角のIoUが .54675→.57171、実際に刷って再測定した1,715本の角度誤差は4.10°→3.63°。[研究と失敗例](ink-lab-research.md#交差の向こうの画を別の文字から学ぶ)、[数値](../presets/ink-lab/ribbons.json)、[再現手順](#画の対応と終筆を再学習する)を参照。下記の Python / Rust による実験で、従来のかな作字室の初期設定は変えていない。
 
+#### 手本を隠して設定を選ぶ
+
+「手本を隠して試す」は、いまの書体のかなを4組に分け、1組ずつ手本から外して描き直す。設定11通りで隠した字を描いて一致度を比べる。漢字は手本に残す。清音のかなが2字以上必要。手本の数によって数秒以上かかる。
+
+![手本16字を4組に分けて検証し、標準と配置を半分にした案の「ヤ」を比べる](../presets/ink-lab/ribbon-check.png)
+
+- [明朝標準の例](http://127.0.0.1:8765/ribbons.html?profile=3)を開き、手本欄の「手本を隠して試す」を押す。「ヤ」を選ぶと、同時に「ねむシヤ」を隠していたこと、手本と同じ画素にどれだけ墨があるかを確認できる。
+- 各字の下の数値は、標準からの変化をパーセントポイントで示す。設定を替えると下の3枚と各字の差が替わる。差し替えた自前の手本も使える。初稿が交差したときに再計算した字は採点から外す。
+- **提案が別の字でも最良とは限らない。** 上の明朝標準では、配置の補正量を半分にすると隠した手本での得点は59.2%から60.2%に上がるが、別の38字での二値 IoU は .5905 から .5834 に下がった。採点と、使いたい字を組んだときの見え方を両方確認する。
+- 「この設定を使う」で画の共通設定に反映する。書体の太さなど他の操作、画の個別調整、固定は残る。「閉じる」だけなら変更はない。「戻す」で反映前の状態に戻せる。
+- 初稿の曲線が交差したら、同じ別形で、手本から読んだ設計値を学習時の平均に寄せて再計算する。出力の一式に含む `check.tsv` の `RETRY` と `README.txt` で対象字を確認できる。手本の幅や崩し方に合わない場合は別形の選択や制御点の手直しが必要。
+
 ## 手元で再現する
 
 Python 3.12を使用。作業ディレクトリはリポジトリのルート。`work/inklab` に資料と実験ごとの出力を置く。比較用の `work/type-lab` とは独立。画像資料や学習途中の状態、個人の手本は Git の対象にしていない。以下の学習手順は大規模で、全実験を同時に保存するには数十GB以上必要になる。
@@ -849,7 +861,26 @@ python "$p/verify_ribbon_font.py" --reader student --variant trial
 python "$p/ribbon_delivery.py"
 ```
 
-`work/inklab/portable-marks/mixture.html` が配布版。旧作字室の HTML と `ui.json` のハッシュが違うと、組み立てを止める。軽量版を含めて比較すると [delivery.json に相当する結果](../presets/ink-lab/ribbon-delivery.json)ができる。個別の OTF と未丸めの測定値は各方式の下に残す。ハッシュと時間は環境、処理系やビルドによって変わる。
+`work/inklab/portable-marks/mixture.html` が[画の個別調整を加えた時点の版](https://github.com/sorane-dev/moji/blob/9a7c326/presets/ink-lab/ribbons.html)。旧作字室の HTML と `ui.json` のハッシュが違うと、組み立てを止める。軽量版を含めて比較すると [delivery.json に相当する結果](../presets/ink-lab/ribbon-delivery.json)ができる。個別の OTF と未丸めの測定値は各方式の下に残す。ハッシュと時間は環境、処理系やビルドによって変わる。
+
+#### 手本の交差検証と未使用書体での試験
+
+上の `mixture.html` をもとに、手本を隠す機能を加えて `coach.html` を組む。これが現在の [ribbons.html](../presets/ink-lab/ribbons.html) に対応する。試験用に追加取得する20書体は [入力リスト](../scripts/inklab/kana-transfer.json) の照合値で固定する。手本16字と評価38字が揃う18書体を使い、学習に用いたしっぽり明朝と手本の一部が一致する2書体は分けて集計する。
+
+```bash
+python "$p/ribbon_transfer.py" --folds 4
+python "$p/ribbon_transfer.py" --folds 4 --external
+python "$p/ribbon_coach.py"
+python "$p/verify_ribbon_coach.py" --batch previous
+for batch in base extra fresh outside reserve; do
+    python "$p/verify_ribbon_coach.py" --batch "$batch"
+done
+python "$p/verify_ribbon_dialog.py"
+python "$p/verify_ribbon_sizes.py"
+python "$p/ribbon_adaptation.py"
+```
+
+`portable-marks/adapted` に標準と変更した場合の OTF と測定値、`proof64` に追加18書体の64px用出力ができる。`ribbon_adaptation.py` が [集計表](../presets/ink-lab/ribbon-adaptation.json) を作る。手本に使った画像の画素や入力フォントは集計表に含めない。
 
 ### 古典籍の単字と変体仮名
 

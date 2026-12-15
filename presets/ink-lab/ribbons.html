@@ -297,6 +297,52 @@ dialog form{margin:0 0 16px;border-bottom:var(--rule);padding-bottom:10px}
 @media(max-width:480px){#rCaption{font-size:10px;padding-block:0}}
 
 </style>
+<style>#tryHand{width:100%;margin-top:8px}
+#checkHand{width:656px;max-height:94dvh;font-size:13px;overscroll-behavior:contain}
+#checkHand h2{font-size:20px}
+#checkHand progress{display:block;width:100%;accent-color:var(--green);height:8px}
+#checkHand progress[hidden]{display:none}
+#checkIntro,#checkTrace,#checkCount,#checkName,#checkDesign,#checkGroup,#checkHand details,.fitFoot span{color:var(--muted);font-size:12px}
+#checkMessage{margin:8px 0 10px;color:var(--green);font-weight:600}
+.fitBar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+#checkChoice{min-width:0}
+#checkDesign{margin:6px 0}
+.fitRate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f6f4ed;border-radius:6px;padding:10px 0;margin:10px auto 14px}
+.fitRate>div{text-align:center;border-left:1px solid #cdcfc8}
+.fitRate>div:first-child{border-left:0}
+.fitRate dd{font:600 clamp(16px,3vw,21px)/1.5 sans-serif;font-variant-numeric:tabular-nums}
+.fitRate dt{font-size:12px}
+.fitRate>div:last-child dd{color:var(--green)}
+#checkList{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:6px auto 9px}
+#checkList button{min-width:0;min-height:38px;white-space:normal;padding:3px 0;position:relative}
+#checkList .plus{color:var(--green)}
+#checkList .minus{color:var(--red)}
+#checkList button canvas{display:block;max-width:80%;margin:0 auto}
+#checkList button span{display:block;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
+#checkSample{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:var(--rule);border-radius:5px}
+#checkSample figure{margin:0;min-width:0;background:#fff;text-align:center;padding:6px 3px}
+#checkSample figcaption{font-size:12px}
+#checkSample canvas{display:block;max-width:min(100%,145px);margin:auto}
+#checkTrace{padding-top:6px;flex-wrap:wrap;gap:4px}
+#checkHand details{margin:8px auto}
+#checkHand summary{cursor:pointer;color:var(--green)}
+.fitFoot{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+@media(max-width:474px){
+ #checkHand{padding:13px}
+ #checkHand .fitRate dt{font-size:11px}
+ #checkList{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #checkList button span,#checkSample figcaption{font-size:10px}
+ .fitBar{grid-template-columns:minmax(0,1fr) auto}
+ .fitBar label{grid-column:1/-1}
+ .fitFoot button{width:100%}
+ #checkHand .line{gap:5px}
+ #checkCount{text-align:right}
+}
+#checkGain{font-size:12px;color:var(--muted);margin:4px 0 10px}
+#checkDesign{text-wrap:balance}
+#checkHand .fitRate{margin-bottom:6px}
+@media(max-width:474px){.fitBar label{display:none}#checkChoice{font-size:12px}}
+</style>
 </head>
 <body>
 <header>
@@ -321,6 +367,7 @@ dialog form{margin:0 0 16px;border-bottom:var(--rule);padding-bottom:10px}
  <div class="line sub"><span id="handName"></span><span id="count"></span></div>
  <div id="masks" class="mask" aria-label="手本の字を選んで編集"></div>
  <select id="set" aria-label="手本の組み合わせ"><option value="both">漢字とかな　32字</option><option value="kanji">漢字だけ　16字</option><option value="kana">かなだけ　16字</option><option value="four">ウ・へ・き・ル　4字</option><option value="own" disabled>自分の手本</option></select>
+ <button id="tryHand">手本を隠して試す</button>
  <hr>
  <div class="line"><h2>字の設計</h2><button id="resetPlan" class="link">標準に戻す</button></div>
  <div class="toggle" id="scope" aria-label="調整する範囲"><button data-scope="all">書体全体</button><button data-scope="one">この字だけ</button></div>
@@ -397,6 +444,8 @@ dialog form{margin:0 0 16px;border-bottom:var(--rule);padding-bottom:10px}
  <div id="characters"></div>
 </section>
 <details id="notes"><summary>使い方・実験の範囲・出典</summary><div class="reading">
+ <h3>手本の一部を隠して確かめる</h3>
+ <p>手本にかなが2字以上あれば「手本を隠して試す」で、共通設定の候補を比較できます。個別の手直しをする前の作字で、隠したかなを再現できるか試します。提案は自動では反映しません。採点が安定しない場合や、漢字の手本だけの場合は標準から始めてください。初稿が交差して出力できない字は、同じ別形のまま、線を保護して推定値を平均に近づけます。再計算したときは検字表の RETRY を確認してください。</p>
  <h3>画を選んで直す</h3>
  <p>「画」の番号は、初稿で見つけた横・縦・斜めの線分を区別するためのものです。筆順とは異なり、一筆が複数の番号に分かれたり、交差の下で続きが推測されたりします。下図で選ぶと、各項目で重みの大きい手本を最大4画表示します。赤線を押すと手本を開けます。同じ字の別の線が並ぶ場合もあります。</p>
  <p>左から初稿・画の予測値・仕上がりを再計測した値です。直線化の判定と、ほかの画の兼ね合いで予測どおりにならないことがあります。横は右下がり、縦は右傾きが正。反りは長さに対する割合で、位置は上または左からの距離です。字幅を128とします。再計測が「—」なら、仕上がりでは見つけられなかった画です。</p>
@@ -415,6 +464,44 @@ dialog form{margin:0 0 16px;border-bottom:var(--rule);padding-bottom:10px}
 </div></details>
 </div>
 </main>
+<dialog id="checkHand" aria-labelledby="checkTitle">
+  <form method="dialog" class="line">
+    <h2 id="checkTitle">手本を隠して試す</h2>
+    <button id="checkClose">閉じる</button>
+  </form>
+  <p id="checkIntro">手本のかなを4組に分けます。順に1組を隠し、残りの字から描き直します。標準の初稿を使うため、この画面の手直しや固定は採点に含みません。</p>
+  <div class="line"><span id="checkName"></span><span id="checkCount"></span></div>
+  <progress id="checkProgress" value="0" max="1" aria-label="描き直した手本"></progress>
+  <p id="checkMessage" role="status" aria-live="polite"></p>
+  <div id="checkBody" hidden>
+    <div class="fitBar">
+      <label for="checkChoice">試す設定</label>
+      <select id="checkChoice"></select>
+      <button id="checkBest">提案に戻る</button>
+    </div>
+    <div id="checkDesign"></div>
+    <dl class="fitRate">
+      <div><dt>標準の一致度</dt><dd id="checkBase"></dd></div>
+      <div><dt>選択した設定</dt><dd id="checkResult"></dd></div>
+      <div><dt>標準との差</dt><dd id="checkMargin"></dd></div>
+    </dl>
+    <p id="checkGain"></p>
+    <div class="line"><h3>隠した手本を選ぶ</h3><span id="checkGroup"></span></div>
+    <div id="checkList"></div>
+    <div id="checkSample"></div>
+    <div id="checkTrace" class="line"></div>
+    <details>
+      <summary>設定をどのように選ぶか</summary>
+      <p>手本と作字した字を128角で重ね、各点の薄い方の墨の総量を濃い方の総量で割ります。かすれや濃淡も含む一致度です。標準との差はパーセントポイントで表します。</p>
+      <p>全11通りを同じ手本で比較し、標準からの改善幅が字ごとにばらつくほど提案の順位を下げます。具体的には各字の差の平均から、標本標準偏差を字数の平方根で割った値を引きます。標準を上回る案がないときは標準を保ちます。手本を共有するため、この値を信頼区間には使えません。</p>
+      <p>ここでの一致度は別の字での成績を保証しません。漢字は手本として残し、組分けと採点はかなに限ります。「画」の共通設定だけが変わります。個別補正は残り、固定中の字はそのままです。</p>
+    </details>
+    <div class="fitFoot">
+      <span>反映した後も「戻す」で取り消せます。</span>
+      <button id="checkApply" class="accent">この設定を使う</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="handModal">
  <form method="dialog" class="line"><h2>手本を作る</h2><button aria-label="閉じる">閉じる</button></form>
  <div class="specimen">
@@ -1808,7 +1895,7 @@ function generatePage(data,studio,hand,config,imported){
         alternates.set(id,useDrawing(locks[c]));
       }else{
         const options=pinned[c]?{...settings,...pinned[c]}:settings;
-        let row=studio.make(plan,c,k,options);
+        let row=rSafeDraft(plan,c,k,options,k===choice(c));
         if(!row.clean)throw Error(c+" が交差します。別形か太さを調整してください。");
         const power=options.amount??amount;
         if(data.kana.includes(c)||"ゐゑヰヱ".includes(c)){
@@ -2070,7 +2157,7 @@ function readout(row){
     show("center",traits.slice(1,3).map(x=>x*100).reduce((s,x)=>s+(s?" / ":"")+x.toFixed(1),""));
     show("area",h+"穴 "+pc(white/16384));
     show("used",row.tips?row.used.length+" / "+row.tips.length:"—");
-    const flag=bad?"128角で接触・途切れを確認":row.clipped?"調整幅を制限":row.mark?.stage?"濁点の位置を再調整":"";
+    const flag=bad?"128角で接触・途切れを確認":row.recovered!=null?rRecovery(row):row.clipped?"調整幅を制限":row.mark?.stage?"濁点の位置を再調整":"";
     show("stageFlag",flag);el("stageFlag").hidden=!flag;
   }catch{
     for(const id of ["mass","center","area","used"])show(id,"—");
@@ -2859,7 +2946,7 @@ function reportBook(result){
       const a=row.x.filter((v,j)=>j%2===axis);
       return a.length?((Math.max(...a)-Math.min(...a))*1000/128).toFixed(2):"0";
     };
-    tsv+=[gid,code,role,row.r.length,extent(0),extent(1),row.b??"",row.holes??"",mark+signature].join("\t")+"\n";
+    tsv+=[gid,code,role,row.r.length,extent(0),extent(1),row.b??"",row.holes??"",(row.recovered!=null?"RETRY ":"")+mark+signature].join("\t")+"\n";
   }
   files["check.tsv"]=tsv;
   files["README.txt"]=[
@@ -2869,6 +2956,8 @@ function reportBook(result){
     "一部の結合濁点・半濁点は ccmp で置換します。",
     "check.tsv の Width・Height は制御点も含む範囲。末尾の数字は128角の墨の組数と穴数です。",
     "REVIEW は印面のつながり方が輪郭と異なる箇所、MEASURE は計測不能。確認対象 "+count+" 件。",
+    "RETRY は交差を避けるため初稿を再計算した字。再計算した字と推定値の適用率　"+
+      (rows.filter(v=>v.recovered!=null).map(v=>v.c+" "+rPercent(v.recovered)).join(" / ")||"なし"),
     "未選択の別形が不安定なため基本形で代用した字　"+(retained.join(" ")||"なし"),
     "このフォントは試作です。各字の同定・字間・潰れ・出所は人が校正してください。",
     "kana.json には手元の手本を反映したときの画素が入ります。共有時はご注意ください。",
@@ -3849,5 +3938,221 @@ function rPanel(panel,row){
 }
 
 
+
+const rFitModes={"draft":{"on":false},"main":{},"soft":{"axis":0.45,"brush":0.45,"layout":0.45,"straight":false},"brush":{"axis":0,"brush":1,"layout":0,"release":false},"motion":{"axis":1,"brush":0,"layout":0,"release":false},"layout":{"axis":0,"brush":0,"layout":1,"release":false},"still":{"axis":1,"brush":1,"layout":0},"half":{"axis":1,"brush":1,"layout":0.5},"push":{"axis":1,"brush":1,"layout":1.4},"gentle":{"axis":0.62,"brush":0.7,"layout":0.65},"adjust":{"axis":0.6,"brush":0.5,"layout":1.2,"straight":false}};
+
+// Only if the primary form would otherwise fail. Keep its component count
+// and its controls. Never substitute a better-behaved different character.
+function rRecover(plan,c,k,options,failure){
+  const mean=packed.average[packed.letters.indexOf(c)];
+  function attempt(amount){
+    const target=plan.goal[c].map((x,i)=>mean[i]+amount*(x-mean[i]));
+    const reduced={...plan,goal:{...plan.goal,[c]:target},
+      ratio:{...plan.ratio,[c]:amount*plan.ratio[c]}};
+    try{
+      const row=studio.make(reduced,c,k,{...options,guard:3});
+      if(row.clean&&penMotion.writer.valid(row,row.x)){
+        return {...row,recovered:amount,clipped:true};
+      }
+    }catch(e){if(!String(e.message).includes("傾き"))throw e}
+    return null;
+  }
+  let last=1;
+  for(const p of [1,.96,.9,.8,.65,.45,.2,0]){
+    let r=attempt(p);
+    if(r){
+      let lo=p,hi=last;
+      for(let j=0;j<5&&hi-lo>.002;j++){
+        const q=(lo+hi)/2,t=attempt(q);
+        if(t){r=t;lo=q}else hi=q;
+      }
+      return r;
+    }
+    last=p;
+  }
+  throw failure;
+}
+function rSafeDraft(plan,c,k,options,primary){
+  let error;
+  try{
+    const row=studio.make(plan,c,k,options);
+    if(row.clean)return row;
+    error=Error(c+" が交差します。別形か太さを調整してください。");
+  }catch(e){
+    if(!String(e.message).includes("傾き"))throw e;
+    error=e;
+  }
+  if(!primary)throw error;
+  return rRecover(plan,c,k,options,error);
+}
+function rRecovery(row){
+  return row.recovered===1?"交差を防ぐため線を保護":"交差を防ぐため手本の推定値を "+rPercent(row.recovered)+" に制限";
+}
+
+function checkPlans(){
+  const titles={draft:"初稿を使う",main:"標準",soft:"全体を控えめに",brush:"太さだけ",motion:"走りを中心に",
+    layout:"配置だけ",still:"配置を保つ",half:"配置を半分に",push:"配置を強めに",
+    gentle:"全体をやや弱く",adjust:"配置を優先"};
+  return Object.entries(rFitModes).map(([k,options])=>({k,name:titles[k],settings:{...rDesign(),...options}}));
+}
+function checkRating(ink,sample){
+  let min=0,max=0;
+  for(let j=0;j<ink.length;j++){
+    const a=ink[j],b=sample[j]/255;
+    min+=Math.min(a,b);max+=Math.max(a,b);
+  }
+  return min/Math.max(1,max);
+}
+function checkOne(t,candidates,answer){
+  const {before,requests,tip}=t.analysis;
+  return candidates.map(({settings},i)=>{
+    const row=i===0?before:i===1?t:penMotion.writer.write(before,requests,tip,settings).row;
+    const ink=shapeMask(studio.ops,row).ink;
+    return {score:checkRating(ink,answer),ink:Uint8Array.from(ink,x=>clampValue(Math.round(x*255),0,255))};
+  });
+}
+function checkRank(plans,support){
+  const n=support.length;
+  if(n<2)throw Error("比較できるかなが2字以上必要です。手本を追加してください。");
+  const ranking=plans.map((plan,j)=>{
+    const values=support.map(s=>s.readings[j].score);
+    const score=sumOf(values)/n;
+    const delta=values.map((v,k)=>v-support[k].readings[1].score);
+    const difference=sumOf(delta)/n;
+    const scatter=Math.sqrt(sumOf(delta.map(x=>(x-difference)**2))/(n*(n-1)));
+    return {plan,j,score,difference,scatter,margin:difference-scatter};
+  });
+  const order=ranking.slice().sort((a,b)=>b.margin-a.margin||a.j-b.j);
+  const best=order[0].margin>1e-12?order[0].j:1;
+  return {ranking,order,best};
+}
+async function checkSheet(samples,tick){
+  const letters=Object.keys(samples).filter(c=>packed.kana.includes(c));
+  if(letters.length<2)throw Error("手本のかなを2字以上にしてください。漢字だけの組み合わせは比較できません。");
+  const plans=checkPlans(),skipped=[],support=[];
+  let completed=0;
+  await tick(completed,letters.length);
+  for(let group=0;group<4;group++){
+    const hidden=letters.filter((_,j)=>j%4===group);
+    if(!hidden.length)continue;
+    const remaining=Object.fromEntries(Object.entries(samples).filter(([c])=>!hidden.includes(c)));
+    const hand=prepareHand(packed,studio,remaining);
+    const held=generatePage(packed,studio,hand,{strokes:rDesign()});
+    for(const c of hidden){
+      if(Object.hasOwn(remaining,c))throw Error("手本を取り除けませんでした。");
+      try{
+        const row=held.get(c);
+        if(row.recovered!=null)skipped.push(c);
+        else support.push({c,group,readings:checkOne(row,plans,samples[c])});
+      }catch(e){
+        if(!/交差|傾き/.test(e.message))throw e;
+        skipped.push(c);
+      }
+      await tick(++completed,letters.length);
+    }
+  }
+  support.sort((a,b)=>letters.indexOf(a.c)-letters.indexOf(b.c));
+  return {samples,skipped,support,...checkRank(plans,support)};
+}
+
+function fitDialog(){
+  const dlg=el("checkHand"),cache=new WeakMap();
+  let generation=0,result=null,choice=1,index=0;
+  const percent=v=>(v*100).toFixed(1)+"%";
+  const delta=(v,places=1)=>{
+    const t=Math.round(v*100*10**places)/10**places;
+    return (t>0?"+":"")+t.toFixed(places);
+  };
+  const mini=(ink,caption)=>{
+    const node=tag("figure");
+    node.append(sampleCanvas(ink),tag("figcaption",caption));
+    return node;
+  };
+  function render(){
+    const {support,ranking,best,samples}=result;
+    const {plan,difference,score}=ranking[choice];
+    const {on,axis,brush,layout,straight,release}=plan.settings;
+    show("checkDesign",on?
+       "走り "+rPercent(axis)+"　太さ "+rPercent(brush)+"　配置 "+rPercent(layout)+
+       (straight&&axis?"　直線化":"")+(release?"　終筆":""):
+       "全体の画の補正を外します。筆端の推定は残ります。");
+    show("checkBase",percent(ranking[1].score));show("checkResult",percent(score));
+    show("checkMargin",delta(difference,2)+" pt");
+    const dif=support.map(s=>s.readings[choice].score-s.readings[1].score);
+    const gain=dif.filter(v=>v>.0005).length,loss=dif.filter(v=>v<-.0005).length;
+    show("checkGain",choice===1?"別の設定を選ぶと、標準との違いを各字で比較できます。":
+      gain+"字で上昇、"+loss+"字で低下。ほかの字での改善は保証されません。");
+    el("checkBest").disabled=choice===best;
+    el("checkChoice").value=String(choice);
+    const cards=support.map(({c,readings},j)=>{
+      const amount=readings[choice].score-readings[1].score;
+      const btn=action("",()=>{index=j;render()});
+      const label=tag("span",delta(amount));
+      label.className=amount>=.0005?"plus":amount<=-.0005?"minus":"";
+      btn.append(sampleCanvas(samples[c]),label);active(btn,j===index);
+      btn.title=c+"　標準との差 "+delta(amount,2)+" pt";
+      btn.setAttribute("aria-label",btn.title);
+      return btn;
+    });
+    el("checkList").replaceChildren(...cards);
+    const {c,readings,group:k}=support[index];
+    const base=readings[1],proposal=readings[choice];
+    show("checkGroup",c+"　組 "+(k+1));
+    el("checkSample").replaceChildren(mini(samples[c],"手本"),
+      mini(base.ink,"標準 "+percent(base.score)),mini(proposal.ink,"選択 "+percent(proposal.score)));
+    const omitted=Object.keys(samples).filter(c=>packed.kana.includes(c)).filter((_,j)=>j%4===k).join("");
+    el("checkTrace").replaceChildren(tag("span","一緒に隠した組　"+omitted),
+      tag("span","「"+c+"」の差 "+delta(proposal.score-base.score,2)+" pt"));
+  }
+  function publish(data){
+    result=data;
+    const {ranking,best,order,skipped,support}=result;
+    choice=best;
+    const d=support.map(r=>Math.abs(r.readings[choice].score-r.readings[1].score));
+    index=d.indexOf(Math.max(...d));
+    el("checkChoice").replaceChildren(...order.map(({plan,j})=>new Option((j===best?"提案　":"")+plan.name,j)));
+    show("checkMessage",(best===1?"この手本では標準を保ちます。":
+      "手本からの提案は「"+ranking[best].plan.name+"」です。")+
+      (skipped.length?"　初稿が不安定な「"+skipped.join("")+"」を除外。":""));
+    show("checkCount",support.length+"字を比較");
+    el("checkProgress").hidden=true;el("checkBody").hidden=false;
+    render();
+  }
+  async function open(){
+    const id=++generation;
+    const samples=reference.samples;
+    show("checkName",planState.custom?"自分の手本":labels[planState.profile]);
+    show("checkCount","");show("checkMessage","描き直しています。閉じると中止します。");
+    el("checkBody").hidden=true;
+    const progress=el("checkProgress");progress.hidden=false;progress.value=0;
+    dlg.showModal();dlg.scrollTop=0;
+    if(cache.has(samples)){publish(cache.get(samples));return}
+    try{
+      const data=await checkSheet(samples,async(n,total)=>{
+        show("checkCount",n+" / "+total+" 字");
+        progress.value=n/total;
+        await new Promise(resolve=>setTimeout(resolve,12));
+        if(id!==generation||!dlg.open||reference.samples!==samples)throw Error("中止しました。");
+      });
+      cache.set(samples,data);
+      publish(data);
+    }catch(e){
+      if(id!==generation||!dlg.open)return;
+      progress.hidden=true;show("checkMessage",e.message);
+    }
+  }
+  dlg.onclose=()=>{if(!dlg.open){generation++;result=null}};
+  el("checkChoice").onchange=e=>{choice=+e.target.value;render()};
+  el("checkBest").onclick=()=>{choice=result.best;render()};
+  el("checkApply").onclick=()=>run(()=>{
+    if(!result||reference.samples!==result.samples)return;
+    const {plan}=result.ranking[choice];
+    dlg.close();
+    rSet(cfg=>Object.assign(cfg,plan.settings,{changes:cfg.changes}),
+      "画の共通設定に「"+plan.name+"」を反映しました。手本を隠す前の全字を使います。");
+  });
+  el("tryHand").onclick=()=>run(open);
+}
+fitDialog();
 </script>
 </body></html>

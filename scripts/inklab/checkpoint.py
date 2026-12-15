@@ -433,6 +433,10 @@ def collect(root):
                         from ribbon_delivery import check as mark_editor
 
                         result["kana_mark_editor"] = mark_editor(root, take)
+                        if (root / "portable-marks/adaptation.json").is_file():
+                            from ribbon_adaptation import record as cross_check
+
+                            result["kana_reference_check"] = cross_check(root, take)
     result["inputs_sha256"] = refs
     return result
 

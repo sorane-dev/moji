@@ -1,0 +1,45 @@
+#tryHand{width:100%;margin-top:8px}
+#checkHand{width:656px;max-height:94dvh;font-size:13px;overscroll-behavior:contain}
+#checkHand h2{font-size:20px}
+#checkHand progress{display:block;width:100%;accent-color:var(--green);height:8px}
+#checkHand progress[hidden]{display:none}
+#checkIntro,#checkTrace,#checkCount,#checkName,#checkDesign,#checkGroup,#checkHand details,.fitFoot span{color:var(--muted);font-size:12px}
+#checkMessage{margin:8px 0 10px;color:var(--green);font-weight:600}
+.fitBar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+#checkChoice{min-width:0}
+#checkDesign{margin:6px 0}
+.fitRate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f6f4ed;border-radius:6px;padding:10px 0;margin:10px auto 14px}
+.fitRate>div{text-align:center;border-left:1px solid #cdcfc8}
+.fitRate>div:first-child{border-left:0}
+.fitRate dd{font:600 clamp(16px,3vw,21px)/1.5 sans-serif;font-variant-numeric:tabular-nums}
+.fitRate dt{font-size:12px}
+.fitRate>div:last-child dd{color:var(--green)}
+#checkList{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:6px auto 9px}
+#checkList button{min-width:0;min-height:38px;white-space:normal;padding:3px 0;position:relative}
+#checkList .plus{color:var(--green)}
+#checkList .minus{color:var(--red)}
+#checkList button canvas{display:block;max-width:80%;margin:0 auto}
+#checkList button span{display:block;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
+#checkSample{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:var(--rule);border-radius:5px}
+#checkSample figure{margin:0;min-width:0;background:#fff;text-align:center;padding:6px 3px}
+#checkSample figcaption{font-size:12px}
+#checkSample canvas{display:block;max-width:min(100%,145px);margin:auto}
+#checkTrace{padding-top:6px;flex-wrap:wrap;gap:4px}
+#checkHand details{margin:8px auto}
+#checkHand summary{cursor:pointer;color:var(--green)}
+.fitFoot{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+@media(max-width:474px){
+ #checkHand{padding:13px}
+ #checkHand .fitRate dt{font-size:11px}
+ #checkList{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #checkList button span,#checkSample figcaption{font-size:10px}
+ .fitBar{grid-template-columns:minmax(0,1fr) auto}
+ .fitBar label{grid-column:1/-1}
+ .fitFoot button{width:100%}
+ #checkHand .line{gap:5px}
+ #checkCount{text-align:right}
+}
+#checkGain{font-size:12px;color:var(--muted);margin:4px 0 10px}
+#checkDesign{text-wrap:balance}
+#checkHand .fitRate{margin-bottom:6px}
+@media(max-width:474px){.fitBar label{display:none}#checkChoice{font-size:12px}}
