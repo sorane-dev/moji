@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "model": {
+  "d": 80,
+  "width": 24,
+  "layers": 3,
+  "blind": false
+ },
+ "fit": {
+  "ridge": 0.011,
+  "quad": 5,
+  "steps": 3,
+  "radius": 0.84
+ },
+ "params": 129208,
+ "trained": "37d2038b0ecad922be002406a4d00efc2e14f074966b6246975564154913b43e",
+ "files": {
+  "model.safetensors": "749d0d58aaa34337dbcac6b5deb74b1318839e2b93d7266bdc48b4704a6a6fcb",
+  "optics.npz": "da35f084106f20c200075c2b0b66a40186da251b3f42d9430e4ca2465c277037",
+  "books.json": "533433a908476f922a48f48a49641b72094ea0ed13fbc68526505e93d3a3db98",
+  "sheets.json": "c6b39df153888b64c2c62614b319b86cb51d8e80cf3fa87c42fdfd78b83e356d"
+ },
+ "anchors": [
+  "NotoSansCJK-Regular",
+  "NotoSerifCJK-Regular"
+ ],
+ "typefaces": [
+  "NotoSansCJK-Regular",
+  "NotoSerifCJK-Regular",
+  "BIZUDGothic-Bold",
+  "BIZUDGothic-Regular",
+  "BIZUDMincho-Bold",
+  "BIZUDMincho-Regular"
+ ],
+ "source_sha256": {
+  "NotoSansCJK-Regular": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
+  "NotoSerifCJK-Regular": "5d9c31a059600193c9d7968a998bde886ccdc77e934006ad243b41794c496a7d",
+  "BIZUDGothic-Bold": "98a528b6b638463041968783cc0f63adaf4cdc26f5398afed68bab712d1113f3",
+  "BIZUDGothic-Regular": "709fcd41e3209fb765da750472f55ccdf925653e9fa7e1eb007cb65c8f749c75",
+  "BIZUDMincho-Bold": "1f077f8f84c1e09d5c4acdd6828048180c2f733ae5ae13271f48cf01bee4ae83",
+  "BIZUDMincho-Regular": "468ee6d9b149ca144809e03841bf18740ecf014e055a00da6ecaf1aaf4165af2"
+ },
+ "licenses": {
+  "BIZUDGothic-Bold-OFL.txt": "68837b9e6774a20e97006285563bedee87ce41a029c4ad9ca1e0995c9f7345c8",
+  "BIZUDGothic-Regular-OFL.txt": "68837b9e6774a20e97006285563bedee87ce41a029c4ad9ca1e0995c9f7345c8",
+  "BIZUDMincho-Bold-OFL.txt": "2deaf5401ad8e4a1d3672036eb4512c081150f1200e82e3218896df0d5c16765",
+  "BIZUDMincho-Regular-OFL.txt": "2deaf5401ad8e4a1d3672036eb4512c081150f1200e82e3218896df0d5c16765",
+  "IDS.txt": "61b665e7a6d32a196f9aa678931b001d84305f5a34ea87dd3ba841fea3b0316a",
+  "NotoSansCJK-Regular-OFL.txt": "af55b908a0ccf969b7bdd0e6cac6f4866a7ed0d1aeb9c7b29516ca0d24422981",
+  "NotoSerifCJK-Regular-OFL.txt": "8be5176e17b68f19a1a8091548ebc5e953336b66abfda04603b953e551b0d7b3"
+ },
+ "notice": "© 2014-2021 Adobe (http://www.adobe.com/).\n© 2017-2024 Adobe (http://www.adobe.com/).\nCopyright 2022 The BIZ UDGothic Project Authors (https://github.com/googlefonts/morisawa-biz-ud-gothic)\nCopyright 2022 The BIZ UDMincho Project Authors (https://github.com/googlefonts/morisawa-biz-ud-mincho)"
+}

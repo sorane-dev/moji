@@ -23,6 +23,8 @@ from verify_forms import take, compare, loadfont
 def verify_archive(page, stock, folder, path):
     with ZipFile(path) as z:
         assert z.testzip() is None
+        curves = json.loads(z.read("curves.json"))
+        assert curves["format"] == "ink-lab-curves/1"
         raw = z.read("edit.json")
         d = json.loads(raw)
         assert d["style"] == stock.style and d["stamp"][stock.style] == stock.meta["sha"]
@@ -37,6 +39,16 @@ def verify_archive(page, stock, folder, path):
         for item, coords in zip(d["drafts"], d["positions"], strict=True):
             pair = stock.pair(item["op"] + item["a"] + item["b"], item["choice"])
             cp = item["cp"]
+            export = curves["rows"][len(shapes)]
+            assert export["cp"] == cp
+            assert curves["style"] == d["style"]
+            portable = np.concatenate(
+                [
+                    np.c_[np.array(pos).reshape(-1, 2), p.data[:, 2] & 3]
+                    for p, pos in zip(pair, coords, strict=True)
+                ]
+            )
+            assert np.array_equal(portable.ravel(), export["points"])
             outline = shapes[cp] = []
             doc = ElementTree.fromstring(z.read(f"svg/U+{cp:04X}.svg"))
             assert len(doc) == 2 and doc.attrib["viewBox"] == "0 0 1000 1000"

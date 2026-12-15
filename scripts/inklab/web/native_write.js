@@ -90,7 +90,7 @@ function formFont(proof,rows){
   if(!order.length||order.length!==proof.info.values.length)throw Error("試し刷りの字数が不正です。");
   const glyphs=order.map(program);
   const label=(hash>>>0).toString(16).toUpperCase().padStart(8,"0");
-  const family=(proof.dynamic?"Ink Lab Pair ":"Ink Lab Sheet ")+(proof.info.style==="mincho"?"M":"G")+label;
+  const family=(proof.info.design?"Ink Lab Design ":proof.dynamic?"Ink Lab Pair ":"Ink Lab Sheet ")+(proof.info.style==="mincho"?"M":"G")+label;
   const ps=family.replaceAll(" ","")+"-Regular";
   const strings=["0.102","(c) 2014-2024 Adobe. Derived work under the SIL Open Font License, Version 1.1.",
     family+" Regular",family,"Regular",...order.map(t=>(t.cp>65535?"u":"uni")+t.cp.toString(16).toUpperCase().padStart(4,"0"))];
@@ -117,6 +117,9 @@ function formFont(proof,rows){
     const flag=bit=>{ranges[bit>>5]|=1<<(bit&31)};
     for(const cp of all){
       if(cp>=0x10000)flag(57);
+      if(cp>=0x3000&&cp<0x3040)flag(48);
+      if(cp>=0x3040&&cp<0x30a0)flag(49);
+      if(cp>=0x30a0&&cp<0x3100)flag(50);
       if(cp>=0x3400&&cp<=0x9fff||cp>=0x20000&&cp<=0x323af)flag(59);
       if(cp>=0xe000&&cp<=0xf8ff)flag(60);
       if(cp>=0xf0000)flag(90);
@@ -164,6 +167,7 @@ function formFont(proof,rows){
     10:"Experimental proof. Check the shapes before use.",
     13:"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
     14:"https://openfontlicense.org/"};
+  if(proof.info.design)namesOut[0]+=" Copyright 2022 The BIZ UDGothic and BIZ UDMincho Project Authors. See accompanying notices.";
   const records=[],store=[];
   let cursor=0;
   for(const [k,v] of Object.entries(namesOut)){

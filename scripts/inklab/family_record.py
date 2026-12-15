@@ -117,4 +117,29 @@ def record(root, take):
             per_face=small,
             groups=groups,
         )
+    if (root / "design/cli.json").exists():
+        import json
+
+        directory = kits / "family"
+        info = json.loads((directory / "config.json").read_text())
+        assert info["trained"] == hash_of(root / "family/config.json")
+        assert info["files"]["model.safetensors"] == net and info["files"]["optics.npz"] == optics
+        for files, where in [
+            (info["files"], directory),
+            (info["licenses"], directory / "licenses"),
+        ]:
+            for k, digest in files.items():
+                assert hash_of(where / k) == digest
+        tests = meta["implementation"] = {k: take("design/" + k) for k in ("cli", "web", "numeric")}
+        assert tests["numeric"]["model"] == net
+        assert tests["web"]["file"] == hash_of(kits / "family.html")
+        assert tests["web"]["composer"] == hash_of(kits / "compose.html")
+        assert tests["cli"]["kit"] == hash_of(directory / "config.json")
+        ref = take("family-named/generated")
+        assert set(tests["cli"]["runs"]) == set(ref["fonts"])
+        for face, row in tests["cli"]["runs"].items():
+            assert row["source"] == ref["fonts"][face]["cff"]["tangent"]["sha"]
+            assert row["letters"] == len(ref["chars"])
+            style = face.removeprefix("BIZUD").lower()
+            assert row["cpu"] == hash_of(root / "design" / ("new-" + style) / "design.otf")
     return dict(model=meta, runs=runs)

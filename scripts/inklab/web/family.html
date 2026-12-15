@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>一字の直しを全体に　作字実験室</title>
+<!--STYLE-->
+</head>
+<body>
+<header>
+<b>作字実験室　／　書体</b>
+<nav><a href="#board">輪郭</a><a href="#proof">組み見本</a><a href="#notes">使い方と出典</a><span>単独版</span></nav>
+</header>
+<main>
+<div id="opening">
+<div><h1>一字の直しを全体に</h1>
+<p>「口」の横画を太らせて、杜や桜の横画、はらいの形を見比べます。</p></div>
+<div class="row">
+<div class="toggle" aria-label="原稿"><button id="mincho">明朝</button><button id="gothic">ゴシック</button></div>
+<button id="undo" title="ひとつ前の状態へ" disabled>戻す</button>
+<button id="redo" disabled>進む</button>
+</div></div>
+<div id="status" role="status" aria-live="polite">書体のモデルと原稿を開いています。</div>
+<div id="bench" aria-busy="true">
+<div id="top">
+<section class="panel" id="inspiration">
+<div class="row space"><h2>手本を選ぶ</h2><output id="used"></output></div>
+<label class="wide" for="profile"><span class="sr">手本</span>
+<select id="profile">
+<option value="none">原稿から始める</option>
+<option value="regular">UD 標準</option>
+<option value="bold">UD 太字</option>
+<option value="own" disabled>自分の手本</option>
+</select></label>
+<div class="sample" id="faces"></div>
+<div class="row space" id="subsets">
+<button id="four">一三日機</button>
+<button id="all">全字</button>
+<button id="clear">解除</button>
+</div>
+<div class="row space"><label for="mix">手本の強さ</label><output id="ratio" for="mix"></output></div>
+<input type="range" id="mix" min="0" max="140" step="1" value="100">
+<div class="row">
+<button id="importSheet" title="白地に黒の手本を読みます">手本 PNG</button>
+<button id="template">台紙を保存</button>
+<input type="file" id="sheet" accept=".png,image/png" hidden>
+</div>
+<details id="paint">
+<summary>手本を描く・直す</summary>
+<div class="row space"><label>手本の字 <select id="tile"></select></label>
+<label><input type="checkbox" id="eraser">消す</label></div>
+<canvas width="384" height="384" id="sketch" aria-label="選んだ手本の描画用紙"></canvas>
+<label for="sizeInk">筆幅 <output id="pt" for="sizeInk"></output></label>
+<input id="sizeInk" type="range" min="1" max="30" value="6">
+<div class="row"><button id="blank">白紙</button><button id="revert">描き直す</button>
+<button id="useTile" class="primary">反映</button></div>
+</details>
+<small id="instruction">手本の字を押すと、その字だけを使えます。台紙は左上から横に4字ずつ。使わない枠は白紙にします。</small>
+</section>
+<section id="board" class="panel">
+<div class="row space">
+<div class="row"><label for="focus" class="sr">表示する字</label>
+<input type="text" id="focus" size="3" maxlength="4" autocomplete="off"><button id="go">表示</button></div>
+<div class="toggle" id="view"><button id="ink">墨</button><button id="diff">差</button><button id="nodes">点を直す</button></div></div>
+<canvas width="1080" height="1080" id="art" tabindex="0" aria-label="原稿。点を直すときは角括弧で移動、矢印キーで調整"></canvas>
+<div class="row space smallrow"><b id="origin"></b><label><input type="checkbox" id="grid" checked>補助線</label></div>
+<div id="legend"><i class="less"></i>減った墨　<i class="more"></i>増えた墨　<span>原稿との差</span></div>
+<div id="measure"></div>
+<div id="control" hidden>
+<div class="row space">
+<div class="row"><button id="prior" aria-label="前の点">‹</button><output id="num"></output><button id="next" aria-label="次の点">›</button></div>
+<label><input type="checkbox" id="local">この字だけ</label>
+</div>
+<small>点を選び、ドラッグか矢印で移動。Shift と併用で10単位。指示した先は朱色の輪です。</small>
+</div>
+</section>
+<section id="guide" class="panel">
+<div class="row space"><h2>直しを伝える</h2><button id="reset">指示を消す</button></div>
+<label class="wide"><span class="sr">移し方</span>
+<select id="scope">
+<option value="all">学習した変化を含める</option>
+<option value="basic">太さ・位置・大きさだけ</option>
+<option value="detail">全体の変化を抑えて細部へ</option>
+</select></label>
+<p id="explain"></p>
+<div class="row space"><h3>口の太さ</h3><button id="showKuchi">口を表示</button></div>
+<div class="row space"><label for="left">左の縦画</label><output id="vAmount" for="left"></output></div>
+<input type="range" id="left" min="-60" max="110" step="1">
+<div class="row space"><label for="topBar">上の横画</label><output id="hAmount" for="topBar"></output></div>
+<input type="range" id="topBar" min="-40" max="90" step="1">
+<small>全角1,000単位。数値は目標の増減量です。周囲との兼ね合いで実際の変化は異なります。</small>
+<div class="row" id="ruler">
+<button id="two">太字の2寸法</button><button id="eight">太字の8辺</button>
+</div>
+<details id="manual">
+<summary>指示の一覧 <span id="count"></span></summary>
+<div id="hints"></div></details>
+<div id="example">
+<h3>ほかの字への効果</h3>
+<div id="peers"></div>
+<small id="changed"></small>
+</div>
+</section>
+</div>
+<section class="panel" id="proof">
+<div class="row space">
+<h2>組み見本</h2>
+<div class="row">
+<button id="curves">創作字を読み込む</button><button id="restore">編集を開く</button>
+<button class="primary" id="save">一式を保存</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+</div>
+<div class="row textline">
+<label for="line" class="sr">組み見本に使う文</label><input type="text" id="line" maxlength="1024" autocomplete="off">
+<button id="compose">組み直す</button><button id="add">表示字を追加</button>
+</div>
+<div class="row space">
+<div class="row" id="quick"></div>
+<div class="row">
+<label><input type="checkbox" id="vertical">縦組み</label>
+<label><input type="checkbox" id="negative">白抜き</label>
+<label><input type="checkbox" id="both" checked>原稿も見る</label>
+<label>字の大きさ <input id="px" type="range" min="14" max="112" step="1" value="56"><output id="unit"></output></label>
+</div>
+</div>
+<div class="sheet" id="samples"></div>
+<div class="row space"><small id="caption"></small>
+<div class="row"><button id="png">組み見本 PNG</button><button id="svg">表示字 SVG</button></div>
+</div>
+<details id="warnings"><summary id="warningTitle"></summary><div id="warningsList"></div>
+<small>128角で黒い島と白い穴を数えた目安です。小さな点や細い画、描画方法でも変わります。</small></details>
+</section>
+<details id="alphabet" class="panel">
+<summary>収録字を探す　<span id="coverage"></span></summary>
+<div id="sets"></div>
+</details>
+</div>
+<details id="notes" class="panel">
+<summary>使い方と出典</summary>
+<div class="notes">
+<article><h3>一字を試す</h3>
+<p>最初は原稿に「口」の二つの寸法を与えています。「太字の8辺」で字面と位置も指定できます。これらのボタンは、手本を反映した時点との差で共有する指示を置き換えます。最初の例のまま手本を選ぶと、例の指示は外れます。原稿のみに戻すには「指示を消す」と「原稿から始める」を選びます。</p>
+<p>「点を直す」で選んだ点と、組み見本で変わる箇所を見比べます。制御点は四角、輪郭の節点は丸です。共有したくない変更は「この字だけ」を有効にしてから行います。手動の局所的な移動は最後にそのまま足します。</p>
+</article><article><h3>手本を用意する</h3>
+<p>台紙は全体が正方形で、枠線や余白はありません。左上から一三川井／口日中土／大山青春／海朝語機。各枠を全角とし、白い紙に黒で描きます。白紙の字を除き、手本のボタンで使う字を切り替えられます。</p>
+<p>手本から30個の係数を推定し、点ごとに周囲の曲線や隙間に応じて移動量を計算します。輪郭の追加や削除は行いません。かなは漢字で学んだ変化を適用する試行です。</p>
+</article><article><h3>引き継ぐ</h3>
+<p>「偏と旁を組む」からは保存した ZIP 内の curves.json を読み込みます。同じ番号はその書体で読み込んだ原稿を優先します。二度目の読み込みで持ち込み分を置き換えます。</p>
+<p>「一式を保存」は今の書体の組み見本を最大256字の OTF と SVG にして、編集記録と出典をまとめます。同じ版で再開するときは ZIP から family.json を取り出します。明朝とゴシックは別々に保存してください。自分の手本を使った記録には、その手本の濃淡が含まれます。</p>
+</article></div>
+<p>画像処理と推論はこの端末の中で完結します。タブを閉じる前に保存してください。曲線の交差、欠画、潰れが生じることがあるため、実際の組版前に検字してください。</p>
+<p>原稿は Noto CJK と BabelStone IDS に基づく研究用の試作です。漢字633字は構成・復元の出力、手本16字および組み見本用の文字は Noto CJK の既存字です。UD の見本は BIZ UD 明朝・ゴシックを使用。ライセンスは SIL Open Font License 1.1。追加した資料を含め再配布時は出典と条件をご確認ください。</p>
+<details><summary>書体のクレジットと利用条件</summary><pre id="sources"></pre></details>
+</details>
+</main>
+<!--DESIGN-->
+</body>
+</html>

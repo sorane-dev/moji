@@ -391,6 +391,12 @@ def collect(root):
                 assert hash_of(kit / (key + ".safetensors")) == valid["networks"][name]
             for key, item in ui["results"].items():
                 assert item["source"] == hash_of(root / "section-kit" / key / "variable.otf")
+    if (root / "solo-mix/summary.json").is_file():
+        from solo_record import record as restored
+
+        result["restoration"] = dict(primary=restored(root, take))
+        if (root / "reserve/solo-mix/summary.json").is_file():
+            result["restoration"]["reserve"] = restored(root, take, "reserve/")
     if (root / "family-hints-soft/summary.json").is_file():
         from family_record import record
 

@@ -1,0 +1,5 @@
+Ideographic Description Sequences (Unicode 16.0)
+Andrew West (BabelStone), 2025-06-27
+https://babelstone.co.uk/CJK/IDS.HTML
+https://babelstone.co.uk/CJK/IDS.TXT
+Selected formulas from the J-preferred training and query lists.

@@ -13,6 +13,13 @@
 
 部品は明朝7,133、ゴシック7,148通り。最上位が左右か上下で、両部品を引ける式を持つ符号位置は少なくとも一方で58,977、両方で58,733。**試験済みの字数ではない。** J 指定のない式や稀な部品では、地域字形の違い、欠画、衝突に特に注意。手直しは同じ部品に明示的に転記する機能で、重みの再訓練はしない。
 
+**書体を作るなら [一字の直しを全体に](../presets/ink-lab/family.html)**。約6 MB の単独版を保存して開く。書体を通じて同じ設計を使い、文字によって異なる箇所の輪郭を動かす。明朝・ゴシック各874字を用意した。633字は完成字を伏せて組んだ原稿で、ほかに手本・比較用の実物を含む。
+
+1. 「口を表示」を押して、左の縦画と上の横画の太さを別々に変える。「差」にすると「杜」や「桜」のどこに墨が増えたか調べられる。「太さ・位置・大きさだけ」に切り替え、同じ指示がどう伝わるかを見比べる。
+2. 「指示を消す」を押し、「UD 太字」を選ぶ。16字の手本を「一三日機」に絞った場合と比べる。「手本を描く・直す」で1字を描き直して「反映」。台紙の PNG にまとめて描き、白いままの字を使わずに読み込むこともできる。
+3. 「点を直す」で点をドラッグ。ふつうは全字に及ぶ指示になる。「この字だけ」は、その字の最終調整。指示は目標で、矛盾があったり既存の動きから外れていたりする場合には届かない。修正の履歴は「戻す」「進む」でたどれる。
+4. 上の「偏と旁を組む」から書き出した ZIP の **`curves.json`** を「創作字を読み込む」で開く。私用領域の字にも手本の特徴を移せる。「組み見本」で小さめの縦組みや白抜きを確かめ、「一式を保存」で最大256字の OTF、SVG、検査記録、出典を得る。続きを直すには `family.json` を同じ版で開く。
+
 **線の関係を決めるなら [画と余白](../presets/ink-lab/intervals.html)**。約12 MB。ブラウザで解き直せる形で、各字の輪郭に働く条件を収録。UD 明朝・UD ゴシックは各25字、明朝・ゴシック・楷書風は各16字。漢字はそのうち各19字または10字。かなと約物の見本も同時に試せる。
 
 1. UD 明朝の「森」で「つながり」の1を選び、「つなぐ」。上の木と左下の木が寄る。他の組にも変化が起きたら、白のどこが狭くなったか、「印を隠す」と小さい印面で確認する。「離す」と「自動」にも切り替える。
@@ -69,7 +76,7 @@
 
 * **表現の上限と生成の難しさを分ける。** 正解を見せた変体仮名286字の再構成で、KAGE の段階的な補正は墨の IoU が 0.8515、可変幅まで使うと 0.9337。自由な輪郭の制御点を元の座標点数に合わせた場合は 0.7666、2倍なら 0.9567 だった。同じバイト数の比較ではない。固定した記法と予算の制約はあるが、有限回の探索で KAGE 全体の理論上限は決められない。
 * **漢字では同じ役割の実例が効く。** 完成字の正解を訓練から外した633字に、BabelStone IDS、学習済みの部分効果、明朝とゴシックを同時に予測するネットワークを使った。訓練中の別の字に対象の部品が含まれることは許した。構成式だけで通常の分解をたどれるのは626字。近似部品の展開や、対象の文字自体が別の文字の一部として現れる場合の逆推定を含めて633字。両書体での外部字形照合は全体 93.4% に対し、重ね合わせ12字では29.2%だった。出せることと正しいことは区別する。
-* **本当に固定の16字だけに絞るとどうなるか。** [書体に共通する作り方を推定する](ink-lab-research.md#16字だけを見て別の書体の全字に共通する作り方を推定する)実験も追加した。通常の構成式がある626字で、BIZ UD の4書体への重なりは旧試作の0.6314から0.6898に上がった。別書体から同じ字を探す試験は97.32%から93.81%に下がった。手本は同じで、文字側の入力は異なる。「口」の縦横の太さだけをほかの468字に移した試験もある。
+* **本当に固定の16字だけに絞るとどうなるか。** [書体に共通する作り方を推定する](ink-lab-research.md#16字だけを見て別の書体の全字に共通する作り方を推定する)実験も追加した。通常の構成式がある626字では重なりが改善する一方、文字照合が低下した。[別の字に含まれる部品から単字を復元](ink-lab-research.md#別の漢字の中から押し込まれる前の姿を復元する)する案を加えると、全633字の BIZ UD 4書体で旧試作に対し IoU は0.6308から0.7103、書体照合は64.65%から71.17%。文字照合は96.96%と97.08%と近く、黒い島・白い穴の対応はなお約3分の2で違いがある。手本は同じで、文字側の入力は異なる。「口」の縦横の太さだけをほかの468字に移した試験もある。
 * **補字で手本をどう使うか。** 同一の明朝・ゴシック4書体と共通の337字で、以前の KAGE 経路の IoU は 0.6310、固定14字と位置が一致する部品の用例を最大2字使った `pressure` は 0.7842。入力の内容が異なる。対象482字すべてで出せた値でもない。13書体8系統を等しく重み付けすると `pressure` は 0.6187、手本から得た部品の合成 `stock` は 0.6363。全体で上回るとは言えない。黒い島や穴の違う割合は 0.5918 から 0.5442 に減った。手本は一度の補字に最大16字で、337字を作る過程では BIZ UD 各書体で581字に触れている。用例のどこかに同一印影があった「澗」「醤」は該当2書体の比較から除いた。
 * **かなは輪郭のつながりを先に選べる。** 40書体で輪郭を対応付けた。対象92字のうち、4書体以上に例のあるつながり方が複数あったのは37字。制御点と接線に分解した三次曲線を動かし、異体は OpenType の `cv01` 以降と `aalt` に収録できる。複数書体の統計を使っても、一書体の良い見本を常に超えるわけではない。
 * **崩し字の翻刻には一つの正解画像を置けない。** 29冊で訓練、7冊で検証、8冊で評価。397文字種各16例で、文字ラベルから直接生成した場合の独立判定器の正答率は54.6%。同じ文字の訓練例を群分けし、16×16の平均配置を条件に加えると87.3%、実例は95.2%。同じ文字内での墨のばらつきは実例より狭い。未学習196字への別試験では、一字12例で文字コードに対応する埋め込みを推定し、そのうち近い3例の配置を使うと81.95%だった。
@@ -123,6 +130,29 @@ python "$p/weight.py" --source Regular.otf --goal Bold.otf --text 道風雪山�
 - `--editor` は一字ずつ計算式を収録するので、作業する範囲を `--text` で区切るのがおすすめ。出力先にある編集画面には手元の字の曲線と計算用のデータ、出所が含まれる。再配布の前に入力書体の条件を確認する。
 - 画面で保存した ZIP から `edits.json` を取り出し、同じオプションに `--edits edits.json` を追加し別の出力先で実行すると、書き直した通常の OTF、可変 OTF、各字の SVG もまとめて生成できる。`--editor` と `--static-only` の併用は不可。2軸版の `edit.json` は別形式。
 - `report.json` の `bridge.sections` に各字で選べる区間と接触がある。編集記録の `contacts` は0始まりの組番号に対して −1 で離す、1 で寄せる。`bands` は0始まりの区間番号に対して目標幅の増減（−3〜3）。印刷される位置や線が本当に接したかは1000単位に丸めた後に点検する。`joined` は128角で再測定した接触が1、分離が0、判定外が −1。ブラウザの表示は Canvas での再測定で、FreeType と違う場合がある。
+
+### 手元のフォントや手描きの見本から書体を作る
+
+[太さの展開](#持ち込みの字に太さを加える)と同じ `requirements-weight.txt` の環境で動く。付属の原稿、重み、手本は [family](../presets/ink-lab/family/) にある。出力先には新しい名前を指定する。
+
+```sh
+p=scripts/inklab
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+# 収録の全試験字に固定の手本16字を使う
+python "$p/family.py" --style mincho --profile bold --query --save-sheet --out work/bold
+# ゴシックで「口」の縦・横の太り幅だけを指示
+python "$p/family.py" --style gothic --width 32 18 --text 杜桜手石申我 --out work/from-kuchi
+# 別の書体一つを手本にする。sheet.png を描き替えてもよい
+python "$p/family.py" --source curves.json --goal work/bold/sheet.png --out work/own
+# 対応する手本のある2書体と、別ファイルで描いた原稿。TTC なら各書体の番号を0から指定
+python "$p/family.py" --style mincho --source draft.otf --text 杜桜 --guide base.otf --goal example.ttf --refs 一三日機 --notice license.txt --out work/new
+# ブラウザで修正した字と追加の字を一緒に出力
+python "$p/family.py" --edits family.json --text 杜桜飴 --out work/revised
+```
+
+- `--source` は出力したい字のあるフォントまたは `curves.json`。`--guide` は手本を描く前の書体で、指定がなければ付属の Noto CJK。`--goal` は手本のある書体または枠線のない正方形の PNG（辺は256〜4,096の4の倍数）。一三川井／口日中土／大山青春／海朝語機の順に4字ずつ、1枠を全角にして白地に黒で描く。空白は除く。コレクションの指定には `--index`、`--guide-index`、`--goal-index` がある。
+- `design.otf` と字別の SVG に加えて、先頭96字までの `proof.png`、生成条件と検査値の `report.json`、出典の `Sources` を書き出す。全角1,000単位の試作用で、フォント全体の組版情報のコピーは行わない。持ち込み資料の権利表示は `--notice` で複数添付できる。手本を描き直した `family.json` にはその画像も含めて保存する。
+- 手本で作るときは原則 `tangent`。ブラウザと `--edits`、`--width` は対話用の `edit`。共通の係数をその都度解き直し、曲線の接線と点の順序を整える。実験版の全字別の墨量補正を省いている。保存済みの字は座標を読み戻し、追加の字には共有した修正を反映する。学習対象にない書体での極端な変更、新しい画の追加、かなへの流用には注意。
 
 ## 手元で再現する
 
@@ -371,6 +401,57 @@ python "$p/score_composed.py" --out "$d/family-hints-soft" --main width-all --on
 ```
 
 `family-set/selection.json` で案を選び、`family-test/generated.json` で試験字の生成を確定し、`summary.json` で出力を再印刷して比較する。`family-hints-soft` は独立した一字の実験。`groups.unrelated` が「口」のない字の集計にあたる。対照案を含む[数値記録](../presets/ink-lab/results.json)の `cross_design` も参照。
+
+### 別の漢字に入っていた部品を単字に戻して仕上げる
+
+二部品の手順で両分割の `interactions-test` と共通の `wide-judge` を作り、固定16字の手順で書体のモデルを作っておく。追加分割には `motion-val` の準備が要る。単字を作り直すモデルと選択規則は分割ごとに最初から学習する。全ての試験文字に用例があるわけではない。
+
+```sh
+r="$d/reserve"
+python "$p/score_tree.py" --root "$r" --split val --methods backoff --prepare --reuse
+for style in gothic mincho; do
+  python "$p/score_native.py" --root "$r" --style "$style" --engine optical --split val
+  python "$p/portions.py" --root "$r" --style "$style" --split val
+  python "$p/score_counterform.py" --root "$r" --style "$style" --split val --methods optical soft --out "$r/motion-val"
+done
+
+for r in "$d" "$d/reserve"; do
+  python "$p/loop_prior.py" --root "$r" --mode inverse
+  for split in val test; do
+    if ! test -f "$r/tree-$split/inverse.npz"; then
+      python "$p/score_tree.py" --root "$r" --split "$split" --methods inverse --reuse --prepare --out "$r/solo-inverse-$split"
+    fi
+  done
+  for style in gothic mincho; do
+    python "$p/solo_data.py" --root "$r" --style "$style"
+    python "$p/solo_rays.py" --root "$r" --style "$style"
+  done
+  python "$p/train_solo.py" --root "$r" --device "$device" --resume
+  python "$p/train_solo.py" --root "$r" --device "$device" --resume --guard
+  python "$p/solo_drift.py" --root "$r"
+  python "$p/select_solo.py" --root "$r" --model solo solo-guard --select --test
+  python "$p/score_solo.py" --root "$r" --reader "$d/wide-judge"
+done
+
+python "$p/compose_proof.py" --split test --recipe named
+python "$p/score_composed.py" --split test --recipe named
+python "$p/family_trial.py" --split test --recipe named --out "$d/family-named" --methods linear four free full tangent guard
+python "$p/score_composed.py" --out "$d/family-named" --main tangent
+```
+
+`solo-mix/{gothic,mincho}/manifest.json` の `chosen` が復元を選んだかどうか、`notes` が部品の用例。`summary.json` の `group.all` は変えなかった字を含む。`detail` は用例のある字に限って比較した数字。別書体への転写は最初の633字に実施した。
+
+#### 書体の単独版とコマンドの確認
+
+```sh
+python "$p/design_kit.py"
+python "$p/family_page.py"
+python "$p/verify_design.py"
+python "$p/verify_design_web.py" --out "$d/design/web.json"
+python "$p/verify_design_cli.py" --reuse
+```
+
+Rust と `wasm32-unknown-unknown`、ブラウザ検査には Chrome と Playwright が要る。`verify_design_cli.py` は PyTorch を読み込まないことも確認する。最初の実行では `--reuse` を省き、途中から再開するときは生成済みの書体をそのまま使える。
 
 ### 互換性のない静的な書体を使って太さの展開を再訓練する
 

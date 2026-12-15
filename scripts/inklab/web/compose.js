@@ -402,6 +402,11 @@ function exportAll(){
   const positions=rows.map(row=>row.parts.map(p=>p.coords));
   const recipe={format:"ink-lab-compose/1",style:state.style,stamp:pen.stamp,mode:pen.mode,drafts,positions};
   const files={...pen.credits,[ps+".otf"]:bytes,"edit.json":JSON.stringify(recipe,null,2)+"\n"};
+  const flat=rows.map(row=>({cp:row.cp,points:row.parts.flatMap(p=>{
+    const ends=new Set(p.ends);
+    return Array.from(p.on,(n,i)=>[p.coords[i*2],p.coords[i*2+1],Number(n)+(ends.has(i+1)?2:0)]).flat();
+  })}));
+  files["curves.json"]=JSON.stringify({format:"ink-lab-curves/1",style:state.style,rows:flat})+"\n";
   const register=["Unicode\tIDS\tSource 1\tCount 1\tSource 2\tCount 2"];
   for(const [i,s] of drafts.entries()){
     const parts=trial(s).parts.map(t=>t.source);
@@ -412,6 +417,7 @@ function exportAll(){
   files["README.txt"]="作字実験室　偏と旁を組む\n"+names[state.style]+"　"+rows.length+" 字\n"+
     "試作 OTF と部品ごとにパスを残した SVG です。位置・形・欠画を校正してください。\n"+
     "1,000 単位で全角。横書きの原点は左上から下へ 880。空白は半角です。\n"+
+    "curves.json は family.html「一字の直しを全体に」に読み込めます。\n"+
     "edit.json を同じ compose.html で読み込むと編集を再開できます。\n"+
     "書体資料は Adobe の Noto CJK。派生書体は SIL Open Font License 1.1。\n"+
     "権利表示と利用条件は同梱の NotoSansCJK-OFL.txt と NotoSerifCJK-OFL.txt にあります。\n";

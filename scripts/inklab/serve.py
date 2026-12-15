@@ -25,7 +25,7 @@ import studio
 from sources import ROOT
 from viewer import stylesheet
 
-PAGES = "index studio specimen motions native forms compose weight intervals recheck spelling linked brush folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
+PAGES = "index studio specimen motions native forms compose family weight intervals recheck spelling linked brush folio books jibo cast tree foundry mixed bench outline pieces frames roles check marks press sketch archive rare few pair proof sorts recurring sizes columns rules kana notices".split()
 CAST_DIRS = ["cast-test-test/fonts", "cast-test-gallery/fonts"]
 DIRECTORIES = [
     "jibo-demo",
@@ -214,6 +214,7 @@ class Local(BaseHTTPRequestHandler):
         standalone = urlsplit(self.path).path in (
             "/brush.html",
             "/compose.html",
+            "/family.html",
             "/weight.html",
             "/intervals.html",
         )
