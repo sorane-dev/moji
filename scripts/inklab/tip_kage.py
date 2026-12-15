@@ -50,11 +50,11 @@ path = {json.dumps(str(runner.resolve()))}
     return dest / "release/kage_ends"
 
 
-def collect(root, dump, source):
+def collect(root, dump, source, labels=LABELS):
     out = root / "nibs"
     out.mkdir(parents=True, exist_ok=True)
     runner = HERE / "tip_kage.rs"
-    (out / "ids.txt").write_text("".join(sorted(LABELS)))
+    (out / "ids.txt").write_text("".join(sorted(labels)))
     exe = build_runner(out, source, runner)
     shapes = out / "kage.jsonl"
     presets = [source / "presets" / (s + ".json") for s in ("mincho-v6", "gothic-v4")]

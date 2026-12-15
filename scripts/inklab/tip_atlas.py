@@ -128,7 +128,7 @@ def capture(pair):
     return [c, [case[0] for case in cases], [case[1] for case in cases]]
 
 
-def build(root, jobs):
+def build(root, jobs, labels=LABELS):
     t = monotonic()
     data = load(root)
     folder = root / "nibs"
@@ -144,7 +144,7 @@ def build(root, jobs):
             c, cases, hints = entry
             for i, items in enumerate(hints):
                 for values, f, ink, before in items:
-                    array.append(([ord(c), LABELS[c], i, *values], f, ink, before))
+                    array.append(([ord(c), labels[c], i, *values], f, ink, before))
             for i, (parts, marks) in enumerate(cases):
                 counts[i]["all"] += int(bool(marks))
                 counts[i].update(m[1] for m in marks)
@@ -163,7 +163,7 @@ def build(root, jobs):
         "skipped": skips,
         "sha": hash_of(target),
         "raw": hash_of(folder / "kage.jsonl"),
-        "slots": len(LABELS),
+        "slots": len(labels),
     }
     (folder / "atlas.json").write_text(json.dumps(doc, ensure_ascii=False) + "\n")
 
