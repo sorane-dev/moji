@@ -4,6 +4,8 @@
 
 ## まず自分で見比べる
 
+**骨格が決まった後に、どんな終筆を描くか。** [筆端の実験室](ink-lab-nibs.md)では、活字から学んだモデルを KAGE の画につなぐ。同じ切り口から、白の量や手本の書体に応じて鱗・払い・はねを描く。[「木」と「小」の試し刷り](../presets/ink-lab/nibs.png) · [6,355字の単独版](../presets/ink-lab/nibs.html) · [保留した字での比較](ink-lab-nibs.md#先端をどこまで作れたか)
+
 [研究報告・A4 1枚](../output/pdf/ink-lab-day-one.pdf) · [作例から各道具を開く](http://127.0.0.1:8765/report.html) · [単独版](../presets/ink-lab/report.html)。後者は同じフォルダーのほかのHTMLと一緒に保存すると各試作へ移動できる。
 
 [旧試作と何が変わったかを見比べる](../presets/ink-lab/comparison.html)。GitHub では「Download raw file」で約15 MB の単独版を保存して開く。[組んだ字の復元](ink-lab-research.md#別の漢字の中から押し込まれる前の姿を復元する)で良くなった「申」、逆に一部が消えてしまった「声」を起点に、明朝とゴシック、標準と太字を比べられる。初めに方式を伏せて試すには、保存した HTML のアドレスの末尾に `?study` を加える。手元で起動中なら[直接開く](http://127.0.0.1:8765/comparison.html?study)。

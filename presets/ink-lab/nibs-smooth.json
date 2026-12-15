@@ -1,0 +1,86 @@
+{
+ "HinaMincho-Regular": {
+  "before": {
+   "n": 2111,
+   "valid": 2106,
+   "error": 6.540806293487549,
+   "true": 11,
+   "matched": 1,
+   "extra": 737,
+   "lost": 10
+  },
+  "smooth": {
+   "n": 2111,
+   "valid": 2105,
+   "error": 6.528857231140137,
+   "true": 11,
+   "matched": 0,
+   "extra": 0,
+   "lost": 11
+  },
+  "split": 2
+ },
+ "ZenAntiqueSoft-Regular": {
+  "before": {
+   "n": 1910,
+   "valid": 1905,
+   "error": 3.978910446166992,
+   "true": 111,
+   "matched": 6,
+   "extra": 893,
+   "lost": 105
+  },
+  "smooth": {
+   "n": 1910,
+   "valid": 1909,
+   "error": 3.9348602294921875,
+   "true": 111,
+   "matched": 0,
+   "extra": 0,
+   "lost": 111
+  },
+  "split": 1
+ },
+ "ZenMaruGothic-Regular": {
+  "before": {
+   "n": 2613,
+   "valid": 2612,
+   "error": 2.3959383964538574,
+   "true": 69,
+   "matched": 54,
+   "extra": 1526,
+   "lost": 15
+  },
+  "smooth": {
+   "n": 2613,
+   "valid": 2612,
+   "error": 2.3667829036712646,
+   "true": 69,
+   "matched": 0,
+   "extra": 0,
+   "lost": 69
+  },
+  "split": 1
+ },
+ "KiwiMaru-Regular": {
+  "before": {
+   "n": 2466,
+   "valid": 2461,
+   "error": 4.502652645111084,
+   "true": 11,
+   "matched": 4,
+   "extra": 2432,
+   "lost": 7
+  },
+  "smooth": {
+   "n": 2466,
+   "valid": 2462,
+   "error": 4.450497627258301,
+   "true": 11,
+   "matched": 0,
+   "extra": 0,
+   "lost": 11
+  },
+  "split": 1
+ }
+}

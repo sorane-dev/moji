@@ -13,6 +13,11 @@ TRIALS = [
         "作字と校正",
         [
             (
+                "nibs",
+                "筆端の実験室",
+                "手本16字から鱗・左払い・右払い・はねを描く。KAGEと比べ、選んだ案をSVGやOTFに保存する",
+            ),
+            (
                 "report",
                 "一枚の研究報告",
                 "同じ骨格から、自然な活字を描けるか。旧試作と新案の実物を見る",
@@ -177,6 +182,7 @@ def build(root=ROOT, include_proofs=True):
         ("motions", "motions"),
         ("recheck", "recheck"),
         ("brush", "brush"),
+        ("nibs", "nibs"),
         ("compose", "compose"),
         ("family", "family"),
         ("syllables", "syllables"),

@@ -1,0 +1,374 @@
+{
+ "letters": 6355,
+ "weights": "07c9b48e4855af50b6b20e4cb419ffc91a8ddc2185e65a642d3f4b6b50fff5ee",
+ "sets": {
+  "NotoSerifCJK-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 14,
+   "curves": 173209,
+   "spikes": 88173,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    5,
+    0,
+    0
+   ],
+   "examples": [
+    [
+     "鬟",
+     6,
+     1
+    ],
+    [
+     "麿",
+     16,
+     1
+    ],
+    [
+     "嚼",
+     6,
+     1
+    ],
+    [
+     "囈",
+     11,
+     1
+    ],
+    [
+     "粤",
+     7,
+     1
+    ]
+   ],
+   "soft": false
+  },
+  "ShipporiMincho-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 12,
+   "curves": 162996,
+   "spikes": 59778,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    6,
+    0,
+    0
+   ],
+   "examples": [
+    [
+     "鬟",
+     6,
+     1
+    ],
+    [
+     "麿",
+     16,
+     1
+    ],
+    [
+     "嚼",
+     6,
+     1
+    ],
+    [
+     "囈",
+     11,
+     1
+    ],
+    [
+     "嶷",
+     7,
+     1
+    ],
+    [
+     "粤",
+     7,
+     1
+    ]
+   ],
+   "soft": false
+  },
+  "ZenOldMincho-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 15,
+   "curves": 172058,
+   "spikes": 42167,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    11,
+    1,
+    0
+   ],
+   "examples": [
+    [
+     "籐",
+     21,
+     1
+    ],
+    [
+     "鬟",
+     6,
+     1
+    ],
+    [
+     "藤",
+     18,
+     1
+    ],
+    [
+     "麿",
+     16,
+     1
+    ],
+    [
+     "嗄",
+     6,
+     1
+    ],
+    [
+     "嚼",
+     6,
+     1
+    ],
+    [
+     "囈",
+     11,
+     1
+    ],
+    [
+     "嶷",
+     7,
+     1
+    ],
+    [
+     "瞻",
+     12,
+     1
+    ],
+    [
+     "粤",
+     7,
+     1
+    ]
+   ],
+   "soft": false
+  },
+  "KaiseiOpti-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 16,
+   "curves": 180026,
+   "spikes": 18027,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "examples": [
+    [
+     "嚠",
+     21,
+     3
+    ],
+    [
+     "魍",
+     21,
+     2
+    ]
+   ],
+   "soft": false
+  },
+  "HinaMincho-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 12,
+   "curves": 211343,
+   "spikes": 0,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    1,
+    1,
+    0
+   ],
+   "examples": [
+    [
+     "囈",
+     11,
+     1
+    ],
+    [
+     "魍",
+     21,
+     2
+    ]
+   ],
+   "soft": true
+  },
+  "BIZUDMincho-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 15,
+   "curves": 177855,
+   "spikes": 98389,
+   "count": [
+    14183,
+    14538,
+    2183,
+    3048
+   ],
+   "fail": [
+    0,
+    1,
+    0,
+    0
+   ],
+   "examples": [
+    [
+     "嚼",
+     6,
+     1
+    ]
+   ],
+   "soft": false
+  },
+  "NotoSansCJK-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 14,
+   "curves": 116604,
+   "spikes": 68621,
+   "count": [
+    14183,
+    14564,
+    2188,
+    3041
+   ],
+   "fail": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "examples": [],
+   "soft": false
+  },
+  "ZenKakuGothicNew-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 12,
+   "curves": 115498,
+   "spikes": 68527,
+   "count": [
+    14183,
+    14564,
+    2188,
+    3041
+   ],
+   "fail": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "examples": [],
+   "soft": false
+  },
+  "BIZUDGothic-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 14,
+   "curves": 117832,
+   "spikes": 68655,
+   "count": [
+    14183,
+    14564,
+    2188,
+    3041
+   ],
+   "fail": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "examples": [],
+   "soft": false
+  },
+  "ZenMaruGothic-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 13,
+   "curves": 213716,
+   "spikes": 0,
+   "count": [
+    14183,
+    14564,
+    2188,
+    3041
+   ],
+   "fail": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "examples": [],
+   "soft": true
+  },
+  "KiwiMaru-Regular": {
+   "active": 6291,
+   "blocked": 0,
+   "largest": 14,
+   "curves": 226341,
+   "spikes": 0,
+   "count": [
+    14183,
+    14564,
+    2188,
+    3041
+   ],
+   "fail": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "examples": [],
+   "soft": true
+  }
+ },
+ "page": "7423539c1a3313bdb0b92c11b614cef33f2cac05f30844c11f9bfd64ab8632ff"
+}

@@ -1,10 +1,50 @@
 # 筆端の実験室　同じ骨格から、どんな終筆を描き分けられるか
 
+[単独で動く作字室をダウンロード](https://github.com/sorane-dev/moji/raw/refs/heads/feat/ink-lab/presets/ink-lab/nibs.html)（約42 MB） · [原寸の試し刷り](../presets/ink-lab/nibs.png) · [初日の研究報告](../output/pdf/ink-lab-day-one.pdf)
+
+**できたのは、骨格の決まった字に別の筆端を描く道具。** 横画の端やはねの形を活字から学び、周囲の白と手本に応じて、切り口の先に新しい輪郭を作る。KAGE の画種や描画式にその輪郭があらかじめ用意されている必要はない。手本に近づいた度合いは、左に返す縦はねでいちばん大きかった。字面全体の設計、読みやすさ、読者が自然に感じるかは別に確かめる必要がある。
+
 ![明朝体の筆端を描き分ける。木と小の赤い箇所を生成し、同じ尺度で右に拡大した](../presets/ink-lab/nibs.png)
 
 「木」と「小」の骨格を決めた後にも、作字の判断が残る。横画を三角に切り上げるか、滑らかに盛り上げるか。右払いをどこから返すか。はねのふところにどれだけ白を残すか。この実験では、同じ画を途中で切り、そこから先の輪郭と、角を作る位置を別々に学ぶ。
 
 上段は moji の明朝 v6。下の各段で赤い部分を描き直した。手本に使ったフォント名を左に記した。各社のフォントからこの2字を印字したものではない。「木」は見本用、「小」は学習側で、形が分かりやすい例を選んだ。比較の対象は漢字の **横画の開いた右端、左払い、右払い、左へ返す縦はね**。ゴシックの横画の端も扱う。すべての画種や起筆を網羅していない。
+
+## まず1分で試す
+
+1. 保存した [nibs.html](../presets/ink-lab/nibs.html) を最近のブラウザーで開く。「木」の上の横画の右端を選び、手本を「解星オプティ」と「ひな明朝」で切り替える。横画の太さを変えずに、立ち上がり、頂点、返しがどう変わるかを見る。「小」では中央のはねを選ぶ。元の先端にも一つずつ戻せる。
+2. 「画間の白」の「言」で上の横画だけを動かす。同じ手本、同じ切り口でも別の輪郭になる。狭いところで必ず小さくなるという保証はない。「三」では逆向きの変化も出る。
+3. 「ここだけ別案」で候補を作り、本文の大きさで見直す。試し刷りに置いた字と選択字を保存すると、試作用 OTF、SVG、再編集用のデータを持ち帰れる。単独版は通信なしで動く。他の研究ページへのリンクは同じフォルダーに関連ファイルがあるときに使える。
+
+個人の感覚を確かめるには「目隠し比較」を先に開く。元と標準案を無作為に左右に置き、1問につき先端を一つだけ変える。全16問、方式名を開示する前に「差がわからない」も選べる。結果は端末内に残し、サーバーへ送らない。**人が投票した結果はまだない。** 以下は計算による形の比較で、優劣を決める投票の代用にはならない。
+
+## 先端をどこまで作れたか
+
+事前に[採点条件とモデルを記録](https://github.com/sorane-dev/moji/blob/189d5cb/docs/ink-lab-nibs.md)した。対象文字の元の活字を見せず、明朝 v6・ゴシック v4 の同じ切り口から描く。学習に含めなかった6ウェイトで、保留633字のうち615字に対応する端があった。延べ10,692か所、骨格側の異なる位置は4,543。弧に沿って測ったずれを全角1,000で示す。小さい方が手本に近い。
+
+| 端の種類 | 対応数 | 元の KAGE | 16字で設定を選択 | 16字から近い端を移植 | 生成した点列 | 曲線に整えた後 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 横画の右端 | 4,616 | 17.24 | 16.37 | 15.44 | 14.62 | 14.77 |
+| 左払い | 3,860 | 20.48 | 20.28 | 20.66 | 19.09 | 19.09 |
+| 右払い | 862 | 23.11 | 20.11 | 18.31 | 18.23 | 18.24 |
+| はね | 1,354 | 26.98 | 26.98 | 22.99 | 20.62 | 20.57 |
+| 4種を均等平均 | | 21.95 | 20.93 | 19.35 | **18.14** | **18.16** |
+
+調整後の KAGE より点列の方が近かったのは6,998か所。4種平均での差は2.79、文字を単位に4,000回復元抽出した95%区間は2.56〜3.03。未見書体への一般化の区間ではない。正解を知ってから1か所ずつ129設定の最良を選べる仮想条件では18.63。左払い17.12、右払い17.56ではこの仮想条件が勝つ。**KAGE で作れる形の限界は測り切っていない。**
+
+* **同じ書体の活字から先端だけ消した場合**は616字、11,532か所。近い形の移植12.39、手本を見せない学習9.10、周囲を見せない学習9.97、通常の学習7.75、主モデル5.69。切り口の位置に元の形の情報が残るため、この値を KAGE から作字した成績として使わない。主モデルでは学習時間、重複除去、学習時の変形も変えた。差のすべてを注意機構や周囲の白には帰せない。
+* **角の再現**は、上の消去試験で実際に出した曲線の角23,911個のうち18,472個が正解22,982個と対応した。適合率0.773、再現率0.804、F1 は0.788。曲がり方から広い範囲で探す方法は F1 が0.658。曲線化できない12か所も記録した。
+* **弱い例**として、BIZ UD明朝 太字は近い形の移植29.66、主モデル32.73。ひな明朝では本来の角11個に対して738個を作り、一致したのは1個。採点後に、手本に角が一つもない場合は滑らかにつなぐスイッチを付けた。余計な角も、まれにある角もすべて消える。元の採点と目隠し比較は変更していない。
+* **書体を見たことがある場合**も文字は保留した。重複を除いた14ウェイト、延べ26,884か所で、元20.15、設定選択18.98、近い形の移植17.24、主モデル15.75。どの集計でも位置が対応しない端、画種が対象外の端には結論を広げない。
+
+[測定結果・重みの指紋](../presets/ink-lab/nibs.json) · [文字別の件数と誤差の和](../presets/ink-lab/nibs-by-character.json) · [滑らかさの追加検査](../presets/ink-lab/nibs-smooth.json) · [ブラウザー版の全字検査](../presets/ink-lab/nibs-sweep.json)
+
+## 学習と作字の分担
+
+1. **活字を読む。** KanjiVG から画の種類と近くを探す目印を取り、21ウェイトの活字の輪郭から430,832個の弧を切り出す。学習側の240,788個で、両端を結ぶ基準形からのずれを40成分で表す。座標は切り口の両端に合わせる。訓練用の元の形は活字から得る。
+2. **周囲と手本から描く。** 先端を消した局所と字全体、切り口、画種に対し、指定書体の手本16字から得た最大48個の端に注意を向ける。16字全部から対象の端が取れるとは限らない。重複を省いた222,038個で主モデルを学習した。普段は安定した中央の案を表示する。「ここだけ別案」では同じ条件のもとでノイズから別の輪郭へ8段階で移す。
+3. **直線と曲線を描き分ける。** 出た弧の上にどこで角を立てるか、どこまで直線にするかをもう一段のネットワークで推定し、残した部分とつないで三次ベジェにする。元の筆端と置換できる閉じた輪郭を残す。学習済みの重みは16ビットに量子化し、両段ともブラウザーで実行する。
+4. **作字できる範囲を調べる。** WebAssembly と Python の出力を308か所で照合し、標準案、乱数を揃えた別案の最大差は全角1,000で0.009未満。内蔵の11種類を6,355字で通し、延べ373,592か所を試した。自己交差などで28か所を元に戻した。これは文字の切れ、隣の画への接触、印刷後の読みやすさを保証しない。
 
 ## 保留字を採点する前の取り決め
 
@@ -30,3 +70,79 @@
 ## 出所
 
 骨格は GlyphWiki（Copyright 2009 GlyphWiki Project）。moji [b791557](https://github.com/sorane-dev/moji/tree/b79155792c666567822c2a30da1aea3ca6d9a6d7) の描画と、取得済みの GlyphWiki ダンプを使用。プリセットを当初調整した日とはダンプが違う。学習用の画種と位置の手がかりには [KanjiVG](https://kanjivg.tagaini.net/)（Ulrich Apel and contributors、[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)）を使用。見本画像に KanjiVG の線を使っていない。手本・学習フォントは SIL Open Font License 1.1 のものを用いた。
+
+[手本16字の位置データ](../scripts/inklab/tip-probes.json)は KanjiVG 2026-07-14 から画数、候補の画種・位置・長さを取り、全角1,000に変換して丸めたもの。同じ CC BY-SA 3.0 で配布する。フォントの配布元と版は [sources.py](../scripts/inklab/sources.py) と [faces.json](../scripts/inklab/faces.json) を参照。取り入れた先行研究や、読者による評価を分けた理由は[研究地図](ink-lab-research.md#一つの終筆を生成の単位にする)に記した。
+
+## 自分の手本を使う
+
+このブランチを取得し、ルートで実行する。`presets/ink-lab/nibs.html` が必要。手本が収録された自分で使えるフォントを用意する。TTF・OTF、コレクションは先頭の書体を読む。可変フォントは既定の位置で試す。
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install numpy scipy freetype-py fonttools opencv-python-headless
+python scripts/inklab/tip_reference.py my-font.otf my-hand.json --name 私の手本
+# ゴシック系では、元にする画をゴシック v4 に切り替える
+python scripts/inklab/tip_reference.py my-sans.ttf my-sans.json --gothic
+```
+
+単独版の「手本・編集の読込」で JSON を選ぶ。フォント本体や画像は送信しない。手本の JSON には輪郭を表す数値が含まれる。持ち込んだ書体に関する許諾は、手本や試作品を公開する前に確認する。
+
+## 再学習と比較の再実行
+
+単独版の使用と静的ページへの変換には再学習は不要。以下は Linux、Python 3.12、PyTorch、Rust を使う。パッケージは[共通の準備](ink-lab.md#手元で再現する)を参照。検証時の Rust は単体モジュールが1.98.1、比較用エンジンが nightly-2026-10-28。対応する `wasm32-unknown-unknown` ターゲットが必要。GPU 学習を一つずつ実行した。`device=cpu` でも動かせる。計算環境による差があり、再学習時に同じ重みになる保証はない。
+
+```sh
+set -e
+p=scripts/inklab
+d=work/inklab
+device=cuda
+export MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python "$p/sources.py" --ofl-only
+python scripts/fetch_sources.py --out "$d/sources" kanjivg
+python "$p/tip_labels.py"
+python "$p/tip_harvest.py"
+python "$p/tip_matrix.py"
+python "$p/tip_live.py"
+python "$p/tip_train.py" --device "$device"
+python "$p/tip_train.py" --device "$device" --blind --out blind
+python "$p/tip_train.py" --device "$device" --plain --out plain
+python "$p/tip_train.py" --device "$device" --retain --translate .245 --out echo
+python "$p/tip_train.py" --device "$device" --retain --translate .245 --steps 18000 --every 1200 --unique --out echo-long
+python "$p/tip_dev.py" --methods draw echo echo-long
+python "$p/tip_edges.py"
+python "$p/tip_finish.py" --device "$device"
+```
+
+比較対象は別の作業ツリーに固定する。GlyphWiki のダンプは更新されるため、同じ試験を再現する場合は `nibs.json` の `engine` にある指紋と照合する。日付が違うと骨格や対応数が変わる。手元に同一ダンプがある場合は再取得せずに使う。
+
+```sh
+base=work/inklab-v6
+git fetch origin main
+git worktree add --detach "$base" b79155792c666567822c2a30da1aea3ca6d9a6d7
+gw=work/type-lab/sources
+python scripts/fetch_sources.py --out "$gw" --allow-rolling glyphwiki
+tar -xzf "$gw/glyphwiki/dump.tar.gz" -C "$gw/glyphwiki" dump_newest_only.txt
+RUSTUP_TOOLCHAIN=nightly-2026-10-28 python "$p/tip_kage.py" --source "$base"
+python "$p/tip_atlas.py"
+RUSTUP_TOOLCHAIN=nightly-2026-10-28 python "$p/tip_range.py" --source "$base"
+python "$p/tip_exam.py" --split 2 --methods plain blind draw echo-long --main echo-long --out held
+python "$p/tip_compare.py" --split 2 --methods plain blind draw echo-long --flow echo-long --out held
+python "$p/tip_fit.py" --split 2 --out held
+python "$p/tip_corner_score.py"
+python "$p/tip_report.py"
+python "$p/tip_soft.py"
+python "$p/tip_web.py"
+python "$p/tip_proof.py"
+```
+
+単独版と静的サイトへの変換を確認する。変換には単独版と `report.html` を使う。公開用ディレクトリには既存サイトのヘッダー設定が別途必要。ブラウザー試験の回答は自動テスト用で、保存、集計ともに行わない。
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python "$p/tip_concordance.py" --model echo-long
+python "$p/tip_verify.py" --sample
+python "$p/tip_sweep.py" --out presets/ink-lab/nibs-sweep.json
+python "$p/tip_site.py" "$d/preview/ink-lab"
+```

@@ -43,7 +43,7 @@ def hash_of(path):
         return file_digest(f, "sha256").hexdigest()
 
 
-def fetch(root=ROOT, cache=None, workers=4):
+def fetch(root=ROOT, cache=None, workers=4, ofl_only=False):
     out = root / "sources"
 
     def one(item):
@@ -71,7 +71,12 @@ def fetch(root=ROOT, cache=None, workers=4):
         path.write_bytes(raw)
 
     with ThreadPoolExecutor(workers) as ex:
-        list(ex.map(one, FACES["files"].items()))
+        items = FACES["files"].items()
+        if ofl_only:
+            items = [(path, digest) for path, digest in items if path not in URLS]
+        list(ex.map(one, items))
+    if ofl_only:
+        return
     for name in ["ipaex/IPAexfont00401.zip", "ipamj-reference-font/ipamjm00601.zip"]:
         path = out / name
         with ZipFile(path) as z:
@@ -102,4 +107,7 @@ if __name__ == "__main__":
     p.add_argument("--root", type=Path, default=ROOT)
     p.add_argument("--cache", type=Path)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument(
+        "--ofl-only", action="store_true", help="fetch just the OFL typefaces and their licenses"
+    )
     fetch(**vars(p.parse_args()))
