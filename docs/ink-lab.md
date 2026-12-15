@@ -251,6 +251,29 @@ rustc --edition=2024 --test -O "$p/rays.rs" -o "$d/compose/raystest"
 
 `verify_pair` は PyTorch と配布版の点の移動、整数への丸め、Python の CFF とブラウザの CFF の再印刷を照合する。`verify_pair_ui` は実際に字形を編集し、ほかの字に写し、SVG と OTF を照合して編集記録を再読込する。フォントの読み込みには Chrome と HarfBuzz を使う。`spacing` は画像予測を使う経路。単独版と別に、[ローカルの輪郭編集](http://127.0.0.1:8765/native.html?engine=spacing&text=杜図縄)で試せる。
 
+#### 同じ手順で辞書・学習文字を替える
+
+先の2,048字の実験を再現し、元の分割の検証で選んだ方式をそのまま使う。ここでは新しい分割の試験字で方式を選び直さない。配布用ファイルに含めるモデルと辞書も元の分割のままである。
+
+```sh
+r="$d/reserve"
+for style in mincho gothic; do
+  python "$p/portions.py" --root "$r" --style "$style" --split test
+  for stage in counterform_data counterform_features rays_data rays_inventory; do
+    python "$p/$stage.py" --root "$r" --style "$style"
+  done
+done
+python "$p/train_counterform.py" --root "$r" --device "$device" --resume
+python "$p/train_counterform.py" --root "$r" --device "$device" --vector --resume
+python "$p/train_counterform.py" --root "$r" --device "$device" --vector --plain --resume
+for style in mincho gothic; do
+  python "$p/score_counterform.py" --root "$r" --style "$style" --split test --methods optical separate contour soft
+  python "$p/score_rays.py" --root "$r" --style "$style" --split test
+done
+python "$p/report_counterform.py" --reserve
+python "$p/checkpoint.py"
+```
+
 ### 古典籍の単字と変体仮名
 
 ```sh
