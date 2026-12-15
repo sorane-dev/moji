@@ -327,3 +327,65 @@ dialog .panel{padding:14px;background:var(--bg);margin-top:16px;border-radius:4p
 @media(max-width:365px){
  #paperExamples button{flex:1 1 100%}
 }
+
+/* Same opening, two different printed contexts */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#exchange{border-top:1px solid var(--ink);padding:36px 0}
+.twinIntro{display:grid;grid-template-columns:1fr 1.12fr;gap:8%}
+#twinBoard{border-top:1px solid var(--line);margin-top:16px;padding-top:15px}
+#twinBoard .row{flex-wrap:wrap}
+#twinBoard button,#twinBoard select{min-height:36px;font-size:14px}
+#twinLabel{padding:10px 0;font-size:15px}
+#twinStatus:empty{display:none}
+#twinView{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#twinView.quiz{grid-template-columns:repeat(2,minmax(0,1fr));max-width:930px;margin:0 auto}
+.twinCard{padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:4px}
+.twinCard figcaption{padding-bottom:9px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:15px;gap:2px 8px}
+.twinCard figcaption span{font-size:12px;color:var(--grey)}
+.twinGlyphs,.twinZoom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.twinZoom{padding-top:12px;border-top:1px solid var(--line);margin-top:10px}
+.twinZoom svg{background:var(--bg)}
+#twinReadout{padding:12px 0 5px;font-size:14px}
+#twinReadout .tools{justify-content:start}
+#twinFlip[aria-pressed=true]{color:var(--red);background:#f9eae2}
+@media(max-width:1049px){
+ .twinIntro{gap:4%}
+ #twinView{gap:8px}
+}
+@media(max-width:820px){
+ .twinIntro{grid-template-columns:1fr;gap:10px}
+ .twinIndex{gap:6px}
+ .twinCard{padding:8px}
+ .twinCard figcaption{font-size:13px}
+ #twinView:not(.quiz){grid-template-columns:1fr}
+ #twinView:not(.quiz) .twinCard{display:grid;grid-template-columns:1.35fr 1fr;column-gap:12px;align-items:center}
+ #twinView:not(.quiz) figcaption{grid-column:1/-1;padding-bottom:3px}
+ #twinView:not(.quiz) .twinZoom{padding:0;margin:0;border:0;gap:6px}
+}
+@media(max-width:610px){
+ #twinBoard select,#twinBoard button{padding:5px 10px;font-size:13px}
+ #twinBoard .twinIndex{width:100%}
+ #twinFilter{flex:1 0 100%}
+ #twinName{flex:1}
+ #twinView.quiz{grid-template-columns:1fr}
+ #twinView.quiz .twinCard{display:grid;grid-template-columns:1.45fr 1fr;column-gap:9px;align-items:center}
+ #twinView.quiz figcaption{grid-column:1/-1}
+ .twinZoom{grid-template-columns:1fr;gap:2px;border:0;margin:0;padding:0}
+ .twinGlyphs{gap:5px}
+ .twinZoom svg{max-height:80px}
+}
+
+.twinMeasure{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:820px){
+ .twinMeasure{grid-column:2;gap:3px;font-size:12px}
+ #twinLabel{gap:5px}
+}
+@media(max-width:610px){
+ #twinView:not(.quiz) .twinZoom,#twinView.quiz .twinZoom{grid-template-columns:1fr 1fr;gap:6px}
+ #twinView:not(.quiz) .twinCard,#twinView.quiz .twinCard{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:6px}
+ #twinView:not(.quiz) .twinGlyphs{grid-row:2/4}
+ .twinMeasure{margin:0;gap:4px;font-size:11px}
+ .twinMeasure span{white-space:nowrap}
+ #twinLabel{font-size:14px}
+ #twinView:not(.quiz) .twinZoom{margin-top:0}
+}
