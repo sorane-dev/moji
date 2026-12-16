@@ -1,0 +1,12 @@
+//! Contextual Mincho terminal design. All source positions, shape codes
+//! and reference edges belong to the unchanged KAGE definition.
+pub mod cues;
+pub mod cut;
+mod decode;
+pub use decode::{Mode, Pen};
+mod guard;
+mod layout;
+pub use guard::Decision;
+pub use layout::Mark;
+#[cfg(feature = "raster")]
+mod paper;

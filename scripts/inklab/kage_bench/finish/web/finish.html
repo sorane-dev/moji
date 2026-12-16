@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>筆端の試し刷り　文選明朝と KAGE</title>
+<style>@@style@@</style>
+</head>
+<body>
+<header>
+<div class="wrap mast">
+<a class="mark" href="#proof"><span>文選</span> 筆端の試し刷り</a>
+<nav aria-label="試し刷りの目次"><a href="#lens">拡大</a><a href="#copy">原稿</a><a href="#judge">見比べ</a><a href="#test">検証</a><a href="@@review@@">KAGE 校正室 ↗</a></nav>
+</div>
+</header>
+<main class="wrap">
+<section id="proof">
+<div class="lead">
+<div><p class="folio">文選明朝　／　KAGE 作字実験</p>
+<h1>一つの原稿、三つの筆づかい。</h1>
+<p>鱗、払い、はね。骨格を保ちながら、画の先をどう仕上げるか見比べます。</p></div>
+<div class="lookup">
+<label for="query">漢字 10,049 字・試作外字 2,706 字から</label>
+<div class="row"><input id="query" size="10" placeholder="例　永、GJ006562" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button id="find" class="primary">描く</button></div>
+</div></div>
+<div id="loading" role="status">原稿と描画エンジンを準備しています…</div>
+<div id="studio" hidden>
+<div class="toolbar">
+<div class="picks" id="picks" role="group" aria-label="文字の見本"></div>
+<div class="switch" id="weights" role="group" aria-label="太さ"><button data-value="L">細字</button><button data-value="R">標準</button><button data-value="M">太字</button></div>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+<div class="paper">
+<div class="meta"><div class="row"><b id="letter"></b><span id="info"></span></div>
+<label for="third">右の見本 <select id="third"><option value="wide">学習案 B</option><option value="bookFixed">固定の筆端</option><option value="gothic">現行のゴシック</option></select></label></div>
+<div id="gallery" class="triptych" aria-label="同じ原稿の三つの描画"></div>
+<div class="under">
+<div class="switch" id="display" role="group" aria-label="重ね方"><button data-value="ink">墨一色</button><button data-value="drawn">変更した画</button><button data-value="delta">差分</button><button data-value="wire">骨格</button></div>
+<div class="switches"><label><input type="checkbox" id="grid"> 方眼</label><label><input type="checkbox" id="boxes"> 拡大位置</label></div>
+</div>
+<div id="legend"></div><div id="models"></div>
+</div>
+<div class="intro"><p id="caption"></p><button class="text" id="download">選んだ字を SVG で保存 ↓</button></div>
+</div>
+</section>
+<section id="lens" hidden>
+<div class="ruled"><h2>画の先を拡大する</h2><span class="folio">01　／　筆端</span></div>
+<div class="toolbar"><div class="picks" id="parts" role="group" aria-label="拡大する画"></div>
+<label class="row" for="zoom">倍率 <input id="zoom" type="range" min="2" max="10" value="4" step=".5"><output for="zoom" id="mag">4倍</output></label>
+</div>
+<div class="paper closeup">
+<div id="details" class="triptych"></div>
+</div>
+<div class="comment"><strong id="focus"></strong><div id="reason"></div></div>
+<div id="comparison" class="compare">
+<div class="row"><label for="reveal"><b>重ねて確認</b>　境目を動かす</label>
+<input id="reveal" type="range" min="0" max="100" value="50"><span id="names"></span></div>
+<div id="split"></div>
+</div>
+<details id="audit"><summary>画ごとの判定と原稿の行を確認する</summary>
+<p>部品を展開した後の順番です。項目は先頭の定義での順番を指し、部品参照も一つと数えます。</p>
+<div class="scroll"><table><thead><tr><th>画</th><th>項目</th><th>種類</th><th>始筆 / 終筆</th><th>筆端</th><th>学習案 A</th><th id="lastCol">学習案 B</th></tr></thead><tbody id="trace"></tbody></table></div>
+<button id="record">判定を JSON で保存 ↓</button></details>
+</section>
+<section id="copy">
+<div class="ruled"><h2>原稿を直すか、描画で補うか</h2><span class="folio">02　／　KAGE 定義</span></div>
+<p>試作外字の番号を選ぶと、同じ字を上で描き直します。定義に変更案がある場合は、元の原稿と見比べられます。</p>
+<div id="cases" class="picks" role="group" aria-label="校正する字"></div>
+<details id="candidates"><summary>ほかの候補を探す</summary><p>元の定義を一か所だけ動かした67案です。警告の残り方で分類しています。いずれも未承認です。</p><div id="routes"></div></details>
+<div id="case" class="case" hidden></div>
+<details id="editor">
+<summary>自分の KAGE 定義で試す</summary>
+<p>画を改行または $ で区切ります。部品があるときは、KAGE エディターの「KAGE+依存出力」を使い、描きたい字を先頭に置きます。入力した内容は端末内で処理します。</p>
+<div class="tools"><button id="use">表示中の原稿を読み込む</button><button id="example">入力例</button><label class="file">テキストを開く<input id="textFile" type="file" accept=".txt,.kage,text/plain"></label></div>
+<label class="quiet" for="draft">一字とその部品。展開後96画まで、128 KB 未満。</label>
+<textarea id="draft" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1:0:0:24:32:176:32&#10;1:0:4:100:32:100:173"></textarea>
+<div id="draftStatus" role="status"></div>
+<div class="tools"><button id="custom" class="primary">この原稿で描く ↑</button><button id="textSave">入力した原稿を保存 ↓</button></div>
+<p class="quiet">KAGE で保存できるのは入力した原稿です。生成した曲線は上の SVG に収めます。判定の JSON には原稿の情報が含まれます。読み込んだファイルとカタログは変更しません。</p>
+</details>
+</section>
+<section id="judge">
+<div class="ruled"><h2>どちらが自然に見えますか</h2><span class="folio">03　／　見比べ</span></div>
+<p>一つの字で、一か所の筆端だけを変えます。方式を伏せて全16組を見比べ、最後にどちらを選んだか確認できます。</p>
+<div class="tools"><button id="begin" type="button" class="primary">見比べを始める</button><span class="quiet">回答は送信しません。このページを閉じると消えます。</span></div>
+<div id="votes" hidden></div>
+<dialog id="poll" aria-labelledby="which">
+<div class="meta"><span id="position"></span><button id="pause" class="text">中断する</button></div>
+<h3 id="which">明朝体として自然に見えるほうを選んでください</h3>
+<div id="choices"></div>
+<div class="options"><button id="l">左を選ぶ</button><button id="unsure">差がわからない</button><button id="r">右を選ぶ</button></div>
+<div class="meta"><button class="text" id="undo">一つ戻る</button><span>回答後に方式を表示します</span></div>
+</dialog>
+</section>
+<section id="test">
+<div class="ruled"><h2>何を学び、何を確かめたか</h2><span class="folio">04　／　検証</span></div>
+<div class="notes">
+<div><h3>画の役割を読む</h3><p>原稿から部品を展開して、横画の終わり、左右の払い、左へ返すはねを探します。切り口の太さや向き、周囲の空きなどを読み取ります。</p></div>
+<div><h3>曲線を描き起こす</h3><p>明朝の手本から、直線の終わり、折れ目の位置、その間の向きを学習しました。描くときに手本の画像や文字コードは使いません。</p></div>
+<div><h3>白のつながりを守る</h3><p>他の画とぶつかる案は、短い範囲で試し直します。字全体でも白が開閉する兆候を調べ、問題のある筆端は元に戻します。判定には限界があります。</p></div>
+</div>
+<div id="results"></div>
+<h3>フォントに書き出して再検査</h3>
+<p>試作外字の変更案67件について、学習案 A の3ウェイト、学習案 B の標準、現行ゴシックを TTF と CFF に書き出しました。128〜1,024px の7条件で、7件は対象の警告が毎回解消。既存の審査条件も満たした1件を原資料と照合する候補にしました。</p>
+<p>筆端の生成だけでも、異体字の違いが小さくなったり、描画条件によって白が開閉したりする字があります。ここでの試作は文選明朝の既定の描画には使っていません。</p>
+<details><summary>使い方、制約と出典</summary>
+<p>学習案 A は Noto Serif JP、学習案 Bは BIZ UD 明朝を手本にした筆端です。いずれも文選明朝の原稿に合わせた試作です。標準以外の太さは、学習済みの太さ補正を三列共通で使います。学習案 Bとゴシックは標準だけで選べます。</p>
+<p>右の見本を「固定の筆端」にすると、太さと筆端の種類ごとに、学習した手本の中央値を使います。画の向き、切り口、接触検査は共通です。標準では、現行の描画、周囲を見て生成する案、固定形を同時に比べられます。</p>
+<p>上はね、点、かな、崩し字などを含む全ての形を生成する機能ではありません。異体字の正しさや美しさは人が確認してください。画面上の輪郭には、実ファイルの座標の丸めやヒント処理は入りません。</p>
+<div id="credits"></div>
+</details>
+</section>
+<footer><a href="#proof">試し刷りに戻る ↑</a><a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md" rel="noreferrer">実験の記録とコード ↗</a><button class="text" id="license">出典・ライセンスを保存 ↓</button></footer>
+<noscript>原稿を端末内で描画するには JavaScript と WebAssembly が必要です。</noscript>
+</main>
+<script id="assets" type="application/json">@@data@@</script>
+<script>@@program@@</script>
+</body></html>

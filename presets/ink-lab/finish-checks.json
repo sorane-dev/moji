@@ -1,0 +1,2270 @@
+{
+ "schema": "inklab-finish-checks-1",
+ "engine": "dbb601cd843e9dcc08800463b0e840be700bcc55",
+ "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
+ "page": "9944dc3c6695681f71b6340a497ad9fbfa4b53e4ed5c7c6422036a6f4792c815",
+ "learning": "0a956046a8a2bf207bd3f9d626a072b9fad330af781390286d87c88140a16d07",
+ "routing": "2dc367b177be516299a8a7dc07945862c4142450db22aa6d928edc1426bd0c0d",
+ "fonts": {
+  "book": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 58381,
+      "encoded": 60786,
+      "weight": 400,
+      "family": "Bunsen Mincho MJ Book",
+      "style": "Regular",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 48517640,
+      "cff": 50067540
+     },
+     "GJ": {
+      "changed": 9018,
+      "encoded": 9421,
+      "weight": 400,
+      "family": "Bunsen Mincho GJ Book",
+      "style": "Regular",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8367176,
+      "cff": 8502984
+     }
+    },
+    "quality": {
+     "ttf": {
+      "flags": {
+       "before": 75,
+       "after": 75,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 7,
+        "after": 7,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 68,
+        "after": 68,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 59,
+       "after": 51,
+       "fixed": 8,
+       "added": 0
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8667593882694254,
+      "afterIoU": 0.8570783027006593,
+      "fixed": [],
+      "added": [],
+      "newPairs": [],
+      "resolvedPairs": [
+       [
+        "U+9DFE",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+892B",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+28659",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+908A",
+        "U+E0112",
+        "U+E0109"
+       ],
+       [
+        "U+4674",
+        "U+E0102",
+        "U+E0103"
+       ],
+       [
+        "U+7E41",
+        "base",
+        "U+FE00"
+       ],
+       [
+        "U+8077",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     },
+     "cff": {
+      "flags": {
+       "before": 72,
+       "after": 72,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 6,
+        "after": 6,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 66,
+        "after": 66,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 57,
+       "after": 49,
+       "fixed": 9,
+       "added": 1
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8669108350534124,
+      "afterIoU": 0.8571705842683115,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+83DF",
+        "base",
+        "U+E010B"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+9DFE",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+51A4",
+        "base",
+        "U+E0104"
+       ],
+       [
+        "U+776D",
+        "U+E0100",
+        "base"
+       ],
+       [
+        "U+892B",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+28659",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+908A",
+        "U+E0112",
+        "U+E0109"
+       ],
+       [
+        "U+4674",
+        "U+E0102",
+        "U+E0103"
+       ],
+       [
+        "U+8077",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     }
+    }
+   },
+   "exports": {
+    "BunsenMincho-Book-MJ.ttf": {
+     "sha": "22890cc8b33ed0ca4bd6de941c756d1c8ecb158710f74a0a25a51b7efac0b11e",
+     "size": 48517640
+    },
+    "BunsenMincho-Book-MJ.otf": {
+     "sha": "319ab5f284b260e26ce9d587e433b785fc63ae66645d24f48f078c333efef789",
+     "size": 50067540
+    },
+    "BunsenMincho-Book-GJ.ttf": {
+     "sha": "ea5be205ba83d23a185fa458e2b4eec5b78ffd205b32abc5f21b8059b645ce03",
+     "size": 8367176
+    },
+    "BunsenMincho-Book-GJ.otf": {
+     "sha": "257ddc7006e89a7a249964b13e1dbc6c8892f6dc2cf0f88a0e69a29c9013397f",
+     "size": 8502984
+    }
+   }
+  },
+  "book-light": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 58438,
+      "encoded": 60786,
+      "weight": 300,
+      "family": "Bunsen Mincho MJ Book",
+      "style": "Light",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 48166948,
+      "cff": 49397464
+     },
+     "GJ": {
+      "changed": 9035,
+      "encoded": 9421,
+      "weight": 300,
+      "family": "Bunsen Mincho GJ Book",
+      "style": "Light",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8303952,
+      "cff": 8404404
+     }
+    },
+    "quality": {
+     "ttf": {
+      "flags": {
+       "before": 123,
+       "after": 123,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 37,
+        "after": 37,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 86,
+        "after": 86,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 47,
+       "after": 44,
+       "fixed": 5,
+       "added": 2
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8402923467698179,
+      "afterIoU": 0.8328285489033774,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+83DF",
+        "base",
+        "U+E010B"
+       ],
+       [
+        "U+8EC4",
+        "base",
+        "U+E0102"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+6205",
+        "U+E0100",
+        "base"
+       ],
+       [
+        "U+50CA",
+        "U+E0105",
+        "U+E0106"
+       ],
+       [
+        "U+892B",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+9592",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     },
+     "cff": {
+      "flags": {
+       "before": 121,
+       "after": 121,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 36,
+        "after": 36,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 85,
+        "after": 85,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 48,
+       "after": 42,
+       "fixed": 7,
+       "added": 1
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8405889917833189,
+      "afterIoU": 0.8330687149645548,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+28659",
+        "base",
+        "U+E0102"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+6205",
+        "U+E0100",
+        "base"
+       ],
+       [
+        "U+2B9E4",
+        "U+E0100",
+        "U+E0102"
+       ],
+       [
+        "U+50CA",
+        "U+E0105",
+        "U+E0106"
+       ],
+       [
+        "U+9038",
+        "U+E0105",
+        "U+FE00"
+       ],
+       [
+        "U+9592",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+2B7CB",
+        "base",
+        "U+E0101"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     }
+    }
+   },
+   "exports": {
+    "BunsenMincho-Light-Book-MJ.ttf": {
+     "sha": "c42d4b740422de9f0ca128b608fb3431329367005cd7da2af1c14951730dbb17",
+     "size": 48166948
+    },
+    "BunsenMincho-Light-Book-MJ.otf": {
+     "sha": "9fae14ca21818e78f7def24037f83133ed9469d32e7e58ee04547b75be466d6e",
+     "size": 49397464
+    },
+    "BunsenMincho-Light-Book-GJ.ttf": {
+     "sha": "a570d78c841168fff6de46298d950722930479bed89bfc89d1c564dd4de489cb",
+     "size": 8303952
+    },
+    "BunsenMincho-Light-Book-GJ.otf": {
+     "sha": "2debe62ae35e9ea9d97b26e4c045af9448519b01e9c0dc2823e18e7cc62f0451",
+     "size": 8404404
+    }
+   }
+  },
+  "book-medium": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 58290,
+      "encoded": 60786,
+      "weight": 500,
+      "family": "Bunsen Mincho MJ Book",
+      "style": "Medium",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 48992308,
+      "cff": 50504208
+     },
+     "GJ": {
+      "changed": 8992,
+      "encoded": 9421,
+      "weight": 500,
+      "family": "Bunsen Mincho GJ Book",
+      "style": "Medium",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8442672,
+      "cff": 8573904
+     }
+    },
+    "quality": {
+     "ttf": {
+      "flags": {
+       "before": 157,
+       "after": 157,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 12,
+        "after": 12,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 146,
+        "after": 146,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 60,
+       "after": 53,
+       "fixed": 10,
+       "added": 3
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8308123859911791,
+      "afterIoU": 0.8203861530758013,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+92D5",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+65D8",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+8EC4",
+        "base",
+        "U+E0102"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+5E62",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+28F41",
+        "base",
+        "U+E0101"
+       ],
+       [
+        "U+3EE8",
+        "base",
+        "U+E0101"
+       ],
+       [
+        "U+9418",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+51A4",
+        "base",
+        "U+E0104"
+       ],
+       [
+        "U+5DFD",
+        "U+E0103",
+        "U+E0104"
+       ],
+       [
+        "U+96D5",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+2B7CB",
+        "base",
+        "U+E0101"
+       ],
+       [
+        "U+8077",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     },
+     "cff": {
+      "flags": {
+       "before": 155,
+       "after": 155,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 12,
+        "after": 12,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 144,
+        "after": 144,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 55,
+       "after": 51,
+       "fixed": 6,
+       "added": 2
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8307434465885121,
+      "afterIoU": 0.8203131878071597,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+65D8",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+8EC4",
+        "base",
+        "U+E0102"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+5E62",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+51A4",
+        "base",
+        "U+E0104"
+       ],
+       [
+        "U+96D5",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+2B7CB",
+        "base",
+        "U+E0101"
+       ],
+       [
+        "U+8077",
+        "base",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     }
+    }
+   },
+   "exports": {
+    "BunsenMincho-Medium-Book-MJ.ttf": {
+     "sha": "78ebb25c4ea11788409aa5bba46a02d8dfdb08d75d3aeb5fbe43e5ccca42f926",
+     "size": 48992308
+    },
+    "BunsenMincho-Medium-Book-MJ.otf": {
+     "sha": "d23a5f678b51ee93603668abc46ac093fd3b01ce7cf9765de2f1ec7b972d0afd",
+     "size": 50504208
+    },
+    "BunsenMincho-Medium-Book-GJ.ttf": {
+     "sha": "945d7db50ffb1c8945c0f4c1cdbdc93d159fee141dfb704da7a77b8b68dc593a",
+     "size": 8442672
+    },
+    "BunsenMincho-Medium-Book-GJ.otf": {
+     "sha": "2a308bd469a27cca93dc4ce464c701cfe19c09f451b9562a1b9712aa9ede08d4",
+     "size": 8573904
+    }
+   }
+  },
+  "wide": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 58205,
+      "encoded": 60786,
+      "weight": 400,
+      "family": "Bunsen Mincho MJ Wide",
+      "style": "Regular",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 47605664,
+      "cff": 49492812
+     },
+     "GJ": {
+      "changed": 8999,
+      "encoded": 9421,
+      "weight": 400,
+      "family": "Bunsen Mincho GJ Wide",
+      "style": "Regular",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8243440,
+      "cff": 8430864
+     }
+    },
+    "quality": {
+     "ttf": {
+      "flags": {
+       "before": 75,
+       "after": 75,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 7,
+        "after": 7,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 68,
+        "after": 68,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 59,
+       "after": 58,
+       "fixed": 3,
+       "added": 2
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8667593882694254,
+      "afterIoU": 0.8619151985452148,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+9749",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+6A9C",
+        "U+E0104",
+        "U+E0105"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+9DFE",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+4674",
+        "U+E0102",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     },
+     "cff": {
+      "flags": {
+       "before": 72,
+       "after": 72,
+       "fixed": 0,
+       "added": 0
+      },
+      "categories": {
+       "missing_marks": {
+        "before": 0,
+        "after": 0,
+        "fixed": 0,
+        "added": 0
+       },
+       "opened_counters": {
+        "before": 6,
+        "after": 6,
+        "fixed": 0,
+        "added": 0
+       },
+       "new_counters": {
+        "before": 66,
+        "after": 66,
+        "fixed": 0,
+        "added": 0
+       }
+      },
+      "ivs": {
+       "before": 57,
+       "after": 56,
+       "fixed": 3,
+       "added": 2
+      },
+      "count": 2706,
+      "variants": 8261,
+      "bases": 5057,
+      "beforeIoU": 0.8669108350534124,
+      "afterIoU": 0.8620580314942757,
+      "fixed": [],
+      "added": [],
+      "newPairs": [
+       [
+        "U+83DF",
+        "base",
+        "U+E010B"
+       ],
+       [
+        "U+6A9C",
+        "U+E0104",
+        "U+E0105"
+       ]
+      ],
+      "resolvedPairs": [
+       [
+        "U+9DFE",
+        "base",
+        "U+E0102"
+       ],
+       [
+        "U+4674",
+        "U+E0102",
+        "U+E0103"
+       ],
+       [
+        "U+8362",
+        "U+E0102",
+        "base"
+       ]
+      ]
+     }
+    }
+   },
+   "exports": {
+    "BunsenMincho-Wide-MJ.ttf": {
+     "sha": "dc5cfbe5edb489019dd6c48248be0c29b0065545b5aa44603170219d4f65a398",
+     "size": 47605664
+    },
+    "BunsenMincho-Wide-MJ.otf": {
+     "sha": "467912f37d75a567f77f79194737869adbfe870fdebcd99d7667fee3fa1f0c5f",
+     "size": 49492812
+    },
+    "BunsenMincho-Wide-GJ.ttf": {
+     "sha": "49a46be07a00bd1845dc7ffc67adc42adc9beb59a95afa93e51738fd190a2ba6",
+     "size": 8243440
+    },
+    "BunsenMincho-Wide-GJ.otf": {
+     "sha": "db07341351ed253ff3c3551ff005061678134490dfbe38b29e6e502d5e213358",
+     "size": 8430864
+    }
+   }
+  },
+  "default": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "exact": true
+     },
+     "GJ": {
+      "exact": true
+     }
+    },
+    "quality": {}
+   },
+   "exports": {
+    "BunsenMincho-MJ.ttf": {
+     "sha": "d57689ec163fec44e1c190f22e3561de2a8f4a33daa0f816bd8d523b0d0020b1",
+     "size": 48037052
+    },
+    "BunsenMincho-GJ.ttf": {
+     "sha": "4a27478845327d980fd5f470af08dc9d284c26da65b437d099ecbcc5723bba59",
+     "size": 8313304
+    }
+   }
+  },
+  "light": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 0,
+      "encoded": 60786,
+      "weight": 300,
+      "family": "Bunsen Mincho MJ",
+      "style": "Light",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 47809660,
+      "cff": 48825108
+     },
+     "GJ": {
+      "changed": 0,
+      "encoded": 9421,
+      "weight": 300,
+      "family": "Bunsen Mincho GJ",
+      "style": "Light",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8262828,
+      "cff": 8323432
+     }
+    },
+    "quality": {}
+   },
+   "exports": {
+    "BunsenMincho-Light-MJ.ttf": {
+     "sha": "4c15bc26f7f5087fe621cf0660cef17d0e466ed2cd44ee2e9bcdf9c268b790a0",
+     "size": 47809660
+    },
+    "BunsenMincho-Light-MJ.otf": {
+     "sha": "2261f17afa51c18a3c66d02af00155f11a0f908ba22d8ecc270b83c32398b14f",
+     "size": 48825108
+    },
+    "BunsenMincho-Light-GJ.ttf": {
+     "sha": "a7c1a66e4e9e645cccb6d9f6e3243e95f090280e6ccc340c1d21b6b6e38aa5fe",
+     "size": 8262828
+    },
+    "BunsenMincho-Light-GJ.otf": {
+     "sha": "1460f59caaa9a42846e121ad548a8a0d0866c6f7b1bddb3fcff75b9b0603e01e",
+     "size": 8323432
+    }
+   }
+  },
+  "medium": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 0,
+      "encoded": 60786,
+      "weight": 500,
+      "family": "Bunsen Mincho MJ",
+      "style": "Medium",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 48488252,
+      "cff": 49875856
+     },
+     "GJ": {
+      "changed": 0,
+      "encoded": 9421,
+      "weight": 500,
+      "family": "Bunsen Mincho GJ",
+      "style": "Medium",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 8386648,
+      "cff": 8491120
+     }
+    },
+    "quality": {}
+   },
+   "exports": {
+    "BunsenMincho-Medium-MJ.ttf": {
+     "sha": "9cd59bcb0ea99d4b4b3c41d246a0af62c9905048f85bdaac9f7bf97130f6e051",
+     "size": 48488252
+    },
+    "BunsenMincho-Medium-MJ.otf": {
+     "sha": "a2d08a36b8ae7889ab50cf3e3cbd908f03742c44541e2f6dfba4199392cc153a",
+     "size": 49875856
+    },
+    "BunsenMincho-Medium-GJ.ttf": {
+     "sha": "70695bacc64881ca2293fa854c325ca6c20662b60442947035e99efa1e771f9e",
+     "size": 8386648
+    },
+    "BunsenMincho-Medium-GJ.otf": {
+     "sha": "80a9d9a40a8526ebc15fd398b1751dd30bff9fcfc0ce47209e3386477f02f4b6",
+     "size": 8491120
+    }
+   }
+  },
+  "gothic": {
+   "checks": {
+    "entries": {
+     "MJ": {
+      "changed": 0,
+      "encoded": 60786,
+      "weight": 400,
+      "family": "Bunsen Gothic MJ",
+      "style": "Regular",
+      "ivs": 11474,
+      "cmap": 54576,
+      "ttf": 35454876,
+      "cff": 35612396
+     },
+     "GJ": {
+      "changed": 0,
+      "encoded": 9421,
+      "weight": 400,
+      "family": "Bunsen Gothic GJ",
+      "style": "Regular",
+      "ivs": 0,
+      "cmap": 9422,
+      "ttf": 6008368,
+      "cff": 5992948
+     }
+    },
+    "quality": {}
+   },
+   "exports": {
+    "BunsenGothic-MJ.ttf": {
+     "sha": "a62d4d9c3121e7e968803475facc5e179cfdd5d6de8fe1a42af586256dbc1ee5",
+     "size": 35454876
+    },
+    "BunsenGothic-MJ.otf": {
+     "sha": "07db7ff194bda6690ceabed0590fa67166b5d21bde53d69d3ff30587cbade725",
+     "size": 35612396
+    },
+    "BunsenGothic-GJ.ttf": {
+     "sha": "b3d1eeb1799576b068fd1985692e60c37bb6f6f1c9969b27723f3479e25ebc71",
+     "size": 6008368
+    },
+    "BunsenGothic-GJ.otf": {
+     "sha": "58846fe97523def7654706b15f9127a9f00e909b8ad8e383e43ed856c158ae55",
+     "size": 5992948
+    }
+   }
+  }
+ },
+ "order": {
+  "MJ/ttf": {
+   "checked": 60786,
+   "empty": 3,
+   "inOrder": 60783,
+   "reversedAt192": 0,
+   "equalAt192": 0,
+   "reversedAt512": 0,
+   "blanked": 0,
+   "samples": [],
+   "sha": [
+    "c42d4b740422de9f0ca128b608fb3431329367005cd7da2af1c14951730dbb17",
+    "22890cc8b33ed0ca4bd6de941c756d1c8ecb158710f74a0a25a51b7efac0b11e",
+    "78ebb25c4ea11788409aa5bba46a02d8dfdb08d75d3aeb5fbe43e5ccca42f926"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ]
+  },
+  "MJ/cff": {
+   "checked": 60786,
+   "empty": 3,
+   "inOrder": 60783,
+   "reversedAt192": 0,
+   "equalAt192": 0,
+   "reversedAt512": 0,
+   "blanked": 0,
+   "samples": [],
+   "sha": [
+    "9fae14ca21818e78f7def24037f83133ed9469d32e7e58ee04547b75be466d6e",
+    "319ab5f284b260e26ce9d587e433b785fc63ae66645d24f48f078c333efef789",
+    "d23a5f678b51ee93603668abc46ac093fd3b01ce7cf9765de2f1ec7b972d0afd"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ]
+  },
+  "GJ/ttf": {
+   "checked": 9421,
+   "empty": 1,
+   "inOrder": 9420,
+   "reversedAt192": 0,
+   "equalAt192": 0,
+   "reversedAt512": 0,
+   "blanked": 0,
+   "samples": [],
+   "sha": [
+    "a570d78c841168fff6de46298d950722930479bed89bfc89d1c564dd4de489cb",
+    "ea5be205ba83d23a185fa458e2b4eec5b78ffd205b32abc5f21b8059b645ce03",
+    "945d7db50ffb1c8945c0f4c1cdbdc93d159fee141dfb704da7a77b8b68dc593a"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ]
+  },
+  "GJ/cff": {
+   "checked": 9421,
+   "empty": 1,
+   "inOrder": 9420,
+   "reversedAt192": 0,
+   "equalAt192": 0,
+   "reversedAt512": 0,
+   "blanked": 0,
+   "samples": [],
+   "sha": [
+    "2debe62ae35e9ea9d97b26e4c045af9448519b01e9c0dc2823e18e7cc62f0451",
+    "257ddc7006e89a7a249964b13e1dbc6c8892f6dc2cf0f88a0e69a29c9013397f",
+    "2a308bd469a27cca93dc4ce464c701cfe19c09f451b9562a1b9712aa9ede08d4"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ]
+  }
+ },
+ "grids": {
+  "freetype": [
+   2,
+   14,
+   2
+  ],
+  "hashes": {
+   "base-regular/ttf": "4a27478845327d980fd5f470af08dc9d284c26da65b437d099ecbcc5723bba59",
+   "book/ttf": "ea5be205ba83d23a185fa458e2b4eec5b78ffd205b32abc5f21b8059b645ce03",
+   "base-regular/cff": "beb3559e1a9323c5d3c32990f8d82caf7e771a81a0c8c0b31114cf10aa02e9e4",
+   "book/cff": "257ddc7006e89a7a249964b13e1dbc6c8892f6dc2cf0f88a0e69a29c9013397f",
+   "base-light/ttf": "ebb42f7b66b1370afff014b48a4668f4019b6ae95c6a0bf3e249cd949c193b05",
+   "book-light/ttf": "a570d78c841168fff6de46298d950722930479bed89bfc89d1c564dd4de489cb",
+   "base-light/cff": "0ffc062a26f6060e79b3595d796e0d4ffedad0f1eb451605f1a011aff03c0361",
+   "book-light/cff": "2debe62ae35e9ea9d97b26e4c045af9448519b01e9c0dc2823e18e7cc62f0451",
+   "base-medium/ttf": "e63503ca15ebc99590aeb59d73b0c45637bc053ce9909c8d3c795ba9ab335565",
+   "book-medium/ttf": "945d7db50ffb1c8945c0f4c1cdbdc93d159fee141dfb704da7a77b8b68dc593a",
+   "base-medium/cff": "3ab9c09aabd1cf39e8b64f96d3e047cf255991c6d44d03c8d5ef88c9a2ccffc9",
+   "book-medium/cff": "2a308bd469a27cca93dc4ce464c701cfe19c09f451b9562a1b9712aa9ede08d4",
+   "wide/ttf": "49a46be07a00bd1845dc7ffc67adc42adc9beb59a95afa93e51738fd190a2ba6",
+   "wide/cff": "db07341351ed253ff3c3551ff005061678134490dfbe38b29e6e502d5e213358"
+  },
+  "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
+  "grids": [
+   [
+    256,
+    0.0
+   ],
+   [
+    384,
+    0.25
+   ],
+   [
+    512,
+    0.5
+   ]
+  ],
+  "count": 2706,
+  "statistics": {
+   "book/ttf": {
+    "256": {
+     "counts": {
+      "before": 268,
+      "after": 268,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ009137"
+     ]
+    },
+    "384": {
+     "counts": {
+      "before": 326,
+      "after": 327,
+      "clear": 0,
+      "new": 1,
+      "fewer": 0,
+      "more": 2,
+      "fixedSite": 0,
+      "addedSite": 2
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ009148"
+     ],
+     "cleared": []
+    },
+    "512": {
+     "counts": {
+      "before": 361,
+      "after": 361,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ008492"
+     ],
+     "sites": [
+      "GJ008492"
+     ],
+     "cleared": [
+      "GJ008535"
+     ]
+    }
+   },
+   "book/cff": {
+    "256": {
+     "counts": {
+      "before": 264,
+      "after": 265,
+      "clear": 0,
+      "new": 1,
+      "fewer": 0,
+      "more": 1,
+      "fixedSite": 0,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": []
+    },
+    "384": {
+     "counts": {
+      "before": 324,
+      "after": 325,
+      "clear": 0,
+      "new": 1,
+      "fewer": 0,
+      "more": 2,
+      "fixedSite": 0,
+      "addedSite": 2
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ009148"
+     ],
+     "cleared": []
+    },
+    "512": {
+     "counts": {
+      "before": 360,
+      "after": 359,
+      "clear": 1,
+      "new": 0,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [],
+     "sites": [
+      "GJ009148"
+     ],
+     "cleared": [
+      "GJ007071"
+     ]
+    }
+   },
+   "book-light/ttf": {
+    "256": {
+     "counts": {
+      "before": 280,
+      "after": 280,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007626"
+     ]
+    },
+    "384": {
+     "counts": {
+      "before": 334,
+      "after": 335,
+      "clear": 2,
+      "new": 3,
+      "fewer": 2,
+      "more": 3,
+      "fixedSite": 2,
+      "addedSite": 3
+     },
+     "added": [
+      "GJ002643",
+      "GJ006500",
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ002643",
+      "GJ006500",
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007626",
+      "GJ008535"
+     ]
+    },
+    "512": {
+     "counts": {
+      "before": 393,
+      "after": 395,
+      "clear": 0,
+      "new": 2,
+      "fewer": 0,
+      "more": 3,
+      "fixedSite": 0,
+      "addedSite": 3
+     },
+     "added": [
+      "GJ003707",
+      "GJ008492"
+     ],
+     "sites": [
+      "GJ003707",
+      "GJ006500",
+      "GJ008492"
+     ],
+     "cleared": []
+    }
+   },
+   "book-light/cff": {
+    "256": {
+     "counts": {
+      "before": 283,
+      "after": 283,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007626"
+     ]
+    },
+    "384": {
+     "counts": {
+      "before": 330,
+      "after": 332,
+      "clear": 2,
+      "new": 4,
+      "fewer": 2,
+      "more": 4,
+      "fixedSite": 2,
+      "addedSite": 4
+     },
+     "added": [
+      "GJ002133",
+      "GJ002643",
+      "GJ006500",
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ002133",
+      "GJ002643",
+      "GJ006500",
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007626",
+      "GJ008535"
+     ]
+    },
+    "512": {
+     "counts": {
+      "before": 386,
+      "after": 388,
+      "clear": 1,
+      "new": 3,
+      "fewer": 1,
+      "more": 4,
+      "fixedSite": 1,
+      "addedSite": 4
+     },
+     "added": [
+      "GJ002133",
+      "GJ003707",
+      "GJ005505"
+     ],
+     "sites": [
+      "GJ002133",
+      "GJ003707",
+      "GJ005505",
+      "GJ006500"
+     ],
+     "cleared": [
+      "GJ001859"
+     ]
+    }
+   },
+   "book-medium/ttf": {
+    "256": {
+     "counts": {
+      "before": 269,
+      "after": 269,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007609"
+     ]
+    },
+    "384": {
+     "counts": {
+      "before": 319,
+      "after": 319,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 2,
+      "fixedSite": 1,
+      "addedSite": 2
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ009148"
+     ],
+     "cleared": [
+      "GJ007609"
+     ]
+    },
+    "512": {
+     "counts": {
+      "before": 348,
+      "after": 348,
+      "clear": 0,
+      "new": 0,
+      "fewer": 0,
+      "more": 0,
+      "fixedSite": 0,
+      "addedSite": 0
+     },
+     "added": [],
+     "sites": [],
+     "cleared": []
+    }
+   },
+   "book-medium/cff": {
+    "256": {
+     "counts": {
+      "before": 269,
+      "after": 269,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": [
+      "GJ007609"
+     ]
+    },
+    "384": {
+     "counts": {
+      "before": 317,
+      "after": 317,
+      "clear": 1,
+      "new": 1,
+      "fewer": 1,
+      "more": 2,
+      "fixedSite": 1,
+      "addedSite": 2
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ009148"
+     ],
+     "cleared": [
+      "GJ007609"
+     ]
+    },
+    "512": {
+     "counts": {
+      "before": 350,
+      "after": 349,
+      "clear": 1,
+      "new": 0,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [],
+     "sites": [
+      "GJ009148"
+     ],
+     "cleared": [
+      "GJ007071"
+     ]
+    }
+   },
+   "wide/ttf": {
+    "256": {
+     "counts": {
+      "before": 268,
+      "after": 269,
+      "clear": 0,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": []
+    },
+    "384": {
+     "counts": {
+      "before": 326,
+      "after": 328,
+      "clear": 0,
+      "new": 2,
+      "fewer": 0,
+      "more": 3,
+      "fixedSite": 0,
+      "addedSite": 3
+     },
+     "added": [
+      "GJ007692",
+      "GJ008651"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ008651",
+      "GJ009148"
+     ],
+     "cleared": []
+    },
+    "512": {
+     "counts": {
+      "before": 361,
+      "after": 359,
+      "clear": 2,
+      "new": 0,
+      "fewer": 2,
+      "more": 0,
+      "fixedSite": 2,
+      "addedSite": 0
+     },
+     "added": [],
+     "sites": [],
+     "cleared": [
+      "GJ006720",
+      "GJ008535"
+     ]
+    }
+   },
+   "wide/cff": {
+    "256": {
+     "counts": {
+      "before": 264,
+      "after": 265,
+      "clear": 0,
+      "new": 1,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692"
+     ],
+     "cleared": []
+    },
+    "384": {
+     "counts": {
+      "before": 324,
+      "after": 325,
+      "clear": 0,
+      "new": 1,
+      "fewer": 0,
+      "more": 2,
+      "fixedSite": 0,
+      "addedSite": 2
+     },
+     "added": [
+      "GJ007692"
+     ],
+     "sites": [
+      "GJ007692",
+      "GJ009148"
+     ],
+     "cleared": []
+    },
+    "512": {
+     "counts": {
+      "before": 360,
+      "after": 359,
+      "clear": 1,
+      "new": 0,
+      "fewer": 1,
+      "more": 1,
+      "fixedSite": 1,
+      "addedSite": 1
+     },
+     "added": [],
+     "sites": [
+      "GJ009148"
+     ],
+     "cleared": [
+      "GJ007071"
+     ]
+    }
+   }
+  }
+ },
+ "web": {
+  "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+  "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
+  "reports": {
+   "kanji": {
+    "seen": 10049,
+    "strokes": 147586,
+    "faces": {
+     "book": {
+      "changed": 9870,
+      "unchanged": 179,
+      "kinds": [
+       {
+        "Changed": 20575,
+        "Contact": 1831,
+        "Paper": 485,
+        "Gap": 32,
+        "Unsupported": 1
+       },
+       {
+        "Changed": 15654,
+        "Contact": 7132,
+        "Gap": 1090,
+        "Paper": 160,
+        "NoCut": 1
+       },
+       {
+        "Changed": 3144,
+        "Contact": 66,
+        "Paper": 28,
+        "Gap": 28
+       },
+       {
+        "Changed": 3520,
+        "Contact": 1233,
+        "Gap": 22,
+        "Paper": 79
+       }
+      ],
+      "retries": 3023
+     },
+     "bookFixed": {
+      "changed": 9879,
+      "unchanged": 170,
+      "kinds": [
+       {
+        "Changed": 20516,
+        "Contact": 1833,
+        "Unsupported": 30,
+        "Paper": 478,
+        "Gap": 67
+       },
+       {
+        "Contact": 5583,
+        "Changed": 16201,
+        "Gap": 2080,
+        "Paper": 147,
+        "Unsupported": 25,
+        "NoCut": 1
+       },
+       {
+        "Changed": 3161,
+        "Paper": 29,
+        "Gap": 15,
+        "Contact": 61
+       },
+       {
+        "Changed": 3600,
+        "Contact": 1138,
+        "Gap": 35,
+        "Paper": 81
+       }
+      ],
+      "retries": 4116
+     },
+     "wide": {
+      "changed": 9848,
+      "unchanged": 201,
+      "kinds": [
+       {
+        "Changed": 20305,
+        "Contact": 2042,
+        "Paper": 454,
+        "Gap": 123
+       },
+       {
+        "Contact": 8522,
+        "Changed": 13956,
+        "Gap": 1427,
+        "Paper": 123,
+        "Unsupported": 8,
+        "NoCut": 1
+       },
+       {
+        "Changed": 3155,
+        "Contact": 60,
+        "Paper": 29,
+        "Gap": 22
+       },
+       {
+        "Changed": 3488,
+        "Contact": 1237,
+        "Gap": 42,
+        "Paper": 87
+       }
+      ],
+      "retries": 2385
+     },
+     "wideFixed": {
+      "changed": 9828,
+      "unchanged": 221,
+      "kinds": [
+       {
+        "Changed": 20809,
+        "Contact": 1470,
+        "Paper": 447,
+        "Unsupported": 36,
+        "Gap": 162
+       },
+       {
+        "Contact": 9101,
+        "Changed": 12705,
+        "Gap": 2151,
+        "Paper": 69,
+        "Unsupported": 10,
+        "NoCut": 1
+       },
+       {
+        "Changed": 3152,
+        "Paper": 28,
+        "Contact": 74,
+        "Gap": 12
+       },
+       {
+        "Changed": 3540,
+        "Contact": 1181,
+        "Gap": 45,
+        "Paper": 88
+       }
+      ],
+      "retries": 3623
+     }
+    },
+    "errors": []
+   },
+   "catalog": {
+    "seen": 2706,
+    "strokes": 65800,
+    "faces": {
+     "book": {
+      "changed": 2436,
+      "unchanged": 270,
+      "kinds": [
+       {
+        "Contact": 2999,
+        "Unsupported": 20,
+        "Changed": 5356,
+        "Gap": 50,
+        "Paper": 115
+       },
+       {
+        "Contact": 3166,
+        "Changed": 2666,
+        "NoCut": 32,
+        "Paper": 30,
+        "Unsupported": 10,
+        "Gap": 241,
+        "Bounds": 50
+       },
+       {
+        "Contact": 218,
+        "Changed": 825,
+        "Gap": 22,
+        "Bounds": 53,
+        "Paper": 2
+       },
+       {
+        "NoCut": 88,
+        "Contact": 1072,
+        "Changed": 86,
+        "Gap": 13,
+        "Bounds": 8,
+        "Fold": 2,
+        "Paper": 2
+       }
+      ],
+      "retries": 1242
+     },
+     "bookFixed": {
+      "changed": 2447,
+      "unchanged": 259,
+      "kinds": [
+       {
+        "Contact": 2833,
+        "Unsupported": 203,
+        "Changed": 5292,
+        "Gap": 97,
+        "Paper": 115
+       },
+       {
+        "Changed": 2836,
+        "Contact": 2796,
+        "Gap": 439,
+        "NoCut": 32,
+        "Paper": 20,
+        "Bounds": 69,
+        "Unsupported": 3
+       },
+       {
+        "Contact": 230,
+        "Changed": 747,
+        "Gap": 19,
+        "Bounds": 121,
+        "Paper": 3
+       },
+       {
+        "NoCut": 88,
+        "Contact": 1035,
+        "Fold": 10,
+        "Changed": 96,
+        "Gap": 29,
+        "Bounds": 9,
+        "Paper": 4
+       }
+      ],
+      "retries": 1989
+     },
+     "wide": {
+      "changed": 2440,
+      "unchanged": 266,
+      "kinds": [
+       {
+        "Changed": 5526,
+        "Contact": 2868,
+        "Paper": 105,
+        "Gap": 39,
+        "Unsupported": 2
+       },
+       {
+        "Contact": 3519,
+        "Changed": 2141,
+        "NoCut": 32,
+        "Paper": 13,
+        "Unsupported": 14,
+        "Gap": 358,
+        "Bounds": 118
+       },
+       {
+        "Contact": 214,
+        "Changed": 866,
+        "Gap": 15,
+        "Bounds": 23,
+        "Paper": 2
+       },
+       {
+        "NoCut": 88,
+        "Contact": 1070,
+        "Changed": 83,
+        "Gap": 22,
+        "Bounds": 6,
+        "Paper": 2
+       }
+      ],
+      "retries": 942
+     },
+     "wideFixed": {
+      "changed": 2423,
+      "unchanged": 283,
+      "kinds": [
+       {
+        "Changed": 5720,
+        "Unsupported": 201,
+        "Contact": 2390,
+        "Paper": 110,
+        "Gap": 119
+       },
+       {
+        "Contact": 3575,
+        "NoCut": 32,
+        "Gap": 505,
+        "Changed": 1969,
+        "Paper": 8,
+        "Bounds": 104,
+        "Unsupported": 2
+       },
+       {
+        "Contact": 210,
+        "Changed": 755,
+        "Gap": 18,
+        "Bounds": 134,
+        "Paper": 3
+       },
+       {
+        "NoCut": 88,
+        "Contact": 1053,
+        "Changed": 84,
+        "Gap": 29,
+        "Bounds": 12,
+        "Paper": 5
+       }
+      ],
+      "retries": 1832
+     }
+    },
+    "errors": []
+   }
+  },
+  "dev": {
+   "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+   "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
+   "total": 742,
+   "rows": {
+    "R/source": {
+     "compared": 10268,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/bookFixed": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/book": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/wideFixed": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/wide": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "L/source": {
+     "compared": 10268,
+     "decision": 0,
+     "retries": 0,
+     "outline": 1,
+     "structure": 0,
+     "coordinates": 1,
+     "max": 0.00999999999999801
+    },
+    "L/bookFixed": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "L/book": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "M/source": {
+     "compared": 10268,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "M/bookFixed": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "M/book": {
+     "compared": 3910,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    }
+   },
+   "different": []
+  },
+  "held": {
+   "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+   "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
+   "total": 4327,
+   "rows": {
+    "R/source": {
+     "compared": 65925,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/bookFixed": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/book": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 1,
+     "structure": 0,
+     "coordinates": 1,
+     "max": 0.010000000000005116
+    },
+    "R/wideFixed": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "R/wide": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 0,
+     "structure": 0,
+     "coordinates": 0,
+     "max": 0
+    },
+    "L/source": {
+     "compared": 65925,
+     "decision": 0,
+     "retries": 0,
+     "outline": 1,
+     "structure": 0,
+     "coordinates": 1,
+     "max": 0.010000000000001563
+    },
+    "L/bookFixed": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 1,
+     "structure": 0,
+     "coordinates": 1,
+     "max": 0.009999999999990905
+    },
+    "L/book": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 2,
+     "structure": 0,
+     "coordinates": 2,
+     "max": 0.010000000000005116
+    },
+    "M/source": {
+     "compared": 65925,
+     "decision": 0,
+     "retries": 0,
+     "outline": 2,
+     "structure": 0,
+     "coordinates": 2,
+     "max": 0.010000000000005116
+    },
+    "M/bookFixed": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 2,
+     "structure": 0,
+     "coordinates": 2,
+     "max": 0.010000000000005116
+    },
+    "M/book": {
+     "compared": 24415,
+     "decision": 0,
+     "retries": 0,
+     "outline": 2,
+     "structure": 0,
+     "coordinates": 2,
+     "max": 0.010000000000005116
+    }
+   },
+   "different": [
+    [
+     "鄲",
+     "L/bookFixed",
+     17,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "虢",
+     "R/book",
+     14,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "㤗",
+     "L/book",
+     0,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "蒾",
+     "L/book",
+     10,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "衩",
+     "M/bookFixed",
+     2,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "衩",
+     "M/book",
+     2,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "讁",
+     "M/bookFixed",
+     13,
+     "Changed",
+     "Changed"
+    ],
+    [
+     "讁",
+     "M/book",
+     13,
+     "Changed",
+     "Changed"
+    ]
+   ]
+  }
+ },
+ "wasm": {
+  "wasm": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+  "bytes": 2981396,
+  "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
+  "lock": "b92a15a3a4d78996fc2c5fcc57cef47e36b2f66d4a10cdb08bf4f060a00e6669"
+ }
+}

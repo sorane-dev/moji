@@ -50,7 +50,7 @@ def make_report(folder, source):
     (folder / "index.html").write_text(upper + '<script src="report.js" defer></script>' + end)
 
 
-def make_kage(folder, source):
+def make_kage(folder, source, finish=False):
     """Host the proof under the existing site CSP, without inline script."""
     page = source.read_text()
     upper, rest = page.split("<script>", 1)
@@ -63,8 +63,19 @@ def make_kage(folder, source):
     if "script-src 'self'" not in upper or "筆端の実験室" not in upper:
         raise ValueError("unknown KAGE proof")
     folder.mkdir(exist_ok=True)
-    (folder / "kage.js").write_text(program.strip() + "\n")
-    (folder / "index.html").write_text(upper + '<script defer src="kage.js"></script>' + end)
+    script = "finish.js" if finish else "kage.js"
+    if finish:
+        review = "https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-kage.md"
+        if upper.count(review) != 1:
+            raise ValueError("missing route to review")
+        upper = upper.replace(review, "../kage/").replace("KAGE 校正室 ↗", "KAGE 校正室")
+    elif (source.parent / "finish.html").is_file():
+        upper = upper.replace(
+            '<a href="../">筆端の実験室</a>',
+            '<a href="../">筆端の実験室</a><a href="../finish/">筆端の試し刷り</a>',
+        )
+    (folder / script).write_text(program.strip() + "\n")
+    (folder / "index.html").write_text(upper + f'<script defer src="{script}"></script>' + end)
 
 
 def write(source, folder):
@@ -145,6 +156,12 @@ def write(source, folder):
         if html.count(hook) != 1:
             raise ValueError("missing navigation")
         html = html.replace(hook, '<a href="kage/">KAGE 校正室</a>' + hook)
+    if (source / "finish.html").is_file():
+        make_kage(folder / "finish", source / "finish.html", True)
+        hook = '<a href="kage/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing KAGE navigation")
+        html = html.replace(hook, '<a href="finish/">筆端の試し刷り</a>' + hook)
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = set(p.name for p in files.glob("*.bin")) - chunks

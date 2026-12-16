@@ -22,7 +22,7 @@ module() {
 }
 mkdir -p "$here"
 stages=("$@")
-if (( ! $# ));then stages=(base copies trials parts screen fit render guard release);fi
+if (( ! $# ));then stages=(base stock copies compare trials parts screen fit render guard release);fi
 for stage in "${stages[@]}";do
     case "$stage" in
     base)
@@ -32,9 +32,24 @@ for stage in "${stages[@]}";do
         "$bin/cross" "$here" "$catalog" "$here/previous.json" "$gothic" "$acgjm" \
             "$here/regular/ai_gj_cross_style.tsv" "$here/gj"
         ;;
+    stock)
+        for style in mincho gothic;do
+            preset=mincho-v6
+            if [[ $style == gothic ]];then preset=gothic-v4;fi
+            "$here/target/release/moji-kage" build-font \
+                --dump work/type-lab/sources/glyphwiki/dump_newest_only.txt \
+                --ipamj work/inklab/sources/ipamj-reference-font/ipamjm00601.zip \
+                --acgjm "$acgjm" --ai-catalog "$catalog" \
+                --overlay-kage "$source_tree/data/public-kage-patches.json" \
+                --params "$source_tree/presets/$preset.json" --style "$style" \
+                --set all --verify true --out "$here/fonts/$style"
+        done
+        ;;
     copies)
         module twins --offline build regular gothic light medium | tee "$here/pair.log"
         module twins --offline --inspect regular gothic light medium
+        ;;
+    compare)
         module sfnt --verify --build-log "$here/pair.log" regular gothic light medium
         module readback regular gothic light medium
         module signals

@@ -22,6 +22,8 @@ GJ006562 の変更は `1:12:13:49.5:112:49.5:150` → `1:12:13:49.5:112:49.5:148
 
 ## 四つの issue への提案
 
+追記　[筆端の試し刷り](ink-lab-finish.md) では3ウェイトの上に学習した曲線を生成し、67件を再検査しました。下の表は基準版での提案です。部品置換の [#63](https://github.com/sorane-dev/moji/issues/63) はその後 [#67](https://github.com/sorane-dev/moji/pull/67) で main に入りました。新規の作業には合流済みの部品解決と [#66 の検査](https://github.com/sorane-dev/moji/pull/66) を使います。
+
 | 課題 | 使える成果 | 採用を分ける条件 |
 | --- | --- | --- |
 | [#62　同じ定義から3ウェイト](https://github.com/sorane-dev/moji/issues/62) | 画の役割と周囲の空きから、線幅・鱗・はね・払いの変化を Rust で選ぶ。300・400・500の実ファイルを出力 | 標準を維持して試験提供。細字の内白と異体字に新しい警告が残る |
@@ -189,7 +191,7 @@ python -c 'import freetype as f; print(f.version()); assert f.version()==(2,14,2
 bash scripts/inklab/kage_bench/replay.sh
 ```
 
-出力先は `work/inklab/kage-replay`。元資料と Cargo キャッシュのほかに約15 GiB を使います。引数に `base copies trials parts screen fit render guard release` を順に指定して分割実行できます。既定では学習済み係数を CPU で検算します。再学習する場合は `TRAIN=1 DEVICE=cuda` を付けて `fit` から実行します（ROCm 版 PyTorch）。比較用の参照フォント本体、マスクと承認前の検査用カタログは配布しません。
+出力先は `work/inklab/kage-replay`。元資料と Cargo キャッシュのほかに約15 GiB を使います。引数に `base stock copies compare trials parts screen fit render guard release` を順に指定して分割実行できます。既定では学習済み係数を CPU で検算します。再学習する場合は `TRAIN=1 DEVICE=cuda` を付けて `fit` から実行します（ROCm 版 PyTorch）。比較用の参照フォント本体、マスクと承認前の検査用カタログは配布しません。
 
 ### 資料
 

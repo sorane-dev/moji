@@ -13,6 +13,11 @@ TRIALS = [
         "作字と校正",
         [
             (
+                "finish",
+                "筆端の試し刷り",
+                "同じKAGE定義から、現行、学習案A・Bを描き分ける。試作外字の1点修正を画面で試し、1行の差と筆端の変更を確かめる",
+            ),
+            (
                 "kage",
                 "KAGE 校正室",
                 "一つの原稿から三つの太さを試し刷り。定義の修正、異体字の差、小さな文字の内白を拡大して比べる",
@@ -189,6 +194,7 @@ def build(root=ROOT, include_proofs=True):
         ("brush", "brush"),
         ("nibs", "nibs"),
         ("kage", "kage"),
+        ("finish", "finish"),
         ("compose", "compose"),
         ("family", "family"),
         ("syllables", "syllables"),

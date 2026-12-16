@@ -1,0 +1,6286 @@
+{
+ "format": "inklab-finish-routing-1",
+ "pin": "dbb601cd843e9dcc08800463b0e840be700bcc55",
+ "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
+ "reviewSha": "e8f4c3b51362d8bfe1305f086bb76929000b7a74ac9d2dd343b4ebe3c00b5ef7",
+ "originalRouting": "49d9c873ffdd9098cfefce9e5dea410b2dedeb3af6049125b5d0092816c75131",
+ "freetype": [
+  2,
+  14,
+  2
+ ],
+ "grids": [
+  [
+   128,
+   0.0
+  ],
+  [
+   256,
+   0.0
+  ],
+  [
+   512,
+   0.0
+  ],
+  [
+   512,
+   0.5
+  ],
+  [
+   384,
+   0.25
+  ],
+  [
+   768,
+   0.0
+  ],
+  [
+   1024,
+   0.75
+  ]
+ ],
+ "files": {
+  "book": {
+   "ttf": "ea5be205ba83d23a185fa458e2b4eec5b78ffd205b32abc5f21b8059b645ce03",
+   "cff": "257ddc7006e89a7a249964b13e1dbc6c8892f6dc2cf0f88a0e69a29c9013397f"
+  },
+  "book-light": {
+   "ttf": "a570d78c841168fff6de46298d950722930479bed89bfc89d1c564dd4de489cb",
+   "cff": "2debe62ae35e9ea9d97b26e4c045af9448519b01e9c0dc2823e18e7cc62f0451"
+  },
+  "book-medium": {
+   "ttf": "945d7db50ffb1c8945c0f4c1cdbdc93d159fee141dfb704da7a77b8b68dc593a",
+   "cff": "2a308bd469a27cca93dc4ce464c701cfe19c09f451b9562a1b9712aa9ede08d4"
+  },
+  "wide": {
+   "ttf": "49a46be07a00bd1845dc7ffc67adc42adc9beb59a95afa93e51738fd190a2ba6",
+   "cff": "db07341351ed253ff3c3551ff005061678134490dfbe38b29e6e502d5e213358"
+  },
+  "gothic": {
+   "ttf": "b3d1eeb1799576b068fd1985692e60c37bb6f6f1c9969b27723f3479e25ebc71",
+   "cff": "58846fe97523def7654706b15f9127a9f00e909b8ad8e383e43ed856c158ae55"
+  }
+ },
+ "changed": {
+  "book": {
+   "ttf": 67,
+   "cff": 67
+  },
+  "book-light": {
+   "ttf": 67,
+   "cff": 67
+  },
+  "book-medium": {
+   "ttf": 67,
+   "cff": 67
+  },
+  "wide": {
+   "ttf": 67,
+   "cff": 67
+  },
+  "gothic": {
+   "ttf": 67,
+   "cff": 67
+  }
+ },
+ "groups": {
+  "prior": {
+   "reproducible": 7,
+   "already": 32,
+   "regression": 1,
+   "variable": 27
+  },
+  "book": {
+   "reproducible": 7,
+   "already": 32,
+   "regression": 1,
+   "variable": 27
+  },
+  "action": {
+   "reproducible": 7,
+   "already": 32,
+   "regression": 1,
+   "variable": 27
+  }
+ },
+ "status": "unapproved",
+ "drafts": [
+  {
+   "gj": "GJ006562",
+   "profile": "regular",
+   "kind": "new_counters",
+   "box": [
+    43.294,
+    152.604,
+    93.253,
+    163.835
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": true,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": true,
+   "review": true
+  },
+  {
+   "gj": "GJ008371",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    93.164,
+    85.742,
+    111.816,
+    135.352
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": true,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ002903",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    60.101,
+    57.647,
+    93.113,
+    97.897
+   ],
+   "prior": "regression",
+   "book": "regression",
+   "action": "regression",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [
+    [
+     0,
+     "book-medium",
+     "ttf",
+     1
+    ],
+    [
+     0,
+     "book-medium",
+     "cff",
+     1
+    ]
+   ],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ002981",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    86.905,
+    72.684,
+    125.708,
+    117.449
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ003264",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    88.485,
+    36.907,
+    129.712,
+    63.783
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ003995",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    124.805,
+    98.535,
+    168.555,
+    153.809
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ004100",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    54.395,
+    150.391,
+    143.359,
+    173.145
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     2
+    ],
+    [
+     2,
+     0,
+     2
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ004116",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    58.001,
+    134.196,
+    92.287,
+    146.7
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ004518",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    74.805,
+    67.188,
+    88.965,
+    84.375
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ004739",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    78.844,
+    101.177,
+    118.157,
+    170.279
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ004886",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    73.195,
+    41.034,
+    101.733,
+    61.16
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ005079",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    70.37,
+    54.089,
+    160.28,
+    141.786
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ005098",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    141.406,
+    64.16,
+    167.383,
+    98.535
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ005130",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    113.838,
+    35.658,
+    140.886,
+    58.439
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ005308",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    71.387,
+    43.164,
+    120.215,
+    64.551
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ005694",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    39.355,
+    52.93,
+    75.0,
+    76.758
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ006458",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    138.368,
+    80.017,
+    170.369,
+    131.364
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ006464",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    31.991,
+    89.245,
+    64.123,
+    110.223
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ006718",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    31.641,
+    124.609,
+    75.195,
+    168.945
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ006753",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    35.352,
+    71.387,
+    50.781,
+    116.797
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007070",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    76.248,
+    127.333,
+    129.251,
+    171.372
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007080",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    71.582,
+    97.168,
+    100.391,
+    121.191
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007260",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    131.445,
+    107.422,
+    153.809,
+    124.219
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007283",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    38.197,
+    105.037,
+    92.36,
+    114.948
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007332",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    111.035,
+    60.938,
+    152.832,
+    77.148
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007333",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    78.401,
+    121.749,
+    115.344,
+    167.895
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007384",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    84.179,
+    138.932,
+    136.047,
+    146.94
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007412",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    61.524,
+    118.832,
+    84.335,
+    154.027
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007419",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    48.521,
+    72.814,
+    130.573,
+    85.91
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": true,
+   "review": false
+  },
+  {
+   "gj": "GJ007443",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    141.677,
+    135.293,
+    149.735,
+    155.421
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007452",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    65.514,
+    62.935,
+    91.586,
+    74.137
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007540",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    83.984,
+    48.535,
+    111.816,
+    129.199
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007550",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    76.758,
+    145.801,
+    115.82,
+    171.191
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007576",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    104.59,
+    59.18,
+    153.613,
+    88.184
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007618",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    76.285,
+    75.644,
+    121.886,
+    94.648
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007690",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    30.176,
+    132.129,
+    59.766,
+    172.559
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007757",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    114.263,
+    111.287,
+    154.4,
+    129.064
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007768",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    65.143,
+    135.678,
+    113.581,
+    163.878
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007774",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    87.396,
+    49.525,
+    117.505,
+    79.626
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007803",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    117.578,
+    34.57,
+    159.18,
+    62.012
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007814",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    33.789,
+    30.566,
+    69.629,
+    59.18
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007865",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    113.736,
+    128.592,
+    141.576,
+    143.341
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007890",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    131.537,
+    23.335,
+    159.24,
+    40.752
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ007929",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    38.406,
+    79.979,
+    93.377,
+    90.023
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008078",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    128.806,
+    25.836,
+    170.183,
+    90.069
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008099",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    108.594,
+    119.531,
+    137.598,
+    133.594
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008172",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    40.234,
+    111.621,
+    78.027,
+    135.742
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008179",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    134.075,
+    30.045,
+    173.336,
+    147.408
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008280",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    104.785,
+    39.16,
+    131.836,
+    66.016
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008432",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    112.207,
+    122.363,
+    159.961,
+    151.758
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008551",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    34.941,
+    28.758,
+    69.995,
+    62.608
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008571",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    115.234,
+    86.328,
+    137.793,
+    100.977
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008575",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    92.419,
+    33.434,
+    117.883,
+    61.792
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008613",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    117.254,
+    106.735,
+    149.275,
+    165.368
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008652",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    30.371,
+    27.734,
+    64.648,
+    136.133
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008666",
+   "profile": "medium",
+   "kind": "opened_counters",
+   "box": [
+    29.004,
+    27.734,
+    56.152,
+    136.816
+   ],
+   "prior": "reproducible",
+   "book": "reproducible",
+   "action": "reproducible",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008730",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    116.18,
+    131.033,
+    160.079,
+    141.619
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008731",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    115.999,
+    131.051,
+    160.044,
+    141.601
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008787",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    105.416,
+    159.903,
+    137.119,
+    178.665
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008804",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    106.03,
+    122.394,
+    161.325,
+    130.317
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008829",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    30.566,
+    102.734,
+    70.41,
+    120.02
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008841",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    35.531,
+    45.069,
+    59.687,
+    59.58
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008842",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    138.574,
+    91.406,
+    165.039,
+    118.555
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008902",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    47.258,
+    28.486,
+    75.014,
+    75.021
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ008983",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    85.389,
+    118.951,
+    109.208,
+    146.725
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ009137",
+   "profile": "medium",
+   "kind": "new_counters",
+   "box": [
+    43.027,
+    61.026,
+    78.111,
+    95.291
+   ],
+   "prior": "already",
+   "book": "already",
+   "action": "already",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  },
+  {
+   "gj": "GJ009163",
+   "profile": "light",
+   "kind": "opened_counters",
+   "box": [
+    37.793,
+    132.812,
+    65.625,
+    174.609
+   ],
+   "prior": "variable",
+   "book": "variable",
+   "action": "variable",
+   "passedBefore": false,
+   "sites": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     0
+    ]
+   ],
+   "wide": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "warnings": [],
+   "wideConsistent": false,
+   "review": false
+  }
+ ]
+}
