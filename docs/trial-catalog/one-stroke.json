@@ -1,0 +1,674 @@
+{
+ "cases": [
+  {
+   "bridges": {},
+   "change": {
+    "after": "1:0:0:140.5:36.5:140.5:101.5",
+    "before": "1:2:0:140.5:36:140.5:101.2",
+    "candidate": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+    "cp": "U+108520",
+    "entry": 1,
+    "figure": "GJ003737",
+    "id": "GJ003737-9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+    "name": "jgj-003737",
+    "source": "c080e48d7192b358418e4043b567aa2b1c7de01b6a88bf25bc13c38f4fd6eee3",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 1,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       92.3,
+       87.2
+      ],
+      "start": [
+       100.2,
+       87.2
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       92.3,
+       87.2
+      ],
+      "start": [
+       100.2,
+       87.2
+      ]
+     }
+    ],
+    "light/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "light/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "medium/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "medium/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "regular/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "regular/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:0:0:99.2:87.2:124.1:87.2",
+    "before": "1:0:0:100.2:87.2:124.1:87.2",
+    "candidate": "73e72185ccc931300d07eda725f001efd202732e4d5d903a254534044b30461c",
+    "cp": "U+10B35F",
+    "entry": 25,
+    "figure": "GJ006127",
+    "id": "GJ006127-73e72185ccc931300d07eda725f001efd202732e4d5d903a254534044b30461c",
+    "name": "jgj-006127",
+    "source": "b6a196058b09d96a3f0730d3ebc6a2c699056c80f8444f4da2595e87ad5b389e",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57346
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       92.3,
+       87.2
+      ],
+      "start": [
+       100.2,
+       87.2
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       92.3,
+       87.2
+      ],
+      "start": [
+       100.2,
+       87.2
+      ]
+     }
+    ],
+    "light/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "light/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "medium/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "medium/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "regular/cff": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ],
+    "regular/ttf": [
+     {
+      "declared": false,
+      "end": [
+       131.5,
+       87.2
+      ],
+      "start": [
+       124.1,
+       87.2
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:0:0:98.7:87.2:124.1:87.2",
+    "before": "1:0:0:100.2:87.2:124.1:87.2",
+    "candidate": "f57ad924c906c0eb38d94f92c0153882de090fd90d27eea47a3794d23f3fac10",
+    "cp": "U+10B35F",
+    "entry": 25,
+    "figure": "GJ006127",
+    "id": "GJ006127-f57ad924c906c0eb38d94f92c0153882de090fd90d27eea47a3794d23f3fac10",
+    "name": "jgj-006127",
+    "source": "b6a196058b09d96a3f0730d3ebc6a2c699056c80f8444f4da2595e87ad5b389e",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  },
+  {
+   "bridges": {},
+   "change": {
+    "after": "1:12:13:49.5:112:49.5:149",
+    "before": "1:12:13:49.5:112:49.5:150",
+    "candidate": "3cb48eb5102842857c6fc1d272775b655092ffa2860ce7d89a1d2364010131ae",
+    "cp": "U+10BDD0",
+    "entry": 13,
+    "figure": "GJ006562",
+    "id": "GJ006562-3cb48eb5102842857c6fc1d272775b655092ffa2860ce7d89a1d2364010131ae",
+    "name": "jgj-006562",
+    "source": "7b7991cc1371c343c06155919b7dec7d52e2c7504bba43b9eba6725d0f0e33b9",
+    "status": "needs_review"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57345
+    }
+   ],
+   "stable": [
+    [
+     "regular",
+     "new_counters"
+    ],
+    [
+     "light",
+     "new_counters"
+    ],
+    [
+     "medium",
+     "new_counters"
+    ]
+   ]
+  },
+  {
+   "bridges": {},
+   "change": {
+    "after": "1:12:13:49.5:112:49.5:148.5",
+    "before": "1:12:13:49.5:112:49.5:150",
+    "candidate": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+    "cp": "U+10BDD0",
+    "entry": 13,
+    "figure": "GJ006562",
+    "id": "GJ006562-6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+    "name": "jgj-006562",
+    "source": "7b7991cc1371c343c06155919b7dec7d52e2c7504bba43b9eba6725d0f0e33b9",
+    "status": "needs_review"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57346
+    },
+    {
+     "source": 1,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "regular",
+     "new_counters"
+    ],
+    [
+     "light",
+     "new_counters"
+    ],
+    [
+     "medium",
+     "new_counters"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       113.9,
+       59.4
+      ],
+      "start": [
+       121.9,
+       59.4
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       113.9,
+       59.4
+      ],
+      "start": [
+       121.9,
+       59.4
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:2:2:114:59.5:168:59.5",
+    "before": "1:0:0:121.9:59.4:151:59.4",
+    "candidate": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+    "cp": "U+10BE95",
+    "entry": 11,
+    "figure": "GJ006613",
+    "id": "GJ006613-acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+    "name": "jgj-006613",
+    "source": "08a146f51754f90ca62b50eed3485a43f68ecc1c330e23a6e7e19ea5aa67b88d",
+    "status": "needs_review"
+   },
+   "evidence": [
+    {
+     "source": 1,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       25.1,
+       121.1
+      ],
+      "start": [
+       33.5,
+       121.1
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       25.1,
+       121.1
+      ],
+      "start": [
+       33.5,
+       121.1
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:0:0:32:121.1:47.4:121.1",
+    "before": "1:0:0:33.5:121.1:47.4:121.1",
+    "candidate": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+    "cp": "U+10BF2D",
+    "entry": 21,
+    "figure": "GJ006632",
+    "id": "GJ006632-23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+    "name": "jgj-006632",
+    "source": "61d392bfc8b0c18883c6dffb51ad3a97ccf43e5b30e5d7a10c8e04b7f2e20d8d",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57347
+    },
+    {
+     "source": 1,
+     "tile": 57348
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       25.1,
+       121.1
+      ],
+      "start": [
+       33.5,
+       121.1
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       25.1,
+       121.1
+      ],
+      "start": [
+       33.5,
+       121.1
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:2:2:24.5:122:54:122",
+    "before": "1:0:0:33.5:121.1:47.4:121.1",
+    "candidate": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+    "cp": "U+10BF2D",
+    "entry": 21,
+    "figure": "GJ006632",
+    "id": "GJ006632-eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+    "name": "jgj-006632",
+    "source": "61d392bfc8b0c18883c6dffb51ad3a97ccf43e5b30e5d7a10c8e04b7f2e20d8d",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 1,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  },
+  {
+   "bridges": {},
+   "change": {
+    "after": "1:0:0:75.8:10.9:75.8:34.4",
+    "before": "1:2:2:75.8:10.9:75.8:34.4",
+    "candidate": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+    "cp": "U+10BF57",
+    "entry": 19,
+    "figure": "GJ006644",
+    "id": "GJ006644-02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+    "name": "jgj-006644",
+    "source": "e66252b53ce2f32062bd4ca6d881a1990ba264383b997cf793cebf3ca04fc8f5",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 1,
+     "tile": 57349
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ]
+  },
+  {
+   "bridges": {},
+   "change": {
+    "after": "1:0:0:77.5:11:77.5:34",
+    "before": "1:2:2:75.8:10.9:75.8:34.4",
+    "candidate": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+    "cp": "U+10BF57",
+    "entry": 19,
+    "figure": "GJ006644",
+    "id": "GJ006644-a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+    "name": "jgj-006644",
+    "source": "e66252b53ce2f32062bd4ca6d881a1990ba264383b997cf793cebf3ca04fc8f5",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 1,
+     "tile": 57348
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ]
+  },
+  {
+   "bridges": {
+    "gothic/cff": [
+     {
+      "declared": false,
+      "end": [
+       89.1,
+       137.5
+      ],
+      "start": [
+       97.6,
+       137.5
+      ]
+     }
+    ],
+    "gothic/ttf": [
+     {
+      "declared": false,
+      "end": [
+       89.1,
+       137.5
+      ],
+      "start": [
+       97.6,
+       137.5
+      ]
+     }
+    ]
+   },
+   "change": {
+    "after": "1:0:0:96.1:137.5:112:137.5",
+    "before": "1:0:0:97.6:137.5:112:137.5",
+    "candidate": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+    "cp": "U+10E6EA",
+    "entry": 23,
+    "figure": "GJ008371",
+    "id": "GJ008371-f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+    "name": "jgj-008371",
+    "source": "ee095adba255d2cb40074d5fac2fb98858265b093785a7e65637653f9da007b0",
+    "status": "high_confidence"
+   },
+   "evidence": [
+    {
+     "source": 0,
+     "tile": 57346
+    },
+    {
+     "source": 1,
+     "tile": 57347
+    }
+   ],
+   "stable": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ]
+  }
+ ],
+ "catalog": "9043f3577dce5c60dcf59a6d8744b430b7bc69610ed770d12c539c4cd89c7d97",
+ "review_only": true,
+ "schema": 1,
+ "sources": [
+  {
+   "checks": "3bca656e791065a0eb9c655beaea9415ad6054eaef4d102aa6ab5ba0f99172f8",
+   "format": 1,
+   "report": "a9470c6e24313a1b702f31fda71cb5c63bcf5e120cf3cbc3535f0ea913eb1fec"
+  },
+  {
+   "checks": "6fd6f19454cc129eefc8f1366e33d20d5a4387fbefa7dcd99b2afcdf2efcfea7",
+   "format": 2,
+   "report": "764ee8b9a4aa969f0623f0bfe40e02aecb6fde97aa97addc33877b077add746d"
+  }
+ ]
+}

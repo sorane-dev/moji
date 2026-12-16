@@ -4,6 +4,8 @@
 
 [筆端の学習と対照実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md) ・ [外字の比較図と検査結果](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md) ・ [原資料の取得と利用条件](sources.md)
 
+[完成フォントで一画を選び直す](trial-catalog.md)では、7字11案を明朝3ウェイトとゴシックで組んだ。GJ006562 は下の縦画を1縮める案と1.5縮める案で、12pxの上半分まで違いが出る。比較図と、候補をStudioで開く手順を掲載した。
+
 [印字から部品を推定する作字台](../experiments/part-reader/) では、画像から原稿を新しく起こし、誤読した部品を直せる。以下は元の原稿が手元にある場合の校正手順。
 
 ## 最初の1字
