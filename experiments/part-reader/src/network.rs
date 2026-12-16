@@ -16,7 +16,10 @@ fn dot(a: &[f32], b: &[f32]) -> f32 {
 }
 
 fn logistic(v: f32) -> f32 {
-    1. / (1. + (-v).exp())
+    // Round after exponentiation. expf differs at the last bit between
+    // native and WebAssembly libm. The mismatch otherwise compounds over
+    // several SiLU layers and can change the ordering of two hits.
+    1. / (1. + f64::from(-v).exp() as f32)
 }
 
 #[derive(Debug)]
