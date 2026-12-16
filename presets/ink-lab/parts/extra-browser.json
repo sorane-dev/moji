@@ -1,0 +1,18 @@
+{
+ "available": 2744,
+ "absent": 18,
+ "different": [],
+ "maxScoreDifference": 1.1102230246251565e-16,
+ "input": "814b610fbaec1636cde37dfe8485af3fa897a42098bcffe742ff7d3041a35450",
+ "codes": "d816c7a75ddb0f833fc2451c4ae0faa77dbf7b160bb23ab53e0d368a896343a6",
+ "before": "58a8ff2d124f9efe1ba16998d35ee567d9665d501a3169e389704dc87ec4f9c5",
+ "first": "stable",
+ "flagged": 339,
+ "maxInspectionError": 3.552713678800501e-15,
+ "expected": "375f14f18995c11eb703d95598f054dc4debcff595a08af25cb1ba531623887f",
+ "variant": "margin",
+ "set": "extra",
+ "html": "69096b488e8b47f1a5f702adfa4825064c9f6a4e50709c712f52a41b7c31585b",
+ "browser": "161.0.8217.0",
+ "limit": 0
+}

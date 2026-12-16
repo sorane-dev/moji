@@ -8,14 +8,17 @@ from pathlib import Path
 
 from sources import ROOT, fonts, hash_of
 
+from ..wasm_sources import notices
 from . import HOME
 from .compositor import printed
 from .transfer import check, names
 
 WEB = Path(__file__).parent / "web"
-LETTERS = "嵐指學借排鮮待草給演領葛桜恫嘉鉛"
+LETTERS = "嵐搗指學借排鮮待草給演領葛桜恫嘉鉛澗"
 NOTES = {
     "嵐": "「風」のはねと、上の「山」の幅を見比べてください。",
+    "搗": "右下に四つの点があるか、縦の線があるか。部品を組んで比べてください。",
+    "澗": "門構えの中にある横画の本数と、下の画の長さに注目してください。",
     "排": "「配置を比べる」で、手偏を離す案と、元の定義にもある接触を残す案を比べられます。",
     "鮮": "元の定義では魚と羊が離れます。「配置を比べる」では、推定が近づけすぎる例を確認できます。",
     "借": "「昔」の参照に版指定のある見本です。下で元の名称を照合できます。",
@@ -35,45 +38,6 @@ def compact(x):
         .replace("\u2028", r"\u2028")
         .replace("\u2029", r"\u2029")
     )
-
-
-def notices(meta, repo, dump):
-    font = fonts()["ShipporiMincho-Regular"]
-    texts = [
-        (
-            "GlyphWiki — https://glyphwiki.org/",
-            (dump.parent / "LICENSE.txt").read_text(encoding="utf-8-sig"),
-        ),
-        (
-            "Shippori Mincho (sample impressions) — https://github.com/fontdasu/ShipporiMincho",
-            (font.parent / "OFL.txt").read_text(),
-        ),
-        (
-            "moji — https://github.com/sorane-dev/moji",
-            (repo / "LICENSE-MIT").read_text(),
-        ),
-    ]
-    # Include every license file, including those for build dependencies.
-    for pkg in sorted(meta["packages"], key=lambda p: (p["name"], p["version"])):
-        if not pkg.get("source"):
-            continue
-        folder = Path(pkg["manifest_path"]).parent
-        paths = [
-            v
-            for v in sorted(folder.iterdir())
-            if v.is_file()
-            and v.name.upper().startswith(("LICENSE", "COPYING", "LICENCE", "NOTICE"))
-        ]
-        if not paths:
-            raise ValueError(pkg["name"])
-        for v in paths:
-            texts.append(
-                (
-                    pkg["name"] + " " + pkg["version"] + " / " + v.name,
-                    v.read_text(encoding="utf-8-sig"),
-                )
-            )
-    return "\n\n".join(t + "\n" + v.strip() for t, v in texts) + "\n"
 
 
 def samples():
@@ -123,7 +87,10 @@ def build(repo, dump, out):
         "bytes": meta["bytes"],
         "count": meta["parts"],
         "licenses": notices(
-            json.loads((reader / "meta.json").read_bytes()), repo, dump
+            json.loads((reader / "meta.json").read_bytes()),
+            repo,
+            dump,
+            fonts()["ShipporiMincho-Regular"],
         ),
         "studio": "https://moji.sorane.dev/kage-editor/",
         "worker": "worker.js",

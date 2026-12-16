@@ -36,7 +36,7 @@ function enable(){
   for(const b of all("#examples button,#pick,#file,#print,#hand,#axis,#ranking,#replay,#label select")) b.disabled=working||!ready;
   for(const b of all("#results button,#results select,#parts button,#parts input,#parts select")) b.disabled=working||!scan;
   for(const b of all("#draft button,#draft select")) b.disabled=working||!proof;
-  for(const b of all("#contacts button,#placements button")) b.disabled=working||!proof||!!b.closest(".position.selected");
+  for(const b of all("#contacts button,#placements button,#attention button,#alternatives button")) b.disabled=working||!proof||!!b.closest(".position.selected");
   $("undo").disabled=working||!undo.length;
   $("useSplit").disabled=working||!assigns.length;
   $("backSplit").disabled=working||!assigns.length;
@@ -216,12 +216,151 @@ function exporting(){
   $("notices").onclick=()=>file("moji-licenses.txt","text/plain;charset=utf-8",spec.licenses);
 }
 
+function closeChoices(){
+  if(/^#u[\da-f]{4,6}\/[12]$/.test(location.hash)){
+    try{history.replaceState(null,"",location.hash.split("/")[0]);}catch{}
+  }
+  show("alternatives",false);
+  $("otherPrints").replaceChildren();
+  for(const el of all("[aria-controls=alternatives]"))el.setAttribute("aria-expanded","false");
+}
+
+function compareButton(j,short){
+  const b=make("button");
+  const side=labels[scan.axis][j];
+  text(b,side+"の候補を比べる");
+  b.setAttribute("aria-controls","alternatives");
+  b.setAttribute("aria-expanded","false");
+  if(short)b.setAttribute("aria-label","編集欄から"+side+"の候補を比べる");
+  b.onclick=()=>task("別の部品を組んで試し刷りしています",()=>compareNames(j,b));
+  return b;
+}
+function inspectReadout(){
+  const pane=$("attention");
+  pane.replaceChildren();show(pane,false);
+  const flags=trial===0&&!scan.byHand&&scan.inspection?.check;
+  if(!flags||!flags.some(Boolean))return false;
+  const both=flags.every(Boolean);
+  const title=make("strong");
+  const idx=flags[0]?0:1;
+  const side=labels[scan.axis][idx];
+  const char=glyph(current[idx].name);
+  text(title,both?(scan.axis?"上下":"左右")+"の分け方を確認":side+"の「"+char+"」を確認");
+  const note=make("span");
+  text(note,both?"二つの部品に読み違いの可能性があります。":"読み違いが起きやすい組み合わせです。");
+  pane.append(title,note);
+  if(both){
+    const btn=make("button");
+    text(btn,"分け方を見る");
+    btn.onclick=()=>{
+      $("divide").open=true;
+      $("divide").querySelector("summary").focus();
+      $("divide").scrollIntoView({block:"start"});
+    };
+    pane.append(btn);
+  }
+  for(let i=0;i<2;i++)if(flags[i])pane.append(compareButton(i,false));
+  show(pane,true);
+  return true;
+}
+
+async function compareNames(j,trigger){
+  const original=clone(current), weight=+$("weight").value;
+  const key=JSON.stringify(original);
+  const pane=$("otherPrints"), label=labels[scan.axis][j];
+  const entries=[{parts:original,print:proof}];
+  const seen=new Set([glyph(original[j].name)]);
+  for(const alt of scan.parts[j]){
+    const name=glyph(alt.placement.name);
+    if(seen.has(name))continue;
+    const parts=clone(original);
+    parts[j]=clone(alt.placement);
+    // A candidate may fail to expand, for instance when it contains the
+    // forbidden parent. Only show pairs actually printed by the worker.
+    let fit, print;
+    try{
+      fit=await rpc(7,{parts,weight:0});
+      print=await rpc(2,{parts:fit.draft.parts,weight});
+    }catch{continue;}
+    if(fit.draft.parts.some((p,i)=>p.name!==parts[i].name)||fit.kage!==print.root)throw Error("違う部品が含まれます。");
+    entries.push({parts:fit.draft.parts,print});seen.add(name);
+    if(entries.length>=3)break;
+  }
+  if(!proof||!current||key!==JSON.stringify(current)||weight!==+$("weight").value)return "組み合わせが変わりました。";
+  closePlacements();closeChoices();
+  trigger.setAttribute("aria-expanded","true");
+  text("alternateTitle",label+"の部品を見比べる");
+  const pictures=[];
+  let focusBox=null;
+  function showFocus(box){
+    focusBox=box;
+    for(const el of pictures){
+      if(el.tagName==="CANVAS")drawPixels(el,source.ink,null,box);
+      else el.setAttribute("viewBox",box?[...box,box[2]].join(" "):"0 0 200 200");
+    }
+    show("otherReset",!!box);
+  }
+  function makeChoice(caption,note){
+    const cell=make("div","alternate");
+    const h=make("strong"), small=make("small");
+    text(h,caption);text(small,note);
+    const button=make("button","inspectPart");
+    button.setAttribute("aria-label",caption+"を拡大または縮小");
+    button.onclick=e=>{
+      const b=button.getBoundingClientRect();
+      const center=scan.axis?[[100,55],[100,145]]:[[55,100],[145,100]];
+      const xy=e.detail===0?center[j]:[(e.clientX-b.left)/b.width*200,(e.clientY-b.top)/b.height*200];
+      showFocus(focusBox?null:[...xy.map(v=>limit(Math.round(v)-36,0,128)),72]);
+    };
+    cell.append(h,small,button);pane.append(cell);
+    return [cell,button];
+  }
+  const [,button]=makeChoice("見本の印字","入力画像");
+  const image=typed(512);button.append(image);pictures.push(image);
+  for(const [i,entry] of entries.entries()){
+    const p=entry.parts[j], symbol=glyph(p.name);
+    const [cell,tile]=makeChoice((i?"別案":"現在")+"　"+symbol,p.name);
+    const preview=svg("svg",{viewBox:"0 0 200 200","aria-hidden":"true"},tile);
+    for(const index of [1-j,j])inkPath(preview,entry.print.components[index],index===j?color[j]:"#838f88");
+    pictures.push(preview);
+    if(i===0){
+      const tag=make("span");text(tag,"この案を使用中");cell.append(tag);
+    }else{
+      const apply=make("button","applyPart");
+      text(apply,"「"+symbol+"」を使う");
+      apply.onclick=()=>task("選んだ部品で組み直しています",async()=>{
+        if(!proof||key!==JSON.stringify(current))return "もう一度候補を比べてください。";
+        remember();trial=-1;current=clone(entry.parts);sync();
+        await refresh();
+        if(proof?.root!==entry.print.root)throw Error("比較した原稿と異なります。");
+        $("readout").scrollIntoView({block:"nearest"});
+        return label+"を「"+symbol+"」に替えました。「一つ戻す」で戻せます。";
+      });
+      cell.append(apply);
+    }
+  }
+  showFocus(null);
+  text("otherNote",entries.length===1?"他の種類の候補がありません。編集欄の辞書も使えます。":
+    "色のついた部品が比較する側です。もう一方は同じ部品を使い、両方の位置と大きさを合わせ直しました。別案が正しいとは限りません。");
+  $("otherReset").onclick=()=>showFocus(null);
+  $("closeChoices").onclick=()=>{closeChoices();trigger.focus();};
+  show("alternatives",true);
+  const shareable=source.sample&&trial===0&&scan.inspection&&weight===0;
+  if(shareable){
+    try{history.replaceState(null,"","#"+hex(source.exclude)+"/"+(j+1));}catch{}
+  }
+  const section=shareable&&innerWidth>740?$("readout"):$("alternatives");
+  section.scrollIntoView({block:"start"});
+  return "印字と部品を比較中です";
+}
+
 function closePlacements(){
   show("placements",false);
   $("positions").replaceChildren();
   pressed("inspectGap",false);
 }
 async function comparePlaces(){
+  closeChoices();
   const parts=clone(current), origin=trial, weight=+$("weight").value;
   const pane=$("positions");
   const cards=[{label:"いまの配置",parts,draw:proof,origin}];
@@ -332,7 +471,8 @@ function describe(){
   text("partsTitle",parts);
   const t=scan.trials[trial];
   const warn=t&&t.fitted.iou<.6;
-  $("readout").dataset.kind=warn?"check":"read";
+  const flagged=inspectReadout();
+  $("readout").dataset.kind=(warn||flagged)?"check":"read";
   const manual=scan.byHand?"手動分割。":"";
   const fit=t?"明朝の標準で印字との重なりは"+format(t.fitted.iou)+"。":"配置を編集中です。";
   let hint=warn?"分割と部品を確認してください。":"重なりだけで部品の正しさは決まりません。";
@@ -360,7 +500,7 @@ function thumbnails(){
   }
 }
 function forgetPrint(){
-  closePlacements();
+  closePlacements();closeChoices();show("attention",false);
   proof=null;saved=null;latest++;
   $("studio").removeAttribute("href");
   $("root").replaceChildren();
@@ -368,6 +508,7 @@ function forgetPrint(){
   enable();
 }
 async function refresh(keepComparison=false){
+  closeChoices();show("attention",false);
   if(!keepComparison)closePlacements();
   const n=++latest;
   const req={parts:clone(current),weight:+$("weight").value};
@@ -421,6 +562,8 @@ function sync(){
     const title=labels[scan.axis][i]+"の部品";
     text(c.name,title+"　"+glyph(value.name));
     c.sel.setAttribute("aria-label",title+"を選ぶ");
+    c.sel.parentElement.querySelector("[aria-controls=alternatives]")?.remove();
+    c.sel.after(compareButton(i,true));
     c.svg.setAttribute("aria-label",title+"を移動する");
     c.query.setAttribute("aria-label",title+"を辞書で探す");
     c.fields.forEach(([range,num],j)=>{
@@ -718,7 +861,7 @@ function read(input,newImage=false){
   return task("印字を分け、部品を試し刷りしています",()=>process(input,newImage));
 }
 async function start(){
-  const hash=location.hash.slice(1).toLowerCase();
+  const [hash,side]=location.hash.slice(1).toLowerCase().split("/");
   const first=spec.samples.find(m=>hex(m.char.codePointAt(0))===hash)||spec.samples[0];
   for(const sample of spec.samples){
     const b=make("button");text(b,sample.char);b.setAttribute("aria-label","見本の"+sample.char);
@@ -754,6 +897,11 @@ async function start(){
     text("state","印字を分け、部品を試し刷りしています");
     return process(source,true);
   });
+  if(proof&&first.char===source.sample?.char&&hash===hex(source.exclude)&&/^[12]$/.test(side)){
+    const j=Number(side)-1;
+    const button=controls[j].sel.parentElement.querySelector("[aria-controls=alternatives]");
+    await task("別の部品を組んで試し刷りしています",()=>compareNames(j,button));
+  }
 }
 start().catch(problem);
 })();

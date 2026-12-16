@@ -1,0 +1,82 @@
+{
+ "report": "cead28f4902b64f9255bede3cea3a6e4d30e4dcd13db9738176f94839adfb98f",
+ "compiled": "52eda0b39d1aa2609a89798edcb0a1043a0ac58408ebb62af0bd20a372c8bbd7",
+ "checks": {
+  "learn": {
+   "recognized": 3392,
+   "absent": 3,
+   "flagged": 467,
+   "maxDelta": 1.0658141036401503e-14,
+   "native": "9d089f68ab4745403a44fa87ac64a5a40d93eec04ad53a1b1c6afe7270893af4",
+   "portable": {
+    "file": "aa36f68d7665fb03ae07b7ab3dcc3a7d73ea45be68a69b79770fff2f038134dd",
+    "recognized": 3392,
+    "flagged": 467,
+    "maxPriorityChange": 5.8488030768799604e-05,
+    "maxDelta": 1.0658141036401503e-14,
+    "firstDefinitionChanges": 0,
+    "decisionChanges": 0,
+    "otherTrialChanges": 0,
+    "rankChanges": 0,
+    "topTenReplacements": 0
+   }
+  },
+  "val": {
+   "recognized": 417,
+   "absent": 1,
+   "flagged": 42,
+   "maxDelta": 1.0658141036401503e-14,
+   "native": "16c914f427097a92ed3ea1661be2502f4191b42d4c4cf0acd2091c1ddd91404a",
+   "portable": {
+    "file": "a173e21a814dbabf038a023a108e7969bba9fad55617d3a015287e6963f23518",
+    "recognized": 417,
+    "flagged": 42,
+    "maxPriorityChange": 3.4718146441292674e-05,
+    "maxDelta": 1.0658141036401503e-14,
+    "firstDefinitionChanges": 0,
+    "decisionChanges": 0,
+    "otherTrialChanges": 0,
+    "rankChanges": 0,
+    "topTenReplacements": 0
+   }
+  },
+  "test": {
+   "recognized": 416,
+   "absent": 2,
+   "flagged": 54,
+   "maxDelta": 1.0658141036401503e-14,
+   "native": "5f06931ac9d9e6b8c1fa01cd4740db0f05edf4304bc27a8a34fdb707bfa671a0",
+   "portable": {
+    "file": "aaac051ab9a8d69425ac07bd574924c0dbe79f8bc02c09527b384944ca3e8ef3",
+    "recognized": 416,
+    "flagged": 54,
+    "maxPriorityChange": 2.280329691473071e-05,
+    "maxDelta": 1.0658141036401503e-14,
+    "firstDefinitionChanges": 0,
+    "decisionChanges": 0,
+    "otherTrialChanges": 0,
+    "rankChanges": 0,
+    "topTenReplacements": 0
+   }
+  },
+  "extra": {
+   "recognized": 2744,
+   "absent": 18,
+   "flagged": 339,
+   "maxDelta": 1.0658141036401503e-14,
+   "native": "5688dd3bf8914218d908030298aed87f05a3913cb1c78552c1c05e36af4dfbce",
+   "portable": {
+    "file": "58a8ff2d124f9efe1ba16998d35ee567d9665d501a3169e389704dc87ec4f9c5",
+    "recognized": 2744,
+    "flagged": 339,
+    "maxPriorityChange": 5.17862109603584e-05,
+    "maxDelta": 1.0658141036401503e-14,
+    "firstDefinitionChanges": 0,
+    "decisionChanges": 0,
+    "otherTrialChanges": 0,
+    "rankChanges": 0,
+    "topTenReplacements": 0
+   }
+  }
+ }
+}

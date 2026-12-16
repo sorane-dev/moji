@@ -163,6 +163,95 @@ def verify(url, screens=False, editor=False):
                     ),
                     "used parent",
                 )
+                if char in "恫搗澗桜排":
+                    flag = page.locator("#attention")
+                    check(
+                        flag.is_visible() == (key == 1 and char != "排"),
+                        "wrong inspection scope",
+                    )
+                    if key == 1 and char == "恫":
+                        check(
+                            len(flag.locator("[aria-controls=alternatives]").all())
+                            == 2,
+                            "both parts need inspection",
+                        )
+                        flag.get_by_text("分け方を見る").click()
+                        check(
+                            page.locator("#divide").get_attribute("open") is not None,
+                            "cannot revise the split",
+                        )
+                        page.locator("#divide summary").click()
+                    if key == 1 and char == "搗":
+                        titles = flag.locator("button").all_text_contents()
+                        check(
+                            titles == ["右の候補を比べる"], "should point at the right"
+                        )
+                        flag.locator("button").click()
+                        panel = page.locator("#alternatives")
+                        panel.wait_for()
+                        done()
+                        check(
+                            root() == result[0]["kage"],
+                            "preview changed the definition",
+                        )
+                        check(
+                            panel.locator(".alternate").count() == 4, "missing choices"
+                        )
+                        check(
+                            "島" in panel.inner_text() and "烏" in panel.inner_text(),
+                            "mixed variants",
+                        )
+                        for width in [354, 680, 800, 1300]:
+                            page.set_viewport_size({"width": width, "height": 944})
+                            check(
+                                page.evaluate(
+                                    "document.documentElement.scrollWidth<=innerWidth"
+                                ),
+                                f"wide choices at {width}",
+                            )
+                        page.locator("#readout").evaluate(
+                            "el=>el.scrollIntoView({block:'start'})"
+                        )
+                        save("comparison")
+                        panel.locator(".inspectPart").nth(2).click()
+                        shown = panel.locator("svg").evaluate_all(
+                            "es=>es.map(e=>e.getAttribute('viewBox'))"
+                        )
+                        check(
+                            len(shown) == 3
+                            and len(set(shown)) == 1
+                            and shown[0].endswith(" 72 72"),
+                            "bad component zoom",
+                        )
+                        panel.locator("#otherReset").click()
+                        change(
+                            lambda panel=panel: panel.get_by_text(
+                                "「島」を使う"
+                            ).click()
+                        )
+                        check(
+                            "u5cf6-j" in root() and "u624c-01" in root(),
+                            "wrong alternate",
+                        )
+                        _, corrected = data()
+                        check(
+                            corrected["kage"] == root()
+                            and "u5cf6-j" in corrected["deps"],
+                            "wrong import",
+                        )
+                        check(
+                            panel.is_hidden() and flag.is_hidden(),
+                            "stale alert or preview",
+                        )
+                        change(lambda: page.locator("#undo").click())
+                        check(
+                            root() == result[0]["kage"] and flag.is_visible(),
+                            "failed to restore inspection",
+                        )
+                        change(lambda: page.select_option("#axis", "1"))
+                        check(flag.is_hidden(), "manual layout is not scored")
+                        change(lambda: page.select_option("#axis", "0"))
+                        check(flag.is_visible(), "automatic inspection missing")
                 seen[char] = root()
             print("matched", key, len(LETTERS), flush=True)
         change(lambda: page.select_option("#ranking", "1"))

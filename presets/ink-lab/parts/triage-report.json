@@ -1,0 +1,733 @@
+{
+ "model": "52eda0b39d1aa2609a89798edcb0a1043a0ac58408ebb62af0bd20a372c8bbd7",
+ "data": {
+  "learn": {
+   "total": 3395,
+   "predicted": 3392,
+   "missing": 3,
+   "mismatch": 243,
+   "onePart": 172,
+   "order": {
+    "distance": {
+     "averagePrecision": 0.5031512410284348,
+     "auc": 0.8326818756231973,
+     "budget": {
+      "5": {
+       "inspect": 170,
+       "found": 103,
+       "remaining": 140,
+       "falseAlerts": 67,
+       "directedToWrongPart": 91,
+       "runnerWouldRepairPair": 11,
+       "runnerWouldChangeCorrectPair": 67,
+       "overlapOver60": 0
+      },
+      "10": {
+       "inspect": 339,
+       "found": 128,
+       "remaining": 115,
+       "falseAlerts": 211,
+       "directedToWrongPart": 114,
+       "runnerWouldRepairPair": 20,
+       "runnerWouldChangeCorrectPair": 211,
+       "overlapOver60": 0
+      },
+      "20": {
+       "inspect": 678,
+       "found": 159,
+       "remaining": 84,
+       "falseAlerts": 519,
+       "directedToWrongPart": 141,
+       "runnerWouldRepairPair": 27,
+       "runnerWouldChangeCorrectPair": 519,
+       "overlapOver60": 16
+      }
+     }
+    },
+    "retrieval": {
+     "averagePrecision": 0.6061942982474094,
+     "auc": 0.8721457069786346,
+     "budget": {
+      "5": {
+       "inspect": 170,
+       "found": 123,
+       "remaining": 120,
+       "falseAlerts": 47,
+       "directedToWrongPart": 112,
+       "runnerWouldRepairPair": 14,
+       "runnerWouldChangeCorrectPair": 47,
+       "overlapOver60": 18
+      },
+      "10": {
+       "inspect": 339,
+       "found": 155,
+       "remaining": 88,
+       "falseAlerts": 184,
+       "directedToWrongPart": 142,
+       "runnerWouldRepairPair": 23,
+       "runnerWouldChangeCorrectPair": 184,
+       "overlapOver60": 32
+      },
+      "20": {
+       "inspect": 678,
+       "found": 192,
+       "remaining": 51,
+       "falseAlerts": 486,
+       "directedToWrongPart": 166,
+       "runnerWouldRepairPair": 35,
+       "runnerWouldChangeCorrectPair": 486,
+       "overlapOver60": 61
+      }
+     }
+    },
+    "proposed": {
+     "averagePrecision": 0.7530779565441333,
+     "auc": 0.9453834060587527,
+     "budget": {
+      "5": {
+       "inspect": 170,
+       "found": 138,
+       "remaining": 105,
+       "falseAlerts": 32,
+       "directedToWrongPart": 129,
+       "runnerWouldRepairPair": 19,
+       "runnerWouldChangeCorrectPair": 32,
+       "overlapOver60": 24
+      },
+      "10": {
+       "inspect": 339,
+       "found": 186,
+       "remaining": 57,
+       "falseAlerts": 153,
+       "directedToWrongPart": 171,
+       "runnerWouldRepairPair": 43,
+       "runnerWouldChangeCorrectPair": 153,
+       "overlapOver60": 49
+      },
+      "20": {
+       "inspect": 678,
+       "found": 218,
+       "remaining": 25,
+       "falseAlerts": 460,
+       "directedToWrongPart": 198,
+       "runnerWouldRepairPair": 63,
+       "runnerWouldChangeCorrectPair": 460,
+       "overlapOver60": 76
+      }
+     }
+    }
+   },
+   "topTenPairs": {
+    "distance": {
+     "baselineOnly": 3,
+     "proposedOnly": 61,
+     "shared": 125,
+     "exactTwoSided": 4.742842403537839e-15
+    },
+    "retrieval": {
+     "baselineOnly": 8,
+     "proposedOnly": 39,
+     "shared": 147,
+     "exactTwoSided": 5.539621596994947e-06
+    }
+   },
+   "flaggedBoth": {
+    "inspect": 130,
+    "found": 103,
+    "remaining": 140,
+    "falseAlerts": 27,
+    "directedToWrongPart": 92,
+    "runnerWouldRepairPair": 8,
+    "runnerWouldChangeCorrectPair": 27,
+    "overlapOver60": 10
+   },
+   "flaggedOne": {
+    "inspect": 337,
+    "found": 98,
+    "remaining": 145,
+    "falseAlerts": 239,
+    "directedToWrongPart": 92,
+    "runnerWouldRepairPair": 43,
+    "runnerWouldChangeCorrectPair": 239,
+    "overlapOver60": 50
+   },
+   "old": {
+    "inspect": 438,
+    "found": 143,
+    "remaining": 100,
+    "falseAlerts": 295,
+    "directedToWrongPart": 127,
+    "runnerWouldRepairPair": 24,
+    "runnerWouldChangeCorrectPair": 295,
+    "overlapOver60": 0
+   },
+   "triage": {
+    "inspect": 467,
+    "found": 201,
+    "remaining": 42,
+    "falseAlerts": 266,
+    "directedToWrongPart": 184,
+    "runnerWouldRepairPair": 51,
+    "runnerWouldChangeCorrectPair": 266,
+    "overlapOver60": 60
+   },
+   "any": {
+    "inspect": 642,
+    "found": 203,
+    "remaining": 40,
+    "falseAlerts": 439,
+    "directedToWrongPart": 184,
+    "runnerWouldRepairPair": 51,
+    "runnerWouldChangeCorrectPair": 439,
+    "overlapOver60": 60
+   },
+   "input": "b81fd7fdc3fc92936f9b0ce424f399cf7672917303ace8e0acee92d2025f6fea"
+  },
+  "val": {
+   "total": 418,
+   "predicted": 417,
+   "missing": 1,
+   "mismatch": 36,
+   "onePart": 31,
+   "order": {
+    "distance": {
+     "averagePrecision": 0.4426936339169403,
+     "auc": 0.7696850393700788,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 12,
+       "remaining": 24,
+       "falseAlerts": 9,
+       "directedToWrongPart": 8,
+       "runnerWouldRepairPair": 2,
+       "runnerWouldChangeCorrectPair": 9,
+       "overlapOver60": 2
+      },
+      "10": {
+       "inspect": 42,
+       "found": 15,
+       "remaining": 21,
+       "falseAlerts": 27,
+       "directedToWrongPart": 10,
+       "runnerWouldRepairPair": 3,
+       "runnerWouldChangeCorrectPair": 27,
+       "overlapOver60": 5
+      },
+      "20": {
+       "inspect": 83,
+       "found": 23,
+       "remaining": 13,
+       "falseAlerts": 60,
+       "directedToWrongPart": 17,
+       "runnerWouldRepairPair": 6,
+       "runnerWouldChangeCorrectPair": 60,
+       "overlapOver60": 13
+      }
+     }
+    },
+    "retrieval": {
+     "averagePrecision": 0.5123773810145169,
+     "auc": 0.8535287255759698,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 14,
+       "remaining": 22,
+       "falseAlerts": 7,
+       "directedToWrongPart": 12,
+       "runnerWouldRepairPair": 3,
+       "runnerWouldChangeCorrectPair": 7,
+       "overlapOver60": 6
+      },
+      "10": {
+       "inspect": 42,
+       "found": 19,
+       "remaining": 17,
+       "falseAlerts": 23,
+       "directedToWrongPart": 15,
+       "runnerWouldRepairPair": 3,
+       "runnerWouldChangeCorrectPair": 23,
+       "overlapOver60": 11
+      },
+      "20": {
+       "inspect": 83,
+       "found": 28,
+       "remaining": 8,
+       "falseAlerts": 55,
+       "directedToWrongPart": 21,
+       "runnerWouldRepairPair": 7,
+       "runnerWouldChangeCorrectPair": 55,
+       "overlapOver60": 18
+      }
+     }
+    },
+    "proposed": {
+     "averagePrecision": 0.600747531701985,
+     "auc": 0.9035433070866141,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 15,
+       "remaining": 21,
+       "falseAlerts": 6,
+       "directedToWrongPart": 13,
+       "runnerWouldRepairPair": 4,
+       "runnerWouldChangeCorrectPair": 6,
+       "overlapOver60": 6
+      },
+      "10": {
+       "inspect": 42,
+       "found": 21,
+       "remaining": 15,
+       "falseAlerts": 21,
+       "directedToWrongPart": 16,
+       "runnerWouldRepairPair": 5,
+       "runnerWouldChangeCorrectPair": 21,
+       "overlapOver60": 11
+      },
+      "20": {
+       "inspect": 83,
+       "found": 26,
+       "remaining": 10,
+       "falseAlerts": 57,
+       "directedToWrongPart": 20,
+       "runnerWouldRepairPair": 8,
+       "runnerWouldChangeCorrectPair": 57,
+       "overlapOver60": 16
+      }
+     }
+    }
+   },
+   "topTenPairs": {
+    "distance": {
+     "baselineOnly": 2,
+     "proposedOnly": 8,
+     "shared": 13,
+     "exactTwoSided": 0.109375
+    },
+    "retrieval": {
+     "baselineOnly": 4,
+     "proposedOnly": 6,
+     "shared": 15,
+     "exactTwoSided": 0.75390625
+    }
+   },
+   "flaggedBoth": {
+    "inspect": 9,
+    "found": 8,
+    "remaining": 28,
+    "falseAlerts": 1,
+    "directedToWrongPart": 7,
+    "runnerWouldRepairPair": 1,
+    "runnerWouldChangeCorrectPair": 1,
+    "overlapOver60": 1
+   },
+   "flaggedOne": {
+    "inspect": 33,
+    "found": 13,
+    "remaining": 23,
+    "falseAlerts": 20,
+    "directedToWrongPart": 9,
+    "runnerWouldRepairPair": 4,
+    "runnerWouldChangeCorrectPair": 20,
+    "overlapOver60": 10
+   },
+   "old": {
+    "inspect": 16,
+    "found": 10,
+    "remaining": 26,
+    "falseAlerts": 6,
+    "directedToWrongPart": 7,
+    "runnerWouldRepairPair": 1,
+    "runnerWouldChangeCorrectPair": 6,
+    "overlapOver60": 0
+   },
+   "triage": {
+    "inspect": 42,
+    "found": 21,
+    "remaining": 15,
+    "falseAlerts": 21,
+    "directedToWrongPart": 16,
+    "runnerWouldRepairPair": 5,
+    "runnerWouldChangeCorrectPair": 21,
+    "overlapOver60": 11
+   },
+   "any": {
+    "inspect": 45,
+    "found": 21,
+    "remaining": 15,
+    "falseAlerts": 24,
+    "directedToWrongPart": 16,
+    "runnerWouldRepairPair": 5,
+    "runnerWouldChangeCorrectPair": 24,
+    "overlapOver60": 11
+   },
+   "input": "660656abeae53113463cbc700781f83fcc2e0fba9a0bc96a025067788c2636ed"
+  },
+  "test": {
+   "total": 418,
+   "predicted": 416,
+   "missing": 2,
+   "mismatch": 49,
+   "onePart": 32,
+   "order": {
+    "distance": {
+     "averagePrecision": 0.6340621277177519,
+     "auc": 0.8032586331535337,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 20,
+       "remaining": 29,
+       "falseAlerts": 1,
+       "directedToWrongPart": 19,
+       "runnerWouldRepairPair": 1,
+       "runnerWouldChangeCorrectPair": 1,
+       "overlapOver60": 0
+      },
+      "10": {
+       "inspect": 42,
+       "found": 27,
+       "remaining": 22,
+       "falseAlerts": 15,
+       "directedToWrongPart": 25,
+       "runnerWouldRepairPair": 2,
+       "runnerWouldChangeCorrectPair": 15,
+       "overlapOver60": 1
+      },
+      "20": {
+       "inspect": 83,
+       "found": 34,
+       "remaining": 15,
+       "falseAlerts": 49,
+       "directedToWrongPart": 32,
+       "runnerWouldRepairPair": 4,
+       "runnerWouldChangeCorrectPair": 49,
+       "overlapOver60": 8
+      }
+     }
+    },
+    "retrieval": {
+     "averagePrecision": 0.6813391784894021,
+     "auc": 0.8572540732914419,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 20,
+       "remaining": 29,
+       "falseAlerts": 1,
+       "directedToWrongPart": 20,
+       "runnerWouldRepairPair": 2,
+       "runnerWouldChangeCorrectPair": 1,
+       "overlapOver60": 1
+      },
+      "10": {
+       "inspect": 42,
+       "found": 31,
+       "remaining": 18,
+       "falseAlerts": 11,
+       "directedToWrongPart": 29,
+       "runnerWouldRepairPair": 2,
+       "runnerWouldChangeCorrectPair": 11,
+       "overlapOver60": 5
+      },
+      "20": {
+       "inspect": 83,
+       "found": 38,
+       "remaining": 11,
+       "falseAlerts": 45,
+       "directedToWrongPart": 36,
+       "runnerWouldRepairPair": 6,
+       "runnerWouldChangeCorrectPair": 45,
+       "overlapOver60": 12
+      }
+     }
+    },
+    "proposed": {
+     "averagePrecision": 0.7465538051067439,
+     "auc": 0.9188122115331147,
+     "budget": {
+      "5": {
+       "inspect": 21,
+       "found": 20,
+       "remaining": 29,
+       "falseAlerts": 1,
+       "directedToWrongPart": 19,
+       "runnerWouldRepairPair": 1,
+       "runnerWouldChangeCorrectPair": 1,
+       "overlapOver60": 0
+      },
+      "10": {
+       "inspect": 42,
+       "found": 30,
+       "remaining": 19,
+       "falseAlerts": 12,
+       "directedToWrongPart": 29,
+       "runnerWouldRepairPair": 3,
+       "runnerWouldChangeCorrectPair": 12,
+       "overlapOver60": 5
+      },
+      "20": {
+       "inspect": 83,
+       "found": 39,
+       "remaining": 10,
+       "falseAlerts": 44,
+       "directedToWrongPart": 37,
+       "runnerWouldRepairPair": 8,
+       "runnerWouldChangeCorrectPair": 44,
+       "overlapOver60": 13
+      }
+     }
+    }
+   },
+   "topTenPairs": {
+    "distance": {
+     "baselineOnly": 1,
+     "proposedOnly": 4,
+     "shared": 26,
+     "exactTwoSided": 0.375
+    },
+    "retrieval": {
+     "baselineOnly": 2,
+     "proposedOnly": 1,
+     "shared": 29,
+     "exactTwoSided": 1.0
+    }
+   },
+   "flaggedBoth": {
+    "inspect": 22,
+    "found": 21,
+    "remaining": 28,
+    "falseAlerts": 1,
+    "directedToWrongPart": 20,
+    "runnerWouldRepairPair": 2,
+    "runnerWouldChangeCorrectPair": 1,
+    "overlapOver60": 1
+   },
+   "flaggedOne": {
+    "inspect": 32,
+    "found": 13,
+    "remaining": 36,
+    "falseAlerts": 19,
+    "directedToWrongPart": 12,
+    "runnerWouldRepairPair": 3,
+    "runnerWouldChangeCorrectPair": 19,
+    "overlapOver60": 7
+   },
+   "old": {
+    "inspect": 34,
+    "found": 26,
+    "remaining": 23,
+    "falseAlerts": 8,
+    "directedToWrongPart": 24,
+    "runnerWouldRepairPair": 1,
+    "runnerWouldChangeCorrectPair": 8,
+    "overlapOver60": 0
+   },
+   "triage": {
+    "inspect": 54,
+    "found": 34,
+    "remaining": 15,
+    "falseAlerts": 20,
+    "directedToWrongPart": 32,
+    "runnerWouldRepairPair": 5,
+    "runnerWouldChangeCorrectPair": 20,
+    "overlapOver60": 8
+   },
+   "any": {
+    "inspect": 58,
+    "found": 34,
+    "remaining": 15,
+    "falseAlerts": 24,
+    "directedToWrongPart": 32,
+    "runnerWouldRepairPair": 5,
+    "runnerWouldChangeCorrectPair": 24,
+    "overlapOver60": 8
+   },
+   "input": "a9c5a14163880b9cf568494645fca67903633a3c6d918a426868d6f8deeda209"
+  },
+  "extra": {
+   "total": 2762,
+   "predicted": 2744,
+   "missing": 18,
+   "mismatch": 266,
+   "onePart": 198,
+   "order": {
+    "distance": {
+     "averagePrecision": 0.6076617144901997,
+     "auc": 0.8570396936651555,
+     "budget": {
+      "5": {
+       "inspect": 137,
+       "found": 107,
+       "remaining": 159,
+       "falseAlerts": 30,
+       "directedToWrongPart": 94,
+       "runnerWouldRepairPair": 11,
+       "runnerWouldChangeCorrectPair": 30,
+       "overlapOver60": 0
+      },
+      "10": {
+       "inspect": 274,
+       "found": 147,
+       "remaining": 119,
+       "falseAlerts": 127,
+       "directedToWrongPart": 133,
+       "runnerWouldRepairPair": 23,
+       "runnerWouldChangeCorrectPair": 127,
+       "overlapOver60": 19
+      },
+      "20": {
+       "inspect": 549,
+       "found": 188,
+       "remaining": 78,
+       "falseAlerts": 361,
+       "directedToWrongPart": 168,
+       "runnerWouldRepairPair": 36,
+       "runnerWouldChangeCorrectPair": 361,
+       "overlapOver60": 60
+      }
+     }
+    },
+    "retrieval": {
+     "averagePrecision": 0.6188240946545147,
+     "auc": 0.8835307093399358,
+     "budget": {
+      "5": {
+       "inspect": 137,
+       "found": 105,
+       "remaining": 161,
+       "falseAlerts": 32,
+       "directedToWrongPart": 95,
+       "runnerWouldRepairPair": 8,
+       "runnerWouldChangeCorrectPair": 32,
+       "overlapOver60": 16
+      },
+      "10": {
+       "inspect": 274,
+       "found": 154,
+       "remaining": 112,
+       "falseAlerts": 120,
+       "directedToWrongPart": 137,
+       "runnerWouldRepairPair": 15,
+       "runnerWouldChangeCorrectPair": 120,
+       "overlapOver60": 40
+      },
+      "20": {
+       "inspect": 549,
+       "found": 214,
+       "remaining": 52,
+       "falseAlerts": 335,
+       "directedToWrongPart": 190,
+       "runnerWouldRepairPair": 41,
+       "runnerWouldChangeCorrectPair": 335,
+       "overlapOver60": 93
+      }
+     }
+    },
+    "proposed": {
+     "averagePrecision": 0.7091803290515939,
+     "auc": 0.9112642380770328,
+     "budget": {
+      "5": {
+       "inspect": 137,
+       "found": 124,
+       "remaining": 142,
+       "falseAlerts": 13,
+       "directedToWrongPart": 116,
+       "runnerWouldRepairPair": 17,
+       "runnerWouldChangeCorrectPair": 13,
+       "overlapOver60": 19
+      },
+      "10": {
+       "inspect": 274,
+       "found": 169,
+       "remaining": 97,
+       "falseAlerts": 105,
+       "directedToWrongPart": 155,
+       "runnerWouldRepairPair": 32,
+       "runnerWouldChangeCorrectPair": 105,
+       "overlapOver60": 46
+      },
+      "20": {
+       "inspect": 549,
+       "found": 205,
+       "remaining": 61,
+       "falseAlerts": 344,
+       "directedToWrongPart": 183,
+       "runnerWouldRepairPair": 45,
+       "runnerWouldChangeCorrectPair": 344,
+       "overlapOver60": 77
+      }
+     }
+    }
+   },
+   "topTenPairs": {
+    "distance": {
+     "baselineOnly": 11,
+     "proposedOnly": 33,
+     "shared": 136,
+     "exactTwoSided": 0.0012600338162656044
+    },
+    "retrieval": {
+     "baselineOnly": 14,
+     "proposedOnly": 29,
+     "shared": 140,
+     "exactTwoSided": 0.03153949735315109
+    }
+   },
+   "flaggedBoth": {
+    "inspect": 111,
+    "found": 94,
+    "remaining": 172,
+    "falseAlerts": 17,
+    "directedToWrongPart": 85,
+    "runnerWouldRepairPair": 6,
+    "runnerWouldChangeCorrectPair": 17,
+    "overlapOver60": 8
+   },
+   "flaggedOne": {
+    "inspect": 228,
+    "found": 84,
+    "remaining": 182,
+    "falseAlerts": 144,
+    "directedToWrongPart": 78,
+    "runnerWouldRepairPair": 30,
+    "runnerWouldChangeCorrectPair": 144,
+    "overlapOver60": 45
+   },
+   "old": {
+    "inspect": 197,
+    "found": 128,
+    "remaining": 138,
+    "falseAlerts": 69,
+    "directedToWrongPart": 114,
+    "runnerWouldRepairPair": 16,
+    "runnerWouldChangeCorrectPair": 69,
+    "overlapOver60": 0
+   },
+   "triage": {
+    "inspect": 339,
+    "found": 178,
+    "remaining": 88,
+    "falseAlerts": 161,
+    "directedToWrongPart": 163,
+    "runnerWouldRepairPair": 36,
+    "runnerWouldChangeCorrectPair": 161,
+    "overlapOver60": 53
+   },
+   "any": {
+    "inspect": 372,
+    "found": 181,
+    "remaining": 85,
+    "falseAlerts": 191,
+    "directedToWrongPart": 165,
+    "runnerWouldRepairPair": 36,
+    "runnerWouldChangeCorrectPair": 191,
+    "overlapOver60": 53
+   },
+   "input": "9f405b0acdc3e420505f44043496328f66317796060ea962b32e4ee47f857ed1"
+  }
+ }
+}

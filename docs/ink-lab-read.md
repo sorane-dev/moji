@@ -6,12 +6,13 @@
 
 ![二つの部品を選び、同じ原稿を明朝とゴシックで比較する作字台](../presets/ink-lab/parts/reader.png)
 
-## 最初に試す四つの操作
+## 最初に試す五つの操作
 
 1. **「嵐」を読む。** HTML を保存してブラウザで開きます。見本の印字に近いか、明朝で筆端を描き足すとどうなるか、ゴシックでも読めるかを見ます。「部品の使い方」を「印字の形」に替えると、同じ「山」にも違う部品名と枠を選ぶ様子が分かります。
 2. **「恫」を直す。** 最初の案は「忄」を「亻」と誤ります。左の部品に「忄」を指定し、偏の形 `u5fc4-01` を選び、配置の基準を「明朝とゴシックの画間」に替えて「自動で配置」を押します。標準の明朝にすき間ができても、ゴシックで隣り合う箇所が残ります。「隣接を拡大」で同じ場所を比べ、枠や部品の選択を見直します。「一つ戻す」で直前の案に戻れます。
 3. **「排」を比べる。** 「配置を比べる」で、印字から推定した手偏と「非」の配置、二部品のつながりを推定した配置、すき間を優先した配置を並べます。「境目を拡大」で同じ位置を見比べられます。
-4. **自分の字を試す。** 「手元の一字を使う」で、正方形の明るい地に黒い一字、端末のフォントで印字した漢字、手書きのどれかを選びます。分割方向や色分けを修正したり、部品をドラッグしたりできます。正しい部品がない時は、無理に合わせず候補を保留してください。
+4. **「搗」の右側を選び直す。** 画面に出た注意から「鳥」「島」「烏」を同じ大きさで比べます。[部品の照合例](#確認する部品を先に示す)で誤りの見つけ方を紹介します。
+5. **自分の字を試す。** 「手元の一字を使う」で、正方形の明るい地に黒い一字、端末のフォントで印字した漢字、手書きのどれかを選びます。分割方向や色分けを修正したり、部品をドラッグしたりできます。正しい部品がない時は、無理に合わせず候補を保留してください。
 
 ![恫の偏を人が選び、機械が配置を再検討したところ](../presets/ink-lab/parts/correction.png)
 
@@ -66,6 +67,31 @@
 
 [大きな辞書の418字](../presets/ink-lab/parts/compose-test.json) ・ [追加2,762字](../presets/ink-lab/parts/compose-extra.json) ・ [作字台の418字](../presets/ink-lab/parts/test-report.json) ・ [追加2,762字](../presets/ink-lab/parts/extra-report.json)
 
+
+## 確認する部品を先に示す
+
+「搗」の見本を選び、**右の候補を比べる**を押してください。灰色の手偏は同じ部品です。下に点が並ぶ「鳥」「烏」に対して、見本には「山」の縦画があります。「島」を採れば、筆端を塗り直すことなく、右の参照先を `u9ce5-02` から `u5cf6-j` に替えた原稿を Studio に渡せます。最初の案には「一つ戻す」で戻れます。
+
+![「搗」の見本と、手偏に鳥、島、烏を組んだ三つの実際の印字](../presets/ink-lab/parts/comparison.png)
+
+この見本は418字の試験の一例です。明朝の重なりは最初の「鳥」で65.8%、配置を合わせ直した「島」で67.4%です。違いは右下に集中します。第一案の重なりが高いだけで確認を省くと、別の字の原稿を通す恐れがあります。
+
+### 一割だけ校正するなら
+
+左右または上下のどちらで読み違えたかを学ぶため、両側を別々に採点します。候補間の得点差、部品として使われた場所、実際に組み直したときの印字の差など16項目を使うロジスティック回帰です。原稿を作れた訓練用3,392字で学習し、開発用417字で上位42字に注意を出す境界を選びました。字ごとに高い方の点で並べます。点は校正する順番を決めるための値です。
+
+| 検査対象 | 原稿あり | 分割方向か部品を誤った字 | 先に見る数 | 印字の重なり順で発見 | 部品の検索得点順 | 学習した順 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 試験418字 | 416 | 49 | 42 | 27 | **31** | 30 |
+| 拡張2,762字 | 2,744 | 266 | 274 | 147 | 154 | **169** |
+
+同じ時間を使う比較として、ここでは各集合の一割を四捨五入して選びます。正解は元の KAGE の分割方向と二部品の種類。部品の枝番、配置や美しさは別に評価します。原稿の出なかった2字と18字は順位に入らず、別に確認が必要です。拡張集合で印字の重なり順から学習した順に替えると、新たに33字を発見する一方で11字を逃します。通常の試験では検索得点順とほぼ同じです。
+
+作字台は手元の一字にも使えるよう、開発時に決めた境界を固定しています。拡張集合では339字に注意が出て、178字で実際に方向か部品が違いました。強く注意を出した側が誤りに該当したのは163字。未検出は88字です。両側に注意が出た111字のうち94字に誤りがあり、分割方向から確認する価値があります。
+
+誤りのある178字のうち53字は明朝の重なりが60%以上ありました。注意の強い側を機械的に別の種類の最上位候補に替える試算では、正しい組に戻るのは36字、正しかったのに崩れるのは161字です。そこで作字台は第一案を維持したまま、確認する側に最大二つの別案を並べます。どの案を採るかは手本を見ながら決められます。
+
+[検査の全件集計](../presets/ink-lab/parts/triage-report.json) ・ [ネイティブ版の照合](../presets/ink-lab/parts/triage-confirmed.json) ・ [「搗」の再現手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#搗の右側を確認する)
 
 ## 部品は合っていても、すき間は合わない
 
@@ -191,5 +217,44 @@ do
 done
 python -m "$m.air_learn" "$F" --verify "$ENGINE/experiments/part-reader/src/contact.json"
 ```
+
+### 確認する部品の学習とブラウザ実行の照合
+
+[使った推定器](../scripts/inklab/kage_bench/parts_lab/triage.py) は原稿生成の後段に置いています。新しいモデルを組み込んだときに第一案が変わっていないことも検査します。学習時の推定と、ブラウザ用の丸めを揃えた後の推定を分けて再現できます。凍結した環境の再現には `R0`、`R1`、`R2` として、次の三つのコミットで `experiments/part-reader` の `read` を別々にビルドして指定してください。
+
+| 実行ファイル | 版 | 記録する結果 |
+| --- | --- | --- |
+| `R0` | [5cb64ef](https://github.com/sorane-dev/moji/commit/5cb64ef573b49a4043561c564f42cf555e7fe5fa) | 学習入力と画間調整 |
+| `R1` | [3d69457](https://github.com/sorane-dev/moji/commit/3d694575f5fb6a99acf054284fd41e8cf896deca) | 校正順位を付与 |
+| `R2` | [4961b7d](https://github.com/sorane-dev/moji/commit/4961b7d87f3605cddc3708580ac29c43757b92c6) | 認識器の指数関数の丸めを揃えた版 |
+
+各版の作業ツリーで `cargo build --manifest-path experiments/part-reader/Cargo.toml --release --locked --bin read` を実行します。前節とは別の出力先に `parts.gz` と各組の `ink.bin`、`omit` を用意すれば、画間の再学習は不要です。`HTML` にはダウンロードした `read.html` を指定します。検査時のフル版は約19 MBです。
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+for group in learn val test extra
+do
+  dst="$F/$group"
+  src="$F/../reader/$group"
+  if test "$group" = learn
+  then src="$dst"
+  fi
+  mkdir -p "$dst"
+  "$R0" "$F/parts.gz" --batch "$src/ink.bin" "$src/omit" > "$dst/batch.jsonl"
+  "$R1" "$F/parts.gz" --batch "$src/ink.bin" "$src/omit" > "$dst/inspection.jsonl"
+  "$R2" "$F/parts.gz" --batch "$src/ink.bin" "$src/omit" > "$dst/stable.jsonl"
+done
+python -m "$m.triage" "$F" "$F/triage-report.json" "$F/triage.json"
+python -m "$m.triage_check" "$F" "$ENGINE/experiments/part-reader/src/triage.json" "$F/triage-confirmed.json" --stable
+for group in test extra
+do
+  dst="$F/$group"
+  src="$F/../reader/$group"
+  "$R0" "$F/parts.gz" --adaptive "$src/ink.bin" "$src/omit" > "$dst/margin.jsonl"
+  python -m "$m.air_browser" "$group" "$dst/browser.json" --before stable --expected margin --html "$HTML"
+done
+```
+
+四つの集合で原稿を作れた6,969字について、丸めの変更による第一案・注意の有無・校正順位の変化はありませんでした。[試験418字](../presets/ink-lab/parts/test-browser.json)と[拡張2,762字](../presets/ink-lab/parts/extra-browser.json)については Chrome のワーカーに同じ印字を与え、第一案、画間調整後の案、注意を出す側を照合しました。原稿なしの20字も含め、食い違いはありませんでした。校正優先度の最大絶対差は3.56×10⁻¹⁵未満です。人が実際にどれだけ早く直せたかは未測定です。
 
 印字見本は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)、部品の元データは [GlyphWiki](https://glyphwiki.org/) です。保存版に出典と利用条件を含めました。推定した字形は、戸籍や行政手続での字体の認定には使えません。
