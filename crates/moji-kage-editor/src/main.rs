@@ -3,6 +3,8 @@ mod api;
 mod canvas;
 mod engine_bridge;
 mod handoff;
+#[cfg(feature = "ink-proof")]
+mod ink_proof;
 mod inspector;
 mod reviews;
 mod sidebar;
@@ -21,6 +23,10 @@ use crate::state::EditorState;
 #[component]
 fn App() -> impl IntoView {
     let state = EditorState::new();
+    #[cfg(feature = "ink-proof")]
+    let ink_proof = view! { <ink_proof::InkProof state=state /> };
+    #[cfg(not(feature = "ink-proof"))]
+    let ink_proof = ();
 
     view! {
         <div class="studio-shell">
@@ -59,15 +65,16 @@ fn App() -> impl IntoView {
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Mincho
                         on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"文選明朝 (v5)"</button>
+                    >"文選明朝 (v6)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
-                    >"文選ゴシック (v3)"</button>
+                    >"文選ゴシック (v4)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Wireframe
                         on:click=move |_| state.font_style.set(FontStyle::Wireframe)
                     >"骨格"</button>
+                    {ink_proof}
 
                     <button
                         disabled=move || state.undo_stack.get().is_empty()
