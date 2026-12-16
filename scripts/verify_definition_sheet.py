@@ -65,6 +65,11 @@ def audit(args, url):
               for(let i=0;i<200 && (get("title").textContent!==id||+get("choice").value!==tile); i++)
                 await new Promise(ok=>setTimeout(ok,6));
               if (get("title").textContent!==id || +get("choice").value!==tile) throw Error("route "+h);
+              if(sheets.meta.origins){
+                const url=new URL(get('sourceFile').href);
+                if(get('registry').hidden||url.origin!=="https://www.digital.go.jp"||!/^#page=[0-9]+$/.test(url.hash)) throw Error("missing origin "+h);
+                if(id==="GJ006562"&&(url.hash!=="#page=619"||!get("pua").textContent.includes("10BDD0")||!get("place").textContent.includes("24行目・左から2列目")))throw Error("wrong row "+h);
+              }else if(!get('registry').hidden||get('sourceFile').hasAttribute("href"))throw Error("unverified source "+h);
               const draft=get('draft');
               if(draft.hasAttribute('href')!==(category==="stable")||draft.hidden!==(category!=="stable"))throw Error('bad permission '+h);
               if(category==="stable")answers.push([id,draft.href,get("edited").textContent]);

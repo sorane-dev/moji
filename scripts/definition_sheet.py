@@ -123,6 +123,12 @@ def build(args):
     rows = review.report["rows"]
     require(len(rows) == len({r["figure"] for r in rows}), "duplicate roots")
     checks = review.checks
+    origins = None
+    locations = {}
+    if args.originals:
+        from proof_origins import pages
+
+        origins, locations = pages(review.src, *args.originals)
     counts = Counter()
     cases = {}
     brief = {}
@@ -131,6 +137,8 @@ def build(args):
             continue
         data = packet(review, row, args.proofs_dir)
         glyph = row["figure"]
+        if locations:
+            data["origin"] = locations[glyph]
         cases[glyph] = pack(data)
         results = [[p["tile"], p["assessment"]] for p in data["proposals"]]
         brief[glyph] = results
@@ -146,6 +154,7 @@ def build(args):
     )
     meta = {
         "phase": review.report["phase"],
+        "origins": origins,
         "catalog": review.report["source"],
         "report": checks["report"],
         "reference": review.report["reference"],
@@ -207,5 +216,12 @@ if __name__ == "__main__":
     for key in ("catalog", "report", "checks", "proofs_dir", "out"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--site", type=Path)
+    parser.add_argument(
+        "--originals",
+        type=Path,
+        nargs=2,
+        metavar=("REPERTOIRE_PDF", "ACGJM_ZIP"),
+        help="Check catalog page numbers and provisional codepoints with pdftotext",
+    )
     parser.add_argument("--data-only", action="store_true")
     build(parser.parse_args())
