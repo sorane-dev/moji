@@ -2,7 +2,10 @@ mod ai_catalog;
 mod build_font;
 mod export_site;
 mod kage_overlay;
+mod optical;
+mod option;
 mod parts_profile;
+mod preserve;
 mod serve;
 
 use std::collections::BTreeSet;
@@ -115,6 +118,8 @@ enum Command {
     },
     /// Build TrueType .ttf font(s) from KAGE glyphs (sample, full MJ, full GJ, or split MJ+GJ all volumes)
     BuildFont {
+        #[command(flatten)]
+        optical: option::OpticalArgs,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -714,6 +719,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         Command::BuildFont {
+            optical,
             dump,
             out,
             glyphs,
@@ -746,6 +752,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             build_font::run_build_font(
                 build_font::BuildFontArgs {
+                    optical,
                     dump,
                     out,
                     glyphs,

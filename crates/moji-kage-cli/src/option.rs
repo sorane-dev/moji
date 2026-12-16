@@ -1,0 +1,180 @@
+//! Experiment in a private build of the CLI. The optical model has no
+//! dependency on training samples, the display glyph, Python or the GPU.
+use crate::optical::{self, Pen, Response};
+use kurbo::BezPath;
+use moji_kage_engine::MinchoParams;
+use moji_kage_format::ExpandedStroke;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
+pub enum Weight {
+    Light,
+    Regular,
+    Medium,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
+pub enum Method {
+    Global,
+    Stroke,
+    Guarded,
+    Balanced,
+}
+#[derive(Debug, Clone, Copy, clap::Args, serde::Serialize)]
+pub struct OpticalArgs {
+    /// Mincho only. Regular follows the stock renderer and needs no model.
+    #[arg(long,value_enum,default_value_t=Weight::Regular)]
+    pub weight: Weight,
+    /// Use one calibrated setting, or infer separate changes for each stroke.
+    #[arg(long,value_enum,default_value_t=Method::Balanced)]
+    pub response: Method,
+    /// Also write the unhinted cubic CFF companion next to each TTF.
+    #[arg(long)]
+    pub otf: bool,
+}
+impl Default for OpticalArgs {
+    fn default() -> Self {
+        Self {
+            weight: Weight::Regular,
+            response: Method::Balanced,
+            otf: false,
+        }
+    }
+}
+pub struct Config {
+    pub args: OpticalArgs,
+    model: Option<Pen>,
+}
+impl Config {
+    pub fn new(args: OpticalArgs, gothic: bool) -> Result<Self, String> {
+        if gothic && args.weight != Weight::Regular {
+            return Err("weight trial is Mincho only".into());
+        }
+        let model = if args.weight == Weight::Regular {
+            None
+        } else {
+            Some(Pen::parse(include_bytes!("ink-weights.json"))?)
+        };
+        Ok(Self { args, model })
+    }
+    pub fn name(&self) -> (&'static str, u16) {
+        match self.args.weight {
+            Weight::Light => ("Light", 300),
+            Weight::Regular => ("Regular", 400),
+            Weight::Medium => ("Medium", 500),
+        }
+    }
+    pub fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
+        let net = self.model.as_ref()?;
+        let which = if self.args.weight == Weight::Light {
+            0
+        } else {
+            1
+        };
+        let a = optical::analyze(strokes, p);
+        let mode = match self.args.response {
+            Method::Global => Response::Global,
+            Method::Stroke | Method::Guarded | Method::Balanced => Response::Stroke,
+        };
+        let shifts = net.predict(&a, mode);
+        if self.args.response == Method::Balanced {
+            return Some(optical::assembled(
+                &crate::preserve::balanced(&a, p, &shifts, which).0,
+            ));
+        }
+        let layers = optical::apply(&shifts, &a, p, which);
+        let layers = if self.args.response == Method::Guarded {
+            crate::preserve::enforce(&a, p, layers, which).0
+        } else {
+            layers
+        };
+        Some(optical::assembled(&layers))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_kage_engine::raster::rasterize_path_u8;
+    use moji_kage_format::{MemoryGlyphStore, expand_kage};
+    use serde_json::{Value, json};
+
+    fn args(weight: Weight) -> OpticalArgs {
+        OpticalArgs {
+            weight,
+            response: Method::Balanced,
+            otf: false,
+        }
+    }
+
+    #[test]
+    fn regular_keeps_the_normal_renderer() {
+        for gothic in [true, false] {
+            let config = Config::new(args(Weight::Regular), gothic).unwrap();
+            assert_eq!(config.name(), ("Regular", 400));
+            assert!(config.model.is_none());
+            assert!(config.render(&[], &MinchoParams::default()).is_none());
+        }
+        assert!(Config::new(args(Weight::Light), true).is_err());
+        assert!(Config::new(args(Weight::Medium), true).is_err());
+    }
+
+    #[test]
+    fn reject_incomplete_or_unbounded_models() {
+        let bytes = include_bytes!("ink-weights.json");
+        assert!(Pen::parse(bytes).is_ok());
+        assert!(Pen::parse(&bytes[..12]).is_err());
+        for (path, value) in [
+            ("/format", json!(2)),
+            ("/scale/0", json!(0)),
+            ("/mean", json!([])),
+            ("/global/layers", json!([{}])),
+            ("/stroke/layers/1/bias", json!([])),
+            ("/stroke/layers/0/weight/9", json!([0.])),
+            ("/stroke/span/1/3", json!(1.5)),
+            ("/stroke/low/0/1", json!(-1.)),
+            ("/global/bias/0/2", json!(800.)),
+        ] {
+            let mut input: Value = serde_json::from_slice(bytes).unwrap();
+            *input.pointer_mut(path).unwrap() = value;
+            assert!(
+                Pen::parse(&serde_json::to_vec(&input).unwrap()).is_err(),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn apply_in_isolation_and_preserve_the_ink_order() {
+        let light = Config::new(args(Weight::Light), false).unwrap();
+        let medium = Config::new(args(Weight::Medium), false).unwrap();
+        assert_eq!(
+            (light.name(), medium.name()),
+            (("Light", 300), ("Medium", 500))
+        );
+        let p = MinchoParams::default();
+        for text in [
+            "1:0:0:15:25:185:25$1:0:0:25:95:175:95$1:0:0:9:175:191:175",
+            "1:0:0:32:16:32:188$1:0:0:100:21:100:177$1:0:0:166:10:166:188",
+        ] {
+            let s = expand_kage(&MemoryGlyphStore::new(), text, 12).strokes;
+            let a = optical::analyze(&s, &p);
+            assert_eq!(a.len(), 3);
+            assert!(
+                optical::features(&a)
+                    .iter()
+                    .all(|v| v.len() == 54 && v.iter().all(|q| q.is_finite()))
+            );
+            let base = optical::assembled(&optical::apply(&[[[0.; 5]; 2]; 3], &a, &p, 0));
+            let small = light.render(&s, &p).unwrap();
+            let large = medium.render(&s, &p).unwrap();
+            let area = |path: &BezPath| {
+                rasterize_path_u8(path, 192)
+                    .iter()
+                    .map(|x| *x as u32)
+                    .sum::<u32>()
+            };
+            assert!(area(&small) < area(&base) && area(&base) < area(&large));
+            assert_eq!(small, light.render(&s, &p).unwrap());
+            assert!(light.render(&[], &p).unwrap().is_empty());
+        }
+    }
+}
