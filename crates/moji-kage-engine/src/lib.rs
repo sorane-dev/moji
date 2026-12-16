@@ -9,7 +9,11 @@ pub mod brush;
 pub(crate) mod geometry;
 pub mod gothic;
 pub mod mincho;
+#[cfg(feature = "optical-weights")]
+pub mod optical;
 pub mod params;
+#[cfg(feature = "optical-weights")]
+mod preserve;
 #[cfg(feature = "raster")]
 pub mod raster;
 pub mod ribbon;

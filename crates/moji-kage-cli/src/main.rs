@@ -4,6 +4,7 @@ mod export_site;
 mod kage_overlay;
 mod parts_profile;
 mod serve;
+mod weight;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -11,8 +12,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use moji_kage_engine::{
-    GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_glyph,
-    render_gothic_glyph, to_svg_document,
+    GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_gothic_glyph,
+    to_svg_document,
 };
 use moji_kage_eval::gothic::{
     build_gothic_corpus, evaluate_gothic_corpus, tune_gothic_params, write_gothic_eval_outputs,
@@ -44,6 +45,9 @@ struct Cli {
 enum Command {
     /// Render a single KAGE glyph to SVG or PNG
     Render {
+        /// Static face. Light (300) and Medium (500) are available for Mincho.
+        #[arg(long, value_enum,default_value_t=weight::Weight::Regular)]
+        weight: weight::Weight,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -115,6 +119,9 @@ enum Command {
     },
     /// Build TrueType .ttf / OpenType CFF .otf / Collection .otc font(s) from KAGE glyphs
     BuildFont {
+        /// Static face. Light (300) and Medium (500) are available for Mincho.
+        #[arg(long, value_enum,default_value_t=weight::Weight::Regular)]
+        weight: weight::Weight,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -438,6 +445,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     match cli.command {
         Command::Render {
+            weight,
             dump,
             glyph,
             out,
@@ -470,6 +478,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
             let profiled = ProfiledGlyphStore::new(&store, active_profile);
             let exp = expand_glyph(&profiled, &glyph, 12);
+            let ink = weight::Config::new(weight, style == CliStyle::Gothic)?;
             let path = match style {
                 CliStyle::Mincho => {
                     let p = load_params(params.as_ref())?;
@@ -478,7 +487,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    render_glyph(&profiled, &glyph, &opts)?
+                    ink.outline(&exp.strokes, &opts)?
                 }
                 CliStyle::Gothic => {
                     let p = load_gothic_params(params.as_ref())?;
@@ -511,6 +520,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         CliStyle::Gothic => "gothic",
                     },
                     "profile": active_profile.map(|p| p.name.as_str()),
+                    "weight":weight, "weight_class":weight.metadata().1,
                     "expanded_strokes": exp.strokes.len(),
                     "missing_refs": exp.missing_refs,
                     "cycle_refs": exp.cycle_refs,
@@ -731,6 +741,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         Command::BuildFont {
+            weight,
             dump,
             out,
             glyphs,
@@ -771,6 +782,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             build_font::run_build_font(
                 build_font::BuildFontArgs {
+                    weight,
                     dump,
                     out,
                     glyphs,
