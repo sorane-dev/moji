@@ -469,20 +469,6 @@ fn build_shared_tables(
             NameId::COPYRIGHT_NOTICE,
             options.copyright.clone().into(),
         ),
-        NameRecord::new(
-            3,
-            1,
-            0x0409,
-            NameId::FAMILY_NAME,
-            options.family_name.clone().into(),
-        ),
-        NameRecord::new(
-            3,
-            1,
-            0x0409,
-            NameId::SUBFAMILY_NAME,
-            options.style_name.clone().into(),
-        ),
         NameRecord::new(3, 1, 0x0409, NameId::UNIQUE_ID, unique_id.into()),
         NameRecord::new(3, 1, 0x0409, NameId::FULL_NAME, full_name.clone().into()),
         NameRecord::new(
@@ -534,32 +520,41 @@ fn build_shared_tables(
             license_url.clone().into(),
         ));
     }
+    // IDs 1 and 2 are style-linking names for legacy four-face menus.
+    // Light and Medium are separate style-link groups, but share one
+    // typographic family (IDs 16 and 17) in capable applications.
+    // Preserve existing Regular and other user-defined name records.
+    let extended = matches!(
+        (options.weight_class, options.style_name.as_str()),
+        (300, "Light") | (500, "Medium")
+    );
+    let mut names = |language, family: &str, style: &str| {
+        let mut add = |id, text: &str| {
+            name_records.push(NameRecord::new(3, 1, language, id, text.to_owned().into()))
+        };
+        if extended {
+            add(NameId::FAMILY_NAME, &format!("{family} {style}"));
+            add(NameId::SUBFAMILY_NAME, "Regular");
+            add(NameId::TYPOGRAPHIC_FAMILY_NAME, family);
+            add(NameId::TYPOGRAPHIC_SUBFAMILY_NAME, style);
+        } else {
+            add(NameId::FAMILY_NAME, family);
+            add(NameId::SUBFAMILY_NAME, style);
+        }
+    };
+    names(0x0409, &options.family_name, &options.style_name);
     if let Some(ref fam_ja) = options.family_name_ja {
         let sub_ja = options
             .style_name_ja
             .as_deref()
             .unwrap_or(&options.style_name);
-        let full_ja = format!("{fam_ja} {sub_ja}");
-        name_records.push(NameRecord::new(
-            3,
-            1,
-            0x0411,
-            NameId::FAMILY_NAME,
-            fam_ja.clone().into(),
-        ));
-        name_records.push(NameRecord::new(
-            3,
-            1,
-            0x0411,
-            NameId::SUBFAMILY_NAME,
-            sub_ja.to_string().into(),
-        ));
+        names(0x0411, fam_ja, sub_ja);
         name_records.push(NameRecord::new(
             3,
             1,
             0x0411,
             NameId::FULL_NAME,
-            full_ja.into(),
+            format!("{fam_ja} {sub_ja}").into(),
         ));
     }
     name_records.sort();
@@ -806,6 +801,26 @@ pub fn build_otf(
     ivs_mappings: &[IvsMapping],
     options: &FontBuildOptions,
 ) -> Result<Vec<u8>, FontBuildError> {
+    build_otf_impl(entries, ivs_mappings, options, false)
+}
+
+/// As in [`build_otf`], with short collinear retraces trimmed after
+/// quantization and before hint selection. Useful for adjusted strokes.
+/// Does not alter the standard export path or require flattening curves.
+pub fn build_otf_with_retrace_trim(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+) -> Result<Vec<u8>, FontBuildError> {
+    build_otf_impl(entries, ivs_mappings, options, true)
+}
+
+fn build_otf_impl(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+    trim_retraces: bool,
+) -> Result<Vec<u8>, FontBuildError> {
     let total_glyphs = 1 + entries.len();
     if total_glyphs > u16::MAX as usize {
         return Err(FontBuildError::TooManyGlyphs {
@@ -882,7 +897,7 @@ pub fn build_otf(
             .map(|(entry, &kind)| {
                 let fd_idx = kind_to_fd_idx(kind);
                 let (def_w, nom_w) = kind.default_nominal_widths(m);
-                bezpath_to_cff_glyph_configured(
+                crate::cff::bezpath_to_cff_glyph_with_trim(
                     &entry.name,
                     &entry.path,
                     m,
@@ -892,6 +907,7 @@ pub fn build_otf(
                     cff_hint,
                     simplify,
                     fd_idx,
+                    trim_retraces,
                 )
             })
             .collect::<Result<Vec<_>, _>>()?
@@ -904,7 +920,7 @@ pub fn build_otf(
         .map(|(entry, &kind)| {
             let fd_idx = kind_to_fd_idx(kind);
             let (def_w, nom_w) = kind.default_nominal_widths(m);
-            bezpath_to_cff_glyph_configured(
+            crate::cff::bezpath_to_cff_glyph_with_trim(
                 &entry.name,
                 &entry.path,
                 m,
@@ -914,6 +930,7 @@ pub fn build_otf(
                 cff_hint,
                 simplify,
                 fd_idx,
+                trim_retraces,
             )
         })
         .collect::<Result<Vec<_>, _>>()?;

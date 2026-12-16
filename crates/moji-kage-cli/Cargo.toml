@@ -13,10 +13,10 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 kurbo.workspace = true
-moji-kage-engine.workspace = true
+moji-kage-engine = { workspace = true, default-features = true, features = ["optical-weights"] }
 moji-kage-eval.workspace = true
 moji-kage-font = { workspace = true, features = ["parallel", "verify-raster"] }
-moji-kage-format.workspace = true
+moji-kage-format = { workspace = true, default-features = true }
 png.workspace = true
 rayon.workspace = true
 serde.workspace = true

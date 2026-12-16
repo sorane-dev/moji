@@ -1,0 +1,1423 @@
+{
+ "format": 1,
+ "weights": [
+  300,
+  400,
+  500
+ ],
+ "sha256": [
+  "c7cc50cbd2b3187ee610c7a5386a5f93d134ee3b13b95fa45339313a2da0e826",
+  "d57689ec163fec44e1c190f22e3561de2a8f4a33daa0f816bd8d523b0d0020b1",
+  "e867f788c048cfb48f06276f9c9d01bb7e1db8a05b399ad9195dbd57d7233559"
+ ],
+ "freetype": [
+  2,
+  14,
+  2
+ ],
+ "ppem": 800,
+ "em": 200,
+ "probes": [
+  {
+   "cross": {
+    "vertical": 9.67267156862745,
+    "horizontal": 6.055882352941176,
+    "ratio": 1.5972357131293506
+   },
+   "uroko": {
+    "一": {
+     "horizontal": 6.152941176470589,
+     "height": 9.75,
+     "extraInk": 108.95931372549019
+    },
+    "二": {
+     "horizontal": 6.152941176470589,
+     "height": 10.0,
+     "extraInk": 106.92156862745098
+    },
+    "三": {
+     "horizontal": 6.055882352941176,
+     "height": 9.75,
+     "extraInk": 103.18235294117648
+    },
+    "丁": {
+     "horizontal": 6.055882352941176,
+     "height": 9.75,
+     "extraInk": 104.73357843137255
+    },
+    "土": {
+     "horizontal": 6.0549019607843135,
+     "height": 10.0,
+     "extraInk": 109.82475490196079
+    },
+    "王": {
+     "horizontal": 5.957843137254902,
+     "height": 10.0,
+     "extraInk": 106.17107843137255
+    },
+    "木": {
+     "horizontal": 6.0549019607843135,
+     "height": 10.0,
+     "extraInk": 109.90024509803922
+    },
+    "十": {
+     "horizontal": 6.055882352941176,
+     "height": 9.75,
+     "extraInk": 105.26789215686274
+    }
+   },
+   "hane": {
+    "丁": {
+     "shaft": 9.864705882352942,
+     "overhang": 30.5,
+     "extraInk": 150.63553921568626
+    },
+    "寸": {
+     "shaft": 9.864705882352942,
+     "overhang": 31.5,
+     "extraInk": 157.8718137254902
+    },
+    "于": {
+     "shaft": 9.864705882352942,
+     "overhang": 30.75,
+     "extraInk": 153.09950980392156
+    },
+    "水": {
+     "shaft": 9.961764705882352,
+     "overhang": 32.25,
+     "extraInk": 162.56936274509803
+    },
+    "子": {
+     "shaft": 9.961764705882352,
+     "overhang": 32.0,
+     "extraInk": 159.5049019607843
+    },
+    "手": {
+     "shaft": 9.864705882352942,
+     "overhang": 30.75,
+     "extraInk": 152.5441176470588
+    },
+    "才": {
+     "shaft": 9.961764705882352,
+     "overhang": 31.5,
+     "extraInk": 160.56593137254902
+    },
+    "寺": {
+     "shaft": 10.058823529411764,
+     "overhang": 30.75,
+     "extraInk": 154.76029411764705
+    },
+    "永": {
+     "shaft": 9.961764705882352,
+     "overhang": 32.25,
+     "extraInk": 162.93406862745098
+    },
+    "可": {
+     "shaft": 9.863725490196078,
+     "overhang": 30.75,
+     "extraInk": 156.165931372549
+    },
+    "事": {
+     "shaft": 9.864705882352942,
+     "overhang": 31.25,
+     "extraInk": 155.2877450980392
+    },
+    "刊": {
+     "shaft": 9.961764705882352,
+     "overhang": 32.0,
+     "extraInk": 160.68455882352941
+    }
+   },
+   "medians": {
+    "uroko": {
+     "horizontal": 6.055882352941176,
+     "height": 9.875,
+     "extraInk": 106.54632352941177
+    },
+    "hane": {
+     "shaft": 9.913235294117648,
+     "overhang": 31.375,
+     "extraInk": 157.0188725490196
+    }
+   },
+   "counters": {
+    "24": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.2708333333333333,
+      "ink": 0.09408360566448801
+     },
+     "田": {
+      "black": 1,
+      "white": 0,
+      "innerInkFreeArea": 0.0,
+      "ink": 0.1599400871459695
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3125,
+      "ink": 0.12146650326797385
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.2916666666666667,
+      "ink": 0.1378472222222222
+     },
+     "間": {
+      "black": 5,
+      "white": 1,
+      "innerInkFreeArea": 0.020833333333333332,
+      "ink": 0.20716230936819172
+     },
+     "晶": {
+      "black": 3,
+      "white": 4,
+      "innerInkFreeArea": 0.13194444444444445,
+      "ink": 0.17968409586056644
+     },
+     "議": {
+      "black": 6,
+      "white": 0,
+      "innerInkFreeArea": 0.0,
+      "ink": 0.2485498366013072
+     },
+     "鬱": {
+      "black": 6,
+      "white": 10,
+      "innerInkFreeArea": 0.04513888888888889,
+      "ink": 0.3191244553376906
+     },
+     "驚": {
+      "black": 7,
+      "white": 4,
+      "innerInkFreeArea": 0.050347222222222224,
+      "ink": 0.26433823529411765
+     },
+     "鑑": {
+      "black": 4,
+      "white": 6,
+      "innerInkFreeArea": 0.07118055555555555,
+      "ink": 0.266489651416122
+     },
+     "譲": {
+      "black": 6,
+      "white": 4,
+      "innerInkFreeArea": 0.052083333333333336,
+      "ink": 0.24023011982570808
+     },
+     "薔": {
+      "black": 4,
+      "white": 2,
+      "innerInkFreeArea": 0.06770833333333333,
+      "ink": 0.2337894880174292
+     },
+     "警": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.04861111111111111,
+      "ink": 0.26332380174291936
+     },
+     "齋": {
+      "black": 3,
+      "white": 1,
+      "innerInkFreeArea": 0.008680555555555556,
+      "ink": 0.2304057734204793
+     },
+     "顔": {
+      "black": 10,
+      "white": 1,
+      "innerInkFreeArea": 0.0625,
+      "ink": 0.23372821350762527
+     }
+    },
+    "192": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.279296875,
+      "ink": 0.09393329163262526
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.3493109809027778,
+      "ink": 0.15924053649237474
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3150770399305556,
+      "ink": 0.12074886812363834
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.3046603732638889,
+      "ink": 0.13688810593681916
+     },
+     "間": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.1353081597222222,
+      "ink": 0.20572150735294117
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.20076497395833334,
+      "ink": 0.17887295326116556
+     },
+     "議": {
+      "black": 8,
+      "white": 1,
+      "innerInkFreeArea": 0.0234375,
+      "ink": 0.2477125246800109
+     },
+     "鬱": {
+      "black": 6,
+      "white": 4,
+      "innerInkFreeArea": 0.046468098958333336,
+      "ink": 0.317431640625
+     },
+     "驚": {
+      "black": 6,
+      "white": 8,
+      "innerInkFreeArea": 0.08704969618055555,
+      "ink": 0.26340326712282136
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.08477105034722222,
+      "ink": 0.26504874302151415
+     },
+     "譲": {
+      "black": 8,
+      "white": 3,
+      "innerInkFreeArea": 0.042317708333333336,
+      "ink": 0.2393136616625817
+     },
+     "薔": {
+      "black": 6,
+      "white": 2,
+      "innerInkFreeArea": 0.10883246527777778,
+      "ink": 0.23274420445261437
+     },
+     "警": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.052327473958333336,
+      "ink": 0.2620500153186274
+     },
+     "齋": {
+      "black": 6,
+      "white": 3,
+      "innerInkFreeArea": 0.04977756076388889,
+      "ink": 0.22925240842864925
+     },
+     "顔": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.08360460069444445,
+      "ink": 0.23291526245915034
+     }
+    },
+    "800": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.27945,
+      "ink": 0.09389995710784314
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.3487703125,
+      "ink": 0.1591658149509804
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3142125,
+      "ink": 0.12069761642156863
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.3042375,
+      "ink": 0.13683265318627452
+     },
+     "間": {
+      "black": 4,
+      "white": 6,
+      "innerInkFreeArea": 0.13579375,
+      "ink": 0.20563891544117646
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.200065625,
+      "ink": 0.1787820343137255
+     },
+     "議": {
+      "black": 9,
+      "white": 1,
+      "innerInkFreeArea": 0.0231,
+      "ink": 0.24762770833333334
+     },
+     "鬱": {
+      "black": 6,
+      "white": 3,
+      "innerInkFreeArea": 0.0471296875,
+      "ink": 0.31729893382352936
+     },
+     "驚": {
+      "black": 6,
+      "white": 10,
+      "innerInkFreeArea": 0.0883546875,
+      "ink": 0.2632652267156863
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.0840515625,
+      "ink": 0.26497471813725487
+     },
+     "譲": {
+      "black": 9,
+      "white": 3,
+      "innerInkFreeArea": 0.0417578125,
+      "ink": 0.23923931985294117
+     },
+     "薔": {
+      "black": 6,
+      "white": 2,
+      "innerInkFreeArea": 0.1063078125,
+      "ink": 0.23265018382352942
+     },
+     "警": {
+      "black": 6,
+      "white": 5,
+      "innerInkFreeArea": 0.0519015625,
+      "ink": 0.2619241053921568
+     },
+     "齋": {
+      "black": 6,
+      "white": 5,
+      "innerInkFreeArea": 0.04735625,
+      "ink": 0.22917395833333334
+     },
+     "顔": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.0856171875,
+      "ink": 0.23281679534313726
+     }
+    }
+   }
+  },
+  {
+   "cross": {
+    "vertical": 12.112459150326798,
+    "horizontal": 6.055882352941176,
+    "ratio": 2.000114672710593
+   },
+   "uroko": {
+    "一": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 131.23210784313724
+    },
+    "二": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 128.31911764705882
+    },
+    "三": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 124.86911764705883
+    },
+    "丁": {
+     "horizontal": 6.055882352941176,
+     "height": 10.75,
+     "extraInk": 125.62303921568628
+    },
+    "土": {
+     "horizontal": 6.0549019607843135,
+     "height": 11.0,
+     "extraInk": 129.70955882352942
+    },
+    "王": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 127.3857843137255
+    },
+    "木": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 124.15735294117647
+    },
+    "十": {
+     "horizontal": 6.055882352941176,
+     "height": 10.75,
+     "extraInk": 125.88970588235294
+    }
+   },
+   "hane": {
+    "丁": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 174.45882352941177
+    },
+    "寸": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 175.17843137254903
+    },
+    "于": {
+     "shaft": 12.011764705882353,
+     "overhang": 30.25,
+     "extraInk": 173.67254901960786
+    },
+    "水": {
+     "shaft": 12.109803921568627,
+     "overhang": 30.25,
+     "extraInk": 174.98259803921567
+    },
+    "子": {
+     "shaft": 12.109803921568627,
+     "overhang": 30.25,
+     "extraInk": 174.98259803921567
+    },
+    "手": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 173.85612745098038
+    },
+    "才": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 176.50245098039215
+    },
+    "寺": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 173.37279411764706
+    },
+    "永": {
+     "shaft": 12.109803921568627,
+     "overhang": 30.25,
+     "extraInk": 175.74730392156863
+    },
+    "可": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 172.65980392156862
+    },
+    "事": {
+     "shaft": 11.81764705882353,
+     "overhang": 29.5,
+     "extraInk": 167.30171568627452
+    },
+    "刊": {
+     "shaft": 12.109803921568627,
+     "overhang": 30.25,
+     "extraInk": 173.67867647058824
+    }
+   },
+   "medians": {
+    "uroko": {
+     "horizontal": 6.152941176470589,
+     "height": 10.75,
+     "extraInk": 126.63774509803922
+    },
+    "hane": {
+     "shaft": 12.012745098039217,
+     "overhang": 30.25,
+     "extraInk": 174.15747549019608
+    }
+   },
+   "counters": {
+    "24": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.25,
+      "ink": 0.10778867102396514
+     },
+     "田": {
+      "black": 1,
+      "white": 0,
+      "innerInkFreeArea": 0.0,
+      "ink": 0.18247549019607842
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3125,
+      "ink": 0.13714596949891067
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.2916666666666667,
+      "ink": 0.153724128540305
+     },
+     "間": {
+      "black": 5,
+      "white": 1,
+      "innerInkFreeArea": 0.020833333333333332,
+      "ink": 0.23304738562091504
+     },
+     "晶": {
+      "black": 3,
+      "white": 4,
+      "innerInkFreeArea": 0.13194444444444445,
+      "ink": 0.19925108932461874
+     },
+     "議": {
+      "black": 5,
+      "white": 1,
+      "innerInkFreeArea": 0.015625,
+      "ink": 0.27061546840958606
+     },
+     "鬱": {
+      "black": 4,
+      "white": 12,
+      "innerInkFreeArea": 0.08159722222222222,
+      "ink": 0.34556100217864927
+     },
+     "驚": {
+      "black": 6,
+      "white": 5,
+      "innerInkFreeArea": 0.059027777777777776,
+      "ink": 0.28526688453159044
+     },
+     "鑑": {
+      "black": 3,
+      "white": 7,
+      "innerInkFreeArea": 0.07465277777777778,
+      "ink": 0.28999863834422657
+     },
+     "譲": {
+      "black": 6,
+      "white": 6,
+      "innerInkFreeArea": 0.078125,
+      "ink": 0.25949754901960786
+     },
+     "薔": {
+      "black": 3,
+      "white": 3,
+      "innerInkFreeArea": 0.06944444444444445,
+      "ink": 0.25512663398692814
+     },
+     "警": {
+      "black": 3,
+      "white": 3,
+      "innerInkFreeArea": 0.043402777777777776,
+      "ink": 0.2796296296296296
+     },
+     "齋": {
+      "black": 3,
+      "white": 3,
+      "innerInkFreeArea": 0.041666666666666664,
+      "ink": 0.2528799019607843
+     },
+     "顔": {
+      "black": 10,
+      "white": 1,
+      "innerInkFreeArea": 0.059027777777777776,
+      "ink": 0.2586601307189542
+     }
+    },
+    "192": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.2738986545138889,
+      "ink": 0.10763229336873639
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.3308919270833333,
+      "ink": 0.18194231685729848
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3059895833333333,
+      "ink": 0.1369634225217865
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.2957899305555556,
+      "ink": 0.1532435066040305
+     },
+     "間": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.1320529513888889,
+      "ink": 0.23224368957652505
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.1912163628472222,
+      "ink": 0.1985010084763072
+     },
+     "議": {
+      "black": 8,
+      "white": 1,
+      "innerInkFreeArea": 0.021701388888888888,
+      "ink": 0.2694414658224401
+     },
+     "鬱": {
+      "black": 5,
+      "white": 2,
+      "innerInkFreeArea": 0.04283311631944445,
+      "ink": 0.34398509837962965
+     },
+     "驚": {
+      "black": 5,
+      "white": 7,
+      "innerInkFreeArea": 0.0671115451388889,
+      "ink": 0.2841694750816993
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.0761447482638889,
+      "ink": 0.28860517514297385
+     },
+     "譲": {
+      "black": 8,
+      "white": 3,
+      "innerInkFreeArea": 0.03919813368055555,
+      "ink": 0.25899203431372547
+     },
+     "薔": {
+      "black": 6,
+      "white": 2,
+      "innerInkFreeArea": 0.10321723090277778,
+      "ink": 0.25356541053921566
+     },
+     "警": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.050211588541666664,
+      "ink": 0.27889731413398694
+     },
+     "齋": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.044596354166666664,
+      "ink": 0.25142112183415033
+     },
+     "顔": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.0835232204861111,
+      "ink": 0.2574758093341503
+     }
+    },
+    "800": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.2742703125,
+      "ink": 0.10759089460784313
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.3353390625,
+      "ink": 0.18186988970588233
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3074703125,
+      "ink": 0.1369175
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.29766875,
+      "ink": 0.15319228553921568
+     },
+     "間": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.12995625,
+      "ink": 0.23213262867647058
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.191778125,
+      "ink": 0.1984117218137255
+     },
+     "議": {
+      "black": 8,
+      "white": 1,
+      "innerInkFreeArea": 0.0218625,
+      "ink": 0.26934583333333334
+     },
+     "鬱": {
+      "black": 6,
+      "white": 2,
+      "innerInkFreeArea": 0.043384375,
+      "ink": 0.34386686274509803
+     },
+     "驚": {
+      "black": 6,
+      "white": 8,
+      "innerInkFreeArea": 0.083521875,
+      "ink": 0.28404199142156866
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.0775078125,
+      "ink": 0.28851520833333333
+     },
+     "譲": {
+      "black": 8,
+      "white": 3,
+      "innerInkFreeArea": 0.0395125,
+      "ink": 0.2589151409313726
+     },
+     "薔": {
+      "black": 6,
+      "white": 2,
+      "innerInkFreeArea": 0.1021,
+      "ink": 0.2534870159313725
+     },
+     "警": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.049378125,
+      "ink": 0.27878127450980394
+     },
+     "齋": {
+      "black": 5,
+      "white": 4,
+      "innerInkFreeArea": 0.044934375,
+      "ink": 0.25133932598039216
+     },
+     "顔": {
+      "black": 8,
+      "white": 3,
+      "innerInkFreeArea": 0.0826859375,
+      "ink": 0.25737482843137255
+     }
+    }
+   }
+  },
+  {
+   "cross": {
+    "vertical": 15.04562908496732,
+    "horizontal": 6.446078431372549,
+    "ratio": 2.3340747782002533
+   },
+   "uroko": {
+    "一": {
+     "horizontal": 6.152941176470589,
+     "height": 12.25,
+     "extraInk": 168.1482843137255
+    },
+    "二": {
+     "horizontal": 6.152941176470589,
+     "height": 12.25,
+     "extraInk": 162.76911764705883
+    },
+    "三": {
+     "horizontal": 6.250980392156863,
+     "height": 12.0,
+     "extraInk": 159.82009803921568
+    },
+    "丁": {
+     "horizontal": 6.25,
+     "height": 12.0,
+     "extraInk": 158.54901960784315
+    },
+    "土": {
+     "horizontal": 6.250980392156863,
+     "height": 12.0,
+     "extraInk": 155.43088235294118
+    },
+    "王": {
+     "horizontal": 6.349019607843137,
+     "height": 12.0,
+     "extraInk": 162.0063725490196
+    },
+    "木": {
+     "horizontal": 6.349019607843137,
+     "height": 12.0,
+     "extraInk": 154.95661764705883
+    },
+    "十": {
+     "horizontal": 6.446078431372549,
+     "height": 12.0,
+     "extraInk": 161.97401960784313
+    }
+   },
+   "hane": {
+    "丁": {
+     "shaft": 14.845098039215687,
+     "overhang": 29.5,
+     "extraInk": 198.44828431372548
+    },
+    "寸": {
+     "shaft": 14.845098039215687,
+     "overhang": 28.0,
+     "extraInk": 184.36274509803923
+    },
+    "于": {
+     "shaft": 14.845098039215687,
+     "overhang": 29.25,
+     "extraInk": 196.3799019607843
+    },
+    "水": {
+     "shaft": 14.649019607843137,
+     "overhang": 27.75,
+     "extraInk": 185.6264705882353
+    },
+    "子": {
+     "shaft": 14.845098039215687,
+     "overhang": 28.0,
+     "extraInk": 183.91127450980392
+    },
+    "手": {
+     "shaft": 14.74705882352941,
+     "overhang": 29.0,
+     "extraInk": 195.12941176470588
+    },
+    "才": {
+     "shaft": 14.74705882352941,
+     "overhang": 28.0,
+     "extraInk": 186.3046568627451
+    },
+    "寺": {
+     "shaft": 14.550980392156863,
+     "overhang": 29.25,
+     "extraInk": 196.0389705882353
+    },
+    "永": {
+     "shaft": 14.649019607843137,
+     "overhang": 28.25,
+     "extraInk": 185.71470588235294
+    },
+    "可": {
+     "shaft": 14.74705882352941,
+     "overhang": 29.25,
+     "extraInk": 199.33063725490197
+    },
+    "事": {
+     "shaft": 14.35686274509804,
+     "overhang": 27.5,
+     "extraInk": 177.34411764705882
+    },
+    "刊": {
+     "shaft": 14.649019607843137,
+     "overhang": 28.25,
+     "extraInk": 187.04681372549018
+    }
+   },
+   "medians": {
+    "uroko": {
+     "horizontal": 6.250980392156863,
+     "height": 12.0,
+     "extraInk": 160.8970588235294
+    },
+    "hane": {
+     "shaft": 14.74705882352941,
+     "overhang": 28.25,
+     "extraInk": 186.67573529411766
+    }
+   },
+   "counters": {
+    "24": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.25,
+      "ink": 0.12627995642701523
+     },
+     "田": {
+      "black": 1,
+      "white": 0,
+      "innerInkFreeArea": 0.0,
+      "ink": 0.2122072440087146
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.3107638888888889,
+      "ink": 0.16007625272331155
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.2881944444444444,
+      "ink": 0.17587826797385622
+     },
+     "間": {
+      "black": 5,
+      "white": 1,
+      "innerInkFreeArea": 0.017361111111111112,
+      "ink": 0.268218954248366
+     },
+     "晶": {
+      "black": 3,
+      "white": 4,
+      "innerInkFreeArea": 0.12152777777777778,
+      "ink": 0.2246391612200436
+     },
+     "議": {
+      "black": 4,
+      "white": 1,
+      "innerInkFreeArea": 0.015625,
+      "ink": 0.29983660130718953
+     },
+     "鬱": {
+      "black": 3,
+      "white": 14,
+      "innerInkFreeArea": 0.11979166666666667,
+      "ink": 0.3785675381263617
+     },
+     "驚": {
+      "black": 6,
+      "white": 5,
+      "innerInkFreeArea": 0.04861111111111111,
+      "ink": 0.3130787037037037
+     },
+     "鑑": {
+      "black": 3,
+      "white": 7,
+      "innerInkFreeArea": 0.07118055555555555,
+      "ink": 0.3207924836601307
+     },
+     "譲": {
+      "black": 6,
+      "white": 6,
+      "innerInkFreeArea": 0.06944444444444445,
+      "ink": 0.28485838779956424
+     },
+     "薔": {
+      "black": 3,
+      "white": 4,
+      "innerInkFreeArea": 0.0625,
+      "ink": 0.28075980392156863
+     },
+     "警": {
+      "black": 2,
+      "white": 4,
+      "innerInkFreeArea": 0.09895833333333333,
+      "ink": 0.3006604030501089
+     },
+     "齋": {
+      "black": 3,
+      "white": 3,
+      "innerInkFreeArea": 0.03993055555555555,
+      "ink": 0.2811342592592593
+     },
+     "顔": {
+      "black": 6,
+      "white": 1,
+      "innerInkFreeArea": 0.057291666666666664,
+      "ink": 0.2898148148148148
+     }
+    },
+    "192": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.2658420138888889,
+      "ink": 0.1257522084354575
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.3184678819444444,
+      "ink": 0.2112220647807734
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.2962239583333333,
+      "ink": 0.15936914913534858
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.2863226996527778,
+      "ink": 0.1754957278050109
+     },
+     "間": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.12152777777777778,
+      "ink": 0.2676464205473856
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.1806098090277778,
+      "ink": 0.22465735209014162
+     },
+     "議": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.019395616319444444,
+      "ink": 0.29840271395016343
+     },
+     "鬱": {
+      "black": 5,
+      "white": 5,
+      "innerInkFreeArea": 0.043619791666666664,
+      "ink": 0.3771718409586057
+     },
+     "驚": {
+      "black": 4,
+      "white": 7,
+      "innerInkFreeArea": 0.062093098958333336,
+      "ink": 0.31127121204384534
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.06941731770833333,
+      "ink": 0.3192238136574074
+     },
+     "譲": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.03542751736111111,
+      "ink": 0.2843796806917211
+     },
+     "薔": {
+      "black": 5,
+      "white": 2,
+      "innerInkFreeArea": 0.09564887152777778,
+      "ink": 0.27976983762254903
+     },
+     "警": {
+      "black": 4,
+      "white": 3,
+      "innerInkFreeArea": 0.04562717013888889,
+      "ink": 0.30000691465822443
+     },
+     "齋": {
+      "black": 5,
+      "white": 3,
+      "innerInkFreeArea": 0.042046440972222224,
+      "ink": 0.2801890786696623
+     },
+     "顔": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.07698567708333333,
+      "ink": 0.2890976051879085
+     }
+    },
+    "800": {
+     "口": {
+      "black": 1,
+      "white": 1,
+      "innerInkFreeArea": 0.265225,
+      "ink": 0.12571677696078432
+     },
+     "田": {
+      "black": 1,
+      "white": 4,
+      "innerInkFreeArea": 0.316171875,
+      "ink": 0.21115301470588235
+     },
+     "日": {
+      "black": 1,
+      "white": 2,
+      "innerInkFreeArea": 0.29628125,
+      "ink": 0.15933026348039214
+     },
+     "目": {
+      "black": 1,
+      "white": 3,
+      "innerInkFreeArea": 0.28559375,
+      "ink": 0.17543444852941176
+     },
+     "間": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.120140625,
+      "ink": 0.26756707720588235
+     },
+     "晶": {
+      "black": 3,
+      "white": 6,
+      "innerInkFreeArea": 0.181046875,
+      "ink": 0.22457506740196076
+     },
+     "議": {
+      "black": 8,
+      "white": 1,
+      "innerInkFreeArea": 0.01935,
+      "ink": 0.2983207107843137
+     },
+     "鬱": {
+      "black": 5,
+      "white": 2,
+      "innerInkFreeArea": 0.0391765625,
+      "ink": 0.37707572303921566
+     },
+     "驚": {
+      "black": 4,
+      "white": 7,
+      "innerInkFreeArea": 0.062490625,
+      "ink": 0.3111581801470588
+     },
+     "鑑": {
+      "black": 7,
+      "white": 6,
+      "innerInkFreeArea": 0.0699609375,
+      "ink": 0.3191616053921569
+     },
+     "譲": {
+      "black": 8,
+      "white": 3,
+      "innerInkFreeArea": 0.0357,
+      "ink": 0.28430829044117645
+     },
+     "薔": {
+      "black": 5,
+      "white": 6,
+      "innerInkFreeArea": 0.0971953125,
+      "ink": 0.2796749080882353
+     },
+     "警": {
+      "black": 6,
+      "white": 3,
+      "innerInkFreeArea": 0.0465125,
+      "ink": 0.29991095588235295
+     },
+     "齋": {
+      "black": 5,
+      "white": 4,
+      "innerInkFreeArea": 0.0413359375,
+      "ink": 0.2801279779411765
+     },
+     "顔": {
+      "black": 7,
+      "white": 3,
+      "innerInkFreeArea": 0.077625,
+      "ink": 0.28903071691176474
+     }
+    }
+   }
+  }
+ ],
+ "ivs": {
+  "pairs": 8261,
+  "sizes": {
+   "16": {
+    "identical": [
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     }
+    ],
+    "underHalfPixel": [
+     {
+      "count": 15,
+      "new": 0,
+      "recovered": 2,
+      "examples": []
+     },
+     {
+      "count": 17,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 14,
+      "new": 0,
+      "recovered": 3,
+      "examples": []
+     }
+    ],
+    "underOnePercent": [
+     {
+      "count": 19,
+      "new": 0,
+      "recovered": 12,
+      "examples": []
+     },
+     {
+      "count": 31,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 25,
+      "new": 2,
+      "recovered": 8,
+      "examples": [
+       "U+8074/base/U+E0103",
+       "U+8DF3/base/U+E0103"
+      ]
+     }
+    ]
+   },
+   "24": {
+    "identical": [
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     }
+    ],
+    "underHalfPixel": [
+     {
+      "count": 11,
+      "new": 1,
+      "recovered": 0,
+      "examples": [
+       "U+9E9F/base/U+E0105"
+      ]
+     },
+     {
+      "count": 10,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 9,
+      "new": 0,
+      "recovered": 1,
+      "examples": []
+     }
+    ],
+    "underOnePercent": [
+     {
+      "count": 18,
+      "new": 0,
+      "recovered": 10,
+      "examples": []
+     },
+     {
+      "count": 28,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 21,
+      "new": 1,
+      "recovered": 8,
+      "examples": [
+       "U+9175/base/U+E0102"
+      ]
+     }
+    ]
+   },
+   "128": {
+    "identical": [
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     }
+    ],
+    "underHalfPixel": [
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 8,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     }
+    ],
+    "underOnePercent": [
+     {
+      "count": 17,
+      "new": 0,
+      "recovered": 9,
+      "examples": []
+     },
+     {
+      "count": 26,
+      "new": 0,
+      "recovered": 0,
+      "examples": []
+     },
+     {
+      "count": 19,
+      "new": 0,
+      "recovered": 7,
+      "examples": []
+     }
+    ]
+   }
+  }
+ }
+}

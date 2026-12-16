@@ -17,8 +17,8 @@ pub mod verify;
 pub mod vertical;
 
 pub use builder::{
-    FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf, build_ttf,
-    compute_unicode_ranges,
+    FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf,
+    build_otf_with_retrace_trim, build_ttf, compute_unicode_ranges,
 };
 pub use cff::{
     CffGlyphData, CffKeying, bezpath_to_cff_glyph, bezpath_to_cff_glyph_configured,

@@ -23,8 +23,8 @@ skrifa = { workspace = true, optional = true }
 tiny-skia = { workspace = true, optional = true }
 
 [dev-dependencies]
-moji-kage-engine.workspace = true
-moji-kage-format.workspace = true
+moji-kage-engine = { workspace = true, default-features = true }
+moji-kage-format = { workspace = true, default-features = true }
 read-fonts.workspace = true
 skrifa.workspace = true
 tiny-skia.workspace = true

@@ -1,3 +1,5 @@
+mod retrace;
+
 use std::collections::HashMap;
 
 use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
@@ -158,6 +160,33 @@ pub fn bezpath_to_cff_glyph_configured(
     simplify: bool,
     fd_index: u8,
 ) -> Result<CffGlyphData, FontBuildError> {
+    bezpath_to_cff_glyph_with_trim(
+        name,
+        path,
+        metrics,
+        advance_width,
+        default_width_x,
+        nominal_width_x,
+        hinting,
+        simplify,
+        fd_index,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn bezpath_to_cff_glyph_with_trim(
+    name: &str,
+    path: &BezPath,
+    metrics: &FontMetrics,
+    advance_width: Option<u16>,
+    default_width_x: u16,
+    nominal_width_x: u16,
+    hinting: CffHinting,
+    simplify: bool,
+    fd_index: u8,
+    trim_retraces: bool,
+) -> Result<CffGlyphData, FontBuildError> {
     let aw = advance_width.unwrap_or(default_width_x);
     let width_delta = if aw != default_width_x {
         Some(i32::from(aw) - i32::from(nominal_width_x))
@@ -165,7 +194,7 @@ pub fn bezpath_to_cff_glyph_configured(
         None
     };
 
-    let (contours, bbox) = quantize_em_contours(name, path, metrics, simplify)?;
+    let (contours, bbox) = quantize_em_contours(name, path, metrics, simplify, trim_retraces)?;
     if contours.is_empty() {
         let mut cs = Vec::with_capacity(4);
         if let Some(wd) = width_delta {
@@ -214,7 +243,7 @@ pub(crate) fn decode_quant_contours_for_test(
     path: &BezPath,
     metrics: &FontMetrics,
 ) -> Vec<QuantContour> {
-    quantize_em_contours("test", path, metrics, false)
+    quantize_em_contours("test", path, metrics, false, false)
         .map(|(c, _)| c)
         .unwrap_or_default()
 }
@@ -224,6 +253,7 @@ fn quantize_em_contours(
     path: &BezPath,
     metrics: &FontMetrics,
     simplify: bool,
+    trim_retraces: bool,
 ) -> Result<(Vec<QuantContour>, Option<Bbox>), FontBuildError> {
     if path.elements().is_empty() {
         return Ok((Vec::new(), None));
@@ -329,6 +359,9 @@ fn quantize_em_contours(
         let Some(start_ip) = q_start else {
             return Ok(());
         };
+        if trim_retraces {
+            retrace::trim(start_ip, &mut q_segs, metrics.units_per_em);
+        }
         while matches!(q_segs.last(), Some(QuantSeg::Line(p)) if *p == start_ip) {
             q_segs.pop();
         }
