@@ -538,11 +538,13 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                         <div class="queue-list">
                             {move || {
                                 let store = state.component_store.get();
+                                let profile = state.resolved_parts_profile();
                                 let style = state.font_style.get();
                                 state.search_results.get().into_iter().map(|hit| {
                                     let mut local_store = store.clone();
                                     local_store.insert(hit.name.clone(), hit.kage.clone());
-                                    let preview_svg = render_preview_svg(&hit.kage, &local_store, style);
+                                    let profiled = moji_kage_format::ProfiledGlyphStore::new(&local_store, profile.as_ref());
+                                    let preview_svg = render_preview_svg(&hit.kage, &profiled, style);
                                     let cname = hit.name.clone();
                                     let ckage = hit.kage.clone();
                                     view! {

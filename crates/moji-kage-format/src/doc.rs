@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::expand::{ComponentMapper, ExpandResult, GlyphStore, expand_indexed_strokes};
+use crate::expand::{
+    ComponentLookup, ComponentMapper, ExpandResult, GlyphStore, expand_indexed_strokes,
+};
 use crate::types::{EndpointCode, ExpandedStroke, Point2, Stroke, TransformKind};
 
 pub const KAGE_CANVAS_SIZE: f32 = 200.0;
@@ -749,7 +751,12 @@ pub fn expand_single_component<S: GlyphStore + ?Sized>(
     comp: &ComponentRef,
     store: &S,
 ) -> Option<Vec<KageEntry>> {
-    let raw = store.get(&comp.name)?;
+    let raw = match store.resolve_component(&comp.name) {
+        ComponentLookup::Direct { kage, .. } | ComponentLookup::Substituted { kage, .. } => kage,
+        ComponentLookup::MissingSubstitutionTarget { .. } | ComponentLookup::Missing => {
+            return None;
+        }
+    };
     let (parsed, _) = parse_kage_lossy(raw);
 
     let (opt, sx2, sy2) = comp

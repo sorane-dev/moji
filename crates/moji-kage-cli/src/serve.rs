@@ -15,7 +15,8 @@ use moji_kage_eval::raster::{
     encode_png_rgba, grayscale_ink_to_rgba, rasterize_kage_path, render_diff_rgba, render_trio_rgba,
 };
 use moji_kage_format::{
-    ExpandedStroke, GlyphStore, MemoryGlyphStore, Stroke, expand_glyph, load_dump_with_history,
+    ComponentLookup, ExpandedStroke, GlyphStore, MemoryGlyphStore, ProfiledGlyphStore,
+    ResolvedPartProfile, Stroke, SubstitutionEvent, expand_glyph, load_dump_with_history,
     parse_kage,
 };
 use serde::Serialize;
@@ -44,9 +45,9 @@ impl RenderStyleOptions {
         }
     }
 
-    pub fn rasterize(
+    pub fn rasterize<S: GlyphStore>(
         &self,
-        store: &MemoryGlyphStore,
+        store: &S,
         row: &IndexedRow,
         path: &BezPath,
         size: u32,
@@ -80,6 +81,8 @@ pub struct ServeArgs {
     pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub overlay_kage: Option<PathBuf>,
+    pub parts_config: Option<PathBuf>,
+    pub parts_profile: Option<String>,
     pub editor_dist: Option<PathBuf>,
     pub render_opts: RenderStyleOptions,
     pub host: String,
@@ -380,6 +383,12 @@ struct GlyphDetailResponse<'a> {
     direct_refs: Vec<DirectRefItem>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     nested_refs: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    active_profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    available_profiles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    substitutions: Vec<SubstitutionEvent>,
 }
 
 #[derive(Serialize)]
@@ -421,9 +430,26 @@ pub(crate) fn row_store<'a>(
     }
 }
 
+pub(crate) fn row_profiled_store<'a>(
+    store: &'a MemoryGlyphStore,
+    overlay: Option<&'a crate::ai_catalog::AiCatalogOverlay>,
+    row: &IndexedRow,
+    active_profile: Option<&'a ResolvedPartProfile>,
+) -> ProfiledGlyphStore<'a, MemoryGlyphStore> {
+    if let Some(overlay) = overlay
+        && overlay.ai_match_kinds.contains_key(&row.kage_name)
+    {
+        ProfiledGlyphStore::new(&overlay.frozen, None)
+    } else {
+        ProfiledGlyphStore::new(store, active_profile)
+    }
+}
+
 struct ServerState {
     overlay: Option<crate::ai_catalog::AiCatalogOverlay>,
     store: MemoryGlyphStore,
+    parts_profiles: BTreeMap<String, ResolvedPartProfile>,
+    default_parts_profile: Option<String>,
     ipamj: Option<RefFont>,
     acgjm: Option<RefFont>,
     ref_font: Option<RefFont>,
@@ -432,6 +458,27 @@ struct ServerState {
     rows: Vec<IndexedRow>,
     by_key: HashMap<(u8, u32), usize>,
     meta_json: String,
+}
+
+impl ServerState {
+    fn resolve_request_profile(
+        &self,
+        params: &HashMap<String, String>,
+    ) -> Result<Option<&ResolvedPartProfile>, String> {
+        let Some(req) = params.get("profile").map(|s| s.trim()) else {
+            return Ok(self
+                .default_parts_profile
+                .as_deref()
+                .and_then(|name| self.parts_profiles.get(name)));
+        };
+        if req.is_empty() || req.eq_ignore_ascii_case("none") || req.eq_ignore_ascii_case("raw") {
+            return Ok(None);
+        }
+        self.parts_profiles
+            .get(req)
+            .map(Some)
+            .ok_or_else(|| format!("unknown parts profile '{req}'"))
+    }
 }
 
 fn is_pua_char(c: char) -> bool {
@@ -753,12 +800,11 @@ fn source_from_segment(seg: &str) -> Option<u8> {
 fn render_gen_and_ref_paths(
     state: &ServerState,
     row: &IndexedRow,
-) -> (BezPath, BezPath, Vec<String>, usize) {
-    let exp = expand_glyph(
-        row_store(&state.store, state.overlay.as_ref(), row),
-        &row.kage_name,
-        state.render_opts.max_depth(),
-    );
+    active_profile: Option<&ResolvedPartProfile>,
+) -> (BezPath, BezPath, Vec<String>, usize, Vec<SubstitutionEvent>) {
+    let base_store = row_store(&state.store, state.overlay.as_ref(), row);
+    let profiled = ProfiledGlyphStore::new(base_store, active_profile);
+    let exp = expand_glyph(&profiled, &row.kage_name, state.render_opts.max_depth());
     let expanded_count = exp.strokes.len();
     let gen_path = state.render_opts.render_strokes(&exp.strokes);
     let ref_font = match row.source_id {
@@ -770,11 +816,17 @@ fn render_gen_and_ref_paths(
     let ref_path = ref_font
         .and_then(|rf| rf.extract_kage_outline(GlyphId::new(row.gid)).ok())
         .unwrap_or_default();
-    (gen_path, ref_path, exp.missing_refs, expanded_count)
+    (
+        gen_path,
+        ref_path,
+        exp.missing_refs,
+        expanded_count,
+        exp.substitutions,
+    )
 }
 
 pub(crate) fn collect_direct_refs(
-    store: &MemoryGlyphStore,
+    store: &dyn GlyphStore,
     raw_kage: Option<&str>,
 ) -> Vec<DirectRefItem> {
     let Some(kage) = raw_kage else {
@@ -786,7 +838,13 @@ pub(crate) fn collect_direct_refs(
         if let Stroke::ComponentRef { name, .. } = st
             && seen.insert(name.clone())
         {
-            let sub = store.get(&name).map(str::to_string);
+            let sub = match store.resolve_component(&name) {
+                ComponentLookup::Direct { kage, .. }
+                | ComponentLookup::Substituted { kage, .. } => Some(kage.to_string()),
+                ComponentLookup::MissingSubstitutionTarget { .. } | ComponentLookup::Missing => {
+                    None
+                }
+            };
             out.push(DirectRefItem {
                 name,
                 found: sub.is_some(),
@@ -801,7 +859,7 @@ pub(crate) fn collect_direct_refs(
 }
 
 pub(crate) fn collect_nested_refs(
-    store: &MemoryGlyphStore,
+    store: &dyn GlyphStore,
     direct_refs: &[DirectRefItem],
     max_depth: usize,
 ) -> BTreeMap<String, String> {
@@ -829,7 +887,13 @@ pub(crate) fn collect_nested_refs(
                 if !visited.insert(name.clone()) || direct_names.contains(name.as_str()) {
                     continue;
                 }
-                if let Some(sub) = store.get(&name) {
+                let sub = match store.resolve_component(&name) {
+                    ComponentLookup::Direct { kage, .. }
+                    | ComponentLookup::Substituted { kage, .. } => Some(kage),
+                    ComponentLookup::MissingSubstitutionTarget { .. }
+                    | ComponentLookup::Missing => None,
+                };
+                if let Some(sub) = sub {
                     let sub_str = sub.to_string();
                     nested.insert(name, sub_str.clone());
                     queue.push_back((sub_str, depth + 1));
@@ -1012,7 +1076,12 @@ fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) ->
     }
 }
 
-fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> (u16, String) {
+fn handle_glyph_detail(
+    state: &ServerState,
+    source_seg: &str,
+    gid_seg: &str,
+    params: &HashMap<String, String>,
+) -> (u16, String) {
     let Some(src_id) = source_from_segment(source_seg) else {
         return (404, r#"{"error":"unknown source"}"#.to_string());
     };
@@ -1023,12 +1092,19 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         return (404, r#"{"error":"glyph not found"}"#.to_string());
     };
     let r = &state.rows[idx];
-    let (gen_path, ref_path, missing_refs, expanded_stroke_count) =
-        render_gen_and_ref_paths(state, r);
-    let store = row_store(&state.store, state.overlay.as_ref(), r);
-    let raw_kage = store.get(&r.kage_name).map(str::to_string);
-    let direct_refs = collect_direct_refs(store, raw_kage.as_deref());
-    let nested_refs = collect_nested_refs(store, &direct_refs, state.render_opts.max_depth());
+    let active_profile = match state.resolve_request_profile(params) {
+        Ok(p) => p,
+        Err(msg) => {
+            return (400, serde_json::json!({ "error": msg }).to_string());
+        }
+    };
+
+    let (gen_path, ref_path, missing_refs, expanded_stroke_count, substitutions) =
+        render_gen_and_ref_paths(state, r, active_profile);
+    let profiled = row_profiled_store(&state.store, state.overlay.as_ref(), r, active_profile);
+    let raw_kage = profiled.get(&r.kage_name).map(str::to_string);
+    let direct_refs = collect_direct_refs(&profiled, raw_kage.as_deref());
+    let nested_refs = collect_nested_refs(&profiled, &direct_refs, state.render_opts.max_depth());
 
     let resp = GlyphDetailResponse {
         source: r.source,
@@ -1090,6 +1166,9 @@ fn handle_glyph_detail(state: &ServerState, source_seg: &str, gid_seg: &str) -> 
         missing_refs,
         direct_refs,
         nested_refs,
+        active_profile: active_profile.map(|p| p.name.clone()),
+        available_profiles: state.parts_profiles.keys().cloned().collect(),
+        substitutions,
     };
     match serde_json::to_string(&resp) {
         Ok(body) => (200, body),
@@ -1113,6 +1192,7 @@ fn handle_tile(
         .get(&(src_id, gid))
         .ok_or_else(|| "glyph not found".to_string())?;
     let row = &state.rows[idx];
+    let active_profile = state.resolve_request_profile(params)?;
 
     let mode = params.get("mode").map(String::as_str).unwrap_or("trio");
     let size = params
@@ -1121,16 +1201,12 @@ fn handle_tile(
         .unwrap_or(96)
         .clamp(24, 256);
 
-    let store = row_store(&state.store, state.overlay.as_ref(), row);
+    let store = row_profiled_store(&state.store, state.overlay.as_ref(), row, active_profile);
     let (w, h, rgba) = match mode {
         "gen" => {
-            let exp = expand_glyph(
-                row_store(&state.store, state.overlay.as_ref(), row),
-                &row.kage_name,
-                state.render_opts.max_depth(),
-            );
+            let exp = expand_glyph(&store, &row.kage_name, state.render_opts.max_depth());
             let path = state.render_opts.render_strokes(&exp.strokes);
-            let mask = state.render_opts.rasterize(store, row, &path, size);
+            let mask = state.render_opts.rasterize(&store, row, &path, size);
             (size, size, grayscale_ink_to_rgba(&mask))
         }
         "ref" => {
@@ -1148,14 +1224,16 @@ fn handle_tile(
             (size, size, grayscale_ink_to_rgba(&mask))
         }
         "diff" => {
-            let (gen_path, ref_path, _, _) = render_gen_and_ref_paths(state, row);
-            let gen_m = state.render_opts.rasterize(store, row, &gen_path, size);
+            let (gen_path, ref_path, _, _, _) =
+                render_gen_and_ref_paths(state, row, active_profile);
+            let gen_m = state.render_opts.rasterize(&store, row, &gen_path, size);
             let ref_m = rasterize_kage_path(&ref_path, size);
             (size, size, render_diff_rgba(&gen_m, &ref_m, size))
         }
         _ => {
-            let (gen_path, ref_path, _, _) = render_gen_and_ref_paths(state, row);
-            let gen_m = state.render_opts.rasterize(store, row, &gen_path, size);
+            let (gen_path, ref_path, _, _, _) =
+                render_gen_and_ref_paths(state, row, active_profile);
+            let gen_m = state.render_opts.rasterize(&store, row, &gen_path, size);
             let ref_m = rasterize_kage_path(&ref_path, size);
             render_trio_rgba(&gen_m, &ref_m, size)
         }
@@ -1310,7 +1388,8 @@ fn handle_client(mut stream: TcpStream, state: &ServerState) {
     if let Some(rest) = path.strip_prefix("/api/glyph/")
         && let Some((src_seg, gid_seg)) = rest.split_once('/')
     {
-        let (status, body) = handle_glyph_detail(state, src_seg, gid_seg);
+        let params = parse_query_params(query_str);
+        let (status, body) = handle_glyph_detail(state, src_seg, gid_seg, &params);
         write_http_response(
             &mut stream,
             status,
@@ -1335,14 +1414,21 @@ fn handle_client(mut stream: TcpStream, state: &ServerState) {
                 &bytes,
                 head_only,
             ),
-            Err(msg) => write_http_response(
-                &mut stream,
-                404,
-                "text/plain; charset=utf-8",
-                "no-store",
-                msg.as_bytes(),
-                head_only,
-            ),
+            Err(msg) => {
+                let status = if msg.starts_with("unknown parts profile") {
+                    400
+                } else {
+                    404
+                };
+                write_http_response(
+                    &mut stream,
+                    status,
+                    "text/plain; charset=utf-8",
+                    "no-store",
+                    msg.as_bytes(),
+                    head_only,
+                );
+            }
         }
         return;
     }
@@ -1607,6 +1693,53 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
             rep.skipped_upstream_changed
         );
     }
+    let mut parts_profiles = BTreeMap::new();
+    let mut default_parts_profile = None;
+    if let Some(ref cfg_path) = args.parts_config {
+        let cfg = crate::parts_profile::load_parts_config(cfg_path)?;
+        let loaded_history =
+            crate::parts_profile::populate_all_profiles_history(&mut store, &args.dump, &cfg)?;
+        for name in cfg.profiles.keys() {
+            let resolved = cfg.resolve_profile(Some(name))?;
+            let validation = moji_kage_format::validate_profile(&store, &resolved);
+            if !validation.is_valid {
+                let msgs: Vec<String> = validation
+                    .diagnostics
+                    .iter()
+                    .map(crate::parts_profile::format_diagnostic)
+                    .collect();
+                return Err(format!(
+                    "part substitution profile '{}' failed validation:\n  {}",
+                    resolved.name,
+                    msgs.join("\n  ")
+                )
+                .into());
+            }
+            parts_profiles.insert(name.clone(), resolved);
+        }
+        if let Some(ref req) = args.parts_profile {
+            if !parts_profiles.contains_key(req) {
+                return Err(format!("unknown part substitution profile '{req}'").into());
+            }
+            default_parts_profile = Some(req.clone());
+        } else if let Some(ref def_name) = cfg.default_profile {
+            if !parts_profiles.contains_key(def_name) {
+                return Err(
+                    format!("unknown default part substitution profile '{def_name}'").into(),
+                );
+            }
+            default_parts_profile = Some(def_name.clone());
+        }
+        println!(
+            "Loaded {} part substitution profile(s) from {} (default={}, extra_history_loaded={})",
+            parts_profiles.len(),
+            cfg_path.display(),
+            default_parts_profile.as_deref().unwrap_or("none"),
+            loaded_history
+        );
+    } else if args.parts_profile.is_some() {
+        return Err("--parts-profile requires --parts-config".into());
+    }
     let ipamj = args
         .ipamj
         .as_ref()
@@ -1632,6 +1765,8 @@ pub fn run_serve(args: ServeArgs) -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(ServerState {
         overlay,
         store,
+        parts_profiles,
+        default_parts_profile,
         ipamj,
         acgjm,
         ref_font,
@@ -1953,5 +2088,107 @@ mod tests {
         assert_eq!(meta.histograms["tier1_kana"].count, 1);
         assert_eq!(meta.histograms["tier1_high_density"].count, 1);
         assert_eq!(meta.histograms["tier1_nonkanji"].count, 1);
+    }
+
+    #[test]
+    fn request_profile_switching_and_direct_refs_work() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("part_b", "1:0:0:10:10:190:10");
+        store.insert("part_b@5", "1:0:0:10:50:190:50");
+        store.insert("sub_c", "1:0:0:50:20:50:180");
+        store.insert("parent", "99:0:0:0:0:200:200:part_b@5");
+
+        let cfg: moji_kage_format::PartSubstitutionConfig = serde_json::from_str(
+            r#"{
+                "schema_version": 1,
+                "default_profile": "pin",
+                "profiles": {
+                    "base": { "rules": [] },
+                    "pin": {
+                        "rules": [
+                            {
+                                "source": "part_b",
+                                "selector": { "kind": "exact", "version": 5 },
+                                "target": "custom_b"
+                            }
+                        ],
+                        "custom_parts": {
+                            "custom_b": "1:0:0:20:80:180:80$99:0:0:0:0:200:200:sub_c"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let mut parts_profiles = BTreeMap::new();
+        parts_profiles.insert(
+            "base".to_string(),
+            cfg.resolve_profile(Some("base")).unwrap(),
+        );
+        parts_profiles.insert("pin".to_string(), cfg.resolve_profile(Some("pin")).unwrap());
+
+        let state = ServerState {
+            overlay: None,
+            store,
+            parts_profiles,
+            default_parts_profile: Some("pin".to_string()),
+            ipamj: None,
+            acgjm: None,
+            ref_font: None,
+            editor_root: None,
+            render_opts: RenderStyleOptions::Mincho(RenderOptions::default()),
+            rows: Vec::new(),
+            by_key: HashMap::new(),
+            meta_json: "{}".to_string(),
+        };
+
+        let empty = HashMap::new();
+        assert_eq!(
+            state
+                .resolve_request_profile(&empty)
+                .unwrap()
+                .map(|p| p.name.as_str()),
+            Some("pin")
+        );
+
+        let p_base = HashMap::from([("profile".to_string(), "base".to_string())]);
+        assert_eq!(
+            state
+                .resolve_request_profile(&p_base)
+                .unwrap()
+                .map(|p| p.name.as_str()),
+            Some("base")
+        );
+
+        for off in ["", "none", "raw"] {
+            let p_off = HashMap::from([("profile".to_string(), off.to_string())]);
+            assert!(state.resolve_request_profile(&p_off).unwrap().is_none());
+        }
+
+        let p_bad = HashMap::from([("profile".to_string(), "missing".to_string())]);
+        assert!(
+            state
+                .resolve_request_profile(&p_bad)
+                .unwrap_err()
+                .starts_with("unknown parts profile")
+        );
+
+        let pin_prof = state.resolve_request_profile(&empty).unwrap();
+        let profiled = ProfiledGlyphStore::new(&state.store, pin_prof);
+        let raw = profiled.get("parent");
+        let direct = collect_direct_refs(&profiled, raw);
+        assert_eq!(direct.len(), 1);
+        assert_eq!(direct[0].name, "part_b@5");
+        assert!(direct[0].found);
+        assert_eq!(
+            direct[0].kage.as_deref(),
+            Some("1:0:0:20:80:180:80$99:0:0:0:0:200:200:sub_c")
+        );
+        let nested = collect_nested_refs(&profiled, &direct, 12);
+        assert_eq!(
+            nested.get("sub_c").map(String::as_str),
+            Some("1:0:0:50:20:50:180")
+        );
     }
 }

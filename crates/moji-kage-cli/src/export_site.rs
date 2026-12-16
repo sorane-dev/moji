@@ -24,6 +24,8 @@ pub struct ExportSiteArgs {
     pub ref_font: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub overlay_kage: Option<PathBuf>,
+    pub parts_config: Option<PathBuf>,
+    pub parts_profile: Option<String>,
     pub render_opts: RenderStyleOptions,
     pub out_dir: PathBuf,
     pub data_subdir: String,
@@ -60,6 +62,8 @@ struct StaticBuildInfo {
     ai_catalog_note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     overlay_kage_note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parts_profile_note: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -319,6 +323,21 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         Some(phase) => format!("ai-gj:{} ({})", ov.applied_count, phase),
         None => format!("ai-gj:{}", ov.applied_count),
     });
+    let prepared_profile = crate::parts_profile::prepare_active_profile(
+        &mut store,
+        &args.dump,
+        args.parts_config.as_deref(),
+        args.parts_profile.as_deref(),
+        false,
+    )?;
+    let parts_profile_note = prepared_profile.as_ref().map(|p| {
+        format!(
+            "parts-profile:{} ({} rules)",
+            p.profile.name,
+            p.profile.rules.len()
+        )
+    });
+    let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
     let ipamj = args
         .ipamj
         .as_ref()
@@ -399,6 +418,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             dump_note: args.dump_note,
             ai_catalog_note,
             overlay_kage_note,
+            parts_profile_note,
         },
     };
     fs::write(
@@ -452,12 +472,13 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
                 let x_ref = (pair_col * 2 + 1) * tile_px;
                 let y0 = pair_row * tile_px;
 
-                let store = crate::serve::row_store(&store, overlay.as_ref(), row);
-                let exp = expand_glyph(store, &row.kage_name, max_depth);
+                let profiled =
+                    crate::serve::row_profiled_store(&store, overlay.as_ref(), row, active_profile);
+                let exp = expand_glyph(&profiled, &row.kage_name, max_depth);
                 let gen_path = args.render_opts.render_strokes(&exp.strokes);
-                let gen_mask = args
-                    .render_opts
-                    .rasterize(store, row, &gen_path, args.tile_size);
+                let gen_mask =
+                    args.render_opts
+                        .rasterize(&profiled, row, &gen_path, args.tile_size);
                 blit_ink_as_luminance(&mut gray, sheet_w, x_gen, y0, tile_px, &gen_mask);
 
                 let ref_font = match row.source_id {
@@ -494,11 +515,16 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
             let entries: Vec<DetailEntry> = chunk
                 .iter()
                 .map(|r| {
-                    let store = crate::serve::row_store(&store, overlay.as_ref(), r);
-                    let exp = expand_glyph(store, &r.kage_name, max_depth);
-                    let raw_kage = store.get(&r.kage_name).map(str::to_string);
-                    let direct_refs = collect_direct_refs(store, raw_kage.as_deref());
-                    let nested_refs = collect_nested_refs(store, &direct_refs, max_depth);
+                    let profiled = crate::serve::row_profiled_store(
+                        &store,
+                        overlay.as_ref(),
+                        r,
+                        active_profile,
+                    );
+                    let exp = expand_glyph(&profiled, &r.kage_name, max_depth);
+                    let raw_kage = profiled.get(&r.kage_name).map(str::to_string);
+                    let direct_refs = collect_direct_refs(&profiled, raw_kage.as_deref());
+                    let nested_refs = collect_nested_refs(&profiled, &direct_refs, max_depth);
                     DetailEntry {
                         soft_iou: round4(r.soft_iou),
                         best_dx_kage: round2(r.best_dx_kage),
@@ -687,18 +713,25 @@ mod tests {
             dump_note: Some("dump".to_string()),
             ai_catalog_note: Some("ai-gj:2706 (GJ-2026-12-15.1)".to_string()),
             overlay_kage_note: Some("kage-patches:8 (public-kage-patches)".to_string()),
+            parts_profile_note: Some("parts-profile:approved-tgap (3 rules)".to_string()),
         };
         let v_with: serde_json::Value = serde_json::to_value(&with_note).unwrap();
         assert_eq!(
             v_with["overlay_kage_note"],
             "kage-patches:8 (public-kage-patches)"
         );
+        assert_eq!(
+            v_with["parts_profile_note"],
+            "parts-profile:approved-tgap (3 rules)"
+        );
 
         let without_note = StaticBuildInfo {
             overlay_kage_note: None,
+            parts_profile_note: None,
             ..with_note
         };
         let v_without: serde_json::Value = serde_json::to_value(&without_note).unwrap();
         assert!(v_without.get("overlay_kage_note").is_none());
+        assert!(v_without.get("parts_profile_note").is_none());
     }
 }
