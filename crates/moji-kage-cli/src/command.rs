@@ -1,9 +1,10 @@
 //! Interface layered on top of the optical-weight build proposal.
+#[cfg(test)]
 use crate::optical;
 use crate::option::{Config, Weight};
 use kurbo::BezPath;
 use moji_kage_engine::{
-    AnalyzedStroke, MinchoParams,
+    AnalyzedStroke,
     finish::{Mode, Pen},
 };
 
@@ -44,7 +45,11 @@ impl Finish {
 }
 
 impl Config {
-    pub(super) fn finish_strokes(&self, a: &[AnalyzedStroke], layers: &mut [BezPath]) {
+    pub(super) fn finish_strokes(
+        &self,
+        a: &[AnalyzedStroke],
+        layers: &mut [BezPath],
+    ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
             let w = match self.args.weight {
                 Weight::Light => -1,
@@ -52,22 +57,10 @@ impl Config {
                 Weight::Medium => 1,
             };
             pen.apply_for_print(a, layers, w, Mode::Context)
-                .expect("validated weight, one layer per analysed stroke");
+                .expect("validated weight, one layer per analysed stroke")
+        } else {
+            Vec::new()
         }
-    }
-    pub(super) fn regular_finish(
-        &self,
-        strokes: &[moji_kage_format::ExpandedStroke],
-        p: &MinchoParams,
-    ) -> Option<BezPath> {
-        self.terminal.as_ref()?;
-        let a = optical::analyze(strokes, p);
-        let mut parts: Vec<_> = a
-            .iter()
-            .map(|s| optical::draw(s, p, [0.; optical::CHANNELS]))
-            .collect();
-        self.finish_strokes(&a, &mut parts);
-        Some(optical::assembled(&parts))
     }
 }
 
@@ -75,6 +68,7 @@ impl Config {
 mod tests {
     use super::*;
     use crate::option::{Method, OpticalArgs};
+    use moji_kage_engine::MinchoParams;
     use moji_kage_format::{MemoryGlyphStore, expand_kage};
     use serde_json::{Value, json};
 
@@ -82,7 +76,6 @@ mod tests {
         OpticalArgs {
             weight,
             response: Method::Balanced,
-            otf: false,
             finish,
         }
     }

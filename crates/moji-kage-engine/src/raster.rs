@@ -85,12 +85,24 @@ pub fn rasterize_rendered(rendered: &RenderedGlyph, size: u32) -> Vec<f32> {
 }
 
 pub fn rasterize_rendered_strokes(strokes: &[RenderedStroke], size: u32) -> Vec<f32> {
+    rasterize_layers(strokes.iter().map(|s| &s.outline), size)
+        .into_iter()
+        .map(|v| v as f32 / 255.)
+        .collect()
+}
+
+/// Fill each original stroke independently. This is the editor's AI
+/// catalog convention, including at crossings and anti-aliased joins.
+pub fn rasterize_layers<'a>(
+    layers: impl ExactSizeIterator<Item = &'a BezPath>,
+    size: u32,
+) -> Vec<u8> {
     let len = (size as usize) * (size as usize);
-    if size == 0 || strokes.is_empty() {
-        return vec![0.0; len];
+    if size == 0 || layers.len() == 0 {
+        return vec![0; len];
     }
     let Some(mut pixmap) = Pixmap::new(size, size) else {
-        return vec![0.0; len];
+        return vec![0; len];
     };
     let mut paint = Paint::default();
     paint.set_color_rgba8(255, 255, 255, 255);
@@ -99,24 +111,18 @@ pub fn rasterize_rendered_strokes(strokes: &[RenderedStroke], size: u32) -> Vec<
     let scale = size as f32 / 200.0;
     let transform = Transform::from_scale(scale, scale);
 
-    for stroke in strokes {
-        if stroke.outline.elements().is_empty() {
+    for path in layers {
+        if path.elements().is_empty() {
             continue;
         }
         let mut pb = PathBuilder::new();
-        append_bez_path(&mut pb, &stroke.outline);
+        append_bez_path(&mut pb, path);
         if let Some(skia_path) = pb.finish() {
             pixmap.fill_path(&skia_path, &paint, FillRule::Winding, transform, None);
         }
     }
 
-    pixmap
-        .data()
-        .iter()
-        .skip(3)
-        .step_by(4)
-        .map(|&a| a as f32 / 255.0)
-        .collect()
+    pixmap.data().iter().skip(3).step_by(4).copied().collect()
 }
 
 pub fn iou_masks(a: &[f32], b: &[f32], threshold: f32) -> f32 {

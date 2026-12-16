@@ -39,6 +39,7 @@ pub enum CliFontSet {
 
 pub struct BuildFontArgs {
     pub optical: crate::option::OpticalArgs,
+    pub otf: bool,
     pub dump: PathBuf,
     pub out: PathBuf,
     pub glyphs: Option<PathBuf>,
@@ -97,6 +98,7 @@ pub struct VolumeManifest {
 #[derive(Debug, Clone, Serialize)]
 pub struct FontBuildManifest {
     pub optical: crate::option::OpticalArgs,
+    pub otf: bool,
     pub style: String,
     pub preset_name: String,
     pub dump_path: String,
@@ -129,6 +131,7 @@ struct GidReach {
 
 struct StyleRenderConfig {
     optical: crate::option::Config,
+    otf: bool,
     base: BaseHand,
 }
 enum BaseHand {
@@ -922,7 +925,7 @@ fn build_single_volume(
     if let Some(parent) = out_ttf.parent() {
         fs::create_dir_all(parent)?;
     }
-    if render_cfg.optical.args.otf {
+    if render_cfg.otf {
         let extra = out_ttf.with_extension("otf");
         if out_ttf
             .extension()
@@ -1128,6 +1131,7 @@ pub fn run_build_font(
 
     let render_cfg = StyleRenderConfig {
         base: hand,
+        otf: args.otf,
         optical: crate::option::Config::new(args.optical, args.style == CliStyle::Gothic)?,
     };
     let default_version = match args.style {
@@ -1484,6 +1488,7 @@ pub fn run_build_font(
     let total_seconds = total_t0.elapsed().as_secs_f64();
     let full_manifest = FontBuildManifest {
         optical: args.optical,
+        otf: args.otf,
         style: match args.style {
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
@@ -1752,6 +1757,7 @@ mod tests {
         ];
         let render_cfg = StyleRenderConfig {
             base: BaseHand::Mincho(RenderOptions::default()),
+            otf: false,
             optical: crate::option::Config::new(crate::option::OpticalArgs::default(), false)
                 .unwrap(),
         };

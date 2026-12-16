@@ -1,4 +1,4 @@
-//! Experiment in a private build of the CLI. The optical model has no
+//! Shared settings and drawing for render, build-font and quality-audit. No
 //! dependency on training samples, the display glyph, Python or the GPU.
 use crate::optical::{self, Pen, Response};
 use kurbo::BezPath;
@@ -29,9 +29,6 @@ pub struct OpticalArgs {
     /// Use one calibrated setting, or infer separate changes for each stroke.
     #[arg(long,value_enum,default_value_t=Method::Balanced)]
     pub response: Method,
-    /// Also write the unhinted cubic CFF companion next to each TTF.
-    #[arg(long)]
-    pub otf: bool,
 }
 impl Default for OpticalArgs {
     fn default() -> Self {
@@ -39,10 +36,19 @@ impl Default for OpticalArgs {
             finish: crate::command::Finish::Original,
             weight: Weight::Regular,
             response: Method::Balanced,
-            otf: false,
         }
     }
 }
+pub struct Proof {
+    pub layers: Vec<BezPath>,
+    pub marks: Vec<moji_kage_engine::finish::Mark>,
+}
+impl Proof {
+    pub fn outline(&self) -> BezPath {
+        optical::assembled(&self.layers)
+    }
+}
+
 pub struct Config {
     pub args: OpticalArgs,
     model: Option<Pen>,
@@ -73,33 +79,37 @@ impl Config {
         }
     }
     pub fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
-        let Some(net) = self.model.as_ref() else {
-            return self.regular_finish(strokes, p);
-        };
-        let which = if self.args.weight == Weight::Light {
-            0
-        } else {
-            1
-        };
-        let a = optical::analyze(strokes, p);
-        let mode = match self.args.response {
-            Method::Global => Response::Global,
-            Method::Stroke | Method::Guarded | Method::Balanced => Response::Stroke,
-        };
-        let shifts = net.predict(&a, mode);
-        if self.args.response == Method::Balanced {
-            let mut layers = crate::preserve::balanced(&a, p, &shifts, which).0;
-            self.finish_strokes(&a, &mut layers);
-            return Some(optical::assembled(&layers));
+        Some(self.proof(strokes, p)?.outline())
+    }
+    /// Preserve the stock path (including individual AI stroke fills)
+    /// unless a new drawing option was explicitly requested.
+    pub fn proof(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<Proof> {
+        if self.model.is_none() && self.terminal.is_none() {
+            return None;
         }
-        let layers = optical::apply(&shifts, &a, p, which);
-        let mut layers = if self.args.response == Method::Guarded {
-            crate::preserve::enforce(&a, p, layers, which).0
+        let a = optical::analyze(strokes, p);
+        let mut layers = if let Some(net) = &self.model {
+            let which = usize::from(self.args.weight == Weight::Medium);
+            let mode = match self.args.response {
+                Method::Global => Response::Global,
+                _ => Response::Stroke,
+            };
+            let shifts = net.predict(&a, mode);
+            match self.args.response {
+                Method::Balanced => crate::preserve::balanced(&a, p, &shifts, which).0,
+                Method::Guarded => {
+                    let paths = optical::apply(&shifts, &a, p, which);
+                    crate::preserve::enforce(&a, p, paths, which).0
+                }
+                Method::Global | Method::Stroke => optical::apply(&shifts, &a, p, which),
+            }
         } else {
-            layers
+            a.iter()
+                .map(|s| optical::draw(s, p, [0.; optical::CHANNELS]))
+                .collect()
         };
-        self.finish_strokes(&a, &mut layers);
-        Some(optical::assembled(&layers))
+        let marks = self.finish_strokes(&a, &mut layers);
+        Some(Proof { layers, marks })
     }
 }
 
@@ -115,7 +125,6 @@ mod tests {
             weight,
             response: Method::Balanced,
             finish: crate::command::Finish::Original,
-            otf: false,
         }
     }
 
