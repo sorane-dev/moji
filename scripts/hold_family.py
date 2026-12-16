@@ -93,7 +93,14 @@ def issues(stock, mixed):
     return bad
 
 
-def hold(root, archives, out):
+def hold(root, archives, out, combined=False):
+    directory = "combined" if combined else "proof"
+    styles = (
+        tuple(t.replace("book", "book-combined") for t in STYLES)
+        if combined
+        else STYLES
+    )
+    suffix = "BookCombined" if combined else "Book"
     audit = root / "audit"
     files = root / "fonts"
     before = audit / "next" / "current"
@@ -104,9 +111,9 @@ def hold(root, archives, out):
         for fmt in ("ttf", "otf"):
             label = f"{dest.upper()}.{fmt}"
             base = read(root / "order" / "next" / f"stock-{label}.json")
-            trial = read(root / "order" / "proof" / f"book-{label}.json")
+            trial = read(root / "order" / directory / f"book-{label}.json")
             for path, report, weights in [
-                ("proof", trial, STYLES),
+                (directory, trial, styles),
                 ("next", base, ("light", "current", "medium")),
             ]:
                 verified = [
@@ -131,7 +138,7 @@ def hold(root, archives, out):
                 with TTFont(BytesIO(z.read(entry))) as f:
                     ref = sequences(f)
             names = {v["gid"]: v["name"] for v in glyphs(before) if v["source"] == src}
-            proof = files / "proof" / f"BunsenMincho-Book-{label}"
+            proof = files / directory / f"BunsenMincho-{suffix}-{label}"
             require(checksum(proof) == trial["sha256"][1], "wrong regular volume")
             with TTFont(proof) as f:
                 keys = find(ref, sequences(f), names, faults)
@@ -147,5 +154,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "ipamj", "acgjm", "out"):
         parser.add_argument(name, type=Path)
+    parser.add_argument(
+        "--combined",
+        action="store_true",
+        help="Check joint terminal and enclosure trials in combined/",
+    )
     args = parser.parse_args()
-    hold(args.root, {"mj": args.ipamj, "gj": args.acgjm}, args.out)
+    hold(args.root, {"mj": args.ipamj, "gj": args.acgjm}, args.out, args.combined)
