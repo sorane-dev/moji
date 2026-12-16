@@ -126,6 +126,36 @@ def make_workshop(folder, source):
     (folder / "workshop.js").write_text(program.strip() + "\n")
 
 
+def make_press(folder, source):
+    """Keep the trial impressions in a self-contained, same-origin asset."""
+    upper, rest = source.read_text().split("<style>", 1)
+    css, rest = rest.split("</style>", 1)
+    body, rest = rest.split("<script>", 1)
+    program, end = rest.rsplit("</script>", 1)
+    upper = upper.replace("script-src 'unsafe-inline'", "script-src 'self'").replace(
+        "style-src 'unsafe-inline'", "style-src 'self'"
+    )
+    if "'unsafe-inline'" in upper or "/*PRINTS*/" in program:
+        raise ValueError("unsafe or incomplete press trial")
+    body = body.replace(
+        'href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md"',
+        'href="../workshop/"',
+    )
+    body = body.replace(
+        '<a href="#top">', '<a href="../">筆端の実験室</a><a href="#top">'
+    )
+    folder.mkdir(exist_ok=True)
+    (folder / "press.css").write_text(css.strip() + "\n")
+    (folder / "press.js").write_text(program.strip() + "\n")
+    (folder / "index.html").write_text(
+        upper
+        + '<link rel="stylesheet" href="press.css">'
+        + body
+        + '<script defer src="press.js"></script>'
+        + end
+    )
+
+
 def make_reader(folder, source):
     """Verify the offline reader and serve the two assets only on this route."""
     before, rest = source.read_text().split("<style>", 1)
@@ -340,6 +370,25 @@ def write(source, folder):
         if body.count(tab) != 1:
             raise ValueError("workshop menu")
         index.write_text(body.replace(tab, '<a href="../read/">印字から作字</a>' + tab))
+    if (source / "press.html").is_file():
+        make_press(folder / "press", source / "press.html")
+        hook = '<a href="proof/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing comparison route")
+        html = html.replace(hook, '<a href="press/">実寸の比較</a>' + hook)
+        index = folder / "workshop" / "index.html"
+        body = index.read_text()
+        anchor = '<a href="#method">'
+        if body.count(anchor) != 1:
+            raise ValueError("missing method link")
+        names = "GJ006562 GJ006632 GJ006127 GJ006644 GJ006613 GJ008371 GJ003737"
+        index.write_text(
+            body.replace(
+                anchor,
+                f'<a id="pressLink" data-trials="{names}" href="../press/">実寸の比較</a>'
+                + anchor,
+            )
+        )
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = {p.name for p in files.glob("*.bin")} - chunks

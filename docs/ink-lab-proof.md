@@ -10,6 +10,24 @@
 
 HTMLを保存して開くと、実際に試作したTTFとCFFの輪郭をオフラインで比べられます。字と案を替えるとURLの末尾が変わります。「原図を開く」と「Studio で下書きを開く」は外部のサイトを開きます。下書きは元の原稿と異なるIDです。公開データや承認記録は更新しません。
 
+## 一画の変更を12pxで選び直す
+
+[実寸と輪郭の比較画面を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/press.html) ・ [印字の比較図・実測表と再現手順](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/trial-catalog.md)
+
+GJ006562 で「中太」「TTF　命令なし」「Chrome」「12px」を選び、「濃度の差」を押してください。下の囲みの左足を1だけ短くした案Aでは、変化はわずかです。もう0.5短くした案Bでは上の「羽」も変わります。ほかの外字でも「次の消失条件へ」を押すと、参照印字で独立している点や白が、元の字では判別できていたのに案では拾えなくなる条件へ移れます。
+
+小さな試験用フォントの段階を通った一画の修正を、外字全巻で再検証しました。明朝の3ウェイトとゴシックにTTF・CFFの各2方式を組み合わせ、対照と2組の案で48本です。7字11案すべてで大きな印字の改善が再現しましたが、9〜18pxで調べた条件すべてに消失警告がなかったのは案Aだけです。表示に使ったLinuxではFirefoxとWebKitの画素が一致しました。画面に収めたのはこの環境での計測結果です。どの端末でも同じ結果になるとは限りません。
+
+HTMLは単体で動きます。サイト内で開くと同じサーバーのStudioへのリンクも使えます。JSONには候補のKAGE、参照部品、別IDでの取り込み先が含まれます。共有の定義や承認記録は更新しません。
+
+`feat/kage-proof` の `scripts` を `PYTHONPATH` に加え、[全巻の再測定](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/trial-catalog.md#再測定)でブラウザの `--plates` も出力した後、次の手順でHTMLを作れます。`PROOF` はそのブランチの作業ディレクトリ、`TRIAL` は `alternatives` のある実験ディレクトリ。公開した組を再構成するときはブラウザの版と指紋も照合します。手元の計測値を使う場合は `frame.press` の引数に `--evidence "$TRIAL"` を加えます。掲載した比較文と動作確認用の期待値は実測した環境のものです。
+
+```sh
+export PYTHONPATH="$PROOF/scripts:scripts/inklab"
+python -m kage_bench.frame.press "$PROOF" "$TRIAL" --out work/inklab/press.html
+python -m kage_bench.frame.test_press --matrix "$TRIAL"
+```
+
 ## 直したいのは何か
 
 [デジタル庁の文字一覧の619頁](https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/f3a1de20-1f15-44fd-ade8-4e0e9eb52e8b/40a53989/20260324_policies_local-governments_character-specification_list_02.pdf#page=619)で、上から24行目、左から2列目の GJ006562 を見てください。下半分にある「早」に似た部分の、左の縦画に注目します。原図では下の横画まで白があり、先端が平らです。

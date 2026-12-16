@@ -469,6 +469,12 @@ async function openDoc(id,parts=[],setHash=true){
   if(ticket!==seq)return;
   doc=current;
   $("case").value=id;
+  const companion=$("pressLink");
+  if(companion){
+    const complete=companion.dataset.trials.split(" ").includes(id);
+    companion.href="../press/"+(complete?"#"+id:"");
+    companion.textContent=complete?"この字を小さく組む":"実寸の比較";
+  }
   const [tile,hand,ext,rect,overlay]=parts;
   $("style").value=Object.hasOwn(styleNames,hand)?hand:defaultGothic.has(id)?"gothic":"regular";
   fmt=ext==="otf"?"otf":"ttf";
