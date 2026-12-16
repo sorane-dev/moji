@@ -55,3 +55,7 @@ pub enum EngineError {
 }
 
 pub mod finish;
+#[cfg(feature = "ink-models")]
+pub mod optical;
+#[cfg(feature = "ink-models")]
+mod preserve;

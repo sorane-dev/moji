@@ -6,8 +6,8 @@
 //! The scan grid (200 cells/em) differs from quality-audit and from the
 //! final FreeType trials. It is a design constraint, not a correctness proof.
 use crate::optical::{CHANNELS, assembled, draw};
+use crate::{AnalyzedStroke, MinchoParams, raster::rasterize_path_u8};
 use kurbo::{BezPath, PathEl, Point, Shape, flatten};
-use moji_kage_engine::{AnalyzedStroke, MinchoParams, raster::rasterize_path_u8};
 
 const SIDE: usize = 200;
 const STRIDE: usize = SIDE + 2;

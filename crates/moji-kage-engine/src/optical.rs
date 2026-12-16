@@ -1,10 +1,10 @@
 //! Predict *changes* in ink, leaving the type codes, positioning, shared
 //! outlines and data model alone. No call into the training environment.
-use kurbo::BezPath;
-use moji_kage_engine::{
+use crate::{
     AnalyzedStroke, DensityConfig, MinchoParams, analyze_strokes_with_topology,
     mincho::render_analyzed_stroke,
 };
+use kurbo::BezPath;
 use moji_kage_format::ExpandedStroke;
 
 pub const CHANNELS: usize = 5;
@@ -307,4 +307,55 @@ pub fn apply(
         .zip(controls)
         .map(|(a, ctrl)| draw(a, p, ctrl[which]))
         .collect()
+}
+
+/// Bundled optical-weight predictor, shared by the native tool and the editor.
+pub const WEIGHTS: &[u8] = include_bytes!("ink-weights.json");
+
+#[derive(Clone, Copy)]
+pub enum Pressure<'p> {
+    Light(&'p Pen),
+    Regular,
+    Medium(&'p Pen),
+}
+
+#[derive(Clone, Copy)]
+pub enum Treatment {
+    Global,
+    Stroke,
+    Guarded,
+    Balanced,
+}
+
+impl Pressure<'_> {
+    pub fn coordinate(self) -> i8 {
+        match self {
+            Self::Light(_) => -1,
+            Self::Regular => 0,
+            Self::Medium(_) => 1,
+        }
+    }
+
+    /// Build the stroke layers before the optional terminal pen. This is
+    /// also the fallback when a proposed terminal does not pass its proof.
+    pub fn layers(self, a: &[AnalyzedStroke], p: &MinchoParams, method: Treatment) -> Vec<BezPath> {
+        let (pen, which) = match self {
+            Self::Light(pen) => (pen, 0),
+            Self::Medium(pen) => (pen, 1),
+            Self::Regular => return a.iter().map(|s| draw(s, p, [0.; CHANNELS])).collect(),
+        };
+        let mode = match method {
+            Treatment::Global => Response::Global,
+            _ => Response::Stroke,
+        };
+        let shifts = pen.predict(a, mode);
+        match method {
+            Treatment::Balanced => crate::preserve::balanced(a, p, &shifts, which).0,
+            Treatment::Guarded => {
+                let paths = apply(&shifts, a, p, which);
+                crate::preserve::enforce(a, p, paths, which).0
+            }
+            Treatment::Global | Treatment::Stroke => apply(&shifts, a, p, which),
+        }
+    }
 }

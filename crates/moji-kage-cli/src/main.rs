@@ -3,11 +3,9 @@ mod build_font;
 mod command;
 mod export_site;
 mod kage_overlay;
-mod optical;
 mod option;
 mod parts_profile;
 mod plan;
-mod preserve;
 #[cfg(feature = "definition-review")]
 mod review;
 mod serve;

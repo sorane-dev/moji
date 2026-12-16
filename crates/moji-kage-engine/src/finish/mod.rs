@@ -10,3 +10,8 @@ pub use guard::Decision;
 pub use layout::Mark;
 #[cfg(feature = "raster")]
 mod paper;
+
+#[cfg(feature = "ink-models")]
+pub const BOOK: &[u8] = include_bytes!("book.json");
+#[cfg(feature = "ink-models")]
+pub const WIDE: &[u8] = include_bytes!("wide.json");

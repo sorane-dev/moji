@@ -10,6 +10,7 @@ description = "Clean-room cubic-Bezier KAGE glyph outline synthesizer"
 default = ["boolean-ops"]
 boolean-ops = ["dep:linesweeper"]
 raster = ["dep:tiny-skia"]
+ink-models = ["raster"]
 
 [dependencies]
 kurbo.workspace = true

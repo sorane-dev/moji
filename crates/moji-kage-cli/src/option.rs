@@ -1,9 +1,9 @@
 //! Shared settings and drawing for render, build-font and quality-audit. No
 //! dependency on training samples, the display glyph, Python or the GPU.
-use crate::optical::{self, Pen, Response};
 use crate::plan::{Input, Ledger, Plan, Status};
 use kurbo::BezPath;
 use moji_kage_engine::MinchoParams;
+use moji_kage_engine::optical::{self, Pen, Pressure, Treatment};
 use moji_kage_format::ExpandedStroke;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
@@ -64,7 +64,7 @@ impl Config {
         let model = if args.weight == Weight::Regular {
             None
         } else {
-            Some(Pen::parse(include_bytes!("ink-weights.json"))?)
+            Some(Pen::parse(optical::WEIGHTS)?)
         };
         let terminal = args.finish.load(args.weight, gothic)?;
         Ok(Self {
@@ -73,6 +73,13 @@ impl Config {
             model,
             terminal,
         })
+    }
+    pub(super) fn pressure(&self) -> Pressure<'_> {
+        match (&self.model, self.args.weight) {
+            (Some(pen), Weight::Light) => Pressure::Light(pen),
+            (Some(pen), Weight::Medium) => Pressure::Medium(pen),
+            _ => Pressure::Regular,
+        }
     }
     pub fn name(&self) -> (&'static str, u16) {
         match self.args.weight {
@@ -107,26 +114,13 @@ impl Config {
             return None;
         }
         let a = optical::analyze(strokes, p);
-        let mut layers = if let Some(net) = &self.model {
-            let which = usize::from(self.args.weight == Weight::Medium);
-            let mode = match self.args.response {
-                Method::Global => Response::Global,
-                _ => Response::Stroke,
-            };
-            let shifts = net.predict(&a, mode);
-            match self.args.response {
-                Method::Balanced => crate::preserve::balanced(&a, p, &shifts, which).0,
-                Method::Guarded => {
-                    let paths = optical::apply(&shifts, &a, p, which);
-                    crate::preserve::enforce(&a, p, paths, which).0
-                }
-                Method::Global | Method::Stroke => optical::apply(&shifts, &a, p, which),
-            }
-        } else {
-            a.iter()
-                .map(|s| optical::draw(s, p, [0.; optical::CHANNELS]))
-                .collect()
+        let treatment = match self.args.response {
+            Method::Balanced => Treatment::Balanced,
+            Method::Guarded => Treatment::Guarded,
+            Method::Global => Treatment::Global,
+            Method::Stroke => Treatment::Stroke,
         };
+        let mut layers = self.pressure().layers(&a, p, treatment);
         let before = record.then(|| Input::before(name, strokes, p, self.args, &layers));
         let fallback = (self.plan.is_some() && self.model.is_some()).then(|| layers.clone());
         let marks = self.finish_strokes(&a, &mut layers);
@@ -180,7 +174,7 @@ mod tests {
 
     #[test]
     fn reject_incomplete_or_unbounded_models() {
-        let bytes = include_bytes!("ink-weights.json");
+        let bytes = optical::WEIGHTS;
         assert!(Pen::parse(bytes).is_ok());
         assert!(Pen::parse(&bytes[..12]).is_err());
         for (path, value) in [

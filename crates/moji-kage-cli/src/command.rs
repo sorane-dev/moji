@@ -1,8 +1,8 @@
 //! Interface layered on top of the optical-weight build proposal.
-#[cfg(test)]
-use crate::optical;
 use crate::option::{Config, Weight};
 use kurbo::BezPath;
+#[cfg(test)]
+use moji_kage_engine::optical;
 use moji_kage_engine::{
     AnalyzedStroke,
     finish::{Mode, Pen},
@@ -32,8 +32,8 @@ impl Finish {
         }
         let (data, name): (&[u8], &str) = match self {
             Self::Original => unreachable!(),
-            Self::Book => (include_bytes!("book.json"), "book"),
-            Self::Wide if weight == Weight::Regular => (include_bytes!("wide.json"), "wide"),
+            Self::Book => (moji_kage_engine::finish::BOOK, "book"),
+            Self::Wide if weight == Weight::Regular => (moji_kage_engine::finish::WIDE, "wide"),
             Self::Wide => return Err("--finish wide requires Regular".into()),
         };
         let pen = Pen::parse(data)?;
@@ -51,11 +51,7 @@ impl Config {
         layers: &mut [BezPath],
     ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
-            let w = match self.args.weight {
-                Weight::Light => -1,
-                Weight::Regular => 0,
-                Weight::Medium => 1,
-            };
+            let w = self.pressure().coordinate();
             pen.apply_for_print(a, layers, w, Mode::Context)
                 .expect("validated weight, one layer per analysed stroke")
         } else {
@@ -97,7 +93,7 @@ mod tests {
 
     #[test]
     fn terminal_model_rejects_bad_dimensions_and_ranges() {
-        let bytes = include_bytes!("book.json");
+        let bytes = moji_kage_engine::finish::BOOK;
         assert!(Pen::parse(bytes).is_ok());
         assert!(Pen::parse(&bytes[..26]).is_err());
         for (pointer, value) in [
