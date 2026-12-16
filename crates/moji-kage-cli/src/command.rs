@@ -13,6 +13,12 @@ pub enum Finish {
     Original,
     Book,
     Wide,
+    /// Matched Book ablation with fixed median knots at each weight.
+    #[cfg(feature = "terminal-trace")]
+    BookFixed,
+    /// Matched Wide ablation, Regular only.
+    #[cfg(feature = "terminal-trace")]
+    WideFixed,
 }
 
 impl Finish {
@@ -21,7 +27,18 @@ impl Finish {
             Self::Original => None,
             Self::Book => Some("Book"),
             Self::Wide => Some("Wide"),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookFixed => Some("BookFixed"),
+            #[cfg(feature = "terminal-trace")]
+            Self::WideFixed => Some("WideFixed"),
         }
+    }
+    fn mode(self) -> Mode {
+        #[cfg(feature = "terminal-trace")]
+        if matches!(self, Self::BookFixed | Self::WideFixed) {
+            return Mode::Fixed;
+        }
+        Mode::Context
     }
     pub fn load(self, weight: Weight, gothic: bool) -> Result<Option<Pen>, String> {
         if self == Self::Original {
@@ -32,6 +49,10 @@ impl Finish {
         }
         let (data, name): (&[u8], &str) = match self {
             Self::Original => unreachable!(),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookFixed => return Self::Book.load(weight, gothic),
+            #[cfg(feature = "terminal-trace")]
+            Self::WideFixed => return Self::Wide.load(weight, gothic),
             Self::Book => (moji_kage_engine::finish::BOOK, "book"),
             Self::Wide if weight == Weight::Regular => (moji_kage_engine::finish::WIDE, "wide"),
             Self::Wide => return Err("--finish wide requires Regular".into()),
@@ -52,7 +73,7 @@ impl Config {
     ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
             let w = self.pressure().coordinate();
-            pen.apply_for_print(a, layers, w, Mode::Context)
+            pen.apply_for_print(a, layers, w, self.args.finish.mode())
                 .expect("validated weight, one layer per analysed stroke")
         } else {
             Vec::new()
@@ -76,6 +97,32 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "terminal-trace")]
+    #[test]
+    fn fixed_control_matches_only_the_same_model_and_weights() {
+        use Finish::{BookFixed, WideFixed};
+        assert_eq!(BookFixed.mode(), Mode::Fixed);
+        assert_eq!(Finish::Book.mode(), Mode::Context);
+        assert_eq!(
+            BookFixed
+                .load(Weight::Light, false)
+                .unwrap()
+                .unwrap()
+                .style(),
+            "book"
+        );
+        assert_eq!(
+            WideFixed
+                .load(Weight::Regular, false)
+                .unwrap()
+                .unwrap()
+                .style(),
+            "wide"
+        );
+        assert!(WideFixed.load(Weight::Medium, false).is_err());
+        assert!(BookFixed.load(Weight::Regular, true).is_err());
+        assert_ne!(BookFixed.label(), Finish::Book.label());
+    }
     #[test]
     fn require_supported_weights() {
         for w in [Weight::Light, Weight::Regular, Weight::Medium] {

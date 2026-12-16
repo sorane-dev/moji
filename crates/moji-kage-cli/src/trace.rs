@@ -37,6 +37,13 @@ pub struct Request {
     params: Option<PathBuf>,
     #[arg(long)]
     overlay_kage: Option<PathBuf>,
+    #[arg(long)]
+    ai_catalog: Option<PathBuf>,
+    /// Export center lines and the two unaltered hands instead of the terminal trials.
+    #[arg(long)]
+    geometry: bool,
+    #[arg(long, requires = "geometry")]
+    gothic_params: Option<PathBuf>,
     /// New JSONL file. This can be large and contains original glyph outlines.
     #[arg(long)]
     out: PathBuf,
@@ -50,6 +57,47 @@ struct Trials {
 }
 
 impl Trials {
+    fn geometry(
+        &self,
+        strokes: &[ExpandedStroke],
+        gothic: &moji_kage_engine::GothicRenderOptions,
+    ) -> Result<Value, String> {
+        let analysed = optical::analyze(strokes, &self.params);
+        let mincho =
+            optical::Pressure::Regular.layers(&analysed, &self.params, Treatment::Balanced);
+        let sans = moji_kage_engine::render_gothic_strokes_per_stroke(strokes, gothic)
+            .map_err(|e| e.to_string())?;
+        if analysed.len() != strokes.len()
+            || sans.len() != strokes.len()
+            || mincho.len() != strokes.len()
+        {
+            return Err("unstable stroke correspondence".into());
+        }
+        Ok(Value::Array(
+            analysed
+                .iter()
+                .enumerate()
+                .map(|(index, a)| {
+                    let s = a.stroke;
+                    let points = s
+                        .all_points()
+                        .into_iter()
+                        .map(|p| [p.x, p.y])
+                        .collect::<Vec<_>>();
+                    json!([
+                        s.kind(),
+                        s.head().raw,
+                        s.tail().raw,
+                        points,
+                        [a.scale_h, a.scale_v, a.modifier_scale],
+                        to_svg_path(&mincho[index]),
+                        to_svg_path(&sans[index])
+                    ])
+                })
+                .collect(),
+        ))
+    }
+
     fn inspect(&self, name: &str, strokes: &[ExpandedStroke]) -> Result<Value, String> {
         let a = optical::analyze(strokes, &self.params);
         let context = Neighbors::new(&a);
@@ -125,6 +173,13 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(overlay) = req.overlay_kage.as_deref() {
         crate::kage_overlay::load_kage_overlay(&mut store, overlay)?;
     }
+    if let Some(catalog) = req.ai_catalog.as_deref() {
+        crate::ai_catalog::overlay_ai_catalog(&mut store, catalog)?;
+    }
+    let gothic = moji_kage_engine::GothicRenderOptions {
+        params: crate::load_gothic_params(req.gothic_params.as_ref())?,
+        ..Default::default()
+    };
     let study = Trials {
         params: crate::load_params(req.params.as_ref())?,
         weights: optical::Pen::parse(optical::WEIGHTS)?,
@@ -145,7 +200,11 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
                 {
                     return Err(format!("incomplete KAGE root {name}"));
                 }
-                let trial = study.inspect(name, &e.strokes)?;
+                let trial = if req.geometry {
+                    study.geometry(&e.strokes, &gothic)?
+                } else {
+                    study.inspect(name, &e.strokes)?
+                };
                 Ok(json!([label, name, trial]))
             })
             .collect();
