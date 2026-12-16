@@ -10,7 +10,12 @@ description = "CLI for rendering KAGE glyphs, evaluating fit/gap, tuning paramet
 name = "moji-kage"
 path = "src/main.rs"
 
+[features]
+definition-review = ["dep:moji-kage-ai","dep:moji-glyph-io"]
+
 [dependencies]
+moji-kage-ai = { workspace = true, optional = true }
+moji-glyph-io = { workspace = true, features = ["native-io"], optional = true }
 clap.workspace = true
 kurbo.workspace = true
 moji-kage-engine = { workspace = true, default-features = true }

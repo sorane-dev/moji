@@ -8,6 +8,8 @@ mod option;
 mod parts_profile;
 mod plan;
 mod preserve;
+#[cfg(feature = "definition-review")]
+mod review;
 mod serve;
 
 use std::collections::BTreeSet;
@@ -47,6 +49,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Suggest reversible AI-catalog endpoint edits and print diagnostic test glyphs in memory.
+    #[cfg(feature = "definition-review")]
+    ReviewDefinitions(review::Review),
     /// Render a single KAGE glyph to SVG or PNG
     Render {
         #[command(flatten)]
@@ -455,6 +460,8 @@ fn load_gothic_params(path: Option<&PathBuf>) -> Result<GothicParams, Box<dyn st
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     match cli.command {
+        #[cfg(feature = "definition-review")]
+        Command::ReviewDefinitions(args) => review::run(args)?,
         Command::Render {
             optical,
             finish_plan,

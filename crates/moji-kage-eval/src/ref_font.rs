@@ -92,6 +92,12 @@ impl RefFont {
             std::fs::read(path)?
         };
 
+        Self::from_bytes(bytes, label)
+    }
+
+    /// Inspect generated test fonts without writing private glyphs to disk.
+    pub fn from_bytes(bytes: Vec<u8>, label: impl Into<String>) -> Result<Self, EvalError> {
+        let label = label.into();
         let font = FontRef::new(&bytes).map_err(|e| EvalError::FontRead(e.to_string()))?;
         let head = font
             .head()
