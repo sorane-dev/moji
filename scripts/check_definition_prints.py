@@ -18,9 +18,8 @@ from zipfile import ZipFile
 import cv2
 import freetype as ft
 import numpy as np
-from fontTools.ttLib import TTFont
-
 from finish_plan import covered, overlaps, require
+from fontTools.ttLib import TTFont
 
 LEVELS = (102, 77, 128)
 TAGS = ("missing_marks", "opened_counters", "new_counters")
@@ -35,6 +34,15 @@ STYLES = (
     "book-medium",
     "wide",
     "gothic",
+)
+
+FRAMES = (
+    "frame",
+    "frame-wide",
+    "combined",
+    "combined-wide",
+    "combined-light",
+    "combined-medium",
 )
 
 
@@ -245,7 +253,26 @@ def normal(w, side):
     return {**w, "rect": [n / side for n in w["rect"]]}
 
 
-def evaluate(row, folder, source, extra):
+def components(row):
+    """Check rejected component drafts too. Never remove a native veto."""
+    trials = []
+    for version in row["composition"]["alternatives"]:
+        text = (version.get("graft") or version.get("spacing") or version["fit"])[
+            "kage"
+        ]
+        trial = {
+            "edit": {"draft": version["fit"]["draft"]["id"]},
+            "candidate": sha256(text.encode()).hexdigest(),
+            "tile": version["tile"],
+            "proof": version["proof"],
+            "existing_rule": version["passes_existing_rule"],
+            "print_veto": version["proof"]["regressions"],
+        }
+        trials.append(trial)
+    return trials
+
+
+def evaluate(row, folder, source, extra, finalists=False, frames=False):
     grids = GRIDS + EXTRA if extra else GRIDS
     proposed = row["proposals"]
     clean = [
@@ -253,6 +280,16 @@ def evaluate(row, folder, source, extra):
         for p in proposed
         if not p["proof"]["regressions"] and p["proof"]["improvements"]
     ]
+    if "composition" in row:
+        clean = components(row)
+        if finalists:
+            clean = [
+                p
+                for p in clean
+                if p["existing_rule"]
+                and not p["print_veto"]
+                and p["proof"]["improvements"]
+            ]
     if not clean:
         return []
     checks = {p["tile"]: {"added": [], "fixed": {}, "grids": len(grids)} for p in clean}
@@ -264,7 +301,9 @@ def evaluate(row, folder, source, extra):
     for value in checks.values():
         value["joins"] = {}
     paths = {}
-    for label in STYLES:
+    hands = STYLES + FRAMES if frames else STYLES
+    require(len(row["proof_files"]) == len(hands) * 2, "wrong number of test volumes")
+    for label in hands:
         for fmt in ("ttf", "otf"):
             name = sha256(row["name"].encode()).hexdigest() + f"-{label}.{fmt}"
             file = folder / name
@@ -325,6 +364,12 @@ def evaluate(row, folder, source, extra):
         outcome = (
             "regression" if result["added"] else "stable" if stable else "sensitive"
         )
+        if "existing_rule" in p:
+            result["existing_rule"] = p["existing_rule"]
+            result["print_veto"] = p["print_veto"]
+            result["free_type"] = outcome
+            if not p["existing_rule"] or p["print_veto"]:
+                outcome = "held"
         out.append(
             {
                 "figure": row["figure"],
@@ -349,10 +394,17 @@ def run(args):
     raw = args.report.read_bytes()
     report = json.loads(raw)
     require(
-        report.get("format") == 1 and report.get("review_only") is True,
+        report.get("format") in (1, 2) and report.get("review_only") is True,
         "not a review report",
     )
+    require(
+        not args.finalists or report["format"] == 2,
+        "--finalists requires a component review",
+    )
     rows = []
+    selected = set(args.figure)
+    require(len(selected) == len(args.figure), "duplicate requested GJ")
+    require(selected <= {r["figure"] for r in report["rows"]}, "absent requested GJ")
     with TemporaryDirectory() as tmp:
         with ZipFile(args.acgjm) as z:
             choices = [n for n in z.namelist() if n.split("/")[-1] == "acgjm.ttf"]
@@ -364,7 +416,16 @@ def run(args):
         src = Path(tmp) / "source.ttf"
         src.write_bytes(data)
         for row in report["rows"]:
-            results = evaluate(row, args.proofs_dir, src, args.extra)
+            if selected and row["figure"] not in selected:
+                continue
+            results = evaluate(
+                row,
+                args.proofs_dir,
+                src,
+                args.extra,
+                args.finalists,
+                report.get("frame_checks", False),
+            )
             if results:
                 print(
                     row["figure"],
@@ -377,13 +438,18 @@ def run(args):
             rows.extend(results)
     summary = Counter(r["result"] for r in rows)
     doc = {
-        "format": 1,
+        "format": report["format"],
         "report": sha256(raw).hexdigest(),
         "freetype": ft.version(),
         "grids": GRIDS + EXTRA if args.extra else GRIDS,
         "items": rows,
         "summary": summary,
     }
+    if selected:
+        require(report["format"] == 2, "figure filtering requires a component review")
+        doc["figures"] = sorted(selected)
+    if report["format"] == 2:
+        doc["scope"] = "eligible-improvements" if args.finalists else "all"
     with args.out.open("x") as f:
         json.dump(doc, f, indent=1)
         f.write("\n")
@@ -398,5 +464,16 @@ if __name__ == "__main__":
         "--extra",
         action="store_true",
         help="test 640 and 896 pixels with two additional phases",
+    )
+    p.add_argument(
+        "--finalists",
+        action="store_true",
+        help="for a component run, retest only rows with a native improvement that passed every print veto",
+    )
+    p.add_argument(
+        "--figure",
+        action="append",
+        default=[],
+        help="GJ figure name(s) for a partial component audit",
     )
     run(p.parse_args())

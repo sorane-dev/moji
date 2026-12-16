@@ -16,6 +16,7 @@ mod repair;
 pub mod skeleton_trace;
 #[cfg(feature = "native")]
 pub mod strategies;
+pub mod structure;
 mod topology;
 
 pub use canonicalize::{

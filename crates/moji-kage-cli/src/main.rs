@@ -1,4 +1,6 @@
 mod ai_catalog;
+#[cfg(feature = "terminal-trace")]
+mod atlas;
 mod build_font;
 mod command;
 mod export_site;
@@ -52,6 +54,9 @@ enum Command {
     /// Suggest reversible AI-catalog endpoint edits and print diagnostic test glyphs in memory.
     #[cfg(feature = "definition-review")]
     ReviewDefinitions(review::Review),
+    /// Local component atlas and binary training splits from explicit KAGE references.
+    #[cfg(feature = "terminal-trace")]
+    ComponentAtlas(atlas::Request),
     /// Record stroke-local Mincho trials for a list of actual KAGE roots.
     #[cfg(feature = "terminal-trace")]
     TraceMincho(trace::Request),
@@ -466,6 +471,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::ReviewDefinitions(args) => review::run(args)?,
         #[cfg(feature = "terminal-trace")]
         Command::TraceMincho(args) => trace::run(args)?,
+        #[cfg(feature = "terminal-trace")]
+        Command::ComponentAtlas(args) => atlas::run(args)?,
         Command::Render {
             optical,
             finish_plan,

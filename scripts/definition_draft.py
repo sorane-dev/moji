@@ -80,6 +80,84 @@ def replay(raw, edit):
     return "$".join(lines)
 
 
+def graft_replay(raw, trial):
+    """Check that a proposal edits one literal supported by the recovered component.
+
+    Region and whole-glyph changes stay in the comparison sheet. Only the
+    original frozen dependencies are allowed into Studio. A witness is never
+    inserted as a new dependency.
+    """
+    g = trial.get("graft")
+    require(g and trial["passes_existing_rule"] is True, "not an eligible local graft")
+    require(
+        g["kind"] in {"role", "along", "stroke"}
+        and len(g["remove"]) == len(g["witness"]) == 1,
+        "need a single root stroke",
+    )
+    i = g["remove"][0]
+    lines = raw.split("$")
+    require(0 <= i < len(lines), "unknown root stroke")
+    before = lines[i]
+    after = g["insert"]
+    a = before.split(":")
+    b = after.split(":")
+    j = g["witness"][0]
+    evidence = trial["spacing"]["kage"].split("$")
+    require(
+        0 <= j < len(evidence) and len(evidence) == len(trial["spacing"]["origin"]),
+        "missing witness",
+    )
+    donor = evidence[j]
+    t = donor.split(":")
+    n = {1: 2, 2: 3, 3: 3, 4: 3, 6: 4, 7: 4}.get(int(a[0]))
+    require(
+        n and a[0] == b[0] == t[0] and len(a) == len(b) == len(t) == 3 + 2 * n,
+        "different primitive",
+    )
+    require(
+        all(0 <= int(x) < 100 for p in [a, b, t] for x in p[1:3]), "modified primitive"
+    )
+    start, finish, guide = ([float(v) for v in q[3:]] for q in (a, b, t))
+    require(
+        all(math.isfinite(v) and -8 <= v <= 208 for v in finish),
+        "coordinate outside proof canvas",
+    )
+    require(a != b, "empty edit")
+    if g["kind"] == "stroke":
+        require(b == t, "different witness")
+    elif g["kind"] == "role":
+        require(
+            start == finish and b[1:3] == t[1:3], "changed coordinates or wrong role"
+        )
+    else:
+        delta = [y - x for x, y in zip(start, finish, strict=True)]
+        k = one(j for j, d in enumerate(delta) if abs(d) > 1e-6)
+        require(
+            n == 2
+            and a[:3] == b[:3]
+            and 0.49 <= abs(delta[k]) <= 1.50001
+            and abs(round(delta[k] * 2) - delta[k] * 2) < 1e-5
+            and delta[k] * (guide[k] - start[k]) > 0,
+            "not a small shift toward the witness",
+        )
+        require(
+            start[1 - k % 2] == start[3 - k % 2]
+            and abs(finish[k % 2] - finish[k % 2 + 2]) >= 3,
+            "bent or collapsed stroke",
+        )
+    lines[i] = after
+    updated = "$".join(lines)
+    require(updated == g["kage"], "unrelated entries changed")
+    return updated, {
+        "entry": i,
+        "before": before,
+        "after": after,
+        "witness": donor,
+        "parts": trial["fit"]["kage"],
+        "kind": g["kind"],
+    }
+
+
 def studio(payload):
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     return "/kage-editor/#import=" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
@@ -91,11 +169,12 @@ class Review:
         self.report = json.loads(report)
         self.checks = json.loads(checks)
         require(
-            self.report.get("format") == 1 and self.report.get("review_only") is True,
+            self.report.get("format") in (1, 2)
+            and self.report.get("review_only") is True,
             "not an unapproved report",
         )
         require(
-            self.checks.get("format") == 1
+            self.checks.get("format") == self.report["format"]
             and self.checks["report"] == sha256(report).hexdigest(),
             "mismatched print evidence",
         )
@@ -114,7 +193,9 @@ class Review:
     def proof(self, figure, tile):
         item = one(q for q in self.src["items"] if q["figure_name"] == figure)
         row = one(q for q in self.report["rows"] if q["figure"] == figure)
-        proposal = one(p for p in row["proposals"] if p["tile"] == tile)
+        component = self.report["format"] == 2
+        source = row["composition"]["alternatives"] if component else row["proposals"]
+        proposal = one(p for p in source if p["tile"] == tile)
         require(0xE000 < tile <= 0xF8FF, "invalid proof tile")
         require(
             row["eligible"] is True
@@ -130,7 +211,16 @@ class Review:
         )
         raw = item["kage"]
         require(row["original"] == digest(raw), "definition changed")
-        updated = replay(raw, proposal["edit"])
+        if component:
+            updated, edit = graft_replay(raw, proposal)
+            proposal = {
+                **proposal,
+                "candidate": digest(updated),
+                "edit": {"draft": proposal["fit"]["draft"]["id"]},
+                "detail": edit,
+            }
+        else:
+            updated = replay(raw, proposal["edit"])
         require(proposal["candidate"] == digest(updated), "proposal changed")
         return item, row, proposal, updated
 
@@ -149,6 +239,13 @@ class Review:
             and info["edit"] == proposal["edit"],
             "other print candidate",
         )
+        if self.report["format"] == 2:
+            require(
+                info["existing_rule"]
+                and not info["print_veto"]
+                and info["free_type"] == "stable",
+                "failed additional check",
+            )
         trial = proposal["proof"]
         require(
             not trial["regressions"] and trial["improvements"],
@@ -211,7 +308,7 @@ class Review:
             "figure": figure,
             "status_before": row["status"],
             "stable": info["stable"],
-            "edit": info["edit"],
+            "edit": proposal.get("detail", info["edit"]),
             "before": item["kage"],
             "studio": payload,
             "url": studio(payload),
@@ -222,7 +319,25 @@ class Review:
             if p["result"] == "stable" and any(
                 label in ("regular", "gothic") for label, _ in p["stable"]
             ):
-                yield p
+                if self.report["format"] == 2:
+                    row = one(
+                        r for r in self.report["rows"] if r["figure"] == p["figure"]
+                    )
+                    q = one(
+                        v
+                        for v in row["composition"]["alternatives"]
+                        if v["tile"] == p["tile"]
+                    )
+                    if (q.get("graft") or {}).get("kind") not in {
+                        "role",
+                        "along",
+                        "stroke",
+                    }:
+                        continue
+                    draft = self.draft(p["figure"], p["tile"])
+                    yield {**p, "edit": draft["edit"]}
+                else:
+                    yield p
 
 
 def main():

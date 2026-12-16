@@ -9,7 +9,7 @@ use moji_kage_engine::{
 use moji_kage_eval::{
     RefFont,
     audit::{catalog_gothic_mask, catalog_mask},
-    metrics::{compute_ious, count_enclosed_counters},
+    metrics::{compute_ious, count_enclosed_counters, enclosed_counter_boxes},
     quality::{JunctionSite, TopologyRegion, junction_sites, topology_with_regions},
     rasterize_kage_path as raster,
 };
@@ -41,6 +41,12 @@ pub(super) struct Report {
     pub regressions: Vec<String>,
     pub worst_iou128: f64,
     pub worst_iou24: f64,
+    /// In a structural review the number of small white spaces may change
+    /// for several reasons. Save reference, before and after at both sizes.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub counts: std::collections::BTreeMap<String, [[usize; 3]; 2]>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub small_regions: std::collections::BTreeMap<String, [Vec<[usize; 5]>; 3]>,
 }
 
 impl Report {
@@ -107,8 +113,9 @@ struct Quality {
     marks: Vec<TopologyRegion>,
     gaps: [usize; 2],
     bridges: Vec<JunctionSite>,
+    absolute: usize,
     counters: usize,
-    small: usize,
+    small: Vec<[usize; 5]>,
     iou: f64,
     iou24: f64,
 }
@@ -120,12 +127,14 @@ struct Reference<'a> {
 impl Reference<'_> {
     fn measure(&self, s: &[ExpandedStroke], big: &[u8], small: &[u8]) -> Quality {
         let (d, p, _, bridges) = junction_sites(s, big, self.big);
+        let absolute = count_enclosed_counters(big, 128).0;
         Quality {
+            absolute,
             marks: topology_with_regions(self.big, big).1,
             gaps: [d, p],
             bridges,
-            counters: count_enclosed_counters(big, 128).0.abs_diff(self.counters),
-            small: count_enclosed_counters(small, 24).0,
+            counters: absolute.abs_diff(self.counters),
+            small: enclosed_counter_boxes(small, 24),
             iou: compute_ious(big, self.big).0,
             iou24: compute_ious(small, &self.small).0,
         }
@@ -163,7 +172,7 @@ impl Report {
         {
             self.regressions.push(format!("{label}/junction"));
         }
-        if cand.counters > baseline.counters || cand.small < baseline.small {
+        if cand.counters > baseline.counters || cand.small.len() < baseline.small.len() {
             self.regressions.push(format!("{label}/counter"));
         }
         if diff < -0.005 || small < -0.025 {
@@ -300,7 +309,31 @@ pub(super) fn check(
                 .zip(baseline)
                 .zip(candidate)
             {
-                record.compare(format!("{style}/{mode}"), old, new);
+                let label = format!("{style}/{mode}");
+                if set.search.is_some() {
+                    record.counts.insert(
+                        label.clone(),
+                        [
+                            [r.counters, old.absolute, new.absolute],
+                            [
+                                count_enclosed_counters(&r.small, 24).0,
+                                old.small.len(),
+                                new.small.len(),
+                            ],
+                        ],
+                    );
+                }
+                if set.search.is_some() && set.proofs_dir.is_some() {
+                    record.small_regions.insert(
+                        label.clone(),
+                        [
+                            enclosed_counter_boxes(&r.small, 24),
+                            old.small.clone(),
+                            new.small.clone(),
+                        ],
+                    );
+                }
+                record.compare(label, old, new);
             }
         }
     }
@@ -326,20 +359,22 @@ mod tests {
     #[test]
     fn smaller_counter_or_new_gap_vetoes_a_fix() {
         let old = Quality {
+            absolute: 3,
             marks: vec![area(20)],
             gaps: [0, 0],
             bridges: vec![],
             counters: 1,
-            small: 2,
+            small: vec![[0; 5]; 2],
             iou: 0.8,
             iou24: 0.7,
         };
         let next = Quality {
+            absolute: 2,
             marks: vec![],
             gaps: [1, 0],
             bridges: vec![],
             counters: 0,
-            small: 1,
+            small: vec![[0; 5]; 1],
             iou: 0.81,
             iou24: 0.72,
         };

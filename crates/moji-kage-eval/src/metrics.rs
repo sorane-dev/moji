@@ -566,6 +566,33 @@ thread_local! {
 
 /// Detect enclosed interior white counter spaces (`内白`) via border flood-fill.
 pub fn count_enclosed_counters(mask: &[u8], side: usize) -> (usize, f64) {
+    visit_enclosed_counters(mask, side, |_| {})
+}
+
+/// Half-open [left,top,right,bottom,area] in the same ink grid and order
+/// as count_enclosed_counters. For comparing local warning sites, including
+/// holes on one side of a glyph that replace a different hole on the other.
+pub fn enclosed_counter_boxes(mask: &[u8], side: usize) -> Vec<[usize; 5]> {
+    let mut list = vec![];
+    visit_enclosed_counters(mask, side, |indices| {
+        let (mut left, mut top, mut right, mut bottom) = (side, side, 0, 0);
+        for &i in indices {
+            let (x, y) = (i % side, i / side);
+            left = left.min(x);
+            top = top.min(y);
+            right = right.max(x + 1);
+            bottom = bottom.max(y + 1);
+        }
+        list.push([left, top, right, bottom, indices.len()]);
+    });
+    list
+}
+
+fn visit_enclosed_counters(
+    mask: &[u8],
+    side: usize,
+    mut on_region: impl FnMut(&[usize]),
+) -> (usize, f64) {
     let total = side * side;
     if total == 0 {
         return (0, 0.0);
@@ -676,6 +703,7 @@ pub fn count_enclosed_counters(mask: &[u8], side: usize) -> (usize, f64) {
                 }
                 let comp_area = queue.len();
                 if comp_area >= min_area {
+                    on_region(queue);
                     count += 1;
                     area += comp_area;
                 }
