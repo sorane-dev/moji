@@ -6,6 +6,9 @@ license.workspace = true
 repository.workspace = true
 description = "Pure Rust Leptos WASM Web KAGE Editor for glyph authoring and GJ review"
 
+[features]
+ink-proof = ["moji-kage-engine/ink-models", "web-sys/HtmlDialogElement"]
+
 [dependencies]
 moji-kage-format = { workspace = true, default-features = false }
 moji-kage-engine = { workspace = true, default-features = true, features = ["raster"] }

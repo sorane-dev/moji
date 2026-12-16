@@ -11,6 +11,7 @@ default = ["boolean-ops"]
 boolean-ops = ["dep:linesweeper"]
 raster = ["dep:tiny-skia"]
 optical-weights = ["raster"]
+ink-models = ["optical-weights"]
 
 [dependencies]
 kurbo.workspace = true

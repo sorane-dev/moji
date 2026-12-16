@@ -388,3 +388,48 @@ button:disabled {
     height: 360px;
   }
 }
+
+/* Read-only Mincho comparison dialog, enabled with the ink-proof feature. */
+.ink-trigger:not(:disabled) { color: var(--accent); }
+.ink-proof {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin: auto;
+  width: min(840px, 96vw);
+  max-height: 94dvh;
+  padding: clamp(12px, 2.5vw, 24px);
+  font-feature-settings: "tnum";
+}
+.ink-proof::backdrop { background: rgb(2 6 23 / 68%); }
+.ink-proof header, .ink-proof .ink-caption, .ink-proof .ink-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ink-proof header, .ink-proof .ink-caption { justify-content: space-between; }
+.ink-proof h2, .ink-proof figure { margin: 0; }
+.ink-proof p { line-height: 1.6; margin: 10px 0; }
+.ink-proof .ink-note { margin: 14px 0 0; color: var(--muted); }
+.ink-proof .ink-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
+  background: #f9f7f2;
+  color: #334155;
+  margin: 14px 0;
+  padding: 10px 0;
+  border-radius: 7px;
+}
+.ink-proof .ink-sheet figure + figure { border-left: 1px solid #d0d4d8; }
+.ink-proof figcaption { margin-bottom: 8px; }
+.ink-proof .ink-sheet svg {
+  display: block;
+  margin: auto;
+  width: min(94%, 45vh);
+  aspect-ratio: 1;
+}
+.ink-proof .ink-held:not(.active) { color: #f3c98e; }
+.ink-proof [role="alert"] { color: #fca5a5; }
