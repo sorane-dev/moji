@@ -170,6 +170,8 @@ enum Command {
         style: CliStyle,
         #[arg(long, value_enum, default_value_t = build_font::CliFontFormat::Ttf)]
         format: build_font::CliFontFormat,
+        #[arg(long, value_enum, default_value_t = build_font::CliTrueTypeHinting::None)]
+        tt_hinting: build_font::CliTrueTypeHinting,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
         set: build_font::CliFontSet,
         #[arg(long)]
@@ -814,6 +816,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             params,
             style,
             format,
+            tt_hinting,
             set,
             limit,
             family,
@@ -849,6 +852,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     params,
                     style,
                     format,
+                    tt_hinting,
                     set,
                     limit,
                     family,

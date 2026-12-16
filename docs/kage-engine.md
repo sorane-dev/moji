@@ -523,3 +523,63 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
    - **FreeType（Pillow `ImageFont.truetype`）視覚・輪郭パリティ検証**:
      - 代表 11 字（`一`, `口`, `永`, `国`, `明`, `鬱`, `あ`, `の`, `A`, 面16 GJ `U+100000`, `U+100001`）を FreeType 経由でラスタライズし、全構成で欠落ゼロ・正常な外側 CCW / 穴 CW ワインディングを確認した。`@256px` の TTF vs OTF IoU は **Mincho Std mean `0.9787` (min `0.9406`)・Mincho Clean mean `0.9768` (min `0.9371`)・Gothic Std mean `0.9829` (min `0.9610`)・Gothic Clean mean `0.9786` (min `0.9581`)**。`@128px` では CFF 無ヒント構成に対する FreeType 既定オートヒンタの極細横画（`口` 2px 前後）エッジスナップ差により Mincho Std `口` が `0.8403` となるものの、同一輪郭が `@256px` では `0.9561`（`@512px` では `0.9688`、Gothic Clean `@512px` で `0.9998`）へ収束し、輪郭の忠実な 3 次保持と容量 `9〜16%` 削減・ビルド高速化（標準版総計 `46.08s -> 31.39s` / `35.63s -> 29.01s`）を両立した。
 
+## Stage 15: TrueType ヒンティングの小サイズ（9〜18 ppem）検証（Issue #65）
+
+1. **クリーンルーム純 Rust オプトイン TrueType ヒンティング試作（`moji-kage-font`）**:
+   - [`tt_hint.rs`](../crates/moji-kage-font/src/tt_hint.rs) に輪郭頂点・オン/オフカーブ座標を一切改変しない純 Rust ヒンティング実装（[`TrueTypeHinting::{None, StemGrid}`](../crates/moji-kage-font/src/tt_hint.rs#L12-L18)・[`HintingTables`](../crates/moji-kage-font/src/tt_hint.rs#L22-L34)・[`hint_simple_glyph`](../crates/moji-kage-font/src/tt_hint.rs#L302-L323)・[`apply_stem_grid_hinting`](../crates/moji-kage-font/src/tt_hint.rs#L363-L430)）を追加した。
+   - 外輪郭（CW）と穴輪郭（CCW）の水平・垂直フラットエッジを走査して素性ステム（各軸最大 10 本）を検出し、`fpgm`（`FDEF 0`: `MDAP[1]` + `MDRP[0,1,1,01]` + `SHP[1]/SHP[0]`）・`prep`（`SCANTYPE 2`・`SCANCTRL 0x01FF`・`SMD 64`・`SCVTCI 68`・`MPPEM > 48 => INSTCTRL(1, 1)`）・5 エントリ `cvt `（`[0, top_zone, bottom_zone, std_h_stem, std_v_stem]`）・`gasp` v1 を生成し、`head.flags` に `INSTRUCTIONS_MAY_DEPEND_ON_POINT_SIZE | FORCE_INTEGER_PPEM` を設定して [`builder.rs`](../crates/moji-kage-font/src/builder.rs) に組み込んだ。
+   - [`verify.rs`](../crates/moji-kage-font/src/verify.rs) に `max_size_of_instructions` および `skrifa::outline::Engine::Interpreter`（`14.0` ppem）による `hinted_draw_errors` 検査を追加し、CLI（[`main.rs`](../crates/moji-kage-cli/src/main.rs)・[`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs)）へ `--tt-hinting <none|stem-grid>`（既定 `none`）を導入した。
+
+2. **同一輪郭での生成コスト・検証比較（`approved-tgap`, MJ `60,787` 字 / 500 字サブセット）**:
+   - 比較対象として無ヒント TTF・純 Rust `StemGrid`・`ttfautohint 1.8.4`・`fontforge 20230101`（謎乃明朝 `AutoHint(); AutoInstr()` 手順）・OpenType/CFF（`.otf`）を同一輪郭から生成して検証した。
+   - `ttfautohint` は `-f hani` 非対応（`Unknown script tag 'hani'`）のためシンボルモード `-s -n` で計測したが、Gothic MJ では複雑グリフ（GID `966` `aj8216` / `U+2601`：`225` 輪郭 / `4,722` 点、`13,776 B -> 80,652 B`）が `glyf` 16-bit `instructionLength` 上限を超過ラップアラウンドし `verify-font` で `outline_draw_errors = 1, hinted_draw_errors = 1` を検出した（`-r 24` 指定で解消）。
+
+| バリアント（MJ `60,787` 字 / 一部サブセット） | ファイルサイズ（対 Unhinted 比） | ビルド / 後処理時間 | `max_instr` | `draw_err` / `hinted_err` | `skrifa` パリティ (`mean` / `min`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Mincho Unhinted TTF** | `48,037,032 B` (`100.0%`) | `19.68s` vol (`40.69s` tot) | `0` | `0 / 0` | `0.9917` / `0.9671` |
+| **Mincho Rust `StemGrid` TTF** | `53,523,932 B` (`+11.4%`) | `18.89s` vol (`39.74s` tot) | `279` | `0 / 0` | `0.9917` / `0.9671` |
+| **Mincho Clean Unhinted TTF** | `45,519,092 B` (`100.0%`) | `56.09s` vol (`77.93s` tot) | `0` | `0 / 0` | `0.9919` / `0.9674` |
+| **Mincho Clean Rust `StemGrid` TTF** | `51,066,460 B` (`+12.2%`) | `59.87s` vol (`80.56s` tot) | `279` | `0 / 0` | `0.9919` / `0.9674` |
+| **Mincho `ttfautohint -s -n`** | `82,373,584 B` (`+71.5%`) | `65.48s` (後処理のみ) | `57,852` | `0 / 0` | — |
+| **Mincho Clean `ttfautohint -s -n`** | `84,128,212 B` (`+84.8%`) | `65.07s` (後処理のみ) | `11,211` | `0 / 0` | — |
+| **Mincho `ttfautohint` 500 字 / FontForge 500 字** | `478,336 B` / `483,412 B` (`+57.0%`) | `0.40s` / `6.13s` (`12.23 ms/字`) | `6,484` / `1,076` | `0 / 0` | — |
+| **Mincho OTF (CFF)** | `41,307,412 B` | `11.46s` vol (`32.02s` tot) | `—` | `0 / —` | `0.9904` / `0.9666` |
+| **Gothic Unhinted TTF** | `35,454,848 B` (`100.0%`) | `15.26s` vol (`36.05s` tot) | `0` | `0 / 0` | `0.9931` / `0.9687` |
+| **Gothic Rust `StemGrid` TTF** | `40,771,660 B` (`+15.0%`) | `16.26s` vol (`37.50s` tot) | `279` | `0 / 0` | `0.9931` / `0.9687` |
+| **Gothic `ttfautohint -s -n`（既定範囲）** | `107,774,508 B` (`+204.0%`) | `46.45s` (後処理のみ) | (overflow) | `1 / 1` (GID `966`) | — |
+| **Gothic `ttfautohint -s -n -r 24`** | `96,946,344 B` (`+173.4%`) | `19.92s` (後処理のみ) | `49,671` | `0 / 0` | — |
+| **Gothic `ttfautohint` 500 字 / FontForge 500 字** | `643,168 B` / `381,628 B` (`+66.6%`) | `0.27s` / `3.90s` (`7.78 ms/字`) | `4,587` / `—` | `0 / 0` | — |
+| **Gothic OTF (CFF)** | `29,846,896 B` | `8.52s` vol (`28.98s` tot) | `—` | `0 / —` | `0.9909` / `0.9723` |
+
+3. **FreeType（`libfreetype.so.6`）9〜18 ppem 定量評価（Normal / Mono）・Chromium 実機確認**:
+   - インク比（対無ヒント `NO_HINTING` 比 `ink`・横画分散 `std`）・懐保持率 `ctr`（`9-12` / `13-18` / 潰れ数 `crushed0`）・`一二三` 分離率 `123bars`・線割れ数 `splits` / 消失 `vanish`・点画残存率 `dots`・IVS 40 ペア × 9 サイズ（`360` 比較）の近接衝突数 `IVS_coll96`（完全一致 `exact0`）を計測した。
+
+| 書体・モード・方式（9〜18 ppem 集計） | `ink` (`std`) | `ctr` (`9-12` / `13-18`, `crushed0`) | `123bars` | `splits` (`vanish`) | `dots` | `IVS_coll96` (`exact0`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Mincho Unhinted (`NO_HINTING`)** | `1.013` (`0.008`) | `0.147` (`0.080` / `0.200`, `119`) | `0.593` | `331` (`4`) | `0.965` | `2/360` (`0`) |
+| **Mincho Unhinted (`FT_DEFAULT` autohint)** | `1.326` (`0.095`) | `0.607` (`0.447` / `0.736`, `11`) | `1.000` | `18` (`0`) | `0.891` | `4/360` (`0`) |
+| **Mincho Unhinted (`FT_LIGHT` autohint)** | `1.017` (`0.009`) | `0.151` (`0.073` / `0.213`, `117`) | `0.556` | `303` (`6`) | `0.957` | `1/360` (`0`) |
+| **Mincho Rust `StemGrid` (`FT_DEFAULT`)** | `1.352` (`0.455`) | `0.470` (`0.287` / `0.616`, `34`) | `1.000` | `74` (`0`) | `0.896` | `5/360` (`0`) |
+| **Mincho Clean Rust `StemGrid` (`FT_DEFAULT`)** | `1.316` (`0.423`) | `0.447` (`0.297` / `0.568`, `29`) | `1.000` | `115` (`0`) | `0.905` | `5/360` (`0`) |
+| **Mincho `ttfautohint -s` (`FT_DEFAULT`)** | `1.250` (`0.569`) | `0.326` (`0.163` / `0.456`, `82`) | `0.889` | `119` (`0`) | `0.899` | `5/360` (`0`) |
+| **Mincho FontForge (`FT_DEFAULT`)** | `1.525` (`0.408`) | `0.545` (`0.370` / `0.685`, `21`) | `1.000` | `44` (`0`) | `0.849` | `4/360` (`0`) |
+| **Mincho OTF (CFF, `FT_DEFAULT`)** | `1.070` (`0.032`) | `0.145` (`0.077` / `0.200`, `120`) | `0.593` | `349` (`5`) | `0.955` | `2/360` (`0`) |
+| **Mincho IPAmj Reference (`FT_DEFAULT`)** | `1.411` (`0.363`) | `0.496` (`0.317` / `0.640`, `28`) | `1.000` | `44` (`0`) | `0.927` | `6/360` (`0`) |
+| **Mincho MONO Unhinted (`FT_MONO`)** | `1.623` (`0.326`) | `0.833` (`0.753` / `0.896`, `3`) | `1.000` | `1` (`0`) | `0.831` | `2/360` (`0`) |
+| **Mincho MONO Rust `StemGrid` (`FT_MONO`)** | `1.401` (`0.386`) | `0.649` (`0.483` / `0.781`, `9`) | `1.000` | `46` (`0`) | `0.906` | `9/360` (`1`) |
+| **Gothic Unhinted (`NO_HINTING`)** | `1.015` (`0.005`) | `0.617` (`0.394` / `0.794`, `23`) | `0.815` | `10` (`1`) | `0.868` | `13/360` (`0`) |
+| **Gothic Unhinted (`FT_DEFAULT` autohint)** | `1.050` (`0.020`) | `0.693` (`0.518` / `0.834`, `9`) | `1.000` | `14` (`0`) | `0.872` | `4/360` (`0`) |
+| **Gothic Rust `StemGrid` (`FT_DEFAULT`)** | `1.093` (`0.088`) | `0.673` (`0.468` / `0.837`, `15`) | `1.000` | `12` (`0`) | `0.866` | `8/360` (`0`) |
+| **Gothic `ttfautohint -r24` (`FT_DEFAULT`)** | `1.063` (`0.047`) | `0.624` (`0.398` / `0.806`, `22`) | `1.000` | `12` (`0`) | `0.895` | `5/360` (`0`) |
+| **Gothic FontForge (`FT_DEFAULT`)** | `1.173` (`0.093`) | `0.714` (`0.556` / `0.839`, `9`) | `1.000` | `21` (`0`) | `0.815` | `11/360` (`0`) |
+| **Gothic OTF (CFF, `FT_DEFAULT`)** | `1.090` (`0.037`) | `0.646` (`0.401` / `0.842`, `20`) | `0.815` | `11` (`1`) | `0.842` | `5/360` (`0`) |
+
+   - **評価とトレードオフ（改善点と悪化点）**:
+     - **明朝体 `FT_DEFAULT`（無ヒント想定外比較：`NO_HINTING` 比）**: 純 Rust `StemGrid` は無ヒント時のかすれ（`123bars 0.593 -> 1.000`, `splits 331 -> 74`, `vanish 4 -> 0`, `ctr 0.147 -> 0.470`）を大幅に改善し、モノクロ時でも点画残存率（`dots 0.831 -> 0.906`）を回復させた。一方、OpenType/CFF 無ヒント版は `ink 1.070 / ctr 0.145 / 123bars 0.593 / splits 349` と無ヒント TTF と同等に明朝極細横画が弱く出た。
+     - **悪化点・回帰**: Unhinted TTF を現代のラスタライザ既定オートヒンタ（FreeType `FT_DEFAULT`）へ委ねた場合と比べると、静的バイトコード付き `StemGrid` は横画太さ分散（`bar_std 0.095 -> 0.455`）・懐保持（`0.607 -> 0.470`）・線割れ（`18 -> 74`）すべてで劣り、モノクロ（`FT_MONO`）では線割れ増加（`1 -> 46`）・Gothic IVS 衝突増加（`6/360 [exact0=1] -> 17/360 [exact0=3]`）も招いた。`FontForge` は高い懐保持を示すが `ink = 1.525` の黒潰れ傾向と `+57〜67%` 容量増・低速性（`12.23 ms/字`、60,787 字外挿約 `743s`）、`ttfautohint` は `+71.5〜204.0%` 肥大と複雑字オーバーフロー（およびモノクロ点画劣化 `0.599`）が課題となった。
+     - **ヘッドレス Chromium 実機確認（`9px`〜`18px`・10 書体 `@font-face`）**: 全 10 書体ロード完了（`M_Unhinted:1 ... G_OTF:1`）と IVS ペア（`辺󠄁/辺󠄂`, `葛󠄂/葛󠄃`, `辻󠄂/辻󠄃`, `祇󠄂/祇󠄃`）描画を確認し、`12px〜14px` では OTF (CFF) より `Mincho Unhinted TTF` / `StemGrid TTF` の横画コントラストが鮮明、FontForge は濃く潰れ気味、`16px〜18px` では方式間差が急速に縮まる実挙動を確認した。
+
+4. **結論・採用方針（既定維持＋オプトイン継続）**:
+   - **既定ビルドは `--tt-hinting none`（無ヒント TTF）を維持**する。容量増ゼロ・生成高速・`bar_std` 最小であり、現代ブラウザ/OS のランタイム・オートヒンタ（FreeType `FT_DEFAULT` 等）との協調で最もバランスが良い。
+   - 同時に、`ttfautohint` / `FontForge` のような外部ツール依存や極端な肥大なしに `0 bytecode errors`・ビルド時間劣化ほぼゼロ（`+11.4〜15.0%` 容量）で動作する純 Rust **`--tt-hinting stem-grid` をオプトイン機能として維持**し、無ヒントをそのまま描画する環境や ClearType 等で明朝横画の補強が必要な用途向けに選択肢を残す。
+

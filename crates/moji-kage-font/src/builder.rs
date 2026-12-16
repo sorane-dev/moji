@@ -25,6 +25,7 @@ use crate::FontBuildError;
 use crate::cff::{CffGlyphData, bezpath_to_cff_glyph, build_cff_table};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
+use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
 
 /// Output SFNT outline container format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -75,6 +76,7 @@ pub struct FontBuildOptions {
     pub font_revision: f64,
     pub quad_tolerance_em: f64,
     pub has_overlaps: bool,
+    pub tt_hinting: TrueTypeHinting,
 }
 
 impl Default for FontBuildOptions {
@@ -97,6 +99,7 @@ impl Default for FontBuildOptions {
             font_revision: 0.5,
             quad_tolerance_em: 0.5,
             has_overlaps: true,
+            tt_hinting: TrueTypeHinting::None,
         }
     }
 }
@@ -591,7 +594,7 @@ pub fn build_ttf(
     )?;
 
     #[cfg(feature = "parallel")]
-    let built_glyphs: Vec<Glyph> = {
+    let mut built_glyphs: Vec<Glyph> = {
         use rayon::prelude::*;
         entries
             .par_iter()
@@ -609,7 +612,7 @@ pub fn build_ttf(
     };
 
     #[cfg(not(feature = "parallel"))]
-    let built_glyphs: Vec<Glyph> = entries
+    let mut built_glyphs: Vec<Glyph> = entries
         .iter()
         .map(|entry| {
             let has_overlaps = entry.has_overlaps.unwrap_or(options.has_overlaps);
@@ -622,6 +625,11 @@ pub fn build_ttf(
             )
         })
         .collect::<Result<Vec<_>, _>>()?;
+
+    let hint_tables = match options.tt_hinting {
+        TrueTypeHinting::None => None,
+        TrueTypeHinting::StemGrid => Some(apply_stem_grid_hinting(&mut built_glyphs, m)),
+    };
 
     let mut glyf_builder = GlyfLocaBuilder::new();
     glyf_builder
@@ -646,7 +654,7 @@ pub fn build_ttf(
 
     let (glyf, loca, loca_format) = glyf_builder.build();
     let num_glyphs = total_glyphs as u16;
-    let shared = build_shared_tables(
+    let mut shared = build_shared_tables(
         entries,
         ivs_mappings,
         options,
@@ -655,18 +663,33 @@ pub fn build_ttf(
         loca_format as i16,
     )?;
 
+    if hint_tables.is_some() {
+        shared.head.flags |=
+            Flags::INSTRUCTIONS_MAY_DEPEND_ON_POINT_SIZE | Flags::FORCE_INTEGER_PPEM;
+    }
+
     let mut maxp = Maxp::new(num_glyphs);
     maxp.max_points = Some(max_points);
     maxp.max_contours = Some(max_contours);
     maxp.max_composite_points = Some(0);
     maxp.max_composite_contours = Some(0);
-    maxp.max_zones = Some(2);
-    maxp.max_twilight_points = Some(0);
-    maxp.max_storage = Some(0);
-    maxp.max_function_defs = Some(0);
-    maxp.max_instruction_defs = Some(0);
-    maxp.max_stack_elements = Some(0);
-    maxp.max_size_of_instructions = Some(0);
+    if let Some(ref ht) = hint_tables {
+        maxp.max_zones = Some(ht.max_zones);
+        maxp.max_twilight_points = Some(ht.max_twilight_points);
+        maxp.max_storage = Some(ht.max_storage);
+        maxp.max_function_defs = Some(ht.max_function_defs);
+        maxp.max_instruction_defs = Some(ht.max_instruction_defs);
+        maxp.max_stack_elements = Some(ht.max_stack_elements);
+        maxp.max_size_of_instructions = Some(ht.max_size_of_instructions);
+    } else {
+        maxp.max_zones = Some(2);
+        maxp.max_twilight_points = Some(0);
+        maxp.max_storage = Some(0);
+        maxp.max_function_defs = Some(0);
+        maxp.max_instruction_defs = Some(0);
+        maxp.max_stack_elements = Some(0);
+        maxp.max_size_of_instructions = Some(0);
+    }
     maxp.max_component_elements = Some(0);
     maxp.max_component_depth = Some(0);
 
@@ -699,6 +722,21 @@ pub fn build_ttf(
         .map_err(|e| FontBuildError::Build(format!("name: {e}")))?
         .add_table(&post)
         .map_err(|e| FontBuildError::Build(format!("post: {e}")))?;
+
+    if let Some(ref ht) = hint_tables {
+        if !ht.fpgm.is_empty() {
+            builder.add_raw(Tag::new(b"fpgm"), ht.fpgm.clone());
+        }
+        if !ht.prep.is_empty() {
+            builder.add_raw(Tag::new(b"prep"), ht.prep.clone());
+        }
+        if !ht.cvt.is_empty() {
+            builder.add_raw(Tag::new(b"cvt "), ht.cvt.clone());
+        }
+        builder
+            .add_table(&ht.gasp)
+            .map_err(|e| FontBuildError::Build(format!("gasp: {e}")))?;
+    }
 
     Ok(builder.build())
 }
