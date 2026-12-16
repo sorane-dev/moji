@@ -110,3 +110,15 @@ cargo build --locked --release --target wasm32-unknown-unknown --lib
 成果物は `moji_part_reader.wasm`。`src/web.rs` のバイト列入出力をWeb Workerから呼び出す。WASM自体のインポートは0件。保存版の生成時にはローカルパスを除去し、データ本体を同梱する。辞書の入力形式、訓練、画面、比較系、出典は[研究側のコード](https://github.com/sorane-dev/moji/tree/feat/ink-lab/scripts/inklab/kage_bench/parts_lab)にある。通常のKAGE StudioとCLIの依存関係にこの実験を加えていない。
 
 部品は [GlyphWiki](https://glyphwiki.org/)、印字例は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)（SIL OFL 1.1）。保存版の謝辞と抽出時の `NOTICE.txt` を参照。手本のフォント本体は含まない。
+
+## 別案が実際に組めるか
+
+単字の `--png` と同じ手順で、確認を促した側の別案を最大二つ作る。`--choices` は `--batch` の第一案を変えずに `alternatives` を追加する。対照の `--all-choices` は注意の有無にかかわらず両側を調べる。どちらも、一度に片側の部品だけを替え、両方の位置を合わせ直す。
+
+```sh
+"$reader" example/parts.gz --all-choices ink.bin omit all.bin > all.jsonl
+```
+
+`alternatives` は左と右、または上と下の順。それぞれに、現在の部品と異なる種類を選び、展開・印刷した案を順に収める。`trial.kage` は再配置後の原稿。`review` に標準明朝、試作明朝、ゴシックの確認点を付ける。比較用なので SVG 一式は含めない。
+
+末尾の `all.bin` は省略できる。指定すると、一字ごとに第一案、最初の側の別案二つ、次の側の別案二つの計5組を出力する。各組は明朝、ゴシックの順に128×128画素ずつ、1画素1バイト。空きはゼロで埋める。一字あたり163,840バイト。`--batch` の出力形式とは異なる。部品の種類が合ったか、辞書内で展開できたか、希望した字体に合うかは別々に調べる。

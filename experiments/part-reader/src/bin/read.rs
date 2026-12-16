@@ -84,8 +84,23 @@ fn batch(
             };
             match scan(reader, &frame, None, Some(code)) {
                 Ok(mut v) => {
+                    let choices = if matches!(mode, "--choices" | "--all-choices") {
+                        Some(alternatives(
+                            reader,
+                            &frame,
+                            &v,
+                            Some(code),
+                            mode == "--all-choices",
+                            false,
+                        )?)
+                    } else {
+                        None
+                    };
                     v.ink.clear();
                     let mut result = serde_json::to_value(v)?;
+                    if let Some(c) = choices {
+                        result["alternatives"] = serde_json::to_value(c)?;
+                    }
                     result["omit"] = json!(code);
                     result
                 }
@@ -97,6 +112,21 @@ fn batch(
                 dst.write_all(&reader.replay(text, Some(code))?)?;
             } else {
                 dst.write_all(&[0; FRAME * 2])?;
+            }
+        }
+        if matches!(mode, "--choices" | "--all-choices")
+            && let Some(dst) = &mut pairs
+        {
+            // Five pairs of Mincho/Gothic masks per input, including blank
+            // slots. Only replay text actually returned by the trial.
+            for j in 0..2 {
+                for rank in 0..2 {
+                    if let Some(kage) = row["alternatives"][j][rank]["trial"]["kage"].as_str() {
+                        dst.write_all(&reader.replay(kage, Some(code))?)?;
+                    } else {
+                        dst.write_all(&[0; FRAME * 2])?;
+                    }
+                }
             }
         }
         serde_json::to_writer(&mut out, &row)?;
@@ -204,6 +234,60 @@ fn polish(reader: &Reader, strength: &str, raw: &str, path: &str, pairs: &str) -
     Ok(())
 }
 
+fn alternatives(
+    reader: &Reader,
+    frame: &[u8],
+    hit: &moji_part_reader::Readout,
+    omit: Option<u32>,
+    include_unflagged: bool,
+    full: bool,
+) -> Result<[Vec<Value>; 2]> {
+    let t = &hit.trials[0];
+    // Show up to two distinct other component classes per flagged
+    // side. Refit both rectangles and keep only printable definitions.
+    // Neither candidate replaces the reader's first proposal.
+    let mut choices = [Vec::new(), Vec::new()];
+    if let Some(note) = &hit.inspection {
+        for (j, list) in choices.iter_mut().enumerate() {
+            if !include_unflagged && !note.check[j] {
+                continue;
+            }
+            let group = &hit.parts[j];
+            let selected = group
+                .iter()
+                .find(|hit| hit.placement.name == t.draft.parts[j].name)
+                .ok_or("missing selected component")?;
+            let mut seen = vec![selected.scalar];
+            for alternative in group {
+                if seen.contains(&alternative.scalar) {
+                    continue;
+                }
+                let mut parts = t.draft.parts.clone();
+                parts[j] = alternative.placement.clone();
+                let Ok(candidate) = reader.place_ink(frame, parts, hit.axis, omit) else {
+                    continue;
+                };
+                let Ok(drawing) = reader.proof(candidate.draft.parts.clone(), 0, omit) else {
+                    continue;
+                };
+                if drawing["root"] != candidate.kage {
+                    return Err("wrong printed pair".into());
+                }
+                seen.push(alternative.scalar);
+                list.push(if full {
+                    json!({"trial":candidate,"proof":drawing})
+                } else {
+                    json!({"trial":candidate,"review":drawing["review"]})
+                });
+                if list.len() >= 2 {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(choices)
+}
+
 fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> Result<Value> {
     let omit = if let Some(code) = exclude {
         let mut chars = code.chars();
@@ -227,46 +311,11 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
     let hit = scan(reader, &frame, None, omit)?;
     let t = &hit.trials[0];
     let proof = reader.proof(t.draft.parts.clone(), 0, omit)?;
-    // Show up to two distinct other component classes per flagged
-    // side. Refit both rectangles and keep only printable definitions.
-    // Neither candidate replaces the reader's first proposal.
-    let mut choices = [Vec::new(), Vec::new()];
-    if mode == "--png"
-        && let Some(note) = &hit.inspection
-    {
-        for (j, list) in choices.iter_mut().enumerate() {
-            if !note.check[j] {
-                continue;
-            }
-            let group = &hit.parts[j];
-            let selected = group
-                .iter()
-                .find(|hit| hit.placement.name == t.draft.parts[j].name)
-                .ok_or("missing selected component")?;
-            let mut seen = vec![selected.scalar];
-            for alternative in group {
-                if seen.contains(&alternative.scalar) {
-                    continue;
-                }
-                let mut parts = t.draft.parts.clone();
-                parts[j] = alternative.placement.clone();
-                let Ok(candidate) = reader.place_ink(&frame, parts, hit.axis, omit) else {
-                    continue;
-                };
-                let Ok(drawing) = reader.proof(candidate.draft.parts.clone(), 0, omit) else {
-                    continue;
-                };
-                if drawing["root"] != candidate.kage {
-                    return Err("wrong printed pair".into());
-                }
-                seen.push(alternative.scalar);
-                list.push(json!({"trial":candidate,"proof":drawing}));
-                if list.len() >= 2 {
-                    break;
-                }
-            }
-        }
-    }
+    let choices = if mode == "--png" {
+        alternatives(reader, &frame, &hit, omit, false, true)?
+    } else {
+        [vec![], vec![]]
+    };
     let layout = if hit.axis == 0 { "lr" } else { "tb" };
     Ok(json!({
         "mode":mode,
@@ -283,7 +332,7 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded|-adaptive] GLYPH.png [EXCLUDE] | --batch/--short/--control/--spaced/--guarded/--adaptive RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --polish STRENGTH_OR_adaptive RAW SPACED.jsonl PAIR_FILE | --proposal SPACED.jsonl | --paper RAW DECIMAL_CODES | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
+    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded|-adaptive] GLYPH.png [EXCLUDE] | --batch/--choices/--all-choices/--short/--control/--spaced/--guarded/--adaptive RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --polish STRENGTH_OR_adaptive RAW SPACED.jsonl PAIR_FILE | --proposal SPACED.jsonl | --paper RAW DECIMAL_CODES | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
     let mut bytes = Vec::new();
     GzDecoder::new(File::open(args.first().ok_or(USAGE)?)?)
         .take(48 * 1024 * 1024 + 1)
@@ -319,6 +368,8 @@ fn main() -> Result<()> {
         }
         [op, raw, codes] | [op, raw, codes, _]
             if op == "--batch"
+                || op == "--choices"
+                || op == "--all-choices"
                 || op == "--control"
                 || op == "--spaced"
                 || op == "--guarded"
