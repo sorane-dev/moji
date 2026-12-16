@@ -1,5 +1,6 @@
 mod ai_catalog;
 mod build_font;
+mod command;
 mod export_site;
 mod kage_overlay;
 mod optical;

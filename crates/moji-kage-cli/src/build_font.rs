@@ -895,6 +895,14 @@ fn build_single_volume(
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
     };
+    let (family_en, family_ja) = if let Some(label) = render_cfg.optical.args.finish.label() {
+        (
+            format!("{family_en} {label}"),
+            family_ja.map(|s| format!("{s} {label}")),
+        )
+    } else {
+        (family_en, family_ja)
+    };
     let (subfamily, weight_class) = render_cfg.optical.name();
     let font_opts = FontBuildOptions {
         family_name: family_en.clone(),
@@ -1371,6 +1379,12 @@ pub fn run_build_font(
                     crate::option::Weight::Medium => format!("{prefix}-Medium"),
                 };
 
+                let prefix = if let Some(label) = args.optical.finish.label() {
+                    format!("{prefix}-{label}")
+                } else {
+                    prefix
+                };
+
                 // Volume 1: MJ
                 let (mut mj_targets, mj_unmatched) = collect_mj_targets(&store, &ipamj_ref);
                 if let Some(lim) = args.limit {
@@ -1449,11 +1463,18 @@ pub fn run_build_font(
 
     let manifest_path = args.manifest.unwrap_or_else(|| {
         if args.set == CliFontSet::All && args.glyphs.is_none() {
-            args.out.join(match args.optical.weight {
-                crate::option::Weight::Regular => "manifest.json",
-                crate::option::Weight::Light => "manifest-Light.json",
-                crate::option::Weight::Medium => "manifest-Medium.json",
-            })
+            let base = match args.optical.weight {
+                crate::option::Weight::Regular => "manifest",
+                crate::option::Weight::Light => "manifest-Light",
+                crate::option::Weight::Medium => "manifest-Medium",
+            };
+            let suffix = args
+                .optical
+                .finish
+                .label()
+                .map(|s| format!("-{s}"))
+                .unwrap_or_default();
+            args.out.join(format!("{base}{suffix}.json"))
         } else {
             let s = args.out.to_string_lossy();
             PathBuf::from(format!("{s}.manifest.json"))

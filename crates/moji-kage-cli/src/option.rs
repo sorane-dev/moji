@@ -20,7 +20,10 @@ pub enum Method {
 }
 #[derive(Debug, Clone, Copy, clap::Args, serde::Serialize)]
 pub struct OpticalArgs {
-    /// Mincho only. Regular follows the stock renderer and needs no model.
+    /// Optional Mincho terminal pen. Wide is Regular only.
+    #[arg(long,value_enum,default_value_t=crate::command::Finish::Original)]
+    pub finish: crate::command::Finish,
+    /// Mincho only. With Original, Regular follows the stock renderer.
     #[arg(long,value_enum,default_value_t=Weight::Regular)]
     pub weight: Weight,
     /// Use one calibrated setting, or infer separate changes for each stroke.
@@ -33,6 +36,7 @@ pub struct OpticalArgs {
 impl Default for OpticalArgs {
     fn default() -> Self {
         Self {
+            finish: crate::command::Finish::Original,
             weight: Weight::Regular,
             response: Method::Balanced,
             otf: false,
@@ -42,6 +46,7 @@ impl Default for OpticalArgs {
 pub struct Config {
     pub args: OpticalArgs,
     model: Option<Pen>,
+    pub(super) terminal: Option<moji_kage_engine::finish::Pen>,
 }
 impl Config {
     pub fn new(args: OpticalArgs, gothic: bool) -> Result<Self, String> {
@@ -53,7 +58,12 @@ impl Config {
         } else {
             Some(Pen::parse(include_bytes!("ink-weights.json"))?)
         };
-        Ok(Self { args, model })
+        let terminal = args.finish.load(args.weight, gothic)?;
+        Ok(Self {
+            args,
+            model,
+            terminal,
+        })
     }
     pub fn name(&self) -> (&'static str, u16) {
         match self.args.weight {
@@ -63,7 +73,9 @@ impl Config {
         }
     }
     pub fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
-        let net = self.model.as_ref()?;
+        let Some(net) = self.model.as_ref() else {
+            return self.regular_finish(strokes, p);
+        };
         let which = if self.args.weight == Weight::Light {
             0
         } else {
@@ -76,16 +88,17 @@ impl Config {
         };
         let shifts = net.predict(&a, mode);
         if self.args.response == Method::Balanced {
-            return Some(optical::assembled(
-                &crate::preserve::balanced(&a, p, &shifts, which).0,
-            ));
+            let mut layers = crate::preserve::balanced(&a, p, &shifts, which).0;
+            self.finish_strokes(&a, &mut layers);
+            return Some(optical::assembled(&layers));
         }
         let layers = optical::apply(&shifts, &a, p, which);
-        let layers = if self.args.response == Method::Guarded {
+        let mut layers = if self.args.response == Method::Guarded {
             crate::preserve::enforce(&a, p, layers, which).0
         } else {
             layers
         };
+        self.finish_strokes(&a, &mut layers);
         Some(optical::assembled(&layers))
     }
 }
@@ -101,6 +114,7 @@ mod tests {
         OpticalArgs {
             weight,
             response: Method::Balanced,
+            finish: crate::command::Finish::Original,
             otf: false,
         }
     }
