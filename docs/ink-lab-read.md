@@ -85,6 +85,10 @@
 
 [印字を優先した再配置](../presets/ink-lab/parts/test-spacing.json) ・ [ゴシックも検査する再配置](../presets/ink-lab/parts/test-guarded.json) ・ [元の定義との比較と95%区間](../presets/ink-lab/parts/test-air.json) ・ [再検査のコード](../scripts/inklab/kage_bench/parts_lab/air_report.py)
 
+追加の2,762字でも同じ傾向でした。全方式で案がある2,744字のうち、新しい接触は1,134→311字、枠外に墨が出る場合は876→11字に減りました。元にあった接触の消失は209→776字に増えています。二部品がもともと離れる字か、つながる字かを見分ける課題は残ります。
+
+[追加字の再配置](../presets/ink-lab/parts/extra-spacing.json) ・ [ゴシックを考慮した結果](../presets/ink-lab/parts/extra-guarded.json) ・ [元の原稿と比較](../presets/ink-lab/parts/extra-air.json)
+
 ## 追試する
 
 小さな試験は [Rust 版の手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#readme) から始められます。保存版に含まれる辞書と印字1字を、HTML を実行せずに抽出できます。ブラウザは追加の通信が要らない WebAssembly 版です。32,722候補の圧縮辞書は11,499,378バイト、SHA-256 は `11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d` です。

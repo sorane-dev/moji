@@ -101,7 +101,7 @@ HTML を保存して開きます。原図と Studio へのリンク以外はオ�
 ## 取り込む順序
 
 1. **原稿の提案に、根拠と取り消しを付ける。** 候補ごとに旧原稿のハッシュ、変更した行、局所の拡大、書体別に改善した点と失った点を記録する。最終的な公開の判断は既存の審査に返す。
-2. **書体の変更を個別に試せるようにする。** [#62](https://github.com/sorane-dev/moji/issues/62) の3ウェイト、囲みの足、鱗・払い・はねはそれぞれ選択できるようにする。元の原稿と標準の描画を残す。
+2. **書体の変更を個別に試せるようにする。** [#62](https://github.com/sorane-dev/moji/issues/62) の[3ウェイトの独立実装](https://github.com/sorane-dev/moji/blob/feat/mincho-static-weights/docs/static-weights.md)、囲みの足、鱗・払い・はねはそれぞれ選択できるようにする。元の原稿と標準の描画を残す。
 3. **フォントの出荷前に確認する。** [#63](https://github.com/sorane-dev/moji/issues/63) の部品置換前後で参照先と版を確定し、[#64](https://github.com/sorane-dev/moji/issues/64) の CFF と TTF で検査する。ヒントなしの輪郭、実際の小サイズ、異体字の組、3ウェイトの順序を別に記録する。
 
 研究版エンジンとエディターは [feat/kage-proof](https://github.com/sorane-dev/moji/tree/feat/kage-proof) です。通常版に変更を加えずに比較できます。原図、参照フォント、外字カタログは[先の検証](ink-lab-proof.md)と同条件です。部品の起源は GlyphWiki、試作外字は GJ-2026-12-15.1 です。配布物は試し刷りと再現用のプログラム・集計で、参照フォント本体と原図を含みません。

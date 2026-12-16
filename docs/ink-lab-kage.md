@@ -8,6 +8,10 @@ HTML は保存してブラウザで開くとオフラインで動きます。以
 
 ![GJ006562 の校正。左は下の横画に触れていた縦画、右は終点をわずかに戻した変更案。](../presets/ink-lab/kage-review.png)
 
+[3ウェイトの独立した実装と追試手順](https://github.com/sorane-dev/moji/blob/feat/mincho-static-weights/docs/static-weights.md)を [#62](https://github.com/sorane-dev/moji/issues/62) の検討用に用意しました。下表の初期試作から丸めの処理を更新し、70,203字についてヒントを切った24・192・512pxの各サイズで、同じ字の墨量が細字から中太へ増えることを確認しました。元の標準フォントと無指定出力はTTF・CFFの全巻で同じです。
+
+![現行のTTFで同じKAGEを3ウェイトで描いた実例。右は「一」の鱗と「丁」のはね](../presets/ink-lab/frame/weights.png)
+
 ## まず、この三つの字を比べる
 
 校正室の「定義」でボタンを選びます。表示は書き出した TTF または CFF の輪郭で、左下のわずかな空きも拡大できます。
