@@ -324,6 +324,8 @@ enum Command {
         mincho_params: Option<PathBuf>,
         #[arg(long)]
         gothic_params: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        repair_ai_gj: bool,
         #[arg(long)]
         out_dir: PathBuf,
     },
@@ -1453,6 +1455,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ai_catalog,
             mincho_params,
             gothic_params,
+            repair_ai_gj,
             out_dir,
         } => {
             let mut store = load_dump_with_history(&dump)?;
@@ -1508,6 +1511,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 out_dir.join("public-kage-patches.json").display(),
                 out_dir.join("public_kage_patches_report.md").display()
             );
+            if repair_ai_gj {
+                let Some(ref gj_ref) = acgjm_ref else {
+                    return Err("--repair-ai-gj requires --acgjm".into());
+                };
+                let Some(ref ov) = overlay else {
+                    return Err("--repair-ai-gj requires --ai-catalog".into());
+                };
+                let ai_rep = moji_kage_eval::public_patches::run_ai_gj_tgap_repair(
+                    &store,
+                    gj_ref,
+                    &ov.ai_match_kinds,
+                    &mp,
+                    &gp,
+                    &out_dir,
+                )?;
+                println!(
+                    "AiGjRepair complete: ai_targets={}, flagged={}, repaired={}, output={}",
+                    ai_rep.ai_targets_scanned,
+                    ai_rep.flagged_targets,
+                    ai_rep.repaired_count,
+                    out_dir.join("ai-gj-repairs.json").display()
+                );
+            }
         }
         Command::InspectParts {
             dump,
