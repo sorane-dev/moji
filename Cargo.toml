@@ -34,8 +34,8 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/sorane-dev/moji"
 
 [workspace.dependencies]
-moji-kage-format = { path = "crates/moji-kage-format" }
-moji-kage-engine = { path = "crates/moji-kage-engine" }
+moji-kage-format = { path = "crates/moji-kage-format", default-features = false }
+moji-kage-engine = { path = "crates/moji-kage-engine", default-features = false }
 moji-kage-font = { path = "crates/moji-kage-font" }
 moji-kage-eval = { path = "crates/moji-kage-eval" }
 moji-glyph-io = { path = "crates/moji-glyph-io", default-features = false }
