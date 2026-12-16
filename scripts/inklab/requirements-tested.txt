@@ -14,6 +14,7 @@ uharfbuzz==0.57.0
 Brotli==1.2.1
 # Development only
 shapely==2.2.0
+pyclipper==1.4.0
 playwright==1.66.0
 pypdf==7.4.0
 ruff==0.17.7

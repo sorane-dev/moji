@@ -1,5 +1,7 @@
 # 作字実験室　漢字・かな・崩し字を別々の単位で学ぶ
 
+**[KAGE 校正室](ink-lab-kage.md)** では学んだ黒みを Rust の描画に戻し、定義の変更が本当に必要な字を絞った。[1行の修正を拡大](../presets/ink-lab/kage-review.png) ・ [3ウェイトと異体字を見比べる校正室](../presets/ink-lab/kage.html) ・ [#62〜65への提案と実装](ink-lab-kage.md#四つの-issue-への提案)
+
 **目的は手本にない字を起こし、設計者が形を選び、線を修正できるようにすること。** 前の[文選 作字室](type-lab.md)で肉付けに使った KAGE を外し、どこまで進めるかを調べた。調査の根拠と採用しなかった方法は[研究地図](ink-lab-research.md)、実装は [scripts/inklab](../scripts/inklab/)、数値と入力ファイルの指紋は[集計記録](../presets/ink-lab/results.json)にある。
 
 ## まず自分で見比べる

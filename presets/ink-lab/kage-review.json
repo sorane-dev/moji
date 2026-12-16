@@ -1,0 +1,3893 @@
+{
+ "format": "inklab-kage-review-1",
+ "engine": "dbb601cd843e9dcc08800463b0e840be700bcc55",
+ "catalog": "9043f3577dce5c60dcf59a6d8744b430b7bc69610ed770d12c539c4cd89c7d97",
+ "profiles": [
+  "light",
+  "regular",
+  "medium",
+  "gothic"
+ ],
+ "status": "unapproved",
+ "entryNumbering": "zero-based KAGE entries including references",
+ "boxUnits": "x0 y0 x1 y1 in KAGE 200; bounded white or missing mark, not edit point",
+ "warningsAddedUnits": "total new unmatched regions at 6 grids x 4 profiles x 2 files",
+ "checks": {
+  "check": {
+   "queries": 17,
+   "edits": 1926,
+   "shortlist": 70,
+   "nativeRan": 6,
+   "nativeChanged": [],
+   "vectorPass": 7,
+   "first": {
+    "n": 12,
+    "freetype": [
+     2,
+     14,
+     2
+    ],
+    "grids": [
+     [
+      256,
+      0.0
+     ],
+     [
+      512,
+      0.0
+     ],
+     [
+      512,
+      0.5
+     ],
+     [
+      384,
+      0.25
+     ],
+     [
+      768,
+      0.0
+     ],
+     [
+      1024,
+      0.75
+     ]
+    ],
+    "native": {},
+    "combined": {
+     "sensitive": 5,
+     "grid-only": 6,
+     "robust": 1
+    },
+    "verified": null
+   },
+   "second": {
+    "n": 3,
+    "freetype": [
+     2,
+     14,
+     2
+    ],
+    "grids": [
+     [
+      256,
+      0.0
+     ],
+     [
+      512,
+      0.0
+     ],
+     [
+      512,
+      0.5
+     ],
+     [
+      384,
+      0.25
+     ],
+     [
+      768,
+      0.0
+     ],
+     [
+      1024,
+      0.75
+     ]
+    ],
+    "native": {},
+    "combined": {
+     "robust": 3
+    },
+    "verified": 3
+   }
+  },
+  "expand": {
+   "queries": 751,
+   "edits": 93150,
+   "shortlist": 2734,
+   "nativeRan": 138,
+   "nativeChanged": [
+    "GJ004492",
+    "GJ005106"
+   ],
+   "vectorPass": 148,
+   "first": {
+    "n": 497,
+    "freetype": [
+     2,
+     14,
+     2
+    ],
+    "grids": [
+     [
+      256,
+      0.0
+     ],
+     [
+      512,
+      0.0
+     ],
+     [
+      512,
+      0.5
+     ],
+     [
+      384,
+      0.25
+     ],
+     [
+      768,
+      0.0
+     ],
+     [
+      1024,
+      0.75
+     ]
+    ],
+    "native": {
+     "sensitive": 2,
+     "grid-only": 4,
+     "robust": 1,
+     "regression": 1
+    },
+    "combined": {
+     "sensitive": 206,
+     "grid-only": 226,
+     "robust": 40,
+     "regression": 25
+    },
+    "verified": null
+   },
+   "second": {
+    "n": 72,
+    "freetype": [
+     2,
+     14,
+     2
+    ],
+    "grids": [
+     [
+      256,
+      0.0
+     ],
+     [
+      512,
+      0.0
+     ],
+     [
+      512,
+      0.5
+     ],
+     [
+      384,
+      0.25
+     ],
+     [
+      768,
+      0.0
+     ],
+     [
+      1024,
+      0.75
+     ]
+    ],
+    "native": {
+     "robust": 2
+    },
+    "combined": {
+     "sensitive": 5,
+     "robust": 64,
+     "regression": 3
+    },
+    "verified": 64
+   }
+  }
+ },
+ "items": [
+  {
+   "gj": "GJ006562",
+   "name": "jgj-006562",
+   "source": "regular",
+   "edit": {
+    "sha256": "7b7991cc1371c343c06155919b7dec7d52e2c7504bba43b9eba6725d0f0e33b9",
+    "resultSha256": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+    "entry": 13,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.5
+    ],
+    "from": "1:12:13:49.5:112:49.5:150",
+    "to": "1:12:13:49.5:112:49.5:148.5"
+   },
+   "accept": true,
+   "before": {
+    "score": 0.8441932201385498,
+    "iou": 0.8259958028793335,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 1,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8567947149276733,
+    "iou": 0.8269997835159302,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "regular",
+     "kind": "new_counters",
+     "box": [
+      43.294,
+      152.604,
+      93.253,
+      163.835
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008371",
+   "name": "jgj-008371",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "ee095adba255d2cb40074d5fac2fb98858265b093785a7e65637653f9da007b0",
+    "resultSha256": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+    "entry": 23,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:0:97.6:137.5:112:137.5",
+    "to": "1:0:0:96.1:137.5:112:137.5"
+   },
+   "accept": true,
+   "before": {
+    "score": 0.9250116348266602,
+    "iou": 0.9211956262588501,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 1,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9249058365821838,
+    "iou": 0.9210168719291687,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      93.164,
+      85.742,
+      111.816,
+      135.352
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ002903",
+   "name": "jgj-002903",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "47470c04935b655606ef0812f2ee0f1003356bdea474e295273d9e65a2771cfd",
+    "resultSha256": "47e13686269cc71710549790d13b676cb9faa4f2bff24b1abeb2f60121b042eb",
+    "entry": 1,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:0:2:71.1:80:81.8:95",
+    "to": "1:0:2:71.1:80:81.8:94"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8871325850486755,
+    "iou": 0.8450499176979065,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8869937062263489,
+    "iou": 0.8448096513748169,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      60.101,
+      57.647,
+      93.113,
+      97.897
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ002981",
+   "name": "jgj-002981",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "78d1c50f528b7189f9ddca32cf2c448501055dbafa50870f05bf5b333610a6ed",
+    "resultSha256": "272c94540f2b63e69e7c1bb1c9bde51bb97228eb0a4d2bfab92ec52a78af84b9",
+    "entry": 8,
+    "point": 0,
+    "shift": [
+     0.0,
+     1.5
+    ],
+    "from": "1:12:13:94.2:115.2:94.2:182.4",
+    "to": "1:12:13:94.2:116.7:94.2:182.4"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9188028573989868,
+    "iou": 0.9019570350646973,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9186550378799438,
+    "iou": 0.9017086029052734,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      86.905,
+      72.684,
+      125.708,
+      117.449
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ003264",
+   "name": "jgj-003264",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "06ab11fdd361b19ad6503bb5a1d95d869c376907ac48011c563a862eb3427c91",
+    "resultSha256": "15de48f928a936f20c1ab3859b484e9d710adbce03fd33c47d206b36ddddfed9",
+    "entry": 13,
+    "point": 0,
+    "shift": [
+     0.0,
+     1.5
+    ],
+    "from": "1:12:0:136.2:39.3:136.5:96.1",
+    "to": "1:12:0:136.2:40.8:136.5:96.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9081939458847046,
+    "iou": 0.9060849547386169,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9077598452568054,
+    "iou": 0.9053526520729065,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      88.485,
+      36.907,
+      129.712,
+      63.783
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ003995",
+   "name": "jgj-003995",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "c1c5d8397b940c476416662d32cf16463b2efc8711182a9f409984e95ca4615d",
+    "resultSha256": "2235455a46dc3018273753a1a23a8e8d04e23e7ae0bc340eb0942ea3ea1fa14e",
+    "entry": 17,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:7:127.9:155.5:167:155.6",
+    "to": "1:0:7:126.4:155.5:167:155.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9073931574821472,
+    "iou": 0.8848820924758911,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9073931574821472,
+    "iou": 0.8848820924758911,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      124.805,
+      98.535,
+      168.555,
+      153.809
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ004100",
+   "name": "jgj-004100",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "e224eeed8c98a44a5e9815ff20ecf821528a66d84cf47e4a00a0c9175d8adb84",
+    "resultSha256": "ddd76932dfe40b9c9a1869a02e9652269e18873f4153d188cef8658aa4b5457a",
+    "entry": 16,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:2:2:49.5:174.3:143.4:174.3",
+    "to": "1:2:2:49.5:174.3:144.9:174.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8890997767448425,
+    "iou": 0.8533576726913452,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8892353773117065,
+    "iou": 0.8535861372947693,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      54.395,
+      150.391,
+      143.359,
+      173.145
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ004116",
+   "name": "jgj-004116",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "a27842c7155f6caec58aeaa225d300b0ccd1eee0177c16053964d69466d3c375",
+    "resultSha256": "1dfacc4bc72a0149c7b4927b3b012eb9e1d628207d2e3ae4280eaf8c1a46b3a6",
+    "entry": 7,
+    "point": 1,
+    "shift": [
+     0.0,
+     -0.5
+    ],
+    "from": "1:12:13:65.2:87.6:65.5:132.3",
+    "to": "1:12:13:65.2:87.6:65.5:131.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9222311973571777,
+    "iou": 0.9099977612495422,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.922592282295227,
+    "iou": 0.9106033444404602,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      58.001,
+      134.196,
+      92.287,
+      146.7
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ004518",
+   "name": "jgj-004518",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "b91128b0a3949972527ed866cf063562c3ddf099b2e51722dbea312b90babae0",
+    "resultSha256": "69e6ee67149b6d75dae00f0bdcb22d14de81bc1bb76696e1e06530569a33f750",
+    "entry": 6,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:0:2:24.3:87.3:88.2:86.8",
+    "to": "1:0:2:24.3:87.3:89.7:86.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9098153114318848,
+    "iou": 0.8819142580032349,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9097070693969727,
+    "iou": 0.8817315697669983,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      74.805,
+      67.188,
+      88.965,
+      84.375
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ004739",
+   "name": "jgj-004739",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "7a49ef89effe82062a0b796193ebfc3cbd7a06bc08aec0104c74f08a177777db",
+    "resultSha256": "eab7357c30189adf934e7fe0365b8e56111a431287a66a58351efb12d3e499d9",
+    "entry": 8,
+    "point": 2,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "2:22:7:102.6:118.1:95.3:156.5:81.2:159.6",
+    "to": "2:22:7:102.6:118.1:95.3:156.5:82.2:159.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8662315607070923,
+    "iou": 0.8312326669692993,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.866543173789978,
+    "iou": 0.8317657113075256,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      78.844,
+      101.177,
+      118.157,
+      170.279
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ004886",
+   "name": "jgj-004886",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "0f65bcfd39152490e16b3e724f415f280d07aa4d698199d2d819989026f48931",
+    "resultSha256": "52689c5b47705df2318d565437ce9dd03b165f46493aedb12fc0bef363c10420",
+    "entry": 14,
+    "point": 0,
+    "shift": [
+     1.0,
+     1.0
+    ],
+    "from": "1:2:8:70.2:44.7:87.5:62.9",
+    "to": "1:2:8:71.2:45.7:87.5:62.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8909531235694885,
+    "iou": 0.8587324619293213,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8907599449157715,
+    "iou": 0.8584221005439758,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      73.195,
+      41.034,
+      101.733,
+      61.16
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ005079",
+   "name": "jgj-005079",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "17d1d79d3c02b646e095a3cd4725ad079101aec09abcb9dafdd8b0633e89a73b",
+    "resultSha256": "f674ea1cbd7eddd8cf732f703a00902e7f4d9c552f10ac45b8cf1002e9090941",
+    "entry": 20,
+    "point": 0,
+    "shift": [
+     -1.0,
+     1.0
+    ],
+    "from": "3:0:0:127.7:142.1:143.7:146:156.8:145.5",
+    "to": "3:0:0:126.7:143.1:143.7:146:156.8:145.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9075403809547424,
+    "iou": 0.8748936057090759,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9075403809547424,
+    "iou": 0.8748936057090759,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      70.37,
+      54.089,
+      160.28,
+      141.786
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ005098",
+   "name": "jgj-005098",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "96e123b793182fad1f191a1add23dc9cc175211e03f4bf0b3bd66c044fd4c681",
+    "resultSha256": "899754f3a1db73ae0d090b025556d005b0710963b2736fdc206ee3adfafa6815",
+    "entry": 3,
+    "point": 0,
+    "shift": [
+     0.0,
+     -1.5
+    ],
+    "from": "3:12:4:137.7:68.4:158.7:111.8:182.9:132.6",
+    "to": "3:12:4:137.7:66.9:158.7:111.8:182.9:132.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8995792865753174,
+    "iou": 0.8514716029167175,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8992465138435364,
+    "iou": 0.8509231805801392,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      141.406,
+      64.16,
+      167.383,
+      98.535
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ005130",
+   "name": "jgj-005130",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "62cec7e773a3ee1d068ec180f950a412fe77936eaa5f2b3f6fb5745a17a8e6d6",
+    "resultSha256": "0184e86d5c53bc7e9573f2f7c02b5368f47c825dfe32dad780db21ff6b1ec758",
+    "entry": 18,
+    "point": 0,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "101:2:2:115.8:61.5:139.8:61.5",
+    "to": "101:2:2:117.3:61.5:139.8:61.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8701807260513306,
+    "iou": 0.841542661190033,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.869800329208374,
+    "iou": 0.8409138321876526,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      113.838,
+      35.658,
+      140.886,
+      58.439
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ005308",
+   "name": "jgj-005308",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "8efeada9f91f2067125c763804c9f06bc415a0d79dcb5a971b3a01a912a47581",
+    "resultSha256": "16a33dd3aee3b0069163c2849e35b3d8866c246b53b9ac678c798f4d6cd04885",
+    "entry": 21,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:0:75.8:41.8:90.8:41.8",
+    "to": "1:0:0:74.3:41.8:90.8:41.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8816945552825928,
+    "iou": 0.8449361324310303,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 1,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.881801426410675,
+    "iou": 0.8451160192489624,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 1,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      71.387,
+      43.164,
+      120.215,
+      64.551
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ005694",
+   "name": "jgj-005694",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "8aece930494c8c9fc31ed1d46e286139dc5cade0534dd51c55e0769ec0609e84",
+    "resultSha256": "a31dd24184cda81cf1600a87e69ad60d126c55b8c72dd96f7c9ad1f7379f256c",
+    "entry": 2,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:2:2:30.5:51.1:76:51.1",
+    "to": "1:2:2:30.5:51.1:77.5:51.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9290012717247009,
+    "iou": 0.9170030355453491,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9290012717247009,
+    "iou": 0.9170030355453491,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      39.355,
+      52.93,
+      75.0,
+      76.758
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ006458",
+   "name": "jgj-006458",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "7d5d53d40b330a1b6d637fc49592b11ba9cce9ff7e29c58a70583d3cfdd24008",
+    "resultSha256": "e07750df3eb7c7d84646d51ab8995c94cfa6246674350480ac42a406bad36753",
+    "entry": 9,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:22:23:165.6:30.2:165.6:80.9",
+    "to": "1:22:23:165.6:30.2:165.6:79.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8703210949897766,
+    "iou": 0.8512098789215088,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8707628846168518,
+    "iou": 0.851940929889679,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      138.368,
+      80.017,
+      170.369,
+      131.364
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ006464",
+   "name": "jgj-006464",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "bcaec957bbccc3f381d52102667d56a2813287d690340c9c48b2c0c511681518",
+    "resultSha256": "a03bbc8615edd9a421d7487cbbd850ad1667753c0bb114a50d0f4d4feded7345",
+    "entry": 2,
+    "point": 2,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "2:2:7:71.4:44.6:57:78.7:34.5:108.8",
+    "to": "2:2:7:71.4:44.6:57:78.7:34.5:107.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.882449746131897,
+    "iou": 0.844363808631897,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8824903964996338,
+    "iou": 0.8444302082061768,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      31.991,
+      89.245,
+      64.123,
+      110.223
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ006718",
+   "name": "jgj-006718",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "dd47e45861ed27dcc785fbb96857b63bbcd109c960a309ba58207ffa76e40c05",
+    "resultSha256": "c64bf3e4c5f8af4abc333cded0864a9ddbd237d3ff377041ba8ab1cf1520f629",
+    "entry": 19,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:0:7:35.2:170.1:73.9:170.2",
+    "to": "1:0:7:35.2:170.1:75.4:170.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9069890975952148,
+    "iou": 0.8878765106201172,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9069890975952148,
+    "iou": 0.8878765106201172,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      31.641,
+      124.609,
+      75.195,
+      168.945
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ006753",
+   "name": "jgj-006753",
+   "source": "weight-change",
+   "edit": {
+    "sha256": "88a0dc03347d7c337dd9d2b9c621043a2a0569029982a5ecd78b482f62ac78dc",
+    "resultSha256": "9c6fb2a3957944c16d54cde4f26134ec0eb890c8b2862aaa598dd57f521db507",
+    "entry": 21,
+    "point": 0,
+    "shift": [
+     -1.0,
+     0.0
+    ],
+    "from": "1:2:2:37.6:118.7:82.6:118.7",
+    "to": "1:2:2:36.6:118.7:82.6:118.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9034093618392944,
+    "iou": 0.8876466155052185,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9034093618392944,
+    "iou": 0.8876466155052185,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      35.352,
+      71.387,
+      50.781,
+      116.797
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007070",
+   "name": "jgj-007070",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "da489b66424a389d87290d645abdbb3d6398816882533eec22bfd06b1cb256e9",
+    "resultSha256": "4dcf4a1154e887a7584f5cf1274ea610858e7adb8def00f714e251fee1dfd5cf",
+    "entry": 10,
+    "point": 2,
+    "shift": [
+     -0.5,
+     0.5
+    ],
+    "from": "2:0:7:36.6:181.7:100.5:172.7:128.4:163",
+    "to": "2:0:7:36.6:181.7:100.5:172.7:127.9:163.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9040243625640869,
+    "iou": 0.8926190733909607,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9038829803466797,
+    "iou": 0.892380952835083,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      76.248,
+      127.333,
+      129.251,
+      171.372
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007080",
+   "name": "jgj-007080",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "a4ba3f5ddb9a8b629dc2eb7d58f24f7d2c346cd5a594742896226c554b826295",
+    "resultSha256": "d82a7bdf70ce868e08c767234bc753f152c236cfd28ca852d2733cd7ec30134b",
+    "entry": 6,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:12:23:60.8:122.5:100.8:122.9",
+    "to": "1:12:23:60.8:122.5:102.3:122.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8883459568023682,
+    "iou": 0.8585178256034851,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8883459568023682,
+    "iou": 0.8585178256034851,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      71.582,
+      97.168,
+      100.391,
+      121.191
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007260",
+   "name": "jgj-007260",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "ca6c49d00e0ee26b35b845348799ada0540e5550485cb65e1839e3cd60bffc1b",
+    "resultSha256": "4ec543a5e456327e4d36056ef978ed5a094e64bcce25b9fd3584e433806b74e5",
+    "entry": 22,
+    "point": 0,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:2:0:152.2:110.5:164.5:115.1",
+    "to": "1:2:0:152.2:109.5:164.5:115.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9141522645950317,
+    "iou": 0.8749253153800964,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9143149852752686,
+    "iou": 0.875199019908905,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      131.445,
+      107.422,
+      153.809,
+      124.219
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007283",
+   "name": "jgj-007283",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "0f2672a6a6cf6754d2238b6a5aa29f86181100a2f39aa83a07407dbbe0bbaf78",
+    "resultSha256": "4bca8145a57ef750747356f880f2b2dd137446f6ca45fe07b602516d7be40b52",
+    "entry": 8,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:12:13:42.3:81:45.3:103.9",
+    "to": "1:12:13:42.3:81:45.3:102.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8980697393417358,
+    "iou": 0.8831063508987427,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9008443355560303,
+    "iou": 0.8841612339019775,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      38.197,
+      105.037,
+      92.36,
+      114.948
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007332",
+   "name": "jgj-007332",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "54089481ee8b3d708ea366724d608930b170aa7f0ea12b3ad671396ac6e1271f",
+    "resultSha256": "8d6f853db0b5ed436bf8f9235e8a306ba9f29dddad9ac1491bc88e78b44475a5",
+    "entry": 18,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:0:114.3:59:166.7:59",
+    "to": "1:0:0:112.8:59:166.7:59"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.929230272769928,
+    "iou": 0.9012622237205505,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.929230272769928,
+    "iou": 0.9012622237205505,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      111.035,
+      60.938,
+      152.832,
+      77.148
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007333",
+   "name": "jgj-007333",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "2833865f4518e1e4eb09f1e7ee8fb6a168a7db8dc0e4566e390c072dfcc35add",
+    "resultSha256": "021e8bb1f2f39f29606387c42093e6c66cfb2aa0c4365465a1f4a74157fc9625",
+    "entry": 5,
+    "point": 2,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "2:32:7:100.2:128.1:95.4:150:80.4:166.2",
+    "to": "2:32:7:100.2:128.1:95.4:150:81.4:166.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.917632520198822,
+    "iou": 0.8827073574066162,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9174983501434326,
+    "iou": 0.8824829459190369,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      78.401,
+      121.749,
+      115.344,
+      167.895
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007384",
+   "name": "jgj-007384",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "871b6fd53405717e8ff6fb1bf161cecb181e5140767c56758d81f9eaee0a49af",
+    "resultSha256": "e5023a6cd17e325501bd425feedad8d80ce805feea1dff6fcd9035b37c8af91a",
+    "entry": 11,
+    "point": 3,
+    "shift": [
+     0.0,
+     1.5
+    ],
+    "from": "6:2:4:187.9:179.2:154.3:182.8:76.1:182.2:149.8:147.5",
+    "to": "6:2:4:187.9:179.2:154.3:182.8:76.1:182.2:149.8:149"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8928728699684143,
+    "iou": 0.8658164143562317,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8929062485694885,
+    "iou": 0.8658756017684937,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      84.179,
+      138.932,
+      136.047,
+      146.94
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007412",
+   "name": "jgj-007412",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "c4b9be93b92758fc16c8c326348b96125f169ced94fb71be647bd8abafc03ab9",
+    "resultSha256": "e94a0bd01cbf20d633b671bf1d8e7d2fac7f8ccd65775cd1b3313b161e126cbb",
+    "entry": 20,
+    "point": 2,
+    "shift": [
+     -1.0,
+     0.0
+    ],
+    "from": "102:0:2:79.9:144.5:74.5:147.7:81.2:156.8",
+    "to": "102:0:2:79.9:144.5:74.5:147.7:80.2:156.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9078549742698669,
+    "iou": 0.8981282114982605,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9074925780296326,
+    "iou": 0.8975165486335754,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      61.524,
+      118.832,
+      84.335,
+      154.027
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007419",
+   "name": "jgj-007419",
+   "source": "regular",
+   "edit": {
+    "sha256": "f96654521a5af394e9d7d854cd2948ee6bb6ef2d9fb8579be274fcb363466268",
+    "resultSha256": "d8be2ee6f86241a464fa2dd7254667928ba8bd4d53f3b1d65115e26265cab5aa",
+    "entry": 19,
+    "point": 0,
+    "shift": [
+     0.0,
+     1.5
+    ],
+    "from": "2:22:0:53.5:80.5:69.2:89.9:97.5:83.6",
+    "to": "2:22:0:53.5:82:69.2:89.9:97.5:83.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8501282930374146,
+    "iou": 0.831759512424469,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 1,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8621978759765625,
+    "iou": 0.8318857550621033,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      48.521,
+      72.814,
+      130.573,
+      85.91
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007443",
+   "name": "jgj-007443",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "f1ea7ca4b2f92881d7ad660a87cbd2561c4f40152c7ce7a952b8f35fdc456270",
+    "resultSha256": "088aad3b489498f2ca77a515d5a48a961095f61595cc76c6a58c8c908f828292",
+    "entry": 15,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:22:23:154.1:100.3:154.1:131.9",
+    "to": "1:22:23:154.1:100.3:154.1:130.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9156774878501892,
+    "iou": 0.9180010557174683,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9156604409217834,
+    "iou": 0.917972207069397,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      141.677,
+      135.293,
+      149.735,
+      155.421
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007452",
+   "name": "jgj-007452",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "d9e192e727724978223276b099e95d2c4000e7a0bef2374829675c99411f4c99",
+    "resultSha256": "9838bb97d8751d19cdb306eee1eb348a9f95d433d6fab44894f24bea16356c22",
+    "entry": 8,
+    "point": 2,
+    "shift": [
+     1.0,
+     -1.0
+    ],
+    "from": "2:0:7:86.3:48.8:77.7:60.5:67.1:73.5",
+    "to": "2:0:7:86.3:48.8:77.7:60.5:68.1:72.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8766991496086121,
+    "iou": 0.8696174621582031,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8767556548118591,
+    "iou": 0.8697133660316467,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 2,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      65.514,
+      62.935,
+      91.586,
+      74.137
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007540",
+   "name": "jgj-007540",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "6db5ebe1f95bbebe5bf597929637a9caf0f9419ff1d78d9bf16e622581c5b8f1",
+    "resultSha256": "cdec9f337707c74c516cbde2852c4e786b20c5208dfd678e11a5dfdf05b6367d",
+    "entry": 8,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:0:91.2:131.3:186.5:131.3",
+    "to": "1:0:0:89.7:131.3:186.5:131.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9233039021492004,
+    "iou": 0.8964201807975769,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9233222603797913,
+    "iou": 0.8964505791664124,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      83.984,
+      48.535,
+      111.816,
+      129.199
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007550",
+   "name": "jgj-007550",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "d59cb33852e868f731ab310c548ca882a4ab43be21904aa728d6f33c326ac4d7",
+    "resultSha256": "3b4e1a5f96ee135f9adfb5b6e0295b84c24f757ded0fd12f8ca51382a42fbc76",
+    "entry": 20,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:0:4:72.6:172.7:114.7:172.7",
+    "to": "1:0:4:72.6:172.7:116.2:172.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.891632080078125,
+    "iou": 0.846809446811676,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.891632080078125,
+    "iou": 0.846809446811676,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      76.758,
+      145.801,
+      115.82,
+      171.191
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007576",
+   "name": "jgj-007576",
+   "source": "weight-change",
+   "edit": {
+    "sha256": "e2dc25a95c070bed7f199f30602c37fee045d96c6000e74cfdbe964b209ee6ad",
+    "resultSha256": "376c30c45a379dc95095d07a74c85593970a436bd78c76b997084162bb321ba6",
+    "entry": 4,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:2:0:128.3:91.1:152.3:91.1",
+    "to": "1:2:0:128.3:91.1:153.8:91.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8910490870475769,
+    "iou": 0.8704752326011658,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8910648822784424,
+    "iou": 0.8705071210861206,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      104.59,
+      59.18,
+      153.613,
+      88.184
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007618",
+   "name": "jgj-007618",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "f352903ccb10e6ac7f75ccc2311789b4fda2cf9892463e86a42cfc10f86d0489",
+    "resultSha256": "b732b8521aab1763f6cb67d41e49adda3ab063139be1203586698ccbaaf82766",
+    "entry": 10,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:12:13:117:52.7:118:74.8",
+    "to": "1:12:13:117:52.7:118:73.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9128610491752625,
+    "iou": 0.8816050887107849,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9129835367202759,
+    "iou": 0.8818037509918213,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      76.285,
+      75.644,
+      121.886,
+      94.648
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007690",
+   "name": "jgj-007690",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "9eca5a3a6379411d76a936e9638d3f1c0aaeeb9e630a244f45ff5b691b34d736",
+    "resultSha256": "578f9ff705267b08dd5a6e0ae560d2f0e5dbd711957377941e72ec48d46caaa4",
+    "entry": 20,
+    "point": 1,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:0:4:26.9:174.2:59.5:174.2",
+    "to": "1:0:4:26.9:174.2:61:174.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8673170208930969,
+    "iou": 0.8328962922096252,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8673170208930969,
+    "iou": 0.8328962922096252,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      30.176,
+      132.129,
+      59.766,
+      172.559
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007757",
+   "name": "jgj-007757",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "ed67942a042e457cc4aa2f4bbe008a90df84309987e02e0737ce07312e7d1888",
+    "resultSha256": "e542acdff669aafd9fd217b676a6261cf555d97848c268e61a4ab982988aea22",
+    "entry": 15,
+    "point": 0,
+    "shift": [
+     0.0,
+     1.0
+    ],
+    "from": "1:0:0:146.7:114.8:174.8:130.5",
+    "to": "1:0:0:146.7:115.8:174.8:130.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8972862958908081,
+    "iou": 0.8607150316238403,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8968835473060608,
+    "iou": 0.8600372076034546,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      114.263,
+      111.287,
+      154.4,
+      129.064
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007768",
+   "name": "jgj-007768",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "f33e38f4913284505db12d4c1bed24e6e9f9e0e18c02d5d6b25e7549ad64c7ed",
+    "resultSha256": "f065ae93ec32b09af0c550465b28978965274e7c334ab862392be0c13277227a",
+    "entry": 19,
+    "point": 2,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "2:132:7:123.4:135.3:102.1:150.5:67.7:162.6",
+    "to": "2:132:7:123.4:135.3:102.1:150.5:68.7:162.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9139175415039062,
+    "iou": 0.8773584961891174,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9138016700744629,
+    "iou": 0.8771659731864929,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      65.143,
+      135.678,
+      113.581,
+      163.878
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007774",
+   "name": "jgj-007774",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "91ffed82142e9e3826e5a20b8ece3f71d2504a04f59d2c54bf812f57ac3de12b",
+    "resultSha256": "b93711c02dfaee7ed977375fc0b63b099678e4b4084f491f951f441cbb880b41",
+    "entry": 4,
+    "point": 1,
+    "shift": [
+     0.0,
+     -0.5
+    ],
+    "from": "1:12:13:93.7:45.5:93.7:69.2",
+    "to": "1:12:13:93.7:45.5:93.7:68.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9033205509185791,
+    "iou": 0.881771445274353,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 5,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9036327600479126,
+    "iou": 0.882294774055481,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 5,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      87.396,
+      49.525,
+      117.505,
+      79.626
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007803",
+   "name": "jgj-007803",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "af3c19eb6db07546335f9ef38e19841d349c9424c318a0a3c5fe04439328348b",
+    "resultSha256": "e4d0fe05703bb31917aff0e8849cb3ee88f126eb889beb116e53c1600cfb161b",
+    "entry": 8,
+    "point": 0,
+    "shift": [
+     -1.0,
+     -1.0
+    ],
+    "from": "2:7:8:120.7:37.3:128.5:70.1:180:89.9",
+    "to": "2:7:8:119.7:36.3:128.5:70.1:180:89.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9071235060691833,
+    "iou": 0.8801369667053223,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9086769223213196,
+    "iou": 0.8815338611602783,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      117.578,
+      34.57,
+      159.18,
+      62.012
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007814",
+   "name": "jgj-007814",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "db3c3709bd956e663140f7c6f4aa63100c99944538634812babd8179c6558281",
+    "resultSha256": "0374837af1b99919e4480a500d42d3d8005f3b251106066513223ed4a6231291",
+    "entry": 8,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:0:39:62.7:74.8:62.7",
+    "to": "1:0:0:37.5:62.7:74.8:62.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9294992089271545,
+    "iou": 0.8955971598625183,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9294992089271545,
+    "iou": 0.8955971598625183,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      33.789,
+      30.566,
+      69.629,
+      59.18
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007865",
+   "name": "jgj-007865",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "85ad4768b90d0b8eda59d9ba83925532b029acf85585e4e8e26798eec45d5259",
+    "resultSha256": "d2446f30ada50d0638e8c02c6e8655f6eb283721ec8001c946d9d5432c657eb0",
+    "entry": 21,
+    "point": 2,
+    "shift": [
+     -1.0,
+     0.0
+    ],
+    "from": "2:0:7:76.3:151.6:112:150.5:140.7:138.2",
+    "to": "2:0:7:76.3:151.6:112:150.5:139.7:138.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.899415135383606,
+    "iou": 0.8715862035751343,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8992817997932434,
+    "iou": 0.8713588118553162,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      113.736,
+      128.592,
+      141.576,
+      143.341
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007890",
+   "name": "jgj-007890",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "f02f3a92e82136c1487288b5adff70457d06eaca65b8484d2d7a9cebe72c005c",
+    "resultSha256": "757d1c4c53682d78a4737896a79595d3d8b9d7f86c669e127ff8fcfe29178eb9",
+    "entry": 7,
+    "point": 2,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "2:22:7:176.5:24:151.9:30.4:133.1:41.1",
+    "to": "2:22:7:176.5:24:151.9:30.4:134.6:41.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8864768743515015,
+    "iou": 0.8512882590293884,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 1,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8863441348075867,
+    "iou": 0.8510638475418091,
+    "status": "high_confidence",
+    "declared": 1,
+    "gaps": 1,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      131.537,
+      23.335,
+      159.24,
+      40.752
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ007929",
+   "name": "jgj-007929",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "01d9288285a0d0c731243689d2ef35334647ed9d60b3f5b7a0020182284d0a7a",
+    "resultSha256": "0045d496ef4771ac102ba336b89766c795fb9723badad963bebf3354978841db",
+    "entry": 6,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:0:13:45.9:40.3:45.9:76.8",
+    "to": "1:0:13:45.9:40.3:45.9:75.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8876590132713318,
+    "iou": 0.8555530309677124,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8876193761825562,
+    "iou": 0.8554874062538147,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      38.406,
+      79.979,
+      93.377,
+      90.023
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008078",
+   "name": "jgj-008078",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "35cc582e7ea500e8174f024d85455154e961ba7793dbfc376efae521b326d52d",
+    "resultSha256": "ed787784181be9a1430c39509545d71701f327428dd7920ebb3176e2870a2b1e",
+    "entry": 16,
+    "point": 0,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "3:0:0:150.6:28.7:164.3:16.5:164.8:73.4",
+    "to": "3:0:0:151.6:28.7:164.3:16.5:164.8:73.4"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8805453181266785,
+    "iou": 0.8472529649734497,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8810961842536926,
+    "iou": 0.8481675386428833,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      128.806,
+      25.836,
+      170.183,
+      90.069
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008099",
+   "name": "jgj-008099",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "b859317d19057dec9da140184a6ff53df34f7f94ccac04f595a85f6034b4024c",
+    "resultSha256": "56890edf939656e8adada9bf9be145c6b34b73b80a1e9820917284c0e341ae8d",
+    "entry": 16,
+    "point": 0,
+    "shift": [
+     0.0,
+     -1.5
+    ],
+    "from": "2:0:7:99.6:134.5:119.7:136.1:149.8:135.3",
+    "to": "2:0:7:99.6:133:119.7:136.1:149.8:135.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8780285120010376,
+    "iou": 0.8550755381584167,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8780958652496338,
+    "iou": 0.8551988005638123,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      108.594,
+      119.531,
+      137.598,
+      133.594
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008172",
+   "name": "jgj-008172",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "dc2747ab748522a7acb70b9213dfb0aba5427b98d56647e14778f75d9baf6820",
+    "resultSha256": "69856c6e21fa5eebfde0a089ef63c6dfb8599bb5ee6b44bfd8d69a1f06c4cd2f",
+    "entry": 21,
+    "point": 1,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "1:0:4:36.7:138.1:78.2:138.3",
+    "to": "1:0:4:36.7:138.1:79.2:138.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9044732451438904,
+    "iou": 0.8818948864936829,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9044732451438904,
+    "iou": 0.8818948864936829,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      40.234,
+      111.621,
+      78.027,
+      135.742
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008179",
+   "name": "jgj-008179",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "fb71d5ff6c9ddcc50db68c985c2d4aa40b1198c39e896c5b977b5d413e66b12b",
+    "resultSha256": "86350f5bafbef4d4290c75f18e4609aaaf2c7e111c763013576df7aea4a9388e",
+    "entry": 11,
+    "point": 3,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "6:7:4:151.6:79.8:179.4:104:189.5:137.6:166.3:156.5",
+    "to": "6:7:4:151.6:79.8:179.4:104:189.5:137.6:167.8:156.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8848834037780762,
+    "iou": 0.834479570388794,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8862822651863098,
+    "iou": 0.8368143439292908,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      134.075,
+      30.045,
+      173.336,
+      147.408
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008280",
+   "name": "jgj-008280",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "3e3166415ff7b1a86b78654705b706d6b20b7b1bd20603c5b1dd793ac4df1d3a",
+    "resultSha256": "d082d38661040d5b9f1d591c5b4402a6afb53a28c7fc3d2575652f461db521b8",
+    "entry": 14,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:2:109.2:37.5:142.6:37.5",
+    "to": "1:0:2:107.7:37.5:142.6:37.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9153215289115906,
+    "iou": 0.8962713479995728,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.91533362865448,
+    "iou": 0.8962919116020203,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      104.785,
+      39.16,
+      131.836,
+      66.016
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008432",
+   "name": "jgj-008432",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "a322f8386da6e1e8c950a9f35344a33491cf7aa6824dc77df79b16381bf5a697",
+    "resultSha256": "59dda3005e3a9dd16e0a20e7818894eeab910ec85cbfd47a7d25eac72cfb1c0f",
+    "entry": 18,
+    "point": 0,
+    "shift": [
+     0.0,
+     -1.5
+    ],
+    "from": "1:0:0:109.8:125.7:135.1:154.2",
+    "to": "1:0:0:109.8:124.2:135.1:154.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8998269438743591,
+    "iou": 0.889303982257843,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8997224569320679,
+    "iou": 0.8891291618347168,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      112.207,
+      122.363,
+      159.961,
+      151.758
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008551",
+   "name": "jgj-008551",
+   "source": "regular",
+   "edit": {
+    "sha256": "e92a4671841563d55a7e12dee1e99b64ef46ee93524cedb64cc9d689c81fe8ec",
+    "resultSha256": "8fb4eaf9c03582c9f964f64959180c4baa4a43e79004cde281feeb7531a33102",
+    "entry": 2,
+    "point": 0,
+    "shift": [
+     -1.0,
+     1.0
+    ],
+    "from": "2:32:0:69.8:60.8:63.8:68.8:25.7:65.4",
+    "to": "2:32:0:68.8:61.8:63.8:68.8:25.7:65.4"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.88225257396698,
+    "iou": 0.8646784424781799,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 1,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8940461874008179,
+    "iou": 0.8643309473991394,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      34.941,
+      28.758,
+      69.995,
+      62.608
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008571",
+   "name": "jgj-008571",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "7b74806c63036dfae456ac27b2094a0d653d79bbf60ba6ecbf104a2be70fe6af",
+    "resultSha256": "c1e6ad43eb6c56ab12ade024114ac7ebeb02515824710ff52a22fd98bf662e73",
+    "entry": 16,
+    "point": 0,
+    "shift": [
+     -1.0,
+     0.0
+    ],
+    "from": "1:2:0:115.7:103.6:177.2:103.6",
+    "to": "1:2:0:114.7:103.6:177.2:103.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9109784364700317,
+    "iou": 0.8923373818397522,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9109784364700317,
+    "iou": 0.8923373818397522,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      115.234,
+      86.328,
+      137.793,
+      100.977
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008575",
+   "name": "jgj-008575",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "a14d95572008cbc27ee2ddcd9e182a892329952e6ab73d4c6a2b822add0eec25",
+    "resultSha256": "6fd7cb512d0d50e08cc63ee73599702e646263025300901b0ef8fdc3e101ea0a",
+    "entry": 24,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:0:8:88.7:39.3:95.4:59.5",
+    "to": "1:0:8:88.7:39.3:95.4:58.5"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8884761333465576,
+    "iou": 0.8546148538589478,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8880336880683899,
+    "iou": 0.8538702130317688,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      92.419,
+      33.434,
+      117.883,
+      61.792
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008613",
+   "name": "jgj-008613",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "fb2319ad52557d90b6ea2b90e4c19c2abb0418675012e10c50a5ceb3060d684c",
+    "resultSha256": "63c75fd3f7f8944d55cc948d26f7165e81cd6cc2aee8aeab07289acddbbf1b2e",
+    "entry": 8,
+    "point": 2,
+    "shift": [
+     -1.0,
+     0.0
+    ],
+    "from": "2:0:7:85.7:178.2:121.4:170.7:148.1:157.4",
+    "to": "2:0:7:85.7:178.2:121.4:170.7:147.1:157.4"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8986088633537292,
+    "iou": 0.8725990653038025,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8995276093482971,
+    "iou": 0.8741480112075806,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      117.254,
+      106.735,
+      149.275,
+      165.368
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008652",
+   "name": "jgj-008652",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "5e3902b6e33a7f6e7751e3306606802e5a2f840de359aa35c319a16c65d1ef00",
+    "resultSha256": "cab4787713674b6b4ecc9fbc513098e2a8c3d82fefc8d78768b6dcf26cd550a6",
+    "entry": 6,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "2:0:2:34.6:137.8:63.7:139.7:75.6:142.1",
+    "to": "2:0:2:33.1:137.8:63.7:139.7:75.6:142.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9206276535987854,
+    "iou": 0.9003790020942688,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9207881689071655,
+    "iou": 0.9006497263908386,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      30.371,
+      27.734,
+      64.648,
+      136.133
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008666",
+   "name": "jgj-008666",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "10b951caa07c59fa2437e1eef2b6750fe70499c058c6160736c377aca23a52a4",
+    "resultSha256": "647428cf5fd76d24c658d674984fb3ef6abcbd4882c4a7d2b9a9616825b0c606",
+    "entry": 19,
+    "point": 0,
+    "shift": [
+     0.0,
+     -1.5
+    ],
+    "from": "1:7:0:53.5:84.2:65.2:116.3",
+    "to": "1:7:0:53.5:82.7:65.2:116.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8905379772186279,
+    "iou": 0.8688257336616516,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8911061882972717,
+    "iou": 0.8697880506515503,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "opened_counters",
+     "box": [
+      29.004,
+      27.734,
+      56.152,
+      136.816
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008730",
+   "name": "jgj-008730",
+   "source": "export-only",
+   "edit": {
+    "sha256": "7ebba87a848b8bd71d06f95812c40427123380543567e7079c61158d4161dc9a",
+    "resultSha256": "c62b51b6fe01baaae6e0d97e00ef66d7224ba6e9b670b9f6d13ab780b31e3ea6",
+    "entry": 11,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:22:23:165.9:81.8:165.9:130",
+    "to": "1:22:23:165.9:81.8:165.9:129"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8944620490074158,
+    "iou": 0.8660346865653992,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8946305513381958,
+    "iou": 0.8663206696510315,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      116.18,
+      131.033,
+      160.079,
+      141.619
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008731",
+   "name": "jgj-008731",
+   "source": "export-only",
+   "edit": {
+    "sha256": "ef45bd4ebaa8b6ae41d0f86acfba8da8f2af87a04a85ca79692070084cd1800b",
+    "resultSha256": "f67e578e26301ef324827ba9c82e1279b5c6a07567b16f8d1d73c4e74a9d763c",
+    "entry": 11,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:22:23:165.9:82:165.9:130",
+    "to": "1:22:23:165.9:82:165.9:129"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9023800492286682,
+    "iou": 0.8793604373931885,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9025554060935974,
+    "iou": 0.8796582221984863,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      115.999,
+      131.051,
+      160.044,
+      141.601
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008787",
+   "name": "jgj-008787",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "ae0f9d81bb23da995864c003fe1ffb3ee8c8b53aa82f5a5236fb422c56644829",
+    "resultSha256": "21be09173c46f948fa9cc5f7c49786e32108af44e219a5eef69eb259f461f3d3",
+    "entry": 22,
+    "point": 0,
+    "shift": [
+     1.0,
+     1.0
+    ],
+    "from": "2:0:0:131:164.8:146.4:167.6:144:178.7",
+    "to": "2:0:0:132:165.8:146.4:167.6:144:178.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9128931164741516,
+    "iou": 0.8877177834510803,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9125955700874329,
+    "iou": 0.8872390985488892,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      105.416,
+      159.903,
+      137.119,
+      178.665
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008804",
+   "name": "jgj-008804",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "9568c600840f688206dadfac9a9358522a6982f3cca213fd195b1e82ee21d455",
+    "resultSha256": "6678e26dcf417d82b15c19e7df459ba6afc85841ddf2786c5d495102dcffa610",
+    "entry": 19,
+    "point": 1,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "1:22:23:166.9:89.8:166.9:120.9",
+    "to": "1:22:23:166.9:89.8:166.9:119.9"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8993249535560608,
+    "iou": 0.8893905282020569,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8997623324394226,
+    "iou": 0.8901211619377136,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      106.03,
+      122.394,
+      161.325,
+      130.317
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008829",
+   "name": "jgj-008829",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "011b49ca4541ad22fcccf83d69b672f66a4cb82162f96370d5424efd7e360bcc",
+    "resultSha256": "2d731ee005a2158919c1ea8baa02a6cb91cf9fe17cd9f42677b43f4107fafdca",
+    "entry": 19,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:2:35.7:100.2:76.8:100.2",
+    "to": "1:0:2:34.2:100.2:76.8:100.2"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9125889539718628,
+    "iou": 0.8830612301826477,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9125889539718628,
+    "iou": 0.8830612301826477,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      30.566,
+      102.734,
+      70.41,
+      120.02
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008841",
+   "name": "jgj-008841",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "1dcf489bac7dc4844112679c23cc5868b5504dc02533854654d26784f520ba32",
+    "resultSha256": "9d6178d73dc1ab222d7e6b5dbd315bc243bc2e498809354dbb0b20477aab6d9f",
+    "entry": 3,
+    "point": 2,
+    "shift": [
+     0.0,
+     -1.0
+    ],
+    "from": "2:32:7:57:31:53.8:43.5:38:59",
+    "to": "2:32:7:57:31:53.8:43.5:38:58"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8729355335235596,
+    "iou": 0.885461688041687,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8726894855499268,
+    "iou": 0.8850461840629578,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      35.531,
+      45.069,
+      59.687,
+      59.58
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008842",
+   "name": "jgj-008842",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "ac0ffd085b39a356421344672402e040109a4623882b926f48457144471cf0c7",
+    "resultSha256": "c6ef7a7f3b9c266a92e91de459f2935b222763dee1a5ef093ba500a097c72e04",
+    "entry": 18,
+    "point": 0,
+    "shift": [
+     -1.5,
+     0.0
+    ],
+    "from": "1:0:2:143:120.1:175.4:121.1",
+    "to": "1:0:2:141.5:120.1:175.4:121.1"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9276228547096252,
+    "iou": 0.9042810201644897,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9277528524398804,
+    "iou": 0.9045005440711975,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      138.574,
+      91.406,
+      165.039,
+      118.555
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008902",
+   "name": "jgj-008902",
+   "source": "weight-change",
+   "edit": {
+    "sha256": "e613a2bdec9a2634b936294b1a6f99d00be2d8130af7120cfd1dbb4874392d52",
+    "resultSha256": "b497a3b43fed9ce238e3ae1ba591998f064fee119a8d3e4e6f411418c0ad9ed6",
+    "entry": 30,
+    "point": 1,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "1:7:8:79.9:62.1:53.1:78.7",
+    "to": "1:7:8:79.9:62.1:54.1:78.7"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9199341535568237,
+    "iou": 0.916077196598053,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9197483658790588,
+    "iou": 0.9157556295394897,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      47.258,
+      28.486,
+      75.014,
+      75.021
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ008983",
+   "name": "jgj-008983",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "1bc1d4f0a0ebba232db3e92882565c473a810b7436d48f21f5ad65b94f54bba4",
+    "resultSha256": "0ecf3c08fdc583b1b22e82210078df0e5400250b07cd8960de529697171c3ab5",
+    "entry": 22,
+    "point": 0,
+    "shift": [
+     1.5,
+     0.0
+    ],
+    "from": "1:0:0:90:146.3:189.6:146.3",
+    "to": "1:0:0:91.5:146.3:189.6:146.3"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.9158725142478943,
+    "iou": 0.8999090194702148,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.9156454801559448,
+    "iou": 0.8995267748832703,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      85.389,
+      118.951,
+      109.208,
+      146.725
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ009137",
+   "name": "jgj-009137",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "29a4434d51011d5d9deb5ca5a9652e72189b443f9f8a1540d02bc1bfb5c32cb8",
+    "resultSha256": "d43555db6585eeefd481754649429ef5fc410f15f984811821cdfc279af3a7ce",
+    "entry": 1,
+    "point": 2,
+    "shift": [
+     1.0,
+     0.0
+    ],
+    "from": "102:7:4:88.3:83.2:90.9:93.3:69.8:100.6",
+    "to": "102:7:4:88.3:83.2:90.9:93.3:70.8:100.6"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8754510283470154,
+    "iou": 0.865105926990509,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8758811950683594,
+    "iou": 0.8658298254013062,
+    "status": "needs_review",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "medium",
+     "kind": "new_counters",
+     "box": [
+      43.027,
+      61.026,
+      78.111,
+      95.291
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  },
+  {
+   "gj": "GJ009163",
+   "name": "jgj-009163",
+   "source": "stress-only",
+   "edit": {
+    "sha256": "b30e5ab48a025696ad4d85b1d72881618f48da93681371feb272f8ddd9d33751",
+    "resultSha256": "9a03b2eb6498282e8deb29246cd9131e76df4adf1319aa9c9d33840b62087eed",
+    "entry": 10,
+    "point": 3,
+    "shift": [
+     -1.0,
+     1.0
+    ],
+    "from": "6:32:8:132.7:115.7:159.6:66:10.6:147.6:40.4:170.8",
+    "to": "6:32:8:132.7:115.7:159.6:66:10.6:147.6:39.4:171.8"
+   },
+   "accept": false,
+   "before": {
+    "score": 0.8621605634689331,
+    "iou": 0.8079434037208557,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "after": {
+    "score": 0.8628153800964355,
+    "iou": 0.8090315461158752,
+    "status": "high_confidence",
+    "declared": 0,
+    "gaps": 0,
+    "topology": {
+     "missing_marks": 0,
+     "new_counters": 0,
+     "opened_counters": 0
+    }
+   },
+   "evidence": [
+    {
+     "profile": "light",
+     "kind": "opened_counters",
+     "box": [
+      37.793,
+      132.812,
+      65.625,
+      174.609
+     ]
+    }
+   ],
+   "warningsAdded": 0
+  }
+ ]
+}

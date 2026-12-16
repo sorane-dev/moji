@@ -50,6 +50,23 @@ def make_report(folder, source):
     (folder / "index.html").write_text(upper + '<script src="report.js" defer></script>' + end)
 
 
+def make_kage(folder, source):
+    """Host the proof under the existing site CSP, without inline script."""
+    page = source.read_text()
+    upper, rest = page.split("<script>", 1)
+    program, end = rest.rsplit("</script>", 1)
+    upper = upper.replace("script-src 'unsafe-inline'", "script-src 'self'")
+    upper = upper.replace(
+        '<nav aria-label="試し刷りの目次">',
+        '<nav aria-label="試し刷りの目次"><a href="../">筆端の実験室</a>',
+    )
+    if "script-src 'self'" not in upper or "筆端の実験室" not in upper:
+        raise ValueError("unknown KAGE proof")
+    folder.mkdir(exist_ok=True)
+    (folder / "kage.js").write_text(program.strip() + "\n")
+    (folder / "index.html").write_text(upper + '<script defer src="kage.js"></script>' + end)
+
+
 def write(source, folder):
     folder.mkdir(exist_ok=True, parents=True)
     html, content, program, tail = bundle(source / "nibs.html")
@@ -122,6 +139,12 @@ def write(source, folder):
     )
     (folder / "ink.css").write_text(css.strip() + "\n")
     (folder / "ink.js").write_text(program.strip() + "\n")
+    if (source / "kage.html").is_file():
+        make_kage(folder / "kage", source / "kage.html")
+        hook = '<a href="#study">'
+        if html.count(hook) != 1:
+            raise ValueError("missing navigation")
+        html = html.replace(hook, '<a href="kage/">KAGE 校正室</a>' + hook)
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = set(p.name for p in files.glob("*.bin")) - chunks

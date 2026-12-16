@@ -1,0 +1,65 @@
+{
+ "pin": "dbb601cd843e9dcc08800463b0e840be700bcc55",
+ "files": {
+  "kage-build.zip": {
+   "sha256": "fe9458afaf305d72f4dec0b4f64395e0c632659a8ab559a677c145885e5afa7d",
+   "size": 53954
+  },
+  "kage-checks.json": {
+   "sha256": "07e016e6c25fc1cefe1835f94c7f507c1236af63822c62022cc9188f165ca315",
+   "size": 87623
+  },
+  "kage-exceptions.json": {
+   "sha256": "3cae98b348fbdca09b43c8ff0e7e59a5a676fd4ff5ce8951b776b2d4dd5c0468",
+   "size": 484270
+  },
+  "kage-parents.json": {
+   "sha256": "5eefba22a93ad24c7e94bb2a37020db1465cfe08284b7e6fc0c2fb0055bfcfe5",
+   "size": 377921
+  },
+  "kage-review.json": {
+   "sha256": "e8f4c3b51362d8bfe1305f086bb76929000b7a74ac9d2dd343b4ebe3c00b5ef7",
+   "size": 79598
+  },
+  "kage-review.png": {
+   "sha256": "5b1638d5cc6d003fb81497a47661e2f8116fc45c4f72723ea5f4a8b2ca12135c",
+   "size": 174075
+  },
+  "kage-routing.json": {
+   "sha256": "49d9c873ffdd9098cfefce9e5dea410b2dedeb3af6049125b5d0092816c75131",
+   "size": 60333
+  },
+  "kage-weights/global-log.json": {
+   "sha256": "c4d62c59e6d0a06ed7c3e0253dc4a822ede1979293b801dc92415d9d198b6a8e",
+   "size": 1126
+  },
+  "kage-weights/global.safetensors": {
+   "sha256": "d4b7ce2372668a88d7dd8e4d995374bc2fe5e8a6be0002def561698abde8aa5c",
+   "size": 312
+  },
+  "kage-weights/model.json": {
+   "sha256": "e6cdc898f0b0fa27b268f3de5f9f9d632a2f2e9ef5de0688ff313afb6a558ffe",
+   "size": 74057
+  },
+  "kage-weights/stroke-log.json": {
+   "sha256": "50378daffc83815e9d4ad9c570822077c05a59d2dd5fd991a44fa7d03b31a0d8",
+   "size": 3978
+  },
+  "kage-weights/stroke.safetensors": {
+   "sha256": "572a4182c124a8c7a510eccbb92474c9bbc39ffcdaeb4681e9cb025d2ae23bd6",
+   "size": 14480
+  },
+  "kage-weights.json": {
+   "sha256": "23c8d2e0fb0f770919177631237bb569376c5fd2438ea28195daa71f62159dcb",
+   "size": 89797
+  },
+  "kage.html": {
+   "sha256": "1324fed450d044ee3aa29381fd0e30c0a867811743fc324f4a01aefa8e33d058",
+   "size": 2363311
+  },
+  "kage.png": {
+   "sha256": "3ae3682d43d3abf2c2312a8604297a11db8b721451fd0672c0382941846aa02f",
+   "size": 148860
+  }
+ }
+}

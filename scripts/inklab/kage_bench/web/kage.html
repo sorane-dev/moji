@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>文選明朝　KAGE 校正室</title>
+<style>@@css@@</style>
+</head>
+<body>
+<header><div class="wrap"><a href="#weights" class="mark"><span>文選</span> KAGE 校正室</a>
+<nav aria-label="試し刷りの目次"><a href="#weights">太さ</a><a href="#edits">定義</a><a href="#variants">異体字</a><a href="#pixel">小さな字</a></nav></div></header>
+<main class="wrap">
+<div id="message" role="status">試し刷りを展開しています…</div>
+<section id="weights">
+<div class="lead"><div><p class="number">01　文選明朝の試し刷り</p>
+<h1>ひとつの骨格、三つの太さ。</h1>
+<p>「三」と「川」を切り替えてください。横画を重ねた字と縦画が並ぶ字で、黒みの増え方が変わります。</p></div>
+<div class="stamp" aria-hidden="true">試<br>刷</div></div>
+<div class="panel">
+<div class="bar"><div class="picks" id="characters" aria-label="試し刷りの字"></div><label><span class="sr">収録した48字から選択</span><select id="letter"></select></label></div>
+<div class="sheet" id="sheets" aria-live="polite"></div>
+<div class="bar lower"><label>描き方 <select id="method"><option value="balanced">画ごとに学習 ＋ 内白と黒みを補正</option><option value="guarded">画ごとに学習 ＋ 内白を保護</option><option value="stroke">画ごとに学習</option><option value="global">全字共通で学習</option><option value="uniform">一律に線幅を変更</option></select></label>
+<div class="wrapcheck"><label><input id="contact" type="checkbox">保護した位置</label><label><input id="overlay" type="checkbox">標準との差</label></div></div>
+</div>
+<div class="footnotes"><p id="reference"></p><p class="key" id="key1"></p></div>
+<details open><summary>黒みをどう測ったか</summary>
+<p>細字・太字で、全角の中の黒い面積が同じ書体の標準から何％変わったかを示します。手本は Noto Serif JP の300・400・500。KAGEでは元の標準を残し、学習した変化だけを使います。骨格の近さや、読みやすさの得点ではありません。</p>
+<p id="weightFacts"></p></details>
+</section>
+<section id="edits">
+<div class="lead"><div><p class="number">02　KAGE 定義の校正</p>
+<h2>原稿を直すか、描画で補うか。</h2>
+<p><span id="editIntro">GJ006562 の14番目の定義で、終点を1.5だけ上へ。左下のわずかな重なりが解けて、閉じていた白が開きます。</span></p></div></div>
+<div class="panel">
+<div class="bar"><div id="exampleEdits" class="picks"></div>
+<label>候補 <select id="candidate"></select></label></div>
+<div id="editHero" class="pair"></div>
+<div class="bar lower"><div class="wrapcheck">
+<label>書体 <select id="profile"><option value="light">明朝・細字</option><option value="regular">明朝・標準</option><option value="medium">明朝・太字</option><option value="gothic">ゴシック</option></select></label>
+<label>形式 <select id="format"><option value="ttf">TrueType</option><option value="cff">OpenType / CFF</option></select></label>
+</div>
+<div class="wrapcheck"><label><input id="zoom" type="checkbox" checked>移動した点を拡大</label><label><input id="patchDiff" type="checkbox">変更箇所に色</label></div>
+</div></div>
+<div class="footnotes"><p id="siteText"></p><p class="key" id="key2"></p></div>
+<div class="review">
+<div><h3 id="verdict"></h3><p id="interpret"></p><div id="grids" class="grids"></div><p id="marks" class="small"></p></div>
+<div><h3 id="which"></h3><div class="code" id="raw"></div><p id="policy" class="small"></p><button type="button" id="draft">校正票を保存</button></div>
+</div>
+<details><summary>67件に絞るまで</summary>
+<p>AIで補った2,706字のうち、明朝のいずれかの太さで警告のあった768字を対象に、筆画の始点か終点だけを動かす95,076通りを試しました。線の種類、筆端の指定、共有部品は変更しません。異なる太さでの描画、輪郭をわずかに太らせた場合と細らせた場合、書き出し後の再検査を経て67件が残りました。</p>
+<p id="routeFacts"></p><p>128pxはプロジェクトの検査。ほかの6条件はサイズと画素の位置を変えた FreeType での再検査です。判定に使う矩形は白い領域や消えた印の位置で、画の移動量とは異なります。文字の正誤には原資料との照合が必要です。</p></details>
+</section>
+<section id="variants">
+<div class="lead"><div><p class="number">03　異体字の校正</p><h2>違いは、どこに残ったか。</h2>
+<p>同じ親字を持つ二つの字形を比べます。形が異なる部分だけに色を付けると、微細な違いの位置を追えます。</p></div></div>
+<div class="panel"><div class="bar">
+<label>組 <select id="ivsPair"></select></label><div class="wrapcheck">
+<label>描き方 <select id="ivsModel"><option value="balanced">学習と補正</option><option value="uniform">一律に変更</option></select></label>
+<label>太さ <select id="ivsWeight"><option value="light">細字</option><option value="regular">標準</option><option value="medium">太字</option></select></label>
+</div></div><div class="sheet" id="ivsHero"></div></div>
+<div class="footnotes"><p id="ivsScore"></p><p class="key" id="key3"></p></div>
+<details><summary>異体字の見方</summary>
+<p>IPAmj明朝で二つの字形の黒い領域の重なりが92％未満、出力で96％以上になった組に注意を付けています。表示は新方式と一律変更の間で注意の有無が変わった組の実際のTTFです。</p>
+<p>違いの位置を調べる補助指標には、二つの字形の黒みを160pxで差し引き、20×20の区画ごとに平均した値を使います。IPAmj明朝の同じ組とのコサイン類似度は、位置と増減の向きがそろうと1、逆なら−1に近づきます。字面や位置が書体間で違うだけでも値は変わります。</p></details>
+</section>
+<section id="pixel">
+<div class="lead"><div><p class="number">04　小さな字の校正</p><h2>横線の間に、白が残るか。</h2>
+<p>同じ輪郭にヒント命令を付けたTTFの比較です。FreeTypeで描いた実際の画素を拡大しています。</p></div></div>
+<div class="panel"><div class="bar"><div class="wrapcheck"><label>書体 <select id="hintStyle"><option value="regular">明朝</option><option value="gothic">ゴシック</option></select></label><label>字 <select id="hintChar"></select></label></div>
+<label class="slider">大きさ <input type="range" min="9" max="18" value="14" id="size"><output for="size" id="ppem"></output></label></div>
+<div id="hintHero" class="pixels"></div></div>
+<div class="footnotes"><p id="hintFacts"></p></div>
+<details><summary>ヒント命令を既定にしない理由</summary>
+<p>簡略版では横画が並ぶ箇所に絞って、画素の中心に近づけています。異体字とその親字は対象外です。9〜18 ppem、633字で内白の消失は減りましたが、明朝で小さな独立点を失う割合が少し増えました。LinuxのヘッドレスChromiumでは、ヒントの有無による表示の差を確認できませんでした。</p></details>
+</section>
+<footer><h2>この試作について</h2>
+<p>研究用の比較です。文選明朝の正式版や公開カタログには反映していません。端末のフォントやファイルは読み取りません。</p>
+<nav aria-label="検証した課題"><a href="https://github.com/sorane-dev/moji/issues/62">#62 太さ</a><a href="https://github.com/sorane-dev/moji/issues/63">#63 部品の版</a><a href="https://github.com/sorane-dev/moji/issues/64">#64 CFF</a><a href="https://github.com/sorane-dev/moji/issues/65">#65 ヒント</a></nav>
+<p>描画は <a href="https://github.com/sorane-dev/moji/tree/dbb601cd843e9dcc08800463b0e840be700bcc55">moji dbb601c</a>、明朝 v6 とゴシック v4 を基にしています。<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-kage.md">実験の記録と検証方法</a></p>
+<p class="small">骨格　GlyphWiki Project © 2009・moji の生成案。比較用の字形に正確さの保証はありません。測定に Noto Serif JP、IPAmj明朝、acgjm を使用。手本のフォントは含みません。</p></footer>
+</main>
+<noscript>この校正室で文字を表示するにはJavaScriptが必要です。</noscript>
+<script id="letters-data" type="application/octet-stream">@@letters@@</script>
+<script id="review-data" type="application/octet-stream">@@review@@</script>
+<script id="ivs-data" type="application/octet-stream">@@ivs@@</script>
+<script id="hints-data" type="application/octet-stream">@@hints@@</script>
+<script>@@js@@</script>
+</body>
+</html>
