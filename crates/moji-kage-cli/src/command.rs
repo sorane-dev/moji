@@ -36,6 +36,12 @@ pub enum Finish {
     /// Book, with jointly predicted taper and swing at left sweeps.
     #[cfg(feature = "terminal-trace")]
     BookRelease,
+    /// Learn a free end from the available white within a closed frame.
+    #[cfg(feature = "terminal-trace")]
+    BookBar,
+    /// Same sites and geometry limits, using only a per-weight median.
+    #[cfg(feature = "terminal-trace")]
+    BookBarFixed,
     /// Wide terminals and flat enclosure ends. Regular only.
     #[cfg(feature = "terminal-trace")]
     WideCombined,
@@ -73,6 +79,10 @@ impl Finish {
             #[cfg(feature = "terminal-trace")]
             Self::BookRelease => Some("BookRelease"),
             #[cfg(feature = "terminal-trace")]
+            Self::BookBar => Some("BookBar"),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookBarFixed => Some("BookBarFixed"),
+            #[cfg(feature = "terminal-trace")]
             Self::WideCombined => Some("WideCombined"),
         }
     }
@@ -80,7 +90,7 @@ impl Finish {
         #[cfg(feature = "terminal-trace")]
         if matches!(
             self,
-            Self::BookFixed | Self::WideFixed | Self::BookFrameFixed
+            Self::BookFixed | Self::WideFixed | Self::BookFrameFixed | Self::BookBarFixed
         ) {
             return Mode::Fixed;
         }
@@ -105,7 +115,12 @@ impl Finish {
                     .map(Some);
             }
             #[cfg(feature = "terminal-trace")]
-            Self::BookFixed | Self::BookFrame | Self::BookFrameFixed | Self::BookCombined => {
+            Self::BookFixed
+            | Self::BookFrame
+            | Self::BookFrameFixed
+            | Self::BookCombined
+            | Self::BookBar
+            | Self::BookBarFixed => {
                 return Self::Book.load(weight, gothic);
             }
             #[cfg(feature = "terminal-trace")]
@@ -133,6 +148,15 @@ impl Config {
     ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
             let w = self.pressure().coordinate();
+            #[cfg(feature = "terminal-trace")]
+            if matches!(finish, Finish::BookBar | Finish::BookBarFixed) {
+                return moji_kage_engine::finish::crossbar::Stop::bundled().apply(
+                    a,
+                    layers,
+                    w,
+                    finish.mode(),
+                );
+            }
             #[cfg(feature = "terminal-trace")]
             if matches!(finish, Finish::BookCombined | Finish::WideCombined) {
                 return pen
@@ -282,6 +306,53 @@ mod tests {
             updated |= before[1] != after[1];
         }
         assert!(updated);
+    }
+
+    #[cfg(feature = "terminal-trace")]
+    #[test]
+    fn crossbar_changes_only_the_unjoined_layer_and_leaves_source_alone() {
+        use Finish::{BookBar, BookBarFixed, Original};
+        for f in [BookBar, BookBarFixed] {
+            assert!(!Finish::BookCombined.permits_subset(f));
+            assert!(Config::new(settings(f, Weight::Regular), true).is_err());
+        }
+        let mut store = MemoryGlyphStore::new();
+        let line = |tail: &str| {
+            format!(
+                "1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:{tail}:98$1:2:2:46:168:154:168"
+            )
+        };
+        store.insert("open", line("0:46:98:150"));
+        store.insert("join", line("2:46:98:154"));
+        let p = MinchoParams::default();
+        for weight in [Weight::Light, Weight::Regular, Weight::Medium] {
+            for tag in ["join", "open"] {
+                let raw = format!("99:0:0:0:0:200:200:{tag}");
+                let trace = expand_kage(&store, &raw, 12).strokes;
+                let before = serde_json::to_vec(&trace).unwrap();
+                let run = |f| {
+                    let config = Config::new(settings(f, weight), false).unwrap();
+                    let input = optical::analyze(&trace, &p);
+                    let mut layers =
+                        config
+                            .pressure()
+                            .layers(&input, &p, optical::Treatment::Balanced);
+                    config.finish_strokes(f, &input, &mut layers);
+                    layers
+                };
+                let current = run(Original);
+                let fixed = run(BookBarFixed);
+                let joint = run(BookBar);
+                assert_eq!(current.len(), 5);
+                for i in 0..current.len() {
+                    let modified = i == 3 && tag == "open";
+                    assert_eq!(fixed[i] != current[i], modified);
+                    assert_eq!(joint[i] != current[i], modified);
+                    assert_eq!(joint[i] != fixed[i], modified);
+                }
+                assert_eq!(before, serde_json::to_vec(&trace).unwrap());
+            }
+        }
     }
 
     #[test]

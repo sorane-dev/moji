@@ -154,6 +154,21 @@ python scripts/terminal_proof.py family work/terminal/press \
 
 `--finish-plan` の `format: 2` では、`allow` のうち `subset` にも載せた原稿に限り、依頼した仕上げの一部を外せる。例えば `BookCombined` の指定を `BookFrame` か `Book` に狭める。字形、太さ、書体、生成結果のハッシュが合わない案は使わない。`press` の保留は削除だけを許し、新たな許可は出さない。画素格子の間にある破綻、小さい文字のヒント処理、人がどの案を好むかは、この検査だけでは判定できない。
 
+## 囲みの中の横画だけを扱う
+
+`--features terminal-trace` で使える `--finish book-bar` は、明朝の囲みの中で右の縦画につないでいない横画に限り、**鱗を置く位置まで**描き分ける。原稿、部品、他の画の筆端は変更しない。`--finish book-bar-fixed` は同じ箇所にウェイト別の一定の寸法を当てる対照。どちらも試し刷り用で、既定の描画には組み込んでいない。
+
+[単字を試す](../experiments/open-bar/README.md) ・ [判定と推論](../crates/moji-kage-engine/src/finish/crossbar.rs) ・ [出力を拡大して比べる](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-serif.md)
+
+1. `rooms` は横画の始端・終端と上下左右の画のつながりを確認する。横画の末端が `2` の「日」は対象外。内側に他の画が入る場合も避ける。
+2. `Stop::propose` はウェイトを反映した実際の輪郭から寸法を読み、右壁までの残り、鱗の幅、高さ、角や曲線を推定する。Noto Serif CJK JP の3ウェイトから学んだ小さなモデルを同梱した。左側の接合を残し、鱗の周りを通れる円の直径が広がる案だけを試す。
+3. `bar_survey` で候補を集め、`quality-audit` と完成フォントで照合する。`bar_masks` で白の個数の変化を追う。上下の白が通じると個数は一つ減る。もとの白が全部残り、当該画の上下だけが合流した場合に限って、個数の警告を選別の例外とする。検査記録には残す。
+4. 3ウェイトと TTF・CFF のいずれでも開く必要があり、いずれでも十分に開くことを条件とする。小サイズでの異体字の差、追加警告、他の内白も確認する。選んだ3原稿に限って `--finish-plan` を渡し、両形式のヒントあり・なしで全グリフを照合した。
+
+`jmj-047991` の右の囲みでは、Regular の TTF で通れる円の直径が全角1,000あたり 0.49 → 18.07 になった。中央値でも 16.11 まで開く。`jmj-013152` は元から 13.18 あり、学習案では 46.39 まで広がるため元のままにした。`Changed` は局所的に通路が広がったという意味で、字形として承認したという意味は持たない。
+
+全巻の再現手順と計測の限界は[実験記録](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-serif.md#追試の手順)を参照。KAGE 定義を直した場合、太さ、プリセット、部品の版を変更した場合は、いずれも候補の発見からやり直す。
+
 ## 検証環境と参照データ
 
 試験時は Rust 1.98.1、Python 3.12、NumPy 2.5.3、OpenCV 5.1.0.95、fontTools 4.69.1、freetype-py 2.5.1 と FreeType 2.14.2 を使用。Pythonパッケージの同梱ライブラリでバージョンが変わり得る。`python -c 'import freetype as f; print(f.version())'` で確認する。参照画像や原本フォントは再配布しない。

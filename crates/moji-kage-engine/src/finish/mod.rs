@@ -1,6 +1,8 @@
 //! Contextual Mincho terminal design. All source positions, shape codes
 //! and reference edges belong to the unchanged KAGE definition.
 pub mod cues;
+#[cfg(feature = "ink-models")]
+pub mod crossbar;
 pub mod cut;
 mod decode;
 pub mod enclosure;
