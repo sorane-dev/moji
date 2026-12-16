@@ -227,3 +227,28 @@ footer{border-top:1px solid var(--rule);font-size:14px;padding:23px 0 40px}
   .duet svg{max-width:139px}
   #contacts #comparePlaces{margin-left:0}
 }
+
+#attention{background:var(--page);border:1px solid var(--border);border-left:3px solid var(--a);padding:12px 19px;font-size:14px}
+#attention strong{color:var(--a);font-size:16px}
+#attention span{margin-right:auto}
+#attention button{border-color:var(--a);color:var(--a)}
+#attention button:hover{background:var(--soft)}
+#alternatives{margin-top:18px}
+#alternatives .legend{margin-block:9px}
+#otherPrints{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border)}
+.alternate{min-width:0;padding:14px 16px;background:var(--page);display:flex;flex-direction:column;align-items:center}
+.alternate:first-child{background:var(--wash)}
+.alternate strong{font:600 20px/1.45 var(--serif)}
+.alternate span{margin-block:auto;font-size:14px;color:var(--light)}
+.alternate small{font-size:12px;margin:0}
+button.inspectPart{width:100%;aspect-ratio:1;margin:10px 0;padding:0;border:0;background:transparent;cursor:zoom-in;overflow:hidden}
+button.inspectPart:hover{outline:1px solid var(--rule)}
+.inspectPart svg,.inspectPart canvas{width:100%;height:auto;display:block}
+#alternatives:has(#otherReset:not([hidden])) .inspectPart{cursor:zoom-out}
+.applyPart{border-color:var(--b);color:var(--b)}
+@media(max-width:740px){
+  #otherPrints{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .alternate{padding:12px 9px}
+  .alternate strong{font-size:17px}
+  #attention{padding:12px 13px}
+}

@@ -69,6 +69,16 @@
 <p id="guide" class="legend">字の気になる場所を押すと、同じ範囲を拡大して比べられます。</p>
 </section>
 <div class="readout" id="readout" hidden><h2 id="partsTitle"></h2><p id="summary"></p></div>
+<div class="line" id="attention" aria-live="polite" hidden></div>
+<section id="alternatives" aria-labelledby="alternateTitle" hidden>
+<div class="row">
+<div><p class="kicker">部品の照合</p><h2 id="alternateTitle"></h2></div>
+<div class="line"><button id="otherReset" hidden>全体に戻す</button><button id="closeChoices">比較を閉じる</button></div>
+</div>
+<p class="legend">同じ印字に合わせて、別の部品を使った案を試し刷りしました。気になる部分を押すと同じ位置を拡大します。</p>
+<div id="otherPrints"></div>
+<p class="legend" id="otherNote"></p>
+</section>
 <div id="contacts" class="line" hidden aria-live="polite"></div>
 <section id="placements" aria-labelledby="placementTitle" hidden>
 <div class="row">
