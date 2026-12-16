@@ -12,7 +12,10 @@ from base64 import b64decode
 from hashlib import sha256
 from pathlib import Path
 
-DATABASE = "11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d"
+DATABASES = {
+    "11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d": 0,
+    "857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327": 63664,
+}
 
 
 def load(html, field):
@@ -55,7 +58,12 @@ def main():
     source = load(html, "const spec = ")
     data = load(html, "let local = ")
     blob = b64decode(data["pack"], validate=True)
-    if sha256(blob).hexdigest() != DATABASE or source["pack"]["hash"] != DATABASE:
+    digest = sha256(blob).hexdigest()
+    if (
+        digest not in DATABASES
+        or source["pack"]["hash"] != digest
+        or source.get("extras", 0) != DATABASES[digest]
+    ):
         raise ValueError("wrong dictionary for this model")
     choices = {item["char"]: item for item in source["samples"]}
     if a.char not in choices or len(a.char) != 1:
@@ -67,7 +75,7 @@ def main():
     (a.out / "NOTICE.txt").write_text(source["licenses"], encoding="utf-8")
     (a.out / "parts.gz").write_bytes(blob)
     (a.out / (stem + ".png")).write_bytes(image)
-    print(f"{a.char}  {source['count']} components  {DATABASE}")
+    print(f"{a.char}  {source['count']} components  {DATABASES[digest]} extra  {digest}")
 
 
 if __name__ == "__main__":

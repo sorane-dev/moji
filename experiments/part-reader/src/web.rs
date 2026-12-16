@@ -28,8 +28,9 @@ impl Sandbox {
             self.reader = None;
             let reader = Reader::load(&self.source)?;
             let count = reader.count();
+            let extras = reader.extra_count();
             self.reader = Some(reader);
-            return Ok(json!({"components":count}));
+            return Ok(json!({"components":count,"extras":extras}));
         }
         let r = self.reader.as_ref().ok_or("辞書を読み込んでください。")?;
         match op {

@@ -83,15 +83,9 @@ impl GlyphStore for Library<'_> {
         self.index.definitions.get(key).map(String::as_str)
     }
     fn get_resolved<'a>(&self, key: &'a str) -> Option<(&'a str, &str)> {
-        let (k, t) = if let Some(def) = self.get_exact(key) {
-            (key, def)
-        } else {
-            let (short, ver) = key.rsplit_once('@')?;
-            if ver.parse::<u32>().is_err() {
-                return None;
-            }
-            (short, self.get_exact(short)?)
-        };
+        // This dictionary contains the transitive closure of exact
+        // revisions. A missing pin is an error, never a request for latest.
+        let (k, t) = (key, self.get_exact(key)?);
         if let Some(deps) = self.capture.borrow_mut().as_mut() {
             deps.entry(k.to_string()).or_insert_with(|| t.to_string());
         }
@@ -181,6 +175,10 @@ impl Reader {
 
     pub fn count(&self) -> usize {
         self.index.count()
+    }
+
+    pub fn extra_count(&self) -> usize {
+        self.index.extra_count()
     }
 
     fn library(&self, skip: Option<u32>) -> Library<'_> {
