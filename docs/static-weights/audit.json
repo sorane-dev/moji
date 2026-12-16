@@ -1,0 +1,1377 @@
+{
+ "source": "8cd0e485c04ac9b1ed8a8d2efd77d79ee2ce38da",
+ "manifestCompatibility": "3fb1436",
+ "model": "e6cdc898f0b0fa27b268f3de5f9f9d632a2f2e9ef5de0688ff313afb6a558ffe",
+ "preset": "8c9ee8ff121c83e2be0d668cae5a8e8e5671f830c64cac7ca57d66c9407bf996",
+ "stockEqualsImplicitAndRegular": {
+  "BunsenMincho-MJ.ttf": "d57689ec163fec44e1c190f22e3561de2a8f4a33daa0f816bd8d523b0d0020b1",
+  "BunsenMincho-GJ.ttf": "4a27478845327d980fd5f470af08dc9d284c26da65b437d099ecbcc5723bba59",
+  "BunsenMincho-MJ.otf": "508fae8a81f232675a3e9e64c493bb831c5ed82532b10cf7f46b64de77024c0e",
+  "BunsenMincho-GJ.otf": "8ca4dbf24e6dddba7b96eb323c8b0ab4516da6f55307cf913b76e9771750e290"
+ },
+ "proofs": {
+  "light.ttf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.1317406245736614,
+    "topo_error_glyphs": 41,
+    "t_junction_gap_glyphs": 4,
+    "opened_counters_total": 1,
+    "new_counters_total": 21,
+    "mean_iou_24": 0.49412608361404664,
+    "mean_iou_128": 0.45982472073745817
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.2747570416974183,
+    "topo_error_glyphs": 3654,
+    "t_junction_gap_glyphs": 356,
+    "opened_counters_total": 868,
+    "new_counters_total": 8551,
+    "mean_iou_24": 0.5852150292741006,
+    "mean_iou_128": 0.5556376546082314
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.2305778995547823,
+    "topo_error_glyphs": 123,
+    "t_junction_gap_glyphs": 47,
+    "opened_counters_total": 38,
+    "new_counters_total": 87,
+    "mean_iou_24": 0.8478591285904792,
+    "mean_iou_128": 0.8402923467698186
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.22283491668653246,
+    "topo_error_glyphs": 21641,
+    "t_junction_gap_glyphs": 1344,
+    "opened_counters_total": 2935,
+    "new_counters_total": 35230,
+    "mean_iou_24": 0.5283851942360627,
+    "mean_iou_128": 0.5002149106130558
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861536,
+    "mincho_mean_gen_pair_iou": 0.6474899473259651,
+    "gothic_mean_gen_pair_iou": 0.7318794162972134,
+    "mincho_mean_min_margin": 0.015034870928649476,
+    "mincho_confused_count": 2944,
+    "mincho_collapsed_count": 47,
+    "gothic_collapsed_count": 108
+   }
+  },
+  "current.ttf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.1506001605535592,
+    "topo_error_glyphs": 38,
+    "t_junction_gap_glyphs": 4,
+    "opened_counters_total": 1,
+    "new_counters_total": 25,
+    "mean_iou_24": 0.5146508990043034,
+    "mean_iou_128": 0.486957869071904
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.29760139764128685,
+    "topo_error_glyphs": 3673,
+    "t_junction_gap_glyphs": 313,
+    "opened_counters_total": 841,
+    "new_counters_total": 8741,
+    "mean_iou_24": 0.6024364917228379,
+    "mean_iou_128": 0.5747889576148857
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.25085491145425887,
+    "topo_error_glyphs": 75,
+    "t_junction_gap_glyphs": 22,
+    "opened_counters_total": 7,
+    "new_counters_total": 69,
+    "mean_iou_24": 0.8712815483462184,
+    "mean_iou_128": 0.8667593882694256
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.24658157713183984,
+    "topo_error_glyphs": 22214,
+    "t_junction_gap_glyphs": 1168,
+    "opened_counters_total": 2840,
+    "new_counters_total": 36693,
+    "mean_iou_24": 0.5481535544762143,
+    "mean_iou_128": 0.521464823488022
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861531,
+    "mincho_mean_gen_pair_iou": 0.6718559249949175,
+    "gothic_mean_gen_pair_iou": 0.7318794162972131,
+    "mincho_mean_min_margin": 0.01575222099764,
+    "mincho_confused_count": 2867,
+    "mincho_collapsed_count": 59,
+    "gothic_collapsed_count": 108
+   }
+  },
+  "medium.ttf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.17475124542708487,
+    "topo_error_glyphs": 34,
+    "t_junction_gap_glyphs": 3,
+    "opened_counters_total": 1,
+    "new_counters_total": 26,
+    "mean_iou_24": 0.5237873308310165,
+    "mean_iou_128": 0.5012726838130925
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.3270336463799356,
+    "topo_error_glyphs": 3781,
+    "t_junction_gap_glyphs": 278,
+    "opened_counters_total": 852,
+    "new_counters_total": 8951,
+    "mean_iou_24": 0.6069874250881931,
+    "mean_iou_128": 0.5805048649323777
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.2770548998824966,
+    "topo_error_glyphs": 157,
+    "t_junction_gap_glyphs": 18,
+    "opened_counters_total": 12,
+    "new_counters_total": 155,
+    "mean_iou_24": 0.8377558931219394,
+    "mean_iou_128": 0.8308123859911783
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.2771551003374549,
+    "topo_error_glyphs": 23131,
+    "t_junction_gap_glyphs": 990,
+    "opened_counters_total": 2816,
+    "new_counters_total": 38425,
+    "mean_iou_24": 0.5581160844442538,
+    "mean_iou_128": 0.5324288238932137
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861524,
+    "mincho_mean_gen_pair_iou": 0.6970099381382859,
+    "gothic_mean_gen_pair_iou": 0.7318794162972129,
+    "mincho_mean_min_margin": 0.01704415682455999,
+    "mincho_confused_count": 2746,
+    "mincho_collapsed_count": 60,
+    "gothic_collapsed_count": 108
+   }
+  },
+  "light.otf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.13161474508951293,
+    "topo_error_glyphs": 39,
+    "t_junction_gap_glyphs": 4,
+    "opened_counters_total": 1,
+    "new_counters_total": 19,
+    "mean_iou_24": 0.494589221427814,
+    "mean_iou_128": 0.4592946577307884
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.2748325540392665,
+    "topo_error_glyphs": 3644,
+    "t_junction_gap_glyphs": 356,
+    "opened_counters_total": 855,
+    "new_counters_total": 8546,
+    "mean_iou_24": 0.5852968828012556,
+    "mean_iou_128": 0.5559690776329994
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.23069451232320334,
+    "topo_error_glyphs": 120,
+    "t_junction_gap_glyphs": 44,
+    "opened_counters_total": 35,
+    "new_counters_total": 87,
+    "mean_iou_24": 0.8475817476480342,
+    "mean_iou_128": 0.8406076852046062
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.2229049172005308,
+    "topo_error_glyphs": 21456,
+    "t_junction_gap_glyphs": 1352,
+    "opened_counters_total": 2927,
+    "new_counters_total": 34909,
+    "mean_iou_24": 0.5289121333904714,
+    "mean_iou_128": 0.5003237485429215
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861535,
+    "mincho_mean_gen_pair_iou": 0.6475171353422904,
+    "gothic_mean_gen_pair_iou": 0.7318794162972131,
+    "mincho_mean_min_margin": 0.015117681203567983,
+    "mincho_confused_count": 2927,
+    "mincho_collapsed_count": 44,
+    "gothic_collapsed_count": 108
+   }
+  },
+  "current.otf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.1504563216976338,
+    "topo_error_glyphs": 34,
+    "t_junction_gap_glyphs": 4,
+    "opened_counters_total": 1,
+    "new_counters_total": 21,
+    "mean_iou_24": 0.5156366706109738,
+    "mean_iou_128": 0.4860029085206388
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.29775447538949223,
+    "topo_error_glyphs": 3678,
+    "t_junction_gap_glyphs": 308,
+    "opened_counters_total": 835,
+    "new_counters_total": 8754,
+    "mean_iou_24": 0.6028801495094097,
+    "mean_iou_128": 0.5748290048394998
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.2509241333688919,
+    "topo_error_glyphs": 89,
+    "t_junction_gap_glyphs": 22,
+    "opened_counters_total": 8,
+    "new_counters_total": 84,
+    "mean_iou_24": 0.8717057691074953,
+    "mean_iou_128": 0.8667546953720074
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.24666584434914382,
+    "topo_error_glyphs": 22058,
+    "t_junction_gap_glyphs": 1172,
+    "opened_counters_total": 2835,
+    "new_counters_total": 36448,
+    "mean_iou_24": 0.5487961869476857,
+    "mean_iou_128": 0.5215159143290438
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861531,
+    "mincho_mean_gen_pair_iou": 0.6721676304706764,
+    "gothic_mean_gen_pair_iou": 0.7318794162972136,
+    "mincho_mean_min_margin": 0.015766011377423023,
+    "mincho_confused_count": 2853,
+    "mincho_collapsed_count": 58,
+    "gothic_collapsed_count": 108
+   }
+  },
+  "medium.otf": {
+   "kanji_1_6": {
+    "clean_count": 1554,
+    "count": 1554,
+    "mincho_mean_ink": 0.17484179669633276,
+    "topo_error_glyphs": 31,
+    "t_junction_gap_glyphs": 4,
+    "opened_counters_total": 1,
+    "new_counters_total": 22,
+    "mean_iou_24": 0.5244756068854042,
+    "mean_iou_128": 0.500429928088374
+   },
+   "kanji_25_plus": {
+    "clean_count": 6429,
+    "count": 6429,
+    "mincho_mean_ink": 0.3272087220935441,
+    "topo_error_glyphs": 3791,
+    "t_junction_gap_glyphs": 275,
+    "opened_counters_total": 845,
+    "new_counters_total": 8950,
+    "mean_iou_24": 0.6069621609494075,
+    "mean_iou_128": 0.5806163299407082
+   },
+   "acgjm_ai": {
+    "clean_count": 2706,
+    "count": 2706,
+    "mincho_mean_ink": 0.2771901632992029,
+    "topo_error_glyphs": 164,
+    "t_junction_gap_glyphs": 19,
+    "opened_counters_total": 12,
+    "new_counters_total": 161,
+    "mean_iou_24": 0.8381338919656668,
+    "mean_iou_128": 0.8304533155726375
+   },
+   "overall_all": {
+    "clean_count": 70203,
+    "count": 70204,
+    "mincho_mean_ink": 0.2772475075223864,
+    "topo_error_glyphs": 23009,
+    "t_junction_gap_glyphs": 1003,
+    "opened_counters_total": 2810,
+    "new_counters_total": 38167,
+    "mean_iou_24": 0.5585517569568007,
+    "mean_iou_128": 0.5324175609541569
+   },
+   "ivs": {
+    "base_codepoints_total": 5057,
+    "base_codepoints_evaluated": 5057,
+    "pair_count": 8261,
+    "distinct_kage_pair_count": 8261,
+    "same_kage_name_pair_count": 0,
+    "mincho_mean_ref_pair_iou": 0.7743945196861528,
+    "mincho_mean_gen_pair_iou": 0.6972576177050294,
+    "gothic_mean_gen_pair_iou": 0.7318794162972134,
+    "mincho_mean_min_margin": 0.017051163264377597,
+    "mincho_confused_count": 2744,
+    "mincho_collapsed_count": 56,
+    "gothic_collapsed_count": 108
+   }
+  }
+ },
+ "checks": {
+  "MJ.ttf": {
+   "format": 1,
+   "sha256": [
+    "c7cc50cbd2b3187ee610c7a5386a5f93d134ee3b13b95fa45339313a2da0e826",
+    "d57689ec163fec44e1c190f22e3561de2a8f4a33daa0f816bd8d523b0d0020b1",
+    "e867f788c048cfb48f06276f9c9d01bb7e1db8a05b399ad9195dbd57d7233559"
+   ],
+   "metadata": {
+    "glyphs": 60787,
+    "order": "b4f3591c8a2480b78705e9189eac55feb43ecdee8c666e6775b25772b70604c1",
+    "cmap": "b657892476499b1564d81f53f19657769bbf549c9459ef7ad593b983ee56e1ef",
+    "advance": "dc509aaf4d1c84f58e6d0aa2c4bd2dacbd3fcb44241c86b492360c7743a16ba8",
+    "units": 2048,
+    "format": "ttf",
+    "family": [
+     "Bunsen Mincho MJ",
+     "文選明朝 MJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoMJLight",
+    "BunsenMinchoMJRegular",
+    "BunsenMinchoMJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      2007298298,
+      2221371522,
+      2496656398
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      127936033845,
+      141619428217,
+      159237939029
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      909463337017,
+      1006779475450,
+      1132080908662
+     ],
+     "outliers": []
+    }
+   ]
+  },
+  "GJ.ttf": {
+   "format": 1,
+   "sha256": [
+    "a7c1a66e4e9e645cccb6d9f6e3243e95f090280e6ccc340c1d21b6b6e38aa5fe",
+    "4a27478845327d980fd5f470af08dc9d284c26da65b437d099ecbcc5723bba59",
+    "70695bacc64881ca2293fa854c325ca6c20662b60442947035e99efa1e771f9e"
+   ],
+   "metadata": {
+    "glyphs": 9422,
+    "order": "00c86ea3e956e729978f08ea74cbc15f6a567e025aed10f3f11dd896ab627c44",
+    "cmap": "fa0dcc6f3a2c042ff2212295477a9ae0dbe1b01da2858259e731533bade0ed06",
+    "advance": "df1593ed37e98f35749dd89c2b845389c0957e20cc73bb3cae7e539db7be66d0",
+    "units": 2048,
+    "format": "ttf",
+    "family": [
+     "Bunsen Mincho GJ",
+     "文選明朝 GJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoGJLight",
+    "BunsenMinchoGJRegular",
+    "BunsenMinchoGJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      302806517,
+      334202491,
+      374662014
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      19269440114,
+      21275300384,
+      23866019322
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      136977854061,
+      151243375323,
+      169668078895
+     ],
+     "outliers": []
+    }
+   ]
+  },
+  "MJ.otf": {
+   "format": 1,
+   "sha256": [
+    "9a8daf4bd216b9a81663a5308467aa087db8641407ab8871695ec451972458ca",
+    "508fae8a81f232675a3e9e64c493bb831c5ed82532b10cf7f46b64de77024c0e",
+    "f5ccdd8d17258fa0c81761bcd1f37576f871347e17c47da054f35bed19d36784"
+   ],
+   "metadata": {
+    "glyphs": 60787,
+    "order": "b4f3591c8a2480b78705e9189eac55feb43ecdee8c666e6775b25772b70604c1",
+    "cmap": "b657892476499b1564d81f53f19657769bbf549c9459ef7ad593b983ee56e1ef",
+    "advance": "01a5c095a465c18df7a0675eac5628cb050ed738a72b594a67f7ed6ba5a81ef5",
+    "units": 1000,
+    "format": "cff",
+    "family": [
+     "Bunsen Mincho MJ",
+     "文選明朝 MJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoMJLight",
+    "BunsenMinchoMJRegular",
+    "BunsenMinchoMJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      2039281897,
+      2253606394,
+      2529631870
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      127799006705,
+      141477868226,
+      159088606600
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      909104949971,
+      1006417496104,
+      1131711312639
+     ],
+     "outliers": []
+    }
+   ]
+  },
+  "MJ.otf-none": {
+   "format": 1,
+   "sha256": [
+    "007e5d13b9fb037bcdfc603852d7851e14155f5b8d32d669caab1ee170ad5fe3",
+    "ae2b459067864495eed33cb63242439202429b0d1dc847f859257d23d5611dea",
+    "649c987c4042ce48cf81e46c17ca2f76f3a14b6373fd2b249a6c1f9af79ae228"
+   ],
+   "metadata": {
+    "glyphs": 60787,
+    "order": "b4f3591c8a2480b78705e9189eac55feb43ecdee8c666e6775b25772b70604c1",
+    "cmap": "b657892476499b1564d81f53f19657769bbf549c9459ef7ad593b983ee56e1ef",
+    "advance": "01a5c095a465c18df7a0675eac5628cb050ed738a72b594a67f7ed6ba5a81ef5",
+    "units": 1000,
+    "format": "cff",
+    "family": [
+     "Bunsen Mincho MJ",
+     "文選明朝 MJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoMJLight",
+    "BunsenMinchoMJRegular",
+    "BunsenMinchoMJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      2039281897,
+      2253606394,
+      2529631870
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      127799006705,
+      141477868226,
+      159088606600
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 60783,
+     "empty": 3,
+     "weightLoss": 0,
+     "ordered": 60783,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      909104949971,
+      1006417496104,
+      1131711312639
+     ],
+     "outliers": []
+    }
+   ]
+  },
+  "GJ.otf": {
+   "format": 1,
+   "sha256": [
+    "e391953b42b1fecd247b69907cd9626805ee4ae706ff61739aa52fcac3933c62",
+    "8ca4dbf24e6dddba7b96eb323c8b0ab4516da6f55307cf913b76e9771750e290",
+    "9cde73ec44f47d2a70fdb8d14c39c81994d9af526e634da6fdadfafe130b0717"
+   ],
+   "metadata": {
+    "glyphs": 9422,
+    "order": "00c86ea3e956e729978f08ea74cbc15f6a567e025aed10f3f11dd896ab627c44",
+    "cmap": "fa0dcc6f3a2c042ff2212295477a9ae0dbe1b01da2858259e731533bade0ed06",
+    "advance": "2a70eb17fcb83ee495db39e237fa90f2c3817c3cc58df7032b22aebee5c0b616",
+    "units": 1000,
+    "format": "cff",
+    "family": [
+     "Bunsen Mincho GJ",
+     "文選明朝 GJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoGJLight",
+    "BunsenMinchoGJRegular",
+    "BunsenMinchoGJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      310982997,
+      342461389,
+      383095407
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      19256695410,
+      21261551150,
+      23851363974
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      136929433127,
+      151194568421,
+      169622493373
+     ],
+     "outliers": []
+    }
+   ]
+  },
+  "GJ.otf-none": {
+   "format": 1,
+   "sha256": [
+    "7ef84dc2ed24aa2692cd25df3bd172e4575349b33e2c96131302a43c6abb5c98",
+    "c8fe544ad20ef71680d138ee41d2755196e01c6daef14fbf464a8415bb52abe4",
+    "0672d0a00e9a4dd88cf9df5605cf2fe27ee0845e5d12dc99550ede97f7b21a4c"
+   ],
+   "metadata": {
+    "glyphs": 9422,
+    "order": "00c86ea3e956e729978f08ea74cbc15f6a567e025aed10f3f11dd896ab627c44",
+    "cmap": "fa0dcc6f3a2c042ff2212295477a9ae0dbe1b01da2858259e731533bade0ed06",
+    "advance": "2a70eb17fcb83ee495db39e237fa90f2c3817c3cc58df7032b22aebee5c0b616",
+    "units": 1000,
+    "format": "cff",
+    "family": [
+     "Bunsen Mincho GJ",
+     "文選明朝 GJ"
+    ]
+   },
+   "postscript": [
+    "BunsenMinchoGJLight",
+    "BunsenMinchoGJRegular",
+    "BunsenMinchoGJMedium"
+   ],
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "checks": [
+    {
+     "ppem": 24,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      310982997,
+      342461389,
+      383095407
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 192,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      19256695410,
+      21261551150,
+      23851363974
+     ],
+     "outliers": []
+    },
+    {
+     "ppem": 512,
+     "tested": 9420,
+     "empty": 1,
+     "weightLoss": 0,
+     "ordered": 9420,
+     "equal": 0,
+     "reversed": 0,
+     "totalInk": [
+      136929433127,
+      151194568421,
+      169622493373
+     ],
+     "outliers": []
+    }
+   ]
+  }
+ },
+ "bounds": {
+  "current-auto": {
+   "GJ": [
+    {
+     "font": "BunsenMincho-GJ.otf",
+     "sha256": "8ca4dbf24e6dddba7b96eb323c8b0ab4516da6f55307cf913b76e9771750e290",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-GJ.otf",
+     "sha256": "8ca4dbf24e6dddba7b96eb323c8b0ab4516da6f55307cf913b76e9771750e290",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    }
+   ],
+   "MJ": [
+    {
+     "font": "BunsenMincho-MJ.otf",
+     "sha256": "508fae8a81f232675a3e9e64c493bb831c5ed82532b10cf7f46b64de77024c0e",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-MJ.otf",
+     "sha256": "508fae8a81f232675a3e9e64c493bb831c5ed82532b10cf7f46b64de77024c0e",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    }
+   ]
+  },
+  "light-auto": {
+   "GJ": [
+    {
+     "font": "BunsenMincho-Light-GJ.otf",
+     "sha256": "e391953b42b1fecd247b69907cd9626805ee4ae706ff61739aa52fcac3933c62",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Light-GJ.otf",
+     "sha256": "e391953b42b1fecd247b69907cd9626805ee4ae706ff61739aa52fcac3933c62",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    }
+   ],
+   "MJ": [
+    {
+     "font": "BunsenMincho-Light-MJ.otf",
+     "sha256": "9a8daf4bd216b9a81663a5308467aa087db8641407ab8871695ec451972458ca",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Light-MJ.otf",
+     "sha256": "9a8daf4bd216b9a81663a5308467aa087db8641407ab8871695ec451972458ca",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    }
+   ]
+  },
+  "medium-auto": {
+   "GJ": [
+    {
+     "font": "BunsenMincho-Medium-GJ.otf",
+     "sha256": "9cde73ec44f47d2a70fdb8d14c39c81994d9af526e634da6fdadfafe130b0717",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Medium-GJ.otf",
+     "sha256": "9cde73ec44f47d2a70fdb8d14c39c81994d9af526e634da6fdadfafe130b0717",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    }
+   ],
+   "MJ": [
+    {
+     "font": "BunsenMincho-Medium-MJ.otf",
+     "sha256": "f5ccdd8d17258fa0c81761bcd1f37576f871347e17c47da054f35bed19d36784",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Medium-MJ.otf",
+     "sha256": "f5ccdd8d17258fa0c81761bcd1f37576f871347e17c47da054f35bed19d36784",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    }
+   ]
+  },
+  "light-none": {
+   "GJ": [
+    {
+     "font": "BunsenMincho-Light-GJ.otf",
+     "sha256": "7ef84dc2ed24aa2692cd25df3bd172e4575349b33e2c96131302a43c6abb5c98",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Light-GJ.otf",
+     "sha256": "7ef84dc2ed24aa2692cd25df3bd172e4575349b33e2c96131302a43c6abb5c98",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    }
+   ],
+   "MJ": [
+    {
+     "font": "BunsenMincho-Light-MJ.otf",
+     "sha256": "007e5d13b9fb037bcdfc603852d7851e14155f5b8d32d669caab1ee170ad5fe3",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Light-MJ.otf",
+     "sha256": "007e5d13b9fb037bcdfc603852d7851e14155f5b8d32d669caab1ee170ad5fe3",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    }
+   ]
+  },
+  "medium-none": {
+   "GJ": [
+    {
+     "font": "BunsenMincho-Medium-GJ.otf",
+     "sha256": "0672d0a00e9a4dd88cf9df5605cf2fe27ee0845e5d12dc99550ede97f7b21a4c",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Medium-GJ.otf",
+     "sha256": "0672d0a00e9a4dd88cf9df5605cf2fe27ee0845e5d12dc99550ede97f7b21a4c",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 94210,
+     "empty": 10,
+     "outside": []
+    }
+   ],
+   "MJ": [
+    {
+     "font": "BunsenMincho-Medium-MJ.otf",
+     "sha256": "649c987c4042ce48cf81e46c17ca2f76f3a14b6373fd2b249a6c1f9af79ae228",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": false,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    },
+    {
+     "font": "BunsenMincho-Medium-MJ.otf",
+     "sha256": "649c987c4042ce48cf81e46c17ca2f76f3a14b6373fd2b249a6c1f9af79ae228",
+     "version": [
+      2,
+      14,
+      2
+     ],
+     "stemDarkening": true,
+     "ppem": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "tested": 607860,
+     "empty": 30,
+     "outside": []
+    }
+   ]
+  }
+ },
+ "dump": "a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759",
+ "data/public-kage-patches.json": "ea9f032071e75f2b201ab311c10cdaffdad76d6a9302399e6ac2c40eeb15673e",
+ "crates/moji-kage-editor/public/gj-catalog.json": "9043f3577dce5c60dcf59a6d8744b430b7bc69610ed770d12c539c4cd89c7d97",
+ "references": {
+  "gj": "b016e08a994158adfe5a89cd7a3e893986fb10e24b1239a0e971ceaf74583ee2",
+  "mj": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68"
+ }
+}
