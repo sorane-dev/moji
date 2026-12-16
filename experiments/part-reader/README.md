@@ -122,3 +122,32 @@ cargo build --locked --release --target wasm32-unknown-unknown --lib
 `alternatives` は左と右、または上と下の順。それぞれに、現在の部品と異なる種類を選び、展開・印刷した案を順に収める。`trial.kage` は再配置後の原稿。`review` に標準明朝、試作明朝、ゴシックの確認点を付ける。比較用なので SVG 一式は含めない。
 
 末尾の `all.bin` は省略できる。指定すると、一字ごとに第一案、最初の側の別案二つ、次の側の別案二つの計5組を出力する。各組は明朝、ゴシックの順に128×128画素ずつ、1画素1バイト。空きはゼロで埋める。一字あたり163,840バイト。`--batch` の出力形式とは異なる。部品の種類が合ったか、辞書内で展開できたか、希望した字体に合うかは別々に調べる。
+
+## 複数の分け方を試す
+
+手偏と旁が入り組む「搗」や、点が孤立する「恫」では、一度だけの分割で左右どちらかの画を見失うことがある。`--png-reread` は学習した境界、墨の少ない直線、墨を避けて曲がる境界で区切り、複数の読みから一字の案を作る。`--png` の挙動は従来通り。
+
+```sh
+python3 extract.py read.html split --char 恫
+reader="${CARGO_TARGET_DIR:-target}/release/read"
+"$reader" split/parts.gz --png-reread split/u606b.png 恫 > split/best.json
+"$reader" split/parts.gz --png-recover split/u606b.png 恫 > split/menu.json
+python3 - <<'PY'
+import json
+with open("split/menu.json") as f:
+    for item in json.load(f)["alternatives"]:
+        if item["proof"]:
+            print(item["reading"]["methods"], item["proof"]["root"])
+PY
+```
+
+`--png-recover` は上位3案を軸が異なる場合も含めて試し刷りする。`--png-reread` は一つの編集画面で使えるよう、組み立てられる第一案と同じ軸の候補を残す。左右と上下を混ぜず、両方の部品を推定した後で一字として配置し直す。塗り分け画面では最初の側を読んだときの境界を使う。`recovery` の `entries` と `methods` は各側の由来。`support` は候補間で比較する値で、正答確率ではない。
+
+まとめて検査する場合は次の通り。`--divisions` は読み取り候補を保存し、`--recover` は各候補の根拠と再配置後の一字を記録する。採点用の親字の定義は引かず、`omit` の字は候補と展開時の依存先から外す。
+
+```sh
+"$reader" split/parts.gz --divisions ink.bin omit > divisions.jsonl
+"$reader" split/parts.gz --recover ink.bin omit recovered.bin > recovered.jsonl
+```
+
+`recovered.bin` は省略可。入力ごとに上位3案について明朝・ゴシックの順に128×128の濃度を出力する。失敗した案はゼロで埋める。一字98,304バイト。学習に使ったプログラムと独立の検査結果は[印字から原稿を起こす実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-read.md)を参照。

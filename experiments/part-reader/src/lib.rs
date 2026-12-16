@@ -4,6 +4,8 @@
 //! administrative review interface is used for inference. The input is an ink
 //! square. The optional scalar can only deny access to a component.
 mod arrange;
+mod division;
+pub use division::ReadingPair;
 mod image;
 mod inspect;
 mod lookup;
@@ -125,6 +127,8 @@ pub struct Readout {
     /// First automatic component pair, before any optional spacing pass.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inspection: Option<triage::Inspection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<Vec<ReadingPair>>,
 }
 
 pub struct Reader {
@@ -230,6 +234,7 @@ impl Reader {
             trials: Vec::new(),
             contact: None,
             inspection: None,
+            recovery: None,
             ink: first.ink,
         }
     }

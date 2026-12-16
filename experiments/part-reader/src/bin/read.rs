@@ -68,6 +68,18 @@ fn batch(
         inputs.read_exact(&mut frame)?;
         let row = if limit.is_some() {
             reader.fingerprint(&frame)?
+        } else if mode == "--recover" {
+            match reader.recover(&frame, Some(code)) {
+                Ok(pairs) => json!({"omit":code,"pairs":pairs}),
+                Err(e) => json!({"omit":code,"error":e}),
+            }
+        } else if mode == "--divisions" {
+            match reader.divisions(&frame, Some(code)) {
+                Ok((horizontal, entries)) => {
+                    json!({"omit":code,"horizontal":horizontal,"entries":entries})
+                }
+                Err(e) => json!({"omit":code,"error":e}),
+            }
         } else if mode == "--paper" {
             match reader.paper_features(&frame) {
                 Ok(v) => json!({"code":code,"paper":v}),
@@ -107,7 +119,17 @@ fn batch(
                 Err(e) => json!({"omit":code,"error":e}),
             }
         };
-        if let Some(dst) = &mut pairs {
+        if mode == "--recover"
+            && let Some(dst) = &mut pairs
+        {
+            for i in 0..3 {
+                if let Some(text) = row["pairs"][i]["trial"]["kage"].as_str() {
+                    dst.write_all(&reader.replay(text, Some(code))?)?;
+                } else {
+                    dst.write_all(&[0; FRAME * 2])?;
+                }
+            }
+        } else if let Some(dst) = &mut pairs {
             if let Some(text) = row.pointer("/trials/0/kage").and_then(Value::as_str) {
                 dst.write_all(&reader.replay(text, Some(code))?)?;
             } else {
@@ -300,8 +322,22 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
         None
     };
     let frame = mask(Path::new(src))?;
+    if mode == "--png-recover" {
+        let proposals = reader.recover(&frame, omit)?;
+        let mut drafts = vec![];
+        for item in proposals.into_iter().take(3) {
+            let proof = if let Some(t) = &item.trial {
+                Some(reader.proof(t.draft.parts.clone(), 0, omit)?)
+            } else {
+                None
+            };
+            drafts.push(json!({"reading":item,"proof":proof}));
+        }
+        return Ok(json!({"mode":mode,"alternatives":drafts,"omit":omit,"review_only":true}));
+    }
     let scan = match mode {
         "--png" => Reader::read,
+        "--png-reread" => Reader::reread,
         "--png-control" => Reader::control,
         "--png-spaced" => Reader::spaced,
         "--png-guarded" => Reader::guarded,
@@ -332,7 +368,7 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded|-adaptive] GLYPH.png [EXCLUDE] | --batch/--choices/--all-choices/--short/--control/--spaced/--guarded/--adaptive RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --polish STRENGTH_OR_adaptive RAW SPACED.jsonl PAIR_FILE | --proposal SPACED.jsonl | --paper RAW DECIMAL_CODES | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
+    const USAGE: &str = "usage: read LIB.gz (--png[-control|-reread|-recover|-spaced|-guarded|-adaptive] GLYPH.png [EXCLUDE] | --batch/--recover/--divisions/--choices/--all-choices/--short/--control/--spaced/--guarded/--adaptive RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --polish STRENGTH_OR_adaptive RAW SPACED.jsonl PAIR_FILE | --proposal SPACED.jsonl | --paper RAW DECIMAL_CODES | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
     let mut bytes = Vec::new();
     GzDecoder::new(File::open(args.first().ok_or(USAGE)?)?)
         .take(48 * 1024 * 1024 + 1)
@@ -363,11 +399,12 @@ fn main() -> Result<()> {
             println!();
             Ok(())
         }
-        [op, raw, codes] if op == "--short" || op == "--paper" => {
+        [op, raw, codes] if op == "--short" || op == "--paper" || op == "--divisions" => {
             batch(&reader, raw, codes, op, None, None)
         }
         [op, raw, codes] | [op, raw, codes, _]
             if op == "--batch"
+                || op == "--recover"
                 || op == "--choices"
                 || op == "--all-choices"
                 || op == "--control"

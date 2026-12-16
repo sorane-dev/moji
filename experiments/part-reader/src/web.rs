@@ -33,7 +33,7 @@ impl Sandbox {
         }
         let r = self.reader.as_ref().ok_or("辞書を読み込んでください。")?;
         match op {
-            1 | 6 => {
+            1 | 6 | 12 => {
                 self.omit = None;
                 self.image.clear();
                 let axis = match layout {
@@ -47,7 +47,9 @@ impl Sandbox {
                     n if char::from_u32(n).is_some() => Some(n),
                     _ => return Err("unknown exclusion".into()),
                 };
-                let result = if op == 6 {
+                let result = if op == 12 {
+                    r.reread(&self.source, axis, omit)?
+                } else if op == 6 {
                     r.control(&self.source, axis, omit)?
                 } else {
                     r.read(&self.source, axis, omit)?
@@ -57,6 +59,29 @@ impl Sandbox {
                 self.image.extend_from_slice(&self.source);
                 self.omit = omit;
                 serde_json::to_value(result).map_err(|_| "推定結果を変換できません。".into())
+            }
+            13 => {
+                if !self.source.is_empty() || self.image.len() != image::N {
+                    return Err("no print to compare".into());
+                }
+                let old = r.read(&self.image, Some(self.axis), self.omit)?;
+                serde_json::to_value(&old.trials[0]).map_err(|_| "試し刷りできません。".into())
+            }
+            10 => {
+                if !self.source.is_empty() || self.image.len() != image::N {
+                    return Err("先に印影を読み込んでください。".into());
+                }
+                serde_json::to_value(r.recover(&self.image, self.omit)?)
+                    .map_err(|_| "候補の変換に失敗しました。".into())
+            }
+            11 => {
+                let omit = match exclude {
+                    0 => None,
+                    n if char::from_u32(n).is_some() => Some(n),
+                    _ => return Err("unknown exclusion".into()),
+                };
+                serde_json::to_value(r.recover(&self.source, omit)?)
+                    .map_err(|_| "候補の変換に失敗しました。".into())
             }
             2 | 3 | 7 | 8 | 9 => {
                 if self.image.len() != image::N || self.source.len() > 4096 {

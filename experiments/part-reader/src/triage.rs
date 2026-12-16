@@ -150,6 +150,7 @@ mod tests {
             parts: [vec![a.clone(), b.clone(), c.clone()], vec![c.clone()]],
             trials: vec![trial(&a, 0.75), trial(&b, 0.875)],
             inspection: None,
+            recovery: None,
             contact: None,
         };
         let x = features(&r, 0).unwrap();
