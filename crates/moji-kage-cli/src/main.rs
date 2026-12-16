@@ -6,6 +6,7 @@ mod kage_overlay;
 mod optical;
 mod option;
 mod parts_profile;
+mod plan;
 mod preserve;
 mod serve;
 
@@ -50,6 +51,9 @@ enum Command {
     Render {
         #[command(flatten)]
         optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
         /// Take AI roots from the frozen catalog, just as in build-font.
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
@@ -126,6 +130,9 @@ enum Command {
     BuildFont {
         #[command(flatten)]
         optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
         /// Also write the unhinted cubic CFF companion next to each TTF.
         #[arg(long)]
         otf: bool,
@@ -256,6 +263,9 @@ enum Command {
     QualityAudit {
         #[command(flatten)]
         optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
         /// Export quality_glyphs.jsonl with one record per glyph and warning locations.
         #[arg(long)]
         by_glyph: bool,
@@ -441,6 +451,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Render {
             optical,
+            finish_plan,
             ai_catalog,
             dump,
             glyph,
@@ -454,7 +465,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             remove_overlaps,
             size,
         } => {
-            let drawing = option::Config::new(optical, style == CliStyle::Gothic)?;
+            let drawing = option::Config::new(optical, style == CliStyle::Gothic)?
+                .with_plan(finish_plan.as_deref())?;
             let mut store = load_dump_with_history(&dump)?;
             let overlay = ai_catalog
                 .as_ref()
@@ -495,7 +507,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    if let Some(proof) = drawing.proof(&exp.strokes, &opts.params) {
+                    if let Some(proof) =
+                        drawing.named_proof(&glyph, &exp.strokes, &opts.params, None)
+                    {
                         let raw = proof.outline();
                         marks = proof.marks;
                         if remove_overlaps {
@@ -539,6 +553,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     },
                     "profile": active_profile.map(|p| p.name.as_str()),
                     "optical": optical,
+                    "finish_plan": drawing.summary(),
                     "ai_frozen": ai.is_some(),
                     "terminals": marks,
                     "expanded_strokes": exp.strokes.len(),
@@ -762,6 +777,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::BuildFont {
             optical,
+            finish_plan,
             otf,
             dump,
             out,
@@ -796,6 +812,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             build_font::run_build_font(
                 build_font::BuildFontArgs {
                     optical,
+                    finish_plan,
                     otf,
                     dump,
                     out,
@@ -1283,6 +1300,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::QualityAudit {
             optical,
+            finish_plan,
             by_glyph,
             dump,
             ipamj,
@@ -1341,11 +1359,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .transpose()?;
             let mp = load_params(mincho_params.as_ref())?;
             let gp = load_gothic_params(gothic_params.as_ref())?;
-            let pen = option::Config::new(optical, false)?;
-            let paint = |_name: &str,
+            let pen = option::Config::new(optical, false)?.with_plan(finish_plan.as_deref())?;
+            let ledger = by_glyph.then(plan::Ledger::default);
+            let paint = |name: &str,
                          strokes: &[moji_kage_format::ExpandedStroke],
                          p: &moji_kage_engine::MinchoParams| {
-                pen.proof(strokes, p).map(|draw| draw.layers)
+                pen.named_proof(name, strokes, p, ledger.as_ref())
+                    .map(|draw| draw.layers)
             };
             let rep = moji_kage_eval::quality::run_quality_audit_with_options(
                 &profiled,
@@ -1361,11 +1381,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     by_glyph,
                 },
             )?;
-            if by_glyph {
+            if let Some(log) = ledger {
+                log.save(&out_dir)?;
                 fs::write(
                     out_dir.join("quality_drawing.json"),
                     serde_json::to_vec_pretty(&serde_json::json!({
-                        "optical":optical,"part_profile":active_profile.map(|p|p.name.as_str()),
+                        "optical":optical,"finish_plan":pen.summary(),"part_profile":active_profile.map(|p|p.name.as_str()),
                         "mincho_params":mp,"gothic_params":gp,"glyph_count":rep.total_evaluated
                     }))?,
                 )?;

@@ -38,6 +38,7 @@ pub enum CliFontSet {
 }
 
 pub struct BuildFontArgs {
+    pub finish_plan: Option<PathBuf>,
     pub optical: crate::option::OpticalArgs,
     pub otf: bool,
     pub dump: PathBuf,
@@ -97,6 +98,8 @@ pub struct VolumeManifest {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FontBuildManifest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finish_plan: Option<crate::plan::Summary>,
     pub optical: crate::option::OpticalArgs,
     pub otf: bool,
     pub style: String,
@@ -755,7 +758,10 @@ fn build_single_volume(
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
             let proposal = match &render_cfg.base {
-                BaseHand::Mincho(opts) => render_cfg.optical.render(&exp.strokes, &opts.params),
+                BaseHand::Mincho(opts) => render_cfg
+                    .optical
+                    .named_proof(&target.kage_name, &exp.strokes, &opts.params, None)
+                    .map(|draw| draw.outline()),
                 _ => None,
             };
             let raw = match proposal {
@@ -1132,7 +1138,8 @@ pub fn run_build_font(
     let render_cfg = StyleRenderConfig {
         base: hand,
         otf: args.otf,
-        optical: crate::option::Config::new(args.optical, args.style == CliStyle::Gothic)?,
+        optical: crate::option::Config::new(args.optical, args.style == CliStyle::Gothic)?
+            .with_plan(args.finish_plan.as_deref())?,
     };
     let default_version = match args.style {
         CliStyle::Mincho => "Version 0.6.0 (mincho-v6)",
@@ -1487,6 +1494,7 @@ pub fn run_build_font(
 
     let total_seconds = total_t0.elapsed().as_secs_f64();
     let full_manifest = FontBuildManifest {
+        finish_plan: render_cfg.optical.summary(),
         optical: args.optical,
         otf: args.otf,
         style: match args.style {

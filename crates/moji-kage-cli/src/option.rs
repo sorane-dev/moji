@@ -1,6 +1,7 @@
 //! Shared settings and drawing for render, build-font and quality-audit. No
 //! dependency on training samples, the display glyph, Python or the GPU.
 use crate::optical::{self, Pen, Response};
+use crate::plan::{Input, Ledger, Plan, Status};
 use kurbo::BezPath;
 use moji_kage_engine::MinchoParams;
 use moji_kage_format::ExpandedStroke;
@@ -50,6 +51,7 @@ impl Proof {
 }
 
 pub struct Config {
+    pub plan: Option<Plan>,
     pub args: OpticalArgs,
     model: Option<Pen>,
     pub(super) terminal: Option<moji_kage_engine::finish::Pen>,
@@ -66,6 +68,7 @@ impl Config {
         };
         let terminal = args.finish.load(args.weight, gothic)?;
         Ok(Self {
+            plan: None,
             args,
             model,
             terminal,
@@ -78,13 +81,29 @@ impl Config {
             Weight::Medium => ("Medium", 500),
         }
     }
+    pub fn with_plan(mut self, path: Option<&std::path::Path>) -> Result<Self, String> {
+        self.plan = path.map(|p| Plan::read(p, self.args)).transpose()?;
+        Ok(self)
+    }
+    pub fn summary(&self) -> Option<crate::plan::Summary> {
+        self.plan.as_ref().map(Plan::summary)
+    }
+    #[cfg(test)]
     pub fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
-        Some(self.proof(strokes, p)?.outline())
+        Some(self.named_proof("", strokes, p, None)?.outline())
     }
     /// Preserve the stock path (including individual AI stroke fills)
     /// unless a new drawing option was explicitly requested.
-    pub fn proof(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<Proof> {
-        if self.model.is_none() && self.terminal.is_none() {
+    pub fn named_proof(
+        &self,
+        name: &str,
+        strokes: &[ExpandedStroke],
+        p: &MinchoParams,
+        ledger: Option<&Ledger>,
+    ) -> Option<Proof> {
+        let record = ledger.is_some() || self.plan.is_some();
+        let stock = self.model.is_none() && self.terminal.is_none();
+        if stock && !record {
             return None;
         }
         let a = optical::analyze(strokes, p);
@@ -108,8 +127,27 @@ impl Config {
                 .map(|s| optical::draw(s, p, [0.; optical::CHANNELS]))
                 .collect()
         };
+        let before = record.then(|| Input::before(name, strokes, p, self.args, &layers));
+        let fallback = (self.plan.is_some() && self.model.is_some()).then(|| layers.clone());
         let marks = self.finish_strokes(&a, &mut layers);
-        Some(Proof { layers, marks })
+        if let Some(input) = before {
+            let mut stamp = input.after(self.args.finish, &layers);
+            if let Some(plan) = &self.plan {
+                stamp.status = plan.check(name, &stamp);
+            }
+            let held = matches!(stamp.status, Status::Held | Status::Stale);
+            if let Some(log) = ledger {
+                log.remember(name, stamp);
+            }
+            if held {
+                // A rejection removes only the terminal pen, never the optical weight.
+                return fallback.map(|layers| Proof {
+                    layers,
+                    marks: Vec::new(),
+                });
+            }
+        }
+        (!stock).then_some(Proof { layers, marks })
     }
 }
 
