@@ -5,6 +5,7 @@
 
 pub mod builder;
 pub mod cff;
+pub mod cff_hint;
 pub mod metrics;
 pub mod outline;
 pub mod tt_hint;
@@ -15,12 +16,13 @@ pub use builder::{
     FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf, build_ttf,
     compute_unicode_ranges,
 };
-pub use cff::{CffGlyphData, bezpath_to_cff_glyph};
+pub use cff::{CffGlyphData, bezpath_to_cff_glyph, bezpath_to_cff_glyph_with_hinting};
+pub use cff_hint::{CffHinting, CffPrivateHintParams};
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
 pub use tt_hint::TrueTypeHinting;
 #[cfg(feature = "verify")]
-pub use verify::{FontVerificationReport, verify_font, verify_ttf};
+pub use verify::{CffHintingReport, FontVerificationReport, verify_font, verify_ttf};
 #[cfg(feature = "verify-raster")]
 pub use verify::{RasterParityReport, verify_font_raster_parity, verify_ttf_raster_parity};
 

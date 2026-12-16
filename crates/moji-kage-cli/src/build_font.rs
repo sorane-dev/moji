@@ -12,8 +12,9 @@ use moji_kage_engine::{
 };
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
-    FontBuildOptions, FontFormat, FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping,
-    RasterParityReport, TrueTypeHinting, build_font, verify_font, verify_font_raster_parity,
+    CffHinting, FontBuildOptions, FontFormat, FontMetrics, FontVerificationReport, GlyphEntry,
+    IvsMapping, RasterParityReport, TrueTypeHinting, build_font, verify_font,
+    verify_font_raster_parity,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -88,6 +89,28 @@ impl CliTrueTypeHinting {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CliCffHinting {
+    Auto,
+    None,
+}
+
+impl CliCffHinting {
+    pub fn cff_hinting(self) -> CffHinting {
+        match self {
+            Self::Auto => CffHinting::Auto,
+            Self::None => CffHinting::None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+        }
+    }
+}
+
 pub struct BuildFontArgs {
     pub weight: crate::weight::Weight,
     pub dump: PathBuf,
@@ -103,6 +126,7 @@ pub struct BuildFontArgs {
     pub style: CliStyle,
     pub format: CliFontFormat,
     pub tt_hinting: CliTrueTypeHinting,
+    pub cff_hinting: CliCffHinting,
     pub set: CliFontSet,
     pub limit: Option<usize>,
     pub family: Option<String>,
@@ -119,6 +143,7 @@ pub struct VolumeManifest {
     pub style: String,
     pub format: String,
     pub tt_hinting: String,
+    pub cff_hinting: String,
     pub units_per_em: u16,
     pub set_kind: String,
     pub ttf_path: String,
@@ -157,6 +182,7 @@ pub struct FontBuildManifest {
     pub style: String,
     pub format: String,
     pub tt_hinting: String,
+    pub cff_hinting: String,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -770,6 +796,7 @@ fn build_single_volume(
     style: CliStyle,
     format: CliFontFormat,
     tt_hinting: CliTrueTypeHinting,
+    cff_hinting: CliCffHinting,
     set_kind: &str,
     volume_name: &str,
     out_ttf: &Path,
@@ -788,7 +815,7 @@ fn build_single_volume(
     let upem = metrics.units_per_em;
 
     println!(
-        "Rendering {} {} ({}, {}, tt_hinting={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
@@ -797,6 +824,7 @@ fn build_single_volume(
         },
         format.as_str(),
         tt_hinting.as_str(),
+        cff_hinting.as_str(),
         out_ttf.display()
     );
 
@@ -965,6 +993,7 @@ fn build_single_volume(
         font_revision,
         has_overlaps: !remove_overlaps,
         tt_hinting: tt_hinting.tt_hinting(),
+        cff_hinting: cff_hinting.cff_hinting(),
         ..Default::default()
     };
 
@@ -1037,16 +1066,32 @@ fn build_single_volume(
             parity.mean_iou,
             parity.min_iou,
         );
+        if let Some(ref ch) = rep.cff_hinting {
+            println!(
+                "    cff_hints: hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}, StemSnapH={:?}, StemSnapV={:?}",
+                ch.hinted_glyphs,
+                ch.total_h_stems,
+                ch.total_v_stems,
+                ch.hintmask_glyphs,
+                ch.cntrmask_glyphs,
+                ch.language_group,
+                ch.std_hw,
+                ch.std_vw,
+                ch.stem_snap_h,
+                ch.stem_snap_v,
+            );
+        }
         verification_report = Some(rep);
         raster_parity_report = Some(parity);
     }
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {} [{}, hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
+        "Built {} [{}, tt_hint={}, cff_hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
         out_ttf.display(),
         format.as_str(),
         tt_hinting.as_str(),
+        cff_hinting.as_str(),
         entries.len() + 1,
         expected_cmap.len(),
         ivs_list.len(),
@@ -1067,6 +1112,7 @@ fn build_single_volume(
         },
         format: format.as_str().to_string(),
         tt_hinting: tt_hinting.as_str().to_string(),
+        cff_hinting: cff_hinting.as_str().to_string(),
         units_per_em: upem,
         set_kind: set_kind.to_string(),
         ttf_path: out_ttf.display().to_string(),
@@ -1235,6 +1281,7 @@ pub fn run_build_font(
                 args.style,
                 args.format,
                 args.tt_hinting,
+                args.cff_hinting,
                 "custom",
                 "Custom",
                 &path,
@@ -1282,6 +1329,7 @@ pub fn run_build_font(
                     args.style,
                     args.format,
                     args.tt_hinting,
+                    args.cff_hinting,
                     "sample",
                     "Sample",
                     &args.out,
@@ -1330,6 +1378,7 @@ pub fn run_build_font(
                         args.style,
                         args.format,
                         args.tt_hinting,
+                        args.cff_hinting,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1385,6 +1434,7 @@ pub fn run_build_font(
                         args.style,
                         args.format,
                         args.tt_hinting,
+                        args.cff_hinting,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1450,6 +1500,7 @@ pub fn run_build_font(
                     args.style,
                     args.format,
                     args.tt_hinting,
+                    args.cff_hinting,
                     "mj",
                     "MJ",
                     &mj_out,
@@ -1489,6 +1540,7 @@ pub fn run_build_font(
                     args.style,
                     args.format,
                     args.tt_hinting,
+                    args.cff_hinting,
                     "gj",
                     "GJ",
                     &gj_out,
@@ -1524,6 +1576,7 @@ pub fn run_build_font(
         },
         format: args.format.as_str().to_string(),
         tt_hinting: args.tt_hinting.as_str().to_string(),
+        cff_hinting: args.cff_hinting.as_str().to_string(),
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -1590,6 +1643,21 @@ pub fn run_verify_font(
         report.max_contours,
         report.max_size_of_instructions
     );
+    if let Some(ref ch) = report.cff_hinting {
+        println!(
+            "  cff_hints: hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}, StemSnapH={:?}, StemSnapV={:?}",
+            ch.hinted_glyphs,
+            ch.total_h_stems,
+            ch.total_v_stems,
+            ch.hintmask_glyphs,
+            ch.cntrmask_glyphs,
+            ch.language_group,
+            ch.std_hw,
+            ch.std_vw,
+            ch.stem_snap_h,
+            ch.stem_snap_v
+        );
+    }
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
         report.os2_unicode_ranges[0],
@@ -1833,6 +1901,7 @@ mod tests {
             CliStyle::Mincho,
             CliFontFormat::Ttf,
             CliTrueTypeHinting::None,
+            CliCffHinting::None,
             "custom",
             "TestVol",
             &out_ttf,
@@ -1911,6 +1980,7 @@ mod tests {
             CliStyle::Mincho,
             CliFontFormat::Otf,
             CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
             "custom",
             "TestOtf",
             &out_otf,
@@ -1928,6 +1998,7 @@ mod tests {
 
         assert!(bytes.starts_with(b"OTTO"));
         assert_eq!(manifest.format, "otf");
+        assert_eq!(manifest.cff_hinting, "auto");
         assert_eq!(manifest.units_per_em, 1000);
         assert_eq!(manifest.halfwidth_glyphs, 1);
         assert_eq!(manifest.fullwidth_glyphs, 1);
@@ -1936,6 +2007,7 @@ mod tests {
         assert_eq!(rep.outline_format, "cff");
         assert_eq!(rep.units_per_em, 1000);
         assert_eq!(rep.outline_draw_errors, 0);
+        assert_eq!(rep.hinted_draw_errors, 0);
         assert_eq!(rep.non_finite_coords, 0);
         assert!(rep.total_cubic_commands > 0);
         assert_eq!(rep.total_quad_commands, 0);
@@ -1992,6 +2064,7 @@ mod tests {
             CliStyle::Mincho,
             CliFontFormat::Ttf,
             CliTrueTypeHinting::StemGrid,
+            CliCffHinting::None,
             "custom",
             "TestHint",
             &out_ttf,
@@ -2017,5 +2090,113 @@ mod tests {
         assert_eq!(rep.hinted_draw_errors, 0);
         assert_eq!(rep.non_finite_coords, 0);
         assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
+    }
+
+    #[test]
+    fn build_single_volume_emits_verified_hinted_otf() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "u4e09".to_string(),
+            "1:0:0:35:40:165:40$1:0:0:45:100:155:100$1:0:0:20:160:180:160",
+        );
+        store.insert(
+            "u660e".to_string(),
+            "1:0:0:20:40:80:40$1:0:0:20:95:80:95$1:0:0:20:150:80:150$1:0:2:20:40:20:150$1:0:2:80:40:80:150$1:0:0:110:42:180:42$1:0:0:110:97:180:97$1:0:0:110:152:180:152$1:0:2:110:42:110:152$1:0:2:180:42:180:152",
+        );
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-build-cff-hint-test-{}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+
+        let mk_targets = || {
+            vec![
+                GlyphTarget {
+                    post_name: "u4e09".into(),
+                    kage_name: "u4e09".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['三'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u660e".into(),
+                    kage_name: "u660e".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['明'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+            ]
+        };
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+
+        let m_auto = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            "custom",
+            "TestCffAuto",
+            &out_dir.join("auto.otf"),
+            mk_targets(),
+            0,
+            "Test CFF Auto".into(),
+            None,
+            "Version 0.6.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+
+        let m_none = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::None,
+            "custom",
+            "TestCffNone",
+            &out_dir.join("none.otf"),
+            mk_targets(),
+            0,
+            "Test CFF None".into(),
+            None,
+            "Version 0.6.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&out_dir);
+
+        assert_eq!(m_auto.cff_hinting, "auto");
+        assert_eq!(m_none.cff_hinting, "none");
+
+        let r_auto = m_auto.verification.as_ref().unwrap();
+        let c_auto = r_auto.cff_hinting.as_ref().unwrap();
+        assert_eq!(r_auto.outline_draw_errors, 0);
+        assert_eq!(r_auto.hinted_draw_errors, 0);
+        assert_eq!(c_auto.language_group, Some(1));
+        assert!(c_auto.std_hw.is_some());
+        assert!(c_auto.hinted_glyphs >= 2);
+        assert!(c_auto.hintmask_glyphs >= 1);
+        assert!(c_auto.cntrmask_glyphs >= 1);
+
+        let r_none = m_none.verification.as_ref().unwrap();
+        let c_none = r_none.cff_hinting.as_ref().unwrap();
+        assert_eq!(r_none.hinted_draw_errors, 0);
+        assert_eq!(c_none.hinted_glyphs, 0);
+        assert_eq!(c_none.std_hw, None);
     }
 }
