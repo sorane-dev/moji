@@ -2222,3 +2222,196 @@ fn verify_font_rejects_vorg_in_truetype_font() {
     );
 }
 
+
+#[cfg(feature = "verify")]
+#[test]
+fn gpos_emitted_and_verified_for_otf_ttf_and_otc() {
+    use kurbo::BezPath;
+    use moji_kage_font::{
+        ClassPairPosRule, ClassPairPosTable, FontBuildOptions, FontFormat, GlyphEntry, GposSpec,
+        GposValue, PairPosAdjustment, SinglePosAdjustment, VerticalSubstitution, build_font,
+        build_sfnt_collection, verify_collection, verify_font,
+    };
+
+    let make_rect = |x0: f64, y0: f64, x1: f64, y1: f64| -> BezPath {
+        let mut p = BezPath::new();
+        p.move_to((x0, y0));
+        p.line_to((x1, y0));
+        p.line_to((x1, y1));
+        p.line_to((x0, y1));
+        p.close_path();
+        p
+    };
+
+    let entries = vec![
+        GlyphEntry {
+            name: "A".to_string(),
+            path: make_rect(10.0, 20.0, 120.0, 160.0),
+            codepoints: vec!['A'],
+            advance_width: Some(680),
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "V".to_string(),
+            path: make_rect(10.0, 20.0, 120.0, 160.0),
+            codepoints: vec!['V'],
+            advance_width: Some(680),
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u300c".to_string(),
+            path: make_rect(100.0, 15.0, 180.0, 180.0),
+            codepoints: vec!['「'],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u300d".to_string(),
+            path: make_rect(20.0, 15.0, 100.0, 180.0),
+            codepoints: vec!['」'],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u3002".to_string(),
+            path: make_rect(20.0, 140.0, 60.0, 180.0),
+            codepoints: vec!['。'],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u300c.vert".to_string(),
+            path: make_rect(20.0, 100.0, 180.0, 180.0),
+            codepoints: vec![],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "u300d.vert".to_string(),
+            path: make_rect(20.0, 20.0, 180.0, 100.0),
+            codepoints: vec![],
+            advance_width: None,
+            advance_height: None,
+            has_overlaps: Some(false),
+        },
+    ];
+
+    let empty_opts = FontBuildOptions::default();
+    let plain_otf = build_font(&entries, &[], &empty_opts, FontFormat::Otf).unwrap();
+    let plain_rep = verify_font(&plain_otf, &[], &[]).unwrap();
+    assert!(!plain_rep.gpos.as_ref().unwrap().present);
+
+    let gpos_spec = GposSpec {
+        halt: vec![
+            SinglePosAdjustment::new("u300c", GposValue::new(-500, 0, -500, 0)),
+            SinglePosAdjustment::new("u300d", GposValue::x_advance(-500)),
+            SinglePosAdjustment::new("u3002", GposValue::x_advance(-500)),
+        ],
+        vhal: vec![
+            SinglePosAdjustment::new("u300c.vert", GposValue::new(0, 500, 0, -500)),
+            SinglePosAdjustment::new("u300d.vert", GposValue::y_advance(-500)),
+        ],
+        palt: vec![SinglePosAdjustment::new("u3002", GposValue::x_advance(-550))],
+        vpal: vec![SinglePosAdjustment::new("u300d.vert", GposValue::y_advance(-480))],
+        kern_pairs: vec![
+            PairPosAdjustment::first_only("A", "V", GposValue::x_advance(-70)),
+            PairPosAdjustment::first_only("V", "A", GposValue::x_advance(-65)),
+        ],
+        chws_classes: Some(ClassPairPosTable {
+            class1_glyphs: vec![
+                ("u300c".to_string(), 1),
+                ("u300d".to_string(), 2),
+                ("u3002".to_string(), 2),
+            ],
+            class2_glyphs: vec![
+                ("u300c".to_string(), 1),
+                ("u300d".to_string(), 2),
+                ("u3002".to_string(), 2),
+            ],
+            rules: vec![
+                ClassPairPosRule::first_only(1, 1, GposValue::x_advance(-500)),
+                ClassPairPosRule::first_only(2, 1, GposValue::x_advance(-500)),
+                ClassPairPosRule::first_only(2, 2, GposValue::x_advance(-500)),
+            ],
+        }),
+        vchw_classes: Some(ClassPairPosTable {
+            class1_glyphs: vec![
+                ("u300c.vert".to_string(), 1),
+                ("u300d.vert".to_string(), 2),
+            ],
+            class2_glyphs: vec![
+                ("u300c.vert".to_string(), 1),
+                ("u300d.vert".to_string(), 2),
+            ],
+            rules: vec![
+                ClassPairPosRule::first_only(1, 1, GposValue::y_advance(-500)),
+                ClassPairPosRule::first_only(2, 1, GposValue::y_advance(-500)),
+                ClassPairPosRule::first_only(2, 2, GposValue::y_advance(-500)),
+            ],
+        }),
+        ..GposSpec::default()
+    };
+
+    let mut opts = FontBuildOptions {
+        vertical_substitutions: vec![
+            VerticalSubstitution {
+                from_glyph: "u300c".to_string(),
+                to_glyph: "u300c.vert".to_string(),
+            },
+            VerticalSubstitution {
+                from_glyph: "u300d".to_string(),
+                to_glyph: "u300d.vert".to_string(),
+            },
+        ],
+        gpos: gpos_spec,
+        ..FontBuildOptions::default()
+    };
+    opts.family_name = "Moji GPOS Test".to_string();
+
+    let otf_bytes = build_font(&entries, &[], &opts, FontFormat::Otf).unwrap();
+    let ttf_bytes = build_font(&entries, &[], &opts, FontFormat::Ttf).unwrap();
+    let mut gothic_opts = opts.clone();
+    gothic_opts.family_name = "Moji GPOS Gothic Test".to_string();
+    let otf2_bytes = build_font(&entries, &[], &gothic_opts, FontFormat::Otf).unwrap();
+    let otc_bytes = build_sfnt_collection(&[&otf_bytes, &otf2_bytes]).unwrap();
+
+    for bytes in [&otf_bytes, &ttf_bytes] {
+        let rep = verify_font(bytes, &[('A', "A"), ('「', "u300c")], &[]).unwrap();
+        assert_eq!(rep.outline_draw_errors, 0);
+        assert_eq!(rep.hinted_draw_errors, 0);
+        assert_eq!(rep.non_finite_coords, 0);
+        let g = rep.gpos.expect("GPOS report");
+        assert!(g.present);
+        assert!(g.scripts_sorted);
+        assert!(g.features_sorted);
+        assert_eq!(g.invalid_gids, 0);
+        assert!(g.os2_max_context >= 2);
+        assert!(g.os2_max_context_valid);
+        assert_eq!(
+            g.scripts,
+            vec!["DFLT", "cyrl", "grek", "hani", "kana", "latn"]
+        );
+        assert_eq!(
+            g.features,
+            vec!["chws", "halt", "kern", "palt", "vchw", "vhal", "vpal"]
+        );
+        assert_eq!(g.single_pos_subtables, 4);
+        assert_eq!(g.pair_pos_format1_subtables, 1);
+        assert_eq!(g.pair_pos_format2_subtables, 2);
+    }
+
+    let col_rep = verify_collection(&otc_bytes).unwrap();
+    assert_eq!(col_rep.num_faces, 2);
+    for face in col_rep.faces {
+        let g = face.gpos.expect("OTC face GPOS");
+        assert!(g.present);
+        assert_eq!(g.invalid_gids, 0);
+        assert!(g.scripts_sorted && g.features_sorted && g.os2_max_context_valid);
+    }
+}

@@ -806,3 +806,36 @@ Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本�
   - **`Gothic Clean`** (`BunsenGothic.otc`, `22,326,948 B`): `MJ` (`60,965` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9909 / 0.9583`, `gsub_vert = 178`, `vorg = Some(880)`, `invalid_targets = 0`; `GJ` (`9,422` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9915 / 0.9618`, `gsub_vert = 0`, `invalid_targets = 0`。
 
 
+---
+
+## Stage 20: OpenType `GPOS`・約物詰め・プロポーショナル欧文（`chws` / `vchw` / `halt` / `vhal` / `palt` / `vpal` / `kern`）
+
+全角ベタ組の組版規律を保ちつつ、OpenType `GPOS` による標準的な約物詰め・縦組み位置補正と、衝突のないプロポーショナル欧文組版（光学カーニング含む）を純 Rust クリーンルーム実装で追加した。
+
+### 1. アーキテクチャと設計 (`moji-kage-font` / `moji-kage-cli`)
+- **`GPOS` テーブルビルダー・検証器 (`crates/moji-kage-font/src/gpos.rs`, `builder.rs`, `verify.rs`)**:
+  - `SinglePos`（Format 1 / Format 2 自動選択）と `PairPos`（Format 1 / 密再マップ `1..=K` の Class-based Format 2）を生成する [`build_gpos_table`](../crates/moji-kage-font/src/gpos.rs) を実装した。
+  - `GPOS.ScriptList`（`DFLT`, `cyrl`, `grek`, `hani`, `kana`, `latn`）および `FeatureList`（`chws`, `halt`, `kern`, `palt`, `vchw`, `vhal`, `vkrn`, `vpal`）を厳密昇順で出力し、サブテーブル単位で統一 `ValueFormat` を明示指定した。`chws` / `vchw` / `kern` / `vkrn` では `second_value` を空（`valueFormat2 == 0`）に保つことで、3 字以上連続する約物（`「（「`・`」。」`）や連続カーニングペアが連鎖適用される。
+  - `FontBuildOptions.gpos` 経由で TTF・OTF 共通に出力し、`OS/2.usMaxContext` を `max(gsub_ctx, gpos_ctx)`（`PairPos` 有効時は `2`）へ自動設定した。`cff_hint.rs` の `classify_glyph_fd` では欧文カーリークォート (`U+2018..=U+201D`) も `Halfwidth` FD に含めた。
+  - `verify.rs` に [`GposTableReport`](../crates/moji-kage-font/src/verify.rs) と `inspect_gpos_table` を追加し、Script/Feature ソート順、全カバレッジ／PairSet／ClassDef の GID 範囲（`< num_glyphs`）、および `OS/2.usMaxContext` の整合性を検査する。
+- **クリーンルーム約物・プロポーショナル欧文ジェネレータ (`crates/moji-kage-cli/src/gpos_gen.rs`, `build_font.rs`, `main.rs`, `scripts/build_bunsen_fonts.sh`)**:
+  - CLI／ビルドスクリプトに `--gpos <auto|none>`（既定 `auto`）と `--latin-metrics <proportional|halfwidth>`（既定 `proportional`）を追加した。
+  - **デフォルト CJK ベタ組維持**: 漢字・仮名・全角約物の既定 `advance_width` / `advance_height` は変更せず、厳密な `1000`-em（TTF `2048`-em）正方形を維持する。
+  - **プロポーショナル欧文 (`adjust_glyph_metrics_for_latin`)**: 空白 (`U+0020` / `U+00A0`) を `0.28 * upem`（`280` / `573`）、等幅数字 `'0'..='9'` を `upem / 2`（`500` / `1024`、枠外は自動センタリング）とし、印字 ASCII（`U+0021..=U+007E`）および半角欧文補助字形のアウトラインを光学サイドベアリング（`0.0..=0.065 * upem`）へ平行移動して `xMin < 0` / `xMax > adv` 衝突を完全に解消した（`--latin-metrics halfwidth` で従来の固定半角へ切替可能）。
+  - **約物 `halt` / `vhal` & `chws` / `vchw`**: 生成グリフの幾何学余白が `>= 0.48 * upem`（中黒系は両側 `>= 0.24 * upem`）の半角系約物のみを対象とし、`left_blank=376` 前後の《》は `halt`/`vhal`/`chws`/`vchw` から自動除外しつつ `palt`/`vpal` では適切にプロポーショナル詰めを行った。`vhal` / `vchw` は HarfBuzz 縦組規約に合わせて `y_placement >= 0`・`y_advance = -500 / -250` を出力する。
+  - **輪郭ベース光学 `kern`（`PairPosFormat1`）**: 32 バンド水平走査プロファイル（`±1` バンド近傍比較、同一約物連続除外・数字除外）で対角・オーバーハング欧文ペア（`AV`, `VA`, `To`, `Wa`, `P.` 等）へ負のカーニングを生成した。
+
+### 2. 全 70,387 字 `.otc` ＋ `MJ.ttf` リリースビルド・実機検証結果
+- **テスト・Lint**: `moji-kage-font --all-features` 全 42 件（26 unit + 1 `family_names` + 15 `font_tests`）、`moji-kage-cli` 全 32 件 + `static_weights`、ワークスペース全テスト、および両クレート `clippy --all-targets -- -D warnings` がすべて成功した。
+- **70,387 字 `.otc` ＋ 60,965 字 `MJ.ttf` 実測サマリー (`MJ` face 0 / `GJ` face 1 は `gpos=false`)**:
+
+| バリアント | ファイルサイズ (Stage 19 比) | `GPOS` サイズ | `GPOS` Feature 構成 (`OS/2.usMaxContext = 2`, `invalid_gids = 0`) | 検証・パリティ (`mean / min IoU`) |
+| --- | ---: | ---: | --- | --- |
+| **`Mincho Clean` (`.otc`)** | `27,893,036 B` (`+38.1 KB / +0.14%`) | `12,210 B` | `chws`(30字,4×4), `halt`(30), `kern`(59字/`2,238`対), `palt`(186), `vchw`(29字,4×4), `vhal`(29), `vpal`(191) | `draw_err=0`, `hinted_err=0`, MJ `0.9870 / 0.9574` |
+| **`Gothic Clean` (`.otc`)** | `22,343,840 B` (`+16.9 KB / +0.08%`) | `11,650 B` | `chws`(30字,4×4), `halt`(30), `kern`(59字/`2,196`対), `palt`(135), `vchw`(29字,4×4), `vhal`(29), `vpal`(126) | `draw_err=0`, `hinted_err=0`, MJ `0.9909 / 0.9583` |
+| **`Mincho MJ` (`.ttf`)** | `45,648,208 B` (`2048 upem`) | `11,258 B` | `chws`(30字,4×4), `halt`(30), `kern`(59字/`2,001`対), `palt`(185), `vchw`(29字,4×4), `vhal`(29), `vpal`(191) | `draw_err=0`, `hinted_err=0`, MJ `0.9910 / 0.9576` |
+
+- **FreeType / HarfBuzz / ヘッドレス Chromium 実機検証**:
+  - **FreeType (`FT_LOAD_NO_SCALE`, `0x20..=0x7E`)**: `Mincho Clean` (`adv_range=[181, 615]`)・`Gothic Clean` (`adv_range=[199, 664]`)・`Mincho MJ TTF` (`adv_range=[370, 1259]`) の全 3 書体で衝突件数 **`collisions = 0`**、空白 `280 / 573`、数字 `500 / 1024`、および漢字・仮名・GJ face[1] の正方形メトリクス保持を確認した。
+  - **HarfBuzz (`libharfbuzz.so.0`)**: `'AVATAR To Wa P.'` で `kern` 差分 **`-755` (Mincho) / `-765` (Gothic) / `-1,560` (TTF)**、`chws` / `vert+vchw` で 3 連括弧 `「（「` (`500, 500, 1000` / `-500, -500, -1000`) および `」。」` の連鎖縮小と `「」`・`「テスト」`・`《》` の非重複保持、`halt` / `vhal` / `palt` / `vpal` の実座標を全書体で合格確認した。
+  - **Chromium (`--headless=new`)**: Stage 19 vs Stage 20 の 5 `@font-face` を同時ロード（`LOADED:1,1,1,1,1`）・**`OTS_ERROR_COUNT = 0`** を確認し、横組欧文カーニング・ベタ組/`chws`/`halt`/`palt`・`vertical-rl` の `vchw`/`vpal` 描画を視覚確認した。

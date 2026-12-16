@@ -100,6 +100,8 @@ pub struct FontVerificationReport {
     pub cff_hinting: Option<CffHintingReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical: Option<VerticalTableReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpos: Option<GposTableReport>,
 }
 
 /// Verification report for an OpenType / TrueType font collection (`.otc` / `.ttc`).
@@ -579,6 +581,7 @@ fn verify_font_ref(
     };
 
     let vertical = Some(inspect_vertical_tables(font, is_cff, num_glyphs)?);
+    let gpos = Some(inspect_gpos_table(font, num_glyphs, os2.us_max_context())?);
 
     Ok(FontVerificationReport {
         outline_format,
@@ -610,6 +613,7 @@ fn verify_font_ref(
         file_bytes,
         cff_hinting,
         vertical,
+        gpos,
     })
 }
 
@@ -1025,6 +1029,225 @@ pub fn verify_ttf(
     expected_ivs: &[IvsMapping],
 ) -> Result<FontVerificationReport, FontBuildError> {
     verify_font(ttf_bytes, expected_cmap, expected_ivs)
+}
+
+/// Verification summary for OpenType `GPOS` layout tables.
+#[derive(Debug, Clone, Serialize)]
+pub struct GposTableReport {
+    pub present: bool,
+    pub scripts: Vec<String>,
+    pub features: Vec<String>,
+    pub lookup_count: usize,
+    pub single_pos_subtables: usize,
+    pub pair_pos_format1_subtables: usize,
+    pub pair_pos_format2_subtables: usize,
+    pub invalid_gids: usize,
+    pub scripts_sorted: bool,
+    pub features_sorted: bool,
+    pub os2_max_context: u16,
+    pub os2_max_context_valid: bool,
+}
+
+fn inspect_gpos_table(
+    font: &FontRef<'_>,
+    num_glyphs: u16,
+    os2_max_context: Option<u16>,
+) -> Result<GposTableReport, FontBuildError> {
+    use read_fonts::tables::gpos::{
+        PairPos as ReadPairPos, PositionSubtables, SinglePos as ReadSinglePos,
+    };
+
+    let os2_ctx = os2_max_context.unwrap_or(0);
+    let gpos = match font.gpos() {
+        Ok(tbl) => tbl,
+        Err(read_fonts::ReadError::TableIsMissing(_)) => {
+            return Ok(GposTableReport {
+                present: false,
+                scripts: Vec::new(),
+                features: Vec::new(),
+                lookup_count: 0,
+                single_pos_subtables: 0,
+                pair_pos_format1_subtables: 0,
+                pair_pos_format2_subtables: 0,
+                invalid_gids: 0,
+                scripts_sorted: true,
+                features_sorted: true,
+                os2_max_context: os2_ctx,
+                os2_max_context_valid: true,
+            });
+        }
+        Err(e) => return Err(FontBuildError::Build(format!("GPOS table: {e}"))),
+    };
+
+    let script_list = gpos
+        .script_list()
+        .map_err(|e| FontBuildError::Build(format!("GPOS ScriptList: {e}")))?;
+    let mut script_tags_raw: Vec<[u8; 4]> = Vec::new();
+    let mut scripts: Vec<String> = Vec::new();
+    for rec in script_list.script_records() {
+        let tag = rec.script_tag();
+        script_tags_raw.push(tag.into_bytes());
+        scripts.push(tag.to_string());
+    }
+    let scripts_sorted = script_tags_raw.windows(2).all(|w| w[0] < w[1]);
+
+    let feature_list = gpos
+        .feature_list()
+        .map_err(|e| FontBuildError::Build(format!("GPOS FeatureList: {e}")))?;
+    let mut feature_tags_raw: Vec<[u8; 4]> = Vec::new();
+    let mut features: Vec<String> = Vec::new();
+    for rec in feature_list.feature_records() {
+        let tag = rec.feature_tag();
+        feature_tags_raw.push(tag.into_bytes());
+        features.push(tag.to_string());
+    }
+    let features_sorted = feature_tags_raw.windows(2).all(|w| w[0] <= w[1]);
+
+    let lookup_list = gpos
+        .lookup_list()
+        .map_err(|e| FontBuildError::Build(format!("GPOS LookupList: {e}")))?;
+    let lookup_count = usize::from(lookup_list.lookup_count());
+
+    let mut single_pos_subtables = 0usize;
+    let mut pair_pos_format1_subtables = 0usize;
+    let mut pair_pos_format2_subtables = 0usize;
+    let mut invalid_gids = 0usize;
+    let max_gid = u32::from(num_glyphs);
+
+    for lookup_res in lookup_list.lookups().iter() {
+        let lookup = lookup_res
+            .map_err(|e| FontBuildError::Build(format!("GPOS Lookup entry: {e}")))?;
+        let subtables = lookup
+            .subtables()
+            .map_err(|e| FontBuildError::Build(format!("GPOS Lookup subtables: {e}")))?;
+        match subtables {
+            PositionSubtables::Single(subs) => {
+                for sub_res in subs.iter() {
+                    let sub = sub_res
+                        .map_err(|e| FontBuildError::Build(format!("GPOS SinglePos: {e}")))?;
+                    single_pos_subtables += 1;
+                    match sub {
+                        ReadSinglePos::Format1(f1) => {
+                            let cov = f1.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS SinglePos1 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                        }
+                        ReadSinglePos::Format2(f2) => {
+                            let cov = f2.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS SinglePos2 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            PositionSubtables::Pair(subs) => {
+                for sub_res in subs.iter() {
+                    let sub = sub_res
+                        .map_err(|e| FontBuildError::Build(format!("GPOS PairPos: {e}")))?;
+                    match sub {
+                        ReadPairPos::Format1(f1) => {
+                            pair_pos_format1_subtables += 1;
+                            let cov = f1.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos1 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            for ps_res in f1.pair_sets().iter() {
+                                let ps = ps_res.map_err(|e| {
+                                    FontBuildError::Build(format!("GPOS PairSet: {e}"))
+                                })?;
+                                for pvr_res in ps.pair_value_records().iter() {
+                                    let pvr = pvr_res.map_err(|e| {
+                                        FontBuildError::Build(format!("GPOS PairValueRecord: {e}"))
+                                    })?;
+                                    if pvr.second_glyph().to_u32() >= max_gid {
+                                        invalid_gids += 1;
+                                    }
+                                }
+                            }
+                        }
+                        ReadPairPos::Format2(f2) => {
+                            pair_pos_format2_subtables += 1;
+                            let cov = f2.coverage().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos2 coverage: {e}"))
+                            })?;
+                            for gid in cov.iter() {
+                                if gid.to_u32() >= max_gid {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            let cd1 = f2.class_def1().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos2 ClassDef1: {e}"))
+                            })?;
+                            let c1_cnt = f2.class1_count();
+                            for (gid, cls) in cd1.iter() {
+                                if gid.to_u32() >= max_gid || cls >= u32::from(c1_cnt) {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            let cd2 = f2.class_def2().map_err(|e| {
+                                FontBuildError::Build(format!("GPOS PairPos2 ClassDef2: {e}"))
+                            })?;
+                            let c2_cnt = f2.class2_count();
+                            for (gid, cls) in cd2.iter() {
+                                if gid.to_u32() >= max_gid || cls >= u32::from(c2_cnt) {
+                                    invalid_gids += 1;
+                                }
+                            }
+                            if f2.class1_records().len() != usize::from(c1_cnt) {
+                                return Err(FontBuildError::Build(format!(
+                                    "GPOS PairPos2 class1_records length {} != class1_count {}",
+                                    f2.class1_records().len(),
+                                    c1_cnt
+                                )));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let has_pair = pair_pos_format1_subtables + pair_pos_format2_subtables > 0;
+    let required_ctx = if has_pair {
+        2
+    } else if lookup_count > 0 {
+        1
+    } else {
+        0
+    };
+    let os2_max_context_valid = os2_ctx >= required_ctx;
+
+    Ok(GposTableReport {
+        present: true,
+        scripts,
+        features,
+        lookup_count,
+        single_pos_subtables,
+        pair_pos_format1_subtables,
+        pair_pos_format2_subtables,
+        invalid_gids,
+        scripts_sorted,
+        features_sorted,
+        os2_max_context: os2_ctx,
+        os2_max_context_valid,
+    })
 }
 
 /// Raster parity report comparing direct `BezPath` fills against `skrifa`-drawn TTF/OTF outlines.
