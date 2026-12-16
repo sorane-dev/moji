@@ -1,0 +1,60 @@
+{
+ "model": "39134f0a23e49e690b279acbe312037de0e6ce43de21826fdf9a26134b001225",
+ "target": "Frequency of 192px contact in three isolated proofs (Mincho, finished, Gothic). A single shared probability per parent. Original KAGE may contain unintended contacts.",
+ "features": [
+  "split print (107)",
+  "proposed parts (230)"
+ ],
+ "sets": {
+  "learn": {
+   "roots": 3395,
+   "features": 3392
+  },
+  "val": {
+   "roots": 418,
+   "features": 417
+  },
+  "test": {
+   "roots": 418,
+   "features": 416,
+   "n": 416,
+   "observed": 0.31009615384615385,
+   "predicted": 0.32489837437564756,
+   "auc": [
+    0.7860243055555557,
+    0.7924907336672042,
+    0.7402691511387164
+   ],
+   "brier": 0.17361665768115161,
+   "looser": 115,
+   "maxRustError": 1.1379786002407855e-15,
+   "hashes": {
+    "ink.paper": "aa3f9b1b704d5fa479a295ab539916b4c90e9970e5e51c0df0b343ef58b6510b",
+    "proposals.jsonl": "9a144a255de460a5427b8acfeff8639d77ec40fce4ae5e8278d0d01f79c6a0f3",
+    "source.inspection": "ca1a10ed447c52d6b24090e8fdaa3c952761722df6f43c9a6b9fd7249a2841be",
+    "adaptive.jsonl": "c783212e425977cd6b315d626813e2564f4a493f1595c67a0f40532c2cb8c95b"
+   }
+  },
+  "extra": {
+   "roots": 2762,
+   "features": 2744,
+   "n": 2744,
+   "observed": 0.3194849368318756,
+   "predicted": 0.34652766894443043,
+   "auc": [
+    0.813826673442104,
+    0.8157295092551099,
+    0.7848654497303562
+   ],
+   "brier": 0.16519781972116357,
+   "looser": 824,
+   "maxRustError": 1.7208456881689926e-15,
+   "hashes": {
+    "ink.paper": "23d300f551d2da6b4a2a28e091cf4255c89a13ed0643a0e87ef57462ccede44f",
+    "proposals.jsonl": "3e5dcd11bd5f01e1ad024b5ac17d72d364af3063846e0be48c8a33f31855e478",
+    "source.inspection": "71db48cb8271978eb53ec80d67b6ab81e3148b5e385724b637f2d474956fc928",
+    "adaptive.jsonl": "5bdb03e59de5331d59fff95c39fed1381c5fc86101c21fedc925648c10bbf24f"
+   }
+  }
+ }
+}

@@ -78,21 +78,27 @@ def delta(masks):
         }
 
     out = {}
-    for method in ("spaced", "final"):
-        x, y = masks["batch"], masks[method]
-        out[method] = {
+    cases = [("batch", k) for k in ("spaced", "final", "adaptive") if k in masks]
+    if "adaptive" in masks:
+        cases.append(("final", "adaptive"))
+    for before, method in cases:
+        x, y = masks[before], masks[method]
+        out[method if before == "batch" else "guardedToAdaptive"] = {
             "newContact": compare(
                 *[((v[:, :, 0] & ~ref[:, :, 0]).any(1)) for v in (x, y)]
             ),
             "lostContact": compare(
                 *[((ref[:, :, 0] & ~v[:, :, 0]).any(1)) for v in (x, y)]
             ),
+            "anyMismatch": compare(
+                *[(v[:, :, 0] != ref[:, :, 0]).any(1) for v in (x, y)]
+            ),
             "outside": compare(*[v[:, :, 2].any(1) for v in (x, y)]),
         }
     return out
 
 
-def run(directory, suite):
+def run(directory, suite, with_contact=False):
     folder = directory / suite
     letters, truth = names(suite)
     methods = {}
@@ -100,7 +106,7 @@ def run(directory, suite):
     inputs = {}
     exact = None
     proposals = None
-    for k in METHODS:
+    for k in (*METHODS, *(("adaptive",) if with_contact else ())):
         src = folder / (k + ".inspection")
         ok, v = load(src, letters)
         valid[k] = ok
@@ -154,5 +160,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("suite", choices=("test", "extra"))
+    parser.add_argument("--adaptive", action="store_true")
     args = parser.parse_args()
-    run(args.directory, args.suite)
+    run(args.directory, args.suite, args.adaptive)

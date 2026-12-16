@@ -70,15 +70,24 @@
 </section>
 <div class="readout" id="readout" hidden><h2 id="partsTitle"></h2><p id="summary"></p></div>
 <div id="contacts" class="line" hidden aria-live="polite"></div>
+<section id="placements" aria-labelledby="placementTitle" hidden>
+<div class="row">
+<div><p class="kicker">画間の試し刷り</p><h2 id="placementTitle">同じ二部品を、どこまで寄せるか。</h2></div>
+<div class="line"><button id="inspectGap" aria-pressed="false">境目を拡大</button><button id="closePlacements">閉じる</button></div>
+</div>
+<p id="placementNote" class="legend" aria-live="polite"></p>
+<div id="positions"></div>
+<p class="legend">朱と青で二部品を示しています。明朝は上で選んだ太さ、ゴシックは標準です。枠と部品名はどちらの書体でも同じです。案を選ぶと下の原稿に反映します。「一つ戻す」で直前の配置に戻れます。</p>
+</section>
 <section id="parts" class="editor" aria-labelledby="fixTitle" hidden>
 <div class="row"><div><p class="kicker">原稿の手直し</p><h2 id="fixTitle">部品を選び、位置を決める。</h2></div>
 <label>組み合わせ <select id="trial"></select></label></div>
 <div class="choices" id="choices">
 <div class="chooser" data-part="0"></div><div class="chooser" data-part="1"></div></div>
 <div class="row fix">
-<div class="line"><label>配置の基準 <select id="criteria"><option value="3">明朝とゴシックの画間</option><option value="7">印字と明朝の画間</option><option value="8">印字のみ・現在の枠から</option></select></label><button id="fit" class="solid">自動で配置</button><button id="undo">一つ戻す</button><button id="reset">最初の案に戻す</button></div>
+<div class="line"><label>配置の基準 <select id="criteria"><option value="9">つながりを推定</option><option value="3">明朝とゴシックの画間</option><option value="7">印字と明朝の画間</option><option value="8">印字のみ・現在の枠から</option></select></label><button id="fit" class="solid">自動で配置</button><button id="undo">一つ戻す</button><button id="reset">最初の案に戻す</button></div>
 <small>枠の座標は全角を200とした値です。部品自体の余白を含みます。</small></div>
-<p class="legend">自動配置は同じ二部品の枠を動かします。明朝とゴシックの両方で画間を確保すると、印字に重なる面積が減る場合があります。つながりを残す字は「印字のみ」も試してください。検査では192pxに描いた二部品の墨が同じ画素にある場合と、隣の画素にある場合を分けています。対角の接触も含みます。</p>
+<p class="legend">自動配置は二つの部品を替えずに枠を動かします。「つながりを推定」では、印字と二書体の試し刷りを見て、接しそうな字では離す力を弱めます。意図したつながりかは拡大して確かめてください。離したい字は「明朝とゴシックの画間」、そのまま寄せたい字は「印字のみ」も試せます。検査では192pxに描いた二部品の墨が同じ画素にある場合と、隣の画素にある場合を分けています。対角の接触も含みます。</p>
 <details id="divide"><summary>画の分け間違いを塗り直す</summary>
 <div class="repaint">
 <canvas id="assign" width="512" height="512" aria-label="部品の境界を修正する"></canvas>

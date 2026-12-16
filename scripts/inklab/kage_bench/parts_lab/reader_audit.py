@@ -85,7 +85,7 @@ def replay(out, group, method, letters, truth, refs):
     }
 
 
-def run(out, group, spacing=False, guard=False):
+def run(out, group, spacing=False, guard=False, adaptive=False):
     letters, truth = names(group)
     refs = [printed(letters, k) for k in ("shippori", "sans")]
     check(
@@ -101,8 +101,11 @@ def run(out, group, spacing=False, guard=False):
     trials = []
     summary = {}
     methods = ["control", "batch"]
-    if spacing or guard:
-        methods = ["batch", "final" if guard else "spaced"]
+    if spacing or guard or adaptive:
+        methods = [
+            "batch",
+            "adaptive" if adaptive else ("final" if guard else "spaced"),
+        ]
     for method in methods:
         observations, summary[method] = replay(out, group, method, letters, truth, refs)
         trials.append(observations)
@@ -117,7 +120,7 @@ def run(out, group, spacing=False, guard=False):
         "comparison": contrast(*trials, np.random.default_rng(377)),
         "scope": "Same quantized image networks, candidates per slot and fitting budget. First pair saved by a model fitted on other characters vs image-driven choice. The structural target is an explicit KAGE root. A matching name does not guarantee a matching design.",
     }
-    if spacing or guard:
+    if spacing or guard or adaptive:
         for key in ["both", "exactVariants", "unversioned", "any"]:
             check(
                 np.array_equal(trials[0][key], trials[1][key]),
@@ -126,11 +129,17 @@ def run(out, group, spacing=False, guard=False):
         report["scope"] = (
             "Same proposed names in the same order. Reopen placement of the first pair with a cost for ink contact. More renders than the baseline."
         )
-    if guard:
+    if guard or adaptive:
         report["scope"] += (
             " Includes cross-component ink contact in Gothic and ink at the frame edge."
         )
     name = "guarded.json" if guard else ("spacing.json" if spacing else "report.json")
+    if adaptive:
+        name = "adaptive.json"
+        report["contactModel"] = hash_of(out / "both-linear.json")
+        report["scope"] += (
+            " Predicted contact at least 0.5 reduces the contact penalty to one eighth. Ink outside the em is penalized independently."
+        )
     (out / group / name).write_text(json.dumps(report, indent=1) + "\n")
 
 
@@ -141,5 +150,6 @@ if __name__ == "__main__":
     group = p.add_mutually_exclusive_group()
     group.add_argument("--spacing", action="store_true")
     group.add_argument("--guard", action="store_true")
+    group.add_argument("--adaptive", action="store_true")
     a = p.parse_args()
-    run(a.out, a.group, a.spacing, a.guard)
+    run(a.out, a.group, a.spacing, a.guard, a.adaptive)

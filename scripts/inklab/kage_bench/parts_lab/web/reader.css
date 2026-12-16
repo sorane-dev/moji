@@ -191,3 +191,39 @@ footer{border-top:1px solid var(--rule);font-size:14px;padding:23px 0 40px}
 #contacts strong{color:var(--ink);letter-spacing:.05em}
 #contacts .alert{color:var(--a);font-weight:650}
 #contacts button{font-size:13px;padding:6px 10px;background-color:var(--page);border-color:var(--a);color:var(--a)}
+
+#contacts #comparePlaces{margin-left:auto;color:white;background:var(--ink);border-color:var(--ink);font-size:14px;padding:8px 16px}
+#placements{margin-top:15px;border-top:1px solid var(--rule);padding-top:22px}
+#placements .legend{margin-block:9px}
+#positions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rule);border-radius:4px;overflow:hidden;background:var(--page)}
+.position{padding:13px 16px 16px;border-top:3px solid transparent}
+.position+.position{border-left:1px solid var(--border)}
+.position.selected{border-top-color:var(--a)}
+.position.selected button{opacity:1;color:var(--light);border-color:transparent;background:var(--wash)}
+.position h3{margin:0 0 8px;display:flex;align-items:center;gap:10px;font:600 18px/1.6 var(--serif)}
+.position h3 span{font:600 13px var(--sans);color:var(--a);letter-spacing:.05em}
+.position h3 small{font:12px var(--sans);margin-left:auto;color:var(--light)}
+.duet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:12px}
+.duet svg{display:block;width:100%;height:auto;aspect-ratio:1;margin-bottom:5px}
+.duet span{display:block;color:var(--light);font-size:12px;line-height:1.6}
+.duet .notice{color:var(--a)}
+.position button{width:100%;font-size:14px}
+@media(max-width:940px){
+  #positions{grid-template-columns:1fr}
+  .position+.position{border-left:0;border-top:1px solid var(--border)}
+  .position{display:grid;align-items:center;grid-template-columns:1fr minmax(130px,30%);column-gap:20px}
+  .position.selected{border-left:3px solid var(--a);border-top:none}
+  .position h3{flex-wrap:wrap;gap:6px;align-self:end}
+  .position h3 small{margin:0}
+  .position button{align-self:start}
+  .duet{grid-area:1 / 1 / 3 / 2;margin:0}
+  .duet svg{max-width:220px;margin:0 auto}
+  .duet span{text-align:center}
+}
+@media(max-width:555px){
+  .position{grid-template-columns:1fr;row-gap:9px;padding:9px 12px 12px}
+  .position h3{margin:0;font-size:16px;gap:9px}
+  .duet{grid-area:auto}
+  .duet svg{max-width:139px}
+  #contacts #comparePlaces{margin-left:0}
+}

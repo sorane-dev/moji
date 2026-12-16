@@ -25,6 +25,11 @@
    "probes": "2fb0ae443e0d6dab1114d450e5cf45cfabb226d7009d761b934b442486c69a13",
    "available": 2744,
    "programs": "b0646872132f8d9a1bf116c9aa19354b218da14ccd2943b8180743d9acf6ed3b"
+  },
+  "adaptive": {
+   "probes": "63a7e27640fcb952a11437646f5a13f6493db7c6686e623df532dd2d2e10714c",
+   "available": 2744,
+   "programs": "5bdb03e59de5331d59fff95c39fed1381c5fc86101c21fedc925648c10bbf24f"
   }
  },
  "common": 2744,
@@ -84,6 +89,16 @@
      "lost": 776,
      "onClear": 232,
      "allLost": 610
+    },
+    "adaptive": {
+     "mincho": 941,
+     "finished": 917,
+     "gothic": 942,
+     "any": 1075,
+     "added": 524,
+     "lost": 489,
+     "onClear": 353,
+     "allLost": 404
     }
    },
    "overlap": {
@@ -136,6 +151,16 @@
      "lost": 581,
      "onClear": 176,
      "allLost": 499
+    },
+    "adaptive": {
+     "mincho": 767,
+     "finished": 767,
+     "gothic": 829,
+     "any": 911,
+     "added": 555,
+     "lost": 347,
+     "onClear": 418,
+     "allLost": 283
     }
    },
    "outside": {
@@ -183,6 +208,16 @@
      "mincho": 0,
      "finished": 1,
      "gothic": 10,
+     "any": 11,
+     "added": 11,
+     "lost": 1,
+     "onClear": 11,
+     "allLost": 1
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 11,
      "any": 11,
      "added": 11,
      "lost": 1,
@@ -240,6 +275,16 @@
      "lost": 0,
      "onClear": 0,
      "allLost": 0
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
     }
    }
   },
@@ -267,6 +312,17 @@
       0.029154518950437316
      ]
     },
+    "anyMismatch": {
+     "before": 1334,
+     "after": 1287,
+     "removed": 122,
+     "appeared": 75,
+     "change": -0.017128279883381923,
+     "interval95": [
+      -0.02696793002915452,
+      -0.007653061224489796
+     ]
+    },
     "outside": {
      "before": 876,
      "after": 856,
@@ -274,8 +330,8 @@
      "appeared": 57,
      "change": -0.007288629737609329,
      "interval95": [
-      -0.01567055393586006,
-      0.0007288629737609329
+      -0.0153152332361516,
+      0.0010932944606413995
      ]
     }
    },
@@ -298,8 +354,19 @@
      "appeared": 573,
      "change": 0.2066326530612245,
      "interval95": [
-      0.19168185131195337,
-      0.22194788629737613
+      0.1913265306122449,
+      0.22193877551020408
+     ]
+    },
+    "anyMismatch": {
+     "before": 1334,
+     "after": 1079,
+     "removed": 657,
+     "appeared": 402,
+     "change": -0.09293002915451895,
+     "interval95": [
+      -0.11588921282798834,
+      -0.06996173469387752
      ]
     },
     "outside": {
@@ -309,8 +376,100 @@
      "appeared": 1,
      "change": -0.3152332361516035,
      "interval95": [
-      -0.3327259475218659,
-      -0.2977405247813411
+      -0.3323615160349854,
+      -0.2981049562682216
+     ]
+    }
+   },
+   "adaptive": {
+    "newContact": {
+     "before": 1134,
+     "after": 524,
+     "removed": 621,
+     "appeared": 11,
+     "change": -0.22230320699708456,
+     "interval95": [
+      -0.23797376093294462,
+      -0.20590379008746357
+     ]
+    },
+    "lostContact": {
+     "before": 209,
+     "after": 489,
+     "removed": 11,
+     "appeared": 291,
+     "change": 0.10204081632653061,
+     "interval95": [
+      0.09037900874635568,
+      0.11406705539358601
+     ]
+    },
+    "anyMismatch": {
+     "before": 1334,
+     "after": 1006,
+     "removed": 521,
+     "appeared": 193,
+     "change": -0.119533527696793,
+     "interval95": [
+      -0.1381195335276968,
+      -0.10058309037900874
+     ]
+    },
+    "outside": {
+     "before": 876,
+     "after": 11,
+     "removed": 865,
+     "appeared": 0,
+     "change": -0.3152332361516035,
+     "interval95": [
+      -0.3323615160349854,
+      -0.2981049562682216
+     ]
+    }
+   },
+   "guardedToAdaptive": {
+    "newContact": {
+     "before": 311,
+     "after": 524,
+     "removed": 0,
+     "appeared": 213,
+     "change": 0.07762390670553936,
+     "interval95": [
+      0.06778425655976676,
+      0.08782798833819241
+     ]
+    },
+    "lostContact": {
+     "before": 776,
+     "after": 489,
+     "removed": 288,
+     "appeared": 1,
+     "change": -0.10459183673469388,
+     "interval95": [
+      -0.11588921282798834,
+      -0.09293002915451895
+     ]
+    },
+    "anyMismatch": {
+     "before": 1079,
+     "after": 1006,
+     "removed": 223,
+     "appeared": 150,
+     "change": -0.026603498542274052,
+     "interval95": [
+      -0.04081632653061224,
+      -0.012755102040816327
+     ]
+    },
+    "outside": {
+     "before": 11,
+     "after": 11,
+     "removed": 1,
+     "appeared": 1,
+     "change": 0.0,
+     "interval95": [
+      -0.0010932944606413995,
+      0.0010932944606413995
      ]
     }
    }
@@ -369,6 +528,16 @@
      "lost": 443,
      "onClear": 129,
      "allLost": 330
+    },
+    "adaptive": {
+     "mincho": 568,
+     "finished": 554,
+     "gothic": 575,
+     "any": 658,
+     "added": 303,
+     "lost": 265,
+     "onClear": 201,
+     "allLost": 205
     }
    },
    "overlap": {
@@ -421,6 +590,16 @@
      "lost": 338,
      "onClear": 93,
      "allLost": 283
+    },
+    "adaptive": {
+     "mincho": 452,
+     "finished": 454,
+     "gothic": 498,
+     "any": 552,
+     "added": 313,
+     "lost": 189,
+     "onClear": 236,
+     "allLost": 141
     }
    },
    "outside": {
@@ -472,6 +651,16 @@
      "added": 6,
      "lost": 1,
      "onClear": 6,
+     "allLost": 1
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 5,
+     "any": 5,
+     "added": 5,
+     "lost": 1,
+     "onClear": 5,
      "allLost": 1
     }
    },
@@ -525,6 +714,16 @@
      "lost": 0,
      "onClear": 0,
      "allLost": 0
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
     }
    }
   },
@@ -552,6 +751,17 @@
       0.01376421304608019
      ]
     },
+    "anyMismatch": {
+     "before": 772,
+     "after": 739,
+     "removed": 69,
+     "appeared": 36,
+     "change": -0.019748653500897665,
+     "interval95": [
+      -0.03171753441053261,
+      -0.007779772591262717
+     ]
+    },
     "outside": {
      "before": 538,
      "after": 526,
@@ -572,7 +782,7 @@
      "appeared": 6,
      "change": -0.2848593656493118,
      "interval95": [
-      -0.3076002393776182,
+      -0.3064033512866547,
       -0.26331538001196886
      ]
     },
@@ -583,8 +793,19 @@
      "appeared": 321,
      "change": 0.18970676241771395,
      "interval95": [
-      0.17055655296229802,
-      0.20885697187312985
+      0.17115499700777978,
+      0.2094554159186116
+     ]
+    },
+    "anyMismatch": {
+     "before": 772,
+     "after": 613,
+     "removed": 399,
+     "appeared": 240,
+     "change": -0.09515260323159784,
+     "interval95": [
+      -0.12387791741472172,
+      -0.06642728904847396
      ]
     },
     "outside": {
@@ -595,7 +816,99 @@
      "change": -0.31837223219628963,
      "interval95": [
       -0.34111310592459604,
+      -0.29682824655894674
+     ]
+    }
+   },
+   "adaptive": {
+    "newContact": {
+     "before": 650,
+     "after": 303,
+     "removed": 354,
+     "appeared": 7,
+     "change": -0.20766008378216635,
+     "interval95": [
+      -0.22800718132854578,
+      -0.18731298623578696
+     ]
+    },
+    "lostContact": {
+     "before": 126,
+     "after": 265,
+     "removed": 9,
+     "appeared": 148,
+     "change": 0.0831837223219629,
+     "interval95": [
+      0.06941950927588271,
+      0.09754637941352484
+     ]
+    },
+    "anyMismatch": {
+     "before": 772,
+     "after": 564,
+     "removed": 318,
+     "appeared": 110,
+     "change": -0.12447636146020347,
+     "interval95": [
+      -0.14721723518850988,
+      -0.10053859964093358
+     ]
+    },
+    "outside": {
+     "before": 538,
+     "after": 5,
+     "removed": 533,
+     "appeared": 0,
+     "change": -0.3189706762417714,
+     "interval95": [
+      -0.3417115499700778,
       -0.2974266906044285
+     ]
+    }
+   },
+   "guardedToAdaptive": {
+    "newContact": {
+     "before": 174,
+     "after": 303,
+     "removed": 0,
+     "appeared": 129,
+     "change": 0.07719928186714542,
+     "interval95": [
+      0.06521543985637343,
+      0.08976660682226212
+     ]
+    },
+    "lostContact": {
+     "before": 443,
+     "after": 265,
+     "removed": 179,
+     "appeared": 1,
+     "change": -0.10652304009575105,
+     "interval95": [
+      -0.12148414123279473,
+      -0.09214542190305201
+     ]
+    },
+    "anyMismatch": {
+     "before": 613,
+     "after": 564,
+     "removed": 140,
+     "appeared": 91,
+     "change": -0.029323758228605626,
+     "interval95": [
+      -0.04727707959305805,
+      -0.011370436864153202
+     ]
+    },
+    "outside": {
+     "before": 6,
+     "after": 5,
+     "removed": 1,
+     "appeared": 0,
+     "change": -0.0005984440454817474,
+     "interval95": [
+      -0.0017953321364452424,
+      0.0
      ]
     }
    }

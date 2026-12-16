@@ -6,11 +6,12 @@
 
 ![二つの部品を選び、同じ原稿を明朝とゴシックで比較する作字台](../presets/ink-lab/parts/reader.png)
 
-## 最初に試す三つの操作
+## 最初に試す四つの操作
 
 1. **「嵐」を読む。** HTML を保存してブラウザで開きます。見本の印字に近いか、明朝で筆端を描き足すとどうなるか、ゴシックでも読めるかを見ます。「部品の使い方」を「印字の形」に替えると、同じ「山」にも違う部品名と枠を選ぶ様子が分かります。
-2. **「恫」を直す。** 最初の案は「忄」を「亻」と誤ります。左の部品に「忄」を指定し、偏の形 `u5fc4-01` を選び、「自動で配置」を押します。標準の明朝にすき間ができても、ゴシックで隣り合う箇所が残ります。「隣接を拡大」で同じ場所を比べ、枠や部品の選択を見直します。「一つ戻す」で直前の案に戻れます。
-3. **自分の字を試す。** 「手元の一字を使う」で、正方形の明るい地に黒い一字、端末のフォントで印字した漢字、手書きのどれかを選びます。分割方向や色分けを修正したり、部品をドラッグしたりできます。正しい部品がない時は、無理に合わせず候補を保留してください。
+2. **「恫」を直す。** 最初の案は「忄」を「亻」と誤ります。左の部品に「忄」を指定し、偏の形 `u5fc4-01` を選び、配置の基準を「明朝とゴシックの画間」に替えて「自動で配置」を押します。標準の明朝にすき間ができても、ゴシックで隣り合う箇所が残ります。「隣接を拡大」で同じ場所を比べ、枠や部品の選択を見直します。「一つ戻す」で直前の案に戻れます。
+3. **「排」を比べる。** 「配置を比べる」で、印字から推定した手偏と「非」の配置、二部品のつながりを推定した配置、すき間を優先した配置を並べます。「境目を拡大」で同じ位置を見比べられます。
+4. **自分の字を試す。** 「手元の一字を使う」で、正方形の明るい地に黒い一字、端末のフォントで印字した漢字、手書きのどれかを選びます。分割方向や色分けを修正したり、部品をドラッグしたりできます。正しい部品がない時は、無理に合わせず候補を保留してください。
 
 ![恫の偏を人が選び、機械が配置を再検討したところ](../presets/ink-lab/parts/correction.png)
 
@@ -31,7 +32,7 @@
 * **使い方を覚える。** 学習用の親字3,395字を使い、どの部品か、その位置ではどの変種かを二段に分けて選びました。訓練例自身の使用分は頻度から引きます。親字の文字コードから正解名を引く特徴は使いません。
 * **試し刷りする。** 各側8候補の組み合わせを Rust で描き、最大8案の枠を調整します。「部品の使い方」は学んだ部品の第1組を保ちます。「印字の形」は再描画を重視します。表示している重なり率は正解確率を意味しません。
 
-[分割モデル](../presets/ink-lab/parts/split/) ・ [部品の識別モデル](../presets/ink-lab/parts/model/) ・ [順序の学習](../scripts/inklab/kage_bench/parts_lab/form_train.py) ・ [Rust と WebAssembly](https://github.com/sorane-dev/moji/tree/b414db20a8a6d0bc5f611b001b5891e5f0554769/experiments/part-reader)
+[分割モデル](../presets/ink-lab/parts/split/) ・ [部品の識別モデル](../presets/ink-lab/parts/model/) ・ [順序の学習](../scripts/inklab/kage_bench/parts_lab/form_train.py) ・ [Rust と WebAssembly](https://github.com/sorane-dev/moji/tree/36f4c74ca1f2d2f0216eb1f75355be89d47dfade/experiments/part-reader)
 
 ## 何がどれだけ当たるか
 
@@ -77,23 +78,46 @@
 | 元の KAGE | 165 | — | — | 1 |
 | 部品の使い方を優先した第1案 | 255 | 152 | 33 | 137 |
 | 明朝を再配置 | 240 | 137 | 43 | 141 |
-| さらにゴシック・枠外を考慮 | 100 | **37** | **114** | 1 |
+| さらにゴシック・枠外を考慮 | 100 | **37** | 114 | 1 |
+| つながる字か推定してから配置 | 140 | 68 | 78 | 1 |
 
 「元になかった」「消える」は同じ書体同士で比較し、一つでも該当する字の数です。両方に該当する字があります。元の部品名と版まで一致した245字に限定しても、新しい接触は84→21字、消えた接触は22→63字です。すべて離せばよいわけではありません。
 
 明朝を再配置すると、しっぽり明朝への重なりは 0.714 → 0.720。ゴシックと枠外も気にすると 0.695 に下がりました。**印字の近さ、部品の正しさ、別書体での接触はそれぞれ違う判断です。** 自動配置は手で呼び出す別案とし、最初の案を残して比較できるようにしました。
 
+### つながったままにしたい字もある
+
+![排の同じ二部品を、接触の予測を変えて配置](../presets/ink-lab/parts/layouts.png)
+
+「排」では、元の KAGE にあった接触を再現できた案のほうが、偏の鱗と「非」の横画がぶつかって見えます。「鮮」でも、接触を許すと元にないつながりができます。**原稿に忠実なことと、字として美しいことは別々に確認します。**
+
+分割した印字で画間を測り、配置案を明朝とゴシックで描いて同じように測ります。原稿を3通りで刷ったときに接触する割合を、3,392字で学習しました。特徴は107＋230項目。親字コードと部品名は予測に使いません。開発用の417字で、接触の有無を並べ分ける AUC は印字だけなら **0.717 / 0.716 / 0.679**、配置案も使うと **0.807 / 0.817 / 0.776** でした。順に標準明朝、筆端を変えた明朝、ゴシックです。訓練用には Noto と BIZ を使い、しっぽり明朝は開発、検査用の印字に使いました。
+
+推定値が0.5以上なら、接触を避けるために配置を動かす力を1/8にします。「排」では0.807で、三書体すべてに接触が残りました。すき間優先ではどれも離れます。手偏を変えずに両方の案を比較できます。
+
+416字で、すき間優先と比べると、接触の消失は114→78字、元にない接触は37→68字。元の原稿と接触の有無が食い違う字は151→146字で、変化は −1.2ポイント（字単位の95%区間 −4.3〜+1.9）。部品名も一致した245字では84→85字です。しっぽり明朝への重なりは 0.695 → 0.705。**配置を比較する手掛かりにはなりますが、自動採用を裏付ける結果ではありません。**
+
+[学習・開発の内訳](../presets/ink-lab/parts/contact-training.json) ・ [Rust の予測と再照合](../presets/ink-lab/parts/contact-check.json) ・ [つながりを推定した配置](../presets/ink-lab/parts/test-adaptive.json) ・ [配置を学習したコード](../scripts/inklab/kage_bench/parts_lab/air_learn.py)
+
 [印字を優先した再配置](../presets/ink-lab/parts/test-spacing.json) ・ [ゴシックも検査する再配置](../presets/ink-lab/parts/test-guarded.json) ・ [元の定義との比較と95%区間](../presets/ink-lab/parts/test-air.json) ・ [再検査のコード](../scripts/inklab/kage_bench/parts_lab/air_report.py)
 
-追加の2,762字でも同じ傾向でした。全方式で案がある2,744字のうち、新しい接触は1,134→311字、枠外に墨が出る場合は876→11字に減りました。元にあった接触の消失は209→776字に増えています。二部品がもともと離れる字か、つながる字かを見分ける課題は残ります。
+追加の2,762字のうち、全方式で案がある2,744字についても比べました。次の「食い違い」は、いずれかの書体で元の KAGE と接触の有無が違う字の数です。
 
-[追加字の再配置](../presets/ink-lab/parts/extra-spacing.json) ・ [ゴシックを考慮した結果](../presets/ink-lab/parts/extra-guarded.json) ・ [元の原稿と比較](../presets/ink-lab/parts/extra-air.json)
+| 配置 | 新しい接触 | 接触が消えた | 食い違い | 枠外に墨 |
+| --- | ---: | ---: | ---: | ---: |
+| 初案 | 1,134 | 209 | 1,334 | 876 |
+| すき間を優先 | 311 | 776 | 1,079 | 11 |
+| つながりを推定 | 524 | 489 | **1,006** | 11 |
+
+すき間を優先した配置から推定を使った配置に替えると、223字の食い違いが消え、150字に別の食い違いが出ました。差は −2.66ポイント（95%区間 −4.08〜−1.28）。部品名も合った1,671字だけでは613→564字でした。文字の組を固定したときの配置上の効果で、部品を誤る問題は別に残ります。
+
+[追加字でつながりを推定](../presets/ink-lab/parts/extra-adaptive.json) ・ [追加字の再配置](../presets/ink-lab/parts/extra-spacing.json) ・ [ゴシックを考慮した結果](../presets/ink-lab/parts/extra-guarded.json) ・ [元の原稿と比較](../presets/ink-lab/parts/extra-air.json)
 
 ## 追試する
 
 小さな試験は [Rust 版の手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#readme) から始められます。保存版に含まれる辞書と印字1字を、HTML を実行せずに抽出できます。ブラウザは追加の通信が要らない WebAssembly 版です。32,722候補の圧縮辞書は11,499,378バイト、SHA-256 は `11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d` です。
 
-学習はこのブランチの Python、描画は [b414db2 の Rust](https://github.com/sorane-dev/moji/tree/b414db20a8a6d0bc5f611b001b5891e5f0554769) を使います。`ENGINE` に別チェックアウトの場所、`DUMP` に GlyphWiki のダンプ、`GJZIP` に GJ 参照書体の ZIP を設定します。[手本の準備](ink-lab-finish.md#追試する)を済ませ、リポジトリのルートから実行します。学習には ROCm 版の PyTorch を使いました。配布したチェックポイントを使う場合は `model` と `split` を `$PARTSLAB` にコピーし、`encoder` と `partition` の学習を省略できます。
+学習はこのブランチの Python、描画は [36f4c74 の Rust](https://github.com/sorane-dev/moji/tree/36f4c74ca1f2d2f0216eb1f75355be89d47dfade) を使います。`ENGINE` に別チェックアウトの場所、`DUMP` に GlyphWiki のダンプ、`GJZIP` に GJ 参照書体の ZIP を設定します。[手本の準備](ink-lab-finish.md#追試する)を済ませ、リポジトリのルートから実行します。学習には ROCm 版の PyTorch を使いました。配布したチェックポイントを使う場合は `model` と `split` を `$PARTSLAB` にコピーし、`encoder` と `partition` の学習を省略できます。
 
 ```sh
 export PYTHONPATH="$PWD/scripts/inklab"
@@ -119,5 +143,53 @@ python -m "$m.report" "$PARTSLAB/reading.json"
 ```
 
 作字台の辞書は [compact.py](../scripts/inklab/kage_bench/parts_lab/compact.py)、学習と照合は [form_train.py](../scripts/inklab/kage_bench/parts_lab/form_train.py)、[reader_check.py](../scripts/inklab/kage_bench/parts_lab/reader_check.py)、[reader_audit.py](../scripts/inklab/kage_bench/parts_lab/reader_audit.py) です。正確な版を再現するには元のダンプ、手本の版、学習・推論の環境を合わせてください。検査記録にはハッシュを残しています。
+
+### 画間の学習と再検査
+
+上の作業後、`R` を Rust 版の実行ファイル、`F` を `$PARTSLAB/../forms` とします。辞書と順序の学習を済ませた `F` に `parts.gz`、`parts.json`、`order.json` があることを確認します。次の手順では入力、特徴、検査結果を出力するので、新しい実験ディレクトリで実行します。`learn` は訓練用、`val` は比較方法を選ぶ開発用。`test` と `extra` は最終検査だけに使います。
+
+```sh
+F="$PARTSLAB/../forms"
+python -c 'import sys,pathlib; from kage_bench.parts_lab import reader_check, form_train; d=pathlib.Path(sys.argv[1]); reader_check.prepare(d.parent / "reader"); form_train.prepare(d / "learn")' "$F"
+for group in learn val test extra
+do
+  dst="$F/$group"
+  src="$F/../reader/$group"
+  if test "$group" = learn
+  then src="$dst"
+  fi
+  mkdir -p "$dst"
+  "$R" "$F/parts.gz" --paper "$src/ink.bin" "$src/omit" > "$dst/ink.paper"
+  "$R" "$F/parts.gz" --spaced "$src/ink.bin" "$src/omit" "$dst/spaced.bin" > "$dst/spaced.jsonl"
+  "$R" "$F/parts.gz" --proposal "$dst/spaced.jsonl" > "$dst/proposals.jsonl"
+  "$R" "$F/parts.gz" --reference "$DUMP" "$src/omit" > "$dst/source.inspection"
+done
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m "$m.air_learn" "$F"
+```
+
+線形モデルは `$ENGINE/experiments/part-reader/src/contact.json` に固定しています。再学習した `both-linear.json` を使う場合は、そのファイルを使った別のビルドを用意します。`--verify` は学習結果、ビルド時のモデルのハッシュ、評価対象全件の推定値と判定を照合します。異なるモデルに同じ結果を流用できません。
+
+```sh
+for group in test extra
+do
+  dst="$F/$group"
+  src="$F/../reader/$group"
+  for method in batch control guarded adaptive
+  do
+    key="$method"
+    if test "$method" = guarded
+    then key=final
+    fi
+    "$R" "$F/parts.gz" "--$method" "$src/ink.bin" "$src/omit" "$dst/$key.bin" > "$dst/$key.jsonl"
+  done
+  for key in batch control spaced final adaptive
+  do
+    "$R" "$F/parts.gz" --inspect "$dst/$key.jsonl" > "$dst/$key.inspection"
+  done
+  python -m "$m.reader_audit" "$F" "$group" --adaptive
+  python -m "$m.air_report" "$F" "$group" --adaptive
+done
+python -m "$m.air_learn" "$F" --verify "$ENGINE/experiments/part-reader/src/contact.json"
+```
 
 印字見本は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)、部品の元データは [GlyphWiki](https://glyphwiki.org/) です。保存版に出典と利用条件を含めました。推定した字形は、戸籍や行政手続での字体の認定には使えません。

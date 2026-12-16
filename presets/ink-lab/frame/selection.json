@@ -1,0 +1,4543 @@
+{
+ "scope": "Regular. Columns are baseline, joint and selected proof. Warnings are regions at 128 px in the same audits used for selection. Examples are base MJ rows still flagged after joint and now clear in both formats. No inference about reader preference. Coordinates are half open, from top left.",
+ "stages": [
+  "next",
+  "joint",
+  "subset"
+ ],
+ "counts": [
+  {},
+  {
+   "BookCombined": 47651
+  },
+  {
+   "Book": 1834,
+   "BookCombined": 47651,
+   "BookFrame": 6555
+  }
+ ],
+ "plans": [
+  null,
+  "6ecf97fe378082543095ce1852aa97542517e50754ea1383462eb87ebacb1f77",
+  "ece7d9d99714919f5d6059d8f9ef7b7ba1651fd34fb3235e511972097f316b21"
+ ],
+ "measurements": {
+  "ttf": [
+   {
+    "compiled": {
+     "gj": "4a27478845327d980fd5f470af08dc9d284c26da65b437d099ecbcc5723bba59",
+     "mj": "d57689ec163fec44e1c190f22e3561de2a8f4a33daa0f816bd8d523b0d0020b1"
+    },
+    "component_error": 73775,
+    "counter_error24": 94559,
+    "iou": [
+     0.521464823488022,
+     0.5125442906626059,
+     0.5481535544762143,
+     0.5577841612214474
+    ],
+    "junctions": 1358,
+    "mincho_collapsed": 59,
+    "mincho_confused": 2867,
+    "open24": 162149,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 22214
+   },
+   {
+    "compiled": {
+     "gj": "5e8100d5b3246efaa1635a9cdb61dd8df7e50623abe18c577c95ed9667f879f6",
+     "mj": "cf80739aa81b61093036167af289e9814f85de559a88df2e482efa8314c24ae6"
+    },
+    "component_error": 68782,
+    "counter_error24": 93705,
+    "iou": [
+     0.5225807341102243,
+     0.5136685397942204,
+     0.5498670854135976,
+     0.559898560316432
+    ],
+    "junctions": 1358,
+    "mincho_collapsed": 55,
+    "mincho_confused": 2825,
+    "open24": 163061,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 21872
+   },
+   {
+    "compiled": {
+     "gj": "0a16222f68f73658b75dfabf16b1e17224b3c59b6dbc864ebfd24bbd5ebc9fd1",
+     "mj": "101b5135e3556b31615b108cfc4706eb1e2ccc8886cbd77c244e1563f2bd000f"
+    },
+    "component_error": 67951,
+    "counter_error24": 93638,
+    "iou": [
+     0.5227335671759846,
+     0.5137965072699674,
+     0.5500417612022548,
+     0.560013632700623
+    ],
+    "junctions": 1358,
+    "mincho_collapsed": 55,
+    "mincho_confused": 2824,
+    "open24": 163130,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 21783
+   }
+  ],
+  "otf": [
+   {
+    "compiled": {
+     "gj": "c8fe544ad20ef71680d138ee41d2755196e01c6daef14fbf464a8415bb52abe4",
+     "mj": "ae2b459067864495eed33cb63242439202429b0d1dc847f859257d23d5611dea"
+    },
+    "component_error": 73758,
+    "counter_error24": 94207,
+    "iou": [
+     0.5215159143290438,
+     0.5125551169744063,
+     0.5487961869476857,
+     0.5576190523818768
+    ],
+    "junctions": 1365,
+    "mincho_collapsed": 58,
+    "mincho_confused": 2853,
+    "open24": 161729,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 22058
+   },
+   {
+    "compiled": {
+     "gj": "e44f9bf833824567ade98232036687f8c7736c4a89df6bf77969d555b5eb9b14",
+     "mj": "91072858de31d303bf84cbe7436cd40a61364d46e02fa3157b3323e785b05f86"
+    },
+    "component_error": 68790,
+    "counter_error24": 93376,
+    "iou": [
+     0.5226562133862648,
+     0.5136928377041198,
+     0.5506247396833307,
+     0.5597548141267799
+    ],
+    "junctions": 1365,
+    "mincho_collapsed": 57,
+    "mincho_confused": 2812,
+    "open24": 162616,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 21706
+   },
+   {
+    "compiled": {
+     "gj": "377eedacba27dce38979c8ddd1e7cc4344ca9b8d1c82effc65a4f1d04b8e704d",
+     "mj": "ac14cb4275df48fe0fcf677cffbea12a92aa6ea1642a85cb1749aae848a9fa15"
+    },
+    "component_error": 67953,
+    "counter_error24": 93317,
+    "iou": [
+     0.5228100195810481,
+     0.5138199265736728,
+     0.5508036271576564,
+     0.5598807190670235
+    ],
+    "junctions": 1365,
+    "mincho_collapsed": 56,
+    "mincho_confused": 2812,
+    "open24": 162679,
+    "pairs": 8261,
+    "valid": 70203,
+    "with_regions": 21613
+   }
+  ]
+ },
+ "cleared": 71,
+ "byPen": {
+  "BookFrame": 70,
+  "Book": 1
+ },
+ "cases": {
+  "jmj-001274": {
+   "character": "㦉",
+   "cp": "U+3989",
+   "pen": "BookFrame",
+   "strokes": 17,
+   "ttf": [
+    [
+     {
+      "area": 299,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       92,
+       99,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 299,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       92,
+       99,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 297,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 297,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-003299": {
+   "character": "䇺",
+   "cp": "U+41FA",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 867,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       88,
+       91,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 867,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       88,
+       91,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 867,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       88,
+       91,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 867,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       88,
+       91,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-003381": {
+   "character": "䉊",
+   "cp": "U+424A",
+   "pen": "BookFrame",
+   "strokes": 20,
+   "ttf": [
+    [
+     {
+      "area": 132,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       103,
+       60,
+       108
+      ]
+     }
+    ],
+    [
+     {
+      "area": 132,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       103,
+       60,
+       108
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 133,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       103,
+       60,
+       108
+      ]
+     }
+    ],
+    [
+     {
+      "area": 133,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       103,
+       60,
+       108
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-004173": {
+   "character": "䕉",
+   "cp": "U+4549",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 319,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       52,
+       101,
+       62
+      ]
+     }
+    ],
+    [
+     {
+      "area": 319,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       52,
+       101,
+       62
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 322,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       52,
+       102,
+       62
+      ]
+     }
+    ],
+    [
+     {
+      "area": 322,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       52,
+       102,
+       62
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-004699": {
+   "character": "䝓",
+   "cp": "U+4753",
+   "pen": "BookFrame",
+   "strokes": 28,
+   "ttf": [
+    [
+     {
+      "area": 627,
+      "kind": "new_counters",
+      "rect": [
+       61,
+       71,
+       104,
+       107
+      ]
+     }
+    ],
+    [
+     {
+      "area": 627,
+      "kind": "new_counters",
+      "rect": [
+       61,
+       71,
+       104,
+       107
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 624,
+      "kind": "new_counters",
+      "rect": [
+       61,
+       71,
+       104,
+       107
+      ]
+     }
+    ],
+    [
+     {
+      "area": 624,
+      "kind": "new_counters",
+      "rect": [
+       61,
+       71,
+       104,
+       107
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-007614": {
+   "character": "劔",
+   "cp": "U+5294",
+   "pen": "BookFrame",
+   "strokes": 20,
+   "ttf": [
+    [
+     {
+      "area": 715,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       53,
+       82,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 715,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       53,
+       82,
+       109
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 714,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       53,
+       82,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 714,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       53,
+       82,
+       109
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-008887": {
+   "character": "圛",
+   "cp": "U+571B",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 161,
+      "kind": "new_counters",
+      "rect": [
+       68,
+       45,
+       89,
+       54
+      ]
+     }
+    ],
+    [
+     {
+      "area": 161,
+      "kind": "new_counters",
+      "rect": [
+       68,
+       45,
+       89,
+       54
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 161,
+      "kind": "new_counters",
+      "rect": [
+       68,
+       45,
+       89,
+       54
+      ]
+     }
+    ],
+    [
+     {
+      "area": 161,
+      "kind": "new_counters",
+      "rect": [
+       68,
+       45,
+       89,
+       54
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-012104": {
+   "character": "戴",
+   "cp": "U+6234",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 52,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       75,
+       66,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 52,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       75,
+       66,
+       84
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 52,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       75,
+       66,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 52,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       75,
+       66,
+       84
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-013410": {
+   "character": "曀",
+   "cp": "U+66C0",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 301,
+      "kind": "new_counters",
+      "rect": [
+       64,
+       92,
+       97,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 301,
+      "kind": "new_counters",
+      "rect": [
+       64,
+       92,
+       97,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 300,
+      "kind": "new_counters",
+      "rect": [
+       64,
+       92,
+       97,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 300,
+      "kind": "new_counters",
+      "rect": [
+       64,
+       92,
+       97,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-015941": {
+   "character": "潱",
+   "cp": "U+6F71",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 280,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       98,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 280,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       98,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 279,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       98,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 279,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       98,
+       112
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-019651": {
+   "character": "篿",
+   "cp": "U+7BFF",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       73,
+       94,
+       81
+      ]
+     }
+    ],
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       73,
+       94,
+       81
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       73,
+       94,
+       81
+      ]
+     }
+    ],
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       73,
+       94,
+       81
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-019759": {
+   "character": "籜",
+   "cp": "U+7C5C",
+   "pen": "BookFrame",
+   "strokes": 23,
+   "ttf": [
+    [
+     {
+      "area": 144,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       57,
+       107,
+       65
+      ]
+     }
+    ],
+    [
+     {
+      "area": 144,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       57,
+       107,
+       65
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 138,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       57,
+       107,
+       65
+      ]
+     }
+    ],
+    [
+     {
+      "area": 138,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       57,
+       107,
+       65
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-020572": {
+   "character": "罺",
+   "cp": "U+7F7A",
+   "pen": "BookFrame",
+   "strokes": 21,
+   "ttf": [
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       27,
+       85,
+       60,
+       92
+      ]
+     }
+    ],
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       27,
+       85,
+       60,
+       92
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       27,
+       85,
+       60,
+       92
+      ]
+     }
+    ],
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       27,
+       85,
+       60,
+       92
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-022696": {
+   "character": "蔞",
+   "cp": "U+851E",
+   "pen": "BookFrame",
+   "strokes": 17,
+   "ttf": [
+    [
+     {
+      "area": 180,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       60,
+       60,
+       67
+      ]
+     }
+    ],
+    [
+     {
+      "area": 180,
+      "kind": "new_counters",
+      "rect": [
+       31,
+       60,
+       60,
+       67
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 181,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       60,
+       60,
+       67
+      ]
+     }
+    ],
+    [
+     {
+      "area": 181,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       60,
+       60,
+       67
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-023194": {
+   "character": "蘞",
+   "cp": "U+861E",
+   "pen": "BookFrame",
+   "strokes": 22,
+   "ttf": [
+    [
+     {
+      "area": 1914,
+      "kind": "new_counters",
+      "rect": [
+       41,
+       23,
+       87,
+       115
+      ]
+     }
+    ],
+    [
+     {
+      "area": 1914,
+      "kind": "new_counters",
+      "rect": [
+       41,
+       23,
+       87,
+       115
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 1910,
+      "kind": "new_counters",
+      "rect": [
+       41,
+       23,
+       87,
+       115
+      ]
+     }
+    ],
+    [
+     {
+      "area": 1910,
+      "kind": "new_counters",
+      "rect": [
+       41,
+       23,
+       87,
+       115
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-023643": {
+   "character": "螘",
+   "cp": "U+8798",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 493,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 493,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 483,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 483,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-023810": {
+   "character": "蠢",
+   "cp": "U+8822",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 88,
+      "kind": "new_counters",
+      "rect": [
+       40,
+       101,
+       52,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 88,
+      "kind": "new_counters",
+      "rect": [
+       40,
+       101,
+       52,
+       110
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 89,
+      "kind": "new_counters",
+      "rect": [
+       40,
+       101,
+       52,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 89,
+      "kind": "new_counters",
+      "rect": [
+       40,
+       101,
+       52,
+       110
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-025327": {
+   "character": "踅",
+   "cp": "U+8E05",
+   "pen": "BookFrame",
+   "strokes": 15,
+   "ttf": [
+    [
+     {
+      "area": 511,
+      "kind": "new_counters",
+      "rect": [
+       32,
+       86,
+       60,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 511,
+      "kind": "new_counters",
+      "rect": [
+       32,
+       86,
+       60,
+       110
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 511,
+      "kind": "new_counters",
+      "rect": [
+       33,
+       86,
+       60,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 511,
+      "kind": "new_counters",
+      "rect": [
+       33,
+       86,
+       60,
+       110
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-025650": {
+   "character": "輩",
+   "cp": "U+8F29",
+   "pen": "BookFrame",
+   "strokes": 16,
+   "ttf": [
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-025680": {
+   "character": "轂",
+   "cp": "U+8F42",
+   "pen": "BookFrame",
+   "strokes": 21,
+   "ttf": [
+    [
+     {
+      "area": 72,
+      "kind": "new_counters",
+      "rect": [
+       17,
+       98,
+       32,
+       104
+      ]
+     },
+     {
+      "area": 74,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       98,
+       55,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 72,
+      "kind": "new_counters",
+      "rect": [
+       17,
+       98,
+       32,
+       104
+      ]
+     },
+     {
+      "area": 74,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       98,
+       55,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 72,
+      "kind": "new_counters",
+      "rect": [
+       17,
+       98,
+       32,
+       104
+      ]
+     },
+     {
+      "area": 70,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       98,
+       55,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 72,
+      "kind": "new_counters",
+      "rect": [
+       17,
+       98,
+       32,
+       104
+      ]
+     },
+     {
+      "area": 70,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       98,
+       55,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-026595": {
+   "character": "量",
+   "cp": "U+91CF",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 239,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       91,
+       100,
+       99
+      ]
+     }
+    ],
+    [
+     {
+      "area": 239,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       91,
+       100,
+       99
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 262,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       90,
+       100,
+       99
+      ]
+     }
+    ],
+    [
+     {
+      "area": 262,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       90,
+       100,
+       99
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-027125": {
+   "character": "鎧",
+   "cp": "U+93A7",
+   "pen": "BookFrame",
+   "strokes": 20,
+   "ttf": [
+    [
+     {
+      "area": 473,
+      "kind": "new_counters",
+      "rect": [
+       69,
+       88,
+       102,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 473,
+      "kind": "new_counters",
+      "rect": [
+       69,
+       88,
+       102,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 464,
+      "kind": "new_counters",
+      "rect": [
+       69,
+       88,
+       102,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 464,
+      "kind": "new_counters",
+      "rect": [
+       69,
+       88,
+       102,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-027869": {
+   "character": "霻",
+   "cp": "U+973B",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       81,
+       97,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       81,
+       97,
+       84
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       81,
+       97,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 204,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       81,
+       97,
+       84
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-028277": {
+   "character": "顫",
+   "cp": "U+986B",
+   "pen": "BookFrame",
+   "strokes": 26,
+   "ttf": [
+    [
+     {
+      "area": 199,
+      "kind": "new_counters",
+      "rect": [
+       15,
+       65,
+       54,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 199,
+      "kind": "new_counters",
+      "rect": [
+       15,
+       65,
+       54,
+       72
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 200,
+      "kind": "new_counters",
+      "rect": [
+       15,
+       65,
+       54,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 200,
+      "kind": "new_counters",
+      "rect": [
+       15,
+       65,
+       54,
+       72
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-028736": {
+   "character": "騕",
+   "cp": "U+9A15",
+   "pen": "BookFrame",
+   "strokes": 22,
+   "ttf": [
+    [
+     {
+      "area": 1570,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       18,
+       77,
+       75
+      ]
+     }
+    ],
+    [
+     {
+      "area": 1570,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       18,
+       77,
+       75
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 1568,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       18,
+       77,
+       75
+      ]
+     }
+    ],
+    [
+     {
+      "area": 1568,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       18,
+       77,
+       75
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-029247": {
+   "character": "鯾",
+   "cp": "U+9BFE",
+   "pen": "BookFrame",
+   "strokes": 23,
+   "ttf": [
+    [
+     {
+      "area": 62,
+      "kind": "new_counters",
+      "rect": [
+       81,
+       74,
+       91,
+       87
+      ]
+     }
+    ],
+    [
+     {
+      "area": 62,
+      "kind": "new_counters",
+      "rect": [
+       81,
+       74,
+       91,
+       87
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 60,
+      "kind": "new_counters",
+      "rect": [
+       81,
+       74,
+       91,
+       87
+      ]
+     }
+    ],
+    [
+     {
+      "area": 60,
+      "kind": "new_counters",
+      "rect": [
+       81,
+       74,
+       91,
+       87
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-030863": {
+   "character": "𠐡",
+   "cp": "U+20421",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 153,
+      "kind": "new_counters",
+      "rect": [
+       47,
+       97,
+       73,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 153,
+      "kind": "new_counters",
+      "rect": [
+       47,
+       97,
+       73,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 153,
+      "kind": "new_counters",
+      "rect": [
+       47,
+       97,
+       73,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 153,
+      "kind": "new_counters",
+      "rect": [
+       47,
+       97,
+       73,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-032901": {
+   "character": "𡈕",
+   "cp": "U+21215",
+   "pen": "BookFrame",
+   "strokes": 16,
+   "ttf": [
+    [
+     {
+      "area": 915,
+      "kind": "new_counters",
+      "rect": [
+       22,
+       53,
+       44,
+       109
+      ]
+     },
+     {
+      "area": 828,
+      "kind": "new_counters",
+      "rect": [
+       43,
+       67,
+       105,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 915,
+      "kind": "new_counters",
+      "rect": [
+       22,
+       53,
+       44,
+       109
+      ]
+     },
+     {
+      "area": 828,
+      "kind": "new_counters",
+      "rect": [
+       43,
+       67,
+       105,
+       109
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 916,
+      "kind": "new_counters",
+      "rect": [
+       22,
+       53,
+       44,
+       109
+      ]
+     },
+     {
+      "area": 827,
+      "kind": "new_counters",
+      "rect": [
+       43,
+       67,
+       105,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 916,
+      "kind": "new_counters",
+      "rect": [
+       22,
+       53,
+       44,
+       109
+      ]
+     },
+     {
+      "area": 827,
+      "kind": "new_counters",
+      "rect": [
+       43,
+       67,
+       105,
+       109
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-033767": {
+   "character": "𡢒",
+   "cp": "U+21892",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 525,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       87,
+       101,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 525,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       87,
+       101,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 524,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       87,
+       101,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 524,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       87,
+       101,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-034290": {
+   "character": "𡰕",
+   "cp": "U+21C15",
+   "pen": "BookFrame",
+   "strokes": 17,
+   "ttf": [
+    [
+     {
+      "area": 109,
+      "kind": "new_counters",
+      "rect": [
+       87,
+       74,
+       101,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 109,
+      "kind": "new_counters",
+      "rect": [
+       87,
+       74,
+       101,
+       84
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 109,
+      "kind": "new_counters",
+      "rect": [
+       87,
+       74,
+       101,
+       84
+      ]
+     }
+    ],
+    [
+     {
+      "area": 109,
+      "kind": "new_counters",
+      "rect": [
+       87,
+       74,
+       101,
+       84
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-036274": {
+   "character": "𢞯",
+   "cp": "U+227AF",
+   "pen": "BookFrame",
+   "strokes": 15,
+   "ttf": [
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       47,
+       60,
+       53
+      ]
+     }
+    ],
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       47,
+       60,
+       53
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       47,
+       60,
+       53
+      ]
+     }
+    ],
+    [
+     {
+      "area": 168,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       47,
+       60,
+       53
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-040418": {
+   "character": "𤘑",
+   "cp": "U+24611",
+   "pen": "BookFrame",
+   "strokes": 17,
+   "ttf": [
+    [
+     {
+      "area": 492,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 492,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 480,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 480,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       88,
+       101,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-041413": {
+   "character": "𤲊",
+   "cp": "U+24C8A",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 603,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       81,
+       58,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 603,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       81,
+       58,
+       109
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 602,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       81,
+       58,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 602,
+      "kind": "new_counters",
+      "rect": [
+       30,
+       81,
+       58,
+       109
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-044131": {
+   "character": "𥷜",
+   "cp": "U+25DDC",
+   "pen": "BookFrame",
+   "strokes": 25,
+   "ttf": [
+    [
+     {
+      "area": 57,
+      "kind": "new_counters",
+      "rect": [
+       89,
+       90,
+       95,
+       105
+      ]
+     }
+    ],
+    [
+     {
+      "area": 57,
+      "kind": "new_counters",
+      "rect": [
+       89,
+       90,
+       95,
+       105
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 56,
+      "kind": "new_counters",
+      "rect": [
+       89,
+       90,
+       95,
+       105
+      ]
+     }
+    ],
+    [
+     {
+      "area": 56,
+      "kind": "new_counters",
+      "rect": [
+       89,
+       90,
+       95,
+       105
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-045755": {
+   "character": "𦠉",
+   "cp": "U+26809",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 266,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       96,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 266,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       96,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 265,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       96,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 265,
+      "kind": "new_counters",
+      "rect": [
+       65,
+       92,
+       96,
+       112
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-045879": {
+   "character": "𦣑",
+   "cp": "U+268D1",
+   "pen": "BookFrame",
+   "strokes": 27,
+   "ttf": [
+    [
+     {
+      "area": 363,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       69,
+       93,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 363,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       69,
+       93,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 363,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       69,
+       93,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 363,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       69,
+       93,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-046817": {
+   "character": "𦹆",
+   "cp": "U+26E46",
+   "pen": "BookFrame",
+   "strokes": 16,
+   "ttf": [
+    [
+     {
+      "area": 285,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       64,
+       59,
+       81
+      ]
+     }
+    ],
+    [
+     {
+      "area": 285,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       64,
+       59,
+       81
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 286,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       64,
+       59,
+       81
+      ]
+     }
+    ],
+    [
+     {
+      "area": 286,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       64,
+       59,
+       81
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-047699": {
+   "character": "𧍸",
+   "cp": "U+27378",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       96,
+       51,
+       109
+      ]
+     },
+     {
+      "area": 151,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       96,
+       109,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       96,
+       51,
+       109
+      ]
+     },
+     {
+      "area": 151,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       96,
+       109,
+       109
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 146,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       95,
+       51,
+       109
+      ]
+     },
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       109,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 146,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       95,
+       51,
+       109
+      ]
+     },
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       109,
+       109
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-047766": {
+   "character": "𧏒",
+   "cp": "U+273D2",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 184,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       101,
+       91,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 184,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       101,
+       91,
+       111
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 184,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       101,
+       91,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 184,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       101,
+       91,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-047888": {
+   "character": "𧒃",
+   "cp": "U+27483",
+   "pen": "BookFrame",
+   "strokes": 20,
+   "ttf": [
+    [
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       110,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       110,
+       109
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       110,
+       109
+      ]
+     }
+    ],
+    [
+     {
+      "area": 163,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       95,
+       110,
+       109
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-047943": {
+   "character": "𧓨",
+   "cp": "U+274E8",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 145,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       97,
+       110,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 145,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       97,
+       110,
+       110
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 145,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       97,
+       110,
+       110
+      ]
+     }
+    ],
+    [
+     {
+      "area": 145,
+      "kind": "new_counters",
+      "rect": [
+       95,
+       97,
+       110,
+       110
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-047991": {
+   "character": "𧔫",
+   "cp": "U+2752B",
+   "pen": "Book",
+   "strokes": 25,
+   "ttf": [
+    [
+     {
+      "area": 256,
+      "kind": "new_counters",
+      "rect": [
+       62,
+       47,
+       104,
+       54
+      ]
+     }
+    ],
+    [
+     {
+      "area": 256,
+      "kind": "new_counters",
+      "rect": [
+       62,
+       47,
+       104,
+       54
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 256,
+      "kind": "new_counters",
+      "rect": [
+       62,
+       47,
+       104,
+       54
+      ]
+     }
+    ],
+    [
+     {
+      "area": 256,
+      "kind": "new_counters",
+      "rect": [
+       62,
+       47,
+       104,
+       54
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-048520": {
+   "character": "𧟤",
+   "cp": "U+277E4",
+   "pen": "BookFrame",
+   "strokes": 10,
+   "ttf": [
+    [
+     {
+      "area": 831,
+      "kind": "new_counters",
+      "rect": [
+       49,
+       55,
+       80,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 831,
+      "kind": "new_counters",
+      "rect": [
+       49,
+       55,
+       80,
+       83
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 832,
+      "kind": "new_counters",
+      "rect": [
+       49,
+       55,
+       80,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 832,
+      "kind": "new_counters",
+      "rect": [
+       49,
+       55,
+       80,
+       83
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-049134": {
+   "character": "𧬇",
+   "cp": "U+27B07",
+   "pen": "BookFrame",
+   "strokes": 22,
+   "ttf": [
+    [
+     {
+      "area": 284,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 284,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 284,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 284,
+      "kind": "new_counters",
+      "rect": [
+       67,
+       92,
+       98,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-049314": {
+   "character": "𧯛",
+   "cp": "U+27BDB",
+   "pen": "BookFrame",
+   "strokes": 12,
+   "ttf": [
+    [
+     {
+      "area": 878,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       90,
+       91,
+       115
+      ]
+     }
+    ],
+    [
+     {
+      "area": 878,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       90,
+       91,
+       115
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 879,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       90,
+       91,
+       115
+      ]
+     }
+    ],
+    [
+     {
+      "area": 879,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       90,
+       91,
+       115
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-049315": {
+   "character": "𧯜",
+   "cp": "U+27BDC",
+   "pen": "BookFrame",
+   "strokes": 12,
+   "ttf": [
+    [
+     {
+      "area": 959,
+      "kind": "new_counters",
+      "rect": [
+       34,
+       87,
+       91,
+       114
+      ]
+     }
+    ],
+    [
+     {
+      "area": 959,
+      "kind": "new_counters",
+      "rect": [
+       34,
+       87,
+       91,
+       114
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 958,
+      "kind": "new_counters",
+      "rect": [
+       34,
+       87,
+       91,
+       114
+      ]
+     }
+    ],
+    [
+     {
+      "area": 958,
+      "kind": "new_counters",
+      "rect": [
+       34,
+       87,
+       91,
+       114
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-049340": {
+   "character": "𧯺",
+   "cp": "U+27BFA",
+   "pen": "BookFrame",
+   "strokes": 18,
+   "ttf": [
+    [
+     {
+      "area": 442,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       88,
+       102,
+       112
+      ]
+     }
+    ],
+    [
+     {
+      "area": 442,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       88,
+       102,
+       112
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 431,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       88,
+       102,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 431,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       88,
+       102,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-049758": {
+   "character": "𧸽",
+   "cp": "U+27E3D",
+   "pen": "BookFrame",
+   "strokes": 27,
+   "ttf": [
+    [
+     {
+      "area": 71,
+      "kind": "new_counters",
+      "rect": [
+       96,
+       37,
+       112,
+       43
+      ]
+     }
+    ],
+    [
+     {
+      "area": 71,
+      "kind": "new_counters",
+      "rect": [
+       96,
+       37,
+       112,
+       43
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 70,
+      "kind": "new_counters",
+      "rect": [
+       96,
+       37,
+       112,
+       43
+      ]
+     }
+    ],
+    [
+     {
+      "area": 70,
+      "kind": "new_counters",
+      "rect": [
+       96,
+       37,
+       112,
+       43
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050244": {
+   "character": "𨄬",
+   "cp": "U+2812C",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 418,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       89,
+       64,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 418,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       89,
+       64,
+       111
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 420,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       89,
+       64,
+       111
+      ]
+     }
+    ],
+    [
+     {
+      "area": 420,
+      "kind": "new_counters",
+      "rect": [
+       39,
+       89,
+       64,
+       111
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050316": {
+   "character": "𨆭",
+   "cp": "U+281AD",
+   "pen": "BookFrame",
+   "strokes": 25,
+   "ttf": [
+    [
+     {
+      "area": 205,
+      "kind": "new_counters",
+      "rect": [
+       58,
+       47,
+       81,
+       57
+      ]
+     }
+    ],
+    [
+     {
+      "area": 205,
+      "kind": "new_counters",
+      "rect": [
+       58,
+       47,
+       81,
+       57
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 205,
+      "kind": "new_counters",
+      "rect": [
+       58,
+       47,
+       81,
+       57
+      ]
+     }
+    ],
+    [
+     {
+      "area": 205,
+      "kind": "new_counters",
+      "rect": [
+       58,
+       47,
+       81,
+       57
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050498": {
+   "character": "𨋐",
+   "cp": "U+282D0",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 170,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       50,
+       60,
+       56
+      ]
+     }
+    ],
+    [
+     {
+      "area": 170,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       50,
+       60,
+       56
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 169,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       50,
+       60,
+       56
+      ]
+     }
+    ],
+    [
+     {
+      "area": 169,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       50,
+       60,
+       56
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050538": {
+   "character": "𨌄",
+   "cp": "U+28304",
+   "pen": "BookFrame",
+   "strokes": 16,
+   "ttf": [
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 175,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050580": {
+   "character": "𨍁",
+   "cp": "U+28341",
+   "pen": "BookFrame",
+   "strokes": 17,
+   "ttf": [
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       101,
+       60,
+       106
+      ]
+     }
+    ],
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       101,
+       60,
+       106
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 142,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       101,
+       60,
+       106
+      ]
+     }
+    ],
+    [
+     {
+      "area": 142,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       101,
+       60,
+       106
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050592": {
+   "character": "𨍎",
+   "cp": "U+2834E",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       102,
+       60,
+       107
+      ]
+     }
+    ],
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       102,
+       60,
+       107
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       102,
+       60,
+       107
+      ]
+     }
+    ],
+    [
+     {
+      "area": 143,
+      "kind": "new_counters",
+      "rect": [
+       29,
+       102,
+       60,
+       107
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-050596": {
+   "character": "𨍒",
+   "cp": "U+28352",
+   "pen": "BookFrame",
+   "strokes": 19,
+   "ttf": [
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-051925": {
+   "character": "𨭾",
+   "cp": "U+28B7E",
+   "pen": "BookFrame",
+   "strokes": 23,
+   "ttf": [
+    [
+     {
+      "area": 261,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       50,
+       104,
+       56
+      ]
+     }
+    ],
+    [
+     {
+      "area": 261,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       50,
+       104,
+       56
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 261,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       50,
+       104,
+       56
+      ]
+     }
+    ],
+    [
+     {
+      "area": 261,
+      "kind": "new_counters",
+      "rect": [
+       56,
+       50,
+       104,
+       56
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-052688": {
+   "character": "𩁉",
+   "cp": "U+29049",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 186,
+      "kind": "new_counters",
+      "rect": [
+       14,
+       65,
+       51,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 186,
+      "kind": "new_counters",
+      "rect": [
+       14,
+       65,
+       51,
+       72
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 187,
+      "kind": "new_counters",
+      "rect": [
+       14,
+       65,
+       51,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 187,
+      "kind": "new_counters",
+      "rect": [
+       14,
+       65,
+       51,
+       72
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-052875": {
+   "character": "𩅦",
+   "cp": "U+29166",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 173,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 173,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 173,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    [
+     {
+      "area": 173,
+      "kind": "new_counters",
+      "rect": [
+       28,
+       98,
+       60,
+       104
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-053681": {
+   "character": "𩖏",
+   "cp": "U+2958F",
+   "pen": "BookFrame",
+   "strokes": 30,
+   "ttf": [
+    [
+     {
+      "area": 839,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       72,
+       86,
+       120
+      ]
+     }
+    ],
+    [
+     {
+      "area": 839,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       72,
+       86,
+       120
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 836,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       72,
+       86,
+       120
+      ]
+     }
+    ],
+    [
+     {
+      "area": 836,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       72,
+       86,
+       120
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-054660": {
+   "character": "𩫥",
+   "cp": "U+29AE5",
+   "pen": "BookFrame",
+   "strokes": 28,
+   "ttf": [
+    [
+     {
+      "area": 114,
+      "kind": "new_counters",
+      "rect": [
+       37,
+       74,
+       54,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 114,
+      "kind": "new_counters",
+      "rect": [
+       37,
+       74,
+       54,
+       83
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 114,
+      "kind": "new_counters",
+      "rect": [
+       37,
+       74,
+       54,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 114,
+      "kind": "new_counters",
+      "rect": [
+       37,
+       74,
+       54,
+       83
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-055014": {
+   "character": "𩳧",
+   "cp": "U+29CE7",
+   "pen": "BookFrame",
+   "strokes": 21,
+   "ttf": [
+    [
+     {
+      "area": 387,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       89,
+       106,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 387,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       89,
+       106,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 388,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       89,
+       106,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 388,
+      "kind": "new_counters",
+      "rect": [
+       71,
+       89,
+       106,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-057736": {
+   "character": "𪲓",
+   "cp": "U+2AC93",
+   "pen": "BookFrame",
+   "strokes": 12,
+   "ttf": [
+    [
+     {
+      "area": 646,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       93,
+       91,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 646,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       93,
+       91,
+       113
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 645,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       93,
+       91,
+       113
+      ]
+     }
+    ],
+    [
+     {
+      "area": 645,
+      "kind": "new_counters",
+      "rect": [
+       36,
+       93,
+       91,
+       113
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-057873": {
+   "character": "𣡟",
+   "cp": "U+2385F",
+   "pen": "BookFrame",
+   "strokes": 30,
+   "ttf": [
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       84,
+       66,
+       110,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       84,
+       66,
+       110,
+       72
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       84,
+       66,
+       110,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 134,
+      "kind": "new_counters",
+      "rect": [
+       84,
+       66,
+       110,
+       72
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-058027": {
+   "character": "𭷰",
+   "cp": "U+2DDF0",
+   "pen": "BookFrame",
+   "strokes": 16,
+   "ttf": [
+    [
+     {
+      "area": 172,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       60,
+       103,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 172,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       60,
+       103,
+       72
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 172,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       60,
+       103,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 172,
+      "kind": "new_counters",
+      "rect": [
+       86,
+       60,
+       103,
+       72
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-058941": {
+   "character": "𫓍",
+   "cp": "U+2B4CD",
+   "pen": "BookFrame",
+   "strokes": 22,
+   "ttf": [
+    [
+     {
+      "area": 57,
+      "kind": "new_counters",
+      "rect": [
+       79,
+       70,
+       88,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 57,
+      "kind": "new_counters",
+      "rect": [
+       79,
+       70,
+       88,
+       83
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 58,
+      "kind": "new_counters",
+      "rect": [
+       79,
+       70,
+       88,
+       83
+      ]
+     }
+    ],
+    [
+     {
+      "area": 58,
+      "kind": "new_counters",
+      "rect": [
+       79,
+       70,
+       88,
+       83
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-059034": {
+   "character": "𫖨",
+   "cp": "U+2B5A8",
+   "pen": "BookFrame",
+   "strokes": 24,
+   "ttf": [
+    [
+     {
+      "area": 92,
+      "kind": "new_counters",
+      "rect": [
+       42,
+       99,
+       57,
+       108
+      ]
+     }
+    ],
+    [
+     {
+      "area": 92,
+      "kind": "new_counters",
+      "rect": [
+       42,
+       99,
+       57,
+       108
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 92,
+      "kind": "new_counters",
+      "rect": [
+       42,
+       99,
+       57,
+       108
+      ]
+     }
+    ],
+    [
+     {
+      "area": 92,
+      "kind": "new_counters",
+      "rect": [
+       42,
+       99,
+       57,
+       108
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "jmj-059400": {
+   "character": "𫧤",
+   "cp": "U+2B9E4",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       60,
+       102,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       60,
+       102,
+       72
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       60,
+       102,
+       72
+      ]
+     }
+    ],
+    [
+     {
+      "area": 174,
+      "kind": "new_counters",
+      "rect": [
+       85,
+       60,
+       102,
+       72
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "u24338": {
+   "character": "𤌸",
+   "cp": "U+24338",
+   "pen": "BookFrame",
+   "strokes": 14,
+   "ttf": [
+    [
+     {
+      "area": 212,
+      "kind": "new_counters",
+      "rect": [
+       26,
+       92,
+       60,
+       99
+      ]
+     }
+    ],
+    [
+     {
+      "area": 212,
+      "kind": "new_counters",
+      "rect": [
+       26,
+       92,
+       60,
+       99
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 212,
+      "kind": "new_counters",
+      "rect": [
+       26,
+       92,
+       60,
+       99
+      ]
+     }
+    ],
+    [
+     {
+      "area": 212,
+      "kind": "new_counters",
+      "rect": [
+       26,
+       92,
+       60,
+       99
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "u264cd": {
+   "character": "𦓍",
+   "cp": "U+264CD",
+   "pen": "BookFrame",
+   "strokes": 29,
+   "ttf": [
+    [
+     {
+      "area": 106,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       58,
+       85,
+       65
+      ]
+     }
+    ],
+    [
+     {
+      "area": 106,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       58,
+       85,
+       65
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 106,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       58,
+       85,
+       65
+      ]
+     }
+    ],
+    [
+     {
+      "area": 106,
+      "kind": "new_counters",
+      "rect": [
+       66,
+       58,
+       85,
+       65
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "u29cd1": {
+   "character": "𩳑",
+   "cp": "U+29CD1",
+   "pen": "BookFrame",
+   "strokes": 20,
+   "ttf": [
+    [
+     {
+      "area": 100,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       92
+      ]
+     }
+    ],
+    [
+     {
+      "area": 100,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       92
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 99,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       92
+      ]
+     }
+    ],
+    [
+     {
+      "area": 99,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       92
+      ]
+     }
+    ],
+    []
+   ]
+  },
+  "u29cf2": {
+   "character": "𩳲",
+   "cp": "U+29CF2",
+   "pen": "BookFrame",
+   "strokes": 22,
+   "ttf": [
+    [
+     {
+      "area": 105,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       93
+      ]
+     }
+    ],
+    [
+     {
+      "area": 105,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       67,
+       41,
+       93
+      ]
+     }
+    ],
+    []
+   ],
+   "otf": [
+    [
+     {
+      "area": 102,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       66,
+       41,
+       93
+      ]
+     }
+    ],
+    [
+     {
+      "area": 102,
+      "kind": "new_counters",
+      "rect": [
+       35,
+       66,
+       41,
+       93
+      ]
+     }
+    ],
+    []
+   ]
+  }
+ }
+}

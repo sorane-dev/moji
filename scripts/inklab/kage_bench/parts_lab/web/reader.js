@@ -36,7 +36,7 @@ function enable(){
   for(const b of all("#examples button,#pick,#file,#print,#hand,#axis,#ranking,#replay,#label select")) b.disabled=working||!ready;
   for(const b of all("#results button,#results select,#parts button,#parts input,#parts select")) b.disabled=working||!scan;
   for(const b of all("#draft button,#draft select")) b.disabled=working||!proof;
-  for(const b of all("#contacts button")) b.disabled=working||!proof;
+  for(const b of all("#contacts button,#placements button")) b.disabled=working||!proof||!!b.closest(".position.selected");
   $("undo").disabled=working||!undo.length;
   $("useSplit").disabled=working||!assigns.length;
   $("backSplit").disabled=working||!assigns.length;
@@ -216,6 +216,88 @@ function exporting(){
   $("notices").onclick=()=>file("moji-licenses.txt","text/plain;charset=utf-8",spec.licenses);
 }
 
+function closePlacements(){
+  show("placements",false);
+  $("positions").replaceChildren();
+  pressed("inspectGap",false);
+}
+async function comparePlaces(){
+  const parts=clone(current), origin=trial, weight=+$("weight").value;
+  const pane=$("positions");
+  const cards=[{label:"いまの配置",parts,draw:proof,origin}];
+  for(const [op,label] of [[9,"つながりを推定"],[3,"すき間を優先"]]){
+    const fit=await rpc(op,{parts,weight:0});
+    const draw=await rpc(2,{parts:fit.draft.parts,weight});
+    if(fit.draft.parts.some((v,i)=>v.name!==parts[i].name))throw Error("選んだ部品と異なる候補です。");
+    cards.push({label,draw,parts:fit.draft.parts,origin:-1});
+  }
+  closePlacements();
+  if(!scan||!proof||JSON.stringify(parts)!==JSON.stringify(current))return "配置が変わったので再度比べてください。";
+  const marker=cards.flatMap(s=>[s.draw.review[0],s.draw.review[2]]).find(c=>c.near)?.near;
+  function highlight(){
+    for(const [i,s] of cards.entries()){
+      const on=proof?.root===s.draw.root;
+      const cell=pane.children[i],button=cell.querySelector("button");
+      cell.classList.toggle("selected",on);
+      button.disabled=on;
+      text(button,on?"この配置を使用中":"この配置を使う");
+    }
+  }
+  for(const [index,entry] of cards.entries()){
+    const card=make("div","position");
+    const title=make("h3");
+    const prefix=make("span");
+    text(prefix,"0"+(index+1));
+    const equal=cards.slice(0,index).findIndex(q=>q.draw.root===entry.draw.root);
+    title.append(prefix,entry.label);
+    if(equal>=0){const match=make("small");text(match,"0"+(equal+1)+"と同じ");title.append(match);}
+    card.append(title);
+    const pair=make("div","duet");
+    for(const j of [0,2]){
+      const block=make("div");
+      const preview=svg("svg",{viewBox:"0 0 200 200","aria-hidden":"true"},block);
+      if(j===0)entry.draw.components.forEach((d,i)=>inkPath(preview,d,color[i]));
+      else inkPath(preview,entry.draw.paths[j],black);
+      const detail=make("span"),review=entry.draw.review[j];
+      const alarm=review.hidden?"部品が見えない":review.outside?"枠外に墨":review.overlap?"重なり":review.adjacent?"隣接":"すき間";
+      text(detail,(j===0?"明朝":"ゴシック")+"　"+alarm);
+      if(review.hidden||review.outside||review.near)detail.className="notice";
+      block.append(detail);pair.append(block);
+    }
+    const apply=make("button");apply.setAttribute("aria-label",entry.label+"を使う");
+    apply.onclick=()=>task("選んだ案を反映中",async()=>{
+      remember();trial=entry.origin;current=clone(entry.parts);sync();
+      await refresh(true);if(proof)highlight();
+      return entry.label+"に切り替えました";
+    });
+    card.append(pair,apply);pane.append(card);
+  }
+  const anchor=$("inspectGap");
+  show(anchor,!!marker);
+  anchor.onclick=()=>{
+    if(!marker)return;
+    const enlarge=anchor.getAttribute("aria-pressed")!=="true";
+    const [x,y]=marker;
+    for(const v of all("#positions svg")){
+      v.setAttribute("viewBox",enlarge?[limit(x-32,0,136),limit(y-32,0,136),64,64].join(" "):"0 0 200 200");
+    }
+    text(anchor,enlarge?"字全体に戻す":"境目を拡大");pressed("inspectGap",enlarge);
+  };
+  text(anchor,"境目を拡大");
+  text("placementTitle",parts.map(p=>"「"+glyph(p.name)+"」").join("と")+"をどこまで寄せるか");
+  const comparing=source.sample?.char;
+  const examples={
+    "排":"手偏の横画と「非」の左端を比べます。元のKAGEで接していても、ここでは離したほうが読みやすいかもしれません。",
+    "鮮":"左の魚と右の羊の境目を比べます。推定した案では明朝の画が近づき、元のKAGEにはなかった隣接が生まれます。"
+  };
+  text("placementNote",(origin===0&&$("ranking").value==="1"&&weight===0&&examples[comparing])||"重なりと隣接を確かめ、意図したつながりを残す案を選びます。");
+  $("closePlacements").onclick=()=>{closePlacements();$("comparePlaces")?.focus();};
+  highlight();
+  show("placements",true);
+  $("placements").scrollIntoView({block:"nearest"});
+  return "配置を比較中です";
+}
+
 function connections(){
   const pane=$("contacts");
   pane.replaceChildren();
@@ -239,7 +321,9 @@ function connections(){
   });
   const note=make("span");
   note.textContent=near?"二部品が接する場所です。意図したつながりかを見てください。":risk?"枠や縮尺を確認してください。":"三つの描画で、二部品の墨にすき間があります。";
-  pane.append(note);show("contacts",true);
+  const compare=make("button");compare.id="comparePlaces";text(compare,"配置を比べる");compare.setAttribute("aria-controls","placements");
+  compare.onclick=()=>task("同じ二部品で画間を比較中",comparePlaces);
+  pane.append(note,compare);show("contacts",true);
 }
 function describe(){
   connections();
@@ -276,13 +360,15 @@ function thumbnails(){
   }
 }
 function forgetPrint(){
+  closePlacements();
   proof=null;saved=null;latest++;
   $("studio").removeAttribute("href");
   $("root").replaceChildren();
   show("draft",false);text("feedback","");
   enable();
 }
-async function refresh(){
+async function refresh(keepComparison=false){
+  if(!keepComparison)closePlacements();
   const n=++latest;
   const req={parts:clone(current),weight:+$("weight").value};
   proof=null;enable();
@@ -458,7 +544,8 @@ function createEditor(){
     const fitted=await rpc(+$("criteria").value,{parts:current,weight:0});
     remember();trial=-1;current=clone(fitted.draft.parts);sync();
     await refresh();
-    return "標準の重なり　"+format(fitted.initial.iou)+" → "+format(fitted.fitted.iou);
+    const advice=fitted.strength==null?"":fitted.strength<1?"つながりを残しやすい配置。":"すき間を取りやすい配置。";
+    return advice+"標準の重なり　"+format(fitted.initial.iou)+" → "+format(fitted.fitted.iou);
   });
 }
 

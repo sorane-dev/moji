@@ -166,6 +166,64 @@ def verify(url, screens=False, editor=False):
                 seen[char] = root()
             print("matched", key, len(LETTERS), flush=True)
         change(lambda: page.select_option("#ranking", "1"))
+        smart = trials("adaptive")
+        open_gap = trials("final")
+        change(lambda: page.get_by_role("button", name="見本の排", exact=True).click())
+        original = root()
+        page.locator("#comparePlaces").click()
+        done()
+        panel = page.locator("#placements")
+        check(
+            panel.is_visible() and panel.locator("svg").count() == 6,
+            "missing placement comparison",
+        )
+        btn = panel.locator(".position button")
+        check(
+            btn.nth(0).is_disabled() and btn.nth(1).is_enabled(), "unmarked comparison"
+        )
+        page.locator("#readout").scroll_into_view_if_needed()
+        page.evaluate(
+            "document.querySelector('#readout').scrollIntoView({block:'start'})"
+        )
+        save("layouts")
+        page.locator("#inspectGap").click()
+        frames = panel.locator("svg").evaluate_all(
+            "nodes=>nodes.map(x=>x.getAttribute('viewBox'))"
+        )
+        check(
+            len(set(frames)) == 1 and frames[0].endswith(" 64 64"), "misaligned detail"
+        )
+        save("layouts-zoom")
+        for width in [360, 640, 970, 1300]:
+            page.set_viewport_size({"width": width, "height": 944})
+            check(
+                page.evaluate("document.documentElement.scrollWidth<=innerWidth"),
+                f"wide layout at {width}",
+            )
+        change(lambda: btn.nth(1).click())
+        check(
+            root() == smart["排"][0]["kage"] and btn.nth(1).is_disabled(),
+            "adaptive placement mismatch",
+        )
+        change(lambda: btn.nth(2).click())
+        check(
+            root() == open_gap["排"][0]["kage"] and btn.nth(2).is_disabled(),
+            "spacing mismatch",
+        )
+        change(lambda: btn.nth(0).click())
+        check(root() == original and panel.is_visible(), "restore original")
+        change(lambda: page.locator("#undo").click())
+        check(
+            root() == open_gap["排"][0]["kage"] and panel.is_hidden(),
+            "stale alternate after undo",
+        )
+        change(lambda: page.get_by_role("button", name="見本の鮮", exact=True).click())
+        page.locator("#comparePlaces").click()
+        done()
+        change(lambda: btn.nth(1).click())
+        check(root() == smart["鮮"][0]["kage"], "unexpected new contact example")
+        page.locator("#closePlacements").click()
+        check(panel.is_hidden(), "cannot hide comparison")
         change(lambda: page.get_by_role("button", name="見本の恫", exact=True).click())
         first = root()
         check("u4ebb" in first, "unexpected initial reading")
@@ -181,7 +239,7 @@ def verify(url, screens=False, editor=False):
         left.fill("忄")
         change(lambda: left.press("Enter"))
         selected = root()
-        for mode in ("8", "7"):
+        for mode in ("8", "7", "9"):
             page.select_option("#criteria", mode)
             change(lambda: page.locator("#fit").click())
             check("u5fc4-01" in root(), "the fitter replaced the requested component")
@@ -190,7 +248,7 @@ def verify(url, screens=False, editor=False):
         page.select_option("#criteria", "3")
         change(lambda: page.locator("#fit").click())
         check("u5fc4-01" in root(), "manual replacement failed")
-        mark = page.locator("#contacts button")
+        mark = page.locator("#contacts button:not(#comparePlaces)")
         check(
             mark.count() == 1
             and "ゴシック" in mark.first.text_content()

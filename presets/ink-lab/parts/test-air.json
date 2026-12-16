@@ -25,6 +25,11 @@
    "probes": "8ccd2abf9b1c2ad7551ced3eef13d3d42c87144eaf299ef9f4dd8fa0b2261d6f",
    "available": 416,
    "programs": "be14cc3eebfae9a4e0d9a9ec5bef8e88672ffbb7945a6606a3490f4f28000a0a"
+  },
+  "adaptive": {
+   "probes": "5b42d3d79586859d2797a248c419b2ac534a8aab33029a9ca72b94f0fe81f83e",
+   "available": 416,
+   "programs": "c783212e425977cd6b315d626813e2564f4a493f1595c67a0f40532c2cb8c95b"
   }
  },
  "common": 416,
@@ -84,6 +89,16 @@
      "lost": 114,
      "onClear": 32,
      "allLost": 97
+    },
+    "adaptive": {
+     "mincho": 127,
+     "finished": 126,
+     "gothic": 130,
+     "any": 140,
+     "added": 68,
+     "lost": 78,
+     "onClear": 47,
+     "allLost": 72
     }
    },
    "overlap": {
@@ -136,6 +151,16 @@
      "lost": 82,
      "onClear": 32,
      "allLost": 76
+    },
+    "adaptive": {
+     "mincho": 115,
+     "finished": 114,
+     "gothic": 115,
+     "any": 124,
+     "added": 76,
+     "lost": 49,
+     "onClear": 60,
+     "allLost": 47
     }
    },
    "outside": {
@@ -180,6 +205,16 @@
      "allLost": 0
     },
     "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 1,
+     "any": 1,
+     "added": 1,
+     "lost": 1,
+     "onClear": 1,
+     "allLost": 1
+    },
+    "adaptive": {
      "mincho": 0,
      "finished": 0,
      "gothic": 1,
@@ -240,6 +275,16 @@
      "lost": 0,
      "onClear": 0,
      "allLost": 0
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
     }
    }
   },
@@ -267,6 +312,17 @@
       0.040865384615384616
      ]
     },
+    "anyMismatch": {
+     "before": 185,
+     "after": 180,
+     "removed": 16,
+     "appeared": 11,
+     "change": -0.01201923076923077,
+     "interval95": [
+      -0.036057692307692304,
+      0.01201923076923077
+     ]
+    },
     "outside": {
      "before": 137,
      "after": 141,
@@ -275,7 +331,7 @@
      "change": 0.009615384615384616,
      "interval95": [
       -0.01201923076923077,
-      0.03125
+      0.03365384615384615
      ]
     }
    },
@@ -287,7 +343,7 @@
      "appeared": 0,
      "change": -0.2764423076923077,
      "interval95": [
-      -0.3173677884615384,
+      -0.31971153846153844,
       -0.23317307692307693
      ]
     },
@@ -298,8 +354,19 @@
      "appeared": 81,
      "change": 0.19471153846153846,
      "interval95": [
-      0.15865384615384615,
-      0.23076923076923078
+      0.15625,
+      0.23317307692307693
+     ]
+    },
+    "anyMismatch": {
+     "before": 185,
+     "after": 151,
+     "removed": 93,
+     "appeared": 59,
+     "change": -0.08173076923076923,
+     "interval95": [
+      -0.13701923076923078,
+      -0.021634615384615384
      ]
     },
     "outside": {
@@ -311,6 +378,98 @@
      "interval95": [
       -0.37259615384615385,
       -0.28365384615384615
+     ]
+    }
+   },
+   "adaptive": {
+    "newContact": {
+     "before": 152,
+     "after": 68,
+     "removed": 84,
+     "appeared": 0,
+     "change": -0.20192307692307693,
+     "interval95": [
+      -0.2403846153846154,
+      -0.16346153846153846
+     ]
+    },
+    "lostContact": {
+     "before": 33,
+     "after": 78,
+     "removed": 0,
+     "appeared": 45,
+     "change": 0.10817307692307693,
+     "interval95": [
+      0.07932692307692307,
+      0.13942307692307693
+     ]
+    },
+    "anyMismatch": {
+     "before": 185,
+     "after": 146,
+     "removed": 71,
+     "appeared": 32,
+     "change": -0.09375,
+     "interval95": [
+      -0.14182692307692307,
+      -0.04807692307692308
+     ]
+    },
+    "outside": {
+     "before": 137,
+     "after": 1,
+     "removed": 136,
+     "appeared": 0,
+     "change": -0.3269230769230769,
+     "interval95": [
+      -0.3701923076923077,
+      -0.28125
+     ]
+    }
+   },
+   "guardedToAdaptive": {
+    "newContact": {
+     "before": 37,
+     "after": 68,
+     "removed": 0,
+     "appeared": 31,
+     "change": 0.07451923076923077,
+     "interval95": [
+      0.05048076923076923,
+      0.10096153846153846
+     ]
+    },
+    "lostContact": {
+     "before": 114,
+     "after": 78,
+     "removed": 36,
+     "appeared": 0,
+     "change": -0.08653846153846154,
+     "interval95": [
+      -0.11538461538461539,
+      -0.06009615384615385
+     ]
+    },
+    "anyMismatch": {
+     "before": 151,
+     "after": 146,
+     "removed": 27,
+     "appeared": 22,
+     "change": -0.01201923076923077,
+     "interval95": [
+      -0.04326923076923077,
+      0.019230769230769232
+     ]
+    },
+    "outside": {
+     "before": 1,
+     "after": 1,
+     "removed": 0,
+     "appeared": 0,
+     "change": 0.0,
+     "interval95": [
+      0.0,
+      0.0
      ]
     }
    }
@@ -369,6 +528,16 @@
      "lost": 63,
      "onClear": 19,
      "allLost": 51
+    },
+    "adaptive": {
+     "mincho": 76,
+     "finished": 75,
+     "gothic": 77,
+     "any": 83,
+     "added": 42,
+     "lost": 43,
+     "onClear": 30,
+     "allLost": 39
     }
    },
    "overlap": {
@@ -421,6 +590,16 @@
      "lost": 48,
      "onClear": 16,
      "allLost": 42
+    },
+    "adaptive": {
+     "mincho": 69,
+     "finished": 68,
+     "gothic": 67,
+     "any": 73,
+     "added": 44,
+     "lost": 26,
+     "onClear": 33,
+     "allLost": 25
     }
    },
    "outside": {
@@ -465,6 +644,16 @@
      "allLost": 0
     },
     "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "adaptive": {
      "mincho": 0,
      "finished": 0,
      "gothic": 0,
@@ -525,6 +714,16 @@
      "lost": 0,
      "onClear": 0,
      "allLost": 0
+    },
+    "adaptive": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
     }
    }
   },
@@ -550,6 +749,17 @@
      "interval95": [
       -0.0163265306122449,
       0.0163265306122449
+     ]
+    },
+    "anyMismatch": {
+     "before": 106,
+     "after": 102,
+     "removed": 7,
+     "appeared": 3,
+     "change": -0.0163265306122449,
+     "interval95": [
+      -0.04081632653061224,
+      0.00816326530612245
      ]
     },
     "outside": {
@@ -587,6 +797,63 @@
       0.21224489795918366
      ]
     },
+    "anyMismatch": {
+     "before": 106,
+     "after": 84,
+     "removed": 51,
+     "appeared": 29,
+     "change": -0.08979591836734693,
+     "interval95": [
+      -0.15918367346938775,
+      -0.0163265306122449
+     ]
+    },
+    "outside": {
+     "before": 86,
+     "after": 0,
+     "removed": 86,
+     "appeared": 0,
+     "change": -0.3510204081632653,
+     "interval95": [
+      -0.40816326530612246,
+      -0.2938775510204082
+     ]
+    }
+   },
+   "adaptive": {
+    "newContact": {
+     "before": 84,
+     "after": 42,
+     "removed": 42,
+     "appeared": 0,
+     "change": -0.17142857142857143,
+     "interval95": [
+      -0.22040816326530613,
+      -0.12653061224489795
+     ]
+    },
+    "lostContact": {
+     "before": 22,
+     "after": 43,
+     "removed": 0,
+     "appeared": 21,
+     "change": 0.08571428571428572,
+     "interval95": [
+      0.04897959183673469,
+      0.12244897959183673
+     ]
+    },
+    "anyMismatch": {
+     "before": 106,
+     "after": 85,
+     "removed": 34,
+     "appeared": 13,
+     "change": -0.08571428571428572,
+     "interval95": [
+      -0.13877551020408163,
+      -0.0326530612244898
+     ]
+    },
     "outside": {
      "before": 86,
      "after": 0,
@@ -595,7 +862,53 @@
      "change": -0.3510204081632653,
      "interval95": [
       -0.4122448979591837,
-      -0.2938775510204082
+      -0.2897959183673469
+     ]
+    }
+   },
+   "guardedToAdaptive": {
+    "newContact": {
+     "before": 21,
+     "after": 42,
+     "removed": 0,
+     "appeared": 21,
+     "change": 0.08571428571428572,
+     "interval95": [
+      0.053061224489795916,
+      0.12244897959183673
+     ]
+    },
+    "lostContact": {
+     "before": 63,
+     "after": 43,
+     "removed": 20,
+     "appeared": 0,
+     "change": -0.08163265306122448,
+     "interval95": [
+      -0.11836734693877551,
+      -0.04897959183673469
+     ]
+    },
+    "anyMismatch": {
+     "before": 84,
+     "after": 85,
+     "removed": 16,
+     "appeared": 17,
+     "change": 0.004081632653061225,
+     "interval95": [
+      -0.04081632653061224,
+      0.04897959183673469
+     ]
+    },
+    "outside": {
+     "before": 0,
+     "after": 0,
+     "removed": 0,
+     "appeared": 0,
+     "change": 0.0,
+     "interval95": [
+      0.0,
+      0.0
      ]
     }
    }

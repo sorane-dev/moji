@@ -59,7 +59,7 @@ self.onmessage = async event => {
       result=call(op,bytes,data.slot);
     }
     else if (op === 5) result = call(op,data.pixels);
-    else if ([2,3,7,8].includes(op)) result = call(op,encode.encode(JSON.stringify(data)));
+    else if ([2,3,7,8,9].includes(op)) result = call(op,encode.encode(JSON.stringify(data)));
     else throw Error("操作を確認してください。");
     self.postMessage({id,result});
   } catch(err) {
