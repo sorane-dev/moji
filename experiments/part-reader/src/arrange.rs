@@ -9,8 +9,8 @@ use crate::{
     image::{self, Rect, SIDE},
     lookup,
     optical::{self, Pressure, Treatment},
-    rasterize_layers,
 };
+use moji_kage_engine::raster::rasterize_layers_padded;
 
 pub(crate) fn contact_pressure(score: f64) -> f64 {
     if score >= 0.5 { 0.125 } else { 1.0 }
@@ -47,7 +47,7 @@ fn contact(a: &[u8], b: &[u8], axis: usize) -> Option<f64> {
 // An ink crop may look like a straight end. Cost must decrease as the
 // actual end returns from outside the frame, even while the edge pixels
 // remain identical. Control points may extend outside; use curve extrema.
-fn overflow(paths: &[kurbo::BezPath]) -> f64 {
+fn bounds(paths: &[kurbo::BezPath]) -> (f64, u32) {
     use kurbo::Shape;
     let mut extra = [0_f64; 4];
     for p in paths.iter().filter(|q| !q.is_empty()) {
@@ -59,7 +59,19 @@ fn overflow(paths: &[kurbo::BezPath]) -> f64 {
             *q = q.max(v);
         }
     }
-    0.009 * extra.iter().sum::<f64>()
+    // For the 128 px print allow up to 37.5 KAGE units of bleed, enough
+    // for normal search steps. Both halves use exactly the same canvas.
+    let margin = if extra.iter().any(|&d| d > 1.5) {
+        24
+    } else {
+        0
+    };
+    (0.009 * extra.iter().sum::<f64>(), margin)
+}
+
+#[cfg(test)]
+fn overflow(paths: &[kurbo::BezPath]) -> f64 {
+    bounds(paths).0
 }
 
 // Discourage touching in the bolder cut. At small sizes even a narrow
@@ -148,13 +160,14 @@ impl Reader {
             return None;
         }
         let (x, y) = layers.split_at(split);
-        let left = rasterize_layers(x.iter(), SIDE as u32);
-        let right = rasterize_layers(y.iter(), SIDE as u32);
+        let (overflow, margin) = bounds(&layers);
+        let left = rasterize_layers_padded(x.iter(), SIDE as u32, margin);
+        let right = rasterize_layers_padded(y.iter(), SIDE as u32, margin);
         let cost = contact(&left, &right, axis)?;
         Some((
-            rasterize_layers(layers.iter(), SIDE as u32),
+            rasterize_layers_padded(layers.iter(), SIDE as u32, margin),
             cost,
-            overflow(&layers),
+            overflow,
         ))
     }
     /// Re-evaluate the winning layout in Gothic. Contacts can happen
@@ -203,14 +216,15 @@ impl Reader {
                 return None;
             }
             let (x, y) = layers.split_at(split);
-            let a = rasterize_layers(x.iter(), SIDE as u32);
-            let b = rasterize_layers(y.iter(), SIDE as u32);
+            let (overflow, margin) = bounds(&layers);
+            let a = rasterize_layers_padded(x.iter(), SIDE as u32, margin);
+            let b = rasterize_layers_padded(y.iter(), SIDE as u32, margin);
             let gothic = contact(&a, &b, axis)?;
             let penalty = strength * (serif + gothic + 0.34 * (gothic + serif).sqrt())
                 + edge(&print)
                 + 0.5 * (edge(&a) + edge(&b))
                 + clip
-                + overflow(&layers)
+                + overflow
                 + strength * 0.022 * seam_peak(&a, &b, axis);
             Some((print, penalty))
         };
@@ -364,6 +378,30 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn common_margin_preserves_scale_and_trims_both_axes() {
+        use kurbo::Shape;
+        let p = kurbo::Rect::new(25., -8., 150., 100.).to_path(0.1);
+        let (_, pad) = bounds(std::slice::from_ref(&p));
+        assert!(pad > 0);
+        let pix = |margin| rasterize_layers_padded([&p].into_iter(), 128, margin);
+        let mask = pix(pad);
+        assert_eq!(mask.len(), 128 * 128);
+        assert_eq!(mask, pix(0));
+        for (i, &v) in mask.iter().enumerate() {
+            assert_eq!(
+                v,
+                if i / 128 < 64 && (16..96).contains(&(i % 128)) {
+                    255
+                } else {
+                    0
+                }
+            );
+        }
+        let a = kurbo::Rect::new(1., 1., 199., 199.).to_path(0.1);
+        assert_eq!(bounds(&[a]).1, 0);
+    }
+
     #[test]
     fn inspect_true_extent_of_ink() {
         let mut p = kurbo::BezPath::new();

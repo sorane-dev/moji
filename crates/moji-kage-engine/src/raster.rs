@@ -97,11 +97,26 @@ pub fn rasterize_layers<'a>(
     layers: impl ExactSizeIterator<Item = &'a BezPath>,
     size: u32,
 ) -> Vec<u8> {
+    rasterize_layers_padded(layers, size, 0)
+}
+
+/// Keep the exact em scale. For a layout search, curves can start outside
+/// the em. Clipping such a cubic on the image boundary can produce different
+/// edge alpha on native and wasm, enough to change the next placement step.
+/// Give the rasterizer room to finish it, then read the inner square only.
+pub fn rasterize_layers_padded<'a>(
+    layers: impl ExactSizeIterator<Item = &'a BezPath>,
+    size: u32,
+    padding: u32,
+) -> Vec<u8> {
     let len = (size as usize) * (size as usize);
     if size == 0 || layers.len() == 0 {
         return vec![0; len];
     }
-    let Some(mut pixmap) = Pixmap::new(size, size) else {
+    let Some(n) = padding.checked_mul(2).and_then(|p| size.checked_add(p)) else {
+        return vec![0; len];
+    };
+    let Some(mut pixmap) = Pixmap::new(n, n) else {
         return vec![0; len];
     };
     let mut paint = Paint::default();
@@ -109,7 +124,8 @@ pub fn rasterize_layers<'a>(
     paint.anti_alias = true;
 
     let scale = size as f32 / 200.0;
-    let transform = Transform::from_scale(scale, scale);
+    let offset = padding as f32;
+    let transform = Transform::from_row(scale, 0., 0., scale, offset, offset);
 
     for path in layers {
         if path.elements().is_empty() {
@@ -122,7 +138,21 @@ pub fn rasterize_layers<'a>(
         }
     }
 
-    pixmap.data().iter().skip(3).step_by(4).copied().collect()
+    if padding == 0 {
+        return pixmap.data().iter().skip(3).step_by(4).copied().collect();
+    }
+    let width = size as usize * 4;
+    let start = padding as usize * 4;
+    let mut out = Vec::with_capacity(len);
+    for row in pixmap
+        .data()
+        .chunks_exact(n as usize * 4)
+        .skip(padding as usize)
+        .take(size as usize)
+    {
+        out.extend(row[start + 3..start + width].iter().step_by(4).copied());
+    }
+    out
 }
 
 pub fn iou_masks(a: &[f32], b: &[f32], threshold: f32) -> f32 {
