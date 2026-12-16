@@ -1,0 +1,48 @@
+# 二つの部品からKAGE原稿を起こす
+
+一字分の黒い印字から、左右か上下かを推定して画素を分け、既存の部品を二つ選んで再配置する。結果は `99` で始まる編集可能なKAGE原稿。同じ原稿で明朝・ゴシックを試し、筆端を変える実験もできる。ブラウザーでは、塗り分けの修正、部品の手指定、配置の調整、やり直しができる。
+
+[作字台の保存版と実験記録](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-read.md) ・ [エンジンと校正手順](../../docs/terminal-review.md)
+
+## 「嵐」をCLIで読む
+
+Rust 1.98.1 と Python 3.12 で確認。独立した Cargo ワークスペースなので、以下はこのディレクトリで実行する。推論用のGPU、Pythonパッケージ、外部のフォントは不要。
+
+```sh
+curl --fail --location https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/read.html -o read.html
+python3 extract.py read.html example
+cargo test --locked --lib
+cargo build --release --locked --bin read
+"${CARGO_TARGET_DIR:-target}/release/read" example/parts.gz --png example/arashi.png 嵐 > example/result.json
+python3 -c 'import json; print(json.load(open("example/result.json"))["trial"]["kage"])'
+```
+
+`extract.py` は保存版をテキストとして読み、部品辞書のハッシュを照合する。新しいディレクトリに辞書、見本の印字1枚、利用条件を置く。HTMLのスクリプトは実行しない。出力例は次の通り。
+
+```text
+99:0:0:1:-5:201:152:u5c71-03$99:0:0:3:46:203:202:u98a8-j
+```
+
+`--png` は白地に黒の128×128px、文字の全角枠を一杯に取ったPNG。グレースケール、RGB、透過に対応。最後の一文字は**使用を禁止する親字**。入力可能なら指定する。`嵐` なら、`u5d50` とその変種を展開中に見つけた場合にも候補を除く。印字のみで文字の符号が不明なときは、同じ親字の利用を排除した保証は付かない。
+
+`trial.kage` と `proof.root` が原稿、`proof.dependencies` が試し刷りで展開した部品、`proof.paths` が描画見本。`review_only` を付ける。Studioや共有辞書で部品の版が異なると結果が変わる。収録範囲はこの実験の部品32,722件と、その展開に要る定義を合わせて39,561件。辞書外の新字、三部品以上、囲みや崩し字の一般的な復元精度は測っていない。
+
+## どう原稿を選ぶか
+
+1. `network.rs` と `image.rs` で、配置と各画素の所属を推定する。字の親コードを入力特徴に使わない。
+2. `lookup.rs` が分離した墨を正規化し、学習した特徴量と小さな印影で部品を検索する。同じ輪郭を持つ別名も候補に残す。
+3. `order.rs` が左右上下の位置で使われる頻度などを用いて、部品とその変種を順番に選ぶ。`src/order.json` は訓練集合から学んだ係数と出典のハッシュ。似た変種の数で票が増えないようにする。
+4. Rustの `moji_kage_ai::structure` で最大8×8案を仮組みし、最大8案の枠を詰める。原稿優先では最初の組を優先し、残りは印字で比較。形優先では再描画の点数で選ぶ。点数は正答確率ではない。
+
+`--batch` と `--control` は上の2方式の一括評価。第1引数は1画素1バイトで墨が255の128×128画像を順に連結したファイル、第2引数は使用禁止のUnicodeスカラー値を10進で1行ずつ記したファイル。順序と個数を合わせる。`--short` は並べ替え前の候補を学習用に返す。`--fingerprint` はネットワークの移植を調べる中間結果を出す。`collect` は研究用の部品一覧から依存するKAGE定義を版付きで解決し、未解決なら中止する。
+
+## ブラウザー用のビルド
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --locked --release --target wasm32-unknown-unknown --lib
+```
+
+成果物は `moji_part_reader.wasm`。`src/web.rs` のバイト列入出力をWeb Workerから呼び出す。WASM自体のインポートは0件。保存版の生成時にはローカルパスを除去し、データ本体を同梱する。辞書の入力形式、訓練、画面、比較系、出典は[研究側のコード](https://github.com/sorane-dev/moji/tree/feat/ink-lab/scripts/inklab/kage_bench/parts_lab)にある。通常のKAGE StudioとCLIの依存関係にこの実験を加えていない。
+
+部品は [GlyphWiki](https://glyphwiki.org/)、印字例は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)（SIL OFL 1.1）。保存版の謝辞と抽出時の `NOTICE.txt` を参照。手本のフォント本体は含まない。

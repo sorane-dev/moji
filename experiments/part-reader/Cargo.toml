@@ -1,0 +1,30 @@
+[package]
+name = "moji-part-reader"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Keep this browser experiment out of the production dependency graph.
+[workspace]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+moji-kage-format = { path = "../../crates/moji-kage-format", default-features = false }
+moji-kage-engine = { path = "../../crates/moji-kage-engine", default-features = false, features = ["ink-models"] }
+moji-kage-ai = { path = "../../crates/moji-kage-ai", default-features = false }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+moji-kage-format = { path = "../../crates/moji-kage-format", features = ["native-io"] }
+flate2 = "1.1"
+png = "0.18"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

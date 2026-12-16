@@ -4,6 +4,8 @@
 
 [筆端の学習と対照実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md) ・ [外字の比較図と検査結果](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md) ・ [原資料の取得と利用条件](sources.md)
 
+[印字から部品を推定する作字台](../experiments/part-reader/) では、画像から原稿を新しく起こし、誤読した部品を直せる。以下は元の原稿が手元にある場合の校正手順。
+
 ## 最初の1字
 
 RustのCLIだけで試せる。筆端の推論にGPU、Python、対象書体の画像、文字ごとの学習表は不要。`DUMP` は版を固定した GlyphWiki の `dump_newest_only.txt` とする。以下はリポジトリのルートで実行する。
@@ -116,7 +118,7 @@ python scripts/definition_draft.py crates/moji-kage-editor/public/gj-catalog.jso
 
 ## フォントとしての検査
 
-[ウェイト #62](https://github.com/sorane-dev/moji/issues/62) に対応する試作。出力には [部品解決 #67](https://github.com/sorane-dev/moji/pull/67) と [CFF #68](https://github.com/sorane-dev/moji/pull/68) を含む本流の処理を使う。書体名はウェイトごとの旧式ファミリー名、共通の組版用ファミリー名とサブファミリー名、`OS/2.usWeightClass` を検査する。[小サイズのヒント #65](https://github.com/sorane-dev/moji/issues/65) には[本流の実装 #69](https://github.com/sorane-dev/moji/pull/69)がある。既定はヒントなし。TTFで `--tt-hinting stem-grid` を選ぶこともできる。ここでの輪郭検査とヒント命令の効き目は別に測る。
+[ウェイト #62](https://github.com/sorane-dev/moji/issues/62) に対応する試作。出力には [部品解決 #67](https://github.com/sorane-dev/moji/pull/67) と [CFF #68](https://github.com/sorane-dev/moji/pull/68) を含む本流の処理を使う。書体名はウェイトごとの旧式ファミリー名、共通の組版用ファミリー名とサブファミリー名、`OS/2.usWeightClass` を検査する。[小サイズのヒント #65](https://github.com/sorane-dev/moji/issues/65) には[本流の実装 #69](https://github.com/sorane-dev/moji/pull/69)がある。TTFの既定はヒントなしで、`--tt-hinting stem-grid` を選べる。[#70](https://github.com/sorane-dev/moji/pull/70) のCFF出力は `--cff-hinting auto` が既定になった。`terminal_proof.py` では輪郭を調べるため明示的に `--cff-hinting none` を使う。ここでの輪郭検査とヒント命令の効き目は別に測る。
 
 `IPAMJ` は `ipamjm00601.zip`。全巻を複数回生成するため数時間かかる。再現用のフル実行は、数GB以上の空きがある場所を指定する。各段階のコマンドは標準出力から確認できる。
 
