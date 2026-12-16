@@ -153,7 +153,7 @@ impl Setting {
             all.push(trial);
         }
         row.tried = all.len();
-        let rank = |a: &Trial| a.fitted.likeness + 0.24 * a.draft.confidence;
+        let rank = Trial::rank;
         all.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
         let mut fits = Vec::new();
         for entry in all.into_iter().take(run.fit_count) {

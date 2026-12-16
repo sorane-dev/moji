@@ -79,6 +79,13 @@ pub struct Trial {
     pub renders: usize,
 }
 
+impl Trial {
+    /// Same prior for rewriting and for an anonymous impression.
+    pub fn rank(&self) -> f64 {
+        self.fitted.likeness + 0.24 * self.draft.confidence
+    }
+}
+
 /// Use both local ink and its four-pixel average. White margins should
 /// not inflate scores for sparse characters. Integer sums avoid ties
 /// changing with SIMD width. Does not decide whether a shape is correct.

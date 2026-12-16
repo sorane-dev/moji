@@ -3,6 +3,8 @@ mod ai_catalog;
 mod atlas;
 mod build_font;
 mod command;
+#[cfg(feature = "definition-review")]
+mod compose_ink;
 mod export_site;
 mod kage_overlay;
 mod option;
@@ -51,6 +53,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Fit reference-only KAGE drafts to independent prints, with no input definition.
+    #[cfg(feature = "definition-review")]
+    ComposeInk(compose_ink::Request),
     /// Suggest reversible AI-catalog endpoint edits and print diagnostic test glyphs in memory.
     #[cfg(feature = "definition-review")]
     ReviewDefinitions(review::Review),
@@ -471,6 +476,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         #[cfg(feature = "definition-review")]
         Command::ReviewDefinitions(args) => review::run(args)?,
+        #[cfg(feature = "definition-review")]
+        Command::ComposeInk(args) => compose_ink::run(args)?,
         #[cfg(feature = "terminal-trace")]
         Command::TraceMincho(args) => trace::run(args)?,
         #[cfg(feature = "terminal-trace")]
