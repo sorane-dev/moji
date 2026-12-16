@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>一画の校正　部品から読み直す文選明朝</title>
+<meta name="description" content="外字の部品を読む。共通のKAGE原稿を一画だけ直す。書体に合わせて囲みを描く。TTF・CFFの試し刷りと全721か所の囲みを比較する。">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<a href="#box" class="skip">囲みの比較に進む</a>
+<header><div class="wrap top">
+<a class="mark" href="#parts"><b aria-hidden="true">文</b> 一画の校正</a>
+<nav aria-label="試し刷りの目次"><a href="#parts">原稿</a><a href="#box">囲み</a><a href="#method">結果と資料</a></nav>
+</div></header>
+<main class="wrap">
+<p class="error" id="error" role="alert" hidden></p>
+<noscript>試し刷りにはJavaScriptが必要です。<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-frame.md">静止画と表を読む</a></noscript>
+<article id="parts">
+<div class="opener">
+<div><p class="folio">文選明朝・ゴシック　／　原稿篇</p>
+<h1>どの一画を直すか。</h1></div>
+<p>原図を見て、上下や左右の部品を推定します。字を組み直した結果から、いまのKAGE原稿に戻せる工夫を探します。<strong>すべて未校了の試作です。</strong></p>
+</div>
+<section class="work" aria-labelledby="caseTitle">
+<div class="row selectbar">
+<div class="stepper">
+<button id="prev" aria-label="前の外字">←</button>
+<select id="case" aria-label="外字を選ぶ"></select>
+<button id="next" aria-label="次の外字">→</button>
+</div>
+<div class="cluster">
+<select id="style" aria-label="書体">
+<optgroup label="現行の描画"><option value="regular">明朝 標準</option><option value="gothic">ゴシック</option></optgroup>
+<optgroup label="太さ"><option value="light">明朝 細字</option><option value="medium">明朝 中太</option></optgroup>
+<optgroup label="鱗・払い・はね"><option value="book">筆端 標準</option><option value="book-light">筆端 細字</option><option value="book-medium">筆端 中太</option><option value="wide">筆端 別書体</option></optgroup>
+<optgroup label="左右の縦画"><option value="frame">囲み 丸み</option><option value="frame-wide">囲み 平ら</option></optgroup>
+<optgroup label="筆端と囲み"><option value="combined">両方 標準</option><option value="combined-light">両方 細字</option><option value="combined-medium">両方 中太</option><option value="combined-wide">両方 別書体</option></optgroup>
+</select>
+<div class="tabs" aria-label="ファイル形式" role="group"><button data-format="ttf" aria-pressed="true">TTF</button><button data-format="otf" aria-pressed="false">CFF</button></div>
+</div></div>
+<div class="row lead">
+<div><h2 id="caseTitle" aria-live="polite">試し刷りの準備中</h2><p id="caseNote"></p></div>
+<div id="refBox"><a id="original" target="_blank" rel="noopener noreferrer">原図を開く ↗</a><small id="where"></small></div>
+</div>
+<div class="tools">
+<div class="cluster"><button id="zoom" aria-pressed="false">細部を拡大</button><button id="onion" aria-pressed="false">現行と重ねる</button></div>
+<label>比べる案 <select id="version"></select></label></div>
+<div class="tiles" id="glyphs" aria-label="同じ書体・形式による四つの試し刷り"></div>
+<div class="note" id="viewNote">字を選ぶと拡大する場所が変わります。もう一度押すと全体に戻ります。</div>
+<div id="patchBox" class="decision">
+<div><span id="status" class="tag"></span><h3 id="diagnosis"></h3><p id="reason"></p><p id="why"></p></div>
+<div class="edit"><div id="oneStroke"></div><a class="go" href="#" id="studio" hidden rel="noopener noreferrer" target="_blank">別の原稿としてStudioで開く ↗</a><small id="draftNote"></small></div>
+</div>
+<details><summary>部品の組み方とKAGE定義</summary>
+<div class="sourceGrid" id="code"></div></details>
+<details><summary>印刷条件ごとの判定</summary>
+<p>編集時、合成後の輪郭、TTF、CFFの4段階。警告が減っても、別の箇所や条件で悪化があれば保留します。</p>
+<div class="scroll" tabindex="0"><table id="detail"><caption>表示中の組み直し案と修正案</caption></table></div>
+<small>内白の数は原図・現行・案の順です。24pxでは、外につながった白も「囲まれた白」の減少に数えます。警告だけで誤字とは判断できません。</small>
+</details>
+</section>
+</article>
+<article id="box">
+<div class="opener"><div><p class="folio">文選明朝　／　描画篇</p>
+<h2>囲みの足をどう描くか。</h2></div>
+<p>原稿を動かさず、左右の縦画を一組として仕上げます。下の横画や周囲の白に応じて先端が変わるか、固定形と比べてください。</p></div>
+<section class="work feet" aria-label="縦画の先端の検討">
+<div class="row selectbar">
+<div class="cluster"><div class="tabs" role="group" aria-label="仕上げの書体"><button data-hand="0" aria-pressed="true">丸み</button><button data-hand="1" aria-pressed="false">平ら</button></div>
+<select id="plan" aria-label="字ごとの選別"><option value="after">全巻で選別した後</option><option value="tag">選別する前</option></select></div>
+<div class="cluster"><label for="siteFilter">表示</label><select id="siteFilter"><option value="sample">見本</option><option value="all">評価用の全件</option><option value="better">手本に近づいた</option><option value="same">変化なし</option><option value="worse">手本から離れた</option><option value="held">全巻で見送った</option></select></div>
+</div>
+<div id="footSummary"></div>
+<div class="row lead">
+<div class="stepper"><button id="back" aria-label="前の囲み">←</button><select id="site" aria-label="文字と囲みの位置"></select><button id="forward" aria-label="次の囲み">→</button></div>
+<div class="cluster"><button id="blind" aria-pressed="false">名前を伏せて選ぶ</button><button id="showBoxes" aria-pressed="true">場所を示す</button></div>
+</div>
+<div id="frames" class="tiles three" aria-label="囲みの比較"></div>
+<div id="footLegend" class="note"></div>
+<div class="row scoreline"><p id="choiceResult" aria-live="polite"></p>
+<div class="cluster" id="voteBar" hidden><button id="draw">差が分からない</button><button id="advance">次を比べる →</button></div></div>
+<details id="votes"><summary>見比べた記録 <span id="voteCount"></span></summary>
+<p>選択はこのブラウザ内にだけ記録します。各回で現行・固定・学習の順を変えます。どの形が好みかを探る個人用のメモです。</p>
+<div class="cluster"><button id="download">JSONを保存</button><button id="reset">この記録を消す</button><button id="confirm" hidden>削除を確定</button></div>
+<p id="voteTotals"></p></details>
+<details><summary>測った箇所と、形を戻した理由</summary>
+<p id="footMethod"></p><p>左右の縦画で、画の下端と隣の横画の下端の差を片側13点ずつ測ります。平均誤差の単位は全角を200としたKAGE座標です。小さいほど手本に近く、読みやすさや美しさは別の判断です。</p>
+<p>丸みはNoto Serif JP、平らな例はBIZ UDMinchoを手本にした実験です。ここではRustエンジンが出した曲線を描きます。全巻の検査に使った書体ファイルや手本の輪郭は含みません。</p>
+</details>
+</section>
+</article>
+<article id="method" class="research">
+<p class="folio">調べたこと　／　どこまで使えるか</p>
+<h2>文字を読む力と、原稿を直す力。</h2>
+<div class="grid">
+<section><h3>既知の二部品を探す</h3><p>二つの部品で表せる漢字の印字から、配置と部品名の両方を当てた数です。辞書は全方式で共通。部品名の末尾にある変種の区別は含みません。</p>
+<label>評価に使った字 <select id="set"><option value="test">431字</option><option value="extra">追加の2,794字</option></select></label>
+<div class="scroll"><table id="recall"></table></div>
+<small>幾何は画をよけて分割し、線の向きと重なりで検索。分割学習は境界を学習。両方学習はさらに部品を識別する特徴を学習。併用は識別と画像の一致度を組み合わせます。</small></section>
+<section><h3>外字の校正で残る案</h3><p id="effects"></p><p id="population"></p><p>分割と検索の組み合わせを4通りに変えても、一画ずつ直す方法で最後に残ったのは同じ8案でした。部品を当てる力が伸びても、修正できる字が増えるとは限りません。GJ007393は別の試験で片側をまとめて組み直した例です。</p><p>原図は配置の調整と案の選別にも使っています。これらの数は正答率や品質の保証ではありません。構成と字形の確認は原図に戻って行います。</p></section></div>
+<details><summary>参照資料と再現方法</summary><p id="provenance"></p>
+<p>原図はデジタル庁の文字一覧、部品はGlyphWiki、原稿はmojiの試作外字です。手本とした書体および利用条件、学習・検査の手順は実験記録から参照できます。端末から評価を送信する機能はありません。</p>
+<div class="links"><a id="sourceList" target="_blank" rel="noopener noreferrer">文字一覧 PDF ↗</a><a id="sourceZip" target="_blank" rel="noopener noreferrer">対応表を含む参照書体 ZIP ↗</a>
+<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-frame.md">実験記録 ↗</a>
+<a href="https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md">Rust実装と追試 ↗</a></div></details>
+</article>
+</main>
+<footer><div class="wrap row"><span>文選　／　作字実験室</span><div class="links"><a href="#parts">原稿へ戻る ↑</a><a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md">外字の校正台</a><a href="https://github.com/sorane-dev/moji">GitHub ↗</a></div></div></footer>
+<!--JS-->
+</body>
+</html>

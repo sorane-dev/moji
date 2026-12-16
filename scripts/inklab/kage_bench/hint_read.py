@@ -62,10 +62,10 @@ class Native:
         self.asc = f.ascender / f.units_per_EM
         self.baseline = round(self.asc * size) + padding(size)
 
-    def draw(self, gid, nohint=False):
+    def draw(self, gid, nohint=False, *, flags=FLAGS):
         assert gid > 0
         f = self.font
-        f.load_glyph(gid, FLAGS | (ft.FT_LOAD_NO_HINTING if nohint else 0))
+        f.load_glyph(gid, flags | (ft.FT_LOAD_NO_HINTING if nohint else 0))
         x = f.glyph
         advance = x.advance.x
         x.render(ft.FT_RENDER_MODE_NORMAL)

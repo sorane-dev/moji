@@ -1,0 +1,1121 @@
+{
+ "additionalControls": {
+  "net-blend": {
+   "checks": "f2b0534bed92281b4f66165f136d092dd4e350ddb01663cb93fd918f04ee684a",
+   "commonWithEndpoint": {
+    "candidates": 3,
+    "figures": 3
+   },
+   "commonWithMain": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "eligible": {
+    "candidates": 13,
+    "figures": 10
+   },
+   "eligibleTotal": 13,
+   "figures": 279,
+   "items": [
+    {
+     "digest": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ003737",
+     "kind": "stroke",
+     "rootLines": [
+      2
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+     "evidence": [
+      [
+       "regular",
+       "new_counters"
+      ],
+      [
+       "light",
+       "new_counters"
+      ],
+      [
+       "medium",
+       "new_counters"
+      ],
+      [
+       "book",
+       "new_counters"
+      ],
+      [
+       "book-light",
+       "new_counters"
+      ],
+      [
+       "book-medium",
+       "new_counters"
+      ],
+      [
+       "wide",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006562",
+     "kind": "along",
+     "rootLines": [
+      14
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+     "evidence": [
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006613",
+     "kind": "stroke",
+     "rootLines": [
+      12
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "stroke",
+     "rootLines": [
+      22
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "along",
+     "rootLines": [
+      22
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "stroke",
+     "rootLines": [
+      20
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "role",
+     "rootLines": [
+      20
+     ],
+     "tile": 57349
+    },
+    {
+     "digest": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ008371",
+     "kind": "along",
+     "rootLines": [
+      24
+     ],
+     "tile": 57347
+    }
+   ],
+   "native": {
+    "candidates": 120,
+    "figures": 64
+   },
+   "nativeTotal": 120,
+   "nativeType": {
+    "along": 19,
+    "part_copy": 31,
+    "part_reference": 5,
+    "role": 16,
+    "stroke": 49
+   },
+   "onlyControl": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "onlyMain": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "placements": 17856,
+   "printCapHits": {},
+   "printClean": {
+    "candidates": 44,
+    "figures": 32
+   },
+   "programs": "6684e30456ab783590c3799bec1fde086fdd69cebd34e8e71ea8c39eb1dc25d5",
+   "proposed": 9857,
+   "report": "8584a740a34eb7a76c9998864b6e8909baaf34693d0ad679b272f08852103ff9",
+   "stable": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "stableType": {
+    "along": 3,
+    "role": 1,
+    "stroke": 4
+   }
+  },
+  "net-hist": {
+   "checks": "572e46a28f79b4c34fbd4c1613a1fa16ec6f72d6195abffa60c8bbc660d3a05e",
+   "commonWithEndpoint": {
+    "candidates": 3,
+    "figures": 3
+   },
+   "commonWithMain": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "eligible": {
+    "candidates": 11,
+    "figures": 9
+   },
+   "eligibleTotal": 11,
+   "figures": 279,
+   "items": [
+    {
+     "digest": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ003737",
+     "kind": "stroke",
+     "rootLines": [
+      2
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+     "evidence": [
+      [
+       "regular",
+       "new_counters"
+      ],
+      [
+       "light",
+       "new_counters"
+      ],
+      [
+       "medium",
+       "new_counters"
+      ],
+      [
+       "book",
+       "new_counters"
+      ],
+      [
+       "book-light",
+       "new_counters"
+      ],
+      [
+       "book-medium",
+       "new_counters"
+      ],
+      [
+       "wide",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006562",
+     "kind": "along",
+     "rootLines": [
+      14
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+     "evidence": [
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006613",
+     "kind": "stroke",
+     "rootLines": [
+      12
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "stroke",
+     "rootLines": [
+      22
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "along",
+     "rootLines": [
+      22
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "stroke",
+     "rootLines": [
+      20
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "role",
+     "rootLines": [
+      20
+     ],
+     "tile": 57349
+    },
+    {
+     "digest": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ008371",
+     "kind": "along",
+     "rootLines": [
+      24
+     ],
+     "tile": 57347
+    }
+   ],
+   "native": {
+    "candidates": 113,
+    "figures": 62
+   },
+   "nativeTotal": 113,
+   "nativeType": {
+    "along": 17,
+    "part_copy": 24,
+    "part_reference": 5,
+    "role": 13,
+    "stroke": 54
+   },
+   "onlyControl": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "onlyMain": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "placements": 17856,
+   "printCapHits": {},
+   "printClean": {
+    "candidates": 40,
+    "figures": 30
+   },
+   "programs": "c9b4ffc6878b4a1dc9a0e6730f13c1ace3ffe8ae3c3b0334d0033dcdbc8de94e",
+   "proposed": 9634,
+   "report": "772c119d25f62064b56b74019f8d955d56c30435600d77ead0853ef7626ad8c7",
+   "stable": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "stableType": {
+    "along": 3,
+    "role": 1,
+    "stroke": 4
+   }
+  },
+  "seam-blend": {
+   "checks": "61e1974fc98a7fe44b5d3d60b56a45c626716a4aaac32bed4615603b700b7c15",
+   "commonWithEndpoint": {
+    "candidates": 3,
+    "figures": 3
+   },
+   "commonWithMain": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "eligible": {
+    "candidates": 15,
+    "figures": 12
+   },
+   "eligibleTotal": 15,
+   "figures": 279,
+   "items": [
+    {
+     "digest": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ003737",
+     "kind": "stroke",
+     "rootLines": [
+      2
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+     "evidence": [
+      [
+       "regular",
+       "new_counters"
+      ],
+      [
+       "light",
+       "new_counters"
+      ],
+      [
+       "medium",
+       "new_counters"
+      ],
+      [
+       "book",
+       "new_counters"
+      ],
+      [
+       "book-light",
+       "new_counters"
+      ],
+      [
+       "book-medium",
+       "new_counters"
+      ],
+      [
+       "wide",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006562",
+     "kind": "along",
+     "rootLines": [
+      14
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+     "evidence": [
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006613",
+     "kind": "stroke",
+     "rootLines": [
+      12
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "stroke",
+     "rootLines": [
+      22
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "along",
+     "rootLines": [
+      22
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "stroke",
+     "rootLines": [
+      20
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "role",
+     "rootLines": [
+      20
+     ],
+     "tile": 57349
+    },
+    {
+     "digest": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ008371",
+     "kind": "along",
+     "rootLines": [
+      24
+     ],
+     "tile": 57347
+    }
+   ],
+   "native": {
+    "candidates": 114,
+    "figures": 62
+   },
+   "nativeTotal": 114,
+   "nativeType": {
+    "along": 20,
+    "part_copy": 29,
+    "part_reference": 2,
+    "role": 13,
+    "stroke": 50
+   },
+   "onlyControl": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "onlyMain": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "placements": 17856,
+   "printCapHits": {},
+   "printClean": {
+    "candidates": 43,
+    "figures": 33
+   },
+   "programs": "114fe1eb1e2eef2730aa08fb9667c4600a9ff015232b159efad1c6ad8ad22500",
+   "proposed": 9633,
+   "report": "f5bab6df63ee6e165bc888ce17a4af09639d81ea8b749c6a09299e78ed6051ca",
+   "stable": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "stableType": {
+    "along": 3,
+    "part_copy": 1,
+    "role": 1,
+    "stroke": 4
+   }
+  },
+  "seam-hist": {
+   "checks": "e09b4cdaa8eadd68e7b4ca5d5bd822c268ff5cc92f1a4af356bf547c940bb3bd",
+   "commonWithEndpoint": {
+    "candidates": 3,
+    "figures": 3
+   },
+   "commonWithMain": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "eligible": {
+    "candidates": 12,
+    "figures": 10
+   },
+   "eligibleTotal": 12,
+   "figures": 279,
+   "items": [
+    {
+     "digest": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ003737",
+     "kind": "stroke",
+     "rootLines": [
+      2
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+     "evidence": [
+      [
+       "regular",
+       "new_counters"
+      ],
+      [
+       "light",
+       "new_counters"
+      ],
+      [
+       "medium",
+       "new_counters"
+      ],
+      [
+       "book",
+       "new_counters"
+      ],
+      [
+       "book-light",
+       "new_counters"
+      ],
+      [
+       "book-medium",
+       "new_counters"
+      ],
+      [
+       "wide",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006562",
+     "kind": "along",
+     "rootLines": [
+      14
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+     "evidence": [
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006613",
+     "kind": "stroke",
+     "rootLines": [
+      12
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "stroke",
+     "rootLines": [
+      22
+     ],
+     "tile": 57347
+    },
+    {
+     "digest": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ006632",
+     "kind": "along",
+     "rootLines": [
+      22
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "stroke",
+     "rootLines": [
+      20
+     ],
+     "tile": 57348
+    },
+    {
+     "digest": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+     "evidence": [
+      [
+       "gothic",
+       "new_counters"
+      ]
+     ],
+     "figure": "GJ006644",
+     "kind": "role",
+     "rootLines": [
+      20
+     ],
+     "tile": 57349
+    },
+    {
+     "digest": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+     "evidence": [
+      [
+       "gothic",
+       "opened_counters"
+      ],
+      [
+       "gothic",
+       "junction"
+      ]
+     ],
+     "figure": "GJ008371",
+     "kind": "along",
+     "rootLines": [
+      24
+     ],
+     "tile": 57347
+    }
+   ],
+   "native": {
+    "candidates": 103,
+    "figures": 59
+   },
+   "nativeTotal": 103,
+   "nativeType": {
+    "along": 20,
+    "part_copy": 21,
+    "part_reference": 2,
+    "role": 11,
+    "stroke": 49
+   },
+   "onlyControl": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "onlyMain": {
+    "candidates": 0,
+    "figures": 0
+   },
+   "placements": 17856,
+   "printCapHits": {},
+   "printClean": {
+    "candidates": 39,
+    "figures": 29
+   },
+   "programs": "fd1ff2b2089d8186c20fc4ad51d06f9d423c5a1d37cc0b9543eeae29bc55a332",
+   "proposed": 9408,
+   "report": "4a61a646bcfd004b7ef77dc0bdfc334fe0b5c2202be75ebe962025356a008bc3",
+   "stable": {
+    "candidates": 8,
+    "figures": 6
+   },
+   "stableType": {
+    "along": 3,
+    "role": 1,
+    "stroke": 4
+   }
+  }
+ },
+ "allMethods": {
+  "candidates": 11,
+  "figures": 7
+ },
+ "checks": "6fd6f19454cc129eefc8f1366e33d20d5a4387fbefa7dcd99b2afcdf2efcfea7",
+ "commonWithEndpoint": {
+  "candidates": 3,
+  "figures": 3
+ },
+ "eligible": {
+  "candidates": 13,
+  "figures": 10
+ },
+ "eligibleTotal": 13,
+ "endpoint": {
+  "checks": "3bca656e791065a0eb9c655beaea9415ad6054eaef4d102aa6ab5ba0f99172f8",
+  "eligible": 124,
+  "native": 520,
+  "proposed": 39690,
+  "stable": {
+   "candidates": 6,
+   "figures": 4
+  }
+ },
+ "figures": 279,
+ "freetype": [
+  2,
+  14,
+  2
+ ],
+ "grids": [
+  [
+   256,
+   0.0
+  ],
+  [
+   512,
+   0.0
+  ],
+  [
+   512,
+   0.5
+  ],
+  [
+   384,
+   0.25
+  ],
+  [
+   768,
+   0.0
+  ],
+  [
+   1024,
+   0.75
+  ],
+  [
+   640,
+   0.375
+  ],
+  [
+   896,
+   0.125
+  ]
+ ],
+ "items": [
+  {
+   "digest": "9f67f7d336321071a47c933c51c94fd64d8c20a7ae130042dc95bfbbf4a8e2ed",
+   "evidence": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ],
+   "figure": "GJ003737",
+   "kind": "stroke",
+   "rootLines": [
+    2
+   ],
+   "tile": 57347
+  },
+  {
+   "digest": "6cd14d81797163994b0904cf7c963c2b17e97ce2a68fda27b559e5fef0039146",
+   "evidence": [
+    [
+     "regular",
+     "new_counters"
+    ],
+    [
+     "light",
+     "new_counters"
+    ],
+    [
+     "medium",
+     "new_counters"
+    ],
+    [
+     "book",
+     "new_counters"
+    ],
+    [
+     "book-light",
+     "new_counters"
+    ],
+    [
+     "book-medium",
+     "new_counters"
+    ],
+    [
+     "wide",
+     "new_counters"
+    ]
+   ],
+   "figure": "GJ006562",
+   "kind": "along",
+   "rootLines": [
+    14
+   ],
+   "tile": 57347
+  },
+  {
+   "digest": "acd4744e9d7bdbb2c6e5d0ab141a67996436943163024e1a88895464435982e0",
+   "evidence": [
+    [
+     "gothic",
+     "junction"
+    ]
+   ],
+   "figure": "GJ006613",
+   "kind": "stroke",
+   "rootLines": [
+    12
+   ],
+   "tile": 57347
+  },
+  {
+   "digest": "eee39b9a3d1a6cbc26cc5f44b35e576f74f7907d6726d44ecd0f2234479d52dc",
+   "evidence": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ],
+   "figure": "GJ006632",
+   "kind": "stroke",
+   "rootLines": [
+    22
+   ],
+   "tile": 57347
+  },
+  {
+   "digest": "23ddbc7b8ec1922efb70eac27ffc620644c53ca62b6852082be967f9cfedaf6f",
+   "evidence": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ],
+   "figure": "GJ006632",
+   "kind": "along",
+   "rootLines": [
+    22
+   ],
+   "tile": 57348
+  },
+  {
+   "digest": "a673e662caffea012c36418f36c45ae360ba97b19008c593ebfde686f530c843",
+   "evidence": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ],
+   "figure": "GJ006644",
+   "kind": "stroke",
+   "rootLines": [
+    20
+   ],
+   "tile": 57348
+  },
+  {
+   "digest": "02ce4e2b10314866610c96a27c54aa19d94a0d14e6ac14a01d70e2e966bac0df",
+   "evidence": [
+    [
+     "gothic",
+     "new_counters"
+    ]
+   ],
+   "figure": "GJ006644",
+   "kind": "role",
+   "rootLines": [
+    20
+   ],
+   "tile": 57349
+  },
+  {
+   "digest": "f9cef09bf3906f7b856e5608a696d07323b7c28e30b0eb5c0eb9462fd8011ef8",
+   "evidence": [
+    [
+     "gothic",
+     "opened_counters"
+    ],
+    [
+     "gothic",
+     "junction"
+    ]
+   ],
+   "figure": "GJ008371",
+   "kind": "along",
+   "rootLines": [
+    24
+   ],
+   "tile": 57347
+  }
+ ],
+ "native": {
+  "candidates": 120,
+  "figures": 64
+ },
+ "nativeTotal": 120,
+ "nativeType": {
+  "along": 19,
+  "part_copy": 31,
+  "part_reference": 5,
+  "role": 16,
+  "stroke": 49
+ },
+ "new": {
+  "candidates": 5,
+  "figures": 4
+ },
+ "other": {
+  "candidates": 3,
+  "figures": 2
+ },
+ "placements": 17856,
+ "printCapHits": {},
+ "printClean": {
+  "candidates": 44,
+  "figures": 32
+ },
+ "programs": "3f43ca35dff5ba48bc31ef1040cb4323b94211dcfbcc04bfee4d8a85e2c4bb4e",
+ "proposed": 9857,
+ "report": "764ee8b9a4aa969f0623f0bfe40e02aecb6fde97aa97addc33877b077add746d",
+ "stable": {
+  "candidates": 8,
+  "figures": 6
+ },
+ "stableType": {
+  "along": 3,
+  "role": 1,
+  "stroke": 4
+ },
+ "union": {
+  "candidates": 11,
+  "figures": 7
+ }
+}

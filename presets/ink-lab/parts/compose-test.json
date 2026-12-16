@@ -1,0 +1,412 @@
+{
+ "suite": "test",
+ "total": 418,
+ "source": {
+  "format": 1,
+  "reviewOnly": true,
+  "suite": "test",
+  "n": 418,
+  "source": "cbfbccccdf92d7b26bce02b5c836801384796b1860abe08b60b2ea449355db0e",
+  "masks": "52a919f05fc2886cb391e3dd271547d9101ad5f81a684fe51f185c576f49a98d",
+  "side": 128,
+  "variants": 8,
+  "atlas": "a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759",
+  "models": [
+   "8343e8edd4dcfd170afe6259c98a2a6ed9fbb559d6c04ad5e14d46c0a5813b42",
+   "b8ec4140699dafe81bbc80baa6a1835ff50559f2e71225d8934ed12eb537b0ca"
+  ],
+  "index": "dc65ff3d5cf8462dee790ecdc03f057b3ceb6d81a8b57d0e008e4594679ed50a",
+  "methods": {
+   "seam-hist": "a3662b8182a06deeaf193725ef7593e4515f02efca190cfbd6fb94a42fe8f8b0",
+   "net-blend": "984c1cc345933ea82b7110c7dc6e16db9a9aa77bf86c58c4aea571946a34a87b"
+  }
+ },
+ "seed": 309,
+ "parentBootstrap": 4000,
+ "readouts": {
+  "seam-hist": {
+   "proposed": 26752,
+   "feasible": 26752,
+   "refined": 3344,
+   "drafts.jsonl": "5b7403964fffa91710cb0f0a27326aaa4b01fd6267233f51b756d1a653b7d4dc",
+   "prints.bin": "8131201343012c286f5e0f7322d5fb50a7f787c0fbebf47be209d154334d1daa"
+  },
+  "net-blend": {
+   "proposed": 26752,
+   "feasible": 26752,
+   "refined": 3344,
+   "drafts.jsonl": "5a83f6089e7cece6ce67acec982c7b18f56ed4a551c163f6da5c5e30704b85a4",
+   "prints.bin": "8aeec513603379393e7ecf1d3d69553ba9a4377f5e7c289bd61bf8d05df328ca"
+  }
+ },
+ "comparison": {
+  "offered": {
+   "previous": 418,
+   "proposed": 418,
+   "gains": 0,
+   "losses": 0,
+   "mean": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "visiblePair": {
+   "previous": 319,
+   "proposed": 388,
+   "gains": 77,
+   "losses": 8,
+   "mean": 0.16507177033492823,
+   "ci95": [
+    0.12440191387559808,
+    0.20574162679425836
+   ]
+  },
+  "beforeFitting": {
+   "previous": 221,
+   "proposed": 336,
+   "gains": 135,
+   "losses": 20,
+   "mean": 0.2751196172248804,
+   "ci95": [
+    0.22248803827751196,
+    0.3253588516746411
+   ]
+  },
+  "layout": {
+   "previous": 400,
+   "proposed": 415,
+   "gains": 17,
+   "losses": 2,
+   "mean": 0.03588516746411483,
+   "ci95": [
+    0.014354066985645933,
+    0.05741626794258373
+   ]
+  },
+  "both": {
+   "previous": 246,
+   "proposed": 317,
+   "gains": 83,
+   "losses": 12,
+   "mean": 0.16985645933014354,
+   "ci95": [
+    0.1291866028708134,
+    0.21291866028708134
+   ]
+  },
+  "first": {
+   "previous": 296,
+   "proposed": 353,
+   "gains": 75,
+   "losses": 18,
+   "mean": 0.13636363636363635,
+   "ci95": [
+    0.09330143540669857,
+    0.17942583732057416
+   ]
+  },
+  "second": {
+   "previous": 296,
+   "proposed": 357,
+   "gains": 69,
+   "losses": 8,
+   "mean": 0.145933014354067,
+   "ci95": [
+    0.1076555023923445,
+    0.18421052631578946
+   ]
+  },
+  "exactVariants": {
+   "previous": 38,
+   "proposed": 41,
+   "gains": 11,
+   "losses": 8,
+   "mean": 0.007177033492822967,
+   "ci95": [
+    -0.011961722488038277,
+    0.02631578947368421
+   ]
+  },
+  "bothOrRunner": {
+   "previous": 258,
+   "proposed": 332,
+   "gains": 84,
+   "losses": 10,
+   "mean": 0.17703349282296652,
+   "ci95": [
+    0.1339712918660287,
+    0.22009569377990432
+   ]
+  },
+  "shippori.iou128": {
+   "previous": 0.7096543533966513,
+   "proposed": 0.7319585934505987,
+   "higher": 162,
+   "lower": 58,
+   "mean": 0.022304240053947235,
+   "ci95": [
+    0.015773150496068013,
+    0.028741699219688853
+   ]
+  },
+  "shippori.sameCounts": {
+   "previous": 80,
+   "proposed": 95,
+   "gains": 22,
+   "losses": 7,
+   "mean": 0.03588516746411483,
+   "ci95": [
+    0.011961722488038277,
+    0.06220095693779904
+   ]
+  },
+  "shippori.sameInkAtHalf": {
+   "previous": 160,
+   "proposed": 167,
+   "gains": 33,
+   "losses": 26,
+   "mean": 0.01674641148325359,
+   "ci95": [
+    -0.019138755980861243,
+    0.05263157894736842
+   ]
+  },
+  "shippori.sameCountersAtHalf": {
+   "previous": 221,
+   "proposed": 248,
+   "gains": 46,
+   "losses": 19,
+   "mean": 0.0645933014354067,
+   "ci95": [
+    0.02631578947368421,
+    0.10047846889952153
+   ]
+  },
+  "shippori.countError": {
+   "previous": 1.9122807017543857,
+   "proposed": 1.5318979266347688,
+   "higher": 41,
+   "lower": 112,
+   "mean": -0.3803827751196172,
+   "ci95": [
+    -0.5199561403508773,
+    -0.24082934609250403
+   ]
+  },
+  "shippori.iou24": {
+   "previous": 0.7176390544769985,
+   "proposed": 0.7416649149584337,
+   "higher": 152,
+   "lower": 58,
+   "mean": 0.024025860481435114,
+   "ci95": [
+    0.01723864327116611,
+    0.03118957779137734
+   ]
+  },
+  "noto.iou128": {
+   "previous": 0.6473622342737931,
+   "proposed": 0.6662061660872096,
+   "higher": 153,
+   "lower": 67,
+   "mean": 0.018843931813416478,
+   "ci95": [
+    0.013515584422212554,
+    0.0243178425910676
+   ]
+  },
+  "noto.sameCounts": {
+   "previous": 83,
+   "proposed": 99,
+   "gains": 23,
+   "losses": 7,
+   "mean": 0.03827751196172249,
+   "ci95": [
+    0.014354066985645933,
+    0.06220095693779904
+   ]
+  },
+  "noto.sameInkAtHalf": {
+   "previous": 148,
+   "proposed": 159,
+   "gains": 35,
+   "losses": 24,
+   "mean": 0.02631578947368421,
+   "ci95": [
+    -0.009569377990430622,
+    0.06220095693779904
+   ]
+  },
+  "noto.sameCountersAtHalf": {
+   "previous": 226,
+   "proposed": 256,
+   "gains": 48,
+   "losses": 18,
+   "mean": 0.07177033492822966,
+   "ci95": [
+    0.03349282296650718,
+    0.1076555023923445
+   ]
+  },
+  "noto.countError": {
+   "previous": 2.0279106858054226,
+   "proposed": 1.6555023923444976,
+   "higher": 44,
+   "lower": 111,
+   "mean": -0.3724082934609251,
+   "ci95": [
+    -0.5231259968102073,
+    -0.2312599681020734
+   ]
+  },
+  "noto.iou24": {
+   "previous": 0.6496657734084282,
+   "proposed": 0.6680057965272341,
+   "higher": 138,
+   "lower": 74,
+   "mean": 0.01834002311880571,
+   "ci95": [
+    0.012085241975144581,
+    0.024659453916287277
+   ]
+  },
+  "biz.iou128": {
+   "previous": 0.5139484611554149,
+   "proposed": 0.5260917838011268,
+   "higher": 143,
+   "lower": 77,
+   "mean": 0.01214332264571183,
+   "ci95": [
+    0.008469641634268978,
+    0.015950358109014136
+   ]
+  },
+  "biz.sameCounts": {
+   "previous": 86,
+   "proposed": 96,
+   "gains": 20,
+   "losses": 10,
+   "mean": 0.023923444976076555,
+   "ci95": [
+    0.0,
+    0.050239234449760764
+   ]
+  },
+  "biz.sameInkAtHalf": {
+   "previous": 129,
+   "proposed": 137,
+   "gains": 29,
+   "losses": 21,
+   "mean": 0.019138755980861243,
+   "ci95": [
+    -0.014354066985645933,
+    0.05263157894736842
+   ]
+  },
+  "biz.sameCountersAtHalf": {
+   "previous": 227,
+   "proposed": 256,
+   "gains": 49,
+   "losses": 20,
+   "mean": 0.06937799043062201,
+   "ci95": [
+    0.03110047846889952,
+    0.1076555023923445
+   ]
+  },
+  "biz.countError": {
+   "previous": 2.1810207336523124,
+   "proposed": 1.8006379585326955,
+   "higher": 51,
+   "lower": 108,
+   "mean": -0.3803827751196172,
+   "ci95": [
+    -0.5374800637958532,
+    -0.23522727272727265
+   ]
+  },
+  "biz.iou24": {
+   "previous": 0.519741243545103,
+   "proposed": 0.5327242812863179,
+   "higher": 137,
+   "lower": 76,
+   "mean": 0.012983037741214856,
+   "ci95": [
+    0.008516339527477507,
+    0.017710450210409127
+   ]
+  },
+  "sans.iou128": {
+   "previous": 0.61540281409951,
+   "proposed": 0.6292673588335912,
+   "higher": 137,
+   "lower": 83,
+   "mean": 0.01386454473408115,
+   "ci95": [
+    0.00920069607449244,
+    0.01837592725051936
+   ]
+  },
+  "sans.sameCounts": {
+   "previous": 87,
+   "proposed": 97,
+   "gains": 20,
+   "losses": 10,
+   "mean": 0.023923444976076555,
+   "ci95": [
+    -0.0023923444976076554,
+    0.050239234449760764
+   ]
+  },
+  "sans.sameInkAtHalf": {
+   "previous": 151,
+   "proposed": 153,
+   "gains": 25,
+   "losses": 23,
+   "mean": 0.004784688995215311,
+   "ci95": [
+    -0.028708133971291867,
+    0.03827751196172249
+   ]
+  },
+  "sans.sameCountersAtHalf": {
+   "previous": 219,
+   "proposed": 235,
+   "gains": 39,
+   "losses": 23,
+   "mean": 0.03827751196172249,
+   "ci95": [
+    0.0023923444976076554,
+    0.07655502392344497
+   ]
+  },
+  "sans.countError": {
+   "previous": 2.0414673046251997,
+   "proposed": 1.7105263157894737,
+   "higher": 52,
+   "lower": 101,
+   "mean": -0.3309409888357257,
+   "ci95": [
+    -0.47448165869218495,
+    -0.18899521531100477
+   ]
+  },
+  "sans.iou24": {
+   "previous": 0.6241950401552576,
+   "proposed": 0.6384474592274081,
+   "higher": 137,
+   "lower": 77,
+   "mean": 0.014252419072150531,
+   "ci95": [
+    0.009276464537983682,
+    0.01940777810001152
+   ]
+  }
+ },
+ "order": [
+  "seam-hist",
+  "net-blend"
+ ],
+ "scope": "KAGE structural benchmark, explicit two-child roots, ordered Unicode stems and axis. Unseen pair, labels and library reused. Single input: Shippori. Gothic replay uses an unchanged root. No claim of shape identity or aesthetic preference."
+}

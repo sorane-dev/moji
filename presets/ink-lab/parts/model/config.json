@@ -1,0 +1,18 @@
+{
+  "out": "model",
+  "device": "cuda",
+  "tau": 0.05,
+  "batch": 192,
+  "steps": 7000,
+  "check": 250,
+  "width": 32,
+  "dim": 192,
+  "lr": 0.0018,
+  "seed": 9107,
+  "selected": {
+    "step": 1500,
+    "loss": 0.017996261596679688,
+    "train": 0.996292236328125,
+    "valid": 1.0
+  }
+}

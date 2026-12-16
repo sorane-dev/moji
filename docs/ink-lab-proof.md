@@ -2,6 +2,8 @@
 
 **画の先を少し短くすると、下の横画とくっつかなくなる。では、その縦画の先は尖っていてよいのか。** 機械が接触の解消を検出した後に残る、作字の判断が見える例です。
 
+[続編で一画の修正と囲みの足を比較](ink-lab-frame.md) ・ [印字から原稿を起こす](ink-lab-read.md)
+
 [校正台のHTMLを保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/proofs.html) ・ [比較した115字の一覧](../presets/ink-lab/proofs.json) ・ [Rust実装と1字の追試手順](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md) ・ [筆端の学習実験](ink-lab-finish.md)
 
 ![GJ006562の縦画の先。KAGEのY座標を1だけ上げる前と後。](../presets/ink-lab/proofs.png)

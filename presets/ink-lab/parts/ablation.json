@@ -1,0 +1,750 @@
+{
+ "format": 1,
+ "reviewOnly": true,
+ "reports": [
+  "a3ce1315511e0b9221153cfffe60b6371554b8c3d68275bd857af70e705d6335",
+  "1b404087d721febfef062cf4f0e6e30140042d7d653e56e3a6ddc103f0432b09"
+ ],
+ "source": "8e660718fb4480a044f0848a83d718d16cd016b53ada4476e587f328ae39dd85",
+ "proposals": "09c2c0d9c92fe4ddaa08e29ea24aea87232f6452fc72d2d7965eabfa90de0580",
+ "totalInitial": 173184,
+ "totals": {
+  "rect": {
+   "byDraft": {
+    "all": 5412,
+    "better": 0,
+    "policy": 0,
+    "printClean": 0,
+    "improved": 730,
+    "policyImproved": 0,
+    "policyClean": 0,
+    "betterClean": 0,
+    "eligible": 0
+   },
+   "byFigure": {
+    "better": 0,
+    "policy": 0,
+    "printClean": 0,
+    "improved": 413,
+    "policyImproved": 0,
+    "policyClean": 0,
+    "betterClean": 0,
+    "eligible": 0,
+    "all": 2706
+   },
+   "veto": {
+    "topology": 3872,
+    "counter": 4763,
+    "iou": 5412,
+    "junction": 250
+   }
+  },
+  "copy": {
+   "byDraft": {
+    "all": 5412,
+    "better": 731,
+    "policy": 32,
+    "printClean": 3,
+    "improved": 894,
+    "policyImproved": 16,
+    "policyClean": 0,
+    "betterClean": 2,
+    "eligible": 0,
+    "fitted": 5412
+   },
+   "byFigure": {
+    "better": 400,
+    "policy": 16,
+    "printClean": 2,
+    "improved": 490,
+    "policyImproved": 8,
+    "policyClean": 0,
+    "betterClean": 2,
+    "eligible": 0,
+    "fitted": 2706,
+    "all": 2706
+   },
+   "veto": {
+    "topology": 3373,
+    "counter": 4655,
+    "iou": 5349,
+    "junction": 262
+   }
+  }
+ },
+ "shortlist": [
+  {
+   "figure": "GJ005499",
+   "results": [
+    {
+     "rect": [
+      0.862418,
+      0.72766,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.862418,
+      0.861734,
+      false,
+      false,
+      true
+     ]
+    },
+    {
+     "rect": [
+      0.862418,
+      0.738381,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.862418,
+      0.863367,
+      false,
+      false,
+      true
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ006516",
+   "results": [
+    {
+     "rect": [
+      0.862118,
+      0.774846,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.862118,
+      0.876857,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.862118,
+      0.775431,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.862118,
+      0.876857,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ006562",
+   "results": [
+    {
+     "rect": [
+      0.825996,
+      0.755229,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.825996,
+      0.900023,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.825996,
+      0.745414,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.825996,
+      0.877259,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ007246",
+   "results": [
+    {
+     "rect": [
+      0.893371,
+      0.715257,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.893371,
+      0.918084,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.893371,
+      0.715355,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.893371,
+      0.916787,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ007595",
+   "results": [
+    {
+     "rect": [
+      0.836916,
+      0.73703,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.836916,
+      0.874946,
+      false,
+      false,
+      true
+     ]
+    },
+    {
+     "rect": [
+      0.836916,
+      0.707482,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.836916,
+      0.836391,
+      false,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ007858",
+   "results": [
+    {
+     "rect": [
+      0.901913,
+      0.762803,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.901913,
+      0.907683,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.901913,
+      0.763097,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.901913,
+      0.908063,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008385",
+   "results": [
+    {
+     "rect": [
+      0.901599,
+      0.758968,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.901599,
+      0.901663,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.901599,
+      0.7583,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.901599,
+      0.900935,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008402",
+   "results": [
+    {
+     "rect": [
+      0.872605,
+      0.733829,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.872605,
+      0.871183,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.872605,
+      0.735179,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.872605,
+      0.870206,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008478",
+   "results": [
+    {
+     "rect": [
+      0.895726,
+      0.788476,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.895726,
+      0.909974,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.895726,
+      0.778805,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.895726,
+      0.910454,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008518",
+   "results": [
+    {
+     "rect": [
+      0.855982,
+      0.611912,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.855982,
+      0.875187,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.855982,
+      0.604884,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.855982,
+      0.87395,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008529",
+   "results": [
+    {
+     "rect": [
+      0.872828,
+      0.758908,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.872828,
+      0.871553,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.872828,
+      0.756986,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.872828,
+      0.871575,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008555",
+   "results": [
+    {
+     "rect": [
+      0.876516,
+      0.749612,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.876516,
+      0.887747,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.876516,
+      0.735168,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.876516,
+      0.888723,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008556",
+   "results": [
+    {
+     "rect": [
+      0.871381,
+      0.79454,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.871381,
+      0.890895,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.871381,
+      0.785091,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.871381,
+      0.891342,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008567",
+   "results": [
+    {
+     "rect": [
+      0.888622,
+      0.674971,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.888622,
+      0.898398,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.888622,
+      0.680781,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.888622,
+      0.89674,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008887",
+   "results": [
+    {
+     "rect": [
+      0.871082,
+      0.783952,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.871082,
+      0.887452,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.871082,
+      0.783239,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.871082,
+      0.88817,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008958",
+   "results": [
+    {
+     "rect": [
+      0.866167,
+      0.833962,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.866167,
+      0.89436,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.866167,
+      0.833962,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.866167,
+      0.89436,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008981",
+   "results": [
+    {
+     "rect": [
+      0.885472,
+      0.721232,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.885472,
+      0.8878,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.885472,
+      0.71772,
+      false,
+      false,
+      false
+     ],
+     "copy": [
+      0.885472,
+      0.886879,
+      true,
+      false,
+      false
+     ]
+    }
+   ]
+  },
+  {
+   "figure": "GJ008988",
+   "results": [
+    {
+     "rect": [
+      0.853115,
+      0.694154,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.853115,
+      0.878907,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "rect": [
+      0.853115,
+      0.690579,
+      false,
+      true,
+      false
+     ],
+     "copy": [
+      0.853115,
+      0.877718,
+      true,
+      true,
+      false
+     ]
+    }
+   ]
+  }
+ ],
+ "columns": [
+  "iouBefore",
+  "iouAfter",
+  "passesExistingRule",
+  "anyPrintImprovement",
+  "noPrintVeto"
+ ]
+}

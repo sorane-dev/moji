@@ -1,0 +1,604 @@
+{
+ "suite": "test",
+ "total": 418,
+ "inputs": {
+  "source": {
+   "probes": "ca1a10ed447c52d6b24090e8fdaa3c952761722df6f43c9a6b9fd7249a2841be",
+   "available": 418
+  },
+  "control": {
+   "probes": "abb1f7121bf6c4edb5d25db7daa8a43ebfacb3b27f4b17c20c2b9911508dbaef",
+   "available": 416,
+   "programs": "73a31921a432829d5287e2deeff3f8531ebb6c2d53e5cbcba0b41646ab2ffac5"
+  },
+  "batch": {
+   "probes": "9ce5184526410411d295695606ec88a93cb0eb79dfd75248258b755a46890e64",
+   "available": 416,
+   "programs": "a9c5a14163880b9cf568494645fca67903633a3c6d918a426868d6f8deeda209"
+  },
+  "spaced": {
+   "probes": "ed2516a002da0f03a74e1f806d9f1ac50184ee393289845b1b2975ea04804d55",
+   "available": 416,
+   "programs": "67db154f619d3f1471186740ede3e78149773031946781bd6c63f505845ea5ff"
+  },
+  "final": {
+   "probes": "8ccd2abf9b1c2ad7551ced3eef13d3d42c87144eaf299ef9f4dd8fa0b2261d6f",
+   "available": 416,
+   "programs": "be14cc3eebfae9a4e0d9a9ec5bef8e88672ffbb7945a6606a3490f4f28000a0a"
+  }
+ },
+ "common": 416,
+ "seed": 377,
+ "pairedResamples": 4000,
+ "scope": "192px at alpha >= 128, 8-neighbour or shared pixel for near, vector bounds for outside. Added and lost: any style compared to that same style in the original KAGE. Contacts can be intentional. Exact names conditioned on batch, independent of placement. Change is after minus before.",
+ "matched": {
+  "n": 416,
+  "flags": {
+   "near": {
+    "source": {
+     "mincho": 128,
+     "finished": 119,
+     "gothic": 140,
+     "any": 165,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 229,
+     "finished": 224,
+     "gothic": 240,
+     "any": 252,
+     "added": 163,
+     "lost": 38,
+     "onClear": 118,
+     "allLost": 31
+    },
+    "batch": {
+     "mincho": 221,
+     "finished": 220,
+     "gothic": 244,
+     "any": 255,
+     "added": 152,
+     "lost": 33,
+     "onClear": 113,
+     "allLost": 23
+    },
+    "spaced": {
+     "mincho": 204,
+     "finished": 201,
+     "gothic": 224,
+     "any": 240,
+     "added": 137,
+     "lost": 43,
+     "onClear": 105,
+     "allLost": 30
+    },
+    "final": {
+     "mincho": 81,
+     "finished": 76,
+     "gothic": 78,
+     "any": 100,
+     "added": 37,
+     "lost": 114,
+     "onClear": 32,
+     "allLost": 97
+    }
+   },
+   "overlap": {
+    "source": {
+     "mincho": 78,
+     "finished": 76,
+     "gothic": 96,
+     "any": 111,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 197,
+     "finished": 197,
+     "gothic": 216,
+     "any": 229,
+     "added": 174,
+     "lost": 30,
+     "onClear": 143,
+     "allLost": 25
+    },
+    "batch": {
+     "mincho": 196,
+     "finished": 194,
+     "gothic": 207,
+     "any": 225,
+     "added": 163,
+     "lost": 22,
+     "onClear": 130,
+     "allLost": 16
+    },
+    "spaced": {
+     "mincho": 164,
+     "finished": 162,
+     "gothic": 181,
+     "any": 201,
+     "added": 139,
+     "lost": 31,
+     "onClear": 114,
+     "allLost": 24
+    },
+    "final": {
+     "mincho": 52,
+     "finished": 52,
+     "gothic": 57,
+     "any": 67,
+     "added": 38,
+     "lost": 82,
+     "onClear": 32,
+     "allLost": 76
+    }
+   },
+   "outside": {
+    "source": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 1,
+     "any": 1,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 23,
+     "finished": 23,
+     "gothic": 115,
+     "any": 116,
+     "added": 115,
+     "lost": 0,
+     "onClear": 115,
+     "allLost": 0
+    },
+    "batch": {
+     "mincho": 36,
+     "finished": 36,
+     "gothic": 136,
+     "any": 137,
+     "added": 136,
+     "lost": 0,
+     "onClear": 136,
+     "allLost": 0
+    },
+    "spaced": {
+     "mincho": 41,
+     "finished": 41,
+     "gothic": 140,
+     "any": 141,
+     "added": 140,
+     "lost": 0,
+     "onClear": 140,
+     "allLost": 0
+    },
+    "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 1,
+     "any": 1,
+     "added": 1,
+     "lost": 1,
+     "onClear": 1,
+     "allLost": 1
+    }
+   },
+   "hidden": {
+    "source": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "batch": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "spaced": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    }
+   }
+  },
+  "paired": {
+   "spaced": {
+    "newContact": {
+     "before": 152,
+     "after": 137,
+     "removed": 18,
+     "appeared": 3,
+     "change": -0.036057692307692304,
+     "interval95": [
+      -0.057692307692307696,
+      -0.014423076923076924
+     ]
+    },
+    "lostContact": {
+     "before": 33,
+     "after": 43,
+     "removed": 2,
+     "appeared": 12,
+     "change": 0.02403846153846154,
+     "interval95": [
+      0.007211538461538462,
+      0.040865384615384616
+     ]
+    },
+    "outside": {
+     "before": 137,
+     "after": 141,
+     "removed": 9,
+     "appeared": 13,
+     "change": 0.009615384615384616,
+     "interval95": [
+      -0.01201923076923077,
+      0.03125
+     ]
+    }
+   },
+   "final": {
+    "newContact": {
+     "before": 152,
+     "after": 37,
+     "removed": 115,
+     "appeared": 0,
+     "change": -0.2764423076923077,
+     "interval95": [
+      -0.3173677884615384,
+      -0.23317307692307693
+     ]
+    },
+    "lostContact": {
+     "before": 33,
+     "after": 114,
+     "removed": 0,
+     "appeared": 81,
+     "change": 0.19471153846153846,
+     "interval95": [
+      0.15865384615384615,
+      0.23076923076923078
+     ]
+    },
+    "outside": {
+     "before": 137,
+     "after": 1,
+     "removed": 136,
+     "appeared": 0,
+     "change": -0.3269230769230769,
+     "interval95": [
+      -0.37259615384615385,
+      -0.28365384615384615
+     ]
+    }
+   }
+  }
+ },
+ "exact": {
+  "n": 245,
+  "flags": {
+   "near": {
+    "source": {
+     "mincho": 71,
+     "finished": 67,
+     "gothic": 77,
+     "any": 92,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 131,
+     "finished": 129,
+     "gothic": 136,
+     "any": 145,
+     "added": 96,
+     "lost": 22,
+     "onClear": 69,
+     "allLost": 16
+    },
+    "batch": {
+     "mincho": 122,
+     "finished": 121,
+     "gothic": 133,
+     "any": 140,
+     "added": 84,
+     "lost": 22,
+     "onClear": 62,
+     "allLost": 14
+    },
+    "spaced": {
+     "mincho": 118,
+     "finished": 116,
+     "gothic": 130,
+     "any": 137,
+     "added": 80,
+     "lost": 22,
+     "onClear": 61,
+     "allLost": 16
+    },
+    "final": {
+     "mincho": 48,
+     "finished": 46,
+     "gothic": 45,
+     "any": 60,
+     "added": 21,
+     "lost": 63,
+     "onClear": 19,
+     "allLost": 51
+    }
+   },
+   "overlap": {
+    "source": {
+     "mincho": 47,
+     "finished": 46,
+     "gothic": 54,
+     "any": 65,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 113,
+     "finished": 113,
+     "gothic": 121,
+     "any": 131,
+     "added": 98,
+     "lost": 17,
+     "onClear": 79,
+     "allLost": 13
+    },
+    "batch": {
+     "mincho": 111,
+     "finished": 110,
+     "gothic": 112,
+     "any": 124,
+     "added": 91,
+     "lost": 14,
+     "onClear": 70,
+     "allLost": 11
+    },
+    "spaced": {
+     "mincho": 100,
+     "finished": 99,
+     "gothic": 107,
+     "any": 119,
+     "added": 83,
+     "lost": 14,
+     "onClear": 66,
+     "allLost": 12
+    },
+    "final": {
+     "mincho": 30,
+     "finished": 29,
+     "gothic": 33,
+     "any": 39,
+     "added": 19,
+     "lost": 48,
+     "onClear": 16,
+     "allLost": 42
+    }
+   },
+   "outside": {
+    "source": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 11,
+     "finished": 11,
+     "gothic": 72,
+     "any": 73,
+     "added": 73,
+     "lost": 0,
+     "onClear": 73,
+     "allLost": 0
+    },
+    "batch": {
+     "mincho": 22,
+     "finished": 22,
+     "gothic": 85,
+     "any": 86,
+     "added": 86,
+     "lost": 0,
+     "onClear": 86,
+     "allLost": 0
+    },
+    "spaced": {
+     "mincho": 23,
+     "finished": 23,
+     "gothic": 89,
+     "any": 89,
+     "added": 89,
+     "lost": 0,
+     "onClear": 89,
+     "allLost": 0
+    },
+    "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    }
+   },
+   "hidden": {
+    "source": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "control": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "batch": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "spaced": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    },
+    "final": {
+     "mincho": 0,
+     "finished": 0,
+     "gothic": 0,
+     "any": 0,
+     "added": 0,
+     "lost": 0,
+     "onClear": 0,
+     "allLost": 0
+    }
+   }
+  },
+  "paired": {
+   "spaced": {
+    "newContact": {
+     "before": 84,
+     "after": 80,
+     "removed": 6,
+     "appeared": 2,
+     "change": -0.0163265306122449,
+     "interval95": [
+      -0.04081632653061224,
+      0.004081632653061225
+     ]
+    },
+    "lostContact": {
+     "before": 22,
+     "after": 22,
+     "removed": 2,
+     "appeared": 2,
+     "change": 0.0,
+     "interval95": [
+      -0.0163265306122449,
+      0.0163265306122449
+     ]
+    },
+    "outside": {
+     "before": 86,
+     "after": 89,
+     "removed": 3,
+     "appeared": 6,
+     "change": 0.012244897959183673,
+     "interval95": [
+      -0.012244897959183673,
+      0.036734693877551024
+     ]
+    }
+   },
+   "final": {
+    "newContact": {
+     "before": 84,
+     "after": 21,
+     "removed": 63,
+     "appeared": 0,
+     "change": -0.2571428571428571,
+     "interval95": [
+      -0.31020408163265306,
+      -0.20408163265306123
+     ]
+    },
+    "lostContact": {
+     "before": 22,
+     "after": 63,
+     "removed": 0,
+     "appeared": 41,
+     "change": 0.1673469387755102,
+     "interval95": [
+      0.12244897959183673,
+      0.21224489795918366
+     ]
+    },
+    "outside": {
+     "before": 86,
+     "after": 0,
+     "removed": 86,
+     "appeared": 0,
+     "change": -0.3510204081632653,
+     "interval95": [
+      -0.4122448979591837,
+      -0.2938775510204082
+     ]
+    }
+   }
+  }
+ }
+}

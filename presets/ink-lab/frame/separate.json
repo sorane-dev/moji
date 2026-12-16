@@ -1,0 +1,355 @@
+{
+ "columns": [
+  "original",
+  "median",
+  "context"
+ ],
+ "hashes": {
+  "extra-scores.jsonl": "dfafae8a7c8c05e7eb78f354eda3c7ea9ddf549170647fabc4903f318d02ee2e",
+  "fixed/book-fixed": "37b88ebab154d7aa95d665b33d32e9bd180d7dc96f1510766fc5a4c4596c4747",
+  "frame": "c8c2b6c9d34b595de439217b3de45bf6ea48dde6600c5b9611cc65dd14ae317d",
+  "frame-fixed/book-frame-fixed": "eb2eb16f8487712b04c625d77cc97b2fc1af2322dc81c50c1f166db809057f9e",
+  "frame/book-frame": "05a12a27283d158c07dbb5cec33be97f0df594093421300a10b8ce5bba14a58e",
+  "frame/wide-frame": "90e7e86376c4da7552dcf7a06083228474c8d44a1ff0ce87c5e6f24a87b9e791",
+  "proof/book": "0bf33f9814e47e410bef8af31811fb85fbac6333a995d9afafd5f21a41e714f4",
+  "test-scores.jsonl": "e8f33607f71ab31c9fbece69ec5e7125c39be4f7efcada997ab3d03a9a71d686"
+ },
+ "readback": {
+  "drawings": {
+   "book": "cd2a2132feeae17381c67b24260900639bdf095832558c2e57a533919c64df96",
+   "book-fixed": "b98c9eaf81dbff8f0a607bbd5fa06a6727589c912a12ba7a99c52d53352254e1",
+   "book-frame": "f3daadc381b47bb82587bf16e3a85a4d527ce216052e89fbf371bc28a2828623",
+   "wide-frame": "9d1b9f5b4d34b2e50ff5227f70e3a0afd010e195472e0be5beccf419754b5add"
+  },
+  "roots": 12756,
+  "stamp": "5bea07a5881f12cc293b1abb7aeecb5485fc6b5281aac3f33421e8a3dff90d3f"
+ },
+ "results": {
+  "extra": {
+   "flat": {
+    "characters": 1534,
+    "differentPolicy": 0,
+    "fixedMinusContext95": [
+     1.7981687379082558,
+     2.0179612983875996
+    ],
+    "fixedOwnPlan": false,
+    "macro": [
+     3.7713359587055546,
+     3.0921112275015266,
+     1.187452097662529
+    ],
+    "originalMinusContext95": [
+     2.4525942580513913,
+     2.720727230862232
+    ],
+    "perRole": {
+     "pair": {
+      "better": 1606,
+      "means": [
+       3.7713359587055546,
+       3.0921112275015266,
+       1.187452097662529
+      ],
+      "same": 264,
+      "sites": 1946,
+      "worse": 76
+     }
+    },
+    "sites": 1946,
+    "total": {
+     "better": 1606,
+     "means": [
+      3.7713359587055546,
+      3.0921112275015266,
+      1.187452097662529
+     ],
+     "same": 264,
+     "sites": 1946,
+     "worse": 76
+    }
+   },
+   "rounded": {
+    "characters": 1677,
+    "differentPolicy": 128,
+    "fixedMinusContext95": [
+     1.3221415030273576,
+     1.5414117545444932
+    ],
+    "fixedOwnPlan": true,
+    "macro": [
+     3.7938789400620627,
+     2.8002692746410625,
+     1.372492899769753
+    ],
+    "originalMinusContext95": [
+     2.2681471437512895,
+     2.5655121651139847
+    ],
+    "perRole": {
+     "pair": {
+      "better": 1552,
+      "means": [
+       3.7938789400620627,
+       2.8002692746410625,
+       1.372492899769753
+      ],
+      "same": 330,
+      "sites": 2198,
+      "worse": 316
+     }
+    },
+    "sites": 2198,
+    "total": {
+     "better": 1552,
+     "means": [
+      3.7938789400620627,
+      2.8002692746410625,
+      1.372492899769753
+     ],
+     "same": 330,
+     "sites": 2198,
+     "worse": 316
+    }
+   },
+   "terminals": {
+    "characters": 3646,
+    "differentPolicy": 3484,
+    "fixedMinusContext95": [
+     0.5303569054769263,
+     0.7436347508067352
+    ],
+    "macro": [
+     11.95269396234706,
+     9.331199502246943,
+     8.698772132425326
+    ],
+    "originalMinusContext95": [
+     3.1417486279433677,
+     3.37287130134418
+    ],
+    "perRole": {
+     "hook": {
+      "better": 793,
+      "means": [
+       15.792452319135096,
+       13.884715997168822,
+       12.66431594024606
+      ],
+      "same": 882,
+      "sites": 1793,
+      "worse": 118
+     },
+     "left": {
+      "better": 3100,
+      "means": [
+       9.567986644778529,
+       9.346475860816241,
+       8.684321489422953
+      ],
+      "same": 4614,
+      "sites": 8614,
+      "worse": 900
+     },
+     "right": {
+      "better": 731,
+      "means": [
+       15.699156357623913,
+       9.854538653128676,
+       9.678001104791958
+      ],
+      "same": 336,
+      "sites": 1080,
+      "worse": 13
+     },
+     "scale": {
+      "better": 4794,
+      "means": [
+       6.751180527850705,
+       4.239067497874029,
+       3.7684499952403274
+      ],
+      "same": 3754,
+      "sites": 8614,
+      "worse": 66
+     }
+    },
+    "sites": 20101,
+    "total": {
+     "better": 9418,
+     "means": [
+      9.245523202799427,
+      7.589874534603286,
+      6.9860968729379636
+     ],
+     "same": 9586,
+     "sites": 20101,
+     "worse": 1097
+    }
+   }
+  },
+  "test": {
+   "flat": {
+    "characters": 292,
+    "differentPolicy": 0,
+    "fixedMinusContext95": [
+     1.62022169117647,
+     2.128407527720026
+    ],
+    "fixedOwnPlan": false,
+    "macro": [
+     3.6152328370554168,
+     2.858018873599522,
+     0.9934098804421396
+    ],
+    "originalMinusContext95": [
+     2.3328185705886613,
+     2.9219775324661423
+    ],
+    "perRole": {
+     "pair": {
+      "better": 299,
+      "means": [
+       3.6152328370554168,
+       2.858018873599522,
+       0.9934098804421396
+      ],
+      "same": 32,
+      "sites": 341,
+      "worse": 10
+     }
+    },
+    "sites": 341,
+    "total": {
+     "better": 299,
+     "means": [
+      3.6152328370554168,
+      2.858018873599522,
+      0.9934098804421396
+     ],
+     "same": 32,
+     "sites": 341,
+     "worse": 10
+    }
+   },
+   "rounded": {
+    "characters": 312,
+    "differentPolicy": 20,
+    "fixedMinusContext95": [
+     1.3807183806149088,
+     1.9375957413913238
+    ],
+    "fixedOwnPlan": true,
+    "macro": [
+     4.174449881916332,
+     2.936707376697451,
+     1.2868262877235137
+    ],
+    "originalMinusContext95": [
+     2.518181299058376,
+     3.258447388493262
+    ],
+    "perRole": {
+     "pair": {
+      "better": 309,
+      "means": [
+       4.174449881916332,
+       2.936707376697451,
+       1.2868262877235137
+      ],
+      "same": 39,
+      "sites": 380,
+      "worse": 32
+     }
+    },
+    "sites": 380,
+    "total": {
+     "better": 309,
+     "means": [
+      4.174449881916332,
+      2.936707376697451,
+      1.2868262877235137
+     ],
+     "same": 39,
+     "sites": 380,
+     "worse": 32
+    }
+   },
+   "terminals": {
+    "characters": 611,
+    "differentPolicy": 406,
+    "fixedMinusContext95": [
+     0.7210109474945554,
+     1.3418305244760578
+    ],
+    "macro": [
+     11.651881353114579,
+     9.268561849843241,
+     8.235876627433004
+    ],
+    "originalMinusContext95": [
+     3.09621983223198,
+     3.731286975773773
+    ],
+    "perRole": {
+     "hook": {
+      "better": 131,
+      "means": [
+       15.441889296259198,
+       14.353175809553692,
+       11.945164941038405
+      ],
+      "same": 143,
+      "sites": 280,
+      "worse": 6
+     },
+     "left": {
+      "better": 365,
+      "means": [
+       9.099626402039602,
+       8.774892958952355,
+       8.0803520426849
+      ],
+      "same": 538,
+      "sites": 965,
+      "worse": 62
+     },
+     "right": {
+      "better": 94,
+      "means": [
+       15.297857020352337,
+       9.609555149400556,
+       9.180022019792247
+      ],
+      "same": 53,
+      "sites": 148,
+      "worse": 1
+     },
+     "scale": {
+      "better": 533,
+      "means": [
+       6.768152693807177,
+       4.336623481466359,
+       3.737967506216465
+      ],
+      "same": 450,
+      "sites": 991,
+      "worse": 8
+     }
+    },
+    "sites": 2384,
+    "total": {
+     "better": 1123,
+     "means": [
+      9.26014708032544,
+      7.636941679659606,
+      6.7974643298118504
+     ],
+     "same": 1184,
+     "sites": 2384,
+     "worse": 77
+    }
+   }
+  }
+ }
+}

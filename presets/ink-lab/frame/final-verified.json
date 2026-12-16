@@ -1,0 +1,3757 @@
+{
+ "data": {
+  "combined/book-combined": {
+   "accepted": 47652,
+   "candidates": 68015,
+   "excluded": 20363,
+   "extra_vetoes": 6,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 268,
+      "otfBefore": 268,
+      "otfImproved": 0,
+      "ttfAfter": 268,
+      "ttfBefore": 268,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 329,
+      "otfBefore": 329,
+      "otfImproved": 0,
+      "ttfAfter": 326,
+      "ttfBefore": 326,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 361,
+      "ttfBefore": 361,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 1305,
+    "external": 6,
+    "gap_location": 48,
+    "invalid": 1,
+    "iou128": 6880,
+    "iou16": 3017,
+    "iou24": 1523,
+    "iou48": 3561,
+    "ivs_family": 1831,
+    "location": 160,
+    "mincho_collapsed": 6,
+    "mincho_confused": 246,
+    "missing_marks": 3,
+    "new_counters": 45,
+    "opened_counters": 104,
+    "proximity": 48,
+    "white128": 218,
+    "white24": 9034
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 55,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2880,
+      "counter24": 0.8721288224712882,
+      "evaluated": 70204,
+      "ink": 0.249647820043319,
+      "iou": [
+       0.5212206226853947,
+       0.512322594363473,
+       0.5485806463379254,
+       0.5579030048705079
+      ],
+      "pairs": 8261,
+      "t_gaps": 1218,
+      "topology": 21525,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2821,
+      "counter24": 0.8760163304847247,
+      "evaluated": 70204,
+      "ink": 0.24886420744512228,
+      "iou": [
+       0.5226197160632007,
+       0.5137617374664595,
+       0.5497047536379277,
+       0.5599767145732395
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21813,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 53,
+      "confused": 2873,
+      "counter24": 0.8737177158475617,
+      "evaluated": 70204,
+      "ink": 0.2496249263632661,
+      "iou": [
+       0.5212576346551417,
+       0.5122471497749802,
+       0.5495048006316869,
+       0.5576439001921977
+      ],
+      "pairs": 8261,
+      "t_gaps": 1208,
+      "topology": 21407,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2812,
+      "counter24": 0.877703193661119,
+      "evaluated": 70204,
+      "ink": 0.24884942427164683,
+      "iou": [
+       0.5226568444837769,
+       0.5136934499636548,
+       0.550625287545081,
+       0.5597548141267799
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21706,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 76,
+      "bases": 5057,
+      "collapsed": 50,
+      "confused": 2885,
+      "counter24": 0.8737440987773877,
+      "evaluated": 70204,
+      "ink": 0.24955702269795846,
+      "iou": [
+       0.5211818642132505,
+       0.5122272377379982,
+       0.5487234765267968,
+       0.5577932419809845
+      ],
+      "pairs": 8261,
+      "t_gaps": 1207,
+      "topology": 21587,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 55,
+      "confused": 2825,
+      "counter24": 0.8770798021377426,
+      "evaluated": 70204,
+      "ink": 0.24877302318524977,
+      "iou": [
+       0.5225813526969296,
+       0.5136691520537555,
+       0.5498676332753479,
+       0.559898560316432
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21872,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "7c65475284a3b09b86542a1fb3f324c12ff9250d0fb3c85211a8bb64ee60fe9b",
+   "strict": false
+  },
+  "combined/book-combined-light": {
+   "accepted": 50548,
+   "candidates": 68040,
+   "excluded": 17492,
+   "extra_vetoes": 10,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 282,
+      "otfBefore": 282,
+      "otfImproved": 0,
+      "ttfAfter": 279,
+      "ttfBefore": 280,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 341,
+      "otfBefore": 342,
+      "otfImproved": 1,
+      "ttfAfter": 333,
+      "ttfBefore": 334,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 388,
+      "otfBefore": 388,
+      "otfImproved": 0,
+      "ttfAfter": 393,
+      "ttfBefore": 393,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Light"
+   },
+   "reasons": {
+    "components": 1373,
+    "declared": 1,
+    "external": 10,
+    "gap_location": 31,
+    "invalid": 1,
+    "iou128": 5343,
+    "iou16": 2523,
+    "iou24": 1299,
+    "iou48": 2700,
+    "ivs_family": 1648,
+    "location": 181,
+    "mincho_collapsed": 6,
+    "mincho_confused": 208,
+    "missing_marks": 8,
+    "new_counters": 32,
+    "opened_counters": 134,
+    "proximity": 30,
+    "white128": 165,
+    "white24": 7746
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 46,
+      "confused": 2931,
+      "counter24": 0.8325152203701456,
+      "evaluated": 70204,
+      "ink": 0.22291170705360125,
+      "iou": [
+       0.5002812516600464,
+       0.4900838076069268,
+       0.5280660354831667,
+       0.5315814862835355
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21593,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 111,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2931,
+      "counter24": 0.8309570888403233,
+      "evaluated": 70204,
+      "ink": 0.22566900362294676,
+      "iou": [
+       0.5010321683115339,
+       0.4908209549677033,
+       0.5298747852393082,
+       0.5335461941694295
+      ],
+      "pairs": 8261,
+      "t_gaps": 1387,
+      "topology": 20881,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2889,
+      "counter24": 0.8348394706259865,
+      "evaluated": 70204,
+      "ink": 0.22504193576684894,
+      "iou": [
+       0.502004021371388,
+       0.49181901314299703,
+       0.5306523547212908,
+       0.5350538370678364
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21169,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 44,
+      "confused": 2927,
+      "counter24": 0.8309763842376499,
+      "evaluated": 70204,
+      "ink": 0.2229049662045422,
+      "iou": [
+       0.5003237730960903,
+       0.49003956933683446,
+       0.5289122605431292,
+       0.5310751908362713
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21456,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 122,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2933,
+      "counter24": 0.829244169905608,
+      "evaluated": 70204,
+      "ink": 0.22564815031746843,
+      "iou": [
+       0.5011014191911926,
+       0.4908048559536711,
+       0.5307099484604805,
+       0.5330392672551822
+      ],
+      "pairs": 8261,
+      "t_gaps": 1378,
+      "topology": 20749,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2889,
+      "counter24": 0.833214762888029,
+      "evaluated": 70204,
+      "ink": 0.22502785740150666,
+      "iou": [
+       0.5020746445053047,
+       0.4918047028185856,
+       0.5314998133535395,
+       0.5345627071340999
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21040,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 47,
+      "confused": 2944,
+      "counter24": 0.8323969063226164,
+      "evaluated": 70204,
+      "ink": 0.22283495072647216,
+      "iou": [
+       0.5002142473710325,
+       0.4900085706721388,
+       0.5283851942360627,
+       0.5312016295918904
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21641,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 125,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2932,
+      "counter24": 0.8308708771199667,
+      "evaluated": 70204,
+      "ink": 0.22558879405918397,
+      "iou": [
+       0.5009847545310998,
+       0.4907645532909692,
+       0.5300176232805524,
+       0.5332052714926719
+      ],
+      "pairs": 8261,
+      "t_gaps": 1369,
+      "topology": 20937,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2895,
+      "counter24": 0.8347438521036384,
+      "evaluated": 70204,
+      "ink": 0.22496362255571178,
+      "iou": [
+       0.501954000252713,
+       0.49176067001919294,
+       0.5308286081940303,
+       0.5347100244819453
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21223,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "9b7854a6da7b5e830f911ed1597bef7e2d5168764c87e2ab9a81fa7c7fc49370",
+   "strict": false
+  },
+  "combined/book-combined-medium": {
+   "accepted": 44785,
+   "candidates": 67915,
+   "excluded": 23130,
+   "extra_vetoes": 3,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 270,
+      "otfBefore": 270,
+      "otfImproved": 0,
+      "ttfAfter": 269,
+      "ttfBefore": 269,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 319,
+      "otfBefore": 319,
+      "otfImproved": 0,
+      "ttfAfter": 319,
+      "ttfBefore": 319,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 346,
+      "otfBefore": 346,
+      "otfImproved": 0,
+      "ttfAfter": 348,
+      "ttfBefore": 348,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Medium"
+   },
+   "reasons": {
+    "components": 1103,
+    "external": 3,
+    "gap_location": 50,
+    "invalid": 1,
+    "iou128": 8706,
+    "iou16": 2795,
+    "iou24": 1731,
+    "iou48": 4185,
+    "ivs_family": 1991,
+    "location": 147,
+    "mincho_collapsed": 10,
+    "mincho_confused": 244,
+    "missing_marks": 8,
+    "new_counters": 45,
+    "opened_counters": 83,
+    "proximity": 50,
+    "white128": 237,
+    "white24": 10827
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 62,
+      "confused": 2744,
+      "counter24": 0.910404026475455,
+      "evaluated": 70204,
+      "ink": 0.2772591899894396,
+      "iou": [
+       0.5324659704911731,
+       0.5233006686759841,
+       0.5579325075389997,
+       0.5603983924637651
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 23008,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 130,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2762,
+      "counter24": 0.9095060834798194,
+      "evaluated": 70204,
+      "ink": 0.28051081422465907,
+      "iou": [
+       0.5307883896475282,
+       0.5216466566128057,
+       0.5571017123559832,
+       0.5584083842325852
+      ],
+      "pairs": 8261,
+      "t_gaps": 1051,
+      "topology": 22490,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2707,
+      "counter24": 0.9116420174440653,
+      "evaluated": 70204,
+      "ink": 0.27951123075623546,
+      "iou": [
+       0.532720277900234,
+       0.5235746514111529,
+       0.5587591484972491,
+       0.5609974717640008
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 22747,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2744,
+      "counter24": 0.9090736718723067,
+      "evaluated": 70204,
+      "ink": 0.27724753013044323,
+      "iou": [
+       0.5324176265072794,
+       0.5233480259776118,
+       0.5585517896871912,
+       0.5603259639151532
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 23009,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 163,
+      "bases": 5057,
+      "collapsed": 51,
+      "confused": 2765,
+      "counter24": 0.9082824940543894,
+      "evaluated": 70204,
+      "ink": 0.280481451735495,
+      "iou": [
+       0.5307501837543971,
+       0.5216956556315289,
+       0.5577287419770246,
+       0.5583149434004169
+      ],
+      "pairs": 8261,
+      "t_gaps": 1041,
+      "topology": 22483,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 51,
+      "confused": 2704,
+      "counter24": 0.9103304431765294,
+      "evaluated": 70204,
+      "ink": 0.27949339904091597,
+      "iou": [
+       0.5326912187806024,
+       0.5236310286682647,
+       0.5593895219452949,
+       0.5609437301770327
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 22749,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 60,
+      "confused": 2746,
+      "counter24": 0.9101810851324109,
+      "evaluated": 70204,
+      "ink": 0.2771551003954155,
+      "iou": [
+       0.5324288238932137,
+       0.5233213283854754,
+       0.5581160844442538,
+       0.5602924902339245
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 23131,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 155,
+      "bases": 5057,
+      "collapsed": 52,
+      "confused": 2761,
+      "counter24": 0.9095920617420066,
+      "evaluated": 70204,
+      "ink": 0.28041232927055804,
+      "iou": [
+       0.5307554915099509,
+       0.5216582268062964,
+       0.5571090002832882,
+       0.5583361397617983
+      ],
+      "pairs": 8261,
+      "t_gaps": 1034,
+      "topology": 22605,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 54,
+      "confused": 2703,
+      "counter24": 0.9113668866412805,
+      "evaluated": 70204,
+      "ink": 0.27941110933476393,
+      "iou": [
+       0.5326850838263102,
+       0.5235907319595001,
+       0.5588082825983026,
+       0.5609170212299861
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 22866,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "20cb14b90593c3d2a444fec32b49df4bc619aa93658bdd897861b2222e09f3c3",
+   "strict": false
+  },
+  "combined/wide-combined": {
+   "accepted": 50280,
+   "candidates": 67937,
+   "excluded": 17657,
+   "extra_vetoes": 6,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 267,
+      "otfBefore": 268,
+      "otfImproved": 1,
+      "ttfAfter": 267,
+      "ttfBefore": 268,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 328,
+      "otfBefore": 329,
+      "otfImproved": 1,
+      "ttfAfter": 325,
+      "ttfBefore": 326,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 360,
+      "ttfBefore": 361,
+      "ttfImproved": 1
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "WideCombined",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 1255,
+    "external": 6,
+    "gap_location": 63,
+    "invalid": 1,
+    "iou128": 3812,
+    "iou16": 2260,
+    "iou24": 1062,
+    "iou48": 1974,
+    "ivs_family": 1653,
+    "location": 176,
+    "mincho_collapsed": 8,
+    "mincho_confused": 188,
+    "missing_marks": 6,
+    "new_counters": 70,
+    "opened_counters": 92,
+    "proximity": 63,
+    "white128": 197,
+    "white24": 9446
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2838,
+      "counter24": 0.8770955519800695,
+      "evaluated": 70204,
+      "ink": 0.2525394655752997,
+      "iou": [
+       0.5226638680468626,
+       0.5137601851488008,
+       0.5495690307659071,
+       0.5589443263713803
+      ],
+      "pairs": 8261,
+      "t_gaps": 1230,
+      "topology": 21540,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 53,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2804,
+      "counter24": 0.8769116324129818,
+      "evaluated": 70204,
+      "ink": 0.25085924715179914,
+      "iou": [
+       0.5231968202703536,
+       0.5143336495478498,
+       0.550052320667444,
+       0.5602890857622933
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21784,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 88,
+      "bases": 5057,
+      "collapsed": 54,
+      "confused": 2839,
+      "counter24": 0.8784712009273837,
+      "evaluated": 70204,
+      "ink": 0.25251100220558786,
+      "iou": [
+       0.5226976074358026,
+       0.5136860090297893,
+       0.5504956356800267,
+       0.5586813585767797
+      ],
+      "pairs": 8261,
+      "t_gaps": 1225,
+      "topology": 21424,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 88,
+      "bases": 5057,
+      "collapsed": 53,
+      "confused": 2799,
+      "counter24": 0.8787695288845828,
+      "evaluated": 70204,
+      "ink": 0.25083263162166086,
+      "iou": [
+       0.5232200044493439,
+       0.5142549121787185,
+       0.5509752017341336,
+       0.5600495365251689
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21675,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2840,
+      "counter24": 0.87828418230563,
+      "evaluated": 70204,
+      "ink": 0.2524784463514045,
+      "iou": [
+       0.5226441875874045,
+       0.513693634792984,
+       0.5497311671527833,
+       0.5589216114141076
+      ],
+      "pairs": 8261,
+      "t_gaps": 1220,
+      "topology": 21610,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 74,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2813,
+      "counter24": 0.8780289534220039,
+      "evaluated": 70204,
+      "ink": 0.25079000256721395,
+      "iou": [
+       0.5231720477673852,
+       0.5142616594383385,
+       0.5502404677673869,
+       0.5602537492778007
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21840,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "f606fe6b490d4cddaed8238c7a855f08aa4d2bbf56ff7f6dab5096af82c48bc9",
+   "strict": false
+  },
+  "family/book": {
+   "accepted": 48349,
+   "candidates": 67340,
+   "excluded": 18991,
+   "extra_vetoes": 4,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 268,
+      "otfBefore": 268,
+      "otfImproved": 0,
+      "ttfAfter": 268,
+      "ttfBefore": 268,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 329,
+      "otfBefore": 329,
+      "otfImproved": 0,
+      "ttfAfter": 326,
+      "ttfBefore": 326,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 361,
+      "ttfBefore": 361,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "Book",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 985,
+    "external": 5,
+    "gap_location": 45,
+    "invalid": 1,
+    "iou128": 7698,
+    "iou16": 2881,
+    "iou24": 1544,
+    "iou48": 3860,
+    "ivs_family": 1742,
+    "location": 48,
+    "mincho_collapsed": 4,
+    "mincho_confused": 238,
+    "missing_marks": 3,
+    "new_counters": 37,
+    "opened_counters": 5,
+    "proximity": 45,
+    "white128": 135,
+    "white24": 7476
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2872,
+      "counter24": 0.8726911103424421,
+      "evaluated": 70204,
+      "ink": 0.24862826380055544,
+      "iou": [
+       0.5200085907282752,
+       0.51128973134883,
+       0.5473437543514278,
+       0.5564429921093781
+      ],
+      "pairs": 8261,
+      "t_gaps": 1217,
+      "topology": 22158,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2821,
+      "counter24": 0.8758087395772065,
+      "evaluated": 70204,
+      "ink": 0.2480930702529567,
+      "iou": [
+       0.5216929650880595,
+       0.512985601398001,
+       0.5487541709892166,
+       0.558779022266706
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22158,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 52,
+      "confused": 2868,
+      "counter24": 0.8742302636130908,
+      "evaluated": 70204,
+      "ink": 0.24860495861363816,
+      "iou": [
+       0.5200459371249091,
+       0.5112125844871819,
+       0.5482649431700042,
+       0.5561915135405399
+      ],
+      "pairs": 8261,
+      "t_gaps": 1207,
+      "topology": 22053,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2815,
+      "counter24": 0.8775647901456697,
+      "evaluated": 70204,
+      "ink": 0.24807832306621766,
+      "iou": [
+       0.521733913890507,
+       0.5129179052378721,
+       0.549676393064459,
+       0.5585668830885553
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22054,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 51,
+      "confused": 2877,
+      "counter24": 0.8742370009164635,
+      "evaluated": 70204,
+      "ink": 0.24855061638322645,
+      "iou": [
+       0.519974197502864,
+       0.5111966634250799,
+       0.5474842547665402,
+       0.556334646619213
+      ],
+      "pairs": 8261,
+      "t_gaps": 1206,
+      "topology": 22208,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2824,
+      "counter24": 0.8768203673596457,
+      "evaluated": 70204,
+      "ink": 0.2480116746748258,
+      "iou": [
+       0.5216585404877749,
+       0.5128950575779535,
+       0.5489114481001002,
+       0.5586920351642475
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22204,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "c6b46ddcaffaf6a265cc5dcc6d29ea1fd5fa4fa0d313d3e71d9d719cbb41f516",
+   "strict": false
+  },
+  "family/book-light": {
+   "accepted": 51114,
+   "candidates": 67423,
+   "excluded": 16309,
+   "extra_vetoes": 7,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 282,
+      "otfBefore": 282,
+      "otfImproved": 0,
+      "ttfAfter": 279,
+      "ttfBefore": 280,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 341,
+      "otfBefore": 342,
+      "otfImproved": 1,
+      "ttfAfter": 333,
+      "ttfBefore": 334,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 388,
+      "otfBefore": 388,
+      "otfImproved": 0,
+      "ttfAfter": 393,
+      "ttfBefore": 393,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "Book",
+    "response": "Balanced",
+    "weight": "Light"
+   },
+   "reasons": {
+    "components": 959,
+    "declared": 1,
+    "external": 8,
+    "gap_location": 27,
+    "invalid": 1,
+    "iou128": 6081,
+    "iou16": 2484,
+    "iou24": 1330,
+    "iou48": 2949,
+    "ivs_family": 1547,
+    "location": 44,
+    "mincho_collapsed": 8,
+    "mincho_confused": 205,
+    "missing_marks": 8,
+    "new_counters": 31,
+    "opened_counters": 4,
+    "proximity": 26,
+    "white128": 73,
+    "white24": 6452
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 46,
+      "confused": 2931,
+      "counter24": 0.8325152203701456,
+      "evaluated": 70204,
+      "ink": 0.22291170705360125,
+      "iou": [
+       0.5002812516600464,
+       0.4900838076069268,
+       0.5280660354831667,
+       0.5315814862835355
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21593,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2934,
+      "counter24": 0.8310843624254197,
+      "evaluated": 70204,
+      "ink": 0.22479364025763748,
+      "iou": [
+       0.4997975004402923,
+       0.489765945574708,
+       0.5285685930902939,
+       0.5317593555001584
+      ],
+      "pairs": 8261,
+      "t_gaps": 1386,
+      "topology": 21588,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2888,
+      "counter24": 0.8345792933585416,
+      "evaluated": 70204,
+      "ink": 0.22435297143560748,
+      "iou": [
+       0.5010402439139723,
+       0.49101018279229997,
+       0.5296252060586555,
+       0.533554423165712
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21584,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 44,
+      "confused": 2927,
+      "counter24": 0.8309763842376499,
+      "evaluated": 70204,
+      "ink": 0.2229049662045422,
+      "iou": [
+       0.5003237730960903,
+       0.49003956933683446,
+       0.5289122605431292,
+       0.5310751908362713
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21456,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 41,
+      "confused": 2935,
+      "counter24": 0.8294583058611237,
+      "evaluated": 70204,
+      "ink": 0.2247723567990146,
+      "iou": [
+       0.4998668577772879,
+       0.4897452243209843,
+       0.5293964912022884,
+       0.5312562904718677
+      ],
+      "pairs": 8261,
+      "t_gaps": 1376,
+      "topology": 21451,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 41,
+      "confused": 2887,
+      "counter24": 0.8329544863007756,
+      "evaluated": 70204,
+      "ink": 0.2243388543627887,
+      "iou": [
+       0.5011124194124044,
+       0.49099431593157244,
+       0.5304630218099259,
+       0.5330715740777073
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21448,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 47,
+      "confused": 2944,
+      "counter24": 0.8323969063226164,
+      "evaluated": 70204,
+      "ink": 0.22283495072647216,
+      "iou": [
+       0.5002142473710325,
+       0.4900085706721388,
+       0.5283851942360627,
+       0.5312016295918904
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21641,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 45,
+      "confused": 2938,
+      "counter24": 0.8309461052923632,
+      "evaluated": 70204,
+      "ink": 0.22472342615870078,
+      "iou": [
+       0.4997521069976193,
+       0.48970890825602686,
+       0.5287113601796367,
+       0.5314271408081469
+      ],
+      "pairs": 8261,
+      "t_gaps": 1368,
+      "topology": 21630,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 44,
+      "confused": 2897,
+      "counter24": 0.8344490305573862,
+      "evaluated": 70204,
+      "ink": 0.22428222865044642,
+      "iou": [
+       0.5009927943048659,
+       0.4909556617444718,
+       0.5297964761285072,
+       0.5332297750385597
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21622,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "bf39e292ad47c1a2acd624422fee81a56d62cf27ee523eaba2bc9513d24f4eb5",
+   "strict": false
+  },
+  "family/book-medium": {
+   "accepted": 45734,
+   "candidates": 67181,
+   "excluded": 21447,
+   "extra_vetoes": 2,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 270,
+      "otfBefore": 270,
+      "otfImproved": 0,
+      "ttfAfter": 269,
+      "ttfBefore": 269,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 319,
+      "otfBefore": 319,
+      "otfImproved": 0,
+      "ttfAfter": 319,
+      "ttfBefore": 319,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 346,
+      "otfBefore": 346,
+      "otfImproved": 0,
+      "ttfAfter": 348,
+      "ttfBefore": 348,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "Book",
+    "response": "Balanced",
+    "weight": "Medium"
+   },
+   "reasons": {
+    "components": 894,
+    "external": 3,
+    "gap_location": 48,
+    "invalid": 1,
+    "iou128": 9394,
+    "iou16": 2501,
+    "iou24": 1722,
+    "iou48": 4374,
+    "ivs_family": 1900,
+    "location": 53,
+    "mincho_collapsed": 10,
+    "mincho_confused": 222,
+    "missing_marks": 8,
+    "new_counters": 30,
+    "opened_counters": 8,
+    "proximity": 48,
+    "white128": 156,
+    "white24": 8951
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 62,
+      "confused": 2744,
+      "counter24": 0.910404026475455,
+      "evaluated": 70204,
+      "ink": 0.2772591899894396,
+      "iou": [
+       0.5324659704911731,
+       0.5233006686759841,
+       0.5579325075389997,
+       0.5603983924637651
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 23008,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 133,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2751,
+      "counter24": 0.9098397380665173,
+      "evaluated": 70204,
+      "ink": 0.2792837263777867,
+      "iou": [
+       0.5297021889754462,
+       0.5207266268808174,
+       0.5560613180626441,
+       0.5573923194097744
+      ],
+      "pairs": 8261,
+      "t_gaps": 1050,
+      "topology": 23008,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2708,
+      "counter24": 0.9113505127984142,
+      "evaluated": 70204,
+      "ink": 0.27863456156169786,
+      "iou": [
+       0.5318847073411087,
+       0.5228665524793636,
+       0.5579538153844918,
+       0.5600719100840738
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 23005,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2744,
+      "counter24": 0.9090736718723067,
+      "evaluated": 70204,
+      "ink": 0.27724753013044323,
+      "iou": [
+       0.5324176265072794,
+       0.5233480259776118,
+       0.5585517896871912,
+       0.5603259639151532
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 23009,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 53,
+      "confused": 2755,
+      "counter24": 0.9085801926622895,
+      "evaluated": 70204,
+      "ink": 0.27925370509441666,
+      "iou": [
+       0.5296643351986726,
+       0.5207759024487678,
+       0.5566795686370996,
+       0.5573139657513001
+      ],
+      "pairs": 8261,
+      "t_gaps": 1040,
+      "topology": 23009,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 52,
+      "confused": 2707,
+      "counter24": 0.9100561933326439,
+      "evaluated": 70204,
+      "ink": 0.27861629725548104,
+      "iou": [
+       0.5318586022668806,
+       0.5229268242253986,
+       0.5585782870977072,
+       0.5600242362483292
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 23006,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 60,
+      "confused": 2746,
+      "counter24": 0.9101810851324109,
+      "evaluated": 70204,
+      "ink": 0.2771551003954155,
+      "iou": [
+       0.5324288238932137,
+       0.5233213283854754,
+       0.5581160844442538,
+       0.5602924902339245
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 23131,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 53,
+      "confused": 2753,
+      "counter24": 0.9098911320884724,
+      "evaluated": 70204,
+      "ink": 0.2792030301765398,
+      "iou": [
+       0.5296729161941012,
+       0.5207410142399803,
+       0.5560741840418842,
+       0.5573206870072482
+      ],
+      "pairs": 8261,
+      "t_gaps": 1033,
+      "topology": 23116,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 55,
+      "confused": 2704,
+      "counter24": 0.9110927323477721,
+      "evaluated": 70204,
+      "ink": 0.2785472651613987,
+      "iou": [
+       0.5318533973026265,
+       0.5228866755389431,
+       0.5579985524811595,
+       0.5599960770833411
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 23110,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "56006650b7449e3500d671d062725181fb3884932ca255d015a742fb473ea48c",
+   "strict": false
+  },
+  "fixed/book-fixed": {
+   "accepted": 48887,
+   "candidates": 67464,
+   "excluded": 18577,
+   "extra_vetoes": 6,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 268,
+      "otfBefore": 268,
+      "otfImproved": 0,
+      "ttfAfter": 268,
+      "ttfBefore": 268,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 329,
+      "otfBefore": 329,
+      "otfImproved": 0,
+      "ttfAfter": 326,
+      "ttfBefore": 326,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 355,
+      "otfBefore": 355,
+      "otfImproved": 0,
+      "ttfAfter": 361,
+      "ttfBefore": 361,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookFixed",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 815,
+    "declared": 1,
+    "external": 6,
+    "gap_location": 43,
+    "invalid": 1,
+    "iou128": 7913,
+    "iou16": 2837,
+    "iou24": 1621,
+    "iou48": 3926,
+    "ivs_family": 1643,
+    "location": 34,
+    "mincho_collapsed": 12,
+    "mincho_confused": 251,
+    "missing_marks": 3,
+    "new_counters": 26,
+    "opened_counters": 5,
+    "proximity": 42,
+    "white128": 204,
+    "white24": 7483
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 55,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2884,
+      "counter24": 0.8726870265970325,
+      "evaluated": 70204,
+      "ink": 0.24838992818880096,
+      "iou": [
+       0.5196340825144238,
+       0.5110357243535587,
+       0.5471052886744388,
+       0.5559110932427594
+      ],
+      "pairs": 8261,
+      "t_gaps": 1215,
+      "topology": 22159,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2824,
+      "counter24": 0.8754606002940922,
+      "evaluated": 70204,
+      "ink": 0.2478584593177197,
+      "iou": [
+       0.5214620399021617,
+       0.5128508452130812,
+       0.5486286242358575,
+       0.5585497751359203
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22159,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 90,
+      "bases": 5057,
+      "collapsed": 55,
+      "confused": 2872,
+      "counter24": 0.8738953739731949,
+      "evaluated": 70204,
+      "ink": 0.2483650537347505,
+      "iou": [
+       0.5196775725712357,
+       0.5109726756277133,
+       0.548001998914647,
+       0.5556633722285218
+      ],
+      "pairs": 8261,
+      "t_gaps": 1206,
+      "topology": 22054,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2812,
+      "counter24": 0.8773204615837096,
+      "evaluated": 70204,
+      "ink": 0.2478419382116667,
+      "iou": [
+       0.5215074074095741,
+       0.5127904943245697,
+       0.5495398089481416,
+       0.5583341983919426
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22054,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 76,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2884,
+      "counter24": 0.8742219917012448,
+      "evaluated": 70204,
+      "ink": 0.24829632474069663,
+      "iou": [
+       0.5195893066545072,
+       0.5109370526400592,
+       0.5473310729953523,
+       0.5558177368643681
+      ],
+      "pairs": 8261,
+      "t_gaps": 1204,
+      "topology": 22209,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2822,
+      "counter24": 0.8766106854385388,
+      "evaluated": 70204,
+      "ink": 0.24776615216602094,
+      "iou": [
+       0.5214161540727326,
+       0.5127510057631447,
+       0.548844098333265,
+       0.5584595344006996
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22200,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "37b88ebab154d7aa95d665b33d32e9bd180d7dc96f1510766fc5a4c4596c4747",
+   "strict": false
+  },
+  "frame-fixed/book-frame-fixed": {
+   "accepted": 28428,
+   "candidates": 32137,
+   "excluded": 3709,
+   "extra_vetoes": 2,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 267,
+      "otfBefore": 268,
+      "otfImproved": 1,
+      "ttfAfter": 267,
+      "ttfBefore": 268,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 328,
+      "otfBefore": 329,
+      "otfImproved": 1,
+      "ttfAfter": 325,
+      "ttfBefore": 326,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 360,
+      "ttfBefore": 361,
+      "ttfImproved": 1
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookFrameFixed",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 381,
+    "external": 2,
+    "gap_location": 3,
+    "invalid": 1,
+    "iou128": 10,
+    "iou16": 84,
+    "iou24": 8,
+    "iou48": 4,
+    "ivs_family": 411,
+    "location": 113,
+    "mincho_collapsed": 6,
+    "mincho_confused": 39,
+    "new_counters": 11,
+    "opened_counters": 98,
+    "proximity": 3,
+    "white128": 87,
+    "white24": 2823
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 55,
+      "bases": 5057,
+      "collapsed": 61,
+      "confused": 2871,
+      "counter24": 0.8746561478175118,
+      "evaluated": 70204,
+      "ink": 0.24736821371703455,
+      "iou": [
+       0.5220846969946142,
+       0.5130757161707724,
+       0.5483584103772774,
+       0.5585637427882191
+      ],
+      "pairs": 8261,
+      "t_gaps": 1178,
+      "topology": 21532,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 53,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8750086499204207,
+      "evaluated": 70204,
+      "ink": 0.24729992442257917,
+      "iou": [
+       0.5220835628900051,
+       0.5130887112743724,
+       0.5483745122784482,
+       0.558649239468298
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21760,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2863,
+      "counter24": 0.87639282995363,
+      "evaluated": 70204,
+      "ink": 0.24735653364000992,
+      "iou": [
+       0.5220900392195431,
+       0.5129844762230471,
+       0.5492754470395487,
+       0.558285365967307
+      ],
+      "pairs": 8261,
+      "t_gaps": 1173,
+      "topology": 21417,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 87,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2850,
+      "counter24": 0.8767474048442907,
+      "evaluated": 70204,
+      "ink": 0.24728831819081054,
+      "iou": [
+       0.522088712624123,
+       0.5129961857941074,
+       0.5492907075478877,
+       0.5583744411862525
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21650,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 76,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2875,
+      "counter24": 0.8756183623343827,
+      "evaluated": 70204,
+      "ink": 0.2472594710978343,
+      "iou": [
+       0.522031187438661,
+       0.5129661541539186,
+       0.5486645349826839,
+       0.5584521075280947
+      ],
+      "pairs": 8261,
+      "t_gaps": 1169,
+      "topology": 21597,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 74,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2865,
+      "counter24": 0.8760399190549493,
+      "evaluated": 70204,
+      "ink": 0.247192895487952,
+      "iou": [
+       0.5220300948557899,
+       0.5129789949471347,
+       0.5486831568115925,
+       0.5585362750188589
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21826,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "eb2eb16f8487712b04c625d77cc97b2fc1af2322dc81c50c1f166db809057f9e",
+   "strict": false
+  },
+  "frame/book-frame": {
+   "accepted": 29371,
+   "candidates": 32137,
+   "excluded": 2766,
+   "extra_vetoes": 2,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 267,
+      "otfBefore": 268,
+      "otfImproved": 1,
+      "ttfAfter": 267,
+      "ttfBefore": 268,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 328,
+      "otfBefore": 329,
+      "otfImproved": 1,
+      "ttfAfter": 325,
+      "ttfBefore": 326,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 360,
+      "ttfBefore": 361,
+      "ttfImproved": 1
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookFrame",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 363,
+    "external": 2,
+    "gap_location": 3,
+    "invalid": 1,
+    "iou128": 37,
+    "iou16": 44,
+    "iou24": 2,
+    "iou48": 6,
+    "ivs_family": 314,
+    "location": 110,
+    "mincho_collapsed": 2,
+    "mincho_confused": 32,
+    "new_counters": 8,
+    "opened_counters": 99,
+    "proximity": 3,
+    "white128": 90,
+    "white24": 1977
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 55,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2866,
+      "counter24": 0.8734796975830867,
+      "evaluated": 70204,
+      "ink": 0.24770074720070806,
+      "iou": [
+       0.5227258558044832,
+       0.5136829574635607,
+       0.549120948603748,
+       0.5593210114506246
+      ],
+      "pairs": 8261,
+      "t_gaps": 1178,
+      "topology": 21533,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 53,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2859,
+      "counter24": 0.8744550550134939,
+      "evaluated": 70204,
+      "ink": 0.24767020169067153,
+      "iou": [
+       0.5227063308188675,
+       0.5136711821986452,
+       0.5491081705361215,
+       0.5593188770212334
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21738,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2862,
+      "counter24": 0.8752854868849055,
+      "evaluated": 70204,
+      "ink": 0.24768992200553294,
+      "iou": [
+       0.5227304663279757,
+       0.5135917764993473,
+       0.5500409052308458,
+       0.5590537591543703
+      ],
+      "pairs": 8261,
+      "t_gaps": 1173,
+      "topology": 21417,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 88,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2850,
+      "counter24": 0.8761937716262975,
+      "evaluated": 70204,
+      "ink": 0.24765938649881974,
+      "iou": [
+       0.5227106389814015,
+       0.5135795292713394,
+       0.5500250469450579,
+       0.5590529435577231
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21629,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 76,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2872,
+      "counter24": 0.8745459577265022,
+      "evaluated": 70204,
+      "ink": 0.24759219854165287,
+      "iou": [
+       0.5226759299873679,
+       0.5135775534110592,
+       0.54939783749931,
+       0.5592257077764705
+      ],
+      "pairs": 8261,
+      "t_gaps": 1169,
+      "topology": 21598,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 74,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2864,
+      "counter24": 0.875555632426449,
+      "evaluated": 70204,
+      "ink": 0.2475628227010853,
+      "iou": [
+       0.5226563843235758,
+       0.5135657494322704,
+       0.5493862832207709,
+       0.5592236769491482
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21805,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "05a12a27283d158c07dbb5cec33be97f0df594093421300a10b8ce5bba14a58e",
+   "strict": false
+  },
+  "frame/wide-frame": {
+   "accepted": 28934,
+   "candidates": 32137,
+   "excluded": 3203,
+   "extra_vetoes": 2,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 267,
+      "otfBefore": 268,
+      "otfImproved": 1,
+      "ttfAfter": 267,
+      "ttfBefore": 268,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 328,
+      "otfBefore": 329,
+      "otfImproved": 1,
+      "ttfAfter": 325,
+      "ttfBefore": 326,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 360,
+      "ttfBefore": 361,
+      "ttfImproved": 1
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "WideFrame",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 461,
+    "external": 2,
+    "gap_location": 3,
+    "invalid": 1,
+    "iou128": 20,
+    "iou16": 44,
+    "iou24": 3,
+    "iou48": 1,
+    "ivs_family": 343,
+    "location": 114,
+    "mincho_confused": 32,
+    "new_counters": 24,
+    "opened_counters": 85,
+    "proximity": 3,
+    "white128": 118,
+    "white24": 2274
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2862,
+      "counter24": 0.8737219079254684,
+      "evaluated": 70204,
+      "ink": 0.24732677530357552,
+      "iou": [
+       0.5227219785786783,
+       0.513662325509624,
+       0.5491519245234774,
+       0.5594735800192655
+      ],
+      "pairs": 8261,
+      "t_gaps": 1178,
+      "topology": 21530,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 53,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2859,
+      "counter24": 0.8745026123663541,
+      "evaluated": 70204,
+      "ink": 0.24731544600089714,
+      "iou": [
+       0.5226727647990002,
+       0.5136288957456216,
+       0.5491096158890713,
+       0.5593948934600173
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21715,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 88,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2856,
+      "counter24": 0.8755623226520867,
+      "evaluated": 70204,
+      "ink": 0.2473149611738299,
+      "iou": [
+       0.5227311809165258,
+       0.5135751062681334,
+       0.5500682685668951,
+       0.5592116760242688
+      ],
+      "pairs": 8261,
+      "t_gaps": 1173,
+      "topology": 21418,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 88,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2848,
+      "counter24": 0.8762738550443795,
+      "evaluated": 70204,
+      "ink": 0.24730346782550872,
+      "iou": [
+       0.5226816189116491,
+       0.5135408608044726,
+       0.5500247170164316,
+       0.5591371082240535
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21603,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2870,
+      "counter24": 0.8747708167571868,
+      "evaluated": 70204,
+      "ink": 0.2472536195285613,
+      "iou": [
+       0.5226869155883916,
+       0.5135691185566498,
+       0.5494249864899896,
+       0.5593895064900973
+      ],
+      "pairs": 8261,
+      "t_gaps": 1169,
+      "topology": 21597,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 74,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2864,
+      "counter24": 0.8755513275101617,
+      "evaluated": 70204,
+      "ink": 0.24723976646984586,
+      "iou": [
+       0.5226370770561775,
+       0.513534701134858,
+       0.5493816042546489,
+       0.5593057730561495
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21781,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "90e7e86376c4da7552dcf7a06083228474c8d44a1ff0ce87c5e6f24a87b9e791",
+   "strict": false
+  },
+  "joint/book-combined": {
+   "accepted": 47651,
+   "candidates": 68015,
+   "excluded": 20364,
+   "extra_vetoes": 6,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 268,
+      "otfBefore": 268,
+      "otfImproved": 0,
+      "ttfAfter": 268,
+      "ttfBefore": 268,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 329,
+      "otfBefore": 329,
+      "otfImproved": 0,
+      "ttfAfter": 326,
+      "ttfBefore": 326,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 354,
+      "otfBefore": 355,
+      "otfImproved": 1,
+      "ttfAfter": 361,
+      "ttfBefore": 361,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Regular"
+   },
+   "reasons": {
+    "components": 1305,
+    "external": 7,
+    "gap_location": 48,
+    "invalid": 1,
+    "iou128": 6880,
+    "iou16": 3017,
+    "iou24": 1523,
+    "iou48": 3561,
+    "ivs_family": 1831,
+    "location": 160,
+    "mincho_collapsed": 6,
+    "mincho_confused": 246,
+    "missing_marks": 3,
+    "new_counters": 45,
+    "opened_counters": 104,
+    "proximity": 48,
+    "white128": 218,
+    "white24": 9034
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2861,
+      "counter24": 0.8741977337600554,
+      "evaluated": 70204,
+      "ink": 0.2466770138373104,
+      "iou": [
+       0.521511087465894,
+       0.5126483152167517,
+       0.5478793886087379,
+       0.5578784441812336
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 22162,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 55,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2880,
+      "counter24": 0.8721288224712882,
+      "evaluated": 70204,
+      "ink": 0.249647820043319,
+      "iou": [
+       0.5212206226853947,
+       0.512322594363473,
+       0.5485806463379254,
+       0.5579030048705079
+      ],
+      "pairs": 8261,
+      "t_gaps": 1218,
+      "topology": 21525,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 54,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2821,
+      "counter24": 0.8760163304847247,
+      "evaluated": 70204,
+      "ink": 0.24886419385505826,
+      "iou": [
+       0.5226190974764954,
+       0.5137611252069245,
+       0.5497042057761774,
+       0.5599767145732395
+      ],
+      "pairs": 8261,
+      "t_gaps": 1177,
+      "topology": 21813,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 58,
+      "confused": 2853,
+      "counter24": 0.8759883047006107,
+      "evaluated": 70204,
+      "ink": 0.24666584434914382,
+      "iou": [
+       0.5215159143290438,
+       0.5125551169744063,
+       0.5487961869476857,
+       0.5576190523818768
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 22058,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 53,
+      "confused": 2873,
+      "counter24": 0.8737177158475617,
+      "evaluated": 70204,
+      "ink": 0.2496249263632661,
+      "iou": [
+       0.5212576346551417,
+       0.5122471497749802,
+       0.5495048006316869,
+       0.5576439001921977
+      ],
+      "pairs": 8261,
+      "t_gaps": 1208,
+      "topology": 21407,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 89,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2812,
+      "counter24": 0.877703193661119,
+      "evaluated": 70204,
+      "ink": 0.2488494114964411,
+      "iou": [
+       0.5226562133862648,
+       0.5136928377041198,
+       0.5506247396833307,
+       0.5597548141267799
+      ],
+      "pairs": 8261,
+      "t_gaps": 1172,
+      "topology": 21706,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 59,
+      "confused": 2867,
+      "counter24": 0.8752291673873188,
+      "evaluated": 70204,
+      "ink": 0.24658157713183984,
+      "iou": [
+       0.521464823488022,
+       0.5125442906626059,
+       0.5481535544762143,
+       0.5577841612214474
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 22214,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 76,
+      "bases": 5057,
+      "collapsed": 50,
+      "confused": 2885,
+      "counter24": 0.8737440987773877,
+      "evaluated": 70204,
+      "ink": 0.24955702269795846,
+      "iou": [
+       0.5211818642132505,
+       0.5122272377379982,
+       0.5487234765267968,
+       0.5577932419809845
+      ],
+      "pairs": 8261,
+      "t_gaps": 1207,
+      "topology": 21587,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 75,
+      "bases": 5057,
+      "collapsed": 55,
+      "confused": 2825,
+      "counter24": 0.8770798021377426,
+      "evaluated": 70204,
+      "ink": 0.24877300948608333,
+      "iou": [
+       0.5225807341102243,
+       0.5136685397942204,
+       0.5498670854135976,
+       0.559898560316432
+      ],
+      "pairs": 8261,
+      "t_gaps": 1168,
+      "topology": 21872,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "6ecf97fe378082543095ce1852aa97542517e50754ea1383462eb87ebacb1f77",
+   "strict": false
+  },
+  "joint/book-combined-light": {
+   "accepted": 50547,
+   "candidates": 68040,
+   "excluded": 17493,
+   "extra_vetoes": 10,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 282,
+      "otfBefore": 282,
+      "otfImproved": 0,
+      "ttfAfter": 279,
+      "ttfBefore": 280,
+      "ttfImproved": 1
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 341,
+      "otfBefore": 342,
+      "otfImproved": 1,
+      "ttfAfter": 333,
+      "ttfBefore": 334,
+      "ttfImproved": 1
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 388,
+      "otfBefore": 388,
+      "otfImproved": 0,
+      "ttfAfter": 393,
+      "ttfBefore": 393,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Light"
+   },
+   "reasons": {
+    "components": 1373,
+    "declared": 1,
+    "external": 11,
+    "gap_location": 31,
+    "invalid": 1,
+    "iou128": 5343,
+    "iou16": 2523,
+    "iou24": 1299,
+    "iou48": 2700,
+    "ivs_family": 1648,
+    "location": 181,
+    "mincho_collapsed": 6,
+    "mincho_confused": 208,
+    "missing_marks": 8,
+    "new_counters": 32,
+    "opened_counters": 134,
+    "proximity": 30,
+    "white128": 165,
+    "white24": 7746
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 46,
+      "confused": 2931,
+      "counter24": 0.8325152203701456,
+      "evaluated": 70204,
+      "ink": 0.22291170705360125,
+      "iou": [
+       0.5002812516600464,
+       0.4900838076069268,
+       0.5280660354831667,
+       0.5315814862835355
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21593,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 111,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2931,
+      "counter24": 0.8309570888403233,
+      "evaluated": 70204,
+      "ink": 0.22566900362294676,
+      "iou": [
+       0.5010321683115339,
+       0.4908209549677033,
+       0.5298747852393082,
+       0.5335461941694295
+      ],
+      "pairs": 8261,
+      "t_gaps": 1387,
+      "topology": 20881,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 109,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2889,
+      "counter24": 0.8348394706259865,
+      "evaluated": 70204,
+      "ink": 0.22504192315529675,
+      "iou": [
+       0.5020034677987215,
+       0.4918182540661244,
+       0.5306518068595403,
+       0.5350538370678364
+      ],
+      "pairs": 8261,
+      "t_gaps": 1363,
+      "topology": 21169,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 44,
+      "confused": 2927,
+      "counter24": 0.8309763842376499,
+      "evaluated": 70204,
+      "ink": 0.2229049662045422,
+      "iou": [
+       0.5003237730960903,
+       0.49003956933683446,
+       0.5289122605431292,
+       0.5310751908362713
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21456,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 122,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2933,
+      "counter24": 0.829244169905608,
+      "evaluated": 70204,
+      "ink": 0.22564815031746843,
+      "iou": [
+       0.5011014191911926,
+       0.4908048559536711,
+       0.5307099484604805,
+       0.5330392672551822
+      ],
+      "pairs": 8261,
+      "t_gaps": 1378,
+      "topology": 20749,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 120,
+      "bases": 5057,
+      "collapsed": 40,
+      "confused": 2889,
+      "counter24": 0.833214762888029,
+      "evaluated": 70204,
+      "ink": 0.22502784566277345,
+      "iou": [
+       0.5020741287663847,
+       0.49180394374171293,
+       0.531499265491789,
+       0.5345627071340999
+      ],
+      "pairs": 8261,
+      "t_gaps": 1352,
+      "topology": 21040,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 47,
+      "confused": 2944,
+      "counter24": 0.8323969063226164,
+      "evaluated": 70204,
+      "ink": 0.22283495072647216,
+      "iou": [
+       0.5002142473710325,
+       0.4900085706721388,
+       0.5283851942360627,
+       0.5312016295918904
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21641,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 125,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2932,
+      "counter24": 0.8308708771199667,
+      "evaluated": 70204,
+      "ink": 0.22558879405918397,
+      "iou": [
+       0.5009847545310998,
+       0.4907645532909692,
+       0.5300176232805524,
+       0.5332052714926719
+      ],
+      "pairs": 8261,
+      "t_gaps": 1369,
+      "topology": 20937,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 123,
+      "bases": 5057,
+      "collapsed": 43,
+      "confused": 2895,
+      "counter24": 0.8347438521036384,
+      "evaluated": 70204,
+      "ink": 0.2249636096714037,
+      "iou": [
+       0.5019534466800465,
+       0.4917599109423204,
+       0.5308280603322798,
+       0.5347100244819453
+      ],
+      "pairs": 8261,
+      "t_gaps": 1344,
+      "topology": 21223,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "8c86825d6bcd85bc4d8c02088188206bc8507e0ec594fae87f4e61730606c299",
+   "strict": false
+  },
+  "joint/book-combined-medium": {
+   "accepted": 44785,
+   "candidates": 67915,
+   "excluded": 23130,
+   "extra_vetoes": 3,
+   "families": 5057,
+   "freetype": [
+    2,
+    14,
+    2
+   ],
+   "grids": [
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 270,
+      "otfBefore": 270,
+      "otfImproved": 0,
+      "ttfAfter": 269,
+      "ttfBefore": 269,
+      "ttfImproved": 0
+     },
+     "grid": [
+      256,
+      0.0
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 319,
+      "otfBefore": 319,
+      "otfImproved": 0,
+      "ttfAfter": 319,
+      "ttfBefore": 319,
+      "ttfImproved": 0
+     },
+     "grid": [
+      384,
+      0.25
+     ]
+    },
+    {
+     "added": {},
+     "counts": {
+      "glyphs": 2706,
+      "otfAfter": 346,
+      "otfBefore": 346,
+      "otfImproved": 0,
+      "ttfAfter": 348,
+      "ttfBefore": 348,
+      "ttfImproved": 0
+     },
+     "grid": [
+      512,
+      0.5
+     ]
+    }
+   ],
+   "optical": {
+    "finish": "BookCombined",
+    "response": "Balanced",
+    "weight": "Medium"
+   },
+   "reasons": {
+    "components": 1103,
+    "external": 4,
+    "gap_location": 50,
+    "invalid": 1,
+    "iou128": 8706,
+    "iou16": 2795,
+    "iou24": 1731,
+    "iou48": 4185,
+    "ivs_family": 1991,
+    "location": 147,
+    "mincho_collapsed": 10,
+    "mincho_confused": 244,
+    "missing_marks": 8,
+    "new_counters": 45,
+    "opened_counters": 83,
+    "proximity": 50,
+    "white128": 237,
+    "white24": 10827
+   },
+   "results": {
+    "engine": [
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 62,
+      "confused": 2744,
+      "counter24": 0.910404026475455,
+      "evaluated": 70204,
+      "ink": 0.2772591899894396,
+      "iou": [
+       0.5324659704911731,
+       0.5233006686759841,
+       0.5579325075389997,
+       0.5603983924637651
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 23008,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 130,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2762,
+      "counter24": 0.9095060834798194,
+      "evaluated": 70204,
+      "ink": 0.28051081422465907,
+      "iou": [
+       0.5307883896475282,
+       0.5216466566128057,
+       0.5571017123559832,
+       0.5584083842325852
+      ],
+      "pairs": 8261,
+      "t_gaps": 1051,
+      "topology": 22490,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 134,
+      "bases": 5057,
+      "collapsed": 57,
+      "confused": 2707,
+      "counter24": 0.9116420174440653,
+      "evaluated": 70204,
+      "ink": 0.27951123075623546,
+      "iou": [
+       0.532720277900234,
+       0.5235746514111529,
+       0.5587591484972491,
+       0.5609974717640008
+      ],
+      "pairs": 8261,
+      "t_gaps": 1007,
+      "topology": 22747,
+      "valid": 70203
+     }
+    ],
+    "otf": [
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 56,
+      "confused": 2744,
+      "counter24": 0.9090736718723067,
+      "evaluated": 70204,
+      "ink": 0.27724753013044323,
+      "iou": [
+       0.5324176265072794,
+       0.5233480259776118,
+       0.5585517896871912,
+       0.5603259639151532
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 23009,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 163,
+      "bases": 5057,
+      "collapsed": 51,
+      "confused": 2765,
+      "counter24": 0.9082824940543894,
+      "evaluated": 70204,
+      "ink": 0.280481451735495,
+      "iou": [
+       0.5307501837543971,
+       0.5216956556315289,
+       0.5577287419770246,
+       0.5583149434004169
+      ],
+      "pairs": 8261,
+      "t_gaps": 1041,
+      "topology": 22483,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 164,
+      "bases": 5057,
+      "collapsed": 51,
+      "confused": 2704,
+      "counter24": 0.9103304431765294,
+      "evaluated": 70204,
+      "ink": 0.27949339904091597,
+      "iou": [
+       0.5326912187806024,
+       0.5236310286682647,
+       0.5593895219452949,
+       0.5609437301770327
+      ],
+      "pairs": 8261,
+      "t_gaps": 1003,
+      "topology": 22749,
+      "valid": 70203
+     }
+    ],
+    "ttf": [
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 60,
+      "confused": 2746,
+      "counter24": 0.9101810851324109,
+      "evaluated": 70204,
+      "ink": 0.2771551003954155,
+      "iou": [
+       0.5324288238932137,
+       0.5233213283854754,
+       0.5581160844442538,
+       0.5602924902339245
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 23131,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 155,
+      "bases": 5057,
+      "collapsed": 52,
+      "confused": 2761,
+      "counter24": 0.9095920617420066,
+      "evaluated": 70204,
+      "ink": 0.28041232927055804,
+      "iou": [
+       0.5307554915099509,
+       0.5216582268062964,
+       0.5571090002832882,
+       0.5583361397617983
+      ],
+      "pairs": 8261,
+      "t_gaps": 1034,
+      "topology": 22605,
+      "valid": 70203
+     },
+     {
+      "ai_gj_topology": 157,
+      "bases": 5057,
+      "collapsed": 54,
+      "confused": 2703,
+      "counter24": 0.9113668866412805,
+      "evaluated": 70204,
+      "ink": 0.27941110933476393,
+      "iou": [
+       0.5326850838263102,
+       0.5235907319595001,
+       0.5588082825983026,
+       0.5609170212299861
+      ],
+      "pairs": 8261,
+      "t_gaps": 990,
+      "topology": 22866,
+      "valid": 70203
+     }
+    ]
+   },
+   "sha256": "20cb14b90593c3d2a444fec32b49df4bc619aa93658bdd897861b2222e09f3c3",
+   "strict": false
+  }
+ },
+ "samples": "Rows are [original at this weight, all local changes, selected changes]. IoU order 128 48 24 16. Counts are warning glyphs or IVS pairs."
+}

@@ -95,6 +95,95 @@ def make_kage(folder, source, finish=False):
     )
 
 
+def make_workshop(folder, source):
+    """Extract CSP-safe same-origin resources from the portable proof."""
+    html, tail = source.read_text().split("<style>", 1)
+    css, tail = tail.split("</style>", 1)
+    body, tail = tail.split("<script>", 1)
+    program, end = tail.rsplit("</script>", 1)
+    if not all(mark in program for mark in ('"programs":', '"atlas":', '"GJ006632"')):
+        raise ValueError("missing workshop")
+    html = html.replace("script-src 'unsafe-inline'", "script-src 'self'").replace(
+        "style-src 'unsafe-inline'", "style-src 'self'"
+    )
+    body = body.replace(
+        'href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md"',
+        'href="../proof/"',
+    )
+    body = body.replace(
+        '<a href="#parts">原稿へ戻る ↑</a>',
+        '<a href="../">筆端の実験室</a><a href="#parts">原稿へ戻る ↑</a>',
+    )
+    folder.mkdir(exist_ok=True)
+    (folder / "index.html").write_text(
+        html
+        + '<link rel="stylesheet" href="workshop.css">'
+        + body
+        + '<script defer src="workshop.js"></script>'
+        + end
+    )
+    (folder / "workshop.css").write_text(css.strip() + "\n")
+    (folder / "workshop.js").write_text(program.strip() + "\n")
+
+
+def make_reader(folder, source):
+    """Verify the offline reader and serve the two assets only on this route."""
+    before, rest = source.read_text().split("<style>", 1)
+    css, rest = rest.split("</style>", 1)
+    body, program = rest.split("<script>", 1)
+    code, end = program.rsplit("</script>", 1)
+    settings = "const spec = "
+    blobs = "let local = "
+    i = code.index(settings)
+    j = code.index(blobs)
+    after = code.index(";\n", j) + 1
+    spec = json.loads(code[i + len(settings) : j].strip().removesuffix(";"))
+    local = json.loads(code[j + len(blobs) : after - 1])
+    folder.mkdir(exist_ok=True)
+    for item in ["wasm", "pack"]:
+        data = b64decode(local[item], validate=True)
+        if spec[item] != {
+            "file": item + ".bin",
+            "size": len(data),
+            "hash": digest(data),
+        }:
+            raise ValueError("reader asset mismatch")
+        (folder / (item + ".bin")).write_bytes(data)
+    if not local["worker"].startswith('"use strict";') or spec["worker"] != "worker.js":
+        raise ValueError("reader worker missing")
+    if spec["studio"] != "https://moji.sorane.dev/kage-editor/":
+        raise ValueError("unexpected Studio")
+    (folder / "worker.js").write_text(local["worker"])
+    (folder / "reader.js").write_text(
+        code[:j].replace("https://moji.sorane.dev/kage-editor/", "/kage-editor/")
+        + blobs
+        + "null;"
+        + code[after:]
+    )
+    (folder / "reader.css").write_text(css)
+    before = (
+        before.replace("style-src 'unsafe-inline'", "style-src 'self'")
+        .replace("script-src 'unsafe-inline'", "script-src 'self'")
+        .replace(
+            "worker-src blob:; connect-src 'none'",
+            "worker-src 'self'; connect-src 'self'",
+        )
+    )
+    if "'unsafe-inline'" in before or "worker-src 'self'" not in before:
+        raise ValueError("incorrect reader policy")
+    body = body.replace("<!--HOME-->", '<a href="../">実験室</a>').replace(
+        "<!--MORE-->",
+        '<a href="../workshop/">一画の校正</a><a href="../finish/">筆端の試し刷り</a>',
+    )
+    (folder / "index.html").write_text(
+        before
+        + '<link rel="stylesheet" href="reader.css">'
+        + body
+        + '<script defer src="reader.js"></script>'
+        + end
+    )
+
+
 def make_proofs(folder, source):
     """Split the self-contained proof into same-origin assets for the site CSP."""
     head, rest = source.read_text().split("<style>", 1)
@@ -224,6 +313,33 @@ def write(source, folder):
         if html.count(hook) != 1:
             raise ValueError("missing proof navigation")
         html = html.replace(hook, '<a href="proof/">外字の校正台</a>' + hook)
+    if (source / "workshop.html").is_file():
+        make_workshop(folder / "workshop", source / "workshop.html")
+        hook = '<a href="proof/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing proof book")
+        html = html.replace(hook, '<a href="workshop/">一画の校正</a>' + hook)
+        index = folder / "proof" / "index.html"
+        page = index.read_text()
+        target = '<a id="finish"'
+        if page.count(target) != 1:
+            raise ValueError("no return path in prior proof book")
+        page = page.replace(
+            target, '<a href="../workshop/">一画の校正</a><a id="finish"'
+        )
+        index.write_text(page)
+    if (source / "read.html").is_file():
+        make_reader(folder / "read", source / "read.html")
+        hook = '<a href="workshop/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing workshop")
+        html = html.replace(hook, '<a href="read/">印字から作字</a>' + hook)
+        index = folder / "workshop" / "index.html"
+        body = index.read_text()
+        tab = '<a href="#parts">原稿</a>'
+        if body.count(tab) != 1:
+            raise ValueError("workshop menu")
+        index.write_text(body.replace(tab, '<a href="../read/">印字から作字</a>' + tab))
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
     extra = {p.name for p in files.glob("*.bin")} - chunks

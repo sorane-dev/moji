@@ -1,6 +1,6 @@
 # KAGE 校正室　原稿を直すか、描画で補うか
 
-**最初に取り込む価値が高いのは、生成した定義を複数の書体と実際のフォントで再検査する工程です。** 同じ字のどこに問題が残ったかまで比べると、描画側で直せる問題を原稿に書き込まずに済みます。次に、明朝の太さと CFF 出力を選択できる試作を提案します。
+**最初に取り込む価値が高いのは、生成した定義を複数の書体と実際のフォントで再検査する工程です。** 同じ字のどこに問題が残ったかまで比べると、描画側で直せる問題を原稿に書き込まずに済みます。明朝の太さを選択できる実装に加え、[新たに原稿を起こす作字台](ink-lab-read.md)と[一画を修正する試し刷り](ink-lab-frame.md)を用意しました。
 
 [校正室をダウンロード](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/kage.html) ・ [CLI の差分と手順](../presets/ink-lab/kage-build.zip) ・ [コード](../scripts/inklab/kage_bench/) ・ [全検査の数値](../presets/ink-lab/kage-checks.json) ・ [追試手順](#手元で試す)
 
@@ -21,6 +21,8 @@ HTML は保存してブラウザで開くとオフラインで動きます。以
 GJ006562 の変更は `1:12:13:49.5:112:49.5:150` → `1:12:13:49.5:112:49.5:148.5`。標準で現行の比較用スコアは 0.84419 → 0.85679、重なりの IoU は 0.82600 → 0.82700。IoU の差は小さくても、閉じていた白が一つ開きます。変更前後とも `needs_review` です。**正しい字形と判定した件数はゼロ**です。
 
 ## 四つの issue への提案
+
+**追試した版**　[#63](https://github.com/sorane-dev/moji/issues/63) の置換、[#64](https://github.com/sorane-dev/moji/issues/64) の CFF、[#65](https://github.com/sorane-dev/moji/issues/65) の小サイズの評価と [TTF](https://github.com/sorane-dev/moji/pull/69)・[CFF](https://github.com/sorane-dev/moji/pull/70) のヒントは本流に入っています。下記の差分 ZIP と表にある CFF は2,048単位の初期試作です。現在の1,000単位 CFF を使う場合は[一画の校正の実ファイル比較](ink-lab-frame.md)を参照してください。
 
 **現在の実装**　[外字の校正台と全巻の検査結果](ink-lab-proof.md) と [エンジン・Studio の追試手順](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md) を公開しました。[#64](https://github.com/sorane-dev/moji/issues/64) は [#68](https://github.com/sorane-dev/moji/pull/68) で本流に入り、以後の検査は `--format ttf` と `--format otf` を使っています。
 

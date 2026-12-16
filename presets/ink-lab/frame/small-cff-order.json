@@ -1,0 +1,238 @@
+{
+ "plain": {
+  "test": {
+   "plainNative": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "plainDefault": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoNative": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoDefault": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "all": {
+   "plainNative": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "plainDefault": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoNative": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoDefault": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "default": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "default-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "full": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "full-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "none": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "none-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  }
+ },
+ "trial": {
+  "test": {
+   "plainNative": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "plainDefault": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoNative": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoDefault": {
+    "ordered": 6330,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "all": {
+   "plainNative": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "plainDefault": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoNative": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   },
+   "autoDefault": {
+    "ordered": 6720,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "default": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "default-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "full": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "full-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "none": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  },
+  "none-dom": {
+   "original": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   },
+   "hint": {
+    "ordered": 160,
+    "equal": 0,
+    "reversed": 0
+   }
+  }
+ }
+}

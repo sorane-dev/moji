@@ -1,5 +1,7 @@
 # 作字実験室　漢字・かな・崩し字を別々の単位で学ぶ
 
+**[作字台で「嵐」を読む](ink-lab-read.md)** では、一字の画像から二つの部品を選んで KAGE 原稿を組む。 [一画の校正](ink-lab-frame.md) では、外字16字を例に、同じ位置で原稿の修正案と書体の違いを比べられる。
+
 **[筆端の試し刷り](ink-lab-finish.md)** では KAGE の各画に鱗、左右の払い、はねの曲線を生成。書き出した TTF・CFF と定義の変更案67件で検査した。[「永」の拡大](../presets/ink-lab/finish-hook.png) ・ [試し刷りと16組の見比べ](../presets/ink-lab/finish.html)
 
 **[KAGE 校正室](ink-lab-kage.md)** では学んだ黒みを Rust の描画に戻し、定義の変更が本当に必要な字を絞った。[1行の修正を拡大](../presets/ink-lab/kage-review.png) ・ [3ウェイトと異体字を見比べる校正室](../presets/ink-lab/kage.html) ・ [#62〜65への提案と実装](ink-lab-kage.md#四つの-issue-への提案)

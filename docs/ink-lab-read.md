@@ -1,0 +1,119 @@
+# 一字の印字から、直せる KAGE 原稿を作る
+
+「嵐」の画像を渡すと「山」と「風」を見つけ、二つの部品の名前と位置を KAGE で返します。画の形は部品に、筆端の仕上げは描画エンジンに任せます。すでに書かれた漢字を手掛かりに新しく原稿を起こす実験です。左右か上下に分かれる漢字を対象にしています。
+
+[作字台を保存して試す](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/read.html) ・ [Rust で「嵐」を追試](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader) ・ [既存の外字の一画を校正する](ink-lab-frame.md) ・ [研究の背景](ink-lab-research.md)
+
+![二つの部品を選び、同じ原稿を明朝とゴシックで比較する作字台](../presets/ink-lab/parts/reader.png)
+
+## 最初に試す三つの操作
+
+1. **「嵐」を読む。** HTML を保存してブラウザで開きます。見本の印字に近いか、明朝で筆端を描き足すとどうなるか、ゴシックでも読めるかを見ます。「部品の使い方」を「印字の形」に替えると、同じ「山」にも違う部品名と枠を選ぶ様子が分かります。
+2. **「恫」を直す。** 最初の案は「忄」を「亻」と誤ります。左の部品に「忄」を指定し、偏の形 `u5fc4-01` を選び、「自動で配置」を押します。標準の明朝にすき間ができても、ゴシックで隣り合う箇所が残ります。「隣接を拡大」で同じ場所を比べ、枠や部品の選択を見直します。「一つ戻す」で直前の案に戻れます。
+3. **自分の字を試す。** 「手元の一字を使う」で、正方形の明るい地に黒い一字、端末のフォントで印字した漢字、手書きのどれかを選びます。分割方向や色分けを修正したり、部品をドラッグしたりできます。正しい部品がない時は、無理に合わせず候補を保留してください。
+
+![恫の偏を人が選び、機械が配置を再検討したところ](../presets/ink-lab/parts/correction.png)
+
+ブラウザ内で動きます。**画像の送信や審査の登録はありません。** KAGE 定義はコピー、部品と依存先は JSON、筆端を含む輪郭は SVG で保存できます。Studio のリンクを開くと原稿と参照部品を URL の末尾で編集画面に渡します。画像は含みません。漢字を入力した場合と見本では、その文字自身とそれを参照する候補を除きます。画像だけの入力には除外する文字コードがありません。
+
+### 「嵐」の実行結果
+
+```text
+99:0:0:1:-5:201:152:u5c71-03$99:0:0:3:46:203:202:u98a8-j
+```
+
+`99` は部品参照。最初の矩形に「山」、次の矩形に「風」を置きます。部品の余白も枠に含むため、座標が0〜200をわずかに超えても、そのまま墨がはみ出すとは限りません。作字台は実際の曲線の端を検査します。
+
+## 何を学習したか
+
+* **分ける。** 82,470件の二部品構成で、左右か上下かと墨の各画素がどちらの部品に属するかを学習しました。斜めに入り組む偏と旁を一本の切断線で分ける必要がありません。
+* **見つける。** KAGE で位置や太さが変化した印影、Noto Serif JP、Noto Sans JP、BIZ UD明朝の印字を使い、同じ部品の特徴を近づけました。大きな辞書から部品を絞り、作字台には32,722候補、9,456文字分と依存先を含む39,561定義を収録しました。
+* **使い方を覚える。** 学習用の親字3,395字を使い、どの部品か、その位置ではどの変種かを二段に分けて選びました。訓練例自身の使用分は頻度から引きます。親字の文字コードから正解名を引く特徴は使いません。
+* **試し刷りする。** 各側8候補の組み合わせを Rust で描き、最大8案の枠を調整します。「部品の使い方」は学んだ部品の第1組を保ちます。「印字の形」は再描画を重視します。表示している重なり率は正解確率を意味しません。
+
+[分割モデル](../presets/ink-lab/parts/split/) ・ [部品の識別モデル](../presets/ink-lab/parts/model/) ・ [順序の学習](../scripts/inklab/kage_bench/parts_lab/form_train.py) ・ [Rust と WebAssembly](https://github.com/sorane-dev/moji/tree/b414db20a8a6d0bc5f611b001b5891e5f0554769/experiments/part-reader)
+
+## 何がどれだけ当たるか
+
+### 印字から部品名を読む
+
+左右・上下の区別と、両側の部品の文字コードをすべて第1候補で当てた数です。1書体あたり431字。ここでは変種の記号や座標までの一致は求めていません。先に画像から部品を探す段階だけを測りました。
+
+| 書体 | 幾何で分割・照合 | 分割だけ学習 | 分割と識別を学習 | 学習と印影を併用 |
+| --- | ---: | ---: | ---: | ---: |
+| Noto Serif JP | 248 | 283 | **364** | 358 |
+| BIZ UD明朝 | 270 | 303 | **378** | 372 |
+| Noto Sans JP | 242 | 273 | 322 | **346** |
+| しっぽり明朝 | 235 | 274 | **359** | 354 |
+
+同じ組み合わせと同じ方向を学習で見た字を除くと418字です。4書体合計で幾何だけの965件から、分割と識別を学習した場合の1,387件へ増えました。差は25.24ポイント。親字単位で取り直した95%区間は21.59〜28.95ポイントです。追加2,762字では6,038件から9,114件でした。個々の子部品は既知の場合があります。[分割、照合、対象文字の内訳](../presets/ink-lab/parts/reading.json)
+
+### 描き直しても、正しい部品を選べるか
+
+ここからは、学習に使わなかった**しっぽり明朝**の画像だけを入力しました。元の定義は採点時に使い、対象の親字を子部品や孫部品に使う案も除いています。入力書体と、生成したゴシックに対応する Noto Sans JP の2通りで印字の重なり（128px の IoU）を計りました。
+
+| 418字の第1案 | 方向と二部品が一致 | 変種と版も一致 | 明朝の重なり | ゴシックの重なり |
+| --- | ---: | ---: | ---: | ---: |
+| 大きな辞書、幾何で候補を選ぶ | 246 | 38 | 0.710 | 0.615 |
+| 大きな辞書、学習と印影を併用 | 317 | 41 | **0.732** | **0.629** |
+| 作字台、印字の形を優先 | 320 | 41 | 0.725 | 0.626 |
+| 作字台、部品の使い方を優先 | **367** | **245** | 0.714 | 0.621 |
+
+比較するなら前半2行、後半2行のそれぞれです。辞書を絞った作字台では、使い方を学ぶと変種と版の一致が **41字から245字**に増えました。位置は別に評価しています。参照の名前に近づくほど、画素の重なりは少し落ちました。同じ輪郭に複数の名前がある場合も、異なる名前は不一致です。
+
+追加2,762字では作字台の二部品の一致が2,129字から2,478字へ、変種と版の一致が228字から1,671字へ増えました。候補なしは本試験2字、追加18字で、いずれも分母に含めています。辞書の部品から組める二部品字に対象を制限した値です。任意の漢字全体や、実在しない外字、かな、崩し字への成功率には読み替えられません。
+
+[大きな辞書の418字](../presets/ink-lab/parts/compose-test.json) ・ [追加2,762字](../presets/ink-lab/parts/compose-extra.json) ・ [作字台の418字](../presets/ink-lab/parts/test-report.json) ・ [追加2,762字](../presets/ink-lab/parts/extra-report.json)
+
+
+## 部品は合っていても、すき間は合わない
+
+![恫の境目を拡大。ゴシックだけで一画が隣り合う](../presets/ink-lab/parts/contact.png)
+
+部品名を固定し、どこに配置するかだけを変えました。128px で案を作り、別の192px の格子で元の KAGE と候補の双方を描いて検査します。明朝・筆端を生成した明朝・ゴシックのどれかで、二部品の墨が濃度128以上で同じ画素に乗るか、縦横斜めに隣り合ったら「接する」と数えました。枠外の判定はベジェ曲線の極値を使います。
+
+| 同じ416字での検査 | 接する | 元になかった接触 | 元にあった接触が消える | 枠外に墨 |
+| --- | ---: | ---: | ---: | ---: |
+| 元の KAGE | 165 | — | — | 1 |
+| 部品の使い方を優先した第1案 | 255 | 152 | 33 | 137 |
+| 明朝を再配置 | 240 | 137 | 43 | 141 |
+| さらにゴシック・枠外を考慮 | 100 | **37** | **114** | 1 |
+
+「元になかった」「消える」は同じ書体同士で比較し、一つでも該当する字の数です。両方に該当する字があります。元の部品名と版まで一致した245字に限定しても、新しい接触は84→21字、消えた接触は22→63字です。すべて離せばよいわけではありません。
+
+明朝を再配置すると、しっぽり明朝への重なりは 0.714 → 0.720。ゴシックと枠外も気にすると 0.695 に下がりました。**印字の近さ、部品の正しさ、別書体での接触はそれぞれ違う判断です。** 自動配置は手で呼び出す別案とし、最初の案を残して比較できるようにしました。
+
+[印字を優先した再配置](../presets/ink-lab/parts/test-spacing.json) ・ [ゴシックも検査する再配置](../presets/ink-lab/parts/test-guarded.json) ・ [元の定義との比較と95%区間](../presets/ink-lab/parts/test-air.json) ・ [再検査のコード](../scripts/inklab/kage_bench/parts_lab/air_report.py)
+
+## 追試する
+
+小さな試験は [Rust 版の手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#readme) から始められます。保存版に含まれる辞書と印字1字を、HTML を実行せずに抽出できます。ブラウザは追加の通信が要らない WebAssembly 版です。32,722候補の圧縮辞書は11,499,378バイト、SHA-256 は `11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d` です。
+
+学習はこのブランチの Python、描画は [b414db2 の Rust](https://github.com/sorane-dev/moji/tree/b414db20a8a6d0bc5f611b001b5891e5f0554769) を使います。`ENGINE` に別チェックアウトの場所、`DUMP` に GlyphWiki のダンプ、`GJZIP` に GJ 参照書体の ZIP を設定します。[手本の準備](ink-lab-finish.md#追試する)を済ませ、リポジトリのルートから実行します。学習には ROCm 版の PyTorch を使いました。配布したチェックポイントを使う場合は `model` と `split` を `$PARTSLAB` にコピーし、`encoder` と `partition` の学習を省略できます。
+
+```sh
+export PYTHONPATH="$PWD/scripts/inklab"
+export PARTSLAB="$PWD/work/inklab/composition"
+m=kage_bench.parts_lab
+cargo build --manifest-path "$ENGINE/Cargo.toml" --locked --release \
+  -p moji-kage-cli --bin moji-kage --features definition-review
+cli="${CARGO_TARGET_DIR:-$ENGINE/target}/release/moji-kage"
+python -m "$m.library" "$DUMP"
+"$cli" component-atlas --dump "$DUMP" --params "$ENGINE/presets/mincho-v6.json" \
+  --names "$PARTSLAB/names.txt" --out "$PARTSLAB/source"
+python -m "$m.pairs"
+python -m "$m.sourceset" "$ENGINE/crates/moji-kage-editor/public/gj-catalog.json" "$GJZIP"
+python -m "$m.encoder"
+python -m "$m.lookup" --device cpu
+python -m "$m.partition"
+for group in val test extra
+do
+  python -m "$m.bench" --set "$group"
+done
+python -m "$m.seam"
+python -m "$m.report" "$PARTSLAB/reading.json"
+```
+
+作字台の辞書は [compact.py](../scripts/inklab/kage_bench/parts_lab/compact.py)、学習と照合は [form_train.py](../scripts/inklab/kage_bench/parts_lab/form_train.py)、[reader_check.py](../scripts/inklab/kage_bench/parts_lab/reader_check.py)、[reader_audit.py](../scripts/inklab/kage_bench/parts_lab/reader_audit.py) です。正確な版を再現するには元のダンプ、手本の版、学習・推論の環境を合わせてください。検査記録にはハッシュを残しています。
+
+印字見本は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)、部品の元データは [GlyphWiki](https://glyphwiki.org/) です。保存版に出典と利用条件を含めました。推定した字形は、戸籍や行政手続での字体の認定には使えません。

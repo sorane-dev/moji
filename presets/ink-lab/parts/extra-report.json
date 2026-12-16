@@ -1,0 +1,256 @@
+{
+ "total": 2762,
+ "suite": "extra",
+ "library": {
+  "bytes": 23711960,
+  "sha256": "5fa90ea33aec34e81cbc75591c1d60f59dbd8c3f52d98d31c8f09ff8083e0398",
+  "compressed": 11499378,
+  "compressedSha256": "11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d",
+  "parts": 32722,
+  "labels": 9456,
+  "definitions": 39561,
+  "atlas": "a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759",
+  "networks": {
+   "model": "8343e8edd4dcfd170afe6259c98a2a6ed9fbb559d6c04ad5e14d46c0a5813b42",
+   "split": "b8ec4140699dafe81bbc80baa6a1835ff50559f2e71225d8934ed12eb537b0ca"
+  }
+ },
+ "models": "ab03d1f69795759e2b503d1093518aa9f5fa07b17bc4618652bcda0cc0c42dcb",
+ "parentBootstrap": 4000,
+ "seed": 377,
+ "readouts": {
+  "control": {
+   "programs": "f78a52a10b00cdc8a436e2393a51a0c78068a714164328eade141301f030adc5",
+   "replay": "c4f00f4c5ce007bfe7dbb8938acbcb246ca1dcd7a13b6e1ffa8082785a460de0",
+   "keptFirstPair": 1095
+  },
+  "batch": {
+   "programs": "9f405b0acdc3e420505f44043496328f66317796060ea962b32e4ee47f857ed1",
+   "replay": "3bf1e2aa61e0314c04a7ca88d4e3b84707951d6e239898d734adfd3656f88bef",
+   "keptFirstPair": 2744
+  }
+ },
+ "comparison": {
+  "offered": {
+   "previous": 2744,
+   "proposed": 2744,
+   "gains": 0,
+   "losses": 0,
+   "mean": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "both": {
+   "previous": 2129,
+   "proposed": 2478,
+   "gains": 389,
+   "losses": 40,
+   "mean": 0.12635771180304128,
+   "ci95": [
+    0.11223750905141203,
+    0.14083997103548154
+   ]
+  },
+  "bothOrRunner": {
+   "previous": 2233,
+   "proposed": 2520,
+   "gains": 297,
+   "losses": 10,
+   "mean": 0.10391020999275886,
+   "ci95": [
+    0.09268645908761766,
+    0.11549601737871108
+   ]
+  },
+  "any": {
+   "previous": 2391,
+   "proposed": 2558,
+   "gains": 173,
+   "losses": 6,
+   "mean": 0.06046343229543809,
+   "ci95": [
+    0.05141202027516292,
+    0.06951484431571325
+   ]
+  },
+  "exactVariants": {
+   "previous": 228,
+   "proposed": 1671,
+   "gains": 1468,
+   "losses": 25,
+   "mean": 0.5224475018102824,
+   "ci95": [
+    0.502896451846488,
+    0.5412744388124547
+   ]
+  },
+  "unversioned": {
+   "previous": 264,
+   "proposed": 1906,
+   "gains": 1680,
+   "losses": 38,
+   "mean": 0.5944967414916728,
+   "ci95": [
+    0.5749456915278783,
+    0.6136857349746561
+   ]
+  },
+  "exactTop8": {
+   "previous": 917,
+   "proposed": 1814,
+   "gains": 899,
+   "losses": 2,
+   "mean": 0.32476466328747283,
+   "ci95": [
+    0.30738595220854453,
+    0.3425054308472122
+   ]
+  },
+  "bestOf8": {
+   "previous": 0.7254072803391873,
+   "proposed": 0.7298395158463283,
+   "higher": 636,
+   "lower": 332,
+   "mean": 0.004432235507141005,
+   "ci95": [
+    0.0036730797632649943,
+    0.00520680829482205
+   ]
+  },
+  "shippori.iou128": {
+   "previous": 0.7228099533542204,
+   "proposed": 0.708931343088226,
+   "higher": 581,
+   "lower": 1557,
+   "mean": -0.013878610265994401,
+   "ci95": [
+    -0.015411177207228156,
+    -0.012433601279523072
+   ]
+  },
+  "shippori.sameCounts": {
+   "previous": 571,
+   "proposed": 591,
+   "gains": 148,
+   "losses": 128,
+   "mean": 0.00724112961622013,
+   "ci95": [
+    -0.004706734250543085,
+    0.01955104996379435
+   ]
+  },
+  "shippori.sameInkAtHalf": {
+   "previous": 1140,
+   "proposed": 1120,
+   "gains": 233,
+   "losses": 253,
+   "mean": -0.00724112961622013,
+   "ci95": [
+    -0.023533671252715424,
+    0.008689355539464157
+   ]
+  },
+  "shippori.sameCountersAtHalf": {
+   "previous": 1622,
+   "proposed": 1653,
+   "gains": 219,
+   "losses": 188,
+   "mean": 0.011223750905141203,
+   "ci95": [
+    -0.0032585083272990588,
+    0.02570601013758146
+   ]
+  },
+  "shippori.countError": {
+   "previous": 1.6027033550567222,
+   "proposed": 1.5428433502293024,
+   "higher": 586,
+   "lower": 632,
+   "mean": -0.05986000482741976,
+   "ci95": [
+    -0.10198527636978039,
+    -0.014355539464156393
+   ]
+  },
+  "shippori.iou24": {
+   "previous": 0.7334383766721401,
+   "proposed": 0.7189251207371014,
+   "higher": 699,
+   "lower": 1333,
+   "mean": -0.014513255935038865,
+   "ci95": [
+    -0.01651533856461944,
+    -0.012497374643147948
+   ]
+  },
+  "sans.iou128": {
+   "previous": 0.6398224939015669,
+   "proposed": 0.6339565378002827,
+   "higher": 894,
+   "lower": 1217,
+   "mean": -0.005865956101284268,
+   "ci95": [
+    -0.007186096365647806,
+    -0.0046521530119381215
+   ]
+  },
+  "sans.sameCounts": {
+   "previous": 529,
+   "proposed": 542,
+   "gains": 130,
+   "losses": 117,
+   "mean": 0.004706734250543085,
+   "ci95": [
+    -0.0065170166545981175,
+    0.015568428674873281
+   ]
+  },
+  "sans.sameInkAtHalf": {
+   "previous": 978,
+   "proposed": 983,
+   "gains": 186,
+   "losses": 181,
+   "mean": 0.0018102824040550326,
+   "ci95": [
+    -0.011585807385952208,
+    0.015206372194062274
+   ]
+  },
+  "sans.sameCountersAtHalf": {
+   "previous": 1574,
+   "proposed": 1637,
+   "gains": 255,
+   "losses": 192,
+   "mean": 0.02280955829109341,
+   "ci95": [
+    0.007965242577842143,
+    0.03729181752353367
+   ]
+  },
+  "sans.countError": {
+   "previous": 1.8552980931692014,
+   "proposed": 1.7830074825006033,
+   "higher": 539,
+   "lower": 596,
+   "mean": -0.07229061066859763,
+   "ci95": [
+    -0.1168295920830316,
+    -0.026909847936278042
+   ]
+  },
+  "sans.iou24": {
+   "previous": 0.6509790985072131,
+   "proposed": 0.6444065145063046,
+   "higher": 840,
+   "lower": 1169,
+   "mean": -0.006572584000908531,
+   "ci95": [
+    -0.008058903467452291,
+    -0.005007283262185087
+   ]
+  }
+ },
+ "scope": "Same quantized image networks, candidates per slot and fitting budget. First pair saved by a model fitted on other characters vs image-driven choice. The structural target is an explicit KAGE root. A matching name does not guarantee a matching design."
+}

@@ -16,9 +16,23 @@ PROOFS = {
     "proof": tuple(VARIANTS),
     "exact": ("book",),
     "family": ("book", "book-light", "book-medium"),
+    "joint": ("book-combined", "book-combined-light", "book-combined-medium"),
     "fixed": ("book-fixed",),
+    "frame": ("book-frame", "wide-frame"),
+    "frame-fixed": ("book-frame-fixed",),
+    "combined": (
+        "book-combined",
+        "wide-combined",
+        "book-combined-light",
+        "book-combined-medium",
+    ),
 }
-BASES = {"book-light": "light", "book-medium": "medium"}
+BASES = {
+    "book-light": "light",
+    "book-medium": "medium",
+    "book-combined-light": "light",
+    "book-combined-medium": "medium",
+}
 LANES = ("", "-ttf", "-otf")
 
 

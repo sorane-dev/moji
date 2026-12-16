@@ -13,6 +13,21 @@ TRIALS = [
         "作字と校正",
         [
             (
+                "read",
+                "印字から作字",
+                "印字から二つの参照部品を推定し、配置や分け方を直してKAGE原稿にする。手元の画像や手書きも使える",
+            ),
+            (
+                "workshop",
+                "一画の校正",
+                "部品の置き換えと画の直し方を比べる。縦画の足を左右一緒に描いて、囲みの内白を調べる",
+            ),
+            (
+                "proofs",
+                "外字の校正台",
+                "同じ一画を直した候補を明朝とゴシックで校正し、書き出し後の違いを確認する",
+            ),
+            (
                 "finish",
                 "筆端の試し刷り",
                 "同じKAGE定義から、現行、学習案A・Bを描き分ける。試作外字の1点修正を画面で試し、1行の差と筆端の変更を確かめる",
@@ -195,6 +210,9 @@ def build(root=ROOT, include_proofs=True):
         ("nibs", "nibs"),
         ("kage", "kage"),
         ("finish", "finish"),
+        ("read", "read"),
+        ("workshop", "workshop"),
+        ("proofs", "proofs"),
         ("compose", "compose"),
         ("family", "family"),
         ("syllables", "syllables"),

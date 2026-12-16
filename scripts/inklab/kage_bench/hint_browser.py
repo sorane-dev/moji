@@ -18,13 +18,13 @@ from .hint_read import HOME, METHODS, paths, SIZES
 PRINT = "日目言書田回朝鬱驚鑑譲水小心永森"
 SIDE = 32
 assert len(PRINT) == 16
-TEST = """async({sizes,chars,methods,side})=>{
+TEST = """async({sizes,chars,methods,side,cff})=>{
     const frames=[];
     const c=document.querySelector("canvas");
     c.width=side*chars.length;c.height=side*sizes.length;
     for(const style of methods){
         const name="Trial"+style;
-        const face=new FontFace(name,'url("/'+style+'.ttf")',{style:'normal',weight:'400'});
+        const face=new FontFace(name,'url("/'+style+(cff.includes(style)?'.otf':'.ttf')+'")',{style:'normal',weight:'400'});
         document.fonts.add(face);
         await face.load();
         const cx=c.getContext("2d",{willReadFrequently:true});
@@ -79,7 +79,7 @@ def shrink(src, target):
             )
 
 
-def render(browser, folder, label, tag, methods):
+def render(browser, folder, label, tag, methods, *, cff=()):
     page = browser.new_page(viewport={"width": 800, "height": 600}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -88,14 +88,15 @@ def render(browser, folder, label, tag, methods):
         url = route.request.url
         if url == "https://trial.test/":
             route.fulfill(status=200, content_type="text/html", body="<canvas></canvas>")
-        elif url in ["https://trial.test/" + m + ".ttf" for m in methods]:
-            route.fulfill(status=200, content_type="font/ttf", path=folder / url.split("/")[-1])
+        elif url in ["https://trial.test/" + m + (".otf" if m in cff else ".ttf") for m in methods]:
+            file = folder / url.split("/")[-1]
+            route.fulfill(status=200, content_type="font/" + file.suffix[1:], path=file)
         else:
             route.abort()
 
     page.route("**/*", respond)
     page.goto("https://trial.test/")
-    a = page.evaluate(TEST, dict(sizes=SIZES, chars=PRINT, methods=methods, side=SIDE))
+    a = page.evaluate(TEST, dict(sizes=SIZES, chars=PRINT, methods=methods, side=SIDE, cff=list(cff)))
     assert not errors
     screenshots = []
     for method in methods:

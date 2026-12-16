@@ -1,0 +1,17 @@
+{
+  "out": "split",
+  "device": "cuda",
+  "batch": 128,
+  "steps": 7200,
+  "check": 240,
+  "width": 24,
+  "lr": 0.002,
+  "seed": 817,
+  "selected": {
+    "step": 2640,
+    "loss": 0.3103800415992737,
+    "layout": 1.0,
+    "pixel": 0.9979233645260766,
+    "both": 0.9979233645260766
+  }
+}
