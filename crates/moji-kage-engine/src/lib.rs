@@ -4,6 +4,7 @@
 //! suitable for SVG export, rasterization, and OpenType/TrueType font compilation.
 
 pub mod analyze;
+pub mod aperture;
 pub mod boolean;
 pub mod brush;
 pub(crate) mod geometry;
