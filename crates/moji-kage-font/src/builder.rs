@@ -22,7 +22,8 @@ use write_fonts::types::{
 };
 
 use crate::FontBuildError;
-use crate::cff::{CffGlyphData, bezpath_to_cff_glyph, build_cff_table};
+use crate::cff::{CffGlyphData, bezpath_to_cff_glyph_with_hinting, build_cff_table};
+use crate::cff_hint::{CffHinting, CffPrivateHintParams};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
@@ -77,6 +78,7 @@ pub struct FontBuildOptions {
     pub quad_tolerance_em: f64,
     pub has_overlaps: bool,
     pub tt_hinting: TrueTypeHinting,
+    pub cff_hinting: CffHinting,
 }
 
 impl Default for FontBuildOptions {
@@ -100,6 +102,7 @@ impl Default for FontBuildOptions {
             quad_tolerance_em: 0.5,
             has_overlaps: true,
             tt_hinting: TrueTypeHinting::None,
+            cff_hinting: CffHinting::Auto,
         }
     }
 }
@@ -760,21 +763,39 @@ pub fn build_otf(
     }
 
     let m = &options.metrics;
-    let notdef_glyph = bezpath_to_cff_glyph(".notdef", &notdef_kage_path(), m, None)?;
+    let cff_hint = options.cff_hinting;
+    let notdef_glyph =
+        bezpath_to_cff_glyph_with_hinting(".notdef", &notdef_kage_path(), m, None, cff_hint)?;
 
     #[cfg(feature = "parallel")]
     let built_entries: Vec<CffGlyphData> = {
         use rayon::prelude::*;
         entries
             .par_iter()
-            .map(|entry| bezpath_to_cff_glyph(&entry.name, &entry.path, m, entry.advance_width))
+            .map(|entry| {
+                bezpath_to_cff_glyph_with_hinting(
+                    &entry.name,
+                    &entry.path,
+                    m,
+                    entry.advance_width,
+                    cff_hint,
+                )
+            })
             .collect::<Result<Vec<_>, _>>()?
     };
 
     #[cfg(not(feature = "parallel"))]
     let built_entries: Vec<CffGlyphData> = entries
         .iter()
-        .map(|entry| bezpath_to_cff_glyph(&entry.name, &entry.path, m, entry.advance_width))
+        .map(|entry| {
+            bezpath_to_cff_glyph_with_hinting(
+                &entry.name,
+                &entry.path,
+                m,
+                entry.advance_width,
+                cff_hint,
+            )
+        })
         .collect::<Result<Vec<_>, _>>()?;
 
     let glyph_bboxes: Vec<Option<Bbox>> = built_entries.iter().map(|g| g.bbox).collect();
@@ -791,6 +812,15 @@ pub fn build_otf(
     cff_glyphs.push(notdef_glyph);
     cff_glyphs.extend(built_entries);
 
+    let private_hints = match cff_hint {
+        CffHinting::None => None,
+        CffHinting::Auto => Some(CffPrivateHintParams::from_glyphs(
+            &cff_glyphs,
+            m,
+            options.weight_class >= 700,
+        )),
+    };
+
     let cff_bytes = build_cff_table(
         &shared.ps_name,
         &shared.glyph_order,
@@ -801,6 +831,7 @@ pub fn build_otf(
         &options.family_name,
         &shared.full_name,
         &options.copyright,
+        private_hints.as_ref(),
     )?;
 
     let num_glyphs = total_glyphs as u16;
