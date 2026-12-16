@@ -39,6 +39,12 @@ cargo check -p moji-kage-editor --target wasm32-unknown-unknown --features ink-p
 (cd crates/moji-kage-editor && trunk serve --features ink-proof)
 ```
 
+### 囲みを一対で描く
+
+`terminal-trace` を有効にすると、`--finish book-frame` は囲みの足だけを、`book-combined` は鱗・払い・はねと囲みの足を同じ原稿で描く。`wide-frame` と `wide-combined` は標準のみ。`book-fixed`、`wide-fixed`、`book-frame-fixed` は学習標本の中央値で形を固定した対照。
+
+GJ006562 で下の囲みに注目。左の縦画だけを短くする案に加え、下の横画から左右の縦画がどのくらい突き出すかを、横画の両端・周辺の白・密度などから**左右一緒に**予測する。片方が狭いときに反対側をどの程度保つかが書体設計の問題になる。編集画面は三つの比較方法（筆端・囲み・両方）と四つの書体条件で確認できる。`--finish-plan` の条件が変わるため、二つの単独の選別結果を合成することはできない。
+
 ## 定義生成のあとに行う検査
 
 `moji-kage-ai::endpoint` に、警告の位置に近い単独の画の端を動かす探索を追加した。これは機械学習による字形復元とは区別する。端点以外や共通部品には手を加えない。直線の縦横を保ち、最大12点、0.5刻み、移動距離1.5以内を調べる。次に、直したい場所が改善し、別の箇所を壊さないか検査する。
@@ -68,9 +74,49 @@ python scripts/definition_draft.py crates/moji-kage-editor/public/gj-catalog.jso
 
 この手順は原稿のSHA-256、差分の範囲、検査結果の対応を確認し、別IDでStudioに取り込めるファイルを作る。`proof-` から始まるIDは正式な図形名ではない。既存のレビュー、公開データ、カタログは更新しない。
 
+## 印刷字から部品を読む二つの用途
+
+同じ部品候補を使って、既存の原稿を直す仕事と、原稿がない字を組む仕事を別々に試せる。検索器の学習とデータの作り方は[部品の実験](https://github.com/sorane-dev/moji/tree/feat/ink-lab/scripts/inklab/kage_bench/parts_lab)を参照。`component-atlas` が部品辞書の印影を出力し、`parts_lab` の検索器が左右・上下を判定して、順序のついた部品名と矩形の候補を返す。Rust の `moji_kage_ai::structure` がこれを実際に描き直して絞る。
+
+### 既存の生成外字がある場合
+
+候補 JSONL の各行は `figure` に図形名、`source` に元のKAGE文字列の SHA-256、`drafts` に候補の配列を持つ。候補の `id` は行内で一意、`confidence` は検索用のスコア、`parts` は `name` と `rect`（左・上・右・下）の配列。`confidence` は承認の確率を表さない。
+
+`--spacing` を指定すると、展開した私用コピーの結合した角や縦横線を保ったまま画間を調整する。`--graft-count` を指定すると、近くの一画、あるいは部品単位の変更も試す。子部品は書き換えない。`--frame-checks` は単独の囲み2条件と筆端との併用4条件を追加し、14条件を試す。
+
+```sh
+q=work/terminal/repair
+mkdir -p "$q"
+"$cli" review-definitions --dump "$DUMP" --acgjm "$ACGJM" \
+  --ai-catalog crates/moji-kage-editor/public/gj-catalog.json \
+  --mincho-params presets/mincho-v6.json --gothic-params presets/gothic-v4.json \
+  --component-proposals "$QUERIES" --fit-count 8 --print-count 2 \
+  --spacing 0.18 --graft-count 32 --frame-checks \
+  --proofs-dir "$q/fonts" --out "$q/review.json"
+python scripts/check_definition_prints.py "$q/review.json" "$q/fonts" \
+  "$ACGJM" "$q/free.json" --extra --finalists
+python scripts/definition_draft.py crates/moji-kage-editor/public/gj-catalog.json \
+  "$q/review.json" "$q/free.json"
+```
+
+最後のコマンドは候補を表示する。`--glyph`、`--tile`、`--out` を加えると一画限定の下書きを保存できる。証拠となった画と原稿行の対応、カタログのハッシュ、検査した候補のハッシュを再照合する。たとえば GJ006632 の小さな「口」の横画に、長さと始終筆の役割を移す案がある。GJ007393 で下の「取」に当たる10行を替える案は、印刷の検査を通ってもこの出力に含めない。
+
+### 既存の原稿を見せない場合
+
+`parts_lab.compositor` の出力先を `SOURCE` とする。`--png` で正方形に収めた白地の黒字1字を指定することもできる。`ink.bin` は一辺128画素、白が0、黒が255の印影を順に連結したもの。JSONL の各行は `ink` にこの1枚の SHA-256、`drafts` に候補を持つ。任意の `omit` は除外するUnicodeスカラー値。直接参照、位置変種、版指定、別の部品を介した参照のいずれからも対象の `uXXXX` を展開できないようにする。評価時に検索器でも対象を候補から除く。
+
+```sh
+"$cli" compose-ink --dump "$DUMP" \
+  --mincho-params presets/mincho-v6.json --gothic-params presets/gothic-v4.json \
+  --queries "$SOURCE/net-blend.jsonl" --masks "$SOURCE/ink.bin" \
+  --out "$SOURCE/net-blend"
+```
+
+`drafts.jsonl` に選んだ2行の `root` と解決した子部品 `dependencies`、次点、2書体の輪郭を返す。`prints.bin` は各行の明朝・ゴシックの順。候補がない行では原稿は `null`、2枚は白紙。選別には明朝しか使わない。ゴシックも同じ原稿から出せることを確認し、部品や字種の取り違えがないか目視する。読み取りは左右・上下の二部品に限定される。
+
 ## フォントとしての検査
 
-[ウェイト #62](https://github.com/sorane-dev/moji/issues/62) に対応する試作。出力には [部品解決 #67](https://github.com/sorane-dev/moji/pull/67) と [CFF #68](https://github.com/sorane-dev/moji/pull/68) を含む本流の処理を使う。書体名はウェイトごとの旧式ファミリー名、共通の組版用ファミリー名とサブファミリー名、`OS/2.usWeightClass` を検査する。[小サイズのヒント #65](https://github.com/sorane-dev/moji/issues/65) は[別の実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-kage.md)で扱った。ここでの輪郭検査とヒント命令の効き目は別に測る。
+[ウェイト #62](https://github.com/sorane-dev/moji/issues/62) に対応する試作。出力には [部品解決 #67](https://github.com/sorane-dev/moji/pull/67) と [CFF #68](https://github.com/sorane-dev/moji/pull/68) を含む本流の処理を使う。書体名はウェイトごとの旧式ファミリー名、共通の組版用ファミリー名とサブファミリー名、`OS/2.usWeightClass` を検査する。[小サイズのヒント #65](https://github.com/sorane-dev/moji/issues/65) には[本流の実装 #69](https://github.com/sorane-dev/moji/pull/69)がある。既定はヒントなし。TTFで `--tt-hinting stem-grid` を選ぶこともできる。ここでの輪郭検査とヒント命令の効き目は別に測る。
 
 `IPAMJ` は `ipamjm00601.zip`。全巻を複数回生成するため数時間かかる。再現用のフル実行は、数GB以上の空きがある場所を指定する。各段階のコマンドは標準出力から確認できる。
 
