@@ -8,7 +8,7 @@ use clap::ValueEnum;
 use kurbo::{BezPath, Shape};
 use moji_kage_engine::{
     GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, remove_overlaps_checked,
-    render_glyph, render_gothic_glyph,
+    render_gothic_strokes,
 };
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
@@ -89,6 +89,7 @@ impl CliTrueTypeHinting {
 }
 
 pub struct BuildFontArgs {
+    pub weight: crate::weight::Weight,
     pub dump: PathBuf,
     pub out: PathBuf,
     pub glyphs: Option<PathBuf>,
@@ -151,6 +152,8 @@ pub struct VolumeManifest {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FontBuildManifest {
+    pub weight: crate::weight::Weight,
+    pub weight_class: u16,
     pub style: String,
     pub format: String,
     pub tt_hinting: String,
@@ -184,21 +187,22 @@ struct GidReach {
 }
 
 enum StyleRenderConfig {
-    Mincho(RenderOptions),
+    Mincho(RenderOptions, crate::weight::Config),
     Gothic(GothicRenderOptions),
 }
 
 impl StyleRenderConfig {
-    fn render<S: GlyphStore + ?Sized>(
-        &self,
-        store: &S,
-        kage_name: &str,
-    ) -> Result<BezPath, String> {
+    fn render(&self, exp: &ExpandResult) -> Result<BezPath, String> {
         match self {
-            Self::Mincho(opts) => render_glyph(store, kage_name, opts).map_err(|e| e.to_string()),
-            Self::Gothic(opts) => {
-                render_gothic_glyph(store, kage_name, opts).map_err(|e| e.to_string())
-            }
+            Self::Mincho(opts, ink) => ink.outline(&exp.strokes, opts),
+            Self::Gothic(opts) => render_gothic_strokes(&exp.strokes, opts),
+        }
+        .map_err(|e| e.to_string())
+    }
+    fn metadata(&self) -> (&'static str, u16) {
+        match self {
+            Self::Mincho(_, ink) => ink.name(),
+            Self::Gothic(_) => crate::weight::Weight::Regular.metadata(),
         }
     }
 }
@@ -809,7 +813,7 @@ fn build_single_volume(
             let exp = expand_glyph(&glyph_store, &target.kage_name, 12);
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
-            let raw = render_cfg.render(&glyph_store, &target.kage_name)?;
+            let raw = render_cfg.render(&exp)?;
             let aw = determine_advance_width(&target, &raw, upem);
             let empty_raw = raw.elements().is_empty();
 
@@ -948,11 +952,13 @@ fn build_single_volume(
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
     };
+    let (style_name, weight_class) = render_cfg.metadata();
     let font_opts = FontBuildOptions {
+        weight_class,
         family_name: family_en.clone(),
-        style_name: "Regular".to_string(),
+        style_name: style_name.to_owned(),
         family_name_ja: family_ja.clone(),
-        style_name_ja: family_ja.as_ref().map(|_| "Regular".to_string()),
+        style_name_ja: family_ja.as_ref().map(|_| style_name.to_owned()),
         version_str: version_str.clone(),
         metrics,
         panose,
@@ -1106,6 +1112,7 @@ pub fn run_build_font(
     gothic_params: Option<GothicParams>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let total_t0 = Instant::now();
+    let ink = crate::weight::Config::new(args.weight, args.style == CliStyle::Gothic)?;
     let mut store = load_dump_with_history(&args.dump)?;
 
     let (ai_match_kinds, ai_frozen) = if let Some(ref cat_path) = args.ai_catalog {
@@ -1149,11 +1156,14 @@ pub fn run_build_font(
         .unwrap_or_default();
 
     let render_cfg = match args.style {
-        CliStyle::Mincho => StyleRenderConfig::Mincho(RenderOptions {
-            params: mincho_params.unwrap_or_default(),
-            max_depth: 12,
-            remove_overlaps: false,
-        }),
+        CliStyle::Mincho => StyleRenderConfig::Mincho(
+            RenderOptions {
+                params: mincho_params.unwrap_or_default(),
+                max_depth: 12,
+                remove_overlaps: false,
+            },
+            ink,
+        ),
         CliStyle::Gothic => StyleRenderConfig::Gothic(GothicRenderOptions {
             params: gothic_params.unwrap_or_default(),
             max_depth: 12,
@@ -1411,6 +1421,7 @@ pub fn run_build_font(
                     CliStyle::Mincho => "BunsenMincho",
                     CliStyle::Gothic => "BunsenGothic",
                 };
+                let prefix = format!("{prefix}{}", args.weight.suffix());
                 let ext = args.format.as_str();
 
                 // Volume 1: MJ
@@ -1495,7 +1506,8 @@ pub fn run_build_font(
 
     let manifest_path = args.manifest.unwrap_or_else(|| {
         if args.set == CliFontSet::All && args.glyphs.is_none() {
-            args.out.join("manifest.json")
+            args.out
+                .join(format!("manifest{}.json", args.weight.suffix()))
         } else {
             let s = args.out.to_string_lossy();
             PathBuf::from(format!("{s}.manifest.json"))
@@ -1504,6 +1516,8 @@ pub fn run_build_font(
 
     let total_seconds = total_t0.elapsed().as_secs_f64();
     let full_manifest = FontBuildManifest {
+        weight: args.weight,
+        weight_class: args.weight.metadata().1,
         style: match args.style {
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
@@ -1806,7 +1820,10 @@ mod tests {
                 ref_advance_width: 2048,
             },
         ];
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
         let manifest = build_single_volume(
             &store,
             None,
@@ -1881,7 +1898,10 @@ mod tests {
                 ref_advance_width: 2048,
             },
         ];
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
         let manifest = build_single_volume(
             &store,
             None,
@@ -1959,7 +1979,10 @@ mod tests {
                 ref_advance_width: 2048,
             },
         ];
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
         let manifest = build_single_volume(
             &store,
             None,
