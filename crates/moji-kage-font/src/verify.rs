@@ -13,6 +13,22 @@ use skrifa::outline::{
 use crate::FontBuildError;
 use crate::builder::IvsMapping;
 
+/// CFF hinting diagnostics parsed from `CFF ` Private DICT and Type 2 CharStrings.
+#[derive(Debug, Clone, Serialize)]
+pub struct CffHintingReport {
+    pub language_group: Option<i32>,
+    pub blue_values: Vec<i32>,
+    pub std_hw: Option<i32>,
+    pub std_vw: Option<i32>,
+    pub stem_snap_h: Vec<i32>,
+    pub stem_snap_v: Vec<i32>,
+    pub hinted_glyphs: usize,
+    pub total_h_stems: usize,
+    pub total_v_stems: usize,
+    pub hintmask_glyphs: usize,
+    pub cntrmask_glyphs: usize,
+}
+
 /// Structural, table, outline, and mapping verification report for a built TTF or OTF font.
 #[derive(Debug, Clone, Serialize)]
 pub struct FontVerificationReport {
@@ -43,6 +59,8 @@ pub struct FontVerificationReport {
     pub os2_unicode_ranges: [u32; 4],
     pub family_names: Vec<String>,
     pub file_bytes: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cff_hinting: Option<CffHintingReport>,
 }
 
 #[derive(Default)]
@@ -296,7 +314,7 @@ pub fn verify_font(
 
     let max_size_of_instructions = maxp.max_size_of_instructions().unwrap_or(0);
     let outlines = font.outline_glyphs();
-    let hinter = if !is_cff && (max_size_of_instructions > 0 || outlines.prefer_interpreter()) {
+    let hinter = if is_cff || max_size_of_instructions > 0 || outlines.prefer_interpreter() {
         Some(
             HintingInstance::new(
                 &outlines,
@@ -354,6 +372,12 @@ pub fn verify_font(
         total_quad_commands += st.quads;
     }
 
+    let cff_hinting = if is_cff {
+        Some(inspect_cff_hinting(&font, num_glyphs, units_per_em)?)
+    } else {
+        None
+    };
+
     Ok(FontVerificationReport {
         outline_format,
         num_glyphs,
@@ -382,6 +406,175 @@ pub fn verify_font(
         os2_unicode_ranges,
         family_names,
         file_bytes: font_bytes.len(),
+        cff_hinting,
+    })
+}
+
+#[derive(Default)]
+struct CffHintStatsSink {
+    h_stems: usize,
+    v_stems: usize,
+    has_hintmask: bool,
+    has_cntrmask: bool,
+}
+
+impl read_fonts::ps::charstring::CommandSink for CffHintStatsSink {
+    fn move_to(&mut self, _: read_fonts::types::Fixed, _: read_fonts::types::Fixed) {}
+    fn line_to(&mut self, _: read_fonts::types::Fixed, _: read_fonts::types::Fixed) {}
+    fn curve_to(
+        &mut self,
+        _: read_fonts::types::Fixed,
+        _: read_fonts::types::Fixed,
+        _: read_fonts::types::Fixed,
+        _: read_fonts::types::Fixed,
+        _: read_fonts::types::Fixed,
+        _: read_fonts::types::Fixed,
+    ) {
+    }
+    fn close(&mut self) {}
+    fn hstem(&mut self, _: read_fonts::types::Fixed, _: read_fonts::types::Fixed) {
+        self.h_stems += 1;
+    }
+    fn vstem(&mut self, _: read_fonts::types::Fixed, _: read_fonts::types::Fixed) {
+        self.v_stems += 1;
+    }
+    fn hint_mask(&mut self, _: &[u8]) {
+        self.has_hintmask = true;
+    }
+    fn counter_mask(&mut self, _: &[u8]) {
+        self.has_cntrmask = true;
+    }
+}
+
+fn inspect_cff_hinting(
+    font: &FontRef<'_>,
+    num_glyphs: u16,
+    units_per_em: u16,
+) -> Result<CffHintingReport, FontBuildError> {
+    let cff_table = font
+        .cff()
+        .map_err(|e| FontBuildError::Build(format!("CFF table: {e}")))?;
+    let cff_bytes = cff_table.offset_data().as_bytes();
+    let top_dict_data = cff_table
+        .top_dicts()
+        .get(0)
+        .ok_or_else(|| FontBuildError::Build("missing CFF Top DICT".into()))?;
+
+    let mut private_range = None;
+    let mut fd_array_off = None;
+    for entry in read_fonts::ps::cff::dict::entries(top_dict_data, None) {
+        match entry.map_err(|e| FontBuildError::Build(format!("CFF Top DICT: {e}")))? {
+            read_fonts::ps::cff::dict::Entry::PrivateDictRange(r) => private_range = Some(r),
+            read_fonts::ps::cff::dict::Entry::FdArrayOffset(off) => fd_array_off = Some(off),
+            _ => {}
+        }
+    }
+    if private_range.is_none()
+        && let Some(off) = fd_array_off
+    {
+        let fd_bytes = cff_bytes
+            .get(off..)
+            .ok_or_else(|| FontBuildError::Build("CFF FDArray out of bounds".into()))?;
+        let fd_idx = read_fonts::ps::cff::index::Index::new(fd_bytes, false)
+            .map_err(|e| FontBuildError::Build(format!("CFF FDArray: {e}")))?;
+        if let Some(fd0) = fd_idx.get(0) {
+            for entry in read_fonts::ps::cff::dict::entries(fd0, None) {
+                if let Ok(read_fonts::ps::cff::dict::Entry::PrivateDictRange(r)) = entry {
+                    private_range = Some(r);
+                }
+            }
+        }
+    }
+
+    let mut language_group: Option<i32> = None;
+    let mut blue_values: Vec<i32> = Vec::new();
+    let mut std_hw: Option<i32> = None;
+    let mut std_vw: Option<i32> = None;
+    let mut stem_snap_h: Vec<i32> = Vec::new();
+    let mut stem_snap_v: Vec<i32> = Vec::new();
+    if let Some(range) = private_range
+        && let Some(pdict_bytes) = cff_bytes.get(range)
+    {
+        for entry in read_fonts::ps::cff::dict::entries(pdict_bytes, None) {
+            use read_fonts::ps::cff::dict::Entry::*;
+            match entry.map_err(|e| FontBuildError::Build(format!("CFF Private DICT: {e}")))? {
+                BlueValues(vals) => {
+                    for &(lo, hi) in vals.values() {
+                        blue_values.push(lo.to_i32());
+                        blue_values.push(hi.to_i32());
+                    }
+                }
+                StdHw(v) => std_hw = Some(v.to_i32()),
+                StdVw(v) => std_vw = Some(v.to_i32()),
+                StemSnapH(vals) => {
+                    stem_snap_h = vals.values().iter().map(|v| v.to_i32()).collect();
+                }
+                StemSnapV(vals) => {
+                    stem_snap_v = vals.values().iter().map(|v| v.to_i32()).collect();
+                }
+                LanguageGroup(lg) => language_group = Some(lg),
+                _ => {}
+            }
+        }
+    }
+
+    let cff_ref =
+        read_fonts::ps::cff::CffFontRef::new_cff(cff_bytes, 0, Some(i32::from(units_per_em)))
+            .map_err(|e| FontBuildError::Build(format!("CffFontRef: {e}")))?;
+    let num_subfonts = cff_ref.num_subfonts().max(1);
+    let subfonts = (0..num_subfonts)
+        .map(|idx| cff_ref.subfont(idx, &[]))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| FontBuildError::Build(format!("CFF subfont: {e}")))?;
+
+    let scan_gid = |gid_u16: u16| -> CffHintStatsSink {
+        let gid = read_fonts::types::GlyphId::new(u32::from(gid_u16));
+        let sf_idx = usize::from(cff_ref.subfont_index(gid).unwrap_or(0));
+        let sf = &subfonts[sf_idx.min(subfonts.len() - 1)];
+        let mut sink = CffHintStatsSink::default();
+        let _ = cff_ref.evaluate_charstring(sf, gid, &[], &mut sink);
+        sink
+    };
+
+    #[cfg(feature = "parallel")]
+    let per_glyph: Vec<CffHintStatsSink> = {
+        use rayon::prelude::*;
+        (0..num_glyphs).into_par_iter().map(scan_gid).collect()
+    };
+    #[cfg(not(feature = "parallel"))]
+    let per_glyph: Vec<CffHintStatsSink> = (0..num_glyphs).map(scan_gid).collect();
+
+    let mut hinted_glyphs = 0usize;
+    let mut total_h_stems = 0usize;
+    let mut total_v_stems = 0usize;
+    let mut hintmask_glyphs = 0usize;
+    let mut cntrmask_glyphs = 0usize;
+    for st in per_glyph {
+        if st.h_stems > 0 || st.v_stems > 0 {
+            hinted_glyphs += 1;
+        }
+        total_h_stems += st.h_stems;
+        total_v_stems += st.v_stems;
+        if st.has_hintmask {
+            hintmask_glyphs += 1;
+        }
+        if st.has_cntrmask {
+            cntrmask_glyphs += 1;
+        }
+    }
+
+    Ok(CffHintingReport {
+        language_group,
+        blue_values,
+        std_hw,
+        std_vw,
+        stem_snap_h,
+        stem_snap_v,
+        hinted_glyphs,
+        total_h_stems,
+        total_v_stems,
+        hintmask_glyphs,
+        cntrmask_glyphs,
     })
 }
 
