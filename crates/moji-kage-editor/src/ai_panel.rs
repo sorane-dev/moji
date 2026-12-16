@@ -16,7 +16,7 @@ use wasm_bindgen::JsCast;
 use crate::api::{post_derive_gj_or_ink, post_save_draft};
 use crate::state::{CandidateView, EditorState, LocalReviewOverride};
 
-fn trigger_file_download(filename: &str, mime: &str, content: &str) {
+pub(crate) fn trigger_file_download(filename: &str, mime: &str, content: &str) {
     if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
         let arr = js_sys::Array::new();
         arr.push(&wasm_bindgen::JsValue::from_str(content));
