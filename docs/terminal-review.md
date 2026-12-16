@@ -1,0 +1,100 @@
+# KAGEの試し刷りと外字の校正
+
+原稿の判断と、書体に応じた描画の判断を分ける。ここでは、同じ形を何度も書く縦画・横画であっても、近くの墨や、残すべき白に応じて先端の輪郭を描き分ける。複数の書体を試しても同じ位置に欠陥が残るときは、KAGE原稿の修正を検討する。どちらも既定の出力、原稿、承認記録には反映しない。
+
+[筆端の学習と対照実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md) ・ [外字の比較図と検査結果](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-proof.md) ・ [原資料の取得と利用条件](sources.md)
+
+## 最初の1字
+
+RustのCLIだけで試せる。筆端の推論にGPU、Python、対象書体の画像、文字ごとの学習表は不要。`DUMP` は版を固定した GlyphWiki の `dump_newest_only.txt` とする。以下はリポジトリのルートで実行する。
+
+```sh
+cargo build --release --locked -p moji-kage-cli --bin moji-kage \
+  --features definition-review,terminal-trace
+cli="${CARGO_TARGET_DIR:-target}/release/moji-kage"
+mkdir -p work/terminal
+for pen in original book wide
+do
+  "$cli" render --dump "$DUMP" --glyph u6c38 --params presets/mincho-v6.json \
+    --finish "$pen" --out "work/terminal/永-$pen.svg"
+done
+```
+
+「永」U+6C38 のはねと左右の払いを比べる。短い横画は「三」U+4E09、曲がった画から出るはねは「力」U+529B が例になる。`render` のほか `build-font` と `quality-audit` も同じ指定を受け取る。
+
+| 指定 | 作用 |
+| --- | --- |
+| 省略 | `--weight regular --finish original`。従来どおり明朝の標準を描く。 |
+| `--weight light`、`regular`、`medium` | 同じKAGE原稿から300・400・500の静的ウェイトを生成。`--response balanced` が既定で、線幅と筆端の変化量を画ごとに調整する。 |
+| `--finish book` | 明朝の3ウェイトで鱗・左右の払い・直線や曲線のはねに、新しい曲線を生成。 |
+| `--finish wide` | 別の手本の筆使いを、標準だけで比較する。 |
+| `--finish-plan PATH` | 原稿・展開結果・描いた輪郭・ウェイトの条件が合う対象だけで筆端を替える。未掲載や変更済みの字は元の描画に戻し、`stale` も数える。太さの選択そのものは維持する。 |
+
+`moji-kage-engine::optical` が線幅を、`finish` が切り口の先を扱う。切り口の幅・向き・近傍25点の空きなどを入力し、角や途中の点、接線を予測して3次ベジェでつなぐ。周囲の画との接触、白の開閉、TTFの2048単位とCFFの1000単位への丸めも調べる。定義の座標、部品や版の指定は変えない。ゴシックの新しい筆端はこのモデルの対象外。
+
+KAGE Studio は `ink-proof` を有効にしたビルドで「筆端の試し刷り」が使える。編集中のKAGEをその場で展開し、補正前後と各箇所を拡大比較できる。通常のSVG保存や申請データには混ぜない。部品未解決・循環・展開深度超過は表示を止める。これは選別前の描画見本で、出荷用の検査結果ではない。
+
+```sh
+cargo check -p moji-kage-editor --target wasm32-unknown-unknown --features ink-proof
+(cd crates/moji-kage-editor && trunk serve --features ink-proof)
+```
+
+## 定義生成のあとに行う検査
+
+`moji-kage-ai::endpoint` に、警告の位置に近い単独の画の端を動かす探索を追加した。これは機械学習による字形復元とは区別する。端点以外や共通部品には手を加えない。直線の縦横を保ち、最大12点、0.5刻み、移動距離1.5以内を調べる。次に、直したい場所が改善し、別の箇所を壊さないか検査する。
+
+* **範囲**　公開カタログの生成外字で、既存の原稿が見つかる字は対象から外す。元のレビュー状態を選択の根拠にしない。
+* **書体**　明朝3ウェイト、Book 3ウェイト、Wide、ゴシックの8条件。編集時の画、組み立てた輪郭、TTFとCFFの試験用グリフを検査。24pxの内白・重なりも確認する。
+* **追加検査**　FreeTypeでヒントを切り、画素数と描画位置を変えて両形式を再描画する。同じ位置に改善が続くか、新たな警告が出ないかを調べる。通過した案だけを別IDの下書きとして扱う。表示上の変化を人が見て承認するまで、原稿はそのままにする。
+* **見落とし**　例えば GJ006562 は下に白が開いても、縦画の先が尖って残る。書体特有の違いを許しながら字形を確認する必要がある。ゴシックだけで効く3字は描画側での接続処理も検討したい。
+
+下のコマンドはすべてローカルで動く。`ACGJM` はデジタル庁の参照フォントZIP、`REPERTOIRE` は[文字一覧のPDF](https://www.digital.go.jp/policies/local_governments/character-specification)。`--originals` は省略できる。指定時は `data/sources.json` の両ハッシュを確認し、`pdftotext` で図形名・仮の符号位置・該当ページを照合する。私用符号はこの版の対応付け専用。PDFと参照フォントはHTMLに含めない。
+
+```sh
+python -m pip install numpy opencv-python-headless freetype-py fonttools
+python scripts/terminal_proof.py definitions work/terminal/one \
+  --cli "$cli" --dump "$DUMP" --acgjm "$ACGJM" \
+  --originals "$REPERTOIRE" --glyph GJ006562
+```
+
+`work/terminal/one/book/proofs.html` を開く。`--glyph` を外すと全件を検査できる。出力には毎回新しいディレクトリを指定する。比較対象が1案もない場合は校正台を作れない。個別に結果だけを調べるときは `review-definitions --help` を参照。`--proofs-dir` のフォントは比較専用で、U+E000 が元原稿、それ以降が候補の並び。公的な文字コードとは関係がない。
+
+```sh
+d=work/terminal/one
+python scripts/definition_draft.py crates/moji-kage-editor/public/gj-catalog.json \
+  "$d/results.json" "$d/grids.json" --glyph GJ006562 --tile 57345 \
+  --out "$d/draft.json"
+```
+
+この手順は原稿のSHA-256、差分の範囲、検査結果の対応を確認し、別IDでStudioに取り込めるファイルを作る。`proof-` から始まるIDは正式な図形名ではない。既存のレビュー、公開データ、カタログは更新しない。
+
+## フォントとしての検査
+
+[ウェイト #62](https://github.com/sorane-dev/moji/issues/62) に対応する試作。出力には [部品解決 #67](https://github.com/sorane-dev/moji/pull/67) と [CFF #68](https://github.com/sorane-dev/moji/pull/68) を含む本流の処理を使う。書体名はウェイトごとの旧式ファミリー名、共通の組版用ファミリー名とサブファミリー名、`OS/2.usWeightClass` を検査する。[小サイズのヒント #65](https://github.com/sorane-dev/moji/issues/65) は[別の実験](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-kage.md)で扱った。ここでの輪郭検査とヒント命令の効き目は別に測る。
+
+`IPAMJ` は `ipamjm00601.zip`。全巻を複数回生成するため数時間かかる。再現用のフル実行は、数GB以上の空きがある場所を指定する。各段階のコマンドは標準出力から確認できる。
+
+```sh
+python scripts/terminal_proof.py family work/terminal/family \
+  --cli "$cli" --dump "$DUMP" --acgjm "$ACGJM" --ipamj "$IPAMJ"
+```
+
+1. `next` に未選別の各条件を描き、`--by-glyph` の判定と、`--proof-mj`、`--proof-gj` で完成したTTF・CFFを読み直した判定を別に残す。参照フォントのGIDを流用せず、符号と異体字セレクタを対応付ける。
+2. `check_finish_prints.py` が生成外字を3通りのFreeType描画で比較する。`finish_plan.py` は同じ位置の内白・点・接合部、24pxの白、4サイズの重なり、IVSの混同や消失を調べ、悪化したものを戻す。異体字の組は同じ処理にそろえる。`proof` は微小な重なりの低下を許し、`exact` は標準で4サイズのどれかが少しでも下がれば戻す。
+3. 計画で再生成し、元の結果と候補の該当行のどちらかに一致することを全件で確認する。欠落・入力変更・予期しないIVSの変化はエラーとする。
+4. `check_weight_order.py` は3ウェイトのマッピング、送り、ファミリー名と各グリフの墨量を24・192・512pxで比較する。選別後に太さが逆転した場合は `hold_family.py` で原稿に対応付け、3ウェイトと関連する異体字をまとめて戻して `family` に再生成する。墨量の順序だけで線の美しさや可読性を保証することはできない。
+
+`plans` のJSONは検査に使った書体と原稿に対する判断記録で、汎用的な良否の学習ラベルではない。字形や設定を変更したら再検査する。`trace-mincho` は指定したMJ原稿で、筆端の学習に使った評価コードと実際に描いた輪郭を照合する研究用のコマンド。
+
+## 検証環境と参照データ
+
+試験時は Rust 1.98.1、Python 3.12、NumPy 2.5.3、OpenCV 5.1.0.95、fontTools 4.69.1、freetype-py 2.5.1 と FreeType 2.14.2 を使用。Pythonパッケージの同梱ライブラリでバージョンが変わり得る。`python -c 'import freetype as f; print(f.version())'` で確認する。参照画像や原本フォントは再配布しない。
+
+| 入力 | SHA-256 |
+| --- | --- |
+| GlyphWiki dump | `a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759` |
+| IPAmj | `35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68` |
+| acgjm ZIP | `b016e08a994158adfe5a89cd7a3e893986fb10e24b1239a0e971ceaf74583ee2` |
+| GJ-2026-12-15.1 | `9043f3577dce5c60dcf59a6d8744b430b7bc69610ed770d12c539c4cd89c7d97` |
+
+モデルは[学習実験の記録・出典](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md)に従う。学習の手本は Noto Serif JP と BIZ UD明朝（SIL OFL 1.1）。画の対応付けには KanjiVG（Ulrich Apel ほか、CC BY-SA 3.0）を利用した。原稿と参照資料の条件は[出典一覧](sources.md)と各提供元の案内を確認する。

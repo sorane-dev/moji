@@ -13,6 +13,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [Rust 版 KAGE Engine と基準フォント適合ループ](docs/kage-engine.md)
 - [手書き検索エンジンの使い方と評価](docs/handwriting.md)
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
+- [KAGE の試し刷りと外字の校正](docs/terminal-review.md)　3ウェイト、学習した筆端、TTF・CFF の再検査
 
 Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [Web 版 KAGE エディター](https://moji.sorane.dev/kage-editor/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
 
