@@ -1,0 +1,15 @@
+{
+ "set": "test",
+ "source": "6346b57fee1ae32d3c40b4a7e4e8f4cf3ecbf0fa53a8c74c8d7359b03177b61d",
+ "start": 0,
+ "stop": 418,
+ "size": 418,
+ "wasm": "4f5c8f996eaa4b2f9a8675ae61b4262f4713ba048d05fe65dcddf2deb3b5d125",
+ "dictionary": "857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327",
+ "worker": "a8871bc66058fb518357ecc9fb1f8e8b69482fe10a8cfd17201fe7d01a123ee5",
+ "browser": "161.0.8217.0",
+ "displayed": 1254,
+ "otherAxis": 0,
+ "mismatches": [],
+ "maxError": 0.0
+}

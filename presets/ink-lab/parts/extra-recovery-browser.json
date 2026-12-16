@@ -1,0 +1,13 @@
+{
+ "set": "extra",
+ "source": "13f9ea0cf9ed3ea06e2b482a16bbc82394a90a31dcbb58f9fdcf96d7762dfcb5",
+ "size": 2762,
+ "wasm": "4f5c8f996eaa4b2f9a8675ae61b4262f4713ba048d05fe65dcddf2deb3b5d125",
+ "worker": "a8871bc66058fb518357ecc9fb1f8e8b69482fe10a8cfd17201fe7d01a123ee5",
+ "browser": "161.0.8217.0",
+ "dictionary": "857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327",
+ "displayed": 8282,
+ "otherAxis": 4,
+ "mismatches": [],
+ "maxError": 7.105427357601002e-15
+}
