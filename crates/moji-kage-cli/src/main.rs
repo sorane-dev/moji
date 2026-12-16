@@ -150,6 +150,8 @@ enum Command {
         cff_simplify: bool,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         cff_subroutinize: bool,
+        #[arg(long, value_enum, default_value_t = build_font::CliVerticalMode::Auto)]
+        vertical: build_font::CliVerticalMode,
         #[arg(long, default_value_t = false)]
         pack_otc: bool,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
@@ -746,6 +748,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             cff_keying,
             cff_simplify,
             cff_subroutinize,
+            vertical,
             pack_otc,
             set,
             limit,
@@ -785,6 +788,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cff_keying,
                     cff_simplify,
                     cff_subroutinize,
+                    vertical,
                     pack_otc,
                     set,
                     limit,

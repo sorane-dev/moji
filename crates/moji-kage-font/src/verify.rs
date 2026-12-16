@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use read_fonts::types::{NameId, Version16Dot16};
+use read_fonts::tables::gsub::{SingleSubst, SubstitutionSubtables};
+use read_fonts::types::{MajorMinor, NameId, Tag, Version16Dot16};
 use read_fonts::{FontRef, TableProvider};
 use serde::Serialize;
 use skrifa::MetadataProvider;
@@ -49,6 +50,22 @@ pub struct CffHintingReport {
     pub fd_private_dicts: Vec<CffFdPrivateSummary>,
 }
 
+/// Structural diagnostics for vertical writing tables (`vhea`, `vmtx`, `VORG`, `GSUB` `vert`).
+#[derive(Debug, Clone, Serialize)]
+pub struct VerticalTableReport {
+    pub has_vhea: bool,
+    pub vhea_num_long_ver_metrics: u16,
+    pub has_vmtx: bool,
+    pub has_vorg: bool,
+    pub vorg_default_y: Option<i16>,
+    pub vorg_override_count: usize,
+    pub vorg_sorted_ok: bool,
+    pub has_gsub: bool,
+    pub gsub_vert_count: usize,
+    pub gsub_scripts: Vec<String>,
+    pub gsub_invalid_target_gids: usize,
+}
+
 /// Structural, table, outline, and mapping verification report for a built TTF or OTF font.
 #[derive(Debug, Clone, Serialize)]
 pub struct FontVerificationReport {
@@ -81,6 +98,8 @@ pub struct FontVerificationReport {
     pub file_bytes: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cff_hinting: Option<CffHintingReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vertical: Option<VerticalTableReport>,
 }
 
 /// Verification report for an OpenType / TrueType font collection (`.otc` / `.ttc`).
@@ -559,6 +578,8 @@ fn verify_font_ref(
         None
     };
 
+    let vertical = Some(inspect_vertical_tables(font, is_cff, num_glyphs)?);
+
     Ok(FontVerificationReport {
         outline_format,
         num_glyphs,
@@ -588,6 +609,190 @@ fn verify_font_ref(
         family_names,
         file_bytes,
         cff_hinting,
+        vertical,
+    })
+}
+
+fn inspect_vertical_tables(
+    font: &FontRef<'_>,
+    is_cff: bool,
+    num_glyphs: u16,
+) -> Result<VerticalTableReport, FontBuildError> {
+    let vhea_res = font.vhea();
+    let has_vhea = vhea_res.is_ok();
+    let vhea_num_long_ver_metrics = vhea_res
+        .as_ref()
+        .map_or(0, |v| v.number_of_long_ver_metrics());
+    let has_vmtx = font.vmtx().is_ok();
+
+    let has_raw_vorg = font.data_for_tag(Tag::new(b"VORG")).is_some();
+    if !is_cff && (has_raw_vorg || font.vorg().is_ok()) {
+        return Err(FontBuildError::Build(
+            "TrueType glyf font must not contain a VORG table".into(),
+        ));
+    }
+
+    let (has_vorg, vorg_default_y, vorg_override_count, vorg_sorted_ok) = if has_raw_vorg {
+        let vorg = font
+            .vorg()
+            .map_err(|e| FontBuildError::Build(format!("VORG table: {e}")))?;
+        if vorg.version() != MajorMinor::VERSION_1_0 {
+            return Err(FontBuildError::Build(format!(
+                "VORG expects version 1.0, found {:?}",
+                vorg.version()
+            )));
+        }
+        let metrics = vorg.vert_origin_y_metrics();
+        let expected_count = usize::from(vorg.num_vert_origin_y_metrics());
+        let mut sorted_ok = metrics.len() == expected_count;
+        let mut prev_gid: Option<u16> = None;
+        for rec in metrics {
+            let gid = rec.glyph_index().to_u16();
+            if gid >= num_glyphs || prev_gid.is_some_and(|p| gid <= p) {
+                sorted_ok = false;
+                break;
+            }
+            prev_gid = Some(gid);
+        }
+        (
+            true,
+            Some(vorg.default_vert_origin_y()),
+            metrics.len(),
+            sorted_ok,
+        )
+    } else {
+        (false, None, 0, true)
+    };
+
+    let has_raw_gsub = font.data_for_tag(Tag::new(b"GSUB")).is_some();
+    let mut gsub_scripts = Vec::new();
+    let mut gsub_vert_count = 0usize;
+    let mut gsub_invalid_target_gids = 0usize;
+    let has_gsub = if has_raw_gsub {
+        let gsub = font
+            .gsub()
+            .map_err(|e| FontBuildError::Build(format!("GSUB table: {e}")))?;
+        let script_list = gsub
+            .script_list()
+            .map_err(|e| FontBuildError::Build(format!("GSUB script_list: {e}")))?;
+        let mut prev_tag: Option<Tag> = None;
+        for rec in script_list.script_records() {
+            let tag = rec.script_tag();
+            if prev_tag.is_some_and(|p| tag <= p) {
+                return Err(FontBuildError::Build(format!(
+                    "GSUB ScriptRecords are not sorted ascending: {prev_tag:?} before {tag:?}"
+                )));
+            }
+            prev_tag = Some(tag);
+            gsub_scripts.push(tag.to_string());
+        }
+
+        let feature_list = gsub
+            .feature_list()
+            .map_err(|e| FontBuildError::Build(format!("GSUB feature_list: {e}")))?;
+        let feature_data = feature_list.offset_data();
+        let mut vert_lookups: Vec<u16> = Vec::new();
+        for frec in feature_list.feature_records() {
+            if frec.feature_tag() == Tag::new(b"vert") {
+                let feat = frec
+                    .feature(feature_data)
+                    .map_err(|e| FontBuildError::Build(format!("GSUB vert feature: {e}")))?;
+                for li in feat.lookup_list_indices() {
+                    let l_idx = li.get();
+                    if !vert_lookups.contains(&l_idx) {
+                        vert_lookups.push(l_idx);
+                    }
+                }
+            }
+        }
+
+        if !vert_lookups.is_empty() {
+            let lookup_list = gsub
+                .lookup_list()
+                .map_err(|e| FontBuildError::Build(format!("GSUB lookup_list: {e}")))?;
+            let lookups = lookup_list.lookups();
+            let mut vert_src_gids: HashSet<u32> = HashSet::new();
+            for lookup_idx in vert_lookups {
+                let lookup = lookups.get(usize::from(lookup_idx)).map_err(|e| {
+                    FontBuildError::Build(format!("GSUB lookup {lookup_idx}: {e}"))
+                })?;
+                let subtables = lookup.subtables().map_err(|e| {
+                    FontBuildError::Build(format!("GSUB subtables {lookup_idx}: {e}"))
+                })?;
+                if let SubstitutionSubtables::Single(subs) = subtables {
+                    for sub_res in subs.iter() {
+                        let sub = sub_res.map_err(|e| {
+                            FontBuildError::Build(format!("GSUB SingleSubst {lookup_idx}: {e}"))
+                        })?;
+                        match sub {
+                            SingleSubst::Format1(f1) => {
+                                let cov = f1.coverage().map_err(|e| {
+                                    FontBuildError::Build(format!("GSUB Format1 coverage: {e}"))
+                                })?;
+                                let delta = i32::from(f1.delta_glyph_id());
+                                for src in cov.iter() {
+                                    let src_u32 = src.to_u32();
+                                    let dst = src_u32 as i32 + delta;
+                                    if src_u32 < u32::from(num_glyphs) {
+                                        vert_src_gids.insert(src_u32);
+                                    }
+                                    if src_u32 >= u32::from(num_glyphs)
+                                        || dst <= 0
+                                        || dst >= i32::from(num_glyphs)
+                                    {
+                                        gsub_invalid_target_gids += 1;
+                                    }
+                                }
+                            }
+                            SingleSubst::Format2(f2) => {
+                                let cov = f2.coverage().map_err(|e| {
+                                    FontBuildError::Build(format!("GSUB Format2 coverage: {e}"))
+                                })?;
+                                let subs_ids = f2.substitute_glyph_ids();
+                                for (idx, src) in cov.iter().enumerate() {
+                                    let src_u32 = src.to_u32();
+                                    if src_u32 < u32::from(num_glyphs) {
+                                        vert_src_gids.insert(src_u32);
+                                    }
+                                    let Some(dst_be) = subs_ids.get(idx) else {
+                                        gsub_invalid_target_gids += 1;
+                                        continue;
+                                    };
+                                    let dst_u16 = dst_be.get().to_u16();
+                                    if src_u32 >= u32::from(num_glyphs)
+                                        || dst_u16 == 0
+                                        || dst_u16 >= num_glyphs
+                                    {
+                                        gsub_invalid_target_gids += 1;
+                                    }
+                                }
+                            }
+                            _ => {
+                                gsub_invalid_target_gids += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            gsub_vert_count = vert_src_gids.len();
+        }
+        true
+    } else {
+        false
+    };
+
+    Ok(VerticalTableReport {
+        has_vhea,
+        vhea_num_long_ver_metrics,
+        has_vmtx,
+        has_vorg,
+        vorg_default_y,
+        vorg_override_count,
+        vorg_sorted_ok,
+        has_gsub,
+        gsub_vert_count,
+        gsub_scripts,
+        gsub_invalid_target_gids,
     })
 }
 

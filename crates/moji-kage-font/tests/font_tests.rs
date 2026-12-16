@@ -1863,3 +1863,362 @@ fn cff_subroutinized_otfs_avoid_negative_three_byte_t2_subr_calls() {
         }
     }
 }
+
+fn rect_kage_path(x0: f64, y0: f64, x1: f64, y1: f64) -> BezPath {
+    let mut p = BezPath::new();
+    p.move_to((x0, y0));
+    p.line_to((x1, y0));
+    p.line_to((x1, y1));
+    p.line_to((x0, y1));
+    p.close_path();
+    p
+}
+
+fn resolve_gsub_vert_pairs(font: &FontRef<'_>) -> std::collections::BTreeMap<u16, u16> {
+    use read_fonts::tables::gsub::{SingleSubst, SubstitutionSubtables};
+    use read_fonts::types::Tag;
+
+    let gsub = font.gsub().expect("font must have GSUB table");
+    let fl = gsub.feature_list().unwrap();
+    let fdata = fl.offset_data();
+    let ll = gsub.lookup_list().unwrap();
+    let mut pairs = std::collections::BTreeMap::new();
+
+    for rec in fl.feature_records() {
+        if rec.feature_tag() != Tag::new(b"vert") {
+            continue;
+        }
+        let feat = rec.feature(fdata).unwrap();
+        for li in feat.lookup_list_indices() {
+            let lookup = ll.lookups().get(usize::from(li.get())).unwrap();
+            if let SubstitutionSubtables::Single(subs) = lookup.subtables().unwrap() {
+                for sub_res in subs.iter() {
+                    match sub_res.unwrap() {
+                        SingleSubst::Format1(f1) => {
+                            let cov = f1.coverage().unwrap();
+                            let delta = i32::from(f1.delta_glyph_id());
+                            for src in cov.iter() {
+                                let sg = src.to_u32() as u16;
+                                let dg = (i32::from(sg) + delta) as u16;
+                                pairs.insert(sg, dg);
+                            }
+                        }
+                        SingleSubst::Format2(f2) => {
+                            let cov = f2.coverage().unwrap();
+                            let subs_ids = f2.substitute_glyph_ids();
+                            for (idx, src) in cov.iter().enumerate() {
+                                let sg = src.to_u32() as u16;
+                                let dg = subs_ids[idx].get().to_u16();
+                                pairs.insert(sg, dg);
+                            }
+                        }
+                        other => panic!("unexpected SingleSubst format: {}", other.subst_format()),
+                    }
+                }
+            }
+        }
+    }
+    pairs
+}
+
+#[test]
+fn vorg_emitted_for_otf_with_vmtx_consistency_and_omitted_for_ttf() {
+    use moji_kage_font::{FontMetrics, build_otf, verify_font};
+
+    let mut vert_origin_y_overrides = std::collections::BTreeMap::new();
+    vert_origin_y_overrides.insert("over".to_string(), 820);
+
+    let entries = vec![
+        GlyphEntry {
+            name: "std".into(),
+            path: rect_kage_path(20.0, 20.0, 180.0, 180.0),
+            codepoints: vec!['一'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "over".into(),
+            path: rect_kage_path(40.0, 40.0, 160.0, 160.0),
+            codepoints: vec!['二'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+    ];
+
+    let otf_opts = FontBuildOptions {
+        family_name: "VORG OTF Test".into(),
+        metrics: FontMetrics::cff_default(),
+        vert_origin_y_overrides: vert_origin_y_overrides.clone(),
+        ..Default::default()
+    };
+    let otf_bytes = build_otf(&entries, &[], &otf_opts).unwrap();
+    let otf_font = FontRef::new(&otf_bytes).unwrap();
+    let vorg = otf_font.vorg().expect("OTF must contain VORG table");
+    assert_eq!(vorg.default_vert_origin_y(), 880);
+    assert_eq!(vorg.num_vert_origin_y_metrics(), 1);
+    assert_eq!(vorg.vertical_origin_y(skrifa::GlyphId::new(1)), 880);
+    assert_eq!(vorg.vertical_origin_y(skrifa::GlyphId::new(2)), 820);
+
+    // Confirm VORG <-> vmtx consistency: topSideBearing == vertOriginY - yMax.
+    let gm = otf_font.glyph_metrics(Size::unscaled(), LocationRef::default());
+    let gid_over = skrifa::GlyphId::new(2);
+    let bounds_over = gm.bounds(gid_over).expect("over glyph has bounds");
+    let vmtx = otf_font.vmtx().unwrap();
+    let tsb_over = vmtx.side_bearing(gid_over).unwrap();
+    assert_eq!(i32::from(tsb_over), 820 - bounds_over.y_max.round() as i32);
+
+    let otf_rep = verify_font(&otf_bytes, &[('一', "std"), ('二', "over")], &[]).unwrap();
+    let otf_vert = otf_rep.vertical.expect("vertical report present");
+    assert!(otf_vert.has_vhea);
+    assert!(otf_vert.has_vmtx);
+    assert!(otf_vert.has_vorg);
+    assert_eq!(otf_vert.vorg_default_y, Some(880));
+    assert_eq!(otf_vert.vorg_override_count, 1);
+    assert!(otf_vert.vorg_sorted_ok);
+    assert!(!otf_vert.has_gsub);
+
+    let ttf_opts = FontBuildOptions {
+        family_name: "VORG TTF Test".into(),
+        metrics: FontMetrics::default(),
+        vert_origin_y_overrides,
+        ..Default::default()
+    };
+    let ttf_bytes = build_ttf(&entries, &[], &ttf_opts).unwrap();
+    let ttf_font = FontRef::new(&ttf_bytes).unwrap();
+    assert!(ttf_font.vorg().is_err(), "TTF must never emit VORG");
+
+    let ttf_rep = verify_font(&ttf_bytes, &[('一', "std"), ('二', "over")], &[]).unwrap();
+    let ttf_vert = ttf_rep.vertical.expect("vertical report present");
+    assert!(ttf_vert.has_vhea);
+    assert!(ttf_vert.has_vmtx);
+    assert!(!ttf_vert.has_vorg);
+}
+
+#[test]
+fn gsub_vert_emitted_for_otf_ttf_and_otc_with_kana_fd_inheritance() {
+    use moji_kage_font::{
+        CffHinting, CffKeying, FontFormat, FontMetrics, VerticalSubstitution, build_font,
+        build_sfnt_collection, verify_collection, verify_font,
+    };
+
+    let entries = vec![
+        GlyphEntry {
+            name: "u4e00".into(),
+            path: rect_kage_path(20.0, 90.0, 180.0, 110.0),
+            codepoints: vec!['一'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u3041".into(),
+            path: rect_kage_path(45.0, 45.0, 155.0, 155.0),
+            codepoints: vec!['ぁ'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u3001".into(),
+            path: rect_kage_path(20.0, 130.0, 65.0, 180.0),
+            codepoints: vec!['、'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u2190".into(),
+            path: rect_kage_path(20.0, 90.0, 180.0, 110.0),
+            codepoints: vec!['←'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u2191".into(),
+            path: rect_kage_path(90.0, 20.0, 110.0, 180.0),
+            codepoints: vec!['↑'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        // Unencoded vertical alternates (added in arbitrary order -> Format 2 when paired with u2190->u2191)
+        GlyphEntry {
+            name: "u3041.vert".into(),
+            path: rect_kage_path(55.0, 35.0, 180.0, 150.0),
+            codepoints: vec![],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u3001.vert".into(),
+            path: rect_kage_path(130.0, 20.0, 180.0, 70.0),
+            codepoints: vec![],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+    ];
+
+    // Constant delta case -> SingleSubst Format 1 check
+    let format1_opts = FontBuildOptions {
+        family_name: "Vert Format1 Test".into(),
+        metrics: FontMetrics::cff_default(),
+        vertical_substitutions: vec![VerticalSubstitution {
+            from_glyph: "u3041".into(),
+            to_glyph: "u3041.vert".into(),
+        }],
+        ..Default::default()
+    };
+    let otf_f1 = build_font(&entries, &[], &format1_opts, FontFormat::Otf).unwrap();
+    let f1_ref = FontRef::new(&otf_f1).unwrap();
+    let gsub_f1 = f1_ref.gsub().unwrap();
+    if let read_fonts::tables::gsub::SubstitutionSubtables::Single(subs) =
+        gsub_f1.lookup_list().unwrap().lookups().get(0).unwrap().subtables().unwrap()
+    {
+        assert!(matches!(
+            subs.get(0).unwrap(),
+            read_fonts::tables::gsub::SingleSubst::Format1(_)
+        ));
+    } else {
+        panic!("expected SingleSubst lookup");
+    }
+
+    // Mixed delta case (Format 2): u3041->u3041.vert, u3001->u3001.vert, plus arrow u2190->u2191
+    let mixed_subs = vec![
+        VerticalSubstitution {
+            from_glyph: "u3041".into(),
+            to_glyph: "u3041.vert".into(),
+        },
+        VerticalSubstitution {
+            from_glyph: "u3001".into(),
+            to_glyph: "u3001.vert".into(),
+        },
+        VerticalSubstitution {
+            from_glyph: "u2190".into(),
+            to_glyph: "u2191".into(),
+        },
+    ];
+
+    let otf_opts = FontBuildOptions {
+        family_name: "Vert OTF Test".into(),
+        metrics: FontMetrics::cff_default(),
+        cff_hinting: CffHinting::Auto,
+        cff_keying: CffKeying::Cid,
+        vertical_substitutions: mixed_subs.clone(),
+        ..Default::default()
+    };
+    let otf_bytes = build_font(&entries, &[], &otf_opts, FontFormat::Otf).unwrap();
+    let otf_ref = FontRef::new(&otf_bytes).unwrap();
+    let otf_pairs = resolve_gsub_vert_pairs(&otf_ref);
+    assert_eq!(otf_pairs.get(&2), Some(&6)); // u3041 -> u3041.vert
+    assert_eq!(otf_pairs.get(&3), Some(&7)); // u3001 -> u3001.vert
+    assert_eq!(otf_pairs.get(&4), Some(&5)); // u2190 -> u2191
+    assert_eq!(otf_pairs.len(), 3);
+
+    // Check unencoded u3041.vert (GID 6) inherits Kana FD index from u3041 (GID 2)
+    let cff = otf_ref.cff().unwrap();
+    let cff_ref =
+        read_fonts::ps::cff::CffFontRef::new_cff(cff.offset_data().as_bytes(), 0, Some(1000))
+            .unwrap();
+    let fd_ideograph = cff_ref.subfont_index(skrifa::GlyphId::new(1));
+    let fd_kana = cff_ref.subfont_index(skrifa::GlyphId::new(2));
+    let fd_kana_vert = cff_ref.subfont_index(skrifa::GlyphId::new(6));
+    let fd_punct_vert = cff_ref.subfont_index(skrifa::GlyphId::new(7));
+    assert_ne!(fd_kana, fd_ideograph);
+    assert_eq!(fd_kana_vert, fd_kana);
+    assert_eq!(fd_punct_vert, fd_ideograph);
+
+    let otf_rep = verify_font(&otf_bytes, &[], &[]).unwrap();
+    let otf_vert = otf_rep.vertical.as_ref().unwrap();
+    assert!(otf_vert.has_vorg);
+    assert!(otf_vert.has_gsub);
+    assert_eq!(otf_vert.gsub_vert_count, 3);
+    assert_eq!(otf_vert.gsub_invalid_target_gids, 0);
+    assert_eq!(
+        otf_vert.gsub_scripts,
+        vec!["DFLT", "cyrl", "grek", "hani", "kana", "latn"]
+    );
+    assert_eq!(otf_rep.outline_draw_errors, 0);
+    assert_eq!(otf_rep.hinted_draw_errors, 0);
+
+    // Verify TTF has same GSUB vert and NO VORG
+    let ttf_opts = FontBuildOptions {
+        family_name: "Vert TTF Test".into(),
+        metrics: FontMetrics::default(),
+        vertical_substitutions: mixed_subs,
+        ..Default::default()
+    };
+    let ttf_bytes = build_font(&entries, &[], &ttf_opts, FontFormat::Ttf).unwrap();
+    let ttf_ref = FontRef::new(&ttf_bytes).unwrap();
+    assert!(ttf_ref.vorg().is_err());
+    let ttf_pairs = resolve_gsub_vert_pairs(&ttf_ref);
+    assert_eq!(ttf_pairs, otf_pairs);
+    let ttf_rep = verify_font(&ttf_bytes, &[], &[]).unwrap();
+    let ttf_vert = ttf_rep.vertical.as_ref().unwrap();
+    assert!(!ttf_vert.has_vorg);
+    assert!(ttf_vert.has_gsub);
+    assert_eq!(ttf_vert.gsub_vert_count, 3);
+    assert_eq!(ttf_vert.gsub_invalid_target_gids, 0);
+
+    // Pack OTF faces into OTC and verify both VORG and GSUB survive collection packing
+    let otc_bytes = build_sfnt_collection(&[otf_bytes.as_slice(), otf_f1.as_slice()]).unwrap();
+    let col_rep = verify_collection(&otc_bytes).unwrap();
+    assert_eq!(col_rep.num_faces, 2);
+    assert_eq!(
+        col_rep.faces[0].vertical.as_ref().unwrap().gsub_vert_count,
+        3
+    );
+    assert!(col_rep.faces[0].vertical.as_ref().unwrap().has_vorg);
+    assert_eq!(
+        col_rep.faces[1].vertical.as_ref().unwrap().gsub_vert_count,
+        1
+    );
+    assert!(col_rep.faces[1].vertical.as_ref().unwrap().has_vorg);
+}
+
+#[test]
+fn verify_font_rejects_vorg_in_truetype_font() {
+    use moji_kage_font::{FontMetrics, verify_font, vertical::build_vorg_table};
+    use write_fonts::FontBuilder;
+    use write_fonts::types::Tag;
+
+    let entries = vec![GlyphEntry {
+        name: "u4e00".into(),
+        path: rect_kage_path(20.0, 90.0, 180.0, 110.0),
+        codepoints: vec!['一'],
+        advance_width: None,
+        advance_height: None,
+        has_overlaps: None,
+    }];
+    let ttf_bytes = build_ttf(
+        &entries,
+        &[],
+        &FontBuildOptions {
+            metrics: FontMetrics::default(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let font = FontRef::new(&ttf_bytes).unwrap();
+    let mut fb = FontBuilder::new();
+    for rec in font.table_directory.table_records() {
+        let tag = rec.tag();
+        if let Some(data) = font.data_for_tag(tag) {
+            fb.add_raw(tag, data.as_bytes());
+        }
+    }
+    fb.add_raw(Tag::new(b"VORG"), build_vorg_table(1802, &[]));
+    let bogus_ttf = fb.build();
+
+    let err = verify_font(&bogus_ttf, &[], &[])
+        .expect_err("TTF containing VORG must fail verification");
+    assert!(
+        err.to_string().contains("VORG"),
+        "unexpected error message: {err}"
+    );
+}
+

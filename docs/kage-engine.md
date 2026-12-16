@@ -724,3 +724,38 @@ Stage 16 で実装した OTF/CFF ヒント付き 60,787 字ビルド（PR #70：
 
 5. **CLI・既定構成**:
    - `moji-kage build-font` の OpenType/CFF 既定は `--cff-keying cid --cff-simplify true --cff-subroutinize true --cff-hinting auto` とし、`--format otc` または `--pack-otc` により MJ+GJ 単一 `.otc` を出力可能にした。後方互換やデバッグ用途向けに `--cff-keying name`・`--cff-simplify false`・`--cff-subroutinize false` オプションを保持している。
+
+---
+
+## Stage 18: 縦書き OpenType 対応（`VORG`・`GSUB vert`・`vhea`/`vmtx` 整合・UAX #50 準拠）
+
+Stage 17 までのフォントは `vhea` / `vmtx` を出力していたものの `VORG` および `GSUB vert` を持たず、縦書き（`writing-mode: vertical-rl`）で括弧類・約物・小書き仮名・長音符・組文字が横書きのまま描画される問題があった。本ステージでは外部ツールに依存しない純 Rust クリーンルーム実装として OpenType 縦書き対応を一括実装した。
+
+1. **設計・クリーンルーム実装（`crates/moji-kage-font/src/vertical.rs`・`builder.rs`・`verify.rs`・`crates/moji-kage-cli/src/build_font.rs`・`scripts/build_bunsen_fonts.sh`）**:
+   - **`VORG` テーブル（CFF/OTF 専用）と `vhea`/`vmtx` 整合**:
+     - `build_vorg_table` により `VORG` v1.0（`defaultVertOriginY = 880`, GID 昇順ソート済み `vertOriginYMetrics`、既定値と一致するグリフは省略）を生成し、`build_otf` のみに出力する。TrueType（`glyf`）の `build_ttf` では OpenType 仕様通り `VORG` を一切出力せず、`verify.rs`（`inspect_vertical_tables`）側でも `glyf` フォント内の `VORG` を明示拒否する検証を追加した。
+     - 全グリフの `vmtx` `topSideBearing`（TSB）および `vhea` 集計値（`minTopSideBearing` / `minBottomSideBearing` / `yMaxExtent`）を、`vertOriginY`（`= 880` 相当）を基準に厳密整合させた（`TTF` では `y_max` 整合）。
+   - **`GSUB vert` 縦組字形置換（OTF / TTF 共通）**:
+     - `build_gsub_vert_table` により `GSUB` v1.0（`DFLT`・`cyrl`・`grek`・`hani`・`kana`・`latn` の 6 Script すべてで `defaultLangSys` のみを出力し `LangSysRecord` 配列空・重複特徴なし、Feature `vert` のみ出力して誤った `vrt2` は出さない、`SingleSubst` Format 1 delta / Format 2 map 自動選択）を構築し、`OS/2.usMaxContext` を `1` に設定した。
+     - CID-keyed CFF1 出力では、元の仮名グリフの `CffFdKind::Kana` を対応する `.vert` 異体字へ自動継承させ、同じ仮名 Private DICT / ヒント設定で描画されるようにした。
+   - **UAX #50（`Vertical_Orientation`）準拠と共有 cmap GID 防御（`collect_vertical_alternates`）**:
+     - `--vertical <auto|none>`（既定 `auto`）を追加。`auto` 時は **(A) GlyphWiki `uXXXX-vert` 定義（`177` 字）** ＋ **(B) `-vert` 定義のない UAX #50 `Tr` 全角記号の 90° CW 回転合成（`；` `U+FF1B` / `〰` `U+3030`、`1` 字）** から計 **`178` ペア** を生成する。
+     - ブラウザおよび組版エンジンの実挙動検証により判明した 2 つの罠を根本対策した:
+       1. **UAX #50 `vo = R` の過剰置換回避**: 矢印（`←↑→↓`・`⇦⇧⇨⇩`）・罫線素片（`U+2500..2542`）・欧文ハイフン/クォート（`U+2010..2014`・`U+2018..201D`）・全角 `－＜＞` 等、`Vertical_Orientation = R` の文字を `vert` に含めると、`text-orientation: upright` 指定時に意図せず回転したり、`font-feature-settings: "vert" 1` 指定時に二重 180° 回転を起こす。JIS 縦書き例外として定着している **`U+2015 (―)`・`U+2025 (‥)`・`U+2026 (…)`・`U+FF1D (＝)`** の 4 字のみを保持し、他の `vo = R` は `GSUB vert` から除外して UAX #50 標準の自動回転へ委ねた（UAX #50 区分：`Tu = 137`, `Tr = 34 GID / 35 CP`, `R = 4` (`―‥…＝`), `U = 3` (`‖〓〻`)）。
+       2. **共有 cmap GID 防御と孤立グリフ根絶**: `U+002D (-)` と `U+2010 (‐)`、結合記号 `U+0336` と `U+2014`、および `U+301C (〜)` と `U+FF5E (～)` のような共有 GID に対し、`<= U+036F` を含む共有 GID の巻き添え置換を禁止（`entry_has_non_vertical_shared_cp`）するとともに、`base_idx` 単位の重複排除（`mapped_base_indices`）により孤立 `.vert` グリフを **0 件**（`vertical_glyphs_added == gsub_vert_count == 178`）に保った。
+
+2. **全 4 バリアント 70,387 字 `.otc` ＋ `MJ.ttf` リリースビルド・検証結果**:
+   - 全 5 ビルドすべてで `draw_err = 0`・`hinted_err = 0`・`non_finite = 0`・`gsub_invalid_target_gids = 0` を達成した。
+
+   | バリアント | 形式 | 総グリフ (`MJ + GJ`) | `GSUB vert` (`MJ / GJ`) | `VORG` | サイズ (Stage 17 比) | 構築時間 | MJ パリティ `mean` / `min IoU` |
+   | --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+   | **`Mincho Clean`** | `.otc` (2 faces) | `70,387` (`60,965 + 9,422`) | `178` / `0` | `Some(880)` | **`27,855,324 B`** (`+54.8 KB / +0.20%`) | `133.23s` | `0.9870` / `0.9574` |
+   | **`Mincho Std`** | `.otc` (2 faces) | `70,387` (`60,965 + 9,422`) | `178` / `0` | `Some(880)` | **`29,316,044 B`** (`+82.1 KB / +0.28%`) | `76.43s` | `0.9860` / `0.9544` |
+   | **`Gothic Clean`** | `.otc` (2 faces) | `70,387` (`60,965 + 9,422`) | `178` / `0` | `Some(880)` | **`22,326,636 B`** (`+50.2 KB / +0.23%`) | `100.19s` | `0.9909` / `0.9583` |
+   | **`Gothic Std`** | `.otc` (2 faces) | `70,387` (`60,965 + 9,422`) | `178` / `0` | `Some(880)` | **`24,567,244 B`** (`+74.9 KB / +0.31%`) | `60.24s` | `0.9906` / `0.9555` |
+   | **`Mincho MJ TTF`** | `.ttf` (`glyf`) | `60,965` (`MJ` のみ) | `178` | **`None`** (仕様準拠) | **`48,212,696 B`** | `35.04s` | `0.9907` / `0.9579` |
+
+3. **FreeType (`FT_LOAD_VERTICAL_LAYOUT`) およびヘッドレス Chromium 実機検証結果**:
+   - **FreeType 全置換ペア・全対象検証**: 全 5 フォントの `face[0]` について `GSUB vert` 全 178 組の置換元＋置換先 **計 356 GID** を `FT_LOAD_VERTICAL_LAYOUT | FT_LOAD_RENDER`（48px）でラスタライズし、全書体で **`ft_errors = 0`・`zero_vert_adv = 0`・`non_empty = 356/356`・`kanji_vert_adv = 3072`** を確認した。
+   - **ヘッドレス Chromium（`writing-mode: vertical-rl`・OTS・視覚検査）**: `S17_Mincho_OTC`（Before）および Stage 18 4 書体（`S18_Mincho_Clean_OTC`・`S18_Mincho_Std_OTC`・`S18_Gothic_Clean_OTC`・`S18_Mincho_TTF`）を `@font-face` で同時ロードし、`document.fonts.load` 全書体 `:1` 完了・**`OTS parsing error = 0` 件** を確認した。標準の `text-orientation: mixed`（指定なし）で括弧類・句読点（`、。`）・小書き仮名・長音符（`ー`）・組文字（`㍻㋿㍿`）・波ダッシュ（`〜～`）が正しく縦組配置され、`text-orientation: upright` 帯（`漢－＜＞←↑漢；：＝―…‥`）でも `vo = R` 記号が立位を保ち、`font-feature-settings: "vert" 1` 帯でも矢印・罫線の二重 180° 回転が一切生じないことを目視確認した。
+
