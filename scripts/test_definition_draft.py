@@ -85,7 +85,7 @@ class DraftTests(unittest.TestCase):
         report = encode(
             {
                 "source": sha256(catalog).hexdigest(),
-                "format": 1,
+                "format": getattr(self, "version", 1),
                 "review_only": True,
                 "rows": [self.row],
             }
@@ -93,7 +93,7 @@ class DraftTests(unittest.TestCase):
         checks = encode(
             {
                 "report": sha256(report).hexdigest(),
-                "format": 1,
+                "format": getattr(self, "version", 1),
                 "items": [self.info],
                 "grids": self.grids,
             }
@@ -158,6 +158,79 @@ class DraftTests(unittest.TestCase):
                     self.info = old
         self.proof["regressions"].append("light/cff/iou")
         with self.assertRaisesRegex(ValueError, "new warnings"):
+            self.draft()
+
+    def component(self):
+        self.version = 2
+        trial = {
+            "tile": self.tile,
+            "fit": {"draft": {"id": "lr-005"}, "kage": "two hypothetical parts"},
+            "spacing": {"origin": [0, 1], "kage": self.before + "$" + self.after},
+            "passes_existing_rule": True,
+            "proof": self.proof,
+            "graft": {
+                "kind": "along",
+                "insert": self.after,
+                "kage": self.after + "$" + self.ref,
+                "remove": [0],
+                "witness": [1],
+            },
+        }
+        self.row.pop("proposals")
+        self.row["composition"] = {"alternatives": [trial]}
+        self.info.update(
+            edit={"draft": "lr-005"},
+            existing_rule=True,
+            print_veto=False,
+            free_type="stable",
+        )
+        return trial
+
+    def test_recovered_part_can_only_support_a_local_edit(self):
+        self.component()
+        review = Review(*self.packets())
+        [candidate] = review.candidates()
+        draft = review.draft(self.figure, self.tile)
+        self.assertEqual(candidate["edit"], draft["edit"])
+        self.assertEqual(draft["edit"]["witness"], self.after)
+        self.assertEqual(draft["studio"]["kage"], self.after + "$" + self.ref)
+        self.assertEqual(draft["studio"]["deps"], {"tiny@3": self.after})
+        for key, val in (
+            ("existing_rule", False),
+            ("print_veto", True),
+            ("free_type", "sensitive"),
+            ("edit", {"draft": "lr-003"}),
+        ):
+            old = self.info[key]
+            self.info[key] = val
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.draft()
+            self.info[key] = old
+
+    def test_component_prints_do_not_authorize_other_changes(self):
+        trial = self.component()
+        patch = trial["graft"]
+        for replacement in (
+            {"kind": "part_copy"},
+            {"kind": "part_reference"},
+            {"witness": [0]},
+            {"remove": [0, 1]},
+            {"remove": [1]},
+            {"kind": "role"},
+            {"witness": [2]},
+            {"kage": patch["kage"].replace("tiny@3", "tiny")},
+        ):
+            trial["graft"] = {**patch, **replacement}
+            with self.subTest(change=replacement), self.assertRaises(ValueError):
+                self.draft()
+        trial["graft"] = dict(patch, kind="stroke")
+        self.assertEqual(self.draft()["edit"]["kind"], "stroke")
+        trial["passes_existing_rule"] = False
+        with self.assertRaisesRegex(ValueError, "eligible"):
+            self.draft()
+        trial["passes_existing_rule"] = True
+        trial["spacing"]["kage"] = self.before + "$" + self.before
+        with self.assertRaisesRegex(ValueError, "witness"):
             self.draft()
 
     def test_no_hidden_edits(self):

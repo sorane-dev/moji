@@ -13,8 +13,9 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
-from finish_plan import glyphs, read, require, save
 from fontTools.ttLib import TTFont
+
+from finish_plan import glyphs, read, require, save
 
 SETS = {"mj": ("Ipamj", "ipamjm.ttf"), "gj": ("Acgjm", "acgjm.ttf")}
 STYLES = ("book-light", "book", "book-medium")

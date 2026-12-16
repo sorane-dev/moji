@@ -18,8 +18,9 @@ from zipfile import ZipFile
 import cv2
 import freetype as ft
 import numpy as np
-from finish_plan import covered, overlaps, require
 from fontTools.ttLib import TTFont
+
+from finish_plan import covered, overlaps, require
 
 LEVELS = (102, 77, 128)
 TAGS = ("missing_marks", "opened_counters", "new_counters")

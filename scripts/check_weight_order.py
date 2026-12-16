@@ -15,8 +15,9 @@ from pathlib import Path
 
 import freetype as ft
 import numpy as np
-from finish_plan import require
 from fontTools.ttLib import TTFont
+
+from finish_plan import require
 
 WEIGHTS = (300, 400, 500)
 STYLES = ("Light", "Regular", "Medium")
