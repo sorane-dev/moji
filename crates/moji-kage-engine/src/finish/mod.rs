@@ -9,6 +9,7 @@ pub mod feet;
 pub use decode::{Mode, Pen};
 mod guard;
 mod layout;
+mod release;
 pub use guard::Decision;
 pub use layout::Mark;
 #[cfg(feature = "raster")]

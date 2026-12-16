@@ -33,6 +33,9 @@ pub enum Finish {
     /// Book terminals and paired enclosure ends. Audit together before use.
     #[cfg(feature = "terminal-trace")]
     BookCombined,
+    /// Book, with jointly predicted taper and swing at left sweeps.
+    #[cfg(feature = "terminal-trace")]
+    BookRelease,
     /// Wide terminals and flat enclosure ends. Regular only.
     #[cfg(feature = "terminal-trace")]
     WideCombined,
@@ -68,6 +71,8 @@ impl Finish {
             #[cfg(feature = "terminal-trace")]
             Self::BookCombined => Some("BookCombined"),
             #[cfg(feature = "terminal-trace")]
+            Self::BookRelease => Some("BookRelease"),
+            #[cfg(feature = "terminal-trace")]
             Self::WideCombined => Some("WideCombined"),
         }
     }
@@ -90,6 +95,15 @@ impl Finish {
         }
         let (data, name): (&[u8], &str) = match self {
             Self::Original => unreachable!(),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookRelease => {
+                let pen = Self::Book
+                    .load(weight, gothic)?
+                    .ok_or("Book pen required")?;
+                return pen
+                    .with_release(include_bytes!("left-release.json"))
+                    .map(Some);
+            }
             #[cfg(feature = "terminal-trace")]
             Self::BookFixed | Self::BookFrame | Self::BookFrameFixed | Self::BookCombined => {
                 return Self::Book.load(weight, gothic);
@@ -225,6 +239,49 @@ mod tests {
                 "{pointer}"
             );
         }
+    }
+
+    #[cfg(feature = "terminal-trace")]
+    #[test]
+    fn release_targets_left_sweeps_only() {
+        let raw = include_bytes!("left-release.json");
+        assert!(
+            Pen::parse(moji_kage_engine::finish::WIDE)
+                .unwrap()
+                .with_release(raw)
+                .is_err()
+        );
+        let mut model: Value = serde_json::from_slice(raw).unwrap();
+        model["scale"][0] = json!(0.0);
+        assert!(
+            Pen::parse(moji_kage_engine::finish::BOOK)
+                .unwrap()
+                .with_release(&serde_json::to_vec(&model).unwrap())
+                .is_err()
+        );
+        assert!(Finish::BookRelease.load(Weight::Regular, true).is_err());
+        assert!(!Finish::BookCombined.permits_subset(Finish::BookRelease));
+        let params = MinchoParams::default();
+        let def = "1:0:0:12:18:183:18$2:0:7:137:45:127:145:28:180";
+        let strokes = expand_kage(&MemoryGlyphStore::new(), def, 12).strokes;
+        let mut updated = false;
+        for w in [Weight::Light, Weight::Regular, Weight::Medium] {
+            let proof = |id| {
+                let config = Config::new(settings(id, w), false).unwrap();
+                let a = optical::analyze(&strokes, &params);
+                let mut layers =
+                    config
+                        .pressure()
+                        .layers(&a, &params, optical::Treatment::Balanced);
+                config.finish_strokes(id, &a, &mut layers);
+                layers
+            };
+            let before = proof(Finish::Book);
+            let after = proof(Finish::BookRelease);
+            assert_eq!(before[0], after[0]);
+            updated |= before[1] != after[1];
+        }
+        assert!(updated);
     }
 
     #[test]

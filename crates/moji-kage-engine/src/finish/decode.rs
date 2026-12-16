@@ -37,6 +37,8 @@ pub struct Pen {
     version: u32,
     style: String,
     heads: [Head; 5],
+    #[serde(skip)]
+    lift: Option<super::release::Release>,
 }
 
 fn valid(v: &[f32], n: usize) -> bool {
@@ -106,6 +108,15 @@ impl Pen {
         }
         Ok(pen)
     }
+    /// Try the learned two-sided lift in the Book pen only. The reference
+    /// rendering, the fixed control and all other stroke roles are unchanged.
+    pub fn with_release(mut self, raw: &[u8]) -> Result<Self, String> {
+        if self.style() != "book" {
+            return Err("release requires Book".to_string());
+        }
+        self.lift = Some(super::release::Release::read(raw)?);
+        Ok(self)
+    }
     pub fn style(&self) -> &str {
         &self.style
     }
@@ -133,6 +144,12 @@ impl Pen {
         mode: Mode,
         room: f64,
     ) -> Option<BezPath> {
+        if cut.kind == 1
+            && mode == Mode::Context
+            && let Some(model) = &self.lift
+        {
+            return model.render(cut, feat);
+        }
         let h = self.select(cut.kind, feat)?;
         let raw = h.eval(feat, mode)?;
         let n = h.knots;
@@ -156,7 +173,7 @@ impl Pen {
             out.line_to(seam[0])
         }
         let mut knots = vec![seam[0]];
-        for (j, q) in raw[..2 * n].chunks_exact(2).enumerate() {
+        for (j, q) in raw[..2 * n].as_chunks::<2>().0.iter().enumerate() {
             // If the full extension fails a collision check, an alternative
             // may shorten the shoulder of the serif or the reach of the hook.
             let horizontal = if cut.kind == 0 && j + 2 >= n {
@@ -193,7 +210,7 @@ impl Pen {
             knots.push(Point::new(x, y));
         }
         knots.push(seam[1]);
-        for (j, row) in raw[2 * n + 2..].chunks_exact(16).enumerate() {
+        for (j, row) in raw[2 * n + 2..].as_chunks::<16>().0.iter().enumerate() {
             append(
                 &mut out,
                 knots[j],
