@@ -8,7 +8,7 @@ description = "Pure Rust Leptos WASM Web KAGE Editor for glyph authoring and GJ 
 
 [dependencies]
 moji-kage-format = { workspace = true, default-features = false }
-moji-kage-engine = { workspace = true, features = ["raster"] }
+moji-kage-engine = { workspace = true, default-features = true, features = ["raster"] }
 moji-kage-font = { workspace = true }
 moji-glyph-io = { workspace = true }
 moji-kage-ai = { workspace = true }
