@@ -42,7 +42,7 @@
 <p class="privacy">読み込んだ画像や手書きの線は、このページ内だけで処理します。手元の字はページを閉じると消えます。</p>
 </div>
 <div class="row setup">
-<div class="line"><strong id="label">印字を準備中</strong><label>分け方 <select id="axis" disabled><option value="0">自動</option><option value="1">左右</option><option value="2">上下</option></select></label><label>優先 <select id="ranking" disabled><option value="1">部品の使い方</option><option value="6">印字の形</option></select></label><button id="replay" hidden>もう一度読む</button></div>
+<div class="line"><strong id="label">印字を準備中</strong><label>分け方 <select id="axis" disabled><option value="0">自動</option><option value="1">左右</option><option value="2">上下</option></select></label><label>読み方 <select id="ranking" disabled><option value="1">部品の使い方</option><option value="12">複数の分け方</option><option value="6">印字の形</option></select></label><button id="reread" disabled>分け直して比べる</button><button id="replay" hidden>もう一度読む</button></div>
 <div id="state" role="status" aria-live="polite">辞書と描画エンジンを読み込んでいます</div>
 </div>
 </section>
@@ -69,6 +69,10 @@
 <p id="guide" class="legend">字の気になる場所を押すと、同じ範囲を拡大して比べられます。</p>
 </section>
 <div class="readout" id="readout" hidden><h2 id="partsTitle"></h2><p id="summary"></p></div>
+<div class="line" id="recovery" hidden>
+<div><strong>複数の分け方から選ぶ</strong><p id="method"></p></div>
+<button id="inspectReadings" class="solid" aria-controls="alternatives" aria-expanded="false">一字の候補を比べる</button>
+</div>
 <div class="line" id="attention" aria-live="polite" hidden></div>
 <section id="alternatives" aria-labelledby="alternateTitle" hidden>
 <div class="row">
@@ -76,6 +80,11 @@
 <div class="line"><button id="otherReset" hidden>全体に戻す</button><button id="closeChoices">比較を閉じる</button></div>
 </div>
 <p class="legend">同じ印字に合わせて、別の部品を使った案を試し刷りしました。気になる部分を押すと同じ位置を拡大します。</p>
+<div id="contrast" class="line" hidden>
+<button id="paintMismatch" aria-pressed="false">違う墨を示す</button>
+<button id="jumpMismatch">差が大きい場所へ</button>
+<span>朱は第一案にだけ、青はその案にだけある墨。線幅や位置の違いも含みます。</span>
+</div>
 <div id="otherPrints"></div>
 <p class="legend" id="otherNote"></p>
 </section>
@@ -92,6 +101,7 @@
 <section id="parts" class="editor" aria-labelledby="fixTitle" hidden>
 <div class="row"><div><p class="kicker">原稿の手直し</p><h2 id="fixTitle">部品を選び、位置を決める。</h2></div>
 <label>組み合わせ <select id="trial"></select></label></div>
+<p class="legend" id="variantsHelp" hidden></p>
 <div class="choices" id="choices">
 <div class="chooser" data-part="0"></div><div class="chooser" data-part="1"></div></div>
 <div class="row fix">
@@ -99,6 +109,7 @@
 <small>枠の座標は全角を200とした値です。部品自体の余白を含みます。</small></div>
 <p class="legend">自動配置は二つの部品を替えずに枠を動かします。「つながりを推定」では、印字と二書体の試し刷りを見て、接しそうな字では離す力を弱めます。意図したつながりかは拡大して確かめてください。離したい字は「明朝とゴシックの画間」、そのまま寄せたい字は「印字のみ」も試せます。検査では192pxに描いた二部品の墨が同じ画素にある場合と、隣の画素にある場合を分けています。対角の接触も含みます。</p>
 <details id="divide"><summary>画の分け間違いを塗り直す</summary>
+<p id="poolHint" class="legend" hidden>塗り直しの出発点は第一案の左または上に使った区切りです。二つの部品を別々の分け方から選んだときも、墨を重複させずに示します。</p>
 <div class="repaint">
 <canvas id="assign" width="512" height="512" aria-label="部品の境界を修正する"></canvas>
 <div><h3>どちらの部品の画ですか。</h3>

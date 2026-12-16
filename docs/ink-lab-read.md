@@ -6,6 +6,8 @@
 
 ![二つの部品を選び、同じ原稿を明朝とゴシックで比較する作字台](../presets/ink-lab/parts/reader.png)
 
+**新しい実験**　[「恫」と「搗」を分け直す](#一度で読めない字を分け直す) ・ [「訒」の点と部品の版を確かめる](#部品の形と版を選ぶ)
+
 ## 最初に試す五つの操作
 
 1. **「嵐」を読む。** HTML を保存してブラウザで開きます。見本の印字に近いか、明朝で筆端を描き足すとどうなるか、ゴシックでも読めるかを見ます。「部品の使い方」を「印字の形」に替えると、同じ「山」にも違う部品名と枠を選ぶ様子が分かります。
@@ -29,7 +31,7 @@
 ## 何を学習したか
 
 * **分ける。** 82,470件の二部品構成で、左右か上下かと墨の各画素がどちらの部品に属するかを学習しました。斜めに入り組む偏と旁を一本の切断線で分ける必要がありません。
-* **見つける。** KAGE で位置や太さが変化した印影、Noto Serif JP、Noto Sans JP、BIZ UD明朝の印字を使い、同じ部品の特徴を近づけました。大きな辞書から部品を絞り、作字台には32,722候補、9,456文字分と依存先を含む39,561定義を収録しました。
+* **見つける。** KAGE で位置や太さが変化した印影、Noto Serif JP、Noto Sans JP、BIZ UD明朝の印字を使い、同じ部品の特徴を近づけました。大きな辞書から部品を絞り、認識には9,456文字分の32,722候補を使います。初版は依存先を含む39,561定義。現在は照合用の別形も含めて103,206定義を収録しています。
 * **使い方を覚える。** 学習用の親字3,395字を使い、どの部品か、その位置ではどの変種かを二段に分けて選びました。訓練例自身の使用分は頻度から引きます。親字の文字コードから正解名を引く特徴は使いません。
 * **試し刷りする。** 各側8候補の組み合わせを Rust で描き、最大8案の枠を調整します。「部品の使い方」は学んだ部品の第1組を保ちます。「印字の形」は再描画を重視します。表示している重なり率は正解確率を意味しません。
 
@@ -67,6 +69,63 @@
 
 [大きな辞書の418字](../presets/ink-lab/parts/compose-test.json) ・ [追加2,762字](../presets/ink-lab/parts/compose-extra.json) ・ [作字台の418字](../presets/ink-lab/parts/test-report.json) ・ [追加2,762字](../presets/ink-lab/parts/extra-report.json)
 
+
+## 一度で読めない字を分け直す
+
+「恫」を開いて **分け直して比べる** を押してください。一度だけ分割した案は「亻＋同」で、偏の点を拾いそこねます。複数の分け方から選んだ第一案は「忄＋同」。両方を見比べて、別の原稿を選んでから一つ戻せます。保存した HTML の URL 末尾に `#u606b/pool` を付けても開けます。
+
+![左から見本、複数の分割から得た3案、以前の一度の分割。恫の偏の点を比較する](../presets/ink-lab/parts/readings.png)
+
+「搗」`#u6417/pool` の第一案は依然として「扌＋鳥」です。「差が大きい場所へ」を押すと、右下にある「山」と点の違いを拡大できます。朱は第一案にだけ、青は比較する案にだけある墨です。位置や太さの差も色が付くので、左の印字を確かめてから第二案を選びます。
+
+![搗の下部を拡大。見本にある山の縦画と第二案の島に残る画を比較](../presets/ink-lab/parts/readings-detail.png)
+
+### 独立した試験でどこまで読めたか
+
+一字を分けるときに、学習した画素の割り当てに加え、墨の少ない直線と、墨を避けて曲がる境界を試します。候補の確からしさは、境界の作り方、墨の配分、形の一致、競合する部品との点差、配置の頻度など30個の特徴から学習しました。訓練時はどの境界が正しかったかを指定せず、正しい部品を読める分け方の確率を足して評価します。一字を再構成するときに、左と右が同じ境界を使った案を優先しつつ、別々の境界も認めます。字の番号や部品名を特徴量に含めていません。
+
+前節と同じしっぽり明朝の画像、同じ32,722件の認識辞書で、一度だけ分ける「部品の使い方」と比較しました。方向と二部品の種類・順番が全て一致した場合に1字と数えます。入力した親字とその別名を原稿として返す近道を防ぐため、除外した文字への直接・間接の参照を拒みます。
+
+| 比較する項目 | 試験418字 | 追加2,762字 |
+| --- | ---: | ---: |
+| 一度の分割で原稿を作れた字 | 416 | 2,744 |
+| 複数の分割で原稿を作れた字 | 418 | 2,762 |
+| 第一案で種類・順番が一致 | 367 → **392** | 2,478 → **2,588** |
+| 正しくなった字 ／ 誤るようになった字 | 25 ／ 0 | 116 ／ 6 |
+| 第一案で枝番・版まで一致 | 245 → 256 | 1,671 → 1,735 |
+| 上位3案に正しい種類・順番を含む | 377 → **411** | 2,528 → **2,701** |
+| 上位3案に正しい枝番・版まで含む | 259 → 267 | 1,760 → 1,813 |
+
+**第一案が正しくなった割合の差**は、試験で +5.98 ポイント（95%区間 +3.83〜+8.37）、追加で +3.98 ポイント（+3.22〜+4.78）。同じ親字どうしを対応付けた取り直しです。座標・伸縮、字体としての妥当性、読み手の好みはこの正答数には入りません。
+
+従来の第一案が誤った49字と、案を作れなかった2字のうち44字で、今回の上位3案に正しい種類の組がありました。従来の注意が出た側で、部品を一つだけ差し替える案だと5字でした。対象範囲も人が見る案の数も違います。これは正しい答えが候補に入った字数です。人が実際に正しい案を選べるかは別途測る必要があります。
+
+作字台では第一案と同じ軸の候補だけを同時に編集できます。試験の全1,254案と、追加の8,286案のうち8,282案が対象です。CLI は異なる軸の案も返します。今回の両集合では第一案の軸が全字で参照と一致したので、異なる軸を除いても上位3案の正答数は変わりません。
+
+**何が効いたか。** 3,395字で学習し、別の418字で方式を選びました。選択用では、同じ境界を必須とすると393字、別々の境界も認める方式で397字が一致しました。ところが試験では393対392字、追加では2,589対2,588字で、後者がどちらも1字少なくなりました。複数の境界を試す利点は大きく、左右別の境界を許す利点はまだ確認できません。
+
+[試験](../presets/ink-lab/parts/test-recover.json) ・ [追加](../presets/ink-lab/parts/extra-recover.json) ・ [選択用](../presets/ink-lab/parts/val-pool.json) ・ [一部品の差し替え](../presets/ink-lab/parts/test-choices.json) ・ [順位の学習](../scripts/inklab/kage_bench/parts_lab/pool.py) ・ [Rustでの再構成](https://github.com/sorane-dev/moji/blob/ee541f3dabbd40e7d2c8ee57022a7f6ff1b79cfa/experiments/part-reader/src/pool.rs)
+
+## 部品の形と版を選ぶ
+
+試験の「恫」は種類が合っても、元の定義の「同」は `u540c-08`、第一案は `u540c-02` です。「訒」`#u8a12/pool` は分け直すと「刀」を選ぶ失敗例です。第二案の「刃」でも、点と斜めの画の関係は手本と異なります。
+
+1. 「訒」の「原稿の手直し」で、右の辞書に `u5203-g02` と入力し、「辞書から選ぶ」を押します。斜めの画の左に離れた点を確認します。
+2. 左は `u8a01-01@3` と入力します。見本の定義と照合すると、部品名まで一致します。枠と伸縮はまだ確認が必要です。
+3. 原稿を保存すると、依存する部品の定義も一緒に入ります。存在しない版は最新版に読み替えず、画面に案内を出して元の原稿を残します。
+
+地域形や異体字、枝番の違う60,413件と、依存先に実体のある版付きの3,251件を照合用に加えました。認識対象の9,456文字の範囲を保ち、同じ部品の別名が多いほど分類で有利になることを避けるため、これらを認識の票に加えていません。
+
+| 元の名前を人が与えたとき | 試験418字 | 追加2,762字 |
+| --- | ---: | ---: |
+| 両部品を枝番・版まで指定して組版できた字 | 324 → **397** | 2,109 → **2,563** |
+| 版指定のある部品を引けた数 | 0 → 45 / 64 | 0 → 245 / 423 |
+
+この検査では正しい部品名を与え、入力字の再利用を禁止したまま、左右・上下を等分する仮の枠で描画しました。両部品の依存先、3種類の輪郭、明朝・ゴシックの印字を確かめています。自動認識の試験と区別してください。
+
+「亹」と「兗」では上に置く「亠」の墨が薄く、上半分いっぱいに広げると定義の枠の下端が許容範囲を超えていました。手動検索では外側の端を保ったまま収めるよう直し、辞書にはあるのに選択できなかった2字も出力できました。既存の定義や認識順位を変更する処理はありません。
+
+[追加した辞書の記録](../presets/ink-lab/parts/regional.json) ・ [枠の調整前](../presets/ink-lab/parts/coverage-original.json) ・ [調整後](../presets/ink-lab/parts/coverage.json) ・ [版指定の実装](https://github.com/sorane-dev/moji/blob/ee541f3dabbd40e7d2c8ee57022a7f6ff1b79cfa/experiments/part-reader/src/lookup.rs)
 
 ## 確認する部品を先に示す
 
@@ -141,7 +200,7 @@
 
 ## 追試する
 
-小さな試験は [Rust 版の手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#readme) から始められます。保存版に含まれる辞書と印字1字を、HTML を実行せずに抽出できます。ブラウザは追加の通信が要らない WebAssembly 版です。32,722候補の圧縮辞書は11,499,378バイト、SHA-256 は `11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d` です。
+小さな試験は [Rust 版の手順](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#readme) から始められます。保存版に含まれる辞書と印字1字を、HTML を実行せずに抽出できます。ブラウザは追加の通信が要らない WebAssembly 版です。旧版の32,722候補の圧縮辞書は11,499,378バイト、SHA-256 は `11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d` です。現在の保存版は照合用の別形を加えた12,856,306バイトの辞書です。SHA-256 は `857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327`。抽出プログラムはどちらも扱えます。
 
 学習はこのブランチの Python、描画は [36f4c74 の Rust](https://github.com/sorane-dev/moji/tree/36f4c74ca1f2d2f0216eb1f75355be89d47dfade) を使います。`ENGINE` に別チェックアウトの場所、`DUMP` に GlyphWiki のダンプ、`GJZIP` に GJ 参照書体の ZIP を設定します。[手本の準備](ink-lab-finish.md#追試する)を済ませ、リポジトリのルートから実行します。学習には ROCm 版の PyTorch を使いました。配布したチェックポイントを使う場合は `model` と `split` を `$PARTSLAB` にコピーし、`encoder` と `partition` の学習を省略できます。
 
@@ -258,3 +317,75 @@ done
 四つの集合で原稿を作れた6,969字について、丸めの変更による第一案・注意の有無・校正順位の変化はありませんでした。[試験418字](../presets/ink-lab/parts/test-browser.json)と[拡張2,762字](../presets/ink-lab/parts/extra-browser.json)については Chrome のワーカーに同じ印字を与え、第一案、画間調整後の案、注意を出す側を照合しました。原稿なしの20字も含め、食い違いはありませんでした。校正優先度の最大絶対差は3.56×10⁻¹⁵未満です。人が実際にどれだけ早く直せたかは未測定です。
 
 印字見本は [しっぽり明朝](https://github.com/fontdasu/ShipporiMincho)、部品の元データは [GlyphWiki](https://glyphwiki.org/) です。保存版に出典と利用条件を含めました。推定した字形は、戸籍や行政手続での字体の認定には使えません。
+
+### 分割を変えた再推定と辞書の照合
+
+上の準備に続けて、[ee541f3](https://github.com/sorane-dev/moji/commit/ee541f3dabbd40e7d2c8ee57022a7f6ff1b79cfa) の `experiments/part-reader` を使います。`F/parts.gz` は手動照合の別形を加える**前**の辞書です。認識の照合に使う親字ごとの `omit` と `ink.bin`、直前の `stable.jsonl` を残して実行します。`--all-choices` は左右それぞれを単独で差し替える対照なので、再推定だけを試す場合はその行と `choices` を省略できます。
+
+```sh
+P="$ENGINE/experiments/part-reader"
+T="$PARTSLAB/../reader-build"
+cargo build --manifest-path "$P/Cargo.toml" --locked --release --target-dir "$T" \
+  --bin read --bin collect --example pair_check
+R="$T/release/read"
+for group in learn val test extra
+do
+  dst="$F/$group"
+  src="$F/../reader/$group"
+  if test "$group" = learn
+  then src="$dst"
+  fi
+  "$R" "$F/parts.gz" --divisions "$src/ink.bin" "$src/omit" > "$dst/divisions.jsonl"
+  "$R" "$F/parts.gz" --all-choices "$src/ink.bin" "$src/omit" "$dst/all.bin" > "$dst/all.jsonl"
+  python -m "$m.choices" "$F" "$group"
+  if test "$group" != learn
+  then
+    "$R" "$F/parts.gz" --batch "$src/ink.bin" "$src/omit" "$dst/batch.bin" > "$dst/repeat.jsonl"
+    "$R" "$F/parts.gz" --recover "$src/ink.bin" "$src/omit" "$dst/recovered.bin" > "$dst/recovered.jsonl"
+  fi
+done
+python -m "$m.pool" "$F" --fit 4 --together 4 --model "$F/fitted.json"
+cp "$P/src/coherence.json" "$F/coherence.json"
+python -m "$m.pool" "$F" --model "$F/coherence.json" --evaluate val test extra
+python -m "$m.recover" "$F" val test extra
+```
+
+`fitted.json` は再学習したもの、`coherence.json` は Rust に組み込んだ版です。再学習後の定数を使うには、別の作業ツリーで定数を替え、実行ファイルを作り直してから `--recover` を再実行します。評価時は Rust の原稿と順位を照合し、印字は実際に出力したマスクを読みます。
+
+```sh
+X="$PARTSLAB/../regional"
+python -m "$m.regional" "$DUMP" "$F" "$X"
+cat "$F/part-list.txt" "$X/more.txt" > "$X/join.txt"
+"$T/release/collect" "$DUMP" "$X/join.txt" "$X/all.json"
+python -m "$m.regional" "$DUMP" "$F" "$X" --revisions
+for part in more versions
+do
+  "$cli" component-atlas --dump "$DUMP" --params "$ENGINE/presets/mincho-v6.json" \
+    --names "$X/$part.txt" --out "$X/$part"
+done
+python -m "$m.regional" "$DUMP" "$F" "$X" --build
+python -m "$m.coverage" "$T/release/examples/pair_check"
+```
+
+`DUMP` と同じ場所に対応する履歴アーカイブ `dump.tar.gz` と `LICENSE.txt` が必要です。`collect` は既存ファイルを上書きしません。推定を行う32,722件と量子化モデルは以前の辞書からそのまま引き継ぎます。[収録処理](../scripts/inklab/kage_bench/parts_lab/regional.py)・[手動指定の検査](../scripts/inklab/kage_bench/parts_lab/coverage.py)
+
+### 保存版の確認
+
+[ブラウザー用のビルド](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader#ブラウザー用のビルド)で `wasm32-unknown-unknown` にコンパイルします。バイナリには開発用パスを含めないよう Rust の `--remap-path-prefix` を使います。辞書を読み込む前にブラウザー内で SHA-256 を照合します。
+
+```sh
+export RUSTFLAGS="--remap-path-prefix=$ENGINE=. --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$HOME=/local"
+cargo build --manifest-path "$P/Cargo.toml" --locked --release --target-dir "$T" \
+  --target wasm32-unknown-unknown --lib
+cp "$T/wasm32-unknown-unknown/release/moji_part_reader.wasm" "$X/reader.wasm"
+cargo metadata --manifest-path "$P/Cargo.toml" --locked --format-version 1 \
+  --filter-platform wasm32-unknown-unknown > "$F/../reader/meta.json"
+python -m "$m.site" "$ENGINE" "$DUMP" --variants --wasm "$X/reader.wasm" --out "$X/read.html"
+python -m "$m.test_recover" "$X/read.html"
+for group in test extra
+do
+  python -m "$m.recover_browser" "$X/read.html" "$group" "$X/$group-browser.json" --variants
+done
+```
+
+`test_recover` は任意の見本で案を変えても Studio に渡す定義が一致し、ひとつ戻せることを検査します。`--browser firefox` と `--browser webkit` も利用できます。`recover_browser` は Chrome のワーカーで集合全体の案の並び、得点、使った分割と原稿を確認します。

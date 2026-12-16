@@ -1,0 +1,120 @@
+{
+ "source": {
+  "stable.jsonl": "aaac051ab9a8d69425ac07bd574924c0dbe79f8bc02c09527b384944ca3e8ef3",
+  "all.jsonl": "21855bc57a18a092012534f6cca65ff0447c46e992f6613561bcf637feabcdef",
+  "all.bin": "810731725c896e67d0dc068308f5f4edc19f54a9bb6ed6d95aa3b279ef2d36c6"
+ },
+ "summary": {
+  "total": 418,
+  "correct": 367,
+  "wrong": 49,
+  "firstExact": 245,
+  "flagged": 54,
+  "flaggedWrong": 34,
+  "noDraft": 2
+ },
+ "menu": {
+  "one": {
+   "trials": 108,
+   "rows": 54,
+   "repairable": 5,
+   "first": 5,
+   "exact": 3,
+   "insideBothParts": 2,
+   "lessOverlap": 1
+  },
+  "visible": {
+   "trials": 152,
+   "rows": 54,
+   "repairable": 5,
+   "first": 5,
+   "exact": 3,
+   "insideBothParts": 2,
+   "lessOverlap": 1
+  },
+  "present": {
+   "trials": 1654,
+   "rows": 416,
+   "repairable": 19,
+   "first": 17,
+   "exact": 10,
+   "insideBothParts": 14,
+   "lessOverlap": 5,
+   "second": 2
+  }
+ },
+ "greedy": {
+  "iou": {
+   "changed": 29,
+   "gained": 4,
+   "lost": 4,
+   "correct": 367
+  },
+  "likeness": {
+   "changed": 30,
+   "gained": 4,
+   "lost": 5,
+   "correct": 366
+  }
+ },
+ "examples": {
+  "嵐": [
+   {
+    "kage": "99:0:0:1:-5:201:152:u5c71-03$99:0:0:3:46:203:202:u98a8-j",
+    "correct": true,
+    "iou": 0.7495244134432467
+   }
+  ],
+  "恫": [
+   {
+    "kage": "99:0:0:15:-31:134:203:u4ebb-01$99:0:0:-18:-6:250:201:u540c-08",
+    "correct": false,
+    "iou": 0.41962457337883957
+   },
+   {
+    "kage": "99:0:0:-106:-10:196:203:u4e85-j$99:0:0:25:-7:233:200:u540c-08",
+    "correct": false,
+    "iou": 0.732311568339282
+   },
+   {
+    "kage": "99:0:0:-5:-6:66:240:u5f0b-02-var-003$99:0:0:23:-7:235:200:u540c-08",
+    "correct": false,
+    "iou": 0.6592691792615267
+   },
+   {
+    "kage": "99:0:0:15:-70:142:207:u4ebb-01$99:0:0:53:-7:200:199:u5c40-j",
+    "correct": false,
+    "iou": 0.5503676470588236
+   },
+   {
+    "kage": "99:0:0:15:-71:141:208:u4ebb-01$99:0:0:-9:-3:205:212:u66f7-02",
+    "correct": false,
+    "iou": 0.47066756574511126
+   }
+  ],
+  "排": [
+   {
+    "kage": "99:0:0:2:1:147:201:u624c-01$99:0:0:-4:-4:196:201:u975e-02",
+    "correct": true,
+    "iou": 0.8278745644599304
+   }
+  ],
+  "搗": [
+   {
+    "kage": "99:0:0:3:1:148:201:u624c-01$99:0:0:-26:-4:200:192:u9ce5-02",
+    "correct": false,
+    "iou": 0.6577116350985698
+   },
+   {
+    "kage": "99:0:0:3:1:148:201:u624c-01$99:0:0:47:-5:197:194:u5cf6-j",
+    "correct": true,
+    "iou": 0.674297806848788
+   },
+   {
+    "kage": "99:0:0:4:1:146:201:u624c-01$99:0:0:-42:-8:203:199:u70cf-02",
+    "correct": false,
+    "iou": 0.5899426881124052
+   }
+  ]
+ }
+}

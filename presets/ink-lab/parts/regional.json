@@ -1,0 +1,21 @@
+{
+ "bytes": 31688405,
+ "sha256": "bfabcf163ab7cc9945c32bbed15853cb690148e187359a745cef175aa889ab4d",
+ "compressed": 12856306,
+ "compressedSha256": "857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327",
+ "parts": 32722,
+ "labels": 9456,
+ "definitions": 103206,
+ "atlas": "a19d114f52c42d519487fbbefa981dba5570bba35f2fb55c4f3bbc167b1fc759",
+ "networks": {
+  "model": "8343e8edd4dcfd170afe6259c98a2a6ed9fbb559d6c04ad5e14d46c0a5813b42",
+  "split": "b8ec4140699dafe81bbc80baa6a1835ff50559f2e71225d8934ed12eb537b0ca"
+ },
+ "extras": 63664,
+ "regional": 60413,
+ "revisions": 3251,
+ "strict": true,
+ "empty": [],
+ "base": "5fa90ea33aec34e81cbc75591c1d60f59dbd8c3f52d98d31c8f09ff8083e0398",
+ "search": "aa723fb9e128069ff6d4a0593c47f39c404935137fa4595da94a9738be4b3633"
+}

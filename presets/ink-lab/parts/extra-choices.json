@@ -1,0 +1,63 @@
+{
+ "source": {
+  "stable.jsonl": "58a8ff2d124f9efe1ba16998d35ee567d9665d501a3169e389704dc87ec4f9c5",
+  "all.jsonl": "d7008868d691b69a2f6943d9d9d21ced1280178fe79de9538048d1505e03434f",
+  "all.bin": "2cbeb3247e937162be4f3cc6acef85533c910ea2f8b83594bf5dccd28082a979"
+ },
+ "summary": {
+  "total": 2762,
+  "correct": 2478,
+  "wrong": 266,
+  "firstExact": 1671,
+  "flagged": 339,
+  "flaggedWrong": 178,
+  "noDraft": 18
+ },
+ "menu": {
+  "one": {
+   "trials": 678,
+   "rows": 339,
+   "repairable": 41,
+   "second": 5,
+   "exact": 23,
+   "insideBothParts": 27,
+   "lessOverlap": 5,
+   "first": 36
+  },
+  "visible": {
+   "trials": 900,
+   "rows": 339,
+   "repairable": 47,
+   "second": 5,
+   "exact": 26,
+   "insideBothParts": 33,
+   "lessOverlap": 5,
+   "first": 42
+  },
+  "present": {
+   "trials": 10934,
+   "rows": 2744,
+   "repairable": 119,
+   "second": 20,
+   "exact": 87,
+   "insideBothParts": 84,
+   "lessOverlap": 19,
+   "first": 99
+  }
+ },
+ "greedy": {
+  "iou": {
+   "changed": 201,
+   "gained": 41,
+   "lost": 67,
+   "correct": 2452
+  },
+  "likeness": {
+   "changed": 195,
+   "gained": 42,
+   "lost": 57,
+   "correct": 2463
+  }
+ },
+ "examples": {}
+}

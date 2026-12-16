@@ -1,0 +1,520 @@
+{
+ "version": 1,
+ "group": "val",
+ "total": 418,
+ "files": {
+  "pool.jsonl": "5d87e853f79988b1fd05afb8f8c34c65d55d3eb44ae4e81b38dcab7d5d4600ba",
+  "stable.jsonl": "a173e21a814dbabf038a023a108e7969bba9fad55617d3a015287e6963f23518",
+  "batch.bin": "f8695ad9b9f1904e4727c12cc460b6051e37287d7d4418b3ed393b12fff2e9d2",
+  "recovered.jsonl": "f4fcba047a0cb032643b151862b685badad65a365c20139cefd334d5f253027b",
+  "recovered.bin": "24dd2dc420057c50bdfb87718b555e040b3aa9eaf780f4da25af0e0408a812be"
+ },
+ "ranking": {
+  "model": "b125c9ae80e3bd65a92260f6588e2804d659984a369f48ca0638f8adcbf421e9",
+  "baseline": {
+   "total": 418,
+   "correct": 381,
+   "exact": 254
+  },
+  "readings": {
+   "agreement": {
+    "correct": 397,
+    "wins": 16,
+    "losses": 0,
+    "exact": 263,
+    "keepForm": 263,
+    "top3": 413,
+    "menu": 32,
+    "best5": 414,
+    "axis": 418
+   },
+   "mixed": {
+    "correct": 395,
+    "wins": 16,
+    "losses": 2,
+    "exact": 262,
+    "keepForm": 262,
+    "top3": 413,
+    "menu": 31,
+    "best5": 414,
+    "axis": 418
+   },
+   "same": {
+    "correct": 393,
+    "wins": 12,
+    "losses": 0,
+    "exact": 262,
+    "keepForm": 262,
+    "top3": 412,
+    "menu": 31,
+    "best5": 413,
+    "axis": 418
+   },
+   "model": {
+    "correct": 383,
+    "wins": 2,
+    "losses": 0,
+    "exact": 255,
+    "keepForm": 255,
+    "top3": 397,
+    "menu": 16,
+    "best5": 401,
+    "axis": 417
+   },
+   "peak": {
+    "correct": 396,
+    "wins": 16,
+    "losses": 1,
+    "exact": 262,
+    "keepForm": 262,
+    "top3": 412,
+    "menu": 31,
+    "best5": 413,
+    "axis": 418
+   },
+   "seam": {
+    "correct": 392,
+    "wins": 13,
+    "losses": 2,
+    "exact": 260,
+    "keepForm": 260,
+    "top3": 408,
+    "menu": 27,
+    "best5": 410,
+    "axis": 418
+   },
+   "rule": {
+    "correct": 392,
+    "wins": 11,
+    "losses": 0,
+    "exact": 261,
+    "keepForm": 261,
+    "top3": 409,
+    "menu": 28,
+    "best5": 410,
+    "axis": 418
+   }
+  }
+ },
+ "printed": {
+  "1": 418,
+  "2": 418,
+  "3": 418
+ },
+ "correctAt": {
+  "1": 397,
+  "2": 13,
+  "3": 3
+ },
+ "union": {
+  "first": 28,
+  "second": 32,
+  "all": 32,
+  "mixed": 4,
+  "mixedWin": 3,
+  "fromMissing": 1
+ },
+ "all": {
+  "available": {
+   "previous": 417,
+   "proposed": 418,
+   "gains": 1,
+   "losses": 0,
+   "mean": 0.0023923444976076554,
+   "ci95": [
+    0.0,
+    0.007177033492822967
+   ]
+  },
+  "both": {
+   "previous": 381,
+   "proposed": 397,
+   "gains": 16,
+   "losses": 0,
+   "mean": 0.03827751196172249,
+   "ci95": [
+    0.0215311004784689,
+    0.05741626794258373
+   ]
+  },
+  "exact": {
+   "previous": 254,
+   "proposed": 263,
+   "gains": 9,
+   "losses": 0,
+   "mean": 0.0215311004784689,
+   "ci95": [
+    0.009569377990430622,
+    0.03588516746411483
+   ]
+  },
+  "unversioned": {
+   "previous": 292,
+   "proposed": 304,
+   "gains": 12,
+   "losses": 0,
+   "mean": 0.028708133971291867,
+   "ci95": [
+    0.014354066985645933,
+    0.045454545454545456
+   ]
+  },
+  "menu3": {
+   "previous": 388,
+   "proposed": 413,
+   "gains": 25,
+   "losses": 0,
+   "mean": 0.05980861244019139,
+   "ci95": [
+    0.03827751196172249,
+    0.08373205741626795
+   ]
+  },
+  "named3": {
+   "previous": 275,
+   "proposed": 273,
+   "gains": 16,
+   "losses": 18,
+   "mean": -0.004784688995215311,
+   "ci95": [
+    -0.03349282296650718,
+    0.0215311004784689
+   ]
+  },
+  "shippori.iou128": {
+   "previous": 0.7178322410077391,
+   "proposed": 0.7247432402596043,
+   "higher": 25,
+   "lower": 4,
+   "mean": 0.006910999251865182,
+   "ci95": [
+    0.0027711348523981483,
+    0.011880709967529554
+   ]
+  },
+  "shippori.sameCounts": {
+   "previous": 105,
+   "proposed": 111,
+   "gains": 6,
+   "losses": 0,
+   "mean": 0.014354066985645933,
+   "ci95": [
+    0.004784688995215311,
+    0.02631578947368421
+   ]
+  },
+  "shippori.sameInkAtHalf": {
+   "previous": 178,
+   "proposed": 188,
+   "gains": 10,
+   "losses": 0,
+   "mean": 0.023923444976076555,
+   "ci95": [
+    0.009569377990430622,
+    0.04066985645933014
+   ]
+  },
+  "shippori.sameCountersAtHalf": {
+   "previous": 257,
+   "proposed": 263,
+   "gains": 7,
+   "losses": 1,
+   "mean": 0.014354066985645933,
+   "ci95": [
+    0.0023923444976076554,
+    0.028708133971291867
+   ]
+  },
+  "shippori.countError": {
+   "previous": 1.4154704944178627,
+   "proposed": 1.303030303030303,
+   "higher": 3,
+   "lower": 22,
+   "mean": -0.11244019138755981,
+   "ci95": [
+    -0.1850079744816587,
+    -0.04944178628389155
+   ]
+  },
+  "shippori.iou24": {
+   "previous": 0.7311839650442269,
+   "proposed": 0.7381548517538741,
+   "higher": 24,
+   "lower": 5,
+   "mean": 0.006970886709647113,
+   "ci95": [
+    0.003048017363003374,
+    0.011836717504405776
+   ]
+  },
+  "sans.iou128": {
+   "previous": 0.6261801536634953,
+   "proposed": 0.6308390167479719,
+   "higher": 20,
+   "lower": 9,
+   "mean": 0.004658863084476699,
+   "ci95": [
+    0.0013963430456840672,
+    0.008974675380364595
+   ]
+  },
+  "sans.sameCounts": {
+   "previous": 84,
+   "proposed": 87,
+   "gains": 3,
+   "losses": 0,
+   "mean": 0.007177033492822967,
+   "ci95": [
+    0.0,
+    0.01674641148325359
+   ]
+  },
+  "sans.sameInkAtHalf": {
+   "previous": 144,
+   "proposed": 145,
+   "gains": 4,
+   "losses": 3,
+   "mean": 0.0023923444976076554,
+   "ci95": [
+    -0.009569377990430622,
+    0.014354066985645933
+   ]
+  },
+  "sans.sameCountersAtHalf": {
+   "previous": 249,
+   "proposed": 254,
+   "gains": 6,
+   "losses": 1,
+   "mean": 0.011961722488038277,
+   "ci95": [
+    0.0,
+    0.02631578947368421
+   ]
+  },
+  "sans.countError": {
+   "previous": 1.6443381180223284,
+   "proposed": 1.5414673046251994,
+   "higher": 3,
+   "lower": 17,
+   "mean": -0.10287081339712917,
+   "ci95": [
+    -0.16666666666666666,
+    -0.044657097288676235
+   ]
+  },
+  "sans.iou24": {
+   "previous": 0.6368908811236177,
+   "proposed": 0.6413439880099737,
+   "higher": 22,
+   "lower": 7,
+   "mean": 0.004453106886356104,
+   "ci95": [
+    0.0005707117498547127,
+    0.009173124236873437
+   ]
+  }
+ },
+ "availableInBoth": 417,
+ "paired": {
+  "available": {
+   "previous": 417,
+   "proposed": 417,
+   "gains": 0,
+   "losses": 0,
+   "mean": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  "both": {
+   "previous": 381,
+   "proposed": 396,
+   "gains": 15,
+   "losses": 0,
+   "mean": 0.03597122302158273,
+   "ci95": [
+    0.019184652278177457,
+    0.05515587529976019
+   ]
+  },
+  "exact": {
+   "previous": 254,
+   "proposed": 263,
+   "gains": 9,
+   "losses": 0,
+   "mean": 0.02158273381294964,
+   "ci95": [
+    0.009592326139088728,
+    0.03597122302158273
+   ]
+  },
+  "unversioned": {
+   "previous": 292,
+   "proposed": 304,
+   "gains": 12,
+   "losses": 0,
+   "mean": 0.02877697841726619,
+   "ci95": [
+    0.014388489208633094,
+    0.045563549160671464
+   ]
+  },
+  "menu3": {
+   "previous": 388,
+   "proposed": 412,
+   "gains": 24,
+   "losses": 0,
+   "mean": 0.05755395683453238,
+   "ci95": [
+    0.03597122302158273,
+    0.0815347721822542
+   ]
+  },
+  "named3": {
+   "previous": 275,
+   "proposed": 273,
+   "gains": 16,
+   "losses": 18,
+   "mean": -0.004796163069544364,
+   "ci95": [
+    -0.03117505995203837,
+    0.02158273381294964
+   ]
+  },
+  "shippori.iou128": {
+   "previous": 0.7195536612499639,
+   "proposed": 0.7249916090146927,
+   "higher": 24,
+   "lower": 4,
+   "mean": 0.005437947764728755,
+   "ci95": [
+    0.002180085537134833,
+    0.0092784147035416
+   ]
+  },
+  "shippori.sameCounts": {
+   "previous": 105,
+   "proposed": 111,
+   "gains": 6,
+   "losses": 0,
+   "mean": 0.014388489208633094,
+   "ci95": [
+    0.004796163069544364,
+    0.026378896882494004
+   ]
+  },
+  "shippori.sameInkAtHalf": {
+   "previous": 178,
+   "proposed": 188,
+   "gains": 10,
+   "losses": 0,
+   "mean": 0.023980815347721823,
+   "ci95": [
+    0.009592326139088728,
+    0.0407673860911271
+   ]
+  },
+  "shippori.sameCountersAtHalf": {
+   "previous": 257,
+   "proposed": 263,
+   "gains": 7,
+   "losses": 1,
+   "mean": 0.014388489208633094,
+   "ci95": [
+    0.002398081534772182,
+    0.02877697841726619
+   ]
+  },
+  "shippori.countError": {
+   "previous": 1.3972821742605914,
+   "proposed": 1.3005595523581133,
+   "higher": 3,
+   "lower": 21,
+   "mean": -0.096722621902478,
+   "ci95": [
+    -0.16227018385291764,
+    -0.039968025579536375
+   ]
+  },
+  "shippori.iou24": {
+   "previous": 0.7329374038093209,
+   "proposed": 0.738431465265169,
+   "higher": 23,
+   "lower": 5,
+   "mean": 0.005494061455848042,
+   "ci95": [
+    0.002195801806680773,
+    0.009569861465795915
+   ]
+  },
+  "sans.iou128": {
+   "previous": 0.6276817847274365,
+   "proposed": 0.6308548627298317,
+   "higher": 19,
+   "lower": 9,
+   "mean": 0.003173078002395293,
+   "ci95": [
+    0.0008717813266328451,
+    0.005822975339251481
+   ]
+  },
+  "sans.sameCounts": {
+   "previous": 84,
+   "proposed": 87,
+   "gains": 3,
+   "losses": 0,
+   "mean": 0.007194244604316547,
+   "ci95": [
+    0.0,
+    0.016786570743405275
+   ]
+  },
+  "sans.sameInkAtHalf": {
+   "previous": 144,
+   "proposed": 145,
+   "gains": 4,
+   "losses": 3,
+   "mean": 0.002398081534772182,
+   "ci95": [
+    -0.009592326139088728,
+    0.014388489208633094
+   ]
+  },
+  "sans.sameCountersAtHalf": {
+   "previous": 249,
+   "proposed": 254,
+   "gains": 6,
+   "losses": 1,
+   "mean": 0.011990407673860911,
+   "ci95": [
+    0.0,
+    0.023980815347721823
+   ]
+  },
+  "sans.countError": {
+   "previous": 1.6314948041566748,
+   "proposed": 1.542765787370104,
+   "higher": 3,
+   "lower": 16,
+   "mean": -0.08872901678657075,
+   "ci95": [
+    -0.1486810551558753,
+    -0.03836930455635491
+   ]
+  },
+  "sans.iou24": {
+   "previous": 0.638418197385305,
+   "proposed": 0.6413058589254548,
+   "higher": 21,
+   "lower": 7,
+   "mean": 0.0028876615401497237,
+   "ci95": [
+    1.1075943903288367e-05,
+    0.006278809900718628
+   ]
+  }
+ },
+ "twoSidedBinomial": 3.0517578125e-05,
+ "seed": 18761
+}

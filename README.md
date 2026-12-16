@@ -17,7 +17,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
   - [5ページで読む　同じ「永」に、違うはねを。KAGE への応用と課題](output/pdf/kage-proof.pdf) · [計測・試し刷りの記録](docs/ink-lab-frame.md)
   - [文選明朝の3ウェイト。実装と検査結果](https://github.com/sorane-dev/moji/blob/feat/mincho-static-weights/docs/static-weights.md) · [実際のTTFで「十・丁・永・鬱」を比べる](presets/ink-lab/frame/weights.png)
-  - [一字の印字から直せるKAGE原稿を作る](docs/ink-lab-read.md) · [「搗」の鳥と島を見分ける](docs/ink-lab-read.md#確認する部品を先に示す) · [作字台を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/read.html) · [Rustで「嵐」を読む](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader)
+  - [一字の印字から直せるKAGE原稿を作る](docs/ink-lab-read.md) · [「恫」を分け直す](docs/ink-lab-read.md#一度で読めない字を分け直す) · [「訒」の点と部品の版](docs/ink-lab-read.md#部品の形と版を選ぶ) · [「搗」の鳥と島を見分ける](docs/ink-lab-read.md#確認する部品を先に示す) · [作字台を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/read.html) · [Rustで「嵐」を読む](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader)
   - [一画の変更を12pxで選び直す　7字11案と48本のフォント](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/trial-catalog.md) · [実寸と輪郭を比べる画面を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/press.html)
   - [鱗をどこに置くか　「𧔫」を開けて「日」を残す](docs/ink-lab-serif.md) · [34字と手元の原稿を比べる](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/serif.html)
   - [白の通り道　警告が消えた71字を輪郭で測り直す](docs/ink-lab-white.md) · [「量」「輩」「圛」などを自分で測る](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/white.html)

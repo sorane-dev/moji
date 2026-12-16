@@ -15,7 +15,7 @@ from sources import ROOT
 
 from . import HOME
 from .compositor import printed
-from .site import LETTERS
+from .site import EXTRA, LETTERS
 from .transfer import check
 
 OUT = HOME.parent / "forms"
@@ -121,7 +121,8 @@ def verify(url, screens=False, editor=False):
         )
         done()
         check(
-            page.locator("#examples button").count() == len(LETTERS), "missing samples"
+            page.locator("#examples button").count() == len(LETTERS + EXTRA),
+            "missing samples",
         )
         receipts = len(fetches)
         if offline:

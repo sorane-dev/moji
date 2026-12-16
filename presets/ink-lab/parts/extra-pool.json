@@ -1,0 +1,87 @@
+{
+ "model": "b125c9ae80e3bd65a92260f6588e2804d659984a369f48ca0638f8adcbf421e9",
+ "baseline": {
+  "total": 2762,
+  "correct": 2478,
+  "exact": 1671
+ },
+ "readings": {
+  "agreement": {
+   "correct": 2588,
+   "wins": 116,
+   "losses": 6,
+   "exact": 1735,
+   "keepForm": 1732,
+   "top3": 2701,
+   "menu": 223,
+   "best5": 2713,
+   "axis": 2762
+  },
+  "mixed": {
+   "correct": 2583,
+   "wins": 117,
+   "losses": 12,
+   "exact": 1736,
+   "keepForm": 1733,
+   "top3": 2702,
+   "menu": 224,
+   "best5": 2712,
+   "axis": 2762
+  },
+  "same": {
+   "correct": 2589,
+   "wins": 117,
+   "losses": 6,
+   "exact": 1736,
+   "keepForm": 1733,
+   "top3": 2701,
+   "menu": 223,
+   "best5": 2716,
+   "axis": 2762
+  },
+  "model": {
+   "correct": 2477,
+   "wins": 6,
+   "losses": 7,
+   "exact": 1671,
+   "keepForm": 1671,
+   "top3": 2593,
+   "menu": 115,
+   "best5": 2608,
+   "axis": 2741
+  },
+  "peak": {
+   "correct": 2579,
+   "wins": 113,
+   "losses": 12,
+   "exact": 1734,
+   "keepForm": 1731,
+   "top3": 2699,
+   "menu": 221,
+   "best5": 2712,
+   "axis": 2762
+  },
+  "seam": {
+   "correct": 2568,
+   "wins": 100,
+   "losses": 10,
+   "exact": 1722,
+   "keepForm": 1719,
+   "top3": 2682,
+   "menu": 203,
+   "best5": 2698,
+   "axis": 2762
+  },
+  "rule": {
+   "correct": 2561,
+   "wins": 91,
+   "losses": 8,
+   "exact": 1726,
+   "keepForm": 1723,
+   "top3": 2690,
+   "menu": 210,
+   "best5": 2702,
+   "axis": 2762
+  }
+ }
+}

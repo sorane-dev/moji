@@ -1,0 +1,87 @@
+{
+ "model": "b125c9ae80e3bd65a92260f6588e2804d659984a369f48ca0638f8adcbf421e9",
+ "baseline": {
+  "total": 418,
+  "correct": 381,
+  "exact": 254
+ },
+ "readings": {
+  "agreement": {
+   "correct": 397,
+   "wins": 16,
+   "losses": 0,
+   "exact": 263,
+   "keepForm": 263,
+   "top3": 413,
+   "menu": 32,
+   "best5": 414,
+   "axis": 418
+  },
+  "mixed": {
+   "correct": 395,
+   "wins": 16,
+   "losses": 2,
+   "exact": 262,
+   "keepForm": 262,
+   "top3": 413,
+   "menu": 31,
+   "best5": 414,
+   "axis": 418
+  },
+  "same": {
+   "correct": 393,
+   "wins": 12,
+   "losses": 0,
+   "exact": 262,
+   "keepForm": 262,
+   "top3": 412,
+   "menu": 31,
+   "best5": 413,
+   "axis": 418
+  },
+  "model": {
+   "correct": 383,
+   "wins": 2,
+   "losses": 0,
+   "exact": 255,
+   "keepForm": 255,
+   "top3": 397,
+   "menu": 16,
+   "best5": 401,
+   "axis": 417
+  },
+  "peak": {
+   "correct": 396,
+   "wins": 16,
+   "losses": 1,
+   "exact": 262,
+   "keepForm": 262,
+   "top3": 412,
+   "menu": 31,
+   "best5": 413,
+   "axis": 418
+  },
+  "seam": {
+   "correct": 392,
+   "wins": 13,
+   "losses": 2,
+   "exact": 260,
+   "keepForm": 260,
+   "top3": 408,
+   "menu": 27,
+   "best5": 410,
+   "axis": 418
+  },
+  "rule": {
+   "correct": 392,
+   "wins": 11,
+   "losses": 0,
+   "exact": 261,
+   "keepForm": 261,
+   "top3": 409,
+   "menu": 28,
+   "best5": 410,
+   "axis": 418
+  }
+ }
+}

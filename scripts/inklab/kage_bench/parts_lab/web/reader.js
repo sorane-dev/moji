@@ -33,10 +33,11 @@ function problem(e){
   text("error",s);
 }
 function enable(){
-  for(const b of all("#examples button,#pick,#file,#print,#hand,#axis,#ranking,#replay,#label select")) b.disabled=working||!ready;
+  for(const b of all("#examples button,#pick,#file,#print,#hand,#axis,#ranking,#reread,#replay,#label select")) b.disabled=working||!ready;
   for(const b of all("#results button,#results select,#parts button,#parts input,#parts select")) b.disabled=working||!scan;
   for(const b of all("#draft button,#draft select")) b.disabled=working||!proof;
-  for(const b of all("#contacts button,#placements button,#attention button,#alternatives button")) b.disabled=working||!proof||!!b.closest(".position.selected");
+  for(const b of all("#contacts button,#recovery button,#placements button,#attention button,#alternatives button")) b.disabled=working||!proof||!!b.closest(".position.selected");
+  show("reread",$("ranking").value!=="12");
   $("undo").disabled=working||!undo.length;
   $("useSplit").disabled=working||!assigns.length;
   $("backSplit").disabled=working||!assigns.length;
@@ -220,7 +221,8 @@ function closeChoices(){
   if(/^#u[\da-f]{4,6}\/[12]$/.test(location.hash)){
     try{history.replaceState(null,"",location.hash.split("/")[0]);}catch{}
   }
-  show("alternatives",false);
+  show("alternatives",false);show("contrast",false);
+  $("otherPrints").classList.remove("pooled","expanded");
   $("otherPrints").replaceChildren();
   for(const el of all("[aria-controls=alternatives]"))el.setAttribute("aria-expanded","false");
 }
@@ -262,6 +264,171 @@ function inspectReadout(){
   for(let i=0;i<2;i++)if(flags[i])pane.append(compareButton(i,false));
   show(pane,true);
   return true;
+}
+
+function reportMethod(){
+  const r=scan?.recovery;
+  show("recovery",!!r);show("poolHint",!!r);
+  if(!r)return;
+  const q=r[trial];
+  const methods={model:"学習した境界",rule:"墨の少ない直線",seam:"墨を避けた曲線"};
+  const name=k=>methods[k]||"別の境界";
+  const label=labels[scan.axis];
+  const s=!q?"枠か部品を編集中です。":q.entries[0]===q.entries[1]?
+   (trial+1)+"案目は"+name(q.methods[0])+"で分け、両方の部品を読みました。":
+   label[0]+"は"+name(q.methods[0])+"、"+label[1]+"は"+name(q.methods[1])+"で別々に読んで組み直しました。";
+  text("method",s+" 塗り分けは第一案の"+label[0]+"を読むときの区切りです。");
+}
+// Only highlights disagreement for inspection. Never enters ranking.
+function inkMap(d){
+  const c=typed(256),ctx=get2(c);
+  ctx.scale(256/200,256/200);ctx.fill(new Path2D(d));
+  const frame=ctx.getImageData(0,0,256,256).data;
+  const a=new Uint8Array(256*256);
+  for(let i=0;i<a.length;i++)a[i]=frame[4*i+3];
+  return a;
+}
+function differences(maps){
+  const picked=[],n=256;
+  // Erode the residual by proximity to ink in the opposing impression.
+  // A displaced hairline otherwise dominates a small missing stroke.
+  function apart(a,b){
+    const out=new Float64Array(n*n);
+    for(let i=0;i<out.length;i++){
+      if(a[i]<100||b[i]>80)continue;
+      let near=0;
+      const x=i%n,y=i>>8;
+      for(let v=Math.max(y-2,0);v<=Math.min(y+2,n-1);v++)
+       for(let u=Math.max(x-2,0);u<=Math.min(x+2,n-1);u++)near=Math.max(near,b[v*n+u]);
+      out[i]=(a[i]-b[i])*(1-.87*near/255);
+    }
+    return out;
+  }
+  function peaks(other,idx){
+    const a=apart(maps[0],other),b=apart(other,maps[0]),z=n+1;
+    const integral=new Float64Array(z*z);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const i=y*n+x,k=(y+1)*z+x+1;
+      integral[k]=a[i]+b[i]+integral[k-z]+integral[k-1]-integral[k-z-1];
+    }
+    const groups=[];
+    for(let cy=16;cy<n-16;cy+=4)for(let cx=16;cx<n-16;cx+=4){
+      const i=(cy-16)*z+(cx-16),s=integral[i]+integral[i+32*z+32]-integral[i+32*z]-integral[i+32];
+      if(s>0)groups.push({s,cx,cy,idx});
+    }
+    groups.sort((a,b)=>b.s-a.s);
+    const q=groups[0];
+    if(q){
+      picked.push(q);
+      const p=groups.find(v=>Math.hypot(q.cx-v.cx,q.cy-v.cy)>62);
+      if(p)picked.push(p);
+    }
+  }
+  for(let i=1;i<maps.length;i++)peaks(maps[i],i);
+  return picked.sort((a,b)=>a.idx-b.idx||b.s-a.s);
+}
+function differenceTile(parent,map,other,overlay){
+  parent.replaceChildren();
+  if(!overlay){inkPath(parent,map,black);return;}
+  // Draw the intersection and each exclusive area using the actual
+  // vector paths. Raster samples are used solely to suggest an area.
+  inkPath(parent,other,color[0]);
+  inkPath(parent,map,color[1]);
+  const id="review-clip-"+(++serial);
+  const clip=svg("clipPath",{id},svg("defs",{},parent));
+  inkPath(clip,other,"#000");
+  inkPath(parent,map,black,{"clip-path":"url(#"+id+")"});
+}
+async function compareReadings(){
+  const token=JSON.stringify(current);
+  const weight=+$("weight").value;
+  if(!scan?.recovery||!proof)return "先に分け方を選んでください。";
+  const entries=[];
+  async function storePair(t,title,id){
+     if(entries.some(m=>m.t.kage===t.kage))return;
+     const p=t.kage===proof.root?proof:await rpc(2,{parts:t.draft.parts,weight});
+     if(p.root!==t.kage)throw Error("候補とは別の原稿です。");
+     entries.push({t,p,title,id});
+  }
+  for(const [i,t] of scan.trials.entries())await storePair(t,"第"+(i+1)+"案",i);
+  let prior=null;
+  try{prior=await rpc(13)}catch{/* No printable baseline. */}
+  if(prior)await storePair(prior,"一度の分割",-1);
+  if(!proof||token!==JSON.stringify(current)||weight!==+$("weight").value)return "表示中の原稿が変わりました。";
+  closePlacements();closeChoices();
+  const trigger=$("inspectReadings");
+  trigger.setAttribute("aria-expanded","true");
+  const pane=$("otherPrints");
+  pane.classList.add("pooled");pane.classList.toggle("expanded",entries.length===4);
+  const tags=[];
+  let focusBox=null,overlay=false,which=-1;
+  const maps=entries.map(e=>inkMap(e.p.paths[0]));
+  const locations=differences(maps);
+  text("alternateTitle","分け方と部品を一緒に見直す");
+  function showFocus(box){
+    focusBox=box;
+    drawPixels(image,source.ink,null,box);
+    for(const el of tags)el.setAttribute("viewBox",box?[...box,box[2]].join(" "):"0 0 200 200");
+    show("otherReset",!!box);
+  }
+  function colorProofs(){
+    pressed("paintMismatch",overlay);
+    tags.forEach((el,i)=>differenceTile(el,entries[i].p.paths[0],entries[0].p.paths[0],overlay&&i!==0));
+  }
+  function cell(title,label){
+    const el=make("div","alternate"),h=make("strong"),note=make("small");
+    text(h,title);text(note,label);note.dataset.name="";
+    const b=make("button","inspectPart");
+    b.setAttribute("aria-label",title+"の拡大を切り替える");
+    b.onclick=e=>{
+      const rect=b.getBoundingClientRect();
+      const xy=e.detail===0?[100,100]:[(e.clientX-rect.left)/rect.width*200,(e.clientY-rect.top)/rect.height*200];
+      showFocus(focusBox?null:[...xy.map(v=>limit(Math.round(v)-36,0,128)),72]);
+    };
+    el.append(h,note,b);pane.append(el);return [el,b];
+  }
+  const [,first]=cell("見本の印字","入力した一字");
+  const image=typed(512);first.append(image);
+  for(const e of entries){
+    const names=e.t.draft.parts.map(v=>v.name),label=names.map(glyph).join("＋");
+    const [slot,b]=cell(e.title+"　"+label,names.join(" ／ "));
+    const pic=svg("svg",{viewBox:"0 0 200 200","aria-hidden":"true"},b);
+    tags.push(pic);
+    if(e.p.root===proof.root){
+      const tag=make("span","using");text(tag,"この案を使用中");slot.append(tag);
+    }else{
+      const apply=make("button","applyPart");
+      text(apply,e.title+"を使う");
+      apply.onclick=()=>task("選んだ二部品の原稿を開いています",async()=>{
+        if(!proof||token!==JSON.stringify(current))return "もう一度候補を比べてください。";
+        remember();trial=e.id;current=clone(e.t.draft.parts);sync();
+        await refresh();
+        if(proof?.root!==e.t.kage)throw Error("原稿と試し刷りが異なります。");
+        $("readout").scrollIntoView({block:"nearest"});
+        return label+"を選びました。「一つ戻す」で変更を取り消せます。";
+      });
+      slot.append(apply);
+    }
+  }
+  colorProofs();showFocus(null);
+  show("contrast",tags.length>1);show("jumpMismatch",locations.length>0);
+  text("jumpMismatch","差が大きい場所へ");
+  $("jumpMismatch").onclick=()=>{
+    which=(which+1)%locations.length;
+    const d=locations[which];
+    overlay=true;colorProofs();
+    showFocus([...[d.cx,d.cy].map(v=>limit(Math.round(v*200/256)-36,0,128)),72]);
+    text("jumpMismatch","次の差へ　"+(which+1)+"/"+locations.length);
+    text("otherNote","第一案と"+entries[d.idx].title+"で墨の違いが大きい箇所です。見本の点や横画の有無と比べてください。");
+  };
+  $("paintMismatch").onclick=()=>{overlay=!overlay;colorProofs()};
+  const guidance="第一案と同じ向きで組めた候補です。"+(prior?"一度の分割による案が同じ原稿なら重ねて表示しません。":"一度の分割では原稿を作れませんでした。")+" クリックで同じ位置を拡大します。";
+  text("otherNote",guidance);
+  $("otherReset").onclick=()=>{showFocus(null);text("otherNote",guidance)};
+  $("closeChoices").onclick=()=>{closeChoices();trigger.focus()};
+  show("alternatives",true);
+  $("alternatives").scrollIntoView({block:"start"});
+  return "複数の分け方から選んだ原稿を比較中です";
 }
 
 async function compareNames(j,trigger){
@@ -465,7 +632,7 @@ function connections(){
   pane.append(note,compare);show("contacts",true);
 }
 function describe(){
-  connections();
+  reportMethod();connections();
   const [a,b]=current.map(q=>glyph(q.name));
   const parts=(scan.axis?"上下":"左右")+"　"+a+" ＋ "+b;
   text("partsTitle",parts);
@@ -500,7 +667,7 @@ function thumbnails(){
   }
 }
 function forgetPrint(){
-  closePlacements();closeChoices();show("attention",false);
+  closePlacements();closeChoices();show("attention",false);show("recovery",false);
   proof=null;saved=null;latest++;
   $("studio").removeAttribute("href");
   $("root").replaceChildren();
@@ -614,7 +781,7 @@ function swap(i,place){
 function manualLookup(i,c){
   if(working||!scan)return;
   const val=c.query.value.trim().toLowerCase();
-  const code=/^u[0-9a-f]{4,6}(?:-[a-z0-9-]+)?$/.test(val)?parseInt(val.slice(1).split("-")[0],16):
+  const code=/^u[0-9a-f]{4,6}(?:-[a-z0-9-]+)?(?:@[1-9][0-9]*)?$/.test(val)?parseInt(val.slice(1).split(/[-@]/)[0],16):
     Array.from(val).length===1?val.codePointAt(0):0;
   if(!code||code>0x10ffff){text(c.notice,"部品一字か、u5fc4-01 のような名前を指定してください。");return;}
   task("辞書を検索中",async()=>{
@@ -625,10 +792,10 @@ function manualLookup(i,c){
         add(c.sel,item.name,glyph(item.name)+"　"+item.name);
         c.placements.set(item.name,item);
       }
-      const place=val.includes("-")?items.find(t=>t.name===val):items[0];
-      if(!place){text(c.notice,"その枝番はありません。ほかの候補を選べます。");return "部品名を確認してください";}
+      const place=/^u[0-9a-f]/.test(val)?items.find(t=>t.name===val):items[0];
+      if(!place){text(c.notice,"その部品名や版は辞書にありません。原稿はそのままです。");return "部品名を確認してください";}
       await swap(i,place);
-      text(c.notice,"辞書に"+items.length+"種類。ほかの枝番は選択欄の末尾にもあります。");
+      text(c.notice,"辞書に"+items.length+"件。ほかの形や版は選択欄の末尾にもあります。");
     }catch(e){text(c.notice,e.message);}
   });
 }
@@ -660,7 +827,7 @@ function createEditor(){
     const help=make("small");
     text(help,"図をドラッグするか矢印キーで動かせます。");
     const own=make("div","own"),query=make("input"),find=make("button"),notice=make("small");
-    query.placeholder=i?"例　口":"例　忄";query.autocomplete="off";query.spellcheck=false;query.maxLength=30;
+    query.placeholder=i?"例　口":"例　忄";query.autocomplete="off";query.spellcheck=false;query.maxLength=128;
     text(find,"辞書から選ぶ");notice.setAttribute("role","status");
     own.append(query,find,notice);
     el.append(bar,body,help,own);
@@ -846,7 +1013,7 @@ async function process(input,newImage){
   text("marks","同じ原稿を使う");text("assembly","二つの部品");
   text("guide","入力の画像は外部へ送られません。");
   for(const b of all("#examples button"))b.setAttribute("aria-pressed",String(input.sample?.char===b.textContent));
-  const target=input.sample?"#"+hex(input.exclude):"#top";
+  const target=input.sample?"#"+hex(input.exclude)+($("ranking").value==="12"?"/pool":""):"#top";
   try{history.replaceState(null,"",target);}catch{/* Local-file browsing may disallow changing the hash. */}
   drawGlyphs();
   const t=performance.now();
@@ -863,6 +1030,7 @@ function read(input,newImage=false){
 async function start(){
   const [hash,side]=location.hash.slice(1).toLowerCase().split("/");
   const first=spec.samples.find(m=>hex(m.char.codePointAt(0))===hash)||spec.samples[0];
+  if(side==="pool")$("ranking").value="12";
   for(const sample of spec.samples){
     const b=make("button");text(b,sample.char);b.setAttribute("aria-label","見本の"+sample.char);
     b.setAttribute("aria-pressed",String(first===sample));
@@ -870,9 +1038,19 @@ async function start(){
     $("examples").append(b);
   }
   inspect();createEditor();handoff();exporting();enable();
+  if(spec.extras){
+    text("variantsHelp","部品を一字で検索すると、同じ部品の別の形も選べます。u5203-g02 や u8a01-01@3 のように枝番や版を指定できます。細い部品が枠に収まらないときは外側の端を保って縮めます。追加の形は"+spec.extras.toLocaleString("ja-JP")+"件。版の指定がある"+spec.revisions.toLocaleString("ja-JP")+"件を含みます。");
+    show("variantsHelp",true);
+  }
+  $("inspectReadings").onclick=()=>task("同じ印字から一字ずつ組んでいます",compareReadings);
+  $("reread").onclick=()=>task("分け方を変えて、もう一度組んでいます",async()=>{
+    $("ranking").value="12";await process(source,false);
+    if(proof)return compareReadings();
+  });
   $("axis").onchange=$("ranking").onchange=$("replay").onclick=()=>read(source);
   source=example(first);text("label",source.label);drawGlyphs();
-  await task("描画エンジンと約12MBの部品辞書を確認中",async()=>{
+  const mega=Math.ceil(spec.pack.size/1e6);
+  await task("描画エンジンと約"+mega+"MBの部品辞書を確認中",async()=>{
     let blob;
     if(local)blob=URL.createObjectURL(new Blob([local.worker],{type:"text/javascript"}));
     worker=new Worker(blob||spec.worker,{name:"moji-reader"});
@@ -887,8 +1065,8 @@ async function start(){
       pending.clear();ready=false;
     };
     try {
-      const {wasm,pack,count,bytes}=spec;
-      await rpc(0,{spec:{wasm,pack,count,bytes},local:local?{wasm:local.wasm,pack:local.pack}:null});
+      const {wasm,pack,count,bytes,extras}=spec;
+      await rpc(0,{spec:{wasm,pack,count,bytes,extras},local:local?{wasm:local.wasm,pack:local.pack}:null});
       ready=true;
     } finally{
       if(blob)URL.revokeObjectURL(blob);
@@ -897,6 +1075,9 @@ async function start(){
     text("state","印字を分け、部品を試し刷りしています");
     return process(source,true);
   });
+  if(proof&&first.char===source.sample?.char&&hash===hex(source.exclude)&&side==="pool"&&scan.recovery){
+    await task("一字の候補を組んでいます",compareReadings);
+  }
   if(proof&&first.char===source.sample?.char&&hash===hex(source.exclude)&&/^[12]$/.test(side)){
     const j=Number(side)-1;
     const button=controls[j].sel.parentElement.querySelector("[aria-controls=alternatives]");

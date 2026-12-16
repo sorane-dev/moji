@@ -1,0 +1,81 @@
+{
+ "layout": "equal",
+ "libraries": [
+  "11c22976645644a64b729e4f169d4a988d6fe32dabf82a47bf81cb638c45131d",
+  "857658a522775f4d529dc698c38569355f5bcf6d3b1da6cb6cca13a8a05ed327"
+ ],
+ "scores": {
+  "test": {
+   "before": {
+    "sidesDrawn": 737,
+    "sidesListed": 737,
+    "rows": 418,
+    "bothListed": 324,
+    "bothFound": 324,
+    "printed": 324,
+    "sideWithPin": 64,
+    "pinsDrawn": 0
+   },
+   "after": {
+    "sidesDrawn": 815,
+    "sidesListed": 815,
+    "rows": 418,
+    "bothListed": 397,
+    "bothFound": 397,
+    "printed": 397,
+    "sideWithPin": 64,
+    "pinsDrawn": 45
+   },
+   "gained": 73,
+   "lost": 0
+  },
+  "extra": {
+   "before": {
+    "sidesDrawn": 4838,
+    "sidesListed": 4840,
+    "rows": 2762,
+    "bothListed": 2109,
+    "bothFound": 2109,
+    "printed": 2109,
+    "sideWithPin": 423,
+    "pinsDrawn": 0
+   },
+   "after": {
+    "sidesDrawn": 5323,
+    "sidesListed": 5325,
+    "rows": 2762,
+    "bothListed": 2563,
+    "bothFound": 2561,
+    "printed": 2561,
+    "sideWithPin": 423,
+    "pinsDrawn": 245
+   },
+   "gained": 452,
+   "lost": 0
+  },
+  "val": {
+   "before": {
+    "sidesDrawn": 744,
+    "sidesListed": 744,
+    "rows": 418,
+    "bothListed": 330,
+    "bothFound": 330,
+    "printed": 330,
+    "sideWithPin": 72,
+    "pinsDrawn": 0
+   },
+   "after": {
+    "sidesDrawn": 818,
+    "sidesListed": 818,
+    "rows": 418,
+    "bothListed": 400,
+    "bothFound": 400,
+    "printed": 400,
+    "sideWithPin": 72,
+    "pinsDrawn": 54
+   },
+   "gained": 70,
+   "lost": 0
+  }
+ }
+}
