@@ -3,7 +3,12 @@
 // from the worker's own directory, before accepting any input.
 let engine;
 const encode = new TextEncoder(), decode = new TextDecoder("utf-8", {fatal:true});
-const from64 = s => Uint8Array.from(atob(s), v => v.charCodeAt(0));
+function from64(s) {
+  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(s);
+  const str = atob(s), out = new Uint8Array(str.length);
+  for (let i = 0; i < out.length; i++) out[i] = str.charCodeAt(i);
+  return out;
+}
 
 async function asset(file, inline, digest, size) {
   let bytes;
@@ -39,11 +44,21 @@ async function init({spec,local}) {
   const module = await WebAssembly.compile(binary);
   if (WebAssembly.Module.imports(module).length) throw Error("外部関数を必要とする版です。");
   engine = new WebAssembly.Instance(module,{}).exports;
-  const stream = new Blob([pack]).stream().pipeThrough(new DecompressionStream("gzip"));
+  // Use memory chunks directly. A blob stream in a file: worker can fail
+  // with an I/O error when reading a large local dictionary in WebKit.
+  let cursor = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      const end = Math.min(pack.length, cursor + 65536);
+      if (cursor < end) controller.enqueue(pack.subarray(cursor, end));
+      cursor = end;
+      if (end === pack.length) controller.close();
+    }
+  }).pipeThrough(new DecompressionStream("gzip"));
   const data = new Uint8Array(await new Response(stream).arrayBuffer());
   if (data.length !== spec.bytes) throw Error("部品データを復元できません。");
   const result = call(0,data);
-  if (result.components !== spec.count) throw Error("部品数が一致しません。");
+  if (result.components !== spec.count || (result.extras||0) !== (spec.extras||0)) throw Error("部品数が一致しません。");
   return result;
 }
 self.onmessage = async event => {
@@ -52,12 +67,13 @@ self.onmessage = async event => {
     let result;
     if (op === 0) result = await init(data);
     else if (!engine) throw Error("辞書の準備ができていません。");
-    else if (op === 1 || op === 6) result = call(op,data.pixels,data.layout,data.exclude);
+    else if (op === 1 || op === 6 || op === 11 || op === 12) result = call(op,data.pixels,data.layout,data.exclude);
     else if (op === 4) {
       const bytes=new Uint8Array(4);
       new DataView(bytes.buffer).setUint32(0,data.scalar,true);
       result=call(op,bytes,data.slot);
     }
+    else if (op === 10 || op === 13) result=call(op,new Uint8Array());
     else if (op === 5) result = call(op,data.pixels);
     else if ([2,3,7,8,9].includes(op)) result = call(op,encode.encode(JSON.stringify(data)));
     else throw Error("操作を確認してください。");

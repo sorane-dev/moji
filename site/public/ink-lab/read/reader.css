@@ -252,3 +252,22 @@ button.inspectPart:hover{outline:1px solid var(--rule)}
   .alternate strong{font-size:17px}
   #attention{padding:12px 13px}
 }
+
+#recovery{margin:10px 0 4px;padding:14px 20px;background:var(--page);border:1px solid var(--border);border-left:3px solid var(--b)}
+#recovery div{flex:1 1 320px}
+#recovery p{font-size:13px;margin-top:3px;color:var(--light);line-height:1.65}
+#recovery strong,#reread{color:var(--b)}
+#recovery button{white-space:normal}
+#contrast{margin:10px 0 14px}
+#contrast span{font-size:13px;color:var(--light);flex:1 1 280px}
+#contrast button[aria-pressed="true"]{background:var(--b);color:var(--page);border-color:var(--b)}
+#otherPrints.pooled .alternate small{font-size:.75rem;line-height:1.45;overflow-wrap:anywhere}
+#otherPrints.pooled .alternate strong{font-size:clamp(1rem,1.5vw,1.25rem)}
+#otherPrints.pooled .alternate small[data-name]{min-height:2.8em;text-align:center}
+#otherPrints.pooled .alternate{padding-inline:clamp(7px,1.1vw,15px)}
+#otherPrints.pooled .applyPart{padding:5px 10px;white-space:normal}
+#otherPrints.pooled .alternate .using{color:var(--b)}
+#otherPrints.pooled .alternate .use{font-size:.84rem;text-align:center}
+@media(min-width:950px){#otherPrints.expanded{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:741px) and (max-width:949px){#otherPrints.expanded{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:455px){#recovery{padding:10px 12px}#reread{margin:0}#otherPrints.pooled .alternate strong{font-size:1rem}}
