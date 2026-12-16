@@ -156,8 +156,8 @@ def make_press(folder, source):
     )
 
 
-def make_reader(folder, source):
-    """Verify the offline reader and serve the two assets only on this route."""
+def unpack_module(folder, source, assets):
+    """Verify the bundled public assets before serving them from their own route."""
     before, rest = source.read_text().split("<style>", 1)
     css, rest = rest.split("</style>", 1)
     body, program = rest.split("<script>", 1)
@@ -170,25 +170,69 @@ def make_reader(folder, source):
     spec = json.loads(code[i + len(settings) : j].strip().removesuffix(";"))
     local = json.loads(code[j + len(blobs) : after - 1])
     folder.mkdir(exist_ok=True)
-    for item in ["wasm", "pack"]:
+    for item in assets:
         data = b64decode(local[item], validate=True)
         if spec[item] != {
             "file": item + ".bin",
             "size": len(data),
             "hash": digest(data),
         }:
-            raise ValueError("reader asset mismatch")
+            raise ValueError("module asset mismatch")
         (folder / (item + ".bin")).write_bytes(data)
+    return (
+        before,
+        css,
+        body,
+        code[:j] + blobs + "null;" + code[after:],
+        end,
+        spec,
+        local,
+    )
+
+
+def make_white(folder, source):
+    head, css, body, program, end, spec, local = unpack_module(
+        folder, source, ("engine", "marks")
+    )
+    head = (
+        head.replace("style-src 'unsafe-inline'", "style-src 'self'")
+        .replace("script-src 'unsafe-inline'", "script-src 'self'")
+        .replace("connect-src 'none'", "connect-src 'self'")
+    )
+    if (
+        "'unsafe-inline'" in head
+        or "connect-src 'self'" not in head
+        or "wasm-unsafe-eval" not in head
+    ):
+        raise ValueError("incorrect measurement policy")
+    if set(local) != {"engine", "marks"} or not spec.get("proof"):
+        raise ValueError("unexpected content")
+    body = body.replace("<!--HOME-->", '<a href="../">実験室</a>').replace(
+        "<!--MORE-->",
+        '<a href="../workshop/#box">囲みの比較</a><a href="../press/">実寸の比較</a>',
+    )
+    (folder / "white.js").write_text(program.strip() + "\n")
+    (folder / "white.css").write_text(css.strip() + "\n")
+    (folder / "index.html").write_text(
+        head
+        + '<link rel="stylesheet" href="white.css">'
+        + body
+        + '<script defer src="white.js"></script>'
+        + end
+    )
+
+
+def make_reader(folder, source):
+    before, css, body, code, end, spec, local = unpack_module(
+        folder, source, ("wasm", "pack")
+    )
     if not local["worker"].startswith('"use strict";') or spec["worker"] != "worker.js":
         raise ValueError("reader worker missing")
     if spec["studio"] != "https://moji.sorane.dev/kage-editor/":
         raise ValueError("unexpected Studio")
     (folder / "worker.js").write_text(local["worker"])
     (folder / "reader.js").write_text(
-        code[:j].replace("https://moji.sorane.dev/kage-editor/", "/kage-editor/")
-        + blobs
-        + "null;"
-        + code[after:]
+        code.replace("https://moji.sorane.dev/kage-editor/", "/kage-editor/")
     )
     (folder / "reader.css").write_text(css)
     before = (
@@ -388,6 +432,20 @@ def write(source, folder):
                 f'<a id="pressLink" data-trials="{names}" href="../press/">実寸の比較</a>'
                 + anchor,
             )
+        )
+    if (source / "white.html").is_file():
+        make_white(folder / "white", source / "white.html")
+        hook = '<a href="press/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing trial printing")
+        html = html.replace(hook, '<a href="white/">白の通り道</a>' + hook)
+        index = folder / "workshop" / "index.html"
+        page = index.read_text()
+        hook = '<a href="#box">囲み</a>'
+        if page.count(hook) != 1:
+            raise ValueError("missing navigation for boxes")
+        index.write_text(
+            page.replace(hook, hook + '<a href="../white/">白の通り道</a>')
         )
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")

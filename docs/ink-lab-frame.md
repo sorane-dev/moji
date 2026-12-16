@@ -95,6 +95,8 @@ HTML を保存して開きます。原図と Studio へのリンク以外はオ�
 
 手本との違いを同じ検査で選んでから数えています。未知の字での精度や、美しさの改善率を示す表ではありません。128px では警告がなくても、別のサイズや印字位置で接触しうるので、単独では出荷条件にできません。
 
+[白の通り道を測り直す](ink-lab-white.md)と、71字のうち70字で標準の隙間が広がりました。残る「𧔫」は鱗を丸くしても隣の縦画との幅が変わりません。細字と中太でも同じ位置を調べ、3ウェイト・2形式すべてで調べた箇所が広がった字は40字でした。警告の有無と字形の改善を区別するための追試です。
+
 [71字の座標と全巻の比較](../presets/ink-lab/frame/selection.json) ・ [集計と「量」の作図](../scripts/inklab/kage_bench/frame/plates.py)
 
 [全巻の再検査と保留理由](../presets/ink-lab/frame/final-verified.json) ・ [検査コード](../scripts/inklab/kage_bench/finish/proof.py) ・ [原稿と書体を分ける実装](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md)

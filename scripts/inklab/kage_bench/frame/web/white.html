@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>白の通り道　文選明朝</title>
+<meta name="description" content="明朝体の細部で、白はどのくらいつながっているか。完成した輪郭の中で円を動かせる幅を測る。71字、3ウェイト、TTFとCFF。">
+<style>/*STYLE*/</style>
+</head>
+<body id="top">
+<div class="page">
+<header>
+<a href="#top" class="mark">文選明朝<span>輪郭の校正</span></a>
+<nav aria-label="関連する実験"><!--HOME--><a href="#list">71字の索引</a><a href="#about">測り方</a></nav>
+</header>
+<main>
+<div class="intro">
+<div><h1>白の通り道</h1>
+<p class="lead">画と画の間を、どれほど大きな円が通れるか。</p></div>
+<div class="about"><span>明朝 3 ウェイト　／　TTF・CFF</span><br>
+同じKAGE原稿を使った、描き方の比較です。</div>
+</div>
+<p role="status" id="loading">輪郭と計測器を開いています。<noscript>この見本には JavaScript と WebAssembly が必要です。</noscript></p>
+<div hidden id="ready">
+<section id="instrument" aria-label="文字を測る">
+<div class="selectbar"><div class="samples" id="picks" aria-label="見どころ"></div>
+<label class="choose"><span>字を選ぶ</span><select id="glyph"></select></label>
+<div id="cuts" class="set" role="group" aria-label="太さ"></div>
+<div id="forms" class="set" role="group" aria-label="輪郭の形式"></div>
+</div>
+<div class="story">
+<div class="storytxt"><h2 id="topic"></h2><p id="tip"></p></div>
+<div class="tab"><span id="unicode"></span><span id="name"></span></div>
+</div>
+<div class="view" id="view">
+<div class="measure">
+<div id="points" class="set" role="group" aria-label="印を選ぶ"></div>
+<div class="set" id="scales" role="group" aria-label="表示倍率"></div>
+<button class="bare" id="overlay" aria-pressed="true">印を表示</button>
+</div>
+<div class="sides" id="sides">
+<figure class="a" id="before">
+<figcaption><span>従来</span><span id="oldCaption"></span></figcaption>
+<div class="pad" id="old"></div>
+<div class="measurement"><span id="oldVal"></span><span id="oldUnit"></span></div>
+<p id="oldNote" class="place"></p>
+</figure>
+<figure class="b" id="after">
+<figcaption><span>描き分け案</span><span id="newCaption"></span></figcaption>
+<div class="pad" id="new"></div>
+<div class="measurement"><span id="newVal"></span><span id="newUnit"></span></div>
+<p id="newNote" class="place"></p>
+</figure>
+</div>
+<p id="delta" aria-live="polite"></p>
+</div>
+<div class="actions">
+<div id="modes" class="set" role="group" aria-label="計測のしかた"></div>
+<button class="bare" id="reset">最初の印に戻す</button>
+<button class="bare" id="share">リンクをコピー</button>
+</div>
+<p class="fine" id="hint"></p>
+<div class="positions">
+<label>始点 X<input type="number" id="sx" min="-100" max="1100" step="any"></label>
+<label>Y<input aria-label="始点 Y" type="number" id="sy" min="-100" max="1100" step="any"></label>
+<label class="end">終点 X<input type="number" id="ex" min="-100" max="1100" step="any"></label>
+<label class="end">Y<input aria-label="終点 Y" type="number" id="ey" min="-100" max="1100" step="any"></label>
+<button class="bare" id="apply">座標で測る</button>
+<span role="status" id="msg"></span>
+</div>
+</section>
+<section class="compare" aria-labelledby="levels">
+<div class="section-title"><h2 id="levels">太さを変えたとき</h2><span>同じ位置の通り幅　／　全角を1,000とした値</span></div>
+<div class="matrix" id="matrix"></div>
+</section>
+<section id="list" aria-labelledby="index">
+<div class="section-title"><h2 id="index">71字の索引</h2><span>字を押すと比較へ戻ります</span></div>
+<div id="all"></div>
+<p class="fine">端末に字がない場合でも選べるように、実際の輪郭で表示します。複数の印がある字は比較画面で位置を切り替えられます。</p>
+</section>
+</div>
+<section id="about" aria-labelledby="guide">
+<div class="section-title"><h2 id="guide">白の測り方</h2><span>印字の警告と、輪郭の検査</span></div>
+<div class="methods">
+<div><h3>どこまで通れるか</h3>
+<p>白い部分に始点を置き、輪郭にぶつからずに字の外まで運べる円の直径を求めます。道がいくつあっても、いちばん大きな円が通れる道を探します。外枠があるときは、枠内の二点を結びます。</p>
+<p>印は先へ進めなくなる場所の一例です。点の置き方で円の大きさが決まるときは、その旨を記します。出力したフォントの曲線を細かい線分で近似しています。全角1,000に対し分割の許容差は0.003です。</p></div>
+<div><h3>数字の読み方</h3>
+<p id="counts"></p>
+<p>「量」のようにわずかな隙間が広がる字も、「𧔫」のように印字の警告だけが消える字もあります。円を通せることが常に正しいわけではありません。字形の根拠と組版したときの見え方を確かめてください。</p></div>
+<div><h3>原稿と書体</h3>
+<p>線の中心は同じです。縦画が囲みから出る量や、鱗・はね・払いの輪郭を、周囲の墨に応じて変えています。検査で案を見送った字には従来の輪郭を使います。どの案も試作です。</p>
+<p>計測はブラウザ内で行います。見える輪郭はヒント適用前の形です。pxの値は全角128pxでの幾何学的な換算値です。</p></div>
+</div>
+<p class="refs"><a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-white.md">全件の集計と再現手順 ↗</a>
+<a href="https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/white-probe">計測器のソース ↗</a>
+<a href="https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/sources.md">字形の出典 ↗</a></p>
+<details><summary>ソフトウェアと字形データの利用条件</summary><pre id="license"></pre></details>
+</section>
+</main>
+<footer><span>文選明朝　／　白の通り道</span><!--MORE--><a href="#top">上へ戻る ↑</a></footer>
+</div>
+<script>/*PROGRAM*/</script>
+</body></html>

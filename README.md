@@ -19,6 +19,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
   - [文選明朝の3ウェイト。実装と検査結果](https://github.com/sorane-dev/moji/blob/feat/mincho-static-weights/docs/static-weights.md) · [実際のTTFで「十・丁・永・鬱」を比べる](presets/ink-lab/frame/weights.png)
   - [一字の印字から直せるKAGE原稿を作る](docs/ink-lab-read.md) · [作字台を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/read.html) · [Rustで「嵐」を読む](https://github.com/sorane-dev/moji/tree/feat/kage-proof/experiments/part-reader)
   - [一画の変更を12pxで選び直す　7字11案と48本のフォント](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/trial-catalog.md) · [実寸と輪郭を比べる画面を保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/press.html)
+  - [白の通り道　警告が消えた71字を輪郭で測り直す](docs/ink-lab-white.md) · [「量」「輩」「圛」などを自分で測る](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/white.html)
   - [一画の校正　原稿と書体をどう直し分けるか](docs/ink-lab-frame.md) · [16字54案、囲み721か所を見比べる](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/workshop.html) · [「恫」の部品を直す](presets/ink-lab/parts/correction.png)
   - [外字の校正台　KAGE の定義と書体を分けて直す](docs/ink-lab-proof.md) · [115字520案を保存](presets/ink-lab/proofs.html) · [エンジンとStudioへの実装](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md)
   - [同じ KAGE 定義から鱗・払い・はねを描き分ける](docs/ink-lab-finish.md) · [「永」のはねの拡大](presets/ink-lab/finish-hook.png) · [筆端の試し刷りを保存](presets/ink-lab/finish.html) · [生成を含む Rust の差分](presets/ink-lab/kage-finish.zip)
