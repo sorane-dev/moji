@@ -2,6 +2,7 @@ pub mod canonicalize;
 pub mod cross_style_repair;
 #[cfg(feature = "native")]
 pub mod deriver;
+pub mod endpoint;
 pub mod eval;
 #[cfg(feature = "native")]
 pub mod index;
