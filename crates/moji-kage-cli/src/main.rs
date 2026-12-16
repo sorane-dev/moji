@@ -266,6 +266,12 @@ enum Command {
         /// Only apply terminal changes to the reviewed, matching outlines.
         #[arg(long)]
         finish_plan: Option<PathBuf>,
+        /// Test a compiled Mincho MJ TTF/OTF instead of rendering Mincho locally.
+        #[arg(long)]
+        proof_mj: Option<PathBuf>,
+        /// Matching compiled GJ volume. Required with --proof-mj and --acgjm.
+        #[arg(long, requires = "proof_mj", requires = "acgjm")]
+        proof_gj: Option<PathBuf>,
         /// Export quality_glyphs.jsonl with one record per glyph and warning locations.
         #[arg(long)]
         by_glyph: bool,
@@ -1301,6 +1307,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Command::QualityAudit {
             optical,
             finish_plan,
+            proof_mj,
+            proof_gj,
             by_glyph,
             dump,
             ipamj,
@@ -1359,6 +1367,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .transpose()?;
             let mp = load_params(mincho_params.as_ref())?;
             let gp = load_gothic_params(gothic_params.as_ref())?;
+            let compiled = if let Some(mj) = proof_mj.as_ref() {
+                if optical.finish != command::Finish::Original
+                    || optical.weight != option::Weight::Regular
+                    || optical.response != option::Method::Balanced
+                    || finish_plan.is_some()
+                {
+                    return Err(
+                        "compiled audits use the supplied font and cannot apply a drawing option"
+                            .into(),
+                    );
+                }
+                let gj = match (acgjm_ref.as_ref(), proof_gj.as_ref()) {
+                    (Some(reference), Some(path)) => {
+                        Some((reference, RefFont::load(path, "GJ proof")?))
+                    }
+                    (None, None) => None,
+                    _ => {
+                        return Err("compiled GJ audit requires both --acgjm and --proof-gj".into());
+                    }
+                };
+                Some(moji_kage_eval::printed::Compiled::new(
+                    (&ipamj_ref, RefFont::load(mj, "MJ proof")?),
+                    gj,
+                ))
+            } else {
+                None
+            };
             let pen = option::Config::new(optical, false)?.with_plan(finish_plan.as_deref())?;
             let ledger = by_glyph.then(plan::Ledger::default);
             let paint = |name: &str,
@@ -1377,16 +1412,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
                 profiled_frozen.as_ref(),
                 moji_kage_eval::quality::AuditOptions {
-                    layers: Some(&paint),
+                    layers: if compiled.is_none() {
+                        Some(&paint)
+                    } else {
+                        None
+                    },
+                    compiled: compiled.as_ref(),
                     by_glyph,
                 },
             )?;
             if let Some(log) = ledger {
                 log.save(&out_dir)?;
+                let fingerprint = |p: &PathBuf| -> std::io::Result<String> {
+                    use sha2::{Digest, Sha256};
+                    let mut hash = Sha256::new();
+                    std::io::copy(&mut fs::File::open(p)?, &mut hash)?;
+                    Ok(format!("{:x}", hash.finalize()))
+                };
+                let files = match proof_mj.as_ref() {
+                    None => None,
+                    Some(p) => Some(
+                        serde_json::json!({"mj":fingerprint(p)?,"gj":proof_gj.as_ref().map(fingerprint).transpose()?}),
+                    ),
+                };
                 fs::write(
                     out_dir.join("quality_drawing.json"),
                     serde_json::to_vec_pretty(&serde_json::json!({
-                        "optical":optical,"finish_plan":pen.summary(),"part_profile":active_profile.map(|p|p.name.as_str()),
+                        "optical":compiled.is_none().then_some(optical),"compiled":files,"finish_plan":pen.summary(),"part_profile":active_profile.map(|p|p.name.as_str()),
                         "mincho_params":mp,"gothic_params":gp,"glyph_count":rep.total_evaluated
                     }))?,
                 )?;

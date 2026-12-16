@@ -1209,11 +1209,26 @@ pub type MinchoLayers<'a> =
 #[derive(Default, Clone, Copy)]
 pub struct AuditOptions<'a> {
     pub layers: Option<&'a MinchoLayers<'a>>,
+    /// Read both Mincho mask sizes and all IVS pairs from the compiled files.
+    pub compiled: Option<&'a crate::printed::Compiled>,
     /// Export one JSON record per evaluated glyph, with localized warnings.
     pub by_glyph: bool,
 }
 
 impl AuditOptions<'_> {
+    fn variant(
+        self,
+        gid: GlyphId,
+        name: &str,
+        strokes: &[ExpandedStroke],
+        opts: &RenderOptions,
+    ) -> Result<BezPath, EvalError> {
+        if let Some(set) = self.compiled {
+            set.path(SourceSet::Ipamj, gid)
+        } else {
+            Ok(self.outline(name, strokes, opts))
+        }
+    }
     fn paint(
         self,
         name: &str,
@@ -1268,7 +1283,7 @@ fn evaluate_ivs_group<S: GlyphStore>(
         if exp.strokes.is_empty() {
             continue;
         }
-        let m_path = drawing.outline(&target.kage_name, &exp.strokes, m_opts);
+        let m_path = drawing.variant(target.gid, &target.kage_name, &exp.strokes, m_opts)?;
         let m_128 = rasterize_kage_path(&m_path, 128);
         let g_path = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
         let g_128 = rasterize_kage_path(&g_path, 128);
@@ -1330,6 +1345,7 @@ fn evaluate_ivs_group<S: GlyphStore>(
 }
 
 #[allow(clippy::too_many_arguments)]
+type TargetMasks = (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool);
 fn render_target_masks<S: GlyphStore>(
     effective_store: &S,
     t: &AuditTarget,
@@ -1337,27 +1353,35 @@ fn render_target_masks<S: GlyphStore>(
     m_opts: &RenderOptions,
     g_opts: &GothicRenderOptions,
     drawing: AuditOptions<'_>,
-) -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool) {
+) -> Result<TargetMasks, EvalError> {
     let is_ai = t.match_kind.starts_with("ai_jgj_");
-    let trial = drawing.paint(&t.kage_name, exp_strokes, m_opts);
-    let m_path = match &trial {
-        Some(layers) => assemble(layers),
-        None => render_strokes(exp_strokes, m_opts).unwrap_or_default(),
-    };
-    let (m_128, m_24) = if let Some(layers) = trial.as_ref().filter(|_| is_ai) {
-        let fill = |size| moji_kage_engine::raster::rasterize_layers(layers.iter(), size);
-        (fill(128), fill(24))
-    } else if is_ai {
-        let c128 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 128)
-            .unwrap_or_else(|| rasterize_kage_path(&m_path, 128));
-        let c24 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 24)
-            .unwrap_or_else(|| rasterize_kage_path(&m_path, 24));
-        (c128, c24)
-    } else {
+    let (m_128, m_24) = if let Some(set) = drawing.compiled {
+        let path = set.path(t.source, t.gid)?;
         (
-            rasterize_kage_path(&m_path, 128),
-            rasterize_kage_path(&m_path, 24),
+            rasterize_kage_path(&path, 128),
+            rasterize_kage_path(&path, 24),
         )
+    } else {
+        let trial = drawing.paint(&t.kage_name, exp_strokes, m_opts);
+        let m_path = match &trial {
+            Some(layers) => assemble(layers),
+            None => render_strokes(exp_strokes, m_opts).unwrap_or_default(),
+        };
+        if let Some(layers) = trial.as_ref().filter(|_| is_ai) {
+            let fill = |size| moji_kage_engine::raster::rasterize_layers(layers.iter(), size);
+            (fill(128), fill(24))
+        } else if is_ai {
+            let c128 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 128)
+                .unwrap_or_else(|| rasterize_kage_path(&m_path, 128));
+            let c24 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 24)
+                .unwrap_or_else(|| rasterize_kage_path(&m_path, 24));
+            (c128, c24)
+        } else {
+            (
+                rasterize_kage_path(&m_path, 128),
+                rasterize_kage_path(&m_path, 24),
+            )
+        }
     };
 
     let (g_valid, g_128, g_24) = if is_ai {
@@ -1384,7 +1408,7 @@ fn render_target_masks<S: GlyphStore>(
         )
     };
 
-    (m_128, m_24, g_128, g_24, g_valid)
+    Ok((m_128, m_24, g_128, g_24, g_valid))
 }
 
 /// Run the unified 70k multi-axis Mincho + Gothic quality audit.
@@ -1516,7 +1540,7 @@ pub fn run_quality_audit_with_options<S: GlyphStore + Sync>(
             let oob = has_oob(&exp.strokes);
             let (curve_start_22_strokes, tiny_strokes) = count_asset_hazards(&exp.strokes);
             let (m_128, m_24, g_128, g_24, g_valid) =
-                render_target_masks(effective_store, t, &exp.strokes, &m_opts, &g_opts, drawing);
+                render_target_masks(effective_store, t, &exp.strokes, &m_opts, &g_opts, drawing)?;
 
             let ref_48 = resample_mask(&ref_128, 48);
             let ref_16 = resample_mask(&ref_128, 16);
@@ -1767,7 +1791,7 @@ pub fn run_quality_audit_with_options<S: GlyphStore + Sync>(
                 &m_opts,
                 &g_opts,
                 drawing,
-            );
+            )?;
             let ref_font = match r.source {
                 SourceSet::Ipamj => ipamj,
                 SourceSet::Acgjm => acgjm.expect("acgjm target requires RefFont"),
@@ -1947,7 +1971,7 @@ pub fn run_quality_audit_with_options<S: GlyphStore + Sync>(
                 &m_opts,
                 &g_opts,
                 drawing,
-            );
+            )?;
             let ref_path = gj.extract_kage_outline(GlyphId::new(r.gid))?;
             let r128 = rasterize_kage_path(&ref_path, 128);
             let label = format!(
@@ -2140,8 +2164,10 @@ pub fn run_quality_audit_with_options<S: GlyphStore + Sync>(
             let r128 = rasterize_kage_path(&ref_path, 128);
             let exp_a = expand_glyph(store, &p.kage_a, m_opts.max_depth);
             let exp_b = expand_glyph(store, &p.kage_b, m_opts.max_depth);
-            let ma_path = drawing.outline(&p.kage_a, &exp_a.strokes, &m_opts);
-            let mb_path = drawing.outline(&p.kage_b, &exp_b.strokes, &m_opts);
+            let ma_path =
+                drawing.variant(GlyphId::new(p.gid_a), &p.kage_a, &exp_a.strokes, &m_opts)?;
+            let mb_path =
+                drawing.variant(GlyphId::new(p.gid_b), &p.kage_b, &exp_b.strokes, &m_opts)?;
             let ma128 = rasterize_kage_path(&ma_path, 128);
             let mb128 = rasterize_kage_path(&mb_path, 128);
             let ma24 = rasterize_kage_path(&ma_path, 24);
@@ -2347,6 +2373,7 @@ mod tests {
         };
         let trial = AuditOptions {
             layers: Some(&paint),
+            compiled: None,
             by_glyph: true,
         };
         assert_eq!(stock, trial.outline("keep", &exp.strokes, &opts));

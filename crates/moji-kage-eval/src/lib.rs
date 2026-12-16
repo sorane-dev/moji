@@ -5,6 +5,7 @@ pub mod corpus;
 pub mod gothic;
 pub mod metrics;
 pub mod optimize;
+pub mod printed;
 pub mod public_patches;
 pub mod quality;
 pub mod raster;
