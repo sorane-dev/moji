@@ -4811,6 +4811,8 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "kurbo",
+ "moji-glyph-io",
+ "moji-kage-ai",
  "moji-kage-engine",
  "moji-kage-eval",
  "moji-kage-font",
