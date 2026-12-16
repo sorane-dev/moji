@@ -145,6 +145,10 @@ jobs:
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -X POST "$site/mcp")" = 401 &&
               verify_page /kage-editor/ '<title>moji KAGE Studio' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
+              verify_page /ink-lab/ '<title>筆端の実験室 ｜ moji</title>' &&
+              verify_page /ink-lab/read/ '<title>印字から作字｜文選の作字台</title>' &&
+              verify_page /ink-lab/workshop/ '<title>一画の校正　部品から読み直す文選明朝</title>' &&
+              verify_page /ink-lab/proof/ '<title>外字の校正台 ｜ moji</title>' &&
               verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 69000 and .histograms.acgjm_ai.count >= 2500' &&

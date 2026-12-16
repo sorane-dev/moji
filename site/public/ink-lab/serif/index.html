@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>鱗の置き方　文選明朝</title>
+<meta name="description" content="同じKAGEから、囲みの中の鱗を三通りに試し刷り。34字と手元の原稿で、白のつながりや異体字の差を比べます。">
+<link rel="stylesheet" href="serif.css">
+</head>
+<body>
+<div class="page">
+<header>
+<a href="#" id="home">文選明朝<span>作字の研究</span></a>
+<nav aria-label="関連する実験"><a href="../">実験室</a><a href="#list">字を探す</a><a href="#notes">測り方</a></nav>
+</header>
+<main>
+<h1>鱗の置き方</h1>
+<p class="intro">横画の先と、右の縦画。あいだの白をどこまで残すか。</p>
+<noscript>比較には JavaScript が必要です。</noscript>
+<div id="waiting" role="status">輪郭と計測器を準備しています…</div>
+<div id="book" hidden>
+<nav id="short" aria-label="例を選ぶ"></nav>
+<section id="desk" aria-labelledby="title">
+<div class="opening">
+<svg viewBox="0 0 1000 1000" id="whole" aria-label="元の字と拡大位置" role="img"></svg>
+<div>
+<div class="range"><span id="stamp"></span><span id="id"></span></div>
+<h2 id="title"></h2><p id="tip"></p>
+</div>
+</div>
+<div class="toolbar">
+<div class="tabs" id="weight" role="group" aria-label="太さ"></div>
+<div class="tabs" id="font" role="group" aria-label="比較する輪郭"></div>
+<label id="multi" hidden>箇所<select id="mark"></select></label>
+<div class="tabs" id="zoom" role="group" aria-label="倍率"></div>
+<label><input type="checkbox" checked id="overlay">幅を示す</label>
+</div>
+<div id="bench" hidden>
+<div class="trial">
+<label>囲みの幅 <output id="spanOut" for="span"></output><input id="span" type="range" min="56" max="150" value="108"></label>
+<label>上下の間隔 <output id="roomOut" for="room"></output><input id="room" type="range" min="50" max="170" value="136"></label>
+<label>横画の高さ <output id="crossOut" for="cross"></output><input id="cross" type="range" min="26" max="74" value="49"></label>
+<label>右端の空き <output id="gapOut" for="gap"></output><input id="gap" type="range" min="0" max="26" value="4"></label>
+</div>
+<div class="actions"><label><input id="join" type="checkbox">右端をつなぐ（終筆 2）</label><button id="reset">初期値に戻す</button></div>
+<p class="fine">作例の単位は一辺200。高さは上からの割合です。値を変えると、下の原稿を組み直します。</p>
+</div>
+<div id="entry" hidden>
+<label for="text">一字の KAGE または部品入りの原稿 JSON</label>
+<textarea id="text" rows="4" spellcheck="false" maxlength="131072"></textarea>
+<div class="actions"><button id="apply">この原稿で比較</button><label class="fake">JSON を開く<input type="file" id="open" accept=".json,application/json"></label><button id="sample">作例を入れる</button></div>
+<p class="fine">処理は端末内で完結します。参照する部品は版まで一致する定義が必要です。JSON は印字から起こした原稿をそのまま読み込めます。上限は128 KiB、展開後96画です。</p>
+</div>
+<p id="message" role="status" hidden></p>
+<div id="trial">
+<div id="proofs"></div>
+<div class="caption"><span><i></i> 白の幅を決める二点</span><span>単位は 1/1000 em。数値が大きいほど広く通れます。</span></div>
+<div class="finding">
+<div><h3>この案の扱い</h3><p id="reading"></p></div>
+<div id="changes"><h3>印字の警告</h3><div id="grid"></div></div>
+</div>
+<details id="route">
+<summary>どの KAGE に由来するか</summary>
+<ol id="steps"></ol>
+<p class="fine" id="pathway"></p>
+<pre id="original"></pre>
+<p class="fine">JSON と Studio に渡すのは元の定義です。鱗の試作は描画時の変更です。参照元の部品や同じ部品を使う別の字は書き換えません。</p>
+<div class="actions"><button id="save">定義を JSON で保存</button><a id="editor" rel="noopener noreferrer" target="_blank">原稿を Studio で開く ↗</a><button id="copy">この定義を試す</button></div>
+</details>
+</div>
+</section>
+<section id="print" hidden>
+<div class="slabel">本文サイズの検査</div>
+<h2>小さく刷ると、どうなるか。</h2>
+<p>上の案から大きな輪郭で選んだ3字だけを実際のフォントに入れ、9〜18pxで刷りました。実寸の下に、同じ印字を拡大して示します。</p>
+<div class="toolbar">
+<label id="chooser" hidden>比較する案<select id="compare">
+<option value="original">元の印字 → 学習案</option>
+<option value="fixed">元の印字 → 固定案</option>
+<option value="against">固定案 → 学習案</option>
+</select></label>
+<label>描画<select id="device"></select></label>
+<label>形式とヒント<select id="hint"></select></label>
+<label>大きさ<select id="size"></select></label>
+<button id="loss">消えた例へ</button>
+</div>
+<div id="plates"></div>
+<p id="pinRead" aria-live="polite"></p>
+<p class="fine">拡大図の一画素を選ぶと、同じ位置の濃さを比べられます。矢印キーで移動できます。白は0、黒は255です。</p>
+<p class="fine" id="event"></p>
+<div id="film"></div>
+<p class="fine" id="aboutPrint"></p>
+<p id="compareNote" hidden></p>
+<p id="flip" hidden>同じ字でも形式で結果が変わります。GJ001224を9pxのChromeで比べると、固定案から学習案に替えたときに、<a href="#GJ001224/Regular/ttf/1/near/on/chromium/ttf/9/against">TTFで残る白</a>が<a href="#GJ001224/Regular/otf/1/near/on/chromium/otf/9/against">CFFで区別できなくなります</a>。いずれもヒントなし、濃さ64の判定です。</p>
+</section>
+<section id="list">
+<div class="slabel">図版一覧</div>
+<h2>34字の原稿</h2>
+<p>右端が開いた33字と、閉じた「日」を並べました。各図版は標準の輪郭です。緑の印は、本文サイズの検査まで進めた3字です。</p>
+<div id="index"></div>
+</section>
+</div>
+<section id="notes">
+<div class="slabel">方法と限界</div>
+<h2>広く開ければよい、とは限りません。</h2>
+<div class="notes">
+<article><h3>一画ずつ学ぶ</h3>
+<p>明朝体の横画の右上にある三角形の飾りを「鱗」と呼びます。Noto Serif CJK の日本語字形から、縦画を前にした横画を探しました。先端や頂点、曲線の制御点など14個の値を、太さ、周囲の白、横画の厚みなどから予測します。モデルに文字コードは与えません。</p></article>
+<article><h3>一画ずつ試す</h3>
+<p>左でつながり右で離れる横画を対象とし、上下の余白を結ぶ円の直径を測ります。太さごとの中央値と学習した形を別々に試し、白が広がらなければ元に戻します。「日」のように右端をつなぐ指定は守ります。</p></article>
+<article><h3>一字に戻して読む</h3>
+<p>KAGE では周囲の五画を、TTF と CFF では書き出した一字の輪郭全体を測ります。丸めと他の画の影響で値は変わります。3ウェイト、2形式で共通の候補を選ぶ際の目安は 7.81。128px に換算して約1画素です。美しさや可読性の合格点ではありません。</p></article>
+<article><h3>小さい字も別に見る</h3>
+<p>本文の検査は、参照字形で分かれている白や墨が、試し刷りでも区別できるかを問います。明暗の境を3段階に変え、元と案で判定が変わる領域を探しました。異体字の識別や、実際の読みやすさには人の校正が必要です。</p></article>
+</div>
+<details><summary>出典・利用条件</summary>
+<p class="fine">学習資料は Noto Serif CJK JP 2.003。表示しているのは文選明朝の試作です。字形定義の出典と同梱コードの利用条件は以下の通りです。</p>
+<pre id="licenses"></pre></details>
+</section>
+</main>
+<footer><span>文選明朝　作字の研究</span><nav aria-label="次の実験"><a href="../white/#u2752b">白の通り道</a><a href="../read/">印字から作字</a><a href="../press/">実寸の比較</a><a href="#">上へ ↑</a></nav></footer>
+</div>
+<script defer src="serif.js"></script>
+</body>
+</html>
