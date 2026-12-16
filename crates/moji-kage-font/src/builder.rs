@@ -801,6 +801,26 @@ pub fn build_otf(
     ivs_mappings: &[IvsMapping],
     options: &FontBuildOptions,
 ) -> Result<Vec<u8>, FontBuildError> {
+    build_otf_impl(entries, ivs_mappings, options, false)
+}
+
+/// As in [`build_otf`], with short collinear retraces trimmed after
+/// quantization and before hint selection. Useful for adjusted strokes.
+/// Does not alter the standard export path or require flattening curves.
+pub fn build_otf_with_retrace_trim(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+) -> Result<Vec<u8>, FontBuildError> {
+    build_otf_impl(entries, ivs_mappings, options, true)
+}
+
+fn build_otf_impl(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+    trim_retraces: bool,
+) -> Result<Vec<u8>, FontBuildError> {
     let total_glyphs = 1 + entries.len();
     if total_glyphs > u16::MAX as usize {
         return Err(FontBuildError::TooManyGlyphs {
@@ -877,7 +897,7 @@ pub fn build_otf(
             .map(|(entry, &kind)| {
                 let fd_idx = kind_to_fd_idx(kind);
                 let (def_w, nom_w) = kind.default_nominal_widths(m);
-                bezpath_to_cff_glyph_configured(
+                crate::cff::bezpath_to_cff_glyph_with_trim(
                     &entry.name,
                     &entry.path,
                     m,
@@ -887,6 +907,7 @@ pub fn build_otf(
                     cff_hint,
                     simplify,
                     fd_idx,
+                    trim_retraces,
                 )
             })
             .collect::<Result<Vec<_>, _>>()?
@@ -899,7 +920,7 @@ pub fn build_otf(
         .map(|(entry, &kind)| {
             let fd_idx = kind_to_fd_idx(kind);
             let (def_w, nom_w) = kind.default_nominal_widths(m);
-            bezpath_to_cff_glyph_configured(
+            crate::cff::bezpath_to_cff_glyph_with_trim(
                 &entry.name,
                 &entry.path,
                 m,
@@ -909,6 +930,7 @@ pub fn build_otf(
                 cff_hint,
                 simplify,
                 fd_idx,
+                trim_retraces,
             )
         })
         .collect::<Result<Vec<_>, _>>()?;

@@ -358,10 +358,35 @@ pub fn balanced(
     }
     // Re-evaluate only level rules that would lose contrast after rounding.
     // Limit any additional pressure to a single 1000-em grid step per side.
+    // Only plain level rules. A brush start or an explicitly modified
+    // cap can change the ink without changing the enclosing band.
     let level = a.iter().all(|s| {
-        let pts = s.stroke.all_points();
-        pts.windows(2).all(|p| (p[0].y - p[1].y).abs() < 1e-6)
+        matches!((s.stroke.head().raw, s.stroke.tail().raw), (2, 2) | (32, 0))
+            && s.stroke
+                .all_points()
+                .windows(2)
+                .all(|p| (p[0].y - p[1].y).abs() < 1e-6)
     });
+    if level && !has_rule_contrast(&old, &want, which) && old.len() == 1 {
+        // For a single rule first try moving only its top, as in a
+        // type designer's bottom-aligned stroke. Symmetric rounding can
+        // change a 30-unit rule straight to 28 and lose pixel coverage.
+        let fixed = old[0].bounding_box();
+        let current = want[0].bounding_box();
+        let span = fixed.height() + sign * 0.2;
+        if span > 0.2 && current.height() > 0.2 {
+            let mut one = want.clone();
+            one[0].apply_affine(
+                kurbo::Affine::translate((0., fixed.y1))
+                    * kurbo::Affine::scale_non_uniform(1., span / current.height())
+                    * kurbo::Affine::translate((0., -current.y1)),
+            );
+            if has_rule_contrast(&old, &one, which) {
+                want = one;
+                ink = ink_mask(&want);
+            }
+        }
+    }
     if level && !has_rule_contrast(&old, &want, which) {
         for step in [0.10, 0.15, 0.20] {
             let stronger = a

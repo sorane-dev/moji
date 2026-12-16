@@ -46,7 +46,7 @@ enum Command {
     /// Render a single KAGE glyph to SVG or PNG
     Render {
         /// Static face. Light (300) and Medium (500) are available for Mincho.
-        #[arg(long, value_enum,default_value_t=weight::Weight::Regular)]
+        #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
         #[arg(long)]
         dump: PathBuf,
@@ -120,7 +120,7 @@ enum Command {
     /// Build TrueType .ttf / OpenType CFF .otf / Collection .otc font(s) from KAGE glyphs
     BuildFont {
         /// Static face. Light (300) and Medium (500) are available for Mincho.
-        #[arg(long, value_enum,default_value_t=weight::Weight::Regular)]
+        #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
         #[arg(long)]
         dump: PathBuf,

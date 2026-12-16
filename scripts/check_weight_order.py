@@ -167,8 +167,10 @@ def inspect(options):
         f.write("\n")
     if options.verify:
         require(
-            not any(v["weightLoss"] or v["reversed"] for v in data["checks"]),
-            "weight reversal or loss",
+            not any(
+                v["weightLoss"] or v["reversed"] or v["equal"] for v in data["checks"]
+            ),
+            "weight tie, reversal or loss",
         )
 
 
@@ -177,7 +179,11 @@ if __name__ == "__main__":
     for name in ("light", "regular", "medium", "out"):
         p.add_argument(name, type=Path)
     p.add_argument("--sizes", type=int, nargs="+", default=[24, 192, 512])
-    p.add_argument("--verify", action="store_true")
+    p.add_argument(
+        "--verify",
+        action="store_true",
+        help="require strictly increasing ink for every nonempty glyph at every size",
+    )
     p.add_argument(
         "--legacy", action="store_true", help="also read earlier pre-style-link builds"
     )
