@@ -9,6 +9,8 @@ mod plan;
 #[cfg(feature = "definition-review")]
 mod review;
 mod serve;
+#[cfg(feature = "terminal-trace")]
+mod trace;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -50,6 +52,9 @@ enum Command {
     /// Suggest reversible AI-catalog endpoint edits and print diagnostic test glyphs in memory.
     #[cfg(feature = "definition-review")]
     ReviewDefinitions(review::Review),
+    /// Record stroke-local Mincho trials for a list of actual KAGE roots.
+    #[cfg(feature = "terminal-trace")]
+    TraceMincho(trace::Request),
     /// Render a single KAGE glyph to SVG or PNG
     Render {
         #[command(flatten)]
@@ -459,6 +464,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         #[cfg(feature = "definition-review")]
         Command::ReviewDefinitions(args) => review::run(args)?,
+        #[cfg(feature = "terminal-trace")]
+        Command::TraceMincho(args) => trace::run(args)?,
         Command::Render {
             optical,
             finish_plan,

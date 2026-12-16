@@ -1,0 +1,159 @@
+//! Local analysis of the actual font roots. Never embed the reference font
+//! in the renderer. Unrounded stamps must match the volume audit before a
+//! sample is used in comparisons. Rounded SVG paths are for measurement only.
+use crate::{
+    command::Finish,
+    option::{Method, OpticalArgs, Weight},
+    plan::Input,
+};
+use moji_kage_engine::{
+    MinchoParams,
+    finish::{
+        BOOK, Decision, Mode, Pen, WIDE,
+        cues::Neighbors,
+        cut::{Cut, role},
+    },
+    optical::{self, Pressure, Treatment},
+    to_svg_path,
+};
+use moji_kage_format::{ExpandedStroke, expand_glyph, load_dump_with_history};
+use rayon::prelude::*;
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs::{File, read},
+    io::{BufWriter, Write},
+    path::PathBuf,
+};
+
+#[derive(clap::Args)]
+pub struct Request {
+    #[arg(long)]
+    dump: PathBuf,
+    /// MJ source labels to actual root names, as a JSON object.
+    #[arg(long)]
+    roots: PathBuf,
+    #[arg(long)]
+    params: Option<PathBuf>,
+    #[arg(long)]
+    overlay_kage: Option<PathBuf>,
+    /// New JSONL file. This can be large and contains original glyph outlines.
+    #[arg(long)]
+    out: PathBuf,
+}
+
+struct Trials {
+    params: MinchoParams,
+    weights: optical::Pen,
+    book: Pen,
+    wide: Pen,
+}
+
+impl Trials {
+    fn inspect(&self, name: &str, strokes: &[ExpandedStroke]) -> Result<Value, String> {
+        let a = optical::analyze(strokes, &self.params);
+        let context = Neighbors::new(&a);
+        let mut proofs = BTreeMap::new();
+        let mut rows = vec![];
+        for (pressure, weight, label) in [
+            (Pressure::Regular, Weight::Regular, "book"),
+            (Pressure::Light(&self.weights), Weight::Light, "book-light"),
+            (
+                Pressure::Medium(&self.weights),
+                Weight::Medium,
+                "book-medium",
+            ),
+        ] {
+            let w = pressure.coordinate();
+            let original = pressure.layers(&a, &self.params, Treatment::Balanced);
+            let mut trials = vec![];
+            for (pen, finish, key) in [
+                (&self.book, Finish::Book, label),
+                (&self.wide, Finish::Wide, "wide"),
+            ] {
+                if finish == Finish::Wide && w != 0 {
+                    continue;
+                }
+                for mode in [Mode::Fixed, Mode::Context] {
+                    let mut layers = original.clone();
+                    let marks = pen.apply_for_print(&a, &mut layers, w, mode)?;
+                    if matches!(mode, Mode::Context) {
+                        let args = OpticalArgs {
+                            finish,
+                            weight,
+                            response: Method::Balanced,
+                        };
+                        let input = Input::before(name, strokes, &self.params, args, &original);
+                        proofs.insert(key, input.after(finish, &layers));
+                    }
+                    trials.push((layers, marks));
+                }
+            }
+            let mut cuts = vec![];
+            for (i, item) in a.iter().enumerate() {
+                let Some(kind) = role(item.stroke) else {
+                    continue;
+                };
+                let Some(cut) = Cut::new(kind, &original[i]) else {
+                    continue;
+                };
+                let features = context.cues(item, i, &cut, f64::from(w));
+                let mut designs = vec![];
+                for (layers, marks) in &trials {
+                    let m = marks
+                        .iter()
+                        .find(|m| m.index == i)
+                        .ok_or("missing terminal decision")?;
+                    let path = (m.decision == Decision::Changed).then(|| to_svg_path(&layers[i]));
+                    designs.push(json!([m.retries, path, m.decision]));
+                }
+                cuts.push(json!([i, kind, features, designs]));
+            }
+            let base = original.iter().map(to_svg_path).collect::<Vec<_>>();
+            rows.push(json!([w, base, cuts]));
+        }
+        Ok(json!({"samples":rows,"stamps":proofs}))
+    }
+}
+
+pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
+    let roots: BTreeMap<String, String> = serde_json::from_slice(&read(&req.roots)?)?;
+    if roots.is_empty() || req.out.exists() {
+        return Err("need roots and a new output file".into());
+    }
+    let mut store = load_dump_with_history(&req.dump)?;
+    if let Some(overlay) = req.overlay_kage.as_deref() {
+        crate::kage_overlay::load_kage_overlay(&mut store, overlay)?;
+    }
+    let study = Trials {
+        params: crate::load_params(req.params.as_ref())?,
+        weights: optical::Pen::parse(optical::WEIGHTS)?,
+        book: Pen::parse(BOOK)?,
+        wide: Pen::parse(WIDE)?,
+    };
+    let mut out = BufWriter::new(File::create_new(req.out)?);
+    let rows = roots.into_iter().collect::<Vec<_>>();
+    for batch in rows.chunks(64) {
+        let data: Result<Vec<_>, String> = batch
+            .par_iter()
+            .map(|(label, name)| {
+                let e = expand_glyph(&store, name, 12);
+                if e.strokes.is_empty()
+                    || !e.missing_refs.is_empty()
+                    || !e.cycle_refs.is_empty()
+                    || e.truncated_depth
+                {
+                    return Err(format!("incomplete KAGE root {name}"));
+                }
+                let trial = study.inspect(name, &e.strokes)?;
+                Ok(json!([label, name, trial]))
+            })
+            .collect();
+        for record in data? {
+            serde_json::to_writer(&mut out, &record)?;
+            writeln!(out)?;
+        }
+    }
+    out.flush()?;
+    Ok(())
+}
