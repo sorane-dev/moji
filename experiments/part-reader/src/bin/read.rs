@@ -227,9 +227,58 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
     let hit = scan(reader, &frame, None, omit)?;
     let t = &hit.trials[0];
     let proof = reader.proof(t.draft.parts.clone(), 0, omit)?;
-    Ok(
-        json!({"mode":mode,"contact":hit.contact,"proof":proof,"trial":t,"layout":if hit.axis==0{"lr"}else{"tb"},"omit":omit,"review_only":true}),
-    )
+    // Show up to two distinct other component classes per flagged
+    // side. Refit both rectangles and keep only printable definitions.
+    // Neither candidate replaces the reader's first proposal.
+    let mut choices = [Vec::new(), Vec::new()];
+    if mode == "--png"
+        && let Some(note) = &hit.inspection
+    {
+        for (j, list) in choices.iter_mut().enumerate() {
+            if !note.check[j] {
+                continue;
+            }
+            let group = &hit.parts[j];
+            let selected = group
+                .iter()
+                .find(|hit| hit.placement.name == t.draft.parts[j].name)
+                .ok_or("missing selected component")?;
+            let mut seen = vec![selected.scalar];
+            for alternative in group {
+                if seen.contains(&alternative.scalar) {
+                    continue;
+                }
+                let mut parts = t.draft.parts.clone();
+                parts[j] = alternative.placement.clone();
+                let Ok(candidate) = reader.place_ink(&frame, parts, hit.axis, omit) else {
+                    continue;
+                };
+                let Ok(drawing) = reader.proof(candidate.draft.parts.clone(), 0, omit) else {
+                    continue;
+                };
+                if drawing["root"] != candidate.kage {
+                    return Err("wrong printed pair".into());
+                }
+                seen.push(alternative.scalar);
+                list.push(json!({"trial":candidate,"proof":drawing}));
+                if list.len() >= 2 {
+                    break;
+                }
+            }
+        }
+    }
+    let layout = if hit.axis == 0 { "lr" } else { "tb" };
+    Ok(json!({
+        "mode":mode,
+        "contact":hit.contact,
+        "proof":proof,
+        "trial":t,
+        "layout":layout,
+        "inspection":hit.inspection,
+        "alternatives":choices,
+        "omit":omit,
+        "review_only":true
+    }))
 }
 
 fn main() -> Result<()> {

@@ -10,6 +10,7 @@ mod lookup;
 mod network;
 mod order;
 mod paper;
+mod triage;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -121,6 +122,9 @@ pub struct Readout {
     pub trials: Vec<Trial>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contact: Option<f64>,
+    /// First automatic component pair, before any optional spacing pass.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inspection: Option<triage::Inspection>,
 }
 
 pub struct Reader {
@@ -128,6 +132,7 @@ pub struct Reader {
     model: Model,
     order: order::Ordering,
     seam: paper::Contact,
+    triage: triage::Model,
     mp: MinchoParams,
     gp: GothicParams,
     pen: finish::Pen,
@@ -161,6 +166,7 @@ impl Reader {
             index,
             model,
             order: order::Ordering::load()?,
+            triage: triage::Model::load()?,
             seam: paper::Contact::load()?,
             mp,
             gp,
@@ -223,11 +229,16 @@ impl Reader {
             parts,
             trials: Vec::new(),
             contact: None,
+            inspection: None,
             ink: first.ink,
         }
     }
     pub fn read(&self, src: &[u8], axis: Option<usize>, skip: Option<u32>) -> Check<Readout> {
-        self.search(src, self.recognize(src, axis, skip)?, skip, true)
+        let mut row = self.search(src, self.recognize(src, axis, skip)?, skip, true)?;
+        if axis.is_none() {
+            row.inspection = self.triage.inspect(&row);
+        }
+        Ok(row)
     }
 
     pub fn control(&self, src: &[u8], axis: Option<usize>, skip: Option<u32>) -> Check<Readout> {

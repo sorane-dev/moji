@@ -78,6 +78,28 @@ reader="${CARGO_TARGET_DIR:-target}/release/read"
 
 `--paper ink.bin omit` で印字の107特徴、`--proposal spaced.jsonl` で配置案の230特徴を記録する。どちらも特徴に親字のコードや部品名を含まない。`--polish adaptive ink.bin spaced.jsonl adaptive.bin` なら同じ配置案を出発点に再検査できる。線形モデルは [contact.json](src/contact.json) に固定した。[学習と検証](https://github.com/sorane-dev/moji/blob/feat/ink-lab/scripts/inklab/kage_bench/parts_lab/air_learn.py) では親字を分け、検査用の書体を学習から外した。
 
+## 「搗」の右側を確認する
+
+```sh
+python3 extract.py read.html tsuku --char 搗
+"${CARGO_TARGET_DIR:-target}/release/read" tsuku/parts.gz --png tsuku/u6417.png 搗 > tsuku/choice.json
+python3 - <<'PY'
+import json
+with open("tsuku/choice.json") as f:
+    x = json.load(f)
+print(x["trial"]["kage"], x["inspection"]["check"])
+for candidate in x["alternatives"][1]:
+    print(candidate["trial"]["kage"])
+PY
+```
+
+最初の案は `u624c-01` と `u9ce5-02`（手偏と鳥）。重なりは65.8%でも、右側の識別に注意が出る。別案を組み直して、下が「山」の島と、四点を持つ鳥・烏を元の印字で見比べる。検査用の正解を候補の選択に使わない。人が部品を選ぶまで、第一案はそのまま残る。
+
+* `inspection.check` は左右または上下2つのフラグ。両側に注意が出た場合は分割も疑う。`priority` は校正する順序を決めるための数値で、正解率ではない。`--batch` では各行で2つの値の大きい方を優先度として使える。
+* [16項目の判定](src/triage.rs)には他の種類との検索得点差、役割ごとの使用数、別案を実際に組んだ後の差などを使う。部品名は同じ部品の枝番をまとめるためにだけ使う。訓練用の親字で学習し、開発用の結果で閾値を決めた。[訓練・比較](https://github.com/sorane-dev/moji/blob/feat/ink-lab/scripts/inklab/kage_bench/parts_lab/triage.py) に条件と対照をまとめた。
+* `--png` は注意の出た側について、最初の案と種類が異なる最大2案を再配置し、描画できたものを `alternatives` に入れる。`trial` と `proof` は同じ原稿を指す。`--png-control`、手で分割した結果、修正済みの案は自動の選別対象にしない。
+* 字面の端で切れている試案は、画素化の際に必要に応じて24pxの余白を取り、中央の128pxを検査する。識別モデルでは指数関数を倍精度で評価してから単精度に戻す。どちらも同じ原稿をネイティブ版とブラウザー版で選べるようにするための処理。
+
 ## ブラウザー用のビルド
 
 ```sh
