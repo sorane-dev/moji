@@ -3,6 +3,9 @@
 pub mod cues;
 pub mod cut;
 mod decode;
+pub mod enclosure;
+#[cfg(feature = "ink-models")]
+pub mod feet;
 pub use decode::{Mode, Pen};
 mod guard;
 mod layout;

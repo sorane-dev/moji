@@ -17,10 +17,10 @@ pub enum Decision {
 }
 
 #[derive(Clone, Copy)]
-struct Edge {
-    a: Point,
-    b: Point,
-    rect: Rect,
+pub(super) struct Edge {
+    pub(super) a: Point,
+    pub(super) b: Point,
+    pub(super) rect: Rect,
 }
 
 impl Edge {
@@ -79,7 +79,7 @@ fn near(a: Rect, b: Rect, r: f64) -> bool {
     !(b.x0 > a.x1 + r || a.x0 > b.x1 + r || b.y0 > a.y1 + r || a.y0 > b.y1 + r)
 }
 
-fn edges(path: &BezPath, tol: f64) -> Vec<Edge> {
+pub(super) fn edges(path: &BezPath, tol: f64) -> Vec<Edge> {
     let mut out = vec![];
     let (mut first, mut last) = (Point::ZERO, Point::ZERO);
     flatten(path.iter(), tol, |op| {

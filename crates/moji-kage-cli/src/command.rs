@@ -19,6 +19,12 @@ pub enum Finish {
     /// Matched Wide ablation, Regular only.
     #[cfg(feature = "terminal-trace")]
     WideFixed,
+    /// Experimental paired feet only. Changes to white are possible. Audit both volumes.
+    #[cfg(feature = "terminal-trace")]
+    BookFrame,
+    /// Flat-footed enclosure experiment. Regular only.
+    #[cfg(feature = "terminal-trace")]
+    WideFrame,
 }
 
 impl Finish {
@@ -31,6 +37,10 @@ impl Finish {
             Self::BookFixed => Some("BookFixed"),
             #[cfg(feature = "terminal-trace")]
             Self::WideFixed => Some("WideFixed"),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookFrame => Some("BookFrame"),
+            #[cfg(feature = "terminal-trace")]
+            Self::WideFrame => Some("WideFrame"),
         }
     }
     fn mode(self) -> Mode {
@@ -50,9 +60,9 @@ impl Finish {
         let (data, name): (&[u8], &str) = match self {
             Self::Original => unreachable!(),
             #[cfg(feature = "terminal-trace")]
-            Self::BookFixed => return Self::Book.load(weight, gothic),
+            Self::BookFixed | Self::BookFrame => return Self::Book.load(weight, gothic),
             #[cfg(feature = "terminal-trace")]
-            Self::WideFixed => return Self::Wide.load(weight, gothic),
+            Self::WideFixed | Self::WideFrame => return Self::Wide.load(weight, gothic),
             Self::Book => (moji_kage_engine::finish::BOOK, "book"),
             Self::Wide if weight == Weight::Regular => (moji_kage_engine::finish::WIDE, "wide"),
             Self::Wide => return Err("--finish wide requires Regular".into()),
@@ -73,6 +83,18 @@ impl Config {
     ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
             let w = self.pressure().coordinate();
+            #[cfg(feature = "terminal-trace")]
+            if matches!(self.args.finish, Finish::BookFrame | Finish::WideFrame) {
+                use moji_kage_engine::finish::feet::{Feet, Hand};
+                let hand = if self.args.finish == Finish::BookFrame {
+                    Hand::Book
+                } else {
+                    Hand::Wide
+                };
+                return Feet::bundled()
+                    .apply(a, layers, hand, w, Mode::Context)
+                    .expect("validated enclosure options");
+            }
             pen.apply_for_print(a, layers, w, self.args.finish.mode())
                 .expect("validated weight, one layer per analysed stroke")
         } else {

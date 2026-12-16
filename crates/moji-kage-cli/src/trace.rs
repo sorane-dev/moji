@@ -42,6 +42,12 @@ pub struct Request {
     /// Export center lines and the two unaltered hands instead of the terminal trials.
     #[arg(long)]
     geometry: bool,
+    /// Paired lower corners and their adjacent bars for the three weights.
+    #[arg(long, conflicts_with = "geometry")]
+    enclosures: bool,
+    /// Include the two measured contours before and after local clipping.
+    #[arg(long, requires = "enclosures")]
+    compare_feet: bool,
     #[arg(long, requires = "geometry")]
     gothic_params: Option<PathBuf>,
     /// New JSONL file. This can be large and contains original glyph outlines.
@@ -57,6 +63,54 @@ struct Trials {
 }
 
 impl Trials {
+    fn enclosures(&self, strokes: &[ExpandedStroke], compare: bool) -> Value {
+        let a = optical::analyze(strokes, &self.params);
+        let frames = moji_kage_engine::finish::enclosure::frames(&a);
+        let mut samples = vec![];
+        if !frames.is_empty() {
+            for w in [
+                Pressure::Light(&self.weights),
+                Pressure::Regular,
+                Pressure::Medium(&self.weights),
+            ] {
+                let original = w.layers(&a, &self.params, Treatment::Balanced);
+                let chosen = frames
+                    .iter()
+                    .map(|f| [f.stems[0], f.stems[1], f.bar].map(|i| to_svg_path(&original[i])))
+                    .collect::<Vec<_>>();
+                if !compare {
+                    samples.push(json!([w.coordinate(), chosen]));
+                    continue;
+                }
+                use moji_kage_engine::finish::feet::{Feet, Hand};
+                let model = Feet::bundled();
+                for (hand, label) in [(Hand::Book, "book"), (Hand::Wide, "wide")] {
+                    if hand == Hand::Wide && w.coordinate() != 0 {
+                        continue;
+                    }
+                    let mut trials = vec![];
+                    for mode in [Mode::Fixed, Mode::Context] {
+                        let mut layers = original.clone();
+                        let marks = model
+                            .apply(&a, &mut layers, hand, w.coordinate(), mode)
+                            .expect("valid typed hand");
+                        let paths = frames
+                            .iter()
+                            .map(|f| f.stems.map(|i| to_svg_path(&layers[i])))
+                            .collect::<Vec<_>>();
+                        let heights = frames
+                            .iter()
+                            .map(|f| model.heights(f, hand, w.coordinate(), mode))
+                            .collect::<Vec<_>>();
+                        trials.push(json!({"marks":marks,"paths":paths,"pred":heights}));
+                    }
+                    samples.push(json!([w.coordinate(), label, chosen, trials]));
+                }
+            }
+        }
+        json!([frames, samples])
+    }
+
     fn geometry(
         &self,
         strokes: &[ExpandedStroke],
@@ -200,7 +254,9 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
                 {
                     return Err(format!("incomplete KAGE root {name}"));
                 }
-                let trial = if req.geometry {
+                let trial = if req.enclosures {
+                    study.enclosures(&e.strokes, req.compare_feet)
+                } else if req.geometry {
                     study.geometry(&e.strokes, &gothic)?
                 } else {
                     study.inspect(name, &e.strokes)?
