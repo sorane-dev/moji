@@ -190,7 +190,7 @@ def unpack_module(folder, source, assets):
     )
 
 
-def make_white(folder, source):
+def make_white(folder, source, stem="white"):
     head, css, body, program, end, spec, local = unpack_module(
         folder, source, ("engine", "marks")
     )
@@ -207,17 +207,23 @@ def make_white(folder, source):
         raise ValueError("incorrect measurement policy")
     if set(local) != {"engine", "marks"} or not spec.get("proof"):
         raise ValueError("unexpected content")
+    if stem == "serif":
+        if spec.get("studio") != "https://moji.sorane.dev/kage-editor/":
+            raise ValueError("unexpected editor")
+        program = program.replace(spec["studio"], "/kage-editor/")
+        more = '<a href="../white/#u2752b">白の通り道</a><a href="../read/">印字から作字</a><a href="../press/">実寸の比較</a>'
+    else:
+        more = '<a href="../workshop/#box">囲みの比較</a><a href="../press/">実寸の比較</a>'
     body = body.replace("<!--HOME-->", '<a href="../">実験室</a>').replace(
-        "<!--MORE-->",
-        '<a href="../workshop/#box">囲みの比較</a><a href="../press/">実寸の比較</a>',
+        "<!--MORE-->", more
     )
-    (folder / "white.js").write_text(program.strip() + "\n")
-    (folder / "white.css").write_text(css.strip() + "\n")
+    (folder / (stem + ".js")).write_text(program.strip() + "\n")
+    (folder / (stem + ".css")).write_text(css.strip() + "\n")
     (folder / "index.html").write_text(
         head
-        + '<link rel="stylesheet" href="white.css">'
+        + f'<link rel="stylesheet" href="{stem}.css">'
         + body
-        + '<script defer src="white.js"></script>'
+        + f'<script defer src="{stem}.js"></script>'
         + end
     )
 
@@ -446,6 +452,20 @@ def write(source, folder):
             raise ValueError("missing navigation for boxes")
         index.write_text(
             page.replace(hook, hook + '<a href="../white/">白の通り道</a>')
+        )
+    if (source / "serif.html").is_file():
+        make_white(folder / "serif", source / "serif.html", "serif")
+        hook = '<a href="white/">'
+        if html.count(hook) != 1:
+            raise ValueError("missing white book")
+        html = html.replace(hook, '<a href="serif/">鱗の置き方</a>' + hook)
+        index = folder / "white" / "index.html"
+        page = index.read_text()
+        hook = '<a href="../workshop/#box">'
+        if page.count(hook) != 1:
+            raise ValueError("missing white book links")
+        index.write_text(
+            page.replace(hook, '<a href="../serif/">鱗の置き方</a>' + hook)
         )
     (folder / "index.html").write_text(html)
     make_report(folder / "report", source / "report.html")
