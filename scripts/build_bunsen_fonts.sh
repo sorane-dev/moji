@@ -5,6 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 STYLE="both"
+FORMAT="ttf"
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
 PARAMS="$REPO_ROOT/presets/mincho-v6.json"
@@ -19,10 +20,11 @@ usage() {
   cat <<'EOF'
 Usage: scripts/build_bunsen_fonts.sh [OPTIONS]
 
-Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF fonts.
+Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF or OTF fonts.
 
 Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
+  --format <ttf|otf>           Output font format (default: ttf)
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
@@ -42,6 +44,8 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --style)
       STYLE="$2"; shift 2 ;;
+    --format)
+      FORMAT="$2"; shift 2 ;;
     --out)
       OUT_DIR="$2"; shift 2 ;;
     --originals)
@@ -77,6 +81,13 @@ case "$STYLE" in
   mincho|gothic|both) ;;
   *)
     echo "Unsupported --style: $STYLE (expected mincho, gothic, or both)" >&2
+    exit 2 ;;
+esac
+
+case "$FORMAT" in
+  ttf|otf) ;;
+  *)
+    echo "Unsupported --format: $FORMAT (expected ttf or otf)" >&2
     exit 2 ;;
 esac
 
@@ -146,13 +157,14 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
       --acgjm "$ACGJM_ZIP" \
       --params "$preset" \
       --style "$st" \
+      --format "$FORMAT" \
       --set all \
       --verify true \
       "${EXTRA_OVERLAYS[@]}" \

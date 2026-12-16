@@ -12,8 +12,8 @@ use moji_kage_engine::{
 };
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
-    FontBuildOptions, FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping,
-    RasterParityReport, build_ttf, verify_ttf, verify_ttf_raster_parity,
+    FontBuildOptions, FontFormat, FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping,
+    RasterParityReport, build_font, verify_font, verify_font_raster_parity,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -37,6 +37,35 @@ pub enum CliFontSet {
     All,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CliFontFormat {
+    Ttf,
+    Otf,
+}
+
+impl CliFontFormat {
+    pub fn font_format(self) -> FontFormat {
+        match self {
+            Self::Ttf => FontFormat::Ttf,
+            Self::Otf => FontFormat::Otf,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ttf => "ttf",
+            Self::Otf => "otf",
+        }
+    }
+
+    pub fn metrics(self) -> FontMetrics {
+        match self {
+            Self::Ttf => FontMetrics::default(),
+            Self::Otf => FontMetrics::cff_default(),
+        }
+    }
+}
+
 pub struct BuildFontArgs {
     pub dump: PathBuf,
     pub out: PathBuf,
@@ -49,6 +78,7 @@ pub struct BuildFontArgs {
     pub parts_profile: Option<String>,
     pub params: Option<PathBuf>,
     pub style: CliStyle,
+    pub format: CliFontFormat,
     pub set: CliFontSet,
     pub limit: Option<usize>,
     pub family: Option<String>,
@@ -63,6 +93,8 @@ pub struct BuildFontArgs {
 pub struct VolumeManifest {
     pub volume_name: String,
     pub style: String,
+    pub format: String,
+    pub units_per_em: u16,
     pub set_kind: String,
     pub ttf_path: String,
     pub family_name: String,
@@ -96,6 +128,7 @@ pub struct VolumeManifest {
 #[derive(Debug, Clone, Serialize)]
 pub struct FontBuildManifest {
     pub style: String,
+    pub format: String,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -615,21 +648,21 @@ fn is_halfwidth_candidate(ch: char, ref_aw: u16) -> bool {
     ) || (ref_aw < 1500 && !matches!(cp, 0x3000..=0x303F | 0xFF01..=0xFF60))
 }
 
-fn determine_advance_width(target: &GlyphTarget, path: &BezPath) -> u16 {
+fn determine_advance_width(target: &GlyphTarget, path: &BezPath, upem: u16) -> u16 {
     let Some(&ch) = target.base_cps.first() else {
-        return 2048;
+        return upem;
     };
     if is_combining_zero_width(ch, target.ref_advance_width) {
         return 0;
     }
     let hw = is_halfwidth_candidate(ch, target.ref_advance_width);
     if !hw {
-        return 2048;
+        return upem;
     }
     if path.elements().is_empty() || path.bounding_box().x1 <= 108.0 {
-        1024
+        upem / 2
     } else {
-        2048
+        upem
     }
 }
 
@@ -706,6 +739,7 @@ fn build_single_volume(
     validation_diagnostics: &[ProfileDiagnostic],
     render_cfg: &StyleRenderConfig,
     style: CliStyle,
+    format: CliFontFormat,
     set_kind: &str,
     volume_name: &str,
     out_ttf: &Path,
@@ -720,15 +754,18 @@ fn build_single_volume(
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);
+    let metrics = format.metrics();
+    let upem = metrics.units_per_em;
 
     println!(
-        "Rendering {} {} ({}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
             CliStyle::Mincho => "mincho",
             CliStyle::Gothic => "gothic",
         },
+        format.as_str(),
         out_ttf.display()
     );
 
@@ -746,7 +783,7 @@ fn build_single_volume(
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
             let raw = render_cfg.render(&glyph_store, &target.kage_name)?;
-            let aw = determine_advance_width(&target, &raw);
+            let aw = determine_advance_width(&target, &raw, upem);
             let empty_raw = raw.elements().is_empty();
 
             let (path, has_overlaps_flag, overlap_removed, overlap_fallback) =
@@ -767,7 +804,7 @@ fn build_single_volume(
                 path,
                 codepoints: target.base_cps.clone(),
                 advance_width: Some(aw),
-                advance_height: Some(2048),
+                advance_height: Some(upem),
                 has_overlaps: has_overlaps_flag,
             };
 
@@ -852,9 +889,11 @@ fn build_single_volume(
             }
         }
 
+        let hw = upem / 2;
         match item.entry.advance_width {
-            Some(1024) => halfwidth_glyphs += 1,
-            Some(2048) | None => fullwidth_glyphs += 1,
+            Some(w) if w == hw => halfwidth_glyphs += 1,
+            Some(w) if w == upem => fullwidth_glyphs += 1,
+            None => fullwidth_glyphs += 1,
             Some(_) => zero_or_other_width_glyphs += 1,
         }
 
@@ -888,18 +927,18 @@ fn build_single_volume(
         family_name_ja: family_ja.clone(),
         style_name_ja: family_ja.as_ref().map(|_| "Regular".to_string()),
         version_str: version_str.clone(),
-        metrics: FontMetrics::default(),
+        metrics,
         panose,
         font_revision,
         has_overlaps: !remove_overlaps,
         ..Default::default()
     };
 
-    let ttf_bytes = build_ttf(&entries, &ivs_list, &font_opts)?;
+    let font_bytes = build_font(&entries, &ivs_list, &font_opts, format.font_format())?;
     if let Some(parent) = out_ttf.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(out_ttf, &ttf_bytes)?;
+    fs::write(out_ttf, &font_bytes)?;
 
     let mut verification_report = None;
     let mut raster_parity_report = None;
@@ -909,7 +948,7 @@ fn build_single_volume(
             .iter()
             .map(|(c, nm)| (*c, nm.as_str()))
             .collect();
-        let rep = verify_ttf(&ttf_bytes, &cmap_refs, &ivs_list)?;
+        let rep = verify_font(&font_bytes, &cmap_refs, &ivs_list)?;
         if rep.checked_cmap_failed > 0
             || rep.checked_ivs_failed > 0
             || rep.outline_draw_errors > 0
@@ -940,7 +979,7 @@ fn build_single_volume(
                 parity_samples.push((e.name.as_str(), &e.path));
             }
         }
-        let parity = verify_ttf_raster_parity(&ttf_bytes, &parity_samples, 128)?;
+        let parity = verify_font_raster_parity(&font_bytes, &parity_samples, 128)?;
         if parity.sample_count > 0 && parity.min_iou < 0.90 {
             return Err(format!(
                 "font raster parity below threshold for {}: min_iou={:.4} (worst={:?})",
@@ -951,8 +990,9 @@ fn build_single_volume(
             .into());
         }
         println!(
-            "  Verified {}: {} glyphs, cmap={}, ivs={}, halfwidth={}, draw_err=0, parity mean={:.4} min={:.4}",
+            "  Verified {}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, draw_err=0, parity mean={:.4} min={:.4}",
             out_ttf.display(),
+            rep.outline_format,
             rep.num_glyphs,
             rep.cmap_mappings,
             rep.ivs_mappings,
@@ -966,12 +1006,13 @@ fn build_single_volume(
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {} ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
+        "Built {} [{}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
         out_ttf.display(),
+        format.as_str(),
         entries.len() + 1,
         expected_cmap.len(),
         ivs_list.len(),
-        ttf_bytes.len(),
+        font_bytes.len(),
         elapsed
     );
 
@@ -986,6 +1027,8 @@ fn build_single_volume(
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
         },
+        format: format.as_str().to_string(),
+        units_per_em: upem,
         set_kind: set_kind.to_string(),
         ttf_path: out_ttf.display().to_string(),
         family_name: family_en,
@@ -1008,7 +1051,7 @@ fn build_single_volume(
         provenance_counts,
         substituted_glyph_count,
         substitution_summary,
-        file_bytes: ttf_bytes.len(),
+        file_bytes: font_bytes.len(),
         build_seconds: elapsed,
         verification: verification_report,
         raster_parity: raster_parity_report,
@@ -1147,6 +1190,7 @@ pub fn run_build_font(
                 &validation_diags,
                 &render_cfg,
                 args.style,
+                args.format,
                 "custom",
                 "Custom",
                 &path,
@@ -1192,6 +1236,7 @@ pub fn run_build_font(
                     &validation_diags,
                     &render_cfg,
                     args.style,
+                    args.format,
                     "sample",
                     "Sample",
                     &args.out,
@@ -1238,6 +1283,7 @@ pub fn run_build_font(
                         &validation_diags,
                         &render_cfg,
                         args.style,
+                        args.format,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1291,6 +1337,7 @@ pub fn run_build_font(
                         &validation_diags,
                         &render_cfg,
                         args.style,
+                        args.format,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1327,6 +1374,7 @@ pub fn run_build_font(
                     CliStyle::Mincho => "BunsenMincho",
                     CliStyle::Gothic => "BunsenGothic",
                 };
+                let ext = args.format.as_str();
 
                 // Volume 1: MJ
                 let (mut mj_targets, mj_unmatched) = collect_mj_targets(&store, &ipamj_ref);
@@ -1344,7 +1392,7 @@ pub fn run_build_font(
                     (None, CliStyle::Mincho) => Some("文選明朝 MJ".to_string()),
                     (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
                 };
-                let mj_out = args.out.join(format!("{prefix}-MJ.ttf"));
+                let mj_out = args.out.join(format!("{prefix}-MJ.{ext}"));
                 volumes.push(build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
@@ -1352,6 +1400,7 @@ pub fn run_build_font(
                     &validation_diags,
                     &render_cfg,
                     args.style,
+                    args.format,
                     "mj",
                     "MJ",
                     &mj_out,
@@ -1381,7 +1430,7 @@ pub fn run_build_font(
                     (None, CliStyle::Mincho) => Some("文選明朝 GJ".to_string()),
                     (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
                 };
-                let gj_out = args.out.join(format!("{prefix}-GJ.ttf"));
+                let gj_out = args.out.join(format!("{prefix}-GJ.{ext}"));
                 volumes.push(build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
@@ -1389,6 +1438,7 @@ pub fn run_build_font(
                     &validation_diags,
                     &render_cfg,
                     args.style,
+                    args.format,
                     "gj",
                     "GJ",
                     &gj_out,
@@ -1419,6 +1469,7 @@ pub fn run_build_font(
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
         },
+        format: args.format.as_str().to_string(),
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -1452,9 +1503,13 @@ pub fn run_verify_font(
     json_out: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let bytes = fs::read(font_path)?;
-    let report = verify_ttf(&bytes, &[], &[])?;
+    let report = verify_font(&bytes, &[], &[])?;
 
-    println!("Verified SFNT font: {}", font_path.display());
+    println!(
+        "Verified SFNT font ({}): {}",
+        report.outline_format,
+        font_path.display()
+    );
     println!(
         "  size: {} bytes | upem: {} | families: {:?}",
         report.file_bytes, report.units_per_em, report.family_names
@@ -1472,8 +1527,13 @@ pub fn run_verify_font(
         report.halfwidth_glyphs, report.fullwidth_glyphs, report.other_width_glyphs
     );
     println!(
-        "  outlines: {} contours, {} commands (max_pts={}, max_ctrs={})",
-        report.total_contours, report.total_commands, report.max_points, report.max_contours
+        "  outlines: {} contours, {} commands (cubics={}, quads={}, max_pts={}, max_ctrs={})",
+        report.total_contours,
+        report.total_commands,
+        report.total_cubic_commands,
+        report.total_quad_commands,
+        report.max_points,
+        report.max_contours
     );
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
@@ -1530,8 +1590,12 @@ mod tests {
             ref_advance_width: 1200,
         };
         assert_eq!(
-            determine_advance_width(&ascii, &box_path(15.0, 20.0, 88.0, 175.0)),
+            determine_advance_width(&ascii, &box_path(15.0, 20.0, 88.0, 175.0), 2048),
             1024
+        );
+        assert_eq!(
+            determine_advance_width(&ascii, &box_path(15.0, 20.0, 88.0, 175.0), 1000),
+            500
         );
 
         let hw_kata = GlyphTarget {
@@ -1543,8 +1607,12 @@ mod tests {
             ref_advance_width: 1024,
         };
         assert_eq!(
-            determine_advance_width(&hw_kata, &box_path(12.0, 25.0, 96.0, 170.0)),
+            determine_advance_width(&hw_kata, &box_path(12.0, 25.0, 96.0, 170.0), 2048),
             1024
+        );
+        assert_eq!(
+            determine_advance_width(&hw_kata, &box_path(12.0, 25.0, 96.0, 170.0), 1000),
+            500
         );
 
         let wide_sym = GlyphTarget {
@@ -1556,8 +1624,12 @@ mod tests {
             ref_advance_width: 1386,
         };
         assert_eq!(
-            determine_advance_width(&wide_sym, &box_path(25.0, 60.0, 173.4, 140.0)),
+            determine_advance_width(&wide_sym, &box_path(25.0, 60.0, 173.4, 140.0), 2048),
             2048
+        );
+        assert_eq!(
+            determine_advance_width(&wide_sym, &box_path(25.0, 60.0, 173.4, 140.0), 1000),
+            1000
         );
 
         let comb = GlyphTarget {
@@ -1569,7 +1641,11 @@ mod tests {
             ref_advance_width: 0,
         };
         assert_eq!(
-            determine_advance_width(&comb, &box_path(40.0, 10.0, 70.0, 40.0)),
+            determine_advance_width(&comb, &box_path(40.0, 10.0, 70.0, 40.0), 2048),
+            0
+        );
+        assert_eq!(
+            determine_advance_width(&comb, &box_path(40.0, 10.0, 70.0, 40.0), 1000),
             0
         );
 
@@ -1581,7 +1657,8 @@ mod tests {
             ivs_pairs: vec![],
             ref_advance_width: 594,
         };
-        assert_eq!(determine_advance_width(&space, &BezPath::new()), 1024);
+        assert_eq!(determine_advance_width(&space, &BezPath::new(), 2048), 1024);
+        assert_eq!(determine_advance_width(&space, &BezPath::new(), 1000), 500);
 
         let kanji = GlyphTarget {
             post_name: "mj000001".into(),
@@ -1592,8 +1669,12 @@ mod tests {
             ref_advance_width: 2048,
         };
         assert_eq!(
-            determine_advance_width(&kanji, &box_path(14.0, 95.0, 186.0, 108.0)),
+            determine_advance_width(&kanji, &box_path(14.0, 95.0, 186.0, 108.0), 2048),
             2048
+        );
+        assert_eq!(
+            determine_advance_width(&kanji, &box_path(14.0, 95.0, 186.0, 108.0), 1000),
+            1000
         );
     }
 
@@ -1689,6 +1770,7 @@ mod tests {
             &validation.diagnostics,
             &render_cfg,
             CliStyle::Mincho,
+            CliFontFormat::Ttf,
             "custom",
             "TestVol",
             &out_ttf,
@@ -1722,6 +1804,77 @@ mod tests {
             manifest.verification.as_ref().unwrap().outline_draw_errors,
             0
         );
+        assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
+    }
+
+    #[test]
+    fn build_single_volume_emits_verified_otf_with_cubics() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("u0041".to_string(), "1:0:0:40:20:40:180");
+        store.insert("u6c38".to_string(), "2:7:0:100:20:70:100:30:180");
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-build-otf-test-{}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        let out_otf = out_dir.join("test.otf");
+
+        let targets = vec![
+            GlyphTarget {
+                post_name: "A".into(),
+                kage_name: "u0041".into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec!['A'],
+                ivs_pairs: vec![],
+                ref_advance_width: 1024,
+            },
+            GlyphTarget {
+                post_name: "u6c38".into(),
+                kage_name: "u6c38".into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec!['永'],
+                ivs_pairs: vec![('永', '\u{E0100}')],
+                ref_advance_width: 2048,
+            },
+        ];
+        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let manifest = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            "custom",
+            "TestOtf",
+            &out_otf,
+            targets,
+            0,
+            "Test OTF Family".into(),
+            Some("テスト明朝".into()),
+            "Version 0.6.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let bytes = fs::read(&out_otf).unwrap();
+        let _ = fs::remove_dir_all(&out_dir);
+
+        assert!(bytes.starts_with(b"OTTO"));
+        assert_eq!(manifest.format, "otf");
+        assert_eq!(manifest.units_per_em, 1000);
+        assert_eq!(manifest.halfwidth_glyphs, 1);
+        assert_eq!(manifest.fullwidth_glyphs, 1);
+
+        let rep = manifest.verification.as_ref().unwrap();
+        assert_eq!(rep.outline_format, "cff");
+        assert_eq!(rep.units_per_em, 1000);
+        assert_eq!(rep.outline_draw_errors, 0);
+        assert_eq!(rep.non_finite_coords, 0);
+        assert!(rep.total_cubic_commands > 0);
+        assert_eq!(rep.total_quad_commands, 0);
+        assert_eq!(rep.halfwidth_glyphs, 1);
+        assert_eq!(rep.fullwidth_glyphs, 1);
         assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
     }
 }

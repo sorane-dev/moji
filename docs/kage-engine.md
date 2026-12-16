@@ -494,4 +494,32 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
 4. **プレビュー（`render`）vs フォントビルド（`build-font --verify true`）パリティ検証**:
    - 代表 5 字（`jmj-032627` [`u7a74-03` latest], `jmj-012932` [`u7a74-03@11`], `jmj-056654` [`u5b80-03@8`], 非対象対照 `jmj-000740` [`u5b80-03` latest], 試行比較 `jmj-015227` [`u6c35-01` latest]）を `baseline` / `approved-tgap` / `radical-range-trial` でそれぞれ `render --report-json` と `build-font --verify true` に通した結果、`substitution_summary`（影響字種数・ヒット数 `0 / 3 / 4` および解決ペア集合）が完全一致し、非該当字種（`jmj-000740` 等）の画像バイト列が厳密一致、ビルド済み TTF 検証も全構成で `outline_draw_errors = 0`・`raster_parity min_iou = 0.9462`（`mean_iou = 0.9839〜0.9842`）を達成した。
 
+## Stage 14: OpenType/CFF 直接出力（Issue #64）
+
+1. **クリーンルーム CFF v1.0 / Type 2 CharString エンコーダ（`moji-kage-font`）**:
+   - [`cff.rs`](../crates/moji-kage-font/src/cff.rs) に KAGE エンジンが出力する 3 次ベジェ曲線（`PathEl::CurveTo`）を 2 次近似せずそのまま Type 2 `rrcurveto` / `hvcurveto` / `vhcurveto` にエンコードする CFF v1.0 ビルダーを実装した（既存の 2 次ベジェ曲線は 3 次へ昇格し、直線は `rlineto` / `hlineto` / `vlineto` を使用）。
+   - PostScript 規約に合わせ、KAGE 空間（y 下向き外輪郭正面積）→ フォント EM 空間（y 上向き外輪郭負面積）への変換後にサブパスを反転し、**外側輪郭 CCW（正面積）・穴輪郭 CW（負面積）**を保証した。Type 2 スタック上限（48 要素）を超える長大輪郭は自動フラッシュ分割（曲線 7 本＝42 引数 / 直線 23 本＝46 引数ごと）し、`i16` 整数座標範囲・`defaultWidthX` / `nominalWidthX` 幅差分・`Charset` Format 0/2 の自動選択に対応した。
+   - グリフ名の追加文字列が 16-bit SID 上限（65,000）以内に収まる規模（MJ `60,787` 字・GJ `9,422` 字を含む全構成）では Name-keyed CFF1 として出力し `skrifa::MetadataProvider::glyph_names()` で実グリフ名を保持する一方、上限超過時は `Adobe-Identity-0` CID-keyed CFF1（`ROS` / `CIDCount` / `FDArray` / `FDSelect` Format 3）へ自動フォールバックする構成とした。
+   - [`metrics.rs`](../crates/moji-kage-font/src/metrics.rs) に [`FontMetrics::cff_default`](../crates/moji-kage-font/src/metrics.rs)（`1000` UPEM・`ascender = 880`・`descender = -120`）を追加し、[`builder.rs`](../crates/moji-kage-font/src/builder.rs) で [`FontFormat::{Ttf, Otf}`](../crates/moji-kage-font/src/builder.rs) と [`build_font`](../crates/moji-kage-font/src/builder.rs) / [`build_otf`](../crates/moji-kage-font/src/builder.rs) を統合した。OTF 時は `OTTO` SFNT ヘッダ・`CFF ` テーブル・`post` v3.0・`maxp` v0.5 を出力する（従来の既定 `TTF` / `2048` UPEM・[`build_ttf`](../crates/moji-kage-font/src/builder.rs) は完全維持）。なお CFF ヒンティング（`BlueValues` / `StdHW` / `StemSnap`）は Issue #64 のスコープ外とした。
+
+2. **検証・CLI / ビルドスクリプト対応**:
+   - [`verify.rs`](../crates/moji-kage-font/src/verify.rs) に TTF/OTF 両対応の [`verify_font`](../crates/moji-kage-font/src/verify.rs) と [`verify_font_raster_parity`](../crates/moji-kage-font/src/verify.rs) を実装し、`outline_format`（`"glyf"` / `"cff"`）・`total_cubic_commands`・`total_quad_commands` 計測および `post` v3.0 / `maxp` v0.5 整合検査を追加した（既存 [`verify_ttf`](../crates/moji-kage-font/src/verify.rs) / [`verify_ttf_raster_parity`](../crates/moji-kage-font/src/verify.rs) も後方互換ラッパーとして維持）。
+   - [`main.rs`](../crates/moji-kage-cli/src/main.rs)・[`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs)・[`build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh) に `--format <ttf|otf>`（既定 `ttf`）を追加し、`--format otf` 指定時は `1000` UPEM・半角 `500`・全角 `1000` で `Bunsen*-MJ.otf` / `Bunsen*-GJ.otf` を生成する。
+
+3. **約 7 万字実コーパスでの TTF vs OTF 計測結果（`approved-tgap` + `gj-catalog.json`, `--set all --verify true`）**:
+   - 全 8 構成で `glyph_count`（MJ `60,787` / GJ `9,422`）・`cmap`（MJ `54,576` / GJ `9,422`）・`IVS`（MJ `11,474` / GJ `0`）・半角/全角カウントが TTF/OTF 間で厳密一致し、`checked_cmap_failed = 0`・`checked_ivs_failed = 0`・`outline_draw_errors = 0`・`non_finite_coords = 0` を達成した。
+
+| 構成・ボリューム | TTF サイズ (`2048` UPEM) | OTF サイズ (`1000` UPEM) | 容量比 (OTF/TTF) | TTF 生成時間 | OTF 生成時間 | TTF コマンド数 (`quad`) | OTF コマンド数 (`cubic`) | `skrifa` パリティ (TTF / OTF min IoU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Mincho Std — MJ** | `48,037,032 B` | `41,307,412 B` | `85.99%` | `17.94s` | `10.08s` | `11,843,072` (`6,138,315`) | `9,728,529` (`4,047,230`) | `0.9917` (min `0.9671`) / `0.9904` (min `0.9666`) |
+| **Mincho Std — GJ** | `8,313,312 B` | `7,090,672 B` | `85.29%` | `1.40s` | `1.14s` | `2,021,792` (`1,106,164`) | `1,625,858` (`718,687`) | `0.9878` (min `0.9237`) / `0.9884` (min `0.9495`) |
+| **Mincho Clean — MJ** | `45,519,092 B` | `40,853,416 B` | `89.75%` | `53.98s` | `47.60s` | `11,147,734` (`5,776,377`) | `9,392,702` (`4,119,892`) | `0.9919` (min `0.9674`) / `0.9906` (min `0.9660`) |
+| **Mincho Clean — GJ** | `7,585,236 B` | `6,831,376 B` | `90.06%` | `8.22s` | `7.96s` | `1,829,435` (`972,478`) | `1,542,583` (`701,002`) | `0.9880` (min `0.9242`) / `0.9886` (min `0.9493`) |
+| **Gothic Std — MJ** | `35,454,848 B` | `29,846,896 B` | `84.18%` | `14.29s` | `8.03s` | `8,766,957` (`4,157,106`) | `7,187,151` (`2,577,317`) | `0.9931` (min `0.9687`) / `0.9909` (min `0.9723`) |
+| **Gothic Std — GJ** | `6,008,404 B` | `5,031,612 B` | `83.74%` | `1.15s` | `0.93s` | `1,464,974` (`698,500`) | `1,205,108` (`438,659`) | `0.9942` (min `0.9787`) / `0.9934` (min `0.9659`) |
+| **Gothic Clean — MJ** | `33,544,012 B` | `30,450,416 B` | `90.78%` | `40.59s` | `34.40s` | `8,674,561` (`3,797,771`) | `7,366,305` (`2,659,825`) | `0.9933` (min `0.9690`) / `0.9908` (min `0.9720`) |
+| **Gothic Clean — GJ** | `5,479,444 B` | `4,942,208 B` | `90.20%` | `5.70s` | `5.41s` | `1,395,667` (`600,154`) | `1,200,350` (`428,057`) | `0.9944` (min `0.9788`) / `0.9933` (min `0.9659`) |
+
+   - **FreeType（Pillow `ImageFont.truetype`）視覚・輪郭パリティ検証**:
+     - 代表 11 字（`一`, `口`, `永`, `国`, `明`, `鬱`, `あ`, `の`, `A`, 面16 GJ `U+100000`, `U+100001`）を FreeType 経由でラスタライズし、全構成で欠落ゼロ・正常な外側 CCW / 穴 CW ワインディングを確認した。`@256px` の TTF vs OTF IoU は **Mincho Std mean `0.9787` (min `0.9406`)・Mincho Clean mean `0.9768` (min `0.9371`)・Gothic Std mean `0.9829` (min `0.9610`)・Gothic Clean mean `0.9786` (min `0.9581`)**。`@128px` では CFF 無ヒント構成に対する FreeType 既定オートヒンタの極細横画（`口` 2px 前後）エッジスナップ差により Mincho Std `口` が `0.8403` となるものの、同一輪郭が `@256px` では `0.9561`（`@512px` では `0.9688`、Gothic Clean `@512px` で `0.9998`）へ収束し、輪郭の忠実な 3 次保持と容量 `9〜16%` 削減・ビルド高速化（標準版総計 `46.08s -> 31.39s` / `35.63s -> 29.01s`）を両立した。
 

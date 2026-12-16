@@ -1,21 +1,26 @@
-//! Pure-Rust OpenType/TrueType font builder for KAGE glyph outlines.
+//! Pure-Rust OpenType (`glyf` TTF & `CFF ` OTF) font builder for KAGE glyph outlines.
 //!
-//! Emits standard SFNT `.ttf` fonts via `write-fonts` with `cmap` Format 4/12/14 (IVS),
-//! `post` v2.0 glyph names, and `vhea`/`vmtx` vertical metrics.
+//! Emits standard SFNT `.ttf` / `.otf` fonts via `write-fonts` with `cmap` Format 4/12/14 (IVS),
+//! `post` v2.0 / `CFF` glyph names, and `vhea`/`vmtx` vertical metrics.
 
 pub mod builder;
+pub mod cff;
 pub mod metrics;
 pub mod outline;
 #[cfg(feature = "verify")]
 pub mod verify;
 
-pub use builder::{FontBuildOptions, GlyphEntry, IvsMapping, build_ttf, compute_unicode_ranges};
+pub use builder::{
+    FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf, build_ttf,
+    compute_unicode_ranges,
+};
+pub use cff::{CffGlyphData, bezpath_to_cff_glyph};
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
 #[cfg(feature = "verify")]
-pub use verify::{FontVerificationReport, verify_ttf};
+pub use verify::{FontVerificationReport, verify_font, verify_ttf};
 #[cfg(feature = "verify-raster")]
-pub use verify::{RasterParityReport, verify_ttf_raster_parity};
+pub use verify::{RasterParityReport, verify_font_raster_parity, verify_ttf_raster_parity};
 
 use thiserror::Error;
 

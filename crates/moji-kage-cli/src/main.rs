@@ -137,6 +137,8 @@ enum Command {
         params: Option<PathBuf>,
         #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
         style: CliStyle,
+        #[arg(long, value_enum, default_value_t = build_font::CliFontFormat::Ttf)]
+        format: build_font::CliFontFormat,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
         set: build_font::CliFontSet,
         #[arg(long)]
@@ -725,6 +727,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             parts_profile,
             params,
             style,
+            format,
             set,
             limit,
             family,
@@ -757,6 +760,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     parts_profile,
                     params,
                     style,
+                    format,
                     set,
                     limit,
                     family,
