@@ -16,8 +16,8 @@ handwriting-web = ["dep:serde_json", "dep:wasm-bindgen"]
 
 [dependencies]
 kurbo = { workspace = true, optional = true }
-moji-kage-engine = { workspace = true, optional = true }
-moji-kage-format = { workspace = true, optional = true }
+moji-kage-engine = { workspace = true, default-features = true, optional = true }
+moji-kage-format = { workspace = true, default-features = true, optional = true }
 roxmltree = { version = "0.21", optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

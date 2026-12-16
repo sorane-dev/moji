@@ -11,8 +11,8 @@ name = "moji-kage-ai"
 path = "src/main.rs"
 
 [dependencies]
-moji-kage-format = { workspace = true }
-moji-kage-engine = { workspace = true, features = ["raster"] }
+moji-kage-format = { workspace = true, default-features = true }
+moji-kage-engine = { workspace = true, default-features = true, features = ["raster"] }
 moji-kage-eval.workspace = true
 moji-kage-font = { workspace = true }
 moji-glyph-io = { workspace = true, features = ["native-io"] }

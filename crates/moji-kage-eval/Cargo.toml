@@ -8,8 +8,8 @@ description = "Reference-font fit/gap evaluator, gap attribution, and parameter 
 
 [dependencies]
 kurbo.workspace = true
-moji-kage-engine = { workspace = true, features = ["raster"] }
-moji-kage-format.workspace = true
+moji-kage-engine = { workspace = true, default-features = true, features = ["raster"] }
+moji-kage-format = { workspace = true, default-features = true }
 png.workspace = true
 rayon.workspace = true
 read-fonts.workspace = true
