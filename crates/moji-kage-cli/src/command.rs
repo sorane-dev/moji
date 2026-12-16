@@ -8,7 +8,9 @@ use moji_kage_engine::{
     finish::{Mode, Pen},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Serialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum, serde::Serialize, serde::Deserialize,
+)]
 pub enum Finish {
     Original,
     Book,
@@ -37,6 +39,17 @@ pub enum Finish {
 }
 
 impl Finish {
+    /// A proof may remove part of a combined finish. It must never
+    /// switch the pen family or enable a treatment that wasn't requested.
+    pub fn permits_subset(self, selected: Self) -> bool {
+        match (self, selected) {
+            #[cfg(feature = "terminal-trace")]
+            (Self::BookCombined, Self::BookFrame | Self::Book)
+            | (Self::WideCombined, Self::WideFrame | Self::Wide) => true,
+            _ => false,
+        }
+    }
+
     pub fn label(self) -> Option<&'static str> {
         match self {
             Self::Original => None,
@@ -100,36 +113,34 @@ impl Finish {
 impl Config {
     pub(super) fn finish_strokes(
         &self,
+        finish: Finish,
         a: &[AnalyzedStroke],
         layers: &mut [BezPath],
     ) -> Vec<moji_kage_engine::finish::Mark> {
         if let Some(pen) = &self.terminal {
             let w = self.pressure().coordinate();
             #[cfg(feature = "terminal-trace")]
-            if matches!(
-                self.args.finish,
-                Finish::BookCombined | Finish::WideCombined
-            ) {
+            if matches!(finish, Finish::BookCombined | Finish::WideCombined) {
                 return pen
-                    .apply_with_feet(a, layers, w, self.args.finish.mode())
+                    .apply_with_feet(a, layers, w, finish.mode())
                     .expect("validated combined proof");
             }
             #[cfg(feature = "terminal-trace")]
             if matches!(
-                self.args.finish,
+                finish,
                 Finish::BookFrame | Finish::WideFrame | Finish::BookFrameFixed
             ) {
                 use moji_kage_engine::finish::feet::{Feet, Hand};
-                let hand = if self.args.finish != Finish::WideFrame {
+                let hand = if finish != Finish::WideFrame {
                     Hand::Book
                 } else {
                     Hand::Wide
                 };
                 return Feet::bundled()
-                    .apply(a, layers, hand, w, self.args.finish.mode())
+                    .apply(a, layers, hand, w, finish.mode())
                     .expect("validated enclosure options");
             }
-            pen.apply_for_print(a, layers, w, self.args.finish.mode())
+            pen.apply_for_print(a, layers, w, finish.mode())
                 .expect("validated weight, one layer per analysed stroke")
         } else {
             Vec::new()
@@ -228,7 +239,7 @@ mod tests {
             .map(|s| optical::draw(s, &p, [0.; 5]))
             .collect();
         let old = paths.clone();
-        config.finish_strokes(&items, &mut paths);
+        config.finish_strokes(config.args.finish, &items, &mut paths);
         assert_ne!(paths[0], old[0]);
         assert_eq!(paths[1], old[1]);
         assert_eq!(

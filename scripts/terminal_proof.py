@@ -38,6 +38,20 @@ BASE = {
 }
 
 
+CUTS = {
+    "-light": ("light", "-Light"),
+    "": ("current", ""),
+    "-medium": ("medium", "-Medium"),
+}
+PANEL = {
+    "book-" + mode + cut: (base, prefix + "-Book" + mode.title())
+    for cut, (base, prefix) in CUTS.items()
+    for mode in ("combined", "frame")
+}
+BASE.update({k: v[0] for k, v in PANEL.items()})
+SUFFIX.update({k: v[1] for k, v in PANEL.items()})
+
+
 def run(*args):
     print("+", *args, flush=True)
     subprocess.run(args, check=True)
@@ -80,7 +94,7 @@ def design(key):
     if key.endswith(("light", "medium")):
         args.extend(["--weight", key.split("-")[-1]])
     if key in BASE:
-        args.extend(["--finish", key.split("-")[0]])
+        args.extend(["--finish", key.removesuffix("-light").removesuffix("-medium")])
     return args
 
 
@@ -163,8 +177,8 @@ def family(options, inputs):
         )
         if path == "exact":
             args.append("--strict")
-        if path == "family":
-            args.extend(["--hold", plans / "family" / "family.json"])
+        if path in {"family", "joint"}:
+            args.extend(["--hold", plans / path / "family.json"])
         if verify:
             args.extend(["--verify", audit / path / key])
         for fmt in FORMATS:
@@ -181,6 +195,8 @@ def family(options, inputs):
         )
 
     for key in SUFFIX:
+        if key in PANEL:
+            continue
         build("next", key)
         if key in BASE:
             independent("next", key)
@@ -207,13 +223,82 @@ def family(options, inputs):
     order("proof", "book", styles, False)
     veto = plans / "family" / "family.json"
     script("hold_family", root, options.ipamj, options.acgjm, veto)
-    if json.loads(veto.read_bytes())["names"]:
+    if options.panel or json.loads(veto.read_bytes())["names"]:
         for key in styles:
             select("family", key, False)
             build("family", key)
             select("family", key, True)
             independent("family", key)
         order("family", "book", styles, True)
+    if not options.panel:
+        return
+    # Three stand-alone controls have to pass the same proof independently
+    # before an IVS family can opt into an alternative, including Book alone.
+    combined = tuple("book-combined" + cut for cut in CUTS)
+    for key in PANEL:
+        build("next", key)
+        independent("next", key)
+        path = "combined" if key in combined else "frame"
+        select(path, key, False)
+        build(path, key)
+        select(path, key, True)
+        independent(path, key)
+    order("combined", "book", combined, False)
+    more = plans / "joint" / "family.json"
+    script("hold_family", root, options.ipamj, options.acgjm, more, "--combined")
+    for key in combined:
+        select("joint", key, False)
+        build("joint", key)
+        select("joint", key, True)
+        independent("joint", key)
+    order("joint", "book", combined, True)
+
+    def read_full(path):
+        for key in combined:
+            cut = BASE[key]
+            script(
+                "check_finish_prints",
+                options.acgjm,
+                audit / "next" / cut,
+                *(face("next", cut, "GJ", fmt) for fmt in FORMATS),
+                *(face(path, key, "GJ", fmt) for fmt in FORMATS),
+                plans / path / "gj" / (key + ".json"),
+                "--all-gj",
+                *(["--verify"] if path == "press" else []),
+            )
+            for side in (256, 384, 512):
+                script(
+                    "check_mj_prints",
+                    root,
+                    options.ipamj,
+                    plans / path / "mj" / f"{cut}-{side}.json",
+                    "--policy",
+                    path,
+                    "--cut",
+                    cut,
+                    "--size",
+                    side,
+                )
+
+    panels = list(options.panel)
+    if "press" in panels:
+        if "subset" in panels:
+            panels.remove("subset")
+        panels.insert(panels.index("press"), "subset")
+    for path in panels:
+        if path == "press":
+            script("press_proof", root)
+        else:
+            script("select_finish", root, path, "--hold", veto, "--hold", more)
+        for key in combined:
+            build(path, key)
+            independent(path, key)
+            script("select_finish", root, path, "--verify", BASE[key])
+        order(path, "book", combined, True)
+        if path in ("subset", "press") and "press" in panels:
+            read_full(path)
+        if path == "press":
+            script("press_proof", root, "--verify")
 
 
 def main():
@@ -230,7 +315,16 @@ def main():
     cli.add_argument(
         "--originals", type=Path, help="definitions only, official repertoire PDF"
     )
+    cli.add_argument(
+        "--panel",
+        action="append",
+        choices=["subset", "common", "press"],
+        default=[],
+        help="family only: compare by IVS family, require a common choice across weights, or add larger-grid verification of both volumes (press includes subset)",
+    )
     opt = cli.parse_args()
+    require(not opt.panel or opt.task == "family", "use --panel with family")
+    require(len(set(opt.panel)) == len(opt.panel), "duplicate panel option")
     is_family = opt.task == "family"
     require(bool(opt.ipamj) == is_family, "pass --ipamj only for the family task")
     require(

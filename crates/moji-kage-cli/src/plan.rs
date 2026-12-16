@@ -15,6 +15,10 @@ struct PlanFile {
     format: u8,
     optical: serde_json::Value,
     allow: BTreeMap<String, String>,
+    // Format 1 has no subset map. In format 2, unlisted allowed roots use
+    // the requested finish, while roots outside allow retain the base pen.
+    #[serde(default)]
+    subset: Option<BTreeMap<String, Finish>>,
 }
 
 #[derive(Debug, Default, Clone, Serialize)]
@@ -27,6 +31,7 @@ pub struct Summary {
 
 pub struct Plan {
     allow: BTreeMap<String, String>,
+    subset: BTreeMap<String, Finish>,
     counts: Mutex<Summary>,
 }
 
@@ -39,7 +44,7 @@ impl Plan {
         let file: PlanFile =
             serde_json::from_slice(data).map_err(|e| format!("finish plan: {e}"))?;
         if args.finish == Finish::Original
-            || file.format != 1
+            || !matches!((file.format, &file.subset), (1, None) | (2, Some(_)))
             || file.optical != serde_json::json!(args)
         {
             return Err("finish plan does not match --finish, --weight and --response".into());
@@ -53,13 +58,26 @@ impl Plan {
         }) {
             return Err("invalid key or SHA-256 in finish plan".into());
         }
+        let subset = file.subset.unwrap_or_default();
+        if subset.iter().any(|(name, &finish)| {
+            !file.allow.contains_key(name) || !args.finish.permits_subset(finish)
+        }) {
+            return Err(
+                "finish plan selects an unverified component or incompatible design".into(),
+            );
+        }
         Ok(Self {
             allow: file.allow,
+            subset,
             counts: Mutex::new(Summary {
                 sha256: format!("{:x}", Sha256::digest(data)),
                 ..Default::default()
             }),
         })
+    }
+
+    pub fn selected(&self, name: &str, default: Finish) -> Finish {
+        self.subset.get(name).copied().unwrap_or(default)
     }
 
     pub fn summary(&self) -> Summary {
@@ -282,6 +300,48 @@ mod tests {
                 );
                 stamp.proposal.clone()
             };
+            #[cfg(feature = "terminal-trace")]
+            {
+                let request = OpticalArgs {
+                    finish: Finish::BookCombined,
+                    ..args
+                };
+                let mut mixture = Config::new(request, false).unwrap();
+                let plan = |kind: Finish, key: &str, format: u8| {
+                    let obj = json!({"format":format,"optical":request,"allow":{"root":proposal},"subset":{(key):kind}});
+                    Plan::parse(&serde_json::to_vec(&obj).unwrap(), request)
+                };
+                for finish in [
+                    Finish::Wide,
+                    Finish::WideFrame,
+                    Finish::Original,
+                    Finish::BookFixed,
+                    Finish::BookCombined,
+                ] {
+                    assert!(plan(finish, "root", 2).is_err());
+                }
+                assert!(plan(Finish::Book, "other", 2).is_err());
+                assert!(plan(Finish::Book, "root", 1).is_err());
+                mixture.plan = Some(plan(Finish::Book, "root", 2).unwrap());
+                assert_eq!(
+                    mixture
+                        .named_proof("root", &strokes, &p, None)
+                        .unwrap()
+                        .outline(),
+                    trial.outline()
+                );
+                assert_eq!(mixture.summary().unwrap().applied, 1);
+                // Even a valid choice of subset must have a matching pen stamp.
+                mixture.plan = Some(plan(Finish::BookFrame, "root", 2).unwrap());
+                assert_eq!(
+                    mixture
+                        .named_proof("root", &strokes, &p, None)
+                        .map(|x| x.outline()),
+                    base.named_proof("root", &strokes, &p, None)
+                        .map(|x| x.outline())
+                );
+                assert_eq!(mixture.summary().unwrap().stale, 1);
+            }
             config.plan = Some(Plan::parse(&raw(args, &proposal), args).unwrap());
             assert_eq!(
                 config

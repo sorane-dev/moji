@@ -123,9 +123,13 @@ impl Config {
         let mut layers = self.pressure().layers(&a, p, treatment);
         let before = record.then(|| Input::before(name, strokes, p, self.args, &layers));
         let fallback = (self.plan.is_some() && self.model.is_some()).then(|| layers.clone());
-        let marks = self.finish_strokes(&a, &mut layers);
+        let finish = self
+            .plan
+            .as_ref()
+            .map_or(self.args.finish, |p| p.selected(name, self.args.finish));
+        let marks = self.finish_strokes(finish, &a, &mut layers);
         if let Some(input) = before {
-            let mut stamp = input.after(self.args.finish, &layers);
+            let mut stamp = input.after(finish, &layers);
             if let Some(plan) = &self.plan {
                 stamp.status = plan.check(name, &stamp);
             }

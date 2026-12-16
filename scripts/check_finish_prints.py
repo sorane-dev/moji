@@ -17,7 +17,6 @@ from zipfile import ZipFile
 
 import cv2
 import freetype as ft
-
 from check_definition_prints import changed, locate, placed, tile_mask
 from finish_plan import glyphs, read, require
 
@@ -59,7 +58,9 @@ def run(args):
     records = [
         (v["name"], int(v["cp"].removeprefix("U+"), 16))
         for v in glyphs(args.audit)
-        if v["source"] == "Acgjm" and v["kind"].startswith("ai_") and v["valid"]
+        if v["source"] == "Acgjm"
+        and (args.all_gj or v["kind"].startswith("ai_"))
+        and v["valid"]
     ]
     require(
         records and len(records) == len({r[0] for r in records}),
@@ -81,6 +82,8 @@ def run(args):
             checks.append({"grid": [side, phase], "counts": counts, "added": worse})
             names.update(worse)
     result = {
+        "coverage": "all" if args.all_gj else "ai",
+        "source": setting["references"]["gj"],
         "names": sorted(names),
         "files": [digest(f) for f in files],
         "checks": checks,
@@ -107,5 +110,10 @@ if __name__ == "__main__":
         "out",
     ):
         p.add_argument(field, type=Path)
+    p.add_argument(
+        "--all-gj",
+        action="store_true",
+        help="include the existing GJ characters as well as AI additions",
+    )
     p.add_argument("--verify", action="store_true")
     run(p.parse_args())

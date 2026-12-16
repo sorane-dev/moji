@@ -136,6 +136,24 @@ python scripts/terminal_proof.py family work/terminal/family \
 
 `plans` のJSONは検査に使った書体と原稿に対する判断記録で、汎用的な良否の学習ラベルではない。字形や設定を変更したら再検査する。`trace-mincho` は指定したMJ原稿で、筆端の学習に使った評価コードと実際に描いた輪郭を照合する研究用のコマンド。
 
+### 「量」の鱗を残して、囲みの足だけを替える
+
+同じ字の鱗と囲みを一緒に描き替えると、一方の改善が他方の警告で失われることがある。[「量」の図](https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-frame.md#量の足と鱗を別々に判断する)では、同じ原稿から作った4案を比べられる。
+
+`terminal-trace` を有効にして次を実行する。新しい出力先を指定する。全巻の書き出しと読み直しを繰り返すので、数十GBの空きと数時間以上を見込む。
+
+```sh
+python scripts/terminal_proof.py family work/terminal/press \
+  --cli "$cli" --dump "$DUMP" --acgjm "$ACGJM" --ipamj "$IPAMJ" \
+  --panel common --panel press
+```
+
+* `--panel subset` が最初の比較。筆端だけ、足だけ、両方の3案を別々に生成、検査し、各案の承認記録を作る。IVSでつながる全原稿に許可がある案から、完成フォントで領域の警告が消える字が多い案、次に接続の警告が減る案を選ぶ。同点なら両方、足だけ、筆端だけの順で、通る案がなければ元の描画に戻る。複数の案から画を切り貼りしない。
+* `--panel common` は同じ組に属する全ウェイトで同じ種類の仕上げを選ぶ対照。`subset` はウェイトごとに選ぶ。いずれも個々の出力と、IVSの組み合わせの双方が、該当する単独案か元の描画と一致することを検査する。Light・Regular・Medium の順序は書き出したフォントで再検査する。
+* `--panel press` には `subset` を含む。GJ は有効な全字、MJ は選別を通った全字について、TTFとCFFを256、384、512 px/emで読み直す。位置も順に0、1/4、1/2画素ずらす。各格子で元の描画と比べ、増えた警告が1件でもあれば、その原稿とIVSでつながる原稿を全ウェイトで保留する。通った案だけを使って全巻を生成し直し、同じ検査を再度行う。`plans/press/verified.json` は両回の検査と照合を終えたときにのみ書く。
+
+`--finish-plan` の `format: 2` では、`allow` のうち `subset` にも載せた原稿に限り、依頼した仕上げの一部を外せる。例えば `BookCombined` の指定を `BookFrame` か `Book` に狭める。字形、太さ、書体、生成結果のハッシュが合わない案は使わない。`press` の保留は削除だけを許し、新たな許可は出さない。画素格子の間にある破綻、小さい文字のヒント処理、人がどの案を好むかは、この検査だけでは判定できない。
+
 ## 検証環境と参照データ
 
 試験時は Rust 1.98.1、Python 3.12、NumPy 2.5.3、OpenCV 5.1.0.95、fontTools 4.69.1、freetype-py 2.5.1 と FreeType 2.14.2 を使用。Pythonパッケージの同梱ライブラリでバージョンが変わり得る。`python -c 'import freetype as f; print(f.version())'` で確認する。参照画像や原本フォントは再配布しない。
