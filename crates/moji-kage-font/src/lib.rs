@@ -7,6 +7,7 @@ pub mod builder;
 pub mod cff;
 pub mod metrics;
 pub mod outline;
+pub mod tt_hint;
 #[cfg(feature = "verify")]
 pub mod verify;
 
@@ -17,6 +18,7 @@ pub use builder::{
 pub use cff::{CffGlyphData, bezpath_to_cff_glyph};
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
+pub use tt_hint::TrueTypeHinting;
 #[cfg(feature = "verify")]
 pub use verify::{FontVerificationReport, verify_font, verify_ttf};
 #[cfg(feature = "verify-raster")]

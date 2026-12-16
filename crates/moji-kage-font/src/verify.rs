@@ -6,7 +6,9 @@ use serde::Serialize;
 use skrifa::MetadataProvider;
 use skrifa::charmap::MapVariant;
 use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::{DrawSettings, OutlinePen};
+use skrifa::outline::{
+    DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, SmoothMode,
+};
 
 use crate::FontBuildError;
 use crate::builder::IvsMapping;
@@ -28,6 +30,8 @@ pub struct FontVerificationReport {
     pub non_finite_coords: usize,
     pub max_points: u16,
     pub max_contours: u16,
+    pub max_size_of_instructions: u16,
+    pub hinted_draw_errors: usize,
     pub total_contours: usize,
     pub total_commands: usize,
     pub total_cubic_commands: usize,
@@ -98,11 +102,13 @@ struct GlyphInspectStats {
     cubics: usize,
     quads: usize,
     draw_err: bool,
+    hinted_draw_err: bool,
     non_finite: usize,
 }
 
 fn inspect_glyph(
     outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
+    hinter: Option<&HintingInstance>,
     gid_u16: u16,
 ) -> GlyphInspectStats {
     let gid = skrifa::GlyphId::new(u32::from(gid_u16));
@@ -114,6 +120,7 @@ fn inspect_glyph(
             cubics: 0,
             quads: 0,
             draw_err: false,
+            hinted_draw_err: false,
             non_finite: 0,
         };
     };
@@ -124,6 +131,15 @@ fn inspect_glyph(
             &mut pen,
         )
         .is_err();
+    let mut non_finite = pen.non_finite;
+    let hinted_draw_err = if let Some(h) = hinter {
+        let mut hpen = StatsPen::default();
+        let herr = og.draw(DrawSettings::hinted(h, false), &mut hpen).is_err();
+        non_finite += hpen.non_finite;
+        herr
+    } else {
+        false
+    };
     GlyphInspectStats {
         non_empty: pen.contours > 0,
         contours: pen.contours,
@@ -131,7 +147,8 @@ fn inspect_glyph(
         cubics: pen.cubics,
         quads: pen.quads,
         draw_err,
-        non_finite: pen.non_finite,
+        hinted_draw_err,
+        non_finite,
     }
 }
 
@@ -277,23 +294,42 @@ pub fn verify_font(
         }
     }
 
+    let max_size_of_instructions = maxp.max_size_of_instructions().unwrap_or(0);
     let outlines = font.outline_glyphs();
+    let hinter = if !is_cff && (max_size_of_instructions > 0 || outlines.prefer_interpreter()) {
+        Some(
+            HintingInstance::new(
+                &outlines,
+                Size::new(14.0),
+                LocationRef::default(),
+                HintingOptions {
+                    engine: Engine::Interpreter,
+                    target: SmoothMode::Normal.into(),
+                },
+            )
+            .map_err(|e| FontBuildError::Build(format!("HintingInstance: {e}")))?,
+        )
+    } else {
+        None
+    };
+
     #[cfg(feature = "parallel")]
     let per_glyph: Vec<GlyphInspectStats> = {
         use rayon::prelude::*;
         (0..num_glyphs)
             .into_par_iter()
-            .map(|gid| inspect_glyph(&outlines, gid))
+            .map(|gid| inspect_glyph(&outlines, hinter.as_ref(), gid))
             .collect()
     };
     #[cfg(not(feature = "parallel"))]
     let per_glyph: Vec<GlyphInspectStats> = (0..num_glyphs)
-        .map(|gid| inspect_glyph(&outlines, gid))
+        .map(|gid| inspect_glyph(&outlines, hinter.as_ref(), gid))
         .collect();
 
     let mut non_empty_glyphs = 0usize;
     let mut empty_glyphs = 0usize;
     let mut outline_draw_errors = 0usize;
+    let mut hinted_draw_errors = 0usize;
     let mut non_finite_coords = 0usize;
     let mut total_contours = 0usize;
     let mut total_commands = 0usize;
@@ -307,6 +343,9 @@ pub fn verify_font(
         }
         if st.draw_err {
             outline_draw_errors += 1;
+        }
+        if st.hinted_draw_err {
+            hinted_draw_errors += 1;
         }
         non_finite_coords += st.non_finite;
         total_contours += st.contours;
@@ -330,6 +369,8 @@ pub fn verify_font(
         non_finite_coords,
         max_points: maxp.max_points().unwrap_or(0),
         max_contours: maxp.max_contours().unwrap_or(0),
+        max_size_of_instructions,
+        hinted_draw_errors,
         total_contours,
         total_commands,
         total_cubic_commands,

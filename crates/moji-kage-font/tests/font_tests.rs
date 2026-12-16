@@ -732,3 +732,162 @@ fn cff_handles_empty_glyph_widths_and_notdef_only_font() {
     assert_eq!(rep.other_width_glyphs, 1);
     assert_eq!(rep.outline_draw_errors, 0);
 }
+
+#[cfg(feature = "verify-raster")]
+#[test]
+fn truetype_stem_grid_hinting_emits_valid_tables_and_executes_cleanly() {
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_glyph,
+        render_gothic_glyph,
+    };
+    use moji_kage_font::{TrueTypeHinting, verify_font, verify_font_raster_parity};
+    use moji_kage_format::MemoryGlyphStore;
+    use read_fonts::{FontRef, TableProvider, types::Tag};
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{
+        DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, SmoothMode, Target,
+    };
+
+    let mut store = MemoryGlyphStore::new();
+    // '一', '三', '口', '永' (with curved stroke and dot)
+    store.insert("u4e00", "1:0:0:18:100:182:100");
+    store.insert(
+        "u4e09",
+        "1:0:0:35:40:165:40$1:0:0:45:100:155:100$1:0:0:20:160:180:160",
+    );
+    store.insert(
+        "u53e3",
+        "1:0:0:35:35:35:165$1:0:2:35:35:165:35$1:0:0:165:35:165:165$1:0:0:35:165:165:165",
+    );
+    store.insert(
+        "u6c38",
+        "1:0:22:100:35:100:175$1:0:2:55:75:100:75$2:7:0:100:75:65:125:25:160$4:0:0:115:80:145:125:175:160",
+    );
+
+    let m_opts = RenderOptions {
+        params: MinchoParams::default(),
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+    let g_opts = GothicRenderOptions {
+        params: GothicParams::default(),
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+
+    let entries = vec![
+        GlyphEntry {
+            name: "u4e00".into(),
+            path: render_glyph(&store, "u4e00", &m_opts).unwrap(),
+            codepoints: vec!['一'],
+            advance_width: Some(2048),
+            advance_height: Some(2048),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u4e09".into(),
+            path: render_glyph(&store, "u4e09", &m_opts).unwrap(),
+            codepoints: vec!['三'],
+            advance_width: Some(2048),
+            advance_height: Some(2048),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u53e3".into(),
+            path: render_gothic_glyph(&store, "u53e3", &g_opts).unwrap(),
+            codepoints: vec!['口'],
+            advance_width: Some(2048),
+            advance_height: Some(2048),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u6c38".into(),
+            path: render_glyph(&store, "u6c38", &m_opts).unwrap(),
+            codepoints: vec!['永'],
+            advance_width: Some(2048),
+            advance_height: Some(2048),
+            has_overlaps: None,
+        },
+    ];
+
+    let unhinted = build_ttf(
+        &entries,
+        &[],
+        &FontBuildOptions {
+            tt_hinting: TrueTypeHinting::None,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let hinted = build_ttf(
+        &entries,
+        &[],
+        &FontBuildOptions {
+            tt_hinting: TrueTypeHinting::StemGrid,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let u_rep = verify_font(&unhinted, &[], &[]).unwrap();
+    let h_rep = verify_font(&hinted, &[], &[]).unwrap();
+    assert_eq!(u_rep.max_size_of_instructions, 0);
+    assert_eq!(u_rep.hinted_draw_errors, 0);
+    assert!(h_rep.max_size_of_instructions > 0);
+    assert_eq!(h_rep.hinted_draw_errors, 0);
+    assert_eq!(h_rep.outline_draw_errors, 0);
+    assert_eq!(h_rep.non_finite_coords, 0);
+    assert_eq!(u_rep.total_contours, h_rep.total_contours);
+    assert_eq!(u_rep.total_commands, h_rep.total_commands);
+    assert_eq!(u_rep.max_points, h_rep.max_points);
+
+    let f_unhinted = FontRef::new(&unhinted).unwrap();
+    for tag in [b"fpgm", b"prep", b"cvt ", b"gasp"] {
+        assert!(f_unhinted.data_for_tag(Tag::new(tag)).is_none());
+    }
+
+    let f_hinted = FontRef::new(&hinted).unwrap();
+    for tag in [b"fpgm", b"prep", b"cvt ", b"gasp"] {
+        assert!(f_hinted.data_for_tag(Tag::new(tag)).is_some());
+    }
+    let maxp_h = f_hinted.maxp().unwrap();
+    assert_eq!(maxp_h.max_function_defs(), Some(1));
+    assert!(maxp_h.max_size_of_instructions().unwrap_or(0) > 0);
+    assert!(f_hinted.gasp().is_ok());
+
+    // Execute bytecode pedantically across 9, 12, 14, 16, 18, 64 ppem in Smooth & Mono modes
+    struct NoopPen;
+    impl OutlinePen for NoopPen {
+        fn move_to(&mut self, _: f32, _: f32) {}
+        fn line_to(&mut self, _: f32, _: f32) {}
+        fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {}
+        fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {}
+        fn close(&mut self) {}
+    }
+    let outlines = f_hinted.outline_glyphs();
+    for target in [Target::from(SmoothMode::Normal), Target::Mono] {
+        for ppem in [9.0f32, 12.0, 14.0, 16.0, 18.0, 64.0] {
+            let hinter = HintingInstance::new(
+                &outlines,
+                Size::new(ppem),
+                LocationRef::default(),
+                HintingOptions {
+                    engine: Engine::Interpreter,
+                    target,
+                },
+            )
+            .unwrap();
+            for gid in 0..h_rep.num_glyphs {
+                let og = outlines.get(skrifa::GlyphId::new(u32::from(gid))).unwrap();
+                let mut pen = NoopPen;
+                og.draw(DrawSettings::hinted(&hinter, true), &mut pen)
+                    .unwrap();
+            }
+        }
+    }
+
+    let samples: Vec<(&str, &kurbo::BezPath)> =
+        entries.iter().map(|e| (e.name.as_str(), &e.path)).collect();
+    let parity = verify_font_raster_parity(&hinted, &samples, 128).unwrap();
+    assert!(parity.min_iou >= 0.95, "min_iou={}", parity.min_iou);
+}

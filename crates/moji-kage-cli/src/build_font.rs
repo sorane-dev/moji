@@ -13,7 +13,7 @@ use moji_kage_engine::{
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
     FontBuildOptions, FontFormat, FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping,
-    RasterParityReport, build_font, verify_font, verify_font_raster_parity,
+    RasterParityReport, TrueTypeHinting, build_font, verify_font, verify_font_raster_parity,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -66,6 +66,28 @@ impl CliFontFormat {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CliTrueTypeHinting {
+    None,
+    StemGrid,
+}
+
+impl CliTrueTypeHinting {
+    pub fn tt_hinting(self) -> TrueTypeHinting {
+        match self {
+            Self::None => TrueTypeHinting::None,
+            Self::StemGrid => TrueTypeHinting::StemGrid,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::StemGrid => "stem-grid",
+        }
+    }
+}
+
 pub struct BuildFontArgs {
     pub dump: PathBuf,
     pub out: PathBuf,
@@ -79,6 +101,7 @@ pub struct BuildFontArgs {
     pub params: Option<PathBuf>,
     pub style: CliStyle,
     pub format: CliFontFormat,
+    pub tt_hinting: CliTrueTypeHinting,
     pub set: CliFontSet,
     pub limit: Option<usize>,
     pub family: Option<String>,
@@ -94,6 +117,7 @@ pub struct VolumeManifest {
     pub volume_name: String,
     pub style: String,
     pub format: String,
+    pub tt_hinting: String,
     pub units_per_em: u16,
     pub set_kind: String,
     pub ttf_path: String,
@@ -129,6 +153,7 @@ pub struct VolumeManifest {
 pub struct FontBuildManifest {
     pub style: String,
     pub format: String,
+    pub tt_hinting: String,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -740,6 +765,7 @@ fn build_single_volume(
     render_cfg: &StyleRenderConfig,
     style: CliStyle,
     format: CliFontFormat,
+    tt_hinting: CliTrueTypeHinting,
     set_kind: &str,
     volume_name: &str,
     out_ttf: &Path,
@@ -758,7 +784,7 @@ fn build_single_volume(
     let upem = metrics.units_per_em;
 
     println!(
-        "Rendering {} {} ({}, {}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
@@ -766,6 +792,7 @@ fn build_single_volume(
             CliStyle::Gothic => "gothic",
         },
         format.as_str(),
+        tt_hinting.as_str(),
         out_ttf.display()
     );
 
@@ -931,6 +958,7 @@ fn build_single_volume(
         panose,
         font_revision,
         has_overlaps: !remove_overlaps,
+        tt_hinting: tt_hinting.tt_hinting(),
         ..Default::default()
     };
 
@@ -952,14 +980,16 @@ fn build_single_volume(
         if rep.checked_cmap_failed > 0
             || rep.checked_ivs_failed > 0
             || rep.outline_draw_errors > 0
+            || rep.hinted_draw_errors > 0
             || rep.non_finite_coords > 0
         {
             return Err(format!(
-                "font verification failed for {}: cmap_failed={}, ivs_failed={}, draw_errors={}, non_finite={}",
+                "font verification failed for {}: cmap_failed={}, ivs_failed={}, draw_errors={}, hinted_draw_errors={}, non_finite={}",
                 out_ttf.display(),
                 rep.checked_cmap_failed,
                 rep.checked_ivs_failed,
                 rep.outline_draw_errors,
+                rep.hinted_draw_errors,
                 rep.non_finite_coords
             )
             .into());
@@ -990,13 +1020,14 @@ fn build_single_volume(
             .into());
         }
         println!(
-            "  Verified {}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, draw_err=0, parity mean={:.4} min={:.4}",
+            "  Verified {}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, max_instr={}, draw_err=0, hinted_err=0, parity mean={:.4} min={:.4}",
             out_ttf.display(),
             rep.outline_format,
             rep.num_glyphs,
             rep.cmap_mappings,
             rep.ivs_mappings,
             rep.halfwidth_glyphs,
+            rep.max_size_of_instructions,
             parity.mean_iou,
             parity.min_iou,
         );
@@ -1006,9 +1037,10 @@ fn build_single_volume(
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {} [{}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
+        "Built {} [{}, hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
         out_ttf.display(),
         format.as_str(),
+        tt_hinting.as_str(),
         entries.len() + 1,
         expected_cmap.len(),
         ivs_list.len(),
@@ -1028,6 +1060,7 @@ fn build_single_volume(
             CliStyle::Gothic => "gothic".to_string(),
         },
         format: format.as_str().to_string(),
+        tt_hinting: tt_hinting.as_str().to_string(),
         units_per_em: upem,
         set_kind: set_kind.to_string(),
         ttf_path: out_ttf.display().to_string(),
@@ -1191,6 +1224,7 @@ pub fn run_build_font(
                 &render_cfg,
                 args.style,
                 args.format,
+                args.tt_hinting,
                 "custom",
                 "Custom",
                 &path,
@@ -1237,6 +1271,7 @@ pub fn run_build_font(
                     &render_cfg,
                     args.style,
                     args.format,
+                    args.tt_hinting,
                     "sample",
                     "Sample",
                     &args.out,
@@ -1284,6 +1319,7 @@ pub fn run_build_font(
                         &render_cfg,
                         args.style,
                         args.format,
+                        args.tt_hinting,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1338,6 +1374,7 @@ pub fn run_build_font(
                         &render_cfg,
                         args.style,
                         args.format,
+                        args.tt_hinting,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1401,6 +1438,7 @@ pub fn run_build_font(
                     &render_cfg,
                     args.style,
                     args.format,
+                    args.tt_hinting,
                     "mj",
                     "MJ",
                     &mj_out,
@@ -1439,6 +1477,7 @@ pub fn run_build_font(
                     &render_cfg,
                     args.style,
                     args.format,
+                    args.tt_hinting,
                     "gj",
                     "GJ",
                     &gj_out,
@@ -1470,6 +1509,7 @@ pub fn run_build_font(
             CliStyle::Gothic => "gothic".to_string(),
         },
         format: args.format.as_str().to_string(),
+        tt_hinting: args.tt_hinting.as_str().to_string(),
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -1527,13 +1567,14 @@ pub fn run_verify_font(
         report.halfwidth_glyphs, report.fullwidth_glyphs, report.other_width_glyphs
     );
     println!(
-        "  outlines: {} contours, {} commands (cubics={}, quads={}, max_pts={}, max_ctrs={})",
+        "  outlines: {} contours, {} commands (cubics={}, quads={}, max_pts={}, max_ctrs={}, max_instr={})",
         report.total_contours,
         report.total_commands,
         report.total_cubic_commands,
         report.total_quad_commands,
         report.max_points,
-        report.max_contours
+        report.max_contours,
+        report.max_size_of_instructions
     );
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
@@ -1543,8 +1584,8 @@ pub fn run_verify_font(
         report.os2_unicode_ranges[3]
     );
     println!(
-        "  checks: outline_draw_errors={}, non_finite_coords={}",
-        report.outline_draw_errors, report.non_finite_coords
+        "  checks: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}",
+        report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
     );
 
     if let Some(out_path) = json_out {
@@ -1555,10 +1596,13 @@ pub fn run_verify_font(
         println!("Wrote verification JSON -> {}", out_path.display());
     }
 
-    if report.outline_draw_errors > 0 || report.non_finite_coords > 0 {
+    if report.outline_draw_errors > 0
+        || report.hinted_draw_errors > 0
+        || report.non_finite_coords > 0
+    {
         return Err(format!(
-            "font verification failed: outline_draw_errors={}, non_finite_coords={}",
-            report.outline_draw_errors, report.non_finite_coords
+            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}",
+            report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
         )
         .into());
     }
@@ -1771,6 +1815,7 @@ mod tests {
             &render_cfg,
             CliStyle::Mincho,
             CliFontFormat::Ttf,
+            CliTrueTypeHinting::None,
             "custom",
             "TestVol",
             &out_ttf,
@@ -1845,6 +1890,7 @@ mod tests {
             &render_cfg,
             CliStyle::Mincho,
             CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
             "custom",
             "TestOtf",
             &out_otf,
@@ -1875,6 +1921,78 @@ mod tests {
         assert_eq!(rep.total_quad_commands, 0);
         assert_eq!(rep.halfwidth_glyphs, 1);
         assert_eq!(rep.fullwidth_glyphs, 1);
+        assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
+    }
+
+    #[test]
+    fn build_single_volume_emits_verified_hinted_ttf() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "u4e09".to_string(),
+            "1:0:0:35:40:165:40$1:0:0:45:100:155:100$1:0:0:20:160:180:160",
+        );
+        store.insert(
+            "u53e3".to_string(),
+            "1:0:0:35:35:35:165$1:0:2:35:35:165:35$1:0:0:165:35:165:165$1:0:0:35:165:165:165",
+        );
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-build-hint-test-{}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        let out_ttf = out_dir.join("hinted.ttf");
+
+        let targets = vec![
+            GlyphTarget {
+                post_name: "u4e09".into(),
+                kage_name: "u4e09".into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec!['三'],
+                ivs_pairs: vec![],
+                ref_advance_width: 2048,
+            },
+            GlyphTarget {
+                post_name: "u53e3".into(),
+                kage_name: "u53e3".into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec!['口'],
+                ivs_pairs: vec![],
+                ref_advance_width: 2048,
+            },
+        ];
+        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let manifest = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Ttf,
+            CliTrueTypeHinting::StemGrid,
+            "custom",
+            "TestHint",
+            &out_ttf,
+            targets,
+            0,
+            "Test Hinted Family".into(),
+            None,
+            "Version 0.6.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&out_dir);
+
+        assert_eq!(manifest.format, "ttf");
+        assert_eq!(manifest.tt_hinting, "stem-grid");
+        assert_eq!(manifest.units_per_em, 2048);
+
+        let rep = manifest.verification.as_ref().unwrap();
+        assert_eq!(rep.outline_format, "glyf");
+        assert!(rep.max_size_of_instructions > 0);
+        assert_eq!(rep.outline_draw_errors, 0);
+        assert_eq!(rep.hinted_draw_errors, 0);
+        assert_eq!(rep.non_finite_coords, 0);
         assert!(manifest.raster_parity.as_ref().unwrap().min_iou >= 0.90);
     }
 }
