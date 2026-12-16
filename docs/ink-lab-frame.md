@@ -2,7 +2,7 @@
 
 同じ場所のつぶれでも、原稿を直すべきか、明朝の描き方を直すべきか、文字が小さい時だけ気をつけるべきかで対処が変わります。例に取ったのは、外字 **GJ006562** の「羽」と「章」の間です。原稿の横画を動かす案、明朝の縦画の足を短く描く案、ゴシックで見た結果を並べました。
 
-[試し刷りを保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/workshop.html) ・ [Rust と Studio で追試](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md) ・ [1字の画像から二部品の原稿を作る](ink-lab-read.md) ・ [筆端を生成する仕組み](ink-lab-finish.md)
+[図解を5ページで読む](../output/pdf/kage-proof.pdf) ・ [試し刷りを保存](https://raw.githubusercontent.com/sorane-dev/moji/feat/ink-lab/presets/ink-lab/workshop.html) ・ [Rust と Studio で追試](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md) ・ [1字の画像から二部品の原稿を作る](ink-lab-read.md) ・ [筆端を生成する仕組み](ink-lab-finish.md)
 
 ![同じ KAGE を元に、原稿・書体・位置を切り替える](../presets/ink-lab/frame/wide.png)
 
@@ -125,3 +125,11 @@ HTML を保存して開きます。原図と Studio へのリンク以外はオ�
 3. **フォントの出荷前に確認する。** [#63](https://github.com/sorane-dev/moji/issues/63) の部品置換前後で参照先と版を確定し、[#64](https://github.com/sorane-dev/moji/issues/64) の CFF と TTF で検査する。ヒントなしの輪郭、実際の小サイズ、異体字の組、3ウェイトの順序を別に記録する。
 
 研究版エンジンとエディターは [feat/kage-proof](https://github.com/sorane-dev/moji/tree/feat/kage-proof) です。通常版に変更を加えずに比較できます。原図、参照フォント、外字カタログは[先の検証](ink-lab-proof.md)と同条件です。部品の起源は GlyphWiki、試作外字は GJ-2026-12-15.1 です。配布物は試し刷りと再現用のプログラム・集計で、参照フォント本体と原図を含みません。
+
+## 図解を作り直す
+
+[5ページの図解](../output/pdf/kage-proof.pdf) に使ったのは、検査した原稿・TTF の輪郭を抜き出した[作例](../presets/ink-lab/frame/report-ink.json)です。[抽出手順](../scripts/inklab/kage_bench/frame/specimens.py)は全巻を作り直した場合にのみ使います。PDF の再出力には Python 3.12、Playwright、pypdf、日本語の Noto Serif CJK と Noto Sans CJK、Chrome があれば足ります。学習、参照書体、ネットワーク接続は不要です。
+
+```sh
+python scripts/inklab/proof_report.py --browser /usr/bin/google-chrome
+```
