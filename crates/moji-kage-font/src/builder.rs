@@ -471,6 +471,20 @@ pub fn build_ttf(
         .collect();
     let unique_id = format!("MOJI:{full_name}:{}", options.version_str);
 
+    let extended = matches!(
+        (options.weight_class, options.style_name.as_str()),
+        (300, "Light") | (500, "Medium")
+    );
+    let legacy_family = if extended {
+        &full_name
+    } else {
+        &options.family_name
+    };
+    let legacy_style = if extended {
+        "Regular"
+    } else {
+        options.style_name.as_str()
+    };
     let mut name_records = vec![
         NameRecord::new(
             3,
@@ -484,14 +498,14 @@ pub fn build_ttf(
             1,
             0x0409,
             NameId::FAMILY_NAME,
-            options.family_name.clone().into(),
+            legacy_family.clone().into(),
         ),
         NameRecord::new(
             3,
             1,
             0x0409,
             NameId::SUBFAMILY_NAME,
-            options.style_name.clone().into(),
+            legacy_style.to_string().into(),
         ),
         NameRecord::new(3, 1, 0x0409, NameId::UNIQUE_ID, unique_id.into()),
         NameRecord::new(3, 1, 0x0409, NameId::FULL_NAME, full_name.into()),
@@ -538,12 +552,50 @@ pub fn build_ttf(
             license_url.clone().into(),
         ));
     }
+    if extended {
+        name_records.extend([
+            NameRecord::new(
+                3,
+                1,
+                0x0409,
+                NameId::TYPOGRAPHIC_FAMILY_NAME,
+                options.family_name.clone().into(),
+            ),
+            NameRecord::new(
+                3,
+                1,
+                0x0409,
+                NameId::TYPOGRAPHIC_SUBFAMILY_NAME,
+                options.style_name.clone().into(),
+            ),
+        ]);
+    }
     if let Some(ref fam_ja) = options.family_name_ja {
         let sub_ja = options
             .style_name_ja
             .as_deref()
             .unwrap_or(&options.style_name);
         let full_ja = format!("{fam_ja} {sub_ja}");
+        if extended {
+            name_records.extend([
+                NameRecord::new(
+                    3,
+                    1,
+                    0x0411,
+                    NameId::TYPOGRAPHIC_FAMILY_NAME,
+                    fam_ja.to_owned().into(),
+                ),
+                NameRecord::new(
+                    3,
+                    1,
+                    0x0411,
+                    NameId::TYPOGRAPHIC_SUBFAMILY_NAME,
+                    sub_ja.to_owned().into(),
+                ),
+            ]);
+        }
+        let fam_ja = if extended { &full_ja } else { fam_ja };
+        let sub_ja = if extended { "Regular" } else { sub_ja };
         name_records.push(NameRecord::new(
             3,
             1,

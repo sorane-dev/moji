@@ -30,3 +30,6 @@ pub enum FontBuildError {
     #[error("font table compilation failed: {0}")]
     Build(String),
 }
+
+#[cfg(feature = "verify")]
+pub mod cff_proof;
