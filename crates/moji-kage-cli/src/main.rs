@@ -113,7 +113,7 @@ enum Command {
         #[arg(long, default_value_t = 128)]
         eval_size: u32,
     },
-    /// Build TrueType .ttf font(s) from KAGE glyphs (sample, full MJ, full GJ, or split MJ+GJ all volumes)
+    /// Build TrueType .ttf / OpenType CFF .otf / Collection .otc font(s) from KAGE glyphs
     BuildFont {
         #[arg(long)]
         dump: PathBuf,
@@ -137,12 +137,21 @@ enum Command {
         params: Option<PathBuf>,
         #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
         style: CliStyle,
+        /// Output font format: ttf, otf, or otc
         #[arg(long, value_enum, default_value_t = build_font::CliFontFormat::Ttf)]
         format: build_font::CliFontFormat,
         #[arg(long, value_enum, default_value_t = build_font::CliTrueTypeHinting::None)]
         tt_hinting: build_font::CliTrueTypeHinting,
         #[arg(long, value_enum, default_value_t = build_font::CliCffHinting::Auto)]
         cff_hinting: build_font::CliCffHinting,
+        #[arg(long, value_enum, default_value_t = build_font::CliCffKeying::Cid)]
+        cff_keying: build_font::CliCffKeying,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cff_simplify: bool,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cff_subroutinize: bool,
+        #[arg(long, default_value_t = false)]
+        pack_otc: bool,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
         set: build_font::CliFontSet,
         #[arg(long)]
@@ -734,6 +743,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             format,
             tt_hinting,
             cff_hinting,
+            cff_keying,
+            cff_simplify,
+            cff_subroutinize,
+            pack_otc,
             set,
             limit,
             family,
@@ -769,6 +782,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     format,
                     tt_hinting,
                     cff_hinting,
+                    cff_keying,
+                    cff_simplify,
+                    cff_subroutinize,
+                    pack_otc,
                     set,
                     limit,
                     family,

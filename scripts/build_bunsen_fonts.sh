@@ -8,6 +8,10 @@ STYLE="both"
 FORMAT="ttf"
 TT_HINTING="none"
 CFF_HINTING="auto"
+CFF_KEYING="cid"
+CFF_SIMPLIFY="true"
+CFF_SUBROUTINIZE="true"
+PACK_OTC=""
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
 PARAMS="$REPO_ROOT/presets/mincho-v6.json"
@@ -22,13 +26,18 @@ usage() {
   cat <<'EOF'
 Usage: scripts/build_bunsen_fonts.sh [OPTIONS]
 
-Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF or OTF fonts.
+Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF, OTF, or OTC fonts.
 
 Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
-  --format <ttf|otf>           Output font format (default: ttf)
+  --format <ttf|otf|otc>       Output font format (default: ttf)
   --tt-hinting <none|stem-grid> TrueType hinting mode (default: none)
   --cff-hinting <auto|none>    OpenType/CFF hinting mode (default: auto)
+  --cff-keying <cid|name>      CFF keyspace mode (default: cid)
+  --cff-simplify <true|false>  Pre-hinting EM contour simplification (default: true)
+  --cff-subroutinize <true|false> CFF Global/LocalSubrs subroutinization (default: true)
+  --pack-otc                   Also pack .otc/.ttc beside per-volume fonts (default: on for otf)
+  --no-pack-otc                Do not pack .otc/.ttc when --format otf
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
@@ -54,6 +63,16 @@ while [[ $# -gt 0 ]]; do
       TT_HINTING="$2"; shift 2 ;;
     --cff-hinting)
       CFF_HINTING="$2"; shift 2 ;;
+    --cff-keying)
+      CFF_KEYING="$2"; shift 2 ;;
+    --cff-simplify)
+      CFF_SIMPLIFY="$2"; shift 2 ;;
+    --cff-subroutinize)
+      CFF_SUBROUTINIZE="$2"; shift 2 ;;
+    --pack-otc)
+      PACK_OTC="1"; shift ;;
+    --no-pack-otc)
+      PACK_OTC="0"; shift ;;
     --out)
       OUT_DIR="$2"; shift 2 ;;
     --originals)
@@ -93,11 +112,19 @@ case "$STYLE" in
 esac
 
 case "$FORMAT" in
-  ttf|otf) ;;
+  ttf|otf|otc) ;;
   *)
-    echo "Unsupported --format: $FORMAT (expected ttf or otf)" >&2
+    echo "Unsupported --format: $FORMAT (expected ttf, otf, or otc)" >&2
     exit 2 ;;
 esac
+
+if [[ -z "$PACK_OTC" ]]; then
+  if [[ "$FORMAT" == "otf" ]]; then
+    PACK_OTC="1"
+  else
+    PACK_OTC="0"
+  fi
+fi
 
 case "$TT_HINTING" in
   none|stem-grid) ;;
@@ -110,6 +137,13 @@ case "$CFF_HINTING" in
   auto|none) ;;
   *)
     echo "Unsupported --cff-hinting: $CFF_HINTING (expected auto or none)" >&2
+    exit 2 ;;
+esac
+
+case "$CFF_KEYING" in
+  cid|name) ;;
+  *)
+    echo "Unsupported --cff-keying: $CFF_KEYING (expected cid or name)" >&2
     exit 2 ;;
 esac
 
@@ -137,7 +171,7 @@ fi
 BIN="$REPO_ROOT/target/release/moji-kage"
 if [[ "$SKIP_BUILD" != "true" || ! -x "$BIN" ]]; then
   echo "==> Building release binary moji-kage"
-  cargo build --release --manifest-path "$REPO_ROOT/Cargo.toml" -p moji-kage-cli --bin moji-kage
+  cargo build --release --offline --manifest-path "$REPO_ROOT/Cargo.toml" -p moji-kage-cli --bin moji-kage
 fi
 
 IPAMJ_ZIP="$ORIGINALS/ipamj-reference-font/ipamjm00601.zip"
@@ -149,6 +183,11 @@ if [[ -n "$AI_CATALOG" && -f "$AI_CATALOG" ]]; then
 fi
 if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
   EXTRA_OVERLAYS+=(--overlay-kage "$OVERLAY_KAGE")
+fi
+
+PACK_ARGS=()
+if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" ]]; then
+  PACK_ARGS+=(--pack-otc)
 fi
 
 STYLES=()
@@ -179,7 +218,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -189,8 +228,12 @@ for st in "${STYLES[@]}"; do
       --format "$FORMAT" \
       --tt-hinting "$TT_HINTING" \
       --cff-hinting "$CFF_HINTING" \
+      --cff-keying "$CFF_KEYING" \
+      --cff-simplify "$CFF_SIMPLIFY" \
+      --cff-subroutinize "$CFF_SUBROUTINIZE" \
       --set all \
       --verify true \
+      "${PACK_ARGS[@]}" \
       "${EXTRA_OVERLAYS[@]}" \
       "${clean_args[@]}" \
       --out "$sub_out"

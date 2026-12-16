@@ -22,8 +22,10 @@ use write_fonts::types::{
 };
 
 use crate::FontBuildError;
-use crate::cff::{CffGlyphData, bezpath_to_cff_glyph_with_hinting, build_cff_table};
-use crate::cff_hint::{CffHinting, CffPrivateHintParams};
+use crate::cff::{
+    CffFdSpec, CffGlyphData, CffKeying, bezpath_to_cff_glyph_configured, build_cff_table_configured,
+};
+use crate::cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
@@ -79,6 +81,9 @@ pub struct FontBuildOptions {
     pub has_overlaps: bool,
     pub tt_hinting: TrueTypeHinting,
     pub cff_hinting: CffHinting,
+    pub cff_keying: CffKeying,
+    pub cff_simplify: bool,
+    pub cff_subroutinize: bool,
 }
 
 impl Default for FontBuildOptions {
@@ -103,6 +108,9 @@ impl Default for FontBuildOptions {
             has_overlaps: true,
             tt_hinting: TrueTypeHinting::None,
             cff_hinting: CffHinting::Auto,
+            cff_keying: CffKeying::Cid,
+            cff_simplify: true,
+            cff_subroutinize: true,
         }
     }
 }
@@ -764,21 +772,66 @@ pub fn build_otf(
 
     let m = &options.metrics;
     let cff_hint = options.cff_hinting;
-    let notdef_glyph =
-        bezpath_to_cff_glyph_with_hinting(".notdef", &notdef_kage_path(), m, None, cff_hint)?;
+    let simplify = options.cff_simplify;
+    let multi_fd = options.cff_keying == CffKeying::Cid;
+
+    let entry_kinds: Vec<CffFdKind> = if multi_fd {
+        entries
+            .iter()
+            .map(|e| classify_glyph_fd(&e.codepoints, e.advance_width, m.units_per_em))
+            .collect()
+    } else {
+        vec![CffFdKind::Ideograph; entries.len()]
+    };
+
+    let mut active_kinds = vec![CffFdKind::Ideograph];
+    if multi_fd {
+        for candidate in [CffFdKind::Kana, CffFdKind::Halfwidth] {
+            if entry_kinds.contains(&candidate) {
+                active_kinds.push(candidate);
+            }
+        }
+    }
+
+    let kind_to_fd_idx = |kind: CffFdKind| -> u8 {
+        active_kinds
+            .iter()
+            .position(|&k| k == kind)
+            .unwrap_or(0) as u8
+    };
+
+    let (notdef_def_w, notdef_nom_w) = CffFdKind::Ideograph.default_nominal_widths(m);
+    let notdef_glyph = bezpath_to_cff_glyph_configured(
+        ".notdef",
+        &notdef_kage_path(),
+        m,
+        None,
+        notdef_def_w,
+        notdef_nom_w,
+        cff_hint,
+        simplify,
+        0,
+    )?;
 
     #[cfg(feature = "parallel")]
     let built_entries: Vec<CffGlyphData> = {
         use rayon::prelude::*;
         entries
             .par_iter()
-            .map(|entry| {
-                bezpath_to_cff_glyph_with_hinting(
+            .zip(entry_kinds.par_iter())
+            .map(|(entry, &kind)| {
+                let fd_idx = kind_to_fd_idx(kind);
+                let (def_w, nom_w) = kind.default_nominal_widths(m);
+                bezpath_to_cff_glyph_configured(
                     &entry.name,
                     &entry.path,
                     m,
                     entry.advance_width,
+                    def_w,
+                    nom_w,
                     cff_hint,
+                    simplify,
+                    fd_idx,
                 )
             })
             .collect::<Result<Vec<_>, _>>()?
@@ -787,13 +840,20 @@ pub fn build_otf(
     #[cfg(not(feature = "parallel"))]
     let built_entries: Vec<CffGlyphData> = entries
         .iter()
-        .map(|entry| {
-            bezpath_to_cff_glyph_with_hinting(
+        .zip(entry_kinds.iter())
+        .map(|(entry, &kind)| {
+            let fd_idx = kind_to_fd_idx(kind);
+            let (def_w, nom_w) = kind.default_nominal_widths(m);
+            bezpath_to_cff_glyph_configured(
                 &entry.name,
                 &entry.path,
                 m,
                 entry.advance_width,
+                def_w,
+                nom_w,
                 cff_hint,
+                simplify,
+                fd_idx,
             )
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -812,16 +872,56 @@ pub fn build_otf(
     cff_glyphs.push(notdef_glyph);
     cff_glyphs.extend(built_entries);
 
-    let private_hints = match cff_hint {
-        CffHinting::None => None,
-        CffHinting::Auto => Some(CffPrivateHintParams::from_glyphs(
-            &cff_glyphs,
-            m,
-            options.weight_class >= 700,
-        )),
+    let glyph_fds: Vec<u8> = cff_glyphs.iter().map(|g| g.fd_index).collect();
+    let mut fd_specs: Vec<CffFdSpec> = Vec::with_capacity(active_kinds.len());
+    let force_bold = options.weight_class >= 700;
+
+    for (fd_idx, &kind) in active_kinds.iter().enumerate() {
+        let (def_w, nom_w) = kind.default_nominal_widths(m);
+        let private_hints = match cff_hint {
+            CffHinting::None => None,
+            CffHinting::Auto => {
+                let fd_glyph_refs: Vec<&CffGlyphData> = cff_glyphs
+                    .iter()
+                    .filter(|g| usize::from(g.fd_index) == fd_idx)
+                    .collect();
+                Some(CffPrivateHintParams::from_glyphs_for_fd(
+                    &fd_glyph_refs,
+                    &cff_glyphs,
+                    m,
+                    force_bold,
+                    kind,
+                ))
+            }
+        };
+        fd_specs.push(CffFdSpec {
+            name_suffix: kind.name_suffix().to_string(),
+            default_width_x: def_w,
+            nominal_width_x: nom_w,
+            private_hints,
+            local_subrs: Vec::new(),
+        });
+    }
+
+    let global_subrs = if options.cff_subroutinize {
+        let glyph_items: Vec<Vec<_>> = cff_glyphs
+            .iter_mut()
+            .map(|g| std::mem::take(&mut g.items))
+            .collect();
+        let mut subr_res =
+            crate::cff_subr::subroutinize_charstrings(&glyph_items, &glyph_fds, fd_specs.len());
+        for (g, cs) in cff_glyphs.iter_mut().zip(subr_res.charstrings) {
+            g.charstring = cs;
+        }
+        for (fd_spec, local) in fd_specs.iter_mut().zip(subr_res.local_subrs.drain(..)) {
+            fd_spec.local_subrs = local;
+        }
+        subr_res.global_subrs
+    } else {
+        Vec::new()
     };
 
-    let cff_bytes = build_cff_table(
+    let cff_bytes = build_cff_table_configured(
         &shared.ps_name,
         &shared.glyph_order,
         &cff_glyphs,
@@ -831,7 +931,10 @@ pub fn build_otf(
         &options.family_name,
         &shared.full_name,
         &options.copyright,
-        private_hints.as_ref(),
+        &fd_specs,
+        &glyph_fds,
+        &global_subrs,
+        options.cff_keying,
     )?;
 
     let num_glyphs = total_glyphs as u16;
