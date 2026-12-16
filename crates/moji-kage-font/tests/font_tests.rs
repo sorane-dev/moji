@@ -891,3 +891,246 @@ fn truetype_stem_grid_hinting_emits_valid_tables_and_executes_cleanly() {
     let parity = verify_font_raster_parity(&hinted, &samples, 128).unwrap();
     assert!(parity.min_iou >= 0.95, "min_iou={}", parity.min_iou);
 }
+
+#[cfg(feature = "verify-raster")]
+#[test]
+fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
+    use moji_kage_engine::{
+        GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, remove_overlaps_checked,
+        render_glyph, render_gothic_glyph,
+    };
+    use moji_kage_font::{
+        CffHinting, FontMetrics, build_otf, verify_font, verify_font_raster_parity,
+    };
+    use moji_kage_format::MemoryGlyphStore;
+    use read_fonts::FontRef;
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{
+        DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, SmoothMode, Target,
+    };
+
+    let mut store = MemoryGlyphStore::new();
+    // Horizontal, 3-bar counter, box, compound '明'-like overlapping bars, '永'-like stroke, curved ring, and 'H'
+    store.insert("u4e00", "1:0:0:18:100:182:100");
+    store.insert(
+        "u4e09",
+        "1:0:0:35:40:165:40$1:0:0:45:100:155:100$1:0:0:20:160:180:160",
+    );
+    store.insert(
+        "u53e3",
+        "1:0:0:35:35:35:165$1:0:2:35:35:165:35$1:0:0:165:35:165:165$1:0:0:35:165:165:165",
+    );
+    store.insert(
+        "u660e",
+        "1:0:0:20:40:80:40$1:0:0:20:95:80:95$1:0:0:20:150:80:150$1:0:2:20:40:20:150$1:0:2:80:40:80:150$1:0:0:110:42:180:42$1:0:0:110:97:180:97$1:0:0:110:152:180:152$1:0:2:110:42:110:152$1:0:2:180:42:180:152",
+    );
+    store.insert(
+        "u6c38",
+        "1:0:22:100:35:100:175$1:0:2:55:75:100:75$2:7:0:100:75:65:125:25:160$4:0:0:115:80:145:125:175:160",
+    );
+    store.insert(
+        "u3042",
+        "1:0:0:35:55:155:55$2:7:0:95:25:90:100:105:170$2:0:7:135:75:125:155:45:145",
+    );
+    store.insert(
+        "u0048",
+        "1:0:0:35:30:35:170$1:0:0:145:30:145:170$1:0:0:35:100:145:100",
+    );
+
+    let m_opts = RenderOptions {
+        params: MinchoParams::default(),
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+    let g_opts = GothicRenderOptions {
+        params: GothicParams::default(),
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+
+    for (style_label, clean) in [
+        ("mincho-std", false),
+        ("mincho-clean", true),
+        ("gothic-std", false),
+        ("gothic-clean", true),
+    ] {
+        let mut entries = Vec::new();
+        for (name, ch, aw) in [
+            ("u4e00", '一', 1000u16),
+            ("u4e09", '三', 1000u16),
+            ("u53e3", '口', 1000u16),
+            ("u660e", '明', 1000u16),
+            ("u6c38", '永', 1000u16),
+            ("u3042", 'あ', 1000u16),
+            ("u0048", 'H', 500u16),
+        ] {
+            let raw = if style_label.starts_with("mincho") {
+                render_glyph(&store, name, &m_opts).unwrap()
+            } else {
+                render_gothic_glyph(&store, name, &g_opts).unwrap()
+            };
+            let path = if clean {
+                remove_overlaps_checked(&raw).0
+            } else {
+                raw
+            };
+            entries.push(GlyphEntry {
+                name: name.into(),
+                path,
+                codepoints: vec![ch],
+                advance_width: Some(aw),
+                advance_height: Some(1000),
+                has_overlaps: Some(!clean),
+            });
+        }
+
+        let unhinted = build_otf(
+            &entries,
+            &[],
+            &FontBuildOptions {
+                metrics: FontMetrics::cff_default(),
+                cff_hinting: CffHinting::None,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let hinted = build_otf(
+            &entries,
+            &[],
+            &FontBuildOptions {
+                metrics: FontMetrics::cff_default(),
+                cff_hinting: CffHinting::Auto,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let u_rep = verify_font(&unhinted, &[], &[]).unwrap();
+        let h_rep = verify_font(&hinted, &[], &[]).unwrap();
+
+        let u_ch = u_rep.cff_hinting.as_ref().unwrap();
+        assert_eq!(u_ch.hinted_glyphs, 0, "{style_label}");
+        assert_eq!(u_ch.std_hw, None, "{style_label}");
+
+        let h_ch = h_rep.cff_hinting.as_ref().unwrap();
+        assert_eq!(h_ch.language_group, Some(1), "{style_label}");
+        assert_eq!(
+            h_ch.blue_values,
+            vec![-250, -250, 1100, 1100],
+            "{style_label}"
+        );
+        assert!(h_ch.std_hw.is_some(), "{style_label}");
+        assert!(h_ch.std_vw.is_some(), "{style_label}");
+        assert!(h_ch.hinted_glyphs > 0, "{style_label}");
+        assert!(h_ch.hintmask_glyphs > 0, "{style_label}");
+        assert!(h_ch.cntrmask_glyphs > 0, "{style_label}");
+
+        assert_eq!(h_rep.outline_draw_errors, 0, "{style_label}");
+        assert_eq!(h_rep.hinted_draw_errors, 0, "{style_label}");
+        assert_eq!(h_rep.non_finite_coords, 0, "{style_label}");
+        assert_eq!(u_rep.total_contours, h_rep.total_contours, "{style_label}");
+        assert_eq!(u_rep.total_commands, h_rep.total_commands, "{style_label}");
+
+        let samples: Vec<(&str, &kurbo::BezPath)> =
+            entries.iter().map(|e| (e.name.as_str(), &e.path)).collect();
+        let u_parity = verify_font_raster_parity(&unhinted, &samples, 128).unwrap();
+        let h_parity = verify_font_raster_parity(&hinted, &samples, 128).unwrap();
+        assert!(
+            h_parity.min_iou >= 0.96,
+            "{style_label}: min_iou={}",
+            h_parity.min_iou
+        );
+        assert!(
+            (u_parity.mean_iou - h_parity.mean_iou).abs() < 1e-4,
+            "{style_label}: unscaled outlines must be identical"
+        );
+
+        #[derive(Default)]
+        struct CollectY(Vec<f32>);
+        impl OutlinePen for CollectY {
+            fn move_to(&mut self, _: f32, y: f32) {
+                self.0.push(y);
+            }
+            fn line_to(&mut self, _: f32, y: f32) {
+                self.0.push(y);
+            }
+            fn quad_to(&mut self, _: f32, cy: f32, _: f32, y: f32) {
+                self.0.push(cy);
+                self.0.push(y);
+            }
+            fn curve_to(&mut self, _: f32, cy1: f32, _: f32, cy2: f32, _: f32, y: f32) {
+                self.0.push(cy1);
+                self.0.push(cy2);
+                self.0.push(y);
+            }
+            fn close(&mut self) {}
+        }
+
+        let f_unhinted = FontRef::new(&unhinted).unwrap();
+        let f_hinted = FontRef::new(&hinted).unwrap();
+        let u_outlines = f_unhinted.outline_glyphs();
+        let h_outlines = f_hinted.outline_glyphs();
+
+        for target in [Target::from(SmoothMode::Normal), Target::Mono] {
+            for ppem in [9.0f32, 10.0, 12.0, 14.0, 16.0, 18.0, 64.0] {
+                let hinter = HintingInstance::new(
+                    &h_outlines,
+                    Size::new(ppem),
+                    LocationRef::default(),
+                    HintingOptions {
+                        engine: Engine::Interpreter,
+                        target,
+                    },
+                )
+                .unwrap();
+                for gid in 0..h_rep.num_glyphs {
+                    let og = h_outlines
+                        .get(skrifa::GlyphId::new(u32::from(gid)))
+                        .unwrap();
+                    let mut p = CollectY::default();
+                    og.draw(DrawSettings::hinted(&hinter, false), &mut p)
+                        .unwrap();
+                }
+            }
+        }
+
+        // Verify active Y grid-fitting at 12 ppem: hinted Y differs from unscaled*12/1000
+        let h12 = HintingInstance::new(
+            &h_outlines,
+            Size::new(12.0),
+            LocationRef::default(),
+            HintingOptions {
+                engine: Engine::Interpreter,
+                target: SmoothMode::Normal.into(),
+            },
+        )
+        .unwrap();
+        let gid_san = f_hinted.charmap().map('三').unwrap();
+        let mut hy = CollectY::default();
+        h_outlines
+            .get(gid_san)
+            .unwrap()
+            .draw(DrawSettings::hinted(&h12, false), &mut hy)
+            .unwrap();
+        let mut uy = CollectY::default();
+        u_outlines
+            .get(gid_san)
+            .unwrap()
+            .draw(
+                DrawSettings::unhinted(Size::new(12.0), LocationRef::default()),
+                &mut uy,
+            )
+            .unwrap();
+        assert_eq!(hy.0.len(), uy.0.len());
+        let max_y_shift =
+            hy.0.iter()
+                .zip(uy.0.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+        assert!(
+            max_y_shift > 0.05,
+            "{style_label}: expected active CFF Y grid-fitting shift at 12 ppem, got {max_y_shift}"
+        );
+    }
+}

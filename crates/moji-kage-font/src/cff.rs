@@ -4,30 +4,38 @@ use kurbo::{Affine, BezPath, PathEl, Point, Shape, Vec2};
 use write_fonts::tables::glyf::Bbox;
 
 use crate::FontBuildError;
+use crate::cff_hint::{
+    CffHinting, CffPrivateHintParams, CffStem, GlyphCffHints, compute_glyph_cff_hints,
+};
 use crate::metrics::FontMetrics;
 
-/// Built Type 2 CharString and geometric bounding box for one CFF glyph.
-#[derive(Debug, Clone)]
+/// Built Type 2 CharString, geometric bounding box, and optional stem/mask stats for one CFF glyph.
+#[derive(Debug, Clone, Default)]
 pub struct CffGlyphData {
     pub charstring: Vec<u8>,
     pub bbox: Option<Bbox>,
+    pub h_stem_widths: Vec<i16>,
+    pub v_stem_widths: Vec<i16>,
+    pub hint_stem_count: u16,
+    pub hintmask_count: u16,
+    pub cntrmask_count: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct IPoint {
-    x: i16,
-    y: i16,
+pub(crate) struct IPoint {
+    pub x: i16,
+    pub y: i16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum QuantSeg {
+pub(crate) enum QuantSeg {
     Line(IPoint),
     Curve(IPoint, IPoint, IPoint),
 }
 
-struct QuantContour {
-    start: IPoint,
-    segs: Vec<QuantSeg>,
+pub(crate) struct QuantContour {
+    pub start: IPoint,
+    pub segs: Vec<QuantSeg>,
 }
 
 #[inline]
@@ -73,7 +81,7 @@ fn quant_seg_to_path_el(seg: QuantSeg) -> PathEl {
     }
 }
 
-/// Convert a KAGE-space `BezPath` (cubic/quadratic/line, y-down) directly into a CFF
+/// Convert a KAGE-space `BezPath` (cubic/quadratic/line, y-down) directly into an unhinted CFF
 /// Type 2 CharString (cubic curves preserved, y-up EM coordinates, PostScript CCW outer /
 /// CW hole winding) and its tight geometric bounding box.
 pub fn bezpath_to_cff_glyph(
@@ -81,6 +89,17 @@ pub fn bezpath_to_cff_glyph(
     path: &BezPath,
     metrics: &FontMetrics,
     advance_width: Option<u16>,
+) -> Result<CffGlyphData, FontBuildError> {
+    bezpath_to_cff_glyph_with_hinting(name, path, metrics, advance_width, CffHinting::None)
+}
+
+/// Convert a KAGE-space `BezPath` into a CFF Type 2 CharString with configurable hinting.
+pub fn bezpath_to_cff_glyph_with_hinting(
+    name: &str,
+    path: &BezPath,
+    metrics: &FontMetrics,
+    advance_width: Option<u16>,
+    hinting: CffHinting,
 ) -> Result<CffGlyphData, FontBuildError> {
     let default_w = metrics.default_advance_width;
     let nominal_w = default_w / 2;
@@ -91,7 +110,8 @@ pub fn bezpath_to_cff_glyph(
         None
     };
 
-    if path.elements().is_empty() {
+    let (contours, bbox) = quantize_em_contours(name, path, metrics)?;
+    if contours.is_empty() {
         let mut cs = Vec::with_capacity(4);
         if let Some(wd) = width_delta {
             push_t2_int(&mut cs, wd);
@@ -100,7 +120,52 @@ pub fn bezpath_to_cff_glyph(
         return Ok(CffGlyphData {
             charstring: cs,
             bbox: None,
+            ..Default::default()
         });
+    }
+
+    let hints = match hinting {
+        CffHinting::None => None,
+        CffHinting::Auto => Some(compute_glyph_cff_hints(&contours, metrics.units_per_em)),
+    };
+    let (charstring, hintmask_count, cntrmask_count) =
+        encode_charstring(&contours, width_delta, hints.as_ref());
+
+    let (h_stem_widths, v_stem_widths, hint_stem_count) = if let Some(ref h) = hints {
+        let total = (h.h_stems.len() + h.v_stems.len()).min(usize::from(u16::MAX)) as u16;
+        (h.h_stem_widths.clone(), h.v_stem_widths.clone(), total)
+    } else {
+        (Vec::new(), Vec::new(), 0)
+    };
+
+    Ok(CffGlyphData {
+        charstring,
+        bbox,
+        h_stem_widths,
+        v_stem_widths,
+        hint_stem_count,
+        hintmask_count,
+        cntrmask_count,
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn decode_quant_contours_for_test(
+    path: &BezPath,
+    metrics: &FontMetrics,
+) -> Vec<QuantContour> {
+    quantize_em_contours("test", path, metrics)
+        .map(|(c, _)| c)
+        .unwrap_or_default()
+}
+
+fn quantize_em_contours(
+    name: &str,
+    path: &BezPath,
+    metrics: &FontMetrics,
+) -> Result<(Vec<QuantContour>, Option<Bbox>), FontBuildError> {
+    if path.elements().is_empty() {
+        return Ok((Vec::new(), None));
     }
 
     let upem = f64::from(metrics.units_per_em);
@@ -306,15 +371,7 @@ pub fn bezpath_to_cff_glyph(
     }
 
     if contours.is_empty() {
-        let mut cs = Vec::with_capacity(4);
-        if let Some(wd) = width_delta {
-            push_t2_int(&mut cs, wd);
-        }
-        cs.push(14); // endchar
-        return Ok(CffGlyphData {
-            charstring: cs,
-            bbox: None,
-        });
+        return Ok((Vec::new(), None));
     }
 
     let bb = full_rounded.bounding_box();
@@ -331,11 +388,7 @@ pub fn bezpath_to_cff_glyph(
         y_max: bb.y1.ceil().clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16,
     };
 
-    let charstring = encode_charstring(&contours, width_delta);
-    Ok(CffGlyphData {
-        charstring,
-        bbox: Some(bbox),
-    })
+    Ok((contours, Some(bbox)))
 }
 
 #[inline]
@@ -357,12 +410,93 @@ fn push_t2_int(out: &mut Vec<u8>, v: i32) {
     }
 }
 
-fn encode_charstring(contours: &[QuantContour], mut width_delta: Option<i32>) -> Vec<u8> {
+fn push_delta_stems(out: &mut Vec<u8>, stems: &[CffStem]) {
+    let mut u = 0i32;
+    for s in stems {
+        push_t2_int(out, s.edge - u);
+        push_t2_int(out, s.width);
+        u = s.edge + s.width;
+    }
+}
+
+fn encode_charstring(
+    contours: &[QuantContour],
+    mut width_delta: Option<i32>,
+    hints: Option<&GlyphCffHints>,
+) -> (Vec<u8>, u16, u16) {
     let mut cs = Vec::with_capacity(128);
+    let mut hintmask_count: u16 = 0;
+    let mut cntrmask_count: u16 = 0;
+    let mut active_mask: Option<&[u8]> = None;
+    let mut v_pending = false;
+
+    if let Some(h) = hints
+        && (!h.h_stems.is_empty() || !h.v_stems.is_empty())
+    {
+        if !h.uses_masks {
+            if !h.h_stems.is_empty() {
+                if let Some(wd) = width_delta.take() {
+                    push_t2_int(&mut cs, wd);
+                }
+                push_delta_stems(&mut cs, &h.h_stems);
+                cs.push(1); // hstem
+            }
+            if !h.v_stems.is_empty() {
+                if let Some(wd) = width_delta.take() {
+                    push_t2_int(&mut cs, wd);
+                }
+                push_delta_stems(&mut cs, &h.v_stems);
+                cs.push(3); // vstem
+            }
+        } else {
+            if !h.h_stems.is_empty() {
+                if let Some(wd) = width_delta.take() {
+                    push_t2_int(&mut cs, wd);
+                }
+                push_delta_stems(&mut cs, &h.h_stems);
+                cs.push(18); // hstemhm
+            }
+            v_pending = !h.v_stems.is_empty();
+            for cm in &h.cntrmasks {
+                if v_pending {
+                    if let Some(wd) = width_delta.take() {
+                        push_t2_int(&mut cs, wd);
+                    }
+                    push_delta_stems(&mut cs, &h.v_stems);
+                    v_pending = false;
+                }
+                cs.push(20); // cntrmask
+                cs.extend_from_slice(cm);
+                cntrmask_count = cntrmask_count.saturating_add(1);
+            }
+        }
+    }
+
     let mut cur_x = 0i32;
     let mut cur_y = 0i32;
 
-    for contour in contours {
+    for (c_idx, contour) in contours.iter().enumerate() {
+        if let Some(h) = hints
+            && h.uses_masks
+            && (v_pending || h.has_overlap)
+            && let Some(cmask) = h.contour_masks.get(c_idx)
+        {
+            let cm_slice = cmask.as_slice();
+            if v_pending || active_mask != Some(cm_slice) {
+                if v_pending {
+                    if let Some(wd) = width_delta.take() {
+                        push_t2_int(&mut cs, wd);
+                    }
+                    push_delta_stems(&mut cs, &h.v_stems);
+                    v_pending = false;
+                }
+                cs.push(19); // hintmask
+                cs.extend_from_slice(cm_slice);
+                hintmask_count = hintmask_count.saturating_add(1);
+                active_mask = Some(cm_slice);
+            }
+        }
+
         let sx = i32::from(contour.start.x);
         let sy = i32::from(contour.start.y);
         let dx = sx - cur_x;
@@ -386,10 +520,28 @@ fn encode_charstring(contours: &[QuantContour], mut width_delta: Option<i32>) ->
 
         let mut i = 0usize;
         while i < contour.segs.len() {
+            if let Some(h) = hints
+                && let Some(ov_mask) = h.segment_mask_overrides.get(&(c_idx, i))
+            {
+                let om_slice = ov_mask.as_slice();
+                if active_mask != Some(om_slice) {
+                    cs.push(19); // hintmask
+                    cs.extend_from_slice(om_slice);
+                    hintmask_count = hintmask_count.saturating_add(1);
+                    active_mask = Some(om_slice);
+                }
+            }
+
             match contour.segs[i] {
                 QuantSeg::Line(_) => {
                     let start_i = i;
-                    while i < contour.segs.len() && matches!(contour.segs[i], QuantSeg::Line(_)) {
+                    while i < contour.segs.len()
+                        && matches!(contour.segs[i], QuantSeg::Line(_))
+                        && (i == start_i
+                            || hints.is_none_or(|h| {
+                                !h.segment_mask_overrides.contains_key(&(c_idx, i))
+                            }))
+                    {
                         i += 1;
                     }
                     let count = i - start_i;
@@ -433,7 +585,13 @@ fn encode_charstring(contours: &[QuantContour], mut width_delta: Option<i32>) ->
                 }
                 QuantSeg::Curve(..) => {
                     let start_i = i;
-                    while i < contour.segs.len() && matches!(contour.segs[i], QuantSeg::Curve(..)) {
+                    while i < contour.segs.len()
+                        && matches!(contour.segs[i], QuantSeg::Curve(..))
+                        && (i == start_i
+                            || hints.is_none_or(|h| {
+                                !h.segment_mask_overrides.contains_key(&(c_idx, i))
+                            }))
+                    {
                         i += 1;
                     }
                     let count = i - start_i;
@@ -506,7 +664,7 @@ fn encode_charstring(contours: &[QuantContour], mut width_delta: Option<i32>) ->
         push_t2_int(&mut cs, wd);
     }
     cs.push(14); // endchar
-    cs
+    (cs, hintmask_count, cntrmask_count)
 }
 
 #[inline]
@@ -702,6 +860,14 @@ fn encode_charset_from_sids(sids_without_notdef: &[u16]) -> Vec<u8> {
     }
 }
 
+fn push_dict_delta_array(out: &mut Vec<u8>, values: &[i32]) {
+    let mut prev = 0i32;
+    for &v in values {
+        push_dict_int_compact(out, v - prev);
+        prev = v;
+    }
+}
+
 /// Assemble a CFF v1.0 table (`CFF `) from glyph names and Type 2 CharStrings.
 #[allow(clippy::too_many_arguments)]
 pub fn build_cff_table(
@@ -714,6 +880,7 @@ pub fn build_cff_table(
     family_name: &str,
     full_name: &str,
     copyright: &str,
+    private_hints: Option<&CffPrivateHintParams>,
 ) -> Result<Vec<u8>, FontBuildError> {
     build_cff_table_impl(
         ps_name,
@@ -725,6 +892,7 @@ pub fn build_cff_table(
         family_name,
         full_name,
         copyright,
+        private_hints,
         false,
     )
 }
@@ -740,6 +908,7 @@ fn build_cff_table_impl(
     family_name: &str,
     full_name: &str,
     copyright: &str,
+    private_hints: Option<&CffPrivateHintParams>,
     force_cid: bool,
 ) -> Result<Vec<u8>, FontBuildError> {
     if glyph_names.len() != glyph_data.len() || glyph_names.is_empty() {
@@ -811,6 +980,36 @@ fn build_cff_table_impl(
         .transpose()?;
 
     let mut private_dict = Vec::new();
+    if let Some(ph) = private_hints {
+        if !ph.blue_values.is_empty() {
+            push_dict_delta_array(&mut private_dict, &ph.blue_values);
+            private_dict.push(6); // BlueValues
+        }
+        push_dict_int_compact(&mut private_dict, ph.std_hw);
+        private_dict.push(10); // StdHW
+        push_dict_int_compact(&mut private_dict, ph.std_vw);
+        private_dict.push(11); // StdVW
+        push_dict_bcd_ascii(&mut private_dict, ph.blue_scale_str);
+        private_dict.extend_from_slice(&[12, 9]); // BlueScale
+        push_dict_int_compact(&mut private_dict, ph.blue_shift);
+        private_dict.extend_from_slice(&[12, 10]); // BlueShift
+        push_dict_int_compact(&mut private_dict, ph.blue_fuzz);
+        private_dict.extend_from_slice(&[12, 11]); // BlueFuzz
+        if !ph.stem_snap_h.is_empty() {
+            push_dict_delta_array(&mut private_dict, &ph.stem_snap_h);
+            private_dict.extend_from_slice(&[12, 12]); // StemSnapH
+        }
+        if !ph.stem_snap_v.is_empty() {
+            push_dict_delta_array(&mut private_dict, &ph.stem_snap_v);
+            private_dict.extend_from_slice(&[12, 13]); // StemSnapV
+        }
+        if ph.force_bold {
+            push_dict_int_compact(&mut private_dict, 1);
+            private_dict.extend_from_slice(&[12, 14]); // ForceBold
+        }
+        push_dict_int_compact(&mut private_dict, ph.language_group);
+        private_dict.extend_from_slice(&[12, 17]); // LanguageGroup
+    }
     let default_w = i32::from(metrics.default_advance_width);
     let nominal_w = i32::from(metrics.default_advance_width / 2);
     push_dict_int_compact(&mut private_dict, default_w);
@@ -1424,6 +1623,7 @@ mod tests {
             CffGlyphData {
                 charstring: vec![14],
                 bbox: None,
+                ..Default::default()
             },
             g,
         ];
@@ -1437,6 +1637,7 @@ mod tests {
             "TestRing",
             "TestRing Regular",
             "MIT",
+            None,
         )
         .unwrap();
 
@@ -1535,6 +1736,7 @@ mod tests {
             CffGlyphData {
                 charstring: vec![14],
                 bbox: None,
+                ..Default::default()
             },
             g1,
         ];
@@ -1548,6 +1750,7 @@ mod tests {
             "CidTest",
             "CidTest Regular",
             "MIT",
+            None,
             true,
         )
         .unwrap();

@@ -6,6 +6,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 STYLE="both"
 FORMAT="ttf"
+TT_HINTING="none"
+CFF_HINTING="auto"
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
 PARAMS="$REPO_ROOT/presets/mincho-v6.json"
@@ -25,6 +27,8 @@ Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF or OT
 Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
   --format <ttf|otf>           Output font format (default: ttf)
+  --tt-hinting <none|stem-grid> TrueType hinting mode (default: none)
+  --cff-hinting <auto|none>    OpenType/CFF hinting mode (default: auto)
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
@@ -46,6 +50,10 @@ while [[ $# -gt 0 ]]; do
       STYLE="$2"; shift 2 ;;
     --format)
       FORMAT="$2"; shift 2 ;;
+    --tt-hinting)
+      TT_HINTING="$2"; shift 2 ;;
+    --cff-hinting)
+      CFF_HINTING="$2"; shift 2 ;;
     --out)
       OUT_DIR="$2"; shift 2 ;;
     --originals)
@@ -88,6 +96,20 @@ case "$FORMAT" in
   ttf|otf) ;;
   *)
     echo "Unsupported --format: $FORMAT (expected ttf or otf)" >&2
+    exit 2 ;;
+esac
+
+case "$TT_HINTING" in
+  none|stem-grid) ;;
+  *)
+    echo "Unsupported --tt-hinting: $TT_HINTING (expected none or stem-grid)" >&2
+    exit 2 ;;
+esac
+
+case "$CFF_HINTING" in
+  auto|none) ;;
+  *)
+    echo "Unsupported --cff-hinting: $CFF_HINTING (expected auto or none)" >&2
     exit 2 ;;
 esac
 
@@ -157,7 +179,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -165,6 +187,8 @@ for st in "${STYLES[@]}"; do
       --params "$preset" \
       --style "$st" \
       --format "$FORMAT" \
+      --tt-hinting "$TT_HINTING" \
+      --cff-hinting "$CFF_HINTING" \
       --set all \
       --verify true \
       "${EXTRA_OVERLAYS[@]}" \

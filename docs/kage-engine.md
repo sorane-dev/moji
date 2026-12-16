@@ -583,3 +583,90 @@ Iteration 2 における全 `612` 字種の要因内訳は `frame_or_placement` 
    - **既定ビルドは `--tt-hinting none`（無ヒント TTF）を維持**する。容量増ゼロ・生成高速・`bar_std` 最小であり、現代ブラウザ/OS のランタイム・オートヒンタ（FreeType `FT_DEFAULT` 等）との協調で最もバランスが良い。
    - 同時に、`ttfautohint` / `FontForge` のような外部ツール依存や極端な肥大なしに `0 bytecode errors`・ビルド時間劣化ほぼゼロ（`+11.4〜15.0%` 容量）で動作する純 Rust **`--tt-hinting stem-grid` をオプトイン機能として維持**し、無ヒントをそのまま描画する環境や ClearType 等で明朝横画の補強が必要な用途向けに選択肢を残す。
 
+---
+
+## Stage 16: OpenType/CFF ヒンティング実装と 9〜18 ppem 検証
+
+TTF の `glyf` 向けヒント（Stage 15）は外部オートヒンタより小容量かつ安全だった一方、Web/Linux 等の近代環境では CFF の 3 次ベジェそのままの OpenType/CFF（`.otf`）に対し **Private DICT + Type 2 CharString ヒンティング（`hstem`/`vstem`/`cntrmask`/`hintmask`）** を実装することで、輪郭を一切歪めずに Adobe/FreeType CFF ヒンタ（`hinting-engine=1`）と協調できる。本ステージでは外部ツール不要の純 Rust クリーンルーム CFF ヒンタを実装し、70,207 グリフ規模の検証・FreeType 3 モード（`no-stem-darkening=1`, `darken=ON`, `FT_MONO`）および実機 Chrome による 9〜18 ppem 評価を実施した。
+
+1. **クリーンルーム純 Rust OpenType/CFF ヒンティング設計（`crates/moji-kage-font`）**:
+   - **`cff_hint.rs`（`CffHinting::{Auto, None}`・既定 `Auto`）**:
+     - **Private DICT 自動校正（`CffPrivateHintParams::from_glyphs`）**: 全グリフの実測 H/V ステム幅ヒストグラムから最頻値 `StdHW` / `StdVW` および最大 6 モード昇順の `StemSnapH` / `StemSnapV` を抽出し、CJK em-box アライメントを有効化する `BlueValues = [-scale_1000(250, upem), -scale_1000(250, upem), scale_1000(1100, upem), scale_1000(1100, upem)]`（UPEM=1000 で `[-250, -250, 1100, 1100]`）、`BlueScale = 0.039625`、`BlueShift = 7`、`BlueFuzz = 1`、`LanguageGroup = 1` を生成（`Noto Serif/Sans CJK JP` の漢字 FD と同構成）。
+     - **Type 2 ステム・マスク生成（`compute_glyph_cff_hints`）**: 直線辺＋3 次ベジェ極値・端点水平/垂直接線から対向エッジを抽出し、同輪郭または逆巻き（外輪郭 CCW ↔ 穴 CW）ペアを優先検出。スタック上限（48）に収まる `MAX_H_STEMS = 23` / `MAX_V_STEMS = 23` 上限、縦線専用グリフ（`丨`・`川`）向けゴーストヒント（`-21`/`-20`）、X 重複する 3 本以上の H ステム群への `cntrmask`、重複ステム存在時の輪郭別優先 `hintmask` および Clean 輪郭の水平バー接続位置に同期した輪郭途中 `hintmask` 切替を実装。
+     - **KAGE 重複輪郭対策（`pair_stems` 修正）**: `--remove-overlaps` 無効（Std）時は直交画の端辺が相手画の中心線内部に貫入し、第 3 の外輪郭（CCW）の内部端辺が本来 60 単位ある縦画・31 単位ある横画を分断して半幅ノイズステム（28/14 単位）を生む問題を確認。`valid_geometry` のブロッカー判定を「同輪郭または穴（CW）輪郭」に限定し、Pass 2 フォールバックを「穴輪郭同士（`Clean` の `日`/`目`/`田` 中段バー等）のみ」に制限した結果、Std でも `口`/`日`/`王`/`正`/`明`/`目` および `StdVW` が Clean と一致する完全なステム集合を得た。
+   - **`cff.rs` / `verify.rs` / CLI 統合**:
+     - `encode_charstring` に先頭幅デルタ＋デルタ符号化 `hstem`/`vstem`/`hstemhm`/`cntrmask`/暗黙 `vstemhm`+`hintmask`・`hintmask` 分割出力を追加、`build_cff_table` に Private DICT オペレータ群を追加。
+     - `verify.rs` で CFF に対する `skrifa` Adobe CFF ヒンタ実行（`14.0 ppem`, `hinted_draw_errors`）および Top DICT / `FDArray` / CharString 走査による `CffHintingReport` を検証可能に拡張。
+     - `moji-kage build-font` と `scripts/build_bunsen_fonts.sh` に `--cff-hinting <auto|none>`（既定 `auto`）を追加。
+
+2. **70,207 グリフ（MJ 60,787 + GJ 9,422）ビルド＆ `skrifa` 検証結果**:
+   - 全 10 ビルドで **`draw_err = 0`・`hinted_err = 0`・`non_finite_coords = 0`**、`skrifa` ラスタ一致度（Unhinted との比較維持）も `mean IoU 0.9884〜0.9934`（変化なし）、サイズ増加は **`+7.22%〜+9.61%`**、ヒント付与に伴うビルド時間増は MJ あたりわずか `+0.49s〜+1.47s` で完結した。
+
+   | バリアント | サイズ (bytes) | 容量比 (vs Unhinted) | 描画時間 | `StdHW` / `StdVW` | `StemSnapH` | `StemSnapV` | H/V ステム数 (MJ: 60,784 / GJ: 9,421 hinted) | `hintmasks` / `cntrmasks` |
+   | --- | ---: | ---: | ---: | --- | --- | --- | --- | --- |
+   | `Mincho MJ Unhinted` | 41,307,412 | — | 15.04s | `None` / `None` | `[]` | `[]` | `0` / `0` | `0` / `0` |
+   | `Mincho MJ Hinted (Std)` | 44,602,860 | +7.98% | 16.18s | `29` / `57` | `[29]` | `[52, 57]` | `379,620` / `377,448` | `51,320` / `50,851` |
+   | `Mincho MJ Clean Unhinted` | 40,853,416 | — | 58.02s | `None` / `None` | `[]` | `[]` | `0` / `0` | `0` / `0` |
+   | `Mincho MJ Clean Hinted` | 43,801,756 | +7.22% | 58.51s | `29` / `56` | `[29]` | `[56, 61]` | `367,940` / `363,871` | `49,100` / `50,273` |
+   | `Gothic MJ Unhinted` | 29,846,896 | — | 11.03s | `None` / `None` | `[]` | `[]` | `0` / `0` | `0` / `0` |
+   | `Gothic MJ Hinted (Std)` | 32,715,024 | +9.61% | 12.50s | `56` / `68` | `[51, 56, 61, 66]` | `[63, 68, 74, 82]` | `364,278` / `332,074` | `45,892` / `51,237` |
+   | `Gothic MJ Clean Unhinted` | 30,450,428 | — | 40.71s | `None` / `None` | `[]` | `[]` | `0` / `0` | `0` / `0` |
+   | `Gothic MJ Clean Hinted` | 32,872,684 | +7.95% | 42.37s | `56` / `68` | `[51, 56, 61, 66]` | `[63, 68, 74, 82]` | `350,520` / `311,764` | `43,006` / `50,655` |
+   | `Mincho GJ Hinted (Std)` | 7,689,916 | — | 1.95s | `29` / `57` | `[29]` | `[52, 57, 62]` | `59,389` / `59,981` | `8,058` / `7,857` |
+   | `Gothic GJ Hinted (Std)` | 5,519,396 | — | 1.62s | `56` / `64` | `[51, 56, 61, 66]` | `[59, 64, 70, 77, 82]` | `54,841` / `49,924` | `6,977` / `7,851` |
+
+   - （参考）`Noto Serif CJK JP` の漢字 FD は `StdHW=30, StdVW=28, LanguageGroup=1`、`Noto Sans CJK JP` の漢字 FD は `StdHW=58, StdVW=63, LanguageGroup=1` であり、自動校正された横画基準幅（明朝 `29`・ゴシック `56`）はほぼ一致した。
+
+3. **9〜18 ppem 定量評価（FreeType 3 モード・`一/二/三` `bar_rows` 診断含む）**:
+   - Ubuntu 24.04 の `libfreetype.so.6` 既定（Adobe hinter, `no-stem-darkening=1`）、ステム太らせ有効（`no-stem-darkening=0`、macOS/DirectWrite 相当）、および 1-bit `FT_MONO` の 3 モードで評価（`PPEMS=[9,10,11,12,13,14,15,16,18]`、`40` IVS ペア × 9 = `360` 判定、`bar_rows` は `一/二/三` 中央列 `x = w//2` の非ゼロ画素行数を期待本数で割った平均＝`1.00` が 1px 単一行スナップ）。
+
+   **明朝 MJ（Mincho MJ・9〜18 ppem）**:
+
+   | モード・方式 | `ink` | `bar_std` | `ctr` (`9-12` / `13-18`) | `crushed0` | `123bars` | `bar_rows` | `splits` | `vanish` | `dots` | `IVS_coll96` |
+   | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+   | `OTF Unhinted (NO_HINTING)` | 1.070 | 0.026 | 0.144 (0.078 / 0.197) | 120 | 0.593 | 1.35 | 350 | 4 | 0.961 | 1/360 |
+   | `OTF Unhinted (FT_DEFAULT, nd=1)` | 1.070 | 0.022 | 0.147 (0.078 / 0.203) | 120 | 0.593 | 1.35 | 349 | 5 | 0.957 | 2/360 |
+   | **`OTF Hinted Std (FT_DEFAULT, nd=1)`** | **1.131** | **0.043** | **0.153** (0.081 / 0.211) | 121 | 0.444 | **1.00** | **346** | 7 | **0.964** | **1/360** |
+   | `OTF Hinted Clean (FT_DEFAULT, nd=1)` | 1.044 | 0.027 | 0.120 (0.054 / 0.173) | 130 | 0.444 | 1.00 | 335 | 7 | 0.966 | 1/360 |
+   | `TTF Unhinted (FT_DEFAULT autohint)` | 1.327 | 0.111 | 0.616 (0.453 / 0.746) | 11 | 1.000 | 1.00 | 18 | 0 | 0.895 | 4/360 |
+   | `Noto Serif CJK JP (FT_DEFAULT, nd=1)` | 1.165 | 0.086 | 0.168 (0.057 / 0.257) | 125 | 0.852 | 1.00 | 343 | 0 | 0.977 | — |
+   | `OTF Unhinted (darken=ON)` | 1.616 | 0.055 | 0.676 (0.530 / 0.792) | 14 | 0.926 | 1.65 | 32 | 1 | 0.744 | 15/360 |
+   | **`OTF Hinted Std (darken=ON)`** | **1.725** | **0.040** | **0.812** (0.686 / 0.914) | **4** | **1.000** | **1.00** | **3** | **0** | 0.694 | **8/360** |
+   | `OTF Hinted Clean (darken=ON)` | 1.607 | 0.051 | 0.820 (0.699 / 0.916) | 4 | 1.000 | 1.00 | 3 | 0 | 0.701 | 8/360 |
+   | `Noto Serif CJK JP (darken=ON)` | 1.743 | 0.106 | 0.841 (0.726 / 0.932) | 2 | 1.000 | 1.00 | 0 | 0 | 0.771 | — |
+   | `MONO OTF Unhinted (FT_MONO)` | 1.450 | 0.292 | 0.772 (0.645 / 0.873) | 10 | 1.000 | 1.00 | 31 | 0 | 0.757 | 0/360 |
+   | `MONO OTF Hinted Std (FT_MONO)` | 1.466 | 0.226 | 0.742 (0.591 / 0.862) | 20 | 1.000 | 1.00 | 59 | 0 | 0.816 | 0/360 |
+   | **`MONO OTF Hinted Clean (FT_MONO)`** | **1.538** | **0.180** | **0.916** (0.851 / 0.968) | **0** | **1.000** | **1.00** | **0** | **0** | 0.738 | **0/360** |
+   | `MONO Noto Serif CJK JP (FT_MONO)` | 1.631 | 0.171 | 0.902 (0.831 / 0.959) | 0 | 1.000 | 1.00 | 0 | 0 | 0.795 | — |
+
+   **ゴシック MJ（Gothic MJ・9〜18 ppem）**:
+
+   | モード・方式 | `ink` | `bar_std` | `ctr` (`9-12` / `13-18`) | `crushed0` | `123bars` | `bar_rows` | `splits` | `vanish` | `dots` | `IVS_coll96` |
+   | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+   | `OTF Unhinted (NO_HINTING)` | 1.088 | 0.035 | 0.634 (0.401 / 0.821) | 23 | 0.815 | 1.83 | 10 | 1 | 0.841 | 2/360 |
+   | `OTF Unhinted (FT_DEFAULT, nd=1)` | 1.088 | 0.037 | 0.649 (0.412 / 0.838) | 20 | 0.815 | 1.83 | 11 | 1 | 0.842 | 5/360 |
+   | **`OTF Hinted Std (FT_DEFAULT, nd=1)`** | **1.127** | **0.050** | **0.729** (0.518 / 0.897) | **14** | **1.000** | **1.27** | 13 | **0** | **0.886** | **4/360** |
+   | `OTF Hinted Clean (FT_DEFAULT, nd=1)` | 1.043 | 0.026 | 0.680 (0.460 / 0.856) | 20 | 1.000 | 1.27 | 13 | 0 | 0.911 | 5/360 |
+   | `TTF Unhinted (FT_DEFAULT autohint)` | 1.049 | 0.020 | 0.698 (0.533 / 0.829) | 9 | 1.000 | 1.25 | 14 | 0 | 0.872 | 4/360 |
+   | `Noto Sans CJK JP (FT_DEFAULT, nd=1)` | 1.078 | 0.064 | 0.714 (0.478 / 0.903) | 13 | 1.000 | 1.52 | 62 | 0 | 0.926 | — |
+   | `OTF Unhinted (darken=ON)` | 1.437 | 0.028 | 0.817 (0.658 / 0.944) | 9 | 0.926 | 2.07 | 0 | 1 | 0.618 | 19/360 |
+   | **`OTF Hinted Std (darken=ON)`** | **1.488** | **0.041** | **0.871** (0.768 / 0.953) | **0** | **1.000** | **1.73** | **0** | **0** | **0.635** | **16/360** |
+   | `OTF Hinted Clean (darken=ON)` | 1.397 | 0.032 | 0.873 (0.776 / 0.950) | 0 | 1.000 | 1.73 | 0 | 0 | 0.651 | 11/360 |
+   | `Noto Sans CJK JP (darken=ON)` | 1.427 | 0.086 | 0.917 (0.846 / 0.974) | 0 | 1.000 | 1.96 | 15 | 0 | 0.735 | — |
+   | `MONO OTF Unhinted (FT_MONO)` | 1.135 | 0.150 | 0.874 (0.794 / 0.938) | 1 | 1.000 | 1.06 | 0 | 0 | 0.772 | 9/360 |
+   | **`MONO OTF Hinted Std (FT_MONO)`** | **1.203** | **0.121** | **0.887** (0.801 / 0.956) | 3 | **1.000** | **1.00** | **0** | **0** | **0.786** | 10/360 |
+   | `MONO OTF Hinted Clean (FT_MONO)` | 1.209 | 0.121 | 0.899 (0.838 / 0.947) | 0 | 1.000 | 1.00 | 0 | 0 | 0.768 | 10/360 |
+   | `MONO Noto Sans CJK JP (FT_MONO)` | 1.220 | 0.134 | 0.926 (0.882 / 0.962) | 0 | 1.000 | 1.02 | 20 | 0 | 0.845 | — |
+
+   - **知見と正直なトレードオフ**:
+     - **横画 1px スナップの実証（`bar_rows`）**: 明朝体 Hinted は `nd=1` でも `bar_rows = 1.35 → 1.00` と `Noto Serif CJK JP`（`1.00`）同等へ改善し、16 ppem でも 1 本あたり単一行に揃う。`nd=1` 指標の `123bars` が `0.593 → 0.444` に見えたのは、太らせ無効時の 29 単位横画（物理被覆 `75〜123/255`）が二値化閾値 `128` を下回るための計測上の境界現象（実際の単一行スナップは向上）。ゴシック体 `nd=1` も `bar_rows = 1.83 → 1.27`（`Noto Sans CJK JP` `1.52` より良好）、`ctr = 0.649 → 0.729`、`123bars = 0.815 → 1.000`、`vanish = 1 → 0` と明確に改善。
+     - **ステム太らせ有効（`darken=ON`）での劇的改善**: 明朝 `Hinted Std` は `ctr = 0.676 → 0.812`、`crushed0 = 14 → 4`、`123bars = 0.926 → 1.000`、`splits = 32 → 3` と大幅に改善し、`Noto Serif CJK JP`（`ctr = 0.841, crushed0 = 2`）に肉薄（IVS 衝突も `15/360 → 8/360` へ半減）。ゴシック `Hinted Std` も `ctr = 0.817 → 0.871`、`crushed0 = 9 → 0` を達成。
+     - **1-bit `FT_MONO` での `Std` vs `Clean` の構造差**: アンチエイリアスありでは `Std` と `Clean` の差がほぼ消滅（`darken=ON` で `splits = 3 vs 3`）したが、1-bit 画素中心サンプル（`FT_MONO`）では `Mincho Hinted Std` のみが `ctr = 0.772 → 0.742`、`splits = 31 → 59` へ悪化した。ビットマップ検証の結果、非ブール和（`--remove-overlaps` なし）の明朝 `口` では水平バー端点が垂直幹の中間に位置するため無ヒントでも角の 1px 欠けが起き、外縁ステムスナップにより内部継ぎ目の 1px 隙が強調される構造要因と判明。一方、`--remove-overlaps` 併用の `Mincho Hinted Clean` は **`ctr = 0.916, crushed0 = 0, splits = 0, bar_rows = 1.00`** となり `Noto Serif`（`ctr = 0.902`）を上回った。
+
+4. **ヘッドレス Chromium 実機確認（`9px〜18px`・8 書体 `@font-face` + 4 IVS ペア）**:
+   - `M_UnhintedOTF`, `M_HintedOTF`, `M_CleanHintOTF`, `M_UnhintedTTF`, `G_UnhintedOTF`, `G_HintedOTF`, `G_CleanHintOTF`, `G_UnhintedTTF` の全 8 書体ロード完了（`:1`）と IVS 4 ペア（`辺+E0101/E0102`, `葛+E0102/E0103`, `辻+E0102/E0103`, `祇+E0102/E0103`）描画を確認。`9px〜12px` において明朝・ゴシックともに Hinted OTF の横画コントラストと視認性が Unhinted OTF より鮮明であり、輪郭破綻は認められない。
+
+5. **採用方針**:
+   - **OpenType/CFF ビルド（`--format otf`）では `--cff-hinting auto` を既定**とし、`--cff-hinting none` を無ヒント出力用オプトアウトとして維持する（容量 `+7.2〜+9.6%`・描画時間差 `+0.5〜+1.5s`、`draw_err = 0 / hinted_err = 0`）。
+   - 1-bit モノクロ環境（`FT_MONO`）や厳格な重複解消済みクリーン CFF アウトラインが求められる用途では `--remove-overlaps` の併用を推奨する。
+   - **TrueType ビルド（`--format ttf`）の既定は `--tt-hinting none` を維持**し（Stage 15 結論）、`--tt-hinting stem-grid` はオプトイン継続とする。

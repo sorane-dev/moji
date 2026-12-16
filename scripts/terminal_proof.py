@@ -122,6 +122,8 @@ def family(options, inputs):
                 "true",
                 "--format",
                 fmt,
+                # Keep the outline study independent of the CFF raster hints.
+                *(["--cff-hinting", "none"] if fmt == "otf" else []),
                 "--out",
                 folder,
                 "--manifest",
