@@ -8,6 +8,7 @@ use write_fonts::tables::cmap::{
     UnicodeRange, UvsMapping, VariationSelector,
 };
 use write_fonts::tables::glyf::{Bbox, GlyfLocaBuilder, Glyph};
+use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::head::{Flags, Head, MacStyle};
 use write_fonts::tables::hhea::Hhea;
 use write_fonts::tables::hmtx::{Hmtx, LongMetric};
@@ -18,7 +19,7 @@ use write_fonts::tables::post::Post;
 use write_fonts::tables::vhea::Vhea;
 use write_fonts::tables::vmtx::Vmtx;
 use write_fonts::types::{
-    FWord, Fixed, GlyphId, LongDateTime, NameId, Tag, Uint24, Version16Dot16,
+    FWord, Fixed, GlyphId, GlyphId16, LongDateTime, NameId, Tag, Uint24, Version16Dot16,
 };
 
 use crate::FontBuildError;
@@ -29,6 +30,7 @@ use crate::cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyp
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
+use crate::vertical::{VerticalSubstitution, build_gsub_vert_table, build_vorg_table};
 
 /// Output SFNT outline container format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -84,6 +86,9 @@ pub struct FontBuildOptions {
     pub cff_keying: CffKeying,
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
+    pub emit_vorg: bool,
+    pub vert_origin_y_overrides: BTreeMap<String, i16>,
+    pub vertical_substitutions: Vec<VerticalSubstitution>,
 }
 
 impl Default for FontBuildOptions {
@@ -111,6 +116,9 @@ impl Default for FontBuildOptions {
             cff_keying: CffKeying::Cid,
             cff_simplify: true,
             cff_subroutinize: true,
+            emit_vorg: true,
+            vert_origin_y_overrides: BTreeMap::new(),
+            vertical_substitutions: Vec::new(),
         }
     }
 }
@@ -202,6 +210,8 @@ struct SharedFontTables {
     font_bbox: Bbox,
     ps_name: String,
     full_name: String,
+    vorg_overrides: Vec<(u16, i16)>,
+    gsub: Option<Gsub>,
 }
 
 fn build_shared_tables(
@@ -226,6 +236,7 @@ fn build_shared_tables(
 
     let mut h_metrics: Vec<LongMetric> = Vec::with_capacity(total_glyphs);
     let mut v_metrics: Vec<LongMetric> = Vec::with_capacity(total_glyphs);
+    let mut vorg_overrides: Vec<(u16, i16)> = Vec::new();
 
     let notdef_bb = notdef_bbox.unwrap_or(Bbox {
         x_min: 0,
@@ -280,6 +291,15 @@ fn build_shared_tables(
         max_aw = max_aw.max(aw);
         max_ah = max_ah.max(ah);
 
+        let voy = options
+            .vert_origin_y_overrides
+            .get(&entry.name)
+            .copied()
+            .unwrap_or(m.ascender);
+        if voy != m.ascender {
+            vorg_overrides.push((gid, voy));
+        }
+
         if let Some(bb) = *maybe_bb {
             font_bbox = font_bbox.union(bb);
             min_lsb = min_lsb.min(bb.x_min);
@@ -288,9 +308,9 @@ fn build_shared_tables(
             min_rsb = min_rsb.min(rsb);
             x_max_extent = x_max_extent.max(bb.x_max);
 
-            let tsb = m.ascender.saturating_sub(bb.y_max);
+            let tsb = voy.saturating_sub(bb.y_max);
             min_tsb = min_tsb.min(tsb);
-            let bsb = (i32::from(bb.y_min) - (i32::from(m.ascender) - i32::from(ah)))
+            let bsb = (i32::from(bb.y_min) - (i32::from(voy) - i32::from(ah)))
                 .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
             min_bsb = min_bsb.min(bsb);
             let yext = (i32::from(tsb) + (i32::from(bb.y_max) - i32::from(bb.y_min)))
@@ -406,7 +426,7 @@ fn build_shared_tables(
             SelectionFlags::REGULAR
         };
 
-    let os2 = Os2 {
+    let mut os2 = Os2 {
         x_avg_char_width: avg_char_width,
         us_weight_class: options.weight_class,
         us_width_class: 5,
@@ -558,6 +578,21 @@ fn build_shared_tables(
             .sort_by_key(|r| (r.platform_id, r.encoding_id));
     }
 
+    let mut vert_pairs: BTreeMap<GlyphId16, GlyphId16> = BTreeMap::new();
+    for sub in &options.vertical_substitutions {
+        if let (Some(&src_gid), Some(&dst_gid)) = (
+            name_to_gid.get(sub.from_glyph.as_str()),
+            name_to_gid.get(sub.to_glyph.as_str()),
+        ) && src_gid != 0
+            && dst_gid != 0
+            && src_gid != dst_gid
+        {
+            vert_pairs.insert(GlyphId16::new(src_gid), GlyphId16::new(dst_gid));
+        }
+    }
+    let gsub = build_gsub_vert_table(&vert_pairs);
+    os2.us_max_context = Some(if gsub.is_some() { 1 } else { 0 });
+
     Ok(SharedFontTables {
         head,
         hhea,
@@ -571,6 +606,8 @@ fn build_shared_tables(
         font_bbox,
         ps_name,
         full_name,
+        vorg_overrides,
+        gsub,
     })
 }
 
@@ -754,6 +791,12 @@ pub fn build_ttf(
             .map_err(|e| FontBuildError::Build(format!("gasp: {e}")))?;
     }
 
+    if let Some(ref gsub) = shared.gsub {
+        builder
+            .add_table(gsub)
+            .map_err(|e| FontBuildError::Build(format!("GSUB: {e}")))?;
+    }
+
     Ok(builder.build())
 }
 
@@ -775,7 +818,7 @@ pub fn build_otf(
     let simplify = options.cff_simplify;
     let multi_fd = options.cff_keying == CffKeying::Cid;
 
-    let entry_kinds: Vec<CffFdKind> = if multi_fd {
+    let mut entry_kinds: Vec<CffFdKind> = if multi_fd {
         entries
             .iter()
             .map(|e| classify_glyph_fd(&e.codepoints, e.advance_width, m.units_per_em))
@@ -783,6 +826,23 @@ pub fn build_otf(
     } else {
         vec![CffFdKind::Ideograph; entries.len()]
     };
+
+    if multi_fd && !options.vertical_substitutions.is_empty() {
+        let mut name_to_idx: HashMap<&str, usize> = HashMap::with_capacity(entries.len());
+        for (i, e) in entries.iter().enumerate() {
+            name_to_idx.entry(e.name.as_str()).or_insert(i);
+        }
+        for sub in &options.vertical_substitutions {
+            if let (Some(&src_idx), Some(&dst_idx)) = (
+                name_to_idx.get(sub.from_glyph.as_str()),
+                name_to_idx.get(sub.to_glyph.as_str()),
+            ) && entries[dst_idx].codepoints.is_empty()
+                && entry_kinds[src_idx] == CffFdKind::Kana
+            {
+                entry_kinds[dst_idx] = CffFdKind::Kana;
+            }
+        }
+    }
 
     let mut active_kinds = vec![CffFdKind::Ideograph];
     if multi_fd {
@@ -967,6 +1027,16 @@ pub fn build_otf(
         .add_table(&post)
         .map_err(|e| FontBuildError::Build(format!("post: {e}")))?
         .add_raw(Tag::new(b"CFF "), cff_bytes);
+
+    if options.emit_vorg {
+        let vorg_bytes = build_vorg_table(m.ascender, &shared.vorg_overrides);
+        builder.add_raw(Tag::new(b"VORG"), vorg_bytes);
+    }
+    if let Some(ref gsub) = shared.gsub {
+        builder
+            .add_table(gsub)
+            .map_err(|e| FontBuildError::Build(format!("GSUB: {e}")))?;
+    }
 
     Ok(builder.build())
 }

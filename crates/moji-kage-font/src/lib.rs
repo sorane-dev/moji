@@ -1,7 +1,7 @@
 //! Pure-Rust OpenType (`glyf` TTF & `CFF ` OTF) font builder for KAGE glyph outlines.
 //!
 //! Emits standard SFNT `.ttf` / `.otf` fonts via `write-fonts` with `cmap` Format 4/12/14 (IVS),
-//! `post` v2.0 / `CFF` glyph names, and `vhea`/`vmtx` vertical metrics.
+//! `post` v2.0 / `CFF` glyph names, `vhea`/`vmtx` vertical metrics, `VORG` (CFF/OTF), and `GSUB` `vert`.
 
 pub mod builder;
 pub mod cff;
@@ -14,6 +14,7 @@ pub mod outline;
 pub mod tt_hint;
 #[cfg(feature = "verify")]
 pub mod verify;
+pub mod vertical;
 
 pub use builder::{
     FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf, build_ttf,
@@ -31,13 +32,14 @@ pub use tt_hint::TrueTypeHinting;
 #[cfg(feature = "verify")]
 pub use verify::{
     CffFdPrivateSummary, CffHintingReport, CollectionVerificationReport, FontVerificationReport,
-    verify_collection, verify_font, verify_font_with_gids, verify_ttf,
+    VerticalTableReport, verify_collection, verify_font, verify_font_with_gids, verify_ttf,
 };
 #[cfg(feature = "verify-raster")]
 pub use verify::{
     RasterParityReport, verify_font_raster_parity, verify_font_raster_parity_by_gid,
     verify_ttf_raster_parity,
 };
+pub use vertical::VerticalSubstitution;
 
 use thiserror::Error;
 

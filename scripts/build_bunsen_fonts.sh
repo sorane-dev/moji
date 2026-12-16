@@ -11,6 +11,7 @@ CFF_HINTING="auto"
 CFF_KEYING="cid"
 CFF_SIMPLIFY="true"
 CFF_SUBROUTINIZE="true"
+VERTICAL="auto"
 PACK_OTC=""
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
@@ -36,6 +37,7 @@ Options:
   --cff-keying <cid|name>      CFF keyspace mode (default: cid)
   --cff-simplify <true|false>  Pre-hinting EM contour simplification (default: true)
   --cff-subroutinize <true|false> CFF Global/LocalSubrs subroutinization (default: true)
+  --vertical <auto|none>       Emit OpenType GSUB vert & VORG (OTF) (default: auto)
   --pack-otc                   Also pack .otc/.ttc beside per-volume fonts (default: on for otf)
   --no-pack-otc                Do not pack .otc/.ttc when --format otf
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
@@ -69,6 +71,8 @@ while [[ $# -gt 0 ]]; do
       CFF_SIMPLIFY="$2"; shift 2 ;;
     --cff-subroutinize)
       CFF_SUBROUTINIZE="$2"; shift 2 ;;
+    --vertical)
+      VERTICAL="$2"; shift 2 ;;
     --pack-otc)
       PACK_OTC="1"; shift ;;
     --no-pack-otc)
@@ -147,6 +151,13 @@ case "$CFF_KEYING" in
     exit 2 ;;
 esac
 
+case "$VERTICAL" in
+  auto|none) ;;
+  *)
+    echo "Unsupported --vertical: $VERTICAL (expected auto or none)" >&2
+    exit 2 ;;
+esac
+
 echo "==> Verifying fixed reference fonts in $ORIGINALS"
 python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" ipamj-reference-font gj-reference-font
 
@@ -218,7 +229,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -231,6 +242,7 @@ for st in "${STYLES[@]}"; do
       --cff-keying "$CFF_KEYING" \
       --cff-simplify "$CFF_SIMPLIFY" \
       --cff-subroutinize "$CFF_SUBROUTINIZE" \
+      --vertical "$VERTICAL" \
       --set all \
       --verify true \
       "${PACK_ARGS[@]}" \

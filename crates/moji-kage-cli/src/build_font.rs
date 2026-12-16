@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use clap::ValueEnum;
-use kurbo::{BezPath, Shape};
+use kurbo::{BezPath, PathEl, Point, Shape};
 use moji_kage_engine::{
     GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, remove_overlaps_checked,
     render_glyph, render_gothic_glyph,
@@ -14,8 +14,8 @@ use moji_kage_eval::RefFont;
 use moji_kage_font::{
     CffHinting, CffKeying, CollectionVerificationReport, FontBuildOptions, FontFormat,
     FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping, RasterParityReport,
-    TrueTypeHinting, build_font, build_sfnt_collection, verify_collection, verify_font,
-    verify_font_raster_parity_by_gid, verify_font_with_gids,
+    TrueTypeHinting, VerticalSubstitution, build_font, build_sfnt_collection, verify_collection,
+    verify_font, verify_font_raster_parity_by_gid, verify_font_with_gids,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -37,6 +37,22 @@ pub enum CliFontSet {
     Mj,
     Gj,
     All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliVerticalMode {
+    #[default]
+    Auto,
+    None,
+}
+
+impl CliVerticalMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -168,6 +184,7 @@ pub struct BuildFontArgs {
     pub cff_keying: CliCffKeying,
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
+    pub vertical: CliVerticalMode,
     pub pack_otc: bool,
     pub set: CliFontSet,
     pub limit: Option<usize>,
@@ -189,6 +206,12 @@ pub struct VolumeManifest {
     pub cff_keying: String,
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
+    #[serde(default)]
+    pub vertical_mode: String,
+    #[serde(default)]
+    pub vertical_glyphs_added: usize,
+    #[serde(default)]
+    pub vertical_subst_count: usize,
     pub units_per_em: u16,
     pub set_kind: String,
     pub ttf_path: String,
@@ -229,6 +252,8 @@ pub struct FontBuildManifest {
     pub cff_keying: String,
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
+    #[serde(default)]
+    pub vertical_mode: String,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -837,6 +862,241 @@ fn split_targets_into_chunks(targets: Vec<GlyphTarget>) -> Vec<Vec<GlyphTarget>>
     chunks
 }
 
+const SYNTH_ROTATE90_VERT_CHARS: &[char] = &[
+    '\u{3030}', // 〰 WAVY DASH (UAX #50 Tr)
+    '\u{FF1B}', // ； FULLWIDTH SEMICOLON (UAX #50 Tr)
+];
+
+#[inline]
+fn is_excluded_uax50_rotated_vert(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x2010..=0x2014 // ‐ ‑ ‒ – — (Western hyphens/dashes, vo=R; keeps JIS U+2015 ―)
+        | 0x2018..=0x201D // ‘ ’ ‚ ‛ “ ” (Western quotes, vo=R)
+        | 0x239B..=0x23B1 // ⎛..⎱ math bracket/parenthesis pieces (vo=R)
+    )
+}
+
+#[inline]
+fn entry_has_non_vertical_shared_cp(entry: &GlyphEntry) -> bool {
+    // Never substitute a GID shared with ASCII, Latin modifier letters, or combining marks.
+    entry.codepoints.iter().any(|&c| (c as u32) <= 0x036F)
+}
+
+fn rotate_kage_path_90cw(path: &BezPath) -> BezPath {
+    let rot = |p: Point| Point::new(200.0 - p.y, p.x);
+    let mut out = BezPath::new();
+    for el in path.elements() {
+        match *el {
+            PathEl::MoveTo(p) => out.move_to(rot(p)),
+            PathEl::LineTo(p) => out.line_to(rot(p)),
+            PathEl::QuadTo(p1, p2) => out.quad_to(rot(p1), rot(p2)),
+            PathEl::CurveTo(p1, p2, p3) => out.curve_to(rot(p1), rot(p2), rot(p3)),
+            PathEl::ClosePath => out.close_path(),
+        }
+    }
+    out
+}
+
+fn allocate_vert_post_name(base_post: &str, used_post_names: &mut HashSet<String>) -> String {
+    let mut cand = format!("{base_post}.vert");
+    if used_post_names.insert(cand.clone()) {
+        return cand;
+    }
+    let mut n = 1usize;
+    loop {
+        cand = format!("{base_post}.vert_{n}");
+        if used_post_names.insert(cand.clone()) {
+            return cand;
+        }
+        n += 1;
+    }
+}
+
+struct VertKageCandidate {
+    base_idx: usize,
+    base_post: String,
+    path: BezPath,
+    has_overlaps: Option<bool>,
+    overlap_removed: bool,
+    overlap_fallback: bool,
+    used_history: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_vertical_alternates(
+    store: &MemoryGlyphStore,
+    active_profile: Option<&ResolvedPartProfile>,
+    render_cfg: &StyleRenderConfig,
+    upem: u16,
+    remove_overlaps: bool,
+    entries: &mut Vec<GlyphEntry>,
+    used_post_names: &mut HashSet<String>,
+    provenance_counts: &mut BTreeMap<String, usize>,
+    fullwidth_glyphs: &mut usize,
+    versioned_history_glyphs: &mut usize,
+    overlap_removed_count: &mut usize,
+    overlap_fallback_count: &mut usize,
+    overlap_fallback_samples: &mut Vec<String>,
+) -> (Vec<VerticalSubstitution>, usize) {
+    let mut cp_to_entry: BTreeMap<char, (String, usize)> = BTreeMap::new();
+    for (idx, entry) in entries.iter().enumerate() {
+        for &ch in &entry.codepoints {
+            cp_to_entry
+                .entry(ch)
+                .or_insert_with(|| (entry.name.clone(), idx));
+        }
+    }
+    if cp_to_entry.is_empty() {
+        return (Vec::new(), 0);
+    }
+
+    let mut vertical_subs: Vec<VerticalSubstitution> = Vec::new();
+    let mut mapped_base_indices: HashSet<usize> = HashSet::new();
+    let mut vertical_glyphs_added = 0usize;
+
+    // Source A: GlyphWiki u{cp:04x}-vert KAGE definitions rendered through the active style
+    // (UAX #50 Tu/Tr/U + the 4 JIS R exceptions U+2015/2025/2026/FF1D, guarding shared GIDs).
+    let kage_candidates: Vec<(usize, String, String)> = {
+        let gs = ProfiledGlyphStore::new(store, active_profile);
+        cp_to_entry
+            .iter()
+            .filter_map(|(&ch, (base_post, base_idx))| {
+                if is_excluded_uax50_rotated_vert(ch)
+                    || entry_has_non_vertical_shared_cp(&entries[*base_idx])
+                {
+                    return None;
+                }
+                let kname = format!("u{:04x}-vert", ch as u32);
+                gs.get(&kname)
+                    .map(|_| (*base_idx, base_post.clone(), kname))
+            })
+            .collect()
+    };
+
+    let rendered_kage: Vec<VertKageCandidate> = kage_candidates
+        .into_par_iter()
+        .filter_map(|(base_idx, base_post, kname)| {
+            let gs = ProfiledGlyphStore::new(store, active_profile);
+            let exp = expand_glyph(&gs, &kname, 12);
+            if !exp.missing_refs.is_empty() {
+                return None;
+            }
+            let used_history = uses_versioned_history(&gs, &kname);
+            let raw = render_cfg.render(&gs, &kname).ok()?;
+            if raw.elements().is_empty() {
+                return None;
+            }
+            let bb = raw.bounding_box();
+            if bb.x0 < -25.0 || bb.x1 > 225.0 || bb.y0 < -25.0 || bb.y1 > 225.0 {
+                return None;
+            }
+            let (path, has_overlaps, overlap_removed, overlap_fallback) = if remove_overlaps {
+                let (cleaned, ok) = remove_overlaps_checked(&raw);
+                if ok {
+                    (cleaned, Some(false), true, false)
+                } else {
+                    (cleaned, Some(true), false, true)
+                }
+            } else {
+                (raw, None, false, false)
+            };
+            if path.elements().is_empty() {
+                return None;
+            }
+            Some(VertKageCandidate {
+                base_idx,
+                base_post,
+                path,
+                has_overlaps,
+                overlap_removed,
+                overlap_fallback,
+                used_history,
+            })
+        })
+        .collect();
+
+    for cand in rendered_kage {
+        if entries.len() >= MAX_ENTRIES_PER_TTF {
+            break;
+        }
+        if !mapped_base_indices.insert(cand.base_idx) {
+            continue;
+        }
+        let vert_post = allocate_vert_post_name(&cand.base_post, used_post_names);
+        if cand.used_history {
+            *versioned_history_glyphs += 1;
+        }
+        if cand.overlap_removed {
+            *overlap_removed_count += 1;
+        }
+        if cand.overlap_fallback {
+            *overlap_fallback_count += 1;
+            if overlap_fallback_samples.len() < 50 {
+                overlap_fallback_samples.push(vert_post.clone());
+            }
+        }
+        entries.push(GlyphEntry {
+            name: vert_post.clone(),
+            path: cand.path,
+            codepoints: Vec::new(),
+            advance_width: Some(upem),
+            advance_height: Some(upem),
+            has_overlaps: cand.has_overlaps,
+        });
+        vertical_subs.push(VerticalSubstitution {
+            from_glyph: cand.base_post,
+            to_glyph: vert_post,
+        });
+        vertical_glyphs_added += 1;
+        *fullwidth_glyphs += 1;
+        *provenance_counts
+            .entry("vertical_kage".to_string())
+            .or_insert(0) += 1;
+    }
+
+    // Source B: Synthesized 90 deg CW rotated Japanese fullwidth Tr symbols without uXXXX-vert.
+    for &ch in SYNTH_ROTATE90_VERT_CHARS {
+        if entries.len() >= MAX_ENTRIES_PER_TTF {
+            break;
+        }
+        let Some((base_post, base_idx)) = cp_to_entry.get(&ch) else {
+            continue;
+        };
+        if mapped_base_indices.contains(base_idx)
+            || entry_has_non_vertical_shared_cp(&entries[*base_idx])
+        {
+            continue;
+        }
+        let rot = rotate_kage_path_90cw(&entries[*base_idx].path);
+        if rot.elements().is_empty() {
+            continue;
+        }
+        mapped_base_indices.insert(*base_idx);
+        let vert_post = allocate_vert_post_name(base_post, used_post_names);
+        let base_overlaps = entries[*base_idx].has_overlaps;
+        entries.push(GlyphEntry {
+            name: vert_post.clone(),
+            path: rot,
+            codepoints: Vec::new(),
+            advance_width: Some(upem),
+            advance_height: Some(upem),
+            has_overlaps: base_overlaps,
+        });
+        vertical_subs.push(VerticalSubstitution {
+            from_glyph: base_post.clone(),
+            to_glyph: vert_post,
+        });
+        vertical_glyphs_added += 1;
+        *fullwidth_glyphs += 1;
+        *provenance_counts
+            .entry("vertical_rot90".to_string())
+            .or_insert(0) += 1;
+    }
+
+    (vertical_subs, vertical_glyphs_added)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_single_volume(
     store: &MemoryGlyphStore,
@@ -851,6 +1111,7 @@ fn build_single_volume(
     cff_keying: CliCffKeying,
     cff_simplify: bool,
     cff_subroutinize: bool,
+    vertical: CliVerticalMode,
     set_kind: &str,
     volume_name: &str,
     out_ttf: Option<&Path>,
@@ -872,7 +1133,7 @@ fn build_single_volume(
         .unwrap_or_else(|| format!("(in-memory:{volume_name})"));
 
     println!(
-        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
@@ -885,6 +1146,7 @@ fn build_single_volume(
         cff_keying.as_str(),
         cff_simplify,
         cff_subroutinize,
+        vertical.as_str(),
         out_label
     );
 
@@ -1038,6 +1300,26 @@ fn build_single_volume(
         entries.push(item.entry);
     }
 
+    let (vertical_substitutions, vertical_glyphs_added) = match vertical {
+        CliVerticalMode::Auto => collect_vertical_alternates(
+            store,
+            active_profile,
+            render_cfg,
+            upem,
+            remove_overlaps,
+            &mut entries,
+            &mut used_post_names,
+            &mut provenance_counts,
+            &mut fullwidth_glyphs,
+            &mut versioned_history_glyphs,
+            &mut overlap_removed_count,
+            &mut overlap_fallback_count,
+            &mut overlap_fallback_samples,
+        ),
+        CliVerticalMode::None => (Vec::new(), 0),
+    };
+    let vertical_subst_count = vertical_substitutions.len();
+
     let (panose, font_revision) = match style {
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
@@ -1057,6 +1339,8 @@ fn build_single_volume(
         cff_keying: cff_keying.cff_keying(),
         cff_simplify,
         cff_subroutinize,
+        emit_vorg: true,
+        vertical_substitutions,
         ..Default::default()
     };
 
@@ -1091,6 +1375,19 @@ fn build_single_volume(
             )
             .into());
         }
+        if let Some(ref v) = rep.vertical {
+            let expect_vorg = matches!(format.font_format(), FontFormat::Otf);
+            if v.gsub_invalid_target_gids > 0
+                || (v.has_vorg && !v.vorg_sorted_ok)
+                || v.has_vorg != expect_vorg
+            {
+                return Err(format!(
+                    "vertical table verification failed for {out_label}: has_vorg={} (expected {expect_vorg}), vorg_sorted_ok={}, gsub_invalid_targets={}",
+                    v.has_vorg, v.vorg_sorted_ok, v.gsub_invalid_target_gids
+                )
+                .into());
+            }
+        }
 
         // Stratified 64-glyph sample across non-empty glyphs matched by exact GID
         let non_empty: Vec<(u16, &GlyphEntry)> = entries
@@ -1109,10 +1406,10 @@ fn build_single_volume(
             }
         }
         let parity = verify_font_raster_parity_by_gid(&font_bytes, &parity_samples, 128)?;
-        if parity.sample_count > 0 && parity.min_iou < 0.90 {
+        if parity.sample_count > 0 && (parity.mean_iou < 0.95 || parity.min_iou < 0.85) {
             return Err(format!(
-                "font raster parity below threshold for {out_label}: min_iou={:.4} (worst={:?})",
-                parity.min_iou, parity.worst_glyph
+                "font raster parity below threshold for {out_label}: mean_iou={:.4}, min_iou={:.4} (worst={:?})",
+                parity.mean_iou, parity.min_iou, parity.worst_glyph
             )
             .into());
         }
@@ -1144,19 +1441,33 @@ fn build_single_volume(
                 ch.std_vw,
             );
         }
+        if let Some(ref v) = rep.vertical {
+            println!(
+                "    vert: vhea={}, vmtx={}, vorg={:?} (overrides={}, sorted={}), gsub_vert={}, scripts={:?}, invalid_targets={}",
+                v.has_vhea,
+                v.has_vmtx,
+                v.vorg_default_y,
+                v.vorg_override_count,
+                v.vorg_sorted_ok,
+                v.gsub_vert_count,
+                v.gsub_scripts,
+                v.gsub_invalid_target_gids,
+            );
+        }
         verification_report = Some(rep);
         raster_parity_report = Some(parity);
     }
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {out_label} [{}, tt_hint={}, cff_hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
+        "Built {out_label} [{}, tt_hint={}, cff_hint={}] ({} glyphs, {} cmap, {} IVS, {} vert, {} bytes, {:.2}s)",
         format.volume_ext(),
         tt_hinting.as_str(),
         cff_hinting.as_str(),
         entries.len() + 1,
         expected_cmap_gids.len(),
         ivs_list.len(),
+        vertical_subst_count,
         font_bytes.len(),
         elapsed
     );
@@ -1178,6 +1489,9 @@ fn build_single_volume(
         cff_keying: cff_keying.as_str().to_string(),
         cff_simplify,
         cff_subroutinize,
+        vertical_mode: vertical.as_str().to_string(),
+        vertical_glyphs_added,
+        vertical_subst_count,
         units_per_em: upem,
         set_kind: set_kind.to_string(),
         ttf_path: out_label,
@@ -1359,6 +1673,7 @@ pub fn run_build_font(
                 args.cff_keying,
                 args.cff_simplify,
                 args.cff_subroutinize,
+                args.vertical,
                 "custom",
                 "Custom",
                 (!otc_direct).then_some(path.as_path()),
@@ -1412,6 +1727,7 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.vertical,
                     "sample",
                     "Sample",
                     (!otc_direct).then_some(args.out.as_path()),
@@ -1466,6 +1782,7 @@ pub fn run_build_font(
                         args.cff_keying,
                         args.cff_simplify,
                         args.cff_subroutinize,
+                        args.vertical,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1527,6 +1844,7 @@ pub fn run_build_font(
                         args.cff_keying,
                         args.cff_simplify,
                         args.cff_subroutinize,
+                        args.vertical,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1601,6 +1919,7 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.vertical,
                     "mj",
                     "MJ",
                     (!otc_direct).then_some(mj_out.as_path()),
@@ -1646,6 +1965,7 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.vertical,
                     "gj",
                     "GJ",
                     (!otc_direct).then_some(gj_out.as_path()),
@@ -1687,12 +2007,16 @@ pub fn run_build_font(
             let col_ver = if args.verify {
                 let rep = verify_collection(&col_bytes)?;
                 for (face_idx, f) in rep.faces.iter().enumerate() {
+                    let vert_bad = f.vertical.as_ref().is_some_and(|v| {
+                        v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
+                    });
                     if f.outline_draw_errors > 0
                         || f.hinted_draw_errors > 0
                         || f.non_finite_coords > 0
+                        || vert_bad
                     {
                         return Err(format!(
-                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}",
+                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}",
                             col_path.display(),
                             f.outline_draw_errors,
                             f.hinted_draw_errors,
@@ -1749,6 +2073,7 @@ pub fn run_build_font(
         cff_keying: args.cff_keying.as_str().to_string(),
         cff_simplify: args.cff_simplify,
         cff_subroutinize: args.cff_subroutinize,
+        vertical_mode: args.vertical.as_str().to_string(),
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -1835,6 +2160,20 @@ pub fn run_verify_font(
                     ch.std_vw
                 );
             }
+            if let Some(ref v) = face.vertical {
+                println!(
+                    "    vert: vhea={} (long={}), vmtx={}, vorg={:?} (overrides={}, sorted={}), gsub_vert={}, scripts={:?}, invalid_targets={}",
+                    v.has_vhea,
+                    v.vhea_num_long_ver_metrics,
+                    v.has_vmtx,
+                    v.vorg_default_y,
+                    v.vorg_override_count,
+                    v.vorg_sorted_ok,
+                    v.gsub_vert_count,
+                    v.gsub_scripts,
+                    v.gsub_invalid_target_gids
+                );
+            }
         }
 
         if let Some(out_path) = json_out {
@@ -1848,12 +2187,16 @@ pub fn run_verify_font(
         }
 
         for (idx, face) in rep.faces.iter().enumerate() {
+            let vert_bad = face.vertical.as_ref().is_some_and(|v| {
+                v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
+            });
             if face.outline_draw_errors > 0
                 || face.hinted_draw_errors > 0
                 || face.non_finite_coords > 0
+                || vert_bad
             {
                 return Err(format!(
-                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}",
+                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}",
                     face.outline_draw_errors, face.hinted_draw_errors, face.non_finite_coords
                 )
                 .into());
@@ -1914,6 +2257,20 @@ pub fn run_verify_font(
             ch.stem_snap_v
         );
     }
+    if let Some(ref v) = report.vertical {
+        println!(
+            "  vert: vhea={} (long={}), vmtx={}, vorg={:?} (overrides={}, sorted={}), gsub_vert={}, scripts={:?}, invalid_targets={}",
+            v.has_vhea,
+            v.vhea_num_long_ver_metrics,
+            v.has_vmtx,
+            v.vorg_default_y,
+            v.vorg_override_count,
+            v.vorg_sorted_ok,
+            v.gsub_vert_count,
+            v.gsub_scripts,
+            v.gsub_invalid_target_gids
+        );
+    }
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
         report.os2_unicode_ranges[0],
@@ -1936,12 +2293,16 @@ pub fn run_verify_font(
         println!("Wrote verification JSON -> {}", out_path.display());
     }
 
+    let vert_bad = report.vertical.as_ref().is_some_and(|v| {
+        v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
+    });
     if report.outline_draw_errors > 0
         || report.hinted_draw_errors > 0
         || report.non_finite_coords > 0
+        || vert_bad
     {
         return Err(format!(
-            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}",
+            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}",
             report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
         )
         .into());
@@ -2160,6 +2521,7 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            CliVerticalMode::Auto,
             "custom",
             "TestVol",
             Some(&out_ttf),
@@ -2239,6 +2601,7 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            CliVerticalMode::Auto,
             "custom",
             "TestOtf",
             Some(&out_otf),
@@ -2324,6 +2687,7 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            CliVerticalMode::Auto,
             "custom",
             "TestHint",
             Some(&out_ttf),
@@ -2402,6 +2766,7 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            CliVerticalMode::Auto,
             "custom",
             "TestCffAuto",
             Some(&out_dir.join("auto.otf")),
@@ -2428,6 +2793,7 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            CliVerticalMode::Auto,
             "custom",
             "TestCffNone",
             Some(&out_dir.join("none.otf")),
@@ -2460,6 +2826,224 @@ mod tests {
         assert_eq!(r_none.hinted_draw_errors, 0);
         assert_eq!(c_none.hinted_glyphs, 0);
         assert_eq!(c_none.std_hw, None);
+    }
+
+    #[test]
+    fn build_single_volume_auto_vertical_emits_vorg_and_gsub_vert() {
+        let mut store = MemoryGlyphStore::new();
+        // Source A: GlyphWiki uXXXX-vert for Tu/Tr ('、', '「', 'ぁ') + JIS R exception ('―')
+        store.insert("u3001", "1:0:0:35:155:60:180");
+        store.insert("u3001-vert", "1:0:0:140:25:165:50");
+        store.insert("u300c", "1:7032:32:130:26:130:132$2:7032:0:128:26:154:26:180:26");
+        store.insert("u300c-vert", "1:0:0:70:175:180:175$1:0:0:180:130:180:175");
+        store.insert("u3041", "1:0:0:50:80:140:80$1:0:0:95:40:95:160");
+        store.insert("u3041-vert", "1:0:0:65:60:160:60$1:0:0:115:25:115:145");
+        store.insert("u2015", "1:0:0:20:100:180:100");
+        store.insert("u2015-vert", "1:0:0:100:20:100:180");
+        // Shared-GID deduplication: '〜' and '～' share one GID and both have -vert defs
+        store.insert("u301c", "2:7:8:15:110:50:60:101:101$2:7:8:185:90:150:140:99:99");
+        store.insert("u301c-vert", "2:7:8:110:15:60:50:101:101$2:7:8:90:185:140:150:99:99");
+        store.insert("uff5e-vert", "2:7:8:120:24:68:39:102:103$2:7:8:80:174:132:159:98:95");
+        // UAX #50 vo=R exclusions + ASCII shared-GID guard (must NOT be substituted)
+        store.insert("u2190", "1:0:0:30:100:170:100");
+        store.insert("u2191", "1:0:0:100:30:100:170");
+        store.insert("uff0d", "1:0:0:40:100:160:100");
+        store.insert("u002d", "1:0:0:50:100:150:100");
+        store.insert("u2010-vert", "1:0:0:100:50:100:150");
+        // Source B: synthesized 90 deg CW fullwidth Tr semicolon '；' (no uff1b-vert)
+        store.insert("uff1b", "1:0:0:95:60:95:85$1:0:0:95:125:80:155");
+
+        let mk_targets = || {
+            vec![
+                GlyphTarget {
+                    post_name: "u3001".into(),
+                    kage_name: "u3001".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['、'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u300c".into(),
+                    kage_name: "u300c".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['「'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u3041".into(),
+                    kage_name: "u3041".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['ぁ'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u2015".into(),
+                    kage_name: "u2015".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['―'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u301c".into(),
+                    kage_name: "u301c".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['〜', '～'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u2190".into(),
+                    kage_name: "u2190".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['←'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u2191".into(),
+                    kage_name: "u2191".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['↑'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "uff0d".into(),
+                    kage_name: "uff0d".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['－'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u002d".into(),
+                    kage_name: "u002d".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['-', '‐'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "uff1b".into(),
+                    kage_name: "uff1b".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['；'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+            ]
+        };
+
+        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let (m_otf, _) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            CliVerticalMode::Auto,
+            "custom",
+            "VertAutoOtf",
+            None,
+            mk_targets(),
+            0,
+            "Vert Auto OTF".into(),
+            None,
+            "Version 0.7.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(m_otf.vertical_mode, "auto");
+        assert_eq!(m_otf.vertical_glyphs_added, 6); // 5 GW (incl. 1 deduped shared GID) + 1 rot90
+        assert_eq!(m_otf.vertical_subst_count, 6);
+        assert_eq!(m_otf.provenance_counts.get("vertical_kage"), Some(&5));
+        assert_eq!(m_otf.provenance_counts.get("vertical_rot90"), Some(&1));
+        assert_eq!(m_otf.glyph_count, 17); // .notdef + 10 base + 6 vert
+        let v_otf = m_otf.verification.as_ref().unwrap().vertical.as_ref().unwrap();
+        assert!(v_otf.has_vorg);
+        assert_eq!(v_otf.vorg_default_y, Some(880));
+        assert!(v_otf.vorg_sorted_ok);
+        assert!(v_otf.has_gsub);
+        assert_eq!(v_otf.gsub_vert_count, 6);
+        assert_eq!(v_otf.gsub_invalid_target_gids, 0);
+
+        let (m_ttf, _) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Ttf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::None,
+            CliCffKeying::Cid,
+            true,
+            true,
+            CliVerticalMode::Auto,
+            "custom",
+            "VertAutoTtf",
+            None,
+            mk_targets(),
+            0,
+            "Vert Auto TTF".into(),
+            None,
+            "Version 0.7.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let v_ttf = m_ttf.verification.as_ref().unwrap().vertical.as_ref().unwrap();
+        assert!(!v_ttf.has_vorg);
+        assert!(v_ttf.has_gsub);
+        assert_eq!(v_ttf.gsub_vert_count, 6);
+
+        let (m_none, _) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            CliVerticalMode::None,
+            "custom",
+            "VertNoneOtf",
+            None,
+            mk_targets(),
+            0,
+            "Vert None OTF".into(),
+            None,
+            "Version 0.7.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        assert_eq!(m_none.vertical_mode, "none");
+        assert_eq!(m_none.vertical_glyphs_added, 0);
+        assert_eq!(m_none.vertical_subst_count, 0);
+        let v_none = m_none.verification.as_ref().unwrap().vertical.as_ref().unwrap();
+        assert!(v_none.has_vorg);
+        assert!(!v_none.has_gsub);
+        assert_eq!(v_none.gsub_vert_count, 0);
     }
 
     #[test]
@@ -2500,6 +3084,7 @@ mod tests {
                 cff_keying: CliCffKeying::Cid,
                 cff_simplify: true,
                 cff_subroutinize: true,
+                vertical: CliVerticalMode::Auto,
                 pack_otc: false,
                 set: CliFontSet::Sample,
                 limit: None,
