@@ -66,6 +66,11 @@
     const printed=fmt+(totals.sensitive||0)+(totals.limited||0)+(totals.regression||0);
     $("funnel").textContent="外字"+int(sum.roots)+"字のうち、検査が必要な"+int(meta.eligible)+"字に"+int(sum.tried)+"通りの移動を試しました。最初の検査を通った"+int(sum.native)+"案を全件収録。このうち"+int(printed)+"案に追加検査を行い、"+fmt+"案を下書きとして残しました。";
     $("grids").textContent="追加検査には FreeType "+meta.freetype.join(".")+" を使用。ヒント命令を無効にし、1全角の画素数と描き始めのずれを変えて比べました。条件は「画素数 / ずれ（px）」で "+meta.grids.map(g=>g.join(" / ")).join("、")+" です。";
+    if(meta.origins) {
+      const [list,zip]=meta.origins.docs;
+      $("catalogCheck").hidden=false;
+      $("catalogCheck").textContent="外字"+int(meta.origins.verified)+"件の図形名・仮の文字コードを照合しました。行政事務標準文字の一覧（"+list.version+"、PDF 約44 MB）と、対応表（"+zip.version+" の characters-map.pdf）を使用。原図のリンクは PDF ファイルの先頭を1ページとします。";
+    }
     $("sources").textContent="カタログ "+meta.phase+"　参照 acgjm　検査記録 SHA-256 "+meta.report;
     if (location.pathname.includes("/ink-lab/proof/")) $("finish").href="../finish/";
     $("about").onclick=e=>{e.preventDefault();$("method").open=true;$("method").scrollIntoView();$("method").querySelector("summary").focus({preventScroll:true});};
@@ -119,6 +124,24 @@
     $("title").textContent=id;
     document.title=id+"　外字の校正台 ｜ moji";
     $("catalog").textContent="元の状態　"+page.status;
+    const loc=page.origin, doc=meta.origins?.docs[0];
+    const linked=!!(loc&&doc?.url.startsWith("https://www.digital.go.jp/"));
+    $("registry").hidden=!linked;
+    $("sourceFile").removeAttribute("href");
+    if(linked) {
+      $("sourceFile").href=doc.url+"#page="+loc.page;
+      $("sourceFile").textContent="原図を開く ↗　PDF "+loc.page+"頁";
+      $("place").textContent=loc.row?"上から"+loc.row+"行目・左から"+loc.column+"列目":"";
+      $("pua").textContent="仮の符号 "+loc.code+"　対応表 "+loc.mapPage+"頁　原図は約44 MB";
+      const note=sample.draft&&({
+        GJ006562:"見どころ　中央の囲みの左下。横画との白に加え、原図で平らな縦画の先が、修正後にも尖っていないかを見比べます。",
+        GJ006127:"見どころ　ゴシックで囲みの横画と縦画の間にすき間が残らないかを確かめます。",
+        GJ006632:"見どころ　ゴシックで囲みの横画と縦画の間にすき間が残らないかを確かめます。",
+        GJ008371:"見どころ　ゴシックで囲みの横画と縦画の間にすき間が残らないかを確かめます。"
+      })[id];
+      $("hint").hidden=!note;
+      $("hint").textContent=note||"";
+    }
     $("editTitle").textContent=(sample.edit.entry+1)+"行目　"+(sample.edit.point===0?"始点":"終点")+"を"+motion(sample.edit);
     mark("original",sample.edit.before,sample.edit.after);
     mark("edited",sample.edit.after,sample.edit.before);
@@ -303,6 +326,7 @@
       grids:meta.grids, freetype:meta.freetype, phase:meta.phase,
       status_before:page.status, name:page.name, figure:page.figure,
       original:page.original, baseline:page.baseline, expanded:page.expanded,
+      publications:meta.origins?.docs, location:page.origin,
       volumes:page.proof_files, selected:sample
     };
     const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)+"\n"],{type:"application/json"}));

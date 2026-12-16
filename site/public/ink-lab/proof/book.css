@@ -58,7 +58,10 @@ input{accent-color:var(--green)}
 .decision h2{font-family:var(--mono);font-size:26px;margin:2px 0 6px;letter-spacing:.015em}
 #verdict{color:var(--rust);background:#faece4;font-weight:700;display:inline-block;padding:3px 9px;border-radius:3px;font-size:14px}
 #verdict.yes{background:var(--tint);color:var(--green)}
-#detail{margin:12px 0 16px;font-size:14px}
+#detail{margin:12px 0;font-size:14px}
+#registry{font-size:13px;color:var(--low);margin-bottom:12px}
+#registry a{font-weight:600}
+#hint{border-left:2px solid var(--rust);padding-left:9px;margin:7px 0 0;color:var(--ink)}
 .edit{padding:12px 14px;background:#f4f4ee;border-left:2px solid var(--line)}
 .edit h3{margin-bottom:6px}
 .edit p{font:14px/1.7 var(--mono)}
