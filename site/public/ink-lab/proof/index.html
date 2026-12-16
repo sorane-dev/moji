@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>外字の校正台 ｜ moji</title>
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<header>
+<div class="bounds head">
+  <h1><span>moji</span> 外字の校正台</h1>
+  <nav aria-label="資料">
+    <a id="finish" href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-finish.md">筆端の試し刷り</a>
+    <a href="#method" id="about">検査の読み方</a>
+    <a href="https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md">実験記録 ↗</a>
+  </nav>
+</div>
+</header>
+<main class="bounds">
+  <noscript>表示には JavaScript が必要です。</noscript>
+  <p id="loading" role="status">試し刷りを開いています。</p>
+  <article id="page" hidden>
+    <section class="intro">
+      <div><p class="eyebrow">KAGE 定義の校正</p>
+        <h2>画の先、わずかな差。</h2>
+        <p>一つの端点だけを動かし、細部と字全体を見比べます。図は試作したフォントの実際の輪郭です。</p>
+      </div>
+      <div id="totals"></div>
+    </section>
+    <section class="selection" aria-label="調べる字と変更案">
+      <label>字形<select id="figure"></select></label>
+      <div class="pager"><button id="prev" aria-label="前の字形">←</button><button id="next" aria-label="次の字形">→</button></div>
+      <label class="grow">修正案<select id="choice"></select></label>
+      <label>書体<select id="hand">
+        <optgroup label="従来の筆端"><option value="regular">明朝　標準</option><option value="light">明朝　細字</option><option value="medium">明朝　太字</option></optgroup>
+        <optgroup label="学習した筆端"><option value="book">Book　標準</option><option value="book-light">Book　細字</option><option value="book-medium">Book　太字</option><option value="wide">Wide　標準</option></optgroup>
+        <option value="gothic">ゴシック</option>
+      </select></label>
+      <label>出力<select id="format"><option value="ttf">TTF</option><option value="otf">OTF / CFF</option></select></label>
+    </section>
+    <div class="cases" id="examples" aria-label="注目の例"></div>
+    <div class="spread">
+      <section class="proof" aria-label="輪郭の比較">
+        <div class="pair">
+          <div><h3>元の原稿</h3>
+          <svg viewBox="0 0 200 200" id="before" role="img" aria-label="元の原稿から描いた字形"><path></path><rect class="loc"></rect></svg></div>
+          <div><h3>修正案</h3>
+          <svg viewBox="0 0 200 200" id="after" role="img" aria-label="修正案から描いた字形"><path></path><rect class="loc"></rect></svg></div>
+        </div>
+        <div class="subline">
+          <label>端点の拡大 <input id="zoom" type="range" min="2" max="15" step="0.5" value="6.5"><output for="zoom" id="ratio"></output></label>
+          <label><input id="overlay" type="checkbox"> 差を重ねる</label>
+        </div>
+        <div class="pair detail">
+          <div><svg id="zoomL" role="img" aria-label="修正前の端点"><path></path></svg></div>
+          <div><svg id="zoomR" role="img" aria-label="修正後の端点"><path></path><path class="delta" visibility="hidden"></path></svg></div>
+        </div>
+        <p id="legend" hidden>右の拡大図　<span>朱は削った墨</span>　<b>青緑は加えた墨</b>　濃い部分は共通です。</p>
+        <p id="caption"></p>
+      </section>
+      <section class="decision" aria-labelledby="title">
+        <div><p id="catalog" class="eyebrow"></p>
+        <h2 id="title"></h2>
+        <p id="verdict" role="status"></p></div>
+        <p id="detail"></p>
+        <div class="edit">
+          <h3 id="editTitle"></h3>
+          <p id="original"></p>
+          <p id="edited"></p>
+        </div>
+        <dl id="facts"></dl>
+        <div class="actions">
+          <a id="draft" class="btn" target="_blank" rel="noopener noreferrer" hidden>Studio で下書きを開く ↗</a>
+          <button id="save">検査記録を保存</button>
+        </div>
+        <p id="notice"></p>
+      </section>
+    </div>
+    <details open id="data">
+      <summary>書体と形式ごとの検査結果</summary>
+      <p>行を選ぶと上の書体が切り替わります。構造は128pxで判定し、内白と重なりは24pxでも検査しました。</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">書体</th><th scope="col">編集画面</th><th scope="col">輪郭</th><th scope="col">TTF</th><th scope="col">CFF</th><th scope="col">追加検査</th></tr></thead>
+          <tbody id="matrix"></tbody>
+        </table>
+      </div>
+      <p>「改善」は警告の減少を示し、残った警告もあります。「維持」は問題が残ったまま、「なし」は対象の警告を検出しなかったことを示します。追加検査は TTF と CFF の両方で同じ箇所が直るか調べました。</p>
+      <p id="errors"></p>
+      <p id="evidence"></p>
+    </details>
+    <details id="method">
+      <summary>検査の読み方と限界</summary>
+      <div class="explanation">
+        <section><h3>元の原稿はどこか</h3>
+          <p>AI が生成した未承認の外字が対象です。参照書体との比較で接続、内白、独立した点などに警告が残る字を探し、共通部品に触れずに動かせる点を選びました。</p>
+          <p>KAGE 座標の全角は200です。上に動かすと Y の数値が小さくなります。試作では0.5刻みで距離1.5まで、元の直線の縦横を保ちます。</p>
+        </section>
+        <section><h3>見かけの改善を除く</h3>
+          <p id="funnel"></p>
+          <p>重なりは参照字形と重なる墨の面積を、両方の墨の和集合で割った値です。別の条件で128pxの値が0.005を超えて下がるか、24pxで0.025を超えて下がると保留します。</p>
+          <p id="grids"></p>
+        </section>
+        <section><h3>人が判断すること</h3>
+          <p>機械検査を通っても、字形の正しさや美しさは未確認です。原資料で筆画の意図を確かめ、前後の文字に並べて黒みを見てください。特にゴシックだけで効く案では、描画側で補う余地も残ります。</p>
+          <p>試作の図に参照書体の画像は含めていません。元の原稿、レビュー状態、公開フォントには書き込みません。</p>
+        </section>
+      </div>
+      <p id="sources"></p>
+    </details>
+    <footer>
+      <span>moji ・ 文選明朝 / 文選ゴシック</span>
+      <a href="https://github.com/sorane-dev/moji/tree/feat/kage-proof/scripts">検査コード</a>
+      <a href="https://github.com/sorane-dev/moji/issues/62">ウェイトの検証 #62</a>
+      <a href="https://github.com/sorane-dev/moji/pull/68">CFF 出力 #68</a>
+    </footer>
+  </article>
+</main>
+<script src="data.js"></script><script src="book.js"></script>
+</body>
+</html>
