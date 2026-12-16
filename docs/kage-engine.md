@@ -759,3 +759,48 @@ Stage 17 までのフォントは `vhea` / `vmtx` を出力していたものの
    - **FreeType 全置換ペア・全対象検証**: 全 5 フォントの `face[0]` について `GSUB vert` 全 178 組の置換元＋置換先 **計 356 GID** を `FT_LOAD_VERTICAL_LAYOUT | FT_LOAD_RENDER`（48px）でラスタライズし、全書体で **`ft_errors = 0`・`zero_vert_adv = 0`・`non_empty = 356/356`・`kanji_vert_adv = 3072`** を確認した。
    - **ヘッドレス Chromium（`writing-mode: vertical-rl`・OTS・視覚検査）**: `S17_Mincho_OTC`（Before）および Stage 18 4 書体（`S18_Mincho_Clean_OTC`・`S18_Mincho_Std_OTC`・`S18_Gothic_Clean_OTC`・`S18_Mincho_TTF`）を `@font-face` で同時ロードし、`document.fonts.load` 全書体 `:1` 完了・**`OTS parsing error = 0` 件** を確認した。標準の `text-orientation: mixed`（指定なし）で括弧類・句読点（`、。`）・小書き仮名・長音符（`ー`）・組文字（`㍻㋿㍿`）・波ダッシュ（`〜～`）が正しく縦組配置され、`text-orientation: upright` 帯（`漢－＜＞←↑漢；：＝―…‥`）でも `vo = R` 記号が立位を保ち、`font-feature-settings: "vert" 1` 帯でも矢印・罫線の二重 180° 回転が一切生じないことを目視確認した。
 
+---
+
+## Stage 19: 個別グリフ品質パッチ拡充（IVS 異体字エイリアス修復・AI GJ 精緻化・70k ゲート検証）
+
+Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本体の汎用規則ではなく個別の KAGE 定義不備に起因する品質課題（IVS 異体字の単一グリフエイリアス縮退、AI GJ の宣言済み・近接 T-Gap 破損）を対象に、公的 GlyphWiki オーバーレイと AI GJ カタログを拡充・厳格検証した。
+
+### 1. パッチ探索・自動修復ロジックの高度化 (`crates/moji-kage-eval/src/public_patches.rs` / `moji-kage-cli`)
+- **IVS 異体字エイリアス修復パス (`run_ivs_alias_fix_pass`, `PatchCategory::IvsAliasFix`)**:
+  - 同一基底 Unicode の IVS グループ内で参照側が別字形（`ref_pair_iou < 0.92`）にもかかわらず生成側が縮退・混同している単一ターゲットのエイリアス定義を検出し、公的 GlyphWiki の兄弟異体字定義で置換候補を探索した。
+  - 明朝・ゴシック双方で全ペアが非縮退（`< 0.95`）・T-Gap 非増加・位相エラー（`missing_marks` / `opened_counters` / `new_counters`）非悪化、`own_iou_after >= 0.35` かつ `+0.02` 以上の改善を満たし、かつ位置指定部品サフィックス（`-01`..`-05`, `-08`..`-13`）を除外した候補のみを採用可能とするガードレールを設けた。
+- **宣言済み・近接 T-Gap と AI GJ 修復パス (`run_ai_gj_tgap_repair`, `--repair-ai-gj`)**:
+  - `point_touches_curve_or_sweep` を導入し、直線だけでなく `VertSweep` / `Bend` / `QuadCurve` / `OtsuCurve` / `CubicCurve` へ接続している終端の偽陽性クリアを防止した。
+  - `DeclaredTGap` に対して非負 IoU (`mincho_iou_delta_mean >= 0.0`)、一般公的 `ProximityTGap` に対して `(5.0, 6.5)` 上限を維持したうえで、`audit-public-patches --repair-ai-gj` により AI GJ 2,706 字の宣言済み・近接 T-Gap 修復を独立検証する CLI パイプラインを追加した。
+
+### 2. 全候補のリファレンス目視照合と採否キュレーション
+- **公的 KAGE パッチ (`data/public-kage-patches.json`: 計 `57` 件)**:
+  - 候補 65 件および PR #59 既存パッチ 8 件すべてについて IPAmj / ACGJM リファレンス画像と Before / After（明朝・ゴシック）を目視照合し、**PR #59 既存 8 件**（`oob_coords: 1`, `declared_t_gap: 7`）＋ **検証済み新規 `ivs_alias_fix` 49 件**の計 **`57` 件**を採用した。
+  - リファレンス照合により、意図的な部品間隙（`广`/`広` 屋根と内部・`艹` 縦画下端・`壽` `寸` 等）を潰す近接 T-Gap 6 件、非対称ウロコを生じる宣言 T-Code クリア 1 件（`u8c50-01-var-003`）、および対立バリアントを逆転させる IVS 候補 4 件（`jmj-000184`, `jmj-011225`, `jmj-031960`, `jmj-056904`）の計 11 件の偽陽性を除外し、同傾向の再発を防ぐ閾値を `public_patches.rs` へ反映した。
+- **共有部品プロファイル (`data/part-substitution-profiles.json`: `approved-tgap`)**:
+  - 目視照合で新規複数ターゲット部品候補がすべて除外されたため、`approved-tgap` は検証済みの共有部品 3 件（`u7a74-03`, `u7a74-03@11`, `u5b80-03@8`; `957` 字 / `961` ヒット）と 100% 同期しており、`inspect-parts` にて **`diagnostics = 0`** を確認した。
+- **AI GJ カタログ (`crates/moji-kage-editor/public/gj-catalog.json`: 計 `10` 件修復)**:
+  - `--repair-ai-gj` が抽出した 11 件の T-Gap 修復候補を目視検証し、短画の過延長で不自然な突起を生じた 1 件（`jgj-008400`）を除外した **`10` 件**（`jgj-002226`, `jgj-002990`, `jgj-005694`, `jgj-006632`, `jgj-006981`, `jgj-007574`, `jgj-008371`, `jgj-008632`, `jgj-008644`, `jgj-008829`）を反映した（2,709 エントリ維持・メタデータ無変更）。
+
+### 3. 全 70,204 字 Before / After 品質ゲート & 70,387 字 `.otc` リリース検証結果
+- `quality-audit`（`step4-baseline2` vs `step4-stage19-qa-after`, `applied = 57`, `skipped_upstream_changed = 0`）で全コホート・全評価軸において**リグレッション 0 件**・有意な改善を確認した:
+
+  | 評価軸 | 指標 | Before (`step4-baseline2`) | After (`Stage 19`) | 差分 |
+  | --- | --- | ---: | ---: | ---: |
+  | **`overall_all` (`N=70,204`)** | `mean_iou_128` | `0.52151` | **`0.52159`** | **`+0.00008`** |
+  | **`overall_all`** | `topo_error_glyphs` | `22,162` | **`22,158`** | **`-4`** |
+  | **`overall_all`** | `t_gap` (`decl` / `prox` / `total`) | `29` / `1,148` / `1,177` | **`26` / `1,146` / `1,172`** | **`-3` / `-2` / `-5`** |
+  | **`overall_all`** | `opened_counters` / `new_counters` | `2,847` / `36,567` | **`2,846` / `36,559`** | **`-1` / `-8`** |
+  | **`overall_all`** | `gothic_t_gap_glyphs` | `567` | **`563`** | **`-4`** |
+  | **`ivs_summary` (`8,261` ペア)** | `mincho_mean_gen_pair_iou` / `gothic` | `0.6720` / `0.7319` | **`0.6706` / `0.7306`** | **`-0.0014` / `-0.0013`** |
+  | **`ivs_summary`** | `mincho_mean_min_margin` | `+0.0159` | **`+0.0171`** | **`+0.0013`** |
+  | **`ivs_summary`** | `mincho_confused_count` | `2,861` | **`2,791`** | **`-70`** |
+  | **`ivs_summary`** | `mincho_collapsed` / `gothic_collapsed` | `59` / `108` | **`57` / `103`** | **`-2` / `-5`** |
+  | **`acgjm_ai` (`N=2,706`)** | `t_gap` (`decl` / `prox` / `total`) | `8` / `15` / `22` | **`5` / `14` / `19`** | **`-3` / `-1` / `-3`** |
+  | **`acgjm_ai`** | `gothic_t_gap_glyphs` | `15` | **`11`** | **`-4`** |
+
+- **`build_bunsen_fonts.sh --style both --format otc --remove-overlaps`（全 70,387 字 × 2 書体）**:
+  - **`Mincho Clean`** (`BunsenMincho.otc`, `27,854,916 B`): `MJ` (`60,965` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9870 / 0.9574`, `gsub_vert = 178`, `vorg = Some(880)`, `invalid_targets = 0`; `GJ` (`9,422` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9855 / 0.9474`, `gsub_vert = 0`, `invalid_targets = 0`。
+  - **`Gothic Clean`** (`BunsenGothic.otc`, `22,326,948 B`): `MJ` (`60,965` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9909 / 0.9583`, `gsub_vert = 178`, `vorg = Some(880)`, `invalid_targets = 0`; `GJ` (`9,422` 字) `draw_err = 0`, `hinted_err = 0`, `parity = 0.9915 / 0.9618`, `gsub_vert = 0`, `invalid_targets = 0`。
+
+

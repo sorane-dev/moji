@@ -15,6 +15,7 @@ use moji_kage_format::{
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use skrifa::GlyphId;
 
 use crate::EvalError;
 use crate::audit::{AuditTarget, collect_font_targets, has_oob};
@@ -313,6 +314,92 @@ fn collect_ortho_segments(strokes: &[ExpandedStroke]) -> (Vec<OrthoSeg>, Vec<Ort
 }
 
 #[inline]
+fn point_dist_to_seg_sq(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= 1e-9 {
+        return (px - ax).powi(2) + (py - ay).powi(2);
+    }
+    let t = (((px - ax) * dx + (py - ay) * dy) / len_sq).clamp(0.0, 1.0);
+    let qx = ax + t * dx;
+    let qy = ay + t * dy;
+    (px - qx).powi(2) + (py - qy).powi(2)
+}
+
+fn point_touches_curve_or_sweep(px: f64, py: f64, strokes: &[ExpandedStroke]) -> bool {
+    const MAX_SQ: f64 = 2.5 * 2.5;
+    for s in strokes {
+        match *s {
+            ExpandedStroke::Straight { .. } => {}
+            ExpandedStroke::VertSweep { p1, p2, p3, p4, .. } => {
+                if point_dist_to_seg_sq(px, py, p1.x, p1.y, p2.x, p2.y) <= MAX_SQ {
+                    return true;
+                }
+                let mut prev_x = p2.x;
+                let mut prev_y = p2.y;
+                for i in 1..=8 {
+                    let t = f64::from(i) / 8.0;
+                    let mt = 1.0 - t;
+                    let qx = mt * mt * p2.x + 2.0 * mt * t * p3.x + t * t * p4.x;
+                    let qy = mt * mt * p2.y + 2.0 * mt * t * p3.y + t * t * p4.y;
+                    if point_dist_to_seg_sq(px, py, prev_x, prev_y, qx, qy) <= MAX_SQ {
+                        return true;
+                    }
+                    prev_x = qx;
+                    prev_y = qy;
+                }
+            }
+            ExpandedStroke::Bend { p1, p2, p3, .. } => {
+                if point_dist_to_seg_sq(px, py, p1.x, p1.y, p2.x, p2.y) <= MAX_SQ
+                    || point_dist_to_seg_sq(px, py, p2.x, p2.y, p3.x, p3.y) <= MAX_SQ
+                {
+                    return true;
+                }
+            }
+            ExpandedStroke::QuadCurve { p1, p2, p3, .. }
+            | ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => {
+                let mut prev_x = p1.x;
+                let mut prev_y = p1.y;
+                for i in 1..=8 {
+                    let t = f64::from(i) / 8.0;
+                    let mt = 1.0 - t;
+                    let qx = mt * mt * p1.x + 2.0 * mt * t * p2.x + t * t * p3.x;
+                    let qy = mt * mt * p1.y + 2.0 * mt * t * p2.y + t * t * p3.y;
+                    if point_dist_to_seg_sq(px, py, prev_x, prev_y, qx, qy) <= MAX_SQ {
+                        return true;
+                    }
+                    prev_x = qx;
+                    prev_y = qy;
+                }
+            }
+            ExpandedStroke::CubicCurve { p1, p2, p3, p4, .. } => {
+                let mut prev_x = p1.x;
+                let mut prev_y = p1.y;
+                for i in 1..=10 {
+                    let t = f64::from(i) / 10.0;
+                    let mt = 1.0 - t;
+                    let qx = mt * mt * mt * p1.x
+                        + 3.0 * mt * mt * t * p2.x
+                        + 3.0 * mt * t * t * p3.x
+                        + t * t * t * p4.x;
+                    let qy = mt * mt * mt * p1.y
+                        + 3.0 * mt * mt * t * p2.y
+                        + 3.0 * mt * t * t * p3.y
+                        + t * t * t * p4.y;
+                    if point_dist_to_seg_sq(px, py, prev_x, prev_y, qx, qy) <= MAX_SQ {
+                        return true;
+                    }
+                    prev_x = qx;
+                    prev_y = qy;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[inline]
 fn point_is_oob(x: f32, y: f32) -> bool {
     !(-15.0..=215.0).contains(&x) || !(-15.0..=215.0).contains(&y)
 }
@@ -381,6 +468,16 @@ fn find_node_t_gap_snaps<S: GlyphStore>(
     store: &S,
     declared_only: bool,
 ) -> Vec<GapSnap> {
+    find_node_t_gap_snaps_with_limits(glyph, store, declared_only, 5.0, 6.5)
+}
+
+fn find_node_t_gap_snaps_with_limits<S: GlyphStore>(
+    glyph: &KageGlyph,
+    store: &S,
+    declared_only: bool,
+    prox_h_max: f64,
+    prox_v_max: f64,
+) -> Vec<GapSnap> {
     let expanded = expand_doc_glyph(glyph, store, 12);
     let (horiz, vert) = collect_ortho_segments(&expanded.strokes);
     let is_declared_head = |raw: u32| matches!(raw % 100, 2 | 32);
@@ -388,8 +485,8 @@ fn find_node_t_gap_snaps<S: GlyphStore>(
     let is_declared_vert_tail = |raw: u32| matches!(raw % 100, 2 | 32);
 
     let mut snaps = Vec::new();
-    let h_max_gap = 5.0;
-    let v_max_gap = if declared_only { 8.5 } else { 6.5 };
+    let h_max_gap = if declared_only { 10.5 } else { prox_h_max };
+    let v_max_gap = if declared_only { 10.5 } else { prox_v_max };
 
     for (entry_idx, entry) in glyph.entries.iter().enumerate() {
         let KageEntry::Stroke(s) = entry else {
@@ -458,6 +555,24 @@ fn find_node_t_gap_snaps<S: GlyphStore>(
                         });
                     }
                 }
+                if declared_only
+                    && best.is_none_or(|(g, _)| g >= 5.0)
+                    && !point_touches_curve_or_sweep(px, py, &expanded.strokes)
+                {
+                    let cleared = (code / 100) * 100;
+                    if cleared != code {
+                        snaps.push(GapSnap {
+                            entry_idx,
+                            is_head,
+                            is_horiz: true,
+                            orig_coord: pt.x,
+                            target_coord: pt.x,
+                            new_code: Some(cleared),
+                            gap: best.map_or(0.0, |(g, _)| g),
+                            declared: true,
+                        });
+                    }
+                }
             }
         }
         if is_vert {
@@ -515,6 +630,24 @@ fn find_node_t_gap_snaps<S: GlyphStore>(
                         });
                     }
                 }
+                if declared_only
+                    && best.is_none_or(|(g, _)| g >= 5.0)
+                    && !point_touches_curve_or_sweep(px, py, &expanded.strokes)
+                {
+                    let cleared = (code / 100) * 100;
+                    if cleared != code {
+                        snaps.push(GapSnap {
+                            entry_idx,
+                            is_head,
+                            is_horiz: false,
+                            orig_coord: pt.y,
+                            target_coord: pt.y,
+                            new_code: Some(cleared),
+                            gap: best.map_or(0.0, |(g, _)| g),
+                            declared: true,
+                        });
+                    }
+                }
             }
         }
     }
@@ -548,7 +681,17 @@ fn generate_tgap_candidates<S: GlyphStore>(
     store: &S,
     declared_only: bool,
 ) -> Vec<(KageGlyph, String)> {
-    let snaps = find_node_t_gap_snaps(glyph, store, declared_only);
+    generate_tgap_candidates_with_limits(glyph, store, declared_only, 5.0, 6.5)
+}
+
+fn generate_tgap_candidates_with_limits<S: GlyphStore>(
+    glyph: &KageGlyph,
+    store: &S,
+    declared_only: bool,
+    prox_h_max: f64,
+    prox_v_max: f64,
+) -> Vec<(KageGlyph, String)> {
+    let snaps = find_node_t_gap_snaps_with_limits(glyph, store, declared_only, prox_h_max, prox_v_max);
     if snaps.is_empty() {
         return Vec::new();
     }
@@ -586,13 +729,20 @@ fn generate_tgap_candidates<S: GlyphStore>(
     let mut out = Vec::new();
     let mut code_preserving_groups = 0usize;
     let mut code_preserving_snaps = 0usize;
+    let mut code_clearing_groups = 0usize;
+    let mut code_clearing_snaps = 0usize;
     for grp in &groups {
         let first = &snaps[grp[0]];
         let mut trial = glyph.clone();
         for &idx in grp {
             apply_snap(&mut trial, &snaps[idx]);
         }
-        if first.new_code.is_none() {
+        let is_clear_only =
+            (first.target_coord - first.orig_coord).abs() < 1e-4 && first.new_code.is_some();
+        if is_clear_only {
+            code_clearing_groups += 1;
+            code_clearing_snaps += grp.len();
+        } else if first.new_code.is_none() {
             code_preserving_groups += 1;
             code_preserving_snaps += grp.len();
         }
@@ -603,7 +753,24 @@ fn generate_tgap_candidates<S: GlyphStore>(
         };
         let axis_lbl = if first.is_horiz { "x" } else { "y" };
         let end_lbl = if first.is_head { "head" } else { "tail" };
-        let desc = if grp.len() == 1 {
+        let desc = if is_clear_only {
+            let new_c = first.new_code.unwrap_or(0);
+            if grp.len() == 1 {
+                format!(
+                    "Clear false declared T-junction code on stroke #{} {end_lbl} -> {new_c}",
+                    first.entry_idx
+                )
+            } else {
+                let ids: Vec<String> = grp
+                    .iter()
+                    .map(|&idx| format!("#{}", snaps[idx].entry_idx))
+                    .collect();
+                format!(
+                    "Clear false declared T-junction code on paired strokes [{}] {end_lbl} -> {new_c}",
+                    ids.join(",")
+                )
+            }
+        } else if grp.len() == 1 {
             format!(
                 "Snap {kind_lbl} stroke #{} {end_lbl} {axis_lbl}->{:.0} (gap {:.1})",
                 first.entry_idx, first.target_coord, first.gap
@@ -634,6 +801,19 @@ fn generate_tgap_candidates<S: GlyphStore>(
             format!("Snap {code_preserving_snaps} T-junction endpoints simultaneously"),
         ));
     }
+    if code_clearing_groups >= 2 {
+        let mut trial = glyph.clone();
+        for snap in snaps
+            .iter()
+            .filter(|s| s.new_code.is_some() && (s.target_coord - s.orig_coord).abs() < 1e-4)
+        {
+            apply_snap(&mut trial, snap);
+        }
+        out.push((
+            trial,
+            format!("Clear {code_clearing_snaps} false declared T-junction codes simultaneously"),
+        ));
+    }
     out
 }
 
@@ -642,6 +822,7 @@ enum PatchCategory {
     OobCoords,
     DeclaredTGap,
     ProximityTGap,
+    IvsAliasFix,
 }
 
 impl PatchCategory {
@@ -650,6 +831,7 @@ impl PatchCategory {
             Self::OobCoords => "oob_coords",
             Self::DeclaredTGap => "declared_t_gap",
             Self::ProximityTGap => "proximity_t_gap",
+            Self::IvsAliasFix => "ivs_alias_fix",
         }
     }
 }
@@ -760,7 +942,7 @@ fn passes_aggregate_gate(category: PatchCategory, m: &PatchVerificationMetrics) 
                 && m.declared_t_gaps_after <= m.declared_t_gaps_before
                 && m.t_gaps_after <= m.t_gaps_before
                 && m.gothic_t_gaps_after <= m.gothic_t_gaps_before
-                && m.mincho_iou_delta_mean >= -0.0002
+                && m.mincho_iou_delta_mean >= 0.0
         }
         PatchCategory::ProximityTGap => {
             (m.opened_counters_after < m.opened_counters_before
@@ -771,6 +953,12 @@ fn passes_aggregate_gate(category: PatchCategory, m: &PatchVerificationMetrics) 
                 && m.t_gaps_after <= m.t_gaps_before
                 && m.gothic_t_gaps_after <= m.gothic_t_gaps_before
                 && m.mincho_iou_delta_mean >= 0.0
+        }
+        PatchCategory::IvsAliasFix => {
+            m.declared_t_gaps_after <= m.declared_t_gaps_before
+                && m.t_gaps_after <= m.t_gaps_before
+                && m.gothic_t_gaps_after <= m.gothic_t_gaps_before
+                && m.mincho_iou_delta_mean >= 0.02
         }
     }
 }
@@ -1169,7 +1357,7 @@ pub fn run_public_patch_audit(
                     PatchCategory::ProximityTGap => {
                         generate_tgap_candidates(&cur_glyph, &ro_store, false)
                     }
-                    PatchCategory::OobCoords => Vec::new(),
+                    PatchCategory::OobCoords | PatchCategory::IvsAliasFix => Vec::new(),
                 };
                 for (tg, why) in produced {
                     trials.push((cat, tg, why));
@@ -1295,6 +1483,22 @@ pub fn run_public_patch_audit(
         }
     }
 
+    run_ivs_alias_fix_pass(
+        store,
+        ipamj,
+        &public_targets,
+        &base_metrics,
+        &node_to_targets,
+        &mut ref_cache,
+        &mut working_patches,
+        &mut patches,
+        &mut unique_affected,
+        &mut by_category,
+        &mut visual_samples,
+        &m_opts,
+        &g_opts,
+    )?;
+
     // Sort patches for clean upstream review: OOB & multi-glyph fixes first.
     patches.sort_by(|a, b| {
         b.metrics
@@ -1371,7 +1575,7 @@ pub fn run_public_patch_audit(
     }
     md.flush()?;
 
-    // Render Before/After contact sheets for Mincho & Gothic across top 24 highest-impact patches.
+    // Render Before/After contact sheets for Mincho & Gothic across top 40 highest-impact patches.
     if !visual_samples.is_empty() {
         visual_samples.sort_by(|a, b| {
             b.score.cmp(&a.score).then_with(|| {
@@ -1381,7 +1585,7 @@ pub fn run_public_patch_audit(
             })
         });
         visual_samples.dedup_by_key(|s| s.target_idx);
-        let top_n = visual_samples.len().min(24);
+        let top_n = visual_samples.len().min(40);
         let patched_all = PatchedStore {
             base: store,
             patches: &working_patches,
@@ -1486,6 +1690,832 @@ pub fn run_public_patch_audit(
     })
 }
 
+fn resolve_alias_leaf<'a>(store: &'a MemoryGlyphStore, mut name: &'a str) -> &'a str {
+    for _ in 0..6 {
+        let Some(raw) = store.get(name) else {
+            break;
+        };
+        let trimmed = raw.trim();
+        if !trimmed.contains('$')
+            && let Some(rest) = trimmed.strip_prefix("99:0:0:0:0:200:200:")
+        {
+            let next = rest.split(':').next().unwrap_or(rest).trim();
+            if !next.is_empty() && next != name {
+                name = next;
+                continue;
+            }
+        }
+        break;
+    }
+    name
+}
+
+struct IvsRenderSlot {
+    t_idx: usize,
+    ref_128: Vec<u8>,
+    ref_c: usize,
+    m_128: Vec<u8>,
+    g_128: Vec<u8>,
+    own_iou: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_ivs_alias_fix_pass(
+    store: &MemoryGlyphStore,
+    ipamj: &RefFont,
+    public_targets: &[AuditTarget],
+    base_metrics: &[Option<TargetMetrics>],
+    node_to_targets: &HashMap<String, Vec<usize>>,
+    ref_cache: &mut HashMap<usize, (Vec<u8>, usize)>,
+    working_patches: &mut HashMap<String, String>,
+    patches: &mut Vec<PublicKagePatch>,
+    unique_affected: &mut HashSet<usize>,
+    by_category: &mut BTreeMap<String, usize>,
+    visual_samples: &mut Vec<VisualSample>,
+    m_opts: &RenderOptions,
+    g_opts: &GothicRenderOptions,
+) -> Result<(), EvalError> {
+    let gid_to_tidx: HashMap<u32, usize> = public_targets
+        .iter()
+        .enumerate()
+        .filter(|(idx, t)| t.source == SourceSet::Ipamj && base_metrics[*idx].is_some())
+        .map(|(idx, t)| (t.gid.to_u32(), idx))
+        .collect();
+    if gid_to_tidx.is_empty() {
+        return Ok(());
+    }
+
+    let cmap_by_char: HashMap<char, GlyphId> = ipamj.codepoint_mappings().collect();
+    let ivs_map = ipamj.ivs_entries();
+    let mut groups: Vec<(char, Vec<(String, usize)>)> = Vec::new();
+    for (&base_ch, variants) in ivs_map {
+        let mut seen_gids: BTreeMap<u32, (String, usize)> = BTreeMap::new();
+        if let Some(&base_gid) = cmap_by_char.get(&base_ch)
+            && let Some(&t_idx) = gid_to_tidx.get(&base_gid.to_u32())
+        {
+            seen_gids.insert(base_gid.to_u32(), ("base".to_string(), t_idx));
+        }
+        for &(vs, ivs_gid) in variants {
+            if let Some(&t_idx) = gid_to_tidx.get(&ivs_gid.to_u32()) {
+                seen_gids
+                    .entry(ivs_gid.to_u32())
+                    .or_insert_with(|| (format!("U+{:04X}", vs as u32), t_idx));
+            }
+        }
+        if seen_gids.len() >= 2 {
+            groups.push((base_ch, seen_gids.into_values().collect()));
+        }
+    }
+    groups.sort_by_key(|(base_ch, _)| *base_ch as u32);
+    if groups.is_empty() {
+        return Ok(());
+    }
+
+    // Parallel quick-scan of all IVS groups under working_patches to locate only collapsed/confused groups.
+    let flagged_indices: Vec<usize> = {
+        let ro_store = PatchedStore {
+            base: store,
+            patches: working_patches,
+            trial: None,
+        };
+        let flags: Vec<Result<Option<usize>, EvalError>> = groups
+            .par_iter()
+            .enumerate()
+            .map(|(g_idx, (_, vars))| {
+                let mut masks = Vec::with_capacity(vars.len());
+                for (_, t_idx) in vars {
+                    let t = &public_targets[*t_idx];
+                    let ref_path = ipamj.extract_kage_outline(t.gid)?;
+                    if ref_path.elements().is_empty() {
+                        continue;
+                    }
+                    let ref_128 = rasterize_kage_path(&ref_path, 128);
+                    let exp = expand_glyph(&ro_store, &t.kage_name, m_opts.max_depth);
+                    if exp.strokes.is_empty() {
+                        continue;
+                    }
+                    let m_path = render_strokes(&exp.strokes, m_opts).unwrap_or_default();
+                    let m_128 = rasterize_kage_path(&m_path, 128);
+                    let g_path = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
+                    let g_128 = rasterize_kage_path(&g_path, 128);
+                    let (own_iou, _) = compute_ious(&m_128, &ref_128);
+                    masks.push((ref_128, m_128, g_128, own_iou));
+                }
+                for i in 0..masks.len() {
+                    for j in (i + 1)..masks.len() {
+                        let (ref_pair, _) = compute_ious(&masks[i].0, &masks[j].0);
+                        let (m_pair, _) = compute_ious(&masks[i].1, &masks[j].1);
+                        let (g_pair, _) = compute_ious(&masks[i].2, &masks[j].2);
+                        let (cross_ab, _) = compute_ious(&masks[i].1, &masks[j].0);
+                        let (cross_ba, _) = compute_ious(&masks[j].1, &masks[i].0);
+                        let min_margin = (masks[i].3 - cross_ab).min(masks[j].3 - cross_ba);
+                        let collapsed = ref_pair < 0.92 && (m_pair >= 0.96 || g_pair >= 0.96);
+                        let sev_confused = ref_pair < 0.90 && min_margin <= -0.05;
+                        if collapsed || sev_confused {
+                            return Ok(Some(g_idx));
+                        }
+                    }
+                }
+                Ok(None)
+            })
+            .collect();
+        let mut out = Vec::new();
+        for item in flags {
+            if let Some(idx) = item? {
+                out.push(idx);
+            }
+        }
+        out
+    };
+    if flagged_indices.is_empty() {
+        return Ok(());
+    }
+
+    let mut uhex_to_siblings: HashMap<String, Vec<String>> = HashMap::new();
+    for name in store.names() {
+        if name.contains('@') || name.ends_with("-vert") || !name.starts_with('u') {
+            continue;
+        }
+        if matches!(
+            name.split('-').nth(1),
+            Some("01" | "02" | "03" | "04" | "05" | "08" | "09" | "10" | "11" | "12" | "13")
+        ) {
+            continue;
+        }
+        let head = name.split('-').next().unwrap_or(name);
+        if head.len() >= 5 && head[1..].bytes().all(|b| b.is_ascii_hexdigit()) {
+            uhex_to_siblings
+                .entry(head.to_string())
+                .or_default()
+                .push(name.to_string());
+        }
+    }
+    for list in uhex_to_siblings.values_mut() {
+        list.sort_unstable();
+        list.dedup();
+    }
+
+    for g_idx in flagged_indices {
+        let (base_ch, vars) = &groups[g_idx];
+        let base_hex = format!("u{:04x}", *base_ch as u32);
+        let base_cp_str = format!("U+{:04X}", *base_ch as u32);
+
+        let mut slots: Vec<IvsRenderSlot> = Vec::with_capacity(vars.len());
+        let mut slot_vars: Vec<String> = Vec::with_capacity(vars.len());
+        for (var_lbl, t_idx) in vars {
+            let t = &public_targets[*t_idx];
+            if let std::collections::hash_map::Entry::Vacant(e) = ref_cache.entry(*t_idx) {
+                let ref_path = ipamj.extract_kage_outline(t.gid)?;
+                if ref_path.elements().is_empty() {
+                    continue;
+                }
+                let ref_128 = rasterize_kage_path(&ref_path, 128);
+                let (ref_c, _) = count_enclosed_counters(&ref_128, 128);
+                e.insert((ref_128, ref_c));
+            }
+            let (ref_128, ref_c) = ref_cache[t_idx].clone();
+            let ro_store = PatchedStore {
+                base: store,
+                patches: working_patches,
+                trial: None,
+            };
+            let exp = expand_glyph(&ro_store, &t.kage_name, m_opts.max_depth);
+            if exp.strokes.is_empty() {
+                continue;
+            }
+            let m_path = render_strokes(&exp.strokes, m_opts).unwrap_or_default();
+            let m_128 = rasterize_kage_path(&m_path, 128);
+            let g_path = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
+            let g_128 = rasterize_kage_path(&g_path, 128);
+            let (own_iou, _) = compute_ious(&m_128, &ref_128);
+            slots.push(IvsRenderSlot {
+                t_idx: *t_idx,
+                ref_128,
+                ref_c,
+                m_128,
+                g_128,
+                own_iou,
+            });
+            slot_vars.push(var_lbl.clone());
+        }
+        if slots.len() < 2 {
+            continue;
+        }
+
+        for _pass in 0..2 {
+            let mut changed_in_group = false;
+            for pos in 0..slots.len() {
+                let t_idx = slots[pos].t_idx;
+                let t_kage = public_targets[t_idx].kage_name.clone();
+                if working_patches.contains_key(&t_kage)
+                    || node_to_targets.get(&t_kage).map_or(0, Vec::len) != 1
+                {
+                    continue;
+                }
+                let Some(orig_raw) = store.get_exact(&t_kage).map(str::to_string) else {
+                    continue;
+                };
+
+                // Collect pair baselines involving `pos`.
+                struct PairBase {
+                    other_pos: usize,
+                    ref_pair: f64,
+                    old_margin: f64,
+                    was_bad: bool,
+                }
+                let mut pair_bases = Vec::with_capacity(slots.len() - 1);
+                let mut any_bad = false;
+                let mut old_min_margin = f64::INFINITY;
+                for other_pos in 0..slots.len() {
+                    if other_pos == pos {
+                        continue;
+                    }
+                    let (ref_pair, _) =
+                        compute_ious(&slots[pos].ref_128, &slots[other_pos].ref_128);
+                    let (m_pair, _) = compute_ious(&slots[pos].m_128, &slots[other_pos].m_128);
+                    let (g_pair, _) = compute_ious(&slots[pos].g_128, &slots[other_pos].g_128);
+                    let (cross_ab, _) =
+                        compute_ious(&slots[pos].m_128, &slots[other_pos].ref_128);
+                    let (cross_ba, _) =
+                        compute_ious(&slots[other_pos].m_128, &slots[pos].ref_128);
+                    let old_margin =
+                        (slots[pos].own_iou - cross_ab).min(slots[other_pos].own_iou - cross_ba);
+                    let collapsed = ref_pair < 0.92 && (m_pair >= 0.96 || g_pair >= 0.96);
+                    let sev_confused = ref_pair < 0.90 && old_margin <= -0.05;
+                    let was_bad = collapsed || sev_confused;
+                    any_bad |= was_bad;
+                    if ref_pair < 0.92 {
+                        old_min_margin = old_min_margin.min(old_margin);
+                    }
+                    pair_bases.push(PairBase {
+                        other_pos,
+                        ref_pair,
+                        old_margin,
+                        was_bad,
+                    });
+                }
+                if !any_bad {
+                    continue;
+                }
+                if !old_min_margin.is_finite() {
+                    old_min_margin = 0.0;
+                }
+
+                let cur_before = {
+                    let ro_store = PatchedStore {
+                        base: store,
+                        patches: working_patches,
+                        trial: None,
+                    };
+                    evaluate_target_with_store(
+                        &ro_store,
+                        &t_kage,
+                        &slots[pos].ref_128,
+                        slots[pos].ref_c,
+                        m_opts,
+                        g_opts,
+                    )
+                };
+                let Some(cur_before) = cur_before else {
+                    continue;
+                };
+
+                let mut cand_sibs: Vec<String> = Vec::new();
+                let mut seen_sibs: HashSet<String> = HashSet::new();
+                let var_lbl = &slot_vars[pos];
+                if let Some(vs_hex) = var_lbl.strip_prefix("U+") {
+                    let exact_sib = format!("{base_hex}-u{}", vs_hex.to_ascii_lowercase());
+                    if store.get(&exact_sib).is_some() && seen_sibs.insert(exact_sib.clone()) {
+                        let resolved = resolve_alias_leaf(store, &exact_sib);
+                        cand_sibs.push(exact_sib.clone());
+                        if resolved != exact_sib
+                            && store.get(resolved).is_some()
+                            && seen_sibs.insert(resolved.to_string())
+                        {
+                            cand_sibs.push(resolved.to_string());
+                        }
+                    }
+                }
+                if let Some(sibs) = uhex_to_siblings.get(&base_hex) {
+                    for s in sibs {
+                        if seen_sibs.insert(s.clone()) {
+                            cand_sibs.push(s.clone());
+                        }
+                    }
+                }
+
+                let orig_leaf = resolve_alias_leaf(store, &t_kage);
+                struct BestIvsCand {
+                    sib: String,
+                    cand_raw: String,
+                    after_metrics: TargetMetrics,
+                    summary: PatchVerificationMetrics,
+                    m_128: Vec<u8>,
+                    g_128: Vec<u8>,
+                    fixed_pairs: usize,
+                    new_min_margin: f64,
+                    score: (usize, i64, i64),
+                }
+                let mut best: Option<BestIvsCand> = None;
+
+                for sib in cand_sibs {
+                    let cand_raw = format!("99:0:0:0:0:200:200:{sib}");
+                    if cand_raw == orig_raw
+                        || store.get(&sib).is_some_and(|r| r == orig_raw)
+                        || resolve_alias_leaf(store, &sib) == orig_leaf
+                    {
+                        continue;
+                    }
+                    let cand_after = {
+                        let trial_store = PatchedStore {
+                            base: store,
+                            patches: working_patches,
+                            trial: Some((t_kage.as_str(), cand_raw.as_str())),
+                        };
+                        evaluate_target_with_store(
+                            &trial_store,
+                            &t_kage,
+                            &slots[pos].ref_128,
+                            slots[pos].ref_c,
+                            m_opts,
+                            g_opts,
+                        )
+                    };
+                    let Some(cand_after) = cand_after else {
+                        continue;
+                    };
+                    if !passes_hard_per_target(&cur_before, &cand_after)
+                        || cand_after.decl_tgaps() > cur_before.decl_tgaps()
+                        || cand_after.t_gaps() > cur_before.t_gaps()
+                        || cand_after.g_tgaps() > cur_before.g_tgaps()
+                        || cand_after.iou_128 < 0.35
+                        || cand_after.iou_128 < cur_before.iou_128 + 0.02
+                    {
+                        continue;
+                    }
+
+                    let (cand_m128, cand_g128) = {
+                        let trial_store = PatchedStore {
+                            base: store,
+                            patches: working_patches,
+                            trial: Some((t_kage.as_str(), cand_raw.as_str())),
+                        };
+                        let exp = expand_glyph(&trial_store, &t_kage, m_opts.max_depth);
+                        let mp = render_strokes(&exp.strokes, m_opts).unwrap_or_default();
+                        let gp = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
+                        (rasterize_kage_path(&mp, 128), rasterize_kage_path(&gp, 128))
+                    };
+
+                    let mut ok = true;
+                    let mut fixed_pairs = 0usize;
+                    let mut new_min_margin = f64::INFINITY;
+                    for pb in &pair_bases {
+                        if pb.ref_pair >= 0.92 {
+                            continue;
+                        }
+                        let other = &slots[pb.other_pos];
+                        let (new_m_pair, _) = compute_ious(&cand_m128, &other.m_128);
+                        let (new_g_pair, _) = compute_ious(&cand_g128, &other.g_128);
+                        if new_m_pair >= 0.95 || new_g_pair >= 0.95 {
+                            ok = false;
+                            break;
+                        }
+                        let (cross_ab, _) = compute_ious(&cand_m128, &other.ref_128);
+                        let (cross_ba, _) = compute_ious(&other.m_128, &slots[pos].ref_128);
+                        let new_margin =
+                            (cand_after.iou_128 - cross_ab).min(other.own_iou - cross_ba);
+                        if (pb.old_margin > 0.0 && new_margin <= 0.0)
+                            || new_margin + 0.005 < pb.old_margin
+                        {
+                            ok = false;
+                            break;
+                        }
+                        new_min_margin = new_min_margin.min(new_margin);
+                        if pb.was_bad && new_margin >= pb.old_margin + 0.02 && new_margin > 0.0 {
+                            fixed_pairs += 1;
+                        }
+                    }
+                    if !ok || fixed_pairs == 0 {
+                        continue;
+                    }
+                    if !new_min_margin.is_finite() {
+                        new_min_margin = 0.0;
+                    }
+                    let summary = summarize_pair(&[cur_before], &[cand_after]);
+                    if !passes_aggregate_gate(PatchCategory::IvsAliasFix, &summary) {
+                        continue;
+                    }
+                    let score = (
+                        fixed_pairs,
+                        ((new_min_margin - old_min_margin) * 1_000_000.0).round() as i64,
+                        ((cand_after.iou_128 - cur_before.iou_128) * 1_000_000.0).round() as i64,
+                    );
+                    if best.as_ref().is_none_or(|b| score > b.score) {
+                        best = Some(BestIvsCand {
+                            sib,
+                            cand_raw,
+                            after_metrics: cand_after,
+                            summary,
+                            m_128: cand_m128,
+                            g_128: cand_g128,
+                            fixed_pairs,
+                            new_min_margin,
+                            score,
+                        });
+                    }
+                }
+
+                if let Some(win) = best {
+                    let iou_gain = win.after_metrics.iou_128 - cur_before.iou_128;
+                    let reason = format!(
+                        "Resolve IVS {base_cp_str} ({var_lbl}) alias collapse via public sibling {} (own IoU {:.4}->{:.4}, min_margin {:+.4}->{:+.4})",
+                        win.sib,
+                        cur_before.iou_128,
+                        win.after_metrics.iou_128,
+                        old_min_margin,
+                        win.new_min_margin
+                    );
+                    working_patches.insert(t_kage.clone(), win.cand_raw.clone());
+                    slots[pos].m_128 = win.m_128;
+                    slots[pos].g_128 = win.g_128;
+                    slots[pos].own_iou = win.after_metrics.iou_128;
+                    unique_affected.insert(t_idx);
+                    *by_category
+                        .entry(PatchCategory::IvsAliasFix.as_str().to_string())
+                        .or_insert(0) += 1;
+                    visual_samples.push(VisualSample {
+                        target_idx: t_idx,
+                        node_name: win.sib.clone(),
+                        category: PatchCategory::IvsAliasFix,
+                        score: 1000
+                            + win.fixed_pairs * 200
+                            + (iou_gain.max(0.0) * 1000.0) as usize,
+                        before_iou: cur_before.iou_128,
+                        after_iou: win.after_metrics.iou_128,
+                        gap_gain: win.fixed_pairs,
+                    });
+                    patches.push(PublicKagePatch {
+                        upstream_url: upstream_wiki_url(&t_kage),
+                        kage_name: t_kage.clone(),
+                        category: PatchCategory::IvsAliasFix.as_str().to_string(),
+                        before_kage: orig_raw,
+                        after_kage: win.cand_raw,
+                        reason,
+                        affected_targets: 1,
+                        sample_targets: vec![t_kage],
+                        metrics: win.summary,
+                    });
+                    changed_in_group = true;
+                }
+            }
+            if !changed_in_group {
+                break;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AiGjRepairItem {
+    pub kage_name: String,
+    pub match_kind: String,
+    pub cp: String,
+    pub upstream_url: String,
+    pub before_kage: String,
+    pub after_kage: String,
+    pub reason: String,
+    pub metrics: PatchVerificationMetrics,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AiGjRepairReport {
+    pub ai_targets_scanned: usize,
+    pub flagged_targets: usize,
+    pub repaired_count: usize,
+    pub items: Vec<AiGjRepairItem>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_ai_gj_tgap_repair(
+    store: &MemoryGlyphStore,
+    acgjm: &RefFont,
+    ai_match_kinds: &HashMap<String, String>,
+    mincho_params: &MinchoParams,
+    gothic_params: &GothicParams,
+    out_dir: &Path,
+) -> Result<AiGjRepairReport, EvalError> {
+    fs::create_dir_all(out_dir)?;
+
+    let (gj_targets, _) = collect_font_targets(store, acgjm, SourceSet::Acgjm, Some(ai_match_kinds));
+    let ai_targets: Vec<AuditTarget> = gj_targets
+        .into_iter()
+        .filter(|t| t.match_kind.starts_with("ai_jgj_"))
+        .collect();
+    let ai_targets_scanned = ai_targets.len();
+
+    let m_opts = RenderOptions {
+        params: *mincho_params,
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+    let g_opts = GothicRenderOptions {
+        params: *gothic_params,
+        max_depth: 12,
+        remove_overlaps: false,
+    };
+
+    struct FlaggedAiGj {
+        idx: usize,
+        ref_128: Vec<u8>,
+        ref_c: usize,
+        init_metrics: TargetMetrics,
+    }
+
+    let scanned: Vec<Result<Option<FlaggedAiGj>, EvalError>> = ai_targets
+        .par_iter()
+        .enumerate()
+        .map(|(idx, t)| {
+            let ref_path = acgjm.extract_kage_outline(t.gid)?;
+            if ref_path.elements().is_empty() {
+                return Ok(None);
+            }
+            let ref_128 = rasterize_kage_path(&ref_path, 128);
+            let (ref_c, _) = count_enclosed_counters(&ref_128, 128);
+            let Some(m) = evaluate_target_with_store(
+                store,
+                &t.kage_name,
+                &ref_128,
+                ref_c,
+                &m_opts,
+                &g_opts,
+            ) else {
+                return Ok(None);
+            };
+            if m.m_decl > 0 || m.m_prox > 0 || m.g_decl > 0 || m.g_prox > 0 || m.topo.opened_counters > 0 {
+                Ok(Some(FlaggedAiGj {
+                    idx,
+                    ref_128,
+                    ref_c,
+                    init_metrics: m,
+                }))
+            } else {
+                Ok(None)
+            }
+        })
+        .collect();
+
+    let mut flagged = Vec::new();
+    for item in scanned {
+        if let Some(v) = item? {
+            flagged.push(v);
+        }
+    }
+    let flagged_targets = flagged.len();
+    let empty_patches: HashMap<String, String> = HashMap::new();
+    let mut items = Vec::new();
+    let mut m_vis_bufs = Vec::new();
+    let mut g_vis_bufs = Vec::new();
+
+    for FlaggedAiGj {
+        idx,
+        ref_128,
+        ref_c,
+        init_metrics,
+    } in flagged
+    {
+        let t = &ai_targets[idx];
+        let Some(orig_raw) = store.get_exact(&t.kage_name).map(str::to_string) else {
+            continue;
+        };
+
+        let mut cur_raw = orig_raw.clone();
+        let mut step_before = init_metrics;
+        let mut reasons = Vec::new();
+        let mut seen_raws = HashSet::new();
+        seen_raws.insert(cur_raw.clone());
+
+        let mut cats = Vec::new();
+        if init_metrics.decl_tgaps() > 0 {
+            cats.push(PatchCategory::DeclaredTGap);
+        }
+        if init_metrics.m_prox > 0 || init_metrics.g_prox > 0 || init_metrics.topo.opened_counters > 0 {
+            cats.push(PatchCategory::ProximityTGap);
+        }
+
+        for _round in 0..4 {
+            let Ok(cur_glyph) = parse_kage_doc(&cur_raw) else {
+                break;
+            };
+            let trial_store = PatchedStore {
+                base: store,
+                patches: &empty_patches,
+                trial: Some((t.kage_name.as_str(), cur_raw.as_str())),
+            };
+            let mut trials = Vec::new();
+            for &cat in &cats {
+                let cands = match cat {
+                    PatchCategory::DeclaredTGap => {
+                        generate_tgap_candidates_with_limits(&cur_glyph, &trial_store, true, 10.0, 10.0)
+                    }
+                    PatchCategory::ProximityTGap => {
+                        generate_tgap_candidates_with_limits(&cur_glyph, &trial_store, false, 10.0, 10.0)
+                    }
+                    PatchCategory::OobCoords | PatchCategory::IvsAliasFix => Vec::new(),
+                };
+                for (tg, why) in cands {
+                    trials.push((cat, tg, why));
+                }
+            }
+            if trials.is_empty() {
+                break;
+            }
+
+            let mut best_round: Option<(
+                String,
+                String,
+                TargetMetrics,
+                PatchVerificationMetrics,
+            )> = None;
+            for (cat, trial_g, why) in trials {
+                let cand_raw = trial_g.to_kage_string();
+                if !seen_raws.insert(cand_raw.clone()) || parse_kage_doc(&cand_raw).is_err() {
+                    continue;
+                }
+                let cand_store = PatchedStore {
+                    base: store,
+                    patches: &empty_patches,
+                    trial: Some((t.kage_name.as_str(), cand_raw.as_str())),
+                };
+                let Some(cand_after) = evaluate_target_with_store(
+                    &cand_store,
+                    &t.kage_name,
+                    &ref_128,
+                    ref_c,
+                    &m_opts,
+                    &g_opts,
+                ) else {
+                    continue;
+                };
+                if !passes_hard_per_target(&step_before, &cand_after) {
+                    continue;
+                }
+                let summary = summarize_pair(&[step_before], &[cand_after]);
+                let min_diou = if cat == PatchCategory::DeclaredTGap {
+                    -0.0018
+                } else {
+                    0.0
+                };
+                let agg_ok = summary.new_counters_after <= summary.new_counters_before
+                    && summary.missing_marks_after <= summary.missing_marks_before
+                    && summary.opened_counters_after <= summary.opened_counters_before
+                    && summary.gothic_zero_ctr_after <= summary.gothic_zero_ctr_before
+                    && summary.mincho_zero_ctr_after <= summary.mincho_zero_ctr_before
+                    && summary.declared_t_gaps_after <= summary.declared_t_gaps_before
+                    && summary.t_gaps_after <= summary.t_gaps_before
+                    && summary.gothic_t_gaps_after <= summary.gothic_t_gaps_before
+                    && (summary.declared_t_gaps_after < summary.declared_t_gaps_before
+                        || summary.opened_counters_after < summary.opened_counters_before
+                        || summary.t_gaps_after + summary.gothic_t_gaps_after
+                            < summary.t_gaps_before + summary.gothic_t_gaps_before)
+                    && summary.mincho_iou_delta_mean >= min_diou;
+                if agg_ok
+                    && best_round
+                        .as_ref()
+                        .is_none_or(|b| candidate_rank(&summary) > candidate_rank(&b.3))
+                {
+                    best_round = Some((cand_raw, why, cand_after, summary));
+                }
+            }
+
+            let Some((win_raw, win_why, win_after, _)) = best_round else {
+                break;
+            };
+            cur_raw = win_raw;
+            step_before = win_after;
+            reasons.push(win_why);
+        }
+
+        if cur_raw != orig_raw {
+            let final_summary = summarize_pair(&[init_metrics], &[step_before]);
+            let exp_b = expand_glyph(store, &t.kage_name, m_opts.max_depth);
+            let after_store = PatchedStore {
+                base: store,
+                patches: &empty_patches,
+                trial: Some((t.kage_name.as_str(), cur_raw.as_str())),
+            };
+            let exp_a = expand_glyph(&after_store, &t.kage_name, m_opts.max_depth);
+
+            let mb = render_strokes(&exp_b.strokes, &m_opts).unwrap_or_default();
+            let ma = render_strokes(&exp_a.strokes, &m_opts).unwrap_or_default();
+            let gb = render_gothic_strokes(&exp_b.strokes, &g_opts).unwrap_or_default();
+            let ga = render_gothic_strokes(&exp_a.strokes, &g_opts).unwrap_or_default();
+
+            let label = format!(
+                "{} ({})\nD {}->{} M/G {}/{}->{}/{}\nIoU {:+.4}",
+                t.kage_name,
+                t.cp_str,
+                init_metrics.decl_tgaps(),
+                step_before.decl_tgaps(),
+                init_metrics.t_gaps(),
+                init_metrics.g_tgaps(),
+                step_before.t_gaps(),
+                step_before.g_tgaps(),
+                step_before.iou_128 - init_metrics.iou_128,
+            );
+            m_vis_bufs.push((
+                label.clone(),
+                ref_128.clone(),
+                rasterize_kage_path(&mb, 128),
+                rasterize_kage_path(&ma, 128),
+                rasterize_kage_path(&mb, 24),
+                rasterize_kage_path(&ma, 24),
+            ));
+            g_vis_bufs.push((
+                label,
+                ref_128,
+                rasterize_kage_path(&gb, 128),
+                rasterize_kage_path(&ga, 128),
+                rasterize_kage_path(&gb, 24),
+                rasterize_kage_path(&ga, 24),
+            ));
+
+            items.push(AiGjRepairItem {
+                upstream_url: upstream_wiki_url(&t.kage_name),
+                kage_name: t.kage_name.clone(),
+                match_kind: t.match_kind.clone(),
+                cp: t.cp_str.clone(),
+                before_kage: orig_raw,
+                after_kage: cur_raw,
+                reason: reasons.join("; "),
+                metrics: final_summary,
+            });
+        }
+    }
+
+    let report = AiGjRepairReport {
+        ai_targets_scanned,
+        flagged_targets,
+        repaired_count: items.len(),
+        items,
+    };
+    fs::write(
+        out_dir.join("ai-gj-repairs.json"),
+        serde_json::to_string_pretty(&report)?,
+    )?;
+
+    if !m_vis_bufs.is_empty() {
+        let m_rows: Vec<TriStyleContactRow<'_>> = m_vis_bufs
+            .iter()
+            .map(|(l, c1, c2, c3, s2, s3)| TriStyleContactRow {
+                label: l.as_str(),
+                col1_128: c1,
+                col2_128: c2,
+                col3_128: c3,
+                col2_24: s2,
+                col3_24: s3,
+            })
+            .collect();
+        let (mw, mh, m_rgba) = render_tri_style_contact_sheet(
+            &m_rows,
+            "AI GJ Verified T-Gap Repairs (MINCHO)",
+            ["REF", "BEFORE", "AFTER"],
+        );
+        write_png_rgba(
+            &out_dir.join("contact_ai_gj_repairs_mincho.png"),
+            mw,
+            mh,
+            &m_rgba,
+        )?;
+
+        let g_rows: Vec<TriStyleContactRow<'_>> = g_vis_bufs
+            .iter()
+            .map(|(l, c1, c2, c3, s2, s3)| TriStyleContactRow {
+                label: l.as_str(),
+                col1_128: c1,
+                col2_128: c2,
+                col3_128: c3,
+                col2_24: s2,
+                col3_24: s3,
+            })
+            .collect();
+        let (gw, gh, g_rgba) = render_tri_style_contact_sheet(
+            &g_rows,
+            "AI GJ Verified T-Gap Repairs (GOTHIC)",
+            ["REF", "BEFORE_G", "AFTER_G"],
+        );
+        write_png_rgba(
+            &out_dir.join("contact_ai_gj_repairs_gothic.png"),
+            gw,
+            gh,
+            &g_rgba,
+        )?;
+    }
+
+    Ok(report)
+}
+
 trait BoolSatDiff {
     fn saturating_sub_diff(self, other: Self) -> usize;
 }
@@ -1576,6 +2606,42 @@ mod tests {
         assert!(
             snapped.starts_with("1:0:32:100:13:100:43$"),
             "expected clean integer y=43, got {snapped}"
+        );
+    }
+
+    #[test]
+    fn declared_t_gap_snaps_wider_gap_8_7() {
+        let store = MemoryGlyphStore::new();
+        // Horizontal tail=2 at x=161.3, vertical bar at x=170.0 (gap 8.7 > old 5.0 cap).
+        let raw = "1:0:2:60:80:161.3:80$1:0:0:170:30:170:170";
+        let g = parse_kage_doc(raw).unwrap();
+        let cands = generate_tgap_candidates(&g, &store, true);
+        assert!(
+            cands
+                .iter()
+                .any(|(cg, _)| cg.to_kage_string().contains("1:0:2:60:80:170:80")),
+            "expected x->170 snap for 8.7 gap, got {:?}",
+            cands.iter().map(|c| c.0.to_kage_string()).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn declared_t_gap_clears_false_declaration_on_open_box() {
+        let store = MemoryGlyphStore::new();
+        // Open right-hand half of u26951-03-var-004: stroke #4 (idx 4) has false head=2 at x=135 with no left vertical bar.
+        let raw = "2:0:7:63:18:48:23:29:27$1:12:13:29:27:29:89$1:2:0:29:57:65:57$1:2:0:29:89:65:89$1:2:2:135:89:171:89$1:22:23:171:28:171:89$1:0:2:135:28:171:28$1:0:2:135:57:171:57";
+        let g = parse_kage_doc(raw).unwrap();
+        let cands = generate_tgap_candidates(&g, &store, true);
+        assert!(
+            cands.iter().any(|(cg, desc)| {
+                desc.contains("Clear false declared")
+                    && cg.to_kage_string().contains("1:0:2:135:89:171:89")
+            }),
+            "expected clear-false-declaration candidate 1:0:2:135:89:171:89, got {:?}",
+            cands
+                .iter()
+                .map(|c| (&c.1, c.0.to_kage_string()))
+                .collect::<Vec<_>>()
         );
     }
 }
