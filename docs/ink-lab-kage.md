@@ -22,6 +22,8 @@ GJ006562 の変更は `1:12:13:49.5:112:49.5:150` → `1:12:13:49.5:112:49.5:148
 
 ## 四つの issue への提案
 
+**現在の実装**　[外字の校正台と全巻の検査結果](ink-lab-proof.md) と [エンジン・Studio の追試手順](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md) を公開しました。[#64](https://github.com/sorane-dev/moji/issues/64) は [#68](https://github.com/sorane-dev/moji/pull/68) で本流に入り、以後の検査は `--format ttf` と `--format otf` を使っています。
+
 追記　[筆端の試し刷り](ink-lab-finish.md) では3ウェイトの上に学習した曲線を生成し、67件を再検査しました。下の表は基準版での提案です。部品置換の [#63](https://github.com/sorane-dev/moji/issues/63) はその後 [#67](https://github.com/sorane-dev/moji/pull/67) で main に入りました。新規の作業には合流済みの部品解決と [#66 の検査](https://github.com/sorane-dev/moji/pull/66) を使います。
 
 | 課題 | 使える成果 | 採用を分ける条件 |

@@ -15,6 +15,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 - [文選 作字室の試作。手本16字から明朝・ゴシックの肉付けと余白を学ぶ](docs/type-lab.md)
 - [作字実験室。KAGE に依存せず漢字・かな・崩し字を学ぶ](docs/ink-lab.md) · [国内外の先行研究と実験の根拠](docs/ink-lab-research.md)
+  - [外字の校正台　KAGE の定義と書体を分けて直す](docs/ink-lab-proof.md) · [115字520案を保存](presets/ink-lab/proofs.html) · [エンジンとStudioへの実装](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md)
   - [同じ KAGE 定義から鱗・払い・はねを描き分ける](docs/ink-lab-finish.md) · [「永」のはねの拡大](presets/ink-lab/finish-hook.png) · [筆端の試し刷りを保存](presets/ink-lab/finish.html) · [生成を含む Rust の差分](presets/ink-lab/kage-finish.zip)
   - [KAGE 校正室　原稿を直すか、描画で補うか](docs/ink-lab-kage.md) · [定義1行の拡大比較](presets/ink-lab/kage-review.png) · [3ウェイトの試し刷り](presets/ink-lab/kage.png) · [校正室を保存](presets/ink-lab/kage.html) · [Rust CLI の試作差分](presets/ink-lab/kage-build.zip)
   - [筆端の実験室　同じ骨格から鱗・払い・はねを描く](docs/ink-lab-nibs.md) · [「木・水・永・心」で明朝の仕上げを比べる](presets/ink-lab/nibs-craft.png) · [ゴシック](presets/ink-lab/nibs-craft-gothic.png) · [64字×4書体のOTF・SVG・編集記録](presets/ink-lab/nibs-craft.zip) · [筆端の比較](presets/ink-lab/nibs-edge.png) · [太さを学んだ段階](presets/ink-lab/nibs-pressure.png) · [試し刷り](presets/ink-lab/nibs.png) · [10,049字と自分の外字で試す](presets/ink-lab/nibs.html) · [「幅」のはねを調整](presets/ink-lab/nibs-adjust.png) · [KAGE を通さずに筆端を探す](presets/ink-lab/nibs-prints.png) · [「刊・払」のはねを描き分ける](presets/ink-lab/nibs-exchange.png) · [「洛」の右払いを活字と見比べる](presets/ink-lab/nibs-transfer.png) · [試し書きで補正した4字](presets/ink-lab/nibs-practice.png)

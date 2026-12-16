@@ -2,7 +2,7 @@
  "schema": "inklab-finish-checks-1",
  "engine": "dbb601cd843e9dcc08800463b0e840be700bcc55",
  "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
- "page": "9944dc3c6695681f71b6340a497ad9fbfa4b53e4ed5c7c6422036a6f4792c815",
+ "page": "4c2111889a76ba076b24e05f656554b5ad97a59ec5e027bd6ac1cb3b64aadcb7",
  "learning": "0a956046a8a2bf207bd3f9d626a072b9fad330af781390286d87c88140a16d07",
  "routing": "2dc367b177be516299a8a7dc07945862c4142450db22aa6d928edc1426bd0c0d",
  "fonts": {
@@ -1683,7 +1683,7 @@
   }
  },
  "web": {
-  "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+  "hash": "456aa2f442fbea5bafeb6b11ac822b85ca080733a0a87d9dc812a06cfff58dcd",
   "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
   "reports": {
    "kanji": {
@@ -1990,7 +1990,7 @@
    }
   },
   "dev": {
-   "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+   "hash": "456aa2f442fbea5bafeb6b11ac822b85ca080733a0a87d9dc812a06cfff58dcd",
    "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
    "total": 742,
    "rows": {
@@ -2097,7 +2097,7 @@
    "different": []
   },
   "held": {
-   "hash": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
+   "hash": "456aa2f442fbea5bafeb6b11ac822b85ca080733a0a87d9dc812a06cfff58dcd",
    "bank": "519a182acba74a3ae76cd009feb899b26ff08602cee9977e1eff8cd26df0c563",
    "total": 4327,
    "rows": {
@@ -2262,8 +2262,8 @@
   }
  },
  "wasm": {
-  "wasm": "19ff58d4da9e3a34a10da95f886d6ce3033cdccb09b72aa88468da7431fa6447",
-  "bytes": 2981396,
+  "wasm": "456aa2f442fbea5bafeb6b11ac822b85ca080733a0a87d9dc812a06cfff58dcd",
+  "bytes": 2979553,
   "archive": "74066a8874ddd285b7baaef0bf2c63002a4d8ce0542727eb0272d329da66a266",
   "lock": "b92a15a3a4d78996fc2c5fcc57cef47e36b2f66d4a10cdb08bf4f060a00e6669"
  }

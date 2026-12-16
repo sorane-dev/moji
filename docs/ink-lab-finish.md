@@ -86,6 +86,8 @@ HTML をファイルに保存してブラウザで開くと、オフラインで
 
 ### 新しい main への接続
 
+**追記**　[CFF出力 #68](https://github.com/sorane-dev/moji/pull/68) が [#64](https://github.com/sorane-dev/moji/issues/64) を解決し、現在は本流の `--format otf` で出力できます。[実装ブランチ](https://github.com/sorane-dev/moji/blob/feat/kage-proof/docs/terminal-review.md)では、StudioとCLIで筆端を試し、全巻で実際の字形を検査できます。[外字の校正台](ink-lab-proof.md) に、選別した結果と115字の原稿の差をまとめました。このページのZIPと以下の数値は旧基準での比較です。
+
 [部品置換の #63](https://github.com/sorane-dev/moji/issues/63) は [#67](https://github.com/sorane-dev/moji/pull/67) で実装済みです。統合試験は [a7c7da7](https://github.com/sorane-dev/moji/tree/a7c7da7f8510d04daa1f5855e84d5d7be8a9ce99) の解決順と [#66](https://github.com/sorane-dev/moji/pull/66) の検査に合わせました。
 
 `quality-audit` は定義を展開した時点で、AI 外字にはエディターと同じ画ごとの塗りを使います。上の実ファイルの検査とは数え方が違います。A 標準を全体に適用した場合、70,203字の内白・独立点の警告は22,162→22,159字ですが、接合部のすき間の疑いは1,177→1,217字に増えました。外字の内白等は54→55字、全体の128pxの平均 IoU は0.5215→0.5200です。**筆端が手本に近づくことと、フォント全体の警告が減ることは別々に測る必要があります。**
