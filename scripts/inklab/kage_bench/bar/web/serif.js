@@ -32,7 +32,7 @@ const explanations={
  stillNarrow:"変更後の幅が7.81に届かない条件がある",local24:"24pxで白のつながりが変わる",multiple:"一字に対象が複数ある",threshold24:"24pxで判定が明暗の境に左右される",white24:"24pxで白い領域の数が減る",
  smallPair:"本文サイズで異体字の差が小さくなる",mincho_confused:"明朝体で異体字との混同の警告が出る",iou128:"128pxで参照字形との重なりが悪くなる",closed:"右端は接続指定"
 };
-const defaults=()=>({name:"jmj-047991",face:"Regular",format:"ttf",mark:0,zoom:"near",overlay:true,device:"chromium",mode:"ttf",size:10});
+const defaults=()=>({name:"jmj-047991",face:"Regular",format:"ttf",mark:0,zoom:"near",overlay:true,device:"chromium",mode:"ttf",size:10,compare:"original"});
 const code=n=>n.slice(1,3).toUpperCase()+n.slice(4);
 const weights={Light:-1,Regular:0,Medium:1};
 const active=()=>data.cases[state.name];
@@ -277,6 +277,55 @@ const channels=()=>Object.keys(devices).filter(dev=>data.devices[state.face+"-"+
 const series=()=>[state.name,state.face,state.device,state.mode].join("/");
 const expand=b=>Array.from(atob(b),s=>s.charCodeAt(0));
 const has=(events,q)=>events.some(v=>v[3]===q);
+function compareRows(path) {
+ const records=data.small[path];
+ if(!data.controls||state.compare==="original")return records;
+ return records.map(([old,trial],i)=>{
+   const [fixed,marks,change]=data.controls[path][i];
+   return state.compare==="fixed"?[old,fixed,marks]:[fixed,trial,change];
+ });
+}
+function pixelProbe(from,to,n,events){
+ const edges=i=>[64,102,140].filter(v=>(from[i]<v)!==(to[i]<v));
+ const important=new Set(events.map(v=>v[0]));
+ const targets=from.map((_,i)=>i).filter(i=>edges(i).some(v=>important.has(v)));
+ const best=ids=>ids.reduce((i,j)=>Math.abs(to[j]-from[j])>Math.abs(to[i]-from[i])?j:i);
+ let picked=targets.length?best(targets):best(from.map((_,i)=>i));
+ if(to[picked]===from[picked])picked=Math.floor(n/2)*(n+1);
+ let x=picked%n,y=Math.floor(picked/n);
+ const marks=[];
+ const clamp=i=>Math.max(0,Math.min(n-1,i));
+ function explain(){
+   const i=y*n+x;
+   for(const el of marks){el.setAttribute("x",x);el.setAttribute("y",y)}
+   const which=edges(i);
+   const extra=which.length?"濃さ "+which.join("・")+" の境をまたぎます。":"濃さの境をまたぎません。";
+   text("pinRead","左から"+(x+1)+"、上から"+(y+1)+"画素目　"+from[i]+" → "+to[i]+"　"+extra);
+ }
+ return (canvas,name)=>{
+   const b=button("",e=>{
+       if(!e.detail){x=picked%n;y=Math.floor(picked/n)}
+       else{
+         const r=canvas.getBoundingClientRect();
+         x=clamp(Math.floor((e.clientX-r.left)*n/r.width));
+         y=clamp(Math.floor((e.clientY-r.top)*n/r.height));
+       }
+       explain();
+   });
+   b.className="pin";b.setAttribute("aria-label",name+"。矢印キーで濃さを読む。決定で初期位置に戻る。");
+   b.setAttribute("aria-describedby","pinRead");b.append(canvas);
+   const lens=svg("svg",{viewBox:"0 0 "+n+" "+n,"aria-hidden":"true"},b);
+   for(const [color,width] of [["#fffcf0",.23],["#b83724",.12]])
+      marks.push(svg("rect",{width:1,height:1,stroke:color,"stroke-width":width},lens));
+   b.onkeydown=e=>{
+     const move={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+     if(!move)return;
+     e.preventDefault();x=clamp(x+move[0]);y=clamp(y+move[1]);explain();
+   };
+   explain();
+   return b;
+ };
+}
 function film(){
  const ready=proposed()&&channels().length>0;
  show("print",ready);
@@ -287,16 +336,27 @@ function film(){
  options("device",Object.fromEntries(channels().map(k=>[k,devices[k]])),device);
  options("hint",Object.fromEntries(Object.entries(labels).filter(([k])=>k!=="default"||device==="freetype")),state.mode);
  options("size",Object.fromEntries(Array.from({length:10},(_,i)=>[i+9,(i+9)+" px"])),state.size);
- const sheet=data.small[series()];
+ const paired=!!data.controls;
+ show("chooser",paired);show("compareNote",paired);show("flip",paired);
+ if(!paired)state.compare="original";
+ $("compare").value=state.compare;
+ const start=state.compare==="against"?"固定案":"元の印字";
+ const end=state.compare==="fixed"?"固定案":"学習案";
+ if(paired){
+   const stats=data.controlCounts[{original:"learnedVsOld",fixed:"fixedVsOld",against:"learnedVsFixed"}[state.compare]];
+   text("compareNote","選んだ3字の全"+stats.pairs.toLocaleString("ja-JP")+"条件で"+start+"と"+end+"を比べると、"+end+"で区別が増えたのは"+stats.gain+"条件、減ったのは"+stats.loss+"条件。両方が起こった"+stats.both+"条件をどちらにも含みます。固定案は、同じ太さの手本から採った中央値で鱗を描きます。3字は学習案の成績をもとに先に選んでいます。");
+ }
+ const sheet=compareRows(series());
  const [a,b,events]=sheet[state.size-9],n=state.size+6;
  const from=expand(a),to=expand(b);
+ const pin=pixelProbe(from,to,n,events);
  $("plates").replaceChildren();
  for(const [j,pixels] of [from,to,to.map((v,i)=>v-from[i])].entries()){
     const panel=make("figure"),canvas=bitmap(pixels,n,j===2);
-    const title=make("figcaption",["元の印字","学習案","増減"][j]);
+    const title=make("figcaption",[start,end,"増減"][j]);
     const small=bitmap(pixels,n,j===2);small.setAttribute("aria-label",state.size+"ピクセルの印字");
     title.append(small);canvas.className="pixels";canvas.setAttribute("aria-label",title.textContent+"の拡大");
-    panel.append(title,canvas);$("plates").append(panel);
+    panel.append(title,pin(canvas,title.textContent));$("plates").append(panel);
  }
  const eventsText=events.map(([level,kind,id,side])=>(kind==="white"?"白":"墨")+"の領域 "+id+"（境 "+level+"）が"+(side==="lost"?"区別できなくなる":"区別できるようになる"));
  text("event",(eventsText.length?eventsText.join("。")+"。":"白や墨が分かれて見えるかの判定は変わりませんでした。")+" 増減は濃さの差を4倍に強調し、朱で墨の減少、緑で増加を示します。");
@@ -312,17 +372,17 @@ function film(){
     b.append(s+"px",bitmap(expand(sample),s+6),note);$("film").append(b);
  }
  const losses=[];
- for(const [path,records] of Object.entries(data.small)){
+ for(const path of Object.keys(data.small)){
    const [name,face,where,form]=path.split("/");
    if(name!==state.name||face!==state.face)continue;
-   records.forEach(([, ,changes],i)=>{if(has(changes,"lost"))losses.push({device:where,mode:form,size:i+9})});
+   compareRows(path).forEach(([, ,changes],i)=>{if(has(changes,"lost"))losses.push({device:where,mode:form,size:i+9})});
  }
  $("loss").disabled=!losses.length;
  $("loss").onclick=()=>{
    const rank=losses.findIndex(v=>v.device===device&&v.mode===state.mode&&v.size===state.size);
    Object.assign(state,losses[(rank+1)%losses.length]); film(); remember();
  };
- text("aboutPrint",devices[device]+" "+version+" の試し刷り。上の10字は学習案で、表示は濃さ 64・102・140（255が黒）での領域の区別です。「同じ」は全画素の一致を意味しません。この字・太さでいずれかの領域が消えた条件は計"+losses.length+"件です。端末の倍率は100%を推奨します。");
+ text("aboutPrint",devices[device]+" "+version+" の試し刷り。上の10字は"+end+"で、表示は濃さ 64・102・140（255が黒）での領域の区別です。「同じ」は全画素の一致を意味しません。この字・太さでいずれかの領域が消えた条件は計"+losses.length+"件です。端末の倍率は100%を推奨します。");
 }
 function tabs(id,menu,prop){
  const parent=$(id);
@@ -349,7 +409,10 @@ function link(){
  if(s.name==="entry")return "#entry";
  const items=[custom()?"bench":code(s.name),s.face,s.format,s.mark+1,s.zoom,s.overlay?"on":"off"];
  if(s.name==="bench")items.push(knobs.map(k=>$(k).value).concat($("join").checked?"1":"0").join(","));
- if(proposed())items.push(s.device,s.mode,s.size);
+ if(proposed()){
+   items.push(s.device,s.mode,s.size);
+   if(s.compare!=="original")items.push(s.compare);
+ }
  return "#"+items.join("/");
 }
 // Dragging and keyboard repeat can exceed WebKit's history rate limit.
@@ -363,7 +426,7 @@ function remember(){
  try{history.replaceState(null,"",path);lastUrl=performance.now()}catch{}
 }
 function restore(){
- const [key,face,fmt,mark,zoom,overlay,opt,mode,pixels]=location.hash.slice(1).split("/");
+ const [key,face,fmt,mark,zoom,overlay,opt,mode,pixels,comparison]=location.hash.slice(1).split("/");
  const n=Object.keys(data.cases).find(n=>code(n)===key);
  if(!n&&key!=="bench"&&key!=="entry")return false;
  state=defaults();
@@ -381,6 +444,7 @@ function restore(){
  }else if(proposed()){
    if(has(devices,opt))state.device=opt;
    if(has(labels,mode))state.mode=mode;
+   if(data.controls&&["fixed","against"].includes(comparison))state.compare=comparison;
    if(/^(?:9|1[0-8])$/.test(pixels))state.size=Number(pixels);
  }
  return true;
@@ -464,13 +528,18 @@ function build(){
      text("message","原稿を読み取れませんでした。");show("message",true);show("trial",false);
    }
  };
- for(const id of ["device","hint","size"])$(id).onchange=()=>{
+ for(const id of ["device","hint","size","compare"])$(id).onchange=()=>{
+   state.compare=$("compare").value;
    state.device=$("device").value;state.mode=$("hint").value;state.size=Number($("size").value);
    film();remember();
  };
  const nav=()=>{
    clearTimeout(urlTimer);
-   if(restore()){paint();return}
+   if(restore()){
+     paint();
+     if(proposed()&&state.compare!=="original")$("print").scrollIntoView();
+     return;
+   }
    const section=location.hash.slice(1);
    if(section==="notes"||section==="list"){
      paint(false);$(section).scrollIntoView();

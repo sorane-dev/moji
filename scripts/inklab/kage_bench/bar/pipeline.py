@@ -30,6 +30,7 @@ PHASES = (
     "constant-plans",
     "constant-fonts",
     "constant-check",
+    "constant-exhibit",
 )
 ROOT = BASE.resolve()
 B = HOME.resolve()
@@ -335,6 +336,11 @@ def execute(repo, dump, start, end, show):
                 for engine in ("freetype", "chromium", "firefox", "webkit"):
                     module("certify", face, engine, "--constant")
             module("comparison", "proofs")
+        elif stage == "constant-exhibit":
+            module("threshold")
+            module("show", repo, dump, "--paired")
+            for engine in ("chromium", "firefox", "webkit"):
+                module("test_show", repo, "--paired", "--browser", engine)
 
 
 if __name__ == "__main__":

@@ -35,11 +35,12 @@ SWEEP = """([name,idx])=>{
  return records;
 }"""
 
-SAMPLES = """([name,items])=>{
+SAMPLES = """([name,items,comparison])=>{
  const click=(id,k)=>document.querySelector('#'+id+' [data-key="'+k+'"]').click();
  const sel=(id,val)=>{const el=document.getElementById(id);if(el.value!==String(val)){el.value=val;el.dispatchEvent(new Event('change'))}};
  const records=[];
  click('index',name);
+ sel("compare",comparison);
  let last;
  for(const key of items){
    const [n,face,device,label]=key.split("/");
@@ -53,7 +54,7 @@ SAMPLES = """([name,items])=>{
        const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
        return btoa(String.fromCharCode(...Array.from(pixels).filter((v,i)=>i%4===0).map(i=>255-i)));
      });
-     records.push([key,size,pix]);
+     records.push([key,size,pix,document.querySelector("#film button[aria-pressed=true] span").textContent]);
    }
  }
  return records;
@@ -152,11 +153,34 @@ def gallery(page, data, quick):
             keys = keys[:1]
         if not keys:
             continue
-        samples = page.evaluate(SAMPLES, [name, keys])
-        require(len(samples) == len(keys) * 10, "missing settings")
-        for k, s, z in samples:
-            require(z == data["small"][k][s - 9][:2], "wrong print " + k)
-            points += 1
+        modes = ["original", "fixed", "against"] if "controls" in data else ["original"]
+        require(
+            page.locator("#compare").is_visible() == ("controls" in data),
+            "missing comparison",
+        )
+        for mode in modes:
+            samples = page.evaluate(SAMPLES, [name, keys, mode])
+            require(len(samples) == len(keys) * 10, "missing settings")
+            for k, s, z, label in samples:
+                old, new, events = data["small"][k][s - 9]
+                if mode != "original":
+                    fixed, marks, change = data["controls"][k][s - 9]
+                    if mode == "fixed":
+                        new, events = fixed, marks
+                    else:
+                        old, events = fixed, change
+                require(z == [old, new], "wrong print " + k)
+                expected = {
+                    frozenset(): "同じ",
+                    frozenset(["lost", "gained"]): "得失あり",
+                    frozenset(["lost"]): "消失",
+                    frozenset(["gained"]): "改善",
+                }
+                require(
+                    label == expected[frozenset(e[-1] for e in events)],
+                    "mislabelled print " + k,
+                )
+                points += 1
     return count, points
 
 
@@ -249,8 +273,8 @@ def controls(page):
     require("区別できなくなる" in page.locator("#event").text_content(), "missing loss")
 
 
-def check_page(repo, url, browser, quick):
-    data, _ = figures(repo, quick)
+def check_page(repo, url, browser, quick, paired=False):
+    data, _ = figures(repo, quick, paired)
     errors = []
     allowed = urlsplit(url).netloc
 
@@ -286,6 +310,61 @@ def check_page(repo, url, browser, quick):
         require(page.locator("#index button").count() == 34, "index")
         print(browser, b.version, *gallery(page, data, quick), flush=True)
         controls(page)
+        if paired:
+            page.locator("#compare").select_option("against")
+            page.locator("#loss").click()
+            page.wait_for_function(
+                """()=>location.hash.endsWith('/'+['device','hint','size','compare'].map(v=>document.getElementById(v).value).join('/'))"""
+            )
+            require(
+                "区別できなくなる" in page.locator("#event").text_content(),
+                "missed counterexample",
+            )
+            expected_event = page.locator("#event").text_content()
+            page.reload()
+            page.wait_for_selector("#proofs svg")
+            page.wait_for_function(
+                "()=>document.getElementById('compare').value==='against'"
+            )
+            require(
+                expected_event == page.locator("#event").text_content(),
+                f"stale counterexample at {page.url[-98:]} {page.locator('#event').text_content()}",
+            )
+            for i, (form, verdict) in enumerate(
+                [("ttf", "区別できるようになる"), ("otf", "区別できなくなる")]
+            ):
+                page.locator("#flip a").nth(i).click()
+                page.wait_for_function(
+                    "s=>document.getElementById('hint').value===s && document.getElementById('size').value==='9'",
+                    arg=form,
+                )
+                require(
+                    "白の領域 3（境 64）が" + verdict
+                    in page.locator("#event").text_content(),
+                    "different GJ001224 impression",
+                )
+                expect = page.locator("#pinRead").text_content()
+                require(
+                    ("67 → 63" if form == "ttf" else "62 → 77") in expect,
+                    "announced wrong tone",
+                )
+                cell = page.locator("#plates .pin").first
+                cell.press("ArrowLeft")
+                require(
+                    page.locator("#pinRead").text_content() != expect
+                    and page.locator(".pin rect[x='8']").count() == 6,
+                    "probe disconnected",
+                )
+                cell.press("Enter")
+                require(
+                    page.locator("#pinRead").text_content() == expect,
+                    "failed to reset pixel",
+                )
+                cell.click(position={"x": 2, "y": 2})
+                require(
+                    page.locator(".pin rect[x='0'][y='0']").count() == 6,
+                    "click disconnected",
+                )
         b.close()
     require(not errors, repr(errors))
     print("Controls and local edits OK", flush=True)
@@ -299,5 +378,6 @@ if __name__ == "__main__":
         "--browser", choices=("chromium", "firefox", "webkit"), default="chromium"
     )
     p.add_argument("--quick", action="store_true")
+    p.add_argument("--paired", action="store_true")
     a = p.parse_args()
-    check_page(a.repo, a.url, a.browser, a.quick)
+    check_page(a.repo, a.url, a.browser, a.quick, a.paired)

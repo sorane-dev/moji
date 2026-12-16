@@ -76,15 +76,24 @@
 <h2>小さく刷ると、どうなるか。</h2>
 <p>上の案から大きな輪郭で選んだ3字だけを実際のフォントに入れ、9〜18pxで刷りました。実寸の下に、同じ印字を拡大して示します。</p>
 <div class="toolbar">
+<label id="chooser" hidden>比較する案<select id="compare">
+<option value="original">元の印字 → 学習案</option>
+<option value="fixed">元の印字 → 固定案</option>
+<option value="against">固定案 → 学習案</option>
+</select></label>
 <label>描画<select id="device"></select></label>
 <label>形式とヒント<select id="hint"></select></label>
 <label>大きさ<select id="size"></select></label>
 <button id="loss">消えた例へ</button>
 </div>
 <div id="plates"></div>
+<p id="pinRead" aria-live="polite"></p>
+<p class="fine">拡大図の一画素を選ぶと、同じ位置の濃さを比べられます。矢印キーで移動できます。白は0、黒は255です。</p>
 <p class="fine" id="event"></p>
 <div id="film"></div>
 <p class="fine" id="aboutPrint"></p>
+<p id="compareNote" hidden></p>
+<p id="flip" hidden>同じ字でも形式で結果が変わります。GJ001224を9pxのChromeで比べると、固定案から学習案に替えたときに、<a href="#GJ001224/Regular/ttf/1/near/on/chromium/ttf/9/against">TTFで残る白</a>が<a href="#GJ001224/Regular/otf/1/near/on/chromium/otf/9/against">CFFで区別できなくなります</a>。いずれもヒントなし、濃さ64の判定です。</p>
 </section>
 <section id="list">
 <div class="slabel">図版一覧</div>

@@ -126,7 +126,67 @@ def small(b, policy, pilot):
     return {"devices": totals, "cases": individual, "total": settings(across)}
 
 
-def figures(repo, pilot=False):
+def controls(data, policy):
+    """Join each rule to the exact same pixel reference, never rescale."""
+    from .comparison import CONTROL, outcomes
+
+    report = read(CONTROL / "comparison.json")
+    require(
+        set(report["names"]) == set(policy["chosen"]), "different selected characters"
+    )
+    control = read(CONTROL / "reasons.json")
+    require(control["source"] == hash_of(HOME / "plans/reasons.json"), "stale control")
+    combined = {}
+    fixed = {}
+    samples = {}
+    for face in FACES:
+        for engine in ENGINES:
+            tag = face + "-" + engine
+            path = HOME / "checks-constant" / (tag + "-pixels.json")
+            meta = read(path.with_name(tag + ".json"))
+            left, right = report["inputs"][tag]["hashes"]
+            require(
+                left == hash_of(path) == meta["pixels"]
+                and right == hash_of(HOME / "checks" / (tag + "-pixels.json"))
+                and meta["policy"] == hash_of(CONTROL / (face + ".json"))
+                and meta["version"] == data["devices"][tag]["version"],
+                "different renderings",
+            )
+            for k, bitmaps in read(path).items():
+                name, mode = k.split("/")
+                key = f"{name}/{face}/{engine}/{mode}"
+                fixed[key] = meta["samples"][k]
+                orig = data["small"][key]
+                other = []
+                chosen = []
+                for i, (frames, (old, new, events), row) in enumerate(
+                    zip(bitmaps, orig, fixed[key], strict=True)
+                ):
+                    src, middle = [
+                        bytes(v for line in pix for v in line) for pix in frames
+                    ]
+                    require(
+                        base64.b64decode(old) == src
+                        and row["size"] == i + 9
+                        and len(middle) == (i + 15) ** 2
+                        and sum(abs(a - b) for a, b in zip(src, middle, strict=True))
+                        == row["changed"],
+                        "changed source",
+                    )
+                    v = base64.b64encode(middle).decode("ascii")
+                    changed = outcomes(row["events"], events)
+                    other.append({"changed": v != new, "events": changed})
+                    chosen.append([v, row["events"], changed])
+                combined[key] = other
+                samples[key] = chosen
+    require(data["small"].keys() == samples.keys(), "missing control")
+    for k, w in [("fixedVsOld", fixed), ("learnedVsFixed", combined)]:
+        require(settings(w) == report["paired"][k]["all"], "changed counts")
+    data["controls"] = samples
+    data["controlCounts"] = {k: v["all"] for k, v in report["paired"].items()}
+
+
+def figures(repo, pilot=False, paired=False):
     plans = HOME / "plans"
     policy = read(plans / "reasons.json")
     recorded = repo / "crates/moji-kage-engine/src/finish/crossbar.json"
@@ -197,6 +257,8 @@ def figures(repo, pilot=False):
         "limit": policy["passage"],
     }
     summary = small(data, policy, pilot)
+    if paired:
+        controls(data, policy)
     return data, summary
 
 
@@ -209,8 +271,8 @@ def safe(obj):
     )
 
 
-def package(repo, dump, out, pilot=False):
-    data, summary = figures(repo, pilot)
+def package(repo, dump, out, pilot=False, paired=False):
+    data, summary = figures(repo, pilot, paired)
     raw = pack(data).encode()
     props = {
         "proof": sha256(raw).hexdigest(),
@@ -259,5 +321,10 @@ if __name__ == "__main__":
         action="store_true",
         help="allow unfinished small-size tests for local previews only",
     )
+    parser.add_argument(
+        "--paired",
+        action="store_true",
+        help="include the full-font fixed counterfactual after constant-check",
+    )
     a = parser.parse_args()
-    package(a.repo, a.dump, a.out, a.pilot)
+    package(a.repo, a.dump, a.out, a.pilot, a.paired)
