@@ -8,6 +8,7 @@ use write_fonts::tables::cmap::{
     UnicodeRange, UvsMapping, VariationSelector,
 };
 use write_fonts::tables::glyf::{Bbox, GlyfLocaBuilder, Glyph};
+use write_fonts::tables::gpos::Gpos;
 use write_fonts::tables::gsub::Gsub;
 use write_fonts::tables::head::{Flags, Head, MacStyle};
 use write_fonts::tables::hhea::Hhea;
@@ -27,6 +28,7 @@ use crate::cff::{
     CffFdSpec, CffGlyphData, CffKeying, bezpath_to_cff_glyph_configured, build_cff_table_configured,
 };
 use crate::cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
+use crate::gpos::{GposSpec, build_gpos_table};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
@@ -89,6 +91,7 @@ pub struct FontBuildOptions {
     pub emit_vorg: bool,
     pub vert_origin_y_overrides: BTreeMap<String, i16>,
     pub vertical_substitutions: Vec<VerticalSubstitution>,
+    pub gpos: GposSpec,
 }
 
 impl Default for FontBuildOptions {
@@ -119,6 +122,7 @@ impl Default for FontBuildOptions {
             emit_vorg: true,
             vert_origin_y_overrides: BTreeMap::new(),
             vertical_substitutions: Vec::new(),
+            gpos: GposSpec::default(),
         }
     }
 }
@@ -212,6 +216,7 @@ struct SharedFontTables {
     full_name: String,
     vorg_overrides: Vec<(u16, i16)>,
     gsub: Option<Gsub>,
+    gpos: Option<Gpos>,
 }
 
 fn build_shared_tables(
@@ -586,7 +591,20 @@ fn build_shared_tables(
         }
     }
     let gsub = build_gsub_vert_table(&vert_pairs);
-    os2.us_max_context = Some(if gsub.is_some() { 1 } else { 0 });
+    let (gpos, gpos_ctx) = if options.gpos.is_empty() {
+        (None, 0)
+    } else {
+        let gpos_name_to_gid: BTreeMap<String, u16> = name_to_gid
+            .iter()
+            .map(|(k, &v)| (k.clone(), v))
+            .collect();
+        match build_gpos_table(&options.gpos, &gpos_name_to_gid) {
+            Some((table, ctx)) => (Some(table), ctx),
+            None => (None, 0),
+        }
+    };
+    let gsub_ctx = if gsub.is_some() { 1 } else { 0 };
+    os2.us_max_context = Some(gsub_ctx.max(gpos_ctx));
 
     Ok(SharedFontTables {
         head,
@@ -603,6 +621,7 @@ fn build_shared_tables(
         full_name,
         vorg_overrides,
         gsub,
+        gpos,
     })
 }
 
@@ -790,6 +809,11 @@ pub fn build_ttf(
         builder
             .add_table(gsub)
             .map_err(|e| FontBuildError::Build(format!("GSUB: {e}")))?;
+    }
+    if let Some(ref gpos) = shared.gpos {
+        builder
+            .add_table(gpos)
+            .map_err(|e| FontBuildError::Build(format!("GPOS: {e}")))?;
     }
 
     Ok(builder.build())
@@ -1053,6 +1077,11 @@ fn build_otf_impl(
         builder
             .add_table(gsub)
             .map_err(|e| FontBuildError::Build(format!("GSUB: {e}")))?;
+    }
+    if let Some(ref gpos) = shared.gpos {
+        builder
+            .add_table(gpos)
+            .map_err(|e| FontBuildError::Build(format!("GPOS: {e}")))?;
     }
 
     Ok(builder.build())

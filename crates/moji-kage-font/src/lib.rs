@@ -9,6 +9,7 @@ pub mod cff_hint;
 pub(crate) mod cff_simplify;
 pub(crate) mod cff_subr;
 pub mod collection;
+pub mod gpos;
 pub mod metrics;
 pub mod outline;
 pub mod tt_hint;
@@ -26,13 +27,18 @@ pub use cff::{
 };
 pub use cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
 pub use collection::build_sfnt_collection;
+pub use gpos::{
+    ClassPairPosRule, ClassPairPosTable, GPOS_SCRIPT_TAGS, GposSpec, GposValue, PairPosAdjustment,
+    SinglePosAdjustment, build_gpos_table,
+};
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
 pub use tt_hint::TrueTypeHinting;
 #[cfg(feature = "verify")]
 pub use verify::{
     CffFdPrivateSummary, CffHintingReport, CollectionVerificationReport, FontVerificationReport,
-    VerticalTableReport, verify_collection, verify_font, verify_font_with_gids, verify_ttf,
+    GposTableReport, VerticalTableReport, verify_collection, verify_font, verify_font_with_gids,
+    verify_ttf,
 };
 #[cfg(feature = "verify-raster")]
 pub use verify::{

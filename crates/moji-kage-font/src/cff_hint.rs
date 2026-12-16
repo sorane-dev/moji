@@ -58,7 +58,7 @@ pub fn classify_glyph_fd(codepoints: &[char], advance_width: Option<u16>, upem: 
     let is_hw_cp = codepoints.iter().any(|&ch| {
         matches!(
             ch as u32,
-            0x0020..=0x007E | 0x00A0..=0x036F | 0xFF61..=0xFFDC | 0xFFE8..=0xFFEE
+            0x0020..=0x007E | 0x00A0..=0x036F | 0x2018..=0x201D | 0xFF61..=0xFFDC | 0xFFE8..=0xFFEE
         )
     });
     if advance_width == Some(hw_width) || (is_hw_cp && advance_width != Some(upem)) {

@@ -55,6 +55,38 @@ impl CliVerticalMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliGposMode {
+    #[default]
+    Auto,
+    None,
+}
+
+impl CliGposMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::None => "none",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliLatinMetrics {
+    #[default]
+    Proportional,
+    Halfwidth,
+}
+
+impl CliLatinMetrics {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Proportional => "proportional",
+            Self::Halfwidth => "halfwidth",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum CliFontFormat {
     Ttf,
@@ -186,6 +218,8 @@ pub struct BuildFontArgs {
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
     pub vertical: CliVerticalMode,
+    pub gpos: CliGposMode,
+    pub latin_metrics: CliLatinMetrics,
     pub pack_otc: bool,
     pub set: CliFontSet,
     pub limit: Option<usize>,
@@ -209,6 +243,10 @@ pub struct VolumeManifest {
     pub cff_subroutinize: bool,
     #[serde(default)]
     pub vertical_mode: String,
+    #[serde(default)]
+    pub gpos_mode: String,
+    #[serde(default)]
+    pub latin_metrics: String,
     #[serde(default)]
     pub vertical_glyphs_added: usize,
     #[serde(default)]
@@ -257,6 +295,10 @@ pub struct FontBuildManifest {
     pub cff_subroutinize: bool,
     #[serde(default)]
     pub vertical_mode: String,
+    #[serde(default)]
+    pub gpos_mode: String,
+    #[serde(default)]
+    pub latin_metrics: String,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -801,6 +843,90 @@ fn determine_advance_width(target: &GlyphTarget, path: &BezPath, upem: u16) -> u
     }
 }
 
+fn translate_bezpath_x(path: &mut BezPath, dx: f64) {
+    if dx.abs() > 1e-9 {
+        path.apply_affine(kurbo::Affine::translate((dx, 0.0)));
+    }
+}
+
+fn adjust_glyph_metrics_for_latin(
+    target: &GlyphTarget,
+    path: &mut BezPath,
+    upem: u16,
+    latin_metrics: CliLatinMetrics,
+) -> u16 {
+    let base_aw = determine_advance_width(target, path, upem);
+    if latin_metrics == CliLatinMetrics::Halfwidth {
+        return base_aw;
+    }
+    let Some(&ch) = target.base_cps.first() else {
+        return base_aw;
+    };
+    if is_combining_zero_width(ch, target.ref_advance_width) {
+        return base_aw;
+    }
+    if target.base_cps.iter().any(|&c| {
+        let u = c as u32;
+        u >= 0x3000 || (0xFF01..=0xFF60).contains(&u)
+    }) {
+        return base_aw;
+    }
+
+    let upem_f = f64::from(upem);
+    if ch == ' ' || ch == '\u{00A0}' {
+        return (0.28 * upem_f).round() as u16;
+    }
+    if ch.is_ascii_digit() {
+        let hw = upem / 2;
+        if !path.elements().is_empty() {
+            let scale = upem_f / 200.0;
+            let bb = path.bounding_box();
+            let x0_em = bb.x0 * scale;
+            let x1_em = bb.x1 * scale;
+            let hw_f = f64::from(hw);
+            if x0_em < 0.0 || x1_em > hw_f {
+                let ink_w_em = x1_em - x0_em;
+                let target_x0_em = ((hw_f - ink_w_em) * 0.5).max(0.0);
+                translate_bezpath_x(path, (target_x0_em - x0_em) / scale);
+            }
+        }
+        return hw;
+    }
+
+    let cp = ch as u32;
+    let is_prop_target = (0x0021..=0x007E).contains(&cp)
+        || (((0x00A1..=0x024F).contains(&cp) || (0x2018..=0x201D).contains(&cp))
+            && base_aw < upem);
+    if !is_prop_target || path.elements().is_empty() {
+        return base_aw;
+    }
+
+    let scale = upem_f / 200.0;
+    let bb = path.bounding_box();
+    let x0_em = bb.x0 * scale;
+    let x1_em = bb.x1 * scale;
+    let ink_w_em = x1_em - x0_em;
+    if ink_w_em <= 0.0 || ink_w_em > 0.92 * upem_f {
+        return base_aw;
+    }
+
+    let (lsb_r, rsb_r) = match ch {
+        '_' => (0.0, 0.0),
+        '(' | '[' | '{' => (0.065, 0.035),
+        ')' | ']' | '}' => (0.035, 0.065),
+        '!' | '\'' | '"' | ',' | '.' | ':' | ';' | '|' | '`' | '\u{2018}'..='\u{201D}' => {
+            (0.065, 0.065)
+        }
+        'I' | 'i' | 'j' | 'l' => (0.055, 0.055),
+        'A' | 'M' | 'V' | 'W' | 'X' | 'Y' | 'm' | 'n' | 'v' | 'w' | 'y' => (0.040, 0.040),
+        _ => (0.048, 0.048),
+    };
+    let lsb_em = (lsb_r * upem_f).round();
+    let rsb_em = (rsb_r * upem_f).round();
+    translate_bezpath_x(path, (lsb_em - x0_em) / scale);
+    (lsb_em + ink_w_em + rsb_em).round().clamp(1.0, upem_f) as u16
+}
+
 struct RenderedTarget {
     target: GlyphTarget,
     entry: GlyphEntry,
@@ -1116,6 +1242,8 @@ fn build_single_volume(
     cff_simplify: bool,
     cff_subroutinize: bool,
     vertical: CliVerticalMode,
+    gpos_mode: CliGposMode,
+    latin_metrics: CliLatinMetrics,
     set_kind: &str,
     volume_name: &str,
     out_ttf: Option<&Path>,
@@ -1137,7 +1265,7 @@ fn build_single_volume(
         .unwrap_or_else(|| format!("(in-memory:{volume_name})"));
 
     println!(
-        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}, gpos={}, latin={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
@@ -1151,6 +1279,8 @@ fn build_single_volume(
         cff_simplify,
         cff_subroutinize,
         vertical.as_str(),
+        gpos_mode.as_str(),
+        latin_metrics.as_str(),
         out_label
     );
 
@@ -1168,10 +1298,9 @@ fn build_single_volume(
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
             let raw = render_cfg.render(&exp)?;
-            let aw = determine_advance_width(&target, &raw, upem);
             let empty_raw = raw.elements().is_empty();
 
-            let (path, has_overlaps_flag, overlap_removed, overlap_fallback) =
+            let (mut path, has_overlaps_flag, overlap_removed, overlap_fallback) =
                 if remove_overlaps && !empty_raw {
                     let (cleaned, ok) = remove_overlaps_checked(&raw);
                     if ok {
@@ -1182,6 +1311,7 @@ fn build_single_volume(
                 } else {
                     (raw, None, false, false)
                 };
+            let aw = adjust_glyph_metrics_for_latin(&target, &mut path, upem, latin_metrics);
 
             let empty_path = path.elements().is_empty();
             let entry = GlyphEntry {
@@ -1323,6 +1453,15 @@ fn build_single_volume(
         CliVerticalMode::None => (Vec::new(), 0),
     };
     let vertical_subst_count = vertical_substitutions.len();
+    let gpos = match gpos_mode {
+        CliGposMode::Auto => crate::gpos_gen::collect_gpos_spec(
+            &entries,
+            &vertical_substitutions,
+            &metrics,
+            latin_metrics == CliLatinMetrics::Proportional,
+        ),
+        CliGposMode::None => moji_kage_font::GposSpec::default(),
+    };
 
     let (panose, font_revision) = match style {
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
@@ -1347,6 +1486,7 @@ fn build_single_volume(
         cff_subroutinize,
         emit_vorg: true,
         vertical_substitutions,
+        gpos,
         ..Default::default()
     };
 
@@ -1397,6 +1537,23 @@ fn build_single_volume(
                 )
                 .into());
             }
+        }
+        if let Some(ref g) = rep.gpos
+            && g.present
+            && (g.invalid_gids > 0
+                || !g.scripts_sorted
+                || !g.features_sorted
+                || !g.os2_max_context_valid)
+        {
+            return Err(format!(
+                "GPOS verification failed for {out_label}: invalid_gids={}, scripts_sorted={}, features_sorted={}, os2_max_context={} (valid={})",
+                g.invalid_gids,
+                g.scripts_sorted,
+                g.features_sorted,
+                g.os2_max_context,
+                g.os2_max_context_valid
+            )
+            .into());
         }
 
         // Stratified 64-glyph sample across non-empty glyphs matched by exact GID
@@ -1464,6 +1621,19 @@ fn build_single_volume(
                 v.gsub_invalid_target_gids,
             );
         }
+        if let Some(ref g) = rep.gpos {
+            println!(
+                "    gpos: present={}, features={:?}, lookups={}, single={}, pair1={}, pair2={}, invalid_gids={}, os2_max_ctx={}",
+                g.present,
+                g.features,
+                g.lookup_count,
+                g.single_pos_subtables,
+                g.pair_pos_format1_subtables,
+                g.pair_pos_format2_subtables,
+                g.invalid_gids,
+                g.os2_max_context,
+            );
+        }
         verification_report = Some(rep);
         raster_parity_report = Some(parity);
     }
@@ -1500,6 +1670,8 @@ fn build_single_volume(
         cff_simplify,
         cff_subroutinize,
         vertical_mode: vertical.as_str().to_string(),
+        gpos_mode: gpos_mode.as_str().to_string(),
+        latin_metrics: latin_metrics.as_str().to_string(),
         vertical_glyphs_added,
         vertical_subst_count,
         units_per_em: upem,
@@ -1689,6 +1861,8 @@ pub fn run_build_font(
                 args.cff_simplify,
                 args.cff_subroutinize,
                 args.vertical,
+                args.gpos,
+                args.latin_metrics,
                 "custom",
                 "Custom",
                 (!otc_direct).then_some(path.as_path()),
@@ -1743,6 +1917,8 @@ pub fn run_build_font(
                     args.cff_simplify,
                     args.cff_subroutinize,
                     args.vertical,
+                    args.gpos,
+                    args.latin_metrics,
                     "sample",
                     "Sample",
                     (!otc_direct).then_some(args.out.as_path()),
@@ -1798,6 +1974,8 @@ pub fn run_build_font(
                         args.cff_simplify,
                         args.cff_subroutinize,
                         args.vertical,
+                        args.gpos,
+                        args.latin_metrics,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1860,6 +2038,8 @@ pub fn run_build_font(
                         args.cff_simplify,
                         args.cff_subroutinize,
                         args.vertical,
+                        args.gpos,
+                        args.latin_metrics,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1935,6 +2115,8 @@ pub fn run_build_font(
                     args.cff_simplify,
                     args.cff_subroutinize,
                     args.vertical,
+                    args.gpos,
+                    args.latin_metrics,
                     "mj",
                     "MJ",
                     (!otc_direct).then_some(mj_out.as_path()),
@@ -1981,6 +2163,8 @@ pub fn run_build_font(
                     args.cff_simplify,
                     args.cff_subroutinize,
                     args.vertical,
+                    args.gpos,
+                    args.latin_metrics,
                     "gj",
                     "GJ",
                     (!otc_direct).then_some(gj_out.as_path()),
@@ -2025,13 +2209,21 @@ pub fn run_build_font(
                     let vert_bad = f.vertical.as_ref().is_some_and(|v| {
                         v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
                     });
+                    let gpos_bad = f.gpos.as_ref().is_some_and(|g| {
+                        g.present
+                            && (g.invalid_gids > 0
+                                || !g.scripts_sorted
+                                || !g.features_sorted
+                                || !g.os2_max_context_valid)
+                    });
                     if f.outline_draw_errors > 0
                         || f.hinted_draw_errors > 0
                         || f.non_finite_coords > 0
                         || vert_bad
+                        || gpos_bad
                     {
                         return Err(format!(
-                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}",
+                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
                             col_path.display(),
                             f.outline_draw_errors,
                             f.hinted_draw_errors,
@@ -2092,6 +2284,8 @@ pub fn run_build_font(
         cff_simplify: args.cff_simplify,
         cff_subroutinize: args.cff_subroutinize,
         vertical_mode: args.vertical.as_str().to_string(),
+        gpos_mode: args.gpos.as_str().to_string(),
+        latin_metrics: args.latin_metrics.as_str().to_string(),
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -2192,6 +2386,19 @@ pub fn run_verify_font(
                     v.gsub_invalid_target_gids
                 );
             }
+            if let Some(ref g) = face.gpos {
+                println!(
+                    "    gpos: present={}, features={:?}, lookups={}, single={}, pair1={}, pair2={}, invalid_gids={}, os2_max_ctx={}",
+                    g.present,
+                    g.features,
+                    g.lookup_count,
+                    g.single_pos_subtables,
+                    g.pair_pos_format1_subtables,
+                    g.pair_pos_format2_subtables,
+                    g.invalid_gids,
+                    g.os2_max_context
+                );
+            }
         }
 
         if let Some(out_path) = json_out {
@@ -2208,13 +2415,21 @@ pub fn run_verify_font(
             let vert_bad = face.vertical.as_ref().is_some_and(|v| {
                 v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
             });
+            let gpos_bad = face.gpos.as_ref().is_some_and(|g| {
+                g.present
+                    && (g.invalid_gids > 0
+                        || !g.scripts_sorted
+                        || !g.features_sorted
+                        || !g.os2_max_context_valid)
+            });
             if face.outline_draw_errors > 0
                 || face.hinted_draw_errors > 0
                 || face.non_finite_coords > 0
                 || vert_bad
+                || gpos_bad
             {
                 return Err(format!(
-                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}",
+                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
                     face.outline_draw_errors, face.hinted_draw_errors, face.non_finite_coords
                 )
                 .into());
@@ -2289,6 +2504,19 @@ pub fn run_verify_font(
             v.gsub_invalid_target_gids
         );
     }
+    if let Some(ref g) = report.gpos {
+        println!(
+            "  gpos: present={}, features={:?}, lookups={}, single={}, pair1={}, pair2={}, invalid_gids={}, os2_max_ctx={}",
+            g.present,
+            g.features,
+            g.lookup_count,
+            g.single_pos_subtables,
+            g.pair_pos_format1_subtables,
+            g.pair_pos_format2_subtables,
+            g.invalid_gids,
+            g.os2_max_context
+        );
+    }
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
         report.os2_unicode_ranges[0],
@@ -2314,13 +2542,21 @@ pub fn run_verify_font(
     let vert_bad = report.vertical.as_ref().is_some_and(|v| {
         v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
     });
+    let gpos_bad = report.gpos.as_ref().is_some_and(|g| {
+        g.present
+            && (g.invalid_gids > 0
+                || !g.scripts_sorted
+                || !g.features_sorted
+                || !g.os2_max_context_valid)
+    });
     if report.outline_draw_errors > 0
         || report.hinted_draw_errors > 0
         || report.non_finite_coords > 0
         || vert_bad
+        || gpos_bad
     {
         return Err(format!(
-            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}",
+            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
             report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
         )
         .into());
@@ -2543,6 +2779,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "TestVol",
             Some(&out_ttf),
@@ -2626,6 +2864,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Halfwidth,
             "custom",
             "TestOtf",
             Some(&out_otf),
@@ -2715,6 +2955,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "TestHint",
             Some(&out_ttf),
@@ -2797,6 +3039,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "TestCffAuto",
             Some(&out_dir.join("auto.otf")),
@@ -2824,6 +3068,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "TestCffNone",
             Some(&out_dir.join("none.otf")),
@@ -2986,6 +3232,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "VertAutoOtf",
             None,
@@ -3027,6 +3275,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "VertAutoTtf",
             None,
@@ -3058,6 +3308,8 @@ mod tests {
             true,
             true,
             CliVerticalMode::None,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
             "custom",
             "VertNoneOtf",
             None,
@@ -3119,6 +3371,8 @@ mod tests {
                 cff_simplify: true,
                 cff_subroutinize: true,
                 vertical: CliVerticalMode::Auto,
+                gpos: CliGposMode::Auto,
+                latin_metrics: CliLatinMetrics::Proportional,
                 pack_otc: false,
                 set: CliFontSet::Sample,
                 limit: None,
@@ -3144,6 +3398,277 @@ mod tests {
         assert!(vj.contains("\"num_faces\": 1"));
 
         let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn build_single_volume_proportional_latin_and_gpos() {
+        use skrifa::raw::TableProvider;
+        use skrifa::{FontRef, MetadataProvider};
+
+        struct BoundsPen {
+            min_x: f32,
+            max_x: f32,
+        }
+        impl skrifa::outline::OutlinePen for BoundsPen {
+            fn move_to(&mut self, x: f32, _y: f32) {
+                self.min_x = self.min_x.min(x);
+                self.max_x = self.max_x.max(x);
+            }
+            fn line_to(&mut self, x: f32, _y: f32) {
+                self.min_x = self.min_x.min(x);
+                self.max_x = self.max_x.max(x);
+            }
+            fn quad_to(&mut self, cx: f32, _cy: f32, x: f32, _y: f32) {
+                self.min_x = self.min_x.min(cx).min(x);
+                self.max_x = self.max_x.max(cx).max(x);
+            }
+            fn curve_to(
+                &mut self,
+                c0x: f32,
+                _c0y: f32,
+                c1x: f32,
+                _c1y: f32,
+                x: f32,
+                _y: f32,
+            ) {
+                self.min_x = self.min_x.min(c0x).min(c1x).min(x);
+                self.max_x = self.max_x.max(c0x).max(c1x).max(x);
+            }
+            fn close(&mut self) {}
+        }
+
+        let mut store = MemoryGlyphStore::new();
+        store.insert("u0020", "");
+        // Off-center tabular digit (~460 EM wide, x1 > 500 EM) to exercise centering in [0, 500]
+        store.insert(
+            "u0030",
+            "1:0:0:22:40:22:150$1:0:0:94:40:94:150$1:0:0:18:40:98:40$1:0:0:18:150:98:150",
+        );
+        store.insert("u0049", "1:0:0:50:35:50:155");
+        // Overflowing slanted 'A' (-2..95 in KAGE => xMin < 0 EM) and inverted 'V'
+        store.insert(
+            "u0041",
+            "1:0:0:48:35:6:155$1:0:0:48:35:90:155$1:0:0:22:110:74:110",
+        );
+        store.insert("u0056", "1:0:0:4:35:48:155$1:0:0:92:35:48:155");
+        store.insert(
+            "u004d",
+            "1:0:0:10:35:10:155$1:0:0:10:35:60:145$1:0:0:110:35:60:145$1:0:0:110:35:110:155",
+        );
+        store.insert("u300c", "1:0:0:130:35:130:175$1:0:0:130:35:185:35");
+        store.insert("u300c-vert", "1:0:0:70:175:180:175$1:0:0:180:130:180:175");
+        store.insert("u300d", "1:0:0:70:25:70:165$1:0:0:15:165:70:165");
+        store.insert("u300d-vert", "1:0:0:20:25:130:25$1:0:0:20:25:20:70");
+        store.insert("u3002", "1:0:0:35:145:65:145$1:0:0:65:145:65:175");
+        store.insert("u3002-vert", "1:0:0:145:25:175:25$1:0:0:145:25:145:55");
+        store.insert("u3041", "1:0:0:50:70:140:70$1:0:0:95:40:95:160");
+        store.insert("u3041-vert", "1:0:0:60:60:150:60$1:0:0:105:30:105:145");
+
+        let mk_targets = || {
+            vec![
+                GlyphTarget {
+                    post_name: "u0020".into(),
+                    kage_name: "u0020".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec![' '],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 500,
+                },
+                GlyphTarget {
+                    post_name: "u0030".into(),
+                    kage_name: "u0030".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['0'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 500,
+                },
+                GlyphTarget {
+                    post_name: "u0049".into(),
+                    kage_name: "u0049".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['I'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 500,
+                },
+                GlyphTarget {
+                    post_name: "u0041".into(),
+                    kage_name: "u0041".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['A'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 500,
+                },
+                GlyphTarget {
+                    post_name: "u0056".into(),
+                    kage_name: "u0056".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['V'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 500,
+                },
+                GlyphTarget {
+                    post_name: "u004d".into(),
+                    kage_name: "u004d".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['M'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u300c".into(),
+                    kage_name: "u300c".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['「'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u300d".into(),
+                    kage_name: "u300d".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['」'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u3002".into(),
+                    kage_name: "u3002".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['。'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+                GlyphTarget {
+                    post_name: "u3041".into(),
+                    kage_name: "u3041".into(),
+                    provenance: "ucp_fallback".into(),
+                    base_cps: vec!['ぁ'],
+                    ivs_pairs: vec![],
+                    ref_advance_width: 1000,
+                },
+            ]
+        };
+
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+        let (m_auto, otf_auto) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
+            "custom",
+            "PropAuto",
+            None,
+            mk_targets(),
+            0,
+            "Prop Auto OTF".into(),
+            None,
+            "Version 0.8.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(m_auto.gpos_mode, "auto");
+        assert_eq!(m_auto.latin_metrics, "proportional");
+        let g = m_auto.verification.as_ref().unwrap().gpos.as_ref().unwrap();
+        assert!(g.present);
+        assert_eq!(g.invalid_gids, 0);
+        assert!(g.scripts_sorted);
+        assert!(g.features_sorted);
+        assert!(g.os2_max_context_valid);
+        assert!(g.os2_max_context >= 2);
+        for feat in ["chws", "halt", "kern", "palt", "vchw", "vhal", "vpal"] {
+            assert!(
+                g.features.iter().any(|f| f == feat),
+                "missing GPOS feature {feat} in {:?}",
+                g.features
+            );
+        }
+
+        let font = FontRef::new(&otf_auto).unwrap();
+        let charmap = font.charmap();
+        let hmtx = font.hmtx().unwrap();
+        let outlines = font.outline_glyphs();
+        let adv_of = |ch: char| -> u16 {
+            let gid = charmap.map(ch).unwrap();
+            hmtx.advance(gid).unwrap()
+        };
+        assert_eq!(adv_of(' '), 280);
+        assert_eq!(adv_of('0'), 500);
+        assert!(adv_of('I') < adv_of('A'));
+        assert!(adv_of('A') < adv_of('M'));
+
+        for ch in ['0', 'I', 'A', 'V', 'M'] {
+            let gid = charmap.map(ch).unwrap();
+            let adv = hmtx.advance(gid).unwrap() as f32;
+            let mut pen = BoundsPen {
+                min_x: f32::INFINITY,
+                max_x: f32::NEG_INFINITY,
+            };
+            outlines
+                .get(gid)
+                .unwrap()
+                .draw(
+                    skrifa::outline::DrawSettings::unhinted(
+                        skrifa::instance::Size::unscaled(),
+                        skrifa::instance::LocationRef::default(),
+                    ),
+                    &mut pen,
+                )
+                .unwrap();
+            assert!(
+                pen.min_x >= 0.0 && pen.max_x <= adv,
+                "glyph '{ch}' bounds [{}, {}] clip advance [0, {adv}]",
+                pen.min_x,
+                pen.max_x
+            );
+        }
+
+        let (m_none, _) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            CliVerticalMode::Auto,
+            CliGposMode::None,
+            CliLatinMetrics::Halfwidth,
+            "custom",
+            "PropNone",
+            None,
+            mk_targets(),
+            0,
+            "Prop None OTF".into(),
+            None,
+            "Version 0.8.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        assert_eq!(m_none.gpos_mode, "none");
+        assert_eq!(m_none.latin_metrics, "halfwidth");
+        assert!(!m_none.verification.as_ref().unwrap().gpos.as_ref().unwrap().present);
     }
 }
 

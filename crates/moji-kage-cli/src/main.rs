@@ -1,6 +1,7 @@
 mod ai_catalog;
 mod build_font;
 mod export_site;
+mod gpos_gen;
 mod kage_overlay;
 mod parts_profile;
 mod serve;
@@ -159,6 +160,10 @@ enum Command {
         cff_subroutinize: bool,
         #[arg(long, value_enum, default_value_t = build_font::CliVerticalMode::Auto)]
         vertical: build_font::CliVerticalMode,
+        #[arg(long, value_enum, default_value_t = build_font::CliGposMode::Auto)]
+        gpos: build_font::CliGposMode,
+        #[arg(long, value_enum, default_value_t = build_font::CliLatinMetrics::Proportional)]
+        latin_metrics: build_font::CliLatinMetrics,
         #[arg(long, default_value_t = false)]
         pack_otc: bool,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
@@ -762,6 +767,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             cff_simplify,
             cff_subroutinize,
             vertical,
+            gpos,
+            latin_metrics,
             pack_otc,
             set,
             limit,
@@ -803,6 +810,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cff_simplify,
                     cff_subroutinize,
                     vertical,
+                    gpos,
+                    latin_metrics,
                     pack_otc,
                     set,
                     limit,
