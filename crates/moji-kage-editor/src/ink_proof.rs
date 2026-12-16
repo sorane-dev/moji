@@ -38,6 +38,30 @@ impl Trial {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Scope {
+    Terminals,
+    Feet,
+    Both,
+}
+impl Scope {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Terminals => "鱗・払い・はね",
+            Self::Feet => "囲みの縦画",
+            Self::Both => "両方",
+        }
+    }
+    fn file(self, trial: Trial) -> String {
+        let suffix = match self {
+            Self::Terminals => return trial.file().into(),
+            Self::Feet => "-frame.svg",
+            Self::Both => "-combined.svg",
+        };
+        trial.file().replace(".svg", suffix)
+    }
+}
+
 struct Spot {
     label: String,
     crop: String,
@@ -51,7 +75,7 @@ struct Proof {
     substitutions: usize,
 }
 
-fn proof(text: &str, store: &dyn GlyphStore, trial: Trial) -> Result<Proof, String> {
+fn proof(text: &str, store: &dyn GlyphStore, trial: Trial, scope: Scope) -> Result<Proof, String> {
     let doc = parse_kage_doc(text).map_err(|e| format!("原稿を確認してください。{e}"))?;
     let plain = text.replace('\n', "$");
     let source = moji_kage_format::parse_kage(&plain);
@@ -97,35 +121,59 @@ fn proof(text: &str, store: &dyn GlyphStore, trial: Trial) -> Result<Proof, Stri
     })?;
     let mut layers = pressure.layers(&analysis, &params, Treatment::Balanced);
     let original = to_svg_path(&optical::assembled(&layers));
-    let marks = pen
-        .apply_for_print(&analysis, &mut layers, pressure.coordinate(), Mode::Context)?
-        .into_iter()
-        .map(|m| {
-            let end = expanded.strokes[m.index].end_point();
-            let role = ["鱗", "左払い", "右払い", "はね"][m.kind];
-            let reason = match m.decision {
-                Decision::Changed => "変更",
-                Decision::Paper => "内白",
-                Decision::Gap => "間隔",
-                Decision::Contact => "接触",
-                Decision::Fold => "折り返し",
-                Decision::Bounds => "字面",
-                Decision::NoCut => "継ぎ目",
-                Decision::Unsupported => "対象外",
+    let marks = match scope {
+        Scope::Terminals => {
+            pen.apply_for_print(&analysis, &mut layers, pressure.coordinate(), Mode::Context)?
+        }
+        Scope::Both => {
+            pen.apply_with_feet(&analysis, &mut layers, pressure.coordinate(), Mode::Context)?
+        }
+        Scope::Feet => {
+            use finish::feet::{Feet, Hand};
+            let hand = if trial == Trial::Wide {
+                Hand::Wide
+            } else {
+                Hand::Book
             };
-            let changed = m.decision == Decision::Changed;
-            let label = format!(
-                "{}画目の{role}・{reason}{}",
-                m.index + 1,
-                if changed { "" } else { "で保留" }
-            );
-            Spot {
-                label,
-                changed,
-                crop: format!("{} {} 60 60", end.x - 30., end.y - 30.),
-            }
-        })
-        .collect();
+            Feet::bundled().apply(
+                &analysis,
+                &mut layers,
+                hand,
+                pressure.coordinate(),
+                Mode::Context,
+            )?
+        }
+    }
+    .into_iter()
+    .map(|m| {
+        let end = expanded.strokes[m.index].end_point();
+        let role = ["鱗", "左払い", "右払い", "はね", "囲みの左下", "囲みの右下"]
+            .get(m.kind)
+            .copied()
+            .unwrap_or("筆端");
+        let reason = match m.decision {
+            Decision::Changed => "変更",
+            Decision::Paper => "内白",
+            Decision::Gap => "間隔",
+            Decision::Contact => "接触",
+            Decision::Fold => "折り返し",
+            Decision::Bounds => "字面",
+            Decision::NoCut => "継ぎ目",
+            Decision::Unsupported => "対象外",
+        };
+        let changed = m.decision == Decision::Changed;
+        let label = format!(
+            "{}画目の{role}・{reason}{}",
+            m.index + 1,
+            if changed { "" } else { "で保留" }
+        );
+        Spot {
+            label,
+            changed,
+            crop: format!("{} {} 60 60", end.x - 30., end.y - 30.),
+        }
+    })
+    .collect();
     let final_path = optical::assembled(&layers);
     Ok(Proof {
         original,
@@ -141,11 +189,13 @@ pub fn InkProof(state: EditorState) -> impl IntoView {
     let modal = NodeRef::<leptos::html::Dialog>::new();
     let open = RwSignal::new(false);
     let selection = RwSignal::new(Trial::Regular);
+    let scope = RwSignal::new(Scope::Terminals);
     let show = move |_| {
         if let Some(el) = modal.get_untracked()
             && el.show_modal().is_ok()
         {
             selection.set(Trial::Regular);
+            scope.set(Scope::Terminals);
             open.set(true);
         }
     };
@@ -168,15 +218,23 @@ pub fn InkProof(state: EditorState) -> impl IntoView {
                         on:click=move |_| selection.set(t)>{format!("{}　{}", t.pen(), t.label())}</button>
                 }).collect_view()}
             </div>
+            <div class="ink-tabs" role="group" aria-label="比べる箇所">
+                {[Scope::Terminals,Scope::Feet,Scope::Both].into_iter().map(|s|view!{
+                    <button class:active=move || s==scope.get()
+                        aria-pressed=move || (s==scope.get()).to_string()
+                        on:click=move |_|scope.set(s)>{s.label()}</button>
+                }).collect_view()}
+            </div>
             <Show when=move || open.get()>
                 {move || {
                     let trial = selection.get();
                     let store = state.component_store.get();
                     let profile = state.resolved_parts_profile();
                     let profiled = ProfiledGlyphStore::new(&store, profile.as_ref());
-                    match proof(&state.kage_text.get(), &profiled, trial) {
+                    let region=scope.get();
+                    match proof(&state.kage_text.get(), &profiled, trial,region) {
                         Err(e) => view! {<p role="alert">{e}</p>}.into_any(),
-                        Ok(result) => comparison(result, trial).into_any(),
+                        Ok(result) => comparison(result, trial,region).into_any(),
                     }
                 }}
             </Show>
@@ -184,7 +242,7 @@ pub fn InkProof(state: EditorState) -> impl IntoView {
     }
 }
 
-fn comparison(proof: Proof, trial: Trial) -> impl IntoView {
+fn comparison(proof: Proof, trial: Trial, scope: Scope) -> impl IntoView {
     let focus = RwSignal::new(None::<usize>);
     let crops = StoredValue::new(
         proof
@@ -207,7 +265,11 @@ fn comparison(proof: Proof, trial: Trial) -> impl IntoView {
         proof.substitutions
     );
     let save = move |_| {
-        trigger_file_download(trial.file(), "image/svg+xml;charset=utf-8", &proof.document)
+        trigger_file_download(
+            &scope.file(trial),
+            "image/svg+xml;charset=utf-8",
+            &proof.document,
+        )
     };
     view! {
         <div class="ink-sheet">
@@ -236,6 +298,6 @@ fn comparison(proof: Proof, trial: Trial) -> impl IntoView {
                     on:click=move |_| focus.set(Some(i))>{mark.label}</button>
             }).collect_view()}
         </div>
-        <p class="ink-note">"この試作は画どうしの接触や内白を検査しています。原資料や出力フォントとの照合、異体字の検査は未実施です。"</p>
+        <p class="ink-note">{if scope==Scope::Terminals{"画どうしの接触や内白を検査しています。"}else{"囲みの下の画との間隔を検査します。縦画を短くすると、囲みの外の白が開くことがあります。"}} "原資料や出力フォントとの照合、異体字の検査は未実施です。"</p>
     }
 }

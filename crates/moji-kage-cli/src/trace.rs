@@ -39,6 +39,9 @@ pub struct Request {
     overlay_kage: Option<PathBuf>,
     #[arg(long)]
     ai_catalog: Option<PathBuf>,
+    /// Read back all four standard-weight experimental pens without exporting ink.
+    #[arg(long,conflicts_with_all=["geometry","enclosures"])]
+    check_controls: bool,
     /// Export center lines and the two unaltered hands instead of the terminal trials.
     #[arg(long)]
     geometry: bool,
@@ -63,6 +66,48 @@ struct Trials {
 }
 
 impl Trials {
+    fn check_controls(&self, name: &str, strokes: &[ExpandedStroke]) -> Result<Value, String> {
+        use moji_kage_engine::finish::feet::{Feet, Hand};
+        let a = optical::analyze(strokes, &self.params);
+        let original = Pressure::Regular.layers(&a, &self.params, Treatment::Balanced);
+        let mut prints = BTreeMap::new();
+        for (key, finish) in [
+            ("book", Finish::Book),
+            ("book-fixed", Finish::BookFixed),
+            ("book-frame", Finish::BookFrame),
+            ("wide-frame", Finish::WideFrame),
+        ] {
+            let args = OpticalArgs {
+                weight: Weight::Regular,
+                finish,
+                response: Method::Balanced,
+            };
+            let input = Input::before(name, strokes, &self.params, args, &original);
+            let mut layers = original.clone();
+            match finish {
+                Finish::Book | Finish::BookFixed => {
+                    let mode = if finish == Finish::Book {
+                        Mode::Context
+                    } else {
+                        Mode::Fixed
+                    };
+                    self.book.apply_for_print(&a, &mut layers, 0, mode)?;
+                }
+                Finish::BookFrame | Finish::WideFrame => {
+                    let hand = if finish == Finish::BookFrame {
+                        Hand::Book
+                    } else {
+                        Hand::Wide
+                    };
+                    Feet::bundled().apply(&a, &mut layers, hand, 0, Mode::Context)?;
+                }
+                _ => unreachable!(),
+            }
+            prints.insert(key, input.after(finish, &layers));
+        }
+        Ok(json!(prints))
+    }
+
     fn enclosures(&self, strokes: &[ExpandedStroke], compare: bool) -> Value {
         let a = optical::analyze(strokes, &self.params);
         let frames = moji_kage_engine::finish::enclosure::frames(&a);
@@ -224,11 +269,15 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
         return Err("need roots and a new output file".into());
     }
     let mut store = load_dump_with_history(&req.dump)?;
+    // build-font and quality-audit resolve catalog roots in their frozen
+    // closure even when the same versioned key exists in the live dump.
+    let catalog = req
+        .ai_catalog
+        .as_deref()
+        .map(|path| crate::ai_catalog::overlay_ai_catalog(&mut store, path))
+        .transpose()?;
     if let Some(overlay) = req.overlay_kage.as_deref() {
         crate::kage_overlay::load_kage_overlay(&mut store, overlay)?;
-    }
-    if let Some(catalog) = req.ai_catalog.as_deref() {
-        crate::ai_catalog::overlay_ai_catalog(&mut store, catalog)?;
     }
     let gothic = moji_kage_engine::GothicRenderOptions {
         params: crate::load_gothic_params(req.gothic_params.as_ref())?,
@@ -246,7 +295,11 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
         let data: Result<Vec<_>, String> = batch
             .par_iter()
             .map(|(label, name)| {
-                let e = expand_glyph(&store, name, 12);
+                let selected = catalog
+                    .as_ref()
+                    .filter(|c| c.ai_match_kinds.contains_key(name))
+                    .map_or(&store, |c| &c.frozen);
+                let e = expand_glyph(selected, name, 12);
                 if e.strokes.is_empty()
                     || !e.missing_refs.is_empty()
                     || !e.cycle_refs.is_empty()
@@ -254,7 +307,9 @@ pub fn run(req: Request) -> Result<(), Box<dyn std::error::Error>> {
                 {
                     return Err(format!("incomplete KAGE root {name}"));
                 }
-                let trial = if req.enclosures {
+                let trial = if req.check_controls {
+                    study.check_controls(name, &e.strokes)?
+                } else if req.enclosures {
                     study.enclosures(&e.strokes, req.compare_feet)
                 } else if req.geometry {
                     study.geometry(&e.strokes, &gothic)?

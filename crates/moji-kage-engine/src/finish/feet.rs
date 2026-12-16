@@ -13,6 +13,32 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 
 type Corners = [[f64; 4]; 2];
+
+#[cfg(feature = "raster")]
+impl super::Pen {
+    /// Apply the validated terminal pen first. Then check both feet
+    /// against the actual neighboring ink, including the new terminals.
+    /// Feet are permitted to reopen counters. A subsequent whole-volume
+    /// proof remains necessary before accepting the resulting glyph.
+    pub fn apply_with_feet(
+        &self,
+        items: &[AnalyzedStroke],
+        layers: &mut [BezPath],
+        weight: i8,
+        mode: Mode,
+    ) -> Result<Vec<Mark>, String> {
+        let hand = match self.style() {
+            "book" => Hand::Book,
+            "wide" => Hand::Wide,
+            _ => return Err("unknown pen for paired feet".into()),
+        };
+        let mut marks = self.apply_for_print(items, layers, weight, mode)?;
+        let feet = Feet::bundled().apply(items, layers, hand, weight, mode)?;
+        marks.extend(feet);
+        marks.sort_by_key(|m| m.index);
+        Ok(marks)
+    }
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Dense {
@@ -345,6 +371,22 @@ mod tests {
             .unwrap();
         assert!(steps.iter().all(|z| z.decision != Decision::Changed));
         assert_eq!(old, base);
+    }
+
+    #[test]
+    #[cfg(feature = "raster")]
+    fn mixed_pen_keeps_the_stroke_ids_separate() {
+        let e = expand_kage(&MemoryGlyphStore::new(), BELOW, 12);
+        let p = MinchoParams::default();
+        let a = optical::analyze(&e.strokes, &p);
+        let pen = crate::finish::Pen::parse(crate::finish::BOOK).unwrap();
+        let mut base = Pressure::Regular.layers(&a, &p, Treatment::Balanced);
+        let marks = pen
+            .apply_with_feet(&a, &mut base, 0, Mode::Context)
+            .unwrap();
+        assert!(marks.iter().any(|m| m.kind == 0));
+        assert_eq!(marks.iter().filter(|m| m.kind >= 4).count(), 2);
+        assert!(marks.windows(2).all(|m| m[0].index < m[1].index));
     }
 
     #[test]

@@ -25,6 +25,15 @@ pub enum Finish {
     /// Flat-footed enclosure experiment. Regular only.
     #[cfg(feature = "terminal-trace")]
     WideFrame,
+    /// Paired feet with a training-set median profile as control.
+    #[cfg(feature = "terminal-trace")]
+    BookFrameFixed,
+    /// Book terminals and paired enclosure ends. Audit together before use.
+    #[cfg(feature = "terminal-trace")]
+    BookCombined,
+    /// Wide terminals and flat enclosure ends. Regular only.
+    #[cfg(feature = "terminal-trace")]
+    WideCombined,
 }
 
 impl Finish {
@@ -41,11 +50,20 @@ impl Finish {
             Self::BookFrame => Some("BookFrame"),
             #[cfg(feature = "terminal-trace")]
             Self::WideFrame => Some("WideFrame"),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookFrameFixed => Some("BookFrameFixed"),
+            #[cfg(feature = "terminal-trace")]
+            Self::BookCombined => Some("BookCombined"),
+            #[cfg(feature = "terminal-trace")]
+            Self::WideCombined => Some("WideCombined"),
         }
     }
     fn mode(self) -> Mode {
         #[cfg(feature = "terminal-trace")]
-        if matches!(self, Self::BookFixed | Self::WideFixed) {
+        if matches!(
+            self,
+            Self::BookFixed | Self::WideFixed | Self::BookFrameFixed
+        ) {
             return Mode::Fixed;
         }
         Mode::Context
@@ -60,9 +78,13 @@ impl Finish {
         let (data, name): (&[u8], &str) = match self {
             Self::Original => unreachable!(),
             #[cfg(feature = "terminal-trace")]
-            Self::BookFixed | Self::BookFrame => return Self::Book.load(weight, gothic),
+            Self::BookFixed | Self::BookFrame | Self::BookFrameFixed | Self::BookCombined => {
+                return Self::Book.load(weight, gothic);
+            }
             #[cfg(feature = "terminal-trace")]
-            Self::WideFixed | Self::WideFrame => return Self::Wide.load(weight, gothic),
+            Self::WideFixed | Self::WideFrame | Self::WideCombined => {
+                return Self::Wide.load(weight, gothic);
+            }
             Self::Book => (moji_kage_engine::finish::BOOK, "book"),
             Self::Wide if weight == Weight::Regular => (moji_kage_engine::finish::WIDE, "wide"),
             Self::Wide => return Err("--finish wide requires Regular".into()),
@@ -84,15 +106,27 @@ impl Config {
         if let Some(pen) = &self.terminal {
             let w = self.pressure().coordinate();
             #[cfg(feature = "terminal-trace")]
-            if matches!(self.args.finish, Finish::BookFrame | Finish::WideFrame) {
+            if matches!(
+                self.args.finish,
+                Finish::BookCombined | Finish::WideCombined
+            ) {
+                return pen
+                    .apply_with_feet(a, layers, w, self.args.finish.mode())
+                    .expect("validated combined proof");
+            }
+            #[cfg(feature = "terminal-trace")]
+            if matches!(
+                self.args.finish,
+                Finish::BookFrame | Finish::WideFrame | Finish::BookFrameFixed
+            ) {
                 use moji_kage_engine::finish::feet::{Feet, Hand};
-                let hand = if self.args.finish == Finish::BookFrame {
+                let hand = if self.args.finish != Finish::WideFrame {
                     Hand::Book
                 } else {
                     Hand::Wide
                 };
                 return Feet::bundled()
-                    .apply(a, layers, hand, w, Mode::Context)
+                    .apply(a, layers, hand, w, self.args.finish.mode())
                     .expect("validated enclosure options");
             }
             pen.apply_for_print(a, layers, w, self.args.finish.mode())
