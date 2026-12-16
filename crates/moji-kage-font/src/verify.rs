@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use read_fonts::types::{GlyphId16, NameId};
+use read_fonts::types::{NameId, Version16Dot16};
 use read_fonts::{FontRef, TableProvider};
 use serde::Serialize;
 use skrifa::MetadataProvider;
@@ -11,9 +11,10 @@ use skrifa::outline::{DrawSettings, OutlinePen};
 use crate::FontBuildError;
 use crate::builder::IvsMapping;
 
-/// Structural, table, outline, and mapping verification report for a built TrueType font.
+/// Structural, table, outline, and mapping verification report for a built TTF or OTF font.
 #[derive(Debug, Clone, Serialize)]
 pub struct FontVerificationReport {
+    pub outline_format: String,
     pub num_glyphs: u16,
     pub non_empty_glyphs: usize,
     pub empty_glyphs: usize,
@@ -29,6 +30,8 @@ pub struct FontVerificationReport {
     pub max_contours: u16,
     pub total_contours: usize,
     pub total_commands: usize,
+    pub total_cubic_commands: usize,
+    pub total_quad_commands: usize,
     pub halfwidth_glyphs: usize,
     pub fullwidth_glyphs: usize,
     pub other_width_glyphs: usize,
@@ -42,6 +45,8 @@ pub struct FontVerificationReport {
 struct StatsPen {
     contours: usize,
     commands: usize,
+    cubics: usize,
+    quads: usize,
     non_finite: usize,
 }
 
@@ -69,6 +74,7 @@ impl OutlinePen for StatsPen {
     fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
         self.check(cx0, cy0);
         self.check(x, y);
+        self.quads += 1;
         self.commands += 1;
     }
 
@@ -76,6 +82,7 @@ impl OutlinePen for StatsPen {
         self.check(cx0, cy0);
         self.check(cx1, cy1);
         self.check(x, y);
+        self.cubics += 1;
         self.commands += 1;
     }
 
@@ -88,6 +95,8 @@ struct GlyphInspectStats {
     non_empty: bool,
     contours: usize,
     commands: usize,
+    cubics: usize,
+    quads: usize,
     draw_err: bool,
     non_finite: usize,
 }
@@ -102,6 +111,8 @@ fn inspect_glyph(
             non_empty: false,
             contours: 0,
             commands: 0,
+            cubics: 0,
+            quads: 0,
             draw_err: false,
             non_finite: 0,
         };
@@ -117,19 +128,22 @@ fn inspect_glyph(
         non_empty: pen.contours > 0,
         contours: pen.contours,
         commands: pen.commands,
+        cubics: pen.cubics,
+        quads: pen.quads,
         draw_err,
         non_finite: pen.non_finite,
     }
 }
 
-/// Validate SFNT tables, every glyph outline via `skrifa`, and expected `cmap`/IVS mappings.
-pub fn verify_ttf(
-    ttf_bytes: &[u8],
+/// Validate SFNT tables (either `glyf` TTF or `CFF ` OTF), every glyph outline via `skrifa`,
+/// and expected `cmap`/IVS mappings.
+pub fn verify_font(
+    font_bytes: &[u8],
     expected_cmap: &[(char, &str)],
     expected_ivs: &[IvsMapping],
 ) -> Result<FontVerificationReport, FontBuildError> {
     let font =
-        FontRef::new(ttf_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+        FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
     let head = font
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
@@ -145,18 +159,43 @@ pub fn verify_ttf(
     let _hmtx = font
         .hmtx()
         .map_err(|e| FontBuildError::Build(format!("hmtx table: {e}")))?;
+    let _vhea = font
+        .vhea()
+        .map_err(|e| FontBuildError::Build(format!("vhea table: {e}")))?;
+    let _vmtx = font
+        .vmtx()
+        .map_err(|e| FontBuildError::Build(format!("vmtx table: {e}")))?;
     let post = font
         .post()
         .map_err(|e| FontBuildError::Build(format!("post table: {e}")))?;
     let name_tbl = font
         .name()
         .map_err(|e| FontBuildError::Build(format!("name table: {e}")))?;
-    let _glyf = font
-        .glyf()
-        .map_err(|e| FontBuildError::Build(format!("glyf table: {e}")))?;
-    let _loca = font
-        .loca(None)
-        .map_err(|e| FontBuildError::Build(format!("loca table: {e}")))?;
+
+    let is_cff = font.cff().is_ok();
+    let outline_format = if is_cff {
+        if post.version() != Version16Dot16::VERSION_3_0 {
+            return Err(FontBuildError::Build(format!(
+                "CFF font expects post version 3.0, found {:?}",
+                post.version()
+            )));
+        }
+        if maxp.version() != Version16Dot16::VERSION_0_5 {
+            return Err(FontBuildError::Build(format!(
+                "CFF font expects maxp version 0.5, found {:?}",
+                maxp.version()
+            )));
+        }
+        "cff".to_string()
+    } else {
+        let _glyf = font
+            .glyf()
+            .map_err(|e| FontBuildError::Build(format!("glyf table: {e}")))?;
+        let _loca = font
+            .loca(None)
+            .map_err(|e| FontBuildError::Build(format!("loca table: {e}")))?;
+        "glyf".to_string()
+    };
 
     let num_glyphs = maxp.num_glyphs();
     let units_per_em = head.units_per_em();
@@ -184,17 +223,15 @@ pub fn verify_ttf(
     let charmap = font.charmap();
     let cmap_mappings = charmap.mappings().count();
     let ivs_mappings = charmap.variant_mappings().count();
-
-    let post_name_of = |gid: skrifa::GlyphId| -> Option<&str> {
-        let gid16 = u16::try_from(gid.to_u32()).ok()?;
-        post.glyph_name(GlyphId16::new(gid16))
-    };
+    let glyph_names = font.glyph_names();
 
     let mut checked_cmap_ok = 0usize;
     let mut checked_cmap_failed = 0usize;
     for &(ch, expected_name) in expected_cmap {
         if let Some(gid) = charmap.map(ch)
-            && post_name_of(gid) == Some(expected_name)
+            && glyph_names
+                .get(gid)
+                .is_some_and(|nm| nm.as_str() == expected_name)
         {
             checked_cmap_ok += 1;
         } else {
@@ -211,7 +248,9 @@ pub fn verify_ttf(
             None => None,
         };
         if let Some(gid) = resolved
-            && post_name_of(gid) == Some(ivs.glyph_name.as_str())
+            && glyph_names
+                .get(gid)
+                .is_some_and(|nm| nm.as_str() == ivs.glyph_name)
         {
             checked_ivs_ok += 1;
         } else {
@@ -258,6 +297,8 @@ pub fn verify_ttf(
     let mut non_finite_coords = 0usize;
     let mut total_contours = 0usize;
     let mut total_commands = 0usize;
+    let mut total_cubic_commands = 0usize;
+    let mut total_quad_commands = 0usize;
     for st in &per_glyph {
         if st.non_empty {
             non_empty_glyphs += 1;
@@ -270,9 +311,12 @@ pub fn verify_ttf(
         non_finite_coords += st.non_finite;
         total_contours += st.contours;
         total_commands += st.commands;
+        total_cubic_commands += st.cubics;
+        total_quad_commands += st.quads;
     }
 
     Ok(FontVerificationReport {
+        outline_format,
         num_glyphs,
         non_empty_glyphs,
         empty_glyphs,
@@ -288,17 +332,28 @@ pub fn verify_ttf(
         max_contours: maxp.max_contours().unwrap_or(0),
         total_contours,
         total_commands,
+        total_cubic_commands,
+        total_quad_commands,
         halfwidth_glyphs,
         fullwidth_glyphs,
         other_width_glyphs,
         units_per_em,
         os2_unicode_ranges,
         family_names,
-        file_bytes: ttf_bytes.len(),
+        file_bytes: font_bytes.len(),
     })
 }
 
-/// Raster parity report comparing direct `BezPath` fills against `skrifa`-drawn TTF outlines.
+/// Backward-compatible alias for [`verify_font`].
+pub fn verify_ttf(
+    ttf_bytes: &[u8],
+    expected_cmap: &[(char, &str)],
+    expected_ivs: &[IvsMapping],
+) -> Result<FontVerificationReport, FontBuildError> {
+    verify_font(ttf_bytes, expected_cmap, expected_ivs)
+}
+
+/// Raster parity report comparing direct `BezPath` fills against `skrifa`-drawn TTF/OTF outlines.
 #[cfg(feature = "verify-raster")]
 #[derive(Debug, Clone, Serialize)]
 pub struct RasterParityReport {
@@ -382,17 +437,17 @@ fn rasterize_bezpath_u8(path: &kurbo::BezPath, size: u32) -> Vec<u8> {
     pixmap.data().iter().skip(3).step_by(4).copied().collect()
 }
 
-/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF outlines on sample glyphs.
+/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF/OTF outlines on sample glyphs.
 #[cfg(feature = "verify-raster")]
-pub fn verify_ttf_raster_parity(
-    ttf_bytes: &[u8],
+pub fn verify_font_raster_parity(
+    font_bytes: &[u8],
     samples: &[(&str, &kurbo::BezPath)],
     size: u32,
 ) -> Result<RasterParityReport, FontBuildError> {
     use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
 
     let font =
-        FontRef::new(ttf_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+        FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
     let head = font
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
@@ -402,9 +457,6 @@ pub fn verify_ttf_raster_parity(
     let maxp = font
         .maxp()
         .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
-    let post = font
-        .post()
-        .map_err(|e| FontBuildError::Build(format!("post table: {e}")))?;
 
     let upem = f32::from(head.units_per_em());
     let ascender = f32::from(
@@ -414,12 +466,11 @@ pub fn verify_ttf_raster_parity(
     );
     let asc_px = ascender / upem * size as f32;
 
+    let glyph_names = font.glyph_names();
     let mut post_to_gid: HashMap<String, skrifa::GlyphId> =
         HashMap::with_capacity(usize::from(maxp.num_glyphs()));
-    for gid_u16 in 0..maxp.num_glyphs() {
-        if let Some(nm) = post.glyph_name(GlyphId16::new(gid_u16)) {
-            post_to_gid.insert(nm.to_string(), skrifa::GlyphId::new(u32::from(gid_u16)));
-        }
+    for (gid, nm) in glyph_names.iter() {
+        post_to_gid.insert(nm.as_str().to_string(), gid);
     }
 
     let outlines = font.outline_glyphs();
@@ -436,7 +487,7 @@ pub fn verify_ttf_raster_parity(
         let Some(&gid) = post_to_gid.get(name) else {
             return Err(FontBuildError::InvalidGlyph {
                 name: name.to_string(),
-                reason: "glyph name missing from post table".into(),
+                reason: "glyph name missing from post/CFF table".into(),
             });
         };
         let direct_pix = rasterize_bezpath_u8(direct_path, size);
@@ -502,4 +553,14 @@ pub fn verify_ttf_raster_parity(
         min_iou: if count == 0 { 1.0 } else { min_iou },
         worst_glyph,
     })
+}
+
+/// Backward-compatible alias for [`verify_font_raster_parity`].
+#[cfg(feature = "verify-raster")]
+pub fn verify_ttf_raster_parity(
+    ttf_bytes: &[u8],
+    samples: &[(&str, &kurbo::BezPath)],
+    size: u32,
+) -> Result<RasterParityReport, FontBuildError> {
+    verify_font_raster_parity(ttf_bytes, samples, size)
 }

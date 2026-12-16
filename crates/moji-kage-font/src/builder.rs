@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kurbo::BezPath;
+use serde::{Deserialize, Serialize};
 use write_fonts::FontBuilder;
 use write_fonts::tables::cmap::{
     Cmap, Cmap14, CmapSubtable, DefaultUvs, EncodingRecord, NonDefaultUvs, PlatformId,
@@ -16,13 +17,27 @@ use write_fonts::tables::os2::{Os2, SelectionFlags};
 use write_fonts::tables::post::Post;
 use write_fonts::tables::vhea::Vhea;
 use write_fonts::tables::vmtx::Vmtx;
-use write_fonts::types::{FWord, Fixed, GlyphId, LongDateTime, NameId, Tag, Uint24};
+use write_fonts::types::{
+    FWord, Fixed, GlyphId, LongDateTime, NameId, Tag, Uint24, Version16Dot16,
+};
 
 use crate::FontBuildError;
+use crate::cff::{CffGlyphData, bezpath_to_cff_glyph, build_cff_table};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 
-/// A single glyph to include in a generated TrueType font.
+/// Output SFNT outline container format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FontFormat {
+    /// TrueType quadratic outlines (`glyf` + `loca`, `0x00010000` header).
+    #[default]
+    Ttf,
+    /// OpenType/CFF cubic outlines (`CFF ` table, `OTTO` header).
+    Otf,
+}
+
+/// A single glyph to include in a generated font.
 #[derive(Debug, Clone)]
 pub struct GlyphEntry {
     pub name: String,
@@ -41,7 +56,7 @@ pub struct IvsMapping {
     pub glyph_name: String,
 }
 
-/// Metadata and build options for generating a `.ttf` font.
+/// Metadata and build options for generating a `.ttf` or `.otf` font.
 #[derive(Debug, Clone)]
 pub struct FontBuildOptions {
     pub family_name: String,
@@ -145,75 +160,47 @@ pub fn compute_unicode_ranges(chars: impl IntoIterator<Item = char>) -> (u32, u3
     (r[0], r[1], r[2], r[3])
 }
 
-/// Build an OpenType/TrueType `.ttf` byte buffer from a list of `GlyphEntry` items and optional IVS mappings.
-pub fn build_ttf(
+fn notdef_kage_path() -> BezPath {
+    let mut p = BezPath::new();
+    p.move_to((24.0, 20.0));
+    p.line_to((176.0, 20.0));
+    p.line_to((176.0, 180.0));
+    p.line_to((24.0, 180.0));
+    p.close_path();
+    p.move_to((36.0, 32.0));
+    p.line_to((36.0, 168.0));
+    p.line_to((164.0, 168.0));
+    p.line_to((164.0, 32.0));
+    p.close_path();
+    p
+}
+
+struct SharedFontTables {
+    head: Head,
+    hhea: Hhea,
+    vhea: Vhea,
+    hmtx: Hmtx,
+    vmtx: Vmtx,
+    os2: Os2,
+    name: Name,
+    cmap: Cmap,
+    glyph_order: Vec<String>,
+    font_bbox: Bbox,
+    ps_name: String,
+    full_name: String,
+}
+
+fn build_shared_tables(
     entries: &[GlyphEntry],
     ivs_mappings: &[IvsMapping],
     options: &FontBuildOptions,
-) -> Result<Vec<u8>, FontBuildError> {
+    notdef_bbox: Option<Bbox>,
+    glyph_bboxes: &[Option<Bbox>],
+    index_to_loc_format: i16,
+) -> Result<SharedFontTables, FontBuildError> {
     let total_glyphs = 1 + entries.len();
-    if total_glyphs > u16::MAX as usize {
-        return Err(FontBuildError::TooManyGlyphs {
-            count: total_glyphs,
-        });
-    }
-
+    let num_glyphs = total_glyphs as u16;
     let m = &options.metrics;
-    let mut glyf_builder = GlyfLocaBuilder::new();
-
-    // Glyph 0: .notdef (empty box outline)
-    let notdef_path = {
-        let mut p = BezPath::new();
-        p.move_to((24.0, 20.0));
-        p.line_to((176.0, 20.0));
-        p.line_to((176.0, 180.0));
-        p.line_to((24.0, 180.0));
-        p.close_path();
-        p.move_to((36.0, 32.0));
-        p.line_to((36.0, 168.0));
-        p.line_to((164.0, 168.0));
-        p.line_to((164.0, 32.0));
-        p.close_path();
-        p
-    };
-    let notdef_glyph =
-        bezpath_to_simple_glyph(".notdef", &notdef_path, m, options.quad_tolerance_em, false)?;
-    glyf_builder
-        .add_glyph(&notdef_glyph)
-        .map_err(|e| FontBuildError::Build(format!("adding .notdef: {e}")))?;
-
-    #[cfg(feature = "parallel")]
-    let built_glyphs: Vec<Glyph> = {
-        use rayon::prelude::*;
-        entries
-            .par_iter()
-            .map(|entry| {
-                let has_overlaps = entry.has_overlaps.unwrap_or(options.has_overlaps);
-                bezpath_to_simple_glyph(
-                    &entry.name,
-                    &entry.path,
-                    m,
-                    options.quad_tolerance_em,
-                    has_overlaps,
-                )
-            })
-            .collect::<Result<Vec<_>, _>>()?
-    };
-
-    #[cfg(not(feature = "parallel"))]
-    let built_glyphs: Vec<Glyph> = entries
-        .iter()
-        .map(|entry| {
-            let has_overlaps = entry.has_overlaps.unwrap_or(options.has_overlaps);
-            bezpath_to_simple_glyph(
-                &entry.name,
-                &entry.path,
-                m,
-                options.quad_tolerance_em,
-                has_overlaps,
-            )
-        })
-        .collect::<Result<Vec<_>, _>>()?;
 
     let mut glyph_order: Vec<String> = Vec::with_capacity(total_glyphs);
     glyph_order.push(".notdef".to_string());
@@ -226,51 +213,38 @@ pub fn build_ttf(
     let mut h_metrics: Vec<LongMetric> = Vec::with_capacity(total_glyphs);
     let mut v_metrics: Vec<LongMetric> = Vec::with_capacity(total_glyphs);
 
-    let notdef_bbox = notdef_glyph.bbox().unwrap_or(Bbox {
+    let notdef_bb = notdef_bbox.unwrap_or(Bbox {
         x_min: 0,
         y_min: 0,
         x_max: 0,
         y_max: 0,
     });
-    h_metrics.push(LongMetric::new(m.default_advance_width, notdef_bbox.x_min));
+    h_metrics.push(LongMetric::new(m.default_advance_width, notdef_bb.x_min));
     v_metrics.push(LongMetric::new(
         m.default_advance_height,
-        m.ascender.saturating_sub(notdef_bbox.y_max),
+        m.ascender.saturating_sub(notdef_bb.y_max),
     ));
 
-    let mut font_bbox = notdef_bbox;
-    let mut min_lsb = notdef_bbox.x_min;
-    let mut min_rsb: i16 = (i32::from(m.default_advance_width) - i32::from(notdef_bbox.x_max))
+    let mut font_bbox = notdef_bb;
+    let mut min_lsb = notdef_bb.x_min;
+    let mut min_rsb: i16 = (i32::from(m.default_advance_width) - i32::from(notdef_bb.x_max))
         .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
-    let mut x_max_extent = notdef_bbox.x_max;
+    let mut x_max_extent = notdef_bb.x_max;
     let mut max_aw = m.default_advance_width;
 
-    let mut min_tsb = m.ascender.saturating_sub(notdef_bbox.y_max);
+    let mut min_tsb = m.ascender.saturating_sub(notdef_bb.y_max);
     let mut min_bsb: i16 = (i32::from(m.ascender) - i32::from(m.default_advance_height)
-        + i32::from(notdef_bbox.y_min))
+        + i32::from(notdef_bb.y_min))
     .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
-    let mut y_max_extent: i16 = (i32::from(m.ascender) - i32::from(notdef_bbox.y_min))
+    let mut y_max_extent: i16 = (i32::from(m.ascender) - i32::from(notdef_bb.y_min))
         .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
     let mut max_ah = m.default_advance_height;
-
-    let mut max_points: u16 = 8;
-    let mut max_contours: u16 = 2;
 
     let mut char_mappings: Vec<(char, GlyphId)> = Vec::new();
     let mut char_to_gid_u16: HashMap<char, u16> = HashMap::new();
 
-    for (idx, (entry, glyph)) in entries.iter().zip(built_glyphs.iter()).enumerate() {
+    for (idx, (entry, maybe_bb)) in entries.iter().zip(glyph_bboxes.iter()).enumerate() {
         let gid = (idx + 1) as u16;
-
-        if let Glyph::Simple(sg) = glyph {
-            let pts: usize = sg.contours.iter().map(|c| c.iter().count()).sum();
-            max_points = max_points.max(pts.min(usize::from(u16::MAX)) as u16);
-            max_contours = max_contours.max(sg.contours.len().min(usize::from(u16::MAX)) as u16);
-        }
-
-        glyf_builder
-            .add_glyph(glyph)
-            .map_err(|e| FontBuildError::Build(format!("adding '{}': {e}", entry.name)))?;
 
         let post_name = if used_post_names.insert(entry.name.clone()) {
             entry.name.clone()
@@ -292,7 +266,7 @@ pub fn build_ttf(
         max_aw = max_aw.max(aw);
         max_ah = max_ah.max(ah);
 
-        if let Some(bb) = glyph.bbox() {
+        if let Some(bb) = *maybe_bb {
             font_bbox = font_bbox.union(bb);
             min_lsb = min_lsb.min(bb.x_min);
             let rsb = (i32::from(aw) - i32::from(bb.x_max))
@@ -324,9 +298,6 @@ pub fn build_ttf(
         }
     }
 
-    let (glyf, loca, loca_format) = glyf_builder.build();
-    let num_glyphs = total_glyphs as u16;
-
     let head = Head {
         font_revision: Fixed::from_f64(options.font_revision),
         flags: Flags::BASELINE_AT_Y_0 | Flags::LSB_AT_X_0,
@@ -344,7 +315,7 @@ pub fn build_ttf(
         },
         lowest_rec_ppem: 8,
         font_direction_hint: 2,
-        index_to_loc_format: loca_format as i16,
+        index_to_loc_format,
         ..Default::default()
     };
 
@@ -375,21 +346,6 @@ pub fn build_ttf(
         0,
         num_glyphs,
     );
-
-    let mut maxp = Maxp::new(num_glyphs);
-    maxp.max_points = Some(max_points);
-    maxp.max_contours = Some(max_contours);
-    maxp.max_composite_points = Some(0);
-    maxp.max_composite_contours = Some(0);
-    maxp.max_zones = Some(2);
-    maxp.max_twilight_points = Some(0);
-    maxp.max_storage = Some(0);
-    maxp.max_function_defs = Some(0);
-    maxp.max_instruction_defs = Some(0);
-    maxp.max_stack_elements = Some(0);
-    maxp.max_size_of_instructions = Some(0);
-    maxp.max_component_elements = Some(0);
-    maxp.max_component_depth = Some(0);
 
     let mut non_zero_aw_sum = 0u64;
     let mut non_zero_aw_count = 0u64;
@@ -494,7 +450,7 @@ pub fn build_ttf(
             options.style_name.clone().into(),
         ),
         NameRecord::new(3, 1, 0x0409, NameId::UNIQUE_ID, unique_id.into()),
-        NameRecord::new(3, 1, 0x0409, NameId::FULL_NAME, full_name.into()),
+        NameRecord::new(3, 1, 0x0409, NameId::FULL_NAME, full_name.clone().into()),
         NameRecord::new(
             3,
             1,
@@ -502,7 +458,13 @@ pub fn build_ttf(
             NameId::VERSION_STRING,
             options.version_str.clone().into(),
         ),
-        NameRecord::new(3, 1, 0x0409, NameId::POSTSCRIPT_NAME, ps_name.into()),
+        NameRecord::new(
+            3,
+            1,
+            0x0409,
+            NameId::POSTSCRIPT_NAME,
+            ps_name.clone().into(),
+        ),
         NameRecord::new(
             3,
             1,
@@ -569,9 +531,6 @@ pub fn build_ttf(
     name_records.sort();
     let name = Name::new(name_records);
 
-    let post_refs: Vec<&str> = glyph_order.iter().map(String::as_str).collect();
-    let post = Post::new_v2(post_refs);
-
     let mut cmap = Cmap::from_mappings(char_mappings)
         .map_err(|e| FontBuildError::CmapConflict(e.to_string()))?;
 
@@ -585,32 +544,257 @@ pub fn build_ttf(
             .sort_by_key(|r| (r.platform_id, r.encoding_id));
     }
 
+    Ok(SharedFontTables {
+        head,
+        hhea,
+        vhea,
+        hmtx,
+        vmtx,
+        os2,
+        name,
+        cmap,
+        glyph_order,
+        font_bbox,
+        ps_name,
+        full_name,
+    })
+}
+
+/// Build an OpenType `.ttf` or `.otf` font from `GlyphEntry` items and optional IVS mappings.
+pub fn build_font(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+    format: FontFormat,
+) -> Result<Vec<u8>, FontBuildError> {
+    match format {
+        FontFormat::Ttf => build_ttf(entries, ivs_mappings, options),
+        FontFormat::Otf => build_otf(entries, ivs_mappings, options),
+    }
+}
+
+/// Build an OpenType/TrueType `.ttf` byte buffer from a list of `GlyphEntry` items and optional IVS mappings.
+pub fn build_ttf(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+) -> Result<Vec<u8>, FontBuildError> {
+    let total_glyphs = 1 + entries.len();
+    if total_glyphs > u16::MAX as usize {
+        return Err(FontBuildError::TooManyGlyphs {
+            count: total_glyphs,
+        });
+    }
+
+    let m = &options.metrics;
+    let notdef_glyph = bezpath_to_simple_glyph(
+        ".notdef",
+        &notdef_kage_path(),
+        m,
+        options.quad_tolerance_em,
+        false,
+    )?;
+
+    #[cfg(feature = "parallel")]
+    let built_glyphs: Vec<Glyph> = {
+        use rayon::prelude::*;
+        entries
+            .par_iter()
+            .map(|entry| {
+                let has_overlaps = entry.has_overlaps.unwrap_or(options.has_overlaps);
+                bezpath_to_simple_glyph(
+                    &entry.name,
+                    &entry.path,
+                    m,
+                    options.quad_tolerance_em,
+                    has_overlaps,
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+
+    #[cfg(not(feature = "parallel"))]
+    let built_glyphs: Vec<Glyph> = entries
+        .iter()
+        .map(|entry| {
+            let has_overlaps = entry.has_overlaps.unwrap_or(options.has_overlaps);
+            bezpath_to_simple_glyph(
+                &entry.name,
+                &entry.path,
+                m,
+                options.quad_tolerance_em,
+                has_overlaps,
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let mut glyf_builder = GlyfLocaBuilder::new();
+    glyf_builder
+        .add_glyph(&notdef_glyph)
+        .map_err(|e| FontBuildError::Build(format!("adding .notdef: {e}")))?;
+
+    let mut max_points: u16 = 8;
+    let mut max_contours: u16 = 2;
+    let mut glyph_bboxes: Vec<Option<Bbox>> = Vec::with_capacity(entries.len());
+
+    for (entry, glyph) in entries.iter().zip(built_glyphs.iter()) {
+        if let Glyph::Simple(sg) = glyph {
+            let pts: usize = sg.contours.iter().map(|c| c.iter().count()).sum();
+            max_points = max_points.max(pts.min(usize::from(u16::MAX)) as u16);
+            max_contours = max_contours.max(sg.contours.len().min(usize::from(u16::MAX)) as u16);
+        }
+        glyf_builder
+            .add_glyph(glyph)
+            .map_err(|e| FontBuildError::Build(format!("adding '{}': {e}", entry.name)))?;
+        glyph_bboxes.push(glyph.bbox());
+    }
+
+    let (glyf, loca, loca_format) = glyf_builder.build();
+    let num_glyphs = total_glyphs as u16;
+    let shared = build_shared_tables(
+        entries,
+        ivs_mappings,
+        options,
+        notdef_glyph.bbox(),
+        &glyph_bboxes,
+        loca_format as i16,
+    )?;
+
+    let mut maxp = Maxp::new(num_glyphs);
+    maxp.max_points = Some(max_points);
+    maxp.max_contours = Some(max_contours);
+    maxp.max_composite_points = Some(0);
+    maxp.max_composite_contours = Some(0);
+    maxp.max_zones = Some(2);
+    maxp.max_twilight_points = Some(0);
+    maxp.max_storage = Some(0);
+    maxp.max_function_defs = Some(0);
+    maxp.max_instruction_defs = Some(0);
+    maxp.max_stack_elements = Some(0);
+    maxp.max_size_of_instructions = Some(0);
+    maxp.max_component_elements = Some(0);
+    maxp.max_component_depth = Some(0);
+
+    let post_refs: Vec<&str> = shared.glyph_order.iter().map(String::as_str).collect();
+    let post = Post::new_v2(post_refs);
+
     let mut builder = FontBuilder::new();
     builder
-        .add_table(&head)
+        .add_table(&shared.head)
         .map_err(|e| FontBuildError::Build(format!("head: {e}")))?
-        .add_table(&hhea)
+        .add_table(&shared.hhea)
         .map_err(|e| FontBuildError::Build(format!("hhea: {e}")))?
         .add_table(&maxp)
         .map_err(|e| FontBuildError::Build(format!("maxp: {e}")))?
-        .add_table(&os2)
+        .add_table(&shared.os2)
         .map_err(|e| FontBuildError::Build(format!("OS/2: {e}")))?
-        .add_table(&hmtx)
+        .add_table(&shared.hmtx)
         .map_err(|e| FontBuildError::Build(format!("hmtx: {e}")))?
-        .add_table(&vhea)
+        .add_table(&shared.vhea)
         .map_err(|e| FontBuildError::Build(format!("vhea: {e}")))?
-        .add_table(&vmtx)
+        .add_table(&shared.vmtx)
         .map_err(|e| FontBuildError::Build(format!("vmtx: {e}")))?
-        .add_table(&cmap)
+        .add_table(&shared.cmap)
         .map_err(|e| FontBuildError::Build(format!("cmap: {e}")))?
         .add_table(&loca)
         .map_err(|e| FontBuildError::Build(format!("loca: {e}")))?
         .add_table(&glyf)
         .map_err(|e| FontBuildError::Build(format!("glyf: {e}")))?
-        .add_table(&name)
+        .add_table(&shared.name)
         .map_err(|e| FontBuildError::Build(format!("name: {e}")))?
         .add_table(&post)
         .map_err(|e| FontBuildError::Build(format!("post: {e}")))?;
+
+    Ok(builder.build())
+}
+
+/// Build an OpenType/CFF (`.otf`) byte buffer preserving native 3rd-order cubic Bezier curves.
+pub fn build_otf(
+    entries: &[GlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+) -> Result<Vec<u8>, FontBuildError> {
+    let total_glyphs = 1 + entries.len();
+    if total_glyphs > u16::MAX as usize {
+        return Err(FontBuildError::TooManyGlyphs {
+            count: total_glyphs,
+        });
+    }
+
+    let m = &options.metrics;
+    let notdef_glyph = bezpath_to_cff_glyph(".notdef", &notdef_kage_path(), m, None)?;
+
+    #[cfg(feature = "parallel")]
+    let built_entries: Vec<CffGlyphData> = {
+        use rayon::prelude::*;
+        entries
+            .par_iter()
+            .map(|entry| bezpath_to_cff_glyph(&entry.name, &entry.path, m, entry.advance_width))
+            .collect::<Result<Vec<_>, _>>()?
+    };
+
+    #[cfg(not(feature = "parallel"))]
+    let built_entries: Vec<CffGlyphData> = entries
+        .iter()
+        .map(|entry| bezpath_to_cff_glyph(&entry.name, &entry.path, m, entry.advance_width))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let glyph_bboxes: Vec<Option<Bbox>> = built_entries.iter().map(|g| g.bbox).collect();
+    let shared = build_shared_tables(
+        entries,
+        ivs_mappings,
+        options,
+        notdef_glyph.bbox,
+        &glyph_bboxes,
+        0,
+    )?;
+
+    let mut cff_glyphs = Vec::with_capacity(total_glyphs);
+    cff_glyphs.push(notdef_glyph);
+    cff_glyphs.extend(built_entries);
+
+    let cff_bytes = build_cff_table(
+        &shared.ps_name,
+        &shared.glyph_order,
+        &cff_glyphs,
+        m,
+        shared.font_bbox,
+        &options.version_str,
+        &options.family_name,
+        &shared.full_name,
+        &options.copyright,
+    )?;
+
+    let num_glyphs = total_glyphs as u16;
+    let maxp = Maxp::new(num_glyphs);
+    let post = Post {
+        version: Version16Dot16::VERSION_3_0,
+        ..Default::default()
+    };
+
+    let mut builder = FontBuilder::new();
+    builder
+        .add_table(&shared.head)
+        .map_err(|e| FontBuildError::Build(format!("head: {e}")))?
+        .add_table(&shared.hhea)
+        .map_err(|e| FontBuildError::Build(format!("hhea: {e}")))?
+        .add_table(&maxp)
+        .map_err(|e| FontBuildError::Build(format!("maxp: {e}")))?
+        .add_table(&shared.os2)
+        .map_err(|e| FontBuildError::Build(format!("OS/2: {e}")))?
+        .add_table(&shared.hmtx)
+        .map_err(|e| FontBuildError::Build(format!("hmtx: {e}")))?
+        .add_table(&shared.vhea)
+        .map_err(|e| FontBuildError::Build(format!("vhea: {e}")))?
+        .add_table(&shared.vmtx)
+        .map_err(|e| FontBuildError::Build(format!("vmtx: {e}")))?
+        .add_table(&shared.cmap)
+        .map_err(|e| FontBuildError::Build(format!("cmap: {e}")))?
+        .add_table(&shared.name)
+        .map_err(|e| FontBuildError::Build(format!("name: {e}")))?
+        .add_table(&post)
+        .map_err(|e| FontBuildError::Build(format!("post: {e}")))?
+        .add_raw(Tag::new(b"CFF "), cff_bytes);
 
     Ok(builder.build())
 }

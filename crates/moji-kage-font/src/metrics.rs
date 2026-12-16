@@ -25,6 +25,20 @@ impl Default for FontMetrics {
 }
 
 impl FontMetrics {
+    /// Standard 1000-UPEM OpenType/CFF vertical and advance metrics (`880` / `-120`).
+    pub fn cff_default() -> Self {
+        Self {
+            units_per_em: 1000,
+            ascender: 880,
+            descender: -120,
+            line_gap: 0,
+            default_advance_width: 1000,
+            default_advance_height: 1000,
+        }
+    }
+}
+
+impl FontMetrics {
     /// Convert a KAGE `[0, 200]` y-down point to font EM y-up coordinates.
     #[inline]
     pub fn kage_to_em(&self, x_kage: f64, y_kage: f64) -> kurbo::Point {
