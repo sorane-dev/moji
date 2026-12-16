@@ -13,8 +13,8 @@ pub mod tt_hint;
 pub mod verify;
 
 pub use builder::{
-    FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf, build_ttf,
-    compute_unicode_ranges,
+    FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf,
+    build_otf_with_retrace_trim, build_ttf, compute_unicode_ranges,
 };
 pub use cff::{CffGlyphData, bezpath_to_cff_glyph, bezpath_to_cff_glyph_with_hinting};
 pub use cff_hint::{CffHinting, CffPrivateHintParams};

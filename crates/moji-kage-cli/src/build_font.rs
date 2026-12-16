@@ -997,7 +997,11 @@ fn build_single_volume(
         ..Default::default()
     };
 
-    let font_bytes = build_font(&entries, &ivs_list, &font_opts, format.font_format())?;
+    let font_bytes = if weight_class != 400 && matches!(format.font_format(), FontFormat::Otf) {
+        moji_kage_font::build_otf_with_retrace_trim(&entries, &ivs_list, &font_opts)?
+    } else {
+        build_font(&entries, &ivs_list, &font_opts, format.font_format())?
+    };
     if let Some(parent) = out_ttf.parent() {
         fs::create_dir_all(parent)?;
     }
