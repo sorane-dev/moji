@@ -987,7 +987,7 @@ fn collect_vertical_alternates(
                 return None;
             }
             let used_history = uses_versioned_history(&gs, &kname);
-            let raw = render_cfg.render(&gs, &kname).ok()?;
+            let raw = render_cfg.render(&exp).ok()?;
             if raw.elements().is_empty() {
                 return None;
             }
@@ -2778,7 +2778,10 @@ mod tests {
                 },
             ]
         };
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
 
         let (m_auto, _) = build_single_volume(
             &store,
@@ -2965,7 +2968,10 @@ mod tests {
             ]
         };
 
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
         let (m_otf, _) = build_single_volume(
             &store,
             None,
@@ -3094,6 +3100,7 @@ mod tests {
 
         run_build_font(
             BuildFontArgs {
+                weight: crate::weight::Weight::Regular,
                 dump: dump_path,
                 out: otc_path.clone(),
                 glyphs: Some(glyphs_path),

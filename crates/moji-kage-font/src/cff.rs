@@ -133,6 +133,22 @@ pub fn bezpath_to_cff_glyph_with_hinting(
     advance_width: Option<u16>,
     hinting: CffHinting,
 ) -> Result<CffGlyphData, FontBuildError> {
+    bezpath_to_cff_glyph_configured(
+        name,
+        path,
+        metrics,
+        advance_width,
+        metrics.default_advance_width,
+        metrics.default_advance_width / 2,
+        hinting,
+        false,
+        0,
+    )
+}
+
+/// Convert a KAGE-space `BezPath` into structured Type 2 CharString items and encoded bytes
+/// with configurable FD width reference, hinting, and EM-space contour simplification.
+#[allow(clippy::too_many_arguments)]
 pub fn bezpath_to_cff_glyph_configured(
     name: &str,
     path: &BezPath,
