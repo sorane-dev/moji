@@ -62,7 +62,7 @@ impl Draft {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Fit {
     /// Mean agreement between ink fields at two fixed viewing sizes.
     pub likeness: f64,
@@ -70,7 +70,7 @@ pub struct Fit {
     pub iou: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Trial {
     pub draft: Draft,
     pub kage: String,

@@ -42,7 +42,29 @@ python3 -c 'import json; print(json.load(open("example/result.json"))["trial"]["
 
 `proof.review` の順は明朝、筆端と囲みを生成した明朝、ゴシック。墨の重なりと隣接は部品別に描いた192pxの試し刷りで確認し、`near` があれば全角200での拡大位置を示す。意図してつながる字もあるので、警告をすべて消すことを目的にしない。枠を200からはみ出して置いた場合も、判定には実際の曲線の端を使う。
 
-一括処理は `--spaced` と `--guarded` を選択できる。`--batch` と同様に、任意の最終引数に明朝・ゴシックの128×128の濃度を交互に連結したファイル名を与えると、JSON Lines とは別に試し刷りも出力する。
+### 接したままの案も見る
+
+「排」は同じ手偏と「非」を置いても、手偏の端と左の横画の関係が変わる。`--png-adaptive` は、もとの印字を分割した墨と、明朝で一度組んだ二部品を見て、原稿で接しそうかを推定する。`contact` は元のKAGEを3通りで描いた際に二部品が隣接・重複する割合の推定値。0.5以上なら接触にかける費用を1/8に下げ、もう一度配置する。出力での実測は `proof.review` を見る。この値だけで接続の正誤、美しさ、元の部品名の正しさは決まらない。
+
+```sh
+python3 extract.py read.html compare --char 排
+reader="${CARGO_TARGET_DIR:-target}/release/read"
+for kind in adaptive guarded
+do
+  "$reader" compare/parts.gz "--png-$kind" compare/u6392.png 排 > "compare/$kind.json"
+done
+python3 - <<'PY'
+import json
+for kind in ("adaptive", "guarded"):
+    x = json.load(open("compare/" + kind + ".json"))
+    print(kind, x["contact"], x["trial"]["kage"])
+    print([bool(style["near"]) for style in x["proof"]["review"]])
+PY
+```
+
+上の結果では `u624c-01` と `u975e-02` をどちらも保った。推定値は約0.807。推定を使った配置は3書体すべてで接し、すき間を優先した配置は3書体すべてで離れた。手偏の横画の端は、原稿にもある接触が望ましいかを確認したい場所だ。
+
+一括処理は `--spaced`、`--guarded`、`--adaptive` を選択できる。`--batch` と同様に、任意の最終引数に明朝・ゴシックの128×128の濃度を交互に連結したファイル名を与えると、JSON Lines とは別に試し刷りも出力する。
 
 ```sh
 reader="${CARGO_TARGET_DIR:-target}/release/read"
@@ -53,6 +75,8 @@ reader="${CARGO_TARGET_DIR:-target}/release/read"
 # 比較用の正解原稿は2部品のKAGEに限る。推論終了後にだけ別途読む。
 "$reader" example/parts.gz --reference "$DUMP" omit > source.inspection
 ```
+
+`--paper ink.bin omit` で印字の107特徴、`--proposal spaced.jsonl` で配置案の230特徴を記録する。どちらも特徴に親字のコードや部品名を含まない。`--polish adaptive ink.bin spaced.jsonl adaptive.bin` なら同じ配置案を出発点に再検査できる。線形モデルは [contact.json](src/contact.json) に固定した。[学習と検証](https://github.com/sorane-dev/moji/blob/feat/ink-lab/scripts/inklab/kage_bench/parts_lab/air_learn.py) では親字を分け、検査用の書体を学習から外した。
 
 ## ブラウザー用のビルド
 

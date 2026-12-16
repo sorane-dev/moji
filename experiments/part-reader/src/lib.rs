@@ -9,6 +9,7 @@ mod inspect;
 mod lookup;
 mod network;
 mod order;
+mod paper;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -118,12 +119,15 @@ pub struct Readout {
     pub ink: Vec<u8>,
     pub parts: [Vec<Candidate>; 2],
     pub trials: Vec<Trial>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact: Option<f64>,
 }
 
 pub struct Reader {
     index: Index,
     model: Model,
     order: order::Ordering,
+    seam: paper::Contact,
     mp: MinchoParams,
     gp: GothicParams,
     pen: finish::Pen,
@@ -157,6 +161,7 @@ impl Reader {
             index,
             model,
             order: order::Ordering::load()?,
+            seam: paper::Contact::load()?,
             mp,
             gp,
             pen: finish::Pen::parse(finish::BOOK)?,
@@ -217,6 +222,7 @@ impl Reader {
             regions,
             parts,
             trials: Vec::new(),
+            contact: None,
             ink: first.ink,
         }
     }

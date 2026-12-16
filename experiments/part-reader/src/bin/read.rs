@@ -68,11 +68,17 @@ fn batch(
         inputs.read_exact(&mut frame)?;
         let row = if limit.is_some() {
             reader.fingerprint(&frame)?
+        } else if mode == "--paper" {
+            match reader.paper_features(&frame) {
+                Ok(v) => json!({"code":code,"paper":v}),
+                Err(e) => json!({"code":code,"error":e}),
+            }
         } else {
             let scan = match mode {
                 "--short" => Reader::recognize,
                 "--spaced" => Reader::spaced,
                 "--guarded" => Reader::guarded,
+                "--adaptive" => Reader::adaptive,
                 "--control" => Reader::control,
                 _ => Reader::read,
             };
@@ -133,6 +139,71 @@ fn inspect(reader: &Reader, path: &str) -> Result<()> {
     Ok(())
 }
 
+fn proposal(reader: &Reader, path: &str) -> Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in BufReader::new(File::open(path)?).lines() {
+        let row: Value = serde_json::from_str(&line?)?;
+        let code = u32::try_from(row["omit"].as_u64().ok_or("invalid code")?)?;
+        let result = if row["error"].is_string() {
+            json!({"code":code,"error":row["error"]})
+        } else {
+            let axis = usize::try_from(row["axis"].as_u64().ok_or("missing axis")?)?;
+            let d = serde_json::from_value(row["trials"][0]["draft"].clone())?;
+            let x = reader.proposal_features(&d, axis, Some(code))?;
+            json!({"code":code,"proposal":x})
+        };
+        serde_json::to_writer(&mut out, &result)?;
+        writeln!(out)?;
+    }
+    out.flush()?;
+    Ok(())
+}
+
+fn polish(reader: &Reader, strength: &str, raw: &str, path: &str, pairs: &str) -> Result<()> {
+    let pressure = if strength == "adaptive" {
+        None
+    } else {
+        Some(strength.parse::<f64>()?)
+    };
+    let mut inputs = BufReader::new(File::open(raw)?);
+    let mut dst = io::BufWriter::new(File::create_new(pairs)?);
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let mut frame = [0; FRAME];
+    for (i, line) in BufReader::new(File::open(path)?).lines().enumerate() {
+        let mut row: Value = serde_json::from_str(&line?)?;
+        let code = u32::try_from(row["omit"].as_u64().ok_or("missing code")?)?;
+        inputs.read_exact(&mut frame)?;
+        if row["error"].is_string() {
+            dst.write_all(&[0; FRAME * 2])?;
+        } else {
+            let axis = usize::try_from(row["axis"].as_u64().ok_or("missing axis")?)?;
+            let item = serde_json::from_value(row["trials"][0].clone())?;
+            let result = if let Some(w) = pressure {
+                reader
+                    .polish(&frame, item, axis, Some(code), w)
+                    .ok_or("failed to polish")?
+            } else {
+                let (trial, score) = reader.adapt(&frame, item, axis, Some(code))?;
+                row["contact"] = json!(score);
+                trial
+            };
+            dst.write_all(&reader.replay(&result.kage, Some(code))?)?;
+            row["trials"][0] = serde_json::to_value(result)?;
+        }
+        serde_json::to_writer(&mut out, &row)?;
+        writeln!(out)?;
+        if (i + 1) % 128 == 0 {
+            eprintln!("polished {}", i + 1)
+        }
+    }
+    if inputs.read(&mut frame)? > 0 {
+        return Err("unused inputs".into());
+    }
+    out.flush()?;
+    dst.flush()?;
+    Ok(())
+}
+
 fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> Result<Value> {
     let omit = if let Some(code) = exclude {
         let mut chars = code.chars();
@@ -150,19 +221,20 @@ fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> R
         "--png-control" => Reader::control,
         "--png-spaced" => Reader::spaced,
         "--png-guarded" => Reader::guarded,
+        "--png-adaptive" => Reader::adaptive,
         _ => return Err("unknown PNG placement mode".into()),
     };
     let hit = scan(reader, &frame, None, omit)?;
     let t = &hit.trials[0];
     let proof = reader.proof(t.draft.parts.clone(), 0, omit)?;
     Ok(
-        json!({"mode":mode,"proof":proof,"trial":t,"layout":if hit.axis==0{"lr"}else{"tb"},"omit":omit,"review_only":true}),
+        json!({"mode":mode,"contact":hit.contact,"proof":proof,"trial":t,"layout":if hit.axis==0{"lr"}else{"tb"},"omit":omit,"review_only":true}),
     )
 }
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded] GLYPH.png [EXCLUDE] | --batch/--short/--control/--spaced/--guarded RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
+    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded|-adaptive] GLYPH.png [EXCLUDE] | --batch/--short/--control/--spaced/--guarded/--adaptive RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --polish STRENGTH_OR_adaptive RAW SPACED.jsonl PAIR_FILE | --proposal SPACED.jsonl | --paper RAW DECIMAL_CODES | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
     let mut bytes = Vec::new();
     GzDecoder::new(File::open(args.first().ok_or(USAGE)?)?)
         .take(48 * 1024 * 1024 + 1)
@@ -182,6 +254,10 @@ fn main() -> Result<()> {
             out.flush()?;
             Ok(())
         }
+        [op, w, input, trials, pairs] if op == "--polish" => {
+            polish(&reader, w, input, trials, pairs)
+        }
+        [op, p] if op == "--proposal" => proposal(&reader, p),
         [op, p] if op == "--inspect" => inspect(&reader, p),
         [op, p] | [op, p, _] if op == "--png" || op.starts_with("--png-") => {
             let proof = single(&reader, op, p, args.get(3))?;
@@ -189,9 +265,15 @@ fn main() -> Result<()> {
             println!();
             Ok(())
         }
-        [op, raw, codes] if op == "--short" => batch(&reader, raw, codes, op, None, None),
+        [op, raw, codes] if op == "--short" || op == "--paper" => {
+            batch(&reader, raw, codes, op, None, None)
+        }
         [op, raw, codes] | [op, raw, codes, _]
-            if op == "--batch" || op == "--control" || op == "--spaced" || op == "--guarded" =>
+            if op == "--batch"
+                || op == "--control"
+                || op == "--spaced"
+                || op == "--guarded"
+                || op == "--adaptive" =>
         {
             batch(
                 &reader,

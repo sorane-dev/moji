@@ -49,6 +49,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("offline", type=Path)
     p.add_argument("out", type=Path, help="new directory")
+    p.add_argument("--char", default="嵐", help="one of the prints included in the study")
     a = p.parse_args()
     html = a.offline.read_text(encoding="utf-8")
     source = load(html, "const spec = ")
@@ -56,13 +57,17 @@ def main():
     blob = b64decode(data["pack"], validate=True)
     if sha256(blob).hexdigest() != DATABASE or source["pack"]["hash"] != DATABASE:
         raise ValueError("wrong dictionary for this model")
-    sample = next(item for item in source["samples"] if item["char"] == "嵐")
+    choices = {item["char"]: item for item in source["samples"]}
+    if a.char not in choices or len(a.char) != 1:
+        p.error("choose a sample from " + "".join(choices))
+    sample = choices[a.char]
+    stem = "arashi" if a.char == "嵐" else f"u{ord(a.char):04x}"
     image = png(b64decode(sample["ink"], validate=True))
     a.out.mkdir(parents=True, exist_ok=False)
     (a.out / "NOTICE.txt").write_text(source["licenses"], encoding="utf-8")
     (a.out / "parts.gz").write_bytes(blob)
-    (a.out / "arashi.png").write_bytes(image)
-    print(f"嵐  {source['count']} components  {DATABASE}")
+    (a.out / (stem + ".png")).write_bytes(image)
+    print(f"{a.char}  {source['count']} components  {DATABASE}")
 
 
 if __name__ == "__main__":

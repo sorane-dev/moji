@@ -58,7 +58,7 @@ impl Sandbox {
                 self.omit = omit;
                 serde_json::to_value(result).map_err(|_| "推定結果を変換できません。".into())
             }
-            2 | 3 | 7 | 8 => {
+            2 | 3 | 7 | 8 | 9 => {
                 if self.image.len() != image::N || self.source.len() > 4096 {
                     return Err("no print to adjust".into());
                 }
@@ -66,6 +66,15 @@ impl Sandbox {
                     .map_err(|_| "枠の指定を読み取れません。")?;
                 if op == 2 {
                     return r.proof(p.parts, p.weight, self.omit);
+                }
+                if op == 9 {
+                    let t = r.place_ink(&self.image, p.parts, self.axis, self.omit)?;
+                    let (v, score) = r.adapt(&self.image, t, self.axis, self.omit)?;
+                    let mut out =
+                        serde_json::to_value(v).map_err(|_| "配置案の保存に失敗しました。")?;
+                    out["contact"] = json!(score);
+                    out["strength"] = json!(arrange::contact_pressure(score));
+                    return Ok(out);
                 }
                 let q = match op {
                     7 => r.place_ink(&self.image, p.parts, self.axis, self.omit)?,

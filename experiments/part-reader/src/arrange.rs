@@ -12,6 +12,10 @@ use crate::{
     rasterize_layers,
 };
 
+pub(crate) fn contact_pressure(score: f64) -> f64 {
+    if score >= 0.5 { 0.125 } else { 1.0 }
+}
+
 fn contact(a: &[u8], b: &[u8], axis: usize) -> Option<f64> {
     let mut left = 0_u32;
     let mut right = 0_u32;
@@ -162,6 +166,25 @@ impl Reader {
         axis: usize,
         skip: Option<u32>,
     ) -> Option<Trial> {
+        self.polish(src, candidate, axis, skip, 1.0)
+    }
+
+    pub fn polish(
+        &self,
+        src: &[u8],
+        candidate: Trial,
+        axis: usize,
+        skip: Option<u32>,
+        strength: f64,
+    ) -> Option<Trial> {
+        if axis > 1
+            || candidate.draft.parts.len() != 2
+            || candidate.draft.kage()? != candidate.kage
+            || !(0.0..=1.0).contains(&strength)
+            || candidate.renders > 100_000
+        {
+            return None;
+        }
         use moji_kage_engine::{GothicRenderOptions, render_gothic_strokes_per_stroke};
         let lib = self.library(skip);
         let (left, _) = candidate.kage.split_once('$')?;
@@ -183,14 +206,12 @@ impl Reader {
             let a = rasterize_layers(x.iter(), SIDE as u32);
             let b = rasterize_layers(y.iter(), SIDE as u32);
             let gothic = contact(&a, &b, axis)?;
-            let penalty = serif
-                + gothic
-                + 0.34 * (gothic + serif).sqrt()
+            let penalty = strength * (serif + gothic + 0.34 * (gothic + serif).sqrt())
                 + edge(&print)
                 + 0.5 * (edge(&a) + edge(&b))
                 + clip
                 + overflow(&layers)
-                + 0.022 * seam_peak(&a, &b, axis);
+                + strength * 0.022 * seam_peak(&a, &b, axis);
             Some((print, penalty))
         };
         let (_, penalty) = cost(&candidate.kage)?;
@@ -269,6 +290,32 @@ impl Reader {
             skip,
         )
         .ok_or("組み直せません。".into())
+    }
+
+    /// Re-measure both faces of the same proposed pair before moving it.
+    /// The classifier sees the print and the boxes, not the held-out root.
+    pub fn adapt(
+        &self,
+        src: &[u8],
+        candidate: Trial,
+        axis: usize,
+        skip: Option<u32>,
+    ) -> Check<(Trial, f64)> {
+        let score = self.contact_score(src, &candidate.draft, axis, skip)?;
+        let strength = contact_pressure(score);
+        self.polish(src, candidate, axis, skip, strength)
+            .map(|t| (t, score))
+            .ok_or_else(|| "余白を調整できません。".into())
+    }
+
+    pub fn adaptive(&self, src: &[u8], axis: Option<usize>, skip: Option<u32>) -> Check<Readout> {
+        let mut result = self.spaced(src, axis, skip)?;
+        if let Some(first) = result.trials.first_mut() {
+            let (chosen, score) = self.adapt(src, first.clone(), result.axis, skip)?;
+            *first = chosen;
+            result.contact = Some(score);
+        }
+        Ok(result)
     }
 
     /// Adjust a specified pair without ever replacing the requested names.
