@@ -3,6 +3,7 @@
 import unittest
 
 import numpy as np
+
 from check_definition_prints import EXTRA, GRIDS, bridge, changed, evidence, locate
 
 

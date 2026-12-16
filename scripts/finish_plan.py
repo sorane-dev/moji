@@ -324,6 +324,19 @@ def select(opt):
 
     for file in opt.hold:
         extra = read(file)
+        if "files" in extra:
+            # FreeType examines control TTF/OTF, then trial TTF/OTF. Bind the
+            # vetoes to the actual volumes, including when verifying a mix.
+            require(
+                len(opt.printed) == 2
+                and extra["files"]
+                == [
+                    read(stack[i] / "quality_drawing.json")["compiled"]["gj"]
+                    for i in (0, 1)
+                    for stack in opt.printed
+                ],
+                "veto set from different compiled fonts or --print order",
+            )
         for name in extra["names"]:
             require(name in names, f"unknown veto {name}")
             declined[name].add("external")
