@@ -12,9 +12,10 @@ use moji_kage_engine::{
 };
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
-    CffHinting, FontBuildOptions, FontFormat, FontMetrics, FontVerificationReport, GlyphEntry,
-    IvsMapping, RasterParityReport, TrueTypeHinting, build_font, verify_font,
-    verify_font_raster_parity,
+    CffHinting, CffKeying, CollectionVerificationReport, FontBuildOptions, FontFormat,
+    FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping, RasterParityReport,
+    TrueTypeHinting, build_font, build_sfnt_collection, verify_collection, verify_font,
+    verify_font_raster_parity_by_gid, verify_font_with_gids,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -42,13 +43,14 @@ pub enum CliFontSet {
 pub enum CliFontFormat {
     Ttf,
     Otf,
+    Otc,
 }
 
 impl CliFontFormat {
     pub fn font_format(self) -> FontFormat {
         match self {
             Self::Ttf => FontFormat::Ttf,
-            Self::Otf => FontFormat::Otf,
+            Self::Otf | Self::Otc => FontFormat::Otf,
         }
     }
 
@@ -56,13 +58,50 @@ impl CliFontFormat {
         match self {
             Self::Ttf => "ttf",
             Self::Otf => "otf",
+            Self::Otc => "otc",
+        }
+    }
+
+    pub fn volume_ext(self) -> &'static str {
+        match self {
+            Self::Ttf => "ttf",
+            Self::Otf | Self::Otc => "otf",
+        }
+    }
+
+    pub fn collection_ext(self) -> &'static str {
+        match self {
+            Self::Ttf => "ttc",
+            Self::Otf | Self::Otc => "otc",
         }
     }
 
     pub fn metrics(self) -> FontMetrics {
         match self {
             Self::Ttf => FontMetrics::default(),
-            Self::Otf => FontMetrics::cff_default(),
+            Self::Otf | Self::Otc => FontMetrics::cff_default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CliCffKeying {
+    Cid,
+    Name,
+}
+
+impl CliCffKeying {
+    pub fn cff_keying(self) -> CffKeying {
+        match self {
+            Self::Cid => CffKeying::Cid,
+            Self::Name => CffKeying::Name,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cid => "cid",
+            Self::Name => "name",
         }
     }
 }
@@ -126,6 +165,10 @@ pub struct BuildFontArgs {
     pub format: CliFontFormat,
     pub tt_hinting: CliTrueTypeHinting,
     pub cff_hinting: CliCffHinting,
+    pub cff_keying: CliCffKeying,
+    pub cff_simplify: bool,
+    pub cff_subroutinize: bool,
+    pub pack_otc: bool,
     pub set: CliFontSet,
     pub limit: Option<usize>,
     pub family: Option<String>,
@@ -143,6 +186,9 @@ pub struct VolumeManifest {
     pub format: String,
     pub tt_hinting: String,
     pub cff_hinting: String,
+    pub cff_keying: String,
+    pub cff_simplify: bool,
+    pub cff_subroutinize: bool,
     pub units_per_em: u16,
     pub set_kind: String,
     pub ttf_path: String,
@@ -180,6 +226,9 @@ pub struct FontBuildManifest {
     pub format: String,
     pub tt_hinting: String,
     pub cff_hinting: String,
+    pub cff_keying: String,
+    pub cff_simplify: bool,
+    pub cff_subroutinize: bool,
     pub preset_name: String,
     pub dump_path: String,
     pub ai_catalog_path: Option<String>,
@@ -191,6 +240,12 @@ pub struct FontBuildManifest {
     pub remove_overlaps: bool,
     pub total_seconds: f64,
     pub volumes: Vec<VolumeManifest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection_bytes: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection_verification: Option<CollectionVerificationReport>,
 }
 
 #[derive(Debug, Clone)]
@@ -793,9 +848,12 @@ fn build_single_volume(
     format: CliFontFormat,
     tt_hinting: CliTrueTypeHinting,
     cff_hinting: CliCffHinting,
+    cff_keying: CliCffKeying,
+    cff_simplify: bool,
+    cff_subroutinize: bool,
     set_kind: &str,
     volume_name: &str,
-    out_ttf: &Path,
+    out_ttf: Option<&Path>,
     targets: Vec<GlyphTarget>,
     unmatched_count: usize,
     family_en: String,
@@ -803,25 +861,31 @@ fn build_single_volume(
     version_str: String,
     remove_overlaps: bool,
     verify: bool,
-) -> Result<VolumeManifest, Box<dyn std::error::Error>> {
+) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);
     let metrics = format.metrics();
     let upem = metrics.units_per_em;
+    let out_label = out_ttf
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| format!("(in-memory:{volume_name})"));
 
     println!(
-        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
             CliStyle::Mincho => "mincho",
             CliStyle::Gothic => "gothic",
         },
-        format.as_str(),
+        format.volume_ext(),
         tt_hinting.as_str(),
         cff_hinting.as_str(),
-        out_ttf.display()
+        cff_keying.as_str(),
+        cff_simplify,
+        cff_subroutinize,
+        out_label
     );
 
     let rendered: Vec<RenderedTarget> = targets
@@ -884,7 +948,8 @@ fn build_single_volume(
 
     let mut entries: Vec<GlyphEntry> = Vec::with_capacity(rendered.len());
     let mut ivs_list: Vec<IvsMapping> = Vec::new();
-    let mut expected_cmap: Vec<(char, String)> = Vec::new();
+    let mut expected_cmap_gids: Vec<(char, u16)> = Vec::new();
+    let mut expected_ivs_gids: Vec<(char, char, u16)> = Vec::new();
     let mut seen_cps: HashSet<char> = HashSet::new();
     let mut used_post_names: HashSet<String> = HashSet::new();
     used_post_names.insert(".notdef".to_string());
@@ -956,12 +1021,13 @@ fn build_single_volume(
         for ch in item.entry.codepoints {
             if seen_cps.insert(ch) {
                 dedup_cps.push(ch);
-                expected_cmap.push((ch, post_nm.clone()));
+                expected_cmap_gids.push((ch, gid));
             }
         }
         item.entry.codepoints = dedup_cps;
 
         for (base, vs) in item.target.ivs_pairs {
+            expected_ivs_gids.push((base, vs, gid));
             ivs_list.push(IvsMapping {
                 base,
                 selector: vs,
@@ -988,24 +1054,27 @@ fn build_single_volume(
         has_overlaps: !remove_overlaps,
         tt_hinting: tt_hinting.tt_hinting(),
         cff_hinting: cff_hinting.cff_hinting(),
+        cff_keying: cff_keying.cff_keying(),
+        cff_simplify,
+        cff_subroutinize,
         ..Default::default()
     };
 
     let font_bytes = build_font(&entries, &ivs_list, &font_opts, format.font_format())?;
-    if let Some(parent) = out_ttf.parent() {
-        fs::create_dir_all(parent)?;
+    if let Some(out_path) = out_ttf {
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(out_path, &font_bytes)?;
     }
-    fs::write(out_ttf, &font_bytes)?;
 
     let mut verification_report = None;
     let mut raster_parity_report = None;
 
     if verify {
-        let cmap_refs: Vec<(char, &str)> = expected_cmap
-            .iter()
-            .map(|(c, nm)| (*c, nm.as_str()))
-            .collect();
-        let rep = verify_font(&font_bytes, &cmap_refs, &ivs_list)?;
+        let rep = verify_font_with_gids(&font_bytes, &expected_cmap_gids, &expected_ivs_gids)?;
         if rep.checked_cmap_failed > 0
             || rep.checked_ivs_failed > 0
             || rep.outline_draw_errors > 0
@@ -1013,8 +1082,7 @@ fn build_single_volume(
             || rep.non_finite_coords > 0
         {
             return Err(format!(
-                "font verification failed for {}: cmap_failed={}, ivs_failed={}, draw_errors={}, hinted_draw_errors={}, non_finite={}",
-                out_ttf.display(),
+                "font verification failed for {out_label}: cmap_failed={}, ivs_failed={}, draw_errors={}, hinted_draw_errors={}, non_finite={}",
                 rep.checked_cmap_failed,
                 rep.checked_ivs_failed,
                 rep.outline_draw_errors,
@@ -1024,33 +1092,32 @@ fn build_single_volume(
             .into());
         }
 
-        // Stratified 64-glyph sample across non-empty glyphs
-        let non_empty: Vec<&GlyphEntry> = entries
+        // Stratified 64-glyph sample across non-empty glyphs matched by exact GID
+        let non_empty: Vec<(u16, &GlyphEntry)> = entries
             .iter()
-            .filter(|e| !e.path.elements().is_empty())
+            .enumerate()
+            .filter(|(_, e)| !e.path.elements().is_empty())
+            .map(|(i, e)| ((i + 1) as u16, e))
             .collect();
-        let mut parity_samples: Vec<(&str, &BezPath)> = Vec::new();
+        let mut parity_samples: Vec<(u16, &str, &BezPath)> = Vec::new();
         if !non_empty.is_empty() {
             let target_n = 64usize.min(non_empty.len());
             for i in 0..target_n {
                 let idx = (i * non_empty.len()) / target_n;
-                let e = non_empty[idx];
-                parity_samples.push((e.name.as_str(), &e.path));
+                let (gid, e) = non_empty[idx];
+                parity_samples.push((gid, e.name.as_str(), &e.path));
             }
         }
-        let parity = verify_font_raster_parity(&font_bytes, &parity_samples, 128)?;
+        let parity = verify_font_raster_parity_by_gid(&font_bytes, &parity_samples, 128)?;
         if parity.sample_count > 0 && parity.min_iou < 0.90 {
             return Err(format!(
-                "font raster parity below threshold for {}: min_iou={:.4} (worst={:?})",
-                out_ttf.display(),
-                parity.min_iou,
-                parity.worst_glyph
+                "font raster parity below threshold for {out_label}: min_iou={:.4} (worst={:?})",
+                parity.min_iou, parity.worst_glyph
             )
             .into());
         }
         println!(
-            "  Verified {}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, max_instr={}, draw_err=0, hinted_err=0, parity mean={:.4} min={:.4}",
-            out_ttf.display(),
+            "  Verified {out_label}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, max_instr={}, draw_err=0, hinted_err=0, parity mean={:.4} min={:.4}",
             rep.outline_format,
             rep.num_glyphs,
             rep.cmap_mappings,
@@ -1062,7 +1129,11 @@ fn build_single_volume(
         );
         if let Some(ref ch) = rep.cff_hinting {
             println!(
-                "    cff_hints: hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}, StemSnapH={:?}, StemSnapV={:?}",
+                "    cff: is_cid={}, fds={}, gsubrs={}, lsubrs={}, hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}",
+                ch.is_cid,
+                ch.fd_count,
+                ch.global_subrs,
+                ch.local_subrs_total,
                 ch.hinted_glyphs,
                 ch.total_h_stems,
                 ch.total_v_stems,
@@ -1071,8 +1142,6 @@ fn build_single_volume(
                 ch.language_group,
                 ch.std_hw,
                 ch.std_vw,
-                ch.stem_snap_h,
-                ch.stem_snap_v,
             );
         }
         verification_report = Some(rep);
@@ -1081,13 +1150,12 @@ fn build_single_volume(
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {} [{}, tt_hint={}, cff_hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
-        out_ttf.display(),
-        format.as_str(),
+        "Built {out_label} [{}, tt_hint={}, cff_hint={}] ({} glyphs, {} cmap, {} IVS, {} bytes, {:.2}s)",
+        format.volume_ext(),
         tt_hinting.as_str(),
         cff_hinting.as_str(),
         entries.len() + 1,
-        expected_cmap.len(),
+        expected_cmap_gids.len(),
         ivs_list.len(),
         font_bytes.len(),
         elapsed
@@ -1098,25 +1166,28 @@ fn build_single_volume(
         .as_ref()
         .map(|s| s.affected_glyph_count);
 
-    Ok(VolumeManifest {
+    let manifest = VolumeManifest {
         volume_name: volume_name.to_string(),
         style: match style {
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
         },
-        format: format.as_str().to_string(),
+        format: format.volume_ext().to_string(),
         tt_hinting: tt_hinting.as_str().to_string(),
         cff_hinting: cff_hinting.as_str().to_string(),
+        cff_keying: cff_keying.as_str().to_string(),
+        cff_simplify,
+        cff_subroutinize,
         units_per_em: upem,
         set_kind: set_kind.to_string(),
-        ttf_path: out_ttf.display().to_string(),
+        ttf_path: out_label,
         family_name: family_en,
         family_name_ja: family_ja,
         version_str,
         glyph_count: entries.len() + 1,
         character_glyph_count: entries.len(),
         empty_glyphs,
-        cmap_count: expected_cmap.len(),
+        cmap_count: expected_cmap_gids.len(),
         ivs_count: ivs_list.len(),
         halfwidth_glyphs,
         fullwidth_glyphs,
@@ -1134,7 +1205,8 @@ fn build_single_volume(
         build_seconds: elapsed,
         verification: verification_report,
         raster_parity: raster_parity_report,
-    })
+    };
+    Ok((manifest, font_bytes))
 }
 
 fn suffixed_part_path(base: &Path, part_idx: usize) -> PathBuf {
@@ -1227,6 +1299,18 @@ pub fn run_build_font(
         .to_string();
 
     let mut volumes = Vec::new();
+    let mut volume_blobs: Vec<Vec<u8>> = Vec::new();
+    let otc_direct = args.format == CliFontFormat::Otc;
+    let otc_file_arg = otc_direct
+        && args
+            .out
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("otc"));
+    let prefix = match args.style {
+        CliStyle::Mincho => "BunsenMincho",
+        CliStyle::Gothic => "BunsenGothic",
+    };
 
     if let Some(ref list_path) = args.glyphs {
         let text = fs::read_to_string(list_path)?;
@@ -1262,7 +1346,7 @@ pub fn run_build_font(
             } else {
                 args.out.clone()
             };
-            volumes.push(build_single_volume(
+            let (vol, blob) = build_single_volume(
                 &store,
                 ai_frozen.as_ref(),
                 active_profile,
@@ -1272,9 +1356,12 @@ pub fn run_build_font(
                 args.format,
                 args.tt_hinting,
                 args.cff_hinting,
+                args.cff_keying,
+                args.cff_simplify,
+                args.cff_subroutinize,
                 "custom",
                 "Custom",
-                &path,
+                (!otc_direct).then_some(path.as_path()),
                 chunk,
                 0,
                 fam_en.clone(),
@@ -1282,7 +1369,9 @@ pub fn run_build_font(
                 version_str.clone(),
                 args.remove_overlaps,
                 args.verify,
-            )?);
+            )?;
+            volumes.push(vol);
+            volume_blobs.push(blob);
         }
     } else {
         match args.set {
@@ -1310,7 +1399,7 @@ pub fn run_build_font(
                     CliStyle::Mincho => "Moji KAGE Mincho".to_string(),
                     CliStyle::Gothic => "Moji KAGE Gothic".to_string(),
                 });
-                volumes.push(build_single_volume(
+                let (vol, blob) = build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
@@ -1320,9 +1409,12 @@ pub fn run_build_font(
                     args.format,
                     args.tt_hinting,
                     args.cff_hinting,
+                    args.cff_keying,
+                    args.cff_simplify,
+                    args.cff_subroutinize,
                     "sample",
                     "Sample",
-                    &args.out,
+                    (!otc_direct).then_some(args.out.as_path()),
                     targets,
                     0,
                     fam_en,
@@ -1330,7 +1422,9 @@ pub fn run_build_font(
                     version_str,
                     args.remove_overlaps,
                     args.verify,
-                )?);
+                )?;
+                volumes.push(vol);
+                volume_blobs.push(blob);
             }
             CliFontSet::Mj => {
                 let ipamj_path = args
@@ -1359,7 +1453,7 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
-                    volumes.push(build_single_volume(
+                    let (vol, blob) = build_single_volume(
                         &store,
                         ai_frozen.as_ref(),
                         active_profile,
@@ -1369,6 +1463,9 @@ pub fn run_build_font(
                         args.format,
                         args.tt_hinting,
                         args.cff_hinting,
+                        args.cff_keying,
+                        args.cff_simplify,
+                        args.cff_subroutinize,
                         "mj",
                         if multi {
                             format!("MJ-Part{}", i + 1)
@@ -1376,7 +1473,7 @@ pub fn run_build_font(
                             "MJ".to_string()
                         }
                         .as_str(),
-                        &path,
+                        (!otc_direct).then_some(path.as_path()),
                         chunk,
                         if i == 0 { unmatched } else { 0 },
                         fam_en.clone(),
@@ -1384,7 +1481,9 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
-                    )?);
+                    )?;
+                    volumes.push(vol);
+                    volume_blobs.push(blob);
                 }
             }
             CliFontSet::Gj => {
@@ -1415,7 +1514,7 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
-                    volumes.push(build_single_volume(
+                    let (vol, blob) = build_single_volume(
                         &store,
                         ai_frozen.as_ref(),
                         active_profile,
@@ -1425,6 +1524,9 @@ pub fn run_build_font(
                         args.format,
                         args.tt_hinting,
                         args.cff_hinting,
+                        args.cff_keying,
+                        args.cff_simplify,
+                        args.cff_subroutinize,
                         "gj",
                         if multi {
                             format!("GJ-Part{}", i + 1)
@@ -1432,7 +1534,7 @@ pub fn run_build_font(
                             "GJ".to_string()
                         }
                         .as_str(),
-                        &path,
+                        (!otc_direct).then_some(path.as_path()),
                         chunk,
                         if i == 0 { unmatched } else { 0 },
                         fam_en.clone(),
@@ -1440,7 +1542,9 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
-                    )?);
+                    )?;
+                    volumes.push(vol);
+                    volume_blobs.push(blob);
                 }
             }
             CliFontSet::All => {
@@ -1452,16 +1556,20 @@ pub fn run_build_font(
                     .acgjm
                     .as_ref()
                     .ok_or("--acgjm is required for --set all")?;
-                fs::create_dir_all(&args.out)?;
+                if otc_file_arg {
+                    if let Some(parent) = args.out.parent()
+                        && !parent.as_os_str().is_empty()
+                    {
+                        fs::create_dir_all(parent)?;
+                    }
+                } else {
+                    fs::create_dir_all(&args.out)?;
+                }
 
                 let ipamj_ref = RefFont::load(ipamj_path, "IPAmj")?;
                 let acgjm_ref = RefFont::load(acgjm_path, "acgjm")?;
 
-                let prefix = match args.style {
-                    CliStyle::Mincho => "BunsenMincho",
-                    CliStyle::Gothic => "BunsenGothic",
-                };
-                let ext = args.format.as_str();
+                let ext = args.format.volume_ext();
 
                 // Volume 1: MJ
                 let (mut mj_targets, mj_unmatched) = collect_mj_targets(&store, &ipamj_ref);
@@ -1480,7 +1588,7 @@ pub fn run_build_font(
                     (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
                 };
                 let mj_out = args.out.join(format!("{prefix}-MJ.{ext}"));
-                volumes.push(build_single_volume(
+                let (mj_vol, mj_blob) = build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
@@ -1490,9 +1598,12 @@ pub fn run_build_font(
                     args.format,
                     args.tt_hinting,
                     args.cff_hinting,
+                    args.cff_keying,
+                    args.cff_simplify,
+                    args.cff_subroutinize,
                     "mj",
                     "MJ",
-                    &mj_out,
+                    (!otc_direct).then_some(mj_out.as_path()),
                     mj_targets,
                     mj_unmatched,
                     mj_fam_en,
@@ -1500,7 +1611,9 @@ pub fn run_build_font(
                     version_str.clone(),
                     args.remove_overlaps,
                     args.verify,
-                )?);
+                )?;
+                volumes.push(mj_vol);
+                volume_blobs.push(mj_blob);
 
                 // Volume 2: GJ
                 let (mut gj_targets, gj_unmatched) =
@@ -1520,7 +1633,7 @@ pub fn run_build_font(
                     (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
                 };
                 let gj_out = args.out.join(format!("{prefix}-GJ.{ext}"));
-                volumes.push(build_single_volume(
+                let (gj_vol, gj_blob) = build_single_volume(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
@@ -1530,9 +1643,12 @@ pub fn run_build_font(
                     args.format,
                     args.tt_hinting,
                     args.cff_hinting,
+                    args.cff_keying,
+                    args.cff_simplify,
+                    args.cff_subroutinize,
                     "gj",
                     "GJ",
-                    &gj_out,
+                    (!otc_direct).then_some(gj_out.as_path()),
                     gj_targets,
                     gj_unmatched,
                     gj_fam_en,
@@ -1540,13 +1656,80 @@ pub fn run_build_font(
                     version_str,
                     args.remove_overlaps,
                     args.verify,
-                )?);
+                )?;
+                volumes.push(gj_vol);
+                volume_blobs.push(gj_blob);
             }
         }
     }
 
+    let (collection_path, collection_bytes, collection_verification) =
+        if (otc_direct || args.pack_otc) && !volume_blobs.is_empty() {
+            let col_ext = args.format.collection_ext();
+            let col_path = if otc_file_arg {
+                args.out.clone()
+            } else if args.set == CliFontSet::All && args.glyphs.is_none() {
+                args.out.join(format!("{prefix}.{col_ext}"))
+            } else if args.out.extension().is_some() {
+                args.out.with_extension(col_ext)
+            } else {
+                args.out.join(format!("{prefix}.{col_ext}"))
+            };
+            let refs: Vec<&[u8]> = volume_blobs.iter().map(Vec::as_slice).collect();
+            let col_bytes = build_sfnt_collection(&refs)?;
+            if let Some(parent) = col_path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&col_path, &col_bytes)?;
+
+            let col_ver = if args.verify {
+                let rep = verify_collection(&col_bytes)?;
+                for (face_idx, f) in rep.faces.iter().enumerate() {
+                    if f.outline_draw_errors > 0
+                        || f.hinted_draw_errors > 0
+                        || f.non_finite_coords > 0
+                    {
+                        return Err(format!(
+                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}",
+                            col_path.display(),
+                            f.outline_draw_errors,
+                            f.hinted_draw_errors,
+                            f.non_finite_coords
+                        )
+                        .into());
+                    }
+                }
+                println!(
+                    "  Verified collection {}: {} face(s), {} total glyphs, {} bytes, draw_err=0, hinted_err=0",
+                    col_path.display(),
+                    rep.num_faces,
+                    rep.total_glyphs,
+                    rep.file_bytes
+                );
+                Some(rep)
+            } else {
+                None
+            };
+
+            println!(
+                "Packed collection {} ({} face(s), {} bytes)",
+                col_path.display(),
+                volume_blobs.len(),
+                col_bytes.len()
+            );
+            (
+                Some(col_path.display().to_string()),
+                Some(col_bytes.len()),
+                col_ver,
+            )
+        } else {
+            (None, None, None)
+        };
+
     let manifest_path = args.manifest.unwrap_or_else(|| {
-        if args.set == CliFontSet::All && args.glyphs.is_none() {
+        if args.set == CliFontSet::All && args.glyphs.is_none() && !otc_file_arg {
             args.out.join("manifest.json")
         } else {
             let s = args.out.to_string_lossy();
@@ -1563,6 +1746,9 @@ pub fn run_build_font(
         format: args.format.as_str().to_string(),
         tt_hinting: args.tt_hinting.as_str().to_string(),
         cff_hinting: args.cff_hinting.as_str().to_string(),
+        cff_keying: args.cff_keying.as_str().to_string(),
+        cff_simplify: args.cff_simplify,
+        cff_subroutinize: args.cff_subroutinize,
         preset_name,
         dump_path: args.dump.display().to_string(),
         ai_catalog_path: args.ai_catalog.as_ref().map(|p| p.display().to_string()),
@@ -1572,9 +1758,14 @@ pub fn run_build_font(
         remove_overlaps: args.remove_overlaps,
         total_seconds,
         volumes,
+        collection_path,
+        collection_bytes,
+        collection_verification,
     };
 
-    if let Some(parent) = manifest_path.parent() {
+    if let Some(parent) = manifest_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
         fs::create_dir_all(parent)?;
     }
     fs::write(
@@ -1596,6 +1787,81 @@ pub fn run_verify_font(
     json_out: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let bytes = fs::read(font_path)?;
+    if bytes.starts_with(b"ttcf") {
+        let rep = verify_collection(&bytes)?;
+        println!(
+            "Verified SFNT Collection: {} ({} face(s), {} total glyphs, {} bytes)",
+            font_path.display(),
+            rep.num_faces,
+            rep.total_glyphs,
+            rep.file_bytes
+        );
+        for (idx, face) in rep.faces.iter().enumerate() {
+            println!(
+                "  face[{idx}]: format={}, glyphs={} ({} non-empty, {} empty), upem={}, cmap={}, ivs={}, families={:?}",
+                face.outline_format,
+                face.num_glyphs,
+                face.non_empty_glyphs,
+                face.empty_glyphs,
+                face.units_per_em,
+                face.cmap_mappings,
+                face.ivs_mappings,
+                face.family_names
+            );
+            println!(
+                "    outlines: contours={}, commands={}, cubics={}, quads={}, draw_err={}, hinted_err={}, non_finite={}",
+                face.total_contours,
+                face.total_commands,
+                face.total_cubic_commands,
+                face.total_quad_commands,
+                face.outline_draw_errors,
+                face.hinted_draw_errors,
+                face.non_finite_coords
+            );
+            if let Some(ref ch) = face.cff_hinting {
+                println!(
+                    "    cff: is_cid={}, fds={}, gsubrs={}, lsubrs={}, hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}",
+                    ch.is_cid,
+                    ch.fd_count,
+                    ch.global_subrs,
+                    ch.local_subrs_total,
+                    ch.hinted_glyphs,
+                    ch.total_h_stems,
+                    ch.total_v_stems,
+                    ch.hintmask_glyphs,
+                    ch.cntrmask_glyphs,
+                    ch.language_group,
+                    ch.std_hw,
+                    ch.std_vw
+                );
+            }
+        }
+
+        if let Some(out_path) = json_out {
+            if let Some(parent) = out_path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(out_path, serde_json::to_string_pretty(&rep)?)?;
+            println!("Wrote collection verification JSON -> {}", out_path.display());
+        }
+
+        for (idx, face) in rep.faces.iter().enumerate() {
+            if face.outline_draw_errors > 0
+                || face.hinted_draw_errors > 0
+                || face.non_finite_coords > 0
+            {
+                return Err(format!(
+                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}",
+                    face.outline_draw_errors, face.hinted_draw_errors, face.non_finite_coords
+                )
+                .into());
+            }
+        }
+        return Ok(());
+    }
+
     let report = verify_font(&bytes, &[], &[])?;
 
     println!(
@@ -1631,7 +1897,11 @@ pub fn run_verify_font(
     );
     if let Some(ref ch) = report.cff_hinting {
         println!(
-            "  cff_hints: hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}, StemSnapH={:?}, StemSnapV={:?}",
+            "  cff: is_cid={}, fds={}, gsubrs={}, lsubrs={}, hinted_glyphs={}, h_stems={}, v_stems={}, hintmasks={}, cntrmasks={}, lang_group={:?}, StdHW={:?}, StdVW={:?}, StemSnapH={:?}, StemSnapV={:?}",
+            ch.is_cid,
+            ch.fd_count,
+            ch.global_subrs,
+            ch.local_subrs_total,
             ch.hinted_glyphs,
             ch.total_h_stems,
             ch.total_v_stems,
@@ -1657,7 +1927,9 @@ pub fn run_verify_font(
     );
 
     if let Some(out_path) = json_out {
-        if let Some(parent) = out_path.parent() {
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
             fs::create_dir_all(parent)?;
         }
         fs::write(out_path, serde_json::to_string_pretty(&report)?)?;
@@ -1875,7 +2147,7 @@ mod tests {
             },
         ];
         let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
-        let manifest = build_single_volume(
+        let (manifest, _bytes) = build_single_volume(
             &store,
             None,
             Some(&profile),
@@ -1885,9 +2157,12 @@ mod tests {
             CliFontFormat::Ttf,
             CliTrueTypeHinting::None,
             CliCffHinting::None,
+            CliCffKeying::Cid,
+            true,
+            true,
             "custom",
             "TestVol",
-            &out_ttf,
+            Some(&out_ttf),
             targets,
             0,
             "Test Family".into(),
@@ -1951,7 +2226,7 @@ mod tests {
             },
         ];
         let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
-        let manifest = build_single_volume(
+        let (manifest, _otf_bytes) = build_single_volume(
             &store,
             None,
             None,
@@ -1961,9 +2236,12 @@ mod tests {
             CliFontFormat::Otf,
             CliTrueTypeHinting::None,
             CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
             "custom",
             "TestOtf",
-            &out_otf,
+            Some(&out_otf),
             targets,
             0,
             "Test OTF Family".into(),
@@ -1979,6 +2257,7 @@ mod tests {
         assert!(bytes.starts_with(b"OTTO"));
         assert_eq!(manifest.format, "otf");
         assert_eq!(manifest.cff_hinting, "auto");
+        assert_eq!(manifest.cff_keying, "cid");
         assert_eq!(manifest.units_per_em, 1000);
         assert_eq!(manifest.halfwidth_glyphs, 1);
         assert_eq!(manifest.fullwidth_glyphs, 1);
@@ -2032,7 +2311,7 @@ mod tests {
             },
         ];
         let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
-        let manifest = build_single_volume(
+        let (manifest, _ttf_bytes) = build_single_volume(
             &store,
             None,
             None,
@@ -2042,9 +2321,12 @@ mod tests {
             CliFontFormat::Ttf,
             CliTrueTypeHinting::StemGrid,
             CliCffHinting::None,
+            CliCffKeying::Cid,
+            true,
+            true,
             "custom",
             "TestHint",
-            &out_ttf,
+            Some(&out_ttf),
             targets,
             0,
             "Test Hinted Family".into(),
@@ -2107,7 +2389,7 @@ mod tests {
         };
         let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
 
-        let m_auto = build_single_volume(
+        let (m_auto, _) = build_single_volume(
             &store,
             None,
             None,
@@ -2117,9 +2399,12 @@ mod tests {
             CliFontFormat::Otf,
             CliTrueTypeHinting::None,
             CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
             "custom",
             "TestCffAuto",
-            &out_dir.join("auto.otf"),
+            Some(&out_dir.join("auto.otf")),
             mk_targets(),
             0,
             "Test CFF Auto".into(),
@@ -2130,7 +2415,7 @@ mod tests {
         )
         .unwrap();
 
-        let m_none = build_single_volume(
+        let (m_none, _) = build_single_volume(
             &store,
             None,
             None,
@@ -2140,9 +2425,12 @@ mod tests {
             CliFontFormat::Otf,
             CliTrueTypeHinting::None,
             CliCffHinting::None,
+            CliCffKeying::Cid,
+            true,
+            true,
             "custom",
             "TestCffNone",
-            &out_dir.join("none.otf"),
+            Some(&out_dir.join("none.otf")),
             mk_targets(),
             0,
             "Test CFF None".into(),
@@ -2173,4 +2461,70 @@ mod tests {
         assert_eq!(c_none.hinted_glyphs, 0);
         assert_eq!(c_none.std_hw, None);
     }
+
+    #[test]
+    fn run_build_font_otc_packs_and_verifies_collection() {
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-cli-otc-test-{}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+        let otc_path = out_dir.join("test.otc");
+        let manifest_path = out_dir.join("manifest.json");
+        let verify_json = out_dir.join("verify.json");
+
+        fs::write(
+            &dump_path,
+            "u4e00\tu4e00\t1:0:0:20:100:180:100\n\
+             u4e09\tu4e09\t1:0:0:35:40:165:40$1:0:0:45:100:155:100$1:0:0:20:160:180:160\n",
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu4e09\n").unwrap();
+
+        run_build_font(
+            BuildFontArgs {
+                dump: dump_path,
+                out: otc_path.clone(),
+                glyphs: Some(glyphs_path),
+                ipamj: None,
+                acgjm: None,
+                ai_catalog: None,
+                overlay_kage: None,
+                parts_config: None,
+                parts_profile: None,
+                params: None,
+                style: CliStyle::Mincho,
+                format: CliFontFormat::Otc,
+                tt_hinting: CliTrueTypeHinting::None,
+                cff_hinting: CliCffHinting::Auto,
+                cff_keying: CliCffKeying::Cid,
+                cff_simplify: true,
+                cff_subroutinize: true,
+                pack_otc: false,
+                set: CliFontSet::Sample,
+                limit: None,
+                family: Some("TestOTC".into()),
+                family_ja: None,
+                version_str: Some("Version 0.7.0".into()),
+                remove_overlaps: false,
+                manifest: Some(manifest_path.clone()),
+                verify: true,
+            },
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+
+        let bytes = fs::read(&otc_path).unwrap();
+        assert!(bytes.starts_with(b"ttcf"));
+        let mf_txt = fs::read_to_string(&manifest_path).unwrap();
+        assert!(mf_txt.contains("test.otc"));
+
+        run_verify_font(&otc_path, Some(&verify_json)).unwrap();
+        let vj = fs::read_to_string(&verify_json).unwrap();
+        assert!(vj.contains("\"num_faces\": 1"));
+
+        let _ = fs::remove_dir_all(&out_dir);
+    }
 }
+

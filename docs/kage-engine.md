@@ -670,3 +670,57 @@ TTF の `glyf` 向けヒント（Stage 15）は外部オートヒンタより小
    - **OpenType/CFF ビルド（`--format otf`）では `--cff-hinting auto` を既定**とし、`--cff-hinting none` を無ヒント出力用オプトアウトとして維持する（容量 `+7.2〜+9.6%`・描画時間差 `+0.5〜+1.5s`、`draw_err = 0 / hinted_err = 0`）。
    - 1-bit モノクロ環境（`FT_MONO`）や厳格な重複解消済みクリーン CFF アウトラインが求められる用途では `--remove-overlaps` の併用を推奨する。
    - **TrueType ビルド（`--format ttf`）の既定は `--tt-hinting none` を維持**し（Stage 15 結論）、`--tt-hinting stem-grid` はオプトイン継続とする。
+
+---
+
+## Stage 17: CFF アウトライン整理・CID-keyed 化・サブルーチン圧縮・OTC パック統合（OpenType/CFF 容量半減と 70,207 字単一ファイル配布）
+
+Stage 16 で実装した OTF/CFF ヒント付き 60,787 字ビルド（PR #70：`Mincho Clean 43.80 MB`・`Mincho Std 44.60 MB`・`Gothic Clean 32.87 MB`）は name-keyed（単一 FD・サブルーチンなし）かつ微小ベジェの整理や Type 2 特殊オペレータ圧縮を行っていなかったため容量が大きく、また MJ と GJ が別ファイルに分かれていた。本ステージでは外部ツール（AFDKO 等）に依存しない純 Rust クリーンルーム実装として **1-A（アウトライン整理 + Type 2 演算子圧縮）・1-B（CID-keyed CFF1 化 + 用字別 3-FD 分離）・1-C（Suffix Array + Kasai LCP サブルーチン化 + OTS 互換制約）・1-D（`.otc` / `.ttc` SFNT Collection パック）** を一括実装した。
+
+1. **4 段階のクリーンルーム実装（`crates/moji-kage-font`・`crates/moji-kage-cli`・`scripts/build_bunsen_fonts.sh`）**:
+   - **1-A: CFF アウトライン単純化 & Type 2 特化演算子圧縮（`cff_simplify.rs`・`cff.rs`・既定 `--cff-simplify true`）**:
+     - Em 空間の量子化前輪郭に対し、極微小セグメント除去（`0.6 * scale`）、連続 G1 3 次ベジェ連鎖のエルミート再フィット（`curv_tol = 1.15 * scale`, `bb_tol = 1.4 * scale`, `ta·tb >= 0.98`）、平坦 3 次ベジェの直線化（`0.65 * scale`）、共線直線の結合（`0.50 * scale`）を適用し、量子化後に閉曲線終端重複点と共線頂点を整理（Mincho Clean の 3 次曲線コマンド数を **`4,119,892 → 1,980,397`（`-51.93%`）** へ削減）。
+     - Type 2 CharString エンコーダに交互水平/垂直線・曲線・複合列特化オペレータ（`hmoveto`・`vmoveto`・`hlineto`・`vlineto`・`hvcurveto`・`vhcurveto`・`hhcurveto`・`vvcurveto`・`rlinecurve`・`rcurveline`）と 48 スロット上限内のスタックバッチ符号化を導入。
+   - **1-B: CID-keyed CFF1 (`Adobe-Identity-0`) と用字別マルチ FD 分離（`cff.rs`・`cff_hint.rs`・`verify.rs`・既定 `--cff-keying cid`）**:
+     - Top DICT に `ROS = ("Adobe", "Identity", 0)`・`CIDCount`・`FDArray`・`FDSelect`（format 0 / format 3 自動選択）を出力し、65,535 SID 上限に依存しない CID-keyed 構造へ移行（従来 name-keyed 互換向けに `--cff-keying name` も維持）。
+     - MJ（60,787 字）を **3 FD**（`FD 0`：漢字 / 記号・`LanguageGroup=1`、`FD 1`：仮名・`LanguageGroup=1`、`FD 2`：半角・欧文系・`LanguageGroup=0`）、GJ（9,422 字）を **2 FD**（全角漢字系 `LanguageGroup=1` / 半角欧文系 `LanguageGroup=0`）に自動分類し、FD ごとに `StdHW` / `StdVW` / `StemSnapH` / `StemSnapV` を独立校正。
+     - `verify.rs` の CFF 検証を GID 基準走査（`verify_font_with_gids` / `verify_font_raster_parity_by_gid`）に修正し、CID CFF（`< 391` の CID を誤って標準 SID 名と解釈する `skrifa::glyph_names` の罠を回避）と name-keyed CFF の双方を正確に検証可能にした。
+   - **1-C: 純 Rust CharString サブルーチン化と Chromium/OTS 互換性対応（`cff_subr.rs`・`builder.rs`・既定 `--cff-subroutinize true`）**:
+     - `DrawOp` トークン列上の 2-パス Suffix Array（prefix doubling 5 回・`MAX_SUBR_LEN = 32`）＋ Kasai LCP ＋頻度 `< 2` トークン境界での無損失シングルトン分割を用い、全 60,787 字から繰返し部分列を抽出。複数 FD 横断パターンは `GlobalSubrs`、単一 FD 内パターンは各 FD の `LocalSubrs` へ振り分け、バイアス帯域別の呼出コストモデル（`107 / 1131`）と 4 ラウンド不動点剪定で純減するもののみ採択し、頻度降順に CFF バイアス中心へスロット配置した。
+     - **ヘッドレス Chromium OTS 検証で判明した構造制約の修正**: 実機 Chrome の `@font-face` デコード時に `OTS parsing error: CFF : Failed validating CharStrings INDEX` を検出し、合成 `.otf` 二分探索により「Chromium OTS が Type 2 CharString の負の 3 バイト整数（`0x1c` かつ MSB = 1、すなわち `-32768..-1132`）を `callsubr` / `callgsubr` 引数で誤デコードする（`n >= 33,900` でバイアスが `32,768` へ跳ねると発生）」と特定。各 Index のサブルーチン上限を **`MAX_SUBRS_PER_INDEX = 33_899`**（バイアス `<= 1131`、全オペランドを `-1131..=32_767` の 1/2 バイト表現または正の `0x1c` に限定）へ制限しつつ、`!has_local_call` の単一 FD 候補を自動的に `GlobalSubrs` へ逃がす既存パスにより高い圧縮率と **Chromium OTS エラー 0 件** を両立した。
+   - **1-D: OpenType Collection（`.otc` / `.ttc`）生成・検証統合（`collection.rs`・`verify.rs`・CLI・シェルスクリプト）**:
+     - SFNT Collection ヘッダ（`ttcf` `TTCHeader v1.0`）を出力する `build_sfnt_collection`（ソート済みディレクトリ・`head[8..12]` ゼロ化・複数フェイス間の同一テーブルバイト重複排除）および `verify_collection` を実装。
+     - `moji-kage build-font` と `scripts/build_bunsen_fonts.sh` に `--format <ttf|otf|otc>`・`--pack-otc`・`--cff-keying <cid|name>`・`--cff-simplify <true|false>`・`--cff-subroutinize <true|false>` を追加し、MJ + GJ 計 70,207 字を単一の `BunsenMincho.otc` / `BunsenGothic.otc` として梱包・検証（`verify-font` の `ttcf` 対応）できるようにした。
+
+2. **アブレーション評価（`Mincho Clean MJ`・60,787 グリフ）**:
+   - Stage 17 の 4 要素が `Mincho Clean MJ` 容量・コマンド数・品質へ与えた寄与を段階別に計測した（PR #70 ベースラインのみ `--parts-profile approved-tgap` 併用、Run A〜D は `data/public-kage-patches.json` + AI GJ 補完ベースで統一）。
+
+   | 段階 | 設定 | サイズ (bytes) | PR #70 比 | 前段比 | 描画時間 | `commands` / `cubics` | `CID` / `FDs` | `GSubrs` / `LSubrs` | パリティ `mean` / `min IoU` |
+   | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+   | `PR #70 (Base)` | `name`, 無整理, 無Subr | `43,801,756` | `100.0%` | — | `58.51s` | `9,392,701` / `4,119,892` | `false` / `1` | `0` / `0` | `0.9906` / `0.9660` |
+   | `Run A (+op-enc)` | Type 2 特殊演算子圧縮 | `41,623,008` | **`-4.97%`** | `-4.97%` | `55.97s` | `9,392,701` / `4,119,892` | `false` / `1` | `0` / `0` | `0.9906` / `0.9660` |
+   | `Run B (+1A)` | `+ cff_simplify` | `29,496,240` | **`-32.66%`** | `-29.13%` | `58.68s` | `7,495,983` / `1,980,397` (`-51.93%`) | `false` / `1` | `0` / `0` | `0.9876` / `0.9635` |
+   | `Run C (+1B)` | `+ CID 3-FD` | `28,830,916` | **`-34.18%`** | `-2.26%` | `57.97s` | `7,495,983` / `1,980,397` | `true` / `3` | `0` / `0` | `0.9876` / `0.9635` |
+   | **`Run D (+1C 最終)`** | `+ Subr (OTS 33,899 上限)` | **`23,563,492`** | **`-46.20%`** | **`-18.27%`** | `86.92s` | `7,495,983` / `1,980,397` | `true` / `3` | `6,093` / `31,461` (`31,298 / 50 / 113`) | `0.9876` / `0.9635` |
+
+3. **全 4 バリアント 70,207 字 `.otc` リリースビルド結果（`MJ 60,787` + `GJ 9,422` = `70,209` 総グリフ）**:
+   - 全 4 バリアント × 2 フェイスすべてで `draw_err = 0`・`hinted_err = 0`・`non_finite = 0` を達成した。
+
+   | バリアント | `MJ.otf` サイズ (PR #70 比) | MJ 時間 | `MJ` `GSubrs` / `LSubrs [FD0/FD1/FD2]` | MJ パリティ | `GJ.otf` サイズ (PR #70 比) | GJ 時間 | `.otc` 単一ファイル (合計時間) |
+   | --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
+   | **`Mincho Clean`** | **`23,563,492 B`** (`-46.20%`) | `86.92s` | `6,093` / `31,461` [`31,298/50/113`] | `0.9876` / `0.9635` | `4,237,012 B` | `11.05s` | **`27,800,492 B`** (`121.34s`) |
+   | **`Mincho Std`** | **`24,566,520 B`** (`-44.92%`) | `43.60s` | `20,467` / `32,961` [`32,670/95/196`] | `0.9868` / `0.9621` | `4,667,420 B` (`-39.30%`) | `3.99s` | **`29,233,928 B`** (`71.03s`) |
+   | **`Gothic Clean`** | **`18,934,932 B`** (`-42.40%`) | `63.08s` | `136` / `27,884` [`27,768/29/87`] | `0.9888` / `0.9706` | `3,341,468 B` | `7.58s` | **`22,276,388 B`** (`93.96s`) |
+   | **`Gothic Std`** | **`20,639,480 B`** (`-36.91%`) | `30.18s` | `1,307` / `33,317` [`33,141/42/134`] | `0.9886` / `0.9700` | `3,852,860 B` (`-30.19%`) | `2.77s` | **`24,492,328 B`** (`55.86s`) |
+
+   - （注）`Clean` MJ は 1 ファイルを従来の約半分（明朝 `23.56 MB`・ゴシック `18.93 MB`）へ圧縮し、GJ 9,421 字まで同梱した `.otc` でも **`22.28〜29.23 MB`** の単一ファイルで配布可能となった。
+
+4. **FreeType（`libfreetype.so.6`）およびヘッドレス Chromium 実機検証結果**:
+   - **FreeType `.otc` 全フェイス検証**: 4 つすべての `.otc`（各 `num_faces = 2`・`face[0] = 60,787` 字・`face[1] = 9,422` 字・Plane-16 `U+100000` 含む）でエラー 0 件の正常描画を確認。
+   - **FreeType 品質回帰テスト（対 PR #70 ベースライン・48 字 `128px` + `9〜18 ppem` 3 モード）**:
+     - **`Mincho Clean`**: `128px` 無ヒント IoU **`0.9913`**（最小 `ア = 0.9756`）、ヒント付き IoU **`0.9679`**（最小 `3 = 0.8562`）。`9〜18 ppem` すべてで `vanish = 0`（`FT_DEFAULT nd=1`: `ctr 0.354 vs 0.351`, `splits 15 vs 15` / `FT_DARKEN_ON`: `ctr 0.519 vs 0.523`, `splits 12 vs 13` / `FT_MONO`: `ctr 0.686 vs 0.689`, `splits 51 vs 52`）。
+     - **`Gothic Clean`**: `128px` 無ヒント IoU **`0.9951`**（最小 `イ = 0.9864`）、ヒント付き IoU **`0.9781`**（最小 `8 = 0.9063`）。`9〜18 ppem` すべてで `vanish = 0`（`FT_DEFAULT nd=1`: `ctr 0.569 vs 0.565`, `splits 19 vs 19` / `FT_DARKEN_ON`: `ctr 0.660 vs 0.655`, `splits 12 vs 12` / `FT_MONO`: `ctr 0.687 vs 0.683`, `splits 69 vs 72`）。
+   - **ヘッドレス Chromium OTS・実字形確認**: 全 10 書体（`PR70_Mincho_Clean`・`S17_Mincho_Clean`・`S17_Mincho_Std`・`PR70_Gothic_Clean`・`S17_Gothic_Clean`・`S17_Gothic_Std` の OTF 6 種 ＋ `.otc` 4 種）すべてが `document.fonts.load` で `:1` ロード完了し、**`OTS parsing error = 0` 件** を確認。`9px〜18px` の `鬱・鑿・鷹・龍・鑑・議・明・永・口・一二三`、仮名、半角英数および IVS 4 ペア（`辺󠄁/辺󠄂`, `葛󠄂/葛󠄃`, `辻󠄂/辻󠄃`, `祇󠄂/祇󠄃`）がシステム代替なしで正常描画されることを目視確認した。
+
+5. **CLI・既定構成**:
+   - `moji-kage build-font` の OpenType/CFF 既定は `--cff-keying cid --cff-simplify true --cff-subroutinize true --cff-hinting auto` とし、`--format otc` または `--pack-otc` により MJ+GJ 単一 `.otc` を出力可能にした。後方互換やデバッグ用途向けに `--cff-keying name`・`--cff-simplify false`・`--cff-subroutinize false` オプションを保持している。

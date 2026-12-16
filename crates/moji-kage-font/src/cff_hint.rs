@@ -20,7 +20,64 @@ pub enum CffHinting {
     Auto,
 }
 
-/// Font-wide CFF Private DICT hinting parameters derived from CFF glyph stems and metrics.
+/// Script/width Font DICT classification for multi-FD CID-keyed CFF1 fonts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
+pub enum CffFdKind {
+    #[default]
+    Ideograph,
+    Kana,
+    Halfwidth,
+}
+
+impl CffFdKind {
+    pub fn name_suffix(self) -> &'static str {
+        match self {
+            Self::Ideograph => "Ideograph",
+            Self::Kana => "Kana",
+            Self::Halfwidth => "Halfwidth",
+        }
+    }
+
+    pub fn default_nominal_widths(self, metrics: &FontMetrics) -> (u16, u16) {
+        match self {
+            Self::Ideograph | Self::Kana => (
+                metrics.default_advance_width,
+                metrics.default_advance_width / 2,
+            ),
+            Self::Halfwidth => (
+                metrics.default_advance_width / 2,
+                metrics.default_advance_width / 2,
+            ),
+        }
+    }
+}
+
+/// Classify a glyph into `Ideograph`, `Kana`, or `Halfwidth` FD based on codepoints and advance width.
+pub fn classify_glyph_fd(codepoints: &[char], advance_width: Option<u16>, upem: u16) -> CffFdKind {
+    let hw_width = upem / 2;
+    let is_hw_cp = codepoints.iter().any(|&ch| {
+        matches!(
+            ch as u32,
+            0x0020..=0x007E | 0x00A0..=0x036F | 0xFF61..=0xFFDC | 0xFFE8..=0xFFEE
+        )
+    });
+    if advance_width == Some(hw_width) || (is_hw_cp && advance_width != Some(upem)) {
+        return CffFdKind::Halfwidth;
+    }
+
+    if let Some(&ch) = codepoints.first()
+        && matches!(
+            ch as u32,
+            0x3040..=0x309F | 0x30A0..=0x30FF | 0x31F0..=0x31FF | 0x1B000..=0x1B16F
+        )
+    {
+        return CffFdKind::Kana;
+    }
+
+    CffFdKind::Ideograph
+}
+
+/// Font-wide or per-FD CFF Private DICT hinting parameters derived from CFF glyph stems and metrics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CffPrivateHintParams {
     pub blue_values: Vec<i32>,
@@ -38,14 +95,36 @@ pub struct CffPrivateHintParams {
 impl CffPrivateHintParams {
     /// Calibrate Private DICT hinting parameters from glyph stem histograms and font metrics.
     pub fn from_glyphs(glyphs: &[CffGlyphData], metrics: &FontMetrics, force_bold: bool) -> Self {
+        let refs: Vec<&CffGlyphData> = glyphs.iter().collect();
+        Self::from_glyphs_for_fd(&refs, glyphs, metrics, force_bold, CffFdKind::Ideograph)
+    }
+
+    /// Calibrate Private DICT hinting parameters for a specific FD slice with global fallback when sparse.
+    pub fn from_glyphs_for_fd(
+        fd_glyphs: &[&CffGlyphData],
+        fallback_glyphs: &[CffGlyphData],
+        metrics: &FontMetrics,
+        force_bold: bool,
+        kind: CffFdKind,
+    ) -> Self {
         let upem = metrics.units_per_em;
-        let b_bot = -scale_1000(250, upem);
-        let b_top = scale_1000(1100, upem);
-        let blue_values = vec![b_bot, b_bot, b_top, b_top];
+        let (blue_values, language_group) = match kind {
+            CffFdKind::Ideograph | CffFdKind::Kana => {
+                let b_bot = -scale_1000(250, upem);
+                let b_top = scale_1000(1100, upem);
+                (vec![b_bot, b_bot, b_top, b_top], 1)
+            }
+            CffFdKind::Halfwidth => {
+                let base_ov = -scale_1000(10, upem);
+                let cap_lo = scale_1000(710, upem);
+                let cap_hi = scale_1000(720, upem);
+                (vec![base_ov, 0, cap_lo, cap_hi], 0)
+            }
+        };
 
         let mut h_hist: BTreeMap<i32, usize> = BTreeMap::new();
         let mut v_hist: BTreeMap<i32, usize> = BTreeMap::new();
-        for g in glyphs {
+        for g in fd_glyphs {
             for &w in &g.h_stem_widths {
                 if w > 0 {
                     *h_hist.entry(i32::from(w)).or_insert(0) += 1;
@@ -55,6 +134,31 @@ impl CffPrivateHintParams {
                 if w > 0 {
                     *v_hist.entry(i32::from(w)).or_insert(0) += 1;
                 }
+            }
+        }
+
+        let h_count: usize = h_hist.values().sum();
+        let v_count: usize = v_hist.values().sum();
+        if (h_count < 5 || v_count < 5) && !fallback_glyphs.is_empty() {
+            let mut fb_h: BTreeMap<i32, usize> = BTreeMap::new();
+            let mut fb_v: BTreeMap<i32, usize> = BTreeMap::new();
+            for g in fallback_glyphs {
+                for &w in &g.h_stem_widths {
+                    if w > 0 {
+                        *fb_h.entry(i32::from(w)).or_insert(0) += 1;
+                    }
+                }
+                for &w in &g.v_stem_widths {
+                    if w > 0 {
+                        *fb_v.entry(i32::from(w)).or_insert(0) += 1;
+                    }
+                }
+            }
+            if h_count < 5 && !fb_h.is_empty() {
+                h_hist = fb_h;
+            }
+            if v_count < 5 && !fb_v.is_empty() {
+                v_hist = fb_v;
             }
         }
 
@@ -71,7 +175,7 @@ impl CffPrivateHintParams {
             stem_snap_h,
             stem_snap_v,
             force_bold,
-            language_group: 1,
+            language_group,
         }
     }
 }

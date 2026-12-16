@@ -528,6 +528,116 @@ fn builds_and_roundtrips_otf_with_cubics_ivs_and_plane16() {
         ('A', "A"),
     ];
 
+    use moji_kage_font::{
+        CffKeying, verify_font_raster_parity_by_gid, verify_font_with_gids,
+    };
+
+    for keying in [CffKeying::Cid, CffKeying::Name] {
+        for (metrics, label) in [
+            (FontMetrics::cff_default(), "1000-upem"),
+            (FontMetrics::default(), "2048-upem"),
+        ] {
+            let upem = metrics.units_per_em;
+            let opts = FontBuildOptions {
+                family_name: "Bunsen Mincho OTF Test".into(),
+                family_name_ja: Some("文選明朝OTFテスト".into()),
+                metrics: metrics.clone(),
+                cff_keying: keying,
+                ..Default::default()
+            };
+            let entries = make_entries(upem);
+            let otf = build_otf(&entries, &ivs, &opts).unwrap();
+            assert_eq!(&otf[..4], b"OTTO", "{keying:?}/{label}: expected OTTO header");
+
+            let fref = FontRef::new(&otf).unwrap();
+            assert!(fref.cff().is_ok(), "{keying:?}/{label}: missing CFF table");
+            assert!(fref.glyf().is_err(), "{keying:?}/{label}: unexpected glyf table");
+            assert!(fref.loca(None).is_err(), "{keying:?}/{label}: unexpected loca table");
+
+            let expected_cmap_gids = vec![
+                ('\u{4E00}', 1u16),
+                ('\u{8FBA}', 2u16),
+                ('あ', 4u16),
+                ('\u{100000}', 5u16),
+                ('A', 6u16),
+            ];
+            let expected_ivs_gids = vec![
+                ('\u{8FBA}', '\u{E0100}', 2u16),
+                ('\u{8FBA}', '\u{E0101}', 3u16),
+            ];
+
+            let rep = if keying == CffKeying::Cid {
+                verify_font_with_gids(&otf, &expected_cmap_gids, &expected_ivs_gids).unwrap()
+            } else {
+                verify_font(&otf, &expected_cmap, &ivs).unwrap()
+            };
+            assert_eq!(rep.outline_format, "cff", "{keying:?}/{label}");
+            assert_eq!(rep.units_per_em, upem, "{keying:?}/{label}");
+            assert_eq!(rep.num_glyphs, 7, "{keying:?}/{label}");
+            assert_eq!(rep.checked_cmap_ok, 5, "{keying:?}/{label}");
+            assert_eq!(rep.checked_cmap_failed, 0, "{keying:?}/{label}");
+            assert_eq!(rep.checked_ivs_ok, 2, "{keying:?}/{label}");
+            assert_eq!(rep.checked_ivs_failed, 0, "{keying:?}/{label}");
+            assert_eq!(rep.outline_draw_errors, 0, "{keying:?}/{label}");
+            assert_eq!(rep.hinted_draw_errors, 0, "{keying:?}/{label}");
+            assert_eq!(rep.non_finite_coords, 0, "{keying:?}/{label}");
+            assert_eq!(rep.halfwidth_glyphs, 1, "{keying:?}/{label}");
+            assert_eq!(rep.fullwidth_glyphs, 5, "{keying:?}/{label}");
+            assert!(
+                rep.total_cubic_commands > 0,
+                "{keying:?}/{label}: expected native cubics"
+            );
+            assert_eq!(
+                rep.total_quad_commands, 0,
+                "{keying:?}/{label}: OTF must not emit quadratic curves"
+            );
+            let ch = rep.cff_hinting.as_ref().unwrap();
+            if keying == CffKeying::Cid {
+                assert!(ch.is_cid);
+                assert_eq!(ch.fd_count, 3);
+                assert_eq!(ch.fd_private_dicts[0].language_group, Some(1));
+                assert_eq!(ch.fd_private_dicts[1].language_group, Some(1));
+                assert_eq!(ch.fd_private_dicts[2].language_group, Some(0));
+            } else {
+                assert!(!ch.is_cid);
+                assert_eq!(ch.fd_count, 1);
+            }
+
+            let samples_name = vec![
+                ("mj000001", &p_one),
+                ("mj000002", &p_hen),
+                ("mj000003", &p_hen_v),
+                ("u3042", &p_a_kana),
+                ("gj000001", &p_gj),
+                ("A", &p_a),
+            ];
+            let samples_gid = vec![
+                (1u16, "mj000001", &p_one),
+                (2u16, "mj000002", &p_hen),
+                (3u16, "mj000003", &p_hen_v),
+                (4u16, "u3042", &p_a_kana),
+                (5u16, "gj000001", &p_gj),
+                (6u16, "A", &p_a),
+            ];
+            let parity = if keying == CffKeying::Cid {
+                verify_font_raster_parity_by_gid(&otf, &samples_gid, 128).unwrap()
+            } else {
+                verify_font_raster_parity(&otf, &samples_name, 128).unwrap()
+            };
+            assert_eq!(parity.sample_count, 6, "{keying:?}/{label}");
+            assert!(
+                parity.mean_iou > 0.98 && parity.min_iou > 0.96,
+                "{keying:?}/{label}: low CFF raster parity mean={:.4} min={:.4} worst={:?}",
+                parity.mean_iou,
+                parity.min_iou,
+                parity.worst_glyph
+            );
+
+            // Only check winding on the default pass to keep the closure clean below.
+            let _ = metrics;
+        }
+    }
+
     for (metrics, label) in [
         (FontMetrics::cff_default(), "1000-upem"),
         (FontMetrics::default(), "2048-upem"),
@@ -541,51 +651,7 @@ fn builds_and_roundtrips_otf_with_cubics_ivs_and_plane16() {
         };
         let entries = make_entries(upem);
         let otf = build_otf(&entries, &ivs, &opts).unwrap();
-        assert_eq!(&otf[..4], b"OTTO", "{label}: expected OTTO SFNT header");
-
         let fref = FontRef::new(&otf).unwrap();
-        assert!(fref.cff().is_ok(), "{label}: missing CFF table");
-        assert!(fref.glyf().is_err(), "{label}: unexpected glyf table");
-        assert!(fref.loca(None).is_err(), "{label}: unexpected loca table");
-
-        let rep = verify_font(&otf, &expected_cmap, &ivs).unwrap();
-        assert_eq!(rep.outline_format, "cff", "{label}");
-        assert_eq!(rep.units_per_em, upem, "{label}");
-        assert_eq!(rep.num_glyphs, 7, "{label}");
-        assert_eq!(rep.checked_cmap_ok, 5, "{label}");
-        assert_eq!(rep.checked_cmap_failed, 0, "{label}");
-        assert_eq!(rep.checked_ivs_ok, 2, "{label}");
-        assert_eq!(rep.checked_ivs_failed, 0, "{label}");
-        assert_eq!(rep.outline_draw_errors, 0, "{label}");
-        assert_eq!(rep.non_finite_coords, 0, "{label}");
-        assert_eq!(rep.halfwidth_glyphs, 1, "{label}");
-        assert_eq!(rep.fullwidth_glyphs, 5, "{label}");
-        assert!(
-            rep.total_cubic_commands > 0,
-            "{label}: expected native cubics"
-        );
-        assert_eq!(
-            rep.total_quad_commands, 0,
-            "{label}: OTF must not emit quadratic curves"
-        );
-
-        let samples = vec![
-            ("mj000001", &p_one),
-            ("mj000002", &p_hen),
-            ("mj000003", &p_hen_v),
-            ("u3042", &p_a_kana),
-            ("gj000001", &p_gj),
-            ("A", &p_a),
-        ];
-        let parity = verify_font_raster_parity(&otf, &samples, 128).unwrap();
-        assert_eq!(parity.sample_count, 6, "{label}");
-        assert!(
-            parity.mean_iou > 0.98 && parity.min_iou > 0.96,
-            "{label}: low CFF raster parity mean={:.4} min={:.4} worst={:?}",
-            parity.mean_iou,
-            parity.min_iou,
-            parity.worst_glyph
-        );
 
         // Verify PostScript CCW outer (>0) / CW hole (<0) winding on .notdef (GID 0)
         struct ContourCollector {
@@ -731,6 +797,22 @@ fn cff_handles_empty_glyph_widths_and_notdef_only_font() {
     assert_eq!(rep.fullwidth_glyphs, 1);
     assert_eq!(rep.other_width_glyphs, 1);
     assert_eq!(rep.outline_draw_errors, 0);
+
+    let rep_gids = moji_kage_font::verify_font_with_gids(
+        &otf,
+        &[(' ', 1), ('\u{0301}', 2), ('\u{3000}', 3)],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(rep_gids.checked_cmap_ok, 3);
+    assert_eq!(rep_gids.checked_cmap_failed, 0);
+
+    let mut name_opts = opts;
+    name_opts.cff_keying = moji_kage_font::CffKeying::Name;
+    let otf_named = build_otf(&entries, &[], &name_opts).unwrap();
+    let rep_named = verify_font(&otf_named, &expected_cmap, &[]).unwrap();
+    assert_eq!(rep_named.checked_cmap_ok, 3);
+    assert_eq!(rep_named.checked_cmap_failed, 0);
 }
 
 #[cfg(feature = "verify-raster")]
@@ -900,7 +982,7 @@ fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
         render_glyph, render_gothic_glyph,
     };
     use moji_kage_font::{
-        CffHinting, FontMetrics, build_otf, verify_font, verify_font_raster_parity,
+        CffHinting, FontMetrics, build_otf, verify_font, verify_font_raster_parity_by_gid,
     };
     use moji_kage_format::MemoryGlyphStore;
     use read_fonts::FontRef;
@@ -1014,6 +1096,8 @@ fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
         assert_eq!(u_ch.std_hw, None, "{style_label}");
 
         let h_ch = h_rep.cff_hinting.as_ref().unwrap();
+        assert!(h_ch.is_cid, "{style_label}");
+        assert_eq!(h_ch.fd_count, 3, "{style_label}");
         assert_eq!(h_ch.language_group, Some(1), "{style_label}");
         assert_eq!(
             h_ch.blue_values,
@@ -1032,10 +1116,13 @@ fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
         assert_eq!(u_rep.total_contours, h_rep.total_contours, "{style_label}");
         assert_eq!(u_rep.total_commands, h_rep.total_commands, "{style_label}");
 
-        let samples: Vec<(&str, &kurbo::BezPath)> =
-            entries.iter().map(|e| (e.name.as_str(), &e.path)).collect();
-        let u_parity = verify_font_raster_parity(&unhinted, &samples, 128).unwrap();
-        let h_parity = verify_font_raster_parity(&hinted, &samples, 128).unwrap();
+        let samples: Vec<(u16, &str, &kurbo::BezPath)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| ((i + 1) as u16, e.name.as_str(), &e.path))
+            .collect();
+        let u_parity = verify_font_raster_parity_by_gid(&unhinted, &samples, 128).unwrap();
+        let h_parity = verify_font_raster_parity_by_gid(&hinted, &samples, 128).unwrap();
         assert!(
             h_parity.min_iou >= 0.96,
             "{style_label}: min_iou={}",
@@ -1132,5 +1219,647 @@ fn cff_hinting_emits_valid_private_dict_stems_masks_and_hints_cleanly() {
             max_y_shift > 0.05,
             "{style_label}: expected active CFF Y grid-fitting shift at 12 ppem, got {max_y_shift}"
         );
+    }
+}
+
+#[cfg(feature = "verify-raster")]
+#[test]
+fn cff_subroutinization_preserves_exact_unhinted_and_hinted_skrifa_outlines() {
+    use moji_kage_engine::{RenderOptions, render_glyph};
+    use moji_kage_font::{CffHinting, CffKeying, FontMetrics, build_otf, verify_font_with_gids};
+    use moji_kage_format::MemoryGlyphStore;
+    use read_fonts::FontRef;
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, SmoothMode};
+
+    #[derive(Default, PartialEq, Debug)]
+    struct CmdLog(Vec<(u8, Vec<i32>)>);
+
+    impl OutlinePen for CmdLog {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((0, vec![(x * 1000.0).round() as i32, (y * 1000.0).round() as i32]));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((1, vec![(x * 1000.0).round() as i32, (y * 1000.0).round() as i32]));
+        }
+        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+            self.0.push((
+                2,
+                vec![
+                    (cx0 * 1000.0).round() as i32,
+                    (cy0 * 1000.0).round() as i32,
+                    (x * 1000.0).round() as i32,
+                    (y * 1000.0).round() as i32,
+                ],
+            ));
+        }
+        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+            self.0.push((
+                3,
+                vec![
+                    (cx0 * 1000.0).round() as i32,
+                    (cy0 * 1000.0).round() as i32,
+                    (cx1 * 1000.0).round() as i32,
+                    (cy1 * 1000.0).round() as i32,
+                    (x * 1000.0).round() as i32,
+                    (y * 1000.0).round() as i32,
+                ],
+            ));
+        }
+        fn close(&mut self) {
+            self.0.push((4, Vec::new()));
+        }
+    }
+
+    // Build glyphs sharing repeated parts (so subroutinizer gets both cross-FD and single-FD subrs)
+    let mut store = MemoryGlyphStore::new();
+    store.insert("part_tri", "1:0:0:20:30:180:30$1:0:0:20:90:180:90$2:0:0:100:25:100:175");
+    store.insert("part_cross", "1:0:0:15:100:185:100$2:0:0:100:15:100:185$3:0:0:95:30:70:90:30:150");
+    store.insert("u4e00_a", "99:0:0:0:0:200:200:part_tri");
+    store.insert("u4e00_b", "99:0:0:0:0:200:200:part_tri$1:0:0:30:160:170:160");
+    store.insert("u4e00_c", "99:0:0:0:0:200:200:part_cross");
+    store.insert("u4e00_d", "99:0:0:0:0:200:200:part_cross$1:0:0:40:180:160:180");
+    store.insert("u4e00_e", "99:0:0:0:0:200:200:part_tri$99:0:0:0:0:200:200:part_cross");
+    // Kana and Halfwidth also referencing part_tri so GlobalSubrs triggers alongside LocalSubrs
+    store.insert("u3042_k", "99:0:0:0:0:200:200:part_tri$6:0:0:60:40:120:90:90:160");
+    store.insert("hw_a", "99:0:0:0:0:200:200:part_tri");
+
+    let cases: &[(&str, char, u16)] = &[
+        ("u4e00_a", '一', 1000),
+        ("u4e00_b", '丁', 1000),
+        ("u4e00_c", '七', 1000),
+        ("u4e00_d", '万', 1000),
+        ("u4e00_e", '丈', 1000),
+        ("u3042_k", 'あ', 1000),
+        ("hw_a", 'A', 500),
+    ];
+
+    let render_opts = RenderOptions::default();
+    let entries: Vec<GlyphEntry> = cases
+        .iter()
+        .map(|&(name, ch, aw)| {
+            let path = render_glyph(&store, name, &render_opts).unwrap();
+            GlyphEntry {
+                name: name.to_string(),
+                path,
+                codepoints: vec![ch],
+                advance_width: Some(aw),
+                advance_height: Some(1000),
+                has_overlaps: None,
+            }
+        })
+        .collect();
+    let expected_gids: Vec<(char, u16)> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, ch, _))| (ch, (i + 1) as u16))
+        .collect();
+
+    for keying in [CffKeying::Cid, CffKeying::Name] {
+        let unsubr_opts = FontBuildOptions {
+            metrics: FontMetrics::cff_default(),
+            cff_keying: keying,
+            cff_simplify: true,
+            cff_subroutinize: false,
+            cff_hinting: CffHinting::Auto,
+            ..Default::default()
+        };
+
+        let mut subr_opts = unsubr_opts.clone();
+        subr_opts.cff_subroutinize = true;
+
+        let otf_plain = build_otf(&entries, &[], &unsubr_opts).unwrap();
+        let otf_subr = build_otf(&entries, &[], &subr_opts).unwrap();
+
+        assert!(
+            otf_subr.len() < otf_plain.len(),
+            "{keying:?}: subroutinized OTF ({}) should be smaller than unsubroutinized ({})",
+            otf_subr.len(),
+            otf_plain.len()
+        );
+
+        let v = verify_font_with_gids(&otf_subr, &expected_gids, &[]).unwrap();
+        assert_eq!(v.checked_cmap_ok, cases.len());
+        assert_eq!(v.outline_draw_errors, 0);
+
+        let hint_rep = v.cff_hinting.expect("expected CFF hinting/subr report");
+        assert!(
+            hint_rep.global_subrs + hint_rep.local_subrs_total > 0,
+            "{keying:?}: expected emitted global or local subrs"
+        );
+        if keying == CffKeying::Cid {
+            assert!(hint_rep.global_subrs > 0, "expected cross-FD GlobalSubrs");
+            assert!(hint_rep.local_subrs_total > 0, "expected FD-specific LocalSubrs");
+        }
+
+        let f_plain = FontRef::new(&otf_plain).unwrap();
+        let f_subr = FontRef::new(&otf_subr).unwrap();
+        let o_plain = f_plain.outline_glyphs();
+        let o_subr = f_subr.outline_glyphs();
+
+        let h_plain = HintingInstance::new(
+            &o_plain,
+            Size::new(14.0),
+            LocationRef::default(),
+            HintingOptions {
+                engine: Engine::Interpreter,
+                target: SmoothMode::Normal.into(),
+            },
+        )
+        .unwrap();
+        let h_subr = HintingInstance::new(
+            &o_subr,
+            Size::new(14.0),
+            LocationRef::default(),
+            HintingOptions {
+                engine: Engine::Interpreter,
+                target: SmoothMode::Normal.into(),
+            },
+        )
+        .unwrap();
+
+        for gid in 0..=cases.len() as u16 {
+            let gid = skrifa::GlyphId::from(gid);
+            let mut log_u_plain = CmdLog::default();
+            let mut log_u_subr = CmdLog::default();
+            o_plain
+                .get(gid)
+                .unwrap()
+                .draw(
+                    DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
+                    &mut log_u_plain,
+                )
+                .unwrap();
+            o_subr
+                .get(gid)
+                .unwrap()
+                .draw(
+                    DrawSettings::unhinted(Size::unscaled(), LocationRef::default()),
+                    &mut log_u_subr,
+                )
+                .unwrap();
+            assert_eq!(
+                log_u_plain, log_u_subr,
+                "{keying:?}: unhinted outline mismatch at {gid:?}"
+            );
+
+            let mut log_h_plain = CmdLog::default();
+            let mut log_h_subr = CmdLog::default();
+            o_plain
+                .get(gid)
+                .unwrap()
+                .draw(DrawSettings::hinted(&h_plain, false), &mut log_h_plain)
+                .unwrap();
+            o_subr
+                .get(gid)
+                .unwrap()
+                .draw(DrawSettings::hinted(&h_subr, false), &mut log_h_subr)
+                .unwrap();
+            assert_eq!(
+                log_h_plain, log_h_subr,
+                "{keying:?}: hinted 14ppem outline mismatch at {gid:?}"
+            );
+        }
+    }
+}
+
+#[cfg(feature = "verify-raster")]
+#[test]
+fn packs_cid_subroutinized_otc_and_ttc_collections_preserving_face_outlines() {
+    use moji_kage_engine::{RenderOptions, render_glyph};
+    use moji_kage_font::{
+        CffHinting, CffKeying, FontMetrics, TrueTypeHinting, build_otf, build_sfnt_collection,
+        build_ttf, verify_collection,
+    };
+    use moji_kage_format::MemoryGlyphStore;
+    use read_fonts::{CollectionRef, FontRef};
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{DrawSettings, OutlinePen};
+
+    #[derive(Default, PartialEq, Debug)]
+    struct PathLog(Vec<(u8, Vec<i32>)>);
+
+    impl OutlinePen for PathLog {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((0, vec![(x * 100.0).round() as i32, (y * 100.0).round() as i32]));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((1, vec![(x * 100.0).round() as i32, (y * 100.0).round() as i32]));
+        }
+        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+            self.0.push((
+                2,
+                vec![
+                    (cx0 * 100.0).round() as i32,
+                    (cy0 * 100.0).round() as i32,
+                    (x * 100.0).round() as i32,
+                    (y * 100.0).round() as i32,
+                ],
+            ));
+        }
+        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+            self.0.push((
+                3,
+                vec![
+                    (cx0 * 100.0).round() as i32,
+                    (cy0 * 100.0).round() as i32,
+                    (cx1 * 100.0).round() as i32,
+                    (cy1 * 100.0).round() as i32,
+                    (x * 100.0).round() as i32,
+                    (y * 100.0).round() as i32,
+                ],
+            ));
+        }
+        fn close(&mut self) {
+            self.0.push((4, Vec::new()));
+        }
+    }
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert("part_tri", "1:0:0:20:30:180:30$1:0:0:20:90:180:90$2:0:0:100:25:100:175");
+    store.insert("g_a", "99:0:0:0:0:200:200:part_tri");
+    store.insert("g_b", "99:0:0:0:0:200:200:part_tri$6:0:0:50:120:100:160:150:180");
+
+    let render_opts = RenderOptions::default();
+    let p_a = render_glyph(&store, "g_a", &render_opts).unwrap();
+    let p_b = render_glyph(&store, "g_b", &render_opts).unwrap();
+
+    let mj_entries = vec![
+        GlyphEntry {
+            name: "u4e00".into(),
+            path: p_a.clone(),
+            codepoints: vec!['一'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u3042".into(),
+            path: p_b.clone(),
+            codepoints: vec!['あ'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "A".into(),
+            path: p_a.clone(),
+            codepoints: vec!['A'],
+            advance_width: Some(500),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+    ];
+    let gj_entries = vec![
+        GlyphEntry {
+            name: "gj00001".into(),
+            path: p_b.clone(),
+            codepoints: vec!['\u{100001}'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "gj00002".into(),
+            path: p_a.clone(),
+            codepoints: vec!['\u{100002}'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+    ];
+
+    let otf_mj_opts = FontBuildOptions {
+        family_name: "Bunsen Mincho MJ".into(),
+        metrics: FontMetrics::cff_default(),
+        cff_keying: CffKeying::Cid,
+        cff_simplify: true,
+        cff_subroutinize: true,
+        cff_hinting: CffHinting::Auto,
+        ..Default::default()
+    };
+    let mut otf_gj_opts = otf_mj_opts.clone();
+    otf_gj_opts.family_name = "Bunsen Mincho GJ".into();
+
+    let otf_mj = build_otf(&mj_entries, &[], &otf_mj_opts).unwrap();
+    let otf_gj = build_otf(&gj_entries, &[], &otf_gj_opts).unwrap();
+    let otc = build_sfnt_collection(&[otf_mj.as_slice(), otf_gj.as_slice()]).unwrap();
+
+    assert!(otc.starts_with(b"ttcf"));
+    assert!(otc.len() < otf_mj.len() + otf_gj.len());
+
+    let col_rep = verify_collection(&otc).unwrap();
+    assert_eq!(col_rep.num_faces, 2);
+    assert_eq!(col_rep.total_glyphs, 7);
+    assert_eq!(col_rep.faces[0].outline_format, "cff");
+    assert_eq!(col_rep.faces[1].outline_format, "cff");
+    assert!(col_rep.faces[0].cff_hinting.as_ref().unwrap().is_cid);
+    assert_eq!(col_rep.faces[0].outline_draw_errors, 0);
+    assert_eq!(col_rep.faces[1].outline_draw_errors, 0);
+
+    let col = CollectionRef::new(&otc).unwrap();
+    for (face_idx, (standalone_bytes, cp)) in [(&otf_mj, 'あ'), (&otf_gj, '\u{100001}')]
+        .into_iter()
+        .enumerate()
+    {
+        let f_col = col.get(face_idx as u32).unwrap();
+        let f_std = FontRef::new(standalone_bytes).unwrap();
+        let gid_col = f_col.charmap().map(cp).unwrap();
+        let gid_std = f_std.charmap().map(cp).unwrap();
+        let mut log_col = PathLog::default();
+        let mut log_std = PathLog::default();
+        f_col
+            .outline_glyphs()
+            .get(gid_col)
+            .unwrap()
+            .draw(DrawSettings::unhinted(Size::new(64.0), LocationRef::default()), &mut log_col)
+            .unwrap();
+        f_std
+            .outline_glyphs()
+            .get(gid_std)
+            .unwrap()
+            .draw(DrawSettings::unhinted(Size::new(64.0), LocationRef::default()), &mut log_std)
+            .unwrap();
+        assert_eq!(log_col, log_std, "OTC face {face_idx} outline mismatch for {cp:?}");
+    }
+
+    // Also verify 2-face .ttc collection
+    let ttf_mj_opts = FontBuildOptions {
+        family_name: "Bunsen Mincho MJ".into(),
+        tt_hinting: TrueTypeHinting::StemGrid,
+        ..Default::default()
+    };
+    let mut ttf_gj_opts = ttf_mj_opts.clone();
+    ttf_gj_opts.family_name = "Bunsen Mincho GJ".into();
+    let ttf_mj = build_ttf(&mj_entries, &[], &ttf_mj_opts).unwrap();
+    let ttf_gj = build_ttf(&gj_entries, &[], &ttf_gj_opts).unwrap();
+    let ttc = build_sfnt_collection(&[ttf_mj.as_slice(), ttf_gj.as_slice()]).unwrap();
+    let ttc_rep = verify_collection(&ttc).unwrap();
+    assert_eq!(ttc_rep.num_faces, 2);
+    assert_eq!(ttc_rep.faces[0].outline_format, "glyf");
+    assert_eq!(ttc_rep.faces[1].outline_format, "glyf");
+    assert_eq!(ttc_rep.faces[0].outline_draw_errors, 0);
+    assert_eq!(ttc_rep.faces[1].outline_draw_errors, 0);
+}
+
+#[test]
+fn cff_subroutinized_otfs_avoid_negative_three_byte_t2_subr_calls() {
+    use moji_kage_engine::{RenderOptions, render_glyph};
+    use moji_kage_font::{CffHinting, CffKeying, FontMetrics, build_otf};
+    use moji_kage_format::MemoryGlyphStore;
+    use read_fonts::{FontRef, TableProvider, tables::cff::Cff};
+
+    fn parse_cff_index_ranges(cff: &[u8], pos: usize) -> (Vec<&[u8]>, usize) {
+        let count = u16::from_be_bytes([cff[pos], cff[pos + 1]]) as usize;
+        if count == 0 {
+            return (Vec::new(), pos + 2);
+        }
+        let off_size = usize::from(cff[pos + 2]);
+        let offsets_start = pos + 3;
+        let read_off = |idx: usize| -> usize {
+            let s = offsets_start + idx * off_size;
+            let mut v = 0usize;
+            for &b in &cff[s..s + off_size] {
+                v = (v << 8) | usize::from(b);
+            }
+            v
+        };
+        let data_base = offsets_start + (count + 1) * off_size - 1;
+        let items = (0..count)
+            .map(|i| &cff[data_base + read_off(i)..data_base + read_off(i + 1)])
+            .collect();
+        (items, data_base + read_off(count))
+    }
+
+    fn parse_cff_dict_ops(dict: &[u8]) -> Vec<(Vec<u8>, i32)> {
+        let mut stack: Vec<i32> = Vec::new();
+        let mut out = Vec::new();
+        let mut i = 0usize;
+        while i < dict.len() {
+            match dict[i] {
+                28 => {
+                    stack.push(i32::from(i16::from_be_bytes([dict[i + 1], dict[i + 2]])));
+                    i += 3;
+                }
+                29 => {
+                    stack.push(i32::from_be_bytes([
+                        dict[i + 1],
+                        dict[i + 2],
+                        dict[i + 3],
+                        dict[i + 4],
+                    ]));
+                    i += 5;
+                }
+                30 => {
+                    i += 1;
+                    while i < dict.len() {
+                        let b = dict[i];
+                        i += 1;
+                        if (b & 0x0F) == 0x0F || (b >> 4) == 0x0F {
+                            break;
+                        }
+                    }
+                    stack.push(0);
+                }
+                b @ 32..=246 => {
+                    stack.push(i32::from(b) - 139);
+                    i += 1;
+                }
+                b @ 247..=250 => {
+                    stack.push((i32::from(b) - 247) * 256 + i32::from(dict[i + 1]) + 108);
+                    i += 2;
+                }
+                b @ 251..=254 => {
+                    stack.push(-(i32::from(b) - 251) * 256 - i32::from(dict[i + 1]) - 108);
+                    i += 2;
+                }
+                12 => {
+                    let op2 = dict[i + 1];
+                    for &v in &stack {
+                        out.push((vec![12, op2], v));
+                    }
+                    stack.clear();
+                    i += 2;
+                }
+                op => {
+                    for &v in &stack {
+                        out.push((vec![op], v));
+                    }
+                    stack.clear();
+                    i += 1;
+                }
+            }
+        }
+        out
+    }
+
+    fn verify_charstring_subr_calls(cs: &[u8]) {
+        let mut i = 0usize;
+        let mut stack: Vec<(i32, bool)> = Vec::new();
+        let mut hints = 0usize;
+        while i < cs.len() {
+            match cs[i] {
+                b @ 32..=246 => {
+                    stack.push((i32::from(b) - 139, false));
+                    i += 1;
+                }
+                b @ 247..=250 => {
+                    stack.push((
+                        (i32::from(b) - 247) * 256 + i32::from(cs[i + 1]) + 108,
+                        false,
+                    ));
+                    i += 2;
+                }
+                b @ 251..=254 => {
+                    stack.push((
+                        -(i32::from(b) - 251) * 256 - i32::from(cs[i + 1]) - 108,
+                        false,
+                    ));
+                    i += 2;
+                }
+                28 => {
+                    let val = i32::from(i16::from_be_bytes([cs[i + 1], cs[i + 2]]));
+                    let neg_msb = (cs[i + 1] & 0x80) != 0;
+                    stack.push((val, neg_msb));
+                    i += 3;
+                }
+                255 => {
+                    stack.push((0, false));
+                    i += 5;
+                }
+                10 | 29 => {
+                    let (operand, neg_msb) = stack.pop().expect("subr call must have index");
+                    assert!(
+                        (-1131..=32_767).contains(&operand),
+                        "biased subr operand {operand} out of OTS-safe range"
+                    );
+                    assert!(
+                        !neg_msb,
+                        "subr operand {operand} must not use negative 0x1c encoding"
+                    );
+                    i += 1;
+                }
+                19 | 20 => {
+                    hints += stack.len() / 2;
+                    stack.clear();
+                    i += 1 + hints.div_ceil(8);
+                }
+                1 | 3 | 18 | 23 => {
+                    hints += stack.len() / 2;
+                    stack.clear();
+                    i += 1;
+                }
+                12 => {
+                    stack.clear();
+                    i += 2;
+                }
+                _ => {
+                    stack.clear();
+                    i += 1;
+                }
+            }
+        }
+    }
+
+    let mut store = MemoryGlyphStore::new();
+    store.insert("p1", "1:0:0:20:40:180:40$1:0:0:20:100:180:100$2:0:0:100:25:100:175");
+    store.insert(
+        "g_shared",
+        "99:0:0:0:0:200:200:p1$6:0:0:40:130:100:160:160:180",
+    );
+    let render_opts = RenderOptions::default();
+    let shared_path = render_glyph(&store, "g_shared", &render_opts).unwrap();
+
+    let entries = vec![
+        GlyphEntry {
+            name: "u4e00".into(),
+            path: shared_path.clone(),
+            codepoints: vec!['一'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "u3042".into(),
+            path: shared_path.clone(),
+            codepoints: vec!['あ'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+        GlyphEntry {
+            name: "A".into(),
+            path: shared_path,
+            codepoints: vec!['A'],
+            advance_width: Some(500),
+            advance_height: Some(1000),
+            has_overlaps: None,
+        },
+    ];
+
+    let opts = FontBuildOptions {
+        family_name: "Bunsen OTS Subr Check".into(),
+        metrics: FontMetrics::cff_default(),
+        cff_keying: CffKeying::Cid,
+        cff_simplify: true,
+        cff_subroutinize: true,
+        cff_hinting: CffHinting::Auto,
+        ..Default::default()
+    };
+    let otf = build_otf(&entries, &[], &opts).unwrap();
+    let font = FontRef::new(&otf).unwrap();
+    let cff: Cff<'_> = font.cff().unwrap();
+    let cff_bytes = cff.offset_data().as_bytes();
+
+    let hdr_size = usize::from(cff_bytes[2]);
+    let (_, p) = parse_cff_index_ranges(cff_bytes, hdr_size);
+    let (top_dicts, p) = parse_cff_index_ranges(cff_bytes, p);
+    let (_, p) = parse_cff_index_ranges(cff_bytes, p);
+    let (gsubrs, _) = parse_cff_index_ranges(cff_bytes, p);
+    assert!(gsubrs.len() <= 33_899);
+
+    let td_ops = parse_cff_dict_ops(top_dicts[0]);
+    let cs_off = td_ops
+        .iter()
+        .find(|(op, _)| op.as_slice() == [17])
+        .map(|(_, v)| *v as usize)
+        .unwrap();
+    let (charstrings, _) = parse_cff_index_ranges(cff_bytes, cs_off);
+    for cs in &charstrings {
+        verify_charstring_subr_calls(cs);
+    }
+    for subr in &gsubrs {
+        verify_charstring_subr_calls(subr);
+    }
+
+    let fda_off = td_ops
+        .iter()
+        .find(|(op, _)| op.as_slice() == [12, 36])
+        .map(|(_, v)| *v as usize)
+        .unwrap();
+    let (fd_array, _) = parse_cff_index_ranges(cff_bytes, fda_off);
+    for fd in &fd_array {
+        let fd_ops = parse_cff_dict_ops(fd);
+        let priv_vals: Vec<i32> = fd_ops
+            .iter()
+            .filter(|(op, _)| op.as_slice() == [18])
+            .map(|(_, v)| *v)
+            .collect();
+        let priv_size = priv_vals[0] as usize;
+        let priv_off = priv_vals[1] as usize;
+        let p_ops = parse_cff_dict_ops(&cff_bytes[priv_off..priv_off + priv_size]);
+        if let Some((_, rel_subr)) = p_ops.iter().find(|(op, _)| op.as_slice() == [19]) {
+            let (lsubrs, _) = parse_cff_index_ranges(cff_bytes, priv_off + (*rel_subr as usize));
+            assert!(lsubrs.len() <= 33_899);
+            for subr in &lsubrs {
+                verify_charstring_subr_calls(subr);
+            }
+        }
     }
 }

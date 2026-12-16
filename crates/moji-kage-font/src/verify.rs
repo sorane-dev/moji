@@ -13,9 +13,27 @@ use skrifa::outline::{
 use crate::FontBuildError;
 use crate::builder::IvsMapping;
 
-/// CFF hinting diagnostics parsed from `CFF ` Private DICT and Type 2 CharStrings.
+/// Per-FD Private DICT and LocalSubr summary inside a CFF `FDArray` (or single Name-keyed FD).
+#[derive(Debug, Clone, Serialize)]
+pub struct CffFdPrivateSummary {
+    pub fd_index: usize,
+    pub language_group: Option<i32>,
+    pub std_hw: Option<i32>,
+    pub std_vw: Option<i32>,
+    pub local_subrs: usize,
+}
+
+/// CFF hinting, keyspace, FD, and subroutine diagnostics parsed from `CFF `.
 #[derive(Debug, Clone, Serialize)]
 pub struct CffHintingReport {
+    #[serde(default)]
+    pub is_cid: bool,
+    #[serde(default)]
+    pub fd_count: usize,
+    #[serde(default)]
+    pub global_subrs: usize,
+    #[serde(default)]
+    pub local_subrs_total: usize,
     pub language_group: Option<i32>,
     pub blue_values: Vec<i32>,
     pub std_hw: Option<i32>,
@@ -27,6 +45,8 @@ pub struct CffHintingReport {
     pub total_v_stems: usize,
     pub hintmask_glyphs: usize,
     pub cntrmask_glyphs: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fd_private_dicts: Vec<CffFdPrivateSummary>,
 }
 
 /// Structural, table, outline, and mapping verification report for a built TTF or OTF font.
@@ -61,6 +81,15 @@ pub struct FontVerificationReport {
     pub file_bytes: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cff_hinting: Option<CffHintingReport>,
+}
+
+/// Verification report for an OpenType / TrueType font collection (`.otc` / `.ttc`).
+#[derive(Debug, Clone, Serialize)]
+pub struct CollectionVerificationReport {
+    pub file_bytes: usize,
+    pub num_faces: usize,
+    pub total_glyphs: usize,
+    pub faces: Vec<FontVerificationReport>,
 }
 
 #[derive(Default)]
@@ -170,8 +199,19 @@ fn inspect_glyph(
     }
 }
 
+enum CmapExpectation<'a> {
+    ByName {
+        expected_cmap: &'a [(char, &'a str)],
+        expected_ivs: &'a [IvsMapping],
+    },
+    ByGid {
+        expected_cmap: &'a [(char, u16)],
+        expected_ivs: &'a [(char, char, u16)],
+    },
+}
+
 /// Validate SFNT tables (either `glyf` TTF or `CFF ` OTF), every glyph outline via `skrifa`,
-/// and expected `cmap`/IVS mappings.
+/// and expected `cmap`/IVS mappings by glyph name (for TTF / Name-keyed OTF).
 pub fn verify_font(
     font_bytes: &[u8],
     expected_cmap: &[(char, &str)],
@@ -179,6 +219,82 @@ pub fn verify_font(
 ) -> Result<FontVerificationReport, FontBuildError> {
     let font =
         FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    verify_font_ref(
+        &font,
+        font_bytes.len(),
+        CmapExpectation::ByName {
+            expected_cmap,
+            expected_ivs,
+        },
+    )
+}
+
+/// Validate SFNT tables, every glyph outline via `skrifa`, and exact `cmap`/IVS GIDs
+/// (works identically for TTF, Name-keyed OTF, and CID-keyed OTF).
+pub fn verify_font_with_gids(
+    font_bytes: &[u8],
+    expected_cmap: &[(char, u16)],
+    expected_ivs: &[(char, char, u16)],
+) -> Result<FontVerificationReport, FontBuildError> {
+    let font =
+        FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    verify_font_ref(
+        &font,
+        font_bytes.len(),
+        CmapExpectation::ByGid {
+            expected_cmap,
+            expected_ivs,
+        },
+    )
+}
+
+pub(crate) fn verify_font_ref_basic(
+    font: &FontRef<'_>,
+    file_bytes: usize,
+) -> Result<FontVerificationReport, FontBuildError> {
+    verify_font_ref(
+        font,
+        file_bytes,
+        CmapExpectation::ByGid {
+            expected_cmap: &[],
+            expected_ivs: &[],
+        },
+    )
+}
+
+/// Verify every SFNT face inside an OpenType/TrueType collection (`.otc` / `.ttc`).
+pub fn verify_collection(bytes: &[u8]) -> Result<CollectionVerificationReport, FontBuildError> {
+    let collection = read_fonts::CollectionRef::new(bytes)
+        .map_err(|e| FontBuildError::Build(format!("CollectionRef: {e}")))?;
+    let num_faces = collection.len() as usize;
+    if num_faces == 0 {
+        return Err(FontBuildError::Build(
+            "SFNT collection contains zero faces".into(),
+        ));
+    }
+    let mut faces = Vec::with_capacity(num_faces);
+    let mut total_glyphs = 0usize;
+    for (idx, face_res) in collection.iter().enumerate() {
+        let face = face_res
+            .map_err(|e| FontBuildError::Build(format!("Collection face {idx}: {e}")))?;
+        let rep = verify_font_ref_basic(&face, bytes.len())
+            .map_err(|e| FontBuildError::Build(format!("Collection face {idx}: {e}")))?;
+        total_glyphs += usize::from(rep.num_glyphs);
+        faces.push(rep);
+    }
+    Ok(CollectionVerificationReport {
+        file_bytes: bytes.len(),
+        num_faces,
+        total_glyphs,
+        faces,
+    })
+}
+
+fn verify_font_ref(
+    font: &FontRef<'_>,
+    file_bytes: usize,
+    expectation: CmapExpectation<'_>,
+) -> Result<FontVerificationReport, FontBuildError> {
     let head = font
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
@@ -255,6 +371,19 @@ pub fn verify_font(
         }
     }
 
+    let cff_is_cid = font
+        .cff()
+        .ok()
+        .and_then(|c| {
+            read_fonts::ps::cff::CffFontRef::new_cff(
+                c.offset_data().as_bytes(),
+                0,
+                Some(i32::from(units_per_em)),
+            )
+            .ok()
+        })
+        .is_some_and(|r| r.is_cid());
+
     let charmap = font.charmap();
     let cmap_mappings = charmap.mappings().count();
     let ivs_mappings = charmap.variant_mappings().count();
@@ -262,34 +391,86 @@ pub fn verify_font(
 
     let mut checked_cmap_ok = 0usize;
     let mut checked_cmap_failed = 0usize;
-    for &(ch, expected_name) in expected_cmap {
-        if let Some(gid) = charmap.map(ch)
-            && glyph_names
-                .get(gid)
-                .is_some_and(|nm| nm.as_str() == expected_name)
-        {
-            checked_cmap_ok += 1;
-        } else {
-            checked_cmap_failed += 1;
-        }
-    }
-
     let mut checked_ivs_ok = 0usize;
     let mut checked_ivs_failed = 0usize;
-    for ivs in expected_ivs {
-        let resolved = match charmap.map_variant(ivs.base, ivs.selector) {
-            Some(MapVariant::UseDefault) => charmap.map(ivs.base),
-            Some(MapVariant::Variant(g)) => Some(g),
-            None => None,
-        };
-        if let Some(gid) = resolved
-            && glyph_names
-                .get(gid)
-                .is_some_and(|nm| nm.as_str() == ivs.glyph_name)
-        {
-            checked_ivs_ok += 1;
-        } else {
-            checked_ivs_failed += 1;
+
+    match expectation {
+        CmapExpectation::ByName {
+            expected_cmap,
+            expected_ivs,
+        } => {
+            for &(ch, expected_name) in expected_cmap {
+                if let Some(gid) = charmap.map(ch) {
+                    let ok = if cff_is_cid {
+                        let _ = expected_name;
+                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
+                    } else {
+                        glyph_names
+                            .get(gid)
+                            .is_some_and(|nm| nm.as_str() == expected_name)
+                    };
+                    if ok {
+                        checked_cmap_ok += 1;
+                    } else {
+                        checked_cmap_failed += 1;
+                    }
+                } else {
+                    checked_cmap_failed += 1;
+                }
+            }
+
+            for ivs in expected_ivs {
+                let resolved = match charmap.map_variant(ivs.base, ivs.selector) {
+                    Some(MapVariant::UseDefault) => charmap.map(ivs.base),
+                    Some(MapVariant::Variant(g)) => Some(g),
+                    None => None,
+                };
+                if let Some(gid) = resolved {
+                    let ok = if cff_is_cid {
+                        gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
+                    } else {
+                        glyph_names
+                            .get(gid)
+                            .is_some_and(|nm| nm.as_str() == ivs.glyph_name)
+                    };
+                    if ok {
+                        checked_ivs_ok += 1;
+                    } else {
+                        checked_ivs_failed += 1;
+                    }
+                } else {
+                    checked_ivs_failed += 1;
+                }
+            }
+        }
+        CmapExpectation::ByGid {
+            expected_cmap,
+            expected_ivs,
+        } => {
+            for &(ch, expected_gid) in expected_cmap {
+                if let Some(gid) = charmap.map(ch)
+                    && gid.to_u32() == u32::from(expected_gid)
+                {
+                    checked_cmap_ok += 1;
+                } else {
+                    checked_cmap_failed += 1;
+                }
+            }
+
+            for &(base, selector, expected_gid) in expected_ivs {
+                let resolved = match charmap.map_variant(base, selector) {
+                    Some(MapVariant::UseDefault) => charmap.map(base),
+                    Some(MapVariant::Variant(g)) => Some(g),
+                    None => None,
+                };
+                if let Some(gid) = resolved
+                    && gid.to_u32() == u32::from(expected_gid)
+                {
+                    checked_ivs_ok += 1;
+                } else {
+                    checked_ivs_failed += 1;
+                }
+            }
         }
     }
 
@@ -373,7 +554,7 @@ pub fn verify_font(
     }
 
     let cff_hinting = if is_cff {
-        Some(inspect_cff_hinting(&font, num_glyphs, units_per_em)?)
+        Some(inspect_cff_hinting(font, num_glyphs, units_per_em)?)
     } else {
         None
     };
@@ -405,7 +586,7 @@ pub fn verify_font(
         units_per_em,
         os2_unicode_ranges,
         family_names,
-        file_bytes: font_bytes.len(),
+        file_bytes,
         cff_hinting,
     })
 }
@@ -446,6 +627,42 @@ impl read_fonts::ps::charstring::CommandSink for CffHintStatsSink {
     }
 }
 
+#[derive(Default)]
+struct ParsedPrivateDict {
+    language_group: Option<i32>,
+    blue_values: Vec<i32>,
+    std_hw: Option<i32>,
+    std_vw: Option<i32>,
+    stem_snap_h: Vec<i32>,
+    stem_snap_v: Vec<i32>,
+}
+
+fn parse_private_dict_bytes(pdict_bytes: &[u8]) -> Result<ParsedPrivateDict, FontBuildError> {
+    let mut parsed = ParsedPrivateDict::default();
+    for entry in read_fonts::ps::cff::dict::entries(pdict_bytes, None) {
+        use read_fonts::ps::cff::dict::Entry::*;
+        match entry.map_err(|e| FontBuildError::Build(format!("CFF Private DICT: {e}")))? {
+            BlueValues(vals) => {
+                for &(lo, hi) in vals.values() {
+                    parsed.blue_values.push(lo.to_i32());
+                    parsed.blue_values.push(hi.to_i32());
+                }
+            }
+            StdHw(v) => parsed.std_hw = Some(v.to_i32()),
+            StdVw(v) => parsed.std_vw = Some(v.to_i32()),
+            StemSnapH(vals) => {
+                parsed.stem_snap_h = vals.values().iter().map(|v| v.to_i32()).collect();
+            }
+            StemSnapV(vals) => {
+                parsed.stem_snap_v = vals.values().iter().map(|v| v.to_i32()).collect();
+            }
+            LanguageGroup(lg) => parsed.language_group = Some(lg),
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
 fn inspect_cff_hinting(
     font: &FontRef<'_>,
     num_glyphs: u16,
@@ -460,72 +677,85 @@ fn inspect_cff_hinting(
         .get(0)
         .ok_or_else(|| FontBuildError::Build("missing CFF Top DICT".into()))?;
 
-    let mut private_range = None;
+    let mut top_private_range = None;
     let mut fd_array_off = None;
     for entry in read_fonts::ps::cff::dict::entries(top_dict_data, None) {
         match entry.map_err(|e| FontBuildError::Build(format!("CFF Top DICT: {e}")))? {
-            read_fonts::ps::cff::dict::Entry::PrivateDictRange(r) => private_range = Some(r),
+            read_fonts::ps::cff::dict::Entry::PrivateDictRange(r) => top_private_range = Some(r),
             read_fonts::ps::cff::dict::Entry::FdArrayOffset(off) => fd_array_off = Some(off),
             _ => {}
-        }
-    }
-    if private_range.is_none()
-        && let Some(off) = fd_array_off
-    {
-        let fd_bytes = cff_bytes
-            .get(off..)
-            .ok_or_else(|| FontBuildError::Build("CFF FDArray out of bounds".into()))?;
-        let fd_idx = read_fonts::ps::cff::index::Index::new(fd_bytes, false)
-            .map_err(|e| FontBuildError::Build(format!("CFF FDArray: {e}")))?;
-        if let Some(fd0) = fd_idx.get(0) {
-            for entry in read_fonts::ps::cff::dict::entries(fd0, None) {
-                if let Ok(read_fonts::ps::cff::dict::Entry::PrivateDictRange(r)) = entry {
-                    private_range = Some(r);
-                }
-            }
-        }
-    }
-
-    let mut language_group: Option<i32> = None;
-    let mut blue_values: Vec<i32> = Vec::new();
-    let mut std_hw: Option<i32> = None;
-    let mut std_vw: Option<i32> = None;
-    let mut stem_snap_h: Vec<i32> = Vec::new();
-    let mut stem_snap_v: Vec<i32> = Vec::new();
-    if let Some(range) = private_range
-        && let Some(pdict_bytes) = cff_bytes.get(range)
-    {
-        for entry in read_fonts::ps::cff::dict::entries(pdict_bytes, None) {
-            use read_fonts::ps::cff::dict::Entry::*;
-            match entry.map_err(|e| FontBuildError::Build(format!("CFF Private DICT: {e}")))? {
-                BlueValues(vals) => {
-                    for &(lo, hi) in vals.values() {
-                        blue_values.push(lo.to_i32());
-                        blue_values.push(hi.to_i32());
-                    }
-                }
-                StdHw(v) => std_hw = Some(v.to_i32()),
-                StdVw(v) => std_vw = Some(v.to_i32()),
-                StemSnapH(vals) => {
-                    stem_snap_h = vals.values().iter().map(|v| v.to_i32()).collect();
-                }
-                StemSnapV(vals) => {
-                    stem_snap_v = vals.values().iter().map(|v| v.to_i32()).collect();
-                }
-                LanguageGroup(lg) => language_group = Some(lg),
-                _ => {}
-            }
         }
     }
 
     let cff_ref =
         read_fonts::ps::cff::CffFontRef::new_cff(cff_bytes, 0, Some(i32::from(units_per_em)))
             .map_err(|e| FontBuildError::Build(format!("CffFontRef: {e}")))?;
+    let is_cid = cff_ref.is_cid();
+    let global_subrs = cff_ref.global_subrs().count() as usize;
     let num_subfonts = cff_ref.num_subfonts().max(1);
     let subfonts = (0..num_subfonts)
         .map(|idx| cff_ref.subfont(idx, &[]))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| FontBuildError::Build(format!("CFF subfont: {e}")))?;
+
+    let mut fd_private_ranges: Vec<Option<std::ops::Range<usize>>> =
+        vec![None; usize::from(num_subfonts)];
+    if let Some(off) = fd_array_off {
+        let fd_bytes = cff_bytes
+            .get(off..)
+            .ok_or_else(|| FontBuildError::Build("CFF FDArray out of bounds".into()))?;
+        let fd_idx = read_fonts::ps::cff::index::Index::new(fd_bytes, false)
+            .map_err(|e| FontBuildError::Build(format!("CFF FDArray: {e}")))?;
+        for (idx, slot) in fd_private_ranges.iter_mut().enumerate() {
+            if let Some(fd_entry) = fd_idx.get(idx) {
+                for entry in read_fonts::ps::cff::dict::entries(fd_entry, None) {
+                    if let Ok(read_fonts::ps::cff::dict::Entry::PrivateDictRange(r)) = entry {
+                        *slot = Some(r);
+                    }
+                }
+            }
+        }
+    } else if !fd_private_ranges.is_empty() {
+        fd_private_ranges[0] = top_private_range;
+    }
+
+    let mut primary = ParsedPrivateDict::default();
+    let mut local_subrs_total = 0usize;
+    let mut fd_private_dicts = Vec::with_capacity(usize::from(num_subfonts));
+
+    for (idx, sf) in subfonts.iter().enumerate() {
+        let parsed = if let Some(range) = fd_private_ranges.get(idx).and_then(|r| r.clone())
+            && let Some(pdict_bytes) = cff_bytes.get(range)
+        {
+            parse_private_dict_bytes(pdict_bytes)?
+        } else {
+            ParsedPrivateDict::default()
+        };
+        if idx == 0 {
+            primary.language_group = parsed.language_group;
+            primary.blue_values = parsed.blue_values;
+            primary.std_hw = parsed.std_hw;
+            primary.std_vw = parsed.std_vw;
+            primary.stem_snap_h = parsed.stem_snap_h;
+            primary.stem_snap_v = parsed.stem_snap_v;
+        }
+        let lsubr_count = if sf.subrs_offset() != 0 {
+            cff_bytes
+                .get(sf.subrs_offset() as usize..)
+                .and_then(|d| read_fonts::ps::cff::index::Index::new(d, false).ok())
+                .map_or(0, |ix| ix.count() as usize)
+        } else {
+            0
+        };
+        local_subrs_total += lsubr_count;
+        fd_private_dicts.push(CffFdPrivateSummary {
+            fd_index: idx,
+            language_group: parsed.language_group,
+            std_hw: parsed.std_hw,
+            std_vw: parsed.std_vw,
+            local_subrs: lsubr_count,
+        });
+    }
 
     let scan_gid = |gid_u16: u16| -> CffHintStatsSink {
         let gid = read_fonts::types::GlyphId::new(u32::from(gid_u16));
@@ -564,17 +794,22 @@ fn inspect_cff_hinting(
     }
 
     Ok(CffHintingReport {
-        language_group,
-        blue_values,
-        std_hw,
-        std_vw,
-        stem_snap_h,
-        stem_snap_v,
+        is_cid,
+        fd_count: usize::from(num_subfonts),
+        global_subrs,
+        local_subrs_total,
+        language_group: primary.language_group,
+        blue_values: primary.blue_values,
+        std_hw: primary.std_hw,
+        std_vw: primary.std_vw,
+        stem_snap_h: primary.stem_snap_h,
+        stem_snap_v: primary.stem_snap_v,
         hinted_glyphs,
         total_h_stems,
         total_v_stems,
         hintmask_glyphs,
         cntrmask_glyphs,
+        fd_private_dicts,
     })
 }
 
@@ -671,26 +906,65 @@ fn rasterize_bezpath_u8(path: &kurbo::BezPath, size: u32) -> Vec<u8> {
     pixmap.data().iter().skip(3).step_by(4).copied().collect()
 }
 
-/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF/OTF outlines on sample glyphs.
+/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF/OTF outlines by glyph name.
 #[cfg(feature = "verify-raster")]
 pub fn verify_font_raster_parity(
     font_bytes: &[u8],
     samples: &[(&str, &kurbo::BezPath)],
     size: u32,
 ) -> Result<RasterParityReport, FontBuildError> {
-    use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
-
     let font =
         FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    let maxp = font
+        .maxp()
+        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
+    let glyph_names = font.glyph_names();
+    let mut post_to_gid: HashMap<String, u16> =
+        HashMap::with_capacity(usize::from(maxp.num_glyphs()));
+    for (gid, nm) in glyph_names.iter() {
+        post_to_gid.insert(nm.as_str().to_string(), gid.to_u32() as u16);
+    }
+
+    let mut gid_samples = Vec::with_capacity(samples.len());
+    for &(name, direct_path) in samples {
+        let Some(&gid) = post_to_gid.get(name) else {
+            return Err(FontBuildError::InvalidGlyph {
+                name: name.to_string(),
+                reason: "glyph name missing from post/CFF table".into(),
+            });
+        };
+        gid_samples.push((gid, name, direct_path));
+    }
+    verify_font_raster_parity_ref(&font, &gid_samples, size)
+}
+
+/// Compare direct KAGE `BezPath` rasterizations against `skrifa`-decoded TTF/OTF outlines by GID
+/// (works for CID-keyed OTF as well as Name-keyed OTF and TTF).
+#[cfg(feature = "verify-raster")]
+pub fn verify_font_raster_parity_by_gid(
+    font_bytes: &[u8],
+    samples: &[(u16, &str, &kurbo::BezPath)],
+    size: u32,
+) -> Result<RasterParityReport, FontBuildError> {
+    let font =
+        FontRef::new(font_bytes).map_err(|e| FontBuildError::Build(format!("FontRef: {e}")))?;
+    verify_font_raster_parity_ref(&font, samples, size)
+}
+
+#[cfg(feature = "verify-raster")]
+fn verify_font_raster_parity_ref(
+    font: &FontRef<'_>,
+    samples: &[(u16, &str, &kurbo::BezPath)],
+    size: u32,
+) -> Result<RasterParityReport, FontBuildError> {
+    use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+
     let head = font
         .head()
         .map_err(|e| FontBuildError::Build(format!("head table: {e}")))?;
     let hhea = font
         .hhea()
         .map_err(|e| FontBuildError::Build(format!("hhea table: {e}")))?;
-    let maxp = font
-        .maxp()
-        .map_err(|e| FontBuildError::Build(format!("maxp table: {e}")))?;
 
     let upem = f32::from(head.units_per_em());
     let ascender = f32::from(
@@ -699,13 +973,6 @@ pub fn verify_font_raster_parity(
             .unwrap_or_else(|_| hhea.ascender().to_i16()),
     );
     let asc_px = ascender / upem * size as f32;
-
-    let glyph_names = font.glyph_names();
-    let mut post_to_gid: HashMap<String, skrifa::GlyphId> =
-        HashMap::with_capacity(usize::from(maxp.num_glyphs()));
-    for (gid, nm) in glyph_names.iter() {
-        post_to_gid.insert(nm.as_str().to_string(), gid);
-    }
 
     let outlines = font.outline_glyphs();
     let mut paint = Paint::default();
@@ -717,13 +984,8 @@ pub fn verify_font_raster_parity(
     let mut worst_glyph: Option<String> = None;
     let mut count = 0usize;
 
-    for &(name, direct_path) in samples {
-        let Some(&gid) = post_to_gid.get(name) else {
-            return Err(FontBuildError::InvalidGlyph {
-                name: name.to_string(),
-                reason: "glyph name missing from post/CFF table".into(),
-            });
-        };
+    for &(gid_u16, name, direct_path) in samples {
+        let gid = skrifa::GlyphId::new(u32::from(gid_u16));
         let direct_pix = rasterize_bezpath_u8(direct_path, size);
         let mut pen = SkiaBuilderPen(PathBuilder::new());
         if let Some(og) = outlines.get(gid) {
