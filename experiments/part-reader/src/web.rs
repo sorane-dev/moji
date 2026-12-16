@@ -58,7 +58,7 @@ impl Sandbox {
                 self.omit = omit;
                 serde_json::to_value(result).map_err(|_| "推定結果を変換できません。".into())
             }
-            2 | 3 => {
+            2 | 3 | 7 | 8 => {
                 if self.image.len() != image::N || self.source.len() > 4096 {
                     return Err("no print to adjust".into());
                 }
@@ -67,7 +67,11 @@ impl Sandbox {
                 if op == 2 {
                     return r.proof(p.parts, p.weight, self.omit);
                 }
-                let q = r.refit(&self.image, p.parts, self.omit)?;
+                let q = match op {
+                    7 => r.place_ink(&self.image, p.parts, self.axis, self.omit)?,
+                    8 => r.refit(&self.image, p.parts, self.omit)?,
+                    _ => r.place(&self.image, p.parts, self.axis, self.omit)?,
+                };
                 serde_json::to_value(q).map_err(|_| "部品を配置できません。".into())
             }
             4 => {

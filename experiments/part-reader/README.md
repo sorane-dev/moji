@@ -36,6 +36,24 @@ python3 -c 'import json; print(json.load(open("example/result.json"))["trial"]["
 
 `--batch` と `--control` は上の2方式の一括評価。第1引数は1画素1バイトで墨が255の128×128画像を順に連結したファイル、第2引数は使用禁止のUnicodeスカラー値を10進で1行ずつ記したファイル。順序と個数を合わせる。`--short` は並べ替え前の候補を学習用に返す。`--fingerprint` はネットワークの移植を調べる中間結果を出す。`collect` は研究用の部品一覧から依存するKAGE定義を版付きで解決し、未解決なら中止する。
 
+## 部品の境界を調べる
+
+同じ PNG を `--png-control` で読むと形を優先した案を、`--png-spaced` で読むと部品名を変えずに明朝で画間を詰め直した案を、`--png-guarded` で読むとさらにゴシックの接触と枠外の墨に費用を加えた案を出す。いずれも第1案の `trial.kage`、`proof.paths`、`proof.review` を比較できる。
+
+`proof.review` の順は明朝、筆端と囲みを生成した明朝、ゴシック。墨の重なりと隣接は部品別に描いた192pxの試し刷りで確認し、`near` があれば全角200での拡大位置を示す。意図してつながる字もあるので、警告をすべて消すことを目的にしない。枠を200からはみ出して置いた場合も、判定には実際の曲線の端を使う。
+
+一括処理は `--spaced` と `--guarded` を選択できる。`--batch` と同様に、任意の最終引数に明朝・ゴシックの128×128の濃度を交互に連結したファイル名を与えると、JSON Lines とは別に試し刷りも出力する。
+
+```sh
+reader="${CARGO_TARGET_DIR:-target}/release/read"
+"$reader" example/parts.gz --png-guarded example/arashi.png 嵐 > example/gaps.json
+# ink.bin と omit は独自の一括入力。1件ごとに16,384バイトと1行。
+"$reader" example/parts.gz --guarded ink.bin omit guarded.bin > guarded.jsonl
+"$reader" example/parts.gz --inspect guarded.jsonl > guarded.inspection
+# 比較用の正解原稿は2部品のKAGEに限る。推論終了後にだけ別途読む。
+"$reader" example/parts.gz --reference "$DUMP" omit > source.inspection
+```
+
 ## ブラウザー用のビルド
 
 ```sh

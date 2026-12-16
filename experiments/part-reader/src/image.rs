@@ -26,7 +26,7 @@ pub fn down(data: &[u8]) -> Vec<u8> {
 }
 
 pub type Rect = [usize; 4];
-fn bounds(x: &[u8]) -> Check<Rect> {
+pub(crate) fn bounds(x: &[u8]) -> Check<Rect> {
     let (mut left, mut top, mut right, mut bottom) = (SIDE, SIDE, 0, 0);
     for (k, &v) in x.iter().enumerate() {
         if v >= 92 {

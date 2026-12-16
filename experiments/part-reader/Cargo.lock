@@ -254,6 +254,7 @@ name = "moji-part-reader"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "kurbo",
  "moji-kage-ai",
  "moji-kage-engine",
  "moji-kage-format",

@@ -58,7 +58,7 @@ fn top(hits: &[Hit], n: usize, key: fn(Hit) -> f32) -> Vec<Hit> {
     best
 }
 
-fn align(source: [usize; 4], target: [usize; 4]) -> Option<[i32; 4]> {
+pub(crate) fn align(source: [usize; 4], target: [usize; 4]) -> Option<[i32; 4]> {
     let a = target.map(|t| t as f64 * 200. / 128.);
     let s = source.map(|v| v as f64);
     let next = std::array::from_fn(|k| {
@@ -143,6 +143,14 @@ impl Index {
             codes,
             definitions: meta.definitions,
         })
+    }
+    pub fn bounds(&self, name: &str) -> Option<[usize; 4]> {
+        self.forms
+            .get(&base(name)?)?
+            .iter()
+            .map(|&i| &self.items[i])
+            .find(|p| p.name == name)
+            .map(|p| p.bounds)
     }
     pub fn has(&self, name: &str) -> bool {
         self.codes.contains(name)

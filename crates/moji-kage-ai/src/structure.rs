@@ -156,14 +156,37 @@ impl Reference {
         })
     }
 
-    pub fn refine<F>(&self, mut draft: Draft, steps: &[i32], mut render: F) -> Option<Trial>
+    pub fn refine<F>(&self, draft: Draft, steps: &[i32], mut render: F) -> Option<Trial>
     where
         F: FnMut(&str) -> Option<Vec<u8>>,
     {
+        self.refine_with_cost(draft, steps, |text| Some((render(text)?, 0.0)))
+            .map(|(trial, _)| trial)
+    }
+
+    /// Search the same set of box edits with an additional design cost.
+    /// The score reported for print similarity is always the actual fit.
+    /// Cost is returned separately; a higher cost makes a position worse.
+    pub fn refine_with_cost<F>(
+        &self,
+        mut draft: Draft,
+        steps: &[i32],
+        mut render: F,
+    ) -> Option<(Trial, f64)>
+    where
+        F: FnMut(&str) -> Option<(Vec<u8>, f64)>,
+    {
         let mut cache = HashMap::new();
+        let mut evaluate = |key: &str| {
+            let (image, cost) = render(key)?;
+            if !cost.is_finite() || cost < 0. {
+                return None;
+            }
+            Some((self.compare(&image)?, cost))
+        };
         let first = draft.kage()?;
-        let initial = self.compare(&render(&first)?)?;
-        cache.insert(first, initial);
+        let (initial, mut cost) = evaluate(&first)?;
+        cache.insert(first, (initial, cost));
         let mut fitted = initial;
         for &step in steps {
             if !(1..=24).contains(&step) {
@@ -188,13 +211,14 @@ impl Reference {
                         let score = if let Some(score) = cache.get(&key) {
                             *score
                         } else {
-                            let Some(pic) = render(&key) else { continue };
-                            let score = self.compare(&pic)?;
+                            let Some(score) = evaluate(&key) else {
+                                continue;
+                            };
                             cache.insert(key, score);
                             score
                         };
-                        if score.likeness > fitted.likeness + 1e-7 {
-                            fitted = score;
+                        if score.0.likeness - score.1 > fitted.likeness - cost + 1e-7 {
+                            (fitted, cost) = score;
                             best = test;
                         }
                     }
@@ -202,13 +226,16 @@ impl Reference {
                 }
             }
         }
-        Some(Trial {
-            kage: draft.kage()?,
-            draft,
-            initial,
-            fitted,
-            renders: cache.len(),
-        })
+        Some((
+            Trial {
+                kage: draft.kage()?,
+                draft,
+                initial,
+                fitted,
+                renders: cache.len(),
+            },
+            cost,
+        ))
     }
 }
 
@@ -223,6 +250,32 @@ mod tests {
                 name: "u4e00-03".into(),
                 rect: [4, 0, 31, 32],
             }],
+        }
+    }
+
+    #[test]
+    fn defer_to_white_space_without_changing_the_print_metric() {
+        let ink = |x: i32| {
+            (0..1024)
+                .map(|i| if i % 32 >= x { 255 } else { 0 })
+                .collect::<Vec<u8>>()
+        };
+        let target = Reference::new(ink(7), 32).unwrap();
+        let (t, c) = target
+            .refine_with_cost(item(), &[2, 1], |text| {
+                let x = text.split(':').nth(3)?.parse().ok()?;
+                Some((ink(x), if x >= 7 { 1. } else { 0. }))
+            })
+            .unwrap();
+        assert_eq!(c, 0.);
+        assert_eq!(t.draft.parts[0].rect[0], 6);
+        assert_eq!(t.fitted.iou, target.compare(&ink(6)).unwrap().iou);
+        for bad in [-0.1, f64::INFINITY, f64::NAN] {
+            assert!(
+                target
+                    .refine_with_cost(item(), &[1], |_| Some((ink(7), bad)))
+                    .is_none()
+            );
         }
     }
 

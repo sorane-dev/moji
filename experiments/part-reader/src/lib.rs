@@ -3,7 +3,9 @@
 //! Fixed model dimensions. No parent dictionary, networking, file system or
 //! administrative review interface is used for inference. The input is an ink
 //! square. The optional scalar can only deny access to a component.
+mod arrange;
 mod image;
+mod inspect;
 mod lookup;
 mod network;
 mod order;
@@ -17,7 +19,7 @@ use moji_kage_engine::{
     finish::{self, Mode},
     optical::{self, Pressure, Treatment},
     raster::rasterize_layers,
-    render_gothic_strokes, to_svg_path,
+    render_gothic_strokes_per_stroke, to_svg_path,
 };
 use moji_kage_format::{ExpandedStroke, GlyphStore, expand_kage};
 use network::Model;
@@ -358,15 +360,6 @@ impl Reader {
         store.capture.replace(Some(BTreeMap::new()));
         let strokes = store.expand(&root).ok_or("部品の展開に失敗しました。")?;
         let deps = store.capture.take().ok_or("部品情報がありません。")?;
-        let a = optical::analyze(&strokes, &self.mp);
-        let pen = match weight {
-            -1 => Pressure::Light(&self.weight),
-            0 => Pressure::Regular,
-            1 => Pressure::Medium(&self.weight),
-            _ => return Err("unknown weight".into()),
-        };
-        let mut layers = pen.layers(&a, &self.mp, Treatment::Balanced);
-        let original = optical::assembled(&layers);
         let (left, right) = root.split_once('$').ok_or("missing component")?;
         let count = store
             .expand(left)
@@ -376,7 +369,88 @@ impl Reader {
             .expand(right)
             .ok_or("第二部品を展開できません。")?
             .len();
-        if count + rest != layers.len() {
+        if count + rest != strokes.len() {
+            return Err("分割した画数が合いません。".into());
+        }
+        self.prove(strokes, count, weight, root, deps)
+    }
+
+    /// Evaluation only. Run the reference program after all proposed
+    /// roots have been recorded, using a separate full dump.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn reference(&self, store: &impl GlyphStore, code: u32) -> Check<Value> {
+        let name = format!("u{code:x}");
+        use moji_kage_format::{Stroke, parse_kage};
+        // The training atlas resolves identity aliases (e.g. 乱 → u4e71-j).
+        // Never remove a stretch, translation or an actual placement.
+        let mut root = store.get(&name).ok_or("missing reference")?;
+        for _ in 0..7 {
+            let parsed = parse_kage(root);
+            let [
+                Stroke::ComponentRef {
+                    sx,
+                    sy,
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    name: child,
+                    sx2,
+                    sy2,
+                    opt,
+                },
+            ] = parsed.as_slice()
+            else {
+                break;
+            };
+            if [*sx, *sy, *x1, *y1, *x2, *y2, *sx2, *sy2, *opt]
+                != [0., 0., 0., 0., 200., 200., 0., 0., 0.]
+            {
+                break;
+            }
+            root = store.get(child).ok_or("missing alias target")?;
+        }
+        let e = expand_kage(store, root, 12);
+        if e.truncated_depth
+            || !e.cycle_refs.is_empty()
+            || !e.missing_refs.is_empty()
+            || e.strokes.is_empty()
+        {
+            return Err(format!("incomplete reference {name}"));
+        }
+        let count = e
+            .source_entry_indices
+            .iter()
+            .take_while(|&&i| i == 0)
+            .count();
+        if count == 0
+            || count == e.strokes.len()
+            || e.source_entry_indices[count..].iter().any(|&i| i != 1)
+        {
+            return Err(format!("not a two-component reference {name}"));
+        }
+        let mut proof = self.prove(e.strokes, count, 0, root.to_string(), BTreeMap::new())?;
+        Ok(proof["review"].take())
+    }
+
+    fn prove(
+        &self,
+        strokes: Vec<ExpandedStroke>,
+        count: usize,
+        weight: i8,
+        root: String,
+        deps: BTreeMap<String, String>,
+    ) -> Check<Value> {
+        let a = optical::analyze(&strokes, &self.mp);
+        let pen = match weight {
+            -1 => Pressure::Light(&self.weight),
+            0 => Pressure::Regular,
+            1 => Pressure::Medium(&self.weight),
+            _ => return Err("unknown weight".into()),
+        };
+        let mut layers = pen.layers(&a, &self.mp, Treatment::Balanced);
+        let original = optical::assembled(&layers);
+        if strokes.len() != layers.len() || count == 0 || count >= layers.len() {
             return Err("分割した画数が合いません。".into());
         }
         let parts =
@@ -388,12 +462,13 @@ impl Reader {
                 [p.x, p.y]
             })
             .collect::<Vec<_>>();
+        let standard = inspect::review(&layers, count).ok_or("invalid split")?;
         let marks = self
             .pen
             .apply_with_feet(&a, &mut layers, weight, Mode::Context)
             .map_err(|_| "筆端の試し刷りができません。")?;
         let revised = optical::assembled(&layers);
-        let gothic = render_gothic_strokes(
+        let g = render_gothic_strokes_per_stroke(
             &strokes,
             &GothicRenderOptions {
                 params: self.gp,
@@ -402,9 +477,15 @@ impl Reader {
             },
         )
         .map_err(|_| "ゴシックを描けません。")?;
+        let gothic = optical::assembled(&g);
+        let review = [
+            standard,
+            inspect::review(&layers, count).ok_or("invalid split")?,
+            inspect::review(&g, count).ok_or("invalid split")?,
+        ];
         Ok(
             json!({"review_only":true,"root":root,"dependencies":deps,"strokes":strokes.len(),
-          "marks":marks,"points":points,"components":parts,"paths":[to_svg_path(&original),to_svg_path(&revised),to_svg_path(&gothic)]}),
+          "marks":marks,"review":review,"points":points,"components":parts,"paths":[to_svg_path(&original),to_svg_path(&revised),to_svg_path(&gothic)]}),
         )
     }
 
@@ -414,7 +495,7 @@ impl Reader {
         let lib = self.library(skip);
         let mut pixels = self.draw(&lib, kage).ok_or("invalid definition")?;
         let strokes = lib.expand(kage).ok_or("incomplete replay")?;
-        let gothic = render_gothic_strokes(
+        let gothic = moji_kage_engine::render_gothic_strokes(
             &strokes,
             &GothicRenderOptions {
                 params: self.gp,

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::{
     env,
     fs::File,
-    io::{self, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     path::Path,
 };
 
@@ -71,6 +71,8 @@ fn batch(
         } else {
             let scan = match mode {
                 "--short" => Reader::recognize,
+                "--spaced" => Reader::spaced,
+                "--guarded" => Reader::guarded,
                 "--control" => Reader::control,
                 _ => Reader::read,
             };
@@ -107,7 +109,31 @@ fn batch(
     Ok(())
 }
 
-fn single(reader: &Reader, src: &str, exclude: Option<&String>) -> Result<Value> {
+// Re-open the proposed KAGE rather than trusting the cached measures.
+// This audit also runs the full Book pen, unseen by the placement search.
+fn inspect(reader: &Reader, path: &str) -> Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in BufReader::new(File::open(path)?).lines() {
+        let row: Value = serde_json::from_str(&line?)?;
+        let code = u32::try_from(row["omit"].as_u64().ok_or("invalid code")?)?;
+        if row["error"].is_string() && row.get("trials").is_none() {
+            serde_json::to_writer(&mut out, &json!({"code":code,"review":null}))?;
+            writeln!(out)?;
+            continue;
+        }
+        let parts = serde_json::from_value(row["trials"][0]["draft"]["parts"].clone())?;
+        let proof = reader.proof(parts, 0, Some(code))?;
+        if proof["root"] != row["trials"][0]["kage"] {
+            return Err("wrong root".into());
+        }
+        serde_json::to_writer(&mut out, &json!({"code":code,"review":proof["review"]}))?;
+        writeln!(out)?;
+    }
+    out.flush()?;
+    Ok(())
+}
+
+fn single(reader: &Reader, mode: &str, src: &str, exclude: Option<&String>) -> Result<Value> {
     let omit = if let Some(code) = exclude {
         let mut chars = code.chars();
         let one = chars.next().ok_or("empty exclusion")?;
@@ -119,17 +145,24 @@ fn single(reader: &Reader, src: &str, exclude: Option<&String>) -> Result<Value>
         None
     };
     let frame = mask(Path::new(src))?;
-    let hit = reader.read(&frame, None, omit)?;
+    let scan = match mode {
+        "--png" => Reader::read,
+        "--png-control" => Reader::control,
+        "--png-spaced" => Reader::spaced,
+        "--png-guarded" => Reader::guarded,
+        _ => return Err("unknown PNG placement mode".into()),
+    };
+    let hit = scan(reader, &frame, None, omit)?;
     let t = &hit.trials[0];
     let proof = reader.proof(t.draft.parts.clone(), 0, omit)?;
     Ok(
-        json!({"proof":proof,"trial":t,"layout":if hit.axis==0{"lr"}else{"tb"},"omit":omit,"review_only":true}),
+        json!({"mode":mode,"proof":proof,"trial":t,"layout":if hit.axis==0{"lr"}else{"tb"},"omit":omit,"review_only":true}),
     )
 }
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    const USAGE: &str = "usage: read LIB.gz (--png GLYPH.png [EXCLUDE] | --batch/--short/--control RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT)";
+    const USAGE: &str = "usage: read LIB.gz (--png[-control|-spaced|-guarded] GLYPH.png [EXCLUDE] | --batch/--short/--control/--spaced/--guarded RAW DECIMAL_CODES [PAIR_FILE] | --fingerprint RAW DECIMAL_CODES LIMIT | --inspect RESULTS.jsonl | --reference DUMP DECIMAL_CODES)";
     let mut bytes = Vec::new();
     GzDecoder::new(File::open(args.first().ok_or(USAGE)?)?)
         .take(48 * 1024 * 1024 + 1)
@@ -137,21 +170,38 @@ fn main() -> Result<()> {
     let reader = Reader::load(&bytes)?;
     drop(bytes);
     match &args[1..] {
-        [op, p] | [op, p, _] if op == "--png" => {
-            let proof = single(&reader, p, args.get(3))?;
+        [op, dump, codes] if op == "--reference" => {
+            let store = moji_kage_format::load_dump_with_history(Path::new(dump))?;
+            let mut out = io::BufWriter::new(io::stdout().lock());
+            for s in std::fs::read_to_string(codes)?.lines() {
+                let code = s.parse::<u32>()?;
+                let review = reader.reference(&store, code)?;
+                serde_json::to_writer(&mut out, &json!({"code":code,"review":review}))?;
+                writeln!(out)?;
+            }
+            out.flush()?;
+            Ok(())
+        }
+        [op, p] if op == "--inspect" => inspect(&reader, p),
+        [op, p] | [op, p, _] if op == "--png" || op.starts_with("--png-") => {
+            let proof = single(&reader, op, p, args.get(3))?;
             serde_json::to_writer(io::stdout().lock(), &proof)?;
             println!();
             Ok(())
         }
         [op, raw, codes] if op == "--short" => batch(&reader, raw, codes, op, None, None),
-        [op, raw, codes] | [op, raw, codes, _] if op == "--batch" || op == "--control" => batch(
-            &reader,
-            raw,
-            codes,
-            op,
-            None,
-            args.get(4).map(String::as_str),
-        ),
+        [op, raw, codes] | [op, raw, codes, _]
+            if op == "--batch" || op == "--control" || op == "--spaced" || op == "--guarded" =>
+        {
+            batch(
+                &reader,
+                raw,
+                codes,
+                op,
+                None,
+                args.get(4).map(String::as_str),
+            )
+        }
         [op, raw, codes, n] if op == "--fingerprint" => {
             batch(&reader, raw, codes, op, Some(n.parse()?), None)
         }

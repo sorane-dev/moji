@@ -12,6 +12,7 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+kurbo = "0.13.1"
 moji-kage-format = { path = "../../crates/moji-kage-format", default-features = false }
 moji-kage-engine = { path = "../../crates/moji-kage-engine", default-features = false, features = ["ink-models"] }
 moji-kage-ai = { path = "../../crates/moji-kage-ai", default-features = false }
