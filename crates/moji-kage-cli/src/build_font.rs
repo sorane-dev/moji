@@ -67,6 +67,8 @@ impl CliFontFormat {
 }
 
 pub struct BuildFontArgs {
+    pub finish_plan: Option<PathBuf>,
+    pub optical: crate::option::OpticalArgs,
     pub dump: PathBuf,
     pub out: PathBuf,
     pub glyphs: Option<PathBuf>,
@@ -127,6 +129,9 @@ pub struct VolumeManifest {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FontBuildManifest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finish_plan: Option<crate::plan::Summary>,
+    pub optical: crate::option::OpticalArgs,
     pub style: String,
     pub format: String,
     pub preset_name: String,
@@ -158,12 +163,17 @@ struct GidReach {
     ivs_pairs: Vec<(char, char)>,
 }
 
-enum StyleRenderConfig {
+struct StyleRenderConfig {
+    optical: crate::option::Config,
+
+    base: BaseHand,
+}
+enum BaseHand {
     Mincho(RenderOptions),
     Gothic(GothicRenderOptions),
 }
 
-impl StyleRenderConfig {
+impl BaseHand {
     fn render<S: GlyphStore + ?Sized>(
         &self,
         store: &S,
@@ -782,7 +792,17 @@ fn build_single_volume(
             let exp = expand_glyph(&glyph_store, &target.kage_name, 12);
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
-            let raw = render_cfg.render(&glyph_store, &target.kage_name)?;
+            let proposal = match &render_cfg.base {
+                BaseHand::Mincho(opts) => render_cfg
+                    .optical
+                    .named_proof(&target.kage_name, &exp.strokes, &opts.params, None)
+                    .map(|draw| draw.outline()),
+                _ => None,
+            };
+            let raw = match proposal {
+                Some(draw) => draw,
+                None => render_cfg.base.render(&glyph_store, &target.kage_name)?,
+            };
             let aw = determine_advance_width(&target, &raw, upem);
             let empty_raw = raw.elements().is_empty();
 
@@ -921,11 +941,21 @@ fn build_single_volume(
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
     };
+    let (family_en, family_ja) = if let Some(label) = render_cfg.optical.args.finish.label() {
+        (
+            format!("{family_en} {label}"),
+            family_ja.map(|s| format!("{s} {label}")),
+        )
+    } else {
+        (family_en, family_ja)
+    };
+    let (subfamily, weight_class) = render_cfg.optical.name();
     let font_opts = FontBuildOptions {
         family_name: family_en.clone(),
-        style_name: "Regular".to_string(),
+        style_name: subfamily.to_owned(),
+        weight_class,
         family_name_ja: family_ja.clone(),
-        style_name_ja: family_ja.as_ref().map(|_| "Regular".to_string()),
+        style_name_ja: family_ja.as_ref().map(|_| subfamily.to_owned()),
         version_str: version_str.clone(),
         metrics,
         panose,
@@ -1115,19 +1145,25 @@ pub fn run_build_font(
         .map(|p| p.validation.diagnostics.clone())
         .unwrap_or_default();
 
-    let render_cfg = match args.style {
-        CliStyle::Mincho => StyleRenderConfig::Mincho(RenderOptions {
+    let hand = match args.style {
+        CliStyle::Mincho => BaseHand::Mincho(RenderOptions {
             params: mincho_params.unwrap_or_default(),
             max_depth: 12,
             remove_overlaps: false,
         }),
-        CliStyle::Gothic => StyleRenderConfig::Gothic(GothicRenderOptions {
+        CliStyle::Gothic => BaseHand::Gothic(GothicRenderOptions {
             params: gothic_params.unwrap_or_default(),
             max_depth: 12,
             remove_overlaps: false,
         }),
     };
 
+    let render_cfg = StyleRenderConfig {
+        base: hand,
+
+        optical: crate::option::Config::new(args.optical, args.style == CliStyle::Gothic)?
+            .with_plan(args.finish_plan.as_deref())?,
+    };
     let default_version = match args.style {
         CliStyle::Mincho => "Version 0.6.0 (mincho-v6)",
         CliStyle::Gothic => "Version 0.4.0 (gothic-v4)",
@@ -1374,6 +1410,18 @@ pub fn run_build_font(
                     CliStyle::Mincho => "BunsenMincho",
                     CliStyle::Gothic => "BunsenGothic",
                 };
+                let prefix = match args.optical.weight {
+                    crate::option::Weight::Regular => prefix.to_owned(),
+                    crate::option::Weight::Light => format!("{prefix}-Light"),
+                    crate::option::Weight::Medium => format!("{prefix}-Medium"),
+                };
+
+                let prefix = if let Some(label) = args.optical.finish.label() {
+                    format!("{prefix}-{label}")
+                } else {
+                    prefix
+                };
+
                 let ext = args.format.as_str();
 
                 // Volume 1: MJ
@@ -1456,7 +1504,18 @@ pub fn run_build_font(
 
     let manifest_path = args.manifest.unwrap_or_else(|| {
         if args.set == CliFontSet::All && args.glyphs.is_none() {
-            args.out.join("manifest.json")
+            let base = match args.optical.weight {
+                crate::option::Weight::Regular => "manifest",
+                crate::option::Weight::Light => "manifest-Light",
+                crate::option::Weight::Medium => "manifest-Medium",
+            };
+            let suffix = args
+                .optical
+                .finish
+                .label()
+                .map(|s| format!("-{s}"))
+                .unwrap_or_default();
+            args.out.join(format!("{base}{suffix}.json"))
         } else {
             let s = args.out.to_string_lossy();
             PathBuf::from(format!("{s}.manifest.json"))
@@ -1465,6 +1524,8 @@ pub fn run_build_font(
 
     let total_seconds = total_t0.elapsed().as_secs_f64();
     let full_manifest = FontBuildManifest {
+        finish_plan: render_cfg.optical.summary(),
+        optical: args.optical,
         style: match args.style {
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
@@ -1762,7 +1823,13 @@ mod tests {
                 ref_advance_width: 2048,
             },
         ];
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig {
+            base: BaseHand::Mincho(RenderOptions::default()),
+
+            optical: crate::option::Config::new(crate::option::OpticalArgs::default(), false)
+                .unwrap(),
+        };
+
         let manifest = build_single_volume(
             &store,
             None,
@@ -1836,7 +1903,13 @@ mod tests {
                 ref_advance_width: 2048,
             },
         ];
-        let render_cfg = StyleRenderConfig::Mincho(RenderOptions::default());
+        let render_cfg = StyleRenderConfig {
+            base: BaseHand::Mincho(RenderOptions::default()),
+
+            optical: crate::option::Config::new(crate::option::OpticalArgs::default(), false)
+                .unwrap(),
+        };
+
         let manifest = build_single_volume(
             &store,
             None,

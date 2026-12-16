@@ -196,9 +196,12 @@ struct QualityRow {
     mincho_bbox_w: f64,
     mincho_bbox_h: f64,
     cr_128: usize,
+    cr_24: usize,
+    gap_sites: Vec<JunctionSite>,
     cg_m_128: usize,
     cg_m_24: usize,
     topo: TopoSummary,
+    regions: Vec<TopologyRegion>,
     t_junction_gap_count: usize,
     declared_t_gap_count: usize,
     proximity_t_gap_count: usize,
@@ -377,8 +380,52 @@ fn retain_matching_regions(regions: &mut Vec<Vec<usize>>, other: &[Vec<usize>]) 
     regions.retain(|r| other.iter().any(|o| o.contains(&r[0]) || r.contains(&o[0])));
 }
 
+/// An isolated warning retained by all three cutoffs, in the 128px frame.
+/// Bounds are [x0, y0, x1, y1], with the far edges excluded. Two errors in
+/// different parts of a glyph should never cancel each other by count.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TopologyRegion {
+    pub kind: String,
+    pub rect: [usize; 4],
+    pub area: usize,
+}
+fn regions(d: &TopoDiff) -> Vec<TopologyRegion> {
+    let mut sites = Vec::new();
+    for (kind, parts) in [
+        ("missing_marks", &d.marks),
+        ("opened_counters", &d.opened),
+        ("new_counters", &d.closed),
+    ] {
+        for pixels in parts {
+            let mut rect = [128, 128, 0, 0];
+            for &i in pixels {
+                let (x, y) = (i % 128, i / 128);
+                rect = [
+                    rect[0].min(x),
+                    rect[1].min(y),
+                    rect[2].max(x + 1),
+                    rect[3].max(y + 1),
+                ];
+            }
+            sites.push(TopologyRegion {
+                kind: kind.into(),
+                rect,
+                area: pixels.len(),
+            })
+        }
+    }
+    sites
+}
+pub fn topology_with_regions(ref_128: &[u8], gen_128: &[u8]) -> (TopoSummary, Vec<TopologyRegion>) {
+    let (stats, d) = topology(ref_128, gen_128);
+    (stats, regions(&d))
+}
+
 /// Detect whole missing marks, opened counters, newly closed counters, and 8-connected ink CC diff.
 pub fn compute_topology_summary(ref_128: &[u8], gen_128: &[u8]) -> TopoSummary {
+    topology(ref_128, gen_128).0
+}
+fn topology(ref_128: &[u8], gen_128: &[u8]) -> (TopoSummary, TopoDiff) {
     let (mut diff, cc_diff) = compare_topo_at(ref_128, gen_128, TOPO_THRESHOLDS[0]);
     for &thresh in &TOPO_THRESHOLDS[1..] {
         if diff.marks.is_empty() && diff.opened.is_empty() && diff.closed.is_empty() {
@@ -389,12 +436,15 @@ pub fn compute_topology_summary(ref_128: &[u8], gen_128: &[u8]) -> TopoSummary {
         retain_matching_regions(&mut diff.opened, &other.opened);
         retain_matching_regions(&mut diff.closed, &other.closed);
     }
-    TopoSummary {
-        missing_marks: diff.marks.len(),
-        opened_counters: diff.opened.len(),
-        new_counters: diff.closed.len(),
-        cc_diff,
-    }
+    (
+        TopoSummary {
+            missing_marks: diff.marks.len(),
+            opened_counters: diff.opened.len(),
+            new_counters: diff.closed.len(),
+            cc_diff,
+        },
+        diff,
+    )
 }
 
 struct PreparedRefThresh {
@@ -752,6 +802,24 @@ pub fn detect_t_junction_gaps(
     gen_128: &[u8],
     ref_128: &[u8],
 ) -> (usize, usize, f64) {
+    let (d, p, m, _) = junction_sites(strokes, gen_128, ref_128);
+    (d, p, m)
+}
+
+/// A confirmed bridge in the input reference that the rendering missed.
+/// Keep both ends so a new defect cannot hide behind a resolved one.
+#[derive(Clone, Debug, Serialize)]
+pub struct JunctionSite {
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    pub declared: bool,
+}
+pub fn junction_sites(
+    strokes: &[ExpandedStroke],
+    gen_128: &[u8],
+    ref_128: &[u8],
+) -> (usize, usize, f64, Vec<JunctionSite>) {
+    let mut sites = Vec::new();
     struct Horiz {
         y: f64,
         x0: f64,
@@ -838,6 +906,11 @@ pub fn detect_t_junction_gaps(
                 && gap > 0.0
                 && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, vx, pt.y, gap)
             {
+                sites.push(JunctionSite {
+                    start: [pt.x, pt.y],
+                    end: [vx, pt.y],
+                    declared,
+                });
                 if declared {
                     declared_gaps += 1;
                 } else {
@@ -876,6 +949,11 @@ pub fn detect_t_junction_gaps(
                 && gap > 0.0
                 && confirm_bridge_gap(gen_128, ref_128, pt.x, pt.y, pt.x, hy, gap)
             {
+                sites.push(JunctionSite {
+                    start: [pt.x, pt.y],
+                    end: [pt.x, hy],
+                    declared,
+                });
                 if declared {
                     declared_gaps += 1;
                 } else {
@@ -886,7 +964,7 @@ pub fn detect_t_junction_gaps(
         }
     }
 
-    (declared_gaps, proximity_gaps, max_gap)
+    (declared_gaps, proximity_gaps, max_gap, sites)
 }
 
 fn count_asset_hazards(strokes: &[ExpandedStroke]) -> (usize, usize) {
@@ -1152,6 +1230,60 @@ struct IvsPairOutput {
     gothic_collapsed: bool,
 }
 
+/// Optional per-stroke renderer for evaluating the same drawing used by
+/// build-font. Returning None retains the standard drawing (including the
+/// document fill convention of frozen GJ entries). It receives no reference.
+pub type MinchoLayers<'a> =
+    dyn Fn(&str, &[ExpandedStroke], &MinchoParams) -> Option<Vec<BezPath>> + Sync + 'a;
+
+#[derive(Default, Clone, Copy)]
+pub struct AuditOptions<'a> {
+    pub layers: Option<&'a MinchoLayers<'a>>,
+    /// Read both Mincho mask sizes and all IVS pairs from the compiled files.
+    pub compiled: Option<&'a crate::printed::Compiled>,
+    /// Export one JSON record per evaluated glyph, with localized warnings.
+    pub by_glyph: bool,
+}
+
+impl AuditOptions<'_> {
+    fn variant(
+        self,
+        gid: GlyphId,
+        name: &str,
+        strokes: &[ExpandedStroke],
+        opts: &RenderOptions,
+    ) -> Result<BezPath, EvalError> {
+        if let Some(set) = self.compiled {
+            set.path(SourceSet::Ipamj, gid)
+        } else {
+            Ok(self.outline(name, strokes, opts))
+        }
+    }
+    fn paint(
+        self,
+        name: &str,
+        strokes: &[ExpandedStroke],
+        opts: &RenderOptions,
+    ) -> Option<Vec<BezPath>> {
+        self.layers.and_then(|f| f(name, strokes, &opts.params))
+    }
+    fn outline(self, name: &str, strokes: &[ExpandedStroke], opts: &RenderOptions) -> BezPath {
+        if let Some(parts) = self.paint(name, strokes, opts) {
+            assemble(&parts)
+        } else {
+            render_strokes(strokes, opts).unwrap_or_default()
+        }
+    }
+}
+
+fn assemble(parts: &[BezPath]) -> BezPath {
+    let mut out = BezPath::new();
+    for p in parts {
+        out.extend(p.iter())
+    }
+    out
+}
+
 fn evaluate_ivs_group<S: GlyphStore>(
     store: &S,
     ipamj: &RefFont,
@@ -1159,6 +1291,7 @@ fn evaluate_ivs_group<S: GlyphStore>(
     variants: &[(String, AuditTarget)],
     m_opts: &RenderOptions,
     g_opts: &GothicRenderOptions,
+    drawing: AuditOptions<'_>,
 ) -> Result<Vec<IvsPairOutput>, EvalError> {
     struct VariantMasks {
         label: String,
@@ -1180,7 +1313,7 @@ fn evaluate_ivs_group<S: GlyphStore>(
         if exp.strokes.is_empty() {
             continue;
         }
-        let m_path = render_strokes(&exp.strokes, m_opts).unwrap_or_default();
+        let m_path = drawing.variant(target.gid, &target.kage_name, &exp.strokes, m_opts)?;
         let m_128 = rasterize_kage_path(&m_path, 128);
         let g_path = render_gothic_strokes(&exp.strokes, g_opts).unwrap_or_default();
         let g_128 = rasterize_kage_path(&g_path, 128);
@@ -1242,26 +1375,43 @@ fn evaluate_ivs_group<S: GlyphStore>(
 }
 
 #[allow(clippy::too_many_arguments)]
+type TargetMasks = (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool);
 fn render_target_masks<S: GlyphStore>(
     effective_store: &S,
     t: &AuditTarget,
     exp_strokes: &[ExpandedStroke],
     m_opts: &RenderOptions,
     g_opts: &GothicRenderOptions,
-) -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, bool) {
+    drawing: AuditOptions<'_>,
+) -> Result<TargetMasks, EvalError> {
     let is_ai = t.match_kind.starts_with("ai_jgj_");
-    let m_path = render_strokes(exp_strokes, m_opts).unwrap_or_default();
-    let (m_128, m_24) = if is_ai {
-        let c128 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 128)
-            .unwrap_or_else(|| rasterize_kage_path(&m_path, 128));
-        let c24 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 24)
-            .unwrap_or_else(|| rasterize_kage_path(&m_path, 24));
-        (c128, c24)
-    } else {
+    let (m_128, m_24) = if let Some(set) = drawing.compiled {
+        let path = set.path(t.source, t.gid)?;
         (
-            rasterize_kage_path(&m_path, 128),
-            rasterize_kage_path(&m_path, 24),
+            rasterize_kage_path(&path, 128),
+            rasterize_kage_path(&path, 24),
         )
+    } else {
+        let trial = drawing.paint(&t.kage_name, exp_strokes, m_opts);
+        let m_path = match &trial {
+            Some(layers) => assemble(layers),
+            None => render_strokes(exp_strokes, m_opts).unwrap_or_default(),
+        };
+        if let Some(layers) = trial.as_ref().filter(|_| is_ai) {
+            let fill = |size| moji_kage_engine::raster::rasterize_layers(layers.iter(), size);
+            (fill(128), fill(24))
+        } else if is_ai {
+            let c128 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 128)
+                .unwrap_or_else(|| rasterize_kage_path(&m_path, 128));
+            let c24 = catalog_mask(effective_store, &t.kage_name, m_opts.params, 24)
+                .unwrap_or_else(|| rasterize_kage_path(&m_path, 24));
+            (c128, c24)
+        } else {
+            (
+                rasterize_kage_path(&m_path, 128),
+                rasterize_kage_path(&m_path, 24),
+            )
+        }
     };
 
     let (g_valid, g_128, g_24) = if is_ai {
@@ -1288,7 +1438,7 @@ fn render_target_masks<S: GlyphStore>(
         )
     };
 
-    (m_128, m_24, g_128, g_24, g_valid)
+    Ok((m_128, m_24, g_128, g_24, g_valid))
 }
 
 /// Run the unified 70k multi-axis Mincho + Gothic quality audit.
@@ -1302,6 +1452,32 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
     out_dir: &Path,
     ai_match_kinds: Option<&HashMap<String, String>>,
     frozen: Option<&S>,
+) -> Result<QualityAuditReport, EvalError> {
+    run_quality_audit_with_options(
+        store,
+        ipamj,
+        acgjm,
+        mincho_params,
+        gothic_params,
+        out_dir,
+        ai_match_kinds,
+        frozen,
+        AuditOptions::default(),
+    )
+}
+
+/// Use one rendering policy for the complete audit, IVS pairs and sheets.
+#[allow(clippy::too_many_arguments)]
+pub fn run_quality_audit_with_options<S: GlyphStore + Sync>(
+    store: &S,
+    ipamj: &RefFont,
+    acgjm: Option<&RefFont>,
+    mincho_params: &MinchoParams,
+    gothic_params: &GothicParams,
+    out_dir: &Path,
+    ai_match_kinds: Option<&HashMap<String, String>>,
+    frozen: Option<&S>,
+    drawing: AuditOptions<'_>,
 ) -> Result<QualityAuditReport, EvalError> {
     fs::create_dir_all(out_dir)?;
 
@@ -1345,6 +1521,11 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let ref_24 = rasterize_kage_path(&ref_path, 24);
             let (ink_ref, _, _, _, _, _) = mask_geometry_kage(&ref_128, 128);
             let (cr_128, _) = count_enclosed_counters(&ref_128, 128);
+            let cr_24 = if drawing.by_glyph {
+                count_enclosed_counters(&ref_24, 24).0
+            } else {
+                0
+            };
 
             if exp.strokes.is_empty() {
                 return Ok(QualityOutcome::Evaluated(Box::new(QualityRow {
@@ -1370,9 +1551,12 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                     mincho_bbox_w: 0.0,
                     mincho_bbox_h: 0.0,
                     cr_128,
+                    cr_24,
+                    gap_sites: vec![],
                     cg_m_128: 0,
                     cg_m_24: 0,
                     topo: TopoSummary::default(),
+                    regions: Vec::new(),
                     t_junction_gap_count: 0,
                     declared_t_gap_count: 0,
                     proximity_t_gap_count: 0,
@@ -1393,7 +1577,7 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let oob = has_oob(&exp.strokes);
             let (curve_start_22_strokes, tiny_strokes) = count_asset_hazards(&exp.strokes);
             let (m_128, m_24, g_128, g_24, g_valid) =
-                render_target_masks(effective_store, t, &exp.strokes, &m_opts, &g_opts);
+                render_target_masks(effective_store, t, &exp.strokes, &m_opts, &g_opts, drawing)?;
 
             let ref_48 = resample_mask(&ref_128, 48);
             let ref_16 = resample_mask(&ref_128, 16);
@@ -1410,9 +1594,13 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let ink_diff = mincho_ink - ink_ref;
             let (cg_m_128, _) = count_enclosed_counters(&m_128, 128);
             let (cg_m_24, _) = count_enclosed_counters(&m_24, 24);
-            let topo = compute_topology_summary(&ref_128, &m_128);
-            let (declared_t_gap_count, proximity_t_gap_count, max_t_junction_gap_kage) =
-                detect_t_junction_gaps(&exp.strokes, &m_128, &ref_128);
+            let (topo, regions) = if drawing.by_glyph {
+                topology_with_regions(&ref_128, &m_128)
+            } else {
+                (compute_topology_summary(&ref_128, &m_128), vec![])
+            };
+            let (declared_t_gap_count, proximity_t_gap_count, max_t_junction_gap_kage, gap_sites) =
+                junction_sites(&exp.strokes, &m_128, &ref_128);
             let t_junction_gap_count = declared_t_gap_count + proximity_t_gap_count;
 
             let gothic_ink = mask_ink_fraction(&g_128);
@@ -1454,9 +1642,12 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 mincho_bbox_w,
                 mincho_bbox_h,
                 cr_128,
+                cr_24,
+                gap_sites,
                 cg_m_128,
                 cg_m_24,
                 topo,
+                regions,
                 t_junction_gap_count,
                 declared_t_gap_count,
                 proximity_t_gap_count,
@@ -1482,6 +1673,26 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             QualityOutcome::RefEmpty => ref_empty_count += 1,
             QualityOutcome::Evaluated(r) => rows.push(*r),
         }
+    }
+
+    if drawing.by_glyph {
+        let mut out = BufWriter::new(File::create(out_dir.join("quality_glyphs.jsonl"))?);
+        for r in &rows {
+            serde_json::to_writer(
+                &mut out,
+                &serde_json::json!({
+                    "source":r.source,"gid":r.gid,"name":r.kage_name,"kind":r.match_kind,
+                    "cp":r.cp_str,"block":r.unicode_block,"strokes":r.stroke_count,"valid":r.is_clean(),
+                    "iou":[r.iou_128,r.iou_48,r.iou_24,r.iou_16],"ink":r.mincho_ink,"ink_delta":r.ink_diff,
+                    "counters":[r.cr_128,r.cg_m_128,r.cg_m_24],"ref24":r.cr_24,"gap_sites":r.gap_sites,
+                    "topo":r.topo,"regions":r.regions,
+                    "junctions":[r.declared_t_gap_count,r.proximity_t_gap_count],
+                    "gothic_junctions":[r.gothic_declared_t_gap_count,r.gothic_proximity_t_gap_count],
+                }),
+            )?;
+            writeln!(out)?;
+        }
+        out.flush()?;
     }
 
     // Cohort breakdowns
@@ -1612,8 +1823,14 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 is_ivs: false,
                 ref_advance_width: r.ref_advance_width,
             };
-            let (m128, m24, _, _, _) =
-                render_target_masks(effective_store, &target, &exp.strokes, &m_opts, &g_opts);
+            let (m128, m24, _, _, _) = render_target_masks(
+                effective_store,
+                &target,
+                &exp.strokes,
+                &m_opts,
+                &g_opts,
+                drawing,
+            )?;
             let ref_font = match r.source {
                 SourceSet::Ipamj => ipamj,
                 SourceSet::Acgjm => acgjm.expect("acgjm target requires RefFont"),
@@ -1786,8 +2003,14 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
                 is_ivs: false,
                 ref_advance_width: r.ref_advance_width,
             };
-            let (m128, m24, g128, g24, _) =
-                render_target_masks(effective_store, &target, &exp.strokes, &m_opts, &g_opts);
+            let (m128, m24, g128, g24, _) = render_target_masks(
+                effective_store,
+                &target,
+                &exp.strokes,
+                &m_opts,
+                &g_opts,
+                drawing,
+            )?;
             let ref_path = gj.extract_kage_outline(GlyphId::new(r.gid))?;
             let r128 = rasterize_kage_path(&ref_path, 128);
             let label = format!(
@@ -1911,7 +2134,9 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
 
     let pair_batches: Vec<Result<Vec<IvsPairOutput>, EvalError>> = groups
         .par_iter()
-        .map(|(base, vars)| evaluate_ivs_group(store, ipamj, *base, vars, &m_opts, &g_opts))
+        .map(|(base, vars)| {
+            evaluate_ivs_group(store, ipamj, *base, vars, &m_opts, &g_opts, drawing)
+        })
         .collect();
 
     let mut ivs_pairs = Vec::new();
@@ -1978,8 +2203,10 @@ pub fn run_quality_audit<S: GlyphStore + Sync>(
             let r128 = rasterize_kage_path(&ref_path, 128);
             let exp_a = expand_glyph(store, &p.kage_a, m_opts.max_depth);
             let exp_b = expand_glyph(store, &p.kage_b, m_opts.max_depth);
-            let ma_path = render_strokes(&exp_a.strokes, &m_opts).unwrap_or_default();
-            let mb_path = render_strokes(&exp_b.strokes, &m_opts).unwrap_or_default();
+            let ma_path =
+                drawing.variant(GlyphId::new(p.gid_a), &p.kage_a, &exp_a.strokes, &m_opts)?;
+            let mb_path =
+                drawing.variant(GlyphId::new(p.gid_b), &p.kage_b, &exp_b.strokes, &m_opts)?;
             let ma128 = rasterize_kage_path(&ma_path, 128);
             let mb128 = rasterize_kage_path(&mb_path, 128);
             let ma24 = rasterize_kage_path(&ma_path, 24);
@@ -2162,6 +2389,41 @@ mod tests {
     }
 
     #[test]
+    fn trial_outline_keeps_order_and_uses_the_stock_path_on_abstention() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("a", "1:0:0:20:41:146:41$1:0:4:74:43:74:151");
+        let exp = expand_glyph(&store, "a", 12);
+        let opts = RenderOptions::default();
+        let stock = render_strokes(&exp.strokes, &opts).unwrap();
+        let paint = |key: &str, strokes: &[ExpandedStroke], p: &MinchoParams| {
+            if key != "a" {
+                return None;
+            }
+            let mut parts = moji_kage_engine::render_strokes_per_stroke(
+                strokes,
+                &RenderOptions {
+                    params: *p,
+                    ..RenderOptions::default()
+                },
+            )
+            .unwrap();
+            parts[0] = BezPath::new();
+            Some(parts)
+        };
+        let trial = AuditOptions {
+            layers: Some(&paint),
+            compiled: None,
+            by_glyph: true,
+        };
+        assert_eq!(stock, trial.outline("keep", &exp.strokes, &opts));
+        assert_ne!(stock, trial.outline("a", &exp.strokes, &opts));
+        assert_eq!(
+            stock,
+            AuditOptions::default().outline("a", &exp.strokes, &opts)
+        );
+    }
+
+    #[test]
     fn topology_summary_detects_missing_marks_and_opened_counters() {
         let mut closed = vec![0u8; 128 * 128];
         for y in 20..100 {
@@ -2188,6 +2450,18 @@ mod tests {
         assert_eq!(topo.opened_counters, 1);
         assert_eq!(topo.new_counters, 0);
         assert_eq!(topo.cc_diff, -1);
+        let (detailed, examples) = topology_with_regions(&divided_with_dot, &closed);
+        assert_eq!(detailed.errors(), topo.errors());
+        assert_eq!(examples.len(), 2);
+        assert_eq!(
+            examples[0],
+            TopologyRegion {
+                kind: "missing_marks".to_string(),
+                rect: [54, 108, 67, 119],
+                area: 143
+            }
+        );
+        assert_eq!(examples[1].kind, "opened_counters");
 
         let rev = compute_topology_summary(&closed, &divided);
         assert_eq!(rev.opened_counters, 0);
@@ -2356,9 +2630,12 @@ mod tests {
             mincho_bbox_w: 160.0,
             mincho_bbox_h: 20.0,
             cr_128: 0,
+            cr_24: 0,
+            gap_sites: vec![],
             cg_m_128: 1,
             cg_m_24: 1,
             topo: TopoSummary::default(),
+            regions: Vec::new(),
             t_junction_gap_count: 0,
             declared_t_gap_count: 0,
             proximity_t_gap_count: 0,

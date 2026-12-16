@@ -1,8 +1,13 @@
 mod ai_catalog;
 mod build_font;
+mod command;
 mod export_site;
 mod kage_overlay;
+mod optical;
+mod option;
 mod parts_profile;
+mod plan;
+mod preserve;
 mod serve;
 
 use std::collections::BTreeSet;
@@ -44,6 +49,14 @@ struct Cli {
 enum Command {
     /// Render a single KAGE glyph to SVG or PNG
     Render {
+        #[command(flatten)]
+        optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
+        /// Take AI roots from the frozen catalog, just as in build-font.
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -115,6 +128,11 @@ enum Command {
     },
     /// Build TrueType .ttf font(s) from KAGE glyphs (sample, full MJ, full GJ, or split MJ+GJ all volumes)
     BuildFont {
+        #[command(flatten)]
+        optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -242,6 +260,20 @@ enum Command {
     },
     /// Unified 70k multi-axis Mincho + Gothic quality audit (topology, T-junction gaps, IVS, multi-size uniformity, AI GJ cross-style & asset hazards)
     QualityAudit {
+        #[command(flatten)]
+        optical: option::OpticalArgs,
+        /// Only apply terminal changes to the reviewed, matching outlines.
+        #[arg(long)]
+        finish_plan: Option<PathBuf>,
+        /// Test a compiled Mincho MJ TTF/OTF instead of rendering Mincho locally.
+        #[arg(long)]
+        proof_mj: Option<PathBuf>,
+        /// Matching compiled GJ volume. Required with --proof-mj and --acgjm.
+        #[arg(long, requires = "proof_mj", requires = "acgjm")]
+        proof_gj: Option<PathBuf>,
+        /// Export quality_glyphs.jsonl with one record per glyph and warning locations.
+        #[arg(long)]
+        by_glyph: bool,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -423,6 +455,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     match cli.command {
         Command::Render {
+            optical,
+            finish_plan,
+            ai_catalog,
             dump,
             glyph,
             out,
@@ -435,7 +470,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             remove_overlaps,
             size,
         } => {
+            let drawing = option::Config::new(optical, style == CliStyle::Gothic)?
+                .with_plan(finish_plan.as_deref())?;
             let mut store = load_dump_with_history(&dump)?;
+            let overlay = ai_catalog
+                .as_ref()
+                .map(|p| ai_catalog::overlay_ai_catalog(&mut store, p))
+                .transpose()?;
             if let Some(ref ov_path) = overlay_kage {
                 let rep = kage_overlay::load_kage_overlay(&mut store, ov_path)?;
                 println!(
@@ -453,8 +494,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 false,
             )?;
             let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
-            let profiled = ProfiledGlyphStore::new(&store, active_profile);
+            let ai = overlay
+                .as_ref()
+                .filter(|f| f.ai_match_kinds.contains_key(&glyph));
+            let profiled = if let Some(v) = ai {
+                ProfiledGlyphStore::new(&v.frozen, None)
+            } else {
+                ProfiledGlyphStore::new(&store, active_profile)
+            };
             let exp = expand_glyph(&profiled, &glyph, 12);
+            let mut marks = Vec::new();
             let path = match style {
                 CliStyle::Mincho => {
                     let p = load_params(params.as_ref())?;
@@ -463,7 +512,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    render_glyph(&profiled, &glyph, &opts)?
+                    if let Some(proof) =
+                        drawing.named_proof(&glyph, &exp.strokes, &opts.params, None)
+                    {
+                        let raw = proof.outline();
+                        marks = proof.marks;
+                        if remove_overlaps {
+                            moji_kage_engine::remove_overlaps_checked(&raw).0
+                        } else {
+                            raw
+                        }
+                    } else {
+                        render_glyph(&profiled, &glyph, &opts)?
+                    }
                 }
                 CliStyle::Gothic => {
                     let p = load_gothic_params(params.as_ref())?;
@@ -496,6 +557,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         CliStyle::Gothic => "gothic",
                     },
                     "profile": active_profile.map(|p| p.name.as_str()),
+                    "optical": optical,
+                    "finish_plan": drawing.summary(),
+                    "ai_frozen": ai.is_some(),
+                    "terminals": marks,
                     "expanded_strokes": exp.strokes.len(),
                     "missing_refs": exp.missing_refs,
                     "cycle_refs": exp.cycle_refs,
@@ -716,6 +781,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         Command::BuildFont {
+            optical,
+            finish_plan,
             dump,
             out,
             glyphs,
@@ -749,6 +816,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             build_font::run_build_font(
                 build_font::BuildFontArgs {
+                    optical,
+                    finish_plan,
                     dump,
                     out,
                     glyphs,
@@ -1235,6 +1304,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         Command::QualityAudit {
+            optical,
+            finish_plan,
+            proof_mj,
+            proof_gj,
+            by_glyph,
             dump,
             ipamj,
             acgjm,
@@ -1292,7 +1366,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .transpose()?;
             let mp = load_params(mincho_params.as_ref())?;
             let gp = load_gothic_params(gothic_params.as_ref())?;
-            let rep = moji_kage_eval::quality::run_quality_audit(
+            let compiled = if let Some(mj) = proof_mj.as_ref() {
+                if optical.finish != command::Finish::Original
+                    || optical.weight != option::Weight::Regular
+                    || optical.response != option::Method::Balanced
+                    || finish_plan.is_some()
+                {
+                    return Err(
+                        "compiled audits use the supplied font and cannot apply a drawing option"
+                            .into(),
+                    );
+                }
+                let gj = match (acgjm_ref.as_ref(), proof_gj.as_ref()) {
+                    (Some(reference), Some(path)) => {
+                        Some((reference, RefFont::load(path, "GJ proof")?))
+                    }
+                    (None, None) => None,
+                    _ => {
+                        return Err("compiled GJ audit requires both --acgjm and --proof-gj".into());
+                    }
+                };
+                Some(moji_kage_eval::printed::Compiled::new(
+                    (&ipamj_ref, RefFont::load(mj, "MJ proof")?),
+                    gj,
+                ))
+            } else {
+                None
+            };
+            let pen = option::Config::new(optical, false)?.with_plan(finish_plan.as_deref())?;
+            let ledger = by_glyph.then(plan::Ledger::default);
+            let paint = |name: &str,
+                         strokes: &[moji_kage_format::ExpandedStroke],
+                         p: &moji_kage_engine::MinchoParams| {
+                pen.named_proof(name, strokes, p, ledger.as_ref())
+                    .map(|draw| draw.layers)
+            };
+            let rep = moji_kage_eval::quality::run_quality_audit_with_options(
                 &profiled,
                 &ipamj_ref,
                 acgjm_ref.as_ref(),
@@ -1301,7 +1410,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &out_dir,
                 overlay.as_ref().map(|ov| &ov.ai_match_kinds),
                 profiled_frozen.as_ref(),
+                moji_kage_eval::quality::AuditOptions {
+                    layers: if compiled.is_none() {
+                        Some(&paint)
+                    } else {
+                        None
+                    },
+                    compiled: compiled.as_ref(),
+                    by_glyph,
+                },
             )?;
+            if let Some(log) = ledger {
+                log.save(&out_dir)?;
+                let fingerprint = |p: &PathBuf| -> std::io::Result<String> {
+                    use sha2::{Digest, Sha256};
+                    let mut hash = Sha256::new();
+                    std::io::copy(&mut fs::File::open(p)?, &mut hash)?;
+                    Ok(format!("{:x}", hash.finalize()))
+                };
+                let files = match proof_mj.as_ref() {
+                    None => None,
+                    Some(p) => Some(
+                        serde_json::json!({"mj":fingerprint(p)?,"gj":proof_gj.as_ref().map(fingerprint).transpose()?}),
+                    ),
+                };
+                fs::write(
+                    out_dir.join("quality_drawing.json"),
+                    serde_json::to_vec_pretty(&serde_json::json!({
+                        "references":{"mj":fingerprint(&ipamj)?,"gj":acgjm.as_ref().map(fingerprint).transpose()?},
+                        "optical":compiled.is_none().then_some(optical),"compiled":files,"finish_plan":pen.summary(),"part_profile":active_profile.map(|p|p.name.as_str()),
+                        "mincho_params":mp,"gothic_params":gp,"glyph_count":rep.total_evaluated
+                    }))?,
+                )?;
+            }
             println!(
                 "QualityAudit complete: queued={}, evaluated={}, ref_empty={} -> {}",
                 rep.total_queued,
