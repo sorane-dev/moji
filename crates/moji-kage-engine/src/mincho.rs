@@ -405,7 +405,7 @@ fn build_straight<S: PartSink>(
         let left_ext = match h_code.head_shape() {
             HeadShape::ConnectHoriz | HeadShape::ConnectVert => 0.0,
             HeadShape::CornerTopLeft => hw * 0.5,
-            _ => hw * 0.85,
+            _ => hw * 0.85 * a.horiz_left_ext_scale,
         };
         let right_ext = match t_code.tail_shape() {
             TailShape::ConnectHoriz | TailShape::ConnectVert | TailShape::CornerBottomRight => 0.0,
@@ -454,7 +454,7 @@ fn build_straight<S: PartSink>(
         // Bottom edge back to start
         p.line_to(ps - n_up * hw);
         if matches!(h_code.head_shape(), HeadShape::Open | HeadShape::ThinStart) {
-            p.line_to(ps - d * (hw * 0.35));
+            p.line_to(ps - d * (hw * 0.35 * a.horiz_left_ext_scale));
         }
         p.close_path();
         out.push_path(p);
@@ -524,7 +524,7 @@ fn build_straight<S: PartSink>(
         };
 
         let len_damp = (len / 28.0).clamp(0.55, 1.0);
-        let hook_damp = (len / 42.0).clamp(0.55, 1.0);
+        let hook_damp = (len / 42.0).clamp(0.55, 1.0) * a.hook_clearance_scale;
         let end_cap = match t_code.tail_shape() {
             TailShape::ConnectHoriz | TailShape::ConnectVert => RibbonCap::Flat,
             TailShape::CornerBottomLeft => {
@@ -667,11 +667,15 @@ fn stroke_width_profile(
         let s_w = params.dot_start_w * a.scale_v * a.modifier_scale;
         let e_w = params.dot_end_w * a.scale_v * a.modifier_scale;
         if is_teardrop_dot {
+            let ds = a.dot_clearance_scale;
+            let ds_sw = s_w * ds.powf(1.35);
+            let ds_ew = e_w * (0.62 + 0.38 * ds);
             if is_short_dot {
-                return (s_w + (e_w - s_w) * t.powf(params.dot_taper_exp)).max(0.25);
+                let exp = params.dot_taper_exp / ds.sqrt();
+                return (ds_sw + (ds_ew - ds_sw) * t.powf(exp)).max(0.25);
             } else {
-                let start = (s_w * 1.45).max(base_hw * 0.65);
-                return (start + (e_w - start) * t.powf(0.62)).max(0.25);
+                let start = (ds_sw * 1.45).max(base_hw * 0.65);
+                return (start + (ds_ew - start) * t.powf(0.62)).max(0.25);
             }
         } else {
             // Kana/non-teardrop curved DotStop (6:7:8 cubic arcs, chained 2:7:8 entry
@@ -756,11 +760,17 @@ fn build_curved_centerline<S: PartSink>(
         && tail.tail_shape() == TailShape::SweepSharp
         && t0.y.abs() < t0.x.abs() * 0.6;
     let vert_hw = (params.vert_half_w * a.scale_v * head_sv * a.modifier_scale).max(0.45);
+    let dot_trim = if role.is_teardrop_dot && a.dot_start_trim > 0.0 {
+        a.dot_start_trim.clamp(0.0, 0.25)
+    } else {
+        0.0
+    };
 
     let mut samples = Vec::with_capacity(n + 3);
     for i in 0..n {
         let u = i as f64 / (n - 1) as f64;
-        let (pos, tan) = cl.eval_pos_tan(u);
+        let eval_u = dot_trim + u * (1.0 - dot_trim);
+        let (pos, tan) = cl.eval_pos_tan(eval_u);
         let (base_w, taper_t) = if let Some(split) = split_opt {
             if u <= split {
                 (vert_hw, 0.0)
@@ -816,7 +826,7 @@ fn build_curved_centerline<S: PartSink>(
     }
 
     // Add flared two-sample foot extension for right sweep (右払い)
-    let hook_damp = (len / 42.0).clamp(0.55, 1.0);
+    let hook_damp = (len / 42.0).clamp(0.55, 1.0) * a.hook_clearance_scale;
     let end_cap = if role.is_right_sweep {
         let max_w = params.right_sweep_max_w * a.scale_v * a.modifier_scale;
         let foot_scale = ((195.0 - pn.x) / params.right_sweep_foot_len.max(1.0)).clamp(0.4, 1.0);
@@ -1138,7 +1148,7 @@ fn build_bend<S: PartSink>(
         _ => RibbonCap::Round { bulge: 0.45 },
     };
 
-    let hook_damp = (bg.l2 / 42.0).clamp(0.55, 1.0);
+    let hook_damp = (bg.l2 / 42.0).clamp(0.55, 1.0) * a.hook_clearance_scale;
     let end_cap = match tail.tail_shape() {
         TailShape::HookUpRight => {
             let ref_vec = ref_params.map(|rp| {

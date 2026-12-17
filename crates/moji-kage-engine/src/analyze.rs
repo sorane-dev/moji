@@ -67,6 +67,10 @@ pub struct AnalyzedStroke<'a> {
     pub scale_v: f64,
     pub uroko_scale: f64,
     pub modifier_scale: f64,
+    pub hook_clearance_scale: f64,
+    pub dot_clearance_scale: f64,
+    pub dot_start_trim: f64,
+    pub horiz_left_ext_scale: f64,
     pub dot_tail_chained: bool,
     pub is_calligraphic_kana: bool,
     pub is_cursive_kana: bool,
@@ -215,6 +219,174 @@ fn point_to_segment_dist(p: Point2, a: Point2, b: Point2) -> (f64, f64) {
     let qx = a.x + t * vx;
     let qy = a.y + t * vy;
     (((p.x - qx).powi(2) + (p.y - qy).powi(2)).sqrt(), t)
+}
+
+fn clearance_dist_to_stroke(p: Point2, other: &ExpandedStroke) -> f64 {
+    match other {
+        ExpandedStroke::Straight { p1, p2, .. } => point_to_segment_dist(p, *p1, *p2).0,
+        ExpandedStroke::Bend { p1, p2, p3, .. } | ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => {
+            point_to_segment_dist(p, *p1, *p2)
+                .0
+                .min(point_to_segment_dist(p, *p2, *p3).0)
+        }
+        ExpandedStroke::QuadCurve { p1, p2, p3, .. } => {
+            let eval = |t: f64| {
+                let mt = 1.0 - t;
+                Point2::new(
+                    mt * mt * p1.x + 2.0 * mt * t * p2.x + t * t * p3.x,
+                    mt * mt * p1.y + 2.0 * mt * t * p2.y + t * t * p3.y,
+                )
+            };
+            let mut best = f64::INFINITY;
+            let mut prev = *p1;
+            for k in 1..=8 {
+                let next = eval(k as f64 / 8.0);
+                best = best.min(point_to_segment_dist(p, prev, next).0);
+                prev = next;
+            }
+            best
+        }
+        ExpandedStroke::CubicCurve { p1, p2, p3, p4, .. } => {
+            let eval = |t: f64| {
+                let mt = 1.0 - t;
+                let mt2 = mt * mt;
+                let t2 = t * t;
+                Point2::new(
+                    mt2 * mt * p1.x
+                        + 3.0 * mt2 * t * p2.x
+                        + 3.0 * mt * t2 * p3.x
+                        + t2 * t * p4.x,
+                    mt2 * mt * p1.y
+                        + 3.0 * mt2 * t * p2.y
+                        + 3.0 * mt * t2 * p3.y
+                        + t2 * t * p4.y,
+                )
+            };
+            let mut best = f64::INFINITY;
+            let mut prev = *p1;
+            for k in 1..=8 {
+                let next = eval(k as f64 / 8.0);
+                best = best.min(point_to_segment_dist(p, prev, next).0);
+                prev = next;
+            }
+            best
+        }
+        ExpandedStroke::VertSweep { p1, p2, p3, p4, .. } => {
+            let mut best = point_to_segment_dist(p, *p1, *p2).0;
+            let eval = |t: f64| {
+                let mt = 1.0 - t;
+                Point2::new(
+                    mt * mt * p2.x + 2.0 * mt * t * p3.x + t * t * p4.x,
+                    mt * mt * p2.y + 2.0 * mt * t * p3.y + t * t * p4.y,
+                )
+            };
+            let mut prev = *p2;
+            for k in 1..=6 {
+                let next = eval(k as f64 / 6.0);
+                best = best.min(point_to_segment_dist(p, prev, next).0);
+                prev = next;
+            }
+            best
+        }
+    }
+}
+
+fn eval_stroke_point(stroke: &ExpandedStroke, t: f64) -> Point2 {
+    match stroke {
+        ExpandedStroke::Straight { p1, p2, .. } => {
+            Point2::new(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t)
+        }
+        ExpandedStroke::QuadCurve { p1, p2, p3, .. } => {
+            let mt = 1.0 - t;
+            Point2::new(
+                mt * mt * p1.x + 2.0 * mt * t * p2.x + t * t * p3.x,
+                mt * mt * p1.y + 2.0 * mt * t * p2.y + t * t * p3.y,
+            )
+        }
+        ExpandedStroke::CubicCurve { p1, p2, p3, p4, .. } => {
+            let mt = 1.0 - t;
+            let mt2 = mt * mt;
+            let t2 = t * t;
+            Point2::new(
+                mt2 * mt * p1.x + 3.0 * mt2 * t * p2.x + 3.0 * mt * t2 * p3.x + t2 * t * p4.x,
+                mt2 * mt * p1.y + 3.0 * mt2 * t * p2.y + 3.0 * mt * t2 * p3.y + t2 * t * p4.y,
+            )
+        }
+        _ => stroke.start_point(),
+    }
+}
+
+fn min_gap_above_in_x_band(other: &ExpandedStroke, x0: f64, x1: f64, ref_y: f64) -> f64 {
+    let mut min_gap = f64::INFINITY;
+    let mut check_seg = |a: Point2, b: Point2| {
+        if a.x.max(b.x) < x0 || a.x.min(b.x) > x1 {
+            return;
+        }
+        let dx = b.x - a.x;
+        let (t0, t1) = if dx.abs() < 1e-6 {
+            (0.0, 1.0)
+        } else {
+            let s0 = ((x0 - a.x) / dx).clamp(0.0, 1.0);
+            let s1 = ((x1 - a.x) / dx).clamp(0.0, 1.0);
+            (s0.min(s1), s0.max(s1))
+        };
+        for s in [t0, 0.5 * (t0 + t1), t1] {
+            let y = a.y + (b.y - a.y) * s;
+            if y < ref_y - 1.0 {
+                min_gap = min_gap.min(ref_y - y);
+            }
+        }
+    };
+    match other {
+        ExpandedStroke::Straight { p1, p2, .. } => check_seg(*p1, *p2),
+        ExpandedStroke::Bend { p1, p2, p3, .. } | ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => {
+            check_seg(*p1, *p2);
+            check_seg(*p2, *p3);
+        }
+        ExpandedStroke::QuadCurve { p1, p2, p3, .. } => {
+            let mut prev = *p1;
+            for k in 1..=8 {
+                let t = k as f64 / 8.0;
+                let mt = 1.0 - t;
+                let next = Point2::new(
+                    mt * mt * p1.x + 2.0 * mt * t * p2.x + t * t * p3.x,
+                    mt * mt * p1.y + 2.0 * mt * t * p2.y + t * t * p3.y,
+                );
+                check_seg(prev, next);
+                prev = next;
+            }
+        }
+        ExpandedStroke::CubicCurve { p1, p2, p3, p4, .. } => {
+            let mut prev = *p1;
+            for k in 1..=8 {
+                let t = k as f64 / 8.0;
+                let mt = 1.0 - t;
+                let mt2 = mt * mt;
+                let t2 = t * t;
+                let next = Point2::new(
+                    mt2 * mt * p1.x + 3.0 * mt2 * t * p2.x + 3.0 * mt * t2 * p3.x + t2 * t * p4.x,
+                    mt2 * mt * p1.y + 3.0 * mt2 * t * p2.y + 3.0 * mt * t2 * p3.y + t2 * t * p4.y,
+                );
+                check_seg(prev, next);
+                prev = next;
+            }
+        }
+        ExpandedStroke::VertSweep { p1, p2, p3, p4, .. } => {
+            check_seg(*p1, *p2);
+            let mut prev = *p2;
+            for k in 1..=6 {
+                let t = k as f64 / 6.0;
+                let mt = 1.0 - t;
+                let next = Point2::new(
+                    mt * mt * p2.x + 2.0 * mt * t * p3.x + t * t * p4.x,
+                    mt * mt * p2.y + 2.0 * mt * t * p3.y + t * t * p4.y,
+                );
+                check_seg(prev, next);
+                prev = next;
+            }
+        }
+    }
+    min_gap
 }
 
 fn min_dist_to_other_strokes(
@@ -608,22 +780,182 @@ pub fn analyze_strokes_with_topology<'a>(
         let scale_v = global_thin.min(local_v).clamp(cfg.density_min_scale, 1.0);
 
         // Attenuate uroko when a horizontal bar clearly meets a vertical/curved stem at its right tip
-        // or sits inside a crowded horizontal stack.
+        // or sits tightly below an overhead stroke in a horizontal stack.
         let mut uroko_scale = scale_h;
         if bi.is_horiz && stroke.tail().tail_shape() == TailShape::Open {
-            let end_pt = stroke.end_point();
+            let s_pt = stroke.start_point();
+            let e_pt = stroke.end_point();
+            let right_end = if e_pt.x >= s_pt.x { e_pt } else { s_pt };
+            let mut gap_above = f64::INFINITY;
             for (j, other) in strokes.iter().enumerate() {
-                if i == j {
+                if i == j || is_kana_ornament[j] || is_duplicate_curve[j] {
                     continue;
                 }
                 if boxes[j].is_vert {
                     let (dist, t) =
-                        point_to_segment_dist(end_pt, other.start_point(), other.end_point());
+                        point_to_segment_dist(e_pt, other.start_point(), other.end_point());
                     if dist <= 3.0 && t > 0.08 && t < 0.96 {
                         uroko_scale *= 0.25;
                         break;
                     }
                 }
+                if !is_calligraphic_kana && clearance_dist_to_stroke(right_end, other) > 3.0 {
+                    gap_above = gap_above.min(min_gap_above_in_x_band(
+                        other,
+                        right_end.x - 16.0,
+                        right_end.x + 2.0,
+                        right_end.y,
+                    ));
+                }
+            }
+            if gap_above < 10.5 {
+                uroko_scale *= ((gap_above - 3.0) / 7.5).clamp(0.28, 1.0);
+            }
+        }
+
+        let mut horiz_left_ext_scale = 1.0_f64;
+        if !is_calligraphic_kana && bi.is_horiz {
+            let s_pt = stroke.start_point();
+            let e_pt = stroke.end_point();
+            let (left_end, left_head) = if e_pt.x >= s_pt.x {
+                (s_pt, stroke.head())
+            } else {
+                (e_pt, stroke.tail())
+            };
+            if matches!(
+                left_head.head_shape(),
+                HeadShape::Open | HeadShape::ThinStart
+            ) {
+                for (j, bj) in boxes.iter().enumerate() {
+                    if i == j || is_kana_ornament[j] || is_duplicate_curve[j] || !bj.is_vert {
+                        continue;
+                    }
+                    let vx = 0.5 * (bj.x0 + bj.x1);
+                    let dx = left_end.x - vx;
+                    if (4.0..=11.0).contains(&dx)
+                        && left_end.y > bj.y0 + 1.0
+                        && left_end.y < bj.y1 - 1.0
+                    {
+                        horiz_left_ext_scale =
+                            horiz_left_ext_scale.min(((dx - 4.0) / 7.0).clamp(0.15, 1.0));
+                    }
+                }
+            }
+        }
+
+        let mut hook_clearance_scale = 1.0_f64;
+        let tail_shape = stroke.tail().tail_shape();
+        let skip_hook_clearance = tail_shape == TailShape::HookLeft
+            && matches!(
+                stroke,
+                ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. }
+            )
+            && stroke.head().head_shape() == HeadShape::ThinStart;
+        if !is_calligraphic_kana
+            && !skip_hook_clearance
+            && matches!(tail_shape, TailShape::HookLeft | TailShape::HookUpRight)
+        {
+            let end_pt = stroke.end_point();
+            let non_joined: Vec<usize> = (0..n)
+                .filter(|&j| {
+                    j != i
+                        && !is_kana_ornament[j]
+                        && !is_duplicate_curve[j]
+                        && clearance_dist_to_stroke(end_pt, &strokes[j]) > 4.0
+                })
+                .collect();
+            if !non_joined.is_empty() {
+                let (rx, ry, span, hit_dist, hit_margin, min_clamp, ts): (
+                    f64,
+                    f64,
+                    f64,
+                    f64,
+                    f64,
+                    f64,
+                    &[f64],
+                ) = match tail_shape {
+                    TailShape::HookLeft => (
+                        -36.0 * scale_v,
+                        -11.66 * scale_v,
+                        36.0 * scale_v,
+                        6.2,
+                        5.5,
+                        0.42,
+                        &[0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85],
+                    ),
+                    TailShape::HookUpRight => (
+                        -4.8 * scale_v,
+                        -40.0 * scale_v,
+                        40.0 * scale_v,
+                        8.5,
+                        8.0,
+                        0.28,
+                        &[0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.92, 1.0],
+                    ),
+                    _ => unreachable!(),
+                };
+                if span > 1e-6 {
+                    for &t in ts {
+                        let probe = Point2::new(end_pt.x + rx * t, end_pt.y + ry * t);
+                        let mut best = f64::INFINITY;
+                        for &j in &non_joined {
+                            best = best.min(clearance_dist_to_stroke(probe, &strokes[j]));
+                        }
+                        if best < hit_dist {
+                            hook_clearance_scale =
+                                ((t * span - hit_margin) / span).clamp(min_clamp, 1.0);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut dot_clearance_scale = 1.0_f64;
+        let mut dot_start_trim = 0.0_f64;
+        if !is_calligraphic_kana
+            && matches!(
+                stroke,
+                ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. }
+            )
+            && stroke.head().head_shape() == HeadShape::ThinStart
+            && tail_shape == TailShape::DotStop
+            && !dot_tail_chained[i]
+        {
+            let start_pt = stroke.start_point();
+            let early_pt = eval_stroke_point(stroke, 0.25);
+            let mid_pt = eval_stroke_point(stroke, 0.5);
+            let end_pt = stroke.end_point();
+            let chord_len =
+                ((end_pt.x - start_pt.x).powi(2) + (end_pt.y - start_pt.y).powi(2)).sqrt();
+            let mut d_start = f64::INFINITY;
+            let mut d_near = f64::INFINITY;
+            let mut d_end = f64::INFINITY;
+            for (j, other) in strokes.iter().enumerate() {
+                if j == i || is_kana_ornament[j] || is_duplicate_curve[j] {
+                    continue;
+                }
+                let d_start_j = clearance_dist_to_stroke(start_pt, other);
+                let d_end_j = clearance_dist_to_stroke(end_pt, other);
+                if d_start_j <= 2.5 || d_end_j <= 2.5 {
+                    continue;
+                }
+                d_start = d_start.min(d_start_j);
+                d_near = d_near
+                    .min(d_start_j)
+                    .min(clearance_dist_to_stroke(early_pt, other))
+                    .min(clearance_dist_to_stroke(mid_pt, other));
+                d_end = d_end.min(d_end_j);
+            }
+            if d_near < 12.0 {
+                dot_clearance_scale = ((d_near - 2.5) / 9.5).clamp(0.58, 1.0);
+            }
+            if d_end < 10.0 {
+                dot_clearance_scale =
+                    dot_clearance_scale.min(((d_end - 2.5) / 7.5).clamp(0.65, 1.0));
+            }
+            if chord_len <= 55.0 && d_start > 4.0 && d_start < 10.5 {
+                dot_start_trim = ((10.5 - d_start) / 6.5 * 0.18).clamp(0.0, 0.18);
             }
         }
 
@@ -639,6 +971,10 @@ pub fn analyze_strokes_with_topology<'a>(
             scale_v,
             uroko_scale,
             modifier_scale,
+            hook_clearance_scale,
+            dot_clearance_scale,
+            dot_start_trim,
+            horiz_left_ext_scale,
             dot_tail_chained: dot_tail_chained[i],
             is_calligraphic_kana,
             is_cursive_kana: has_kana_cubic,

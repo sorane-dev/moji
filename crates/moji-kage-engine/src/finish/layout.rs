@@ -29,6 +29,17 @@ impl Pen {
         weight: i8,
         mode: Mode,
     ) -> Result<Vec<Mark>, String> {
+        self.apply_with_skip(items, layers, weight, mode, &[])
+    }
+
+    pub fn apply_with_skip(
+        &self,
+        items: &[AnalyzedStroke],
+        layers: &mut [BezPath],
+        weight: i8,
+        mode: Mode,
+        skip: &[bool],
+    ) -> Result<Vec<Mark>, String> {
         if items.len() != layers.len()
             || !(-1..=1).contains(&weight)
             || self.style() == "wide" && weight != 0
@@ -36,9 +47,12 @@ impl Pen {
             return Err("expected one layer per stroke and a supported weight".into());
         }
         let context = Neighbors::new(items);
-        let mut outlines: Vec<_> = layers.iter().map(Layer::new).collect();
+        let mut outlines: Vec<_> = layers.iter().cloned().map(Layer::new).collect();
         let mut decisions = vec![];
         for (i, a) in items.iter().enumerate() {
+            if skip.get(i).copied().unwrap_or(false) {
+                continue;
+            }
             let Some(k) = role(a.stroke) else { continue };
             let source = layers[i].clone();
             let mut try_one = |cut: &Cut, room: f64| {
@@ -49,11 +63,11 @@ impl Pen {
                 let Some(candidate) = cut.finish(&cap) else {
                     return Decision::Fold;
                 };
-                let next = Layer::new(&candidate);
+                let next = Layer::new(candidate);
                 let decision = examine(i, cut, &cap, &next, &outlines);
                 if decision == Decision::Changed {
+                    layers[i] = next.path().clone();
                     outlines[i] = next;
-                    layers[i] = candidate;
                 }
                 decision
             };

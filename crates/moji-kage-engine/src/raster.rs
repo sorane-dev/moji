@@ -46,20 +46,64 @@ pub fn rasterize_path_u8(path: &BezPath, size: u32) -> Vec<u8> {
         return vec![0; len];
     };
 
+    let mut out = Vec::with_capacity(len);
+    rasterize_skia_path_into(&skia_path, &mut pixmap, &mut out);
+    out
+}
+
+pub(crate) fn rasterize_skia_path_into(
+    skia_path: &tiny_skia::Path,
+    pixmap: &mut Pixmap,
+    out: &mut Vec<u8>,
+) {
+    let size = pixmap.width();
+    let len = (size as usize) * (size as usize);
+    out.resize(len, 0);
+    if size == 0 || pixmap.height() != size {
+        out.fill(0);
+        return;
+    }
+    pixmap.data_mut().fill(0);
+
     let mut paint = Paint::default();
     paint.set_color_rgba8(255, 255, 255, 255);
     paint.anti_alias = true;
 
     let s = size as f32 / 200.0;
     pixmap.fill_path(
-        &skia_path,
+        skia_path,
         &paint,
         FillRule::Winding,
         Transform::from_scale(s, s),
         None,
     );
 
-    pixmap.data().iter().skip(3).step_by(4).copied().collect()
+    let (chunks, _) = pixmap.data().as_chunks::<4>();
+    for (dst, chunk) in out.iter_mut().zip(chunks) {
+        *dst = chunk[3];
+    }
+}
+
+pub(crate) fn rasterize_bezpaths_into(paths: &[BezPath], pixmap: &mut Pixmap, out: &mut Vec<u8>) {
+    let size = pixmap.width();
+    let len = (size as usize) * (size as usize);
+    if size == 0 || paths.iter().all(|p| p.elements().is_empty()) {
+        out.resize(len, 0);
+        out.fill(0);
+        return;
+    }
+
+    let mut pb = PathBuilder::new();
+    for path in paths {
+        append_bez_path(&mut pb, path);
+    }
+
+    let Some(skia_path) = pb.finish() else {
+        out.resize(len, 0);
+        out.fill(0);
+        return;
+    };
+    rasterize_skia_path_into(&skia_path, pixmap, out);
 }
 
 /// Rasterize a KAGE-space `[0, 200]` `BezPath` into a normalized `size x size` float buffer (`0.0..=1.0`).
