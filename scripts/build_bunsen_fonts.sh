@@ -14,6 +14,8 @@ CFF_SUBROUTINIZE="true"
 VERTICAL="auto"
 GPOS="auto"
 LATIN_METRICS="proportional"
+WEIGHT="regular"
+VARIABLE=false
 PACK_OTC=""
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
@@ -29,11 +31,13 @@ usage() {
   cat <<'EOF'
 Usage: scripts/build_bunsen_fonts.sh [OPTIONS]
 
-Compile and verify full (~70,207-glyph MJ + GJ) Bunsen Mincho / Gothic TTF, OTF, or OTC fonts.
+Compile and verify full (~70,387-glyph MJ + GJ) Bunsen Mincho / Gothic TTF, OTF, OTC, or Variable fonts.
 
 Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
   --format <ttf|otf|otc>       Output font format (default: ttf)
+  --weight <light|regular|medium|bold> Static weight (default: regular; incompatible with --variable)
+  --variable                   Build OpenType Variable Font (`wght` 300..400..700 across CFF2 or gvar)
   --tt-hinting <none|stem-grid> TrueType hinting mode (default: none)
   --cff-hinting <auto|none>    OpenType/CFF hinting mode (default: auto)
   --cff-keying <cid|name>      CFF keyspace mode (default: cid)
@@ -65,6 +69,10 @@ while [[ $# -gt 0 ]]; do
       STYLE="$2"; shift 2 ;;
     --format)
       FORMAT="$2"; shift 2 ;;
+    --weight)
+      WEIGHT="$2"; shift 2 ;;
+    --variable)
+      VARIABLE=true; shift ;;
     --tt-hinting)
       TT_HINTING="$2"; shift 2 ;;
     --cff-hinting)
@@ -129,6 +137,24 @@ case "$FORMAT" in
     echo "Unsupported --format: $FORMAT (expected ttf, otf, or otc)" >&2
     exit 2 ;;
 esac
+
+case "$WEIGHT" in
+  light|regular|medium|bold) ;;
+  *)
+    echo "Unsupported --weight: $WEIGHT (expected light, regular, medium, or bold)" >&2
+    exit 2 ;;
+esac
+
+if [[ "$VARIABLE" == "true" ]]; then
+  if [[ "$REMOVE_OVERLAPS" == "true" || "$BOTH_VARIANTS" == "true" ]]; then
+    echo "--variable cannot be combined with --remove-overlaps or --both-variants" >&2
+    exit 2
+  fi
+  if [[ "$WEIGHT" != "regular" ]]; then
+    echo "--variable cannot be combined with non-regular --weight ($WEIGHT)" >&2
+    exit 2
+  fi
+fi
 
 if [[ -z "$PACK_OTC" ]]; then
   if [[ "$FORMAT" == "otf" ]]; then
@@ -223,6 +249,11 @@ if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" ]]; then
   PACK_ARGS+=(--pack-otc)
 fi
 
+VAR_ARGS=()
+if [[ "$VARIABLE" == "true" ]]; then
+  VAR_ARGS+=(--variable)
+fi
+
 STYLES=()
 if [[ "$STYLE" == "both" ]]; then
   STYLES=(mincho gothic)
@@ -244,20 +275,26 @@ for st in "${STYLES[@]}"; do
   fi
   for clean in "${VARIANTS[@]}"; do
     suffix=""
+    if [[ "$VARIABLE" == "true" ]]; then
+      suffix="-vf"
+    elif [[ "$WEIGHT" != "regular" ]]; then
+      suffix="-${WEIGHT}"
+    fi
     clean_args=()
     if [[ "$clean" == "true" ]]; then
-      suffix="-clean"
+      suffix="${suffix}-clean"
       clean_args=(--remove-overlaps)
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --variable $VARIABLE, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
       --acgjm "$ACGJM_ZIP" \
       --params "$preset" \
       --style "$st" \
+      --weight "$WEIGHT" \
       --format "$FORMAT" \
       --tt-hinting "$TT_HINTING" \
       --cff-hinting "$CFF_HINTING" \
@@ -269,6 +306,7 @@ for st in "${STYLES[@]}"; do
       --latin-metrics "$LATIN_METRICS" \
       --set all \
       --verify true \
+      "${VAR_ARGS[@]}" \
       "${PACK_ARGS[@]}" \
       "${EXTRA_OVERLAYS[@]}" \
       "${clean_args[@]}" \

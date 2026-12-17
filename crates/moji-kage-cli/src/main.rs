@@ -46,7 +46,7 @@ struct Cli {
 enum Command {
     /// Render a single KAGE glyph to SVG or PNG
     Render {
-        /// Static face. Light (300) and Medium (500) are available for Mincho.
+        /// Output weight (Light 300, Regular 400, Medium 500, Bold 700).
         #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
         #[arg(long)]
@@ -120,7 +120,7 @@ enum Command {
     },
     /// Build TrueType .ttf / OpenType CFF .otf / Collection .otc font(s) from KAGE glyphs
     BuildFont {
-        /// Static face. Light (300) and Medium (500) are available for Mincho.
+        /// Output weight (Light 300, Regular 400, Medium 500, Bold 700). Must be regular when --variable is set.
         #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
         #[arg(long)]
@@ -164,6 +164,9 @@ enum Command {
         gpos: build_font::CliGposMode,
         #[arg(long, value_enum, default_value_t = build_font::CliLatinMetrics::Proportional)]
         latin_metrics: build_font::CliLatinMetrics,
+        /// Build OpenType Variable Font (`wght` 300..400..700 in CFF2 or glyf+gvar)
+        #[arg(long, default_value_t = false)]
+        variable: bool,
         #[arg(long, default_value_t = false)]
         pack_otc: bool,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
@@ -485,9 +488,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
             let profiled = ProfiledGlyphStore::new(&store, active_profile);
             let exp = expand_glyph(&profiled, &glyph, 12);
-            let ink = weight::Config::new(weight, style == CliStyle::Gothic)?;
             let path = match style {
                 CliStyle::Mincho => {
+                    let ink = weight::Config::new(weight, false)?;
                     let p = load_params(params.as_ref())?;
                     let opts = RenderOptions {
                         params: p,
@@ -497,7 +500,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ink.outline(&exp.strokes, &opts)?
                 }
                 CliStyle::Gothic => {
-                    let p = load_gothic_params(params.as_ref())?;
+                    let base_p = load_gothic_params(params.as_ref())?;
+                    let p = moji_kage_engine::variable::gothic_params_for_weight(
+                        &base_p,
+                        weight.metadata().1,
+                    );
                     let opts = GothicRenderOptions {
                         params: p,
                         max_depth: 12,
@@ -769,6 +776,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             vertical,
             gpos,
             latin_metrics,
+            variable,
             pack_otc,
             set,
             limit,
@@ -812,6 +820,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     vertical,
                     gpos,
                     latin_metrics,
+                    variable,
                     pack_otc,
                     set,
                     limit,

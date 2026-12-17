@@ -256,6 +256,31 @@ pub fn enforce(
     (layers, positions)
 }
 
+pub(crate) fn enforce_synced(
+    base_parts: &[BezPath],
+    mut target_parts: Vec<BezPath>,
+    side: usize,
+) -> Vec<BezPath> {
+    if target_parts.is_empty() || base_parts.len() != target_parts.len() {
+        return target_parts;
+    }
+    let base = rasterize_path_u8(&assembled(base_parts), SIDE as u32);
+    let ink = rasterize_path_u8(&assembled(&target_parts), SIDE as u32);
+    let positions = locations(&base, &ink, side);
+    if !positions.is_empty() {
+        for (src, dst) in base_parts.iter().zip(&mut target_parts) {
+            if dst.is_empty() || src.elements().len() != dst.elements().len() {
+                continue;
+            }
+            let points = near(dst, &positions);
+            if !points.is_empty() {
+                *dst = protect(src, dst, &points);
+            }
+        }
+    }
+    target_parts
+}
+
 fn ink_mask(layers: &[BezPath]) -> Vec<u8> {
     rasterize_path_u8(&assembled(layers), SIDE as u32)
 }

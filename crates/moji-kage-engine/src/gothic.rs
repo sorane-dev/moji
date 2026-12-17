@@ -12,9 +12,10 @@ use crate::geometry::{
     render_stylist_strokes, render_stylist_strokes_for_source_entry,
     render_stylist_strokes_per_stroke,
 };
+use crate::mincho::PartSink;
 use crate::params::GothicParams;
 use crate::ribbon::{
-    RibbonCap, RibbonSample, build_ribbon, normalize_positive_winding, unit_or_default,
+    RibbonCap, RibbonSample, StrokePart, normalize_positive_winding, unit_or_default,
 };
 
 /// Options controlling clean-room Kaku-Gothic KAGE glyph synthesis.
@@ -194,14 +195,35 @@ fn curved_directional_half_w(
 }
 
 fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mut Vec<BezPath>) {
-    if a.is_kana_ornament && params.kana_ornament_scale < 0.08 {
+    build_analyzed_stroke_into(a, params, None, out);
+}
+
+pub(crate) fn build_gothic_analyzed_stroke_parts(
+    a: &AnalyzedStroke<'_>,
+    params: &GothicParams,
+    ref_params: &GothicParams,
+    out: &mut Vec<StrokePart>,
+) {
+    build_analyzed_stroke_into(a, params, Some(ref_params), out);
+}
+
+fn build_analyzed_stroke_into<S: PartSink>(
+    a: &AnalyzedStroke<'_>,
+    params: &GothicParams,
+    ref_params: Option<&GothicParams>,
+    out: &mut S,
+) {
+    let ornament_scale = ref_params
+        .map(|rp| rp.kana_ornament_scale)
+        .unwrap_or(params.kana_ornament_scale);
+    if a.is_kana_ornament && ornament_scale < 0.08 {
         return;
     }
     let start_len = out.len();
     match a.stroke {
         ExpandedStroke::Straight {
             head, tail, p1, p2, ..
-        } => build_straight(a, *head, *tail, pt(*p1), pt(*p2), params, out),
+        } => build_straight(a, *head, *tail, pt(*p1), pt(*p2), params, ref_params, out),
         ExpandedStroke::QuadCurve {
             head,
             tail,
@@ -211,7 +233,7 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             ..
         } => {
             let q = QuadBez::new(pt(*p1), pt(*p2), pt(*p3));
-            build_curved_centerline(a, *head, *tail, &Centerline::Quad(q), params, out);
+            build_curved_centerline(a, *head, *tail, &Centerline::Quad(q), params, ref_params, out);
         }
         ExpandedStroke::Bend {
             head,
@@ -229,6 +251,7 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             pt(*p3),
             false,
             params,
+            ref_params,
             out,
         ),
         ExpandedStroke::OtsuCurve {
@@ -247,6 +270,7 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             pt(*p3),
             true,
             params,
+            ref_params,
             out,
         ),
         ExpandedStroke::CubicCurve {
@@ -259,7 +283,15 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
             ..
         } => {
             let c = CubicBez::new(pt(*p1), pt(*p2), pt(*p3), pt(*p4));
-            build_curved_centerline(a, *head, *tail, &Centerline::Cubic(c), params, out);
+            build_curved_centerline(
+                a,
+                *head,
+                *tail,
+                &Centerline::Cubic(c),
+                params,
+                ref_params,
+                out,
+            );
         }
         ExpandedStroke::VertSweep {
             head,
@@ -276,30 +308,29 @@ fn build_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &GothicParams, out: &mu
                 p3: pt(*p3),
                 p4: pt(*p4),
             };
-            build_curved_centerline(a, *head, *tail, &c, params, out);
+            build_curved_centerline(a, *head, *tail, &c, params, ref_params, out);
         }
     }
     if a.is_kana_dakuten
         && (params.kana_dakuten_offset_x.abs() > 1e-6 || params.kana_dakuten_offset_y.abs() > 1e-6)
     {
-        let shift = Affine::translate(Vec2::new(
-            params.kana_dakuten_offset_x,
-            params.kana_dakuten_offset_y,
-        ));
-        for p in &mut out[start_len..] {
-            p.apply_affine(shift);
-        }
+        out.translate_range(
+            start_len,
+            Vec2::new(params.kana_dakuten_offset_x, params.kana_dakuten_offset_y),
+        );
     }
 }
 
-fn build_straight(
+#[allow(clippy::too_many_arguments)]
+fn build_straight<S: PartSink>(
     a: &AnalyzedStroke<'_>,
     head: EndpointCode,
     tail: EndpointCode,
     p1: Point,
     p2: Point,
     params: &GothicParams,
-    out: &mut Vec<BezPath>,
+    ref_params: Option<&GothicParams>,
+    out: &mut S,
 ) {
     let delta = p2 - p1;
     let len = delta.hypot();
@@ -345,8 +376,7 @@ fn build_straight(
         p.line_to(pe - n_up * hw);
         p.line_to(ps - n_up * hw);
         p.close_path();
-        normalize_positive_winding(&mut p);
-        out.push(p);
+        out.push_path(p);
         return;
     }
 
@@ -396,7 +426,13 @@ fn build_straight(
             }
             TailShape::HookLeft => {
                 end_ext = 0.0;
-                out.push(build_gothic_hook_polygon(
+                let ref_vec = ref_params.map(|rp| {
+                    Vec2::new(
+                        -rp.hook_left_dx * a.scale_v * hook_damp,
+                        -rp.hook_left_dy * a.scale_v * hook_damp,
+                    )
+                });
+                out.push_path(build_gothic_hook_polygon(
                     e,
                     d,
                     hw,
@@ -405,12 +441,19 @@ fn build_straight(
                         -params.hook_left_dy * a.scale_v * hook_damp,
                     ),
                     params.hook_left_w * hw,
+                    ref_vec,
                 ));
                 RibbonCap::Flat
             }
             TailShape::HookUpRight => {
                 end_ext = 0.0;
-                out.push(build_gothic_hook_polygon(
+                let ref_vec = ref_params.map(|rp| {
+                    Vec2::new(
+                        rp.hook_up_dx * a.scale_v * hook_damp,
+                        -rp.hook_up_dy * a.scale_v * hook_damp,
+                    )
+                });
+                out.push_path(build_gothic_hook_polygon(
                     e,
                     d,
                     hw,
@@ -419,6 +462,7 @@ fn build_straight(
                         -params.hook_up_dy * a.scale_v * hook_damp,
                     ),
                     params.hook_up_w * hw,
+                    ref_vec,
                 ));
                 RibbonCap::Flat
             }
@@ -438,8 +482,7 @@ fn build_straight(
             p.line_to(pe - n_up * hw);
             p.line_to(ps - n_up * hw);
             p.close_path();
-            normalize_positive_winding(&mut p);
-            out.push(p);
+            out.push_path(p);
             return;
         }
 
@@ -467,7 +510,7 @@ fn build_straight(
                 bot_w: w,
             });
         }
-        out.push(build_ribbon(&ribbon, RibbonCap::Flat, end_cap));
+        out.push_ribbon(ribbon, RibbonCap::Flat, end_cap);
         return;
     }
 
@@ -540,7 +583,7 @@ fn build_straight(
     }
     let start_cap = RibbonCap::Flat;
     let end_cap = RibbonCap::Flat;
-    out.push(build_ribbon(&ribbon, start_cap, end_cap));
+    out.push_ribbon(ribbon, start_cap, end_cap);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -636,13 +679,14 @@ fn stroke_width_profile(
     w.max(0.35)
 }
 
-fn build_curved_centerline(
+fn build_curved_centerline<S: PartSink>(
     a: &AnalyzedStroke<'_>,
     head: EndpointCode,
     tail: EndpointCode,
     cl: &Centerline,
     params: &GothicParams,
-    out: &mut Vec<BezPath>,
+    ref_params: Option<&GothicParams>,
+    out: &mut S,
 ) {
     let len = cl.approx_len();
     if len < 0.2 {
@@ -764,7 +808,13 @@ fn build_curved_centerline(
         match tail.tail_shape() {
             TailShape::HookLeft => {
                 let end_hw = last_w;
-                out.push(build_gothic_hook_polygon(
+                let ref_vec = ref_params.map(|rp| {
+                    Vec2::new(
+                        -rp.hook_left_dx * a.scale_v * hook_damp,
+                        -rp.hook_left_dy * a.scale_v * hook_damp,
+                    )
+                });
+                out.push_path(build_gothic_hook_polygon(
                     pn,
                     tn,
                     end_hw,
@@ -773,12 +823,19 @@ fn build_curved_centerline(
                         -params.hook_left_dy * a.scale_v * hook_damp,
                     ),
                     params.hook_left_w * end_hw,
+                    ref_vec,
                 ));
                 RibbonCap::Flat
             }
             TailShape::HookUpRight => {
                 let end_hw = last_w;
-                out.push(build_gothic_hook_polygon(
+                let ref_vec = ref_params.map(|rp| {
+                    Vec2::new(
+                        rp.hook_up_dx * a.scale_v * hook_damp,
+                        -rp.hook_up_dy * a.scale_v * hook_damp,
+                    )
+                });
+                out.push_path(build_gothic_hook_polygon(
                     pn,
                     tn,
                     end_hw,
@@ -787,6 +844,7 @@ fn build_curved_centerline(
                         -params.hook_up_dy * a.scale_v * hook_damp,
                     ),
                     params.hook_up_w * end_hw,
+                    ref_vec,
                 ));
                 RibbonCap::Flat
             }
@@ -844,11 +902,11 @@ fn build_curved_centerline(
         }
     }
 
-    out.push(build_ribbon(&samples, start_cap, end_cap));
+    out.push_ribbon(samples, start_cap, end_cap);
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_bend(
+fn build_bend<S: PartSink>(
     a: &AnalyzedStroke<'_>,
     head: EndpointCode,
     tail: EndpointCode,
@@ -857,12 +915,14 @@ fn build_bend(
     p3: Point,
     is_otsu: bool,
     params: &GothicParams,
-    out: &mut Vec<BezPath>,
+    ref_params: Option<&GothicParams>,
+    out: &mut S,
 ) {
+    let radius_src = ref_params.unwrap_or(params);
     let target_r = if is_otsu {
-        params.otsu_radius
+        radius_src.otsu_radius
     } else {
-        params.bend_radius
+        radius_src.bend_radius
     };
     let max_r_frac = if is_otsu { 0.48 } else { 0.42 };
     let Some(bg) = BendGeometry::new(p1, p2, p3, target_r, max_r_frac) else {
@@ -955,7 +1015,13 @@ fn build_bend(
     let hook_damp = (bg.l2 / 56.0).clamp(0.40, 1.0);
     let end_cap = match tail.tail_shape() {
         TailShape::HookUpRight => {
-            out.push(build_gothic_hook_polygon(
+            let ref_vec = ref_params.map(|rp| {
+                Vec2::new(
+                    rp.hook_up_dx * a.scale_v * hook_damp,
+                    -rp.hook_up_dy * a.scale_v * hook_damp,
+                )
+            });
+            out.push_path(build_gothic_hook_polygon(
                 pe,
                 bg.d2,
                 hw2,
@@ -964,11 +1030,18 @@ fn build_bend(
                     -params.hook_up_dy * a.scale_v * hook_damp,
                 ),
                 params.hook_up_w * hw2,
+                ref_vec,
             ));
             RibbonCap::Flat
         }
         TailShape::HookLeft => {
-            out.push(build_gothic_hook_polygon(
+            let ref_vec = ref_params.map(|rp| {
+                Vec2::new(
+                    -rp.hook_left_dx * a.scale_v * hook_damp,
+                    -rp.hook_left_dy * a.scale_v * hook_damp,
+                )
+            });
+            out.push_path(build_gothic_hook_polygon(
                 pe,
                 bg.d2,
                 hw2,
@@ -977,13 +1050,14 @@ fn build_bend(
                     -params.hook_left_dy * a.scale_v * hook_damp,
                 ),
                 params.hook_left_w * hw2,
+                ref_vec,
             ));
             RibbonCap::Flat
         }
         _ => RibbonCap::Flat,
     };
 
-    out.push(build_ribbon(&samples, RibbonCap::Flat, end_cap));
+    out.push_ribbon(samples, RibbonCap::Flat, end_cap);
 }
 
 fn build_gothic_hook_polygon(
@@ -992,21 +1066,30 @@ fn build_gothic_hook_polygon(
     stem_hw: f64,
     hook_vec: Vec2,
     heel_hw: f64,
+    ref_hook_vec: Option<Vec2>,
 ) -> BezPath {
-    let len = hook_vec.hypot();
+    let decision_vec = ref_hook_vec.unwrap_or(hook_vec);
+    let decision_len = decision_vec.hypot();
     let mut path = BezPath::new();
-    if len < 0.5 {
+    if decision_len < 0.5 {
         return path;
     }
     let sdir = unit_or_default(stem_dir, Vec2::new(0.0, 1.0));
-    let hdir = hook_vec / len;
+    let len = hook_vec.hypot();
+    let hdir = if len >= 1e-6 {
+        hook_vec / len
+    } else {
+        decision_vec / decision_len
+    };
+    let ref_hdir = decision_vec / decision_len;
     let mut s_perp = Vec2::new(-sdir.y, sdir.x);
-    if s_perp.dot(hdir) < 0.0 {
+    if s_perp.dot(ref_hdir) < 0.0 {
         s_perp = -s_perp;
     }
     // Inward normal to hook direction pointing back into the glyph/stem rather than protruding past anchor
     let mut n_in = Vec2::new(hdir.y, -hdir.x);
-    if n_in.dot(sdir) > 0.0 {
+    let ref_n_in = Vec2::new(ref_hdir.y, -ref_hdir.x);
+    if ref_n_in.dot(sdir) > 0.0 {
         n_in = -n_in;
     }
     let full_heel = (heel_hw * 1.65).max(0.8);
@@ -1022,6 +1105,8 @@ fn build_gothic_hook_polygon(
     path.line_to(inner_tip);
     path.line_to(inner_base);
     path.close_path();
-    normalize_positive_winding(&mut path);
+    if ref_hook_vec.is_none() {
+        normalize_positive_winding(&mut path);
+    }
     path
 }

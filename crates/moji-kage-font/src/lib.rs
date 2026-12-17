@@ -5,40 +5,48 @@
 
 pub mod builder;
 pub mod cff;
+pub mod cff2;
 pub mod cff_hint;
 pub(crate) mod cff_simplify;
 pub(crate) mod cff_subr;
 pub mod collection;
 pub mod gpos;
+pub mod gvar_builder;
 pub mod metrics;
 pub mod outline;
 pub mod tt_hint;
+pub mod variable;
 #[cfg(feature = "verify")]
 pub mod verify;
 pub mod vertical;
 
 pub use builder::{
     FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf,
-    build_otf_with_retrace_trim, build_ttf, compute_unicode_ranges,
+    build_otf_with_retrace_trim, build_ttf, build_variable_font, compute_unicode_ranges,
 };
 pub use cff::{
     CffGlyphData, CffKeying, bezpath_to_cff_glyph, bezpath_to_cff_glyph_configured,
     bezpath_to_cff_glyph_with_hinting,
 };
+pub use cff2::build_variable_otf;
 pub use cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
 pub use collection::build_sfnt_collection;
 pub use gpos::{
     ClassPairPosRule, ClassPairPosTable, GPOS_SCRIPT_TAGS, GposSpec, GposValue, PairPosAdjustment,
     SinglePosAdjustment, build_gpos_table,
 };
+pub use gvar_builder::build_variable_ttf;
 pub use metrics::FontMetrics;
 pub use outline::bezpath_to_simple_glyph;
 pub use tt_hint::TrueTypeHinting;
+pub use variable::{
+    MasterRegion, NamedInstanceSpec, VariableFontSpec, VariableGlyphEntry, VariationAxisSpec,
+};
 #[cfg(feature = "verify")]
 pub use verify::{
     CffFdPrivateSummary, CffHintingReport, CollectionVerificationReport, FontVerificationReport,
-    GposTableReport, VerticalTableReport, verify_collection, verify_font, verify_font_with_gids,
-    verify_ttf,
+    GposTableReport, VariableFontReport, VerticalTableReport, verify_collection, verify_font,
+    verify_font_with_gids, verify_ttf,
 };
 #[cfg(feature = "verify-raster")]
 pub use verify::{

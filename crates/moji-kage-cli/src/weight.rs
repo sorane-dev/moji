@@ -12,6 +12,7 @@ pub enum Weight {
     Light,
     Regular,
     Medium,
+    Bold,
 }
 
 impl Weight {
@@ -20,12 +21,14 @@ impl Weight {
             Self::Light => ("Light", 300),
             Self::Regular => ("Regular", 400),
             Self::Medium => ("Medium", 500),
+            Self::Bold => ("Bold", 700),
         }
     }
     pub fn suffix(self) -> &'static str {
         match self {
             Self::Light => "-Light",
             Self::Medium => "-Medium",
+            Self::Bold => "-Bold",
             Self::Regular => "",
         }
     }
@@ -41,7 +44,9 @@ impl Config {
     pub fn new(weight: Weight, gothic: bool) -> Result<Self, String> {
         let model = match weight {
             Weight::Regular => None,
-            _ if gothic => return Err("--weight light and medium require --style mincho".into()),
+            _ if gothic => {
+                return Err("--weight light, medium, and bold require --style mincho".into());
+            }
             _ => Some(Box::new(Pen::parse(optical::WEIGHTS)?)),
         };
         Ok(Self { weight, model })
@@ -51,10 +56,15 @@ impl Config {
     }
     fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
         let pen = self.model.as_deref()?;
+        if self.weight == Weight::Bold {
+            return Some(moji_kage_engine::variable::render_mincho_bold_static(
+                strokes, p, pen,
+            ));
+        }
         let pressure = match self.weight {
             Weight::Light => Pressure::Light(pen),
             Weight::Medium => Pressure::Medium(pen),
-            Weight::Regular => return None,
+            Weight::Regular | Weight::Bold => return None,
         };
         let items = optical::analyze(strokes, p);
         Some(optical::assembled(&pressure.layers(
@@ -96,6 +106,7 @@ mod tests {
         }
         assert!(Config::new(Weight::Light, true).is_err());
         assert!(Config::new(Weight::Medium, true).is_err());
+        assert!(Config::new(Weight::Bold, true).is_err());
     }
 
     #[test]
@@ -127,9 +138,10 @@ mod tests {
     fn apply_in_isolation_and_preserve_the_ink_order() {
         let light = Config::new(Weight::Light, false).unwrap();
         let medium = Config::new(Weight::Medium, false).unwrap();
+        let bold = Config::new(Weight::Bold, false).unwrap();
         assert_eq!(
-            (light.name(), medium.name()),
-            (("Light", 300), ("Medium", 500))
+            (light.name(), medium.name(), bold.name()),
+            (("Light", 300), ("Medium", 500), ("Bold", 700))
         );
         let p = MinchoParams::default();
         for text in [
@@ -147,15 +159,17 @@ mod tests {
             let base = optical::assembled(&optical::apply(&[[[0.; 5]; 2]; 3], &a, &p, 0));
             let small = light.render(&s, &p).unwrap();
             let large = medium.render(&s, &p).unwrap();
+            let heavy = bold.render(&s, &p).unwrap();
             let area = |path: &BezPath| {
                 rasterize_path_u8(path, 192)
                     .iter()
                     .map(|x| *x as u32)
                     .sum::<u32>()
             };
-            assert!(area(&small) < area(&base) && area(&base) < area(&large));
+            assert!(area(&small) < area(&base) && area(&base) < area(&large) && area(&large) < area(&heavy));
             assert_eq!(small, light.render(&s, &p).unwrap());
             assert!(light.render(&[], &p).unwrap().is_empty());
+            assert!(bold.render(&[], &p).unwrap().is_empty());
         }
     }
 }

@@ -186,7 +186,7 @@ pub fn compute_unicode_ranges(chars: impl IntoIterator<Item = char>) -> (u32, u3
     (r[0], r[1], r[2], r[3])
 }
 
-fn notdef_kage_path() -> BezPath {
+pub(crate) fn notdef_kage_path() -> BezPath {
     let mut p = BezPath::new();
     p.move_to((24.0, 20.0));
     p.line_to((176.0, 20.0));
@@ -201,25 +201,25 @@ fn notdef_kage_path() -> BezPath {
     p
 }
 
-struct SharedFontTables {
-    head: Head,
-    hhea: Hhea,
-    vhea: Vhea,
-    hmtx: Hmtx,
-    vmtx: Vmtx,
-    os2: Os2,
-    name: Name,
-    cmap: Cmap,
-    glyph_order: Vec<String>,
-    font_bbox: Bbox,
-    ps_name: String,
-    full_name: String,
-    vorg_overrides: Vec<(u16, i16)>,
-    gsub: Option<Gsub>,
-    gpos: Option<Gpos>,
+pub(crate) struct SharedFontTables {
+    pub(crate) head: Head,
+    pub(crate) hhea: Hhea,
+    pub(crate) vhea: Vhea,
+    pub(crate) hmtx: Hmtx,
+    pub(crate) vmtx: Vmtx,
+    pub(crate) os2: Os2,
+    pub(crate) name: Name,
+    pub(crate) cmap: Cmap,
+    pub(crate) glyph_order: Vec<String>,
+    pub(crate) font_bbox: Bbox,
+    pub(crate) ps_name: String,
+    pub(crate) full_name: String,
+    pub(crate) vorg_overrides: Vec<(u16, i16)>,
+    pub(crate) gsub: Option<Gsub>,
+    pub(crate) gpos: Option<Gpos>,
 }
 
-fn build_shared_tables(
+pub(crate) fn build_shared_tables(
     entries: &[GlyphEntry],
     ivs_mappings: &[IvsMapping],
     options: &FontBuildOptions,
@@ -635,6 +635,22 @@ pub fn build_font(
     match format {
         FontFormat::Ttf => build_ttf(entries, ivs_mappings, options),
         FontFormat::Otf => build_otf(entries, ivs_mappings, options),
+    }
+}
+
+/// Build a variable `.ttf` (`glyf`+`gvar`) or `.otf` (`CFF2`) font from synchronized [`VariableGlyphEntry`] items.
+pub fn build_variable_font(
+    entries: &[crate::variable::VariableGlyphEntry],
+    ivs_mappings: &[IvsMapping],
+    options: &FontBuildOptions,
+    spec: &crate::variable::VariableFontSpec,
+    format: FontFormat,
+) -> Result<Vec<u8>, FontBuildError> {
+    match format {
+        FontFormat::Ttf => {
+            crate::gvar_builder::build_variable_ttf(entries, ivs_mappings, options, spec)
+        }
+        FontFormat::Otf => crate::cff2::build_variable_otf(entries, ivs_mappings, options, spec),
     }
 }
 

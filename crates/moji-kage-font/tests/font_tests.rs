@@ -2415,3 +2415,322 @@ fn gpos_emitted_and_verified_for_otf_ttf_and_otc() {
         assert!(g.scripts_sorted && g.features_sorted && g.os2_max_context_valid);
     }
 }
+
+#[test]
+fn variable_font_mincho_and_gothic_emit_valid_gvar_cff2_and_otc() {
+    use kurbo::Shape;
+    use moji_kage_engine::variable::{GothicMasterRenderer, MinchoMasterRenderer};
+    use moji_kage_engine::{GothicParams, MinchoParams};
+    use moji_kage_font::{
+        CffHinting, ClassPairPosRule, ClassPairPosTable, FontFormat, FontMetrics, GposSpec,
+        GposValue, PairPosAdjustment, VariableFontSpec, VariableGlyphEntry, VerticalSubstitution,
+        build_sfnt_collection, build_variable_font, verify_collection, verify_font,
+        verify_font_with_gids,
+    };
+    use moji_kage_format::expand_glyph;
+    use read_fonts::types::{NameId, Tag};
+
+    let mut store = MemoryGlyphStore::new();
+    let specs: [(&str, Option<char>, &str, bool); 9] = [
+        ("u4e00", Some('一'), "1:0:0:15:100:185:100", false),
+        (
+            "u6c38",
+            Some('永'),
+            "1:0:0:85:16:108:38$1:21:0:35:68:95:68$1:0:4:95:68:95:180$2:32:7:95:180:82:176:65:165$2:0:0:22:105:48:98:68:90$2:7:0:68:90:48:135:20:162$2:22:0:160:62:135:85:110:104$2:0:8:95:95:130:136:175:165",
+            false,
+        ),
+        (
+            "u56fd",
+            Some('国'),
+            "1:0:0:28:22:28:182$1:0:2:28:22:172:22$1:0:2:172:22:172:182$1:0:0:28:175:172:175$1:0:0:52:60:148:60$1:0:0:56:98:144:98$1:0:0:48:140:152:140$1:0:0:100:60:100:140$3:0:0:122:110:136:128:142:135",
+            false,
+        ),
+        ("A", Some('A'), "2:0:0:100:25:70:100:40:175$2:0:0:100:25:130:100:160:175$1:0:0:58:125:142:125", true),
+        ("V", Some('V'), "2:0:0:40:25:70:100:100:175$2:0:0:160:25:130:100:100:175", true),
+        ("five", Some('5'), "1:0:0:55:25:145:25$1:0:0:55:25:50:92$6:0:5:50:92:135:85:145:170:50:168", false),
+        ("u300c", Some('「'), "1:0:2:105:22:178:22$1:0:0:105:22:105:178", false),
+        ("u300c.vert", None, "1:0:2:22:105:22:178$1:0:0:22:105:178:105", false),
+        ("u3002", Some('。'), "1:0:0:30:150:60:150$1:0:0:60:150:60:180$1:0:0:30:180:60:180$1:0:0:30:150:30:180", false),
+    ];
+    for &(name, _, kage, _) in &specs {
+        store.insert(name, kage);
+    }
+
+    let mincho_renderer = MinchoMasterRenderer::new(MinchoParams::default());
+    let gothic_renderer = GothicMasterRenderer::new(GothicParams::default());
+
+    let build_entries = |is_gothic: bool, upem: u16| -> Vec<VariableGlyphEntry> {
+        specs
+            .iter()
+            .map(|&(name, ch, _, is_prop)| {
+                let strokes = expand_glyph(&store, name, 12).strokes;
+                assert!(!strokes.is_empty(), "no strokes parsed for {name}");
+                let mm = if is_gothic {
+                    gothic_renderer.render_masters(&strokes)
+                } else {
+                    mincho_renderer.render_masters(&strokes)
+                };
+                assert_eq!(mm.fallback_parts, 0, "fallback on {name}");
+                assert!(
+                    mm.paths.iter().all(|p| !p.elements().is_empty()),
+                    "empty path generated for {name}"
+                );
+                let master_advances: Vec<u16> = if ch == Some('5') {
+                    vec![upem / 2; mm.paths.len()]
+                } else if is_prop {
+                    let scale = f64::from(upem) / 200.0;
+                    mm.paths
+                        .iter()
+                        .map(|p| {
+                            let bb = p.bounding_box();
+                            ((bb.x1 - bb.x0) * scale + 0.08 * f64::from(upem))
+                                .round()
+                                .clamp(100.0, f64::from(upem)) as u16
+                        })
+                        .collect()
+                } else {
+                    vec![upem; mm.paths.len()]
+                };
+                let def_idx = mm.default_index;
+                VariableGlyphEntry {
+                    default_entry: GlyphEntry {
+                        name: name.to_string(),
+                        path: mm.paths[def_idx].clone(),
+                        codepoints: ch.into_iter().collect(),
+                        advance_width: Some(master_advances[def_idx]),
+                        advance_height: Some(upem),
+                        has_overlaps: Some(true),
+                    },
+                    master_paths: mm.paths,
+                    master_advances,
+                }
+            })
+            .collect()
+    };
+
+    let make_opts = |family: &str, metrics: FontMetrics| FontBuildOptions {
+        family_name: family.to_string(),
+        metrics,
+        cff_hinting: CffHinting::Auto,
+        vertical_substitutions: vec![VerticalSubstitution {
+            from_glyph: "u300c".to_string(),
+            to_glyph: "u300c.vert".to_string(),
+        }],
+        gpos: GposSpec {
+            kern_pairs: vec![PairPosAdjustment::first_only("A", "V", GposValue::x_advance(-60))],
+            chws_classes: Some(ClassPairPosTable {
+                class1_glyphs: vec![("u3002".to_string(), 1), ("u300c".to_string(), 2)],
+                class2_glyphs: vec![("u300c".to_string(), 1), ("u3002".to_string(), 2)],
+                rules: vec![ClassPairPosRule::first_only(1, 1, GposValue::x_advance(-500))],
+            }),
+            ..GposSpec::default()
+        },
+        ..FontBuildOptions::default()
+    };
+
+    let vf_spec = VariableFontSpec::default_wght_300_700();
+    let expected_cmap: Vec<(char, &str)> = vec![
+        ('一', "u4e00"),
+        ('永', "u6c38"),
+        ('国', "u56fd"),
+        ('A', "A"),
+        ('V', "V"),
+        ('5', "five"),
+        ('「', "u300c"),
+        ('。', "u3002"),
+    ];
+    let expected_gids: Vec<(char, u16)> = specs
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &(_, ch, _, _))| ch.map(|c| (c, (i + 1) as u16)))
+        .collect();
+
+    let ink_at_weight = |label: &str, font: &FontRef<'_>, gid: skrifa::GlyphId, weight: f32| -> u32 {
+        let loc = font.axes().location([(Tag::new(b"wght"), weight)]);
+        let loc_ref = LocationRef::from(&loc);
+        let upem = f32::from(font.head().unwrap().units_per_em());
+        let og = font.outline_glyphs().get(gid).unwrap();
+        let mut pen = SkiaPen(PathBuilder::new());
+        struct CountPen<'a>(&'a mut SkiaPen, usize);
+        impl OutlinePen for CountPen<'_> {
+            fn move_to(&mut self, x: f32, y: f32) { self.1 += 1; self.0.move_to(x, y); }
+            fn line_to(&mut self, x: f32, y: f32) { self.1 += 1; self.0.line_to(x, y); }
+            fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) { self.1 += 1; self.0.quad_to(cx0, cy0, x, y); }
+            fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) { self.1 += 1; self.0.curve_to(cx0, cy0, cx1, cy1, x, y); }
+            fn close(&mut self) { self.1 += 1; self.0.close(); }
+        }
+        let mut cpen = CountPen(&mut pen, 0);
+        og.draw(DrawSettings::unhinted(Size::unscaled(), loc_ref), &mut cpen)
+            .unwrap();
+        let draw_cmds = cpen.1;
+        let path = pen.0.finish().unwrap_or_else(|| {
+            panic!("{label} empty outline path for gid={gid:?} at w={weight} (coords={:?}, draw_cmds={draw_cmds}, gvar={:?})", loc.coords(), font.gvar().is_ok())
+        });
+        let mut pixmap = Pixmap::new(128, 128).unwrap();
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(255, 255, 255, 255);
+        paint.anti_alias = true;
+        let asc = f32::from(font.hhea().unwrap().ascender().to_i16());
+        let s = 128.0 / upem;
+        pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::from_scale(s, -s).post_translate(0.0, asc * s),
+            None,
+        );
+        pixmap
+            .data()
+            .iter()
+            .skip(3)
+            .step_by(4)
+            .map(|&a| u32::from(a))
+            .sum()
+    };
+
+    let mincho_ttf = build_variable_font(
+        &build_entries(false, 2048),
+        &[],
+        &make_opts("Bunsen Mincho", FontMetrics::default()),
+        &vf_spec,
+        FontFormat::Ttf,
+    )
+    .unwrap();
+    let gothic_ttf = build_variable_font(
+        &build_entries(true, 2048),
+        &[],
+        &make_opts("Bunsen Gothic", FontMetrics::default()),
+        &vf_spec,
+        FontFormat::Ttf,
+    )
+    .unwrap();
+    let mincho_otf = build_variable_font(
+        &build_entries(false, 1000),
+        &[],
+        &make_opts("Bunsen Mincho", FontMetrics::cff_default()),
+        &vf_spec,
+        FontFormat::Otf,
+    )
+    .unwrap();
+    let gothic_otf = build_variable_font(
+        &build_entries(true, 1000),
+        &[],
+        &make_opts("Bunsen Gothic", FontMetrics::cff_default()),
+        &vf_spec,
+        FontFormat::Otf,
+    )
+    .unwrap();
+    let otc = build_sfnt_collection(&[&mincho_otf, &gothic_otf]).unwrap();
+
+    for (label, bytes, is_ttf) in [
+        ("mincho_ttf", mincho_ttf.as_slice(), true),
+        ("gothic_ttf", gothic_ttf.as_slice(), true),
+        ("mincho_otf", mincho_otf.as_slice(), false),
+        ("gothic_otf", gothic_otf.as_slice(), false),
+    ] {
+        let rep = verify_font(bytes, &expected_cmap, &[]).unwrap();
+        let rep_gid = verify_font_with_gids(bytes, &expected_gids, &[]).unwrap();
+        assert_eq!(rep.checked_cmap_failed, 0, "{label} cmap");
+        assert_eq!(rep_gid.checked_cmap_failed, 0, "{label} gid cmap");
+        assert_eq!(rep.empty_glyphs, 0, "{label} empty_glyphs");
+        assert_eq!(rep.outline_draw_errors, 0, "{label} draw_err");
+        assert_eq!(rep.hinted_draw_errors, 0, "{label} hinted_err");
+        assert_eq!(rep.non_finite_coords, 0, "{label} non_finite");
+        assert_eq!(
+            rep.outline_format,
+            if is_ttf { "glyf" } else { "cff2" },
+            "{label} format"
+        );
+        let vr = rep.variable.as_ref().expect("variable report");
+        assert_eq!(vr.axes, vec!["wght".to_string()], "{label} axes");
+        assert_eq!(vr.instance_count, 5, "{label} instances");
+        assert!(vr.has_avar && vr.has_stat && vr.has_hvar && vr.has_vvar, "{label} var tables");
+        assert_eq!(vr.has_gvar, is_ttf, "{label} has_gvar");
+        assert_eq!(vr.has_cff2, !is_ttf, "{label} has_cff2");
+        assert_eq!(vr.sampled_draw_errors, 0, "{label} sampled_draw_errors");
+        assert_eq!(vr.sampled_non_finite_coords, 0, "{label} sampled_non_finite");
+
+        let vert = rep.vertical.as_ref().expect("vertical report");
+        assert!(vert.has_gsub && vert.gsub_vert_count >= 1 && vert.gsub_invalid_target_gids == 0);
+        assert_eq!(vert.has_vorg, !is_ttf);
+        let gpos = rep.gpos.as_ref().expect("gpos report");
+        assert!(gpos.present && gpos.invalid_gids == 0 && gpos.scripts_sorted && gpos.features_sorted);
+
+        let font = FontRef::new(bytes).unwrap();
+        // Verify avar maps weight 500 -> ~0.5
+        let norm_500 = font
+            .axes()
+            .location([(Tag::new(b"wght"), 500.0)])
+            .coords()[0]
+            .to_f32();
+        assert!(
+            (norm_500 - 0.5).abs() < 0.01,
+            "{label} expected avar(500)~0.5, got {norm_500}"
+        );
+
+        // Verify nameID 25 exists and does not end with "Regular"
+        let name_tbl = font.name().unwrap();
+        let str_data = name_tbl.string_data();
+        let prefix: String = name_tbl
+            .name_record()
+            .iter()
+            .find(|r| r.name_id() == NameId::VARIATIONS_POSTSCRIPT_NAME_PREFIX)
+            .and_then(|r| r.string(str_data).ok())
+            .map(|s| s.chars().collect())
+            .expect("missing nameID 25");
+        assert!(!prefix.ends_with("Regular"), "{label} prefix={prefix}");
+
+        // Monotonic ink across 300..400..500..600..700 for '永' and 'A'
+        let charmap = font.charmap();
+        let gid_ei = charmap.map('永').unwrap();
+        let gid_a = charmap.map('A').unwrap();
+        let gid_5 = charmap.map('5').unwrap();
+        let inks_ei: Vec<u32> = [300.0, 400.0, 500.0, 600.0, 700.0]
+            .into_iter()
+            .map(|w| ink_at_weight(label, &font, gid_ei, w))
+            .collect();
+        for win in inks_ei.windows(2) {
+            assert!(win[0] < win[1], "{label} '永' ink not monotonic: {inks_ei:?}");
+        }
+        let inks_a: Vec<u32> = [300.0, 400.0, 500.0, 600.0, 700.0]
+            .into_iter()
+            .map(|w| ink_at_weight(label, &font, gid_a, w))
+            .collect();
+        for win in inks_a.windows(2) {
+            assert!(win[0] < win[1], "{label} 'A' ink not monotonic: {inks_a:?}");
+        }
+
+        // HVAR advance check: CJK '永' and digit '5' stay constant; proportional 'A' grows
+        let upem_f = f32::from(font.head().unwrap().units_per_em());
+        let aw = |gid: skrifa::GlyphId, w: f32| -> f32 {
+            let loc = font.axes().location([(Tag::new(b"wght"), w)]);
+            font.glyph_metrics(skrifa::instance::Size::unscaled(), LocationRef::from(&loc))
+                .advance_width(gid)
+                .unwrap()
+        };
+        for w in [300.0, 400.0, 500.0, 600.0, 700.0] {
+            assert!((aw(gid_ei, w) - upem_f).abs() <= 1.0, "{label} CJK aw changed at {w}");
+            assert!((aw(gid_5, w) - upem_f * 0.5).abs() <= 1.0, "{label} digit aw changed at {w}");
+        }
+        assert!(
+            aw(gid_a, 300.0) < aw(gid_a, 400.0)
+                && aw(gid_a, 400.0) < aw(gid_a, 500.0)
+                && aw(gid_a, 500.0) < aw(gid_a, 700.0),
+            "{label} proportional 'A' advance should increase via HVAR: {:?}",
+            [300.0, 400.0, 500.0, 700.0]
+                .map(|w| aw(gid_a, w))
+        );
+    }
+
+    let col_rep = verify_collection(&otc).unwrap();
+    assert_eq!(col_rep.num_faces, 2);
+    for (idx, face) in col_rep.faces.iter().enumerate() {
+        assert_eq!(face.outline_format, "cff2", "otc face {idx}");
+        assert_eq!(face.outline_draw_errors, 0);
+        assert_eq!(face.hinted_draw_errors, 0);
+        let vr = face.variable.as_ref().expect("otc variable report");
+        assert!(vr.has_cff2 && vr.has_avar && vr.has_stat && vr.has_hvar && vr.has_vvar);
+        assert_eq!(vr.sampled_draw_errors, 0);
+    }
+}
+

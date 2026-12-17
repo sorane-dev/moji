@@ -716,6 +716,638 @@ pub fn build_ribbon(samples: &[RibbonSample], start_cap: RibbonCap, end_cap: Rib
     path
 }
 
+/// Intermediate stroke emission unit before ribbon spline fitting so multiple weight masters
+/// can synchronize collinear straight-run detection, cubic splits, and contour winding.
+#[derive(Debug, Clone)]
+pub(crate) enum StrokePart {
+    Path(BezPath),
+    Ribbon {
+        samples: Vec<RibbonSample>,
+        start_cap: RibbonCap,
+        end_cap: RibbonCap,
+    },
+}
+
+#[inline]
+fn ribbon_cap_matches(a: &RibbonCap, b: &RibbonCap) -> bool {
+    match (a, b) {
+        (RibbonCap::Flat, RibbonCap::Flat) => true,
+        (RibbonCap::Round { .. }, RibbonCap::Round { .. }) => true,
+        (RibbonCap::Pointed { .. }, RibbonCap::Pointed { .. }) => true,
+        (RibbonCap::Custom(ca), RibbonCap::Custom(cb)) => ca.count == cb.count,
+        _ => false,
+    }
+}
+
+/// Remove inner offset bowties in-place while preserving exact sample length `pts.len()`.
+fn remove_inner_cusps_in_place(samples: &[RibbonSample], pts: &[Point]) -> Vec<Point> {
+    let n = pts.len();
+    if n < 4 || samples.len() != n {
+        return pts.to_vec();
+    }
+
+    let c_dir: Vec<Vec2> = samples.windows(2).map(|w| w[1].pos - w[0].pos).collect();
+    let is_fold = |k: usize| -> bool {
+        c_dir[k].hypot2() > 1e-12 && (pts[k + 1] - pts[k]).dot(c_dir[k]) < -1e-6
+    };
+
+    let fold_count = (0..n - 1).filter(|&k| is_fold(k)).count();
+    let center_chord = samples[n - 1].pos - samples[0].pos;
+    let side_chord = pts[n - 1] - pts[0];
+    let full_inversion = fold_count == n - 1
+        || (fold_count >= 2 && center_chord.hypot2() > 1e-6 && side_chord.dot(center_chord) <= 0.0);
+    if full_inversion {
+        let pinch = if center_chord.hypot2() > 1e-4 {
+            samples[0].pos.midpoint(samples[n - 1].pos)
+        } else {
+            let inv = 1.0 / (n as f64);
+            let sum = samples
+                .iter()
+                .fold(Vec2::ZERO, |acc, s| acc + Vec2::new(s.pos.x, s.pos.y));
+            Point::new(sum.x * inv, sum.y * inv)
+        };
+        return vec![pinch; n];
+    }
+
+    let mut out = pts.to_vec();
+    let mut i = 1usize;
+    while i + 1 < n {
+        if i + 2 < n && is_fold(i) {
+            let mut end = i;
+            while end + 3 < n && is_fold(end + 1) {
+                end += 1;
+            }
+            let last_kept = out[i - 1];
+            let mid = pts[i].midpoint(pts[end + 1]);
+            let local_max_w = samples[i..=(end + 1).min(n - 1)]
+                .iter()
+                .map(|s| s.top_w.max(s.bot_w))
+                .fold(1.0_f64, f64::max);
+            let miter = line_intersection_clamped(
+                last_kept,
+                pts[i],
+                pts[end + 1],
+                pts[end + 2],
+                mid,
+                3.0 * local_max_w,
+            );
+            for slot in &mut out[i..=(end + 1)] {
+                *slot = miter;
+            }
+            i = end + 2;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn emit_hermite_span_synced(paths: &mut [BezPath], spans: &[&[Point]], dirs: &[&[Vec2]]) {
+    let m_count = paths.len();
+    let segs = spans[0].len().saturating_sub(1);
+    for i in 0..segs {
+        let mut all_tiny = true;
+        let mut all_straight = true;
+        for m in 0..m_count {
+            let p0 = spans[m][i];
+            let p1 = spans[m][i + 1];
+            let d = p1 - p0;
+            let chord = d.hypot();
+            if chord >= 1e-6 {
+                all_tiny = false;
+                let dir = d / chord;
+                let t0 = if dirs[m][i].hypot2() > 0.5 {
+                    dirs[m][i]
+                } else {
+                    dir
+                };
+                let t1 = if dirs[m][i + 1].hypot2() > 0.5 {
+                    dirs[m][i + 1]
+                } else {
+                    dir
+                };
+                if !(t0.dot(dir) > 0.0
+                    && t1.dot(dir) > 0.0
+                    && t0.cross(dir).abs() <= 0.02
+                    && t1.cross(dir).abs() <= 0.02)
+                {
+                    all_straight = false;
+                }
+            } else {
+                all_straight = false;
+            }
+        }
+        if all_tiny {
+            continue;
+        }
+        for m in 0..m_count {
+            let p0 = spans[m][i];
+            let p1 = spans[m][i + 1];
+            if all_straight {
+                paths[m].line_to(p1);
+            } else {
+                let d = p1 - p0;
+                let chord = d.hypot();
+                if chord < 1e-6 {
+                    paths[m].curve_to(p0, p1, p1);
+                } else {
+                    let dir = d / chord;
+                    let t0 = if dirs[m][i].hypot2() > 0.5 {
+                        dirs[m][i]
+                    } else {
+                        dir
+                    };
+                    let t1 = if dirs[m][i + 1].hypot2() > 0.5 {
+                        dirs[m][i + 1]
+                    } else {
+                        dir
+                    };
+                    let handle = chord / 3.0;
+                    paths[m].curve_to(p0 + t0 * handle, p1 - t1 * handle, p1);
+                }
+            }
+        }
+    }
+}
+
+fn fit_cubic_span_synced(
+    paths: &mut [BezPath],
+    spans: &[&[Point]],
+    dirs: &[&[Vec2]],
+    depth: usize,
+) {
+    const FIT_TOL: f64 = 0.06;
+    const FIT_TOL_SQ: f64 = FIT_TOL * FIT_TOL;
+    const LINE_TOL: f64 = 0.02;
+
+    let m_count = paths.len();
+    let k = spans[0].len() - 1;
+    if k == 0 {
+        return;
+    }
+    if k == 1 {
+        emit_hermite_span_synced(paths, spans, dirs);
+        return;
+    }
+
+    let all_straight = (0..m_count).all(|m| {
+        let pts = spans[m];
+        let d_m = dirs[m];
+        let p0 = pts[0];
+        let p3 = pts[k];
+        let chord_vec = p3 - p0;
+        let chord = chord_vec.hypot();
+        if chord < 1e-6 {
+            return false;
+        }
+        let cdir = chord_vec / chord;
+        let mut prev_proj = 0.0_f64;
+        for &p in &pts[1..k] {
+            let rel = p - p0;
+            let proj = rel.dot(cdir);
+            if proj <= prev_proj || proj >= chord || cdir.cross(rel).abs() > LINE_TOL {
+                return false;
+            }
+            prev_proj = proj;
+        }
+        (d_m[0].hypot2() < 0.5 || (d_m[0].dot(cdir) > 0.0 && d_m[0].cross(cdir).abs() <= 0.06))
+            && (d_m[k].hypot2() < 0.5
+                || (d_m[k].dot(cdir) > 0.0 && d_m[k].cross(cdir).abs() <= 0.06))
+    });
+    if all_straight {
+        for m in 0..m_count {
+            paths[m].line_to(spans[m][k]);
+        }
+        return;
+    }
+
+    let mut all_zero_arc = true;
+    let mut solved_handles: Vec<(Point, Point, bool)> = Vec::with_capacity(m_count);
+    let mut worst_err_sq = -1.0_f64;
+    let mut worst_split = k / 2;
+    let mut all_within_tol = true;
+    let mut all_ls_valid = true;
+
+    let mut u = vec![0.0_f64; k + 1];
+
+    for m in 0..m_count {
+        let pts = spans[m];
+        let d_m = dirs[m];
+        let p0 = pts[0];
+        let p3 = pts[k];
+        let chord = (p3 - p0).hypot();
+        let mut arc_len = 0.0_f64;
+        u[0] = 0.0;
+        for i in 1..=k {
+            arc_len += (pts[i] - pts[i - 1]).hypot();
+            u[i] = arc_len;
+        }
+        if arc_len < 1e-6 {
+            solved_handles.push((p0, p3, true));
+            continue;
+        }
+        all_zero_arc = false;
+        let inv_arc = 1.0 / arc_len;
+        for ui in &mut u[1..k] {
+            *ui *= inv_arc;
+        }
+        u[k] = 1.0;
+
+        let t_hat1 = if d_m[0].hypot2() > 0.5 {
+            d_m[0]
+        } else {
+            unit_or_default(pts[1] - p0, Vec2::new(1.0, 0.0))
+        };
+        let t_hat2 = -if d_m[k].hypot2() > 0.5 {
+            d_m[k]
+        } else {
+            unit_or_default(p3 - pts[k - 1], Vec2::new(1.0, 0.0))
+        };
+
+        let (mut c1, mut c2, mut ls_valid) =
+            solve_cubic_handles(pts, t_hat1, t_hat2, &u, chord, arc_len);
+
+        let measure_error = |c1: Point, c2: Point, u: &[f64]| -> (f64, usize) {
+            let mut max_sq = 0.0_f64;
+            let mut split_idx = k / 2;
+            for i in 1..k {
+                let q = eval_cubic_pos(p0, c1, c2, p3, u[i]);
+                let d2 = (q - pts[i]).hypot2();
+                if d2 > max_sq {
+                    max_sq = d2;
+                    split_idx = i;
+                }
+            }
+            (max_sq, split_idx)
+        };
+
+        let (mut max_err_sq, mut split_idx) = measure_error(c1, c2, &u);
+        if max_err_sq > FIT_TOL_SQ && max_err_sq < FIT_TOL_SQ * 16.0 {
+            for i in 1..k {
+                let (q, qp, qpp) = eval_cubic_and_derivs(p0, c1, c2, p3, u[i]);
+                let diff = q - pts[i];
+                let num = diff.dot(qp);
+                let den = qp.dot(qp) + diff.dot(qpp);
+                if den.abs() > 1e-12 {
+                    let u_new = u[i] - num / den;
+                    if u_new.is_finite() {
+                        u[i] = u_new.clamp(0.0, 1.0);
+                    }
+                }
+            }
+            let solved = solve_cubic_handles(pts, t_hat1, t_hat2, &u, chord, arc_len);
+            c1 = solved.0;
+            c2 = solved.1;
+            ls_valid = solved.2;
+            let remeasured = measure_error(c1, c2, &u);
+            max_err_sq = remeasured.0;
+            split_idx = remeasured.1;
+        }
+
+        if max_err_sq > FIT_TOL_SQ {
+            all_within_tol = false;
+        }
+        if !ls_valid {
+            all_ls_valid = false;
+        }
+        if max_err_sq > worst_err_sq {
+            worst_err_sq = max_err_sq;
+            worst_split = split_idx;
+        }
+        solved_handles.push((c1, c2, ls_valid));
+    }
+
+    if all_zero_arc {
+        return;
+    }
+
+    if all_within_tol {
+        for (m, &(c1, c2, _)) in solved_handles.iter().enumerate() {
+            paths[m].curve_to(c1, c2, spans[m][k]);
+        }
+        return;
+    }
+
+    if depth >= 6 {
+        if all_ls_valid {
+            for (m, &(c1, c2, _)) in solved_handles.iter().enumerate() {
+                paths[m].curve_to(c1, c2, spans[m][k]);
+            }
+        } else {
+            emit_hermite_span_synced(paths, spans, dirs);
+        }
+        return;
+    }
+
+    let split = worst_split.clamp(1, k - 1);
+    let left_spans: Vec<&[Point]> = spans.iter().map(|s| &s[..=split]).collect();
+    let left_dirs: Vec<&[Vec2]> = dirs.iter().map(|d| &d[..=split]).collect();
+    fit_cubic_span_synced(paths, &left_spans, &left_dirs, depth + 1);
+
+    let right_spans: Vec<&[Point]> = spans.iter().map(|s| &s[split..]).collect();
+    let right_dirs: Vec<&[Vec2]> = dirs.iter().map(|d| &d[split..]).collect();
+    fit_cubic_span_synced(paths, &right_spans, &right_dirs, depth + 1);
+}
+
+fn append_smooth_polyline_synced(paths: &mut [BezPath], master_pts: &[Vec<Point>]) {
+    let m_count = paths.len();
+    if m_count == 0 || master_pts.len() != m_count {
+        return;
+    }
+    let n = master_pts[0].len();
+    if n < 2 || master_pts.iter().any(|p| p.len() != n) {
+        return;
+    }
+
+    let mut clean: Vec<Vec<Point>> = (0..m_count)
+        .map(|m| {
+            let mut v = Vec::with_capacity(n);
+            v.push(master_pts[m][0]);
+            v
+        })
+        .collect();
+
+    for k in 1..n {
+        if (0..m_count).all(|m| (master_pts[m][k] - *clean[m].last().unwrap()).hypot() < 1e-6) {
+            continue;
+        }
+        for m in 0..m_count {
+            clean[m].push(master_pts[m][k]);
+        }
+    }
+
+    if (0..m_count).all(|m| (master_pts[m][n - 1] - clean[m][0]).hypot() < 1e-6) {
+        return;
+    }
+    for m in 0..m_count {
+        let last_pt = master_pts[m][n - 1];
+        if clean[m].len() < 2 {
+            clean[m].push(last_pt);
+        } else {
+            *clean[m].last_mut().unwrap() = last_pt;
+        }
+    }
+
+    let m_len = clean[0].len();
+    if m_len == 2 {
+        for m in 0..m_count {
+            paths[m].line_to(clean[m][1]);
+        }
+        return;
+    }
+
+    let mut straight_runs: Vec<(usize, usize)> = Vec::new();
+    let mut idx = 0usize;
+    while idx + 2 < m_len {
+        if (0..m_count).all(|m| is_collinear_run(&clean[m], idx, idx + 2)) {
+            let mut end = idx + 2;
+            while end + 1 < m_len && (0..m_count).all(|m| is_collinear_run(&clean[m], idx, end + 1))
+            {
+                end += 1;
+            }
+            straight_runs.push((idx, end));
+            idx = end;
+        } else {
+            idx += 1;
+        }
+    }
+
+    let emit_curved_span = |paths: &mut [BezPath],
+                            span_start: usize,
+                            span_end: usize,
+                            prev_run: Option<(usize, usize)>,
+                            next_run: Option<(usize, usize)>| {
+        let count = span_end - span_start + 1;
+        if count < 2 {
+            return;
+        }
+        if count == 2 && prev_run.is_none() && next_run.is_none() {
+            for m in 0..m_count {
+                paths[m].line_to(clean[m][span_end]);
+            }
+            return;
+        }
+        let mut dirs: Vec<Vec<Vec2>> = Vec::with_capacity(m_count);
+        for clean_m in &clean {
+            let start_tan = prev_run.map(|(ps, pe)| unit_or_default(clean_m[pe] - clean_m[ps], Vec2::ZERO));
+            let end_tan = next_run.map(|(ns, ne)| unit_or_default(clean_m[ne] - clean_m[ns], Vec2::ZERO));
+            let mut d_m = vec![Vec2::ZERO; count];
+            for (local, dir_slot) in d_m.iter_mut().enumerate() {
+                let g = span_start + local;
+                if local == 0
+                    && let Some(t) = start_tan
+                {
+                    *dir_slot = t;
+                    continue;
+                }
+                if local + 1 == count
+                    && let Some(t) = end_tan
+                {
+                    *dir_slot = t;
+                    continue;
+                }
+                let d = if g == 0 {
+                    clean_m[1] - clean_m[0]
+                } else if g + 1 == m_len {
+                    clean_m[m_len - 1] - clean_m[m_len - 2]
+                } else {
+                    clean_m[g + 1] - clean_m[g - 1]
+                };
+                let len = d.hypot();
+                *dir_slot = if len > 1e-9 { d / len } else { Vec2::ZERO };
+            }
+            dirs.push(d_m);
+        }
+        let spans_ref: Vec<&[Point]> = clean.iter().map(|c| &c[span_start..=span_end]).collect();
+        let dirs_ref: Vec<&[Vec2]> = dirs.iter().map(Vec::as_slice).collect();
+        fit_cubic_span_synced(paths, &spans_ref, &dirs_ref, 0);
+    };
+
+    let mut pos = 0usize;
+    for run_idx in 0..straight_runs.len() {
+        let (s, e) = straight_runs[run_idx];
+        if pos < s {
+            let prev_run = (run_idx > 0 && straight_runs[run_idx - 1].1 == pos)
+                .then(|| straight_runs[run_idx - 1]);
+            emit_curved_span(paths, pos, s, prev_run, Some((s, e)));
+        }
+        for m in 0..m_count {
+            paths[m].line_to(clean[m][e]);
+        }
+        pos = e;
+    }
+
+    if pos + 1 < m_len {
+        let prev_run = straight_runs
+            .last()
+            .copied()
+            .filter(|&(_, pe)| pe == pos);
+        emit_curved_span(paths, pos, m_len - 1, prev_run, None);
+    }
+}
+
+/// Build compatible, synchronized-topology variable-width Bezier ribbons across multiple masters.
+///
+/// Falls back to independent `build_ribbon` per master only if sample counts or cap variants differ.
+pub fn build_ribbon_synced(
+    master_samples: &[Vec<RibbonSample>],
+    start_caps: &[RibbonCap],
+    end_caps: &[RibbonCap],
+    default_idx: usize,
+) -> Vec<BezPath> {
+    let m_count = master_samples.len();
+    if m_count == 0 {
+        return Vec::new();
+    }
+    if start_caps.len() != m_count || end_caps.len() != m_count {
+        return vec![BezPath::new(); m_count];
+    }
+
+    let ref_idx = default_idx.min(m_count - 1);
+    let ref_len = master_samples[ref_idx].len();
+    if ref_len < 2 {
+        return vec![BezPath::new(); m_count];
+    }
+
+    let topology_compatible = master_samples.iter().enumerate().all(|(m, s)| {
+        s.len() == ref_len
+            && ribbon_cap_matches(&start_caps[m], &start_caps[ref_idx])
+            && ribbon_cap_matches(&end_caps[m], &end_caps[ref_idx])
+            && s.iter().all(|pt| {
+                pt.pos.x.is_finite()
+                    && pt.pos.y.is_finite()
+                    && pt.top_w.is_finite()
+                    && pt.bot_w.is_finite()
+            })
+    });
+
+    if !topology_compatible {
+        return (0..m_count)
+            .map(|m| build_ribbon(&master_samples[m], start_caps[m], end_caps[m]))
+            .collect();
+    }
+
+    let mut top_pts: Vec<Vec<Point>> = Vec::with_capacity(m_count);
+    let mut bot_pts: Vec<Vec<Point>> = Vec::with_capacity(m_count);
+    for samples in master_samples {
+        let mut raw_top = Vec::with_capacity(ref_len);
+        let mut raw_bot = Vec::with_capacity(ref_len);
+        for s in samples {
+            let n_top = top_normal(s.tangent);
+            raw_top.push(s.pos + n_top * s.top_w.max(0.05));
+            raw_bot.push(s.pos - n_top * s.bot_w.max(0.05));
+        }
+        top_pts.push(remove_inner_cusps_in_place(samples, &raw_top));
+        bot_pts.push(remove_inner_cusps_in_place(samples, &raw_bot));
+    }
+
+    let mut paths = vec![BezPath::new(); m_count];
+    for m in 0..m_count {
+        paths[m].move_to(top_pts[m][0]);
+    }
+    append_smooth_polyline_synced(&mut paths, &top_pts);
+
+    for m in 0..m_count {
+        let last = master_samples[m][ref_len - 1];
+        let p_top = top_pts[m][ref_len - 1];
+        let p_bot = bot_pts[m][ref_len - 1];
+        match end_caps[m] {
+            RibbonCap::Flat => {
+                paths[m].line_to(p_bot);
+            }
+            RibbonCap::Round { bulge } => {
+                let t = unit_or_default(last.tangent, Vec2::new(1.0, 0.0));
+                let w = 0.5 * (last.top_w + last.bot_w).max(0.1);
+                let mid = last.pos + t * (w * bulge);
+                let k = 0.552_284_75;
+                paths[m].curve_to(
+                    p_top + t * (w * bulge * k),
+                    mid + top_normal(t) * (w * k),
+                    mid,
+                );
+                paths[m].curve_to(
+                    mid - top_normal(t) * (w * k),
+                    p_bot + t * (w * bulge * k),
+                    p_bot,
+                );
+            }
+            RibbonCap::Pointed { tip_ext } => {
+                let t = unit_or_default(last.tangent, Vec2::new(1.0, 0.0));
+                let tip = last.pos + t * tip_ext;
+                paths[m].line_to(tip);
+                paths[m].line_to(p_bot);
+            }
+            RibbonCap::Custom(c) => {
+                if c.count >= 1 {
+                    paths[m].line_to(c.p1);
+                }
+                if c.count >= 2 {
+                    paths[m].line_to(c.p2);
+                }
+                if c.count >= 3 {
+                    paths[m].line_to(c.p3);
+                }
+                paths[m].line_to(p_bot);
+            }
+        }
+    }
+
+    let bot_rev: Vec<Vec<Point>> = bot_pts
+        .iter()
+        .map(|b| b.iter().copied().rev().collect())
+        .collect();
+    append_smooth_polyline_synced(&mut paths, &bot_rev);
+
+    for m in 0..m_count {
+        let first = master_samples[m][0];
+        let p_bot = bot_pts[m][0];
+        let p_top = top_pts[m][0];
+        match start_caps[m] {
+            RibbonCap::Flat => {}
+            RibbonCap::Round { bulge } => {
+                let t = -unit_or_default(first.tangent, Vec2::new(1.0, 0.0));
+                let w = 0.5 * (first.top_w + first.bot_w).max(0.1);
+                let mid = first.pos + t * (w * bulge);
+                let k = 0.552_284_75;
+                paths[m].curve_to(
+                    p_bot + t * (w * bulge * k),
+                    mid - top_normal(-t) * (w * k),
+                    mid,
+                );
+                paths[m].curve_to(
+                    mid + top_normal(-t) * (w * k),
+                    p_top + t * (w * bulge * k),
+                    p_top,
+                );
+            }
+            RibbonCap::Pointed { tip_ext } => {
+                let t = -unit_or_default(first.tangent, Vec2::new(1.0, 0.0));
+                let tip = first.pos + t * tip_ext;
+                paths[m].line_to(tip);
+            }
+            RibbonCap::Custom(c) => {
+                if c.count >= 1 {
+                    paths[m].line_to(c.p1);
+                }
+                if c.count >= 2 {
+                    paths[m].line_to(c.p2);
+                }
+                if c.count >= 3 {
+                    paths[m].line_to(c.p3);
+                }
+            }
+        }
+        paths[m].close_path();
+    }
+
+    if paths[ref_idx].area() < 0.0 {
+        for p in &mut paths {
+            *p = p.reverse_subpaths();
+        }
+    }
+    paths
+}
+
 #[inline]
 pub fn unit_or_default(v: Vec2, default: Vec2) -> Vec2 {
     let l = v.hypot();

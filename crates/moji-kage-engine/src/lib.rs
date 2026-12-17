@@ -22,6 +22,7 @@ pub mod ribbon;
 pub mod style;
 pub mod styled;
 pub mod svg;
+pub mod variable;
 
 pub use analyze::{
     AnalyzedStroke, DensityConfig, GlyphTopology, analyze_strokes, analyze_strokes_with_density,

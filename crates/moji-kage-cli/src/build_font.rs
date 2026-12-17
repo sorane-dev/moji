@@ -6,6 +6,9 @@ use std::time::Instant;
 
 use clap::ValueEnum;
 use kurbo::{BezPath, PathEl, Point, Shape};
+use moji_kage_engine::variable::{
+    GothicMasterRenderer, MinchoMasterRenderer, MultiMasterGlyph, gothic_params_for_weight,
+};
 use moji_kage_engine::{
     GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, remove_overlaps_checked,
     render_gothic_strokes,
@@ -14,8 +17,9 @@ use moji_kage_eval::RefFont;
 use moji_kage_font::{
     CffHinting, CffKeying, CollectionVerificationReport, FontBuildOptions, FontFormat,
     FontMetrics, FontVerificationReport, GlyphEntry, IvsMapping, RasterParityReport,
-    TrueTypeHinting, VerticalSubstitution, build_font, build_sfnt_collection, verify_collection,
-    verify_font, verify_font_raster_parity_by_gid, verify_font_with_gids,
+    TrueTypeHinting, VariableFontSpec, VariableGlyphEntry, VerticalSubstitution, build_font,
+    build_sfnt_collection, build_variable_font, verify_collection, verify_font,
+    verify_font_raster_parity_by_gid, verify_font_with_gids,
 };
 use moji_kage_format::doc::{KageEntry, parse_kage_doc};
 use moji_kage_format::{
@@ -220,6 +224,7 @@ pub struct BuildFontArgs {
     pub vertical: CliVerticalMode,
     pub gpos: CliGposMode,
     pub latin_metrics: CliLatinMetrics,
+    pub variable: bool,
     pub pack_otc: bool,
     pub set: CliFontSet,
     pub limit: Option<usize>,
@@ -276,6 +281,10 @@ pub struct VolumeManifest {
     pub substituted_glyph_count: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub substitution_summary: Option<SubstitutionImpactSummary>,
+    #[serde(default)]
+    pub variable: bool,
+    #[serde(default)]
+    pub variable_incompatible_parts: usize,
     pub file_bytes: usize,
     pub build_seconds: f64,
     pub verification: Option<FontVerificationReport>,
@@ -286,6 +295,8 @@ pub struct VolumeManifest {
 pub struct FontBuildManifest {
     pub weight: crate::weight::Weight,
     pub weight_class: u16,
+    #[serde(default)]
+    pub variable: bool,
     pub style: String,
     pub format: String,
     pub tt_hinting: String,
@@ -336,21 +347,35 @@ struct GidReach {
 
 enum StyleRenderConfig {
     Mincho(RenderOptions, crate::weight::Config),
-    Gothic(GothicRenderOptions),
+    Gothic(GothicRenderOptions, crate::weight::Weight),
 }
 
 impl StyleRenderConfig {
     fn render(&self, exp: &ExpandResult) -> Result<BezPath, String> {
         match self {
             Self::Mincho(opts, ink) => ink.outline(&exp.strokes, opts),
-            Self::Gothic(opts) => render_gothic_strokes(&exp.strokes, opts),
+            Self::Gothic(opts, _) => render_gothic_strokes(&exp.strokes, opts),
         }
         .map_err(|e| e.to_string())
     }
     fn metadata(&self) -> (&'static str, u16) {
         match self {
             Self::Mincho(_, ink) => ink.name(),
-            Self::Gothic(_) => crate::weight::Weight::Regular.metadata(),
+            Self::Gothic(_, w) => w.metadata(),
+        }
+    }
+}
+
+enum VariableRenderConfig {
+    Mincho(Box<MinchoMasterRenderer>),
+    Gothic(Box<GothicMasterRenderer>),
+}
+
+impl VariableRenderConfig {
+    fn render_masters(&self, exp: &ExpandResult) -> MultiMasterGlyph {
+        match self {
+            Self::Mincho(r) => r.render_masters(&exp.strokes),
+            Self::Gothic(r) => r.render_masters(&exp.strokes),
         }
     }
 }
@@ -1697,6 +1722,732 @@ fn build_single_volume(
         provenance_counts,
         substituted_glyph_count,
         substitution_summary,
+        variable: false,
+        variable_incompatible_parts: 0,
+        file_bytes: font_bytes.len(),
+        build_seconds: elapsed,
+        verification: verification_report,
+        raster_parity: raster_parity_report,
+    };
+    Ok((manifest, font_bytes))
+}
+
+fn adjust_variable_glyph_metrics_for_latin(
+    target: &GlyphTarget,
+    master_paths: &mut [BezPath],
+    default_idx: usize,
+    upem: u16,
+    latin_metrics: CliLatinMetrics,
+) -> Vec<u16> {
+    let m_count = master_paths.len();
+    let def_path = &master_paths[default_idx];
+    let base_aw = determine_advance_width(target, def_path, upem);
+    let upem_f = f64::from(upem);
+    let scale = upem_f / 200.0;
+
+    if latin_metrics == CliLatinMetrics::Halfwidth {
+        if base_aw == upem / 2 {
+            let hw = upem / 2;
+            let hw_f = f64::from(hw);
+            for p in master_paths.iter_mut() {
+                if !p.elements().is_empty() {
+                    let bb = p.bounding_box();
+                    let x0_em = bb.x0 * scale;
+                    let x1_em = bb.x1 * scale;
+                    if x0_em < 0.0 || x1_em > hw_f {
+                        let ink_w_em = x1_em - x0_em;
+                        let target_x0_em = ((hw_f - ink_w_em) * 0.5).max(0.0);
+                        translate_bezpath_x(p, (target_x0_em - x0_em) / scale);
+                    }
+                }
+            }
+        }
+        return vec![base_aw; m_count];
+    }
+
+    let Some(&ch) = target.base_cps.first() else {
+        return vec![base_aw; m_count];
+    };
+    if is_combining_zero_width(ch, target.ref_advance_width)
+        || target
+            .base_cps
+            .iter()
+            .any(|&c| (c as u32) >= 0x3000 || (0xFF01..=0xFF60).contains(&(c as u32)))
+    {
+        return vec![base_aw; m_count];
+    }
+
+    if ch == ' ' || ch == '\u{00A0}' {
+        return vec![(0.28 * upem_f).round() as u16; m_count];
+    }
+    if ch.is_ascii_digit() {
+        let hw = upem / 2;
+        let hw_f = f64::from(hw);
+        for p in master_paths.iter_mut() {
+            if !p.elements().is_empty() {
+                let bb = p.bounding_box();
+                let x0_em = bb.x0 * scale;
+                let x1_em = bb.x1 * scale;
+                if x0_em < 0.0 || x1_em > hw_f {
+                    let ink_w_em = x1_em - x0_em;
+                    let target_x0_em = ((hw_f - ink_w_em) * 0.5).max(0.0);
+                    translate_bezpath_x(p, (target_x0_em - x0_em) / scale);
+                }
+            }
+        }
+        return vec![hw; m_count];
+    }
+
+    let cp = ch as u32;
+    let is_prop_target = (0x0021..=0x007E).contains(&cp)
+        || (((0x00A1..=0x024F).contains(&cp) || (0x2018..=0x201D).contains(&cp))
+            && base_aw < upem);
+    if !is_prop_target || def_path.elements().is_empty() {
+        return vec![base_aw; m_count];
+    }
+
+    let def_bb = def_path.bounding_box();
+    let def_ink_w_em = (def_bb.x1 - def_bb.x0) * scale;
+    if def_ink_w_em <= 0.0 || def_ink_w_em > 0.92 * upem_f {
+        return vec![base_aw; m_count];
+    }
+
+    let (lsb_r, rsb_r) = match ch {
+        '_' => (0.0, 0.0),
+        '(' | '[' | '{' => (0.065, 0.035),
+        ')' | ']' | '}' => (0.035, 0.065),
+        '!' | '\'' | '"' | ',' | '.' | ':' | ';' | '|' | '`' | '\u{2018}'..='\u{201D}' => {
+            (0.065, 0.065)
+        }
+        'I' | 'i' | 'j' | 'l' => (0.055, 0.055),
+        'A' | 'M' | 'V' | 'W' | 'X' | 'Y' | 'm' | 'n' | 'v' | 'w' | 'y' => (0.040, 0.040),
+        _ => (0.048, 0.048),
+    };
+    let lsb_em = (lsb_r * upem_f).round();
+    let rsb_em = (rsb_r * upem_f).round();
+
+    let mut advs = Vec::with_capacity(m_count);
+    for p in master_paths.iter_mut() {
+        if p.elements().is_empty() {
+            advs.push(base_aw);
+        } else {
+            let bb = p.bounding_box();
+            let x0_em = bb.x0 * scale;
+            let ink_w_em = (bb.x1 - bb.x0) * scale;
+            translate_bezpath_x(p, (lsb_em - x0_em) / scale);
+            advs.push((lsb_em + ink_w_em + rsb_em).round().clamp(1.0, upem_f) as u16);
+        }
+    }
+    advs
+}
+
+struct RenderedVariableTarget {
+    target: GlyphTarget,
+    var_entry: VariableGlyphEntry,
+    used_history: bool,
+    missing_refs: bool,
+    empty_path: bool,
+    incompatible_parts: usize,
+    expanded: ExpandResult,
+}
+
+struct VertVariableKageCandidate {
+    base_idx: usize,
+    base_post: String,
+    master_paths: Vec<BezPath>,
+    default_index: usize,
+    incompatible_parts: usize,
+    used_history: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_vertical_alternates_variable(
+    store: &MemoryGlyphStore,
+    active_profile: Option<&ResolvedPartProfile>,
+    var_cfg: &VariableRenderConfig,
+    upem: u16,
+    var_entries: &mut Vec<VariableGlyphEntry>,
+    default_entries: &mut Vec<GlyphEntry>,
+    used_post_names: &mut HashSet<String>,
+    provenance_counts: &mut BTreeMap<String, usize>,
+    fullwidth_glyphs: &mut usize,
+    versioned_history_glyphs: &mut usize,
+    incompatible_parts: &mut usize,
+) -> (Vec<VerticalSubstitution>, usize) {
+    let mut cp_to_entry: BTreeMap<char, (String, usize)> = BTreeMap::new();
+    for (idx, entry) in default_entries.iter().enumerate() {
+        for &ch in &entry.codepoints {
+            cp_to_entry
+                .entry(ch)
+                .or_insert_with(|| (entry.name.clone(), idx));
+        }
+    }
+    if cp_to_entry.is_empty() {
+        return (Vec::new(), 0);
+    }
+
+    let mut vertical_subs: Vec<VerticalSubstitution> = Vec::new();
+    let mut mapped_base_indices: HashSet<usize> = HashSet::new();
+    let mut vertical_glyphs_added = 0usize;
+
+    let kage_candidates: Vec<(usize, String, String)> = {
+        let gs = ProfiledGlyphStore::new(store, active_profile);
+        cp_to_entry
+            .iter()
+            .filter_map(|(&ch, (base_post, base_idx))| {
+                if is_excluded_uax50_rotated_vert(ch)
+                    || entry_has_non_vertical_shared_cp(&default_entries[*base_idx])
+                {
+                    return None;
+                }
+                let kname = format!("u{:04x}-vert", ch as u32);
+                gs.get(&kname)
+                    .map(|_| (*base_idx, base_post.clone(), kname))
+            })
+            .collect()
+    };
+
+    let rendered_kage: Vec<VertVariableKageCandidate> = kage_candidates
+        .into_par_iter()
+        .filter_map(|(base_idx, base_post, kname)| {
+            let gs = ProfiledGlyphStore::new(store, active_profile);
+            let exp = expand_glyph(&gs, &kname, 12);
+            if !exp.missing_refs.is_empty() {
+                return None;
+            }
+            let used_history = uses_versioned_history(&gs, &kname);
+            let mm = var_cfg.render_masters(&exp);
+            let def_path = &mm.paths[mm.default_index];
+            if def_path.elements().is_empty() {
+                return None;
+            }
+            let bb = def_path.bounding_box();
+            if bb.x0 < -25.0 || bb.x1 > 225.0 || bb.y0 < -25.0 || bb.y1 > 225.0 {
+                return None;
+            }
+            Some(VertVariableKageCandidate {
+                base_idx,
+                base_post,
+                master_paths: mm.paths,
+                default_index: mm.default_index,
+                incompatible_parts: mm.fallback_parts,
+                used_history,
+            })
+        })
+        .collect();
+
+    for cand in rendered_kage {
+        if var_entries.len() >= MAX_ENTRIES_PER_TTF {
+            break;
+        }
+        if !mapped_base_indices.insert(cand.base_idx) {
+            continue;
+        }
+        let vert_post = allocate_vert_post_name(&cand.base_post, used_post_names);
+        if cand.used_history {
+            *versioned_history_glyphs += 1;
+        }
+        *incompatible_parts += cand.incompatible_parts;
+        let m_count = cand.master_paths.len();
+        let def_entry = GlyphEntry {
+            name: vert_post.clone(),
+            path: cand.master_paths[cand.default_index].clone(),
+            codepoints: Vec::new(),
+            advance_width: Some(upem),
+            advance_height: Some(upem),
+            has_overlaps: Some(true),
+        };
+        default_entries.push(def_entry.clone());
+        var_entries.push(VariableGlyphEntry {
+            default_entry: def_entry,
+            master_paths: cand.master_paths,
+            master_advances: vec![upem; m_count],
+        });
+        vertical_subs.push(VerticalSubstitution {
+            from_glyph: cand.base_post,
+            to_glyph: vert_post,
+        });
+        vertical_glyphs_added += 1;
+        *fullwidth_glyphs += 1;
+        *provenance_counts
+            .entry("vertical_kage".to_string())
+            .or_insert(0) += 1;
+    }
+
+    for &ch in SYNTH_ROTATE90_VERT_CHARS {
+        if var_entries.len() >= MAX_ENTRIES_PER_TTF {
+            break;
+        }
+        let Some((base_post, base_idx)) = cp_to_entry.get(&ch) else {
+            continue;
+        };
+        if mapped_base_indices.contains(base_idx)
+            || entry_has_non_vertical_shared_cp(&default_entries[*base_idx])
+        {
+            continue;
+        }
+        let rot_masters: Vec<BezPath> = var_entries[*base_idx]
+            .master_paths
+            .iter()
+            .map(rotate_kage_path_90cw)
+            .collect();
+        let def_idx = moji_kage_engine::variable::DEFAULT_MASTER_INDEX.min(rot_masters.len() - 1);
+        if rot_masters[def_idx].elements().is_empty() {
+            continue;
+        }
+        mapped_base_indices.insert(*base_idx);
+        let vert_post = allocate_vert_post_name(base_post, used_post_names);
+        let m_count = rot_masters.len();
+        let def_entry = GlyphEntry {
+            name: vert_post.clone(),
+            path: rot_masters[def_idx].clone(),
+            codepoints: Vec::new(),
+            advance_width: Some(upem),
+            advance_height: Some(upem),
+            has_overlaps: Some(true),
+        };
+        default_entries.push(def_entry.clone());
+        var_entries.push(VariableGlyphEntry {
+            default_entry: def_entry,
+            master_paths: rot_masters,
+            master_advances: vec![upem; m_count],
+        });
+        vertical_subs.push(VerticalSubstitution {
+            from_glyph: base_post.clone(),
+            to_glyph: vert_post,
+        });
+        vertical_glyphs_added += 1;
+        *fullwidth_glyphs += 1;
+        *provenance_counts
+            .entry("vertical_rot90".to_string())
+            .or_insert(0) += 1;
+    }
+
+    (vertical_subs, vertical_glyphs_added)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_single_variable_volume(
+    store: &MemoryGlyphStore,
+    ai_frozen: Option<&MemoryGlyphStore>,
+    active_profile: Option<&ResolvedPartProfile>,
+    validation_diagnostics: &[ProfileDiagnostic],
+    var_cfg: &VariableRenderConfig,
+    style: CliStyle,
+    format: CliFontFormat,
+    cff_hinting: CliCffHinting,
+    cff_keying: CliCffKeying,
+    vertical: CliVerticalMode,
+    gpos_mode: CliGposMode,
+    latin_metrics: CliLatinMetrics,
+    set_kind: &str,
+    volume_name: &str,
+    out_path: Option<&Path>,
+    targets: Vec<GlyphTarget>,
+    unmatched_count: usize,
+    family_en: String,
+    family_ja: Option<String>,
+    version_str: String,
+    verify: bool,
+) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    let t0 = Instant::now();
+    let total_targets = targets.len();
+    let done = AtomicUsize::new(0);
+    let metrics = format.metrics();
+    let upem = metrics.units_per_em;
+    let out_label = out_path
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| format!("(in-memory:{volume_name}-VF)"));
+
+    println!(
+        "Rendering {} {} VF ({}, {}, masters=300/400/500/700, cff_hinting={}, cff_keying={}, vertical={}, gpos={}, latin={}) -> {}...",
+        total_targets,
+        volume_name,
+        match style {
+            CliStyle::Mincho => "mincho",
+            CliStyle::Gothic => "gothic",
+        },
+        format.volume_ext(),
+        cff_hinting.as_str(),
+        cff_keying.as_str(),
+        vertical.as_str(),
+        gpos_mode.as_str(),
+        latin_metrics.as_str(),
+        out_label
+    );
+
+    let rendered: Vec<RenderedVariableTarget> = targets
+        .into_par_iter()
+        .map(|target| -> Result<RenderedVariableTarget, String> {
+            let glyph_store = if target.provenance.starts_with("ai_")
+                && let Some(frozen) = ai_frozen.filter(|f| f.get(&target.kage_name).is_some())
+            {
+                ProfiledGlyphStore::new(frozen, None)
+            } else {
+                ProfiledGlyphStore::new(store, active_profile)
+            };
+            let exp = expand_glyph(&glyph_store, &target.kage_name, 12);
+            let missing_refs = !exp.missing_refs.is_empty();
+            let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
+            let mut mm = var_cfg.render_masters(&exp);
+            let incompatible_parts = mm.fallback_parts;
+            let def_idx = mm.default_index;
+            let master_advances = adjust_variable_glyph_metrics_for_latin(
+                &target,
+                &mut mm.paths,
+                def_idx,
+                upem,
+                latin_metrics,
+            );
+            let empty_path = mm.paths[def_idx].elements().is_empty();
+            let def_entry = GlyphEntry {
+                name: target.post_name.clone(),
+                path: mm.paths[def_idx].clone(),
+                codepoints: target.base_cps.clone(),
+                advance_width: Some(master_advances[def_idx]),
+                advance_height: Some(upem),
+                has_overlaps: Some(true),
+            };
+            let var_entry = VariableGlyphEntry {
+                default_entry: def_entry,
+                master_paths: mm.paths,
+                master_advances,
+            };
+
+            let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+            if n.is_multiple_of(10_000) || n == total_targets {
+                println!("  {volume_name}-VF: rendered {n}/{total_targets}");
+            }
+
+            Ok(RenderedVariableTarget {
+                target,
+                var_entry,
+                used_history,
+                missing_refs,
+                empty_path,
+                incompatible_parts,
+                expanded: exp,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+
+    let mut var_entries: Vec<VariableGlyphEntry> = Vec::with_capacity(rendered.len());
+    let mut default_entries: Vec<GlyphEntry> = Vec::with_capacity(rendered.len());
+    let mut ivs_list: Vec<IvsMapping> = Vec::new();
+    let mut expected_cmap_gids: Vec<(char, u16)> = Vec::new();
+    let mut expected_ivs_gids: Vec<(char, char, u16)> = Vec::new();
+    let mut seen_cps: HashSet<char> = HashSet::new();
+    let mut used_post_names: HashSet<String> = HashSet::new();
+    used_post_names.insert(".notdef".to_string());
+
+    let mut provenance_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut halfwidth_glyphs = 0usize;
+    let mut fullwidth_glyphs = 0usize;
+    let mut zero_or_other_width_glyphs = 0usize;
+    let mut empty_glyphs = 0usize;
+    let mut versioned_history_glyphs = 0usize;
+    let mut missing_ref_glyphs = 0usize;
+    let mut incompatible_parts = 0usize;
+    let mut subst_builder =
+        active_profile.map(|prof| SubstitutionImpactBuilder::new(prof, 12, false));
+
+    if unmatched_count > 0 {
+        provenance_counts.insert("unmatched_skipped".to_string(), unmatched_count);
+    }
+
+    for mut item in rendered {
+        if let Some(ref mut sb) = subst_builder {
+            sb.record(&item.target.kage_name, &item.expanded);
+        }
+        let gid = (var_entries.len() + 1) as u16;
+        if !used_post_names.insert(item.var_entry.default_entry.name.clone()) {
+            let mut cand = format!("{}.{gid}", item.var_entry.default_entry.name);
+            let mut n = 1usize;
+            while !used_post_names.insert(cand.clone()) {
+                n += 1;
+                cand = format!("{}.{gid}_{n}", item.var_entry.default_entry.name);
+            }
+            item.var_entry.default_entry.name = cand;
+        }
+        let post_nm = item.var_entry.default_entry.name.clone();
+
+        *provenance_counts
+            .entry(item.target.provenance.clone())
+            .or_insert(0) += 1;
+        if item.used_history {
+            versioned_history_glyphs += 1;
+        }
+        if item.missing_refs {
+            missing_ref_glyphs += 1;
+        }
+        if item.empty_path {
+            empty_glyphs += 1;
+        }
+        incompatible_parts += item.incompatible_parts;
+
+        let hw = upem / 2;
+        match item.var_entry.default_entry.advance_width {
+            Some(w) if w == hw => halfwidth_glyphs += 1,
+            Some(w) if w == upem => fullwidth_glyphs += 1,
+            None => fullwidth_glyphs += 1,
+            Some(_) => zero_or_other_width_glyphs += 1,
+        }
+
+        let mut dedup_cps = Vec::new();
+        for ch in item.var_entry.default_entry.codepoints {
+            if seen_cps.insert(ch) {
+                dedup_cps.push(ch);
+                expected_cmap_gids.push((ch, gid));
+            }
+        }
+        item.var_entry.default_entry.codepoints = dedup_cps;
+
+        for (base, vs) in item.target.ivs_pairs {
+            expected_ivs_gids.push((base, vs, gid));
+            ivs_list.push(IvsMapping {
+                base,
+                selector: vs,
+                glyph_name: post_nm.clone(),
+            });
+        }
+
+        default_entries.push(item.var_entry.default_entry.clone());
+        var_entries.push(item.var_entry);
+    }
+
+    let (vertical_substitutions, vertical_glyphs_added) = match vertical {
+        CliVerticalMode::Auto => collect_vertical_alternates_variable(
+            store,
+            active_profile,
+            var_cfg,
+            upem,
+            &mut var_entries,
+            &mut default_entries,
+            &mut used_post_names,
+            &mut provenance_counts,
+            &mut fullwidth_glyphs,
+            &mut versioned_history_glyphs,
+            &mut incompatible_parts,
+        ),
+        CliVerticalMode::None => (Vec::new(), 0),
+    };
+    let vertical_subst_count = vertical_substitutions.len();
+    let gpos = match gpos_mode {
+        CliGposMode::Auto => crate::gpos_gen::collect_gpos_spec(
+            &default_entries,
+            &vertical_substitutions,
+            &metrics,
+            latin_metrics == CliLatinMetrics::Proportional,
+        ),
+        CliGposMode::None => moji_kage_font::GposSpec::default(),
+    };
+
+    let (panose, font_revision) = match style {
+        CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
+        CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
+    };
+    let font_opts = FontBuildOptions {
+        weight_class: 400,
+        family_name: family_en.clone(),
+        style_name: "Regular".to_string(),
+        family_name_ja: family_ja.clone(),
+        style_name_ja: family_ja.as_ref().map(|_| "Regular".to_string()),
+        version_str: version_str.clone(),
+        metrics,
+        panose,
+        font_revision,
+        has_overlaps: true,
+        tt_hinting: TrueTypeHinting::None,
+        cff_hinting: cff_hinting.cff_hinting(),
+        cff_keying: cff_keying.cff_keying(),
+        cff_simplify: false,
+        cff_subroutinize: false,
+        emit_vorg: true,
+        vertical_substitutions,
+        gpos,
+        ..Default::default()
+    };
+
+    let vf_spec = VariableFontSpec::default_wght_300_700();
+    let font_bytes = build_variable_font(
+        &var_entries,
+        &ivs_list,
+        &font_opts,
+        &vf_spec,
+        format.font_format(),
+    )?;
+    if let Some(p) = out_path {
+        if let Some(parent) = p.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(p, &font_bytes)?;
+    }
+
+    let mut verification_report = None;
+    let mut raster_parity_report = None;
+    if verify {
+        let rep = verify_font_with_gids(&font_bytes, &expected_cmap_gids, &expected_ivs_gids)?;
+        if rep.checked_cmap_failed > 0
+            || rep.checked_ivs_failed > 0
+            || rep.outline_draw_errors > 0
+            || rep.hinted_draw_errors > 0
+            || rep.non_finite_coords > 0
+        {
+            return Err(format!(
+                "variable font verification failed for {out_label}: cmap_failed={}, ivs_failed={}, draw_errors={}, hinted_draw_errors={}, non_finite={}",
+                rep.checked_cmap_failed,
+                rep.checked_ivs_failed,
+                rep.outline_draw_errors,
+                rep.hinted_draw_errors,
+                rep.non_finite_coords
+            )
+            .into());
+        }
+        let vr = rep.variable.as_ref().ok_or_else(|| {
+            format!("missing variable font tables (fvar/avar/STAT/HVAR) in {out_label}")
+        })?;
+        if vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0 {
+            return Err(format!(
+                "variable font sweep verification failed for {out_label}: sampled_draw_errors={}, sampled_non_finite={}",
+                vr.sampled_draw_errors, vr.sampled_non_finite_coords
+            )
+            .into());
+        }
+        if let Some(ref v) = rep.vertical {
+            let expect_vorg = matches!(format.font_format(), FontFormat::Otf);
+            if v.gsub_invalid_target_gids > 0
+                || (v.has_vorg && !v.vorg_sorted_ok)
+                || v.has_vorg != expect_vorg
+            {
+                return Err(format!(
+                    "variable font vertical verification failed for {out_label}: has_vorg={} (expected {expect_vorg}), vorg_sorted_ok={}, gsub_invalid_targets={}",
+                    v.has_vorg, v.vorg_sorted_ok, v.gsub_invalid_target_gids
+                )
+                .into());
+            }
+        }
+        if let Some(ref g) = rep.gpos
+            && g.present
+            && (g.invalid_gids > 0
+                || !g.scripts_sorted
+                || !g.features_sorted
+                || !g.os2_max_context_valid)
+        {
+            return Err(format!(
+                "variable font GPOS verification failed for {out_label}: invalid_gids={}, scripts_sorted={}, features_sorted={}, os2_max_context={} (valid={})",
+                g.invalid_gids,
+                g.scripts_sorted,
+                g.features_sorted,
+                g.os2_max_context,
+                g.os2_max_context_valid
+            )
+            .into());
+        }
+
+        let non_empty: Vec<(u16, &GlyphEntry)> = default_entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !e.path.elements().is_empty())
+            .map(|(i, e)| ((i + 1) as u16, e))
+            .collect();
+        let mut parity_samples: Vec<(u16, &str, &BezPath)> = Vec::new();
+        if !non_empty.is_empty() {
+            let target_n = 64usize.min(non_empty.len());
+            for i in 0..target_n {
+                let idx = (i * non_empty.len()) / target_n;
+                let (gid, e) = non_empty[idx];
+                parity_samples.push((gid, e.name.as_str(), &e.path));
+            }
+        }
+        let parity = verify_font_raster_parity_by_gid(&font_bytes, &parity_samples, 128)?;
+        if parity.sample_count > 0 && (parity.mean_iou < 0.95 || parity.min_iou < 0.85) {
+            return Err(format!(
+                "variable font raster parity below threshold for {out_label}: mean_iou={:.4}, min_iou={:.4} (worst={:?})",
+                parity.mean_iou, parity.min_iou, parity.worst_glyph
+            )
+            .into());
+        }
+        println!(
+            "  Verified {out_label}: format={}, {} glyphs, cmap={}, ivs={}, halfwidth={}, draw_err=0, hinted_err=0, parity mean={:.4} min={:.4}",
+            rep.outline_format,
+            rep.num_glyphs,
+            rep.cmap_mappings,
+            rep.ivs_mappings,
+            rep.halfwidth_glyphs,
+            parity.mean_iou,
+            parity.min_iou,
+        );
+        println!(
+            "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err=0, incompatible_parts={incompatible_parts}",
+            vr.axes, vr.instance_count, vr.has_avar, vr.has_stat, vr.has_hvar, vr.has_vvar, vr.has_gvar, vr.has_cff2,
+        );
+        verification_report = Some(rep);
+        raster_parity_report = Some(parity);
+    }
+
+    let elapsed = t0.elapsed().as_secs_f64();
+    println!(
+        "Built {out_label} [VF {}, cff_hint={}, incompatible_parts={incompatible_parts}] ({} glyphs, {} cmap, {} IVS, {} vert, {} bytes, {:.2}s)",
+        format.volume_ext(),
+        cff_hinting.as_str(),
+        default_entries.len() + 1,
+        expected_cmap_gids.len(),
+        ivs_list.len(),
+        vertical_subst_count,
+        font_bytes.len(),
+        elapsed
+    );
+
+    let substitution_summary = subst_builder.map(|sb| sb.finish(validation_diagnostics.to_vec()));
+    let substituted_glyph_count = substitution_summary
+        .as_ref()
+        .map(|s| s.affected_glyph_count);
+
+    let manifest = VolumeManifest {
+        volume_name: volume_name.to_string(),
+        style: match style {
+            CliStyle::Mincho => "mincho".to_string(),
+            CliStyle::Gothic => "gothic".to_string(),
+        },
+        format: format.volume_ext().to_string(),
+        tt_hinting: "none".to_string(),
+        cff_hinting: cff_hinting.as_str().to_string(),
+        cff_keying: cff_keying.as_str().to_string(),
+        cff_simplify: false,
+        cff_subroutinize: false,
+        vertical_mode: vertical.as_str().to_string(),
+        gpos_mode: gpos_mode.as_str().to_string(),
+        latin_metrics: latin_metrics.as_str().to_string(),
+        vertical_glyphs_added,
+        vertical_subst_count,
+        units_per_em: upem,
+        set_kind: set_kind.to_string(),
+        ttf_path: out_label,
+        family_name: family_en,
+        family_name_ja: family_ja,
+        version_str,
+        glyph_count: default_entries.len() + 1,
+        character_glyph_count: default_entries.len(),
+        empty_glyphs,
+        cmap_count: expected_cmap_gids.len(),
+        ivs_count: ivs_list.len(),
+        halfwidth_glyphs,
+        fullwidth_glyphs,
+        zero_or_other_width_glyphs,
+        versioned_history_glyphs,
+        missing_ref_glyphs,
+        overlap_removal_enabled: false,
+        overlap_removed_count: 0,
+        overlap_fallback_count: 0,
+        overlap_fallback_samples: Vec::new(),
+        provenance_counts,
+        substituted_glyph_count,
+        substitution_summary,
+        variable: true,
+        variable_incompatible_parts: incompatible_parts,
         file_bytes: font_bytes.len(),
         build_seconds: elapsed,
         verification: verification_report,
@@ -1714,13 +2465,109 @@ fn suffixed_part_path(base: &Path, part_idx: usize) -> PathBuf {
     base.with_file_name(format!("{stem}-Part{}.{ext}", part_idx + 1))
 }
 
+#[allow(clippy::too_many_arguments)]
+fn build_volume_dispatch(
+    store: &MemoryGlyphStore,
+    ai_frozen: Option<&MemoryGlyphStore>,
+    active_profile: Option<&ResolvedPartProfile>,
+    validation_diagnostics: &[ProfileDiagnostic],
+    render_cfg: Option<&StyleRenderConfig>,
+    var_cfg: Option<&VariableRenderConfig>,
+    style: CliStyle,
+    format: CliFontFormat,
+    tt_hinting: CliTrueTypeHinting,
+    cff_hinting: CliCffHinting,
+    cff_keying: CliCffKeying,
+    cff_simplify: bool,
+    cff_subroutinize: bool,
+    vertical: CliVerticalMode,
+    gpos_mode: CliGposMode,
+    latin_metrics: CliLatinMetrics,
+    set_kind: &str,
+    volume_name: &str,
+    out_ttf: Option<&Path>,
+    targets: Vec<GlyphTarget>,
+    unmatched_count: usize,
+    family_en: String,
+    family_ja: Option<String>,
+    version_str: String,
+    remove_overlaps: bool,
+    verify: bool,
+) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    if let Some(vc) = var_cfg {
+        build_single_variable_volume(
+            store,
+            ai_frozen,
+            active_profile,
+            validation_diagnostics,
+            vc,
+            style,
+            format,
+            cff_hinting,
+            cff_keying,
+            vertical,
+            gpos_mode,
+            latin_metrics,
+            set_kind,
+            volume_name,
+            out_ttf,
+            targets,
+            unmatched_count,
+            family_en,
+            family_ja,
+            version_str,
+            verify,
+        )
+    } else {
+        let rc = render_cfg.expect("static StyleRenderConfig");
+        build_single_volume(
+            store,
+            ai_frozen,
+            active_profile,
+            validation_diagnostics,
+            rc,
+            style,
+            format,
+            tt_hinting,
+            cff_hinting,
+            cff_keying,
+            cff_simplify,
+            cff_subroutinize,
+            vertical,
+            gpos_mode,
+            latin_metrics,
+            set_kind,
+            volume_name,
+            out_ttf,
+            targets,
+            unmatched_count,
+            family_en,
+            family_ja,
+            version_str,
+            remove_overlaps,
+            verify,
+        )
+    }
+}
+
 pub fn run_build_font(
     args: BuildFontArgs,
     mincho_params: Option<MinchoParams>,
     gothic_params: Option<GothicParams>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if args.variable {
+        if args.remove_overlaps {
+            return Err(
+                "--variable cannot be combined with --remove-overlaps (requires point-compatible masters)"
+                    .into(),
+            );
+        }
+        if args.weight != crate::weight::Weight::Regular {
+            return Err("--variable builds all weights 300..700; omit --weight or pass regular".into());
+        }
+    }
+
     let total_t0 = Instant::now();
-    let ink = crate::weight::Config::new(args.weight, args.style == CliStyle::Gothic)?;
     let mut store = load_dump_with_history(&args.dump)?;
 
     let (ai_match_kinds, ai_frozen) = if let Some(ref cat_path) = args.ai_catalog {
@@ -1763,20 +2610,45 @@ pub fn run_build_font(
         .map(|p| p.validation.diagnostics.clone())
         .unwrap_or_default();
 
-    let render_cfg = match args.style {
-        CliStyle::Mincho => StyleRenderConfig::Mincho(
-            RenderOptions {
-                params: mincho_params.unwrap_or_default(),
-                max_depth: 12,
-                remove_overlaps: false,
-            },
-            ink,
-        ),
-        CliStyle::Gothic => StyleRenderConfig::Gothic(GothicRenderOptions {
-            params: gothic_params.unwrap_or_default(),
-            max_depth: 12,
-            remove_overlaps: false,
-        }),
+    let (render_cfg, var_cfg) = if args.variable {
+        let vc = match args.style {
+            CliStyle::Mincho => VariableRenderConfig::Mincho(Box::new(
+                MinchoMasterRenderer::new(mincho_params.unwrap_or_default()),
+            )),
+            CliStyle::Gothic => VariableRenderConfig::Gothic(Box::new(
+                GothicMasterRenderer::new(gothic_params.unwrap_or_default()),
+            )),
+        };
+        (None, Some(vc))
+    } else {
+        let rc = match args.style {
+            CliStyle::Mincho => {
+                let ink = crate::weight::Config::new(args.weight, false)?;
+                StyleRenderConfig::Mincho(
+                    RenderOptions {
+                        params: mincho_params.unwrap_or_default(),
+                        max_depth: 12,
+                        remove_overlaps: false,
+                    },
+                    ink,
+                )
+            }
+            CliStyle::Gothic => {
+                let gp = gothic_params_for_weight(
+                    &gothic_params.unwrap_or_default(),
+                    args.weight.metadata().1,
+                );
+                StyleRenderConfig::Gothic(
+                    GothicRenderOptions {
+                        params: gp,
+                        max_depth: 12,
+                        remove_overlaps: false,
+                    },
+                    args.weight,
+                )
+            }
+        };
+        (Some(rc), None)
     };
 
     let default_version = match args.style {
@@ -1812,6 +2684,7 @@ pub fn run_build_font(
         CliStyle::Gothic => "BunsenGothic",
     };
     let prefix = format!("{prefix}{}", args.weight.suffix());
+    let var_suffix = if args.variable { "-VF" } else { "" };
 
     if let Some(ref list_path) = args.glyphs {
         let text = fs::read_to_string(list_path)?;
@@ -1847,12 +2720,13 @@ pub fn run_build_font(
             } else {
                 args.out.clone()
             };
-            let (vol, blob) = build_single_volume(
+            let (vol, blob) = build_volume_dispatch(
                 &store,
                 ai_frozen.as_ref(),
                 active_profile,
                 &validation_diags,
-                &render_cfg,
+                render_cfg.as_ref(),
+                var_cfg.as_ref(),
                 args.style,
                 args.format,
                 args.tt_hinting,
@@ -1903,12 +2777,13 @@ pub fn run_build_font(
                     CliStyle::Mincho => "Moji KAGE Mincho".to_string(),
                     CliStyle::Gothic => "Moji KAGE Gothic".to_string(),
                 });
-                let (vol, blob) = build_single_volume(
+                let (vol, blob) = build_volume_dispatch(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
                     &validation_diags,
-                    &render_cfg,
+                    render_cfg.as_ref(),
+                    var_cfg.as_ref(),
                     args.style,
                     args.format,
                     args.tt_hinting,
@@ -1960,12 +2835,13 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
-                    let (vol, blob) = build_single_volume(
+                    let (vol, blob) = build_volume_dispatch(
                         &store,
                         ai_frozen.as_ref(),
                         active_profile,
                         &validation_diags,
-                        &render_cfg,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
                         args.style,
                         args.format,
                         args.tt_hinting,
@@ -2024,12 +2900,13 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
-                    let (vol, blob) = build_single_volume(
+                    let (vol, blob) = build_volume_dispatch(
                         &store,
                         ai_frozen.as_ref(),
                         active_profile,
                         &validation_diags,
-                        &render_cfg,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
                         args.style,
                         args.format,
                         args.tt_hinting,
@@ -2100,13 +2977,14 @@ pub fn run_build_font(
                     (None, CliStyle::Mincho) => Some("文選明朝 MJ".to_string()),
                     (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
                 };
-                let mj_out = args.out.join(format!("{prefix}-MJ.{ext}"));
-                let (mj_vol, mj_blob) = build_single_volume(
+                let mj_out = args.out.join(format!("{prefix}-MJ{var_suffix}.{ext}"));
+                let (mj_vol, mj_blob) = build_volume_dispatch(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
                     &validation_diags,
-                    &render_cfg,
+                    render_cfg.as_ref(),
+                    var_cfg.as_ref(),
                     args.style,
                     args.format,
                     args.tt_hinting,
@@ -2148,13 +3026,14 @@ pub fn run_build_font(
                     (None, CliStyle::Mincho) => Some("文選明朝 GJ".to_string()),
                     (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
                 };
-                let gj_out = args.out.join(format!("{prefix}-GJ.{ext}"));
-                let (gj_vol, gj_blob) = build_single_volume(
+                let gj_out = args.out.join(format!("{prefix}-GJ{var_suffix}.{ext}"));
+                let (gj_vol, gj_blob) = build_volume_dispatch(
                     &store,
                     ai_frozen.as_ref(),
                     active_profile,
                     &validation_diags,
-                    &render_cfg,
+                    render_cfg.as_ref(),
+                    var_cfg.as_ref(),
                     args.style,
                     args.format,
                     args.tt_hinting,
@@ -2188,7 +3067,7 @@ pub fn run_build_font(
             let col_path = if otc_file_arg {
                 args.out.clone()
             } else if args.set == CliFontSet::All && args.glyphs.is_none() {
-                args.out.join(format!("{prefix}.{col_ext}"))
+                args.out.join(format!("{prefix}{var_suffix}.{col_ext}"))
             } else if args.out.extension().is_some() {
                 args.out.with_extension(col_ext)
             } else {
@@ -2216,14 +3095,18 @@ pub fn run_build_font(
                                 || !g.features_sorted
                                 || !g.os2_max_context_valid)
                     });
+                    let var_bad = f.variable.as_ref().is_some_and(|vr| {
+                        vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0
+                    });
                     if f.outline_draw_errors > 0
                         || f.hinted_draw_errors > 0
                         || f.non_finite_coords > 0
                         || vert_bad
                         || gpos_bad
+                        || var_bad
                     {
                         return Err(format!(
-                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
+                            "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}, var_bad={var_bad}",
                             col_path.display(),
                             f.outline_draw_errors,
                             f.hinted_draw_errors,
@@ -2261,8 +3144,11 @@ pub fn run_build_font(
 
     let manifest_path = args.manifest.unwrap_or_else(|| {
         if args.set == CliFontSet::All && args.glyphs.is_none() && !otc_file_arg {
-            args.out
-                .join(format!("manifest{}.json", args.weight.suffix()))
+            args.out.join(if args.variable {
+                "manifest-vf.json".to_string()
+            } else {
+                format!("manifest{}.json", args.weight.suffix())
+            })
         } else {
             let s = args.out.to_string_lossy();
             PathBuf::from(format!("{s}.manifest.json"))
@@ -2273,6 +3159,7 @@ pub fn run_build_font(
     let full_manifest = FontBuildManifest {
         weight: args.weight,
         weight_class: args.weight.metadata().1,
+        variable: args.variable,
         style: match args.style {
             CliStyle::Mincho => "mincho".to_string(),
             CliStyle::Gothic => "gothic".to_string(),
@@ -2399,6 +3286,21 @@ pub fn run_verify_font(
                     g.os2_max_context
                 );
             }
+            if let Some(ref vr) = face.variable {
+                println!(
+                    "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err={}, sampled_non_finite={}",
+                    vr.axes,
+                    vr.instance_count,
+                    vr.has_avar,
+                    vr.has_stat,
+                    vr.has_hvar,
+                    vr.has_vvar,
+                    vr.has_gvar,
+                    vr.has_cff2,
+                    vr.sampled_draw_errors,
+                    vr.sampled_non_finite_coords
+                );
+            }
         }
 
         if let Some(out_path) = json_out {
@@ -2422,14 +3324,19 @@ pub fn run_verify_font(
                         || !g.features_sorted
                         || !g.os2_max_context_valid)
             });
+            let var_bad = face
+                .variable
+                .as_ref()
+                .is_some_and(|vr| vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0);
             if face.outline_draw_errors > 0
                 || face.hinted_draw_errors > 0
                 || face.non_finite_coords > 0
                 || vert_bad
                 || gpos_bad
+                || var_bad
             {
                 return Err(format!(
-                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
+                    "collection verification failed at face {idx}: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}, var_bad={var_bad}",
                     face.outline_draw_errors, face.hinted_draw_errors, face.non_finite_coords
                 )
                 .into());
@@ -2517,6 +3424,21 @@ pub fn run_verify_font(
             g.os2_max_context
         );
     }
+    if let Some(ref vr) = report.variable {
+        println!(
+            "  variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err={}, sampled_non_finite={}",
+            vr.axes,
+            vr.instance_count,
+            vr.has_avar,
+            vr.has_stat,
+            vr.has_hvar,
+            vr.has_vvar,
+            vr.has_gvar,
+            vr.has_cff2,
+            vr.sampled_draw_errors,
+            vr.sampled_non_finite_coords
+        );
+    }
     println!(
         "  OS/2 ulUnicodeRange: [0x{:08x}, 0x{:08x}, 0x{:08x}, 0x{:08x}]",
         report.os2_unicode_ranges[0],
@@ -2549,14 +3471,19 @@ pub fn run_verify_font(
                 || !g.features_sorted
                 || !g.os2_max_context_valid)
     });
+    let var_bad = report
+        .variable
+        .as_ref()
+        .is_some_and(|vr| vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0);
     if report.outline_draw_errors > 0
         || report.hinted_draw_errors > 0
         || report.non_finite_coords > 0
         || vert_bad
         || gpos_bad
+        || var_bad
     {
         return Err(format!(
-            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}",
+            "font verification failed: outline_draw_errors={}, hinted_draw_errors={}, non_finite_coords={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}, var_bad={var_bad}",
             report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
         )
         .into());
@@ -3373,6 +4300,7 @@ mod tests {
                 vertical: CliVerticalMode::Auto,
                 gpos: CliGposMode::Auto,
                 latin_metrics: CliLatinMetrics::Proportional,
+                variable: false,
                 pack_otc: false,
                 set: CliFontSet::Sample,
                 limit: None,
@@ -3669,6 +4597,351 @@ mod tests {
         assert_eq!(m_none.gpos_mode, "none");
         assert_eq!(m_none.latin_metrics, "halfwidth");
         assert!(!m_none.verification.as_ref().unwrap().gpos.as_ref().unwrap().present);
+    }
+
+    #[test]
+    fn run_build_font_variable_ttf_otf_and_otc_with_verify() {
+        use skrifa::MetadataProvider;
+        use skrifa::raw::{FontRef, TableProvider};
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-cli-vf-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&out_dir);
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+
+        fs::write(
+            &dump_path,
+            "u4e00 | 一 | 1:0:0:20:100:180:100\n\
+             u6c38 | 永 | 1:0:0:85:16:108:38$1:21:0:35:68:95:68$1:0:4:95:68:95:180$2:32:7:95:180:82:176:65:165$2:0:0:22:105:48:98:68:90$2:7:0:68:90:48:135:20:162$2:22:0:160:62:135:85:110:104$2:0:8:95:95:130:136:175:165\n\
+             u300c | 「 | 1:0:2:105:22:178:22$1:0:0:105:22:105:178\n\
+             u300c-vert | u300c-vert | 1:0:2:22:105:22:178$1:0:0:22:105:178:105\n",
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu6c38\n").unwrap();
+
+        let mk_args = |out: PathBuf,
+                       manifest: PathBuf,
+                       style: CliStyle,
+                       format: CliFontFormat,
+                       variable: bool,
+                       weight: crate::weight::Weight,
+                       remove_overlaps: bool| BuildFontArgs {
+            weight,
+            dump: dump_path.clone(),
+            out,
+            glyphs: Some(glyphs_path.clone()),
+            ipamj: None,
+            acgjm: None,
+            ai_catalog: None,
+            overlay_kage: None,
+            parts_config: None,
+            parts_profile: None,
+            params: None,
+            style,
+            format,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: false,
+            cff_subroutinize: false,
+            vertical: CliVerticalMode::Auto,
+            gpos: CliGposMode::Auto,
+            latin_metrics: CliLatinMetrics::Proportional,
+            variable,
+            pack_otc: false,
+            set: CliFontSet::Sample,
+            limit: None,
+            family: Some("Bunsen VF Test".into()),
+            family_ja: None,
+            version_str: Some("Version 0.9.0".into()),
+            remove_overlaps,
+            manifest: Some(manifest),
+            verify: true,
+        };
+
+        // 1. Variable TrueType (glyf + gvar) for Mincho
+        let ttf_out = out_dir.join("mincho-vf.ttf");
+        let ttf_mf = out_dir.join("mincho-vf-ttf.manifest.json");
+        let ttf_vjson = out_dir.join("mincho-vf-ttf.verify.json");
+        run_build_font(
+            mk_args(
+                ttf_out.clone(),
+                ttf_mf.clone(),
+                CliStyle::Mincho,
+                CliFontFormat::Ttf,
+                true,
+                crate::weight::Weight::Regular,
+                false,
+            ),
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+        run_verify_font(&ttf_out, Some(&ttf_vjson)).unwrap();
+        let ttf_mf_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&ttf_mf).unwrap()).unwrap();
+        assert_eq!(ttf_mf_v["variable"], true);
+        assert_eq!(ttf_mf_v["volumes"][0]["variable"], true);
+        assert_eq!(ttf_mf_v["volumes"][0]["variable_incompatible_parts"], 0);
+        let ttf_v_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&ttf_vjson).unwrap()).unwrap();
+        assert_eq!(ttf_v_v["outline_format"], "glyf");
+        assert_eq!(ttf_v_v["empty_glyphs"], 0);
+        assert_eq!(ttf_v_v["variable"]["has_gvar"], true);
+        assert_eq!(ttf_v_v["variable"]["has_vvar"], true);
+        assert_eq!(ttf_v_v["variable"]["sampled_draw_errors"], 0);
+
+        // 2. Variable CFF2 OTF for Gothic
+        let otf_out = out_dir.join("gothic-vf.otf");
+        let otf_mf = out_dir.join("gothic-vf-otf.manifest.json");
+        let otf_vjson = out_dir.join("gothic-vf-otf.verify.json");
+        run_build_font(
+            mk_args(
+                otf_out.clone(),
+                otf_mf.clone(),
+                CliStyle::Gothic,
+                CliFontFormat::Otf,
+                true,
+                crate::weight::Weight::Regular,
+                false,
+            ),
+            None,
+            Some(GothicParams::default()),
+        )
+        .unwrap();
+        run_verify_font(&otf_out, Some(&otf_vjson)).unwrap();
+        let otf_v_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&otf_vjson).unwrap()).unwrap();
+        assert_eq!(otf_v_v["outline_format"], "cff2");
+        assert_eq!(otf_v_v["empty_glyphs"], 0);
+        assert_eq!(otf_v_v["variable"]["has_cff2"], true);
+        assert_eq!(otf_v_v["variable"]["has_vvar"], true);
+        assert_eq!(otf_v_v["variable"]["sampled_draw_errors"], 0);
+        let otf_bytes = fs::read(&otf_out).unwrap();
+        let font = FontRef::new(&otf_bytes).unwrap();
+        assert!(
+            font.fvar().is_ok()
+                && font.avar().is_ok()
+                && font.stat().is_ok()
+                && font.hvar().is_ok()
+                && font.vvar().is_ok()
+        );
+        assert_eq!(font.axes().len(), 1);
+
+        // 3. Variable CFF2 OTC for Mincho
+        let otc_out = out_dir.join("mincho-vf.otc");
+        let otc_mf = out_dir.join("mincho-vf-otc.manifest.json");
+        let otc_vjson = out_dir.join("mincho-vf-otc.verify.json");
+        run_build_font(
+            mk_args(
+                otc_out.clone(),
+                otc_mf.clone(),
+                CliStyle::Mincho,
+                CliFontFormat::Otc,
+                true,
+                crate::weight::Weight::Regular,
+                false,
+            ),
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+        run_verify_font(&otc_out, Some(&otc_vjson)).unwrap();
+        let otc_v_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&otc_vjson).unwrap()).unwrap();
+        assert_eq!(otc_v_v["faces"][0]["outline_format"], "cff2");
+        assert_eq!(otc_v_v["faces"][0]["empty_glyphs"], 0);
+        assert_eq!(otc_v_v["faces"][0]["variable"]["has_cff2"], true);
+
+        // 4. Reject --variable + --remove-overlaps and --variable + --weight bold
+        assert!(
+            run_build_font(
+                mk_args(
+                    out_dir.join("bad1.otf"),
+                    out_dir.join("bad1.json"),
+                    CliStyle::Mincho,
+                    CliFontFormat::Otf,
+                    true,
+                    crate::weight::Weight::Regular,
+                    true,
+                ),
+                Some(MinchoParams::default()),
+                None,
+            )
+            .is_err()
+        );
+        assert!(
+            run_build_font(
+                mk_args(
+                    out_dir.join("bad2.otf"),
+                    out_dir.join("bad2.json"),
+                    CliStyle::Mincho,
+                    CliFontFormat::Otf,
+                    true,
+                    crate::weight::Weight::Bold,
+                    false,
+                ),
+                Some(MinchoParams::default()),
+                None,
+            )
+            .is_err()
+        );
+
+        let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn run_build_font_static_mincho_bold_and_gothic_weights() {
+        use kurbo::Affine;
+        use moji_kage_engine::raster::rasterize_path_u8;
+        use skrifa::raw::{FontRef, TableProvider};
+
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-cli-weights-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&out_dir);
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+
+        fs::write(
+            &dump_path,
+            "u4e00 | 一 | 1:0:0:20:100:180:100\n\
+             u56fd | 国 | 1:0:0:28:22:28:182$1:0:2:28:22:172:22$1:0:2:172:22:172:182$1:0:0:28:175:172:175$1:0:0:52:60:148:60$1:0:0:100:60:100:140\n",
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu56fd\n").unwrap();
+
+        let build_static = |name: &str, style: CliStyle, weight: crate::weight::Weight| {
+            let out_otf = out_dir.join(format!("{name}.otf"));
+            let mf = out_dir.join(format!("{name}.manifest.json"));
+            run_build_font(
+                BuildFontArgs {
+                    weight,
+                    dump: dump_path.clone(),
+                    out: out_otf.clone(),
+                    glyphs: Some(glyphs_path.clone()),
+                    ipamj: None,
+                    acgjm: None,
+                    ai_catalog: None,
+                    overlay_kage: None,
+                    parts_config: None,
+                    parts_profile: None,
+                    params: None,
+                    style,
+                    format: CliFontFormat::Otf,
+                    tt_hinting: CliTrueTypeHinting::None,
+                    cff_hinting: CliCffHinting::Auto,
+                    cff_keying: CliCffKeying::Cid,
+                    cff_simplify: true,
+                    cff_subroutinize: true,
+                    vertical: CliVerticalMode::Auto,
+                    gpos: CliGposMode::Auto,
+                    latin_metrics: CliLatinMetrics::Proportional,
+                    variable: false,
+                    pack_otc: false,
+                    set: CliFontSet::Sample,
+                    limit: None,
+                    family: Some("Bunsen Static Weight Test".into()),
+                    family_ja: None,
+                    version_str: Some("Version 0.9.0".into()),
+                    remove_overlaps: false,
+                    manifest: Some(mf.clone()),
+                    verify: true,
+                },
+                (style == CliStyle::Mincho).then(MinchoParams::default),
+                (style == CliStyle::Gothic).then(GothicParams::default),
+            )
+            .unwrap();
+            let mf_v: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&mf).unwrap()).unwrap();
+            (mf_v, fs::read(&out_otf).unwrap())
+        };
+
+        let (m_reg_mf, m_reg_bytes) =
+            build_static("mincho-reg", CliStyle::Mincho, crate::weight::Weight::Regular);
+        let (m_bold_mf, m_bold_bytes) =
+            build_static("mincho-bold", CliStyle::Mincho, crate::weight::Weight::Bold);
+        assert_eq!(m_reg_mf["weight_class"], 400);
+        assert_eq!(m_bold_mf["weight_class"], 700);
+        assert_eq!(m_bold_mf["variable"], false);
+        assert_eq!(
+            FontRef::new(&m_bold_bytes)
+                .unwrap()
+                .os2()
+                .unwrap()
+                .us_weight_class(),
+            700
+        );
+
+        let (g_light_mf, g_light_bytes) =
+            build_static("gothic-light", CliStyle::Gothic, crate::weight::Weight::Light);
+        let (g_reg_mf, g_reg_bytes) =
+            build_static("gothic-reg", CliStyle::Gothic, crate::weight::Weight::Regular);
+        let (g_bold_mf, g_bold_bytes) =
+            build_static("gothic-bold", CliStyle::Gothic, crate::weight::Weight::Bold);
+        assert_eq!(g_light_mf["weight_class"], 300);
+        assert_eq!(g_reg_mf["weight_class"], 400);
+        assert_eq!(g_bold_mf["weight_class"], 700);
+
+        let raster_ink = |bytes: &[u8]| -> u64 {
+            let f = FontRef::new(bytes).unwrap();
+            let upem = f64::from(f.head().unwrap().units_per_em());
+            let asc = f64::from(f.hhea().unwrap().ascender().to_i16());
+            let og = skrifa::MetadataProvider::outline_glyphs(&f)
+                .get(skrifa::GlyphId::new(2))
+                .unwrap();
+            struct BezPen(BezPath);
+            impl skrifa::outline::OutlinePen for BezPen {
+                fn move_to(&mut self, x: f32, y: f32) {
+                    self.0.move_to((f64::from(x), f64::from(y)));
+                }
+                fn line_to(&mut self, x: f32, y: f32) {
+                    self.0.line_to((f64::from(x), f64::from(y)));
+                }
+                fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+                    self.0.quad_to(
+                        (f64::from(cx), f64::from(cy)),
+                        (f64::from(x), f64::from(y)),
+                    );
+                }
+                fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+                    self.0.curve_to(
+                        (f64::from(cx0), f64::from(cy0)),
+                        (f64::from(cx1), f64::from(cy1)),
+                        (f64::from(x), f64::from(y)),
+                    );
+                }
+                fn close(&mut self) {
+                    self.0.close_path();
+                }
+            }
+            let mut pen = BezPen(BezPath::new());
+            og.draw(
+                skrifa::outline::DrawSettings::unhinted(
+                    skrifa::instance::Size::unscaled(),
+                    skrifa::instance::LocationRef::default(),
+                ),
+                &mut pen,
+            )
+            .unwrap();
+            assert!(!pen.0.elements().is_empty(), "drawn glyph 2 is empty");
+            let kage_scale = 200.0 / upem;
+            pen.0.apply_affine(
+                Affine::scale_non_uniform(kage_scale, -kage_scale)
+                    * Affine::translate((0.0, -asc)),
+            );
+            rasterize_path_u8(&pen.0, 160)
+                .iter()
+                .map(|&v| u64::from(v))
+                .sum()
+        };
+        assert!(raster_ink(&m_reg_bytes) < raster_ink(&m_bold_bytes));
+        assert!(raster_ink(&g_light_bytes) < raster_ink(&g_reg_bytes));
+        assert!(raster_ink(&g_reg_bytes) < raster_ink(&g_bold_bytes));
+
+        let _ = fs::remove_dir_all(&out_dir);
     }
 }
 

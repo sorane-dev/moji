@@ -76,7 +76,7 @@ fn is_finite_point(p: Point) -> bool {
 }
 
 #[inline]
-fn round_i16(name: &str, v: f64, axis: &str) -> Result<i16, FontBuildError> {
+pub(crate) fn round_i16(name: &str, v: f64, axis: &str) -> Result<i16, FontBuildError> {
     if !v.is_finite() {
         return Err(FontBuildError::InvalidGlyph {
             name: name.to_string(),
@@ -94,7 +94,7 @@ fn round_i16(name: &str, v: f64, axis: &str) -> Result<i16, FontBuildError> {
 }
 
 #[inline]
-fn round_pt(name: &str, p: Point) -> Result<IPoint, FontBuildError> {
+pub(crate) fn round_pt(name: &str, p: Point) -> Result<IPoint, FontBuildError> {
     Ok(IPoint {
         x: round_i16(name, p.x, "x")?,
         y: round_i16(name, p.y, "y")?,
@@ -1096,7 +1096,7 @@ fn encode_charstring_items(
 }
 
 #[inline]
-fn push_dict_int_compact(out: &mut Vec<u8>, v: i32) {
+pub(crate) fn push_dict_int_compact(out: &mut Vec<u8>, v: i32) {
     if (-107..=107).contains(&v) {
         out.push((v + 139) as u8);
     } else if (108..=1131).contains(&v) {
@@ -1117,12 +1117,12 @@ fn push_dict_int_compact(out: &mut Vec<u8>, v: i32) {
 }
 
 #[inline]
-fn push_dict_i32_fixed5(out: &mut Vec<u8>, v: i32) {
+pub(crate) fn push_dict_i32_fixed5(out: &mut Vec<u8>, v: i32) {
     out.push(29);
     out.extend_from_slice(&v.to_be_bytes());
 }
 
-fn push_dict_bcd_ascii(out: &mut Vec<u8>, s: &str) {
+pub(crate) fn push_dict_bcd_ascii(out: &mut Vec<u8>, s: &str) {
     out.push(0x1E);
     let mut nibbles: Vec<u8> = Vec::with_capacity(s.len() + 2);
     let bytes = s.as_bytes();
@@ -1155,7 +1155,7 @@ fn push_dict_bcd_ascii(out: &mut Vec<u8>, s: &str) {
     }
 }
 
-fn format_inv_upem_sci(upem: u16) -> String {
+pub(crate) fn format_inv_upem_sci(upem: u16) -> String {
     let v = 1.0 / f64::from(upem.max(1));
     let raw = format!("{v:.8e}");
     let (mant, exp_str) = raw.split_once('e').unwrap_or((&raw, "0"));
@@ -1288,7 +1288,7 @@ fn encode_charset_from_sids(sids_without_notdef: &[u16]) -> Vec<u8> {
     }
 }
 
-fn push_dict_delta_array(out: &mut Vec<u8>, values: &[i32]) {
+pub(crate) fn push_dict_delta_array(out: &mut Vec<u8>, values: &[i32]) {
     let mut prev = 0i32;
     for &v in values {
         push_dict_int_compact(out, v - prev);
@@ -1306,7 +1306,7 @@ pub(crate) struct CffFdSpec {
     pub local_subrs: Vec<Vec<u8>>,
 }
 
-fn encode_fd_select(glyph_fds: &[u8]) -> Vec<u8> {
+pub(crate) fn encode_fd_select(glyph_fds: &[u8]) -> Vec<u8> {
     if glyph_fds.is_empty() {
         return Vec::new();
     }
