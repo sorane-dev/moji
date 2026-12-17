@@ -1,4 +1,4 @@
-//! OpenType `CFF2` Variable Font builder (native cubic Type 2 CharStrings + `blend` + `vstore`).
+//! OpenType `CFF2` Variable Font builder (native cubic Type 2 CharStrings + `blend` + `vstore` + `GlobalSubrs`/`LocalSubrs`).
 
 use std::collections::HashMap;
 
@@ -13,17 +13,22 @@ use write_fonts::types::{Tag, Version16Dot16};
 use crate::FontBuildError;
 use crate::builder::{FontBuildOptions, build_shared_tables, notdef_kage_path};
 use crate::cff::{
-    CffGlyphData, CffKeying, IPoint, bezpath_to_cff_glyph_configured, encode_fd_select,
-    format_inv_upem_sci, push_dict_bcd_ascii, push_dict_delta_array, push_dict_i32_fixed5,
-    push_dict_int_compact, push_t2_int, round_pt,
+    CffGlyphData, CffKeying, IPoint, QuantContour, QuantSeg, bezpath_to_cff_glyph_configured,
+    encode_fd_select, format_inv_upem_sci, push_dict_bcd_ascii, push_dict_delta_array,
+    push_dict_i32_fixed5, push_dict_int_compact, push_t2_int, round_pt,
 };
 use crate::cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
+use crate::cff_simplify::{cleanup_quant_contours_synced, simplify_em_subpaths_synced};
+use crate::cff_subr::t2_int_len;
+use crate::cff2_subr::subroutinize_cff2_charstrings;
 use crate::metrics::FontMetrics;
 use crate::variable::{
     VariableFontSpec, VariableGlyphEntry, append_variable_name_records, build_avar_table,
     build_fvar_table, build_hvar_table, build_stat_table, build_vvar_table,
 };
 use crate::vertical::build_vorg_table;
+
+pub(crate) const MAX_INLINE_REGIONS: usize = 4;
 
 #[inline]
 fn is_finite_point(p: Point) -> bool {
@@ -73,79 +78,113 @@ pub(crate) fn encode_cff2_index(items: &[&[u8]]) -> Vec<u8> {
     out
 }
 
-#[inline]
-fn t2_int_len(v: i32) -> usize {
-    if (-107..=107).contains(&v) {
-        1
-    } else if (-1131..=1131).contains(&v) {
-        2
-    } else {
-        3
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct BlendedVal {
+    pub(crate) base: i16,
+    pub(crate) deltas: [i16; MAX_INLINE_REGIONS],
+    pub(crate) num_regions: u8,
 }
 
-#[derive(Clone)]
-struct BlendedArg {
-    base: i32,
-    deltas: Vec<i32>,
-}
-
-impl BlendedArg {
-    fn from_master_vals(vals: &[i32], def_idx: usize, spec: &VariableFontSpec) -> Self {
-        let base = vals[def_idx];
-        let deltas = spec
-            .regions
-            .iter()
-            .map(|r| vals[r.master_index] - base)
-            .collect();
-        Self { base, deltas }
+impl BlendedVal {
+    fn from_master_vals(
+        name: &str,
+        vals: &[i32],
+        def_idx: usize,
+        spec: &VariableFontSpec,
+    ) -> Result<Self, FontBuildError> {
+        let nr = spec.regions.len();
+        if nr > MAX_INLINE_REGIONS {
+            return Err(FontBuildError::Build(format!(
+                "CFF2 supports at most {MAX_INLINE_REGIONS} variation regions inline (got {nr})"
+            )));
+        }
+        let base_i32 = vals[def_idx];
+        let base = i16::try_from(base_i32).map_err(|_| FontBuildError::InvalidGlyph {
+            name: name.to_string(),
+            reason: format!("CFF2 base delta {base_i32} exceeds i16 range"),
+        })?;
+        let mut deltas = [0i16; MAX_INLINE_REGIONS];
+        for (slot, region) in deltas.iter_mut().zip(&spec.regions) {
+            let d_i32 = vals[region.master_index] - base_i32;
+            *slot = i16::try_from(d_i32).map_err(|_| FontBuildError::InvalidGlyph {
+                name: name.to_string(),
+                reason: format!("CFF2 region delta {d_i32} exceeds i16 range"),
+            })?;
+        }
+        Ok(Self {
+            base,
+            deltas,
+            num_regions: nr as u8,
+        })
     }
 
     #[inline]
-    fn is_all_zero(&self) -> bool {
-        self.base == 0 && self.deltas.iter().all(|&d| d == 0)
+    pub(crate) fn is_all_zero(&self) -> bool {
+        self.base == 0 && self.deltas[..usize::from(self.num_regions)].iter().all(|&d| d == 0)
+    }
+
+    #[inline]
+    fn deltas_slice(&self) -> &[i16] {
+        &self.deltas[..usize::from(self.num_regions)]
     }
 }
 
-#[allow(clippy::enum_variant_names)]
-enum CompactCff2Op {
-    RMoveTo(BlendedArg, BlendedArg),
-    HMoveTo(BlendedArg),
-    VMoveTo(BlendedArg),
-    RLineTo(BlendedArg, BlendedArg),
-    HLineTo(BlendedArg),
-    VLineTo(BlendedArg),
-    RRCurveTo([BlendedArg; 6]),
-    HVCurveTo([BlendedArg; 4]),
-    VHCurveTo([BlendedArg; 4]),
+#[inline]
+pub(crate) fn blended_val_est_bytes(v: BlendedVal) -> usize {
+    let base_len = t2_int_len(i32::from(v.base));
+    let deltas = v.deltas_slice();
+    if deltas.iter().all(|&d| d == 0) {
+        base_len
+    } else {
+        base_len
+            + deltas
+                .iter()
+                .map(|&d| t2_int_len(i32::from(d)))
+                .sum::<usize>()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Cff2DrawOp {
+    MoveTo(BlendedVal, BlendedVal),
+    Line(BlendedVal, BlendedVal),
+    Curve([BlendedVal; 6]),
 }
 
 /// Losslessly emit blended Type 2 operands using exact 2-state DP over contiguous `blend` runs
 /// (`<= 48` operands per run so `push_t2_int(run_len)` + `blend` always costs 2 bytes and CFF2
 /// stack stays well within 513). Zero-delta operands are kept unblended when shorter.
-fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedArg]) {
+fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedVal]) {
     let m = args.len();
     if m == 0 {
         return;
     }
-    if args[0].deltas.is_empty() {
+    if args[0].num_regions == 0 {
         for arg in args {
-            push_t2_int(out, arg.base);
+            push_t2_int(out, i32::from(arg.base));
+        }
+        return;
+    }
+
+    if m > 64 {
+        for chunk in args.chunks(48) {
+            emit_blended_args(out, chunk);
         }
         return;
     }
 
     const INF: usize = usize::MAX / 4;
-    let mut cost0 = vec![INF; m + 1];
-    let mut cost1 = vec![INF; m + 1];
-    let mut prev0 = vec![false; m + 1];
-    let mut prev1 = vec![false; m + 1];
+    let mut cost0 = [INF; 65];
+    let mut cost1 = [INF; 65];
+    let mut prev0 = [false; 65];
+    let mut prev1 = [false; 65];
     cost0[0] = 0;
 
     for i in 0..m {
-        let bl = t2_int_len(args[i].base);
-        let dl: usize = args[i].deltas.iter().map(|&d| t2_int_len(d)).sum();
-        let all_zero = args[i].deltas.iter().all(|&d| d == 0);
+        let bl = t2_int_len(i32::from(args[i].base));
+        let ds = args[i].deltas_slice();
+        let dl: usize = ds.iter().map(|&d| t2_int_len(i32::from(d))).sum();
+        let all_zero = ds.iter().all(|&d| d == 0);
 
         if all_zero {
             let from0 = cost0[i].saturating_add(bl);
@@ -170,7 +209,7 @@ fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedArg]) {
         }
     }
 
-    let mut is_blended = vec![false; m];
+    let mut is_blended = [false; 64];
     let mut in_blend = cost1[m].saturating_add(2) < cost0[m];
     for i in (1..=m).rev() {
         is_blended[i - 1] = in_blend;
@@ -180,7 +219,7 @@ fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedArg]) {
     let mut i = 0;
     while i < m {
         if !is_blended[i] {
-            push_t2_int(out, args[i].base);
+            push_t2_int(out, i32::from(args[i].base));
             i += 1;
         } else {
             let mut j = i + 1;
@@ -188,11 +227,11 @@ fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedArg]) {
                 j += 1;
             }
             for arg in &args[i..j] {
-                push_t2_int(out, arg.base);
+                push_t2_int(out, i32::from(arg.base));
             }
             for arg in &args[i..j] {
-                for &d in &arg.deltas {
-                    push_t2_int(out, d);
+                for &d in arg.deltas_slice() {
+                    push_t2_int(out, i32::from(d));
                 }
             }
             push_t2_int(out, (j - i) as i32);
@@ -202,22 +241,435 @@ fn emit_blended_args(out: &mut Vec<u8>, args: &[BlendedArg]) {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Cff2Seg {
-    Move(IPoint),
-    Line(IPoint),
-    Curve(IPoint, IPoint, IPoint),
+fn cff2_hv_line_run_len(ops: &[Cff2DrawOp], start: usize, max_len: usize) -> usize {
+    let Some(Cff2DrawOp::Line(dx0, dy0)) = ops.get(start).copied() else {
+        return 0;
+    };
+    let dx0_z = dx0.is_all_zero();
+    let dy0_z = dy0.is_all_zero();
+    if !(dx0_z ^ dy0_z) {
+        return 0;
+    }
+    let start_horiz = dy0_z;
+    let cap = max_len.min(46);
+    let mut len = 1usize;
+    while len < cap {
+        let Some(Cff2DrawOp::Line(dx, dy)) = ops.get(start + len).copied() else {
+            break;
+        };
+        let want_horiz = start_horiz ^ (len % 2 == 1);
+        if (want_horiz && dy.is_all_zero() && !dx.is_all_zero())
+            || (!want_horiz && dx.is_all_zero() && !dy.is_all_zero())
+        {
+            len += 1;
+        } else {
+            break;
+        }
+    }
+    len
 }
 
-/// Encode synchronized multi-master KAGE `BezPath`s into a single CFF2 CharString (cubic curves,
-/// y-up EM coords, PostScript CCW outer winding, zero glyph-width operand, no `endchar`)
-/// plus the quantized default-master bounding box.
-pub(crate) fn encode_cff2_charstring(
+fn cff2_measure_hv_vh(
+    ops: &[Cff2DrawOp],
+    start: usize,
+    start_horiz: bool,
+    max_curves: usize,
+) -> (usize, bool) {
+    let cap = max_curves.min(10);
+    let mut count = 0usize;
+    let mut trailing = false;
+    while count < cap {
+        let Some(Cff2DrawOp::Curve([dx1, dy1, _, _, dx3, dy3])) = ops.get(start + count).copied()
+        else {
+            break;
+        };
+        let horiz = start_horiz ^ (count % 2 == 1);
+        if horiz {
+            if !dy1.is_all_zero() {
+                break;
+            }
+            count += 1;
+            if !dx3.is_all_zero() {
+                trailing = true;
+                break;
+            }
+        } else {
+            if !dx1.is_all_zero() {
+                break;
+            }
+            count += 1;
+            if !dy3.is_all_zero() {
+                trailing = true;
+                break;
+            }
+        }
+    }
+    (count, trailing)
+}
+
+fn cff2_measure_hh_vv(
+    ops: &[Cff2DrawOp],
+    start: usize,
+    is_hh: bool,
+    max_curves: usize,
+) -> (usize, bool) {
+    let cap = max_curves.min(11);
+    if cap == 0 {
+        return (0, false);
+    }
+    let Some(Cff2DrawOp::Curve([dx1, dy1, _, _, dx3, dy3])) = ops.get(start).copied() else {
+        return (0, false);
+    };
+    let (leading_odd, first_ok) = if is_hh {
+        (!dy1.is_all_zero(), dy3.is_all_zero())
+    } else {
+        (!dx1.is_all_zero(), dx3.is_all_zero())
+    };
+    if !first_ok {
+        return (0, false);
+    }
+    let mut count = 1usize;
+    while count < cap {
+        let Some(Cff2DrawOp::Curve([cdx1, cdy1, _, _, cdx3, cdy3])) =
+            ops.get(start + count).copied()
+        else {
+            break;
+        };
+        let ok = if is_hh {
+            cdy1.is_all_zero() && cdy3.is_all_zero()
+        } else {
+            cdx1.is_all_zero() && cdx3.is_all_zero()
+        };
+        if ok {
+            count += 1;
+        } else {
+            break;
+        }
+    }
+    (count, leading_odd)
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Cff2CurveRunKind {
+    Hv { count: usize, trailing: bool },
+    Vh { count: usize, trailing: bool },
+    Hh { count: usize, leading_odd: bool },
+    Vv { count: usize, leading_odd: bool },
+}
+
+impl Cff2CurveRunKind {
+    #[inline]
+    fn count(self) -> usize {
+        match self {
+            Self::Hv { count, .. }
+            | Self::Vh { count, .. }
+            | Self::Hh { count, .. }
+            | Self::Vv { count, .. } => count,
+        }
+    }
+
+    #[inline]
+    fn has_extra(self) -> bool {
+        match self {
+            Self::Hv { trailing, .. } | Self::Vh { trailing, .. } => trailing,
+            Self::Hh { leading_odd, .. } | Self::Vv { leading_odd, .. } => leading_odd,
+        }
+    }
+
+    #[inline]
+    fn saved_args(self) -> usize {
+        self.count() * 2 - usize::from(self.has_extra())
+    }
+}
+
+fn cff2_pick_best_curve_chain(
+    ops: &[Cff2DrawOp],
+    start: usize,
+    allow_single_5arg: bool,
+    max_args: usize,
+) -> Option<Cff2CurveRunKind> {
+    let max_curves = max_args.saturating_sub(1) / 4;
+    if max_curves == 0 {
+        return None;
+    }
+    let (hv_c, hv_t) = cff2_measure_hv_vh(ops, start, true, max_curves);
+    let (vh_c, vh_t) = cff2_measure_hv_vh(ops, start, false, max_curves);
+    let (hh_c, hh_o) = cff2_measure_hh_vv(ops, start, true, max_curves);
+    let (vv_c, vv_o) = cff2_measure_hh_vv(ops, start, false, max_curves);
+
+    let candidates = [
+        Cff2CurveRunKind::Hv {
+            count: hv_c,
+            trailing: hv_t,
+        },
+        Cff2CurveRunKind::Vh {
+            count: vh_c,
+            trailing: vh_t,
+        },
+        Cff2CurveRunKind::Hh {
+            count: hh_c,
+            leading_odd: hh_o,
+        },
+        Cff2CurveRunKind::Vv {
+            count: vv_c,
+            leading_odd: vv_o,
+        },
+    ];
+
+    let mut best: Option<Cff2CurveRunKind> = None;
+    for cand in candidates {
+        if cand.count() == 0 {
+            continue;
+        }
+        let saved = cand.saved_args();
+        if saved < 2 && (!allow_single_5arg || matches!(ops.get(start + 1), Some(Cff2DrawOp::Curve(..))))
+        {
+            continue;
+        }
+        let replace = match best {
+            None => true,
+            Some(prev) => {
+                (saved, !cand.has_extra(), cand.count())
+                    > (prev.saved_args(), !prev.has_extra(), prev.count())
+            }
+        };
+        if replace {
+            best = Some(cand);
+        }
+    }
+    best
+}
+
+pub(crate) fn encode_cff2_draw_ops(ops: &[Cff2DrawOp], num_regions: usize, out: &mut Vec<u8>) {
+    let max_args = (480 / (num_regions + 1)).clamp(6, 48);
+    let mut args_buf: Vec<BlendedVal> = Vec::with_capacity(max_args);
+
+    let mut i = 0usize;
+    while i < ops.len() {
+        match ops[i] {
+            Cff2DrawOp::MoveTo(dx, dy) => {
+                if dy.is_all_zero() && !dx.is_all_zero() {
+                    emit_blended_args(out, &[dx]);
+                    out.push(22); // hmoveto
+                } else if dx.is_all_zero() && !dy.is_all_zero() {
+                    emit_blended_args(out, &[dy]);
+                    out.push(4); // vmoveto
+                } else {
+                    emit_blended_args(out, &[dx, dy]);
+                    out.push(21); // rmoveto
+                }
+                i += 1;
+            }
+            Cff2DrawOp::Line(dx0, dy0) => {
+                let hv_len = cff2_hv_line_run_len(ops, i, max_args);
+                if hv_len >= 2
+                    || (hv_len == 1 && !matches!(ops.get(i + 1), Some(Cff2DrawOp::Line(..))))
+                {
+                    let start_horiz = dy0.is_all_zero();
+                    args_buf.clear();
+                    for step in 0..hv_len {
+                        if let Cff2DrawOp::Line(dx, dy) = ops[i + step] {
+                            args_buf.push(if start_horiz ^ (step % 2 == 1) { dx } else { dy });
+                        }
+                    }
+                    emit_blended_args(out, &args_buf);
+                    out.push(if start_horiz { 6 } else { 7 }); // hlineto / vlineto
+                    i += hv_len;
+                } else {
+                    let max_lines = (max_args / 2).min(23);
+                    let mut end = i + 1;
+                    let max_end = (i + max_lines).min(ops.len());
+                    while end < max_end && matches!(ops[end], Cff2DrawOp::Line(..)) {
+                        if cff2_hv_line_run_len(ops, end, max_args) >= 2 {
+                            break;
+                        }
+                        end += 1;
+                    }
+                    let count = end - i;
+                    if count == 1 && dy0.is_all_zero() {
+                        emit_blended_args(out, &[dx0]);
+                        out.push(6); // hlineto
+                        i += 1;
+                    } else if count == 1 && dx0.is_all_zero() {
+                        emit_blended_args(out, &[dy0]);
+                        out.push(7); // vlineto
+                        i += 1;
+                    } else {
+                        args_buf.clear();
+                        for seg in &ops[i..end] {
+                            if let Cff2DrawOp::Line(dx, dy) = *seg {
+                                args_buf.push(dx);
+                                args_buf.push(dy);
+                            }
+                        }
+                        if count <= 20
+                            && args_buf.len() + 6 <= max_args
+                            && let Some(Cff2DrawOp::Curve(cargs)) = ops.get(end).copied()
+                            && cff2_pick_best_curve_chain(ops, end, true, max_args).is_none()
+                        {
+                            args_buf.extend_from_slice(&cargs);
+                            emit_blended_args(out, &args_buf);
+                            out.push(25); // rlinecurve
+                            i = end + 1;
+                        } else {
+                            emit_blended_args(out, &args_buf);
+                            out.push(5); // rlineto
+                            i = end;
+                        }
+                    }
+                }
+            }
+            Cff2DrawOp::Curve(..) => {
+                if let Some(kind) = cff2_pick_best_curve_chain(ops, i, true, max_args) {
+                    args_buf.clear();
+                    match kind {
+                        Cff2CurveRunKind::Hv { count, trailing } => {
+                            for k in 0..count {
+                                if let Cff2DrawOp::Curve([dx1, dy1, dx2, dy2, dx3, dy3]) =
+                                    ops[i + k]
+                                {
+                                    let is_last_trailing = trailing && (k + 1 == count);
+                                    if k % 2 == 0 {
+                                        args_buf.push(dx1);
+                                        args_buf.push(dx2);
+                                        args_buf.push(dy2);
+                                        args_buf.push(dy3);
+                                        if is_last_trailing {
+                                            args_buf.push(dx3);
+                                        }
+                                    } else {
+                                        args_buf.push(dy1);
+                                        args_buf.push(dx2);
+                                        args_buf.push(dy2);
+                                        args_buf.push(dx3);
+                                        if is_last_trailing {
+                                            args_buf.push(dy3);
+                                        }
+                                    }
+                                }
+                            }
+                            emit_blended_args(out, &args_buf);
+                            out.push(31); // hvcurveto
+                            i += count;
+                        }
+                        Cff2CurveRunKind::Vh { count, trailing } => {
+                            for k in 0..count {
+                                if let Cff2DrawOp::Curve([dx1, dy1, dx2, dy2, dx3, dy3]) =
+                                    ops[i + k]
+                                {
+                                    let is_last_trailing = trailing && (k + 1 == count);
+                                    if k % 2 == 0 {
+                                        args_buf.push(dy1);
+                                        args_buf.push(dx2);
+                                        args_buf.push(dy2);
+                                        args_buf.push(dx3);
+                                        if is_last_trailing {
+                                            args_buf.push(dy3);
+                                        }
+                                    } else {
+                                        args_buf.push(dx1);
+                                        args_buf.push(dx2);
+                                        args_buf.push(dy2);
+                                        args_buf.push(dy3);
+                                        if is_last_trailing {
+                                            args_buf.push(dx3);
+                                        }
+                                    }
+                                }
+                            }
+                            emit_blended_args(out, &args_buf);
+                            out.push(30); // vhcurveto
+                            i += count;
+                        }
+                        Cff2CurveRunKind::Hh { count, leading_odd } => {
+                            if leading_odd
+                                && let Cff2DrawOp::Curve([_, dy1, ..]) = ops[i]
+                            {
+                                args_buf.push(dy1);
+                            }
+                            for k in 0..count {
+                                if let Cff2DrawOp::Curve([dx1, _, dx2, dy2, dx3, _]) = ops[i + k] {
+                                    args_buf.push(dx1);
+                                    args_buf.push(dx2);
+                                    args_buf.push(dy2);
+                                    args_buf.push(dx3);
+                                }
+                            }
+                            emit_blended_args(out, &args_buf);
+                            out.push(27); // hhcurveto
+                            i += count;
+                        }
+                        Cff2CurveRunKind::Vv { count, leading_odd } => {
+                            if leading_odd
+                                && let Cff2DrawOp::Curve([dx1, ..]) = ops[i]
+                            {
+                                args_buf.push(dx1);
+                            }
+                            for k in 0..count {
+                                if let Cff2DrawOp::Curve([_, dy1, dx2, dy2, _, dy3]) = ops[i + k] {
+                                    args_buf.push(dy1);
+                                    args_buf.push(dx2);
+                                    args_buf.push(dy2);
+                                    args_buf.push(dy3);
+                                }
+                            }
+                            emit_blended_args(out, &args_buf);
+                            out.push(26); // vvcurveto
+                            i += count;
+                        }
+                    }
+                } else {
+                    let max_curves = (max_args / 6).clamp(1, 7);
+                    let mut end = i + 1;
+                    let max_end = (i + max_curves).min(ops.len());
+                    while end < max_end && matches!(ops[end], Cff2DrawOp::Curve(..)) {
+                        if cff2_pick_best_curve_chain(ops, end, false, max_args).is_some() {
+                            break;
+                        }
+                        end += 1;
+                    }
+                    args_buf.clear();
+                    for seg in &ops[i..end] {
+                        if let Cff2DrawOp::Curve(cargs) = *seg {
+                            args_buf.extend_from_slice(&cargs);
+                        }
+                    }
+                    if args_buf.len() + 2 <= max_args
+                        && let Some(Cff2DrawOp::Line(dx, dy)) = ops.get(end).copied()
+                        && !matches!(ops.get(end + 1), Some(Cff2DrawOp::Line(..)))
+                        && (!dx.is_all_zero() && !dy.is_all_zero())
+                    {
+                        args_buf.push(dx);
+                        args_buf.push(dy);
+                        emit_blended_args(out, &args_buf);
+                        out.push(24); // rcurveline
+                        i = end + 1;
+                    } else {
+                        emit_blended_args(out, &args_buf);
+                        out.push(8); // rrcurveto
+                        i = end;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Extract synchronized multi-master CFF2 drawing operations (with optional synced contour
+/// simplification & post-quant cleanup) and default-master bounding box.
+pub(crate) fn extract_cff2_glyph_ops(
     name: &str,
     master_paths: &[BezPath],
     metrics: &FontMetrics,
     spec: &VariableFontSpec,
-) -> Result<(Vec<u8>, Option<Bbox>), FontBuildError> {
+    simplify: bool,
+) -> Result<(Vec<Cff2DrawOp>, Option<Bbox>), FontBuildError> {
+    if spec.regions.len() > MAX_INLINE_REGIONS {
+        return Err(FontBuildError::Build(format!(
+            "CFF2 supports at most {MAX_INLINE_REGIONS} variation regions (got {})",
+            spec.regions.len()
+        )));
+    }
     let m_count = master_paths.len();
     let def_idx = spec.default_master_index;
     if m_count == 0 || master_paths[def_idx].elements().is_empty() {
@@ -251,8 +703,10 @@ pub(crate) fn encode_cff2_charstring(
         });
     }
 
-    // Collect synchronized PostScript-winding subpaths across all masters.
-    let mut synced_contours: Vec<Vec<Vec<Cff2Seg>>> = vec![Vec::new(); m_count];
+    // Collect synchronized PostScript-winding QuantContours across all masters.
+    let mut synced_contours: Vec<Vec<QuantContour>> =
+        (0..m_count).map(|_| Vec::new()).collect();
+    let mut def_bez = BezPath::new();
     let mut sub_els: Vec<Vec<PathEl>> = vec![Vec::new(); m_count];
     let mut sub_starts = vec![Point::ZERO; m_count];
     let mut cursors = vec![Point::ZERO; m_count];
@@ -294,7 +748,7 @@ pub(crate) fn encode_cff2_charstring(
             return Ok(());
         }
 
-        let mut per_master_segs: Vec<Vec<Cff2Seg>> = Vec::with_capacity(m_count);
+        let mut ps_subs: Vec<BezPath> = Vec::with_capacity(m_count);
         for els in els_by_m.iter_mut() {
             let mut sub = BezPath::new();
             for el in els.iter() {
@@ -302,71 +756,149 @@ pub(crate) fn encode_cff2_charstring(
             }
             sub.close_path();
             els.clear();
-            let ps_sub = sub.reverse_subpaths();
-
-            let mut segs: Vec<Cff2Seg> = Vec::with_capacity(ps_sub.elements().len());
-            let mut q_cur = IPoint { x: 0, y: 0 };
-            for el in ps_sub.elements() {
-                match *el {
-                    PathEl::MoveTo(p) => {
-                        let ip = round_pt(name, p)?;
-                        segs.push(Cff2Seg::Move(ip));
-                        q_cur = ip;
-                    }
-                    PathEl::LineTo(p) => {
-                        let ip = round_pt(name, p)?;
-                        segs.push(Cff2Seg::Line(ip));
-                        q_cur = ip;
-                    }
-                    PathEl::CurveTo(c1, c2, p3) => {
-                        let ic1 = round_pt(name, c1)?;
-                        let ic2 = round_pt(name, c2)?;
-                        let ip3 = round_pt(name, p3)?;
-                        segs.push(Cff2Seg::Curve(ic1, ic2, ip3));
-                        q_cur = ip3;
-                    }
-                    PathEl::QuadTo(q1, q2) => {
-                        let p0 = Point::new(f64::from(q_cur.x), f64::from(q_cur.y));
-                        let c1 = p0 + (2.0 / 3.0) * (q1 - p0);
-                        let c2 = q2 + (2.0 / 3.0) * (q1 - q2);
-                        let ic1 = round_pt(name, c1)?;
-                        let ic2 = round_pt(name, c2)?;
-                        let ip3 = round_pt(name, q2)?;
-                        segs.push(Cff2Seg::Curve(ic1, ic2, ip3));
-                        q_cur = ip3;
-                    }
-                    PathEl::ClosePath => {}
-                }
-            }
-            per_master_segs.push(segs);
+            ps_subs.push(sub.reverse_subpaths());
         }
 
-        let seg_len = per_master_segs[def_idx].len();
-        if seg_len >= 2
-            && per_master_segs.iter().all(|s| s.len() == seg_len)
-        {
-            // Pop redundant final LineTo returning to contour start only if true in ALL masters.
-            let start_pts: Vec<Option<IPoint>> = per_master_segs
+        if simplify {
+            ps_subs = simplify_em_subpaths_synced(&ps_subs, metrics.units_per_em);
+        }
+
+        let ps_len = ps_subs[def_idx].elements().len();
+        if ps_len < 3 || ps_subs.iter().any(|s| s.elements().len() != ps_len) {
+            return Ok(());
+        }
+
+        let mut start_ips: Vec<Option<IPoint>> = vec![None; m_count];
+        let mut q_cur = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut q_segs: Vec<Vec<QuantSeg>> = vec![Vec::with_capacity(ps_len); m_count];
+
+        let mut ip_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut c1_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut c2_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+
+        for idx in 0..ps_len {
+            match ps_subs[def_idx].elements()[idx] {
+                PathEl::MoveTo(_) => {
+                    for m in 0..m_count {
+                        let PathEl::MoveTo(p) = ps_subs[m].elements()[idx] else {
+                            return Ok(());
+                        };
+                        let ip = round_pt(name, p)?;
+                        start_ips[m] = Some(ip);
+                        q_cur[m] = ip;
+                    }
+                }
+                PathEl::LineTo(_) => {
+                    for m in 0..m_count {
+                        let PathEl::LineTo(p) = ps_subs[m].elements()[idx] else {
+                            return Ok(());
+                        };
+                        ip_buf[m] = round_pt(name, p)?;
+                    }
+                    if !(0..m_count).all(|m| ip_buf[m] == q_cur[m]) {
+                        for m in 0..m_count {
+                            q_segs[m].push(QuantSeg::Line(ip_buf[m]));
+                            q_cur[m] = ip_buf[m];
+                        }
+                    }
+                }
+                PathEl::CurveTo(..) => {
+                    for m in 0..m_count {
+                        let PathEl::CurveTo(c1, c2, p3) = ps_subs[m].elements()[idx] else {
+                            return Ok(());
+                        };
+                        c1_buf[m] = round_pt(name, c1)?;
+                        c2_buf[m] = round_pt(name, c2)?;
+                        ip_buf[m] = round_pt(name, p3)?;
+                    }
+                    if !(0..m_count)
+                        .all(|m| c1_buf[m] == q_cur[m] && c2_buf[m] == q_cur[m] && ip_buf[m] == q_cur[m])
+                    {
+                        for m in 0..m_count {
+                            q_segs[m].push(QuantSeg::Curve(c1_buf[m], c2_buf[m], ip_buf[m]));
+                            q_cur[m] = ip_buf[m];
+                        }
+                    }
+                }
+                PathEl::QuadTo(..) => {
+                    for m in 0..m_count {
+                        let PathEl::QuadTo(q1, q2) = ps_subs[m].elements()[idx] else {
+                            return Ok(());
+                        };
+                        let p0 = Point::new(f64::from(q_cur[m].x), f64::from(q_cur[m].y));
+                        let c1 = p0 + (2.0 / 3.0) * (q1 - p0);
+                        let c2 = q2 + (2.0 / 3.0) * (q1 - q2);
+                        c1_buf[m] = round_pt(name, c1)?;
+                        c2_buf[m] = round_pt(name, c2)?;
+                        ip_buf[m] = round_pt(name, q2)?;
+                    }
+                    if !(0..m_count)
+                        .all(|m| c1_buf[m] == q_cur[m] && c2_buf[m] == q_cur[m] && ip_buf[m] == q_cur[m])
+                    {
+                        for m in 0..m_count {
+                            q_segs[m].push(QuantSeg::Curve(c1_buf[m], c2_buf[m], ip_buf[m]));
+                            q_cur[m] = ip_buf[m];
+                        }
+                    }
+                }
+                PathEl::ClosePath => {}
+            }
+        }
+
+        if start_ips.iter().any(Option::is_none) {
+            return Ok(());
+        }
+        let mut q_contours: Vec<QuantContour> = start_ips
+            .into_iter()
+            .zip(q_segs)
+            .map(|(st, segs)| QuantContour {
+                start: st.unwrap(),
+                segs,
+            })
+            .collect();
+
+        // Strip trailing Line returning to contour start only when true across ALL masters.
+        while !q_contours[0].segs.is_empty()
+            && q_contours
                 .iter()
-                .map(|s| match s.first() {
-                    Some(Cff2Seg::Move(ip)) => Some(*ip),
-                    _ => None,
-                })
-                .collect();
-            while per_master_segs[0].len() >= 2
-                && per_master_segs.iter().enumerate().all(|(m, segs)| {
-                    matches!((start_pts[m], segs.last()), (Some(st), Some(Cff2Seg::Line(end))) if *end == st)
-                })
-            {
-                for segs in &mut per_master_segs {
-                    segs.pop();
-                }
+                .all(|qc| matches!(qc.segs.last(), Some(QuantSeg::Line(p)) if *p == qc.start))
+        {
+            for qc in &mut q_contours {
+                qc.segs.pop();
             }
-            if per_master_segs[def_idx].len() >= 2 {
-                for (m, segs) in per_master_segs.into_iter().enumerate() {
-                    synced_contours[m].push(segs);
-                }
+        }
+
+        if simplify {
+            cleanup_quant_contours_synced(&mut q_contours);
+        }
+
+        if q_contours[def_idx].segs.is_empty() {
+            return Ok(());
+        }
+
+        let mut rounded_sub = BezPath::new();
+        let def_qc = &q_contours[def_idx];
+        rounded_sub.move_to(Point::new(f64::from(def_qc.start.x), f64::from(def_qc.start.y)));
+        for &seg in &def_qc.segs {
+            match seg {
+                QuantSeg::Line(p) => rounded_sub.line_to(Point::new(f64::from(p.x), f64::from(p.y))),
+                QuantSeg::Curve(c1, c2, p3) => rounded_sub.curve_to(
+                    Point::new(f64::from(c1.x), f64::from(c1.y)),
+                    Point::new(f64::from(c2.x), f64::from(c2.y)),
+                    Point::new(f64::from(p3.x), f64::from(p3.y)),
+                ),
             }
+        }
+        rounded_sub.close_path();
+        if rounded_sub.area().abs() < 0.5 {
+            return Ok(());
+        }
+
+        for el in rounded_sub.elements() {
+            def_bez.push(*el);
+        }
+        for (m, qc) in q_contours.into_iter().enumerate() {
+            synced_contours[m].push(qc);
         }
         Ok(())
     };
@@ -503,28 +1035,6 @@ pub(crate) fn encode_cff2_charstring(
         return Ok((Vec::new(), None));
     }
 
-    // Compute default master bounding box across all emitted coordinates.
-    let mut def_bez = BezPath::new();
-    for contour in &synced_contours[def_idx] {
-        for &seg in contour {
-            match seg {
-                Cff2Seg::Move(p) => {
-                    def_bez.move_to(Point::new(f64::from(p.x), f64::from(p.y)));
-                }
-                Cff2Seg::Line(p) => {
-                    def_bez.line_to(Point::new(f64::from(p.x), f64::from(p.y)));
-                }
-                Cff2Seg::Curve(c1, c2, p3) => {
-                    def_bez.curve_to(
-                        Point::new(f64::from(c1.x), f64::from(c1.y)),
-                        Point::new(f64::from(c2.x), f64::from(c2.y)),
-                        Point::new(f64::from(p3.x), f64::from(p3.y)),
-                    );
-                }
-            }
-        }
-        def_bez.close_path();
-    }
     let bb = def_bez.bounding_box();
     let font_bbox = Some(Bbox {
         x_min: bb.x0.floor().clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16,
@@ -533,63 +1043,49 @@ pub(crate) fn encode_cff2_charstring(
         y_max: bb.y1.ceil().clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16,
     });
 
-    // Lower synchronized segments into compact Type 2 operators tracking integer cursors
-    // independently per master so zero drift occurs at any master weight.
-    let mut compact_ops: Vec<CompactCff2Op> = Vec::with_capacity(64);
+    // Lower synchronized QuantContours into canonical Cff2DrawOp relative commands.
+    let mut ops: Vec<Cff2DrawOp> = Vec::with_capacity(64);
     let mut cur = vec![IPoint { x: 0, y: 0 }; m_count];
     let mut buf_x = vec![0i32; m_count];
     let mut buf_y = vec![0i32; m_count];
-    let mut buf_c = vec![vec![0i32; 6]; m_count];
+    let mut buf_c = vec![[0i32; 6]; m_count];
+    let mut buf_coord = vec![0i32; m_count];
     let n_contours = synced_contours[def_idx].len();
 
     for c_idx in 0..n_contours {
-        let seg_count = synced_contours[def_idx][c_idx].len();
+        for m in 0..m_count {
+            let p = synced_contours[m][c_idx].start;
+            buf_x[m] = i32::from(p.x) - i32::from(cur[m].x);
+            buf_y[m] = i32::from(p.y) - i32::from(cur[m].y);
+            cur[m] = p;
+        }
+        let bx = BlendedVal::from_master_vals(name, &buf_x, def_idx, spec)?;
+        let by = BlendedVal::from_master_vals(name, &buf_y, def_idx, spec)?;
+        ops.push(Cff2DrawOp::MoveTo(bx, by));
+
+        let seg_count = synced_contours[def_idx][c_idx].segs.len();
         for s_idx in 0..seg_count {
-            match synced_contours[def_idx][c_idx][s_idx] {
-                Cff2Seg::Move(_) => {
+            match synced_contours[def_idx][c_idx].segs[s_idx] {
+                QuantSeg::Line(_) => {
                     for m in 0..m_count {
-                        let Cff2Seg::Move(p) = synced_contours[m][c_idx][s_idx] else {
-                            unreachable!()
+                        let QuantSeg::Line(p) = synced_contours[m][c_idx].segs[s_idx] else {
+                            unreachable!();
                         };
                         buf_x[m] = i32::from(p.x) - i32::from(cur[m].x);
                         buf_y[m] = i32::from(p.y) - i32::from(cur[m].y);
                         cur[m] = p;
                     }
-                    let dx = BlendedArg::from_master_vals(&buf_x, def_idx, spec);
-                    let dy = BlendedArg::from_master_vals(&buf_y, def_idx, spec);
-                    if dx.is_all_zero() {
-                        compact_ops.push(CompactCff2Op::VMoveTo(dy));
-                    } else if dy.is_all_zero() {
-                        compact_ops.push(CompactCff2Op::HMoveTo(dx));
-                    } else {
-                        compact_ops.push(CompactCff2Op::RMoveTo(dx, dy));
+                    let bx = BlendedVal::from_master_vals(name, &buf_x, def_idx, spec)?;
+                    let by = BlendedVal::from_master_vals(name, &buf_y, def_idx, spec)?;
+                    if !(bx.is_all_zero() && by.is_all_zero()) {
+                        ops.push(Cff2DrawOp::Line(bx, by));
                     }
                 }
-                Cff2Seg::Line(_) => {
+                QuantSeg::Curve(..) => {
                     for m in 0..m_count {
-                        let Cff2Seg::Line(p) = synced_contours[m][c_idx][s_idx] else {
-                            unreachable!()
-                        };
-                        buf_x[m] = i32::from(p.x) - i32::from(cur[m].x);
-                        buf_y[m] = i32::from(p.y) - i32::from(cur[m].y);
-                        cur[m] = p;
-                    }
-                    let dx = BlendedArg::from_master_vals(&buf_x, def_idx, spec);
-                    let dy = BlendedArg::from_master_vals(&buf_y, def_idx, spec);
-                    if !(dx.is_all_zero() && dy.is_all_zero()) {
-                        if dx.is_all_zero() {
-                            compact_ops.push(CompactCff2Op::VLineTo(dy));
-                        } else if dy.is_all_zero() {
-                            compact_ops.push(CompactCff2Op::HLineTo(dx));
-                        } else {
-                            compact_ops.push(CompactCff2Op::RLineTo(dx, dy));
-                        }
-                    }
-                }
-                Cff2Seg::Curve(..) => {
-                    for m in 0..m_count {
-                        let Cff2Seg::Curve(c1, c2, p3) = synced_contours[m][c_idx][s_idx] else {
-                            unreachable!()
+                        let QuantSeg::Curve(c1, c2, p3) = synced_contours[m][c_idx].segs[s_idx]
+                        else {
+                            unreachable!();
                         };
                         buf_c[m][0] = i32::from(c1.x) - i32::from(cur[m].x);
                         buf_c[m][1] = i32::from(c1.y) - i32::from(cur[m].y);
@@ -599,146 +1095,50 @@ pub(crate) fn encode_cff2_charstring(
                         buf_c[m][5] = i32::from(p3.y) - i32::from(c2.y);
                         cur[m] = p3;
                     }
-                    let mut c_args: Vec<BlendedArg> = (0..6)
-                        .map(|coord_idx| {
-                            let vals: Vec<i32> =
-                                (0..m_count).map(|m| buf_c[m][coord_idx]).collect();
-                            BlendedArg::from_master_vals(&vals, def_idx, spec)
-                        })
-                        .collect();
-                    if !c_args.iter().all(BlendedArg::is_all_zero) {
-                        let p5 = c_args.pop().unwrap();
-                        let p4 = c_args.pop().unwrap();
-                        let p3 = c_args.pop().unwrap();
-                        let p2 = c_args.pop().unwrap();
-                        let p1 = c_args.pop().unwrap();
-                        let p0 = c_args.pop().unwrap();
-                        if p1.is_all_zero() && p4.is_all_zero() {
-                            compact_ops.push(CompactCff2Op::HVCurveTo([p0, p2, p3, p5]));
-                        } else if p0.is_all_zero() && p5.is_all_zero() {
-                            compact_ops.push(CompactCff2Op::VHCurveTo([p1, p2, p3, p4]));
-                        } else {
-                            compact_ops.push(CompactCff2Op::RRCurveTo([p0, p1, p2, p3, p4, p5]));
+                    let zero_val = BlendedVal {
+                        base: 0,
+                        deltas: [0; MAX_INLINE_REGIONS],
+                        num_regions: spec.regions.len() as u8,
+                    };
+                    let mut c_args = [zero_val; 6];
+                    for coord_idx in 0..6 {
+                        for m in 0..m_count {
+                            buf_coord[m] = buf_c[m][coord_idx];
                         }
+                        c_args[coord_idx] =
+                            BlendedVal::from_master_vals(name, &buf_coord, def_idx, spec)?;
+                    }
+                    if !c_args.iter().all(BlendedVal::is_all_zero) {
+                        ops.push(Cff2DrawOp::Curve(c_args));
                     }
                 }
             }
         }
     }
 
-    let k = spec.regions.len();
-    let max_args = (480 / (k + 1)).clamp(6, 48);
-    let mut cs = Vec::with_capacity(256);
-    let mut op_idx = 0usize;
-    while op_idx < compact_ops.len() {
-        match &compact_ops[op_idx] {
-            CompactCff2Op::RMoveTo(dx, dy) => {
-                emit_blended_args(&mut cs, &[dx.clone(), dy.clone()]);
-                cs.push(21);
-                op_idx += 1;
-            }
-            CompactCff2Op::HMoveTo(dx) => {
-                emit_blended_args(&mut cs, std::slice::from_ref(dx));
-                cs.push(22);
-                op_idx += 1;
-            }
-            CompactCff2Op::VMoveTo(dy) => {
-                emit_blended_args(&mut cs, std::slice::from_ref(dy));
-                cs.push(4);
-                op_idx += 1;
-            }
-            CompactCff2Op::HVCurveTo(args) => {
-                emit_blended_args(&mut cs, args);
-                cs.push(31);
-                op_idx += 1;
-            }
-            CompactCff2Op::VHCurveTo(args) => {
-                emit_blended_args(&mut cs, args);
-                cs.push(30);
-                op_idx += 1;
-            }
-            CompactCff2Op::RLineTo(..) => {
-                let cap = (max_args / 2) * 2;
-                let mut batch = Vec::with_capacity(cap.min(16));
-                while op_idx < compact_ops.len() && batch.len() + 2 <= cap {
-                    if let CompactCff2Op::RLineTo(dx, dy) = &compact_ops[op_idx] {
-                        batch.push(dx.clone());
-                        batch.push(dy.clone());
-                        op_idx += 1;
-                    } else {
-                        break;
-                    }
-                }
-                emit_blended_args(&mut cs, &batch);
-                cs.push(5);
-            }
-            CompactCff2Op::RRCurveTo(..) => {
-                let cap = (max_args / 6) * 6;
-                let mut batch = Vec::with_capacity(cap.min(24));
-                while op_idx < compact_ops.len() && batch.len() + 6 <= cap {
-                    if let CompactCff2Op::RRCurveTo(args) = &compact_ops[op_idx] {
-                        batch.extend(args.iter().cloned());
-                        op_idx += 1;
-                    } else {
-                        break;
-                    }
-                }
-                emit_blended_args(&mut cs, &batch);
-                cs.push(8);
-            }
-            CompactCff2Op::HLineTo(first) => {
-                let mut batch = Vec::with_capacity(8);
-                batch.push(first.clone());
-                op_idx += 1;
-                let mut expect_v = true;
-                while op_idx < compact_ops.len() && batch.len() < max_args {
-                    match (&compact_ops[op_idx], expect_v) {
-                        (CompactCff2Op::VLineTo(dy), true) => {
-                            batch.push(dy.clone());
-                            expect_v = false;
-                            op_idx += 1;
-                        }
-                        (CompactCff2Op::HLineTo(dx), false) => {
-                            batch.push(dx.clone());
-                            expect_v = true;
-                            op_idx += 1;
-                        }
-                        _ => break,
-                    }
-                }
-                emit_blended_args(&mut cs, &batch);
-                cs.push(6);
-            }
-            CompactCff2Op::VLineTo(first) => {
-                let mut batch = Vec::with_capacity(8);
-                batch.push(first.clone());
-                op_idx += 1;
-                let mut expect_h = true;
-                while op_idx < compact_ops.len() && batch.len() < max_args {
-                    match (&compact_ops[op_idx], expect_h) {
-                        (CompactCff2Op::HLineTo(dx), true) => {
-                            batch.push(dx.clone());
-                            expect_h = false;
-                            op_idx += 1;
-                        }
-                        (CompactCff2Op::VLineTo(dy), false) => {
-                            batch.push(dy.clone());
-                            expect_h = true;
-                            op_idx += 1;
-                        }
-                        _ => break,
-                    }
-                }
-                emit_blended_args(&mut cs, &batch);
-                cs.push(7);
-            }
-        }
-    }
-
-    Ok((cs, font_bbox))
+    Ok((ops, font_bbox))
 }
 
-fn build_cff2_private_dict(private_hints: Option<&CffPrivateHintParams>) -> Vec<u8> {
+/// Encode synchronized multi-master KAGE `BezPath`s into a single CFF2 CharString (cubic curves,
+/// y-up EM coords, PostScript CCW outer winding, zero glyph-width operand, no `endchar`)
+/// plus the quantized default-master bounding box.
+#[cfg(test)]
+pub(crate) fn encode_cff2_charstring(
+    name: &str,
+    master_paths: &[BezPath],
+    metrics: &FontMetrics,
+    spec: &VariableFontSpec,
+) -> Result<(Vec<u8>, Option<Bbox>), FontBuildError> {
+    let (ops, bbox) = extract_cff2_glyph_ops(name, master_paths, metrics, spec, false)?;
+    let mut cs = Vec::with_capacity(256);
+    encode_cff2_draw_ops(&ops, spec.regions.len(), &mut cs);
+    Ok((cs, bbox))
+}
+
+fn build_cff2_private_dict(
+    private_hints: Option<&CffPrivateHintParams>,
+    local_subrs: &[Vec<u8>],
+) -> (Vec<u8>, Vec<u8>) {
     let mut pdict = Vec::with_capacity(48);
     if let Some(ph) = private_hints {
         if !ph.blue_values.is_empty() {
@@ -770,13 +1170,37 @@ fn build_cff2_private_dict(private_hints: Option<&CffPrivateHintParams>) -> Vec<
         push_dict_int_compact(&mut pdict, 1);
         pdict.extend_from_slice(&[12, 17]); // LanguageGroup 1
     }
-    pdict
+
+    if local_subrs.is_empty() {
+        return (pdict, Vec::new());
+    }
+
+    let lsubr_refs: Vec<&[u8]> = local_subrs.iter().map(Vec::as_slice).collect();
+    let lsubrs_index = encode_cff2_index(&lsubr_refs);
+
+    // Solve exact Private DICT self-relative offset to the immediately-following LocalSubrs INDEX.
+    let base_len = pdict.len();
+    let mut off = base_len;
+    loop {
+        let mut tmp = Vec::with_capacity(6);
+        push_dict_int_compact(&mut tmp, off as i32);
+        tmp.push(19); // Subrs
+        let new_off = base_len + tmp.len();
+        if new_off == off {
+            pdict.extend_from_slice(&tmp);
+            break;
+        }
+        off = new_off;
+    }
+
+    (pdict, lsubrs_index)
 }
 
 fn build_cff2_table(
     charstrings: &[Vec<u8>],
     glyph_fds: &[u8],
-    private_dicts: &[Vec<u8>],
+    global_subrs: &[Vec<u8>],
+    private_entries: &[(Vec<u8>, Vec<u8>)],
     metrics: &FontMetrics,
     spec: &VariableFontSpec,
 ) -> Result<Vec<u8>, FontBuildError> {
@@ -794,8 +1218,9 @@ fn build_cff2_table(
     vstore_blob.extend_from_slice(&ivs_len_u16.to_be_bytes());
     vstore_blob.extend_from_slice(&ivs_bytes);
 
-    let global_subrs_index = encode_cff2_index(&[]);
-    let use_fd_select = private_dicts.len() > 1;
+    let gsubr_refs: Vec<&[u8]> = global_subrs.iter().map(Vec::as_slice).collect();
+    let global_subrs_index = encode_cff2_index(&gsubr_refs);
+    let use_fd_select = private_entries.len() > 1;
     let fd_select_bytes = if use_fd_select {
         encode_fd_select(glyph_fds)
     } else {
@@ -835,11 +1260,12 @@ fn build_cff2_table(
     };
 
     let build_fd_array = |private_offs: &[i32]| -> Vec<u8> {
-        let fds: Vec<Vec<u8>> = private_dicts
+        let fds: Vec<Vec<u8>> = private_entries
             .iter()
             .zip(private_offs)
-            .map(|(pdict, &poff)| {
+            .map(|((pdict, _lsubrs), &poff)| {
                 let mut fd = Vec::with_capacity(12);
+                // FDArray Private entry encodes Private DICT size ONLY (excluding trailing LocalSubrs INDEX).
                 push_dict_i32_fixed5(&mut fd, pdict.len() as i32);
                 push_dict_i32_fixed5(&mut fd, poff);
                 fd.push(18); // Private
@@ -853,7 +1279,7 @@ fn build_cff2_table(
     let dummy_td = build_top_dict(0, 0, 0, 0);
     let top_dict_len = u16::try_from(dummy_td.len())
         .map_err(|_| FontBuildError::Build("CFF2 Top DICT exceeds u16 length".into()))?;
-    let zero_priv_offs = vec![0i32; private_dicts.len()];
+    let zero_priv_offs = vec![0i32; private_entries.len()];
     let dummy_fd_array = build_fd_array(&zero_priv_offs);
 
     let mut cursor = 5usize + dummy_td.len() + global_subrs_index.len();
@@ -866,10 +1292,10 @@ fn build_cff2_table(
     let fd_array_off = cursor as i32;
     cursor += dummy_fd_array.len();
 
-    let mut private_offs = Vec::with_capacity(private_dicts.len());
-    for pdict in private_dicts {
+    let mut private_offs = Vec::with_capacity(private_entries.len());
+    for (pdict, lsubrs) in private_entries {
         private_offs.push(cursor as i32);
-        cursor += pdict.len();
+        cursor += pdict.len() + lsubrs.len();
     }
 
     let final_td = build_top_dict(charstrings_off, fd_array_off, fd_select_off, vstore_off);
@@ -886,8 +1312,9 @@ fn build_cff2_table(
     out.extend_from_slice(&fd_select_bytes);
     out.extend_from_slice(&charstrings_index);
     out.extend_from_slice(&final_fd_array);
-    for pdict in private_dicts {
+    for (pdict, lsubrs) in private_entries {
         out.extend_from_slice(pdict);
+        out.extend_from_slice(lsubrs);
     }
     Ok(out)
 }
@@ -899,6 +1326,12 @@ pub fn build_variable_otf(
     options: &FontBuildOptions,
     spec: &VariableFontSpec,
 ) -> Result<Vec<u8>, FontBuildError> {
+    if spec.regions.len() > MAX_INLINE_REGIONS {
+        return Err(FontBuildError::Build(format!(
+            "CFF2 supports at most {MAX_INLINE_REGIONS} variation regions (got {})",
+            spec.regions.len()
+        )));
+    }
     let total_glyphs = 1 + entries.len();
     if total_glyphs > u16::MAX as usize {
         return Err(FontBuildError::TooManyGlyphs {
@@ -910,6 +1343,7 @@ pub fn build_variable_otf(
     let def_idx = spec.default_master_index;
     let m_count = spec.master_weights.len();
     let multi_fd = options.cff_keying == CffKeying::Cid;
+    let simplify = options.cff_simplify;
 
     let mut entry_kinds: Vec<CffFdKind> = if multi_fd {
         entries
@@ -959,30 +1393,41 @@ pub fn build_variable_otf(
     };
 
     let notdef_paths = vec![notdef_kage_path(); m_count];
-    let (notdef_cs, notdef_bbox) = encode_cff2_charstring(".notdef", &notdef_paths, m, spec)?;
+    let (notdef_ops, notdef_bbox) =
+        extract_cff2_glyph_ops(".notdef", &notdef_paths, m, spec, simplify)?;
 
     #[cfg(feature = "parallel")]
-    let built_entries: Vec<(Vec<u8>, Option<Bbox>, u8)> = {
+    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8)> = {
         use rayon::prelude::*;
         entries
             .par_iter()
             .zip(entry_kinds.par_iter())
             .map(|(entry, &kind)| {
-                let (cs, bb) =
-                    encode_cff2_charstring(&entry.default_entry.name, &entry.master_paths, m, spec)?;
-                Ok((cs, bb, kind_to_fd_idx(kind)))
+                let (ops, bb) = extract_cff2_glyph_ops(
+                    &entry.default_entry.name,
+                    &entry.master_paths,
+                    m,
+                    spec,
+                    simplify,
+                )?;
+                Ok((ops, bb, kind_to_fd_idx(kind)))
             })
             .collect::<Result<Vec<_>, FontBuildError>>()?
     };
 
     #[cfg(not(feature = "parallel"))]
-    let built_entries: Vec<(Vec<u8>, Option<Bbox>, u8)> = entries
+    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8)> = entries
         .iter()
         .zip(entry_kinds.iter())
         .map(|(entry, &kind)| {
-            let (cs, bb) =
-                encode_cff2_charstring(&entry.default_entry.name, &entry.master_paths, m, spec)?;
-            Ok((cs, bb, kind_to_fd_idx(kind)))
+            let (ops, bb) = extract_cff2_glyph_ops(
+                &entry.default_entry.name,
+                &entry.master_paths,
+                m,
+                spec,
+                simplify,
+            )?;
+            Ok((ops, bb, kind_to_fd_idx(kind)))
         })
         .collect::<Result<Vec<_>, FontBuildError>>()?;
 
@@ -999,19 +1444,55 @@ pub fn build_variable_otf(
 
     let mut per_gid_advances = Vec::with_capacity(total_glyphs);
     per_gid_advances.push(vec![m.default_advance_width; m_count]);
-    let mut charstrings = Vec::with_capacity(total_glyphs);
-    charstrings.push(notdef_cs);
+    let mut all_ops: Vec<Vec<Cff2DrawOp>> = Vec::with_capacity(total_glyphs);
+    all_ops.push(notdef_ops);
     let mut glyph_fds = Vec::with_capacity(total_glyphs);
     glyph_fds.push(0u8);
 
-    for (entry, (cs, _, fd_idx)) in entries.iter().zip(built_entries) {
-        charstrings.push(cs);
+    for (entry, (ops, _, fd_idx)) in entries.iter().zip(built_entries) {
+        all_ops.push(ops);
         glyph_fds.push(fd_idx);
         per_gid_advances.push(entry.master_advances.clone());
     }
 
+    let (charstrings, global_subrs, local_subrs) = if options.cff_subroutinize {
+        let res = subroutinize_cff2_charstrings(
+            &all_ops,
+            &glyph_fds,
+            active_kinds.len(),
+            spec.regions.len(),
+        );
+        drop(all_ops);
+        (res.charstrings, res.global_subrs, res.local_subrs)
+    } else {
+        let nr = spec.regions.len();
+        #[cfg(feature = "parallel")]
+        let cs: Vec<Vec<u8>> = {
+            use rayon::prelude::*;
+            all_ops
+                .par_iter()
+                .map(|ops| {
+                    let mut buf = Vec::with_capacity(128);
+                    encode_cff2_draw_ops(ops, nr, &mut buf);
+                    buf
+                })
+                .collect()
+        };
+        #[cfg(not(feature = "parallel"))]
+        let cs: Vec<Vec<u8>> = all_ops
+            .iter()
+            .map(|ops| {
+                let mut buf = Vec::with_capacity(128);
+                encode_cff2_draw_ops(ops, nr, &mut buf);
+                buf
+            })
+            .collect();
+        drop(all_ops);
+        (cs, Vec::new(), vec![Vec::new(); active_kinds.len()])
+    };
+
     // Calibrate CFF2 Private DICT hints from sampled default-master contours per FD.
-    let mut private_dicts: Vec<Vec<u8>> = Vec::with_capacity(active_kinds.len());
+    let mut private_entries: Vec<(Vec<u8>, Vec<u8>)> = Vec::with_capacity(active_kinds.len());
     if options.cff_hinting == CffHinting::Auto {
         let mut fallback_samples: Vec<CffGlyphData> = Vec::new();
         let step_global = (entries.len() / 512).max(1);
@@ -1024,7 +1505,7 @@ pub fn build_variable_otf(
                 m.default_advance_width,
                 m.default_advance_width / 2,
                 CffHinting::Auto,
-                false,
+                simplify,
                 0,
             ) {
                 fallback_samples.push(g);
@@ -1048,7 +1529,7 @@ pub fn build_variable_otf(
                     m.default_advance_width,
                     m.default_advance_width / 2,
                     CffHinting::Auto,
-                    false,
+                    simplify,
                     fd_idx as u8,
                 ) {
                     fd_samples.push(g);
@@ -1062,15 +1543,22 @@ pub fn build_variable_otf(
                 false,
                 kind,
             );
-            private_dicts.push(build_cff2_private_dict(Some(&ph)));
+            private_entries.push(build_cff2_private_dict(Some(&ph), &local_subrs[fd_idx]));
         }
     } else {
-        for _ in &active_kinds {
-            private_dicts.push(build_cff2_private_dict(None));
+        for (fd_idx, _) in active_kinds.iter().enumerate() {
+            private_entries.push(build_cff2_private_dict(None, &local_subrs[fd_idx]));
         }
     }
 
-    let cff2_bytes = build_cff2_table(&charstrings, &glyph_fds, &private_dicts, m, spec)?;
+    let cff2_bytes = build_cff2_table(
+        &charstrings,
+        &glyph_fds,
+        &global_subrs,
+        &private_entries,
+        m,
+        spec,
+    )?;
 
     let name_ids = append_variable_name_records(&mut shared.name, &shared.ps_name, spec);
     let fvar = build_fvar_table(spec, &name_ids);
@@ -1142,25 +1630,21 @@ pub fn build_variable_otf(
 mod tests {
     use super::*;
 
+    fn bv(base: i16, deltas: [i16; 3]) -> BlendedVal {
+        BlendedVal {
+            base,
+            deltas: [deltas[0], deltas[1], deltas[2], 0],
+            num_regions: 3,
+        }
+    }
+
     #[test]
     fn dp_selective_blend_omits_runs_of_zero_deltas() {
-        let args = vec![
-            BlendedArg {
-                base: 50,
-                deltas: vec![10, -5, 15],
-            },
-            BlendedArg {
-                base: 20,
-                deltas: vec![0, 0, 0],
-            },
-            BlendedArg {
-                base: 30,
-                deltas: vec![0, 0, 0],
-            },
-            BlendedArg {
-                base: -40,
-                deltas: vec![8, 0, -4],
-            },
+        let args = [
+            bv(50, [10, -5, 15]),
+            bv(20, [0, 0, 0]),
+            bv(30, [0, 0, 0]),
+            bv(-40, [8, 0, -4]),
         ];
         let mut opt = Vec::new();
         emit_blended_args(&mut opt, &args);
@@ -1170,12 +1654,16 @@ mod tests {
     }
 
     #[test]
-    fn compact_cff2_uses_hv_ops_and_draws_cleanly() {
+    fn compact_cff2_uses_hv_hh_vv_ops_and_draws_cleanly() {
         let rect = |half_w: f64| {
             let mut p = BezPath::new();
             p.move_to((100.0 - half_w, 40.0));
             p.line_to((100.0 + half_w, 40.0));
-            p.curve_to((100.0 + half_w, 80.0), (100.0 + half_w, 120.0), (100.0 + half_w, 160.0));
+            p.curve_to(
+                (100.0 + half_w, 80.0),
+                (100.0 + half_w, 120.0),
+                (100.0 + half_w, 160.0),
+            );
             p.line_to((100.0 - half_w, 160.0));
             p.close_path();
             p
@@ -1185,9 +1673,9 @@ mod tests {
         let master_paths = vec![rect(8.0), rect(12.0), rect(16.0), rect(24.0)];
         let (cs, bbox) = encode_cff2_charstring("test_rect", &master_paths, &metrics, &spec).unwrap();
         assert!(bbox.is_some());
-        // Must contain alternating hlineto (6) or vlineto (7) compact op rather than only rlineto (5).
+        // Must contain compact H/V Type 2 opcodes (`hlineto`/`vlineto`/`vvcurveto`/`hvcurveto`/`vhcurveto`).
         assert!(
-            cs.contains(&6) || cs.contains(&7) || cs.contains(&22) || cs.contains(&4),
+            cs.contains(&6) || cs.contains(&7) || cs.contains(&26) || cs.contains(&27) || cs.contains(&30) || cs.contains(&31),
             "expected compact H/V Type 2 opcodes in {:?}",
             cs
         );

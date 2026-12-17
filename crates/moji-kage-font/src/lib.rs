@@ -6,6 +6,7 @@
 pub mod builder;
 pub mod cff;
 pub mod cff2;
+pub(crate) mod cff2_subr;
 pub mod cff_hint;
 pub(crate) mod cff_simplify;
 pub(crate) mod cff_subr;
@@ -19,6 +20,7 @@ pub mod variable;
 #[cfg(feature = "verify")]
 pub mod verify;
 pub mod vertical;
+pub mod woff2;
 
 pub use builder::{
     FontBuildOptions, FontFormat, GlyphEntry, IvsMapping, build_font, build_otf,
@@ -54,6 +56,7 @@ pub use verify::{
     verify_ttf_raster_parity,
 };
 pub use vertical::VerticalSubstitution;
+pub use woff2::{pack_woff2_with_compressor, unpack_woff2_with_decompressor};
 
 use thiserror::Error;
 

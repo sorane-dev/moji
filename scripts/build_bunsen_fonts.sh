@@ -20,6 +20,8 @@ FINISH_FEET=false
 FINISH_CROSSBAR=false
 VARIABLE=false
 PACK_OTC=""
+WOFF2=false
+WOFF2_QUALITY="9"
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
 PARAMS="$REPO_ROOT/presets/mincho-v6.json"
@@ -54,6 +56,8 @@ Options:
   --latin-metrics <proportional|halfwidth> ASCII/Latin advance metrics mode (default: proportional)
   --pack-otc                   Also pack .otc/.ttc beside per-volume fonts (default: on for otf)
   --no-pack-otc                Do not pack .otc/.ttc when --format otf
+  --woff2                      Also emit W3C WOFF 2.0 (.woff2) beside each per-volume .otf/.ttf
+  --woff2-quality <1..11>      Brotli quality for --woff2 (default: 9)
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
@@ -105,6 +109,10 @@ while [[ $# -gt 0 ]]; do
       PACK_OTC="1"; shift ;;
     --no-pack-otc)
       PACK_OTC="0"; shift ;;
+    --woff2)
+      WOFF2=true; shift ;;
+    --woff2-quality)
+      WOFF2_QUALITY="$2"; shift 2 ;;
     --out)
       OUT_DIR="$2"; shift 2 ;;
     --originals)
@@ -248,6 +256,15 @@ case "$LATIN_METRICS" in
     exit 2 ;;
 esac
 
+if ! [[ "$WOFF2_QUALITY" =~ ^[0-9]+$ ]] || (( WOFF2_QUALITY < 1 || WOFF2_QUALITY > 11 )); then
+  echo "Unsupported --woff2-quality: $WOFF2_QUALITY (expected 1..11)" >&2
+  exit 2
+fi
+if [[ "$WOFF2" == "true" && "$FORMAT" == "otc" ]]; then
+  echo "--woff2 cannot be combined with --format otc (use --format otf --pack-otc --woff2)" >&2
+  exit 2
+fi
+
 echo "==> Verifying fixed reference fonts in $ORIGINALS"
 python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" ipamj-reference-font gj-reference-font
 
@@ -289,6 +306,9 @@ fi
 PACK_ARGS=()
 if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" ]]; then
   PACK_ARGS+=(--pack-otc)
+fi
+if [[ "$WOFF2" == "true" ]]; then
+  PACK_ARGS+=(--woff2 --woff2-quality "$WOFF2_QUALITY")
 fi
 
 VAR_ARGS=()
@@ -337,7 +357,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \

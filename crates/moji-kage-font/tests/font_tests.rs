@@ -2734,3 +2734,228 @@ fn variable_font_mincho_and_gothic_emit_valid_gvar_cff2_and_otc() {
     }
 }
 
+#[cfg(feature = "verify-raster")]
+#[test]
+fn cff2_simplify_and_subroutinize_preserve_outlines_across_all_weights() {
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_engine::variable::MinchoMasterRenderer;
+    use moji_kage_font::{
+        CffHinting, FontFormat, FontMetrics, VariableFontSpec, VariableGlyphEntry,
+        build_variable_font, verify_font_with_gids,
+    };
+    use moji_kage_format::expand_glyph;
+    use read_fonts::types::Tag;
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{DrawSettings, OutlinePen};
+    use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Transform};
+
+    #[derive(Default)]
+    struct CmdRecorder(Vec<(u8, [i32; 6])>);
+    impl OutlinePen for CmdRecorder {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.0.push((0, [x.to_bits() as i32, y.to_bits() as i32, 0, 0, 0, 0]));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.0.push((1, [x.to_bits() as i32, y.to_bits() as i32, 0, 0, 0, 0]));
+        }
+        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+            self.0.push((
+                2,
+                [
+                    cx0.to_bits() as i32,
+                    cy0.to_bits() as i32,
+                    x.to_bits() as i32,
+                    y.to_bits() as i32,
+                    0,
+                    0,
+                ],
+            ));
+        }
+        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+            self.0.push((
+                3,
+                [
+                    cx0.to_bits() as i32,
+                    cy0.to_bits() as i32,
+                    cx1.to_bits() as i32,
+                    cy1.to_bits() as i32,
+                    x.to_bits() as i32,
+                    y.to_bits() as i32,
+                ],
+            ));
+        }
+        fn close(&mut self) {
+            self.0.push((4, [0; 6]));
+        }
+    }
+
+    let mut store = MemoryGlyphStore::new();
+    // Shared curved stroke component in exact coordinates across Ideographs (FD 0) and Kana (FD 1),
+    // plus an Ideograph-only shared stroke component so both GlobalSubrs and LocalSubrs fire cleanly.
+    let shared_curve = "2:0:7:60:40:30:95:20:155$2:22:0:140:50:115:90:85:115";
+    let ideo_radical = "1:0:2:105:35:165:35$1:0:0:105:35:105:165$1:0:0:165:35:165:165$1:0:0:105:165:165:165";
+    let specs: [(&str, char, String, u16); 6] = [
+        ("u4e01", '丁', format!("{shared_curve}${ideo_radical}"), 1000),
+        (
+            "u4e03",
+            '七',
+            format!("{shared_curve}${ideo_radical}$1:0:0:25:180:175:180"),
+            1000,
+        ),
+        (
+            "u4e07",
+            '万',
+            format!("{shared_curve}${ideo_radical}$1:0:0:25:25:175:25"),
+            1000,
+        ),
+        ("u3042", 'あ', format!("{shared_curve}$1:0:0:25:175:175:175"), 1000),
+        ("u3044", 'い', format!("{shared_curve}$1:0:0:145:40:145:160"), 1000),
+        ("A", 'A', "1:0:0:35:30:35:170$1:0:0:145:30:145:170".to_string(), 600),
+    ];
+    for (name, _, kage, _) in &specs {
+        store.insert(*name, kage);
+    }
+
+    let renderer = MinchoMasterRenderer::new(MinchoParams::default());
+    let upem = 1000u16;
+    let entries: Vec<VariableGlyphEntry> = specs
+        .iter()
+        .map(|(name, ch, _, aw)| {
+            let strokes = expand_glyph(&store, name, 12).strokes;
+            let mm = renderer.render_masters(&strokes);
+            let def_idx = mm.default_index;
+            let n_m = mm.paths.len();
+            VariableGlyphEntry {
+                default_entry: GlyphEntry {
+                    name: (*name).to_string(),
+                    path: mm.paths[def_idx].clone(),
+                    codepoints: vec![*ch],
+                    advance_width: Some(*aw),
+                    advance_height: Some(upem),
+                    has_overlaps: Some(true),
+                },
+                master_paths: mm.paths,
+                master_advances: vec![*aw; n_m],
+            }
+        })
+        .collect();
+    let expected_gids: Vec<(char, u16)> = specs
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, ch, _, _))| (ch, (i + 1) as u16))
+        .collect();
+
+    let vf_spec = VariableFontSpec::default_wght_300_700();
+    let build_variant = |simplify: bool, subr: bool| {
+        let opts = FontBuildOptions {
+            family_name: "Bunsen CFF2 Subr Test".to_string(),
+            metrics: FontMetrics::cff_default(),
+            cff_hinting: CffHinting::Auto,
+            cff_simplify: simplify,
+            cff_subroutinize: subr,
+            ..FontBuildOptions::default()
+        };
+        build_variable_font(&entries, &[], &opts, &vf_spec, FontFormat::Otf).unwrap()
+    };
+
+    let raw = build_variant(false, false);
+    let sim = build_variant(true, false);
+    let subr = build_variant(true, true);
+
+    assert!(
+        sim.len() < raw.len(),
+        "expected synced simplification ({}) < raw ({})",
+        sim.len(),
+        raw.len()
+    );
+    assert!(
+        subr.len() < sim.len(),
+        "expected CFF2 subroutinization ({}) < simplified ({})",
+        subr.len(),
+        sim.len()
+    );
+
+    let rep_subr = verify_font_with_gids(&subr, &expected_gids, &[]).unwrap();
+    assert_eq!(rep_subr.outline_draw_errors, 0);
+    assert_eq!(rep_subr.checked_cmap_failed, 0);
+    let vr = rep_subr.variable.as_ref().expect("variable report");
+    assert!(
+        vr.cff2_global_subrs > 0,
+        "expected CFF2 GlobalSubrs > 0, got {}",
+        vr.cff2_global_subrs
+    );
+    assert!(
+        vr.cff2_local_subrs_total > 0,
+        "expected CFF2 LocalSubrs > 0, got {}",
+        vr.cff2_local_subrs_total
+    );
+
+    let f_raw = FontRef::new(&raw).unwrap();
+    let f_sim = FontRef::new(&sim).unwrap();
+    let f_subr = FontRef::new(&subr).unwrap();
+
+    let draw_cmds = |font: &FontRef<'_>, gid: skrifa::GlyphId, w: f32| -> Vec<(u8, [i32; 6])> {
+        let loc = font.axes().location([(Tag::new(b"wght"), w)]);
+        let og = font.outline_glyphs().get(gid).unwrap();
+        let mut pen = CmdRecorder::default();
+        og.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::from(&loc)), &mut pen)
+            .unwrap();
+        pen.0
+    };
+    let raster = |font: &FontRef<'_>, gid: skrifa::GlyphId, w: f32| -> Vec<u8> {
+        let loc = font.axes().location([(Tag::new(b"wght"), w)]);
+        let og = font.outline_glyphs().get(gid).unwrap();
+        let mut pen = SkiaPen(PathBuilder::new());
+        og.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::from(&loc)), &mut pen)
+            .unwrap();
+        let path = pen.0.finish().unwrap();
+        let mut pix = Pixmap::new(128, 128).unwrap();
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(255, 255, 255, 255);
+        paint.anti_alias = true;
+        let asc = f32::from(font.hhea().unwrap().ascender().to_i16());
+        let s = 128.0 / 1000.0;
+        pix.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::from_scale(s, -s).post_translate(0.0, asc * s),
+            None,
+        );
+        pix.data().iter().skip(3).step_by(4).copied().collect()
+    };
+
+    for &w in &[300.0f32, 350.0, 400.0, 500.0, 600.0, 700.0] {
+        let mut sum_iou = 0.0f64;
+        for gid_u16 in 1..=(entries.len() as u16) {
+            let gid = skrifa::GlyphId::new(u32::from(gid_u16));
+            // Subroutinization must be 100% bit-exact relative to non-subroutinized simplified font.
+            assert_eq!(
+                draw_cmds(&f_sim, gid, w),
+                draw_cmds(&f_subr, gid, w),
+                "outline mismatch between sim and subr for gid={gid_u16} at wght={w}"
+            );
+            let p_raw = raster(&f_raw, gid, w);
+            let p_subr = raster(&f_subr, gid, w);
+            let (mut inter, mut uni) = (0u64, 0u64);
+            for (a, b) in p_raw.iter().zip(p_subr.iter()) {
+                let aa = u64::from(*a);
+                let bb = u64::from(*b);
+                inter += aa.min(bb);
+                uni += aa.max(bb);
+            }
+            let iou = inter as f64 / uni.max(1) as f64;
+            sum_iou += iou;
+            assert!(
+                iou >= 0.980,
+                "multi-weight parity min IoU too low for gid={gid_u16} at wght={w}: {iou:.4}"
+            );
+        }
+        let mean_iou = sum_iou / entries.len() as f64;
+        assert!(
+            mean_iou >= 0.985,
+            "multi-weight parity mean IoU too low at wght={w}: {mean_iou:.4}"
+        );
+    }
+}
