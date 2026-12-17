@@ -33,7 +33,7 @@ use serde::Serialize;
 use crate::CliStyle;
 use crate::ai_catalog::overlay_ai_catalog;
 
-const MAX_ENTRIES_PER_TTF: usize = (u16::MAX as usize) - 1; // Reserve GID 0 for .notdef -> <= 65534 entries
+pub(crate) const MAX_ENTRIES_PER_TTF: usize = (u16::MAX as usize) - 1; // Reserve GID 0 for .notdef -> <= 65534 entries
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum CliFontSet {
@@ -41,6 +41,28 @@ pub enum CliFontSet {
     Mj,
     Gj,
     All,
+    Ex,
+    Pancjk,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliPanCjkFace {
+    #[default]
+    All,
+    Mj,
+    Gj,
+    Ex,
+}
+
+impl CliPanCjkFace {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Mj => "mj",
+            Self::Gj => "gj",
+            Self::Ex => "ex",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
@@ -212,6 +234,9 @@ pub struct BuildFontArgs {
     pub glyphs: Option<PathBuf>,
     pub ipamj: Option<PathBuf>,
     pub acgjm: Option<PathBuf>,
+    pub unicode_data: Option<PathBuf>,
+    pub ivd: Option<PathBuf>,
+    pub svs: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub overlay_kage: Option<PathBuf>,
     pub parts_config: Option<PathBuf>,
@@ -232,6 +257,7 @@ pub struct BuildFontArgs {
     pub woff2: bool,
     pub woff2_quality: u8,
     pub set: CliFontSet,
+    pub face: CliPanCjkFace,
     pub limit: Option<usize>,
     pub family: Option<String>,
     pub family_ja: Option<String>,
@@ -354,16 +380,18 @@ pub struct FontBuildManifest {
     pub collection_bytes: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collection_verification: Option<CollectionVerificationReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pancjk_coverage: Option<crate::pancjk::PanCjkCoverageSummary>,
 }
 
 #[derive(Debug, Clone)]
-struct GlyphTarget {
-    post_name: String,
-    kage_name: String,
-    provenance: String,
-    base_cps: Vec<char>,
-    ivs_pairs: Vec<(char, char)>,
-    ref_advance_width: u16,
+pub(crate) struct GlyphTarget {
+    pub(crate) post_name: String,
+    pub(crate) kage_name: String,
+    pub(crate) provenance: String,
+    pub(crate) base_cps: Vec<char>,
+    pub(crate) ivs_pairs: Vec<(char, char)>,
+    pub(crate) ref_advance_width: u16,
 }
 
 #[derive(Default)]
@@ -800,6 +828,18 @@ fn apply_overlay_to_targets(targets: &mut Vec<GlyphTarget>, overlay: &[OverlayEn
                 ivs_pairs: Vec::new(),
                 ref_advance_width: 2048,
             });
+        }
+    }
+}
+
+fn tag_overlay_provenance(targets: &mut [GlyphTarget], overlay: &[OverlayEntry]) {
+    if overlay.is_empty() {
+        return;
+    }
+    let names: HashSet<&str> = overlay.iter().map(|ov| ov.kage_name()).collect();
+    for t in targets.iter_mut() {
+        if names.contains(t.kage_name.as_str()) {
+            t.provenance = "overlay".to_string();
         }
     }
 }
@@ -1498,6 +1538,7 @@ fn build_single_volume(
     let mut expected_cmap_gids: Vec<(char, u16)> = Vec::new();
     let mut expected_ivs_gids: Vec<(char, char, u16)> = Vec::new();
     let mut seen_cps: HashSet<char> = HashSet::new();
+    let mut seen_ivs: HashSet<(char, char)> = HashSet::new();
     let mut used_post_names: HashSet<String> = HashSet::new();
     used_post_names.insert(".notdef".to_string());
 
@@ -1574,12 +1615,14 @@ fn build_single_volume(
         item.entry.codepoints = dedup_cps;
 
         for (base, vs) in item.target.ivs_pairs {
-            expected_ivs_gids.push((base, vs, gid));
-            ivs_list.push(IvsMapping {
-                base,
-                selector: vs,
-                glyph_name: post_nm.clone(),
-            });
+            if seen_ivs.insert((base, vs)) {
+                expected_ivs_gids.push((base, vs, gid));
+                ivs_list.push(IvsMapping {
+                    base,
+                    selector: vs,
+                    glyph_name: post_nm.clone(),
+                });
+            }
         }
 
         entries.push(item.entry);
@@ -2303,6 +2346,7 @@ fn build_single_variable_volume(
     let mut expected_cmap_gids: Vec<(char, u16)> = Vec::new();
     let mut expected_ivs_gids: Vec<(char, char, u16)> = Vec::new();
     let mut seen_cps: HashSet<char> = HashSet::new();
+    let mut seen_ivs: HashSet<(char, char)> = HashSet::new();
     let mut used_post_names: HashSet<String> = HashSet::new();
     used_post_names.insert(".notdef".to_string());
 
@@ -2369,12 +2413,14 @@ fn build_single_variable_volume(
         item.var_entry.default_entry.codepoints = dedup_cps;
 
         for (base, vs) in item.target.ivs_pairs {
-            expected_ivs_gids.push((base, vs, gid));
-            ivs_list.push(IvsMapping {
-                base,
-                selector: vs,
-                glyph_name: post_nm.clone(),
-            });
+            if seen_ivs.insert((base, vs)) {
+                expected_ivs_gids.push((base, vs, gid));
+                ivs_list.push(IvsMapping {
+                    base,
+                    selector: vs,
+                    glyph_name: post_nm.clone(),
+                });
+            }
         }
 
         default_entries.push(item.var_entry.default_entry.clone());
@@ -2893,6 +2939,7 @@ pub fn run_build_font(
 
     let mut volumes = Vec::new();
     let mut volume_blobs: Vec<Vec<u8>> = Vec::new();
+    let mut pancjk_coverage: Option<crate::pancjk::PanCjkCoverageSummary> = None;
     let otc_direct = args.format == CliFontFormat::Otc;
     let otc_file_arg = otc_direct
         && args
@@ -3291,16 +3338,373 @@ pub fn run_build_font(
                 volumes.push(gj_vol);
                 volume_blobs.push(gj_blob);
             }
+            CliFontSet::Ex => {
+                let unicode_data_path = args
+                    .unicode_data
+                    .as_ref()
+                    .ok_or("--unicode-data is required for --set ex")?;
+                let ucd_text = fs::read_to_string(unicode_data_path)?;
+                let repertoire = crate::pancjk::parse_unicode_cjk_and_aux(&ucd_text)?;
+                let svs_entries = args
+                    .svs
+                    .as_ref()
+                    .map(|p| fs::read_to_string(p).map(|t| crate::pancjk::parse_cjk_svs(&t)))
+                    .transpose()?
+                    .unwrap_or_default();
+                let ivd_entries = args
+                    .ivd
+                    .as_ref()
+                    .map(|p| fs::read_to_string(p).map(|t| crate::pancjk::parse_ivd_sequences(&t)))
+                    .transpose()?
+                    .unwrap_or_default();
+                let mut excluded_cps: HashSet<char> = HashSet::new();
+                let mut excluded_uvs: HashSet<(char, char)> = HashSet::new();
+                if let Some(ipamj_path) = args.ipamj.as_ref() {
+                    let ipamj_ref = RefFont::load(ipamj_path, "IPAmj")?;
+                    let (mj_targets, _) = collect_mj_targets(&store, &ipamj_ref);
+                    for t in &mj_targets {
+                        excluded_cps.extend(t.base_cps.iter().copied());
+                        excluded_uvs.extend(t.ivs_pairs.iter().copied());
+                    }
+                }
+                let (mut targets, summary) = crate::pancjk::collect_ex_only_targets(
+                    &store,
+                    &repertoire,
+                    &excluded_cps,
+                    &excluded_uvs,
+                    &svs_entries,
+                    &ivd_entries,
+                );
+                if let Some(lim) = args.limit {
+                    targets.truncate(lim);
+                }
+                apply_overlay_to_targets(&mut targets, &overlay_entries);
+                let unmatched = summary.unicode_cjk_ideographs_unresolved
+                    + summary.unicode_aux_unresolved
+                    + summary.svs_unresolved
+                    + summary.ivd_unresolved;
+                pancjk_coverage = Some(summary);
+                let fam_en = args.family.clone().unwrap_or_else(|| match args.style {
+                    CliStyle::Mincho => "Bunsen Mincho EX".to_string(),
+                    CliStyle::Gothic => "Bunsen Gothic EX".to_string(),
+                });
+                let fam_ja = args.family_ja.clone().or_else(|| match args.style {
+                    CliStyle::Mincho => Some("文選明朝 EX".to_string()),
+                    CliStyle::Gothic => Some("文選ゴシック EX".to_string()),
+                });
+                let chunks = split_targets_into_chunks(targets);
+                let multi = chunks.len() > 1;
+                for (i, chunk) in chunks.into_iter().enumerate() {
+                    let path = if multi {
+                        suffixed_part_path(&args.out, i)
+                    } else {
+                        args.out.clone()
+                    };
+                    let (vol, blob) = build_volume_dispatch(
+                        &store,
+                        ai_frozen.as_ref(),
+                        active_profile,
+                        &validation_diags,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
+                        args.style,
+                        args.format,
+                        args.tt_hinting,
+                        args.cff_hinting,
+                        args.cff_keying,
+                        args.cff_simplify,
+                        args.cff_subroutinize,
+                        args.woff2,
+                        args.woff2_quality,
+                        args.vertical,
+                        args.gpos,
+                        args.latin_metrics,
+                        "ex",
+                        if multi {
+                            format!("EX-Part{}", i + 1)
+                        } else {
+                            "EX".to_string()
+                        }
+                        .as_str(),
+                        (!otc_direct).then_some(path.as_path()),
+                        chunk,
+                        if i == 0 { unmatched } else { 0 },
+                        fam_en.clone(),
+                        fam_ja.clone(),
+                        version_str.clone(),
+                        args.remove_overlaps,
+                        args.verify,
+                    )?;
+                    volumes.push(vol);
+                    volume_blobs.push(blob);
+                }
+            }
+            CliFontSet::Pancjk => {
+                let ipamj_path = args
+                    .ipamj
+                    .as_ref()
+                    .ok_or("--ipamj is required for --set pancjk")?;
+                let acgjm_path = args
+                    .acgjm
+                    .as_ref()
+                    .ok_or("--acgjm is required for --set pancjk")?;
+                let unicode_data_path = args
+                    .unicode_data
+                    .as_ref()
+                    .ok_or("--unicode-data is required for --set pancjk")?;
+                if otc_direct && args.face != CliPanCjkFace::All {
+                    return Err("--face <mj|gj|ex> cannot be combined with --format otc (use --format otf --no-pack-otc then moji-kage pack-otc)".into());
+                }
+                if otc_file_arg {
+                    if let Some(parent) = args.out.parent()
+                        && !parent.as_os_str().is_empty()
+                    {
+                        fs::create_dir_all(parent)?;
+                    }
+                } else {
+                    fs::create_dir_all(&args.out)?;
+                }
+
+                let ipamj_ref = RefFont::load(ipamj_path, "IPAmj")?;
+                let acgjm_ref = RefFont::load(acgjm_path, "acgjm")?;
+                let ucd_text = fs::read_to_string(unicode_data_path)?;
+                let repertoire = crate::pancjk::parse_unicode_cjk_and_aux(&ucd_text)?;
+                let svs_entries = args
+                    .svs
+                    .as_ref()
+                    .map(|p| fs::read_to_string(p).map(|t| crate::pancjk::parse_cjk_svs(&t)))
+                    .transpose()?
+                    .unwrap_or_default();
+                let ivd_entries = args
+                    .ivd
+                    .as_ref()
+                    .map(|p| fs::read_to_string(p).map(|t| crate::pancjk::parse_ivd_sequences(&t)))
+                    .transpose()?
+                    .unwrap_or_default();
+
+                let ext = args.format.volume_ext();
+
+                let (mut mj_targets, mj_unmatched) = collect_mj_targets(&store, &ipamj_ref);
+                apply_overlay_to_targets(&mut mj_targets, &overlay_entries);
+                let (mut gj_targets, gj_unmatched) =
+                    collect_gj_targets(&store, &acgjm_ref, &ai_match_kinds);
+                if let Some(lim) = args.limit {
+                    gj_targets.truncate(lim);
+                }
+                apply_overlay_to_targets(&mut gj_targets, &overlay_entries);
+
+                let (mut ex_targets, summary) = crate::pancjk::plan_pancjk_volumes(
+                    &store,
+                    &mut mj_targets,
+                    gj_targets.len(),
+                    &repertoire,
+                    &svs_entries,
+                    &ivd_entries,
+                );
+                if let Some(lim) = args.limit {
+                    mj_targets.truncate(lim);
+                    ex_targets.truncate(lim);
+                }
+                tag_overlay_provenance(&mut mj_targets, &overlay_entries);
+                tag_overlay_provenance(&mut ex_targets, &overlay_entries);
+
+                let ex_unmatched = summary.unicode_cjk_ideographs_unresolved
+                    + summary.unicode_aux_unresolved
+                    + summary.svs_unresolved
+                    + summary.ivd_unresolved;
+                println!(
+                    "Pan-CJK plan: ideographs {}/{}, aux {}/{}, SVS {}/{}, IVD {}/{}, MJ={} (0-GID UVS {}, +{} new UVS, {} overflow), GJ={}, EX={} (scalars {}, 0-GID UVS {}, +{} new UVS), total={}",
+                    summary.unicode_cjk_ideographs_covered,
+                    summary.unicode_cjk_ideographs_total,
+                    summary.unicode_aux_covered,
+                    summary.unicode_aux_total,
+                    summary.svs_covered,
+                    summary.svs_total,
+                    summary.ivd_covered,
+                    summary.ivd_total,
+                    summary.mj_glyphs,
+                    summary.mj_uvs_zero_gid_reused,
+                    summary.mj_uvs_new_glyphs,
+                    summary.mj_uvs_overflow_to_ex,
+                    summary.gj_pup_glyphs,
+                    ex_targets.len(),
+                    summary.ex_scalar_glyphs,
+                    summary.ex_uvs_zero_gid_reused,
+                    summary.ex_uvs_new_glyphs,
+                    summary.total_otc_character_glyphs,
+                );
+                pancjk_coverage = Some(summary);
+
+                // Face 0: MJ (IPAmj base + co-located IVS/SVS)
+                if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Mj) {
+                let mj_fam_en = match (&args.family, args.style) {
+                    (Some(f), _) => format!("{f} MJ"),
+                    (None, CliStyle::Mincho) => "Bunsen Mincho MJ".to_string(),
+                    (None, CliStyle::Gothic) => "Bunsen Gothic MJ".to_string(),
+                };
+                let mj_fam_ja = match (&args.family_ja, args.style) {
+                    (Some(f), _) => Some(format!("{f} MJ")),
+                    (None, CliStyle::Mincho) => Some("文選明朝 MJ".to_string()),
+                    (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
+                };
+                let mj_out = args.out.join(format!("{prefix}-MJ{var_suffix}.{ext}"));
+                let (mj_vol, mj_blob) = build_volume_dispatch(
+                    &store,
+                    ai_frozen.as_ref(),
+                    active_profile,
+                    &validation_diags,
+                    render_cfg.as_ref(),
+                    var_cfg.as_ref(),
+                    args.style,
+                    args.format,
+                    args.tt_hinting,
+                    args.cff_hinting,
+                    args.cff_keying,
+                    args.cff_simplify,
+                    args.cff_subroutinize,
+                    args.woff2,
+                    args.woff2_quality,
+                    args.vertical,
+                    args.gpos,
+                    args.latin_metrics,
+                    "mj",
+                    "MJ",
+                    (!otc_direct).then_some(mj_out.as_path()),
+                    mj_targets,
+                    mj_unmatched,
+                    mj_fam_en,
+                    mj_fam_ja,
+                    version_str.clone(),
+                    args.remove_overlaps,
+                    args.verify,
+                )?;
+                volumes.push(mj_vol);
+                volume_blobs.push(mj_blob);
+                }
+
+                // Face 1: GJ (Plane-16 PUP glyphs)
+                if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Gj) {
+                let gj_fam_en = match (&args.family, args.style) {
+                    (Some(f), _) => format!("{f} GJ"),
+                    (None, CliStyle::Mincho) => "Bunsen Mincho GJ".to_string(),
+                    (None, CliStyle::Gothic) => "Bunsen Gothic GJ".to_string(),
+                };
+                let gj_fam_ja = match (&args.family_ja, args.style) {
+                    (Some(f), _) => Some(format!("{f} GJ")),
+                    (None, CliStyle::Mincho) => Some("文選明朝 GJ".to_string()),
+                    (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
+                };
+                let gj_out = args.out.join(format!("{prefix}-GJ{var_suffix}.{ext}"));
+                let (gj_vol, gj_blob) = build_volume_dispatch(
+                    &store,
+                    ai_frozen.as_ref(),
+                    active_profile,
+                    &validation_diags,
+                    render_cfg.as_ref(),
+                    var_cfg.as_ref(),
+                    args.style,
+                    args.format,
+                    args.tt_hinting,
+                    args.cff_hinting,
+                    args.cff_keying,
+                    args.cff_simplify,
+                    args.cff_subroutinize,
+                    args.woff2,
+                    args.woff2_quality,
+                    args.vertical,
+                    args.gpos,
+                    args.latin_metrics,
+                    "gj",
+                    "GJ",
+                    (!otc_direct).then_some(gj_out.as_path()),
+                    gj_targets,
+                    gj_unmatched,
+                    gj_fam_en,
+                    gj_fam_ja,
+                    version_str.clone(),
+                    args.remove_overlaps,
+                    args.verify,
+                )?;
+                volumes.push(gj_vol);
+                volume_blobs.push(gj_blob);
+                }
+
+                // Face 2: EX (Unicode CJK Ext A..J + Compat + Aux + EX-base IVS/SVS)
+                if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Ex) {
+                let ex_fam_en = match (&args.family, args.style) {
+                    (Some(f), _) => format!("{f} EX"),
+                    (None, CliStyle::Mincho) => "Bunsen Mincho EX".to_string(),
+                    (None, CliStyle::Gothic) => "Bunsen Gothic EX".to_string(),
+                };
+                let ex_fam_ja = match (&args.family_ja, args.style) {
+                    (Some(f), _) => Some(format!("{f} EX")),
+                    (None, CliStyle::Mincho) => Some("文選明朝 EX".to_string()),
+                    (None, CliStyle::Gothic) => Some("文選ゴシック EX".to_string()),
+                };
+                let ex_chunks = split_targets_into_chunks(ex_targets);
+                let ex_multi = ex_chunks.len() > 1;
+                for (i, chunk) in ex_chunks.into_iter().enumerate() {
+                    let ex_out = if ex_multi {
+                        args.out
+                            .join(format!("{prefix}-EX-Part{}{var_suffix}.{ext}", i + 1))
+                    } else {
+                        args.out.join(format!("{prefix}-EX{var_suffix}.{ext}"))
+                    };
+                    let (ex_vol, ex_blob) = build_volume_dispatch(
+                        &store,
+                        ai_frozen.as_ref(),
+                        active_profile,
+                        &validation_diags,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
+                        args.style,
+                        args.format,
+                        args.tt_hinting,
+                        args.cff_hinting,
+                        args.cff_keying,
+                        args.cff_simplify,
+                        args.cff_subroutinize,
+                        args.woff2,
+                        args.woff2_quality,
+                        args.vertical,
+                        args.gpos,
+                        args.latin_metrics,
+                        "ex",
+                        if ex_multi {
+                            format!("EX-Part{}", i + 1)
+                        } else {
+                            "EX".to_string()
+                        }
+                        .as_str(),
+                        (!otc_direct).then_some(ex_out.as_path()),
+                        chunk,
+                        if i == 0 { ex_unmatched } else { 0 },
+                        ex_fam_en.clone(),
+                        ex_fam_ja.clone(),
+                        version_str.clone(),
+                        args.remove_overlaps,
+                        args.verify,
+                    )?;
+                    volumes.push(ex_vol);
+                    volume_blobs.push(ex_blob);
+                }
+                }
+            }
         }
     }
 
+    let skip_single_face_otc =
+        args.set == CliFontSet::Pancjk && args.face != CliPanCjkFace::All;
     let (collection_path, collection_bytes, collection_verification) =
-        if (otc_direct || args.pack_otc) && !volume_blobs.is_empty() {
+        if (otc_direct || (args.pack_otc && !skip_single_face_otc)) && !volume_blobs.is_empty() {
             let col_ext = args.format.collection_ext();
             let col_path = if otc_file_arg {
                 args.out.clone()
             } else if args.set == CliFontSet::All && args.glyphs.is_none() {
                 args.out.join(format!("{prefix}{var_suffix}.{col_ext}"))
+            } else if args.set == CliFontSet::Pancjk && args.glyphs.is_none() {
+                args.out
+                    .join(format!("{prefix}-PanCJK{var_suffix}.{col_ext}"))
             } else if args.out.extension().is_some() {
                 args.out.with_extension(col_ext)
             } else {
@@ -3376,11 +3780,23 @@ pub fn run_build_font(
         };
 
     let manifest_path = args.manifest.unwrap_or_else(|| {
-        if args.set == CliFontSet::All && args.glyphs.is_none() && !otc_file_arg {
-            args.out.join(if args.variable {
-                "manifest-vf.json".to_string()
+        if matches!(args.set, CliFontSet::All | CliFontSet::Pancjk)
+            && args.glyphs.is_none()
+            && !otc_file_arg
+        {
+            let set_tag = if args.set == CliFontSet::Pancjk {
+                if args.face != CliPanCjkFace::All {
+                    format!("-pancjk-{}", args.face.as_str())
+                } else {
+                    "-pancjk".to_string()
+                }
             } else {
-                format!("manifest{}.json", args.weight.suffix())
+                String::new()
+            };
+            args.out.join(if args.variable {
+                format!("manifest{set_tag}-vf.json")
+            } else {
+                format!("manifest{set_tag}{}.json", args.weight.suffix())
             })
         } else {
             let s = args.out.to_string_lossy();
@@ -3421,6 +3837,7 @@ pub fn run_build_font(
         collection_path,
         collection_bytes,
         collection_verification,
+        pancjk_coverage,
     };
 
     if let Some(parent) = manifest_path.parent()
@@ -3806,6 +4223,80 @@ pub fn run_to_woff2(
             elapsed,
         );
     }
+    Ok(())
+}
+
+pub fn run_pack_otc(
+    inputs: &[PathBuf],
+    out: &Path,
+    verify: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if inputs.is_empty() {
+        return Err("pack-otc requires at least one input font path".into());
+    }
+    let t0 = Instant::now();
+    let mut blobs = Vec::with_capacity(inputs.len());
+    for p in inputs {
+        let bytes = fs::read(p)?;
+        blobs.push(bytes);
+    }
+    let refs: Vec<&[u8]> = blobs.iter().map(Vec::as_slice).collect();
+    let col_bytes = build_sfnt_collection(&refs)?;
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(out, &col_bytes)?;
+
+    if verify {
+        let rep = verify_collection(&col_bytes)?;
+        for (face_idx, f) in rep.faces.iter().enumerate() {
+            let vert_bad = f.vertical.as_ref().is_some_and(|v| {
+                v.gsub_invalid_target_gids > 0 || (v.has_vorg && !v.vorg_sorted_ok)
+            });
+            let gpos_bad = f.gpos.as_ref().is_some_and(|g| {
+                g.present
+                    && (g.invalid_gids > 0
+                        || !g.scripts_sorted
+                        || !g.features_sorted
+                        || !g.os2_max_context_valid)
+            });
+            let var_bad = f.variable.as_ref().is_some_and(|vr| {
+                vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0
+            });
+            if f.outline_draw_errors > 0
+                || f.hinted_draw_errors > 0
+                || f.non_finite_coords > 0
+                || vert_bad
+                || gpos_bad
+                || var_bad
+            {
+                return Err(format!(
+                    "collection face {face_idx} failed verification for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, vert_bad={vert_bad}, gpos_bad={gpos_bad}, var_bad={var_bad}",
+                    out.display(),
+                    f.outline_draw_errors,
+                    f.hinted_draw_errors,
+                    f.non_finite_coords
+                )
+                .into());
+            }
+        }
+        println!(
+            "  Verified collection {}: {} face(s), {} total glyphs, {} bytes, draw_err=0, hinted_err=0",
+            out.display(),
+            rep.num_faces,
+            rep.total_glyphs,
+            rep.file_bytes
+        );
+    }
+    println!(
+        "Packed collection {} ({} face(s), {} bytes, {:.2}s)",
+        out.display(),
+        blobs.len(),
+        col_bytes.len(),
+        t0.elapsed().as_secs_f64()
+    );
     Ok(())
 }
 
@@ -4622,6 +5113,9 @@ mod tests {
                 glyphs: Some(glyphs_path),
                 ipamj: None,
                 acgjm: None,
+                unicode_data: None,
+                ivd: None,
+                svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
                 parts_config: None,
@@ -4642,6 +5136,7 @@ mod tests {
                 woff2: false,
                 woff2_quality: 9,
                 set: CliFontSet::Sample,
+                face: CliPanCjkFace::All,
                 limit: None,
                 family: Some("TestOTC".into()),
                 family_ja: None,
@@ -4980,6 +5475,9 @@ mod tests {
             glyphs: Some(glyphs_path.clone()),
             ipamj: None,
             acgjm: None,
+            unicode_data: None,
+            ivd: None,
+            svs: None,
             ai_catalog: None,
             overlay_kage: None,
             parts_config: None,
@@ -5000,6 +5498,7 @@ mod tests {
             woff2: false,
             woff2_quality: 9,
             set: CliFontSet::Sample,
+            face: CliPanCjkFace::All,
             limit: None,
             family: Some("Bunsen VF Test".into()),
             family_ja: None,
@@ -5175,6 +5674,9 @@ mod tests {
                     glyphs: Some(glyphs_path.clone()),
                     ipamj: None,
                     acgjm: None,
+                    unicode_data: None,
+                    ivd: None,
+                    svs: None,
                     ai_catalog: None,
                     overlay_kage: None,
                     parts_config: None,
@@ -5195,6 +5697,7 @@ mod tests {
                     woff2: false,
                     woff2_quality: 9,
                     set: CliFontSet::Sample,
+                    face: CliPanCjkFace::All,
                     limit: None,
                     family: Some("Bunsen Static Weight Test".into()),
                     family_ja: None,
@@ -5330,6 +5833,9 @@ mod tests {
                 glyphs: Some(glyphs_path),
                 ipamj: None,
                 acgjm: None,
+                unicode_data: None,
+                ivd: None,
+                svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
                 parts_config: None,
@@ -5350,6 +5856,7 @@ mod tests {
                 woff2: false,
                 woff2_quality: 9,
                 set: CliFontSet::Sample,
+                face: CliPanCjkFace::All,
                 limit: None,
                 family: Some("Bunsen Finish Test".into()),
                 family_ja: None,
@@ -5413,6 +5920,9 @@ mod tests {
                 glyphs: Some(glyphs_path.clone()),
                 ipamj: None,
                 acgjm: None,
+                unicode_data: None,
+                ivd: None,
+                svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
                 parts_config: None,
@@ -5433,6 +5943,7 @@ mod tests {
                 woff2: true,
                 woff2_quality: 4,
                 set: CliFontSet::Sample,
+                face: CliPanCjkFace::All,
                 limit: None,
                 family: Some("Bunsen WOFF2 Test".into()),
                 family_ja: None,
@@ -5485,6 +5996,9 @@ mod tests {
                 glyphs: Some(glyphs_path.clone()),
                 ipamj: None,
                 acgjm: None,
+                unicode_data: None,
+                ivd: None,
+                svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
                 parts_config: None,
@@ -5505,6 +6019,7 @@ mod tests {
                 woff2: false,
                 woff2_quality: 9,
                 set: CliFontSet::Sample,
+                face: CliPanCjkFace::All,
                 limit: None,
                 family: Some("Bunsen TTF Test".into()),
                 family_ja: None,
@@ -5535,6 +6050,9 @@ mod tests {
                     glyphs: Some(glyphs_path),
                     ipamj: None,
                     acgjm: None,
+                    unicode_data: None,
+                    ivd: None,
+                    svs: None,
                     ai_catalog: None,
                     overlay_kage: None,
                     parts_config: None,
@@ -5555,6 +6073,7 @@ mod tests {
                     woff2: true,
                     woff2_quality: 9,
                     set: CliFontSet::Sample,
+                    face: CliPanCjkFace::All,
                     limit: None,
                     family: None,
                     family_ja: None,
@@ -5570,6 +6089,299 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn stage24_pancjk_three_face_otc_ivd_svs_pup_and_woff2() {
+        use skrifa::FontRef;
+        use skrifa::MetadataProvider;
+        use skrifa::charmap::MapVariant;
+        use skrifa::raw::TableProvider;
+
+        let root_dir =
+            std::env::temp_dir().join(format!("moji-cli-stage24-pancjk-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root_dir);
+        let all_dir = root_dir.join("all");
+        let split_dir = root_dir.join("split");
+        fs::create_dir_all(&all_dir).unwrap();
+        fs::create_dir_all(&split_dir).unwrap();
+
+        let dump_path = root_dir.join("dump.txt");
+        let ipamj_path = root_dir.join("ipamj-mini.ttf");
+        let acgjm_path = root_dir.join("acgjm-mini.ttf");
+        let ucd_path = root_dir.join("UnicodeData.txt");
+        let svs_path = root_dir.join("StandardizedVariants.txt");
+        let ivd_path = root_dir.join("IVD_Sequences.txt");
+
+        let sq = box_path(20.0, 40.0, 180.0, 160.0);
+        let ref_opts = FontBuildOptions::default();
+        let ipamj_bytes = build_font(
+            &[
+                GlyphEntry {
+                    name: "mj000001".into(),
+                    path: sq.clone(),
+                    codepoints: vec!['\u{4E00}'],
+                    advance_width: Some(2048),
+                    advance_height: None,
+                    has_overlaps: Some(false),
+                },
+                GlyphEntry {
+                    name: "mj000002".into(),
+                    path: box_path(30.0, 30.0, 170.0, 170.0),
+                    codepoints: Vec::new(),
+                    advance_width: Some(2048),
+                    advance_height: None,
+                    has_overlaps: Some(false),
+                },
+            ],
+            &[IvsMapping {
+                base: '\u{4E00}',
+                selector: '\u{E0100}',
+                glyph_name: "mj000002".into(),
+            }],
+            &ref_opts,
+            FontFormat::Ttf,
+        )
+        .unwrap();
+        fs::write(&ipamj_path, &ipamj_bytes).unwrap();
+
+        let acgjm_bytes = build_font(
+            &[GlyphEntry {
+                name: "gj000001".into(),
+                path: sq,
+                codepoints: vec!['\u{100000}'],
+                advance_width: Some(2048),
+                advance_height: None,
+                has_overlaps: Some(false),
+            }],
+            &[],
+            &ref_opts,
+            FontFormat::Ttf,
+        )
+        .unwrap();
+        fs::write(&acgjm_path, &acgjm_bytes).unwrap();
+
+        fs::write(
+            &dump_path,
+            "\
+jmj-000001 | jmj-000001 | 1:0:0:20:100:180:100
+jmj-000002 | jmj-000002 | 1:0:2:60:20:60:180$1:0:0:40:100:160:100
+jgj-000001 | jgj-000001 | 1:0:0:20:80:180:80$1:0:0:20:120:180:120
+u4e00-ue0101 | u4e00-ue0101 | 99:0:0:0:0:200:200:jmj-000001
+u4e00-ue0102 | u4e00-ue0102 | 1:0:0:20:90:180:90$1:0:2:100:20:100:180
+aj1-00001 | aj1-00001 | 1:0:2:50:20:50:180$1:0:0:30:100:170:100
+hdic-hd001 | hdic-hd001 | 1:0:2:70:20:70:180$1:0:0:30:120:170:120
+u4e00-ue0105 | u4e00-ue0105 | 1:0:2:80:20:80:180$1:0:0:30:140:170:140
+u4e00-ue0106 | u4e00-ue0106 | 1:0:2:90:20:90:180$1:0:0:30:160:170:160
+u4e00-ue0107 | u4e00-ue0107 | 1:0:2:110:20:110:180$1:0:0:30:60:170:60
+uf900 | uf900 | 1:0:0:20:100:180:100
+u3400 | u3400 | 1:0:0:25:50:175:50$1:0:2:100:50:100:170
+u20000 | u20000 | 1:0:0:25:70:175:70$1:0:2:100:70:100:170
+u323b0-j | u323b0-j | 1:0:0:25:90:175:90$1:0:2:100:90:100:170
+u323b0-ue0100 | u323b0-ue0100 | 1:0:2:130:20:130:180$1:0:0:30:50:170:50
+u31c0 | u31c0 | 1:0:0:30:100:170:100
+u1b001 | u1b001 | 1:0:2:100:30:100:170$1:0:0:40:150:160:150
+",
+        )
+        .unwrap();
+
+        fs::write(
+            &ucd_path,
+            "\
+31C0;CJK STROKE T;So;0;ON;;;;;N;;;;;
+3400;<CJK Ideograph Extension A, First>;Lo;0;L;;;;;N;;;;;
+3400;<CJK Ideograph Extension A, Last>;Lo;0;L;;;;;N;;;;;
+4E00;<CJK Ideograph, First>;Lo;0;L;;;;;N;;;;;
+4E00;<CJK Ideograph, Last>;Lo;0;L;;;;;N;;;;;
+F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
+1B001;HIRAGANA LETTER ARCHAIC YE;Lo;0;L;;;;;N;;;;;
+20000;<CJK Ideograph Extension B, First>;Lo;0;L;;;;;N;;;;;
+20000;<CJK Ideograph Extension B, Last>;Lo;0;L;;;;;N;;;;;
+323B0;<CJK Ideograph Extension J, First>;Lo;0;L;;;;;N;;;;;
+323B0;<CJK Ideograph Extension J, Last>;Lo;0;L;;;;;N;;;;;
+",
+        )
+        .unwrap();
+
+        fs::write(
+            &svs_path,
+            "4E00 FE00; CJK COMPATIBILITY IDEOGRAPH-F900; #\n",
+        )
+        .unwrap();
+
+        fs::write(
+            &ivd_path,
+            "\
+4E00 E0100; Moji_Joho; MJ000002
+4E00 E0101; Adobe-Japan1; CID+1
+4E00 E0102; Hanyo-Denshi; KS0001
+4E00 E0103; Adobe-Japan1; CID+1
+4E00 E0104; Hanyo-Denshi; HD001
+4E00 E0105; CAAPH; C0001
+4E00 E0106; MSARG; M0001
+4E00 E0107; KRName; K0001
+323B0 E0100; CAAPH; C0002
+",
+        )
+        .unwrap();
+
+        let mk_pancjk_args = |out: PathBuf, face: CliPanCjkFace, pack_otc: bool| BuildFontArgs {
+            weight: crate::weight::Weight::Regular,
+            finish: crate::weight::FinishMode::None,
+            finish_feet: false,
+            finish_crossbar: false,
+            dump: dump_path.clone(),
+            out,
+            glyphs: None,
+            ipamj: Some(ipamj_path.clone()),
+            acgjm: Some(acgjm_path.clone()),
+            unicode_data: Some(ucd_path.clone()),
+            ivd: Some(ivd_path.clone()),
+            svs: Some(svs_path.clone()),
+            ai_catalog: None,
+            overlay_kage: None,
+            parts_config: None,
+            parts_profile: None,
+            params: None,
+            style: CliStyle::Mincho,
+            format: CliFontFormat::Otf,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: true,
+            cff_subroutinize: true,
+            vertical: CliVerticalMode::Auto,
+            gpos: CliGposMode::Auto,
+            latin_metrics: CliLatinMetrics::Proportional,
+            variable: false,
+            pack_otc,
+            woff2: true,
+            woff2_quality: 4,
+            set: CliFontSet::Pancjk,
+            face,
+            limit: None,
+            family: None,
+            family_ja: None,
+            version_str: Some("Version 0.9.0".into()),
+            remove_overlaps: false,
+            manifest: None,
+            verify: true,
+        };
+
+        run_build_font(
+            mk_pancjk_args(all_dir.clone(), CliPanCjkFace::All, true),
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+
+        let otc_path = all_dir.join("BunsenMincho-PanCJK.otc");
+        assert!(otc_path.exists());
+        let otc_bytes = fs::read(&otc_path).unwrap();
+        let col_rep = verify_collection(&otc_bytes).unwrap();
+        assert_eq!(col_rep.num_faces, 3);
+
+        // Verify Face 0 (MJ), Face 1 (GJ), Face 2 (EX) cmap + IVS/SVS + OS/2 bits
+        let resolve_uvs = |f: &FontRef, b: char, vs: char| {
+            let cm = f.charmap();
+            match cm.map_variant(b, vs) {
+                Some(MapVariant::UseDefault) => cm.map(b),
+                Some(MapVariant::Variant(g)) => Some(g),
+                None => None,
+            }
+        };
+
+        let f_mj = FontRef::from_index(&otc_bytes, 0).unwrap();
+        let g_4e00 = f_mj.charmap().map('\u{4E00}').unwrap();
+        assert_eq!(resolve_uvs(&f_mj, '\u{4E00}', '\u{E0101}'), Some(g_4e00));
+        assert_eq!(resolve_uvs(&f_mj, '\u{4E00}', '\u{FE00}'), Some(g_4e00));
+        for vs in [
+            '\u{E0100}',
+            '\u{E0102}',
+            '\u{E0103}',
+            '\u{E0104}',
+            '\u{E0105}',
+            '\u{E0106}',
+            '\u{E0107}',
+        ] {
+            let gv = resolve_uvs(&f_mj, '\u{4E00}', vs).unwrap();
+            assert_ne!(gv, g_4e00, "expected distinct GID for U+4E00 + {vs:?}");
+        }
+        assert!(f_mj.charmap().map('\u{100000}').is_none());
+        assert!(f_mj.charmap().map('\u{323B0}').is_none());
+
+        let f_gj = FontRef::from_index(&otc_bytes, 1).unwrap();
+        assert!(f_gj.charmap().map('\u{100000}').is_some());
+
+        let f_ex = FontRef::from_index(&otc_bytes, 2).unwrap();
+        for ch in [
+            '\u{3400}',
+            '\u{F900}',
+            '\u{20000}',
+            '\u{323B0}',
+            '\u{31C0}',
+            '\u{1B001}',
+        ] {
+            assert!(
+                f_ex.charmap().map(ch).is_some(),
+                "EX face missing U+{:04X}",
+                ch as u32
+            );
+        }
+        let g_323b0 = f_ex.charmap().map('\u{323B0}').unwrap();
+        let g_323b0_ivs = resolve_uvs(&f_ex, '\u{323B0}', '\u{E0100}').unwrap();
+        assert_ne!(g_323b0_ivs, g_323b0);
+        let os2_ex = f_ex.os2().unwrap();
+        // Bit 49 = bit 17 of ulUnicodeRange2; Bit 57 = bit 25; Bit 59 = bit 27
+        assert_ne!(os2_ex.ul_unicode_range_2() & (1 << 17), 0);
+        assert_ne!(os2_ex.ul_unicode_range_2() & (1 << 25), 0);
+        assert_ne!(os2_ex.ul_unicode_range_2() & (1 << 27), 0);
+
+        for face_name in ["BunsenMincho-MJ", "BunsenMincho-GJ", "BunsenMincho-EX"] {
+            let w2 = all_dir.join(format!("{face_name}.woff2"));
+            assert!(w2.exists(), "missing {}", w2.display());
+            run_verify_font(&w2, None).unwrap();
+        }
+
+        let mf_path = all_dir.join("manifest-pancjk.json");
+        let mf_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&mf_path).unwrap()).unwrap();
+        let cov = &mf_v["pancjk_coverage"];
+        assert_eq!(cov["unicode_cjk_ideographs_covered"], 5);
+        assert_eq!(cov["unicode_aux_covered"], 2);
+        assert_eq!(cov["svs_covered"], 1);
+        assert_eq!(cov["ivd_covered"], 9);
+        assert_eq!(cov["mj_uvs_zero_gid_reused"], 2);
+        assert_eq!(cov["ex_uvs_new_glyphs"], 1);
+
+        // Verify split --face mj/gj/ex + run_pack_otc matches identically
+        for face in [CliPanCjkFace::Mj, CliPanCjkFace::Gj, CliPanCjkFace::Ex] {
+            run_build_font(
+                mk_pancjk_args(split_dir.clone(), face, false),
+                Some(MinchoParams::default()),
+                None,
+            )
+            .unwrap();
+        }
+        assert!(split_dir.join("manifest-pancjk-mj.json").exists());
+        assert!(split_dir.join("manifest-pancjk-gj.json").exists());
+        assert!(split_dir.join("manifest-pancjk-ex.json").exists());
+        let packed_otc = split_dir.join("BunsenMincho-PanCJK-split.otc");
+        run_pack_otc(
+            &[
+                split_dir.join("BunsenMincho-MJ.otf"),
+                split_dir.join("BunsenMincho-GJ.otf"),
+                split_dir.join("BunsenMincho-EX.otf"),
+            ],
+            &packed_otc,
+            true,
+        )
+        .unwrap();
+        let packed_rep = verify_collection(&fs::read(&packed_otc).unwrap()).unwrap();
+        assert_eq!(packed_rep.num_faces, 3);
+        assert_eq!(packed_rep.total_glyphs, col_rep.total_glyphs);
+
+        let _ = fs::remove_dir_all(&root_dir);
     }
 }
 

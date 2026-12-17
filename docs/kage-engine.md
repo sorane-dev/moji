@@ -983,3 +983,56 @@ Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本�
   - **`libfreetype.so.6` + `libharfbuzz.so.0` (96px, 9 SFNT ターゲット)**: `Mincho/Gothic` × `MJ OTF` / `GJ OTF` / `OTC[face=0,1]` + `bunsen-sample.ttf` の全ターゲットで、`wght 300/350/400/500/600/700` 全段階の厳密単調インク増加と横組みカーニング・縦組み `vert` シェーピングの正常動作を確認。
   - **Google Chrome `158.0.8127.36` (`--headless=new` CDP)**: `BunsenMincho-MJ-VF`（WOFF2 & OTF）・`BunsenGothic-MJ-VF.woff2`・`BunsenMincho-GJ-VF.woff2`・`BunsenGothic-GJ-VF.woff2`・`bunsen-sample.woff2` 全 6 フォントで `status === "loaded"`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** を確認し、`wght 300..700`・GJ PUA・TTF WOFF2・`vertical-rl` 描画をスクリーンショットで視覚確認した。
 
+
+---
+
+## Stage 24: Unicode 18.0 Pan-CJK 全漢字 3 フェイス OTC（MJ / GJ / EX + IVD 全 6 コレクション・SVS・Plane-16 PUP）
+
+Unicode 18.0.0（Ext J 含む）の全漢字・CJK 補助ブロック・IVD 全 6 コレクション・CJK 互換異体字 SVS・デジタル庁 Plane-16 私用領域（PUP）を単一 OpenType Collection に統合する **3 フェイス Pan-CJK OTC (`Bunsen*-PanCJK.otc` / `Bunsen*-PanCJK-VF.otc`)** パイプラインを実装し、明朝・ゴシック × Static / Variable (`CFF2`) 全 4 種の OTC および 12 種の WOFF 2.0 ファイルを生成・検証した。
+
+### 1. アーキテクチャとカバレッジ設計
+- **3 フェイス 65,535 GID 収容と 0-GID IVS/SVS 再利用 ([`pancjk.rs`](../crates/moji-kage-cli/src/pancjk.rs))**:
+  - `UnicodeData.txt`（`parse_unicode_cjk_and_aux`）・`StandardizedVariants.txt`（`parse_cjk_svs`）・`IVD_Sequences.txt`（`parse_ivd_sequences`）をパースし、エイリアス展開（`99:0:0:0:0:200:200:<target>`）および KAGE 本体文字列一致で同一字形に重複 GID を消費しない 0-GID 共有プランナー（`plan_pancjk_volumes`, `MJ_VERT_HEADROOM = 200`）を実装した。
+  - 同一ベース文字とその全 IVS/SVS ペアを必ず同一 SFNT フェイス（Face 0 `MJ` または Face 2 `EX`）に同居させ、`cmap` Format 14 仕様準拠（IVS/SVS のフォールバック分割破損ゼロ）と 1 フェイスあたり `<= 65,535` GID 制約の両立を達成した（MJ からの EX オーバーフロー **`0` 件**）。
+  - **Unicode 18.0 + IVD (2026-08-03) + GJ PUP 実測カバレッジ**:
+    - **CJK 統合・互換漢字**: **`102,999 / 102,999` (100.0%, `unresolved = 0`)** — BMP, Ext A..J (`4E00..323AF` + Ext J `323B0..`), Compat, Compat Supp すべて KAGE 解決。
+    - **CJK 補助ブロック**: **`787 / 787` (100.0%, `unresolved = 0`)** — 部首補助 (`2E80..2EFF`), 康熙部首 (`2F00..2FDF`), IDS (`2FF0..2FFF`), CJK 記号 (`3000..303F`), 漢文 (`3190..319F`), CJK 筆画 (`31C0..31EF`), カタカナ拡張 (`31F0..31FF`), 仮名補助 (`1B000..1B0FF`), 仮名拡張A (`1B100..1B12F`), 小書き仮名 (`1B130..1B16F`)。
+    - **CJK 互換漢字 SVS**: **`1,002 / 1,002` (100.0%, `unresolved = 0`)**。
+    - **IVD 全 6 コレクション**: **`29,642 / 29,642` (100.0%, `unresolved = 0`)** — `Adobe-Japan1` (`14,684`), `Hanyo-Denshi` (`13,045`), `Moji_Joho` (`11,392`), `CAAPH` (`198`), `MSARG` (`154`), `KRName` (`36`)（重複コレクション所属含む）。
+    - **フェイス内訳（計 `125,710` 文字ターゲット / `125,902` OTC 総グリフ）**:
+      - Face 0 `MJ`: `65,299` ターゲット（IPAmj 基底 + `14,371` 0-GID IVS/SVS 再利用 + `4,513` 新規 UVS + `178` 縦組 `vert` + `.notdef` = **`65,478` グリフ** <= `65,535`, `cmap=54,576`, `ivs=30,358`）
+      - Face 1 `GJ`: `9,421` ターゲット（Plane-16 PUP `U+100000`〜 = **`9,422` グリフ**, `cmap=9,422`）
+      - Face 2 `EX`: `50,990` ターゲット（`50,828` スカラー + `124` 0-GID 再利用 + `162` 新規 EX 基底 UVS + `11` `vert` + `.notdef` = **`51,002` グリフ**, `cmap=50,828`, `ivs=286`）
+- **フォントビルダー・CLI・スクリプト拡張 ([`builder.rs`](../crates/moji-kage-font/src/builder.rs), [`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs), [`main.rs`](../crates/moji-kage-cli/src/main.rs), [`scripts/build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh))**:
+  - `compute_unicode_ranges` に `0x1B000..=0x1B16F`（bit 49）・`0x31C0..=0x31EF`（bit 59）を追加した。
+  - `build_single_volume` / `build_single_variable_volume` で `(base, vs)` の `seen_ivs` 重複排除を追加し、`tag_overlay_provenance` でオーバーレイ由来タグ付けと単一コードポイント重畳を分離した。
+  - `--set <ex|pancjk>`, `--unicode-data`, `--ivd`, `--svs`, `--face <all|mj|gj|ex>` および複数 SFNT を結合・検証する `moji-kage pack-otc` サブコマンドを追加し、`scripts/build_bunsen_fonts.sh` に `--set pancjk --face <all|mj|gj|ex>` を統合した。
+
+### 2. 全 4 種 Pan-CJK OTC / 12 種 WOFF 2.0 ビルド・独立検証結果
+
+| 成果物 (`stage24-pancjk`) | `.otc` / `.otf` サイズ | `.woff2` (q=9) サイズ | グリフ / テーブル / 品質指標 |
+| --- | ---: | ---: | --- |
+| **`BunsenMincho-PanCJK.otc`** | **`52,053,768 B`** (`49.64 MiB`) | `34,897,348 B` 計 | 3 フェイス `125,902` 字 (`133.61s`), `draw_err=0, hinted_err=0` |
+| — Face 0 `BunsenMincho-MJ` | `26,320,540 B` | `17,282,948 B` (`65.7%`) | `65,478` 字, `cmap=54,576, ivs=30,358`, `parity=0.9868/0.9632` |
+| — Face 1 `BunsenMincho-GJ` | `4,657,272 B` | `3,474,304 B` (`74.6%`) | `9,422` 字, `cmap=9,422`, `parity=0.9847/0.9442` |
+| — Face 2 `BunsenMincho-EX` | `21,076,012 B` | `14,140,096 B` (`67.1%`) | `51,002` 字, `cmap=50,828, ivs=286`, `parity=0.9873/0.9578` |
+| **`BunsenGothic-PanCJK.otc`** | **`43,597,916 B`** (`41.58 MiB`) | `31,863,104 B` 計 | 3 フェイス `125,902` 字 (`102.73s`), `draw_err=0, hinted_err=0` |
+| — Face 0 `BunsenGothic-MJ` | `22,296,924 B` | `15,847,916 B` (`71.1%`) | `65,478` 字, `cmap=54,576, ivs=30,358`, `parity=0.9908/0.9772` |
+| — Face 1 `BunsenGothic-GJ` | `3,852,884 B` | `3,044,700 B` (`79.0%`) | `9,422` 字, `cmap=9,422`, `parity=0.9912/0.9646` |
+| — Face 2 `BunsenGothic-EX` | `17,448,164 B` | `12,970,488 B` (`74.3%`) | `51,002` 字, `cmap=50,828, ivs=286`, `parity=0.9909/0.9667` |
+| **`BunsenMincho-PanCJK-VF.otc`** (`CFF2`) | **`158,165,232 B`** (`150.83 MiB`) | `74,647,356 B` 計 | 3 フェイス `125,902` 字, `incompatible_parts=0`, `draw_err=0, sampled_draw_err=0` |
+| — Face 0 `BunsenMincho-MJ-VF` | `80,216,672 B` | `36,894,148 B` (`46.0%`) | `65,478` 字, `gsubrs=33,899, lsubrs=34,289` |
+| — Face 1 `BunsenMincho-GJ-VF` | `14,264,108 B` | `7,151,664 B` (`50.1%`) | `9,422` 字, `gsubrs=0, lsubrs=11,576`, `parity=0.9849/0.9450` |
+| — Face 2 `BunsenMincho-EX-VF` | `63,685,124 B` | `30,601,544 B` (`48.1%`) | `51,002` 字, `gsubrs=33,899, lsubrs=33,873`, `parity=0.9877/0.9592` |
+| **`BunsenGothic-PanCJK-VF.otc`** (`CFF2`) | **`126,915,484 B`** (`121.04 MiB`) | `63,707,668 B` 計 | 3 フェイス `125,902` 字, `incompatible_parts=0`, `draw_err=0, sampled_draw_err=0` |
+| — Face 0 `BunsenGothic-MJ-VF` | `63,340,228 B` | `31,359,712 B` (`49.5%`) | `65,478` 字, `gsubrs=33,889, lsubrs=34,077`, `parity=0.9910/0.9772` |
+| — Face 1 `BunsenGothic-GJ-VF` | `11,493,944 B` | `6,134,808 B` (`53.4%`) | `9,422` 字, `gsubrs=0, lsubrs=3,859`, `parity=0.9915/0.9652` |
+| — Face 2 `BunsenGothic-EX-VF` | `52,081,984 B` | `26,213,148 B` (`50.3%`) | `51,002` 字, `gsubrs=15,697, lsubrs=33,899`, `parity=0.9911/0.9656` |
+
+- **独立マルチツール検証 (`verify_stage24_pancjk.py` / `verify_stage24_chrome.mjs`)**:
+  - **`libwoff2dec.so.1.0.2`**: 上記全 12 件の `.woff2` ファイルについて `ComputeWOFF2FinalSize` + `ConvertWOFF2ToTTF` により元 `.otf` と完全同一バイト長・`OTTO` ヘッダーへの復元を確認。
+  - **`libfreetype.so.6` + `libharfbuzz.so.0` (96px, 4 OTC × 3 フェイス = 全 12 SFNT フェイス)**:
+    - Face 0 (`MJ`): `Adobe-Japan1` (`14,630` checked / `3,061` distinct GID), `CAAPH` (`183` / `161`), `Hanyo-Denshi` (`12,875` / `7,346`), `KRName` (`36` / `21`), `MSARG` (`119` / `113`), `Moji_Joho` (`11,392` / `6,332`) の全 6 コレクション IVD と SVS (`990` checked) および横組カーニング・縦組 `vert` シェーピングの正常動作を確認。
+    - Face 1 (`GJ`): Plane-16 PUP (`U+100000`〜) の実ビットマップ描画を確認。
+    - Face 2 (`EX`): CJK 統合拡張 A〜J・互換・補助 23 ブロック（EX 単独 22 ブロック + MJ/EX 和集合 23/23 全網羅）および EX 基底 IVD `274` 件の実描画を確認。両 VF OTC 全 3 フェイスについて `wght 300/350/400/500/600/700` 全段階の厳密単調インク増加を確認。
+  - **実機 Google Chrome (`--headless=new` CDP)**: 全 12 WOFF2 フェイスを CSS 3 フェイスフォールバック構成（Ext A..J・補助ブロック・Plane-16 PUP・全 6 コレクション IVD・SVS・EX 基底 IVS・`wght 300..700`・`vertical-rl`）でロードし、`loadedCount = 12`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** および実描画スクリーンショットを視覚確認した。

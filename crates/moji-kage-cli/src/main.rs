@@ -4,6 +4,7 @@ mod export_site;
 mod gpos_gen;
 mod kage_overlay;
 mod parts_profile;
+mod pancjk;
 mod serve;
 mod weight;
 mod woff2_io;
@@ -152,6 +153,15 @@ enum Command {
         ipamj: Option<PathBuf>,
         #[arg(long)]
         acgjm: Option<PathBuf>,
+        /// Path to Unicode UCD `UnicodeData.txt` (used by `--set ex` / `--set pancjk`)
+        #[arg(long)]
+        unicode_data: Option<PathBuf>,
+        /// Path to Unicode `IVD_Sequences.txt` (used by `--set ex` / `--set pancjk`)
+        #[arg(long)]
+        ivd: Option<PathBuf>,
+        /// Path to Unicode `StandardizedVariants.txt` (used by `--set ex` / `--set pancjk`)
+        #[arg(long)]
+        svs: Option<PathBuf>,
         #[arg(long)]
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
@@ -196,6 +206,9 @@ enum Command {
         woff2_quality: u8,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
         set: build_font::CliFontSet,
+        /// Which Pan-CJK face(s) to compile when `--set pancjk` (all, mj, gj, or ex)
+        #[arg(long, value_enum, default_value_t = build_font::CliPanCjkFace::All)]
+        face: build_font::CliPanCjkFace,
         #[arg(long)]
         limit: Option<usize>,
         #[arg(long)]
@@ -453,6 +466,17 @@ enum Command {
         quality: u8,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         verify: bool,
+    },
+    /// Pack multiple standalone `.otf`/`.ttf` faces into an OpenType/TrueType Collection (`.otc`/`.ttc`)
+    PackOtc {
+        /// Output `.otc`/`.ttc` file path
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        verify: bool,
+        /// Ordered input font paths (`.otf`/`.ttf`)
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
     },
 }
 
@@ -818,6 +842,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             glyphs,
             ipamj,
             acgjm,
+            unicode_data,
+            ivd,
+            svs,
             ai_catalog,
             overlay_kage,
             parts_config,
@@ -838,6 +865,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             woff2,
             woff2_quality,
             set,
+            face,
             limit,
             family,
             family_ja,
@@ -867,6 +895,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     glyphs,
                     ipamj,
                     acgjm,
+                    unicode_data,
+                    ivd,
+                    svs,
                     ai_catalog,
                     overlay_kage,
                     parts_config,
@@ -887,6 +918,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     woff2,
                     woff2_quality,
                     set,
+                    face,
                     limit,
                     family,
                     family_ja,
@@ -1917,6 +1949,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             verify,
         } => {
             build_font::run_to_woff2(&input, out.as_deref(), quality, verify)?;
+        }
+        Command::PackOtc {
+            out,
+            verify,
+            inputs,
+        } => {
+            build_font::run_pack_otc(&inputs, &out, verify)?;
         }
     }
     Ok(())
