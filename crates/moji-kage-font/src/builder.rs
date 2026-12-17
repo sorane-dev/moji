@@ -163,7 +163,7 @@ pub fn compute_unicode_ranges(chars: impl IntoIterator<Item = char>) -> (u32, u3
             0x25A0..=0x25FF => set_bit(45), // Geometric Shapes
             0x2600..=0x26FF => set_bit(46), // Miscellaneous Symbols
             0x3000..=0x303F => set_bit(48), // CJK Symbols And Punctuation
-            0x3040..=0x309F => set_bit(49), // Hiragana
+            0x3040..=0x309F | 0x1B000..=0x1B16F => set_bit(49), // Hiragana & Kana Supplement / Ext
             0x30A0..=0x30FF | 0x31F0..=0x31FF => set_bit(50), // Katakana
             0x3200..=0x32FF => set_bit(54), // Enclosed CJK Letters And Months
             0x3300..=0x33FF => set_bit(55), // CJK Compatibility
@@ -173,8 +173,9 @@ pub fn compute_unicode_ranges(chars: impl IntoIterator<Item = char>) -> (u32, u3
             | 0x2F00..=0x2FDF
             | 0x2FF0..=0x2FFF
             | 0x3190..=0x319F
+            | 0x31C0..=0x31EF
             | 0x20000..=0x2F7FF
-            | 0x2FA20..=0x3FFFF => set_bit(59), // CJK Unified Ideographs / Ext
+            | 0x2FA20..=0x3FFFF => set_bit(59), // CJK Unified Ideographs / Ext / Strokes
             0xE000..=0xF8FF => set_bit(60), // Private Use Area (BMP)
             0xF900..=0xFAFF | 0x2F800..=0x2FA1F => set_bit(61), // CJK Compatibility Ideographs
             0xFE10..=0xFE1F | 0xFE30..=0xFE4F => set_bit(65), // CJK Compatibility Forms

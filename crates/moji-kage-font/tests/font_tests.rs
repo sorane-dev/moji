@@ -217,6 +217,12 @@ fn compute_unicode_ranges_sets_expected_bits() {
     assert_ne!(r2 & (1 << (68 - 64)), 0, "Half/Fullwidth bit 68 missing");
     assert_ne!(r2 & (1 << (90 - 64)), 0, "Supp PUA bit 90 missing");
     assert_eq!(r3, 0);
+
+    let (_, ex_r1, _, _) =
+        moji_kage_font::compute_unicode_ranges(['\u{31C0}', '\u{1B001}', '\u{323B0}']);
+    assert_ne!(ex_r1 & (1 << (49 - 32)), 0, "Kana Supp bit 49 missing");
+    assert_ne!(ex_r1 & (1 << (57 - 32)), 0, "Ext J/Kana Non-Plane 0 bit 57 missing");
+    assert_ne!(ex_r1 & (1 << (59 - 32)), 0, "CJK Strokes/Ext J bit 59 missing");
 }
 
 #[test]

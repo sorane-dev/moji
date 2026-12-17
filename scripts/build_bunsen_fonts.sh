@@ -5,6 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 STYLE="both"
+SET="all"
+FACE="all"
 FORMAT="ttf"
 TT_HINTING="none"
 CFF_HINTING="auto"
@@ -36,10 +38,12 @@ usage() {
   cat <<'EOF'
 Usage: scripts/build_bunsen_fonts.sh [OPTIONS]
 
-Compile and verify full (~70,387-glyph MJ + GJ) Bunsen Mincho / Gothic TTF, OTF, OTC, or Variable fonts.
+Compile and verify full (all: ~70,387-glyph MJ + GJ, or pancjk: Pan-CJK MJ + GJ + EX) Bunsen Mincho / Gothic TTF, OTF, OTC, or Variable fonts.
 
 Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
+  --set <all|pancjk>           Font set to build: all (MJ+GJ) or pancjk (MJ+GJ+EX Unicode CJK/IVD/SVS) (default: all)
+  --face <all|mj|gj|ex>        Pan-CJK face(s) to compile when --set pancjk (default: all)
   --format <ttf|otf|otc>       Output font format (default: ttf)
   --weight <light|regular|medium|bold> Static weight (default: regular; incompatible with --variable)
   --finish <none|book|wide>    Contextual Mincho terminal finish profile (default: none)
@@ -77,6 +81,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --style)
       STYLE="$2"; shift 2 ;;
+    --set)
+      SET="$2"; shift 2 ;;
+    --face)
+      FACE="$2"; shift 2 ;;
     --format)
       FORMAT="$2"; shift 2 ;;
     --weight)
@@ -150,6 +158,25 @@ case "$STYLE" in
     echo "Unsupported --style: $STYLE (expected mincho, gothic, or both)" >&2
     exit 2 ;;
 esac
+
+case "$SET" in
+  all|pancjk) ;;
+  *)
+    echo "Unsupported --set: $SET (expected all or pancjk)" >&2
+    exit 2 ;;
+esac
+
+case "$FACE" in
+  all|mj|gj|ex) ;;
+  *)
+    echo "Unsupported --face: $FACE (expected all, mj, gj, or ex)" >&2
+    exit 2 ;;
+esac
+
+if [[ "$FACE" != "all" && "$SET" != "pancjk" ]]; then
+  echo "--face $FACE requires --set pancjk" >&2
+  exit 2
+fi
 
 case "$FORMAT" in
   ttf|otf|otc) ;;
@@ -265,8 +292,17 @@ if [[ "$WOFF2" == "true" && "$FORMAT" == "otc" ]]; then
   exit 2
 fi
 
+if [[ "$FACE" != "all" && "$FORMAT" == "otc" ]]; then
+  echo "--face $FACE cannot be combined with --format otc (use --format otf --no-pack-otc then pack-otc)" >&2
+  exit 2
+fi
+
 echo "==> Verifying fixed reference fonts in $ORIGINALS"
-python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" ipamj-reference-font gj-reference-font
+FETCH_SOURCES=(ipamj-reference-font gj-reference-font)
+if [[ "$SET" == "pancjk" ]]; then
+  FETCH_SOURCES+=(unicode-ucd unicode-ivd)
+fi
+python3 "$REPO_ROOT/scripts/fetch_sources.py" --out "$ORIGINALS" "${FETCH_SOURCES[@]}"
 
 GW_DIR="$ORIGINALS/glyphwiki"
 DUMP_TXT="$GW_DIR/dump_newest_only.txt"
@@ -304,11 +340,23 @@ if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
 fi
 
 PACK_ARGS=()
-if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" ]]; then
+if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" && "$FACE" == "all" ]]; then
   PACK_ARGS+=(--pack-otc)
 fi
 if [[ "$WOFF2" == "true" ]]; then
   PACK_ARGS+=(--woff2 --woff2-quality "$WOFF2_QUALITY")
+fi
+
+SET_ARGS=(--set "$SET")
+SET_TAG=""
+if [[ "$SET" == "pancjk" ]]; then
+  SET_TAG="-pancjk"
+  SET_ARGS+=(
+    --face "$FACE"
+    --unicode-data "$ORIGINALS/unicode-ucd/UnicodeData.txt"
+    --ivd "$ORIGINALS/unicode-ivd/IVD_Sequences.txt"
+    --svs "$ORIGINALS/unicode-ucd/StandardizedVariants.txt"
+  )
 fi
 
 VAR_ARGS=()
@@ -355,9 +403,9 @@ for st in "${STYLES[@]}"; do
       suffix="${suffix}-clean"
       clean_args=(--remove-overlaps)
     fi
-    sub_out="$OUT_DIR/${st}${suffix}"
+    sub_out="$OUT_DIR/${st}${SET_TAG}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${SET_TAG}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set $SET, --face $FACE) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -374,7 +422,7 @@ for st in "${STYLES[@]}"; do
       --vertical "$VERTICAL" \
       --gpos "$GPOS" \
       --latin-metrics "$LATIN_METRICS" \
-      --set all \
+      "${SET_ARGS[@]}" \
       --verify true \
       "${FINISH_ARGS[@]}" \
       "${VAR_ARGS[@]}" \
