@@ -6,6 +6,7 @@ mod kage_overlay;
 mod parts_profile;
 mod serve;
 mod weight;
+mod woff2_io;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -187,6 +188,12 @@ enum Command {
         variable: bool,
         #[arg(long, default_value_t = false)]
         pack_otc: bool,
+        /// Also emit a W3C WOFF 2.0 `.woff2` file beside each compiled `.otf`/`.ttf` volume
+        #[arg(long, default_value_t = false)]
+        woff2: bool,
+        /// Brotli compression quality for WOFF2 output (1..=11)
+        #[arg(long, default_value_t = 9, value_parser = clap::value_parser!(u8).range(1..=11))]
+        woff2_quality: u8,
         #[arg(long, value_enum, default_value_t = build_font::CliFontSet::Sample)]
         set: build_font::CliFontSet,
         #[arg(long)]
@@ -435,6 +442,17 @@ enum Command {
         font: PathBuf,
         #[arg(long)]
         json: Option<PathBuf>,
+    },
+    /// Compress a standalone single-face `.otf` or `.ttf` font into W3C WOFF 2.0 (`.woff2`)
+    ToWoff2 {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, default_value_t = 9, value_parser = clap::value_parser!(u8).range(1..=11))]
+        quality: u8,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        verify: bool,
     },
 }
 
@@ -817,6 +835,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             latin_metrics,
             variable,
             pack_otc,
+            woff2,
+            woff2_quality,
             set,
             limit,
             family,
@@ -864,6 +884,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     latin_metrics,
                     variable,
                     pack_otc,
+                    woff2,
+                    woff2_quality,
                     set,
                     limit,
                     family,
@@ -1887,6 +1909,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::VerifyFont { font, json } => {
             build_font::run_verify_font(&font, json.as_deref())?;
+        }
+        Command::ToWoff2 {
+            input,
+            out,
+            quality,
+            verify,
+        } => {
+            build_font::run_to_woff2(&input, out.as_deref(), quality, verify)?;
         }
     }
     Ok(())

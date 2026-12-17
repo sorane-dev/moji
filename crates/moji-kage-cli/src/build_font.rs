@@ -229,6 +229,8 @@ pub struct BuildFontArgs {
     pub latin_metrics: CliLatinMetrics,
     pub variable: bool,
     pub pack_otc: bool,
+    pub woff2: bool,
+    pub woff2_quality: u8,
     pub set: CliFontSet,
     pub limit: Option<usize>,
     pub family: Option<String>,
@@ -301,6 +303,10 @@ pub struct VolumeManifest {
     #[serde(default)]
     pub variable_incompatible_parts: usize,
     pub file_bytes: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub woff2_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub woff2_bytes: Option<usize>,
     pub build_seconds: f64,
     pub verification: Option<FontVerificationReport>,
     pub raster_parity: Option<RasterParityReport>,
@@ -1286,6 +1292,76 @@ fn collect_vertical_alternates(
     (vertical_subs, vertical_glyphs_added)
 }
 
+fn maybe_write_woff2(
+    out_path: Option<&Path>,
+    font_bytes: &[u8],
+    expected_cmap_gids: &[(char, u16)],
+    expected_ivs_gids: &[(char, char, u16)],
+    woff2: bool,
+    woff2_quality: u8,
+    verify: bool,
+) -> Result<(Option<String>, Option<usize>), Box<dyn std::error::Error>> {
+    if !woff2 {
+        return Ok((None, None));
+    }
+    let Some(sfnt_path) = out_path else {
+        return Ok((None, None));
+    };
+    let q = woff2_quality.clamp(1, 11);
+    let woff2_path = sfnt_path.with_extension("woff2");
+    let wt0 = Instant::now();
+    let woff2_bytes = crate::woff2_io::encode_sfnt_to_woff2(font_bytes, q)?;
+    if let Some(parent) = woff2_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&woff2_path, &woff2_bytes)?;
+    let w_elapsed = wt0.elapsed().as_secs_f64();
+    let ratio = if font_bytes.is_empty() {
+        100.0
+    } else {
+        100.0 * woff2_bytes.len() as f64 / font_bytes.len() as f64
+    };
+    if verify {
+        let roundtrip_sfnt = crate::woff2_io::decode_woff2_to_sfnt(&woff2_bytes)?;
+        let rep = verify_font_with_gids(&roundtrip_sfnt, expected_cmap_gids, expected_ivs_gids)?;
+        let var_bad = rep
+            .variable
+            .as_ref()
+            .is_some_and(|vr| vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0);
+        if rep.checked_cmap_failed > 0
+            || rep.checked_ivs_failed > 0
+            || rep.outline_draw_errors > 0
+            || rep.hinted_draw_errors > 0
+            || rep.non_finite_coords > 0
+            || var_bad
+        {
+            return Err(format!(
+                "WOFF2 roundtrip verification failed for {}: cmap_failed={}, ivs_failed={}, draw_errors={}, hinted_draw_errors={}, non_finite={}, var_bad={var_bad}",
+                woff2_path.display(),
+                rep.checked_cmap_failed,
+                rep.checked_ivs_failed,
+                rep.outline_draw_errors,
+                rep.hinted_draw_errors,
+                rep.non_finite_coords
+            )
+            .into());
+        }
+    }
+    println!(
+        "  Packed {} (q={}, {} -> {} bytes, {:.1}%, {:.2}s{})",
+        woff2_path.display(),
+        q,
+        font_bytes.len(),
+        woff2_bytes.len(),
+        ratio,
+        w_elapsed,
+        if verify { ", roundtrip verified" } else { "" }
+    );
+    Ok((Some(woff2_path.display().to_string()), Some(woff2_bytes.len())))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_single_volume(
     store: &MemoryGlyphStore,
@@ -1300,6 +1376,8 @@ fn build_single_volume(
     cff_keying: CliCffKeying,
     cff_simplify: bool,
     cff_subroutinize: bool,
+    woff2: bool,
+    woff2_quality: u8,
     vertical: CliVerticalMode,
     gpos_mode: CliGposMode,
     latin_metrics: CliLatinMetrics,
@@ -1577,6 +1655,16 @@ fn build_single_volume(
         fs::write(out_path, &font_bytes)?;
     }
 
+    let (woff2_path, woff2_bytes) = maybe_write_woff2(
+        out_ttf,
+        &font_bytes,
+        &expected_cmap_gids,
+        &expected_ivs_gids,
+        woff2,
+        woff2_quality,
+        verify,
+    )?;
+
     let mut verification_report = None;
     let mut raster_parity_report = None;
 
@@ -1794,6 +1882,8 @@ fn build_single_volume(
         variable: false,
         variable_incompatible_parts: 0,
         file_bytes: font_bytes.len(),
+        woff2_path,
+        woff2_bytes,
         build_seconds: elapsed,
         verification: verification_report,
         raster_parity: raster_parity_report,
@@ -2106,6 +2196,10 @@ fn build_single_variable_volume(
     format: CliFontFormat,
     cff_hinting: CliCffHinting,
     cff_keying: CliCffKeying,
+    cff_simplify: bool,
+    cff_subroutinize: bool,
+    woff2: bool,
+    woff2_quality: u8,
     vertical: CliVerticalMode,
     gpos_mode: CliGposMode,
     latin_metrics: CliLatinMetrics,
@@ -2129,7 +2223,7 @@ fn build_single_variable_volume(
         .unwrap_or_else(|| format!("(in-memory:{volume_name}-VF)"));
 
     println!(
-        "Rendering {} {} VF ({}, {}, masters=300/400/500/700, cff_hinting={}, cff_keying={}, vertical={}, gpos={}, latin={}) -> {}...",
+        "Rendering {} {} VF ({}, {}, masters=300/400/500/700, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}, gpos={}, latin={}) -> {}...",
         total_targets,
         volume_name,
         match style {
@@ -2139,6 +2233,8 @@ fn build_single_variable_volume(
         format.volume_ext(),
         cff_hinting.as_str(),
         cff_keying.as_str(),
+        cff_simplify,
+        cff_subroutinize,
         vertical.as_str(),
         gpos_mode.as_str(),
         latin_metrics.as_str(),
@@ -2330,8 +2426,8 @@ fn build_single_variable_volume(
         tt_hinting: TrueTypeHinting::None,
         cff_hinting: cff_hinting.cff_hinting(),
         cff_keying: cff_keying.cff_keying(),
-        cff_simplify: false,
-        cff_subroutinize: false,
+        cff_simplify,
+        cff_subroutinize,
         emit_vorg: true,
         vertical_substitutions,
         gpos,
@@ -2354,6 +2450,16 @@ fn build_single_variable_volume(
         }
         fs::write(p, &font_bytes)?;
     }
+
+    let (woff2_path, woff2_bytes) = maybe_write_woff2(
+        out_path,
+        &font_bytes,
+        &expected_cmap_gids,
+        &expected_ivs_gids,
+        woff2,
+        woff2_quality,
+        verify,
+    )?;
 
     let mut verification_report = None;
     let mut raster_parity_report = None;
@@ -2450,8 +2556,17 @@ fn build_single_variable_volume(
             parity.min_iou,
         );
         println!(
-            "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err=0, incompatible_parts={incompatible_parts}",
-            vr.axes, vr.instance_count, vr.has_avar, vr.has_stat, vr.has_hvar, vr.has_vvar, vr.has_gvar, vr.has_cff2,
+            "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={} (gsubrs={}, lsubrs={}), sampled_draw_err=0, incompatible_parts={incompatible_parts}",
+            vr.axes,
+            vr.instance_count,
+            vr.has_avar,
+            vr.has_stat,
+            vr.has_hvar,
+            vr.has_vvar,
+            vr.has_gvar,
+            vr.has_cff2,
+            vr.cff2_global_subrs,
+            vr.cff2_local_subrs_total,
         );
         verification_report = Some(rep);
         raster_parity_report = Some(parity);
@@ -2459,9 +2574,11 @@ fn build_single_variable_volume(
 
     let elapsed = t0.elapsed().as_secs_f64();
     println!(
-        "Built {out_label} [VF {}, cff_hint={}, incompatible_parts={incompatible_parts}] ({} glyphs, {} cmap, {} IVS, {} vert, {} bytes, {:.2}s)",
+        "Built {out_label} [VF {}, cff_hint={}, simplify={}, subr={}, incompatible_parts={incompatible_parts}] ({} glyphs, {} cmap, {} IVS, {} vert, {} bytes, {:.2}s)",
         format.volume_ext(),
         cff_hinting.as_str(),
+        cff_simplify,
+        cff_subroutinize,
         default_entries.len() + 1,
         expected_cmap_gids.len(),
         ivs_list.len(),
@@ -2485,8 +2602,8 @@ fn build_single_variable_volume(
         tt_hinting: "none".to_string(),
         cff_hinting: cff_hinting.as_str().to_string(),
         cff_keying: cff_keying.as_str().to_string(),
-        cff_simplify: false,
-        cff_subroutinize: false,
+        cff_simplify,
+        cff_subroutinize,
         finish_mode: "none".to_string(),
         finish_feet: false,
         finish_crossbar: false,
@@ -2524,6 +2641,8 @@ fn build_single_variable_volume(
         variable: true,
         variable_incompatible_parts: incompatible_parts,
         file_bytes: font_bytes.len(),
+        woff2_path,
+        woff2_bytes,
         build_seconds: elapsed,
         verification: verification_report,
         raster_parity: raster_parity_report,
@@ -2555,6 +2674,8 @@ fn build_volume_dispatch(
     cff_keying: CliCffKeying,
     cff_simplify: bool,
     cff_subroutinize: bool,
+    woff2: bool,
+    woff2_quality: u8,
     vertical: CliVerticalMode,
     gpos_mode: CliGposMode,
     latin_metrics: CliLatinMetrics,
@@ -2580,6 +2701,10 @@ fn build_volume_dispatch(
             format,
             cff_hinting,
             cff_keying,
+            cff_simplify,
+            cff_subroutinize,
+            woff2,
+            woff2_quality,
             vertical,
             gpos_mode,
             latin_metrics,
@@ -2608,6 +2733,8 @@ fn build_volume_dispatch(
             cff_keying,
             cff_simplify,
             cff_subroutinize,
+            woff2,
+            woff2_quality,
             vertical,
             gpos_mode,
             latin_metrics,
@@ -2630,6 +2757,12 @@ pub fn run_build_font(
     mincho_params: Option<MinchoParams>,
     gothic_params: Option<GothicParams>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if args.woff2 && args.format == CliFontFormat::Otc {
+        return Err(
+            "--woff2 cannot be combined directly with --format otc (WOFF2 is single-face; use --format otf --pack-otc --woff2 instead)"
+                .into(),
+        );
+    }
     let finish_opts = crate::weight::FinishOptions {
         mode: args.finish,
         feet: args.finish_feet,
@@ -2822,6 +2955,8 @@ pub fn run_build_font(
                 args.cff_keying,
                 args.cff_simplify,
                 args.cff_subroutinize,
+                args.woff2,
+                args.woff2_quality,
                 args.vertical,
                 args.gpos,
                 args.latin_metrics,
@@ -2879,6 +3014,8 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.woff2,
+                    args.woff2_quality,
                     args.vertical,
                     args.gpos,
                     args.latin_metrics,
@@ -2937,6 +3074,8 @@ pub fn run_build_font(
                         args.cff_keying,
                         args.cff_simplify,
                         args.cff_subroutinize,
+                        args.woff2,
+                        args.woff2_quality,
                         args.vertical,
                         args.gpos,
                         args.latin_metrics,
@@ -3002,6 +3141,8 @@ pub fn run_build_font(
                         args.cff_keying,
                         args.cff_simplify,
                         args.cff_subroutinize,
+                        args.woff2,
+                        args.woff2_quality,
                         args.vertical,
                         args.gpos,
                         args.latin_metrics,
@@ -3080,6 +3221,8 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.woff2,
+                    args.woff2_quality,
                     args.vertical,
                     args.gpos,
                     args.latin_metrics,
@@ -3129,6 +3272,8 @@ pub fn run_build_font(
                     args.cff_keying,
                     args.cff_simplify,
                     args.cff_subroutinize,
+                    args.woff2,
+                    args.woff2_quality,
                     args.vertical,
                     args.gpos,
                     args.latin_metrics,
@@ -3301,7 +3446,12 @@ pub fn run_verify_font(
     font_path: &Path,
     json_out: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let bytes = fs::read(font_path)?;
+    let raw_bytes = fs::read(font_path)?;
+    let bytes = if raw_bytes.starts_with(b"wOF2") {
+        crate::woff2_io::decode_woff2_to_sfnt(&raw_bytes)?
+    } else {
+        raw_bytes
+    };
     if bytes.starts_with(b"ttcf") {
         let rep = verify_collection(&bytes)?;
         println!(
@@ -3379,7 +3529,7 @@ pub fn run_verify_font(
             }
             if let Some(ref vr) = face.variable {
                 println!(
-                    "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err={}, sampled_non_finite={}",
+                    "    variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={} (gsubrs={}, lsubrs={}), sampled_draw_err={}, sampled_non_finite={}",
                     vr.axes,
                     vr.instance_count,
                     vr.has_avar,
@@ -3388,6 +3538,8 @@ pub fn run_verify_font(
                     vr.has_vvar,
                     vr.has_gvar,
                     vr.has_cff2,
+                    vr.cff2_global_subrs,
+                    vr.cff2_local_subrs_total,
                     vr.sampled_draw_errors,
                     vr.sampled_non_finite_coords
                 );
@@ -3517,7 +3669,7 @@ pub fn run_verify_font(
     }
     if let Some(ref vr) = report.variable {
         println!(
-            "  variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={}, sampled_draw_err={}, sampled_non_finite={}",
+            "  variable: axes={:?}, instances={}, avar={}, STAT={}, HVAR={}, VVAR={}, gvar={}, cff2={} (gsubrs={}, lsubrs={}), sampled_draw_err={}, sampled_non_finite={}",
             vr.axes,
             vr.instance_count,
             vr.has_avar,
@@ -3526,6 +3678,8 @@ pub fn run_verify_font(
             vr.has_vvar,
             vr.has_gvar,
             vr.has_cff2,
+            vr.cff2_global_subrs,
+            vr.cff2_local_subrs_total,
             vr.sampled_draw_errors,
             vr.sampled_non_finite_coords
         );
@@ -3578,6 +3732,79 @@ pub fn run_verify_font(
             report.outline_draw_errors, report.hinted_draw_errors, report.non_finite_coords
         )
         .into());
+    }
+    Ok(())
+}
+
+pub fn run_to_woff2(
+    input: &Path,
+    out: Option<&Path>,
+    quality: u8,
+    verify: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let sfnt_bytes = fs::read(input)?;
+    let out_path = out
+        .map(PathBuf::from)
+        .unwrap_or_else(|| input.with_extension("woff2"));
+    let q = quality.clamp(1, 11);
+    let t0 = Instant::now();
+    let woff2_bytes = crate::woff2_io::encode_sfnt_to_woff2(&sfnt_bytes, q)?;
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, &woff2_bytes)?;
+    let elapsed = t0.elapsed().as_secs_f64();
+    let ratio = if sfnt_bytes.is_empty() {
+        100.0
+    } else {
+        100.0 * woff2_bytes.len() as f64 / sfnt_bytes.len() as f64
+    };
+    if verify {
+        let unpacked = crate::woff2_io::decode_woff2_to_sfnt(&woff2_bytes)?;
+        let rep = verify_font_with_gids(&unpacked, &[], &[])?;
+        let var_bad = rep
+            .variable
+            .as_ref()
+            .is_some_and(|vr| vr.sampled_draw_errors > 0 || vr.sampled_non_finite_coords > 0);
+        if rep.outline_draw_errors > 0
+            || rep.hinted_draw_errors > 0
+            || rep.non_finite_coords > 0
+            || var_bad
+        {
+            return Err(format!(
+                "WOFF2 roundtrip verification failed for {}: draw_errors={}, hinted_draw_errors={}, non_finite={}, var_bad={var_bad}",
+                out_path.display(),
+                rep.outline_draw_errors,
+                rep.hinted_draw_errors,
+                rep.non_finite_coords
+            )
+            .into());
+        }
+        println!(
+            "Converted {} -> {} (q={}, {} -> {} bytes, {:.1}%, {:.2}s; verified format={}, {} glyphs, draw_err=0)",
+            input.display(),
+            out_path.display(),
+            q,
+            sfnt_bytes.len(),
+            woff2_bytes.len(),
+            ratio,
+            elapsed,
+            rep.outline_format,
+            rep.num_glyphs,
+        );
+    } else {
+        println!(
+            "Converted {} -> {} (q={}, {} -> {} bytes, {:.1}%, {:.2}s)",
+            input.display(),
+            out_path.display(),
+            q,
+            sfnt_bytes.len(),
+            woff2_bytes.len(),
+            ratio,
+            elapsed,
+        );
     }
     Ok(())
 }
@@ -3796,6 +4023,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -3881,6 +4110,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Halfwidth,
@@ -3972,6 +4203,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4056,6 +4289,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4085,6 +4320,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4249,6 +4486,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4292,6 +4531,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4325,6 +4566,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::None,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4396,6 +4639,8 @@ mod tests {
                 latin_metrics: CliLatinMetrics::Proportional,
                 variable: false,
                 pack_otc: false,
+                woff2: false,
+                woff2_quality: 9,
                 set: CliFontSet::Sample,
                 limit: None,
                 family: Some("TestOTC".into()),
@@ -4588,6 +4833,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::Auto,
             CliLatinMetrics::Proportional,
@@ -4673,6 +4920,8 @@ mod tests {
             CliCffKeying::Cid,
             true,
             true,
+            false,
+            9,
             CliVerticalMode::Auto,
             CliGposMode::None,
             CliLatinMetrics::Halfwidth,
@@ -4748,6 +4997,8 @@ mod tests {
             latin_metrics: CliLatinMetrics::Proportional,
             variable,
             pack_otc: false,
+            woff2: false,
+            woff2_quality: 9,
             set: CliFontSet::Sample,
             limit: None,
             family: Some("Bunsen VF Test".into()),
@@ -4941,6 +5192,8 @@ mod tests {
                     latin_metrics: CliLatinMetrics::Proportional,
                     variable: false,
                     pack_otc: false,
+                    woff2: false,
+                    woff2_quality: 9,
                     set: CliFontSet::Sample,
                     limit: None,
                     family: Some("Bunsen Static Weight Test".into()),
@@ -5094,6 +5347,8 @@ mod tests {
                 latin_metrics: CliLatinMetrics::Proportional,
                 variable: false,
                 pack_otc: false,
+                woff2: false,
+                woff2_quality: 9,
                 set: CliFontSet::Sample,
                 limit: None,
                 family: Some("Bunsen Finish Test".into()),
@@ -5116,6 +5371,204 @@ mod tests {
         assert_eq!(mf_v["finish_crossbar"], true);
         assert_eq!(mf_v["volumes"][0]["finish_mode"], "book");
         assert_eq!(mf_v["volumes"][0]["finish_crossbar_changed"], 1);
+        let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn stage23_variable_woff2_and_to_woff2_cli_roundtrip() {
+        let out_dir = std::env::temp_dir().join(format!(
+            "moji_stage23_woff2_cli_{}_{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&out_dir);
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+
+        let shared_curve = "2:0:7:60:40:30:95:20:155$2:22:0:140:50:115:90:85:115";
+        fs::write(
+            &dump_path,
+            format!(
+                "u4e00 | 一 | 1:0:0:20:100:180:100\n\
+                 u4e01 | 丁 | {shared_curve}$1:0:0:25:180:175:180\n\
+                 u4e03 | 七 | {shared_curve}$1:0:0:25:25:175:25\n\
+                 u3042 | あ | {shared_curve}$1:0:0:145:40:145:160\n"
+            ),
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu4e01\nu4e03\nu3042\n").unwrap();
+
+        let otf_out = out_dir.join("bunsen-vf.otf");
+        let woff2_expected = out_dir.join("bunsen-vf.woff2");
+        let mf_path = out_dir.join("bunsen-vf.manifest.json");
+        run_build_font(
+            BuildFontArgs {
+                weight: crate::weight::Weight::Regular,
+                finish: crate::weight::FinishMode::None,
+                finish_feet: false,
+                finish_crossbar: false,
+                dump: dump_path.clone(),
+                out: otf_out.clone(),
+                glyphs: Some(glyphs_path.clone()),
+                ipamj: None,
+                acgjm: None,
+                ai_catalog: None,
+                overlay_kage: None,
+                parts_config: None,
+                parts_profile: None,
+                params: None,
+                style: CliStyle::Mincho,
+                format: CliFontFormat::Otf,
+                tt_hinting: CliTrueTypeHinting::None,
+                cff_hinting: CliCffHinting::Auto,
+                cff_keying: CliCffKeying::Cid,
+                cff_simplify: true,
+                cff_subroutinize: true,
+                vertical: CliVerticalMode::Auto,
+                gpos: CliGposMode::Auto,
+                latin_metrics: CliLatinMetrics::Proportional,
+                variable: true,
+                pack_otc: false,
+                woff2: true,
+                woff2_quality: 4,
+                set: CliFontSet::Sample,
+                limit: None,
+                family: Some("Bunsen WOFF2 Test".into()),
+                family_ja: None,
+                version_str: Some("Version 0.9.0".into()),
+                remove_overlaps: false,
+                manifest: Some(mf_path.clone()),
+                verify: true,
+            },
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+
+        assert!(otf_out.exists());
+        assert!(woff2_expected.exists());
+        let w2_bytes = fs::read(&woff2_expected).unwrap();
+        assert!(w2_bytes.starts_with(b"wOF2"));
+        assert_eq!(w2_bytes.len() % 4, 0);
+
+        let mf_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&mf_path).unwrap()).unwrap();
+        assert_eq!(mf_v["volumes"][0]["cff_simplify"], true);
+        assert_eq!(mf_v["volumes"][0]["cff_subroutinize"], true);
+        assert_eq!(mf_v["volumes"][0]["woff2_bytes"], w2_bytes.len());
+
+        // verify-font must inspect .woff2 directly as well as unpacked CFF2 subrs.
+        let vjson_w2 = out_dir.join("verify-w2.json");
+        run_verify_font(&woff2_expected, Some(&vjson_w2)).unwrap();
+        let vj: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&vjson_w2).unwrap()).unwrap();
+        assert_eq!(vj["outline_format"], "cff2");
+        let total_subrs = vj["variable"]["cff2_global_subrs"].as_u64().unwrap()
+            + vj["variable"]["cff2_local_subrs_total"].as_u64().unwrap();
+        assert!(
+            total_subrs > 0,
+            "expected global or local subrs via CFF2 VF pipeline"
+        );
+
+        // Build a TTF and test standalone `run_to_woff2`.
+        let ttf_out = out_dir.join("bunsen.ttf");
+        let ttf_mf = out_dir.join("bunsen-ttf.manifest.json");
+        run_build_font(
+            BuildFontArgs {
+                weight: crate::weight::Weight::Regular,
+                finish: crate::weight::FinishMode::None,
+                finish_feet: false,
+                finish_crossbar: false,
+                dump: dump_path.clone(),
+                out: ttf_out.clone(),
+                glyphs: Some(glyphs_path.clone()),
+                ipamj: None,
+                acgjm: None,
+                ai_catalog: None,
+                overlay_kage: None,
+                parts_config: None,
+                parts_profile: None,
+                params: None,
+                style: CliStyle::Gothic,
+                format: CliFontFormat::Ttf,
+                tt_hinting: CliTrueTypeHinting::None,
+                cff_hinting: CliCffHinting::Auto,
+                cff_keying: CliCffKeying::Cid,
+                cff_simplify: true,
+                cff_subroutinize: true,
+                vertical: CliVerticalMode::Auto,
+                gpos: CliGposMode::Auto,
+                latin_metrics: CliLatinMetrics::Proportional,
+                variable: false,
+                pack_otc: false,
+                woff2: false,
+                woff2_quality: 9,
+                set: CliFontSet::Sample,
+                limit: None,
+                family: Some("Bunsen TTF Test".into()),
+                family_ja: None,
+                version_str: Some("Version 0.9.0".into()),
+                remove_overlaps: false,
+                manifest: Some(ttf_mf),
+                verify: true,
+            },
+            None,
+            Some(GothicParams::default()),
+        )
+        .unwrap();
+        let ttf_w2 = out_dir.join("bunsen.woff2");
+        run_to_woff2(&ttf_out, Some(&ttf_w2), 6, true).unwrap();
+        assert!(ttf_w2.exists());
+        run_verify_font(&ttf_w2, None).unwrap();
+
+        // Reject --format otc --woff2 cleanly.
+        assert!(
+            run_build_font(
+                BuildFontArgs {
+                    weight: crate::weight::Weight::Regular,
+                    finish: crate::weight::FinishMode::None,
+                    finish_feet: false,
+                    finish_crossbar: false,
+                    dump: dump_path,
+                    out: out_dir.join("bad.otc"),
+                    glyphs: Some(glyphs_path),
+                    ipamj: None,
+                    acgjm: None,
+                    ai_catalog: None,
+                    overlay_kage: None,
+                    parts_config: None,
+                    parts_profile: None,
+                    params: None,
+                    style: CliStyle::Mincho,
+                    format: CliFontFormat::Otc,
+                    tt_hinting: CliTrueTypeHinting::None,
+                    cff_hinting: CliCffHinting::Auto,
+                    cff_keying: CliCffKeying::Cid,
+                    cff_simplify: true,
+                    cff_subroutinize: true,
+                    vertical: CliVerticalMode::Auto,
+                    gpos: CliGposMode::Auto,
+                    latin_metrics: CliLatinMetrics::Proportional,
+                    variable: true,
+                    pack_otc: false,
+                    woff2: true,
+                    woff2_quality: 9,
+                    set: CliFontSet::Sample,
+                    limit: None,
+                    family: None,
+                    family_ja: None,
+                    version_str: None,
+                    remove_overlaps: false,
+                    manifest: None,
+                    verify: true,
+                },
+                Some(MinchoParams::default()),
+                None,
+            )
+            .is_err()
+        );
+
         let _ = fs::remove_dir_all(&out_dir);
     }
 }

@@ -77,6 +77,10 @@ pub struct VariableFontReport {
     pub has_vvar: bool,
     pub has_gvar: bool,
     pub has_cff2: bool,
+    #[serde(default)]
+    pub cff2_global_subrs: usize,
+    #[serde(default)]
+    pub cff2_local_subrs_total: usize,
     pub sampled_weights: Vec<f32>,
     pub sampled_draw_errors: usize,
     pub sampled_non_finite_coords: usize,
@@ -607,7 +611,7 @@ fn verify_font_ref(
 
     let vertical = Some(inspect_vertical_tables(font, is_cff, num_glyphs)?);
     let gpos = Some(inspect_gpos_table(font, num_glyphs, os2.us_max_context())?);
-    let variable = inspect_variable_tables(font, &outlines, num_glyphs)?;
+    let variable = inspect_variable_tables(font, &outlines, num_glyphs, units_per_em)?;
 
     Ok(FontVerificationReport {
         outline_format,
@@ -648,6 +652,7 @@ fn inspect_variable_tables(
     font: &FontRef<'_>,
     outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
     num_glyphs: u16,
+    units_per_em: u16,
 ) -> Result<Option<VariableFontReport>, FontBuildError> {
     let Ok(fvar) = font.fvar() else {
         return Ok(None);
@@ -699,13 +704,41 @@ fn inspect_variable_tables(
     } else {
         false
     };
-    let has_cff2 = if font.data_for_tag(Tag::new(b"CFF2")).is_some() {
-        font.cff2()
-            .map_err(|e| FontBuildError::Build(format!("CFF2 table: {e}")))?;
-        true
-    } else {
-        false
-    };
+    let (has_cff2, cff2_global_subrs, cff2_local_subrs_total) =
+        if let Some(cff2_data) = font.data_for_tag(Tag::new(b"CFF2")) {
+            font.cff2()
+                .map_err(|e| FontBuildError::Build(format!("CFF2 table: {e}")))?;
+            let cff2_bytes = cff2_data.as_bytes();
+            let cff2_ref = read_fonts::ps::cff::CffFontRef::new_cff2(
+                cff2_bytes,
+                Some(i32::from(units_per_em)),
+            )
+            .map_err(|e| FontBuildError::Build(format!("CffFontRef CFF2: {e}")))?;
+            let global_subrs = cff2_ref.global_subrs().count() as usize;
+            let num_subfonts = cff2_ref.num_subfonts().max(1);
+            let mut local_total = 0usize;
+            for idx in 0..num_subfonts {
+                let sf = cff2_ref
+                    .subfont(idx, &[])
+                    .map_err(|e| FontBuildError::Build(format!("CFF2 subfont {idx}: {e}")))?;
+                if sf.subrs_offset() != 0 {
+                    let ix = cff2_bytes
+                        .get(sf.subrs_offset() as usize..)
+                        .ok_or_else(|| {
+                            FontBuildError::Build("CFF2 LocalSubrs out of bounds".into())
+                        })
+                        .and_then(|d| {
+                            read_fonts::ps::cff::index::Index::new(d, true).map_err(|e| {
+                                FontBuildError::Build(format!("CFF2 LocalSubrs: {e}"))
+                            })
+                        })?;
+                    local_total += ix.count() as usize;
+                }
+            }
+            (true, global_subrs, local_total)
+        } else {
+            (false, 0, 0)
+        };
 
     let sampled_weights: Vec<f32> = vec![300.0, 350.0, 400.0, 500.0, 600.0, 700.0];
     let sample_limit = usize::from(num_glyphs).min(512);
@@ -752,6 +785,8 @@ fn inspect_variable_tables(
         has_vvar,
         has_gvar,
         has_cff2,
+        cff2_global_subrs,
+        cff2_local_subrs_total,
         sampled_weights,
         sampled_draw_errors,
         sampled_non_finite_coords,

@@ -930,3 +930,56 @@ Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本�
 - **70k OTC & Variable Font ビルド検証 (`--verify true`)**:
   - **70,387 字明朝 OTC (`BunsenMincho.otc`)**: `29,288,424 B`（`67.82s`）、MJ `60,965` 字 (`parity mean=0.9856, min=0.9506`)・GJ `9,422` 字 (`parity mean=0.9847, min=0.9442`) ともに `draw_err = 0, hinted_err = 0`。
   - **60,965 字 MJ 可変 `CFF2` (`--variable`)**: `125,797,508 B`、`incompatible_parts = 0`、`draw_err = 0, hinted_err = 0, sampled_draw_err = 0` (`300/350/400/500/600/700`)、`parity mean=0.9900, min=0.9576`。
+
+
+---
+
+## Stage 23: `CFF2` Variable Font 圧縮（同期単純化・サブルーチン化）と WOFF 2.0 出力
+
+`CFF2` 可変フォントのファイルサイズ（従来 MJ 単独で `125.8 MB`・OTC 全体で `152.5 MB`）を大幅削減するため、全マスター間のトポロジー同期を保ったまま輪郭単純化と `CFF2` `GlobalSubrs`/`LocalSubrs` サブルーチン化を導入し、あわせて純 Rust の W3C WOFF 2.0 SFNT コンテナパッカーと CLI ワークフローを実装した。
+
+### 1. アーキテクチャと設計 (`moji-kage-font` / `moji-kage-cli` / `scripts/build_bunsen_fonts.sh`)
+- **同期マルチマスター輪郭単純化 ([`cff_simplify.rs`](../crates/moji-kage-font/src/cff_simplify.rs), [`cff2.rs`](../crates/moji-kage-font/src/cff2.rs))**:
+  - `paths_to_em_segs_synced` → `simplify_em_subpaths_synced`（微小セグメント除去 `drop_micro_segments_synced`、全マスター共通平坦性判定に基づく 3 次ベジェ直線化 `flatten_flat_cubics_synced`、共線直線統合 `merge_collinear_lines_synced`、`G1` 連続 3 次ベジェ連鎖統合 `merge_g1_cubic_chains_synced`）→ `cleanup_quant_contours_synced`（整数グリッド量子化後の零長・冗長閉終端整理）を `extract_cff2_glyph_ops` に配線した。
+  - 単一マスターでも平坦・共線でない外れ値があれば統合・平坦化をスキップする保守的な同期判定とし、`--cff-simplify true` により全 60,965 字の 3 次ベジェコマンド数を `4,188,444 -> 2,165,258`（**-48.30%**）、総アウトラインコマンド数を `9,801,903 -> 7,773,897`（**-20.69%**）へ削減しつつ、全輪郭数 `1,033,654` を 100% 保持した。
+- **フルコンパクト `CFF2` CharString & `GlobalSubrs`/`LocalSubrs` ([`cff2.rs`](../crates/moji-kage-font/src/cff2.rs), [`cff2_subr.rs`](../crates/moji-kage-font/src/cff2_subr.rs), [`cff_subr.rs`](../crates/moji-kage-font/src/cff_subr.rs))**:
+  - [`encode_cff2_draw_ops`](../crates/moji-kage-font/src/cff2.rs) で `hmoveto`/`vmoveto`/`rmoveto`、交互軸 `hlineto`/`vlineto`、`rlinecurve`、`hvcurveto`/`vhcurveto`/`hhcurveto`/`vvcurveto`/`rrcurveto`/`rcurveline` をすべて `blend` 対応で発行する。
+  - [`subroutinize_cff2_charstrings`](../crates/moji-kage-font/src/cff2_subr.rs) は Suffix Array + LCP の 2 パス抽出と固定点バイアス認識剪定により FD 間共通列を `GlobalSubrs`、同一 FD 内共通列を各 FD `LocalSubrs`（Private DICT オペレータ `19` `Subrs` 相対オフセット自動収束）へ振り分ける。CFF2 仕様に従いサブルーチン末尾に `return` (`11`) / `endchar` (`14`) を出力せず（暗黙復帰）、4 バイトカウント [`encode_cff2_index`](../crates/moji-kage-font/src/cff2.rs) と OTS 3 バイト負バイアス超過回避上限 `MAX_SUBRS_PER_INDEX = 33,899` を適用した。
+  - [`verify.rs`](../crates/moji-kage-font/src/verify.rs) の [`VariableFontReport`](../crates/moji-kage-font/src/verify.rs) に `cff2_global_subrs`・`cff2_local_subrs_total` 集計を追加した。
+- **W3C WOFF 2.0 SFNT パッカー & CLI (`crates/moji-kage-font/src/woff2.rs`, `crates/moji-kage-cli/src/{woff2_io.rs,main.rs,build_font.rs}`, `scripts/build_bunsen_fonts.sh`)**:
+  - [`woff2.rs`](../crates/moji-kage-font/src/woff2.rs) に `pack_woff2_with_compressor` / `unpack_woff2_with_decompressor`（`UIntBase128`、63 既知テーブルタグ、WOFF2 spec 準拠で `CFF`/`CFF2` は transform version `0`（`transformLength` 省略）、`glyf`/`loca` は null transform `3`（`0b11 << 6`）、全フォントストリーム単一 Brotli 圧縮、4 バイトパディング、`totalSfntSize` 検証）を純 Rust で実装した。
+  - [`woff2_io.rs`](../crates/moji-kage-cli/src/woff2_io.rs) で Node.js `zlib`（`BROTLI_MODE_FONT`, quality `1..=11`, `brotli` CLI フォールバック付）経由の実行時圧縮とラウンドトリップ検証を行い、`moji-kage build-font --woff2 --woff2-quality <1..11>`・`moji-kage to-woff2` サブコマンド・`verify-font`（`.woff2` 直接検証対応）・[`scripts/build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh) `--woff2` オプションを追加した。
+
+### 2. 60,965 字明朝 MJ A/B ベンチマーク・70k リリースビルド・実機検証結果
+- **60,965 字 Mincho MJ Variable (`CFF2`) A/B 比較**（Stage 22 と同一条件 `--overlay-kage data/public-kage-patches.json --parts-config data/part-substitution-profiles.json --parts-profile approved-tgap`, `cmap=54,576`, `IVS=11,474`, `vert=178`, `incompatible_parts=0`, `draw_err=0`, `sampled_draw_err=0`）:
+
+| バリアント | `.otf` サイズ | 対 Baseline 削減 | `.woff2` (q=9 / q=11) | サブルーチン数 / 備考 |
+| --- | ---: | ---: | ---: | --- |
+| **Stage 22 Baseline (`simplify=false, subr=false`)** | `125,797,508 B` (`119.97 MiB`) | — | `46.44 MiB` @ q=9（`48.73 MiB` @ q=6 / `51.05 MiB` @ q=4） | `cubics=4,188,444`, `cmds=9,801,903` |
+| **Variant A (`simplify=true, subr=false`)** | `84,204,064 B` (`80.30 MiB`) | **-33.06%** | **`34,259,436 B`** (`32.67 MiB` @ q=9, `40.7%`, `36.73s`) | `cubics=2,165,258` (**-48.30%**), `cmds=7,773,897` (**-20.69%**) |
+| **Variant B (`simplify=true, subr=true`)** | **`75,104,268 B`** (`71.63 MiB`) | **-40.30%**（A 比 `-10.81%`） | `34,548,044 B` (`32.95 MiB` @ q=9, `46.0%`, `35.01s`) / **`30,877,224 B`** (`29.45 MiB` @ q=11, `41.1%`, `290.22s`, **-75.45%**) | `GlobalSubrs=33,899`, `LocalSubrs=34,285`, `build=391.03s` |
+
+  > 注: Brotli `q=9` では `callgsubr`/`callsubr` 呼び出しによる局所バイト列分断のため Variant A（`34.26 MB`）が Variant B（`34.55 MB`）よりわずかに小サイズとなる一方、`.otf` 単体では Variant B が `-9.10 MB` 小さく、Brotli `q=11` の広域窓探索では Variant B が **`30.88 MB`（元 `125.80 MB` の `24.55%`）** まで圧縮される。
+
+- **全 4 マスターウェイト FreeType IoU（1,198 層化グリフ @ 64px vs Stage 22 Baseline、Variant A / B 完全ビット一致）**:
+  - `wght=300`: `soft_mean_iou = 0.990331` (`min = 0.951110`), `errors = 0`
+  - `wght=400`: `soft_mean_iou = 0.991430` (`min = 0.961911`), `errors = 0`
+  - `wght=500`: `soft_mean_iou = 0.992512` (`min = 0.968183`), `errors = 0`
+  - `wght=700`: `soft_mean_iou = 0.993504` (`min = 0.973955`), `errors = 0`
+- **全 70,387 字明朝・ゴシック `CFF2` VF + OTC + WOFF2 & サンプル TTF WOFF2（`scripts/build_bunsen_fonts.sh --variable --pack-otc --woff2`）**:
+
+| 成果物 | `.otf` / `.ttf` / `.otc` サイズ | `.woff2` (q=9) サイズ | 構成・検証 |
+| --- | ---: | ---: | --- |
+| **`BunsenMincho-MJ-VF`** | `75,104,268 B` | `34,548,044 B` (`46.0%`) | `60,965` 字, `gsubrs=33,899`, `lsubrs=34,285`, `parity mean=0.9864 min=0.9524` |
+| **`BunsenMincho-GJ-VF`** | `14,264,108 B` | `7,151,664 B` (`50.1%`) | `9,422` 字, `gsubrs=0`, `lsubrs=11,576`, `parity mean=0.9849 min=0.9450` |
+| **`BunsenMincho-VF.otc`** | **`89,368,076 B`** (`85.23 MiB`, Stage 21 比 `-41.40%`) | — | `70,387` 字（2 フェイス）, `draw_err=0`, `hinted_err=0` |
+| **`BunsenGothic-MJ-VF`** | `59,975,260 B` | `29,641,740 B` (`49.4%`) | `60,965` 字, `gsubrs=29,240`, `lsubrs=34,077`, `parity mean=0.9912 min=0.9581` |
+| **`BunsenGothic-GJ-VF`** | `11,493,944 B` | `6,134,808 B` (`53.4%`) | `9,422` 字, `gsubrs=0`, `lsubrs=3,859`, `parity mean=0.9915 min=0.9652` |
+| **`BunsenGothic-VF.otc`** | **`71,468,904 B`** (`68.16 MiB`, Stage 21 比 `-36.87%`) | — | `70,387` 字（2 フェイス）, `draw_err=0`, `hinted_err=0` |
+| **`bunsen-sample.ttf`** | `229,140 B` | `141,904 B` (`61.9%`, null transform `3`) | `502` 字, `cmap=39`, `ivs=25`, `gsub_vert=1`, `gpos=true`, `draw_err=0` |
+
+- **独立デコーダ・FreeType・HarfBuzz・実機 Chrome 検証**:
+  - **`libwoff2dec.so.1.0.2`**: 上記全 8 件の `.woff2`（CFF2 VF q=9/q=11・MJ/GJ 明朝/ゴシック・サンプル TTF）を `ComputeWOFF2FinalSize` + `ConvertWOFF2ToTTF` で元のバイト長・SFNT ヘッダー (`OTTO` / `0x00010000`) へ厳密復元。
+  - **`libfreetype.so.6` + `libharfbuzz.so.0` (96px, 9 SFNT ターゲット)**: `Mincho/Gothic` × `MJ OTF` / `GJ OTF` / `OTC[face=0,1]` + `bunsen-sample.ttf` の全ターゲットで、`wght 300/350/400/500/600/700` 全段階の厳密単調インク増加と横組みカーニング・縦組み `vert` シェーピングの正常動作を確認。
+  - **Google Chrome `158.0.8127.36` (`--headless=new` CDP)**: `BunsenMincho-MJ-VF`（WOFF2 & OTF）・`BunsenGothic-MJ-VF.woff2`・`BunsenMincho-GJ-VF.woff2`・`BunsenGothic-GJ-VF.woff2`・`bunsen-sample.woff2` 全 6 フォントで `status === "loaded"`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** を確認し、`wght 300..700`・GJ PUA・TTF WOFF2・`vertical-rl` 描画をスクリーンショットで視覚確認した。
+

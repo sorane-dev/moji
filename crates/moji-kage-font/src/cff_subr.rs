@@ -8,7 +8,7 @@ const MAX_PASSES: usize = 2;
 /// `slot - bias` stays in `-1131..=32_767`. Chromium's OTS mis-decodes negative 3-byte Type 2
 /// integers (`0x1c` with MSB = 1) in `callsubr`/`callgsubr` arguments; single-FD candidates
 /// without local calls automatically spill into `GlobalSubrs` (up to 67,798 total subrs).
-const MAX_SUBRS_PER_INDEX: usize = 33_899;
+pub(crate) const MAX_SUBRS_PER_INDEX: usize = 33_899;
 const CALL_SUBR_OP: u8 = 10;
 const CALL_GSUBR_OP: u8 = 29;
 const RETURN_OP: u8 = 11;
@@ -85,7 +85,7 @@ pub(crate) fn cff_subr_bias(count: usize) -> i32 {
 }
 
 #[inline]
-fn t2_int_len(v: i32) -> usize {
+pub(crate) fn t2_int_len(v: i32) -> usize {
     if (-107..=107).contains(&v) {
         1
     } else if (-1131..=-108).contains(&v) || (108..=1131).contains(&v) {
@@ -129,7 +129,7 @@ fn draw_op_est_bytes(op: &DrawOp) -> u16 {
 }
 
 #[inline]
-fn bias_sorted_slots(count: usize) -> Vec<usize> {
+pub(crate) fn bias_sorted_slots(count: usize) -> Vec<usize> {
     if count == 0 {
         return Vec::new();
     }
@@ -207,7 +207,7 @@ fn encode_atoms_final(
     }
 }
 
-fn build_sa_lcp(tokens: &[u32], initial_max_rank: usize) -> (Vec<u32>, Vec<u16>) {
+pub(crate) fn build_sa_lcp(tokens: &[u32], initial_max_rank: usize) -> (Vec<u32>, Vec<u16>) {
     let n = tokens.len();
     if n == 0 {
         return (Vec::new(), Vec::new());

@@ -614,38 +614,83 @@ fn fit_hermite_cubic_chain(chain: &[EmSeg], curve_tol: f64, s: f64) -> Option<Em
     })
 }
 
+#[inline]
+fn is_g1_pair(a: EmSeg, b: EmSeg) -> bool {
+    match (a, b) {
+        (
+            EmSeg::Cubic {
+                p0: ap0,
+                c1: ac1,
+                c2: ac2,
+                p3: ap3,
+            },
+            EmSeg::Cubic {
+                p0: bp0,
+                c1: bc1,
+                c2: bc2,
+                p3: bp3,
+            },
+        ) => {
+            let Some((_, ta)) = cubic_unit_tangents(ap0, ac1, ac2, ap3) else {
+                return false;
+            };
+            let Some((tb, _)) = cubic_unit_tangents(bp0, bc1, bc2, bp3) else {
+                return false;
+            };
+            ta.dot(tb) >= 0.98
+        }
+        _ => false,
+    }
+}
+
+#[inline]
+fn is_em_cubic_flat(p0: Point, c1: Point, c2: Point, p3: Point, flat_tol: f64) -> bool {
+    let chord = p3 - p0;
+    let l2 = chord.hypot2();
+    if l2 < 1e-8 {
+        return false;
+    }
+    let l = l2.sqrt();
+    let t1 = (c1 - p0).dot(chord) / l2;
+    let t2 = (c2 - p0).dot(chord) / l2;
+    if (-0.05..=1.05).contains(&t1) && (-0.05..=1.05).contains(&t2) {
+        let d1 = (c1 - p0).cross(chord).abs() / l;
+        let d2 = (c2 - p0).cross(chord).abs() / l;
+        return 0.75 * d1.max(d2) <= flat_tol;
+    }
+    false
+}
+
+#[inline]
+fn is_quant_cubic_flat(cur: crate::cff::IPoint, c1: crate::cff::IPoint, c2: crate::cff::IPoint, p3: crate::cff::IPoint) -> bool {
+    let chord_x = i64::from(p3.x) - i64::from(cur.x);
+    let chord_y = i64::from(p3.y) - i64::from(cur.y);
+    let l2 = chord_x * chord_x + chord_y * chord_y;
+    if l2 <= 0 {
+        return false;
+    }
+    let l2f = l2 as f64;
+    let lf = l2f.sqrt();
+    let v1x = (i64::from(c1.x) - i64::from(cur.x)) as f64;
+    let v1y = (i64::from(c1.y) - i64::from(cur.y)) as f64;
+    let v2x = (i64::from(c2.x) - i64::from(cur.x)) as f64;
+    let v2y = (i64::from(c2.y) - i64::from(cur.y)) as f64;
+    let cx = chord_x as f64;
+    let cy = chord_y as f64;
+    let t1 = (v1x * cx + v1y * cy) / l2f;
+    let t2 = (v2x * cx + v2y * cy) / l2f;
+    if (-0.05..=1.05).contains(&t1) && (-0.05..=1.05).contains(&t2) {
+        let d1 = (v1x * cy - v1y * cx).abs() / lf;
+        let d2 = (v2x * cy - v2y * cx).abs() / lf;
+        return 0.75 * d1.max(d2) <= 0.35;
+    }
+    false
+}
+
 fn merge_g1_cubic_chains(segs: &mut Vec<EmSeg>, curve_tol: f64, s: f64) {
     if segs.len() < 3 {
         return;
     }
-
-    let is_g1_pair = |a: EmSeg, b: EmSeg| -> bool {
-        match (a, b) {
-            (
-                EmSeg::Cubic {
-                    p0: ap0,
-                    c1: ac1,
-                    c2: ac2,
-                    p3: ap3,
-                },
-                EmSeg::Cubic {
-                    p0: bp0,
-                    c1: bc1,
-                    c2: bc2,
-                    p3: bp3,
-                },
-            ) => {
-                let Some((_, ta)) = cubic_unit_tangents(ap0, ac1, ac2, ap3) else {
-                    return false;
-                };
-                let Some((tb, _)) = cubic_unit_tangents(bp0, bc1, bc2, bp3) else {
-                    return false;
-                };
-                ta.dot(tb) >= 0.98
-            }
-            _ => false,
-        }
-    };
 
     let n = segs.len();
     for i in 0..n {
@@ -740,116 +785,595 @@ pub(crate) fn simplify_em_subpath(sub: &BezPath, upem: u16) -> BezPath {
     out
 }
 
+fn paths_to_em_segs_synced(subs: &[BezPath]) -> Option<Vec<Vec<EmSeg>>> {
+    let m_count = subs.len();
+    if m_count == 0 {
+        return None;
+    }
+    let ref_els = subs[0].elements();
+    let el_len = ref_els.len();
+    if subs.iter().any(|s| s.elements().len() != el_len) {
+        return None;
+    }
+
+    let mut segs_by_m: Vec<Vec<EmSeg>> = vec![Vec::new(); m_count];
+    let mut starts = vec![Point::ZERO; m_count];
+    let mut curs = vec![Point::ZERO; m_count];
+    let mut has_start = false;
+
+    for (idx, &ref_el) in ref_els.iter().enumerate() {
+        match ref_el {
+            PathEl::MoveTo(_) => {
+                for m in 0..m_count {
+                    let PathEl::MoveTo(p) = subs[m].elements()[idx] else {
+                        return None;
+                    };
+                    starts[m] = p;
+                    curs[m] = p;
+                }
+                has_start = true;
+            }
+            PathEl::LineTo(_) => {
+                let mut pts = Vec::with_capacity(m_count);
+                for sub in subs {
+                    let PathEl::LineTo(p) = sub.elements()[idx] else {
+                        return None;
+                    };
+                    pts.push(p);
+                }
+                if !has_start {
+                    starts.copy_from_slice(&pts);
+                    has_start = true;
+                } else {
+                    for m in 0..m_count {
+                        segs_by_m[m].push(EmSeg::Line {
+                            p0: curs[m],
+                            p1: pts[m],
+                        });
+                    }
+                }
+                curs.copy_from_slice(&pts);
+            }
+            PathEl::QuadTo(..) => {
+                let mut qpts = Vec::with_capacity(m_count);
+                for sub in subs {
+                    let PathEl::QuadTo(q1, q2) = sub.elements()[idx] else {
+                        return None;
+                    };
+                    qpts.push((q1, q2));
+                }
+                if !has_start {
+                    for m in 0..m_count {
+                        starts[m] = qpts[m].1;
+                        curs[m] = qpts[m].1;
+                    }
+                    has_start = true;
+                } else {
+                    for m in 0..m_count {
+                        let (q1, q2) = qpts[m];
+                        let cur = curs[m];
+                        let c1 = cur + (2.0 / 3.0) * (q1 - cur);
+                        let c2 = q2 + (2.0 / 3.0) * (q1 - q2);
+                        segs_by_m[m].push(EmSeg::Cubic {
+                            p0: cur,
+                            c1,
+                            c2,
+                            p3: q2,
+                        });
+                        curs[m] = q2;
+                    }
+                }
+            }
+            PathEl::CurveTo(..) => {
+                let mut cpts = Vec::with_capacity(m_count);
+                for sub in subs {
+                    let PathEl::CurveTo(c1, c2, p3) = sub.elements()[idx] else {
+                        return None;
+                    };
+                    cpts.push((c1, c2, p3));
+                }
+                if !has_start {
+                    for m in 0..m_count {
+                        starts[m] = cpts[m].2;
+                        curs[m] = cpts[m].2;
+                    }
+                    has_start = true;
+                } else {
+                    for m in 0..m_count {
+                        let (c1, c2, p3) = cpts[m];
+                        segs_by_m[m].push(EmSeg::Cubic {
+                            p0: curs[m],
+                            c1,
+                            c2,
+                            p3,
+                        });
+                        curs[m] = p3;
+                    }
+                }
+            }
+            PathEl::ClosePath => {
+                for sub in subs {
+                    if !matches!(sub.elements()[idx], PathEl::ClosePath) {
+                        return None;
+                    }
+                }
+                if has_start && (0..m_count).any(|m| (curs[m] - starts[m]).hypot() >= 1e-6) {
+                    for m in 0..m_count {
+                        segs_by_m[m].push(EmSeg::Line {
+                            p0: curs[m],
+                            p1: starts[m],
+                        });
+                        curs[m] = starts[m];
+                    }
+                }
+            }
+        }
+    }
+
+    if has_start
+        && !segs_by_m[0].is_empty()
+        && (0..m_count).any(|m| (segs_by_m[m].last().unwrap().end() - starts[m]).hypot() >= 1e-6)
+    {
+        for m in 0..m_count {
+            let last_end = segs_by_m[m].last().unwrap().end();
+            segs_by_m[m].push(EmSeg::Line {
+                p0: last_end,
+                p1: starts[m],
+            });
+        }
+    }
+
+    Some(segs_by_m)
+}
+
+fn drop_micro_segments_synced(segs_by_m: &mut [Vec<EmSeg>], min_len: f64) {
+    let m_count = segs_by_m.len();
+    let mut changed = true;
+    while changed && segs_by_m[0].len() > 3 {
+        changed = false;
+        let mut i = 0usize;
+        while i < segs_by_m[0].len() && segs_by_m[0].len() > 3 {
+            if (0..m_count).all(|m| segs_by_m[m][i].is_micro(min_len)) {
+                let next_idx_after = if i + 1 < segs_by_m[0].len() { i } else { 0 };
+                for segs in segs_by_m.iter_mut() {
+                    let keep_p0 = segs[i].p0();
+                    segs.remove(i);
+                    segs[next_idx_after].set_p0(keep_p0);
+                }
+                changed = true;
+            } else {
+                i += 1;
+            }
+        }
+    }
+}
+
+fn flatten_flat_cubics_synced(segs_by_m: &mut [Vec<EmSeg>], flat_tol: f64) {
+    let m_count = segs_by_m.len();
+    let n = segs_by_m[0].len();
+    for i in 0..n {
+        let all_flat = (0..m_count).all(|m| {
+            matches!(
+                segs_by_m[m][i],
+                EmSeg::Cubic { p0, c1, c2, p3 } if is_em_cubic_flat(p0, c1, c2, p3, flat_tol)
+            )
+        });
+        if all_flat {
+            for segs in segs_by_m.iter_mut() {
+                if let EmSeg::Cubic { p0, p3, .. } = segs[i] {
+                    segs[i] = EmSeg::Line { p0, p1: p3 };
+                }
+            }
+        }
+    }
+}
+
+fn merge_collinear_lines_synced(segs_by_m: &mut [Vec<EmSeg>], s: f64, line_tol: f64) {
+    let m_count = segs_by_m.len();
+    let n = segs_by_m[0].len();
+    if n <= 3 {
+        return;
+    }
+
+    let mut rot_idx = None;
+    for i in 0..n {
+        let prev_idx = (i + n - 1) % n;
+        let all_mergeable = (0..m_count).all(|m| {
+            matches!(
+                (segs_by_m[m][prev_idx], segs_by_m[m][i]),
+                (EmSeg::Line { p0: a, p1: b }, EmSeg::Line { p1: c, .. })
+                    if can_merge_line_chain(&[a, b, c], s, line_tol)
+            )
+        });
+        if !all_mergeable {
+            rot_idx = Some(i);
+            break;
+        }
+    }
+    if let Some(r) = rot_idx
+        && r > 0
+    {
+        for segs in segs_by_m.iter_mut() {
+            segs.rotate_left(r);
+        }
+    }
+
+    let mut outs: Vec<Vec<EmSeg>> = vec![Vec::with_capacity(n); m_count];
+    let mut chains: Vec<Vec<Point>> = vec![Vec::new(); m_count];
+    let mut i = 0usize;
+    while i < n {
+        if matches!(segs_by_m[0][i], EmSeg::Line { .. }) {
+            for m in 0..m_count {
+                let EmSeg::Line { p0, p1 } = segs_by_m[m][i] else {
+                    unreachable!();
+                };
+                chains[m].clear();
+                chains[m].push(p0);
+                chains[m].push(p1);
+            }
+            let mut j = i + 1;
+            while j < n {
+                if !matches!(segs_by_m[0][j], EmSeg::Line { .. }) {
+                    break;
+                }
+                for m in 0..m_count {
+                    let EmSeg::Line { p1: next_end, .. } = segs_by_m[m][j] else {
+                        unreachable!();
+                    };
+                    chains[m].push(next_end);
+                }
+                if (0..m_count).all(|m| can_merge_line_chain(&chains[m], s, line_tol)) {
+                    j += 1;
+                } else {
+                    for chain in &mut chains {
+                        chain.pop();
+                    }
+                    break;
+                }
+            }
+            for m in 0..m_count {
+                outs[m].push(EmSeg::Line {
+                    p0: chains[m][0],
+                    p1: *chains[m].last().unwrap(),
+                });
+            }
+            i = j;
+        } else {
+            for m in 0..m_count {
+                outs[m].push(segs_by_m[m][i]);
+            }
+            i += 1;
+        }
+    }
+
+    if outs[0].len() >= 3 {
+        for (segs, out) in segs_by_m.iter_mut().zip(outs) {
+            *segs = out;
+        }
+    }
+}
+
+fn merge_g1_cubic_chains_synced(segs_by_m: &mut [Vec<EmSeg>], curve_tol: f64, s: f64) {
+    let m_count = segs_by_m.len();
+    let n = segs_by_m[0].len();
+    if n < 3 {
+        return;
+    }
+
+    let all_g1_pair = |segs_all: &[Vec<EmSeg>], a_idx: usize, b_idx: usize| -> bool {
+        (0..m_count).all(|m| is_g1_pair(segs_all[m][a_idx], segs_all[m][b_idx]))
+    };
+
+    for i in 0..n {
+        let prev_idx = (i + n - 1) % n;
+        if !all_g1_pair(segs_by_m, prev_idx, i) {
+            if i > 0 {
+                for segs in segs_by_m.iter_mut() {
+                    segs.rotate_left(i);
+                }
+            }
+            break;
+        }
+    }
+
+    let mut outs: Vec<Vec<EmSeg>> = vec![Vec::with_capacity(n); m_count];
+    let mut best_segs: Vec<EmSeg> = vec![
+        EmSeg::Line {
+            p0: Point::ZERO,
+            p1: Point::ZERO
+        };
+        m_count
+    ];
+    let mut trial_segs: Vec<EmSeg> = Vec::with_capacity(m_count);
+
+    let mut i = 0usize;
+    while i < n {
+        if !matches!(segs_by_m[0][i], EmSeg::Cubic { .. }) {
+            for m in 0..m_count {
+                outs[m].push(segs_by_m[m][i]);
+            }
+            i += 1;
+            continue;
+        }
+        let mut run_end = i;
+        while run_end + 1 < n && all_g1_pair(segs_by_m, run_end, run_end + 1) {
+            run_end += 1;
+        }
+        let mut cur = i;
+        while cur <= run_end {
+            let mut best_j = cur;
+            for m in 0..m_count {
+                best_segs[m] = segs_by_m[m][cur];
+            }
+            let max_j = (cur + 15).min(run_end);
+            for j in (cur + 1)..=max_j {
+                trial_segs.clear();
+                let mut ok_all = true;
+                for segs in segs_by_m.iter() {
+                    if let Some(fitted) = fit_hermite_cubic_chain(&segs[cur..=j], curve_tol, s) {
+                        trial_segs.push(fitted);
+                    } else {
+                        ok_all = false;
+                        break;
+                    }
+                }
+                if ok_all {
+                    best_j = j;
+                    best_segs.copy_from_slice(&trial_segs);
+                } else {
+                    break;
+                }
+            }
+            for m in 0..m_count {
+                outs[m].push(best_segs[m]);
+            }
+            cur = best_j + 1;
+        }
+        i = run_end + 1;
+    }
+
+    if outs[0].len() >= 2 {
+        for (segs, out) in segs_by_m.iter_mut().zip(outs) {
+            *segs = out;
+        }
+    }
+}
+
+/// Synchronously simplify closed EM-space subpaths across all masters while preserving identical
+/// segment counts and `Line`/`Curve` operator sequences for variable-font (`CFF2`) interpolation.
+pub(crate) fn simplify_em_subpaths_synced(subs: &[BezPath], upem: u16) -> Vec<BezPath> {
+    if subs.is_empty() {
+        return Vec::new();
+    }
+    if subs.len() == 1 {
+        return vec![simplify_em_subpath(&subs[0], upem)];
+    }
+
+    let Some(mut segs_by_m) = paths_to_em_segs_synced(subs) else {
+        return subs.to_vec();
+    };
+    if segs_by_m[0].len() < 3 {
+        return subs.to_vec();
+    }
+
+    let s = f64::from(upem.max(1)) / 1000.0;
+    let min_len = 0.6 * s;
+    let flat_tol = 0.65 * s;
+    let line_tol = 0.50 * s;
+    let curve_tol = 1.15 * s;
+
+    drop_micro_segments_synced(&mut segs_by_m, min_len);
+    merge_g1_cubic_chains_synced(&mut segs_by_m, curve_tol, s);
+    flatten_flat_cubics_synced(&mut segs_by_m, flat_tol);
+    merge_collinear_lines_synced(&mut segs_by_m, s, line_tol);
+    merge_g1_cubic_chains_synced(&mut segs_by_m, curve_tol, s);
+    flatten_flat_cubics_synced(&mut segs_by_m, flat_tol);
+    merge_collinear_lines_synced(&mut segs_by_m, s, line_tol);
+
+    let n = segs_by_m[0].len();
+    if n < 2 {
+        return subs.to_vec();
+    }
+
+    let omit_closing_line = segs_by_m.iter().all(|segs| {
+        matches!(
+            segs[n - 1],
+            EmSeg::Line { p1, .. } if (p1 - segs[0].p0()).hypot() < 1e-6
+        )
+    });
+
+    segs_by_m
+        .iter()
+        .map(|segs| {
+            let mut out = BezPath::new();
+            out.move_to(segs[0].p0());
+            for (idx, seg) in segs.iter().enumerate() {
+                let is_last = idx + 1 == n;
+                match *seg {
+                    EmSeg::Line { p1, .. } => {
+                        if !(is_last && omit_closing_line) {
+                            out.line_to(p1);
+                        }
+                    }
+                    EmSeg::Cubic { c1, c2, p3, .. } => {
+                        out.curve_to(c1, c2, p3);
+                    }
+                }
+            }
+            out.close_path();
+            out
+        })
+        .collect()
+}
+
 /// Post-quantization cleanup on integer `i16` contour segments: drops zero-length lines, converts
 /// integer-flat cubics to lines, merges exact forward-collinear integer lines, and strips
 /// redundant closing lines.
 pub(crate) fn cleanup_quant_contour(contour: &mut QuantContour) {
+    cleanup_quant_contours_synced(std::slice::from_mut(contour));
+}
+
+/// Synchronized post-quantization cleanup across all variable masters: every removal, flatten,
+/// merge, or wrap-around trim is performed only when valid in ALL masters simultaneously.
+pub(crate) fn cleanup_quant_contours_synced(contours: &mut [QuantContour]) {
+    let m_count = contours.len();
+    if m_count == 0 {
+        return;
+    }
+    let ref_len = contours[0].segs.len();
+    if contours.iter().any(|c| c.segs.len() != ref_len) {
+        return;
+    }
+
     for _pass in 0..2 {
         let mut changed = false;
+        let seg_len = contours[0].segs.len();
 
-        // 1. Drop zero-length lines & convert integer-flat cubics to lines.
-        let mut next = Vec::with_capacity(contour.segs.len());
-        let mut cur = contour.start;
-        for &seg in &contour.segs {
-            match seg {
-                QuantSeg::Line(p) => {
-                    if p != cur {
-                        next.push(QuantSeg::Line(p));
-                        cur = p;
-                    } else {
+        // 1. Drop zero-length lines & convert integer-flat cubics to lines only when valid in all masters.
+        let mut next: Vec<Vec<QuantSeg>> = vec![Vec::with_capacity(seg_len); m_count];
+        let mut curs: Vec<_> = contours.iter().map(|c| c.start).collect();
+        for idx in 0..seg_len {
+            let ref_seg = contours[0].segs[idx];
+            match ref_seg {
+                QuantSeg::Line(_) => {
+                    let all_zero = (0..m_count).all(|m| {
+                        matches!(contours[m].segs[idx], QuantSeg::Line(p) if p == curs[m])
+                    });
+                    if all_zero {
                         changed = true;
+                    } else {
+                        for m in 0..m_count {
+                            let QuantSeg::Line(p) = contours[m].segs[idx] else {
+                                return;
+                            };
+                            next[m].push(QuantSeg::Line(p));
+                            curs[m] = p;
+                        }
                     }
                 }
-                QuantSeg::Curve(c1, c2, p3) => {
-                    let chord_x = i64::from(p3.x) - i64::from(cur.x);
-                    let chord_y = i64::from(p3.y) - i64::from(cur.y);
-                    let l2 = chord_x * chord_x + chord_y * chord_y;
-                    let mut converted = false;
-                    if l2 > 0 {
-                        let l2f = l2 as f64;
-                        let lf = l2f.sqrt();
-                        let v1x = (i64::from(c1.x) - i64::from(cur.x)) as f64;
-                        let v1y = (i64::from(c1.y) - i64::from(cur.y)) as f64;
-                        let v2x = (i64::from(c2.x) - i64::from(cur.x)) as f64;
-                        let v2y = (i64::from(c2.y) - i64::from(cur.y)) as f64;
-                        let cx = chord_x as f64;
-                        let cy = chord_y as f64;
-                        let t1 = (v1x * cx + v1y * cy) / l2f;
-                        let t2 = (v2x * cx + v2y * cy) / l2f;
-                        if (-0.05..=1.05).contains(&t1) && (-0.05..=1.05).contains(&t2) {
-                            let d1 = (v1x * cy - v1y * cx).abs() / lf;
-                            let d2 = (v2x * cy - v2y * cx).abs() / lf;
-                            if 0.75 * d1.max(d2) <= 0.35 {
-                                next.push(QuantSeg::Line(p3));
-                                cur = p3;
-                                converted = true;
-                                changed = true;
+                QuantSeg::Curve(..) => {
+                    let all_flat = (0..m_count).all(|m| {
+                        matches!(
+                            contours[m].segs[idx],
+                            QuantSeg::Curve(c1, c2, p3) if is_quant_cubic_flat(curs[m], c1, c2, p3)
+                        )
+                    });
+                    if all_flat {
+                        for m in 0..m_count {
+                            let QuantSeg::Curve(_, _, p3) = contours[m].segs[idx] else {
+                                return;
+                            };
+                            next[m].push(QuantSeg::Line(p3));
+                            curs[m] = p3;
+                        }
+                        changed = true;
+                    } else {
+                        for m in 0..m_count {
+                            let QuantSeg::Curve(c1, c2, p3) = contours[m].segs[idx] else {
+                                return;
+                            };
+                            next[m].push(QuantSeg::Curve(c1, c2, p3));
+                            curs[m] = p3;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Merge consecutive exact forward-collinear integer lines only when true in all masters.
+        let n_next = next[0].len();
+        let mut merged: Vec<Vec<QuantSeg>> = vec![Vec::with_capacity(n_next); m_count];
+        let mut prev_starts: Vec<_> = contours.iter().map(|c| c.start).collect();
+        let mut cur_pts: Vec<_> = contours.iter().map(|c| c.start).collect();
+        for idx in 0..n_next {
+            match next[0][idx] {
+                QuantSeg::Line(_) => {
+                    let can_merge_all = !merged[0].is_empty()
+                        && (0..m_count).all(|m| {
+                            if let (Some(QuantSeg::Line(p1)), QuantSeg::Line(p2)) =
+                                (merged[m].last(), next[m][idx])
+                            {
+                                let dx1 = i64::from(p1.x) - i64::from(prev_starts[m].x);
+                                let dy1 = i64::from(p1.y) - i64::from(prev_starts[m].y);
+                                let dx2 = i64::from(p2.x) - i64::from(p1.x);
+                                let dy2 = i64::from(p2.y) - i64::from(p1.y);
+                                dx1 * dy2 - dy1 * dx2 == 0 && dx1 * dx2 + dy1 * dy2 > 0
+                            } else {
+                                false
                             }
+                        });
+                    if can_merge_all {
+                        for m in 0..m_count {
+                            let QuantSeg::Line(p2) = next[m][idx] else {
+                                unreachable!();
+                            };
+                            if let Some(QuantSeg::Line(p1)) = merged[m].last_mut() {
+                                *p1 = p2;
+                            }
+                            cur_pts[m] = p2;
+                        }
+                        changed = true;
+                    } else {
+                        for m in 0..m_count {
+                            let QuantSeg::Line(p2) = next[m][idx] else {
+                                return;
+                            };
+                            prev_starts[m] = cur_pts[m];
+                            cur_pts[m] = p2;
+                            merged[m].push(QuantSeg::Line(p2));
                         }
                     }
-                    if !converted {
-                        next.push(QuantSeg::Curve(c1, c2, p3));
-                        cur = p3;
+                }
+                QuantSeg::Curve(..) => {
+                    for m in 0..m_count {
+                        let QuantSeg::Curve(c1, c2, p3) = next[m][idx] else {
+                            return;
+                        };
+                        prev_starts[m] = cur_pts[m];
+                        cur_pts[m] = p3;
+                        merged[m].push(QuantSeg::Curve(c1, c2, p3));
                     }
                 }
             }
         }
 
-        // 2. Merge consecutive exact forward-collinear integer lines.
-        let mut merged: Vec<QuantSeg> = Vec::with_capacity(next.len());
-        let mut prev_start = contour.start;
-        let mut cur_pt = contour.start;
-        for seg in next {
-            match seg {
-                QuantSeg::Line(p2) => {
-                    if let Some(QuantSeg::Line(p1)) = merged.last_mut() {
-                        let dx1 = i64::from(p1.x) - i64::from(prev_start.x);
-                        let dy1 = i64::from(p1.y) - i64::from(prev_start.y);
-                        let dx2 = i64::from(p2.x) - i64::from(p1.x);
-                        let dy2 = i64::from(p2.y) - i64::from(p1.y);
-                        if dx1 * dy2 - dy1 * dx2 == 0 && dx1 * dx2 + dy1 * dy2 > 0 {
-                            *p1 = p2;
-                            cur_pt = p2;
-                            changed = true;
-                            continue;
-                        }
-                    }
-                    prev_start = cur_pt;
-                    cur_pt = p2;
-                    merged.push(QuantSeg::Line(p2));
-                }
-                QuantSeg::Curve(c1, c2, p3) => {
-                    prev_start = cur_pt;
-                    cur_pt = p3;
-                    merged.push(QuantSeg::Curve(c1, c2, p3));
-                }
+        while !merged[0].is_empty()
+            && (0..m_count).all(|m| matches!(merged[m].last(), Some(QuantSeg::Line(p)) if *p == contours[m].start))
+        {
+            for m_seg in &mut merged {
+                m_seg.pop();
             }
-        }
-
-        while matches!(merged.last(), Some(QuantSeg::Line(p)) if *p == contour.start) {
-            merged.pop();
             changed = true;
         }
 
-        // 3. Check wrap-around exact collinearity across contour.start -> merged[0].
-        if merged.len() >= 3
-            && let QuantSeg::Line(p1) = merged[0]
+        // 3. Check wrap-around exact collinearity across contour.start -> merged[0] in all masters.
+        if merged[0].len() >= 3
+            && (0..m_count).all(|m| {
+                let QuantSeg::Line(p1) = merged[m][0] else {
+                    return false;
+                };
+                let last_end = match *merged[m].last().unwrap() {
+                    QuantSeg::Line(p) | QuantSeg::Curve(_, _, p) => p,
+                };
+                let dx1 = i64::from(contours[m].start.x) - i64::from(last_end.x);
+                let dy1 = i64::from(contours[m].start.y) - i64::from(last_end.y);
+                let dx2 = i64::from(p1.x) - i64::from(contours[m].start.x);
+                let dy2 = i64::from(p1.y) - i64::from(contours[m].start.y);
+                dx1 * dy2 - dy1 * dx2 == 0 && dx1 * dx2 + dy1 * dy2 > 0
+            })
         {
-            let last_end = match *merged.last().unwrap() {
-                QuantSeg::Line(p) | QuantSeg::Curve(_, _, p) => p,
-            };
-            let dx1 = i64::from(contour.start.x) - i64::from(last_end.x);
-            let dy1 = i64::from(contour.start.y) - i64::from(last_end.y);
-            let dx2 = i64::from(p1.x) - i64::from(contour.start.x);
-            let dy2 = i64::from(p1.y) - i64::from(contour.start.y);
-            if dx1 * dy2 - dy1 * dx2 == 0 && dx1 * dx2 + dy1 * dy2 > 0 {
-                contour.start = p1;
-                merged.remove(0);
-                changed = true;
+            for m in 0..m_count {
+                let QuantSeg::Line(p1) = merged[m].remove(0) else {
+                    unreachable!();
+                };
+                contours[m].start = p1;
             }
+            changed = true;
         }
 
-        contour.segs = merged;
+        for (c, m_seg) in contours.iter_mut().zip(merged) {
+            c.segs = m_seg;
+        }
         if !changed {
             break;
         }
@@ -950,5 +1474,115 @@ mod tests {
         cleanup_quant_contour(&mut c);
         assert_eq!(c.start, IPoint { x: 200, y: 100 });
         assert_eq!(c.segs.len(), 3);
+    }
+
+    #[test]
+    fn synced_simplification_preserves_topology_across_four_masters() {
+        // 4 masters representing scaled quarter-circles + collinear rectangles.
+        let sub_angle = std::f64::consts::FRAC_PI_2 / 8.0;
+        let k = (4.0 / 3.0) * (sub_angle / 4.0).tan();
+        let make_arc = |r: f64| {
+            let pt = |a: f64| Point::new(400.0 + r * a.cos(), 400.0 + r * a.sin());
+            let tan = |a: f64| Vec2::new(-a.sin(), a.cos());
+            let mut p = BezPath::new();
+            p.move_to(pt(0.0));
+            for i in 0..8 {
+                let a0 = (i as f64) * sub_angle;
+                let a1 = ((i + 1) as f64) * sub_angle;
+                let p0 = pt(a0);
+                let p3 = pt(a1);
+                p.curve_to(p0 + tan(a0) * (k * r), p3 - tan(a1) * (k * r), p3);
+            }
+            p.line_to((400.0, 400.0));
+            p.close_path();
+            p
+        };
+
+        let masters: Vec<BezPath> = [220.0, 260.0, 300.0, 360.0].into_iter().map(make_arc).collect();
+        let sim = simplify_em_subpaths_synced(&masters, 1000);
+        assert_eq!(sim.len(), 4);
+        let cmd_disc = |el: &PathEl| std::mem::discriminant(el);
+        let ref_sig: Vec<_> = sim[0].elements().iter().map(cmd_disc).collect();
+        for (m, (orig, out)) in masters.iter().zip(sim.iter()).enumerate() {
+            let sig: Vec<_> = out.elements().iter().map(cmd_disc).collect();
+            assert_eq!(sig, ref_sig, "master {m} command signature mismatch");
+            let new_curves = out
+                .elements()
+                .iter()
+                .filter(|e| matches!(e, PathEl::CurveTo(..)))
+                .count();
+            assert!(
+                new_curves <= 2,
+                "master {m} expected <= 2 merged cubics, got {new_curves}"
+            );
+            let rel_area_diff = (out.area() - orig.area()).abs() / orig.area().abs();
+            assert!(
+                rel_area_diff < 0.002,
+                "master {m} area diverged by {rel_area_diff:.5}"
+            );
+        }
+    }
+
+    #[test]
+    fn synced_simplification_respects_non_flat_outlier_master_and_quant_cleanup() {
+        let make_box = |bow_x: f64, y_bot: f64| {
+            let mut p = BezPath::new();
+            p.move_to((100.0, 200.0));
+            p.line_to((250.0, 200.0));
+            p.line_to((500.0, 200.0));
+            p.curve_to((500.0 + bow_x, 210.0), (500.0 + bow_x, 225.0), (500.0, y_bot));
+            p.line_to((100.0, y_bot));
+            p.close_path();
+            p
+        };
+        // Master 1 bows outward by 4 EM units -> cubic must stay across ALL masters even though M0 is flat.
+        let masters = vec![make_box(0.05, 240.0), make_box(4.0, 260.0)];
+        let sim = simplify_em_subpaths_synced(&masters, 1000);
+        for (m, out) in sim.iter().enumerate() {
+            let curves = out
+                .elements()
+                .iter()
+                .filter(|e| matches!(e, PathEl::CurveTo(..)))
+                .count();
+            let lines = out
+                .elements()
+                .iter()
+                .filter(|e| matches!(e, PathEl::LineTo(_)))
+                .count();
+            assert_eq!(curves, 1, "master {m} must keep curved cubic because M1 is bowed");
+            assert_eq!(lines, 2, "collinear top lines should merge in all masters");
+        }
+
+        // Synced quant cleanup: M0 has collinear closing vertex, M1 has a kink -> keep vertex in both!
+        let mut q_keep = vec![
+            QuantContour {
+                start: IPoint { x: 150, y: 100 },
+                segs: vec![
+                    QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                    QuantSeg::Line(IPoint { x: 200, y: 200 }),
+                    QuantSeg::Line(IPoint { x: 100, y: 200 }),
+                    QuantSeg::Line(IPoint { x: 100, y: 100 }),
+                ],
+            },
+            QuantContour {
+                start: IPoint { x: 150, y: 95 },
+                segs: vec![
+                    QuantSeg::Line(IPoint { x: 210, y: 100 }),
+                    QuantSeg::Line(IPoint { x: 210, y: 220 }),
+                    QuantSeg::Line(IPoint { x: 90, y: 220 }),
+                    QuantSeg::Line(IPoint { x: 90, y: 100 }),
+                ],
+            },
+        ];
+        cleanup_quant_contours_synced(&mut q_keep);
+        assert_eq!(q_keep[0].segs.len(), 4);
+        assert_eq!(q_keep[1].segs.len(), 4);
+
+        // When collinear in ALL masters, both drop the closing vertex together.
+        q_keep[1].start = IPoint { x: 150, y: 100 };
+        cleanup_quant_contours_synced(&mut q_keep);
+        assert_eq!(q_keep[0].segs.len(), 3);
+        assert_eq!(q_keep[1].segs.len(), 3);
+        assert_eq!(q_keep[1].start, IPoint { x: 210, y: 100 });
     }
 }
