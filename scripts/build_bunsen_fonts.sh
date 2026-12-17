@@ -15,6 +15,9 @@ VERTICAL="auto"
 GPOS="auto"
 LATIN_METRICS="proportional"
 WEIGHT="regular"
+FINISH="none"
+FINISH_FEET=false
+FINISH_CROSSBAR=false
 VARIABLE=false
 PACK_OTC=""
 OUT_DIR="/tmp/moji-eval/bunsen-release"
@@ -37,6 +40,9 @@ Options:
   --style <mincho|gothic|both> Font style(s) to build (default: both)
   --format <ttf|otf|otc>       Output font format (default: ttf)
   --weight <light|regular|medium|bold> Static weight (default: regular; incompatible with --variable)
+  --finish <none|book|wide>    Contextual Mincho terminal finish profile (default: none)
+  --finish-feet                Enable paired enclosure feet adjustment (requires --finish book|wide)
+  --finish-crossbar            Enable enclosed crossbar terminal adjustment (mincho only)
   --variable                   Build OpenType Variable Font (`wght` 300..400..700 across CFF2 or gvar)
   --tt-hinting <none|stem-grid> TrueType hinting mode (default: none)
   --cff-hinting <auto|none>    OpenType/CFF hinting mode (default: auto)
@@ -71,6 +77,12 @@ while [[ $# -gt 0 ]]; do
       FORMAT="$2"; shift 2 ;;
     --weight)
       WEIGHT="$2"; shift 2 ;;
+    --finish)
+      FINISH="$2"; shift 2 ;;
+    --finish-feet)
+      FINISH_FEET=true; shift ;;
+    --finish-crossbar)
+      FINISH_CROSSBAR=true; shift ;;
     --variable)
       VARIABLE=true; shift ;;
     --tt-hinting)
@@ -145,6 +157,32 @@ case "$WEIGHT" in
     exit 2 ;;
 esac
 
+case "$FINISH" in
+  none|book|wide) ;;
+  *)
+    echo "Unsupported --finish: $FINISH (expected none, book, or wide)" >&2
+    exit 2 ;;
+esac
+
+if [[ "$FINISH" != "none" || "$FINISH_FEET" == "true" || "$FINISH_CROSSBAR" == "true" ]]; then
+  if [[ "$STYLE" == "gothic" ]]; then
+    echo "--finish/--finish-feet/--finish-crossbar require --style mincho" >&2
+    exit 2
+  fi
+  if [[ "$FINISH_FEET" == "true" && "$FINISH" == "none" ]]; then
+    echo "--finish-feet requires --finish book or wide" >&2
+    exit 2
+  fi
+  if [[ "$FINISH" == "wide" && "$WEIGHT" != "regular" ]]; then
+    echo "--finish wide requires --weight regular" >&2
+    exit 2
+  fi
+  if [[ "$WEIGHT" == "bold" ]]; then
+    echo "--finish options support light, regular, or medium (not bold)" >&2
+    exit 2
+  fi
+fi
+
 if [[ "$VARIABLE" == "true" ]]; then
   if [[ "$REMOVE_OVERLAPS" == "true" || "$BOTH_VARIANTS" == "true" ]]; then
     echo "--variable cannot be combined with --remove-overlaps or --both-variants" >&2
@@ -152,6 +190,10 @@ if [[ "$VARIABLE" == "true" ]]; then
   fi
   if [[ "$WEIGHT" != "regular" ]]; then
     echo "--variable cannot be combined with non-regular --weight ($WEIGHT)" >&2
+    exit 2
+  fi
+  if [[ "$FINISH" != "none" || "$FINISH_FEET" == "true" || "$FINISH_CROSSBAR" == "true" ]]; then
+    echo "--variable cannot be combined with --finish/--finish-feet/--finish-crossbar" >&2
     exit 2
   fi
 fi
@@ -268,6 +310,14 @@ else
   VARIANTS=("$REMOVE_OVERLAPS")
 fi
 
+FINISH_ARGS=(--finish "$FINISH")
+if [[ "$FINISH_FEET" == "true" ]]; then
+  FINISH_ARGS+=(--finish-feet)
+fi
+if [[ "$FINISH_CROSSBAR" == "true" ]]; then
+  FINISH_ARGS+=(--finish-crossbar)
+fi
+
 for st in "${STYLES[@]}"; do
   preset="$PARAMS"
   if [[ "$st" == "gothic" ]]; then
@@ -287,7 +337,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --variable $VARIABLE, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
+    echo "==> Building Bunsen ${st}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set all) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -306,6 +356,7 @@ for st in "${STYLES[@]}"; do
       --latin-metrics "$LATIN_METRICS" \
       --set all \
       --verify true \
+      "${FINISH_ARGS[@]}" \
       "${VAR_ARGS[@]}" \
       "${PACK_ARGS[@]}" \
       "${EXTRA_OVERLAYS[@]}" \

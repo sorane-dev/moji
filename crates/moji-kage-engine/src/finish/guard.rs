@@ -114,14 +114,22 @@ fn simple(line: &[Edge]) -> bool {
 
 pub(super) struct Layer {
     bounds: Rect,
-    outline: Vec<Edge>,
+    path: BezPath,
+    outline: std::cell::OnceCell<Vec<Edge>>,
 }
 impl Layer {
-    pub(super) fn new(path: &BezPath) -> Self {
+    pub(super) fn new(path: BezPath) -> Self {
         Self {
             bounds: path.bounding_box(),
-            outline: edges(path, 0.035),
+            path,
+            outline: std::cell::OnceCell::new(),
         }
+    }
+    pub(super) fn edges(&self) -> &[Edge] {
+        self.outline.get_or_init(|| edges(&self.path, 0.035))
+    }
+    pub(super) fn path(&self) -> &BezPath {
+        &self.path
     }
 }
 
@@ -130,11 +138,14 @@ const AIR: f64 = 2.25;
 fn measure(ink: &[Edge], other: &Layer) -> (f64, Vec<Point>) {
     let mut gap2 = AIR * AIR;
     let mut hits = vec![];
+    if !ink.iter().any(|v| near(v.rect, other.bounds, AIR)) {
+        return (AIR, hits);
+    }
     for &v in ink {
         if !near(v.rect, other.bounds, AIR) {
             continue;
         }
-        for &e in &other.outline {
+        for &e in other.edges() {
             if !near(v.rect, e.rect, AIR) {
                 continue;
             }
@@ -215,7 +226,7 @@ pub(super) fn examine(
     if after.is_empty() || !simple(&after) {
         return Fold;
     }
-    let before: Vec<Edge> = old.outline.iter().filter_map(|e| e.trim(cut)).collect();
+    let before: Vec<Edge> = old.edges().iter().filter_map(|e| e.trim(cut)).collect();
     let box_of = |line: &[Edge]| line.iter().map(|e| e.rect).reduce(|a, b| a.union(b));
     let Some(bounds) = box_of(&before).zip(box_of(&after)).map(|(a, b)| a.union(b)) else {
         return NoCut;
@@ -235,8 +246,8 @@ pub(super) fn examine(
             return Gap;
         }
         if h0.is_empty()
-            && other.outline.iter().any(|e| {
-                bounds.contains(e.a) && covers(e.a, &old.outline) != covers(e.a, &next.outline)
+            && other.edges().iter().any(|e| {
+                bounds.contains(e.a) && covers(e.a, old.edges()) != covers(e.a, next.edges())
             })
         {
             return Contact;

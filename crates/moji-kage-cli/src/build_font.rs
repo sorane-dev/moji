@@ -204,6 +204,9 @@ impl CliCffHinting {
 
 pub struct BuildFontArgs {
     pub weight: crate::weight::Weight,
+    pub finish: crate::weight::FinishMode,
+    pub finish_feet: bool,
+    pub finish_crossbar: bool,
     pub dump: PathBuf,
     pub out: PathBuf,
     pub glyphs: Option<PathBuf>,
@@ -246,6 +249,18 @@ pub struct VolumeManifest {
     pub cff_keying: String,
     pub cff_simplify: bool,
     pub cff_subroutinize: bool,
+    #[serde(default)]
+    pub finish_mode: String,
+    #[serde(default)]
+    pub finish_feet: bool,
+    #[serde(default)]
+    pub finish_crossbar: bool,
+    #[serde(default)]
+    pub finish_terminals_changed: usize,
+    #[serde(default)]
+    pub finish_feet_changed: usize,
+    #[serde(default)]
+    pub finish_crossbar_changed: usize,
     #[serde(default)]
     pub vertical_mode: String,
     #[serde(default)]
@@ -295,6 +310,12 @@ pub struct VolumeManifest {
 pub struct FontBuildManifest {
     pub weight: crate::weight::Weight,
     pub weight_class: u16,
+    #[serde(default)]
+    pub finish_mode: String,
+    #[serde(default)]
+    pub finish_feet: bool,
+    #[serde(default)]
+    pub finish_crossbar: bool,
     #[serde(default)]
     pub variable: bool,
     pub style: String,
@@ -351,12 +372,25 @@ enum StyleRenderConfig {
 }
 
 impl StyleRenderConfig {
-    fn render(&self, exp: &ExpandResult) -> Result<BezPath, String> {
+    fn render_with_telemetry(
+        &self,
+        exp: &ExpandResult,
+    ) -> Result<(BezPath, crate::weight::FinishTelemetry), String> {
         match self {
-            Self::Mincho(opts, ink) => ink.outline(&exp.strokes, opts),
-            Self::Gothic(opts, _) => render_gothic_strokes(&exp.strokes, opts),
+            Self::Mincho(opts, ink) => ink.outline_with_telemetry(&exp.strokes, opts),
+            Self::Gothic(opts, _) => render_gothic_strokes(&exp.strokes, opts)
+                .map(|p| (p, crate::weight::FinishTelemetry::default())),
         }
         .map_err(|e| e.to_string())
+    }
+    fn render(&self, exp: &ExpandResult) -> Result<BezPath, String> {
+        Ok(self.render_with_telemetry(exp)?.0)
+    }
+    fn finish_options(&self) -> crate::weight::FinishOptions {
+        match self {
+            Self::Mincho(_, ink) => ink.finish_options(),
+            Self::Gothic(_, _) => crate::weight::FinishOptions::default(),
+        }
     }
     fn metadata(&self) -> (&'static str, u16) {
         match self {
@@ -1283,6 +1317,10 @@ fn build_single_volume(
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);
+    let finish_opts = render_cfg.finish_options();
+    let finish_terminals_changed = AtomicUsize::new(0);
+    let finish_feet_changed = AtomicUsize::new(0);
+    let finish_crossbar_changed = AtomicUsize::new(0);
     let metrics = format.metrics();
     let upem = metrics.units_per_em;
     let out_label = out_ttf
@@ -1290,7 +1328,7 @@ fn build_single_volume(
         .unwrap_or_else(|| format!("(in-memory:{volume_name})"));
 
     println!(
-        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}, gpos={}, latin={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
+        "Rendering {} {} ({}, {}, tt_hinting={}, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, finish={}, vertical={}, gpos={}, latin={}) glyphs -> {} (remove_overlaps={remove_overlaps})...",
         total_targets,
         volume_name,
         match style {
@@ -1303,6 +1341,7 @@ fn build_single_volume(
         cff_keying.as_str(),
         cff_simplify,
         cff_subroutinize,
+        finish_opts.mode.as_str(),
         vertical.as_str(),
         gpos_mode.as_str(),
         latin_metrics.as_str(),
@@ -1322,7 +1361,16 @@ fn build_single_volume(
             let exp = expand_glyph(&glyph_store, &target.kage_name, 12);
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
-            let raw = render_cfg.render(&exp)?;
+            let (raw, f_tel) = render_cfg.render_with_telemetry(&exp)?;
+            if f_tel.terminals_changed > 0 {
+                finish_terminals_changed.fetch_add(f_tel.terminals_changed, Ordering::Relaxed);
+            }
+            if f_tel.feet_changed > 0 {
+                finish_feet_changed.fetch_add(f_tel.feet_changed, Ordering::Relaxed);
+            }
+            if f_tel.crossbar_changed > 0 {
+                finish_crossbar_changed.fetch_add(f_tel.crossbar_changed, Ordering::Relaxed);
+            }
             let empty_raw = raw.elements().is_empty();
 
             let (mut path, has_overlaps_flag, overlap_removed, overlap_fallback) =
@@ -1677,6 +1725,21 @@ fn build_single_volume(
         elapsed
     );
 
+    let fin_terminals = finish_terminals_changed.load(Ordering::Relaxed);
+    let fin_feet = finish_feet_changed.load(Ordering::Relaxed);
+    let fin_crossbar = finish_crossbar_changed.load(Ordering::Relaxed);
+    if finish_opts.is_active() {
+        println!(
+            "    finish: mode={}, feet={}, crossbar={}, changed=(terminals={}, feet={}, crossbar={})",
+            finish_opts.mode.as_str(),
+            finish_opts.feet,
+            finish_opts.crossbar,
+            fin_terminals,
+            fin_feet,
+            fin_crossbar
+        );
+    }
+
     let substitution_summary = subst_builder.map(|sb| sb.finish(validation_diagnostics.to_vec()));
     let substituted_glyph_count = substitution_summary
         .as_ref()
@@ -1694,6 +1757,12 @@ fn build_single_volume(
         cff_keying: cff_keying.as_str().to_string(),
         cff_simplify,
         cff_subroutinize,
+        finish_mode: finish_opts.mode.as_str().to_string(),
+        finish_feet: finish_opts.feet,
+        finish_crossbar: finish_opts.crossbar,
+        finish_terminals_changed: fin_terminals,
+        finish_feet_changed: fin_feet,
+        finish_crossbar_changed: fin_crossbar,
         vertical_mode: vertical.as_str().to_string(),
         gpos_mode: gpos_mode.as_str().to_string(),
         latin_metrics: latin_metrics.as_str().to_string(),
@@ -2418,6 +2487,12 @@ fn build_single_variable_volume(
         cff_keying: cff_keying.as_str().to_string(),
         cff_simplify: false,
         cff_subroutinize: false,
+        finish_mode: "none".to_string(),
+        finish_feet: false,
+        finish_crossbar: false,
+        finish_terminals_changed: 0,
+        finish_feet_changed: 0,
+        finish_crossbar_changed: 0,
         vertical_mode: vertical.as_str().to_string(),
         gpos_mode: gpos_mode.as_str().to_string(),
         latin_metrics: latin_metrics.as_str().to_string(),
@@ -2555,6 +2630,11 @@ pub fn run_build_font(
     mincho_params: Option<MinchoParams>,
     gothic_params: Option<GothicParams>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let finish_opts = crate::weight::FinishOptions {
+        mode: args.finish,
+        feet: args.finish_feet,
+        crossbar: args.finish_crossbar,
+    };
     if args.variable {
         if args.remove_overlaps {
             return Err(
@@ -2565,6 +2645,14 @@ pub fn run_build_font(
         if args.weight != crate::weight::Weight::Regular {
             return Err("--variable builds all weights 300..700; omit --weight or pass regular".into());
         }
+        if finish_opts.is_active() {
+            return Err(
+                "--variable cannot be combined with --finish/--finish-feet/--finish-crossbar"
+                    .into(),
+            );
+        }
+    } else if args.style == CliStyle::Gothic && finish_opts.is_active() {
+        let _ = crate::weight::Config::new_with_finish(args.weight, true, finish_opts)?;
     }
 
     let total_t0 = Instant::now();
@@ -2623,7 +2711,7 @@ pub fn run_build_font(
     } else {
         let rc = match args.style {
             CliStyle::Mincho => {
-                let ink = crate::weight::Config::new(args.weight, false)?;
+                let ink = crate::weight::Config::new_with_finish(args.weight, false, finish_opts)?;
                 StyleRenderConfig::Mincho(
                     RenderOptions {
                         params: mincho_params.unwrap_or_default(),
@@ -3159,6 +3247,9 @@ pub fn run_build_font(
     let full_manifest = FontBuildManifest {
         weight: args.weight,
         weight_class: args.weight.metadata().1,
+        finish_mode: args.finish.as_str().to_string(),
+        finish_feet: args.finish_feet,
+        finish_crossbar: args.finish_crossbar,
         variable: args.variable,
         style: match args.style {
             CliStyle::Mincho => "mincho".to_string(),
@@ -4280,6 +4371,9 @@ mod tests {
         run_build_font(
             BuildFontArgs {
                 weight: crate::weight::Weight::Regular,
+                finish: crate::weight::FinishMode::None,
+                finish_feet: false,
+                finish_crossbar: false,
                 dump: dump_path,
                 out: otc_path.clone(),
                 glyphs: Some(glyphs_path),
@@ -4629,6 +4723,9 @@ mod tests {
                        weight: crate::weight::Weight,
                        remove_overlaps: bool| BuildFontArgs {
             weight,
+            finish: crate::weight::FinishMode::None,
+            finish_feet: false,
+            finish_crossbar: false,
             dump: dump_path.clone(),
             out,
             glyphs: Some(glyphs_path.clone()),
@@ -4819,6 +4916,9 @@ mod tests {
             run_build_font(
                 BuildFontArgs {
                     weight,
+                    finish: crate::weight::FinishMode::None,
+                    finish_feet: false,
+                    finish_crossbar: false,
                     dump: dump_path.clone(),
                     out: out_otf.clone(),
                     glyphs: Some(glyphs_path.clone()),
@@ -4941,6 +5041,81 @@ mod tests {
         assert!(raster_ink(&g_light_bytes) < raster_ink(&g_reg_bytes));
         assert!(raster_ink(&g_reg_bytes) < raster_ink(&g_bold_bytes));
 
+        let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn stage22_build_font_with_contextual_finish_and_manifest() {
+        let out_dir = std::env::temp_dir().join(format!(
+            "moji_stage22_finish_build_{}_{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&out_dir);
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+        let out_otf = out_dir.join("finish-test.otf");
+        let mf_path = out_dir.join("finish-test.manifest.json");
+
+        fs::write(
+            &dump_path,
+            "u4e00 | 一 | 1:0:0:20:100:180:100\n\
+             u65e5 | 日 | 1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:0:46:98:150:98$1:2:2:46:168:154:168\n",
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu65e5\n").unwrap();
+
+        run_build_font(
+            BuildFontArgs {
+                weight: crate::weight::Weight::Regular,
+                finish: crate::weight::FinishMode::Book,
+                finish_feet: true,
+                finish_crossbar: true,
+                dump: dump_path,
+                out: out_otf.clone(),
+                glyphs: Some(glyphs_path),
+                ipamj: None,
+                acgjm: None,
+                ai_catalog: None,
+                overlay_kage: None,
+                parts_config: None,
+                parts_profile: None,
+                params: None,
+                style: CliStyle::Mincho,
+                format: CliFontFormat::Otf,
+                tt_hinting: CliTrueTypeHinting::None,
+                cff_hinting: CliCffHinting::Auto,
+                cff_keying: CliCffKeying::Cid,
+                cff_simplify: true,
+                cff_subroutinize: true,
+                vertical: CliVerticalMode::Auto,
+                gpos: CliGposMode::Auto,
+                latin_metrics: CliLatinMetrics::Proportional,
+                variable: false,
+                pack_otc: false,
+                set: CliFontSet::Sample,
+                limit: None,
+                family: Some("Bunsen Finish Test".into()),
+                family_ja: None,
+                version_str: Some("Version 0.9.0".into()),
+                remove_overlaps: false,
+                manifest: Some(mf_path.clone()),
+                verify: true,
+            },
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+
+        assert!(out_otf.exists());
+        let mf_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&mf_path).unwrap()).unwrap();
+        assert_eq!(mf_v["finish_mode"], "book");
+        assert_eq!(mf_v["finish_feet"], true);
+        assert_eq!(mf_v["finish_crossbar"], true);
+        assert_eq!(mf_v["volumes"][0]["finish_mode"], "book");
+        assert_eq!(mf_v["volumes"][0]["finish_crossbar_changed"], 1);
         let _ = fs::remove_dir_all(&out_dir);
     }
 }

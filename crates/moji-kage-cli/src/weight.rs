@@ -1,7 +1,9 @@
-//! A static Mincho face. Regular takes the original rendering path.
+//! A static Mincho face. Regular takes the original rendering path unless
+//! contextual finish options are active.
 use kurbo::BezPath;
 use moji_kage_engine::{
     EngineError, MinchoParams, RenderOptions,
+    finish::{self, Mode, Pen as FinishPen},
     optical::{self, Pen, Pressure, Treatment},
     remove_overlaps, render_strokes,
 };
@@ -34,14 +36,67 @@ impl Weight {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FinishMode {
+    #[default]
+    None,
+    Book,
+    Wide,
+}
+
+impl FinishMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Book => "book",
+            Self::Wide => "wide",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FinishOptions {
+    pub mode: FinishMode,
+    pub feet: bool,
+    pub crossbar: bool,
+}
+
+impl FinishOptions {
+    pub fn is_active(self) -> bool {
+        self.mode != FinishMode::None || self.feet || self.crossbar
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+pub struct FinishTelemetry {
+    pub terminals_changed: usize,
+    pub feet_changed: usize,
+    pub crossbar_changed: usize,
+}
+
 /// Parse once per volume, then share immutable coefficients across workers.
 pub struct Config {
     weight: Weight,
     model: Option<Box<Pen>>,
+    finish_opts: FinishOptions,
+    finish_pen: Option<Box<FinishPen>>,
 }
 
 impl Config {
+    #[cfg(test)]
     pub fn new(weight: Weight, gothic: bool) -> Result<Self, String> {
+        Self::new_with_finish(weight, gothic, FinishOptions::default())
+    }
+
+    pub fn new_with_finish(
+        weight: Weight,
+        gothic: bool,
+        finish: FinishOptions,
+    ) -> Result<Self, String> {
+        if gothic && finish.is_active() {
+            return Err("--finish/--finish-feet/--finish-crossbar require --style mincho".into());
+        }
         let model = match weight {
             Weight::Regular => None,
             _ if gothic => {
@@ -49,11 +104,38 @@ impl Config {
             }
             _ => Some(Box::new(Pen::parse(optical::WEIGHTS)?)),
         };
-        Ok(Self { weight, model })
+        if finish.is_active() && weight == Weight::Bold {
+            return Err(
+                "--finish options support --weight light, regular, or medium (not bold)".into(),
+            );
+        }
+        if finish.feet && finish.mode == FinishMode::None {
+            return Err("--finish-feet requires --finish book or wide".into());
+        }
+        if finish.mode == FinishMode::Wide && weight != Weight::Regular {
+            return Err("--finish wide requires --weight regular".into());
+        }
+        let finish_pen = match finish.mode {
+            FinishMode::None => None,
+            FinishMode::Book => Some(Box::new(FinishPen::parse(finish::BOOK)?)),
+            FinishMode::Wide => Some(Box::new(FinishPen::parse(finish::WIDE)?)),
+        };
+        Ok(Self {
+            weight,
+            model,
+            finish_opts: finish,
+            finish_pen,
+        })
     }
+
     pub fn name(&self) -> (&'static str, u16) {
         self.weight.metadata()
     }
+
+    pub fn finish_options(&self) -> FinishOptions {
+        self.finish_opts
+    }
+
     fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
         let pen = self.model.as_deref()?;
         if self.weight == Weight::Bold {
@@ -73,19 +155,61 @@ impl Config {
             Treatment::Balanced,
         )))
     }
-    pub fn outline(
+
+    pub fn outline_with_telemetry(
         &self,
         strokes: &[ExpandedStroke],
         opts: &RenderOptions,
-    ) -> Result<BezPath, EngineError> {
-        let Some(path) = self.render(strokes, &opts.params) else {
-            return render_strokes(strokes, opts);
-        };
-        if opts.remove_overlaps && !path.is_empty() {
-            remove_overlaps(&path)
+    ) -> Result<(BezPath, FinishTelemetry), EngineError> {
+        let path = if !self.finish_opts.is_active() {
+            match self.render(strokes, &opts.params) {
+                Some(p) => p,
+                None => return Ok((render_strokes(strokes, opts)?, FinishTelemetry::default())),
+            }
         } else {
-            Ok(path)
-        }
+            if strokes.is_empty() {
+                return Ok((BezPath::new(), FinishTelemetry::default()));
+            }
+            let items = optical::analyze(strokes, &opts.params);
+            let pressure = match self.weight {
+                Weight::Light => Pressure::Light(self.model.as_deref().expect("light model")),
+                Weight::Medium => Pressure::Medium(self.model.as_deref().expect("medium model")),
+                Weight::Regular => Pressure::Regular,
+                Weight::Bold => unreachable!("bold rejected in Config::new_with_finish"),
+            };
+            let mut layers = pressure.layers(&items, &opts.params, Treatment::Balanced);
+            let report = finish::apply_suite_with_summary(
+                self.finish_pen.as_deref(),
+                self.finish_opts.feet,
+                self.finish_opts.crossbar,
+                &items,
+                &mut layers,
+                pressure.coordinate(),
+                Mode::Context,
+            )
+            .map_err(EngineError::BooleanOp)?;
+            let assembled = optical::assembled(&layers);
+            let final_path = if opts.remove_overlaps && !assembled.is_empty() {
+                remove_overlaps(&assembled)?
+            } else {
+                assembled
+            };
+            return Ok((
+                final_path,
+                FinishTelemetry {
+                    terminals_changed: report.terminals_changed,
+                    feet_changed: report.feet_changed,
+                    crossbar_changed: report.crossbar_changed,
+                },
+            ));
+        };
+
+        let out = if opts.remove_overlaps && !path.is_empty() {
+            remove_overlaps(&path)?
+        } else {
+            path
+        };
+        Ok((out, FinishTelemetry::default()))
     }
 }
 
@@ -107,6 +231,55 @@ mod tests {
         assert!(Config::new(Weight::Light, true).is_err());
         assert!(Config::new(Weight::Medium, true).is_err());
         assert!(Config::new(Weight::Bold, true).is_err());
+    }
+
+    #[test]
+    fn reject_invalid_finish_combinations() {
+        let book = FinishOptions {
+            mode: FinishMode::Book,
+            feet: false,
+            crossbar: true,
+        };
+        let wide = FinishOptions {
+            mode: FinishMode::Wide,
+            feet: false,
+            crossbar: false,
+        };
+        let feet_only = FinishOptions {
+            mode: FinishMode::None,
+            feet: true,
+            crossbar: false,
+        };
+        assert!(Config::new_with_finish(Weight::Regular, true, book).is_err());
+        assert!(Config::new_with_finish(Weight::Bold, false, book).is_err());
+        assert!(Config::new_with_finish(Weight::Light, false, wide).is_err());
+        assert!(Config::new_with_finish(Weight::Medium, false, wide).is_err());
+        assert!(Config::new_with_finish(Weight::Regular, false, feet_only).is_err());
+        assert!(Config::new_with_finish(Weight::Regular, false, book).is_ok());
+        assert!(Config::new_with_finish(Weight::Light, false, book).is_ok());
+        assert!(Config::new_with_finish(Weight::Medium, false, book).is_ok());
+        assert!(Config::new_with_finish(Weight::Regular, false, wide).is_ok());
+    }
+
+    #[test]
+    fn contextual_finish_pipeline_applies_and_reports_telemetry() {
+        let cfg = Config::new_with_finish(
+            Weight::Regular,
+            false,
+            FinishOptions {
+                mode: FinishMode::Book,
+                feet: true,
+                crossbar: true,
+            },
+        )
+        .unwrap();
+        let kage =
+            "1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:0:46:98:150:98$1:2:2:46:168:154:168";
+        let s = expand_kage(&MemoryGlyphStore::new(), kage, 12).strokes;
+        let opts = RenderOptions::default();
+        let (path, tel) = cfg.outline_with_telemetry(&s, &opts).unwrap();
+        assert!(!path.is_empty());
+        assert_eq!(tel.crossbar_changed, 1);
     }
 
     #[test]

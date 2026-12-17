@@ -49,6 +49,15 @@ enum Command {
         /// Output weight (Light 300, Regular 400, Medium 500, Bold 700).
         #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
+        /// Contextual Mincho finish profile (`none`, `book`, or `wide`).
+        #[arg(long, value_enum, default_value_t = weight::FinishMode::None)]
+        finish: weight::FinishMode,
+        /// Enable paired enclosure feet adjustment (requires `--finish book` or `wide`).
+        #[arg(long, default_value_t = false)]
+        finish_feet: bool,
+        /// Enable enclosed crossbar terminal adjustment.
+        #[arg(long, default_value_t = false)]
+        finish_crossbar: bool,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -123,6 +132,15 @@ enum Command {
         /// Output weight (Light 300, Regular 400, Medium 500, Bold 700). Must be regular when --variable is set.
         #[arg(long, value_enum, default_value_t = weight::Weight::Regular)]
         weight: weight::Weight,
+        /// Contextual Mincho finish profile (`none`, `book`, or `wide`).
+        #[arg(long, value_enum, default_value_t = weight::FinishMode::None)]
+        finish: weight::FinishMode,
+        /// Enable paired enclosure feet adjustment (requires `--finish book` or `wide`).
+        #[arg(long, default_value_t = false)]
+        finish_feet: bool,
+        /// Enable enclosed crossbar terminal adjustment.
+        #[arg(long, default_value_t = false)]
+        finish_crossbar: bool,
         #[arg(long)]
         dump: PathBuf,
         #[arg(long)]
@@ -456,6 +474,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Render {
             weight,
+            finish,
+            finish_feet,
+            finish_crossbar,
             dump,
             glyph,
             out,
@@ -488,18 +509,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let active_profile = prepared_profile.as_ref().map(|p| &p.profile);
             let profiled = ProfiledGlyphStore::new(&store, active_profile);
             let exp = expand_glyph(&profiled, &glyph, 12);
-            let path = match style {
+            let finish_opts = weight::FinishOptions {
+                mode: finish,
+                feet: finish_feet,
+                crossbar: finish_crossbar,
+            };
+            let (path, finish_tel) = match style {
                 CliStyle::Mincho => {
-                    let ink = weight::Config::new(weight, false)?;
+                    let ink = weight::Config::new_with_finish(weight, false, finish_opts)?;
                     let p = load_params(params.as_ref())?;
                     let opts = RenderOptions {
                         params: p,
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    ink.outline(&exp.strokes, &opts)?
+                    ink.outline_with_telemetry(&exp.strokes, &opts)?
                 }
                 CliStyle::Gothic => {
+                    let _ = weight::Config::new_with_finish(weight, true, finish_opts)?;
                     let base_p = load_gothic_params(params.as_ref())?;
                     let p = moji_kage_engine::variable::gothic_params_for_weight(
                         &base_p,
@@ -510,7 +537,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         max_depth: 12,
                         remove_overlaps,
                     };
-                    render_gothic_glyph(&profiled, &glyph, &opts)?
+                    (
+                        render_gothic_glyph(&profiled, &glyph, &opts)?,
+                        weight::FinishTelemetry::default(),
+                    )
                 }
             };
             if let Some(parent) = out.parent()
@@ -534,7 +564,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         CliStyle::Gothic => "gothic",
                     },
                     "profile": active_profile.map(|p| p.name.as_str()),
-                    "weight":weight, "weight_class":weight.metadata().1,
+                    "weight": weight,
+                    "weight_class": weight.metadata().1,
+                    "finish": finish.as_str(),
+                    "finish_feet": finish_feet,
+                    "finish_crossbar": finish_crossbar,
+                    "finish_telemetry": finish_tel,
                     "expanded_strokes": exp.strokes.len(),
                     "missing_refs": exp.missing_refs,
                     "cycle_refs": exp.cycle_refs,
@@ -548,9 +583,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 fs::write(rj, serde_json::to_string_pretty(&report)?)?;
             }
             println!(
-                "Rendered '{glyph}' -> {} (profile={}, substitutions={})",
+                "Rendered '{glyph}' -> {} (profile={}, finish={}, substitutions={})",
                 out.display(),
                 active_profile.map(|p| p.name.as_str()).unwrap_or("none"),
+                finish.as_str(),
                 exp.substitutions.len()
             );
         }
@@ -756,6 +792,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Command::BuildFont {
             weight,
+            finish,
+            finish_feet,
+            finish_crossbar,
             dump,
             out,
             glyphs,
@@ -800,6 +839,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             build_font::run_build_font(
                 build_font::BuildFontArgs {
                     weight,
+                    finish,
+                    finish_feet,
+                    finish_crossbar,
                     dump,
                     out,
                     glyphs,

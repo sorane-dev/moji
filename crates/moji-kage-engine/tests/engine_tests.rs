@@ -1707,3 +1707,156 @@ fn default_params_lie_within_tunable_specs_bounds() {
         );
     }
 }
+
+#[test]
+fn stage22_clearance_guards_and_vf_master_compatibility() {
+    use moji_kage_engine::{
+        MinchoParams, RenderOptions, analyze_strokes, render_glyph,
+        variable::MinchoMasterRenderer,
+    };
+    use moji_kage_format::expand_glyph;
+
+    let mut store = MemoryGlyphStore::new();
+    // 紅 (u7d05-j): crowded teardrop dots in 糸へん
+    store.insert(
+        "u7cf8-01",
+        "2:0:7:66:16:52:37:35:56$2:7:8:14:45:38:56:48:76$2:0:7:95:39:67:76:34:110$2:0:7:16:113:58:109:95:101$2:7:8:74:78:93:91:101:114$1:32:0:62:109:62:186$2:0:7:38:127:34:155:14:180$2:7:8:75:122:93:136:100:161",
+    );
+    store.insert(
+        "u5de5-02",
+        "1:0:2:98:48:183:48$1:32:32:139:48:139:174$1:0:0:88:174:191:174",
+    );
+    store.insert(
+        "u7d05",
+        "99:0:0:2:0:165:200:u7cf8-01$99:0:0:0:0:200:200:u5de5-02",
+    );
+    // 施 (u65bd-jn): HookLeft colliding with neighboring strokes
+    store.insert(
+        "u65b9-01",
+        "1:0:32:49:17:49:51$1:0:0:15:51:89:51$1:0:2:45:86:71:86$2:22:4:71:86:72:152:62:180$7:32:7:42:51:42:80:42:150:15:187",
+    );
+    store.insert(
+        "u4e5f-j",
+        "1:0:2:13:92:157:49$1:22:4:157:49:157:127$1:0:0:101:14:101:144$3:0:5:49:31:49:171:179:171",
+    );
+    store.insert(
+        "u65bd",
+        "99:0:0:0:0:187:200:u65b9-01$99:0:0:64:0:196:200:u4e5f-j",
+    );
+    // Tight overhead bar above an open horizontal bar (gap_above = 7.0 < 10.5)
+    store.insert(
+        "tight-uroko",
+        "1:0:0:30:50:160:50$1:0:0:40:57:160:57",
+    );
+    // Open-left horizontal bar sitting 8 units right of a vertical column (like 興 right ヨ)
+    store.insert(
+        "tight-left-col",
+        "1:22:32:130:39:130:149$1:0:2:138:75:165:75",
+    );
+    // Unobstructed open bar & unobstructed hooks (一, 丁, 永)
+    store.insert("open-ichi", "1:0:0:20:100:180:100");
+    store.insert("hook-cho", "1:0:2:20:40:180:40$1:32:4:100:40:100:180");
+    store.insert(
+        "hook-ei",
+        "2:7:8:85:18:102:27:108:36$1:0:2:58:56:104:56$1:22:4:104:56:104:176$1:0:2:24:88:72:88$2:22:7:72:88:56:128:22:166$2:0:7:158:62:138:82:112:96$2:7:7:106:82:136:132:182:168",
+    );
+    // 阝 (2:7:4 / 6:7:4) curved HookLeft loop should preserve normal hook geometry
+    store.insert("ear-loop", "1:0:2:30:20:30:180$2:7:4:65:80:70:120:42:118");
+    store.insert(
+        "ear-loop-cubic",
+        "1:0:2:30:20:30:180$6:7:4:65:80:75:100:72:125:42:118",
+    );
+    // Long teardrop dot (chord_len > 55) near adjacent bar should keep dot_start_trim == 0.0
+    store.insert(
+        "long-dot-sweep",
+        "1:0:0:95:100:95:170$2:7:8:102:120:155:145:180:185",
+    );
+
+    let params = MinchoParams::default();
+    let renderer = MinchoMasterRenderer::new(params);
+    let opts = RenderOptions::default();
+
+    // 1. Crowded teardrop dot scales down dot_clearance_scale and trims tight short starts
+    let exp_beni = expand_glyph(&store, "u7d05", 12);
+    let an_beni = analyze_strokes(&exp_beni.strokes, &params);
+    assert!(
+        an_beni.iter().any(|s| s.dot_clearance_scale < 0.99),
+        "expected crowded teardrop dot in 紅 to attenuate dot_clearance_scale"
+    );
+    assert!(
+        an_beni.iter().any(|s| s.dot_start_trim > 0.01),
+        "expected tight teardrop dot in 紅 to set dot_start_trim > 0.01"
+    );
+    let exp_long_dot = expand_glyph(&store, "long-dot-sweep", 12);
+    let an_long_dot = analyze_strokes(&exp_long_dot.strokes, &params);
+    assert!(
+        an_long_dot
+            .iter()
+            .all(|s| s.dot_start_trim.abs() < 1e-12),
+        "expected long teardrop dot (chord_len > 55) to keep dot_start_trim == 0.0"
+    );
+
+    // 2. Crowded HookLeft in 施 scales down hook_clearance_scale (< 1.0)
+    let exp_shi = expand_glyph(&store, "u65bd", 12);
+    let an_shi = analyze_strokes(&exp_shi.strokes, &params);
+    assert!(
+        an_shi.iter().any(|s| s.hook_clearance_scale < 0.99),
+        "expected HookLeft in 施 to attenuate hook_clearance_scale"
+    );
+
+    // 3. Tight overhead bar attenuates uroko_scale vs unobstructed bar
+    let exp_tight = expand_glyph(&store, "tight-uroko", 12);
+    let an_tight = analyze_strokes(&exp_tight.strokes, &params);
+    let exp_open = expand_glyph(&store, "open-ichi", 12);
+    let an_open = analyze_strokes(&exp_open.strokes, &params);
+    assert!(
+        an_tight[1].uroko_scale < an_open[0].uroko_scale * 0.8,
+        "expected tight overhead uroko attenuation: tight={} vs open={}",
+        an_tight[1].uroko_scale,
+        an_open[0].uroko_scale
+    );
+
+    // 4. Open-left horizontal bar near vertical column attenuates horiz_left_ext_scale
+    let exp_left = expand_glyph(&store, "tight-left-col", 12);
+    let an_left = analyze_strokes(&exp_left.strokes, &params);
+    assert!(
+        an_left[1].horiz_left_ext_scale < 0.8,
+        "expected horiz_left_ext_scale < 0.8 near vertical column, got {}",
+        an_left[1].horiz_left_ext_scale
+    );
+    assert!((an_open[0].horiz_left_ext_scale - 1.0).abs() < 1e-12);
+
+    // 5. Unobstructed hooks (丁, 永) and 2:7:4/6:7:4 curved ear-loop hooks remain untouched (1.0)
+    for name in ["hook-cho", "hook-ei", "ear-loop", "ear-loop-cubic"] {
+        let exp = expand_glyph(&store, name, 12);
+        let an = analyze_strokes(&exp.strokes, &params);
+        assert!(
+            an.iter().all(|s| (s.hook_clearance_scale - 1.0).abs() < 1e-12),
+            "expected hook clearance in {name} to remain 1.0"
+        );
+    }
+
+    // 6. All test glyphs render cleanly and produce 0 fallback parts in MinchoMasterRenderer
+    for name in [
+        "u7d05",
+        "u65bd",
+        "tight-uroko",
+        "tight-left-col",
+        "open-ichi",
+        "hook-cho",
+        "hook-ei",
+        "ear-loop",
+        "ear-loop-cubic",
+        "long-dot-sweep",
+    ] {
+        let exp = expand_glyph(&store, name, 12);
+        assert!(!render_glyph(&store, name, &opts).unwrap().is_empty());
+        let mm = renderer.render_masters(&exp.strokes);
+        assert_eq!(
+            mm.fallback_parts, 0,
+            "expected 0 VF fallback parts for {name}, got {}",
+            mm.fallback_parts
+        );
+    }
+}
+

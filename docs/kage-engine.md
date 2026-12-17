@@ -878,3 +878,55 @@ Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本�
   - **HarfBuzz `8.3.0` (`libharfbuzz.so.0`, 6 ターゲット)**: 全 `wght` 値で `avar(500) = 0.5000`、`kern`（`-125/-140` CFF2, `-260/-290` `gvar`）、`chws`（`-500 / -1024`）、`vert`（`323 -> 60797`）、`vchw`（`-500 / -1024`、`VVAR` により縦送り維持）の正常動作を確認した。
   - **Chromium (`--headless=new`)**: 全 4 つの MJ 可変フォント（いずれも `< 128 MiB`）で **`OTS_ERROR_COUNT = 0`** となり、明朝・ゴシック × CFF2・`gvar` の `300..700` 階調、欧文カーニング、および縦組み `vert`+`vchw` 描画を視覚確認した。
 - **オフラインテスト & Clippy**: `moji-kage-font --all-features` 全 45 件（28 unit + 1 `family_names` + 16 `font_tests`）、`moji-kage-cli` 全 35 件（34 unit + 1 `static_weights`）、両クレート `clippy --all-targets -- -D warnings`、およびワークスペース／エディタ／WASM／Worker テスト一式がすべて成功した。
+
+
+---
+
+## Stage 22: 美観・白抜き保持 polish とコンテキスト依存終端フィニッシュ（Pillar 1 + Pillar 2）
+
+密集字画における白抜き（カウンター）の潰れ防止と、コンテキスト依存フィニッシュ（[`finish`](../crates/moji-kage-engine/src/finish/mod.rs)）の CLI / ビルドパイプライン統合・高速化を実施した。
+
+### 1. 実装内容 (`moji-kage-engine` / `moji-kage-cli` / `scripts/build_bunsen_fonts.sh`)
+- **Pillar 1 — 中心線ベース・幾何クリアランスガード ([`analyze.rs`](../crates/moji-kage-engine/src/analyze.rs), [`mincho.rs`](../crates/moji-kage-engine/src/mincho.rs))**:
+  - すべて中心線のみから算出し、Light/Regular/Medium/Bold の各マスターで完全共有することで Variable Font トポロジー互換（`variable_incompatible_parts == 0`）を保持した。
+  - **頭上うろこ抑制 (`uroko_scale`)**: 直上横画との縦間隙 `gap_above < 10.5` の開放横画でのみうろこを段階減衰（密集キャッシュ基準 `>= 11.0` を非破壊維持）。
+  - **横画左端延長抑制 (`horiz_left_ext_scale`)**: 左端開放横画（`Open` / `Beak`）が縦画の右近傍 `4.0..=11.0` にある場合、`left_ext` を抑制して左縦棒との癒着を解消（例: `興`・`同` の内側横画）。
+  - **左鉤・上鉤クリアランス (`hook_clearance_scale`)**: `scale_v` でスケーリングしたプローブ線分により `HookLeft` (`hit_dist = 6.2`, `0.42..=1.0`)・`HookUpRight` (`hit_dist = 8.5`, `0.28..=1.0`) の鉤長を短縮し、隣接画への干渉を回避。なお `QuadCurve`/`CubicCurve` + `ThinStart`（`2:7:4`・`6:7:4` の `阝` 耳輪）は除外し、耳ループ保持を維持した。
+  - **涙滴点クリアランス＆短点始端トリム (`dot_clearance_scale`, `dot_start_trim`)**: 非連結な孤立涙滴点（`ThinStart + DotStop`）に対して近接開始・中腹・終端距離から太さを減衰（`ds_sw = s_w * ds^1.35`、`ds_ew = e_w * (0.62 + 0.38 * ds)`）するとともに、短い点（弦長 `<= 55.0` かつ `4.0 < d_start < 10.5`）は中心線評価区間 `[trim, 1.0]`（最大 `0.18`）へ始端トリムして `糸へん` 等の連結・潰れを解消した。
+- **Pillar 2 — コンテキスト依存フィニッシュ統合 & 2 倍以上高速化 ([`finish/mod.rs`](../crates/moji-kage-engine/src/finish/mod.rs), [`paper.rs`](../crates/moji-kage-engine/src/finish/paper.rs), [`guard.rs`](../crates/moji-kage-engine/src/finish/guard.rs), [`raster.rs`](../crates/moji-kage-engine/src/raster.rs), [`weight.rs`](../crates/moji-kage-cli/src/weight.rs), [`build_font.rs`](../crates/moji-kage-cli/src/build_font.rs))**:
+  - `moji-kage render`・`moji-kage build-font`・[`scripts/build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh) に `--finish <none|book|wide>`・`--finish-feet`・`--finish-crossbar` オプションと検証・マニフェスト出力（[`FinishTelemetry`](../crates/moji-kage-cli/src/weight.rs)）を追加した（既定値は高速かつ VF 互換の `--finish none`）。
+  - [`apply_suite_with_summary`](../crates/moji-kage-engine/src/finish/mod.rs) により **Crossbar → Pen (via `skip` マスク) → Feet** の非干渉順で適用。
+  - [`finish/paper.rs`](../crates/moji-kage-engine/src/finish/paper.rs) で `Pixmap`／ラスター配列の再利用、`print_mask_into` の `PathBuilder` 直接ストリーミング、閾値差分ゼロ時の即時リターン、マップ・量子化グリッドの遅延キャッシュ、および `128x128` BFS をビット等価な **2-pass 行ラン 4 連結 CCL + enclosed-run 限定 `hits` 集計** に置換。さらに [`finish/guard.rs`](../crates/moji-kage-engine/src/finish/guard.rs) の `Layer` を `OnceCell<Vec<Edge>>` による遅延フラット化へ変更し、10,000 字 `--finish book --finish-crossbar` ビルド時間を **`33.74s -> 16.59s`（総時間 `53.47s -> 37.10s`、2 倍超の高速化）** へ短縮した。
+
+### 2. 定量ベンチマーク・ウェイト・70k OTC / VF 検証結果
+- **2,000 共有 BMP 漢字（128px）＋ 400 共有 IVS ペア A/B 比較**:
+
+| 候補フォント | Build / Total (MJ 60,786字) | ファイルサイズ | vs IPAmj (`IoU / al / ink / ctr / exactH / exactCC / crush0`) | vs Noto Serif (`IoU / al / ctr / exactH`) |
+| --- | ---: | ---: | --- | --- |
+| **Bunsen v6 Baseline OTF** | — | `44,602,860 B` | `0.5321 / 0.5179 / 1.015x / 0.8667 / 0.727 / 0.440 / 5` | `0.4988 / 0.5096 / 0.8546 / 0.692` |
+| **Stage 22 `none`** | `40.52s / 61.05s` | `24,631,172 B` | `0.5295 / 0.5150 / 1.001x / 0.9037 / 0.784 / 0.457 / 15` | `0.4964 / 0.5071 / 0.8939 / 0.757` |
+| **Stage 22 `crossbar`** (`cross=25`) | `39.50s / 60.23s` | `24,631,412 B` | `0.5295 / 0.5150 / 1.001x / 0.9037 / 0.784 / 0.457 / 15` | `0.4964 / 0.5071 / 0.8939 / 0.757` |
+| **Stage 22 `book+crossbar`** (`term=276,189, cross=25`) | `143.48s / 164.50s` | `25,530,244 B` | `0.5288 / 0.5203 / 1.010x / 0.9046 / 0.785 / 0.470 / 15` | `0.4976 / 0.5150 / 0.8949 / 0.759` |
+| **Stage 22 `book+all`** (`term=276,189, feet=76,500, cross=25`) | `142.61s / 163.76s` | `25,936,900 B` | **`0.5304 / 0.5224 / 1.015x / 0.9073 / 0.793 / 0.486 / 15`** | **`0.4990 / 0.5182 / 0.8969 / 0.766`** |
+| **Stage 22 `wide+crossbar`** (`term=261,073, cross=25`) | `137.47s / 158.55s` | `25,480,072 B` | `0.5301 / 0.5205 / 1.026x / 0.9040 / 0.785 / 0.473 / 15` | `0.4977 / 0.5117 / 0.8951 / 0.762` |
+| **NazonoMincho Regular OTF** | — | `17,474,820 B` | `0.4875 / 0.5148 / 1.021x / 0.9187 / 0.829 / 0.583 / 32` | `0.5251 / 0.5120 / 0.9279 / 0.824` |
+
+- **主要部首コホート（Baseline → Stage 22 `book+all`, vs IPAmj）**:
+  - `ito_糸` (`n=20`): `exactH 0.05 -> 0.95`（**+90pp**, `ctr = 0.990`）
+  - `tora_虍` (`n=8`): `exactH 0.00 -> 0.38`
+  - `ana_穴` (`n=13`): `exactH 0.54 -> 0.77`, `IoU 0.479 -> 0.479`
+  - `shinnyu_辶` (`n=20`): `exactH 0.75 -> 0.90`, `IoU 0.551 -> 0.554`
+  - `ki_hayashi_木林` (`n=20`): `exactH 0.75 -> 0.90`, `IoU 0.551 -> 0.552`
+  - `sanzui_氵` (`n=25`): `exactH 0.88 -> 0.92`
+  - `kozato_ozato_阝` (`n=20`): `exactH 0.85 -> 0.85`（`2:7:4`・`6:7:4` の耳輪を保持し `綁` `holes=1`・`釹` `holes=1` を維持）
+  - `crush0` 15 件の内訳検証: 5 件は Baseline 既知 (`僇 孖 炙 珁 銹`)、残り 10 件は `巾`/`而` における縦棒手前での鉤クリアランス開放（8 件、Noto Serif 準拠）および `剻` (`u670b-ue0101` 肉月短点)・`麳`（來の払い干渉解消）の意図的な離隔分離であることを視覚確認した。
+  - **IVS 識別監査（400 ペア）**: Baseline `coll96 = 8/400` (`exact=1`) → `Stage 22 book+all` `coll96 = 7/400` (`exact=1`, `vs_IPAmj=0.5100`)。
+- **ウェイト単調性検証（`ctypes + libfreetype.so.6`、24px / 128px）**:
+  - 上流補助スクリプト `scripts/check_weight_{order,details}.py` が依存する `freetype-py`/`fontTools`/`cv2` が環境未導入のため、`libfreetype.so.6` 直接呼び出しで全件計測を実施した。
+  - `--finish none`（共有 BMP 漢字 2,000 字）: `128px` インク比 `[0.9002, 1.0, 1.1286]`・`24px` `[0.9006, 1.0, 1.1277]` で **Light < Regular < Medium 反転 `0 / 2,000` 件**（24px/128px 共）。
+  - `--finish book --finish-feet --finish-crossbar`（10k ビルド共有 BMP 漢字 1,843 字）: `128px` `[0.8874, 1.0, 1.1447]`・`24px` `[0.8875, 1.0, 1.1444]` で **反転 `0 / 1,843` 件**。14 種の代表漢字スポットでも全 3 ウェイトでカウンターと単調インクを維持した。
+- **クリーンルーム部品置換監査**:
+  - [`inspect-parts`](../crates/moji-kage-cli/src/main.rs) で `approved-tgap`（[`data/part-substitution-profiles.json`](../data/part-substitution-profiles.json), 3 ルール, 67,500 字走査, `affected=957`, `hits=961`, `diagnostics=0`）の整合性を確認。残余 2,000 字中の IoU・ホール乖離上位部品（`-g`/`-j` 字形差 `u7d2e-g`/`u7030-g`/`u6d35-g`、およびクリーンな KAGE 定義を持つ構造密度差 `u9adf-03`/`u864d-10`/`u6c35-01`/`u72ad-01`）は部品定義破損ではないため、`approved-tgap` は変更せず維持した。
+- **70k OTC & Variable Font ビルド検証 (`--verify true`)**:
+  - **70,387 字明朝 OTC (`BunsenMincho.otc`)**: `29,288,424 B`（`67.82s`）、MJ `60,965` 字 (`parity mean=0.9856, min=0.9506`)・GJ `9,422` 字 (`parity mean=0.9847, min=0.9442`) ともに `draw_err = 0, hinted_err = 0`。
+  - **60,965 字 MJ 可変 `CFF2` (`--variable`)**: `125,797,508 B`、`incompatible_parts = 0`、`draw_err = 0, hinted_err = 0, sampled_draw_err = 0` (`300/350/400/500/600/700`)、`parity mean=0.9900, min=0.9576`。
