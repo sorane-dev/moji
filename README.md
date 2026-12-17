@@ -24,6 +24,16 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 公開ページは `site/public/` に置き、IPAmj・acgjm 全件（公式 + AI補完 `2,706` 字）フィットギャップ監査ビューア（`/fit-gap/`、詳細画面から Web KAGE エディターへのワンクリック編集遷移対応）・Web KAGE エディター（`/kage-editor/`）・導出精度レポート（`/kage-editor/report.html`）が配信されます。ローカルでも `scripts/build_fit_gap_site.sh` で静的データを生成したうえで `moji-kage serve --static-dir site/public`、`moji-kage serve --audit-dir ... --editor-dist site/public/kage-editor`、または `npx wrangler dev --config site/wrangler.jsonc` で同じページと遷移を確認できます。`/_moji/health` で配信中のコミットを確認できます。
 
+## フォント配布（文選明朝・文選ゴシック Pan-CJK）
+
+[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。再現ビルドとリリースパッケージの生成手順は次の通りです。
+
+```sh
+scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --out /tmp/stage24
+scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --out /tmp/stage24
+python3 scripts/package_bunsen_release.py --version bunsen-v0.1.0 --stage-dir /tmp/stage24 --out /tmp/release
+```
+
 ## 設計書の書式
 
 設計書は soraneDocs で開ける Markdown にします。表には GFM のパイプ表、図には soraneDocs が描画できる `mermaid` ブロックを使えます。字形を特定するときは、表示用の文字に加えて、Unicode 符号列や MJ/GJ 文字図形名を明記します。より細かな字形指定や文字の組版記法が必要になったときは、現在の書き方、期待する表示と読み書き、最小の再現例を添えて soraneDocs に issue を起票します。 [soraneDocsのMarkdownリファレンス](https://github.com/sorane-dev/docs/blob/sorane/docs/markdown-reference-ja.md) · [soraneDocsのissue](https://github.com/sorane-dev/docs/issues)

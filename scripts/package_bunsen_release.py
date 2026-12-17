@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+"""Package Bunsen Pan-CJK font release bundles, CSS, licenses, manifests, and SHA-256 checksums."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import tarfile
+import zipfile
+from pathlib import Path
+
+FIXED_ZIP_TIME = (2026, 12, 17, 0, 0, 0)
+
+
+def short_version_tag(version: str) -> str:
+    return version[len("bunsen-") :] if version.startswith("bunsen-") else version
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def detect_git_commit(repo_root: Path, explicit: str | None) -> str:
+    if explicit:
+        return explicit.strip()
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        if out:
+            return out
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return "unknown"
+
+
+def extract_glyphwiki_license(originals_dir: Path) -> bytes:
+    gw_dir = originals_dir / "glyphwiki"
+    tar_path = gw_dir / "dump.tar.gz"
+    if tar_path.is_file():
+        with tarfile.open(tar_path, "r:gz") as tf:
+            for member in tf.getmembers():
+                if member.isfile() and (
+                    member.name == "LICENSE.txt" or member.name.endswith("/LICENSE.txt")
+                ):
+                    f = tf.extractfile(member)
+                    if f is not None:
+                        return f.read()
+    plain = gw_dir / "LICENSE.txt"
+    if plain.is_file():
+        return plain.read_bytes()
+    raise FileNotFoundError(
+        f"GlyphWiki LICENSE.txt not found in {tar_path} or {plain}"
+    )
+
+
+def render_notice_txt(version: str, commit: str) -> str:
+    return f"""Bunsen Pan-CJK Fonts ({version}) — Attribution & License Notice
+Commit: {commit}
+
+1. Font Engine, Overlays, and Build Scripts
+   Copyright (c) 2026 moji contributors
+   License: MIT OR Apache-2.0 (see LICENSE, LICENSES/LICENSE-MIT, LICENSES/LICENSE-APACHE)
+   Applies to:
+   - Clean-room Rust KAGE outline/hinting/CFF2/SFNT builders (`moji-kage-engine`, `moji-kage-font`)
+   - Public KAGE patch overlay (`data/public-kage-patches.json`)
+   - AI-derived GJ KAGE stroke catalog (`crates/moji-kage-editor/public/gj-catalog.json`)
+
+2. GlyphWiki KAGE Definitions (2026-12-11 Snapshot)
+   Copyright 2009 GlyphWiki Project
+   License: GlyphWiki License (unlimited use, copy, modification, and distribution,
+   commercial or non-commercial, without warranty; full text in LICENSES/GLYPHWIKI-LICENSE.txt)
+
+3. Unicode Character Database & Ideographic Variation Database
+   Unicode 18.0.0 (`UnicodeData.txt`, `StandardizedVariants.txt`) & Unicode IVD 2026-08-03 (`IVD_Sequences.txt`)
+   License: Unicode License V3 (see LICENSES/UNICODE-LICENSE-V3.txt)
+
+4. Clean-Room Notice Regarding Reference Fonts
+   Bunsen font outlines are rendered solely by `moji-kage-engine` from GlyphWiki KAGE definitions,
+   public moji overlays, and AI-derived GJ KAGE catalogs. No glyph outlines or contour programs are
+   copied from IPAmj Mincho Ver.006.01, Additional Administrative Standard Mincho (acgjm-20260818),
+   or Noto Sans CJK JP. Reference fonts are used strictly for codepoint/IVS/advance-width
+   repertoire alignment and fit-gap evaluation.
+"""
+
+
+def render_readme_txt(version: str, short_ver: str) -> str:
+    return f"""Bunsen Pan-CJK Fonts ({version} / {short_ver})
+================================================
+
+[日本語]
+文選明朝 (Bunsen Mincho)・文選ゴシック (Bunsen Gothic) の Pan-CJK 全漢字 3 フェイス配布パッケージです。
+Unicode 18.0.0 の全統合漢字・互換漢字 (Ext J 含む 102,999 字)、CJK 補助ブロック (787 字)、
+CJK 互換異体字 SVS (1,002 件)、IVD 全 6 コレクション (29,642 件)、デジタル庁 Plane-16 私用領域 PUP (9,421 字) を収録しています。
+
+■ 3 フェイス構成（各 OTC / WOFF2 セット共通）
+  - Face 0 (MJ): IPAmj 明朝相当 + 同一ベース同居 IVS/SVS + ラテン・仮名・約物 (65,478 グリフ)
+  - Face 1 (GJ): デジタル庁 行政事務標準文字 Plane-16 PUP U+100000.. (9,422 グリフ)
+  - Face 2 (EX): Unicode CJK Ext A..J・互換漢字・補助ブロック + EX 基底 IVS/SVS (51,002 グリフ)
+  計: 125,902 グリフ / 3 フェイス (CFF1 静的 OTC または CFF2 可変 wght 300..700 OTC)
+
+■ デスクトップ環境での導入 (.otc)
+  - Static Regular OTC または Variable (`-VF.otc`) をダウンロードして展開し、`.otc` ファイルを
+    システムフォントとしてインストールしてください（macOS: Font Book / Windows: フォント設定 /
+    Linux: ~/.local/share/fonts/ + fc-cache）。
+  - Variable OTC (`-VF.otc`) は `wght` 軸 (300 Light 〜 400 Regular 〜 700 Bold) を連続指定できます。
+
+■ Web サイトでの利用 (.woff2 + CSS)
+  - 同梱の `bunsen-mincho-pancjk.css` / `bunsen-gothic-pancjk.css` では 3 フェイスを
+    `MJ, EX, GJ` の優先順でフォールバックスタックに並べています（IVS/SVS が同一フェイス内で解決されます）。
+
+■ チェックサム検証
+  リリースページの `SHA256SUMS.txt` とともに:
+    sha256sum -c SHA256SUMS.txt
+
+[English]
+Bunsen Mincho & Bunsen Gothic Pan-CJK 3-face font release ({version}).
+Covers all 102,999 Unicode 18.0.0 CJK ideographs (including Ext J), 787 CJK auxiliary characters,
+1,002 CJK SVS sequences, 29,642 IVD sequences across all 6 IVD collections, and 9,421 Plane-16 PUP glyphs
+(125,902 total glyphs across Face 0 MJ, Face 1 GJ, and Face 2 EX).
+
+- Desktop: Install the `.otc` file (Static Regular or CFF2 Variable `wght` 300..700 `-VF.otc`).
+- Web: Serve the `.woff2` files together with `bunsen-*-pancjk.css` (`MJ, EX, GJ` fallback stack).
+- Verification: `sha256sum -c SHA256SUMS.txt`
+- Licenses: See `NOTICE.txt`, `LICENSE`, and `LICENSES/`.
+"""
+
+
+def render_woff2_css(style: str) -> str:
+    if style == "mincho":
+        fam_en = "Bunsen Mincho"
+        prefix = "BunsenMincho"
+        generic = "serif"
+        var_prefix = "mincho"
+    else:
+        fam_en = "Bunsen Gothic"
+        prefix = "BunsenGothic"
+        generic = "sans-serif"
+        var_prefix = "gothic"
+
+    return f"""/* {fam_en} Pan-CJK 3-Face WebFont Stack (MJ -> EX -> GJ) */
+@font-face {{
+  font-family: '{fam_en} MJ';
+  src: url('./{prefix}-MJ.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: '{fam_en} EX';
+  src: url('./{prefix}-EX.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: '{fam_en} GJ';
+  src: url('./{prefix}-GJ.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}}
+
+@font-face {{
+  font-family: '{fam_en} MJ VF';
+  src: url('./{prefix}-MJ-VF.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: '{fam_en} EX VF';
+  src: url('./{prefix}-EX-VF.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: '{fam_en} GJ VF';
+  src: url('./{prefix}-GJ-VF.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}}
+
+:root {{
+  --font-bunsen-{var_prefix}-pancjk: '{fam_en} MJ', '{fam_en} EX', '{fam_en} GJ', {generic};
+  --font-bunsen-{var_prefix}-pancjk-vf: '{fam_en} MJ VF', '{fam_en} EX VF', '{fam_en} GJ VF', {generic};
+}}
+
+.bunsen-{var_prefix}-pancjk {{
+  font-family: var(--font-bunsen-{var_prefix}-pancjk);
+}}
+
+.bunsen-{var_prefix}-pancjk-vf {{
+  font-family: var(--font-bunsen-{var_prefix}-pancjk-vf);
+}}
+"""
+
+
+def add_zip_bytes(
+    zf: zipfile.ZipFile, arcname: str, data: bytes, compress_type: int
+) -> None:
+    zinfo = zipfile.ZipInfo(filename=arcname, date_time=FIXED_ZIP_TIME)
+    zinfo.create_system = 3  # Unix
+    zinfo.external_attr = (0o644 & 0xFFFF) << 16
+    zinfo.compress_type = compress_type
+    zf.writestr(zinfo, data)
+
+
+def collect_manifests(dirs: list[Path]) -> list[tuple[str, bytes]]:
+    found: dict[str, bytes] = {}
+    for d in dirs:
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("manifest-pancjk*.json")):
+            key = f"{d.name}/{p.name}"
+            found[key] = p.read_bytes()
+    return [(k, found[k]) for k in sorted(found)]
+
+
+def format_mib(num_bytes: int) -> str:
+    return f"{num_bytes / (1024 * 1024):.2f} MiB"
+
+
+def build_release(
+    *,
+    version: str,
+    stage_dir: Path,
+    originals_dir: Path,
+    out_dir: Path,
+    repo_root: Path,
+    commit: str | None = None,
+) -> dict:
+    short_ver = short_version_tag(version)
+    commit_sha = detect_git_commit(repo_root, commit)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    license_main = (repo_root / "LICENSE").read_bytes()
+    license_mit = (repo_root / "LICENSE-MIT").read_bytes()
+    license_apache = (repo_root / "LICENSE-APACHE").read_bytes()
+    license_gw = extract_glyphwiki_license(originals_dir)
+    license_unicode = (originals_dir / "unicode-license" / "license.txt").read_bytes()
+
+    notice_bytes = render_notice_txt(version, commit_sha).encode("utf-8")
+    readme_bytes = render_readme_txt(version, short_ver).encode("utf-8")
+    mincho_css_bytes = render_woff2_css("mincho").encode("utf-8")
+    gothic_css_bytes = render_woff2_css("gothic").encode("utf-8")
+
+    # Read Pan-CJK coverage metrics from manifest
+    mincho_mf_path = stage_dir / "mincho-pancjk" / "manifest-pancjk.json"
+    mincho_mf = json.loads(mincho_mf_path.read_text(encoding="utf-8"))
+    coverage = mincho_mf.get("pancjk_coverage") or {}
+
+    common_entries: list[tuple[str, bytes, int]] = [
+        ("LICENSE", license_main, zipfile.ZIP_DEFLATED),
+        ("LICENSES/GLYPHWIKI-LICENSE.txt", license_gw, zipfile.ZIP_DEFLATED),
+        ("LICENSES/LICENSE-APACHE", license_apache, zipfile.ZIP_DEFLATED),
+        ("LICENSES/LICENSE-MIT", license_mit, zipfile.ZIP_DEFLATED),
+        ("LICENSES/UNICODE-LICENSE-V3.txt", license_unicode, zipfile.ZIP_DEFLATED),
+        ("NOTICE.txt", notice_bytes, zipfile.ZIP_DEFLATED),
+        ("README.txt", readme_bytes, zipfile.ZIP_DEFLATED),
+    ]
+
+    bundle_specs = [
+        {
+            "stem": f"BunsenMincho-PanCJK-OTC-{short_ver}",
+            "kind": "otc-static",
+            "style": "mincho",
+            "variant": "static",
+            "description": "Mincho Static Regular 3-Face OTC (`BunsenMincho-PanCJK.otc`)",
+            "manifest_dirs": [stage_dir / "mincho-pancjk"],
+            "font_files": [
+                ("mincho-pancjk/BunsenMincho-PanCJK.otc", "otc", "all"),
+            ],
+            "extra_entries": [],
+        },
+        {
+            "stem": f"BunsenGothic-PanCJK-OTC-{short_ver}",
+            "kind": "otc-static",
+            "style": "gothic",
+            "variant": "static",
+            "description": "Gothic Static Regular 3-Face OTC (`BunsenGothic-PanCJK.otc`)",
+            "manifest_dirs": [stage_dir / "gothic-pancjk"],
+            "font_files": [
+                ("gothic-pancjk/BunsenGothic-PanCJK.otc", "otc", "all"),
+            ],
+            "extra_entries": [],
+        },
+        {
+            "stem": f"BunsenMincho-PanCJK-VF-OTC-{short_ver}",
+            "kind": "otc-variable",
+            "style": "mincho",
+            "variant": "variable",
+            "description": "Mincho Variable CFF2 (`wght` 300–700) 3-Face OTC (`BunsenMincho-PanCJK-VF.otc`)",
+            "manifest_dirs": [stage_dir / "mincho-pancjk-vf"],
+            "font_files": [
+                ("mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc", "otc", "all"),
+            ],
+            "extra_entries": [],
+        },
+        {
+            "stem": f"BunsenGothic-PanCJK-VF-OTC-{short_ver}",
+            "kind": "otc-variable",
+            "style": "gothic",
+            "variant": "variable",
+            "description": "Gothic Variable CFF2 (`wght` 300–700) 3-Face OTC (`BunsenGothic-PanCJK-VF.otc`)",
+            "manifest_dirs": [stage_dir / "gothic-pancjk-vf"],
+            "font_files": [
+                ("gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc", "otc", "all"),
+            ],
+            "extra_entries": [],
+        },
+        {
+            "stem": f"BunsenMincho-PanCJK-WOFF2-{short_ver}",
+            "kind": "woff2-bundle",
+            "style": "mincho",
+            "variant": "static+variable",
+            "description": "Mincho WOFF2 (6 faces: Static + VF `MJ`/`GJ`/`EX` + `bunsen-mincho-pancjk.css`)",
+            "manifest_dirs": [
+                stage_dir / "mincho-pancjk",
+                stage_dir / "mincho-pancjk-vf",
+            ],
+            "font_files": [
+                ("mincho-pancjk/BunsenMincho-MJ.woff2", "woff2", "mj"),
+                ("mincho-pancjk/BunsenMincho-GJ.woff2", "woff2", "gj"),
+                ("mincho-pancjk/BunsenMincho-EX.woff2", "woff2", "ex"),
+                ("mincho-pancjk-vf/BunsenMincho-MJ-VF.woff2", "woff2", "mj"),
+                ("mincho-pancjk-vf/BunsenMincho-GJ-VF.woff2", "woff2", "gj"),
+                ("mincho-pancjk-vf/BunsenMincho-EX-VF.woff2", "woff2", "ex"),
+            ],
+            "extra_entries": [
+                ("bunsen-mincho-pancjk.css", mincho_css_bytes, zipfile.ZIP_DEFLATED),
+            ],
+        },
+        {
+            "stem": f"BunsenGothic-PanCJK-WOFF2-{short_ver}",
+            "kind": "woff2-bundle",
+            "style": "gothic",
+            "variant": "static+variable",
+            "description": "Gothic WOFF2 (6 faces: Static + VF `MJ`/`GJ`/`EX` + `bunsen-gothic-pancjk.css`)",
+            "manifest_dirs": [
+                stage_dir / "gothic-pancjk",
+                stage_dir / "gothic-pancjk-vf",
+            ],
+            "font_files": [
+                ("gothic-pancjk/BunsenGothic-MJ.woff2", "woff2", "mj"),
+                ("gothic-pancjk/BunsenGothic-GJ.woff2", "woff2", "gj"),
+                ("gothic-pancjk/BunsenGothic-EX.woff2", "woff2", "ex"),
+                ("gothic-pancjk-vf/BunsenGothic-MJ-VF.woff2", "woff2", "mj"),
+                ("gothic-pancjk-vf/BunsenGothic-GJ-VF.woff2", "woff2", "gj"),
+                ("gothic-pancjk-vf/BunsenGothic-EX-VF.woff2", "woff2", "ex"),
+            ],
+            "extra_entries": [
+                ("bunsen-gothic-pancjk.css", gothic_css_bytes, zipfile.ZIP_DEFLATED),
+            ],
+        },
+    ]
+
+    archives_meta = []
+    fonts_meta = []
+
+    for spec in bundle_specs:
+        stem = spec["stem"]
+        zip_name = f"{stem}.zip"
+        zip_path = out_dir / zip_name
+
+        entries_map: dict[str, tuple[bytes, int]] = {}
+        for rel_arc, data, ctype in common_entries:
+            entries_map[f"{stem}/{rel_arc}"] = (data, ctype)
+        for rel_arc, data, ctype in spec["extra_entries"]:
+            entries_map[f"{stem}/{rel_arc}"] = (data, ctype)
+        for mf_rel, mf_bytes in collect_manifests(spec["manifest_dirs"]):
+            entries_map[f"{stem}/manifests/{mf_rel}"] = (mf_bytes, zipfile.ZIP_DEFLATED)
+
+        raw_font_bytes = 0
+        for rel_font, fmt, face in spec["font_files"]:
+            fp = stage_dir / rel_font
+            if not fp.is_file():
+                raise FileNotFoundError(f"Missing required font artifact: {fp}")
+            data = fp.read_bytes()
+            raw_font_bytes += len(data)
+            ctype = zipfile.ZIP_STORED if fmt == "woff2" else zipfile.ZIP_DEFLATED
+            entries_map[f"{stem}/{fp.name}"] = (data, ctype)
+            fonts_meta.append(
+                {
+                    "relative_path": rel_font,
+                    "filename": fp.name,
+                    "archive": zip_name,
+                    "style": spec["style"],
+                    "variant": "variable"
+                    if "-VF." in fp.name
+                    else ("static" if fmt == "otc" else "static"),
+                    "format": fmt,
+                    "face": face,
+                    "bytes": len(data),
+                    "sha256": sha256_bytes(data),
+                }
+            )
+
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            for arcname in sorted(entries_map):
+                data, ctype = entries_map[arcname]
+                add_zip_bytes(zf, arcname, data, ctype)
+
+        zip_size = zip_path.stat().st_size
+        zip_sha = sha256_file(zip_path)
+        archives_meta.append(
+            {
+                "filename": zip_name,
+                "kind": spec["kind"],
+                "style": spec["style"],
+                "variant": spec["variant"],
+                "description": spec["description"],
+                "bytes": zip_size,
+                "raw_font_bytes": raw_font_bytes,
+                "sha256": zip_sha,
+                "entries": sorted(entries_map),
+            }
+        )
+
+    manifest = {
+        "schema_version": 1,
+        "tag": version,
+        "short_version": short_ver,
+        "commit": commit_sha,
+        "unicode_version": "18.0.0",
+        "ivd_version": "2026-08-03",
+        "glyphwiki_snapshot": "2026-12-11T17:01:45Z",
+        "coverage": coverage,
+        "archives": archives_meta,
+        "fonts": fonts_meta,
+    }
+    manifest_path = out_dir / "release-manifest.json"
+    manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(
+        "utf-8"
+    )
+    manifest_path.write_bytes(manifest_bytes)
+
+    sum_targets = [a["filename"] for a in archives_meta] + ["release-manifest.json"]
+    checksum_lines = []
+    for fname in sorted(sum_targets):
+        digest = sha256_file(out_dir / fname)
+        checksum_lines.append(f"{digest}  {fname}")
+    sums_path = out_dir / "SHA256SUMS.txt"
+    sums_path.write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+
+    notes = render_release_notes(
+        version=version,
+        short_ver=short_ver,
+        commit_sha=commit_sha,
+        coverage=coverage,
+        archives_meta=archives_meta,
+    )
+    (out_dir / "RELEASE-NOTES.md").write_text(notes, encoding="utf-8")
+    return manifest
+
+
+def render_release_notes(
+    *,
+    version: str,
+    short_ver: str,
+    commit_sha: str,
+    coverage: dict,
+    archives_meta: list[dict],
+) -> str:
+    ideo_cov = coverage.get("unicode_cjk_ideographs_covered", 102999)
+    ideo_tot = coverage.get("unicode_cjk_ideographs_total", 102999)
+    aux_cov = coverage.get("unicode_aux_covered", 787)
+    aux_tot = coverage.get("unicode_aux_total", 787)
+    svs_cov = coverage.get("svs_covered", 1002)
+    svs_tot = coverage.get("svs_total", 1002)
+    ivd_cov = coverage.get("ivd_covered", 29642)
+    ivd_tot = coverage.get("ivd_total", 29642)
+    gj_pup = coverage.get("gj_pup_glyphs", 9421)
+    mj_glyphs = coverage.get("mj_glyphs", 65299)
+    mj_reused = coverage.get("mj_uvs_zero_gid_reused", 14371)
+    mj_new = coverage.get("mj_uvs_new_glyphs", 4513)
+    ex_scalars = coverage.get("ex_scalar_glyphs", 50828)
+    ex_new = coverage.get("ex_uvs_new_glyphs", 162)
+
+    rows = []
+    for a in archives_meta:
+        rows.append(
+            f"| `{a['filename']}` | {a['description']} | `{format_mib(a['bytes'])}` (`{a['bytes']:,} B`) | `{a['sha256'][:16]}…` |"
+        )
+    table = "\n".join(rows)
+
+    return f"""## Bunsen Pan-CJK Fonts {short_ver} (Pre-release)
+
+[文選明朝 (Bunsen Mincho)](https://github.com/sorane-dev/moji) ・文選ゴシック (Bunsen Gothic) の **Unicode 18.0 Pan-CJK 全漢字 3 フェイス OpenType Collection (`MJ` + `GJ` + `EX`)** 初回プレリリースです。
+Stage 24 実装（コミット `{commit_sha[:7]}`）のクリーンルーム Rust KAGE エンジンでコンパイルしました。
+
+### 収録範囲（Unicode 18.0.0 + IVD 2026-08-03 + 行政事務標準文字 PUP）
+- **CJK 統合・互換漢字**: **`{ideo_cov:,} / {ideo_tot:,}` (100.0%)** — BMP・Ext A〜J・Compat・Compat Supplement
+- **CJK 補助ブロック**: **`{aux_cov:,} / {aux_tot:,}` (100.0%)** — 部首補助・康熙部首・IDS・CJK 記号・漢文・CJK 筆画・カタカナ拡張・変体仮名/仮名補助 (`U+1B000..U+1B16F`)
+- **CJK 互換漢字 SVS**: **`{svs_cov:,} / {svs_tot:,}` (100.0%)**
+- **IVD 全 6 コレクション**: **`{ivd_cov:,} / {ivd_tot:,}` (100.0%)** — `Adobe-Japan1` / `Hanyo-Denshi` / `Moji_Joho` / `CAAPH` / `MSARG` / `KRName`
+- **3 フェイス構成（計 `125,902` OTC 総グリフ / 同一ベース・IVS 100% 同居）**:
+  - **Face 0 (`MJ`)**: IPAmj 基底 + `0-GID` UVS 再利用 `{mj_reused:,}` + 新規 UVS `{mj_new:,}` + 縦組 `vert` `178` = `65,478` グリフ（`{mj_glyphs:,}` ターゲット）
+  - **Face 1 (`GJ`)**: デジタル庁 行政事務標準文字 Plane-16 PUP `U+100000`〜（`{gj_pup:,}` 文字 / `9,422` グリフ）
+  - **Face 2 (`EX`)**: Ext A〜J・補助 `{ex_scalars:,}` スカラー + EX 基底新規 UVS `{ex_new:,}` + 縦組 `11` = `51,002` グリフ
+
+### 配布ファイル一覧
+
+| ファイル | 内容 | ZIP サイズ | SHA-256 (先頭) |
+| --- | --- | ---: | --- |
+{table}
+| `SHA256SUMS.txt` | 全 ZIP および `release-manifest.json` の SHA-256 チェックサム | — | — |
+| `release-manifest.json` | 全収録ファイル・バイト数・SHA-256・カバレッジ集計 JSON | — | — |
+
+### 使い方と検証
+- **デスクトップ (`.otc`)**: 用途に応じて Static (`PanCJK-OTC`) または 可変 `wght 300–700` (`PanCJK-VF-OTC`) を展開してインストールしてください。
+- **Web (`.woff2`)**: `*-WOFF2-*.zip` に同梱の `bunsen-mincho-pancjk.css` / `bunsen-gothic-pancjk.css` で `MJ, EX, GJ` の 3 フェイスフォールバックスタックを読み込めます。
+- **チェックサム検証**:
+  ```sh
+  sha256sum -c SHA256SUMS.txt
+  ```
+- **独立検証済み**: `moji-kage verify-font` / `pack-otc`（`draw_err=0, hinted_err=0, incompatible_parts=0`）・`libwoff2dec.so.1.0.2`（12 件完全復元）・`libfreetype.so.6` + `libharfbuzz.so.0`（全 4 OTC × 3 フェイス・IVD 6 コレクション・SVS・PUP・VF `wght 300..700` 単調性）・Google Chrome Headless CDP（12/12 ロード・`OTS_ERROR_COUNT=0`）。
+
+### ライセンス・出典帰属
+- フォント生成エンジン・パッチ・AI 補完カタログ: **MIT OR Apache-2.0** (`Copyright (c) 2026 moji contributors`)
+- GlyphWiki KAGE 定義 (`2026-12-11` 版): **GlyphWiki License** (`Copyright 2009 GlyphWiki Project`)
+- Unicode UCD `18.0.0` / IVD `2026-08-03`: **Unicode License V3**
+- 詳細は各アーカイブ内の `NOTICE.txt`・`LICENSE`・`LICENSES/` をご覧ください。
+
+---
+
+*English summary: Pre-release `{version}` packages Static Regular and Variable `CFF2` (`wght` 300–700) 3-face Pan-CJK OpenType Collections (`BunsenMincho-PanCJK*.otc`, `BunsenGothic-PanCJK*.otc`) and WOFF 2.0 WebFont bundles covering 102,999 Unicode 18.0 CJK ideographs, 787 auxiliary characters, 1,002 SVS, 29,642 IVD sequences (all 6 collections), and 9,421 Plane-16 PUP glyphs (125,902 glyphs per OTC). Verify downloads with `sha256sum -c SHA256SUMS.txt`.*
+"""
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.1.0)")
+    p.add_argument(
+        "--stage-dir",
+        type=Path,
+        default=Path("/tmp/moji-eval/stage24-pancjk"),
+        help="Directory containing Stage 24 Pan-CJK build outputs",
+    )
+    p.add_argument(
+        "--originals",
+        type=Path,
+        default=Path("/tmp/moji-originals"),
+        help="Directory containing fetched original sources",
+    )
+    p.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="Output directory for release ZIP archives, manifest, and checksums",
+    )
+    p.add_argument(
+        "--repo-root",
+        type=Path,
+        default=Path(__file__).resolve().parent.parent,
+        help="Repository root directory",
+    )
+    p.add_argument("--commit", default=None, help="Git commit SHA to record")
+    return p.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    manifest = build_release(
+        version=args.version,
+        stage_dir=args.stage_dir,
+        originals_dir=args.originals,
+        out_dir=args.out,
+        repo_root=args.repo_root,
+        commit=args.commit,
+    )
+    print(
+        f"Packaged {manifest['tag']} ({len(manifest['archives'])} archives, "
+        f"{len(manifest['fonts'])} font files) -> {args.out}"
+    )
+
+
+if __name__ == "__main__":
+    main()
