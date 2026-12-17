@@ -147,11 +147,80 @@ fn same_variants_and_ordered_ink_for_both_formats() {
                 "{ext} {amounts:?}"
             );
         }
+        let mut med_cmd = command(&dir.0, ext);
+        med_cmd.args(["--weight", "medium"]);
+        assert!(med_cmd.output().unwrap().status.success());
+        let med_face = RefFont::load(&path, "med").unwrap();
+        let med_ink: u64 = rasterize_path_u8(
+            &med_face.extract_kage_outline(med_face.glyph_id_by_char('三').unwrap()).unwrap(),
+            192,
+        )
+        .iter()
+        .map(|&v| u64::from(v))
+        .sum();
+
+        let mut bold_cmd = command(&dir.0, ext);
+        bold_cmd.args(["--weight", "bold"]);
+        let bold_ok = bold_cmd.output().unwrap();
+        assert!(
+            bold_ok.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&bold_ok.stdout),
+            String::from_utf8_lossy(&bold_ok.stderr)
+        );
+        let bold_summary: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.0.join("summary.json")).unwrap()).unwrap();
+        assert_eq!(bold_summary["weight_class"], 700);
+        let bold_face = RefFont::load(&path, "bold").unwrap();
+        let bold_ink: u64 = rasterize_path_u8(
+            &bold_face.extract_kage_outline(bold_face.glyph_id_by_char('三').unwrap()).unwrap(),
+            192,
+        )
+        .iter()
+        .map(|&v| u64::from(v))
+        .sum();
+        assert!(med_ink < bold_ink, "{ext} mincho bold ink {bold_ink} <= medium {med_ink}");
     }
-    let fail = command(&dir.0, "ttf")
-        .args(["--style", "gothic", "--weight", "medium"])
+
+    let mut gothic_inks = Vec::new();
+    for (name, number) in [("light", 300), ("regular", 400), ("medium", 500), ("bold", 700)] {
+        let ok = command(&dir.0, "ttf")
+            .args(["--style", "gothic", "--weight", name])
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "{} {}",
+            String::from_utf8_lossy(&ok.stdout),
+            String::from_utf8_lossy(&ok.stderr)
+        );
+        let summary: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.0.join("summary.json")).unwrap()).unwrap();
+        assert_eq!(summary["weight_class"], number);
+        let face = RefFont::load(&dir.0.join("sample.ttf"), name).unwrap();
+        let ink: u64 = rasterize_path_u8(
+            &face.extract_kage_outline(face.glyph_id_by_char('三').unwrap()).unwrap(),
+            192,
+        )
+        .iter()
+        .map(|&v| u64::from(v))
+        .sum();
+        gothic_inks.push(ink);
+    }
+    assert!(
+        gothic_inks.windows(2).all(|w| w[0] < w[1]),
+        "gothic static ink not strictly monotonic: {gothic_inks:?}"
+    );
+
+    let fail_weight = command(&dir.0, "ttf")
+        .args(["--variable", "--weight", "medium"])
         .output()
         .unwrap();
-    assert!(!fail.status.success());
-    assert!(String::from_utf8_lossy(&fail.stderr).contains("require --style mincho"));
+    assert!(!fail_weight.status.success());
+
+    let fail_overlap = command(&dir.0, "ttf")
+        .args(["--variable", "--remove-overlaps"])
+        .output()
+        .unwrap();
+    assert!(!fail_overlap.status.success());
 }

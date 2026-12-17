@@ -66,6 +66,22 @@ pub struct VerticalTableReport {
     pub gsub_invalid_target_gids: usize,
 }
 
+/// Structural and multi-weight outline diagnostics for OpenType variable fonts (`fvar`).
+#[derive(Debug, Clone, Serialize)]
+pub struct VariableFontReport {
+    pub axes: Vec<String>,
+    pub instance_count: usize,
+    pub has_avar: bool,
+    pub has_stat: bool,
+    pub has_hvar: bool,
+    pub has_vvar: bool,
+    pub has_gvar: bool,
+    pub has_cff2: bool,
+    pub sampled_weights: Vec<f32>,
+    pub sampled_draw_errors: usize,
+    pub sampled_non_finite_coords: usize,
+}
+
 /// Structural, table, outline, and mapping verification report for a built TTF or OTF font.
 #[derive(Debug, Clone, Serialize)]
 pub struct FontVerificationReport {
@@ -102,6 +118,8 @@ pub struct FontVerificationReport {
     pub vertical: Option<VerticalTableReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gpos: Option<GposTableReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variable: Option<VariableFontReport>,
 }
 
 /// Verification report for an OpenType / TrueType font collection (`.otc` / `.ttc`).
@@ -344,7 +362,9 @@ fn verify_font_ref(
         .name()
         .map_err(|e| FontBuildError::Build(format!("name table: {e}")))?;
 
-    let is_cff = font.cff().is_ok();
+    let is_cff1 = font.cff().is_ok();
+    let is_cff2 = font.cff2().is_ok();
+    let is_cff = is_cff1 || is_cff2;
     let outline_format = if is_cff {
         if post.version() != Version16Dot16::VERSION_3_0 {
             return Err(FontBuildError::Build(format!(
@@ -358,7 +378,11 @@ fn verify_font_ref(
                 maxp.version()
             )));
         }
-        "cff".to_string()
+        if is_cff2 {
+            "cff2".to_string()
+        } else {
+            "cff".to_string()
+        }
     } else {
         let _glyf = font
             .glyf()
@@ -404,6 +428,7 @@ fn verify_font_ref(
             .ok()
         })
         .is_some_and(|r| r.is_cid());
+    let no_glyph_names = cff_is_cid || is_cff2;
 
     let charmap = font.charmap();
     let cmap_mappings = charmap.mappings().count();
@@ -422,7 +447,7 @@ fn verify_font_ref(
         } => {
             for &(ch, expected_name) in expected_cmap {
                 if let Some(gid) = charmap.map(ch) {
-                    let ok = if cff_is_cid {
+                    let ok = if no_glyph_names {
                         let _ = expected_name;
                         gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
                     } else {
@@ -447,7 +472,7 @@ fn verify_font_ref(
                     None => None,
                 };
                 if let Some(gid) = resolved {
-                    let ok = if cff_is_cid {
+                    let ok = if no_glyph_names {
                         gid != skrifa::GlyphId::NOTDEF && gid.to_u32() < u32::from(num_glyphs)
                     } else {
                         glyph_names
@@ -574,7 +599,7 @@ fn verify_font_ref(
         total_quad_commands += st.quads;
     }
 
-    let cff_hinting = if is_cff {
+    let cff_hinting = if is_cff1 {
         Some(inspect_cff_hinting(font, num_glyphs, units_per_em)?)
     } else {
         None
@@ -582,6 +607,7 @@ fn verify_font_ref(
 
     let vertical = Some(inspect_vertical_tables(font, is_cff, num_glyphs)?);
     let gpos = Some(inspect_gpos_table(font, num_glyphs, os2.us_max_context())?);
+    let variable = inspect_variable_tables(font, &outlines, num_glyphs)?;
 
     Ok(FontVerificationReport {
         outline_format,
@@ -614,7 +640,122 @@ fn verify_font_ref(
         cff_hinting,
         vertical,
         gpos,
+        variable,
     })
+}
+
+fn inspect_variable_tables(
+    font: &FontRef<'_>,
+    outlines: &skrifa::outline::OutlineGlyphCollection<'_>,
+    num_glyphs: u16,
+) -> Result<Option<VariableFontReport>, FontBuildError> {
+    let Ok(fvar) = font.fvar() else {
+        return Ok(None);
+    };
+    let fvar_axes = fvar
+        .axes()
+        .map_err(|e| FontBuildError::Build(format!("fvar axes: {e}")))?;
+    let axes: Vec<String> = fvar_axes
+        .iter()
+        .map(|a| a.axis_tag().to_string())
+        .collect();
+    let instance_count = fvar
+        .instances()
+        .map_err(|e| FontBuildError::Build(format!("fvar instances: {e}")))?
+        .len();
+
+    let has_avar = if font.data_for_tag(Tag::new(b"avar")).is_some() {
+        font.avar()
+            .map_err(|e| FontBuildError::Build(format!("avar table: {e}")))?;
+        true
+    } else {
+        false
+    };
+    let has_stat = if font.data_for_tag(Tag::new(b"STAT")).is_some() {
+        font.stat()
+            .map_err(|e| FontBuildError::Build(format!("STAT table: {e}")))?;
+        true
+    } else {
+        false
+    };
+    let has_hvar = if font.data_for_tag(Tag::new(b"HVAR")).is_some() {
+        font.hvar()
+            .map_err(|e| FontBuildError::Build(format!("HVAR table: {e}")))?;
+        true
+    } else {
+        false
+    };
+    let has_vvar = if font.data_for_tag(Tag::new(b"VVAR")).is_some() {
+        font.vvar()
+            .map_err(|e| FontBuildError::Build(format!("VVAR table: {e}")))?;
+        true
+    } else {
+        false
+    };
+    let has_gvar = if font.data_for_tag(Tag::new(b"gvar")).is_some() {
+        font.gvar()
+            .map_err(|e| FontBuildError::Build(format!("gvar table: {e}")))?;
+        true
+    } else {
+        false
+    };
+    let has_cff2 = if font.data_for_tag(Tag::new(b"CFF2")).is_some() {
+        font.cff2()
+            .map_err(|e| FontBuildError::Build(format!("CFF2 table: {e}")))?;
+        true
+    } else {
+        false
+    };
+
+    let sampled_weights: Vec<f32> = vec![300.0, 350.0, 400.0, 500.0, 600.0, 700.0];
+    let sample_limit = usize::from(num_glyphs).min(512);
+    let step = if usize::from(num_glyphs) <= sample_limit || sample_limit == 0 {
+        1
+    } else {
+        usize::from(num_glyphs) / sample_limit
+    };
+    let sampled_gids: Vec<u16> = (0..usize::from(num_glyphs))
+        .step_by(step.max(1))
+        .take(512)
+        .map(|g| g as u16)
+        .collect();
+
+    let axis_collection = font.axes();
+    let mut sampled_draw_errors = 0usize;
+    let mut sampled_non_finite_coords = 0usize;
+
+    for &weight in &sampled_weights {
+        let loc = axis_collection.location([(Tag::new(b"wght"), weight)]);
+        let loc_ref = LocationRef::from(&loc);
+        for &gid_u16 in &sampled_gids {
+            let gid = skrifa::GlyphId::new(u32::from(gid_u16));
+            let Some(og) = outlines.get(gid) else {
+                continue;
+            };
+            let mut pen = StatsPen::default();
+            if og
+                .draw(DrawSettings::unhinted(Size::unscaled(), loc_ref), &mut pen)
+                .is_err()
+            {
+                sampled_draw_errors += 1;
+            }
+            sampled_non_finite_coords += pen.non_finite;
+        }
+    }
+
+    Ok(Some(VariableFontReport {
+        axes,
+        instance_count,
+        has_avar,
+        has_stat,
+        has_hvar,
+        has_vvar,
+        has_gvar,
+        has_cff2,
+        sampled_weights,
+        sampled_draw_errors,
+        sampled_non_finite_coords,
+    }))
 }
 
 fn inspect_vertical_tables(

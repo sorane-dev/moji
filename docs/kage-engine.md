@@ -839,3 +839,42 @@ Stage 18 の縦書き (`VORG` / `GSUB vert`) 対応に続き、エンジン本�
   - **FreeType (`FT_LOAD_NO_SCALE`, `0x20..=0x7E`)**: `Mincho Clean` (`adv_range=[181, 615]`)・`Gothic Clean` (`adv_range=[199, 664]`)・`Mincho MJ TTF` (`adv_range=[370, 1259]`) の全 3 書体で衝突件数 **`collisions = 0`**、空白 `280 / 573`、数字 `500 / 1024`、および漢字・仮名・GJ face[1] の正方形メトリクス保持を確認した。
   - **HarfBuzz (`libharfbuzz.so.0`)**: `'AVATAR To Wa P.'` で `kern` 差分 **`-755` (Mincho) / `-765` (Gothic) / `-1,560` (TTF)**、`chws` / `vert+vchw` で 3 連括弧 `「（「` (`500, 500, 1000` / `-500, -500, -1000`) および `」。」` の連鎖縮小と `「」`・`「テスト」`・`《》` の非重複保持、`halt` / `vhal` / `palt` / `vpal` の実座標を全書体で合格確認した。
   - **Chromium (`--headless=new`)**: Stage 19 vs Stage 20 の 5 `@font-face` を同時ロード（`LOADED:1,1,1,1,1`）・**`OTS_ERROR_COUNT = 0`** を確認し、横組欧文カーニング・ベタ組/`chws`/`halt`/`palt`・`vertical-rl` の `vchw`/`vpal` 描画を視覚確認した。
+
+
+---
+
+## Stage 21: OpenType Variable Fonts（`CFF2` / TrueType `gvar`）とマルチウェイト展開（`wght` 300–700）
+
+明朝・ゴシックの両書体について、ネイティブ 3 次ベジェ OpenType `CFF2` 可変フォント（70,387 字 `.otc`）および TrueType `glyf`+`gvar` 可変フォント（`.ttf`）と、静的 `--weight` 拡張（明朝 Bold `700`・ゴシック Light/Medium/Bold）を純 Rust クリーンルーム実装で追加した。
+
+### 1. アーキテクチャと設計 (`moji-kage-engine` / `moji-kage-font` / `moji-kage-cli`)
+- **同期マルチマスター合成 (`crates/moji-kage-engine/src/ribbon.rs`, `mincho.rs`, `gothic.rs`, `preserve.rs`, `variable.rs`)**:
+  - Light (`300`)・Regular (`400`, 既定)・Medium (`500`)・Bold (`700`) の 4 マスター間でアウトライン分割数とコマンド列トポロジーを完全一致させる [`build_ribbon_synced`](../crates/moji-kage-engine/src/ribbon.rs)、`PartSink` + `ref_params`、[`enforce_synced`](../crates/moji-kage-engine/src/preserve.rs) を実装した。
+  - [`variable.rs`](../crates/moji-kage-engine/src/variable.rs) に [`MinchoMasterRenderer`](../crates/moji-kage-engine/src/variable.rs)（`300/400/500` ニューラル `Pen` + `preserve`、および校正済み Bold `700` [`render_mincho_bold_static`](../crates/moji-kage-engine/src/variable.rs)）と [`GothicMasterRenderer`](../crates/moji-kage-engine/src/variable.rs)（[`gothic_params_for_weight`](../crates/moji-kage-engine/src/variable.rs) による `300/400/500/700` 光学スケーリング）を追加した。
+- **可変テーブル & `CFF2` / `gvar` ビルダー (`crates/moji-kage-font/src/variable.rs`, `cff2.rs`, `gvar_builder.rs`, `builder.rs`, `verify.rs`)**:
+  - [`variable.rs`](../crates/moji-kage-font/src/variable.rs) で `fvar`（`wght 300..400..700`・5 名前付きインスタンス `300/400/500/600/700`）・`avar`（`500` = `1/3 -> 0.5` 非線形写像）・`STAT` v1.2・`HVAR`・[`build_vvar_table`](../crates/moji-kage-font/src/variable.rs)（HarfBuzz 8+ 縦組み `CFF2` 用ゼロデルタ `VVAR`）、および `nameID 25`（[`append_variable_name_records`](../crates/moji-kage-font/src/variable.rs)）を生成する。
+  - [`cff2.rs`](../crates/moji-kage-font/src/cff2.rs) の [`build_variable_otf`](../crates/moji-kage-font/src/cff2.rs) は `CFF2`（`blend`、`FDSelect`、Private DICT ヒント、`vstore`）を出力する。0 デルタ軸への `hmoveto`/`vmoveto`/`hlineto`/`vlineto`/`hvcurveto`/`vhcurveto` 縮約・連続オペランドバッチ（スタック上限 <= 48）・2 状態 DP による選択的 `blend`（[`emit_blended_args`](../crates/moji-kage-font/src/cff2.rs)）により、`BunsenMincho-MJ-VF.otf` を損失ゼロのまま `159.7 MB` から **`129.7 MB`（`123.68 MiB`）** へ圧縮した。
+  - [`gvar_builder.rs`](../crates/moji-kage-font/src/gvar_builder.rs) の [`build_variable_ttf`](../crates/moji-kage-font/src/gvar_builder.rs) は [`bezpaths_to_synced_quad_paths`](../crates/moji-kage-font/src/gvar_builder.rs)（`upem` 比例トレランス・対称 2 次分割定数 `62.3538`）・4 ファントムポイント・`upem` 比例 `iup_delta_optimize` を実装し、`BunsenMincho-MJ-VF.ttf` を `172.0 MB` から **`95.4 MB`（`90.94 MiB`）** へ軽量化した。
+  - [`verify.rs`](../crates/moji-kage-font/src/verify.rs) に [`VariableFontReport`](../crates/moji-kage-font/src/verify.rs)（`fvar`/`avar`/`STAT`/`HVAR`/`VVAR`/`gvar`/`CFF2` 検査および `wght 300/350/400/500/600/700` 全スイープ描画エラー検査）を追加した。
+- **CLI / リリースビルドスクリプト (`crates/moji-kage-cli/src/weight.rs`, `main.rs`, `build_font.rs`, `scripts/build_bunsen_fonts.sh`)**:
+  - `--variable`（`-VF` 命名・`manifest-vf.json`）および明朝 `--weight bold`・ゴシック `--weight light|regular|medium|bold` を追加した。
+
+### 2. 全 70,387 字 CFF2 OTC ＋ 60,965 字 MJ TrueType `gvar` ビルド・実機検証結果
+- **70,387 字 OTC ＋ 60,965 字 MJ 可変フォント実測サマリー（全ボリューム `incompatible_parts = 0`, `draw_err = 0`, `hinted_err = 0`, `sampled_draw_err = 0`, `VVAR = true`）**:
+
+| バリアント | ファイルサイズ | グリフ / `cmap` / IVS | 形式・テーブル | パリティ (`mean / min IoU`) |
+| --- | ---: | --- | --- | --- |
+| **`BunsenMincho-MJ-VF.otf`** | `129,690,596 B` (`123.68 MiB`) | `60,965` / `54,576` / `11,474` | `CFF2`, `VORG`, `GSUB vert=178`, `GPOS`, `HVAR`, `VVAR` | `0.9901 / 0.9600` |
+| **`BunsenMincho-GJ-VF.otf`** | `22,805,928 B` (`21.75 MiB`) | `9,422` / `9,422` / `0` | `CFF2`, `VORG`, `HVAR`, `VVAR` | `0.9885 / 0.9505` |
+| **`BunsenMincho-VF.otc`** | `152,496,224 B` (`145.43 MiB`) | `70,387`（2 フェイス） | `CFF2` OTC collection | — |
+| **`BunsenGothic-MJ-VF.otf`** | `96,528,476 B` (`92.06 MiB`) | `60,965` / `54,576` / `11,474` | `CFF2`, `VORG`, `GSUB vert=178`, `GPOS`, `HVAR`, `VVAR` | `0.9933 / 0.9617` |
+| **`BunsenGothic-GJ-VF.otf`** | `16,685,916 B` (`15.91 MiB`) | `9,422` / `9,422` / `0` | `CFF2`, `VORG`, `HVAR`, `VVAR` | `0.9933 / 0.9652` |
+| **`BunsenGothic-VF.otc`** | `113,214,092 B` (`107.97 MiB`) | `70,387`（2 フェイス） | `CFF2` OTC collection | — |
+| **`BunsenMincho-MJ-VF.ttf`** | `95,362,652 B` (`90.94 MiB`) | `60,965` / `54,576` / `11,474` | `glyf`+`gvar`, `GSUB vert=178`, `GPOS`, `HVAR`, `VVAR` | `0.9911 / 0.9586` |
+| **`BunsenGothic-MJ-VF.ttf`** | `79,103,548 B` (`75.44 MiB`) | `60,965` / `54,576` / `11,474` | `glyf`+`gvar`, `GSUB vert=178`, `GPOS`, `HVAR`, `VVAR` | `0.9921 / 0.9670` |
+
+- **FreeType / HarfBuzz / ヘッドレス Chromium 実機検証**:
+  - **FreeType (`libfreetype.so.6`, 96px, 8 フェイス)**: `Mincho/Gothic` × `MJ CFF2 / OTC[0:MJ] / OTC[1:GJ] / MJ gvar` 全 8 フェイスで `wght 300..400..700`・5 インスタンス、`300/350/400/500/600/700` 全ステップでの単調増加インク（漢字・仮名・PUA GJ・欧文・数字）、CJK 固定幅 `96.0`、プロポーショナル欧文 `'B'` の `HVAR` 送り幅増加（Mincho `49.82 -> 52.51`・Gothic `49.82 -> 53.09` CFF2）を確認した。
+  - **HarfBuzz `8.3.0` (`libharfbuzz.so.0`, 6 ターゲット)**: 全 `wght` 値で `avar(500) = 0.5000`、`kern`（`-125/-140` CFF2, `-260/-290` `gvar`）、`chws`（`-500 / -1024`）、`vert`（`323 -> 60797`）、`vchw`（`-500 / -1024`、`VVAR` により縦送り維持）の正常動作を確認した。
+  - **Chromium (`--headless=new`)**: 全 4 つの MJ 可変フォント（いずれも `< 128 MiB`）で **`OTS_ERROR_COUNT = 0`** となり、明朝・ゴシック × CFF2・`gvar` の `300..700` 階調、欧文カーニング、および縦組み `vert`+`vchw` 描画を視覚確認した。
+- **オフラインテスト & Clippy**: `moji-kage-font --all-features` 全 45 件（28 unit + 1 `family_names` + 16 `font_tests`）、`moji-kage-cli` 全 35 件（34 unit + 1 `static_weights`）、両クレート `clippy --all-targets -- -D warnings`、およびワークスペース／エディタ／WASM／Worker テスト一式がすべて成功した。

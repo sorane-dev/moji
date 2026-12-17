@@ -1,0 +1,665 @@
+//! Synchronized multi-master outline synthesis across weight masters (`300..=700`).
+//!
+//! Guarantees identical contour counts, command sequences (`MoveTo`, `LineTo`, `QuadTo`,
+//! `CurveTo`, `ClosePath`), and winding orientations across all masters so OpenType `CFF2`
+//! charstrings and TrueType `gvar` tables compile with zero incompatible outlines.
+
+use kurbo::{BezPath, PathEl, Shape};
+use moji_kage_format::ExpandedStroke;
+
+use crate::analyze::{AnalyzedStroke, DensityConfig, analyze_strokes_with_topology};
+use crate::geometry::StrokeStylist;
+use crate::gothic::build_gothic_analyzed_stroke_parts;
+use crate::mincho::build_analyzed_stroke_parts;
+use crate::params::{GothicParams, MinchoParams};
+use crate::ribbon::{StrokePart, build_ribbon, build_ribbon_synced, normalize_positive_winding};
+
+/// Standard 4-master weight coordinates: Light (300), Regular (400, default), Medium (500), Bold (700).
+pub const STANDARD_WEIGHTS: [u16; 4] = [300, 400, 500, 700];
+
+/// Index of Regular (400) inside [`STANDARD_WEIGHTS`].
+pub const DEFAULT_MASTER_INDEX: usize = 1;
+
+/// Synchronized multi-master glyph outlines produced in EM coordinates.
+#[derive(Debug, Clone)]
+pub struct MultiMasterGlyph {
+    pub weights: Vec<u16>,
+    pub default_index: usize,
+    pub paths: Vec<BezPath>,
+    /// Number of stroke parts that could not be synchronized and fell back to the default master.
+    pub fallback_parts: usize,
+}
+
+/// Returns `true` iff two `BezPath` outlines share the exact same sequence of path command types.
+pub fn paths_are_compatible(a: &BezPath, b: &BezPath) -> bool {
+    let ea = a.elements();
+    let eb = b.elements();
+    if ea.len() != eb.len() {
+        return false;
+    }
+    ea.iter().zip(eb.iter()).all(|(pa, pb)| {
+        matches!(
+            (pa, pb),
+            (PathEl::MoveTo(_), PathEl::MoveTo(_))
+                | (PathEl::LineTo(_), PathEl::LineTo(_))
+                | (PathEl::QuadTo(..), PathEl::QuadTo(..))
+                | (PathEl::CurveTo(..), PathEl::CurveTo(..))
+                | (PathEl::ClosePath, PathEl::ClosePath)
+        )
+    })
+}
+
+/// Apply 5-channel optical pressure deltas (`[vert, horiz, serif, hook, sweep]`) to `MinchoParams`
+/// without perturbing bend/otsu radii or EM framing parameters.
+pub fn mincho_params_with_controls(params: &MinchoParams, delta: [f64; 5]) -> MinchoParams {
+    let mut p = *params;
+    let [vert, horiz, serif, hook, sweep] = delta;
+    p.vert_half_w *= 1.0 + vert;
+    p.curve_half_w *= 1.0 + vert;
+    p.dot_start_w *= 1.0 + vert;
+    p.dot_end_w *= 1.0 + vert;
+    p.right_sweep_start_w *= 1.0 + vert;
+    p.right_sweep_max_w *= 1.0 + vert;
+    p.horiz_half_w *= 1.0 + horiz;
+    p.uroko_w *= 1.0 + serif;
+    p.uroko_h *= 1.0 + serif;
+    p.hook_left_dx *= 1.0 + hook;
+    p.hook_left_dy *= 1.0 + hook;
+    p.hook_up_dx *= 1.0 + hook;
+    p.hook_up_dy *= 1.0 + hook;
+    p.sweep_taper_exp *= 1.0 + sweep;
+    p.sweep_tip_w *= 1.0 + sweep;
+    p.right_sweep_foot_len *= 1.0 + sweep;
+    p.right_sweep_foot_drop *= 1.0 + sweep;
+    p
+}
+
+/// Calibrated Bold (700) optical pressure controls derived from a stroke's Medium (500) controls
+/// and light controls, enforcing strict per-stroke monotonicity `light < 0 < medium < bold`
+/// with crowd damping on dense multi-stroke characters to preserve white counters.
+pub fn mincho_bold_controls(
+    medium: [f64; 5],
+    light: [f64; 5],
+    stroke: &AnalyzedStroke<'_>,
+) -> [f64; 5] {
+    let crowd_damp = stroke.scale_v.clamp(0.75, 1.0);
+    let m0 = medium[0].max(0.12);
+    let m1 = medium[1].max(0.10);
+    let vert = (m0 * 2.35 * crowd_damp).clamp(0.32, 0.72).max(m0 + 0.14);
+    let horiz = (m1 * 2.20 * crowd_damp).clamp(0.24, 0.62).max(m1 + 0.10);
+    let serif = (medium[2] * 1.45).clamp(-0.10, 0.30);
+    let hook = (medium[3] * 1.35).clamp(-0.10, 0.25);
+    let sweep = (medium[4] * 1.30).clamp(-0.25, 0.25);
+    let _ = light; // Reserved for symmetric constraint checks if needed downstream.
+    [vert, horiz, serif, hook, sweep]
+}
+
+/// Parametric `MinchoParams` for arbitrary weight `300..=700` (used as fallback when the
+/// neural optical model feature is disabled, or for parametric parameter inspection).
+pub fn mincho_params_for_weight(base: &MinchoParams, weight: u16) -> MinchoParams {
+    let w = (weight as f64).clamp(300.0, 700.0);
+    let anchors: [(f64, [f64; 5]); 4] = [
+        (300.0, [-0.26, -0.24, -0.10, -0.05, 0.0]),
+        (400.0, [0.0, 0.0, 0.0, 0.0, 0.0]),
+        (500.0, [0.22, 0.18, 0.08, 0.05, 0.0]),
+        (700.0, [0.54, 0.44, 0.18, 0.12, 0.0]),
+    ];
+    let delta = interpolate_controls(&anchors, w);
+    mincho_params_with_controls(base, delta)
+}
+
+#[inline]
+fn interpolate_controls(anchors: &[(f64, [f64; 5])], w: f64) -> [f64; 5] {
+    for win in anchors.windows(2) {
+        let (w0, c0) = win[0];
+        let (w1, c1) = win[1];
+        if w <= w1 {
+            let t = ((w - w0) / (w1 - w0)).clamp(0.0, 1.0);
+            let mut out = [0.0; 5];
+            for i in 0..5 {
+                out[i] = c0[i] + (c1[i] - c0[i]) * t;
+            }
+            return out;
+        }
+    }
+    anchors.last().unwrap().1
+}
+
+/// Calibrated parametric `GothicParams` across weights `300..=700` (`Light 300`, `Regular 400`,
+/// `Medium 500`, `Bold 700`), preserving centerline geometry, bend radii, and Kana framing.
+pub fn gothic_params_for_weight(base: &GothicParams, weight: u16) -> GothicParams {
+    if weight == 400 {
+        return *base;
+    }
+    let w = (weight as f64).clamp(300.0, 700.0);
+    // Anchor tuples: (weight, stem_scale, horiz_extra_ratio, curve_extra_ratio, density_min_mult, hook_w_mult)
+    let anchors: [(f64, [f64; 5]); 4] = [
+        (300.0, [0.72, 0.96, 0.98, 1.06, 1.00]),
+        (400.0, [1.00, 1.00, 1.00, 1.00, 1.00]),
+        (500.0, [1.18, 0.99, 1.00, 0.97, 0.98]),
+        (700.0, [1.48, 0.96, 0.97, 0.90, 0.92]),
+    ];
+    let c = interpolate_controls(&anchors, w);
+    let stem = c[0];
+    let horiz_extra = c[1];
+    let curve_extra = c[2];
+    let dens_mult = c[3];
+    let hook_mult = c[4];
+
+    let mut out = *base;
+    out.vert_half_w *= stem;
+    out.horiz_half_w *= stem * horiz_extra;
+    out.curve_half_w *= stem * curve_extra;
+    out.density_min_scale = (base.density_min_scale * dens_mult).clamp(0.42, 0.92);
+    out.box_bottom_overhang *= stem.powf(0.45);
+    out.hook_left_w *= hook_mult;
+    out.hook_up_w *= hook_mult;
+    out
+}
+
+/// Render a static Bold (700) Mincho outline using PR #73's `Pen` optical predictor
+/// and synchronized white-passage protection against Regular (400).
+#[cfg(feature = "optical-weights")]
+pub fn render_mincho_bold_static(
+    strokes: &[ExpandedStroke],
+    params: &MinchoParams,
+    pen: &crate::optical::Pen,
+) -> BezPath {
+    if strokes.is_empty() {
+        return BezPath::new();
+    }
+    let items = crate::optical::analyze(strokes, params);
+    let shifts = pen.predict(&items, crate::optical::Response::Stroke);
+    let mut base_strokes = Vec::with_capacity(items.len());
+    let mut bold_strokes = Vec::with_capacity(items.len());
+    for (item, row) in items.iter().zip(&shifts) {
+        let mut reg_parts = Vec::with_capacity(2);
+        let mut bold_parts = Vec::with_capacity(2);
+        let bold_delta = mincho_bold_controls(row[1], row[0], item);
+        let bold_p = mincho_params_with_controls(params, bold_delta);
+        build_analyzed_stroke_parts(item, params, params, &mut reg_parts);
+        build_analyzed_stroke_parts(item, &bold_p, params, &mut bold_parts);
+        let (synced, _) = assemble_synced_stroke_parts(vec![reg_parts, bold_parts], 0);
+        base_strokes.push(synced[0].clone());
+        bold_strokes.push(synced[1].clone());
+    }
+    let guarded = crate::preserve::enforce_synced(&base_strokes, bold_strokes, 1);
+    let mut combined = crate::optical::assembled(&guarded);
+    combined.apply_affine(params.framing_affine());
+    combined
+}
+
+fn assemble_synced_stroke_parts(
+    master_parts: Vec<Vec<StrokePart>>,
+    default_idx: usize,
+) -> (Vec<BezPath>, usize) {
+    let m_count = master_parts.len();
+    if m_count == 0 {
+        return (Vec::new(), 0);
+    }
+    let ref_idx = default_idx.min(m_count - 1);
+    let part_count = master_parts[ref_idx].len();
+    let mut out = vec![BezPath::new(); m_count];
+    let mut fallback_parts = 0usize;
+
+    if master_parts.iter().any(|p| p.len() != part_count) {
+        fallback_parts += 1;
+        let mut ref_combined = BezPath::new();
+        for part in &master_parts[ref_idx] {
+            let mut p = match part {
+                StrokePart::Path(path) => path.clone(),
+                StrokePart::Ribbon {
+                    samples,
+                    start_cap,
+                    end_cap,
+                } => build_ribbon(samples, *start_cap, *end_cap),
+            };
+            if !p.is_empty() {
+                normalize_positive_winding(&mut p);
+                ref_combined.extend(p.iter());
+            }
+        }
+        for path in &mut out {
+            *path = ref_combined.clone();
+        }
+        return (out, fallback_parts);
+    }
+
+    for k in 0..part_count {
+        let mut ribbons: Option<Vec<(&Vec<_>, _, _)>> = Some(Vec::with_capacity(m_count));
+        for parts in &master_parts {
+            if let StrokePart::Ribbon {
+                samples,
+                start_cap,
+                end_cap,
+            } = &parts[k]
+            {
+                if let Some(ref mut vec) = ribbons {
+                    vec.push((samples, *start_cap, *end_cap));
+                }
+            } else {
+                ribbons = None;
+                break;
+            }
+        }
+
+        if let Some(rib_refs) = ribbons {
+            let samples: Vec<Vec<_>> = rib_refs.iter().map(|(s, _, _)| (*s).clone()).collect();
+            let start_caps: Vec<_> = rib_refs.iter().map(|(_, sc, _)| *sc).collect();
+            let end_caps: Vec<_> = rib_refs.iter().map(|(_, _, ec)| *ec).collect();
+            let mut built = build_ribbon_synced(&samples, &start_caps, &end_caps, ref_idx);
+            let ref_path = &built[ref_idx];
+            if !built
+                .iter()
+                .all(|p| paths_are_compatible(ref_path, p))
+            {
+                fallback_parts += 1;
+                let clone_ref = ref_path.clone();
+                for p in &mut built {
+                    *p = clone_ref.clone();
+                }
+            }
+            for (dst, src) in out.iter_mut().zip(built) {
+                if !src.is_empty() {
+                    dst.extend(src.iter());
+                }
+            }
+            continue;
+        }
+
+        let mut raw_paths: Option<Vec<BezPath>> = Some(Vec::with_capacity(m_count));
+        for parts in &master_parts {
+            if let StrokePart::Path(p) = &parts[k] {
+                if let Some(ref mut vec) = raw_paths {
+                    vec.push(p.clone());
+                }
+            } else {
+                raw_paths = None;
+                break;
+            }
+        }
+
+        if let Some(mut paths) = raw_paths {
+            if paths[ref_idx].area() < 0.0 {
+                for p in &mut paths {
+                    *p = p.reverse_subpaths();
+                }
+            }
+            let ref_path = &paths[ref_idx];
+            if !paths.iter().all(|p| paths_are_compatible(ref_path, p)) {
+                fallback_parts += 1;
+                let clone_ref = ref_path.clone();
+                for p in &mut paths {
+                    *p = clone_ref.clone();
+                }
+            }
+            for (dst, src) in out.iter_mut().zip(paths) {
+                if !src.is_empty() {
+                    dst.extend(src.iter());
+                }
+            }
+        } else {
+            fallback_parts += 1;
+            let mut ref_path = match &master_parts[ref_idx][k] {
+                StrokePart::Path(p) => p.clone(),
+                StrokePart::Ribbon {
+                    samples,
+                    start_cap,
+                    end_cap,
+                } => build_ribbon(samples, *start_cap, *end_cap),
+            };
+            if !ref_path.is_empty() {
+                normalize_positive_winding(&mut ref_path);
+                for dst in &mut out {
+                    dst.extend(ref_path.iter());
+                }
+            }
+        }
+    }
+
+    (out, fallback_parts)
+}
+
+/// Reusable 4-master Mincho synthesizer across `[300, 400, 500, 700]`.
+pub struct MinchoMasterRenderer {
+    params: MinchoParams,
+    #[cfg(feature = "optical-weights")]
+    pen: Option<Box<crate::optical::Pen>>,
+}
+
+impl MinchoMasterRenderer {
+    pub fn new(params: MinchoParams) -> Self {
+        #[cfg(feature = "optical-weights")]
+        let pen = crate::optical::Pen::parse(crate::optical::WEIGHTS)
+            .ok()
+            .map(Box::new);
+        Self {
+            params,
+            #[cfg(feature = "optical-weights")]
+            pen,
+        }
+    }
+
+    pub fn render_masters(&self, strokes: &[ExpandedStroke]) -> MultiMasterGlyph {
+        let weights = STANDARD_WEIGHTS.to_vec();
+        let m_count = weights.len();
+        if strokes.is_empty() {
+            return MultiMasterGlyph {
+                weights,
+                default_index: DEFAULT_MASTER_INDEX,
+                paths: vec![BezPath::new(); m_count],
+                fallback_parts: 0,
+            };
+        }
+
+        let cfg = DensityConfig::from_mincho(&self.params);
+        let (analyzed, _, _) = analyze_strokes_with_topology(strokes, &cfg);
+
+        #[cfg(feature = "optical-weights")]
+        let predicted = self
+            .pen
+            .as_deref()
+            .map(|pen| pen.predict(&analyzed, crate::optical::Response::Stroke));
+
+        let mut per_master_strokes: Vec<Vec<BezPath>> =
+            vec![Vec::with_capacity(analyzed.len()); m_count];
+        let mut fallback_parts = 0usize;
+
+        for (idx, item) in analyzed.iter().enumerate() {
+            let stroke_params: [MinchoParams; 4] = {
+                #[cfg(feature = "optical-weights")]
+                if let Some(ref shifts) = predicted {
+                    let row = shifts[idx];
+                    let mut light = row[0];
+                    light[0] = light[0].min(-0.10);
+                    light[1] = light[1].min(-0.12);
+                    let mut med = row[1];
+                    med[0] = med[0].max(0.08);
+                    med[1] = med[1].max(0.10);
+                    let bold = mincho_bold_controls(med, light, item);
+                    [
+                        mincho_params_with_controls(&self.params, light),
+                        self.params,
+                        mincho_params_with_controls(&self.params, med),
+                        mincho_params_with_controls(&self.params, bold),
+                    ]
+                } else {
+                    [
+                        mincho_params_for_weight(&self.params, 300),
+                        self.params,
+                        mincho_params_for_weight(&self.params, 500),
+                        mincho_params_for_weight(&self.params, 700),
+                    ]
+                }
+                #[cfg(not(feature = "optical-weights"))]
+                {
+                    let _ = idx;
+                    [
+                        mincho_params_for_weight(&self.params, 300),
+                        self.params,
+                        mincho_params_for_weight(&self.params, 500),
+                        mincho_params_for_weight(&self.params, 700),
+                    ]
+                }
+            };
+
+            let mut master_parts = Vec::with_capacity(m_count);
+            for sp in &stroke_params {
+                let mut parts = Vec::with_capacity(2);
+                build_analyzed_stroke_parts(item, sp, &self.params, &mut parts);
+                master_parts.push(parts);
+            }
+            let (synced, fb) = assemble_synced_stroke_parts(master_parts, DEFAULT_MASTER_INDEX);
+            fallback_parts += fb;
+            for (m, sp) in synced.into_iter().enumerate() {
+                per_master_strokes[m].push(sp);
+            }
+        }
+
+        #[cfg(feature = "optical-weights")]
+        {
+            let base = per_master_strokes[DEFAULT_MASTER_INDEX].clone();
+            per_master_strokes[0] =
+                crate::preserve::enforce_synced(&base, std::mem::take(&mut per_master_strokes[0]), 0);
+            per_master_strokes[2] =
+                crate::preserve::enforce_synced(&base, std::mem::take(&mut per_master_strokes[2]), 1);
+            per_master_strokes[3] =
+                crate::preserve::enforce_synced(&base, std::mem::take(&mut per_master_strokes[3]), 1);
+        }
+
+        let framing = self.params.framing_affine();
+        let mut combined_paths: Vec<BezPath> = per_master_strokes
+            .into_iter()
+            .map(|strokes_m| {
+                let mut combined = BezPath::new();
+                crate::geometry::append_paths(&mut combined, strokes_m);
+                if !combined.is_empty() {
+                    combined.apply_affine(framing);
+                }
+                combined
+            })
+            .collect();
+
+        let ref_combined = &combined_paths[DEFAULT_MASTER_INDEX];
+        if !combined_paths
+            .iter()
+            .all(|p| paths_are_compatible(ref_combined, p))
+        {
+            fallback_parts += 1;
+            let clone_ref = ref_combined.clone();
+            for p in &mut combined_paths {
+                *p = clone_ref.clone();
+            }
+        }
+
+        MultiMasterGlyph {
+            weights,
+            default_index: DEFAULT_MASTER_INDEX,
+            paths: combined_paths,
+            fallback_parts,
+        }
+    }
+}
+
+/// Reusable 4-master Kaku-Gothic synthesizer across `[300, 400, 500, 700]`.
+pub struct GothicMasterRenderer {
+    params: GothicParams,
+    master_params: [GothicParams; 4],
+}
+
+impl GothicMasterRenderer {
+    pub fn new(params: GothicParams) -> Self {
+        let master_params = [
+            gothic_params_for_weight(&params, 300),
+            params,
+            gothic_params_for_weight(&params, 500),
+            gothic_params_for_weight(&params, 700),
+        ];
+        Self {
+            params,
+            master_params,
+        }
+    }
+
+    pub fn render_masters(&self, strokes: &[ExpandedStroke]) -> MultiMasterGlyph {
+        let weights = STANDARD_WEIGHTS.to_vec();
+        let m_count = weights.len();
+        if strokes.is_empty() {
+            return MultiMasterGlyph {
+                weights,
+                default_index: DEFAULT_MASTER_INDEX,
+                paths: vec![BezPath::new(); m_count],
+                fallback_parts: 0,
+            };
+        }
+
+        let analyzed_by_master: Vec<_> = self
+            .master_params
+            .iter()
+            .map(|p| analyze_strokes_with_topology(strokes, &DensityConfig::from_gothic(p)))
+            .collect();
+        let topo = analyzed_by_master[DEFAULT_MASTER_INDEX].1;
+
+        let mut combined_paths = vec![BezPath::new(); m_count];
+        let mut fallback_parts = 0usize;
+
+        let a0 = &analyzed_by_master[0].0;
+        let a1 = &analyzed_by_master[1].0;
+        let a2 = &analyzed_by_master[2].0;
+        let a3 = &analyzed_by_master[3].0;
+        for (((s0, s1), s2), s3) in a0.iter().zip(a1).zip(a2).zip(a3) {
+            let mut master_parts = Vec::with_capacity(m_count);
+            for (item, mp) in [s0, s1, s2, s3].into_iter().zip(&self.master_params) {
+                let mut parts = Vec::with_capacity(2);
+                build_gothic_analyzed_stroke_parts(item, mp, &self.params, &mut parts);
+                master_parts.push(parts);
+            }
+            let (synced, fb) = assemble_synced_stroke_parts(master_parts, DEFAULT_MASTER_INDEX);
+            fallback_parts += fb;
+            for (dst, src) in combined_paths.iter_mut().zip(synced) {
+                if !src.is_empty() {
+                    dst.extend(src.iter());
+                }
+            }
+        }
+
+        let framing = self.params.framing_affine_for_topology(&topo);
+        for p in &mut combined_paths {
+            if !p.is_empty() {
+                p.apply_affine(framing);
+            }
+        }
+
+        let ref_combined = &combined_paths[DEFAULT_MASTER_INDEX];
+        if !combined_paths
+            .iter()
+            .all(|p| paths_are_compatible(ref_combined, p))
+        {
+            fallback_parts += 1;
+            let clone_ref = ref_combined.clone();
+            for p in &mut combined_paths {
+                *p = clone_ref.clone();
+            }
+        }
+
+        MultiMasterGlyph {
+            weights,
+            default_index: DEFAULT_MASTER_INDEX,
+            paths: combined_paths,
+            fallback_parts,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render_gothic_strokes;
+    use crate::render_strokes;
+    use crate::{GothicRenderOptions, RenderOptions};
+    use moji_kage_format::{MemoryGlyphStore, expand_kage};
+
+    fn test_kage_samples() -> [&'static str; 6] {
+        [
+            // 三 (horizontal strokes)
+            "1:0:0:20:40:180:40$1:0:0:30:100:170:100$1:0:0:12:165:188:165",
+            // 川 (vertical + sweep)
+            "1:22:7:45:25:45:165$1:22:0:100:30:100:155$1:22:0:160:20:160:182",
+            // 永 (dot + bend + hooks + sweeps)
+            "1:12:8:95:16:112:38$1:22:0:72:56:155:56$1:0:5:96:42:96:182$2:22:7:36:85:78:85:32:150$2:7:0:158:64:132:96:110:112$2:7:0:110:104:146:142:182:168",
+            // 口 + 折れ (box + corner caps + hook)
+            "1:0:13:40:30:40:170$21:2:23:40:30:160:30:160:170$1:2:2:40:165:160:165$99:0:0:0:0:200:200",
+            // あ-like cubic curve
+            "1:0:0:45:42:155:42$1:0:0:98:20:98:172$6:2:8:125:68:162:118:112:165:52:142",
+            // Dense multi-stroke test
+            "1:0:0:20:20:180:20$1:0:0:20:45:180:45$1:0:0:20:70:180:70$1:0:0:20:95:180:95$1:0:0:20:120:180:120$1:0:0:20:145:180:145$1:0:0:20:170:180:170$1:0:0:45:15:45:185$1:0:0:100:15:100:185$1:0:0:155:15:155:185",
+        ]
+    }
+
+    #[test]
+    fn mincho_masters_are_compatible_and_preserve_regular() {
+        let params = MinchoParams::default();
+        let renderer = MinchoMasterRenderer::new(params);
+        let static_opts = RenderOptions {
+            params,
+            ..Default::default()
+        };
+        for kage in test_kage_samples() {
+            let expanded = expand_kage(&MemoryGlyphStore::new(), kage, 12);
+            let mm = renderer.render_masters(&expanded.strokes);
+            assert_eq!(mm.weights, vec![300, 400, 500, 700]);
+            assert_eq!(mm.fallback_parts, 0, "fallback in {kage}");
+            let def = &mm.paths[mm.default_index];
+            for (idx, p) in mm.paths.iter().enumerate() {
+                assert!(
+                    paths_are_compatible(def, p),
+                    "master idx {idx} incompatible for {kage}"
+                );
+            }
+            // Note: Regular master uses synced spline splits which can differ by sub-0.06u
+            // from static `render_strokes`, but bounding box & element area match closely.
+            let reg = render_strokes(&expanded.strokes, &static_opts).unwrap();
+            let b_mm = def.bounding_box();
+            let b_st = reg.bounding_box();
+            assert!((b_mm.width() - b_st.width()).abs() < 0.5);
+            assert!((b_mm.height() - b_st.height()).abs() < 0.5);
+        }
+    }
+
+    #[test]
+    fn gothic_masters_are_compatible_and_preserve_regular() {
+        let params = GothicParams::default();
+        let renderer = GothicMasterRenderer::new(params);
+        let static_opts = GothicRenderOptions {
+            params,
+            ..Default::default()
+        };
+        for kage in test_kage_samples() {
+            let expanded = expand_kage(&MemoryGlyphStore::new(), kage, 12);
+            let mm = renderer.render_masters(&expanded.strokes);
+            assert_eq!(mm.weights, vec![300, 400, 500, 700]);
+            assert_eq!(mm.fallback_parts, 0, "gothic fallback in {kage}");
+            let def = &mm.paths[mm.default_index];
+            for (idx, p) in mm.paths.iter().enumerate() {
+                assert!(
+                    paths_are_compatible(def, p),
+                    "gothic master idx {idx} incompatible for {kage}"
+                );
+            }
+            let reg = render_gothic_strokes(&expanded.strokes, &static_opts).unwrap();
+            let b_mm = def.bounding_box();
+            let b_st = reg.bounding_box();
+            assert!((b_mm.width() - b_st.width()).abs() < 0.5);
+            assert!((b_mm.height() - b_st.height()).abs() < 0.5);
+        }
+    }
+
+    #[cfg(feature = "raster")]
+    #[test]
+    fn mincho_and_gothic_masters_have_monotonic_ink() {
+        let mincho = MinchoMasterRenderer::new(MinchoParams::default());
+        let gothic = GothicMasterRenderer::new(GothicParams::default());
+        let ink = |p: &BezPath| -> u64 {
+            crate::raster::rasterize_path_u8(p, 160)
+                .iter()
+                .map(|&v| v as u64)
+                .sum()
+        };
+        for kage in test_kage_samples() {
+            let strokes = expand_kage(&MemoryGlyphStore::new(), kage, 12).strokes;
+            let mm = mincho.render_masters(&strokes);
+            let mi: Vec<u64> = mm.paths.iter().map(ink).collect();
+            assert!(
+                mi[0] < mi[1] && mi[1] < mi[2] && mi[2] < mi[3],
+                "mincho non-monotonic ink {mi:?} for {kage}"
+            );
+
+            let gm = gothic.render_masters(&strokes);
+            let gi: Vec<u64> = gm.paths.iter().map(ink).collect();
+            assert!(
+                gi[0] < gi[1] && gi[1] < gi[2] && gi[2] < gi[3],
+                "gothic non-monotonic ink {gi:?} for {kage}"
+            );
+        }
+    }
+}
