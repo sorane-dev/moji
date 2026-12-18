@@ -38,7 +38,9 @@ pub struct UrlImportPayload {
 pub fn parse_font_style(raw: &str) -> Option<FontStyle> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "gothic" | "gothic-v1" | "gothic-v2" | "gothic-v3" | "gothic-v4" => Some(FontStyle::Gothic),
-        "mincho" | "mincho-v4" | "mincho-v5" | "mincho-v6" => Some(FontStyle::Mincho),
+        "mincho" | "mincho-v4" | "mincho-v5" | "mincho-v6" | "mincho-v7" | "mincho-v7-bunsen" => {
+            Some(FontStyle::Mincho)
+        }
         _ => None,
     }
 }
@@ -304,6 +306,8 @@ mod tests {
         assert_eq!(parse_font_style("mincho-v4"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v5"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v6"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v7"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v7-bunsen"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("unknown"), None);
 
         let gothic_payload = UrlImportPayload {

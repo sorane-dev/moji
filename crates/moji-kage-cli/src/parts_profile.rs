@@ -185,5 +185,19 @@ mod tests {
             "unexpected diagnostics: {:?}",
             rep.diagnostics
         );
+
+        let bunsen = cfg.resolve_profile(Some("bunsen-aesthetic")).unwrap();
+        assert_eq!(bunsen.rules.len(), 8);
+        assert_eq!(bunsen.custom_parts.len(), 8);
+        assert_eq!(
+            cfg.collect_required_history_refs(Some("bunsen-aesthetic")),
+            vec!["u5196-03@4".to_string()]
+        );
+        let bunsen_rep = validate_profile(&store, &bunsen);
+        assert!(
+            bunsen_rep.is_valid,
+            "unexpected bunsen-aesthetic diagnostics: {:?}",
+            bunsen_rep.diagnostics
+        );
     }
 }

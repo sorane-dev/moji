@@ -26,12 +26,12 @@ WOFF2=false
 WOFF2_QUALITY="9"
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
-PARAMS="$REPO_ROOT/presets/mincho-v6.json"
+PARAMS="$REPO_ROOT/presets/mincho-v7-bunsen.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v4.json"
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
 PARTS_CONFIG="$REPO_ROOT/data/part-substitution-profiles.json"
-PARTS_PROFILE=""
+PARTS_PROFILE="bunsen-aesthetic"
 VERSION_STR=""
 REMOVE_OVERLAPS=false
 BOTH_VARIANTS=false
@@ -67,14 +67,15 @@ Options:
   --woff2-quality <1..11>      Brotli quality for --woff2 (default: 9)
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
-  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
+  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v7-bunsen.json)
   --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v4.json)
   --ai-catalog <PATH>          AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
   --overlay-kage <PATH>        Public KAGE patch JSON/TSV (default: data/public-kage-patches.json)
   --no-overlay-kage            Disable public KAGE patch overlay
   --parts-config <PATH>        Part substitution config JSON (default: data/part-substitution-profiles.json)
-  --parts-profile <NAME>       Part substitution profile name (forwarded with --parts-config)
+  --parts-profile <NAME>       Part substitution profile name (default: bunsen-aesthetic)
+  --no-parts-profile           Disable part substitution profile override
   --version-str <STR>          OpenType name ID 5 / head.fontRevision version string
   --remove-overlaps            Build overlap-removed clean font variant (<out>/<style>-clean)
   --both-variants              Build both standard and --remove-overlaps clean variants
@@ -147,6 +148,8 @@ while [[ $# -gt 0 ]]; do
       PARTS_CONFIG="$2"; shift 2 ;;
     --parts-profile)
       PARTS_PROFILE="$2"; shift 2 ;;
+    --no-parts-profile)
+      PARTS_PROFILE=""; shift ;;
     --version-str)
       VERSION_STR="$2"; shift 2 ;;
     --remove-overlaps)
