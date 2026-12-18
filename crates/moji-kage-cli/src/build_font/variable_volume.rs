@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
@@ -10,8 +9,7 @@ use moji_kage_font::{
     build_variable_font, verify_font_raster_parity_by_gid, verify_font_with_gids,
 };
 use moji_kage_format::{
-    ExpandResult, GlyphStore, MemoryGlyphStore, ProfileDiagnostic, ProfiledGlyphStore,
-    ResolvedPartProfile, SubstitutionImpactBuilder, expand_glyph,
+    ExpandResult, GlyphStore, ProfiledGlyphStore, SubstitutionImpactBuilder, expand_glyph,
 };
 use rayon::prelude::*;
 
@@ -21,8 +19,8 @@ use super::latin::adjust_variable_glyph_metrics_for_latin;
 use super::targets::uses_versioned_history;
 use super::vertical::collect_vertical_alternates_variable;
 use super::{
-    CliCffHinting, CliCffKeying, CliFontFormat, CliGposMode, CliLatinMetrics,
-    CliVerticalMode, FontBuildOptions, GlyphTarget, VariableRenderConfig, VolumeManifest,
+    CliGposMode, CliLatinMetrics, CliVerticalMode, FontBuildOptions, GlyphTarget,
+    VariableRenderConfig, VolumeBuildContext, VolumeBuildRequest, VolumeManifest,
     maybe_write_woff2,
 };
 
@@ -36,35 +34,42 @@ pub(super) struct RenderedVariableTarget {
     pub(super) expanded: ExpandResult,
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn build_single_variable_volume_with_revision(
-    store: &MemoryGlyphStore,
-    ai_frozen: Option<&MemoryGlyphStore>,
-    active_profile: Option<&ResolvedPartProfile>,
-    validation_diagnostics: &[ProfileDiagnostic],
+pub(super) fn build_variable_volume(
+    ctx: &VolumeBuildContext<'_>,
     var_cfg: &VariableRenderConfig,
-    style: CliStyle,
-    format: CliFontFormat,
-    cff_hinting: CliCffHinting,
-    cff_keying: CliCffKeying,
-    cff_simplify: bool,
-    cff_subroutinize: bool,
-    woff2: bool,
-    woff2_quality: u8,
-    vertical: CliVerticalMode,
-    gpos_mode: CliGposMode,
-    latin_metrics: CliLatinMetrics,
-    set_kind: &str,
-    volume_name: &str,
-    out_path: Option<&Path>,
-    targets: Vec<GlyphTarget>,
-    unmatched_count: usize,
-    family_en: String,
-    family_ja: Option<String>,
-    version_str: String,
-    verify: bool,
-    font_revision_override: Option<f64>,
+    req: VolumeBuildRequest<'_>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    let VolumeBuildContext {
+        store,
+        ai_frozen,
+        active_profile,
+        validation_diagnostics,
+        style,
+        format,
+        tt_hinting: _,
+        cff_hinting,
+        cff_keying,
+        cff_simplify,
+        cff_subroutinize,
+        woff2,
+        woff2_quality,
+        vertical,
+        gpos_mode,
+        latin_metrics,
+        remove_overlaps: _,
+        verify,
+        font_revision_override,
+    } = *ctx;
+    let VolumeBuildRequest {
+        set_kind,
+        volume_name,
+        out_path,
+        targets,
+        unmatched_count,
+        family_en,
+        family_ja,
+        version_str,
+    } = req;
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);

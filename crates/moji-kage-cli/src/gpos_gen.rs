@@ -13,12 +13,12 @@ use moji_kage_font::{
 };
 
 const OPEN_YAKUMONO: &[char] = &[
-    '‘', '“', '〈', '《', '「', '『', '【', '〔', '〖', '〘', '〚', '（', '［', '｛', '｟',
+    '‘', '“', '〈', '《', '「', '『', '【', '〔', '〖', '〘', '〚', '〝', '（', '［', '｛', '｟',
 ];
 
 const CLOSE_YAKUMONO: &[char] = &[
-    '’', '”', '、', '。', '〉', '》', '」', '』', '】', '〕', '〗', '〙', '〛', '）', '，', '．', '］',
-    '｝', '｠',
+    '’', '”', '、', '。', '〉', '》', '」', '』', '】', '〕', '〗', '〙', '〛', '〞', '〟', '）', '，',
+    '．', '］', '｝', '｠',
 ];
 
 const MID_YAKUMONO: &[char] = &['・', '：', '；'];
@@ -48,13 +48,36 @@ fn is_kana(ch: char) -> bool {
 fn is_kern_punct(ch: char) -> bool {
     matches!(
         ch,
-        '.' | ',' | ':' | ';' | '\'' | '"' | '-' | '‘' | '’' | '“' | '”'
+        '.' | ',' | ':' | ';' | '\'' | '"' | '-' | '/' | '?' | '!' | '‘' | '’' | '“' | '”'
     )
 }
 
 #[inline]
 fn is_low_or_quote_punct(ch: char) -> bool {
     matches!(ch, '.' | ',' | '\'' | '"' | '‘' | '’' | '“' | '”')
+}
+
+#[inline]
+fn latin1_base_letter(ch: char) -> Option<char> {
+    match ch {
+        'À'..='Å' => Some('A'),
+        'Ç' => Some('C'),
+        'È'..='Ë' => Some('E'),
+        'Ì'..='Ï' => Some('I'),
+        'Ñ' => Some('N'),
+        'Ò'..='Ö' | 'Ø' => Some('O'),
+        'Ù'..='Ü' => Some('U'),
+        'Ý' => Some('Y'),
+        'à'..='å' => Some('a'),
+        'ç' => Some('c'),
+        'è'..='ë' => Some('e'),
+        'ì'..='ï' => Some('i'),
+        'ñ' => Some('n'),
+        'ò'..='ö' | 'ø' => Some('o'),
+        'ù'..='ü' => Some('u'),
+        'ý' | 'ÿ' => Some('y'),
+        _ => None,
+    }
 }
 
 #[inline]
@@ -431,28 +454,38 @@ pub fn collect_gpos_spec(
     if proportional_latin {
         let mut profiles: Vec<KernGlyphProfile> = Vec::new();
         let mut seen_kern_names: HashSet<String> = HashSet::new();
+        let mut base_to_accented: HashMap<char, Vec<String>> = HashMap::new();
+        let mut seen_accented: HashSet<String> = HashSet::new();
         for entry in entries {
             let Some(&ch) = entry.codepoints.first() else {
                 continue;
             };
-            if !is_kern_candidate(ch) {
-                continue;
-            }
             let Some(adv) = entry.advance_width else {
                 continue;
             };
             if adv == 0 || adv >= upem_u16 || entry.path.elements().is_empty() {
                 continue;
             }
-            if seen_kern_names.insert(entry.name.clone()) {
-                profiles.push(build_kern_profile(entry, ch, f64::from(adv), metrics));
+            if is_kern_candidate(ch) {
+                if seen_kern_names.insert(entry.name.clone()) {
+                    profiles.push(build_kern_profile(entry, ch, f64::from(adv), metrics));
+                }
+            } else if let Some(base) = latin1_base_letter(ch)
+                && seen_accented.insert(entry.name.clone())
+            {
+                base_to_accented
+                    .entry(base)
+                    .or_default()
+                    .push(entry.name.clone());
             }
         }
 
+        let n = profiles.len();
+        let mut matrix = vec![vec![0i16; n]; n];
         let step = (upem / 200.0).round().max(1.0);
         let min_abs_kern = (0.015 * upem).round();
-        for g1 in &profiles {
-            for g2 in &profiles {
+        for (i, g1) in profiles.iter().enumerate() {
+            for (j, g2) in profiles.iter().enumerate() {
                 if is_kern_punct(g1.ch) && g1.name == g2.name {
                     continue;
                 }
@@ -483,11 +516,151 @@ pub fn collect_gpos_spec(
                     let raw = -((min_dist - target_gap) * 0.72).min(0.14 * upem);
                     let rounded = (raw / step).round() * step;
                     if rounded <= -min_abs_kern {
+                        matrix[i][j] = rounded as i16;
+                    }
+                }
+            }
+        }
+
+        // Deduplicate identical non-zero rows -> class1 (1..=K1) and columns -> class2 (1..=K2).
+        let mut row_map: HashMap<Vec<i16>, u16> = HashMap::new();
+        let mut row_ids = vec![0u16; n];
+        let mut class1_rows: Vec<Vec<i16>> = Vec::new();
+        for (i, row) in matrix.iter().enumerate() {
+            if row.iter().all(|&v| v == 0) {
+                continue;
+            }
+            let cid = *row_map.entry(row.clone()).or_insert_with(|| {
+                let id = (class1_rows.len() + 1) as u16;
+                class1_rows.push(row.clone());
+                id
+            });
+            row_ids[i] = cid;
+        }
+
+        let mut col_map: HashMap<Vec<i16>, u16> = HashMap::new();
+        let mut col_ids = vec![0u16; n];
+        let mut k2 = 0usize;
+        for j in 0..n {
+            let col: Vec<i16> = (0..n).map(|i| matrix[i][j]).collect();
+            if col.iter().all(|&v| v == 0) {
+                continue;
+            }
+            let cid = *col_map.entry(col).or_insert_with(|| {
+                k2 += 1;
+                k2 as u16
+            });
+            col_ids[j] = cid;
+        }
+
+        let k1 = class1_rows.len();
+        if k1 > 0 && k2 > 0 {
+            let mut class1_glyphs: Vec<(String, u16)> = Vec::new();
+            let mut class2_glyphs: Vec<(String, u16)> = Vec::new();
+            let mut total_fmt1_pairs = 0usize;
+            let mut active_fmt1_first = 0usize;
+
+            for (i, g1) in profiles.iter().enumerate() {
+                let row_nz = matrix[i].iter().filter(|&&v| v != 0).count();
+                if row_nz > 0 {
+                    let g1_copies = 1 + base_to_accented.get(&g1.ch).map_or(0, Vec::len);
+                    active_fmt1_first += g1_copies;
+                    for (j, g2) in profiles.iter().enumerate() {
+                        if matrix[i][j] != 0 {
+                            let g2_copies = 1 + base_to_accented.get(&g2.ch).map_or(0, Vec::len);
+                            total_fmt1_pairs += g1_copies * g2_copies;
+                        }
+                    }
+                }
+                if row_ids[i] != 0 {
+                    class1_glyphs.push((g1.name.clone(), row_ids[i]));
+                    if let Some(accs) = base_to_accented.get(&g1.ch) {
+                        for acc in accs {
+                            class1_glyphs.push((acc.clone(), row_ids[i]));
+                        }
+                    }
+                }
+                if col_ids[i] != 0 {
+                    class2_glyphs.push((g1.name.clone(), col_ids[i]));
+                    if let Some(accs) = base_to_accented.get(&g1.ch) {
+                        for acc in accs {
+                            class2_glyphs.push((acc.clone(), col_ids[i]));
+                        }
+                    }
+                }
+            }
+
+            let fmt1_est_bytes = total_fmt1_pairs * 4 + active_fmt1_first * 2 + 12;
+            let fmt2_est_bytes =
+                ((k1 + 1) * (k2 + 1) * 2) + (class1_glyphs.len() + class2_glyphs.len()) * 4 + 24;
+
+            if fmt2_est_bytes < fmt1_est_bytes {
+                let mut rules: Vec<ClassPairPosRule> = Vec::new();
+                let mut seen_rule: HashSet<(u16, u16)> = HashSet::new();
+                for (i, row) in matrix.iter().enumerate() {
+                    let c1 = row_ids[i];
+                    if c1 == 0 {
+                        continue;
+                    }
+                    for (j, &val) in row.iter().enumerate() {
+                        let c2 = col_ids[j];
+                        if c2 != 0 && val != 0 && seen_rule.insert((c1, c2)) {
+                            rules.push(ClassPairPosRule::first_only(
+                                c1,
+                                c2,
+                                GposValue::x_advance(val),
+                            ));
+                        }
+                    }
+                }
+                spec.kern_classes = Some(ClassPairPosTable {
+                    class1_glyphs,
+                    class2_glyphs,
+                    rules,
+                });
+            } else {
+                for (i, g1) in profiles.iter().enumerate() {
+                    for (j, g2) in profiles.iter().enumerate() {
+                        let val = matrix[i][j];
+                        if val == 0 {
+                            continue;
+                        }
                         spec.kern_pairs.push(PairPosAdjustment::first_only(
                             g1.name.clone(),
                             g2.name.clone(),
-                            GposValue::x_advance(rounded as i16),
+                            GposValue::x_advance(val),
                         ));
+                        if let Some(accs1) = base_to_accented.get(&g1.ch) {
+                            for acc1 in accs1 {
+                                spec.kern_pairs.push(PairPosAdjustment::first_only(
+                                    acc1.clone(),
+                                    g2.name.clone(),
+                                    GposValue::x_advance(val),
+                                ));
+                            }
+                        }
+                        if let Some(accs2) = base_to_accented.get(&g2.ch) {
+                            for acc2 in accs2 {
+                                spec.kern_pairs.push(PairPosAdjustment::first_only(
+                                    g1.name.clone(),
+                                    acc2.clone(),
+                                    GposValue::x_advance(val),
+                                ));
+                            }
+                        }
+                        if let (Some(accs1), Some(accs2)) =
+                            (base_to_accented.get(&g1.ch), base_to_accented.get(&g2.ch))
+                        {
+                            for acc1 in accs1 {
+                                for acc2 in accs2 {
+                                    spec.kern_pairs.push(PairPosAdjustment::first_only(
+                                        acc1.clone(),
+                                        acc2.clone(),
+                                        GposValue::x_advance(val),
+                                    ));
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -710,23 +883,155 @@ mod tests {
             },
         ];
 
+        let lookup_kern = |spec: &GposSpec, first: &str, second: &str| -> Option<i16> {
+            if let Some(p) = spec
+                .kern_pairs
+                .iter()
+                .find(|p| p.first == first && p.second == second)
+            {
+                return Some(p.first_value.x_advance);
+            }
+            if let Some(ref tbl) = spec.kern_classes {
+                let c1 = tbl
+                    .class1_glyphs
+                    .iter()
+                    .find(|(n, _)| n == first)
+                    .map(|(_, c)| *c)?;
+                let c2 = tbl
+                    .class2_glyphs
+                    .iter()
+                    .find(|(n, _)| n == second)
+                    .map(|(_, c)| *c)?;
+                return tbl
+                    .rules
+                    .iter()
+                    .find(|r| r.class1 == c1 && r.class2 == c2)
+                    .map(|r| r.first_value.x_advance);
+            }
+            None
+        };
+
         let spec = collect_gpos_spec(&entries, &[], &metrics, true);
-        let av = spec
-            .kern_pairs
-            .iter()
-            .find(|p| p.first == "A" && p.second == "V")
-            .expect("AV kern");
-        assert!(av.first_value.x_advance < 0);
-        assert!(av.second_value.is_zero());
+        let av = lookup_kern(&spec, "A", "V").expect("AV kern");
+        assert!(av < 0);
+        let va = lookup_kern(&spec, "V", "A").expect("VA kern");
+        assert!(va < 0);
+        assert!(lookup_kern(&spec, "H", "H").is_none());
+        assert!(lookup_kern(&spec, "zero", "V").is_none());
+        assert!(lookup_kern(&spec, "A", "zero").is_none());
+    }
 
-        let va = spec
-            .kern_pairs
-            .iter()
-            .find(|p| p.first == "V" && p.second == "A")
-            .expect("VA kern");
-        assert!(va.first_value.x_advance < 0);
+    #[test]
+    fn double_prime_quotes_and_extended_latin_kern_rules() {
+        let lookup_kern = |spec: &GposSpec, first: &str, second: &str| -> Option<i16> {
+            if let Some(p) = spec
+                .kern_pairs
+                .iter()
+                .find(|p| p.first == first && p.second == second)
+            {
+                return Some(p.first_value.x_advance);
+            }
+            if let Some(ref tbl) = spec.kern_classes {
+                let c1 = tbl
+                    .class1_glyphs
+                    .iter()
+                    .find(|(n, _)| n == first)
+                    .map(|(_, c)| *c)?;
+                let c2 = tbl
+                    .class2_glyphs
+                    .iter()
+                    .find(|(n, _)| n == second)
+                    .map(|(_, c)| *c)?;
+                return tbl
+                    .rules
+                    .iter()
+                    .find(|r| r.class1 == c1 && r.class2 == c2)
+                    .map(|r| r.first_value.x_advance);
+            }
+            None
+        };
 
-        assert!(!spec.kern_pairs.iter().any(|p| p.first == "H" && p.second == "H"));
-        assert!(!spec.kern_pairs.iter().any(|p| p.first == "0" || p.second == "0" || p.first == "zero" || p.second == "zero"));
+        let metrics = FontMetrics::cff_default();
+        let entries = vec![
+            GlyphEntry {
+                name: "u301d".into(),
+                path: rect_kage(120.0, 20.0, 185.0, 90.0), // left_blank=600
+                codepoints: vec!['〝'],
+                advance_width: Some(1000),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "u301e".into(),
+                path: rect_kage(15.0, 20.0, 80.0, 90.0), // right_blank=600
+                codepoints: vec!['〞'],
+                advance_width: Some(1000),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "u301f".into(),
+                path: rect_kage(15.0, 110.0, 80.0, 180.0), // right_blank=600
+                codepoints: vec!['〟'],
+                advance_width: Some(1000),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "A".into(),
+                path: poly_kage(&[(52.0, 20.0), (14.0, 160.0), (90.0, 160.0)]),
+                codepoints: vec!['A'],
+                advance_width: Some(500),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "Aacute".into(),
+                path: poly_kage(&[(52.0, 20.0), (14.0, 160.0), (90.0, 160.0)]),
+                codepoints: vec!['Á'],
+                advance_width: Some(500),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "V".into(),
+                path: poly_kage(&[(10.0, 20.0), (94.0, 20.0), (52.0, 160.0)]),
+                codepoints: vec!['V'],
+                advance_width: Some(510),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+            GlyphEntry {
+                name: "slash".into(),
+                path: poly_kage(&[(80.0, 20.0), (90.0, 20.0), (24.0, 160.0), (14.0, 160.0)]),
+                codepoints: vec!['/'],
+                advance_width: Some(520),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            },
+        ];
+
+        let spec = collect_gpos_spec(&entries, &[], &metrics, true);
+        for name in ["u301d", "u301e", "u301f"] {
+            assert!(spec.halt.iter().any(|s| s.glyph == name), "missing halt for {name}");
+            assert!(spec.palt.iter().any(|s| s.glyph == name), "missing palt for {name}");
+        }
+        let chws = spec.chws_classes.as_ref().expect("chws");
+        assert!(chws.class1_glyphs.iter().any(|(n, c)| n == "u301d" && *c == 1));
+        assert!(chws.class1_glyphs.iter().any(|(n, c)| n == "u301e" && *c == 2));
+        assert!(chws.class1_glyphs.iter().any(|(n, c)| n == "u301f" && *c == 2));
+
+        assert!(
+            lookup_kern(&spec, "Aacute", "V").is_some_and(|v| v < 0),
+            "expected accented Latin ÁV kern pair"
+        );
+        assert!(
+            lookup_kern(&spec, "slash", "A").is_some_and(|v| v < 0),
+            "expected /A optical kern pair"
+        );
+        assert!(
+            lookup_kern(&spec, "slash", "slash").is_none(),
+            "self-pair // must not be kerned"
+        );
     }
 }

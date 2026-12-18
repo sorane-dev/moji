@@ -71,7 +71,7 @@ pub(crate) struct QuantContour {
 }
 
 #[inline]
-fn is_finite_point(p: Point) -> bool {
+pub(crate) fn is_finite_point(p: Point) -> bool {
     p.x.is_finite() && p.y.is_finite()
 }
 

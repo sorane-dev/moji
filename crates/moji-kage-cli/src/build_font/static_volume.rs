@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
+#[cfg(test)]
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -11,9 +12,10 @@ use moji_kage_font::{
     verify_font_raster_parity_by_gid, verify_font_with_gids,
 };
 use moji_kage_format::{
-    ExpandResult, GlyphStore, MemoryGlyphStore, ProfileDiagnostic, ProfiledGlyphStore,
-    ResolvedPartProfile, SubstitutionImpactBuilder, expand_glyph,
+    ExpandResult, GlyphStore, ProfiledGlyphStore, SubstitutionImpactBuilder, expand_glyph,
 };
+#[cfg(test)]
+use moji_kage_format::{MemoryGlyphStore, ProfileDiagnostic, ResolvedPartProfile};
 use rayon::prelude::*;
 
 use crate::CliStyle;
@@ -22,10 +24,11 @@ use super::latin::adjust_glyph_metrics_for_latin;
 use super::targets::uses_versioned_history;
 use super::vertical::collect_vertical_alternates;
 use super::{
-    CliCffHinting, CliCffKeying, CliFontFormat, CliGposMode, CliLatinMetrics,
-    CliTrueTypeHinting, CliVerticalMode, GlyphTarget, StyleRenderConfig, VolumeManifest,
-    maybe_write_woff2,
+    CliGposMode, CliLatinMetrics, CliVerticalMode, GlyphTarget, StyleRenderConfig,
+    VolumeBuildContext, VolumeBuildRequest, VolumeManifest, maybe_write_woff2,
 };
+#[cfg(test)]
+use super::{CliCffHinting, CliCffKeying, CliFontFormat, CliTrueTypeHinting};
 
 pub(super) struct RenderedTarget {
     pub(super) target: GlyphTarget,
@@ -101,6 +104,7 @@ pub(super) fn build_single_volume(
     )
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_single_volume_with_revision(
     store: &MemoryGlyphStore,
@@ -132,6 +136,76 @@ pub(super) fn build_single_volume_with_revision(
     verify: bool,
     font_revision_override: Option<f64>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    let ctx = VolumeBuildContext {
+        store,
+        ai_frozen,
+        active_profile,
+        validation_diagnostics,
+        style,
+        format,
+        tt_hinting,
+        cff_hinting,
+        cff_keying,
+        cff_simplify,
+        cff_subroutinize,
+        woff2,
+        woff2_quality,
+        vertical,
+        gpos_mode,
+        latin_metrics,
+        remove_overlaps,
+        verify,
+        font_revision_override,
+    };
+    let req = VolumeBuildRequest {
+        set_kind,
+        volume_name,
+        out_path: out_ttf,
+        targets,
+        unmatched_count,
+        family_en,
+        family_ja,
+        version_str,
+    };
+    build_static_volume(&ctx, render_cfg, req)
+}
+
+pub(super) fn build_static_volume(
+    ctx: &VolumeBuildContext<'_>,
+    render_cfg: &StyleRenderConfig,
+    req: VolumeBuildRequest<'_>,
+) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    let VolumeBuildContext {
+        store,
+        ai_frozen,
+        active_profile,
+        validation_diagnostics,
+        style,
+        format,
+        tt_hinting,
+        cff_hinting,
+        cff_keying,
+        cff_simplify,
+        cff_subroutinize,
+        woff2,
+        woff2_quality,
+        vertical,
+        gpos_mode,
+        latin_metrics,
+        remove_overlaps,
+        verify,
+        font_revision_override,
+    } = *ctx;
+    let VolumeBuildRequest {
+        set_kind,
+        volume_name,
+        out_path: out_ttf,
+        targets,
+        unmatched_count,
+        family_en,
+        family_ja,
+        version_str,
+    } = req;
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);

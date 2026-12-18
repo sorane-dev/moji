@@ -1727,12 +1727,14 @@ use super::*;
         let glyphs_path = out_dir.join("glyphs.txt");
 
         let shared_curve = "2:0:7:60:40:30:95:20:155$2:22:0:140:50:115:90:85:115";
+        let ideo_radical =
+            "1:0:2:105:35:165:35$1:0:0:105:35:105:165$1:0:0:165:35:165:165$1:0:0:105:165:165:165";
         fs::write(
             &dump_path,
             format!(
                 "u4e00 | 一 | 1:0:0:20:100:180:100\n\
-                 u4e01 | 丁 | {shared_curve}$1:0:0:25:180:175:180\n\
-                 u4e03 | 七 | {shared_curve}$1:0:0:25:25:175:25\n\
+                 u4e01 | 丁 | {shared_curve}${ideo_radical}$1:0:0:25:180:175:180\n\
+                 u4e03 | 七 | {shared_curve}${ideo_radical}$1:0:0:25:25:175:25\n\
                  u3042 | あ | {shared_curve}$1:0:0:145:40:145:160\n"
             ),
         )
@@ -2482,35 +2484,38 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
         let var_cfg = VariableRenderConfig::Mincho(Box::new(
             moji_kage_engine::variable::MinchoMasterRenderer::new(MinchoParams::default()),
         ));
-        let (m_vf, otf_vf) = build_single_variable_volume_with_revision(
-            &store,
-            None,
-            None,
-            &[],
-            &var_cfg,
-            CliStyle::Mincho,
-            CliFontFormat::Otf,
-            CliCffHinting::Auto,
-            CliCffKeying::Cid,
-            true,
-            true,
-            false,
-            9,
-            CliVerticalMode::None,
-            CliGposMode::Auto,
-            CliLatinMetrics::Proportional,
-            "custom",
-            "LatinBaselineVF",
-            None,
-            mk_targets(),
-            0,
-            "Latin Baseline VF".into(),
-            None,
-            "Version 0.2.0".into(),
-            true,
-            None,
-        )
-        .unwrap();
+        let ctx = VolumeBuildContext {
+            store: &store,
+            ai_frozen: None,
+            active_profile: None,
+            validation_diagnostics: &[],
+            style: CliStyle::Mincho,
+            format: CliFontFormat::Otf,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: true,
+            cff_subroutinize: true,
+            woff2: false,
+            woff2_quality: 9,
+            vertical: CliVerticalMode::None,
+            gpos_mode: CliGposMode::Auto,
+            latin_metrics: CliLatinMetrics::Proportional,
+            remove_overlaps: false,
+            verify: true,
+            font_revision_override: None,
+        };
+        let req = VolumeBuildRequest {
+            set_kind: "custom",
+            volume_name: "LatinBaselineVF",
+            out_path: None,
+            targets: mk_targets(),
+            unmatched_count: 0,
+            family_en: "Latin Baseline VF".into(),
+            family_ja: None,
+            version_str: "Version 0.2.0".into(),
+        };
+        let (m_vf, otf_vf) = build_variable_volume(&ctx, &var_cfg, req).unwrap();
         assert_eq!(m_vf.variable_incompatible_parts, 0);
 
         let vf_font = FontRef::new(&otf_vf).unwrap();

@@ -1797,6 +1797,593 @@ pub(crate) fn cleanup_quant_contours_synced(contours: &mut [QuantContour]) {
     }
 }
 
+/// Synchronized post-quantization handle axis snap across all variable masters: snaps incoming or
+/// outgoing cubic handles only when every master qualifies simultaneously.
+fn snap_quant_handles_synced(contours: &mut [QuantContour], upem: u16) {
+    let m_count = contours.len();
+    if m_count == 0 {
+        return;
+    }
+    let seg_len = contours[0].segs.len();
+    if contours.iter().any(|c| c.segs.len() != seg_len) {
+        return;
+    }
+
+    let snap = i32::from((upem / 1000).clamp(1, 2));
+    let min_major = 8 * snap;
+    let mut cur: Vec<IPoint> = contours.iter().map(|c| c.start).collect();
+
+    for s_idx in 0..seg_len {
+        match contours[0].segs[s_idx] {
+            QuantSeg::Line(_) => {
+                for m in 0..m_count {
+                    let QuantSeg::Line(p) = contours[m].segs[s_idx] else {
+                        return;
+                    };
+                    cur[m] = p;
+                }
+            }
+            QuantSeg::Curve(..) => {
+                if contours
+                    .iter()
+                    .any(|c| !matches!(c.segs[s_idx], QuantSeg::Curve(..)))
+                {
+                    return;
+                }
+
+                let mut all_in_h = true;
+                let mut any_in_h_nz = false;
+                let mut all_in_v = true;
+                let mut any_in_v_nz = false;
+                let mut all_out_h = true;
+                let mut any_out_h_nz = false;
+                let mut all_out_v = true;
+                let mut any_out_v_nz = false;
+
+                for (m, c) in contours.iter().enumerate() {
+                    let QuantSeg::Curve(c1, c2, p3) = c.segs[s_idx] else {
+                        unreachable!();
+                    };
+                    let dx1 = i32::from(c1.x) - i32::from(cur[m].x);
+                    let dy1 = i32::from(c1.y) - i32::from(cur[m].y);
+                    if dy1.abs() > snap || dx1.abs() < min_major {
+                        all_in_h = false;
+                    } else if dy1 != 0 {
+                        any_in_h_nz = true;
+                    }
+                    if dx1.abs() > snap || dy1.abs() < min_major {
+                        all_in_v = false;
+                    } else if dx1 != 0 {
+                        any_in_v_nz = true;
+                    }
+
+                    let dx3 = i32::from(p3.x) - i32::from(c2.x);
+                    let dy3 = i32::from(p3.y) - i32::from(c2.y);
+                    if dy3.abs() > snap || dx3.abs() < min_major {
+                        all_out_h = false;
+                    } else if dy3 != 0 {
+                        any_out_h_nz = true;
+                    }
+                    if dx3.abs() > snap || dy3.abs() < min_major {
+                        all_out_v = false;
+                    } else if dx3 != 0 {
+                        any_out_v_nz = true;
+                    }
+                }
+
+                let snap_in_h = all_in_h && any_in_h_nz;
+                let snap_in_v = !snap_in_h && all_in_v && any_in_v_nz;
+                let snap_out_h = all_out_h && any_out_h_nz;
+                let snap_out_v = !snap_out_h && all_out_v && any_out_v_nz;
+
+                for (m, c) in contours.iter_mut().enumerate() {
+                    let QuantSeg::Curve(c1, c2, p3) = &mut c.segs[s_idx] else {
+                        unreachable!();
+                    };
+                    if snap_in_h {
+                        c1.y = cur[m].y;
+                    } else if snap_in_v {
+                        c1.x = cur[m].x;
+                    }
+                    if snap_out_h {
+                        c2.y = p3.y;
+                    } else if snap_out_v {
+                        c2.x = p3.x;
+                    }
+                    cur[m] = *p3;
+                }
+            }
+        }
+    }
+}
+
+/// Synchronized collapse of quantized reverse needles and sub-pixel acute hairpins across all
+/// variable masters: a collapse fires only when every master qualifies simultaneously.
+fn collapse_quant_hairpins_synced(contours: &mut [QuantContour], upem: u16) -> bool {
+    let m_count = contours.len();
+    if m_count == 0 || contours[0].segs.is_empty() {
+        return false;
+    }
+    let ref_len = contours[0].segs.len();
+    if contours.iter().any(|c| c.segs.len() != ref_len) {
+        return false;
+    }
+
+    let mut full_segs: Vec<Vec<QuantSeg>> = contours.iter().map(|c| c.segs.clone()).collect();
+    let mut starts: Vec<IPoint> = contours.iter().map(|c| c.start).collect();
+    if (0..m_count).any(|m| quant_seg_end(*full_segs[m].last().unwrap()) != starts[m]) {
+        for m in 0..m_count {
+            full_segs[m].push(QuantSeg::Line(starts[m]));
+        }
+    }
+    if full_segs[0].len() < 3 {
+        return false;
+    }
+
+    let s = f64::from(upem.max(1)) / 1000.0;
+    let max_hairpin = (f64::from(upem) / 40.0).max(12.0);
+    let mut any_changed = false;
+    let max_iters = full_segs[0].len() + 2;
+
+    for _ in 0..max_iters {
+        let k = full_segs[0].len();
+        if k < 3 {
+            break;
+        }
+        let mut seg_starts: Vec<Vec<IPoint>> = Vec::with_capacity(m_count);
+        for m in 0..m_count {
+            let mut ms = Vec::with_capacity(k);
+            let mut cur = starts[m];
+            for seg in &full_segs[m] {
+                ms.push(cur);
+                cur = quant_seg_end(*seg);
+            }
+            seg_starts.push(ms);
+        }
+
+        let mut step_changed = false;
+        for i in 0..k {
+            let prev = (i + k - 1) % k;
+            let all_lines = (0..m_count).all(|m| {
+                matches!(
+                    (full_segs[m][prev], full_segs[m][i]),
+                    (QuantSeg::Line(_), QuantSeg::Line(_))
+                )
+            });
+            if !all_lines {
+                continue;
+            }
+
+            if (0..m_count).all(|m| seg_starts[m][prev] == seg_starts[m][i]) {
+                for m in 0..m_count {
+                    full_segs[m].remove(prev);
+                    if prev == 0 {
+                        starts[m] = seg_starts[m][i];
+                    }
+                }
+                step_changed = true;
+                break;
+            }
+            if (0..m_count).all(|m| seg_starts[m][i] == quant_seg_end(full_segs[m][i])) {
+                for m in 0..m_count {
+                    let c = quant_seg_end(full_segs[m][i]);
+                    full_segs[m].remove(i);
+                    if i == 0 {
+                        starts[m] = c;
+                    }
+                }
+                step_changed = true;
+                break;
+            }
+
+            if k < 4 {
+                continue;
+            }
+
+            let all_needle = (0..m_count).all(|m| {
+                let a = seg_starts[m][prev];
+                let b = seg_starts[m][i];
+                let c = quant_seg_end(full_segs[m][i]);
+                if a != c {
+                    return false;
+                }
+                let ux = i64::from(b.x) - i64::from(a.x);
+                let uy = i64::from(b.y) - i64::from(a.y);
+                let vx = i64::from(c.x) - i64::from(b.x);
+                let vy = i64::from(c.y) - i64::from(b.y);
+                let dot = ux * vx + uy * vy;
+                let lu = ((ux * ux + uy * uy) as f64).sqrt();
+                let lv = ((vx * vx + vy * vy) as f64).sqrt();
+                dot < 0 && lu.min(lv) <= max_hairpin && lu <= max_hairpin
+            });
+            if all_needle {
+                let hi = prev.max(i);
+                let lo = prev.min(i);
+                for m in 0..m_count {
+                    full_segs[m].remove(hi);
+                    full_segs[m].remove(lo);
+                    if i == 0 || prev == 0 {
+                        starts[m] = seg_starts[m][prev];
+                    }
+                }
+                step_changed = true;
+                break;
+            }
+
+            let all_hairpin = (0..m_count).all(|m| {
+                let a = seg_starts[m][prev];
+                let b = seg_starts[m][i];
+                let c = quant_seg_end(full_segs[m][i]);
+                let ux = i64::from(b.x) - i64::from(a.x);
+                let uy = i64::from(b.y) - i64::from(a.y);
+                let vx = i64::from(c.x) - i64::from(b.x);
+                let vy = i64::from(c.y) - i64::from(b.y);
+                let dot = ux * vx + uy * vy;
+                if dot >= 0 {
+                    return false;
+                }
+                let lu = ((ux * ux + uy * uy) as f64).sqrt();
+                let lv = ((vx * vx + vy * vy) as f64).sqrt();
+                let min_len = lu.min(lv);
+                if min_len > max_hairpin {
+                    return false;
+                }
+                let max_len = lu.max(lv);
+                let cross = ux * vy - uy * vx;
+                let exact_rev = cross == 0 && min_len <= max_hairpin;
+                let cos_a = (dot as f64) / (lu * lv);
+                let perp = (cross.abs() as f64) / max_len;
+                let subpixel_hairpin =
+                    cos_a < -0.9985 && min_len <= max_hairpin && perp <= 1.2 * s;
+                exact_rev || subpixel_hairpin
+            });
+            if all_hairpin {
+                for m in 0..m_count {
+                    let c = quant_seg_end(full_segs[m][i]);
+                    if prev < i {
+                        full_segs[m][prev] = QuantSeg::Line(c);
+                        full_segs[m].remove(i);
+                    } else {
+                        full_segs[m].remove(0);
+                        *full_segs[m].last_mut().unwrap() = QuantSeg::Line(c);
+                        starts[m] = c;
+                    }
+                }
+                step_changed = true;
+                break;
+            }
+        }
+
+        if step_changed {
+            any_changed = true;
+        } else {
+            break;
+        }
+    }
+
+    if any_changed {
+        while !full_segs[0].is_empty()
+            && (0..m_count)
+                .all(|m| matches!(full_segs[m].last(), Some(QuantSeg::Line(p)) if *p == starts[m]))
+        {
+            for ms in &mut full_segs {
+                ms.pop();
+            }
+        }
+        for (m, c) in contours.iter_mut().enumerate() {
+            c.start = starts[m];
+            c.segs = std::mem::take(&mut full_segs[m]);
+        }
+    }
+    any_changed
+}
+
+/// Synchronously rotate closed contour segments across all variable masters to turn the costliest
+/// shared explicit line into the free implicit closing edge, breaking ties by default master `(y, x)`.
+fn canonicalize_quant_contour_start_synced(contours: &mut [QuantContour], def_idx: usize) {
+    let m_count = contours.len();
+    if m_count == 0 || contours[0].segs.is_empty() {
+        return;
+    }
+    let ref_len = contours[0].segs.len();
+    if contours.iter().any(|c| c.segs.len() != ref_len) {
+        return;
+    }
+
+    let mut full_segs: Vec<Vec<QuantSeg>> = contours.iter().map(|c| c.segs.clone()).collect();
+    if (0..m_count).any(|m| quant_seg_end(*full_segs[m].last().unwrap()) != contours[m].start) {
+        for m in 0..m_count {
+            full_segs[m].push(QuantSeg::Line(contours[m].start));
+        }
+    }
+    let k = full_segs[0].len();
+    if k < 2 {
+        for (m, c) in contours.iter_mut().enumerate() {
+            c.segs = std::mem::take(&mut full_segs[m]);
+        }
+        return;
+    }
+
+    let mut starts: Vec<Vec<IPoint>> = Vec::with_capacity(m_count);
+    for m in 0..m_count {
+        let mut ms = Vec::with_capacity(k);
+        let mut cur = contours[m].start;
+        for seg in &full_segs[m] {
+            ms.push(cur);
+            cur = quant_seg_end(*seg);
+        }
+        starts.push(ms);
+    }
+
+    let best_idx = (0..k)
+        .min_by_key(|&i| {
+            let prev = (i + k - 1) % k;
+            let all_line_prev = (0..m_count).all(|m| matches!(full_segs[m][prev], QuantSeg::Line(_)));
+            if all_line_prev {
+                let line_cost: usize = (0..m_count)
+                    .map(|m| line_seg_est_bytes(starts[m][prev], starts[m][i]))
+                    .sum();
+                (
+                    false,
+                    std::cmp::Reverse(line_cost),
+                    starts[def_idx][i].y,
+                    starts[def_idx][i].x,
+                    i,
+                )
+            } else {
+                (
+                    true,
+                    std::cmp::Reverse(0usize),
+                    starts[def_idx][i].y,
+                    starts[def_idx][i].x,
+                    i,
+                )
+            }
+        })
+        .unwrap_or(0);
+
+    if best_idx > 0 {
+        for m in 0..m_count {
+            full_segs[m].rotate_left(best_idx);
+            contours[m].start = starts[m][best_idx];
+        }
+    }
+
+    while !full_segs[0].is_empty()
+        && (0..m_count).all(|m| {
+            matches!(full_segs[m].last(), Some(QuantSeg::Line(p)) if *p == contours[m].start)
+        })
+    {
+        for ms in &mut full_segs {
+            ms.pop();
+        }
+    }
+
+    for (m, c) in contours.iter_mut().enumerate() {
+        c.segs = std::mem::take(&mut full_segs[m]);
+    }
+}
+
+/// Returns `true` iff `vals` spans exactly `1` EM and is neither non-decreasing nor non-increasing
+/// (i.e., pure rounding oscillation rather than monotonic weight growth).
+fn is_non_monotonic_span1(vals: &[i16]) -> bool {
+    let (Some(&min_v), Some(&max_v)) = (vals.iter().min(), vals.iter().max()) else {
+        return false;
+    };
+    if i32::from(max_v) - i32::from(min_v) != 1 {
+        return false;
+    }
+    let non_dec = vals.windows(2).all(|w| w[0] <= w[1]);
+    let non_inc = vals.windows(2).all(|w| w[0] >= w[1]);
+    !non_dec && !non_inc
+}
+
+/// Returns `true` if a coordinate across masters should snap to the default master value.
+fn should_snap_jitter(vals: &[i16], on_curve: bool) -> bool {
+    if on_curve {
+        is_non_monotonic_span1(vals)
+    } else {
+        let (Some(&min_v), Some(&max_v)) = (vals.iter().min(), vals.iter().max()) else {
+            return false;
+        };
+        i32::from(max_v) - i32::from(min_v) == 1
+    }
+}
+
+/// Synchronized sub-EM rounding jitter snap across all variable masters: on-curve vertices snap
+/// only on non-monotonic 1-EM rounding oscillation (preserving monotonic 1-EM thin stroke growth);
+/// off-curve cubic handles snap whenever the full span is 1 EM (<= 0.44 EM interior shift).
+/// Runs on absolute vertices before relative differencing so there is zero cumulative drift.
+fn snap_static_master_jitter_synced(contours: &mut [QuantContour], def_idx: usize) {
+    let m_count = contours.len();
+    if m_count <= 1 {
+        return;
+    }
+    let seg_len = contours[0].segs.len();
+    if contours.iter().any(|c| c.segs.len() != seg_len) {
+        return;
+    }
+
+    let mut vals = Vec::with_capacity(m_count);
+
+    let mut snap_all =
+        |contours: &mut [QuantContour], get: fn(&QuantContour) -> i16, set: fn(&mut QuantContour, i16)| {
+            vals.clear();
+            for c in contours.iter() {
+                vals.push(get(c));
+            }
+            if should_snap_jitter(&vals, true) {
+                let def_v = get(&contours[def_idx]);
+                for c in contours.iter_mut() {
+                    set(c, def_v);
+                }
+            }
+        };
+
+    snap_all(contours, |c| c.start.x, |c, v| c.start.x = v);
+    snap_all(contours, |c| c.start.y, |c, v| c.start.y = v);
+
+    let mut snap_seg_coord = |contours: &mut [QuantContour],
+                              s_idx: usize,
+                              on_curve: bool,
+                              get: fn(&QuantSeg) -> Option<i16>,
+                              set: fn(&mut QuantSeg, i16)| {
+        vals.clear();
+        for c in contours.iter() {
+            let Some(v) = get(&c.segs[s_idx]) else {
+                return;
+            };
+            vals.push(v);
+        }
+        if should_snap_jitter(&vals, on_curve) {
+            let Some(def_v) = get(&contours[def_idx].segs[s_idx]) else {
+                return;
+            };
+            for c in contours.iter_mut() {
+                set(&mut c.segs[s_idx], def_v);
+            }
+        }
+    };
+
+    for s_idx in 0..seg_len {
+        match contours[0].segs[s_idx] {
+            QuantSeg::Line(_) => {
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    true,
+                    |s| match *s {
+                        QuantSeg::Line(p) => Some(p.x),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Line(p) = s {
+                            p.x = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    true,
+                    |s| match *s {
+                        QuantSeg::Line(p) => Some(p.y),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Line(p) = s {
+                            p.y = v;
+                        }
+                    },
+                );
+            }
+            QuantSeg::Curve(..) => {
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    false,
+                    |s| match *s {
+                        QuantSeg::Curve(c1, _, _) => Some(c1.x),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(c1, _, _) = s {
+                            c1.x = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    false,
+                    |s| match *s {
+                        QuantSeg::Curve(c1, _, _) => Some(c1.y),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(c1, _, _) = s {
+                            c1.y = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    false,
+                    |s| match *s {
+                        QuantSeg::Curve(_, c2, _) => Some(c2.x),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(_, c2, _) = s {
+                            c2.x = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    false,
+                    |s| match *s {
+                        QuantSeg::Curve(_, c2, _) => Some(c2.y),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(_, c2, _) = s {
+                            c2.y = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    true,
+                    |s| match *s {
+                        QuantSeg::Curve(_, _, p3) => Some(p3.x),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(_, _, p3) = s {
+                            p3.x = v;
+                        }
+                    },
+                );
+                snap_seg_coord(
+                    contours,
+                    s_idx,
+                    true,
+                    |s| match *s {
+                        QuantSeg::Curve(_, _, p3) => Some(p3.y),
+                        _ => None,
+                    },
+                    |s, v| {
+                        if let QuantSeg::Curve(_, _, p3) = s {
+                            p3.y = v;
+                        }
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// Full CFF2 synchronized post-quantization outline hygiene across all variable masters: static
+/// master jitter snap, handle axis snap, synced cleanup, synced hairpin/needle collapse, and
+/// synced canonical start rotation.
+pub(crate) fn hygiene_quant_contours_synced(
+    contours: &mut [QuantContour],
+    def_idx: usize,
+    upem: u16,
+) {
+    snap_static_master_jitter_synced(contours, def_idx);
+    snap_quant_handles_synced(contours, upem);
+    cleanup_quant_contours_synced(contours);
+    if collapse_quant_hairpins_synced(contours, upem) {
+        cleanup_quant_contours_synced(contours);
+    }
+    canonicalize_quant_contour_start_synced(contours, def_idx);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2221,5 +2808,140 @@ mod tests {
         let masks = vec![vec![0x01], vec![0x02], vec![0x01], vec![0x02]];
         let order = compute_contour_order(&mask_contours, Some(&masks), Some(&masks));
         assert_eq!(order, vec![0, 2, 1, 3]);
+    }
+
+    #[test]
+    fn synced_hygiene_snaps_handles_collapses_hairpins_and_rotates_start_uniformly() {
+        // 4 masters with near-axis handles, an exact needle hairpin, and a diagonal closing line.
+        let mk = |w: i16, dy_off: i16| QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Curve(
+                    IPoint { x: 140, y: 100 + dy_off },
+                    IPoint { x: 200 + w - 1, y: 160 },
+                    IPoint { x: 200 + w, y: 200 },
+                ),
+                QuantSeg::Line(IPoint { x: 200 + w + 8, y: 200 }),
+                QuantSeg::Line(IPoint { x: 200 + w, y: 200 }),
+                QuantSeg::Line(IPoint { x: 200 + w, y: 300 }),
+                QuantSeg::Line(IPoint { x: 100, y: 100 }),
+            ],
+        };
+
+        let mut masters = vec![mk(0, 1), mk(4, 1), mk(8, -1), mk(16, 1)];
+        hygiene_quant_contours_synced(&mut masters, 1, 1000);
+        let ref_len = masters[0].segs.len();
+        for (m, c) in masters.iter().enumerate() {
+            assert_eq!(c.segs.len(), ref_len, "master {m} segment count diverged");
+            let QuantSeg::Curve(c1, c2, p3) = c.segs[0] else {
+                panic!("master {m} expected Curve at seg 0");
+            };
+            assert_eq!(c1.y, c.start.y, "master {m} incoming handle y should snap");
+            assert_eq!(c2.x, p3.x, "master {m} outgoing handle x should snap");
+            assert!(!c.segs.iter().any(|s| matches!(s, QuantSeg::Line(p) if p.x > 200 + 16)));
+        }
+
+        // Outlier master with off-axis handle (dy=4) blocks desynchronized snap across all masters.
+        let mut guarded = vec![mk(0, 1), mk(4, 4), mk(8, 1), mk(16, 1)];
+        snap_quant_handles_synced(&mut guarded, 1000);
+        for (m, c) in guarded.iter().enumerate() {
+            let QuantSeg::Curve(c1, _, _) = c.segs[0] else {
+                panic!("master {m} expected Curve");
+            };
+            assert_ne!(
+                c1.y, c.start.y,
+                "master {m} incoming handle should NOT snap when outlier master exceeds snap tol"
+            );
+        }
+
+        // Start rotation places the costliest shared explicit line as the free implicit close.
+        let mk_rot = |dx: i16| QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 100 + dx + 450, y: 270 }), // diagonal 2-arg costly line
+                QuantSeg::Curve(
+                    IPoint { x: 560 + dx, y: 290 },
+                    IPoint { x: 550 + dx, y: 340 },
+                    IPoint { x: 520 + dx, y: 360 },
+                ),
+                QuantSeg::Curve(
+                    IPoint { x: 400 + dx, y: 380 },
+                    IPoint { x: 200 + dx, y: 250 },
+                    IPoint { x: 100, y: 100 },
+                ),
+            ],
+        };
+        let mut rot_masters = vec![mk_rot(0), mk_rot(10), mk_rot(20), mk_rot(30)];
+        canonicalize_quant_contour_start_synced(&mut rot_masters, 1);
+        for (m, c) in rot_masters.iter().enumerate() {
+            assert_eq!(c.segs.len(), 2, "master {m} diagonal line should become implicit close");
+            assert!(
+                c.segs.iter().all(|s| matches!(s, QuantSeg::Curve(..))),
+                "master {m} should keep unbroken curve chain"
+            );
+        }
+    }
+
+    #[test]
+    fn static_master_jitter_snaps_span_1_and_preserves_span_2() {
+        let mk = |sx: i16, sy: i16, lx: i16, ly: i16, c1x: i16, p3y: i16| QuantContour {
+            start: IPoint { x: sx, y: sy },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: lx, y: ly }),
+                QuantSeg::Curve(
+                    IPoint { x: c1x, y: 310 },
+                    IPoint { x: 290, y: 320 },
+                    IPoint { x: 300, y: p3y },
+                ),
+            ],
+        };
+        // start.x: non-monotonic span=1 ([101, 100, 100, 101]) -> snap all to def_idx (1) = 100
+        // start.y: span=2 ([199, 200, 200, 201]) -> preserve!
+        // seg0.x:  non-monotonic span=1 ([250, 251, 251, 250]) -> snap all to def_idx (1) = 251
+        // seg0.y:  span=2 ([400, 400, 401, 402]) -> preserve!
+        // seg1.c1.x (off-curve): monotonic span=1 ([280, 280, 281, 281]) -> snap all to def_idx (1) = 280
+        // seg1.p3.y (on-curve):  monotonic span=1 ([300, 300, 301, 301]) -> preserve!
+        let mut cs = vec![
+            mk(101, 199, 250, 400, 280, 300),
+            mk(100, 200, 251, 400, 280, 300),
+            mk(100, 200, 251, 401, 281, 301),
+            mk(101, 201, 250, 402, 281, 301),
+        ];
+        snap_static_master_jitter_synced(&mut cs, 1);
+        assert!(cs.iter().all(|c| c.start.x == 100));
+        assert_eq!(
+            cs.iter().map(|c| c.start.y).collect::<Vec<_>>(),
+            vec![199, 200, 200, 201]
+        );
+        for (m, c) in cs.iter().enumerate() {
+            let QuantSeg::Line(p) = c.segs[0] else {
+                unreachable!();
+            };
+            assert_eq!(p.x, 251, "master {m} seg0.x non-monotonic span=1 should snap to def=251");
+        }
+        let ys: Vec<i16> = cs
+            .iter()
+            .map(|c| match c.segs[0] {
+                QuantSeg::Line(p) => p.y,
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(ys, vec![400, 400, 401, 402]);
+        let c1xs: Vec<i16> = cs
+            .iter()
+            .map(|c| match c.segs[1] {
+                QuantSeg::Curve(c1, _, _) => c1.x,
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(c1xs, vec![280, 280, 280, 280]);
+        let p3ys: Vec<i16> = cs
+            .iter()
+            .map(|c| match c.segs[1] {
+                QuantSeg::Curve(_, _, p3) => p3.y,
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(p3ys, vec![300, 300, 301, 301]);
     }
 }
