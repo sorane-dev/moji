@@ -17,25 +17,7 @@ pub fn analyze<'a>(src: &'a [ExpandedStroke], params: &MinchoParams) -> Vec<Anal
 /// Pressure along stems, across hairlines, serif scale, hook reach and
 /// release at the end of a sweep. 0 is the exact unmodified Regular.
 pub fn draw(a: &AnalyzedStroke, params: &MinchoParams, delta: Controls) -> BezPath {
-    let mut p = *params;
-    let [vert, horiz, serif, hook, sweep] = delta;
-    p.vert_half_w *= 1. + vert;
-    p.curve_half_w *= 1. + vert;
-    p.dot_start_w *= 1. + vert;
-    p.dot_end_w *= 1. + vert;
-    p.right_sweep_start_w *= 1. + vert;
-    p.right_sweep_max_w *= 1. + vert;
-    p.horiz_half_w *= 1. + horiz;
-    p.uroko_w *= 1. + serif;
-    p.uroko_h *= 1. + serif;
-    p.hook_left_dx *= 1. + hook;
-    p.hook_left_dy *= 1. + hook;
-    p.hook_up_dx *= 1. + hook;
-    p.hook_up_dy *= 1. + hook;
-    p.sweep_taper_exp *= 1. + sweep;
-    p.sweep_tip_w *= 1. + sweep;
-    p.right_sweep_foot_len *= 1. + sweep;
-    p.right_sweep_foot_drop *= 1. + sweep;
+    let p = crate::variable::mincho_params_with_controls(params, delta);
     render_analyzed_stroke(a, &p)
 }
 

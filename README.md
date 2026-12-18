@@ -26,12 +26,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## フォント配布（文選明朝・文選ゴシック Pan-CJK）
 
-[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。再現ビルドとリリースパッケージの生成手順は次の通りです。
+[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。`v0.2.0` 以降は `mincho-v7-bunsen`（仮名フレーミング・幅比）・プロポーショナル欧文ベースライン正規化・`bunsen-aesthetic` 共通部首プロファイル・Bold/4-Master VF コンテクスチュアル仕上げ・CFF1 4-pass ネストサブルーチン圧縮・`moji-kage intrinsic-audit` 7 軸独立品質ゲート（全 4 OTC × 3 フェイス）が標準で有効です。再現ビルドとリリースパッケージの生成手順は次の通りです。
 
 ```sh
-scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --out /tmp/stage24
-scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --out /tmp/stage24
-python3 scripts/package_bunsen_release.py --version bunsen-v0.1.0 --stage-dir /tmp/stage24 --out /tmp/release
+scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.2.0" --out /tmp/stage24
+scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.2.0" --out /tmp/stage24
+python3 scripts/package_bunsen_release.py --version bunsen-v0.2.0 --stage-dir /tmp/stage24 --out /tmp/release
 ```
 
 ## 設計書の書式

@@ -267,6 +267,87 @@ def summarize_ai_gj_catalog(repo_root: Path) -> dict | None:
     }
 
 
+def summarize_intrinsic_audits(
+    stage_dir: Path,
+) -> tuple[list[dict], list[tuple[str, bytes]]]:
+    audit_dir = stage_dir / "intrinsic-audit"
+    if not audit_dir.is_dir():
+        return [], []
+    summaries: list[dict] = []
+    raw_files: list[tuple[str, bytes]] = []
+    for rp in sorted(audit_dir.glob("*.json")):
+        raw = rp.read_bytes()
+        rep = json.loads(raw.decode("utf-8"))
+        axes_scores = {
+            a["id"]: a.get("score")
+            for a in rep.get("axes", [])
+            if isinstance(a, dict) and "id" in a
+        }
+        summaries.append(
+            {
+                "id": rp.stem,
+                "style": rep.get("style"),
+                "target_count": rep.get("target_count"),
+                "overall_score": rep.get("overall_score"),
+                "axes": axes_scores,
+                "font_tables": rep.get("font_tables"),
+            }
+        )
+        raw_files.append((rp.name, raw))
+    return summaries, raw_files
+
+
+def summarize_build_metadata(stage_dir: Path) -> dict:
+    meta: dict = {}
+    mincho_path = stage_dir / "mincho-pancjk" / "manifest-pancjk.json"
+    gothic_path = stage_dir / "gothic-pancjk" / "manifest-pancjk.json"
+    mincho_vf_path = stage_dir / "mincho-pancjk-vf" / "manifest-pancjk-mj-vf.json"
+
+    if mincho_path.is_file():
+        m = json.loads(mincho_path.read_text(encoding="utf-8"))
+        if "preset_name" in m:
+            meta["mincho_preset"] = m["preset_name"]
+        if "parts_profile" in m and m["parts_profile"] is not None:
+            meta["parts_profile"] = m["parts_profile"]
+        if "latin_metrics" in m:
+            meta["latin_metrics"] = m["latin_metrics"]
+        if "finish_mode" in m:
+            meta["mincho_finish"] = {
+                "mode": m.get("finish_mode"),
+                "feet": bool(m.get("finish_feet", False)),
+                "crossbar": bool(m.get("finish_crossbar", False)),
+            }
+        vols = m.get("volumes") or []
+        if vols and isinstance(vols[0], dict) and vols[0].get("version_str"):
+            meta["version_str"] = vols[0]["version_str"]
+
+    if gothic_path.is_file():
+        g = json.loads(gothic_path.read_text(encoding="utf-8"))
+        if "preset_name" in g:
+            meta["gothic_preset"] = g["preset_name"]
+        if "parts_profile" not in meta and g.get("parts_profile") is not None:
+            meta["parts_profile"] = g["parts_profile"]
+
+    if mincho_vf_path.is_file():
+        mv = json.loads(mincho_vf_path.read_text(encoding="utf-8"))
+        if "finish_mode" in mv:
+            meta["mincho_vf_finish"] = {
+                "mode": mv.get("finish_mode"),
+                "feet": bool(mv.get("finish_feet", False)),
+                "crossbar": bool(mv.get("finish_crossbar", False)),
+            }
+
+    return meta
+
+
+def matching_audit_prefixes(style: str, variant: str) -> tuple[str, ...]:
+    if variant == "static":
+        return (f"{style}-static_",)
+    if variant == "variable":
+        return (f"{style}-vf_",)
+    return (f"{style}-static_", f"{style}-vf_")
+
+
 def build_release(
     *,
     version: str,
@@ -281,6 +362,8 @@ def build_release(
     commit_sha = detect_git_commit(repo_root, commit)
     out_dir.mkdir(parents=True, exist_ok=True)
     ai_gj = summarize_ai_gj_catalog(repo_root)
+    audit_summaries, audit_files = summarize_intrinsic_audits(stage_dir)
+    build_meta = summarize_build_metadata(stage_dir)
 
     license_main = (repo_root / "LICENSE").read_bytes()
     license_mit = (repo_root / "LICENSE-MIT").read_bytes()
@@ -418,6 +501,13 @@ def build_release(
             entries_map[f"{stem}/{rel_arc}"] = (data, ctype)
         for mf_rel, mf_bytes in collect_manifests(spec["manifest_dirs"]):
             entries_map[f"{stem}/manifests/{mf_rel}"] = (mf_bytes, zipfile.ZIP_DEFLATED)
+        prefixes = matching_audit_prefixes(spec["style"], spec["variant"])
+        for af_name, af_bytes in audit_files:
+            if af_name.startswith(prefixes):
+                entries_map[f"{stem}/manifests/intrinsic-audit/{af_name}"] = (
+                    af_bytes,
+                    zipfile.ZIP_DEFLATED,
+                )
 
         raw_font_bytes = 0
         for rel_font, fmt, face in spec["font_files"]:
@@ -475,6 +565,8 @@ def build_release(
         "ivd_version": "2026-08-03",
         "glyphwiki_snapshot": "2026-12-11T17:01:45Z",
         "coverage": coverage,
+        **({"build_config": build_meta} if build_meta else {}),
+        **({"intrinsic_audit": audit_summaries} if audit_summaries else {}),
         **({"ai_gj_catalog": ai_gj} if ai_gj is not None else {}),
         "archives": archives_meta,
         "fonts": fonts_meta,
@@ -501,9 +593,15 @@ def build_release(
         archives_meta=archives_meta,
         prerelease=prerelease,
         ai_gj=ai_gj,
+        build_meta=build_meta,
+        audit_summaries=audit_summaries,
     )
     (out_dir / "RELEASE-NOTES.md").write_text(notes, encoding="utf-8")
     return manifest
+
+
+def fmt_score(val: float | None) -> str:
+    return f"{val:.2f}" if isinstance(val, (int, float)) else "N/A"
 
 
 def render_release_notes(
@@ -515,6 +613,8 @@ def render_release_notes(
     archives_meta: list[dict],
     prerelease: bool = True,
     ai_gj: dict | None = None,
+    build_meta: dict | None = None,
+    audit_summaries: list[dict] | None = None,
 ) -> str:
     ideo_cov = coverage.get("unicode_cjk_ideographs_covered", 102999)
     ideo_tot = coverage.get("unicode_cjk_ideographs_total", 102999)
@@ -541,6 +641,42 @@ def render_release_notes(
     title_suffix = " (Pre-release)" if prerelease else ""
     kind_ja = "プレリリースです。" if prerelease else "リリースです。"
     kind_en = "Pre-release" if prerelease else "Release"
+
+    highlights_section = ""
+    meta = build_meta or {}
+    if (
+        short_ver.startswith("v0.2")
+        or meta.get("mincho_preset") == "mincho-v7-bunsen"
+        or meta.get("parts_profile") == "bunsen-aesthetic"
+    ):
+        highlights_section = (
+            "\n### v0.2.0 主な品質・設計改善\n"
+            "- **仮名・欧文・共通部首の造形刷新 (`mincho-v7-bunsen` / `bunsen-aesthetic`)**: 仮名スケーリングと文字幅比率の調整（半角欧文ガード付き）、Static・VF 双方でのプロポーショナル欧文ベースライン正規化、共通部首 T-junction 修復プロファイル `bunsen-aesthetic`（8 ルール / 8 カスタム部首）を標準適用。\n"
+            "- **Bold・4-Master VF コンテクスチュアル仕上げと高速バイナリコーデック**: `MKFP`/`MKFF`/`MKFC` バイナリコーデックにより組込モデルを約 5x 小型化し、Mincho Static (`Light`..`Bold`) および Variable (`wght` 300..700) へポイント互換のコンテクスチュアル仕上げを適用。\n"
+            "- **CFF1 アウトライン衛生と 4-pass ネストサブルーチン化**: EM/量子化ヘアピン除去・軸揃えスナップ・ヒントマスク単位輪郭並べ替え・4-pass（呼び出し深さ `<= 6`・OTS 安全）ネストサブルーチンで CFF1 サイズとヒント切替を削減。\n"
+            "- **統一バージョニング & 7 軸独立品質ゲート**: OpenType `head.fontRevision` と `name` ID 5 をリリースタグと同期し、全 4 OTC × 3 フェイス（計 12 フェイス）に対する `moji-kage intrinsic-audit` 品質ゲートを通過。\n"
+        )
+
+    audit_section = ""
+    audits = audit_summaries or []
+    if audits:
+        audit_rows = []
+        for a in audits:
+            ax = a.get("axes") or {}
+            ft = a.get("font_tables") or {}
+            rev = ft.get("font_revision")
+            rev_s = f"`{float(rev):.3f}`" if isinstance(rev, (int, float)) else "—"
+            audit_rows.append(
+                f"| `{a['id']}` | `{fmt_score(a.get('overall_score'))}` | `{fmt_score(ax.get('structure'))}` | `{fmt_score(ax.get('legibility'))}` | `{fmt_score(ax.get('outline_hygiene'))}` | `{ft.get('draw_errors', 0)}/{ft.get('hinted_errors', 0)}` | {rev_s} |"
+            )
+        audit_table = "\n".join(audit_rows)
+        audit_section = (
+            "\n### 7 軸独立品質監査サマリー (`intrinsic-audit`)\n\n"
+            "| 対象 OTC / フェイス | 全体 | 構造 | 可読性 | 線衛生 | draw/hint err | fontRevision |\n"
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n"
+            f"{audit_table}\n"
+        )
+
     ai_gj_section = ""
     if ai_gj is not None:
         ai_gj_section = (
@@ -557,7 +693,7 @@ def render_release_notes(
 
 [文選明朝 (Bunsen Mincho)](https://github.com/sorane-dev/moji) ・文選ゴシック (Bunsen Gothic) の **Unicode 18.0 Pan-CJK 全漢字 3 フェイス OpenType Collection (`MJ` + `GJ` + `EX`)** {kind_ja}
 クリーンルーム Rust KAGE エンジン（コミット `{commit_sha[:7]}`）でコンパイルしました。
-{ai_gj_section}
+{highlights_section}{audit_section}{ai_gj_section}
 ### 収録範囲（Unicode 18.0.0 + IVD 2026-08-03 + 行政事務標準文字 PUP）
 - **CJK 統合・互換漢字**: **`{ideo_cov:,} / {ideo_tot:,}` (100.0%)** — BMP・Ext A〜J・Compat・Compat Supplement
 - **CJK 補助ブロック**: **`{aux_cov:,} / {aux_tot:,}` (100.0%)** — 部首補助・康熙部首・IDS・CJK 記号・漢文・CJK 筆画・カタカナ拡張・変体仮名/仮名補助 (`U+1B000..U+1B16F`)

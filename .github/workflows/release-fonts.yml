@@ -103,6 +103,87 @@ jobs:
             "$stage/gothic-pancjk-vf/BunsenGothic-GJ-VF.otf" \
             "$stage/gothic-pancjk-vf/BunsenGothic-EX-VF.otf"
 
+      - name: Run 7-axis intrinsic quality gate on Pan-CJK OTCs
+        run: |
+          stage="$RUNNER_TEMP/stage24-pancjk"
+          audit_dir="$stage/intrinsic-audit"
+          mkdir -p "$audit_dir"
+
+          declare -A FACE_MAP=([0]=mj [1]=gj [2]=ex)
+          run_otc_audit() {
+            local key="$1"
+            local st="$2"
+            local otc="$3"
+            for fi in 0 1 2; do
+              local face="${FACE_MAP[$fi]}"
+              ./target/release/moji-kage intrinsic-audit \
+                --font "$otc" \
+                --face-index "$fi" \
+                --style "$st" \
+                --max-glyphs 400 \
+                --aperture-limit 120 \
+                --out-json "$audit_dir/${key}_${face}.json"
+            done
+          }
+
+          run_otc_audit "mincho-static" "mincho" "$stage/mincho-pancjk/BunsenMincho-PanCJK.otc"
+          run_otc_audit "gothic-static" "gothic" "$stage/gothic-pancjk/BunsenGothic-PanCJK.otc"
+          run_otc_audit "mincho-vf" "mincho" "$stage/mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc"
+          run_otc_audit "gothic-vf" "gothic" "$stage/gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc"
+
+          python3 - "$audit_dir" "${{ inputs.version }}" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          audit_dir = Path(sys.argv[1])
+          raw_ver = sys.argv[2]
+          font_ver = raw_ver.removeprefix("bunsen-").lstrip("vV")
+          expected_version_str = f"Version {font_ver}"
+          parts = [int(x) for x in font_ver.split(".")]
+          major, minor = parts[0], parts[1]
+          patch = parts[2] if len(parts) > 2 else 0
+          expected_rev = (
+              major + minor * 0.1 + min(patch, 99) * 0.001
+              if minor < 10
+              else major + min(minor, 999) * 0.001
+          )
+
+          reports = sorted(audit_dir.glob("*.json"))
+          assert len(reports) == 12, f"Expected 12 intrinsic-audit reports, found {len(reports)}"
+          failures = []
+          for rp in reports:
+              rep = json.loads(rp.read_text(encoding="utf-8"))
+              ft = rep.get("font_tables") or {}
+              axes = {a["id"]: a for a in rep.get("axes", [])}
+              hyg_m = (axes.get("outline_hygiene") or {}).get("metrics") or {}
+              if rep.get("target_count", 0) <= 0:
+                  failures.append(f"{rp.name}: target_count={rep.get('target_count')}")
+              if ft.get("draw_errors", 1) != 0:
+                  failures.append(f"{rp.name}: draw_errors={ft.get('draw_errors')}")
+              if ft.get("hinted_errors", 1) != 0:
+                  failures.append(f"{rp.name}: hinted_errors={ft.get('hinted_errors')}")
+              if ft.get("version_str") != expected_version_str:
+                  failures.append(
+                      f"{rp.name}: version_str={ft.get('version_str')!r} != {expected_version_str!r}"
+                  )
+              rev = ft.get("font_revision")
+              if rev is None or abs(float(rev) - expected_rev) >= 0.005:
+                  failures.append(f"{rp.name}: font_revision={rev!r} != {expected_rev!r}")
+              if hyg_m.get("non_finite_glyphs", 1) != 0:
+                  failures.append(f"{rp.name}: non_finite_glyphs={hyg_m.get('non_finite_glyphs')}")
+              if hyg_m.get("open_subpath_glyphs", 1) != 0:
+                  failures.append(f"{rp.name}: open_subpath_glyphs={hyg_m.get('open_subpath_glyphs')}")
+              if float(rep.get("overall_score", 0.0)) < 50.0:
+                  failures.append(f"{rp.name}: overall_score={rep.get('overall_score')} < 50.0")
+              print(
+                  f"Gate OK {rp.name}: style={rep.get('style')} overall={rep.get('overall_score'):.2f} "
+                  f"targets={rep.get('target_count')} rev={rev} ver={ft.get('version_str')!r}"
+              )
+          if failures:
+              raise SystemExit("7-axis intrinsic release gate failed:\n  " + "\n  ".join(failures))
+          PY
+
       - name: Package & verify release bundles
         run: |
           orig="$RUNNER_TEMP/moji-originals"
