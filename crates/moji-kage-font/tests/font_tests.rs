@@ -2965,3 +2965,231 @@ fn cff2_simplify_and_subroutinize_preserve_outlines_across_all_weights() {
         );
     }
 }
+
+#[cfg(feature = "verify-raster")]
+#[test]
+fn axis2_hygiene_and_nested_subrs_preserve_outlines_and_shrink_cff1() {
+    use kurbo::BezPath;
+    use moji_kage_font::{
+        CffHinting, CffKeying, FontMetrics, build_otf, verify_font_raster_parity_by_gid,
+        verify_font_with_gids,
+    };
+    use read_fonts::FontRef;
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::outline::{
+        DrawSettings, Engine, HintingInstance, HintingOptions, OutlinePen, SmoothMode,
+    };
+
+    #[derive(Default, PartialEq, Debug)]
+    struct CmdLog(Vec<(u8, Vec<i32>)>);
+
+    impl OutlinePen for CmdLog {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((0, vec![(x * 1000.0).round() as i32, (y * 1000.0).round() as i32]));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.0
+                .push((1, vec![(x * 1000.0).round() as i32, (y * 1000.0).round() as i32]));
+        }
+        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+            self.0.push((
+                2,
+                vec![
+                    (cx0 * 1000.0).round() as i32,
+                    (cy0 * 1000.0).round() as i32,
+                    (x * 1000.0).round() as i32,
+                    (y * 1000.0).round() as i32,
+                ],
+            ));
+        }
+        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+            self.0.push((
+                3,
+                vec![
+                    (cx0 * 1000.0).round() as i32,
+                    (cy0 * 1000.0).round() as i32,
+                    (cx1 * 1000.0).round() as i32,
+                    (cy1 * 1000.0).round() as i32,
+                    (x * 1000.0).round() as i32,
+                    (y * 1000.0).round() as i32,
+                ],
+            ));
+        }
+        fn close(&mut self) {
+            self.0.push((4, Vec::new()));
+        }
+    }
+
+    // Translated & phase-rotated KAGE-space curves/boxes sharing repeating contours across FDs.
+    let push_box = |p: &mut BezPath, dx: f64, dy: f64, rot: usize| {
+        let mut pts = [
+            (25.0 + dx, 30.0 + dy),
+            (65.0 + dx, 30.0 + dy),
+            (65.0 + dx, 95.0 + dy),
+            (25.0 + dx, 95.0 + dy),
+        ];
+        pts.rotate_left(rot % 4);
+        p.move_to(pts[0]);
+        for pt in &pts[1..] {
+            p.line_to(*pt);
+        }
+        p.close_path();
+    };
+    let push_curved_wing = |p: &mut BezPath, dx: f64, dy: f64| {
+        p.move_to((100.0 + dx, 40.0 + dy));
+        // Near-axis control handle on outgoing leg -> exercises snap_quant_handles
+        p.curve_to(
+            (116.0 + dx, 40.15 + dy),
+            (132.0 + dx, 65.0 + dy),
+            (132.0 + dx, 100.0 + dy),
+        );
+        p.curve_to(
+            (132.0 + dx, 130.0 + dy),
+            (115.0 + dx, 155.0 + dy),
+            (100.0 + dx, 160.0 + dy),
+        );
+        p.line_to((86.0 + dx, 154.0 + dy));
+        p.curve_to(
+            (102.0 + dx, 135.0 + dy),
+            (110.0 + dx, 110.0 + dy),
+            (110.0 + dx, 80.0 + dy),
+        );
+        p.line_to((86.0 + dx, 46.0 + dy));
+        p.close_path();
+    };
+
+    let glyph_specs: &[(&str, char, u16, f64, f64, usize, bool)] = &[
+        ("c1", '一', 1000, 0.0, 0.0, 0, false),
+        ("c2", '丁', 1000, 12.0, 8.0, 2, false),
+        ("c3", '七', 1000, 24.0, -4.0, 1, true),
+        ("c4", '万', 1000, -6.0, 10.0, 3, true),
+        ("k1", 'あ', 1000, 6.0, 4.0, 2, false),
+        ("h1", 'A', 500, 0.0, 0.0, 1, false),
+    ];
+
+    let entries: Vec<GlyphEntry> = glyph_specs
+        .iter()
+        .enumerate()
+        .map(|(i, &(nm, ch, aw, dx, dy, rot, flip_order))| {
+            let mut p = BezPath::new();
+            if flip_order {
+                push_curved_wing(&mut p, dx, dy);
+                push_box(&mut p, dx, dy, rot);
+            } else {
+                push_box(&mut p, dx, dy, rot);
+                push_curved_wing(&mut p, dx, dy);
+            }
+            if i % 2 == 1 {
+                push_box(&mut p, dx + 20.0, dy + 65.0, (rot + 1) % 4);
+            }
+            GlyphEntry {
+                name: nm.to_string(),
+                path: p,
+                codepoints: vec![ch],
+                advance_width: Some(aw),
+                advance_height: Some(1000),
+                has_overlaps: Some(false),
+            }
+        })
+        .collect();
+
+    let plain_opts = FontBuildOptions {
+        metrics: FontMetrics::cff_default(),
+        cff_keying: CffKeying::Cid,
+        cff_hinting: CffHinting::Auto,
+        cff_simplify: true,
+        cff_subroutinize: false,
+        ..Default::default()
+    };
+    let mut subr_opts = plain_opts.clone();
+    subr_opts.cff_subroutinize = true;
+
+    let otf_plain = build_otf(&entries, &[], &plain_opts).unwrap();
+    let otf_subr = build_otf(&entries, &[], &subr_opts).unwrap();
+    assert!(
+        otf_subr.len() < otf_plain.len(),
+        "expected nested subr OTF ({} B) < plain OTF ({} B)",
+        otf_subr.len(),
+        otf_plain.len()
+    );
+
+    let gids: Vec<(char, u16)> = glyph_specs
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, ch, ..))| (ch, (i + 1) as u16))
+        .collect();
+    let v = verify_font_with_gids(&otf_subr, &gids, &[]).unwrap();
+    assert_eq!(v.checked_cmap_ok, glyph_specs.len());
+    assert_eq!(v.outline_draw_errors, 0);
+    assert_eq!(v.hinted_draw_errors, 0);
+    let ch = v.cff_hinting.expect("expected CFF hinting report");
+    assert!(ch.global_subrs + ch.local_subrs_total > 0);
+
+    let f_plain = FontRef::new(&otf_plain).unwrap();
+    let f_subr = FontRef::new(&otf_subr).unwrap();
+    let o_plain = f_plain.outline_glyphs();
+    let o_subr = f_subr.outline_glyphs();
+    let h_plain = HintingInstance::new(
+        &o_plain,
+        Size::new(14.0),
+        LocationRef::default(),
+        HintingOptions {
+            engine: Engine::Interpreter,
+            target: SmoothMode::Normal.into(),
+        },
+    )
+    .unwrap();
+    let h_subr = HintingInstance::new(
+        &o_subr,
+        Size::new(14.0),
+        LocationRef::default(),
+        HintingOptions {
+            engine: Engine::Interpreter,
+            target: SmoothMode::Normal.into(),
+        },
+    )
+    .unwrap();
+
+    for gid_u16 in 0..=entries.len() as u16 {
+        let gid = skrifa::GlyphId::from(gid_u16);
+        let (mut u_a, mut u_b) = (CmdLog::default(), CmdLog::default());
+        o_plain
+            .get(gid)
+            .unwrap()
+            .draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut u_a)
+            .unwrap();
+        o_subr
+            .get(gid)
+            .unwrap()
+            .draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut u_b)
+            .unwrap();
+        assert_eq!(u_a, u_b, "unhinted outline mismatch at gid={gid_u16}");
+
+        let (mut h_a, mut h_b) = (CmdLog::default(), CmdLog::default());
+        o_plain
+            .get(gid)
+            .unwrap()
+            .draw(DrawSettings::hinted(&h_plain, false), &mut h_a)
+            .unwrap();
+        o_subr
+            .get(gid)
+            .unwrap()
+            .draw(DrawSettings::hinted(&h_subr, false), &mut h_b)
+            .unwrap();
+        assert_eq!(h_a, h_b, "hinted 14ppem outline mismatch at gid={gid_u16}");
+    }
+
+    let samples: Vec<(u16, &str, &BezPath)> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| ((i + 1) as u16, e.name.as_str(), &e.path))
+        .collect();
+    let parity = verify_font_raster_parity_by_gid(&otf_subr, &samples, 128).unwrap();
+    assert!(
+        parity.min_iou >= 0.96,
+        "raster parity min_iou too low after Axis 2 hygiene/subr: {:.4}",
+        parity.min_iou
+    );
+}

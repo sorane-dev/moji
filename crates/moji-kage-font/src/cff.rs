@@ -21,7 +21,7 @@ pub enum CffKeying {
 use crate::cff_hint::{
     CffHinting, CffPrivateHintParams, CffStem, GlyphCffHints, compute_glyph_cff_hints,
 };
-use crate::cff_simplify::{cleanup_quant_contour, simplify_em_subpath};
+use crate::cff_simplify::{compute_contour_order, hygiene_quant_contour, simplify_em_subpath};
 use crate::metrics::FontMetrics;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -174,6 +174,59 @@ pub fn bezpath_to_cff_glyph_configured(
     )
 }
 
+fn reorder_contours_and_hints(
+    contours: &mut Vec<QuantContour>,
+    hints: Option<&mut GlyphCffHints>,
+) {
+    let n = contours.len();
+    if n <= 1 {
+        return;
+    }
+    let order = match hints.as_deref() {
+        Some(h) if h.uses_masks && h.has_overlap && h.contour_masks.len() == n => {
+            let mut exit_masks = h.contour_masks.clone();
+            for (c_idx, exit_mask) in exit_masks.iter_mut().enumerate() {
+                if let Some((_, ov_mask)) = h
+                    .segment_mask_overrides
+                    .iter()
+                    .filter(|&(&(c, _), _)| c == c_idx)
+                    .max_by_key(|&(&(_, seg), _)| seg)
+                {
+                    *exit_mask = ov_mask.clone();
+                }
+            }
+            compute_contour_order(contours, Some(&h.contour_masks), Some(&exit_masks))
+        }
+        _ => compute_contour_order(contours, None, None),
+    };
+
+    let mut c_slots: Vec<Option<QuantContour>> = contours.drain(..).map(Some).collect();
+    for &idx in &order {
+        contours.push(c_slots[idx].take().expect("valid contour permutation"));
+    }
+
+    if let Some(h) = hints
+        && h.contour_masks.len() == n
+    {
+        let mut m_slots: Vec<Option<Vec<u8>>> = h.contour_masks.drain(..).map(Some).collect();
+        for &idx in &order {
+            h.contour_masks
+                .push(m_slots[idx].take().expect("valid mask permutation"));
+        }
+        if !h.segment_mask_overrides.is_empty() {
+            let mut old_to_new = vec![0usize; n];
+            for (new_idx, &old_idx) in order.iter().enumerate() {
+                old_to_new[old_idx] = new_idx;
+            }
+            let old_overrides = std::mem::take(&mut h.segment_mask_overrides);
+            for ((old_c, seg), mask) in old_overrides {
+                let new_c = if old_c < n { old_to_new[old_c] } else { old_c };
+                h.segment_mask_overrides.insert((new_c, seg), mask);
+            }
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn bezpath_to_cff_glyph_with_trim(
     name: &str,
@@ -194,7 +247,8 @@ pub(crate) fn bezpath_to_cff_glyph_with_trim(
         None
     };
 
-    let (contours, bbox) = quantize_em_contours(name, path, metrics, simplify, trim_retraces)?;
+    let (mut contours, bbox) =
+        quantize_em_contours(name, path, metrics, simplify, trim_retraces)?;
     if contours.is_empty() {
         let mut cs = Vec::with_capacity(4);
         if let Some(wd) = width_delta {
@@ -210,10 +264,13 @@ pub(crate) fn bezpath_to_cff_glyph_with_trim(
         });
     }
 
-    let hints = match hinting {
+    let mut hints = match hinting {
         CffHinting::None => None,
         CffHinting::Auto => Some(compute_glyph_cff_hints(&contours, metrics.units_per_em)),
     };
+    if simplify && contours.len() > 1 {
+        reorder_contours_and_hints(&mut contours, hints.as_mut());
+    }
     let (items, hintmask_count, cntrmask_count) =
         encode_charstring_items(&contours, width_delta, hints.as_ref());
     let charstring = encode_items_to_charstring(&items);
@@ -370,7 +427,7 @@ fn quantize_em_contours(
             segs: q_segs,
         };
         if simplify {
-            cleanup_quant_contour(&mut qc);
+            hygiene_quant_contour(&mut qc, metrics.units_per_em);
         }
         if qc.segs.is_empty() {
             return Ok(());
