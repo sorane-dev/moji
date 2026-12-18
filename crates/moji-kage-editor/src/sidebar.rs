@@ -12,7 +12,9 @@ use crate::api::{
     fetch_component, fetch_gj_detail, fetch_missing_gj, fetch_static_catalog,
     fetch_static_showcase, post_derive_gj_or_ink, search_components,
 };
-use crate::state::{EditorState, MissingQueueItem, SidebarTab, render_preview_svg};
+use crate::state::{
+    EditorState, MissingQueueItem, ReviewTier, SidebarTab, render_preview_svg, sort_missing_queue,
+};
 
 fn query_param(key: &str) -> Option<String> {
     let win = web_sys::window()?;
@@ -32,6 +34,33 @@ fn query_param(key: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn ensure_full_catalog_loaded(state: EditorState) {
+    if !state.static_mode.get_untracked()
+        || state.static_catalog_loaded.get_untracked()
+        || state.static_catalog_loading.get_untracked()
+    {
+        return;
+    }
+    state.static_catalog_loading.set(true);
+    spawn_local(async move {
+        match fetch_static_catalog().await {
+            Ok(cat) => {
+                let n = cat.items.len();
+                state.merge_static_pack(cat, false);
+                state.static_catalog_loaded.set(true);
+                state.gj_queue.set(state.filtered_static_queue());
+                state.status_msg.set(format!(
+                    "全{n}件の未定義GJカタログを読込完了しました（検索・フィルタ対応）"
+                ));
+            }
+            Err(e) => {
+                state.status_msg.set(format!("全件カタログ読込エラー: {e}"));
+            }
+        }
+        state.static_catalog_loading.set(false);
+    });
 }
 
 #[component]
@@ -351,7 +380,10 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             <button
                                 class="chip"
                                 class:active=move || state.gj_status_filter.get() == "needs_review"
-                                on:click=move |_| state.gj_status_filter.set("needs_review".to_string())
+                                on:click=move |_| {
+                                    state.gj_status_filter.set("needs_review".to_string());
+                                    ensure_full_catalog_loaded(state);
+                                }
                             >"要確認"</button>
                             <button
                                 class="chip"
@@ -371,36 +403,87 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                             <button
                                 class="chip"
                                 class:active=move || state.gj_status_filter.get() == "has_comp"
-                                on:click=move |_| state.gj_status_filter.set("has_comp".to_string())
+                                on:click=move |_| {
+                                    state.gj_status_filter.set("has_comp".to_string());
+                                    ensure_full_catalog_loaded(state);
+                                }
                             >"99:部品"</button>
+                        </div>
+                        <div class="queue-controls">
+                            <div style="display:flex;gap:4px">
+                                <button
+                                    class="chip"
+                                    class:active=move || state.gj_sort_mode.get() == "priority"
+                                    on:click=move |_| {
+                                        state.gj_sort_mode.set("priority".to_string());
+                                        if state.static_mode.get_untracked() {
+                                            state.gj_queue.set(state.filtered_static_queue());
+                                        } else {
+                                            state.gj_queue.update(|q| sort_missing_queue(q, "priority"));
+                                        }
+                                    }
+                                >"優先度順"</button>
+                                <button
+                                    class="chip"
+                                    class:active=move || state.gj_sort_mode.get() == "id"
+                                    on:click=move |_| {
+                                        state.gj_sort_mode.set("id".to_string());
+                                        if state.static_mode.get_untracked() {
+                                            state.gj_queue.set(state.filtered_static_queue());
+                                        } else {
+                                            state.gj_queue.update(|q| sort_missing_queue(q, "id"));
+                                        }
+                                    }
+                                >"番号順"</button>
+                            </div>
+                            {move || {
+                                let queue = if state.static_mode.get() {
+                                    state.filtered_static_queue()
+                                } else {
+                                    state.gj_queue.get()
+                                };
+                                let total = queue.len();
+                                let active_name = state.active_gj.get().map(|g| g.figure_name);
+                                let cur_idx = active_name
+                                    .as_deref()
+                                    .and_then(|name| queue.iter().position(|it| it.figure_name == name));
+                                let pos = cur_idx.map(|i| i + 1).unwrap_or(0);
+                                let prev_item = cur_idx.and_then(|i| (i > 0).then(|| queue[i - 1].clone()));
+                                let next_item = match cur_idx {
+                                    Some(i) if i + 1 < queue.len() => Some(queue[i + 1].clone()),
+                                    None if !queue.is_empty() => Some(queue[0].clone()),
+                                    _ => None,
+                                };
+                                view! {
+                                    <div class="queue-stepper">
+                                        <span class="queue-pos">{format!("{pos} / {total}")}</span>
+                                        <button
+                                            class="chip"
+                                            disabled=prev_item.is_none()
+                                            on:click=move |_| {
+                                                if let Some(it) = prev_item.clone() {
+                                                    load_gj_item(it);
+                                                }
+                                            }
+                                        >"← 前へ"</button>
+                                        <button
+                                            class="chip"
+                                            disabled=next_item.is_none()
+                                            on:click=move |_| {
+                                                if let Some(it) = next_item.clone() {
+                                                    load_gj_item(it);
+                                                }
+                                            }
+                                        >"次へ →"</button>
+                                    </div>
+                                }
+                            }}
                         </div>
                         {move || (state.static_mode.get() && !state.static_catalog_loaded.get()).then(|| view! {
                             <button
                                 style="width:100%;margin-top:4px;font-size:11px"
                                 disabled=move || state.static_catalog_loading.get()
-                                on:click=move |_| {
-                                    if state.static_catalog_loading.get_untracked() {
-                                        return;
-                                    }
-                                    state.static_catalog_loading.set(true);
-                                    spawn_local(async move {
-                                        match fetch_static_catalog().await {
-                                            Ok(cat) => {
-                                                let n = cat.items.len();
-                                                state.merge_static_pack(cat, false);
-                                                state.static_catalog_loaded.set(true);
-                                                state.gj_queue.set(state.filtered_static_queue());
-                                                state.status_msg.set(format!(
-                                                    "全{n}件の未定義GJカタログを読込完了しました（検索・フィルタ対応）"
-                                                ));
-                                            }
-                                            Err(e) => {
-                                                state.status_msg.set(format!("全件カタログ読込エラー: {e}"));
-                                            }
-                                        }
-                                        state.static_catalog_loading.set(false);
-                                    });
-                                }
+                                on:click=move |_| ensure_full_catalog_loaded(state)
                             >
                                 {move || if state.static_catalog_loading.get() { "全2,709件カタログ読込中..." } else { "全2,709件カタログ読込" }}
                             </button>
@@ -434,6 +517,20 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                                 Some("abstain") => ("保留", "status-pill"),
                                                 _ => ("下書", "status-pill"),
                                             };
+                                            let show_tier = item.reviewer_status.as_deref() == Some("needs_review")
+                                                || item.topo_errors.unwrap_or(0) > 0;
+                                            let tier_pill = show_tier.then(|| {
+                                                let tier = item.review_tier.unwrap_or(ReviewTier::P2);
+                                                let tier_cls = match tier {
+                                                    ReviewTier::P0 => "tier-pill p0",
+                                                    ReviewTier::P1 => "tier-pill p1",
+                                                    ReviewTier::P2 => "tier-pill p2",
+                                                };
+                                                view! { <span class=tier_cls>{tier.label()}</span> }
+                                            });
+                                            let m = item.max_missing_blob.unwrap_or(0);
+                                            let e = item.max_extra_blob.unwrap_or(0);
+                                            let blob_info = (m > 18 || e > 22).then(|| format!("欠{m} 余{e}"));
                                             view! {
                                                 <div
                                                     class="queue-item"
@@ -442,9 +539,15 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                                 >
                                                     <div>
                                                         <div style="font-weight:600">{item.figure_name}</div>
-                                                        <div style="font-size:10px;color:var(--muted)">{item.provisional_codepoint_hex}</div>
+                                                        <div style="font-size:10px;color:var(--muted)">
+                                                            {item.provisional_codepoint_hex}
+                                                            {blob_info.map(|b| view! {
+                                                                <span style="margin-left:6px;color:var(--warn)">{b}</span>
+                                                            })}
+                                                        </div>
                                                     </div>
                                                     <div style="display:flex;align-items:center;gap:5px">
+                                                        {tier_pill}
                                                         <span class=st_cls>{st_label}</span>
                                                         <span style="font-size:11px;color:var(--accent)">{badge}</span>
                                                     </div>

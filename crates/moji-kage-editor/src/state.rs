@@ -41,6 +41,38 @@ pub enum SidebarTab {
     Components,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ReviewTier {
+    P0,
+    P1,
+    P2,
+}
+
+impl ReviewTier {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::P0 => "P0",
+            Self::P1 => "P1",
+            Self::P2 => "P2",
+        }
+    }
+}
+
+pub fn classify_review_tier(quality: &QualityReport, strategy: Option<&str>) -> ReviewTier {
+    if quality.iou < 0.78 || quality.topology.errors() > 0 {
+        ReviewTier::P0
+    } else if strategy == Some("skeleton_trace")
+        || quality.chamfer_kage > 0.20
+        || quality.max_missing_blob >= 28
+        || quality.max_extra_blob >= 32
+        || quality.connectivity.breaks > 0
+    {
+        ReviewTier::P1
+    } else {
+        ReviewTier::P2
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MissingQueueItem {
     pub figure_name: String,
@@ -53,6 +85,57 @@ pub struct MissingQueueItem {
     pub reviewer_status: Option<String>,
     pub draft_iou: Option<f32>,
     pub draft_kage: Option<String>,
+    #[serde(default)]
+    pub review_tier: Option<ReviewTier>,
+    #[serde(default)]
+    pub topo_errors: Option<u32>,
+    #[serde(default)]
+    pub max_missing_blob: Option<u32>,
+    #[serde(default)]
+    pub max_extra_blob: Option<u32>,
+}
+
+pub fn sort_missing_queue(list: &mut [MissingQueueItem], sort_mode: &str) {
+    if sort_mode == "priority" {
+        let status_bucket = |st: Option<&str>| -> u8 {
+            match st {
+                Some("needs_review") => 0,
+                Some("abstain") => 1,
+                Some("high_confidence") => 2,
+                Some("approved") => 3,
+                _ => 4,
+            }
+        };
+        list.sort_by(|a, b| {
+            let ka = (
+                status_bucket(a.reviewer_status.as_deref()),
+                a.review_tier.unwrap_or(ReviewTier::P2),
+                std::cmp::Reverse(a.topo_errors.unwrap_or(0)),
+                (a.draft_iou.unwrap_or(1.0) * 1_000_000.0).round() as i64,
+                std::cmp::Reverse(
+                    a.max_missing_blob
+                        .unwrap_or(0)
+                        .max(a.max_extra_blob.unwrap_or(0)),
+                ),
+                &a.figure_name,
+            );
+            let kb = (
+                status_bucket(b.reviewer_status.as_deref()),
+                b.review_tier.unwrap_or(ReviewTier::P2),
+                std::cmp::Reverse(b.topo_errors.unwrap_or(0)),
+                (b.draft_iou.unwrap_or(1.0) * 1_000_000.0).round() as i64,
+                std::cmp::Reverse(
+                    b.max_missing_blob
+                        .unwrap_or(0)
+                        .max(b.max_extra_blob.unwrap_or(0)),
+                ),
+                &b.figure_name,
+            );
+            ka.cmp(&kb)
+        });
+    } else {
+        list.sort_by(|a, b| a.figure_name.cmp(&b.figure_name));
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -145,6 +228,7 @@ pub struct EditorState {
     pub gj_total: RwSignal<usize>,
     pub gj_filter: RwSignal<String>,
     pub gj_status_filter: RwSignal<String>,
+    pub gj_sort_mode: RwSignal<String>,
     pub active_gj: RwSignal<Option<MissingQueueItem>>,
     pub imported_glyph: RwSignal<Option<ImportedGlyphContext>>,
     pub ai_candidates: RwSignal<Vec<CandidateView>>,
@@ -237,6 +321,7 @@ impl EditorState {
             gj_total: RwSignal::new(0),
             gj_filter: RwSignal::new(String::new()),
             gj_status_filter: RwSignal::new("all".to_string()),
+            gj_sort_mode: RwSignal::new("priority".to_string()),
             active_gj: RwSignal::new(None),
             imported_glyph: RwSignal::new(None),
             ai_candidates: RwSignal::new(Vec::new()),
@@ -594,6 +679,10 @@ impl EditorState {
                     item.reviewer_status = Some(rec.reviewer_status.clone());
                     if let Some(ref q) = rec.quality {
                         item.draft_iou = Some(q.iou);
+                        item.review_tier = Some(classify_review_tier(q, None));
+                        item.topo_errors = Some(q.topology.errors().min(u32::MAX as usize) as u32);
+                        item.max_missing_blob = Some(q.max_missing_blob.min(u32::MAX as usize) as u32);
+                        item.max_extra_blob = Some(q.max_extra_blob.min(u32::MAX as usize) as u32);
                     }
                     item.draft_kage = Some(rec.kage.clone());
                 }
@@ -657,9 +746,10 @@ impl EditorState {
         let effective_status = ov
             .map(|r| r.reviewer_status.clone())
             .unwrap_or_else(|| item.reviewer_status.clone());
-        let effective_iou = ov
-            .and_then(|r| r.quality.as_ref().map(|q| q.iou))
-            .unwrap_or(item.quality.iou);
+        let effective_quality = ov
+            .and_then(|r| r.quality.as_ref())
+            .unwrap_or(&item.quality);
+        let effective_iou = effective_quality.iou;
 
         let queue_item = MissingQueueItem {
             figure_name: item.figure_name.clone(),
@@ -672,6 +762,22 @@ impl EditorState {
             reviewer_status: Some(effective_status.clone()),
             draft_iou: Some(effective_iou),
             draft_kage: Some(effective_kage.clone()),
+            review_tier: Some(classify_review_tier(
+                effective_quality,
+                item.strategy.as_deref(),
+            )),
+            topo_errors: Some(
+                effective_quality
+                    .topology
+                    .errors()
+                    .min(u32::MAX as usize) as u32,
+            ),
+            max_missing_blob: Some(
+                effective_quality.max_missing_blob.min(u32::MAX as usize) as u32,
+            ),
+            max_extra_blob: Some(
+                effective_quality.max_extra_blob.min(u32::MAX as usize) as u32,
+            ),
         };
 
         self.imported_glyph.set(None);
@@ -711,6 +817,7 @@ impl EditorState {
         let version = self.catalog_version.get();
         let query = self.gj_filter.get().trim().to_ascii_lowercase();
         let status_filter = self.gj_status_filter.get();
+        let sort_mode = self.gj_sort_mode.get();
 
         let mut list: Vec<MissingQueueItem> = showcase
             .values()
@@ -721,9 +828,10 @@ impl EditorState {
                 let effective_status = ov
                     .map(|r| r.reviewer_status.clone())
                     .unwrap_or_else(|| item.reviewer_status.clone());
-                let effective_iou = ov
-                    .and_then(|r| r.quality.as_ref().map(|q| q.iou))
-                    .unwrap_or(item.quality.iou);
+                let effective_quality = ov
+                    .and_then(|r| r.quality.as_ref())
+                    .unwrap_or(&item.quality);
+                let effective_iou = effective_quality.iou;
                 let effective_kage = ov
                     .map(|r| r.kage.clone())
                     .unwrap_or_else(|| item.kage.clone());
@@ -767,12 +875,47 @@ impl EditorState {
                     reviewer_status: Some(effective_status),
                     draft_iou: Some(effective_iou),
                     draft_kage: Some(effective_kage),
+                    review_tier: Some(classify_review_tier(
+                        effective_quality,
+                        item.strategy.as_deref(),
+                    )),
+                    topo_errors: Some(
+                        effective_quality
+                            .topology
+                            .errors()
+                            .min(u32::MAX as usize) as u32,
+                    ),
+                    max_missing_blob: Some(
+                        effective_quality.max_missing_blob.min(u32::MAX as usize) as u32,
+                    ),
+                    max_extra_blob: Some(
+                        effective_quality.max_extra_blob.min(u32::MAX as usize) as u32,
+                    ),
                 })
             })
             .collect();
 
-        list.sort_by(|a, b| a.figure_name.cmp(&b.figure_name));
+        sort_missing_queue(&mut list, &sort_mode);
         list
+    }
+
+    pub fn active_baseline_quality(&self) -> Option<QualityReport> {
+        if !self.static_mode.get() {
+            return None;
+        }
+        let active = self.active_gj.get()?;
+        let showcase = self.static_showcase.get();
+        showcase
+            .get(&active.figure_name)
+            .map(|it| it.quality.clone())
+    }
+
+    pub fn export_visual_patches_json(&self) -> (usize, String) {
+        crate::reviews::build_visual_patches_json(
+            &self.local_reviews.get_untracked(),
+            &self.static_showcase.get_untracked(),
+            &self.catalog_version.get_untracked(),
+        )
     }
 
     pub fn export_local_reviews_jsonl(&self) -> (usize, String) {
@@ -837,4 +980,65 @@ pub fn render_preview_svg(kage: &str, store: &dyn ComponentStore, style: FontSty
     let (glyph, _) = parse_kage_lossy(kage);
     let rendered = render_glyph(&glyph, store, StyleParams::for_style(style));
     rendered_to_svg(&rendered, 48)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_quality() -> QualityReport {
+        QualityReport {
+            iou: 0.88,
+            dice: 0.93,
+            chamfer_kage: 0.12,
+            max_missing_blob: 10,
+            max_extra_blob: 14,
+            cc_diff: 0,
+            topology: Default::default(),
+            landmarks: Default::default(),
+            connectivity: Default::default(),
+            stroke_count: 12,
+            component_count: 0,
+            tiny_stroke_count: 0,
+            structural_score: 1.0,
+            composite_score: 0.90,
+            status: moji_kage_ai::TriageStatus::NeedsReview,
+        }
+    }
+
+    #[test]
+    fn classify_review_tier_matches_triage_rules() {
+        let p2 = sample_quality();
+        assert_eq!(classify_review_tier(&p2, None), ReviewTier::P2);
+
+        let mut p0_iou = sample_quality();
+        p0_iou.iou = 0.779;
+        assert_eq!(classify_review_tier(&p0_iou, None), ReviewTier::P0);
+
+        let mut p0_topo = sample_quality();
+        p0_topo.topology.opened_counters = 1;
+        assert_eq!(classify_review_tier(&p0_topo, None), ReviewTier::P0);
+
+        let p1_skel = sample_quality();
+        assert_eq!(
+            classify_review_tier(&p1_skel, Some("skeleton_trace")),
+            ReviewTier::P1
+        );
+
+        let mut p1_chamfer = sample_quality();
+        p1_chamfer.chamfer_kage = 0.21;
+        assert_eq!(classify_review_tier(&p1_chamfer, None), ReviewTier::P1);
+
+        let mut p1_miss = sample_quality();
+        p1_miss.max_missing_blob = 28;
+        assert_eq!(classify_review_tier(&p1_miss, None), ReviewTier::P1);
+
+        let mut p1_extra = sample_quality();
+        p1_extra.max_extra_blob = 32;
+        assert_eq!(classify_review_tier(&p1_extra, None), ReviewTier::P1);
+
+        let mut p1_breaks = sample_quality();
+        p1_breaks.connectivity.breaks = 1;
+        assert_eq!(classify_review_tier(&p1_breaks, None), ReviewTier::P1);
+    }
 }

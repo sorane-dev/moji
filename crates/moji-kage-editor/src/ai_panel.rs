@@ -568,6 +568,24 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         ));
     };
 
+    let download_visual_patches_json = move |_| {
+        let (count, text) = state.export_visual_patches_json();
+        if count == 0 {
+            state.status_msg.set(
+                "KAGEを変更して保存したレビューはまだありません（編集後に保存すると出力できます）".into(),
+            );
+            return;
+        }
+        trigger_file_download(
+            "gj-visual-patches-export.json",
+            "application/json;charset=utf-8",
+            &text,
+        );
+        state.status_msg.set(format!(
+            "`gj-visual-patches-export.json` を出力しました ({count}件 · scripts/gj_visual_repair.py eval 互換)"
+        ));
+    };
+
     view! {
         <div class="card">
             <span class="card-title">"Pure Rust AI 導出 & 最適化"</span>
@@ -664,7 +682,7 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                 <button on:click=download_svg>"SVG 出力"</button>
                 <button on:click=download_ttf>"TTF 出力"</button>
             </div>
-            <div class="grid-2">
+            <div class="grid-3">
                 <button on:click=download_kage_bundle>"KAGE+依存出力"</button>
                 <button disabled=move || matches!(state.team_session.get(), crate::team::Session::Online(_)) on:click=download_local_reviews_jsonl>
                     {move || {
@@ -673,6 +691,18 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                             format!("レビューJSONL ({n})")
                         } else {
                             "レビューJSONL出力".to_string()
+                        }
+                    }}
+                </button>
+                <button disabled=move || matches!(state.team_session.get(), crate::team::Session::Online(_)) on:click=download_visual_patches_json>
+                    {move || {
+                        let _ = state.local_reviews.with(|m| m.len());
+                        let _ = state.static_showcase.with(|m| m.len());
+                        let (n, _) = state.export_visual_patches_json();
+                        if n > 0 {
+                            format!("パッチJSON ({n})")
+                        } else {
+                            "パッチJSON出力".to_string()
                         }
                     }}
                 </button>
