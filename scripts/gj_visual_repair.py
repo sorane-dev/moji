@@ -1088,7 +1088,135 @@ def _select_nearby_entries(entries: list[dict], blobs: list[dict], max_entries: 
     return selected[:6]
 
 
-def _generate_entry_candidates(kage: str, entry: dict) -> list[tuple[str, str]]:
+def expand_single_component_inline(
+    kage: str,
+    entry_idx: int,
+    deps: dict[str, str],
+    *,
+    max_depth: int = 4,
+    max_entries: int = 48,
+) -> str | None:
+    raw_segs = [s.strip() for s in kage.split("$")]
+    if entry_idx < 0 or entry_idx >= len(raw_segs) or not raw_segs[entry_idx]:
+        return None
+    non_empty_before = sum(1 for s in raw_segs[:entry_idx] if s)
+    non_empty_after = sum(1 for s in raw_segs[entry_idx + 1 :] if s)
+
+    def _is_zero_field(val: str) -> bool:
+        v = val.strip()
+        if not v:
+            return True
+        try:
+            return abs(float(v)) <= 1e-6
+        except ValueError:
+            return False
+
+    def _parse_pure_box_99(cols: list[str]) -> tuple[float, float, float, float, str] | None:
+        if cols[0] != "99" or len(cols) < 8:
+            return None
+        if not (_is_zero_field(cols[1]) and _is_zero_field(cols[2])):
+            return None
+        if any(not _is_zero_field(c) for c in cols[8:]):
+            return None
+        try:
+            x1, y1, x2, y2 = float(cols[3]), float(cols[4]), float(cols[5]), float(cols[6])
+        except ValueError:
+            return None
+        if abs(x2 - x1) < 1e-6 or abs(y2 - y1) < 1e-6:
+            return None
+        name = cols[7].strip()
+        if not name:
+            return None
+        return (x1, y1, x2, y2, name)
+
+    def _expand_comp(
+        comp_name: str,
+        ax0: float,
+        ay0: float,
+        ax1: float,
+        ay1: float,
+        depth: int,
+        visiting: set[str],
+    ) -> list[str] | None:
+        if depth > max_depth or comp_name in visiting:
+            return None
+        comp_def = deps.get(comp_name)
+        if comp_def is None and "@" in comp_name:
+            comp_def = deps.get(comp_name.split("@", 1)[0])
+        if comp_def is None:
+            return None
+        sub_visiting = visiting | {comp_name}
+        expanded: list[str] = []
+        for seg in comp_def.split("$"):
+            seg = seg.strip()
+            if not seg:
+                continue
+            cols = seg.split(":")
+            try:
+                raw_type = int(cols[0])
+            except ValueError:
+                return None
+            if raw_type == 99:
+                box = _parse_pure_box_99(cols)
+                if box is None:
+                    return None
+                cx0, cy0, cx1, cy1, sub_name = box
+                nx0 = ax0 + (cx0 / 200.0) * (ax1 - ax0)
+                ny0 = ay0 + (cy0 / 200.0) * (ay1 - ay0)
+                nx1 = ax0 + (cx1 / 200.0) * (ax1 - ax0)
+                ny1 = ay0 + (cy1 / 200.0) * (ay1 - ay0)
+                sub_lines = _expand_comp(sub_name, nx0, ny0, nx1, ny1, depth + 1, sub_visiting)
+                if sub_lines is None:
+                    return None
+                expanded.extend(sub_lines)
+            elif raw_type == 0 or raw_type < 0:
+                return None
+            else:
+                base_type = raw_type % 100
+                if base_type == 1:
+                    coord_end = 7
+                elif base_type in (2, 3, 4):
+                    coord_end = 9
+                elif base_type in (6, 7):
+                    coord_end = 11
+                else:
+                    return None
+                if len(cols) < coord_end:
+                    return None
+                new_cols = list(cols)
+                try:
+                    for k in range(3, coord_end, 2):
+                        px = float(cols[k])
+                        py = float(cols[k + 1])
+                        mx = _clamp(ax0 + (px / 200.0) * (ax1 - ax0), 0.0, 200.0)
+                        my = _clamp(ay0 + (py / 200.0) * (ay1 - ay0), 0.0, 200.0)
+                        new_cols[k] = _fmt_kage_num(mx)
+                        new_cols[k + 1] = _fmt_kage_num(my)
+                except ValueError:
+                    return None
+                expanded.append(":".join(new_cols))
+            if non_empty_before + len(expanded) + non_empty_after > max_entries:
+                return None
+        return expanded
+
+    root_cols = raw_segs[entry_idx].split(":")
+    root_box = _parse_pure_box_99(root_cols)
+    if root_box is None:
+        return None
+    rx0, ry0, rx1, ry1, root_name = root_box
+    inlined = _expand_comp(root_name, rx0, ry0, rx1, ry1, 1, set())
+    if inlined is None or not inlined:
+        return None
+    out_segs: list[str] = []
+    for i, seg in enumerate(raw_segs):
+        if i == entry_idx:
+            out_segs.extend(inlined)
+        elif seg:
+            out_segs.append(seg)
+    return "$".join(out_segs)
+
+
+def _generate_entry_candidates(kage: str, entry: dict, *, allow_drop: bool = False) -> list[tuple[str, str]]:
     segs = [s.strip() for s in kage.split("$")]
     idx = entry["idx"]
     if idx < 0 or idx >= len(segs) or not segs[idx]:
@@ -1180,6 +1308,10 @@ def _generate_entry_candidates(kage: str, entry: dict) -> list[tuple[str, str]]:
         nc = list(cols)
         nc[2] = "2" if cols[2] == "0" else "0"
         _emit(f"[{idx}] tail={nc[2]}", nc)
+    if allow_drop and entry.get("kind") != "component" and sum(1 for s in segs if s) >= 4:
+        dropped_kage = "$".join(s for i, s in enumerate(segs) if i != idx and s)
+        if dropped_kage and dropped_kage != kage:
+            out.append((f"[{idx}] drop", dropped_kage))
 
     def _add_endpoint_stretches(deltas: tuple[float, ...]) -> None:
         dx0 = pts[0][0] - pts[1][0]
@@ -1225,6 +1357,7 @@ def _generate_glyph_candidates(
     quality: dict,
     *,
     max_candidates: int = 96,
+    allow_drop_on_extra: bool = False,
 ) -> list[tuple[str, str]]:
     blobs = _select_target_blobs(ref128, cand128, quality)
     if not blobs:
@@ -1234,7 +1367,8 @@ def _generate_glyph_candidates(
     if not selected:
         return []
 
-    per_entry = [_generate_entry_candidates(kage, ent) for ent in selected]
+    allow_drop = allow_drop_on_extra and int(quality.get("max_extra_blob", 0)) > 22
+    per_entry = [_generate_entry_candidates(kage, ent, allow_drop=allow_drop) for ent in selected]
     seen = {kage}
     merged: list[tuple[str, str]] = []
     max_len = max((len(c) for c in per_entry), default=0)
@@ -1401,6 +1535,66 @@ def cmd_propose_align(args: argparse.Namespace) -> int:
         flush=True,
     )
 
+    if getattr(args, "expand_component_on_blob", False) and active_fns:
+        cat_deps = catalog.get("dependencies") or {}
+        exp_reqs: list[dict] = []
+        exp_meta: list[tuple[str, int, str, int]] = []
+        for fn in active_fns:
+            ref128, cand128 = cur_imgs[fn]
+            blobs = _select_target_blobs(ref128, cand128, cur_q[fn])
+            entries = parse_kage_entries(cur_kage[fn])
+            comp_scored: list[tuple[float, float, float, dict]] = []
+            for ent in entries:
+                if ent.get("kind") != "component":
+                    continue
+                best_sc = min((_entry_dist_to_blob(ent, b) for b in blobs), default=(1e9, 1e9, 1e9))
+                if best_sc[0] <= 10.0:
+                    comp_scored.append((*best_sc, ent))
+            comp_scored.sort(key=lambda item: (item[1], item[0], item[2], item[3]["idx"]))
+            fn_deps = cat_deps if not work_deps[fn] else {**cat_deps, **work_deps[fn]}
+            for rank, item in enumerate(comp_scored[:2]):
+                ent = item[3]
+                cols = ent["raw"].split(":")
+                comp_name = cols[7].strip() if len(cols) >= 8 else ""
+                exp_kage = expand_single_component_inline(cur_kage[fn], ent["idx"], fn_deps)
+                if exp_kage and exp_kage != cur_kage[fn]:
+                    exp_reqs.append({"figure_name": fn, "kage": exp_kage, "dependencies": work_deps[fn]})
+                    exp_meta.append((fn, rank, comp_name, ent["idx"]))
+        if exp_reqs:
+            exp_eval = _eval_batches(
+                catalog_path,
+                exp_reqs,
+                batch_size=img_batch,
+                include_images=True,
+                run_gothic=False,
+                use_native=True,
+            )
+            chosen_exp: dict[str, tuple[int, float, dict, dict]] = {}
+            for (fn, rank, comp_name, ent_idx), res in zip(exp_meta, exp_eval):
+                if not res.get("ok"):
+                    continue
+                aq = res["after"]
+                sq = seed_q[fn]
+                if not _same_topology(aq, sq):
+                    continue
+                iou_diff = abs(float(aq.get("iou", 0.0)) - float(sq.get("iou", 0.0)))
+                if iou_diff > 0.002:
+                    continue
+                prev = chosen_exp.get(fn)
+                if prev is None or (rank, iou_diff) < (prev[0], prev[1]):
+                    chosen_exp[fn] = (rank, iou_diff, {"comp": comp_name, "idx": ent_idx}, res)
+            for fn, (_, _, info, res) in chosen_exp.items():
+                cur_kage[fn] = res["kage"]
+                cur_q[fn] = res["after"]
+                _, _, ref128 = decode_data_url_png(res["images"]["reference"])
+                _, _, cand128 = decode_data_url_png(res["images"]["after"])
+                cur_imgs[fn] = (ref128, cand128)
+                edit_history[fn].append(f"expand[{info['idx']}]({info['comp']})")
+            print(
+                f"propose-align: --expand-component-on-blob expanded {len(chosen_exp)}/{len(active_fns)} glyphs cleanly",
+                flush=True,
+            )
+
     improved_fns: set[str] = set()
     round_fns = list(active_fns)
 
@@ -1427,7 +1621,13 @@ def cmd_propose_align(args: argparse.Namespace) -> int:
         cand_meta: list[tuple[str, str]] = []
         for fn in round_fns:
             ref128, cand128 = cur_imgs[fn]
-            cands = _generate_glyph_candidates(cur_kage[fn], ref128, cand128, cur_q[fn])
+            cands = _generate_glyph_candidates(
+                cur_kage[fn],
+                ref128,
+                cand128,
+                cur_q[fn],
+                allow_drop_on_extra=getattr(args, "allow_drop_on_extra", False),
+            )
             for desc, new_kage in cands:
                 cand_reqs.append({"figure_name": fn, "kage": new_kage, "dependencies": work_deps[fn]})
                 cand_meta.append((fn, desc))
@@ -1454,6 +1654,11 @@ def cmd_propose_align(args: argparse.Namespace) -> int:
             aq = res["after"]
             if not _same_topology(aq, bq):
                 continue
+            if desc.endswith(" drop"):
+                if float(aq.get("iou", 0.0)) < float(bq.get("iou", 0.0)) - 0.002:
+                    continue
+                if int(aq.get("max_missing_blob", 0)) > max(18, int(bq.get("max_missing_blob", 0)) + 2):
+                    continue
             if float(aq.get("iou", 0.0)) < float(bq.get("iou", 0.0)) - 0.004:
                 continue
             promoted_hc = aq.get("status") == "HighConfidence" and bq.get("status") != "HighConfidence"
@@ -1651,6 +1856,8 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--out-patches", required=True)
     pa.add_argument("--max-rounds", type=int, default=3)
     pa.add_argument("--batch-size", type=int, default=4000)
+    pa.add_argument("--expand-component-on-blob", action="store_true")
+    pa.add_argument("--allow-drop-on-extra", action="store_true")
     return p
 
 
