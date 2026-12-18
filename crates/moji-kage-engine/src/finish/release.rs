@@ -44,10 +44,13 @@ impl Release {
         Ok(r)
     }
     pub fn values(&self, features: &[f32]) -> Option<[f32; 6]> {
-        if !sane(features, 53) || ![-1., 0., 1.].contains(&features[0]) {
+        if !sane(features, 53) || ![-1., 0., 1., 2.].contains(&features[0]) {
             return None;
         }
         let mut inputs = features.to_vec();
+        if inputs[0] == 2.0 {
+            inputs[0] = 1.5;
+        }
         if self.version >= 2 {
             inputs.extend(motion(features));
         }

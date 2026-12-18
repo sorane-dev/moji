@@ -485,6 +485,145 @@ fn restore(source: &[BezPath], work: &mut [BezPath], marks: &mut [Mark]) {
     }
 }
 
+#[cfg(feature = "ink-models")]
+struct MasterPaperCache<'a> {
+    source: &'a [BezPath],
+    before: Vec<u8>,
+    before_maps: [Option<Map>; 4],
+    grid_sources: [Option<Vec<u8>>; 2],
+    grid_maps: [[Option<Map>; 3]; 2],
+}
+
+#[cfg(feature = "ink-models")]
+fn restore_synced(
+    sources: &[Vec<BezPath>],
+    works: &mut [Vec<BezPath>],
+    default_idx: usize,
+    marks: &mut [Mark],
+) {
+    if !marks.iter().any(|m| m.decision == Decision::Changed) || sources.is_empty() {
+        return;
+    }
+    let Some(mut pixmap) = tiny_skia::Pixmap::new(SIDE as u32, SIDE as u32) else {
+        return;
+    };
+    const BEFORE_LEVELS: [u8; 4] = [102, 77, 128, 135];
+    const GRID_LEVELS: [u8; 3] = [102, 77, 128];
+    const GRID_PARAMS: [(f64, f64); 2] = [(5., 880.), (10.24, 1802.)];
+
+    let m_count = sources.len();
+    let mut order: Vec<usize> = Vec::with_capacity(m_count);
+    order.push(default_idx.min(m_count - 1));
+    if !order.contains(&(m_count - 1)) {
+        order.push(m_count - 1);
+    }
+    for m in 0..m_count {
+        if !order.contains(&m) {
+            order.push(m);
+        }
+    }
+
+    let mut caches: Vec<MasterPaperCache<'_>> = sources
+        .iter()
+        .map(|src| {
+            let mut before = Vec::with_capacity(N);
+            rasterize_bezpaths_into(src, &mut pixmap, &mut before);
+            MasterPaperCache {
+                source: src,
+                before,
+                before_maps: [None, None, None, None],
+                grid_sources: [None, None],
+                grid_maps: [[None, None, None], [None, None, None]],
+            }
+        })
+        .collect();
+
+    let mut after = Vec::with_capacity(N);
+    let mut exported = Vec::with_capacity(N);
+    let mut attr_a = Vec::with_capacity(N);
+    let mut attr_b = Vec::with_capacity(N);
+    let mut scratch = Scratch::new();
+
+    loop {
+        let mut culprit: Option<(usize, Vec<usize>)> = None;
+        for &k in &order {
+            let c = &mut caches[k];
+            rasterize_bezpaths_into(&works[k], &mut pixmap, &mut after);
+            let pts = BEFORE_LEVELS
+                .iter()
+                .enumerate()
+                .find_map(|(li, &v)| {
+                    evidence_with_maps(&c.before, &after, v, &mut c.before_maps[li], &mut scratch)
+                })
+                .or_else(|| {
+                    GRID_PARAMS.iter().enumerate().find_map(|(gi, &(s, a))| {
+                        let quantized = c.grid_sources[gi].get_or_insert_with(|| {
+                            let mut buf = Vec::with_capacity(N);
+                            print_mask_into(c.source, s, a, &mut pixmap, &mut buf);
+                            buf
+                        });
+                        print_mask_into(&works[k], s, a, &mut pixmap, &mut exported);
+                        GRID_LEVELS.iter().enumerate().find_map(|(li, &v)| {
+                            evidence_with_maps(
+                                quantized,
+                                &exported,
+                                v,
+                                &mut c.grid_maps[gi][li],
+                                &mut scratch,
+                            )
+                        })
+                    })
+                });
+            if let Some(points) = pts {
+                culprit = Some((k, points));
+                break;
+            }
+        }
+        let Some((k, points)) = culprit else {
+            return;
+        };
+        let idx = marks
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.decision == Decision::Changed)
+            .map(|(pos, m)| {
+                rasterize_bezpaths_into(
+                    std::slice::from_ref(&sources[k][m.index]),
+                    &mut pixmap,
+                    &mut attr_a,
+                );
+                rasterize_bezpaths_into(
+                    std::slice::from_ref(&works[k][m.index]),
+                    &mut pixmap,
+                    &mut attr_b,
+                );
+                (
+                    pos,
+                    points
+                        .iter()
+                        .map(|&i| attr_a[i].abs_diff(attr_b[i]) as u64)
+                        .sum::<u64>(),
+                )
+            })
+            .max_by_key(|x| x.1);
+        let Some((pos, value)) = idx else { return };
+        if value == 0 {
+            for m in marks.iter_mut().filter(|m| m.decision == Decision::Changed) {
+                for master in 0..m_count {
+                    works[master][m.index] = sources[master][m.index].clone();
+                }
+                m.decision = Decision::Paper;
+            }
+            return;
+        }
+        let stroke_idx = marks[pos].index;
+        for master in 0..m_count {
+            works[master][stroke_idx] = sources[master][stroke_idx].clone();
+        }
+        marks[pos].decision = Decision::Paper;
+    }
+}
+
 impl Pen {
     /// Apply the same local checks as `apply`, then test the combined
     /// impression for a loss, merge, split or gain of enclosed white.
@@ -509,6 +648,24 @@ impl Pen {
         let source = layers.to_vec();
         let mut marks = self.apply_with_skip(items, layers, weight, mode, skip)?;
         restore(&source, layers, &mut marks);
+        Ok(marks)
+    }
+
+    #[cfg(feature = "ink-models")]
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn apply_for_print_synced_skipping(
+        &self,
+        items: &[AnalyzedStroke],
+        masters: &mut [Vec<BezPath>],
+        weights: &[i8],
+        default_idx: usize,
+        mode: Mode,
+        skip: &[bool],
+    ) -> Result<Vec<Mark>, String> {
+        let sources: Vec<Vec<BezPath>> = masters.to_vec();
+        let mut marks =
+            self.apply_synced_with_skip(items, masters, weights, default_idx, mode, skip)?;
+        restore_synced(&sources, masters, default_idx, &mut marks);
         Ok(marks)
     }
 }

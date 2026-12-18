@@ -80,7 +80,7 @@ pub struct Config {
     weight: Weight,
     model: Option<Box<Pen>>,
     finish_opts: FinishOptions,
-    finish_pen: Option<Box<FinishPen>>,
+    finish_pen: Option<&'static FinishPen>,
 }
 
 impl Config {
@@ -104,11 +104,6 @@ impl Config {
             }
             _ => Some(Box::new(Pen::parse(optical::WEIGHTS)?)),
         };
-        if finish.is_active() && weight == Weight::Bold {
-            return Err(
-                "--finish options support --weight light, regular, or medium (not bold)".into(),
-            );
-        }
         if finish.feet && finish.mode == FinishMode::None {
             return Err("--finish-feet requires --finish book or wide".into());
         }
@@ -117,8 +112,8 @@ impl Config {
         }
         let finish_pen = match finish.mode {
             FinishMode::None => None,
-            FinishMode::Book => Some(Box::new(FinishPen::parse(finish::BOOK)?)),
-            FinishMode::Wide => Some(Box::new(FinishPen::parse(finish::WIDE)?)),
+            FinishMode::Book => Some(FinishPen::bundled_book()),
+            FinishMode::Wide => Some(FinishPen::bundled_wide()),
         };
         Ok(Self {
             weight,
@@ -171,20 +166,44 @@ impl Config {
                 return Ok((BezPath::new(), FinishTelemetry::default()));
             }
             let items = optical::analyze(strokes, &opts.params);
-            let pressure = match self.weight {
-                Weight::Light => Pressure::Light(self.model.as_deref().expect("light model")),
-                Weight::Medium => Pressure::Medium(self.model.as_deref().expect("medium model")),
-                Weight::Regular => Pressure::Regular,
-                Weight::Bold => unreachable!("bold rejected in Config::new_with_finish"),
+            let (mut layers, coord) = match self.weight {
+                Weight::Light => {
+                    let pressure = Pressure::Light(self.model.as_deref().expect("light model"));
+                    (
+                        pressure.layers(&items, &opts.params, Treatment::Balanced),
+                        pressure.coordinate(),
+                    )
+                }
+                Weight::Medium => {
+                    let pressure = Pressure::Medium(self.model.as_deref().expect("medium model"));
+                    (
+                        pressure.layers(&items, &opts.params, Treatment::Balanced),
+                        pressure.coordinate(),
+                    )
+                }
+                Weight::Regular => (
+                    Pressure::Regular.layers(&items, &opts.params, Treatment::Balanced),
+                    Pressure::Regular.coordinate(),
+                ),
+                Weight::Bold => {
+                    let pen = self.model.as_deref().expect("bold model");
+                    (
+                        moji_kage_engine::variable::render_mincho_bold_layers(
+                            &items,
+                            &opts.params,
+                            pen,
+                        ),
+                        2,
+                    )
+                }
             };
-            let mut layers = pressure.layers(&items, &opts.params, Treatment::Balanced);
             let report = finish::apply_suite_with_summary(
-                self.finish_pen.as_deref(),
+                self.finish_pen,
                 self.finish_opts.feet,
                 self.finish_opts.crossbar,
                 &items,
                 &mut layers,
-                pressure.coordinate(),
+                coord,
                 Mode::Context,
             )
             .map_err(EngineError::BooleanOp)?;
@@ -251,7 +270,8 @@ mod tests {
             crossbar: false,
         };
         assert!(Config::new_with_finish(Weight::Regular, true, book).is_err());
-        assert!(Config::new_with_finish(Weight::Bold, false, book).is_err());
+        assert!(Config::new_with_finish(Weight::Bold, false, book).is_ok());
+        assert!(Config::new_with_finish(Weight::Bold, false, wide).is_err());
         assert!(Config::new_with_finish(Weight::Light, false, wide).is_err());
         assert!(Config::new_with_finish(Weight::Medium, false, wide).is_err());
         assert!(Config::new_with_finish(Weight::Regular, false, feet_only).is_err());
@@ -263,23 +283,56 @@ mod tests {
 
     #[test]
     fn contextual_finish_pipeline_applies_and_reports_telemetry() {
-        let cfg = Config::new_with_finish(
-            Weight::Regular,
-            false,
-            FinishOptions {
-                mode: FinishMode::Book,
-                feet: true,
-                crossbar: true,
-            },
-        )
-        .unwrap();
+        let opts = RenderOptions::default();
         let kage =
             "1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:0:46:98:150:98$1:2:2:46:168:154:168";
         let s = expand_kage(&MemoryGlyphStore::new(), kage, 12).strokes;
-        let opts = RenderOptions::default();
-        let (path, tel) = cfg.outline_with_telemetry(&s, &opts).unwrap();
-        assert!(!path.is_empty());
-        assert_eq!(tel.crossbar_changed, 1);
+        for weight in [Weight::Light, Weight::Regular, Weight::Medium, Weight::Bold] {
+            let cfg = Config::new_with_finish(
+                weight,
+                false,
+                FinishOptions {
+                    mode: FinishMode::Book,
+                    feet: true,
+                    crossbar: true,
+                },
+            )
+            .unwrap();
+            let (path, tel) = cfg.outline_with_telemetry(&s, &opts).unwrap();
+            assert!(!path.is_empty());
+            assert_eq!(tel.crossbar_changed, 1, "weight={weight:?}");
+        }
+
+        let ei =
+            "1:12:8:95:16:112:38$1:22:0:72:56:155:56$1:0:5:96:42:96:182$2:22:7:36:85:78:85:32:150$2:7:0:158:64:132:96:110:112$2:7:0:110:104:146:142:182:168";
+        let ei_s = expand_kage(&MemoryGlyphStore::new(), ei, 12).strokes;
+        let area = |w: Weight| -> u32 {
+            let cfg = Config::new_with_finish(
+                w,
+                false,
+                FinishOptions {
+                    mode: FinishMode::Book,
+                    feet: true,
+                    crossbar: true,
+                },
+            )
+            .unwrap();
+            let (path, _) = cfg.outline_with_telemetry(&ei_s, &opts).unwrap();
+            rasterize_path_u8(&path, 192)
+                .iter()
+                .map(|x| *x as u32)
+                .sum()
+        };
+        let areas = [
+            area(Weight::Light),
+            area(Weight::Regular),
+            area(Weight::Medium),
+            area(Weight::Bold),
+        ];
+        assert!(
+            areas.windows(2).all(|w| w[0] < w[1]),
+            "non-monotonic ink with Book finish: {areas:?}"
+        );
     }
 
     #[test]

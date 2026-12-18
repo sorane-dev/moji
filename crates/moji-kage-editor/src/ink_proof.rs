@@ -114,11 +114,11 @@ fn proof(text: &str, store: &dyn GlyphStore, trial: Trial, scope: Scope) -> Resu
         }
         _ => Pressure::Regular,
     };
-    let pen = finish::Pen::parse(if trial == Trial::Wide {
-        finish::WIDE
+    let pen = if trial == Trial::Wide {
+        finish::Pen::bundled_wide()
     } else {
-        finish::BOOK
-    })?;
+        finish::Pen::bundled_book()
+    };
     let mut layers = pressure.layers(&analysis, &params, Treatment::Balanced);
     let original = to_svg_path(&optical::assembled(&layers));
     let marks = match scope {

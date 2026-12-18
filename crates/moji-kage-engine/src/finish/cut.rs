@@ -118,11 +118,17 @@ fn section(path: &[PathSeg], a: Hit, b: Hit) -> BezPath {
     out
 }
 
-impl Cut {
-    pub fn new(kind: usize, src: &BezPath) -> Option<Self> {
-        Self::limited(kind, src, f64::INFINITY)
-    }
-    pub(super) fn limited(kind: usize, src: &BezPath, limit: f64) -> Option<Self> {
+struct PreparedCut {
+    kind: usize,
+    shift: Affine,
+    seg: Vec<PathSeg>,
+    bb: kurbo::Rect,
+    far: f64,
+    rings: Vec<BezPath>,
+}
+
+impl PreparedCut {
+    fn new(kind: usize, src: &BezPath) -> Option<Self> {
         let &(x, y) = AXES.get(kind)?;
         let shift = Affine::new([x * 5., -y * 5., y * 5., x * 5., 0., 0.]);
         let path = shift * src.clone();
@@ -147,42 +153,81 @@ impl Cut {
         let seg: Vec<_> = main.segments().collect();
         let bb = main.bounding_box();
         let far = path.bounding_box().x1;
+        Some(Self {
+            kind,
+            shift,
+            seg,
+            bb,
+            far,
+            rings,
+        })
+    }
+
+    fn at_depth(&self, depth: f64) -> Option<Cut> {
+        let gate = self.far - depth;
+        if gate < self.bb.x0 + 18.
+            || self.rings.iter().any(|p| p.bounding_box().x0 < gate + 1.)
+        {
+            return None;
+        }
+        let (a, b) = crossings(&self.seg, gate)?;
+        let enter = self.seg[a.segment].eval(a.time);
+        let leave = self.seg[b.segment].eval(b.time);
+        let width = enter.y - leave.y;
+        if !([9., 8., 12., 16.][self.kind]..=[135., 163., 200., 185.][self.kind]).contains(&width) {
+            return None;
+        }
+        let dir = [a.tangent(&self.seg), -b.tangent(&self.seg)];
+        if dir
+            .iter()
+            .any(|d| !d.is_finite() || d.x < [0.982, 0.42, 0.38, 0.84][self.kind])
+        {
+            return None;
+        }
+        let center = enter.midpoint(leave);
+        let matrix = Affine::translate(-center.to_vec2()) * self.shift;
+        let body = Affine::translate(-center.to_vec2()) * section(&self.seg, b, a);
+        Some(Cut {
+            kind: self.kind,
+            origin: Affine::scale(5.) * (self.shift.inverse() * center),
+            depth,
+            width,
+            dir,
+            body,
+            matrix,
+        })
+    }
+}
+
+impl Cut {
+    #[cfg(feature = "ink-models")]
+    pub(super) fn depths(kind: usize) -> &'static [f64] {
+        DEPTHS.get(kind).copied().unwrap_or(&[])
+    }
+
+    #[cfg(feature = "ink-models")]
+    pub(super) fn body(&self) -> &BezPath {
+        &self.body
+    }
+
+    #[cfg(feature = "ink-models")]
+    pub(super) fn at_depth(kind: usize, src: &BezPath, depth: f64) -> Option<Self> {
+        PreparedCut::new(kind, src)?.at_depth(depth)
+    }
+
+    pub fn new(kind: usize, src: &BezPath) -> Option<Self> {
+        Self::limited(kind, src, f64::INFINITY)
+    }
+
+    pub(super) fn limited(kind: usize, src: &BezPath, limit: f64) -> Option<Self> {
+        let prep = PreparedCut::new(kind, src)?;
         for &depth in DEPTHS[kind] {
             if depth > limit {
                 continue;
             }
-            let gate = far - depth;
-            if gate < bb.x0 + 18. || rings.iter().any(|p| p.bounding_box().x0 < gate + 1.) {
-                continue;
+            if let Some(cut) = prep.at_depth(depth) {
+                return Some(cut);
             }
-            let Some((a, b)) = crossings(&seg, gate) else {
-                continue;
-            };
-            let enter = seg[a.segment].eval(a.time);
-            let leave = seg[b.segment].eval(b.time);
-            let width = enter.y - leave.y;
-            if !([9., 8., 12., 16.][kind]..=[135., 163., 200., 185.][kind]).contains(&width) {
-                continue;
-            }
-            let dir = [a.tangent(&seg), -b.tangent(&seg)];
-            if dir
-                .iter()
-                .any(|d| !d.is_finite() || d.x < [0.982, 0.42, 0.38, 0.84][kind])
-            {
-                continue;
-            }
-            let center = enter.midpoint(leave);
-            let matrix = Affine::translate(-center.to_vec2()) * shift;
-            let body = Affine::translate(-center.to_vec2()) * section(&seg, b, a);
-            return Some(Self {
-                kind,
-                origin: Affine::scale(5.) * (shift.inverse() * center),
-                depth,
-                width,
-                dir,
-                body,
-                matrix,
-            });
         }
         None
     }
