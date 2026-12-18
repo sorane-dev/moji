@@ -2153,4 +2153,122 @@ fn gothic_v4_halfwidth_latin_guard_preserves_kana_framing() {
     }
 }
 
+#[test]
+fn mincho_v8_bunsen_and_gothic_v5_bunsen_presets_preserve_vf_compat_and_latin_guard() {
+    use moji_kage_engine::variable::{
+        GothicMasterRenderer, MinchoMasterRenderer, paths_are_compatible,
+    };
+    use moji_kage_engine::{GothicParams, GothicRenderOptions, MinchoParams, render_gothic_glyph};
+    use moji_kage_format::expand_glyph;
 
+    let m8_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v8-bunsen.json"))
+            .expect("parse mincho-v8-bunsen.json");
+    let m8: MinchoParams = serde_json::from_value(m8_json["params"].clone())
+        .expect("deserialize mincho-v8-bunsen params");
+    let m_ratio = m8.vert_half_w / m8.horiz_half_w;
+    assert!(
+        (1.65..=1.80).contains(&m_ratio),
+        "expected classic Mincho vert:horiz contrast in 1.65..=1.80, got {m_ratio:.3}"
+    );
+    assert!(m8.horiz_density_ratio <= 0.25);
+
+    let g5_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v5-bunsen.json"))
+            .expect("parse gothic-v5-bunsen.json");
+    let g5: GothicParams = serde_json::from_value(g5_json["params"].clone())
+        .expect("deserialize gothic-v5-bunsen params");
+    assert!(g5.connect_overlap >= 1.15);
+
+    let mut store = sample_store();
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert("u3041", "99:0:0:19:39:179:199:u3042");
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+
+    let m_neutral = MinchoParams {
+        kana_scale_x: 1.0,
+        kana_scale_y: 1.0,
+        kana_offset_x: 0.0,
+        kana_offset_y: 0.0,
+        kana_width_ratio: 1.0,
+        small_kana_scale: 1.0,
+        ..m8
+    };
+    let g_neutral = GothicParams {
+        kana_scale_x: 1.0,
+        kana_scale_y: 1.0,
+        kana_offset_x: 0.0,
+        kana_offset_y: 0.0,
+        cursive_kana_scale: 1.0,
+        cursive_kana_offset_x: 0.0,
+        cursive_kana_offset_y: 0.0,
+        cursive_kana_width_ratio: 1.0,
+        small_kana_scale: 1.0,
+        small_kana_offset_y: 0.0,
+        ..g5
+    };
+    let mb_g = render_glyph(&store, "u0067", &RenderOptions { params: m8, ..Default::default() })
+        .unwrap()
+        .bounding_box();
+    let mb_gn = render_glyph(
+        &store,
+        "u0067",
+        &RenderOptions {
+            params: m_neutral,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((mb_g.x0 - mb_gn.x0).abs() < 1e-6 && (mb_g.y1 - mb_gn.y1).abs() < 1e-6);
+
+    let gb_g = render_gothic_glyph(
+        &store,
+        "u0067",
+        &GothicRenderOptions {
+            params: g5,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    let gb_gn = render_gothic_glyph(
+        &store,
+        "u0067",
+        &GothicRenderOptions {
+            params: g_neutral,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((gb_g.x0 - gb_gn.x0).abs() < 1e-6 && (gb_g.y1 - gb_gn.y1).abs() < 1e-6);
+
+    let m_renderer = MinchoMasterRenderer::new(m8);
+    let g_renderer = GothicMasterRenderer::new(g5);
+    for gname in ["u6728-j", "u3042", "u3041", "u0067"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "Mincho v8 VF fallback_parts != 0 for {gname}");
+        for p in &mm.paths {
+            assert!(
+                paths_are_compatible(&mm.paths[mm.default_index], p),
+                "Mincho v8 VF incompatible path for {gname}"
+            );
+        }
+        let gm = g_renderer.render_masters(&exp.strokes);
+        assert_eq!(gm.fallback_parts, 0, "Gothic v5 VF fallback_parts != 0 for {gname}");
+        for p in &gm.paths {
+            assert!(
+                paths_are_compatible(&gm.paths[gm.default_index], p),
+                "Gothic v5 VF incompatible path for {gname}"
+            );
+        }
+    }
+}

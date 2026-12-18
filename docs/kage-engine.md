@@ -1078,3 +1078,20 @@ GitHub Release [`bunsen-v0.2.0`](https://github.com/sorane-dev/moji/releases/tag
   - Face 1 (`GJ`, `9,422` 字): Plane-16 PUP (`U+100000..`) サンプルの実ビットマップ描画および VF 単調増加を確認。
   - Face 2 (`EX`, `51,002` 字): Ext A..J + 補助 23 ブロック（EX 単独 22 ブロック + MJ/EX 和集合 `23/23`）、EX 基底 IVD `274` 件を確認。両 VF OTC 全 3 フェイスで `wght 300/400/500/600/700` の単調インク増加を確認。
 - **実機 Google Chrome Headless (`--headless=new` CDP)**: 公開 12 WOFF2 フェイスを同時ロードし、`loadedCount = 12`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** で Ext A..J・PUP・全 6 IVD・SVS・EX-IVD・縦組・`wght 300..700` の実描画を確認。
+
+## v0.3.0 Wave 2A: `mincho-v8-bunsen` / `gothic-v5-bunsen` と `bunsen-aesthetic` 28 部首拡張
+
+- **明朝プリセット [`presets/mincho-v8-bunsen.json`](../presets/mincho-v8-bunsen.json)**: 明朝の縦横コントラスト（`vert_half_w : horiz_half_w = 6.40 : 3.70 = 1.73 : 1`）を保ちつつ、横画密度減衰を抑制（`horiz_density_ratio: 0.992 -> 0.15`, `horiz_enclosed_ratio: 1.01 -> 1.07`）し、全体濃度補償（`density_strength: 0.514 -> 0.92`, `density_global_thresh: 7.53 -> 4.5`, `density_global_tau: 81.0 -> 105.0`, `density_min_scale: 0.64 -> 0.58`）と仮名幅（`kana_width_ratio: 1.14 -> 1.26`）を最適化（`mincho-v6.json` / `mincho-v7-bunsen.json` は無変更で保持）。
+- **ゴシックプリセット [`presets/gothic-v5-bunsen.json`](../presets/gothic-v5-bunsen.json)**: `connect_overlap: 0.824 -> 1.20`, `open_end_ext: 0.228 -> 0.30`, `density_min_scale: 0.54 -> 0.48`, `density_strength: 0.956 -> 1.04` へ調整し、Noto Sans CJK JP パリティを維持（`mean_iou=0.5840`, `chamfer=2.27px`, `counter=0.984`）しながら角部・T-junction の白漏れ（`counter_leak`）を低減（`gothic-v4.json` は無変更で保持）。
+- **共通部首プロファイル `bunsen-aesthetic` 拡張 ([`data/part-substitution-profiles.json`](../data/part-substitution-profiles.json))**: 既存 8 ルール（`approved-tgap` 3 件 + v0.2.0 5 件）に高頻度 CJK 部首 20 件（`u866b-01`, `u91d2-g`, `u8864-01`, `u25ad7-03-var-001`, `u91d2-01-var-002`, `u91d2-01-var-003`, `u5c71-g01`, `u866b-04`, `u8864-g01`, `u8d70-05`, `u793b-g`, `u5f73-g01`, `u4ebb-01-var-001`, `u9adf-03`, `u793b-01`, `u9ed1-01`, `u8d70-v05`, `u51fa-j`, `u8863-04`, `u7cf8-04`）を解析的 Bézier 交点スナップで追加し、計 **28 ルール / 28 カスタム部首**（`extra_history_loaded=0`, `diagnostics=0`）へ拡張。
+- **7 軸内在品質 A/B 実測 (`intrinsic-audit --compare-baseline --fail-on-regression`)**:
+
+| コーパス / スタイル | 比較 | 全体 | 構造 | 可読性 | 濃度バランス | 整合性 | 線衛生 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 400字 (`dump+gj`, `--check-weights`) Mincho | `v7 + approved-tgap` → `v8 + bunsen-aesthetic` | `77.17 → 79.71 (+2.54)` | `69.25 → 68.60` | `66.52 → 80.87 (+14.35)` | `62.11 → 66.19 (+4.08)` | `93.83 → 93.90` | `96.92 → 96.88` |
+| 400字 (`dump+gj`, `--check-weights`) Gothic | `v4 + approved-tgap` → `v5 + bunsen-aesthetic` | `82.90 → 84.58 (+1.68)` | `68.00 → 79.00 (+11.00)` | `98.27 → 97.84` | `68.50 → 69.53 (+1.03)` | `94.48 → 94.60` | `99.53 → 99.57` |
+| 600字 (`dump-only`) Mincho | `v7 + approved-tgap` → `v8 + bunsen-aesthetic` | `82.04 → 85.15 (+3.11)` | `86.90 → 86.90` | `69.88 → 86.96 (+17.08)` | `59.94 → 64.52 (+4.58)` | `93.05 → 93.12` | `98.68 → 98.75` |
+| 600字 (`dump-only`) Gothic | `v4 + approved-tgap` → `v5 + bunsen-aesthetic` | `86.12 → 86.52 (+0.40)` | `76.00 → 78.00 (+2.00)` | `99.72 → 99.52` | `67.63 → 68.46 (+0.83)` | `93.70 → 93.85` | `99.99 → 99.99` |
+
+  両スタイルとも 400字 `--check-weights` で `weight_mono=64/64`, `vf_compat=64/64`, `fallback_parts_total=0` を達成。
+
