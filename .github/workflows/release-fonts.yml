@@ -64,7 +64,7 @@ jobs:
           font_ver="${raw_ver#bunsen-}"
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
-          scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+          scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
           scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
 
       - name: Build Variable (CFF2) Pan-CJK OTC + WOFF2 (Mincho & Gothic)
@@ -76,9 +76,13 @@ jobs:
           font_ver="${font_ver#v}"
           version_str="Version ${font_ver}"
           for st in mincho gothic; do
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face mj --format otf --variable --no-pack-otc --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face gj --format otf --variable --no-pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face ex --format otf --variable --no-pack-otc --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+            finish_flags=""
+            if [[ "$st" == "mincho" ]]; then
+              finish_flags="--finish book --finish-feet --finish-crossbar"
+            fi
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face mj --format otf --variable --no-pack-otc $finish_flags --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face gj --format otf --variable --no-pack-otc --woff2 $finish_flags --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face ex --format otf --variable --no-pack-otc $finish_flags --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
           done
 
           ./target/release/moji-kage to-woff2 --input "$stage/mincho-pancjk-vf/BunsenMincho-MJ-VF.otf" --quality 9 --verify true

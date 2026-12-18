@@ -4,6 +4,7 @@
 //! Run whole-letter/IVS checks on both exported formats before selection.
 use super::{
     Decision, Mark, Mode,
+    codec::{MAGIC_FEET, Reader, Writer},
     enclosure::{Frame, frames},
     guard::edges,
 };
@@ -39,9 +40,10 @@ impl super::Pen {
         Ok(marks)
     }
 }
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Dense {
+struct JsonDense {
     weight: Vec<Vec<f64>>,
     bias: Vec<f64>,
     activate: bool,
@@ -49,6 +51,21 @@ struct Dense {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct JsonFeet {
+    version: u8,
+    prior: [[[f64; 5]; 2]; 4],
+    center: [f64; 32],
+    scale: [f64; 32],
+    layers: [JsonDense; 3],
+}
+
+struct Dense {
+    in_dim: usize,
+    weight: Vec<f64>,
+    bias: Vec<f64>,
+    activate: bool,
+}
+
 pub struct Feet {
     version: u8,
     prior: [[[f64; 5]; 2]; 4],
@@ -69,7 +86,40 @@ fn bounded<'a>(mut values: impl Iterator<Item = &'a f64>) -> bool {
 
 impl Feet {
     pub fn parse(data: &[u8]) -> Result<Self, String> {
-        let m: Self = serde_json::from_slice(data).map_err(|e| e.to_string())?;
+        let m = if data.starts_with(&MAGIC_FEET) {
+            Self::parse_binary(data)?
+        } else {
+            let jm: JsonFeet = serde_json::from_slice(data).map_err(|e| e.to_string())?;
+            let mut n = 32;
+            let mut layers_vec = Vec::with_capacity(3);
+            for (j, l) in jm.layers.into_iter().enumerate() {
+                let h = [32, 24, 4][j];
+                if l.weight.len() != h || l.weight.iter().any(|r| r.len() != n) {
+                    return Err("invalid frame layer".into());
+                }
+                let mut flat = Vec::with_capacity(h * n);
+                for r in l.weight {
+                    flat.extend_from_slice(&r);
+                }
+                layers_vec.push(Dense {
+                    in_dim: n,
+                    weight: flat,
+                    bias: l.bias,
+                    activate: l.activate,
+                });
+                n = h;
+            }
+            let layers: [Dense; 3] = layers_vec
+                .try_into()
+                .map_err(|_| "invalid frame layer count".to_string())?;
+            Self {
+                version: jm.version,
+                prior: jm.prior,
+                center: jm.center,
+                scale: jm.scale,
+                layers,
+            }
+        };
         if m.version != 1
             || !bounded(m.prior.iter().flatten().flatten())
             || !bounded(m.center.iter().chain(&m.scale))
@@ -81,10 +131,10 @@ impl Feet {
         for (j, l) in m.layers.iter().enumerate() {
             let h = [32, 24, 4][j];
             if l.activate != (j < 2)
+                || l.in_dim != n
                 || l.bias.len() != h
-                || l.weight.len() != h
-                || l.weight.iter().any(|r| r.len() != n)
-                || !bounded(l.weight.iter().flatten().chain(&l.bias))
+                || l.weight.len() != h * n
+                || !bounded(l.weight.iter().chain(&l.bias))
             {
                 return Err("invalid frame layer".into());
             }
@@ -93,16 +143,77 @@ impl Feet {
         Ok(m)
     }
 
+    fn parse_binary(data: &[u8]) -> Result<Self, String> {
+        let mut r = Reader::new(data, MAGIC_FEET)?;
+        let version = r.read_u8()?;
+        let mut prior = [[[0_f64; 5]; 2]; 4];
+        for style in &mut prior {
+            for side in style {
+                *side = r.read_f64_array::<5>()?;
+            }
+        }
+        let center = r.read_f64_array::<32>()?;
+        let scale = r.read_f64_array::<32>()?;
+        let mut n = 32usize;
+        let mut layers_vec = Vec::with_capacity(3);
+        for &h in &[32usize, 24, 4] {
+            let activate = match r.read_u8()? {
+                0 => false,
+                1 => true,
+                _ => return Err("invalid binary frame activation flag".into()),
+            };
+            let weight = r.read_f64_vec(h * n)?;
+            let bias = r.read_f64_vec(h)?;
+            layers_vec.push(Dense {
+                in_dim: n,
+                weight,
+                bias,
+                activate,
+            });
+            n = h;
+        }
+        r.finish()?;
+        let layers: [Dense; 3] = layers_vec
+            .try_into()
+            .map_err(|_| "invalid binary frame layer count".to_string())?;
+        Ok(Self {
+            version,
+            prior,
+            center,
+            scale,
+            layers,
+        })
+    }
+
+    pub fn encode_binary(&self) -> Vec<u8> {
+        let mut w = Writer::with_header(MAGIC_FEET, 18 * 1024);
+        w.write_u8(self.version);
+        for style in &self.prior {
+            for side in style {
+                w.write_f64_slice(side);
+            }
+        }
+        w.write_f64_slice(&self.center);
+        w.write_f64_slice(&self.scale);
+        for l in &self.layers {
+            w.write_u8(u8::from(l.activate));
+            w.write_f64_slice(&l.weight);
+            w.write_f64_slice(&l.bias);
+        }
+        w.finish()
+    }
+
     pub fn bundled() -> &'static Self {
         static M: OnceLock<Feet> = OnceLock::new();
         M.get_or_init(|| {
-            Self::parse(include_bytes!("feet.json")).expect("valid bundled frame model")
+            Self::parse(include_bytes!(concat!(env!("OUT_DIR"), "/feet.bin")))
+                .expect("valid bundled frame model")
         })
     }
 
     /// Cubic y values in 200/em. The two sides share the same context.
     pub fn heights(&self, frame: &Frame, hand: Hand, w: i8, mode: Mode) -> Option<Corners> {
-        if !(-1..=1).contains(&w)
+        if !(-1..=2).contains(&w)
             || hand == Hand::Wide && w != 0
             || frame.features.len() != 30
             || !bounded(frame.features.iter())
@@ -112,20 +223,28 @@ impl Feet {
         let style = if hand == Hand::Wide {
             3
         } else {
-            (w + 1) as usize
+            (i32::from(w) + 1).clamp(0, 2) as usize
         };
         let mut z = [0_f64; 32];
         if mode == Mode::Context {
             z[..30].copy_from_slice(&frame.features);
-            z[30] = f64::from(w);
+            z[30] = if w == 2 { 1.5 } else { f64::from(w) };
             z[31] = if hand == Hand::Wide { 1. } else { 0. };
             for (i, v) in z.iter_mut().enumerate() {
                 *v = ((*v - self.center[i]) * self.scale[i]).clamp(-4., 4.);
             }
             for layer in &self.layers {
                 let mut next = [0.; 32];
-                for (i, (row, b)) in layer.weight.iter().zip(&layer.bias).enumerate() {
-                    let a = row.iter().zip(&z).fold(*b, |s, (r, t)| s + r * t);
+                for (i, (row, b)) in layer
+                    .weight
+                    .chunks_exact(layer.in_dim)
+                    .zip(&layer.bias)
+                    .enumerate()
+                {
+                    let a = row
+                        .iter()
+                        .zip(&z[..layer.in_dim])
+                        .fold(*b, |s, (r, t)| s + r * t);
                     next[i] = if layer.activate { a.tanh() } else { a };
                 }
                 z = next;
@@ -151,7 +270,7 @@ impl Feet {
         w: i8,
         mode: Mode,
     ) -> Result<Vec<Mark>, String> {
-        if items.len() != layers.len() || !(-1..=1).contains(&w) || hand == Hand::Wide && w != 0 {
+        if items.len() != layers.len() || !(-1..=2).contains(&w) || hand == Hand::Wide && w != 0 {
             return Err("need one path per stroke and a supported hand and weight".into());
         }
         let mut marks = Vec::new();
@@ -176,6 +295,86 @@ impl Feet {
                     decision,
                     retries: 0,
                 })
+            }
+        }
+        Ok(marks)
+    }
+
+    pub fn apply_synced(
+        &self,
+        items: &[AnalyzedStroke],
+        masters: &mut [Vec<BezPath>],
+        hand: Hand,
+        weights: &[i8],
+        default_idx: usize,
+        mode: Mode,
+    ) -> Result<Vec<Mark>, String> {
+        let m_count = masters.len();
+        if m_count == 0
+            || weights.len() != m_count
+            || default_idx >= m_count
+            || masters.iter().any(|l| l.len() != items.len())
+            || weights.iter().any(|w| !(-1..=2).contains(w))
+        {
+            return Err("need matching masters and supported weights".into());
+        }
+        let mut marks = Vec::new();
+        for f in frames(items) {
+            let [a, b] = f.stems;
+            let mut left_paths = Vec::with_capacity(m_count);
+            let mut right_paths = Vec::with_capacity(m_count);
+            let mut fail_decision: Option<Decision> = None;
+
+            for (layers, &w) in masters.iter().zip(weights) {
+                let eff_w = if hand == Hand::Wide { 0 } else { w };
+                let Some(values) = self.heights(&f, hand, eff_w, mode) else {
+                    fail_decision = Some(Decision::Unsupported);
+                    break;
+                };
+                match (
+                    replace(layers, &f, 0, values[0]),
+                    replace(layers, &f, 1, values[1]),
+                ) {
+                    (Ok(l), Ok(r)) => {
+                        left_paths.push(l);
+                        right_paths.push(r);
+                    }
+                    (Err(e), _) | (_, Err(e)) => {
+                        fail_decision = Some(e);
+                        break;
+                    }
+                }
+            }
+
+            let decision = if let Some(d) = fail_decision {
+                d
+            } else {
+                let ref_l = &left_paths[default_idx];
+                let ref_r = &right_paths[default_idx];
+                if left_paths
+                    .iter()
+                    .all(|p| crate::variable::paths_are_compatible(ref_l, p))
+                    && right_paths
+                        .iter()
+                        .all(|p| crate::variable::paths_are_compatible(ref_r, p))
+                {
+                    for ((layers, l), r) in masters.iter_mut().zip(left_paths).zip(right_paths) {
+                        layers[a] = l;
+                        layers[b] = r;
+                    }
+                    Decision::Changed
+                } else {
+                    Decision::Fold
+                }
+            };
+
+            for (side, index) in f.stems.into_iter().enumerate() {
+                marks.push(Mark {
+                    index,
+                    kind: side + 4,
+                    decision,
+                    retries: 0,
+                });
             }
         }
         Ok(marks)
@@ -394,5 +593,27 @@ mod tests {
         let mut v: serde_json::Value = serde_json::from_slice(include_bytes!("feet.json")).unwrap();
         v["layers"][0]["weight"][0] = serde_json::json!([]);
         assert!(Feet::parse(&serde_json::to_vec(&v).unwrap()).is_err());
+    }
+
+    #[test]
+    fn binary_feet_matches_json_and_rejects_corrupt_inputs() {
+        let bin = include_bytes!(concat!(env!("OUT_DIR"), "/feet.bin"));
+        assert!(bin.len() < 18_000, "feet.bin len={}", bin.len());
+        let from_json = Feet::parse(include_bytes!("feet.json")).unwrap();
+        assert_eq!(from_json.encode_binary(), bin);
+        let from_bin = Feet::parse(bin).unwrap();
+        assert_eq!(from_bin.encode_binary(), bin);
+        assert_eq!(Feet::bundled().encode_binary(), bin);
+
+        assert!(Feet::parse(&bin[..16]).is_err());
+        let mut bad_ver = bin.to_vec();
+        bad_ver[4] = 99;
+        assert!(Feet::parse(&bad_ver).is_err());
+        let mut bad_magic = bin.to_vec();
+        bad_magic[0] = b'X';
+        assert!(Feet::parse(&bad_magic).is_err());
+        let mut trailing = bin.to_vec();
+        trailing.push(0);
+        assert!(Feet::parse(&trailing).is_err());
     }
 }

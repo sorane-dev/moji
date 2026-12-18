@@ -28,6 +28,9 @@ pub struct MultiMasterGlyph {
     pub paths: Vec<BezPath>,
     /// Number of stroke parts that could not be synchronized and fell back to the default master.
     pub fallback_parts: usize,
+    pub finish_terminals_changed: usize,
+    pub finish_feet_changed: usize,
+    pub finish_crossbar_changed: usize,
 }
 
 /// Returns `true` iff two `BezPath` outlines share the exact same sequence of path command types.
@@ -157,19 +160,15 @@ pub fn gothic_params_for_weight(base: &GothicParams, weight: u16) -> GothicParam
     out
 }
 
-/// Render a static Bold (700) Mincho outline using PR #73's `Pen` optical predictor
+/// Synthesize framed per-stroke Bold (700) Mincho layers using PR #73's `Pen` optical predictor
 /// and synchronized white-passage protection against Regular (400).
 #[cfg(feature = "optical-weights")]
-pub fn render_mincho_bold_static(
-    strokes: &[ExpandedStroke],
+pub fn render_mincho_bold_layers(
+    items: &[AnalyzedStroke<'_>],
     params: &MinchoParams,
     pen: &crate::optical::Pen,
-) -> BezPath {
-    if strokes.is_empty() {
-        return BezPath::new();
-    }
-    let items = crate::optical::analyze(strokes, params);
-    let shifts = pen.predict(&items, crate::optical::Response::Stroke);
+) -> Vec<BezPath> {
+    let shifts = pen.predict(items, crate::optical::Response::Stroke);
     let mut base_strokes = Vec::with_capacity(items.len());
     let mut bold_strokes = Vec::with_capacity(items.len());
     for (item, row) in items.iter().zip(&shifts) {
@@ -183,10 +182,29 @@ pub fn render_mincho_bold_static(
         base_strokes.push(synced[0].clone());
         bold_strokes.push(synced[1].clone());
     }
-    let guarded = crate::preserve::enforce_synced(&base_strokes, bold_strokes, 1);
-    let mut combined = crate::optical::assembled(&guarded);
-    combined.apply_affine(params.framing_affine());
-    combined
+    let mut guarded = crate::preserve::enforce_synced(&base_strokes, bold_strokes, 1);
+    let framing = params.framing_affine();
+    for p in &mut guarded {
+        if !p.is_empty() {
+            p.apply_affine(framing);
+        }
+    }
+    guarded
+}
+
+/// Render a static Bold (700) Mincho outline using PR #73's `Pen` optical predictor
+/// and synchronized white-passage protection against Regular (400).
+#[cfg(feature = "optical-weights")]
+pub fn render_mincho_bold_static(
+    strokes: &[ExpandedStroke],
+    params: &MinchoParams,
+    pen: &crate::optical::Pen,
+) -> BezPath {
+    if strokes.is_empty() {
+        return BezPath::new();
+    }
+    let items = crate::optical::analyze(strokes, params);
+    crate::optical::assembled(&render_mincho_bold_layers(&items, params, pen))
 }
 
 fn assemble_synced_stroke_parts(
@@ -320,24 +338,89 @@ fn assemble_synced_stroke_parts(
     (out, fallback_parts)
 }
 
+/// Contextual Mincho finish mode for variable multi-master rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VariableFinishMode {
+    #[default]
+    None,
+    Book,
+    Wide,
+}
+
+/// Configuration for optional synchronized 4-master contextual finish on Mincho VF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VariableFinishConfig {
+    pub mode: VariableFinishMode,
+    pub feet: bool,
+    pub crossbar: bool,
+}
+
+impl VariableFinishConfig {
+    pub fn is_active(self) -> bool {
+        self.mode != VariableFinishMode::None || self.feet || self.crossbar
+    }
+}
+
 /// Reusable 4-master Mincho synthesizer across `[300, 400, 500, 700]`.
 pub struct MinchoMasterRenderer {
     params: MinchoParams,
     #[cfg(feature = "optical-weights")]
     pen: Option<Box<crate::optical::Pen>>,
+    finish: VariableFinishConfig,
 }
 
 impl MinchoMasterRenderer {
     pub fn new(params: MinchoParams) -> Self {
+        Self::new_with_finish(params, VariableFinishConfig::default())
+            .expect("default variable finish config")
+    }
+
+    pub fn new_with_finish(
+        params: MinchoParams,
+        finish: VariableFinishConfig,
+    ) -> Result<Self, String> {
+        if finish.feet && finish.mode == VariableFinishMode::None {
+            return Err("variable finish feet requires Book or Wide mode".into());
+        }
+        #[cfg(not(feature = "ink-models"))]
+        if finish.is_active() {
+            return Err(
+                "contextual variable finish requires `moji-kage-engine` compiled with `ink-models`"
+                    .into(),
+            );
+        }
+        #[cfg(feature = "ink-models")]
+        if finish.is_active() {
+            match finish.mode {
+                VariableFinishMode::None => {}
+                VariableFinishMode::Book => {
+                    let _ = crate::finish::Pen::bundled_book();
+                }
+                VariableFinishMode::Wide => {
+                    let _ = crate::finish::Pen::bundled_wide();
+                }
+            }
+            if finish.feet {
+                let _ = crate::finish::feet::Feet::bundled();
+            }
+            if finish.crossbar {
+                let _ = crate::finish::crossbar::Stop::bundled();
+            }
+        }
         #[cfg(feature = "optical-weights")]
         let pen = crate::optical::Pen::parse(crate::optical::WEIGHTS)
             .ok()
             .map(Box::new);
-        Self {
+        Ok(Self {
             params,
             #[cfg(feature = "optical-weights")]
             pen,
-        }
+            finish,
+        })
+    }
+
+    pub fn finish_config(&self) -> VariableFinishConfig {
+        self.finish
     }
 
     pub fn render_masters(&self, strokes: &[ExpandedStroke]) -> MultiMasterGlyph {
@@ -349,6 +432,9 @@ impl MinchoMasterRenderer {
                 default_index: DEFAULT_MASTER_INDEX,
                 paths: vec![BezPath::new(); m_count],
                 fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
             };
         }
 
@@ -428,14 +514,51 @@ impl MinchoMasterRenderer {
         }
 
         let framing = self.params.framing_affine();
+        for strokes_m in &mut per_master_strokes {
+            for p in strokes_m {
+                if !p.is_empty() {
+                    p.apply_affine(framing);
+                }
+            }
+        }
+
+        #[cfg(feature = "ink-models")]
+        let (finish_terminals_changed, finish_feet_changed, finish_crossbar_changed) =
+            if self.finish.is_active() {
+                let pen = match self.finish.mode {
+                    VariableFinishMode::None => None,
+                    VariableFinishMode::Book => Some(crate::finish::Pen::bundled_book()),
+                    VariableFinishMode::Wide => Some(crate::finish::Pen::bundled_wide()),
+                };
+                let master_weights: [i8; 4] = [-1, 0, 1, 2];
+                match crate::finish::apply_suite_synced_with_summary(
+                    pen,
+                    self.finish.feet,
+                    self.finish.crossbar,
+                    &analyzed,
+                    &mut per_master_strokes,
+                    &master_weights,
+                    DEFAULT_MASTER_INDEX,
+                    crate::finish::Mode::Context,
+                ) {
+                    Ok(rep) => (
+                        rep.terminals_changed,
+                        rep.feet_changed,
+                        rep.crossbar_changed,
+                    ),
+                    Err(_) => (0, 0, 0),
+                }
+            } else {
+                (0, 0, 0)
+            };
+        #[cfg(not(feature = "ink-models"))]
+        let (finish_terminals_changed, finish_feet_changed, finish_crossbar_changed) = (0, 0, 0);
+
         let mut combined_paths: Vec<BezPath> = per_master_strokes
             .into_iter()
             .map(|strokes_m| {
                 let mut combined = BezPath::new();
                 crate::geometry::append_paths(&mut combined, strokes_m);
-                if !combined.is_empty() {
-                    combined.apply_affine(framing);
-                }
                 combined
             })
             .collect();
@@ -457,6 +580,9 @@ impl MinchoMasterRenderer {
             default_index: DEFAULT_MASTER_INDEX,
             paths: combined_paths,
             fallback_parts,
+            finish_terminals_changed,
+            finish_feet_changed,
+            finish_crossbar_changed,
         }
     }
 }
@@ -490,6 +616,9 @@ impl GothicMasterRenderer {
                 default_index: DEFAULT_MASTER_INDEX,
                 paths: vec![BezPath::new(); m_count],
                 fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
             };
         }
 
@@ -547,6 +676,9 @@ impl GothicMasterRenderer {
             default_index: DEFAULT_MASTER_INDEX,
             paths: combined_paths,
             fallback_parts,
+            finish_terminals_changed: 0,
+            finish_feet_changed: 0,
+            finish_crossbar_changed: 0,
         }
     }
 }
@@ -660,6 +792,65 @@ mod tests {
                 gi[0] < gi[1] && gi[1] < gi[2] && gi[2] < gi[3],
                 "gothic non-monotonic ink {gi:?} for {kage}"
             );
+        }
+    }
+
+    #[cfg(all(feature = "raster", feature = "ink-models"))]
+    #[test]
+    fn mincho_vf_contextual_finish_book_and_wide_preserve_compatibility_and_ink() {
+        let params = MinchoParams::default();
+        let enclosure =
+            "1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:0:46:98:150:98$1:2:2:46:168:154:168";
+        let ink = |p: &BezPath| -> u64 {
+            crate::raster::rasterize_path_u8(p, 160)
+                .iter()
+                .map(|&v| v as u64)
+                .sum()
+        };
+
+        for mode in [VariableFinishMode::Book, VariableFinishMode::Wide] {
+            let renderer = MinchoMasterRenderer::new_with_finish(
+                params,
+                VariableFinishConfig {
+                    mode,
+                    feet: true,
+                    crossbar: true,
+                },
+            )
+            .unwrap();
+            let mut total_terminals = 0usize;
+            let mut total_feet = 0usize;
+            let mut total_crossbars = 0usize;
+
+            for kage in test_kage_samples()
+                .into_iter()
+                .chain(std::iter::once(enclosure))
+            {
+                let strokes = expand_kage(&MemoryGlyphStore::new(), kage, 12).strokes;
+                let mm = renderer.render_masters(&strokes);
+                assert_eq!(
+                    mm.fallback_parts, 0,
+                    "unexpected VF finish fallback in mode={mode:?} for {kage}"
+                );
+                let def = &mm.paths[mm.default_index];
+                for (idx, p) in mm.paths.iter().enumerate() {
+                    assert!(
+                        paths_are_compatible(def, p),
+                        "master {idx} incompatible with finish mode={mode:?} for {kage}"
+                    );
+                }
+                let mi: Vec<u64> = mm.paths.iter().map(ink).collect();
+                assert!(
+                    mi[0] < mi[1] && mi[1] < mi[2] && mi[2] < mi[3],
+                    "non-monotonic ink {mi:?} in mode={mode:?} for {kage}"
+                );
+                total_terminals += mm.finish_terminals_changed;
+                total_feet += mm.finish_feet_changed;
+                total_crossbars += mm.finish_crossbar_changed;
+            }
+            assert!(total_terminals > 0, "expected terminal changes for {mode:?}");
+            assert!(total_feet > 0, "expected feet changes for {mode:?}");
+            assert!(total_crossbars > 0, "expected crossbar changes for {mode:?}");
         }
     }
 }

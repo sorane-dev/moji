@@ -220,12 +220,8 @@ if [[ "$FINISH" != "none" || "$FINISH_FEET" == "true" || "$FINISH_CROSSBAR" == "
     echo "--finish-feet requires --finish book or wide" >&2
     exit 2
   fi
-  if [[ "$FINISH" == "wide" && "$WEIGHT" != "regular" ]]; then
-    echo "--finish wide requires --weight regular" >&2
-    exit 2
-  fi
-  if [[ "$WEIGHT" == "bold" ]]; then
-    echo "--finish options support light, regular, or medium (not bold)" >&2
+  if [[ "$VARIABLE" != "true" && "$FINISH" == "wide" && "$WEIGHT" != "regular" ]]; then
+    echo "--finish wide requires --weight regular for static builds" >&2
     exit 2
   fi
 fi
@@ -237,10 +233,6 @@ if [[ "$VARIABLE" == "true" ]]; then
   fi
   if [[ "$WEIGHT" != "regular" ]]; then
     echo "--variable cannot be combined with non-regular --weight ($WEIGHT)" >&2
-    exit 2
-  fi
-  if [[ "$FINISH" != "none" || "$FINISH_FEET" == "true" || "$FINISH_CROSSBAR" == "true" ]]; then
-    echo "--variable cannot be combined with --finish/--finish-feet/--finish-crossbar" >&2
     exit 2
   fi
 fi
@@ -410,8 +402,12 @@ fi
 
 for st in "${STYLES[@]}"; do
   preset="$PARAMS"
+  st_finish_args=("${FINISH_ARGS[@]}")
+  st_finish_desc="$FINISH"
   if [[ "$st" == "gothic" ]]; then
     preset="$GOTHIC_PARAMS"
+    st_finish_args=()
+    st_finish_desc="none"
   fi
   for clean in "${VARIANTS[@]}"; do
     suffix=""
@@ -427,7 +423,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${SET_TAG}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${SET_TAG}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set $SET, --face $FACE, --parts-profile ${PARTS_PROFILE:-none}, --version-str ${VERSION_STR:-default}) -> $sub_out"
+    echo "==> Building Bunsen ${st}${SET_TAG}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $st_finish_desc, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set $SET, --face $FACE, --parts-profile ${PARTS_PROFILE:-none}, --version-str ${VERSION_STR:-default}) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
@@ -446,7 +442,7 @@ for st in "${STYLES[@]}"; do
       --latin-metrics "$LATIN_METRICS" \
       "${SET_ARGS[@]}" \
       --verify true \
-      "${FINISH_ARGS[@]}" \
+      "${st_finish_args[@]}" \
       "${VAR_ARGS[@]}" \
       "${PACK_ARGS[@]}" \
       "${EXTRA_OVERLAYS[@]}" \

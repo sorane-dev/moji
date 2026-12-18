@@ -7,7 +7,8 @@ use std::time::Instant;
 use clap::ValueEnum;
 use kurbo::{BezPath, PathEl, Point, Shape};
 use moji_kage_engine::variable::{
-    GothicMasterRenderer, MinchoMasterRenderer, MultiMasterGlyph, gothic_params_for_weight,
+    GothicMasterRenderer, MinchoMasterRenderer, MultiMasterGlyph, VariableFinishConfig,
+    VariableFinishMode, gothic_params_for_weight,
 };
 use moji_kage_engine::{
     GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, remove_overlaps_checked,
@@ -444,6 +445,24 @@ impl VariableRenderConfig {
         match self {
             Self::Mincho(r) => r.render_masters(&exp.strokes),
             Self::Gothic(r) => r.render_masters(&exp.strokes),
+        }
+    }
+
+    fn finish_options(&self) -> crate::weight::FinishOptions {
+        match self {
+            Self::Mincho(r) => {
+                let cfg = r.finish_config();
+                crate::weight::FinishOptions {
+                    mode: match cfg.mode {
+                        VariableFinishMode::None => crate::weight::FinishMode::None,
+                        VariableFinishMode::Book => crate::weight::FinishMode::Book,
+                        VariableFinishMode::Wide => crate::weight::FinishMode::Wide,
+                    },
+                    feet: cfg.feet,
+                    crossbar: cfg.crossbar,
+                }
+            }
+            Self::Gothic(_) => crate::weight::FinishOptions::default(),
         }
     }
 }
@@ -2174,6 +2193,7 @@ struct VertVariableKageCandidate {
     default_index: usize,
     incompatible_parts: usize,
     used_history: bool,
+    finish_counts: [usize; 3],
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2189,7 +2209,7 @@ fn collect_vertical_alternates_variable(
     fullwidth_glyphs: &mut usize,
     versioned_history_glyphs: &mut usize,
     incompatible_parts: &mut usize,
-) -> (Vec<VerticalSubstitution>, usize) {
+) -> (Vec<VerticalSubstitution>, usize, [usize; 3]) {
     let mut cp_to_entry: BTreeMap<char, (String, usize)> = BTreeMap::new();
     for (idx, entry) in default_entries.iter().enumerate() {
         for &ch in &entry.codepoints {
@@ -2199,12 +2219,13 @@ fn collect_vertical_alternates_variable(
         }
     }
     if cp_to_entry.is_empty() {
-        return (Vec::new(), 0);
+        return (Vec::new(), 0, [0; 3]);
     }
 
     let mut vertical_subs: Vec<VerticalSubstitution> = Vec::new();
     let mut mapped_base_indices: HashSet<usize> = HashSet::new();
     let mut vertical_glyphs_added = 0usize;
+    let mut finish_totals = [0usize; 3];
 
     let kage_candidates: Vec<(usize, String, String)> = {
         let gs = ProfiledGlyphStore::new(store, active_profile);
@@ -2248,6 +2269,11 @@ fn collect_vertical_alternates_variable(
                 default_index: mm.default_index,
                 incompatible_parts: mm.fallback_parts,
                 used_history,
+                finish_counts: [
+                    mm.finish_terminals_changed,
+                    mm.finish_feet_changed,
+                    mm.finish_crossbar_changed,
+                ],
             })
         })
         .collect();
@@ -2264,6 +2290,9 @@ fn collect_vertical_alternates_variable(
             *versioned_history_glyphs += 1;
         }
         *incompatible_parts += cand.incompatible_parts;
+        for k in 0..3 {
+            finish_totals[k] += cand.finish_counts[k];
+        }
         let m_count = cand.master_paths.len();
         let def_entry = GlyphEntry {
             name: vert_post.clone(),
@@ -2339,7 +2368,7 @@ fn collect_vertical_alternates_variable(
             .or_insert(0) += 1;
     }
 
-    (vertical_subs, vertical_glyphs_added)
+    (vertical_subs, vertical_glyphs_added, finish_totals)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2374,14 +2403,18 @@ fn build_single_variable_volume_with_revision(
     let t0 = Instant::now();
     let total_targets = targets.len();
     let done = AtomicUsize::new(0);
+    let finish_terminals_changed = AtomicUsize::new(0);
+    let finish_feet_changed = AtomicUsize::new(0);
+    let finish_crossbar_changed = AtomicUsize::new(0);
     let metrics = format.metrics();
     let upem = metrics.units_per_em;
     let out_label = out_path
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| format!("(in-memory:{volume_name}-VF)"));
+    let finish_opts = var_cfg.finish_options();
 
     println!(
-        "Rendering {} {} VF ({}, {}, masters=300/400/500/700, cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}, gpos={}, latin={}) -> {}...",
+        "Rendering {} {} VF ({}, {}, masters=300/400/500/700, finish={}(feet={},crossbar={}), cff_hinting={}, cff_keying={}, cff_simplify={}, cff_subr={}, vertical={}, gpos={}, latin={}) -> {}...",
         total_targets,
         volume_name,
         match style {
@@ -2389,6 +2422,9 @@ fn build_single_variable_volume_with_revision(
             CliStyle::Gothic => "gothic",
         },
         format.volume_ext(),
+        finish_opts.mode.as_str(),
+        finish_opts.feet,
+        finish_opts.crossbar,
         cff_hinting.as_str(),
         cff_keying.as_str(),
         cff_simplify,
@@ -2413,6 +2449,15 @@ fn build_single_variable_volume_with_revision(
             let missing_refs = !exp.missing_refs.is_empty();
             let used_history = uses_versioned_history(&glyph_store, &target.kage_name);
             let mut mm = var_cfg.render_masters(&exp);
+            if mm.finish_terminals_changed > 0 {
+                finish_terminals_changed.fetch_add(mm.finish_terminals_changed, Ordering::Relaxed);
+            }
+            if mm.finish_feet_changed > 0 {
+                finish_feet_changed.fetch_add(mm.finish_feet_changed, Ordering::Relaxed);
+            }
+            if mm.finish_crossbar_changed > 0 {
+                finish_crossbar_changed.fetch_add(mm.finish_crossbar_changed, Ordering::Relaxed);
+            }
             let incompatible_parts = mm.fallback_parts;
             let def_idx = mm.default_index;
             let master_advances = adjust_variable_glyph_metrics_for_latin(
@@ -2542,7 +2587,7 @@ fn build_single_variable_volume_with_revision(
         var_entries.push(item.var_entry);
     }
 
-    let (vertical_substitutions, vertical_glyphs_added) = match vertical {
+    let (vertical_substitutions, vertical_glyphs_added, vert_fin) = match vertical {
         CliVerticalMode::Auto => collect_vertical_alternates_variable(
             store,
             active_profile,
@@ -2556,8 +2601,11 @@ fn build_single_variable_volume_with_revision(
             &mut versioned_history_glyphs,
             &mut incompatible_parts,
         ),
-        CliVerticalMode::None => (Vec::new(), 0),
+        CliVerticalMode::None => (Vec::new(), 0, [0; 3]),
     };
+    finish_terminals_changed.fetch_add(vert_fin[0], Ordering::Relaxed);
+    finish_feet_changed.fetch_add(vert_fin[1], Ordering::Relaxed);
+    finish_crossbar_changed.fetch_add(vert_fin[2], Ordering::Relaxed);
     let vertical_subst_count = vertical_substitutions.len();
     let gpos = match gpos_mode {
         CliGposMode::Auto => crate::gpos_gen::collect_gpos_spec(
@@ -2754,6 +2802,7 @@ fn build_single_variable_volume_with_revision(
         .as_ref()
         .map(|s| s.affected_glyph_count);
 
+    let finish_opts = var_cfg.finish_options();
     let manifest = VolumeManifest {
         volume_name: volume_name.to_string(),
         style: match style {
@@ -2766,12 +2815,12 @@ fn build_single_variable_volume_with_revision(
         cff_keying: cff_keying.as_str().to_string(),
         cff_simplify,
         cff_subroutinize,
-        finish_mode: "none".to_string(),
-        finish_feet: false,
-        finish_crossbar: false,
-        finish_terminals_changed: 0,
-        finish_feet_changed: 0,
-        finish_crossbar_changed: 0,
+        finish_mode: finish_opts.mode.as_str().to_string(),
+        finish_feet: finish_opts.feet,
+        finish_crossbar: finish_opts.crossbar,
+        finish_terminals_changed: finish_terminals_changed.load(Ordering::Relaxed),
+        finish_feet_changed: finish_feet_changed.load(Ordering::Relaxed),
+        finish_crossbar_changed: finish_crossbar_changed.load(Ordering::Relaxed),
         vertical_mode: vertical.as_str().to_string(),
         gpos_mode: gpos_mode.as_str().to_string(),
         latin_metrics: latin_metrics.as_str().to_string(),
@@ -2943,11 +2992,11 @@ pub fn run_build_font(
         if args.weight != crate::weight::Weight::Regular {
             return Err("--variable builds all weights 300..700; omit --weight or pass regular".into());
         }
-        if finish_opts.is_active() {
-            return Err(
-                "--variable cannot be combined with --finish/--finish-feet/--finish-crossbar"
-                    .into(),
-            );
+        if args.style == CliStyle::Gothic && finish_opts.is_active() {
+            return Err("--finish/--finish-feet/--finish-crossbar require --style mincho".into());
+        }
+        if finish_opts.feet && finish_opts.mode == crate::weight::FinishMode::None {
+            return Err("--finish-feet requires --finish book or wide".into());
         }
     } else if args.style == CliStyle::Gothic && finish_opts.is_active() {
         let _ = crate::weight::Config::new_with_finish(args.weight, true, finish_opts)?;
@@ -2998,9 +3047,21 @@ pub fn run_build_font(
 
     let (render_cfg, var_cfg) = if args.variable {
         let vc = match args.style {
-            CliStyle::Mincho => VariableRenderConfig::Mincho(Box::new(
-                MinchoMasterRenderer::new(mincho_params.unwrap_or_default()),
-            )),
+            CliStyle::Mincho => {
+                let vf_mode = match finish_opts.mode {
+                    crate::weight::FinishMode::None => VariableFinishMode::None,
+                    crate::weight::FinishMode::Book => VariableFinishMode::Book,
+                    crate::weight::FinishMode::Wide => VariableFinishMode::Wide,
+                };
+                VariableRenderConfig::Mincho(Box::new(MinchoMasterRenderer::new_with_finish(
+                    mincho_params.unwrap_or_default(),
+                    VariableFinishConfig {
+                        mode: vf_mode,
+                        feet: finish_opts.feet,
+                        crossbar: finish_opts.crossbar,
+                    },
+                )?))
+            }
             CliStyle::Gothic => VariableRenderConfig::Gothic(Box::new(
                 GothicMasterRenderer::new(gothic_params.unwrap_or_default()),
             )),
@@ -6010,6 +6071,136 @@ mod tests {
         assert_eq!(mf_v["finish_crossbar"], true);
         assert_eq!(mf_v["volumes"][0]["finish_mode"], "book");
         assert_eq!(mf_v["volumes"][0]["finish_crossbar_changed"], 1);
+        let _ = fs::remove_dir_all(&out_dir);
+    }
+
+    #[test]
+    fn axis1_bold_and_variable_contextual_finish_verify_and_manifest() {
+        let out_dir = std::env::temp_dir().join(format!(
+            "moji_axis1_finish_build_{}_{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&out_dir);
+        fs::create_dir_all(&out_dir).unwrap();
+        let dump_path = out_dir.join("dump.txt");
+        let glyphs_path = out_dir.join("glyphs.txt");
+
+        fs::write(
+            &dump_path,
+            "u4e00 | 一 | 1:0:0:20:100:180:100\n\
+             u65e5 | 日 | 1:12:13:46:32:46:168$1:2:2:46:32:154:32$1:22:23:154:32:154:168$1:2:0:46:98:150:98$1:2:2:46:168:154:168\n\
+             u6c38 | 永 | 1:12:8:95:16:112:38$1:22:0:72:56:155:56$1:0:5:96:42:96:182$2:22:7:36:85:78:85:32:150$2:7:0:158:64:132:96:110:112$2:7:0:110:104:146:142:182:168\n",
+        )
+        .unwrap();
+        fs::write(&glyphs_path, "u4e00\nu65e5\nu6c38\n").unwrap();
+
+        let make_args = |weight: crate::weight::Weight,
+                         finish: crate::weight::FinishMode,
+                         variable: bool,
+                         out: PathBuf,
+                         mf: PathBuf| BuildFontArgs {
+            weight,
+            finish,
+            finish_feet: true,
+            finish_crossbar: true,
+            dump: dump_path.clone(),
+            out,
+            glyphs: Some(glyphs_path.clone()),
+            ipamj: None,
+            acgjm: None,
+            unicode_data: None,
+            ivd: None,
+            svs: None,
+            ai_catalog: None,
+            overlay_kage: None,
+            parts_config: None,
+            parts_profile: None,
+            params: None,
+            style: CliStyle::Mincho,
+            format: CliFontFormat::Otf,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: true,
+            cff_subroutinize: true,
+            vertical: CliVerticalMode::Auto,
+            gpos: CliGposMode::Auto,
+            latin_metrics: CliLatinMetrics::Proportional,
+            variable,
+            pack_otc: false,
+            woff2: false,
+            woff2_quality: 9,
+            set: CliFontSet::Sample,
+            face: CliPanCjkFace::All,
+            limit: None,
+            family: Some("Bunsen Axis1 Test".into()),
+            family_ja: None,
+            version_str: Some("Version 0.2.0".into()),
+            remove_overlaps: false,
+            manifest: Some(mf),
+            verify: true,
+        };
+
+        // 1. Static Mincho Bold (700) + Book + Feet + Crossbar
+        let bold_otf = out_dir.join("bold-book.otf");
+        let bold_mf = out_dir.join("bold-book.json");
+        run_build_font(
+            make_args(
+                crate::weight::Weight::Bold,
+                crate::weight::FinishMode::Book,
+                false,
+                bold_otf.clone(),
+                bold_mf.clone(),
+            ),
+            Some(MinchoParams::default()),
+            None,
+        )
+        .unwrap();
+        let bold_v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&bold_mf).unwrap()).unwrap();
+        assert_eq!(bold_v["weight_class"], 700);
+        assert_eq!(bold_v["finish_mode"], "book");
+        assert_eq!(bold_v["finish_feet"], true);
+        assert_eq!(bold_v["finish_crossbar"], true);
+        assert!(bold_v["volumes"][0]["finish_crossbar_changed"].as_u64().unwrap() >= 1);
+
+        // 2. Variable Mincho CFF2 + Book / Wide + Feet + Crossbar
+        for (tag, mode, expected_str) in [
+            ("vf-book", crate::weight::FinishMode::Book, "book"),
+            ("vf-wide", crate::weight::FinishMode::Wide, "wide"),
+        ] {
+            let vf_otf = out_dir.join(format!("{tag}.otf"));
+            let vf_mf = out_dir.join(format!("{tag}.json"));
+            run_build_font(
+                make_args(
+                    crate::weight::Weight::Regular,
+                    mode,
+                    true,
+                    vf_otf.clone(),
+                    vf_mf.clone(),
+                ),
+                Some(MinchoParams::default()),
+                None,
+            )
+            .unwrap();
+            let vf_bytes = fs::read(&vf_otf).unwrap();
+            let rep = verify_font(&vf_bytes, &[], &[]).unwrap();
+            let vr = rep.variable.unwrap();
+            assert_eq!(vr.sampled_draw_errors, 0);
+            assert_eq!(vr.sampled_non_finite_coords, 0);
+
+            let vf_v: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&vf_mf).unwrap()).unwrap();
+            assert_eq!(vf_v["finish_mode"], expected_str);
+            assert_eq!(vf_v["finish_feet"], true);
+            assert_eq!(vf_v["finish_crossbar"], true);
+            assert_eq!(vf_v["volumes"][0]["finish_mode"], expected_str);
+            assert_eq!(vf_v["volumes"][0]["variable_incompatible_parts"], 0);
+            assert!(vf_v["volumes"][0]["finish_crossbar_changed"].as_u64().unwrap() >= 1);
+            assert!(vf_v["volumes"][0]["finish_feet_changed"].as_u64().unwrap() >= 1);
+        }
+
         let _ = fs::remove_dir_all(&out_dir);
     }
 
