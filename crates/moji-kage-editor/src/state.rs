@@ -523,15 +523,15 @@ impl EditorState {
         script_hint: ScriptHint,
         png_url: Option<String>,
     ) {
-        if let Ok(bytes) = BASE64.decode(ink128_b64.trim()) {
-            if bytes.len() == 128 * 128 {
-                let ink: Vec<f32> = bytes.into_iter().map(|b| b as f32 / 255.0).collect();
-                let target = build_target_glyph(id, ink, script_hint, 0.4, 1, png_url.is_none());
-                let url = png_url.or_else(|| target.preview_png_data_url.clone());
-                self.reference_data_url.set(url);
-                self.reference_target.set(Some(target));
-                return;
-            }
+        if let Ok(bytes) = BASE64.decode(ink128_b64.trim())
+            && bytes.len() == 128 * 128
+        {
+            let ink: Vec<f32> = bytes.into_iter().map(|b| b as f32 / 255.0).collect();
+            let target = build_target_glyph(id, ink, script_hint, 0.4, 1, png_url.is_none());
+            let url = png_url.or_else(|| target.preview_png_data_url.clone());
+            self.reference_data_url.set(url);
+            self.reference_target.set(Some(target));
+            return;
         }
         self.reference_data_url.set(png_url);
     }
@@ -644,25 +644,25 @@ impl EditorState {
             .strip_prefix("data:image/png;base64,")
             .unwrap_or(data_url)
             .trim();
-        if let Ok(bytes) = BASE64.decode(b64) {
-            if let Ok(img) = image::load_from_memory(&bytes) {
-                let rgba = if img.width() == 128 && img.height() == 128 {
-                    img.to_rgba8()
-                } else {
-                    image::imageops::resize(
-                        &img.to_rgba8(),
-                        128,
-                        128,
-                        image::imageops::FilterType::Triangle,
-                    )
-                };
-                let ink: Vec<f32> = rgba.pixels().map(|p| p[3] as f32 / 255.0).collect();
-                if ink.len() == 128 * 128 {
-                    let target = build_target_glyph(id, ink, script_hint, 0.4, 1, false);
-                    self.reference_data_url.set(Some(data_url.to_string()));
-                    self.reference_target.set(Some(target));
-                    return;
-                }
+        if let Ok(bytes) = BASE64.decode(b64)
+            && let Ok(img) = image::load_from_memory(&bytes)
+        {
+            let rgba = if img.width() == 128 && img.height() == 128 {
+                img.to_rgba8()
+            } else {
+                image::imageops::resize(
+                    &img.to_rgba8(),
+                    128,
+                    128,
+                    image::imageops::FilterType::Triangle,
+                )
+            };
+            let ink: Vec<f32> = rgba.pixels().map(|p| p[3] as f32 / 255.0).collect();
+            if ink.len() == 128 * 128 {
+                let target = build_target_glyph(id, ink, script_hint, 0.4, 1, false);
+                self.reference_data_url.set(Some(data_url.to_string()));
+                self.reference_target.set(Some(target));
+                return;
             }
         }
         self.reference_data_url.set(Some(data_url.to_string()));

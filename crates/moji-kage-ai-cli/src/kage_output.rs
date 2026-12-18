@@ -107,18 +107,18 @@ pub fn build_bundle_ttf<S: GlyphStore + Sync + ?Sized>(
                 .and_then(parse_provisional_codepoint);
 
             let mut iou = None;
-            if let (Some(ttf_bytes), Some(ch)) = (acgjm_ttf, cp) {
-                if let Ok(target) = extract_font_glyph_by_codepoint_opts(
+            if let (Some(ttf_bytes), Some(ch)) = (acgjm_ttf, cp)
+                && let Ok(target) = extract_font_glyph_by_codepoint_opts(
                     &item.id,
                     ttf_bytes,
                     ch as u32,
                     FontAlignMode::EmBox,
                     Some(item.script_hint),
                     false,
-                ) {
-                    let rendered_128 = rasterize_bezpath_128(&path);
-                    iou = Some(iou_masks(&target.features_128.ink, &rendered_128, 0.35));
-                }
+                )
+            {
+                let rendered_128 = rasterize_bezpath_128(&path);
+                iou = Some(iou_masks(&target.features_128.ink, &rendered_128, 0.35));
             }
 
             RenderOutcome::Entry {
@@ -180,7 +180,7 @@ pub fn build_bundle_ttf<S: GlyphStore + Sync + ?Sized>(
 
     let face = ttf_parser::Face::parse(&ttf_bytes, 0)
         .map_err(|e| format!("ttf_parser verification failed: {e}"))?;
-    let verified_by_ttf_parser = face.number_of_glyphs() >= entries.len() as u16 + 1;
+    let verified_by_ttf_parser = face.number_of_glyphs() > entries.len() as u16;
     if !verified_by_ttf_parser {
         return Err(format!(
             "unexpected glyph count in TTF: got {}, expected >= {}",

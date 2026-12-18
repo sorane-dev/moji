@@ -60,6 +60,16 @@ pub struct GlyphTopology {
     pub effective_stroke_count: usize,
 }
 
+impl GlyphTopology {
+    /// True when the glyph matches calligraphic Kana idioms AND occupies a
+    /// fullwidth bounding box (`base_bbox[2] > 112.0`), excluding halfwidth
+    /// ASCII / Latin / digits (whose curved `2`/`6`/`7` strokes live in x <= 105).
+    #[inline]
+    pub fn is_fullwidth_kana(&self) -> bool {
+        self.is_calligraphic_kana && self.base_bbox[2] > 112.0
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct AnalyzedStroke<'a> {
     pub stroke: &'a ExpandedStroke,

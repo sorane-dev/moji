@@ -125,14 +125,14 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     let base = name.split('-').next().unwrap_or(name);
 
     // Positional/structural components: e.g. u6728-01 .. u6728-10 (checked before codepoint ranges)
-    if let Some((_b, suffix)) = name.rsplit_once('-') {
-        if matches!(
+    if let Some((_b, suffix)) = name.rsplit_once('-')
+        && matches!(
             suffix,
             "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10"
-        ) {
-            let prio = if name.starts_with('u') { 0 } else { 1 };
-            return Some((GlyphCategory::Component(format!("-{suffix}")), prio));
-        }
+        )
+    {
+        let prio = if name.starts_with('u') { 0 } else { 1 };
+        return Some((GlyphCategory::Component(format!("-{suffix}")), prio));
     }
 
     // Real 4-hex radicals ONLY (u2e80..u2fdf, excluding u2ff* IDC and 5-hex Ext-F/Compat Supp)
@@ -180,10 +180,11 @@ pub fn classify_glyphwiki_name(name: &str) -> Option<(GlyphCategory, u8)> {
     }
 
     // BMP -j / -jv variants
-    if let Some((_b, suffix)) = name.rsplit_once('-') {
-        if is_bmp_4_9 && matches!(suffix, "j" | "jv") {
-            return Some((GlyphCategory::WholeKanji, 2));
-        }
+    if let Some((_b, suffix)) = name.rsplit_once('-')
+        && is_bmp_4_9
+        && matches!(suffix, "j" | "jv")
+    {
+        return Some((GlyphCategory::WholeKanji, 2));
     }
 
     if name.starts_with("jmj-") {
@@ -290,7 +291,7 @@ pub fn merge_approved_into_dataset(
         if clean_name.is_empty() {
             continue;
         }
-        gw.store.insert(clean_name.clone(), kage.trim().to_string());
+        gw.store.insert(clean_name.clone(), kage.trim());
         if existing.insert(clean_name.clone()) {
             gw.names.push(clean_name);
         }
@@ -634,7 +635,7 @@ impl GlyphIndex {
         let f = File::create(path)?;
         let writer = BufWriter::new(f);
         serde_json::to_writer(writer, self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
+            .map_err(std::io::Error::other)
     }
 
     pub fn load_from_file(path: &Path) -> Result<Self, std::io::Error> {

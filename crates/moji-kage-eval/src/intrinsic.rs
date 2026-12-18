@@ -5,7 +5,7 @@ use moji_kage_engine::aperture::{Limit, measure as measure_aperture};
 use moji_kage_engine::boolean::inspect_outline;
 use moji_kage_engine::raster::rasterize_path_u8;
 use moji_kage_engine::variable::{
-    gothic_params_for_weight, mincho_params_for_weight, paths_are_compatible,
+    GothicMasterRenderer, MinchoMasterRenderer, paths_are_compatible,
 };
 use moji_kage_engine::{
     FontStyle, GothicParams, GothicRenderOptions, MinchoParams, RenderOptions,
@@ -241,33 +241,6 @@ fn render_with_style(
         let _ = &mut path;
     }
     Ok(path)
-}
-
-fn render_weight_preview(
-    strokes: &[ExpandedStroke],
-    cfg: &IntrinsicConfig,
-    weight: u16,
-) -> BezPath {
-    match cfg.style {
-        FontStyle::Mincho | FontStyle::Wireframe => render_strokes(
-            strokes,
-            &RenderOptions {
-                params: mincho_params_for_weight(&cfg.mincho, weight),
-                remove_overlaps: false,
-                max_depth: 12,
-            },
-        )
-        .unwrap_or_default(),
-        FontStyle::Gothic => render_gothic_strokes(
-            strokes,
-            &GothicRenderOptions {
-                params: gothic_params_for_weight(&cfg.gothic, weight),
-                remove_overlaps: false,
-                max_depth: 12,
-            },
-        )
-        .unwrap_or_default(),
-    }
 }
 
 fn check_turn(
@@ -1445,28 +1418,48 @@ pub fn evaluate_kage_intrinsic(
         .collect();
 
     let weight_summary = if cfg.check_weights {
+        let mincho_renderer = match cfg.style {
+            FontStyle::Mincho | FontStyle::Wireframe => Some(MinchoMasterRenderer::new(cfg.mincho)),
+            FontStyle::Gothic => None,
+        };
+        let gothic_renderer = match cfg.style {
+            FontStyle::Gothic => Some(GothicMasterRenderer::new(cfg.gothic)),
+            FontStyle::Mincho | FontStyle::Wireframe => None,
+        };
         let mut checked = 0usize;
         let mut monotonic_ok = 0usize;
         let mut vf_compatible = 0usize;
+        let mut fallback_parts_total = 0usize;
         for t in targets.iter().take(64) {
             if t.expanded.is_empty() {
                 continue;
             }
-            let p300 = render_weight_preview(&t.expanded, cfg, 300);
-            let p400 = render_weight_preview(&t.expanded, cfg, 400);
-            let p500 = render_weight_preview(&t.expanded, cfg, 500);
-            let p700 = render_weight_preview(&t.expanded, cfg, 700);
-            let inks = [&p300, &p400, &p500, &p700].map(|p| {
-                let m = rasterize_path_u8(p, 128);
-                mask_geometry_kage(&m, 128).0
-            });
+            let mm = if let Some(ref r) = mincho_renderer {
+                r.render_masters(&t.expanded)
+            } else {
+                gothic_renderer
+                    .as_ref()
+                    .expect("gothic renderer")
+                    .render_masters(&t.expanded)
+            };
+            let inks: Vec<f64> = mm
+                .paths
+                .iter()
+                .map(|p| {
+                    let m = rasterize_path_u8(p, 128);
+                    mask_geometry_kage(&m, 128).0
+                })
+                .collect();
             checked += 1;
-            if inks[0] < inks[1] && inks[1] < inks[2] && inks[2] < inks[3] {
+            if inks.len() == 4 && inks[0] < inks[1] && inks[1] < inks[2] && inks[2] < inks[3] {
                 monotonic_ok += 1;
             }
-            if paths_are_compatible(&p300, &p400)
-                && paths_are_compatible(&p400, &p500)
-                && paths_are_compatible(&p500, &p700)
+            fallback_parts_total += mm.fallback_parts;
+            if mm.fallback_parts == 0
+                && mm.paths.len() == 4
+                && paths_are_compatible(&mm.paths[0], &mm.paths[1])
+                && paths_are_compatible(&mm.paths[1], &mm.paths[2])
+                && paths_are_compatible(&mm.paths[2], &mm.paths[3])
             {
                 vf_compatible += 1;
             }
@@ -1475,6 +1468,7 @@ pub fn evaluate_kage_intrinsic(
             "checked": checked,
             "monotonic_ok": monotonic_ok,
             "vf_compatible": vf_compatible,
+            "fallback_parts_total": fallback_parts_total,
         }))
     } else {
         None
@@ -1736,7 +1730,62 @@ mod tests {
         let w = &cons.metrics["weights"];
         assert_eq!(w["checked"], 4);
         assert_eq!(w["monotonic_ok"], 4);
+        assert_eq!(w["vf_compatible"], 4);
+        assert_eq!(w["fallback_parts_total"], 0);
         assert_eq!(samples.len(), 4);
+    }
+
+    #[test]
+    fn evaluates_curved_kanji_and_kana_vf_compatibility_for_mincho_and_gothic() {
+        let mut store = MemoryGlyphStore::new();
+        // 心 (2:7:8 + 3:0:5 bend), 乙 (1 + 4 otsu bend), 力 (1 + 2 + 6 cubic), あ (calligraphic Kana)
+        store.insert(
+            "u5fc3",
+            "2:7:8:38:80:37:131:15:146$3:0:5:68:63:68:173:148:173$2:7:8:74:19:105:32:118:60$2:7:8:149:79:176:101:182:134",
+        );
+        store.insert("u4e59", "1:0:2:32:33:143:33$4:22:5:143:33:12:167:174:167");
+        store.insert(
+            "u529b",
+            "1:0:2:22:60:169:60$2:22:4:169:60:169:150:153:175$6:0:7:97:15:97:132:71:163:13:185",
+        );
+        store.insert(
+            "u3042",
+            "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+        );
+
+        let targets = vec![
+            make_target("u5fc3", Some('心'), "CJK_URO", &store),
+            make_target("u4e59", Some('乙'), "CJK_URO", &store),
+            make_target("u529b", Some('力'), "CJK_URO", &store),
+            make_target("u3042", Some('あ'), "Kana", &store),
+        ];
+
+        for style in [FontStyle::Mincho, FontStyle::Gothic] {
+            let cfg = IntrinsicConfig {
+                style,
+                check_weights: true,
+                aperture_limit: 16,
+                ..Default::default()
+            };
+            let (report, _) = evaluate_kage_intrinsic(&targets, &cfg);
+            let cons = report.axes.iter().find(|a| a.id == "consistency").unwrap();
+            let w = &cons.metrics["weights"];
+            assert_eq!(w["checked"], targets.len() as u64, "{style:?}: checked mismatch");
+            assert_eq!(
+                w["vf_compatible"],
+                targets.len() as u64,
+                "{style:?}: vf_compatible mismatch: {w}"
+            );
+            assert_eq!(
+                w["fallback_parts_total"], 0,
+                "{style:?}: fallback_parts_total non-zero: {w}"
+            );
+            assert_eq!(
+                w["monotonic_ok"],
+                targets.len() as u64,
+                "{style:?}: monotonic_ok mismatch: {w}"
+            );
+        }
     }
 
     #[test]

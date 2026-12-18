@@ -216,7 +216,7 @@ pub fn persist_drafts_jsonl(
         let mut w = BufWriter::new(f);
         for rec in items {
             let line = serde_json::to_string(rec)
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+                .map_err(std::io::Error::other)?;
             writeln!(w, "{line}")?;
         }
         w.flush()?;

@@ -12,8 +12,8 @@ use crate::optimizer::polish_final_mincho_v2;
 #[cfg(feature = "burn-ml")]
 use crate::optimizer::{OptimizeConfig, optimize_kage};
 use crate::strategies::{
-    DerivationStrategy, DerivedCandidate, derive_component_compose, derive_skeleton_trace,
-    derive_whole_glyph_edit,
+    DerivationStrategy, DerivedCandidate, RegionEmbedder, derive_component_compose,
+    derive_skeleton_trace, derive_whole_glyph_edit,
 };
 
 #[cfg(feature = "burn-ml")]
@@ -84,12 +84,10 @@ impl<'a> HybridKageDeriver<'a> {
             }
         });
         #[cfg(feature = "burn-ml")]
-        let region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>> =
-            region_embed_fn
-                .as_ref()
-                .map(|f| f as &dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>);
+        let region_embedder: Option<RegionEmbedder<'_>> =
+            region_embed_fn.as_ref().map(|f| f as RegionEmbedder<'_>);
         #[cfg(not(feature = "burn-ml"))]
-        let region_embedder: Option<&dyn Fn(&moji_glyph_io::GlyphFeatures) -> Vec<f32>> = None;
+        let region_embedder: Option<RegionEmbedder<'_>> = None;
 
         // 1. Whole-glyph retrieval + residual stroke surgery
         all_candidates.extend(derive_whole_glyph_edit(

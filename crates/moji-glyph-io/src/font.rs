@@ -39,22 +39,21 @@ pub fn list_font_codepoints(
                 if entries.len() >= limit || !seen.insert(cp) {
                     return;
                 }
-                if let Some(ch) = char::from_u32(cp) {
-                    if let Some(gid) = subtable.glyph_index(cp) {
-                        if gid.0 != 0 {
-                            let preview_char = if !ch.is_control() && cp < 0xE000 {
-                                Some(ch.to_string())
-                            } else {
-                                None
-                            };
-                            entries.push(FontGlyphCatalogEntry {
-                                codepoint: cp,
-                                codepoint_hex: format!("U+{cp:04X}"),
-                                glyph_id: gid.0,
-                                preview_char,
-                            });
-                        }
-                    }
+                if let Some(ch) = char::from_u32(cp)
+                    && let Some(gid) = subtable.glyph_index(cp)
+                    && gid.0 != 0
+                {
+                    let preview_char = if !ch.is_control() && cp < 0xE000 {
+                        Some(ch.to_string())
+                    } else {
+                        None
+                    };
+                    entries.push(FontGlyphCatalogEntry {
+                        codepoint: cp,
+                        codepoint_hex: format!("U+{cp:04X}"),
+                        glyph_id: gid.0,
+                        preview_char,
+                    });
                 }
             });
         }
@@ -302,10 +301,10 @@ pub fn extract_font_glyph_by_id_opts(
 }
 
 fn infer_script_hint(codepoint: Option<u32>, _curve_ratio: f32, _contours: usize) -> ScriptHint {
-    if let Some(cp) = codepoint {
-        if (0x3040..=0x30FF).contains(&cp) || (0x1B000..=0x1B16F).contains(&cp) {
-            return ScriptHint::Kana;
-        }
+    if let Some(cp) = codepoint
+        && ((0x3040..=0x30FF).contains(&cp) || (0x1B000..=0x1B16F).contains(&cp))
+    {
+        return ScriptHint::Kana;
     }
     ScriptHint::Kanji
 }

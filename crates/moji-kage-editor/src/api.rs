@@ -154,6 +154,7 @@ pub async fn post_derive_gj_or_ink(
         .map_err(|e| e.to_string())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn post_save_draft(
     id: &str,
     kage: &str,

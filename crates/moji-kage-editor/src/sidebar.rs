@@ -21,15 +21,16 @@ fn query_param(key: &str) -> Option<String> {
     let search = win.location().search().ok()?;
     let q = search.strip_prefix('?').unwrap_or(&search);
     for pair in q.split('&') {
-        if let Some((k, v)) = pair.split_once('=') {
-            if k == key && !v.is_empty() {
-                let decoded = js_sys::decode_uri_component(v)
-                    .ok()
-                    .and_then(|s| s.as_string())
-                    .unwrap_or_else(|| v.to_string());
-                if !decoded.is_empty() {
-                    return Some(decoded);
-                }
+        if let Some((k, v)) = pair.split_once('=')
+            && k == key
+            && !v.is_empty()
+        {
+            let decoded = js_sys::decode_uri_component(v)
+                .ok()
+                .and_then(|s| s.as_string())
+                .unwrap_or_else(|| v.to_string());
+            if !decoded.is_empty() {
+                return Some(decoded);
             }
         }
     }
