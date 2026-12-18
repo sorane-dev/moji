@@ -97,11 +97,28 @@ pub(crate) fn repair_topology(
                 let residual = counter_residual(regions, reference, &rendered, extend);
                 if !residual.is_empty() {
                     edits.extend(counter_edits(&glyph, store, params, &residual, extend));
+                    edits.extend(blob_targeted_edits(
+                        &glyph,
+                        &regions[..regions.len().min(2)],
+                        &residual,
+                        store,
+                        params,
+                        extend,
+                    ));
                 }
             }
             edits.sort_by_key(|(gain, _)| std::cmp::Reverse(*gain));
-            for (_, trial) in edits.into_iter().take(24) {
-                consider(trial);
+            let mut seen = std::collections::HashSet::new();
+            let mut evaluated = 0usize;
+            for (_, trial) in edits {
+                let serialized = trial.to_kage_string();
+                if seen.insert(serialized) {
+                    consider(trial);
+                    evaluated += 1;
+                    if evaluated >= 32 {
+                        break;
+                    }
+                }
             }
         }
         let Some((next, q)) = best else { break };
@@ -121,7 +138,7 @@ pub(crate) fn repair_blobs_128(
 ) -> (KageGlyph, QualityReport) {
     let params = StyleParams::for_style(style);
     let reference = &target.features_128.ink;
-    for _ in 0..3 {
+    for _ in 0..5 {
         if quality.topology.errors() > 0
             || (quality.max_extra_blob <= 22 && quality.max_missing_blob <= 18)
         {
@@ -141,14 +158,21 @@ pub(crate) fn repair_blobs_128(
             {
                 return;
             }
+            let excess = |r: &QualityReport| {
+                r.max_extra_blob.saturating_sub(22) + r.max_missing_blob.saturating_sub(18)
+            };
             let promoted = q.status == TriageStatus::HighConfidence
                 && quality.status != TriageStatus::HighConfidence
                 && q.iou + 0.008 >= quality.iou;
             let blob_sum_new = q.max_extra_blob + q.max_missing_blob;
             let blob_sum_old = quality.max_extra_blob + quality.max_missing_blob;
+            let excess_new = excess(&q);
+            let excess_old = excess(&quality);
+            let blob_improved = excess_new < excess_old
+                || (excess_new == excess_old && blob_sum_new < blob_sum_old);
             let iou_ok = (q.iou + 0.005 >= quality.iou && q.iou >= 0.78)
                 || (q.iou >= quality.iou && q.composite_score >= quality.composite_score);
-            if !(promoted || (blob_sum_new < blob_sum_old && iou_ok)) {
+            if !(promoted || (blob_improved && iou_ok)) {
                 return;
             }
             let better_than_prev = best.as_ref().is_none_or(|(_, prev)| {
@@ -157,13 +181,17 @@ pub(crate) fn repair_blobs_128(
                 if cand_hc != prev_hc {
                     return cand_hc;
                 }
+                let excess_cand = excess(&q);
+                let excess_prev = excess(prev);
                 let max_cand = q.max_extra_blob.max(q.max_missing_blob);
                 let max_prev = prev.max_extra_blob.max(prev.max_missing_blob);
                 let sum_cand = q.max_extra_blob + q.max_missing_blob;
                 let sum_prev = prev.max_extra_blob + prev.max_missing_blob;
-                max_cand < max_prev
-                    || (max_cand == max_prev && sum_cand < sum_prev)
-                    || (max_cand == max_prev
+                excess_cand < excess_prev
+                    || (excess_cand == excess_prev && max_cand < max_prev)
+                    || (excess_cand == excess_prev && max_cand == max_prev && sum_cand < sum_prev)
+                    || (excess_cand == excess_prev
+                        && max_cand == max_prev
                         && sum_cand == sum_prev
                         && q.composite_score > prev.composite_score)
             });
@@ -182,6 +210,23 @@ pub(crate) fn repair_blobs_128(
                 if !residual.is_empty() {
                     edits.extend(counter_edits(&glyph, store, params, &residual, false));
                 }
+                let targeted_count = extra_blobs.len().min(2);
+                let mut blob_pixels: Vec<usize> = extra_blobs[..targeted_count]
+                    .iter()
+                    .flat_map(|b| b.iter().copied())
+                    .collect();
+                blob_pixels.sort_unstable();
+                blob_pixels.dedup();
+                if !blob_pixels.is_empty() {
+                    edits.extend(blob_targeted_edits(
+                        &glyph,
+                        &extra_blobs[..targeted_count],
+                        &blob_pixels,
+                        store,
+                        params,
+                        false,
+                    ));
+                }
             }
         }
         if quality.max_missing_blob > 18 {
@@ -192,6 +237,23 @@ pub(crate) fn repair_blobs_128(
                     counter_residual(&missing_blobs[..top_len], reference, &rendered, true);
                 if !residual.is_empty() {
                     edits.extend(counter_edits(&glyph, store, params, &residual, true));
+                }
+                let targeted_count = missing_blobs.len().min(2);
+                let mut blob_pixels: Vec<usize> = missing_blobs[..targeted_count]
+                    .iter()
+                    .flat_map(|b| b.iter().copied())
+                    .collect();
+                blob_pixels.sort_unstable();
+                blob_pixels.dedup();
+                if !blob_pixels.is_empty() {
+                    edits.extend(blob_targeted_edits(
+                        &glyph,
+                        &missing_blobs[..targeted_count],
+                        &blob_pixels,
+                        store,
+                        params,
+                        true,
+                    ));
                 }
                 for blob in missing_blobs.iter().take(2) {
                     let pts: Vec<_> = blob
@@ -232,14 +294,242 @@ pub(crate) fn repair_blobs_128(
         }
 
         edits.sort_by_key(|(gain, _)| std::cmp::Reverse(*gain));
-        for (_, trial) in edits.into_iter().take(24) {
-            consider(trial);
+        let mut seen = std::collections::HashSet::new();
+        let mut evaluated = 0usize;
+        for (_, trial) in edits {
+            let serialized = trial.to_kage_string();
+            if seen.insert(serialized) {
+                consider(trial);
+                evaluated += 1;
+                if evaluated >= 48 {
+                    break;
+                }
+            }
         }
         let Some((next, q)) = best else { break };
         glyph = next;
         quality = q;
     }
     (glyph, quality)
+}
+
+fn blob_bbox_and_centroid(blob: &[usize]) -> (f32, f32, f32, f32, f32, f32) {
+    let mut x0 = f32::INFINITY;
+    let mut y0 = f32::INFINITY;
+    let mut x1 = f32::NEG_INFINITY;
+    let mut y1 = f32::NEG_INFINITY;
+    let mut sx = 0.0f32;
+    let mut sy = 0.0f32;
+    for &idx in blob {
+        let kx = ((idx % 128) as f32 + 0.5) * 200.0 / 128.0;
+        let ky = ((idx / 128) as f32 + 0.5) * 200.0 / 128.0;
+        x0 = x0.min(kx);
+        y0 = y0.min(ky);
+        x1 = x1.max(kx);
+        y1 = y1.max(ky);
+        sx += kx;
+        sy += ky;
+    }
+    let n = blob.len().max(1) as f32;
+    (x0, y0, x1, y1, sx / n, sy / n)
+}
+
+#[inline]
+fn boxes_within_margin(a: [f32; 4], b: [f32; 4], margin: f32) -> bool {
+    a[0].min(a[2]) <= b[0].max(b[2]) + margin
+        && a[0].max(a[2]) + margin >= b[0].min(b[2])
+        && a[1].min(a[3]) <= b[1].max(b[3]) + margin
+        && a[1].max(a[3]) + margin >= b[1].min(b[3])
+}
+
+fn blob_targeted_edits(
+    glyph: &KageGlyph,
+    blobs: &[Vec<usize>],
+    residual: &[usize],
+    store: &dyn GlyphStore,
+    params: StyleParams,
+    extend: bool,
+) -> Vec<(usize, KageGlyph)> {
+    let Some(top_blob) = blobs.first() else {
+        return Vec::new();
+    };
+    let blob_infos: Vec<_> = blobs.iter().map(|b| blob_bbox_and_centroid(b)).collect();
+    let (_, _, _, _, top_cx, top_cy) = blob_bbox_and_centroid(top_blob);
+    let mut out = Vec::new();
+
+    for (idx, entry) in glyph.entries.iter().enumerate() {
+        match entry {
+            KageEntry::Component(comp) => {
+                let near_blob = blob_infos.iter().any(|&(bx0, by0, bx1, by1, _, _)| {
+                    boxes_within_margin(
+                        [comp.x1, comp.y1, comp.x2, comp.y2],
+                        [bx0, by0, bx1, by1],
+                        12.0,
+                    )
+                });
+                if !near_blob {
+                    continue;
+                }
+                let render_comp = |c: &ComponentRef| {
+                    rasterize_doc_glyph(
+                        &KageGlyph {
+                            entries: vec![KageEntry::Component(c.clone())],
+                        },
+                        store,
+                        params,
+                        128,
+                    )
+                };
+                let original = render_comp(comp);
+                let mut candidates = Vec::new();
+                for delta in [-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                    // Whole-box shifts
+                    let mut sx = comp.clone();
+                    sx.x1 = (sx.x1 + delta).clamp(0.0, 200.0);
+                    sx.x2 = (sx.x2 + delta).clamp(0.0, 200.0);
+                    if sx.x2 > sx.x1 + 8.0 {
+                        candidates.push(sx);
+                    }
+                    let mut sy = comp.clone();
+                    sy.y1 = (sy.y1 + delta).clamp(0.0, 200.0);
+                    sy.y2 = (sy.y2 + delta).clamp(0.0, 200.0);
+                    if sy.y2 > sy.y1 + 8.0 {
+                        candidates.push(sy);
+                    }
+                    // Individual edge shifts (x1, y1, x2, y2)
+                    for edge in 0..4 {
+                        let mut ce = comp.clone();
+                        match edge {
+                            0 => ce.x1 = (ce.x1 + delta).clamp(0.0, ce.x2 - 8.1),
+                            1 => ce.y1 = (ce.y1 + delta).clamp(0.0, ce.y2 - 8.1),
+                            2 => ce.x2 = (ce.x2 + delta).clamp(ce.x1 + 8.1, 200.0),
+                            _ => ce.y2 = (ce.y2 + delta).clamp(ce.y1 + 8.1, 200.0),
+                        }
+                        if ce.x2 > ce.x1 + 8.0 && ce.y2 > ce.y1 + 8.0 {
+                            candidates.push(ce);
+                        }
+                    }
+                }
+                for next_comp in candidates {
+                    let updated = render_comp(&next_comp);
+                    let gain = residual
+                        .iter()
+                        .filter(|&&i| {
+                            (updated[i] >= 0.4) == extend && (original[i] >= 0.4) != extend
+                        })
+                        .count();
+                    if gain > 0 {
+                        let mut trial = glyph.clone();
+                        trial.entries[idx] = KageEntry::Component(next_comp);
+                        out.push((gain + 4, trial));
+                    }
+                }
+            }
+            KageEntry::Stroke(stroke) if stroke.points.len() >= 2 => {
+                let mut sx0 = f32::INFINITY;
+                let mut sy0 = f32::INFINITY;
+                let mut sx1 = f32::NEG_INFINITY;
+                let mut sy1 = f32::NEG_INFINITY;
+                for p in &stroke.points {
+                    sx0 = sx0.min(p.x);
+                    sy0 = sy0.min(p.y);
+                    sx1 = sx1.max(p.x);
+                    sy1 = sy1.max(p.y);
+                }
+                let matched_blob = blob_infos
+                    .iter()
+                    .find(|&&(bx0, by0, bx1, by1, _, _)| {
+                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 12.0)
+                    })
+                    .copied();
+                let Some((_, _, _, _, cx, cy)) = matched_blob else {
+                    continue;
+                };
+                let render_stroke = |s: &KageStroke| {
+                    rasterize_doc_glyph(
+                        &KageGlyph {
+                            entries: vec![KageEntry::Stroke(s.clone())],
+                        },
+                        store,
+                        params,
+                        128,
+                    )
+                };
+                let original = render_stroke(stroke);
+                let mut candidates = Vec::new();
+                for &(dx, dy) in &[
+                    (-6.0f32, 0.0f32),
+                    (-3.0, 0.0),
+                    (-1.5, 0.0),
+                    (1.5, 0.0),
+                    (3.0, 0.0),
+                    (6.0, 0.0),
+                    (0.0, -6.0),
+                    (0.0, -3.0),
+                    (0.0, -1.5),
+                    (0.0, 1.5),
+                    (0.0, 3.0),
+                    (0.0, 6.0),
+                ] {
+                    let mut next = stroke.clone();
+                    for pt in &mut next.points {
+                        pt.x = (pt.x + dx).clamp(0.0, 200.0);
+                        pt.y = (pt.y + dy).clamp(0.0, 200.0);
+                    }
+                    candidates.push(next);
+                }
+                if matches!(
+                    stroke.kind,
+                    StrokeKind::Curve | StrokeKind::Cubic | StrokeKind::Bend
+                ) && stroke.points.len() >= 3
+                {
+                    let (bcx, bcy) = if cx.is_finite() && cy.is_finite() {
+                        (cx, cy)
+                    } else {
+                        (top_cx, top_cy)
+                    };
+                    for pidx in 1..(stroke.points.len() - 1) {
+                        let pt = stroke.points[pidx];
+                        let vx = bcx - pt.x;
+                        let vy = bcy - pt.y;
+                        let vlen = (vx * vx + vy * vy).sqrt();
+                        if vlen > 1e-3 {
+                            let ux = vx / vlen;
+                            let uy = vy / vlen;
+                            for sign in [-3.0f32, 3.0] {
+                                let mut next = stroke.clone();
+                                next.points[pidx].x = (pt.x + sign * ux).clamp(0.0, 200.0);
+                                next.points[pidx].y = (pt.y + sign * uy).clamp(0.0, 200.0);
+                                candidates.push(next);
+                            }
+                        }
+                        for &(nx, ny) in &[(-3.0f32, 0.0f32), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
+                            let mut next = stroke.clone();
+                            next.points[pidx].x = (pt.x + nx).clamp(0.0, 200.0);
+                            next.points[pidx].y = (pt.y + ny).clamp(0.0, 200.0);
+                            candidates.push(next);
+                        }
+                    }
+                }
+                for next_stroke in candidates {
+                    let updated = render_stroke(&next_stroke);
+                    let gain = residual
+                        .iter()
+                        .filter(|&&i| {
+                            (updated[i] >= 0.4) == extend && (original[i] >= 0.4) != extend
+                        })
+                        .count();
+                    if gain > 0 {
+                        let mut trial = glyph.clone();
+                        trial.entries[idx] = KageEntry::Stroke(next_stroke);
+                        out.push((gain, trial));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 fn large_diff_blobs(
@@ -619,6 +909,43 @@ fn stroke_edits(
                 }
             }
         }
+    } else {
+        // Missing ink: undo slimming / corner-chop flags and restore Mincho ornaments
+        let mut restore_variants = Vec::new();
+        if stroke.narrow {
+            let mut v = stroke.clone();
+            v.narrow = false;
+            restore_variants.push(v);
+        }
+        if stroke.head == 2 {
+            let mut v = stroke.clone();
+            v.head = 0;
+            restore_variants.push(v);
+        }
+        if stroke.tail == 2 {
+            let mut v = stroke.clone();
+            v.tail = 0;
+            restore_variants.push(v);
+        }
+        if matches!(
+            stroke.kind,
+            StrokeKind::Curve | StrokeKind::Bend | StrokeKind::VertCurve
+        ) && stroke.tail == 0
+        {
+            let mut v = stroke.clone();
+            v.tail = 8;
+            restore_variants.push(v);
+        }
+        for next in restore_variants {
+            let updated = mask(&next);
+            let gain = residual
+                .iter()
+                .filter(|&&i| updated[i] >= 0.4 && original[i] < 0.4)
+                .count();
+            if gain > 0 {
+                edits.push((gain, vec![next]));
+            }
+        }
     }
 
     // Parallel shifts
@@ -649,7 +976,7 @@ fn stroke_edits(
         }
     }
 
-    // Endpoint extend/retract + corner snap extension
+    // Endpoint extend/retract + 2D nudges + corner snap extension
     for end in [0, stroke.points.len() - 1] {
         let p = stroke.points[end];
         if !residual.iter().any(|&i| {
@@ -676,6 +1003,31 @@ fn stroke_edits(
             }
         }
         let other = stroke.points[if end == 0 { 1 } else { end - 1 }];
+        for &(nx, ny) in &[
+            (-6.0f32, 0.0f32),
+            (-3.0, 0.0),
+            (3.0, 0.0),
+            (6.0, 0.0),
+            (0.0, -6.0),
+            (0.0, -3.0),
+            (0.0, 3.0),
+            (0.0, 6.0),
+        ] {
+            let moved = Point::new((p.x + nx).clamp(0.0, 200.0), (p.y + ny).clamp(0.0, 200.0));
+            if moved.dist(other) < 1.0 {
+                continue;
+            }
+            let mut next = stroke.clone();
+            next.points[end] = moved;
+            let updated = mask(&next);
+            let gain = residual
+                .iter()
+                .filter(|&&i| (updated[i] >= 0.4) == extend && (original[i] >= 0.4) != extend)
+                .count();
+            if gain > 0 {
+                edits.push((gain, vec![next]));
+            }
+        }
         let distance = p.dist(other);
         if distance < 1.0 {
             continue;
@@ -694,6 +1046,45 @@ fn stroke_edits(
                 .count();
             if gain > 0 {
                 edits.push((gain, vec![next]));
+            }
+        }
+    }
+
+    // Interior control-point shifts for curves, bends, and cubics
+    if matches!(
+        stroke.kind,
+        StrokeKind::Curve | StrokeKind::Bend | StrokeKind::Cubic
+    ) && stroke.points.len() >= 3
+    {
+        for pidx in 1..(stroke.points.len() - 1) {
+            let p = stroke.points[pidx];
+            if !residual.iter().any(|&i| {
+                (p.x * 0.64 - (i % 128) as f32).abs() < 16.0
+                    && (p.y * 0.64 - (i / 128) as f32).abs() < 16.0
+            }) {
+                continue;
+            }
+            for &(nx, ny) in &[
+                (-6.0f32, 0.0f32),
+                (-3.0, 0.0),
+                (3.0, 0.0),
+                (6.0, 0.0),
+                (0.0, -6.0),
+                (0.0, -3.0),
+                (0.0, 3.0),
+                (0.0, 6.0),
+            ] {
+                let mut next = stroke.clone();
+                next.points[pidx].x = (p.x + nx).clamp(0.0, 200.0);
+                next.points[pidx].y = (p.y + ny).clamp(0.0, 200.0);
+                let updated = mask(&next);
+                let gain = residual
+                    .iter()
+                    .filter(|&&i| (updated[i] >= 0.4) == extend && (original[i] >= 0.4) != extend)
+                    .count();
+                if gain > 0 {
+                    edits.push((gain, vec![next]));
+                }
             }
         }
     }
@@ -763,5 +1154,37 @@ mod tests {
         assert_eq!(fixed.topology.errors(), 0);
         assert!(fixed.iou > 0.95);
         assert_eq!(out.component_count(), 1);
+    }
+
+    #[test]
+    fn repair_blobs_128_adjusts_shifted_component_box() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("leftbar", "1:0:2:40:20:40:180$1:0:2:40:100:140:100");
+        let desired = parse_kage_doc("99:0:0:20:10:150:190:leftbar").unwrap();
+        let shifted = parse_kage_doc("99:0:0:24:10:154:190:leftbar").unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("compblob", mask, ScriptHint::Kanji, 0., 1, false);
+        let base = evaluate_kage(&target, &shifted, &store, FontStyle::Mincho);
+        assert_eq!(base.topology.errors(), 0);
+        assert!(base.max_extra_blob > 22 || base.max_missing_blob > 18);
+        let (out, fixed) = repair_blobs_128(&target, shifted, base, &store, FontStyle::Mincho);
+        assert_eq!(out.component_count(), 1);
+        assert!(fixed.max_extra_blob <= 22 && fixed.max_missing_blob <= 18);
+        assert!(fixed.iou > 0.97);
+    }
+
+    #[test]
+    fn repair_blobs_128_shifts_misaligned_stroke() {
+        let store = MemoryGlyphStore::new();
+        let desired = parse_kage_doc("1:0:0:30:50:170:50$1:32:7:100:25:100:180").unwrap();
+        let shifted = parse_kage_doc("1:0:0:30:54:170:54$1:32:7:100:25:100:180").unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("strokeblob", mask, ScriptHint::Kanji, 0., 1, false);
+        let base = evaluate_kage(&target, &shifted, &store, FontStyle::Mincho);
+        assert_eq!(base.topology.errors(), 0);
+        assert!(base.max_extra_blob > 22 || base.max_missing_blob > 18);
+        let (_, fixed) = repair_blobs_128(&target, shifted, base, &store, FontStyle::Mincho);
+        assert!(fixed.max_extra_blob <= 22 && fixed.max_missing_blob <= 18);
+        assert!(fixed.iou > 0.97);
     }
 }

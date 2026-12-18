@@ -239,6 +239,21 @@ pub struct GjShowcasePack {
     pub render_snapshot: Option<serde_json::Value>,
 }
 
+fn invalidate_render_fit(item: &mut GjShowcaseItem) {
+    if item
+        .render_fit
+        .as_ref()
+        .and_then(|v| v.get("applies_to_item"))
+        .and_then(|v| v.as_bool())
+        == Some(true)
+    {
+        item.render_fit = Some(serde_json::json!({
+            "source": "catalog_updated",
+            "applies_to_item": false,
+        }));
+    }
+}
+
 fn improves(base: &QualityReport, trial: &QualityReport) -> bool {
     use moji_kage_ai::TriageStatus;
     let rank = |s: TriageStatus| match s {
@@ -438,26 +453,53 @@ pub fn refine_catalog(
         TriageStatus::Abstain => 0,
     };
 
-    let changes: Result<Vec<_>, String> = pack
+    use moji_kage_ai::{CrossStyleEval, evaluate_cross_style};
+
+    struct RefineStat {
+        changed: bool,
+        mincho_v5_review_changed: Option<String>,
+        before_status: TriageStatus,
+        after_status: TriageStatus,
+        before_topo: usize,
+        after_topo: usize,
+    }
+
+    let changes: Result<Vec<RefineStat>, String> = pack
         .items
         .par_iter_mut()
         .map(|item| {
+            let orig_was_mincho_v5_review = item
+                .source_reference
+                .as_deref()
+                .is_some_and(|s| s.ends_with("+mincho-v5-review"));
             if !matches!(
                 item.reviewer_status.as_str(),
                 "high_confidence" | "needs_review" | "ai_draft" | "abstain"
             ) {
-                return Ok(false);
+                return Ok(RefineStat {
+                    changed: false,
+                    mincho_v5_review_changed: None,
+                    before_status: item.quality.status,
+                    after_status: item.quality.status,
+                    before_topo: item.quality.topology.errors(),
+                    after_topo: item.quality.topology.errors(),
+                });
             }
             let cp = crate::parse_codepoint(&item.provisional_codepoint_hex)?;
             // The Worker scores the reference half of a 4-bit Fit-Gap tile.
             // Keep the separate 256px guard on the full precision font.
-            let mut ink = moji_glyph_io::rasterize_font_glyph_by_codepoint(
+            let ref_f32_full = moji_glyph_io::rasterize_font_glyph_by_codepoint(
                 font,
                 cp,
                 FontAlignMode::EmBox,
                 128,
             )
             .map_err(|e| e.to_string())?;
+            let ref_u8_full: Vec<u8> = ref_f32_full
+                .iter()
+                .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+                .collect();
+            let mut ink = ref_f32_full;
             for pixel in &mut ink {
                 *pixel = (*pixel * 15.0).round() / 15.0;
             }
@@ -469,6 +511,7 @@ pub fn refine_catalog(
                 1,
                 false,
             );
+            let figure_name = item.figure_name.clone();
             let parse = |raw: &str| {
                 let glyph = parse_kage_doc(raw).map_err(|e| e.to_string())?;
                 let expanded = expand_doc_glyph(&glyph, &store, 16);
@@ -476,7 +519,7 @@ pub fn refine_catalog(
                     || !expanded.missing_refs.is_empty()
                     || expanded.strokes.is_empty()
                 {
-                    return Err(format!("Incomplete definition for {}", item.figure_name));
+                    return Err(format!("Incomplete definition for {figure_name}"));
                 }
                 Ok(glyph)
             };
@@ -512,43 +555,47 @@ pub fn refine_catalog(
                         item.source_reference.clone_from(&draft.source_reference);
                         item.strategy.clone_from(&draft.strategy);
                         item.quality = q;
+                        invalidate_render_fit(item);
                         cur_glyph = other;
                         changed = true;
                     }
                 }
 
-                let old_p = count_kage_pathologies(&cur_glyph).total();
-                if old_p > 0 {
-                    let (canon_g, _) =
-                        canonicalize_if_acceptable(&target, &cur_glyph, &store, style);
-                    let canon_raw = canon_g.to_kage_string();
-                    if canon_raw != item.kage {
-                        let saved = parse(&canon_raw)?;
-                        let q = evaluate_kage(&target, &saved, &store, style);
-                        let new_p = count_kage_pathologies(&saved).total();
-                        if q.status == TriageStatus::HighConfidence
-                            && (new_p < old_p || saved.entries.len() < cur_glyph.entries.len())
-                            && q.topology == item.quality.topology
-                            && (item.quality.component_count == 0 || q.component_count > 0)
-                            && q.iou + 0.004 >= item.quality.iou
-                            && passes_256_iou_guard(
-                                &orig_glyph,
-                                &orig_quality,
-                                &saved,
-                                &q,
-                                &store,
-                                style,
-                                font,
-                                cp,
-                            )
-                        {
-                            item.kage = canon_raw;
-                            item.quality = q;
-                            let src = item.source_reference.get_or_insert_with(String::new);
-                            if !src.ends_with("+canon") {
-                                src.push_str("+canon");
+                if !orig_was_mincho_v5_review {
+                    let old_p = count_kage_pathologies(&cur_glyph).total();
+                    if old_p > 0 {
+                        let (canon_g, _) =
+                            canonicalize_if_acceptable(&target, &cur_glyph, &store, style);
+                        let canon_raw = canon_g.to_kage_string();
+                        if canon_raw != item.kage {
+                            let saved = parse(&canon_raw)?;
+                            let q = evaluate_kage(&target, &saved, &store, style);
+                            let new_p = count_kage_pathologies(&saved).total();
+                            if q.status == TriageStatus::HighConfidence
+                                && (new_p < old_p || saved.entries.len() < cur_glyph.entries.len())
+                                && q.topology == item.quality.topology
+                                && (item.quality.component_count == 0 || q.component_count > 0)
+                                && q.iou + 0.004 >= item.quality.iou
+                                && passes_256_iou_guard(
+                                    &orig_glyph,
+                                    &orig_quality,
+                                    &saved,
+                                    &q,
+                                    &store,
+                                    style,
+                                    font,
+                                    cp,
+                                )
+                            {
+                                item.kage = canon_raw;
+                                item.quality = q;
+                                let src = item.source_reference.get_or_insert_with(String::new);
+                                if !src.ends_with("+canon") {
+                                    src.push_str("+canon");
+                                }
+                                invalidate_render_fit(item);
+                                changed = true;
                             }
-                            changed = true;
                         }
                     }
                 }
@@ -562,6 +609,8 @@ pub fn refine_catalog(
                     strategy: Option<String>,
                 }
 
+                let orig_cs: CrossStyleEval =
+                    evaluate_cross_style(&target, Some(&ref_u8_full), &orig_glyph, &store);
                 let mut pool: Vec<PoolCand> = Vec::new();
                 let mut push_cand = |g: moji_kage_format::doc::KageGlyph,
                                      src: Option<String>,
@@ -577,7 +626,17 @@ pub fn refine_catalog(
                         || q.component_count > 0
                         || q.topology != orig_quality.topology
                         || q.status == TriageStatus::HighConfidence;
-                    if comp_ok && improves(&orig_quality, &q) {
+                    if !comp_ok || !improves(&orig_quality, &q) {
+                        return Ok(());
+                    }
+                    let cand_cs = evaluate_cross_style(&target, Some(&ref_u8_full), &saved, &store);
+                    let gothic_safe = cand_cs.is_complete
+                        && cand_cs.gothic_valid_path
+                        && (orig_cs.gothic_zero_ctr() || !cand_cs.gothic_zero_ctr())
+                        && (cand_cs.gothic_ctr_loss() <= orig_cs.gothic_ctr_loss()
+                            || cand_cs.gothic_counters_128 >= orig_cs.ref_counters_128)
+                        && cand_cs.gothic_ink <= 0.54f64.max(orig_cs.gothic_ink + 0.01);
+                    if gothic_safe {
                         pool.push(PoolCand {
                             glyph: saved,
                             raw,
@@ -678,6 +737,7 @@ pub fn refine_catalog(
                         item.quality = cand.q;
                         item.source_reference = cand.src;
                         item.strategy = cand.strategy;
+                        invalidate_render_fit(item);
                         changed = true;
                         break;
                     }
@@ -685,13 +745,49 @@ pub fn refine_catalog(
             }
 
             item.reviewer_status = item.quality.status.as_str().into();
-            Ok(changed)
+            Ok(RefineStat {
+                changed,
+                mincho_v5_review_changed: (changed && orig_was_mincho_v5_review)
+                    .then(|| item.figure_name.clone()),
+                before_status: orig_quality.status,
+                after_status: item.quality.status,
+                before_topo: orig_quality.topology.errors(),
+                after_topo: item.quality.topology.errors(),
+            })
         })
         .collect();
     let mut visited = HashSet::new();
     let mut changed = 0;
-    for (item, updated) in pack.items.iter().zip(changes?) {
-        if updated {
+    let mut before_hc = 0usize;
+    let mut after_hc = 0usize;
+    let mut before_nr = 0usize;
+    let mut after_nr = 0usize;
+    let mut before_ab = 0usize;
+    let mut after_ab = 0usize;
+    let mut before_topo_err = 0usize;
+    let mut after_topo_err = 0usize;
+    let mut reviewed_changed = Vec::new();
+    for (item, st) in pack.items.iter().zip(changes?) {
+        match st.before_status {
+            TriageStatus::HighConfidence => before_hc += 1,
+            TriageStatus::NeedsReview => before_nr += 1,
+            TriageStatus::Abstain => before_ab += 1,
+        }
+        match st.after_status {
+            TriageStatus::HighConfidence => after_hc += 1,
+            TriageStatus::NeedsReview => after_nr += 1,
+            TriageStatus::Abstain => after_ab += 1,
+        }
+        if st.before_topo > 0 {
+            before_topo_err += 1;
+        }
+        if st.after_topo > 0 {
+            after_topo_err += 1;
+        }
+        if let Some(fig) = st.mincho_v5_review_changed {
+            reviewed_changed.push(fig);
+        }
+        if st.changed {
             changed += 1;
             collect_transitive_deps_into(
                 &item.kage,
@@ -702,6 +798,19 @@ pub fn refine_catalog(
             );
         }
     }
+    eprintln!(
+        "Refine summary (rescored under current engine): HighConfidence {} -> {}, NeedsReview {} -> {}, Abstain {} -> {}, topo_err_glyphs {} -> {}, +mincho-v5-review changed={} ({:?})",
+        before_hc,
+        after_hc,
+        before_nr,
+        after_nr,
+        before_ab,
+        after_ab,
+        before_topo_err,
+        after_topo_err,
+        reviewed_changed.len(),
+        reviewed_changed
+    );
     pack.generated_phase = phase.to_string();
     Ok(changed)
 }
@@ -1010,18 +1119,7 @@ pub fn cross_style_repair_catalog(
                     if !src.ends_with("+xfix") {
                         src.push_str("+xfix");
                     }
-                    if item
-                        .render_fit
-                        .as_ref()
-                        .and_then(|v| v.get("applies_to_item"))
-                        .and_then(|v| v.as_bool())
-                        == Some(true)
-                    {
-                        item.render_fit = Some(serde_json::json!({
-                            "source": "catalog_updated",
-                            "applies_to_item": false,
-                        }));
-                    }
+                    invalidate_render_fit(item);
                     final_eval = best_eval;
                     changed = true;
                 }
