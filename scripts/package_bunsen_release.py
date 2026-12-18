@@ -645,6 +645,17 @@ def render_release_notes(
     highlights_section = ""
     meta = build_meta or {}
     if (
+        short_ver.startswith("v0.3")
+        or meta.get("mincho_preset") == "mincho-v8-bunsen"
+        or meta.get("gothic_preset") == "gothic-v5-bunsen"
+    ):
+        highlights_section = (
+            "\n### v0.3.0 主な品質・設計改善\n"
+            "- **明朝・ゴシック造形と可読性の強化 (`mincho-v8-bunsen` / `gothic-v5-bunsen`)**: 明朝の小サイズ可読性（アパーチャ保持率）と濃度バランスを縦横コントラスト `1.73:1` を保ったまま改善し、ゴシックの T-junction/角部の白漏れ（`counter_leak`）を Noto Sans CJK JP パリティを維持して低減。\n"
+            "- **共通部首プロファイル `bunsen-aesthetic` の拡張（28 ルール / 28 カスタム部首）**: 既存の `approved-tgap`（3 ルール）および v0.2.0 の 5 部首に加え、虫偏・金偏異体・衣偏・竹冠異体・山偏・走繞・示偏・行人偏など高頻度 CJK 部首 20 件を解析的 Bézier 交点でスナップ。\n"
+            "- **AI 補完グリフの構造エラーゼロ化 (`GJ-2026-12-18.4`)**: `gj-catalog.json` の残存 P0 トポロジエラー 3 件をすべて解消し、`HighConfidence = 2,705 / 2,709 (99.85%)`・`topology_errors = 0` を達成。\n"
+        )
+    elif (
         short_ver.startswith("v0.2")
         or meta.get("mincho_preset") == "mincho-v7-bunsen"
         or meta.get("parts_profile") == "bunsen-aesthetic"

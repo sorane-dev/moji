@@ -401,6 +401,25 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             self.assertIn("mincho-static_mj", notes_txt)
             self.assertIn("81.25", notes_txt)
 
+    def test_v030_release_notes_highlight_v8_v5_and_bunsen_aesthetic(self):
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.3.0",
+            short_ver="v0.3.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v8-bunsen",
+                "gothic_preset": "gothic-v5-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+        )
+        self.assertIn("v0.3.0 主な品質・設計改善", notes)
+        self.assertIn("mincho-v8-bunsen", notes)
+        self.assertIn("gothic-v5-bunsen", notes)
+        self.assertIn("28 ルール / 28 カスタム部首", notes)
+
 
 if __name__ == "__main__":
     unittest.main()
