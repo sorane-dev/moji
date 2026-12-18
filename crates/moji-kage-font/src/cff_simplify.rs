@@ -1,8 +1,7 @@
 use kurbo::{BezPath, PathEl, Point, Vec2};
 
-#[cfg(test)]
-use crate::cff::IPoint;
-use crate::cff::{QuantContour, QuantSeg};
+use crate::cff::{IPoint, QuantContour, QuantSeg};
+use crate::cff_subr::t2_int_len;
 
 #[derive(Debug, Clone, Copy)]
 enum EmSeg {
@@ -740,6 +739,85 @@ fn merge_g1_cubic_chains(segs: &mut Vec<EmSeg>, curve_tol: f64, s: f64) {
     }
 }
 
+fn collapse_em_hairpins(segs: &mut Vec<EmSeg>, upem: u16) {
+    if segs.len() < 3 {
+        return;
+    }
+    let s = f64::from(upem.max(1)) / 1000.0;
+    let max_hairpin = (f64::from(upem) / 40.0).max(12.0);
+    let max_iters = segs.len() + 2;
+
+    for _ in 0..max_iters {
+        let k = segs.len();
+        if k < 3 {
+            break;
+        }
+        let mut changed = false;
+        for i in 0..k {
+            let prev = (i + k - 1) % k;
+            let (
+                EmSeg::Line { p0: a, p1: b },
+                EmSeg::Line { p1: c, .. },
+            ) = (segs[prev], segs[i])
+            else {
+                continue;
+            };
+            let u = b - a;
+            let v = c - b;
+            let lu = u.hypot();
+            let lv = v.hypot();
+            if lu < 1e-6 {
+                segs.remove(prev);
+                let next_idx = if prev < segs.len() { prev } else { 0 };
+                segs[next_idx].set_p0(a);
+                changed = true;
+                break;
+            }
+            if lv < 1e-6 {
+                segs.remove(i);
+                let next_idx = if i < segs.len() { i } else { 0 };
+                segs[next_idx].set_p0(b);
+                changed = true;
+                break;
+            }
+            if u.dot(v) >= 0.0 {
+                continue;
+            }
+            let min_len = lu.min(lv);
+            if min_len > max_hairpin {
+                continue;
+            }
+            if (c - a).hypot() < 1e-4 && k >= 4 {
+                let hi = prev.max(i);
+                let lo = prev.min(i);
+                segs.remove(hi);
+                segs.remove(lo);
+                let next_idx = if i == 0 || prev >= segs.len() { 0 } else { prev };
+                segs[next_idx].set_p0(a);
+                changed = true;
+                break;
+            }
+            let max_len = lu.max(lv);
+            let cos_a = u.dot(v) / (lu * lv);
+            let perp = u.cross(v).abs() / max_len;
+            if cos_a < -0.9985 && perp <= 1.2 * s && k >= 4 && (c - a).hypot() >= 1e-6 {
+                if prev < i {
+                    segs[prev] = EmSeg::Line { p0: a, p1: c };
+                    segs.remove(i);
+                } else {
+                    segs[prev] = EmSeg::Line { p0: a, p1: c };
+                    segs.remove(0);
+                }
+                changed = true;
+                break;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+}
+
 /// Simplify a single closed EM-space subpath (already PostScript-wound: CCW outer / CW hole)
 /// prior to `i16` quantization and Type 2 hinting/encoding.
 pub(crate) fn simplify_em_subpath(sub: &BezPath, upem: u16) -> BezPath {
@@ -758,9 +836,11 @@ pub(crate) fn simplify_em_subpath(sub: &BezPath, upem: u16) -> BezPath {
     merge_g1_cubic_chains(&mut segs, curve_tol, s);
     flatten_flat_cubics(&mut segs, flat_tol);
     merge_collinear_lines(&mut segs, s, line_tol);
+    collapse_em_hairpins(&mut segs, upem);
     merge_g1_cubic_chains(&mut segs, curve_tol, s);
     flatten_flat_cubics(&mut segs, flat_tol);
     merge_collinear_lines(&mut segs, s, line_tol);
+    collapse_em_hairpins(&mut segs, upem);
 
     if segs.len() < 2 {
         return sub.clone();
@@ -1213,6 +1293,343 @@ pub(crate) fn cleanup_quant_contour(contour: &mut QuantContour) {
     cleanup_quant_contours_synced(std::slice::from_mut(contour));
 }
 
+#[inline]
+fn quant_seg_end(seg: QuantSeg) -> IPoint {
+    match seg {
+        QuantSeg::Line(p) | QuantSeg::Curve(_, _, p) => p,
+    }
+}
+
+#[inline]
+fn moveto_est_bytes(dx: i32, dy: i32) -> usize {
+    if dx == 0 && dy != 0 {
+        1 + t2_int_len(dy)
+    } else if dy == 0 && dx != 0 {
+        1 + t2_int_len(dx)
+    } else {
+        1 + t2_int_len(dx) + t2_int_len(dy)
+    }
+}
+
+/// Snap nearly axis-aligned incoming/outgoing cubic handles onto the anchor coordinate so
+/// `hvcurveto` / `vhcurveto` / `hhcurveto` / `vvcurveto` fire reliably without visible drift.
+fn snap_quant_handles(contour: &mut QuantContour, upem: u16) {
+    let snap = i32::from((upem / 1000).clamp(1, 2));
+    let min_major = 8 * snap;
+    let mut cur = contour.start;
+    for seg in &mut contour.segs {
+        match seg {
+            QuantSeg::Line(p) => cur = *p,
+            QuantSeg::Curve(c1, c2, p3) => {
+                let dx1 = i32::from(c1.x) - i32::from(cur.x);
+                let dy1 = i32::from(c1.y) - i32::from(cur.y);
+                if dy1 != 0 && dy1.abs() <= snap && dx1.abs() >= min_major {
+                    c1.y = cur.y;
+                } else if dx1 != 0 && dx1.abs() <= snap && dy1.abs() >= min_major {
+                    c1.x = cur.x;
+                }
+
+                let dx3 = i32::from(p3.x) - i32::from(c2.x);
+                let dy3 = i32::from(p3.y) - i32::from(c2.y);
+                if dy3 != 0 && dy3.abs() <= snap && dx3.abs() >= min_major {
+                    c2.y = p3.y;
+                } else if dx3 != 0 && dx3.abs() <= snap && dy3.abs() >= min_major {
+                    c2.x = p3.x;
+                }
+
+                cur = *p3;
+            }
+        }
+    }
+}
+
+/// Collapse quantized reverse needles and sub-pixel acute hairpins across consecutive lines
+/// (including across the implicit closing segment wrap-around).
+fn collapse_quant_hairpins(contour: &mut QuantContour, upem: u16) -> bool {
+    let mut full_segs = contour.segs.clone();
+    if full_segs.is_empty() {
+        return false;
+    }
+    let mut start = contour.start;
+    if quant_seg_end(*full_segs.last().unwrap()) != start {
+        full_segs.push(QuantSeg::Line(start));
+    }
+    if full_segs.len() < 3 {
+        return false;
+    }
+
+    let s = f64::from(upem.max(1)) / 1000.0;
+    let max_hairpin = (f64::from(upem) / 40.0).max(12.0);
+    let mut any_changed = false;
+    let max_iters = full_segs.len() + 2;
+
+    for _ in 0..max_iters {
+        let k = full_segs.len();
+        if k < 3 {
+            break;
+        }
+        let mut starts = Vec::with_capacity(k);
+        let mut cur = start;
+        for seg in &full_segs {
+            starts.push(cur);
+            cur = quant_seg_end(*seg);
+        }
+
+        let mut step_changed = false;
+        for i in 0..k {
+            let prev = (i + k - 1) % k;
+            let (QuantSeg::Line(_), QuantSeg::Line(c)) = (full_segs[prev], full_segs[i]) else {
+                continue;
+            };
+            let a = starts[prev];
+            let b = starts[i];
+            if a == b {
+                full_segs.remove(prev);
+                if prev == 0 {
+                    start = b;
+                }
+                step_changed = true;
+                break;
+            }
+            if b == c {
+                full_segs.remove(i);
+                if i == 0 {
+                    start = c;
+                }
+                step_changed = true;
+                break;
+            }
+
+            let ux = i64::from(b.x) - i64::from(a.x);
+            let uy = i64::from(b.y) - i64::from(a.y);
+            let vx = i64::from(c.x) - i64::from(b.x);
+            let vy = i64::from(c.y) - i64::from(b.y);
+            let dot = ux * vx + uy * vy;
+            if dot >= 0 {
+                continue;
+            }
+
+            let lu = ((ux * ux + uy * uy) as f64).sqrt();
+            let lv = ((vx * vx + vy * vy) as f64).sqrt();
+            let min_len = lu.min(lv);
+            if min_len > max_hairpin {
+                continue;
+            }
+            if a == c && lu <= max_hairpin && k >= 4 {
+                let hi = prev.max(i);
+                let lo = prev.min(i);
+                full_segs.remove(hi);
+                full_segs.remove(lo);
+                if i == 0 || prev == 0 {
+                    start = a;
+                }
+                step_changed = true;
+                break;
+            }
+
+            let max_len = lu.max(lv);
+            let cross = ux * vy - uy * vx;
+            let exact_rev = cross == 0 && min_len <= max_hairpin;
+            let cos_a = (dot as f64) / (lu * lv);
+            let perp = (cross.abs() as f64) / max_len;
+            let subpixel_hairpin = cos_a < -0.9985 && min_len <= max_hairpin && perp <= 1.2 * s;
+            if (exact_rev || subpixel_hairpin) && k >= 4 {
+                if prev < i {
+                    full_segs[prev] = QuantSeg::Line(c);
+                    full_segs.remove(i);
+                } else {
+                    full_segs.remove(0);
+                    *full_segs.last_mut().unwrap() = QuantSeg::Line(c);
+                    start = c;
+                }
+                step_changed = true;
+                break;
+            }
+        }
+
+        if step_changed {
+            any_changed = true;
+        } else {
+            break;
+        }
+    }
+
+    if any_changed {
+        while matches!(full_segs.last(), Some(QuantSeg::Line(p)) if *p == start) {
+            full_segs.pop();
+        }
+        contour.start = start;
+        contour.segs = full_segs;
+    }
+    any_changed
+}
+
+#[inline]
+fn line_seg_est_bytes(a: IPoint, b: IPoint) -> usize {
+    moveto_est_bytes(
+        i32::from(b.x) - i32::from(a.x),
+        i32::from(b.y) - i32::from(a.y),
+    )
+}
+
+/// Rotate closed contour segments to start after an explicit line (turning the costliest line
+/// into the free 0-byte implicit CFF closing edge without splitting curve chains), breaking
+/// ties deterministically by lexicographically smallest `(y, x)` vertex.
+fn canonicalize_quant_contour_start(contour: &mut QuantContour) {
+    let mut full_segs = std::mem::take(&mut contour.segs);
+    if full_segs.is_empty() {
+        return;
+    }
+    if quant_seg_end(*full_segs.last().unwrap()) != contour.start {
+        full_segs.push(QuantSeg::Line(contour.start));
+    }
+    if full_segs.len() < 2 {
+        contour.segs = full_segs;
+        return;
+    }
+
+    let k = full_segs.len();
+    let mut starts = Vec::with_capacity(k);
+    let mut cur = contour.start;
+    for seg in &full_segs {
+        starts.push(cur);
+        cur = quant_seg_end(*seg);
+    }
+
+    let best_idx = (0..k)
+        .min_by_key(|&i| {
+            let prev = (i + k - 1) % k;
+            if matches!(full_segs[prev], QuantSeg::Line(_)) {
+                (
+                    false,
+                    std::cmp::Reverse(line_seg_est_bytes(starts[prev], starts[i])),
+                    starts[i].y,
+                    starts[i].x,
+                    i,
+                )
+            } else {
+                (true, std::cmp::Reverse(0usize), starts[i].y, starts[i].x, i)
+            }
+        })
+        .unwrap_or(0);
+    if best_idx > 0 {
+        full_segs.rotate_left(best_idx);
+        contour.start = starts[best_idx];
+    }
+
+    while matches!(full_segs.last(), Some(QuantSeg::Line(p)) if *p == contour.start) {
+        full_segs.pop();
+    }
+    contour.segs = full_segs;
+}
+
+/// Full CFF1 post-quantization outline hygiene: handle axis snap, quantized segment cleanup,
+/// quantized hairpin/needle collapse, and canonical contour start rotation.
+pub(crate) fn hygiene_quant_contour(contour: &mut QuantContour, upem: u16) {
+    snap_quant_handles(contour, upem);
+    cleanup_quant_contour(contour);
+    if collapse_quant_hairpins(contour, upem) {
+        cleanup_quant_contour(contour);
+    }
+    canonicalize_quant_contour_start(contour);
+}
+
+/// Compute greedy hintmask-grouped nearest-neighbor contour permutation so contours sharing an
+/// active hintmask stay adjacent while shrinking `rmoveto` deltas within each group.
+pub(crate) fn compute_contour_order(
+    contours: &[QuantContour],
+    entry_masks: Option<&[Vec<u8>]>,
+    exit_masks: Option<&[Vec<u8>]>,
+) -> Vec<usize> {
+    let n = contours.len();
+    if n <= 1 {
+        return (0..n).collect();
+    }
+
+    let first_idx = contours
+        .iter()
+        .enumerate()
+        .min_by_key(|&(idx, c)| (c.start.y, c.start.x, idx))
+        .map(|(idx, _)| idx)
+        .unwrap_or(0);
+
+    let mut used = vec![false; n];
+    used[first_idx] = true;
+    let mut order = Vec::with_capacity(n);
+    order.push(first_idx);
+
+    let mut cur_end = contours[first_idx]
+        .segs
+        .last()
+        .copied()
+        .map_or(contours[first_idx].start, quant_seg_end);
+    let mut cur_mask: Option<&[u8]> = exit_masks
+        .and_then(|e| e.get(first_idx))
+        .or_else(|| entry_masks.and_then(|m| m.get(first_idx)))
+        .map(Vec::as_slice);
+
+    for _ in 1..n {
+        let pick_nearest = |filter_mask: Option<&[u8]>| -> Option<usize> {
+            let mut best: Option<(i32, usize, i16, i16, usize)> = None;
+            for (idx, c) in contours.iter().enumerate() {
+                if used[idx] {
+                    continue;
+                }
+                if let (Some(want), Some(masks)) = (filter_mask, entry_masks)
+                    && masks[idx].as_slice() != want
+                {
+                    continue;
+                }
+                let dx = i32::from(c.start.x) - i32::from(cur_end.x);
+                let dy = i32::from(c.start.y) - i32::from(cur_end.y);
+                let key = (
+                    dx.abs() + dy.abs(),
+                    moveto_est_bytes(dx, dy),
+                    c.start.y,
+                    c.start.x,
+                    idx,
+                );
+                if best.is_none_or(|b_key| key < b_key) {
+                    best = Some(key);
+                }
+            }
+            best.map(|(_, _, _, _, idx)| idx)
+        };
+
+        let chosen = cur_mask
+            .and_then(|cm| pick_nearest(Some(cm)))
+            .or_else(|| pick_nearest(None))
+            .expect("remaining contours must be non-empty");
+        used[chosen] = true;
+        order.push(chosen);
+        cur_end = contours[chosen]
+            .segs
+            .last()
+            .copied()
+            .map_or(contours[chosen].start, quant_seg_end);
+        cur_mask = exit_masks
+            .and_then(|e| e.get(chosen))
+            .or_else(|| entry_masks.and_then(|m| m.get(chosen)))
+            .map(Vec::as_slice);
+    }
+
+    order
+}
+
+/// Order independent contours by greedy nearest-neighbor pen travel from the lowest-left start
+/// vertex to shrink `rmoveto` deltas and normalize component ordering across glyphs.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn order_contours_nearest_neighbor(contours: &mut Vec<QuantContour>) {
+    if contours.len() <= 1 {
+        return;
+    }
+    let order = compute_contour_order(contours, None, None);
+    let mut remaining: Vec<Option<QuantContour>> = contours.drain(..).map(Some).collect();
+    for idx in order {
+        contours.push(remaining[idx].take().expect("valid contour permutation"));
+    }
+}
+
 /// Synchronized post-quantization cleanup across all variable masters: every removal, flatten,
 /// merge, or wrap-around trim is performed only when valid in ALL masters simultaneously.
 pub(crate) fn cleanup_quant_contours_synced(contours: &mut [QuantContour]) {
@@ -1584,5 +2001,225 @@ mod tests {
         assert_eq!(q_keep[0].segs.len(), 3);
         assert_eq!(q_keep[1].segs.len(), 3);
         assert_eq!(q_keep[1].start, IPoint { x: 210, y: 100 });
+    }
+
+    #[test]
+    fn hygiene_snaps_near_axis_handles_and_collapses_hairpins() {
+        // 1. Handle snap: 1-unit off-axis handles snap to anchor while true diagonals survive.
+        let mut handle_c = QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Curve(
+                    IPoint { x: 140, y: 101 },
+                    IPoint { x: 199, y: 160 },
+                    IPoint { x: 200, y: 200 },
+                ),
+                QuantSeg::Curve(
+                    IPoint { x: 185, y: 185 },
+                    IPoint { x: 125, y: 125 },
+                    IPoint { x: 100, y: 140 },
+                ),
+            ],
+        };
+        snap_quant_handles(&mut handle_c, 1000);
+        assert_eq!(
+            handle_c.segs[0],
+            QuantSeg::Curve(
+                IPoint { x: 140, y: 100 },
+                IPoint { x: 200, y: 160 },
+                IPoint { x: 200, y: 200 },
+            )
+        );
+        assert_eq!(
+            handle_c.segs[1],
+            QuantSeg::Curve(
+                IPoint { x: 185, y: 185 },
+                IPoint { x: 125, y: 125 },
+                IPoint { x: 100, y: 140 },
+            )
+        );
+
+        // 2. Exact needle A -> B -> A collapses completely.
+        let mut needle_c = QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                QuantSeg::Line(IPoint { x: 208, y: 100 }),
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                QuantSeg::Line(IPoint { x: 200, y: 200 }),
+                QuantSeg::Line(IPoint { x: 100, y: 200 }),
+            ],
+        };
+        assert!(collapse_quant_hairpins(&mut needle_c, 1000));
+        assert_eq!(needle_c.segs.len(), 3);
+        assert!(!needle_c.segs.contains(&QuantSeg::Line(IPoint { x: 208, y: 100 })));
+
+        // 3. Wrap-around backtrack + sub-pixel acute spike collapse cleanly.
+        let mut wrap_c = QuantContour {
+            start: IPoint { x: 112, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 103, y: 100 }),
+                QuantSeg::Line(IPoint { x: 103, y: 200 }),
+                QuantSeg::Line(IPoint { x: 200, y: 200 }),
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                QuantSeg::Line(IPoint { x: 100, y: 100 }),
+            ],
+        };
+        assert!(collapse_quant_hairpins(&mut wrap_c, 1000));
+        assert!(!wrap_c.segs.contains(&QuantSeg::Line(IPoint { x: 112, y: 100 })));
+
+        let mut acute_c = QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                QuantSeg::Line(IPoint { x: 220, y: 100 }),
+                QuantSeg::Line(IPoint { x: 200, y: 101 }),
+                QuantSeg::Line(IPoint { x: 200, y: 200 }),
+                QuantSeg::Line(IPoint { x: 100, y: 200 }),
+            ],
+        };
+        assert!(collapse_quant_hairpins(&mut acute_c, 1000));
+        assert!(!acute_c.segs.contains(&QuantSeg::Line(IPoint { x: 220, y: 100 })));
+
+        // 4. Genuine taper / sharp corner (perp > 1.2) is preserved.
+        let mut corner_c = QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+                QuantSeg::Line(IPoint { x: 220, y: 100 }),
+                QuantSeg::Line(IPoint { x: 200, y: 106 }),
+                QuantSeg::Line(IPoint { x: 200, y: 200 }),
+                QuantSeg::Line(IPoint { x: 100, y: 200 }),
+            ],
+        };
+        assert!(!collapse_quant_hairpins(&mut corner_c, 1000));
+        assert_eq!(corner_c.segs.len(), 5);
+    }
+
+    #[test]
+    fn hygiene_canonicalizes_start_and_orders_contours_nearest_neighbor() {
+        let mut a = QuantContour {
+            start: IPoint { x: 200, y: 200 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 100, y: 200 }),
+                QuantSeg::Line(IPoint { x: 100, y: 100 }),
+                QuantSeg::Line(IPoint { x: 200, y: 100 }),
+            ],
+        };
+        let mut b = QuantContour {
+            start: IPoint { x: 500, y: 300 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 600, y: 300 }),
+                QuantSeg::Line(IPoint { x: 600, y: 400 }),
+                QuantSeg::Line(IPoint { x: 500, y: 400 }),
+            ],
+        };
+        hygiene_quant_contour(&mut a, 1000);
+        hygiene_quant_contour(&mut b, 1000);
+        assert_eq!(a.start, IPoint { x: 100, y: 100 });
+        assert_eq!(b.start, IPoint { x: 500, y: 300 });
+
+        let rel_deltas = |c: &QuantContour| -> Vec<(i16, i16)> {
+            let mut cur = c.start;
+            c.segs
+                .iter()
+                .map(|seg| match *seg {
+                    QuantSeg::Line(p) => {
+                        let d = (p.x - cur.x, p.y - cur.y);
+                        cur = p;
+                        d
+                    }
+                    QuantSeg::Curve(_, _, p) => {
+                        let d = (p.x - cur.x, p.y - cur.y);
+                        cur = p;
+                        d
+                    }
+                })
+                .collect()
+        };
+        assert_eq!(rel_deltas(&a), rel_deltas(&b));
+
+        // Nearest-neighbor ordering picks close second box before far third box.
+        let mut list = vec![
+            QuantContour {
+                start: IPoint { x: 100, y: 100 },
+                segs: vec![
+                    QuantSeg::Line(IPoint { x: 150, y: 100 }),
+                    QuantSeg::Line(IPoint { x: 150, y: 150 }),
+                    QuantSeg::Line(IPoint { x: 100, y: 150 }),
+                ],
+            },
+            QuantContour {
+                start: IPoint { x: 800, y: 800 },
+                segs: vec![
+                    QuantSeg::Line(IPoint { x: 850, y: 800 }),
+                    QuantSeg::Line(IPoint { x: 850, y: 850 }),
+                    QuantSeg::Line(IPoint { x: 800, y: 850 }),
+                ],
+            },
+            QuantContour {
+                start: IPoint { x: 120, y: 160 },
+                segs: vec![
+                    QuantSeg::Line(IPoint { x: 170, y: 160 }),
+                    QuantSeg::Line(IPoint { x: 170, y: 210 }),
+                    QuantSeg::Line(IPoint { x: 120, y: 210 }),
+                ],
+            },
+        ];
+        order_contours_nearest_neighbor(&mut list);
+        assert_eq!(list[0].start, IPoint { x: 100, y: 100 });
+        assert_eq!(list[1].start, IPoint { x: 120, y: 160 });
+        assert_eq!(list[2].start, IPoint { x: 800, y: 800 });
+
+        // 3 curves + 1 diagonal line rotates so the diagonal line becomes the implicit closing edge.
+        let mut curve_with_diag = QuantContour {
+            start: IPoint { x: 100, y: 100 },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: 160, y: 130 }),
+                QuantSeg::Curve(
+                    IPoint { x: 180, y: 150 },
+                    IPoint { x: 190, y: 180 },
+                    IPoint { x: 180, y: 200 },
+                ),
+                QuantSeg::Curve(
+                    IPoint { x: 160, y: 220 },
+                    IPoint { x: 140, y: 220 },
+                    IPoint { x: 120, y: 210 },
+                ),
+                QuantSeg::Curve(
+                    IPoint { x: 100, y: 180 },
+                    IPoint { x: 95, y: 140 },
+                    IPoint { x: 100, y: 100 },
+                ),
+            ],
+        };
+        canonicalize_quant_contour_start(&mut curve_with_diag);
+        assert_eq!(curve_with_diag.start, IPoint { x: 160, y: 130 });
+        assert_eq!(curve_with_diag.segs.len(), 3);
+        assert!(
+            curve_with_diag
+                .segs
+                .iter()
+                .all(|s| matches!(s, QuantSeg::Curve(..)))
+        );
+
+        // Mask-grouped ordering keeps matching hintmasks contiguous while nearest-neighbor within group.
+        let mk_box = |x: i16, y: i16| QuantContour {
+            start: IPoint { x, y },
+            segs: vec![
+                QuantSeg::Line(IPoint { x: x + 20, y }),
+                QuantSeg::Line(IPoint { x: x + 20, y: y + 20 }),
+                QuantSeg::Line(IPoint { x, y: y + 20 }),
+            ],
+        };
+        let mask_contours = vec![
+            mk_box(100, 100), // c0: mask A
+            mk_box(105, 110), // c1: mask B (spatially closest to c0, different mask)
+            mk_box(300, 300), // c2: mask A
+            mk_box(800, 800), // c3: mask B (far from c2)
+        ];
+        let masks = vec![vec![0x01], vec![0x02], vec![0x01], vec![0x02]];
+        let order = compute_contour_order(&mask_contours, Some(&masks), Some(&masks));
+        assert_eq!(order, vec![0, 2, 1, 3]);
     }
 }

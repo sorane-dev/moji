@@ -2,8 +2,10 @@ use std::collections::HashMap;
 
 use crate::cff::{CsItem, DrawOp, encode_draw_ops, push_t2_int};
 
-const MAX_SUBR_LEN: usize = 32;
-const MAX_PASSES: usize = 2;
+const MAX_SUBR_LEN: usize = 48;
+const MAX_PASSES: usize = 4;
+const MAX_CALL_DEPTH: u8 = 6;
+const FD_GLOBAL: u8 = u8::MAX - 1;
 /// Keep each Subrs INDEX `<= 33_899` so `cff_subr_bias(count) <= 1131` and every biased operand
 /// `slot - bias` stays in `-1131..=32_767`. Chromium's OTS mis-decodes negative 3-byte Type 2
 /// integers (`0x1c` with MSB = 1) in `callsubr`/`callgsubr` arguments; single-FD candidates
@@ -50,9 +52,14 @@ struct SubrDef {
     pruned: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RunHost {
+    Glyph(usize, usize),
+    Subr(usize),
+}
+
 struct RunSpan {
-    glyph_idx: usize,
-    seg_idx: usize,
+    host: RunHost,
     run_offset: usize,
     start: usize,
     len: usize,
@@ -249,7 +256,7 @@ pub(crate) fn build_sa_lcp(tokens: &[u32], initial_max_rank: usize) -> (Vec<u32>
     }
     std::mem::swap(&mut rank, &mut new_rank);
 
-    // 5 doubling rounds (step = 1..=16) sort all suffixes up to MAX_SUBR_LEN (= 32) tokens.
+    // 6 doubling rounds (step = 1..=32) sort all suffixes up to MAX_SUBR_LEN (= 48) tokens.
     let mut step = 1usize;
     while step < MAX_SUBR_LEN && cur_max_rank < n {
         let mut ptr = 0usize;
@@ -350,6 +357,138 @@ fn expand_pruned_atoms(
     }
 }
 
+fn compute_subr_depths(glyphs: &[Vec<GlyphSeg>], subrs: &[SubrDef]) -> (Vec<u8>, Vec<u8>) {
+    let m = subrs.len();
+    let mut down = vec![0u8; m];
+    for (sid, s) in subrs.iter().enumerate() {
+        if !s.pruned {
+            down[sid] = 1;
+        }
+    }
+    for _ in 0..m {
+        let mut changed = false;
+        for (sid, s) in subrs.iter().enumerate() {
+            if s.pruned {
+                continue;
+            }
+            let mut d = 1u8;
+            for atom in &s.body {
+                if let CsAtom::Subr(child) = *atom
+                    && !subrs[child].pruned
+                {
+                    d = d.max(down[child].saturating_add(1));
+                }
+            }
+            if d != down[sid] {
+                down[sid] = d;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut active = vec![false; m];
+    for segs in glyphs {
+        for seg in segs {
+            if let GlyphSeg::TokenRun(run) = seg {
+                for atom in run {
+                    if let CsAtom::Subr(sid) = *atom
+                        && !subrs[sid].pruned
+                    {
+                        active[sid] = true;
+                    }
+                }
+            }
+        }
+    }
+    let mut up = vec![0u8; m];
+    for _ in 0..m {
+        let mut changed = false;
+        for (parent, s) in subrs.iter().enumerate() {
+            if s.pruned || !active[parent] {
+                continue;
+            }
+            let next_up = up[parent].saturating_add(1);
+            for atom in &s.body {
+                if let CsAtom::Subr(child) = *atom
+                    && !subrs[child].pruned
+                    && (!active[child] || next_up > up[child])
+                {
+                    active[child] = true;
+                    up[child] = next_up;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    (down, up)
+}
+
+fn inline_pruned_subrs(glyphs: &mut [Vec<GlyphSeg>], subrs: &mut [SubrDef]) {
+    let snapshot = subrs.to_vec();
+    for subr in subrs.iter_mut() {
+        if subr.pruned
+            || !subr
+                .body
+                .iter()
+                .any(|a| matches!(a, CsAtom::Subr(id) if snapshot[*id].pruned))
+        {
+            continue;
+        }
+        let mut expanded = Vec::with_capacity(subr.body.len());
+        expand_pruned_atoms(&subr.body, &snapshot, &mut expanded);
+        subr.body = expanded;
+    }
+    for segs in glyphs.iter_mut() {
+        for seg in segs.iter_mut() {
+            if let GlyphSeg::TokenRun(run) = seg
+                && run
+                    .iter()
+                    .any(|a| matches!(a, CsAtom::Subr(id) if snapshot[*id].pruned))
+            {
+                let mut expanded = Vec::with_capacity(run.len());
+                expand_pruned_atoms(run, &snapshot, &mut expanded);
+                *run = expanded;
+            }
+        }
+    }
+}
+
+fn enforce_max_call_depth(
+    glyphs: &mut [Vec<GlyphSeg>],
+    subrs: &mut [SubrDef],
+    old_subr_count: usize,
+    max_depth: u8,
+) {
+    for _ in 0..4 {
+        let (down, up) = compute_subr_depths(glyphs, subrs);
+        let mut any_pruned = false;
+        for (sid, subr) in subrs.iter_mut().enumerate().skip(old_subr_count) {
+            if !subr.pruned && up[sid].saturating_add(down[sid]) > max_depth {
+                subr.pruned = true;
+                any_pruned = true;
+            }
+        }
+        if !any_pruned {
+            for (sid, subr) in subrs.iter_mut().enumerate() {
+                if !subr.pruned && up[sid].saturating_add(down[sid]) > max_depth {
+                    subr.pruned = true;
+                    any_pruned = true;
+                }
+            }
+        }
+        if !any_pruned {
+            break;
+        }
+        inline_pruned_subrs(glyphs, subrs);
+    }
+}
+
 pub(crate) fn subroutinize_charstrings(
     glyph_items: &[Vec<CsItem>],
     glyph_fds: &[u8],
@@ -395,15 +534,18 @@ pub(crate) fn subroutinize_charstrings(
     let is_large = glyph_items.len() >= 1000;
     let min_rough_gain: i64 = if is_large { 12 } else { 1 };
     let min_net_gain: usize = if is_large { 8 } else { 0 };
+    let subr_call_est: u16 = if is_large { 3 } else { 2 };
 
     let mut sym_map: HashMap<VocabSym, u32> = HashMap::new();
     let mut sym_vocab: Vec<VocabSym> = Vec::new();
     let mut sym_bytes: Vec<u16> = Vec::new();
     let mut sym_freq: Vec<u32> = Vec::new();
     let mut raw_run_ids: Vec<u32> = Vec::new();
-    let mut raw_runs: Vec<(usize, usize, usize, usize, u8)> = Vec::new();
+    let mut raw_runs: Vec<(RunHost, usize, usize, u8, u8, u8)> = Vec::new();
     let mut tokens: Vec<u32> = Vec::new();
     let mut tok_fd: Vec<u8> = Vec::new();
+    let mut tok_host_up: Vec<u8> = Vec::new();
+    let mut tok_max_len: Vec<u8> = Vec::new();
     let mut byte_prefix: Vec<u32> = Vec::new();
     let mut run_spans: Vec<RunSpan> = Vec::new();
 
@@ -413,6 +555,9 @@ pub(crate) fn subroutinize_charstrings(
     let mut matched: Vec<usize> = Vec::new();
 
     for _pass in 0..MAX_PASSES {
+        let (down_depth, up_depth) = compute_subr_depths(&glyphs, &subrs);
+        let old_subr_count = subrs.len();
+
         sym_map.clear();
         sym_vocab.clear();
         sym_bytes.clear();
@@ -421,11 +566,13 @@ pub(crate) fn subroutinize_charstrings(
         raw_runs.clear();
         tokens.clear();
         tok_fd.clear();
+        tok_host_up.clear();
+        tok_max_len.clear();
         byte_prefix.clear();
         byte_prefix.push(0);
         run_spans.clear();
 
-        // Scan 1: assign symbol IDs and exact occurrence frequencies across all runs of len >= 2.
+        // Scan 1: assign symbol IDs and occurrence frequencies across glyph runs AND surviving subrs.
         for (g_idx, segs) in glyphs.iter().enumerate() {
             let fd = glyph_fds.get(g_idx).copied().unwrap_or(0);
             for (s_idx, seg) in segs.iter().enumerate() {
@@ -446,7 +593,7 @@ pub(crate) fn subroutinize_charstrings(
                         sym_vocab.push(sym);
                         let b = match sym {
                             VocabSym::Draw(op) => draw_op_est_bytes(&op),
-                            VocabSym::Subr(_) => 3,
+                            VocabSym::Subr(_) => subr_call_est,
                         };
                         sym_bytes.push(b);
                         sym_freq.push(0);
@@ -455,13 +602,63 @@ pub(crate) fn subroutinize_charstrings(
                     sym_freq[id as usize] += 1;
                     raw_run_ids.push(id);
                 }
-                raw_runs.push((g_idx, s_idx, id_start, run.len(), fd));
+                raw_runs.push((
+                    RunHost::Glyph(g_idx, s_idx),
+                    id_start,
+                    run.len(),
+                    fd,
+                    0,
+                    MAX_SUBR_LEN as u8,
+                ));
             }
+        }
+
+        for (sid, subr) in subrs.iter().enumerate() {
+            if subr.pruned || subr.body.len() < 2 {
+                continue;
+            }
+            let host_up = 1u8.saturating_add(up_depth[sid]);
+            if host_up >= MAX_CALL_DEPTH {
+                continue;
+            }
+            let fd = match subr.scope {
+                SubrScope::Local(f) => f,
+                SubrScope::Global => FD_GLOBAL,
+            };
+            let max_match_len = (subr.body.len() - 1).min(MAX_SUBR_LEN) as u8;
+            let id_start = raw_run_ids.len();
+            for atom in &subr.body {
+                let sym = match *atom {
+                    CsAtom::Draw(op) => VocabSym::Draw(op),
+                    CsAtom::Subr(cid) => VocabSym::Subr(cid),
+                };
+                let id = *sym_map.entry(sym).or_insert_with(|| {
+                    let next_id = sym_vocab.len() as u32;
+                    sym_vocab.push(sym);
+                    let b = match sym {
+                        VocabSym::Draw(op) => draw_op_est_bytes(&op),
+                        VocabSym::Subr(_) => subr_call_est,
+                    };
+                    sym_bytes.push(b);
+                    sym_freq.push(0);
+                    next_id
+                });
+                sym_freq[id as usize] += 1;
+                raw_run_ids.push(id);
+            }
+            raw_runs.push((
+                RunHost::Subr(sid),
+                id_start,
+                subr.body.len(),
+                fd,
+                host_up,
+                max_match_len,
+            ));
         }
 
         // Scan 2 (singleton splitting): keep only maximal contiguous sub-spans of length >= 2
         // where every token has frequency >= 2, cutting Suffix Array volume drastically without loss.
-        for &(g_idx, s_idx, id_start, r_len, fd) in &raw_runs {
+        for &(host, id_start, r_len, fd, host_up, max_match_len) in &raw_runs {
             let ids = &raw_run_ids[id_start..id_start + r_len];
             let mut cur = 0usize;
             while cur < r_len {
@@ -482,18 +679,21 @@ pub(crate) fn subroutinize_charstrings(
                 for &id in &ids[sub_start..cur] {
                     tokens.push(id);
                     tok_fd.push(fd);
+                    tok_host_up.push(host_up);
+                    tok_max_len.push(max_match_len);
                     let prev = *byte_prefix.last().unwrap_or(&0);
                     byte_prefix.push(prev + u32::from(sym_bytes[id as usize]));
                 }
                 run_spans.push(RunSpan {
-                    glyph_idx: g_idx,
-                    seg_idx: s_idx,
+                    host,
                     run_offset: sub_start,
                     start,
                     len: sub_len,
                 });
                 tokens.push(u32::MAX);
                 tok_fd.push(u8::MAX);
+                tok_host_up.push(u8::MAX);
+                tok_max_len.push(0);
                 let prev = *byte_prefix.last().unwrap_or(&0);
                 byte_prefix.push(prev);
             }
@@ -577,12 +777,23 @@ pub(crate) fn subroutinize_charstrings(
 
         let mut covered = vec![false; n];
         let mut replacements: Vec<Replacement> = Vec::new();
-        let pass_call_bytes = vec![3usize; subrs.len()];
+        let pass_call_bytes = vec![usize::from(subr_call_est); subrs.len()];
 
         for cand in &candidates {
             if covered[cand.first_pos] || covered[cand.first_pos + cand.len - 1] {
                 continue;
             }
+            let slice = &tokens[cand.first_pos..cand.first_pos + cand.len];
+            let mut cand_down = 1u8;
+            for &tid in slice {
+                if let VocabSym::Subr(cid) = sym_vocab[tid as usize] {
+                    cand_down = cand_down.max(down_depth[cid].saturating_add(1));
+                }
+            }
+            if cand_down > MAX_CALL_DEPTH {
+                continue;
+            }
+
             poses.clear();
             poses.extend(
                 sa[cand.start_sa..cand.end_sa]
@@ -595,6 +806,11 @@ pub(crate) fn subroutinize_charstrings(
             let mut next_free = 0usize;
             for &p in &poses {
                 if p < next_free {
+                    continue;
+                }
+                if cand.len > usize::from(tok_max_len[p])
+                    || tok_host_up[p].saturating_add(cand_down) > MAX_CALL_DEPTH
+                {
                     continue;
                 }
                 if covered[p]
@@ -612,7 +828,6 @@ pub(crate) fn subroutinize_charstrings(
                 continue;
             }
 
-            let slice = &tokens[cand.first_pos..cand.first_pos + cand.len];
             let mut has_local_call = false;
             let mut body_atoms = Vec::with_capacity(slice.len());
             for &tid in slice {
@@ -630,6 +845,7 @@ pub(crate) fn subroutinize_charstrings(
             let first_fd = tok_fd[matched[0]];
             let same_fd = matched.iter().all(|&p| tok_fd[p] == first_fd);
             let scope = if same_fd
+                && first_fd != FD_GLOBAL
                 && usize::from(first_fd) < fd_count
                 && local_counts[usize::from(first_fd)] < MAX_SUBRS_PER_INDEX
             {
@@ -642,7 +858,7 @@ pub(crate) fn subroutinize_charstrings(
 
             let inner_bytes =
                 encode_atoms_with_cost(&body_atoms, &pass_call_bytes, &mut tmp_ops, &mut tmp_bytes);
-            let est_call = if is_large {
+            let est_call = if is_large || subrs.len() >= 200 {
                 if occ >= 120 {
                     2usize
                 } else if occ >= 12 {
@@ -653,8 +869,10 @@ pub(crate) fn subroutinize_charstrings(
             } else {
                 2usize
             };
-            let split_margin = if matches!(body_atoms.first(), Some(CsAtom::Draw(DrawOp::MoveTo(..))))
-            {
+            let split_margin = if matches!(
+                body_atoms.first(),
+                Some(CsAtom::Draw(DrawOp::MoveTo(..)) | CsAtom::Subr(_))
+            ) {
                 0usize
             } else {
                 occ
@@ -693,13 +911,9 @@ pub(crate) fn subroutinize_charstrings(
         let mut rep_idx = 0usize;
         let mut rs_idx = 0usize;
         while rs_idx < run_spans.len() {
-            let g_idx = run_spans[rs_idx].glyph_idx;
-            let s_idx = run_spans[rs_idx].seg_idx;
+            let host = run_spans[rs_idx].host;
             let group_start = rs_idx;
-            while rs_idx < run_spans.len()
-                && run_spans[rs_idx].glyph_idx == g_idx
-                && run_spans[rs_idx].seg_idx == s_idx
-            {
+            while rs_idx < run_spans.len() && run_spans[rs_idx].host == host {
                 rs_idx += 1;
             }
             let group = &run_spans[group_start..rs_idx];
@@ -713,8 +927,14 @@ pub(crate) fn subroutinize_charstrings(
                 continue;
             }
 
-            let GlyphSeg::TokenRun(old_run) = &glyphs[g_idx][s_idx] else {
-                continue;
+            let old_run: &[CsAtom] = match host {
+                RunHost::Glyph(g_idx, s_idx) => {
+                    let GlyphSeg::TokenRun(run) = &glyphs[g_idx][s_idx] else {
+                        continue;
+                    };
+                    run.as_slice()
+                }
+                RunHost::Subr(sid) => subrs[sid].body.as_slice(),
             };
             let mut new_run = Vec::with_capacity(old_run.len());
             let mut orig_idx = 0usize;
@@ -740,12 +960,32 @@ pub(crate) fn subroutinize_charstrings(
             if orig_idx < old_run.len() {
                 new_run.extend_from_slice(&old_run[orig_idx..]);
             }
-            glyphs[g_idx][s_idx] = GlyphSeg::TokenRun(new_run);
+            match host {
+                RunHost::Glyph(g_idx, s_idx) => {
+                    glyphs[g_idx][s_idx] = GlyphSeg::TokenRun(new_run);
+                }
+                RunHost::Subr(sid) => {
+                    subrs[sid].body = new_run;
+                }
+            }
+        }
+
+        enforce_max_call_depth(&mut glyphs, &mut subrs, old_subr_count, MAX_CALL_DEPTH);
+        global_count = 0;
+        local_counts.fill(0);
+        for s in &subrs {
+            if s.pruned {
+                continue;
+            }
+            match s.scope {
+                SubrScope::Global => global_count += 1,
+                SubrScope::Local(fd) => local_counts[usize::from(fd)] += 1,
+            }
         }
     }
 
     // Fixed-point bias-aware pruning: inline any subroutine whose realized byte savings <= 0.
-    for _prune_round in 0..4 {
+    for _prune_round in 0..6 {
         if subrs.iter().all(|s| s.pruned) {
             break;
         }
@@ -814,9 +1054,10 @@ pub(crate) fn subroutinize_charstrings(
             }
             let inner_bytes =
                 encode_atoms_with_cost(&subr.body, &call_bytes, &mut tmp_ops, &mut tmp_bytes);
-            let split_pen = if is_large
-                && !matches!(subr.body.first(), Some(CsAtom::Draw(DrawOp::MoveTo(..))))
-            {
+            let split_pen = if !matches!(
+                subr.body.first(),
+                Some(CsAtom::Draw(DrawOp::MoveTo(..)) | CsAtom::Subr(_))
+            ) {
                 r
             } else {
                 0
@@ -831,27 +1072,7 @@ pub(crate) fn subroutinize_charstrings(
             break;
         }
 
-        // Inline pruned subrs into glyphs and surviving subr definitions.
-        let snapshot = subrs.clone();
-        for subr in &mut subrs {
-            if subr.pruned || !subr.body.iter().any(|a| matches!(a, CsAtom::Subr(id) if snapshot[*id].pruned)) {
-                continue;
-            }
-            let mut expanded = Vec::with_capacity(subr.body.len());
-            expand_pruned_atoms(&subr.body, &snapshot, &mut expanded);
-            subr.body = expanded;
-        }
-        for segs in &mut glyphs {
-            for seg in segs {
-                if let GlyphSeg::TokenRun(run) = seg
-                    && run.iter().any(|a| matches!(a, CsAtom::Subr(id) if snapshot[*id].pruned))
-                {
-                    let mut expanded = Vec::with_capacity(run.len());
-                    expand_pruned_atoms(run, &snapshot, &mut expanded);
-                    *run = expanded;
-                }
-            }
-        }
+        inline_pruned_subrs(&mut glyphs, &mut subrs);
     }
 
     // Final slot assignment sorted descending by final reference count centered around CFF bias.
@@ -887,6 +1108,40 @@ pub(crate) fn subroutinize_charstrings(
         match subr.scope {
             SubrScope::Global => global_ids.push(sid),
             SubrScope::Local(fd) => local_ids[usize::from(fd)].push(sid),
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    {
+        let (final_down, final_up) = compute_subr_depths(&glyphs, &subrs);
+        debug_assert!(global_ids.len() <= MAX_SUBRS_PER_INDEX);
+        for fd_list in &local_ids {
+            debug_assert!(fd_list.len() <= MAX_SUBRS_PER_INDEX);
+        }
+        for (sid, s) in subrs.iter().enumerate() {
+            if s.pruned {
+                continue;
+            }
+            debug_assert!(
+                final_up[sid].saturating_add(final_down[sid]) <= MAX_CALL_DEPTH,
+                "subr {sid} exceeded MAX_CALL_DEPTH: up={} down={}",
+                final_up[sid],
+                final_down[sid]
+            );
+            for atom in &s.body {
+                if let CsAtom::Subr(child) = *atom {
+                    debug_assert!(!subrs[child].pruned);
+                    match (s.scope, subrs[child].scope) {
+                        (SubrScope::Global, SubrScope::Local(_)) => {
+                            panic!("Global subr {sid} cannot call Local subr {child}");
+                        }
+                        (SubrScope::Local(fd1), SubrScope::Local(fd2)) => {
+                            debug_assert_eq!(fd1, fd2);
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
     }
 
@@ -1115,5 +1370,197 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn multi_pass_nested_subrs_handle_long_runs_and_respect_call_depth() {
+        fn scan_subr_calls(
+            bytes: &[u8],
+            global_bias: i32,
+            local_bias: i32,
+            is_global_subr: bool,
+        ) -> Vec<(bool, usize)> {
+            let mut stack = Vec::new();
+            let mut calls = Vec::new();
+            let mut i = 0usize;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if (32..=246).contains(&b) {
+                    stack.push(i32::from(b) - 139);
+                    i += 1;
+                } else if (247..=250).contains(&b) {
+                    let v = (i32::from(b) - 247) * 256 + i32::from(bytes[i + 1]) + 108;
+                    stack.push(v);
+                    i += 2;
+                } else if (251..=254).contains(&b) {
+                    let v = -(i32::from(b) - 251) * 256 - i32::from(bytes[i + 1]) - 108;
+                    stack.push(v);
+                    i += 2;
+                } else if b == 28 {
+                    let v = i16::from_be_bytes([bytes[i + 1], bytes[i + 2]]);
+                    stack.push(i32::from(v));
+                    i += 3;
+                } else if b == 255 {
+                    stack.push(0);
+                    i += 5;
+                } else if b == CALL_SUBR_OP {
+                    assert!(!is_global_subr, "GlobalSubr called LocalSubr");
+                    let arg = stack.pop().expect("callsubr missing operand");
+                    calls.push((false, (arg + local_bias) as usize));
+                    i += 1;
+                } else if b == CALL_GSUBR_OP {
+                    let arg = stack.pop().expect("callgsubr missing operand");
+                    calls.push((true, (arg + global_bias) as usize));
+                    i += 1;
+                } else if b == 12 {
+                    stack.clear();
+                    i += 2;
+                } else {
+                    stack.clear();
+                    i += 1;
+                }
+            }
+            calls
+        }
+
+        fn eval_depth(
+            bytes: &[u8],
+            fd: usize,
+            depth: u8,
+            res: &SubrResult,
+            g_bias: i32,
+            l_biases: &[i32],
+            is_global_subr: bool,
+        ) -> u8 {
+            assert!(
+                depth <= MAX_CALL_DEPTH,
+                "call depth {depth} exceeded MAX_CALL_DEPTH={MAX_CALL_DEPTH}"
+            );
+            let mut max_d = depth;
+            for (is_g, idx) in scan_subr_calls(bytes, g_bias, l_biases[fd], is_global_subr) {
+                let target = if is_g {
+                    &res.global_subrs[idx]
+                } else {
+                    &res.local_subrs[fd][idx]
+                };
+                max_d = max_d.max(eval_depth(target, fd, depth + 1, res, g_bias, l_biases, is_g));
+            }
+            max_d
+        }
+
+        // Long 44-op shared stroke (>32) plus repeated sub-blocks arranged to enable multi-pass nesting.
+        let mut long_44 = Vec::new();
+        for k in 0..44i16 {
+            long_44.push(DrawOp::Curve(
+                10 + (k % 5),
+                12 + (k % 7),
+                14 + (k % 3),
+                -8 - (k % 4),
+                18 + (k % 6),
+                5 + (k % 5),
+            ));
+        }
+
+        let block_a: Vec<DrawOp> = (0..8i16)
+            .map(|k| DrawOp::Line(100 + k * 7, if k % 2 == 0 { 0 } else { 40 }))
+            .collect();
+        let block_b: Vec<DrawOp> = (0..8i16)
+            .map(|k| DrawOp::Curve(12 + k, 0, 15, 25 + k, 0, 35 + k))
+            .collect();
+        let bridge_x = DrawOp::MoveTo(180, 90);
+        let bridge_y = DrawOp::MoveTo(-140, 110);
+
+        let mut glyphs = Vec::new();
+        let mut fds = Vec::new();
+
+        // 4 glyphs in FD 0: share `long_44`, (`block_a + bridge_x + block_b`), and `block_a` alone.
+        for k in 0..4i16 {
+            let mut items = vec![CsItem::RawBarrier(vec![40 + k as u8, 20, 21])];
+            if k < 2 {
+                items.extend(long_44.iter().copied().map(CsItem::Draw));
+                items.push(CsItem::Draw(bridge_y));
+            }
+            items.extend(block_a.iter().copied().map(CsItem::Draw));
+            items.push(CsItem::Draw(bridge_x));
+            items.extend(block_b.iter().copied().map(CsItem::Draw));
+            if k % 2 == 1 {
+                items.push(CsItem::Draw(DrawOp::MoveTo(60 + k * 13, 30)));
+                items.extend(block_a.iter().copied().map(CsItem::Draw));
+            }
+            items.push(CsItem::RawBarrier(vec![14]));
+            glyphs.push(items);
+            fds.push(0u8);
+        }
+
+        // 2 glyphs in FD 1 sharing `block_b` globally with FD 0.
+        for k in 0..2i16 {
+            let mut items = vec![CsItem::RawBarrier(vec![70 + k as u8, 15, 21])];
+            items.extend(block_b.iter().copied().map(CsItem::Draw));
+            items.push(CsItem::Draw(DrawOp::Line(45 + k * 11, 20)));
+            items.extend(block_b.iter().copied().map(CsItem::Draw));
+            items.push(CsItem::RawBarrier(vec![14]));
+            glyphs.push(items);
+            fds.push(1u8);
+        }
+
+        let unsubr_bytes: usize = glyphs
+            .iter()
+            .map(|g| encode_items_to_charstring(g).len())
+            .sum();
+        let res = subroutinize_charstrings(&glyphs, &fds, 2);
+
+        let subr_bytes: usize = res
+            .charstrings
+            .iter()
+            .map(Vec::len)
+            .chain(res.global_subrs.iter().map(Vec::len))
+            .chain(res.local_subrs.iter().flatten().map(Vec::len))
+            .sum();
+        assert!(
+            subr_bytes < unsubr_bytes,
+            "expected multi-pass subr bytes ({subr_bytes}) < unsubr bytes ({unsubr_bytes})"
+        );
+
+        let g_bias = cff_subr_bias(res.global_subrs.len());
+        let l_biases: Vec<i32> = res
+            .local_subrs
+            .iter()
+            .map(|l| cff_subr_bias(l.len()))
+            .collect();
+
+        let mut nested_subrs = 0usize;
+        for g in &res.global_subrs {
+            if !scan_subr_calls(g, g_bias, 107, true).is_empty() {
+                nested_subrs += 1;
+            }
+        }
+        for (fd, list) in res.local_subrs.iter().enumerate() {
+            for s in list {
+                if !scan_subr_calls(s, g_bias, l_biases[fd], false).is_empty() {
+                    nested_subrs += 1;
+                }
+            }
+        }
+        assert!(
+            nested_subrs > 0,
+            "expected at least one subroutine calling another nested subroutine"
+        );
+
+        let mut max_seen_depth = 0u8;
+        for (cs, &fd) in res.charstrings.iter().zip(&fds) {
+            max_seen_depth = max_seen_depth.max(eval_depth(
+                cs,
+                usize::from(fd),
+                0,
+                &res,
+                g_bias,
+                &l_biases,
+                false,
+            ));
+        }
+        assert!(
+            (2..=MAX_CALL_DEPTH).contains(&max_seen_depth),
+            "expected nested depth in 2..={MAX_CALL_DEPTH}, got {max_seen_depth}"
+        );
     }
 }
