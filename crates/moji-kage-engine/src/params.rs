@@ -106,6 +106,20 @@ pub struct MinchoParams {
     pub box_bottom_right_ratio: f64,
     #[serde(default = "default_zero")]
     pub flat_sweep_head_boost: f64,
+
+    // --- Calligraphic Kana Framing & Stroke Balance (v7; neutral defaults preserve v6) ---
+    #[serde(default = "default_one")]
+    pub kana_scale_x: f64,
+    #[serde(default = "default_one")]
+    pub kana_scale_y: f64,
+    #[serde(default = "default_zero")]
+    pub kana_offset_x: f64,
+    #[serde(default = "default_zero")]
+    pub kana_offset_y: f64,
+    #[serde(default = "default_one")]
+    pub kana_width_ratio: f64,
+    #[serde(default = "default_one")]
+    pub small_kana_scale: f64,
 }
 
 impl Default for MinchoParams {
@@ -167,6 +181,13 @@ impl Default for MinchoParams {
             cubic_width_ratio: 0.8399672187500001,
             box_bottom_right_ratio: 0.8340000000000001,
             flat_sweep_head_boost: 0.18197000000000002,
+
+            kana_scale_x: 1.0,
+            kana_scale_y: 1.0,
+            kana_offset_x: 0.0,
+            kana_offset_y: 0.0,
+            kana_width_ratio: 1.0,
+            small_kana_scale: 1.0,
         }
     }
 }

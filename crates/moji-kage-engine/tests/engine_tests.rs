@@ -1860,3 +1860,129 @@ fn stage22_clearance_guards_and_vf_master_compatibility() {
     }
 }
 
+#[test]
+fn mincho_v7_bunsen_preset_loads_and_preserves_v6_neutrality() {
+    use moji_kage_engine::variable::MinchoMasterRenderer;
+    use moji_kage_engine::{MinchoParams, StyleParams, render_styled_strokes};
+    use moji_kage_format::expand_glyph;
+
+    let v6_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v6.json"))
+            .expect("parse mincho-v6.json");
+    let v6: MinchoParams =
+        serde_json::from_value(v6_json["params"].clone()).expect("deserialize mincho-v6 params");
+    assert!((v6.kana_scale_x - 1.0).abs() < 1e-12);
+    assert!((v6.kana_scale_y - 1.0).abs() < 1e-12);
+    assert!((v6.kana_width_ratio - 1.0).abs() < 1e-12);
+    assert!((v6.small_kana_scale - 1.0).abs() < 1e-12);
+
+    let v7_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v7-bunsen.json"))
+            .expect("parse mincho-v7-bunsen.json");
+    let v7: MinchoParams = serde_json::from_value(v7_json["params"].clone())
+        .expect("deserialize mincho-v7-bunsen params");
+    assert!((v7.kana_scale_x - 0.96).abs() < 1e-12);
+    assert!((v7.kana_scale_y - 0.96).abs() < 1e-12);
+    assert!((v7.kana_width_ratio - 1.14).abs() < 1e-12);
+    assert!((v7.small_kana_scale - 0.97).abs() < 1e-12);
+
+    let mut store = sample_store();
+    // Calligraphic Hiragana 'あ', small Hiragana 'ぁ', and halfwidth curved Latin 'g'.
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert("u3041", "99:0:0:19:39:179:199:u3042");
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+
+    let opts_v6 = RenderOptions {
+        params: v6,
+        ..Default::default()
+    };
+    let opts_v7 = RenderOptions {
+        params: v7,
+        ..Default::default()
+    };
+
+    // Kanji and halfwidth curved Latin remain bit-identical between v6 and v7.
+    for gname in ["u6728-j", "u0067"] {
+        let b6 = render_glyph(&store, gname, &opts_v6).unwrap().bounding_box();
+        let b7 = render_glyph(&store, gname, &opts_v7).unwrap().bounding_box();
+        assert!((b6.x0 - b7.x0).abs() < 1e-6, "{gname} x0 changed: {b6:?} vs {b7:?}");
+        assert!((b6.y0 - b7.y0).abs() < 1e-6, "{gname} y0 changed: {b6:?} vs {b7:?}");
+        assert!((b6.x1 - b7.x1).abs() < 1e-6, "{gname} x1 changed: {b6:?} vs {b7:?}");
+        assert!((b6.y1 - b7.y1).abs() < 1e-6, "{gname} y1 changed: {b6:?} vs {b7:?}");
+    }
+
+    // Calligraphic Kana shrinks cleanly in v7 and Small Kana scales down additionally.
+    let kana_v6 = render_glyph(&store, "u3042", &opts_v6).unwrap();
+    let kana_v7 = render_glyph(&store, "u3042", &opts_v7).unwrap();
+    let kb6 = kana_v6.bounding_box();
+    let kb7 = kana_v7.bounding_box();
+    assert!(
+        kb7.width() < kb6.width() - 2.0 && kb7.height() < kb6.height() - 2.0,
+        "expected v7 Kana bbox to frame smaller than v6: v6={kb6:?}, v7={kb7:?}"
+    );
+
+    let small_v6 = render_glyph(&store, "u3041", &opts_v6).unwrap().bounding_box();
+    let small_v7 = render_glyph(&store, "u3041", &opts_v7).unwrap().bounding_box();
+    let normal_ratio_h = kb7.height() / kb6.height();
+    let small_ratio_h = small_v7.height() / small_v6.height();
+    assert!(
+        small_ratio_h < normal_ratio_h - 0.01,
+        "expected Small Kana ratio ({small_ratio_h:.4}) < normal Kana ratio ({normal_ratio_h:.4})"
+    );
+
+    // All Mincho renderers (styled, VF, and optical/bold when enabled) agree on Kana framing.
+    let exp_kana = expand_glyph(&store, "u3042", 12);
+    let styled_v7 = render_styled_strokes(
+        &exp_kana.strokes,
+        &exp_kana.source_entry_indices,
+        StyleParams {
+            mincho: v7,
+            ..StyleParams::mincho()
+        },
+    );
+    let mut styled_combined = kurbo::BezPath::new();
+    for s in &styled_v7.strokes {
+        styled_combined.extend(s.outline.iter());
+    }
+    let sb7 = styled_combined.bounding_box();
+    assert!((sb7.x0 - kb7.x0).abs() < 1e-4 && (sb7.x1 - kb7.x1).abs() < 1e-4);
+    assert!((sb7.y0 - kb7.y0).abs() < 1e-4 && (sb7.y1 - kb7.y1).abs() < 1e-4);
+
+    let renderer = MinchoMasterRenderer::new(v7);
+    for gname in ["u6728-j", "u3042", "u3041"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "expected 0 VF fallback parts for {gname}");
+        let reg_bb = mm.paths[mm.default_index].bounding_box();
+        let ref_bb = render_glyph(&store, gname, &opts_v7).unwrap().bounding_box();
+        assert!((reg_bb.x0 - ref_bb.x0).abs() < 1e-4 && (reg_bb.x1 - ref_bb.x1).abs() < 1e-4);
+        assert!((reg_bb.y0 - ref_bb.y0).abs() < 1e-4 && (reg_bb.y1 - ref_bb.y1).abs() < 1e-4);
+    }
+
+    #[cfg(feature = "optical-weights")]
+    {
+        use moji_kage_engine::optical::{self, Pen, Pressure, Treatment};
+        let pen = Pen::parse(optical::WEIGHTS).expect("parse optical weights");
+        let items = optical::analyze(&exp_kana.strokes, &v7);
+        let reg_layers = optical::assembled(&Pressure::Regular.layers(&items, &v7, Treatment::Balanced));
+        let rb = reg_layers.bounding_box();
+        assert!((rb.x0 - kb7.x0).abs() < 1e-4 && (rb.x1 - kb7.x1).abs() < 1e-4);
+        assert!((rb.y0 - kb7.y0).abs() < 1e-4 && (rb.y1 - kb7.y1).abs() < 1e-4);
+
+        let bold_layers = optical::assembled(&moji_kage_engine::variable::render_mincho_bold_layers(
+            &items, &v7, &pen,
+        ));
+        let bb_bold = bold_layers.bounding_box();
+        assert!(
+            bb_bold.width() < kb6.width() + 2.0,
+            "expected Bold Kana framing to honor v7 kana_scale: bold={bb_bold:?}, v6={kb6:?}"
+        );
+    }
+}
+

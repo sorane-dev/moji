@@ -4,7 +4,7 @@ use moji_kage_format::{
 };
 
 use crate::EngineError;
-use crate::analyze::{AnalyzedStroke, DensityConfig};
+use crate::analyze::{AnalyzedStroke, DensityConfig, GlyphTopology};
 use crate::geometry::{
     BendGeometry, Centerline, StraightOrientation, StrokeStylist, classify_curved_role,
     classify_straight_delta, classify_straight_role,
@@ -112,6 +112,14 @@ impl Default for RenderOptions {
     }
 }
 
+#[inline]
+fn is_fullwidth_kana_topology(topo: &GlyphTopology) -> bool {
+    // Fullwidth Hiragana/Katakana span beyond x=130 in 200x200 KAGE space, whereas curved
+    // halfwidth ASCII Latin glyphs ($, &, 2, 3, 8, ?, @, C, G, S, a, b, c, g, s) stay inside
+    // x <= 108 and must not receive fullwidth Kana framing or stroke-width scaling.
+    topo.is_calligraphic_kana && topo.base_bbox[2] > 112.0
+}
+
 impl StrokeStylist for MinchoParams {
     fn density_config(&self) -> DensityConfig {
         DensityConfig::from_mincho(self)
@@ -119,6 +127,32 @@ impl StrokeStylist for MinchoParams {
 
     fn framing_affine(&self) -> Affine {
         framing_affine_xy(self.scale_x, self.scale_y, self.offset_x, self.offset_y)
+    }
+
+    fn framing_affine_for_topology(&self, topo: &GlyphTopology) -> Affine {
+        if !is_fullwidth_kana_topology(topo) {
+            return self.framing_affine();
+        }
+        let [bx0, by0, bx1, by1] = topo.base_bbox;
+        let kh = (by1 - by0).max(0.0);
+        let kcx = 0.5 * (bx0 + bx1);
+        let kcy = 0.5 * (by0 + by1);
+        let is_small_kana = kcy >= 115.0 && kh > 10.0 && kh < 140.0;
+
+        let sx = self.scale_x * self.kana_scale_x;
+        let sy = self.scale_y * self.kana_scale_y;
+        let ox = self.offset_x + self.kana_offset_x;
+        let oy = self.offset_y + self.kana_offset_y;
+        let base_af = framing_affine_xy(sx, sy, ox, oy);
+
+        if is_small_kana && (self.small_kana_scale - 1.0).abs() > 1e-6 {
+            let local = Affine::translate(Vec2::new(kcx, kcy))
+                * Affine::scale(self.small_kana_scale)
+                * Affine::translate(Vec2::new(-kcx, -kcy));
+            base_af * local
+        } else {
+            base_af
+        }
     }
 
     fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>) {
@@ -172,7 +206,7 @@ pub fn render_analyzed_stroke(a: &AnalyzedStroke<'_>, params: &MinchoParams) -> 
     params.build_stroke(a, &mut parts);
     let mut path = BezPath::new();
     crate::geometry::append_paths(&mut path, parts);
-    path.apply_affine(params.framing_affine());
+    path.apply_affine(params.framing_affine_for_topology(&a.glyph_topology));
     path
 }
 
@@ -254,12 +288,36 @@ pub(crate) fn build_analyzed_stroke_parts(
     build_analyzed_stroke_into(a, params, Some(ref_params), out);
 }
 
+fn with_kana_width_ratio(params: &MinchoParams) -> MinchoParams {
+    let mut p = *params;
+    let r = p.kana_width_ratio.clamp(0.5, 1.5);
+    p.horiz_half_w *= r;
+    p.vert_half_w *= r;
+    p.curve_half_w *= r;
+    p.dot_start_w *= r;
+    p.dot_end_w *= r;
+    p.right_sweep_start_w *= r;
+    p.right_sweep_max_w *= r;
+    p
+}
+
 fn build_analyzed_stroke_into<S: PartSink>(
     a: &AnalyzedStroke<'_>,
     params: &MinchoParams,
     ref_params: Option<&MinchoParams>,
     out: &mut S,
 ) {
+    let kana_scaled =
+        is_fullwidth_kana_topology(&a.glyph_topology) && (params.kana_width_ratio - 1.0).abs() > 1e-12;
+    let scaled_p;
+    let scaled_ref;
+    let (params, ref_params) = if kana_scaled {
+        scaled_p = with_kana_width_ratio(params);
+        scaled_ref = ref_params.map(with_kana_width_ratio);
+        (&scaled_p, scaled_ref.as_ref())
+    } else {
+        (params, ref_params)
+    };
     match a.stroke {
         ExpandedStroke::Straight {
             head, tail, p1, p2, ..

@@ -183,7 +183,10 @@ pub fn render_mincho_bold_layers(
         bold_strokes.push(synced[1].clone());
     }
     let mut guarded = crate::preserve::enforce_synced(&base_strokes, bold_strokes, 1);
-    let framing = params.framing_affine();
+    let framing = items
+        .first()
+        .map(|it| params.framing_affine_for_topology(&it.glyph_topology))
+        .unwrap_or_else(|| params.framing_affine());
     for p in &mut guarded {
         if !p.is_empty() {
             p.apply_affine(framing);
@@ -439,7 +442,7 @@ impl MinchoMasterRenderer {
         }
 
         let cfg = DensityConfig::from_mincho(&self.params);
-        let (analyzed, _, _) = analyze_strokes_with_topology(strokes, &cfg);
+        let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
 
         #[cfg(feature = "optical-weights")]
         let predicted = self
@@ -513,7 +516,7 @@ impl MinchoMasterRenderer {
                 crate::preserve::enforce_synced(&base, std::mem::take(&mut per_master_strokes[3]), 1);
         }
 
-        let framing = self.params.framing_affine();
+        let framing = self.params.framing_affine_for_topology(&topo);
         for strokes_m in &mut per_master_strokes {
             for p in strokes_m {
                 if !p.is_empty() {

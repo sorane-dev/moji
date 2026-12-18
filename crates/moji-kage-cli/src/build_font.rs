@@ -973,10 +973,63 @@ fn translate_bezpath_x(path: &mut BezPath, dx: f64) {
     }
 }
 
+fn translate_bezpath_y(path: &mut BezPath, dy: f64) {
+    if dy.abs() > 1e-9 {
+        path.apply_affine(kurbo::Affine::translate((0.0, dy)));
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LatinBaselineKind {
+    Flat,
+    Round,
+    UniformShift,
+}
+
+const GLYPHWIKI_LATIN_BASELINE_KAGE: f64 = 172.2;
+const LATIN_ROUND_OVERSHOOT_KAGE: f64 = 1.4;
+
+fn classify_latin_baseline(ch: char) -> Option<LatinBaselineKind> {
+    match ch {
+        'A' | 'B' | 'D' | 'E' | 'F' | 'H' | 'I' | 'K' | 'L' | 'M' | 'N' | 'P' | 'R' | 'T' | 'V'
+        | 'W' | 'X' | 'Y' | 'Z' | 'b' | 'd' | 'f' | 'h' | 'i' | 'k' | 'l' | 'm' | 'n' | 'r'
+        | 'v' | 'w' | 'x' | 'z' | '1' | '2' | '4' | '7' | '.' | '!' | '?' | ':' => {
+            Some(LatinBaselineKind::Flat)
+        }
+        'C' | 'G' | 'J' | 'O' | 'S' | 'U' | 'a' | 'c' | 'e' | 'o' | 's' | 't' | 'u' | '0'
+        | '3' | '5' | '6' | '8' | '9' => Some(LatinBaselineKind::Round),
+        '\u{0021}'..='\u{007E}' | '\u{00A1}'..='\u{024F}' | '\u{2018}'..='\u{201D}' => {
+            Some(LatinBaselineKind::UniformShift)
+        }
+        _ => None,
+    }
+}
+
+#[inline]
+fn latin_baseline_kage_for_metrics(upem: u16, ascender: i16) -> f64 {
+    200.0 * f64::from(ascender) / f64::from(upem)
+}
+
+fn compute_latin_baseline_dy(ch: char, y1_kage: f64, baseline_kage: f64) -> f64 {
+    match classify_latin_baseline(ch) {
+        Some(LatinBaselineKind::Flat) if (135.0..=192.0).contains(&y1_kage) => {
+            (baseline_kage - y1_kage).clamp(-10.0, 24.0)
+        }
+        Some(LatinBaselineKind::Round) if (135.0..=192.0).contains(&y1_kage) => {
+            (baseline_kage + LATIN_ROUND_OVERSHOOT_KAGE - y1_kage).clamp(-10.0, 24.0)
+        }
+        Some(LatinBaselineKind::UniformShift) if y1_kage <= 208.0 => {
+            (baseline_kage - GLYPHWIKI_LATIN_BASELINE_KAGE).clamp(-6.0, 8.0)
+        }
+        _ => 0.0,
+    }
+}
+
 fn adjust_glyph_metrics_for_latin(
     target: &GlyphTarget,
     path: &mut BezPath,
     upem: u16,
+    ascender: i16,
     latin_metrics: CliLatinMetrics,
 ) -> u16 {
     let base_aw = determine_advance_width(target, path, upem);
@@ -997,6 +1050,7 @@ fn adjust_glyph_metrics_for_latin(
     }
 
     let upem_f = f64::from(upem);
+    let baseline_kage = latin_baseline_kage_for_metrics(upem, ascender);
     if ch == ' ' || ch == '\u{00A0}' {
         return (0.28 * upem_f).round() as u16;
     }
@@ -1005,6 +1059,8 @@ fn adjust_glyph_metrics_for_latin(
         if !path.elements().is_empty() {
             let scale = upem_f / 200.0;
             let bb = path.bounding_box();
+            let dy = compute_latin_baseline_dy(ch, bb.y1, baseline_kage);
+            translate_bezpath_y(path, dy);
             let x0_em = bb.x0 * scale;
             let x1_em = bb.x1 * scale;
             let hw_f = f64::from(hw);
@@ -1047,6 +1103,8 @@ fn adjust_glyph_metrics_for_latin(
     };
     let lsb_em = (lsb_r * upem_f).round();
     let rsb_em = (rsb_r * upem_f).round();
+    let dy = compute_latin_baseline_dy(ch, bb.y1, baseline_kage);
+    translate_bezpath_y(path, dy);
     translate_bezpath_x(path, (lsb_em - x0_em) / scale);
     (lsb_em + ink_w_em + rsb_em).round().clamp(1.0, upem_f) as u16
 }
@@ -1634,7 +1692,13 @@ fn build_single_volume_with_revision(
                 } else {
                     (raw, None, false, false)
                 };
-            let aw = adjust_glyph_metrics_for_latin(&target, &mut path, upem, latin_metrics);
+            let aw = adjust_glyph_metrics_for_latin(
+                &target,
+                &mut path,
+                upem,
+                metrics.ascender,
+                latin_metrics,
+            );
 
             let empty_path = path.elements().is_empty();
             let entry = GlyphEntry {
@@ -2067,11 +2131,40 @@ fn build_single_volume_with_revision(
     Ok((manifest, font_bytes))
 }
 
+fn normalize_variable_latin_y(
+    ch: char,
+    master_paths: &mut [BezPath],
+    def_y1: f64,
+    baseline_kage: f64,
+) {
+    let kind = classify_latin_baseline(ch);
+    if matches!(kind, Some(LatinBaselineKind::Flat | LatinBaselineKind::Round)) {
+        if (135.0..=192.0).contains(&def_y1) {
+            for p in master_paths.iter_mut() {
+                if !p.elements().is_empty() {
+                    let dy = compute_latin_baseline_dy(ch, p.bounding_box().y1, baseline_kage);
+                    translate_bezpath_y(p, dy);
+                }
+            }
+        }
+    } else if matches!(kind, Some(LatinBaselineKind::UniformShift)) {
+        let dy = compute_latin_baseline_dy(ch, def_y1, baseline_kage);
+        if dy.abs() > 1e-9 {
+            for p in master_paths.iter_mut() {
+                if !p.elements().is_empty() {
+                    translate_bezpath_y(p, dy);
+                }
+            }
+        }
+    }
+}
+
 fn adjust_variable_glyph_metrics_for_latin(
     target: &GlyphTarget,
     master_paths: &mut [BezPath],
     default_idx: usize,
     upem: u16,
+    ascender: i16,
     latin_metrics: CliLatinMetrics,
 ) -> Vec<u16> {
     let m_count = master_paths.len();
@@ -2079,6 +2172,7 @@ fn adjust_variable_glyph_metrics_for_latin(
     let base_aw = determine_advance_width(target, def_path, upem);
     let upem_f = f64::from(upem);
     let scale = upem_f / 200.0;
+    let baseline_kage = latin_baseline_kage_for_metrics(upem, ascender);
 
     if latin_metrics == CliLatinMetrics::Halfwidth {
         if base_aw == upem / 2 {
@@ -2118,6 +2212,10 @@ fn adjust_variable_glyph_metrics_for_latin(
     if ch.is_ascii_digit() {
         let hw = upem / 2;
         let hw_f = f64::from(hw);
+        if !def_path.elements().is_empty() {
+            let def_y1 = def_path.bounding_box().y1;
+            normalize_variable_latin_y(ch, master_paths, def_y1, baseline_kage);
+        }
         for p in master_paths.iter_mut() {
             if !p.elements().is_empty() {
                 let bb = p.bounding_box();
@@ -2146,6 +2244,7 @@ fn adjust_variable_glyph_metrics_for_latin(
     if def_ink_w_em <= 0.0 || def_ink_w_em > 0.92 * upem_f {
         return vec![base_aw; m_count];
     }
+    let def_y1 = def_bb.y1;
 
     let (lsb_r, rsb_r) = match ch {
         '_' => (0.0, 0.0),
@@ -2160,6 +2259,8 @@ fn adjust_variable_glyph_metrics_for_latin(
     };
     let lsb_em = (lsb_r * upem_f).round();
     let rsb_em = (rsb_r * upem_f).round();
+
+    normalize_variable_latin_y(ch, master_paths, def_y1, baseline_kage);
 
     let mut advs = Vec::with_capacity(m_count);
     for p in master_paths.iter_mut() {
@@ -2465,6 +2566,7 @@ fn build_single_variable_volume_with_revision(
                 &mut mm.paths,
                 def_idx,
                 upem,
+                metrics.ascender,
                 latin_metrics,
             );
             let empty_path = mm.paths[def_idx].elements().is_empty();
@@ -6802,5 +6904,230 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             "missing Version 0.2.0 in name table: {ver_names:?}"
         );
     }
+
+    #[test]
+    fn proportional_latin_baseline_normalization_static_and_variable() {
+        use skrifa::MetadataProvider;
+        use skrifa::{FontRef, Tag};
+
+        struct YBoundsPen(kurbo::BezPath);
+        impl skrifa::outline::OutlinePen for YBoundsPen {
+            fn move_to(&mut self, x: f32, y: f32) {
+                self.0.move_to((f64::from(x), f64::from(y)));
+            }
+            fn line_to(&mut self, x: f32, y: f32) {
+                self.0.line_to((f64::from(x), f64::from(y)));
+            }
+            fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+                self.0
+                    .quad_to((f64::from(cx), f64::from(cy)), (f64::from(x), f64::from(y)));
+            }
+            fn curve_to(&mut self, c0x: f32, c0y: f32, c1x: f32, c1y: f32, x: f32, y: f32) {
+                self.0.curve_to(
+                    (f64::from(c0x), f64::from(c0y)),
+                    (f64::from(c1x), f64::from(c1y)),
+                    (f64::from(x), f64::from(y)),
+                );
+            }
+            fn close(&mut self) {
+                self.0.close_path();
+            }
+        }
+
+        let mut store = MemoryGlyphStore::new();
+        // Realistic GlyphWiki-like jittered baselines (y1=165..173) plus descender 'p' (y1=198)
+        store.insert(
+            "u0041",
+            "1:7032:32:46:31:14:168$1:7032:32:46:31:78:168$1:2:2:24:120:71:120$1:2:2:2:168:27:168$1:2:2:62:168:98:168",
+        );
+        store.insert(
+            "u0048",
+            "1:0:0:14:33:14:170$1:0:0:82:33:82:170$1:2:2:14:98:82:98$1:2:2:2:170:26:170$1:2:2:70:170:94:170",
+        );
+        store.insert(
+            "u004f",
+            "6:32:7:12:100:10:56:30:30:53:30$6:32:7:12:100:10:144:30:170:53:170$6:32:7:88:100:90:144:70:168:47:170$6:32:7:88:100:90:56:70:30:47:30",
+        );
+        store.insert(
+            "u0043",
+            "6:32:7:86:55:76:30:54:28:32:30$6:32:7:32:30:12:55:12:100:12:145$6:32:7:12:145:16:170:46:171:84:166",
+        );
+        store.insert(
+            "u0030",
+            "6:32:7:16:100:16:58:32:34:50:34$6:32:7:16:100:16:142:32:168:50:168$6:32:7:82:100:82:142:66:168:50:168$6:32:7:82:100:82:58:66:34:50:34",
+        );
+        store.insert(
+            "u0034",
+            "1:0:0:64:31:64:168$1:0:0:64:31:16:124$1:2:2:16:124:84:124$1:2:2:48:168:80:168",
+        );
+        store.insert(
+            "u0061",
+            "2:7:8:41:83:17:96:26:109$6:7:8:27:90:52:78:71:86:71:112$1:32:32:71:112:71:151$6:32:7:71:151:71:173:86:170:92:152$6:32:7:19:157:14:137:27:122:71:120$6:32:7:18:155:23:173:57:171:66:141",
+        );
+        store.insert(
+            "u006e",
+            "1:0:0:20:78:20:168$1:0:0:78:86:78:168$2:2:0:20:88:48:74:78:86$1:2:2:6:168:32:168$1:2:2:64:168:90:168",
+        );
+        store.insert(
+            "u0070",
+            "1:32:32:22:86:22:198$6:32:7:81:111:77:87:45:70:24:105$6:32:7:81:109:96:164:39:187:26:148$1:2:2:2:198:42:198",
+        );
+        store.insert("u002e", "1:0:0:36:154:36:165$1:0:0:36:159:60:159");
+
+        let mk_targets = || {
+            vec![
+                ('A', "u0041", 500),
+                ('H', "u0048", 500),
+                ('O', "u004f", 500),
+                ('C', "u0043", 500),
+                ('0', "u0030", 500),
+                ('4', "u0034", 500),
+                ('a', "u0061", 500),
+                ('n', "u006e", 500),
+                ('p', "u0070", 500),
+                ('.', "u002e", 500),
+            ]
+            .into_iter()
+            .map(|(ch, kage_name, aw)| GlyphTarget {
+                post_name: kage_name.into(),
+                kage_name: kage_name.into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec![ch],
+                ivs_pairs: vec![],
+                ref_advance_width: aw,
+            })
+            .collect::<Vec<_>>()
+        };
+
+        let y_bounds = |blob: &[u8], ch: char, loc: skrifa::instance::LocationRef<'_>| -> (f32, f32) {
+            let font = FontRef::new(blob).unwrap();
+            let gid = font.charmap().map(ch).unwrap();
+            let mut pen = YBoundsPen(kurbo::BezPath::new());
+            font.outline_glyphs()
+                .get(gid)
+                .unwrap()
+                .draw(
+                    skrifa::outline::DrawSettings::unhinted(skrifa::instance::Size::unscaled(), loc),
+                    &mut pen,
+                )
+                .unwrap();
+            let bb = kurbo::Shape::bounding_box(&pen.0);
+            (bb.y0 as f32, bb.y1 as f32)
+        };
+
+        // 1. Static OTF proportional Latin baseline normalization
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+        let (_m_static, otf_static) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            false,
+            9,
+            CliVerticalMode::None,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
+            "custom",
+            "LatinBaselineStatic",
+            None,
+            mk_targets(),
+            0,
+            "Latin Baseline Static".into(),
+            None,
+            "Version 0.2.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        for ch in ['A', 'H', '4', 'n', '.'] {
+            let (min_y, _) = y_bounds(&otf_static, ch, skrifa::instance::LocationRef::default());
+            assert!(
+                min_y.abs() <= 2.0,
+                "static flat Latin '{ch}' baseline should be ~0 EM, got min_y={min_y}"
+            );
+        }
+        for ch in ['O', 'C', '0', 'a'] {
+            let (min_y, _) = y_bounds(&otf_static, ch, skrifa::instance::LocationRef::default());
+            assert!(
+                (-11.0..=-3.0).contains(&min_y),
+                "static round Latin '{ch}' overshoot should be ~-7 EM, got min_y={min_y}"
+            );
+        }
+        let (p_min_y, _) = y_bounds(&otf_static, 'p', skrifa::instance::LocationRef::default());
+        assert!(
+            p_min_y < -100.0,
+            "static descender 'p' should stay below -100 EM, got {p_min_y}"
+        );
+
+        // 2. Variable OTF proportional Latin baseline normalization across 300..700
+        let var_cfg = VariableRenderConfig::Mincho(Box::new(
+            moji_kage_engine::variable::MinchoMasterRenderer::new(MinchoParams::default()),
+        ));
+        let (m_vf, otf_vf) = build_single_variable_volume_with_revision(
+            &store,
+            None,
+            None,
+            &[],
+            &var_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            false,
+            9,
+            CliVerticalMode::None,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
+            "custom",
+            "LatinBaselineVF",
+            None,
+            mk_targets(),
+            0,
+            "Latin Baseline VF".into(),
+            None,
+            "Version 0.2.0".into(),
+            true,
+            None,
+        )
+        .unwrap();
+        assert_eq!(m_vf.variable_incompatible_parts, 0);
+
+        let vf_font = FontRef::new(&otf_vf).unwrap();
+        for weight in [300.0_f32, 400.0_f32, 700.0_f32] {
+            let loc = vf_font.axes().location([(Tag::new(b"wght"), weight)]);
+            let loc_ref = skrifa::instance::LocationRef::from(&loc);
+            for ch in ['A', 'H', '4', 'n', '.'] {
+                let (min_y, _) = y_bounds(&otf_vf, ch, loc_ref);
+                assert!(
+                    min_y.abs() <= 3.0,
+                    "VF weight={weight} flat Latin '{ch}' min_y={min_y} expected near 0 EM"
+                );
+            }
+            let (o_min_y, _) = y_bounds(&otf_vf, 'O', loc_ref);
+            assert!(
+                (-12.0..=-2.0).contains(&o_min_y),
+                "VF weight={weight} round Latin 'O' min_y={o_min_y} expected ~-7 EM"
+            );
+            let (vp_min_y, _) = y_bounds(&otf_vf, 'p', loc_ref);
+            assert!(
+                vp_min_y < -100.0,
+                "VF weight={weight} descender 'p' should stay below -100 EM, got {vp_min_y}"
+            );
+        }
+    }
 }
+
 

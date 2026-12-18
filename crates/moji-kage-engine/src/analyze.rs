@@ -77,6 +77,7 @@ pub struct AnalyzedStroke<'a> {
     pub is_duplicate_curve: bool,
     pub is_kana_ornament: bool,
     pub is_kana_dakuten: bool,
+    pub glyph_topology: GlyphTopology,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -716,6 +717,14 @@ pub fn analyze_strokes_with_topology<'a>(
     }
 
     let effective_stroke_count = (0..n).filter(|&i| !is_kana_ornament[i]).count();
+    let topo = GlyphTopology {
+        is_calligraphic_kana,
+        has_kana_cubic,
+        has_kana_dakuten,
+        bbox,
+        base_bbox,
+        effective_stroke_count,
+    };
 
     let density_strokes = if cfg.chain_all_connect_starts {
         effective_stroke_count
@@ -981,17 +990,9 @@ pub fn analyze_strokes_with_topology<'a>(
             is_duplicate_curve: is_duplicate_curve[i],
             is_kana_ornament: is_kana_ornament[i],
             is_kana_dakuten: is_kana_dakuten[i],
+            glyph_topology: topo,
         });
     }
-
-    let topo = GlyphTopology {
-        is_calligraphic_kana,
-        has_kana_cubic,
-        has_kana_dakuten,
-        bbox,
-        base_bbox,
-        effective_stroke_count,
-    };
 
     (out, topo, global_thin)
 }
