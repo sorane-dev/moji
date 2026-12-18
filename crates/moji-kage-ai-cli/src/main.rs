@@ -1,4 +1,5 @@
 mod cursive;
+mod eval_batch;
 mod holdout;
 mod kage_output;
 mod reviews;
@@ -102,6 +103,8 @@ enum Commands {
     FitJunctions(cursive::mincho_fit::junction::Args),
     /// Rerender a frozen Fit-Gap corpus with independent references.
     RenderMilestone(cursive::milestone::Args),
+    /// Fast batch Mincho evaluator matching WASM Fit-Gap quality parity.
+    EvalBatch(eval_batch::Args),
     /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
@@ -431,6 +434,7 @@ async fn run() -> Result<(), String> {
         Commands::FitJunctions(args) => cursive::mincho_fit::junction::run(args)?,
         Commands::FitMincho(args) => cursive::mincho_fit::run(args)?,
         Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
+        Commands::EvalBatch(args) => eval_batch::run(args)?,
         Commands::FitCursive {
             lock_standard,
             refine,
