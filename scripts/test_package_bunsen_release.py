@@ -156,6 +156,108 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             self.assertIn("102,999 / 102,999", notes_txt)
             self.assertIn("BunsenMincho-PanCJK-VF-OTC-v0.1.0.zip", notes_txt)
             self.assertIn("sha256sum -c SHA256SUMS.txt", notes_txt)
+            self.assertNotIn("初回プレリリース", notes_txt)
+            self.assertIn("(Pre-release)", notes_txt)
+
+    def test_v020_release_embeds_gj_catalog_and_drops_prerelease_banner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            orig = root / "originals"
+            stage = root / "stage"
+            out = root / "release"
+
+            repo.mkdir()
+            (repo / "LICENSE").write_text("MIT OR Apache-2.0\n", encoding="utf-8")
+            (repo / "LICENSE-MIT").write_text("MIT LICENSE TEXT\n", encoding="utf-8")
+            (repo / "LICENSE-APACHE").write_text("APACHE 2.0 TEXT\n", encoding="utf-8")
+
+            gj_cat = repo / "crates" / "moji-kage-editor" / "public" / "gj-catalog.json"
+            gj_cat.parent.mkdir(parents=True)
+            gj_cat.write_text(
+                json.dumps(
+                    {
+                        "generated_phase": "GJ-2026-12-18.3",
+                        "items": [
+                            {
+                                "figure_name": "GJ000001",
+                                "reviewer_status": "high_confidence",
+                                "quality": {
+                                    "iou": 0.9,
+                                    "topology": {"missing_marks": 0, "opened_counters": 0, "new_counters": 0},
+                                },
+                            },
+                            {
+                                "figure_name": "GJ000002",
+                                "reviewer_status": "needs_review",
+                                "quality": {
+                                    "iou": 0.8,
+                                    "topology": {"missing_marks": 0, "opened_counters": 1, "new_counters": 0},
+                                },
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            gw_dir = orig / "glyphwiki"
+            gw_dir.mkdir(parents=True)
+            with tarfile.open(gw_dir / "dump.tar.gz", "w:gz") as tf:
+                ti = tarfile.TarInfo("LICENSE.txt")
+                lic = b"GlyphWiki"
+                ti.size = len(lic)
+                tf.addfile(ti, io.BytesIO(lic))
+            ulic_dir = orig / "unicode-license"
+            ulic_dir.mkdir(parents=True)
+            (ulic_dir / "license.txt").write_text("UNICODE\n", encoding="utf-8")
+
+            for rel in (
+                "mincho-pancjk/BunsenMincho-PanCJK.otc",
+                "gothic-pancjk/BunsenGothic-PanCJK.otc",
+                "mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc",
+                "gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc",
+                "mincho-pancjk/BunsenMincho-MJ.woff2",
+                "mincho-pancjk/BunsenMincho-GJ.woff2",
+                "mincho-pancjk/BunsenMincho-EX.woff2",
+                "mincho-pancjk-vf/BunsenMincho-MJ-VF.woff2",
+                "mincho-pancjk-vf/BunsenMincho-GJ-VF.woff2",
+                "mincho-pancjk-vf/BunsenMincho-EX-VF.woff2",
+                "gothic-pancjk/BunsenGothic-MJ.woff2",
+                "gothic-pancjk/BunsenGothic-GJ.woff2",
+                "gothic-pancjk/BunsenGothic-EX.woff2",
+                "gothic-pancjk-vf/BunsenGothic-MJ-VF.woff2",
+                "gothic-pancjk-vf/BunsenGothic-GJ-VF.woff2",
+                "gothic-pancjk-vf/BunsenGothic-EX-VF.woff2",
+            ):
+                p = stage / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"stub")
+            (stage / "mincho-pancjk" / "manifest-pancjk.json").write_text(
+                json.dumps({"pancjk_coverage": {"unicode_cjk_ideographs_covered": 102999}}),
+                encoding="utf-8",
+            )
+
+            manifest = pkg.build_release(
+                version="bunsen-v0.2.0",
+                stage_dir=stage,
+                originals_dir=orig,
+                out_dir=out,
+                repo_root=repo,
+                commit="abcdef1234567",
+                prerelease=False,
+            )
+            self.assertFalse(manifest["prerelease"])
+            self.assertEqual(manifest["ai_gj_catalog"]["phase"], "GJ-2026-12-18.3")
+            self.assertEqual(manifest["ai_gj_catalog"]["high_confidence"], 1)
+            self.assertEqual(manifest["ai_gj_catalog"]["needs_review"], 1)
+            self.assertEqual(manifest["ai_gj_catalog"]["topo_errors"], 1)
+
+            notes_txt = (out / "RELEASE-NOTES.md").read_text(encoding="utf-8")
+            self.assertNotIn("初回プレリリース", notes_txt)
+            self.assertNotIn("(Pre-release)", notes_txt)
+            self.assertIn("GJ-2026-12-18.3", notes_txt)
+            self.assertIn("Bunsen Pan-CJK Fonts v0.2.0", notes_txt)
 
 
 if __name__ == "__main__":

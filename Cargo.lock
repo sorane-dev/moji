@@ -4818,6 +4818,7 @@ dependencies = [
  "moji-kage-format",
  "png",
  "rayon",
+ "read-fonts",
  "serde",
  "serde_json",
  "skrifa",

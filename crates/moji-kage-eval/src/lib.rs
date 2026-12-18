@@ -3,6 +3,7 @@
 pub mod audit;
 pub mod corpus;
 pub mod gothic;
+pub mod intrinsic;
 pub mod metrics;
 pub mod optimize;
 pub mod public_patches;
@@ -10,6 +11,7 @@ pub mod quality;
 pub mod raster;
 pub mod ref_font;
 pub mod report;
+pub mod specimen;
 
 use thiserror::Error;
 
@@ -18,6 +20,11 @@ pub use audit::{
     run_full_audit, run_full_audit_with_ai_kinds,
 };
 pub use corpus::{Corpus, CorpusEntry, IvsPair, SourceSet, build_corpus};
+pub use intrinsic::{
+    AxisDelta, AxisScore, FontTableSummary, GlyphIntrinsicIssue, IntrinsicConfig, IntrinsicReport,
+    IntrinsicTarget, RegressionComparison, compare_intrinsic_reports, evaluate_font_intrinsic,
+    evaluate_kage_intrinsic,
+};
 pub use metrics::{
     AggregateSummary, EvalReport, GapCause, GlyphEval, IvsPairResult, RefDistanceField,
     chamfer_and_hausdorff95_with_ref_dt, chamfer_with_ref_dt, evaluate_corpus,
@@ -33,6 +40,7 @@ pub use public_patches::{
 pub use raster::{rasterize_kage_path, render_contact_sheet};
 pub use ref_font::RefFont;
 pub use report::write_eval_outputs;
+pub use specimen::render_intrinsic_specimen_svg;
 
 #[derive(Debug, Error)]
 pub enum EvalError {

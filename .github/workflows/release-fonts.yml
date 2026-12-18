@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Git tag / release version (e.g., bunsen-v0.1.0)'
+        description: 'Git tag / release version (e.g., bunsen-v0.2.0)'
         required: true
-        default: 'bunsen-v0.1.0'
+        default: 'bunsen-v0.2.0'
         type: string
       prerelease:
         description: 'Mark GitHub Release as pre-release'
@@ -60,17 +60,25 @@ jobs:
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
-          scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --out "$stage" --originals "$orig" --skip-build
-          scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --out "$stage" --originals "$orig" --skip-build
+          raw_ver="${{ inputs.version }}"
+          font_ver="${raw_ver#bunsen-}"
+          font_ver="${font_ver#v}"
+          version_str="Version ${font_ver}"
+          scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+          scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
 
       - name: Build Variable (CFF2) Pan-CJK OTC + WOFF2 (Mincho & Gothic)
         run: |
           orig="$RUNNER_TEMP/moji-originals"
           stage="$RUNNER_TEMP/stage24-pancjk"
+          raw_ver="${{ inputs.version }}"
+          font_ver="${raw_ver#bunsen-}"
+          font_ver="${font_ver#v}"
+          version_str="Version ${font_ver}"
           for st in mincho gothic; do
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face mj --format otf --variable --no-pack-otc --out "$stage" --originals "$orig" --skip-build
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face gj --format otf --variable --no-pack-otc --woff2 --out "$stage" --originals "$orig" --skip-build
-            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face ex --format otf --variable --no-pack-otc --out "$stage" --originals "$orig" --skip-build
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face mj --format otf --variable --no-pack-otc --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face gj --format otf --variable --no-pack-otc --woff2 --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
+            scripts/build_bunsen_fonts.sh --style "$st" --set pancjk --face ex --format otf --variable --no-pack-otc --version-str "$version_str" --out "$stage" --originals "$orig" --skip-build
           done
 
           ./target/release/moji-kage to-woff2 --input "$stage/mincho-pancjk-vf/BunsenMincho-MJ-VF.otf" --quality 9 --verify true
@@ -98,6 +106,7 @@ jobs:
           rel="$RUNNER_TEMP/release"
           python3 scripts/package_bunsen_release.py \
             --version "${{ inputs.version }}" \
+            --prerelease "${{ inputs.prerelease }}" \
             --stage-dir "$stage" \
             --originals "$orig" \
             --out "$rel" \

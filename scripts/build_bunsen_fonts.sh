@@ -30,6 +30,9 @@ PARAMS="$REPO_ROOT/presets/mincho-v6.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v4.json"
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
+PARTS_CONFIG="$REPO_ROOT/data/part-substitution-profiles.json"
+PARTS_PROFILE=""
+VERSION_STR=""
 REMOVE_OVERLAPS=false
 BOTH_VARIANTS=false
 SKIP_BUILD=false
@@ -70,6 +73,9 @@ Options:
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
   --overlay-kage <PATH>        Public KAGE patch JSON/TSV (default: data/public-kage-patches.json)
   --no-overlay-kage            Disable public KAGE patch overlay
+  --parts-config <PATH>        Part substitution config JSON (default: data/part-substitution-profiles.json)
+  --parts-profile <NAME>       Part substitution profile name (forwarded with --parts-config)
+  --version-str <STR>          OpenType name ID 5 / head.fontRevision version string
   --remove-overlaps            Build overlap-removed clean font variant (<out>/<style>-clean)
   --both-variants              Build both standard and --remove-overlaps clean variants
   --skip-build                 Reuse existing target/release/moji-kage binary if present
@@ -137,6 +143,12 @@ while [[ $# -gt 0 ]]; do
       OVERLAY_KAGE="$2"; shift 2 ;;
     --no-overlay-kage)
       OVERLAY_KAGE=""; shift ;;
+    --parts-config)
+      PARTS_CONFIG="$2"; shift 2 ;;
+    --parts-profile)
+      PARTS_PROFILE="$2"; shift 2 ;;
+    --version-str)
+      VERSION_STR="$2"; shift 2 ;;
     --remove-overlaps)
       REMOVE_OVERLAPS=true; shift ;;
     --both-variants)
@@ -338,6 +350,16 @@ fi
 if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
   EXTRA_OVERLAYS+=(--overlay-kage "$OVERLAY_KAGE")
 fi
+if [[ -n "$PARTS_PROFILE" ]]; then
+  if [[ -z "$PARTS_CONFIG" || ! -f "$PARTS_CONFIG" ]]; then
+    echo "--parts-profile requires existing --parts-config ($PARTS_CONFIG)" >&2
+    exit 2
+  fi
+  EXTRA_OVERLAYS+=(--parts-config "$PARTS_CONFIG" --parts-profile "$PARTS_PROFILE")
+fi
+if [[ -n "$VERSION_STR" ]]; then
+  EXTRA_OVERLAYS+=(--version-str "$VERSION_STR")
+fi
 
 PACK_ARGS=()
 if [[ "$PACK_OTC" == "1" && "$FORMAT" != "otc" && "$FACE" == "all" ]]; then
@@ -405,7 +427,7 @@ for st in "${STYLES[@]}"; do
     fi
     sub_out="$OUT_DIR/${st}${SET_TAG}${suffix}"
     mkdir -p "$sub_out"
-    echo "==> Building Bunsen ${st}${SET_TAG}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set $SET, --face $FACE) -> $sub_out"
+    echo "==> Building Bunsen ${st}${SET_TAG}${suffix} (--format $FORMAT, --weight $WEIGHT, --finish $FINISH, --finish-feet $FINISH_FEET, --finish-crossbar $FINISH_CROSSBAR, --variable $VARIABLE, --woff2 $WOFF2, --woff2-quality $WOFF2_QUALITY, --tt-hinting $TT_HINTING, --cff-hinting $CFF_HINTING, --cff-keying $CFF_KEYING, --vertical $VERTICAL, --gpos $GPOS, --latin-metrics $LATIN_METRICS, --set $SET, --face $FACE, --parts-profile ${PARTS_PROFILE:-none}, --version-str ${VERSION_STR:-default}) -> $sub_out"
     "$BIN" build-font \
       --dump "$DUMP_TXT" \
       --ipamj "$IPAMJ_ZIP" \
