@@ -550,7 +550,7 @@ async fn run() -> Result<(), String> {
                         .collect();
                     let refs: Vec<&moji_glyph_io::GlyphFeatures> = feats.iter().collect();
                     let embs = enc.embed_batch(batch_features_to_tensor(&refs, &dev));
-                    for (entry, emb) in chunk.iter_mut().zip(embs.into_iter()) {
+                    for (entry, emb) in chunk.iter_mut().zip(embs) {
                         entry.neural_emb = None;
                         entry.neural_emb_i8 = Some(quantize_unit_emb(&emb));
                     }
@@ -943,7 +943,7 @@ async fn run() -> Result<(), String> {
                                     Some(entry.provisional_codepoint_hex.clone()),
                                 );
                                 let done = done_ctr.fetch_add(1, Ordering::Relaxed) + 1;
-                                if done % 10 == 0 || done == total_todo {
+                                if done.is_multiple_of(10) || done == total_todo {
                                     eprintln!("  derived {done}/{total_todo}");
                                 }
                                 Some((rec, target.preview_png_data_url))

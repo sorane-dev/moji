@@ -256,13 +256,13 @@ fn edt_1d(f: &[f32], d: &mut [f32], v: &mut [usize], z: &mut [f32]) {
     }
 
     let mut k = 0usize;
-    for q in 0..n {
+    for (q, dst) in d.iter_mut().enumerate().take(n) {
         let qf = q as f32;
         while z[k + 1] < qf {
             k += 1;
         }
         let dx = qf - v[k] as f32;
-        d[q] = dx * dx + f[v[k]];
+        *dst = dx * dx + f[v[k]];
     }
 }
 

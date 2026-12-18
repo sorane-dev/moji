@@ -112,14 +112,6 @@ impl Default for RenderOptions {
     }
 }
 
-#[inline]
-fn is_fullwidth_kana_topology(topo: &GlyphTopology) -> bool {
-    // Fullwidth Hiragana/Katakana span beyond x=130 in 200x200 KAGE space, whereas curved
-    // halfwidth ASCII Latin glyphs ($, &, 2, 3, 8, ?, @, C, G, S, a, b, c, g, s) stay inside
-    // x <= 108 and must not receive fullwidth Kana framing or stroke-width scaling.
-    topo.is_calligraphic_kana && topo.base_bbox[2] > 112.0
-}
-
 impl StrokeStylist for MinchoParams {
     fn density_config(&self) -> DensityConfig {
         DensityConfig::from_mincho(self)
@@ -130,7 +122,7 @@ impl StrokeStylist for MinchoParams {
     }
 
     fn framing_affine_for_topology(&self, topo: &GlyphTopology) -> Affine {
-        if !is_fullwidth_kana_topology(topo) {
+        if !topo.is_fullwidth_kana() {
             return self.framing_affine();
         }
         let [bx0, by0, bx1, by1] = topo.base_bbox;
@@ -308,7 +300,7 @@ fn build_analyzed_stroke_into<S: PartSink>(
     out: &mut S,
 ) {
     let kana_scaled =
-        is_fullwidth_kana_topology(&a.glyph_topology) && (params.kana_width_ratio - 1.0).abs() > 1e-12;
+        a.glyph_topology.is_fullwidth_kana() && (params.kana_width_ratio - 1.0).abs() > 1e-12;
     let scaled_p;
     let scaled_ref;
     let (params, ref_params) = if kana_scaled {

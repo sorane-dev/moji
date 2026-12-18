@@ -1986,3 +1986,171 @@ fn mincho_v7_bunsen_preset_loads_and_preserves_v6_neutrality() {
     }
 }
 
+#[test]
+fn gothic_v4_halfwidth_latin_guard_preserves_kana_framing() {
+    use moji_kage_engine::variable::GothicMasterRenderer;
+    use moji_kage_engine::{
+        DensityConfig, GothicParams, GothicRenderOptions, analyze_strokes_with_topology,
+        render_gothic_glyph,
+    };
+    use moji_kage_format::expand_glyph;
+
+    let v4_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v4.json"))
+            .expect("parse gothic-v4.json");
+    let v4: GothicParams =
+        serde_json::from_value(v4_json["params"].clone()).expect("deserialize gothic-v4 params");
+
+    let mut v4_neutral_kana = v4;
+    v4_neutral_kana.kana_scale_x = 1.0;
+    v4_neutral_kana.kana_scale_y = 1.0;
+    v4_neutral_kana.kana_offset_x = 0.0;
+    v4_neutral_kana.kana_offset_y = 0.0;
+    v4_neutral_kana.cursive_kana_scale = 1.0;
+    v4_neutral_kana.cursive_kana_offset_x = 0.0;
+    v4_neutral_kana.cursive_kana_offset_y = 0.0;
+    v4_neutral_kana.cursive_kana_width_ratio = 1.0;
+    v4_neutral_kana.kana_short_y_boost = 0.0;
+    v4_neutral_kana.small_kana_scale = 1.0;
+    v4_neutral_kana.small_kana_offset_y = 0.0;
+
+    let mut store = sample_store();
+    // Calligraphic Hiragana 'あ', small Hiragana 'ぁ', halfwidth cubic 'g', halfwidth quadratic DotStop, and halfwidth quadratic SweepSharp.
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert("u3041", "99:0:0:19:39:179:199:u3042");
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+    store.insert(
+        "halfwidth-quad",
+        "2:7:8:74:82:30:74:24:108$2:32:7:24:108:30:136:74:128",
+    );
+    store.insert(
+        "halfwidth-quad-sweep",
+        "6:7:8:74:62:50:54:24:64:24:92$2:32:7:74:62:70:115:24:162",
+    );
+
+    // Confirm synthetic halfwidth glyphs trip is_calligraphic_kana yet are excluded by is_fullwidth_kana().
+    let dcfg = DensityConfig::from_gothic(&v4);
+    for gname in ["u0067", "halfwidth-quad", "halfwidth-quad-sweep"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let (_, topo, _) = analyze_strokes_with_topology(&exp.strokes, &dcfg);
+        assert!(topo.is_calligraphic_kana, "{gname} should trigger is_calligraphic_kana");
+        assert!(!topo.is_fullwidth_kana(), "{gname} must not satisfy is_fullwidth_kana()");
+    }
+    let exp_kana = expand_glyph(&store, "u3042", 12);
+    let (_, kana_topo, _) = analyze_strokes_with_topology(&exp_kana.strokes, &dcfg);
+    assert!(kana_topo.is_fullwidth_kana());
+
+    let opts_v4 = GothicRenderOptions {
+        params: v4,
+        ..Default::default()
+    };
+    let opts_neutral = GothicRenderOptions {
+        params: v4_neutral_kana,
+        ..Default::default()
+    };
+
+    // Kanji and halfwidth curved glyphs stay bit-identical when Kana framing/cursive/small params change.
+    for gname in ["u6728-j", "u0067", "halfwidth-quad", "halfwidth-quad-sweep"] {
+        let b_v4 = render_gothic_glyph(&store, gname, &opts_v4)
+            .unwrap()
+            .bounding_box();
+        let b_neu = render_gothic_glyph(&store, gname, &opts_neutral)
+            .unwrap()
+            .bounding_box();
+        assert!((b_v4.x0 - b_neu.x0).abs() < 1e-6, "{gname} x0 changed: {b_v4:?} vs {b_neu:?}");
+        assert!((b_v4.y0 - b_neu.y0).abs() < 1e-6, "{gname} y0 changed: {b_v4:?} vs {b_neu:?}");
+        assert!((b_v4.x1 - b_neu.x1).abs() < 1e-6, "{gname} x1 changed: {b_v4:?} vs {b_neu:?}");
+        assert!((b_v4.y1 - b_neu.y1).abs() < 1e-6, "{gname} y1 changed: {b_v4:?} vs {b_neu:?}");
+    }
+
+    // Explicitly verify gothic.rs:650 SweepSharp guard blocks kana_curve_ratio on halfwidth quadratic SweepSharp.
+    let mut kcr_low = v4;
+    kcr_low.kana_curve_ratio = 1.0;
+    let mut kcr_high = v4;
+    kcr_high.kana_curve_ratio = 1.25;
+    let b_sweep_low = render_gothic_glyph(
+        &store,
+        "halfwidth-quad-sweep",
+        &GothicRenderOptions { params: kcr_low, ..Default::default() },
+    )
+    .unwrap()
+    .bounding_box();
+    let b_sweep_high = render_gothic_glyph(
+        &store,
+        "halfwidth-quad-sweep",
+        &GothicRenderOptions { params: kcr_high, ..Default::default() },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((b_sweep_low.x0 - b_sweep_high.x0).abs() < 1e-6);
+    assert!((b_sweep_low.y0 - b_sweep_high.y0).abs() < 1e-6);
+    assert!((b_sweep_low.x1 - b_sweep_high.x1).abs() < 1e-6);
+    assert!((b_sweep_low.y1 - b_sweep_high.y1).abs() < 1e-6);
+
+    let b_kana_low = render_gothic_glyph(
+        &store,
+        "u3042",
+        &GothicRenderOptions { params: kcr_low, ..Default::default() },
+    )
+    .unwrap()
+    .bounding_box();
+    let b_kana_high = render_gothic_glyph(
+        &store,
+        "u3042",
+        &GothicRenderOptions { params: kcr_high, ..Default::default() },
+    )
+    .unwrap()
+    .bounding_box();
+    let kana_kcr_delta = (b_kana_high.x0 - b_kana_low.x0)
+        .abs()
+        .max((b_kana_high.y0 - b_kana_low.y0).abs())
+        .max((b_kana_high.x1 - b_kana_low.x1).abs())
+        .max((b_kana_high.y1 - b_kana_low.y1).abs());
+    assert!(kana_kcr_delta > 0.2, "expected u3042 to scale with kana_curve_ratio ({kana_kcr_delta})");
+
+    // Fullwidth Kana & Small Kana continue receiving gothic-v4 Kana framing & scaling.
+    for gname in ["u3042", "u3041"] {
+        let b_v4 = render_gothic_glyph(&store, gname, &opts_v4)
+            .unwrap()
+            .bounding_box();
+        let b_neu = render_gothic_glyph(&store, gname, &opts_neutral)
+            .unwrap()
+            .bounding_box();
+        let max_delta = (b_v4.x0 - b_neu.x0)
+            .abs()
+            .max((b_v4.y0 - b_neu.y0).abs())
+            .max((b_v4.x1 - b_neu.x1).abs())
+            .max((b_v4.y1 - b_neu.y1).abs());
+        assert!(
+            max_delta > 2.0,
+            "expected {gname} to keep gothic-v4 Kana framing (max_delta={max_delta:.4})"
+        );
+    }
+
+    let renderer = GothicMasterRenderer::new(v4);
+    for gname in ["u6728-j", "u0067", "halfwidth-quad", "halfwidth-quad-sweep", "u3042", "u3041"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "expected 0 VF fallback parts for {gname}");
+        let reg_bb = mm.paths[mm.default_index].bounding_box();
+        let ref_bb = render_gothic_glyph(&store, gname, &opts_v4)
+            .unwrap()
+            .bounding_box();
+        assert!(
+            (reg_bb.x0 - ref_bb.x0).abs() < 0.5 && (reg_bb.x1 - ref_bb.x1).abs() < 0.5,
+            "{gname} VF Regular x mismatch: reg={reg_bb:?}, ref={ref_bb:?}"
+        );
+        assert!(
+            (reg_bb.y0 - ref_bb.y0).abs() < 0.5 && (reg_bb.y1 - ref_bb.y1).abs() < 0.5,
+            "{gname} VF Regular y mismatch: reg={reg_bb:?}, ref={ref_bb:?}"
+        );
+    }
+}
+
+

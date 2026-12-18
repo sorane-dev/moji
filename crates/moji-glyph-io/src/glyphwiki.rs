@@ -44,14 +44,10 @@ impl GlyphWikiDataset {
 
 pub fn is_non_empty_kage(data: &str) -> bool {
     let t = data.trim();
-    if t.is_empty()
-        || t == "99:0:0:0:0:200:200:u3013"
-        || t == "99:0:0:0:0:200:200:undefined"
-        || t == "0:0:0:0"
-    {
-        return false;
-    }
-    true
+    !t.is_empty()
+        && t != "99:0:0:0:0:200:200:u3013"
+        && t != "99:0:0:0:0:200:200:undefined"
+        && t != "0:0:0:0"
 }
 
 pub fn load_glyphwiki_dump(path: &Path) -> Result<GlyphWikiDataset, GlyphIoError> {

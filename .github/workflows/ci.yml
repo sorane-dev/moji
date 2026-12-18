@@ -18,15 +18,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Rust toolchain (with wasm32 target)
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: clippy
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace & WASM Clippy
+        run: |
+          cargo clippy --workspace --exclude moji-kage-editor --all-targets -- -D warnings
+          cargo clippy -p moji-kage-font --all-targets --all-features -- -D warnings
+          cargo clippy -p moji-glyph-io --all-targets --all-features -- -D warnings
+          cargo clippy -p moji-kage-editor --target wasm32-unknown-unknown --all-targets -- -D warnings
 
       - name: Run workspace unit & integration tests
         run: |

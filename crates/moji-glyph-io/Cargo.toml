@@ -25,3 +25,7 @@ rayon = { workspace = true, optional = true }
 
 [dev-dependencies]
 moji-kage-engine = { workspace = true, default-features = false, features = ["raster"] }
+
+[[test]]
+name = "glyph_io_tests"
+required-features = ["native-io"]

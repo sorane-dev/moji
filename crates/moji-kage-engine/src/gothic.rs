@@ -46,7 +46,7 @@ impl StrokeStylist for GothicParams {
     }
 
     fn framing_affine_for_topology(&self, topo: &GlyphTopology) -> Affine {
-        if !topo.is_calligraphic_kana {
+        if !topo.is_fullwidth_kana() {
             return self.framing_affine();
         }
         let [bx0, by0, bx1, by1] = topo.base_bbox;
@@ -647,7 +647,7 @@ fn stroke_width_profile(
             if is_horiz_kana_bar_sweep {
                 w *= kana_mult;
             } else {
-                if a.is_calligraphic_kana && !a.is_kana_ornament && !is_cubic {
+                if a.glyph_topology.is_fullwidth_kana() && !a.is_kana_ornament && !is_cubic {
                     w *= kana_mult;
                 }
                 if taper_t > params.sweep_taper_start {
@@ -769,7 +769,7 @@ fn build_curved_centerline<S: PartSink>(
             a,
             params,
         );
-        if a.is_cursive_kana && !a.is_kana_ornament {
+        if a.glyph_topology.is_fullwidth_kana() && a.is_cursive_kana && !a.is_kana_ornament {
             w = (w * params.cursive_kana_width_ratio).max(0.35);
         }
         if a.is_kana_ornament {

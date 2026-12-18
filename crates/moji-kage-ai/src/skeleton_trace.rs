@@ -520,8 +520,9 @@ fn trace_continuous_chains(
         }
     }
 
-    let mut visited_edge: HashMap<((usize, usize), (usize, usize)), bool> = HashMap::new();
-    let edge_key = |a: (usize, usize), b: (usize, usize)| {
+    type EdgeKey = ((usize, usize), (usize, usize));
+    let mut visited_edge: HashMap<EdgeKey, bool> = HashMap::new();
+    let edge_key = |a: (usize, usize), b: (usize, usize)| -> EdgeKey {
         if a <= b { (a, b) } else { (b, a) }
     };
 
@@ -732,10 +733,9 @@ fn merge_collinear_fragments(
                 for (rev_a, rev_b) in [(false, false), (false, true), (true, false), (true, true)] {
                     if let Some(cost) =
                         chain_join_params(&chains[i], rev_a, &chains[j], rev_b, sdf, size)
+                        && best.is_none_or(|b| cost < b.2)
                     {
-                        if best.map_or(true, |b| cost < b.2) {
-                            best = Some((rev_a, rev_b, cost));
-                        }
+                        best = Some((rev_a, rev_b, cost));
                     }
                 }
                 if let Some((rev_a, rev_b, _)) = best {

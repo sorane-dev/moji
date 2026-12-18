@@ -22,16 +22,15 @@ pub(crate) fn trigger_file_download(filename: &str, mime: &str, content: &str) {
         arr.push(&wasm_bindgen::JsValue::from_str(content));
         let bag = web_sys::BlobPropertyBag::new();
         bag.set_type(mime);
-        if let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &bag) {
-            if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
-                if let Ok(a) = doc.create_element("a") {
-                    let anchor: web_sys::HtmlElement = a.unchecked_into();
-                    let _ = anchor.set_attribute("href", &url);
-                    let _ = anchor.set_attribute("download", filename);
-                    anchor.click();
-                    let _ = web_sys::Url::revoke_object_url(&url);
-                }
-            }
+        if let Ok(blob) = web_sys::Blob::new_with_str_sequence_and_options(&arr, &bag)
+            && let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob)
+            && let Ok(a) = doc.create_element("a")
+        {
+            let anchor: web_sys::HtmlElement = a.unchecked_into();
+            let _ = anchor.set_attribute("href", &url);
+            let _ = anchor.set_attribute("download", filename);
+            anchor.click();
+            let _ = web_sys::Url::revoke_object_url(&url);
         }
     }
 }
@@ -43,16 +42,15 @@ fn trigger_binary_download(filename: &str, mime: &str, bytes: &[u8]) {
         arr.push(&u8arr);
         let bag = web_sys::BlobPropertyBag::new();
         bag.set_type(mime);
-        if let Ok(blob) = web_sys::Blob::new_with_u8_array_sequence_and_options(&arr, &bag) {
-            if let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob) {
-                if let Ok(a) = doc.create_element("a") {
-                    let anchor: web_sys::HtmlElement = a.unchecked_into();
-                    let _ = anchor.set_attribute("href", &url);
-                    let _ = anchor.set_attribute("download", filename);
-                    anchor.click();
-                    let _ = web_sys::Url::revoke_object_url(&url);
-                }
-            }
+        if let Ok(blob) = web_sys::Blob::new_with_u8_array_sequence_and_options(&arr, &bag)
+            && let Ok(url) = web_sys::Url::create_object_url_with_blob(&blob)
+            && let Ok(a) = doc.create_element("a")
+        {
+            let anchor: web_sys::HtmlElement = a.unchecked_into();
+            let _ = anchor.set_attribute("href", &url);
+            let _ = anchor.set_attribute("download", filename);
+            anchor.click();
+            let _ = web_sys::Url::revoke_object_url(&url);
         }
     }
 }

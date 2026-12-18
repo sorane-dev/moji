@@ -267,47 +267,46 @@ pub fn collate_stroke_batch(samples: &[&StrokeTrainingSample], device: &Device) 
         // Step 0 starts with BOS
         prev_kind[bi * t] = 6;
 
-        for si in 0..t {
+        for (si, s) in sample.strokes.iter().take(n).enumerate() {
             let flat_bt = bi * t + si;
-            if si < n {
-                let s = &sample.strokes[si];
-                let k_idx = kind_to_idx(s.kind) as i64;
-                let h_idx = head_to_idx(s.head) as i64;
-                let t_idx = tail_to_idx(s.tail) as i64;
+            let k_idx = kind_to_idx(s.kind) as i64;
+            let h_idx = head_to_idx(s.head) as i64;
+            let t_idx = tail_to_idx(s.tail) as i64;
 
-                tgt_stop[flat_bt] = 0;
-                tgt_kind[flat_bt] = k_idx;
-                tgt_head[flat_bt] = h_idx;
-                tgt_tail[flat_bt] = t_idx;
-                step_valid_mask[flat_bt] = 1.0;
-                stroke_active_mask[flat_bt] = 1.0;
+            tgt_stop[flat_bt] = 0;
+            tgt_kind[flat_bt] = k_idx;
+            tgt_head[flat_bt] = h_idx;
+            tgt_tail[flat_bt] = t_idx;
+            step_valid_mask[flat_bt] = 1.0;
+            stroke_active_mask[flat_bt] = 1.0;
 
-                for (pi, pt) in s.points.iter().enumerate().take(4) {
-                    let c_base = flat_bt * 8 + pi * 2;
-                    let nx = (pt.x / 200.0).clamp(0.0, 1.0);
-                    let ny = (pt.y / 200.0).clamp(0.0, 1.0);
-                    tgt_coords[c_base] = nx;
-                    tgt_coords[c_base + 1] = ny;
-                    coord_mask[c_base] = 1.0;
-                    coord_mask[c_base + 1] = 1.0;
-                }
-
-                if si + 1 < t {
-                    let next_bt = bi * t + si + 1;
-                    prev_kind[next_bt] = k_idx;
-                    prev_head[next_bt] = h_idx;
-                    prev_tail[next_bt] = t_idx;
-                    for (pi, pt) in s.points.iter().enumerate().take(4) {
-                        let c_base = next_bt * 8 + pi * 2;
-                        prev_coords[c_base] = (pt.x / 200.0).clamp(0.0, 1.0);
-                        prev_coords[c_base + 1] = (pt.y / 200.0).clamp(0.0, 1.0);
-                    }
-                }
-            } else if si == n {
-                // EOS stop step
-                tgt_stop[flat_bt] = 1;
-                step_valid_mask[flat_bt] = 1.0;
+            for (pi, pt) in s.points.iter().enumerate().take(4) {
+                let c_base = flat_bt * 8 + pi * 2;
+                let nx = (pt.x / 200.0).clamp(0.0, 1.0);
+                let ny = (pt.y / 200.0).clamp(0.0, 1.0);
+                tgt_coords[c_base] = nx;
+                tgt_coords[c_base + 1] = ny;
+                coord_mask[c_base] = 1.0;
+                coord_mask[c_base + 1] = 1.0;
             }
+
+            if si + 1 < t {
+                let next_bt = bi * t + si + 1;
+                prev_kind[next_bt] = k_idx;
+                prev_head[next_bt] = h_idx;
+                prev_tail[next_bt] = t_idx;
+                for (pi, pt) in s.points.iter().enumerate().take(4) {
+                    let c_base = next_bt * 8 + pi * 2;
+                    prev_coords[c_base] = (pt.x / 200.0).clamp(0.0, 1.0);
+                    prev_coords[c_base + 1] = (pt.y / 200.0).clamp(0.0, 1.0);
+                }
+            }
+        }
+        if n < t {
+            // EOS stop step
+            let eos_bt = bi * t + n;
+            tgt_stop[eos_bt] = 1;
+            step_valid_mask[eos_bt] = 1.0;
         }
     }
 

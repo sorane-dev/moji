@@ -66,14 +66,14 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
     });
 
     let on_stage_pointer_down = move |ev: web_sys::PointerEvent| {
-        if let ToolMode::AddStroke(_kind) = state.tool_mode.get_untracked() {
-            if let Some(el) = svg_ref.get() {
-                let elem: &web_sys::Element = el.unchecked_ref();
-                let pt = client_to_kage_point(elem, ev.client_x(), ev.client_y());
-                state.drawing_start.set(Some(pt));
-                state.drawing_cur.set(Some(pt));
-                let _ = elem.set_pointer_capture(ev.pointer_id());
-            }
+        if let ToolMode::AddStroke(_kind) = state.tool_mode.get_untracked()
+            && let Some(el) = svg_ref.get()
+        {
+            let elem: &web_sys::Element = el.unchecked_ref();
+            let pt = client_to_kage_point(elem, ev.client_x(), ev.client_y());
+            state.drawing_start.set(Some(pt));
+            state.drawing_cur.set(Some(pt));
+            let _ = elem.set_pointer_capture(ev.pointer_id());
         }
     };
 
@@ -138,16 +138,16 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
             let end = state.drawing_cur.get_untracked().unwrap_or(start);
             state.drawing_start.set(None);
             state.drawing_cur.set(None);
-            if let ToolMode::AddStroke(kind) = state.tool_mode.get_untracked() {
-                if start.dist(end) > 4.0 {
-                    let stroke = state.make_stroke_from_drag(kind, start, end);
-                    let (mut glyph, _) = parse_kage_lossy(&state.kage_text.get_untracked());
-                    glyph.entries.push(KageEntry::Stroke(stroke));
-                    let new_idx = glyph.entries.len() - 1;
-                    state.set_kage_with_history(glyph.to_kage_string());
-                    state.selected_entry.set(Some(new_idx));
-                    state.tool_mode.set(ToolMode::Select);
-                }
+            if let ToolMode::AddStroke(kind) = state.tool_mode.get_untracked()
+                && start.dist(end) > 4.0
+            {
+                let stroke = state.make_stroke_from_drag(kind, start, end);
+                let (mut glyph, _) = parse_kage_lossy(&state.kage_text.get_untracked());
+                glyph.entries.push(KageEntry::Stroke(stroke));
+                let new_idx = glyph.entries.len() - 1;
+                state.set_kage_with_history(glyph.to_kage_string());
+                state.selected_entry.set(Some(new_idx));
+                state.tool_mode.set(ToolMode::Select);
             }
         }
         if state.dragging.get_untracked().is_some() {

@@ -1068,3 +1068,13 @@ Unicode 18.0.0（Ext J 含む）の全漢字・CJK 補助ブロック・IVD 全 
 - [`optical::draw`](../crates/moji-kage-engine/src/optical.rs) を [`mincho_params_with_controls`](../crates/moji-kage-engine/src/variable.rs) へ共通化し、`crates/moji-kage-cli/src/build_font.rs`（7,134 行）を [`crates/moji-kage-cli/src/build_font/`](../crates/moji-kage-cli/src/build_font/mod.rs)（`mod`, `targets`, `latin`, `vertical`, `static_volume`, `variable_volume`, `verify`, `tests`）へ機能別分割。
 - [`scripts/score_gj_catalog.mjs`](../scripts/score_gj_catalog.mjs) にハイフン付きプリセット名検証と非回帰ゲート付き `--refresh-dist` を追加。
 - [`.github/workflows/release-fonts.yml`](../.github/workflows/release-fonts.yml) と [`scripts/package_bunsen_release.py`](../scripts/package_bunsen_release.py) に全 4 OTC × 3 フェイス（計 12 フェイス）の `intrinsic-audit` リリースゲートおよびビルド設定・監査結果バンドル統合を実装。
+
+### 6. `bunsen-v0.2.0` 公開リリースアセット外部マルチツール実検証
+GitHub Release [`bunsen-v0.2.0`](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.2.0)（コミット `0c0fa96`）からダウンロードした実配信アーカイブ全 8 件（OTC/VF-OTC/WOFF2 ZIP 計 6 件 + `release-manifest.json` + `SHA256SUMS.txt`）に対する外部独立検証結果:
+- **整合性 (`sha256sum -c SHA256SUMS.txt`)**: 全 7 ターゲット（6 ZIP 合計 `463,784,153 B` + `release-manifest.json`）が `OK`。展開後の OTC 4 件は `BunsenMincho-PanCJK.otc` (`52,480,824 B`), `BunsenGothic-PanCJK.otc` (`43,128,988 B`), `BunsenMincho-PanCJK-VF.otc` (`168,562,112 B`), `BunsenGothic-PanCJK-VF.otc` (`126,553,656 B`)。
+- **`libwoff2dec.so.1.0.2` + `FT_New_Memory_Face`**: 公開 WOFF2 全 12 ファイル（Static MJ/GJ/EX + VF MJ/GJ/EX × Mincho/Gothic）が `OTTO` マジックへ完全復元され、`65,476 / 9,422 / 51,002` グリフの FreeType メモリロードに成功。
+- **`libfreetype.so.6` + `libharfbuzz.so.0` (96px, 4 OTC × 3 フェイス)**:
+  - Face 0 (`MJ`, `65,476` 字): 全 6 IVD コレクション（`Adobe-Japan1=14630(3059), CAAPH=183(161), Hanyo-Denshi=12875(7346), KRName=36(21), MSARG=119(113), Moji_Joho=11392(6332)`）、CJK SVS (`990` 件)、プロポーショナル欧文（`AV` 前送り Mincho `443` / Gothic `506`）、縦組 `「ー」`（`vert`）をすべて確認。
+  - Face 1 (`GJ`, `9,422` 字): Plane-16 PUP (`U+100000..`) サンプルの実ビットマップ描画および VF 単調増加を確認。
+  - Face 2 (`EX`, `51,002` 字): Ext A..J + 補助 23 ブロック（EX 単独 22 ブロック + MJ/EX 和集合 `23/23`）、EX 基底 IVD `274` 件を確認。両 VF OTC 全 3 フェイスで `wght 300/400/500/600/700` の単調インク増加を確認。
+- **実機 Google Chrome Headless (`--headless=new` CDP)**: 公開 12 WOFF2 フェイスを同時ロードし、`loadedCount = 12`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** で Ext A..J・PUP・全 6 IVD・SVS・EX-IVD・縦組・`wght 300..700` の実描画を確認。
