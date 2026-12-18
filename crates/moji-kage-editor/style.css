@@ -433,3 +433,104 @@ button:disabled {
 }
 .ink-proof .ink-held:not(.active) { color: #f3c98e; }
 .ink-proof [role="alert"] { color: #fca5a5; }
+
+.queue-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.queue-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.queue-pos {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-right: 2px;
+}
+
+.tier-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tier-pill.p0 {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+}
+
+.tier-pill.p1 {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.tier-pill.p2 {
+  background: rgba(234, 179, 8, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(234, 179, 8, 0.45);
+}
+
+.dual-style-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 8px;
+}
+
+.mini-proof-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: inherit;
+  cursor: default;
+}
+
+button.mini-proof-card {
+  cursor: pointer;
+}
+
+button.mini-proof-card:hover {
+  border-color: var(--accent);
+}
+
+.mini-proof-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mini-proof-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mini-proof-card.active .mini-proof-label {
+  color: var(--accent);
+  font-weight: 600;
+}

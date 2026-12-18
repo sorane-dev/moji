@@ -30,6 +30,32 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
         render_glyph(&glyph, &profiled, StyleParams::for_style(style))
     });
 
+    let mincho_preview_paths = Memo::new(move |_| {
+        let (glyph, _) = state.parsed();
+        let store = state.component_store.get();
+        let profile = state.resolved_parts_profile();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
+        let g = render_glyph(&glyph, &profiled, StyleParams::for_style(FontStyle::Mincho));
+        g.strokes
+            .iter()
+            .map(stroke_to_svg_path)
+            .filter(|d| !d.is_empty())
+            .collect::<Vec<String>>()
+    });
+
+    let gothic_preview_paths = Memo::new(move |_| {
+        let (glyph, _) = state.parsed();
+        let store = state.component_store.get();
+        let profile = state.resolved_parts_profile();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
+        let g = render_glyph(&glyph, &profiled, StyleParams::for_style(FontStyle::Gothic));
+        g.strokes
+            .iter()
+            .map(stroke_to_svg_path)
+            .filter(|d| !d.is_empty())
+            .collect::<Vec<String>>()
+    });
+
     let live_quality = Memo::new(move |_| state.compute_live_quality());
     let diff_url = Memo::new(move |_| {
         if state.view_mode.get() == ViewMode::DiffHeatmap {
@@ -440,6 +466,50 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                 </Show>
             </div>
 
+            // Dual-style live proof strip (Reference thumb + Mincho + Gothic)
+            <div class="dual-style-strip">
+                {move || state.reference_data_url.get().map(|url| view! {
+                    <div class="mini-proof-card">
+                        <img
+                            src=url
+                            width="64"
+                            height="64"
+                            style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:4px"
+                            alt="参照"
+                        />
+                        <span class="mini-proof-label">"参照"</span>
+                    </div>
+                })}
+                <button
+                    type="button"
+                    class="mini-proof-card"
+                    class:active=move || state.font_style.get() == FontStyle::Mincho
+                    on:click=move |_| state.font_style.set(FontStyle::Mincho)
+                >
+                    <svg viewBox="0 0 200 200" width="64" height="64">
+                        <rect width="200" height="200" fill="#fff"/>
+                        {move || mincho_preview_paths.get().into_iter().map(|d| view! {
+                            <path d=d fill="#0f172a"/>
+                        }).collect_view()}
+                    </svg>
+                    <span class="mini-proof-label">"明朝"</span>
+                </button>
+                <button
+                    type="button"
+                    class="mini-proof-card"
+                    class:active=move || state.font_style.get() == FontStyle::Gothic
+                    on:click=move |_| state.font_style.set(FontStyle::Gothic)
+                >
+                    <svg viewBox="0 0 200 200" width="64" height="64">
+                        <rect width="200" height="200" fill="#fff"/>
+                        {move || gothic_preview_paths.get().into_iter().map(|d| view! {
+                            <path d=d fill="#0f172a"/>
+                        }).collect_view()}
+                    </svg>
+                    <span class="mini-proof-label">"ゴシック"</span>
+                </button>
+            </div>
+
             // Live Evaluation HUD
             <div class="hud-bar">
                 {move || match live_quality.get() {
@@ -449,10 +519,24 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                             moji_kage_ai::TriageStatus::NeedsReview => "metric-pill review",
                             moji_kage_ai::TriageStatus::Abstain => "metric-pill abstain",
                         };
+                        let delta_badge = state.active_baseline_quality().and_then(|base_q| {
+                            let delta = q.iou - base_q.iou;
+                            (delta.abs() >= 0.0005).then(|| {
+                                let d_cls = if delta > 0.0 {
+                                    "metric-pill high"
+                                } else {
+                                    "metric-pill review"
+                                };
+                                view! {
+                                    <span class=d_cls>{format!("({delta:+.3})")}</span>
+                                }
+                            })
+                        });
                         view! {
                             <>
                                 <span class=cls>{q.status.label_ja()}</span>
                                 <span>{format!("IoU: {:.3}", q.iou)}</span>
+                                {delta_badge}
                                 {(q.topology.errors() > 0).then(|| view! {
                                     <span>{format!("独立画の欠落 {}・囲みの開き {}・余分な囲み {}",
                                         q.topology.missing_marks, q.topology.opened_counters, q.topology.new_counters)}</span>
