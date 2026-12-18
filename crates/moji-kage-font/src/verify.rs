@@ -1,4 +1,6 @@
-use std::collections::{HashMap, HashSet};
+#[cfg(feature = "verify-raster")]
+use std::collections::HashMap;
+use std::collections::HashSet;
 
 use read_fonts::tables::gsub::{SingleSubst, SubstitutionSubtables};
 use read_fonts::types::{MajorMinor, NameId, Tag, Version16Dot16};

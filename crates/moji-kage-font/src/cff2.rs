@@ -7,18 +7,23 @@ use write_fonts::FontBuilder;
 use write_fonts::tables::glyf::Bbox;
 use write_fonts::tables::maxp::Maxp;
 use write_fonts::tables::post::Post;
-use write_fonts::tables::variations::{ItemVariationData, ItemVariationStore, VariationRegionList};
-use write_fonts::types::{Tag, Version16Dot16};
+use write_fonts::tables::variations::{
+    ItemVariationData, ItemVariationStore, RegionAxisCoordinates, VariationRegion,
+    VariationRegionList,
+};
+use write_fonts::types::{F2Dot14, Tag, Version16Dot16};
 
 use crate::FontBuildError;
 use crate::builder::{FontBuildOptions, build_shared_tables, notdef_kage_path};
 use crate::cff::{
     CffGlyphData, CffKeying, IPoint, QuantContour, QuantSeg, bezpath_to_cff_glyph_configured,
-    encode_fd_select, format_inv_upem_sci, push_dict_bcd_ascii, push_dict_delta_array,
-    push_dict_i32_fixed5, push_dict_int_compact, push_t2_int, round_pt,
+    encode_fd_select, format_inv_upem_sci, is_finite_point, push_dict_bcd_ascii,
+    push_dict_delta_array, push_dict_i32_fixed5, push_dict_int_compact, push_t2_int, round_pt,
 };
 use crate::cff_hint::{CffFdKind, CffHinting, CffPrivateHintParams, classify_glyph_fd};
-use crate::cff_simplify::{cleanup_quant_contours_synced, simplify_em_subpaths_synced};
+use crate::cff_simplify::{
+    compute_contour_order, hygiene_quant_contours_synced, simplify_em_subpaths_synced,
+};
 use crate::cff_subr::t2_int_len;
 use crate::cff2_subr::subroutinize_cff2_charstrings;
 use crate::metrics::FontMetrics;
@@ -29,10 +34,34 @@ use crate::variable::{
 use crate::vertical::build_vorg_table;
 
 pub(crate) const MAX_INLINE_REGIONS: usize = 4;
+const CFF2_ADAPTIVE_MED_TOL_EM: f64 = 1.2;
+const VSINDEX_OP: u8 = 15;
 
-#[inline]
-fn is_finite_point(p: Point) -> bool {
-    p.x.is_finite() && p.y.is_finite()
+/// Detect a standard 3-region single-axis `wght` spec `[Light, Med, Bold]` suitable for
+/// adaptive 2-region (`vsindex = 0`: `[Light, Bold]`) / 3-region (`vsindex = 1`: exact `[Light, Med, Bold]`)
+/// encoding. Returns `(m_light, m_med, m_bold, med_peak)`.
+fn detect_adaptive_3region_wght(spec: &VariableFontSpec) -> Option<(usize, usize, usize, f32)> {
+    if spec.regions.len() != 3 {
+        return None;
+    }
+    let r0 = spec.regions[0];
+    let r1 = spec.regions[1];
+    let r2 = spec.regions[2];
+    if r0.start == -1.0
+        && r0.peak == -1.0
+        && r0.end == 0.0
+        && r1.start == 0.0
+        && r1.end == 1.0
+        && r1.peak > 0.0
+        && r1.peak < 1.0
+        && (r2.start - r1.peak).abs() < 1e-4
+        && r2.peak == 1.0
+        && r2.end == 1.0
+    {
+        Some((r0.master_index, r1.master_index, r2.master_index, r1.peak))
+    } else {
+        None
+    }
 }
 
 /// Encode a CFF2 INDEX using a 4-byte `count: u32` header (`0` -> 4 zero bytes).
@@ -121,6 +150,11 @@ impl BlendedVal {
     #[inline]
     pub(crate) fn is_all_zero(&self) -> bool {
         self.base == 0 && self.deltas[..usize::from(self.num_regions)].iter().all(|&d| d == 0)
+    }
+
+    #[inline]
+    pub(crate) fn has_deltas(&self) -> bool {
+        self.deltas_slice().iter().any(|&d| d != 0)
     }
 
     #[inline]
@@ -656,14 +690,15 @@ pub(crate) fn encode_cff2_draw_ops(ops: &[Cff2DrawOp], num_regions: usize, out: 
 }
 
 /// Extract synchronized multi-master CFF2 drawing operations (with optional synced contour
-/// simplification & post-quant cleanup) and default-master bounding box.
+/// simplification, hygiene, and adaptive 2/3-region encoding), default-master bounding box, and
+/// `vsindex` (`0` = default 2-region `[Light, Bold]` or legacy table, `1` = exact 3-region `[Light, Med, Bold]`).
 pub(crate) fn extract_cff2_glyph_ops(
     name: &str,
     master_paths: &[BezPath],
     metrics: &FontMetrics,
     spec: &VariableFontSpec,
     simplify: bool,
-) -> Result<(Vec<Cff2DrawOp>, Option<Bbox>), FontBuildError> {
+) -> Result<(Vec<Cff2DrawOp>, Option<Bbox>, u8), FontBuildError> {
     if spec.regions.len() > MAX_INLINE_REGIONS {
         return Err(FontBuildError::Build(format!(
             "CFF2 supports at most {MAX_INLINE_REGIONS} variation regions (got {})",
@@ -673,7 +708,7 @@ pub(crate) fn extract_cff2_glyph_ops(
     let m_count = master_paths.len();
     let def_idx = spec.default_master_index;
     if m_count == 0 || master_paths[def_idx].elements().is_empty() {
-        return Ok((Vec::new(), None));
+        return Ok((Vec::new(), None, 0));
     }
 
     let upem = f64::from(metrics.units_per_em);
@@ -869,7 +904,7 @@ pub(crate) fn extract_cff2_glyph_ops(
         }
 
         if simplify {
-            cleanup_quant_contours_synced(&mut q_contours);
+            hygiene_quant_contours_synced(&mut q_contours, def_idx, metrics.units_per_em);
         }
 
         if q_contours[def_idx].segs.is_empty() {
@@ -1032,7 +1067,7 @@ pub(crate) fn extract_cff2_glyph_ops(
     }
 
     if synced_contours[def_idx].is_empty() {
-        return Ok((Vec::new(), None));
+        return Ok((Vec::new(), None, 0));
     }
 
     let bb = def_bez.bounding_box();
@@ -1043,14 +1078,187 @@ pub(crate) fn extract_cff2_glyph_ops(
         y_max: bb.y1.ceil().clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16,
     });
 
-    // Lower synchronized QuantContours into canonical Cff2DrawOp relative commands.
+    if simplify && synced_contours[def_idx].len() > 1 {
+        let order = compute_contour_order(&synced_contours[def_idx], None, None);
+        for m_contours in &mut synced_contours {
+            let mut slots: Vec<Option<QuantContour>> =
+                m_contours.drain(..).map(Some).collect();
+            for &idx in &order {
+                m_contours.push(slots[idx].take().expect("valid contour permutation"));
+            }
+        }
+    }
+
     let mut ops: Vec<Cff2DrawOp> = Vec::with_capacity(64);
+    let n_contours = synced_contours[def_idx].len();
+
+    if simplify && let Some((m_light, m_med, m_bold, peak)) = detect_adaptive_3region_wght(spec) {
+        let peak_f = f64::from(peak);
+        let mut max_med_err = 0.0f64;
+        let mut check_pt = |c_idx: usize, s_opt: Option<usize>, pt_idx: usize| {
+            let pt = |m: usize| -> IPoint {
+                match s_opt {
+                    None => synced_contours[m][c_idx].start,
+                    Some(s_idx) => match synced_contours[m][c_idx].segs[s_idx] {
+                        QuantSeg::Line(p) => p,
+                        QuantSeg::Curve(c1, c2, p3) => match pt_idx {
+                            0 => c1,
+                            1 => c2,
+                            _ => p3,
+                        },
+                    },
+                }
+            };
+            let pd = pt(def_idx);
+            let pm = pt(m_med);
+            let pb = pt(m_bold);
+            let ex = (f64::from(pm.x) - f64::from(pd.x)
+                - peak_f * (f64::from(pb.x) - f64::from(pd.x)))
+            .abs();
+            let ey = (f64::from(pm.y) - f64::from(pd.y)
+                - peak_f * (f64::from(pb.y) - f64::from(pd.y)))
+            .abs();
+            let weight = if s_opt.is_some()
+                && matches!(synced_contours[def_idx][c_idx].segs[s_opt.unwrap()], QuantSeg::Curve(..))
+                && pt_idx < 2
+            {
+                0.60
+            } else {
+                1.0
+            };
+            max_med_err = max_med_err.max(ex * weight).max(ey * weight);
+        };
+
+        for (c_idx, def_contour) in synced_contours[def_idx].iter().enumerate() {
+            check_pt(c_idx, None, 0);
+            for (s_idx, seg) in def_contour.segs.iter().enumerate() {
+                match seg {
+                    QuantSeg::Line(_) => check_pt(c_idx, Some(s_idx), 0),
+                    QuantSeg::Curve(..) => {
+                        check_pt(c_idx, Some(s_idx), 0);
+                        check_pt(c_idx, Some(s_idx), 1);
+                        check_pt(c_idx, Some(s_idx), 2);
+                    }
+                }
+            }
+        }
+
+        let use_linear_2reg = max_med_err <= CFF2_ADAPTIVE_MED_TOL_EM;
+        let vsindex: u8 = if use_linear_2reg { 0 } else { 1 };
+        let nr: u8 = if use_linear_2reg { 2 } else { 3 };
+        let mut cur_pt = vec![IPoint { x: 0, y: 0 }; m_count];
+        let to_i16 = |v: i32, kind: &str| -> Result<i16, FontBuildError> {
+            i16::try_from(v).map_err(|_| FontBuildError::InvalidGlyph {
+                name: name.to_string(),
+                reason: format!("CFF2 {kind} {v} exceeds i16 range"),
+            })
+        };
+
+        let mut step_point = |next_pts: &[IPoint]| -> Result<(BlendedVal, BlendedVal), FontBuildError> {
+            let base_dx = i32::from(next_pts[def_idx].x) - i32::from(cur_pt[def_idx].x);
+            let base_dy = i32::from(next_pts[def_idx].y) - i32::from(cur_pt[def_idx].y);
+            let dl_dx = (i32::from(next_pts[m_light].x) - i32::from(cur_pt[m_light].x)) - base_dx;
+            let dl_dy = (i32::from(next_pts[m_light].y) - i32::from(cur_pt[m_light].y)) - base_dy;
+            let db_dx = (i32::from(next_pts[m_bold].x) - i32::from(cur_pt[m_bold].x)) - base_dx;
+            let db_dy = (i32::from(next_pts[m_bold].y) - i32::from(cur_pt[m_bold].y)) - base_dy;
+
+            let (dx_deltas, dy_deltas) = if use_linear_2reg {
+                (
+                    [to_i16(dl_dx, "light dx")?, to_i16(db_dx, "bold dx")?, 0, 0],
+                    [to_i16(dl_dy, "light dy")?, to_i16(db_dy, "bold dy")?, 0, 0],
+                )
+            } else {
+                let dm_dx = (i32::from(next_pts[m_med].x) - i32::from(cur_pt[m_med].x)) - base_dx;
+                let dm_dy = (i32::from(next_pts[m_med].y) - i32::from(cur_pt[m_med].y)) - base_dy;
+                (
+                    [
+                        to_i16(dl_dx, "light dx")?,
+                        to_i16(dm_dx, "med dx")?,
+                        to_i16(db_dx, "bold dx")?,
+                        0,
+                    ],
+                    [
+                        to_i16(dl_dy, "light dy")?,
+                        to_i16(dm_dy, "med dy")?,
+                        to_i16(db_dy, "bold dy")?,
+                        0,
+                    ],
+                )
+            };
+
+            cur_pt.copy_from_slice(next_pts);
+
+            let bx = BlendedVal {
+                base: to_i16(base_dx, "base dx")?,
+                deltas: dx_deltas,
+                num_regions: nr,
+            };
+            let by = BlendedVal {
+                base: to_i16(base_dy, "base dy")?,
+                deltas: dy_deltas,
+                num_regions: nr,
+            };
+            Ok((bx, by))
+        };
+
+        let mut pt_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut c1_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut c2_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+        let mut p3_buf = vec![IPoint { x: 0, y: 0 }; m_count];
+
+        for c_idx in 0..n_contours {
+            for m in 0..m_count {
+                pt_buf[m] = synced_contours[m][c_idx].start;
+            }
+            let (bx, by) = step_point(&pt_buf)?;
+            ops.push(Cff2DrawOp::MoveTo(bx, by));
+
+            let seg_count = synced_contours[def_idx][c_idx].segs.len();
+            for s_idx in 0..seg_count {
+                match synced_contours[def_idx][c_idx].segs[s_idx] {
+                    QuantSeg::Line(_) => {
+                        for m in 0..m_count {
+                            let QuantSeg::Line(p) = synced_contours[m][c_idx].segs[s_idx] else {
+                                unreachable!();
+                            };
+                            pt_buf[m] = p;
+                        }
+                        let (bx, by) = step_point(&pt_buf)?;
+                        if !(bx.is_all_zero() && by.is_all_zero()) {
+                            ops.push(Cff2DrawOp::Line(bx, by));
+                        }
+                    }
+                    QuantSeg::Curve(..) => {
+                        for m in 0..m_count {
+                            let QuantSeg::Curve(c1, c2, p3) = synced_contours[m][c_idx].segs[s_idx]
+                            else {
+                                unreachable!();
+                            };
+                            c1_buf[m] = c1;
+                            c2_buf[m] = c2;
+                            p3_buf[m] = p3;
+                        }
+                        let (dx1, dy1) = step_point(&c1_buf)?;
+                        let (dx2, dy2) = step_point(&c2_buf)?;
+                        let (dx3, dy3) = step_point(&p3_buf)?;
+                        let c_args = [dx1, dy1, dx2, dy2, dx3, dy3];
+                        if !c_args.iter().all(BlendedVal::is_all_zero) {
+                            ops.push(Cff2DrawOp::Curve(c_args));
+                        }
+                    }
+                }
+            }
+        }
+
+        return Ok((ops, font_bbox, vsindex));
+    }
+
+    // Legacy / non-adaptive path: lower synchronized QuantContours directly from `spec.regions`.
     let mut cur = vec![IPoint { x: 0, y: 0 }; m_count];
     let mut buf_x = vec![0i32; m_count];
     let mut buf_y = vec![0i32; m_count];
     let mut buf_c = vec![[0i32; 6]; m_count];
     let mut buf_coord = vec![0i32; m_count];
-    let n_contours = synced_contours[def_idx].len();
 
     for c_idx in 0..n_contours {
         for m in 0..m_count {
@@ -1116,7 +1324,7 @@ pub(crate) fn extract_cff2_glyph_ops(
         }
     }
 
-    Ok((ops, font_bbox))
+    Ok((ops, font_bbox, 0))
 }
 
 /// Encode synchronized multi-master KAGE `BezPath`s into a single CFF2 CharString (cubic curves,
@@ -1129,7 +1337,7 @@ pub(crate) fn encode_cff2_charstring(
     metrics: &FontMetrics,
     spec: &VariableFontSpec,
 ) -> Result<(Vec<u8>, Option<Bbox>), FontBuildError> {
-    let (ops, bbox) = extract_cff2_glyph_ops(name, master_paths, metrics, spec, false)?;
+    let (ops, bbox, _vs) = extract_cff2_glyph_ops(name, master_paths, metrics, spec, false)?;
     let mut cs = Vec::with_capacity(256);
     encode_cff2_draw_ops(&ops, spec.regions.len(), &mut cs);
     Ok((cs, bbox))
@@ -1203,13 +1411,46 @@ fn build_cff2_table(
     private_entries: &[(Vec<u8>, Vec<u8>)],
     metrics: &FontMetrics,
     spec: &VariableFontSpec,
+    adaptive_peak: Option<f32>,
 ) -> Result<Vec<u8>, FontBuildError> {
-    let region_tuples = spec.region_tuples();
-    let region_indices: Vec<u16> = (0..region_tuples.len() as u16).collect();
-    let ivs = ItemVariationStore::new(
-        VariationRegionList::new(1, region_tuples),
-        vec![Some(ItemVariationData::new(0, 0, region_indices, Vec::new()))],
-    );
+    let ivs = if let Some(peak) = adaptive_peak {
+        let regions = vec![
+            VariationRegion::new(vec![RegionAxisCoordinates::new(
+                F2Dot14::from_f32(-1.0),
+                F2Dot14::from_f32(-1.0),
+                F2Dot14::from_f32(0.0),
+            )]),
+            VariationRegion::new(vec![RegionAxisCoordinates::new(
+                F2Dot14::from_f32(0.0),
+                F2Dot14::from_f32(1.0),
+                F2Dot14::from_f32(1.0),
+            )]),
+            VariationRegion::new(vec![RegionAxisCoordinates::new(
+                F2Dot14::from_f32(0.0),
+                F2Dot14::from_f32(peak),
+                F2Dot14::from_f32(1.0),
+            )]),
+            VariationRegion::new(vec![RegionAxisCoordinates::new(
+                F2Dot14::from_f32(peak),
+                F2Dot14::from_f32(1.0),
+                F2Dot14::from_f32(1.0),
+            )]),
+        ];
+        ItemVariationStore::new(
+            VariationRegionList::new(1, regions),
+            vec![
+                Some(ItemVariationData::new(0, 0, vec![0, 1], Vec::new())),
+                Some(ItemVariationData::new(0, 0, vec![0, 2, 3], Vec::new())),
+            ],
+        )
+    } else {
+        let region_tuples = spec.region_tuples();
+        let region_indices: Vec<u16> = (0..region_tuples.len() as u16).collect();
+        ItemVariationStore::new(
+            VariationRegionList::new(1, region_tuples),
+            vec![Some(ItemVariationData::new(0, 0, region_indices, Vec::new()))],
+        )
+    };
     let ivs_bytes = write_fonts::dump_table(&ivs)
         .map_err(|e| FontBuildError::Build(format!("CFF2 ItemVariationStore: {e}")))?;
     let ivs_len_u16 = u16::try_from(ivs_bytes.len())
@@ -1392,47 +1633,58 @@ pub fn build_variable_otf(
             .unwrap_or(0) as u8
     };
 
+    let adaptive_peak = if simplify {
+        detect_adaptive_3region_wght(spec).map(|(_, _, _, pk)| pk)
+    } else {
+        None
+    };
+    let vs_num_regions: Vec<usize> = if adaptive_peak.is_some() {
+        vec![2, 3]
+    } else {
+        vec![spec.regions.len()]
+    };
+
     let notdef_paths = vec![notdef_kage_path(); m_count];
-    let (notdef_ops, notdef_bbox) =
+    let (notdef_ops, notdef_bbox, notdef_vs) =
         extract_cff2_glyph_ops(".notdef", &notdef_paths, m, spec, simplify)?;
 
     #[cfg(feature = "parallel")]
-    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8)> = {
+    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8, u8)> = {
         use rayon::prelude::*;
         entries
             .par_iter()
             .zip(entry_kinds.par_iter())
             .map(|(entry, &kind)| {
-                let (ops, bb) = extract_cff2_glyph_ops(
+                let (ops, bb, vs) = extract_cff2_glyph_ops(
                     &entry.default_entry.name,
                     &entry.master_paths,
                     m,
                     spec,
                     simplify,
                 )?;
-                Ok((ops, bb, kind_to_fd_idx(kind)))
+                Ok((ops, bb, kind_to_fd_idx(kind), vs))
             })
             .collect::<Result<Vec<_>, FontBuildError>>()?
     };
 
     #[cfg(not(feature = "parallel"))]
-    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8)> = entries
+    let built_entries: Vec<(Vec<Cff2DrawOp>, Option<Bbox>, u8, u8)> = entries
         .iter()
         .zip(entry_kinds.iter())
         .map(|(entry, &kind)| {
-            let (ops, bb) = extract_cff2_glyph_ops(
+            let (ops, bb, vs) = extract_cff2_glyph_ops(
                 &entry.default_entry.name,
                 &entry.master_paths,
                 m,
                 spec,
                 simplify,
             )?;
-            Ok((ops, bb, kind_to_fd_idx(kind)))
+            Ok((ops, bb, kind_to_fd_idx(kind), vs))
         })
         .collect::<Result<Vec<_>, FontBuildError>>()?;
 
     let default_entries: Vec<_> = entries.iter().map(|e| e.default_entry.clone()).collect();
-    let glyph_bboxes: Vec<Option<Bbox>> = built_entries.iter().map(|(_, bb, _)| *bb).collect();
+    let glyph_bboxes: Vec<Option<Bbox>> = built_entries.iter().map(|(_, bb, _, _)| *bb).collect();
     let mut shared = build_shared_tables(
         &default_entries,
         ivs_mappings,
@@ -1448,10 +1700,13 @@ pub fn build_variable_otf(
     all_ops.push(notdef_ops);
     let mut glyph_fds = Vec::with_capacity(total_glyphs);
     glyph_fds.push(0u8);
+    let mut glyph_vsindex = Vec::with_capacity(total_glyphs);
+    glyph_vsindex.push(notdef_vs);
 
-    for (entry, (ops, _, fd_idx)) in entries.iter().zip(built_entries) {
+    for (entry, (ops, _, fd_idx, vs)) in entries.iter().zip(built_entries) {
         all_ops.push(ops);
         glyph_fds.push(fd_idx);
+        glyph_vsindex.push(vs);
         per_gid_advances.push(entry.master_advances.clone());
     }
 
@@ -1459,33 +1714,37 @@ pub fn build_variable_otf(
         let res = subroutinize_cff2_charstrings(
             &all_ops,
             &glyph_fds,
+            &glyph_vsindex,
+            &vs_num_regions,
             active_kinds.len(),
-            spec.regions.len(),
         );
         drop(all_ops);
         (res.charstrings, res.global_subrs, res.local_subrs)
     } else {
-        let nr = spec.regions.len();
+        let encode_one = |ops: &[Cff2DrawOp], vs: u8| -> Vec<u8> {
+            let nr = vs_num_regions[usize::from(vs)];
+            let mut buf = Vec::with_capacity(128);
+            if vs != 0 && !ops.is_empty() {
+                push_t2_int(&mut buf, i32::from(vs));
+                buf.push(VSINDEX_OP);
+            }
+            encode_cff2_draw_ops(ops, nr, &mut buf);
+            buf
+        };
         #[cfg(feature = "parallel")]
         let cs: Vec<Vec<u8>> = {
             use rayon::prelude::*;
             all_ops
                 .par_iter()
-                .map(|ops| {
-                    let mut buf = Vec::with_capacity(128);
-                    encode_cff2_draw_ops(ops, nr, &mut buf);
-                    buf
-                })
+                .zip(glyph_vsindex.par_iter())
+                .map(|(ops, &vs)| encode_one(ops, vs))
                 .collect()
         };
         #[cfg(not(feature = "parallel"))]
         let cs: Vec<Vec<u8>> = all_ops
             .iter()
-            .map(|ops| {
-                let mut buf = Vec::with_capacity(128);
-                encode_cff2_draw_ops(ops, nr, &mut buf);
-                buf
-            })
+            .zip(glyph_vsindex.iter())
+            .map(|(ops, &vs)| encode_one(ops, vs))
             .collect();
         drop(all_ops);
         (cs, Vec::new(), vec![Vec::new(); active_kinds.len()])
@@ -1558,6 +1817,7 @@ pub fn build_variable_otf(
         &private_entries,
         m,
         spec,
+        adaptive_peak,
     )?;
 
     let name_ids = append_variable_name_records(&mut shared.name, &shared.ps_name, spec);
@@ -1679,5 +1939,137 @@ mod tests {
             "expected compact H/V Type 2 opcodes in {:?}",
             cs
         );
+    }
+
+    #[test]
+    fn adaptive_vsindex_0_and_1_evaluate_accurately_across_all_weights() {
+        use skrifa::MetadataProvider;
+        use skrifa::instance::{LocationRef, Size};
+        use skrifa::outline::{DrawSettings, OutlinePen};
+
+        #[derive(Default)]
+        struct BboxAndPoints {
+            pts: Vec<(u8, f32, f32)>,
+        }
+        impl OutlinePen for BboxAndPoints {
+            fn move_to(&mut self, x: f32, y: f32) {
+                self.pts.push((0, x, y));
+            }
+            fn line_to(&mut self, x: f32, y: f32) {
+                self.pts.push((1, x, y));
+            }
+            fn quad_to(&mut self, _cx: f32, _cy: f32, x: f32, y: f32) {
+                self.pts.push((2, x, y));
+            }
+            fn curve_to(&mut self, cx1: f32, cy1: f32, cx2: f32, cy2: f32, x: f32, y: f32) {
+                self.pts.push((3, cx1, cy1));
+                self.pts.push((4, cx2, cy2));
+                self.pts.push((5, x, y));
+            }
+            fn close(&mut self) {}
+        }
+
+        // Two contours per glyph: contour 0 has a curve + line, contour 1 is a rectangle.
+        let mk_shape = |half_w: f64| {
+            let mut p = BezPath::new();
+            // Contour 0 (curved right edge)
+            p.move_to((60.0 - half_w, 30.0));
+            p.line_to((60.0 + half_w, 30.0));
+            p.curve_to(
+                (60.0 + half_w + 10.0, 60.0),
+                (60.0 + half_w + 10.0, 100.0),
+                (60.0 + half_w, 130.0),
+            );
+            p.line_to((60.0 - half_w, 130.0));
+            p.close_path();
+            // Contour 1 (second contour to exercise MoveTo residual telescoping)
+            p.move_to((150.0 - half_w, 40.0));
+            p.line_to((150.0 + half_w, 40.0));
+            p.line_to((150.0 + half_w, 160.0));
+            p.line_to((150.0 - half_w, 160.0));
+            p.close_path();
+            p
+        };
+
+        let spec = VariableFontSpec::default_wght_300_700();
+        let metrics = FontMetrics::cff_default();
+        // peak = 0.40625 => linear half_w at Med = 20.0 + 0.40625*(30.0 - 20.0) = 24.0625
+        let lin_paths = vec![mk_shape(10.0), mk_shape(20.0), mk_shape(24.0625), mk_shape(30.0)];
+        let nl_paths = vec![mk_shape(10.0), mk_shape(20.0), mk_shape(35.0), mk_shape(30.0)];
+
+        let entries = vec![
+            VariableGlyphEntry {
+                default_entry: crate::builder::GlyphEntry {
+                    name: "g_lin".to_string(),
+                    path: lin_paths[1].clone(),
+                    codepoints: vec!['A'],
+                    advance_width: Some(1000),
+                    advance_height: Some(1000),
+                    has_overlaps: Some(false),
+                },
+                master_paths: lin_paths,
+                master_advances: vec![1000; 4],
+            },
+            VariableGlyphEntry {
+                default_entry: crate::builder::GlyphEntry {
+                    name: "g_nl".to_string(),
+                    path: nl_paths[1].clone(),
+                    codepoints: vec!['B'],
+                    advance_width: Some(1000),
+                    advance_height: Some(1000),
+                    has_overlaps: Some(false),
+                },
+                master_paths: nl_paths,
+                master_advances: vec![1000; 4],
+            },
+        ];
+
+        for &subr in &[false, true] {
+            let opts = FontBuildOptions {
+                family_name: "AdaptiveVsTest".to_string(),
+                metrics: metrics.clone(),
+                cff_hinting: CffHinting::None,
+                cff_simplify: true,
+                cff_subroutinize: subr,
+                ..FontBuildOptions::default()
+            };
+            let otf = build_variable_otf(&entries, &[], &opts, &spec).unwrap();
+            let font = skrifa::FontRef::new(&otf).unwrap();
+            let gid_nl = skrifa::GlyphId::new(2);
+            let gid_lin = skrifa::GlyphId::new(1);
+
+            let check_bounds = |gid: skrifa::GlyphId, w: f32, expected_hw: f32, tol: f32, label: &str| {
+                let loc = font.axes().location([(Tag::new(b"wght"), w)]);
+                let og = font.outline_glyphs().get(gid).unwrap();
+                let mut pen = BboxAndPoints::default();
+                og.draw(
+                    DrawSettings::unhinted(Size::unscaled(), LocationRef::from(&loc)),
+                    &mut pen,
+                )
+                .unwrap();
+                let min_x = pen.pts.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
+                let max_x = pen.pts.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
+                // Contour 0 left edge: (60 - hw) * 5; Contour 1 right edge: (150 + hw) * 5.
+                let exp_min_x = (60.0 - expected_hw) * 5.0;
+                let exp_max_x = (150.0 + expected_hw) * 5.0;
+                assert!(
+                    (min_x - exp_min_x).abs() <= tol && (max_x - exp_max_x).abs() <= tol,
+                    "{label} subr={subr} w={w}: got min_x={min_x:.3} max_x={max_x:.3}, expected {exp_min_x:.3}..{exp_max_x:.3} (tol={tol})"
+                );
+            };
+
+            // Linear glyph (vsindex=0)
+            check_bounds(gid_lin, 300.0, 10.0, 0.6, "lin");
+            check_bounds(gid_lin, 400.0, 20.0, 0.1, "lin");
+            check_bounds(gid_lin, 500.0, 24.0625, 1.0, "lin");
+            check_bounds(gid_lin, 700.0, 30.0, 0.6, "lin");
+
+            // Non-linear glyph (vsindex=1: exact [Light, Med, Bold])
+            check_bounds(gid_nl, 300.0, 10.0, 0.1, "nl");
+            check_bounds(gid_nl, 400.0, 20.0, 0.1, "nl");
+            check_bounds(gid_nl, 500.0, 35.0, 0.1, "nl");
+            check_bounds(gid_nl, 600.0, 32.5, 0.6, "nl");
+            check_bounds(gid_nl, 700.0, 30.0, 0.1, "nl");
+        }
     }
 }

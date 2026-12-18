@@ -2663,15 +2663,15 @@ fn variable_font_mincho_and_gothic_emit_valid_gvar_cff2_and_otc() {
         assert!(gpos.present && gpos.invalid_gids == 0 && gpos.scripts_sorted && gpos.features_sorted);
 
         let font = FontRef::new(bytes).unwrap();
-        // Verify avar maps weight 500 -> ~0.5
+        // Verify avar maps weight 500 -> ~0.40625 (13/32)
         let norm_500 = font
             .axes()
             .location([(Tag::new(b"wght"), 500.0)])
             .coords()[0]
             .to_f32();
         assert!(
-            (norm_500 - 0.5).abs() < 0.01,
-            "{label} expected avar(500)~0.5, got {norm_500}"
+            (norm_500 - 0.40625).abs() < 0.01,
+            "{label} expected avar(500)~0.40625, got {norm_500}"
         );
 
         // Verify nameID 25 exists and does not end with "Regular"

@@ -1095,3 +1095,29 @@ GitHub Release [`bunsen-v0.2.0`](https://github.com/sorane-dev/moji/releases/tag
 
   両スタイルとも 400字 `--check-weights` で `weight_mono=64/64`, `vf_compat=64/64`, `fallback_parts_total=0` を達成。
 
+## v0.3.0 Wave 2B: CFF2 VF 圧縮・GPOS 組版拡張・`build_font` 構造整理
+
+- **CFF2 Variable Font 圧縮 ([`cff2.rs`](../crates/moji-kage-font/src/cff2.rs), [`cff2_subr.rs`](../crates/moji-kage-font/src/cff2_subr.rs), [`cff_simplify.rs`](../crates/moji-kage-font/src/cff_simplify.rs), [`variable.rs`](../crates/moji-kage-font/src/variable.rs))**:
+  - `avar(500)` マッピングを `13/32 (0.40625)`（`F2Dot14` 厳密表現）へ調整し、適応 2/3-region `ItemVariationStore`（`vstore` / `vsindex`）を導入。線形許容内（`CFF2_ADAPTIVE_MED_TOL_EM = 1.2`、三次曲線制御点は Bernstein 重み `0.60`）のグリフは 2-region `vsindex=0`（`[Light, Bold]`）、それ以外は非重複厳密 3-region `vsindex=1`（`[Light, Med, Bold]`、`VariationRegionList` 計 4 region）で符号化し、全 4 マスターの厳密性と `skrifa` unscaled でのフロア誤差ゼロを両立。
+  - `cff2_subr.rs` を `vsindex` スコープ分離付き 4-pass 入れ子サブルーチン化（`MAX_CALL_DEPTH=6`、`blend_overhead` 見積もり、6 ラウンド剪定、サブルーチン内 `return`/`endchar`/`vsindex` 禁止）へ刷新し、WOFF2 圧縮率を悪化させていた 1-op 曲線重複排除を削除。
+  - 同期済み量子化後ハイジーン（非単調 span-1 振動に限定したオンカーブジッタスナップ、ハンドル軸スナップ、ヘアピン統合、輪郭始点正規化、輪郭近傍順序最適化）を追加。
+- **GPOS 組版拡張 ([`gpos_gen.rs`](../crates/moji-kage-cli/src/gpos_gen.rs))**:
+  - JIS ノノカギ（`〝`/`〞`/`〟`）を `halt`/`vhal`/`chws`/`vchw`/`palt`/`vpal` に追加。
+  - `/`・`?`・`!` および Latin-1 アクセント文字（`À..Ö`, `Ø..ö`, `ø..ÿ`）を ASCII 基底文字クラス共有・無損失行列重複排除付き `PairPosFormat2` クラスカーニングへ移行し、等幅数字（`0-9`）の非カーニングを維持したまま `GPOS` サイズを削減。
+- **アーキテクチャ整理 ([`build_font/`](../crates/moji-kage-cli/src/build_font/mod.rs), [`cff.rs`](../crates/moji-kage-font/src/cff.rs), [`cff_subr.rs`](../crates/moji-kage-font/src/cff_subr.rs), [`verify.rs`](../crates/moji-kage-font/src/verify.rs))**:
+  - 26–29 引数のボリュームビルド呼び出しを `VolumeBuildContext` + `VolumeBuildRequest` + `resolve_face_families` へ集約し、本番ビルダーの `clippy::too_many_arguments` 抑制を撤去。`is_finite_point` およびサブルーチン定数（`MAX_SUBR_LEN`, `MAX_CALL_DEPTH`, `FD_GLOBAL`）を共通化し、CI Clippy 警告 0 件を達成。
+
+### 3,000字 MJ 4-Master CFF2 VF 実測（`mincho-v8-bunsen` / `gothic-v5-bunsen` + `bunsen-aesthetic`）
+
+| 指標（3,178 glyphs） | Mincho Before | Mincho After | 差分 | Gothic Before | Gothic After | 差分 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `.otf` 合計 | `3,572,224 B` | `3,390,740 B` | `-5.08%` | `2,973,760 B` | `2,703,028 B` | `-9.10%` |
+| `CFF2` テーブル | `3,512,156 B` | `3,331,181 B` | `-5.15%` | `2,914,138 B` | `2,643,735 B` | `-9.28%` |
+| `.woff2` (q=9) | `1,806,380 B` | `1,784,640 B` | `-1.20%` | `1,593,456 B` | `1,576,032 B` | `-1.09%` |
+| `GPOS` テーブル | `12,070 B` | `11,560 B` | `-4.23%` | `11,616 B` | `11,288 B` | `-2.82%` |
+| `vsindex` 分割 (`vs0 / vs1`) | — | `899 (28.3%) / 2,279 (71.7%)` | — | — | `1,512 (47.6%) / 1,666 (52.4%)` | — |
+| `gsubrs / lsubrs` | `254 / 2,082` | `149 / 2,434` | — | `99 / 1,164` | `153 / 1,523` | — |
+| ラスタパリティ (`mean / min`) | `0.9895 / 0.9659` | `0.9895 / 0.9659` | `+0.0000` | `0.9908 / 0.9707` | `0.9908 / 0.9707` | `+0.0000` |
+| `draw_err / sampled_draw_err` | `0 / 0` | `0 / 0` | `0` | `0 / 0` | `0 / 0` | `0` |
+
+- **実機 Headless Chrome 検証**: Mincho/Gothic 両方の `.otf`・`.woff2`（4 フェイス、`wght 300/400/500/700`）で `loaded=4, failed=0, OTS_ERROR_COUNT=0` を確認。標本テキスト（`「〝文選明朝〟」『日本語組版』永東国鬱` / `AV To Wa T/A A/V W? P! ÁV ÄW ÖT ÉP 2026 1080`）の描画・ノノカギ約物・カーニング・等幅数字整合を目視確認済み。

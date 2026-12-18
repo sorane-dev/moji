@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use crate::cff::{CsItem, DrawOp, encode_draw_ops, push_t2_int};
 
-const MAX_SUBR_LEN: usize = 48;
+pub(crate) const MAX_SUBR_LEN: usize = 48;
 const MAX_PASSES: usize = 4;
-const MAX_CALL_DEPTH: u8 = 6;
-const FD_GLOBAL: u8 = u8::MAX - 1;
+pub(crate) const MAX_CALL_DEPTH: u8 = 6;
+pub(crate) const FD_GLOBAL: u8 = u8::MAX - 1;
 /// Keep each Subrs INDEX `<= 33_899` so `cff_subr_bias(count) <= 1131` and every biased operand
 /// `slot - bias` stays in `-1131..=32_767`. Chromium's OTS mis-decodes negative 3-byte Type 2
 /// integers (`0x1c` with MSB = 1) in `callsubr`/`callgsubr` arguments; single-FD candidates

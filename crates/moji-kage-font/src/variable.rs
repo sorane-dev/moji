@@ -64,8 +64,9 @@ pub struct VariableFontSpec {
 
 impl VariableFontSpec {
     /// Standard single-axis `wght` (`300..400..700`) specification using 4 masters
-    /// `[300, 400, 500, 700]` and `avar` mapping `500` (`1/3`) -> exact `0.5`.
+    /// `[300, 400, 500, 700]` and `avar` mapping `500` (`1/3`) -> exact `13/32 = 0.40625`.
     pub fn default_wght_300_700() -> Self {
+        const MED_AVAR_NORM: f32 = 0.40625; // 13/32, exact in F2Dot14 (6656/16384)
         Self {
             axis: VariationAxisSpec {
                 tag: *b"wght",
@@ -78,7 +79,7 @@ impl VariableFontSpec {
             avar_mappings: vec![
                 (-1.0, -1.0),
                 (0.0, 0.0),
-                (1.0 / 3.0, 0.5),
+                (1.0 / 3.0, MED_AVAR_NORM),
                 (1.0, 1.0),
             ],
             instances: vec![
@@ -139,12 +140,12 @@ impl VariableFontSpec {
                 },
                 MasterRegion {
                     start: 0.0,
-                    peak: 0.5,
+                    peak: MED_AVAR_NORM,
                     end: 1.0,
                     master_index: 2,
                 },
                 MasterRegion {
-                    start: 0.5,
+                    start: MED_AVAR_NORM,
                     peak: 1.0,
                     end: 1.0,
                     master_index: 3,

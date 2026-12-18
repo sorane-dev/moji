@@ -40,12 +40,12 @@ use crate::CliStyle;
 use crate::ai_catalog::overlay_ai_catalog;
 use crate::kage_overlay::load_kage_overlay;
 
-use static_volume::build_single_volume_with_revision;
+use static_volume::build_static_volume;
 use targets::{
     apply_overlay_to_targets, collect_gj_targets, collect_mj_targets, collect_sample_targets,
     tag_overlay_provenance,
 };
-use variable_volume::build_single_variable_volume_with_revision;
+use variable_volume::build_variable_volume;
 
 pub(crate) const MAX_ENTRIES_PER_TTF: usize = (u16::MAX as usize) - 1; // Reserve GID 0 for .notdef -> <= 65534 entries
 
@@ -663,99 +663,69 @@ fn suffixed_part_path(base: &Path, part_idx: usize) -> PathBuf {
     base.with_file_name(format!("{stem}-Part{}.{ext}", part_idx + 1))
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(super) struct VolumeBuildContext<'a> {
+    pub(super) store: &'a MemoryGlyphStore,
+    pub(super) ai_frozen: Option<&'a MemoryGlyphStore>,
+    pub(super) active_profile: Option<&'a ResolvedPartProfile>,
+    pub(super) validation_diagnostics: &'a [ProfileDiagnostic],
+    pub(super) style: CliStyle,
+    pub(super) format: CliFontFormat,
+    pub(super) tt_hinting: CliTrueTypeHinting,
+    pub(super) cff_hinting: CliCffHinting,
+    pub(super) cff_keying: CliCffKeying,
+    pub(super) cff_simplify: bool,
+    pub(super) cff_subroutinize: bool,
+    pub(super) woff2: bool,
+    pub(super) woff2_quality: u8,
+    pub(super) vertical: CliVerticalMode,
+    pub(super) gpos_mode: CliGposMode,
+    pub(super) latin_metrics: CliLatinMetrics,
+    pub(super) remove_overlaps: bool,
+    pub(super) verify: bool,
+    pub(super) font_revision_override: Option<f64>,
+}
+
+pub(super) struct VolumeBuildRequest<'a> {
+    pub(super) set_kind: &'a str,
+    pub(super) volume_name: &'a str,
+    pub(super) out_path: Option<&'a Path>,
+    pub(super) targets: Vec<GlyphTarget>,
+    pub(super) unmatched_count: usize,
+    pub(super) family_en: String,
+    pub(super) family_ja: Option<String>,
+    pub(super) version_str: String,
+}
+
+fn resolve_face_families(
+    family_override: Option<&str>,
+    family_ja_override: Option<&str>,
+    style: CliStyle,
+    suffix: &str,
+) -> (String, Option<String>) {
+    let fam_en = match (family_override, style) {
+        (Some(f), _) => format!("{f} {suffix}"),
+        (None, CliStyle::Mincho) => format!("Bunsen Mincho {suffix}"),
+        (None, CliStyle::Gothic) => format!("Bunsen Gothic {suffix}"),
+    };
+    let fam_ja = match (family_ja_override, style) {
+        (Some(f), _) => Some(format!("{f} {suffix}")),
+        (None, CliStyle::Mincho) => Some(format!("文選明朝 {suffix}")),
+        (None, CliStyle::Gothic) => Some(format!("文選ゴシック {suffix}")),
+    };
+    (fam_en, fam_ja)
+}
+
 fn build_volume_dispatch(
-    store: &MemoryGlyphStore,
-    ai_frozen: Option<&MemoryGlyphStore>,
-    active_profile: Option<&ResolvedPartProfile>,
-    validation_diagnostics: &[ProfileDiagnostic],
+    ctx: &VolumeBuildContext<'_>,
     render_cfg: Option<&StyleRenderConfig>,
     var_cfg: Option<&VariableRenderConfig>,
-    style: CliStyle,
-    format: CliFontFormat,
-    tt_hinting: CliTrueTypeHinting,
-    cff_hinting: CliCffHinting,
-    cff_keying: CliCffKeying,
-    cff_simplify: bool,
-    cff_subroutinize: bool,
-    woff2: bool,
-    woff2_quality: u8,
-    vertical: CliVerticalMode,
-    gpos_mode: CliGposMode,
-    latin_metrics: CliLatinMetrics,
-    set_kind: &str,
-    volume_name: &str,
-    out_ttf: Option<&Path>,
-    targets: Vec<GlyphTarget>,
-    unmatched_count: usize,
-    family_en: String,
-    family_ja: Option<String>,
-    version_str: String,
-    remove_overlaps: bool,
-    verify: bool,
-    font_revision_override: Option<f64>,
+    req: VolumeBuildRequest<'_>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
     if let Some(vc) = var_cfg {
-        build_single_variable_volume_with_revision(
-            store,
-            ai_frozen,
-            active_profile,
-            validation_diagnostics,
-            vc,
-            style,
-            format,
-            cff_hinting,
-            cff_keying,
-            cff_simplify,
-            cff_subroutinize,
-            woff2,
-            woff2_quality,
-            vertical,
-            gpos_mode,
-            latin_metrics,
-            set_kind,
-            volume_name,
-            out_ttf,
-            targets,
-            unmatched_count,
-            family_en,
-            family_ja,
-            version_str,
-            verify,
-            font_revision_override,
-        )
+        build_variable_volume(ctx, vc, req)
     } else {
         let rc = render_cfg.expect("static StyleRenderConfig");
-        build_single_volume_with_revision(
-            store,
-            ai_frozen,
-            active_profile,
-            validation_diagnostics,
-            rc,
-            style,
-            format,
-            tt_hinting,
-            cff_hinting,
-            cff_keying,
-            cff_simplify,
-            cff_subroutinize,
-            woff2,
-            woff2_quality,
-            vertical,
-            gpos_mode,
-            latin_metrics,
-            set_kind,
-            volume_name,
-            out_ttf,
-            targets,
-            unmatched_count,
-            family_en,
-            family_ja,
-            version_str,
-            remove_overlaps,
-            verify,
-            font_revision_override,
-        )
+        build_static_volume(ctx, rc, req)
     }
 }
 
@@ -929,6 +899,27 @@ pub fn run_build_font(
     };
     let prefix = format!("{prefix}{}", args.weight.suffix());
     let var_suffix = if args.variable { "-VF" } else { "" };
+    let ctx = VolumeBuildContext {
+        store: &store,
+        ai_frozen: ai_frozen.as_ref(),
+        active_profile,
+        validation_diagnostics: &validation_diags,
+        style: args.style,
+        format: args.format,
+        tt_hinting: args.tt_hinting,
+        cff_hinting: args.cff_hinting,
+        cff_keying: args.cff_keying,
+        cff_simplify: args.cff_simplify,
+        cff_subroutinize: args.cff_subroutinize,
+        woff2: args.woff2,
+        woff2_quality: args.woff2_quality,
+        vertical: args.vertical,
+        gpos_mode: args.gpos,
+        latin_metrics: args.latin_metrics,
+        remove_overlaps: args.remove_overlaps,
+        verify: args.verify,
+        font_revision_override,
+    };
 
     if let Some(ref list_path) = args.glyphs {
         let text = fs::read_to_string(list_path)?;
@@ -965,35 +956,19 @@ pub fn run_build_font(
                 args.out.clone()
             };
             let (vol, blob) = build_volume_dispatch(
-                &store,
-                ai_frozen.as_ref(),
-                active_profile,
-                &validation_diags,
+                &ctx,
                 render_cfg.as_ref(),
                 var_cfg.as_ref(),
-                args.style,
-                args.format,
-                args.tt_hinting,
-                args.cff_hinting,
-                args.cff_keying,
-                args.cff_simplify,
-                args.cff_subroutinize,
-                args.woff2,
-                args.woff2_quality,
-                args.vertical,
-                args.gpos,
-                args.latin_metrics,
-                "custom",
-                "Custom",
-                (!otc_direct).then_some(path.as_path()),
-                chunk,
-                0,
-                fam_en.clone(),
-                args.family_ja.clone(),
-                version_str.clone(),
-                args.remove_overlaps,
-                args.verify,
-                        font_revision_override,
+                VolumeBuildRequest {
+                    set_kind: "custom",
+                    volume_name: "Custom",
+                    out_path: (!otc_direct).then_some(path.as_path()),
+                    targets: chunk,
+                    unmatched_count: 0,
+                    family_en: fam_en.clone(),
+                    family_ja: args.family_ja.clone(),
+                    version_str: version_str.clone(),
+                },
             )?;
             volumes.push(vol);
             volume_blobs.push(blob);
@@ -1025,35 +1000,19 @@ pub fn run_build_font(
                     CliStyle::Gothic => "Moji KAGE Gothic".to_string(),
                 });
                 let (vol, blob) = build_volume_dispatch(
-                    &store,
-                    ai_frozen.as_ref(),
-                    active_profile,
-                    &validation_diags,
+                    &ctx,
                     render_cfg.as_ref(),
                     var_cfg.as_ref(),
-                    args.style,
-                    args.format,
-                    args.tt_hinting,
-                    args.cff_hinting,
-                    args.cff_keying,
-                    args.cff_simplify,
-                    args.cff_subroutinize,
-                    args.woff2,
-                    args.woff2_quality,
-                    args.vertical,
-                    args.gpos,
-                    args.latin_metrics,
-                    "sample",
-                    "Sample",
-                    (!otc_direct).then_some(args.out.as_path()),
-                    targets,
-                    0,
-                    fam_en,
-                    args.family_ja.clone(),
-                    version_str,
-                    args.remove_overlaps,
-                    args.verify,
-                        font_revision_override,
+                    VolumeBuildRequest {
+                        set_kind: "sample",
+                        volume_name: "Sample",
+                        out_path: (!otc_direct).then_some(args.out.as_path()),
+                        targets,
+                        unmatched_count: 0,
+                        family_en: fam_en,
+                        family_ja: args.family_ja.clone(),
+                        version_str,
+                    },
                 )?;
                 volumes.push(vol);
                 volume_blobs.push(blob);
@@ -1085,41 +1044,25 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
+                    let vol_name = if multi {
+                        format!("MJ-Part{}", i + 1)
+                    } else {
+                        "MJ".to_string()
+                    };
                     let (vol, blob) = build_volume_dispatch(
-                        &store,
-                        ai_frozen.as_ref(),
-                        active_profile,
-                        &validation_diags,
+                        &ctx,
                         render_cfg.as_ref(),
                         var_cfg.as_ref(),
-                        args.style,
-                        args.format,
-                        args.tt_hinting,
-                        args.cff_hinting,
-                        args.cff_keying,
-                        args.cff_simplify,
-                        args.cff_subroutinize,
-                        args.woff2,
-                        args.woff2_quality,
-                        args.vertical,
-                        args.gpos,
-                        args.latin_metrics,
-                        "mj",
-                        if multi {
-                            format!("MJ-Part{}", i + 1)
-                        } else {
-                            "MJ".to_string()
-                        }
-                        .as_str(),
-                        (!otc_direct).then_some(path.as_path()),
-                        chunk,
-                        if i == 0 { unmatched } else { 0 },
-                        fam_en.clone(),
-                        fam_ja.clone(),
-                        version_str.clone(),
-                        args.remove_overlaps,
-                        args.verify,
-                        font_revision_override,
+                        VolumeBuildRequest {
+                            set_kind: "mj",
+                            volume_name: &vol_name,
+                            out_path: (!otc_direct).then_some(path.as_path()),
+                            targets: chunk,
+                            unmatched_count: if i == 0 { unmatched } else { 0 },
+                            family_en: fam_en.clone(),
+                            family_ja: fam_ja.clone(),
+                            version_str: version_str.clone(),
+                        },
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -1153,41 +1096,25 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
+                    let vol_name = if multi {
+                        format!("GJ-Part{}", i + 1)
+                    } else {
+                        "GJ".to_string()
+                    };
                     let (vol, blob) = build_volume_dispatch(
-                        &store,
-                        ai_frozen.as_ref(),
-                        active_profile,
-                        &validation_diags,
+                        &ctx,
                         render_cfg.as_ref(),
                         var_cfg.as_ref(),
-                        args.style,
-                        args.format,
-                        args.tt_hinting,
-                        args.cff_hinting,
-                        args.cff_keying,
-                        args.cff_simplify,
-                        args.cff_subroutinize,
-                        args.woff2,
-                        args.woff2_quality,
-                        args.vertical,
-                        args.gpos,
-                        args.latin_metrics,
-                        "gj",
-                        if multi {
-                            format!("GJ-Part{}", i + 1)
-                        } else {
-                            "GJ".to_string()
-                        }
-                        .as_str(),
-                        (!otc_direct).then_some(path.as_path()),
-                        chunk,
-                        if i == 0 { unmatched } else { 0 },
-                        fam_en.clone(),
-                        fam_ja.clone(),
-                        version_str.clone(),
-                        args.remove_overlaps,
-                        args.verify,
-                        font_revision_override,
+                        VolumeBuildRequest {
+                            set_kind: "gj",
+                            volume_name: &vol_name,
+                            out_path: (!otc_direct).then_some(path.as_path()),
+                            targets: chunk,
+                            unmatched_count: if i == 0 { unmatched } else { 0 },
+                            family_en: fam_en.clone(),
+                            family_ja: fam_ja.clone(),
+                            version_str: version_str.clone(),
+                        },
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -1223,47 +1150,27 @@ pub fn run_build_font(
                     mj_targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut mj_targets, &overlay_entries);
-                let mj_fam_en = match (&args.family, args.style) {
-                    (Some(f), _) => format!("{f} MJ"),
-                    (None, CliStyle::Mincho) => "Bunsen Mincho MJ".to_string(),
-                    (None, CliStyle::Gothic) => "Bunsen Gothic MJ".to_string(),
-                };
-                let mj_fam_ja = match (&args.family_ja, args.style) {
-                    (Some(f), _) => Some(format!("{f} MJ")),
-                    (None, CliStyle::Mincho) => Some("文選明朝 MJ".to_string()),
-                    (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
-                };
+                let (mj_fam_en, mj_fam_ja) = resolve_face_families(
+                    args.family.as_deref(),
+                    args.family_ja.as_deref(),
+                    args.style,
+                    "MJ",
+                );
                 let mj_out = args.out.join(format!("{prefix}-MJ{var_suffix}.{ext}"));
                 let (mj_vol, mj_blob) = build_volume_dispatch(
-                    &store,
-                    ai_frozen.as_ref(),
-                    active_profile,
-                    &validation_diags,
+                    &ctx,
                     render_cfg.as_ref(),
                     var_cfg.as_ref(),
-                    args.style,
-                    args.format,
-                    args.tt_hinting,
-                    args.cff_hinting,
-                    args.cff_keying,
-                    args.cff_simplify,
-                    args.cff_subroutinize,
-                    args.woff2,
-                    args.woff2_quality,
-                    args.vertical,
-                    args.gpos,
-                    args.latin_metrics,
-                    "mj",
-                    "MJ",
-                    (!otc_direct).then_some(mj_out.as_path()),
-                    mj_targets,
-                    mj_unmatched,
-                    mj_fam_en,
-                    mj_fam_ja,
-                    version_str.clone(),
-                    args.remove_overlaps,
-                    args.verify,
-                        font_revision_override,
+                    VolumeBuildRequest {
+                        set_kind: "mj",
+                        volume_name: "MJ",
+                        out_path: (!otc_direct).then_some(mj_out.as_path()),
+                        targets: mj_targets,
+                        unmatched_count: mj_unmatched,
+                        family_en: mj_fam_en,
+                        family_ja: mj_fam_ja,
+                        version_str: version_str.clone(),
+                    },
                 )?;
                 volumes.push(mj_vol);
                 volume_blobs.push(mj_blob);
@@ -1275,47 +1182,27 @@ pub fn run_build_font(
                     gj_targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut gj_targets, &overlay_entries);
-                let gj_fam_en = match (&args.family, args.style) {
-                    (Some(f), _) => format!("{f} GJ"),
-                    (None, CliStyle::Mincho) => "Bunsen Mincho GJ".to_string(),
-                    (None, CliStyle::Gothic) => "Bunsen Gothic GJ".to_string(),
-                };
-                let gj_fam_ja = match (&args.family_ja, args.style) {
-                    (Some(f), _) => Some(format!("{f} GJ")),
-                    (None, CliStyle::Mincho) => Some("文選明朝 GJ".to_string()),
-                    (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
-                };
+                let (gj_fam_en, gj_fam_ja) = resolve_face_families(
+                    args.family.as_deref(),
+                    args.family_ja.as_deref(),
+                    args.style,
+                    "GJ",
+                );
                 let gj_out = args.out.join(format!("{prefix}-GJ{var_suffix}.{ext}"));
                 let (gj_vol, gj_blob) = build_volume_dispatch(
-                    &store,
-                    ai_frozen.as_ref(),
-                    active_profile,
-                    &validation_diags,
+                    &ctx,
                     render_cfg.as_ref(),
                     var_cfg.as_ref(),
-                    args.style,
-                    args.format,
-                    args.tt_hinting,
-                    args.cff_hinting,
-                    args.cff_keying,
-                    args.cff_simplify,
-                    args.cff_subroutinize,
-                    args.woff2,
-                    args.woff2_quality,
-                    args.vertical,
-                    args.gpos,
-                    args.latin_metrics,
-                    "gj",
-                    "GJ",
-                    (!otc_direct).then_some(gj_out.as_path()),
-                    gj_targets,
-                    gj_unmatched,
-                    gj_fam_en,
-                    gj_fam_ja,
-                    version_str,
-                    args.remove_overlaps,
-                    args.verify,
-                        font_revision_override,
+                    VolumeBuildRequest {
+                        set_kind: "gj",
+                        volume_name: "GJ",
+                        out_path: (!otc_direct).then_some(gj_out.as_path()),
+                        targets: gj_targets,
+                        unmatched_count: gj_unmatched,
+                        family_en: gj_fam_en,
+                        family_ja: gj_fam_ja,
+                        version_str,
+                    },
                 )?;
                 volumes.push(gj_vol);
                 volume_blobs.push(gj_blob);
@@ -1382,41 +1269,25 @@ pub fn run_build_font(
                     } else {
                         args.out.clone()
                     };
+                    let vol_name = if multi {
+                        format!("EX-Part{}", i + 1)
+                    } else {
+                        "EX".to_string()
+                    };
                     let (vol, blob) = build_volume_dispatch(
-                        &store,
-                        ai_frozen.as_ref(),
-                        active_profile,
-                        &validation_diags,
+                        &ctx,
                         render_cfg.as_ref(),
                         var_cfg.as_ref(),
-                        args.style,
-                        args.format,
-                        args.tt_hinting,
-                        args.cff_hinting,
-                        args.cff_keying,
-                        args.cff_simplify,
-                        args.cff_subroutinize,
-                        args.woff2,
-                        args.woff2_quality,
-                        args.vertical,
-                        args.gpos,
-                        args.latin_metrics,
-                        "ex",
-                        if multi {
-                            format!("EX-Part{}", i + 1)
-                        } else {
-                            "EX".to_string()
-                        }
-                        .as_str(),
-                        (!otc_direct).then_some(path.as_path()),
-                        chunk,
-                        if i == 0 { unmatched } else { 0 },
-                        fam_en.clone(),
-                        fam_ja.clone(),
-                        version_str.clone(),
-                        args.remove_overlaps,
-                        args.verify,
-                        font_revision_override,
+                        VolumeBuildRequest {
+                            set_kind: "ex",
+                            volume_name: &vol_name,
+                            out_path: (!otc_direct).then_some(path.as_path()),
+                            targets: chunk,
+                            unmatched_count: if i == 0 { unmatched } else { 0 },
+                            family_en: fam_en.clone(),
+                            family_ja: fam_ja.clone(),
+                            version_str: version_str.clone(),
+                        },
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -1520,160 +1391,100 @@ pub fn run_build_font(
 
                 // Face 0: MJ (IPAmj base + co-located IVS/SVS)
                 if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Mj) {
-                let mj_fam_en = match (&args.family, args.style) {
-                    (Some(f), _) => format!("{f} MJ"),
-                    (None, CliStyle::Mincho) => "Bunsen Mincho MJ".to_string(),
-                    (None, CliStyle::Gothic) => "Bunsen Gothic MJ".to_string(),
-                };
-                let mj_fam_ja = match (&args.family_ja, args.style) {
-                    (Some(f), _) => Some(format!("{f} MJ")),
-                    (None, CliStyle::Mincho) => Some("文選明朝 MJ".to_string()),
-                    (None, CliStyle::Gothic) => Some("文選ゴシック MJ".to_string()),
-                };
-                let mj_out = args.out.join(format!("{prefix}-MJ{var_suffix}.{ext}"));
-                let (mj_vol, mj_blob) = build_volume_dispatch(
-                    &store,
-                    ai_frozen.as_ref(),
-                    active_profile,
-                    &validation_diags,
-                    render_cfg.as_ref(),
-                    var_cfg.as_ref(),
-                    args.style,
-                    args.format,
-                    args.tt_hinting,
-                    args.cff_hinting,
-                    args.cff_keying,
-                    args.cff_simplify,
-                    args.cff_subroutinize,
-                    args.woff2,
-                    args.woff2_quality,
-                    args.vertical,
-                    args.gpos,
-                    args.latin_metrics,
-                    "mj",
-                    "MJ",
-                    (!otc_direct).then_some(mj_out.as_path()),
-                    mj_targets,
-                    mj_unmatched,
-                    mj_fam_en,
-                    mj_fam_ja,
-                    version_str.clone(),
-                    args.remove_overlaps,
-                    args.verify,
-                        font_revision_override,
-                )?;
-                volumes.push(mj_vol);
-                volume_blobs.push(mj_blob);
+                    let (mj_fam_en, mj_fam_ja) = resolve_face_families(
+                        args.family.as_deref(),
+                        args.family_ja.as_deref(),
+                        args.style,
+                        "MJ",
+                    );
+                    let mj_out = args.out.join(format!("{prefix}-MJ{var_suffix}.{ext}"));
+                    let (mj_vol, mj_blob) = build_volume_dispatch(
+                        &ctx,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
+                        VolumeBuildRequest {
+                            set_kind: "mj",
+                            volume_name: "MJ",
+                            out_path: (!otc_direct).then_some(mj_out.as_path()),
+                            targets: mj_targets,
+                            unmatched_count: mj_unmatched,
+                            family_en: mj_fam_en,
+                            family_ja: mj_fam_ja,
+                            version_str: version_str.clone(),
+                        },
+                    )?;
+                    volumes.push(mj_vol);
+                    volume_blobs.push(mj_blob);
                 }
 
                 // Face 1: GJ (Plane-16 PUP glyphs)
                 if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Gj) {
-                let gj_fam_en = match (&args.family, args.style) {
-                    (Some(f), _) => format!("{f} GJ"),
-                    (None, CliStyle::Mincho) => "Bunsen Mincho GJ".to_string(),
-                    (None, CliStyle::Gothic) => "Bunsen Gothic GJ".to_string(),
-                };
-                let gj_fam_ja = match (&args.family_ja, args.style) {
-                    (Some(f), _) => Some(format!("{f} GJ")),
-                    (None, CliStyle::Mincho) => Some("文選明朝 GJ".to_string()),
-                    (None, CliStyle::Gothic) => Some("文選ゴシック GJ".to_string()),
-                };
-                let gj_out = args.out.join(format!("{prefix}-GJ{var_suffix}.{ext}"));
-                let (gj_vol, gj_blob) = build_volume_dispatch(
-                    &store,
-                    ai_frozen.as_ref(),
-                    active_profile,
-                    &validation_diags,
-                    render_cfg.as_ref(),
-                    var_cfg.as_ref(),
-                    args.style,
-                    args.format,
-                    args.tt_hinting,
-                    args.cff_hinting,
-                    args.cff_keying,
-                    args.cff_simplify,
-                    args.cff_subroutinize,
-                    args.woff2,
-                    args.woff2_quality,
-                    args.vertical,
-                    args.gpos,
-                    args.latin_metrics,
-                    "gj",
-                    "GJ",
-                    (!otc_direct).then_some(gj_out.as_path()),
-                    gj_targets,
-                    gj_unmatched,
-                    gj_fam_en,
-                    gj_fam_ja,
-                    version_str.clone(),
-                    args.remove_overlaps,
-                    args.verify,
-                        font_revision_override,
-                )?;
-                volumes.push(gj_vol);
-                volume_blobs.push(gj_blob);
+                    let (gj_fam_en, gj_fam_ja) = resolve_face_families(
+                        args.family.as_deref(),
+                        args.family_ja.as_deref(),
+                        args.style,
+                        "GJ",
+                    );
+                    let gj_out = args.out.join(format!("{prefix}-GJ{var_suffix}.{ext}"));
+                    let (gj_vol, gj_blob) = build_volume_dispatch(
+                        &ctx,
+                        render_cfg.as_ref(),
+                        var_cfg.as_ref(),
+                        VolumeBuildRequest {
+                            set_kind: "gj",
+                            volume_name: "GJ",
+                            out_path: (!otc_direct).then_some(gj_out.as_path()),
+                            targets: gj_targets,
+                            unmatched_count: gj_unmatched,
+                            family_en: gj_fam_en,
+                            family_ja: gj_fam_ja,
+                            version_str: version_str.clone(),
+                        },
+                    )?;
+                    volumes.push(gj_vol);
+                    volume_blobs.push(gj_blob);
                 }
 
                 // Face 2: EX (Unicode CJK Ext A..J + Compat + Aux + EX-base IVS/SVS)
                 if matches!(args.face, CliPanCjkFace::All | CliPanCjkFace::Ex) {
-                let ex_fam_en = match (&args.family, args.style) {
-                    (Some(f), _) => format!("{f} EX"),
-                    (None, CliStyle::Mincho) => "Bunsen Mincho EX".to_string(),
-                    (None, CliStyle::Gothic) => "Bunsen Gothic EX".to_string(),
-                };
-                let ex_fam_ja = match (&args.family_ja, args.style) {
-                    (Some(f), _) => Some(format!("{f} EX")),
-                    (None, CliStyle::Mincho) => Some("文選明朝 EX".to_string()),
-                    (None, CliStyle::Gothic) => Some("文選ゴシック EX".to_string()),
-                };
-                let ex_chunks = split_targets_into_chunks(ex_targets);
-                let ex_multi = ex_chunks.len() > 1;
-                for (i, chunk) in ex_chunks.into_iter().enumerate() {
-                    let ex_out = if ex_multi {
-                        args.out
-                            .join(format!("{prefix}-EX-Part{}{var_suffix}.{ext}", i + 1))
-                    } else {
-                        args.out.join(format!("{prefix}-EX{var_suffix}.{ext}"))
-                    };
-                    let (ex_vol, ex_blob) = build_volume_dispatch(
-                        &store,
-                        ai_frozen.as_ref(),
-                        active_profile,
-                        &validation_diags,
-                        render_cfg.as_ref(),
-                        var_cfg.as_ref(),
+                    let (ex_fam_en, ex_fam_ja) = resolve_face_families(
+                        args.family.as_deref(),
+                        args.family_ja.as_deref(),
                         args.style,
-                        args.format,
-                        args.tt_hinting,
-                        args.cff_hinting,
-                        args.cff_keying,
-                        args.cff_simplify,
-                        args.cff_subroutinize,
-                        args.woff2,
-                        args.woff2_quality,
-                        args.vertical,
-                        args.gpos,
-                        args.latin_metrics,
-                        "ex",
-                        if ex_multi {
+                        "EX",
+                    );
+                    let ex_chunks = split_targets_into_chunks(ex_targets);
+                    let ex_multi = ex_chunks.len() > 1;
+                    for (i, chunk) in ex_chunks.into_iter().enumerate() {
+                        let ex_out = if ex_multi {
+                            args.out
+                                .join(format!("{prefix}-EX-Part{}{var_suffix}.{ext}", i + 1))
+                        } else {
+                            args.out.join(format!("{prefix}-EX{var_suffix}.{ext}"))
+                        };
+                        let vol_name = if ex_multi {
                             format!("EX-Part{}", i + 1)
                         } else {
                             "EX".to_string()
-                        }
-                        .as_str(),
-                        (!otc_direct).then_some(ex_out.as_path()),
-                        chunk,
-                        if i == 0 { ex_unmatched } else { 0 },
-                        ex_fam_en.clone(),
-                        ex_fam_ja.clone(),
-                        version_str.clone(),
-                        args.remove_overlaps,
-                        args.verify,
-                        font_revision_override,
-                    )?;
-                    volumes.push(ex_vol);
-                    volume_blobs.push(ex_blob);
-                }
+                        };
+                        let (ex_vol, ex_blob) = build_volume_dispatch(
+                            &ctx,
+                            render_cfg.as_ref(),
+                            var_cfg.as_ref(),
+                            VolumeBuildRequest {
+                                set_kind: "ex",
+                                volume_name: &vol_name,
+                                out_path: (!otc_direct).then_some(ex_out.as_path()),
+                                targets: chunk,
+                                unmatched_count: if i == 0 { ex_unmatched } else { 0 },
+                                family_en: ex_fam_en.clone(),
+                                family_ja: ex_fam_ja.clone(),
+                                version_str: version_str.clone(),
+                            },
+                        )?;
+                        volumes.push(ex_vol);
+                        volume_blobs.push(ex_blob);
+                    }
                 }
             }
         }
