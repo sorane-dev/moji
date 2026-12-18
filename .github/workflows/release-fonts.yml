@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Git tag / release version (e.g., bunsen-v0.2.0)'
+        description: 'Git tag / release version (e.g., bunsen-v0.3.0)'
         required: true
-        default: 'bunsen-v0.2.0'
+        default: 'bunsen-v0.3.0'
         type: string
       prerelease:
         description: 'Mark GitHub Release as pre-release'
         required: true
-        default: true
+        default: false
         type: boolean
       allow_rolling_glyphwiki:
         description: 'Allow rolling GlyphWiki snapshot hash drift'

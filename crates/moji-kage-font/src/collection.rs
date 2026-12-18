@@ -212,7 +212,7 @@ pub fn build_sfnt_collection(fonts: &[&[u8]]) -> Result<Vec<u8>, FontBuildError>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{FontBuildOptions, FontMetrics, GlyphEntry, build_otf, build_ttf};
+    use crate::{FontBuildOptions, FontMetrics, GlyphEntry, build_otf};
     use kurbo::{Rect, Shape};
 
     fn sample_entries(ch: char, name: &str, upem: u16) -> Vec<GlyphEntry> {
@@ -248,6 +248,7 @@ mod tests {
     #[cfg(feature = "verify")]
     #[test]
     fn packs_otc_and_ttc_with_shared_table_dedup_and_read_fonts_roundtrip() {
+        use crate::build_ttf;
         let mut otf_opts = FontBuildOptions {
             metrics: FontMetrics::cff_default(),
             family_name: "BunsenMincho".into(),

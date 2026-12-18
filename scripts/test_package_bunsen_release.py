@@ -418,6 +418,9 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("v0.3.0 主な品質・設計改善", notes)
         self.assertIn("mincho-v8-bunsen", notes)
         self.assertIn("gothic-v5-bunsen", notes)
+        self.assertIn("vsindex=0/1", notes)
+        self.assertIn("PairPosFormat2", notes)
+        self.assertIn("ノノカギ", notes)
         self.assertIn("28 ルール / 28 カスタム部首", notes)
 
 
