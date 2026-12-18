@@ -1080,11 +1080,27 @@ pub fn polish_final_mincho_v2(
         (fixed, report) = crate::repair::repair_blobs_128(target, fixed, report, store, style);
     }
     if report.topology.errors() > 0 && initial_rep.topology.errors() > 0 {
-        let (direct, direct_report) =
+        let (mut direct, mut direct_report) =
             crate::repair::repair_topology(target, initial.clone(), initial_rep, store, style);
-        if direct_report.topology.errors() < report.topology.errors()
-            && direct_report.composite_score > report.composite_score
+        if direct_report.topology.errors() == 0
+            && (direct_report.max_extra_blob > 22 || direct_report.max_missing_blob > 18)
         {
+            (direct, direct_report) =
+                crate::repair::repair_blobs_128(target, direct, direct_report, store, style);
+        }
+        if (direct_report.topology.errors() < report.topology.errors()
+            && direct_report.composite_score > report.composite_score)
+            || is_better_polish_result(&report, &direct_report)
+        {
+            return (direct, direct_report);
+        }
+    } else if report.status != TriageStatus::HighConfidence
+        && initial_rep.topology.errors() == 0
+        && (initial_rep.max_extra_blob > 22 || initial_rep.max_missing_blob > 18)
+    {
+        let (direct, direct_report) =
+            crate::repair::repair_blobs_128(target, initial.clone(), initial_rep, store, style);
+        if is_better_polish_result(&report, &direct_report) {
             return (direct, direct_report);
         }
     }

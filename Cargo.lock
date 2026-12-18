@@ -4788,6 +4788,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "csv",
+ "image",
  "kurbo",
  "moji-glyph-io",
  "moji-kage-ai",
