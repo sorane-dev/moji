@@ -305,6 +305,74 @@ class TestGjVisualRepair(unittest.TestCase):
             self.assertEqual(synced_row["candidates"][0]["kage"], cat_row["kage"])
             self.assertEqual(synced_row["candidates"][0]["quality"], cat_row["quality"])
 
+    def test_expand_single_component_inline_preserves_wasm_score(self) -> None:
+        cat_path = REPO_ROOT / "crates/moji-kage-editor/public/gj-catalog.json"
+        cat = json.loads(cat_path.read_text(encoding="utf-8"))
+        deps = cat["dependencies"]
+        chosen: tuple[dict, dict, str] | None = None
+        for it in cat["items"]:
+            for e in vr.parse_kage_entries(it["kage"]):
+                if e["kind"] != "component":
+                    continue
+                exp = vr.expand_single_component_inline(it["kage"], e["idx"], deps)
+                if exp is not None:
+                    chosen = (it, e, exp)
+                    break
+            if chosen is not None:
+                break
+
+        self.assertIsNotNone(chosen)
+        assert chosen is not None
+        item, comp_entry, expanded_kage = chosen
+        fn = item["figure_name"]
+        comp_name = comp_entry["raw"].split(":")[7]
+        self.assertTrue(comp_name)
+        before_comp_count = sum(1 for e in vr.parse_kage_entries(item["kage"]) if e["kind"] == "component")
+        after_comp_count = sum(1 for e in vr.parse_kage_entries(expanded_kage) if e["kind"] == "component")
+        self.assertLess(after_comp_count, before_comp_count)
+
+        res = vr._eval_batches(
+            cat_path,
+            [
+                {"figure_name": fn, "kage": item["kage"]},
+                {"figure_name": fn, "kage": expanded_kage},
+            ],
+            batch_size=10,
+            include_images=False,
+            run_gothic=False,
+        )
+        orig_q = res[0]["after"]
+        exp_q = res[1]["after"]
+        self.assertEqual(exp_q["topology"], orig_q["topology"])
+        self.assertLessEqual(abs(float(exp_q["iou"]) - float(orig_q["iou"])), 1e-4)
+
+    def test_generate_entry_candidates_allow_drop(self) -> None:
+        kage = "$".join(
+            [
+                "99:0:0:10:10:90:90:comp_a",
+                "1:0:2:20:40:180:40",
+                "1:22:7:100:20:100:180",
+                "1:0:2:40:140:160:140",
+            ]
+        )
+        entries = vr.parse_kage_entries(kage)
+        comp_entry = entries[0]
+        stroke_entry = entries[1]
+
+        no_drop = vr._generate_entry_candidates(kage, stroke_entry, allow_drop=False)
+        self.assertFalse(any(desc.endswith(" drop") for desc, _ in no_drop))
+
+        with_drop = vr._generate_entry_candidates(kage, stroke_entry, allow_drop=True)
+        drops = [(desc, nk) for desc, nk in with_drop if desc == "[1] drop"]
+        self.assertEqual(len(drops), 1)
+        self.assertEqual(
+            drops[0][1],
+            "99:0:0:10:10:90:90:comp_a$1:22:7:100:20:100:180$1:0:2:40:140:160:140",
+        )
+
+        comp_drop = vr._generate_entry_candidates(kage, comp_entry, allow_drop=True)
+        self.assertFalse(any(desc.endswith(" drop") for desc, _ in comp_drop))
+
 
 if __name__ == "__main__":
     unittest.main()
