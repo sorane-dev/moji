@@ -17,6 +17,7 @@ moji-kage-eval.workspace = true
 moji-kage-font = { workspace = true }
 moji-glyph-io = { workspace = true, features = ["native-io"] }
 moji-kage-ai = { workspace = true, features = ["native", "burn-ml"] }
+image = { workspace = true }
 kurbo = { workspace = true }
 ttf-parser = { workspace = true }
 clap = { workspace = true }
