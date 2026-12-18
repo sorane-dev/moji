@@ -259,6 +259,148 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             self.assertIn("GJ-2026-12-18.3", notes_txt)
             self.assertIn("Bunsen Pan-CJK Fonts v0.2.0", notes_txt)
 
+    def test_v020_release_ingests_intrinsic_audit_and_build_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            orig = root / "originals"
+            stage = root / "stage"
+            out = root / "release"
+
+            repo.mkdir()
+            (repo / "LICENSE").write_text("MIT OR Apache-2.0\n", encoding="utf-8")
+            (repo / "LICENSE-MIT").write_text("MIT LICENSE TEXT\n", encoding="utf-8")
+            (repo / "LICENSE-APACHE").write_text("APACHE 2.0 TEXT\n", encoding="utf-8")
+
+            gw_dir = orig / "glyphwiki"
+            gw_dir.mkdir(parents=True)
+            with tarfile.open(gw_dir / "dump.tar.gz", "w:gz") as tf:
+                ti = tarfile.TarInfo("LICENSE.txt")
+                lic = b"GlyphWiki"
+                ti.size = len(lic)
+                tf.addfile(ti, io.BytesIO(lic))
+            ulic_dir = orig / "unicode-license"
+            ulic_dir.mkdir(parents=True)
+            (ulic_dir / "license.txt").write_text("UNICODE\n", encoding="utf-8")
+
+            for rel in (
+                "mincho-pancjk/BunsenMincho-PanCJK.otc",
+                "gothic-pancjk/BunsenGothic-PanCJK.otc",
+                "mincho-pancjk-vf/BunsenMincho-PanCJK-VF.otc",
+                "gothic-pancjk-vf/BunsenGothic-PanCJK-VF.otc",
+                "mincho-pancjk/BunsenMincho-MJ.woff2",
+                "mincho-pancjk/BunsenMincho-GJ.woff2",
+                "mincho-pancjk/BunsenMincho-EX.woff2",
+                "mincho-pancjk-vf/BunsenMincho-MJ-VF.woff2",
+                "mincho-pancjk-vf/BunsenMincho-GJ-VF.woff2",
+                "mincho-pancjk-vf/BunsenMincho-EX-VF.woff2",
+                "gothic-pancjk/BunsenGothic-MJ.woff2",
+                "gothic-pancjk/BunsenGothic-GJ.woff2",
+                "gothic-pancjk/BunsenGothic-EX.woff2",
+                "gothic-pancjk-vf/BunsenGothic-MJ-VF.woff2",
+                "gothic-pancjk-vf/BunsenGothic-GJ-VF.woff2",
+                "gothic-pancjk-vf/BunsenGothic-EX-VF.woff2",
+            ):
+                p = stage / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"stub")
+
+            (stage / "mincho-pancjk" / "manifest-pancjk.json").write_text(
+                json.dumps(
+                    {
+                        "preset_name": "mincho-v7-bunsen",
+                        "parts_profile": "bunsen-aesthetic",
+                        "finish_mode": "book",
+                        "finish_feet": True,
+                        "finish_crossbar": True,
+                        "latin_metrics": "proportional",
+                        "volumes": [{"version_str": "Version 0.2.0"}],
+                        "pancjk_coverage": {"unicode_cjk_ideographs_covered": 102999},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (stage / "gothic-pancjk" / "manifest-pancjk.json").write_text(
+                json.dumps({"preset_name": "gothic-v4", "parts_profile": "bunsen-aesthetic"}),
+                encoding="utf-8",
+            )
+            (stage / "mincho-pancjk-vf" / "manifest-pancjk-mj-vf.json").write_text(
+                json.dumps({"finish_mode": "book", "finish_feet": True, "finish_crossbar": True}),
+                encoding="utf-8",
+            )
+
+            audit_dir = stage / "intrinsic-audit"
+            audit_dir.mkdir(parents=True)
+            for name, style in (
+                ("mincho-static_mj.json", "mincho"),
+                ("mincho-vf_mj.json", "mincho"),
+                ("gothic-static_mj.json", "gothic"),
+            ):
+                (audit_dir / name).write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 1,
+                            "mode": "font",
+                            "style": style,
+                            "target_count": 400,
+                            "overall_score": 81.25,
+                            "axes": [
+                                {"id": "structure", "score": 98.0},
+                                {"id": "legibility", "score": 60.5},
+                                {"id": "outline_hygiene", "score": 99.9},
+                            ],
+                            "font_tables": {
+                                "version_str": "Version 0.2.0",
+                                "font_revision": 0.2,
+                                "draw_errors": 0,
+                                "hinted_errors": 0,
+                            },
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            manifest = pkg.build_release(
+                version="bunsen-v0.2.0",
+                stage_dir=stage,
+                originals_dir=orig,
+                out_dir=out,
+                repo_root=repo,
+                commit="abcdef1234567",
+                prerelease=False,
+            )
+            self.assertEqual(manifest["build_config"]["mincho_preset"], "mincho-v7-bunsen")
+            self.assertEqual(manifest["build_config"]["parts_profile"], "bunsen-aesthetic")
+            self.assertEqual(manifest["build_config"]["version_str"], "Version 0.2.0")
+            self.assertEqual(len(manifest["intrinsic_audit"]), 3)
+
+            with zipfile.ZipFile(out / "BunsenMincho-PanCJK-OTC-v0.2.0.zip", "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn(
+                    "BunsenMincho-PanCJK-OTC-v0.2.0/manifests/intrinsic-audit/mincho-static_mj.json",
+                    names,
+                )
+                self.assertNotIn(
+                    "BunsenMincho-PanCJK-OTC-v0.2.0/manifests/intrinsic-audit/mincho-vf_mj.json",
+                    names,
+                )
+            with zipfile.ZipFile(out / "BunsenMincho-PanCJK-WOFF2-v0.2.0.zip", "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn(
+                    "BunsenMincho-PanCJK-WOFF2-v0.2.0/manifests/intrinsic-audit/mincho-static_mj.json",
+                    names,
+                )
+                self.assertIn(
+                    "BunsenMincho-PanCJK-WOFF2-v0.2.0/manifests/intrinsic-audit/mincho-vf_mj.json",
+                    names,
+                )
+
+            notes_txt = (out / "RELEASE-NOTES.md").read_text(encoding="utf-8")
+            self.assertIn("v0.2.0 主な品質・設計改善", notes_txt)
+            self.assertIn("7 軸独立品質監査サマリー", notes_txt)
+            self.assertIn("mincho-static_mj", notes_txt)
+            self.assertIn("81.25", notes_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

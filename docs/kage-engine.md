@@ -1036,3 +1036,35 @@ Unicode 18.0.0（Ext J 含む）の全漢字・CJK 補助ブロック・IVD 全 
     - Face 1 (`GJ`): Plane-16 PUP (`U+100000`〜) の実ビットマップ描画を確認。
     - Face 2 (`EX`): CJK 統合拡張 A〜J・互換・補助 23 ブロック（EX 単独 22 ブロック + MJ/EX 和集合 23/23 全網羅）および EX 基底 IVD `274` 件の実描画を確認。両 VF OTC 全 3 フェイスについて `wght 300/350/400/500/600/700` 全段階の厳密単調インク増加を確認。
   - **実機 Google Chrome (`--headless=new` CDP)**: 全 12 WOFF2 フェイスを CSS 3 フェイスフォールバック構成（Ext A..J・補助ブロック・Plane-16 PUP・全 6 コレクション IVD・SVS・EX 基底 IVS・`wght 300..700`・`vertical-rl`）でロードし、`loadedCount = 12`, `badCount = 0`, **`OTS_ERROR_COUNT = 0`** および実描画スクリーンショットを視覚確認した。
+
+
+---
+
+## v0.2.0 品質・圧縮・リリース基盤強化（Axes 1–5）
+
+`bunsen-v0.1.x` から `bunsen-v0.2.0` に向け、OpenType バージョニング統合・参照フリー 7 軸品質監査（Axis 5）、コンパクトバイナリ仕上げコーデックと Bold/4-Master VF コンテクスチュアル仕上げ（Axis 1）、CFF1 アウトライン衛生と 4-pass ネストサブルーチン圧縮（Axis 2）、`mincho-v7-bunsen` 仮名調整・欧文ベースライン正規化・`bunsen-aesthetic` 共通部首修復（Axis 3）、およびモジュール構造整理・リリース 7 軸ゲート（Axis 4）を段階的に統合した。
+
+### 1. Axis 5: 統一バージョニングと参照フリー 7 軸独立品質評価（PR #89）
+- **OpenType バージョン統一 ([`mod.rs`](../crates/moji-kage-cli/src/build_font/mod.rs), [`build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh), [`.github/workflows/release-fonts.yml`](../.github/workflows/release-fonts.yml))**: `parse_font_revision_from_version_str` / `resolve_font_revision` により、`--version-str "Version 0.2.0"` を指定した Static / Variable ビルドで OpenType `name` ID 5 と `head.fontRevision`（`0.2`）を同時設定する。
+- **7 軸独立品質ゲート ([`intrinsic.rs`](../crates/moji-kage-eval/src/intrinsic.rs), [`specimen.rs`](../crates/moji-kage-eval/src/specimen.rs), [`intrinsic_cmd.rs`](../crates/moji-kage-cli/src/intrinsic_cmd.rs))**: 外部基準フォントに依存せず、構造整合（T字隙間・カウンター漏れ）・微細可読性（48/24/16px 開口保持）・タイポグラフィ濃度均衡・ファミリー一貫性（`--check-weights` 単調性と VF 互換）・組版/約物/欧文/IVS（SFNT テーブル要約含む）・アウトライン衛生・KAGE 作字技巧の 7 軸を評価する `moji-kage intrinsic-audit`（KAGE モード / コンパイル済み `--font --face-index` モード、JSON/SVG 出力、`--compare-baseline --fail-on-regression`）を導入した。
+  - AI-GJ カタログ N=200 `--check-weights` ベースライン実測: `overall 78.59`（`structure=70.20, legibility=68.95, color_balance=85.62, consistency=79.97, typesetting=100.00, outline_hygiene=96.30, kage_craft=49.11`）。
+
+### 2. Axis 1: バイナリ仕上げコーデックと Bold / 4-Master VF 同期仕上げ（PR #90）
+- **コンパクトバイナリコーデック `MKFP` / `MKFF` / `MKFC` ([`build.rs`](../crates/moji-kage-engine/build.rs), [`codec.rs`](../crates/moji-kage-engine/src/finish/codec.rs))**: `book`/`wide`/`feet`/`crossbar` モデルをビルド時にバイナリ化し、`Vec<Vec<...>>` を連続配列推論へ平坦化した（`book`: `1,081,415 B -> 210,269 B` [`5.14x`], `wide`: `1,081,284 B -> 210,269 B` [`5.14x`], `feet`: `41,646 B -> 16,425 B` [`2.54x`], `crossbar`: `37,817 B -> 15,142 B` [`2.50x`]）。
+- **Bold (700) ＆ 4-Master VF 同期仕上げ ([`variable.rs`](../crates/moji-kage-engine/src/variable.rs), [`weight.rs`](../crates/moji-kage-cli/src/weight.rs))**: `w = 2`（実効特徴座標 `1.5`）および `wght 300/400/500/700` 全 4 マスターへポイント互換性判定（`paths_are_compatible`）付きのコンテクスチュアル仕上げを適用した（`--set ex` 検証で Static Bold `overall=88.80`, VF `overall=85.71`, `incompatible_parts=0`, `draw_err=0`, `font_revision=0.2000`）。
+
+### 3. Axis 2: CFF1 アウトライン衛生と 4-Pass ネストサブルーチン圧縮（PR #91）
+- **単一マスター CFF1 衛生最適化 ([`cff_simplify.rs`](../crates/moji-kage-font/src/cff_simplify.rs), [`cff.rs`](../crates/moji-kage-font/src/cff.rs))**: `cff2.rs` 側の VF マスター同期パスを保持したまま、CFF1 量子化後に極小ハンドル吸着（`snap_quant_handles`）・ヘアピン折返し除去（`collapse_quant_hairpins`）・最重コスト直線後への輪郭開始位置回転（`canonicalize_quant_contour_start`）・ヒントマスクグループ別最近傍輪郭並べ替え（`reorder_contours_and_hints`）を実施。
+- **4-Pass ネストサブルーチン化 ([`cff_subr.rs`](../crates/moji-kage-font/src/cff_subr.rs))**: `MAX_SUBR_LEN=48`, `MAX_PASSES=4`, `MAX_CALL_DEPTH=6`（OTS 上限 `33,899` 維持）へ拡張し、生存サブルーチン本体も再帰走査する。
+  - **500-GJ Bold OTF 実測**: `245,832 B -> 237,056 B`（`-8,776 B`, **`-3.57%`**）、`lsubrs 472 -> 239`、`hintmasks 3,018 (10,059 B) -> 1,918 (6,391 B)`、`intrinsic-audit` `overall 94.80 -> 94.87 (+0.07) [PASS]`, `outline_hygiene 97.47 -> 97.88 (+0.41)`（`spikes 105 -> 88`, `tiny_seg 5 -> 3`）, parity `mean=0.9907 min=0.9539`。
+
+### 4. Axis 3: `mincho-v7-bunsen` 仮名調整・欧文ベースライン正規化・`bunsen-aesthetic`（PR #92）
+- **仮名フレーミング (`presets/mincho-v7-bunsen.json`)**: 中性デフォルトの `kana_scale_x/y=0.96`, `kana_width_ratio=1.14`, `small_kana_scale=0.97` を [`params.rs`](../crates/moji-kage-engine/src/params.rs)・[`analyze.rs`](../crates/moji-kage-engine/src/analyze.rs)・[`mincho.rs`](../crates/moji-kage-engine/src/mincho.rs)・[`styled.rs`](../crates/moji-kage-engine/src/styled.rs)・[`variable.rs`](../crates/moji-kage-engine/src/variable.rs) に導入し、`is_fullwidth_kana_topology`（`topo.is_calligraphic_kana && topo.base_bbox[2] > 112.0`）により半角欧文（`g`, `c`, `s` 等）への誤適用を防止。
+- **欧文ベースライン正規化 ([`latin.rs`](../crates/moji-kage-cli/src/build_font/latin.rs))**: Static・4-Master VF 双方の `--latin-metrics proportional` でフラット底辺を `y_em=0`、丸字形を `-7 EM` 光学オーバーシュートへ統一（`halfwidth` は無変更）。
+- **`bunsen-aesthetic` 共通部首プロファイル ([`part-substitution-profiles.json`](../data/part-substitution-profiles.json))**: `approved-tgap`（3 ルール）に共通部首 5 件（`u25ad7-03`, `u91d2-01`, `u27fb7-01`, `u571f-01`, `u7cf8-01`）を加えた計 8 ルール / 8 カスタム部首を [`build_bunsen_fonts.sh`](../scripts/build_bunsen_fonts.sh) の既定設定へ配線。
+  - **A/B 実測**: Global KAGE（N=400, `--check-weights`）で Mincho `78.31 -> 78.40 (+0.09) [PASS]`・Gothic `82.73 -> 82.73 [PASS]`、Compiled MJ OTF（1,200字, `cmap=1224`）で Static `79.18 -> 80.17 (+0.99) [PASS]`（`structure 97.00 -> 98.00`, `legibility 48.53 -> 54.14`）・4-Master VF `79.00 -> 80.01 (+1.01) [PASS]`（`incompatible_parts=0`, `sampled_draw_errors=0`）。
+
+### 5. Axis 4: 構造整理・デプロイ耐性・リリース 7 軸品質ゲート（PR 5）
+- [`optical::draw`](../crates/moji-kage-engine/src/optical.rs) を [`mincho_params_with_controls`](../crates/moji-kage-engine/src/variable.rs) へ共通化し、`crates/moji-kage-cli/src/build_font.rs`（7,134 行）を [`crates/moji-kage-cli/src/build_font/`](../crates/moji-kage-cli/src/build_font/mod.rs)（`mod`, `targets`, `latin`, `vertical`, `static_volume`, `variable_volume`, `verify`, `tests`）へ機能別分割。
+- [`scripts/score_gj_catalog.mjs`](../scripts/score_gj_catalog.mjs) にハイフン付きプリセット名検証と非回帰ゲート付き `--refresh-dist` を追加。
+- [`.github/workflows/release-fonts.yml`](../.github/workflows/release-fonts.yml) と [`scripts/package_bunsen_release.py`](../scripts/package_bunsen_release.py) に全 4 OTC × 3 フェイス（計 12 フェイス）の `intrinsic-audit` リリースゲートおよびビルド設定・監査結果バンドル統合を実装。
