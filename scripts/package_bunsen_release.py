@@ -235,6 +235,38 @@ def format_mib(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} MiB"
 
 
+def summarize_ai_gj_catalog(repo_root: Path) -> dict | None:
+    cat_path = repo_root / "crates" / "moji-kage-editor" / "public" / "gj-catalog.json"
+    if not cat_path.is_file():
+        return None
+    doc = json.loads(cat_path.read_text(encoding="utf-8"))
+    items = doc.get("items") or []
+    total = len(items)
+    if total == 0:
+        return None
+    hc = sum(1 for it in items if it.get("reviewer_status") == "high_confidence")
+    nr = sum(1 for it in items if it.get("reviewer_status") == "needs_review")
+    ab = sum(1 for it in items if it.get("reviewer_status") == "abstain")
+    topo = sum(
+        1
+        for it in items
+        if (it.get("quality", {}).get("topology") or {}).get("missing_marks", 0)
+        + (it.get("quality", {}).get("topology") or {}).get("opened_counters", 0)
+        + (it.get("quality", {}).get("topology") or {}).get("new_counters", 0)
+        > 0
+    )
+    mean_iou = sum(float(it["quality"]["iou"]) for it in items) / total
+    return {
+        "phase": doc.get("generated_phase") or "unknown",
+        "total": total,
+        "high_confidence": hc,
+        "needs_review": nr,
+        "abstain": ab,
+        "topo_errors": topo,
+        "mean_iou": round(mean_iou, 6),
+    }
+
+
 def build_release(
     *,
     version: str,
@@ -243,10 +275,12 @@ def build_release(
     out_dir: Path,
     repo_root: Path,
     commit: str | None = None,
+    prerelease: bool = True,
 ) -> dict:
     short_ver = short_version_tag(version)
     commit_sha = detect_git_commit(repo_root, commit)
     out_dir.mkdir(parents=True, exist_ok=True)
+    ai_gj = summarize_ai_gj_catalog(repo_root)
 
     license_main = (repo_root / "LICENSE").read_bytes()
     license_mit = (repo_root / "LICENSE-MIT").read_bytes()
@@ -435,11 +469,13 @@ def build_release(
         "schema_version": 1,
         "tag": version,
         "short_version": short_ver,
+        "prerelease": prerelease,
         "commit": commit_sha,
         "unicode_version": "18.0.0",
         "ivd_version": "2026-08-03",
         "glyphwiki_snapshot": "2026-12-11T17:01:45Z",
         "coverage": coverage,
+        **({"ai_gj_catalog": ai_gj} if ai_gj is not None else {}),
         "archives": archives_meta,
         "fonts": fonts_meta,
     }
@@ -463,6 +499,8 @@ def build_release(
         commit_sha=commit_sha,
         coverage=coverage,
         archives_meta=archives_meta,
+        prerelease=prerelease,
+        ai_gj=ai_gj,
     )
     (out_dir / "RELEASE-NOTES.md").write_text(notes, encoding="utf-8")
     return manifest
@@ -475,6 +513,8 @@ def render_release_notes(
     commit_sha: str,
     coverage: dict,
     archives_meta: list[dict],
+    prerelease: bool = True,
+    ai_gj: dict | None = None,
 ) -> str:
     ideo_cov = coverage.get("unicode_cjk_ideographs_covered", 102999)
     ideo_tot = coverage.get("unicode_cjk_ideographs_total", 102999)
@@ -498,11 +538,26 @@ def render_release_notes(
         )
     table = "\n".join(rows)
 
-    return f"""## Bunsen Pan-CJK Fonts {short_ver} (Pre-release)
+    title_suffix = " (Pre-release)" if prerelease else ""
+    kind_ja = "プレリリースです。" if prerelease else "リリースです。"
+    kind_en = "Pre-release" if prerelease else "Release"
+    ai_gj_section = ""
+    if ai_gj is not None:
+        ai_gj_section = (
+            f"\n### AI 補完 GJ カタログ品質 ({ai_gj['phase']})\n"
+            f"- **AI 補完 `{ai_gj['total']:,}` 字**: "
+            f"高信頼 (`HighConfidence`) **`{ai_gj['high_confidence']:,}`** ・ "
+            f"要確認 (`NeedsReview`) **`{ai_gj['needs_review']:,}`** ・ "
+            f"保留 (`Abstain`) `{ai_gj['abstain']:,}` ・ "
+            f"トポロジーエラー **`{ai_gj['topo_errors']:,}`** ・ "
+            f"平均 IoU **`{ai_gj['mean_iou']:.4f}`**\n"
+        )
 
-[文選明朝 (Bunsen Mincho)](https://github.com/sorane-dev/moji) ・文選ゴシック (Bunsen Gothic) の **Unicode 18.0 Pan-CJK 全漢字 3 フェイス OpenType Collection (`MJ` + `GJ` + `EX`)** 初回プレリリースです。
-Stage 24 実装（コミット `{commit_sha[:7]}`）のクリーンルーム Rust KAGE エンジンでコンパイルしました。
+    return f"""## Bunsen Pan-CJK Fonts {short_ver}{title_suffix}
 
+[文選明朝 (Bunsen Mincho)](https://github.com/sorane-dev/moji) ・文選ゴシック (Bunsen Gothic) の **Unicode 18.0 Pan-CJK 全漢字 3 フェイス OpenType Collection (`MJ` + `GJ` + `EX`)** {kind_ja}
+クリーンルーム Rust KAGE エンジン（コミット `{commit_sha[:7]}`）でコンパイルしました。
+{ai_gj_section}
 ### 収録範囲（Unicode 18.0.0 + IVD 2026-08-03 + 行政事務標準文字 PUP）
 - **CJK 統合・互換漢字**: **`{ideo_cov:,} / {ideo_tot:,}` (100.0%)** — BMP・Ext A〜J・Compat・Compat Supplement
 - **CJK 補助ブロック**: **`{aux_cov:,} / {aux_tot:,}` (100.0%)** — 部首補助・康熙部首・IDS・CJK 記号・漢文・CJK 筆画・カタカナ拡張・変体仮名/仮名補助 (`U+1B000..U+1B16F`)
@@ -538,13 +593,28 @@ Stage 24 実装（コミット `{commit_sha[:7]}`）のクリーンルーム Rus
 
 ---
 
-*English summary: Pre-release `{version}` packages Static Regular and Variable `CFF2` (`wght` 300–700) 3-face Pan-CJK OpenType Collections (`BunsenMincho-PanCJK*.otc`, `BunsenGothic-PanCJK*.otc`) and WOFF 2.0 WebFont bundles covering 102,999 Unicode 18.0 CJK ideographs, 787 auxiliary characters, 1,002 SVS, 29,642 IVD sequences (all 6 collections), and 9,421 Plane-16 PUP glyphs (125,902 glyphs per OTC). Verify downloads with `sha256sum -c SHA256SUMS.txt`.*
+*English summary: {kind_en} `{version}` packages Static Regular and Variable `CFF2` (`wght` 300–700) 3-face Pan-CJK OpenType Collections (`BunsenMincho-PanCJK*.otc`, `BunsenGothic-PanCJK*.otc`) and WOFF 2.0 WebFont bundles covering 102,999 Unicode 18.0 CJK ideographs, 787 auxiliary characters, 1,002 SVS, 29,642 IVD sequences (all 6 collections), and 9,421 Plane-16 PUP glyphs (125,902 glyphs per OTC). Verify downloads with `sha256sum -c SHA256SUMS.txt`.*
 """
+
+
+def parse_bool_flag(raw: str) -> bool:
+    val = raw.strip().lower()
+    if val in ("true", "1", "yes", "on"):
+        return True
+    if val in ("false", "0", "no", "off"):
+        return False
+    raise argparse.ArgumentTypeError(f"Expected boolean true/false, got {raw!r}")
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.1.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.2.0)")
+    p.add_argument(
+        "--prerelease",
+        type=parse_bool_flag,
+        default=True,
+        help="Whether this GitHub Release is a pre-release (true/false)",
+    )
     p.add_argument(
         "--stage-dir",
         type=Path,
@@ -582,6 +652,7 @@ def main() -> None:
         out_dir=args.out,
         repo_root=args.repo_root,
         commit=args.commit,
+        prerelease=args.prerelease,
     )
     print(
         f"Packaged {manifest['tag']} ({len(manifest['archives'])} archives, "

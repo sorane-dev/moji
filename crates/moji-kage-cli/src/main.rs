@@ -2,6 +2,7 @@ mod ai_catalog;
 mod build_font;
 mod export_site;
 mod gpos_gen;
+mod intrinsic_cmd;
 mod kage_overlay;
 mod parts_profile;
 mod pancjk;
@@ -15,7 +16,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use moji_kage_engine::{
-    GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_gothic_glyph,
+    FontStyle, GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_gothic_glyph,
     to_svg_document,
 };
 use moji_kage_eval::gothic::{
@@ -477,6 +478,45 @@ enum Command {
         /// Ordered input font paths (`.otf`/`.ttf`)
         #[arg(required = true)]
         inputs: Vec<PathBuf>,
+    },
+    /// Reference-free 7-axis intrinsic quality audit (KAGE definitions or compiled font)
+    IntrinsicAudit {
+        #[arg(long)]
+        dump: Option<PathBuf>,
+        #[arg(long)]
+        ai_catalog: Option<PathBuf>,
+        #[arg(long)]
+        overlay_kage: Option<PathBuf>,
+        #[arg(long)]
+        parts_config: Option<PathBuf>,
+        #[arg(long)]
+        parts_profile: Option<String>,
+        #[arg(long)]
+        font: Option<PathBuf>,
+        #[arg(long, default_value_t = 0)]
+        face_index: u32,
+        #[arg(long, value_enum, default_value_t = CliStyle::Mincho)]
+        style: CliStyle,
+        #[arg(long)]
+        params: Option<PathBuf>,
+        #[arg(long, default_value_t = 600)]
+        max_glyphs: usize,
+        #[arg(long, default_value_t = 120)]
+        aperture_limit: usize,
+        #[arg(long, default_value_t = false)]
+        check_weights: bool,
+        #[arg(long)]
+        out_json: Option<PathBuf>,
+        #[arg(long)]
+        out_svg: Option<PathBuf>,
+        #[arg(long)]
+        compare_baseline: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        fail_on_regression: bool,
+        #[arg(long, default_value_t = 0.5)]
+        max_overall_drop: f64,
+        #[arg(long, default_value_t = 1.5)]
+        max_axis_drop: f64,
     },
 }
 
@@ -1956,6 +1996,60 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             inputs,
         } => {
             build_font::run_pack_otc(&inputs, &out, verify)?;
+        }
+        Command::IntrinsicAudit {
+            dump,
+            ai_catalog,
+            overlay_kage,
+            parts_config,
+            parts_profile,
+            font,
+            face_index,
+            style,
+            params,
+            max_glyphs,
+            aperture_limit,
+            check_weights,
+            out_json,
+            out_svg,
+            compare_baseline,
+            fail_on_regression,
+            max_overall_drop,
+            max_axis_drop,
+        } => {
+            let (font_style, mincho, gothic) = match style {
+                CliStyle::Mincho => (
+                    FontStyle::Mincho,
+                    load_params(params.as_ref())?,
+                    GothicParams::default(),
+                ),
+                CliStyle::Gothic => (
+                    FontStyle::Gothic,
+                    MinchoParams::default(),
+                    load_gothic_params(params.as_ref())?,
+                ),
+            };
+            intrinsic_cmd::run_intrinsic_audit(intrinsic_cmd::IntrinsicAuditArgs {
+                dump,
+                ai_catalog,
+                overlay_kage,
+                parts_config,
+                parts_profile,
+                font,
+                face_index,
+                style: font_style,
+                mincho,
+                gothic,
+                max_glyphs,
+                aperture_limit,
+                check_weights,
+                out_json,
+                out_svg,
+                compare_baseline,
+                fail_on_regression,
+                max_overall_drop,
+                max_axis_drop,
+            })?;
         }
     }
     Ok(())

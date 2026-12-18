@@ -19,6 +19,7 @@ moji-kage-font = { workspace = true, features = ["parallel", "verify-raster"] }
 moji-kage-format = { workspace = true, default-features = true }
 png.workspace = true
 rayon.workspace = true
+read-fonts.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 skrifa.workspace = true

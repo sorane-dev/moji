@@ -1402,6 +1402,56 @@ fn maybe_write_woff2(
     Ok((Some(woff2_path.display().to_string()), Some(woff2_bytes.len())))
 }
 
+pub fn parse_font_revision_from_version_str(version_str: &str) -> Option<f64> {
+    for raw in version_str.split(|c: char| c.is_whitespace() || matches!(c, '/' | ',' | ';')) {
+        let bare = raw.trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']'));
+        let bare = bare.strip_prefix("bunsen-").unwrap_or(bare);
+        let bare = bare
+            .strip_prefix('v')
+            .or_else(|| bare.strip_prefix('V'))
+            .unwrap_or(bare);
+        let mut parts = bare.split('.');
+        let (Some(maj_s), Some(min_s)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        let pat_s = parts.next();
+        if parts.next().is_some() {
+            continue;
+        }
+        if maj_s.is_empty()
+            || min_s.is_empty()
+            || !maj_s.bytes().all(|b| b.is_ascii_digit())
+            || !min_s.bytes().all(|b| b.is_ascii_digit())
+            || pat_s.is_some_and(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
+        {
+            continue;
+        }
+        let major: u32 = maj_s.parse().ok()?;
+        let minor: u32 = min_s.parse().ok()?;
+        let patch: u32 = pat_s.and_then(|p| p.parse().ok()).unwrap_or(0);
+        let rev = if minor < 10 {
+            major as f64 + (minor as f64) * 0.1 + (patch.min(99) as f64) * 0.001
+        } else {
+            major as f64 + (minor.min(999) as f64) * 0.001
+        };
+        return Some(rev);
+    }
+    None
+}
+
+fn resolve_font_revision(style: CliStyle, version_str: &str, explicit: bool) -> f64 {
+    let default_rev = match style {
+        CliStyle::Mincho => 0.5,
+        CliStyle::Gothic => 0.3,
+    };
+    if explicit {
+        parse_font_revision_from_version_str(version_str).unwrap_or(default_rev)
+    } else {
+        default_rev
+    }
+}
+
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn build_single_volume(
     store: &MemoryGlyphStore,
@@ -1431,6 +1481,69 @@ fn build_single_volume(
     version_str: String,
     remove_overlaps: bool,
     verify: bool,
+) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
+    build_single_volume_with_revision(
+        store,
+        ai_frozen,
+        active_profile,
+        validation_diagnostics,
+        render_cfg,
+        style,
+        format,
+        tt_hinting,
+        cff_hinting,
+        cff_keying,
+        cff_simplify,
+        cff_subroutinize,
+        woff2,
+        woff2_quality,
+        vertical,
+        gpos_mode,
+        latin_metrics,
+        set_kind,
+        volume_name,
+        out_ttf,
+        targets,
+        unmatched_count,
+        family_en,
+        family_ja,
+        version_str,
+        remove_overlaps,
+        verify,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_single_volume_with_revision(
+    store: &MemoryGlyphStore,
+    ai_frozen: Option<&MemoryGlyphStore>,
+    active_profile: Option<&ResolvedPartProfile>,
+    validation_diagnostics: &[ProfileDiagnostic],
+    render_cfg: &StyleRenderConfig,
+    style: CliStyle,
+    format: CliFontFormat,
+    tt_hinting: CliTrueTypeHinting,
+    cff_hinting: CliCffHinting,
+    cff_keying: CliCffKeying,
+    cff_simplify: bool,
+    cff_subroutinize: bool,
+    woff2: bool,
+    woff2_quality: u8,
+    vertical: CliVerticalMode,
+    gpos_mode: CliGposMode,
+    latin_metrics: CliLatinMetrics,
+    set_kind: &str,
+    volume_name: &str,
+    out_ttf: Option<&Path>,
+    targets: Vec<GlyphTarget>,
+    unmatched_count: usize,
+    family_en: String,
+    family_ja: Option<String>,
+    version_str: String,
+    remove_overlaps: bool,
+    verify: bool,
+    font_revision_override: Option<f64>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let total_targets = targets.len();
@@ -1657,10 +1770,11 @@ fn build_single_volume(
         CliGposMode::None => moji_kage_font::GposSpec::default(),
     };
 
-    let (panose, font_revision) = match style {
+    let (panose, default_font_revision) = match style {
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
     };
+    let font_revision = font_revision_override.unwrap_or(default_font_revision);
     let (style_name, weight_class) = render_cfg.metadata();
     let font_opts = FontBuildOptions {
         weight_class,
@@ -2229,7 +2343,7 @@ fn collect_vertical_alternates_variable(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_single_variable_volume(
+fn build_single_variable_volume_with_revision(
     store: &MemoryGlyphStore,
     ai_frozen: Option<&MemoryGlyphStore>,
     active_profile: Option<&ResolvedPartProfile>,
@@ -2255,6 +2369,7 @@ fn build_single_variable_volume(
     family_ja: Option<String>,
     version_str: String,
     verify: bool,
+    font_revision_override: Option<f64>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let total_targets = targets.len();
@@ -2454,10 +2569,11 @@ fn build_single_variable_volume(
         CliGposMode::None => moji_kage_font::GposSpec::default(),
     };
 
-    let (panose, font_revision) = match style {
+    let (panose, default_font_revision) = match style {
         CliStyle::Mincho => ([2, 2, 5, 0, 0, 0, 0, 0, 0, 0], 0.5),
         CliStyle::Gothic => ([2, 11, 5, 0, 0, 0, 0, 0, 0, 0], 0.3),
     };
+    let font_revision = font_revision_override.unwrap_or(default_font_revision);
     let font_opts = FontBuildOptions {
         weight_class: 400,
         family_name: family_en.clone(),
@@ -2735,9 +2851,10 @@ fn build_volume_dispatch(
     version_str: String,
     remove_overlaps: bool,
     verify: bool,
+    font_revision_override: Option<f64>,
 ) -> Result<(VolumeManifest, Vec<u8>), Box<dyn std::error::Error>> {
     if let Some(vc) = var_cfg {
-        build_single_variable_volume(
+        build_single_variable_volume_with_revision(
             store,
             ai_frozen,
             active_profile,
@@ -2763,10 +2880,11 @@ fn build_volume_dispatch(
             family_ja,
             version_str,
             verify,
+            font_revision_override,
         )
     } else {
         let rc = render_cfg.expect("static StyleRenderConfig");
-        build_single_volume(
+        build_single_volume_with_revision(
             store,
             ai_frozen,
             active_profile,
@@ -2794,6 +2912,7 @@ fn build_volume_dispatch(
             version_str,
             remove_overlaps,
             verify,
+            font_revision_override,
         )
     }
 }
@@ -2922,10 +3041,13 @@ pub fn run_build_font(
         CliStyle::Mincho => "Version 0.6.0 (mincho-v6)",
         CliStyle::Gothic => "Version 0.4.0 (gothic-v4)",
     };
+    let explicit_version = args.version_str.is_some();
     let version_str = args
         .version_str
         .clone()
         .unwrap_or_else(|| default_version.to_string());
+    let font_revision_override =
+        explicit_version.then(|| resolve_font_revision(args.style, &version_str, true));
     let preset_name = args
         .params
         .as_ref()
@@ -3017,6 +3139,7 @@ pub fn run_build_font(
                 version_str.clone(),
                 args.remove_overlaps,
                 args.verify,
+                        font_revision_override,
             )?;
             volumes.push(vol);
             volume_blobs.push(blob);
@@ -3076,6 +3199,7 @@ pub fn run_build_font(
                     version_str,
                     args.remove_overlaps,
                     args.verify,
+                        font_revision_override,
                 )?;
                 volumes.push(vol);
                 volume_blobs.push(blob);
@@ -3141,6 +3265,7 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
+                        font_revision_override,
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -3208,6 +3333,7 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
+                        font_revision_override,
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -3283,6 +3409,7 @@ pub fn run_build_font(
                     version_str.clone(),
                     args.remove_overlaps,
                     args.verify,
+                        font_revision_override,
                 )?;
                 volumes.push(mj_vol);
                 volume_blobs.push(mj_blob);
@@ -3334,6 +3461,7 @@ pub fn run_build_font(
                     version_str,
                     args.remove_overlaps,
                     args.verify,
+                        font_revision_override,
                 )?;
                 volumes.push(gj_vol);
                 volume_blobs.push(gj_blob);
@@ -3434,6 +3562,7 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
+                        font_revision_override,
                     )?;
                     volumes.push(vol);
                     volume_blobs.push(blob);
@@ -3577,6 +3706,7 @@ pub fn run_build_font(
                     version_str.clone(),
                     args.remove_overlaps,
                     args.verify,
+                        font_revision_override,
                 )?;
                 volumes.push(mj_vol);
                 volume_blobs.push(mj_blob);
@@ -3624,6 +3754,7 @@ pub fn run_build_font(
                     version_str.clone(),
                     args.remove_overlaps,
                     args.verify,
+                        font_revision_override,
                 )?;
                 volumes.push(gj_vol);
                 volume_blobs.push(gj_blob);
@@ -3684,6 +3815,7 @@ pub fn run_build_font(
                         version_str.clone(),
                         args.remove_overlaps,
                         args.verify,
+                        font_revision_override,
                     )?;
                     volumes.push(ex_vol);
                     volume_blobs.push(ex_blob);
@@ -6382,6 +6514,102 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
         assert_eq!(packed_rep.total_glyphs, col_rep.total_glyphs);
 
         let _ = fs::remove_dir_all(&root_dir);
+    }
+
+    #[test]
+    fn parse_font_revision_from_version_str_handles_release_and_branch_tags() {
+        assert!((parse_font_revision_from_version_str("Version 0.2.0").unwrap() - 0.2).abs() < 1e-6);
+        assert!(
+            (parse_font_revision_from_version_str("Version 0.2.1 (mincho-v6)").unwrap() - 0.201)
+                .abs()
+                < 1e-6
+        );
+        assert!((parse_font_revision_from_version_str("bunsen-v0.2.0").unwrap() - 0.2).abs() < 1e-6);
+        assert!((parse_font_revision_from_version_str("Version 1.0.0").unwrap() - 1.0).abs() < 1e-6);
+        assert_eq!(parse_font_revision_from_version_str("invalid"), None);
+    }
+
+    #[test]
+    fn build_single_volume_with_explicit_version_records_name_id5_and_head_font_revision() {
+        use read_fonts::{FontRef, TableProvider, types::NameId};
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let mut store = MemoryGlyphStore::new();
+        store.insert("u4e00", "1:0:0:20:100:180:100");
+        let tick = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let out_dir =
+            std::env::temp_dir().join(format!("moji-version-test-{}-{tick}", std::process::id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        let out_otf = out_dir.join("versioned.otf");
+
+        let targets = vec![GlyphTarget {
+            post_name: "u4e00".into(),
+            kage_name: "u4e00".into(),
+            provenance: "glyph_list".into(),
+            base_cps: vec!['一'],
+            ivs_pairs: vec![],
+            ref_advance_width: 2048,
+        }];
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+        let rev = resolve_font_revision(CliStyle::Mincho, "Version 0.2.0", true);
+        let (_manifest, blob) = build_single_volume_with_revision(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            false,
+            9,
+            CliVerticalMode::Auto,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
+            "custom",
+            "TestVer",
+            Some(&out_otf),
+            targets,
+            0,
+            "Bunsen Version Test".into(),
+            None,
+            "Version 0.2.0".into(),
+            false,
+            true,
+            Some(rev),
+        )
+        .unwrap();
+        let _ = fs::remove_dir_all(&out_dir);
+
+        let font = FontRef::new(&blob).unwrap();
+        let head = font.head().unwrap();
+        let parsed_rev = f64::from(head.font_revision().to_f32());
+        assert!(
+            (parsed_rev - 0.2).abs() < 0.001,
+            "expected head.fontRevision ~= 0.2, got {parsed_rev}"
+        );
+        let name_tbl = font.name().unwrap();
+        let str_data = name_tbl.string_data();
+        let ver_names: Vec<String> = name_tbl
+            .name_record()
+            .iter()
+            .filter(|r| r.name_id() == NameId::VERSION_STRING)
+            .filter_map(|r| r.string(str_data).ok())
+            .map(|ns| ns.chars().collect())
+            .collect();
+        assert!(
+            ver_names.iter().any(|s| s == "Version 0.2.0"),
+            "missing Version 0.2.0 in name table: {ver_names:?}"
+        );
     }
 }
 
