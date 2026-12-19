@@ -2408,3 +2408,113 @@ fn mincho_v9_bunsen_and_gothic_v6_bunsen_presets_preserve_vf_compat_and_latin_gu
     }
 }
 
+#[test]
+fn mincho_v10_bunsen_kana_brush_latin_arch_and_vf_compat() {
+    use moji_kage_engine::variable::{MinchoMasterRenderer, paths_are_compatible};
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_format::expand_glyph;
+
+    // 1. Default MinchoParams preserves exact neutral values for v6 parity.
+    let def = MinchoParams::default();
+    assert_eq!(def.kana_cubic_ratio, 1.0);
+    assert_eq!(def.kana_contrast_boost, 0.0);
+    assert_eq!(def.joined_sweep_tip_ratio, 0.0);
+    assert_eq!(def.latin_width_ratio, 1.0);
+
+    // 2. Preset loads with expected Wave 1 tuning fields.
+    let m10_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v10-bunsen.json"))
+            .expect("parse mincho-v10-bunsen.json");
+    let m10: MinchoParams = serde_json::from_value(m10_json["params"].clone())
+        .expect("deserialize mincho-v10-bunsen params");
+    assert!(m10.joined_sweep_tip_ratio > 0.0);
+    assert!(m10.kana_cubic_ratio > 1.0);
+    assert!(m10.kana_contrast_boost > 0.0);
+    assert!(m10.latin_width_ratio > 1.0);
+
+    let mut store = sample_store();
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert("u3041", "99:0:0:19:39:179:199:u3042");
+    store.insert(
+        "u306e",
+        "2:7:8:86:41:100:46:101:60$2:32:8:101:54:81:134:52:150$6:32:8:56:148:37:159:24:132:30:99$6:32:7:29:102:35:69:60:43:103:39$6:7:8:82:42:130:34:167:54:171:99$6:32:7:171:96:175:149:136:168:114:174",
+    );
+    store.insert(
+        "u0030",
+        "6:32:7:18:100:17:57:33:32:52:32$6:32:7:18:100:17:143:33:168:52:168$6:32:7:82:100:83:143:67:168:48:168$6:32:7:82:100:83:57:67:32:48:32",
+    );
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+
+    // 3. Kana params do not affect halfwidth Latin u0067.
+    let m_kana_neutral = MinchoParams {
+        kana_scale_x: 1.0,
+        kana_scale_y: 1.0,
+        kana_offset_x: 0.0,
+        kana_offset_y: 0.0,
+        kana_width_ratio: 1.0,
+        small_kana_scale: 1.0,
+        kana_cubic_ratio: 1.0,
+        kana_contrast_boost: 0.0,
+        ..m10
+    };
+    let g_with = render_glyph(&store, "u0067", &RenderOptions { params: m10, ..Default::default() })
+        .unwrap()
+        .bounding_box();
+    let g_neutral = render_glyph(
+        &store,
+        "u0067",
+        &RenderOptions {
+            params: m_kana_neutral,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((g_with.x0 - g_neutral.x0).abs() < 1e-6 && (g_with.y1 - g_neutral.y1).abs() < 1e-6);
+
+    // 4. joined_sweep_tip_ratio increases ink coverage of u0030 joined arches.
+    let m_no_floor = MinchoParams {
+        joined_sweep_tip_ratio: 0.0,
+        ..m10
+    };
+    let area_with = render_glyph(&store, "u0030", &RenderOptions { params: m10, ..Default::default() })
+        .unwrap()
+        .area()
+        .abs();
+    let area_without = render_glyph(
+        &store,
+        "u0030",
+        &RenderOptions {
+            params: m_no_floor,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .area()
+    .abs();
+    assert!(
+        area_with > area_without,
+        "expected joined_sweep_tip_ratio to thicken u0030 arches: with={area_with}, without={area_without}"
+    );
+
+    // 5. 4-master VF compatibility across Kanji, Kana, and Latin.
+    let m_renderer = MinchoMasterRenderer::new(m10);
+    for gname in ["u6728-j", "u3042", "u3041", "u306e", "u0030", "u0067"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "Mincho v10 VF fallback_parts != 0 for {gname}");
+        for p in &mm.paths {
+            assert!(
+                paths_are_compatible(&mm.paths[mm.default_index], p),
+                "Mincho v10 VF incompatible path for {gname}"
+            );
+        }
+    }
+}
+

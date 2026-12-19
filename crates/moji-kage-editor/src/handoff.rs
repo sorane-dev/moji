@@ -40,9 +40,8 @@ pub fn parse_font_style(raw: &str) -> Option<FontStyle> {
         "gothic" | "gothic-v1" | "gothic-v2" | "gothic-v3" | "gothic-v4" | "gothic-v5"
         | "gothic-v5-bunsen" | "gothic-v6" | "gothic-v6-bunsen" => Some(FontStyle::Gothic),
         "mincho" | "mincho-v4" | "mincho-v5" | "mincho-v6" | "mincho-v7" | "mincho-v7-bunsen"
-        | "mincho-v8" | "mincho-v8-bunsen" | "mincho-v9" | "mincho-v9-bunsen" => {
-            Some(FontStyle::Mincho)
-        }
+        | "mincho-v8" | "mincho-v8-bunsen" | "mincho-v9" | "mincho-v9-bunsen" | "mincho-v10"
+        | "mincho-v10-bunsen" => Some(FontStyle::Mincho),
         _ => None,
     }
 }
@@ -318,6 +317,8 @@ mod tests {
         assert_eq!(parse_font_style("mincho-v8-bunsen"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v9"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("mincho-v9-bunsen"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v10"), Some(FontStyle::Mincho));
+        assert_eq!(parse_font_style("mincho-v10-bunsen"), Some(FontStyle::Mincho));
         assert_eq!(parse_font_style("unknown"), None);
 
         let gothic_payload = UrlImportPayload {
