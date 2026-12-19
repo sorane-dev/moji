@@ -7,17 +7,18 @@ use std::time::Instant;
 
 use clap::Args as ClapArgs;
 use moji_glyph_io::{
-    FontAlignMode, extract_acgjm_ttf_from_zip, extract_font_glyph_by_codepoint_opts,
-    rasterize_font_glyph_by_codepoint,
+    FontAlignMode, ScriptHint, build_target_glyph, extract_acgjm_ttf_from_zip,
+    extract_font_glyph_by_codepoint_opts, rasterize_font_glyph_by_codepoint,
 };
 use moji_kage_ai::eval::fast_energy_64;
 use moji_kage_ai::{
     DerivationStrategy, DerivedCandidate, QualityReport, TriageStatus, canonicalize_if_acceptable,
     derive_clean_base_ref, derive_skeleton_candidates, effective_rank_score, evaluate_cross_style,
     evaluate_kage, gothic_acute_and_valid, polish_final_mincho_v2, reabsorb_base_components,
+    repair_cross_style_junctions_and_counters,
 };
 use moji_kage_engine::{FontStyle, StyleParams, rasterize_doc_glyph};
-use moji_kage_format::doc::{expand_doc_glyph, parse_kage_doc, parse_kage_lossy};
+use moji_kage_format::doc::{KageEntry, expand_doc_glyph, parse_kage_doc, parse_kage_lossy};
 use moji_kage_format::{GlyphStore, MemoryGlyphStore};
 use rayon::prelude::*;
 use serde_json::json;
@@ -39,7 +40,7 @@ pub struct Args {
     #[arg(long)]
     pub glyphwiki_dump: PathBuf,
     /// Phase label to write to generated_phase when --write is set.
-    #[arg(long, default_value = "GJ-2026-12-19.1")]
+    #[arg(long, default_value = "GJ-2026-12-19.2")]
     pub phase: String,
     /// Optional comma-separated GJ figure_names for pilot runs (does not write unless --write).
     #[arg(long)]
@@ -56,6 +57,29 @@ pub struct Args {
     /// Log per-candidate acceptance and rejection reasons to stderr.
     #[arg(long)]
     pub debug_rejects: bool,
+    /// Skip purification passes on items already at P0 == 0 (still rescores all under 4-bit target).
+    #[arg(long)]
+    pub only_p0: bool,
+}
+
+/// Matches the bounded expansion check in `moji-kage-editor/src/review_engine.rs`.
+fn checked_worker_budget(
+    raw: &str,
+    store: &MemoryGlyphStore,
+    depth: usize,
+    budget: &mut usize,
+) -> Option<moji_kage_format::doc::KageGlyph> {
+    if depth > 10 {
+        return None;
+    }
+    let glyph = parse_kage_doc(raw).ok()?;
+    *budget = budget.checked_sub(glyph.entries.len())?;
+    for entry in &glyph.entries {
+        if let KageEntry::Component(c) = entry {
+            checked_worker_budget(store.get(&c.name)?, store, depth + 1, budget)?;
+        }
+    }
+    Some(glyph)
 }
 
 fn unicode_base_prefix(name: &str) -> Option<String> {
@@ -275,32 +299,29 @@ pub fn run(args: Args) -> Result<(), String> {
                     return None;
                 }
             };
-            let target = match extract_font_glyph_by_codepoint_opts(
-                &item.figure_name,
-                &ttf_bytes,
-                cp,
-                FontAlignMode::EmBox,
-                Some(item.script_hint),
-                false,
-            ) {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("warn: skip {} extract failed: {e}", item.figure_name);
-                    return None;
-                }
-            };
-            let ref_f32 = rasterize_font_glyph_by_codepoint(
+            let ref_f32_full = match rasterize_font_glyph_by_codepoint(
                 &ttf_bytes,
                 cp,
                 FontAlignMode::EmBox,
                 128,
-            )
-            .ok();
-            let ref_u8: Option<Vec<u8>> = ref_f32.map(|v| {
-                v.iter()
+            ) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("warn: skip {} rasterize failed: {e}", item.figure_name);
+                    return None;
+                }
+            };
+            let ref_u8: Option<Vec<u8>> = Some(
+                ref_f32_full
+                    .iter()
                     .map(|&p| (p.clamp(0.0, 1.0) * 255.0).round() as u8)
-                    .collect()
-            });
+                    .collect(),
+            );
+            let mut ink = ref_f32_full;
+            for p in &mut ink {
+                *p = (*p * 15.0).round() / 15.0;
+            }
+            let target = build_target_glyph(&item.figure_name, ink, ScriptHint::Kanji, 0.4, 1, false);
 
             let style = FontStyle::Mincho;
             let (orig_g, _) = parse_kage_lossy(&item.kage);
@@ -333,19 +354,18 @@ pub fn run(args: Args) -> Result<(), String> {
             let fig_name = item.figure_name.as_str();
             let try_push = |pool: &mut Vec<EvaluatedCand>,
                             seen_kage: &mut HashSet<String>,
-                            kage: String,
+                            mut kage: String,
                             strategy: String,
-                            src: Option<String>| {
-                let src_lbl = src.as_deref().unwrap_or("");
+                            mut src: Option<String>| {
                 if kage.trim().is_empty() || !seen_kage.insert(kage.clone()) {
                     if dbg {
-                        eprintln!("[dbg] {fig_name} src={src_lbl} -> SKIP(empty/dup)");
+                        eprintln!("[dbg] {fig_name} src={} -> SKIP(empty/dup)", src.as_deref().unwrap_or(""));
                     }
                     return;
                 }
-                let Ok(g) = parse_kage_doc(&kage) else {
+                let Some(mut g) = checked_worker_budget(&kage, &store, 0, &mut 128) else {
                     if dbg {
-                        eprintln!("[dbg] {fig_name} src={src_lbl} -> REJECT(parse_kage_doc)");
+                        eprintln!("[dbg] {fig_name} src={} -> REJECT(worker_budget)", src.as_deref().unwrap_or(""));
                     }
                     return;
                 };
@@ -356,7 +376,8 @@ pub fn run(args: Args) -> Result<(), String> {
                 {
                     if dbg {
                         eprintln!(
-                            "[dbg] {fig_name} src={src_lbl} -> REJECT(expand trunc={} missing={:?} strokes={})",
+                            "[dbg] {fig_name} src={} -> REJECT(expand trunc={} missing={:?} strokes={})",
+                            src.as_deref().unwrap_or(""),
                             expanded.truncated_depth,
                             expanded.missing_refs,
                             expanded.strokes.len()
@@ -364,9 +385,52 @@ pub fn run(args: Args) -> Result<(), String> {
                     }
                     return;
                 }
-                let q = evaluate_kage(&target, &g, &store, style);
-                let (ga, gvalid) = gothic_acute_and_valid(&g, &store);
-                let cs = evaluate_cross_style(&target, ref_u8.as_deref(), &g, &store);
+                let mut q = evaluate_kage(&target, &g, &store, style);
+                let (mut ga, mut gvalid) = gothic_acute_and_valid(&g, &store);
+                let mut cs = evaluate_cross_style(&target, ref_u8.as_deref(), &g, &store);
+
+                // If a P0==0 candidate is blocked solely by a hairline Gothic counter collapse,
+                // try one bounded cross-style seal pass before rejecting.
+                if q.naturalness.p0_count == 0
+                    && gvalid
+                    && cs.is_complete
+                    && cs.gothic_valid_path
+                    && !orig_cs.gothic_zero_ctr()
+                    && cs.gothic_zero_ctr()
+                {
+                    let (sealed_g, _, _) = repair_cross_style_junctions_and_counters(
+                        &target,
+                        ref_u8.as_deref(),
+                        &g,
+                        &store,
+                        2,
+                    );
+                    let sealed_kage = sealed_g.to_kage_string();
+                    if sealed_kage != kage
+                        && let Some(sg) = checked_worker_budget(&sealed_kage, &store, 0, &mut 128)
+                    {
+                        let sq = evaluate_kage(&target, &sg, &store, style);
+                        let (sga, sgvalid) = gothic_acute_and_valid(&sg, &store);
+                        let scs = evaluate_cross_style(&target, ref_u8.as_deref(), &sg, &store);
+                        if sq.naturalness.p0_count == 0
+                            && sgvalid
+                            && scs.is_complete
+                            && scs.gothic_valid_path
+                            && !scs.gothic_zero_ctr()
+                            && seen_kage.insert(sealed_kage.clone())
+                        {
+                            kage = sealed_kage;
+                            g = sg;
+                            q = sq;
+                            ga = sga;
+                            gvalid = sgvalid;
+                            cs = scs;
+                            src = Some(with_suffix(src.as_deref(), "+xseal"));
+                        }
+                    }
+                }
+                let _ = &g;
+                let src_lbl = src.as_deref().unwrap_or("");
                 if !gvalid
                     || !cs.is_complete
                     || !cs.gothic_valid_path
@@ -442,7 +506,13 @@ pub fn run(args: Args) -> Result<(), String> {
                 let comp_recover = orig_q.component_count == 0
                     && q.component_count > 0
                     && q.naturalness.p0_count == 0;
-                let accepted = if comp_recover_hc {
+                let massive_p0_hc = orig_q.naturalness.p0_count >= 5
+                    && q.naturalness.p0_count == 0
+                    && q.status == TriageStatus::HighConfidence
+                    && q.iou >= 0.80;
+                let accepted = if massive_p0_hc {
+                    q.iou + 0.075 >= orig_q.iou
+                } else if comp_recover_hc {
                     q.iou + 0.055 >= orig_q.iou
                 } else if p0_drop {
                     let slack = if q.naturalness.p0_count == 0
@@ -543,6 +613,7 @@ pub fn run(args: Args) -> Result<(), String> {
                 }
             };
 
+            if !(args.only_p0 && orig_q.naturalness.p0_count == 0) {
             // Pass 1: Fast purify of current catalog draft (skip expensive v2pol if cur_c1 is already clean HC).
             let (cur_c1, cur_c1_q) = canonicalize_if_acceptable(&target, &orig_g, &store, style);
             try_push(
@@ -685,6 +756,7 @@ pub fn run(args: Args) -> Result<(), String> {
                         Some(format!("{src}+v2pol")),
                     );
                 }
+            }
             }
 
             pool.push(orig_cand);

@@ -26,12 +26,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## フォント配布（文選明朝・文選ゴシック Pan-CJK）
 
-[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。`v0.3.0` 以降は `mincho-v8-bunsen` / `gothic-v5-bunsen`・28 部首 `bunsen-aesthetic` 共通部首プロファイル・`GJ-2026-12-18.4` 構造エラー 0 件・Bold/4-Master VF コンテクスチュアル仕上げ・CFF1 4-pass 圧縮 & CFF2 VF 適応 `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・`moji-kage intrinsic-audit` 7 軸独立品質ゲート（全 4 OTC × 3 フェイス）が標準で有効です。再現ビルドとリリースパッケージの生成手順は次の通りです。
+[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。`v0.4.0` 以降は 3 層 KAGE 自然さ欠陥メトリクス（`naturalness.rs`）・厳格 AND ゲート・全 2,709 字 AI GJ 浄化＆4-bit Worker パリティ再採点（`GJ-2026-12-19.2`: P0 欠陥 `10,980 -> 394`、`268 字 / 9.9%`、平均 `naturalness_score 0.897`、`HighConfidence 2,197`、トポロジエラー 0 件）・KAGE Studio 欠陥可視化に加え、v0.3.0 からの `mincho-v8-bunsen` / `gothic-v5-bunsen`・28 部首 `bunsen-aesthetic`・Bold/4-Master VF コンテクスチュアル仕上げ・CFF1 4-pass 圧縮 & CFF2 VF 適応 `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・`moji-kage intrinsic-audit` 7 軸独立品質ゲート（全 4 OTC × 3 フェイス）が標準で有効です。再現ビルドとリリースパッケージの生成手順は次の通りです。
 
 ```sh
-scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.3.0" --out /tmp/stage24
-scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.3.0" --out /tmp/stage24
-python3 scripts/package_bunsen_release.py --version bunsen-v0.3.0 --stage-dir /tmp/stage24 --out /tmp/release
+scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.4.0" --out /tmp/stage24
+scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.4.0" --out /tmp/stage24
+python3 scripts/package_bunsen_release.py --version bunsen-v0.4.0 --stage-dir /tmp/stage24 --out /tmp/release
 ```
 
 ## 設計書の書式

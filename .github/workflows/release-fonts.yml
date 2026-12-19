@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Git tag / release version (e.g., bunsen-v0.3.0)'
+        description: 'Git tag / release version (e.g., bunsen-v0.4.0)'
         required: true
-        default: 'bunsen-v0.3.0'
+        default: 'bunsen-v0.4.0'
         type: string
       prerelease:
         description: 'Mark GitHub Release as pre-release'

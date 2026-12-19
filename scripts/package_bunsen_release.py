@@ -644,7 +644,16 @@ def render_release_notes(
 
     highlights_section = ""
     meta = build_meta or {}
-    if (
+    if short_ver.startswith("v0.4"):
+        highlights_section = (
+            "\n### v0.4.0 主な品質・設計改善\n"
+            "- **3 層 KAGE 自然さ欠陥メトリクスと厳格な AND ゲート導入 (`naturalness.rs`)**: 全体 IoU では見逃していた内部鱗 (`interior_uroko`)・分割バー鱗・逆走画・違法横画装飾・ヘアピン/ループ・微小/埋没パッチ・16×16 局所最大誤差 (`local_worst_tile_err`) を検出し、`HighConfidence` / `GoodFit` / Axis 7 (`KAGE Craftsmanship`) へ厳格な AND ゲートを適用（人間 GlyphWiki 3,000 字校正 P0 誤検知率 `1.6%`）。\n"
+            "- **AI 補完 GJ カタログ大規模浄化 (`GJ-2026-12-19.2` / 2,709 字)**: 部品保持再導出・ヘアピン展開・欠陥認識カノニカライザー・構文 P0 個別修復・双様式（明朝/ゴシック）非退行ガードにより、P0 欠陥総数を **`10,980 -> 394` (`-96.4%`)**、P0 含有字を **`2,481 (91.6%) -> 268 (9.9%)`** へ削減。`CLEAN` は `2.2% -> 23.0%`、平均 `naturalness_score` は `0.281 -> 0.897`（人間 GW `0.989`）、`HighConfidence` は `227 -> 2,197`（厳格再判定基準）へ改善。\n"
+            "- **人間水準に到達した代表欠陥・双様式衛生**: `interior_uroko` `421 -> 20 (0.7%, 人間 GW 0.8%)`、`split_bar_uroko` `112 -> 3 (0.1%, 人間 GW 0.3%)`、`reversed_strokes` `1,070 -> 1 (0.0%, 人間 GW 2 件)`、`gothic_acute` `696 -> 486`・`gothic_invalid = 0`・`topology_errors = 0`。`intrinsic-audit` Axis 7 (`KAGE Craftsmanship`) は `10.82 -> 58.22`（全体 `82.49`）。\n"
+            "- **Fit-Gap Worker 4-bit パリティ完全一致**: `purify-catalog` のターゲット評価を `review_engine.rs` / `score_gj_catalog.mjs` と同一の 128×128 4-bit 量子化スプライトへ統一し、`gj-catalog.json` 全 2,709 件を再採点。\n"
+            "- **KAGE Studio 欠陥可視化 & v0.3.0 基盤継承**: Studio でのライブ SVG 欠陥マーカー表示を統合しつつ、v0.3.0 の `mincho-v8-bunsen` / `gothic-v5-bunsen`・28 部首 `bunsen-aesthetic`・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・7 軸品質ゲートを標準継承。\n"
+        )
+    elif (
         short_ver.startswith("v0.3")
         or meta.get("mincho_preset") == "mincho-v8-bunsen"
         or meta.get("gothic_preset") == "gothic-v5-bunsen"
@@ -757,7 +766,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.3.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.4.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,
