@@ -280,7 +280,7 @@ pub(crate) fn build_analyzed_stroke_parts(
     build_analyzed_stroke_into(a, params, Some(ref_params), out);
 }
 
-fn with_kana_width_ratio(params: &MinchoParams) -> MinchoParams {
+fn with_kana_params(params: &MinchoParams) -> MinchoParams {
     let mut p = *params;
     let r = p.kana_width_ratio.clamp(0.5, 1.5);
     p.horiz_half_w *= r;
@@ -290,6 +290,25 @@ fn with_kana_width_ratio(params: &MinchoParams) -> MinchoParams {
     p.dot_end_w *= r;
     p.right_sweep_start_w *= r;
     p.right_sweep_max_w *= r;
+    p.cubic_width_ratio = (p.cubic_width_ratio * p.kana_cubic_ratio.clamp(0.7, 1.4)).clamp(0.5, 1.35);
+    if p.kana_contrast_boost > 0.0 {
+        let b = p.kana_contrast_boost.clamp(0.0, 0.75);
+        p.diag_contrast = (p.diag_contrast + b).clamp(0.0, 0.92);
+        p.curve_half_w *= 1.0 + 0.18 * b;
+        p.horiz_half_w *= 1.0 - 0.10 * b;
+    }
+    p
+}
+
+fn with_latin_params(params: &MinchoParams) -> MinchoParams {
+    let mut p = *params;
+    let r = p.latin_width_ratio.clamp(0.7, 1.5);
+    p.horiz_half_w *= r;
+    p.vert_half_w *= r;
+    p.curve_half_w *= r;
+    p.dot_start_w *= r;
+    p.dot_end_w *= r;
+    p.cubic_width_ratio = (p.cubic_width_ratio * (1.0 + (r - 1.0) * 0.7)).clamp(0.5, 1.25);
     p
 }
 
@@ -299,13 +318,22 @@ fn build_analyzed_stroke_into<S: PartSink>(
     ref_params: Option<&MinchoParams>,
     out: &mut S,
 ) {
-    let kana_scaled =
-        a.glyph_topology.is_fullwidth_kana() && (params.kana_width_ratio - 1.0).abs() > 1e-12;
+    let kana_scaled = a.glyph_topology.is_fullwidth_kana()
+        && ((params.kana_width_ratio - 1.0).abs() > 1e-12
+            || (params.kana_cubic_ratio - 1.0).abs() > 1e-12
+            || params.kana_contrast_boost > 0.0);
+    let latin_scaled = !kana_scaled
+        && a.glyph_topology.is_halfwidth_latin_like()
+        && (params.latin_width_ratio - 1.0).abs() > 1e-12;
     let scaled_p;
     let scaled_ref;
     let (params, ref_params) = if kana_scaled {
-        scaled_p = with_kana_width_ratio(params);
-        scaled_ref = ref_params.map(with_kana_width_ratio);
+        scaled_p = with_kana_params(params);
+        scaled_ref = ref_params.map(with_kana_params);
+        (&scaled_p, scaled_ref.as_ref())
+    } else if latin_scaled {
+        scaled_p = with_latin_params(params);
+        scaled_ref = ref_params.map(with_latin_params);
         (&scaled_p, scaled_ref.as_ref())
     } else {
         (params, ref_params)
@@ -759,7 +787,15 @@ fn stroke_width_profile(
 
     match t_shape {
         TailShape::SweepSharp => {
-            let tip = (params.sweep_tip_w * a.modifier_scale).max(0.25);
+            let mut tip = (params.sweep_tip_w * a.modifier_scale).max(0.25);
+            if a.sweep_tail_joined && params.joined_sweep_tip_ratio > 0.0 {
+                let joined_floor = (params.horiz_half_w
+                    * a.scale_h
+                    * params.joined_sweep_tip_ratio
+                    * a.modifier_scale)
+                    .max(0.25);
+                tip = tip.max(joined_floor);
+            }
             let taper = (1.0 - taper_t.powf(params.sweep_taper_exp)).max(0.0);
             w = tip + (w - tip) * taper;
         }
@@ -902,7 +938,13 @@ fn build_curved_centerline<S: PartSink>(
         }
     } else {
         match tail.tail_shape() {
-            TailShape::SweepSharp => RibbonCap::Pointed { tip_ext: 1.8 },
+            TailShape::SweepSharp => RibbonCap::Pointed {
+                tip_ext: if a.sweep_tail_joined && params.joined_sweep_tip_ratio > 0.0 {
+                    0.35
+                } else {
+                    1.8
+                },
+            },
             TailShape::DotStop => RibbonCap::Round {
                 bulge: if role.is_teardrop_dot && role.is_short_dot {
                     0.95

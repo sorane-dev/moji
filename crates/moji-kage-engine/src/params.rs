@@ -120,6 +120,16 @@ pub struct MinchoParams {
     pub kana_width_ratio: f64,
     #[serde(default = "default_one")]
     pub small_kana_scale: f64,
+
+    // --- Calligraphic Kana Brush, Joined-Arch Floor & Latin Weight (v10; neutral defaults preserve v6) ---
+    #[serde(default = "default_one")]
+    pub kana_cubic_ratio: f64,
+    #[serde(default = "default_zero")]
+    pub kana_contrast_boost: f64,
+    #[serde(default = "default_zero")]
+    pub joined_sweep_tip_ratio: f64,
+    #[serde(default = "default_one")]
+    pub latin_width_ratio: f64,
 }
 
 impl Default for MinchoParams {
@@ -188,6 +198,11 @@ impl Default for MinchoParams {
             kana_offset_y: 0.0,
             kana_width_ratio: 1.0,
             small_kana_scale: 1.0,
+
+            kana_cubic_ratio: 1.0,
+            kana_contrast_boost: 0.0,
+            joined_sweep_tip_ratio: 0.0,
+            latin_width_ratio: 1.0,
         }
     }
 }

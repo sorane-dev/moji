@@ -68,6 +68,16 @@ impl GlyphTopology {
     pub fn is_fullwidth_kana(&self) -> bool {
         self.is_calligraphic_kana && self.base_bbox[2] > 112.0
     }
+
+    /// True when the glyph occupies a halfwidth ASCII/Latin-like box (`x <= 108`)
+    /// and is not a fullwidth calligraphic Kana glyph.
+    #[inline]
+    pub fn is_halfwidth_latin_like(&self) -> bool {
+        !self.is_fullwidth_kana()
+            && self.base_bbox[0] >= -2.0
+            && self.base_bbox[2] <= 108.0
+            && (self.base_bbox[3] - self.base_bbox[1]) >= 45.0
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -82,6 +92,7 @@ pub struct AnalyzedStroke<'a> {
     pub dot_start_trim: f64,
     pub horiz_left_ext_scale: f64,
     pub dot_tail_chained: bool,
+    pub sweep_tail_joined: bool,
     pub is_calligraphic_kana: bool,
     pub is_cursive_kana: bool,
     pub is_duplicate_curve: bool,
@@ -984,6 +995,32 @@ pub fn analyze_strokes_with_topology<'a>(
             1.0
         };
 
+        let sweep_tail_joined = if matches!(
+            stroke,
+            ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. }
+        ) && tail_shape == TailShape::SweepSharp
+        {
+            let h_shape = stroke.head().head_shape();
+            let kana_or_latin = is_calligraphic_kana || topo.is_halfwidth_latin_like();
+            let eligible = h_shape == HeadShape::ConnectVert
+                || (h_shape == HeadShape::ThinStart && kana_or_latin);
+            if eligible {
+                let end_pt = stroke.end_point();
+                strokes.iter().enumerate().any(|(j, other)| {
+                    if j == i || is_kana_ornament[j] || is_duplicate_curve[j] {
+                        return false;
+                    }
+                    dist_p2(end_pt, other.start_point()) <= 7.0
+                        || dist_p2(end_pt, other.end_point()) <= 7.0
+                        || (kana_or_latin && clearance_dist_to_stroke(end_pt, other) <= 4.5)
+                })
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+
         out.push(AnalyzedStroke {
             stroke,
             scale_h,
@@ -995,6 +1032,7 @@ pub fn analyze_strokes_with_topology<'a>(
             dot_start_trim,
             horiz_left_ext_scale,
             dot_tail_chained: dot_tail_chained[i],
+            sweep_tail_joined,
             is_calligraphic_kana,
             is_cursive_kana: has_kana_cubic,
             is_duplicate_curve: is_duplicate_curve[i],
