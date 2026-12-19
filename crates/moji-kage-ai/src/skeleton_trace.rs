@@ -288,6 +288,99 @@ pub fn refine_connected_endpoints(strokes: &mut [KageStroke]) {
                             }
                         }
                     }
+                    // Strict naturalness parity: enclosed box interior uroko & split-bar uroko.
+                    let (left_pt, right_pt, right_is_tail) = if p0.x <= p1.x {
+                        (p0, p1, true)
+                    } else {
+                        (p1, p0, false)
+                    };
+                    let right_code = if right_is_tail { s.tail } else { s.head };
+                    if right_code == 0 && (right_pt.x - left_pt.x) >= 10.0 && dy.abs() <= 6.0 {
+                        let mut clear_uroko = false;
+                        for (j, other) in snapshot.iter().enumerate() {
+                            if i == j || other.points.len() < 2 {
+                                continue;
+                            }
+                            // Interior uroko against a vertical-ish wall segment.
+                            for seg in other.points.windows(2) {
+                                let (a, b) = (seg[0], seg[1]);
+                                if (b.y - a.y).abs() < 16.0 || (b.x - a.x).abs() > 10.0 {
+                                    continue;
+                                }
+                                let (ymin, ymax) = (a.y.min(b.y), a.y.max(b.y));
+                                if !(ymin + 3.0 <= right_pt.y && right_pt.y <= ymax - 3.0) {
+                                    continue;
+                                }
+                                let t = (right_pt.y - a.y) / (b.y - a.y);
+                                let wx = a.x + t * (b.x - a.x);
+                                let gap = wx - right_pt.x;
+                                if (-3.5..=8.5).contains(&gap) {
+                                    if gap.abs() <= 4.0 {
+                                        clear_uroko = true;
+                                        break;
+                                    }
+                                    // Enclosed box bar (e.g. GJ008108 #6 inside 自).
+                                    'left_wall: for (m, ms) in snapshot.iter().enumerate() {
+                                        if m == i || m == j || ms.points.len() < 2 {
+                                            continue;
+                                        }
+                                        for mseg in ms.points.windows(2) {
+                                            let (ma, mb) = (mseg[0], mseg[1]);
+                                            if (mb.y - ma.y).abs() < 14.0
+                                                || (mb.x - ma.x).abs() > 10.0
+                                            {
+                                                continue;
+                                            }
+                                            let (mymin, mymax) = (ma.y.min(mb.y), ma.y.max(mb.y));
+                                            if mymin - 4.0 <= left_pt.y
+                                                && left_pt.y <= mymax + 4.0
+                                            {
+                                                let mt = ((left_pt.y - ma.y) / (mb.y - ma.y))
+                                                    .clamp(0.0, 1.0);
+                                                let mwx = ma.x + mt * (mb.x - ma.x);
+                                                if (mwx - left_pt.x).abs() <= 6.0 {
+                                                    clear_uroko = true;
+                                                    break 'left_wall;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if clear_uroko {
+                                        break;
+                                    }
+                                }
+                            }
+                            if clear_uroko {
+                                break;
+                            }
+                            // Split-bar uroko: collinear overlapping or head=2 continuation.
+                            if other.kind == StrokeKind::Straight && other.points.len() >= 2 {
+                                let (op0, op1) = (other.points[0], other.points[1]);
+                                let odx = op1.x - op0.x;
+                                let ody = op1.y - op0.y;
+                                if odx >= 10.0
+                                    && ody.abs() <= 6.0
+                                    && (op0.y - right_pt.y).abs() <= 2.0
+                                {
+                                    let x_gap = op0.x - right_pt.x;
+                                    let overlaps = (-6.0..=-0.5).contains(&x_gap);
+                                    let connected = (-6.0..=8.0).contains(&x_gap)
+                                        && other.head % 100 == 2;
+                                    if overlaps || connected {
+                                        clear_uroko = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if clear_uroko {
+                            if right_is_tail {
+                                s.tail = 2;
+                            } else {
+                                s.head = 2;
+                            }
+                        }
+                    }
                 } else if dx.abs() <= 8.0 && dy.abs() >= 12.0 {
                     let top_is_head = p0.y <= p1.y;
                     let (top_pt, bot_pt) = if top_is_head { (p0, p1) } else { (p1, p0) };
@@ -305,7 +398,7 @@ pub fn refine_connected_endpoints(strokes: &mut [KageStroke]) {
                         if top_code == 0 {
                             let (dist, t) = pt_to_stroke_dist_t(top_pt, other);
                             if dist <= 7.5 {
-                                if (0.14..=0.86).contains(&t) {
+                                if (0.08..=0.92).contains(&t) {
                                     top_code = 2;
                                 } else if (top_pt.x - omin_x).abs() <= 8.5
                                     && omax_x > top_pt.x + 10.0
@@ -321,7 +414,7 @@ pub fn refine_connected_endpoints(strokes: &mut [KageStroke]) {
                         if bot_code == 0 {
                             let (dist, t) = pt_to_stroke_dist_t(bot_pt, other);
                             if dist <= 7.5 {
-                                if (0.14..=0.86).contains(&t) {
+                                if (0.08..=0.92).contains(&t) {
                                     bot_code = 2;
                                 } else if (bot_pt.x - omin_x).abs() <= 8.5
                                     && omax_x > bot_pt.x + 10.0
@@ -1060,7 +1153,7 @@ pub fn fill_residual_holes(
             (false, 0) => 36,
             (false, _) => 34,
         };
-        if cur_rep.max_missing_blob < 15 || cur_rep.stroke_count > max_strokes {
+        if cur_rep.max_missing_blob < 22 || cur_rep.stroke_count > max_strokes {
             break;
         }
         let cur_mask = rasterize_glyph(&cur_glyph, store, params, 128);
@@ -1076,9 +1169,114 @@ pub fn fill_residual_holes(
             target.script_hint,
             3,
         );
+        let existing_expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+        let existing_polys: Vec<Vec<Point>> = existing_expanded
+            .strokes
+            .iter()
+            .map(|es| match *es {
+                moji_kage_format::ExpandedStroke::Straight { p1, p2, .. } => {
+                    vec![Point::new(p1.x as f32, p1.y as f32), Point::new(p2.x as f32, p2.y as f32)]
+                }
+                moji_kage_format::ExpandedStroke::QuadCurve { p1, p2, p3, .. }
+                | moji_kage_format::ExpandedStroke::Bend { p1, p2, p3, .. }
+                | moji_kage_format::ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => vec![
+                    Point::new(p1.x as f32, p1.y as f32),
+                    Point::new(p2.x as f32, p2.y as f32),
+                    Point::new(p3.x as f32, p3.y as f32),
+                ],
+                moji_kage_format::ExpandedStroke::CubicCurve { p1, p2, p3, p4, .. }
+                | moji_kage_format::ExpandedStroke::VertSweep { p1, p2, p3, p4, .. } => vec![
+                    Point::new(p1.x as f32, p1.y as f32),
+                    Point::new(p2.x as f32, p2.y as f32),
+                    Point::new(p3.x as f32, p3.y as f32),
+                    Point::new(p4.x as f32, p4.y as f32),
+                ],
+            })
+            .collect();
+        let min_dist_to_existing = |p: Point| -> f32 {
+            let mut best = f32::INFINITY;
+            for poly in &existing_polys {
+                for w in poly.windows(2) {
+                    let abx = w[1].x - w[0].x;
+                    let aby = w[1].y - w[0].y;
+                    let l2 = abx * abx + aby * aby;
+                    let d = if l2 <= 1e-4 {
+                        p.dist(w[0])
+                    } else {
+                        let t = (((p.x - w[0].x) * abx + (p.y - w[0].y) * aby) / l2)
+                            .clamp(0.0, 1.0);
+                        p.dist(Point::new(w[0].x + t * abx, w[0].y + t * aby))
+                    };
+                    if d < best {
+                        best = d;
+                    }
+                }
+            }
+            best
+        };
         let mut cands: Vec<_> = extracted
             .into_iter()
-            .filter(|s| s.points.len() >= 2 && s.points[0].dist(*s.points.last().unwrap()) >= 6.0)
+            .filter_map(|mut s| {
+                if s.points.len() < 2 {
+                    return None;
+                }
+                let p0 = s.points[0];
+                let p_last = *s.points.last().unwrap();
+                let dx = p_last.x - p0.x;
+                let dy = p_last.y - p0.y;
+                if s.kind == StrokeKind::Straight
+                    && ((dx < -8.0 && dy.abs() < dx.abs() * 0.7)
+                        || (dx.abs() <= 6.0 && dy < -8.0))
+                {
+                    s.points.reverse();
+                    std::mem::swap(&mut s.head, &mut s.tail);
+                }
+                let p0 = s.points[0];
+                let p_last = *s.points.last().unwrap();
+                let chord = p0.dist(p_last);
+                let plen: f32 = s.points.windows(2).map(|w| w[0].dist(w[1])).sum();
+                if s.kind == StrokeKind::Straight {
+                    if chord < 9.0 {
+                        return None;
+                    }
+                    if chord < 14.0 && min_dist_to_existing(p0.lerp(p_last, 0.5)) <= 8.0 {
+                        return None;
+                    }
+                }
+                if s.kind == StrokeKind::Bend && plen < 20.0 {
+                    return None;
+                }
+                if s.kind == StrokeKind::Curve && plen < 16.0 && s.tail % 100 == 0 {
+                    return None;
+                }
+                if matches!(
+                    s.kind,
+                    StrokeKind::Curve | StrokeKind::Bend | StrokeKind::Cubic
+                ) && plen >= 8.0
+                    && chord / plen < 0.35
+                {
+                    return None;
+                }
+                // Reject buried patch candidates whose samples all fall within 5.5u of existing ink.
+                if !existing_polys.is_empty() {
+                    let all_buried = (0..=5).all(|k| {
+                        let t = k as f32 / 5.0;
+                        let sp = if s.points.len() == 2 {
+                            s.points[0].lerp(s.points[1], t)
+                        } else {
+                            let idx_f = t * (s.points.len() - 1) as f32;
+                            let lo = idx_f.floor() as usize;
+                            let hi = (lo + 1).min(s.points.len() - 1);
+                            s.points[lo].lerp(s.points[hi], idx_f - lo as f32)
+                        };
+                        min_dist_to_existing(sp) <= 5.5
+                    });
+                    if all_buried {
+                        return None;
+                    }
+                }
+                Some(s)
+            })
             .collect();
         if cands.is_empty() {
             break;
@@ -1090,7 +1288,7 @@ pub fn fill_residual_holes(
         });
 
         let mut cand_glyph = cur_glyph.clone();
-        for s in cands.into_iter().take(4) {
+        for s in cands.into_iter().take(2) {
             cand_glyph.entries.push(KageEntry::Stroke(s));
         }
         let opt_cfg = OptimizeConfig {
@@ -1105,7 +1303,9 @@ pub fn fill_residual_holes(
         let (filled_opt, _) = optimize_kage(target, &cand_glyph, store, &opt_cfg);
         let (filled, filled_rep) =
             crate::canonicalize_if_acceptable(target, &filled_opt, store, style);
-        if filled_rep.topology.errors() > cur_rep.topology.errors() {
+        if filled_rep.topology.errors() > cur_rep.topology.errors()
+            || filled_rep.naturalness.p0_count > cur_rep.naturalness.p0_count
+        {
             break;
         }
         let reduces_missing_blob = filled_rep.max_missing_blob + 3 <= cur_rep.max_missing_blob

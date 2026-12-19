@@ -290,12 +290,37 @@ impl<'a> HybridKageDeriver<'a> {
 
 fn effective_rank_score(c: &DerivedCandidate) -> f32 {
     let hc = c.quality.status == TriageStatus::HighConfidence;
+    let p0 = c.quality.naturalness.p0_count;
     let mdl_scale = if hc { 1.0 } else { 0.45 };
     let mdl_bonus = match c.strategy {
-        DerivationStrategy::ComponentCompose if c.quality.component_count >= 2 => 0.011 * mdl_scale,
-        DerivationStrategy::ComponentCompose if c.quality.component_count == 1 => 0.008 * mdl_scale,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count >= 2 => 0.011 * mdl_scale,
-        DerivationStrategy::WholeGlyphEdit if c.quality.component_count == 1 => 0.007 * mdl_scale,
+        DerivationStrategy::ComponentCompose if c.quality.component_count >= 2 => {
+            if p0 == 0 {
+                0.018
+            } else {
+                0.011 * mdl_scale
+            }
+        }
+        DerivationStrategy::ComponentCompose if c.quality.component_count == 1 => {
+            if p0 == 0 {
+                0.012
+            } else {
+                0.008 * mdl_scale
+            }
+        }
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count >= 2 => {
+            if p0 == 0 {
+                0.018
+            } else {
+                0.011 * mdl_scale
+            }
+        }
+        DerivationStrategy::WholeGlyphEdit if c.quality.component_count == 1 => {
+            if p0 == 0 {
+                0.012
+            } else {
+                0.007 * mdl_scale
+            }
+        }
         DerivationStrategy::WholeGlyphEdit if c.quality.stroke_count <= 36 => 0.003 * mdl_scale,
         _ => 0.0,
     };
@@ -304,7 +329,10 @@ fn effective_rank_score(c: &DerivedCandidate) -> f32 {
         TriageStatus::NeedsReview => 0.0,
         TriageStatus::Abstain => -0.025,
     };
-    c.quality.composite_score + mdl_bonus + triage_bonus
+    let p0_penalty = -0.045 * (p0.min(5) as f32);
+    let clean_bonus = if p0 == 0 { 0.025 } else { 0.0 };
+    let local_penalty = -0.025 * (c.quality.local_worst_tile_err - 0.30).max(0.0);
+    c.quality.composite_score + mdl_bonus + triage_bonus + p0_penalty + clean_bonus + local_penalty
 }
 
 /// Only reorder near ties with the same review status and structure as the winner.

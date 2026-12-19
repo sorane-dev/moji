@@ -806,15 +806,36 @@ pub fn polish_final_mincho_v2(
             if pts_kage.is_empty() {
                 break;
             }
-            let (p0, p1) = principal_axis(&pts_kage);
+            let (mut p0, mut p1) = principal_axis(&pts_kage);
+            let pdx = p1.x - p0.x;
+            let pdy = p1.y - p0.y;
+            if (pdx < -8.0 && pdy.abs() < pdx.abs() * 0.7) || (pdx.abs() <= 6.0 && pdy < -8.0) {
+                std::mem::swap(&mut p0, &mut p1);
+            }
+            if p0.dist(p1) < 14.0 {
+                break;
+            }
+            let patch_is_horiz = (p1.y - p0.y).abs() <= 6.0;
+            let cur_p0 = moji_kage_format::analyze_kage_doc(&glyph, store)
+                .summary
+                .p0_count;
             let mid = p0.lerp(p1, 0.5);
 
-            let patch_cands = [
-                KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
-                KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
-                KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, mid, p1]),
-                KageStroke::new(StrokeKind::Curve, 7, 7, vec![p0, mid, p1]),
-            ];
+            let patch_cands: Vec<KageStroke> = if patch_is_horiz {
+                vec![
+                    KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
+                    KageStroke::new(StrokeKind::Straight, 0, 2, vec![p0, p1]),
+                    KageStroke::new(StrokeKind::Straight, 2, 0, vec![p0, p1]),
+                    KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
+                ]
+            } else {
+                vec![
+                    KageStroke::new(StrokeKind::Straight, 0, 0, vec![p0, p1]),
+                    KageStroke::new(StrokeKind::Straight, 2, 2, vec![p0, p1]),
+                    KageStroke::new(StrokeKind::Curve, 7, 8, vec![p0, mid, p1]),
+                    KageStroke::new(StrokeKind::Curve, 7, 7, vec![p0, mid, p1]),
+                ]
+            };
             let mut best_patch: Option<(f32, KageStroke)> = None;
             for cand_s in patch_cands {
                 let cand_entry = KageEntry::Stroke(cand_s.clone());
@@ -880,15 +901,20 @@ pub fn polish_final_mincho_v2(
                     }
                 }
             }
-            for &(h, t) in &[
-                (0u32, 0u32),
-                (2, 2),
-                (0, 2),
-                (2, 0),
-                (7, 7),
-                (7, 8),
-                (32, 7),
-            ] {
+            let orn_choices: &[(u32, u32)] = if patch_is_horiz {
+                &[(0, 0), (0, 2), (2, 0), (2, 2)]
+            } else {
+                &[
+                    (0, 0),
+                    (2, 2),
+                    (0, 2),
+                    (2, 0),
+                    (7, 7),
+                    (7, 8),
+                    (32, 7),
+                ]
+            };
+            for &(h, t) in orn_choices {
                 let mut cand_entry = trial_glyph.entries[last_idx].clone();
                 if let KageEntry::Stroke(cs) = &mut cand_entry {
                     if cs.head == h && cs.tail == t {
@@ -913,10 +939,14 @@ pub fn polish_final_mincho_v2(
                 }
             }
 
+            let trial_p0 = moji_kage_format::analyze_kage_doc(&trial_glyph, store)
+                .summary
+                .p0_count;
             let actual_comp = trial_cache.composite();
             let actual_e = fast_energy_64(target64, &actual_comp);
             let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
-            if (actual_miss <= 18 || actual_miss + 3 <= cur_miss)
+            if trial_p0 <= cur_p0
+                && (actual_miss <= 18 || actual_miss + 3 <= cur_miss)
                 && actual_extra <= cur_extra.max(20) + 2
                 && actual_e <= cur_energy + 0.004
             {
@@ -1067,12 +1097,14 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    let (canon_glyph, canon_rep) =
-        if crate::canonicalize::count_kage_pathologies(&best_glyph).total() > 0 {
-            crate::canonicalize::canonicalize_if_acceptable(target, &best_glyph, store, style)
-        } else {
-            (best_glyph, best_rep)
-        };
+    let (canon_glyph, canon_rep) = if best_rep.naturalness.p0_count > 0
+        || best_rep.naturalness.p1_count > 0
+        || crate::canonicalize::count_kage_pathologies(&best_glyph).total() > 0
+    {
+        crate::canonicalize::canonicalize_if_acceptable(target, &best_glyph, store, style)
+    } else {
+        (best_glyph, best_rep)
+    };
     let (mut fixed, mut report) =
         crate::repair::repair_topology(target, canon_glyph, canon_rep, store, style);
     if report.topology.errors() == 0 && (report.max_extra_blob > 22 || report.max_missing_blob > 18)
@@ -1108,8 +1140,13 @@ pub fn polish_final_mincho_v2(
 }
 
 fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
-    if cand.topology.errors() > base.topology.errors() {
+    if cand.topology.errors() > base.topology.errors()
+        || cand.naturalness.p0_count > base.naturalness.p0_count
+    {
         return false;
+    }
+    if cand.naturalness.p0_count < base.naturalness.p0_count && cand.iou + 0.015 >= base.iou {
+        return true;
     }
     let base_rank = triage_rank(base.status);
     let cand_rank = triage_rank(cand.status);
@@ -1292,7 +1329,7 @@ fn polish_ornaments_pass(
             KageEntry::Stroke(s) => (s.kind, 0.0, 0.0, 0.0),
             _ => continue,
         };
-        let is_near_horiz = kind == StrokeKind::Straight && dy.abs() <= 8.0 && dx.abs() >= 10.0;
+        let is_near_horiz = kind == StrokeKind::Straight && dy.abs() <= 6.0 && dx.abs() >= 10.0;
         let is_near_vert = kind == StrokeKind::Straight && dx.abs() <= 8.0 && dy.abs() >= 10.0;
         let head_choices: Vec<u32> = if is_near_horiz {
             vec![0, 2]
@@ -1329,8 +1366,18 @@ fn polish_ornaments_pass(
             let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
             let comp = cache.composite_with_candidate(idx, &mask);
             let e = fast_energy_64(target64, &comp);
-            if e + 1e-4 < *best_energy {
-                let _ = accept_density_verified_entry(
+            let old_p0 = moji_kage_format::analyze_kage_doc(glyph, store)
+                .summary
+                .p0_count;
+            let mut trial_g = glyph.clone();
+            trial_g.entries[idx] = cand_entry.clone();
+            let new_p0 = moji_kage_format::analyze_kage_doc(&trial_g, store)
+                .summary
+                .p0_count;
+            let p0_clean = new_p0 < old_p0;
+            if new_p0 <= old_p0 && (e + 1e-4 < *best_energy || (p0_clean && e <= *best_energy + 0.004)) {
+                let tol = if p0_clean { -0.004 } else { 1e-4 };
+                let _ = accept_density_verified_entry_tol(
                     idx,
                     cand_entry,
                     glyph,
@@ -1338,6 +1385,7 @@ fn polish_ornaments_pass(
                     target64,
                     store,
                     best_energy,
+                    tol,
                 );
             }
         }
@@ -1352,8 +1400,18 @@ fn polish_ornaments_pass(
             let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
             let comp = cache.composite_with_candidate(idx, &mask);
             let e = fast_energy_64(target64, &comp);
-            if e + 1e-4 < *best_energy {
-                let _ = accept_density_verified_entry(
+            let old_p0 = moji_kage_format::analyze_kage_doc(glyph, store)
+                .summary
+                .p0_count;
+            let mut trial_g = glyph.clone();
+            trial_g.entries[idx] = cand_entry.clone();
+            let new_p0 = moji_kage_format::analyze_kage_doc(&trial_g, store)
+                .summary
+                .p0_count;
+            let p0_clean = new_p0 < old_p0;
+            if new_p0 <= old_p0 && (e + 1e-4 < *best_energy || (p0_clean && e <= *best_energy + 0.004)) {
+                let tol = if p0_clean { -0.004 } else { 1e-4 };
+                let _ = accept_density_verified_entry_tol(
                     idx,
                     cand_entry,
                     glyph,
@@ -1361,6 +1419,7 @@ fn polish_ornaments_pass(
                     target64,
                     store,
                     best_energy,
+                    tol,
                 );
             }
         }
@@ -1441,8 +1500,18 @@ fn accept_density_verified_entry_tol(
     best_energy: &mut f32,
     min_gain: f32,
 ) -> bool {
+    let old_p0 = moji_kage_format::analyze_kage_doc(glyph, store)
+        .summary
+        .p0_count;
     let prev_entry = glyph.entries[idx].clone();
     glyph.entries[idx] = cand_entry;
+    let new_p0 = moji_kage_format::analyze_kage_doc(glyph, store)
+        .summary
+        .p0_count;
+    if new_p0 > old_p0 {
+        glyph.entries[idx] = prev_entry;
+        return false;
+    }
     let trial = cache.updated(glyph, store);
     let actual_e = fast_energy_64(target64, &trial.composite());
     if actual_e + min_gain < *best_energy {
@@ -1851,4 +1920,61 @@ pub(crate) fn principal_axis(pts_kage: &[(f32, f32)]) -> (Point, Point) {
         (my + vy * t_max).clamp(6.0, 194.0),
     );
     (p0, p1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_glyph_io::{ScriptHint, build_target_glyph};
+    use moji_kage_format::MemoryGlyphStore;
+    use moji_kage_format::doc::parse_kage_doc;
+
+    #[test]
+    fn polish_ornaments_never_injects_interior_uroko() {
+        let store = MemoryGlyphStore::new();
+        // Clean box with interior bar a2=2.
+        let clean = parse_kage_doc(
+            "1:12:13:50:30:50:170$1:2:2:50:30:150:30$1:22:23:150:30:150:170$1:2:2:50:90:145:90$1:2:2:50:170:150:170",
+        )
+        .unwrap();
+        // Target intentionally has an interior uroko blob to tempt the optimizer.
+        let tempted = parse_kage_doc(
+            "1:12:13:50:30:50:170$1:2:2:50:30:150:30$1:22:23:150:30:150:170$1:2:0:50:90:145:90$1:2:2:50:170:150:170",
+        )
+        .unwrap();
+        let params = StyleParams::for_style(FontStyle::Mincho);
+        let target_ink = rasterize_glyph(&tempted, &store, params, 128);
+        let target = build_target_glyph("uroko_guard", target_ink, ScriptHint::Kanji, 0.2, 1, false);
+
+        let mut glyph = clean.clone();
+        let mut cache = StrokeRasterCache::build(&glyph, &store, params, 64);
+        let mut energy = fast_energy_64(&target.features_64, &cache.composite());
+        polish_ornaments_pass(&mut glyph, &mut cache, &target.features_64, &store, &mut energy);
+
+        let nat = moji_kage_format::analyze_kage_doc(&glyph, &store).summary;
+        assert_eq!(
+            nat.interior_uroko, 0,
+            "polish_ornaments_pass injected interior uroko: {}",
+            glyph.to_kage_string()
+        );
+        assert_eq!(nat.p0_count, 0, "got {nat:?}");
+    }
+
+    #[test]
+    fn polish_final_mincho_v2_never_increases_p0_defects() {
+        let store = MemoryGlyphStore::new();
+        let clean = parse_kage_doc(
+            "1:12:13:50:30:50:170$1:2:2:50:30:150:30$1:22:23:150:30:150:170$1:2:2:50:100:150:100$1:2:2:50:170:150:170",
+        )
+        .unwrap();
+        let ink = rasterize_glyph(&clean, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("clean_guard", ink, ScriptHint::Kanji, 0.2, 1, false);
+        let (out, rep) = polish_final_mincho_v2(&target, &clean, &store, FontStyle::Mincho);
+        assert_eq!(
+            rep.naturalness.p0_count, 0,
+            "unexpected P0 after polish: {} ({:?})",
+            out.to_kage_string(),
+            rep.naturalness
+        );
+    }
 }

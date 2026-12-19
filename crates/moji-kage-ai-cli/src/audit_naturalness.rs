@@ -31,6 +31,15 @@ pub struct Args {
     /// Optional path to write JSON summary report (including worst high-IoU glyphs).
     #[arg(long)]
     pub out_json: Option<PathBuf>,
+    /// Optional comma-separated GJ IDs to run Phase 2 purify preview against --acgjm.
+    #[arg(long)]
+    pub purify_preview: Option<String>,
+    /// Path to acgjm reference font zip or TTF (required for --purify-preview).
+    #[arg(long)]
+    pub acgjm: Option<PathBuf>,
+    /// Optional path to write before/after purified KAGE JSON for visual rendering.
+    #[arg(long)]
+    pub out_purified_json: Option<PathBuf>,
 }
 
 #[derive(Default, Clone)]
@@ -265,6 +274,201 @@ fn print_comparison_row(label: &str, ai: usize, ai_n: usize, hum: Option<(usize,
     }
 }
 
+fn parse_codepoint_hex_u32(raw: &str) -> Option<u32> {
+    let s = raw
+        .trim()
+        .strip_prefix("U+")
+        .or_else(|| raw.trim().strip_prefix("u+"))
+        .unwrap_or(raw.trim());
+    u32::from_str_radix(s, 16).ok()
+}
+
+fn render_mask_png_data_url(
+    kage: &str,
+    store: &dyn GlyphStore,
+    style: moji_kage_engine::FontStyle,
+) -> String {
+    let (g, _) = parse_kage_lossy(kage);
+    let mask = moji_kage_engine::rasterize_doc_glyph(
+        &g,
+        store,
+        moji_kage_engine::StyleParams::for_style(style),
+        256,
+    );
+    moji_glyph_io::encode_ink_to_png_data_url(&mask, 256, [0, 0, 0])
+}
+
+fn run_purify_preview(
+    ids_csv: &str,
+    acgjm_path: &Path,
+    items: &[Value],
+    store: &MemoryGlyphStore,
+    out_json: Option<&Path>,
+) -> Result<(), String> {
+    let ttf_bytes = if acgjm_path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+    {
+        moji_glyph_io::extract_acgjm_ttf_from_zip(acgjm_path)
+            .map_err(|e| format!("extract acgjm zip {}: {e}", acgjm_path.display()))?
+    } else {
+        fs::read(acgjm_path).map_err(|e| format!("read acgjm {}: {e}", acgjm_path.display()))?
+    };
+
+    let want: Vec<String> = ids_csv
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let by_id: HashMap<&str, &Value> = items
+        .iter()
+        .filter_map(|it| it.get("figure_name").and_then(Value::as_str).map(|k| (k, it)))
+        .collect();
+
+    println!(
+        "{:<10} | {:>11} | {:>11} | {:>7} | {:>7} | {:>6} | {:>6} | {:>6} | GothicAcute B->A",
+        "GJ", "IoU B->A", "LocW B->A", "P0 B->A", "P1 B->A", "Uroko", "Patch", "Rev"
+    );
+    println!("{}", "-".repeat(96));
+
+    let mut records = Vec::new();
+    let mut iou_sum_b = 0.0f64;
+    let mut iou_sum_a = 0.0f64;
+    let mut p0_sum_b = 0usize;
+    let mut p0_sum_a = 0usize;
+    let mut cnt = 0usize;
+
+    for fid in &want {
+        let Some(&it) = by_id.get(fid.as_str()) else {
+            eprintln!("warn: {fid} not found in catalog");
+            continue;
+        };
+        let cp_hex = it
+            .get("provisional_codepoint_hex")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("{fid} missing provisional_codepoint_hex"))?;
+        let cp = parse_codepoint_hex_u32(cp_hex)
+            .ok_or_else(|| format!("{fid} bad codepoint {cp_hex}"))?;
+        let kage_before = it
+            .get("kage")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let target = moji_glyph_io::extract_font_glyph_by_codepoint_opts(
+            fid,
+            &ttf_bytes,
+            cp,
+            moji_glyph_io::FontAlignMode::EmBox,
+            Some(moji_glyph_io::ScriptHint::Kanji),
+            true,
+        )
+        .map_err(|e| format!("extract target {fid} ({cp_hex}): {e}"))?;
+
+        let (g_before, _) = parse_kage_lossy(&kage_before);
+        let q_before = moji_kage_ai::evaluate_kage(
+            &target,
+            &g_before,
+            store,
+            moji_kage_engine::FontStyle::Mincho,
+        );
+        let (ga_before, _) = moji_kage_ai::gothic_acute_and_valid(&g_before, store);
+
+        let (g_canon, _) = moji_kage_ai::canonicalize_if_acceptable(
+            &target,
+            &g_before,
+            store,
+            moji_kage_engine::FontStyle::Mincho,
+        );
+        let (g_after, q_after) = moji_kage_ai::polish_final_mincho_v2(
+            &target,
+            &g_canon,
+            store,
+            moji_kage_engine::FontStyle::Mincho,
+        );
+        let kage_after = g_after.to_kage_string();
+        let (ga_after, _) = moji_kage_ai::gothic_acute_and_valid(&g_after, store);
+
+        println!(
+            "{fid:<10} | {:.3}->{:.3} | {:.2}->{:.2} | {:>2}->{:<2}   | {:>2}->{:<2}   | {:>2}->{:<2} | {:>2}->{:<2} | {:>2}->{:<2} | {:>2}->{:<2} ({:?}->{:?})",
+            q_before.iou,
+            q_after.iou,
+            q_before.local_worst_tile_err,
+            q_after.local_worst_tile_err,
+            q_before.naturalness.p0_count,
+            q_after.naturalness.p0_count,
+            q_before.naturalness.p1_count,
+            q_after.naturalness.p1_count,
+            q_before.naturalness.interior_uroko,
+            q_after.naturalness.interior_uroko,
+            q_before.naturalness.buried_patches,
+            q_after.naturalness.buried_patches,
+            q_before.naturalness.reversed_strokes,
+            q_after.naturalness.reversed_strokes,
+            ga_before,
+            ga_after,
+            q_before.status,
+            q_after.status,
+        );
+
+        iou_sum_b += f64::from(q_before.iou);
+        iou_sum_a += f64::from(q_after.iou);
+        p0_sum_b += q_before.naturalness.p0_count;
+        p0_sum_a += q_after.naturalness.p0_count;
+        cnt += 1;
+
+        if out_json.is_some() {
+            records.push(json!({
+                "figure_name": fid,
+                "provisional_codepoint_hex": cp_hex,
+                "kage_before": kage_before,
+                "kage_after": kage_after,
+                "before": {
+                    "iou": q_before.iou,
+                    "local_worst_tile_err": q_before.local_worst_tile_err,
+                    "status": q_before.status.as_str(),
+                    "naturalness": q_before.naturalness,
+                    "gothic_acute": ga_before,
+                    "mincho_png": render_mask_png_data_url(&kage_before, store, moji_kage_engine::FontStyle::Mincho),
+                    "gothic_png": render_mask_png_data_url(&kage_before, store, moji_kage_engine::FontStyle::Gothic),
+                },
+                "after": {
+                    "iou": q_after.iou,
+                    "local_worst_tile_err": q_after.local_worst_tile_err,
+                    "status": q_after.status.as_str(),
+                    "naturalness": q_after.naturalness,
+                    "gothic_acute": ga_after,
+                    "mincho_png": render_mask_png_data_url(&kage_after, store, moji_kage_engine::FontStyle::Mincho),
+                    "gothic_png": render_mask_png_data_url(&kage_after, store, moji_kage_engine::FontStyle::Gothic),
+                },
+                "ref_png": moji_glyph_io::encode_ink_to_png_data_url(&target.features_128.ink, 128, [0, 0, 0]),
+            }));
+        }
+    }
+
+    if cnt > 0 {
+        println!("{}", "-".repeat(96));
+        println!(
+            "TOTAL (n={cnt}): mean IoU {:.3}->{:.3} (delta {:+.3}) | total P0 {p0_sum_b}->{p0_sum_a} ({:+.1}%)",
+            iou_sum_b / cnt as f64,
+            iou_sum_a / cnt as f64,
+            (iou_sum_a - iou_sum_b) / cnt as f64,
+            if p0_sum_b > 0 {
+                100.0 * (p0_sum_a as f64 - p0_sum_b as f64) / p0_sum_b as f64
+            } else {
+                0.0
+            }
+        );
+    }
+
+    if let Some(p) = out_json {
+        let payload = json!({ "items": records });
+        let text = serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?;
+        fs::write(p, text).map_err(|e| format!("write {}: {e}", p.display()))?;
+        println!("Wrote purify preview JSON: {}", p.display());
+    }
+    Ok(())
+}
+
 pub fn run(args: Args) -> Result<(), String> {
     let raw = fs::read_to_string(&args.catalog)
         .map_err(|e| format!("read {}: {e}", args.catalog.display()))?;
@@ -284,6 +488,20 @@ pub fn run(args: Args) -> Result<(), String> {
         .get("items")
         .and_then(Value::as_array)
         .ok_or("catalog missing items array")?;
+
+    if let Some(ids_csv) = &args.purify_preview {
+        let acgjm = args
+            .acgjm
+            .as_deref()
+            .ok_or("--purify-preview requires --acgjm <path>")?;
+        return run_purify_preview(
+            ids_csv,
+            acgjm,
+            items,
+            &store,
+            args.out_purified_json.as_deref(),
+        );
+    }
 
     let check_gothic = args.check_gothic;
     let results: Vec<(String, String, f64, String, moji_kage_format::NaturalnessReport, usize, bool)> =
