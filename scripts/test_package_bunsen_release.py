@@ -423,6 +423,34 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("ノノカギ", notes)
         self.assertIn("28 ルール / 28 カスタム部首", notes)
 
+    def test_v040_release_notes_highlight_kage_naturalness_and_purification(self):
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.4.0",
+            short_ver="v0.4.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            ai_gj={
+                "phase": "GJ-2026-12-19.2",
+                "total": 2709,
+                "high_confidence": 2197,
+                "needs_review": 512,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.863303,
+            },
+        )
+        self.assertIn("v0.4.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.3.0 主な品質・設計改善", notes)
+        self.assertIn("naturalness.rs", notes)
+        self.assertIn("GJ-2026-12-19.2", notes)
+        self.assertIn("10,980 -> 394", notes)
+        self.assertIn("268 (9.9%)", notes)
+        self.assertIn("0.897", notes)
+        self.assertIn("4-bit パリティ", notes)
+        self.assertIn("58.22", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

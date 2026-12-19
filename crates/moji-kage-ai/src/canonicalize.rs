@@ -842,8 +842,8 @@ fn prune_p0_patch_strokes(
             {
                 continue;
             }
-            if cand_rep.iou + 0.022 < cur_rep.iou
-                || cand_rep.local_worst_tile_err > cur_rep.local_worst_tile_err + 0.06
+            if cand_rep.iou + 0.032 < cur_rep.iou
+                || cand_rep.local_worst_tile_err > (cur_rep.local_worst_tile_err + 0.08).max(0.35)
             {
                 continue;
             }
@@ -1102,6 +1102,77 @@ fn repair_hairpin_strokes(
     (cur_glyph, cur_rep)
 }
 
+fn repair_syntax_p0_per_stroke(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if cur_rep.naturalness.reversed_strokes == 0
+        && cur_rep.naturalness.illegal_horiz_ornaments == 0
+    {
+        return (cur_glyph, cur_rep);
+    }
+
+    let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+    let nat = moji_kage_format::analyze_kage_doc(&cur_glyph, store);
+    let mut target_indices: Vec<usize> = Vec::new();
+    for d in &nat.defects {
+        if !matches!(
+            d.kind,
+            moji_kage_format::DefectKind::ReversedStroke
+                | moji_kage_format::DefectKind::IllegalHorizOrnament
+        ) {
+            continue;
+        }
+        let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
+            continue;
+        };
+        if matches!(cur_glyph.entries.get(entry_idx), Some(KageEntry::Stroke(_)))
+            && !target_indices.contains(&entry_idx)
+        {
+            target_indices.push(entry_idx);
+        }
+    }
+
+    for entry_idx in target_indices {
+        let Some(entry) = cur_glyph.entries.get(entry_idx).cloned() else {
+            continue;
+        };
+        let fixed_single = canonicalize_axis_and_ornaments(&KageGlyph {
+            entries: vec![entry],
+        });
+        let Some(fixed_entry) = fixed_single.entries.into_iter().next() else {
+            continue;
+        };
+        if fixed_entry == cur_glyph.entries[entry_idx] {
+            continue;
+        }
+        let mut trial = cur_glyph.clone();
+        trial.entries[entry_idx] = fixed_entry;
+        let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+            continue;
+        };
+        let cand_rep = evaluate_kage(target, &parsed, store, style);
+        let topo_ok = cand_rep.topology.errors() <= cur_rep.topology.errors()
+            && cand_rep.topology.missing_marks <= cur_rep.topology.missing_marks
+            && cand_rep.topology.opened_counters <= cur_rep.topology.opened_counters
+            && cand_rep.topology.new_counters <= cur_rep.topology.new_counters;
+        if cand_rep.naturalness.p0_count < cur_rep.naturalness.p0_count
+            && topo_ok
+            && cand_rep.iou + 0.020 >= cur_rep.iou
+        {
+            cur_glyph = parsed;
+            cur_rep = cand_rep;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
 pub fn canonicalize_if_acceptable(
     target: &TargetGlyph,
     glyph: &KageGlyph,
@@ -1139,6 +1210,10 @@ pub fn canonicalize_if_acceptable(
         let old_p = count_kage_pathologies(cur_g).total();
         let new_p = count_kage_pathologies(&parsed).total();
         let p0_drop = stage_rep.naturalness.p0_count < cur_r.naturalness.p0_count;
+        let p0_dropped_n = cur_r
+            .naturalness
+            .p0_count
+            .saturating_sub(stage_rep.naturalness.p0_count);
         let p1_drop = stage_rep.naturalness.p0_count == cur_r.naturalness.p0_count
             && stage_rep.naturalness.p1_count < cur_r.naturalness.p1_count;
         let clean_gain = p0_drop
@@ -1149,7 +1224,9 @@ pub fn canonicalize_if_acceptable(
             && stage_rep.topology.missing_marks <= cur_r.topology.missing_marks
             && stage_rep.topology.opened_counters <= cur_r.topology.opened_counters
             && stage_rep.topology.new_counters <= cur_r.topology.new_counters;
-        let iou_slack = if p0_drop {
+        let iou_slack = if p0_dropped_n >= 2 {
+            0.030
+        } else if p0_drop {
             0.016
         } else if new_p < old_p {
             0.008
@@ -1171,6 +1248,15 @@ pub fn canonicalize_if_acceptable(
 
     let s1 = canonicalize_axis_and_ornaments(&cur_glyph);
     try_stage(&mut cur_glyph, &mut cur_rep, s1, true);
+
+    if cur_rep.naturalness.reversed_strokes > 0
+        || cur_rep.naturalness.illegal_horiz_ornaments > 0
+    {
+        let (syn_g, syn_r) =
+            repair_syntax_p0_per_stroke(target, &cur_glyph, &cur_rep, store, style);
+        cur_glyph = syn_g;
+        cur_rep = syn_r;
+    }
 
     let s2 = canonicalize_merges_and_dups(&cur_glyph);
     try_stage(&mut cur_glyph, &mut cur_rep, s2, true);
