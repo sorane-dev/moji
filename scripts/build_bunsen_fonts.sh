@@ -26,7 +26,7 @@ WOFF2=false
 WOFF2_QUALITY="9"
 OUT_DIR="/tmp/moji-eval/bunsen-release"
 ORIGINALS="/tmp/moji-originals"
-PARAMS="$REPO_ROOT/presets/mincho-v9-bunsen.json"
+PARAMS="$REPO_ROOT/presets/mincho-v10-bunsen.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v6-bunsen.json"
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
@@ -67,7 +67,7 @@ Options:
   --woff2-quality <1..11>      Brotli quality for --woff2 (default: 9)
   --out <DIR>                  Output root directory (default: /tmp/moji-eval/bunsen-release)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
-  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v9-bunsen.json)
+  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v10-bunsen.json)
   --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v6-bunsen.json)
   --ai-catalog <PATH>          AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
