@@ -1354,7 +1354,9 @@ pub fn derive_skeleton_candidates(
     let mut out = Vec::new();
     let traced = trace_target_with_hint(target, target.script_hint);
     if !traced.entries.is_empty() {
-        let (opt_glyph, opt_rep) = optimize_kage(target, &traced, store, &opt_cfg);
+        let (opt_glyph_raw, _) = optimize_kage(target, &traced, store, &opt_cfg);
+        let (opt_glyph, opt_rep) =
+            crate::canonicalize_if_acceptable(target, &opt_glyph_raw, store, style);
         let raw_rep = evaluate_kage(target, &traced, store, style);
 
         if let Some((fg, fq)) = fill_residual_holes(target, &opt_glyph, &opt_rep, store, style) {
@@ -1365,12 +1367,15 @@ pub fn derive_skeleton_candidates(
             ));
         }
         let opt_composite = opt_rep.composite_score;
+        let opt_p0 = opt_rep.naturalness.p0_count;
         out.push((
             "medial_axis+optimize".to_string(),
             opt_glyph.to_kage_string(),
             opt_rep,
         ));
-        if raw_rep.composite_score > opt_composite {
+        if raw_rep.naturalness.p0_count < opt_p0
+            || (raw_rep.naturalness.p0_count == opt_p0 && raw_rep.composite_score > opt_composite)
+        {
             out.push((
                 "medial_axis_raw".to_string(),
                 traced.to_kage_string(),
@@ -1383,7 +1388,9 @@ pub fn derive_skeleton_candidates(
     {
         let kana_traced = trace_target_with_hint(target, ScriptHint::Kana);
         if !kana_traced.entries.is_empty() {
-            let (kopt, krep) = optimize_kage(target, &kana_traced, store, &opt_cfg);
+            let (kopt_raw, _) = optimize_kage(target, &kana_traced, store, &opt_cfg);
+            let (kopt, krep) =
+                crate::canonicalize_if_acceptable(target, &kopt_raw, store, style);
             if let Some((kfg, kfq)) = fill_residual_holes(target, &kopt, &krep, store, style) {
                 out.push((
                     "medial_axis_kana+optimize+fill".to_string(),
@@ -1400,9 +1407,14 @@ pub fn derive_skeleton_candidates(
     }
 
     out.sort_by(|a, b| {
-        b.2.composite_score
-            .partial_cmp(&a.2.composite_score)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        a.2.naturalness
+            .p0_count
+            .cmp(&b.2.naturalness.p0_count)
+            .then_with(|| {
+                b.2.composite_score
+                    .partial_cmp(&a.2.composite_score)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
     });
     let mut deduped: Vec<(String, String, QualityReport)> = Vec::new();
     for item in out {

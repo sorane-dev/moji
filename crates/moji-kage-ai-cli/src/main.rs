@@ -3,6 +3,7 @@ mod cursive;
 mod eval_batch;
 mod holdout;
 mod kage_output;
+mod purify_catalog;
 mod reviews;
 mod server;
 
@@ -108,6 +109,8 @@ enum Commands {
     EvalBatch(eval_batch::Args),
     /// Audit KAGE grammar/ornament naturalness across gj-catalog.json and optionally re-triage.
     AuditNaturalness(audit_naturalness::Args),
+    /// v0.4.0 Phase 3: component-preserving re-derivation and catalog purification across gj-catalog.json.
+    PurifyCatalog(purify_catalog::Args),
     /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
@@ -439,6 +442,7 @@ async fn run() -> Result<(), String> {
         Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
         Commands::EvalBatch(args) => eval_batch::run(args)?,
         Commands::AuditNaturalness(args) => audit_naturalness::run(args)?,
+        Commands::PurifyCatalog(args) => purify_catalog::run(args)?,
         Commands::FitCursive {
             lock_standard,
             refine,
