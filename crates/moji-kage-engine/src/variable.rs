@@ -97,6 +97,62 @@ pub fn mincho_bold_controls(
     [vert, horiz, serif, hook, sweep]
 }
 
+/// Calibrate Light (300) optical pressure controls with optional horizontal hairline protection
+/// and dense/halfwidth-Latin moderation so Light stays strictly lighter than Regular while keeping
+/// thin horizontal strokes legible at small sizes (16–24px).
+pub fn calibrate_mincho_light_controls(
+    raw: [f64; 5],
+    stroke: &AnalyzedStroke<'_>,
+    params: &MinchoParams,
+    enforce_vf_floor: bool,
+) -> [f64; 5] {
+    if params.light_horiz_protect <= 0.0 {
+        return if enforce_vf_floor {
+            [raw[0].min(-0.10), raw[1].min(-0.12), raw[2], raw[3], raw[4]]
+        } else {
+            raw
+        };
+    }
+    let p = params.light_horiz_protect.clamp(0.0, 1.0);
+    let mut out = raw;
+    if stroke.scale_v < 0.85 || stroke.glyph_topology.is_halfwidth_latin_like() {
+        out[0] = (out[0] * (1.0 - 0.30 * p)).clamp(-0.22, -0.08);
+    } else if enforce_vf_floor {
+        out[0] = out[0].min(-0.10);
+    }
+    let min_h = -(0.22 - 0.13 * p);
+    out[1] = (out[1] * (1.0 - 0.60 * p)).clamp(min_h, -0.04);
+    out
+}
+
+/// Calibrate Bold (700) optical pressure controls with optional crowd damping to keep dense Kanji
+/// counters open and tighten `ink_stddev` / `p90` without losing strong Bold contrast.
+pub fn calibrate_mincho_bold_controls(
+    medium: [f64; 5],
+    light: [f64; 5],
+    stroke: &AnalyzedStroke<'_>,
+    params: &MinchoParams,
+) -> [f64; 5] {
+    if params.bold_crowd_damp <= 0.0 {
+        return mincho_bold_controls(medium, light, stroke);
+    }
+    let d = params.bold_crowd_damp.clamp(0.0, 1.0);
+    let floor = 0.75 - 0.17 * d;
+    let crowd_v = stroke.scale_v.clamp(floor, 1.0);
+    let crowd_h = stroke.scale_h.clamp(floor, 1.0);
+    let m0 = medium[0].max(0.11);
+    let m1 = medium[1].max(0.08);
+    let vert = (m0 * 2.35 * crowd_v).clamp(0.28, 0.70).max(m0 + 0.12);
+    let horiz = (m1 * (2.20 - 0.45 * d) * crowd_h)
+        .clamp(0.18, 0.56)
+        .max(m1 + 0.08);
+    let serif = (medium[2] * 1.45 * crowd_v).clamp(-0.10, 0.28);
+    let hook = (medium[3] * 1.35 * crowd_v).clamp(-0.10, 0.24);
+    let sweep = (medium[4] * 1.30).clamp(-0.25, 0.25);
+    let _ = light;
+    [vert, horiz, serif, hook, sweep]
+}
+
 /// Parametric `MinchoParams` for arbitrary weight `300..=700` (used as fallback when the
 /// neural optical model feature is disabled, or for parametric parameter inspection).
 pub fn mincho_params_for_weight(base: &MinchoParams, weight: u16) -> MinchoParams {
@@ -174,7 +230,7 @@ pub fn render_mincho_bold_layers(
     for (item, row) in items.iter().zip(&shifts) {
         let mut reg_parts = Vec::with_capacity(2);
         let mut bold_parts = Vec::with_capacity(2);
-        let bold_delta = mincho_bold_controls(row[1], row[0], item);
+        let bold_delta = calibrate_mincho_bold_controls(row[1], row[0], item, params);
         let bold_p = mincho_params_with_controls(params, bold_delta);
         build_analyzed_stroke_parts(item, params, params, &mut reg_parts);
         build_analyzed_stroke_parts(item, &bold_p, params, &mut bold_parts);
@@ -459,13 +515,16 @@ impl MinchoMasterRenderer {
                 #[cfg(feature = "optical-weights")]
                 if let Some(ref shifts) = predicted {
                     let row = shifts[idx];
-                    let mut light = row[0];
-                    light[0] = light[0].min(-0.10);
-                    light[1] = light[1].min(-0.12);
+                    let light = calibrate_mincho_light_controls(row[0], item, &self.params, true);
                     let mut med = row[1];
-                    med[0] = med[0].max(0.08);
-                    med[1] = med[1].max(0.10);
-                    let bold = mincho_bold_controls(med, light, item);
+                    if self.params.bold_crowd_damp > 0.0 {
+                        med[0] = med[0].max(0.09);
+                        med[1] = med[1].max(0.06);
+                    } else {
+                        med[0] = med[0].max(0.08);
+                        med[1] = med[1].max(0.10);
+                    }
+                    let bold = calibrate_mincho_bold_controls(med, light, item, &self.params);
                     [
                         mincho_params_with_controls(&self.params, light),
                         self.params,
