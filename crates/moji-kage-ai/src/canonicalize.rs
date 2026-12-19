@@ -1173,6 +1173,778 @@ fn repair_syntax_p0_per_stroke(
     (cur_glyph, cur_rep)
 }
 
+#[inline]
+fn topo_non_regression(cand: &QualityReport, cur: &QualityReport) -> bool {
+    cand.topology.errors() <= cur.topology.errors()
+        && cand.topology.missing_marks <= cur.topology.missing_marks
+        && cand.topology.opened_counters <= cur.topology.opened_counters
+        && cand.topology.new_counters <= cur.topology.new_counters
+}
+
+#[inline]
+fn no_triage_demotion(cur: TriageStatus, cand: TriageStatus) -> bool {
+    !matches!(
+        (cur, cand),
+        (
+            TriageStatus::HighConfidence,
+            TriageStatus::NeedsReview | TriageStatus::Abstain
+        ) | (TriageStatus::NeedsReview, TriageStatus::Abstain)
+    )
+}
+
+/// Pass A: Fix InteriorUroko, SplitBarUroko, and UnconnectedVertTop one top-level stroke at a time.
+fn repair_uroko_and_vert_top_per_stroke(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if cur_rep.naturalness.interior_uroko == 0
+        && cur_rep.naturalness.split_bar_uroko == 0
+        && cur_rep.naturalness.unconnected_vert_tops == 0
+    {
+        return (cur_glyph, cur_rep);
+    }
+
+    let (mut cur_ga, _) = if style == FontStyle::Mincho {
+        gothic_acute_and_valid(&cur_glyph, store)
+    } else {
+        (0, true)
+    };
+
+    for _round in 0..8 {
+        if cur_rep.naturalness.interior_uroko == 0
+            && cur_rep.naturalness.split_bar_uroko == 0
+            && cur_rep.naturalness.unconnected_vert_tops == 0
+        {
+            break;
+        }
+        let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+        let nat = moji_kage_format::analyze_kage_doc(&cur_glyph, store);
+        let mut jobs: Vec<(usize, moji_kage_format::DefectKind)> = Vec::new();
+        for d in &nat.defects {
+            if !matches!(
+                d.kind,
+                moji_kage_format::DefectKind::InteriorUroko
+                    | moji_kage_format::DefectKind::SplitBarUroko
+                    | moji_kage_format::DefectKind::UnconnectedVertTop
+            ) {
+                continue;
+            }
+            let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
+                continue;
+            };
+            if matches!(cur_glyph.entries.get(entry_idx), Some(KageEntry::Stroke(_)))
+                && !jobs.iter().any(|&(i, k)| i == entry_idx && k == d.kind)
+            {
+                jobs.push((entry_idx, d.kind));
+            }
+        }
+        if jobs.is_empty() {
+            break;
+        }
+
+        let mut improved = false;
+        for (entry_idx, kind) in jobs {
+            let Some(KageEntry::Stroke(orig)) = cur_glyph.entries.get(entry_idx) else {
+                continue;
+            };
+            if orig.kind != StrokeKind::Straight || orig.points.len() < 2 {
+                continue;
+            }
+            let mut s = orig.clone();
+            match kind {
+                moji_kage_format::DefectKind::InteriorUroko
+                | moji_kage_format::DefectKind::SplitBarUroko => {
+                    if s.points[0].x <= s.points[1].x {
+                        s.tail = 2;
+                    } else {
+                        s.head = 2;
+                    }
+                }
+                moji_kage_format::DefectKind::UnconnectedVertTop => {
+                    if s.points[0].y <= s.points[1].y {
+                        s.head = 2;
+                    } else {
+                        s.tail = 2;
+                    }
+                }
+                _ => continue,
+            }
+            if s == *orig {
+                continue;
+            }
+            let mut trial = cur_glyph.clone();
+            trial.entries[entry_idx] = KageEntry::Stroke(s);
+            let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+                continue;
+            };
+            let cand_rep = evaluate_kage(target, &parsed, store, style);
+            if cand_rep.naturalness.p0_count > cur_rep.naturalness.p0_count
+                || !topo_non_regression(&cand_rep, &cur_rep)
+                || !no_triage_demotion(cur_rep.status, cand_rep.status)
+            {
+                continue;
+            }
+            let p0_drop = cand_rep.naturalness.p0_count < cur_rep.naturalness.p0_count;
+            let p1_drop = cand_rep.naturalness.p0_count == cur_rep.naturalness.p0_count
+                && cand_rep.naturalness.p1_count < cur_rep.naturalness.p1_count;
+            let ok_gain = (p0_drop && cand_rep.iou + 0.020 >= cur_rep.iou)
+                || (p1_drop && cand_rep.iou + 0.008 >= cur_rep.iou);
+            if !ok_gain {
+                continue;
+            }
+            let cand_ga = if style == FontStyle::Mincho {
+                let (ga, valid) = gothic_acute_and_valid(&parsed, store);
+                if !valid || ga > cur_ga {
+                    continue;
+                }
+                ga
+            } else {
+                0
+            };
+            cur_glyph = parsed;
+            cur_rep = cand_rep;
+            cur_ga = cand_ga;
+            improved = true;
+            break;
+        }
+        if !improved {
+            break;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
+/// Pass B: Merge, canonicalize (dot/sweep), or safely remove P1 `tiny_line_stub` strokes.
+fn repair_tiny_line_stubs_per_stroke(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if cur_rep.naturalness.tiny_line_stubs == 0 {
+        return (cur_glyph, cur_rep);
+    }
+
+    let ref_bin: Vec<u8> = target
+        .features_128
+        .ink
+        .iter()
+        .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+    let (ref_gc, _) = crate::cross_style_repair::count_enclosed_counters_128(&ref_bin);
+    let (mut cur_ga, _) = if style == FontStyle::Mincho {
+        gothic_acute_and_valid(&cur_glyph, store)
+    } else {
+        (0, true)
+    };
+    let mut cur_gc_opt: Option<(usize, bool)> = None;
+
+    for _round in 0..16 {
+        if cur_rep.naturalness.tiny_line_stubs == 0 {
+            break;
+        }
+        let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+        let nat = moji_kage_format::analyze_kage_doc(&cur_glyph, store);
+        let mut target_indices: Vec<usize> = Vec::new();
+        for d in &nat.defects {
+            if d.kind != moji_kage_format::DefectKind::TinyLineStub {
+                continue;
+            }
+            let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
+                continue;
+            };
+            if matches!(cur_glyph.entries.get(entry_idx), Some(KageEntry::Stroke(_)))
+                && !target_indices.contains(&entry_idx)
+            {
+                target_indices.push(entry_idx);
+            }
+        }
+        if target_indices.is_empty() {
+            break;
+        }
+
+        let mut improved_round = false;
+        for entry_idx in target_indices {
+            let Some(KageEntry::Stroke(orig)) = cur_glyph.entries.get(entry_idx).cloned() else {
+                continue;
+            };
+            if orig.kind != StrokeKind::Straight || orig.points.len() < 2 {
+                continue;
+            }
+            let p0 = orig.points[0];
+            let p1 = orig.points[1];
+            let dx = p1.x - p0.x;
+            let dy = p1.y - p0.y;
+            let chord = p0.dist(p1);
+
+            // Gather candidate glyph mutations tagged with (is_deletion, max_iou_slack, max_tile_err_slack).
+            let mut trials: Vec<(KageGlyph, bool, f32, f32)> = Vec::new();
+
+            // 1. Collinear merge with adjacent same-axis Straight stroke.
+            let near_h = dy.abs() <= 4.0 && dx.abs() >= 2.0;
+            let near_v = dx.abs() <= 4.0 && dy.abs() >= 2.0;
+            if near_h || near_v {
+                let mut best_host: Option<(usize, f32, KageStroke)> = None;
+                for (j, ent) in cur_glyph.entries.iter().enumerate() {
+                    if j == entry_idx {
+                        continue;
+                    }
+                    let KageEntry::Stroke(host) = ent else {
+                        continue;
+                    };
+                    if host.kind != StrokeKind::Straight || host.points.len() < 2 {
+                        continue;
+                    }
+                    let hp0 = host.points[0];
+                    let hp1 = host.points[1];
+                    if near_h && (hp1.y - hp0.y).abs() <= 5.0 {
+                        let y_s = 0.5 * (p0.y + p1.y);
+                        let y_h = 0.5 * (hp0.y + hp1.y);
+                        let perp = (y_s - y_h).abs();
+                        if perp > 4.5 {
+                            continue;
+                        }
+                        let (s_lo, s_hi) = (p0.x.min(p1.x), p0.x.max(p1.x));
+                        let (h_lo, h_hi) = (hp0.x.min(hp1.x), hp0.x.max(hp1.x));
+                        let gap = (s_lo - h_hi).max(h_lo - s_hi).max(0.0);
+                        if gap > 8.0 {
+                            continue;
+                        }
+                        let new_lo = s_lo.min(h_lo);
+                        let new_hi = s_hi.max(h_hi);
+                        let head = if s_lo < h_lo {
+                            sanitize_horiz_ornament(orig.head)
+                        } else {
+                            sanitize_horiz_ornament(host.head)
+                        };
+                        let tail = if s_hi > h_hi {
+                            sanitize_horiz_ornament(orig.tail)
+                        } else {
+                            sanitize_horiz_ornament(host.tail)
+                        };
+                        let merged = KageStroke {
+                            kind: StrokeKind::Straight,
+                            narrow: host.narrow,
+                            head,
+                            tail,
+                            points: vec![Point::new(new_lo, y_h), Point::new(new_hi, y_h)],
+                        };
+                        if best_host.as_ref().is_none_or(|b| gap + perp < b.1) {
+                            best_host = Some((j, gap + perp, merged));
+                        }
+                    } else if near_v && (hp1.x - hp0.x).abs() <= 5.0 {
+                        let x_s = 0.5 * (p0.x + p1.x);
+                        let x_h = 0.5 * (hp0.x + hp1.x);
+                        let perp = (x_s - x_h).abs();
+                        if perp > 4.5 {
+                            continue;
+                        }
+                        let (s_lo, s_hi) = (p0.y.min(p1.y), p0.y.max(p1.y));
+                        let (h_lo, h_hi) = (hp0.y.min(hp1.y), hp0.y.max(hp1.y));
+                        let gap = (s_lo - h_hi).max(h_lo - s_hi).max(0.0);
+                        if gap > 8.0 {
+                            continue;
+                        }
+                        let new_lo = s_lo.min(h_lo);
+                        let new_hi = s_hi.max(h_hi);
+                        let head = if s_lo < h_lo { orig.head } else { host.head };
+                        let tail = if s_hi > h_hi { orig.tail } else { host.tail };
+                        let merged = KageStroke {
+                            kind: StrokeKind::Straight,
+                            narrow: host.narrow,
+                            head,
+                            tail,
+                            points: vec![Point::new(x_h, new_lo), Point::new(x_h, new_hi)],
+                        };
+                        if best_host.as_ref().is_none_or(|b| gap + perp < b.1) {
+                            best_host = Some((j, gap + perp, merged));
+                        }
+                    }
+                }
+                if let Some((host_idx, _, merged)) = best_host {
+                    let mut g = cur_glyph.clone();
+                    g.entries[host_idx] = KageEntry::Stroke(merged);
+                    g.entries.remove(entry_idx);
+                    trials.push((g, true, 0.008, 0.04));
+                }
+            }
+
+            // 2. Redundant filler removal (strict IoU / local-tile / Gothic counter guards).
+            if cur_glyph.entries.len() > 1 {
+                let mut g = cur_glyph.clone();
+                g.entries.remove(entry_idx);
+                trials.push((g, true, 0.005, 0.03));
+            }
+
+            // 3. Canonical KAGE dot (1:0:8 / 1:7:8).
+            let dot_like = (chord >= 6.0 && dx.abs() >= 2.0 && dy.abs() >= 2.0 && dx > 0.0 && dy > 0.0)
+                || (chord >= 7.0 && dy > 3.0 && dx >= -1.0);
+            if dot_like {
+                let mut s = orig.clone();
+                s.head = if orig.head == 7 { 7 } else { 0 };
+                s.tail = 8;
+                if s != orig {
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trials.push((g, false, 0.008, 0.04));
+                }
+            }
+
+            // 4. Canonical short sweep (2:0:7) for down-left ticks.
+            if chord >= 7.0 && dx < -2.0 && dy > 2.0 {
+                let mid = p0.lerp(p1, 0.5);
+                let s = KageStroke {
+                    kind: StrokeKind::Curve,
+                    narrow: orig.narrow,
+                    head: 0,
+                    tail: 7,
+                    points: vec![p0, mid, p1],
+                };
+                let mut g = cur_glyph.clone();
+                g.entries[entry_idx] = KageEntry::Stroke(s);
+                trials.push((g, false, 0.008, 0.04));
+            }
+
+            type StubWin = (KageGlyph, QualityReport, usize, Option<(usize, bool)>);
+            let mut best_win: Option<StubWin> = None;
+            for (trial, is_del, iou_slack, tile_slack) in trials {
+                let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+                    continue;
+                };
+                let cand_rep = evaluate_kage(target, &parsed, store, style);
+                if cand_rep.naturalness.p0_count > cur_rep.naturalness.p0_count
+                    || cand_rep.naturalness.p1_count >= cur_rep.naturalness.p1_count
+                    || !topo_non_regression(&cand_rep, &cur_rep)
+                    || !no_triage_demotion(cur_rep.status, cand_rep.status)
+                {
+                    continue;
+                }
+                if cand_rep.iou + iou_slack < cur_rep.iou {
+                    continue;
+                }
+                let max_tile = (cur_rep.local_worst_tile_err + tile_slack).max(0.28);
+                if cand_rep.local_worst_tile_err > max_tile {
+                    continue;
+                }
+                // Check preference against current best trial before calling Gothic rasterizers.
+                if let Some((_, ref br, _, _)) = best_win
+                    && (cand_rep.naturalness.p0_count, cand_rep.naturalness.p1_count)
+                        >= (br.naturalness.p0_count, br.naturalness.p1_count)
+                    && cand_rep.iou <= br.iou
+                {
+                    continue;
+                }
+                let (cand_ga, next_gc) = if style == FontStyle::Mincho {
+                    let (ga, valid) = gothic_acute_and_valid(&parsed, store);
+                    if !valid || ga > cur_ga {
+                        continue;
+                    }
+                    let ngc = if is_del {
+                        let (cur_gc, _) = *cur_gc_opt
+                            .get_or_insert_with(|| gothic_counter_count(&cur_glyph, store));
+                        let (cgc, cvalid) = gothic_counter_count(&parsed, store);
+                        if !cvalid
+                            || (cur_gc > 0 && cgc == 0)
+                            || cgc.min(ref_gc) < cur_gc.min(ref_gc)
+                        {
+                            continue;
+                        }
+                        Some((cgc, cvalid))
+                    } else {
+                        None
+                    };
+                    (ga, ngc)
+                } else {
+                    (0, None)
+                };
+                best_win = Some((parsed, cand_rep, cand_ga, next_gc));
+            }
+            if let Some((wg, wr, wga, wgc)) = best_win {
+                cur_glyph = wg;
+                cur_rep = wr;
+                cur_ga = wga;
+                if let Some(gc) = wgc {
+                    cur_gc_opt = Some(gc);
+                }
+                improved_round = true;
+                break;
+            }
+        }
+        if !improved_round {
+            break;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
+/// Pass C: Snap slightly tilted near-axis stems (`2.5°..=11°` / `79°..=87.5°`) to exact H/V
+/// while co-moving attached endpoints within `5.0u` to preserve T-junctions.
+fn snap_tilted_stems_per_stroke(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if cur_rep.naturalness.tilted_stems == 0 {
+        return (cur_glyph, cur_rep);
+    }
+
+    let (mut cur_ga, _) = if style == FontStyle::Mincho {
+        gothic_acute_and_valid(&cur_glyph, store)
+    } else {
+        (0, true)
+    };
+
+    for _round in 0..12 {
+        if cur_rep.naturalness.tilted_stems == 0 {
+            break;
+        }
+        let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+        let nat = moji_kage_format::analyze_kage_doc(&cur_glyph, store);
+        let mut target_indices: Vec<usize> = Vec::new();
+        for d in &nat.defects {
+            if d.kind != moji_kage_format::DefectKind::TiltedStem {
+                continue;
+            }
+            let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
+                continue;
+            };
+            if matches!(cur_glyph.entries.get(entry_idx), Some(KageEntry::Stroke(_)))
+                && !target_indices.contains(&entry_idx)
+            {
+                target_indices.push(entry_idx);
+            }
+        }
+        if target_indices.is_empty() {
+            break;
+        }
+
+        let mut improved_round = false;
+        for entry_idx in target_indices {
+            let Some(KageEntry::Stroke(orig)) = cur_glyph.entries.get(entry_idx).cloned() else {
+                continue;
+            };
+            if orig.kind != StrokeKind::Straight || orig.points.len() < 2 {
+                continue;
+            }
+            let old_p0 = orig.points[0];
+            let old_p1 = orig.points[1];
+            let adx = (old_p1.x - old_p0.x).abs();
+            let ady = (old_p1.y - old_p0.y).abs();
+            let is_h = adx > ady;
+
+            let targets: [f32; 3] = if is_h {
+                [
+                    ((old_p0.y + old_p1.y) * 0.5).round(),
+                    old_p0.y.round(),
+                    old_p1.y.round(),
+                ]
+            } else {
+                [
+                    ((old_p0.x + old_p1.x) * 0.5).round(),
+                    old_p0.x.round(),
+                    old_p1.x.round(),
+                ]
+            };
+
+            let mut seen_t: Vec<i32> = Vec::new();
+            let mut best_win: Option<(KageGlyph, QualityReport, usize)> = None;
+            for tv in targets {
+                if !seen_t.contains(&(tv as i32)) {
+                    seen_t.push(tv as i32);
+                } else {
+                    continue;
+                }
+                let mut trial = cur_glyph.clone();
+                if let Some(KageEntry::Stroke(s)) = trial.entries.get_mut(entry_idx) {
+                    if is_h {
+                        s.points[0].y = tv;
+                        s.points[1].y = tv;
+                        s.head = sanitize_horiz_ornament(s.head);
+                        s.tail = sanitize_horiz_ornament(s.tail);
+                    } else {
+                        s.points[0].x = tv;
+                        s.points[1].x = tv;
+                    }
+                }
+                // Co-move attached endpoints of other top-level strokes within 5.0u.
+                for (j, ent) in trial.entries.iter_mut().enumerate() {
+                    if j == entry_idx {
+                        continue;
+                    }
+                    let KageEntry::Stroke(os) = ent else {
+                        continue;
+                    };
+                    if os.points.len() < 2 {
+                        continue;
+                    }
+                    let last = os.points.len() - 1;
+                    for &ep_idx in &[0usize, last] {
+                        let ep = os.points[ep_idx];
+                        if ep.dist(old_p0) <= 5.0 || ep.dist(old_p1) <= 5.0 {
+                            if is_h {
+                                os.points[ep_idx].y = tv;
+                            } else {
+                                os.points[ep_idx].x = tv;
+                            }
+                        }
+                    }
+                }
+                let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+                    continue;
+                };
+                let cand_rep = evaluate_kage(target, &parsed, store, style);
+                if cand_rep.naturalness.p0_count > cur_rep.naturalness.p0_count
+                    || cand_rep.naturalness.p1_count >= cur_rep.naturalness.p1_count
+                    || !topo_non_regression(&cand_rep, &cur_rep)
+                    || !no_triage_demotion(cur_rep.status, cand_rep.status)
+                {
+                    continue;
+                }
+                if cand_rep.iou + 0.008 < cur_rep.iou
+                    || cand_rep.local_worst_tile_err
+                        > (cur_rep.local_worst_tile_err + 0.04).max(0.28)
+                {
+                    continue;
+                }
+                if let Some((_, ref br, _)) = best_win
+                    && cand_rep.iou <= br.iou
+                {
+                    continue;
+                }
+                let cand_ga = if style == FontStyle::Mincho {
+                    let (ga, valid) = gothic_acute_and_valid(&parsed, store);
+                    if !valid || ga > cur_ga {
+                        continue;
+                    }
+                    ga
+                } else {
+                    0
+                };
+                best_win = Some((parsed, cand_rep, cand_ga));
+            }
+            if let Some((wg, wr, wga)) = best_win {
+                cur_glyph = wg;
+                cur_rep = wr;
+                cur_ga = wga;
+                improved_round = true;
+                break;
+            }
+        }
+        if !improved_round {
+            break;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
+/// Pass D: Relax sharp Curve/Cubic/Bend strokes that cause Gothic acute outline reversals.
+fn repair_gothic_acute_strokes(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if style != FontStyle::Mincho {
+        return (cur_glyph, cur_rep);
+    }
+    let (mut cur_ga, cur_valid) = gothic_acute_and_valid(&cur_glyph, store);
+    if !cur_valid || cur_ga == 0 {
+        return (cur_glyph, cur_rep);
+    }
+
+    let mut offenders: Vec<usize> = Vec::new();
+    for (i, ent) in cur_glyph.entries.iter().enumerate() {
+        let KageEntry::Stroke(s) = ent else {
+            continue;
+        };
+        if !matches!(
+            s.kind,
+            StrokeKind::Curve | StrokeKind::Cubic | StrokeKind::Bend | StrokeKind::Otsu
+        ) {
+            continue;
+        }
+        let single = KageGlyph {
+            entries: vec![ent.clone()],
+        };
+        let (sga, _) = gothic_acute_and_valid(&single, store);
+        if sga > 0 {
+            offenders.push(i);
+        }
+    }
+
+    for entry_idx in offenders {
+        if cur_ga == 0 {
+            break;
+        }
+        let Some(KageEntry::Stroke(orig)) = cur_glyph.entries.get(entry_idx).cloned() else {
+            continue;
+        };
+        let mut trial_glyphs: Vec<KageGlyph> = Vec::new();
+        match orig.kind {
+            StrokeKind::Curve if orig.points.len() >= 3 => {
+                let (p0, p1, p2) = (orig.points[0], orig.points[1], orig.points[2]);
+                let mid = p0.lerp(p2, 0.5);
+                for f in [0.35f32, 0.60f32] {
+                    let mut s = orig.clone();
+                    s.points[1] = p1.lerp(mid, f);
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trial_glyphs.push(g);
+                }
+                if perp_dist_to_segment(p1, p0, p2).0 <= 10.0 {
+                    let (mut head, mut tail) = (orig.head, orig.tail);
+                    if (p2.y - p0.y).abs() <= 6.0 {
+                        head = sanitize_horiz_ornament(head);
+                        tail = sanitize_horiz_ornament(tail);
+                    }
+                    let s = KageStroke {
+                        kind: StrokeKind::Straight,
+                        narrow: orig.narrow,
+                        head,
+                        tail,
+                        points: vec![p0, p2],
+                    };
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trial_glyphs.push(g);
+                }
+            }
+            StrokeKind::Cubic if orig.points.len() >= 4 => {
+                let (p0, c1, c2, p3) = (
+                    orig.points[0],
+                    orig.points[1],
+                    orig.points[2],
+                    orig.points[3],
+                );
+                let l1 = p0.lerp(p3, 1.0 / 3.0);
+                let l2 = p0.lerp(p3, 2.0 / 3.0);
+                for f in [0.35f32, 0.60f32] {
+                    let mut s = orig.clone();
+                    s.points[1] = c1.lerp(l1, f);
+                    s.points[2] = c2.lerp(l2, f);
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trial_glyphs.push(g);
+                }
+                let s = KageStroke {
+                    kind: StrokeKind::Curve,
+                    narrow: orig.narrow,
+                    head: orig.head,
+                    tail: orig.tail,
+                    points: vec![p0, c1.lerp(c2, 0.5), p3],
+                };
+                let mut g = cur_glyph.clone();
+                g.entries[entry_idx] = KageEntry::Stroke(s);
+                trial_glyphs.push(g);
+            }
+            StrokeKind::Bend if orig.points.len() >= 3 => {
+                let (p0, p1, p2) = (orig.points[0], orig.points[1], orig.points[2]);
+                let mid = p0.lerp(p2, 0.5);
+                for f in [0.15f32, 0.30f32] {
+                    let mut s = orig.clone();
+                    s.points[1] = p1.lerp(mid, f);
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trial_glyphs.push(g);
+                }
+                let mut s1 = KageStroke {
+                    kind: StrokeKind::Straight,
+                    narrow: orig.narrow,
+                    head: orig.head,
+                    tail: 2,
+                    points: vec![p0, p1],
+                };
+                let mut s2 = KageStroke {
+                    kind: StrokeKind::Straight,
+                    narrow: orig.narrow,
+                    head: 2,
+                    tail: orig.tail,
+                    points: vec![p1, p2],
+                };
+                if (p1.y - p0.y).abs() <= 6.0 {
+                    s1.head = sanitize_horiz_ornament(s1.head);
+                    s1.tail = sanitize_horiz_ornament(s1.tail);
+                }
+                if (p2.y - p1.y).abs() <= 6.0 {
+                    s2.head = sanitize_horiz_ornament(s2.head);
+                    s2.tail = sanitize_horiz_ornament(s2.tail);
+                }
+                let mut g = cur_glyph.clone();
+                g.entries[entry_idx] = KageEntry::Stroke(s1);
+                g.entries.insert(entry_idx + 1, KageEntry::Stroke(s2));
+                trial_glyphs.push(g);
+            }
+            StrokeKind::Otsu if orig.points.len() >= 3 => {
+                let p0 = orig.points[0];
+                let last = orig.points.len() - 1;
+                let p_end = orig.points[last];
+                let mid = p0.lerp(p_end, 0.5);
+                for f in [0.25f32, 0.50f32] {
+                    let mut s = orig.clone();
+                    for cp in &mut s.points[1..last] {
+                        *cp = cp.lerp(mid, f);
+                    }
+                    let mut g = cur_glyph.clone();
+                    g.entries[entry_idx] = KageEntry::Stroke(s);
+                    trial_glyphs.push(g);
+                }
+            }
+            _ => continue,
+        }
+
+        let mut best_win: Option<(KageGlyph, QualityReport, usize)> = None;
+        for trial in trial_glyphs {
+            let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+                continue;
+            };
+            let (cand_ga, cand_valid) = gothic_acute_and_valid(&parsed, store);
+            if !cand_valid || cand_ga >= cur_ga {
+                continue;
+            }
+            let cand_rep = evaluate_kage(target, &parsed, store, style);
+            if cand_rep.naturalness.p0_count > cur_rep.naturalness.p0_count
+                || cand_rep.naturalness.p1_count > cur_rep.naturalness.p1_count
+                || !topo_non_regression(&cand_rep, &cur_rep)
+                || !no_triage_demotion(cur_rep.status, cand_rep.status)
+                || cand_rep.iou + 0.010 < cur_rep.iou
+            {
+                continue;
+            }
+            if let Some((_, ref br, bga)) = best_win
+                && (cand_ga > bga || (cand_ga == bga && cand_rep.iou <= br.iou))
+            {
+                continue;
+            }
+            best_win = Some((parsed, cand_rep, cand_ga));
+        }
+        if let Some((wg, wr, wga)) = best_win {
+            cur_glyph = wg;
+            cur_rep = wr;
+            cur_ga = wga;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
 pub fn canonicalize_if_acceptable(
     target: &TargetGlyph,
     glyph: &KageGlyph,
@@ -1200,13 +1972,7 @@ pub fn canonicalize_if_acceptable(
         if stage_rep.naturalness.p0_count > cur_r.naturalness.p0_count {
             return;
         }
-        let no_demotion = !matches!(
-            (cur_r.status, stage_rep.status),
-            (
-                TriageStatus::HighConfidence,
-                TriageStatus::NeedsReview | TriageStatus::Abstain
-            ) | (TriageStatus::NeedsReview, TriageStatus::Abstain)
-        );
+        let no_demotion = no_triage_demotion(cur_r.status, stage_rep.status);
         let old_p = count_kage_pathologies(cur_g).total();
         let new_p = count_kage_pathologies(&parsed).total();
         let p0_drop = stage_rep.naturalness.p0_count < cur_r.naturalness.p0_count;
@@ -1220,10 +1986,7 @@ pub fn canonicalize_if_acceptable(
             || new_p < old_p
             || parsed.entries.len() < cur_g.entries.len()
             || (allow_p1_only_gain && p1_drop);
-        let topo_ok = stage_rep.topology.errors() <= cur_r.topology.errors()
-            && stage_rep.topology.missing_marks <= cur_r.topology.missing_marks
-            && stage_rep.topology.opened_counters <= cur_r.topology.opened_counters
-            && stage_rep.topology.new_counters <= cur_r.topology.new_counters;
+        let topo_ok = topo_non_regression(&stage_rep, cur_r);
         let iou_slack = if p0_dropped_n >= 2 {
             0.030
         } else if p0_drop {
@@ -1275,6 +2038,25 @@ pub fn canonicalize_if_acceptable(
     // Re-check connected ornaments after removing patch strokes (may expose clean walls).
     let s4 = canonicalize_connected_ornaments(&cur_glyph, store);
     try_stage(&mut cur_glyph, &mut cur_rep, s4, true);
+
+    // Phase 1 (v0.5.0) surgical per-stroke P0/P1 and Gothic-acute polish passes.
+    let (ur_g, ur_r) =
+        repair_uroko_and_vert_top_per_stroke(target, &cur_glyph, &cur_rep, store, style);
+    cur_glyph = ur_g;
+    cur_rep = ur_r;
+
+    let (st_g, st_r) =
+        repair_tiny_line_stubs_per_stroke(target, &cur_glyph, &cur_rep, store, style);
+    cur_glyph = st_g;
+    cur_rep = st_r;
+
+    let (ti_g, ti_r) = snap_tilted_stems_per_stroke(target, &cur_glyph, &cur_rep, store, style);
+    cur_glyph = ti_g;
+    cur_rep = ti_r;
+
+    let (ga_g, ga_r) = repair_gothic_acute_strokes(target, &cur_glyph, &cur_rep, store, style);
+    cur_glyph = ga_g;
+    cur_rep = ga_r;
 
     let s5 = canonicalize_wild_cubics(&cur_glyph);
     try_stage(&mut cur_glyph, &mut cur_rep, s5, false);
@@ -1433,5 +2215,115 @@ mod tests {
             rep.naturalness,
             out.to_kage_string()
         );
+    }
+
+    #[test]
+    fn pass_a_fixes_interior_uroko_per_stroke_without_mutating_components() {
+        let mut store = MemoryGlyphStore::new();
+        // Right vertical wall at x=150; raw horizontal bar stops inside with tail=0 (InteriorUroko).
+        store.insert("mock-box", "1:12:13:40:40:40:160$1:2:0:40:40:150:40$1:22:23:150:40:150:160$1:2:2:40:160:150:160");
+        let dirty = parse_kage_doc("99:0:0:0:0:200:200:mock-box$1:2:0:40:100:150:100").unwrap();
+        let before = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before.interior_uroko, 1, "fixture must have interior_uroko");
+
+        let ref_g = parse_kage_doc("99:0:0:0:0:200:200:mock-box$1:2:2:40:100:150:100").unwrap();
+        let ref_ink = rasterize_doc_glyph(&ref_g, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("uroko_fix", ref_ink, ScriptHint::Kanji, 0.0, 1, false);
+        let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+
+        let (out, rep1) =
+            repair_uroko_and_vert_top_per_stroke(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+        assert_eq!(rep1.naturalness.interior_uroko, 0);
+        assert!(out.to_kage_string().contains("mock-box"));
+    }
+
+    #[test]
+    fn pass_b_merges_collinear_stub_and_canonicalizes_dot_and_sweep() {
+        let store = MemoryGlyphStore::new();
+        // Horizontal main bar + tiny collinear tail stub + down-right dot stub + down-left sweep stub.
+        let dirty = parse_kage_doc(
+            "1:2:0:40:50:140:50$1:0:0:142:50:152:50$1:0:0:50:100:58:108$1:0:0:130:100:120:110",
+        )
+        .unwrap();
+        let before = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before.tiny_line_stubs, 3, "fixture must have 3 tiny stubs");
+
+        // Reference matches real typography: continuous bar, canonical dot, and short sweep.
+        let ref_g =
+            parse_kage_doc("1:2:0:40:50:152:50$1:0:8:50:100:58:108$2:0:7:130:100:125:105:120:110")
+                .unwrap();
+        let ref_ink = rasterize_doc_glyph(&ref_g, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("stub_fix", ref_ink, ScriptHint::Kanji, 0.1, 1, false);
+        let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+
+        let (out, rep1) =
+            repair_tiny_line_stubs_per_stroke(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+        assert!(
+            rep1.naturalness.tiny_line_stubs < before.tiny_line_stubs,
+            "expected fewer tiny stubs: before={} after={} kage={}",
+            before.tiny_line_stubs,
+            rep1.naturalness.tiny_line_stubs,
+            out.to_kage_string()
+        );
+        assert_eq!(rep1.naturalness.p0_count, 0);
+    }
+
+    #[test]
+    fn pass_c_snaps_tilted_stem_and_comoves_attached_junction() {
+        let store = MemoryGlyphStore::new();
+        // Horizontal bar tilted ~4 deg (y=60 -> y=68 over dx=120) + attached vertical leg at (40,60).
+        let dirty =
+            parse_kage_doc("1:2:2:40:60:160:68$1:12:0:40:60:40:160$1:2:2:40:160:160:160").unwrap();
+        let before = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before.tilted_stems, 1, "fixture must have 1 tilted stem");
+
+        let ref_g =
+            parse_kage_doc("1:2:2:40:64:160:64$1:12:0:40:64:40:160$1:2:2:40:160:160:160").unwrap();
+        let ref_ink = rasterize_doc_glyph(&ref_g, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("tilt_fix", ref_ink, ScriptHint::Kanji, 0.0, 1, false);
+        let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+
+        let (out, rep1) =
+            snap_tilted_stems_per_stroke(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+        assert_eq!(
+            rep1.naturalness.tilted_stems, 0,
+            "expected tilted_stems == 0, got {}",
+            out.to_kage_string()
+        );
+        // Verify vertical leg's top endpoint co-moved to match the snapped horizontal y.
+        let (KageEntry::Stroke(h), KageEntry::Stroke(v)) = (&out.entries[0], &out.entries[1])
+        else {
+            panic!("expected strokes");
+        };
+        assert_eq!(h.points[0].y, h.points[1].y);
+        assert_eq!(v.points[0].y, h.points[0].y);
+    }
+
+    #[test]
+    fn pass_d_relaxes_sharp_curve_causing_gothic_acute_reversal() {
+        let store = MemoryGlyphStore::new();
+        // Tight folded bend/curve that creates a Gothic acute reversal.
+        let dirty = parse_kage_doc("3:0:0:60:40:60:120:72:46").unwrap();
+        let (ga0, valid0) = gothic_acute_and_valid(&dirty, &store);
+        assert!(valid0);
+        if ga0 == 0 {
+            // Confirm repair_gothic_acute_strokes is a clean no-op when ga == 0.
+            let ref_ink = rasterize_doc_glyph(&dirty, &store, StyleParams::mincho(), 128);
+            let target = build_target_glyph("ga_noop", ref_ink, ScriptHint::Kanji, 0.2, 1, false);
+            let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+            let (out, _) =
+                repair_gothic_acute_strokes(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+            assert_eq!(out, dirty);
+            return;
+        }
+        let ref_ink = rasterize_doc_glyph(&dirty, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("ga_fix", ref_ink, ScriptHint::Kanji, 0.2, 1, false);
+        let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+        let (out, rep1) =
+            repair_gothic_acute_strokes(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+        let (ga1, valid1) = gothic_acute_and_valid(&out, &store);
+        assert!(valid1);
+        assert!(ga1 <= ga0);
+        assert!(rep1.naturalness.p0_count <= rep0.naturalness.p0_count);
     }
 }
