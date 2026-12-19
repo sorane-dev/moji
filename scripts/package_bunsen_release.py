@@ -645,6 +645,18 @@ def render_release_notes(
     highlights_section = ""
     meta = build_meta or {}
     if (
+        short_ver.startswith("v0.6")
+        or meta.get("mincho_preset") == "mincho-v10-bunsen"
+    ):
+        highlights_section = (
+            "\n### v0.6.0 主な品質・設計改善\n"
+            "- **Wave 1 — 明朝 `mincho-v10-bunsen` 仮名筆致モジュレーション & 欧文バランス**: `joined_sweep_tip_ratio=0.70`・`latin_width_ratio=1.12`・`kana_width_ratio=1.32`・`kana_cubic_ratio=1.16`・`kana_contrast_boost=0.36` を導入し、仮名の抑揚・欧文アーチ下限・仮名/欧文ウェイト調和を刷新（6,000 字 MJ 実測: `overall 94.28 -> 94.63`、`legibility 90.80 -> 92.47`、ASCII `24px_counter_collapse 12 -> 2 (-83.3%)`、`U+30BF` 白漏れ解消）。\n"
+            "- **Wave 2 — 鋭角スパイク抑止・疎画漢字光学補正 & `bunsen-aesthetic` 47 部首化**: `min_tip_angle_ratio=0.07`・`sparse_boost=0.16` を追加し、共通部首 T-junction 修復プロファイル `bunsen-aesthetic` を `28 -> 47` ルールへ拡張（6,000 字 MJ 実測: `overall 94.63 -> 94.80`、`outline_hygiene 99.30 -> 99.88`、`spikes 35 -> 6`、`tiny_seg 2 -> 0`；2,000 字 GJ: `overall 94.15 -> 94.24`、`spikes 53 -> 2`）。\n"
+            "- **Wave 3A — `RibbonCap::Round` 180° ピンチスパイク根絶 & 4 ウェイト校正**: 退化半円エッジでの 180° 折り返しハンドルを抑止し、`light_horiz_protect=0.85`・`bold_crowd_damp=0.75` を追加（6,000 字 MJ Regular: `overall 94.81`、`outline_hygiene 99.96`、`spikes 6 -> 2`、`tiny_seg = 0`；2,000 字 MJ 4 ウェイト: Light `93.40 -> 93.58` [`ret24 96.3% -> 98.3%`, `spikes 7 -> 3`]・Regular `94.51` [`spikes 7 -> 3`]・Medium `94.69 -> 94.74` [`spikes 18 -> 4`]・Bold `95.39 -> 95.54` [`spikes 43 -> 2 (-95.3%)`, `leaks 5 -> 4`, `ap 30.9 -> 31.3`]；`--check-weights` `weight_mono=64/64`・`vf_compat=64/64`；500 字 CFF2 VF `incompatible_parts=0, draw_err=0, hinted_err=0`）。\n"
+            "- **Wave 3B — AI 補完 GJ 残存 P0 自然さ研磨 (`GJ-2026-12-19.4` / 2,709 字)**: 部品被覆埋没パッチ除去・De Casteljau 2 画分割によるヘアピン修復・`micro_patch` 局所置換・`illegal_horiz_orn` 構文修復・`interior_uroko` 壁面スナップ・`split_bar_uroko` 統合を追加し、`P0_defect` 含有字を **`246 (9.1%) -> 120 (4.4%)` (`-51.2%`)**、P0 総数を **`344 -> 162` (`-52.9%`)** へ半減。`illegal_horiz_orn 3 -> 0 (-100%)`、`micro_patch 25 -> 0 (-100%)`、`interior_uroko 10 -> 2 (-80.0%)`、`split_bar_uroko 2 -> 1`、`hairpin_or_loop 66 -> 16 (-75.8%)`、`buried_patch 159 -> 101 (-36.5%)`、`CLEAN` **`1,690 (62.4%) -> 1,782 (65.8%)`**、`HighConfidence` **`2,218 -> 2,333` (`+115`)**、`NeedsReview` **`491 -> 376`**、平均 `naturalness_score` **`0.950 -> 0.965`**（人間 GW `0.989`）、`reversed_strokes = 0`・`gothic_invalid = 0`・`topology_errors = 0`。\n"
+            "- **v0.5.0 からの基盤継承**: ゴシック `gothic-v6-bunsen`・コホート別校正 Axis 3/4（`intrinsic.rs`）・3 層 KAGE 自然さ欠陥メトリクス（`naturalness.rs`）・4-bit Worker パリティ・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・7 軸品質ゲートを標準継承。\n"
+        )
+    elif (
         short_ver.startswith("v0.5")
         or meta.get("mincho_preset") == "mincho-v9-bunsen"
         or meta.get("gothic_preset") == "gothic-v6-bunsen"
@@ -778,7 +790,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.5.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.6.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,

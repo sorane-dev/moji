@@ -26,12 +26,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## フォント配布（文選明朝・文選ゴシック Pan-CJK）
 
-[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。`v0.5.0` 以降は AI 補完 GJ カタログの P1/P0/`gothic_acute` 研磨（`GJ-2026-12-19.3`: `CLEAN 23.0% -> 62.4%`、平均 `naturalness_score 0.897 -> 0.950`、`P0 394 -> 344`、`tiny_line_stub -68.2%`、`tilted_stem -47.2%`、`unconnected_vert_top -60.2%`、`gothic_acute -45.9%`、`HighConfidence 2,218`、Axis 7 `58.22 -> 63.83`）、コホート別校正 Axis 3/4（`intrinsic.rs`）、および本文小サイズ可読性と接合部白漏れを改善した `mincho-v9-bunsen` / `gothic-v6-bunsen` プリセットに加え、v0.4.0 からの 3 層自然さ欠陥メトリクス（`naturalness.rs`）・4-bit Worker パリティ・28 部首 `bunsen-aesthetic`・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・7 軸品質ゲートが標準で有効です。再現ビルドとリリースパッケージの生成手順は次の通りです。
+[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを配布しています。`v0.6.0` 以降は明朝 `mincho-v10-bunsen` プリセット（仮名筆致モジュレーション・欧文バランス `ASCII 24px_counter_collapse 12 -> 2 (-83.3%)`・鋭角スパイク抑止・疎画漢字光学補正・`RibbonCap::Round` 180° ピンチスパイク根絶による 4 ウェイト校正: 6,000 字 MJ `overall 94.81 / hygiene 99.96 / spikes 35 -> 2`、Bold `spikes 43 -> 2 (-95.3%)`、Light `ret24 96.3% -> 98.3%`）、`bunsen-aesthetic` 共通部首プロファイル 47 ルール化（`28 -> 47`）、および AI 補完 GJ カタログ P0 自然さ研磨（`GJ-2026-12-19.4`: `P0 246 (9.1%) -> 120 (4.4%) (-51.2%)`、`p0_total 344 -> 162 (-52.9%)`、`illegal_horiz_orn 3 -> 0`、`micro_patch 25 -> 0`、`interior_uroko 10 -> 2`、`hairpin_or_loop 66 -> 16`、`CLEAN 62.4% -> 65.8%`、平均 `naturalness_score 0.950 -> 0.965`、`HighConfidence 2,218 -> 2,333`）に加え、v0.5.0 からの `gothic-v6-bunsen`・コホート別校正 Axis 3/4（`intrinsic.rs`）・3 層自然さ欠陥メトリクス（`naturalness.rs`）・4-bit Worker パリティ・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・7 軸品質ゲートが標準で有効です。再現ビルドとリリースパッケージの生成手順は次の通りです。
 
 ```sh
-scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.5.0" --out /tmp/stage24
-scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.5.0" --out /tmp/stage24
-python3 scripts/package_bunsen_release.py --version bunsen-v0.5.0 --stage-dir /tmp/stage24 --out /tmp/release
+scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.6.0" --out /tmp/stage24
+scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.6.0" --out /tmp/stage24
+python3 scripts/package_bunsen_release.py --version bunsen-v0.6.0 --stage-dir /tmp/stage24 --out /tmp/release
 ```
 
 ## 設計書の書式
