@@ -2656,7 +2656,28 @@ fn mincho_v10_bunsen_wave2_spike_guard_and_sparse_boost() {
         "u4ebb-01",
         "2:0:7:79:15:52:72:12:117$1:0:0:52:73:52:186",
     );
-    store.insert("u3486-rad", "99:0:0:2:0:160:200:u4ebb-01:0:0:0");
+    store.insert(
+        "u201a2-03",
+        "2:0:7:102:16:68:71:11:97$2:7:0:98:19:133:66:179:85",
+    );
+    store.insert("u4ebc-03", "99:0:0:0:0:200:200:u201a2-03$1:0:0:64:76:133:76");
+    store.insert(
+        "u5408-03",
+        "99:0:0:0:2:200:151:u4ebc-03$1:12:13:53:79:53:103$1:2:2:53:79:147:79$1:22:23:147:79:147:103$1:2:2:53:103:147:103",
+    );
+    store.insert(
+        "ufa1e-09",
+        "1:0:2:22:68:88:68$1:22:4:88:68:88:132$2:0:7:65:73:49:92:18:108$2:0:7:78:95:58:114:20:132$1:0:2:107:68:172:68$1:22:4:172:68:172:132$2:0:7:149:73:133:92:102:108$2:0:7:162:95:142:114:104:132",
+    );
+    store.insert(
+        "u7fd5-jn",
+        "99:0:0:2:3:198:189:u5408-03:0:0:0$99:0:0:1:45:197:254:ufa1e-09:0:0:0",
+    );
+    store.insert("u7fd5-var-001", "99:0:0:0:0:200:200:u7fd5-jn");
+    store.insert(
+        "u3486-j",
+        "99:0:0:2:0:160:200:u4ebb-01:0:0:0$99:0:0:49:0:196:198:u7fd5-var-001:0:0:0",
+    );
     store.insert(
         "u3042",
         "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
@@ -2717,7 +2738,7 @@ fn mincho_v10_bunsen_wave2_spike_guard_and_sparse_boost() {
         min_tip_angle_ratio: 0.0,
         ..m10
     };
-    for gname in ["u4ebb-01", "u3486-rad"] {
+    for gname in ["u4ebb-01", "u3486-j"] {
         let p_guarded = render_glyph(&store, gname, &RenderOptions { params: m10, ..Default::default() })
             .unwrap();
         let stats = inspect_outline(&p_guarded);
@@ -2736,17 +2757,17 @@ fn mincho_v10_bunsen_wave2_spike_guard_and_sparse_boost() {
         )
         .unwrap();
         let (_, unguarded_reversals) = check_subpath_hygiene(&p_unguarded);
-        if gname == "u3486-rad" {
+        if gname == "u3486-j" {
             assert!(
                 unguarded_reversals >= 1,
-                "expected u3486-rad without min_tip_angle_ratio to reproduce acute reversal"
+                "expected u3486-j without min_tip_angle_ratio to reproduce acute reversal"
             );
         }
     }
 
     // 6. 4-master VF compatibility across sparse Kanji, steep sweeps, Kana, and Latin.
     let m_renderer = MinchoMasterRenderer::new(m10);
-    for gname in ["u4e00-j", "u4eba-j", "u4ebb-01", "u3042", "u0067"] {
+    for gname in ["u4e00-j", "u4eba-j", "u4ebb-01", "u3486-j", "u3042", "u0067"] {
         let exp = expand_glyph(&store, gname, 12);
         let mm = m_renderer.render_masters(&exp.strokes);
         assert_eq!(mm.fallback_parts, 0, "Mincho v10 VF fallback_parts != 0 for {gname}");
