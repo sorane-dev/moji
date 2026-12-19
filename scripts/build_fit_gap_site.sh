@@ -10,7 +10,7 @@ ORIGINALS="/tmp/moji-originals"
 AUDIT_DIR="/tmp/moji-eval/full-scan-v6"
 GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v4"
 PARAMS="$REPO_ROOT/presets/mincho-v6.json"
-GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v4.json"
+GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v6-bunsen.json"
 REF_FONT=""
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
@@ -32,7 +32,7 @@ Options:
   --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-v6)
   --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v4)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
-  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v4.json)
+  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v6-bunsen.json)
   --ref-font <PATH>            Gothic reference font override (default: <originals>/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf)
   --ai-catalog <PATH>          Overlay AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay

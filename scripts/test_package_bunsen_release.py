@@ -451,6 +451,38 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("4-bit パリティ", notes)
         self.assertIn("58.22", notes)
 
+    def test_v050_release_notes_highlight_p1_polish_and_v9_v6(self):
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.5.0",
+            short_ver="v0.5.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v9-bunsen",
+                "gothic_preset": "gothic-v6-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+            ai_gj={
+                "phase": "GJ-2026-12-19.3",
+                "total": 2709,
+                "high_confidence": 2218,
+                "needs_review": 491,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.8620,
+            },
+        )
+        self.assertIn("v0.5.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.4.0 主な品質・設計改善", notes)
+        self.assertIn("GJ-2026-12-19.3", notes)
+        self.assertIn("62.4%", notes)
+        self.assertIn("0.950", notes)
+        self.assertIn("mincho-v9-bunsen", notes)
+        self.assertIn("gothic-v6-bunsen", notes)
+        self.assertIn("63.83", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

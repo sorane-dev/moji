@@ -2272,3 +2272,139 @@ fn mincho_v8_bunsen_and_gothic_v5_bunsen_presets_preserve_vf_compat_and_latin_gu
         }
     }
 }
+
+#[test]
+fn mincho_v9_bunsen_and_gothic_v6_bunsen_presets_preserve_vf_compat_and_latin_guard() {
+    use moji_kage_engine::variable::{
+        GothicMasterRenderer, MinchoMasterRenderer, paths_are_compatible,
+    };
+    use moji_kage_engine::{GothicParams, GothicRenderOptions, MinchoParams, render_gothic_glyph};
+    use moji_kage_format::expand_glyph;
+
+    let m9_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v9-bunsen.json"))
+            .expect("parse mincho-v9-bunsen.json");
+    let m9: MinchoParams = serde_json::from_value(m9_json["params"].clone())
+        .expect("deserialize mincho-v9-bunsen params");
+    let contrast = m9.vert_half_w / m9.horiz_half_w;
+    assert!(
+        (1.65..=1.80).contains(&contrast),
+        "mincho-v9-bunsen vert:horiz contrast out of [1.65, 1.80]: {contrast:.3}"
+    );
+    assert!(
+        m9.horiz_density_ratio <= 0.10,
+        "mincho-v9-bunsen horiz_density_ratio expected <= 0.10, got {}",
+        m9.horiz_density_ratio
+    );
+
+    let g6_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/gothic-v6-bunsen.json"))
+            .expect("parse gothic-v6-bunsen.json");
+    let g6: GothicParams = serde_json::from_value(g6_json["params"].clone())
+        .expect("deserialize gothic-v6-bunsen params");
+    assert!(
+        g6.connect_overlap >= 1.25,
+        "gothic-v6-bunsen connect_overlap expected >= 1.25, got {}",
+        g6.connect_overlap
+    );
+
+    let mut store = sample_store();
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert("u3041", "99:0:0:19:39:179:199:u3042");
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+
+    let m_neutral = MinchoParams {
+        kana_scale_x: 1.0,
+        kana_scale_y: 1.0,
+        kana_offset_x: 0.0,
+        kana_offset_y: 0.0,
+        kana_width_ratio: 1.0,
+        small_kana_scale: 1.0,
+        ..m9
+    };
+    let g_neutral = GothicParams {
+        kana_scale_x: 1.0,
+        kana_scale_y: 1.0,
+        kana_offset_x: 0.0,
+        kana_offset_y: 0.0,
+        cursive_kana_scale: 1.0,
+        cursive_kana_offset_x: 0.0,
+        cursive_kana_offset_y: 0.0,
+        cursive_kana_width_ratio: 1.0,
+        small_kana_scale: 1.0,
+        small_kana_offset_y: 0.0,
+        ..g6
+    };
+    let mb_g = render_glyph(
+        &store,
+        "u0067",
+        &RenderOptions {
+            params: m9,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    let mb_gn = render_glyph(
+        &store,
+        "u0067",
+        &RenderOptions {
+            params: m_neutral,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((mb_g.x0 - mb_gn.x0).abs() < 1e-6 && (mb_g.y1 - mb_gn.y1).abs() < 1e-6);
+
+    let gb_g = render_gothic_glyph(
+        &store,
+        "u0067",
+        &GothicRenderOptions {
+            params: g6,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    let gb_gn = render_gothic_glyph(
+        &store,
+        "u0067",
+        &GothicRenderOptions {
+            params: g_neutral,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+    .bounding_box();
+    assert!((gb_g.x0 - gb_gn.x0).abs() < 1e-6 && (gb_g.y1 - gb_gn.y1).abs() < 1e-6);
+
+    let m_renderer = MinchoMasterRenderer::new(m9);
+    let g_renderer = GothicMasterRenderer::new(g6);
+    for gname in ["u6728-j", "u3042", "u3041", "u0067"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "Mincho v9 VF fallback_parts != 0 for {gname}");
+        for p in &mm.paths {
+            assert!(
+                paths_are_compatible(&mm.paths[mm.default_index], p),
+                "Mincho v9 VF incompatible path for {gname}"
+            );
+        }
+        let gm = g_renderer.render_masters(&exp.strokes);
+        assert_eq!(gm.fallback_parts, 0, "Gothic v6 VF fallback_parts != 0 for {gname}");
+        for p in &gm.paths {
+            assert!(
+                paths_are_compatible(&gm.paths[gm.default_index], p),
+                "Gothic v6 VF incompatible path for {gname}"
+            );
+        }
+    }
+}
+
