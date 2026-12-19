@@ -1,3 +1,4 @@
+mod audit_naturalness;
 mod cursive;
 mod eval_batch;
 mod holdout;
@@ -105,6 +106,8 @@ enum Commands {
     RenderMilestone(cursive::milestone::Args),
     /// Fast batch Mincho evaluator matching WASM Fit-Gap quality parity.
     EvalBatch(eval_batch::Args),
+    /// Audit KAGE grammar/ornament naturalness across gj-catalog.json and optionally re-triage.
+    AuditNaturalness(audit_naturalness::Args),
     /// Experimental cursive fitting using expanded KAGE and IPAmj or GJ outlines.
     FitCursive {
         /// Keep the input KAGE skeleton fixed as fallback and measure width-only fitting.
@@ -435,6 +438,7 @@ async fn run() -> Result<(), String> {
         Commands::FitMincho(args) => cursive::mincho_fit::run(args)?,
         Commands::RenderMilestone(args) => cursive::milestone::run(args)?,
         Commands::EvalBatch(args) => eval_batch::run(args)?,
+        Commands::AuditNaturalness(args) => audit_naturalness::run(args)?,
         Commands::FitCursive {
             lock_standard,
             refine,

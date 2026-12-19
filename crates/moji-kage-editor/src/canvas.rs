@@ -57,6 +57,7 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
     });
 
     let live_quality = Memo::new(move |_| state.compute_live_quality());
+    let live_naturalness = Memo::new(move |_| state.live_naturalness());
     let diff_url = Memo::new(move |_| {
         if state.view_mode.get() == ViewMode::DiffHeatmap {
             state.compute_diff_heatmap_url()
@@ -453,6 +454,51 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                                 }}
                             </g>
                         </Show>
+
+                        // Live KAGE naturalness defect landmark markers
+                        <g class="naturalness-overlay" style="pointer-events:none">
+                            {move || {
+                                let rep = live_naturalness.get();
+                                rep.defects.into_iter().map(|d| {
+                                    let fill = match d.kind {
+                                        moji_kage_format::DefectKind::InteriorUroko
+                                        | moji_kage_format::DefectKind::SplitBarUroko => "#f43f5e",
+                                        moji_kage_format::DefectKind::ReversedStroke
+                                        | moji_kage_format::DefectKind::IllegalHorizOrnament
+                                        | moji_kage_format::DefectKind::HairpinOrLoop => "#dc2626",
+                                        moji_kage_format::DefectKind::MicroPatch
+                                        | moji_kage_format::DefectKind::BuriedPatchStroke => "#f97316",
+                                        _ => "#eab308",
+                                    };
+                                    let cx = d.anchor[0];
+                                    let cy = d.anchor[1];
+                                    let badge = d.kind.badge_char();
+                                    let title = d.detail;
+                                    view! {
+                                        <g>
+                                            <title>{title}</title>
+                                            <circle
+                                                cx=cx
+                                                cy=cy
+                                                r="5.5"
+                                                fill=fill
+                                                fill-opacity="0.82"
+                                                stroke="#fff"
+                                                stroke-width="1.2"
+                                            />
+                                            <text
+                                                x=cx
+                                                y=cy + 2.6
+                                                text-anchor="middle"
+                                                font-size="7"
+                                                font-weight="700"
+                                                fill="#fff"
+                                            >{badge}</text>
+                                        </g>
+                                    }
+                                }).collect_view()
+                            }}
+                        </g>
                     </svg>
                 </div>
 
@@ -512,49 +558,79 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
 
             // Live Evaluation HUD
             <div class="hud-bar">
-                {move || match live_quality.get() {
-                    Some(q) => {
-                        let cls = match q.status {
-                            moji_kage_ai::TriageStatus::HighConfidence => "metric-pill high",
-                            moji_kage_ai::TriageStatus::NeedsReview => "metric-pill review",
-                            moji_kage_ai::TriageStatus::Abstain => "metric-pill abstain",
-                        };
-                        let delta_badge = state.active_baseline_quality().and_then(|base_q| {
-                            let delta = q.iou - base_q.iou;
-                            (delta.abs() >= 0.0005).then(|| {
-                                let d_cls = if delta > 0.0 {
-                                    "metric-pill high"
-                                } else {
-                                    "metric-pill review"
-                                };
-                                view! {
-                                    <span class=d_cls>{format!("({delta:+.3})")}</span>
-                                }
-                            })
-                        });
-                        view! {
-                            <>
-                                <span class=cls>{q.status.label_ja()}</span>
-                                <span>{format!("IoU: {:.3}", q.iou)}</span>
-                                {delta_badge}
-                                {(q.topology.errors() > 0).then(|| view! {
-                                    <span>{format!("独立画の欠落 {}・囲みの開き {}・余分な囲み {}",
-                                        q.topology.missing_marks, q.topology.opened_counters, q.topology.new_counters)}</span>
-                                })}
-                                <span>{format!("Dice: {:.3}", q.dice)}</span>
-                                <span>{format!("Chamfer: {:.2}", q.chamfer_kage)}</span>
-                                <span>{format!("欠損塊: {}px", q.max_missing_blob)}</span>
-                                <span>{format!("余剰塊: {}px", q.max_extra_blob)}</span>
-                            </>
-                        }.into_any()
-                    }
-                    None => {
-                        let (g, _) = state.parsed();
-                        view! {
-                            <span style="color:var(--muted)">
-                                {format!("参照未設定 (GJ / 画像 / TTF を左パネルから選択するとリアルタイムIoUを表示) · 画/部品数: {}", g.entries.len())}
-                            </span>
-                        }.into_any()
+                {move || {
+                    let nat = live_naturalness.get().summary;
+                    let nat_cls = if nat.p0_count > 0 {
+                        "metric-pill abstain"
+                    } else if nat.p1_count > 0 {
+                        "metric-pill review"
+                    } else {
+                        "metric-pill high"
+                    };
+                    let mut tags = Vec::new();
+                    if nat.interior_uroko > 0 { tags.push(format!("枠内鱗×{}", nat.interior_uroko)); }
+                    if nat.split_bar_uroko > 0 { tags.push(format!("分断鱗×{}", nat.split_bar_uroko)); }
+                    if nat.reversed_strokes > 0 { tags.push(format!("逆向き×{}", nat.reversed_strokes)); }
+                    if nat.illegal_horiz_ornaments > 0 { tags.push(format!("横端飾×{}", nat.illegal_horiz_ornaments)); }
+                    if nat.hairpin_or_loops > 0 { tags.push(format!("折返×{}", nat.hairpin_or_loops)); }
+                    if nat.micro_patches > 0 { tags.push(format!("極短×{}", nat.micro_patches)); }
+                    if nat.buried_patches > 0 { tags.push(format!("埋没×{}", nat.buried_patches)); }
+                    let nat_text = if tags.is_empty() {
+                        format!("自然度: {:.2} (P0:0 P1:{})", nat.naturalness_score, nat.p1_count)
+                    } else {
+                        format!("自然度: {:.2} | P0:{} ({}) P1:{}", nat.naturalness_score, nat.p0_count, tags.join(", "), nat.p1_count)
+                    };
+                    let nat_pill = view! { <span class=nat_cls>{nat_text}</span> };
+
+                    match live_quality.get() {
+                        Some(q) => {
+                            let cls = match q.status {
+                                moji_kage_ai::TriageStatus::HighConfidence => "metric-pill high",
+                                moji_kage_ai::TriageStatus::NeedsReview => "metric-pill review",
+                                moji_kage_ai::TriageStatus::Abstain => "metric-pill abstain",
+                            };
+                            let delta_badge = state.active_baseline_quality().and_then(|base_q| {
+                                let delta = q.iou - base_q.iou;
+                                (delta.abs() >= 0.0005).then(|| {
+                                    let d_cls = if delta > 0.0 {
+                                        "metric-pill high"
+                                    } else {
+                                        "metric-pill review"
+                                    };
+                                    view! {
+                                        <span class=d_cls>{format!("({delta:+.3})")}</span>
+                                    }
+                                })
+                            });
+                            view! {
+                                <>
+                                    <span class=cls>{q.status.label_ja()}</span>
+                                    {nat_pill}
+                                    <span>{format!("IoU: {:.3}", q.iou)}</span>
+                                    {delta_badge}
+                                    {(q.topology.errors() > 0).then(|| view! {
+                                        <span>{format!("独立画の欠落 {}・囲みの開き {}・余分な囲み {}",
+                                            q.topology.missing_marks, q.topology.opened_counters, q.topology.new_counters)}</span>
+                                    })}
+                                    <span>{format!("局所最悪: {:.2}", q.local_worst_tile_err)}</span>
+                                    <span>{format!("Dice: {:.3}", q.dice)}</span>
+                                    <span>{format!("Chamfer: {:.2}", q.chamfer_kage)}</span>
+                                    <span>{format!("欠損塊: {}px", q.max_missing_blob)}</span>
+                                    <span>{format!("余剰塊: {}px", q.max_extra_blob)}</span>
+                                </>
+                            }.into_any()
+                        }
+                        None => {
+                            let (g, _) = state.parsed();
+                            view! {
+                                <>
+                                    {nat_pill}
+                                    <span style="color:var(--muted)">
+                                        {format!("参照未設定 (GJ / 画像 / TTF を左パネルから選択するとリアルタイムIoUを表示) · 画/部品数: {}", g.entries.len())}
+                                    </span>
+                                </>
+                            }.into_any()
+                        }
                     }
                 }}
             </div>

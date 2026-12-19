@@ -155,6 +155,7 @@ struct GlyphMeasurement {
     component_count: usize,
     curve_start_22: usize,
     tiny_kage_strokes: usize,
+    naturalness: moji_kage_format::NaturalnessSummary,
     used_box_transform: bool,
     non_finite_coords: usize,
     open_subpaths: usize,
@@ -693,6 +694,7 @@ fn measure_glyph_base(
     cohort: &str,
     strokes: &[ExpandedStroke],
     component_count: usize,
+    has_fractional_coords: bool,
     used_box_transform: bool,
     missing_ref_count: usize,
     depth_truncated: bool,
@@ -817,6 +819,37 @@ fn measure_glyph_base(
         penalty += 2.5;
     }
 
+    let naturalness =
+        moji_kage_format::analyze_expanded_strokes(strokes, component_count, has_fractional_coords)
+            .summary;
+    if naturalness.interior_uroko > 0 {
+        issues.push(format!("interior_uroko:{}", naturalness.interior_uroko));
+    }
+    if naturalness.split_bar_uroko > 0 {
+        issues.push(format!("split_bar_uroko:{}", naturalness.split_bar_uroko));
+    }
+    if naturalness.reversed_strokes > 0 {
+        issues.push(format!("reversed_stroke:{}", naturalness.reversed_strokes));
+    }
+    if naturalness.illegal_horiz_ornaments > 0 {
+        issues.push(format!(
+            "illegal_horiz_orn:{}",
+            naturalness.illegal_horiz_ornaments
+        ));
+    }
+    if naturalness.hairpin_or_loops > 0 {
+        issues.push(format!("hairpin_or_loop:{}", naturalness.hairpin_or_loops));
+    }
+    if naturalness.micro_patches > 0 {
+        issues.push(format!("micro_patch:{}", naturalness.micro_patches));
+    }
+    if naturalness.buried_patches > 0 {
+        issues.push(format!("buried_patch:{}", naturalness.buried_patches));
+    }
+    if naturalness.p0_count > 0 || naturalness.p1_count > 0 {
+        penalty += 3.0 * naturalness.p0_count as f64 + 0.5 * naturalness.p1_count as f64;
+    }
+
     GlyphMeasurement {
         id: id.to_string(),
         label: label.to_string(),
@@ -843,6 +876,7 @@ fn measure_glyph_base(
         component_count,
         curve_start_22,
         tiny_kage_strokes,
+        naturalness,
         used_box_transform,
         non_finite_coords,
         open_subpaths,
@@ -1290,22 +1324,61 @@ fn aggregate_report(
             .filter(|g| g.used_box_transform)
             .count();
         let trunc_glyphs = measurements.iter().filter(|g| g.depth_truncated).count();
+        let p0_glyphs = measurements
+            .iter()
+            .filter(|g| g.naturalness.p0_count > 0)
+            .count();
+        let p1_glyphs = measurements
+            .iter()
+            .filter(|g| g.naturalness.p1_count > 0)
+            .count();
+        let interior_uroko_glyphs = measurements
+            .iter()
+            .filter(|g| g.naturalness.interior_uroko > 0)
+            .count();
+        let buried_patch_glyphs = measurements
+            .iter()
+            .filter(|g| g.naturalness.buried_patches > 0)
+            .count();
+        let reversed_stroke_glyphs = measurements
+            .iter()
+            .filter(|g| g.naturalness.reversed_strokes > 0)
+            .count();
+        let mean_nat_score = measurements
+            .iter()
+            .map(|g| f64::from(g.naturalness.naturalness_score))
+            .sum::<f64>()
+            / n_f;
+        let p0_rate = p0_glyphs as f64 / n_f;
         let c22_rate = c22_glyphs as f64 / n_f;
         let tiny_rate = tiny_kage_glyphs as f64 / n_f;
         let trunc_rate = trunc_glyphs as f64 / n_f;
         let craft_score = clamp_score(
-            82.0 + 18.0 * reuse_rate - 45.0 * c22_rate - 25.0 * tiny_rate - 300.0 * trunc_rate,
+            82.0 + 18.0 * reuse_rate
+                - 55.0 * p0_rate
+                - 12.0 * (p1_glyphs as f64 / n_f)
+                - 15.0 * c22_rate
+                - 10.0 * tiny_rate
+                - 300.0 * trunc_rate,
         );
         AxisScore {
             id: "kage_craft".to_string(),
             name: "KAGE Craftsmanship".to_string(),
             score: Some(craft_score),
             summary: format!(
-                "reuse={:.1}%, curve22={c22_glyphs}, tiny={tiny_kage_glyphs}, box_xfm={box_xfm_glyphs}, trunc={trunc_glyphs}",
+                "nat={mean_nat_score:.2}, p0={p0_glyphs}/{n} ({:.1}%), uroko={interior_uroko_glyphs}, patch={buried_patch_glyphs}, rev={reversed_stroke_glyphs}, reuse={:.1}%, curve22={c22_glyphs}, tiny={tiny_kage_glyphs}",
+                p0_rate * 100.0,
                 reuse_rate * 100.0
             ),
             metrics: serde_json::json!({
                 "component_reuse_rate": reuse_rate,
+                "p0_defect_glyphs": p0_glyphs,
+                "p0_defect_rate": p0_rate,
+                "p1_defect_glyphs": p1_glyphs,
+                "interior_uroko_glyphs": interior_uroko_glyphs,
+                "buried_patch_glyphs": buried_patch_glyphs,
+                "reversed_stroke_glyphs": reversed_stroke_glyphs,
+                "mean_naturalness_score": mean_nat_score,
                 "curve_start_22_glyphs": c22_glyphs,
                 "tiny_kage_stroke_glyphs": tiny_kage_glyphs,
                 "box_transform_glyphs": box_xfm_glyphs,
@@ -1409,6 +1482,7 @@ pub fn evaluate_kage_intrinsic(
                 &t.cohort,
                 &t.expanded,
                 t.component_count,
+                t.kage.contains('.'),
                 t.used_box_transform,
                 t.missing_ref_count,
                 t.depth_truncated,
@@ -1601,6 +1675,7 @@ pub fn evaluate_font_intrinsic(
             &cohort,
             &[],
             0,
+            false,
             false,
             0,
             false,

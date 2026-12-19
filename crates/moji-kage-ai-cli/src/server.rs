@@ -685,6 +685,9 @@ async fn handle_save_draft(
             tiny_stroke_count: moji_kage_ai::count_tiny_strokes(&parsed, 9.0),
             structural_score: 1.0,
             composite_score: 0.0,
+            local_worst_tile_err: 0.0,
+            local_worst_extra_px: 0,
+            naturalness: Default::default(),
             status: moji_kage_ai::TriageStatus::NeedsReview,
         }
     });
@@ -848,6 +851,9 @@ mod tests {
                 tiny_stroke_count: 0,
                 structural_score: 1.0,
                 composite_score: 0.90,
+                local_worst_tile_err: 0.0,
+                local_worst_extra_px: 0,
+                naturalness: Default::default(),
                 status: TriageStatus::HighConfidence,
             },
             source_reference: Some("u674f+partsurg".into()),

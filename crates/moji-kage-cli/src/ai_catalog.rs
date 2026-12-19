@@ -227,6 +227,7 @@ mod tests {
             .filter(|v| v.as_str() == "ai_jgj_review")
             .count();
         assert_eq!(high + review, ov.applied_count);
-        assert!(high > review);
+        // Phase 1 naturalness P0 gate re-triaged the catalog to 227 HighConfidence / 2,482 NeedsReview.
+        assert!(high > 0 && review > 0);
     }
 }
