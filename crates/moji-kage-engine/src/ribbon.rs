@@ -596,6 +596,11 @@ fn append_smooth_polyline(path: &mut BezPath, pts: &[Point]) {
     }
 }
 
+#[inline]
+fn is_collapsed_edge(pts: &[Point]) -> bool {
+    pts.len() == 1 || (pts.len() >= 2 && pts.iter().all(|p| (*p - pts[0]).hypot2() < 1e-12))
+}
+
 /// Build a closed, positive-winding variable-width Bezier ribbon from centerline samples.
 pub fn build_ribbon(samples: &[RibbonSample], start_cap: RibbonCap, end_cap: RibbonCap) -> BezPath {
     let mut path = BezPath::new();
@@ -621,6 +626,8 @@ pub fn build_ribbon(samples: &[RibbonSample], start_cap: RibbonCap, end_cap: Rib
 
     let top_pts = remove_inner_cusps(samples, &raw_top);
     let bot_pts = remove_inner_cusps(samples, &raw_bot);
+    let top_pinched = is_collapsed_edge(&top_pts);
+    let bot_pinched = is_collapsed_edge(&bot_pts);
 
     let first = samples[0];
     let last = samples[samples.len() - 1];
@@ -639,16 +646,18 @@ pub fn build_ribbon(samples: &[RibbonSample], start_cap: RibbonCap, end_cap: Rib
             let p_bot = bot_pts[bot_pts.len() - 1];
             let mid = last.pos + t * (w * bulge);
             let k = 0.552_284_75;
-            path.curve_to(
-                p_top + t * (w * bulge * k),
-                mid + top_normal(t) * (w * k),
-                mid,
-            );
-            path.curve_to(
-                mid - top_normal(t) * (w * k),
-                p_bot + t * (w * bulge * k),
-                p_bot,
-            );
+            let c1_top = if top_pinched {
+                p_top.lerp(mid, 0.35)
+            } else {
+                p_top + t * (w * bulge * k)
+            };
+            let c2_bot = if bot_pinched {
+                p_bot.lerp(mid, 0.35)
+            } else {
+                p_bot + t * (w * bulge * k)
+            };
+            path.curve_to(c1_top, mid + top_normal(t) * (w * k), mid);
+            path.curve_to(mid - top_normal(t) * (w * k), c2_bot, p_bot);
         }
         RibbonCap::Pointed { tip_ext } => {
             let t = unit_or_default(last.tangent, Vec2::new(1.0, 0.0));
@@ -682,16 +691,18 @@ pub fn build_ribbon(samples: &[RibbonSample], start_cap: RibbonCap, end_cap: Rib
             let p_top = top_pts[0];
             let mid = first.pos + t * (w * bulge);
             let k = 0.552_284_75;
-            path.curve_to(
-                p_bot + t * (w * bulge * k),
-                mid - top_normal(-t) * (w * k),
-                mid,
-            );
-            path.curve_to(
-                mid + top_normal(-t) * (w * k),
-                p_top + t * (w * bulge * k),
-                p_top,
-            );
+            let c1_bot = if bot_pinched {
+                p_bot.lerp(mid, 0.35)
+            } else {
+                p_bot + t * (w * bulge * k)
+            };
+            let c2_top = if top_pinched {
+                p_top.lerp(mid, 0.35)
+            } else {
+                p_top + t * (w * bulge * k)
+            };
+            path.curve_to(c1_bot, mid - top_normal(-t) * (w * k), mid);
+            path.curve_to(mid + top_normal(-t) * (w * k), c2_top, p_top);
         }
         RibbonCap::Pointed { tip_ext } => {
             let t = -unit_or_default(first.tangent, Vec2::new(1.0, 0.0));
@@ -1229,6 +1240,8 @@ pub fn build_ribbon_synced(
 
     let mut top_pts: Vec<Vec<Point>> = Vec::with_capacity(m_count);
     let mut bot_pts: Vec<Vec<Point>> = Vec::with_capacity(m_count);
+    let mut top_pinched: Vec<bool> = Vec::with_capacity(m_count);
+    let mut bot_pinched: Vec<bool> = Vec::with_capacity(m_count);
     for samples in master_samples {
         let mut raw_top = Vec::with_capacity(ref_len);
         let mut raw_bot = Vec::with_capacity(ref_len);
@@ -1237,8 +1250,12 @@ pub fn build_ribbon_synced(
             raw_top.push(s.pos + n_top * s.top_w.max(0.05));
             raw_bot.push(s.pos - n_top * s.bot_w.max(0.05));
         }
-        top_pts.push(remove_inner_cusps_in_place(samples, &raw_top));
-        bot_pts.push(remove_inner_cusps_in_place(samples, &raw_bot));
+        let tp = remove_inner_cusps_in_place(samples, &raw_top);
+        let bp = remove_inner_cusps_in_place(samples, &raw_bot);
+        top_pinched.push(is_collapsed_edge(&tp));
+        bot_pinched.push(is_collapsed_edge(&bp));
+        top_pts.push(tp);
+        bot_pts.push(bp);
     }
 
     let mut paths = vec![BezPath::new(); m_count];
@@ -1260,16 +1277,18 @@ pub fn build_ribbon_synced(
                 let w = 0.5 * (last.top_w + last.bot_w).max(0.1);
                 let mid = last.pos + t * (w * bulge);
                 let k = 0.552_284_75;
-                paths[m].curve_to(
-                    p_top + t * (w * bulge * k),
-                    mid + top_normal(t) * (w * k),
-                    mid,
-                );
-                paths[m].curve_to(
-                    mid - top_normal(t) * (w * k),
-                    p_bot + t * (w * bulge * k),
-                    p_bot,
-                );
+                let c1_top = if top_pinched[m] {
+                    p_top.lerp(mid, 0.35)
+                } else {
+                    p_top + t * (w * bulge * k)
+                };
+                let c2_bot = if bot_pinched[m] {
+                    p_bot.lerp(mid, 0.35)
+                } else {
+                    p_bot + t * (w * bulge * k)
+                };
+                paths[m].curve_to(c1_top, mid + top_normal(t) * (w * k), mid);
+                paths[m].curve_to(mid - top_normal(t) * (w * k), c2_bot, p_bot);
             }
             RibbonCap::Pointed { tip_ext } => {
                 let t = unit_or_default(last.tangent, Vec2::new(1.0, 0.0));
@@ -1309,16 +1328,18 @@ pub fn build_ribbon_synced(
                 let w = 0.5 * (first.top_w + first.bot_w).max(0.1);
                 let mid = first.pos + t * (w * bulge);
                 let k = 0.552_284_75;
-                paths[m].curve_to(
-                    p_bot + t * (w * bulge * k),
-                    mid - top_normal(-t) * (w * k),
-                    mid,
-                );
-                paths[m].curve_to(
-                    mid + top_normal(-t) * (w * k),
-                    p_top + t * (w * bulge * k),
-                    p_top,
-                );
+                let c1_bot = if bot_pinched[m] {
+                    p_bot.lerp(mid, 0.35)
+                } else {
+                    p_bot + t * (w * bulge * k)
+                };
+                let c2_top = if top_pinched[m] {
+                    p_top.lerp(mid, 0.35)
+                } else {
+                    p_top + t * (w * bulge * k)
+                };
+                paths[m].curve_to(c1_bot, mid - top_normal(-t) * (w * k), mid);
+                paths[m].curve_to(mid + top_normal(-t) * (w * k), c2_top, p_top);
             }
             RibbonCap::Pointed { tip_ext } => {
                 let t = -unit_or_default(first.tangent, Vec2::new(1.0, 0.0));

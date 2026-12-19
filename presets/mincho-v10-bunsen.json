@@ -9,7 +9,7 @@
     "holdout_glyphs": 300,
     "ipamj_path": "ipamj-reference-font/ipamjm00601.zip",
     "ipamj_sha256": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68",
-    "notes": "Bunsen v0.6.0 Wave 1+2 Mincho: (W1) calligraphic Kana brush modulation, Roman joined-arch floor, and Latin weight balance (joined_sweep_tip_ratio=0.70, latin_width_ratio=1.12, kana_width_ratio=1.32, kana_cubic_ratio=1.16, kana_contrast_boost=0.36; 6k-MJ: overall 94.28->94.63, legibility 90.80->92.47, ASCII 24px_counter_collapse 12->2 (-83.3%), U+30BF leak resolved); (W2) acute-spike elimination (min_tip_angle_ratio=0.07) and sparse Kanji optical boost (sparse_boost=0.16) paired with 47-rule bunsen-aesthetic (6k-MJ: overall 94.63->94.80, legibility 92.47->92.53, color_balance 85.77->86.11, consistency 94.11->94.14, outline_hygiene 99.30->99.88, spikes 35->6 (-82.9%, 0 CJK), tiny_seg 2->0; 2k-GJ: overall 94.15->94.24, outline_hygiene 98.93->99.96, spikes 53->2 (-96.2%), tiny_seg 10->2, leaks 14->15/120 [U+100058 boundary shift]; VF incompatible_parts=0 draw_err=0)",
+    "notes": "Bunsen v0.6.0 Wave 1+2+3A Mincho: (W1) calligraphic Kana brush modulation, Roman joined-arch floor, and Latin weight balance (joined_sweep_tip_ratio=0.70, latin_width_ratio=1.12, kana_width_ratio=1.32, kana_cubic_ratio=1.16, kana_contrast_boost=0.36; 6k-MJ: overall 94.28->94.63, legibility 90.80->92.47, ASCII 24px_counter_collapse 12->2 (-83.3%), U+30BF leak resolved); (W2) acute-spike elimination (min_tip_angle_ratio=0.07) and sparse Kanji optical boost (sparse_boost=0.16) paired with 47-rule bunsen-aesthetic (6k-MJ: overall 94.63->94.80, outline_hygiene 99.30->99.88, spikes 35->6, tiny_seg 2->0; 2k-GJ: overall 94.15->94.24, spikes 53->2); (W3A) pinched RibbonCap::Round 180-deg spike fix + Light/Bold curve calibration (light_horiz_protect=0.85, bold_crowd_damp=0.75; 6k-MJ Reg: overall 94.80->94.81, hygiene 99.88->99.96, spikes 6->2; 2k-MJ 4-weight: Light 93.40->93.58 [ret24 96.3->98.3%, spikes 7->3], Reg 94.50->94.51 [spikes 7->3], Med 94.69->94.74 [spikes 18->4], Bold 95.39->95.54 [spikes 43->2, leaks 5->4, ap 30.9->31.3]; --check-weights mono=64/64 vf_compat=64/64; 500-glyph VF incompatible_parts=0 draw_err=0)",
     "objective_after": 0.5820532005700586,
     "objective_before": 0.575526998532968,
     "preset": "mincho-v10-bunsen",
@@ -76,6 +76,8 @@
     "kana_cubic_ratio": 1.16,
     "kana_contrast_boost": 0.36,
     "min_tip_angle_ratio": 0.07,
-    "sparse_boost": 0.16
+    "sparse_boost": 0.16,
+    "light_horiz_protect": 0.85,
+    "bold_crowd_damp": 0.75
   }
 }

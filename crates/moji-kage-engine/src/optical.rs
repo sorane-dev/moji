@@ -330,7 +330,12 @@ impl Pressure<'_> {
             Treatment::Global => Response::Global,
             _ => Response::Stroke,
         };
-        let shifts = pen.predict(a, mode);
+        let mut shifts = pen.predict(a, mode);
+        if which == 0 && p.light_horiz_protect > 0.0 {
+            for (row, item) in shifts.iter_mut().zip(a) {
+                row[0] = crate::variable::calibrate_mincho_light_controls(row[0], item, p, false);
+            }
+        }
         match method {
             Treatment::Balanced => crate::preserve::balanced(a, p, &shifts, which).0,
             Treatment::Guarded => {

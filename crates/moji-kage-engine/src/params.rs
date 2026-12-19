@@ -136,6 +136,12 @@ pub struct MinchoParams {
     pub min_tip_angle_ratio: f64,
     #[serde(default = "default_zero")]
     pub sparse_boost: f64,
+
+    // --- Wave 3A: Multi-Weight Curve Calibration (neutral defaults preserve v6/legacy weights) ---
+    #[serde(default = "default_zero")]
+    pub light_horiz_protect: f64,
+    #[serde(default = "default_zero")]
+    pub bold_crowd_damp: f64,
 }
 
 impl Default for MinchoParams {
@@ -212,6 +218,9 @@ impl Default for MinchoParams {
 
             min_tip_angle_ratio: 0.0,
             sparse_boost: 0.0,
+
+            light_horiz_protect: 0.0,
+            bold_crowd_damp: 0.0,
         }
     }
 }

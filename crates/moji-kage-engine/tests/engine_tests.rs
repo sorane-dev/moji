@@ -2780,3 +2780,222 @@ fn mincho_v10_bunsen_wave2_spike_guard_and_sparse_boost() {
     }
 }
 
+#[test]
+fn mincho_v10_bunsen_wave3a_weights_and_pinch_cap_hygiene() {
+    use kurbo::{PathEl, Point, Vec2};
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_engine::variable::{MinchoMasterRenderer, paths_are_compatible};
+    use moji_kage_format::expand_glyph;
+
+    fn push_dir(
+        d: Vec2,
+        acute_reversals: &mut usize,
+        prev_dir: &mut Option<Vec2>,
+        first_dir: &mut Option<Vec2>,
+    ) {
+        let len = d.hypot();
+        if len <= 1e-6 {
+            return;
+        }
+        let u = d / len;
+        if let Some(p) = *prev_dir {
+            if p.dot(u) < -0.999 {
+                *acute_reversals += 1;
+            }
+        } else {
+            *first_dir = Some(u);
+        }
+        *prev_dir = Some(u);
+    }
+
+    fn count_acute_reversals(path: &kurbo::BezPath) -> usize {
+        let mut acute = 0usize;
+        let mut in_sub = false;
+        let mut sub_has_draw = false;
+        let mut sub_start = Point::ZERO;
+        let mut cur = Point::ZERO;
+        let mut first_dir: Option<Vec2> = None;
+        let mut prev_dir: Option<Vec2> = None;
+
+        for el in path.elements() {
+            match *el {
+                PathEl::MoveTo(p) => {
+                    in_sub = true;
+                    sub_has_draw = false;
+                    sub_start = p;
+                    cur = p;
+                    first_dir = None;
+                    prev_dir = None;
+                }
+                PathEl::LineTo(p) => {
+                    sub_has_draw = true;
+                    push_dir(p - cur, &mut acute, &mut prev_dir, &mut first_dir);
+                    cur = p;
+                }
+                PathEl::QuadTo(c, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c - cur).hypot() > 1e-6 { c - cur } else { p - cur };
+                    let d1 = if (p - c).hypot() > 1e-6 { p - c } else { p - cur };
+                    push_dir(d0, &mut acute, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::CurveTo(c1, c2, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c1 - cur).hypot() > 1e-6 {
+                        c1 - cur
+                    } else if (c2 - cur).hypot() > 1e-6 {
+                        c2 - cur
+                    } else {
+                        p - cur
+                    };
+                    let d1 = if (p - c2).hypot() > 1e-6 {
+                        p - c2
+                    } else if (p - c1).hypot() > 1e-6 {
+                        p - c1
+                    } else {
+                        p - cur
+                    };
+                    push_dir(d0, &mut acute, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::ClosePath => {
+                    if in_sub && sub_has_draw {
+                        if (sub_start - cur).hypot() > 1e-6 {
+                            push_dir(sub_start - cur, &mut acute, &mut prev_dir, &mut first_dir);
+                        }
+                        if let (Some(p), Some(f)) = (prev_dir, first_dir)
+                            && p.dot(f) < -0.999
+                        {
+                            acute += 1;
+                        }
+                    }
+                    in_sub = false;
+                    sub_has_draw = false;
+                }
+            }
+        }
+        acute
+    }
+
+    // 1. Neutral defaults preserve v6 / legacy weight curves.
+    let def = MinchoParams::default();
+    assert_eq!(def.light_horiz_protect, 0.0);
+    assert_eq!(def.bold_crowd_damp, 0.0);
+
+    // 2. mincho-v10-bunsen enables both Wave 3A calibration fields.
+    let m10_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v10-bunsen.json"))
+            .expect("parse mincho-v10-bunsen.json");
+    let m10: MinchoParams = serde_json::from_value(m10_json["params"].clone())
+        .expect("deserialize mincho-v10-bunsen params");
+    assert!(m10.light_horiz_protect > 0.0);
+    assert!(m10.bold_crowd_damp > 0.0);
+
+    let mut store = sample_store();
+    store.insert(
+        "u002e",
+        "6:32:0:50:155:44:155:44:164:50:164$6:32:0:50:155:56:155:56:164:50:164$1:32:32:50:154:50:165",
+    );
+    store.insert(
+        "u309a",
+        "6:4032:0:164:20:156:20:149:27:149:35$6:4032:0:149:35:149:43:156:50:164:50$6:4032:0:164:20:172:20:179:27:179:35$6:4032:0:179:35:179:43:172:50:164:50",
+    );
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+    store.insert(
+        "dense-grid",
+        "1:0:0:20:20:180:20$1:0:0:20:45:180:45$1:0:0:20:70:180:70$1:0:0:20:95:180:95$1:0:0:20:120:180:120$1:0:0:20:145:180:145$1:0:0:20:170:180:170$1:0:0:45:15:45:185$1:0:0:100:15:100:185$1:0:0:155:15:155:185",
+    );
+
+    let m_renderer = MinchoMasterRenderer::new(m10);
+
+    // 3. Pinched-cap fix eliminates 180-deg spikes on u002e and u309a across all 4 VF masters
+    //    and static Bold, while keeping fallback_parts == 0 and exact command compatibility.
+    for gname in ["u002e", "u309a"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "fallback_parts != 0 for {gname}");
+        let def_path = &mm.paths[mm.default_index];
+        for (mi, p) in mm.paths.iter().enumerate() {
+            assert!(
+                paths_are_compatible(def_path, p),
+                "incompatible master {mi} for {gname}"
+            );
+            assert_eq!(
+                count_acute_reversals(p),
+                0,
+                "acute reversal remained in {gname} master {mi}"
+            );
+        }
+        #[cfg(feature = "optical-weights")]
+        {
+            let pen = moji_kage_engine::optical::Pen::parse(moji_kage_engine::optical::WEIGHTS)
+                .expect("parse optical weights");
+            let bold_static =
+                moji_kage_engine::variable::render_mincho_bold_static(&exp.strokes, &m10, &pen);
+            assert_eq!(
+                count_acute_reversals(&bold_static),
+                0,
+                "acute reversal remained in static Bold {gname}"
+            );
+        }
+    }
+
+    // 4. Strict ink monotonicity Light < Regular < Medium < Bold across horizontal Kanji,
+    //    general Kanji, Kana, Latin, and dense multi-stroke Kanji.
+    let m_legacy = MinchoParams {
+        light_horiz_protect: 0.0,
+        bold_crowd_damp: 0.0,
+        ..m10
+    };
+    let legacy_renderer = MinchoMasterRenderer::new(m_legacy);
+    let ink_area = |p: &kurbo::BezPath| -> f64 { p.area().abs() };
+
+    for gname in ["u4e00-j", "u6728-j", "u3042", "u0067", "dense-grid"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "fallback_parts != 0 for {gname}");
+        let areas: Vec<f64> = mm.paths.iter().map(ink_area).collect();
+        assert!(
+            areas[0] < areas[1] && areas[1] < areas[2] && areas[2] < areas[3],
+            "non-monotonic weight areas {areas:?} for {gname}"
+        );
+    }
+
+    // 5. light_horiz_protect increases Light u4e00-j area vs legacy (while remaining < Regular),
+    //    and bold_crowd_damp moderates dense-grid Bold area vs legacy (while remaining > Medium).
+    let one_exp = expand_glyph(&store, "u4e00-j", 12);
+    let one_new = m_renderer.render_masters(&one_exp.strokes);
+    let one_old = legacy_renderer.render_masters(&one_exp.strokes);
+    assert!(
+        ink_area(&one_new.paths[0]) > ink_area(&one_old.paths[0]),
+        "expected light_horiz_protect to thicken Light u4e00-j: new={}, old={}",
+        ink_area(&one_new.paths[0]),
+        ink_area(&one_old.paths[0])
+    );
+    assert!(ink_area(&one_new.paths[0]) < ink_area(&one_new.paths[1]));
+
+    let dense_exp = expand_glyph(&store, "dense-grid", 12);
+    let dense_new = m_renderer.render_masters(&dense_exp.strokes);
+    let dense_old = legacy_renderer.render_masters(&dense_exp.strokes);
+    assert!(
+        ink_area(&dense_new.paths[3]) < ink_area(&dense_old.paths[3]),
+        "expected bold_crowd_damp to moderate dense-grid Bold: new={}, old={}",
+        ink_area(&dense_new.paths[3]),
+        ink_area(&dense_old.paths[3])
+    );
+    assert!(ink_area(&dense_new.paths[3]) > ink_area(&dense_new.paths[2]));
+}
+
