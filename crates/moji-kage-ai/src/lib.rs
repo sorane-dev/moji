@@ -29,8 +29,13 @@ pub use cross_style_repair::{
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver};
 pub use eval::{
-    QualityReport, TriageStatus, compute_diff_rgba, count_tiny_strokes, evaluate_kage,
-    evaluate_rendered_128, evaluate_rendered_128_detailed,
+    QualityReport, TriageStatus, compute_diff_rgba, compute_local_worst_tile_error,
+    count_tiny_strokes, evaluate_kage, evaluate_rendered_128, evaluate_rendered_128_detailed,
+    evaluate_rendered_128_with_naturalness,
+};
+pub use moji_kage_format::{
+    DefectKind, DefectSeverity, NaturalnessReport, NaturalnessSummary, StrokeDefect,
+    analyze_expanded_strokes, analyze_kage_doc,
 };
 #[cfg(feature = "native")]
 pub use index::{

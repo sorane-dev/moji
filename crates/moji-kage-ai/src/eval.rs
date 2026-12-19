@@ -57,7 +57,63 @@ pub struct QualityReport {
     #[serde(default = "default_structural_score")]
     pub structural_score: f32,
     pub composite_score: f32,
+    #[serde(default)]
+    pub local_worst_tile_err: f32,
+    #[serde(default)]
+    pub local_worst_extra_px: usize,
+    #[serde(default)]
+    pub naturalness: moji_kage_format::NaturalnessSummary,
     pub status: TriageStatus,
+}
+
+/// Slide a 16x16 window (stride 8) across 128x128 binary masks to catch localized
+/// anomalies (e.g. a spurious uroko or spike) hidden inside a high global IoU.
+pub fn compute_local_worst_tile_error(t_bin_128: &[bool], r_bin_128: &[bool]) -> (f32, usize) {
+    if t_bin_128.len() < 128 * 128 || r_bin_128.len() < 128 * 128 {
+        return (0.0, 0);
+    }
+    let mut max_tile_err = 0.0f32;
+    let mut max_extra_px = 0usize;
+    let mut y0 = 0usize;
+    while y0 <= 112 {
+        let mut x0 = 0usize;
+        while x0 <= 112 {
+            let mut t_px = 0usize;
+            let mut r_px = 0usize;
+            let mut miss_px = 0usize;
+            let mut extra_px = 0usize;
+            for dy in 0..16usize {
+                let row = (y0 + dy) * 128 + x0;
+                for dx in 0..16usize {
+                    let tb = t_bin_128[row + dx];
+                    let rb = r_bin_128[row + dx];
+                    if tb {
+                        t_px += 1;
+                    }
+                    if rb {
+                        r_px += 1;
+                    }
+                    if tb && !rb {
+                        miss_px += 1;
+                    } else if rb && !tb {
+                        extra_px += 1;
+                    }
+                }
+            }
+            if t_px + r_px >= 12 {
+                let err = (miss_px + extra_px) as f32 / 256.0;
+                if err > max_tile_err {
+                    max_tile_err = err;
+                }
+            }
+            if extra_px > max_extra_px {
+                max_extra_px = extra_px;
+            }
+            x0 += 8;
+        }
+        y0 += 8;
+    }
+    (max_tile_err, max_extra_px)
 }
 
 pub fn count_tiny_strokes(glyph: &KageGlyph, max_chord_kage: f32) -> usize {
@@ -83,12 +139,14 @@ pub fn evaluate_kage(
 ) -> QualityReport {
     let rendered_128 = rasterize_glyph(glyph, store, StyleParams::for_style(style), 128);
     let tiny = count_tiny_strokes(glyph, 9.0);
-    evaluate_rendered_128_detailed(
+    let naturalness = moji_kage_format::analyze_kage_doc(glyph, store).summary;
+    evaluate_rendered_128_with_naturalness(
         target,
         &rendered_128,
         glyph.stroke_count(),
         glyph.component_count(),
         tiny,
+        naturalness,
     )
 }
 
@@ -98,7 +156,14 @@ pub fn evaluate_rendered_128(
     stroke_count: usize,
     component_count: usize,
 ) -> QualityReport {
-    evaluate_rendered_128_detailed(target, rendered_128, stroke_count, component_count, 0)
+    evaluate_rendered_128_with_naturalness(
+        target,
+        rendered_128,
+        stroke_count,
+        component_count,
+        0,
+        moji_kage_format::NaturalnessSummary::default(),
+    )
 }
 
 /// Connectivity only, for rejecting local edits before computing the full score.
@@ -113,6 +178,24 @@ pub fn evaluate_rendered_128_detailed(
     stroke_count: usize,
     component_count: usize,
     tiny_stroke_count: usize,
+) -> QualityReport {
+    evaluate_rendered_128_with_naturalness(
+        target,
+        rendered_128,
+        stroke_count,
+        component_count,
+        tiny_stroke_count,
+        moji_kage_format::NaturalnessSummary::default(),
+    )
+}
+
+pub fn evaluate_rendered_128_with_naturalness(
+    target: &TargetGlyph,
+    rendered_128: &[f32],
+    stroke_count: usize,
+    component_count: usize,
+    tiny_stroke_count: usize,
+    naturalness: moji_kage_format::NaturalnessSummary,
 ) -> QualityReport {
     let thr = 0.40f32;
     let t128 = &target.features_128.ink;
@@ -220,14 +303,23 @@ pub fn evaluate_rendered_128_detailed(
     // Whole marks carry more weight than small changes in contact at 64 px.
     let topology_pen = 0.20 * topology.missing_marks as f32
         + 0.10 * (topology.opened_counters + topology.new_counters) as f32;
+    let nat_pen = 1.0 - naturalness.naturalness_score;
     let structural_score = (0.92 - excess_pen - tiny_pen + comp_bonus
         - topology_pen
+        - 0.55 * nat_pen
         - 0.01 * cc_diff.unsigned_abs().min(5) as f32)
         .clamp(0.0, 1.0);
 
-    let composite_score =
-        (0.58 * iou + 0.20 * chamfer_score + 0.10 * (1.0 - blob_penalty) + 0.12 * structural_score)
-            .clamp(0.0, 1.0);
+    let (local_worst_tile_err, local_worst_extra_px) =
+        compute_local_worst_tile_error(&t_bin_128, &r_bin_128);
+    let local_pen = (local_worst_tile_err / 0.65).clamp(0.0, 1.0);
+
+    let composite_score = (0.56 * iou
+        + 0.19 * chamfer_score
+        + 0.07 * (1.0 - blob_penalty)
+        + 0.06 * (1.0 - local_pen)
+        + 0.12 * structural_score)
+        .clamp(0.0, 1.0);
 
     let status = if iou >= 0.78
         && max_missing_blob <= 18
@@ -235,6 +327,8 @@ pub fn evaluate_rendered_128_detailed(
         && stroke_count <= 45
         && tiny_stroke_count <= 4
         && topology.errors() == 0
+        && naturalness.p0_count == 0
+        && local_worst_tile_err <= 0.42
     {
         TriageStatus::HighConfidence
     } else if iou >= 0.56 {
@@ -258,6 +352,9 @@ pub fn evaluate_rendered_128_detailed(
         tiny_stroke_count,
         structural_score,
         composite_score,
+        local_worst_tile_err,
+        local_worst_extra_px,
+        naturalness,
         status,
     }
 }

@@ -60,7 +60,17 @@ pub struct GlyphEval {
     pub counters_gen_24: usize,
     pub counters_ref_24: usize,
     pub counter_preservation: f64,
+    #[serde(default)]
+    pub naturalness_p0: usize,
+    #[serde(default)]
+    pub naturalness_p1: usize,
+    #[serde(default = "default_one")]
+    pub naturalness_score: f64,
     pub gap_cause: GapCause,
+}
+
+fn default_one() -> f64 {
+    1.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -727,8 +737,22 @@ pub(crate) fn classify_gap_cause(
     chamfer_px: f64,
     ink_diff: f64,
 ) -> GapCause {
+    classify_gap_cause_with_naturalness(iou, aligned_iou, chamfer_px, ink_diff, 0)
+}
+
+pub(crate) fn classify_gap_cause_with_naturalness(
+    iou: f64,
+    aligned_iou: f64,
+    chamfer_px: f64,
+    ink_diff: f64,
+    naturalness_p0: usize,
+) -> GapCause {
     if iou >= 0.76 && chamfer_px <= 2.2 {
-        GapCause::GoodFit
+        if naturalness_p0 == 0 {
+            GapCause::GoodFit
+        } else {
+            GapCause::KageStructure
+        }
     } else if aligned_iou - iou >= 0.08 {
         GapCause::FrameOrPlacement
     } else if aligned_iou >= 0.68 && (ink_diff.abs() >= 0.035 || chamfer_px <= 3.0) {
@@ -774,7 +798,9 @@ pub fn evaluate_entry_rasters(
 
     let aligned_iou = coarse_aligned_iou(gen_128, ref_128, 128);
 
-    let gap_cause = classify_gap_cause(iou, aligned_iou, chamfer_px, ink_diff);
+    let nat = moji_kage_format::analyze_expanded_strokes(&entry.strokes, 0, false).summary;
+    let gap_cause =
+        classify_gap_cause_with_naturalness(iou, aligned_iou, chamfer_px, ink_diff, nat.p0_count);
 
     GlyphEval {
         id: entry.id.clone(),
@@ -805,6 +831,9 @@ pub fn evaluate_entry_rasters(
         counters_gen_24: cg_24,
         counters_ref_24: cr_24,
         counter_preservation,
+        naturalness_p0: nat.p0_count,
+        naturalness_p1: nat.p1_count,
+        naturalness_score: f64::from(nat.naturalness_score),
         gap_cause,
     }
 }

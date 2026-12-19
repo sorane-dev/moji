@@ -59,13 +59,18 @@ impl ReviewTier {
 }
 
 pub fn classify_review_tier(quality: &QualityReport, strategy: Option<&str>) -> ReviewTier {
-    if quality.iou < 0.78 || quality.topology.errors() > 0 {
+    if quality.iou < 0.78
+        || quality.topology.errors() > 0
+        || quality.naturalness.p0_count > 0
+        || quality.local_worst_tile_err > 0.42
+    {
         ReviewTier::P0
     } else if strategy == Some("skeleton_trace")
         || quality.chamfer_kage > 0.20
         || quality.max_missing_blob >= 28
         || quality.max_extra_blob >= 32
         || quality.connectivity.breaks > 0
+        || quality.naturalness.p1_count >= 2
     {
         ReviewTier::P1
     } else {
@@ -611,6 +616,14 @@ impl EditorState {
         Some(evaluate_kage(&target, &glyph, &profiled, style))
     }
 
+    pub fn live_naturalness(&self) -> moji_kage_format::NaturalnessReport {
+        let (glyph, _) = self.parsed();
+        let store = self.component_store.get();
+        let profile = self.resolved_parts_profile();
+        let profiled = ProfiledGlyphStore::new(&store, profile.as_ref());
+        moji_kage_format::analyze_kage_doc(&glyph, &profiled)
+    }
+
     pub fn compute_diff_heatmap_url(&self) -> Option<String> {
         let target = self.reference_target.get()?;
         let (glyph, _) = self.parsed();
@@ -946,6 +959,9 @@ impl EditorState {
                     tiny_stroke_count: 0,
                     structural_score: 1.0,
                     composite_score: 0.0,
+                    local_worst_tile_err: 0.0,
+                    local_worst_extra_px: 0,
+                    naturalness: Default::default(),
                     status: moji_kage_ai::TriageStatus::NeedsReview,
                 });
             let line = serde_json::json!({
@@ -1002,6 +1018,9 @@ mod tests {
             tiny_stroke_count: 0,
             structural_score: 1.0,
             composite_score: 0.90,
+            local_worst_tile_err: 0.0,
+            local_worst_extra_px: 0,
+            naturalness: Default::default(),
             status: moji_kage_ai::TriageStatus::NeedsReview,
         }
     }
@@ -1010,6 +1029,12 @@ mod tests {
     fn classify_review_tier_matches_triage_rules() {
         let p2 = sample_quality();
         assert_eq!(classify_review_tier(&p2, None), ReviewTier::P2);
+
+        let mut p0_nat = sample_quality();
+        p0_nat.iou = 0.91;
+        p0_nat.naturalness.p0_count = 1;
+        p0_nat.naturalness.interior_uroko = 1;
+        assert_eq!(classify_review_tier(&p0_nat, None), ReviewTier::P0);
 
         let mut p0_iou = sample_quality();
         p0_iou.iou = 0.779;

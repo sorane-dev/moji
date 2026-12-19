@@ -1393,6 +1393,9 @@ mod tests {
             tiny_stroke_count: 0,
             structural_score: 0.95,
             composite_score: 0.92,
+            local_worst_tile_err: 0.0,
+            local_worst_extra_px: 0,
+            naturalness: Default::default(),
             status: TriageStatus::HighConfidence,
         }
     }

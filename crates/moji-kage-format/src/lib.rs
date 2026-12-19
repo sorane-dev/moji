@@ -4,6 +4,7 @@ pub mod doc;
 #[cfg(feature = "native-io")]
 pub mod dump;
 pub mod expand;
+pub mod naturalness;
 pub mod parser;
 pub mod subst;
 pub mod types;
@@ -18,6 +19,10 @@ pub use dump::{
 pub use expand::{
     ComponentLookup, ExpandResult, GlyphStore, MemoryGlyphStore, SubstitutionEvent, expand_glyph,
     expand_indexed_strokes, expand_kage, expand_strokes,
+};
+pub use naturalness::{
+    DefectKind, DefectSeverity, NaturalnessReport, NaturalnessSummary, StrokeDefect,
+    analyze_expanded_strokes, analyze_kage_doc,
 };
 pub use parser::parse_kage;
 pub use subst::{
