@@ -20,6 +20,7 @@ mod topology;
 
 pub use canonicalize::{
     KagePathologies, canonicalize_if_acceptable, canonicalize_kage_glyph, count_kage_pathologies,
+    gothic_acute_and_valid,
 };
 pub use cross_style_repair::{
     CrossStyleEval, CrossStyleRepairStats, accepts_cross_style_edit, count_enclosed_counters_128,

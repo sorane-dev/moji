@@ -44,6 +44,7 @@ pub(crate) fn repair_topology(
                 && new.missing_marks <= old.missing_marks
                 && new.opened_counters <= old.opened_counters
                 && new.new_counters <= old.new_counters
+                && q.naturalness.p0_count <= quality.naturalness.p0_count
                 && iou_ok
                 && (q.iou >= quality.iou || blob_ok)
                 && best.as_ref().is_none_or(|(_, prev)| {
@@ -65,7 +66,12 @@ pub(crate) fn repair_topology(
                     )
                 })
                 .collect();
-            let (a, b) = principal_axis(&pts);
+            let (mut a, mut b) = principal_axis(&pts);
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            if (dx < -8.0 && dy.abs() < dx.abs() * 0.7) || (dx.abs() <= 6.0 && dy < -8.0) {
+                std::mem::swap(&mut a, &mut b);
+            }
             for (start, end) in [(a, b), (b, a)] {
                 let mid = start.lerp(end, 0.5);
                 for (head, tail) in [(7, 8), (7, 0), (0, 7)] {
@@ -155,6 +161,7 @@ pub(crate) fn repair_blobs_128(
                 || q.topology.missing_marks > quality.topology.missing_marks
                 || q.topology.opened_counters > quality.topology.opened_counters
                 || q.topology.new_counters > quality.topology.new_counters
+                || q.naturalness.p0_count > quality.naturalness.p0_count
             {
                 return;
             }
