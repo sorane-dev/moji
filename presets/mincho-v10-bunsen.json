@@ -9,7 +9,7 @@
     "holdout_glyphs": 300,
     "ipamj_path": "ipamj-reference-font/ipamjm00601.zip",
     "ipamj_sha256": "35494e0f2896f38b3f7369a8421a895cea6440a42c0a66ac95eab47d6ed25b68",
-    "notes": "Bunsen v0.6.0 Wave 1 Mincho calligraphic Kana brush modulation, Roman joined-arch floor, and Latin weight balance (joined_sweep_tip_ratio=0.70, latin_width_ratio=1.12, kana_width_ratio=1.32, kana_cubic_ratio=1.16, kana_contrast_boost=0.36; 6k-MJ intrinsic-audit: overall 94.28->94.63, legibility 90.80->92.47, ret24 97.6%->101.8%, ret16 46.8%->49.8%, ASCII 24px_counter_collapse 12->2 (-83.3%), U+30BF counter_leak resolved, kana_to_kanji 0.501->0.546, latin_ink_mean 0.075->0.085, typesetting 98.66->98.79, VF incompatible_parts=0 draw_err=0)",
+    "notes": "Bunsen v0.6.0 Wave 1+2 Mincho: (W1) calligraphic Kana brush modulation, Roman joined-arch floor, and Latin weight balance (joined_sweep_tip_ratio=0.70, latin_width_ratio=1.12, kana_width_ratio=1.32, kana_cubic_ratio=1.16, kana_contrast_boost=0.36; 6k-MJ: overall 94.28->94.63, legibility 90.80->92.47, ASCII 24px_counter_collapse 12->2 (-83.3%), U+30BF leak resolved); (W2) acute-spike elimination (min_tip_angle_ratio=0.07) and sparse Kanji optical boost (sparse_boost=0.16) paired with 47-rule bunsen-aesthetic (6k-MJ: overall 94.63->94.80, legibility 92.47->92.53, color_balance 85.77->86.11, consistency 94.11->94.14, outline_hygiene 99.30->99.88, spikes 35->6 (-82.9%, 0 CJK), tiny_seg 2->0; 2k-GJ: overall 94.15->94.24, outline_hygiene 98.93->99.96, spikes 53->2 (-96.2%), tiny_seg 10->2, leaks 14->15/120 [U+100058 boundary shift]; VF incompatible_parts=0 draw_err=0)",
     "objective_after": 0.5820532005700586,
     "objective_before": 0.575526998532968,
     "preset": "mincho-v10-bunsen",
@@ -74,6 +74,8 @@
     "joined_sweep_tip_ratio": 0.7,
     "latin_width_ratio": 1.12,
     "kana_cubic_ratio": 1.16,
-    "kana_contrast_boost": 0.36
+    "kana_contrast_boost": 0.36,
+    "min_tip_angle_ratio": 0.07,
+    "sparse_boost": 0.16
   }
 }

@@ -13,6 +13,7 @@ pub struct DensityConfig {
     pub global_slope: f64,
     pub global_tau: f64,
     pub chain_all_connect_starts: bool,
+    pub sparse_boost: f64,
 }
 
 impl DensityConfig {
@@ -25,6 +26,7 @@ impl DensityConfig {
             global_slope: 0.015,
             global_tau: p.density_global_tau,
             chain_all_connect_starts: false,
+            sparse_boost: p.sparse_boost,
         }
     }
 
@@ -37,6 +39,7 @@ impl DensityConfig {
             global_slope: 0.030,
             global_tau: p.density_global_tau,
             chain_all_connect_starts: true,
+            sparse_boost: 0.0,
         }
     }
 }
@@ -483,6 +486,7 @@ pub fn classify_glyph_topology(strokes: &[ExpandedStroke]) -> GlyphTopology {
         global_slope: 0.0,
         global_tau: 1.0,
         chain_all_connect_starts: true,
+        sparse_boost: 0.0,
     };
     analyze_strokes_with_topology(strokes, &cfg).1
 }
@@ -806,12 +810,28 @@ pub fn analyze_strokes_with_topology<'a>(
         let local_v = (1.0 - cfg.density_strength * 0.055 * (crowd_v - 1.0).max(0.0))
             .clamp(cfg.density_min_scale, 1.0);
 
-        let scale_h = global_thin.min(local_h).clamp(cfg.density_min_scale, 1.0);
-        let scale_v = global_thin.min(local_v).clamp(cfg.density_min_scale, 1.0);
+        let sparse_mult = if !is_calligraphic_kana
+            && !topo.is_halfwidth_latin_like()
+            && cfg.sparse_boost > 0.0
+            && (1..6).contains(&density_strokes)
+        {
+            let deficit = (6.0 - density_strokes as f64) / 5.0;
+            1.0 + cfg.sparse_boost.clamp(0.0, 0.25) * deficit
+        } else {
+            1.0
+        };
+        let scale_h = (global_thin.min(local_h).clamp(cfg.density_min_scale, 1.0) * sparse_mult)
+            .min(1.25);
+        let scale_v = (global_thin.min(local_v).clamp(cfg.density_min_scale, 1.0) * sparse_mult)
+            .min(1.25);
 
         // Attenuate uroko when a horizontal bar clearly meets a vertical/curved stem at its right tip
         // or sits tightly below an overhead stroke in a horizontal stack.
-        let mut uroko_scale = scale_h;
+        let mut uroko_scale = if cfg.sparse_boost > 0.0 {
+            scale_h.min(1.05)
+        } else {
+            scale_h
+        };
         if bi.is_horiz && stroke.tail().tail_shape() == TailShape::Open {
             let s_pt = stroke.start_point();
             let e_pt = stroke.end_point();

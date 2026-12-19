@@ -214,15 +214,34 @@ pub fn render_strokes_for_source_entry(
 }
 
 #[inline]
+fn clamp_outside_start_cap(anchor: Point, tangent: Vec2, pt: Point) -> Point {
+    let t = unit_or_default(tangent, Vec2::new(0.0, 1.0));
+    let d = (pt - anchor).dot(t);
+    if d > -0.55 {
+        pt - t * (d + 0.55)
+    } else {
+        pt
+    }
+}
+
 fn ordered_start_cap(
     anchor: Point,
     tangent: Vec2,
     a: Point,
     b: Point,
     ref_pair: Option<(Point, Point)>,
+    clamp_outside: bool,
 ) -> RibbonCap {
     let n = top_normal(tangent);
     let (ra, rb) = ref_pair.unwrap_or((a, b));
+    let (a, b) = if clamp_outside {
+        (
+            clamp_outside_start_cap(anchor, tangent, a),
+            clamp_outside_start_cap(anchor, tangent, b),
+        )
+    } else {
+        (a, b)
+    };
     if (ra - anchor).dot(n) <= (rb - anchor).dot(n) {
         RibbonCap::custom2(a, b)
     } else {
@@ -1056,6 +1075,7 @@ fn build_curved_centerline<S: PartSink>(
                 p0 + Vec2::new(-w0 * 0.85, -ey),
                 p0 + Vec2::new(w0 + ex, -ey * 0.35),
                 ref_pair,
+                params.min_tip_angle_ratio > 0.0,
             )
         }
         HeadShape::Open if t0.y.abs() >= t0.x.abs() * 0.6 => {
@@ -1078,6 +1098,7 @@ fn build_curved_centerline<S: PartSink>(
                 p0 + Vec2::new(-w0 - ex * 0.4, -ey),
                 p0 + Vec2::new(w0 + sl, ey * 0.3),
                 ref_pair,
+                params.min_tip_angle_ratio > 0.0,
             )
         }
         _ => RibbonCap::Round { bulge: 0.5 },
@@ -1214,6 +1235,7 @@ fn build_bend<S: PartSink>(
                 p1 + Vec2::new(-hw1 * 0.85, -ey),
                 p1 + Vec2::new(hw1 + ex, -ey * 0.35),
                 ref_pair,
+                false,
             )
         }
         HeadShape::Open if bg.d1.y.abs() >= bg.d1.x.abs() * 0.5 => {
@@ -1235,6 +1257,7 @@ fn build_bend<S: PartSink>(
                 p1 + Vec2::new(-hw1 - ex * 0.4, -ey),
                 p1 + Vec2::new(hw1 + sl, ey * 0.35),
                 ref_pair,
+                params.min_tip_angle_ratio > 0.0,
             )
         }
         _ => RibbonCap::Round { bulge: 0.45 },

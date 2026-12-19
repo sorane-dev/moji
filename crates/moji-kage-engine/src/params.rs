@@ -130,6 +130,12 @@ pub struct MinchoParams {
     pub joined_sweep_tip_ratio: f64,
     #[serde(default = "default_one")]
     pub latin_width_ratio: f64,
+
+    // --- Wave 2: Acute-Spike Guard & Sparse Kanji Optical Boost (neutral defaults preserve v6) ---
+    #[serde(default = "default_zero")]
+    pub min_tip_angle_ratio: f64,
+    #[serde(default = "default_zero")]
+    pub sparse_boost: f64,
 }
 
 impl Default for MinchoParams {
@@ -203,6 +209,9 @@ impl Default for MinchoParams {
             kana_contrast_boost: 0.0,
             joined_sweep_tip_ratio: 0.0,
             latin_width_ratio: 1.0,
+
+            min_tip_angle_ratio: 0.0,
+            sparse_boost: 0.0,
         }
     }
 }

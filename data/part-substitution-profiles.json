@@ -44,7 +44,7 @@
       }
     },
     "bunsen-aesthetic": {
-      "description": "Bunsen v0.3.0 curated shared-radical T-junction & optical refinements extending approved-tgap across 14,000+ CJK kanji",
+      "description": "Bunsen v0.6.0 curated shared-radical T-junction & optical refinements extending approved-tgap (47 rules / 47 custom parts)",
       "rules": [
         {
           "source": "u7a74-03",
@@ -271,6 +271,158 @@
           },
           "target": "bunsen-part-u7cf8-04-tgap",
           "note": "Ito bottom radical: snap vertical stem #5 head y->140 onto center curve (173 CJK refs)"
+        },
+        {
+          "source": "u6b20-02",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u6b20-02-tgap",
+          "note": "Ketsu lack radical: snap horiz #1 head onto sweep #0 (#1 head (111,63)->(109,63) gap=1.70)"
+        },
+        {
+          "source": "u5902-04",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u5902-04-tgap",
+          "note": "Fuyugashira/Chikura radical: snap horiz #1 head onto sweep #0 (#1 head (75,122)->(73,122) gap=1.67)"
+        },
+        {
+          "source": "u6b62-01",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u6b62-01-tgap",
+          "note": "Tomehen stop radical: snap stems #0/#2 tails onto base sweep #3 (#0 tail (64,156)->(64,157) gap=1.30; #2 tail (35,164)->(35,165) gap=1.24)"
+        },
+        {
+          "source": "u624b-01",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u624b-01-tgap",
+          "note": "Tehen hand radical: snap stem #3 head onto top sweep #0 (#3 head (59,32)->(59,29) gap=3.37)"
+        },
+        {
+          "source": "u45b5-04",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u45b5-04-tgap",
+          "note": "Double-box radical u45b5-04: snap stems #4/#11 tails onto sweeps #5/#12 (#4 tail (58,173)->(58,175) gap=1.86; #11 tail (143,173)->(143,175) gap=2.36)"
+        },
+        {
+          "source": "u74e6-02",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u74e6-02-tgap",
+          "note": "Kawara tile radical: snap stem #1 tail onto base sweep #2 (#1 tail (115,171)->(115,173) gap=1.93)"
+        },
+        {
+          "source": "u52f9-05",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u52f9-05-tgap",
+          "note": "Tsutsumigamae wrap radical: snap horiz #1 head onto sweep #0 (#1 head (55,45)->(54,45) gap=1.21)"
+        },
+        {
+          "source": "u5343-j",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u5343-j-tgap",
+          "note": "Sen thousand component: snap stem #2 head onto top sweep #0 (#2 head (100,43)->(100,39) gap=4.07)"
+        },
+        {
+          "source": "u96b9-g02",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u96b9-g02-tgap",
+          "note": "Furutori GB radical: snap stem #1 head onto sweep #0 (#1 head (105,61)->(105,56) gap=4.80)"
+        },
+        {
+          "source": "u591a-01",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u591a-01-tgap",
+          "note": "Ta left radical: snap horiz #5 head onto sweep #4 (#5 head (59,105)->(58,105) gap=1.27)"
+        },
+        {
+          "source": "u5de5-01",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u5de5-01-tgap",
+          "note": "Takumihen craft radical: snap stem #1 tail onto base sweep #2 (#1 tail (45,134)->(45,136) gap=2.50)"
+        },
+        {
+          "source": "u25ad7-tv03",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u25ad7-tv03-tgap",
+          "note": "Takeganmuri variant: snap horiz #1 head onto sweep #0 (#1 head (42,44)->(41,44) gap=1.48)"
+        },
+        {
+          "source": "u74e6-02-var-004",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u74e6-02-var-004-tgap",
+          "note": "Kawara variant: snap stem #1 tail onto base sweep #2 (#1 tail (115,171)->(115,174) gap=3.03)"
+        },
+        {
+          "source": "u591a-02",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u591a-02-tgap",
+          "note": "Ta right radical: snap horiz #5 head onto sweep #4 (#5 head (129,105)->(127,105) gap=2.48)"
+        },
+        {
+          "source": "u590a-04",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u590a-04-tgap",
+          "note": "Sui walking radical: snap horiz #1 head onto sweep #0 (#1 head (82,122)->(80,122) gap=2.28)"
+        },
+        {
+          "source": "u8d70-10",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u8d70-10-tgap",
+          "note": "Sounyou running variant: snap horiz #4 head onto stem #3 (#4 head (46,121)->(44,121) gap=2.00)"
+        },
+        {
+          "source": "u9e7f-j",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u9e7f-j-tgap",
+          "note": "Shika deer radical: snap stem #9 tail onto base sweep #10 (#9 tail (63,170)->(63,175) gap=5.16)"
+        },
+        {
+          "source": "u77f3-j",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u77f3-j-tgap",
+          "note": "Ishi stone radical: snap stem #2 head onto sweep #1 (#2 head (60,100)->(60,97) gap=2.57)"
+        },
+        {
+          "source": "u826e-02",
+          "selector": {
+            "kind": "latest_only"
+          },
+          "target": "bunsen-part-u826e-02-tgap",
+          "note": "Ushitora radical: snap stem #0 tail onto base sweep #5 (#0 tail (87,171)->(87,173) gap=1.69)"
         }
       ],
       "custom_parts": {
@@ -301,7 +453,26 @@
         "bunsen-part-u8d70-v05-tgap": "1:0:0:17:48:93:48$1:0:32:55:13:55:84$1:0:0:14:84:95:84$1:32:32:55:84:55:163$1:2:0:55:123:94:123$2:0:7:28:110:26:164:11:188$2:7:0:30:131:34:183:178:177",
         "bunsen-part-u51fa-j-tgap": "1:0:32:100:18:100:168$1:0:13:40:32:40:87$1:2:2:40:87:160:87$1:0:23:160:32:160:87$1:0:13:31:110:31:168$1:2:2:31:168:169:168$1:0:23:169:110:169:168",
         "bunsen-part-u8863-04-tgap": "1:0:32:100:97:100:116$1:0:0:17:116:185:116$2:32:7:100:116:71:141:12:163$1:32:32:67:138:67:177$2:0:7:37:182:84:174:130:163$2:0:7:165:125:150:138:129:151$2:7:0:106:116:127:165:179:180",
-        "bunsen-part-u7cf8-04-tgap": "2:0:7:98:86:86:100:70:114$2:7:8:44:100:70:111:82:130$2:0:7:137:98:118:117:88:140$2:0:7:21:144:76:142:164:136$2:7:8:139:116:164:130:175:150$1:32:0:100:140:100:186$2:0:7:68:154:53:172:24:187$2:7:8:125:149:152:163:166:183"
+        "bunsen-part-u7cf8-04-tgap": "2:0:7:98:86:86:100:70:114$2:7:8:44:100:70:111:82:130$2:0:7:137:98:118:117:88:140$2:0:7:21:144:76:142:164:136$2:7:8:139:116:164:130:175:150$1:32:0:100:140:100:186$2:0:7:68:154:53:172:24:187$2:7:8:125:149:152:163:166:183",
+        "bunsen-part-u6b20-02-tgap": "2:0:7:127:16:118:57:92:88$1:2:2:109:63:176:63$2:22:7:176:63:169:75:152:96$2:32:7:133:63:133:166:71:188$2:7:0:135:93:137:152:181:179",
+        "bunsen-part-u5902-04-tgap": "2:0:7:85:105:65:140:24:160$1:2:2:73:122:140:122$2:22:7:140:122:100:176:15:188$2:7:0:74:124:100:174:174:180",
+        "bunsen-part-u6b62-01-tgap": "1:0:32:64:15:64:157$1:2:0:64:81:99:81$1:0:32:35:57:35:165$2:0:7:14:170:49:163:103:145",
+        "bunsen-part-u624b-01-tgap": "2:0:7:95:18:70:28:16:37$1:0:0:17:74:101:74$1:0:0:13:118:105:118$1:32:4:59:29:59:182",
+        "bunsen-part-u45b5-04-tgap": "1:12:13:28:122:28:148$1:2:2:28:122:87:122$1:22:23:87:122:87:148$1:2:2:28:148:87:148$1:0:32:58:104:58:175$2:0:7:16:181:51:176:90:170$2:7:8:77:157:90:168:94:184$1:12:13:114:122:114:148$1:2:2:114:122:172:122$1:22:23:172:122:172:148$1:2:2:114:148:172:148$1:0:32:143:104:143:175$2:0:7:105:180:142:176:179:170$2:7:8:164:156:178:168:182:184",
+        "bunsen-part-u74e6-02-tgap": "1:0:0:96:31:185:31$1:32:32:122:31:115:173$2:0:7:91:180:122:171:160:159$1:2:2:120:71:160:71$3:22:5:160:71:160:179:182:179$2:7:8:128:95:141:110:144:134",
+        "bunsen-part-u52f9-05-tgap": "2:0:7:65:14:50:66:13:110$1:2:2:54:45:176:45$2:22:4:176:45:176:154:151:182",
+        "bunsen-part-u5343-j-tgap": "2:0:7:155:22:100:43:23:53$1:0:0:14:95:186:95$1:32:0:100:39:100:185",
+        "bunsen-part-u96b9-g02-tgap": "2:0:7:120:15:106:64:80:99$1:32:13:105:56:105:172$2:7:8:133:18:149:33:152:47$1:2:0:105:58:184:58$1:32:32:142:58:142:172$1:2:0:105:94:182:94$1:2:0:105:131:182:131$1:2:0:105:172:188:172",
+        "bunsen-part-u591a-01-tgap": "2:0:7:58:15:45:50:14:72$1:2:2:50:32:94:32$2:22:7:94:32:68:88:14:113$2:7:8:39:49:53:56:61:70$2:0:7:68:87:50:124:17:145$1:2:2:58:105:100:105$2:22:7:100:105:77:170:16:188$2:7:8:46:122:62:131:69:145",
+        "bunsen-part-u5de5-01-tgap": "1:0:0:17:47:79:47$1:32:32:45:47:45:136$2:0:7:16:146:44:137:85:123",
+        "bunsen-part-u25ad7-tv03-tgap": "2:0:7:49:17:40:58:12:88$1:2:0:41:44:106:44$2:7:8:53:56:71:65:77:80$2:0:7:128:17:119:57:91:83$1:2:0:120:44:186:44$2:7:8:134:56:152:65:158:80",
+        "bunsen-part-u74e6-02-var-004-tgap": "1:0:0:96:31:184:31$1:32:32:122:32:115:174$2:0:7:91:181:117:173:167:160$1:2:2:120:71:162:71$6:22:5:162:71:161:141:163:176:183:179$2:7:8:128:95:141:110:144:135",
+        "bunsen-part-u591a-02-tgap": "2:0:7:124:15:110:50:79:72$1:2:2:116:32:164:32$2:22:7:164:32:136:91:74:117$2:7:8:104:48:120:56:129:70$2:0:7:138:87:118:124:81:144$1:2:2:127:105:178:105$2:22:7:178:105:146:174:68:188$2:7:8:115:121:133:130:140:146",
+        "bunsen-part-u590a-04-tgap": "2:0:7:91:105:71:142:24:163$1:2:2:80:122:142:122$2:22:7:142:122:100:176:15:188$2:7:0:54:117:95:171:174:180",
+        "bunsen-part-u8d70-10-tgap": "1:0:0:15:47:71:47$1:0:32:44:14:44:82$1:0:0:13:82:72:82$1:0:32:44:83:44:156$1:2:0:44:121:71:121$2:0:7:23:106:24:158:12:189$6:7:0:26:121:34:169:64:181:178:177",
+        "bunsen-part-u9e7f-j-tgap": "1:0:32:104:14:104:38$1:2:0:34:38:184:38$7:12:7:34:38:34:99:34:161:14:187$1:2:2:34:67:168:67$1:22:23:168:67:168:99$1:0:32:81:42:81:99$1:0:32:125:42:125:99$1:2:2:34:99:168:99$1:2:0:63:134:110:134$1:0:32:63:103:63:175$2:0:7:38:180:74:174:112:162$2:0:7:172:121:154:131:124:141$3:0:5:124:103:124:177:178:177",
+        "bunsen-part-u77f3-j-tgap": "1:0:0:14:34:186:34$2:32:7:89:34:71:103:13:144$1:32:13:60:97:60:166$1:2:2:62:96:158:96$1:22:23:158:96:158:166$1:2:2:60:166:158:166",
+        "bunsen-part-u826e-02-tgap": "1:12:32:87:27:87:173$1:2:2:87:27:160:27$1:22:23:160:27:160:95$1:0:2:87:61:160:61$1:2:2:87:95:160:95$2:0:7:64:178:101:170:140:158$2:0:7:179:110:161:124:138:139$2:7:0:118:95:136:153:181:182"
       }
     }
   }
