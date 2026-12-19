@@ -39,7 +39,7 @@ pub struct Args {
     #[arg(long)]
     pub glyphwiki_dump: PathBuf,
     /// Phase label to write to generated_phase when --write is set.
-    #[arg(long, default_value = "GJ-2026-12-19.2")]
+    #[arg(long, default_value = "GJ-2026-12-19.3")]
     pub phase: String,
     /// Optional comma-separated GJ figure_names for pilot runs (does not write unless --write).
     #[arg(long)]
@@ -59,6 +59,9 @@ pub struct Args {
     /// Skip purification passes on items already at P0 == 0 (still rescores all under 4-bit target).
     #[arg(long)]
     pub only_p0: bool,
+    /// Run full Passes 1-3 on P0 > 0 and fast Pass 1 canonicalize polish on P0==0 items with P1 > 0 or gothic_acute > 0.
+    #[arg(long)]
+    pub p1_polish: bool,
 }
 
 /// Matches the bounded expansion check in `moji-kage-editor/src/review_engine.rs`.
@@ -212,14 +215,11 @@ fn cmp_evaluated_best_first(a: &EvaluatedCand, b: &EvaluatedCand) -> std::cmp::O
             bhc.cmp(&ahc)
         })
         .then_with(|| a.q.topology.errors().cmp(&b.q.topology.errors()))
+        .then_with(|| a.q.naturalness.p1_count.cmp(&b.q.naturalness.p1_count))
         .then_with(|| {
             let a0 = a.gothic_acute == 0;
             let b0 = b.gothic_acute == 0;
-            if (a.gothic_acute as isize - b.gothic_acute as isize).abs() <= 2 && a0 != b0 {
-                b0.cmp(&a0)
-            } else {
-                std::cmp::Ordering::Equal
-            }
+            b0.cmp(&a0).then_with(|| a.gothic_acute.cmp(&b.gothic_acute))
         })
         .then_with(|| b.rank_score.total_cmp(&a.rank_score))
 }
@@ -516,7 +516,14 @@ pub fn run(args: Args) -> Result<(), String> {
                 let massive_p0_hc = orig_q.naturalness.p0_count >= 5
                     && q.naturalness.p0_count == 0
                     && q.status == TriageStatus::HighConfidence
-                    && q.iou >= 0.80;
+                    && q.iou >= 0.78;
+                let no_demotion = !matches!(
+                    (orig_q.status, q.status),
+                    (
+                        TriageStatus::HighConfidence,
+                        TriageStatus::NeedsReview | TriageStatus::Abstain
+                    ) | (TriageStatus::NeedsReview, TriageStatus::Abstain)
+                );
                 let accepted = if massive_p0_hc {
                     q.iou + 0.075 >= orig_q.iou
                 } else if comp_recover_hc {
@@ -537,13 +544,19 @@ pub fn run(args: Args) -> Result<(), String> {
                         0.030
                     };
                     q.iou + slack >= orig_q.iou
-                } else if q.naturalness.p0_count == orig_q.naturalness.p0_count {
+                } else if q.naturalness.p0_count == orig_q.naturalness.p0_count && no_demotion {
                     let comp_same_p0 = orig_q.component_count == 0
                         && q.component_count > 0
                         && q.iou + 0.015 >= orig_q.iou;
+                    let p1_drop = q.naturalness.p1_count < orig_q.naturalness.p1_count;
+                    let ga_drop = ga < orig_ga;
+                    let polish_gain = (p1_drop || ga_drop)
+                        && q.naturalness.p1_count <= orig_q.naturalness.p1_count
+                        && ga <= orig_ga
+                        && q.iou + 0.012 >= orig_q.iou;
                     let metric_gain = (ga < orig_ga || q.composite_score > orig_q.composite_score)
                         && q.iou + 0.005 >= orig_q.iou;
-                    comp_same_p0 || metric_gain
+                    comp_same_p0 || polish_gain || metric_gain
                 } else {
                     false
                 };
@@ -620,8 +633,14 @@ pub fn run(args: Args) -> Result<(), String> {
                 }
             };
 
-            if !(args.only_p0 && orig_q.naturalness.p0_count == 0) {
-            // Pass 1: Fast purify of current catalog draft (skip expensive v2pol if cur_c1 is already clean HC).
+            let skip_all = (args.only_p0 && orig_q.naturalness.p0_count == 0)
+                || (args.p1_polish
+                    && orig_q.naturalness.p0_count == 0
+                    && orig_q.naturalness.p1_count == 0
+                    && orig_ga == 0);
+            let fast_p1_only = args.p1_polish && orig_q.naturalness.p0_count == 0;
+            if !skip_all {
+            // Pass 1: Fast purify of current catalog draft (skip expensive v2pol if cur_c1 is already clean HC or fast_p1_only).
             let (cur_c1, cur_c1_q) = canonicalize_if_acceptable(&target, &orig_g, &store, style);
             try_push(
                 &mut pool,
@@ -630,9 +649,10 @@ pub fn run(args: Args) -> Result<(), String> {
                 orig_strategy_str.clone(),
                 Some(with_suffix(item.source_reference.as_deref(), "+purify")),
             );
-            if cur_c1_q.naturalness.p0_count > 0
-                || cur_c1_q.status != TriageStatus::HighConfidence
-                || cur_c1_q.iou + 0.015 < orig_q.iou
+            if !fast_p1_only
+                && (cur_c1_q.naturalness.p0_count > 0
+                    || cur_c1_q.status != TriageStatus::HighConfidence
+                    || cur_c1_q.iou + 0.015 < orig_q.iou)
             {
                 let (cur_pol, _) = polish_final_mincho_v2(&target, &cur_c1, &store, style);
                 let (cur_c2, _) = canonicalize_if_acceptable(&target, &cur_pol, &store, style);
@@ -645,6 +665,7 @@ pub fn run(args: Args) -> Result<(), String> {
                 );
             }
 
+            if !fast_p1_only {
             // Pass 2: Fast component re-absorption on flat or still-P0/non-HC GW-backed glyphs.
             let (bp0, bstatus, bcomps) = best_state(&pool);
             let need_base_recovery = bcomps == 0 || bp0 > 0 || bstatus != TriageStatus::HighConfidence;
@@ -763,6 +784,7 @@ pub fn run(args: Args) -> Result<(), String> {
                         Some(format!("{src}+v2pol")),
                     );
                 }
+            }
             }
             }
 
