@@ -483,6 +483,40 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("gothic-v6-bunsen", notes)
         self.assertIn("63.83", notes)
 
+    def test_v060_release_notes_highlight_mincho_v10_and_w3b_p0_polish(self):
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.6.0",
+            short_ver="v0.6.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v10-bunsen",
+                "gothic_preset": "gothic-v6-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+            ai_gj={
+                "phase": "GJ-2026-12-19.4",
+                "total": 2709,
+                "high_confidence": 2333,
+                "needs_review": 376,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.8618,
+            },
+        )
+        self.assertIn("v0.6.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.5.0 主な品質・設計改善", notes)
+        self.assertIn("mincho-v10-bunsen", notes)
+        self.assertIn("gothic-v6-bunsen", notes)
+        self.assertIn("28 -> 47", notes)
+        self.assertIn("GJ-2026-12-19.4", notes)
+        self.assertIn("120 (4.4%)", notes)
+        self.assertIn("65.8%", notes)
+        self.assertIn("0.965", notes)
+        self.assertIn("2,333", notes)
+
 
 if __name__ == "__main__":
     unittest.main()
