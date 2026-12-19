@@ -6,10 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use clap::Args as ClapArgs;
-use moji_glyph_io::{
-    FontAlignMode, ScriptHint, build_target_glyph, extract_acgjm_ttf_from_zip,
-    extract_font_glyph_by_codepoint_opts, rasterize_font_glyph_by_codepoint,
-};
+use moji_glyph_io::{ScriptHint, TargetGlyph, build_target_glyph};
 use moji_kage_ai::eval::fast_energy_64;
 use moji_kage_ai::{
     DerivationStrategy, DerivedCandidate, QualityReport, TriageStatus, canonicalize_if_acceptable,
@@ -18,6 +15,8 @@ use moji_kage_ai::{
     repair_cross_style_junctions_and_counters,
 };
 use moji_kage_engine::{FontStyle, StyleParams, rasterize_doc_glyph};
+use moji_kage_eval::raster::rasterize_kage_path;
+use moji_kage_eval::ref_font::RefFont;
 use moji_kage_format::doc::{KageEntry, expand_doc_glyph, parse_kage_doc, parse_kage_lossy};
 use moji_kage_format::{GlyphStore, MemoryGlyphStore};
 use rayon::prelude::*;
@@ -80,6 +79,36 @@ fn checked_worker_budget(
         }
     }
     Some(glyph)
+}
+
+/// Exact inverse of `export_site.rs` -> `write_png_gray4` -> `image` 4-bit PNG decode -> `review_engine.rs`.
+fn ref_ink_4bit_from_mask(ref_u8: &[u8]) -> Vec<f32> {
+    ref_u8
+        .iter()
+        .map(|&ink| {
+            let gray = 255u8 - ink;
+            let q = ((u16::from(gray) * 15 + 127) / 255) as u8;
+            let v = q * 17;
+            (255 - v) as f32 / 255.0
+        })
+        .collect()
+}
+
+fn build_worker_parity_target(
+    acgjm_ref: &RefFont,
+    cp: u32,
+) -> Result<(Vec<u8>, TargetGlyph), String> {
+    let ch = char::from_u32(cp).ok_or_else(|| format!("invalid scalar U+{cp:X}"))?;
+    let gid = acgjm_ref
+        .glyph_id_by_char(ch)
+        .ok_or_else(|| format!("U+{cp:X} missing from acgjm"))?;
+    let ref_path = acgjm_ref
+        .extract_kage_outline(gid)
+        .map_err(|e| format!("extract outline U+{cp:X}: {e}"))?;
+    let ref_u8 = rasterize_kage_path(&ref_path, 128);
+    let ref_ink = ref_ink_4bit_from_mask(&ref_u8);
+    let target = build_target_glyph("reference", ref_ink, ScriptHint::Kanji, 0.4, 1, false);
+    Ok((ref_u8, target))
 }
 
 fn unicode_base_prefix(name: &str) -> Option<String> {
@@ -219,16 +248,8 @@ pub fn run(args: Args) -> Result<(), String> {
     let mut pack: GjShowcasePack = serde_json::from_slice(&raw_cat)
         .map_err(|e| format!("parse {}: {e}", args.catalog.display()))?;
 
-    let ttf_bytes = if args
-        .acgjm
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
-    {
-        extract_acgjm_ttf_from_zip(&args.acgjm)
-            .map_err(|e| format!("extract acgjm {}: {e}", args.acgjm.display()))?
-    } else {
-        fs::read(&args.acgjm).map_err(|e| format!("read acgjm {}: {e}", args.acgjm.display()))?
-    };
+    let acgjm_ref = RefFont::load(&args.acgjm, "acgjm")
+        .map_err(|e| format!("load acgjm {}: {e}", args.acgjm.display()))?;
 
     eprintln!(
         "Loading GlyphWiki dump {}...",
@@ -299,32 +320,18 @@ pub fn run(args: Args) -> Result<(), String> {
                     return None;
                 }
             };
-            let ref_f32_full = match rasterize_font_glyph_by_codepoint(
-                &ttf_bytes,
-                cp,
-                FontAlignMode::EmBox,
-                128,
-            ) {
+            let (ref_u8_vec, target) = match build_worker_parity_target(&acgjm_ref, cp) {
                 Ok(v) => v,
                 Err(e) => {
-                    eprintln!("warn: skip {} rasterize failed: {e}", item.figure_name);
+                    eprintln!("warn: skip {} target failed: {e}", item.figure_name);
                     return None;
                 }
             };
-            let ref_u8: Option<Vec<u8>> = Some(
-                ref_f32_full
-                    .iter()
-                    .map(|&p| (p.clamp(0.0, 1.0) * 255.0).round() as u8)
-                    .collect(),
-            );
-            let mut ink = ref_f32_full;
-            for p in &mut ink {
-                *p = (*p * 15.0).round() / 15.0;
-            }
-            let target = build_target_glyph(&item.figure_name, ink, ScriptHint::Kanji, 0.4, 1, false);
+            let ref_u8: Option<Vec<u8>> = Some(ref_u8_vec);
 
             let style = FontStyle::Mincho;
-            let (orig_g, _) = parse_kage_lossy(&item.kage);
+            let orig_g = parse_kage_doc(&item.kage)
+                .unwrap_or_else(|_| parse_kage_lossy(&item.kage).0);
             let orig_q = evaluate_kage(&target, &orig_g, &store, style);
             let (orig_ga, orig_gvalid) = gothic_acute_and_valid(&orig_g, &store);
             let orig_cs = evaluate_cross_style(&target, ref_u8.as_deref(), &orig_g, &store);
@@ -1000,15 +1007,7 @@ pub fn run(args: Args) -> Result<(), String> {
             } else {
                 let it = &pack.items[o.index];
                 let cp = crate::parse_codepoint(&it.provisional_codepoint_hex)?;
-                let target = extract_font_glyph_by_codepoint_opts(
-                    &it.figure_name,
-                    &ttf_bytes,
-                    cp,
-                    FontAlignMode::EmBox,
-                    Some(it.script_hint),
-                    false,
-                )
-                .map_err(|e| e.to_string())?;
+                let (_, target) = build_worker_parity_target(&acgjm_ref, cp)?;
                 moji_glyph_io::encode_ink_to_png_data_url(&target.features_128.ink, 128, [0, 0, 0])
             };
             records.push(json!({
@@ -1081,7 +1080,8 @@ pub fn run(args: Args) -> Result<(), String> {
     }
     pack.dependencies = cat_deps;
 
-    let cat_bytes = serde_json::to_vec(&pack).map_err(|e| e.to_string())?;
+    let cat_val = serde_json::to_value(&pack).map_err(|e| e.to_string())?;
+    let cat_bytes = serde_json::to_vec(&cat_val).map_err(|e| e.to_string())?;
     write_json_atomic(&args.catalog, &cat_bytes)?;
     eprintln!(
         "Wrote compact catalog {} ({} bytes, {} deps)",
@@ -1120,14 +1120,33 @@ pub fn run(args: Args) -> Result<(), String> {
                 source_reference: citem.source_reference.clone(),
                 quality: citem.quality.clone(),
             };
+            let target_opt = crate::parse_codepoint(&sitem.provisional_codepoint_hex)
+                .ok()
+                .and_then(|cp| build_worker_parity_target(&acgjm_ref, cp).ok())
+                .map(|(_, t)| t);
             let mut new_cands = vec![winner_cand];
-            for old in sitem.candidates.drain(..) {
+            for mut old in sitem.candidates.drain(..) {
                 if old.kage == citem.kage {
                     continue;
                 }
-                let (og, _) = parse_kage_lossy(&old.kage);
-                let exp = expand_doc_glyph(&og, &store, 16);
-                if !exp.truncated_depth && exp.missing_refs.is_empty() && !exp.strokes.is_empty() {
+                let Some(og) = checked_worker_budget(&old.kage, &store, 0, &mut 128) else {
+                    continue;
+                };
+                let exp = expand_doc_glyph(&og, &store, 12);
+                if exp.truncated_depth || !exp.missing_refs.is_empty() || exp.strokes.is_empty() {
+                    continue;
+                }
+                let ink = rasterize_doc_glyph(
+                    &og,
+                    &store,
+                    StyleParams::for_style(FontStyle::Mincho),
+                    128,
+                );
+                if !ink.iter().any(|v| *v > 0.1) {
+                    continue;
+                }
+                if let Some(target) = target_opt.as_ref() {
+                    old.quality = evaluate_kage(target, &og, &store, FontStyle::Mincho);
                     new_cands.push(old);
                 }
             }
@@ -1144,7 +1163,8 @@ pub fn run(args: Args) -> Result<(), String> {
         }
         show.dependencies = show_deps;
 
-        let show_bytes = serde_json::to_vec(&show).map_err(|e| e.to_string())?;
+        let show_val = serde_json::to_value(&show).map_err(|e| e.to_string())?;
+        let show_bytes = serde_json::to_vec(&show_val).map_err(|e| e.to_string())?;
         write_json_atomic(showcase_path, &show_bytes)?;
         eprintln!(
             "Wrote synced showcase {} ({} bytes, {} deps)",
@@ -1155,4 +1175,30 @@ pub fn run(args: Args) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ref_ink_4bit_from_mask;
+    use moji_kage_eval::raster::encode_png_gray4;
+
+    #[test]
+    fn ref_ink_4bit_matches_gray4_png_decode_for_all_bytes() {
+        let ink_u8: Vec<u8> = (0u8..=255u8).collect();
+        let gray: Vec<u8> = ink_u8.iter().map(|&v| 255u8 - v).collect();
+        let png_bytes = encode_png_gray4(16, 16, &gray).expect("encode gray4 png");
+        let decoded = image::load_from_memory_with_format(&png_bytes, image::ImageFormat::Png)
+            .expect("decode gray4 png")
+            .into_luma8()
+            .into_raw();
+        let from_png: Vec<f32> = decoded
+            .into_iter()
+            .map(|v| (255 - v) as f32 / 255.0)
+            .collect();
+        let fast = ref_ink_4bit_from_mask(&ink_u8);
+        assert_eq!(fast.len(), from_png.len());
+        for (i, (a, b)) in fast.iter().zip(from_png.iter()).enumerate() {
+            assert_eq!(a.to_bits(), b.to_bits(), "mismatch at ink_u8={i}: {a} vs {b}");
+        }
+    }
 }
