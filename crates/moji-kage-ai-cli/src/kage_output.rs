@@ -1241,7 +1241,7 @@ pub fn cross_style_repair_catalog(
     Ok(summary)
 }
 
-fn collect_transitive_deps_into(
+pub(crate) fn collect_transitive_deps_into(
     kage: &str,
     store: &dyn GlyphStore,
     deps: &mut BTreeMap<String, String>,

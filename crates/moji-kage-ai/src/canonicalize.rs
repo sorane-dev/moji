@@ -782,6 +782,13 @@ fn prune_p0_patch_strokes(
 ) -> (KageGlyph, QualityReport) {
     let mut cur_glyph = glyph.clone();
     let mut cur_rep = rep.clone();
+    let ref_bin: Vec<u8> = target
+        .features_128
+        .ink
+        .iter()
+        .map(|&v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+        .collect();
+    let (ref_gc, _) = crate::cross_style_repair::count_enclosed_counters_128(&ref_bin);
     let mut cur_gothic = if style == FontStyle::Mincho {
         Some(gothic_counter_count(&cur_glyph, store))
     } else {
@@ -835,14 +842,17 @@ fn prune_p0_patch_strokes(
             {
                 continue;
             }
-            if cand_rep.iou + 0.018 < cur_rep.iou
+            if cand_rep.iou + 0.022 < cur_rep.iou
                 || cand_rep.local_worst_tile_err > cur_rep.local_worst_tile_err + 0.06
             {
                 continue;
             }
             if let Some((cur_gc, _)) = cur_gothic {
                 let (cand_gc, cand_valid) = gothic_counter_count(&parsed, store);
-                if !cand_valid || cand_gc < cur_gc {
+                if !cand_valid
+                    || (cur_gc > 0 && cand_gc == 0)
+                    || cand_gc.min(ref_gc) < cur_gc.min(ref_gc)
+                {
                     continue;
                 }
                 cur_gothic = Some((cand_gc, cand_valid));
@@ -853,6 +863,238 @@ fn prune_p0_patch_strokes(
             break;
         }
         if !removed_any {
+            break;
+        }
+    }
+
+    (cur_glyph, cur_rep)
+}
+
+fn unfold_hairpin_stroke(orig: &KageStroke) -> Vec<KageStroke> {
+    let mut trials = Vec::new();
+    if orig.points.len() < 3 {
+        return trials;
+    }
+    let p0 = orig.points[0];
+    let p_last = *orig.points.last().unwrap();
+    let chord = p0.dist(p_last);
+
+    // Trial A: pull intermediate control point(s) toward the chord so chord/poly_len >= 0.72.
+    if orig.points.len() == 3 {
+        let mid = p0.lerp(p_last, 0.5);
+        for alpha in [0.5f32, 0.75, 1.0] {
+            let ctrl = orig.points[1].lerp(mid, alpha);
+            let l1 = p0.dist(ctrl);
+            let l2 = ctrl.dist(p_last);
+            let plen = l1 + l2;
+            let chord_ok = plen <= 1e-3 || chord / plen >= 0.72;
+            if !chord_ok {
+                continue;
+            }
+            if orig.kind == StrokeKind::Bend {
+                let cos_ok = if l1 > 1e-3 && l2 > 1e-3 {
+                    let v1x = p0.x - ctrl.x;
+                    let v1y = p0.y - ctrl.y;
+                    let v2x = p_last.x - ctrl.x;
+                    let v2y = p_last.y - ctrl.y;
+                    (v1x * v2x + v1y * v2y) / (l1 * l2) <= 0.60
+                } else {
+                    false
+                };
+                if cos_ok && plen >= 20.0 {
+                    let mut unfolded = orig.clone();
+                    unfolded.points[1] = ctrl;
+                    trials.push(unfolded);
+                }
+                let curve_tail = if orig.tail == 0 && plen < 16.0 {
+                    8
+                } else {
+                    orig.tail
+                };
+                trials.push(KageStroke::new(
+                    StrokeKind::Curve,
+                    orig.head,
+                    curve_tail,
+                    vec![p0, ctrl, p_last],
+                ));
+                break;
+            } else {
+                let mut unfolded = orig.clone();
+                unfolded.points[1] = ctrl;
+                trials.push(unfolded);
+                break;
+            }
+        }
+    } else if orig.points.len() == 4 {
+        let t1 = p0.lerp(p_last, 1.0 / 3.0);
+        let t2 = p0.lerp(p_last, 2.0 / 3.0);
+        let min_x = p0.x.min(p_last.x) - 25.0;
+        let max_x = p0.x.max(p_last.x) + 25.0;
+        let min_y = p0.y.min(p_last.y) - 25.0;
+        let max_y = p0.y.max(p_last.y) + 25.0;
+        let clamp_pt = |p: Point| Point::new(p.x.clamp(min_x, max_x), p.y.clamp(min_y, max_y));
+        for alpha in [0.5f32, 0.75, 1.0] {
+            let c1 = clamp_pt(orig.points[1].lerp(t1, alpha));
+            let c2 = clamp_pt(orig.points[2].lerp(t2, alpha));
+            let plen = p0.dist(c1) + c1.dist(c2) + c2.dist(p_last);
+            if plen <= 1e-3 || chord / plen >= 0.72 {
+                let mut unfolded = orig.clone();
+                unfolded.points[1] = c1;
+                unfolded.points[2] = c2;
+                trials.push(unfolded);
+                break;
+            }
+        }
+    }
+
+    // Trial B: straighten if endpoints are well separated.
+    if chord >= 12.0 {
+        let mut head = orig.head;
+        let mut tail = orig.tail;
+        let (mut a, mut b) = (p0, p_last);
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let is_horiz = dx.abs() >= 10.0 && dy.abs() <= 6.0;
+        let reversed =
+            (dx < -8.0 && dy.abs() < dx.abs() * 0.7) || (dx.abs() <= 6.0 && dy < -8.0);
+        if reversed {
+            std::mem::swap(&mut a, &mut b);
+            std::mem::swap(&mut head, &mut tail);
+        }
+        if is_horiz {
+            if !is_valid_horiz_ornament(head) {
+                head = 0;
+            }
+            if !is_valid_horiz_ornament(tail) {
+                tail = 0;
+            }
+        }
+        trials.push(KageStroke::new(StrokeKind::Straight, head, tail, vec![a, b]));
+    }
+
+    // Trial C: longest-span replacement for short folded strokes where endpoints are close.
+    if chord < 16.0 {
+        let mut best_pair = (p0, p_last);
+        let mut best_d = 0.0f32;
+        for i in 0..orig.points.len() {
+            for j in (i + 1)..orig.points.len() {
+                let d = orig.points[i].dist(orig.points[j]);
+                if d > best_d {
+                    best_d = d;
+                    best_pair = (orig.points[i], orig.points[j]);
+                }
+            }
+        }
+        let (mut a, mut b) = best_pair;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let is_horiz = dx.abs() >= 10.0 && dy.abs() <= 6.0;
+        let reversed =
+            (dx < -8.0 && dy.abs() < dx.abs() * 0.7) || (dx.abs() <= 6.0 && dy < -8.0);
+        let mut head = orig.head;
+        let mut tail = orig.tail;
+        if reversed {
+            std::mem::swap(&mut a, &mut b);
+            std::mem::swap(&mut head, &mut tail);
+        }
+        if best_d >= 14.0 {
+            if is_horiz {
+                if !is_valid_horiz_ornament(head) {
+                    head = 0;
+                }
+                if !is_valid_horiz_ornament(tail) {
+                    tail = 0;
+                }
+            }
+            trials.push(KageStroke::new(StrokeKind::Straight, head, tail, vec![a, b]));
+        } else if best_d >= 10.0 {
+            let mid = a.lerp(b, 0.5);
+            trials.push(KageStroke::new(StrokeKind::Curve, 7, 8, vec![a, mid, b]));
+        }
+    }
+    trials
+}
+
+fn repair_hairpin_strokes(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    rep: &QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    let mut cur_glyph = glyph.clone();
+    let mut cur_rep = rep.clone();
+    if cur_rep.naturalness.hairpin_or_loops == 0 {
+        return (cur_glyph, cur_rep);
+    }
+    let mut cur_gothic = if style == FontStyle::Mincho {
+        Some(gothic_counter_count(&cur_glyph, store))
+    } else {
+        None
+    };
+
+    for _round in 0..8 {
+        if cur_rep.naturalness.hairpin_or_loops == 0 {
+            break;
+        }
+        let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_glyph, store, 12);
+        let nat = moji_kage_format::analyze_kage_doc(&cur_glyph, store);
+        let mut target_indices: Vec<usize> = Vec::new();
+        for d in &nat.defects {
+            if d.kind != moji_kage_format::DefectKind::HairpinOrLoop {
+                continue;
+            }
+            let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
+                continue;
+            };
+            if matches!(cur_glyph.entries.get(entry_idx), Some(KageEntry::Stroke(_)))
+                && !target_indices.contains(&entry_idx)
+            {
+                target_indices.push(entry_idx);
+            }
+        }
+        let mut repaired_any = false;
+        for entry_idx in target_indices {
+            let Some(KageEntry::Stroke(orig)) = cur_glyph.entries.get(entry_idx) else {
+                continue;
+            };
+            for replacement in unfold_hairpin_stroke(orig) {
+                let mut trial = cur_glyph.clone();
+                trial.entries[entry_idx] = KageEntry::Stroke(replacement);
+                let Ok(parsed) = parse_kage_doc(&trial.to_kage_string()) else {
+                    continue;
+                };
+                let cand_rep = evaluate_kage(target, &parsed, store, style);
+                if cand_rep.naturalness.p0_count >= cur_rep.naturalness.p0_count {
+                    continue;
+                }
+                if cand_rep.topology.errors() > cur_rep.topology.errors()
+                    || cand_rep.topology.missing_marks > cur_rep.topology.missing_marks
+                    || cand_rep.topology.opened_counters > cur_rep.topology.opened_counters
+                    || cand_rep.topology.new_counters > cur_rep.topology.new_counters
+                {
+                    continue;
+                }
+                if cand_rep.iou + 0.030 < cur_rep.iou {
+                    continue;
+                }
+                if let Some((cur_gc, _)) = cur_gothic {
+                    let (cand_gc, cand_valid) = gothic_counter_count(&parsed, store);
+                    if !cand_valid || (cur_gc > 0 && cand_gc == 0) {
+                        continue;
+                    }
+                    cur_gothic = Some((cand_gc, cand_valid));
+                }
+                cur_glyph = parsed;
+                cur_rep = cand_rep;
+                repaired_any = true;
+                break;
+            }
+            if repaired_any {
+                break;
+            }
+        }
+        if !repaired_any {
             break;
         }
     }
@@ -935,6 +1177,10 @@ pub fn canonicalize_if_acceptable(
 
     let s3 = canonicalize_connected_ornaments(&cur_glyph, store);
     try_stage(&mut cur_glyph, &mut cur_rep, s3, true);
+
+    let (hp_g, hp_r) = repair_hairpin_strokes(target, &cur_glyph, &cur_rep, store, style);
+    cur_glyph = hp_g;
+    cur_rep = hp_r;
 
     let (pruned_g, pruned_r) = prune_p0_patch_strokes(target, &cur_glyph, &cur_rep, store, style);
     cur_glyph = pruned_g;
@@ -1044,6 +1290,62 @@ mod tests {
             rep.naturalness.p0_count <= 1,
             "expected p0_count <= 1, got {:?}",
             rep.naturalness
+        );
+    }
+
+    #[test]
+    fn canonicalize_if_acceptable_repairs_hairpin_without_deleting() {
+        let store = MemoryGlyphStore::new();
+        // Hairpin quad with chord=30 (50->80) and folded control (120,160): chord/len ~0.22 < 0.35.
+        let dirty = parse_kage_doc("1:2:0:40:60:160:60$2:0:0:50:110:120:160:80:110").unwrap();
+        let before_nat = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before_nat.hairpin_or_loops, 1, "fixture must have hairpin");
+
+        // Reference has the unfolded stroke of length 30 so unfolding preserves IoU cleanly.
+        let ref_g = parse_kage_doc("1:2:0:40:60:160:60$1:0:0:50:110:80:110").unwrap();
+        let ref_ink = rasterize_doc_glyph(&ref_g, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("hp_fix", ref_ink, ScriptHint::Kanji, 0.2, 1, false);
+
+        let (out, rep) = canonicalize_if_acceptable(&target, &dirty, &store, FontStyle::Mincho);
+        assert_eq!(
+            out.entries.len(),
+            2,
+            "hairpin stroke should be repaired in place, not deleted: {}",
+            out.to_kage_string()
+        );
+        assert_eq!(
+            rep.naturalness.p0_count, 0,
+            "expected p0_count == 0, got {:?} in {}",
+            rep.naturalness,
+            out.to_kage_string()
+        );
+    }
+
+    #[test]
+    fn canonicalize_if_acceptable_repairs_short_folded_hairpin() {
+        let store = MemoryGlyphStore::new();
+        // Mirrors GJ008948 #21: p0=(37,70), p1=(50,75), p2=(32,65) -> chord ~7.1, longest span ~20.6.
+        let dirty = parse_kage_doc("1:2:0:40:40:160:40$2:0:0:37:70:50:75:32:65").unwrap();
+        let before_nat = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before_nat.hairpin_or_loops, 1, "fixture must have hairpin");
+
+        // Reference matches the longest span (32,65)->(50,75).
+        let ref_g = parse_kage_doc("1:2:0:40:40:160:40$1:0:0:32:65:50:75").unwrap();
+        let ref_ink = rasterize_doc_glyph(&ref_g, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("hp_short", ref_ink, ScriptHint::Kanji, 0.2, 1, false);
+
+        let (out, rep) = canonicalize_if_acceptable(&target, &dirty, &store, FontStyle::Mincho);
+        assert_eq!(
+            out.entries.len(),
+            2,
+            "short hairpin should be repaired via longest span: {}",
+            out.to_kage_string()
+        );
+        assert_eq!(
+            rep.naturalness.p0_count, 0,
+            "expected p0_count == 0, got {:?} in {}",
+            rep.naturalness,
+            out.to_kage_string()
         );
     }
 }

@@ -256,21 +256,27 @@ impl<'a> HybridKageDeriver<'a> {
                     .filter(|e| matches!(e, moji_kage_format::doc::KageEntry::Component(c) if self.store.get(&c.name).is_some()))
                     .collect();
                 let initial = parse_kage_lossy(&merged[0].kage).0;
-                let (glyph, quality, steps) =
+                let (recon_raw, _, steps) =
                     crate::reconstruct(target, &initial, self.store, self.style, &parts, ranker);
-                if !steps.is_empty()
-                    && (quality.composite_score >= merged[0].quality.composite_score
-                        || quality.topology.errors() < merged[0].quality.topology.errors())
-                {
-                    let mut candidate = merged[0].clone();
-                    candidate.kage = glyph.to_kage_string();
-                    candidate.quality = quality;
-                    candidate
-                        .source_reference
-                        .get_or_insert_with(String::new)
-                        .push_str("+reconstruct");
-                    merged.retain(|c| c.kage != candidate.kage);
-                    merged.insert(0, candidate);
+                if !steps.is_empty() {
+                    let (glyph, quality) =
+                        crate::canonicalize_if_acceptable(target, &recon_raw, self.store, self.style);
+                    if quality.naturalness.p0_count <= merged[0].quality.naturalness.p0_count
+                        && (quality.composite_score >= merged[0].quality.composite_score
+                            || quality.topology.errors() < merged[0].quality.topology.errors()
+                            || quality.naturalness.p0_count
+                                < merged[0].quality.naturalness.p0_count)
+                    {
+                        let mut candidate = merged[0].clone();
+                        candidate.kage = glyph.to_kage_string();
+                        candidate.quality = quality;
+                        candidate
+                            .source_reference
+                            .get_or_insert_with(String::new)
+                            .push_str("+reconstruct");
+                        merged.retain(|c| c.kage != candidate.kage);
+                        merged.insert(0, candidate);
+                    }
                 }
             }
             merged.truncate(top_k.max(1));
@@ -288,7 +294,7 @@ impl<'a> HybridKageDeriver<'a> {
     }
 }
 
-fn effective_rank_score(c: &DerivedCandidate) -> f32 {
+pub fn effective_rank_score(c: &DerivedCandidate) -> f32 {
     let hc = c.quality.status == TriageStatus::HighConfidence;
     let p0 = c.quality.naturalness.p0_count;
     let mdl_scale = if hc { 1.0 } else { 0.45 };

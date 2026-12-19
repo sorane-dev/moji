@@ -28,7 +28,7 @@ pub use cross_style_repair::{
     repair_cross_style_junctions_and_counters,
 };
 #[cfg(feature = "native")]
-pub use deriver::{DerivationResult, HybridKageDeriver};
+pub use deriver::{DerivationResult, HybridKageDeriver, effective_rank_score};
 pub use eval::{
     QualityReport, TriageStatus, compute_diff_rgba, compute_local_worst_tile_error,
     count_tiny_strokes, evaluate_kage, evaluate_rendered_128, evaluate_rendered_128_detailed,
@@ -53,5 +53,8 @@ pub use skeleton_trace::{
     trace_target_to_kage, trace_target_with_hint,
 };
 #[cfg(feature = "native")]
-pub use strategies::{DerivationStrategy, DerivedCandidate, fit_component_box_to_region};
+pub use strategies::{
+    DerivationStrategy, DerivedCandidate, derive_clean_base_ref, derive_from_base_refs,
+    fit_component_box_to_region, reabsorb_base_components,
+};
 pub use topology::{Topology, TopologyReference};
