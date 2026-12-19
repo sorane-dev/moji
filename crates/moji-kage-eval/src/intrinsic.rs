@@ -1063,25 +1063,39 @@ fn aggregate_report(
         }),
     };
 
-    // Axis 3: Typographic Color Balance
-    let mut inks: Vec<f64> = measurements.iter().map(|g| g.ink_128).collect();
+    // Axis 3: Typographic Color Balance (per-cohort CJK/GJ so half-width Latin & Punct don't skew Kanji variance)
+    let cjk_slice: Vec<&GlyphMeasurement> = measurements
+        .iter()
+        .filter(|g| g.cohort.starts_with("CJK") || g.cohort == "GJ")
+        .collect();
+    let active_slice: Vec<&GlyphMeasurement> = if cjk_slice.is_empty() {
+        measurements.iter().collect()
+    } else {
+        cjk_slice
+    };
+
+    let mut inks: Vec<f64> = active_slice.iter().map(|g| g.ink_128).collect();
     inks.sort_by(f64::total_cmp);
     let ink_mean = mean(&inks);
     let ink_std = stddev(&inks, ink_mean);
     let ink_p10 = percentile(&inks, 0.10);
     let ink_p90 = percentile(&inks, 0.90);
 
-    let light_inks: Vec<f64> = measurements
+    let all_inks: Vec<f64> = measurements.iter().map(|g| g.ink_128).collect();
+    let all_ink_mean = mean(&all_inks);
+    let all_ink_std = stddev(&all_inks, all_ink_mean);
+
+    let light_inks: Vec<f64> = active_slice
         .iter()
         .filter(|g| (1..=6).contains(&g.stroke_count))
         .map(|g| g.ink_128)
         .collect();
-    let med_inks: Vec<f64> = measurements
+    let med_inks: Vec<f64> = active_slice
         .iter()
         .filter(|g| (7..=14).contains(&g.stroke_count))
         .map(|g| g.ink_128)
         .collect();
-    let dense_inks: Vec<f64> = measurements
+    let dense_inks: Vec<f64> = active_slice
         .iter()
         .filter(|g| g.stroke_count >= 15)
         .map(|g| g.ink_128)
@@ -1102,20 +1116,32 @@ fn aggregate_report(
         .filter(|g| g.cohort == "Kana")
         .map(|g| g.ink_128)
         .collect();
+    let latin_inks: Vec<f64> = measurements
+        .iter()
+        .filter(|g| g.cohort == "Latin" || g.cohort == "ASCII")
+        .map(|g| g.ink_128)
+        .collect();
     let kana_to_kanji = if !kanji_inks.is_empty() && !kana_inks.is_empty() {
         Some(mean(&kana_inks) / mean(&kanji_inks).max(1e-6))
     } else {
         None
     };
 
-    let bws: Vec<f64> = measurements.iter().map(|g| g.bw).collect();
-    let bhs: Vec<f64> = measurements.iter().map(|g| g.bh).collect();
-    let cxs: Vec<f64> = measurements.iter().map(|g| g.cx).collect();
-    let cys: Vec<f64> = measurements.iter().map(|g| g.cy).collect();
+    let bws: Vec<f64> = active_slice.iter().map(|g| g.bw).collect();
+    let bhs: Vec<f64> = active_slice.iter().map(|g| g.bh).collect();
+    let cxs: Vec<f64> = active_slice.iter().map(|g| g.cx).collect();
+    let cys: Vec<f64> = active_slice.iter().map(|g| g.cy).collect();
     let bw_std = stddev(&bws, mean(&bws));
     let bh_std = stddev(&bhs, mean(&bhs));
     let cx_std = stddev(&cxs, mean(&cxs));
     let cy_std = stddev(&cys, mean(&cys));
+
+    let all_bws: Vec<f64> = measurements.iter().map(|g| g.bw).collect();
+    let all_bhs: Vec<f64> = measurements.iter().map(|g| g.bh).collect();
+    let all_bw_mean = mean(&all_bws).max(1e-6);
+    let all_bh_mean = mean(&all_bhs).max(1e-6);
+    let all_box_cv =
+        0.5 * ((stddev(&all_bws, all_bw_mean) / all_bw_mean) + (stddev(&all_bhs, all_bh_mean) / all_bh_mean));
 
     let cv_ink = if ink_mean > 1e-6 {
         ink_std / ink_mean
@@ -1126,7 +1152,16 @@ fn aggregate_report(
         .map(|r| (r - 1.55).abs().max(0.0) * 14.0)
         .unwrap_or(0.0)
         + kana_to_kanji
-            .map(|r| (r - 0.80).abs().max(0.0) * 20.0)
+            .map(|r| {
+                let dist = if r < 0.45 {
+                    0.45 - r
+                } else if r > 0.62 {
+                    r - 0.62
+                } else {
+                    0.0
+                };
+                dist * 30.0
+            })
             .unwrap_or(0.0);
     let color_score = clamp_score(100.0 - 95.0 * (cv_ink - 0.12).max(0.0) - ratio_penalty);
     let axis_color = AxisScore {
@@ -1141,6 +1176,10 @@ fn aggregate_report(
             "ink_stddev": ink_std,
             "ink_p10": ink_p10,
             "ink_p90": ink_p90,
+            "all_ink_mean": all_ink_mean,
+            "all_ink_std": all_ink_std,
+            "kana_ink_mean": (!kana_inks.is_empty()).then(|| mean(&kana_inks)),
+            "latin_ink_mean": (!latin_inks.is_empty()).then(|| mean(&latin_inks)),
             "light_ink_mean": (!light_inks.is_empty()).then(|| mean(&light_inks)),
             "medium_ink_mean": (!med_inks.is_empty()).then(|| mean(&med_inks)),
             "dense_ink_mean": (!dense_inks.is_empty()).then(|| mean(&dense_inks)),
@@ -1196,6 +1235,7 @@ fn aggregate_report(
         ),
         metrics: serde_json::json!({
             "bbox_cv": box_cv,
+            "all_box_cv": all_box_cv,
             "component_reuse_glyphs": reuse_count,
             "component_reuse_rate": reuse_rate,
             "weights": weight_summary,
@@ -1880,5 +1920,39 @@ mod tests {
         let cmp = compare_intrinsic_reports(&base, &degraded, 0.5, 1.5);
         assert!(!cmp.passed);
         assert_eq!(cmp.failures.len(), 2);
+    }
+
+    #[test]
+    fn per_cohort_color_and_consistency_ignore_latin_and_punct_outliers() {
+        let mut store = MemoryGlyphStore::new();
+        // Two uniform CJK square glyphs.
+        store.insert("u53e3", "1:12:13:40:40:40:160$1:2:2:40:40:160:40$1:22:23:160:40:160:160$1:2:2:40:160:160:160");
+        store.insert("u65e5", "1:12:13:40:40:40:160$1:2:2:40:40:160:40$1:22:23:160:40:160:160$1:2:2:40:100:160:100$1:2:2:40:160:160:160");
+        // Narrow Latin 'i' and tiny punctuation '、' that previously inflated mixed variance.
+        store.insert("u0069", "1:0:0:50:70:50:150");
+        store.insert("u3001", "1:0:8:10:150:25:165");
+
+        let cjk_only = vec![
+            make_target("u53e3", Some('口'), "CJK_URO", &store),
+            make_target("u65e5", Some('日'), "CJK_URO", &store),
+        ];
+        let mut mixed = cjk_only.clone();
+        mixed.push(make_target("u0069", Some('i'), "Latin", &store));
+        mixed.push(make_target("u3001", Some('、'), "Punct", &store));
+
+        let cfg = IntrinsicConfig::default();
+        let (r_cjk, _) = evaluate_kage_intrinsic(&cjk_only, &cfg);
+        let (r_mix, _) = evaluate_kage_intrinsic(&mixed, &cfg);
+
+        let c_cjk = r_cjk.axes.iter().find(|a| a.id == "color_balance").unwrap();
+        let c_mix = r_mix.axes.iter().find(|a| a.id == "color_balance").unwrap();
+        assert!((c_cjk.score.unwrap() - c_mix.score.unwrap()).abs() < 1e-6);
+        assert!(c_mix.metrics["latin_ink_mean"].is_number());
+        assert!(c_mix.metrics["all_ink_std"].as_f64().unwrap() > c_mix.metrics["ink_stddev"].as_f64().unwrap());
+
+        let k_cjk = r_cjk.axes.iter().find(|a| a.id == "consistency").unwrap();
+        let k_mix = r_mix.axes.iter().find(|a| a.id == "consistency").unwrap();
+        assert!((k_cjk.score.unwrap() - k_mix.score.unwrap()).abs() < 1e-6);
+        assert!(k_mix.metrics["all_box_cv"].as_f64().unwrap() > k_mix.metrics["bbox_cv"].as_f64().unwrap());
     }
 }

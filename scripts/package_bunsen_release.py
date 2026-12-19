@@ -644,7 +644,19 @@ def render_release_notes(
 
     highlights_section = ""
     meta = build_meta or {}
-    if short_ver.startswith("v0.4"):
+    if (
+        short_ver.startswith("v0.5")
+        or meta.get("mincho_preset") == "mincho-v9-bunsen"
+        or meta.get("gothic_preset") == "gothic-v6-bunsen"
+    ):
+        highlights_section = (
+            "\n### v0.5.0 主な品質・設計改善\n"
+            "- **Phase 1 — AI 補完 GJ の P1/P0/`gothic_acute` 研磨 (`GJ-2026-12-19.3` / 2,709 字)**: ストローク単位の鱗・縦画上端・微小線端・傾き縦画・ゴシック鋭角スパイク修復パスを追加し、`CLEAN` を **`622 (23.0%) -> 1,690 (62.4%)`**（人間 GW `88.5%`）、平均 `naturalness_score` を **`0.897 -> 0.950`**（人間 GW `0.989`）へ改善。`P0 394 -> 344`（`246 字 / 9.1%`）、`tiny_line_stub 1,692 -> 538 (-68.2%)`、`tilted_stem 759 -> 401 (-47.2%)`、`unconnected_vert_top 176 -> 70 (-60.2%)`、`interior_uroko 20 -> 10 (0.4%)`、`split_bar_uroko 3 -> 2`、`reversed_strokes 1 -> 0`、`gothic_acute 486 -> 263 (-45.9%)`、`gothic_invalid = 0`、`topology_errors = 0`、`HighConfidence 2,197 -> 2,218`、`intrinsic-audit` Axis 7 (`KAGE Craftsmanship`) **`58.22 -> 63.83`**（全体 `82.83`）。\n"
+            "- **Phase 2 — コホート別 Axis 3/4 校正 (`intrinsic.rs`)**: `color_balance` と `consistency` を CJK/GJ 漢字コホート基準に分離し、ラテン・約物外れ値による歪みを除去（`all_ink_mean` / `kana_ink_mean` / `latin_ink_mean` / `all_box_cv` は保持・追記）。`kana_to_kanji` 目標帯を日本語組版実態の `[0.45, 0.62]` へ校正（参考基準: IPAmj 明朝 `81.15 -> 86.85`、Noto Sans CJK JP `88.19 -> 91.17`）。\n"
+            "- **Phase 2 — 明朝 `mincho-v9-bunsen` & ゴシック `gothic-v6-bunsen` プリセット刷新**: 明朝は縦横コントラスト `1.70:1`（`vert_half_w=6.50, horiz_half_w=3.82`）・`horiz_density_ratio=0.08`・`horiz_enclosed_ratio=1.12`・`density_min_scale=0.60`・`kana_width_ratio=1.28` により、本文小サイズ可読性を大幅改善（6,000 字 MJ 実測: `overall 93.31 -> 94.28`、`legibility 84.87 -> 90.80`、`ret24 87.7% -> 97.6%`、`ret16 40.2% -> 46.8%`、`leaks=4/120`）。ゴシックは `connect_overlap=1.28`・`open_end_ext=0.33`・`density_global_thresh=9.20`・`density_min_scale=0.46`・`density_strength=1.07` により接合部白漏れと濃度バランスを改善（6,000 字 MJ 実測: `overall 95.97 -> 96.13`、`structure 96.00 -> 96.67` `leaks 6 -> 5/120`、`color_balance 86.83 -> 86.99`、`outline_hygiene=100.00`、Noto Sans holdout IoU `-0.0011`、`ink_diff +0.0044 -> +0.0039`、`IVS 85.0% -> 90.0%`）。\n"
+            "- **v0.4.0 からの基盤継承**: 3 層 KAGE 自然さ欠陥メトリクス（`naturalness.rs`）・4-bit Worker パリティ・28 部首 `bunsen-aesthetic`・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS ノノカギ & `PairPosFormat2` 拡張欧文カーニング・7 軸品質ゲートを標準継承。\n"
+        )
+    elif short_ver.startswith("v0.4"):
         highlights_section = (
             "\n### v0.4.0 主な品質・設計改善\n"
             "- **3 層 KAGE 自然さ欠陥メトリクスと厳格な AND ゲート導入 (`naturalness.rs`)**: 全体 IoU では見逃していた内部鱗 (`interior_uroko`)・分割バー鱗・逆走画・違法横画装飾・ヘアピン/ループ・微小/埋没パッチ・16×16 局所最大誤差 (`local_worst_tile_err`) を検出し、`HighConfidence` / `GoodFit` / Axis 7 (`KAGE Craftsmanship`) へ厳格な AND ゲートを適用（人間 GlyphWiki 3,000 字校正 P0 誤検知率 `1.6%`）。\n"
@@ -766,7 +778,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.4.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.5.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,
