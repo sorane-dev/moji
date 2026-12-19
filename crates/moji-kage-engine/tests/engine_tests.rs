@@ -2518,3 +2518,265 @@ fn mincho_v10_bunsen_kana_brush_latin_arch_and_vf_compat() {
     }
 }
 
+#[test]
+fn mincho_v10_bunsen_wave2_spike_guard_and_sparse_boost() {
+    use kurbo::{PathEl, Point, Vec2};
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_engine::variable::{MinchoMasterRenderer, paths_are_compatible};
+    use moji_kage_format::expand_glyph;
+
+    fn push_dir(
+        d: Vec2,
+        acute_reversals: &mut usize,
+        prev_dir: &mut Option<Vec2>,
+        first_dir: &mut Option<Vec2>,
+    ) {
+        let len = d.hypot();
+        if len <= 1e-6 {
+            return;
+        }
+        let u = d / len;
+        if let Some(p) = *prev_dir {
+            if p.dot(u) < -0.999 {
+                *acute_reversals += 1;
+            }
+        } else {
+            *first_dir = Some(u);
+        }
+        *prev_dir = Some(u);
+    }
+
+    fn check_subpath_hygiene(path: &kurbo::BezPath) -> (usize, usize) {
+        let mut open_subpaths = 0usize;
+        let mut acute_reversals = 0usize;
+        let mut in_sub = false;
+        let mut sub_has_draw = false;
+        let mut sub_start = Point::ZERO;
+        let mut cur = Point::ZERO;
+        let mut first_dir: Option<Vec2> = None;
+        let mut prev_dir: Option<Vec2> = None;
+
+        for el in path.elements() {
+            match *el {
+                PathEl::MoveTo(p) => {
+                    if in_sub && sub_has_draw {
+                        open_subpaths += 1;
+                    }
+                    in_sub = true;
+                    sub_has_draw = false;
+                    sub_start = p;
+                    cur = p;
+                    first_dir = None;
+                    prev_dir = None;
+                }
+                PathEl::LineTo(p) => {
+                    sub_has_draw = true;
+                    push_dir(p - cur, &mut acute_reversals, &mut prev_dir, &mut first_dir);
+                    cur = p;
+                }
+                PathEl::QuadTo(c, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c - cur).hypot() > 1e-6 { c - cur } else { p - cur };
+                    let d1 = if (p - c).hypot() > 1e-6 { p - c } else { p - cur };
+                    push_dir(d0, &mut acute_reversals, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute_reversals, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::CurveTo(c1, c2, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c1 - cur).hypot() > 1e-6 {
+                        c1 - cur
+                    } else if (c2 - cur).hypot() > 1e-6 {
+                        c2 - cur
+                    } else {
+                        p - cur
+                    };
+                    let d1 = if (p - c2).hypot() > 1e-6 {
+                        p - c2
+                    } else if (p - c1).hypot() > 1e-6 {
+                        p - c1
+                    } else {
+                        p - cur
+                    };
+                    push_dir(d0, &mut acute_reversals, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute_reversals, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::ClosePath => {
+                    if in_sub && sub_has_draw {
+                        if (sub_start - cur).hypot() > 1e-6 {
+                            push_dir(
+                                sub_start - cur,
+                                &mut acute_reversals,
+                                &mut prev_dir,
+                                &mut first_dir,
+                            );
+                        }
+                        if let (Some(p), Some(f)) = (prev_dir, first_dir)
+                            && p.dot(f) < -0.999
+                        {
+                            acute_reversals += 1;
+                        }
+                    }
+                    in_sub = false;
+                    sub_has_draw = false;
+                }
+            }
+        }
+        if in_sub && sub_has_draw {
+            open_subpaths += 1;
+        }
+        (open_subpaths, acute_reversals)
+    }
+
+    // 1. Neutral defaults preserve v6 parity.
+    let def = MinchoParams::default();
+    assert_eq!(def.min_tip_angle_ratio, 0.0);
+    assert_eq!(def.sparse_boost, 0.0);
+
+    // 2. mincho-v10-bunsen enables both Wave 2 parameters.
+    let m10_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v10-bunsen.json"))
+            .expect("parse mincho-v10-bunsen.json");
+    let m10: MinchoParams = serde_json::from_value(m10_json["params"].clone())
+        .expect("deserialize mincho-v10-bunsen params");
+    assert!(m10.min_tip_angle_ratio > 0.0);
+    assert!(m10.sparse_boost > 0.0);
+
+    let mut store = sample_store();
+    store.insert(
+        "u4eba-j",
+        "2:0:7:100:19:100:148:16:184$2:7:0:105:20:104:140:180:178",
+    );
+    store.insert(
+        "u4ebb-01",
+        "2:0:7:79:15:52:72:12:117$1:0:0:52:73:52:186",
+    );
+    store.insert(
+        "u201a2-03",
+        "2:0:7:102:16:68:71:11:97$2:7:0:98:19:133:66:179:85",
+    );
+    store.insert("u4ebc-03", "99:0:0:0:0:200:200:u201a2-03$1:0:0:64:76:133:76");
+    store.insert(
+        "u5408-03",
+        "99:0:0:0:2:200:151:u4ebc-03$1:12:13:53:79:53:103$1:2:2:53:79:147:79$1:22:23:147:79:147:103$1:2:2:53:103:147:103",
+    );
+    store.insert(
+        "ufa1e-09",
+        "1:0:2:22:68:88:68$1:22:4:88:68:88:132$2:0:7:65:73:49:92:18:108$2:0:7:78:95:58:114:20:132$1:0:2:107:68:172:68$1:22:4:172:68:172:132$2:0:7:149:73:133:92:102:108$2:0:7:162:95:142:114:104:132",
+    );
+    store.insert(
+        "u7fd5-jn",
+        "99:0:0:2:3:198:189:u5408-03:0:0:0$99:0:0:1:45:197:254:ufa1e-09:0:0:0",
+    );
+    store.insert("u7fd5-var-001", "99:0:0:0:0:200:200:u7fd5-jn");
+    store.insert(
+        "u3486-j",
+        "99:0:0:2:0:160:200:u4ebb-01:0:0:0$99:0:0:49:0:196:198:u7fd5-var-001:0:0:0",
+    );
+    store.insert(
+        "u3042",
+        "2:7:8:39:38:44:59:74:58$2:32:8:69:58:110:54:138:40$2:7:8:73:20:86:20:89:33$2:32:8:88:26:62:125:90:154$2:7:8:108:72:121:73:121:90$2:32:8:121:88:86:164:44:163$2:7:8:28:142:35:158:47:163$2:7:8:43:155:33:150:32:136$2:7:8:110:85:39:102:32:140$2:7:8:83:91:157:75:169:123$2:32:8:168:121:170:138:153:156$2:32:7:159:149:139:176:90:179$2:7:8:110:85:164:86:166:129$2:7:8:142:160:165:147:165:121",
+    );
+    store.insert(
+        "u0067",
+        "6:7:8:74:82:50:74:24:84:24:112$6:32:8:24:112:24:134:54:134:70:112$6:32:8:70:112:76:154:38:198:16:178",
+    );
+
+    // 3. sparse_boost thickens 1–2 stroke Kanji (u4e00-j, u4eba-j).
+    let m_no_sparse = MinchoParams {
+        sparse_boost: 0.0,
+        ..m10
+    };
+    for gname in ["u4e00-j", "u4eba-j"] {
+        let area_with = render_glyph(&store, gname, &RenderOptions { params: m10, ..Default::default() })
+            .unwrap()
+            .area()
+            .abs();
+        let area_without = render_glyph(
+            &store,
+            gname,
+            &RenderOptions {
+                params: m_no_sparse,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .area()
+        .abs();
+        assert!(
+            area_with > area_without,
+            "expected sparse_boost to thicken {gname}: with={area_with}, without={area_without}"
+        );
+    }
+
+    // 4. sparse_boost does not alter Kana (u3042) or halfwidth Latin (u0067).
+    for gname in ["u3042", "u0067"] {
+        let p_with = render_glyph(&store, gname, &RenderOptions { params: m10, ..Default::default() })
+            .unwrap();
+        let p_without = render_glyph(
+            &store,
+            gname,
+            &RenderOptions {
+                params: m_no_sparse,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let bb_w = p_with.bounding_box();
+        let bb_wo = p_without.bounding_box();
+        assert!((p_with.area().abs() - p_without.area().abs()).abs() < 1e-6);
+        assert!((bb_w.x0 - bb_wo.x0).abs() < 1e-6 && (bb_w.y1 - bb_wo.y1).abs() < 1e-6);
+    }
+
+    // 5. min_tip_angle_ratio eliminates steep HeadShape::Open start-cap reversals.
+    let m_no_guard = MinchoParams {
+        min_tip_angle_ratio: 0.0,
+        ..m10
+    };
+    for gname in ["u4ebb-01", "u3486-j"] {
+        let p_guarded = render_glyph(&store, gname, &RenderOptions { params: m10, ..Default::default() })
+            .unwrap();
+        let stats = inspect_outline(&p_guarded);
+        let (open_subpaths, acute_reversals) = check_subpath_hygiene(&p_guarded);
+        assert_eq!(stats.non_finite_coords, 0, "non-finite coords in {gname}");
+        assert_eq!(open_subpaths, 0, "open subpaths in {gname}");
+        assert_eq!(acute_reversals, 0, "acute reversals remain in {gname} under mincho-v10-bunsen");
+
+        let p_unguarded = render_glyph(
+            &store,
+            gname,
+            &RenderOptions {
+                params: m_no_guard,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let (_, unguarded_reversals) = check_subpath_hygiene(&p_unguarded);
+        if gname == "u3486-j" {
+            assert!(
+                unguarded_reversals >= 1,
+                "expected u3486-j without min_tip_angle_ratio to reproduce acute reversal"
+            );
+        }
+    }
+
+    // 6. 4-master VF compatibility across sparse Kanji, steep sweeps, Kana, and Latin.
+    let m_renderer = MinchoMasterRenderer::new(m10);
+    for gname in ["u4e00-j", "u4eba-j", "u4ebb-01", "u3486-j", "u3042", "u0067"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "Mincho v10 VF fallback_parts != 0 for {gname}");
+        for p in &mm.paths {
+            assert!(
+                paths_are_compatible(&mm.paths[mm.default_index], p),
+                "Mincho v10 VF incompatible path for {gname}"
+            );
+        }
+    }
+}
+

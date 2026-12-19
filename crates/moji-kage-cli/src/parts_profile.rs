@@ -187,8 +187,8 @@ mod tests {
         );
 
         let bunsen = cfg.resolve_profile(Some("bunsen-aesthetic")).unwrap();
-        assert_eq!(bunsen.rules.len(), 28);
-        assert_eq!(bunsen.custom_parts.len(), 28);
+        assert_eq!(bunsen.rules.len(), 47);
+        assert_eq!(bunsen.custom_parts.len(), 47);
         assert_eq!(
             cfg.collect_required_history_refs(Some("bunsen-aesthetic")),
             vec!["u5196-03@4".to_string()]
