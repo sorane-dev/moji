@@ -15,6 +15,7 @@ pub mod mj_layer;
 pub mod mj_list;
 pub mod relate;
 pub mod schema;
+pub mod substitute_map;
 pub mod ucd;
 pub mod unihan;
 pub mod variants;
@@ -241,6 +242,7 @@ pub fn build_register(
     joyo_jinmei::import_joyo(&tx, &opts.publication_key, originals)?;
     joyo_jinmei::import_jinmei(&tx, &opts.publication_key, originals)?;
     gj::import_gj(&tx, &opts.publication_key, originals)?;
+    substitute_map::import_gj_substitute_map(&tx, &opts.publication_key, originals)?;
 
     // Clusters & transitive closures (respecting variant_cluster_separations)
     variants::build_clusters_and_closures(&tx, &opts.publication_key)?;
@@ -257,6 +259,7 @@ pub fn build_register(
     if opts.include_mj_cc_by_sa {
         mj_list::import_mj_list(&tx, &opts.publication_key, originals)?;
         mj_layer::import_mj_shrinkmaps(&tx, &opts.publication_key, originals)?;
+        substitute_map::import_mj_substitute_map(&tx, &opts.publication_key, originals)?;
         hentaigana::import_hentaigana(&tx, &opts.publication_key, originals)?;
     }
 

@@ -267,6 +267,30 @@
       ]
     },
     {
+      "id": "gj-substitute-map",
+      "title": "JIS X 0213への代替マップ",
+      "publisher": "デジタル庁",
+      "version": "1.0版（令和6年3月29日付け事務連絡）",
+      "landing_url": "https://www.digital.go.jp/policies/local_governments/character-specification",
+      "terms": "事務連絡（GJ表全件・庁独自定義分は著作権法13条2号。MJ表のMJ縮退マップ採用分はCC-BY-SA-2.1-JP）",
+      "use": "行政事務標準文字（GJ・MJ）から JIS X 0213（UCS）への代替変換、GJ変体仮名の音価特定",
+      "acquisition": "manual",
+      "artifacts": [
+        {
+          "name": "substitute_jisx0213_gj_1.0.txt",
+          "url": null,
+          "bytes": 171675,
+          "sha256": "2201b190770326eb7bcc2090be3c45d9a4fb0cf26f7c9deb5f80c87154847023"
+        },
+        {
+          "name": "substitute_jisx0213_mj_1.0.txt",
+          "url": null,
+          "bytes": 1116942,
+          "sha256": "e24dea1e5590dac9246fa1ff9ed3b8f6d52fade69e21b10d4b0c0c36ee95108f"
+        }
+      ]
+    },
+    {
       "id": "ipamj-reference-font",
       "title": "IPAmj明朝フォント",
       "publisher": "IPA / 文字情報技術促進協議会",
