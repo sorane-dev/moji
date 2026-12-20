@@ -14,7 +14,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 - [手書き検索エンジンの使い方と評価](docs/handwriting.md)
 - [Pure Rust KAGE AI エンジンと Web エディター](docs/kage-ai-editor.md)
 
-Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [Web 版 KAGE エディター](https://moji.sorane.dev/kage-editor/) · [gjs の文字検索](https://gjs-9w9.pages.dev/) · [gjs の異体字辞書](https://gjs-9w9.pages.dev/datasets/variant-clusters/)
+Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [moji の文字検索](https://moji.sorane.dev/search) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [Web 版 KAGE エディター](https://moji.sorane.dev/kage-editor/)
 
 このリポジトリの独自コード・設定・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます。適用範囲は [LICENSE](LICENSE) に記載しています。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 

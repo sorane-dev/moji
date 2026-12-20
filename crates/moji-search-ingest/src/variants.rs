@@ -1,0 +1,347 @@
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fs;
+use std::path::Path;
+
+use moji_search_core::detect::{format_codepoint, format_hex};
+use moji_search_core::license::LicenseLayer;
+use rusqlite::{Connection, params};
+
+use crate::{Result, ensure_identifier, ensure_snapshot, register_attribution, synthetic_sha256};
+
+fn ensure_char(conn: &Connection, publication_key: &str, ch: char) -> Result<i64> {
+    let cp = ch as u32;
+    let val = format_codepoint(cp);
+    let ident_id = ensure_identifier(conn, "unicode", &val)?;
+    conn.execute(
+        "INSERT OR IGNORE INTO search_characters
+         (publication_key, identifier_id, codepoint, hex, char_text, plane, license_layer)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'base')",
+        params![
+            publication_key,
+            ident_id,
+            i64::from(cp),
+            format_hex(cp),
+            ch.to_string(),
+            i64::from(cp >> 16),
+        ],
+    )?;
+    Ok(ident_id)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn add_pair_claim(
+    conn: &Connection,
+    publication_key: &str,
+    snapshot_id: i64,
+    locator: &str,
+    raw_text: &str,
+    predicate: &str,
+    source_key: &str,
+    from: char,
+    to: char,
+) -> Result<bool> {
+    if from == to {
+        return Ok(false);
+    }
+    let from_id = ensure_char(conn, publication_key, from)?;
+    let to_id = ensure_char(conn, publication_key, to)?;
+    let from_val = format_codepoint(from as u32);
+    let to_val = format_codepoint(to as u32);
+    conn.execute(
+        "INSERT OR IGNORE INTO source_records (snapshot_id, locator, raw_text) VALUES (?1, ?2, ?3)",
+        params![snapshot_id, locator, raw_text],
+    )?;
+    let record_id: i64 = conn.query_row(
+        "SELECT id FROM source_records WHERE snapshot_id = ?1 AND locator = ?2",
+        params![snapshot_id, locator],
+        |r| r.get(0),
+    )?;
+    let claim_key = format!("{predicate}:{from_val}:{to_val}");
+    conn.execute(
+        "INSERT OR IGNORE INTO source_claims
+         (record_id, parser_version, claim_key, source_predicate, literal_subject, literal_object, kind, subject_id, object_id)
+         VALUES (?1, 'oss-variants-v1', ?2, ?3, ?4, ?5, 'variant_equivalent', ?6, ?7)",
+        params![record_id, claim_key, predicate, from_val, to_val, from_id, to_id],
+    )?;
+    let claim_id: i64 = conn.query_row(
+        "SELECT id FROM source_claims WHERE record_id = ?1 AND parser_version = 'oss-variants-v1' AND claim_key = ?2",
+        params![record_id, claim_key],
+        |r| r.get(0),
+    )?;
+    conn.execute(
+        "INSERT OR IGNORE INTO publication_claims (publication_key, claim_id, status)
+         VALUES (?1, ?2, 'included')",
+        params![publication_key, claim_id],
+    )?;
+    let inserted = conn.execute(
+        "INSERT OR IGNORE INTO search_variant_edges
+         (publication_key, from_id, to_id, kind, claim_id, directed, source_key, license_layer)
+         VALUES (?1, ?2, ?3, 'variant_equivalent', ?4, 0, ?5, 'base')",
+        params![publication_key, from_id, to_id, claim_id, source_key],
+    )?;
+    Ok(inserted > 0)
+}
+
+pub fn import_oss_variants(
+    conn: &Connection,
+    publication_key: &str,
+    originals: &Path,
+) -> Result<usize> {
+    let mut added = 0usize;
+
+    // OpenCC JPShinjitaiCharacters.txt (Apache-2.0)
+    let opencc = originals.join("opencc-variants/JPShinjitaiCharacters.txt");
+    if opencc.exists() {
+        let sha = synthetic_sha256("opencc-variants:JPShinjitaiCharacters.txt");
+        let snap = ensure_snapshot(
+            conn,
+            "opencc-variants",
+            "6aa8c54e",
+            "JPShinjitaiCharacters.txt",
+            Some("https://github.com/BYVoid/OpenCC"),
+            &sha,
+            "Apache-2.0",
+            true,
+        )?;
+        conn.execute(
+            "INSERT OR IGNORE INTO publication_inputs (publication_key, snapshot_id, parser_version)
+             VALUES (?1, ?2, 'oss-variants-v1')",
+            params![publication_key, snap],
+        )?;
+        register_attribution(
+            conn,
+            publication_key,
+            LicenseLayer::Base,
+            "opencc-variants",
+            "6aa8c54e",
+            "Apache-2.0",
+            "OpenCC JPShinjitaiCharacters (Apache-2.0)",
+            Some("https://github.com/BYVoid/OpenCC"),
+        )?;
+        let text = fs::read_to_string(opencc)?;
+        for (i, line) in text.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let Some((left, right)) = trimmed.split_once('\t') else {
+                continue;
+            };
+            let Some(from_ch) = left.chars().next() else {
+                continue;
+            };
+            let locator = format!("JPShinjitaiCharacters.txt:line:{}", i + 1);
+            for target in right.split_ascii_whitespace() {
+                if let Some(to_ch) = target.chars().next()
+                    && add_pair_claim(
+                        conn,
+                        publication_key,
+                        snap,
+                        &locator,
+                        trimmed,
+                        "opencc_jp_shinjitai",
+                        "opencc-variants",
+                        from_ch,
+                        to_ch,
+                    )?
+                {
+                    added += 1;
+                }
+            }
+        }
+    }
+
+    // Mozc variant_rule.txt (BSD-3-Clause)
+    let mozc = originals.join("mozc-variants/variant_rule.txt");
+    if mozc.exists() {
+        let sha = synthetic_sha256("mozc-variants:variant_rule.txt");
+        let snap = ensure_snapshot(
+            conn,
+            "mozc-variants",
+            "6ae94251",
+            "variant_rule.txt",
+            Some("https://github.com/google/mozc"),
+            &sha,
+            "BSD-3-Clause",
+            true,
+        )?;
+        conn.execute(
+            "INSERT OR IGNORE INTO publication_inputs (publication_key, snapshot_id, parser_version)
+             VALUES (?1, ?2, 'oss-variants-v1')",
+            params![publication_key, snap],
+        )?;
+        register_attribution(
+            conn,
+            publication_key,
+            LicenseLayer::Base,
+            "mozc-variants",
+            "6ae94251",
+            "BSD-3-Clause",
+            "Google Mozc variant_rule.txt (BSD-3-Clause)",
+            Some("https://github.com/google/mozc"),
+        )?;
+        let text = fs::read_to_string(mozc)?;
+        for (i, line) in text.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = trimmed.split('\t').collect();
+            if cols.len() < 2 {
+                continue;
+            }
+            let (Some(a), Some(b)) = (cols[0].chars().next(), cols[1].chars().next()) else {
+                continue;
+            };
+            if cols[0].chars().count() == 1 && cols[1].chars().count() == 1 {
+                let locator = format!("variant_rule.txt:line:{}", i + 1);
+                if add_pair_claim(
+                    conn,
+                    publication_key,
+                    snap,
+                    &locator,
+                    trimmed,
+                    "mozc_variant",
+                    "mozc-variants",
+                    a,
+                    b,
+                )? {
+                    added += 1;
+                }
+            }
+        }
+    }
+
+    Ok(added)
+}
+
+/// Computes `search_cluster_members` and `search_variant_closures` (up to 4 hops)
+/// from admitted `variant_equivalent` / `japanese_new_form` edges while excluding
+/// separated pairs from `variant_cluster_separations`.
+pub fn build_clusters_and_closures(
+    conn: &Connection,
+    publication_key: &str,
+) -> Result<(usize, usize)> {
+    conn.execute(
+        "DELETE FROM search_cluster_members WHERE publication_key = ?1",
+        params![publication_key],
+    )?;
+    conn.execute(
+        "DELETE FROM search_variant_closures WHERE publication_key = ?1",
+        params![publication_key],
+    )?;
+
+    let mut sep_stmt = conn.prepare(
+        "SELECT first_value, second_value FROM variant_cluster_separations WHERE publication_key = ?1",
+    )?;
+    let mut separated: BTreeSet<(String, String)> = BTreeSet::new();
+    for row in sep_stmt.query_map(params![publication_key], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+    })? {
+        let (a, b) = row?;
+        let pair = if a <= b { (a, b) } else { (b, a) };
+        separated.insert(pair);
+    }
+
+    let mut edge_stmt = conn.prepare(
+        "SELECT e.from_id, i1.value, e.to_id, i2.value
+         FROM search_variant_edges e
+         JOIN identifiers i1 ON i1.id = e.from_id
+         JOIN identifiers i2 ON i2.id = e.to_id
+         WHERE e.publication_key = ?1
+           AND e.kind IN ('variant_equivalent', 'japanese_new_form')",
+    )?;
+    let mut adj: BTreeMap<i64, BTreeSet<i64>> = BTreeMap::new();
+    let mut val_by_id: BTreeMap<i64, String> = BTreeMap::new();
+    for row in edge_stmt.query_map(params![publication_key], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+            r.get::<_, String>(3)?,
+        ))
+    })? {
+        let (a, av, b, bv) = row?;
+        let pair = if av <= bv {
+            (av.clone(), bv.clone())
+        } else {
+            (bv.clone(), av.clone())
+        };
+        if separated.contains(&pair) || a == b {
+            continue;
+        }
+        val_by_id.insert(a, av);
+        val_by_id.insert(b, bv);
+        adj.entry(a).or_default().insert(b);
+        adj.entry(b).or_default().insert(a);
+    }
+
+    let mut visited: BTreeSet<i64> = BTreeSet::new();
+    let mut insert_member = conn.prepare(
+        "INSERT OR REPLACE INTO search_cluster_members
+         (publication_key, member_value, representative_value)
+         VALUES (?1, ?2, ?3)",
+    )?;
+    let mut members = 0usize;
+    for &start in adj.keys() {
+        if visited.contains(&start) {
+            continue;
+        }
+        let mut comp = Vec::new();
+        let mut queue = VecDeque::from([start]);
+        visited.insert(start);
+        while let Some(node) = queue.pop_front() {
+            comp.push(node);
+            if let Some(neighbors) = adj.get(&node) {
+                for &n in neighbors {
+                    if visited.insert(n) {
+                        queue.push_back(n);
+                    }
+                }
+            }
+        }
+        let rep = comp
+            .iter()
+            .filter_map(|id| val_by_id.get(id))
+            .min()
+            .cloned()
+            .unwrap_or_default();
+        for id in comp {
+            if let Some(val) = val_by_id.get(&id) {
+                insert_member.execute(params![publication_key, val, rep])?;
+                members += 1;
+            }
+        }
+    }
+
+    // BFS transitive closures up to 4 hops.
+    let mut insert_closure = conn.prepare(
+        "INSERT OR REPLACE INTO search_variant_closures
+         (publication_key, source_id, target_id, hop_count)
+         VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    let mut closures = 0usize;
+    for &start in adj.keys() {
+        let mut dist: BTreeMap<i64, i64> = BTreeMap::new();
+        let mut queue = VecDeque::from([(start, 0i64)]);
+        dist.insert(start, 0);
+        while let Some((node, d)) = queue.pop_front() {
+            if d >= 4 {
+                continue;
+            }
+            if let Some(neighbors) = adj.get(&node) {
+                for &next in neighbors {
+                    if let std::collections::btree_map::Entry::Vacant(e) = dist.entry(next) {
+                        let nd = d + 1;
+                        e.insert(nd);
+                        insert_closure.execute(params![publication_key, start, next, nd])?;
+                        closures += 1;
+                        queue.push_back((next, nd));
+                    }
+                }
+            }
+        }
+    }
+
+    Ok((members, closures))
+}

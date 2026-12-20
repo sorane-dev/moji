@@ -1,0 +1,506 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FigureScheme {
+    Mj,
+    Gj,
+}
+
+impl FigureScheme {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Mj => "mj",
+            Self::Gj => "gj",
+        }
+    }
+}
+
+/// Result of smart query classification (ported and extended from `gjs/src/app/search/detect.ts`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DetectedQuery {
+    IvsCodepoint { base: u32, vs: u32 },
+    Codepoint { cp: u32, is_pua: bool },
+    Figure { scheme: FigureScheme, code: String },
+    Koseki(String),
+    Toki(String),
+    DictRef { dict: String, reference: String },
+    AdminCode { system: String, value: String },
+    Bopomofo(String),
+    ReadingStroke { reading: String, stroke: u8 },
+    Stroke(u8),
+    ReadingOrRadical(String),
+    IvsChar { base: u32, vs: u32 },
+    MultiKanji(Vec<(u32, Option<u32>)>),
+    SingleChar(u32),
+    Ids(String),
+    Meaning(String),
+    Auto(String),
+}
+
+pub const fn is_variation_selector(cp: u32) -> bool {
+    matches!(cp, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+}
+
+pub const fn is_pua_codepoint(cp: u32) -> bool {
+    matches!(cp, 0xE000..=0xF8FF | 0xF0000..=0xFFFFD | 0x100000..=0x10FFFD)
+}
+
+pub const fn is_ids_operator(ch: char) -> bool {
+    matches!(ch as u32, 0x2FF0..=0x2FFF)
+}
+
+pub fn format_codepoint(cp: u32) -> String {
+    format!("U+{cp:04X}")
+}
+
+pub fn format_hex(cp: u32) -> String {
+    format!("{cp:04X}")
+}
+
+pub fn format_ivs(base: u32, vs: u32) -> String {
+    format!("U+{base:04X} U+{vs:04X}")
+}
+
+const fn is_kana_char(ch: char) -> bool {
+    matches!(ch as u32, 0x3040..=0x30FF)
+}
+
+/// Converts Katakana to Hiragana and removes whitespace / okurigana separators.
+pub fn normalize_kana(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        let code = ch as u32;
+        if ch.is_whitespace() || matches!(ch, '.' | '-' | '・' | '‐' | '‑') {
+            continue;
+        }
+        if (0x30A1..=0x30F6).contains(&code)
+            && let Some(hira) = char::from_u32(code - 0x60)
+        {
+            out.push(hira);
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// Decodes a UTF-8 byte sequence (1..=4 bytes) into a single Unicode scalar value.
+pub fn decode_utf8_bytes(bytes: &[u8]) -> Option<u32> {
+    if bytes.is_empty() || bytes.len() > 4 {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut chars = text.chars();
+    let first = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    Some(first as u32)
+}
+
+fn parse_u_hex(token: &str) -> Option<u32> {
+    let hex = token
+        .strip_prefix("U+")
+        .or_else(|| token.strip_prefix("u+"))
+        .or_else(|| token.strip_prefix('U'))
+        .or_else(|| token.strip_prefix('u'))?;
+    if !(4..=6).contains(&hex.len()) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let cp = u32::from_str_radix(hex, 16).ok()?;
+    char::from_u32(cp)?;
+    Some(cp)
+}
+
+fn parse_figure(token: &str) -> Option<(FigureScheme, String)> {
+    if token.len() != 8 {
+        return None;
+    }
+    let bytes = token.as_bytes();
+    if !bytes[2..].iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let prefix = token.get(..2)?.to_ascii_uppercase();
+    let scheme = match prefix.as_str() {
+        "MJ" => FigureScheme::Mj,
+        "GJ" => FigureScheme::Gj,
+        _ => return None,
+    };
+    Some((scheme, token.to_ascii_uppercase()))
+}
+
+fn parse_prefixed<'a>(query: &'a str, prefixes: &[(&str, &'static str)]) -> Option<(&'static str, &'a str)> {
+    let lower = query.to_ascii_lowercase();
+    for &(prefix, canonical) in prefixes {
+        let matched_len = if prefix.is_ascii() {
+            if lower.starts_with(prefix) {
+                Some(prefix.len())
+            } else {
+                None
+            }
+        } else {
+            query.starts_with(prefix).then_some(prefix.len())
+        };
+        if let Some(len) = matched_len {
+            let rest = &query[len..];
+            let trimmed = rest.strip_prefix(':').or_else(|| rest.strip_prefix(' ')).unwrap_or(rest).trim();
+            if !trimmed.is_empty() && (rest.starts_with(':') || rest.starts_with(' ') || matches!(canonical, "morohashi" | "kangxi" | "nelson" | "hanyu" | "matthews" | "karlgren" | "sbgy")) {
+                return Some((canonical, trimmed));
+            }
+        }
+    }
+    None
+}
+
+fn parse_utf8_byte_query(query: &str) -> Option<u32> {
+    let tokens: Vec<&str> = query
+        .split(|c: char| c.is_ascii_whitespace() || c == '-')
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens.len() < 2 || tokens.len() > 4 {
+        return None;
+    }
+    let mut bytes = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        let hex = token
+            .strip_prefix("0x")
+            .or_else(|| token.strip_prefix("0X"))
+            .unwrap_or(token);
+        if hex.len() != 2 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        bytes.push(u8::from_str_radix(hex, 16).ok()?);
+    }
+    decode_utf8_bytes(&bytes)
+}
+
+fn split_segments(input: &str) -> Vec<(u32, Option<u32>)> {
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let base = chars[i] as u32;
+        if let Some(&next) = chars.get(i + 1)
+            && is_variation_selector(next as u32)
+        {
+            out.push((base, Some(next as u32)));
+            i += 2;
+        } else {
+            out.push((base, None));
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Classifies a user search string into a structured query intent.
+pub fn detect_query(raw: &str) -> DetectedQuery {
+    let query = raw.trim();
+    if query.is_empty() {
+        return DetectedQuery::Auto(String::new());
+    }
+
+    // 1. IVS codepoint pair: U+XXXX U+EXXXX
+    let ws_parts: Vec<&str> = query.split_ascii_whitespace().collect();
+    if ws_parts.len() == 2
+        && let (Some(base), Some(vs)) = (parse_u_hex(ws_parts[0]), parse_u_hex(ws_parts[1]))
+        && is_variation_selector(vs)
+    {
+        return DetectedQuery::IvsCodepoint { base, vs };
+    }
+
+    // 2. Single codepoint: U+XXXX / U+XXXXXX
+    if let Some(cp) = parse_u_hex(query) {
+        return DetectedQuery::Codepoint {
+            cp,
+            is_pua: is_pua_codepoint(cp),
+        };
+    }
+
+    // 3. MJ / GJ figure code
+    if let Some((scheme, code)) = parse_figure(query) {
+        return DetectedQuery::Figure { scheme, code };
+    }
+
+    // 4. 6-digit koseki / 8-digit toki
+    if query.len() == 6 && query.bytes().all(|b| b.is_ascii_digit()) {
+        return DetectedQuery::Koseki(query.to_owned());
+    }
+    if query.len() == 8 && query.bytes().all(|b| b.is_ascii_digit()) {
+        return DetectedQuery::Toki(query.to_owned());
+    }
+
+    // 5. Dictionary reference prefixes
+    const DICT_PREFIXES: &[(&str, &str)] = &[
+        ("大漢和", "morohashi"),
+        ("morohashi", "morohashi"),
+        ("康熙", "kangxi"),
+        ("kangxi", "kangxi"),
+        ("nelson", "nelson"),
+        ("漢語", "hanyu"),
+        ("hanyu", "hanyu"),
+        ("matthews", "matthews"),
+        ("karlgren", "karlgren"),
+        ("sbgy", "sbgy"),
+    ];
+    if let Some((dict, reference)) = parse_prefixed(query, DICT_PREFIXES) {
+        return DetectedQuery::DictRef {
+            dict: dict.to_owned(),
+            reference: reference.to_owned(),
+        };
+    }
+
+    // 6. Cangjie input code
+    const CANGJIE_PREFIXES: &[(&str, &str)] = &[
+        ("cangjie", "cangjie"),
+        ("倉頡", "cangjie"),
+        ("仓颉", "cangjie"),
+        ("cj", "cangjie"),
+    ];
+    if let Some((system, value)) = parse_prefixed(query, CANGJIE_PREFIXES)
+        && (query.contains(':') || query.contains(' '))
+    {
+        return DetectedQuery::AdminCode {
+            system: system.to_owned(),
+            value: value.to_ascii_uppercase(),
+        };
+    }
+
+    // 7. Bopomofo reading
+    const BPMF_PREFIXES: &[(&str, &str)] = &[
+        ("bopomofo", "bopomofo"),
+        ("zhuyin", "bopomofo"),
+        ("bpmf", "bopomofo"),
+        ("注音", "bopomofo"),
+    ];
+    if let Some((_, value)) = parse_prefixed(query, BPMF_PREFIXES)
+        && (query.contains(':') || query.contains(' '))
+    {
+        return DetectedQuery::Bopomofo(value.to_owned());
+    }
+
+    // 8. Admin code prefixes
+    const ADMIN_PREFIXES: &[(&str, &str)] = &[
+        ("koseki", "koseki"),
+        ("戸籍", "koseki"),
+        ("juki", "juki"),
+        ("住基", "juki"),
+        ("x0213", "x0213"),
+        ("jis", "x0213"),
+        ("gj_name", "gj_name"),
+        ("gj", "gj_name"),
+    ];
+    if let Some((system, value)) = parse_prefixed(query, ADMIN_PREFIXES)
+        && (query.contains(':') || query.contains(' '))
+    {
+        return DetectedQuery::AdminCode {
+            system: system.to_owned(),
+            value: value.to_owned(),
+        };
+    }
+
+    // 9. Reading + stroke: かん 12
+    if ws_parts.len() == 2
+        && ws_parts[0].chars().all(is_kana_char)
+        && let Ok(stroke) = ws_parts[1].parse::<u8>()
+        && (1..=64).contains(&stroke)
+    {
+        return DetectedQuery::ReadingStroke {
+            reading: ws_parts[0].to_owned(),
+            stroke,
+        };
+    }
+
+    // 10. UTF-8 byte sequence: E6 BC A2 / E6-BC-A2 / 0xE6 0xBC 0xA2
+    if let Some(cp) = parse_utf8_byte_query(query) {
+        return DetectedQuery::Codepoint {
+            cp,
+            is_pua: is_pua_codepoint(cp),
+        };
+    }
+
+    // 11. 1-2 digit stroke count (1..=64)
+    if (1..=2).contains(&query.len())
+        && query.bytes().all(|b| b.is_ascii_digit())
+        && let Ok(stroke) = query.parse::<u8>()
+        && (1..=64).contains(&stroke)
+    {
+        return DetectedQuery::Stroke(stroke);
+    }
+
+    // 12. Hiragana / Katakana only -> reading or radical name
+    if query.chars().all(is_kana_char) {
+        return DetectedQuery::ReadingOrRadical(query.to_owned());
+    }
+
+    // 13. IDS operator check (before single/multi CJK)
+    if query.chars().any(is_ids_operator) {
+        return DetectedQuery::Ids(query.to_owned());
+    }
+
+    // 14. Segment base + optional VS
+    let segments = split_segments(query);
+    if segments.len() == 1
+        && let Some((base, Some(vs))) = segments.first().copied()
+    {
+        return DetectedQuery::IvsChar { base, vs };
+    }
+
+    // 15. Multi-kanji (2+ CJK segments)
+    if segments.len() >= 2 && segments.iter().all(|(cp, _)| *cp > 0x2E7F) {
+        return DetectedQuery::MultiKanji(segments);
+    }
+
+    // 16. Single non-ASCII character (or single CJK char)
+    if segments.len() == 1 {
+        let (cp, None) = segments[0] else {
+            unreachable!();
+        };
+        if cp > 0x7F {
+            return DetectedQuery::SingleChar(cp);
+        }
+    }
+
+    // 17. ASCII letters + spaces -> English meaning search
+    if query.chars().all(|c| c.is_ascii_alphabetic() || c == ' ') {
+        return DetectedQuery::Meaning(query.to_owned());
+    }
+
+    DetectedQuery::Auto(query.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_all_primary_patterns() {
+        assert_eq!(
+            detect_query("U+36A2 U+E0100"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x36A2,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("u+6f22"),
+            DetectedQuery::Codepoint {
+                cp: 0x6F22,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("U+100000"),
+            DetectedQuery::Codepoint {
+                cp: 0x100000,
+                is_pua: true
+            }
+        );
+        assert_eq!(
+            detect_query("mj000583"),
+            DetectedQuery::Figure {
+                scheme: FigureScheme::Mj,
+                code: "MJ000583".to_owned()
+            }
+        );
+        assert_eq!(
+            detect_query("GJ000001"),
+            DetectedQuery::Figure {
+                scheme: FigureScheme::Gj,
+                code: "GJ000001".to_owned()
+            }
+        );
+        assert_eq!(detect_query("123456"), DetectedQuery::Koseki("123456".to_owned()));
+        assert_eq!(detect_query("12345678"), DetectedQuery::Toki("12345678".to_owned()));
+        assert_eq!(
+            detect_query("大漢和12345"),
+            DetectedQuery::DictRef {
+                dict: "morohashi".to_owned(),
+                reference: "12345".to_owned()
+            }
+        );
+        assert_eq!(
+            detect_query("康熙:214.01"),
+            DetectedQuery::DictRef {
+                dict: "kangxi".to_owned(),
+                reference: "214.01".to_owned()
+            }
+        );
+        assert_eq!(
+            detect_query("cangjie:abc"),
+            DetectedQuery::AdminCode {
+                system: "cangjie".to_owned(),
+                value: "ABC".to_owned()
+            }
+        );
+        assert_eq!(
+            detect_query("koseki:000123"),
+            DetectedQuery::AdminCode {
+                system: "koseki".to_owned(),
+                value: "000123".to_owned()
+            }
+        );
+        assert_eq!(
+            detect_query("注音:ㄧ"),
+            DetectedQuery::Bopomofo("ㄧ".to_owned())
+        );
+        assert_eq!(
+            detect_query("かん 13"),
+            DetectedQuery::ReadingStroke {
+                reading: "かん".to_owned(),
+                stroke: 13
+            }
+        );
+        assert_eq!(
+            detect_query("E6 BC A2"),
+            DetectedQuery::Codepoint {
+                cp: 0x6F22,
+                is_pua: false
+            }
+        );
+        assert_eq!(
+            detect_query("0xE6-0xBC-0xA2"),
+            DetectedQuery::Codepoint {
+                cp: 0x6F22,
+                is_pua: false
+            }
+        );
+        assert_eq!(detect_query("13"), DetectedQuery::Stroke(13));
+        assert_eq!(
+            detect_query("さんずい"),
+            DetectedQuery::ReadingOrRadical("さんずい".to_owned())
+        );
+        assert_eq!(
+            detect_query("葛\u{E0100}"),
+            DetectedQuery::IvsChar {
+                base: '葛' as u32,
+                vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("壹壱"),
+            DetectedQuery::MultiKanji(vec![('壹' as u32, None), ('壱' as u32, None)])
+        );
+        assert_eq!(detect_query("漢"), DetectedQuery::SingleChar('漢' as u32));
+        assert_eq!(detect_query("⿰氵干"), DetectedQuery::Ids("⿰氵干".to_owned()));
+        assert_eq!(
+            detect_query("water"),
+            DetectedQuery::Meaning("water".to_owned())
+        );
+    }
+
+    #[test]
+    fn normalizes_kana_readings() {
+        assert_eq!(normalize_kana("カン"), "かん");
+        assert_eq!(normalize_kana("あ-お・い"), "あおい");
+        assert_eq!(normalize_kana("ショウ "), "しょう");
+    }
+
+    #[test]
+    fn rejects_invalid_utf8_bytes() {
+        assert_eq!(decode_utf8_bytes(&[0xFF, 0xFE]), None);
+        assert_eq!(decode_utf8_bytes(&[0xE6, 0xBC, 0xA2]), Some(0x6F22));
+    }
+}

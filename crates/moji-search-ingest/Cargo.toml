@@ -1,0 +1,16 @@
+[package]
+name = "moji-search-ingest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap.workspace = true
+flate2.workspace = true
+moji-search-core.workspace = true
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zip.workspace = true

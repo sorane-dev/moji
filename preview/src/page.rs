@@ -397,3 +397,373 @@ pub(super) fn render(
     out.push_str("</main></body></html>");
     out
 }
+
+pub(super) fn render_list(
+    input: &str,
+    view: &VersionView<'_>,
+    heading: &str,
+    list: &moji_search_core::api::SearchListResponse<moji_search_core::api::CharacterSummary>,
+) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>文字検索 | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
+        "<section class=\"search-panel\"><h1>文字を探す</h1><form method=\"get\" action=\"/search\">",
+        "<div><label for=\"search\">文字・符号・図形名・読み・画数・意味</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、13、water、GJ000001\" value=\"",
+    ));
+    let _ = write!(
+        out,
+        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>",
+        escape(input)
+    );
+    for version in view.choices {
+        let _ = write!(
+            out,
+            "<option value=\"{}\"{}>{}</option>",
+            escape(&version.publication_key),
+            if view.pinned && version.publication_key == selected.publication_key {
+                " selected"
+            } else {
+                ""
+            },
+            escape(&version.label)
+        );
+    }
+    out.push_str("</select></div><button type=\"submit\">検索</button></form></section>");
+    let _ = write!(
+        out,
+        "<section class=\"panel\"><h2>{}</h2><p class=\"secondary\">{} 件中 {} 件を表示（{}）</p>",
+        escape(heading),
+        list.total,
+        list.count,
+        escape(&selected.label)
+    );
+    if list.results.is_empty() {
+        out.push_str("<p class=\"secondary\">該当する文字はありませんでした。</p>");
+    } else {
+        out.push_str("<ul class=\"members\">");
+        for item in &list.results {
+            let label = item
+                .char_text
+                .as_deref()
+                .unwrap_or(&item.identifier_value);
+            let mut href = detail_path(&item.identifier_value);
+            if let Some(ver) = linked_version {
+                href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                    .append_pair("version", ver)
+                    .finish();
+            }
+            let meta = item
+                .stroke_count
+                .map(|s| format!("{s}画"))
+                .unwrap_or_default();
+            let _ = write!(
+                out,
+                "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}</small></li>",
+                escape(&href),
+                escape(&item.identifier_value),
+                escape(label),
+                escape(&item.hex),
+                escape(&meta),
+            );
+        }
+        out.push_str("</ul>");
+    }
+    out.push_str("</section></main></body></html>");
+    out
+}
+
+pub(super) fn render_components(
+    ids_query: &str,
+    elements_query: &str,
+    scheme: &str,
+    view: &VersionView<'_>,
+    ids_list: Option<&moji_search_core::api::SearchListResponse<moji_search_core::api::IdsRow>>,
+    comp_list: Option<
+        &moji_search_core::api::SearchListResponse<moji_search_core::api::ComponentCharRow>,
+    >,
+) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>部品・IDS 逆引き | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>部品・IDS 逆引き</span></header><main>",
+        "<section class=\"search-panel\"><h1>部品・IDS から探す</h1>",
+        "<form method=\"get\" action=\"/components\">",
+        "<div><label for=\"ids-q\">IDS 式</label><input id=\"ids-q\" name=\"q\" maxlength=\"80\" placeholder=\"例　⿰氵干\" value=\"",
+    ));
+    let _ = write!(
+        out,
+        "{}\"></div><div><label for=\"elems\">要素図形 ID（カンマ区切り AND）</label><input id=\"elems\" name=\"elements\" maxlength=\"120\" placeholder=\"例　MJ006357,MJ006368\" value=\"{}\"></div>",
+        escape(ids_query),
+        escape(elements_query)
+    );
+    let _ = write!(
+        out,
+        "<input type=\"hidden\" name=\"scheme\" value=\"{}\"><button type=\"submit\">検索</button></form>",
+        escape(scheme)
+    );
+    out.push_str("<p class=\"secondary\"><a href=\"/search\">文字検索へ戻る</a></p></section>");
+
+    if let Some(list) = ids_list {
+        let _ = write!(
+            out,
+            "<section class=\"panel\"><h2>IDS 検索結果</h2><p class=\"secondary\">{} 件（{}）</p>",
+            list.count,
+            escape(&selected.label)
+        );
+        if list.results.is_empty() {
+            out.push_str("<p class=\"secondary\">該当する文字はありませんでした。</p>");
+        } else {
+            out.push_str("<ul class=\"members\">");
+            for item in &list.results {
+                let label = item.char_text.as_deref().unwrap_or(&item.identifier_value);
+                let mut href = detail_path(&item.identifier_value);
+                if let Some(ver) = linked_version {
+                    href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                        .append_pair("version", ver)
+                        .finish();
+                }
+                let _ = write!(
+                    out,
+                    "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small></li>",
+                    escape(&href),
+                    escape(label),
+                    escape(&item.ids_string)
+                );
+            }
+            out.push_str("</ul>");
+        }
+        out.push_str("</section>");
+    }
+
+    if let Some(list) = comp_list {
+        let _ = write!(
+            out,
+            "<section class=\"panel\"><h2>要素逆引き結果（{}）</h2><p class=\"secondary\">{} 件（{}）</p>",
+            escape(scheme),
+            list.count,
+            escape(&selected.label)
+        );
+        if list.results.is_empty() {
+            out.push_str("<p class=\"secondary\">該当する図形はありませんでした。</p>");
+        } else {
+            out.push_str("<ul class=\"members\">");
+            for item in &list.results {
+                let mut href = detail_path(&item.parent_value);
+                if let Some(ver) = linked_version {
+                    href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                        .append_pair("version", ver)
+                        .finish();
+                }
+                let _ = write!(
+                    out,
+                    "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small></li>",
+                    escape(&href),
+                    escape(&item.parent_value),
+                    escape(&item.license_layer)
+                );
+            }
+            out.push_str("</ul>");
+        }
+        out.push_str("</section>");
+    }
+
+    out.push_str("</main></body></html>");
+    out
+}
+
+fn render_nav(out: &mut String, current: &str) {
+    out.push_str("<nav aria-label=\"検索機能\">");
+    for (href, label) in [
+        ("/search", "文字検索"),
+        ("/components", "部品・IDS"),
+        ("/handwriting", "手書き"),
+        ("/hentaigana", "変体仮名"),
+        ("/codemap", "コードマップ"),
+        ("/internals", "内部データ"),
+    ] {
+        if href == current {
+            let _ = write!(out, "<strong>{label}</strong>");
+        } else {
+            let _ = write!(out, "<a href=\"{href}\">{label}</a>");
+        }
+    }
+    out.push_str("</nav>");
+}
+
+pub(super) fn render_handwriting(view: &VersionView<'_>) -> String {
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>手書き文字検索 | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>手書き文字検索</span></header><main>",
+        "<section class=\"search-panel\"><h1>手書き文字検索</h1>",
+    ));
+    render_nav(&mut out, "/handwriting");
+    let _ = write!(
+        out,
+        "<p class=\"secondary\">選択中の版: {}（候補はブラウザー内 WASM で照合します）</p></section>",
+        escape(&view.selected.label)
+    );
+    out.push_str(
+        &include_str!("handwriting.html")
+            .replace("hidden>", "open>"),
+    );
+    out.push_str("</main></body></html>");
+    out
+}
+
+pub(super) fn render_hentaigana(
+    sound: &str,
+    source_kanji: &str,
+    view: &VersionView<'_>,
+    rows: &[moji_search_core::api::HentaiganaRow],
+) -> String {
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>変体仮名検索 | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>変体仮名</span></header><main>",
+        "<section class=\"search-panel\"><h1>変体仮名を探す</h1>",
+    ));
+    render_nav(&mut out, "/hentaigana");
+    let _ = write!(
+        out,
+        "<form method=\"get\" action=\"/hentaigana\"><div><label for=\"sound\">音価（ひらがな）</label><input id=\"sound\" name=\"sound\" maxlength=\"16\" placeholder=\"例　え\" value=\"{}\"></div>",
+        escape(sound)
+    );
+    let _ = write!(
+        out,
+        "<div><label for=\"sk\">字母漢字</label><input id=\"sk\" name=\"source_kanji\" maxlength=\"16\" placeholder=\"例　衣\" value=\"{}\"></div><button type=\"submit\">検索</button></form></section>",
+        escape(source_kanji)
+    );
+    let _ = write!(
+        out,
+        "<section class=\"panel\"><h2>結果（{} 件・{}）</h2>",
+        rows.len(),
+        escape(&view.selected.label)
+    );
+    if rows.is_empty() {
+        out.push_str("<p class=\"secondary\">該当する変体仮名はありませんでした。</p>");
+    } else {
+        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">MJ 図形名</th><th scope=\"col\">音価</th><th scope=\"col\">字母</th><th scope=\"col\">Unicode 名・出典</th></tr></thead><tbody>");
+        for r in rows {
+            let sk = r
+                .source_kanji_char
+                .as_deref()
+                .or(r.source_kanji_value.as_deref())
+                .unwrap_or("—");
+            let name = r.unicode_name.as_deref().unwrap_or("");
+            let ninjal = r
+                .ninjal_url
+                .as_deref()
+                .filter(|u| u.starts_with("https://"))
+                .map(|u| format!(" <a href=\"{}\">NINJAL</a>", escape(u)))
+                .unwrap_or_default();
+            let _ = write!(
+                out,
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}{ninjal}<small>{}</small></td></tr>",
+                identifier_link("mj", &r.mj_code, None),
+                escape(&r.sound_value),
+                escape(sk),
+                escape(name),
+                escape(&r.license_layer),
+            );
+        }
+        out.push_str("</tbody></table></div>");
+    }
+    out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）</p></section></main></body></html>");
+    out
+}
+
+pub(super) fn render_codemap(
+    view: &VersionView<'_>,
+    blocks: &[moji_search_core::api::CodemapBlockRow],
+) -> String {
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>コードマップ | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>コードマップ</span></header><main>",
+        "<section class=\"search-panel\"><h1>Unicode ブロック別収録状況</h1>",
+    ));
+    render_nav(&mut out, "/codemap");
+    let _ = write!(
+        out,
+        "<p class=\"secondary\">対象版: {}</p></section><section class=\"panel\">",
+        escape(&view.selected.label)
+    );
+    if blocks.is_empty() {
+        out.push_str("<p class=\"secondary\">この版にブロック集計データはありません。</p>");
+    } else {
+        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">ブロック</th><th scope=\"col\">範囲</th><th scope=\"col\">収録</th><th scope=\"col\">常用</th><th scope=\"col\">人名用</th><th scope=\"col\">JIS X 0213</th><th scope=\"col\">MJ</th><th scope=\"col\">GJ</th></tr></thead><tbody>");
+        for b in blocks {
+            let _ = write!(
+                out,
+                "<tr><td>{}</td><td>U+{:04X}–U+{:04X}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                escape(&b.block_name),
+                b.start_cp,
+                b.end_cp,
+                b.total,
+                b.joyo,
+                b.jinmei,
+                b.jisx0213,
+                b.mj,
+                b.gj
+            );
+        }
+        out.push_str("</tbody></table></div>");
+    }
+    out.push_str("</section></main></body></html>");
+    out
+}
+
+pub(super) fn render_internals(
+    view: &VersionView<'_>,
+    tables: &[moji_search_core::api::PublicTableInfo],
+    sql: &str,
+    sql_result: Option<&std::result::Result<serde_json::Value, String>>,
+) -> String {
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>内部データ・SQL 照会 | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>内部データ閲覧</span></header><main>",
+        "<section class=\"search-panel\"><h1>公開テーブルと読み取り専用 SQL</h1>",
+    ));
+    render_nav(&mut out, "/internals");
+    let _ = write!(
+        out,
+        "<p class=\"secondary\">対象版: {}（公開テーブル許可リスト制・最大 1,000 行）</p>",
+        escape(&view.selected.label)
+    );
+    let _ = write!(
+        out,
+        "<form class=\"editorial-form\" method=\"get\" action=\"/internals\"><div><label for=\"sql\">SQL（SELECT / WITH のみ）</label><textarea id=\"sql\" name=\"sql\" rows=\"3\" placeholder=\"SELECT hex, char_text FROM search_characters LIMIT 20\">{}</textarea></div><button type=\"submit\">実行</button></form></section>",
+        escape(sql)
+    );
+    if let Some(res) = sql_result {
+        out.push_str("<section class=\"panel\"><h2>実行結果</h2>");
+        match res {
+            Ok(data) => {
+                let text = serde_json::to_string_pretty(data).unwrap_or_default();
+                let _ = write!(out, "<pre>{}</pre>", escape(&text));
+            }
+            Err(msg) => {
+                let _ = write!(out, "<p role=\"alert\">{}</p>", escape(msg));
+            }
+        }
+        out.push_str("</section>");
+    }
+    out.push_str("<section class=\"panel\"><h2>公開テーブル一覧</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">テーブル</th><th scope=\"col\">行数</th></tr></thead><tbody>");
+    for t in tables {
+        let _ = write!(
+            out,
+            "<tr><td><code>{}</code></td><td>{}</td></tr>",
+            escape(&t.name),
+            t.row_count
+        );
+    }
+    out.push_str("</tbody></table></div><p class=\"secondary\">グラフ探索（Cypher）は <code>/search/relate-client.mjs</code> から専用 Web Worker 上の <code>@relate/relate-wasm</code>（JSON チェックポイント <code>.rl</code> / スライス JSON）で実行できます。</p></section></main></body></html>");
+    out
+}

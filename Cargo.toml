@@ -3,6 +3,8 @@ resolver = "3"
 members = [
     "crates/moji-handwriting",
     "crates/moji-clusters",
+    "crates/moji-search-core",
+    "crates/moji-search-ingest",
     "crates/moji-kage-format",
     "crates/moji-kage-engine",
     "crates/moji-kage-font",
@@ -16,6 +18,8 @@ members = [
 default-members = [
     "crates/moji-handwriting",
     "crates/moji-clusters",
+    "crates/moji-search-core",
+    "crates/moji-search-ingest",
     "crates/moji-kage-format",
     "crates/moji-kage-engine",
     "crates/moji-kage-font",
@@ -40,6 +44,7 @@ moji-kage-font = { path = "crates/moji-kage-font" }
 moji-kage-eval = { path = "crates/moji-kage-eval" }
 moji-glyph-io = { path = "crates/moji-glyph-io", default-features = false }
 moji-kage-ai = { path = "crates/moji-kage-ai", default-features = false }
+moji-search-core = { path = "crates/moji-search-core" }
 
 kurbo = "0.13.1"
 read-fonts = "0.47.0"

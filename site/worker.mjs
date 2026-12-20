@@ -1,33 +1,28 @@
 import { reviewEndpoint } from "./reviews.mjs";
 
-const legacyOrigin = "https://gjs-9w9.pages.dev";
-const variantsPath = "/datasets/variant-clusters";
+const SEARCH_EXACT_PATHS = new Set([
+  "/search",
+  "/search/style.css",
+  "/components",
+  "/handwriting",
+  "/hentaigana",
+  "/codemap",
+  "/internals",
+  "/mcp/search",
+  "/sitemap.xml",
+]);
 
 export default {
   fetch(request, env, evaluate) {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path.startsWith("/api/reviews/") || path === "/mcp") {
+    if (path.startsWith("/api/reviews/") || path === "/mcp" || path === "/mcp/reviews") {
       return reviewEndpoint(request, env.KAGE_REVIEWS, evaluate);
     }
 
-    if (path === variantsPath || path.startsWith(`${variantsPath}/`) ||
-        path === "/kage-drafts" || path === "/kage-drafts/") {
-      if (request.method !== "GET" && request.method !== "HEAD") {
-        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
-      }
-      const target = new URL(legacyOrigin);
-      target.pathname = path;
-      target.search = url.search;
-      return new Response(null, {
-        status: 302,
-        headers: { Location: target.href, "Cache-Control": "no-store" },
-      });
-    }
-
-    if (env.SEARCH && (path === "/search" || path === "/search/style.css" || path === "/sitemap.xml" ||
-        path === "/api/v1/search" || path.startsWith("/char/"))) {
+    if (env.SEARCH && (SEARCH_EXACT_PATHS.has(path) ||
+        path.startsWith("/api/v1/") || path.startsWith("/char/"))) {
       return env.SEARCH.fetch(request);
     }
 

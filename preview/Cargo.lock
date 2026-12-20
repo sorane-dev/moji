@@ -298,11 +298,19 @@ name = "moji-clusters"
 version = "0.1.0"
 
 [[package]]
+name = "moji-search-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "moji-search-preview"
 version = "0.1.0"
 dependencies = [
  "futures-util",
  "moji-clusters",
+ "moji-search-core",
  "percent-encoding",
  "serde",
  "serde_json",
