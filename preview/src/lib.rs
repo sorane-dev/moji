@@ -86,8 +86,11 @@ fn prevent_indexing(mut response: Response) -> Result<Response> {
     Ok(response)
 }
 
-fn variation_selector(value: char) -> bool {
-    matches!(value as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+fn unicode_sequence_modifier(value: char) -> bool {
+    matches!(
+        value as u32,
+        0x3099 | 0x309A | 0xFE00..=0xFE0F | 0xE0100..=0xE01EF
+    )
 }
 
 fn identifier(input: &str, namespace: Option<&str>) -> Option<Identifier> {
@@ -121,11 +124,11 @@ fn identifier(input: &str, namespace: Option<&str>) -> Option<Identifier> {
         };
         let scope = match scalars.as_slice() {
             [value] if (0x100000..=0x10FFFD).contains(&(*value as u32)) => "gj-pua-20260818",
-            [value] if !value.is_control() && !variation_selector(*value) => "unicode",
+            [value] if !value.is_control() && !unicode_sequence_modifier(*value) => "unicode",
             [base, selector]
                 if !base.is_control()
-                    && !variation_selector(*base)
-                    && variation_selector(*selector) =>
+                    && !unicode_sequence_modifier(*base)
+                    && unicode_sequence_modifier(*selector) =>
             {
                 "unicode"
             }
