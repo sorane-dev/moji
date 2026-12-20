@@ -1122,16 +1122,22 @@ pub(super) async fn query_hentaigana_list(
     layer: Option<LicenseLayer>,
 ) -> Result<Vec<HentaiganaRow>> {
     let lc = layer_clause("h", layer);
+    let cols = "h.mj_code, h.sound_value,
+                isk.value AS source_kanji_value, csk.char_text AS source_kanji_char,
+                h.unicode_name, h.koseki_code, h.gakujutsu_code, h.ninjal_url,
+                COALESCE(apua.value, CASE WHEN ih.namespace_key = 'unicode' THEN ih.value END) AS glyph_value,
+                h.license_layer";
+    let joins = "LEFT JOIN identifiers isk ON isk.id = h.source_kanji_id
+                 LEFT JOIN search_characters csk ON csk.publication_key = h.publication_key AND csk.identifier_id = h.source_kanji_id
+                 LEFT JOIN identifiers ih ON ih.id = h.identifier_id
+                 LEFT JOIN search_admin_codes apua ON apua.publication_key = h.publication_key AND apua.identifier_id = h.identifier_id AND apua.system = 'gj_pua'";
     match (sound, source_kanji) {
         (Some(s), _) => {
             let norm = normalize_kana(s);
             let sql = format!(
-                "SELECT h.mj_code, h.sound_value,
-                        isk.value AS source_kanji_value, csk.char_text AS source_kanji_char,
-                        h.unicode_name, h.koseki_code, h.gakujutsu_code, h.ninjal_url, h.license_layer
+                "SELECT {cols}
                  FROM search_hentaigana h
-                 LEFT JOIN identifiers isk ON isk.id = h.source_kanji_id
-                 LEFT JOIN search_characters csk ON csk.publication_key = h.publication_key AND csk.identifier_id = h.source_kanji_id
+                 {joins}
                  WHERE h.publication_key = ?1{lc}
                    AND (h.sound_value = ?2
                         OR EXISTS (SELECT 1 FROM search_hentaigana_onka o
@@ -1142,12 +1148,9 @@ pub(super) async fn query_hentaigana_list(
         }
         (None, Some(sk)) => {
             let sql = format!(
-                "SELECT h.mj_code, h.sound_value,
-                        isk.value AS source_kanji_value, csk.char_text AS source_kanji_char,
-                        h.unicode_name, h.koseki_code, h.gakujutsu_code, h.ninjal_url, h.license_layer
+                "SELECT {cols}
                  FROM search_hentaigana h
-                 LEFT JOIN identifiers isk ON isk.id = h.source_kanji_id
-                 LEFT JOIN search_characters csk ON csk.publication_key = h.publication_key AND csk.identifier_id = h.source_kanji_id
+                 {joins}
                  WHERE h.publication_key = ?1{lc}
                    AND (csk.char_text = ?2 OR isk.value = ?2)
                  ORDER BY h.mj_code"
@@ -1156,12 +1159,9 @@ pub(super) async fn query_hentaigana_list(
         }
         (None, None) => {
             let sql = format!(
-                "SELECT h.mj_code, h.sound_value,
-                        isk.value AS source_kanji_value, csk.char_text AS source_kanji_char,
-                        h.unicode_name, h.koseki_code, h.gakujutsu_code, h.ninjal_url, h.license_layer
+                "SELECT {cols}
                  FROM search_hentaigana h
-                 LEFT JOIN identifiers isk ON isk.id = h.source_kanji_id
-                 LEFT JOIN search_characters csk ON csk.publication_key = h.publication_key AND csk.identifier_id = h.source_kanji_id
+                 {joins}
                  WHERE h.publication_key = ?1{lc}
                  ORDER BY h.sound_value, h.mj_code
                  LIMIT 500"
@@ -1397,18 +1397,27 @@ pub(super) async fn query_variant_graph(
         frontier = next_frontier;
     }
 
+    let gj_codes: Vec<String> = hop_map
+        .keys()
+        .filter(|val| infer_member_namespace(val) == "gj")
+        .cloned()
+        .collect();
+    let gj_pua_map = load_gj_pua_map(db, publication_key, &gj_codes).await;
+
     for (val, hop) in &hop_map {
-        let char_text = val
-            .strip_prefix("U+")
-            .filter(|s| !s.contains(' '))
-            .and_then(|hex| u32::from_str_radix(hex, 16).ok())
-            .and_then(char::from_u32)
-            .map(|c| c.to_string());
+        let namespace = infer_member_namespace(val);
+        let char_text = if namespace == "gj" {
+            gj_pua_map
+                .get(val)
+                .and_then(|pua| parse_u_plus_sequence(pua))
+        } else {
+            parse_u_plus_sequence(val)
+        };
         let label = char_text.clone().unwrap_or_else(|| val.clone());
         nodes.push(GraphNode {
             id: val.clone(),
             label,
-            namespace: "unicode".to_owned(),
+            namespace: namespace.to_owned(),
             char_text,
             hop: *hop,
         });
@@ -1523,6 +1532,56 @@ fn parse_unicode_scalar_cp(value: &str) -> Option<u32> {
     }
     let hex = value.strip_prefix("U+")?;
     u32::from_str_radix(hex, 16).ok()
+}
+
+pub(super) fn parse_u_plus_sequence(value: &str) -> Option<String> {
+    value
+        .split(' ')
+        .map(|part| char::from_u32(u32::from_str_radix(part.strip_prefix("U+")?, 16).ok()?))
+        .collect()
+}
+
+/// Resolves `GJ######` codes to their provisional Plane-16 PUA `U+10XXXX` string via D1
+/// (chunked to stay well under D1's 100-bind-parameter limit). Degrades gracefully on error.
+pub(super) async fn load_gj_pua_map(
+    db: &D1Database,
+    publication_key: &str,
+    gj_codes: &[String],
+) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    let mut uniq: Vec<&str> = gj_codes
+        .iter()
+        .map(String::as_str)
+        .filter(|v| infer_member_namespace(v) == "gj")
+        .collect();
+    uniq.sort_unstable();
+    uniq.dedup();
+    #[derive(Deserialize)]
+    struct GjPuaRow {
+        value: String,
+        pua: String,
+    }
+    for chunk in uniq.chunks(50) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT i.value AS value, a.value AS pua
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             WHERE a.publication_key = ?1 AND a.system = 'gj_pua' AND i.value IN ({placeholders})"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        args.extend_from_slice(chunk);
+        if let Ok(found) = rows::<GjPuaRow>(db, &sql, &args).await {
+            for r in found {
+                map.insert(r.value, r.pua);
+            }
+        }
+    }
+    map
 }
 
 /// Loads cluster admin codes & IVD sequences from D1 (chunked to stay well under

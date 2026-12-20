@@ -14,6 +14,7 @@ editorial-preview = ["dep:moji-clusters", "dep:futures-util"]
 [dependencies]
 futures-util = { version = "0.3", optional = true }
 moji-clusters = { path = "../crates/moji-clusters", optional = true }
+moji-kage-font = { path = "../crates/moji-kage-font" }
 moji-search-core = { path = "../crates/moji-search-core" }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }

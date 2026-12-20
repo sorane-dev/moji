@@ -11,6 +11,7 @@ pub mod cff_hint;
 pub(crate) mod cff_simplify;
 pub(crate) mod cff_subr;
 pub mod collection;
+pub mod glyph_shard;
 pub mod gpos;
 pub mod gvar_builder;
 pub mod metrics;
@@ -56,7 +57,9 @@ pub use verify::{
     verify_ttf_raster_parity,
 };
 pub use vertical::VerticalSubstitution;
-pub use woff2::{pack_woff2_with_compressor, unpack_woff2_with_decompressor};
+pub use woff2::{
+    pack_woff2_uncompressed, pack_woff2_with_compressor, unpack_woff2_with_decompressor,
+};
 
 use thiserror::Error;
 

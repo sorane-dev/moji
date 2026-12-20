@@ -178,6 +178,14 @@ fn innermost_level_for_codes(admin_codes: &BTreeMap<String, Vec<String>>) -> Opt
         .find(|&level| has_code(admin_codes, level))
 }
 
+fn parse_single_u_plus(val: &str) -> Option<char> {
+    if val.contains(' ') {
+        return None;
+    }
+    let hex = val.strip_prefix("U+")?;
+    char::from_u32(u32::from_str_radix(hex, 16).ok()?)
+}
+
 fn member_glyph_text(m: &MemberInput) -> String {
     if let Some(cp) = m.codepoint
         && let Some(c) = char::from_u32(cp)
@@ -356,12 +364,17 @@ pub fn build_diagram(input: &DiagramInput) -> CharsetDiagram {
         if m.namespace == "gj" {
             let key = format!("gj:{}", m.value);
             if placed_keys.insert(key) {
+                let gj_pua = first_code(&m.admin_codes, "gj_pua");
+                let glyph = gj_pua
+                    .as_deref()
+                    .and_then(parse_single_u_plus)
+                    .map_or_else(|| m.value.clone(), |ch| ch.to_string());
                 buckets.entry("gyosei").or_default().push(CharsetTile {
-                    glyph: m.value.clone(),
+                    glyph,
                     namespace: "gj".to_owned(),
                     link_value: m.value.clone(),
                     label: m.value.clone(),
-                    sub_label: first_code(&m.admin_codes, "gj_pua"),
+                    sub_label: gj_pua,
                     collection: Some("GJ".to_owned()),
                     is_current,
                     is_secondary: false,
@@ -648,10 +661,10 @@ fn render_level(out: &mut String, level: &CharsetLevel, depth: usize, version: O
                 encode_char_href(&tile.link_value, version),
                 escape_html(&title),
             );
+            let escaped_glyph = escape_html(&tile.glyph);
             let _ = write!(
                 out,
-                "<span class=\"tile-glyph\" lang=\"ja\">{}</span><span class=\"tile-label\">{}</span>",
-                escape_html(&tile.glyph),
+                "<span class=\"tile-glyph bunsen-glyph\" data-bunsen-glyph=\"{escaped_glyph}\" lang=\"ja\">{escaped_glyph}</span><span class=\"tile-label\">{}</span>",
                 escape_html(&tile.label),
             );
             if let Some(sub) = &tile.sub_label {
@@ -803,6 +816,7 @@ mod tests {
         assert_eq!(d.hierarchy.len(), 3); // gyosei root + aj1 + other_unicode
         assert_eq!(d.hierarchy[0].id, "gyosei");
         assert_eq!(d.hierarchy[0].entries[0].label, "GJ009142");
+        assert_eq!(d.hierarchy[0].entries[0].glyph, "\u{10F001}");
         assert_eq!(d.hierarchy[0].children[0].id, "mj");
         assert_eq!(d.hierarchy[0].children[0].children[0].id, "koseki");
         assert_eq!(d.hierarchy[0].children[0].children[0].children[0].id, "juki");
@@ -820,6 +834,7 @@ mod tests {
         assert!(html.contains("data-set=\"aj1\""));
         assert!(html.contains("data-set=\"other_unicode\""));
         assert!(html.contains("charset-entry-matched"));
+        assert!(html.contains("data-bunsen-glyph=\"\u{10F001}\""));
         assert!(!html.contains("style="));
     }
 

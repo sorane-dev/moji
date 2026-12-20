@@ -10,5 +10,9 @@
     "database_name": "moji-search-preview-local",
     "database_id": "00000000-0000-4000-8000-000000000001",
     "migrations_dir": "../db/migrations"
+  }],
+  "r2_buckets": [{
+    "binding": "FONTS",
+    "bucket_name": "moji-fonts-local"
   }]
 }
