@@ -317,6 +317,125 @@ pub fn polish_final_mincho_v2(
         }
     }
 
+    // Pass 0B: Global affine alignment (small translations + mild anisotropic scale around center)
+    if needs_repair && !glyph.entries.is_empty() {
+        let mut cur_p0_0b = moji_kage_format::analyze_kage_doc(&glyph, store)
+            .summary
+            .p0_count;
+        let mut cur_obj = blob_objective_64(cur_energy, cur_miss, cur_extra);
+        let transforms: &[(f32, f32, f32, f32)] = &[
+            (-4.0, 0.0, 1.0, 1.0),
+            (4.0, 0.0, 1.0, 1.0),
+            (0.0, -4.0, 1.0, 1.0),
+            (0.0, 4.0, 1.0, 1.0),
+            (-2.0, 0.0, 1.0, 1.0),
+            (2.0, 0.0, 1.0, 1.0),
+            (0.0, -2.0, 1.0, 1.0),
+            (0.0, 2.0, 1.0, 1.0),
+            (-1.0, 0.0, 1.0, 1.0),
+            (1.0, 0.0, 1.0, 1.0),
+            (0.0, -1.0, 1.0, 1.0),
+            (0.0, 1.0, 1.0, 1.0),
+            (0.0, 0.0, 1.02, 1.0),
+            (0.0, 0.0, 0.98, 1.0),
+            (0.0, 0.0, 1.0, 1.02),
+            (0.0, 0.0, 1.0, 0.98),
+            (0.0, 0.0, 1.02, 1.02),
+            (0.0, 0.0, 0.98, 0.98),
+            (0.0, 0.0, 1.035, 1.0),
+            (0.0, 0.0, 1.0, 1.035),
+            (0.0, 0.0, 0.965, 1.0),
+            (0.0, 0.0, 1.0, 0.965),
+        ];
+        struct AlignTrial {
+            glyph: KageGlyph,
+            cache: StrokeRasterCache,
+            comp: Vec<f32>,
+            energy: f32,
+            miss: usize,
+            extra: usize,
+            obj: f32,
+            p0: usize,
+        }
+        for _round in 0..2 {
+            let mut best_trial: Option<AlignTrial> = None;
+            for &(dx, dy, sx, sy) in transforms {
+                let mut trial = glyph.clone();
+                let mut valid = true;
+                for entry in &mut trial.entries {
+                    match entry {
+                        KageEntry::Stroke(s) => {
+                            for p in &mut s.points {
+                                p.x = (100.0 + (p.x - 100.0) * sx + dx).clamp(4.0, 196.0);
+                                p.y = (100.0 + (p.y - 100.0) * sy + dy).clamp(4.0, 196.0);
+                            }
+                        }
+                        KageEntry::Component(c) => {
+                            let nx1 = (100.0 + (c.x1 - 100.0) * sx + dx).clamp(-10.0, 210.0);
+                            let ny1 = (100.0 + (c.y1 - 100.0) * sy + dy).clamp(-10.0, 210.0);
+                            let nx2 = (100.0 + (c.x2 - 100.0) * sx + dx).clamp(-10.0, 210.0);
+                            let ny2 = (100.0 + (c.y2 - 100.0) * sy + dy).clamp(-10.0, 210.0);
+                            if nx2 < nx1 + 8.0 || ny2 < ny1 + 8.0 {
+                                valid = false;
+                                break;
+                            }
+                            c.x1 = nx1;
+                            c.y1 = ny1;
+                            c.x2 = nx2;
+                            c.y2 = ny2;
+                        }
+                        KageEntry::Transform(_) => {}
+                    }
+                }
+                if !valid {
+                    continue;
+                }
+                let tcache = StrokeRasterCache::build(&trial, store, params, 64);
+                let tcomp = tcache.composite();
+                let te = fast_energy_64(target64, &tcomp);
+                if te > cur_energy + 0.004 {
+                    continue;
+                }
+                let (tm, tx) = mask_blob_stats_64(&t_bin_64, &tcomp);
+                let tobj = blob_objective_64(te, tm, tx);
+                if tobj + 2e-4 >= cur_obj {
+                    continue;
+                }
+                if best_trial.as_ref().is_some_and(|b| tobj >= b.obj) {
+                    continue;
+                }
+                let tp0 = moji_kage_format::analyze_kage_doc(&trial, store)
+                    .summary
+                    .p0_count;
+                if tp0 > cur_p0_0b {
+                    continue;
+                }
+                best_trial = Some(AlignTrial {
+                    glyph: trial,
+                    cache: tcache,
+                    comp: tcomp,
+                    energy: te,
+                    miss: tm,
+                    extra: tx,
+                    obj: tobj,
+                    p0: tp0,
+                });
+            }
+            if let Some(best) = best_trial {
+                glyph = best.glyph;
+                cache = best.cache;
+                comp = best.comp;
+                cur_energy = best.energy;
+                cur_miss = best.miss;
+                cur_extra = best.extra;
+                cur_obj = best.obj;
+                cur_p0_0b = best.p0;
+            } else {
+                break;
+            }
+        }
+    }
+
     // Pass 1A: Spurious raw-stroke removal when most of a stroke lies outside target ink
     if glyph.entries.len() > 1 {
         let mut outside_candidates: Vec<(usize, f32)> = glyph
@@ -504,37 +623,55 @@ pub fn polish_final_mincho_v2(
         }
     }
 
-    // Pass 2: Blob-targeted culprit trim, shift, control-point pull, ornament slimming & component adjust
-    for _pass in 0..2 {
-        if !needs_repair || cur_extra <= 18 {
+    // Pass 2: Symmetric blob-targeted culprit trim/extend, shift, control-point pull, narrow toggle, ornament slimming & component adjust
+    for _pass in 0..3 {
+        let low_quality = initial_rep.iou < 0.78 || initial_rep.local_worst_tile_err > 0.42;
+        if !needs_repair || (cur_extra <= 18 && cur_miss <= 18 && !low_quality) {
             break;
         }
         let extra_64 = extra_mask_64(&t_bin_64, &comp);
         let (eb_area, eb_mask) = largest_blob_mask_64(&extra_64);
-        if eb_area <= 18 {
+        let miss_64 = missing_mask_64(&t_bin_64, &comp);
+        let (mb_area, mb_mask) = largest_blob_mask_64(&miss_64);
+        let active_extra = cur_extra > 18 && eb_area > 18;
+        let active_miss = cur_miss > 18 && mb_area > 18;
+        if !active_extra && !active_miss && !low_quality {
             break;
         }
+        let mb_dilated = if active_miss || low_quality {
+            dilate_mask_64(&mb_mask, 4)
+        } else {
+            vec![false; 64 * 64]
+        };
         let mut culprits: Vec<(usize, usize)> = glyph
             .entries
             .iter()
             .enumerate()
             .filter_map(|(idx, _)| {
                 let m = cache.entry_mask(idx)?;
-                let mut overlap_px = 0usize;
+                let mut score = 0usize;
                 for i in 0..(64 * 64) {
-                    if m[i] >= 0.4 && eb_mask[i] {
-                        overlap_px += 1;
+                    if m[i] >= 0.4 {
+                        if active_extra && eb_mask[i] {
+                            score += 2;
+                        }
+                        if (active_miss || low_quality) && mb_dilated[i] {
+                            score += 2;
+                        }
+                        if low_quality && extra_64[i] {
+                            score += 1;
+                        }
                     }
                 }
-                (overlap_px >= 2).then_some((idx, overlap_px))
+                (score >= 4).then_some((idx, score))
             })
             .collect();
         culprits.sort_by_key(|a| std::cmp::Reverse(a.1));
-        culprits.truncate(8);
+        culprits.truncate(10);
 
         let mut improved_in_pass = false;
         for (idx, _) in culprits {
-            if cur_extra <= 18 {
+            if cur_extra <= 18 && cur_miss <= 18 && !low_quality {
                 break;
             }
             match glyph.entries[idx].clone() {
@@ -552,56 +689,90 @@ pub fn polish_final_mincho_v2(
                                 _ => break,
                             };
                             let seg_len = ep.dist(adj);
-                            if seg_len <= 10.0
-                                || (!is_near_extra_64(&extra_64, ep.x, ep.y)
-                                    && !is_near_extra_64(&eb_mask, ep.x, ep.y))
-                            {
+                            if seg_len <= 10.0 {
                                 continue;
                             }
                             let ux = (adj.x - ep.x) / seg_len;
                             let uy = (adj.y - ep.y) / seg_len;
-                            for &retract in &[3.0f32, 6.0, 10.0, 14.0] {
-                                if retract > seg_len - 6.0 {
-                                    continue;
+                            if active_extra
+                                && (is_near_extra_64(&extra_64, ep.x, ep.y)
+                                    || is_near_extra_64(&eb_mask, ep.x, ep.y))
+                            {
+                                for &retract in &[3.0f32, 6.0, 10.0, 14.0] {
+                                    if retract > seg_len - 6.0 {
+                                        continue;
+                                    }
+                                    let mut cand_entry = glyph.entries[idx].clone();
+                                    if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                        cs.points[p_idx].x = (ep.x + ux * retract).clamp(4.0, 196.0);
+                                        cs.points[p_idx].y = (ep.y + uy * retract).clamp(4.0, 196.0);
+                                    }
+                                    if try_blob_entry_update(
+                                        idx,
+                                        cand_entry,
+                                        &mut glyph,
+                                        &mut cache,
+                                        &t_bin_64,
+                                        target64,
+                                        store,
+                                        &mut cur_energy,
+                                        &mut cur_miss,
+                                        &mut cur_extra,
+                                        &mut comp,
+                                    ) {
+                                        improved_in_pass = true;
+                                        break;
+                                    }
                                 }
-                                let mut cand_entry = glyph.entries[idx].clone();
-                                if let KageEntry::Stroke(cs) = &mut cand_entry {
-                                    cs.points[p_idx].x = (ep.x + ux * retract).clamp(4.0, 196.0);
-                                    cs.points[p_idx].y = (ep.y + uy * retract).clamp(4.0, 196.0);
-                                }
-                                if try_blob_trim_entry(
-                                    idx,
-                                    cand_entry,
-                                    &mut glyph,
-                                    &mut cache,
-                                    &t_bin_64,
-                                    target64,
-                                    store,
-                                    &mut cur_energy,
-                                    &mut cur_miss,
-                                    &mut cur_extra,
-                                    &mut comp,
-                                ) {
-                                    improved_in_pass = true;
-                                    break;
+                            }
+                            if active_miss
+                                && (is_near_extra_64(&miss_64, ep.x, ep.y)
+                                    || is_near_extra_64(&mb_dilated, ep.x, ep.y))
+                            {
+                                for &ext in &[3.0f32, 6.0, 10.0] {
+                                    let mut cand_entry = glyph.entries[idx].clone();
+                                    if let KageEntry::Stroke(cs) = &mut cand_entry {
+                                        cs.points[p_idx].x = (ep.x - ux * ext).clamp(4.0, 196.0);
+                                        cs.points[p_idx].y = (ep.y - uy * ext).clamp(4.0, 196.0);
+                                    }
+                                    if try_blob_entry_update(
+                                        idx,
+                                        cand_entry,
+                                        &mut glyph,
+                                        &mut cache,
+                                        &t_bin_64,
+                                        target64,
+                                        store,
+                                        &mut cur_energy,
+                                        &mut cur_miss,
+                                        &mut cur_extra,
+                                        &mut comp,
+                                    ) {
+                                        improved_in_pass = true;
+                                        break;
+                                    }
                                 }
                             }
                         }
 
                         // Whole-stroke translation in KAGE space
                         for (dx, dy) in [
-                            (-2.0f32, 0.0f32),
-                            (2.0, 0.0),
-                            (0.0, -2.0),
-                            (0.0, 2.0),
-                            (-4.0, 0.0),
-                            (4.0, 0.0),
-                            (0.0, -4.0),
-                            (0.0, 4.0),
-                            (-6.0, 0.0),
-                            (6.0, 0.0),
-                            (0.0, -6.0),
-                            (0.0, 6.0),
+                            (-1.5f32, 0.0f32),
+                            (1.5, 0.0),
+                            (0.0, -1.5),
+                            (0.0, 1.5),
+                            (-3.0, 0.0),
+                            (3.0, 0.0),
+                            (0.0, -3.0),
+                            (0.0, 3.0),
+                            (-5.0, 0.0),
+                            (5.0, 0.0),
+                            (0.0, -5.0),
+                            (0.0, 5.0),
+                            (-8.0, 0.0),
+                            (8.0, 0.0),
+                            (0.0, -8.0),
+                            (0.0, 8.0),
                         ] {
                             let mut cand_entry = glyph.entries[idx].clone();
                             if let KageEntry::Stroke(cs) = &mut cand_entry {
@@ -610,7 +781,7 @@ pub fn polish_final_mincho_v2(
                                     p.y = (p.y + dy).clamp(4.0, 196.0);
                                 }
                             }
-                            if try_blob_trim_entry(
+                            if try_blob_entry_update(
                                 idx,
                                 cand_entry,
                                 &mut glyph,
@@ -641,7 +812,7 @@ pub fn polish_final_mincho_v2(
                                                 (cs.points[p_idx].y + delta).clamp(4.0, 196.0);
                                         }
                                     }
-                                    if try_blob_trim_entry(
+                                    if try_blob_entry_update(
                                         idx,
                                         cand_entry,
                                         &mut glyph,
@@ -658,6 +829,35 @@ pub fn polish_final_mincho_v2(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // Narrow toggle (slim on extra blob, un-slim on missing blob)
+                    let toggle_narrow = if let KageEntry::Stroke(cs_now) = &glyph.entries[idx] {
+                        (active_extra && cur_extra > 20 && !cs_now.narrow)
+                            || (active_miss && cs_now.narrow)
+                    } else {
+                        false
+                    };
+                    if toggle_narrow {
+                        let mut cand_entry = glyph.entries[idx].clone();
+                        if let KageEntry::Stroke(cs) = &mut cand_entry {
+                            cs.narrow = !cs.narrow;
+                        }
+                        if try_blob_entry_update(
+                            idx,
+                            cand_entry,
+                            &mut glyph,
+                            &mut cache,
+                            &t_bin_64,
+                            target64,
+                            store,
+                            &mut cur_energy,
+                            &mut cur_miss,
+                            &mut cur_extra,
+                            &mut comp,
+                        ) {
+                            improved_in_pass = true;
                         }
                     }
 
@@ -680,7 +880,7 @@ pub fn polish_final_mincho_v2(
                             cs.head = h;
                             cs.tail = t;
                         }
-                        if try_blob_trim_entry(
+                        if try_blob_entry_update(
                             idx,
                             cand_entry,
                             &mut glyph,
@@ -708,7 +908,7 @@ pub fn polish_final_mincho_v2(
                                 cs.head = h;
                                 cs.tail = t;
                             }
-                            if try_blob_trim_entry(
+                            if try_blob_entry_update(
                                 idx,
                                 cand_entry,
                                 &mut glyph,
@@ -728,8 +928,54 @@ pub fn polish_final_mincho_v2(
                     }
                 }
                 KageEntry::Component(_) => {
+                    // Whole-box translations preserve internal proportions
+                    for &(dx, dy) in &[
+                        (-6.0f32, 0.0f32),
+                        (6.0, 0.0),
+                        (0.0, -6.0),
+                        (0.0, 6.0),
+                        (-3.0, 0.0),
+                        (3.0, 0.0),
+                        (0.0, -3.0),
+                        (0.0, 3.0),
+                        (-1.5, 0.0),
+                        (1.5, 0.0),
+                        (0.0, -1.5),
+                        (0.0, 1.5),
+                    ] {
+                        let mut cand_entry = glyph.entries[idx].clone();
+                        if let KageEntry::Component(c) = &mut cand_entry {
+                            let nx1 = (c.x1 + dx).clamp(-20.0, 220.0);
+                            let nx2 = (c.x2 + dx).clamp(-20.0, 220.0);
+                            let ny1 = (c.y1 + dy).clamp(-20.0, 220.0);
+                            let ny2 = (c.y2 + dy).clamp(-20.0, 220.0);
+                            if nx2 < nx1 + 12.0 || ny2 < ny1 + 12.0 {
+                                continue;
+                            }
+                            c.x1 = nx1;
+                            c.x2 = nx2;
+                            c.y1 = ny1;
+                            c.y2 = ny2;
+                        }
+                        if try_blob_entry_update(
+                            idx,
+                            cand_entry,
+                            &mut glyph,
+                            &mut cache,
+                            &t_bin_64,
+                            target64,
+                            store,
+                            &mut cur_energy,
+                            &mut cur_miss,
+                            &mut cur_extra,
+                            &mut comp,
+                        ) {
+                            improved_in_pass = true;
+                        }
+                    }
+                    // Individual box edges
                     for field in 0..4 {
-                        for &delta in &[-3.0f32, 3.0, -6.0, 6.0] {
+                        for &delta in &[-1.5f32, 1.5, -3.0, 3.0, -6.0, 6.0] {
                             let mut cand_entry = glyph.entries[idx].clone();
                             if let KageEntry::Component(c) = &mut cand_entry {
                                 match field {
@@ -755,7 +1001,7 @@ pub fn polish_final_mincho_v2(
                                     }
                                 }
                             }
-                            if try_blob_trim_entry(
+                            if try_blob_entry_update(
                                 idx,
                                 cand_entry,
                                 &mut glyph,
@@ -963,14 +1209,23 @@ pub fn polish_final_mincho_v2(
     }
 
     // Pass 4: 1-round fine mincho-v2 coordinate + paired-ornament polish
+    let has_comp = glyph
+        .entries
+        .iter()
+        .any(|e| matches!(e, KageEntry::Component(_)));
     let fine_cfg = OptimizeConfig {
         style,
         max_rounds: 1,
         global_align: false,
-        optimize_components: glyph.entries.len() <= 24,
+        optimize_components: needs_repair || glyph.entries.len() <= 24,
         optimize_strokes: true,
         optimize_ornaments: true,
         prune_redundant_strokes: false,
+    };
+    let fine_steps: &[f32] = if needs_repair && (initial_rep.iou < 0.80 || has_comp) {
+        &[3.0f32, 1.5, 0.75]
+    } else {
+        &[1.5f32, 0.75]
     };
     let _ = polish_entries_round(
         &mut glyph,
@@ -978,7 +1233,7 @@ pub fn polish_final_mincho_v2(
         target64,
         store,
         &fine_cfg,
-        &[1.5f32, 0.75],
+        fine_steps,
         &mut cur_energy,
     );
     polish_ornaments_pass(&mut glyph, &mut cache, target64, store, &mut cur_energy);
@@ -1019,7 +1274,11 @@ pub fn polish_final_mincho_v2(
     } else {
         inter_px as f32 / union_px as f32
     };
-    if mass_ratio >= 1.09 && (iou_64 < 0.81 || (needs_repair && cur_extra > 20)) {
+    let broad_narrow = mass_ratio >= 1.09 && (iou_64 < 0.81 || (needs_repair && cur_extra > 20));
+    let targeted_narrow = needs_repair && cur_extra > 22 && mass_ratio >= 1.02;
+    if broad_narrow || targeted_narrow {
+        let extra_64_p5 = extra_mask_64(&t_bin_64, &comp);
+        let (_, eb_mask_p5) = largest_blob_mask_64(&extra_64_p5);
         let mut narrow_cands: Vec<(usize, usize)> = glyph
             .entries
             .iter()
@@ -1032,6 +1291,12 @@ pub fn polish_final_mincho_v2(
                     return None;
                 }
                 let m = cache.entry_mask(idx)?;
+                if !broad_narrow {
+                    let ov_blob = (0..(64 * 64)).any(|i| m[i] >= 0.4 && eb_mask_p5[i]);
+                    if !ov_blob {
+                        return None;
+                    }
+                }
                 let outside_px = (0..(64 * 64))
                     .filter(|&i| m[i] >= 0.4 && !t_bin_64[i])
                     .count();
@@ -1107,15 +1372,14 @@ pub fn polish_final_mincho_v2(
     };
     let (mut fixed, mut report) =
         crate::repair::repair_topology(target, canon_glyph, canon_rep, store, style);
-    if report.topology.errors() == 0 && (report.max_extra_blob > 22 || report.max_missing_blob > 18)
-    {
+    if report.topology.errors() == 0 && report.status != TriageStatus::HighConfidence {
         (fixed, report) = crate::repair::repair_blobs_128(target, fixed, report, store, style);
     }
     if report.topology.errors() > 0 && initial_rep.topology.errors() > 0 {
         let (mut direct, mut direct_report) =
             crate::repair::repair_topology(target, initial.clone(), initial_rep, store, style);
         if direct_report.topology.errors() == 0
-            && (direct_report.max_extra_blob > 22 || direct_report.max_missing_blob > 18)
+            && direct_report.status != TriageStatus::HighConfidence
         {
             (direct, direct_report) =
                 crate::repair::repair_blobs_128(target, direct, direct_report, store, style);
@@ -1128,7 +1392,7 @@ pub fn polish_final_mincho_v2(
         }
     } else if report.status != TriageStatus::HighConfidence
         && initial_rep.topology.errors() == 0
-        && (initial_rep.max_extra_blob > 22 || initial_rep.max_missing_blob > 18)
+        && initial_rep.status != TriageStatus::HighConfidence
     {
         let (direct, direct_report) =
             crate::repair::repair_blobs_128(target, initial.clone(), initial_rep, store, style);
@@ -1137,6 +1401,16 @@ pub fn polish_final_mincho_v2(
         }
     }
     (fixed, report)
+}
+
+#[inline]
+fn blob_objective_64(energy: f32, miss: usize, extra: usize) -> f32 {
+    energy + 0.0035 * miss.saturating_sub(18) as f32 + 0.0035 * extra.saturating_sub(22) as f32
+}
+
+#[inline]
+fn blob_excess(r: &QualityReport) -> usize {
+    r.max_extra_blob.saturating_sub(22) + r.max_missing_blob.saturating_sub(18)
 }
 
 fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
@@ -1150,18 +1424,26 @@ fn is_better_polish_result(base: &QualityReport, cand: &QualityReport) -> bool {
     }
     let base_rank = triage_rank(base.status);
     let cand_rank = triage_rank(cand.status);
-    let promoted = cand_rank > base_rank && cand.iou + 0.01 >= base.iou;
+    let promoted = cand_rank > base_rank && cand.iou + 0.015 >= base.iou;
+    let blob_reduced = cand_rank >= base_rank
+        && blob_excess(cand) < blob_excess(base)
+        && cand.iou + 0.006 >= base.iou;
+    let tile_reduced = cand_rank >= base_rank
+        && base.local_worst_tile_err > 0.42
+        && cand.local_worst_tile_err + 0.025 < base.local_worst_tile_err
+        && blob_excess(cand) <= blob_excess(base)
+        && cand.iou + 0.006 >= base.iou;
     let improved_score = cand_rank >= base_rank
         && cand.iou + 0.005 >= base.iou
         && (cand.composite_score > base.composite_score + 1e-5
             || (cand.composite_score >= base.composite_score
                 && cand.max_extra_blob + cand.max_missing_blob
                     < base.max_extra_blob + base.max_missing_blob));
-    promoted || improved_score
+    promoted || blob_reduced || tile_reduced || improved_score
 }
 
 #[allow(clippy::too_many_arguments)]
-fn try_blob_trim_entry(
+fn try_blob_entry_update(
     idx: usize,
     cand_entry: KageEntry,
     glyph: &mut KageGlyph,
@@ -1174,15 +1456,32 @@ fn try_blob_trim_entry(
     cur_extra: &mut usize,
     comp: &mut Vec<f32>,
 ) -> bool {
+    let cur_obj = blob_objective_64(*cur_energy, *cur_miss, *cur_extra);
+    let cur_ex = (*cur_extra).saturating_sub(22) + (*cur_miss).saturating_sub(18);
+    let ok_metrics = |e: f32, m: usize, x: usize| -> bool {
+        if e + 1e-4 < *cur_energy && x <= (*cur_extra).max(22) && m <= (*cur_miss).max(18) {
+            return true;
+        }
+        let next_obj = blob_objective_64(e, m, x);
+        if next_obj + 5e-4 < cur_obj && e <= *cur_energy + 0.006 {
+            let next_ex = x.saturating_sub(22) + m.saturating_sub(18);
+            if next_ex < cur_ex {
+                return true;
+            }
+            if m + x + 2 <= *cur_miss + *cur_extra
+                && (x <= 22 || *cur_extra > 22)
+                && (m <= 18 || *cur_miss > 18)
+            {
+                return true;
+            }
+        }
+        false
+    };
     let mask = cache.rasterize_candidate_entry(idx, &cand_entry, store);
     let cand_comp = cache.composite_with_candidate(idx, &mask);
     let e = fast_energy_64(target64, &cand_comp);
     let (cand_miss, cand_extra) = mask_blob_stats_64(t_bin_64, &cand_comp);
-    let pred_ok = (e + 1e-4 < *cur_energy && cand_extra <= *cur_extra)
-        || (cand_extra + 2 <= *cur_extra
-            && cand_miss <= (*cur_miss).max(17) + 1
-            && e <= *cur_energy + 0.005);
-    if !pred_ok {
+    if !ok_metrics(e, cand_miss, cand_extra) {
         return false;
     }
     let prev_entry = glyph.entries[idx].clone();
@@ -1191,11 +1490,7 @@ fn try_blob_trim_entry(
     let actual_comp = trial.composite();
     let actual_e = fast_energy_64(target64, &actual_comp);
     let (actual_miss, actual_extra) = mask_blob_stats_64(t_bin_64, &actual_comp);
-    let actual_ok = (actual_e + 1e-4 < *cur_energy && actual_extra <= *cur_extra)
-        || (actual_extra + 2 <= *cur_extra
-            && actual_miss <= (*cur_miss).max(17) + 1
-            && actual_e <= *cur_energy + 0.005);
-    if actual_ok {
+    if ok_metrics(actual_e, actual_miss, actual_extra) {
         *cache = trial;
         *cur_energy = actual_e;
         *cur_miss = actual_miss;
@@ -1206,6 +1501,28 @@ fn try_blob_trim_entry(
         glyph.entries[idx] = prev_entry;
         false
     }
+}
+
+fn dilate_mask_64(mask: &[bool], radius: isize) -> Vec<bool> {
+    let mut out = vec![false; 64 * 64];
+    for y in 0..64isize {
+        for x in 0..64isize {
+            if !mask[(y * 64 + x) as usize] {
+                continue;
+            }
+            let y0 = (y - radius).max(0);
+            let y1 = (y + radius).min(63);
+            let x0 = (x - radius).max(0);
+            let x1 = (x + radius).min(63);
+            for yy in y0..=y1 {
+                let row = (yy * 64) as usize;
+                for xx in x0..=x1 {
+                    out[row + xx as usize] = true;
+                }
+            }
+        }
+    }
+    out
 }
 
 fn triage_rank(s: TriageStatus) -> u8 {
@@ -1976,5 +2293,22 @@ mod tests {
             out.to_kage_string(),
             rep.naturalness
         );
+    }
+
+    #[test]
+    fn wave1_component_whole_box_shift_reduces_extra_blob_preserving_99() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert("top_bar_part", "1:0:2:20:30:180:30$1:0:2:100:30:100:150");
+        let desired = parse_kage_doc("99:0:0:20:10:180:180:top_bar_part").unwrap();
+        let shifted = parse_kage_doc("99:0:0:20:16:180:186:top_bar_part").unwrap();
+        let ink = rasterize_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("comp_shift_w1", ink, ScriptHint::Kanji, 0.4, 1, false);
+        let base = evaluate_kage(&target, &shifted, &store, FontStyle::Mincho);
+        assert!(base.max_extra_blob > 22 || base.max_missing_blob > 18);
+        let (out, rep) = polish_final_mincho_v2(&target, &shifted, &store, FontStyle::Mincho);
+        assert_eq!(out.component_count(), 1, "must preserve 99: component");
+        assert!(rep.max_extra_blob <= 22 && rep.max_missing_blob <= 18, "got {:?}", rep);
+        assert_eq!(rep.topology.errors(), 0);
+        assert!(rep.iou > 0.94, "got iou={}", rep.iou);
     }
 }
