@@ -394,6 +394,7 @@ fn point_touches_curve_or_sweep(px: f64, py: f64, strokes: &[ExpandedStroke]) ->
                     prev_y = qy;
                 }
             }
+            ExpandedStroke::FillShape { .. } => {}
         }
     }
     false

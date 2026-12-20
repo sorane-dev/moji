@@ -80,6 +80,7 @@ pub fn features(items: &[AnalyzedStroke]) -> Vec<Vec<f32>> {
             ExpandedStroke::Bend { .. } => 3,
             ExpandedStroke::OtsuCurve { .. } => 4,
             ExpandedStroke::VertSweep { .. } => 5,
+            ExpandedStroke::FillShape { .. } => 0,
         };
         let e = ext[i];
         let len = e.len.max(0.1);

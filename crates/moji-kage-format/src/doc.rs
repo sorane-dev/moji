@@ -261,7 +261,7 @@ impl KageStroke {
         })
     }
 
-    pub fn from_expanded_stroke(expanded: &ExpandedStroke) -> Self {
+    pub fn try_from_expanded_stroke(expanded: &ExpandedStroke) -> Option<Self> {
         let narrow = expanded.modifier() > 0;
         let head = expanded.head().raw.max(0) as u32;
         let tail = expanded.tail().raw.max(0) as u32;
@@ -312,14 +312,26 @@ impl KageStroke {
                     Point::from_point2(*p4),
                 ],
             ),
+            ExpandedStroke::FillShape { .. } => return None,
         };
-        Self {
+        Some(Self {
             kind,
             head,
             tail,
             points,
             narrow,
-        }
+        })
+    }
+
+    pub fn from_expanded_stroke(expanded: &ExpandedStroke) -> Self {
+        Self::try_from_expanded_stroke(expanded).unwrap_or_else(|| {
+            Self::new(
+                StrokeKind::Straight,
+                0,
+                0,
+                vec![Point::new(0.0, 0.0), Point::new(0.0, 0.0)],
+            )
+        })
     }
 }
 
@@ -369,12 +381,36 @@ pub struct TransformDirective {
     pub x2: f32,
     pub y2: f32,
     pub is_marker_only: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_points: Vec<Point>,
 }
 
 impl TransformDirective {
     pub fn to_format_stroke(&self) -> Option<Stroke> {
         if self.is_marker_only {
             return None;
+        }
+        if self.a1 == 96 || self.a1 == 94 {
+            let kind = match self.a2 {
+                0 => crate::types::FillShapeKind::Rect,
+                1 => crate::types::FillShapeKind::Ellipse,
+                2 => crate::types::FillShapeKind::Polygon,
+                _ => return None,
+            };
+            let mut points = Vec::with_capacity(2 + self.extra_points.len());
+            points.push(Point2::new(f64::from(self.x1), f64::from(self.y1)));
+            points.push(Point2::new(f64::from(self.x2), f64::from(self.y2)));
+            for p in &self.extra_points {
+                points.push(p.to_point2());
+            }
+            if kind == crate::types::FillShapeKind::Polygon && points.len() < 3 {
+                return None;
+            }
+            return Some(Stroke::FillShape {
+                kind,
+                points,
+                cutout: self.a1 == 94,
+            });
         }
         let kind = match self.a1 {
             97 => TransformKind::FlipVertical,
@@ -487,7 +523,7 @@ pub fn entry_to_string(entry: &KageEntry) -> String {
             if t.is_marker_only {
                 format!("0:{}:{}:{}", t.a1, t.a2, fmt_num(t.x1))
             } else {
-                format!(
+                let mut s = format!(
                     "0:{}:{}:{}:{}:{}:{}",
                     t.a1,
                     t.a2,
@@ -495,7 +531,14 @@ pub fn entry_to_string(entry: &KageEntry) -> String {
                     fmt_num(t.y1),
                     fmt_num(t.x2),
                     fmt_num(t.y2)
-                )
+                );
+                for p in &t.extra_points {
+                    s.push(':');
+                    s.push_str(&fmt_num(p.x));
+                    s.push(':');
+                    s.push_str(&fmt_num(p.y));
+                }
+                s
             }
         }
     }
@@ -620,6 +663,7 @@ fn parse_line(idx: usize, line: &str) -> Result<KageEntry, KageError> {
                 x2: KAGE_CANVAS_SIZE,
                 y2: KAGE_CANVAS_SIZE,
                 is_marker_only: true,
+                extra_points: Vec::new(),
             }));
         }
         if cols.len() < 7 {
@@ -629,6 +673,10 @@ fn parse_line(idx: usize, line: &str) -> Result<KageEntry, KageError> {
                 found: cols.len(),
             });
         }
+        let mut extra_points = Vec::new();
+        for pair in cols[7..].as_chunks::<2>().0 {
+            extra_points.push(Point::new(parse_f32(idx, pair[0])?, parse_f32(idx, pair[1])?));
+        }
         return Ok(KageEntry::Transform(TransformDirective {
             a1: parse_i32(idx, cols[1])?,
             a2: parse_i32(idx, cols[2])?,
@@ -637,6 +685,7 @@ fn parse_line(idx: usize, line: &str) -> Result<KageEntry, KageError> {
             x2: parse_f32(idx, cols[5])?,
             y2: parse_f32(idx, cols[6])?,
             is_marker_only: false,
+            extra_points,
         }));
     }
 
@@ -736,9 +785,11 @@ pub fn resolve_glyph<S: GlyphStore + ?Sized>(
         .strokes
         .iter()
         .zip(expanded.source_entry_indices.iter().copied())
-        .map(|(stroke, source_entry_idx)| ResolvedStroke {
-            stroke: KageStroke::from_expanded_stroke(stroke),
-            source_entry_idx,
+        .filter_map(|(stroke, source_entry_idx)| {
+            KageStroke::try_from_expanded_stroke(stroke).map(|s| ResolvedStroke {
+                stroke: s,
+                source_entry_idx,
+            })
         })
         .collect()
 }
@@ -824,6 +875,9 @@ pub fn expand_single_component<S: GlyphStore + ?Sized>(
                     tr.y1 = p1.y;
                     tr.x2 = p2.x;
                     tr.y2 = p2.y;
+                    for p in &mut tr.extra_points {
+                        *p = Point::from_point2(mapper.map_point(p.to_point2()));
+                    }
                 }
                 expanded.push(KageEntry::Transform(tr));
             }

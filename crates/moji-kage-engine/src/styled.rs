@@ -87,6 +87,9 @@ pub fn stroke_centerline(stroke: &ExpandedStroke) -> BezPath {
             path.line_to(pt(*p2));
             path.quad_to(pt(*p3), pt(*p4));
         }
+        ExpandedStroke::FillShape { kind, points, .. } => {
+            return crate::geometry::build_fill_shape_path(*kind, points);
+        }
     }
     path
 }
@@ -189,6 +192,9 @@ fn render_wireframe_stroke(stroke: &ExpandedStroke, half_w: f64) -> BezPath {
                     bot_w: hw,
                 });
             }
+        }
+        ExpandedStroke::FillShape { kind, points, .. } => {
+            return crate::geometry::build_fill_shape_path(*kind, points);
         }
     }
 

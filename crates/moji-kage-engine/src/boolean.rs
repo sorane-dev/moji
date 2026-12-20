@@ -305,6 +305,8 @@ fn max_abs_coord(path: &BezPath) -> Option<f64> {
 
 #[cfg(feature = "boolean-ops")]
 fn linesweeper_raw(path: &BezPath, eps: f64, correctness: Correctness) -> Result<BezPath, String> {
+    const MIN_CONTOUR_AREA: f64 = 1e-3;
+
     let topology =
         Topology::<i32>::from_paths_with_correctness(std::iter::once((path, ())), eps, correctness)
             .map_err(|e| format!("{e:?}"))?;
@@ -312,13 +314,14 @@ fn linesweeper_raw(path: &BezPath, eps: f64, correctness: Correctness) -> Result
 
     let mut out = BezPath::new();
     for contour in contours.contours() {
-        let mut p = contour.path.clone();
-        let is_outer = contour.parent.is_none();
-        let area = p.area();
-        if (is_outer && area < 0.0) || (!is_outer && area > 0.0) {
-            p = p.reverse_subpaths();
+        // linesweeper 0.5.0 orients every contour path directly from face winding
+        // (outer/island CW = positive area in y-down, hole CCW = negative area), which
+        // stays correct even when a zero-area tangent pinch confuses parent/outer links.
+        let area = contour.path.area();
+        if !area.is_finite() || area.abs() < MIN_CONTOUR_AREA {
+            continue;
         }
-        for el in p.elements() {
+        for el in contour.path.elements() {
             out.push(*el);
         }
     }
@@ -599,3 +602,115 @@ pub fn remove_overlaps_checked(path: &BezPath) -> (BezPath, bool) {
         (cleaned, true)
     }
 }
+
+#[cfg(all(test, feature = "boolean-ops"))]
+mod tests {
+    use super::*;
+
+    fn rect_path(x0: f64, y0: f64, x1: f64, y1: f64, ccw: bool) -> BezPath {
+        let mut p = BezPath::new();
+        p.move_to(Point::new(x0, y0));
+        if ccw {
+            p.line_to(Point::new(x0, y1));
+            p.line_to(Point::new(x1, y1));
+            p.line_to(Point::new(x1, y0));
+        } else {
+            p.line_to(Point::new(x1, y0));
+            p.line_to(Point::new(x1, y1));
+            p.line_to(Point::new(x0, y1));
+        }
+        p.close_path();
+        p
+    }
+
+    #[test]
+    fn three_level_nested_contours_preserve_island_orientation() {
+        let mut input = BezPath::new();
+        // Outer square (positive area), inner hole (negative), inner solid island (positive)
+        input.extend(rect_path(10.0, 10.0, 190.0, 190.0, false).elements().iter().copied());
+        input.extend(rect_path(40.0, 40.0, 160.0, 160.0, true).elements().iter().copied());
+        input.extend(rect_path(75.0, 75.0, 125.0, 125.0, false).elements().iter().copied());
+
+        let cleaned = remove_overlaps(&input).expect("nested remove_overlaps succeeds");
+        let stats = inspect_outline(&cleaned);
+        assert_eq!(stats.contour_count, 3, "stats: {stats:?}");
+        assert_eq!(stats.outer_contours, 2, "stats: {stats:?}");
+        assert_eq!(stats.hole_contours, 1, "stats: {stats:?}");
+        // Signed area must be 180^2 - 120^2 + 50^2 = 32400 - 14400 + 2500 = 20500
+        assert!((cleaned.area() - 20500.0).abs() < 1.0, "area={}", cleaned.area());
+    }
+
+    #[test]
+    fn u2793_mincho_cutout_preserves_zero_counter_and_island() {
+        use moji_kage_format::{MemoryGlyphStore, expand_glyph};
+
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "u1d7e3",
+            "2:32:8:16:48:30:48:50:39$1:32:13:50:172:50:27",
+        );
+        store.insert(
+            "u1d7e2",
+            "6:32:0:15:100:16:57:32:35:50:35$6:32:0:15:100:16:143:32:165:50:165$6:32:0:85:100:84:143:68:165:50:165$6:32:0:85:100:84:57:68:35:50:35",
+        );
+        store.insert(
+            "u2793",
+            "99:0:0:41:36:175:164:u1d7e3$99:0:0:91:36:225:164:u1d7e2$0:94:1:12:12:188:188",
+        );
+        let expanded = expand_glyph(&store, "u2793", 10);
+
+        let options = crate::mincho::RenderOptions {
+            params: crate::MinchoParams::default(),
+            remove_overlaps: true,
+            max_depth: 10,
+        };
+        let path = crate::mincho::render_strokes(&expanded.strokes, &options)
+            .expect("u2793 renders with remove_overlaps");
+
+        let mut areas = Vec::new();
+        let mut sub = BezPath::new();
+        for el in path.elements() {
+            match *el {
+                PathEl::MoveTo(p) => {
+                    if !sub.elements().is_empty() {
+                        areas.push(sub.area());
+                        sub = BezPath::new();
+                    }
+                    sub.move_to(p);
+                }
+                PathEl::ClosePath => {
+                    sub.close_path();
+                    areas.push(sub.area());
+                    sub = BezPath::new();
+                }
+                other => sub.push(other),
+            }
+        }
+        if !sub.elements().is_empty() {
+            areas.push(sub.area());
+        }
+
+        assert!(
+            areas.iter().all(|a| a.is_finite() && a.abs() >= 1e-3),
+            "degenerate zero-area contours remain: {areas:?}"
+        );
+        let outer = areas.iter().filter(|&&a| a > 0.0).count();
+        let holes = areas.iter().filter(|&&a| a < 0.0).count();
+        assert!(areas.len() >= 4, "expected >=4 contours, got {areas:?}");
+        assert!(outer >= 2, "expected outer disc + '0' island, got {areas:?}");
+        assert!(holes >= 2, "expected '1' hole + '0' outer hole, got {areas:?}");
+        assert!(
+            areas.iter().any(|&a| a > 20000.0),
+            "missing outer disc in {areas:?}"
+        );
+        assert!(
+            areas.iter().any(|&a| a < -3000.0),
+            "missing '0' outer hole in {areas:?}"
+        );
+        assert!(
+            areas.iter().any(|&a| a > 1000.0 && a < 5000.0),
+            "missing '0' inner counter island in {areas:?}"
+        );
+    }
+}
+

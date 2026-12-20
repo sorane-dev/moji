@@ -56,7 +56,7 @@ pub fn stroke_features(strokes: &[ExpandedStroke]) -> (bool, bool, bool, bool) {
     let mut has_vert_sweep = false;
     for s in strokes {
         match s {
-            ExpandedStroke::Straight { .. } => {}
+            ExpandedStroke::Straight { .. } | ExpandedStroke::FillShape { .. } => {}
             ExpandedStroke::QuadCurve { .. } => has_quad = true,
             ExpandedStroke::Bend { .. } | ExpandedStroke::OtsuCurve { .. } => has_bend_otsu = true,
             ExpandedStroke::CubicCurve { .. } => has_cubic = true,

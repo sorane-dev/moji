@@ -122,6 +122,17 @@ pub enum TransformKind {
     FlipHorizontal,
 }
 
+/// Filled geometric primitive kind for pure KAGE extensions `0:96:*` (add) and `0:94:*` (cutout).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FillShapeKind {
+    /// `0:96:0` / `0:94:0`: axis-aligned rectangle defined by two opposite corners
+    Rect,
+    /// `0:96:1` / `0:94:1`: axis-aligned ellipse inscribed in two opposite corners
+    Ellipse,
+    /// `0:96:2` / `0:94:2`: closed polygon defined by 3 or more vertices
+    Polygon,
+}
+
 /// Primitive stroke category (after expanding references and transforms).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StrokeKind {
@@ -131,6 +142,7 @@ pub enum StrokeKind {
     OtsuCurve,
     CubicCurve,
     VertSweep,
+    FillShape,
 }
 
 /// Parsed KAGE stroke or directive before component expansion.
@@ -204,6 +216,11 @@ pub enum Stroke {
         x2: f64,
         y2: f64,
     },
+    FillShape {
+        kind: FillShapeKind,
+        points: Vec<Point2>,
+        cutout: bool,
+    },
 }
 
 /// Flattened primitive stroke in the final 200x200 glyph coordinate space.
@@ -258,9 +275,24 @@ pub enum ExpandedStroke {
         p3: Point2,
         p4: Point2,
     },
+    FillShape {
+        kind: FillShapeKind,
+        points: Vec<Point2>,
+        cutout: bool,
+    },
 }
 
 impl ExpandedStroke {
+    #[inline]
+    pub fn is_fill_shape(&self) -> bool {
+        matches!(self, Self::FillShape { .. })
+    }
+
+    #[inline]
+    pub fn is_cutout(&self) -> bool {
+        matches!(self, Self::FillShape { cutout: true, .. })
+    }
+
     pub fn kind(&self) -> StrokeKind {
         match self {
             Self::Straight { .. } => StrokeKind::Straight,
@@ -269,6 +301,7 @@ impl ExpandedStroke {
             Self::OtsuCurve { .. } => StrokeKind::OtsuCurve,
             Self::CubicCurve { .. } => StrokeKind::CubicCurve,
             Self::VertSweep { .. } => StrokeKind::VertSweep,
+            Self::FillShape { .. } => StrokeKind::FillShape,
         }
     }
 
@@ -280,6 +313,7 @@ impl ExpandedStroke {
             | Self::OtsuCurve { modifier, .. }
             | Self::CubicCurve { modifier, .. }
             | Self::VertSweep { modifier, .. } => *modifier,
+            Self::FillShape { .. } => 0,
         }
     }
 
@@ -291,6 +325,7 @@ impl ExpandedStroke {
             | Self::OtsuCurve { head, .. }
             | Self::CubicCurve { head, .. }
             | Self::VertSweep { head, .. } => *head,
+            Self::FillShape { .. } => EndpointCode::from_raw(0),
         }
     }
 
@@ -302,6 +337,7 @@ impl ExpandedStroke {
             | Self::OtsuCurve { tail, .. }
             | Self::CubicCurve { tail, .. }
             | Self::VertSweep { tail, .. } => *tail,
+            Self::FillShape { .. } => EndpointCode::from_raw(0),
         }
     }
 
@@ -313,6 +349,7 @@ impl ExpandedStroke {
             | Self::OtsuCurve { p1, .. }
             | Self::CubicCurve { p1, .. }
             | Self::VertSweep { p1, .. } => *p1,
+            Self::FillShape { points, .. } => points.first().copied().unwrap_or(Point2::new(0.0, 0.0)),
         }
     }
 
@@ -321,6 +358,7 @@ impl ExpandedStroke {
             Self::Straight { p2, .. } => *p2,
             Self::QuadCurve { p3, .. } | Self::Bend { p3, .. } | Self::OtsuCurve { p3, .. } => *p3,
             Self::CubicCurve { p4, .. } | Self::VertSweep { p4, .. } => *p4,
+            Self::FillShape { points, .. } => points.last().copied().unwrap_or(Point2::new(0.0, 0.0)),
         }
     }
 
@@ -333,6 +371,7 @@ impl ExpandedStroke {
             Self::CubicCurve { p1, p2, p3, p4, .. } | Self::VertSweep { p1, p2, p3, p4, .. } => {
                 vec![*p1, *p2, *p3, *p4]
             }
+            Self::FillShape { points, .. } => points.clone(),
         }
     }
 
@@ -354,6 +393,11 @@ impl ExpandedStroke {
                 *p2 = f(*p2);
                 *p3 = f(*p3);
                 *p4 = f(*p4);
+            }
+            Self::FillShape { points, .. } => {
+                for p in points {
+                    *p = f(*p);
+                }
             }
         }
     }

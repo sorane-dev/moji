@@ -33,7 +33,8 @@ pub use subst::{
     validate_profile,
 };
 pub use types::{
-    EndpointCode, ExpandedStroke, HeadShape, Point2, Stroke, StrokeKind, TailShape, TransformKind,
+    EndpointCode, ExpandedStroke, FillShapeKind, HeadShape, Point2, Stroke, StrokeKind, TailShape,
+    TransformKind,
 };
 
 #[derive(Debug, Error)]

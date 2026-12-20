@@ -129,6 +129,7 @@ fn project(ctx: &AnalyzedStroke<'_>, brush: &BrushPath, p: &MinchoParams) -> Tri
                 quad(*p2, inv(end.sample(c.end, c.end_radius, 0.5).0), *p4),
             );
         }
+        Stroke::FillShape { .. } => {}
     }
     let nominal = if (a.x - b.x).abs() > 3. * (a.y - b.y).abs() {
         p.horiz_half_w * ctx.scale_h

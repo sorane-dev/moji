@@ -16,7 +16,12 @@ pub(super) fn is_halfwidth_candidate(ch: char, ref_aw: u16) -> bool {
     let cp = ch as u32;
     matches!(
         cp,
-        0x0020..=0x007E | 0x00A0..=0x036F | 0xFF61..=0xFFDC | 0xFFE8..=0xFFEE
+        0x0020..=0x007E
+            | 0x00A0..=0x036F
+            | 0x0370..=0x03FF
+            | 0x0400..=0x04FF
+            | 0xFF61..=0xFFDC
+            | 0xFFE8..=0xFFEE
     ) || (ref_aw < 1500 && !matches!(cp, 0x3000..=0x303F | 0xFF01..=0xFF60))
 }
 
@@ -69,9 +74,11 @@ pub(super) fn classify_latin_baseline(ch: char) -> Option<LatinBaselineKind> {
         }
         'C' | 'G' | 'J' | 'O' | 'S' | 'U' | 'a' | 'c' | 'e' | 'o' | 's' | 't' | 'u' | '0'
         | '3' | '5' | '6' | '8' | '9' => Some(LatinBaselineKind::Round),
-        '\u{0021}'..='\u{007E}' | '\u{00A1}'..='\u{024F}' | '\u{2018}'..='\u{201D}' => {
-            Some(LatinBaselineKind::UniformShift)
-        }
+        '\u{0021}'..='\u{007E}'
+        | '\u{00A1}'..='\u{024F}'
+        | '\u{0370}'..='\u{03FF}'
+        | '\u{0400}'..='\u{04FF}'
+        | '\u{2018}'..='\u{201D}' => Some(LatinBaselineKind::UniformShift),
         _ => None,
     }
 }
@@ -146,7 +153,10 @@ pub(super) fn adjust_glyph_metrics_for_latin(
 
     let cp = ch as u32;
     let is_prop_target = (0x0021..=0x007E).contains(&cp)
-        || (((0x00A1..=0x024F).contains(&cp) || (0x2018..=0x201D).contains(&cp))
+        || (((0x00A1..=0x024F).contains(&cp)
+            || (0x0370..=0x03FF).contains(&cp)
+            || (0x0400..=0x04FF).contains(&cp)
+            || (0x2018..=0x201D).contains(&cp))
             && base_aw < upem);
     if !is_prop_target || path.elements().is_empty() {
         return base_aw;
@@ -282,7 +292,10 @@ pub(super) fn adjust_variable_glyph_metrics_for_latin(
 
     let cp = ch as u32;
     let is_prop_target = (0x0021..=0x007E).contains(&cp)
-        || (((0x00A1..=0x024F).contains(&cp) || (0x2018..=0x201D).contains(&cp))
+        || (((0x00A1..=0x024F).contains(&cp)
+            || (0x0370..=0x03FF).contains(&cp)
+            || (0x0400..=0x04FF).contains(&cp)
+            || (0x2018..=0x201D).contains(&cp))
             && base_aw < upem);
     if !is_prop_target || def_path.elements().is_empty() {
         return vec![base_aw; m_count];

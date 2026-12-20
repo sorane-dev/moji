@@ -447,6 +447,18 @@ fn build_analyzed_stroke_into<S: PartSink>(
             };
             build_curved_centerline(a, *head, *tail, &c, params, ref_params, out);
         }
+        ExpandedStroke::FillShape {
+            kind,
+            points,
+            cutout,
+        } => {
+            if !*cutout {
+                let p = crate::geometry::build_fill_shape_path(*kind, points);
+                if !p.elements().is_empty() {
+                    out.push_path(p);
+                }
+            }
+        }
     }
 }
 

@@ -216,6 +216,9 @@ fn detect_calligraphic_kana(strokes: &[ExpandedStroke]) -> bool {
                     n_sob += 1;
                 }
             }
+            ExpandedStroke::FillShape { .. } => {
+                core_count = core_count.saturating_sub(1);
+            }
         }
     }
 
@@ -313,6 +316,7 @@ fn clearance_dist_to_stroke(p: Point2, other: &ExpandedStroke) -> f64 {
             }
             best
         }
+        ExpandedStroke::FillShape { .. } => f64::INFINITY,
     }
 }
 
@@ -410,6 +414,7 @@ fn min_gap_above_in_x_band(other: &ExpandedStroke, x0: f64, x1: f64, ref_y: f64)
                 prev = next;
             }
         }
+        ExpandedStroke::FillShape { .. } => {}
     }
     min_gap
 }

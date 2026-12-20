@@ -2541,3 +2541,259 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             );
         }
     }
+
+    #[test]
+    fn greek_and_cyrillic_receive_proportional_advances_static_and_variable() {
+        use skrifa::raw::TableProvider;
+        use skrifa::{FontRef, MetadataProvider};
+
+        let mut store = MemoryGlyphStore::new();
+        // Halfwidth KAGE glyphs (x inside 0..100), even when reference advance is fullwidth (2048).
+        store.insert("u0391", "1:7032:32:46:31:14:168$1:7032:32:46:31:78:168$1:2:2:24:120:71:120");
+        store.insert("u03b1", "2:32:7:15:129:16:170:49:168$2:32:7:15:131:16:84:49:82$1:32:32:74:84:74:168");
+        store.insert("u0410", "1:7032:32:46:31:14:168$1:7032:32:46:31:78:168$1:2:2:24:120:71:120");
+        store.insert("u0430", "6:7:8:27:90:52:78:71:86:71:112$1:32:32:71:112:71:168$2:32:7:22:140:24:170:71:165");
+
+        let mk_targets = || {
+            [
+                ('\u{0391}', "u0391", 2048),
+                ('\u{03b1}', "u03b1", 2048),
+                ('\u{0410}', "u0410", 2048),
+                ('\u{0430}', "u0430", 2048),
+            ]
+            .into_iter()
+            .map(|(ch, kage_name, aw)| GlyphTarget {
+                post_name: kage_name.into(),
+                kage_name: kage_name.into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec![ch],
+                ivs_pairs: vec![],
+                ref_advance_width: aw,
+            })
+            .collect::<Vec<_>>()
+        };
+
+        let adv_of = |blob: &[u8], ch: char| -> u16 {
+            let font = FontRef::new(blob).unwrap();
+            let gid = font.charmap().map(ch).unwrap();
+            font.hmtx().unwrap().advance(gid).unwrap()
+        };
+
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+        let (_m_static, otf_static) = build_single_volume(
+            &store,
+            None,
+            None,
+            &[],
+            &render_cfg,
+            CliStyle::Mincho,
+            CliFontFormat::Otf,
+            CliTrueTypeHinting::None,
+            CliCffHinting::Auto,
+            CliCffKeying::Cid,
+            true,
+            true,
+            false,
+            9,
+            CliVerticalMode::None,
+            CliGposMode::Auto,
+            CliLatinMetrics::Proportional,
+            "custom",
+            "GreekCyrStatic",
+            None,
+            mk_targets(),
+            0,
+            "Greek Cyr Static".into(),
+            None,
+            "Version 0.8.0".into(),
+            false,
+            true,
+        )
+        .unwrap();
+        let upem = FontRef::new(&otf_static).unwrap().head().unwrap().units_per_em();
+        for ch in ['\u{0391}', '\u{03b1}', '\u{0410}', '\u{0430}'] {
+            let aw = adv_of(&otf_static, ch);
+            assert!(
+                aw < upem,
+                "static Greek/Cyrillic U+{:04X} should be proportional (< {upem}), got {aw}",
+                ch as u32
+            );
+        }
+
+        let var_cfg = VariableRenderConfig::Mincho(Box::new(
+            moji_kage_engine::variable::MinchoMasterRenderer::new(MinchoParams::default()),
+        ));
+        let ctx = VolumeBuildContext {
+            store: &store,
+            ai_frozen: None,
+            active_profile: None,
+            validation_diagnostics: &[],
+            style: CliStyle::Mincho,
+            format: CliFontFormat::Otf,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: true,
+            cff_subroutinize: true,
+            woff2: false,
+            woff2_quality: 9,
+            vertical: CliVerticalMode::None,
+            gpos_mode: CliGposMode::Auto,
+            latin_metrics: CliLatinMetrics::Proportional,
+            remove_overlaps: false,
+            verify: true,
+            font_revision_override: None,
+        };
+        let req = VolumeBuildRequest {
+            set_kind: "custom",
+            volume_name: "GreekCyrVF",
+            out_path: None,
+            targets: mk_targets(),
+            unmatched_count: 0,
+            family_en: "Greek Cyr VF".into(),
+            family_ja: None,
+            version_str: "Version 0.8.0".into(),
+        };
+        let (_m_vf, otf_vf) = build_variable_volume(&ctx, &var_cfg, req).unwrap();
+        for ch in ['\u{0391}', '\u{03b1}', '\u{0410}', '\u{0430}'] {
+            let aw = adv_of(&otf_vf, ch);
+            assert!(
+                aw < upem,
+                "VF Greek/Cyrillic U+{:04X} should be proportional (< {upem}), got {aw}",
+                ch as u32
+            );
+        }
+    }
+
+    #[test]
+    fn fill_shape_and_cutout_fonts_build_and_verify_static_and_variable() {
+        let mut store = MemoryGlyphStore::new();
+        // Box drawing light horizontal (0:96:0 touching edges)
+        store.insert("u2500", "0:96:0:0:95.5:200:104.5");
+        // Solid triangle (0:96:2 polygon)
+        store.insert("u25b2", "0:96:2:100:20:182:175:18:175");
+        // Hollow white bullet (0:96:1 inner + 0:94:1 outer cutout)
+        store.insert("u25e6", "0:96:1:75:75:125:125$0:94:1:66:66:134:134");
+        // Negative circled sans-serif 10 (u1d7e3 + u1d7e2 + 0:94:1 cutout)
+        store.insert(
+            "u1d7e3",
+            "2:32:8:16:48:30:48:50:39$1:32:13:50:172:50:27",
+        );
+        store.insert(
+            "u1d7e2",
+            "6:32:0:15:100:16:57:32:35:50:35$6:32:0:15:100:16:143:32:165:50:165$6:32:0:85:100:84:143:68:165:50:165$6:32:0:85:100:84:57:68:35:50:35",
+        );
+        store.insert(
+            "u2793",
+            "99:0:0:41:36:175:164:u1d7e3$99:0:0:91:36:225:164:u1d7e2$0:94:1:12:12:188:188",
+        );
+
+        let mk_targets = || {
+            [
+                ('\u{2500}', "u2500"),
+                ('\u{25b2}', "u25b2"),
+                ('\u{25e6}', "u25e6"),
+                ('\u{2793}', "u2793"),
+            ]
+            .into_iter()
+            .map(|(ch, kage_name)| GlyphTarget {
+                post_name: kage_name.into(),
+                kage_name: kage_name.into(),
+                provenance: "ucp_fallback".into(),
+                base_cps: vec![ch],
+                ivs_pairs: vec![],
+                ref_advance_width: 2048,
+            })
+            .collect::<Vec<_>>()
+        };
+
+        let render_cfg = StyleRenderConfig::Mincho(
+            RenderOptions::default(),
+            crate::weight::Config::new(crate::weight::Weight::Regular, false).unwrap(),
+        );
+        for (format, name) in [
+            (CliFontFormat::Otf, "PillarAStaticOtf"),
+            (CliFontFormat::Ttf, "PillarAStaticTtf"),
+        ] {
+            let (_manifest, bytes) = build_single_volume(
+                &store,
+                None,
+                None,
+                &[],
+                &render_cfg,
+                CliStyle::Mincho,
+                format,
+                CliTrueTypeHinting::None,
+                CliCffHinting::Auto,
+                CliCffKeying::Cid,
+                true,
+                true,
+                false,
+                9,
+                CliVerticalMode::None,
+                CliGposMode::Auto,
+                CliLatinMetrics::Proportional,
+                "custom",
+                name,
+                None,
+                mk_targets(),
+                0,
+                name.into(),
+                None,
+                "Version 0.8.0".into(),
+                true,
+                true,
+            )
+            .unwrap_or_else(|e| panic!("{name} failed: {e}"));
+            let rep = verify_font(&bytes, &[], &[]).unwrap_or_else(|e| panic!("{name} verify failed: {e}"));
+            assert!(rep.num_glyphs >= 5, "{name} num_glyphs={}", rep.num_glyphs);
+        }
+
+        let var_cfg = VariableRenderConfig::Mincho(Box::new(
+            moji_kage_engine::variable::MinchoMasterRenderer::new(MinchoParams::default()),
+        ));
+        for (format, name) in [
+            (CliFontFormat::Otf, "PillarAVfOtf"),
+            (CliFontFormat::Ttf, "PillarAVfTtf"),
+        ] {
+            let ctx = VolumeBuildContext {
+                store: &store,
+                ai_frozen: None,
+                active_profile: None,
+                validation_diagnostics: &[],
+                style: CliStyle::Mincho,
+                format,
+                tt_hinting: CliTrueTypeHinting::None,
+                cff_hinting: CliCffHinting::Auto,
+                cff_keying: CliCffKeying::Cid,
+                cff_simplify: true,
+                cff_subroutinize: true,
+                woff2: false,
+                woff2_quality: 9,
+                vertical: CliVerticalMode::None,
+                gpos_mode: CliGposMode::Auto,
+                latin_metrics: CliLatinMetrics::Proportional,
+                remove_overlaps: true,
+                verify: true,
+                font_revision_override: None,
+            };
+            let req = VolumeBuildRequest {
+                set_kind: "custom",
+                volume_name: name,
+                out_path: None,
+                targets: mk_targets(),
+                unmatched_count: 0,
+                family_en: name.into(),
+                family_ja: None,
+                version_str: "Version 0.8.0".into(),
+            };
+            let (_manifest, bytes) =
+                build_variable_volume(&ctx, &var_cfg, req).unwrap_or_else(|e| panic!("{name} failed: {e}"));
+            let rep = verify_font(&bytes, &[], &[]).unwrap_or_else(|e| panic!("{name} verify failed: {e}"));
+            assert!(rep.num_glyphs >= 5, "{name} num_glyphs={}", rep.num_glyphs);
+        }
+    }
+
