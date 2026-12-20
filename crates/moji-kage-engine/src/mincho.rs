@@ -337,6 +337,9 @@ fn build_analyzed_stroke_into<S: PartSink>(
     ref_params: Option<&MinchoParams>,
     out: &mut S,
 ) {
+    if a.is_kana_ornament && a.glyph_topology.is_halfwidth_kana() {
+        return;
+    }
     let kana_scaled = a.glyph_topology.is_fullwidth_kana()
         && ((params.kana_width_ratio - 1.0).abs() > 1e-12
             || (params.kana_cubic_ratio - 1.0).abs() > 1e-12
