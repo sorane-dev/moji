@@ -1275,7 +1275,7 @@ pub fn polish_final_mincho_v2(
         inter_px as f32 / union_px as f32
     };
     let broad_narrow = mass_ratio >= 1.09 && (iou_64 < 0.81 || (needs_repair && cur_extra > 20));
-    let targeted_narrow = needs_repair && cur_extra > 22 && mass_ratio >= 1.02;
+    let targeted_narrow = needs_repair && cur_extra > 22;
     if broad_narrow || targeted_narrow {
         let extra_64_p5 = extra_mask_64(&t_bin_64, &comp);
         let (_, eb_mask_p5) = largest_blob_mask_64(&extra_64_p5);
@@ -1306,7 +1306,8 @@ pub fn polish_final_mincho_v2(
         narrow_cands.sort_by_key(|a| std::cmp::Reverse(a.1));
 
         let mut flipped_any = false;
-        for (idx, _) in narrow_cands {
+        for (idx, _) in &narrow_cands {
+            let idx = *idx;
             let mut cand_entry = glyph.entries[idx].clone();
             if let KageEntry::Stroke(cs) = &mut cand_entry {
                 cs.narrow = true;
@@ -1317,9 +1318,9 @@ pub fn polish_final_mincho_v2(
             let (cand_miss, cand_extra) = mask_blob_stats_64(&t_bin_64, &cand_comp);
             let pred_ok = e + 0.0010 < cur_energy
                 || (cur_extra > 20
-                    && cand_extra + 2 <= cur_extra
-                    && cand_miss <= cur_miss.max(17) + 1
-                    && e <= cur_energy + 0.0005);
+                    && ((cand_extra + 2 <= cur_extra && e <= cur_energy + 0.0035)
+                        || (cur_extra > 22 && cand_extra < cur_extra && e <= cur_energy + 0.0020))
+                    && cand_miss <= cur_miss.max(17) + 1);
             if !pred_ok {
                 continue;
             }
@@ -1331,9 +1332,11 @@ pub fn polish_final_mincho_v2(
             let (actual_miss, actual_extra) = mask_blob_stats_64(&t_bin_64, &actual_comp);
             let actual_ok = actual_e + 0.0010 < cur_energy
                 || (cur_extra > 20
-                    && actual_extra + 2 <= cur_extra
-                    && actual_miss <= cur_miss.max(17) + 1
-                    && actual_e <= cur_energy + 0.0005);
+                    && ((actual_extra + 2 <= cur_extra && actual_e <= cur_energy + 0.0035)
+                        || (cur_extra > 22
+                            && actual_extra < cur_extra
+                            && actual_e <= cur_energy + 0.0020))
+                    && actual_miss <= cur_miss.max(17) + 1);
             if actual_ok {
                 cache = trial;
                 cur_energy = actual_e;
@@ -1342,6 +1345,92 @@ pub fn polish_final_mincho_v2(
                 flipped_any = true;
             } else {
                 glyph.entries[idx] = prev_entry;
+            }
+        }
+        // Pairwise narrow=true trial on top 5 remaining non-narrow culprits overlapping eb_mask_p5.
+        if cur_extra > 22 {
+            let cur_p0_p5 = moji_kage_format::analyze_kage_doc(&glyph, store)
+                .summary
+                .p0_count;
+            let rem_extra = extra_mask_64(&t_bin_64, &cache.composite());
+            let (_, rem_eb) = largest_blob_mask_64(&rem_extra);
+            let mut pair_cands: Vec<(usize, usize)> = glyph
+                .entries
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, e)| {
+                    let KageEntry::Stroke(s) = e else {
+                        return None;
+                    };
+                    if s.narrow {
+                        return None;
+                    }
+                    let m = cache.entry_mask(idx)?;
+                    let ov = (0..(64 * 64)).any(|i| m[i] >= 0.4 && rem_eb[i]);
+                    if !ov {
+                        return None;
+                    }
+                    let outside_px = (0..(64 * 64))
+                        .filter(|&i| m[i] >= 0.4 && !t_bin_64[i])
+                        .count();
+                    Some((idx, outside_px))
+                })
+                .collect();
+            pair_cands.sort_by_key(|a| std::cmp::Reverse(a.1));
+            pair_cands.truncate(5);
+
+            struct PairNarrowBest {
+                glyph: KageGlyph,
+                cache: StrokeRasterCache,
+                energy: f32,
+                miss: usize,
+                extra: usize,
+            }
+            let mut best_pair: Option<PairNarrowBest> = None;
+            for a in 0..pair_cands.len() {
+                for b in (a + 1)..pair_cands.len() {
+                    let (ia, ib) = (pair_cands[a].0, pair_cands[b].0);
+                    let mut tg = glyph.clone();
+                    if let KageEntry::Stroke(sa) = &mut tg.entries[ia] {
+                        sa.narrow = true;
+                    }
+                    if let KageEntry::Stroke(sb) = &mut tg.entries[ib] {
+                        sb.narrow = true;
+                    }
+                    let tcache = cache.updated(&tg, store);
+                    let tcomp = tcache.composite();
+                    let te = fast_energy_64(target64, &tcomp);
+                    let (tm, tx) = mask_blob_stats_64(&t_bin_64, &tcomp);
+                    if tx + 2 <= cur_extra
+                        && tm <= cur_miss.max(17) + 1
+                        && te <= cur_energy + 0.0045
+                    {
+                        let better = best_pair
+                            .as_ref()
+                            .is_none_or(|bp| tx < bp.extra || (tx == bp.extra && te < bp.energy));
+                        if better
+                            && moji_kage_format::analyze_kage_doc(&tg, store)
+                                .summary
+                                .p0_count
+                                <= cur_p0_p5
+                        {
+                            best_pair = Some(PairNarrowBest {
+                                glyph: tg,
+                                cache: tcache,
+                                energy: te,
+                                miss: tm,
+                                extra: tx,
+                            });
+                        }
+                    }
+                }
+            }
+            if let Some(bp) = best_pair {
+                glyph = bp.glyph;
+                cache = bp.cache;
+                cur_energy = bp.energy;
+                let _ = (bp.miss, bp.extra);
+                flipped_any = true;
             }
         }
         if flipped_any {

@@ -137,14 +137,29 @@ pub(crate) fn repair_topology(
 /// Eliminate isolated extra-ink and missing-ink 128px blobs after topology is clean.
 pub(crate) fn repair_blobs_128(
     target: &TargetGlyph,
+    glyph: KageGlyph,
+    quality: QualityReport,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> (KageGlyph, QualityReport) {
+    repair_blobs_128_inner(target, glyph, quality, store, style, 8, true)
+}
+
+fn repair_blobs_128_inner(
+    target: &TargetGlyph,
     mut glyph: KageGlyph,
     mut quality: QualityReport,
     store: &dyn GlyphStore,
     style: FontStyle,
+    max_iters: usize,
+    allow_unwrap: bool,
 ) -> (KageGlyph, QualityReport) {
     let params = StyleParams::for_style(style);
     let reference = &target.features_128.ink;
-    for _ in 0..8 {
+    let excess = |r: &QualityReport| {
+        r.max_extra_blob.saturating_sub(22) + r.max_missing_blob.saturating_sub(18)
+    };
+    for iter in 0..max_iters {
         if quality.topology.errors() > 0 || quality.status == TriageStatus::HighConfidence {
             break;
         }
@@ -163,9 +178,6 @@ pub(crate) fn repair_blobs_128(
             {
                 return;
             }
-            let excess = |r: &QualityReport| {
-                r.max_extra_blob.saturating_sub(22) + r.max_missing_blob.saturating_sub(18)
-            };
             let promoted = q.status == TriageStatus::HighConfidence
                 && quality.status != TriageStatus::HighConfidence
                 && q.iou + 0.015 >= quality.iou;
@@ -231,9 +243,13 @@ pub(crate) fn repair_blobs_128(
 
         let mut edits = Vec::new();
         let target64 = &target.features_64.ink;
+        let mut extra_gate_px: Option<Vec<usize>> = None;
+        let mut miss_gate_px: Option<Vec<usize>> = None;
+
         if quality.max_extra_blob > 22 {
             let mut extra_blobs = large_diff_blobs(reference, &rendered, true, 18);
             if let Some(gate_px) = gate_blob_pixels_128(reference, &rendered, target64, true) {
+                extra_gate_px = Some(gate_px.clone());
                 extra_blobs.insert(0, gate_px);
             }
             if !extra_blobs.is_empty() {
@@ -261,10 +277,53 @@ pub(crate) fn repair_blobs_128(
                     ));
                 }
             }
+            // Pairwise narrow=true on up to 5 non-narrow raw strokes overlapping gate_px.
+            if let Some(ref gpx) = extra_gate_px {
+                let (bx0, by0, bx1, by1, _, _) = blob_bbox_and_centroid(gpx);
+                let cands: Vec<usize> = glyph
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, e)| {
+                        let KageEntry::Stroke(s) = e else {
+                            return None;
+                        };
+                        if s.narrow || s.points.is_empty() {
+                            return None;
+                        }
+                        let mut sx0 = f32::INFINITY;
+                        let mut sy0 = f32::INFINITY;
+                        let mut sx1 = f32::NEG_INFINITY;
+                        let mut sy1 = f32::NEG_INFINITY;
+                        for p in &s.points {
+                            sx0 = sx0.min(p.x);
+                            sy0 = sy0.min(p.y);
+                            sx1 = sx1.max(p.x);
+                            sy1 = sy1.max(p.y);
+                        }
+                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 10.0)
+                            .then_some(idx)
+                    })
+                    .take(5)
+                    .collect();
+                for a in 0..cands.len() {
+                    for b in (a + 1)..cands.len() {
+                        let mut trial = glyph.clone();
+                        if let KageEntry::Stroke(sa) = &mut trial.entries[cands[a]] {
+                            sa.narrow = true;
+                        }
+                        if let KageEntry::Stroke(sb) = &mut trial.entries[cands[b]] {
+                            sb.narrow = true;
+                        }
+                        consider(trial);
+                    }
+                }
+            }
         }
         if quality.max_missing_blob > 18 {
             let mut missing_blobs = large_diff_blobs(reference, &rendered, false, 14);
             if let Some(gate_px) = gate_blob_pixels_128(reference, &rendered, target64, false) {
+                miss_gate_px = Some(gate_px.clone());
                 missing_blobs.insert(0, gate_px);
             }
             if !missing_blobs.is_empty() {
@@ -352,6 +411,120 @@ pub(crate) fn repair_blobs_128(
                     true,
                 ));
             }
+            // Full-glyph component box alignment when IoU < 0.78.
+            if quality.iou < 0.78 {
+                for (idx, entry) in glyph.entries.iter().enumerate() {
+                    let KageEntry::Component(comp) = entry else {
+                        continue;
+                    };
+                    for &delta in &[-10.0f32, -8.0, -5.0, -3.0, -1.5, 1.5, 3.0, 5.0, 8.0, 10.0] {
+                        let mut sx = comp.clone();
+                        sx.x1 = (sx.x1 + delta).clamp(-15.0, 215.0);
+                        sx.x2 = (sx.x2 + delta).clamp(-15.0, 215.0);
+                        if sx.x2 > sx.x1 + 8.0 {
+                            let mut t = glyph.clone();
+                            t.entries[idx] = KageEntry::Component(sx);
+                            consider(t);
+                        }
+                        let mut sy = comp.clone();
+                        sy.y1 = (sy.y1 + delta).clamp(-15.0, 215.0);
+                        sy.y2 = (sy.y2 + delta).clamp(-15.0, 215.0);
+                        if sy.y2 > sy.y1 + 8.0 {
+                            let mut t = glyph.clone();
+                            t.entries[idx] = KageEntry::Component(sy);
+                            consider(t);
+                        }
+                        for edge in 0..4 {
+                            let mut ce = comp.clone();
+                            match edge {
+                                0 => ce.x1 = (ce.x1 + delta).clamp(-15.0, ce.x2 - 8.1),
+                                1 => ce.y1 = (ce.y1 + delta).clamp(-15.0, ce.y2 - 8.1),
+                                2 => ce.x2 = (ce.x2 + delta).clamp(ce.x1 + 8.1, 215.0),
+                                _ => ce.y2 = (ce.y2 + delta).clamp(ce.y1 + 8.1, 215.0),
+                            }
+                            if ce.x2 > ce.x1 + 8.0 && ce.y2 > ce.y1 + 8.0 {
+                                let mut t = glyph.clone();
+                                t.entries[idx] = KageEntry::Component(ce);
+                                consider(t);
+                            }
+                        }
+                    }
+                }
+            }
+            // Targeted worst-tile stroke prune & PCA add when tile error > 0.42.
+            if quality.local_worst_tile_err > 0.42 {
+                if tile_extra.len() >= 12 && glyph.entries.len() > 1 {
+                    let tile_extra_set: std::collections::HashSet<usize> =
+                        tile_extra.iter().copied().collect();
+                    for (idx, entry) in glyph.entries.iter().enumerate() {
+                        if !matches!(entry, KageEntry::Stroke(_)) {
+                            continue;
+                        }
+                        let mask = rasterize_doc_glyph(
+                            &KageGlyph {
+                                entries: vec![entry.clone()],
+                            },
+                            store,
+                            params,
+                            128,
+                        );
+                        let mut total_px = 0usize;
+                        let mut out_px = 0usize;
+                        let mut tile_ov = 0usize;
+                        for (i, &v) in mask.iter().enumerate() {
+                            if v >= 0.4 {
+                                total_px += 1;
+                                if reference[i] < 0.4 {
+                                    out_px += 1;
+                                }
+                                if tile_extra_set.contains(&i) {
+                                    tile_ov += 1;
+                                }
+                            }
+                        }
+                        if tile_ov >= 4 && total_px > 0 && out_px * 100 >= total_px * 45 {
+                            let mut trial = glyph.clone();
+                            trial.entries.remove(idx);
+                            consider(trial);
+                        }
+                    }
+                }
+                if tile_miss.len() >= 12 && glyph.entries.len() < 43 {
+                    let pts: Vec<_> = tile_miss
+                        .iter()
+                        .map(|&i| {
+                            (
+                                ((i % 128) as f32 + 0.5) * 200.0 / 128.0,
+                                ((i / 128) as f32 + 0.5) * 200.0 / 128.0,
+                            )
+                        })
+                        .collect();
+                    let (a, b) = principal_axis(&pts);
+                    if a.dist(b) >= 4.0 {
+                        let mut ts = glyph.clone();
+                        ts.entries.push(KageEntry::Stroke(KageStroke::new(
+                            StrokeKind::Straight,
+                            0,
+                            0,
+                            vec![a, b],
+                        )));
+                        consider(ts);
+                        for (start, end) in [(a, b), (b, a)] {
+                            let mid = start.lerp(end, 0.5);
+                            for (head, tail) in [(7, 8), (0, 2)] {
+                                let mut tc = glyph.clone();
+                                tc.entries.push(KageEntry::Stroke(KageStroke::new(
+                                    StrokeKind::Curve,
+                                    head,
+                                    tail,
+                                    vec![start, mid, end],
+                                )));
+                                consider(tc);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         edits.sort_by_key(|(gain, _)| std::cmp::Reverse(*gain));
@@ -367,11 +540,283 @@ pub(crate) fn repair_blobs_128(
                 }
             }
         }
+
+        // Outer-frame scaling & fine global affine alignment on iter 0 or when blob edits stall.
+        let mut extra_global_trials = Vec::new();
+        if quality.max_missing_blob > 18 || quality.max_extra_blob > 22 {
+            for gpx in [&miss_gate_px, &extra_gate_px].into_iter().flatten() {
+                for &s in &[1.012f32, 1.022, 1.032, 0.988, 0.978] {
+                    if let Some(trial) = scale_outer_frame_trial(&glyph, gpx, s) {
+                        extra_global_trials.push(trial);
+                    }
+                }
+            }
+            extra_global_trials.extend(global_fine_affine_trials(&glyph));
+        }
+        if iter == 0 {
+            for trial in extra_global_trials.drain(..) {
+                consider(trial);
+            }
+        }
+        drop(consider);
+        if best.is_none() && !extra_global_trials.is_empty() {
+            for trial in extra_global_trials {
+                let Ok(candidate) = parse_kage_doc(&trial.to_kage_string()) else {
+                    continue;
+                };
+                let q = evaluate_kage(target, &candidate, store, style);
+                if q.topology.errors() > quality.topology.errors()
+                    || q.topology.missing_marks > quality.topology.missing_marks
+                    || q.topology.opened_counters > quality.topology.opened_counters
+                    || q.topology.new_counters > quality.topology.new_counters
+                    || q.naturalness.p0_count > quality.naturalness.p0_count
+                {
+                    continue;
+                }
+                let promoted = q.status == TriageStatus::HighConfidence
+                    && quality.status != TriageStatus::HighConfidence
+                    && q.iou + 0.015 >= quality.iou;
+                let excess_new = excess(&q);
+                let excess_old = excess(&quality);
+                let blob_improved = excess_new < excess_old
+                    || (excess_new == excess_old
+                        && q.max_extra_blob + q.max_missing_blob
+                            < quality.max_extra_blob + quality.max_missing_blob);
+                let iou_ok = (q.iou + 0.006 >= quality.iou
+                    && (q.iou >= 0.78 || q.iou >= quality.iou - 0.002))
+                    || (q.iou >= quality.iou && q.composite_score >= quality.composite_score);
+                if !(promoted || (blob_improved && iou_ok)) {
+                    continue;
+                }
+                let better = best.as_ref().is_none_or(|(_, prev)| {
+                    (q.status == TriageStatus::HighConfidence
+                        && prev.status != TriageStatus::HighConfidence)
+                        || ((q.status == TriageStatus::HighConfidence)
+                            == (prev.status == TriageStatus::HighConfidence)
+                            && (excess_new < excess(prev)
+                                || (excess_new == excess(prev)
+                                    && q.composite_score > prev.composite_score + 1e-5)))
+                });
+                if better {
+                    best = Some((candidate, q));
+                }
+            }
+        }
+
+        // Selective single-99: unwrap fallback when stuck on a component-bearing NeedsReview glyph.
+        if best.is_none()
+            && allow_unwrap
+            && quality.status != TriageStatus::HighConfidence
+            && glyph.component_count() > 0
+        {
+            let active_px: Vec<usize> = if let Some(ref gpx) = extra_gate_px {
+                gpx.clone()
+            } else if let Some(ref gpx) = miss_gate_px {
+                gpx.clone()
+            } else {
+                let (te, tm) = worst_tile_diff_pixels_128(reference, &rendered);
+                te.into_iter().chain(tm).collect()
+            };
+            if !active_px.is_empty() {
+                let (bx0, by0, bx1, by1, _, _) = blob_bbox_and_centroid(&active_px);
+                for (idx, entry) in glyph.entries.iter().enumerate() {
+                    let KageEntry::Component(comp) = entry else {
+                        continue;
+                    };
+                    if !boxes_within_margin(
+                        [comp.x1, comp.y1, comp.x2, comp.y2],
+                        [bx0, by0, bx1, by1],
+                        12.0,
+                    ) {
+                        continue;
+                    }
+                    let single = KageGlyph {
+                        entries: vec![entry.clone()],
+                    };
+                    let expanded = moji_kage_format::doc::expand_doc_glyph(&single, store, 12);
+                    if expanded.truncated_depth
+                        || !expanded.missing_refs.is_empty()
+                        || expanded.strokes.is_empty()
+                        || expanded.strokes.len() > 16
+                        || glyph.entries.len() - 1 + expanded.strokes.len() > 80
+                    {
+                        continue;
+                    }
+                    let mut unwrapped = glyph.clone();
+                    unwrapped.entries.splice(
+                        idx..=idx,
+                        expanded
+                            .strokes
+                            .iter()
+                            .map(|s| KageEntry::Stroke(KageStroke::from_expanded_stroke(s))),
+                    );
+                    let Ok(uw_parsed) = parse_kage_doc(&unwrapped.to_kage_string()) else {
+                        break;
+                    };
+                    let uw_q = evaluate_kage(target, &uw_parsed, store, style);
+                    let (cand_g, cand_q) =
+                        repair_blobs_128_inner(target, uw_parsed, uw_q, store, style, 4, false);
+                    let major_gain = cand_q.status == TriageStatus::HighConfidence
+                        || excess(&cand_q) + 10 <= excess(&quality)
+                        || (quality.iou < 0.78 && cand_q.iou >= 0.78)
+                        || (quality.local_worst_tile_err > 0.42
+                            && cand_q.local_worst_tile_err <= 0.42);
+                    if major_gain
+                        && cand_q.topology.errors() <= quality.topology.errors()
+                        && cand_q.naturalness.p0_count <= quality.naturalness.p0_count
+                        && cand_q.iou + 0.010 >= quality.iou
+                    {
+                        return (cand_g, cand_q);
+                    }
+                    break;
+                }
+            }
+        }
+
         let Some((next, q)) = best else { break };
         glyph = next;
         quality = q;
     }
     (glyph, quality)
+}
+
+fn scale_outer_frame_trial(glyph: &KageGlyph, blob_px: &[usize], scale: f32) -> Option<KageGlyph> {
+    if blob_px.is_empty() {
+        return None;
+    }
+    let (bx0, by0, bx1, by1, _, _) = blob_bbox_and_centroid(blob_px);
+    let mut outer_indices: Vec<usize> = Vec::new();
+    for (idx, entry) in glyph.entries.iter().enumerate() {
+        let KageEntry::Stroke(s) = entry else {
+            continue;
+        };
+        if s.points.is_empty() {
+            continue;
+        }
+        let is_outer = s
+            .points
+            .iter()
+            .any(|p| p.x <= 46.0 || p.x >= 154.0 || p.y <= 46.0 || p.y >= 154.0);
+        if !is_outer {
+            continue;
+        }
+        let mut sx0 = f32::INFINITY;
+        let mut sy0 = f32::INFINITY;
+        let mut sx1 = f32::NEG_INFINITY;
+        let mut sy1 = f32::NEG_INFINITY;
+        for p in &s.points {
+            sx0 = sx0.min(p.x);
+            sy0 = sy0.min(p.y);
+            sx1 = sx1.max(p.x);
+            sy1 = sy1.max(p.y);
+        }
+        if boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 14.0) {
+            outer_indices.push(idx);
+        }
+    }
+    if outer_indices.len() < 2 {
+        return None;
+    }
+    // Snapshot original outer straight segments to co-move attached non-outer endpoints.
+    let outer_segs: Vec<(Point, Point)> = outer_indices
+        .iter()
+        .filter_map(|&idx| match &glyph.entries[idx] {
+            KageEntry::Stroke(s) if s.kind == StrokeKind::Straight && s.points.len() == 2 => {
+                Some((s.points[0], s.points[1]))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut trial = glyph.clone();
+    for &idx in &outer_indices {
+        if let KageEntry::Stroke(s) = &mut trial.entries[idx] {
+            for p in &mut s.points {
+                p.x = (100.0 + (p.x - 100.0) * scale).clamp(4.0, 196.0);
+                p.y = (100.0 + (p.y - 100.0) * scale).clamp(4.0, 196.0);
+            }
+        }
+    }
+    for (idx, entry) in trial.entries.iter_mut().enumerate() {
+        if outer_indices.contains(&idx) {
+            continue;
+        }
+        let KageEntry::Stroke(s) = entry else {
+            continue;
+        };
+        let n = s.points.len();
+        if n < 2 {
+            continue;
+        }
+        for ep_idx in [0usize, n - 1] {
+            let ep = s.points[ep_idx];
+            if outer_segs.iter().any(|&(a, b)| dist_to_segment(ep, a, b) <= 6.5) {
+                let adj = s.points[if ep_idx == 0 { 1 } else { n - 2 }];
+                let np = Point::new(
+                    (100.0 + (ep.x - 100.0) * scale).clamp(4.0, 196.0),
+                    (100.0 + (ep.y - 100.0) * scale).clamp(4.0, 196.0),
+                );
+                if np.dist(adj) >= 6.0 {
+                    s.points[ep_idx] = np;
+                }
+            }
+        }
+    }
+    Some(trial)
+}
+
+fn global_fine_affine_trials(glyph: &KageGlyph) -> Vec<KageGlyph> {
+    const TRANSFORMS: &[(f32, f32, f32, f32)] = &[
+        (-0.75, 0.0, 1.0, 1.0),
+        (0.75, 0.0, 1.0, 1.0),
+        (0.0, -0.75, 1.0, 1.0),
+        (0.0, 0.75, 1.0, 1.0),
+        (-1.5, 0.0, 1.0, 1.0),
+        (1.5, 0.0, 1.0, 1.0),
+        (0.0, -1.5, 1.0, 1.0),
+        (0.0, 1.5, 1.0, 1.0),
+        (0.0, 0.0, 1.01, 1.0),
+        (0.0, 0.0, 0.99, 1.0),
+        (0.0, 0.0, 1.0, 1.01),
+        (0.0, 0.0, 1.0, 0.99),
+        (0.0, 0.0, 1.015, 1.015),
+        (0.0, 0.0, 0.985, 0.985),
+        (0.0, 0.0, 1.02, 1.0),
+        (0.0, 0.0, 1.0, 1.02),
+    ];
+    let mut out = Vec::with_capacity(TRANSFORMS.len());
+    for &(dx, dy, sx, sy) in TRANSFORMS {
+        let mut trial = glyph.clone();
+        let mut valid = true;
+        for entry in &mut trial.entries {
+            match entry {
+                KageEntry::Stroke(s) => {
+                    for p in &mut s.points {
+                        p.x = (100.0 + (p.x - 100.0) * sx + dx).clamp(4.0, 196.0);
+                        p.y = (100.0 + (p.y - 100.0) * sy + dy).clamp(4.0, 196.0);
+                    }
+                }
+                KageEntry::Component(c) => {
+                    let nx1 = (100.0 + (c.x1 - 100.0) * sx + dx).clamp(-15.0, 215.0);
+                    let ny1 = (100.0 + (c.y1 - 100.0) * sy + dy).clamp(-15.0, 215.0);
+                    let nx2 = (100.0 + (c.x2 - 100.0) * sx + dx).clamp(-15.0, 215.0);
+                    let ny2 = (100.0 + (c.y2 - 100.0) * sy + dy).clamp(-15.0, 215.0);
+                    if nx2 < nx1 + 8.0 || ny2 < ny1 + 8.0 {
+                        valid = false;
+                        break;
+                    }
+                    c.x1 = nx1;
+                    c.y1 = ny1;
+                    c.x2 = nx2;
+                    c.y2 = ny2;
+                }
+                KageEntry::Transform(_) => {}
+            }
+        }
+        if valid {
+            out.push(trial);
+        }
+    }
+    out
 }
 
 fn blob_bbox_and_centroid(blob: &[usize]) -> (f32, f32, f32, f32, f32, f32) {
@@ -702,15 +1147,23 @@ fn blob_targeted_edits(
                     (-6.0f32, 0.0f32),
                     (-3.0, 0.0),
                     (-1.5, 0.0),
+                    (-0.75, 0.0),
+                    (0.75, 0.0),
                     (1.5, 0.0),
                     (3.0, 0.0),
                     (6.0, 0.0),
                     (0.0, -6.0),
                     (0.0, -3.0),
                     (0.0, -1.5),
+                    (0.0, -0.75),
+                    (0.0, 0.75),
                     (0.0, 1.5),
                     (0.0, 3.0),
                     (0.0, 6.0),
+                    (-2.0, -2.0),
+                    (-2.0, 2.0),
+                    (2.0, -2.0),
+                    (2.0, 2.0),
                 ] {
                     let mut next = stroke.clone();
                     for pt in &mut next.points {
@@ -724,7 +1177,9 @@ fn blob_targeted_edits(
                 if stroke.kind == StrokeKind::Straight && stroke.points.len() == 2 {
                     let (a, b) = (stroke.points[0], stroke.points[1]);
                     if (b.y - a.y).abs() <= 4.0 {
-                        for &dy in &[-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                        for &dy in &[
+                            -6.0f32, -4.5, -3.0, -2.5, -1.5, -0.75, 0.75, 1.5, 2.5, 3.0, 4.5, 6.0,
+                        ] {
                             if let Some(co_trial) =
                                 comoved_straight_shift_trial(glyph, idx, stroke, 0.0, dy)
                             {
@@ -736,7 +1191,9 @@ fn blob_targeted_edits(
                             }
                         }
                     } else if (b.x - a.x).abs() <= 4.0 {
-                        for &dx in &[-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                        for &dx in &[
+                            -6.0f32, -4.5, -3.0, -2.5, -1.5, -0.75, 0.75, 1.5, 2.5, 3.0, 4.5, 6.0,
+                        ] {
                             if let Some(co_trial) =
                                 comoved_straight_shift_trial(glyph, idx, stroke, dx, 0.0)
                             {
@@ -1539,6 +1996,82 @@ mod tests {
         assert!(
             fixed.iou > base.iou + 0.05,
             "expected IoU gain: {} -> {}",
+            base.iou,
+            fixed.iou
+        );
+    }
+
+    #[test]
+    fn wave3_repair_blobs_128_slims_connected_extra_blob_with_narrow() {
+        let store = MemoryGlyphStore::new();
+        // Target uses narrow strokes on a dense grid; candidate uses full-width strokes -> extra_blob > 22.
+        let desired = parse_kage_doc(
+            "101:2:2:18:55:182:55$101:2:2:18:100:182:100$101:2:2:18:145:182:145$101:12:13:60:20:60:180$101:12:13:140:20:140:180",
+        )
+        .unwrap();
+        let thick = parse_kage_doc(
+            "1:2:2:18:55:182:55$1:2:2:18:100:182:100$1:2:2:18:145:182:145$1:12:13:60:20:60:180$1:12:13:140:20:140:180",
+        )
+        .unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("w3_narrow", mask, ScriptHint::Kanji, 0.4, 4, false);
+        let base = evaluate_kage(&target, &thick, &store, FontStyle::Mincho);
+        assert!(base.max_extra_blob > 22, "expected extra_blob > 22, got {}", base.max_extra_blob);
+        let (_, fixed) = repair_blobs_128(&target, thick, base.clone(), &store, FontStyle::Mincho);
+        assert!(
+            fixed.max_extra_blob < base.max_extra_blob,
+            "expected extra_blob drop: {} -> {}",
+            base.max_extra_blob,
+            fixed.max_extra_blob
+        );
+        assert_eq!(fixed.topology.errors(), 0);
+    }
+
+    #[test]
+    fn wave3_repair_blobs_128_scales_outer_enclosure_frame() {
+        let store = MemoryGlyphStore::new();
+        let desired = parse_kage_doc(
+            "1:12:13:26:26:26:174$1:2:2:26:26:174:26$1:22:23:174:26:174:174$1:2:2:26:174:174:174$1:0:0:26:100:174:100",
+        )
+        .unwrap();
+        let small = parse_kage_doc(
+            "1:12:13:28.5:28.5:28.5:171.5$1:2:2:28.5:28.5:171.5:28.5$1:22:23:171.5:28.5:171.5:171.5$1:2:2:28.5:171.5:171.5:171.5$1:0:0:28.5:100:171.5:100",
+        )
+        .unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("w3_outer_scale", mask, ScriptHint::Kanji, 0.4, 2, false);
+        let base = evaluate_kage(&target, &small, &store, FontStyle::Mincho);
+        let (_, fixed) = repair_blobs_128(&target, small, base.clone(), &store, FontStyle::Mincho);
+        assert_eq!(fixed.topology.errors(), 0);
+        assert!(
+            fixed.max_missing_blob < base.max_missing_blob || fixed.iou > base.iou + 0.01,
+            "expected outer-frame improvement: mb {}->{}, iou {}->{}",
+            base.max_missing_blob,
+            fixed.max_missing_blob,
+            base.iou,
+            fixed.iou
+        );
+    }
+
+    #[test]
+    fn wave3_repair_blobs_128_aligns_low_iou_component_box() {
+        let mut store = MemoryGlyphStore::new();
+        store.insert(
+            "comp-right",
+            "1:0:0:30:30:170:30$1:0:0:100:30:100:170$1:0:0:30:170:170:170",
+        );
+        let desired = parse_kage_doc("99:0:0:95:20:185:180:comp-right$1:0:0:35:30:35:170").unwrap();
+        let shifted = parse_kage_doc("99:0:0:85:20:175:180:comp-right$1:0:0:35:30:35:170").unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("w3_low_iou_comp", mask, ScriptHint::Kanji, 0.4, 0, false);
+        let base = evaluate_kage(&target, &shifted, &store, FontStyle::Mincho);
+        let (out, fixed) =
+            repair_blobs_128(&target, shifted, base.clone(), &store, FontStyle::Mincho);
+        assert_eq!(fixed.topology.errors(), 0);
+        assert!(
+            out.component_count() == 1 && fixed.iou > base.iou + 0.05,
+            "expected component preserved & IoU gain: c={} iou {}->{}",
+            out.component_count(),
             base.iou,
             fixed.iou
         );

@@ -1604,6 +1604,289 @@ fn split_hairpin_stroke(orig: &KageStroke) -> Vec<Vec<KageStroke>> {
                     vec![m2, q3, p3],
                 )),
             ]);
+            // Rounded-join (7/8) 3-way De Casteljau Curve split (avoids Gothic acute reversals).
+            splits.push(vec![
+                orient_curve_if_needed(KageStroke::new(
+                    StrokeKind::Curve,
+                    orig.head,
+                    8,
+                    vec![p0, q1, m1],
+                )),
+                orient_curve_if_needed(KageStroke::new(
+                    StrokeKind::Curve,
+                    7,
+                    8,
+                    vec![m1, q2, m2],
+                )),
+                orient_curve_if_needed(KageStroke::new(
+                    StrokeKind::Curve,
+                    7,
+                    orig.tail,
+                    vec![m2, q3, p3],
+                )),
+            ]);
+            // Smooth sampled quadratic Bezier refits (3-way and 2-way) for severe looped cubics.
+            let eval_cubic = |u: f32| -> Point {
+                let mu = 1.0 - u;
+                let w0 = mu * mu * mu;
+                let w1 = 3.0 * mu * mu * u;
+                let w2 = 3.0 * mu * u * u;
+                let w3 = u * u * u;
+                Point::new(
+                    w0 * p0.x + w1 * c1.x + w2 * c2.x + w3 * p3.x,
+                    w0 * p0.y + w1 * c1.y + w2 * c2.y + w3 * p3.y,
+                )
+            };
+            let fit_quad_seg = |t0: f32, tm: f32, t1: f32, head: u32, tail: u32| -> KageStroke {
+                let a_pt = eval_cubic(t0);
+                let m_pt = eval_cubic(tm);
+                let b_pt = eval_cubic(t1);
+                let raw_c = Point::new(
+                    2.0 * m_pt.x - 0.5 * (a_pt.x + b_pt.x),
+                    2.0 * m_pt.y - 0.5 * (a_pt.y + b_pt.y),
+                );
+                let ctrl = clamp_to_bbox(raw_c, a_pt, b_pt, 33.0);
+                let plen = a_pt.dist(ctrl) + ctrl.dist(b_pt);
+                let eff_tail = if plen < 16.0 && tail == 0 { 8 } else { tail };
+                orient_curve_if_needed(KageStroke::new(
+                    StrokeKind::Curve,
+                    head,
+                    eff_tail,
+                    vec![a_pt, ctrl, b_pt],
+                ))
+            };
+            let push_quad_safe = |out: &mut Vec<KageStroke>,
+                                  t0: f32,
+                                  t1: f32,
+                                  head: u32,
+                                  tail: u32| {
+                let mut stack = vec![(t0, t1, head, tail, 0u8)];
+                while let Some((s0, s1, h, tl, depth)) = stack.pop() {
+                    let sm = 0.5 * (s0 + s1);
+                    let a_pt = eval_cubic(s0);
+                    let m_pt = eval_cubic(sm);
+                    let b_pt = eval_cubic(s1);
+                    let raw_c = Point::new(
+                        2.0 * m_pt.x - 0.5 * (a_pt.x + b_pt.x),
+                        2.0 * m_pt.y - 0.5 * (a_pt.y + b_pt.y),
+                    );
+                    let raw_ctrl = clamp_to_bbox(raw_c, a_pt, b_pt, 33.0);
+                    let chord = a_pt.dist(b_pt);
+                    let raw_plen = a_pt.dist(raw_ctrl) + raw_ctrl.dist(b_pt);
+                    let v1x = raw_ctrl.x - a_pt.x;
+                    let v1y = raw_ctrl.y - a_pt.y;
+                    let v2x = b_pt.x - raw_ctrl.x;
+                    let v2y = b_pt.y - raw_ctrl.y;
+                    let l1 = v1x.hypot(v1y);
+                    let l2 = v2x.hypot(v2y);
+                    let cos_a = if l1 > 1.0 && l2 > 1.0 {
+                        (v1x * v2x + v1y * v2y) / (l1 * l2)
+                    } else {
+                        1.0
+                    };
+                    if depth < 2 && ((raw_plen >= 8.0 && chord / raw_plen < 0.38) || cos_a < -0.30) {
+                        stack.push((sm, s1, 32, tl, depth + 1));
+                        stack.push((s0, sm, h, 32, depth + 1));
+                        continue;
+                    }
+                    let abx = b_pt.x - a_pt.x;
+                    let aby = b_pt.y - a_pt.y;
+                    let ab_len2 = abx * abx + aby * aby;
+                    let ctrl = if ab_len2 > 1e-3 {
+                        let dot_a = (raw_ctrl.x - a_pt.x) * abx + (raw_ctrl.y - a_pt.y) * aby;
+                        let dot_b = (b_pt.x - raw_ctrl.x) * abx + (b_pt.y - raw_ctrl.y) * aby;
+                        if dot_a < 0.0 || dot_b < 0.0 {
+                            a_pt.lerp(b_pt, 0.5)
+                        } else {
+                            raw_ctrl
+                        }
+                    } else {
+                        raw_ctrl
+                    };
+                    let plen = a_pt.dist(ctrl) + ctrl.dist(b_pt);
+                    if plen >= 6.0 {
+                        let eff_tail = if plen < 16.0 && tl == 0 { 8 } else { tl };
+                        let mut st = orient_curve_if_needed(KageStroke::new(
+                            StrokeKind::Curve,
+                            h,
+                            eff_tail,
+                            vec![a_pt, ctrl, b_pt],
+                        ));
+                        if st.tail == 12 {
+                            st.tail = if plen < 16.0 { 8 } else { 0 };
+                        }
+                        out.push(st);
+                    }
+                }
+            };
+            fn dedup_retraced_substrokes(strokes: Vec<KageStroke>) -> Vec<KageStroke> {
+                let lengths: Vec<f32> =
+                    strokes.iter().map(|s| polyline_length(&s.points)).collect();
+                let mut keep = vec![true; strokes.len()];
+                for i in 0..strokes.len() {
+                    if lengths[i] >= 42.0 {
+                        continue;
+                    }
+                    let samples = stroke_sample_points(&strokes[i]);
+                    for j in 0..strokes.len() {
+                        if i == j || !keep[j] {
+                            continue;
+                        }
+                        if lengths[j] + 1.0 < lengths[i]
+                            || ((lengths[j] - lengths[i]).abs() < 1e-3 && j > i)
+                        {
+                            continue;
+                        }
+                        if samples
+                            .iter()
+                            .all(|&pt| dist_to_stroke(pt, &strokes[j]) <= 5.2)
+                        {
+                            keep[i] = false;
+                            break;
+                        }
+                    }
+                }
+                strokes
+                    .into_iter()
+                    .zip(keep)
+                    .filter_map(|(s, k)| k.then_some(s))
+                    .collect()
+            }
+            let push_cubic_safe = |out: &mut Vec<KageStroke>,
+                                   c: [Point; 4],
+                                   head: u32,
+                                   tail: u32| {
+                let mut stack = vec![(c, head, tail, 0u8)];
+                while let Some(([a, c1_p, c2_p, b], h, tl, depth)) = stack.pop() {
+                    let chord = a.dist(b);
+                    let plen = a.dist(c1_p) + c1_p.dist(c2_p) + c2_p.dist(b);
+                    let min_x = a.x.min(b.x) - 35.0;
+                    let max_x = a.x.max(b.x) + 35.0;
+                    let min_y = a.y.min(b.y) - 35.0;
+                    let max_y = a.y.max(b.y) + 35.0;
+                    let wild = [c1_p, c2_p]
+                        .iter()
+                        .any(|pt| pt.x < min_x || pt.x > max_x || pt.y < min_y || pt.y > max_y);
+                    if depth < 2 && ((plen >= 8.0 && chord / plen < 0.42) || wild) {
+                        let ab = a.lerp(c1_p, 0.5);
+                        let bc = c1_p.lerp(c2_p, 0.5);
+                        let cd = c2_p.lerp(b, 0.5);
+                        let abc = ab.lerp(bc, 0.5);
+                        let bcd = bc.lerp(cd, 0.5);
+                        let mid = abc.lerp(bcd, 0.5);
+                        stack.push(([mid, bcd, cd, b], 32, tl, depth + 1));
+                        stack.push(([a, ab, abc, mid], h, 32, depth + 1));
+                        continue;
+                    }
+                    if plen >= 6.0 {
+                        let mut st = orient_curve_if_needed(KageStroke::new(
+                            StrokeKind::Cubic,
+                            h,
+                            tl,
+                            vec![
+                                a,
+                                clamp_to_bbox(c1_p, a, b, 33.0),
+                                clamp_to_bbox(c2_p, a, b, 33.0),
+                                b,
+                            ],
+                        ));
+                        if st.tail == 12 && tl != 12 && h != 12 {
+                            st.tail = 0;
+                        }
+                        out.push(st);
+                    }
+                }
+            };
+            let split_cubic_at = |c: [Point; 4], t: f32| -> ([Point; 4], [Point; 4]) {
+                let ab = c[0].lerp(c[1], t);
+                let bc = c[1].lerp(c[2], t);
+                let cd = c[2].lerp(c[3], t);
+                let abc = ab.lerp(bc, t);
+                let bcd = bc.lerp(cd, t);
+                let mid = abc.lerp(bcd, t);
+                ([c[0], ab, abc, mid], [mid, bcd, cd, c[3]])
+            };
+            let (c_left2, c_right2) = split_cubic_at([p0, c1, c2, p3], 0.5);
+            let mut safe_c2 = Vec::new();
+            push_cubic_safe(&mut safe_c2, c_left2, orig.head, 32);
+            push_cubic_safe(&mut safe_c2, c_right2, 32, orig.tail);
+            let safe_c2_dedup = dedup_retraced_substrokes(safe_c2.clone());
+            if !safe_c2.is_empty() {
+                splits.push(safe_c2);
+            }
+            if !safe_c2_dedup.is_empty() {
+                splits.push(safe_c2_dedup);
+            }
+            let (c_s1, c_rest) = split_cubic_at([p0, c1, c2, p3], 1.0 / 3.0);
+            let (c_s2, c_s3) = split_cubic_at(c_rest, 0.5);
+            let mut safe_c3 = Vec::new();
+            push_cubic_safe(&mut safe_c3, c_s1, orig.head, 32);
+            push_cubic_safe(&mut safe_c3, c_s2, 32, 32);
+            push_cubic_safe(&mut safe_c3, c_s3, 32, orig.tail);
+            let safe_c3_dedup = dedup_retraced_substrokes(safe_c3.clone());
+            if !safe_c3.is_empty() {
+                splits.push(safe_c3);
+            }
+            if !safe_c3_dedup.is_empty() {
+                splits.push(safe_c3_dedup);
+            }
+            let mut safe_3 = Vec::new();
+            push_quad_safe(&mut safe_3, 0.0, 1.0 / 3.0, orig.head, 32);
+            push_quad_safe(&mut safe_3, 1.0 / 3.0, 2.0 / 3.0, 32, 32);
+            push_quad_safe(&mut safe_3, 2.0 / 3.0, 1.0, 32, orig.tail);
+            let safe_3 = dedup_retraced_substrokes(safe_3);
+            if !safe_3.is_empty() {
+                let full_32_3: Vec<KageStroke> = safe_3
+                    .iter()
+                    .cloned()
+                    .map(|mut s| {
+                        let plen = polyline_length(&s.points);
+                        s.head = 32;
+                        s.tail = if plen < 16.0 { 8 } else { 32 };
+                        s
+                    })
+                    .collect();
+                let plain_0_3: Vec<KageStroke> = safe_3
+                    .iter()
+                    .cloned()
+                    .map(|mut s| {
+                        let plen = polyline_length(&s.points);
+                        s.head = 0;
+                        s.tail = if plen < 16.0 { 8 } else { 0 };
+                        s
+                    })
+                    .collect();
+                let rounded_3: Vec<KageStroke> = safe_3
+                    .iter()
+                    .cloned()
+                    .map(|mut s| {
+                        s.head = 7;
+                        s.tail = 8;
+                        s
+                    })
+                    .collect();
+                splits.push(safe_3);
+                splits.push(full_32_3);
+                splits.push(plain_0_3);
+                splits.push(rounded_3);
+            }
+            let mut safe_2 = Vec::new();
+            push_quad_safe(&mut safe_2, 0.0, 0.5, orig.head, 32);
+            push_quad_safe(&mut safe_2, 0.5, 1.0, 32, orig.tail);
+            let safe_2 = dedup_retraced_substrokes(safe_2);
+            if !safe_2.is_empty() {
+                splits.push(safe_2);
+            }
+            // Also keep direct 3-way and 2-way smooth fits for non-reversing wild cubics.
+            splits.push(vec![
+                fit_quad_seg(0.0, 1.0 / 6.0, 1.0 / 3.0, orig.head, 8),
+                fit_quad_seg(1.0 / 3.0, 0.5, 2.0 / 3.0, 7, 8),
+                fit_quad_seg(2.0 / 3.0, 5.0 / 6.0, 1.0, 7, orig.tail),
+            ]);
+            splits.push(vec![
+                fit_quad_seg(0.0, 0.25, 0.5, orig.head, 8),
+                fit_quad_seg(0.5, 0.75, 1.0, 7, orig.tail),
+            ]);
         }
         StrokeKind::Bend if orig.points.len() == 3 => {
             let [p0, p1, p2] = [orig.points[0], orig.points[1], orig.points[2]];
@@ -1698,7 +1981,14 @@ fn repair_hairpin_strokes(
                     continue;
                 };
                 let cand_rep = evaluate_kage(target, &parsed, store, style);
-                if cand_rep.naturalness.p0_count >= cur_rep.naturalness.p0_count {
+                let hp_drop =
+                    cand_rep.naturalness.hairpin_or_loops < cur_rep.naturalness.hairpin_or_loops;
+                let buried_only_tradeoff = hp_drop
+                    && cand_rep.naturalness.p0_count == cur_rep.naturalness.p0_count
+                    && cand_rep.naturalness.buried_patches > cur_rep.naturalness.buried_patches;
+                if cand_rep.naturalness.p0_count >= cur_rep.naturalness.p0_count
+                    && !buried_only_tradeoff
+                {
                     continue;
                 }
                 if !topo_non_regression(&cand_rep, &cur_rep)
@@ -1725,6 +2015,11 @@ fn repair_hairpin_strokes(
                 let better = best.as_ref().is_none_or(|(_, br, _, _)| {
                     cand_rep.naturalness.p0_count < br.naturalness.p0_count
                         || (cand_rep.naturalness.p0_count == br.naturalness.p0_count
+                            && cand_rep.naturalness.hairpin_or_loops
+                                < br.naturalness.hairpin_or_loops)
+                        || (cand_rep.naturalness.p0_count == br.naturalness.p0_count
+                            && cand_rep.naturalness.hairpin_or_loops
+                                == br.naturalness.hairpin_or_loops
                             && cand_rep.iou > br.iou + 1e-4)
                 });
                 if better {
@@ -3291,18 +3586,49 @@ pub fn repair_stubborn_p0_with_repolish(
                 continue;
             };
             let uw_rep = evaluate_kage(target, &uw_parsed, store, style);
-            let (g1, r1) = repair_uroko_and_vert_top_per_stroke(target, &uw_parsed, &uw_rep, store, style);
+            let (g1, r1) =
+                repair_uroko_and_vert_top_per_stroke(target, &uw_parsed, &uw_rep, store, style);
             let (g2, r2) = repair_hairpin_strokes(target, &g1, &r1, store, style);
             let (g3, r3) = prune_p0_patch_strokes_inner(target, &g2, &r2, store, style, true);
             if r3.naturalness.p0_count < orig_rep.naturalness.p0_count
-                && let Some(cand) = finish_and_validate(g3)
+                && let Some(cand) = finish_and_validate(g3.clone())
             {
                 update_best(&mut best, cand);
+            }
+            if r3.naturalness.p0_count > 0 {
+                let uw_exp = moji_kage_format::doc::expand_doc_glyph(&g3, store, 12);
+                let uw_nat = moji_kage_format::analyze_kage_doc(&g3, store);
+                let mut uw_buried: Vec<(f32, usize)> = Vec::new();
+                for d in &uw_nat.defects {
+                    if d.kind != moji_kage_format::DefectKind::BuriedPatchStroke {
+                        continue;
+                    }
+                    let Some(&bidx) = uw_exp.source_entry_indices.get(d.stroke_index) else {
+                        continue;
+                    };
+                    if let Some(KageEntry::Stroke(s)) = g3.entries.get(bidx)
+                        && !uw_buried.iter().any(|&(_, i)| i == bidx)
+                    {
+                        uw_buried.push((polyline_length(&s.points), bidx));
+                    }
+                }
+                uw_buried.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+                uw_buried.truncate(4);
+                for (_, bidx) in uw_buried {
+                    if g3.entries.len() <= 1 {
+                        break;
+                    }
+                    let mut trial = g3.clone();
+                    trial.entries.remove(bidx);
+                    if let Some(cand) = finish_and_validate(trial) {
+                        update_best(&mut best, cand);
+                    }
+                }
             }
         }
     }
 
-    // Strategy 3: One-by-one buried-patch delete -> repolish fallback.
+    // Strategy 3: One-by-one buried-patch delete / covering raw-stroke trim-or-delete -> repolish fallback.
     let mut cur_g = best
         .as_ref()
         .map(|(g, _)| g.clone())
@@ -3318,7 +3644,8 @@ pub fn repair_stubborn_p0_with_repolish(
         }
         let expanded = moji_kage_format::doc::expand_doc_glyph(&cur_g, store, 12);
         let nat = moji_kage_format::analyze_kage_doc(&cur_g, store);
-        let mut buried: Vec<(f32, usize)> = Vec::new();
+        let mut trials: Vec<(f32, KageGlyph)> = Vec::new();
+        let mut seen_raw: Vec<usize> = Vec::new();
         for d in &nat.defects {
             if d.kind != moji_kage_format::DefectKind::BuriedPatchStroke {
                 continue;
@@ -3326,22 +3653,57 @@ pub fn repair_stubborn_p0_with_repolish(
             let Some(&entry_idx) = expanded.source_entry_indices.get(d.stroke_index) else {
                 continue;
             };
-            if let Some(KageEntry::Stroke(s)) = cur_g.entries.get(entry_idx)
-                && !buried.iter().any(|&(_, idx)| idx == entry_idx)
-            {
-                buried.push((polyline_length(&s.points), entry_idx));
+            match cur_g.entries.get(entry_idx) {
+                Some(KageEntry::Stroke(s)) if !seen_raw.contains(&entry_idx) => {
+                    seen_raw.push(entry_idx);
+                    let mut trial = cur_g.clone();
+                    trial.entries.remove(entry_idx);
+                    trials.push((polyline_length(&s.points), trial));
+                }
+                Some(KageEntry::Component(_)) => {
+                    if let Some(exp_s) = expanded.strokes.get(d.stroke_index) {
+                        let comp_poly = expanded_stroke_points(exp_s);
+                        if !comp_poly.is_empty() {
+                            for (j, entry) in cur_g.entries.iter().enumerate() {
+                                if let KageEntry::Stroke(rs) = entry
+                                    && polyline_length(&rs.points) < 120.0
+                                    && rs.points.len() >= 2
+                                    && !seen_raw.contains(&j)
+                                {
+                                    let p0 = rs.points[0];
+                                    let pm = rs.points[rs.points.len() / 2];
+                                    let p1 = *rs.points.last().unwrap();
+                                    let hit = min_dist_to_polyline(p0, &comp_poly) <= 6.5
+                                        || min_dist_to_polyline(pm, &comp_poly) <= 6.5
+                                        || min_dist_to_polyline(p1, &comp_poly) <= 6.5;
+                                    if hit {
+                                        seen_raw.push(j);
+                                        let len = polyline_length(&rs.points);
+                                        for trimmed in
+                                            try_trim_raw_straight_from_comp(&cur_g, j, &comp_poly)
+                                        {
+                                            trials.push((len - 1.0, trimmed));
+                                        }
+                                        let mut del = cur_g.clone();
+                                        del.entries.remove(j);
+                                        trials.push((len, del));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         }
-        if buried.is_empty() {
+        if trials.is_empty() {
             break;
         }
-        buried.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
-        buried.truncate(6);
+        trials.sort_by(|a, b| a.0.total_cmp(&b.0));
+        trials.truncate(8);
 
         let mut improved_round = false;
-        for (_, entry_idx) in buried {
-            let mut trial = cur_g.clone();
-            trial.entries.remove(entry_idx);
+        for (_, trial) in trials {
             if let Some(cand) = finish_and_validate(trial)
                 && cand.1.naturalness.p0_count < cur_p0
             {
@@ -3872,5 +4234,41 @@ mod tests {
         );
         assert_eq!(rep1.topology.errors(), 0);
         assert_eq!(out.entries.len(), 4);
+    }
+
+    #[test]
+    fn wave3_smooth_bezier_refit_repairs_gj000598_looped_cubic() {
+        let store = MemoryGlyphStore::new();
+        // Real GJ000598 glyph: stroke [2] is a looped wild cubic hiding buried patch [11].
+        let dirty = parse_kage_doc(
+            "6:7:0:30:46:63:57.8:80.2:50:91:47$6:32:8:93.5:50:112:40:102:33:107:83$6:12:0:171.2:85:193:36:6:139:77:98$1:7:8:92:105:129:119$6:2:8:86:184:118:182:133:164:132:150.5$6:0:0:88.8:146.8:123:130.5:131.5:139.2:132.8:153$2:7:8:134:118:106:123:89:142$6:22:32:51.5:116:32.5:116.5:20:100:28:89$6:32:8:27:87:33.5:78:58:70:99.2:85$2:2:0:109.5:45:135.5:38:141.8:30$6:0:4:100:18:118:28.5:143:27:145.5:32.2$2:0:4:160:69:172:67:179:76$1:2:2:35:109:65:109$2:7:7:100.5:19:101:35:108:44",
+        )
+        .unwrap();
+        let before = moji_kage_format::analyze_kage_doc(&dirty, &store).summary;
+        assert_eq!(before.hairpin_or_loops, 1, "fixture must be looped cubic");
+
+        let ref_ink = rasterize_doc_glyph(&dirty, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("w3_gj000598", ref_ink, ScriptHint::Kanji, 0.2, 0, false);
+        let rep0 = evaluate_kage(&target, &dirty, &store, FontStyle::Mincho);
+        let (hp_out, hp_rep) =
+            repair_hairpin_strokes(&target, &dirty, &rep0, &store, FontStyle::Mincho);
+        assert_eq!(
+            hp_rep.naturalness.hairpin_or_loops, 0,
+            "looped cubic hairpin remained: {}",
+            hp_out.to_kage_string()
+        );
+        let (out, rep1) =
+            prune_p0_patch_strokes(&target, &hp_out, &hp_rep, &store, FontStyle::Mincho);
+        assert_eq!(
+            rep1.naturalness.p0_count, 0,
+            "expected zero P0 after pruning exposed buried patch: {}",
+            out.to_kage_string()
+        );
+        assert!(rep1.iou >= 0.96, "expected high IoU fidelity, got {}", rep1.iou);
+        let (ga, valid) = gothic_acute_and_valid(&out, &store);
+        assert!(
+            valid && ga == 0,
+            "expected valid Gothic with ga=0, got ga={ga} valid={valid}"
+        );
     }
 }

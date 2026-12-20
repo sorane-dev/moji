@@ -830,30 +830,50 @@ pub fn run(args: Args) -> Result<(), String> {
                 }
             }
 
-            // Pass 3: Fresh skeleton trace only for skeleton_trace items that still have P0 or are non-HC.
+            // Pass 3: Fresh skeleton trace for skeleton_trace items or low-IoU (< 0.78) non-HC glyphs.
+            let best_iou_f = pool
+                .iter()
+                .chain(std::iter::once(&orig_cand))
+                .min_by(|a, b| cmp_evaluated_best_first(a, b))
+                .map(|c| c.q.iou)
+                .unwrap_or(orig_q.iou);
             let (bp0_f, bstatus_f, _) = best_state(&pool);
-            if item.strategy.as_deref() == Some("skeleton_trace")
-                && (bp0_f > 0 || bstatus_f != TriageStatus::HighConfidence)
-            {
-                let sk_cands = derive_skeleton_candidates(&target, &store, style);
-                if let Some((src, kage, _)) = sk_cands.into_iter().next() {
-                    let (sk_g, _) = parse_kage_lossy(&kage);
-                    try_push(
-                        &mut pool,
-                        &mut seen_kage,
-                        kage,
-                        "skeleton_trace".to_string(),
-                        Some(src.clone()),
-                    );
-                    let (sk_pol, _) = polish_final_mincho_v2(&target, &sk_g, &store, style);
-                    let (sk_c, _) = canonicalize_if_acceptable(&target, &sk_pol, &store, style);
-                    try_push(
-                        &mut pool,
-                        &mut seen_kage,
-                        sk_c.to_kage_string(),
-                        "skeleton_trace".to_string(),
-                        Some(format!("{src}+v2pol")),
-                    );
+            let need_low_iou_trace = bstatus_f != TriageStatus::HighConfidence && best_iou_f < 0.78;
+            let need_sk_trace = item.strategy.as_deref() == Some("skeleton_trace")
+                && (bp0_f > 0 || bstatus_f != TriageStatus::HighConfidence);
+            if need_sk_trace || need_low_iou_trace {
+                let mut trace_targets = vec![target.clone()];
+                if need_low_iou_trace && orig_q.component_count == 0 {
+                    trace_targets.push(build_target_glyph(
+                        "reference",
+                        target.features_128.ink.clone(),
+                        ScriptHint::Kana,
+                        0.4,
+                        1,
+                        false,
+                    ));
+                }
+                for trace_t in &trace_targets {
+                    let sk_cands = derive_skeleton_candidates(trace_t, &store, style);
+                    if let Some((src, kage, _)) = sk_cands.into_iter().next() {
+                        let (sk_g, _) = parse_kage_lossy(&kage);
+                        try_push(
+                            &mut pool,
+                            &mut seen_kage,
+                            kage,
+                            "skeleton_trace".to_string(),
+                            Some(src.clone()),
+                        );
+                        let (sk_pol, _) = polish_final_mincho_v2(&target, &sk_g, &store, style);
+                        let (sk_c, _) = canonicalize_if_acceptable(&target, &sk_pol, &store, style);
+                        try_push(
+                            &mut pool,
+                            &mut seen_kage,
+                            sk_c.to_kage_string(),
+                            "skeleton_trace".to_string(),
+                            Some(format!("{src}+v2pol")),
+                        );
+                    }
                 }
             }
             }
