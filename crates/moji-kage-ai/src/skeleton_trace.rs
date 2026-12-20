@@ -1191,6 +1191,10 @@ pub fn fill_residual_holes(
                     Point::new(p3.x as f32, p3.y as f32),
                     Point::new(p4.x as f32, p4.y as f32),
                 ],
+                moji_kage_format::ExpandedStroke::FillShape { ref points, .. } => points
+                    .iter()
+                    .map(|p| Point::new(p.x as f32, p.y as f32))
+                    .collect(),
             })
             .collect();
         let min_dist_to_existing = |p: Point| -> f32 {

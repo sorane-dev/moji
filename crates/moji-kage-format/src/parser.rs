@@ -65,9 +65,57 @@ pub fn parse_kage(input: &str) -> Vec<Stroke> {
             if cols.len() < 7 {
                 continue;
             }
-            let (Some(op), Some(arg), Some(x1), Some(y1), Some(x2), Some(y2)) = (
-                parse_i32(cols[1]),
-                parse_i32(cols[2]),
+            let (Some(op), Some(arg)) = (parse_i32(cols[1]), parse_i32(cols[2])) else {
+                continue;
+            };
+            if op == 96 || op == 94 {
+                let cutout = op == 94;
+                let (Some(x1), Some(y1), Some(x2), Some(y2)) = (
+                    parse_f64(cols[3]),
+                    parse_f64(cols[4]),
+                    parse_f64(cols[5]),
+                    parse_f64(cols[6]),
+                ) else {
+                    continue;
+                };
+                match arg {
+                    0 => strokes.push(Stroke::FillShape {
+                        kind: crate::types::FillShapeKind::Rect,
+                        points: vec![Point2::new(x1, y1), Point2::new(x2, y2)],
+                        cutout,
+                    }),
+                    1 => strokes.push(Stroke::FillShape {
+                        kind: crate::types::FillShapeKind::Ellipse,
+                        points: vec![Point2::new(x1, y1), Point2::new(x2, y2)],
+                        cutout,
+                    }),
+                    2 => {
+                        if cols.len() < 9 {
+                            continue;
+                        }
+                        let mut points = vec![Point2::new(x1, y1), Point2::new(x2, y2)];
+                        let mut valid = true;
+                        for pair in cols[7..].as_chunks::<2>().0 {
+                            if let (Some(px), Some(py)) = (parse_f64(pair[0]), parse_f64(pair[1])) {
+                                points.push(Point2::new(px, py));
+                            } else {
+                                valid = false;
+                                break;
+                            }
+                        }
+                        if valid && points.len() >= 3 {
+                            strokes.push(Stroke::FillShape {
+                                kind: crate::types::FillShapeKind::Polygon,
+                                points,
+                                cutout,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            let (Some(x1), Some(y1), Some(x2), Some(y2)) = (
                 parse_f64(cols[3]),
                 parse_f64(cols[4]),
                 parse_f64(cols[5]),

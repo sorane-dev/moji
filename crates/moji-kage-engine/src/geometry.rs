@@ -1,10 +1,10 @@
 use kurbo::{Affine, BezPath, CubicBez, ParamCurve, Point, QuadBez, Vec2};
-use moji_kage_format::{EndpointCode, ExpandedStroke, HeadShape, Point2, TailShape};
+use moji_kage_format::{EndpointCode, ExpandedStroke, FillShapeKind, HeadShape, Point2, TailShape};
 
 use crate::EngineError;
 use crate::analyze::{AnalyzedStroke, DensityConfig, GlyphTopology, analyze_strokes_with_topology};
-use crate::boolean::remove_overlaps;
-use crate::ribbon::unit_or_default;
+use crate::boolean::{remove_overlaps, remove_overlaps_checked};
+use crate::ribbon::{normalize_positive_winding, unit_or_default};
 
 #[inline]
 pub(crate) fn pt(p: Point2) -> Point {
@@ -323,6 +323,109 @@ pub(crate) trait StrokeStylist {
     fn build_stroke(&self, a: &AnalyzedStroke<'_>, out: &mut Vec<BezPath>);
 }
 
+pub(crate) fn build_fill_shape_path(kind: FillShapeKind, points: &[Point2]) -> BezPath {
+    let mut path = BezPath::new();
+    match kind {
+        FillShapeKind::Rect => {
+            if points.len() < 2 {
+                return path;
+            }
+            let x0 = points[0].x.min(points[1].x);
+            let y0 = points[0].y.min(points[1].y);
+            let x1 = points[0].x.max(points[1].x);
+            let y1 = points[0].y.max(points[1].y);
+            if x1 - x0 <= 1e-4 || y1 - y0 <= 1e-4 {
+                return path;
+            }
+            path.move_to(Point::new(x0, y0));
+            path.line_to(Point::new(x1, y0));
+            path.line_to(Point::new(x1, y1));
+            path.line_to(Point::new(x0, y1));
+            path.close_path();
+        }
+        FillShapeKind::Ellipse => {
+            if points.len() < 2 {
+                return path;
+            }
+            let x0 = points[0].x.min(points[1].x);
+            let y0 = points[0].y.min(points[1].y);
+            let x1 = points[0].x.max(points[1].x);
+            let y1 = points[0].y.max(points[1].y);
+            let rx = 0.5 * (x1 - x0);
+            let ry = 0.5 * (y1 - y0);
+            if rx <= 1e-4 || ry <= 1e-4 {
+                return path;
+            }
+            let cx = 0.5 * (x0 + x1);
+            let cy = 0.5 * (y0 + y1);
+            const K: f64 = 0.5522847498307936;
+            let kx = rx * K;
+            let ky = ry * K;
+            path.move_to(Point::new(cx + rx, cy));
+            path.curve_to(
+                Point::new(cx + rx, cy + ky),
+                Point::new(cx + kx, cy + ry),
+                Point::new(cx, cy + ry),
+            );
+            path.curve_to(
+                Point::new(cx - kx, cy + ry),
+                Point::new(cx - rx, cy + ky),
+                Point::new(cx - rx, cy),
+            );
+            path.curve_to(
+                Point::new(cx - rx, cy - ky),
+                Point::new(cx - kx, cy - ry),
+                Point::new(cx, cy - ry),
+            );
+            path.curve_to(
+                Point::new(cx + kx, cy - ry),
+                Point::new(cx + rx, cy - ky),
+                Point::new(cx + rx, cy),
+            );
+            path.close_path();
+        }
+        FillShapeKind::Polygon => {
+            if points.len() < 3 {
+                return path;
+            }
+            path.move_to(pt(points[0]));
+            for p in &points[1..] {
+                path.line_to(pt(*p));
+            }
+            path.close_path();
+        }
+    }
+    if !path.elements().is_empty() {
+        normalize_positive_winding(&mut path);
+    }
+    path
+}
+
+#[inline]
+pub(crate) fn is_edge_tiling_fill_glyph(strokes: &[ExpandedStroke]) -> bool {
+    if strokes.is_empty() {
+        return false;
+    }
+    let mut touches_edge = false;
+    for s in strokes {
+        match s {
+            ExpandedStroke::FillShape {
+                points,
+                cutout: false,
+                ..
+            } => {
+                for p in points {
+                    if p.x <= 1.0 || p.x >= 199.0 || p.y <= 1.0 || p.y >= 199.0 {
+                        touches_edge = true;
+                    }
+                }
+            }
+            _ => return false,
+        }
+    }
+    touches_edge
+}
+
 pub(crate) fn render_stylist_strokes<S: StrokeStylist>(
     stylist: &S,
     strokes: &[ExpandedStroke],
@@ -333,7 +436,28 @@ pub(crate) fn render_stylist_strokes<S: StrokeStylist>(
 
     let mut stroke_paths: Vec<BezPath> = Vec::with_capacity(analyzed.len() * 2);
     for a in &analyzed {
-        stylist.build_stroke(a, &mut stroke_paths);
+        if let ExpandedStroke::FillShape {
+            kind,
+            points,
+            cutout: true,
+        } = a.stroke
+        {
+            let outer = build_fill_shape_path(*kind, points);
+            let mut fg_path = BezPath::new();
+            append_paths(&mut fg_path, std::mem::take(&mut stroke_paths));
+            if !fg_path.elements().is_empty() {
+                let (clean_fg, _) = remove_overlaps_checked(&fg_path);
+                let neg_fg = clean_fg.reverse_subpaths();
+                if !outer.elements().is_empty() {
+                    stroke_paths.push(outer);
+                }
+                stroke_paths.push(neg_fg);
+            } else if !outer.elements().is_empty() {
+                stroke_paths.push(outer);
+            }
+        } else {
+            stylist.build_stroke(a, &mut stroke_paths);
+        }
     }
 
     let mut combined = BezPath::new();
@@ -343,7 +467,12 @@ pub(crate) fn render_stylist_strokes<S: StrokeStylist>(
         combined = remove_overlaps(&combined)?;
     }
 
-    combined.apply_affine(stylist.framing_affine_for_topology(&topo));
+    let framing = if is_edge_tiling_fill_glyph(strokes) {
+        Affine::IDENTITY
+    } else {
+        stylist.framing_affine_for_topology(&topo)
+    };
+    combined.apply_affine(framing);
 
     Ok(combined)
 }
@@ -355,12 +484,28 @@ pub(crate) fn render_stylist_strokes_per_stroke<S: StrokeStylist>(
 ) -> Result<Vec<BezPath>, EngineError> {
     let cfg = stylist.density_config();
     let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
-    let framing = stylist.framing_affine_for_topology(&topo);
+    let framing = if is_edge_tiling_fill_glyph(strokes) {
+        Affine::IDENTITY
+    } else {
+        stylist.framing_affine_for_topology(&topo)
+    };
     let mut out = Vec::with_capacity(analyzed.len());
 
     for a in &analyzed {
         let mut per = Vec::with_capacity(4);
-        stylist.build_stroke(a, &mut per);
+        if let ExpandedStroke::FillShape {
+            kind,
+            points,
+            cutout: true,
+        } = a.stroke
+        {
+            let outer = build_fill_shape_path(*kind, points);
+            if !outer.elements().is_empty() {
+                per.push(outer);
+            }
+        } else {
+            stylist.build_stroke(a, &mut per);
+        }
         let mut combined = BezPath::new();
         append_paths(&mut combined, per);
         if remove_overlaps_flag && !combined.elements().is_empty() {
@@ -394,7 +539,12 @@ pub(crate) fn render_stylist_strokes_for_source_entry<S: StrokeStylist>(
     let mut combined = BezPath::new();
     append_paths(&mut combined, stroke_paths);
     if !combined.elements().is_empty() {
-        combined.apply_affine(stylist.framing_affine_for_topology(&topo));
+        let framing = if is_edge_tiling_fill_glyph(strokes) {
+            Affine::IDENTITY
+        } else {
+            stylist.framing_affine_for_topology(&topo)
+        };
+        combined.apply_affine(framing);
     }
     combined
 }

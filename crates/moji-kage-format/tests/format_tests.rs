@@ -742,3 +742,103 @@ u72ad-01@*   u72ad-01@5
     );
     assert_eq!(prof.rules[4].selector, VersionSelector::Any);
 }
+
+#[test]
+fn fill_shape_and_cutout_parse_roundtrip_scale_and_transform() {
+    use moji_kage_format::{FillShapeKind, Stroke};
+    use moji_kage_format::doc::{expand_single_component, parse_kage_doc, resolve_glyph};
+    use moji_kage_format::naturalness::analyze_expanded_strokes;
+
+    let raw = "0:96:0:10:20:190:80$0:96:1:20:20:180:180$0:96:2:100:10:190:180:10:180$0:94:1:12:12:188:188";
+    let parsed = parse_kage(raw);
+    assert_eq!(parsed.len(), 4);
+    assert!(matches!(
+        &parsed[0],
+        Stroke::FillShape {
+            kind: FillShapeKind::Rect,
+            cutout: false,
+            points,
+        } if points.len() == 2
+    ));
+    assert!(matches!(
+        &parsed[1],
+        Stroke::FillShape {
+            kind: FillShapeKind::Ellipse,
+            cutout: false,
+            points,
+        } if points.len() == 2
+    ));
+    assert!(matches!(
+        &parsed[2],
+        Stroke::FillShape {
+            kind: FillShapeKind::Polygon,
+            cutout: false,
+            points,
+        } if points.len() == 3
+    ));
+    assert!(matches!(
+        &parsed[3],
+        Stroke::FillShape {
+            kind: FillShapeKind::Ellipse,
+            cutout: true,
+            points,
+        } if points.len() == 2
+    ));
+
+    // Polygon with <3 vertices is rejected
+    assert!(parse_kage("0:96:2:10:20:30:40").is_empty());
+
+    // Doc round-trip preserves exact representation including polygon extra_points
+    let doc = parse_kage_doc(raw).unwrap();
+    let ser = doc.to_kage_string();
+    assert_eq!(ser, raw);
+    assert_eq!(doc, parse_kage_doc(&ser).unwrap());
+
+    // Component scaling and box transform apply to FillShape via expand_kage
+    let mut store = MemoryGlyphStore::new();
+    store.insert("tri", "0:96:2:0:0:200:0:100:200");
+    let scaled = expand_kage(&store, "99:0:0:50:50:150:150:tri$0:99:2:50:50:150:150", 8);
+    assert_eq!(scaled.strokes.len(), 1);
+    match &scaled.strokes[0] {
+        ExpandedStroke::FillShape {
+            kind: FillShapeKind::Polygon,
+            points,
+            cutout: false,
+        } => {
+            assert!((points[0].x - 150.0).abs() < 1e-6);
+            assert!((points[0].y - 150.0).abs() < 1e-6);
+            assert!((points[1].x - 50.0).abs() < 1e-6);
+            assert!((points[1].y - 150.0).abs() < 1e-6);
+            assert!((points[2].x - 100.0).abs() < 1e-6);
+            assert!((points[2].y - 50.0).abs() < 1e-6);
+        }
+        other => panic!("expected transformed polygon, got {other:?}"),
+    }
+
+    // expand_single_component maps extra_points too
+    let comp = match &parse_kage_doc("99:0:0:50:50:150:150:tri").unwrap().entries[0] {
+        moji_kage_format::doc::KageEntry::Component(c) => c.clone(),
+        _ => panic!("expected component"),
+    };
+    let single = expand_single_component(&comp, &store).unwrap();
+    match &single[0] {
+        moji_kage_format::doc::KageEntry::Transform(t) => {
+            assert!((t.x1 - 50.0).abs() < 1e-4);
+            assert!((t.y1 - 50.0).abs() < 1e-4);
+            assert!((t.x2 - 150.0).abs() < 1e-4);
+            assert!((t.y2 - 50.0).abs() < 1e-4);
+            assert_eq!(t.extra_points.len(), 1);
+            assert!((t.extra_points[0].x - 100.0).abs() < 1e-4);
+            assert!((t.extra_points[0].y - 150.0).abs() < 1e-4);
+        }
+        _ => panic!("expected transform directive"),
+    }
+
+    // resolve_glyph skips FillShape without panicking and naturalness reports 0 defects
+    assert!(resolve_glyph(&doc, &store, 8).is_empty());
+    let exp = expand_kage(&store, raw, 8);
+    let nat = analyze_expanded_strokes(&exp.strokes, 0, false);
+    assert_eq!(nat.summary.p0_count, 0);
+    assert_eq!(nat.summary.p1_count, 0);
+}
+

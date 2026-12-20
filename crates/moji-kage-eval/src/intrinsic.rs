@@ -774,6 +774,7 @@ fn measure_glyph_base(
                     curve_start_22 += 1;
                 }
             }
+            ExpandedStroke::FillShape { .. } => {}
         }
     }
 

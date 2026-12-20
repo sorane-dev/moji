@@ -528,6 +528,19 @@ fn expand_indexed_into<S: GlyphStore + ?Sized>(
                 out.used_box_transform = true;
                 apply_box_transform(&mut out.strokes[start_idx..], *kind, *x1, *y1, *x2, *y2);
             }
+            Stroke::FillShape {
+                kind,
+                points,
+                cutout,
+            } => push_expanded(
+                out,
+                ExpandedStroke::FillShape {
+                    kind: *kind,
+                    points: points.clone(),
+                    cutout: *cutout,
+                },
+                source_entry_idx,
+            ),
         }
     }
 }

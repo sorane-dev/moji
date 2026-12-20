@@ -195,33 +195,34 @@ enum StrokeGeom {
 }
 
 impl StrokeGeom {
-    fn from_expanded(s: &ExpandedStroke) -> Self {
+    fn try_from_expanded(s: &ExpandedStroke) -> Option<Self> {
         match *s {
             ExpandedStroke::Straight {
                 head, tail, p1, p2, ..
-            } => Self::Straight {
+            } => Some(Self::Straight {
                 head: head.base,
                 tail: tail.base,
                 pts: [p1, p2],
-            },
+            }),
             ExpandedStroke::QuadCurve {
                 tail, p1, p2, p3, ..
-            } => Self::Quad {
+            } => Some(Self::Quad {
                 tail: tail.base,
                 pts: [p1, p2, p3],
-            },
-            ExpandedStroke::Bend { p1, p2, p3, .. } => Self::Bend { pts: [p1, p2, p3] },
-            ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => Self::Otsu { pts: [p1, p2, p3] },
+            }),
+            ExpandedStroke::Bend { p1, p2, p3, .. } => Some(Self::Bend { pts: [p1, p2, p3] }),
+            ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => Some(Self::Otsu { pts: [p1, p2, p3] }),
             ExpandedStroke::CubicCurve {
                 p1, p2, p3, p4, ..
-            } => Self::Cubic {
+            } => Some(Self::Cubic {
                 pts: [p1, p2, p3, p4],
-            },
+            }),
             ExpandedStroke::VertSweep {
                 p1, p2, p3, p4, ..
-            } => Self::VertSweep {
+            } => Some(Self::VertSweep {
                 pts: [p1, p2, p3, p4],
-            },
+            }),
+            ExpandedStroke::FillShape { .. } => None,
         }
     }
 
@@ -318,7 +319,10 @@ pub fn analyze_expanded_strokes(
     raw_component_count: usize,
     has_fractional_coords: bool,
 ) -> NaturalnessReport {
-    let geoms: Vec<StrokeGeom> = strokes.iter().map(StrokeGeom::from_expanded).collect();
+    let geoms: Vec<StrokeGeom> = strokes
+        .iter()
+        .filter_map(StrokeGeom::try_from_expanded)
+        .collect();
     let n = geoms.len();
     let mut summary = NaturalnessSummary::default();
     let mut defects = Vec::new();

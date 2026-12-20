@@ -496,6 +496,23 @@ impl MinchoMasterRenderer {
                 finish_crossbar_changed: 0,
             };
         }
+        if strokes.iter().any(|s| s.is_cutout()) {
+            let static_path =
+                crate::geometry::render_stylist_strokes(&self.params, strokes, true)
+                    .or_else(|_| {
+                        crate::geometry::render_stylist_strokes(&self.params, strokes, false)
+                    })
+                    .unwrap_or_default();
+            return MultiMasterGlyph {
+                weights,
+                default_index: DEFAULT_MASTER_INDEX,
+                paths: vec![static_path; m_count],
+                fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
 
         let cfg = DensityConfig::from_mincho(&self.params);
         let (analyzed, topo, _) = analyze_strokes_with_topology(strokes, &cfg);
@@ -575,7 +592,11 @@ impl MinchoMasterRenderer {
                 crate::preserve::enforce_synced(&base, std::mem::take(&mut per_master_strokes[3]), 1);
         }
 
-        let framing = self.params.framing_affine_for_topology(&topo);
+        let framing = if crate::geometry::is_edge_tiling_fill_glyph(strokes) {
+            kurbo::Affine::IDENTITY
+        } else {
+            self.params.framing_affine_for_topology(&topo)
+        };
         for strokes_m in &mut per_master_strokes {
             for p in strokes_m {
                 if !p.is_empty() {
@@ -683,6 +704,23 @@ impl GothicMasterRenderer {
                 finish_crossbar_changed: 0,
             };
         }
+        if strokes.iter().any(|s| s.is_cutout()) {
+            let static_path =
+                crate::geometry::render_stylist_strokes(&self.params, strokes, true)
+                    .or_else(|_| {
+                        crate::geometry::render_stylist_strokes(&self.params, strokes, false)
+                    })
+                    .unwrap_or_default();
+            return MultiMasterGlyph {
+                weights,
+                default_index: DEFAULT_MASTER_INDEX,
+                paths: vec![static_path; m_count],
+                fallback_parts: 0,
+                finish_terminals_changed: 0,
+                finish_feet_changed: 0,
+                finish_crossbar_changed: 0,
+            };
+        }
 
         let analyzed_by_master: Vec<_> = self
             .master_params
@@ -714,7 +752,11 @@ impl GothicMasterRenderer {
             }
         }
 
-        let framing = self.params.framing_affine_for_topology(&topo);
+        let framing = if crate::geometry::is_edge_tiling_fill_glyph(strokes) {
+            kurbo::Affine::IDENTITY
+        } else {
+            self.params.framing_affine_for_topology(&topo)
+        };
         for p in &mut combined_paths {
             if !p.is_empty() {
                 p.apply_affine(framing);
@@ -913,6 +955,47 @@ mod tests {
             assert!(total_terminals > 0, "expected terminal changes for {mode:?}");
             assert!(total_feet > 0, "expected feet changes for {mode:?}");
             assert!(total_crossbars > 0, "expected crossbar changes for {mode:?}");
+        }
+    }
+
+    #[test]
+    fn fill_shape_and_cutout_masters_are_compatible_and_edge_tiling() {
+        let mincho = MinchoMasterRenderer::new(MinchoParams::default());
+        let gothic = GothicMasterRenderer::new(GothicParams::default());
+        // BoxDrawing edge-tiling rect + polygon + ellipse
+        let kage_box = "0:96:0:0:95.5:200:104.5$0:96:0:95.5:0:104.5:200";
+        let kage_poly = "0:96:2:100:10:190:180:10:180$0:96:1:60:60:140:140";
+        // Negative circled digit 8-like shape (two overlapping bars + ellipse cutout)
+        let kage_cutout =
+            "1:0:0:80:50:120:50$1:0:0:80:100:120:100$1:0:0:80:150:120:150$1:0:0:80:50:80:150$1:0:0:120:50:120:150$0:94:1:12:12:188:188";
+
+        for kage in [kage_box, kage_poly, kage_cutout] {
+            let strokes = expand_kage(&MemoryGlyphStore::new(), kage, 12).strokes;
+            let mm = mincho.render_masters(&strokes);
+            let gm = gothic.render_masters(&strokes);
+            assert_eq!(mm.paths.len(), 4);
+            assert_eq!(gm.paths.len(), 4);
+            for idx in 0..4 {
+                assert!(paths_are_compatible(&mm.paths[1], &mm.paths[idx]));
+                assert!(paths_are_compatible(&gm.paths[1], &gm.paths[idx]));
+            }
+            if kage == kage_box {
+                let mb = mm.paths[1].bounding_box();
+                let gb = gm.paths[1].bounding_box();
+                assert!((mb.x0 - 0.0).abs() < 1e-4 && (mb.x1 - 200.0).abs() < 1e-4);
+                assert!((mb.y0 - 0.0).abs() < 1e-4 && (mb.y1 - 200.0).abs() < 1e-4);
+                assert!((gb.x0 - 0.0).abs() < 1e-4 && (gb.x1 - 200.0).abs() < 1e-4);
+                assert!((gb.y0 - 0.0).abs() < 1e-4 && (gb.y1 - 200.0).abs() < 1e-4);
+            }
+            if kage == kage_cutout {
+                let ms = crate::boolean::inspect_outline(&mm.paths[1]);
+                let gs = crate::boolean::inspect_outline(&gm.paths[1]);
+                // Outer black disc + 2 inner white counter islands ("8" holes) => outer_contours >= 3
+                assert!(ms.outer_contours >= 3, "mincho cutout stats: {ms:?}");
+                assert!(ms.hole_contours >= 1, "mincho cutout stats: {ms:?}");
+                assert!(gs.outer_contours >= 3, "gothic cutout stats: {gs:?}");
+                assert!(gs.hole_contours >= 1, "gothic cutout stats: {gs:?}");
+            }
         }
     }
 }
