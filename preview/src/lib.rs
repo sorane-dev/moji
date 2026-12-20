@@ -1,5 +1,6 @@
 #[cfg(feature = "editorial-preview")]
 mod editorial;
+mod font_subset;
 mod mcp;
 mod page;
 mod search_api;
@@ -245,7 +246,7 @@ pub async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response>
                 .get("Content-Type")?
                 .is_some_and(|value| value.starts_with("text/html"));
             let policy = if is_html {
-                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+                "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
             } else {
                 "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
             };
@@ -289,6 +290,14 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         if path == "/sitemap.xml" || path.starts_with("/sitemap/") {
             return prevent_indexing(Response::error("ページが見つかりません。", 404)?);
         }
+    }
+    if path == "/api/v1/font/subset" {
+        if request.method() != Method::Get {
+            let mut response = Response::error("GET only", 405)?;
+            response.headers_mut().set("Allow", "GET")?;
+            return Ok(response);
+        }
+        return prevent_indexing(font_subset::handle_subset(&env, &url).await?);
     }
     if path == "/mcp/search" {
         let db = env.d1("DB")?;
@@ -471,8 +480,9 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         ))?);
     }
     if input.is_empty() && !api {
+        let empty_pua = std::collections::BTreeMap::new();
         return prevent_indexing(Response::from_html(page::render(
-            &input, &view, None, None, None, None, None,
+            &input, &view, None, None, None, None, None, &empty_pua,
         ))?);
     }
     if !api && permalink.is_none() {
@@ -530,8 +540,9 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         return if api {
             prevent_indexing(Response::error(message, 400)?)
         } else {
+            let empty_pua = std::collections::BTreeMap::new();
             prevent_indexing(
-                Response::from_html(page::render(&input, &view, None, None, None, Some(message), None))?
+                Response::from_html(page::render(&input, &view, None, None, None, Some(message), None, &empty_pua))?
                     .with_status(if permalink.is_some() { 404 } else { 400 }),
             )
         };
@@ -571,6 +582,37 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     } else {
         None
     };
+    let mut gj_codes = Vec::new();
+    if result.identifier.namespace == "gj" {
+        gj_codes.push(result.identifier.value.clone());
+    }
+    for member in &result.cluster {
+        if member.starts_with("GJ") {
+            gj_codes.push(member.clone());
+        }
+    }
+    for rel in &result.relations {
+        if rel.subject_namespace == "gj" {
+            gj_codes.push(rel.subject_value.clone());
+        }
+        if rel.object_namespace.as_deref() == Some("gj")
+            && let Some(val) = &rel.object_value
+        {
+            gj_codes.push(val.clone());
+        }
+    }
+    let mut gj_pua_map =
+        search_api::load_gj_pua_map(&db, &selected.publication_key, &gj_codes).await;
+    for rel in &result.relations {
+        if rel.kind == "provisional_encoding"
+            && rel.subject_namespace == "gj"
+            && let Some(pua) = &rel.object_value
+        {
+            gj_pua_map
+                .entry(rel.subject_value.clone())
+                .or_insert_with(|| pua.clone());
+        }
+    }
     let show_unicode_glyph = permalink.is_some() && result.identifier.namespace == "unicode";
     let message =
         (!found && !show_unicode_glyph).then_some("この版に該当する文字・図形の記録はありません。");
@@ -582,6 +624,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         other.as_ref(),
         message,
         canonical.as_deref(),
+        &gj_pua_map,
     ))?
     .with_status(if found || show_unicode_glyph {
         200

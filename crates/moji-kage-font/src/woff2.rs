@@ -392,6 +392,60 @@ where
     Ok(sfnt)
 }
 
+/// Pure-Rust RFC 7932 uncompressed Brotli stream encoder for zero-dependency WASM WOFF2 packing.
+fn brotli_uncompressed(data: &[u8]) -> Vec<u8> {
+    struct BitWriter {
+        bytes: Vec<u8>,
+        cur: u64,
+        bits: u8,
+    }
+    impl BitWriter {
+        fn push(&mut self, val: u32, count: u8) {
+            self.cur |= u64::from(val) << self.bits;
+            self.bits += count;
+            while self.bits >= 8 {
+                self.bytes.push(self.cur as u8);
+                self.cur >>= 8;
+                self.bits -= 8;
+            }
+        }
+        fn align_byte(&mut self) {
+            if self.bits > 0 {
+                self.bytes.push(self.cur as u8);
+                self.cur = 0;
+                self.bits = 0;
+            }
+        }
+    }
+
+    let mut bw = BitWriter {
+        bytes: Vec::with_capacity(data.len() + 32),
+        cur: 0,
+        bits: 0,
+    };
+    bw.push(0, 1); // WBITS = 16
+    for chunk in data.chunks(65_536) {
+        bw.push(0, 1); // ISLAST = 0
+        bw.push(0, 2); // MNIBBLES = 4 nibbles (16 bits)
+        bw.push((chunk.len() - 1) as u32, 16); // MLEN - 1
+        bw.push(1, 1); // ISUNCOMPRESSED = 1
+        bw.align_byte();
+        bw.bytes.extend_from_slice(chunk);
+    }
+    // Final empty last block (ISLAST=1, ISLASTEMPTY=1)
+    bw.push(1, 1);
+    bw.push(1, 1);
+    bw.align_byte();
+    bw.bytes
+}
+
+/// Package a single-face OpenType/TrueType SFNT into WOFF2 using an uncompressed RFC 7932 Brotli
+/// stream. Intended for small on-the-fly dynamic subsets inside WASM/Workers where zero extra
+/// compression dependencies are preferred (Brotli framing overhead is only a few bytes).
+pub fn pack_woff2_uncompressed(sfnt: &[u8]) -> Result<Vec<u8>, FontBuildError> {
+    pack_woff2_with_compressor(sfnt, |raw| Ok(brotli_uncompressed(raw)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,57 +453,6 @@ mod tests {
     use crate::metrics::FontMetrics;
     use crate::variable::{VariableFontSpec, VariableGlyphEntry};
     use kurbo::BezPath;
-
-    /// Pure-Rust RFC 7932 uncompressed Brotli stream encoder for zero-dep container roundtrip tests.
-    fn brotli_uncompressed(data: &[u8]) -> Vec<u8> {
-        // Emit WBITS=16 (3-bit window header 0b001 = LSB first bit stream `0`? Actually 1 bit `0` -> WBITS=16!)
-        // In RFC 7932 Section 9.1: WBITS single bit `0` = WBITS 16.
-        // Meta-block header: ISLAST (1 bit), ISLASTEMPTY (if ISLAST=1), MNIBBLES (2 bits = 0 => 4 nibbles),
-        // MLEN-1 (16 bits), ISUNCOMPRESSED (if not last: 1 bit = 1). Then pad to byte boundary, raw bytes!
-        struct BitWriter {
-            bytes: Vec<u8>,
-            cur: u64,
-            bits: u8,
-        }
-        impl BitWriter {
-            fn push(&mut self, val: u32, count: u8) {
-                self.cur |= u64::from(val) << self.bits;
-                self.bits += count;
-                while self.bits >= 8 {
-                    self.bytes.push(self.cur as u8);
-                    self.cur >>= 8;
-                    self.bits -= 8;
-                }
-            }
-            fn align_byte(&mut self) {
-                if self.bits > 0 {
-                    self.bytes.push(self.cur as u8);
-                    self.cur = 0;
-                    self.bits = 0;
-                }
-            }
-        }
-
-        let mut bw = BitWriter {
-            bytes: Vec::with_capacity(data.len() + 32),
-            cur: 0,
-            bits: 0,
-        };
-        bw.push(0, 1); // WBITS = 16
-        for chunk in data.chunks(65_536) {
-            bw.push(0, 1); // ISLAST = 0
-            bw.push(0, 2); // MNIBBLES = 4 nibbles (16 bits)
-            bw.push((chunk.len() - 1) as u32, 16); // MLEN - 1
-            bw.push(1, 1); // ISUNCOMPRESSED = 1
-            bw.align_byte();
-            bw.bytes.extend_from_slice(chunk);
-        }
-        // Final empty last block (ISLAST=1, ISLASTEMPTY=1)
-        bw.push(1, 1);
-        bw.push(1, 1);
-        bw.align_byte();
-        bw.bytes
-    }
 
     #[test]
     fn uint_base128_roundtrips_edge_values_and_rejects_malformed() {

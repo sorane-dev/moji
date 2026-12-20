@@ -164,3 +164,75 @@ td small { display: block; overflow-wrap: anywhere; }
   .glyph-tile.charset-entry { min-width: 3rem; padding: .28rem .35rem; }
   .tile-glyph { font-size: 1.35rem; }
 }
+
+/* Bunsen Mincho dynamic WOFF2 subset glyphs */
+.bunsen-glyph, [data-bunsen-glyph], .specimen, .tile-glyph, .vg-glyph {
+  font-family: "BunsenMinchoSubset", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+.hentaigana-glyph { font-size: 1.6rem; line-height: 1.2; text-align: center; min-width: 2.2rem; }
+
+/* Interactive variant relationship graph (gjs-style force-directed SVG) */
+.variant-graph-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: .6rem; margin-bottom: .5rem;
+}
+.variant-graph-header h2 { margin: 0; }
+.variant-graph-controls { display: flex; align-items: center; gap: .45rem; }
+.variant-graph-controls label { margin: 0; font-size: .86rem; }
+.variant-graph-controls select { min-height: 2.1rem; padding: .2rem .5rem; width: auto; }
+.variant-graph-status { margin-bottom: .45rem; }
+.variant-graph-canvas {
+  position: relative; width: 100%; border: 1px solid var(--line);
+  border-radius: .45rem; background: #fafaf6; overflow: hidden;
+}
+.variant-graph-svg { display: block; width: 100%; height: auto; touch-action: none; }
+.vg-edge { stroke: #6b7670; stroke-width: 2; stroke-opacity: .72; fill: none; cursor: pointer; }
+.vg-edge:hover, .vg-edge:focus, .vg-edge.is-active { stroke-width: 4; stroke-opacity: 1; }
+.vg-edge--japanese_new_form { stroke: #1e6b45; }
+.vg-edge--semantic_variant { stroke: #285d8f; }
+.vg-edge--specialized_semantic_variant { stroke: #4b7bb0; }
+.vg-edge--traditional_variant { stroke: #8c4a27; }
+.vg-edge--simplified_variant { stroke: #b86a35; }
+.vg-edge--compatibility_variant { stroke: #6c4ea0; stroke-dasharray: 5 3; }
+.vg-edge--variant_equivalent { stroke: #3d7a74; }
+.vg-edge--gj_substitution { stroke: #3b4f5e; }
+.vg-edge--gj_approximation { stroke: #5a7182; stroke-dasharray: 6 4; }
+.vg-edge--mj_substitution { stroke: #8c6d23; }
+.vg-edge--mj_approximation { stroke: #b08d38; stroke-dasharray: 6 4; }
+.vg-edge--shrink { stroke: #7f6055; stroke-dasharray: 3 3; }
+.vg-arrow-head { fill: #5e6a63; }
+
+.vg-node { cursor: pointer; }
+.vg-node:focus { outline: none; }
+.vg-node:focus .vg-circle { stroke: #366a9a; stroke-width: 3; }
+.vg-circle { fill: #fffefb; stroke: #8b9990; stroke-width: 1.5; }
+.vg-node-center .vg-circle { fill: #e7f1ec; stroke: #245641; stroke-width: 3; }
+.vg-node-gj .vg-circle { fill: #eef3f7; stroke: #3b4f5e; }
+.vg-node-mj .vg-circle { fill: #fbf6e8; stroke: #9e7f3a; }
+.vg-glyph {
+  font-size: 20px; fill: #1d2824; text-anchor: middle; dominant-baseline: central;
+  pointer-events: none;
+}
+.vg-node-center .vg-glyph { font-size: 24px; }
+.vg-code {
+  font: 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  fill: #4e5f54; text-anchor: middle; pointer-events: none;
+}
+.variant-graph-detail { min-height: 1.4em; margin: .5rem 0 .25rem; }
+.variant-graph-legend {
+  display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .82rem; color: var(--muted);
+}
+.variant-graph-legend-item { display: inline-flex; align-items: center; gap: .35rem; }
+.variant-graph-legend-swatch { display: inline-block; width: 1.25rem; height: 0; border-top: 3px solid #6b7670; }
+.variant-graph-legend-swatch--japanese_new_form { border-top-color: #1e6b45; }
+.variant-graph-legend-swatch--semantic_variant { border-top-color: #285d8f; }
+.variant-graph-legend-swatch--specialized_semantic_variant { border-top-color: #4b7bb0; }
+.variant-graph-legend-swatch--traditional_variant { border-top-color: #8c4a27; }
+.variant-graph-legend-swatch--simplified_variant { border-top-color: #b86a35; }
+.variant-graph-legend-swatch--compatibility_variant { border-top-color: #6c4ea0; border-top-style: dashed; }
+.variant-graph-legend-swatch--variant_equivalent { border-top-color: #3d7a74; }
+.variant-graph-legend-swatch--gj_substitution { border-top-color: #3b4f5e; }
+.variant-graph-legend-swatch--gj_approximation { border-top-color: #5a7182; border-top-style: dashed; }
+.variant-graph-legend-swatch--mj_substitution { border-top-color: #8c6d23; }
+.variant-graph-legend-swatch--mj_approximation { border-top-color: #b08d38; border-top-style: dashed; }
+.variant-graph-legend-swatch--shrink { border-top-color: #7f6055; border-top-style: dotted; }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use super::{Detail, Relation, Version, detail_path};
@@ -112,8 +113,34 @@ fn locator_href(relation: &Relation) -> Option<String> {
     Some(uri.into())
 }
 
+fn resolve_glyph_text(
+    namespace: &str,
+    value: &str,
+    gj_pua_map: &BTreeMap<String, String>,
+) -> Option<String> {
+    match namespace {
+        "unicode" | "gj-pua-20260818" => glyph(value),
+        "gj" => gj_pua_map.get(value).and_then(|pua| glyph(pua)),
+        _ => None,
+    }
+}
+
+fn glyph_span(text: &str) -> String {
+    let escaped = escape(text);
+    format!("<span class=\"bunsen-glyph\" data-bunsen-glyph=\"{escaped}\">{escaped}</span>")
+}
+
 pub(super) fn identifier_link(namespace: &str, value: &str, version: Option<&str>) -> String {
-    let name = shown(namespace, value);
+    let empty = BTreeMap::new();
+    identifier_link_with_pua(namespace, value, version, &empty)
+}
+
+pub(super) fn identifier_link_with_pua(
+    namespace: &str,
+    value: &str,
+    version: Option<&str>,
+    gj_pua_map: &BTreeMap<String, String>,
+) -> String {
     let href = if namespace == "gj-pua-20260818" {
         link(value, Some(namespace), version, None)
     } else {
@@ -125,10 +152,14 @@ pub(super) fn identifier_link(namespace: &str, value: &str, version: Option<&str
         }
         escape(&href)
     };
+    let inner = match (namespace, resolve_glyph_text(namespace, value, gj_pua_map)) {
+        ("gj", Some(ch)) => format!("{} {}", glyph_span(&ch), escape(value)),
+        ("unicode" | "gj-pua-20260818", Some(ch)) => glyph_span(&ch),
+        _ => escape(&shown(namespace, value)),
+    };
     format!(
-        "<a class=\"identifier\" href=\"{href}\" title=\"{}\">{}</a>",
+        "<a class=\"identifier\" href=\"{href}\" title=\"{}\">{inner}</a>",
         escape(value),
-        escape(&name)
     )
 }
 
@@ -137,6 +168,7 @@ fn relation_row(
     relation: &Relation,
     version: Option<&str>,
     editorial_base: Option<&str>,
+    gj_pua_map: &BTreeMap<String, String>,
 ) {
     let label = escape(kind(&relation.kind));
     out.push_str("<tr><td>");
@@ -148,17 +180,18 @@ fn relation_row(
     let _ = write!(
         out,
         "</td><td>{}",
-        identifier_link(
+        identifier_link_with_pua(
             &relation.subject_namespace,
             &relation.subject_value,
-            version
+            version,
+            gj_pua_map,
         )
     );
     if let (Some(scope), Some(value)) = (&relation.object_namespace, &relation.object_value) {
         let _ = write!(
             out,
             " <span aria-label=\"から\">→</span> {}",
-            identifier_link(scope, value, version)
+            identifier_link_with_pua(scope, value, version, gj_pua_map)
         );
         if scope == "gj-pua-20260818" {
             out.push_str("<small>2026-08-18 版</small>");
@@ -208,7 +241,12 @@ fn relation_row(
     out.push_str("</td></tr>");
 }
 
-fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
+fn cluster(
+    out: &mut String,
+    detail: &Detail,
+    version: Option<&str>,
+    gj_pua_map: &BTreeMap<String, String>,
+) {
     out.push_str("<section class=\"panel\"><h2>異体字クラスタ</h2><p class=\"secondary\"><a href=\"/glossary/#variant\">異体字クラスタとは</a></p>");
     if detail.cluster.is_empty() {
         out.push_str("<p class=\"secondary\">この版にクラスタの記録はありません。</p>");
@@ -231,7 +269,7 @@ fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
             let _ = write!(
                 out,
                 "<li>{} <small>{}</small></li>",
-                identifier_link(ns, member, version),
+                identifier_link_with_pua(ns, member, version, gj_pua_map),
                 escape(member)
             );
         }
@@ -240,7 +278,13 @@ fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
     out.push_str("</section>");
 }
 
-fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Detail) {
+fn difference(
+    out: &mut String,
+    detail: &Detail,
+    version: &Version,
+    other: &Detail,
+    gj_pua_map: &BTreeMap<String, String>,
+) {
     let _ = write!(
         out,
         "<section class=\"panel\" id=\"comparison\"><h2>版の差分</h2><p class=\"secondary\">{}から選択中の版への変更</p>",
@@ -266,7 +310,7 @@ fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Deta
                 "<h3>{label}</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">種別</th><th scope=\"col\">対応</th><th scope=\"col\">出典</th></tr></thead><tbody>"
             );
             for relation in changed {
-                relation_row(out, relation, Some(&to.version), None);
+                relation_row(out, relation, Some(&to.version), None, gj_pua_map);
             }
             out.push_str("</tbody></table></div>");
         }
@@ -292,6 +336,15 @@ fn webmcp_script(editorial: bool) -> &'static str {
     }
 }
 
+fn bunsen_font_script(editorial: bool) -> &'static str {
+    if editorial {
+        ""
+    } else {
+        "<script type=\"module\" src=\"/search/bunsen-font.mjs\"></script>"
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render(
     input: &str,
     view: &VersionView<'_>,
@@ -300,6 +353,7 @@ pub(super) fn render(
     other: Option<&(&Version, Detail)>,
     message: Option<&str>,
     canonical: Option<&str>,
+    gj_pua_map: &BTreeMap<String, String>,
 ) -> String {
     let selected = view.selected;
     let mut out = String::from(concat!(
@@ -365,15 +419,17 @@ pub(super) fn render(
             escape(message)
         );
     }
+    let mut show_variant_graph = false;
     if let Some(detail) = detail.filter(|_| message.is_none()) {
         let id = &detail.identifier;
         let linked_version = view.pinned.then_some(detail.version.as_str());
+        let specimen_glyph = resolve_glyph_text(id.namespace, &id.value, gj_pua_map);
         out.push_str("<section class=\"panel result\">");
-        if id.namespace == "unicode" {
+        if let Some(text) = &specimen_glyph {
+            let escaped = escape(text);
             let _ = write!(
                 out,
-                "<div class=\"specimen\">{}</div>",
-                escape(&shown(id.namespace, &id.value))
+                "<div class=\"specimen bunsen-glyph\" data-bunsen-glyph=\"{escaped}\">{escaped}</div>"
             );
         }
         let _ = write!(
@@ -382,8 +438,8 @@ pub(super) fn render(
             escape(&id.value),
             escape(&selected.label)
         );
-        if id.namespace == "unicode" {
-            out.push_str("<p class=\"secondary\">表示はブラウザーのフォントを使用します。</p>");
+        if specimen_glyph.is_some() {
+            out.push_str("<p class=\"secondary\">字形は文選明朝（Bunsen Mincho）の動的サブセット WOFF2 で表示します。</p>");
         }
         if selected.active == 0 {
             let _ = write!(
@@ -418,7 +474,25 @@ pub(super) fn render(
             ));
             out.push_str("</section>");
         }
-        cluster(&mut out, detail, linked_version);
+        if !view.editorial && (!detail.cluster.is_empty() || !detail.relations.is_empty()) {
+            show_variant_graph = true;
+            let version_attr = linked_version
+                .map(|v| format!(" data-variant-graph-version=\"{}\"", escape(v)))
+                .unwrap_or_default();
+            let _ = write!(
+                out,
+                "<section class=\"panel variant-graph-panel\" id=\"variant-graph-section\" data-variant-graph-id=\"{}\"{version_attr}>\
+                 <div class=\"variant-graph-header\"><h2>異体字関係グラフ</h2>\
+                 <div class=\"variant-graph-controls\"><label for=\"vg-hops\">深さ</label>\
+                 <select id=\"vg-hops\" data-vg-hops><option value=\"1\">1 hop</option><option value=\"2\" selected>2 hops</option><option value=\"3\">3 hops</option></select></div></div>\
+                 <p class=\"secondary variant-graph-status\" data-vg-status role=\"status\">グラフを読み込み中…</p>\
+                 <div class=\"variant-graph-canvas\" data-vg-canvas></div>\
+                 <p class=\"secondary variant-graph-detail\" data-vg-detail></p>\
+                 <div class=\"variant-graph-legend\" data-vg-legend></div></section>",
+                escape(&id.value),
+            );
+        }
+        cluster(&mut out, detail, linked_version, gj_pua_map);
         out.push_str("<section class=\"panel\"><h2>関係と出典</h2>");
         if detail.relations.is_empty() {
             out.push_str("<p class=\"secondary\">この版に対応関係・出典の記録はありません。</p>");
@@ -432,16 +506,21 @@ pub(super) fn render(
                     relation,
                     linked_version,
                     editorial.then_some(detail.version.as_str()),
+                    gj_pua_map,
                 );
             }
             out.push_str("</tbody></table></div>");
         }
         out.push_str("</section>");
         if let Some((version, compared)) = other {
-            difference(&mut out, detail, version, compared);
+            difference(&mut out, detail, version, compared, gj_pua_map);
         }
     }
     out.push_str("</main>");
+    out.push_str(bunsen_font_script(view.editorial));
+    if show_variant_graph {
+        out.push_str("<script type=\"module\" src=\"/search/variant-graph.mjs\"></script>");
+    }
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -518,7 +597,11 @@ pub(super) fn render_list(
                 "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}</small></li>",
                 escape(&href),
                 escape(&item.identifier_value),
-                escape(label),
+                if item.char_text.is_some() {
+                    glyph_span(label)
+                } else {
+                    escape(label)
+                },
                 escape(&item.hex),
                 escape(&meta),
             );
@@ -526,6 +609,7 @@ pub(super) fn render_list(
         out.push_str("</ul>");
     }
     out.push_str("</section></main>");
+    out.push_str(bunsen_font_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -591,7 +675,11 @@ pub(super) fn render_components(
                     out,
                     "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small></li>",
                     escape(&href),
-                    escape(label),
+                    if item.char_text.is_some() {
+                        glyph_span(label)
+                    } else {
+                        escape(label)
+                    },
                     escape(&item.ids_string)
                 );
             }
@@ -633,6 +721,7 @@ pub(super) fn render_components(
     }
 
     out.push_str("</main>");
+    out.push_str(bunsen_font_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -717,13 +806,21 @@ pub(super) fn render_hentaigana(
     if rows.is_empty() {
         out.push_str("<p class=\"secondary\">該当する変体仮名はありませんでした。</p>");
     } else {
-        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">MJ 図形名</th><th scope=\"col\">音価</th><th scope=\"col\">字母</th><th scope=\"col\">Unicode 名・出典</th></tr></thead><tbody>");
+        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">字形</th><th scope=\"col\">図形名</th><th scope=\"col\">音価</th><th scope=\"col\">字母</th><th scope=\"col\">Unicode 名・出典</th></tr></thead><tbody>");
         for r in rows {
             let sk = r
                 .source_kanji_char
                 .as_deref()
-                .or(r.source_kanji_value.as_deref())
-                .unwrap_or("—");
+                .map(glyph_span)
+                .or_else(|| r.source_kanji_value.as_deref().map(escape))
+                .unwrap_or_else(|| "—".to_owned());
+            let glyph_cell = r
+                .glyph_value
+                .as_deref()
+                .and_then(glyph)
+                .map(|g| glyph_span(&g))
+                .unwrap_or_else(|| "—".to_owned());
+            let code_ns = if r.mj_code.starts_with("GJ") { "gj" } else { "mj" };
             let name = r.unicode_name.as_deref().unwrap_or("");
             let ninjal = r
                 .ninjal_url
@@ -733,17 +830,17 @@ pub(super) fn render_hentaigana(
                 .unwrap_or_default();
             let _ = write!(
                 out,
-                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}{ninjal}<small>{}</small></td></tr>",
-                identifier_link("mj", &r.mj_code, None),
+                "<tr><td class=\"hentaigana-glyph\">{glyph_cell}</td><td>{}</td><td>{}</td><td>{sk}</td><td>{}{ninjal}<small>{}</small></td></tr>",
+                identifier_link(code_ns, &r.mj_code, None),
                 escape(&r.sound_value),
-                escape(sk),
                 escape(name),
                 escape(&r.license_layer),
             );
         }
         out.push_str("</tbody></table></div>");
     }
-    out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）</p></section></main>");
+    out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）・デジタル庁 代替マップ 1.0版</p></section></main>");
+    out.push_str(bunsen_font_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out

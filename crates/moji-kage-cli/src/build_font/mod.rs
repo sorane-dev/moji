@@ -1,4 +1,5 @@
 mod latin;
+mod shards;
 mod static_volume;
 mod targets;
 #[cfg(test)]
@@ -8,6 +9,7 @@ mod verify;
 mod vertical;
 
 pub(crate) use targets::{collect_gj_kage_names, collect_mj_kage_names};
+pub use shards::run_build_glyph_shards;
 pub use verify::{run_pack_otc, run_to_woff2, run_verify_font};
 
 use std::collections::{BTreeMap, HashMap, HashSet};

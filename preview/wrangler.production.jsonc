@@ -10,5 +10,9 @@
     "database_name": "moji-public-search",
     "database_id": "4e21e661-748f-4792-aee2-6812eb7c0879",
     "migrations_dir": "../db/migrations"
+  }],
+  "r2_buckets": [{
+    "binding": "FONTS",
+    "bucket_name": "moji-fonts"
   }]
 }

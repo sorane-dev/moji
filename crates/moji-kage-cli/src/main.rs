@@ -468,6 +468,13 @@ enum Command {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         verify: bool,
     },
+    /// Extract compact MJGS binary glyph outline shards from an OTC/OTF for Worker WOFF2 subsetting
+    BuildGlyphShards {
+        #[arg(long)]
+        otc: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Pack multiple standalone `.otf`/`.ttf` faces into an OpenType/TrueType Collection (`.otc`/`.ttc`)
     PackOtc {
         /// Output `.otc`/`.ttc` file path
@@ -1989,6 +1996,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             verify,
         } => {
             build_font::run_to_woff2(&input, out.as_deref(), quality, verify)?;
+        }
+        Command::BuildGlyphShards { otc, out } => {
+            build_font::run_build_glyph_shards(&otc, &out)?;
         }
         Command::PackOtc {
             out,

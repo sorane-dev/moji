@@ -94,7 +94,7 @@ jobs:
           node scripts/score_gj_catalog.mjs
           TEST_REVIEW_SPRITES=1 node --test site/review-engine.test.mjs
       - name: Test the Worker routes
-        run: node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs
+        run: node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs site/bunsen-ui.test.mjs
       - name: Build and test the handwriting search assets
         run: |
           bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
@@ -163,6 +163,11 @@ jobs:
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&
+              verify_page /char/GJ000001 'data-bunsen-glyph' &&
+              verify_page /char/GJ000001 'src="/search/bunsen-font.mjs"' &&
+              verify_page /search?q=%E6%96%8E 'id="variant-graph-section"' &&
+              verify_page /search?q=%E6%96%8E 'src="/search/variant-graph.mjs"' &&
+              test "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$site/api/v1/font/subset?text=%E6%96%8E")" = 200 &&
               verify_page /sitemap.xml '<loc>https://moji.sorane.dev/sitemap/1.xml</loc>' &&
               verify_page /sitemap/1.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
               verify_page /search 'src="/search/webmcp.mjs"' &&

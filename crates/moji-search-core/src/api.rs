@@ -246,6 +246,8 @@ pub struct HentaiganaRow {
     pub koseki_code: Option<String>,
     pub gakujutsu_code: Option<String>,
     pub ninjal_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glyph_value: Option<String>,
     pub license_layer: String,
 }
 
