@@ -94,7 +94,7 @@ jobs:
           node scripts/score_gj_catalog.mjs
           TEST_REVIEW_SPRITES=1 node --test site/review-engine.test.mjs
       - name: Test the Worker routes
-        run: node --test site/worker.test.mjs site/reviews.test.mjs
+        run: node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs
       - name: Build and test the handwriting search assets
         run: |
           bash scripts/build_handwriting_site.sh "$RUNNER_TEMP/moji-originals" --allow-rolling-glyphwiki
@@ -163,7 +163,10 @@ jobs:
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&
-              verify_page /sitemap.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
+              verify_page /sitemap.xml '<loc>https://moji.sorane.dev/sitemap/1.xml</loc>' &&
+              verify_page /sitemap/1.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
+              verify_page /search 'src="/search/webmcp.mjs"' &&
+              verify_page /search/webmcp.mjs 'registerMojiWebMcpTools' &&
               verify_page /robots.txt 'Sitemap: https://moji.sorane.dev/sitemap.xml' &&
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/datasets/variant-clusters/")" = 404 &&
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/kage-drafts")" = 404; then

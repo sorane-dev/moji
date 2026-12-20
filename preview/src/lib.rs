@@ -10,7 +10,9 @@ use worker::{Context, D1Database, Env, Method, Request, Response, Result, event}
 
 const RELATIONS: &str = include_str!("../../db/queries/preview_relations.sql");
 const CLUSTER: &str = include_str!("../../db/queries/preview_cluster.sql");
-const SITEMAP: &str = include_str!("../../db/queries/search_sitemap.sql");
+const SITEMAP_COUNT: &str = include_str!("../../db/queries/search_sitemap_count.sql");
+const SITEMAP_PAGE: &str = include_str!("../../db/queries/search_sitemap_page.sql");
+const SITEMAP_PAGE_SIZE: u64 = 10_000;
 const PUBLIC_ORIGIN: &str = "https://moji.sorane.dev";
 
 #[derive(Serialize, Deserialize)]
@@ -43,9 +45,22 @@ struct Member {
 }
 
 #[derive(Deserialize)]
+struct SitemapCount {
+    total: u64,
+}
+
+#[derive(Deserialize)]
 struct SitemapEntry {
     namespace: String,
     value: String,
+}
+
+fn parse_sitemap_page(path: &str) -> Option<u64> {
+    let rest = path.strip_prefix("/sitemap/")?.strip_suffix(".xml")?;
+    if rest.is_empty() || rest.starts_with('0') || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse::<u64>().ok().filter(|&n| (1..=10_000).contains(&n))
 }
 
 #[derive(Serialize)]
@@ -151,8 +166,42 @@ async fn detail(db: &D1Database, version: &str, id: Identifier) -> Result<Detail
     })
 }
 
-async fn sitemap(db: &D1Database, version: &str) -> Result<Response> {
-    let entries = rows::<SitemapEntry>(db, SITEMAP, &[version]).await?;
+async fn sitemap_index(db: &D1Database, version: &str) -> Result<Response> {
+    let total = rows::<SitemapCount>(db, SITEMAP_COUNT, &[version])
+        .await?
+        .first()
+        .map_or(0, |row| row.total);
+    let pages = total.div_ceil(SITEMAP_PAGE_SIZE);
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for page_num in 1..=pages {
+        let _ = writeln!(
+            xml,
+            "<sitemap><loc>{PUBLIC_ORIGIN}/sitemap/{page_num}.xml</loc></sitemap>"
+        );
+    }
+    xml.push_str("</sitemapindex>\n");
+    let mut response = Response::ok(xml)?;
+    response
+        .headers_mut()
+        .set("Content-Type", "application/xml; charset=utf-8")?;
+    response
+        .headers_mut()
+        .set("Cache-Control", "public, max-age=3600")?;
+    Ok(response)
+}
+
+async fn sitemap_page(db: &D1Database, version: &str, page_num: u64) -> Result<Response> {
+    let Some(offset) = (page_num - 1).checked_mul(SITEMAP_PAGE_SIZE) else {
+        return Response::error("ページが見つかりません。", 404);
+    };
+    let limit = SITEMAP_PAGE_SIZE.to_string();
+    let offset = offset.to_string();
+    let entries = rows::<SitemapEntry>(db, SITEMAP_PAGE, &[version, &limit, &offset]).await?;
+    if entries.is_empty() {
+        return Response::error("ページが見つかりません。", 404);
+    }
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
     );
@@ -174,7 +223,7 @@ async fn sitemap(db: &D1Database, version: &str) -> Result<Response> {
         .set("Content-Type", "application/xml; charset=utf-8")?;
     response
         .headers_mut()
-        .set("Cache-Control", "public, max-age=300")?;
+        .set("Cache-Control", "public, max-age=3600")?;
     Ok(response)
 }
 
@@ -234,7 +283,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 editorial::route(request, db, &url, &actor, solo_enabled).await?,
             );
         }
-        if path == "/sitemap.xml" {
+        if path == "/sitemap.xml" || path.starts_with("/sitemap/") {
             return prevent_indexing(Response::error("ページが見つかりません。", 404)?);
         }
     }
@@ -261,6 +310,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         return Ok(response);
     }
     let permalink = path.strip_prefix("/char/");
+    let sitemap_page_num = parse_sitemap_page(path);
     let is_v1_subroute = path.starts_with("/api/v1/") && path != "/api/v1/search";
     let is_components = path == "/components";
     let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals");
@@ -276,6 +326,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         }
         _ if is_v1_subroute => true,
         _ if permalink.is_some() => false,
+        _ if sitemap_page_num.is_some() => false,
         _ => return Response::error("ページが見つかりません。", 404),
     };
     let parameter = |name: &str| {
@@ -299,7 +350,13 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let versions = rows::<Version>(&db, "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key", &[]).await?;
     if path == "/sitemap.xml" {
         return match versions.iter().find(|version| version.active != 0) {
-            Some(version) => sitemap(&db, &version.publication_key).await,
+            Some(version) => sitemap_index(&db, &version.publication_key).await,
+            None => Response::error("検索版がありません。", 404),
+        };
+    }
+    if let Some(page_num) = sitemap_page_num {
+        return match versions.iter().find(|version| version.active != 0) {
+            Some(version) => sitemap_page(&db, &version.publication_key, page_num).await,
             None => Response::error("検索版がありません。", 404),
         };
     }

@@ -54,6 +54,7 @@ test("the search service receives only the intended paths with the original URL"
     "/api/v1/query?sql=SELECT%201",
     "/char/GJ000001",
     "/sitemap.xml",
+    "/sitemap/1.xml",
   ]) {
     const url = `https://moji.sorane.dev${path}`;
     const response = worker.fetch(new Request(url), { ...environment, SEARCH });

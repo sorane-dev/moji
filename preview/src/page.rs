@@ -284,6 +284,14 @@ fn difference(out: &mut String, detail: &Detail, version: &Version, other: &Deta
     out.push_str("</section>");
 }
 
+fn webmcp_script(editorial: bool) -> &'static str {
+    if editorial {
+        ""
+    } else {
+        "<script type=\"module\" src=\"/search/webmcp.mjs\"></script>"
+    }
+}
+
 pub(super) fn render(
     input: &str,
     view: &VersionView<'_>,
@@ -309,14 +317,16 @@ pub(super) fn render(
     } else {
         out.push_str("<title>文字検索 | moji</title>");
     }
-    out.push_str(concat!(
-        "</head><body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
-        "<section class=\"search-panel\"><h1>文字を探す</h1><form method=\"get\" action=\"/search\">",
-        "<div><label for=\"search\">文字・符号・図形名</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、U+36A2 U+E0100、GJ000001\" value=\"",
-    ));
+    out.push_str("</head><body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main><section class=\"search-panel\"><h1>文字を探す</h1>");
+    if view.editorial {
+        out.push_str("<form method=\"get\" action=\"/search\">");
+    } else {
+        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
+    }
+    out.push_str("<div><label for=\"search\">文字・符号・図形名</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、U+36A2 U+E0100、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" value=\"");
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>",
+        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
         escape(input)
     );
     for version in view.choices {
@@ -431,7 +441,9 @@ pub(super) fn render(
             difference(&mut out, detail, version, compared);
         }
     }
-    out.push_str("</main></body></html>");
+    out.push_str("</main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -447,12 +459,17 @@ pub(super) fn render_list(
         "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
         "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>文字検索 | moji</title></head>",
         "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
-        "<section class=\"search-panel\"><h1>文字を探す</h1><form method=\"get\" action=\"/search\">",
-        "<div><label for=\"search\">文字・符号・図形名・読み・画数・意味</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、13、water、GJ000001\" value=\"",
+        "<section class=\"search-panel\"><h1>文字を探す</h1>",
     ));
+    if view.editorial {
+        out.push_str("<form method=\"get\" action=\"/search\">");
+    } else {
+        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
+    }
+    out.push_str("<div><label for=\"search\">文字・符号・図形名・読み・画数・意味</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、13、water、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" value=\"");
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>",
+        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
         escape(input)
     );
     for version in view.choices {
@@ -508,7 +525,9 @@ pub(super) fn render_list(
         }
         out.push_str("</ul>");
     }
-    out.push_str("</section></main></body></html>");
+    out.push_str("</section></main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -529,12 +548,16 @@ pub(super) fn render_components(
         "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>部品・IDS 逆引き | moji</title></head>",
         "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>部品・IDS 逆引き</span></header><main>",
         "<section class=\"search-panel\"><h1>部品・IDS から探す</h1>",
-        "<form method=\"get\" action=\"/components\">",
-        "<div><label for=\"ids-q\">IDS 式</label><input id=\"ids-q\" name=\"q\" maxlength=\"80\" placeholder=\"例　⿰氵干\" value=\"",
     ));
+    if view.editorial {
+        out.push_str("<form method=\"get\" action=\"/components\">");
+    } else {
+        out.push_str("<form method=\"get\" action=\"/components\" toolname=\"open_component_search\" tooldescription=\"Open the moji component and IDS reverse-lookup page.\" toolautosubmit>");
+    }
+    out.push_str("<div><label for=\"ids-q\">IDS 式</label><input id=\"ids-q\" name=\"q\" maxlength=\"80\" placeholder=\"例　⿰氵干\" toolparamdescription=\"Ideographic Description Sequence expression (e.g. ⿰氵干).\" value=\"");
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"elems\">要素図形 ID（カンマ区切り AND）</label><input id=\"elems\" name=\"elements\" maxlength=\"120\" placeholder=\"例　MJ006357,MJ006368\" value=\"{}\"></div>",
+        "{}\"></div><div><label for=\"elems\">要素図形 ID（カンマ区切り AND）</label><input id=\"elems\" name=\"elements\" maxlength=\"120\" placeholder=\"例　MJ006357,MJ006368\" toolparamdescription=\"Comma-separated component element IDs for AND lookup (e.g. MJ006357,MJ006368).\" value=\"{}\"></div>",
         escape(ids_query),
         escape(elements_query)
     );
@@ -609,7 +632,9 @@ pub(super) fn render_components(
         out.push_str("</section>");
     }
 
-    out.push_str("</main></body></html>");
+    out.push_str("</main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -649,7 +674,9 @@ pub(super) fn render_handwriting(view: &VersionView<'_>) -> String {
         &include_str!("handwriting.html")
             .replace("hidden>", "open>"),
     );
-    out.push_str("</main></body></html>");
+    out.push_str("</main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -666,14 +693,19 @@ pub(super) fn render_hentaigana(
         "<section class=\"search-panel\"><h1>変体仮名を探す</h1>",
     ));
     render_nav(&mut out, "/hentaigana");
+    if view.editorial {
+        out.push_str("<form method=\"get\" action=\"/hentaigana\">");
+    } else {
+        out.push_str("<form method=\"get\" action=\"/hentaigana\" toolname=\"open_hentaigana_search\" tooldescription=\"Open the moji hentaigana search page filtered by phonetic sound (hiragana) or source kanji.\" toolautosubmit>");
+    }
     let _ = write!(
         out,
-        "<form method=\"get\" action=\"/hentaigana\"><div><label for=\"sound\">音価（ひらがな）</label><input id=\"sound\" name=\"sound\" maxlength=\"16\" placeholder=\"例　え\" value=\"{}\"></div>",
+        "<div><label for=\"sound\">音価（ひらがな）</label><input id=\"sound\" name=\"sound\" maxlength=\"16\" placeholder=\"例　え\" toolparamdescription=\"Phonetic sound value in hiragana (e.g. え).\" value=\"{}\"></div>",
         escape(sound)
     );
     let _ = write!(
         out,
-        "<div><label for=\"sk\">字母漢字</label><input id=\"sk\" name=\"source_kanji\" maxlength=\"16\" placeholder=\"例　衣\" value=\"{}\"></div><button type=\"submit\">検索</button></form></section>",
+        "<div><label for=\"sk\">字母漢字</label><input id=\"sk\" name=\"source_kanji\" maxlength=\"16\" placeholder=\"例　衣\" toolparamdescription=\"Source kanji (字母漢字, e.g. 衣).\" value=\"{}\"></div><button type=\"submit\">検索</button></form></section>",
         escape(source_kanji)
     );
     let _ = write!(
@@ -711,7 +743,9 @@ pub(super) fn render_hentaigana(
         }
         out.push_str("</tbody></table></div>");
     }
-    out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）</p></section></main></body></html>");
+    out.push_str("<p class=\"secondary\">出典: IPA / 文字情報技術促進協議会 MJ文字情報一覧表 変体仮名編（CC BY-SA 2.1 JP）</p></section></main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -752,7 +786,9 @@ pub(super) fn render_codemap(
         }
         out.push_str("</tbody></table></div>");
     }
-    out.push_str("</section></main></body></html>");
+    out.push_str("</section></main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
 
@@ -801,6 +837,8 @@ pub(super) fn render_internals(
             t.row_count
         );
     }
-    out.push_str("</tbody></table></div><p class=\"secondary\">グラフ探索（Cypher）は <code>/search/relate-client.mjs</code> から専用 Web Worker 上の <code>@relate/relate-wasm</code>（JSON チェックポイント <code>.rl</code> / スライス JSON）で実行できます。</p></section></main></body></html>");
+    out.push_str("</tbody></table></div><p class=\"secondary\">グラフ探索（Cypher）は <code>/search/relate-client.mjs</code> から専用 Web Worker 上の <code>@relate/relate-wasm</code>（JSON チェックポイント <code>.rl</code> / スライス JSON）で実行できます。</p></section></main>");
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
     out
 }
