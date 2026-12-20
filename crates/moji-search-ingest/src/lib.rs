@@ -7,14 +7,18 @@ pub mod codemap;
 pub mod components;
 pub mod eval_diff;
 pub mod export;
+pub mod gj;
 pub mod hentaigana;
 pub mod ivd;
+pub mod joyo_jinmei;
 pub mod mj_layer;
+pub mod mj_list;
 pub mod relate;
 pub mod schema;
 pub mod ucd;
 pub mod unihan;
 pub mod variants;
+pub mod xlsx;
 
 use std::path::Path;
 
@@ -55,6 +59,7 @@ pub struct BuildReport {
     pub readings: usize,
     pub meanings: usize,
     pub admin_codes: usize,
+    pub ivs_admin_codes: usize,
     pub dict_refs: usize,
     pub ids_entries: usize,
     pub components: usize,
@@ -232,6 +237,11 @@ pub fn build_register(
     // OSS base variants (Mozc / OpenCC / NIJL)
     variants::import_oss_variants(&tx, &opts.publication_key, originals)?;
 
+    // Official base-layer Japanese character lists (常用漢字表, 人名用漢字, 行政事務標準文字 GJ)
+    joyo_jinmei::import_joyo(&tx, &opts.publication_key, originals)?;
+    joyo_jinmei::import_jinmei(&tx, &opts.publication_key, originals)?;
+    gj::import_gj(&tx, &opts.publication_key, originals)?;
+
     // Clusters & transitive closures (respecting variant_cluster_separations)
     variants::build_clusters_and_closures(&tx, &opts.publication_key)?;
 
@@ -245,6 +255,7 @@ pub fn build_register(
 
     // Optional MJ CC BY-SA 2.1 JP layer
     if opts.include_mj_cc_by_sa {
+        mj_list::import_mj_list(&tx, &opts.publication_key, originals)?;
         mj_layer::import_mj_shrinkmaps(&tx, &opts.publication_key, originals)?;
         hentaigana::import_hentaigana(&tx, &opts.publication_key, originals)?;
     }
@@ -266,6 +277,7 @@ pub fn query_counts(conn: &Connection, publication_key: &str) -> Result<BuildRep
         readings: count("search_readings")?,
         meanings: count("search_meanings")?,
         admin_codes: count("search_admin_codes")?,
+        ivs_admin_codes: count("search_ivs_admin_codes")?,
         dict_refs: count("search_dict_refs")?,
         ids_entries: count("search_ids")?,
         components: count("search_components")?,

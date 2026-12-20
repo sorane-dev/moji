@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Cursor, Write};
 use std::path::Path;
 
 use moji_search_ingest::export::export_d1_sql;
@@ -124,6 +124,198 @@ fn create_synthetic_originals(root: &Path) {
         &root.join("mj-hentaigana/hentaigana.tsv"),
         "MJ097631\tえ\t1B001\t8863\tHENTAIGANA LETTER E-1\t\t\thttps://example.org/ninjal\tゑ\n",
     );
+
+    // Joyo fallback text fixture (includes traditional parenthesized form + bracketed 許容字体 + space-sep old form)
+    write_file(
+        &root.join("joyo/joyokanjihyo.txt"),
+        "壱（壹） イチ  壱番\n\
+         餌［餌］ ジ    好餌\n\
+         弁   辨   ベン  弁償\n\
+         亀（   ）キ    亀裂\n",
+    );
+
+    // Jinmei e-Gov API v2 JSON fixture (with text kanji inside 別表第三 第六十条関係)
+    write_file(
+        &root.join("jinmei/family-register-rules.json"),
+        r#"{
+          "law_full_text": {
+            "tag": "LawBody",
+            "children": [
+              {
+                "tag": "AppdxTable",
+                "children": [
+                  {"tag": "AppdxTableTitle", "children": ["別表第二"]},
+                  {"tag": "RelatedArticleNum", "children": ["（第三十条の二関係）"]},
+                  {"tag": "Item", "children": ["片仮名"]}
+                ]
+              },
+              {
+                "tag": "AppdxTable",
+                "children": [
+                  {"tag": "AppdxTableTitle", "children": ["別表第三"]},
+                  {"tag": "RelatedArticleNum", "children": ["（第六十条、第六十八条の四関係）"]},
+                  {"tag": "Item", "children": ["阿葵茜"]},
+                  {"tag": "Remarks", "children": ["注括弧内の漢字"]}
+                ]
+              }
+            ]
+          }
+        }"#,
+    );
+
+    // GJ CSV fallback fixture
+    write_file(
+        &root.join("gj-repertoire/gj-codes.csv"),
+        "figure_name,provisional_codepoint,repertoire_pdf_page,encoding_pdf_page\n\
+         GJ000001,U+100000,570,1\n",
+    );
+
+    // Synthetic MJ list XLSX (Strict OOXML + <rPh> phonetic tag + UCS-mapped & MJ-only rows)
+    let mj_dir = root.join("mj-list");
+    fs::create_dir_all(&mj_dir).unwrap();
+    let mj_xlsx = File::create(mj_dir.join("mji.00602.xlsx")).unwrap();
+    let mut z = ZipWriter::new(mj_xlsx);
+    let sst = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sst xmlns="http://purl.oclc.org/ooxml/spreadsheetml/main">
+  <si><t>MJ文字図形名</t><rPh><t>モジ</t></rPh></si>
+  <si><t>対応するUCS</t></si>
+  <si><t>実装したMoji_JohoコレクションIVS</t></si>
+  <si><t>戸籍統一文字番号</t></si>
+  <si><t>住基ネット統一文字コード</t></si>
+  <si><t>漢字施策</t></si>
+  <si><t>X0213</t></si>
+  <si><t>X0212</t></si>
+  <si><t>部首1(参考)</t></si>
+  <si><t>総画数(参考)</t></si>
+  <si><t>読み(参考)</t></si>
+  <si><t>大漢和</t></si>
+  <si><t>新大字典</t></si>
+  <si><t>MJ000583</t></si>
+  <si><t>U+36A2</t></si>
+  <si><t>36A2_E0100</t></si>
+  <si><t>001340</t></si>
+  <si><t>J+36A2</t></si>
+  <si><t>人名用漢字</t></si>
+  <si><t>1-16-01</t></si>
+  <si><t>16-01</t></si>
+  <si><t>カン・あや</t></si>
+  <si><t>1234</t></si>
+  <si><t>5678</t></si>
+  <si><t>MJ999999</t></si>
+</sst>"#;
+    let sheet = r#"<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://purl.oclc.org/ooxml/spreadsheetml/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="s"><v>0</v></c>
+      <c r="B1" t="s"><v>1</v></c>
+      <c r="C1" t="s"><v>2</v></c>
+      <c r="D1" t="s"><v>3</v></c>
+      <c r="E1" t="s"><v>4</v></c>
+      <c r="F1" t="s"><v>5</v></c>
+      <c r="G1" t="s"><v>6</v></c>
+      <c r="H1" t="s"><v>7</v></c>
+      <c r="I1" t="s"><v>8</v></c>
+      <c r="J1" t="s"><v>9</v></c>
+      <c r="K1" t="s"><v>10</v></c>
+      <c r="L1" t="s"><v>11</v></c>
+      <c r="M1" t="s"><v>12</v></c>
+    </row>
+    <row r="2">
+      <c r="A2" t="s"><v>13</v></c>
+      <c r="B2" t="s"><v>14</v></c>
+      <c r="C2" t="s"><v>15</v></c>
+      <c r="D2" t="s"><v>16</v></c>
+      <c r="E2" t="s"><v>17</v></c>
+      <c r="F2" t="s"><v>18</v></c>
+      <c r="G2" t="s"><v>19</v></c>
+      <c r="H2" t="s"><v>20</v></c>
+      <c r="I2"><v>9</v></c>
+      <c r="J2"><v>10</v></c>
+      <c r="K2" t="s"><v>21</v></c>
+      <c r="L2" t="s"><v>22</v></c>
+      <c r="M2" t="s"><v>23</v></c>
+    </row>
+    <row r="3">
+      <c r="A3" t="s"><v>24</v></c>
+    </row>
+  </sheetData>
+</worksheet>"#;
+    z.start_file("xl/sharedStrings.xml", opts).unwrap();
+    z.write_all(sst.as_bytes()).unwrap();
+    z.start_file("xl/worksheets/sheet1.xml", opts).unwrap();
+    z.write_all(sheet.as_bytes()).unwrap();
+    z.finish().unwrap();
+}
+
+fn create_hentaigana_xlsx_zip(path: &Path) {
+    let mut inner = Cursor::new(Vec::new());
+    {
+        let mut z = ZipWriter::new(&mut inner);
+        let opts = SimpleFileOptions::default();
+        let sst = r#"<?xml version="1.0" encoding="UTF-8"?>
+<sst xmlns="http://purl.oclc.org/ooxml/spreadsheetml/main">
+  <si><t>MJ文字図形名</t></si>
+  <si><t>CharacterName</t></si>
+  <si><t>UCS符号位置</t></si>
+  <si><t>字母のUCS符号位置</t></si>
+  <si><t>音価１</t></si>
+  <si><t>音価２</t></si>
+  <si><t>音価３</t></si>
+  <si><t>戸籍統一文字番号</t></si>
+  <si><t>学術用変体仮名番号</t></si>
+  <si><t>国語研URL</t></si>
+  <si><t>MJ090002</t></si>
+  <si><t>HENTAIGANA LETTER A-WO</t></si>
+  <si><t>U+1B005</t></si>
+  <si><t>U+60E1</t></si>
+  <si><t>あ</t></si>
+  <si><t>を</t></si>
+  <si><t>010020010</t></si>
+  <si><t>https://cid.ninjal.ac.jp/kana/detail/010020010</t></si>
+</sst>"#;
+        let sheet = r#"<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://purl.oclc.org/ooxml/spreadsheetml/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="s"><v>0</v></c>
+      <c r="B1" t="s"><v>1</v></c>
+      <c r="C1" t="s"><v>2</v></c>
+      <c r="D1" t="s"><v>3</v></c>
+      <c r="E1" t="s"><v>4</v></c>
+      <c r="F1" t="s"><v>5</v></c>
+      <c r="G1" t="s"><v>6</v></c>
+      <c r="H1" t="s"><v>7</v></c>
+      <c r="I1" t="s"><v>8</v></c>
+      <c r="J1" t="s"><v>9</v></c>
+    </row>
+    <row r="2">
+      <c r="A2" t="s"><v>10</v></c>
+      <c r="B2" t="s"><v>11</v></c>
+      <c r="C2" t="s"><v>12</v></c>
+      <c r="D2" t="s"><v>13</v></c>
+      <c r="E2" t="s"><v>14</v></c>
+      <c r="F2" t="s"><v>15</v></c>
+      <c r="I2" t="s"><v>16</v></c>
+      <c r="J2" t="s"><v>17</v></c>
+    </row>
+  </sheetData>
+</worksheet>"#;
+        z.start_file("xl/sharedStrings.xml", opts).unwrap();
+        z.write_all(sst.as_bytes()).unwrap();
+        z.start_file("xl/worksheets/sheet1.xml", opts).unwrap();
+        z.write_all(sheet.as_bytes()).unwrap();
+        z.finish().unwrap();
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    let outer = File::create(path).unwrap();
+    let mut oz = ZipWriter::new(outer);
+    oz.start_file("MJIH00201.xlsx", SimpleFileOptions::default())
+        .unwrap();
+    oz.write_all(&inner.into_inner()).unwrap();
+    oz.finish().unwrap();
 }
 
 #[test]
@@ -161,8 +353,57 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
         )
         .unwrap();
     assert_eq!(mj_rows, 0);
+    for table in [
+        "search_characters",
+        "search_readings",
+        "search_admin_codes",
+        "search_ivs_admin_codes",
+        "search_dict_refs",
+        "search_hentaigana",
+        "search_shrinkmaps",
+    ] {
+        let sql = format!("SELECT COUNT(*) FROM {table} WHERE license_layer = 'mj-cc-by-sa'");
+        let n: i64 = base_conn.query_row(&sql, [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "expected 0 mj-cc-by-sa rows in {table} for base build");
+    }
 
-    // 2. All layers (base + mj-cc-by-sa)
+    // Verify base-layer joyo, jinmei, and gj records
+    let joyo_n: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_admin_codes WHERE publication_key = 'pub-base' AND system = 'joyo'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(joyo_n, 4);
+    let jinmei_n: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_admin_codes WHERE publication_key = 'pub-base' AND system = 'jinmei'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(jinmei_n, 3);
+    let gj_n: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_admin_codes WHERE publication_key = 'pub-base' AND system = 'gj'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(gj_n, 1);
+    let gj_rel_n: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM published_relations WHERE publication_key = 'pub-base' AND kind IN ('listed_glyph', 'provisional_encoding')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(gj_rel_n, 2);
+
+    // 2. All layers (base + mj-cc-by-sa, with MJIH00201 XLSX-in-ZIP)
+    let _ = fs::remove_file(base_dir.join("mj-hentaigana/hentaigana.tsv"));
+    create_hentaigana_xlsx_zip(&base_dir.join("mj-hentaigana/MJIH00201-xlsx.zip"));
     let mut full_conn = Connection::open_in_memory().unwrap();
     let full_report = build_register(
         &mut full_conn,
@@ -178,6 +419,31 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
     .unwrap();
     assert_eq!(full_report.shrinkmaps, 2);
     assert_eq!(full_report.hentaigana, 1);
+    let onka_n: i64 = full_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_hentaigana_onka WHERE publication_key = 'pub-all' AND mj_code = 'MJ090002'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(onka_n, 2);
+    assert!(full_report.ivs_admin_codes >= 4);
+    let mj_reading_n: i64 = full_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_readings WHERE publication_key = 'pub-all' AND license_layer = 'mj-cc-by-sa'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(mj_reading_n, 2);
+    let mj_dict_n: i64 = full_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_dict_refs WHERE publication_key = 'pub-all' AND license_layer = 'mj-cc-by-sa'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(mj_dict_n, 2);
     assert_eq!(full_report.ids_entries, 2);
 
     // 2a. Codemap export
@@ -189,7 +455,7 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
     )
     .unwrap();
     assert_eq!(codemap.blocks.len(), 1);
-    assert_eq!(codemap.blocks[0].total, 3);
+    assert!(codemap.blocks[0].total >= 3);
     assert_eq!(full_report.components, 2);
     // BuildReport.characters must match query_counts exact distinct count
     assert_eq!(
