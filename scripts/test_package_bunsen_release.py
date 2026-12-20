@@ -517,6 +517,38 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("0.965", notes)
         self.assertIn("2,333", notes)
 
+    def test_v070_release_notes_highlight_ai_gj_needs_review_and_p0_cleanup(self):
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.7.0",
+            short_ver="v0.7.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v10-bunsen",
+                "gothic_preset": "gothic-v6-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+            ai_gj={
+                "phase": "GJ-2026-12-20.3",
+                "total": 2709,
+                "high_confidence": 2656,
+                "needs_review": 53,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.8620,
+            },
+        )
+        self.assertIn("v0.7.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.6.0 主な品質・設計改善", notes)
+        self.assertIn("GJ-2026-12-20.3", notes)
+        self.assertIn("2,656", notes)
+        self.assertIn("98.0%", notes)
+        self.assertIn("5 (0.2%)", notes)
+        self.assertIn("0.977", notes)
+        self.assertIn("mincho-v10-bunsen", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

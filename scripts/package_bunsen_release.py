@@ -644,7 +644,15 @@ def render_release_notes(
 
     highlights_section = ""
     meta = build_meta or {}
-    if (
+    if short_ver.startswith("v0.7"):
+        highlights_section = (
+            "\n### v0.7.0 主な品質・設計改善\n"
+            "- **Wave 1 — `NeedsReview` 局所ブロブ最適化・部品全体整列 (`GJ-2026-12-20.1` / PR #110)**: ブロブ連動 Pass 5・大域アフィン整列・`99:` 部品ボックス全体整列・外枠連動移動を導入し、`NeedsReview` **`376 -> 202` (`-46.3%`)**、`HighConfidence` **`2,333 (86.1%) -> 2,507 (92.5%)` (`+174`)**、`P0_defect` `120 -> 113 (4.2%)`、`CLEAN` `1,782 -> 1,797 (66.3%)`。\n"
+            "- **Wave 2 — P0 自然さ欠陥の徹底除去 (`GJ-2026-12-20.2` / PR #112)**: 選択的部品展開による鱗・埋没パッチ除去、鋭角折れ・180° 折り返し・暴走三次曲線修復、再研磨付き粘着 P0 修復を追加し、`P0_defect` を **`113 (4.2%) -> 8 (0.3%)` (`-92.9%`)**（人間 GW `1.6%` の `1/5`）へ激減。`interior_uroko 2 -> 0`、`split_bar_uroko 1 -> 0`、`hairpin_or_loop 15 -> 1`、`buried_patch 95 -> 7`、`HighConfidence` **`2,507 -> 2,604 (96.1%)`**、`NeedsReview` **`202 -> 105`**、`CLEAN` `1,797 -> 1,873 (69.1%)`。\n"
+            "- **Wave 3 — 残存難文字・草書／変体仮名ブラッシュアップ (`GJ-2026-12-20.3` / PR #115)**: ペア `narrow` 探索・外枠スケーリング・`IoU < 0.78` 部品整列 & Pass 3 スケルトン再生成・再帰 De Casteljau 三次曲線分割（`push_cubic_safe`）を導入し、最後のヘアピン（`GJ000598`）を解消。累計で `HighConfidence` **`2,333 (86.1%) -> 2,656 / 2,709 (98.0%)`**、`NeedsReview` **`376 -> 53` (`-85.9%`)**、`P0_defect` **`120 (4.4%) -> 5 (0.2%)` (`-95.8%`、人間 GW `1.6%` の `1/8`)**、`hairpin_or_loop 16 -> 0`・`interior_uroko 2 -> 0`・`split_bar_uroko 1 -> 0`・`reversed_strokes = 0`・`illegal_horiz_orn = 0`・`micro_patch = 0`、`buried_patch 101 -> 5 (0.2%)`、`CLEAN` **`1,782 (65.8%) -> 1,877 (69.3%)`**、平均 `naturalness_score` **`0.965 -> 0.977`**（人間 GW `0.989`）、`gothic_invalid = 0`・`topology_errors = 0`。\n"
+            "- **v0.6.0 からの基盤継承**: 明朝 `mincho-v10-bunsen`（仮名筆致モジュレーション・欧文バランス・`RibbonCap::Round` ピンチスパイク根絶・4 ウェイト校正）・`bunsen-aesthetic` 47 部首プロファイル・ゴシック `gothic-v6-bunsen`・CFF1/CFF2 VF `vsindex=0/1` 圧縮・GPOS・7 軸品質ゲートを標準継承。\n"
+        )
+    elif (
         short_ver.startswith("v0.6")
         or meta.get("mincho_preset") == "mincho-v10-bunsen"
     ):
@@ -790,7 +798,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.6.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.7.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,
