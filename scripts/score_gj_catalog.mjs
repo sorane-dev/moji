@@ -24,11 +24,16 @@ const showcase = json(dir + "gj-showcase.json");
 const index = json("site/generated/targets.json");
 const data = "site/public/fit-gap/data/";
 const meta = json(data + "meta.json");
-const preset = meta.build_info.preset;
-assert.match(preset, /^mincho-v[0-9]+(?:-[a-z0-9-]+)?$/);
+const fitGapPreset = meta.build_info.preset;
+assert.match(fitGapPreset, /^mincho-v[0-9]+(?:-[a-z0-9-]+)?$/);
+read("presets/" + fitGapPreset + ".json");
+// review_engine.rs evaluates glyphs with MinchoParams::default(), which is
+// pinned to presets/mincho-v6.json (verified by engine_tests.rs), even when
+// the Fit-Gap viewer renders with a newer Bunsen display preset.
+const reviewPreset = "mincho-v6";
 const font = json("data/sources.json").sources.find(s => s.id === "gj-reference-font").artifacts[0];
 const evaluation = {
-  preset, preset_sha256: hash(read("presets/" + preset + ".json")),
+  preset: reviewPreset, preset_sha256: hash(read("presets/" + reviewPreset + ".json")),
   reference: font.name, reference_sha256: font.sha256, tile_px: 128, reference_bits: 4, threshold: 0.4,
 };
 initSync({ module: read("site/generated/engine_bg.wasm") });
@@ -215,4 +220,4 @@ if (refreshDist) {
   }
 }
 
-console.log(catalog.generated_phase, preset, items.size, counts);
+console.log(catalog.generated_phase, reviewPreset, `(fit-gap: ${fitGapPreset})`, items.size, counts);
