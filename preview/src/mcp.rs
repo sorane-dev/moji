@@ -1,0 +1,469 @@
+//! Public read-only Streamable HTTP MCP server at `POST /mcp/search`.
+
+use moji_search_core::charset::{charset_mask, parse_charset_values};
+use moji_search_core::detect::{DetectedQuery, detect_query, normalize_kana};
+use moji_search_core::radicals::search_radicals;
+use serde_json::{Value, json};
+use worker::{D1Database, Method, Request, Response, Result};
+
+use super::{Identifier, Version, detail, identifier, rows, search_api};
+
+const PROTOCOL_VERSION: &str = "2025-03-26";
+const MAX_BODY_BYTES: usize = 65_536;
+
+fn tool_defs() -> Value {
+    json!([
+        {
+            "name": "lookup_kanji",
+            "description": "Look up a character, codepoint (U+XXXX), IVS, MJ, or GJ figure code with relations, readings, meanings, and provenance.",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" } } }
+        },
+        {
+            "name": "search_kanji",
+            "description": "Search characters by reading (hiragana/katakana) or English meaning with optional charset filter.",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "get_variants",
+            "description": "Get variant cluster members for a character.",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" } } }
+        },
+        {
+            "name": "get_cluster_edges",
+            "description": "Get variant graph nodes and edges around a character (1-3 hops).",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "hops": { "type": "integer", "minimum": 1, "maximum": 3 } } }
+        },
+        {
+            "name": "list_by_radical",
+            "description": "List characters by Kangxi radical number (1-214).",
+            "inputSchema": { "type": "object", "required": ["radical"], "properties": { "radical": { "type": "integer", "minimum": 1, "maximum": 214 }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
+        },
+        {
+            "name": "search_by_stroke",
+            "description": "Search characters by total stroke count (1-64).",
+            "inputSchema": { "type": "object", "required": ["count"], "properties": { "count": { "type": "integer", "minimum": 1, "maximum": 64 }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
+        },
+        {
+            "name": "search_reading_stroke",
+            "description": "Combined kana reading and total stroke count search.",
+            "inputSchema": { "type": "object", "required": ["reading", "stroke"], "properties": { "reading": { "type": "string" }, "stroke": { "type": "integer", "minimum": 1, "maximum": 64 }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "search_by_dict",
+            "description": "Search characters by dictionary reference (morohashi, kangxi, nelson, hanyu, etc.).",
+            "inputSchema": { "type": "object", "required": ["dict", "ref"], "properties": { "dict": { "type": "string" }, "ref": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "search_by_code",
+            "description": "Search characters by administrative code system (koseki, juki, x0213, cangjie, etc.).",
+            "inputSchema": { "type": "object", "properties": { "system": { "type": "string" }, "value": { "type": "string" }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "search_by_ids",
+            "description": "Search characters by Ideographic Description Sequence (IDS).",
+            "inputSchema": { "type": "object", "required": ["q"], "properties": { "q": { "type": "string" }, "exact": { "type": "boolean" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "search_radical_name",
+            "description": "Search Kangxi radicals by Japanese or English name.",
+            "inputSchema": { "type": "object", "required": ["q"], "properties": { "q": { "type": "string" } } }
+        },
+        {
+            "name": "lookup_ivs",
+            "description": "Look up registered IVS sequences for a base character.",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" } } }
+        },
+        {
+            "name": "search_ivs",
+            "description": "Search IVD sequences by MJ/CID figure code.",
+            "inputSchema": { "type": "object", "required": ["q"], "properties": { "q": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
+        },
+        {
+            "name": "list_ivd_collections",
+            "description": "List IVD collections indexed in the active publication.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "database_stats",
+            "description": "Get row counts and attribution summary for the selected search publication.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "explain_variant_path",
+            "description": "Find shortest variant path between two characters with per-edge source claims.",
+            "inputSchema": { "type": "object", "required": ["from", "to"], "properties": { "from": { "type": "string" }, "to": { "type": "string" }, "hops": { "type": "integer", "minimum": 1, "maximum": 4 } } }
+        },
+        {
+            "name": "get_claim_provenance",
+            "description": "Inspect raw source record, SHA-256, locator, terms, and publication decision for a claim ID.",
+            "inputSchema": { "type": "object", "required": ["claim_id"], "properties": { "claim_id": { "type": "integer" } } }
+        },
+        {
+            "name": "search_hentaigana",
+            "description": "Search historical kana variants (変体仮名) by phonetic sound value (hiragana) or source kanji.",
+            "inputSchema": { "type": "object", "properties": { "sound": { "type": "string" }, "source_kanji": { "type": "string" } } }
+        },
+        {
+            "name": "query_database",
+            "description": "Execute a validated read-only SQL SELECT/WITH query against public search tables (max 1000 rows).",
+            "inputSchema": { "type": "object", "required": ["sql"], "properties": { "sql": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 1000 } } }
+        }
+    ])
+}
+
+fn cors_headers(mut res: Response) -> Result<Response> {
+    let h = res.headers_mut();
+    h.set("Access-Control-Allow-Origin", "*")?;
+    h.set("Access-Control-Allow-Methods", "POST, OPTIONS")?;
+    h.set("Access-Control-Allow-Headers", "Content-Type")?;
+    h.set("X-Robots-Tag", "noindex")?;
+    Ok(res)
+}
+
+fn jsonrpc_ok(id: Value, result: Value) -> Result<Response> {
+    cors_headers(Response::from_json(&json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "result": result,
+    }))?)
+}
+
+fn jsonrpc_err(id: Value, code: i32, message: &str) -> Result<Response> {
+    cors_headers(Response::from_json(&json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message },
+    }))?)
+}
+
+fn arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty())
+}
+
+fn arg_u32(args: &Value, key: &str, default: u32, min: u32, max: u32) -> u32 {
+    args.get(key)
+        .and_then(Value::as_u64)
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(default)
+        .clamp(min, max)
+}
+
+fn parse_mask_arg(args: &Value) -> std::result::Result<u32, String> {
+    match arg_str(args, "charset") {
+        None => Ok(0),
+        Some(raw) => Ok(charset_mask(&parse_charset_values([raw])?)),
+    }
+}
+
+async fn call_tool(
+    db: &D1Database,
+    pub_key: &str,
+    name: &str,
+    args: &Value,
+) -> Result<std::result::Result<Value, String>> {
+    match name {
+        "lookup_kanji" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let Some(id) = identifier(q, None) else {
+                return Ok(Err("invalid identifier".to_owned()));
+            };
+            let base = detail(db, pub_key, Identifier { namespace: id.namespace, value: id.value.clone() }).await?;
+            let rich = search_api::build_rich_detail(db, pub_key, &id, None, base.relations, base.cluster).await?;
+            Ok(Ok(serde_json::to_value(rich).unwrap_or(Value::Null)))
+        }
+        "search_kanji" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let mask = match parse_mask_arg(args) {
+                Ok(m) => m,
+                Err(e) => return Ok(Err(e)),
+            };
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let res = match detect_query(q) {
+                DetectedQuery::Meaning(_) => {
+                    search_api::query_meaning_list(db, pub_key, q, mask, limit, 0).await?
+                }
+                _ => search_api::query_reading_list(db, pub_key, q, None, mask, None, limit, 0).await?,
+            };
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+        }
+        "get_variants" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let Some(id) = identifier(q, None) else {
+                return Ok(Err("invalid identifier".to_owned()));
+            };
+            let base = detail(db, pub_key, id).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "identifier": base.identifier, "cluster": base.cluster })))
+        }
+        "get_cluster_edges" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let Some(id) = identifier(q, None) else {
+                return Ok(Err("invalid identifier".to_owned()));
+            };
+            let hops = arg_u32(args, "hops", 2, 1, 3) as u8;
+            let graph = search_api::query_variant_graph(db, pub_key, &id.value, hops, None).await?;
+            Ok(Ok(serde_json::to_value(graph).unwrap_or(Value::Null)))
+        }
+        "list_by_radical" => {
+            let rad = arg_u32(args, "radical", 0, 0, 214) as u8;
+            if rad == 0 {
+                return Ok(Err("radical (1-214) is required".to_owned()));
+            }
+            let limit = arg_u32(args, "limit", 100, 1, 200);
+            let sql = format!(
+                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+                 FROM search_characters c JOIN identifiers i ON i.id = c.identifier_id
+                 WHERE c.publication_key = ?1 AND c.radical_id = {rad}
+                 ORDER BY c.jis_level, c.freq_score DESC, c.codepoint LIMIT {limit}"
+            );
+            let results = rows::<moji_search_core::api::CharacterSummary>(db, &sql, &[pub_key]).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+        }
+        "search_by_stroke" => {
+            let count = arg_u32(args, "count", 0, 0, 64) as u8;
+            if count == 0 {
+                return Ok(Err("count (1-64) is required".to_owned()));
+            }
+            let mask = match parse_mask_arg(args) {
+                Ok(m) => m,
+                Err(e) => return Ok(Err(e)),
+            };
+            let limit = arg_u32(args, "limit", 100, 1, 200);
+            let res = search_api::query_stroke_list(db, pub_key, count, mask, limit, 0).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+        }
+        "search_reading_stroke" => {
+            let Some(reading) = arg_str(args, "reading") else {
+                return Ok(Err("reading is required".to_owned()));
+            };
+            let stroke = arg_u32(args, "stroke", 0, 0, 64) as u8;
+            if stroke == 0 {
+                return Ok(Err("stroke (1-64) is required".to_owned()));
+            }
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let norm = normalize_kana(reading);
+            let sql = format!(
+                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                        r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
+                 FROM search_readings r
+                 JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+                 JOIN identifiers i ON i.id = c.identifier_id
+                 WHERE r.publication_key = ?1 AND r.normalized_value = ?2 AND c.stroke_count = {stroke}
+                 GROUP BY c.identifier_id
+                 ORDER BY r.match_priority, c.jis_level, c.freq_score DESC, c.codepoint LIMIT {limit}"
+            );
+            let results = rows::<moji_search_core::api::CharacterSummary>(db, &sql, &[pub_key, &norm]).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+        }
+        "search_by_dict" => {
+            let (Some(dict), Some(reference)) = (arg_str(args, "dict"), arg_str(args, "ref")) else {
+                return Ok(Err("dict and ref are required".to_owned()));
+            };
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let res = search_api::query_dict_list(db, pub_key, dict, reference, 0, limit, 0).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+        }
+        "search_by_code" => {
+            let mask = match parse_mask_arg(args) {
+                Ok(m) => m,
+                Err(e) => return Ok(Err(e)),
+            };
+            let system = arg_str(args, "system");
+            let value = arg_str(args, "value");
+            if system.is_none() && mask == 0 {
+                return Ok(Err("system or charset is required".to_owned()));
+            }
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let res = search_api::query_code_list(db, pub_key, system, value, mask, limit, 0).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+        }
+        "search_by_ids" => {
+            let Some(q) = arg_str(args, "q") else {
+                return Ok(Err("q is required".to_owned()));
+            };
+            let exact = args.get("exact").and_then(Value::as_bool).unwrap_or(false);
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let res = search_api::query_ids_list(db, pub_key, q, exact, limit).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+        }
+        "search_radical_name" => {
+            let Some(q) = arg_str(args, "q") else {
+                return Ok(Err("q is required".to_owned()));
+            };
+            let results: Vec<_> = search_radicals(q).into_iter().map(|r| r.to_row()).collect();
+            Ok(Ok(json!({ "count": results.len(), "results": results })))
+        }
+        "lookup_ivs" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let Some(id) = identifier(q, None) else {
+                return Ok(Err("invalid identifier".to_owned()));
+            };
+            let Some(cp) = id
+                .value
+                .strip_prefix("U+")
+                .and_then(|s| s.split(' ').next())
+                .and_then(|h| u32::from_str_radix(h, 16).ok())
+            else {
+                return Ok(Err("Unicode character or codepoint required".to_owned()));
+            };
+            let sql = format!(
+                "SELECT base_cp, vs_cp, collection, figure_code, license_layer
+                 FROM search_ivd_sequences WHERE publication_key = ?1 AND base_cp = {cp}
+                 ORDER BY vs_cp, collection"
+            );
+            let results = rows::<moji_search_core::api::IvsRow>(db, &sql, &[pub_key]).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "base": id.value, "results": results })))
+        }
+        "search_ivs" => {
+            let Some(q) = arg_str(args, "q") else {
+                return Ok(Err("q is required".to_owned()));
+            };
+            let limit = arg_u32(args, "limit", 50, 1, 100);
+            let pattern = format!("%{q}%");
+            let sql = format!(
+                "SELECT base_cp, vs_cp, collection, figure_code, license_layer
+                 FROM search_ivd_sequences WHERE publication_key = ?1 AND figure_code LIKE ?2
+                 ORDER BY figure_code LIMIT {limit}"
+            );
+            let results = rows::<moji_search_core::api::IvsRow>(db, &sql, &[pub_key, &pattern]).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+        }
+        "list_ivd_collections" => {
+            let results = rows::<moji_search_core::api::IvdCollectionRow>(
+                db,
+                "SELECT name, version, source_url FROM search_ivd_collections WHERE publication_key = ?1 ORDER BY name",
+                &[pub_key],
+            )
+            .await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "results": results })))
+        }
+        "database_stats" => {
+            let dummy = url::Url::parse("https://moji.sorane.dev/api/v1/stats").unwrap();
+            let v = Version {
+                publication_key: pub_key.to_owned(),
+                label: pub_key.to_owned(),
+                active: 1,
+            };
+            let Some(res) = search_api::route_api_v1(db, &dummy, std::slice::from_ref(&v), &v).await? else {
+                return Ok(Err("stats unavailable".to_owned()));
+            };
+            let mut r = res;
+            let val: Value = r.json().await?;
+            Ok(Ok(val))
+        }
+        "explain_variant_path" => {
+            let (Some(from_q), Some(to_q)) = (arg_str(args, "from"), arg_str(args, "to")) else {
+                return Ok(Err("from and to are required".to_owned()));
+            };
+            let (Some(from_id), Some(to_id)) = (identifier(from_q, None), identifier(to_q, None)) else {
+                return Ok(Err("invalid identifier".to_owned()));
+            };
+            let hops = arg_u32(args, "hops", 4, 1, 4) as u8;
+            let res = search_api::explain_variant_path(db, pub_key, &from_id.value, &to_id.value, hops, None).await?;
+            Ok(Ok(res))
+        }
+        "get_claim_provenance" => {
+            let Some(claim_id) = args.get("claim_id").and_then(Value::as_i64) else {
+                return Ok(Err("claim_id integer is required".to_owned()));
+            };
+            match search_api::fetch_claim_provenance(db, pub_key, claim_id).await? {
+                Some(prov) => Ok(Ok(serde_json::to_value(prov).unwrap_or(Value::Null))),
+                None => Ok(Err("claim not found".to_owned())),
+            }
+        }
+        "search_hentaigana" => {
+            let sound = arg_str(args, "sound");
+            let source_kanji = arg_str(args, "source_kanji");
+            let results = search_api::query_hentaigana_list(db, pub_key, sound, source_kanji, None).await?;
+            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+        }
+        "query_database" => {
+            let Some(sql) = arg_str(args, "sql") else {
+                return Ok(Err("sql is required".to_owned()));
+            };
+            let limit = arg_u32(args, "limit", 100, 1, 1000);
+            search_api::execute_public_sql(db, pub_key, sql, limit).await
+        }
+        _ => Ok(Err(format!("Unknown tool: {name}"))),
+    }
+}
+
+pub(super) async fn handle_mcp(
+    mut request: Request,
+    db: &D1Database,
+    selected: &Version,
+) -> Result<Response> {
+    if request.method() == Method::Options {
+        return cors_headers(Response::empty()?.with_status(204));
+    }
+    if request.method() != Method::Post {
+        let mut r = Response::error("POST only", 405)?;
+        r.headers_mut().set("Allow", "POST, OPTIONS")?;
+        return cors_headers(r);
+    }
+    let content_type = request
+        .headers()
+        .get("Content-Type")?
+        .unwrap_or_default();
+    if !content_type.starts_with("application/json") {
+        return cors_headers(Response::error("Content-Type must be application/json", 415)?);
+    }
+    let bytes = request.bytes().await?;
+    if bytes.len() > MAX_BODY_BYTES {
+        return cors_headers(Response::error("Payload too large", 413)?);
+    }
+    let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
+        return jsonrpc_err(Value::Null, -32700, "Parse error");
+    };
+    let id = body.get("id").cloned().unwrap_or(Value::Null);
+    let method = body.get("method").and_then(Value::as_str).unwrap_or("");
+    let params = body.get("params").cloned().unwrap_or_else(|| json!({}));
+
+    match method {
+        "initialize" => jsonrpc_ok(
+            id,
+            json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": { "tools": {} },
+                "serverInfo": { "name": "moji-search", "version": "0.1.0" },
+            }),
+        ),
+        "notifications/initialized" => cors_headers(Response::empty()?.with_status(202)),
+        "tools/list" => jsonrpc_ok(id, json!({ "tools": tool_defs() })),
+        "tools/call" => {
+            let Some(name) = params.get("name").and_then(Value::as_str) else {
+                return jsonrpc_err(id, -32602, "Missing tool name");
+            };
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            match call_tool(db, &selected.publication_key, name, &args).await? {
+                Ok(data) => jsonrpc_ok(
+                    id,
+                    json!({
+                        "content": [{ "type": "text", "text": serde_json::to_string(&data).unwrap_or_default() }],
+                    }),
+                ),
+                Err(msg) => jsonrpc_ok(
+                    id,
+                    json!({
+                        "isError": true,
+                        "content": [{ "type": "text", "text": msg }],
+                    }),
+                ),
+            }
+        }
+        _ => jsonrpc_err(id, -32601, "Method not found"),
+    }
+}

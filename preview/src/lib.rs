@@ -1,6 +1,8 @@
 #[cfg(feature = "editorial-preview")]
 mod editorial;
+mod mcp;
 mod page;
+mod search_api;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::fmt::Write;
@@ -236,14 +238,34 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             return prevent_indexing(Response::error("ページが見つかりません。", 404)?);
         }
     }
+    if path == "/mcp/search" {
+        let db = env.d1("DB")?;
+        let versions = rows::<Version>(&db, "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key", &[]).await?;
+        let requested = url
+            .query_pairs()
+            .find(|(k, _)| k == "version")
+            .map(|(_, v)| v.into_owned())
+            .filter(|v| !v.is_empty());
+        let Some(selected) = versions.iter().find(|version| {
+            requested
+                .as_ref()
+                .map_or(version.active != 0, |key| &version.publication_key == key)
+        }) else {
+            return Response::error("検索版がありません。", 404);
+        };
+        return mcp::handle_mcp(request, &db, selected).await;
+    }
     if request.method() != Method::Get {
         let mut response = Response::error("GET only", 405)?;
         response.headers_mut().set("Allow", "GET")?;
         return Ok(response);
     }
     let permalink = path.strip_prefix("/char/");
+    let is_v1_subroute = path.starts_with("/api/v1/") && path != "/api/v1/search";
+    let is_components = path == "/components";
+    let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals");
     let api = match path {
-        "/" | "/search" | "/sitemap.xml" => false,
+        "/" | "/search" | "/sitemap.xml" | "/components" | "/handwriting" | "/hentaigana" | "/codemap" | "/internals" => false,
         "/api/search" | "/api/v1/search" => true,
         "/style.css" | "/search/style.css" => {
             let mut response = Response::ok(include_str!("style.css"))?;
@@ -252,6 +274,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 .set("Content-Type", "text/css; charset=utf-8")?;
             return Ok(response);
         }
+        _ if is_v1_subroute => true,
         _ if permalink.is_some() => false,
         _ => return Response::error("ページが見つかりません。", 404),
     };
@@ -288,16 +311,156 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let Some(selected) = selected else {
         return Response::error("検索版がありません。", 404);
     };
+    if is_v1_subroute {
+        return match search_api::route_api_v1(&db, &url, &versions, selected).await? {
+            Some(response) => Ok(response),
+            None => prevent_indexing(Response::error("Not found", 404)?),
+        };
+    }
     let view = page::VersionView {
         choices: &versions,
         selected,
         pinned: requested.is_some(),
         editorial,
     };
+    if is_page {
+        return match path {
+            "/handwriting" => Ok(Response::from_html(page::render_handwriting(&view))?),
+            "/hentaigana" => {
+                let sound = parameter("sound").filter(|v| !v.trim().is_empty());
+                let source_kanji = parameter("source_kanji").filter(|v| !v.trim().is_empty());
+                let list = search_api::query_hentaigana_list(
+                    &db,
+                    &selected.publication_key,
+                    sound.as_deref(),
+                    source_kanji.as_deref(),
+                    None,
+                )
+                .await?;
+                Ok(Response::from_html(page::render_hentaigana(
+                    sound.as_deref().unwrap_or(""),
+                    source_kanji.as_deref().unwrap_or(""),
+                    &view,
+                    &list,
+                ))?)
+            }
+            "/codemap" => {
+                let blocks = search_api::query_codemap_coverage(&db, &selected.publication_key).await?;
+                Ok(Response::from_html(page::render_codemap(&view, &blocks))?)
+            }
+            "/internals" => {
+                let tables = search_api::query_public_tables(&db).await?;
+                let sql = parameter("sql").filter(|v| !v.trim().is_empty());
+                let sql_result = match sql.as_deref() {
+                    Some(q) => Some(
+                        search_api::execute_public_sql(&db, &selected.publication_key, q, 100)
+                            .await?,
+                    ),
+                    None => None,
+                };
+                prevent_indexing(Response::from_html(page::render_internals(
+                    &view,
+                    &tables,
+                    sql.as_deref().unwrap_or(""),
+                    sql_result.as_ref(),
+                ))?)
+            }
+            _ => unreachable!(),
+        };
+    }
+    if is_components {
+        let q = parameter("q").unwrap_or_default();
+        let elements_raw = parameter("elements").unwrap_or_default();
+        let scheme = parameter("scheme").unwrap_or_else(|| "mjdc".to_owned());
+        let ids_res = if !q.trim().is_empty() {
+            Some(search_api::query_ids_list(&db, &selected.publication_key, &q, false, 100).await?)
+        } else {
+            None
+        };
+        let comp_res = if !elements_raw.trim().is_empty() {
+            let elems: Vec<String> = elements_raw
+                .split(',')
+                .map(|s| s.trim().to_ascii_uppercase())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !elems.is_empty() && matches!(scheme.as_str(), "mjdc" | "cns") {
+                Some(
+                    search_api::query_components_characters(
+                        &db,
+                        &selected.publication_key,
+                        &elems,
+                        &scheme,
+                        100,
+                        0,
+                    )
+                    .await?,
+                )
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        return prevent_indexing(Response::from_html(page::render_components(
+            &q,
+            &elements_raw,
+            &scheme,
+            &view,
+            ids_res.as_ref(),
+            comp_res.as_ref(),
+        ))?);
+    }
     if input.is_empty() && !api {
         return prevent_indexing(Response::from_html(page::render(
             &input, &view, None, None, None, None,
         ))?);
+    }
+    if !api && permalink.is_none() {
+        use moji_search_core::detect::{DetectedQuery, detect_query};
+        let detected = detect_query(&input);
+        let list_result = match detected {
+            DetectedQuery::ReadingOrRadical(ref q) => {
+                Some(("読み検索の結果", search_api::query_reading_list(&db, &selected.publication_key, q, None, 0, None, 50, 0).await?))
+            }
+            DetectedQuery::Stroke(n) => {
+                Some(("画数検索の結果", search_api::query_stroke_list(&db, &selected.publication_key, n, 0, 100, 0).await?))
+            }
+            DetectedQuery::Meaning(ref q) => {
+                Some(("意味検索の結果", search_api::query_meaning_list(&db, &selected.publication_key, q, 0, 50, 0).await?))
+            }
+            DetectedQuery::DictRef { ref dict, ref reference } => {
+                Some(("辞典索引の検索結果", search_api::query_dict_list(&db, &selected.publication_key, dict, reference, 0, 50, 0).await?))
+            }
+            DetectedQuery::AdminCode { ref system, ref value } => {
+                Some(("コード検索の結果", search_api::query_code_list(&db, &selected.publication_key, Some(system), Some(value), 0, 50, 0).await?))
+            }
+            DetectedQuery::Koseki(ref code) => {
+                Some(("戸籍統一文字番号の検索結果", search_api::query_code_list(&db, &selected.publication_key, Some("koseki"), Some(code), 0, 50, 0).await?))
+            }
+            DetectedQuery::Toki(ref code) => {
+                Some(("登記統一文字番号の検索結果", search_api::query_code_list(&db, &selected.publication_key, Some("toki"), Some(code), 0, 50, 0).await?))
+            }
+            DetectedQuery::Ids(ref q) => {
+                let ids = search_api::query_ids_list(&db, &selected.publication_key, q, false, 50).await?;
+                return prevent_indexing(Response::from_html(page::render_components(
+                    q,
+                    "",
+                    "mjdc",
+                    &view,
+                    Some(&ids),
+                    None,
+                ))?);
+            }
+            _ => None,
+        };
+        if let Some((heading, list)) = list_result {
+            return prevent_indexing(Response::from_html(page::render_list(
+                &input,
+                &view,
+                heading,
+                &list,
+            ))?);
+        }
     }
     let Some(id) = (input.len() <= 80)
         .then(|| identifier(&input, namespace.as_deref()))

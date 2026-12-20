@@ -1,0 +1,271 @@
+use serde::{Deserialize, Serialize};
+
+use crate::license::Attribution;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchVersion {
+    pub publication_key: String,
+    pub label: String,
+    pub active: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CharacterSummary {
+    pub identifier_value: String,
+    pub namespace: String,
+    pub codepoint: Option<u32>,
+    pub hex: String,
+    pub char_text: Option<String>,
+    pub radical_id: Option<u8>,
+    pub stroke_count: Option<u8>,
+    pub freq_score: f64,
+    pub charset_mask: u32,
+    pub jis_level: u8,
+    pub license_layer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_reading: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_reading_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matched_meaning: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SearchListResponse<T> {
+    pub publication_key: String,
+    pub total: u64,
+    pub count: usize,
+    pub limit: u32,
+    pub offset: u32,
+    pub results: Vec<T>,
+    pub attribution: Vec<Attribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadingRow {
+    pub reading_type: String,
+    pub reading_value: String,
+    pub normalized_value: String,
+    pub language: String,
+    pub match_priority: i32,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeaningRow {
+    pub meaning_text: String,
+    pub language: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdminCodeRow {
+    pub system: String,
+    pub value: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DictRefRow {
+    pub dict_code: String,
+    pub ref_value: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IvsRow {
+    pub base_cp: u32,
+    pub vs_cp: u32,
+    pub collection: String,
+    pub figure_code: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShrinkmapRow {
+    pub scheme: String,
+    pub figure_code: String,
+    pub jisx0213_kuten: String,
+    pub ucs_codepoint: u32,
+    pub remark: Option<String>,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantEdgeRow {
+    pub from_value: String,
+    pub to_value: String,
+    pub kind: String,
+    pub directed: u8,
+    pub source_key: String,
+    pub claim_id: i64,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RadicalRow {
+    pub radical_id: u8,
+    pub radical_char: String,
+    pub stroke_count: u8,
+    pub name_ja: String,
+    pub name_en: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IvdCollectionRow {
+    pub name: String,
+    pub version: Option<String>,
+    pub source_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelationRow {
+    pub claim_id: i64,
+    pub kind: String,
+    pub subject_namespace: String,
+    pub subject_value: String,
+    pub object_namespace: Option<String>,
+    pub object_value: Option<String>,
+    pub source_key: String,
+    pub source_version: String,
+    pub artifact: String,
+    pub uri: Option<String>,
+    pub sha256: String,
+    pub locator: String,
+    pub terms: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CharacterDetailResponse {
+    pub publication_key: String,
+    pub namespace: String,
+    pub value: String,
+    pub summary: Option<CharacterSummary>,
+    pub readings: Vec<ReadingRow>,
+    pub meanings: Vec<MeaningRow>,
+    pub admin_codes: Vec<AdminCodeRow>,
+    pub dict_refs: Vec<DictRefRow>,
+    pub ivs_sequences: Vec<IvsRow>,
+    pub shrinkmaps: Vec<ShrinkmapRow>,
+    pub relations: Vec<RelationRow>,
+    pub cluster: Vec<String>,
+    pub variant_edges: Vec<VariantEdgeRow>,
+    pub attribution: Vec<Attribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatsResponse {
+    pub publication_key: String,
+    pub characters: u64,
+    pub readings: u64,
+    pub meanings: u64,
+    pub admin_codes: u64,
+    pub dict_refs: u64,
+    pub ids_entries: u64,
+    pub components: u64,
+    pub ivd_sequences: u64,
+    pub shrinkmaps: u64,
+    pub variant_edges: u64,
+    pub clusters: u64,
+    pub attribution: Vec<Attribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdsRow {
+    pub identifier_value: String,
+    pub hex: String,
+    pub char_text: Option<String>,
+    pub ids_string: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentCharRow {
+    pub parent_namespace: String,
+    pub parent_value: String,
+    pub scheme: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimProvenanceResponse {
+    pub claim_id: i64,
+    pub kind: String,
+    pub source_predicate: String,
+    pub literal_subject: String,
+    pub literal_object: Option<String>,
+    pub source_key: String,
+    pub source_version: String,
+    pub artifact: String,
+    pub uri: Option<String>,
+    pub sha256: String,
+    pub terms: String,
+    pub locator: String,
+    pub raw_text: String,
+    pub publication_status: Option<String>,
+    pub review_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphNode {
+    pub id: String,
+    pub label: String,
+    pub namespace: String,
+    pub char_text: Option<String>,
+    pub hop: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphEdge {
+    pub from: String,
+    pub to: String,
+    pub kind: String,
+    pub directed: u8,
+    pub source_key: String,
+    pub claim_id: i64,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphSubgraphResponse {
+    pub publication_key: String,
+    pub center: String,
+    pub max_hops: u8,
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+    pub attribution: Vec<Attribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HentaiganaRow {
+    pub mj_code: String,
+    pub sound_value: String,
+    pub source_kanji_value: Option<String>,
+    pub source_kanji_char: Option<String>,
+    pub unicode_name: Option<String>,
+    pub koseki_code: Option<String>,
+    pub gakujutsu_code: Option<String>,
+    pub ninjal_url: Option<String>,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CodemapBlockRow {
+    pub block_id: i64,
+    pub block_name: String,
+    pub plane: u8,
+    pub start_cp: u32,
+    pub end_cp: u32,
+    pub total: u64,
+    pub joyo: u64,
+    pub jinmei: u64,
+    pub jisx0213: u64,
+    pub mj: u64,
+    pub gj: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicTableInfo {
+    pub name: String,
+    pub row_count: u64,
+}

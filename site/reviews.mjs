@@ -61,7 +61,7 @@ async function issue(db, id, kind, propose = false) {
 
 async function handle(request, db, evaluate) {
   const url = new URL(request.url);
-  const agent = url.pathname === "/mcp";
+  const agent = url.pathname === "/mcp" || url.pathname === "/mcp/reviews";
   const action = url.pathname.slice("/api/reviews/".length);
   const post = request.method === "POST";
   const origin = request.headers.get("Origin");

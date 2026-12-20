@@ -8,30 +8,16 @@ function fetch(path, method = "GET") {
   return worker.fetch(new Request(`https://moji.sorane.dev${path}`, { method }), environment);
 }
 
-test("legacy URLs preserve the path and query and target gjs temporarily", () => {
+test("legacy gjs redirects have been removed after cutover", () => {
   for (const path of [
     "/datasets/variant-clusters",
-    "/datasets/variant-clusters/",
     "/datasets/variant-clusters/dict20261129d/full/NOTICE.md?download=1",
-    "/kage-drafts?name=GJ000001",
+    "/kage-drafts",
     "/kage-drafts/",
   ]) {
-    for (const method of ["GET", "HEAD"]) {
-      const response = fetch(path, method);
-      assert.equal(response.status, 302);
-      assert.equal(response.headers.get("Location"), `https://gjs-9w9.pages.dev${path}`);
-      assert.equal(response.headers.get("Cache-Control"), "no-store");
-    }
+    const response = fetch(path);
+    assert.equal(response.status, 404);
   }
-});
-
-test("the redirects match only the documented legacy paths and read methods", () => {
-  assert.equal(fetch("/datasets/variant-clusters-other").status, 404);
-  assert.equal(fetch("/kage-drafts/edit").status, 404);
-  assert.equal(fetch("/api/v1/search?q=GJ000001").status, 404);
-  const response = fetch("/kage-drafts", "POST");
-  assert.equal(response.status, 405);
-  assert.equal(response.headers.get("Allow"), "GET, HEAD");
 });
 
 test("the existing health endpoint still reports the deployed revision", async () => {
@@ -42,13 +28,46 @@ test("the existing health endpoint still reports the deployed revision", async (
 
 test("the search service receives only the intended paths with the original URL", async () => {
   const SEARCH = { fetch: request => new Response(request.url) };
-  for (const path of ["/search?q=%E5%A3%B9", "/search/style.css", "/api/v1/search?q=GJ000001", "/char/GJ000001", "/sitemap.xml"]) {
+  for (const path of [
+    "/search?q=%E5%A3%B9",
+    "/search/style.css",
+    "/components?elements=MJ006357",
+    "/handwriting",
+    "/hentaigana?sound=%E3%81%88",
+    "/codemap",
+    "/internals",
+    "/api/v1/search?q=GJ000001",
+    "/api/v1/versions",
+    "/api/v1/stats",
+    "/api/v1/search/reading?q=%E3%81%8B%E3%82%93&charset=joyo",
+    "/api/v1/search/ids?q=%E2%BF%B0",
+    "/api/v1/components/MJ006357/characters",
+    "/api/v1/graph/variants?id=U%2B58F9",
+    "/api/v1/claims/1",
+    "/api/v1/characters/U%2B58F9",
+    "/api/v1/radicals/search?q=%E3%81%95%E3%82%93%E3%81%9A%E3%81%84",
+    "/api/v1/ivd/collections",
+    "/api/v1/variants/U%2B58F9/edges",
+    "/api/v1/hentaigana?sound=%E3%81%88",
+    "/api/v1/codemap/coverage",
+    "/api/v1/tables",
+    "/api/v1/query?sql=SELECT%201",
+    "/char/GJ000001",
+    "/sitemap.xml",
+  ]) {
     const url = `https://moji.sorane.dev${path}`;
     const response = worker.fetch(new Request(url), { ...environment, SEARCH });
     assert.equal(await response.text(), url);
   }
+  const mcpRes = worker.fetch(
+    new Request("https://moji.sorane.dev/mcp/search", { method: "POST", body: "{}" }),
+    { ...environment, SEARCH },
+  );
+  assert.equal(await mcpRes.text(), "https://moji.sorane.dev/mcp/search");
+  assert.equal((await fetch("/mcp/reviews", "POST")).status, 503);
   assert.equal(fetch("/search").status, 404);
   assert.equal(worker.fetch(new Request("https://moji.sorane.dev/search-other"), { ...environment, SEARCH }).status, 404);
+  assert.equal(worker.fetch(new Request("https://moji.sorane.dev/api/v2/search"), { ...environment, SEARCH }).status, 404);
 });
 
 test("the search gateway does not route editorial requests", () => {

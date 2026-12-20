@@ -4907,6 +4907,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "moji-search-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "moji-search-ingest"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "flate2",
+ "moji-search-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zip 9.9.0",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
