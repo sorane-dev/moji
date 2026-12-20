@@ -170,6 +170,24 @@ fn create_synthetic_originals(root: &Path) {
          GJ000001,U+100000,570,1\n",
     );
 
+    // Digital Agency JIS X 0213 substitution map fixtures (GJ=base, MJ=mj-cc-by-sa)
+    write_file(
+        &root.join("gj-substitute-map/substitute_jisx0213_gj_1.0.txt"),
+        "代替元文字図形名\t代替変換先文字コード\t代替変換区分\r\n\
+         GJ000001\tU+58F1\t1\r\n\
+         GJ000541\tU+304A\t1\r\n\
+         GJ000006\tU+30E2\t2\r\n\
+         GJ000002\t\t3\r\n",
+    );
+    write_file(
+        &root.join("gj-substitute-map/substitute_jisx0213_mj_1.0.txt"),
+        "代替元文字コード\t代替変換先文字コード\t代替変換区分\r\n\
+         U+0021\tU+0021\t0\r\n\
+         U+58F9\tU+58F1\t1\r\n\
+         <U+36A2,U+E0100>\tU+58F1\t1\r\n\
+         <U+36A2,U+E0101>\t\t3\r\n",
+    );
+
     // Synthetic MJ list XLSX (Strict OOXML + <rPh> phonetic tag + UCS-mapped & MJ-only rows)
     let mj_dir = root.join("mj-list");
     fs::create_dir_all(&mj_dir).unwrap();
@@ -338,8 +356,8 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
         },
     )
     .unwrap();
-    assert_eq!(base_report.shrinkmaps, 0);
-    assert_eq!(base_report.hentaigana, 0);
+    assert_eq!(base_report.shrinkmaps, 3);
+    assert_eq!(base_report.hentaigana, 1);
     assert_eq!(base_report.ids_entries, 0);
     assert_eq!(base_report.components, 2);
     assert!(base_report.characters >= 4);
@@ -361,11 +379,29 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
         "search_dict_refs",
         "search_hentaigana",
         "search_shrinkmaps",
+        "search_variant_edges",
     ] {
         let sql = format!("SELECT COUNT(*) FROM {table} WHERE license_layer = 'mj-cc-by-sa'");
         let n: i64 = base_conn.query_row(&sql, [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0, "expected 0 mj-cc-by-sa rows in {table} for base build");
     }
+
+    let gj_h_sound: String = base_conn
+        .query_row(
+            "SELECT sound_value FROM search_hentaigana WHERE publication_key = 'pub-base' AND mj_code = 'GJ000541' AND license_layer = 'base'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(gj_h_sound, "お");
+    let gj_edge_n: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_variant_edges WHERE publication_key = 'pub-base' AND source_key = 'gj-substitute-map' AND license_layer = 'base'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(gj_edge_n, 3);
 
     // Verify base-layer joyo, jinmei, and gj records
     let joyo_n: i64 = base_conn
@@ -417,8 +453,16 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
         },
     )
     .unwrap();
-    assert_eq!(full_report.shrinkmaps, 2);
-    assert_eq!(full_report.hentaigana, 1);
+    assert_eq!(full_report.shrinkmaps, 5);
+    assert_eq!(full_report.hentaigana, 2);
+    let mj_sub_edge_n: i64 = full_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_variant_edges WHERE publication_key = 'pub-all' AND source_key = 'gj-substitute-map-mj' AND license_layer = 'mj-cc-by-sa'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(mj_sub_edge_n, 2);
     let onka_n: i64 = full_conn
         .query_row(
             "SELECT COUNT(*) FROM search_hentaigana_onka WHERE publication_key = 'pub-all' AND mj_code = 'MJ090002'",

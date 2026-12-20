@@ -38,6 +38,11 @@ def acquire(destination, artifact, check_only, allow_rolling=False):
                 return "kept rolling copy"
             raise
 
+    if not artifact.get("url"):
+        raise ValueError(
+            f"{destination}: manual source missing (place the original file at this path and re-run with --check)"
+        )
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as directory:
         temporary = Path(directory) / "download"
