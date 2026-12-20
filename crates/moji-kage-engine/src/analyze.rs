@@ -72,6 +72,13 @@ impl GlyphTopology {
         self.is_calligraphic_kana && self.base_bbox[2] > 112.0
     }
 
+    /// True when the glyph matches calligraphic Kana idioms inside a halfwidth box
+    /// (`base_bbox[2] <= 112.0`), covering Halfwidth Katakana.
+    #[inline]
+    pub fn is_halfwidth_kana(&self) -> bool {
+        self.is_calligraphic_kana && self.base_bbox[2] <= 112.0
+    }
+
     /// True when the glyph occupies a halfwidth ASCII/Latin-like box (`x <= 108`)
     /// and is not a fullwidth calligraphic Kana glyph.
     #[inline]
@@ -691,34 +698,45 @@ pub fn analyze_strokes_with_topology<'a>(
             })
             .collect();
 
+        let is_hw = bbox[2] <= 112.0;
+        let hw_ok = !is_hw || !horiz_bar_tails.is_empty();
+        let max_len_a = if is_hw { 36.0 } else { 42.0 };
+        let min_dist_a = if is_hw { 6.0 } else { 12.0 };
+        let min_dx_b = if is_hw { 4.0 } else { 8.0 };
+        let max_tail_dist_b = if is_hw { 18.0 } else { 24.0 };
+
         let no_skip = vec![false; n];
-        for (i, stroke) in strokes.iter().enumerate() {
-            if is_kana_dakuten[i] || is_duplicate_curve[i] {
-                continue;
-            }
-            if let ExpandedStroke::QuadCurve {
-                head,
-                tail,
-                p1,
-                p2,
-                p3,
-                ..
-            } = stroke
-                && head.raw < 1000
-                && head.head_shape() == HeadShape::ThinStart
-                && tail.tail_shape() == TailShape::DotStop
-            {
-                let approx_len = dist_p2(*p1, *p2) + dist_p2(*p2, *p3);
-                let cond_a = approx_len < 42.0
-                    && dot_tail_chained[i]
-                    && min_dist_to_other_strokes(i, *p1, strokes, &no_skip) >= 12.0;
-                let cond_b = approx_len < 44.0
-                    && !dot_tail_chained[i]
-                    && p3.x > p1.x + 8.0
-                    && p2.y < p1.y.min(p3.y) - 2.0
-                    && horiz_bar_tails.iter().any(|tp| dist_p2(*p1, *tp) <= 24.0);
-                if cond_a || cond_b {
-                    is_kana_ornament[i] = true;
+        if hw_ok {
+            for (i, stroke) in strokes.iter().enumerate() {
+                if is_kana_dakuten[i] || is_duplicate_curve[i] {
+                    continue;
+                }
+                if let ExpandedStroke::QuadCurve {
+                    head,
+                    tail,
+                    p1,
+                    p2,
+                    p3,
+                    ..
+                } = stroke
+                    && head.raw < 1000
+                    && head.head_shape() == HeadShape::ThinStart
+                    && tail.tail_shape() == TailShape::DotStop
+                {
+                    let approx_len = dist_p2(*p1, *p2) + dist_p2(*p2, *p3);
+                    let cond_a = approx_len < max_len_a
+                        && dot_tail_chained[i]
+                        && min_dist_to_other_strokes(i, *p1, strokes, &no_skip) >= min_dist_a;
+                    let cond_b = approx_len < 44.0
+                        && !dot_tail_chained[i]
+                        && p3.x > p1.x + min_dx_b
+                        && p2.y < p1.y.min(p3.y) - 2.0
+                        && horiz_bar_tails
+                            .iter()
+                            .any(|tp| dist_p2(*p1, *tp) <= max_tail_dist_b);
+                    if cond_a || cond_b {
+                        is_kana_ornament[i] = true;
+                    }
                 }
             }
         }

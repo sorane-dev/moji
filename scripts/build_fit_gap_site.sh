@@ -8,9 +8,9 @@ STYLE="mincho"
 OUT_DIR="$REPO_ROOT/site/public/fit-gap"
 ORIGINALS="/tmp/moji-originals"
 AUDIT_DIR="/tmp/moji-eval/full-scan-v10"
-GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v6"
+GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v7"
 PARAMS="$REPO_ROOT/presets/mincho-v10-bunsen.json"
-GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v6-bunsen.json"
+GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v7-bunsen.json"
 PARTS_CONFIG="$REPO_ROOT/data/part-substitution-profiles.json"
 PARTS_PROFILE="bunsen-aesthetic"
 REF_FONT=""
@@ -32,9 +32,9 @@ Options:
   --out <DIR>                  Output directory (default: site/public/fit-gap)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
   --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-v10)
-  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v6)
+  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v7)
   --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v10-bunsen.json)
-  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v6-bunsen.json)
+  --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v7-bunsen.json)
   --parts-config <PATH>        Part substitution config JSON (default: data/part-substitution-profiles.json)
   --parts-profile <NAME>       Part substitution profile name (default: bunsen-aesthetic)
   --no-parts-profile           Disable part substitution profile override
