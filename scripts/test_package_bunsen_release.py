@@ -25,6 +25,7 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             out = root / "release"
 
             repo.mkdir()
+            (repo / "OFL.txt").write_text("SIL OPEN FONT LICENSE Version 1.1\n", encoding="utf-8")
             (repo / "LICENSE").write_text("MIT OR Apache-2.0\n", encoding="utf-8")
             (repo / "LICENSE-MIT").write_text("MIT LICENSE TEXT\n", encoding="utf-8")
             (repo / "LICENSE-APACHE").write_text("APACHE 2.0 TEXT\n", encoding="utf-8")
@@ -118,6 +119,7 @@ class PackageBunsenReleaseTests(unittest.TestCase):
                     for req in (
                         f"{stem}/LICENSE",
                         f"{stem}/NOTICE.txt",
+                        f"{stem}/OFL.txt",
                         f"{stem}/README.txt",
                         f"{stem}/LICENSES/LICENSE-MIT",
                         f"{stem}/LICENSES/LICENSE-APACHE",
@@ -125,6 +127,11 @@ class PackageBunsenReleaseTests(unittest.TestCase):
                         f"{stem}/LICENSES/UNICODE-LICENSE-V3.txt",
                     ):
                         self.assertIn(req, names)
+                    self.assertIn(b"SIL OPEN FONT LICENSE Version 1.1", zf.read(f"{stem}/OFL.txt"))
+                    self.assertIn(
+                        b"SIL Open Font License, Version 1.1 (no Reserved Font Name)",
+                        zf.read(f"{stem}/NOTICE.txt"),
+                    )
                     self.assertIn(b"Copyright 2009 GlyphWiki Project", zf.read(f"{stem}/LICENSES/GLYPHWIKI-LICENSE.txt"))
                     self.assertIn(b"UNICODE LICENSE V3 TEXT", zf.read(f"{stem}/LICENSES/UNICODE-LICENSE-V3.txt"))
                     if a["kind"] == "woff2-bundle":
@@ -168,6 +175,7 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             out = root / "release"
 
             repo.mkdir()
+            (repo / "OFL.txt").write_text("SIL OPEN FONT LICENSE Version 1.1\n", encoding="utf-8")
             (repo / "LICENSE").write_text("MIT OR Apache-2.0\n", encoding="utf-8")
             (repo / "LICENSE-MIT").write_text("MIT LICENSE TEXT\n", encoding="utf-8")
             (repo / "LICENSE-APACHE").write_text("APACHE 2.0 TEXT\n", encoding="utf-8")
@@ -268,6 +276,7 @@ class PackageBunsenReleaseTests(unittest.TestCase):
             out = root / "release"
 
             repo.mkdir()
+            (repo / "OFL.txt").write_text("SIL OPEN FONT LICENSE Version 1.1\n", encoding="utf-8")
             (repo / "LICENSE").write_text("MIT OR Apache-2.0\n", encoding="utf-8")
             (repo / "LICENSE-MIT").write_text("MIT LICENSE TEXT\n", encoding="utf-8")
             (repo / "LICENSE-APACHE").write_text("APACHE 2.0 TEXT\n", encoding="utf-8")
@@ -548,6 +557,38 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("5 (0.2%)", notes)
         self.assertIn("0.977", notes)
         self.assertIn("mincho-v10-bunsen", notes)
+
+    def test_v080_release_notes_highlight_four_pillars_and_ofl(self) -> None:
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.8.0",
+            short_ver="v0.8.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v10-bunsen",
+                "gothic_preset": "gothic-v7-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+            ai_gj={
+                "phase": "GJ-2026-12-20.3",
+                "total": 2709,
+                "high_confidence": 2656,
+                "needs_review": 53,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.8620,
+            },
+        )
+        self.assertIn("v0.8.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.7.0 主な品質・設計改善", notes)
+        self.assertIn("gothic-v7-bunsen", notes)
+        self.assertIn("274", notes)
+        self.assertIn("4,995", notes)
+        self.assertIn("SIL Open Font License 1.1", notes)
+        self.assertIn("OFL.txt", notes)
+        self.assertIn("Reserved Font Name なし", notes)
 
 
 if __name__ == "__main__":

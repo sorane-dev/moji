@@ -70,7 +70,14 @@ def render_notice_txt(version: str, commit: str) -> str:
     return f"""Bunsen Pan-CJK Fonts ({version}) — Attribution & License Notice
 Commit: {commit}
 
-1. Font Engine, Overlays, and Build Scripts
+1. Distributed Font Binaries (Bunsen Mincho / Bunsen Gothic)
+   Copyright (c) 2026 moji contributors
+   License: SIL Open Font License, Version 1.1 (no Reserved Font Name)
+   (see OFL.txt, https://openfontlicense.org)
+   Applies to:
+   - Compiled `.otc`, `.otf`, `.ttf`, and `.woff2` font files in this release
+
+2. Font Engine, Overlays, AI Catalog, and Build Scripts
    Copyright (c) 2026 moji contributors
    License: MIT OR Apache-2.0 (see LICENSE, LICENSES/LICENSE-MIT, LICENSES/LICENSE-APACHE)
    Applies to:
@@ -78,16 +85,16 @@ Commit: {commit}
    - Public KAGE patch overlay (`data/public-kage-patches.json`)
    - AI-derived GJ KAGE stroke catalog (`crates/moji-kage-editor/public/gj-catalog.json`)
 
-2. GlyphWiki KAGE Definitions (2026-12-11 Snapshot)
+3. GlyphWiki KAGE Definitions (2026-12-11 Snapshot)
    Copyright 2009 GlyphWiki Project
    License: GlyphWiki License (unlimited use, copy, modification, and distribution,
    commercial or non-commercial, without warranty; full text in LICENSES/GLYPHWIKI-LICENSE.txt)
 
-3. Unicode Character Database & Ideographic Variation Database
+4. Unicode Character Database & Ideographic Variation Database
    Unicode 18.0.0 (`UnicodeData.txt`, `StandardizedVariants.txt`) & Unicode IVD 2026-08-03 (`IVD_Sequences.txt`)
    License: Unicode License V3 (see LICENSES/UNICODE-LICENSE-V3.txt)
 
-4. Clean-Room Notice Regarding Reference Fonts
+5. Clean-Room Notice Regarding Reference Fonts
    Bunsen font outlines are rendered solely by `moji-kage-engine` from GlyphWiki KAGE definitions,
    public moji overlays, and AI-derived GJ KAGE catalogs. No glyph outlines or contour programs are
    copied from IPAmj Mincho Ver.006.01, Additional Administrative Standard Mincho (acgjm-20260818),
@@ -104,6 +111,11 @@ def render_readme_txt(version: str, short_ver: str) -> str:
 文選明朝 (Bunsen Mincho)・文選ゴシック (Bunsen Gothic) の Pan-CJK 全漢字 3 フェイス配布パッケージです。
 Unicode 18.0.0 の全統合漢字・互換漢字 (Ext J 含む 102,999 字)、CJK 補助ブロック (787 字)、
 CJK 互換異体字 SVS (1,002 件)、IVD 全 6 コレクション (29,642 件)、デジタル庁 Plane-16 私用領域 PUP (9,421 字) を収録しています。
+
+■ ライセンス
+  - 配布フォントバイナリ (.otc / .woff2): SIL Open Font License 1.1 (Reserved Font Name なし / `OFL.txt`)
+  - エンジン・パッチ・AI カタログ: MIT OR Apache-2.0 (`LICENSE`, `LICENSES/`)
+  - 詳細は `NOTICE.txt` をご覧ください。
 
 ■ 3 フェイス構成（各 OTC / WOFF2 セット共通）
   - Face 0 (MJ): IPAmj 明朝相当 + 同一ベース同居 IVS/SVS + ラテン・仮名・約物 (65,478 グリフ)
@@ -134,7 +146,8 @@ Covers all 102,999 Unicode 18.0.0 CJK ideographs (including Ext J), 787 CJK auxi
 - Desktop: Install the `.otc` file (Static Regular or CFF2 Variable `wght` 300..700 `-VF.otc`).
 - Web: Serve the `.woff2` files together with `bunsen-*-pancjk.css` (`MJ, EX, GJ` fallback stack).
 - Verification: `sha256sum -c SHA256SUMS.txt`
-- Licenses: See `NOTICE.txt`, `LICENSE`, and `LICENSES/`.
+- Licenses: Font binaries under SIL Open Font License 1.1 (no Reserved Font Name, see `OFL.txt`);
+  engine/overlays/AI catalog under MIT OR Apache-2.0. See `NOTICE.txt`, `LICENSE`, and `LICENSES/`.
 """
 
 
@@ -365,6 +378,7 @@ def build_release(
     audit_summaries, audit_files = summarize_intrinsic_audits(stage_dir)
     build_meta = summarize_build_metadata(stage_dir)
 
+    license_ofl = (repo_root / "OFL.txt").read_bytes()
     license_main = (repo_root / "LICENSE").read_bytes()
     license_mit = (repo_root / "LICENSE-MIT").read_bytes()
     license_apache = (repo_root / "LICENSE-APACHE").read_bytes()
@@ -388,6 +402,7 @@ def build_release(
         ("LICENSES/LICENSE-MIT", license_mit, zipfile.ZIP_DEFLATED),
         ("LICENSES/UNICODE-LICENSE-V3.txt", license_unicode, zipfile.ZIP_DEFLATED),
         ("NOTICE.txt", notice_bytes, zipfile.ZIP_DEFLATED),
+        ("OFL.txt", license_ofl, zipfile.ZIP_DEFLATED),
         ("README.txt", readme_bytes, zipfile.ZIP_DEFLATED),
     ]
 
@@ -644,7 +659,16 @@ def render_release_notes(
 
     highlights_section = ""
     meta = build_meta or {}
-    if short_ver.startswith("v0.7"):
+    if short_ver.startswith("v0.8"):
+        highlights_section = (
+            "\n### v0.8.0 主な品質・設計改善\n"
+            "- **Pillar D — フィットギャップ刷新（PR #118）**: `mincho-v10-bunsen` + `bunsen-aesthetic` 47 部首へ移行し、自然さ欠陥列と真欠陥トリアージを追加。\n"
+            "- **Pillar A — 非漢字・塗り/中抜き（PR #119）**: 純粋 KAGE `0:96:*` 塗り形状・`0:94:*` 中抜きと `linesweeper_raw` 面巻き方向修正、非漢字 187 パッチを追加（`BoxDrawing` IoU `0.1313 -> 0.9644`、`NegCircled` `0.0798 -> 0.7820`、`SolidSymbols` P0 `1,036 -> 6`、全体 P0 `6,342 -> 5,274 (-1,068)`、ゴシック対 Noto `BoxDrawing 0.1329 -> 0.8378` / `NegCircled 0.1082 -> 0.8647`）。\n"
+            "- **Pillar B — 仮名 & `gothic-v7-bunsen`（PR #124）**: 半角カタカナ端飾除去（ASCII 誤爆 0）、`gothic-v7-bunsen`（`kana_ornament_scale=0.0` でゴシック仮名ヒゲ根絶）、仮名 7 パッチを追加（平仮名カウンター保持率 `0.9642 -> 0.9921`、ゴシック対 Noto 平仮名カウンター `0.9957 -> 1.0000`）。\n"
+            "- **Pillar C — 漢字誤字・枠内鱗・外れ値（PR #125）**: GlyphWiki 誤字修正 `jmj-046795`（`U+26E28` 𦸨、IoU `0.1834 -> 0.4237`）、共有漢字部品 13 件の枠内鱗除去（P0 `-262`）、`Aln < 0.30` 外れ値 9 件（10 字、IoU `+0.1513..+0.4879`）の 23 パッチを追加（公開パッチ累計 **274** 件）。70,204 字フル監査で全体 P0 **`5,260 -> 4,995 (-265)`**（v0.7.0 累計 **`-1,347`**、初の 5,000 割れ）・`Aln < 0.30` `-11`・`intrinsic-audit` 退行ゼロ（Mincho `92.34` / Gothic `93.74`、`vf_compat=64/64`）。\n"
+            "- **ライセンス移行（SIL OFL 1.1 / RFN なし）**: 配布フォントバイナリを **SIL Open Font License 1.1（Reserved Font Name なし）** へ移行し、OpenType `name` テーブル（ID 0/13/14）および `OFL.txt` を同梱（エンジン・パッチ・AI カタログは引き続き **MIT OR Apache-2.0**）。\n"
+        )
+    elif short_ver.startswith("v0.7"):
         highlights_section = (
             "\n### v0.7.0 主な品質・設計改善\n"
             "- **Wave 1 — `NeedsReview` 局所ブロブ最適化・部品全体整列 (`GJ-2026-12-20.1` / PR #110)**: ブロブ連動 Pass 5・大域アフィン整列・`99:` 部品ボックス全体整列・外枠連動移動を導入し、`NeedsReview` **`376 -> 202` (`-46.3%`)**、`HighConfidence` **`2,333 (86.1%) -> 2,507 (92.5%)` (`+174`)**、`P0_defect` `120 -> 113 (4.2%)`、`CLEAN` `1,782 -> 1,797 (66.3%)`。\n"
@@ -776,14 +800,15 @@ def render_release_notes(
 - **独立検証済み**: `moji-kage verify-font` / `pack-otc`（`draw_err=0, hinted_err=0, incompatible_parts=0`）・`libwoff2dec.so.1.0.2`（12 件完全復元）・`libfreetype.so.6` + `libharfbuzz.so.0`（全 4 OTC × 3 フェイス・IVD 6 コレクション・SVS・PUP・VF `wght 300..700` 単調性）・Google Chrome Headless CDP（12/12 ロード・`OTS_ERROR_COUNT=0`）。
 
 ### ライセンス・出典帰属
+- 配布フォントバイナリ（文選明朝・文選ゴシック `.otc` / `.woff2`）: **SIL Open Font License 1.1（Reserved Font Name なし / `OFL.txt`）** (`Copyright (c) 2026 moji contributors`, https://openfontlicense.org)
 - フォント生成エンジン・パッチ・AI 補完カタログ: **MIT OR Apache-2.0** (`Copyright (c) 2026 moji contributors`)
 - GlyphWiki KAGE 定義 (`2026-12-11` 版): **GlyphWiki License** (`Copyright 2009 GlyphWiki Project`)
 - Unicode UCD `18.0.0` / IVD `2026-08-03`: **Unicode License V3**
-- 詳細は各アーカイブ内の `NOTICE.txt`・`LICENSE`・`LICENSES/` をご覧ください。
+- 詳細は各アーカイブ内の `OFL.txt`・`NOTICE.txt`・`LICENSE`・`LICENSES/` をご覧ください。
 
 ---
 
-*English summary: {kind_en} `{version}` packages Static Regular and Variable `CFF2` (`wght` 300–700) 3-face Pan-CJK OpenType Collections (`BunsenMincho-PanCJK*.otc`, `BunsenGothic-PanCJK*.otc`) and WOFF 2.0 WebFont bundles covering 102,999 Unicode 18.0 CJK ideographs, 787 auxiliary characters, 1,002 SVS, 29,642 IVD sequences (all 6 collections), and 9,421 Plane-16 PUP glyphs (125,902 glyphs per OTC). Verify downloads with `sha256sum -c SHA256SUMS.txt`.*
+*English summary: {kind_en} `{version}` packages Static Regular and Variable `CFF2` (`wght` 300–700) 3-face Pan-CJK OpenType Collections (`BunsenMincho-PanCJK*.otc`, `BunsenGothic-PanCJK*.otc`) and WOFF 2.0 WebFont bundles covering 102,999 Unicode 18.0 CJK ideographs, 787 auxiliary characters, 1,002 SVS, 29,642 IVD sequences (all 6 collections), and 9,421 Plane-16 PUP glyphs (125,902 glyphs per OTC). Font binaries are licensed under SIL Open Font License 1.1 (no Reserved Font Name; see `OFL.txt`). Verify downloads with `sha256sum -c SHA256SUMS.txt`.*
 """
 
 
@@ -798,7 +823,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.7.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.8.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,
