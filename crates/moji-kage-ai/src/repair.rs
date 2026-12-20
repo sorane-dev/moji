@@ -1,7 +1,7 @@
 use crate::{
     QualityReport, TriageStatus, evaluate_kage, optimizer::principal_axis, topology::differences,
 };
-use moji_glyph_io::TargetGlyph;
+use moji_glyph_io::{TargetGlyph, connected_components, downsample_ink_half};
 use moji_kage_engine::{FontStyle, StyleParams, rasterize_doc_glyph};
 use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{
@@ -144,10 +144,8 @@ pub(crate) fn repair_blobs_128(
 ) -> (KageGlyph, QualityReport) {
     let params = StyleParams::for_style(style);
     let reference = &target.features_128.ink;
-    for _ in 0..5 {
-        if quality.topology.errors() > 0
-            || (quality.max_extra_blob <= 22 && quality.max_missing_blob <= 18)
-        {
+    for _ in 0..8 {
+        if quality.topology.errors() > 0 || quality.status == TriageStatus::HighConfidence {
             break;
         }
         let rendered = rasterize_doc_glyph(&glyph, store, params, 128);
@@ -170,19 +168,27 @@ pub(crate) fn repair_blobs_128(
             };
             let promoted = q.status == TriageStatus::HighConfidence
                 && quality.status != TriageStatus::HighConfidence
-                && q.iou + 0.008 >= quality.iou;
+                && q.iou + 0.015 >= quality.iou;
             let blob_sum_new = q.max_extra_blob + q.max_missing_blob;
             let blob_sum_old = quality.max_extra_blob + quality.max_missing_blob;
             let excess_new = excess(&q);
             let excess_old = excess(&quality);
             let blob_improved = excess_new < excess_old
                 || (excess_new == excess_old && blob_sum_new < blob_sum_old);
-            let iou_ok = (q.iou + 0.005 >= quality.iou && q.iou >= 0.78)
+            let tile_improved = quality.local_worst_tile_err > 0.42
+                && q.local_worst_tile_err + 0.02 < quality.local_worst_tile_err
+                && excess_new <= excess_old
+                && q.iou + 0.008 >= quality.iou;
+            let low_iou_improved = quality.iou < 0.78
+                && q.iou > quality.iou + 0.002
+                && excess_new <= excess_old;
+            let iou_ok = (q.iou + 0.006 >= quality.iou
+                && (q.iou >= 0.78 || q.iou >= quality.iou - 0.002))
                 || (q.iou >= quality.iou && q.composite_score >= quality.composite_score);
-            if !(promoted || (blob_improved && iou_ok)) {
+            if !(promoted || tile_improved || low_iou_improved || (blob_improved && iou_ok)) {
                 return;
             }
-            let better_than_prev = best.as_ref().is_none_or(|(_, prev)| {
+            let better_than_prev = best.as_ref().is_none_or(|(prev_g, prev)| {
                 let cand_hc = q.status == TriageStatus::HighConfidence;
                 let prev_hc = prev.status == TriageStatus::HighConfidence;
                 if cand_hc != prev_hc {
@@ -190,17 +196,33 @@ pub(crate) fn repair_blobs_128(
                 }
                 let excess_cand = excess(&q);
                 let excess_prev = excess(prev);
+                if excess_cand != excess_prev {
+                    return excess_cand < excess_prev;
+                }
+                if quality.local_worst_tile_err > 0.42 {
+                    let cand_tile_ok = q.local_worst_tile_err <= 0.42;
+                    let prev_tile_ok = prev.local_worst_tile_err <= 0.42;
+                    if cand_tile_ok != prev_tile_ok {
+                        return cand_tile_ok;
+                    }
+                    if (q.local_worst_tile_err - prev.local_worst_tile_err).abs() > 0.005 {
+                        return q.local_worst_tile_err < prev.local_worst_tile_err;
+                    }
+                }
+                if quality.iou < 0.78 && (q.iou - prev.iou).abs() > 0.002 {
+                    return q.iou > prev.iou;
+                }
                 let max_cand = q.max_extra_blob.max(q.max_missing_blob);
                 let max_prev = prev.max_extra_blob.max(prev.max_missing_blob);
                 let sum_cand = q.max_extra_blob + q.max_missing_blob;
                 let sum_prev = prev.max_extra_blob + prev.max_missing_blob;
-                excess_cand < excess_prev
-                    || (excess_cand == excess_prev && max_cand < max_prev)
-                    || (excess_cand == excess_prev && max_cand == max_prev && sum_cand < sum_prev)
-                    || (excess_cand == excess_prev
-                        && max_cand == max_prev
+                max_cand < max_prev
+                    || (max_cand == max_prev && sum_cand < sum_prev)
+                    || (max_cand == max_prev
                         && sum_cand == sum_prev
-                        && q.composite_score > prev.composite_score)
+                        && (q.composite_score > prev.composite_score + 1e-5
+                            || ((q.composite_score - prev.composite_score).abs() <= 1e-5
+                                && candidate.component_count() > prev_g.component_count())))
             });
             if better_than_prev {
                 best = Some((candidate, q));
@@ -208,8 +230,12 @@ pub(crate) fn repair_blobs_128(
         };
 
         let mut edits = Vec::new();
+        let target64 = &target.features_64.ink;
         if quality.max_extra_blob > 22 {
-            let extra_blobs = large_diff_blobs(reference, &rendered, true, 18);
+            let mut extra_blobs = large_diff_blobs(reference, &rendered, true, 18);
+            if let Some(gate_px) = gate_blob_pixels_128(reference, &rendered, target64, true) {
+                extra_blobs.insert(0, gate_px);
+            }
             if !extra_blobs.is_empty() {
                 let top_len = extra_blobs.len().min(3);
                 let residual =
@@ -237,7 +263,10 @@ pub(crate) fn repair_blobs_128(
             }
         }
         if quality.max_missing_blob > 18 {
-            let missing_blobs = large_diff_blobs(reference, &rendered, false, 14);
+            let mut missing_blobs = large_diff_blobs(reference, &rendered, false, 14);
+            if let Some(gate_px) = gate_blob_pixels_128(reference, &rendered, target64, false) {
+                missing_blobs.insert(0, gate_px);
+            }
             if !missing_blobs.is_empty() {
                 let top_len = missing_blobs.len().min(3);
                 let residual =
@@ -299,6 +328,31 @@ pub(crate) fn repair_blobs_128(
                 }
             }
         }
+        if quality.local_worst_tile_err > 0.42 || quality.iou < 0.78 {
+            let (tile_extra, tile_miss) = worst_tile_diff_pixels_128(reference, &rendered);
+            if !tile_extra.is_empty() {
+                let blobs = [tile_extra.clone()];
+                edits.extend(blob_targeted_edits(
+                    &glyph,
+                    &blobs,
+                    &tile_extra,
+                    store,
+                    params,
+                    false,
+                ));
+            }
+            if !tile_miss.is_empty() {
+                let blobs = [tile_miss.clone()];
+                edits.extend(blob_targeted_edits(
+                    &glyph,
+                    &blobs,
+                    &tile_miss,
+                    store,
+                    params,
+                    true,
+                ));
+            }
+        }
 
         edits.sort_by_key(|(gain, _)| std::cmp::Reverse(*gain));
         let mut seen = std::collections::HashSet::new();
@@ -308,7 +362,7 @@ pub(crate) fn repair_blobs_128(
             if seen.insert(serialized) {
                 consider(trial);
                 evaluated += 1;
-                if evaluated >= 48 {
+                if evaluated >= 64 {
                     break;
                 }
             }
@@ -349,6 +403,176 @@ fn boxes_within_margin(a: [f32; 4], b: [f32; 4], margin: f32) -> bool {
         && a[1].max(a[3]) + margin >= b[1].min(b[3])
 }
 
+fn gate_blob_pixels_128(
+    reference: &[f32],
+    rendered: &[f32],
+    target64: &[f32],
+    extra: bool,
+) -> Option<Vec<usize>> {
+    let r64 = downsample_ink_half(rendered, 128);
+    let mut mask64 = vec![false; 64 * 64];
+    for i in 0..(64 * 64) {
+        let tb = target64[i] >= 0.4;
+        let rb = r64[i] >= 0.4;
+        mask64[i] = if extra { rb && !tb } else { tb && !rb };
+    }
+    let (labels, cc) = connected_components(&mask64, 64, 64);
+    if cc == 0 {
+        return None;
+    }
+    let mut counts = vec![0usize; cc + 1];
+    for &lbl in &labels {
+        if lbl > 0 {
+            counts[lbl as usize] += 1;
+        }
+    }
+    let mut best_lbl = 0u32;
+    let mut best_cnt = 0usize;
+    for (lbl, &cnt) in counts.iter().enumerate().take(cc + 1).skip(1) {
+        if cnt > best_cnt {
+            best_cnt = cnt;
+            best_lbl = lbl as u32;
+        }
+    }
+    if best_lbl == 0 || best_cnt < 4 {
+        return None;
+    }
+    let mut px = Vec::with_capacity(best_cnt * 4);
+    let mut fallback_px = Vec::with_capacity(best_cnt * 4);
+    for y in 0..64usize {
+        for x in 0..64usize {
+            if labels[y * 64 + x] != best_lbl {
+                continue;
+            }
+            for dy in 0..2usize {
+                for dx in 0..2usize {
+                    let idx = (y * 2 + dy) * 128 + (x * 2 + dx);
+                    fallback_px.push(idx);
+                    let is_diff = if extra {
+                        rendered[idx] >= 0.4 && reference[idx] < 0.4
+                    } else {
+                        reference[idx] >= 0.4 && rendered[idx] < 0.4
+                    };
+                    if is_diff {
+                        px.push(idx);
+                    }
+                }
+            }
+        }
+    }
+    if px.len() >= 4 {
+        Some(px)
+    } else if !fallback_px.is_empty() {
+        Some(fallback_px)
+    } else {
+        None
+    }
+}
+
+fn worst_tile_diff_pixels_128(reference: &[f32], rendered: &[f32]) -> (Vec<usize>, Vec<usize>) {
+    let mut best_err = 0usize;
+    let mut best_tile = (0usize, 0usize);
+    for ty in 0..8usize {
+        for tx in 0..8usize {
+            let mut err = 0usize;
+            for dy in 0..16usize {
+                let row = (ty * 16 + dy) * 128 + tx * 16;
+                for dx in 0..16usize {
+                    let tb = reference[row + dx] >= 0.4;
+                    let rb = rendered[row + dx] >= 0.4;
+                    if tb != rb {
+                        err += 1;
+                    }
+                }
+            }
+            if err > best_err {
+                best_err = err;
+                best_tile = (tx, ty);
+            }
+        }
+    }
+    if best_err == 0 {
+        return (Vec::new(), Vec::new());
+    }
+    let x0 = (best_tile.0 * 16).saturating_sub(4);
+    let y0 = (best_tile.1 * 16).saturating_sub(4);
+    let x1 = ((best_tile.0 + 1) * 16 + 4).min(128);
+    let y1 = ((best_tile.1 + 1) * 16 + 4).min(128);
+    let mut extra_px = Vec::new();
+    let mut miss_px = Vec::new();
+    for y in y0..y1 {
+        let row = y * 128;
+        for x in x0..x1 {
+            let idx = row + x;
+            let tb = reference[idx] >= 0.4;
+            let rb = rendered[idx] >= 0.4;
+            if rb && !tb {
+                extra_px.push(idx);
+            } else if tb && !rb {
+                miss_px.push(idx);
+            }
+        }
+    }
+    (extra_px, miss_px)
+}
+
+fn dist_to_segment(p: Point, a: Point, b: Point) -> f32 {
+    let abx = b.x - a.x;
+    let aby = b.y - a.y;
+    let len2 = abx * abx + aby * aby;
+    if len2 <= 1e-4 {
+        return p.dist(a);
+    }
+    let t = (((p.x - a.x) * abx + (p.y - a.y) * aby) / len2).clamp(0.0, 1.0);
+    let proj = Point::new(a.x + t * abx, a.y + t * aby);
+    p.dist(proj)
+}
+
+fn comoved_straight_shift_trial(
+    glyph: &KageGlyph,
+    idx: usize,
+    stroke: &KageStroke,
+    dx: f32,
+    dy: f32,
+) -> Option<KageGlyph> {
+    if stroke.kind != StrokeKind::Straight || stroke.points.len() != 2 {
+        return None;
+    }
+    let (a, b) = (stroke.points[0], stroke.points[1]);
+    let mut trial = glyph.clone();
+    if let KageEntry::Stroke(cs) = &mut trial.entries[idx] {
+        for p in &mut cs.points {
+            p.x = (p.x + dx).clamp(2.0, 198.0);
+            p.y = (p.y + dy).clamp(2.0, 198.0);
+        }
+    }
+    let mut moved_any = false;
+    for (j, entry) in trial.entries.iter_mut().enumerate() {
+        if j == idx {
+            continue;
+        }
+        let KageEntry::Stroke(other) = entry else {
+            continue;
+        };
+        let n = other.points.len();
+        if n < 2 {
+            continue;
+        }
+        for ep_idx in [0usize, n - 1] {
+            let ep = other.points[ep_idx];
+            if dist_to_segment(ep, a, b) <= 6.5 {
+                let adj = other.points[if ep_idx == 0 { 1 } else { n - 2 }];
+                let np = Point::new((ep.x + dx).clamp(2.0, 198.0), (ep.y + dy).clamp(2.0, 198.0));
+                if np.dist(adj) >= 6.0 {
+                    other.points[ep_idx] = np;
+                    moved_any = true;
+                }
+            }
+        }
+    }
+    moved_any.then_some(trial)
+}
+
 fn blob_targeted_edits(
     glyph: &KageGlyph,
     blobs: &[Vec<usize>],
@@ -371,7 +595,7 @@ fn blob_targeted_edits(
                     boxes_within_margin(
                         [comp.x1, comp.y1, comp.x2, comp.y2],
                         [bx0, by0, bx1, by1],
-                        12.0,
+                        14.0,
                     )
                 });
                 if !near_blob {
@@ -389,17 +613,17 @@ fn blob_targeted_edits(
                 };
                 let original = render_comp(comp);
                 let mut candidates = Vec::new();
-                for delta in [-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                for delta in [-9.0f32, -6.0, -3.0, -1.5, -0.75, 0.75, 1.5, 3.0, 6.0, 9.0] {
                     // Whole-box shifts
                     let mut sx = comp.clone();
-                    sx.x1 = (sx.x1 + delta).clamp(0.0, 200.0);
-                    sx.x2 = (sx.x2 + delta).clamp(0.0, 200.0);
+                    sx.x1 = (sx.x1 + delta).clamp(-10.0, 210.0);
+                    sx.x2 = (sx.x2 + delta).clamp(-10.0, 210.0);
                     if sx.x2 > sx.x1 + 8.0 {
                         candidates.push(sx);
                     }
                     let mut sy = comp.clone();
-                    sy.y1 = (sy.y1 + delta).clamp(0.0, 200.0);
-                    sy.y2 = (sy.y2 + delta).clamp(0.0, 200.0);
+                    sy.y1 = (sy.y1 + delta).clamp(-10.0, 210.0);
+                    sy.y2 = (sy.y2 + delta).clamp(-10.0, 210.0);
                     if sy.y2 > sy.y1 + 8.0 {
                         candidates.push(sy);
                     }
@@ -407,14 +631,24 @@ fn blob_targeted_edits(
                     for edge in 0..4 {
                         let mut ce = comp.clone();
                         match edge {
-                            0 => ce.x1 = (ce.x1 + delta).clamp(0.0, ce.x2 - 8.1),
-                            1 => ce.y1 = (ce.y1 + delta).clamp(0.0, ce.y2 - 8.1),
-                            2 => ce.x2 = (ce.x2 + delta).clamp(ce.x1 + 8.1, 200.0),
-                            _ => ce.y2 = (ce.y2 + delta).clamp(ce.y1 + 8.1, 200.0),
+                            0 => ce.x1 = (ce.x1 + delta).clamp(-10.0, ce.x2 - 8.1),
+                            1 => ce.y1 = (ce.y1 + delta).clamp(-10.0, ce.y2 - 8.1),
+                            2 => ce.x2 = (ce.x2 + delta).clamp(ce.x1 + 8.1, 210.0),
+                            _ => ce.y2 = (ce.y2 + delta).clamp(ce.y1 + 8.1, 210.0),
                         }
                         if ce.x2 > ce.x1 + 8.0 && ce.y2 > ce.y1 + 8.0 {
                             candidates.push(ce);
                         }
+                    }
+                }
+                for &(dx, dy) in &[(-3.0f32, -3.0f32), (-3.0, 3.0), (3.0, -3.0), (3.0, 3.0)] {
+                    let mut sd = comp.clone();
+                    sd.x1 = (sd.x1 + dx).clamp(-10.0, 210.0);
+                    sd.x2 = (sd.x2 + dx).clamp(-10.0, 210.0);
+                    sd.y1 = (sd.y1 + dy).clamp(-10.0, 210.0);
+                    sd.y2 = (sd.y2 + dy).clamp(-10.0, 210.0);
+                    if sd.x2 > sd.x1 + 8.0 && sd.y2 > sd.y1 + 8.0 {
+                        candidates.push(sd);
                     }
                 }
                 for next_comp in candidates {
@@ -446,7 +680,7 @@ fn blob_targeted_edits(
                 let matched_blob = blob_infos
                     .iter()
                     .find(|&&(bx0, by0, bx1, by1, _, _)| {
-                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 12.0)
+                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 14.0)
                     })
                     .copied();
                 let Some((_, _, _, _, cx, cy)) = matched_blob else {
@@ -483,8 +717,70 @@ fn blob_targeted_edits(
                         pt.x = (pt.x + dx).clamp(0.0, 200.0);
                         pt.y = (pt.y + dy).clamp(0.0, 200.0);
                     }
-                    candidates.push(next);
+                    candidates.push((next, None));
                 }
+
+                // Co-moved junction translation for near-horizontal / near-vertical straight strokes
+                if stroke.kind == StrokeKind::Straight && stroke.points.len() == 2 {
+                    let (a, b) = (stroke.points[0], stroke.points[1]);
+                    if (b.y - a.y).abs() <= 4.0 {
+                        for &dy in &[-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                            if let Some(co_trial) =
+                                comoved_straight_shift_trial(glyph, idx, stroke, 0.0, dy)
+                            {
+                                let mut next = stroke.clone();
+                                for pt in &mut next.points {
+                                    pt.y = (pt.y + dy).clamp(2.0, 198.0);
+                                }
+                                candidates.push((next, Some(co_trial)));
+                            }
+                        }
+                    } else if (b.x - a.x).abs() <= 4.0 {
+                        for &dx in &[-6.0f32, -3.0, -1.5, 1.5, 3.0, 6.0] {
+                            if let Some(co_trial) =
+                                comoved_straight_shift_trial(glyph, idx, stroke, dx, 0.0)
+                            {
+                                let mut next = stroke.clone();
+                                for pt in &mut next.points {
+                                    pt.x = (pt.x + dx).clamp(2.0, 198.0);
+                                }
+                                candidates.push((next, Some(co_trial)));
+                            }
+                        }
+                    }
+                }
+
+                // Single-endpoint axial extend/retract
+                let n_pts = stroke.points.len();
+                for ep_idx in [0usize, n_pts - 1] {
+                    let adj_idx = if ep_idx == 0 { 1 } else { n_pts - 2 };
+                    let ep = stroke.points[ep_idx];
+                    let adj = stroke.points[adj_idx];
+                    let seg_len = ep.dist(adj);
+                    if seg_len <= 8.0 {
+                        continue;
+                    }
+                    let ux = (ep.x - adj.x) / seg_len;
+                    let uy = (ep.y - adj.y) / seg_len;
+                    for &delta in &[-10.0f32, -6.0, -3.0, 3.0, 6.0, 10.0] {
+                        let nx = (ep.x + ux * delta).clamp(2.0, 198.0);
+                        let ny = (ep.y + uy * delta).clamp(2.0, 198.0);
+                        if Point::new(nx, ny).dist(adj) < 8.0 {
+                            continue;
+                        }
+                        let mut next = stroke.clone();
+                        next.points[ep_idx] = Point::new(nx, ny);
+                        candidates.push((next, None));
+                    }
+                }
+
+                // Narrow toggle
+                if (!extend && !stroke.narrow) || (extend && stroke.narrow) {
+                    let mut next = stroke.clone();
+                    next.narrow = !next.narrow;
+                    candidates.push((next, None));
+                }
+
                 if matches!(
                     stroke.kind,
                     StrokeKind::Curve | StrokeKind::Cubic | StrokeKind::Bend
@@ -507,18 +803,18 @@ fn blob_targeted_edits(
                                 let mut next = stroke.clone();
                                 next.points[pidx].x = (pt.x + sign * ux).clamp(0.0, 200.0);
                                 next.points[pidx].y = (pt.y + sign * uy).clamp(0.0, 200.0);
-                                candidates.push(next);
+                                candidates.push((next, None));
                             }
                         }
                         for &(nx, ny) in &[(-3.0f32, 0.0f32), (3.0, 0.0), (0.0, -3.0), (0.0, 3.0)] {
                             let mut next = stroke.clone();
                             next.points[pidx].x = (pt.x + nx).clamp(0.0, 200.0);
                             next.points[pidx].y = (pt.y + ny).clamp(0.0, 200.0);
-                            candidates.push(next);
+                            candidates.push((next, None));
                         }
                     }
                 }
-                for next_stroke in candidates {
+                for (next_stroke, co_trial) in candidates {
                     let updated = render_stroke(&next_stroke);
                     let gain = residual
                         .iter()
@@ -527,9 +823,14 @@ fn blob_targeted_edits(
                         })
                         .count();
                     if gain > 0 {
-                        let mut trial = glyph.clone();
-                        trial.entries[idx] = KageEntry::Stroke(next_stroke);
-                        out.push((gain, trial));
+                        if let Some(trial) = co_trial {
+                            // Slightly prioritize sealed co-moved shifts over lone shifts.
+                            out.push((gain + 2, trial));
+                        } else {
+                            let mut trial = glyph.clone();
+                            trial.entries[idx] = KageEntry::Stroke(next_stroke);
+                            out.push((gain, trial));
+                        }
                     }
                 }
             }
@@ -1193,5 +1494,53 @@ mod tests {
         let (_, fixed) = repair_blobs_128(&target, shifted, base, &store, FontStyle::Mincho);
         assert!(fixed.max_extra_blob <= 22 && fixed.max_missing_blob <= 18);
         assert!(fixed.iou > 0.97);
+    }
+
+    #[test]
+    fn wave1_comoved_enclosure_shift_reduces_missing_blob_without_opening_counter() {
+        let store = MemoryGlyphStore::new();
+        let desired = parse_kage_doc(
+            "1:12:13:40:30:40:170$1:22:23:160:30:160:170$1:2:2:40:30:160:30$1:2:2:40:170:160:170$1:2:2:40:100:160:100",
+        )
+        .unwrap();
+        let shifted = parse_kage_doc(
+            "1:12:13:40:30:40:170$1:22:23:160:30:160:170$1:2:2:40:30:160:30$1:2:2:40:162:160:162$1:2:2:40:100:160:100",
+        )
+        .unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("enc_comove", mask, ScriptHint::Kanji, 0.4, 1, false);
+        let base = evaluate_kage(&target, &shifted, &store, FontStyle::Mincho);
+        assert!(base.max_missing_blob > 18 || base.max_extra_blob > 22);
+        let (_, fixed) = repair_blobs_128(&target, shifted, base, &store, FontStyle::Mincho);
+        assert_eq!(fixed.topology.opened_counters, 0);
+        assert_eq!(fixed.topology.errors(), 0);
+        assert!(
+            fixed.max_missing_blob <= 18 && fixed.max_extra_blob <= 22,
+            "got mb={} eb={} iou={}",
+            fixed.max_missing_blob,
+            fixed.max_extra_blob,
+            fixed.iou
+        );
+    }
+
+    #[test]
+    fn wave1_repair_blobs_128_targets_64x64_blob_and_low_iou() {
+        let store = MemoryGlyphStore::new();
+        let desired =
+            parse_kage_doc("1:0:0:30:45:170:45$1:0:0:30:155:170:155$1:32:7:100:25:100:180").unwrap();
+        let drifted =
+            parse_kage_doc("1:0:0:30:55:170:55$1:0:0:30:145:170:145$1:32:7:100:25:100:180").unwrap();
+        let mask = rasterize_doc_glyph(&desired, &store, StyleParams::mincho(), 128);
+        let target = build_target_glyph("low_iou_w1", mask, ScriptHint::Kanji, 0.4, 1, false);
+        let base = evaluate_kage(&target, &drifted, &store, FontStyle::Mincho);
+        assert!(base.iou < 0.78 || base.max_extra_blob > 22 || base.max_missing_blob > 18);
+        let (_, fixed) = repair_blobs_128(&target, drifted, base.clone(), &store, FontStyle::Mincho);
+        assert_eq!(fixed.topology.errors(), 0);
+        assert!(
+            fixed.iou > base.iou + 0.05,
+            "expected IoU gain: {} -> {}",
+            base.iou,
+            fixed.iou
+        );
     }
 }

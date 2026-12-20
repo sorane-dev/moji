@@ -62,6 +62,9 @@ pub struct Args {
     /// Run full Passes 1-3 on P0 > 0 and fast Pass 1 canonicalize polish on P0==0 items with P1 > 0 or gothic_acute > 0.
     #[arg(long)]
     pub p1_polish: bool,
+    /// Skip purification passes on items already at HighConfidence (still rescores all under 4-bit target).
+    #[arg(long)]
+    pub only_needs_review: bool,
 }
 
 /// Matches the bounded expansion check in `moji-kage-editor/src/review_engine.rs`.
@@ -215,6 +218,13 @@ fn cmp_evaluated_best_first(a: &EvaluatedCand, b: &EvaluatedCand) -> std::cmp::O
             bhc.cmp(&ahc)
         })
         .then_with(|| a.q.topology.errors().cmp(&b.q.topology.errors()))
+        .then_with(|| {
+            let a_ex =
+                a.q.max_extra_blob.saturating_sub(22) + a.q.max_missing_blob.saturating_sub(18);
+            let b_ex =
+                b.q.max_extra_blob.saturating_sub(22) + b.q.max_missing_blob.saturating_sub(18);
+            a_ex.cmp(&b_ex)
+        })
         .then_with(|| a.q.naturalness.p1_count.cmp(&b.q.naturalness.p1_count))
         .then_with(|| {
             let a0 = a.gothic_acute == 0;
@@ -524,10 +534,28 @@ pub fn run(args: Args) -> Result<(), String> {
                         TriageStatus::NeedsReview | TriageStatus::Abstain
                     ) | (TriageStatus::NeedsReview, TriageStatus::Abstain)
                 );
+                let hc_promo = orig_q.status != TriageStatus::HighConfidence
+                    && q.status == TriageStatus::HighConfidence
+                    && q.naturalness.p0_count <= orig_q.naturalness.p0_count
+                    && q.iou + 0.020 >= orig_q.iou;
+                let cand_excess =
+                    q.max_extra_blob.saturating_sub(22) + q.max_missing_blob.saturating_sub(18);
+                let orig_excess = orig_q.max_extra_blob.saturating_sub(22)
+                    + orig_q.max_missing_blob.saturating_sub(18);
+                let nr_blob_or_tile_gain = orig_q.status != TriageStatus::HighConfidence
+                    && q.naturalness.p0_count <= orig_q.naturalness.p0_count
+                    && no_demotion
+                    && ((cand_excess + 2 <= orig_excess && q.iou + 0.008 >= orig_q.iou)
+                        || (orig_q.local_worst_tile_err > 0.42
+                            && q.local_worst_tile_err + 0.025 <= orig_q.local_worst_tile_err
+                            && q.iou + 0.008 >= orig_q.iou)
+                        || (orig_q.iou < 0.78 && q.iou >= orig_q.iou + 0.005));
                 let accepted = if massive_p0_hc {
                     q.iou + 0.075 >= orig_q.iou
                 } else if comp_recover_hc {
                     q.iou + 0.055 >= orig_q.iou
+                } else if hc_promo {
+                    true
                 } else if p0_drop {
                     let slack = if q.naturalness.p0_count == 0
                         || orig_q.naturalness.p0_count.saturating_sub(q.naturalness.p0_count) >= 3
@@ -544,6 +572,8 @@ pub fn run(args: Args) -> Result<(), String> {
                         0.030
                     };
                     q.iou + slack >= orig_q.iou
+                } else if nr_blob_or_tile_gain {
+                    true
                 } else if q.naturalness.p0_count == orig_q.naturalness.p0_count && no_demotion {
                     let comp_same_p0 = orig_q.component_count == 0
                         && q.component_count > 0
@@ -634,6 +664,7 @@ pub fn run(args: Args) -> Result<(), String> {
             };
 
             let skip_all = (args.only_p0 && orig_q.naturalness.p0_count == 0)
+                || (args.only_needs_review && orig_q.status == TriageStatus::HighConfidence)
                 || (args.p1_polish
                     && orig_q.naturalness.p0_count == 0
                     && orig_q.naturalness.p1_count == 0
@@ -642,10 +673,11 @@ pub fn run(args: Args) -> Result<(), String> {
             if !skip_all {
             // Pass 1: Fast purify of current catalog draft (skip expensive v2pol if cur_c1 is already clean HC or fast_p1_only).
             let (cur_c1, cur_c1_q) = canonicalize_if_acceptable(&target, &orig_g, &store, style);
+            let cur_c1_kage = cur_c1.to_kage_string();
             try_push(
                 &mut pool,
                 &mut seen_kage,
-                cur_c1.to_kage_string(),
+                cur_c1_kage.clone(),
                 orig_strategy_str.clone(),
                 Some(with_suffix(item.source_reference.as_deref(), "+purify")),
             );
@@ -655,6 +687,15 @@ pub fn run(args: Args) -> Result<(), String> {
                     || cur_c1_q.iou + 0.015 < orig_q.iou)
             {
                 let (cur_pol, _) = polish_final_mincho_v2(&target, &cur_c1, &store, style);
+                if orig_q.status != TriageStatus::HighConfidence {
+                    try_push(
+                        &mut pool,
+                        &mut seen_kage,
+                        cur_pol.to_kage_string(),
+                        orig_strategy_str.clone(),
+                        Some(with_suffix(item.source_reference.as_deref(), "+purify")),
+                    );
+                }
                 let (cur_c2, _) = canonicalize_if_acceptable(&target, &cur_pol, &store, style);
                 try_push(
                     &mut pool,
@@ -663,6 +704,16 @@ pub fn run(args: Args) -> Result<(), String> {
                     orig_strategy_str.clone(),
                     Some(with_suffix(item.source_reference.as_deref(), "+purify")),
                 );
+                if cur_c1_kage != item.kage && orig_q.naturalness.p0_count == 0 {
+                    let (orig_pol, _) = polish_final_mincho_v2(&target, &orig_g, &store, style);
+                    try_push(
+                        &mut pool,
+                        &mut seen_kage,
+                        orig_pol.to_kage_string(),
+                        orig_strategy_str.clone(),
+                        Some(with_suffix(item.source_reference.as_deref(), "+purify")),
+                    );
+                }
             }
 
             if !fast_p1_only {
