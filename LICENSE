@@ -9,3 +9,7 @@ License, Version 2.0 (LICENSE-APACHE).
 Third-party works are subject to their applicable terms. See docs/sources.md
 for source materials and the notices accompanying distributed glyph
 definitions, fonts, and datasets for the terms of those artifacts.
+
+Distributed Bunsen font binaries (Bunsen Mincho / Bunsen Gothic `.otc`,
+`.otf`, `.ttf`, and `.woff2`) are licensed under the SIL Open Font License,
+Version 1.1 (OFL.txt) with no Reserved Font Name.
