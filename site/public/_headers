@@ -50,6 +50,9 @@
 /handwriting/*
   Cache-Control: public, max-age=0, must-revalidate
 
+/search/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /handwriting/engine_bg.wasm
   Content-Type: application/wasm
 

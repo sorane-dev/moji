@@ -66,7 +66,22 @@ def main():
             with urlopen(request, timeout=10) as response:
                 assert response.headers.get_content_type() == "application/xml"
                 sitemap = ElementTree.parse(response)
-            locations = [link.text for link in sitemap.findall("{*}url/{*}loc")]
+            if sitemap.getroot().tag.endswith("sitemapindex"):
+                child_urls = [link.text for link in sitemap.findall("{*}sitemap/{*}loc")]
+                assert child_urls, "sitemapindex must reference at least one sub-sitemap"
+                locations = []
+                for child_url in child_urls:
+                    assert child_url and child_url.startswith("https://moji.sorane.dev/sitemap/"), child_url
+                    local_url = base + child_url.removeprefix("https://moji.sorane.dev")
+                    child_req = Request(local_url, headers=HEADERS)
+                    with urlopen(child_req, timeout=10) as child_res:
+                        assert child_res.headers.get_content_type() == "application/xml"
+                        child_xml = ElementTree.parse(child_res)
+                    page_locs = [link.text for link in child_xml.findall("{*}url/{*}loc")]
+                    assert 0 < len(page_locs) <= 50000, (child_url, len(page_locs))
+                    locations.extend(page_locs)
+            else:
+                locations = [link.text for link in sitemap.findall("{*}url/{*}loc")]
             assert len(locations) == len(expected) and set(locations) == expected
             print(f"Sitemap matches all {len(locations)} detail URLs for {active}.")
     print(f"SQLite and Worker/D1 match for {len(CASES) * (len(versions) + 1)} searches; active version is {active}.")

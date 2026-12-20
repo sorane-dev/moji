@@ -53,7 +53,7 @@ jobs:
         run: |
           python3 scripts/check_kage_reviews.py
           python3 -m unittest scripts/test_package_bunsen_release.py
-          node --test site/worker.test.mjs site/reviews.test.mjs
+          node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview
 

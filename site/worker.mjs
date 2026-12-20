@@ -22,7 +22,8 @@ export default {
     }
 
     if (env.SEARCH && (SEARCH_EXACT_PATHS.has(path) ||
-        path.startsWith("/api/v1/") || path.startsWith("/char/"))) {
+        path.startsWith("/api/v1/") || path.startsWith("/char/") ||
+        path.startsWith("/sitemap/"))) {
       return env.SEARCH.fetch(request);
     }
 
