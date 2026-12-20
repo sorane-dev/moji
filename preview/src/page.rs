@@ -57,6 +57,14 @@ pub(super) fn kind(value: &str) -> &str {
         "japanese_new_form" => "日本語の新旧字体",
         "semantic_variant" => "意味上の異体",
         "specialized_semantic_variant" => "特定用途の異体",
+        "traditional_variant" => "繁体字",
+        "simplified_variant" => "簡体字",
+        "compatibility_variant" => "互換漢字",
+        "variant_equivalent" => "異体字対応",
+        "gj_substitution" => "GJ 代替変換（異体字）",
+        "gj_approximation" => "GJ 代替変換（近似字）",
+        "mj_substitution" => "MJ 代替変換（異体字）",
+        "mj_approximation" => "MJ 代替変換（近似字）",
         "legacy_citation" => "旧注釈の対応（検証用）",
         "registered_ivs" => "登録 IVS",
         "mj_mapping" => "MJ 図形との対応",
@@ -73,8 +81,14 @@ pub(super) fn source(value: &str) -> &str {
         "unicode-unihan" => "Unihan",
         "unicode-ivd" => "Unicode IVD",
         "mj-shrink" => "IPA の MJ 縮退マップ",
+        "mj-list" => "IPA の MJ 文字情報一覧表",
         "gj-repertoire" => "行政事務標準文字の図形一覧",
         "gj-reference-font" => "参照フォントの同梱表",
+        "gj-substitute-map" => "デジタル庁 代替マップ 1.0版（GJ 表）",
+        "gj-substitute-map-mj" => "デジタル庁 代替マップ 1.0版（MJ 表）",
+        "mozc-variants" => "Mozc 異体字ルール",
+        "opencc-variants" => "OpenCC 日本語新字体辞書",
+        "nijl-variants" => "国書データベース異体字リスト",
         "gjs-v2n" => "gjs の旧注釈",
         _ => value,
     }
@@ -201,10 +215,23 @@ fn cluster(out: &mut String, detail: &Detail, version: Option<&str>) {
     } else {
         out.push_str("<ul class=\"members\">");
         for member in &detail.cluster {
+            let ns = if member.starts_with("GJ")
+                && member.len() == 8
+                && member.as_bytes()[2..].iter().all(u8::is_ascii_digit)
+            {
+                "gj"
+            } else if member.starts_with("MJ")
+                && member.len() == 8
+                && member.as_bytes()[2..].iter().all(u8::is_ascii_digit)
+            {
+                "mj"
+            } else {
+                "unicode"
+            };
             let _ = write!(
                 out,
                 "<li>{} <small>{}</small></li>",
-                identifier_link("unicode", member, version),
+                identifier_link(ns, member, version),
                 escape(member)
             );
         }
@@ -261,6 +288,7 @@ pub(super) fn render(
     input: &str,
     view: &VersionView<'_>,
     detail: Option<&Detail>,
+    diagram: Option<&moji_search_core::charset_diagram::CharsetDiagram>,
     other: Option<&(&Version, Detail)>,
     message: Option<&str>,
     canonical: Option<&str>,
@@ -371,7 +399,17 @@ pub(super) fn render(
                 escape(&version.label)
             );
         }
-        out.push_str("</div></section><section class=\"panel\"><h2>関係と出典</h2>");
+        out.push_str("</div></section>");
+        if let Some(d) = diagram {
+            out.push_str("<section class=\"panel\"><h2>文字集合の包含図（異体字・IVS）</h2>");
+            out.push_str(&moji_search_core::charset_diagram::render_diagram_html(
+                d,
+                linked_version,
+            ));
+            out.push_str("</section>");
+        }
+        cluster(&mut out, detail, linked_version);
+        out.push_str("<section class=\"panel\"><h2>関係と出典</h2>");
         if detail.relations.is_empty() {
             out.push_str("<p class=\"secondary\">この版に対応関係・出典の記録はありません。</p>");
         } else {
@@ -389,7 +427,6 @@ pub(super) fn render(
             out.push_str("</tbody></table></div>");
         }
         out.push_str("</section>");
-        cluster(&mut out, detail, linked_version);
         if let Some((version, compared)) = other {
             difference(&mut out, detail, version, compared);
         }

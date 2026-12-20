@@ -1,13 +1,13 @@
 # 漢字検索再構築 全量ビルド・差分監査レポート
 
-実施日: 2026-12-20（v3: デジタル庁「JIS X 0213への代替マップ 1.0版」追加後）
+実施日: 2026-12-20（v4: 異体字クラスタ拡張・NIJL/互換漢字/人名用漢字・包含図 UI 対応）
 親仕様書: [漢字検索再構築仕様書](kanji-search-spec.md) · 前段レポート: [Phase 0 PoC・監査レポート](kanji-search-phase0-poc.md)
 
-[`scripts/fetch_sources.py`](../scripts/fetch_sources.py) で SHA-256 を検証した固定原本 **16 ソース（25 ファイル）** を使い、`moji-search-ingest`（release ビルド）で全量ビルド・エクスポート・`gjs.db` との `eval-diff` 差分監査を実施した結果を記録します。
+[`scripts/fetch_sources.py`](../scripts/fetch_sources.py) で SHA-256 を検証した固定原本 **17 ソース（27 ファイル）** を使い、`moji-search-ingest`（release ビルド）で全量ビルド・エクスポート・`gjs.db` との `eval-diff` 差分監査を実施した結果を記録します。
 
 ---
 
-## 1. 取得・検証した固定原本（16 ソース / 25 ファイル）
+## 1. 取得・検証した固定原本（17 ソース / 27 ファイル）
 
 すべて `scripts/fetch_sources.py --check --out <scratch>/originals` によりサイズおよび SHA-256 一致を確認済みです。
 
@@ -33,20 +33,23 @@
     - `substitute_jisx0213_gj_1.0.txt`（GJ → JIS X 0213、著作権法13条2号として **`base` 層**）
     - `substitute_jisx0213_mj_1.0.txt`（MJ → JIS X 0213、`MJSU` 採用分 97.7% を含むため **`mj-cc-by-sa` 層限定**）
 
-> **注記（`jinmei` / e-Gov API v2 JSON について）**: 2026-06-26 施行版（`322M40000010094_20260626_508M60000010043`）では、人名用漢字の一覧は `別表第三`（`第六十条、第六十八条の四関係`）へ繰り下がっており（`別表第二` は `第三十条の二関係` の片仮名・記号）、**いずれの別表も文字表本体が JPEG 画像参照のみ**で、JSON 内に機械可読な漢字テキストは含まれていません。このため `import_jinmei` はスナップショット登録の上でテキスト存在時のみ取り込む安全設計（`base` 層は 0 件）とし、`--layer all` では `mj-list`（`mji.00602.xlsx` の `漢字施策 = '人名用漢字'`）から **858 件**（`gjs.db` と完全一致）を `mj-cc-by-sa` 層に取り込みます。
+- **v4 で追加（1 ソース / 2 ファイル + Unihan 拡張）**
+  - `nijl-variants` (`0fe0da90`): `kokusho_itaiji.sql`, `LICENSE`（MIT、`base` 層、漢字単字ペアのみ取り込み）
+  - `unicode-unihan` 拡張: `kCompatibilityVariant`（互換漢字 1,002 件）、`kJinmeiyoKanji`（人名用漢字 **864** 件・新旧字体辺 230 件、`base` 層）
+  - クラスタ計算を全層取り込み後に移動し、`traditional_variant` / `simplified_variant` / `semantic_variant` / `compatibility_variant` / `gj_substitution` / `mj_substitution`（`--layer all` 時）を統合
+
+> **注記（`jinmei`）**: e-Gov API v2 JSON（2026-06-26 施行版）の `別表第三` は JPEG 画像参照のみですが、v4 から Unihan 18.0.0 の `kJinmeiyoKanji` により **`base` 層でも 864 件**の人名用漢字を収録しています（`--layer all` では `mj-list` の `人名用漢字` 858 件と統合）。
 
 ---
 
-## 2. ビルド時間・サイズ・整合性（v1 → v3）
+## 2. ビルド時間・サイズ・整合性（v1 → v4）
 
-| 構成 | ビルド時間 (`release`) | SQLite サイズ | `integrity_check` | `foreign_key_check` | `mj-cc-by-sa` 行数 |
-| --- | ---: | ---: | --- | --- | ---: |
-| v1 `--layer base` | 8.03 秒 | 342 MiB | `ok` | 0 件 | **0** |
-| v2 `--layer base` | 12.82 秒 | 329 MiB | `ok` | 0 件 | **0** |
-| **v3 `--layer base`** | **15.19 秒** | **336 MiB** | `ok` | 0 件 | **0（全 16 テーブル検査済）** |
-| v1 `--layer all --include-ids` | 10.81 秒 | 371 MiB | `ok` | 0 件 | あり（`mj-shrink`, `toki-shrink`） |
-| v2 `--layer all --include-ids` | 15.51 秒 | 396 MiB | `ok` | 0 件 | あり（+ `mj-list`, `mj-hentaigana`） |
-| **v3 `--layer all --include-ids`** | **19.13 秒** | **419 MiB** | `ok` | 0 件 | あり（+ `gj-substitute-map-mj`） |
+| 構成 | ビルド時間 (`release`) | `integrity_check` | `foreign_key_check` | `cluster_members` | `mj-cc-by-sa` 行数 |
+| --- | ---: | --- | --- | ---: | ---: |
+| v3 `--layer base` | 15.19 秒 | `ok` | 0 件 | 1,646 | **0** |
+| **v4 `--layer base`** | **14.49 秒** | `ok` | 0 件 | **22,456（8,686 クラスタ）** | **0（全 16 テーブル検査済）** |
+| v3 `--layer all --include-ids` | 19.13 秒 | `ok` | 0 件 | 1,646 | あり |
+| **v4 `--layer all --include-ids`** | **27.58 秒** | `ok` | 0 件 | **35,380（9,709 クラスタ）** | あり（+ `mj_substitution`） |
 
 ---
 
@@ -82,11 +85,15 @@
   - `gj-substitute-map-mj` / `mj_substitution`（`mj-cc-by-sa`）: **18,714**
   - `gj-substitute-map-mj` / `mj_approximation`（`mj-cc-by-sa`）: **7,178**
 
-### 異体字クラスタ重複監査（`cluster_overlap`）
+### 異体字クラスタ重複監査（`cluster_overlap` / v4）
 
-- 共有文字: **1,634 / 1,646**
-- 同クラスタペア一致率: **894 / 929（96.2%）**
-- 変化なし（代替マップ辺は `variant_cluster_edges` 対象外として方向付き保持）。
+- **共有文字**: **31,382 / 35,380**（v3 の 1,634 から **19.2 倍**）
+- **同クラスタペア一致率**: **58,944 / 63,457（92.9%）**
+- **代表例・最大クラスタサイズ**（肥大化なし）:
+  - `斎` (`U+658E`): v3 **2 字** → v4 `base` **33 字** / `full` **53 字**
+  - `辺` (`U+8FBA`): v4 `base` **23 字** / `full` **32 字**
+  - 全データセット最大クラスタ: `base` **33 字** / `full` **53 字**
+- **`variant_edges`**: **59,318**（v3: 56,433）、**`variant_closures`**: **176,972**（v3: 1,886）
 
 ---
 

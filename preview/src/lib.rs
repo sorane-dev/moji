@@ -412,7 +412,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     }
     if input.is_empty() && !api {
         return prevent_indexing(Response::from_html(page::render(
-            &input, &view, None, None, None, None,
+            &input, &view, None, None, None, None, None,
         ))?);
     }
     if !api && permalink.is_none() {
@@ -471,7 +471,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             prevent_indexing(Response::error(message, 400)?)
         } else {
             prevent_indexing(
-                Response::from_html(page::render(&input, &view, None, None, Some(message), None))?
+                Response::from_html(page::render(&input, &view, None, None, None, Some(message), None))?
                     .with_status(if permalink.is_some() { 404 } else { 400 }),
             )
         };
@@ -506,6 +506,11 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         }
         None => None,
     };
+    let diagram = if found {
+        Some(search_api::load_charset_diagram(&db, &selected.publication_key, &result).await)
+    } else {
+        None
+    };
     let show_unicode_glyph = permalink.is_some() && result.identifier.namespace == "unicode";
     let message =
         (!found && !show_unicode_glyph).then_some("この版に該当する文字・図形の記録はありません。");
@@ -513,6 +518,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         &input,
         &view,
         Some(&result),
+        diagram.as_ref(),
         other.as_ref(),
         message,
         canonical.as_deref(),

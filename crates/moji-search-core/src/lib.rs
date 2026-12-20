@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod charset;
+pub mod charset_diagram;
 pub mod detect;
 pub mod license;
 pub mod radicals;
