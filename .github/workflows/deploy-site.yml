@@ -130,12 +130,6 @@ jobs:
               return 1
             fi
           }
-          verify_legacy_redirect() {
-            local redirect
-            redirect=$(curl --fail --silent --show-error --max-time 8 --output /dev/null \
-              --write-out '%{http_code} %{redirect_url}' "$site$1") || return
-            [[ "$redirect" == "302 https://gjs-9w9.pages.dev$1" ]]
-          }
           for _ in {1..15}; do
             if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
@@ -171,8 +165,8 @@ jobs:
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&
               verify_page /sitemap.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
               verify_page /robots.txt 'Sitemap: https://moji.sorane.dev/sitemap.xml' &&
-              verify_legacy_redirect /datasets/variant-clusters/ &&
-              verify_legacy_redirect /kage-drafts; then
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/datasets/variant-clusters/")" = 404 &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/kage-drafts")" = 404; then
               exit 0
             fi
             sleep 5
