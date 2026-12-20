@@ -12,7 +12,7 @@ use moji_kage_ai::{
     DerivationStrategy, DerivedCandidate, QualityReport, TriageStatus, canonicalize_if_acceptable,
     derive_clean_base_ref, derive_skeleton_candidates, effective_rank_score, evaluate_cross_style,
     evaluate_kage, gothic_acute_and_valid, polish_final_mincho_v2, reabsorb_base_components,
-    repair_cross_style_junctions_and_counters,
+    repair_cross_style_junctions_and_counters, repair_stubborn_p0_with_repolish,
 };
 use moji_kage_engine::{FontStyle, StyleParams, rasterize_doc_glyph};
 use moji_kage_eval::raster::rasterize_kage_path;
@@ -406,9 +406,9 @@ pub fn run(args: Args) -> Result<(), String> {
                 let (mut ga, mut gvalid) = gothic_acute_and_valid(&g, &store);
                 let mut cs = evaluate_cross_style(&target, ref_u8.as_deref(), &g, &store);
 
-                // If a P0==0 candidate is blocked solely by a hairline Gothic counter collapse,
+                // If a P0-improved candidate is blocked solely by a hairline Gothic counter collapse,
                 // try one bounded cross-style seal pass before rejecting.
-                if q.naturalness.p0_count == 0
+                if q.naturalness.p0_count < orig_q.naturalness.p0_count
                     && gvalid
                     && cs.is_complete
                     && cs.gothic_valid_path
@@ -429,7 +429,7 @@ pub fn run(args: Args) -> Result<(), String> {
                         let sq = evaluate_kage(&target, &sg, &store, style);
                         let (sga, sgvalid) = gothic_acute_and_valid(&sg, &store);
                         let scs = evaluate_cross_style(&target, ref_u8.as_deref(), &sg, &store);
-                        if sq.naturalness.p0_count == 0
+                        if sq.naturalness.p0_count <= q.naturalness.p0_count
                             && sgvalid
                             && scs.is_complete
                             && scs.gothic_valid_path
@@ -712,6 +712,26 @@ pub fn run(args: Args) -> Result<(), String> {
                         orig_pol.to_kage_string(),
                         orig_strategy_str.clone(),
                         Some(with_suffix(item.source_reference.as_deref(), "+purify")),
+                    );
+                }
+            }
+            if !fast_p1_only && orig_q.naturalness.p0_count > 0 && best_state(&pool).0 > 0 {
+                let seed_kage = pool
+                    .iter()
+                    .chain(std::iter::once(&orig_cand))
+                    .min_by(|a, b| cmp_evaluated_best_first(a, b))
+                    .map(|c| c.kage.clone())
+                    .unwrap_or_else(|| item.kage.clone());
+                let (seed_g, _) = parse_kage_lossy(&seed_kage);
+                if let Some((repaired_g, _)) =
+                    repair_stubborn_p0_with_repolish(&target, &seed_g, &store, style)
+                {
+                    try_push(
+                        &mut pool,
+                        &mut seen_kage,
+                        repaired_g.to_kage_string(),
+                        orig_strategy_str.clone(),
+                        Some(with_suffix(item.source_reference.as_deref(), "+p0clean")),
                     );
                 }
             }
