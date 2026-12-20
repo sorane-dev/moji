@@ -71,6 +71,9 @@ struct GothicAuditRow {
     best_scale: f64,
     gen_bbox: [f64; 4],
     ref_bbox: [f64; 4],
+    naturalness_p0: u16,
+    naturalness_p1: u16,
+    naturalness_score: f64,
 }
 
 enum GothicOutcome {
@@ -278,6 +281,9 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
             best_scale: 1.0,
             gen_bbox: [0.0; 4],
             ref_bbox,
+            naturalness_p0: 0,
+            naturalness_p1: 0,
+            naturalness_score: 1.0,
         })));
     }
 
@@ -343,6 +349,8 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
         gap_cause,
     };
 
+    let nat = moji_kage_format::analyze_expanded_strokes(&exp.strokes, exp.ref_count, false).summary;
+
     Ok(GothicOutcome::Evaluated(Box::new(GothicAuditRow {
         gid: target.gid.to_u32(),
         ref_name: target.ref_name.clone(),
@@ -367,6 +375,9 @@ fn evaluate_gothic_audit_target<S: GlyphStore>(
         best_scale,
         gen_bbox,
         ref_bbox,
+        naturalness_p0: nat.p0_count.min(u16::MAX as usize) as u16,
+        naturalness_p1: nat.p1_count.min(u16::MAX as usize) as u16,
+        naturalness_score: f64::from(nat.naturalness_score),
     })))
 }
 
@@ -535,13 +546,13 @@ pub fn run_gothic_audit_with_catalog<S: GlyphStore + Sync>(
     let mut tsv = BufWriter::new(File::create(out_dir.join("results.tsv"))?);
     writeln!(
         tsv,
-        "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tis_ivs\tref_advance_width\tstroke_count\tref_count\tmissing_ref_count\ttruncated_depth\tused_99_stretch\tused_99_opt_stretch\tused_box_transform\thas_quad\thas_bend_otsu\thas_cubic\thas_vert_sweep\thas_oob_coords\tiou\tsoft_iou\taligned_iou\tbest_dx_kage\tbest_dy_kage\tbest_scale\tchamfer_px\thausdorff95_px\tssim\tink_gen\tink_ref\tink_diff\tcentroid_dx\tcentroid_dy\tbbox_dw\tbbox_dh\tgen_x0\tgen_y0\tgen_x1\tgen_y1\tref_x0\tref_y0\tref_x1\tref_y1\tcounters_gen_128\tcounters_ref_128\tcounters_gen_24\tcounters_ref_24\tcounter_preservation\tgap_cause"
+        "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tis_ivs\tref_advance_width\tstroke_count\tref_count\tmissing_ref_count\ttruncated_depth\tused_99_stretch\tused_99_opt_stretch\tused_box_transform\thas_quad\thas_bend_otsu\thas_cubic\thas_vert_sweep\thas_oob_coords\tiou\tsoft_iou\taligned_iou\tbest_dx_kage\tbest_dy_kage\tbest_scale\tchamfer_px\thausdorff95_px\tssim\tink_gen\tink_ref\tink_diff\tcentroid_dx\tcentroid_dy\tbbox_dw\tbbox_dh\tgen_x0\tgen_y0\tgen_x1\tgen_y1\tref_x0\tref_y0\tref_x1\tref_y1\tcounters_gen_128\tcounters_ref_128\tcounters_gen_24\tcounters_ref_24\tcounter_preservation\tgap_cause\tnaturalness_p0\tnaturalness_p1\tnaturalness_score"
     )?;
     for r in &rows {
         let e = &r.eval;
         writeln!(
             tsv,
-            "NotoSansCJKjp\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.5}\t{:.5}\t{:.2}\t{:.2}\t{:.2}\t{:.3}\t{:.3}\t{:.5}\t{:.5}\t{:.5}\t{:+.5}\t{:+.3}\t{:+.3}\t{:+.4}\t{:+.4}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}\t{:.4}\t{}",
+            "NotoSansCJKjp\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.5}\t{:.5}\t{:.2}\t{:.2}\t{:.2}\t{:.3}\t{:.3}\t{:.5}\t{:.5}\t{:.5}\t{:+.5}\t{:+.3}\t{:+.3}\t{:+.4}\t{:+.4}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}\t{:.4}\t{}\t{}\t{}\t{:.4}",
             r.gid,
             r.ref_name,
             r.kage_name,
@@ -592,6 +603,9 @@ pub fn run_gothic_audit_with_catalog<S: GlyphStore + Sync>(
             e.counters_ref_24,
             e.counter_preservation,
             e.gap_cause.as_str(),
+            r.naturalness_p0,
+            r.naturalness_p1,
+            r.naturalness_score,
         )?;
     }
     tsv.flush()?;

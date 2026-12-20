@@ -140,6 +140,9 @@ pub(crate) struct IndexedRow {
     pub counters_ref_24: u16,
     pub counter_preservation: f64,
     pub gap_cause: String,
+    pub naturalness_p0: u16,
+    pub naturalness_p1: u16,
+    pub naturalness_score: f64,
     // Lowercased fields for fast search
     pub kage_lc: String,
     pub ref_lc: String,
@@ -197,9 +200,65 @@ impl IndexedRow {
         }
     }
 
+    #[inline]
+    pub(crate) fn is_hangul_char_cp(&self) -> bool {
+        self.base_ch.chars().next().is_some_and(|ch| {
+            let cp = ch as u32;
+            (0xAC00..=0xD7A3).contains(&cp)
+                || (0x1100..=0x11FF).contains(&cp)
+                || (0x3130..=0x318F).contains(&cp)
+        })
+    }
+
+    #[inline]
+    pub(crate) fn is_true_defect(&self) -> bool {
+        if self.source_id == 2 && self.is_hangul_char_cp() {
+            return false;
+        }
+        !self.is_clean()
+            || self.naturalness_p0 > 0
+            || self.gap_cause == "kage_structure"
+            || self.counter_preservation < 0.70
+            || (self.used_box_transform && self.aligned_iou < 0.60)
+            || (self.aligned_iou < 0.40 && self.chamfer_px > 2.5)
+    }
+
+    #[inline]
+    pub(crate) fn defect_severity(&self) -> f64 {
+        let mut s = 0.0;
+        if !self.is_clean() {
+            s += 100.0;
+        }
+        s += f64::from(self.naturalness_p0) * 20.0;
+        if self.gap_cause == "kage_structure" {
+            s += 10.0;
+        }
+        if self.counter_preservation < 0.70 {
+            s += (0.70 - self.counter_preservation) * 15.0;
+        }
+        if self.used_box_transform && self.aligned_iou < 0.60 {
+            s += 6.0;
+        }
+        s += (1.0 - self.aligned_iou).max(0.0) * 10.0;
+        s += self.chamfer_px.clamp(0.0, 12.0) * 0.5;
+        s
+    }
+
     pub(crate) fn matches_cohort(&self, cohort: &str) -> bool {
         match cohort {
             "" | "all" => true,
+            "true_defects" => self.is_true_defect(),
+            "naturalness_p0" => self.naturalness_p0 > 0,
+            "counter_collapse" => {
+                self.is_clean()
+                    && self.counter_preservation < 0.70
+                    && !(self.source_id == 2 && self.is_hangul_char_cp())
+            }
+            "severe_aligned_gap" => {
+                self.is_clean()
+                    && self.aligned_iou < 0.40
+                    && !(self.source_id == 2 && self.is_hangul_char_cp())
+            }
             "ipamj_total" => self.source_id == 0,
             "ipamj_kanji_clean" => self.is_ipamj_kanji() && self.is_clean(),
             "acgjm_total" => self.source_id == 1,
@@ -274,6 +333,9 @@ impl IndexedRow {
             ink_diff: self.ink_diff,
             counter_preservation: self.counter_preservation,
             gap_cause: &self.gap_cause,
+            naturalness_p0: self.naturalness_p0,
+            naturalness_p1: self.naturalness_p1,
+            naturalness_score: self.naturalness_score,
         }
     }
 }
@@ -302,6 +364,9 @@ struct GlyphListItem<'a> {
     ink_diff: f64,
     counter_preservation: f64,
     gap_cause: &'a str,
+    naturalness_p0: u16,
+    naturalness_p1: u16,
+    naturalness_score: f64,
 }
 
 #[derive(Serialize)]
@@ -374,6 +439,9 @@ struct GlyphDetailResponse<'a> {
     counters_ref_24: u16,
     counter_preservation: f64,
     gap_cause: &'a str,
+    naturalness_p0: u16,
+    naturalness_p1: u16,
+    naturalness_score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     review_iou: Option<f64>,
     raw_kage: Option<String>,
@@ -612,6 +680,18 @@ pub(crate) fn load_results_tsv(path: &Path) -> Result<Vec<IndexedRow>, Box<dyn s
             counters_ref_24: cols[48].parse::<u16>().unwrap_or(0),
             counter_preservation: parse_f64_or(cols[49], 1.0),
             gap_cause: cols[50].trim().to_string(),
+            naturalness_p0: cols
+                .get(51)
+                .and_then(|s| s.trim().parse::<u16>().ok())
+                .unwrap_or(0),
+            naturalness_p1: cols
+                .get(52)
+                .and_then(|s| s.trim().parse::<u16>().ok())
+                .unwrap_or(0),
+            naturalness_score: cols
+                .get(53)
+                .map(|s| parse_f64_or(s.trim(), 1.0))
+                .unwrap_or(1.0),
             kage_lc,
             ref_lc,
             cp_lc,
@@ -636,6 +716,10 @@ pub(crate) fn build_meta_payload(
     let cohort_keys: &[&str] = if style == "gothic" {
         &[
             "all",
+            "true_defects",
+            "naturalness_p0",
+            "counter_collapse",
+            "severe_aligned_gap",
             "tier1_overall",
             "tier1_fullwidth",
             "tier1_kanji",
@@ -650,6 +734,10 @@ pub(crate) fn build_meta_payload(
     } else {
         &[
             "all",
+            "true_defects",
+            "naturalness_p0",
+            "counter_collapse",
+            "severe_aligned_gap",
             "ipamj_total",
             "ipamj_kanji_clean",
             "acgjm_total",
@@ -1025,6 +1113,15 @@ fn handle_glyphs_query(state: &ServerState, params: &HashMap<String, String>) ->
                 "chamfer_desc" => b.chamfer_px.total_cmp(&a.chamfer_px),
                 "chamfer_asc" => a.chamfer_px.total_cmp(&b.chamfer_px),
                 "ink_abs_desc" => b.ink_diff.abs().total_cmp(&a.ink_diff.abs()),
+                "p0_desc" => b
+                    .naturalness_p0
+                    .cmp(&a.naturalness_p0)
+                    .then_with(|| a.naturalness_score.total_cmp(&b.naturalness_score))
+                    .then_with(|| a.aligned_iou.total_cmp(&b.aligned_iou)),
+                "defect_desc" => b
+                    .defect_severity()
+                    .total_cmp(&a.defect_severity())
+                    .then_with(|| a.aligned_iou.total_cmp(&b.aligned_iou)),
                 "ctrs_asc" => a.counter_preservation.total_cmp(&b.counter_preservation),
                 "strokes_desc" => b.stroke_count.cmp(&a.stroke_count),
                 "gid_asc" => a
@@ -1156,6 +1253,9 @@ fn handle_glyph_detail(
         counters_ref_24: r.counters_ref_24,
         counter_preservation: r.counter_preservation,
         gap_cause: &r.gap_cause,
+        naturalness_p0: r.naturalness_p0,
+        naturalness_p1: r.naturalness_p1,
+        naturalness_score: r.naturalness_score,
         review_iou: state
             .overlay
             .as_ref()
@@ -2003,6 +2103,9 @@ mod tests {
             counters_ref_24: 0,
             counter_preservation: 1.0,
             gap_cause: "good_fit".to_string(),
+            naturalness_p0: 0,
+            naturalness_p1: 0,
+            naturalness_score: 1.0,
             kage_lc: format!("jgj-{gid:06}"),
             ref_lc: format!("gj{gid:06}"),
             cp_lc: "u+100000".to_string(),
@@ -2037,6 +2140,61 @@ mod tests {
         assert_eq!(meta.histograms["acgjm_clean"].count, 1);
         assert_eq!(meta.histograms["acgjm_ai"].count, 2);
         assert_eq!(meta.histograms["acgjm_ai_review"].count, 1);
+        assert_eq!(meta.histograms["true_defects"].count, 0);
+        assert_eq!(meta.histograms["naturalness_p0"].count, 0);
+    }
+
+    #[test]
+    fn true_defect_cohorts_and_tsv_backwards_compat() {
+        let base_cols = [
+            "IPAmj", "1", "mj000001", "jmj-000001", "post_jmj", "U+6C38", "CJK_URO", "0", "2048",
+            "5", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0.50000", "0.50000",
+            "0.55000", "0.00", "0.00", "1.00", "2.000", "3.000", "0.70000", "0.20000", "0.20000",
+            "+0.00000", "+0.000", "+0.000", "+0.0000", "+0.0000", "10", "10", "190", "190", "10",
+            "10", "190", "190", "1", "1", "1", "1", "1.0000", "stroke_rendering",
+        ];
+        assert_eq!(base_cols.len(), 51);
+        let row51 = base_cols.join("\t");
+        let row54 = format!("{row51}\t2\t1\t0.5100");
+        let tmp =
+            std::env::temp_dir().join(format!("moji-serve-nat-tsv-test-{}", std::process::id()));
+        fs::write(&tmp, format!("{row51}\n{row54}\n")).unwrap();
+        let parsed = load_results_tsv(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].naturalness_p0, 0);
+        assert_eq!(parsed[0].naturalness_p1, 0);
+        assert!((parsed[0].naturalness_score - 1.0).abs() < 1e-6);
+        assert!(!parsed[0].matches_cohort("true_defects"));
+        assert_eq!(parsed[1].naturalness_p0, 2);
+        assert_eq!(parsed[1].naturalness_p1, 1);
+        assert!((parsed[1].naturalness_score - 0.51).abs() < 1e-4);
+        assert!(parsed[1].matches_cohort("true_defects"));
+        assert!(parsed[1].matches_cohort("naturalness_p0"));
+        assert!(parsed[1].defect_severity() > parsed[0].defect_severity());
+
+        let mut hangul = parsed[0].clone();
+        hangul.source_id = 2;
+        hangul.source = "NotoSansCJKjp";
+        hangul.base_ch = "\u{AC00}".to_string();
+        hangul.ch = "\u{AC00}".to_string();
+        hangul.counter_preservation = 0.0;
+        hangul.aligned_iou = 0.15;
+        hangul.chamfer_px = 8.0;
+        assert!(!hangul.matches_cohort("true_defects"));
+        assert!(!hangul.matches_cohort("counter_collapse"));
+        assert!(!hangul.matches_cohort("severe_aligned_gap"));
+
+        let mut collapse = parsed[0].clone();
+        collapse.counter_preservation = 0.50;
+        assert!(collapse.matches_cohort("counter_collapse"));
+        assert!(collapse.matches_cohort("true_defects"));
+
+        let mut bad_aln = parsed[0].clone();
+        bad_aln.aligned_iou = 0.30;
+        bad_aln.chamfer_px = 4.0;
+        assert!(bad_aln.matches_cohort("severe_aligned_gap"));
+        assert!(bad_aln.matches_cohort("true_defects"));
     }
 
     #[test]

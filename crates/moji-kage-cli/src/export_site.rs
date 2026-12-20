@@ -181,7 +181,7 @@ pub(crate) fn format_index_row(
         r.ref_name.as_str()
     };
     format!(
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.3}\t{:+.5}\t{:.4}\t{}",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.4}\t{:.4}\t{:.3}\t{:+.5}\t{:.4}\t{}\t{}\t{}\t{:.3}",
         r.source_id,
         r.gid,
         ref_diff,
@@ -199,6 +199,9 @@ pub(crate) fn format_index_row(
         r.ink_diff,
         r.counter_preservation,
         cause_idx,
+        r.naturalness_p0,
+        r.naturalness_p1,
+        r.naturalness_score,
     )
 }
 
@@ -431,7 +434,7 @@ pub fn run_export_site(args: ExportSiteArgs) -> Result<(), Box<dyn std::error::E
         let mut w = BufWriter::new(idx_file);
         writeln!(
             w,
-            "src\tgid\tref_diff\tkage\tmk\tcp\tblk\tflags\tadv\tstrokes\tmissing\tiou\taln\tchamfer\tink_diff\tcpres\tcause"
+            "src\tgid\tref_diff\tkage\tmk\tcp\tblk\tflags\tadv\tstrokes\tmissing\tiou\taln\tchamfer\tink_diff\tcpres\tcause\tp0\tp1\tnat"
         )?;
         for r in &rows {
             let mk_i = mk_map[r.match_kind.as_str()];
@@ -668,6 +671,9 @@ mod tests {
             counters_ref_24: 0,
             counter_preservation: 1.0,
             gap_cause: "good_fit".to_string(),
+            naturalness_p0: 2,
+            naturalness_p1: 1,
+            naturalness_score: 0.51,
             kage_lc: "jmj-015039".to_string(),
             ref_lc: "mj015039".to_string(),
             cp_lc: "u+6c38".to_string(),
@@ -683,7 +689,7 @@ mod tests {
         assert_eq!(flags, (1 << 0) | (1 << 2) | (1 << 5) | (1 << 7) | (1 << 9));
         let line = format_index_row(&r, 2, 1, 0);
         let cols: Vec<&str> = line.split('\t').collect();
-        assert_eq!(cols.len(), 17);
+        assert_eq!(cols.len(), 20);
         assert_eq!(cols[0], "0");
         assert_eq!(cols[1], "15039");
         assert_eq!(cols[2], "mj015039");
@@ -698,6 +704,9 @@ mod tests {
         assert_eq!(cols[14], "+0.01000");
         assert_eq!(cols[15], "1.0000");
         assert_eq!(cols[16], "0");
+        assert_eq!(cols[17], "2");
+        assert_eq!(cols[18], "1");
+        assert_eq!(cols[19], "0.510");
 
         // When ref_name == kage_name, ref_diff column is empty
         r.ref_name = "jmj-015039".to_string();

@@ -7,10 +7,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLE="mincho"
 OUT_DIR="$REPO_ROOT/site/public/fit-gap"
 ORIGINALS="/tmp/moji-originals"
-AUDIT_DIR="/tmp/moji-eval/full-scan-v6"
-GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v4"
-PARAMS="$REPO_ROOT/presets/mincho-v6.json"
+AUDIT_DIR="/tmp/moji-eval/full-scan-v10"
+GOTHIC_AUDIT_DIR="/tmp/moji-eval/full-scan-gothic-v6"
+PARAMS="$REPO_ROOT/presets/mincho-v10-bunsen.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v6-bunsen.json"
+PARTS_CONFIG="$REPO_ROOT/data/part-substitution-profiles.json"
+PARTS_PROFILE="bunsen-aesthetic"
 REF_FONT=""
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
@@ -29,10 +31,13 @@ Options:
   --style <mincho|gothic|both> Style(s) to build (default: mincho)
   --out <DIR>                  Output directory (default: site/public/fit-gap)
   --originals <DIR>            Directory for source archives (default: /tmp/moji-originals)
-  --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-v6)
-  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v4)
-  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v6.json)
+  --audit-dir <DIR>            Mincho audit directory (default: /tmp/moji-eval/full-scan-v10)
+  --gothic-audit-dir <DIR>     Gothic audit directory (default: /tmp/moji-eval/full-scan-gothic-v6)
+  --params <PATH>              MinchoParams JSON preset (default: presets/mincho-v10-bunsen.json)
   --gothic-params <PATH>       GothicParams JSON preset (default: presets/gothic-v6-bunsen.json)
+  --parts-config <PATH>        Part substitution config JSON (default: data/part-substitution-profiles.json)
+  --parts-profile <NAME>       Part substitution profile name (default: bunsen-aesthetic)
+  --no-parts-profile           Disable part substitution profile override
   --ref-font <PATH>            Gothic reference font override (default: <originals>/noto-sans-cjk-jp/NotoSansCJKjp-Regular.otf)
   --ai-catalog <PATH>          Overlay AI-derived GJ catalog JSON (default: crates/moji-kage-editor/public/gj-catalog.json)
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
@@ -62,6 +67,12 @@ while [[ $# -gt 0 ]]; do
       PARAMS="$2"; shift 2 ;;
     --gothic-params)
       GOTHIC_PARAMS="$2"; shift 2 ;;
+    --parts-config)
+      PARTS_CONFIG="$2"; shift 2 ;;
+    --parts-profile)
+      PARTS_PROFILE="$2"; shift 2 ;;
+    --no-parts-profile)
+      PARTS_PROFILE=""; shift ;;
     --ref-font)
       REF_FONT="$2"; shift 2 ;;
     --ai-catalog)
@@ -162,6 +173,11 @@ if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
   OVERLAY_KAGE_ARGS=(--overlay-kage "$OVERLAY_KAGE")
 fi
 
+PARTS_ARGS=()
+if [[ -n "$PARTS_PROFILE" && -n "$PARTS_CONFIG" && -f "$PARTS_CONFIG" ]]; then
+  PARTS_ARGS=(--parts-config "$PARTS_CONFIG" --parts-profile "$PARTS_PROFILE")
+fi
+
 if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
   IPAMJ_ZIP="$ORIGINALS/ipamj-reference-font/ipamjm00601.zip"
   ACGJM_ZIP="$ORIGINALS/gj-reference-font/acgjm-20260818.zip"
@@ -180,6 +196,7 @@ if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
       --acgjm "$ACGJM_ZIP" \
       "${AI_CATALOG_ARGS[@]}" \
       "${OVERLAY_KAGE_ARGS[@]}" \
+      "${PARTS_ARGS[@]}" \
       --params "$PARAMS" \
       --out-dir "$AUDIT_DIR"
   else
@@ -195,6 +212,7 @@ if [[ "$STYLE" == "mincho" || "$STYLE" == "both" ]]; then
     --acgjm "$ACGJM_ZIP"
     "${AI_CATALOG_ARGS[@]}"
     "${OVERLAY_KAGE_ARGS[@]}"
+    "${PARTS_ARGS[@]}"
     --params "$PARAMS"
     --out "$OUT_DIR"
     --tile-size "$TILE_SIZE"
@@ -222,6 +240,7 @@ if [[ "$STYLE" == "gothic" || "$STYLE" == "both" ]]; then
       --dump "$DUMP_TXT" \
       --ref-font "$REF_FONT" \
       "${OVERLAY_KAGE_ARGS[@]}" \
+      "${PARTS_ARGS[@]}" \
       --params "$GOTHIC_PARAMS" \
       --out-dir "$GOTHIC_AUDIT_DIR"
   else
@@ -235,6 +254,7 @@ if [[ "$STYLE" == "gothic" || "$STYLE" == "both" ]]; then
     --dump "$DUMP_TXT"
     --ref-font "$REF_FONT"
     "${OVERLAY_KAGE_ARGS[@]}"
+    "${PARTS_ARGS[@]}"
     --params "$GOTHIC_PARAMS"
     --out "$OUT_DIR"
     --data-subdir data-gothic

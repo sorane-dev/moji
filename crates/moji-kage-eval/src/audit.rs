@@ -285,6 +285,9 @@ pub struct AuditRow {
     pub counters_ref_24: usize,
     pub counter_preservation: f64,
     pub gap_cause: GapCause,
+    pub naturalness_p0: u16,
+    pub naturalness_p1: u16,
+    pub naturalness_score: f64,
 }
 
 pub(crate) fn classify_block(ch: char) -> &'static str {
@@ -728,6 +731,9 @@ fn evaluate_target<S: GlyphStore>(
             counters_ref_24: cr_24,
             counter_preservation: if cr_128 == 0 && cr_24 == 0 { 1.0 } else { 0.0 },
             gap_cause: GapCause::KageStructure,
+            naturalness_p0: 0,
+            naturalness_p1: 0,
+            naturalness_score: 1.0,
         })));
     }
 
@@ -781,6 +787,8 @@ fn evaluate_target<S: GlyphStore>(
         GapCause::StrokeRendering
     };
 
+    let nat = moji_kage_format::analyze_expanded_strokes(&exp.strokes, exp.ref_count, false).summary;
+
     Ok(EvalOutcome::Evaluated(Box::new(AuditRow {
         source: target.source,
         gid: target.gid.to_u32(),
@@ -827,6 +835,9 @@ fn evaluate_target<S: GlyphStore>(
         counters_ref_24: cr_24,
         counter_preservation,
         gap_cause,
+        naturalness_p0: nat.p0_count.min(u16::MAX as usize) as u16,
+        naturalness_p1: nat.p1_count.min(u16::MAX as usize) as u16,
+        naturalness_score: f64::from(nat.naturalness_score),
     })))
 }
 
@@ -1022,7 +1033,7 @@ pub fn run_full_audit_with_catalog<S: GlyphStore + Sync>(
     let mut tsv = BufWriter::new(File::create(&tsv_path)?);
     writeln!(
         tsv,
-        "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tis_ivs\tref_advance_width\tstroke_count\tref_count\tmissing_ref_count\ttruncated_depth\tused_99_stretch\tused_99_opt_stretch\tused_box_transform\thas_quad\thas_bend_otsu\thas_cubic\thas_vert_sweep\thas_oob_coords\tiou\tsoft_iou\taligned_iou\tbest_dx_kage\tbest_dy_kage\tbest_scale\tchamfer_px\thausdorff95_px\tssim\tink_gen\tink_ref\tink_diff\tcentroid_dx\tcentroid_dy\tbbox_dw\tbbox_dh\tgen_x0\tgen_y0\tgen_x1\tgen_y1\tref_x0\tref_y0\tref_x1\tref_y1\tcounters_gen_128\tcounters_ref_128\tcounters_gen_24\tcounters_ref_24\tcounter_preservation\tgap_cause"
+        "source\tgid\tref_name\tkage_name\tmatch_kind\tcp\tunicode_block\tis_ivs\tref_advance_width\tstroke_count\tref_count\tmissing_ref_count\ttruncated_depth\tused_99_stretch\tused_99_opt_stretch\tused_box_transform\thas_quad\thas_bend_otsu\thas_cubic\thas_vert_sweep\thas_oob_coords\tiou\tsoft_iou\taligned_iou\tbest_dx_kage\tbest_dy_kage\tbest_scale\tchamfer_px\thausdorff95_px\tssim\tink_gen\tink_ref\tink_diff\tcentroid_dx\tcentroid_dy\tbbox_dw\tbbox_dh\tgen_x0\tgen_y0\tgen_x1\tgen_y1\tref_x0\tref_y0\tref_x1\tref_y1\tcounters_gen_128\tcounters_ref_128\tcounters_gen_24\tcounters_ref_24\tcounter_preservation\tgap_cause\tnaturalness_p0\tnaturalness_p1\tnaturalness_score"
     )?;
     for r in &rows {
         let src_str = match r.source {
@@ -1031,7 +1042,7 @@ pub fn run_full_audit_with_catalog<S: GlyphStore + Sync>(
         };
         writeln!(
             tsv,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.5}\t{:.5}\t{:.2}\t{:.2}\t{:.2}\t{:.3}\t{:.3}\t{:.5}\t{:.5}\t{:.5}\t{:+.5}\t{:+.3}\t{:+.3}\t{:+.4}\t{:+.4}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}\t{:.4}\t{}",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.5}\t{:.5}\t{:.5}\t{:.2}\t{:.2}\t{:.2}\t{:.3}\t{:.3}\t{:.5}\t{:.5}\t{:.5}\t{:+.5}\t{:+.3}\t{:+.3}\t{:+.4}\t{:+.4}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{:.2}\t{}\t{}\t{}\t{}\t{:.4}\t{}\t{}\t{}\t{:.4}",
             src_str,
             r.gid,
             r.ref_name,
@@ -1083,6 +1094,9 @@ pub fn run_full_audit_with_catalog<S: GlyphStore + Sync>(
             r.counters_ref_24,
             r.counter_preservation,
             r.gap_cause.as_str(),
+            r.naturalness_p0,
+            r.naturalness_p1,
+            r.naturalness_score,
         )?;
     }
     tsv.flush()?;
@@ -1312,6 +1326,9 @@ mod tests {
             counters_ref_24: 0,
             counter_preservation: 1.0,
             gap_cause: GapCause::GoodFit,
+            naturalness_p0: 0,
+            naturalness_p1: 0,
+            naturalness_score: 1.0,
         }
     }
 
