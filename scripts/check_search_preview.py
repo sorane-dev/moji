@@ -24,6 +24,11 @@ CASES = [
     ("U+100000", "gj-pua-20260818", "U+100000"),
 ]
 
+OPTIONAL_CASES = [
+    ("U+1B017 U+3099", "unicode", "U+1B017 U+3099"),
+    ("\U0001B017\u3099", "unicode", "U+1B017 U+3099"),
+]
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -34,13 +39,21 @@ def main():
     relations = (QUERIES / "preview_relations.sql").read_text()
     cluster = (QUERIES / "preview_cluster.sql").read_text()
     base = args.url.rstrip("/")
+    checked = 0
     with sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
+        has_shrinkmaps = (
+            db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_shrinkmaps'"
+            ).fetchone()
+            is not None
+        )
         versions = [row[0] for row in db.execute("SELECT publication_key FROM search_versions ORDER BY publication_key")]
         active = db.execute("SELECT publication_key FROM search_active_version WHERE slot = 1").fetchone()[0]
         for requested in [*versions, None]:
             version = requested or active
-            for text, namespace, value in CASES:
+            for text, namespace, value in [*CASES, *OPTIONAL_CASES]:
+                is_optional = (text, namespace, value) in OPTIONAL_CASES
                 params = (version, namespace, value)
                 expected = {
                     "identifier": {"namespace": namespace, "value": value},
@@ -48,7 +61,30 @@ def main():
                     "relations": [dict(row) for row in db.execute(relations, params)],
                     "cluster": [row[0] for row in db.execute(cluster, params)],
                 }
-                assert expected["relations"] or expected["cluster"], (version, text)
+                if not (expected["relations"] or expected["cluster"]):
+                    if is_optional:
+                        continue
+                    if namespace == "mj" and has_shrinkmaps:
+                        expected_shrinkmaps = db.execute(
+                            "SELECT COUNT(*) FROM search_shrinkmaps WHERE publication_key = ? AND figure_code = ?",
+                            (version, value),
+                        ).fetchone()[0]
+                        if expected_shrinkmaps > 0:
+                            url = base + "/api/v1/characters/" + quote(value, safe="")
+                            if requested:
+                                url += "?" + urlencode({"version": requested})
+                            request = Request(url, headers=HEADERS)
+                            with urlopen(request, timeout=10) as response:
+                                actual = json.load(response)
+                            assert len(actual["shrinkmaps"]) == expected_shrinkmaps, (
+                                version,
+                                text,
+                                len(actual["shrinkmaps"]),
+                                expected_shrinkmaps,
+                            )
+                            checked += 1
+                            continue
+                    raise AssertionError((version, text))
                 query = {"q": text}
                 if requested:
                     query["version"] = requested
@@ -56,6 +92,7 @@ def main():
                 with urlopen(request, timeout=10) as response:
                     actual = json.load(response)
                 assert actual == expected, (version, text, actual, expected)
+                checked += 1
         if args.sitemap:
             sitemap_sql = (QUERIES / "search_sitemap.sql").read_text()
             expected = {
@@ -84,7 +121,7 @@ def main():
                 locations = [link.text for link in sitemap.findall("{*}url/{*}loc")]
             assert len(locations) == len(expected) and set(locations) == expected
             print(f"Sitemap matches all {len(locations)} detail URLs for {active}.")
-    print(f"SQLite and Worker/D1 match for {len(CASES) * (len(versions) + 1)} searches; active version is {active}.")
+    print(f"SQLite and Worker/D1 match for {checked} searches; active version is {active}.")
 
 
 if __name__ == "__main__":

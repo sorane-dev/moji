@@ -43,6 +43,14 @@ pub const fn is_variation_selector(cp: u32) -> bool {
     matches!(cp, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
 }
 
+pub const fn is_combining_kana_mark(cp: u32) -> bool {
+    matches!(cp, 0x3099 | 0x309A)
+}
+
+pub const fn is_unicode_sequence_modifier(cp: u32) -> bool {
+    is_variation_selector(cp) || is_combining_kana_mark(cp)
+}
+
 pub const fn is_pua_codepoint(cp: u32) -> bool {
     matches!(cp, 0xE000..=0xF8FF | 0xF0000..=0xFFFFD | 0x100000..=0x10FFFD)
 }
@@ -183,7 +191,7 @@ fn split_segments(input: &str) -> Vec<(u32, Option<u32>)> {
     while i < chars.len() {
         let base = chars[i] as u32;
         if let Some(&next) = chars.get(i + 1)
-            && is_variation_selector(next as u32)
+            && is_unicode_sequence_modifier(next as u32)
         {
             out.push((base, Some(next as u32)));
             i += 2;
@@ -202,11 +210,11 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
         return DetectedQuery::Auto(String::new());
     }
 
-    // 1. IVS codepoint pair: U+XXXX U+EXXXX
+    // 1. IVS or combining kana mark codepoint pair: U+XXXX U+EXXXX / U+3099 / U+309A
     let ws_parts: Vec<&str> = query.split_ascii_whitespace().collect();
     if ws_parts.len() == 2
         && let (Some(base), Some(vs)) = (parse_u_hex(ws_parts[0]), parse_u_hex(ws_parts[1]))
-        && is_variation_selector(vs)
+        && is_unicode_sequence_modifier(vs)
     {
         return DetectedQuery::IvsCodepoint { base, vs };
     }
@@ -330,6 +338,19 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
         return DetectedQuery::Stroke(stroke);
     }
 
+    // 11b. Single base + combining kana voiced/semi-voiced mark (e.g. か + U+309A, 𛀗 + U+3099)
+    let mut chars = query.chars();
+    if let (Some(base), Some(mark), None) = (chars.next(), chars.next(), chars.next())
+        && !base.is_control()
+        && !is_unicode_sequence_modifier(base as u32)
+        && is_combining_kana_mark(mark as u32)
+    {
+        return DetectedQuery::IvsChar {
+            base: base as u32,
+            vs: mark as u32,
+        };
+    }
+
     // 12. Hiragana / Katakana only -> reading or radical name
     if query.chars().all(is_kana_char) {
         return DetectedQuery::ReadingOrRadical(query.to_owned());
@@ -382,6 +403,34 @@ mod tests {
             DetectedQuery::IvsCodepoint {
                 base: 0x36A2,
                 vs: 0xE0100
+            }
+        );
+        assert_eq!(
+            detect_query("U+1B017 U+3099"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x1B017,
+                vs: 0x3099
+            }
+        );
+        assert_eq!(
+            detect_query("U+304B U+309A"),
+            DetectedQuery::IvsCodepoint {
+                base: 0x304B,
+                vs: 0x309A
+            }
+        );
+        assert_eq!(
+            detect_query("\u{1B017}\u{3099}"),
+            DetectedQuery::IvsChar {
+                base: 0x1B017,
+                vs: 0x3099
+            }
+        );
+        assert_eq!(
+            detect_query("か\u{309A}"),
+            DetectedQuery::IvsChar {
+                base: 'か' as u32,
+                vs: 0x309A
             }
         );
         assert_eq!(
