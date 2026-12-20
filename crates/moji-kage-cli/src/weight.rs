@@ -132,6 +132,9 @@ impl Config {
     }
 
     fn render(&self, strokes: &[ExpandedStroke], p: &MinchoParams) -> Option<BezPath> {
+        if strokes.iter().any(|s| s.is_cutout()) {
+            return None;
+        }
         let pen = self.model.as_deref()?;
         if self.weight == Weight::Bold {
             return Some(moji_kage_engine::variable::render_mincho_bold_static(
@@ -156,6 +159,9 @@ impl Config {
         strokes: &[ExpandedStroke],
         opts: &RenderOptions,
     ) -> Result<(BezPath, FinishTelemetry), EngineError> {
+        if strokes.iter().any(|s| s.is_cutout()) {
+            return Ok((render_strokes(strokes, opts)?, FinishTelemetry::default()));
+        }
         let path = if !self.finish_opts.is_active() {
             match self.render(strokes, &opts.params) {
                 Some(p) => p,
@@ -396,6 +402,51 @@ mod tests {
             assert_eq!(small, light.render(&s, &p).unwrap());
             assert!(light.render(&[], &p).unwrap().is_empty());
             assert!(bold.render(&[], &p).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn cutout_glyphs_bypass_optical_layers_across_weights_and_finish() {
+        let kage_cutout = "1:0:0:95:40:95:160$0:94:1:12:12:188:188";
+        let strokes = expand_kage(&MemoryGlyphStore::new(), kage_cutout, 12).strokes;
+        let opts = RenderOptions {
+            params: MinchoParams::default(),
+            max_depth: 12,
+            remove_overlaps: false,
+        };
+        let baseline = render_strokes(&strokes, &opts).unwrap();
+        let size = 128u32;
+        let ink_of = |path: &BezPath| {
+            rasterize_path_u8(path, size)
+                .iter()
+                .filter(|&&v| v >= 128)
+                .count() as f64
+                / (size * size) as f64
+        };
+        let base_ink = ink_of(&baseline);
+        assert!(base_ink > 0.40, "expected cutout baseline ink > 0.40, got {base_ink:.4}");
+
+        let book = FinishOptions {
+            mode: FinishMode::Book,
+            feet: true,
+            crossbar: true,
+        };
+        for weight in [Weight::Regular, Weight::Light, Weight::Medium, Weight::Bold] {
+            for finish in [FinishOptions::default(), book] {
+                let cfg = Config::new_with_finish(weight, false, finish).unwrap();
+                assert!(cfg.render(&strokes, &opts.params).is_none());
+                let (path, tel) = cfg.outline_with_telemetry(&strokes, &opts).unwrap();
+                assert_eq!(
+                    (tel.terminals_changed, tel.feet_changed, tel.crossbar_changed),
+                    (0, 0, 0)
+                );
+                let ink = ink_of(&path);
+                assert!(
+                    (ink - base_ink).abs() < 1e-6 && ink > 0.40,
+                    "weight={weight:?} finish={:?} ink={ink:.4} != base={base_ink:.4}",
+                    finish.mode
+                );
+            }
         }
     }
 }

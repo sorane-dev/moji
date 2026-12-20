@@ -262,6 +262,11 @@ pub fn render_mincho_bold_static(
     if strokes.is_empty() {
         return BezPath::new();
     }
+    if strokes.iter().any(|s| s.is_cutout()) {
+        return crate::geometry::render_stylist_strokes(params, strokes, true)
+            .or_else(|_| crate::geometry::render_stylist_strokes(params, strokes, false))
+            .unwrap_or_default();
+    }
     let items = crate::optical::analyze(strokes, params);
     crate::optical::assembled(&render_mincho_bold_layers(&items, params, pen))
 }
@@ -997,5 +1002,25 @@ mod tests {
                 assert!(gs.hole_contours >= 1, "gothic cutout stats: {gs:?}");
             }
         }
+    }
+
+    #[cfg(feature = "optical-weights")]
+    #[test]
+    fn render_mincho_bold_static_preserves_cutout_disc() {
+        let kage_cutout = "1:0:0:95:40:95:160$0:94:1:12:12:188:188";
+        let strokes = expand_kage(&MemoryGlyphStore::new(), kage_cutout, 12).strokes;
+        let params = MinchoParams::default();
+        let pen = crate::optical::Pen::parse(crate::optical::WEIGHTS).unwrap();
+        let path = render_mincho_bold_static(&strokes, &params, &pen);
+        let stats = crate::boolean::inspect_outline(&path);
+        assert!(stats.outer_contours >= 1, "bold cutout stats: {stats:?}");
+        assert!(stats.hole_contours >= 1, "bold cutout stats: {stats:?}");
+
+        let size = 128u32;
+        let ras = crate::raster::rasterize_path_u8(&path, size);
+        let ink = ras.iter().filter(|&&v| v >= 128).count() as f64 / (size * size) as f64;
+        assert!(ink > 0.40, "expected solid cutout disc ink > 0.40, got {ink:.4}");
+        let center_white = ras[(64 * size + 62) as usize] < 128;
+        assert!(center_white, "expected carved white interior in cutout glyph");
     }
 }
