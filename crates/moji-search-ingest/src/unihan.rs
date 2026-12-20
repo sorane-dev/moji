@@ -3,7 +3,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-use moji_search_core::charset::BIT_JISX0213;
+use moji_search_core::charset::{BIT_JINMEI, BIT_JISX0213};
 use moji_search_core::detect::{format_codepoint, format_hex, normalize_kana};
 use moji_search_core::license::LicenseLayer;
 use rusqlite::{Connection, params};
@@ -232,9 +232,9 @@ pub fn import_unihan(
         }
     }
 
-    // 2. Radical & Stroke count
+    // 2. Radical, Stroke count, and Compatibility variants
     if let Some(text) = read_unihan_file(unihan_dir, "Unihan_IRGSources.txt")? {
-        for line in text.lines() {
+        for (idx, line) in text.lines().enumerate() {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
@@ -271,6 +271,30 @@ pub fn import_unihan(
                              WHERE publication_key = ?2 AND identifier_id = ?3 AND stroke_count IS NULL",
                         )?
                         .execute(params![strokes, publication_key, ident_id])?;
+                    }
+                }
+                "kCompatibilityVariant" => {
+                    let locator = format!("Unihan_IRGSources.txt:line:{}", idx + 1);
+                    for tok in val.split_ascii_whitespace() {
+                        if let Some(to_cp) = parse_u_plus(tok)
+                            && to_cp != cp
+                            && insert_claim_and_edge(
+                                conn,
+                                publication_key,
+                                snapshot_id,
+                                &locator,
+                                line,
+                                field,
+                                "compatibility_variant",
+                                cp,
+                                to_cp,
+                                true,
+                                "unicode-unihan",
+                                &mut cache,
+                            )?
+                        {
+                            stats.variant_edges += 1;
+                        }
                     }
                 }
                 _ => {}
@@ -330,9 +354,9 @@ pub fn import_unihan(
         }
     }
 
-    // 4. JIS X 0213 mappings
+    // 4. JIS X 0213 mappings & kJinmeiyoKanji
     if let Some(text) = read_unihan_file(unihan_dir, "Unihan_OtherMappings.txt")? {
-        for line in text.lines() {
+        for (idx, line) in text.lines().enumerate() {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
@@ -345,6 +369,46 @@ pub fn import_unihan(
                 continue;
             };
             let ident_id = ensure_char_row(conn, publication_key, cp, &mut cache)?;
+            if field == "kJinmeiyoKanji" {
+                conn.prepare_cached(
+                    "UPDATE search_characters
+                     SET charset_mask = charset_mask | ?1
+                     WHERE publication_key = ?2 AND identifier_id = ?3",
+                )?
+                .execute(params![i64::from(BIT_JINMEI), publication_key, ident_id])?;
+                let inserted = conn
+                    .prepare_cached(
+                        "INSERT OR IGNORE INTO search_admin_codes
+                         (publication_key, system, value, identifier_id, license_layer)
+                         VALUES (?1, 'jinmei', '1', ?2, 'base')",
+                    )?
+                    .execute(params![publication_key, ident_id])?;
+                stats.admin_codes += inserted;
+                let locator = format!("Unihan_OtherMappings.txt:line:{}", idx + 1);
+                for tok in val.split_ascii_whitespace() {
+                    if let Some((_, target_tok)) = tok.split_once(':')
+                        && let Some(to_cp) = parse_u_plus(target_tok)
+                        && to_cp != cp
+                        && insert_claim_and_edge(
+                            conn,
+                            publication_key,
+                            snapshot_id,
+                            &locator,
+                            line,
+                            field,
+                            "japanese_new_form",
+                            cp,
+                            to_cp,
+                            true,
+                            "unicode-unihan",
+                            &mut cache,
+                        )?
+                    {
+                        stats.variant_edges += 1;
+                    }
+                }
+                continue;
+            }
             let level = match field {
                 "kJIS0213" => {
                     for tok in val.split_ascii_whitespace() {

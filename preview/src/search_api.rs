@@ -1506,3 +1506,169 @@ pub(super) async fn explain_variant_path(
         "edges": path_edges,
     }))
 }
+
+fn infer_member_namespace(value: &str) -> &'static str {
+    if value.starts_with("GJ") && value.len() == 8 && value.as_bytes()[2..].iter().all(u8::is_ascii_digit) {
+        "gj"
+    } else if value.starts_with("MJ") && value.len() == 8 && value.as_bytes()[2..].iter().all(u8::is_ascii_digit) {
+        "mj"
+    } else {
+        "unicode"
+    }
+}
+
+fn parse_unicode_scalar_cp(value: &str) -> Option<u32> {
+    if value.contains(' ') {
+        return None;
+    }
+    let hex = value.strip_prefix("U+")?;
+    u32::from_str_radix(hex, 16).ok()
+}
+
+/// Loads cluster admin codes & IVD sequences from D1 (chunked to stay well under
+/// D1's 100-bind-parameter limit) and builds the concentric charset Venn/Euler diagram.
+/// Degrades gracefully if `0007` search tables are absent on an older D1 database.
+pub(super) async fn load_charset_diagram(
+    db: &D1Database,
+    publication_key: &str,
+    detail: &super::Detail,
+) -> moji_search_core::charset_diagram::CharsetDiagram {
+    use moji_search_core::charset_diagram::{DiagramInput, IvdInput, MemberInput, build_diagram};
+
+    let mut member_values: Vec<String> = detail.cluster.clone();
+    if !member_values.iter().any(|v| v == &detail.identifier.value) {
+        member_values.push(detail.identifier.value.clone());
+    }
+
+    let mut admin_by_val: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+    #[derive(Deserialize)]
+    struct MemberAdminRow {
+        value: String,
+        system: String,
+        code: String,
+    }
+    for chunk in member_values.chunks(50) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT i.value AS value, a.system AS system, a.value AS code
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             WHERE a.publication_key = ?1 AND i.value IN ({placeholders})
+             ORDER BY a.system, a.value"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        if let Ok(found) = rows::<MemberAdminRow>(db, &sql, &args).await {
+            for r in found {
+                admin_by_val
+                    .entry(r.value)
+                    .or_default()
+                    .entry(r.system)
+                    .or_default()
+                    .push(r.code);
+            }
+        }
+    }
+
+    let members: Vec<MemberInput> = member_values
+        .iter()
+        .map(|val| MemberInput {
+            namespace: infer_member_namespace(val).to_owned(),
+            value: val.clone(),
+            codepoint: parse_unicode_scalar_cp(val),
+            admin_codes: admin_by_val.remove(val).unwrap_or_default(),
+        })
+        .collect();
+
+    let scalar_cps: Vec<u32> = members.iter().filter_map(|m| m.codepoint).collect();
+    let mut ivd_sequences: Vec<IvdInput> = Vec::new();
+    #[derive(Deserialize)]
+    struct IvdLookupRow {
+        base_cp: u32,
+        vs_cp: u32,
+        collection: String,
+        figure_code: String,
+        identifier_id: Option<i64>,
+    }
+    let mut ivs_ids: Vec<String> = Vec::new();
+    let mut ivd_id_by_idx: Vec<Option<i64>> = Vec::new();
+    for chunk in scalar_cps.chunks(50) {
+        let in_list = chunk
+            .iter()
+            .map(u32::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT base_cp, vs_cp, collection, figure_code, identifier_id
+             FROM search_ivd_sequences
+             WHERE publication_key = ?1 AND base_cp IN ({in_list})
+             ORDER BY base_cp, vs_cp, collection"
+        );
+        if let Ok(found) = rows::<IvdLookupRow>(db, &sql, &[publication_key]).await {
+            for r in found {
+                if let Some(id) = r.identifier_id {
+                    ivs_ids.push(id.to_string());
+                }
+                ivd_id_by_idx.push(r.identifier_id);
+                ivd_sequences.push(IvdInput {
+                    base_cp: r.base_cp,
+                    vs_cp: r.vs_cp,
+                    collection: r.collection,
+                    figure_code: r.figure_code,
+                    ivs_admin_codes: BTreeMap::new(),
+                });
+            }
+        }
+    }
+
+    if !ivs_ids.is_empty() {
+        #[derive(Deserialize)]
+        struct IvsAdminLookupRow {
+            ivs_identifier_id: i64,
+            system: String,
+            value: String,
+        }
+        let mut ivs_admin_map: BTreeMap<i64, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+        ivs_ids.sort();
+        ivs_ids.dedup();
+        for chunk in ivs_ids.chunks(50) {
+            let in_list = chunk.join(", ");
+            let sql = format!(
+                "SELECT ivs_identifier_id, system, value
+                 FROM search_ivs_admin_codes
+                 WHERE publication_key = ?1 AND ivs_identifier_id IN ({in_list})
+                 ORDER BY system, value"
+            );
+            if let Ok(found) = rows::<IvsAdminLookupRow>(db, &sql, &[publication_key]).await {
+                for r in found {
+                    ivs_admin_map
+                        .entry(r.ivs_identifier_id)
+                        .or_default()
+                        .entry(r.system)
+                        .or_default()
+                        .push(r.value);
+                }
+            }
+        }
+        for (ivd, id_opt) in ivd_sequences.iter_mut().zip(ivd_id_by_idx) {
+            if let Some(id) = id_opt
+                && let Some(codes) = ivs_admin_map.get(&id)
+            {
+                ivd.ivs_admin_codes = codes.clone();
+            }
+        }
+    }
+
+    build_diagram(&DiagramInput {
+        current_namespace: detail.identifier.namespace.to_owned(),
+        current_value: detail.identifier.value.clone(),
+        members,
+        ivd_sequences,
+    })
+}

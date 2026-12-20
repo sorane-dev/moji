@@ -212,7 +212,81 @@ pub fn import_oss_variants(
         }
     }
 
+    // NIJL kokusho_itaiji.sql (MIT) — CJK ideograph pairs only
+    let nijl = originals.join("nijl-variants/kokusho_itaiji.sql");
+    if nijl.exists() {
+        let sha = synthetic_sha256("nijl-variants:kokusho_itaiji.sql");
+        let snap = ensure_snapshot(
+            conn,
+            "nijl-variants",
+            "0fe0da90",
+            "kokusho_itaiji.sql",
+            Some("https://github.com/kokubunken/kokusho-itaiji-search"),
+            &sha,
+            "MIT",
+            true,
+        )?;
+        conn.execute(
+            "INSERT OR IGNORE INTO publication_inputs (publication_key, snapshot_id, parser_version)
+             VALUES (?1, ?2, 'oss-variants-v1')",
+            params![publication_key, snap],
+        )?;
+        register_attribution(
+            conn,
+            publication_key,
+            LicenseLayer::Base,
+            "nijl-variants",
+            "0fe0da90",
+            "MIT",
+            "国文学研究資料館 — 国書データベース異体字リスト（MIT）",
+            Some("https://github.com/kokubunken/kokusho-itaiji-search"),
+        )?;
+        let text = fs::read_to_string(nijl)?;
+        for (i, line) in text.lines().enumerate() {
+            let trimmed = line.trim();
+            let Some(rest) = trimmed
+                .strip_prefix("INSERT INTO synonyms VALUES ('")
+                .and_then(|s| s.strip_suffix("');"))
+            else {
+                continue;
+            };
+            let Some((left, right)) = rest.split_once("', '") else {
+                continue;
+            };
+            let mut lc = left.chars();
+            let mut rc = right.chars();
+            let (Some(a), None, Some(b), None) = (lc.next(), lc.next(), rc.next(), rc.next())
+            else {
+                continue;
+            };
+            if is_cjk_ideograph(a) && is_cjk_ideograph(b) && a != b {
+                let locator = format!("kokusho_itaiji.sql:line:{}", i + 1);
+                if add_pair_claim(
+                    conn,
+                    publication_key,
+                    snap,
+                    &locator,
+                    trimmed,
+                    "nijl_itaiji",
+                    "nijl-variants",
+                    a,
+                    b,
+                )? {
+                    added += 1;
+                }
+            }
+        }
+    }
+
     Ok(added)
+}
+
+fn is_cjk_ideograph(c: char) -> bool {
+    let cp = c as u32;
+    (0x3400..=0x4DBF).contains(&cp)
+        || (0x4E00..=0x9FFF).contains(&cp)
+        || (0xF900..=0xFAFF).contains(&cp)
+        || (0x20000..=0x323AF).contains(&cp)
 }
 
 /// Computes `search_cluster_members` and `search_variant_closures` (up to 4 hops)
@@ -249,7 +323,18 @@ pub fn build_clusters_and_closures(
          JOIN identifiers i1 ON i1.id = e.from_id
          JOIN identifiers i2 ON i2.id = e.to_id
          WHERE e.publication_key = ?1
-           AND e.kind IN ('variant_equivalent', 'japanese_new_form')",
+           AND e.kind IN (
+               'variant_equivalent',
+               'japanese_new_form',
+               'traditional_variant',
+               'simplified_variant',
+               'semantic_variant',
+               'compatibility_variant',
+               'gj_substitution',
+               'mj_substitution'
+           )
+           AND instr(i1.value, ' ') = 0
+           AND instr(i2.value, ' ') = 0",
     )?;
     let mut adj: BTreeMap<i64, BTreeSet<i64>> = BTreeMap::new();
     let mut val_by_id: BTreeMap<i64, String> = BTreeMap::new();
@@ -303,7 +388,7 @@ pub fn build_clusters_and_closures(
         let rep = comp
             .iter()
             .filter_map(|id| val_by_id.get(id))
-            .min()
+            .min_by_key(|v| (!v.starts_with("U+"), v.as_str()))
             .cloned()
             .unwrap_or_default();
         for id in comp {

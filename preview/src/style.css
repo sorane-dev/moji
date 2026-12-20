@@ -95,3 +95,72 @@ td small { display: block; overflow-wrap: anywhere; }
 .editorial-form textarea { width: 100%; font: inherit; padding: .55rem; border: 1px solid #a4b1a8; border-radius: .3rem; }
 .editorial-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Concentric nested character-set inclusion diagram (gjs-style Euler/Venn view) */
+.charset-diagram { margin-top: .5rem; }
+.charset-membership-summary { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .9rem; }
+.membership-badge {
+  display: inline-block; padding: .2rem .7rem; border-radius: 999px;
+  font-size: .84rem; font-weight: 600; color: #fff; background: #5a6660;
+}
+.membership-badge[data-charset="joyo"] { background: #1e6b45; }
+.membership-badge[data-charset="jinmei"] { background: #2f7d5b; }
+.membership-badge[data-charset="x0213"] { background: #285d8f; }
+.membership-badge[data-charset="juki"] { background: #5b4b8a; }
+.membership-badge[data-charset="koseki"] { background: #8c4a27; }
+.membership-badge[data-charset="mj"] { background: #6b5324; }
+.membership-badge[data-charset="gyosei"] { background: #3b4f5e; }
+.membership-badge[data-charset="none"] { background: #6b7270; }
+
+.charset-hierarchy { display: flex; flex-direction: column; gap: .75rem; }
+.charset-level {
+  border: 2px solid var(--line); border-radius: .6rem; padding: .7rem;
+  background: var(--paper); display: flex; flex-direction: column; gap: .5rem;
+}
+.charset-level.is-member { border-width: 2.5px; }
+.charset-level.not-member { opacity: .6; border-style: dashed; }
+.charset-level > .charset-level { order: 1; }
+.charset-entries { order: 2; display: flex; flex-wrap: wrap; gap: .45rem; }
+.charset-level-header {
+  order: 3; display: flex; align-items: baseline; flex-wrap: wrap; gap: .45rem;
+  padding-top: .25rem; border-top: 1px solid rgba(29, 40, 36, .1);
+}
+.level-label { font-weight: 700; font-size: .92rem; }
+.level-label-en { font-size: .8rem; color: var(--muted); }
+.code-value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem; color: var(--muted); }
+
+.charset-level[data-set="gyosei"] { border-color: #3b4f5e; background: #f2f5f7; }
+.charset-level[data-set="mj"] { border-color: #9e7f3a; background: #fbf8ef; }
+.charset-level[data-set="koseki"] { border-color: #b06238; background: #fdf5ef; }
+.charset-level[data-set="juki"] { border-color: #705da8; background: #f5f2fb; }
+.charset-level[data-set="x0213"] { border-color: #3672ab; background: #f0f6fc; }
+.charset-level[data-set="joyo"] { border-color: #24784d; background: #eff8f3; }
+.charset-level[data-set="aj1"] { border-color: #7a5c58; background: #f9f4f3; }
+.charset-level[data-set="other_ivs"] { border-color: #6b7670; background: #f4f6f5; }
+.charset-level[data-set="other_unicode"] { border-color: #8a948e; background: #f6f7f5; }
+
+.glyph-tile.charset-entry {
+  display: grid; justify-items: center; align-content: center; gap: .12rem;
+  min-width: 3.4rem; padding: .35rem .45rem; border-radius: .35rem;
+  border: 1px solid rgba(29, 40, 36, .2); background: #fff; text-decoration: none;
+  color: var(--ink);
+}
+.glyph-tile.charset-entry:hover { border-color: var(--accent); background: #f3f7f4; }
+.glyph-tile.charset-entry-matched { border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(36, 86, 65, .2); }
+.glyph-tile.charset-entry-secondary { opacity: .72; border-style: dashed; }
+.glyph-tile.charset-entry-koseki-overlay { border-color: #b06238; border-width: 2px; }
+.tile-glyph { font-size: 1.55rem; line-height: 1.15; }
+.tile-label { font-size: .72rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+.entry-id { font-size: .68rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+
+.charset-summary-details { margin-top: .9rem; }
+.charset-summary-details summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.cs-sum__yes { color: #1e6b45; font-weight: 600; }
+.cs-sum__via { color: #8c4a27; font-weight: 600; }
+.cs-sum__no { color: var(--muted); }
+
+@media (max-width: 39rem) {
+  .charset-level { padding: .5rem; }
+  .glyph-tile.charset-entry { min-width: 3rem; padding: .28rem .35rem; }
+  .tile-glyph { font-size: 1.35rem; }
+}

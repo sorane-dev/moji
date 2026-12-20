@@ -244,9 +244,6 @@ pub fn build_register(
     gj::import_gj(&tx, &opts.publication_key, originals)?;
     substitute_map::import_gj_substitute_map(&tx, &opts.publication_key, originals)?;
 
-    // Clusters & transitive closures (respecting variant_cluster_separations)
-    variants::build_clusters_and_closures(&tx, &opts.publication_key)?;
-
     // MJ element decomposition (`mjdc.comp.xml`, CC BY 4.0 per bundled XSD)
     components::import_mj_components(&tx, &opts.publication_key, originals)?;
 
@@ -262,6 +259,10 @@ pub fn build_register(
         substitute_map::import_mj_substitute_map(&tx, &opts.publication_key, originals)?;
         hentaigana::import_hentaigana(&tx, &opts.publication_key, originals)?;
     }
+
+    // Clusters & transitive closures (computed after all active layers are imported,
+    // so --layer base uses only base edges while --layer all also includes mj_substitution).
+    variants::build_clusters_and_closures(&tx, &opts.publication_key)?;
 
     let report = query_counts(&tx, &opts.publication_key)?;
     tx.commit()?;

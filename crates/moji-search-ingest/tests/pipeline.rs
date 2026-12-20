@@ -49,7 +49,8 @@ fn create_synthetic_originals(root: &Path) {
           U+58F9\tkRSUnicode\t33.9\n\
           U+58F9\tkTotalStrokes\t12\n\
           U+6F22\tkRSUnicode\t85.11\n\
-          U+6F22\tkTotalStrokes\t13\n",
+          U+6F22\tkTotalStrokes\t13\n\
+          U+F900\tkCompatibilityVariant\tU+8C48\n",
     )
     .unwrap();
 
@@ -63,7 +64,8 @@ fn create_synthetic_originals(root: &Path) {
     zip.start_file("Unihan_OtherMappings.txt", opts).unwrap();
     zip.write_all(
         b"U+6F22\tkJIS0213\t1,20,33\n\
-          U+6F22\tkJis0\t2021\n",
+          U+6F22\tkJis0\t2021\n\
+          U+4E9E\tkJinmeiyoKanji\t2010:U+4E9C\n",
     )
     .unwrap();
 
@@ -92,6 +94,12 @@ fn create_synthetic_originals(root: &Path) {
     write_file(
         &root.join("mozc-variants/variant_rule.txt"),
         "國\t国\n",
+    );
+    write_file(
+        &root.join("nijl-variants/kokusho_itaiji.sql"),
+        "INSERT INTO synonyms VALUES ('ア', 'あ');\n\
+         INSERT INTO synonyms VALUES ('齋', '斎');\n\
+         INSERT INTO synonyms VALUES ('斉', '斎');\n",
     );
 
     write_file(
@@ -419,7 +427,32 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(jinmei_n, 3);
+    assert_eq!(jinmei_n, 4); // 3 from jinmei JSON fixture + 1 from Unihan kJinmeiyoKanji (U+4E9E)
+    let sai_rep: String = base_conn
+        .query_row(
+            "SELECT representative_value FROM search_cluster_members WHERE publication_key = 'pub-base' AND member_value = 'U+658E'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let sai_members: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_cluster_members WHERE publication_key = 'pub-base' AND representative_value = ?1",
+            [&sai_rep],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(sai_members, 3); // 斎 + 齋 + 斉 from NIJL fixture (kana pair ア->あ ignored)
+    let gj_in_58f1: i64 = base_conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_cluster_members
+             WHERE publication_key = 'pub-base' AND member_value = 'GJ000001'
+               AND representative_value = (SELECT representative_value FROM search_cluster_members WHERE publication_key = 'pub-base' AND member_value = 'U+58F1')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(gj_in_58f1, 1);
     let gj_n: i64 = base_conn
         .query_row(
             "SELECT COUNT(*) FROM search_admin_codes WHERE publication_key = 'pub-base' AND system = 'gj'",
