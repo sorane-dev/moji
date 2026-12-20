@@ -386,6 +386,8 @@
   html.dark .badge.ai-high { border-color: #3730a3; color: #c7d2fe; background: #1e1b4b; }
   .badge.ai-review { border-color: #fcd34d; color: #92400e; background: #fef3c7; }
   html.dark .badge.ai-review { border-color: #92400e; color: #fde68a; background: #451a03; }
+  .badge.p0 { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; font-weight: 700; }
+  html.dark .badge.p0 { border-color: #991b1b; color: #fca5a5; background: #450a0a; }
 
   .tile-frame {
     background: #ffffff;
@@ -732,6 +734,8 @@
       </select>
       <select id="sortSelect" aria-label="並び順">
         <option value="iou_asc">並び: IoU 低い順</option>
+        <option value="defect_desc">並び: 深刻度（破綻優先）</option>
+        <option value="p0_desc">並び: KAGE P0 欠陥多い順</option>
         <option value="iou_desc">並び: IoU 高い順</option>
         <option value="gap_desc">並び: 位置合わせ差 Δ 大きい順</option>
         <option value="chamfer_desc">並び: Chamfer 大きい順</option>
@@ -909,6 +913,10 @@
   };
   const COHORTS = [
     { key: 'all', title: 'すべて', sumKey: null },
+    { key: 'true_defects', title: '要修復・構造破綻', sumKey: null },
+    { key: 'naturalness_p0', title: 'KAGE P0欠陥', sumKey: null, hideIfEmpty: true },
+    { key: 'counter_collapse', title: '懐潰れ (<0.70)', sumKey: null },
+    { key: 'severe_aligned_gap', title: '位置補正後 <0.40', sumKey: null },
     { key: 'ipamj_kanji_clean', title: 'IPAmj 漢字', sumKey: 'ipamj_kanji_clean' },
     { key: 'acgjm_clean', title: 'acgjm 公式', sumKey: 'acgjm_clean' },
     { key: 'acgjm_ai', title: 'AI補完 GJ', sumKey: 'acgjm_ai', hideIfEmpty: true },
@@ -922,6 +930,10 @@
   ];
   const COHORTS_GOTHIC = [
     { key: 'all', title: '全件 (Noto Sans CJK JP)', sumKey: null },
+    { key: 'true_defects', title: '要修復・構造破綻', sumKey: null },
+    { key: 'naturalness_p0', title: 'KAGE P0欠陥', sumKey: null, hideIfEmpty: true },
+    { key: 'counter_collapse', title: '懐潰れ (<0.70)', sumKey: null },
+    { key: 'severe_aligned_gap', title: '位置補正後 <0.40', sumKey: null },
     { key: 'tier1_overall', title: 'Clean 全件', sumKey: 'tier1_overall' },
     { key: 'tier1_fullwidth', title: '全角 (非ASCII)', sumKey: 'tier1_fullwidth_all' },
     { key: 'tier1_kanji', title: '漢字 (全角)', sumKey: 'tier1_kanji' },
@@ -989,6 +1001,7 @@
       bi.dump_note || '',
       bi.ai_catalog_note || '',
       bi.overlay_kage_note || '',
+      bi.parts_profile_note || '',
     ].join('|');
     let hash = 0x811c9dc5;
     for (let i = 0; i < sig.length; i++) {
@@ -1073,7 +1086,7 @@
     el('stageRefLabel').textContent = MODE === 'api' ? 'Noto Sans CJK JP (REF SVG)' : 'Noto Sans CJK JP (REF 128px)';
     el('footerAttribution').innerHTML = `
       <strong>出典・ライセンス:</strong>
-      文選ゴシック (gothic-v4) / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
+      文選ゴシック (gothic-v6-bunsen) / Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
       KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
       参照比較画像: Noto Sans CJK JP Regular Sans2.004 (Google / Adobe, SIL OFL 1.1 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません)
     `;
@@ -1431,6 +1444,38 @@
     return r.missing_ref_count === 0 && r.stroke_count > 0 && !r.truncated_depth && !r.has_oob_coords;
   }
 
+  function isHangulChar(baseCh) {
+    if (!baseCh) return false;
+    const cp = baseCh.codePointAt(0) || 0;
+    return (cp >= 0xac00 && cp <= 0xd7a3)
+      || (cp >= 0x1100 && cp <= 0x11ff)
+      || (cp >= 0x3130 && cp <= 0x318f);
+  }
+
+  function isTrueDefect(r) {
+    if (r.source_id === 2 && isHangulChar(r.base_ch)) return false;
+    const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
+    return !clean
+      || (r.naturalness_p0 || 0) > 0
+      || r.gap_cause === 'kage_structure'
+      || r.counter_preservation < 0.70
+      || (r.used_box_transform && r.aligned_iou < 0.60)
+      || (r.aligned_iou < 0.40 && r.chamfer_px > 2.5);
+  }
+
+  function defectSeverity(r) {
+    const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
+    let s = 0.0;
+    if (!clean) s += 100.0;
+    s += (r.naturalness_p0 || 0) * 20.0;
+    if (r.gap_cause === 'kage_structure') s += 10.0;
+    if (r.counter_preservation < 0.70) s += (0.70 - r.counter_preservation) * 15.0;
+    if (r.used_box_transform && r.aligned_iou < 0.60) s += 6.0;
+    s += Math.max(0.0, 1.0 - r.aligned_iou) * 10.0;
+    s += Math.max(0.0, Math.min(12.0, r.chamfer_px)) * 0.5;
+    return s;
+  }
+
   function matchesCohortStatic(r, cohort) {
     const clean = r.missing_ref_count === 0 && r.stroke_count > 0;
     const t1 = isTier1Clean(r);
@@ -1438,6 +1483,10 @@
     switch (cohort) {
       case '':
       case 'all': return true;
+      case 'true_defects': return isTrueDefect(r);
+      case 'naturalness_p0': return (r.naturalness_p0 || 0) > 0;
+      case 'counter_collapse': return clean && r.counter_preservation < 0.70 && !(r.source_id === 2 && isHangulChar(r.base_ch));
+      case 'severe_aligned_gap': return clean && r.aligned_iou < 0.40 && !(r.source_id === 2 && isHangulChar(r.base_ch));
       case 'ipamj_total': return r.source_id === 0;
       case 'ipamj_kanji_clean': return isIpamjKanji && clean;
       case 'acgjm_total': return r.source_id === 1;
@@ -1539,6 +1588,8 @@
       case 'chamfer_desc': cmp = (a, b) => (b.chamfer_px - a.chamfer_px) || tie(a, b); break;
       case 'chamfer_asc': cmp = (a, b) => (a.chamfer_px - b.chamfer_px) || tie(a, b); break;
       case 'ink_abs_desc': cmp = (a, b) => (Math.abs(b.ink_diff) - Math.abs(a.ink_diff)) || tie(a, b); break;
+      case 'p0_desc': cmp = (a, b) => ((b.naturalness_p0 || 0) - (a.naturalness_p0 || 0)) || ((a.naturalness_score ?? 1) - (b.naturalness_score ?? 1)) || (a.aligned_iou - b.aligned_iou) || tie(a, b); break;
+      case 'defect_desc': cmp = (a, b) => (defectSeverity(b) - defectSeverity(a)) || (a.aligned_iou - b.aligned_iou) || tie(a, b); break;
       case 'ctrs_asc': cmp = (a, b) => (a.counter_preservation - b.counter_preservation) || tie(a, b); break;
       case 'strokes_desc': cmp = (a, b) => (b.stroke_count - a.stroke_count) || tie(a, b); break;
       case 'gid_asc': cmp = tie; break;
@@ -1846,6 +1897,8 @@
       const ivsBadge = item.is_ivs ? '<span class="badge ivs">IVS</span>' : '';
       const defectBadge = (item.missing_ref_count > 0 || item.stroke_count === 0)
         ? '<span class="badge" style="color:var(--gen);">欠陥</span>' : '';
+      const p0Badge = (item.naturalness_p0 || 0) > 0
+        ? `<span class="badge p0">P0:${item.naturalness_p0}</span>` : '';
       const tileVisual = MODE === 'static'
         ? `<canvas class="tile-canvas" width="${canvasW}" height="${canvasH}" data-slot="${item.slot}" aria-label="${escHtml(item.kage_name)}"></canvas>`
         : `<img loading="lazy" src="/api/tile/${encodeURIComponent(item.source)}/${item.gid}.png?mode=${state.tileMode}&size=${tileSz}" alt="${escHtml(item.kage_name)}" />`;
@@ -1861,7 +1914,7 @@
           </div>
           <div class="badges">
             <span class="badge ${srcCls}">${escHtml(srcLabel)}</span>
-            ${aiBadge}${ivsBadge}${defectBadge}
+            ${aiBadge}${ivsBadge}${defectBadge}${p0Badge}
           </div>
         </div>
         <div class="tile-frame">
@@ -2215,6 +2268,7 @@
       ['黒面積 (GEN / REF)', `${(d.ink_gen * 100).toFixed(2)}% / ${(d.ink_ref * 100).toFixed(2)}%`, `差 ${d.ink_diff >= 0 ? '+' : ''}${(d.ink_diff * 100).toFixed(2)}%`],
       ['重心差 / 幅高差', `dx ${d.centroid_dx.toFixed(1)}, dy ${d.centroid_dy.toFixed(1)}`, `dw ${d.bbox_dw.toFixed(3)}, dh ${d.bbox_dh.toFixed(3)}`],
       ['内白保持率', `${(d.counter_preservation * 100).toFixed(1)}%`, `128px ${d.counters_gen_128}/${d.counters_ref_128} · 24px ${d.counters_gen_24}/${d.counters_ref_24}`],
+      ['KAGE 自然さ', `${Number.isFinite(d.naturalness_score) ? d.naturalness_score.toFixed(3) : '1.000'}`, `P0 ${d.naturalness_p0 || 0} · P1 ${d.naturalness_p1 || 0}`],
       ['展開画数 / 部品数', `${d.stroke_count} 画 (展開 ${d.expanded_stroke_count})`, `参照 ${d.ref_count} · ${flags}`],
     ].map(([lbl, val, sub]) => `
       <div class="stat-cell">
@@ -2617,6 +2671,9 @@
         ink_diff: Number.parseFloat(c[14]) || 0,
         counter_preservation: Number.parseFloat(c[15]) || 1,
         gap_cause,
+        naturalness_p0: c.length > 17 ? (Number.parseInt(c[17], 10) || 0) : 0,
+        naturalness_p1: c.length > 18 ? (Number.parseInt(c[18], 10) || 0) : 0,
+        naturalness_score: c.length > 19 ? (Number.isFinite(Number.parseFloat(c[19])) ? Number.parseFloat(c[19]) : 1.0) : 1.0,
         kage_lc: kage_name.toLowerCase(),
         ref_lc: ref_name.toLowerCase(),
         cp_lc: cp.toLowerCase(),
@@ -2671,7 +2728,7 @@
       staticStore.rows = parseStaticIndexTsv(idxText, meta.dicts || {});
       if (meta.build_info) {
         const bi = meta.build_info;
-        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}${bi.overlay_kage_note ? ' | ' + bi.overlay_kage_note : ''}`;
+        el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}${bi.overlay_kage_note ? ' | ' + bi.overlay_kage_note : ''}${bi.parts_profile_note ? ' | ' + bi.parts_profile_note : ''}`;
       }
     }
 
