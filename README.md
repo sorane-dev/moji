@@ -26,12 +26,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## フォント配布（文選明朝・文選ゴシック Pan-CJK）
 
-[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを **SIL Open Font License 1.1（Reserved Font Name なし / [OFL.txt](OFL.txt)）** で配布しています。`v0.8.0` では 4 本柱（`D → A → B → C`）による総合品質向上（Pillar D: フィットギャップ `mincho-v10-bunsen` + `bunsen-aesthetic` 47 部首刷新・自然さ欠陥トリアージ／Pillar A: 純粋 KAGE 塗り `0:96:*`・中抜き `0:94:*` と非漢字 187 パッチで `BoxDrawing` IoU `0.1313 -> 0.9644`・`NegCircled` `0.0798 -> 0.7820`・`SolidSymbols` P0 `1,036 -> 6`／Pillar B: `gothic-v7-bunsen` `kana_ornament_scale=0.0` でゴシック仮名ヒゲ根絶・半角カタカナ端飾除去・仮名 7 パッチで平仮名カウンター保持率 `0.9642 -> 0.9921`／Pillar C: GlyphWiki 誤字修正 `jmj-046795` [`U+26E28` 𦸨]・共有漢字部品 13 件の枠内鱗除去 `-262` P0・`Aln < 0.30` 外れ値 9 件の計 23 パッチ）を実施し、公開パッチ累計 **274 件**・70,204 字フル監査 P0 **`6,342 -> 4,995 (-1,347)`** を達成しました。`v0.7.0` の AI 補完 GJ カタログ（`GJ-2026-12-20.3` / `HighConfidence 98.0%`・`P0 0.2%`）・`v0.6.0` の `mincho-v10-bunsen`・CFF1/CFF2 VF 圧縮・GPOS・7 軸品質ゲートを標準継承しています。再現ビルドとリリースパッケージの生成手順は次の通りです。
+[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを **SIL Open Font License 1.1（Reserved Font Name なし / [OFL.txt](OFL.txt)）** で配布しています。`v0.9.0` では Static Mincho 中抜き修正（Step 0 / `0:94:*` 脱落解消）・`moji KAGE Studio` の **「文選箱 (Bunsenbako)」** 刷新（Wave 1）・仮名／変体仮名／半角カタカナ品質向上（Wave 2 / `kana_chain_smooth=1.0`・`kana_dense_damp=0.4`・仮名 5 パッチ追加で公開パッチ累計 **279 件**、変体仮名 P0 `318 -> 21` / 片仮名・半角片仮名 P0 `0`）・`moji-kage-ai` 刷新＆ `gj-catalog.json` 研磨（Wave 3 / **`GJ-2026-12-21.1`**: **`P0 5 -> 0 (0.0%)`**・`HighConfidence` **`2,692 / 2,709 (99.4%)`**・`CLEAN` **`2,283 (84.3%)`**・平均自然さ **`0.9902`**）を実施し、70,204 字フル監査 P0 **`4,995 -> 2,781 (-44.3%)`**・`intrinsic-audit` Mincho **`92.53`** / Gothic **`93.94`**（`weight_mono=64/64`・`vf_compat=64/64`）を達成しました。`v0.8.0` 以前の 4 本柱改善・`mincho-v10-bunsen`・`gothic-v7-bunsen`・CFF1/CFF2 VF 圧縮・GPOS・7 軸品質ゲートを標準継承しています。再現ビルドとリリースパッケージの生成手順は次の通りです。
 
 ```sh
-scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.8.0" --out /tmp/stage24
-scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.8.0" --out /tmp/stage24
-python3 scripts/package_bunsen_release.py --version bunsen-v0.8.0 --stage-dir /tmp/stage24 --out /tmp/release
+scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.9.0" --out /tmp/stage24
+scripts/build_bunsen_fonts.sh --style gothic --set pancjk --format otf --pack-otc --woff2 --version-str "Version 0.9.0" --out /tmp/stage24
+python3 scripts/package_bunsen_release.py --version bunsen-v0.9.0 --stage-dir /tmp/stage24 --out /tmp/release
 ```
 
 ## 設計書の書式

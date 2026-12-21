@@ -1043,7 +1043,7 @@ use super::*;
             0,
             "Prop Auto OTF".into(),
             None,
-            "Version 0.8.0".into(),
+            "Version 0.9.0".into(),
             false,
             true,
         )
@@ -1130,7 +1130,7 @@ use super::*;
             0,
             "Prop None OTF".into(),
             None,
-            "Version 0.8.0".into(),
+            "Version 0.9.0".into(),
             false,
             true,
         )
@@ -2608,7 +2608,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             0,
             "Greek Cyr Static".into(),
             None,
-            "Version 0.8.0".into(),
+            "Version 0.9.0".into(),
             false,
             true,
         )
@@ -2655,7 +2655,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             unmatched_count: 0,
             family_en: "Greek Cyr VF".into(),
             family_ja: None,
-            version_str: "Version 0.8.0".into(),
+            version_str: "Version 0.9.0".into(),
         };
         let (_m_vf, otf_vf) = build_variable_volume(&ctx, &var_cfg, req).unwrap();
         for ch in ['\u{0391}', '\u{03b1}', '\u{0410}', '\u{0430}'] {
@@ -2743,7 +2743,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
                 0,
                 name.into(),
                 None,
-                "Version 0.8.0".into(),
+                "Version 0.9.0".into(),
                 true,
                 true,
             )
@@ -2788,7 +2788,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
                 unmatched_count: 0,
                 family_en: name.into(),
                 family_ja: None,
-                version_str: "Version 0.8.0".into(),
+                version_str: "Version 0.9.0".into(),
             };
             let (_manifest, bytes) =
                 build_variable_volume(&ctx, &var_cfg, req).unwrap_or_else(|e| panic!("{name} failed: {e}"));
