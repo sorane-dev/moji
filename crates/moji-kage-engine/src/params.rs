@@ -142,6 +142,14 @@ pub struct MinchoParams {
     pub light_horiz_protect: f64,
     #[serde(default = "default_zero")]
     pub bold_crowd_damp: f64,
+
+    // --- v0.9.0 Wave 2: Calligraphic Kana / Hentaigana Brush Continuity & Curvature (neutral defaults preserve v6) ---
+    #[serde(default = "default_zero")]
+    pub kana_chain_smooth: f64,
+    #[serde(default = "default_zero")]
+    pub kana_curvature_thin: f64,
+    #[serde(default = "default_zero")]
+    pub kana_dense_damp: f64,
 }
 
 impl Default for MinchoParams {
@@ -221,6 +229,10 @@ impl Default for MinchoParams {
 
             light_horiz_protect: 0.0,
             bold_crowd_damp: 0.0,
+
+            kana_chain_smooth: 0.0,
+            kana_curvature_thin: 0.0,
+            kana_dense_damp: 0.0,
         }
     }
 }

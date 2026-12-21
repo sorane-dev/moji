@@ -299,17 +299,32 @@ pub(crate) fn build_analyzed_stroke_parts(
     build_analyzed_stroke_into(a, params, Some(ref_params), out);
 }
 
-fn with_kana_params(params: &MinchoParams) -> MinchoParams {
+fn with_kana_params(params: &MinchoParams, effective_stroke_count: usize) -> MinchoParams {
     let mut p = *params;
-    let r = p.kana_width_ratio.clamp(0.5, 1.5);
+    let r_base = p.kana_width_ratio.clamp(0.5, 1.5);
+    let cubic_base = p.kana_cubic_ratio.clamp(0.7, 1.4);
+    let (r, cubic_r) = if p.kana_dense_damp > 0.0 && effective_stroke_count > 8 {
+        let t = ((effective_stroke_count as f64 - 8.0) / 10.0).clamp(0.0, 1.0);
+        let damp = (t * p.kana_dense_damp.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        (
+            r_base + (0.94 - r_base) * damp,
+            cubic_base + (0.96 - cubic_base) * damp,
+        )
+    } else {
+        (r_base, cubic_base)
+    };
     p.horiz_half_w *= r;
     p.vert_half_w *= r;
     p.curve_half_w *= r;
     p.dot_start_w *= r;
-    p.dot_end_w *= r;
+    if p.kana_chain_smooth > 0.0 {
+        p.dot_end_w *= (1.0 + (r - 1.0) * 0.72).max(0.85);
+    } else {
+        p.dot_end_w *= r;
+    }
     p.right_sweep_start_w *= r;
     p.right_sweep_max_w *= r;
-    p.cubic_width_ratio = (p.cubic_width_ratio * p.kana_cubic_ratio.clamp(0.7, 1.4)).clamp(0.5, 1.35);
+    p.cubic_width_ratio = (p.cubic_width_ratio * cubic_r).clamp(0.5, 1.35);
     if p.kana_contrast_boost > 0.0 {
         let b = p.kana_contrast_boost.clamp(0.0, 0.75);
         p.diag_contrast = (p.diag_contrast + b).clamp(0.0, 0.92);
@@ -340,18 +355,21 @@ fn build_analyzed_stroke_into<S: PartSink>(
     if a.is_kana_ornament && a.glyph_topology.is_halfwidth_kana() {
         return;
     }
+    let eff_strokes = a.glyph_topology.effective_stroke_count;
     let kana_scaled = a.glyph_topology.is_fullwidth_kana()
         && ((params.kana_width_ratio - 1.0).abs() > 1e-12
             || (params.kana_cubic_ratio - 1.0).abs() > 1e-12
-            || params.kana_contrast_boost > 0.0);
+            || params.kana_contrast_boost > 0.0
+            || params.kana_dense_damp > 0.0
+            || params.kana_chain_smooth > 0.0);
     let latin_scaled = !kana_scaled
         && a.glyph_topology.is_halfwidth_latin_like()
         && (params.latin_width_ratio - 1.0).abs() > 1e-12;
     let scaled_p;
     let scaled_ref;
     let (params, ref_params) = if kana_scaled {
-        scaled_p = with_kana_params(params);
-        scaled_ref = ref_params.map(with_kana_params);
+        scaled_p = with_kana_params(params, eff_strokes);
+        scaled_ref = ref_params.map(|rp| with_kana_params(rp, eff_strokes));
         (&scaled_p, scaled_ref.as_ref())
     } else if latin_scaled {
         scaled_p = with_latin_params(params);
@@ -943,6 +961,32 @@ fn build_curved_centerline<S: PartSink>(
             top_w: w,
             bot_w: w,
         });
+    }
+
+    if a.glyph_topology.is_fullwidth_kana() && params.kana_curvature_thin > 0.0 && samples.len() >= 4
+    {
+        let m = samples.len();
+        let mut kappas = vec![0.0_f64; m];
+        for i in 1..(m - 1) {
+            let ds = (samples[i + 1].pos - samples[i - 1].pos).hypot().max(2.0);
+            let dot = samples[i - 1]
+                .tangent
+                .dot(samples[i + 1].tangent)
+                .clamp(-1.0, 1.0);
+            kappas[i] = dot.acos() / ds;
+        }
+        kappas[0] = kappas[1] * 0.5;
+        kappas[m - 1] = kappas[m - 2] * 0.5;
+        let k_strength = params.kana_curvature_thin.clamp(0.0, 0.45);
+        for i in 0..m {
+            let prev = if i > 0 { kappas[i - 1] } else { kappas[i] };
+            let next = if i + 1 < m { kappas[i + 1] } else { kappas[i] };
+            let smooth_k = 0.25 * prev + 0.5 * kappas[i] + 0.25 * next;
+            let excess = (smooth_k - 0.022).max(0.0);
+            let factor = 1.0 - k_strength * (excess / (excess + 0.045));
+            samples[i].top_w = (samples[i].top_w * factor).max(0.40);
+            samples[i].bot_w = (samples[i].bot_w * factor).max(0.40);
+        }
     }
 
     // Add flared two-sample foot extension for right sweep (右払い)
