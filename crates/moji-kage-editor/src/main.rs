@@ -10,6 +10,7 @@ mod reviews;
 mod sidebar;
 mod state;
 mod team;
+mod tray;
 
 use leptos::prelude::*;
 use moji_kage_engine::FontStyle;
@@ -32,8 +33,8 @@ fn App() -> impl IntoView {
         <div class="studio-shell">
             <header class="topbar">
                 <div class="brand">
-                    <span class="brand-badge">"PURE RUST WASM"</span>
-                    <span>"moji KAGE Studio"</span>
+                    <span class="brand-badge">"文選箱"</span>
+                    <span>"Bunsenbako"</span>
                     <span style="font-size:11px;color:var(--muted);font-weight:400">
                         {move || {
                             if let Some(g) = state.active_gj.get() {
@@ -65,15 +66,26 @@ fn App() -> impl IntoView {
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Mincho
                         on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"文選明朝 (v6)"</button>
+                    >"文選明朝 (v10)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
-                    >"文選ゴシック (v4)"</button>
+                    >"文選ゴシック (v7)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Wireframe
                         on:click=move |_| state.font_style.set(FontStyle::Wireframe)
                     >"骨格"</button>
+                    <select
+                        aria-label="部首置換プロファイル"
+                        on:change=move |ev| {
+                            let v = event_target_value(&ev);
+                            state.parts_profile.set(if v.is_empty() { None } else { Some(v) });
+                        }
+                    >
+                        <option value="bunsen-aesthetic" selected=move || state.parts_profile.get().as_deref() == Some("bunsen-aesthetic")>"部首: bunsen-aesthetic (47)"</option>
+                        <option value="approved-tgap" selected=move || state.parts_profile.get().as_deref() == Some("approved-tgap")>"部首: approved-tgap (3)"</option>
+                        <option value="" selected=move || state.parts_profile.get().is_none()>"部首: 置換なし"</option>
+                    </select>
                     {ink_proof}
 
                     <button
@@ -124,7 +136,7 @@ fn App() -> impl IntoView {
 
             <footer class="status-bar">
                 <span>{move || state.status_msg.get()}</span>
-                <span>"MIT OR Apache-2.0 · moji-kage-engine (mincho-v6 / gothic-v4) + moji-kage-font + moji-kage-ai (WASM)"</span>
+                <span>"Engine: MIT OR Apache-2.0 · 出力TTF: SIL OFL 1.1 · mincho-v10-bunsen / gothic-v7-bunsen (WASM)"</span>
             </footer>
         </div>
     }

@@ -77,3 +77,15 @@ test("the search gateway does not route editorial requests", () => {
   const SEARCH = { fetch: forwarded => Response.json([forwarded.url, forwarded.method]) };
   assert.equal(worker.fetch(request, { ...environment, SEARCH }).status, 404);
 });
+
+test("/bunsenbako redirects to /kage-editor/ preserving query parameters", () => {
+  for (const [path, expected] of [
+    ["/bunsenbako", "/kage-editor/"],
+    ["/bunsenbako/", "/kage-editor/"],
+    ["/bunsenbako/?gj=GJ008905", "/kage-editor/?gj=GJ008905"],
+  ]) {
+    const response = fetch(path);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("Location"), expected);
+  }
+});

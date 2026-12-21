@@ -189,7 +189,7 @@ pub fn build_visual_patches_json(
             "after_kage": ov.kage,
             "dependencies": ov.dependencies,
             "reason": reason,
-            "rationale": "Exported from Web KAGE Studio",
+            "rationale": "Exported from 文選箱 (moji KAGE Studio)",
         }));
     }
     let count = patches.len();

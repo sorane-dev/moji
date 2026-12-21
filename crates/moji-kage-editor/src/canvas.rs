@@ -1,11 +1,11 @@
 use leptos::prelude::*;
 use moji_kage_engine::{
-    FontStyle, StyleParams, centerline_to_svg_path, render_doc_glyph as render_glyph,
-    stroke_to_svg_path,
+    FontStyle, centerline_to_svg_path, render_doc_glyph as render_glyph, stroke_to_svg_path,
 };
 use moji_kage_format::doc::{KageEntry, Point, StrokeKind, parse_kage_lossy};
 use wasm_bindgen::JsCast;
 
+use crate::engine_bridge::{bunsen_style_params, has_cutout_strokes, render_combined_svg_path};
 use crate::state::{DragHandle, DragKind, EditorState, ToolMode, ViewMode};
 
 fn client_to_kage_point(el: &web_sys::Element, client_x: i32, client_y: i32) -> Point {
@@ -27,33 +27,40 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
         let profile = state.resolved_parts_profile();
         let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
         let style = state.font_style.get();
-        render_glyph(&glyph, &profiled, StyleParams::for_style(style))
+        render_glyph(&glyph, &profiled, bunsen_style_params(style))
     });
 
-    let mincho_preview_paths = Memo::new(move |_| {
-        let (glyph, _) = state.parsed();
+    let cutout_combined_path = Memo::new(move |_| {
+        let style = state.font_style.get();
+        if style == FontStyle::Wireframe {
+            return None;
+        }
+        let kage = state.kage_text.get();
+        let (glyph, _) = parse_kage_lossy(&kage);
         let store = state.component_store.get();
         let profile = state.resolved_parts_profile();
         let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
-        let g = render_glyph(&glyph, &profiled, StyleParams::for_style(FontStyle::Mincho));
-        g.strokes
-            .iter()
-            .map(stroke_to_svg_path)
-            .filter(|d| !d.is_empty())
-            .collect::<Vec<String>>()
+        if has_cutout_strokes(&glyph, &profiled) {
+            render_combined_svg_path(&kage, &profiled, style)
+        } else {
+            None
+        }
     });
 
-    let gothic_preview_paths = Memo::new(move |_| {
-        let (glyph, _) = state.parsed();
+    let mincho_preview_path = Memo::new(move |_| {
+        let kage = state.kage_text.get();
         let store = state.component_store.get();
         let profile = state.resolved_parts_profile();
         let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
-        let g = render_glyph(&glyph, &profiled, StyleParams::for_style(FontStyle::Gothic));
-        g.strokes
-            .iter()
-            .map(stroke_to_svg_path)
-            .filter(|d| !d.is_empty())
-            .collect::<Vec<String>>()
+        render_combined_svg_path(&kage, &profiled, FontStyle::Mincho)
+    });
+
+    let gothic_preview_path = Memo::new(move |_| {
+        let kage = state.kage_text.get();
+        let store = state.component_store.get();
+        let profile = state.resolved_parts_profile();
+        let profiled = moji_kage_format::ProfiledGlyphStore::new(&store, profile.as_ref());
+        render_combined_svg_path(&kage, &profiled, FontStyle::Gothic)
     });
 
     let live_quality = Memo::new(move |_| state.compute_live_quality());
@@ -264,7 +271,23 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                                 let sel = state.selected_entry.get();
                                 let mode = state.view_mode.get();
                                 let is_wire = state.font_style.get() == FontStyle::Wireframe;
-                                rendered.get().strokes.into_iter().enumerate().map(|(i, s)| {
+                                let combined = if is_wire {
+                                    None
+                                } else {
+                                    cutout_combined_path.get()
+                                };
+                                let has_combined = combined.is_some();
+                                let combined_layer = combined.map(|d| {
+                                    let fill = if mode == ViewMode::DiffHeatmap {
+                                        "rgba(15,23,42,0.18)"
+                                    } else {
+                                        "#0f172a"
+                                    };
+                                    view! {
+                                        <path d=d fill=fill pointer-events="none" />
+                                    }
+                                });
+                                let stroke_layers = rendered.get().strokes.into_iter().enumerate().map(|(i, s)| {
                                     let entry_idx = s.source_entry_idx;
                                     let is_sel = sel == Some(entry_idx);
                                     let d = if is_wire {
@@ -274,6 +297,12 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                                     };
                                     let fill = if is_wire {
                                         "none".to_string()
+                                    } else if has_combined {
+                                        if is_sel {
+                                            "rgba(29,78,216,0.35)".to_string()
+                                        } else {
+                                            "transparent".to_string()
+                                        }
                                     } else if mode == ViewMode::DiffHeatmap {
                                         "rgba(15,23,42,0.18)".to_string()
                                     } else if is_sel {
@@ -305,7 +334,13 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                                             }
                                         />
                                     }
-                                }).collect_view()
+                                }).collect_view();
+                                view! {
+                                    <>
+                                        {combined_layer}
+                                        {stroke_layers}
+                                    </>
+                                }
                             }}
                         </g>
 
@@ -534,11 +569,11 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                 >
                     <svg viewBox="0 0 200 200" width="64" height="64">
                         <rect width="200" height="200" fill="#fff"/>
-                        {move || mincho_preview_paths.get().into_iter().map(|d| view! {
+                        {move || mincho_preview_path.get().map(|d| view! {
                             <path d=d fill="#0f172a"/>
-                        }).collect_view()}
+                        })}
                     </svg>
-                    <span class="mini-proof-label">"明朝"</span>
+                    <span class="mini-proof-label">"明朝 v10"</span>
                 </button>
                 <button
                     type="button"
@@ -548,12 +583,17 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                 >
                     <svg viewBox="0 0 200 200" width="64" height="64">
                         <rect width="200" height="200" fill="#fff"/>
-                        {move || gothic_preview_paths.get().into_iter().map(|d| view! {
+                        {move || gothic_preview_path.get().map(|d| view! {
                             <path d=d fill="#0f172a"/>
-                        }).collect_view()}
+                        })}
                     </svg>
-                    <span class="mini-proof-label">"ゴシック"</span>
+                    <span class="mini-proof-label">"ゴシ v7"</span>
                 </button>
+                <button
+                    type="button"
+                    class="primary"
+                    on:click=move |_| state.pin_current_glyph_to_tray()
+                >"+ 文選箱へ"</button>
             </div>
 
             // Live Evaluation HUD
@@ -634,6 +674,8 @@ pub fn GlyphCanvas(state: EditorState) -> impl IntoView {
                     }
                 }}
             </div>
+
+            <crate::tray::BunsenbakoTray state=state />
         </div>
     }
 }
