@@ -417,6 +417,24 @@ pub fn evaluate_cross_style(
     glyph: &KageGlyph,
     store: &dyn GlyphStore,
 ) -> CrossStyleEval {
+    evaluate_cross_style_with_params(
+        target,
+        ref_u8_128,
+        glyph,
+        store,
+        StyleParams::mincho(),
+        StyleParams::gothic(),
+    )
+}
+
+pub fn evaluate_cross_style_with_params(
+    target: &TargetGlyph,
+    ref_u8_128: Option<&[u8]>,
+    glyph: &KageGlyph,
+    store: &dyn GlyphStore,
+    mincho_params: StyleParams,
+    gothic_params: StyleParams,
+) -> CrossStyleEval {
     let ref_u8 = match ref_u8_128 {
         Some(slice) if slice.len() == PIXELS => slice.to_vec(),
         _ => to_u8_mask(&target.features_128.ink),
@@ -425,7 +443,7 @@ pub fn evaluate_cross_style(
     let is_complete = !expanded.truncated_depth
         && expanded.missing_refs.is_empty()
         && !expanded.strokes.is_empty();
-    let mincho_f32 = rasterize_doc_glyph(glyph, store, StyleParams::mincho(), 128);
+    let mincho_f32 = rasterize_doc_glyph(glyph, store, mincho_params, 128);
     let mincho = evaluate_rendered_128_detailed(
         target,
         &mincho_f32,
@@ -435,7 +453,7 @@ pub fn evaluate_cross_style(
     );
     let mincho_u8 = to_u8_mask(&mincho_f32);
 
-    let g_rendered = render_doc_glyph(glyph, store, StyleParams::gothic());
+    let g_rendered = render_doc_glyph(glyph, store, gothic_params);
     let gothic_f32 = rasterize_rendered(&g_rendered, 128);
     let gothic_u8 = to_u8_mask(&gothic_f32);
     let gothic_valid_path = gothic_u8.iter().any(|&v| v >= 20)
@@ -1280,5 +1298,28 @@ mod tests {
         assert_eq!(stats.tgap_edits, 0);
         assert_eq!(stats.counter_edits, 0);
         assert_eq!(after.total_tgaps(), 0);
+    }
+
+    #[cfg(feature = "native")]
+    #[test]
+    fn evaluate_cross_style_with_bunsen_params_validates_box_glyph() {
+        let store = MemoryGlyphStore::new();
+        let box_kage = "1:12:13:50:30:50:170$1:2:2:50:30:150:30$1:22:23:150:30:150:170$1:2:2:50:100:150:100$1:2:2:50:170:150:170";
+        let mincho = crate::bunsen_production_style_params(moji_kage_engine::FontStyle::Mincho);
+        let gothic = crate::bunsen_production_style_params(moji_kage_engine::FontStyle::Gothic);
+        let (target, ref_u8) = make_target("bunsen-cs-box", box_kage, mincho, &store);
+        let glyph = parse_kage_doc(box_kage).unwrap();
+        let ev = evaluate_cross_style_with_params(
+            &target,
+            Some(&ref_u8),
+            &glyph,
+            &store,
+            mincho,
+            gothic,
+        );
+        assert!(ev.is_complete);
+        assert!(ev.gothic_valid_path);
+        assert!(!ev.gothic_zero_ctr());
+        assert!(ev.mincho.iou > 0.99);
     }
 }

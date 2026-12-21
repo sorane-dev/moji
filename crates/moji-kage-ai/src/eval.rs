@@ -131,13 +131,44 @@ pub fn count_tiny_strokes(glyph: &KageGlyph, max_chord_kage: f32) -> usize {
         .count()
 }
 
-pub fn evaluate_kage(
+#[cfg(feature = "native")]
+pub fn bunsen_production_style_params(style: FontStyle) -> StyleParams {
+    use std::sync::OnceLock;
+    const PRESET_MINCHO_V10_JSON: &str =
+        include_str!("../../../presets/mincho-v10-bunsen.json");
+    const PRESET_GOTHIC_V7_JSON: &str =
+        include_str!("../../../presets/gothic-v7-bunsen.json");
+
+    fn parse_preset<T: serde::de::DeserializeOwned>(json: &str, label: &str) -> T {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json)
+            && let Some(inner) = v.get("params")
+        {
+            return serde_json::from_value(inner.clone())
+                .unwrap_or_else(|e| panic!("failed to parse {label} params: {e}"));
+        }
+        serde_json::from_str(json).unwrap_or_else(|e| panic!("failed to parse {label}: {e}"))
+    }
+
+    static MINCHO_PARAMS: OnceLock<moji_kage_engine::MinchoParams> = OnceLock::new();
+    static GOTHIC_PARAMS: OnceLock<moji_kage_engine::GothicParams> = OnceLock::new();
+
+    StyleParams {
+        style,
+        mincho: *MINCHO_PARAMS
+            .get_or_init(|| parse_preset(PRESET_MINCHO_V10_JSON, "mincho-v10-bunsen")),
+        gothic: *GOTHIC_PARAMS
+            .get_or_init(|| parse_preset(PRESET_GOTHIC_V7_JSON, "gothic-v7-bunsen")),
+        wireframe_half_width: 1.6,
+    }
+}
+
+pub fn evaluate_kage_with_params(
     target: &TargetGlyph,
     glyph: &KageGlyph,
     store: &dyn ComponentStore,
-    style: FontStyle,
+    params: StyleParams,
 ) -> QualityReport {
-    let rendered_128 = rasterize_glyph(glyph, store, StyleParams::for_style(style), 128);
+    let rendered_128 = rasterize_glyph(glyph, store, params, 128);
     let tiny = count_tiny_strokes(glyph, 9.0);
     let naturalness = moji_kage_format::analyze_kage_doc(glyph, store).summary;
     evaluate_rendered_128_with_naturalness(
@@ -148,6 +179,15 @@ pub fn evaluate_kage(
         tiny,
         naturalness,
     )
+}
+
+pub fn evaluate_kage(
+    target: &TargetGlyph,
+    glyph: &KageGlyph,
+    store: &dyn ComponentStore,
+    style: FontStyle,
+) -> QualityReport {
+    evaluate_kage_with_params(target, glyph, store, StyleParams::for_style(style))
 }
 
 pub fn evaluate_rendered_128(
@@ -404,4 +444,35 @@ pub fn compute_diff_rgba(target_128: &[f32], rendered_128: &[f32]) -> Vec<u8> {
         rgba.extend_from_slice(&px);
     }
     rgba
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moji_glyph_io::build_target_glyph;
+    use moji_kage_format::MemoryGlyphStore;
+    use moji_kage_format::doc::parse_kage_doc;
+
+    #[cfg(feature = "native")]
+    #[test]
+    fn bunsen_production_presets_load_and_evaluate() {
+        let mincho = bunsen_production_style_params(FontStyle::Mincho);
+        let gothic = bunsen_production_style_params(FontStyle::Gothic);
+        assert_eq!(mincho.style, FontStyle::Mincho);
+        assert_eq!(gothic.style, FontStyle::Gothic);
+        // Wave 2 Kana params must be embedded via mincho-v10-bunsen.json
+        assert_eq!(mincho.mincho.kana_chain_smooth, 1.0);
+        assert_eq!(mincho.mincho.kana_dense_damp, 0.4);
+
+        let store = MemoryGlyphStore::new();
+        let glyph = parse_kage_doc(
+            "1:12:13:50:30:50:170$1:2:2:50:30:150:30$1:22:23:150:30:150:170$1:2:2:50:100:150:100$1:2:2:50:170:150:170",
+        )
+        .unwrap();
+        let ink = rasterize_glyph(&glyph, &store, mincho, 128);
+        let target = build_target_glyph("bunsen-box", ink, ScriptHint::Kanji, 0.4, 1, false);
+        let rep = evaluate_kage_with_params(&target, &glyph, &store, mincho);
+        assert!(rep.iou > 0.99, "expected near-exact IoU, got {}", rep.iou);
+        assert_eq!(rep.status, TriageStatus::HighConfidence);
+    }
 }

@@ -180,7 +180,8 @@ fn repair_blobs_128_inner(
             }
             let promoted = q.status == TriageStatus::HighConfidence
                 && quality.status != TriageStatus::HighConfidence
-                && q.iou + 0.015 >= quality.iou;
+                && (q.iou + 0.015 >= quality.iou
+                    || (q.iou >= 0.82 && q.iou + 0.032 >= quality.iou));
             let blob_sum_new = q.max_extra_blob + q.max_missing_blob;
             let blob_sum_old = quality.max_extra_blob + quality.max_missing_blob;
             let excess_new = excess(&q);
@@ -196,6 +197,9 @@ fn repair_blobs_128_inner(
                 && excess_new <= excess_old;
             let iou_ok = (q.iou + 0.006 >= quality.iou
                 && (q.iou >= 0.78 || q.iou >= quality.iou - 0.002))
+                || (excess_new + 2 <= excess_old
+                    && q.iou >= 0.82
+                    && q.iou + 0.011 >= quality.iou)
                 || (q.iou >= quality.iou && q.composite_score >= quality.composite_score);
             if !(promoted || tile_improved || low_iou_improved || (blob_improved && iou_ok)) {
                 return;
@@ -277,37 +281,87 @@ fn repair_blobs_128_inner(
                     ));
                 }
             }
-            // Pairwise narrow=true on up to 5 non-narrow raw strokes overlapping gate_px.
+            // Single/pairwise/triple narrow=true, spurious delete, pairwise ornament slim, cluster shift,
+            // and independent endpoint X/Y nudges on raw strokes overlapping gate_px (ranked by real 128px overlap).
             if let Some(ref gpx) = extra_gate_px {
                 let (bx0, by0, bx1, by1, _, _) = blob_bbox_and_centroid(gpx);
-                let cands: Vec<usize> = glyph
-                    .entries
+                let gpx_set: std::collections::HashSet<usize> = gpx.iter().copied().collect();
+                let mut scored_raw: Vec<(usize, usize, usize, usize, bool)> = Vec::new();
+                for (idx, e) in glyph.entries.iter().enumerate() {
+                    let KageEntry::Stroke(s) = e else {
+                        continue;
+                    };
+                    if s.points.is_empty() {
+                        continue;
+                    }
+                    let mut sx0 = f32::INFINITY;
+                    let mut sy0 = f32::INFINITY;
+                    let mut sx1 = f32::NEG_INFINITY;
+                    let mut sy1 = f32::NEG_INFINITY;
+                    for p in &s.points {
+                        sx0 = sx0.min(p.x);
+                        sy0 = sy0.min(p.y);
+                        sx1 = sx1.max(p.x);
+                        sy1 = sy1.max(p.y);
+                    }
+                    if !boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 10.0) {
+                        continue;
+                    }
+                    let mask = rasterize_doc_glyph(
+                        &KageGlyph {
+                            entries: vec![e.clone()],
+                        },
+                        store,
+                        params,
+                        128,
+                    );
+                    let mut total_px = 0usize;
+                    let mut out_px = 0usize;
+                    let mut ov_px = 0usize;
+                    for (i, &v) in mask.iter().enumerate() {
+                        if v >= 0.4 {
+                            total_px += 1;
+                            if reference[i] < 0.4 {
+                                out_px += 1;
+                            }
+                            if gpx_set.contains(&i) {
+                                ov_px += 1;
+                            }
+                        }
+                    }
+                    if ov_px > 0 {
+                        scored_raw.push((ov_px, out_px, total_px, idx, s.narrow));
+                    }
+                }
+                scored_raw.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+                let overlap_raw: Vec<usize> = scored_raw.iter().map(|x| x.3).collect();
+                let cands: Vec<usize> = scored_raw
                     .iter()
-                    .enumerate()
-                    .filter_map(|(idx, e)| {
-                        let KageEntry::Stroke(s) = e else {
-                            return None;
-                        };
-                        if s.narrow || s.points.is_empty() {
-                            return None;
-                        }
-                        let mut sx0 = f32::INFINITY;
-                        let mut sy0 = f32::INFINITY;
-                        let mut sx1 = f32::NEG_INFINITY;
-                        let mut sy1 = f32::NEG_INFINITY;
-                        for p in &s.points {
-                            sx0 = sx0.min(p.x);
-                            sy0 = sy0.min(p.y);
-                            sx1 = sx1.max(p.x);
-                            sy1 = sy1.max(p.y);
-                        }
-                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 10.0)
-                            .then_some(idx)
-                    })
-                    .take(5)
+                    .filter(|x| !x.4)
+                    .take(6)
+                    .map(|x| x.3)
                     .collect();
-                for a in 0..cands.len() {
-                    for b in (a + 1)..cands.len() {
+
+                // 1. Spurious raw-stroke deletion (>= 35% outside target, overlapping extra blob)
+                if glyph.entries.len() > 1 {
+                    for &(ov_px, out_px, total_px, idx, _) in scored_raw.iter().take(6) {
+                        if ov_px >= 4 && total_px > 0 && out_px * 100 >= total_px * 35 {
+                            let mut trial = glyph.clone();
+                            trial.entries.remove(idx);
+                            consider(trial);
+                        }
+                    }
+                }
+                // 2. Single / pairwise / triple / all-culprit narrow=true
+                for &ci in &cands {
+                    let mut trial = glyph.clone();
+                    if let KageEntry::Stroke(s) = &mut trial.entries[ci] {
+                        s.narrow = true;
+                    }
+                    consider(trial);
+                }
+                for a in 0..cands.len().min(5) {
+                    for b in (a + 1)..cands.len().min(5) {
                         let mut trial = glyph.clone();
                         if let KageEntry::Stroke(sa) = &mut trial.entries[cands[a]] {
                             sa.narrow = true;
@@ -316,6 +370,130 @@ fn repair_blobs_128_inner(
                             sb.narrow = true;
                         }
                         consider(trial);
+                    }
+                }
+                if cands.len() >= 3 {
+                    let mut all_t = glyph.clone();
+                    for &ci in &cands {
+                        if let KageEntry::Stroke(s) = &mut all_t.entries[ci] {
+                            s.narrow = true;
+                        }
+                    }
+                    consider(all_t);
+                    for a in 0..cands.len().min(4) {
+                        for b in (a + 1)..cands.len().min(4) {
+                            for c in (b + 1)..cands.len().min(4) {
+                                let mut trial = glyph.clone();
+                                for &ci in &[cands[a], cands[b], cands[c]] {
+                                    if let KageEntry::Stroke(s) = &mut trial.entries[ci] {
+                                        s.narrow = true;
+                                    }
+                                }
+                                consider(trial);
+                            }
+                        }
+                    }
+                }
+                // 3. Pairwise ornament slimming on top 4 raw strokes overlapping gate_px
+                let pair_orn = overlap_raw.iter().copied().take(4).collect::<Vec<_>>();
+                for &(h, t) in &[(2u32, 2u32), (7, 7), (7, 8), (0, 2)] {
+                    for a in 0..pair_orn.len() {
+                        for b in (a + 1)..pair_orn.len() {
+                            let mut trial = glyph.clone();
+                            for &ci in &[pair_orn[a], pair_orn[b]] {
+                                if let KageEntry::Stroke(s) = &mut trial.entries[ci] {
+                                    s.head = h;
+                                    s.tail = t;
+                                }
+                            }
+                            consider(trial);
+                        }
+                    }
+                }
+                // 4. Local multi-stroke cluster shift (when 2..=12 raw strokes touch extra_gate_px)
+                let cluster: Vec<usize> = glyph
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, e)| {
+                        let KageEntry::Stroke(s) = e else {
+                            return None;
+                        };
+                        if s.points.is_empty() {
+                            return None;
+                        }
+                        let (mut sx0, mut sy0, mut sx1, mut sy1) =
+                            (f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY);
+                        for p in &s.points {
+                            sx0 = sx0.min(p.x);
+                            sy0 = sy0.min(p.y);
+                            sx1 = sx1.max(p.x);
+                            sy1 = sy1.max(p.y);
+                        }
+                        boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 8.0)
+                            .then_some(idx)
+                    })
+                    .collect();
+                if (2..=12).contains(&cluster.len()) {
+                    for &(dx, dy) in &[
+                        (-1.5f32, 0.0f32),
+                        (1.5, 0.0),
+                        (0.0, -1.5),
+                        (0.0, 1.5),
+                        (-3.0, 0.0),
+                        (3.0, 0.0),
+                        (0.0, -3.0),
+                        (0.0, 3.0),
+                        (-4.5, 0.0),
+                        (4.5, 0.0),
+                        (0.0, -4.5),
+                        (0.0, 4.5),
+                    ] {
+                        let mut trial = glyph.clone();
+                        for &ci in &cluster {
+                            if let KageEntry::Stroke(s) = &mut trial.entries[ci] {
+                                for p in &mut s.points {
+                                    p.x = (p.x + dx).clamp(2.0, 198.0);
+                                    p.y = (p.y + dy).clamp(2.0, 198.0);
+                                }
+                            }
+                        }
+                        consider(trial);
+                    }
+                }
+                // 5. Independent endpoint X/Y nudges on raw strokes near gate_px
+                for &idx in overlap_raw.iter().take(5) {
+                    let n_pts = match &glyph.entries[idx] {
+                        KageEntry::Stroke(s) => s.points.len(),
+                        _ => continue,
+                    };
+                    if n_pts < 2 {
+                        continue;
+                    }
+                    for p_idx in [0usize, n_pts - 1] {
+                        let ep = match &glyph.entries[idx] {
+                            KageEntry::Stroke(s) => s.points[p_idx],
+                            _ => continue,
+                        };
+                        if !boxes_within_margin(
+                            [ep.x, ep.y, ep.x, ep.y],
+                            [bx0, by0, bx1, by1],
+                            10.0,
+                        ) {
+                            continue;
+                        }
+                        for &d in &[-6.0f32, -4.0, -2.0, 2.0, 4.0, 6.0] {
+                            let mut tx = glyph.clone();
+                            if let KageEntry::Stroke(s) = &mut tx.entries[idx] {
+                                s.points[p_idx].x = (ep.x + d).clamp(2.0, 198.0);
+                            }
+                            consider(tx);
+                            let mut ty = glyph.clone();
+                            if let KageEntry::Stroke(s) = &mut ty.entries[idx] {
+                                s.points[p_idx].y = (ep.y + d).clamp(2.0, 198.0);
+                            }
+                            consider(ty);
+                        }
                     }
                 }
             }
@@ -383,6 +561,89 @@ fn repair_blobs_128_inner(
                             vec![a, b],
                         )));
                         consider(trial);
+                    }
+                }
+                if let Some(ref gpx) = miss_gate_px {
+                    let (bx0, by0, bx1, by1, cx, cy) = blob_bbox_and_centroid(gpx);
+                    let cluster: Vec<usize> = glyph
+                        .entries
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(idx, e)| {
+                            let KageEntry::Stroke(s) = e else {
+                                return None;
+                            };
+                            if s.points.is_empty() {
+                                return None;
+                            }
+                            let (mut sx0, mut sy0, mut sx1, mut sy1) = (
+                                f32::INFINITY,
+                                f32::INFINITY,
+                                f32::NEG_INFINITY,
+                                f32::NEG_INFINITY,
+                            );
+                            for p in &s.points {
+                                sx0 = sx0.min(p.x);
+                                sy0 = sy0.min(p.y);
+                                sx1 = sx1.max(p.x);
+                                sy1 = sy1.max(p.y);
+                            }
+                            boxes_within_margin([sx0, sy0, sx1, sy1], [bx0, by0, bx1, by1], 10.0)
+                                .then_some(idx)
+                        })
+                        .collect();
+                    if (2..=12).contains(&cluster.len()) {
+                        for &(dx, dy) in &[
+                            (-2.0f32, 0.0f32),
+                            (2.0, 0.0),
+                            (0.0, -2.0),
+                            (0.0, 2.0),
+                            (-4.0, 0.0),
+                            (4.0, 0.0),
+                            (0.0, -4.0),
+                            (0.0, 4.0),
+                        ] {
+                            let mut trial = glyph.clone();
+                            for &ci in &cluster {
+                                if let KageEntry::Stroke(s) = &mut trial.entries[ci] {
+                                    for p in &mut s.points {
+                                        p.x = (p.x + dx).clamp(2.0, 198.0);
+                                        p.y = (p.y + dy).clamp(2.0, 198.0);
+                                    }
+                                }
+                            }
+                            consider(trial);
+                        }
+                    }
+                    for &idx in cluster.iter().take(6) {
+                        let n_pts = match &glyph.entries[idx] {
+                            KageEntry::Stroke(s) => s.points.len(),
+                            _ => continue,
+                        };
+                        if n_pts < 2 {
+                            continue;
+                        }
+                        for p_idx in [0usize, n_pts - 1] {
+                            let ep = match &glyph.entries[idx] {
+                                KageEntry::Stroke(s) => s.points[p_idx],
+                                _ => continue,
+                            };
+                            let dcx = cx - ep.x;
+                            let dcy = cy - ep.y;
+                            let dist = dcx.hypot(dcy);
+                            if (1.0..=30.0).contains(&dist) {
+                                let (ux, uy) = (dcx / dist, dcy / dist);
+                                for &ext in &[3.0f32, 6.0, 10.0] {
+                                    let step = ext.min(dist);
+                                    let mut trial = glyph.clone();
+                                    if let KageEntry::Stroke(s) = &mut trial.entries[idx] {
+                                        s.points[p_idx].x = (ep.x + ux * step).clamp(2.0, 198.0);
+                                        s.points[p_idx].y = (ep.y + uy * step).clamp(2.0, 198.0);
+                                    }
+                                    consider(trial);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -543,7 +804,7 @@ fn repair_blobs_128_inner(
 
         // Outer-frame scaling & fine global affine alignment on iter 0 or when blob edits stall.
         let mut extra_global_trials = Vec::new();
-        if quality.max_missing_blob > 18 || quality.max_extra_blob > 22 {
+        if quality.max_missing_blob > 18 || quality.max_extra_blob > 22 || quality.iou < 0.78 {
             for gpx in [&miss_gate_px, &extra_gate_px].into_iter().flatten() {
                 for &s in &[1.012f32, 1.022, 1.032, 0.988, 0.978] {
                     if let Some(trial) = scale_outer_frame_trial(&glyph, gpx, s) {
@@ -552,6 +813,17 @@ fn repair_blobs_128_inner(
                 }
             }
             extra_global_trials.extend(global_fine_affine_trials(&glyph));
+        }
+        if quality.iou < 0.78 {
+            for (idx, e) in glyph.entries.iter().enumerate() {
+                if let KageEntry::Stroke(s) = e {
+                    let mut trial = glyph.clone();
+                    if let KageEntry::Stroke(ts) = &mut trial.entries[idx] {
+                        ts.narrow = !s.narrow;
+                    }
+                    consider(trial);
+                }
+            }
         }
         if iter == 0 {
             for trial in extra_global_trials.drain(..) {
@@ -637,7 +909,7 @@ fn repair_blobs_128_inner(
                     if expanded.truncated_depth
                         || !expanded.missing_refs.is_empty()
                         || expanded.strokes.is_empty()
-                        || expanded.strokes.len() > 16
+                        || expanded.strokes.len() > 20
                         || glyph.entries.len() - 1 + expanded.strokes.len() > 80
                     {
                         continue;

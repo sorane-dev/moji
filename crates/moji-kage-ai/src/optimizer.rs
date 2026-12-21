@@ -626,15 +626,25 @@ pub fn polish_final_mincho_v2(
     // Pass 2: Symmetric blob-targeted culprit trim/extend, shift, control-point pull, narrow toggle, ornament slimming & component adjust
     for _pass in 0..3 {
         let low_quality = initial_rep.iou < 0.78 || initial_rep.local_worst_tile_err > 0.42;
-        if !needs_repair || (cur_extra <= 18 && cur_miss <= 18 && !low_quality) {
+        let need_extra_hint = initial_rep.max_extra_blob > 22 && cur_extra > 12;
+        let need_miss_hint = initial_rep.max_missing_blob > 18 && cur_miss > 12;
+        if !needs_repair
+            || (cur_extra <= 18
+                && cur_miss <= 18
+                && !need_extra_hint
+                && !need_miss_hint
+                && !low_quality)
+        {
             break;
         }
         let extra_64 = extra_mask_64(&t_bin_64, &comp);
         let (eb_area, eb_mask) = largest_blob_mask_64(&extra_64);
         let miss_64 = missing_mask_64(&t_bin_64, &comp);
         let (mb_area, mb_mask) = largest_blob_mask_64(&miss_64);
-        let active_extra = cur_extra > 18 && eb_area > 18;
-        let active_miss = cur_miss > 18 && mb_area > 18;
+        let active_extra = (cur_extra > 18 && eb_area > 18)
+            || (initial_rep.max_extra_blob > 22 && cur_extra > 12 && eb_area > 12);
+        let active_miss = (cur_miss > 18 && mb_area > 18)
+            || (initial_rep.max_missing_blob > 18 && cur_miss > 12 && mb_area > 12);
         if !active_extra && !active_miss && !low_quality {
             break;
         }
