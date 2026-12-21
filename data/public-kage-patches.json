@@ -9385,6 +9385,176 @@
         "oob_before": 0,
         "oob_after": 0
       }
+    },
+    {
+      "kage_name": "u306d",
+      "category": "v090_wave2_kana_hentaigana",
+      "upstream_url": "https://glyphwiki.org/wiki/u306d",
+      "before_kage": "2:7:8:51:19:71:19:75:38$2:32:8:73:30:62:103:66:178$2:32:7:65:167:63:151:42:136$6:7:8:21:57:26:77:56:67:85:63$2:32:7:82:64:67:81:31:129$2:7:8:60:88:16:141:29:146$2:32:7:26:145:45:118:103:70$6:7:8:68:99:144:27:167:78:165:102$2:32:8:165:100:165:132:148:152$6:7:8:68:99:144:27:164:78:163:101$2:32:8:163:100:164:132:148:152$6:32:7:150:150:134:172:93:168:101:141$6:7:8:100:145:114:114:157:137:181:161",
+      "after_kage": "2:7:8:51:19:71:19:75:38$2:32:8:73:30:62:103:66:178$2:32:7:65:167:63:151:42:136$6:7:8:21:57:26:77:56:67:85:63$2:32:7:82:64:67:81:31:129$2:7:8:60:88:16:141:29:146$2:32:7:26:145:45:118:103:70$6:7:8:68:99:144:27:167:78:165:102$2:32:8:165:100:165:132:148:152$6:32:7:150:150:134:172:93:168:101:141$6:7:8:100:145:114:114:157:137:181:161",
+      "reason": "Remove duplicate right-bowl cubic/curve strokes (indices 9-10) in Hiragana ね (P0 2->1)",
+      "affected_targets": 1,
+      "sample_targets": [
+        "u306d"
+      ],
+      "metrics": {
+        "mincho_iou_delta_mean": 0.00738,
+        "mincho_iou_delta_min": 0.00738,
+        "opened_counters_before": 0,
+        "opened_counters_after": 0,
+        "new_counters_before": 0,
+        "new_counters_after": 0,
+        "missing_marks_before": 0,
+        "missing_marks_after": 0,
+        "declared_t_gaps_before": 0,
+        "declared_t_gaps_after": 0,
+        "t_gaps_before": 0,
+        "t_gaps_after": 0,
+        "gothic_t_gaps_before": 0,
+        "gothic_t_gaps_after": 0,
+        "gothic_zero_ctr_before": 0,
+        "gothic_zero_ctr_after": 0,
+        "mincho_zero_ctr_before": 0,
+        "mincho_zero_ctr_after": 0,
+        "oob_before": 0,
+        "oob_after": 0
+      }
+    },
+    {
+      "kage_name": "u3084",
+      "category": "v090_wave2_kana_hentaigana",
+      "upstream_url": "https://glyphwiki.org/wiki/u3084",
+      "before_kage": "2:7:8:18:90:19:107:40:106$6:32:7:35:106:59:95:96:63:148:59$6:7:7:125:62:172:54:178:80:172:96$6:32:7:172:95:166:111:129:126:101:100$2:7:8:94:16:100:43:121:54$2:32:7:117:53:112:47:78:43$6:7:8:87:43:10:43:77:78:110:182$6:7:8:87:43:10:43:77:78:108:183",
+      "after_kage": "2:7:8:18:90:19:107:40:106$6:32:7:35:106:59:95:96:63:148:59$6:7:7:125:62:172:54:178:80:172:96$6:32:7:172:95:166:111:129:126:101:100$2:7:8:94:16:100:43:121:54$2:32:7:117:53:112:47:78:43$6:7:8:87:43:10:43:77:78:110:182",
+      "reason": "Remove duplicate vertical sweep cubic (index 7) in Hiragana や (P0 2->1)",
+      "affected_targets": 1,
+      "sample_targets": [
+        "u3084"
+      ],
+      "metrics": {
+        "mincho_iou_delta_mean": -0.00072,
+        "mincho_iou_delta_min": -0.00072,
+        "opened_counters_before": 0,
+        "opened_counters_after": 0,
+        "new_counters_before": 0,
+        "new_counters_after": 0,
+        "missing_marks_before": 0,
+        "missing_marks_after": 0,
+        "declared_t_gaps_before": 0,
+        "declared_t_gaps_after": 0,
+        "t_gaps_before": 0,
+        "t_gaps_after": 0,
+        "gothic_t_gaps_before": 0,
+        "gothic_t_gaps_after": 0,
+        "gothic_zero_ctr_before": 0,
+        "gothic_zero_ctr_after": 0,
+        "mincho_zero_ctr_before": 0,
+        "mincho_zero_ctr_after": 0,
+        "oob_before": 0,
+        "oob_after": 0
+      }
+    },
+    {
+      "kage_name": "u1b0de",
+      "category": "v090_wave2_kana_hentaigana",
+      "upstream_url": "https://glyphwiki.org/wiki/u1b0de",
+      "before_kage": "2:7:8:18:84:19:101:40:100$6:32:7:35:100:59:89:96:57:148:53$6:7:7:125:56:172:48:178:74:172:90$6:32:7:172:89:166:105:129:120:101:94$6:7:8:87:37:10:37:77:72:110:176$6:7:8:87:37:10:37:77:72:108:177",
+      "after_kage": "2:7:8:18:84:19:101:40:100$6:32:7:35:100:59:89:96:57:148:53$6:7:7:125:56:172:48:178:74:172:90$6:32:7:172:89:166:105:129:120:101:94$6:7:8:87:37:10:37:77:72:110:176",
+      "reason": "Remove duplicate vertical sweep cubic (index 5) in Hentaigana 𛃞 (P0 2->1)",
+      "affected_targets": 1,
+      "sample_targets": [
+        "jmj-090232"
+      ],
+      "metrics": {
+        "mincho_iou_delta_mean": -0.01485,
+        "mincho_iou_delta_min": -0.01485,
+        "opened_counters_before": 0,
+        "opened_counters_after": 0,
+        "new_counters_before": 0,
+        "new_counters_after": 0,
+        "missing_marks_before": 0,
+        "missing_marks_after": 0,
+        "declared_t_gaps_before": 0,
+        "declared_t_gaps_after": 0,
+        "t_gaps_before": 0,
+        "t_gaps_after": 0,
+        "gothic_t_gaps_before": 0,
+        "gothic_t_gaps_after": 0,
+        "gothic_zero_ctr_before": 0,
+        "gothic_zero_ctr_after": 0,
+        "mincho_zero_ctr_before": 0,
+        "mincho_zero_ctr_after": 0,
+        "oob_before": 0,
+        "oob_after": 0
+      }
+    },
+    {
+      "kage_name": "u1b0fd",
+      "category": "v090_wave2_kana_hentaigana",
+      "upstream_url": "https://glyphwiki.org/wiki/u1b0fd",
+      "before_kage": "2:7:8:29:28:53:43:83:28$6:7:8:82:30:68:17:66:22:67:88$1:0:0:78:29:71:26$2:7:8:43:77:57:87:68:87$2:7:8:71:53:49:55:35:72$2:7:8:56:86:40:74:36:69$2:7:8:35:67:57:49:79:51$2:7:8:50:99:65:72:77:49$6:7:8:51:95:46:117:75:115:73:149$2:7:8:40:175:66:185:74:141$2:7:8:119:48:37:155:34:173$2:7:8:50:178:38:174:33:169$2:7:8:116:51:132:35:145:45$2:7:8:129:86:149:53:141:41$2:7:8:137:72:123:98:141:107$2:7:8:120:148:152:112:137:105$2:7:8:126:140:101:173:171:169",
+      "after_kage": "2:7:8:29:28:53:43:83:28$6:7:8:82:30:68:17:66:22:67:88$2:7:8:43:77:57:87:68:87$2:7:8:71:53:49:55:35:72$2:7:8:56:86:40:74:36:69$2:7:8:35:67:57:49:79:51$2:7:8:50:99:65:72:77:49$6:7:8:51:95:46:117:75:115:73:149$2:7:8:40:175:66:185:74:141$2:7:8:119:48:37:155:34:173$2:7:8:50:178:38:174:33:169$2:7:8:116:51:132:35:145:45$2:7:8:129:86:149:53:141:41$2:7:8:137:72:123:98:141:107$2:7:8:120:148:152:112:137:105$2:7:8:126:140:101:173:171:169",
+      "reason": "Remove stray buried straight stroke 1:0:0:78:29:71:26 in Hentaigana 𛃽 (P0 4->0)",
+      "affected_targets": 1,
+      "sample_targets": [
+        "jmj-090265"
+      ],
+      "metrics": {
+        "mincho_iou_delta_mean": -0.00084,
+        "mincho_iou_delta_min": -0.00084,
+        "opened_counters_before": 0,
+        "opened_counters_after": 0,
+        "new_counters_before": 0,
+        "new_counters_after": 0,
+        "missing_marks_before": 0,
+        "missing_marks_after": 0,
+        "declared_t_gaps_before": 0,
+        "declared_t_gaps_after": 0,
+        "t_gaps_before": 0,
+        "t_gaps_after": 0,
+        "gothic_t_gaps_before": 0,
+        "gothic_t_gaps_after": 0,
+        "gothic_zero_ctr_before": 0,
+        "gothic_zero_ctr_after": 0,
+        "mincho_zero_ctr_before": 0,
+        "mincho_zero_ctr_after": 0,
+        "oob_before": 0,
+        "oob_after": 0
+      }
+    },
+    {
+      "kage_name": "u1b100",
+      "category": "v090_wave2_kana_hentaigana",
+      "upstream_url": "https://glyphwiki.org/wiki/u1b100",
+      "before_kage": "2:7:8:61:28:67:42:81:44$2:7:8:67:57:53:75:79:76$2:7:8:57:94:65:79:78:76$2:7:8:58:92:50:117:144:103$2:7:8:125:62:138:96:142:105$2:7:8:117:38:109:21:101:26$1:32:32:103:138:104:22$2:32:0:93:147:102:155:103:133$6:7:8:48:144:71:129:88:140:97:151$2:7:8:53:140:1:186:152:173",
+      "after_kage": "2:7:8:61:28:67:42:81:44$2:7:8:67:57:53:75:79:76$2:7:8:57:94:65:79:78:76$2:7:8:58:92:50:117:144:103$2:7:8:125:62:138:96:142:105$2:7:8:117:38:109:21:101:26$1:32:32:104:22:103:138$2:32:0:93:147:102:155:103:133$6:7:8:48:144:71:129:88:140:97:151$2:7:8:53:140:1:186:152:173",
+      "reason": "Normalize reversed bottom-to-top vertical 1:32:32:103:138:104:22 to top-to-bottom in Hentaigana 𛄀 (P0 1->0)",
+      "affected_targets": 1,
+      "sample_targets": [
+        "jmj-090268"
+      ],
+      "metrics": {
+        "mincho_iou_delta_mean": 0.0,
+        "mincho_iou_delta_min": 0.0,
+        "opened_counters_before": 0,
+        "opened_counters_after": 0,
+        "new_counters_before": 0,
+        "new_counters_after": 0,
+        "missing_marks_before": 0,
+        "missing_marks_after": 0,
+        "declared_t_gaps_before": 0,
+        "declared_t_gaps_after": 0,
+        "t_gaps_before": 0,
+        "t_gaps_after": 0,
+        "gothic_t_gaps_before": 0,
+        "gothic_t_gaps_after": 0,
+        "gothic_zero_ctr_before": 0,
+        "gothic_zero_ctr_after": 0,
+        "mincho_zero_ctr_before": 0,
+        "mincho_zero_ctr_after": 0,
+        "oob_before": 0,
+        "oob_after": 0
+      }
     }
   ]
 }

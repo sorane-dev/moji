@@ -177,6 +177,8 @@ enum StrokeGeom {
         pts: [Point2; 2],
     },
     Quad {
+        head: u16,
+        head_raw: i32,
         tail: u16,
         pts: [Point2; 3],
     },
@@ -187,6 +189,9 @@ enum StrokeGeom {
         pts: [Point2; 3],
     },
     Cubic {
+        head: u16,
+        head_raw: i32,
+        tail: u16,
         pts: [Point2; 4],
     },
     VertSweep {
@@ -205,16 +210,32 @@ impl StrokeGeom {
                 pts: [p1, p2],
             }),
             ExpandedStroke::QuadCurve {
-                tail, p1, p2, p3, ..
+                head,
+                tail,
+                p1,
+                p2,
+                p3,
+                ..
             } => Some(Self::Quad {
+                head: head.base,
+                head_raw: head.raw,
                 tail: tail.base,
                 pts: [p1, p2, p3],
             }),
             ExpandedStroke::Bend { p1, p2, p3, .. } => Some(Self::Bend { pts: [p1, p2, p3] }),
             ExpandedStroke::OtsuCurve { p1, p2, p3, .. } => Some(Self::Otsu { pts: [p1, p2, p3] }),
             ExpandedStroke::CubicCurve {
-                p1, p2, p3, p4, ..
+                head,
+                tail,
+                p1,
+                p2,
+                p3,
+                p4,
+                ..
             } => Some(Self::Cubic {
+                head: head.base,
+                head_raw: head.raw,
+                tail: tail.base,
                 pts: [p1, p2, p3, p4],
             }),
             ExpandedStroke::VertSweep {
@@ -249,6 +270,7 @@ impl StrokeGeom {
             ),
             Self::Cubic {
                 pts: [p0, p1, p2, p3],
+                ..
             }
             | Self::VertSweep {
                 pts: [p0, p1, p2, p3],
@@ -313,12 +335,100 @@ fn pt_stroke_dist(p: Point2, pts: &[Point2]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+fn is_calligraphic_kana_strokes(strokes: &[ExpandedStroke]) -> bool {
+    use crate::{HeadShape, TailShape};
+    let mut core_count = 0usize;
+    let mut n_bend = 0usize;
+    let mut n_conn_bend = 0usize;
+    let mut n_otsu_vsweep = 0usize;
+    let mut n_brush = 0usize;
+    let mut n_cvc = 0usize;
+    let mut n_dot_stop = 0usize;
+    let mut n_sob = 0usize;
+    let mut min_len = f64::INFINITY;
+
+    for s in strokes {
+        let head = s.head();
+        if head.raw >= 1000 {
+            continue;
+        }
+        core_count += 1;
+        min_len = min_len.min(polyline_len(&s.all_points()));
+
+        let hs = head.head_shape();
+        let ts = s.tail().tail_shape();
+        match s {
+            ExpandedStroke::Bend { .. } => {
+                n_bend += 1;
+                if matches!(hs, HeadShape::ConnectVert | HeadShape::ThinConnect) {
+                    n_conn_bend += 1;
+                }
+            }
+            ExpandedStroke::OtsuCurve { .. } | ExpandedStroke::VertSweep { .. } => {
+                n_otsu_vsweep += 1;
+            }
+            ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. } => {
+                if matches!(hs, HeadShape::ThinStart | HeadShape::ConnectVert)
+                    && matches!(ts, TailShape::SweepSharp | TailShape::DotStop)
+                {
+                    n_brush += 1;
+                }
+                if hs == HeadShape::ConnectVert {
+                    n_cvc += 1;
+                }
+                if ts == TailShape::DotStop {
+                    n_dot_stop += 1;
+                }
+            }
+            ExpandedStroke::Straight { .. } => {
+                if matches!(
+                    hs,
+                    HeadShape::Open
+                        | HeadShape::ConnectHoriz
+                        | HeadShape::CornerTopLeft
+                        | HeadShape::CornerTopRight
+                ) && matches!(
+                    ts,
+                    TailShape::Open
+                        | TailShape::ConnectHoriz
+                        | TailShape::ConnectVert
+                        | TailShape::CornerBottomLeft
+                        | TailShape::CornerBottomRight
+                        | TailShape::CornerBottomRightAlt
+                ) {
+                    n_sob += 1;
+                }
+            }
+            ExpandedStroke::FillShape { .. } => {
+                core_count = core_count.saturating_sub(1);
+            }
+        }
+    }
+
+    if core_count == 0 {
+        return false;
+    }
+
+    let sob_ok = n_sob == 0 || (n_sob == 1 && n_brush >= 5);
+    let all_brush_hentaigana =
+        core_count >= 5 && n_brush == core_count && n_sob == 0 && n_bend == 0 && n_otsu_vsweep == 0;
+    let brush_ok = ((n_brush * 2 >= core_count)
+        && (n_cvc >= 1 || (core_count == 3 && n_brush == 3 && min_len >= 65.0)))
+        || all_brush_hentaigana;
+    let bend_ok = n_otsu_vsweep == 0
+        && (n_bend == 0
+            || (n_bend == 1 && n_conn_bend == 1 && n_sob == 0 && n_dot_stop >= 2 && n_brush >= 4));
+
+    bend_ok && n_dot_stop >= 1 && sob_ok && brush_ok
+}
+
 /// Analyze flattened primitive strokes for grammar and naturalness defect landmarks.
 pub fn analyze_expanded_strokes(
     strokes: &[ExpandedStroke],
     raw_component_count: usize,
     has_fractional_coords: bool,
 ) -> NaturalnessReport {
+    let is_kana = is_calligraphic_kana_strokes(strokes);
     let geoms: Vec<StrokeGeom> = strokes
         .iter()
         .filter_map(StrokeGeom::try_from_expanded)
@@ -580,7 +690,8 @@ pub fn analyze_expanded_strokes(
             }
             StrokeGeom::Quad { tail, pts: [_, c, _], .. } => {
                 // P0-5: Hairpin / loop
-                if plen >= 8.0 && chord / plen < 0.35 {
+                let hairpin_ratio = if is_kana { 0.12 } else { 0.35 };
+                if plen >= 8.0 && chord / plen < hairpin_ratio {
                     push_defect(
                         &mut summary,
                         &mut defects,
@@ -639,15 +750,18 @@ pub fn analyze_expanded_strokes(
             }
             StrokeGeom::Cubic {
                 pts: [p0, c1, c2, p3],
+                ..
             } => {
-                let min_x = p0.x.min(p3.x) - 35.0;
-                let max_x = p0.x.max(p3.x) + 35.0;
-                let min_y = p0.y.min(p3.y) - 35.0;
-                let max_y = p0.y.max(p3.y) + 35.0;
+                let margin = if is_kana { 65.0 } else { 35.0 };
+                let hairpin_ratio = if is_kana { 0.08 } else { 0.35 };
+                let min_x = p0.x.min(p3.x) - margin;
+                let max_x = p0.x.max(p3.x) + margin;
+                let min_y = p0.y.min(p3.y) - margin;
+                let max_y = p0.y.max(p3.y) + margin;
                 let wild = [c1, c2]
                     .iter()
                     .any(|c| c.x < min_x || c.x > max_x || c.y < min_y || c.y > max_y);
-                if (plen >= 8.0 && chord / plen < 0.35) || wild {
+                if (plen >= 8.0 && chord / plen < hairpin_ratio) || wild {
                     push_defect(
                         &mut summary,
                         &mut defects,
@@ -665,7 +779,40 @@ pub fn analyze_expanded_strokes(
         }
 
         // P0-7: Buried duplicate patch stroke (all 6 sampled points within 5.0u of other strokes)
-        if n > 1 && plen < 42.0 {
+        let exempt_kana_chain = if is_kana {
+            match g {
+                StrokeGeom::Quad {
+                    head,
+                    head_raw,
+                    tail,
+                    ..
+                }
+                | StrokeGeom::Cubic {
+                    head,
+                    head_raw,
+                    tail,
+                    ..
+                } => {
+                    head_raw >= 1000
+                        || (matches!(head, 7 | 32)
+                            && matches!(tail, 0 | 7 | 8)
+                            && geoms.iter().enumerate().any(|(j, og)| {
+                                if j == i
+                                    || !matches!(og, StrokeGeom::Quad { .. } | StrokeGeom::Cubic { .. })
+                                {
+                                    return false;
+                                }
+                                let opts = og.points();
+                                pt_stroke_dist(p_first, opts) <= 10.0
+                                    || pt_stroke_dist(p_last, opts) <= 10.0
+                            }))
+                }
+                _ => false,
+            }
+        } else {
+            false
+        };
+        if !exempt_kana_chain && n > 1 && plen < 42.0 {
             const TS: [f64; 6] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
             let all_buried = TS.iter().all(|&t| {
                 let sp = g.sample_at(t);
@@ -791,5 +938,45 @@ mod tests {
         // Tilted stem (not extreme enough to be reversed)
         let r6 = analyze_raw("1:0:0:40:100:140:110");
         assert_eq!(r6.summary.tilted_stems, 1);
+    }
+
+    #[test]
+    fn calligraphic_kana_chained_entry_and_loop_has_zero_p0() {
+        // Calligraphic Kana idiom: chained 2:7:8 -> 2:32:7 + closed cubic 6:32:8 loop + 2:7:8 entry
+        let raw = concat!(
+            "2:7:8:40:30:45:42:62:42$",
+            "2:32:7:62:42:110:38:150:48$",
+            "2:7:8:100:25:95:85:88:145$",
+            "6:32:8:88:145:40:160:40:95:140:110$",
+            "2:7:8:140:110:155:130:135:155$",
+            "2:32:7:135:155:115:175:85:172"
+        );
+        let rep = analyze_raw(raw);
+        assert_eq!(rep.summary.p0_count, 0, "unexpected P0: {:?}", rep.defects);
+    }
+
+    #[test]
+    fn calligraphic_kana_still_catches_reversed_and_buried_straight() {
+        // Same Kana body plus a reversed vertical straight and a stray buried straight patch
+        let raw = concat!(
+            "2:7:8:40:30:45:42:62:42$",
+            "2:32:7:62:42:110:38:150:48$",
+            "2:7:8:100:25:95:85:88:145$",
+            "6:32:8:88:145:40:160:40:95:140:110$",
+            "2:7:8:140:110:155:130:135:155$",
+            "1:32:32:103:138:104:22$",
+            "1:0:0:66:42:96:40"
+        );
+        let rep = analyze_raw(raw);
+        assert_eq!(
+            rep.summary.reversed_strokes, 1,
+            "expected reversed straight P0, got {:?}",
+            rep.defects
+        );
+        assert_eq!(
+            rep.summary.buried_patches, 1,
+            "expected buried straight P0, got {:?}",
+            rep.defects
+        );
     }
 }

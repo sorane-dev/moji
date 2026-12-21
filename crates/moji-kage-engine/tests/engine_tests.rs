@@ -3166,4 +3166,167 @@ fn gothic_v7_bunsen_omits_kana_whiskers_and_preserves_vf_compat() {
     }
 }
 
+#[test]
+fn wave2_kana_brush_continuity_and_vf_compat() {
+    use kurbo::{PathEl, Point, Vec2};
+    use moji_kage_engine::MinchoParams;
+    use moji_kage_engine::variable::{MinchoMasterRenderer, paths_are_compatible};
+    use moji_kage_format::expand_glyph;
 
+    fn count_acute_reversals(path: &kurbo::BezPath) -> usize {
+        let push_dir = |v: Vec2, acute: &mut usize, prev: &mut Option<Vec2>, first: &mut Option<Vec2>| {
+            let l = v.hypot();
+            if l <= 1e-6 {
+                return;
+            }
+            let d = v / l;
+            if let Some(p) = *prev
+                && p.dot(d) < -0.999
+            {
+                *acute += 1;
+            }
+            if first.is_none() {
+                *first = Some(d);
+            }
+            *prev = Some(d);
+        };
+        let mut acute = 0usize;
+        let mut in_sub = false;
+        let mut sub_has_draw = false;
+        let mut sub_start = Point::ZERO;
+        let mut cur = Point::ZERO;
+        let mut first_dir: Option<Vec2> = None;
+        let mut prev_dir: Option<Vec2> = None;
+        for el in path.elements() {
+            match *el {
+                PathEl::MoveTo(p) => {
+                    in_sub = true;
+                    sub_has_draw = false;
+                    sub_start = p;
+                    cur = p;
+                    first_dir = None;
+                    prev_dir = None;
+                }
+                PathEl::LineTo(p) => {
+                    sub_has_draw = true;
+                    push_dir(p - cur, &mut acute, &mut prev_dir, &mut first_dir);
+                    cur = p;
+                }
+                PathEl::QuadTo(c, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c - cur).hypot() > 1e-6 { c - cur } else { p - cur };
+                    let d1 = if (p - c).hypot() > 1e-6 { p - c } else { p - cur };
+                    push_dir(d0, &mut acute, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::CurveTo(c1, c2, p) => {
+                    sub_has_draw = true;
+                    let d0 = if (c1 - cur).hypot() > 1e-6 {
+                        c1 - cur
+                    } else if (c2 - cur).hypot() > 1e-6 {
+                        c2 - cur
+                    } else {
+                        p - cur
+                    };
+                    let d1 = if (p - c2).hypot() > 1e-6 {
+                        p - c2
+                    } else if (p - c1).hypot() > 1e-6 {
+                        p - c1
+                    } else {
+                        p - cur
+                    };
+                    push_dir(d0, &mut acute, &mut prev_dir, &mut first_dir);
+                    if (d1 - d0).hypot() > 1e-6 {
+                        push_dir(d1, &mut acute, &mut prev_dir, &mut first_dir);
+                    }
+                    cur = p;
+                }
+                PathEl::ClosePath => {
+                    if in_sub && sub_has_draw {
+                        if (sub_start - cur).hypot() > 1e-6 {
+                            push_dir(sub_start - cur, &mut acute, &mut prev_dir, &mut first_dir);
+                        }
+                        if let (Some(p), Some(f)) = (prev_dir, first_dir)
+                            && p.dot(f) < -0.999
+                        {
+                            acute += 1;
+                        }
+                    }
+                    in_sub = false;
+                    sub_has_draw = false;
+                }
+            }
+        }
+        acute
+    }
+
+    // 1. Neutral defaults preserve v6 / legacy behavior.
+    let def = MinchoParams::default();
+    assert_eq!(def.kana_chain_smooth, 0.0);
+    assert_eq!(def.kana_curvature_thin, 0.0);
+    assert_eq!(def.kana_dense_damp, 0.0);
+
+    // 2. mincho-v10-bunsen enables Wave 2 Kana continuity & dense damping.
+    let m10_json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../presets/mincho-v10-bunsen.json"))
+            .expect("parse mincho-v10-bunsen.json");
+    let m10: MinchoParams = serde_json::from_value(m10_json["params"].clone())
+        .expect("deserialize mincho-v10-bunsen params");
+    assert!(m10.kana_chain_smooth > 0.0);
+    assert_eq!(m10.kana_curvature_thin, 0.0);
+    assert!(m10.kana_dense_damp > 0.0);
+
+    // 3. Chained Hentaigana (2:7:8 -> 2:32:7), u3059 (す), and u30f0 (ヰ) render cleanly
+    //    with zero acute reversals and 100% VF master compatibility.
+    let mut store = sample_store();
+    store.insert(
+        "hentai-chain",
+        "2:7:8:29:28:53:43:83:28$6:7:8:82:30:68:17:66:22:67:88$2:7:8:43:77:57:87:68:87$2:7:8:71:53:49:55:35:72$2:7:8:56:86:40:74:36:69$2:7:8:35:67:57:49:79:51$2:7:8:50:99:65:72:77:49$6:7:8:51:95:46:117:75:115:73:149$2:7:8:40:175:66:185:74:141$2:7:8:119:48:37:155:34:173$2:7:8:50:178:38:174:33:169$2:7:8:116:51:132:35:145:45$2:7:8:129:86:149:53:141:41$2:7:8:137:72:123:98:141:107$2:7:8:120:148:152:112:137:105$2:7:8:126:140:101:173:171:169",
+    );
+    store.insert(
+        "u3059",
+        "2:7:8:21:52:24:68:42:73$2:32:7:35:72:58:69:147:58$2:7:8:71:65:167:55:179:59$2:7:8:90:22:108:22:119:35$6:32:8:114:31:112:99:120:126:100:135$6:32:7:101:135:76:141:69:106:85:93$6:7:8:80:97:102:81:114:91:118:121$6:32:7:118:119:121:156:101:175:73:187$2:7:8:142:56:166:50:178:60",
+    );
+    store.insert(
+        "u30f0",
+        "2:7:8:43:54:42:65:61:72$2:32:7:53:69:73:69:149:62$2:7:8:99:69:147:63:157:67$2:7:8:144:63:151:58:161:70$2:7:8:54:81:67:81:73:94$1:32:32:70:89:70:119$2:7:8:24:106:23:120:42:127$2:32:7:35:124:62:124:161:117$2:7:8:96:124:159:118:172:122$2:7:8:155:118:164:112:176:125$2:7:8:100:23:111:23:121:38$2:32:8:117:30:117:80:117:179",
+    );
+
+    let m_renderer = MinchoMasterRenderer::new(m10);
+    for gname in ["hentai-chain", "u3059", "u30f0"] {
+        let exp = expand_glyph(&store, gname, 12);
+        let mm = m_renderer.render_masters(&exp.strokes);
+        assert_eq!(mm.fallback_parts, 0, "fallback_parts != 0 for {gname}");
+        let def_path = &mm.paths[mm.default_index];
+        for (mi, p) in mm.paths.iter().enumerate() {
+            assert!(
+                paths_are_compatible(def_path, p),
+                "incompatible master {mi} for {gname}"
+            );
+            assert_eq!(
+                count_acute_reversals(p),
+                0,
+                "acute reversal in {gname} master {mi}"
+            );
+        }
+    }
+
+    // Also verify optional curvature thinning keeps VF master compatibility on u3059.
+    let m_curv = MinchoParams {
+        kana_curvature_thin: 0.2,
+        ..m10
+    };
+    let exp_su = expand_glyph(&store, "u3059", 12);
+    let mm_curv = MinchoMasterRenderer::new(m_curv).render_masters(&exp_su.strokes);
+    assert_eq!(mm_curv.fallback_parts, 0, "fallback_parts != 0 for curvature-thinned u3059");
+    let def_curv = &mm_curv.paths[mm_curv.default_index];
+    for (mi, p) in mm_curv.paths.iter().enumerate() {
+        assert!(
+            paths_are_compatible(def_curv, p),
+            "incompatible curvature-thinned master {mi} for u3059"
+        );
+    }
+}

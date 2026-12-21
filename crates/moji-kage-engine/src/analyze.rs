@@ -13,6 +13,7 @@ pub struct DensityConfig {
     pub global_slope: f64,
     pub global_tau: f64,
     pub chain_all_connect_starts: bool,
+    pub kana_chain_all_connect: bool,
     pub sparse_boost: f64,
 }
 
@@ -26,6 +27,7 @@ impl DensityConfig {
             global_slope: 0.015,
             global_tau: p.density_global_tau,
             chain_all_connect_starts: false,
+            kana_chain_all_connect: p.kana_chain_smooth > 0.0,
             sparse_boost: p.sparse_boost,
         }
     }
@@ -39,6 +41,7 @@ impl DensityConfig {
             global_slope: 0.030,
             global_tau: p.density_global_tau,
             chain_all_connect_starts: true,
+            kana_chain_all_connect: true,
             sparse_boost: 0.0,
         }
     }
@@ -498,6 +501,7 @@ pub fn classify_glyph_topology(strokes: &[ExpandedStroke]) -> GlyphTopology {
         global_slope: 0.0,
         global_tau: 1.0,
         chain_all_connect_starts: true,
+        kana_chain_all_connect: true,
         sparse_boost: 0.0,
     };
     analyze_strokes_with_topology(strokes, &cfg).1
@@ -551,6 +555,11 @@ pub fn analyze_strokes_with_topology<'a>(
             let h = s.head().head_shape();
             if cfg.chain_all_connect_starts {
                 matches!(h, HeadShape::ConnectVert | HeadShape::ThinConnect)
+            } else if is_calligraphic_kana && cfg.kana_chain_all_connect {
+                matches!(
+                    s,
+                    ExpandedStroke::QuadCurve { .. } | ExpandedStroke::CubicCurve { .. }
+                ) && matches!(h, HeadShape::ConnectVert | HeadShape::ThinConnect)
             } else {
                 h == HeadShape::ConnectVert && s.tail().tail_shape() == TailShape::DotStop
             }
