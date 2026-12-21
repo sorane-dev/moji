@@ -27,6 +27,13 @@ export default {
       return env.SEARCH.fetch(request);
     }
 
+    if (path === "/bunsenbako" || path === "/bunsenbako/") {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: `/kage-editor/${url.search}` },
+      });
+    }
+
     if (path !== "/_moji/health") {
       return new Response("Not found", { status: 404 });
     }

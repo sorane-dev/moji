@@ -7,7 +7,7 @@ use moji_kage_ai::{
     OptimizeConfig, derive_skeleton_candidates, optimize_kage, polish_final_mincho_v2,
 };
 use moji_kage_engine::{
-    FontStyle, StyleParams, render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
+    FontStyle, render_doc_glyph as render_glyph, rendered_to_svg as to_svg,
 };
 use moji_kage_format::GlyphStore;
 use moji_kage_format::doc::{KageEntry, parse_kage_lossy};
@@ -434,8 +434,11 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     })
                     .unwrap_or_else(|_| {
                         let (glyph, _) = parse_kage_lossy(&kage_str);
-                        let rendered =
-                            render_glyph(&glyph, &profiled, StyleParams::for_style(style));
+                        let rendered = render_glyph(
+                            &glyph,
+                            &profiled,
+                            crate::engine_bridge::bunsen_style_params(style),
+                        );
                         to_svg(&rendered, 400)
                     })
             }
@@ -448,14 +451,21 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
                     })
                     .unwrap_or_else(|_| {
                         let (glyph, _) = parse_kage_lossy(&kage_str);
-                        let rendered =
-                            render_glyph(&glyph, &profiled, StyleParams::for_style(style));
+                        let rendered = render_glyph(
+                            &glyph,
+                            &profiled,
+                            crate::engine_bridge::bunsen_style_params(style),
+                        );
                         to_svg(&rendered, 400)
                     })
             }
             FontStyle::Wireframe => {
                 let (glyph, _) = parse_kage_lossy(&kage_str);
-                let rendered = render_glyph(&glyph, &profiled, StyleParams::for_style(style));
+                let rendered = render_glyph(
+                    &glyph,
+                    &profiled,
+                    crate::engine_bridge::bunsen_style_params(style),
+                );
                 to_svg(&rendered, 400)
             }
         };
@@ -491,16 +501,16 @@ pub fn AiPanel(state: EditorState) -> impl IntoView {
         let cp = cp_str.and_then(crate::engine_bridge::parse_codepoint_hex);
         let cp_val = cp.unwrap_or('\u{E000}');
         let style_tag = if style == FontStyle::Gothic {
-            "gothic-v4"
+            "gothic-v7-bunsen"
         } else {
-            "mincho-v6"
+            "mincho-v10-bunsen"
         };
         match crate::engine_bridge::build_single_glyph_ttf(&name, &kage, &profiled, cp, style) {
             Ok(bytes) => {
                 let fname = format!("{name}.ttf");
                 trigger_binary_download(&fname, "font/ttf", &bytes);
                 state.status_msg.set(format!(
-                    "`{fname}` を生成しました ({} bytes, U+{:04X}, {style_tag})",
+                    "`{fname}` を生成しました ({} bytes, U+{:04X}, {style_tag}, SIL OFL 1.1)",
                     bytes.len(),
                     cp_val as u32
                 ));

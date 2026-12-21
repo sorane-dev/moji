@@ -5,8 +5,8 @@ use leptos::prelude::*;
 use moji_glyph_io::{FontGlyphCatalogEntry, ScriptHint, TargetGlyph, build_target_glyph};
 use moji_kage_ai::{QualityReport, compute_diff_rgba, evaluate_kage};
 use moji_kage_engine::{
-    FontStyle, StyleParams, raster::rasterize_doc_glyph as rasterize_glyph,
-    render_doc_glyph as render_glyph, rendered_to_svg,
+    FontStyle, raster::rasterize_doc_glyph as rasterize_glyph, render_doc_glyph as render_glyph,
+    rendered_to_svg,
 };
 use moji_kage_format::doc::{
     KageEntry, KageGlyph, KageStroke, Point, StrokeKind, expand_single_component, parse_kage_lossy,
@@ -253,6 +253,26 @@ pub struct EditorState {
     pub search_results: RwSignal<Vec<ComponentSearchHit>>,
     pub busy: RwSignal<bool>,
     pub status_msg: RwSignal<String>,
+
+    pub tray_items: RwSignal<Vec<crate::tray::TrayGlyph>>,
+    pub tray_vertical: RwSignal<bool>,
+    pub tray_size_px: RwSignal<u32>,
+    pub tray_dual_style: RwSignal<bool>,
+    pub tray_show_context: RwSignal<bool>,
+}
+
+pub fn infer_script_hint_from_cp(cp: Option<&str>) -> ScriptHint {
+    cp.and_then(|s| s.split('_').next())
+        .and_then(crate::engine_bridge::parse_codepoint_hex)
+        .filter(|&c| {
+            let u = c as u32;
+            (0x3040..=0x30FF).contains(&u)
+                || (0x31F0..=0x31FF).contains(&u)
+                || (0x1B000..=0x1B16F).contains(&u)
+                || (0xFF65..=0xFF9F).contains(&u)
+        })
+        .map(|_| ScriptHint::Kana)
+        .unwrap_or(ScriptHint::Kanji)
 }
 
 pub fn default_demo_store() -> MemoryComponentStore {
@@ -301,8 +321,8 @@ impl EditorState {
             undo_stack: RwSignal::new(Vec::new()),
             redo_stack: RwSignal::new(Vec::new()),
             component_store: RwSignal::new(store),
-            parts_config: RwSignal::new(None),
-            parts_profile: RwSignal::new(None),
+            parts_config: RwSignal::new(Some(crate::engine_bridge::default_parts_config())),
+            parts_profile: RwSignal::new(Some("bunsen-aesthetic".to_string())),
             selected_entry: RwSignal::new(Some(0)),
             dragging: RwSignal::new(None),
             drawing_start: RwSignal::new(None),
@@ -345,7 +365,14 @@ impl EditorState {
             search_query: RwSignal::new(String::new()),
             search_results: RwSignal::new(initial_hits),
             busy: RwSignal::new(false),
-            status_msg: RwSignal::new("準備完了 — Pure Rust KAGE Studio".to_string()),
+            status_msg: RwSignal::new(
+                "準備完了 — 文選箱 (Bunsenbako · Pure Rust WASM)".to_string(),
+            ),
+            tray_items: RwSignal::new(crate::tray::load_tray_from_storage()),
+            tray_vertical: RwSignal::new(false),
+            tray_size_px: RwSignal::new(40),
+            tray_dual_style: RwSignal::new(false),
+            tray_show_context: RwSignal::new(true),
         }
     }
 
@@ -468,17 +495,7 @@ impl EditorState {
                 }
             })
             .unwrap_or(FontStyle::Mincho);
-        let script_hint = payload
-            .cp
-            .as_deref()
-            .and_then(|s| s.split('_').next())
-            .and_then(crate::engine_bridge::parse_codepoint_hex)
-            .filter(|&c| {
-                let u = c as u32;
-                (0x3040..=0x30FF).contains(&u) || (0x31F0..=0x31FF).contains(&u)
-            })
-            .map(|_| ScriptHint::Kana)
-            .unwrap_or(ScriptHint::Kanji);
+        let script_hint = infer_script_hint_from_cp(payload.cp.as_deref());
 
         self.imported_glyph.set(Some(ImportedGlyphContext {
             id: payload.id,
@@ -633,7 +650,7 @@ impl EditorState {
         let rendered = rasterize_glyph(
             &glyph,
             &profiled,
-            StyleParams::for_style(self.font_style.get()),
+            crate::engine_bridge::bunsen_style_params(self.font_style.get()),
             128,
         );
         let rgba = compute_diff_rgba(&target.features_128.ink, &rendered);
@@ -990,11 +1007,68 @@ impl EditorState {
         let count = lines.len();
         (count, lines.join("\n"))
     }
+    pub fn pin_current_glyph_to_tray(&self) {
+        let kage = self.kage_text.get_untracked();
+        let store = self.component_store.get_untracked();
+        let deps = crate::tray::collect_transitive_deps(&kage, &store);
+        let (id, label) = if let Some(gj) = self.active_gj.get_untracked() {
+            (gj.figure_name.clone(), gj.figure_name)
+        } else if let Some(imp) = self.imported_glyph.get_untracked() {
+            let lbl = imp.ref_name.clone().unwrap_or_else(|| imp.id.clone());
+            (imp.id, lbl)
+        } else if let Some(target) = self.reference_target.get_untracked() {
+            (target.id.clone(), target.id)
+        } else if kage.trim() == DEFAULT_SAMPLE_KAGE.trim() {
+            ("demo-kan".to_string(), "漢".to_string())
+        } else {
+            let n = self.tray_items.with_untracked(|v| v.len()) + 1;
+            (format!("draft-{n}"), format!("作字{n}"))
+        };
+        let item = crate::tray::TrayGlyph {
+            id: id.clone(),
+            label: label.clone(),
+            kage,
+            deps,
+        };
+        self.tray_items.update(|list| {
+            crate::tray::upsert_tray_item(list, item);
+            crate::tray::save_tray_to_storage(list);
+        });
+        self.status_msg
+            .set(format!("「{label}」を文選箱トレイに入れました"));
+    }
+
+    pub fn load_tray_glyph(&self, item: &crate::tray::TrayGlyph) {
+        if !item.deps.is_empty() {
+            self.component_store.update(|store| {
+                for (k, v) in &item.deps {
+                    store.insert(k.clone(), v.clone());
+                }
+            });
+        }
+        self.active_gj.set(None);
+        self.imported_glyph.set(None);
+        self.set_kage_with_history(item.kage.clone());
+        self.selected_entry.set(Some(0));
+        self.status_msg
+            .set(format!("文選箱トレイから「{}」を開きました", item.label));
+    }
 }
 
 pub fn render_preview_svg(kage: &str, store: &dyn ComponentStore, style: FontStyle) -> String {
+    if style != FontStyle::Wireframe
+        && let Some(d) = crate::engine_bridge::render_combined_svg_path(kage, store, style)
+    {
+        return format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="48" height="48"><path d="{d}" fill="currentColor"/></svg>"#
+        );
+    }
     let (glyph, _) = parse_kage_lossy(kage);
-    let rendered = render_glyph(&glyph, store, StyleParams::for_style(style));
+    let rendered = render_glyph(
+        &glyph,
+        store,
+        crate::engine_bridge::bunsen_style_params(style),
+    );
     rendered_to_svg(&rendered, 48)
 }
 
@@ -1065,5 +1139,14 @@ mod tests {
         let mut p1_breaks = sample_quality();
         p1_breaks.connectivity.breaks = 1;
         assert_eq!(classify_review_tier(&p1_breaks, None), ReviewTier::P1);
+    }
+
+    #[test]
+    fn infer_script_hint_handles_kana_and_hentaigana() {
+        assert_eq!(infer_script_hint_from_cp(Some("U+3042")), ScriptHint::Kana);
+        assert_eq!(infer_script_hint_from_cp(Some("U+1B001")), ScriptHint::Kana);
+        assert_eq!(infer_script_hint_from_cp(Some("U+FF71")), ScriptHint::Kana);
+        assert_eq!(infer_script_hint_from_cp(Some("U+6F22")), ScriptHint::Kanji);
+        assert_eq!(infer_script_hint_from_cp(None), ScriptHint::Kanji);
     }
 }

@@ -118,7 +118,7 @@ async function list(append = false) {
   for (const row of page.rows) {
     const item = card(row);
     if (/^GJ\d{6}$/.test(row.id)) {
-      const link = element("a", "KAGE Studio で確認");
+      const link = element("a", "文選箱で確認");
       link.href = "/kage-editor/?gj=" + row.id + "&style=" + row.style;
       item.append(link);
     }

@@ -1,9 +1,93 @@
+use std::sync::OnceLock;
+
 use moji_kage_engine::{
-    FontStyle, GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, render_gothic_kage,
-    render_kage, to_svg_document,
+    FontStyle, GothicParams, GothicRenderOptions, MinchoParams, RenderOptions, StyleParams,
+    render_gothic_kage, render_kage, to_svg_document, to_svg_path,
 };
 use moji_kage_font::{FontBuildOptions, GlyphEntry, build_ttf};
-use moji_kage_format::GlyphStore;
+use moji_kage_format::doc::{KageGlyph, expand_doc_glyph};
+use moji_kage_format::{GlyphStore, PartSubstitutionConfig};
+
+const PRESET_MINCHO_V10_JSON: &str =
+    include_str!("../../../presets/mincho-v10-bunsen.json");
+const PRESET_GOTHIC_V7_JSON: &str =
+    include_str!("../../../presets/gothic-v7-bunsen.json");
+const PART_PROFILES_JSON: &str =
+    include_str!("../../../data/part-substitution-profiles.json");
+
+fn parse_preset_params<T: serde::de::DeserializeOwned>(json: &str, label: &str) -> T {
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(json)
+        && let Some(inner) = v.get("params")
+    {
+        return serde_json::from_value(inner.clone())
+            .unwrap_or_else(|e| panic!("failed to parse {label} params: {e}"));
+    }
+    serde_json::from_str(json).unwrap_or_else(|e| panic!("failed to parse {label}: {e}"))
+}
+
+pub fn bunsen_mincho_params() -> MinchoParams {
+    static PARAMS: OnceLock<MinchoParams> = OnceLock::new();
+    *PARAMS.get_or_init(|| parse_preset_params(PRESET_MINCHO_V10_JSON, "mincho-v10-bunsen"))
+}
+
+pub fn bunsen_gothic_params() -> GothicParams {
+    static PARAMS: OnceLock<GothicParams> = OnceLock::new();
+    *PARAMS.get_or_init(|| parse_preset_params(PRESET_GOTHIC_V7_JSON, "gothic-v7-bunsen"))
+}
+
+pub fn bunsen_style_params(style: FontStyle) -> StyleParams {
+    StyleParams {
+        style,
+        mincho: bunsen_mincho_params(),
+        gothic: bunsen_gothic_params(),
+        wireframe_half_width: 1.6,
+    }
+}
+
+pub fn default_parts_config() -> PartSubstitutionConfig {
+    static CONFIG: OnceLock<PartSubstitutionConfig> = OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            serde_json::from_str(PART_PROFILES_JSON)
+                .expect("failed to parse part-substitution-profiles.json")
+        })
+        .clone()
+}
+
+pub fn has_cutout_strokes(glyph: &KageGlyph, store: &dyn GlyphStore) -> bool {
+    expand_doc_glyph(glyph, store, 16)
+        .strokes
+        .iter()
+        .any(|s| s.is_cutout())
+}
+
+pub fn render_combined_svg_path(
+    kage: &str,
+    store: &dyn GlyphStore,
+    style: FontStyle,
+) -> Option<String> {
+    let path = match style {
+        FontStyle::Mincho => {
+            let opts = RenderOptions {
+                params: bunsen_mincho_params(),
+                max_depth: 16,
+                remove_overlaps: false,
+            };
+            render_kage(store, kage, &opts).ok()?
+        }
+        FontStyle::Gothic => {
+            let opts = GothicRenderOptions {
+                params: bunsen_gothic_params(),
+                max_depth: 16,
+                remove_overlaps: false,
+            };
+            render_gothic_kage(store, kage, &opts).ok()?
+        }
+        FontStyle::Wireframe => return None,
+    };
+    let d = to_svg_path(&path);
+    if d.is_empty() { None } else { Some(d) }
+}
 
 pub fn render_mincho_svg_doc(
     kage: &str,
@@ -12,7 +96,7 @@ pub fn render_mincho_svg_doc(
     size: f64,
 ) -> Result<String, String> {
     let opts = RenderOptions {
-        params: MinchoParams::default(),
+        params: bunsen_mincho_params(),
         max_depth: 12,
         remove_overlaps,
     };
@@ -27,7 +111,7 @@ pub fn render_gothic_svg_doc(
     size: f64,
 ) -> Result<String, String> {
     let opts = GothicRenderOptions {
-        params: GothicParams::default(),
+        params: bunsen_gothic_params(),
         max_depth: 12,
         remove_overlaps,
     };
@@ -59,20 +143,20 @@ pub fn build_single_glyph_ttf(
 ) -> Result<Vec<u8>, String> {
     let (path, family_name) = if style == FontStyle::Gothic {
         let opts = GothicRenderOptions {
-            params: GothicParams::default(),
+            params: bunsen_gothic_params(),
             max_depth: 12,
             remove_overlaps: false,
         };
         let p = render_gothic_kage(store, kage, &opts).map_err(|e| e.to_string())?;
-        (p, format!("Moji KAGE Gothic {name}"))
+        (p, format!("Bunsen Gothic {name}"))
     } else {
         let opts = RenderOptions {
-            params: MinchoParams::default(),
+            params: bunsen_mincho_params(),
             max_depth: 12,
             remove_overlaps: false,
         };
         let p = render_kage(store, kage, &opts).map_err(|e| e.to_string())?;
-        (p, format!("Moji KAGE {name}"))
+        (p, format!("Bunsen Mincho {name}"))
     };
     let cp = codepoint.unwrap_or('\u{E000}');
     let entry = GlyphEntry {
@@ -86,6 +170,7 @@ pub fn build_single_glyph_ttf(
     let opts = FontBuildOptions {
         family_name,
         style_name: "Regular".to_string(),
+        version_str: "Version 0.9.0-dev".to_string(),
         has_overlaps: true,
         ..Default::default()
     };
@@ -95,11 +180,11 @@ pub fn build_single_glyph_ttf(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use moji_kage_engine::{StyleParams, render_doc_glyph, rendered_to_svg};
+    use moji_kage_engine::{render_doc_glyph, rendered_to_svg};
     use moji_kage_format::doc::parse_kage_lossy;
     use moji_kage_format::{
-        MemoryGlyphStore, PartSubstitutionConfig, PartSubstitutionProfile, PartSubstitutionRule,
-        ProfiledGlyphStore, VersionSelector, expand_glyph,
+        MemoryGlyphStore, PartSubstitutionProfile, PartSubstitutionRule, ProfiledGlyphStore,
+        VersionSelector, expand_glyph,
     };
     use std::collections::BTreeMap;
 
@@ -158,8 +243,8 @@ mod tests {
 
         // Preview renderer (`render_doc_glyph`) and engine builder (`render_mincho_svg_doc`)
         // use identical expansion & outlines under `s_swap` and diverge cleanly from `s_none`:
-        let prev_none = render_doc_glyph(&doc, &s_none, StyleParams::mincho());
-        let prev_swap = render_doc_glyph(&doc, &s_swap, StyleParams::mincho());
+        let prev_none = render_doc_glyph(&doc, &s_none, bunsen_style_params(FontStyle::Mincho));
+        let prev_swap = render_doc_glyph(&doc, &s_swap, bunsen_style_params(FontStyle::Mincho));
         assert_ne!(
             rendered_to_svg(&prev_none, 200),
             rendered_to_svg(&prev_swap, 200)
@@ -184,5 +269,64 @@ mod tests {
         assert_ne!(cli_svg_none, cli_svg_swap);
         // Moved stroke from y=70 to y=110 raises top edge (lowers y_max in font up-axis coordinates)
         assert!(ttf_bbox.y_max < ttf_bbox_none.y_max);
+    }
+
+    #[test]
+    fn embedded_bunsen_presets_and_parts_profile_load() {
+        assert_ne!(bunsen_mincho_params(), MinchoParams::default());
+        assert_ne!(bunsen_gothic_params(), GothicParams::default());
+        let cfg = default_parts_config();
+        let prof = cfg.resolve_profile(Some("bunsen-aesthetic")).unwrap();
+        assert_eq!(prof.rules.len(), 47);
+    }
+
+    #[test]
+    fn cutout_glyph_combined_svg_contains_outer_and_inner_contours() {
+        let store = MemoryGlyphStore::new();
+        let kage = "1:0:0:100:50:100:150$0:94:0:20:20:180:180";
+        let (doc, _) = parse_kage_lossy(kage);
+        assert!(has_cutout_strokes(&doc, &store));
+
+        let mincho_d = render_combined_svg_path(kage, &store, FontStyle::Mincho).unwrap();
+        assert!(
+            mincho_d.matches('M').count() >= 2,
+            "expected outer disc and inner cutout subpaths in mincho SVG path"
+        );
+        let gothic_d = render_combined_svg_path(kage, &store, FontStyle::Gothic).unwrap();
+        assert!(
+            gothic_d.matches('M').count() >= 2,
+            "expected outer disc and inner cutout subpaths in gothic SVG path"
+        );
+        assert!(render_combined_svg_path(kage, &store, FontStyle::Wireframe).is_none());
+    }
+
+    #[test]
+    fn single_glyph_ttf_uses_ofl_metadata() {
+        let store = MemoryGlyphStore::new();
+        let ttf = build_single_glyph_ttf(
+            "demo",
+            "1:0:0:20:100:180:100",
+            &store,
+            Some('一'),
+            FontStyle::Mincho,
+        )
+        .unwrap();
+        let face = ttf_parser::Face::parse(&ttf, 0).unwrap();
+        let mut names = Vec::new();
+        for name in face.names() {
+            if let Some(s) = name.to_string() {
+                names.push((name.name_id, s));
+            }
+        }
+        assert!(
+            names.iter().any(|(id, s)| *id == 1 && s.contains("Bunsen Mincho")),
+            "expected Bunsen Mincho family name, got {names:?}"
+        );
+        assert!(
+            names
+                .iter()
+                .any(|(id, s)| *id == 13 && s.contains("SIL Open Font License")),
+            "expected SIL Open Font License in name ID 13, got {names:?}"
+        );
     }
 }

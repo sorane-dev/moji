@@ -534,3 +534,152 @@ button.mini-proof-card:hover {
   color: var(--accent);
   font-weight: 600;
 }
+
+.bunsenbako-tray {
+  width: 100%;
+  max-width: 720px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tray-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tray-controls button {
+  font-size: 11px;
+  padding: 3px 7px;
+}
+
+.tray-empty {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.tray-paper {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.tray-paper.vertical {
+  writing-mode: vertical-rl;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: flex-start;
+}
+
+.tray-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tray-paper.vertical .tray-row {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.tray-row-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  padding: 2px 5px;
+  background: #e2e8f0;
+  border-radius: 4px;
+  writing-mode: horizontal-tb;
+}
+
+.tray-glyph-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+button.tray-glyph {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+button.tray-glyph:hover {
+  background: #f1f5f9;
+  border-color: #0284c7;
+}
+
+.tray-glyph.context {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  color: #475569;
+  opacity: 0.72;
+}
+
+.tray-caption {
+  font-size: 10px;
+  color: #475569;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+
+button.tray-remove {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  font-size: 10px;
+  line-height: 1;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  opacity: 0;
+  transition: opacity 0.12s;
+  writing-mode: horizontal-tb;
+}
+
+.tray-glyph-wrap:hover button.tray-remove,
+button.tray-remove:focus-visible {
+  opacity: 1;
+}

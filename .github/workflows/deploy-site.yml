@@ -138,7 +138,7 @@ jobs:
               verify_page /reviews/ '<h1>共同検査</h1>' &&
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/api/reviews/list")" = 401 &&
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -X POST "$site/mcp")" = 401 &&
-              verify_page /kage-editor/ '<title>moji KAGE Studio' &&
+              verify_page /kage-editor/ '<title>文選箱' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
               verify_page /ink-lab/ '<title>筆端の実験室 ｜ moji</title>' &&
               verify_page /ink-lab/read/ '<title>印字から作字｜文選の作字台</title>' &&
