@@ -590,6 +590,39 @@ class PackageBunsenReleaseTests(unittest.TestCase):
         self.assertIn("OFL.txt", notes)
         self.assertIn("Reserved Font Name なし", notes)
 
+    def test_v090_release_notes_highlight_four_waves_and_zero_p0(self) -> None:
+        notes = pkg.render_release_notes(
+            version="bunsen-v0.9.0",
+            short_ver="v0.9.0",
+            commit_sha="1234567890abcdef",
+            coverage={},
+            archives_meta=[],
+            prerelease=False,
+            build_meta={
+                "mincho_preset": "mincho-v10-bunsen",
+                "gothic_preset": "gothic-v7-bunsen",
+                "parts_profile": "bunsen-aesthetic",
+            },
+            ai_gj={
+                "phase": "GJ-2026-12-21.1",
+                "total": 2709,
+                "high_confidence": 2692,
+                "needs_review": 17,
+                "abstain": 0,
+                "topo_errors": 0,
+                "mean_iou": 0.8611,
+            },
+        )
+        self.assertIn("v0.9.0 主な品質・設計改善", notes)
+        self.assertNotIn("v0.8.0 主な品質・設計改善", notes)
+        self.assertIn("GJ-2026-12-21.1", notes)
+        self.assertIn("2,692", notes)
+        self.assertIn("99.4%", notes)
+        self.assertIn("2,283", notes)
+        self.assertIn("279", notes)
+        self.assertIn("文選箱", notes)
+        self.assertIn("SIL Open Font License 1.1", notes)
+
 
 if __name__ == "__main__":
     unittest.main()

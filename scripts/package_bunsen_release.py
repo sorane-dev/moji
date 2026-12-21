@@ -659,7 +659,16 @@ def render_release_notes(
 
     highlights_section = ""
     meta = build_meta or {}
-    if short_ver.startswith("v0.8"):
+    if short_ver.startswith("v0.9"):
+        highlights_section = (
+            "\n### v0.9.0 主な品質・設計改善\n"
+            "- **Step 0 — Static Mincho 中抜き欠陥修正（PR #127）**: `--finish book` および Light/Medium/Bold における `0:94:*` 中抜き輪郭の脱落（`❶❷❸➓` 等）を修正。\n"
+            "- **Wave 1 — 「文選箱 (Bunsenbako)」刷新（PR #128）**: `moji KAGE Studio` を「文選箱」として再整備し、`/bunsenbako` 転送・UI・導線を刷新。\n"
+            "- **Wave 2 — 仮名・変体仮名・半角カタカナ品質向上（PR #129）**: `kana_chain_smooth=1.0`・`kana_dense_damp=0.4`・`naturalness.rs` 書道体仮名校正・純粋 KAGE 仮名 5 パッチを追加（公開パッチ累計 **279** 件）。平仮名 P0 **`53 -> 2 (-96.2%)`**（`Aln 0.5603 -> 0.5618` / `Ctr 0.9921`）・片仮名 P0 **`79 -> 0 (-100%)`**（`Aln 0.5858 -> 0.5886` / `Ctr 1.0000`）・半角片仮名 P0 **`110 -> 0 (-100%)`**（`IoU 0.4077 -> 0.4181` / `Aln 0.5158 -> 0.5299` / `Ctr 1.0000`）・変体仮名（`286` 字）P0 **`318 -> 21 (-93.4%)`**（`P0g 181 -> 12` / `P1 1 -> 0` / `Ctr 0.9045 -> 0.9090` / `c128L 19 -> 18` / `c24L 66 -> 63` / `nat 0.7656 -> 0.9855`）。\n"
+            "- **Wave 3 — `moji-kage-ai` 刷新 & `gj-catalog.json` 研磨 (`GJ-2026-12-21.1` / PR #130)**: 直交交差判定（`StrokeGeom::tangent_at`）の誤検知解消と最適化・修復器強化により、AI 補完 **`2,709`** 字で **`P0: 5 (0.2%) -> 0 (0.0%)`**（全 7 カテゴリ 0）・`NeedsReview` **`53 -> 17`**（`HighConfidence`: **`2,692 / 2,709 = 99.4%`**）・`P1` 総数 **`1,207 -> 530 (-56.1%)`**・`CLEAN` **`1,877 (69.3%) -> 2,283 (84.3%)`**・平均 `naturalness_score` **`0.9773 -> 0.9902`**（`mincho-v6` IoU `0.8611`、`gothic_acute 267 -> 256`、`topo_err=0`、`gothic_invalid=0`、`bunsen_gothic_invalid=0`）。\n"
+            "- **統合監査・ライセンス（SIL Open Font License 1.1 / RFN なし）**: 70,204 字フル監査（Mincho）で全体 P0 **`4,995 -> 2,781 (-2,214 / -44.3%)`**・`P0g 2,499 -> 1,536`・`P1 11,360 -> 10,684`・`c128L 2,418 -> 2,411`・`nat 0.9785 -> 0.9848`（`IoU 0.5162` 維持、`AI_GJ` `2,706` 字 `P0 9 -> 3` / `P1 1,206 -> 531` / `nat 0.9771 -> 0.9899`）、Gothic 対 Noto Sans CJK JP（`45,368` 字）`MeanIoU=0.5092` / `AlnIoU=0.5895` / `Ctrs=0.957`（漢字 `0.5957` / 仮名 `0.5234` `Ctrs=1.000`、Tier 2 `invalid_path=0`）、`intrinsic-audit`（`1,200` 字 `--check-weights`）は Mincho **`92.53`**（v0.8.0: `92.34`）・Gothic **`93.94`**（v0.8.0: `93.74`、`spikes=0`）・`weight_mono=64/64`・`vf_compat=64/64`。フォントバイナリは **SIL Open Font License 1.1（Reserved Font Name なし / `OFL.txt`）**、エンジン・パッチ・AI カタログは **MIT OR Apache-2.0**。\n"
+        )
+    elif short_ver.startswith("v0.8"):
         highlights_section = (
             "\n### v0.8.0 主な品質・設計改善\n"
             "- **Pillar D — フィットギャップ刷新（PR #118）**: `mincho-v10-bunsen` + `bunsen-aesthetic` 47 部首へ移行し、自然さ欠陥列と真欠陥トリアージを追加。\n"
@@ -823,7 +832,7 @@ def parse_bool_flag(raw: str) -> bool:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.8.0)")
+    p.add_argument("--version", required=True, help="Release tag (e.g., bunsen-v0.9.0)")
     p.add_argument(
         "--prerelease",
         type=parse_bool_flag,
