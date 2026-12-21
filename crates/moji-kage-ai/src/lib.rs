@@ -20,19 +20,21 @@ mod topology;
 
 pub use canonicalize::{
     KagePathologies, canonicalize_if_acceptable, canonicalize_kage_glyph, count_kage_pathologies,
-    gothic_acute_and_valid, repair_stubborn_p0_with_repolish,
+    gothic_acute_and_valid, gothic_acute_and_valid_with_params, repair_stubborn_p0_with_repolish,
 };
 pub use cross_style_repair::{
     CrossStyleEval, CrossStyleRepairStats, accepts_cross_style_edit, count_enclosed_counters_128,
-    detect_t_junction_gaps_detailed, evaluate_cross_style, is_better_cross_style,
-    repair_cross_style_junctions_and_counters,
+    detect_t_junction_gaps_detailed, evaluate_cross_style, evaluate_cross_style_with_params,
+    is_better_cross_style, repair_cross_style_junctions_and_counters,
 };
 #[cfg(feature = "native")]
 pub use deriver::{DerivationResult, HybridKageDeriver, effective_rank_score};
+#[cfg(feature = "native")]
+pub use eval::bunsen_production_style_params;
 pub use eval::{
     QualityReport, TriageStatus, compute_diff_rgba, compute_local_worst_tile_error,
-    count_tiny_strokes, evaluate_kage, evaluate_rendered_128, evaluate_rendered_128_detailed,
-    evaluate_rendered_128_with_naturalness,
+    count_tiny_strokes, evaluate_kage, evaluate_kage_with_params, evaluate_rendered_128,
+    evaluate_rendered_128_detailed, evaluate_rendered_128_with_naturalness,
 };
 pub use moji_kage_format::{
     DefectKind, DefectSeverity, NaturalnessReport, NaturalnessSummary, StrokeDefect,

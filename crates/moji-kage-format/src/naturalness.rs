@@ -302,6 +302,23 @@ impl StrokeGeom {
             }
         }
     }
+
+    fn tangent_at(&self, t: f64) -> Option<(f64, f64)> {
+        let (dx, dy) = match *self {
+            Self::Straight { pts: [p0, p1], .. } => (p1.x - p0.x, p1.y - p0.y),
+            _ => {
+                let a = self.sample_at((t - 0.02).max(0.0));
+                let b = self.sample_at((t + 0.02).min(1.0));
+                (b.x - a.x, b.y - a.y)
+            }
+        };
+        let len = dx.hypot(dy);
+        if len <= 1e-6 {
+            None
+        } else {
+            Some((dx / len, dy / len))
+        }
+    }
 }
 
 #[inline]
@@ -333,6 +350,27 @@ fn pt_stroke_dist(p: Point2, pts: &[Point2]) -> f64 {
     pts.windows(2)
         .map(|w| pt_seg_dist_t(p, w[0], w[1]).0)
         .fold(f64::INFINITY, f64::min)
+}
+
+#[inline]
+fn pt_stroke_min_dist_with_dir(p: Point2, pts: &[Point2]) -> (f64, Option<(f64, f64)>) {
+    let mut best_d = f64::INFINITY;
+    let mut best_dir = None;
+    for w in pts.windows(2) {
+        let d = pt_seg_dist_t(p, w[0], w[1]).0;
+        if d < best_d {
+            best_d = d;
+            let dx = w[1].x - w[0].x;
+            let dy = w[1].y - w[0].y;
+            let len = dx.hypot(dy);
+            best_dir = if len <= 1e-6 {
+                None
+            } else {
+                Some((dx / len, dy / len))
+            };
+        }
+    }
+    (best_d, best_dir)
 }
 
 fn is_calligraphic_kana_strokes(strokes: &[ExpandedStroke]) -> bool {
@@ -814,13 +852,45 @@ pub fn analyze_expanded_strokes(
         };
         if !exempt_kana_chain && n > 1 && plen < 42.0 {
             const TS: [f64; 6] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
-            let all_buried = TS.iter().all(|&t| {
+            let mut all_near = true;
+            let mut aligned_hits = 0usize;
+            for &t in &TS {
                 let sp = g.sample_at(t);
-                geoms
-                    .iter()
-                    .enumerate()
-                    .any(|(j, og)| j != i && pt_stroke_dist(sp, og.points()) <= 5.0)
-            });
+                let my_dir = g.tangent_at(t);
+                let mut hit_any = false;
+                let mut hit_aligned = false;
+                for (j, og) in geoms.iter().enumerate() {
+                    if j == i {
+                        continue;
+                    }
+                    let (d, other_dir) = pt_stroke_min_dist_with_dir(sp, og.points());
+                    if d <= 5.0 {
+                        hit_any = true;
+                        if plen < 18.0 {
+                            hit_aligned = true;
+                        } else {
+                            match (my_dir, other_dir) {
+                                (Some(d1), Some(d2)) => {
+                                    if (d1.0 * d2.0 + d1.1 * d2.1).abs() >= 0.35 {
+                                        hit_aligned = true;
+                                    }
+                                }
+                                _ => {
+                                    hit_aligned = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                if !hit_any {
+                    all_near = false;
+                    break;
+                }
+                if hit_aligned {
+                    aligned_hits += 1;
+                }
+            }
+            let all_buried = all_near && (plen < 18.0 || aligned_hits >= 3);
             if all_buried {
                 let mid = g.sample_at(0.5);
                 push_defect(
@@ -977,6 +1047,36 @@ mod tests {
             rep.summary.buried_patches, 1,
             "expected buried straight P0, got {:?}",
             rep.defects
+        );
+    }
+
+    #[test]
+    fn narrow_crossbar_perpendicular_to_three_stems_is_not_buried() {
+        // GJ008848 / GJ008902 geometry: 41u horizontal bar crossed perpendicularly by 3 vertical stems
+        let raw = concat!(
+            "1:0:13:35.6:12.6:35.6:60.7$",
+            "1:0:23:68.6:12.6:68.6:62$",
+            "1:32:5:51.7:56.9:51.7:186.7$",
+            "1:2:2:30.9:59.1:72.1:59.1"
+        );
+        let rep = analyze_raw(raw);
+        assert_eq!(
+            rep.summary.buried_patches, 0,
+            "perpendicular crossbar must not be flagged as buried: {:?}",
+            rep.defects
+        );
+
+        // Short (<18u) perpendicular gap-filler bridging vertical stem and horizontal bar still fires
+        let gap_raw = concat!(
+            "1:0:0:74:17.6:74:57.3$",
+            "1:0:0:17.4:66.3:185.6:66.3$",
+            "2:0:7:75.8:58.2:74.2:62.2:72.5:66.2"
+        );
+        let gap_rep = analyze_raw(gap_raw);
+        assert!(
+            gap_rep.summary.buried_patches >= 1,
+            "short <18u gap-filler must still be flagged as buried: {:?}",
+            gap_rep.defects
         );
     }
 }

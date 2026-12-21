@@ -9,12 +9,15 @@ use clap::Args as ClapArgs;
 use moji_glyph_io::{ScriptHint, TargetGlyph, build_target_glyph};
 use moji_kage_ai::eval::fast_energy_64;
 use moji_kage_ai::{
-    DerivationStrategy, DerivedCandidate, QualityReport, TriageStatus, canonicalize_if_acceptable,
-    derive_clean_base_ref, derive_skeleton_candidates, effective_rank_score, evaluate_cross_style,
-    evaluate_kage, gothic_acute_and_valid, polish_final_mincho_v2, reabsorb_base_components,
-    repair_cross_style_junctions_and_counters, repair_stubborn_p0_with_repolish,
+    DerivationStrategy, DerivedCandidate, QualityReport, TriageStatus,
+    bunsen_production_style_params, canonicalize_if_acceptable, derive_clean_base_ref,
+    derive_skeleton_candidates, effective_rank_score, evaluate_cross_style,
+    evaluate_cross_style_with_params, evaluate_kage, evaluate_kage_with_params,
+    gothic_acute_and_valid, gothic_acute_and_valid_with_params, polish_final_mincho_v2,
+    reabsorb_base_components, repair_cross_style_junctions_and_counters,
+    repair_stubborn_p0_with_repolish,
 };
-use moji_kage_engine::{FontStyle, StyleParams, rasterize_doc_glyph};
+use moji_kage_engine::{FontStyle, GothicParams, MinchoParams, StyleParams, rasterize_doc_glyph};
 use moji_kage_eval::raster::rasterize_kage_path;
 use moji_kage_eval::ref_font::RefFont;
 use moji_kage_format::doc::{KageEntry, expand_doc_glyph, parse_kage_doc, parse_kage_lossy};
@@ -38,8 +41,14 @@ pub struct Args {
     /// Path to GlyphWiki dump_newest_only.txt.
     #[arg(long)]
     pub glyphwiki_dump: PathBuf,
+    /// Optional path to production Mincho preset JSON (defaults to embedded mincho-v10-bunsen).
+    #[arg(long)]
+    pub mincho_params: Option<PathBuf>,
+    /// Optional path to production Gothic preset JSON (defaults to embedded gothic-v7-bunsen).
+    #[arg(long)]
+    pub gothic_params: Option<PathBuf>,
     /// Phase label to write to generated_phase when --write is set.
-    #[arg(long, default_value = "GJ-2026-12-19.3")]
+    #[arg(long, default_value = "GJ-2026-12-21.1")]
     pub phase: String,
     /// Optional comma-separated GJ figure_names for pilot runs (does not write unless --write).
     #[arg(long)]
@@ -245,14 +254,42 @@ struct ItemOutcome {
     new_strategy: Option<String>,
     old_q: QualityReport,
     new_q: QualityReport,
+    old_b_iou: f32,
+    new_b_iou: f32,
     old_ga: usize,
     new_ga: usize,
     new_gvalid: bool,
+    new_b_ga: usize,
+    new_b_gvalid: bool,
     ref_png_data_url: Option<String>,
+}
+
+fn load_preset_params<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+    let raw = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+        && let Some(inner) = v.get("params")
+    {
+        return serde_json::from_value(inner.clone())
+            .map_err(|e| format!("parse {} params: {e}", path.display()));
+    }
+    serde_json::from_str(&raw).map_err(|e| format!("parse {}: {e}", path.display()))
 }
 
 pub fn run(args: Args) -> Result<(), String> {
     let t0 = Instant::now();
+    let mut bunsen_mincho = bunsen_production_style_params(FontStyle::Mincho);
+    let mut bunsen_gothic = bunsen_production_style_params(FontStyle::Gothic);
+    if let Some(p) = &args.mincho_params {
+        let m: MinchoParams = load_preset_params(p)?;
+        bunsen_mincho.mincho = m;
+        bunsen_gothic.mincho = m;
+    }
+    if let Some(p) = &args.gothic_params {
+        let g: GothicParams = load_preset_params(p)?;
+        bunsen_mincho.gothic = g;
+        bunsen_gothic.gothic = g;
+    }
+
     let raw_cat = fs::read(&args.catalog)
         .map_err(|e| format!("read {}: {e}", args.catalog.display()))?;
     let mut pack: GjShowcasePack = serde_json::from_slice(&raw_cat)
@@ -345,6 +382,17 @@ pub fn run(args: Args) -> Result<(), String> {
             let orig_q = evaluate_kage(&target, &orig_g, &store, style);
             let (orig_ga, orig_gvalid) = gothic_acute_and_valid(&orig_g, &store);
             let orig_cs = evaluate_cross_style(&target, ref_u8.as_deref(), &orig_g, &store);
+            let orig_b_q = evaluate_kage_with_params(&target, &orig_g, &store, bunsen_mincho);
+            let (orig_b_ga, orig_b_gvalid) =
+                gothic_acute_and_valid_with_params(&orig_g, &store, bunsen_gothic);
+            let orig_b_cs = evaluate_cross_style_with_params(
+                &target,
+                ref_u8.as_deref(),
+                &orig_g,
+                &store,
+                bunsen_mincho,
+                bunsen_gothic,
+            );
             let orig_strategy_str = item
                 .strategy
                 .clone()
@@ -473,6 +521,34 @@ pub fn run(args: Args) -> Result<(), String> {
                     }
                     return;
                 }
+                let (b_ga, b_gvalid) =
+                    gothic_acute_and_valid_with_params(&g, &store, bunsen_gothic);
+                let b_cs = evaluate_cross_style_with_params(
+                    &target,
+                    ref_u8.as_deref(),
+                    &g,
+                    &store,
+                    bunsen_mincho,
+                    bunsen_gothic,
+                );
+                if !b_gvalid
+                    || !b_cs.gothic_valid_path
+                    || (!orig_b_cs.gothic_zero_ctr() && b_cs.gothic_zero_ctr())
+                    || (b_ga > orig_b_ga && b_ga > 0)
+                {
+                    if dbg {
+                        eprintln!(
+                            "[dbg] {fig_name} src={src_lbl} -> REJECT(bunsen b_gvalid={} b_ga={}/{} b_gv={} b_gzero={}/{})",
+                            b_gvalid,
+                            b_ga,
+                            orig_b_ga,
+                            b_cs.gothic_valid_path,
+                            b_cs.gothic_zero_ctr(),
+                            orig_b_cs.gothic_zero_ctr(),
+                        );
+                    }
+                    return;
+                }
                 let topo_ok = q.topology.errors() <= orig_q.topology.errors()
                     || (orig_q.naturalness.p0_count > 0
                         && q.naturalness.p0_count == 0
@@ -537,7 +613,8 @@ pub fn run(args: Args) -> Result<(), String> {
                 let hc_promo = orig_q.status != TriageStatus::HighConfidence
                     && q.status == TriageStatus::HighConfidence
                     && q.naturalness.p0_count <= orig_q.naturalness.p0_count
-                    && q.iou + 0.020 >= orig_q.iou;
+                    && (q.iou + 0.020 >= orig_q.iou
+                        || (q.iou >= 0.82 && q.iou + 0.040 >= orig_q.iou));
                 let cand_excess =
                     q.max_extra_blob.saturating_sub(22) + q.max_missing_blob.saturating_sub(18);
                 let orig_excess = orig_q.max_extra_blob.saturating_sub(22)
@@ -578,12 +655,21 @@ pub fn run(args: Args) -> Result<(), String> {
                     let comp_same_p0 = orig_q.component_count == 0
                         && q.component_count > 0
                         && q.iou + 0.015 >= orig_q.iou;
-                    let p1_drop = q.naturalness.p1_count < orig_q.naturalness.p1_count;
+                    let p1_dropped = orig_q
+                        .naturalness
+                        .p1_count
+                        .saturating_sub(q.naturalness.p1_count);
+                    let p1_drop = p1_dropped > 0;
                     let ga_drop = ga < orig_ga;
+                    let p1_slack = if q.iou >= 0.80 {
+                        0.012 + 0.005 * p1_dropped.saturating_sub(1).min(3) as f32
+                    } else {
+                        0.012
+                    };
                     let polish_gain = (p1_drop || ga_drop)
                         && q.naturalness.p1_count <= orig_q.naturalness.p1_count
                         && ga <= orig_ga
-                        && q.iou + 0.012 >= orig_q.iou;
+                        && q.iou + p1_slack >= orig_q.iou;
                     let metric_gain = (ga < orig_ga || q.composite_score > orig_q.composite_score)
                         && q.iou + 0.005 >= orig_q.iou;
                     comp_same_p0 || polish_gain || metric_gain
@@ -895,11 +981,13 @@ pub fn run(args: Args) -> Result<(), String> {
             } else {
                 None
             };
-            let new_gvalid = if changed {
+            let (new_gvalid, new_b_iou, new_b_ga, new_b_gvalid) = if changed {
                 let (wg, _) = parse_kage_lossy(&winner.kage);
-                gothic_acute_and_valid(&wg, &store).1
+                let bq = evaluate_kage_with_params(&target, &wg, &store, bunsen_mincho);
+                let (bga, bgv) = gothic_acute_and_valid_with_params(&wg, &store, bunsen_gothic);
+                (gothic_acute_and_valid(&wg, &store).1, bq.iou, bga, bgv)
             } else {
-                orig_gvalid
+                (orig_gvalid, orig_b_q.iou, orig_b_ga, orig_b_gvalid)
             };
 
             let done = done_ctr.fetch_add(1, Ordering::Relaxed) + 1;
@@ -924,9 +1012,13 @@ pub fn run(args: Args) -> Result<(), String> {
                 new_strategy: Some(winner.strategy),
                 old_q: orig_q,
                 new_q: winner.q,
+                old_b_iou: orig_b_q.iou,
+                new_b_iou,
                 old_ga: orig_ga,
                 new_ga: winner.gothic_acute,
                 new_gvalid,
+                new_b_ga,
+                new_b_gvalid,
                 ref_png_data_url,
             })
         })
@@ -939,15 +1031,25 @@ pub fn run(args: Args) -> Result<(), String> {
     let mut a_p0_glyphs = 0usize;
     let mut b_p0_sum = 0usize;
     let mut a_p0_sum = 0usize;
+    let mut b_p1_sum = 0usize;
+    let mut a_p1_sum = 0usize;
+    let mut b_clean = 0usize;
+    let mut a_clean = 0usize;
     let mut b_hc = 0usize;
     let mut a_hc = 0usize;
+    let mut b_nr = 0usize;
+    let mut a_nr = 0usize;
     let mut b_99 = 0usize;
     let mut a_99 = 0usize;
     let mut b_ga_glyphs = 0usize;
     let mut a_ga_glyphs = 0usize;
     let mut a_ginvalid = 0usize;
+    let mut a_b_ga_glyphs = 0usize;
+    let mut a_b_ginvalid = 0usize;
     let mut b_iou_sum = 0.0f64;
     let mut a_iou_sum = 0.0f64;
+    let mut b_biou_sum = 0.0f64;
+    let mut a_biou_sum = 0.0f64;
     let mut b_topo_err = 0usize;
     let mut a_topo_err = 0usize;
 
@@ -963,11 +1065,23 @@ pub fn run(args: Args) -> Result<(), String> {
         }
         b_p0_sum += o.old_q.naturalness.p0_count;
         a_p0_sum += o.new_q.naturalness.p0_count;
+        b_p1_sum += o.old_q.naturalness.p1_count;
+        a_p1_sum += o.new_q.naturalness.p1_count;
+        if o.old_q.naturalness.p0_count == 0 && o.old_q.naturalness.p1_count == 0 {
+            b_clean += 1;
+        }
+        if o.new_q.naturalness.p0_count == 0 && o.new_q.naturalness.p1_count == 0 {
+            a_clean += 1;
+        }
         if o.old_q.status == TriageStatus::HighConfidence {
             b_hc += 1;
+        } else {
+            b_nr += 1;
         }
         if o.new_q.status == TriageStatus::HighConfidence {
             a_hc += 1;
+        } else {
+            a_nr += 1;
         }
         if o.old_q.component_count > 0 {
             b_99 += 1;
@@ -984,6 +1098,12 @@ pub fn run(args: Args) -> Result<(), String> {
         if !o.new_gvalid {
             a_ginvalid += 1;
         }
+        if o.new_b_ga > 0 {
+            a_b_ga_glyphs += 1;
+        }
+        if !o.new_b_gvalid {
+            a_b_ginvalid += 1;
+        }
         if o.old_q.topology.errors() > 0 {
             b_topo_err += 1;
         }
@@ -992,6 +1112,8 @@ pub fn run(args: Args) -> Result<(), String> {
         }
         b_iou_sum += f64::from(o.old_q.iou);
         a_iou_sum += f64::from(o.new_q.iou);
+        b_biou_sum += f64::from(o.old_b_iou);
+        a_biou_sum += f64::from(o.new_b_iou);
     }
 
     if n <= 30 {
@@ -1030,8 +1152,14 @@ pub fn run(args: Args) -> Result<(), String> {
         "p0_rate_after": a_p0_glyphs as f64 / denom,
         "p0_total_before": b_p0_sum,
         "p0_total_after": a_p0_sum,
+        "p1_total_before": b_p1_sum,
+        "p1_total_after": a_p1_sum,
+        "clean_glyphs_before": b_clean,
+        "clean_glyphs_after": a_clean,
         "high_confidence_before": b_hc,
         "high_confidence_after": a_hc,
+        "needs_review_before": b_nr,
+        "needs_review_after": a_nr,
         "has_99_before": b_99,
         "has_99_after": a_99,
         "has_99_rate_before": b_99 as f64 / denom,
@@ -1039,10 +1167,14 @@ pub fn run(args: Args) -> Result<(), String> {
         "gothic_acute_glyphs_before": b_ga_glyphs,
         "gothic_acute_glyphs_after": a_ga_glyphs,
         "gothic_invalid_after": a_ginvalid,
+        "bunsen_gothic_acute_after": a_b_ga_glyphs,
+        "bunsen_gothic_invalid_after": a_b_ginvalid,
         "topo_err_glyphs_before": b_topo_err,
         "topo_err_glyphs_after": a_topo_err,
         "mean_iou_before": b_iou_sum / denom,
         "mean_iou_after": a_iou_sum / denom,
+        "bunsen_mean_iou_before": b_biou_sum / denom,
+        "bunsen_mean_iou_after": a_biou_sum / denom,
         "elapsed_secs": t0.elapsed().as_secs_f64(),
     });
     println!("{}", serde_json::to_string_pretty(&summary).unwrap());
