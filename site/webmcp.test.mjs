@@ -204,6 +204,7 @@ test("remaining tools dispatch to expected endpoints", async () => {
   await byName.get("compare_publications").execute({ query: "斎", from: "v1", to: "v2" });
   await byName.get("search_characters").execute({ mode: "stroke", stroke_min: 10, stroke_max: 12, charset: "joyo" });
   await byName.get("search_characters").execute({ mode: "radical", radical: 85, stroke: 11, residual: true });
+  await byName.get("search_characters").execute({ mode: "auto", query: "85.11", charset: "joyo" });
 
   assert.equal(
     calls[0].url,
@@ -250,6 +251,10 @@ test("remaining tools dispatch to expected endpoints", async () => {
   assert.equal(
     calls[12].url,
     "https://moji.sorane.dev/api/v1/radicals/85?stroke=11&residual=1&limit=20",
+  );
+  assert.equal(
+    calls[13].url,
+    "https://moji.sorane.dev/api/v1/search?q=85.11&auto=1&charset=joyo&limit=20&offset=0",
   );
 });
 

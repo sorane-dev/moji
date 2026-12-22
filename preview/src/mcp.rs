@@ -1,7 +1,6 @@
 //! Public read-only Streamable HTTP MCP server at `POST /mcp/search`.
 
 use moji_search_core::charset::{charset_mask, parse_charset_values};
-use moji_search_core::detect::{DetectedQuery, detect_query};
 use moji_search_core::radicals::search_radicals;
 use serde_json::{Value, json};
 use worker::{D1Database, Method, Request, Response, Result};
@@ -15,12 +14,12 @@ fn tool_defs() -> Value {
     json!([
         {
             "name": "lookup_kanji",
-            "description": "Look up a character, codepoint (U+XXXX), IVS, MJ, or GJ figure code with relations, readings, meanings, and provenance.",
+            "description": "Look up a character, codepoint (U+XXXX), IVS, MJ, or GJ figure code with relations, readings, meanings, IDS/components, and provenance.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" } } }
         },
         {
             "name": "search_kanji",
-            "description": "Search characters by reading (hiragana/katakana) or English meaning with optional charset filter.",
+            "description": "Auto-detecting search across readings, meanings, stroke counts/ranges (e.g. 10-12), radical+strokes (e.g. 85.11, さんずい 13), codepoint ranges (U+4E00..U+4E50), IDS, dict/admin codes, and multi-kanji comparison.",
             "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 100 } } }
         },
         {
@@ -194,13 +193,8 @@ async fn call_tool(
                 Err(e) => return Ok(Err(e)),
             };
             let limit = arg_u32(args, "limit", 50, 1, 100);
-            let res = match detect_query(q) {
-                DetectedQuery::Meaning(_) => {
-                    search_api::query_meaning_list(db, pub_key, q, mask, limit, 0).await?
-                }
-                _ => search_api::query_reading_list(db, pub_key, q, None, mask, None, limit, 0).await?,
-            };
-            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
+            let res = search_api::auto_search_json(db, pub_key, q, mask, None, limit, 0).await?;
+            Ok(Ok(res))
         }
         "get_variants" => {
             let Some(q) = arg_str(args, "query") else {

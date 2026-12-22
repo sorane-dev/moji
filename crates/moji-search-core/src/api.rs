@@ -154,6 +154,17 @@ fn is_zero_u64(v: &u64) -> bool {
     *v == 0
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentElementRow {
+    pub element_value: String,
+    pub scheme: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unicode_value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub char_text: Option<String>,
+    pub license_layer: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CharacterDetailResponse {
     pub publication_key: String,
@@ -172,6 +183,10 @@ pub struct CharacterDetailResponse {
     pub reverse_shrinkmaps: Vec<ShrinkmapRow>,
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub reverse_shrinkmap_total: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ids_strings: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub components: Vec<ComponentElementRow>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hans_hant: Vec<HansHantRow>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -215,6 +230,10 @@ pub struct ComponentCharRow {
     pub parent_namespace: String,
     pub parent_value: String,
     pub scheme: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unicode_value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub char_text: Option<String>,
     pub license_layer: String,
 }
 

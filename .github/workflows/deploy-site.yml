@@ -173,6 +173,9 @@ jobs:
               verify_page '/search?q=85.11' '部首「' &&
               verify_page '/search?q=10-12' '10〜12画の漢字' &&
               verify_page '/search?q=U%2B4E00..U%2B4E10' '符号範囲 U+4E00–U+4E10 の文字' &&
+              curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=85.11&auto=1" |
+                jq --exit-status '.mode == "list" and .detected.kind == "radical_stroke" and (.results | length) > 0' &&
+              verify_page '/components?elements=%E6%9C%A8%2C%E7%9B%AE' 'data-bunsen-glyph' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&

@@ -7,6 +7,7 @@
 const LAYERS = ["all", "base", "mj-cc-by-sa"];
 const READING_TYPES = ["on", "kun", "pinyin", "jyutping", "hangul", "hanviet", "tang", "bopomofo"];
 const SEARCH_MODES = [
+  "auto",
   "reading",
   "meaning",
   "stroke",
@@ -344,6 +345,13 @@ export function createMojiTools(options = {}) {
         const version = readOptionalString(args, "version", 80);
 
         switch (mode) {
+          case "auto":
+            if (!query) throw new TypeError("query is required for mode=auto");
+            return request(
+              "/api/v1/search",
+              { q: query, auto: "1", charset, layer, limit, offset, version },
+              execOptions,
+            );
           case "reading":
             if (!query) throw new TypeError("query is required for mode=reading");
             return request(

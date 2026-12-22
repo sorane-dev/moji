@@ -834,6 +834,82 @@ fn render_rich_detail_panels(
         out.push_str("</section>");
     }
 
+    // 5b. 字形構成（IDS・MJ 構成部品）
+    if !rich.ids_strings.is_empty() || !rich.components.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>字形構成（IDS・構成部品）</h2>");
+        if !rich.ids_strings.is_empty() {
+            out.push_str("<h3>IDS 構造記述列</h3><div class=\"chip-list\">");
+            for ids in &rich.ids_strings {
+                let mut ser = url::form_urlencoded::Serializer::new(String::from("/components?"));
+                ser.append_pair("q", ids);
+                if let Some(ver) = linked_version {
+                    ser.append_pair("version", ver);
+                }
+                let _ = write!(
+                    out,
+                    "<a class=\"reading-chip\" href=\"{}\" title=\"この IDS を含む文字を検索\">{}</a> {}",
+                    escape(&ser.finish()),
+                    glyph_span(ids),
+                    copy_button(ids, "コピー"),
+                );
+            }
+            out.push_str("</div>");
+        }
+        if !rich.components.is_empty() {
+            out.push_str("<h3>構成部品（クリックで部品逆引き）</h3><ul class=\"members\">");
+            for comp in &rich.components {
+                let mut ser = url::form_urlencoded::Serializer::new(String::from("/components?"));
+                ser.append_pair("elements", &comp.element_value);
+                ser.append_pair("scheme", &comp.scheme);
+                if let Some(ver) = linked_version {
+                    ser.append_pair("version", ver);
+                }
+                let glyph_html = comp
+                    .char_text
+                    .as_deref()
+                    .map(|ch| format!("{} ", glyph_span(ch)))
+                    .unwrap_or_default();
+                let u_note = comp
+                    .unicode_value
+                    .as_deref()
+                    .map(|u| format!(" · {u}"))
+                    .unwrap_or_default();
+                let _ = write!(
+                    out,
+                    "<li><a class=\"identifier\" href=\"{}\" title=\"{} を含む文字を検索\">{}{}</a> <small>{}{}</small></li>",
+                    escape(&ser.finish()),
+                    escape(&comp.element_value),
+                    glyph_html,
+                    escape(&comp.element_value),
+                    escape(&comp.scheme),
+                    escape(&u_note),
+                );
+            }
+            out.push_str("</ul>");
+            let mj_elems: Vec<&str> = rich
+                .components
+                .iter()
+                .filter(|c| c.scheme == "mjdc")
+                .map(|c| c.element_value.as_str())
+                .take(4)
+                .collect();
+            if mj_elems.len() >= 2 {
+                let mut ser = url::form_urlencoded::Serializer::new(String::from("/components?"));
+                ser.append_pair("elements", &mj_elems.join(","));
+                ser.append_pair("scheme", "mjdc");
+                if let Some(ver) = linked_version {
+                    ser.append_pair("version", ver);
+                }
+                let _ = write!(
+                    out,
+                    "<p class=\"secondary\"><a class=\"tool-link\" href=\"{}\">これらの部品をすべて含む文字を探す（AND 逆引き）</a></p>",
+                    escape(&ser.finish()),
+                );
+            }
+        }
+        out.push_str("</section>");
+    }
+
     // 6. 繁簡対応・混同字
     if !rich.hans_hant.is_empty() || !rich.confusables.is_empty() {
         out.push_str("<section class=\"panel\"><h2>繁簡対応・混同字</h2>");
@@ -1486,20 +1562,36 @@ pub(super) fn render_components(
         if list.results.is_empty() {
             out.push_str("<p class=\"secondary\">該当する図形はありませんでした。</p>");
         } else {
+            if !view.editorial {
+                out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
+                    </div></div>");
+            }
             out.push_str("<ul class=\"members\">");
             for item in &list.results {
-                let mut href = detail_path(&item.parent_value);
+                let target_id = item.unicode_value.as_deref().unwrap_or(&item.parent_value);
+                let mut href = detail_path(target_id);
                 if let Some(ver) = linked_version {
                     href = url::form_urlencoded::Serializer::new(format!("{href}?"))
                         .append_pair("version", ver)
                         .finish();
                 }
+                let display = match item.char_text.as_deref() {
+                    Some(ch) => format!("{} <small>{}</small>", glyph_span(ch), escape(&item.parent_value)),
+                    None => escape(&item.parent_value),
+                };
+                let meta = match item.unicode_value.as_deref() {
+                    Some(u) if u != item.parent_value => format!("{u} · {}", item.license_layer),
+                    _ => item.license_layer.clone(),
+                };
                 let _ = write!(
                     out,
-                    "<li><a class=\"identifier\" href=\"{}\">{}</a> <small>{}</small></li>",
+                    "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{display}</a> <small>{}</small></li>",
                     escape(&href),
-                    escape(&item.parent_value),
-                    escape(&item.license_layer)
+                    escape(target_id),
+                    escape(&meta)
                 );
             }
             out.push_str("</ul>");
@@ -1509,6 +1601,7 @@ pub(super) fn render_components(
 
     out.push_str("</main>");
     out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(char_actions_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out

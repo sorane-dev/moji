@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use moji_search_core::api::{
     AdminCodeRow, CharacterDetailResponse, CharacterSummary, ClaimProvenanceResponse,
-    CodemapBlockRow, ComponentCharRow, ConfusableRow, DictRefRow, GraphEdge, GraphNode,
-    GraphSubgraphResponse, HansHantRow, HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow,
+    CodemapBlockRow, ComponentCharRow, ComponentElementRow, ConfusableRow, DictRefRow, GraphEdge,
+    GraphNode, GraphSubgraphResponse, HansHantRow, HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow,
     MeaningRow, PublicationDiffResponse, PublicTableInfo, RadicalRow, RadicalSummaryRow,
     ReadingRow, RelationRow, SearchListResponse, ShrinkmapLookupResponse, ShrinkmapRow,
     StatsResponse, SuggestItem, SuggestResponse, TextCheckItem, TextCheckResponse,
@@ -412,6 +412,97 @@ pub(super) async fn build_rich_detail(
     .pop()
     .map(|r| r.sequence);
 
+    #[derive(Deserialize)]
+    struct IdsStrRow {
+        ids_string: String,
+    }
+    let lc_ids = layer_clause("s", layer);
+    let ids_strings: Vec<String> = rows::<IdsStrRow>(
+        db,
+        &format!(
+            "SELECT s.ids_string
+             FROM search_ids s
+             JOIN identifiers i ON i.id = s.identifier_id
+             WHERE s.publication_key = ?1 AND i.namespace_key = ?2 AND i.value = ?3{lc_ids}
+             ORDER BY s.ids_string
+             LIMIT 12"
+        ),
+        &[publication_key, id.namespace, &id.value],
+    )
+    .await?
+    .into_iter()
+    .map(|r| r.ids_string)
+    .collect();
+
+    // Fetch component elements for MJ figure or Unicode character (via its MJ admin_codes)
+    let parent_mj_codes: Vec<String> = if id.namespace == "mj" {
+        vec![id.value.clone()]
+    } else if id.namespace == "unicode" {
+        admin_codes
+            .iter()
+            .filter(|a| a.system == "mj" && a.value.starts_with("MJ"))
+            .map(|a| a.value.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .take(6)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut components: Vec<ComponentElementRow> = Vec::new();
+    if !parent_mj_codes.is_empty() {
+        #[derive(Deserialize)]
+        struct RawCompElem {
+            element_value: String,
+            scheme: String,
+            license_layer: String,
+        }
+        let lc_sc = layer_clause("sc", layer);
+        let placeholders = (0..parent_mj_codes.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut args: Vec<&str> = Vec::with_capacity(parent_mj_codes.len() + 1);
+        args.push(publication_key);
+        for code in &parent_mj_codes {
+            args.push(code.as_str());
+        }
+        let raw_elems = rows::<RawCompElem>(
+            db,
+            &format!(
+                "SELECT DISTINCT ie.value AS element_value, sc.scheme, sc.license_layer
+                 FROM search_components sc
+                 JOIN identifiers ip ON ip.id = sc.parent_id
+                 JOIN identifiers ie ON ie.id = sc.element_id
+                 WHERE sc.publication_key = ?1 AND ip.namespace_key = 'mj'
+                   AND ip.value IN ({placeholders}){lc_sc}
+                 ORDER BY sc.scheme, ie.value
+                 LIMIT 40"
+            ),
+            &args,
+        )
+        .await?;
+        let elem_codes: Vec<String> = raw_elems
+            .iter()
+            .filter(|e| e.element_value.starts_with("MJ"))
+            .map(|e| e.element_value.clone())
+            .collect();
+        let resolved_map = resolve_mj_figures_to_unicode(db, publication_key, &elem_codes).await?;
+        for e in raw_elems {
+            let (unicode_value, char_text) = resolved_map
+                .get(&e.element_value)
+                .map(|(u, ch)| (Some(u.clone()), Some(ch.clone())))
+                .unwrap_or((None, None));
+            components.push(ComponentElementRow {
+                element_value: e.element_value,
+                scheme: e.scheme,
+                unicode_value,
+                char_text,
+                license_layer: e.license_layer,
+            });
+        }
+    }
+
     let attribution = fetch_attributions(db, publication_key, layer).await?;
     let rel_rows = relations
         .into_iter()
@@ -446,6 +537,8 @@ pub(super) async fn build_rich_detail(
         shrinkmaps,
         reverse_shrinkmaps,
         reverse_shrinkmap_total,
+        ids_strings,
+        components,
         hans_hant,
         confusables,
         stroke_sequence,
@@ -454,6 +547,105 @@ pub(super) async fn build_rich_detail(
         variant_edges,
         attribution,
     })
+}
+
+/// Batch-resolves MJ figure codes (`MJxxxxxx`) to `(unicode_value, char_text)` using
+/// `search_admin_codes` (base Unicode scalar) with `search_ivd_sequences` (IVS) fallback.
+async fn resolve_mj_figures_to_unicode(
+    db: &D1Database,
+    publication_key: &str,
+    figures: &[String],
+) -> Result<BTreeMap<String, (String, String)>> {
+    let unique: Vec<String> = figures
+        .iter()
+        .filter(|f| f.starts_with("MJ"))
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut resolved: BTreeMap<String, (String, String)> = BTreeMap::new();
+    if unique.is_empty() {
+        return Ok(resolved);
+    }
+
+    #[derive(Deserialize)]
+    struct MjCharRow {
+        figure: String,
+        ident: String,
+        char_text: Option<String>,
+    }
+    for chunk in unique.chunks(40) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for f in chunk {
+            args.push(f.as_str());
+        }
+        let sql = format!(
+            "SELECT a.value AS figure, i.value AS ident, c.char_text
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             LEFT JOIN search_characters c
+               ON c.publication_key = a.publication_key AND c.identifier_id = a.identifier_id
+             WHERE a.publication_key = ?1 AND a.system = 'mj' AND i.namespace_key = 'unicode'
+               AND a.value IN ({placeholders})
+             ORDER BY c.jis_level, c.codepoint"
+        );
+        for r in rows::<MjCharRow>(db, &sql, &args).await? {
+            if resolved.contains_key(&r.figure) {
+                continue;
+            }
+            let ch = r.char_text.or_else(|| parse_u_plus_sequence(&r.ident));
+            if let Some(text) = ch {
+                resolved.insert(r.figure, (r.ident, text));
+            }
+        }
+    }
+
+    let missing: Vec<String> = unique
+        .into_iter()
+        .filter(|f| !resolved.contains_key(f))
+        .collect();
+    #[derive(Deserialize)]
+    struct MjIvdRow {
+        figure_code: String,
+        base_cp: u32,
+        vs_cp: u32,
+    }
+    for chunk in missing.chunks(40) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for f in chunk {
+            args.push(f.as_str());
+        }
+        let sql = format!(
+            "SELECT figure_code, base_cp, vs_cp
+             FROM search_ivd_sequences
+             WHERE publication_key = ?1 AND figure_code IN ({placeholders})
+             ORDER BY base_cp, vs_cp"
+        );
+        for r in rows::<MjIvdRow>(db, &sql, &args).await? {
+            if resolved.contains_key(&r.figure_code) {
+                continue;
+            }
+            if let (Some(b), Some(v)) = (char::from_u32(r.base_cp), char::from_u32(r.vs_cp)) {
+                let mut text = String::new();
+                text.push(b);
+                text.push(v);
+                let ident = format!("U+{:04X} U+{:04X}", r.base_cp, r.vs_cp);
+                resolved.insert(r.figure_code, (ident, text));
+            }
+        }
+    }
+
+    Ok(resolved)
 }
 
 /// Computes the exclusive lexicographical upper bound for a UTF-8 prefix range scan
@@ -1861,7 +2053,22 @@ pub(super) async fn query_components_characters(
          LIMIT {limit} OFFSET {offset}"
     );
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let results = rows::<ComponentCharRow>(db, &sql, &arg_refs).await?;
+    let mut results = rows::<ComponentCharRow>(db, &sql, &arg_refs).await?;
+    let mj_parents: Vec<String> = results
+        .iter()
+        .filter(|r| r.parent_namespace == "mj")
+        .map(|r| r.parent_value.clone())
+        .collect();
+    let resolved = resolve_mj_figures_to_unicode(db, publication_key, &mj_parents).await?;
+    for row in &mut results {
+        if let Some((u, ch)) = resolved.get(&row.parent_value) {
+            row.unicode_value = Some(u.clone());
+            row.char_text = Some(ch.clone());
+        } else if row.parent_namespace == "unicode" {
+            row.unicode_value = Some(row.parent_value.clone());
+            row.char_text = parse_u_plus_sequence(&row.parent_value);
+        }
+    }
     let attribution = fetch_attributions(db, publication_key, None).await?;
     Ok(SearchListResponse {
         publication_key: publication_key.to_owned(),
@@ -3355,4 +3562,322 @@ pub(super) async fn query_shrinkmaps_for_id(
         attribution,
     })
 }
+
+/// Unified auto-detecting JSON search (`GET /api/v1/search?q=...&auto=1`).
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn auto_search_json(
+    db: &D1Database,
+    publication_key: &str,
+    raw_query: &str,
+    mask: u32,
+    layer: Option<LicenseLayer>,
+    limit: u32,
+    offset: u32,
+) -> Result<serde_json::Value> {
+    let query = raw_query.trim();
+    let detected = detect_query(query);
+    match detected.clone() {
+        DetectedQuery::ReadingOrRadical(ref kana) => {
+            let matched_radicals: Vec<_> = search_radicals(kana).into_iter().map(|r| r.to_row()).collect();
+            let list = query_reading_list(db, publication_key, kana, None, mask, layer, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "matched_radicals": matched_radicals,
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::ReadingStroke { ref reading, stroke } => {
+            let list = query_reading_stroke_list(
+                db, publication_key, reading, stroke, None, mask, layer, limit, offset,
+            )
+            .await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::RadicalStroke {
+            radical,
+            stroke,
+            is_residual,
+        } => {
+            let list = query_radical_stroke_list(
+                db, publication_key, radical, stroke, is_residual, mask, limit, offset,
+            )
+            .await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Stroke(n) => {
+            let list = query_stroke_list(db, publication_key, n, mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::StrokeRange { min, max } => {
+            let list = query_stroke_range_list(db, publication_key, min, max, mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::CodepointRange { start, end } => {
+            let list = query_codepoint_range_list(db, publication_key, start, end, mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Bopomofo(ref bpmf) => {
+            let list = query_reading_list(db, publication_key, bpmf, Some("bopomofo"), mask, layer, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Meaning(ref eng) => {
+            let matched_radicals: Vec<_> = search_radicals(eng).into_iter().map(|r| r.to_row()).collect();
+            let list = query_meaning_list(db, publication_key, eng, mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "matched_radicals": matched_radicals,
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::DictRef {
+            ref dict,
+            ref reference,
+        } => {
+            let list = query_dict_list(db, publication_key, dict, reference, mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::AdminCode {
+            ref system,
+            ref value,
+        } => {
+            let list = query_code_list(db, publication_key, Some(system), Some(value), mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Koseki(ref code) => {
+            let list = query_code_list(db, publication_key, Some("koseki"), Some(code), mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Toki(ref code) => {
+            let list = query_code_list(db, publication_key, Some("toki"), Some(code), mask, limit, offset).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "list",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::Ids(ref expr) => {
+            let list = query_ids_list(db, publication_key, expr, false, limit).await?;
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "ids",
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))
+        }
+        DetectedQuery::MultiKanji(ref pairs) => {
+            let mut items = Vec::new();
+            for &(base, vs) in pairs.iter().take(12) {
+                let id_str = match vs {
+                    Some(v) => format!("U+{base:04X} U+{v:04X}"),
+                    None => format_codepoint(base),
+                };
+                if let Some(cid) = identifier(&id_str, None) {
+                    let base_det = super::detail(
+                        db,
+                        publication_key,
+                        Identifier {
+                            namespace: cid.namespace,
+                            value: cid.value.clone(),
+                        },
+                    )
+                    .await?;
+                    let rich = build_rich_detail(
+                        db,
+                        publication_key,
+                        &cid,
+                        layer,
+                        base_det.relations,
+                        base_det.cluster,
+                    )
+                    .await?;
+                    items.push(rich);
+                }
+            }
+            Ok(serde_json::json!({
+                "publication_key": publication_key,
+                "query": query,
+                "detected": detected,
+                "mode": "compare",
+                "count": items.len(),
+                "items": items,
+            }))
+        }
+        _ => {
+            let resolved_q = match &detected {
+                DetectedQuery::Codepoint { cp, .. } => format_codepoint(*cp),
+                _ => query.to_owned(),
+            };
+            if let Some(cid) = identifier(&resolved_q, None) {
+                let base_det = super::detail(
+                    db,
+                    publication_key,
+                    Identifier {
+                        namespace: cid.namespace,
+                        value: cid.value.clone(),
+                    },
+                )
+                .await?;
+                let rich = build_rich_detail(
+                    db,
+                    publication_key,
+                    &cid,
+                    layer,
+                    base_det.relations,
+                    base_det.cluster,
+                )
+                .await?;
+                Ok(serde_json::json!({
+                    "publication_key": publication_key,
+                    "query": query,
+                    "detected": detected,
+                    "mode": "detail",
+                    "detail": rich,
+                }))
+            } else {
+                let list = query_reading_list(db, publication_key, query, None, mask, layer, limit, offset).await?;
+                Ok(serde_json::json!({
+                    "publication_key": publication_key,
+                    "query": query,
+                    "detected": detected,
+                    "mode": "list",
+                    "total": list.total,
+                    "count": list.count,
+                    "limit": list.limit,
+                    "offset": list.offset,
+                    "results": list.results,
+                    "attribution": list.attribution,
+                }))
+            }
+        }
+    }
+}
+
 

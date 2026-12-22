@@ -386,13 +386,15 @@ flowchart TD
 
 | パス | 用途 | インデックス制御（SEO） |
 | --- | --- | --- |
-| `/search` | 統合検索・手書きタブ・`?q=`・`?charset=`・`?version=` | `noindex` |
-| `/char/:id` | 文字・IVS・MJ/GJ 図形名の正規詳細 URL（例: `/char/GJ000001`, `/char/U%2B36A2%20U%2BE0100`） | 現在版は `canonical` を付与、明示 `version=` 指定時は `noindex` |
-| `/components` | 部品・IDS 逆引き | `index`（クエリ付きは `noindex`） |
+| `/search` | 統合検索（自動判別・複数字比較・手書きタブ・`?q=`・`?charset=`・`?version=`・リアルタイムサジェスト） | `noindex` |
+| `/char/:id` | 文字・IVS・MJ/GJ 図形名の正規詳細 URL（属性・IDS/構成部品・順引き/逆引き縮退・異体字グラフ・出典） | 現在版は `canonical` を付与、明示 `version=` 指定時は `noindex` |
+| `/radicals` | 康熙 214 部首インタラクティブ一覧（画数別・和名/英名フィルタ・規格絞り込み） | `index`（クエリ付きは `noindex`） |
+| `/check` | 文字列一括チェック（最大 200 トークン・IVS 対応）・JIS X 0213 縮退プレビュー | `noindex` |
+| `/components` | 部品・IDS 逆引き（実字形＋文選フォント表示対応） | `index`（クエリ付きは `noindex`） |
 | `/handwriting` | 手書き検索画面 | `index` |
 | `/hentaigana` | 変体仮名検索画面 | `index` |
-| `/codemap` | コードマップ・収録率可視化 | `index` |
-| `/internals` | 統計・スキーマ・読み取り専用 SQL / Cypher 探索 | `noindex` |
+| `/codemap` | コードマップ・収録率可視化＆ブロック別文字ブラウザ（`?block=`） | `index`（クエリ付きは `noindex`） |
+| `/internals` | 統計・スキーマ・読み取り専用 SQL / ブラウザ Relate Cypher 探索 | `noindex` |
 | `/sitemap.xml` | 現在の公開版の文字・MJ/GJ 図形サイトマップ | — |
 
 ### 7.2 REST API 仕様（`/api/v1/*`）
@@ -401,51 +403,60 @@ flowchart TD
 
 | `moji` `/api/v1/*` | 対応する `gjs` `/api/*` | 主なパラメータ・備考 |
 | --- | --- | --- |
-| `GET /api/v1/search` | `/api/lookup`, 自動判別検索 | `q`, `charset`, `version`, `limit`, `offset`（既存プレビューと互換維持） |
-| `GET /api/v1/characters/:id` | `/api/lookup/:query` | `variants=true`, `hops=1..5`, `version` |
-| `GET /api/v1/search/reading` | `/api/search/reading` | `q`, `type`, `charset`, `limit`, `offset`（ランク・`total` 返却） |
+| `GET /api/v1/search` | `/api/lookup`, 自動判別検索 | `q`, `auto=1`（自動判別統一 JSON）, `charset`, `layer`, `version`, `limit`, `offset`（`auto` 省略時は単一識別子互換） |
+| `GET /api/v1/characters/:id` | `/api/lookup/:query` | `layer`, `version`（属性・読み・意味・IDS/部品・順/逆縮退・異体字・混同字・繁簡・来歴） |
+| `GET /api/v1/check` | 新規 | `text`（最大 200 トークン・IVS 対応）, `layer`, `version`（JIS X 0213 判定・縮退プレビュー） |
+| `GET /api/v1/suggest` | 新規 | `q`, `limit`（1..20）, `version`（リアルタイム検索候補） |
+| `GET /api/v1/search/reading` | `/api/search/reading` | `q`, `type`, `charset`, `limit`, `offset`（完全 > 前方 > 部分一致ランク・`total` 返却） |
 | `GET /api/v1/search/meaning` | `/api/search/meaning` | `q`, `charset`, `limit`, `offset` |
-| `GET /api/v1/search/stroke` | `/api/search/stroke` | `count` (1..64), `charset`, `limit` |
-| `GET /api/v1/search/reading-stroke` | `/api/search/reading-stroke` | `reading`, `stroke`, `type`, `charset`, `limit` |
-| `GET /api/v1/search/dict` | `/api/search/dict` | `dict`, `ref`, `charset`, `limit` |
+| `GET /api/v1/search/stroke` | `/api/search/stroke` | `count` (1..64) または `min`・`max` レンジ, `charset`, `limit`, `offset` |
+| `GET /api/v1/search/reading-stroke` | `/api/search/reading-stroke` | `reading`, `stroke`, `type`, `charset`, `limit`, `offset` |
+| `GET /api/v1/search/dict` | `/api/search/dict` | `dict`, `ref`, `charset`, `limit`, `offset` |
 | `GET /api/v1/search/code` | `/api/search/code` | `system`, `value`, `charset`, `limit`, `offset` |
 | `GET /api/v1/search/ids` | `/api/search/ids` | `q`, `match` (`contains`/`exact`), `limit` |
-| `GET /api/v1/radicals/:number` | `/api/radical/:number` | `charset`, `limit` |
+| `GET /api/v1/radicals` | 新規 | `stroke` (1..17), `charset`（康熙 214 部首＋収録字数一覧） |
+| `GET /api/v1/radicals/:number` | `/api/radical/:number` | `stroke`, `residual=1`, `charset`, `limit`, `offset` |
 | `GET /api/v1/radicals/search` | `/api/radicals/search` | `q` |
 | `GET /api/v1/components/search` | `/api/components/search` | `q`, `scheme` (`mjdc`/`cns`), `limit` |
-| `GET /api/v1/components/:id/characters` | `/api/components/:cp/characters` | 複数部品 AND 対応 |
+| `GET /api/v1/components/:id/characters` | `/api/components/:cp/characters` | 漢字/`U+`/MJ 図形 ID の複数部品 AND 対応（実字形・Unicode 符号を解決返却） |
 | `GET /api/v1/variants/:id` | `/api/variants/:query` | `version`（クラスタ・代表字・根拠） |
 | `GET /api/v1/variants/:id/edges` | `/api/cluster-edges/:query` | `version`（ノード・辺・別字制約） |
+| `GET /api/v1/graph/variants` | 新規 | `id`, `hops` (1..3), `layer`, `version`（異体字サブグラフ） |
+| `GET /api/v1/graph/path` | 新規 | `from`, `to`, `hops` (1..4), `layer`, `version`（根拠付き最短経路・別字分離判定） |
+| `GET /api/v1/shrinkmaps/:id` | 新規 | `layer`, `limit`（順引き・逆引き縮退マップ＋総件数） |
+| `GET /api/v1/diff` | 新規 | `q`, `from`, `to`（2 公開版間の関係・クラスタ差分） |
 | `GET /api/v1/ivd/collections` | `/api/ivd/collections` | — |
 | `GET /api/v1/ivd/search` | `/api/ivd/search` | `q`（図形名・CID・符号列） |
 | `GET /api/v1/hentaigana` | `/api/hentaigana` | `sound`, `source_kanji` |
 | `GET /api/v1/hentaigana/:codepoint` | `/api/hentaigana/lookup/:cp` | — |
-| `GET /api/v1/codemap/*` | `/api/codemap/*` | 事前集計 JSON 配信 |
+| `GET /api/v1/codemap/coverage` | `/api/codemap/*` | Unicode ブロック別収録集計 |
+| `GET /api/v1/codemap/blocks/:id` | 新規 | `charset`, `limit`, `offset`（ブロック内文字一覧） |
 | `GET /api/v1/stats` | `/api/stats` | `version` |
 | `GET /api/v1/tables`, `GET /api/v1/query` | 同左 | 許可リスト制・読み取り専用・最大 1,000 行 |
-| `GET /api/v1/font/subset` | `/api/font/subset` | 既定フォントを Bunsen 系（CC0 1.0）へ移行。`X-Font-License` ヘッダ付与 |
+| `GET /api/v1/font/subset` | `/api/font/subset` | `text`, `style=mincho\|gothic`（文選フォント、`X-Font-License: SIL-OFL-1.1` ヘッダ付与） |
 | `GET /api/v1/versions` | 新規 | 公開版一覧と現在の `active` 版 |
 | `GET /api/v1/claims/:id` | 新規 | 記載の原文・原本ハッシュ・位置・採否履歴 |
 
 ### 7.3 フォント描画・サブセット方針
 
-- UI 表示および文字詳細・比較では **Bunsen Mincho / Gothic / Ext / PUP（CC0 1.0）** を第一選択とする。
+- UI 表示および文字詳細・比較では **Bunsen Mincho / Gothic / Ext / PUP（SIL OFL 1.1）** を第一選択とする。
 - 個別字形プレビューはビルド済み KAGE SVG または Pure Rust `moji-kage-engine` WASM を利用し、GPL-3.0 の `@kurgm/kage-engine` をサーバー側に抱え込まない。
-- 動的サブセットが必要な場合は Rust WASM サブセッタ＋R2 キャッシュ（版付きキー）で WOFF2 を配信し、`X-Font-Id` / `X-Font-License` ヘッダを必ず返す。
+- 動的サブセットが必要な場合は Rust WASM サブセッタ＋R2 キャッシュ（版付きキー、`bunsen-v0.9.0` → `bunsen-v0.7.0` 自動フォールバック）で WOFF2 を配信し、`X-Font-Id` / `X-Font-Version` / `X-Font-License: SIL-OFL-1.1` ヘッダを必ず返す。
 
-### 7.4 MCP サーバー仕様（URL 分離）
+### 7.4 MCP サーバー仕様（URL 分離）＆ WebMCP
 
-`gjs` が提供していた 17 ツールをすべてカバーしたうえで、`moji` の台帳・Relate グラフならではのツールを追加します。
+`gjs` が提供していた 17 ツールをすべてカバーしたうえで、`moji` の台帳・縮退チェック・版間差分ツールを追加しています。
 
 - **エンドポイント配置（確定）**: [`site/worker.mjs`](../site/worker.mjs) で用途別に URL を分離します。
-  - **`/mcp/search`**: 漢字検索 MCP（Streamable HTTP）
+  - **`/mcp/search`**: 漢字検索 MCP（Streamable HTTP、全 **21 ツール**）
   - **`/mcp/reviews`**: 既存の KAGE 共同検査 MCP（[`site/review-mcp.mjs`](../site/review-mcp.mjs)）
-- **`gjs` 相当ツール（17）**: `lookup_kanji`, `search_kanji`, `get_variants`, `list_by_radical`, `search_by_stroke`, `search_reading_stroke`, `search_by_dict`, `search_by_code`, `search_by_ids`, `search_radical_name`, `get_cluster_edges`, `search_hentaigana`, `database_stats`, `query_database`, `lookup_ivs`, `search_ivs`, `list_ivd_collections`
-- **`moji` / Relate 追加ツール（4）**:
+- **`gjs` 相当ツール（17）**: `lookup_kanji`, `search_kanji`（自動判別対応）, `get_variants`, `list_by_radical`（画数・残画対応）, `search_by_stroke`（単一・レンジ対応）, `search_reading_stroke`, `search_by_dict`, `search_by_code`, `search_by_ids`, `search_radical_name`, `get_cluster_edges`, `search_hentaigana`, `database_stats`, `query_database`, `lookup_ivs`, `search_ivs`, `list_ivd_collections`
+- **`moji` 追加ツール（4）**:
   - `explain_variant_path`: 2 文字間の異体字経路と各辺の根拠・別字制約を説明
   - `get_claim_provenance`: 指定 `claim_id` の原資料・ハッシュ・位置・レビュー履歴を取得
+  - `check_text`: 文字列一括チェック（最大 200 トークン・IVS 対応）と JIS X 0213 縮退プレビュー
   - `compare_publications`: 2 つの公開版間での関係・クラスタ差分を取得
-  - `query_graph_cypher`: Relate バックエンド（ローカル CLI または WASM）に対する読み取り専用 Cypher 実行（行数・時間制限付き）
+- **WebMCP（[`site/public/search/webmcp.mjs`](../site/public/search/webmcp.mjs)）**: 公開検索ページ上で読み取り専用 **11 ツール**（`lookup_character`, `search_characters`（`mode=auto` 含む 9 モード）, `get_variant_graph`, `explain_variant_path`, `search_components`, `search_hentaigana`, `search_ivs`, `get_claim_provenance`, `get_database_stats`, `check_text`, `compare_publications`）およびフォーム宣言ツール 4 種を登録。
 
 ### 7.5 CLI 仕様（`moji-search`）
 
@@ -515,6 +526,7 @@ moji-search eval-diff     --baseline-db <gjs.db> --baseline-clusters <clusters.c
 | **Phase 1: コア検索 MVP** | `moji-search-core`、`moji-search-ingest`、D1 公開検索索引、Rust Worker `/api/v1/*` コア検索・`/search`・`/char/:id` | **完了**（単体・統合テスト・Clippy・WASM・スモーク検証済み） |
 | **Phase 2: 部品・グラフ・Relate 統合** | `/components`（IDS / `mjdc`）、`export-relate`、`eval-diff`、`/mcp/search` と `/mcp/reviews` 分離、ブラウザ Web Worker WASM クライアント | **完了**（`relate-worker.test.mjs`・MCP・CLI 検証済み） |
 | **Phase 3: 補助機能・切替完了** | `/handwriting`、`/hentaigana`、`/codemap`、`/internals`＋読み取り専用 SQL バリデータ、MCP 19 ツール、[`site/public/index.html`](../site/public/index.html)・[`site/worker.mjs`](../site/worker.mjs)・[`README.md`](../README.md) の `gjs-9w9.pages.dev` 参照撤去 | **完了・全量監査済み**（[全量ビルド・差分監査レポート](kanji-search-full-build-audit.md)） |
+| **Phase 4: 検索体験・高度照会・運用強化（Waves 1–4）** | `/char/:id` 充実（IDS/部品逆引き・順/逆縮退・文選明朝/ゴシック切替・KAGE Studio/Fit-Gap 導線）、`/check` 文字列一括チェック、`/radicals` 214 部首チャート、`/codemap?block=` ブロック探索、`/api/v1/suggest` サジェスト、`/api/v1/search?auto=1` 統一自動判別、`/api/v1/diff`、部首＋画数・画数レンジ・符号範囲検索、MCP 21 / WebMCP 11 ツール、Ingest 品質強化（`kJapanese`・複合頻度・Mozc 分離・混同字） | **完了**（PR #134〜#137） |
 
 ### 10.2 確定した設計方針と Phase 0 検証事項
 
