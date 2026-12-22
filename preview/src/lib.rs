@@ -939,34 +939,13 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 ))?);
             }
             DetectedQuery::MultiKanji(ref pairs) => {
-                let mut items = Vec::new();
-                for &(base, vs) in pairs.iter().take(12) {
-                    let id_str = match vs {
-                        Some(v) => format!("U+{base:04X} U+{v:04X}"),
-                        None => format_codepoint(base),
-                    };
-                    if let Some(cid) = identifier(&id_str, None) {
-                        let base_det = detail(
-                            &db,
-                            &selected.publication_key,
-                            Identifier {
-                                namespace: cid.namespace,
-                                value: cid.value.clone(),
-                            },
-                        )
-                        .await?;
-                        let rich = search_api::build_rich_detail(
-                            &db,
-                            &selected.publication_key,
-                            &cid,
-                            None,
-                            base_det.relations,
-                            base_det.cluster,
-                        )
-                        .await?;
-                        items.push(rich);
-                    }
-                }
+                let items = search_api::build_compare_details(
+                    &db,
+                    &selected.publication_key,
+                    pairs,
+                    None,
+                )
+                .await?;
                 let empty_pua = std::collections::BTreeMap::new();
                 return prevent_indexing(Response::from_html(page::render_compare(
                     &input,
