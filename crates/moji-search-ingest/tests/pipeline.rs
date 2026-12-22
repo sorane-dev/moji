@@ -617,3 +617,138 @@ fn builds_base_and_full_layers_and_roundtrips_d1_export() {
 
     let _ = fs::remove_dir_all(&base_dir);
 }
+
+#[test]
+fn ingest_frequency_kjapanese_curated_separations_and_confusables() {
+    let base_dir = std::env::temp_dir().join(format!(
+        "moji-search-ingest-enrich-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&base_dir);
+    let originals = base_dir.join("originals");
+
+    let unihan_dir = originals.join("unicode-unihan");
+    fs::create_dir_all(&unihan_dir).unwrap();
+    write_file(
+        &unihan_dir.join("Unihan_Readings.txt"),
+        "U+6F22\tkJapanese\tカン\n\
+         U+6C34\tkJapanese\tスイ みず\n",
+    );
+    write_file(
+        &unihan_dir.join("Unihan_DictionaryLikeData.txt"),
+        "U+6C34\tkFrequency\t1\n\
+         U+6C34\tkGradeLevel\t1\n\
+         U+6F22\tkFrequency\t2\n",
+    );
+    write_file(
+        &unihan_dir.join("Unihan_OtherMappings.txt"),
+        "U+6C34\tkJis0\t3165\n\
+         U+6F22\tkJis0\t2021\n",
+    );
+    // Mozc false-positive pair (戝 vs 財) must be kept separated even if present in variant_rule.txt.
+    write_file(
+        &originals.join("mozc-variants/variant_rule.txt"),
+        "戝\t財\n國\t国\n",
+    );
+    // UTS #39 confusables fixture
+    write_file(
+        &originals.join("unicode-security/confusables.txt"),
+        "# Test confusables\n\
+         2F00 ; 4E00 ; MA # Kangxi radical one -> CJK one\n\
+         6C34 ; 6C35 ; MA # water\n",
+    );
+
+    let mut conn = Connection::open_in_memory().unwrap();
+    build_register(
+        &mut conn,
+        &originals,
+        &BuildOptions {
+            publication_key: "pub-enrich".to_owned(),
+            label: "Enrich Test".to_owned(),
+            include_mj_cc_by_sa: false,
+            include_ids: false,
+            activate: true,
+        },
+    )
+    .unwrap();
+
+    // 1. Unihan kJapanese readings imported as normalized kana (priority 5)
+    let on_hit: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_readings r
+             JOIN identifiers i ON i.id = r.identifier_id
+             WHERE r.publication_key = 'pub-enrich' AND i.value = 'U+6C34'
+               AND r.reading_type = 'on' AND r.normalized_value = 'すい'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(on_hit, 1);
+    let kun_hit: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_readings r
+             JOIN identifiers i ON i.id = r.identifier_id
+             WHERE r.publication_key = 'pub-enrich' AND i.value = 'U+6C34'
+               AND r.reading_type = 'kun' AND r.normalized_value = 'みず'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kun_hit, 1);
+
+    // 2. Frequency score ranks 水 (kFrequency=1, kGradeLevel=1, JIS1) above 漢 (kFrequency=2, JIS1)
+    let water_freq: f64 = conn
+        .query_row(
+            "SELECT c.freq_score FROM search_characters c
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE c.publication_key = 'pub-enrich' AND i.value = 'U+6C34'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let kan_freq: f64 = conn
+        .query_row(
+            "SELECT c.freq_score FROM search_characters c
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE c.publication_key = 'pub-enrich' AND i.value = 'U+6F22'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(water_freq > kan_freq && kan_freq > 0.0, "water={water_freq} kan={kan_freq}");
+
+    // 3. Curated Mozc separation keeps 戝 (U+621D) and 財 (U+8CA1) out of the same cluster,
+    //    while 國 (U+570B) and 国 (U+56FD) remain clustered.
+    let separated_members: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_cluster_members
+             WHERE publication_key = 'pub-enrich' AND member_value IN ('U+621D', 'U+8CA1')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(separated_members, 0);
+    let kuni_members: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_cluster_members
+             WHERE publication_key = 'pub-enrich' AND member_value IN ('U+570B', 'U+56FD')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kuni_members, 2);
+
+    // 4. UTS #39 confusables imported cleanly in base layer
+    let conf_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM search_confusables
+             WHERE publication_key = 'pub-enrich' AND license_layer = 'base'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(conf_count, 2);
+
+    let _ = fs::remove_dir_all(&base_dir);
+}
+

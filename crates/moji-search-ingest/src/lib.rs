@@ -235,8 +235,9 @@ pub fn build_register(
         ivd::import_ivd(&tx, &opts.publication_key, &ivd_dir)?;
     }
 
-    // OSS base variants (Mozc / OpenCC / NIJL)
+    // OSS base variants (Mozc / OpenCC / NIJL) & optional UTS #39 confusables
     variants::import_oss_variants(&tx, &opts.publication_key, originals)?;
+    variants::import_confusables(&tx, &opts.publication_key, originals)?;
 
     // Official base-layer Japanese character lists (常用漢字表, 人名用漢字, 行政事務標準文字 GJ)
     joyo_jinmei::import_joyo(&tx, &opts.publication_key, originals)?;
@@ -260,6 +261,10 @@ pub fn build_register(
         hentaigana::import_hentaigana(&tx, &opts.publication_key, originals)?;
     }
 
+    // Composite deterministic frequency score combining Unihan kFrequency/kGradeLevel
+    // with official Japanese character set membership (Joyo > Jinmei > JIS levels).
+    compute_frequency_scores(&tx, &opts.publication_key)?;
+
     // Clusters & transitive closures (computed after all active layers are imported,
     // so --layer base uses only base edges while --layer all also includes mj_substitution).
     variants::build_clusters_and_closures(&tx, &opts.publication_key)?;
@@ -267,6 +272,29 @@ pub fn build_register(
     let report = query_counts(&tx, &opts.publication_key)?;
     tx.commit()?;
     Ok(report)
+}
+
+/// Applies deterministic charset/JIS ranking weights on top of Unihan `kFrequency`/`kGradeLevel`
+/// signals so reading, stroke, and radical listings surface everyday Japanese kanji first.
+fn compute_frequency_scores(conn: &Connection, publication_key: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE search_characters
+         SET freq_score = freq_score
+             + CASE WHEN (charset_mask & 1) <> 0 THEN 40.0 ELSE 0.0 END
+             + CASE WHEN (charset_mask & 2) <> 0 THEN 20.0 ELSE 0.0 END
+             + CASE jis_level
+                 WHEN 1 THEN 25.0
+                 WHEN 2 THEN 15.0
+                 WHEN 3 THEN 8.0
+                 WHEN 4 THEN 4.0
+                 ELSE 0.0
+               END
+             + CASE WHEN (charset_mask & 8) <> 0 THEN 2.0 ELSE 0.0 END
+             + CASE WHEN (charset_mask & 16) <> 0 THEN 1.0 ELSE 0.0 END
+         WHERE publication_key = ?1",
+        params![publication_key],
+    )?;
+    Ok(())
 }
 
 pub fn query_counts(conn: &Connection, publication_key: &str) -> Result<BuildReport> {

@@ -13,8 +13,46 @@ use moji_kage_font::glyph_shard::{
 use url::Url;
 use worker::{Env, HttpMetadata, Response, Result};
 
-const FONT_SHARD_VERSION: &str = "bunsen-v0.7.0";
+const DEFAULT_SHARD_VERSIONS: &[&str] = &["bunsen-v0.9.0", "bunsen-v0.7.0"];
+const FONT_LICENSE_HEADER: &str = "SIL-OFL-1.1";
 const MAX_SUBSET_GLYPHS: usize = 128;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FontStyle {
+    Mincho,
+    Gothic,
+}
+
+impl FontStyle {
+    fn parse(raw: Option<&str>) -> std::result::Result<Self, &'static str> {
+        match raw.map(str::trim).filter(|s| !s.is_empty()) {
+            None | Some("mincho") => Ok(Self::Mincho),
+            Some("gothic") => Ok(Self::Gothic),
+            Some(_) => Err("Query parameter \"style\" must be \"mincho\" or \"gothic\""),
+        }
+    }
+
+    const fn font_id(self) -> &'static str {
+        match self {
+            Self::Mincho => "bunsen-mincho",
+            Self::Gothic => "bunsen-gothic",
+        }
+    }
+
+    fn shard_prefix(self, version: &str) -> String {
+        match self {
+            Self::Mincho => format!("shards/{version}"),
+            Self::Gothic => format!("shards/{version}-gothic"),
+        }
+    }
+
+    fn cache_prefix(self, version: &str) -> String {
+        match self {
+            Self::Mincho => format!("subset/{version}"),
+            Self::Gothic => format!("subset/{version}-gothic"),
+        }
+    }
+}
 
 fn is_variation_selector(ch: char) -> bool {
     matches!(ch as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
@@ -104,14 +142,39 @@ fn sha256_hex(data: &[u8]) -> String {
     hex
 }
 
-fn woff2_response(bytes: Vec<u8>, cache_status: &str) -> Result<Response> {
+fn woff2_response(
+    bytes: Vec<u8>,
+    cache_status: &str,
+    style: FontStyle,
+    version: &str,
+) -> Result<Response> {
     let mut response = Response::from_bytes(bytes)?;
     let headers = response.headers_mut();
     headers.set("Content-Type", "font/woff2")?;
     headers.set("Cache-Control", "public, max-age=31536000, immutable")?;
     headers.set("X-Cache", cache_status)?;
+    headers.set("X-Font-Id", style.font_id())?;
+    headers.set("X-Font-Version", version)?;
+    headers.set("X-Font-License", FONT_LICENSE_HEADER)?;
     headers.set("X-Robots-Tag", "noindex")?;
     Ok(response)
+}
+
+fn candidate_versions(env: &Env) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(val) = env.var("FONT_SHARD_VERSION") {
+        let trimmed = val.to_string();
+        let trimmed = trimmed.trim();
+        if !trimmed.is_empty() {
+            out.push(trimmed.to_owned());
+        }
+    }
+    for &ver in DEFAULT_SHARD_VERSIONS {
+        if !out.iter().any(|v| v == ver) {
+            out.push(ver.to_owned());
+        }
+    }
+    out
 }
 
 pub(super) async fn handle_subset(env: &Env, url: &Url) -> Result<Response> {
@@ -121,6 +184,14 @@ pub(super) async fn handle_subset(env: &Env, url: &Url) -> Result<Response> {
         .map(|(_, v)| v.into_owned())
     else {
         return Response::error("Query parameter \"text\" is required", 400);
+    };
+    let style_raw = url
+        .query_pairs()
+        .find(|(k, _)| k == "style")
+        .map(|(_, v)| v.into_owned());
+    let style = match FontStyle::parse(style_raw.as_deref()) {
+        Ok(s) => s,
+        Err(msg) => return Response::error(msg, 400),
     };
     let requests = parse_glyph_requests(&text);
     if requests.is_empty() {
@@ -155,53 +226,60 @@ pub(super) async fn handle_subset(env: &Env, url: &Url) -> Result<Response> {
         })
         .collect::<Vec<_>>()
         .join(",");
-    let cache_key = format!(
-        "subset/{FONT_SHARD_VERSION}/{}.woff2",
-        sha256_hex(canonical.as_bytes())
-    );
-
-    if let Ok(Some(obj)) = bucket.get(&cache_key).execute().await
-        && let Some(body) = obj.body()
-    {
-        let bytes = body.bytes().await?;
-        if !bytes.is_empty() {
-            return woff2_response(bytes, "HIT");
-        }
-    }
-
+    let hash = sha256_hex(canonical.as_bytes());
+    let versions = candidate_versions(env);
     let shard_ids: BTreeSet<u32> = key_pairs.iter().map(|&(b, _)| shard_id(b)).collect();
-    let mut loaded_shards: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
-    for id in shard_ids {
-        let shard_key = format!("shards/{FONT_SHARD_VERSION}/{id:04x}.bin");
-        if let Ok(Some(obj)) = bucket.get(&shard_key).execute().await
+
+    for ver in &versions {
+        let cache_key = format!("{}/{hash}.woff2", style.cache_prefix(ver));
+        if let Ok(Some(obj)) = bucket.get(&cache_key).execute().await
             && let Some(body) = obj.body()
         {
-            loaded_shards.insert(id, body.bytes().await?);
+            let bytes = body.bytes().await?;
+            if !bytes.is_empty() {
+                return woff2_response(bytes, "HIT", style, ver);
+            }
         }
+
+        let shard_prefix = style.shard_prefix(ver);
+        let mut loaded_shards: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
+        for &id in &shard_ids {
+            let shard_key = format!("{shard_prefix}/{id:04x}.bin");
+            if let Ok(Some(obj)) = bucket.get(&shard_key).execute().await
+                && let Some(body) = obj.body()
+            {
+                loaded_shards.insert(id, body.bytes().await?);
+            }
+        }
+        if loaded_shards.is_empty() {
+            continue;
+        }
+
+        let subset = build_subset_woff2(&requests, |base_cp, vs_cp| {
+            let Some(data) = loaded_shards.get(&shard_id(base_cp)) else {
+                return Ok(None);
+            };
+            let (upem, ascender, _, _) = parse_shard_header(data)?;
+            Ok(lookup_shard(data, base_cp, vs_cp)?.map(|g| (upem, ascender, g)))
+        })
+        .map_err(|e| worker::Error::RustError(format!("WOFF2 subset failed: {e}")))?;
+
+        let Some(woff2) = subset else {
+            continue;
+        };
+
+        let _ = bucket
+            .put(&cache_key, woff2.clone())
+            .http_metadata(HttpMetadata {
+                content_type: Some("font/woff2".to_owned()),
+                cache_control: Some("public, max-age=31536000, immutable".to_owned()),
+                ..Default::default()
+            })
+            .execute()
+            .await;
+
+        return woff2_response(woff2, "MISS", style, ver);
     }
 
-    let subset = build_subset_woff2(&requests, |base_cp, vs_cp| {
-        let Some(data) = loaded_shards.get(&shard_id(base_cp)) else {
-            return Ok(None);
-        };
-        let (upem, ascender, _, _) = parse_shard_header(data)?;
-        Ok(lookup_shard(data, base_cp, vs_cp)?.map(|g| (upem, ascender, g)))
-    })
-    .map_err(|e| worker::Error::RustError(format!("WOFF2 subset failed: {e}")))?;
-
-    let Some(woff2) = subset else {
-        return Ok(Response::empty()?.with_status(204));
-    };
-
-    let _ = bucket
-        .put(&cache_key, woff2.clone())
-        .http_metadata(HttpMetadata {
-            content_type: Some("font/woff2".to_owned()),
-            cache_control: Some("public, max-age=31536000, immutable".to_owned()),
-            ..Default::default()
-        })
-        .execute()
-        .await;
-
-    woff2_response(woff2, "MISS")
+    Ok(Response::empty()?.with_status(204))
 }

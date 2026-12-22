@@ -1,7 +1,7 @@
 //! Public read-only Streamable HTTP MCP server at `POST /mcp/search`.
 
 use moji_search_core::charset::{charset_mask, parse_charset_values};
-use moji_search_core::detect::{DetectedQuery, detect_query, normalize_kana};
+use moji_search_core::detect::{DetectedQuery, detect_query};
 use moji_search_core::radicals::search_radicals;
 use serde_json::{Value, json};
 use worker::{D1Database, Method, Request, Response, Result};
@@ -216,17 +216,13 @@ async fn call_tool(
             if rad == 0 {
                 return Ok(Err("radical (1-214) is required".to_owned()));
             }
+            let mask = match parse_mask_arg(args) {
+                Ok(m) => m,
+                Err(e) => return Ok(Err(e)),
+            };
             let limit = arg_u32(args, "limit", 100, 1, 200);
-            let sql = format!(
-                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
-                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer
-                 FROM search_characters c JOIN identifiers i ON i.id = c.identifier_id
-                 WHERE c.publication_key = ?1 AND c.radical_id = {rad}
-                 ORDER BY c.jis_level, c.freq_score DESC, c.codepoint LIMIT {limit}"
-            );
-            let results = rows::<moji_search_core::api::CharacterSummary>(db, &sql, &[pub_key]).await?;
-            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+            let res = search_api::query_radical_list(db, pub_key, rad, mask, limit, 0).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
         "search_by_stroke" => {
             let count = arg_u32(args, "count", 0, 0, 64) as u8;
@@ -249,22 +245,16 @@ async fn call_tool(
             if stroke == 0 {
                 return Ok(Err("stroke (1-64) is required".to_owned()));
             }
+            let mask = match parse_mask_arg(args) {
+                Ok(m) => m,
+                Err(e) => return Ok(Err(e)),
+            };
             let limit = arg_u32(args, "limit", 50, 1, 100);
-            let norm = normalize_kana(reading);
-            let sql = format!(
-                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
-                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
-                        r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
-                 FROM search_readings r
-                 JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
-                 JOIN identifiers i ON i.id = c.identifier_id
-                 WHERE r.publication_key = ?1 AND r.normalized_value = ?2 AND c.stroke_count = {stroke}
-                 GROUP BY c.identifier_id
-                 ORDER BY r.match_priority, c.jis_level, c.freq_score DESC, c.codepoint LIMIT {limit}"
-            );
-            let results = rows::<moji_search_core::api::CharacterSummary>(db, &sql, &[pub_key, &norm]).await?;
-            Ok(Ok(json!({ "publication_key": pub_key, "count": results.len(), "results": results })))
+            let res = search_api::query_reading_stroke_list(
+                db, pub_key, reading, stroke, None, mask, None, limit, 0,
+            )
+            .await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
         "search_by_dict" => {
             let (Some(dict), Some(reference)) = (arg_str(args, "dict"), arg_str(args, "ref")) else {

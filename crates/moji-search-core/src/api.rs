@@ -135,18 +135,41 @@ pub struct RelationRow {
     pub terms: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HansHantRow {
+    pub other_value: String,
+    pub other_char: Option<String>,
+    pub direction: String,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfusableRow {
+    pub other_value: String,
+    pub other_char: Option<String>,
+    pub license_layer: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CharacterDetailResponse {
     pub publication_key: String,
     pub namespace: String,
     pub value: String,
     pub summary: Option<CharacterSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_name: Option<String>,
     pub readings: Vec<ReadingRow>,
     pub meanings: Vec<MeaningRow>,
     pub admin_codes: Vec<AdminCodeRow>,
     pub dict_refs: Vec<DictRefRow>,
     pub ivs_sequences: Vec<IvsRow>,
     pub shrinkmaps: Vec<ShrinkmapRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hans_hant: Vec<HansHantRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub confusables: Vec<ConfusableRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_sequence: Option<String>,
     pub relations: Vec<RelationRow>,
     pub cluster: Vec<String>,
     pub variant_edges: Vec<VariantEdgeRow>,
