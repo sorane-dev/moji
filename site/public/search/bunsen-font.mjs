@@ -7,11 +7,26 @@
  */
 
 export const BUNSEN_FONT_FAMILY = "BunsenMinchoSubset";
+export const BUNSEN_GOTHIC_FAMILY = "BunsenGothicSubset";
 const MAX_CHUNK_GLYPHS = 96;
 const MAX_CONCURRENT = 3;
 
-const loadedTokens = new Set();
-const pendingTokens = new Set();
+const loadedByStyle = {
+  mincho: new Set(),
+  gothic: new Set(),
+};
+const pendingByStyle = {
+  mincho: new Set(),
+  gothic: new Set(),
+};
+
+function normalizeStyle(style) {
+  return style === "gothic" ? "gothic" : "mincho";
+}
+
+export function fontFamilyForStyle(style) {
+  return normalizeStyle(style) === "gothic" ? BUNSEN_GOTHIC_FAMILY : BUNSEN_FONT_FAMILY;
+}
 
 function isVariationSelector(cp) {
   return (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
@@ -68,7 +83,7 @@ export function chunkGlyphs(tokens, maxChunk = MAX_CHUNK_GLYPHS) {
 }
 
 /**
- * Loads Bunsen Mincho WOFF2 subsets for all glyphs inside `root`.
+ * Loads Bunsen Mincho or Gothic WOFF2 subsets for all glyphs inside `root`.
  */
 export async function loadBunsenGlyphs(root, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch?.bind(globalThis);
@@ -77,6 +92,10 @@ export async function loadBunsenGlyphs(root, options = {}) {
   const endpoint = options.endpoint ?? "/api/v1/font/subset";
   const maxChunk = options.maxChunk ?? MAX_CHUNK_GLYPHS;
   const skipCache = options.skipCache === true;
+  const style = normalizeStyle(options.style);
+  const family = fontFamilyForStyle(style);
+  const loadedTokens = loadedByStyle[style];
+  const pendingTokens = pendingByStyle[style];
 
   if (typeof fetchImpl !== "function" || typeof fontFaceCtor !== "function" || !fontSet) {
     return { requested: 0, loadedChunks: 0 };
@@ -104,7 +123,8 @@ export async function loadBunsenGlyphs(root, options = {}) {
       const idx = nextIdx++;
       const chunk = chunks[idx];
       const text = chunk.join("");
-      const url = `${endpoint}?text=${encodeURIComponent(text)}`;
+      const styleSuffix = style === "gothic" ? "&style=gothic" : "";
+      const url = `${endpoint}?text=${encodeURIComponent(text)}${styleSuffix}`;
       try {
         const res = await fetchImpl(url, {
           method: "GET",
@@ -119,7 +139,7 @@ export async function loadBunsenGlyphs(root, options = {}) {
         if (!res.ok) continue;
         const buf = await res.arrayBuffer();
         if (!buf || buf.byteLength === 0) continue;
-        const face = new fontFaceCtor(BUNSEN_FONT_FAMILY, buf, {
+        const face = new fontFaceCtor(family, buf, {
           weight: "400",
           style: "normal",
           display: "swap",
@@ -131,7 +151,7 @@ export async function loadBunsenGlyphs(root, options = {}) {
           for (const token of chunk) loadedTokens.add(token);
         }
       } catch (err) {
-        console.warn("[moji] Failed to load Bunsen Mincho subset", err);
+        console.warn("[moji] Failed to load Bunsen font subset", err);
       } finally {
         if (!skipCache) {
           for (const token of chunk) pendingTokens.delete(token);

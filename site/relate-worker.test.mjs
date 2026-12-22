@@ -88,3 +88,33 @@ test("RelateGraphClient times out hung queries cleanly", async () => {
   await assert.rejects(() => client.query("RETURN 1"), /timed out/i);
   client.dispose();
 });
+
+test("internals-relate converts graph API responses and executes read-only slice Cypher", async () => {
+  const { buildSliceFromGraphApi, executeSliceCypher, SAMPLE_QUERIES } = await import(
+    "./public/search/internals-relate.mjs"
+  );
+  const slice = buildSliceFromGraphApi({
+    publication_key: "pub-1",
+    center: "U+658E",
+    nodes: [
+      { id: "U+658E", namespace: "unicode", char_text: "斎", hop: 0 },
+      { id: "U+9F4B", namespace: "unicode", char_text: "齋", hop: 1 },
+    ],
+    edges: [
+      { from: "U+9F4B", to: "U+658E", kind: "japanese_new_form", source_key: "joyo", claim_id: 10 },
+      { from: "U+9F4B", to: "U+658E", kind: "variant_equivalent", source_key: "nijl-variants", claim_id: 11 },
+    ],
+  });
+  assert.equal(slice.nodes.length, 2);
+  assert.equal(slice.variant_edges.length, 2);
+
+  const edgesRes = executeSliceCypher(slice, SAMPLE_QUERIES.edges);
+  assert.equal(edgesRes.rowCount, 2);
+  assert.equal(edgesRes.rows[0]["r.src"], "joyo");
+
+  const srcRes = executeSliceCypher(slice, SAMPLE_QUERIES.sources);
+  assert.equal(srcRes.rowCount, 2);
+  assert.equal(srcRes.rows[0].edges, 1);
+
+  assert.throws(() => executeSliceCypher(slice, "CREATE (:Character {hex: '4E00'})"), /read-only/i);
+});

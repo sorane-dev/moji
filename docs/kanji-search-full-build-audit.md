@@ -97,9 +97,11 @@
 
 ---
 
-## 4. 本番投入前に残る後続改善項目
+## 4. 本番投入前に残る後続改善項目（更新: 2026-12-22）
 
-1. **Mozc `variant_rule.txt` の採否レビュー**: `戝`/`財`、`劵`/`倦`、`偖`/`扠` 等のペアを `variant_cluster_separations`（または個別 `exclude` 判断）で分離する。
-2. **`jinmei` の機械可読一次資料の選定**: e-Gov API v2 JSON では `別表第三` が JPEG 画像のみのため、`base` 層で人名用漢字を持つ場合は法務省公表のテキスト/PDF 原典を追加登録する。
+1. **Mozc `variant_rule.txt` の採否レビュー（完了）**: `戝`/`財`、`劵`/`倦`、`偖`/`扠` を `CURATED_MOZC_SEPARATIONS` として分離し、間接迂回結合もクラスタ構築時に自動遮断するガードを追加済み。追加の境界ペアは編集環境（`editorial-preview`）から随時追記可能。
+2. **`jinmei` の機械可読一次資料の選定**: e-Gov API v2 JSON では `別表第三` が JPEG 画像のみのため、現行は Unihan `kJinmeiyoKanji`（864 件）で `base` 層を補完済み。将来的に法務省公表のテキスト/PDF 原典が追加公開された際に差し替え可能。
 3. **`cjkvi-ids` のライセンス最終確認**: 全量ビルド（92,555 件）ではオプトイン `--include-ids` として動作確認済み。公開配布時は CHISE 上流条件の再確認結果に従い `base` 層同梱可否を決定する。
-4. **`MJIH00201` 統合済み 13 行の扱い確認**: 現行は `namespace = 'mj'` 識別子として保持し、`gjs.db` の 286 件（UCS 付き）＋ GJ 113 件を包含した **412 件**構成。UI 上で統合先への案内を出すか検討する。
+4. **`MJIH00201` 統合済み 13 行の扱い（UI 案内追加済み）**: 現行の 412 件構成を維持しつつ、`/hentaigana` 画面上で UCS 未割当 / MJ 統合済み図形であることをバッジ・注記で明示するよう改善済み。
+5. **頻度スコア・読み・混同字の拡張（完了）**: Unihan `kJapanese`（現代日本語かな読み）・`kFrequency`/`kGradeLevel`＋規格重みによる複合 `freq_score`、および UTS #39 `confusables.txt` パーサーを `moji-search-ingest` へ追加済み。
+

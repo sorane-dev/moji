@@ -204,6 +204,27 @@ pub fn import_unihan(
                 stats.meanings += 1;
                 continue;
             }
+            if field == "kJapanese" {
+                for tok in val.split_ascii_whitespace() {
+                    let has_katakana = tok
+                        .chars()
+                        .any(|c| (0x30A1..=0x30F6).contains(&(c as u32)));
+                    let reading_type = if has_katakana { "on" } else { "kun" };
+                    let norm = normalize_kana(tok);
+                    if norm.is_empty() {
+                        continue;
+                    }
+                    let inserted = conn
+                        .prepare_cached(
+                            "INSERT OR IGNORE INTO search_readings
+                             (publication_key, identifier_id, reading_type, reading_value, normalized_value, language, match_priority, license_layer)
+                             VALUES (?1, ?2, ?3, ?4, ?5, 'ja', 5, 'base')",
+                        )?
+                        .execute(params![publication_key, ident_id, reading_type, tok, norm])?;
+                    stats.readings += inserted;
+                }
+                continue;
+            }
             let (reading_type, lang) = match field {
                 "kJapaneseOn" => ("on", "ja"),
                 "kJapaneseKun" => ("kun", "ja"),
@@ -302,7 +323,7 @@ pub fn import_unihan(
         }
     }
 
-    // 3. Dictionary references & Cangjie
+    // 3. Dictionary references, Cangjie, and frequency/grade signals
     for file in ["Unihan_DictionaryIndices.txt", "Unihan_DictionaryLikeData.txt"] {
         if let Some(text) = read_unihan_file(unihan_dir, file)? {
             for line in text.lines() {
@@ -328,6 +349,34 @@ pub fn import_unihan(
                         )?
                         .execute(params![publication_key, val.trim(), ident_id])?;
                     stats.admin_codes += inserted;
+                    continue;
+                }
+                if field == "kFrequency" {
+                    if let Ok(freq) = val.trim().parse::<u8>()
+                        && (1..=5).contains(&freq)
+                    {
+                        let bonus = f64::from(6 - freq) * 10.0;
+                        conn.prepare_cached(
+                            "UPDATE search_characters
+                             SET freq_score = freq_score + ?1
+                             WHERE publication_key = ?2 AND identifier_id = ?3",
+                        )?
+                        .execute(params![bonus, publication_key, ident_id])?;
+                    }
+                    continue;
+                }
+                if field == "kGradeLevel" {
+                    if let Ok(grade) = val.trim().parse::<u8>()
+                        && (1..=6).contains(&grade)
+                    {
+                        let bonus = f64::from(7 - grade) * 2.5;
+                        conn.prepare_cached(
+                            "UPDATE search_characters
+                             SET freq_score = freq_score + ?1
+                             WHERE publication_key = ?2 AND identifier_id = ?3",
+                        )?
+                        .execute(params![bonus, publication_key, ident_id])?;
+                    }
                     continue;
                 }
                 let dict_code = match field {

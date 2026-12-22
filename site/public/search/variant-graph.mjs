@@ -154,6 +154,53 @@ function buildCharHref(id, version) {
   return href;
 }
 
+/**
+ * Filters a variant subgraph by enabled `source_key` set while keeping the center node
+ * and any nodes still connected by at least one retained edge.
+ */
+export function filterGraphBySources(data, enabledSources) {
+  const allNodes = data?.nodes ?? [];
+  const allEdges = data?.edges ?? [];
+  if (!enabledSources || enabledSources.size === 0) {
+    return { ...data, nodes: allNodes, edges: allEdges };
+  }
+  const keptEdges = allEdges.filter((e) => enabledSources.has(e.source_key));
+  const keptIds = new Set();
+  if (data?.center) keptIds.add(data.center);
+  for (const n of allNodes) {
+    if (n.hop === 0) keptIds.add(n.id);
+  }
+  for (const e of keptEdges) {
+    keptIds.add(e.from);
+    keptIds.add(e.to);
+  }
+  const keptNodes = allNodes.filter((n) => keptIds.has(n.id));
+  return { ...data, nodes: keptNodes, edges: keptEdges };
+}
+
+/**
+ * Formats an `/api/v1/graph/path` response into a concise human-readable summary.
+ */
+export function formatPathExplanation(resp) {
+  if (!resp || typeof resp !== "object") {
+    return "経路情報を取得できませんでした。";
+  }
+  if (!resp.connected) {
+    if (resp.separated) {
+      return `${resp.from} と ${resp.to} は別字として分離されており、異体字経路はありません。`;
+    }
+    return `${resp.from} と ${resp.to} の間に ${resp.max_hops ?? 4} hop 以内の異体字経路は見つかりませんでした。`;
+  }
+  if (resp.hops === 0) {
+    return `${resp.from} は同一の文字・識別子です。`;
+  }
+  const steps = (resp.edges ?? []).map(
+    (e) => `${e.from} ${e.directed === 1 ? "→" : "↔"} ${e.to}（${edgeKindLabel(e.kind)} · ${sourceLabel(e.source_key)}）`
+  );
+  const sepNote = resp.separated ? " ※クラスタ上は別字分離対象です。" : "";
+  return `最短 ${resp.hops} hop: ${steps.join(" / ")}${sepNote}`;
+}
+
 function renderLegend(legendEl, edges) {
   const kinds = [...new Set(edges.map((e) => e.kind))];
   const frag = document.createDocumentFragment();
@@ -171,7 +218,7 @@ function renderLegend(legendEl, edges) {
   legendEl.replaceChildren(frag);
 }
 
-function renderGraphSvg(section, data, version) {
+function renderGraphSvg(section, data, version, highlightedPath = null) {
   const canvas = section.querySelector("[data-vg-canvas]");
   const statusEl = section.querySelector("[data-vg-status]");
   const detailEl = section.querySelector("[data-vg-detail]");
@@ -185,6 +232,13 @@ function renderGraphSvg(section, data, version) {
     canvas.replaceChildren();
     if (legendEl) legendEl.replaceChildren();
     return;
+  }
+
+  const pathNodeIds = new Set(highlightedPath?.path ?? []);
+  const pathEdgeKeys = new Set();
+  for (const pe of highlightedPath?.edges ?? []) {
+    pathEdgeKeys.add(`${pe.from}|${pe.to}|${pe.kind}`);
+    pathEdgeKeys.add(`${pe.to}|${pe.from}|${pe.kind}`);
   }
 
   const width = Math.max(360, Math.min(920, canvas.clientWidth || 760));
@@ -226,12 +280,13 @@ function renderGraphSvg(section, data, version) {
     const dst = byId.get(edge.to);
     if (!src || !dst || src === dst) continue;
     const cls = edgeKindClass(edge.kind);
+    const onPath = pathEdgeKeys.has(`${edge.from}|${edge.to}|${edge.kind}`);
     const line = createSvg("line", {
       x1: src.x.toFixed(1),
       y1: src.y.toFixed(1),
       x2: dst.x.toFixed(1),
       y2: dst.y.toFixed(1),
-      class: `vg-edge vg-edge--${cls}`,
+      class: `vg-edge vg-edge--${cls}${onPath ? " is-path" : ""}`,
       tabindex: "0",
     });
     if (edge.directed === 1) {
@@ -262,10 +317,11 @@ function renderGraphSvg(section, data, version) {
 
   for (const node of positioned) {
     const isCenter = node.hop === 0 || node.id === data.center;
+    const onPath = pathNodeIds.has(node.id);
     const radius = isCenter ? 24 : 20;
     const nsClass = node.namespace === "gj" ? " vg-node-gj" : node.namespace === "mj" ? " vg-node-mj" : "";
     const group = createSvg("g", {
-      class: `vg-node${isCenter ? " vg-node-center" : ""}${nsClass}`,
+      class: `vg-node${isCenter ? " vg-node-center" : ""}${nsClass}${onPath ? " is-path" : ""}`,
       transform: `translate(${node.x.toFixed(1)},${node.y.toFixed(1)})`,
       tabindex: "0",
       role: "link",
@@ -367,7 +423,56 @@ export async function initVariantGraph(section, options = {}) {
   const version = section.getAttribute("data-variant-graph-version") || undefined;
   const hopsSelect = section.querySelector("[data-vg-hops]");
   const statusEl = section.querySelector("[data-vg-status]");
+  const sourcesEl = section.querySelector("[data-vg-sources]");
+  const pathInput = section.querySelector("[data-vg-path-input]");
+  const pathBtn = section.querySelector("[data-vg-path-btn]");
+  const pathClear = section.querySelector("[data-vg-path-clear]");
+  const pathOutput = section.querySelector("[data-vg-path-output]");
   if (!id) return null;
+
+  let currentRawData = null;
+  let activeSources = new Set();
+  let currentPath = null;
+
+  function redraw() {
+    if (!currentRawData) return;
+    const filtered = filterGraphBySources(currentRawData, activeSources);
+    renderGraphSvg(section, filtered, version, currentPath);
+  }
+
+  function renderSourceFilters(data) {
+    if (!sourcesEl) return;
+    const sources = [...new Set((data?.edges ?? []).map((e) => e.source_key))].sort();
+    activeSources = new Set(sources);
+    if (sources.length <= 1) {
+      sourcesEl.replaceChildren();
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const src of sources) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vg-source-btn is-active";
+      btn.setAttribute("aria-pressed", "true");
+      btn.textContent = sourceLabel(src);
+      btn.addEventListener("click", () => {
+        if (activeSources.has(src)) {
+          if (activeSources.size > 1) {
+            activeSources.delete(src);
+            btn.classList.remove("is-active");
+            btn.setAttribute("aria-pressed", "false");
+          }
+        } else {
+          activeSources.add(src);
+          btn.classList.add("is-active");
+          btn.setAttribute("aria-pressed", "true");
+        }
+        redraw();
+      });
+      frag.append(btn);
+    }
+    sourcesEl.replaceChildren(frag);
+  }
 
   async function load(hops) {
     if (statusEl) statusEl.textContent = "グラフを読み込み中…";
@@ -383,12 +488,62 @@ export async function initVariantGraph(section, options = {}) {
         return null;
       }
       const data = await res.json();
-      renderGraphSvg(section, data, version);
+      currentRawData = data;
+      renderSourceFilters(data);
+      redraw();
       return data;
     } catch {
       if (statusEl) statusEl.textContent = "グラフを読み込めませんでした。";
       return null;
     }
+  }
+
+  async function findPath() {
+    const target = pathInput?.value?.trim();
+    if (!target) return;
+    if (pathOutput) pathOutput.textContent = "経路を探索中…";
+    const params = new URLSearchParams({ from: id, to: target, hops: "4" });
+    if (version) params.set("version", version);
+    try {
+      const res = await fetchImpl(`/api/v1/graph/path?${params}`, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) {
+        if (pathOutput) pathOutput.textContent = "指定された比較先を解釈できませんでした。";
+        return;
+      }
+      const data = await res.json();
+      currentPath = data.connected ? data : null;
+      if (pathOutput) pathOutput.textContent = formatPathExplanation(data);
+      if (pathClear) pathClear.hidden = false;
+      redraw();
+    } catch {
+      if (pathOutput) pathOutput.textContent = "経路の取得に失敗しました。";
+    }
+  }
+
+  if (pathBtn) {
+    pathBtn.addEventListener("click", () => {
+      void findPath();
+    });
+  }
+  if (pathInput) {
+    pathInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        void findPath();
+      }
+    });
+  }
+  if (pathClear) {
+    pathClear.addEventListener("click", () => {
+      currentPath = null;
+      if (pathOutput) pathOutput.textContent = "";
+      if (pathInput) pathInput.value = "";
+      pathClear.hidden = true;
+      redraw();
+    });
   }
 
   if (hopsSelect) {

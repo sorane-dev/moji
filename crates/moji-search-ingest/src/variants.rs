@@ -289,9 +289,112 @@ fn is_cjk_ideograph(c: char) -> bool {
         || (0x20000..=0x323AF).contains(&cp)
 }
 
+/// Audited Mozc `variant_rule.txt` false-positive pairs that represent distinct characters
+/// (see `docs/kanji-search-full-build-audit.md` §4.1) and must stay separated in clusters.
+pub const CURATED_MOZC_SEPARATIONS: &[(char, char)] = &[
+    ('戝', '財'), // U+621D vs U+8CA1
+    ('劵', '倦'), // U+52B5 vs U+5026
+    ('偖', '扠'), // U+5056 vs U+6260
+];
+
+/// Returns canonical `(first_value, second_value)` pairs for `CURATED_MOZC_SEPARATIONS`.
+pub fn curated_separation_set() -> BTreeSet<(String, String)> {
+    let mut out = BTreeSet::new();
+    for &(a, b) in CURATED_MOZC_SEPARATIONS {
+        let av = format_codepoint(a as u32);
+        let bv = format_codepoint(b as u32);
+        let pair = if av <= bv { (av, bv) } else { (bv, av) };
+        out.insert(pair);
+    }
+    out
+}
+
+/// Imports Unicode UTS #39 single-scalar confusable pairs (`confusables.txt`) if present
+/// under `originals/unicode-security/confusables.txt` or `originals/unicode-ucd/confusables.txt`.
+pub fn import_confusables(
+    conn: &Connection,
+    publication_key: &str,
+    originals: &Path,
+) -> Result<usize> {
+    let candidates = [
+        originals.join("unicode-security/confusables.txt"),
+        originals.join("unicode-ucd/confusables.txt"),
+    ];
+    let Some(path) = candidates.into_iter().find(|p| p.exists()) else {
+        return Ok(0);
+    };
+    let sha = synthetic_sha256("unicode-security:confusables.txt");
+    let snap = ensure_snapshot(
+        conn,
+        "unicode-security",
+        "18.0.0",
+        "confusables.txt",
+        Some("https://www.unicode.org/Public/security/latest/confusables.txt"),
+        &sha,
+        "Unicode-3.0",
+        true,
+    )?;
+    conn.execute(
+        "INSERT OR IGNORE INTO publication_inputs (publication_key, snapshot_id, parser_version)
+         VALUES (?1, ?2, 'uts39-v1')",
+        params![publication_key, snap],
+    )?;
+    register_attribution(
+        conn,
+        publication_key,
+        LicenseLayer::Base,
+        "unicode-security",
+        "18.0.0",
+        "Unicode-3.0",
+        "Unicode, Inc. — UTS #39 Confusables (Unicode License V3)",
+        Some("https://www.unicode.org/reports/tr39/"),
+    )?;
+    let text = fs::read_to_string(path)?;
+    let mut inserted_total = 0usize;
+    for line in text.lines() {
+        let content = line.split('#').next().unwrap_or("").trim();
+        if content.is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = content.split(';').map(str::trim).collect();
+        if cols.len() < 2 {
+            continue;
+        }
+        let src_tokens: Vec<&str> = cols[0].split_ascii_whitespace().collect();
+        let dst_tokens: Vec<&str> = cols[1].split_ascii_whitespace().collect();
+        if src_tokens.len() != 1 || dst_tokens.len() != 1 {
+            continue;
+        }
+        let (Ok(src_cp), Ok(dst_cp)) = (
+            u32::from_str_radix(src_tokens[0], 16),
+            u32::from_str_radix(dst_tokens[0], 16),
+        ) else {
+            continue;
+        };
+        if src_cp == dst_cp {
+            continue;
+        }
+        let (Some(src_ch), Some(dst_ch)) = (char::from_u32(src_cp), char::from_u32(dst_cp)) else {
+            continue;
+        };
+        let src_id = ensure_char(conn, publication_key, src_ch)?;
+        let dst_id = ensure_char(conn, publication_key, dst_ch)?;
+        let inserted = conn
+            .prepare_cached(
+                "INSERT OR IGNORE INTO search_confusables
+                 (publication_key, source_id, target_id, license_layer)
+                 VALUES (?1, ?2, ?3, 'base')",
+            )?
+            .execute(params![publication_key, src_id, dst_id])?;
+        inserted_total += inserted;
+    }
+    Ok(inserted_total)
+}
+
 /// Computes `search_cluster_members` and `search_variant_closures` (up to 4 hops)
-/// from admitted `variant_equivalent` / `japanese_new_form` edges while excluding
-/// separated pairs from `variant_cluster_separations`.
+/// from admitted variant edges while excluding separated pairs from both
+/// `variant_cluster_separations` and `CURATED_MOZC_SEPARATIONS` (including removing
+/// any Mozc edge that would indirectly bridge a separated pair).
 pub fn build_clusters_and_closures(
     conn: &Connection,
     publication_key: &str,
@@ -308,7 +411,7 @@ pub fn build_clusters_and_closures(
     let mut sep_stmt = conn.prepare(
         "SELECT first_value, second_value FROM variant_cluster_separations WHERE publication_key = ?1",
     )?;
-    let mut separated: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut separated: BTreeSet<(String, String)> = curated_separation_set();
     for row in sep_stmt.query_map(params![publication_key], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
     })? {
@@ -318,7 +421,7 @@ pub fn build_clusters_and_closures(
     }
 
     let mut edge_stmt = conn.prepare(
-        "SELECT e.from_id, i1.value, e.to_id, i2.value
+        "SELECT e.from_id, i1.value, e.to_id, i2.value, e.source_key
          FROM search_variant_edges e
          JOIN identifiers i1 ON i1.id = e.from_id
          JOIN identifiers i2 ON i2.id = e.to_id
@@ -338,15 +441,18 @@ pub fn build_clusters_and_closures(
     )?;
     let mut adj: BTreeMap<i64, BTreeSet<i64>> = BTreeMap::new();
     let mut val_by_id: BTreeMap<i64, String> = BTreeMap::new();
+    let mut id_by_val: BTreeMap<String, i64> = BTreeMap::new();
+    let mut mozc_edges: Vec<(i64, i64)> = Vec::new();
     for row in edge_stmt.query_map(params![publication_key], |r| {
         Ok((
             r.get::<_, i64>(0)?,
             r.get::<_, String>(1)?,
             r.get::<_, i64>(2)?,
             r.get::<_, String>(3)?,
+            r.get::<_, String>(4)?,
         ))
     })? {
-        let (a, av, b, bv) = row?;
+        let (a, av, b, bv, source_key) = row?;
         let pair = if av <= bv {
             (av.clone(), bv.clone())
         } else {
@@ -355,10 +461,60 @@ pub fn build_clusters_and_closures(
         if separated.contains(&pair) || a == b {
             continue;
         }
-        val_by_id.insert(a, av);
-        val_by_id.insert(b, bv);
+        val_by_id.insert(a, av.clone());
+        val_by_id.insert(b, bv.clone());
+        id_by_val.insert(av, a);
+        id_by_val.insert(bv, b);
         adj.entry(a).or_default().insert(b);
         adj.entry(b).or_default().insert(a);
+        if source_key == "mozc-variants" {
+            mozc_edges.push((a, b));
+        }
+    }
+
+    // Guard against indirect bridging of separated pairs through Mozc edges.
+    if !separated.is_empty() && !mozc_edges.is_empty() {
+        let mut comp_of: BTreeMap<i64, usize> = BTreeMap::new();
+        let mut cid = 0usize;
+        for &start in adj.keys() {
+            if comp_of.contains_key(&start) {
+                continue;
+            }
+            cid += 1;
+            let mut q = VecDeque::from([start]);
+            comp_of.insert(start, cid);
+            while let Some(u) = q.pop_front() {
+                if let Some(ns) = adj.get(&u) {
+                    for &v in ns {
+                        if let std::collections::btree_map::Entry::Vacant(e) = comp_of.entry(v) {
+                            e.insert(cid);
+                            q.push_back(v);
+                        }
+                    }
+                }
+            }
+        }
+        let mut violated_cids: BTreeSet<usize> = BTreeSet::new();
+        for (a_val, b_val) in &separated {
+            if let (Some(&a_id), Some(&b_id)) = (id_by_val.get(a_val), id_by_val.get(b_val))
+                && comp_of.get(&a_id) == comp_of.get(&b_id)
+                && let Some(&c) = comp_of.get(&a_id)
+            {
+                violated_cids.insert(c);
+            }
+        }
+        if !violated_cids.is_empty() {
+            for (u, v) in mozc_edges {
+                if comp_of.get(&u).is_some_and(|c| violated_cids.contains(c)) {
+                    if let Some(set) = adj.get_mut(&u) {
+                        set.remove(&v);
+                    }
+                    if let Some(set) = adj.get_mut(&v) {
+                        set.remove(&u);
+                    }
+                }
+            }
+        }
     }
 
     let mut visited: BTreeSet<i64> = BTreeSet::new();
@@ -368,8 +524,8 @@ pub fn build_clusters_and_closures(
          VALUES (?1, ?2, ?3)",
     )?;
     let mut members = 0usize;
-    for &start in adj.keys() {
-        if visited.contains(&start) {
+    for (&start, neighbors) in &adj {
+        if neighbors.is_empty() || visited.contains(&start) {
             continue;
         }
         let mut comp = Vec::new();
@@ -384,6 +540,9 @@ pub fn build_clusters_and_closures(
                     }
                 }
             }
+        }
+        if comp.len() < 2 {
+            continue;
         }
         let rep = comp
             .iter()
@@ -406,7 +565,10 @@ pub fn build_clusters_and_closures(
          VALUES (?1, ?2, ?3, ?4)",
     )?;
     let mut closures = 0usize;
-    for &start in adj.keys() {
+    for (&start, neighbors) in &adj {
+        if neighbors.is_empty() {
+            continue;
+        }
         let mut dist: BTreeMap<i64, i64> = BTreeMap::new();
         let mut queue = VecDeque::from([(start, 0i64)]);
         dist.insert(start, 0);

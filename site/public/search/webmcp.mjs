@@ -440,6 +440,62 @@ export function createMojiTools(options = {}) {
       },
     },
     {
+      name: "explain_variant_path",
+      description:
+        "Find the shortest variant path with per-edge provenance and separation status between two characters.",
+      annotations: READ_ONLY_ANNOTATIONS,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["from", "to"],
+        properties: {
+          from: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Source character, Unicode codepoint, MJ, or GJ figure code.",
+          },
+          to: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Target character, Unicode codepoint, MJ, or GJ figure code.",
+          },
+          hops: {
+            type: "integer",
+            minimum: 1,
+            maximum: 4,
+            default: 4,
+            description: "Maximum traversal depth in hops (1-4, default 4).",
+          },
+          layer: {
+            type: "string",
+            enum: LAYERS,
+            description: "Optional license layer filter.",
+          },
+          version: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Optional publication version key.",
+          },
+        },
+      },
+      execute: async (input, execOptions) => {
+        const args = assertObject(input, ["from", "to", "hops", "layer", "version"]);
+        const from = readString(args, "from", 80);
+        const to = readString(args, "to", 80);
+        const hops = readOptionalInt(args, "hops", 1, 4, 4);
+        const layer = readOptionalEnum(args, "layer", LAYERS);
+        const version = readOptionalString(args, "version", 80);
+        return request(
+          "/api/v1/graph/path",
+          { from, to, hops, layer, version },
+          execOptions,
+        );
+      },
+    },
+    {
       name: "search_components",
       description:
         "Search characters by Ideographic Description Sequence (IDS) or reverse-lookup glyphs by component IDs.",

@@ -2,9 +2,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use moji_search_core::api::{
     AdminCodeRow, CharacterDetailResponse, CharacterSummary, ClaimProvenanceResponse,
-    CodemapBlockRow, ComponentCharRow, DictRefRow, GraphEdge, GraphNode, GraphSubgraphResponse,
-    HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow, MeaningRow, PublicTableInfo, RadicalRow,
-    ReadingRow, SearchListResponse, ShrinkmapRow, StatsResponse, VariantEdgeRow,
+    CodemapBlockRow, ComponentCharRow, ConfusableRow, DictRefRow, GraphEdge, GraphNode,
+    GraphSubgraphResponse, HansHantRow, HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow,
+    MeaningRow, PublicTableInfo, RadicalRow, ReadingRow, SearchListResponse, ShrinkmapRow,
+    StatsResponse, VariantEdgeRow,
 };
 use moji_search_core::charset::{charset_mask, parse_charset_values};
 use moji_search_core::detect::normalize_kana;
@@ -58,14 +59,19 @@ fn layer_clause(alias: &str, layer: Option<LicenseLayer>) -> String {
     }
 }
 
-fn parse_charset_mask(url: &Url) -> std::result::Result<u32, String> {
+pub(super) fn parse_charset_ids(
+    url: &Url,
+) -> std::result::Result<Vec<moji_search_core::charset::CharsetId>, String> {
     let raw = params_all(url, "charset");
     if raw.is_empty() {
-        return Ok(0);
+        return Ok(Vec::new());
     }
     let refs: Vec<&str> = raw.iter().map(String::as_str).collect();
-    let ids = parse_charset_values(refs)?;
-    Ok(charset_mask(&ids))
+    parse_charset_values(refs)
+}
+
+pub(super) fn parse_charset_mask(url: &Url) -> std::result::Result<u32, String> {
+    Ok(charset_mask(&parse_charset_ids(url)?))
 }
 
 async fn count_one(db: &D1Database, sql: &str, args: &[&str]) -> Result<u64> {
@@ -239,6 +245,92 @@ pub(super) async fn build_rich_detail(
     )
     .await?;
 
+    let block_name = if let Some(cp) = summary.as_ref().and_then(|s| s.codepoint) {
+        #[derive(Deserialize)]
+        struct BlockNameRow {
+            block_name: String,
+        }
+        rows::<BlockNameRow>(
+            db,
+            &format!(
+                "SELECT block_name FROM search_unicode_blocks
+                 WHERE publication_key = ?1 AND start_cp <= {cp} AND end_cp >= {cp}
+                 LIMIT 1"
+            ),
+            &[publication_key],
+        )
+        .await?
+        .pop()
+        .map(|r| r.block_name)
+    } else {
+        None
+    };
+
+    let lc_hh = layer_clause("h", layer);
+    let hans_hant = rows::<HansHantRow>(
+        db,
+        &format!(
+            "SELECT i2.value AS other_value, c2.char_text AS other_char, h.direction, h.license_layer
+             FROM search_hans_hant h
+             JOIN identifiers i1 ON i1.id = h.from_id
+             JOIN identifiers i2 ON i2.id = h.to_id
+             LEFT JOIN search_characters c2
+               ON c2.publication_key = h.publication_key AND c2.identifier_id = h.to_id
+             WHERE h.publication_key = ?1 AND i1.namespace_key = ?2 AND i1.value = ?3{lc_hh}
+             ORDER BY h.direction, i2.value"
+        ),
+        &[publication_key, id.namespace, &id.value],
+    )
+    .await?;
+
+    let lc_cf = layer_clause("cf", layer);
+    let confusables = rows::<ConfusableRow>(
+        db,
+        &format!(
+            "SELECT DISTINCT other_value, other_char, license_layer FROM (
+               SELECT i2.value AS other_value, c2.char_text AS other_char, cf.license_layer
+               FROM search_confusables cf
+               JOIN identifiers i1 ON i1.id = cf.source_id
+               JOIN identifiers i2 ON i2.id = cf.target_id
+               LEFT JOIN search_characters c2
+                 ON c2.publication_key = cf.publication_key AND c2.identifier_id = cf.target_id
+               WHERE cf.publication_key = ?1 AND i1.namespace_key = ?2 AND i1.value = ?3{lc_cf}
+               UNION ALL
+               SELECT i1.value AS other_value, c1.char_text AS other_char, cf.license_layer
+               FROM search_confusables cf
+               JOIN identifiers i1 ON i1.id = cf.source_id
+               JOIN identifiers i2 ON i2.id = cf.target_id
+               LEFT JOIN search_characters c1
+                 ON c1.publication_key = cf.publication_key AND c1.identifier_id = cf.source_id
+               WHERE cf.publication_key = ?1 AND i2.namespace_key = ?2 AND i2.value = ?3{lc_cf}
+             )
+             ORDER BY other_value
+             LIMIT 32"
+        ),
+        &[publication_key, id.namespace, &id.value],
+    )
+    .await?;
+
+    #[derive(Deserialize)]
+    struct StrokeSeqRow {
+        sequence: String,
+    }
+    let lc_ss = layer_clause("ss", layer);
+    let stroke_sequence = rows::<StrokeSeqRow>(
+        db,
+        &format!(
+            "SELECT ss.sequence
+             FROM search_stroke_sequences ss
+             JOIN identifiers i ON i.id = ss.identifier_id
+             WHERE ss.publication_key = ?1 AND i.namespace_key = ?2 AND i.value = ?3{lc_ss}
+             LIMIT 1"
+        ),
+        &[publication_key, id.namespace, &id.value],
+    )
+    .await?
+    .pop()
+    .map(|r| r.sequence);
+
     let attribution = fetch_attributions(db, publication_key, layer).await?;
     let rel_rows = relations
         .into_iter()
@@ -264,17 +356,49 @@ pub(super) async fn build_rich_detail(
         namespace: id.namespace.to_owned(),
         value: id.value.clone(),
         summary,
+        block_name,
         readings,
         meanings,
         admin_codes,
         dict_refs,
         ivs_sequences,
         shrinkmaps,
+        hans_hant,
+        confusables,
+        stroke_sequence,
         relations: rel_rows,
         cluster,
         variant_edges,
         attribution,
     })
+}
+
+/// Computes the exclusive lexicographical upper bound for a UTF-8 prefix range scan
+/// (`col >= prefix AND col < upper`), enabling B-tree index usage on D1/SQLite.
+fn prefix_upper_bound(prefix: &str) -> Option<String> {
+    let mut chars: Vec<char> = prefix.chars().collect();
+    while let Some(last) = chars.pop() {
+        let mut next_u32 = (last as u32).saturating_add(1);
+        if (0xD800..=0xDFFF).contains(&next_u32) {
+            next_u32 = 0xE000;
+        }
+        if let Some(next_ch) = char::from_u32(next_u32) {
+            chars.push(next_ch);
+            return Some(chars.into_iter().collect());
+        }
+    }
+    None
+}
+
+fn escape_like(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        if matches!(ch, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -300,29 +424,180 @@ pub(super) async fn query_reading_list(
     };
     let lc = layer_clause("r", layer);
 
-    let count_sql = format!(
-        "SELECT COUNT(DISTINCT r.identifier_id) AS n
-         FROM search_readings r
-         JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
-         WHERE r.publication_key = ?1 AND r.normalized_value = ?2{type_clause}{mask_clause}{lc}"
-    );
-    let total = count_one(db, &count_sql, &[publication_key, &norm]).await?;
+    // Tiered match: exact (tier 0) > prefix (tier 1) via index range scan.
+    let (total, results) = if let Some(upper) = prefix_upper_bound(&norm) {
+        let count_sql = format!(
+            "SELECT COUNT(DISTINCT r.identifier_id) AS n
+             FROM search_readings r
+             JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+             WHERE r.publication_key = ?1
+               AND r.normalized_value >= ?2 AND r.normalized_value < ?3{type_clause}{mask_clause}{lc}"
+        );
+        let range_total = count_one(db, &count_sql, &[publication_key, &norm, &upper]).await?;
+        if range_total > 0 {
+            let sql = format!(
+                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                        r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
+                 FROM search_readings r
+                 JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+                 JOIN identifiers i ON i.id = c.identifier_id
+                 WHERE r.publication_key = ?1
+                   AND r.normalized_value >= ?2 AND r.normalized_value < ?3{type_clause}{mask_clause}{lc}
+                 GROUP BY c.identifier_id
+                 ORDER BY MIN(CASE WHEN r.normalized_value = ?2 THEN 0 ELSE 1 END),
+                          MIN(r.match_priority), c.jis_level, c.freq_score DESC, c.codepoint
+                 LIMIT {limit} OFFSET {offset}"
+            );
+            let rows_out =
+                rows::<CharacterSummary>(db, &sql, &[publication_key, &norm, &upper]).await?;
+            (range_total, rows_out)
+        } else if norm.chars().count() >= 2 {
+            // Contains fallback only when exact/prefix yields zero rows.
+            let pattern = format!("%{}%", escape_like(&norm));
+            let count_sql = format!(
+                "SELECT COUNT(DISTINCT r.identifier_id) AS n
+                 FROM search_readings r
+                 JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+                 WHERE r.publication_key = ?1
+                   AND r.normalized_value LIKE ?2 ESCAPE '\\'{type_clause}{mask_clause}{lc}"
+            );
+            let sub_total = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
+            let sql = format!(
+                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                        r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
+                 FROM search_readings r
+                 JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+                 JOIN identifiers i ON i.id = c.identifier_id
+                 WHERE r.publication_key = ?1
+                   AND r.normalized_value LIKE ?2 ESCAPE '\\'{type_clause}{mask_clause}{lc}
+                 GROUP BY c.identifier_id
+                 ORDER BY MIN(r.match_priority), c.jis_level, c.freq_score DESC, c.codepoint
+                 LIMIT {limit} OFFSET {offset}"
+            );
+            let rows_out = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+            (sub_total, rows_out)
+        } else {
+            (0, Vec::new())
+        }
+    } else {
+        (0, Vec::new())
+    };
 
+    let attribution = fetch_attributions(db, publication_key, layer).await?;
+    Ok(SearchListResponse {
+        publication_key: publication_key.to_owned(),
+        total,
+        count: results.len(),
+        limit,
+        offset,
+        results,
+        attribution,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn query_reading_stroke_list(
+    db: &D1Database,
+    publication_key: &str,
+    raw_reading: &str,
+    stroke: u8,
+    reading_type: Option<&str>,
+    mask: u32,
+    layer: Option<LicenseLayer>,
+    limit: u32,
+    offset: u32,
+) -> Result<SearchListResponse<CharacterSummary>> {
+    let norm = normalize_kana(raw_reading);
+    let mask_clause = if mask > 0 {
+        format!(" AND (c.charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let type_clause = match reading_type {
+        Some(t) => format!(" AND r.reading_type = '{t}'"),
+        None => String::new(),
+    };
+    let lc = layer_clause("r", layer);
+
+    let (total, results) = if let Some(upper) = prefix_upper_bound(&norm) {
+        let count_sql = format!(
+            "SELECT COUNT(DISTINCT r.identifier_id) AS n
+             FROM search_readings r
+             JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+             WHERE r.publication_key = ?1
+               AND r.normalized_value >= ?2 AND r.normalized_value < ?3
+               AND c.stroke_count = {stroke}{type_clause}{mask_clause}{lc}"
+        );
+        let total = count_one(db, &count_sql, &[publication_key, &norm, &upper]).await?;
+        let sql = format!(
+            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                    r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
+             FROM search_readings r
+             JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE r.publication_key = ?1
+               AND r.normalized_value >= ?2 AND r.normalized_value < ?3
+               AND c.stroke_count = {stroke}{type_clause}{mask_clause}{lc}
+             GROUP BY c.identifier_id
+             ORDER BY MIN(CASE WHEN r.normalized_value = ?2 THEN 0 ELSE 1 END),
+                      MIN(r.match_priority), c.jis_level, c.freq_score DESC, c.codepoint
+             LIMIT {limit} OFFSET {offset}"
+        );
+        let rows_out =
+            rows::<CharacterSummary>(db, &sql, &[publication_key, &norm, &upper]).await?;
+        (total, rows_out)
+    } else {
+        (0, Vec::new())
+    };
+    let attribution = fetch_attributions(db, publication_key, layer).await?;
+    Ok(SearchListResponse {
+        publication_key: publication_key.to_owned(),
+        total,
+        count: results.len(),
+        limit,
+        offset,
+        results,
+        attribution,
+    })
+}
+
+pub(super) async fn query_radical_list(
+    db: &D1Database,
+    publication_key: &str,
+    radical: u8,
+    mask: u32,
+    limit: u32,
+    offset: u32,
+) -> Result<SearchListResponse<CharacterSummary>> {
+    let mask_clause = if mask > 0 {
+        format!(" AND (c.charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let count_sql = format!(
+        "SELECT COUNT(*) AS n
+         FROM search_characters c
+         WHERE c.publication_key = ?1 AND c.radical_id = {radical}{mask_clause}"
+    );
+    let total = count_one(db, &count_sql, &[publication_key]).await?;
     let sql = format!(
         "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
                 c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
-                r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
-         FROM search_readings r
-         JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
+                c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+         FROM search_characters c
          JOIN identifiers i ON i.id = c.identifier_id
-         WHERE r.publication_key = ?1 AND r.normalized_value = ?2{type_clause}{mask_clause}{lc}
-         GROUP BY c.identifier_id
-         ORDER BY r.match_priority, c.jis_level, c.freq_score DESC, c.codepoint
+         WHERE c.publication_key = ?1 AND c.radical_id = {radical}{mask_clause}
+         ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
          LIMIT {limit} OFFSET {offset}"
     );
-    let results = rows::<CharacterSummary>(db, &sql, &[publication_key, &norm]).await?;
-    let attribution = fetch_attributions(db, publication_key, layer).await?;
+    let results = rows::<CharacterSummary>(db, &sql, &[publication_key]).await?;
+    let attribution = fetch_attributions(db, publication_key, None).await?;
     Ok(SearchListResponse {
         publication_key: publication_key.to_owned(),
         total,
@@ -736,41 +1011,31 @@ pub(super) async fn route_api_v1(
         let Some(stroke) = param(url, "stroke").and_then(|v| v.parse::<u8>().ok()).filter(|&n| (1..=64).contains(&n)) else {
             return Ok(Some(prevent_indexing(Response::error("\"reading\" and \"stroke\" (1-64) are required", 400)?)?));
         };
+        let reading_type = param(url, "type");
+        const VALID: &[&str] = &["on", "kun", "pinyin", "jyutping", "hangul", "hanviet", "tang", "bopomofo"];
+        if let Some(t) = reading_type.as_deref()
+            && !VALID.contains(&t)
+        {
+            return Ok(Some(prevent_indexing(Response::error("Invalid reading type", 400)?)?));
+        }
         let mask = match parse_charset_mask(url) {
             Ok(m) => m,
             Err(e) => return Ok(Some(prevent_indexing(Response::error(e, 400)?)?)),
         };
         let limit = clamp_u32(param(url, "limit"), 50, 1, MAX_LIMIT);
-        let norm = normalize_kana(&reading);
-        let mask_clause = if mask > 0 {
-            format!(" AND (c.charset_mask & {mask}) <> 0")
-        } else {
-            String::new()
-        };
-        let lc = layer_clause("r", layer);
-        let sql = format!(
-            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
-                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
-                    r.reading_value AS matched_reading, r.reading_type AS matched_reading_type
-             FROM search_readings r
-             JOIN search_characters c ON c.publication_key = r.publication_key AND c.identifier_id = r.identifier_id
-             JOIN identifiers i ON i.id = c.identifier_id
-             WHERE r.publication_key = ?1 AND r.normalized_value = ?2 AND c.stroke_count = {stroke}{mask_clause}{lc}
-             GROUP BY c.identifier_id
-             ORDER BY r.match_priority, c.jis_level, c.freq_score DESC, c.codepoint
-             LIMIT {limit}"
-        );
-        let results = rows::<CharacterSummary>(db, &sql, &[pub_key, &norm]).await?;
-        let res = SearchListResponse {
-            publication_key: pub_key.to_owned(),
-            total: results.len() as u64,
-            count: results.len(),
+        let offset = clamp_u32(param(url, "offset"), 0, 0, MAX_OFFSET);
+        let res = query_reading_stroke_list(
+            db,
+            pub_key,
+            &reading,
+            stroke,
+            reading_type.as_deref(),
+            mask,
+            layer,
             limit,
-            offset: 0,
-            results,
-            attribution: fetch_attributions(db, pub_key, layer).await?,
-        };
+            offset,
+        )
+        .await?;
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
@@ -828,31 +1093,8 @@ pub(super) async fn route_api_v1(
             Err(e) => return Ok(Some(prevent_indexing(Response::error(e, 400)?)?)),
         };
         let limit = clamp_u32(param(url, "limit"), 100, 1, MAX_LIMIT);
-        let mask_clause = if mask > 0 {
-            format!(" AND (c.charset_mask & {mask}) <> 0")
-        } else {
-            String::new()
-        };
-        let sql = format!(
-            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
-                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer
-             FROM search_characters c
-             JOIN identifiers i ON i.id = c.identifier_id
-             WHERE c.publication_key = ?1 AND c.radical_id = {rad}{mask_clause}
-             ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
-             LIMIT {limit}"
-        );
-        let results = rows::<CharacterSummary>(db, &sql, &[pub_key]).await?;
-        let res = SearchListResponse {
-            publication_key: pub_key.to_owned(),
-            total: results.len() as u64,
-            count: results.len(),
-            limit,
-            offset: 0,
-            results,
-            attribution: fetch_attributions(db, pub_key, None).await?,
-        };
+        let offset = clamp_u32(param(url, "offset"), 0, 0, MAX_OFFSET);
+        let res = query_radical_list(db, pub_key, rad, mask, limit, offset).await?;
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
@@ -1002,6 +1244,21 @@ pub(super) async fn route_api_v1(
         let hops = clamp_u32(param(url, "hops"), 2, 1, 3) as u8;
         let graph = query_variant_graph(db, pub_key, &id.value, hops, layer).await?;
         return Ok(Some(prevent_indexing(Response::from_json(&graph)?)?));
+    }
+
+    if path == "/api/v1/graph/path" {
+        let (Some(raw_from), Some(raw_to)) = (
+            param(url, "from").filter(|v| !v.trim().is_empty()),
+            param(url, "to").filter(|v| !v.trim().is_empty()),
+        ) else {
+            return Ok(Some(prevent_indexing(Response::error("Query parameters \"from\" and \"to\" are required", 400)?)?));
+        };
+        let (Some(from_id), Some(to_id)) = (identifier(&raw_from, None), identifier(&raw_to, None)) else {
+            return Ok(Some(prevent_indexing(Response::error("Invalid \"from\" or \"to\" identifier", 400)?)?));
+        };
+        let hops = clamp_u32(param(url, "hops"), 4, 1, 4) as u8;
+        let path_json = explain_variant_path(db, pub_key, &from_id.value, &to_id.value, hops, layer).await?;
+        return Ok(Some(prevent_indexing(Response::from_json(&path_json)?)?));
     }
 
     if let Some(claim_s) = path.strip_prefix("/api/v1/claims/") {
@@ -1275,6 +1532,72 @@ pub(super) async fn query_ids_list(
     })
 }
 
+async fn resolve_component_token(
+    db: &D1Database,
+    publication_key: &str,
+    scheme: &str,
+    raw: &str,
+) -> Result<Vec<String>> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    if scheme != "mjdc"
+        || (upper.starts_with("MJ")
+            && upper.len() == 8
+            && upper.as_bytes()[2..].iter().all(u8::is_ascii_digit))
+    {
+        return Ok(vec![upper]);
+    }
+    // Resolve a single character or U+XXXX token to its MJ figure ID(s).
+    let cp_val = if let Some(id) = identifier(trimmed, Some("unicode")) {
+        id.value
+    } else {
+        return Ok(vec![upper]);
+    };
+    #[derive(Deserialize)]
+    struct ValRow {
+        value: String,
+    }
+    let mut resolved: BTreeSet<String> = BTreeSet::new();
+    let admin_rows = rows::<ValRow>(
+        db,
+        "SELECT a.value
+         FROM search_admin_codes a
+         JOIN identifiers i ON i.id = a.identifier_id
+         WHERE a.publication_key = ?1 AND a.system = 'mj' AND i.value = ?2
+         LIMIT 16",
+        &[publication_key, &cp_val],
+    )
+    .await?;
+    for r in admin_rows {
+        if r.value.starts_with("MJ") {
+            resolved.insert(r.value);
+        }
+    }
+    if let Some(cp) = parse_unicode_scalar_cp(&cp_val) {
+        let ivs_rows = rows::<ValRow>(
+            db,
+            &format!(
+                "SELECT figure_code AS value
+                 FROM search_ivd_sequences
+                 WHERE publication_key = ?1 AND base_cp = {cp} AND figure_code LIKE 'MJ%'
+                 LIMIT 16"
+            ),
+            &[publication_key],
+        )
+        .await?;
+        for r in ivs_rows {
+            resolved.insert(r.value);
+        }
+    }
+    if resolved.is_empty() {
+        resolved.insert(cp_val);
+    }
+    Ok(resolved.into_iter().collect())
+}
+
 pub(super) async fn query_components_characters(
     db: &D1Database,
     publication_key: &str,
@@ -1283,29 +1606,68 @@ pub(super) async fn query_components_characters(
     limit: u32,
     offset: u32,
 ) -> Result<SearchListResponse<ComponentCharRow>> {
-    let n = elements.len();
-    let placeholders: Vec<String> = (0..n).map(|i| format!("?{}", i + 3)).collect();
-    let in_clause = placeholders.join(", ");
+    let mut groups: Vec<Vec<String>> = Vec::with_capacity(elements.len());
+    for raw in elements.iter().take(8) {
+        let cands = resolve_component_token(db, publication_key, scheme, raw).await?;
+        if !cands.is_empty() {
+            groups.push(cands);
+        }
+    }
+    if groups.is_empty() {
+        let attribution = fetch_attributions(db, publication_key, None).await?;
+        return Ok(SearchListResponse {
+            publication_key: publication_key.to_owned(),
+            total: 0,
+            count: 0,
+            limit,
+            offset,
+            results: Vec::new(),
+            attribution,
+        });
+    }
+
+    let mut args: Vec<String> = vec![publication_key.to_owned(), scheme.to_owned()];
+    let mut exists_clauses = Vec::with_capacity(groups.len());
+    for group in &groups {
+        let mut placeholders = Vec::with_capacity(group.len());
+        for cand in group {
+            args.push(cand.clone());
+            placeholders.push(format!("?{}", args.len()));
+        }
+        let in_clause = placeholders.join(", ");
+        exists_clauses.push(format!(
+            "EXISTS (SELECT 1 FROM search_components scx
+                     JOIN identifiers iex ON iex.id = scx.element_id
+                     WHERE scx.publication_key = ?1 AND scx.scheme = ?2
+                       AND scx.parent_id = sc.parent_id
+                       AND iex.value IN ({in_clause}))"
+        ));
+    }
+
+    // Seed from the first group for index selectivity, then enforce remaining groups via EXISTS.
+    let first_placeholders: Vec<String> = (0..groups[0].len())
+        .map(|i| format!("?{}", 3 + i))
+        .collect();
+    let first_in = first_placeholders.join(", ");
+    let extra_where = if exists_clauses.len() > 1 {
+        format!(" AND {}", exists_clauses[1..].join(" AND "))
+    } else {
+        String::new()
+    };
+
     let sql = format!(
-        "SELECT ip.namespace_key AS parent_namespace, ip.value AS parent_value,
+        "SELECT DISTINCT ip.namespace_key AS parent_namespace, ip.value AS parent_value,
                 sc.scheme, sc.license_layer
          FROM search_components sc
          JOIN identifiers ip ON ip.id = sc.parent_id
          JOIN identifiers ie ON ie.id = sc.element_id
          WHERE sc.publication_key = ?1 AND sc.scheme = ?2
-           AND ie.value IN ({in_clause})
-         GROUP BY sc.parent_id, sc.scheme
-         HAVING COUNT(DISTINCT sc.element_id) = {n}
+           AND ie.value IN ({first_in}){extra_where}
          ORDER BY ip.value
          LIMIT {limit} OFFSET {offset}"
     );
-    let mut args: Vec<&str> = Vec::with_capacity(2 + n);
-    args.push(publication_key);
-    args.push(scheme);
-    for e in elements {
-        args.push(e.as_str());
-    }
-    let results = rows::<ComponentCharRow>(db, &sql, &args).await?;
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let results = rows::<ComponentCharRow>(db, &sql, &arg_refs).await?;
     let attribution = fetch_attributions(db, publication_key, None).await?;
     Ok(SearchListResponse {
         publication_key: publication_key.to_owned(),
@@ -1483,12 +1845,26 @@ pub(super) async fn explain_variant_path(
             }
         }
     }
+    let (first, second) = if from_value <= to_value {
+        (from_value, to_value)
+    } else {
+        (to_value, from_value)
+    };
+    let separated = count_one(
+        db,
+        "SELECT COUNT(*) AS n FROM variant_cluster_separations
+         WHERE publication_key = ?1 AND first_value = ?2 AND second_value = ?3",
+        &[publication_key, first, second],
+    )
+    .await?
+        > 0;
     if !found {
         return Ok(serde_json::json!({
             "publication_key": publication_key,
             "from": from_value,
             "to": to_value,
             "connected": false,
+            "separated": separated,
             "max_hops": max_hops,
             "path": [],
             "edges": [],
@@ -1510,6 +1886,7 @@ pub(super) async fn explain_variant_path(
         "from": from_value,
         "to": to_value,
         "connected": true,
+        "separated": separated,
         "hops": path_edges.len(),
         "path": path,
         "edges": path_edges,

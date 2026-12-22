@@ -10,6 +10,7 @@ const EXPECTED_TOOLS = [
   "lookup_character",
   "search_characters",
   "get_variant_graph",
+  "explain_variant_path",
   "search_components",
   "search_hentaigana",
   "search_ivs",
@@ -82,7 +83,7 @@ test("getModelContext prefers document.modelContext, falls back to navigator.mod
   }
 });
 
-test("registerMojiWebMcpTools registers all 8 read-only tools without collisions", async () => {
+test("registerMojiWebMcpTools registers all 9 read-only tools without collisions", async () => {
   const { tools, waited, context } = createMockContext();
   const { fetchImpl } = createMockFetch();
   const result = registerMojiWebMcpTools({
@@ -188,6 +189,7 @@ test("remaining tools dispatch to expected endpoints", async () => {
   );
 
   await byName.get("get_variant_graph").execute({ query: "斎", hops: 3, layer: "base" });
+  await byName.get("explain_variant_path").execute({ from: "壹", to: "壱", hops: 4, layer: "base" });
   await byName.get("search_components").execute({ ids: "⿰氵干", exact: true, limit: 15 });
   await byName.get("search_components").execute({ elements: "MJ006357,MJ006368", scheme: "cns", offset: 10 });
   await byName.get("search_hentaigana").execute({ sound: "え", source_kanji: "衣" });
@@ -202,24 +204,28 @@ test("remaining tools dispatch to expected endpoints", async () => {
   );
   assert.equal(
     calls[1].url,
-    "https://moji.sorane.dev/api/v1/search/ids?q=%E2%BF%B0%E6%B0%B5%E5%B9%B2&match=exact&limit=15",
+    "https://moji.sorane.dev/api/v1/graph/path?from=%E5%A3%B9&to=%E5%A3%B1&hops=4&layer=base",
   );
   assert.equal(
     calls[2].url,
-    "https://moji.sorane.dev/api/v1/components/MJ006357%2CMJ006368/characters?scheme=cns&limit=30&offset=10",
+    "https://moji.sorane.dev/api/v1/search/ids?q=%E2%BF%B0%E6%B0%B5%E5%B9%B2&match=exact&limit=15",
   );
   assert.equal(
     calls[3].url,
-    "https://moji.sorane.dev/api/v1/hentaigana?sound=%E3%81%88&source_kanji=%E8%A1%A3",
+    "https://moji.sorane.dev/api/v1/components/MJ006357%2CMJ006368/characters?scheme=cns&limit=30&offset=10",
   );
   assert.equal(
     calls[4].url,
+    "https://moji.sorane.dev/api/v1/hentaigana?sound=%E3%81%88&source_kanji=%E8%A1%A3",
+  );
+  assert.equal(
+    calls[5].url,
     "https://moji.sorane.dev/api/v1/ivd/search?q=MJ000583&limit=5",
   );
-  assert.equal(calls[5].url, "https://moji.sorane.dev/api/v1/ivd/collections");
-  assert.equal(calls[6].url, "https://moji.sorane.dev/api/v1/claims/42");
+  assert.equal(calls[6].url, "https://moji.sorane.dev/api/v1/ivd/collections");
+  assert.equal(calls[7].url, "https://moji.sorane.dev/api/v1/claims/42");
   assert.equal(
-    calls[7].url,
+    calls[8].url,
     "https://moji.sorane.dev/api/v1/stats?layer=base&version=2026-12-20",
   );
 });

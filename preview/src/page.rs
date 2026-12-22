@@ -344,11 +344,494 @@ fn bunsen_font_script(editorial: bool) -> &'static str {
     }
 }
 
+fn char_actions_script(editorial: bool) -> &'static str {
+    if editorial {
+        ""
+    } else {
+        "<script type=\"module\" src=\"/search/char-actions.mjs\"></script>"
+    }
+}
+
+fn reading_type_label(ty: &str) -> &str {
+    match ty {
+        "on" => "音読み",
+        "kun" => "訓読み",
+        "pinyin" => "ピンイン",
+        "jyutping" => "粤拼",
+        "hangul" => "ハングル",
+        "hanviet" => "漢越音",
+        "tang" => "中古音",
+        "bopomofo" => "注音",
+        _ => ty,
+    }
+}
+
+fn admin_system_label(sys: &str) -> &str {
+    match sys {
+        "koseki" => "戸籍統一文字",
+        "juki" => "住基ネット統一文字",
+        "toki" => "登記統一文字",
+        "x0213" | "jisx0213" => "JIS X 0213",
+        "jisx0212" => "JIS X 0212",
+        "mj" => "MJ 文字図形名",
+        "gj" => "GJ 文字図形名",
+        "gj_pua" => "GJ 暫定私用符号",
+        "joyo" => "常用漢字",
+        "jinmei" => "人名用漢字",
+        "cangjie" => "倉頡コード",
+        _ => sys,
+    }
+}
+
+fn dict_code_label(code: &str) -> &str {
+    match code {
+        "morohashi" | "daikanwa" => "大漢和辞典",
+        "kangxi" => "康熙字典",
+        "nelson" => "Nelson",
+        "hanyu" => "漢語大字典",
+        "matthews" => "Matthews",
+        "karlgren" => "Karlgren",
+        "sbgy" => "宋本廣韻",
+        _ => code,
+    }
+}
+
+fn render_charset_badges(out: &mut String, mask: u32, jis_level: u8) {
+    use moji_search_core::charset::{BIT_GJ, BIT_JINMEI, BIT_JISX0213, BIT_JOYO, BIT_MJ};
+    let mut badges: Vec<(&str, String)> = Vec::new();
+    if (mask & BIT_JOYO) != 0 {
+        badges.push(("joyo", "常用漢字".to_owned()));
+    }
+    if (mask & BIT_JINMEI) != 0 {
+        badges.push(("jinmei", "人名用漢字".to_owned()));
+    }
+    if (mask & BIT_JISX0213) != 0 || (1..=4).contains(&jis_level) {
+        let label = match jis_level {
+            1 => "JIS 第1水準".to_owned(),
+            2 => "JIS 第2水準".to_owned(),
+            3 => "JIS 第3水準".to_owned(),
+            4 => "JIS 第4水準".to_owned(),
+            _ => "JIS X 0213".to_owned(),
+        };
+        badges.push(("x0213", label));
+    }
+    if (mask & BIT_MJ) != 0 {
+        badges.push(("mj", "MJ".to_owned()));
+    }
+    if (mask & BIT_GJ) != 0 {
+        badges.push(("gyosei", "行政事務標準文字 (GJ)".to_owned()));
+    }
+    if badges.is_empty() {
+        return;
+    }
+    out.push_str("<div class=\"charset-membership-summary\" aria-label=\"収録規格\">");
+    for (attr, label) in badges {
+        let _ = write!(
+            out,
+            "<span class=\"membership-badge\" data-charset=\"{attr}\">{}</span>",
+            escape(&label)
+        );
+    }
+    out.push_str("</div>");
+}
+
+fn format_utf8_hex(text: &str) -> String {
+    text.as_bytes()
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn format_utf16_hex(text: &str) -> String {
+    text.encode_utf16()
+        .map(|u| format!("{u:04X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn format_html_entities(text: &str) -> String {
+    text.chars()
+        .map(|c| format!("&#x{:X};", c as u32))
+        .collect::<Vec<_>>()
+        .join("")
+}
+
+fn copy_button(text: &str, label: &str) -> String {
+    format!(
+        "<button type=\"button\" class=\"copy-btn\" data-copy-text=\"{}\">{}</button>",
+        escape(text),
+        escape(label)
+    )
+}
+
+fn render_search_form(
+    out: &mut String,
+    input: &str,
+    view: &VersionView<'_>,
+    selected_charsets: &[moji_search_core::charset::CharsetId],
+    show_examples: bool,
+) {
+    let selected = view.selected;
+    if view.editorial {
+        out.push_str("<form method=\"get\" action=\"/search\">");
+    } else {
+        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
+    }
+    out.push_str("<div><label for=\"search\">文字・符号・図形名・読み・画数・意味・複数字比較</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、かん 12、13、water、斎齋斉、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, reading+stroke, stroke count, meaning, multiple kanji to compare, or dictionary/code reference.\" value=\"");
+    let _ = write!(
+        out,
+        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
+        escape(input)
+    );
+    for version in view.choices {
+        let _ = write!(
+            out,
+            "<option value=\"{}\"{}>{}</option>",
+            escape(&version.publication_key),
+            if view.pinned && version.publication_key == selected.publication_key {
+                " selected"
+            } else {
+                ""
+            },
+            escape(&version.label)
+        );
+    }
+    out.push_str("</select></div><button type=\"submit\">検索</button>");
+    if !view.editorial {
+        use moji_search_core::charset::CharsetId;
+        out.push_str("<fieldset class=\"charset-filter-row\"><legend class=\"sr-only\">文字規格フィルタ</legend><span class=\"filter-label\">規格絞り込み</span>");
+        for (id, label) in [
+            (CharsetId::Joyo, "常用"),
+            (CharsetId::Jinmei, "人名用"),
+            (CharsetId::JisX0213, "JIS X 0213"),
+            (CharsetId::Mj, "MJ"),
+            (CharsetId::Gj, "GJ"),
+        ] {
+            let checked = if selected_charsets.contains(&id) {
+                " checked"
+            } else {
+                ""
+            };
+            let _ = write!(
+                out,
+                "<label class=\"filter-chip\"><input type=\"checkbox\" name=\"charset\" value=\"{}\"{checked}><span>{label}</span></label>",
+                id.as_str()
+            );
+        }
+        out.push_str("</fieldset>");
+    }
+    out.push_str("</form>");
+    if show_examples {
+        out.push_str("<nav aria-label=\"検索例\"><span>検索例</span>");
+        for example in ["壹", "㚢", "GJ000001", "かん 12", "斎齋斉齊"] {
+            let _ = write!(
+                out,
+                "<a href=\"{}\">{example}</a>",
+                link(example, None, None, None)
+            );
+        }
+        out.push_str("</nav>");
+    }
+}
+
+fn render_tool_links(
+    out: &mut String,
+    id_ns: &str,
+    id_val: &str,
+    specimen_glyph: Option<&str>,
+) {
+    let mut links: Vec<(String, String)> = Vec::new();
+    if id_ns == "gj" {
+        let mut q = url::form_urlencoded::Serializer::new(String::from("/kage-editor/?"));
+        q.append_pair("gj", id_val);
+        links.push((q.finish(), "文選箱 (KAGE Studio) で開く".to_owned()));
+        let mut fg = url::form_urlencoded::Serializer::new(String::from("/fit-gap/?"));
+        fg.append_pair("q", id_val);
+        links.push((fg.finish(), "フィットギャップ監査で見る".to_owned()));
+    } else if let Some(ch) = specimen_glyph {
+        let mut fg = url::form_urlencoded::Serializer::new(String::from("/fit-gap/?"));
+        fg.append_pair("q", ch);
+        links.push((fg.finish(), "フィットギャップ監査で見る".to_owned()));
+        links.push(("/kage-editor/".to_owned(), "文選箱 (KAGE Studio)".to_owned()));
+    }
+    if links.is_empty() {
+        return;
+    }
+    out.push_str("<div class=\"tool-links\" aria-label=\"関連ツール\">");
+    for (href, label) in links {
+        let _ = write!(
+            out,
+            "<a class=\"tool-link\" href=\"{}\">{}</a>",
+            escape(&href),
+            escape(&label)
+        );
+    }
+    out.push_str("</div>");
+}
+
+fn render_rich_detail_panels(
+    out: &mut String,
+    rich: &moji_search_core::api::CharacterDetailResponse,
+    specimen_glyph: Option<&str>,
+    linked_version: Option<&str>,
+    gj_pua_map: &BTreeMap<String, String>,
+) {
+    // 1. 基本属性・符号とバイト表現
+    let has_summary = rich.summary.is_some();
+    if has_summary || specimen_glyph.is_some() || rich.block_name.is_some() {
+        out.push_str("<section class=\"panel\"><h2>基本属性と符号・バイト表現</h2><dl class=\"attr-grid\">");
+        if let Some(s) = &rich.summary {
+            if let Some(rad_id) = s.radical_id {
+                let rad_label = moji_search_core::radicals::find_radical(rad_id)
+                    .map(|r| format!("{}（第{}部・{}）", r.radical_char, r.number, r.name_ja))
+                    .unwrap_or_else(|| format!("第{rad_id}部"));
+                let mut rad_href = format!("/search?radical={rad_id}");
+                if let Some(v) = linked_version {
+                    rad_href = url::form_urlencoded::Serializer::new(String::from("/search?"))
+                        .append_pair("radical", &rad_id.to_string())
+                        .append_pair("version", v)
+                        .finish();
+                }
+                let _ = write!(
+                    out,
+                    "<div><dt>康熙部首</dt><dd><a href=\"{}\">{}</a></dd></div>",
+                    escape(&rad_href),
+                    escape(&rad_label)
+                );
+            }
+            if let Some(strokes) = s.stroke_count {
+                let stroke_href = link(&strokes.to_string(), None, linked_version, None);
+                let _ = write!(
+                    out,
+                    "<div><dt>総画数</dt><dd><a href=\"{stroke_href}\">{strokes} 画</a></dd></div>"
+                );
+            }
+            if s.freq_score > 0.0 {
+                let _ = write!(
+                    out,
+                    "<div><dt>頻度スコア</dt><dd>{:.1}</dd></div>",
+                    s.freq_score
+                );
+            }
+        }
+        if let Some(block) = &rich.block_name {
+            let _ = write!(
+                out,
+                "<div><dt>Unicode ブロック</dt><dd>{}</dd></div>",
+                escape(block)
+            );
+        }
+        if let Some(seq) = &rich.stroke_sequence {
+            let _ = write!(
+                out,
+                "<div><dt>筆順列</dt><dd><code>{}</code></dd></div>",
+                escape(seq)
+            );
+        }
+        if let Some(ch) = specimen_glyph {
+            let utf8 = format_utf8_hex(ch);
+            let utf16 = format_utf16_hex(ch);
+            let entities = format_html_entities(ch);
+            let _ = write!(
+                out,
+                "<div><dt>符号位置</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&rich.value),
+                copy_button(&rich.value, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>UTF-8 バイト列</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&utf8),
+                copy_button(&utf8, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>UTF-16 符号単位</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&utf16),
+                copy_button(&utf16, "コピー")
+            );
+            let _ = write!(
+                out,
+                "<div><dt>HTML 数値文字参照</dt><dd><code>{}</code> {}</dd></div>",
+                escape(&entities),
+                copy_button(&entities, "コピー")
+            );
+        }
+        out.push_str("</dl></section>");
+    }
+
+    // 2. 読みと意味
+    if !rich.readings.is_empty() || !rich.meanings.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>読みと意味</h2>");
+        if !rich.readings.is_empty() {
+            let mut by_type: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+            for r in &rich.readings {
+                by_type
+                    .entry(r.reading_type.as_str())
+                    .or_default()
+                    .push(r.reading_value.as_str());
+            }
+            out.push_str("<dl class=\"attr-grid\">");
+            for ty in ["on", "kun", "pinyin", "jyutping", "hangul", "hanviet", "tang", "bopomofo"] {
+                if let Some(vals) = by_type.remove(ty) {
+                    let _ = write!(out, "<div><dt>{}</dt><dd class=\"chip-list\">", escape(reading_type_label(ty)));
+                    for v in vals {
+                        if matches!(ty, "on" | "kun") {
+                            let href = link(v, None, linked_version, None);
+                            let _ = write!(out, "<a class=\"reading-chip\" href=\"{href}\">{}</a>", escape(v));
+                        } else {
+                            let _ = write!(out, "<span class=\"reading-chip\">{}</span>", escape(v));
+                        }
+                    }
+                    out.push_str("</dd></div>");
+                }
+            }
+            for (ty, vals) in by_type {
+                let _ = write!(out, "<div><dt>{}</dt><dd class=\"chip-list\">", escape(reading_type_label(ty)));
+                for v in vals {
+                    let _ = write!(out, "<span class=\"reading-chip\">{}</span>", escape(v));
+                }
+                out.push_str("</dd></div>");
+            }
+            out.push_str("</dl>");
+        }
+        if !rich.meanings.is_empty() {
+            out.push_str("<h3>意味（Unihan kDefinition）</h3><ul class=\"plain-list\">");
+            for m in &rich.meanings {
+                let _ = write!(out, "<li>{}</li>", escape(&m.meaning_text));
+            }
+            out.push_str("</ul>");
+        }
+        out.push_str("</section>");
+    }
+
+    // 3. 行政コード・辞典索引
+    if !rich.admin_codes.is_empty() || !rich.dict_refs.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>行政コード・規格・辞典索引</h2><div class=\"split-tables\">");
+        if !rich.admin_codes.is_empty() {
+            out.push_str("<div><h3>行政・規格コード</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">体系</th><th scope=\"col\">コード</th></tr></thead><tbody>");
+            for a in &rich.admin_codes {
+                let val_html = if a.system == "mj" || a.system == "gj" {
+                    identifier_link_with_pua(&a.system, &a.value, linked_version, gj_pua_map)
+                } else {
+                    format!("<code>{}</code>", escape(&a.value))
+                };
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td>{val_html}</td></tr>",
+                    escape(admin_system_label(&a.system))
+                );
+            }
+            out.push_str("</tbody></table></div></div>");
+        }
+        if !rich.dict_refs.is_empty() {
+            out.push_str("<div><h3>漢和辞典索引</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">辞典</th><th scope=\"col\">番号</th></tr></thead><tbody>");
+            for d in &rich.dict_refs {
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td><code>{}</code></td></tr>",
+                    escape(dict_code_label(&d.dict_code)),
+                    escape(&d.ref_value)
+                );
+            }
+            out.push_str("</tbody></table></div></div>");
+        }
+        out.push_str("</div></section>");
+    }
+
+    // 4. IVS 一覧
+    if !rich.ivs_sequences.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>登録 IVS（異体字セレクタ）</h2><ul class=\"members\">");
+        for ivs in &rich.ivs_sequences {
+            let seq_val = format!("U+{:04X} U+{:04X}", ivs.base_cp, ivs.vs_cp);
+            let _ = write!(
+                out,
+                "<li>{} <small>{} · {} · {}</small></li>",
+                identifier_link_with_pua("unicode", &seq_val, linked_version, gj_pua_map),
+                escape(&ivs.figure_code),
+                escape(&ivs.collection),
+                escape(&seq_val),
+            );
+        }
+        out.push_str("</ul></section>");
+    }
+
+    // 5. 縮退・代替マップ
+    if !rich.shrinkmaps.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>縮退・JIS X 0213 代替マップ</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">区分</th><th scope=\"col\">図形名</th><th scope=\"col\">変換先</th><th scope=\"col\">区点・備考</th></tr></thead><tbody>");
+        for sh in &rich.shrinkmaps {
+            let scheme_label = match sh.scheme.as_str() {
+                "gj" => "GJ 代替",
+                "mj" => "MJ 縮退",
+                "tk" => "登記縮退",
+                other => other,
+            };
+            let fig_ns = if sh.figure_code.starts_with("GJ") {
+                "gj"
+            } else {
+                "mj"
+            };
+            let target_val = format!("U+{:04X}", sh.ucs_codepoint);
+            let remark = sh.remark.as_deref().unwrap_or("");
+            let _ = write!(
+                out,
+                "<tr><td>{}</td><td>{}</td><td>{} <small>{}</small></td><td><code>{}</code> <small>{} ({})</small></td></tr>",
+                escape(scheme_label),
+                identifier_link_with_pua(fig_ns, &sh.figure_code, linked_version, gj_pua_map),
+                identifier_link_with_pua("unicode", &target_val, linked_version, gj_pua_map),
+                escape(&target_val),
+                escape(&sh.jisx0213_kuten),
+                escape(remark),
+                escape(&sh.license_layer),
+            );
+        }
+        out.push_str("</tbody></table></div></section>");
+    }
+
+    // 6. 繁簡対応・混同字
+    if !rich.hans_hant.is_empty() || !rich.confusables.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>繁簡対応・混同字</h2>");
+        if !rich.hans_hant.is_empty() {
+            out.push_str("<h3>繁体字・簡体字対応</h3><ul class=\"members\">");
+            for h in &rich.hans_hant {
+                let dir_label = match h.direction.as_str() {
+                    "s2t" => "簡→繁",
+                    "t2s" => "繁→簡",
+                    _ => "双方向",
+                };
+                let _ = write!(
+                    out,
+                    "<li>{} <small>{} · {}</small></li>",
+                    identifier_link_with_pua("unicode", &h.other_value, linked_version, gj_pua_map),
+                    dir_label,
+                    escape(&h.other_value),
+                );
+            }
+            out.push_str("</ul>");
+        }
+        if !rich.confusables.is_empty() {
+            out.push_str("<h3>UTS #39 混同字（Confusables）</h3><ul class=\"members\">");
+            for c in &rich.confusables {
+                let _ = write!(
+                    out,
+                    "<li>{} <small>{}</small></li>",
+                    identifier_link_with_pua("unicode", &c.other_value, linked_version, gj_pua_map),
+                    escape(&c.other_value),
+                );
+            }
+            out.push_str("</ul>");
+        }
+        out.push_str("</section>");
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn render(
     input: &str,
     view: &VersionView<'_>,
     detail: Option<&Detail>,
+    rich: Option<&moji_search_core::api::CharacterDetailResponse>,
     diagram: Option<&moji_search_core::charset_diagram::CharsetDiagram>,
     other: Option<&(&Version, Detail)>,
     message: Option<&str>,
@@ -371,41 +854,13 @@ pub(super) fn render(
     } else {
         out.push_str("<title>文字検索 | moji</title>");
     }
-    out.push_str("</head><body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main><section class=\"search-panel\"><h1>文字を探す</h1>");
-    if view.editorial {
-        out.push_str("<form method=\"get\" action=\"/search\">");
-    } else {
-        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
+    out.push_str("</head><body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳・検索</span></header><main><section class=\"search-panel\"><h1>文字を探す</h1>");
+    if !view.editorial {
+        render_nav(&mut out, "/search");
     }
-    out.push_str("<div><label for=\"search\">文字・符号・図形名</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、U+36A2 U+E0100、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" value=\"");
-    let _ = write!(
-        out,
-        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
-        escape(input)
-    );
-    for version in view.choices {
-        let _ = write!(
-            out,
-            "<option value=\"{}\"{}>{}</option>",
-            escape(&version.publication_key),
-            if view.pinned && version.publication_key == selected.publication_key {
-                " selected"
-            } else {
-                ""
-            },
-            escape(&version.label)
-        );
-    }
-    out.push_str("</select></div><button type=\"submit\">検索</button></form><nav aria-label=\"検索例\"><span>検索例</span>");
-    for example in ["壹", "㚢", "GJ000001"] {
-        let _ = write!(
-            out,
-            "<a href=\"{}\">{example}</a>",
-            link(example, None, None, None)
-        );
-    }
+    render_search_form(&mut out, input, view, &[], true);
     out.push_str(
-        "</nav><p class=\"secondary\"><a href=\"/glossary/\">文字の用語集</a></p></section>",
+        "<p class=\"secondary\"><a href=\"/glossary/\">文字の用語集</a></p></section>",
     );
     if view.editorial {
         out.push_str("<nav aria-label=\"編集\"><a href=\"/editorial/proposals\">訂正提案を確認</a><a href=\"/editorial/account\">アカウント</a></nav>");
@@ -434,12 +889,28 @@ pub(super) fn render(
         }
         let _ = write!(
             out,
-            "<div><h2>{}</h2><p>{}</p>",
+            "<div class=\"result-body\"><h2>{}</h2><p>{}</p>",
             escape(&id.value),
             escape(&selected.label)
         );
-        if specimen_glyph.is_some() {
-            out.push_str("<p class=\"secondary\">字形は文選明朝（Bunsen Mincho）の動的サブセット WOFF2 で表示します。</p>");
+        if let Some(summary) = rich.and_then(|r| r.summary.as_ref()) {
+            render_charset_badges(&mut out, summary.charset_mask, summary.jis_level);
+        }
+        if let Some(text) = &specimen_glyph {
+            out.push_str("<div class=\"glyph-toolbar\">");
+            let _ = write!(out, "{}", copy_button(text, "文字をコピー"));
+            let _ = write!(out, "{}", copy_button(&id.value, "符号をコピー"));
+            if !view.editorial {
+                out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
+                    </div>");
+            }
+            out.push_str("</div>");
+        }
+        if !view.editorial {
+            render_tool_links(&mut out, id.namespace, &id.value, specimen_glyph.as_deref());
         }
         if selected.active == 0 {
             let _ = write!(
@@ -466,6 +937,15 @@ pub(super) fn render(
             );
         }
         out.push_str("</div></section>");
+        if let Some(rich_data) = rich {
+            render_rich_detail_panels(
+                &mut out,
+                rich_data,
+                specimen_glyph.as_deref(),
+                linked_version,
+                gj_pua_map,
+            );
+        }
         if let Some(d) = diagram {
             out.push_str("<section class=\"panel\"><h2>文字集合の包含図（異体字・IVS）</h2>");
             out.push_str(&moji_search_core::charset_diagram::render_diagram_html(
@@ -485,6 +965,14 @@ pub(super) fn render(
                  <div class=\"variant-graph-header\"><h2>異体字関係グラフ</h2>\
                  <div class=\"variant-graph-controls\"><label for=\"vg-hops\">深さ</label>\
                  <select id=\"vg-hops\" data-vg-hops><option value=\"1\">1 hop</option><option value=\"2\" selected>2 hops</option><option value=\"3\">3 hops</option></select></div></div>\
+                 <div class=\"vg-source-filters\" data-vg-sources aria-label=\"出典フィルタ\"></div>\
+                 <div class=\"vg-path-bar\" data-vg-path-bar>\
+                 <label for=\"vg-path-target\">2文字間の根拠付き最短経路</label>\
+                 <input id=\"vg-path-target\" type=\"text\" maxlength=\"32\" placeholder=\"比較先の文字・U+・GJ/MJ（例　壱）\" data-vg-path-input>\
+                 <button type=\"button\" data-vg-path-btn>経路を調べる</button>\
+                 <button type=\"button\" class=\"secondary-btn\" data-vg-path-clear hidden>クリア</button>\
+                 </div>\
+                 <div class=\"vg-path-output\" data-vg-path-output aria-live=\"polite\"></div>\
                  <p class=\"secondary variant-graph-status\" data-vg-status role=\"status\">グラフを読み込み中…</p>\
                  <div class=\"variant-graph-canvas\" data-vg-canvas></div>\
                  <p class=\"secondary variant-graph-detail\" data-vg-detail></p>\
@@ -518,6 +1006,7 @@ pub(super) fn render(
     }
     out.push_str("</main>");
     out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(char_actions_script(view.editorial));
     if show_variant_graph {
         out.push_str("<script type=\"module\" src=\"/search/variant-graph.mjs\"></script>");
     }
@@ -526,51 +1015,68 @@ pub(super) fn render(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_list(
     input: &str,
     view: &VersionView<'_>,
     heading: &str,
     list: &moji_search_core::api::SearchListResponse<moji_search_core::api::CharacterSummary>,
+    selected_charsets: &[moji_search_core::charset::CharsetId],
+    matched_radicals: &[moji_search_core::api::RadicalRow],
+    radical_filter: Option<u8>,
 ) -> String {
     let selected = view.selected;
     let linked_version = view.pinned.then_some(selected.publication_key.as_str());
     let mut out = String::from(concat!(
         "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
         "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>文字検索 | moji</title></head>",
-        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳プレビュー</span></header><main>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字台帳・検索</span></header><main>",
         "<section class=\"search-panel\"><h1>文字を探す</h1>",
     ));
-    if view.editorial {
-        out.push_str("<form method=\"get\" action=\"/search\">");
+    if !view.editorial {
+        render_nav(&mut out, "/search");
+    }
+    render_search_form(&mut out, input, view, selected_charsets, false);
+    out.push_str("</section>");
+
+    if !matched_radicals.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>一致する康熙部首</h2><ul class=\"members\">");
+        for rad in matched_radicals {
+            let mut ser = url::form_urlencoded::Serializer::new(String::from("/search?"));
+            ser.append_pair("radical", &rad.radical_id.to_string());
+            if let Some(ver) = linked_version {
+                ser.append_pair("version", ver);
+            }
+            for cs in selected_charsets {
+                ser.append_pair("charset", cs.as_str());
+            }
+            let _ = write!(
+                out,
+                "<li><a class=\"identifier\" href=\"{}\">{} {}</a> <small>第{}部・{}画（{}）</small></li>",
+                escape(&ser.finish()),
+                glyph_span(&rad.radical_char),
+                escape(&rad.name_ja),
+                rad.radical_id,
+                rad.stroke_count,
+                escape(&rad.name_en),
+            );
+        }
+        out.push_str("</ul></section>");
+    }
+
+    let start_idx = if list.results.is_empty() {
+        0
     } else {
-        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
-    }
-    out.push_str("<div><label for=\"search\">文字・符号・図形名・読み・画数・意味</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、13、water、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" value=\"");
+        u64::from(list.offset) + 1
+    };
+    let end_idx = u64::from(list.offset) + list.results.len() as u64;
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
-        escape(input)
-    );
-    for version in view.choices {
-        let _ = write!(
-            out,
-            "<option value=\"{}\"{}>{}</option>",
-            escape(&version.publication_key),
-            if view.pinned && version.publication_key == selected.publication_key {
-                " selected"
-            } else {
-                ""
-            },
-            escape(&version.label)
-        );
-    }
-    out.push_str("</select></div><button type=\"submit\">検索</button></form></section>");
-    let _ = write!(
-        out,
-        "<section class=\"panel\"><h2>{}</h2><p class=\"secondary\">{} 件中 {} 件を表示（{}）</p>",
+        "<section class=\"panel\"><h2>{}</h2><p class=\"secondary\">全 {} 件中 {}–{} 件を表示（{}）</p>",
         escape(heading),
         list.total,
-        list.count,
+        start_idx,
+        end_idx,
         escape(&selected.label)
     );
     if list.results.is_empty() {
@@ -592,9 +1098,14 @@ pub(super) fn render_list(
                 .stroke_count
                 .map(|s| format!("{s}画"))
                 .unwrap_or_default();
+            let reading_hint = item
+                .matched_reading
+                .as_deref()
+                .map(|r| format!(" · {r}"))
+                .unwrap_or_default();
             let _ = write!(
                 out,
-                "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}</small></li>",
+                "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{} {}{}</small></li>",
                 escape(&href),
                 escape(&item.identifier_value),
                 if item.char_text.is_some() {
@@ -604,12 +1115,222 @@ pub(super) fn render_list(
                 },
                 escape(&item.hex),
                 escape(&meta),
+                escape(&reading_hint),
             );
         }
         out.push_str("</ul>");
+
+        // Pagination links
+        let has_prev = list.offset > 0;
+        let has_next = u64::from(list.offset) + (list.results.len() as u64) < list.total;
+        if has_prev || has_next {
+            let page_href = |new_offset: u32| {
+                let mut ser = url::form_urlencoded::Serializer::new(String::from("/search?"));
+                if let Some(rad) = radical_filter {
+                    ser.append_pair("radical", &rad.to_string());
+                } else {
+                    ser.append_pair("q", input);
+                }
+                if let Some(ver) = linked_version {
+                    ser.append_pair("version", ver);
+                }
+                for cs in selected_charsets {
+                    ser.append_pair("charset", cs.as_str());
+                }
+                ser.append_pair("limit", &list.limit.to_string());
+                if new_offset > 0 {
+                    ser.append_pair("offset", &new_offset.to_string());
+                }
+                escape(&ser.finish())
+            };
+            out.push_str("<nav class=\"pagination\" aria-label=\"ページ移動\">");
+            if has_prev {
+                let prev_off = list.offset.saturating_sub(list.limit);
+                let _ = write!(
+                    out,
+                    "<a class=\"page-link\" href=\"{}\">← 前の {} 件</a>",
+                    page_href(prev_off),
+                    list.limit
+                );
+            }
+            if has_next {
+                let next_off = list.offset.saturating_add(list.limit);
+                let _ = write!(
+                    out,
+                    "<a class=\"page-link\" href=\"{}\">次の {} 件 →</a>",
+                    page_href(next_off),
+                    list.limit
+                );
+            }
+            out.push_str("</nav>");
+        }
     }
     out.push_str("</section></main>");
     out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(char_actions_script(view.editorial));
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
+    out
+}
+
+pub(super) fn render_compare(
+    input: &str,
+    view: &VersionView<'_>,
+    items: &[moji_search_core::api::CharacterDetailResponse],
+    gj_pua_map: &BTreeMap<String, String>,
+) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>複数漢字の比較 | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>複数漢字の比較</span></header><main>",
+        "<section class=\"search-panel\"><h1>複数漢字の比較</h1>",
+    ));
+    if !view.editorial {
+        render_nav(&mut out, "/search");
+    }
+    render_search_form(&mut out, input, view, &[], false);
+    out.push_str("</section><section class=\"panel\">");
+    let _ = write!(
+        out,
+        "<h2>{} 文字を比較（{}）</h2>",
+        items.len(),
+        escape(&selected.label)
+    );
+    if !view.editorial {
+        out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
+            <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
+            </div></div>");
+    }
+    out.push_str("<div class=\"table-scroll\"><table class=\"compare-table\"><thead><tr><th scope=\"col\">項目</th>");
+    for item in items {
+        let g = resolve_glyph_text(&item.namespace, &item.value, gj_pua_map);
+        let display = g.as_deref().map(glyph_span).unwrap_or_else(|| escape(&item.value));
+        let mut href = detail_path(&item.value);
+        if let Some(ver) = linked_version {
+            href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                .append_pair("version", ver)
+                .finish();
+        }
+        let _ = write!(
+            out,
+            "<th scope=\"col\" class=\"compare-col-head\"><a href=\"{}\" class=\"compare-glyph-link\">{display}</a><div><code>{}</code></div></th>",
+            escape(&href),
+            escape(&item.value)
+        );
+    }
+    out.push_str("</tr></thead><tbody>");
+
+    // UTF-8
+    out.push_str("<tr><th scope=\"row\">UTF-8</th>");
+    for item in items {
+        let g = resolve_glyph_text(&item.namespace, &item.value, gj_pua_map);
+        let hex = g.as_deref().map(format_utf8_hex).unwrap_or_else(|| "—".to_owned());
+        let _ = write!(out, "<td><code>{}</code></td>", escape(&hex));
+    }
+    out.push_str("</tr>");
+
+    // 規格
+    out.push_str("<tr><th scope=\"row\">収録規格</th>");
+    for item in items {
+        out.push_str("<td>");
+        if let Some(s) = &item.summary {
+            render_charset_badges(&mut out, s.charset_mask, s.jis_level);
+        } else {
+            out.push('—');
+        }
+        out.push_str("</td>");
+    }
+    out.push_str("</tr>");
+
+    // 部首・画数
+    out.push_str("<tr><th scope=\"row\">部首・画数</th>");
+    for item in items {
+        let text = match &item.summary {
+            Some(s) => {
+                let rad = s
+                    .radical_id
+                    .and_then(moji_search_core::radicals::find_radical)
+                    .map(|r| format!("{}（{}）", r.radical_char, r.name_ja))
+                    .unwrap_or_else(|| "—".to_owned());
+                let st = s
+                    .stroke_count
+                    .map(|n| format!("{n}画"))
+                    .unwrap_or_else(|| "—".to_owned());
+                format!("{rad} / {st}")
+            }
+            None => "—".to_owned(),
+        };
+        let _ = write!(out, "<td>{}</td>", escape(&text));
+    }
+    out.push_str("</tr>");
+
+    // 読み
+    out.push_str("<tr><th scope=\"row\">読み（音・訓）</th>");
+    for item in items {
+        let jp: Vec<&str> = item
+            .readings
+            .iter()
+            .filter(|r| matches!(r.reading_type.as_str(), "on" | "kun"))
+            .map(|r| r.reading_value.as_str())
+            .take(8)
+            .collect();
+        let text = if jp.is_empty() {
+            "—".to_owned()
+        } else {
+            jp.join("・")
+        };
+        let _ = write!(out, "<td>{}</td>", escape(&text));
+    }
+    out.push_str("</tr>");
+
+    // 意味
+    out.push_str("<tr><th scope=\"row\">意味</th>");
+    for item in items {
+        let text = item
+            .meanings
+            .first()
+            .map(|m| m.meaning_text.as_str())
+            .unwrap_or("—");
+        let _ = write!(out, "<td>{}</td>", escape(text));
+    }
+    out.push_str("</tr>");
+
+    // IVS 件数
+    out.push_str("<tr><th scope=\"row\">登録 IVS</th>");
+    for item in items {
+        let _ = write!(out, "<td>{} 件</td>", item.ivs_sequences.len());
+    }
+    out.push_str("</tr>");
+
+    // 異体字クラスタ
+    out.push_str("<tr><th scope=\"row\">異体字クラスタ</th>");
+    for item in items {
+        if item.cluster.is_empty() {
+            out.push_str("<td>—</td>");
+        } else {
+            let preview: Vec<&str> = item.cluster.iter().take(6).map(String::as_str).collect();
+            let suffix = if item.cluster.len() > 6 {
+                format!(" 他{}件", item.cluster.len() - 6)
+            } else {
+                String::new()
+            };
+            let _ = write!(
+                out,
+                "<td><small>{}{}</small></td>",
+                escape(&preview.join(" / ")),
+                escape(&suffix)
+            );
+        }
+    }
+    out.push_str("</tr>");
+
+    out.push_str("</tbody></table></div></section></main>");
+    out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(char_actions_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -633,6 +1354,9 @@ pub(super) fn render_components(
         "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>部品・IDS 逆引き</span></header><main>",
         "<section class=\"search-panel\"><h1>部品・IDS から探す</h1>",
     ));
+    if !view.editorial {
+        render_nav(&mut out, "/components");
+    }
     if view.editorial {
         out.push_str("<form method=\"get\" action=\"/components\">");
     } else {
@@ -641,7 +1365,7 @@ pub(super) fn render_components(
     out.push_str("<div><label for=\"ids-q\">IDS 式</label><input id=\"ids-q\" name=\"q\" maxlength=\"80\" placeholder=\"例　⿰氵干\" toolparamdescription=\"Ideographic Description Sequence expression (e.g. ⿰氵干).\" value=\"");
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"elems\">要素図形 ID（カンマ区切り AND）</label><input id=\"elems\" name=\"elements\" maxlength=\"120\" placeholder=\"例　MJ006357,MJ006368\" toolparamdescription=\"Comma-separated component element IDs for AND lookup (e.g. MJ006357,MJ006368).\" value=\"{}\"></div>",
+        "{}\"></div><div><label for=\"elems\">要素（漢字・U+符号・MJ図形 ID をカンマ区切り AND）</label><input id=\"elems\" name=\"elements\" maxlength=\"120\" placeholder=\"例　木,目 または MJ006357,MJ006368\" toolparamdescription=\"Comma-separated Kanji characters, U+ codepoints, or MJ component IDs for AND lookup (e.g. 木,目 or MJ006357,MJ006368).\" value=\"{}\"></div>",
         escape(ids_query),
         escape(elements_query)
     );
@@ -650,7 +1374,22 @@ pub(super) fn render_components(
         "<input type=\"hidden\" name=\"scheme\" value=\"{}\"><button type=\"submit\">検索</button></form>",
         escape(scheme)
     );
-    out.push_str("<p class=\"secondary\"><a href=\"/search\">文字検索へ戻る</a></p></section>");
+    out.push_str("<nav aria-label=\"部品検索例\"><span>検索例</span>");
+    for (label, param_name, val) in [
+        ("IDS: ⿰氵干", "q", "⿰氵干"),
+        ("IDS: ⿰木目", "q", "⿰木目"),
+        ("要素 AND: 木,目", "elements", "木,目"),
+        ("要素 AND: 水,干", "elements", "水,干"),
+        ("要素 AND: 口,木", "elements", "口,木"),
+    ] {
+        let mut ser = url::form_urlencoded::Serializer::new(String::from("/components?"));
+        ser.append_pair(param_name, val);
+        if let Some(ver) = linked_version {
+            ser.append_pair("version", ver);
+        }
+        let _ = write!(out, "<a href=\"{}\">{label}</a>", escape(&ser.finish()));
+    }
+    out.push_str("</nav><p class=\"secondary\">漢字や <code>U+XXXX</code> を指定すると対応する MJ 要素図形 ID へ自動解決して AND 検索します。</p></section>");
 
     if let Some(list) = ids_list {
         let _ = write!(
@@ -819,7 +1558,7 @@ pub(super) fn render_hentaigana(
                 .as_deref()
                 .and_then(glyph)
                 .map(|g| glyph_span(&g))
-                .unwrap_or_else(|| "—".to_owned());
+                .unwrap_or_else(|| "<span class=\"muted-badge\" title=\"MJ変体仮名編で他符号へ統合済みの図形\">統合済</span>".to_owned());
             let code_ns = if r.mj_code.starts_with("GJ") { "gj" } else { "mj" };
             let name = r.unicode_name.as_deref().unwrap_or("");
             let ninjal = r
@@ -828,9 +1567,14 @@ pub(super) fn render_hentaigana(
                 .filter(|u| u.starts_with("https://"))
                 .map(|u| format!(" <a href=\"{}\">NINJAL</a>", escape(u)))
                 .unwrap_or_default();
+            let unified_note = if r.glyph_value.is_none() && code_ns == "mj" {
+                " · UCS 未割当 / MJ 統合済図形"
+            } else {
+                ""
+            };
             let _ = write!(
                 out,
-                "<tr><td class=\"hentaigana-glyph\">{glyph_cell}</td><td>{}</td><td>{}</td><td>{sk}</td><td>{}{ninjal}<small>{}</small></td></tr>",
+                "<tr><td class=\"hentaigana-glyph\">{glyph_cell}</td><td>{}</td><td>{}</td><td>{sk}</td><td>{}{ninjal}<small>{}{unified_note}</small></td></tr>",
                 identifier_link(code_ns, &r.mj_code, None),
                 escape(&r.sound_value),
                 escape(name),
@@ -925,6 +1669,33 @@ pub(super) fn render_internals(
         }
         out.push_str("</section>");
     }
+    if !view.editorial {
+        out.push_str(
+            "<section class=\"panel\" id=\"relate-cypher-panel\">\
+             <h2>ブラウザ内グラフ探索（Relate Web Worker / 読み取り専用 Cypher）</h2>\
+             <p class=\"secondary\">API から任意の文字の近傍サブグラフ（最大 3 hop）またはローカルの <code>export-relate</code> JSON スライスを読み込み、読み取り専用 Cypher クエリを検証・実行できます。</p>\
+             <div class=\"relate-controls\">\
+               <label for=\"relate-seed\">中心文字 / 符号</label>\
+               <input id=\"relate-seed\" type=\"text\" maxlength=\"32\" value=\"斎\" data-relate-seed>\
+               <label for=\"relate-hops\">深さ</label>\
+               <select id=\"relate-hops\" data-relate-hops><option value=\"1\">1 hop</option><option value=\"2\" selected>2 hops</option><option value=\"3\">3 hops</option></select>\
+               <button type=\"button\" data-relate-load>API からサブグラフ読込</button>\
+               <label class=\"file-upload-btn\">JSON スライス読込<input type=\"file\" accept=\".json\" data-relate-file hidden></label>\
+             </div>\
+             <div class=\"editorial-form\">\
+               <div><label for=\"relate-cypher\">読み取り専用 Cypher クエリ</label>\
+               <textarea id=\"relate-cypher\" rows=\"3\" data-relate-cypher>MATCH (a:Character)-[r:VARIANT_OF]-(b:Character) RETURN a.value, r.kind, r.src, b.value LIMIT 25</textarea></div>\
+               <div class=\"editorial-actions\">\
+                 <button type=\"button\" data-relate-run>Cypher を検証・実行</button>\
+                 <button type=\"button\" class=\"secondary-btn\" data-relate-sample=\"edges\">辺一覧サンプル</button>\
+                 <button type=\"button\" class=\"secondary-btn\" data-relate-sample=\"sources\">出典別集計サンプル</button>\
+               </div>\
+             </div>\
+             <p class=\"secondary\" data-relate-status role=\"status\">サブグラフを読み込むとブラウザ内で探索できます。</p>\
+             <pre data-relate-output hidden></pre>\
+             </section>",
+        );
+    }
     out.push_str("<section class=\"panel\"><h2>公開テーブル一覧</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">テーブル</th><th scope=\"col\">行数</th></tr></thead><tbody>");
     for t in tables {
         let _ = write!(
@@ -934,7 +1705,10 @@ pub(super) fn render_internals(
             t.row_count
         );
     }
-    out.push_str("</tbody></table></div><p class=\"secondary\">グラフ探索（Cypher）は <code>/search/relate-client.mjs</code> から専用 Web Worker 上の <code>@relate/relate-wasm</code>（JSON チェックポイント <code>.rl</code> / スライス JSON）で実行できます。</p></section></main>");
+    out.push_str("</tbody></table></div></section></main>");
+    if !view.editorial {
+        out.push_str("<script type=\"module\" src=\"/search/internals-relate.mjs\"></script>");
+    }
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out

@@ -479,39 +479,276 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             comp_res.as_ref(),
         ))?);
     }
-    if input.is_empty() && !api {
+    let selected_charsets = match search_api::parse_charset_ids(&url) {
+        Ok(ids) => ids,
+        Err(msg) => {
+            return prevent_indexing(Response::error(msg, 400)?);
+        }
+    };
+    let charset_mask_val = moji_search_core::charset::charset_mask(&selected_charsets);
+    let page_limit = parameter("limit")
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(50)
+        .clamp(1, 200);
+    let page_offset = parameter("offset")
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(0)
+        .min(100_000);
+    let radical_param = parameter("radical")
+        .and_then(|v| v.parse::<u8>().ok())
+        .filter(|&n| (1..=214).contains(&n));
+
+    if !api && permalink.is_none() && input.is_empty() {
+        if let Some(rad_num) = radical_param {
+            let list = search_api::query_radical_list(
+                &db,
+                &selected.publication_key,
+                rad_num,
+                charset_mask_val,
+                page_limit,
+                page_offset,
+            )
+            .await?;
+            let heading = moji_search_core::radicals::find_radical(rad_num)
+                .map(|r| format!("部首「{}」（第{}部・{}）の漢字", r.radical_char, r.number, r.name_ja))
+                .unwrap_or_else(|| format!("第{rad_num}部の漢字"));
+            return prevent_indexing(Response::from_html(page::render_list(
+                "",
+                &view,
+                &heading,
+                &list,
+                &selected_charsets,
+                &[],
+                Some(rad_num),
+            ))?);
+        }
         let empty_pua = std::collections::BTreeMap::new();
         return prevent_indexing(Response::from_html(page::render(
-            &input, &view, None, None, None, None, None, &empty_pua,
+            &input, &view, None, None, None, None, None, None, &empty_pua,
         ))?);
     }
+
+    let mut effective_input = input.clone();
     if !api && permalink.is_none() {
-        use moji_search_core::detect::{DetectedQuery, detect_query};
+        use moji_search_core::detect::{DetectedQuery, detect_query, format_codepoint};
         let detected = detect_query(&input);
-        let list_result = match detected {
+        match detected {
             DetectedQuery::ReadingOrRadical(ref q) => {
-                Some(("読み検索の結果", search_api::query_reading_list(&db, &selected.publication_key, q, None, 0, None, 50, 0).await?))
+                let matched_radicals: Vec<_> = moji_search_core::radicals::search_radicals(q)
+                    .into_iter()
+                    .map(|r| r.to_row())
+                    .collect();
+                let list = search_api::query_reading_list(
+                    &db,
+                    &selected.publication_key,
+                    q,
+                    None,
+                    charset_mask_val,
+                    None,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "読み検索の結果",
+                    &list,
+                    &selected_charsets,
+                    &matched_radicals,
+                    None,
+                ))?);
+            }
+            DetectedQuery::ReadingStroke { ref reading, stroke } => {
+                let list = search_api::query_reading_stroke_list(
+                    &db,
+                    &selected.publication_key,
+                    reading,
+                    stroke,
+                    None,
+                    charset_mask_val,
+                    None,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                let heading = format!("読み「{reading}」・{stroke}画の検索結果");
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    &heading,
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
+            }
+            DetectedQuery::Bopomofo(ref q) => {
+                let list = search_api::query_reading_list(
+                    &db,
+                    &selected.publication_key,
+                    q,
+                    Some("bopomofo"),
+                    charset_mask_val,
+                    None,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "注音検索の結果",
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
             DetectedQuery::Stroke(n) => {
-                Some(("画数検索の結果", search_api::query_stroke_list(&db, &selected.publication_key, n, 0, 100, 0).await?))
+                let list = search_api::query_stroke_list(
+                    &db,
+                    &selected.publication_key,
+                    n,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                let heading = format!("{n}画の漢字");
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    &heading,
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
             DetectedQuery::Meaning(ref q) => {
-                Some(("意味検索の結果", search_api::query_meaning_list(&db, &selected.publication_key, q, 0, 50, 0).await?))
+                let matched_radicals: Vec<_> = moji_search_core::radicals::search_radicals(q)
+                    .into_iter()
+                    .map(|r| r.to_row())
+                    .collect();
+                let list = search_api::query_meaning_list(
+                    &db,
+                    &selected.publication_key,
+                    q,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "意味検索の結果",
+                    &list,
+                    &selected_charsets,
+                    &matched_radicals,
+                    None,
+                ))?);
             }
-            DetectedQuery::DictRef { ref dict, ref reference } => {
-                Some(("辞典索引の検索結果", search_api::query_dict_list(&db, &selected.publication_key, dict, reference, 0, 50, 0).await?))
+            DetectedQuery::DictRef {
+                ref dict,
+                ref reference,
+            } => {
+                let list = search_api::query_dict_list(
+                    &db,
+                    &selected.publication_key,
+                    dict,
+                    reference,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "辞典索引の検索結果",
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
-            DetectedQuery::AdminCode { ref system, ref value } => {
-                Some(("コード検索の結果", search_api::query_code_list(&db, &selected.publication_key, Some(system), Some(value), 0, 50, 0).await?))
+            DetectedQuery::AdminCode {
+                ref system,
+                ref value,
+            } => {
+                let list = search_api::query_code_list(
+                    &db,
+                    &selected.publication_key,
+                    Some(system),
+                    Some(value),
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "コード検索の結果",
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
             DetectedQuery::Koseki(ref code) => {
-                Some(("戸籍統一文字番号の検索結果", search_api::query_code_list(&db, &selected.publication_key, Some("koseki"), Some(code), 0, 50, 0).await?))
+                let list = search_api::query_code_list(
+                    &db,
+                    &selected.publication_key,
+                    Some("koseki"),
+                    Some(code),
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "戸籍統一文字番号の検索結果",
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
             DetectedQuery::Toki(ref code) => {
-                Some(("登記統一文字番号の検索結果", search_api::query_code_list(&db, &selected.publication_key, Some("toki"), Some(code), 0, 50, 0).await?))
+                let list = search_api::query_code_list(
+                    &db,
+                    &selected.publication_key,
+                    Some("toki"),
+                    Some(code),
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    "登記統一文字番号の検索結果",
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
             }
             DetectedQuery::Ids(ref q) => {
-                let ids = search_api::query_ids_list(&db, &selected.publication_key, q, false, 50).await?;
+                let ids = search_api::query_ids_list(
+                    &db,
+                    &selected.publication_key,
+                    q,
+                    false,
+                    page_limit,
+                )
+                .await?;
                 return prevent_indexing(Response::from_html(page::render_components(
                     q,
                     "",
@@ -521,19 +758,52 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                     None,
                 ))?);
             }
-            _ => None,
-        };
-        if let Some((heading, list)) = list_result {
-            return prevent_indexing(Response::from_html(page::render_list(
-                &input,
-                &view,
-                heading,
-                &list,
-            ))?);
+            DetectedQuery::MultiKanji(ref pairs) => {
+                let mut items = Vec::new();
+                for &(base, vs) in pairs.iter().take(12) {
+                    let id_str = match vs {
+                        Some(v) => format!("U+{base:04X} U+{v:04X}"),
+                        None => format_codepoint(base),
+                    };
+                    if let Some(cid) = identifier(&id_str, None) {
+                        let base_det = detail(
+                            &db,
+                            &selected.publication_key,
+                            Identifier {
+                                namespace: cid.namespace,
+                                value: cid.value.clone(),
+                            },
+                        )
+                        .await?;
+                        let rich = search_api::build_rich_detail(
+                            &db,
+                            &selected.publication_key,
+                            &cid,
+                            None,
+                            base_det.relations,
+                            base_det.cluster,
+                        )
+                        .await?;
+                        items.push(rich);
+                    }
+                }
+                let empty_pua = std::collections::BTreeMap::new();
+                return prevent_indexing(Response::from_html(page::render_compare(
+                    &input,
+                    &view,
+                    &items,
+                    &empty_pua,
+                ))?);
+            }
+            DetectedQuery::Codepoint { cp, .. } => {
+                // Handles UTF-8 byte sequence queries (e.g. "E6 BC A2") resolved by detect_query.
+                effective_input = format_codepoint(cp);
+            }
+            _ => {}
         }
     }
-    let Some(id) = (input.len() <= 80)
-        .then(|| identifier(&input, namespace.as_deref()))
+    let Some(id) = (effective_input.len() <= 80)
+        .then(|| identifier(&effective_input, namespace.as_deref()))
         .flatten()
     else {
         let message = "文字、Unicode の符号列、MJ または GJ の図形名を入力してください。";
@@ -542,8 +812,18 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         } else {
             let empty_pua = std::collections::BTreeMap::new();
             prevent_indexing(
-                Response::from_html(page::render(&input, &view, None, None, None, Some(message), None, &empty_pua))?
-                    .with_status(if permalink.is_some() { 404 } else { 400 }),
+                Response::from_html(page::render(
+                    &input,
+                    &view,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Some(message),
+                    None,
+                    &empty_pua,
+                ))?
+                .with_status(if permalink.is_some() { 404 } else { 400 }),
             )
         };
     };
@@ -556,6 +836,20 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             404
         }));
     }
+    let rich_detail = search_api::build_rich_detail(
+        &db,
+        &selected.publication_key,
+        &result.identifier,
+        None,
+        Vec::new(),
+        Vec::new(),
+    )
+    .await?;
+    let found = found
+        || rich_detail.summary.is_some()
+        || !rich_detail.readings.is_empty()
+        || !rich_detail.shrinkmaps.is_empty()
+        || !rich_detail.ivs_sequences.is_empty();
     let canonical = (!editorial
         && found
         && permalink.is_some()
@@ -601,6 +895,11 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             gj_codes.push(val.clone());
         }
     }
+    for sh in &rich_detail.shrinkmaps {
+        if sh.figure_code.starts_with("GJ") {
+            gj_codes.push(sh.figure_code.clone());
+        }
+    }
     let mut gj_pua_map =
         search_api::load_gj_pua_map(&db, &selected.publication_key, &gj_codes).await;
     for rel in &result.relations {
@@ -620,6 +919,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         &input,
         &view,
         Some(&result),
+        Some(&rich_detail),
         diagram.as_ref(),
         other.as_ref(),
         message,
