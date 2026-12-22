@@ -352,6 +352,14 @@ fn char_actions_script(editorial: bool) -> &'static str {
     }
 }
 
+fn search_suggest_script(editorial: bool) -> &'static str {
+    if editorial {
+        ""
+    } else {
+        "<script type=\"module\" src=\"/search/search-suggest.mjs\"></script>"
+    }
+}
+
 fn reading_type_label(ty: &str) -> &str {
     match ty {
         "on" => "音読み",
@@ -476,12 +484,12 @@ fn render_search_form(
     if view.editorial {
         out.push_str("<form method=\"get\" action=\"/search\">");
     } else {
-        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count, meaning, or dictionary/code reference.\" toolautosubmit>");
+        out.push_str("<form method=\"get\" action=\"/search\" toolname=\"open_character_search\" tooldescription=\"Open the moji character search results page for a character, Unicode codepoint, IVS, MJ/GJ figure code, reading, stroke count or range, radical+stroke, meaning, or dictionary/code reference.\" toolautosubmit>");
     }
-    out.push_str("<div><label for=\"search\">文字・符号・図形名・読み・画数・意味・複数字比較</label><input id=\"search\" name=\"q\" maxlength=\"80\" required placeholder=\"例　壹、かん、かん 12、13、water、斎齋斉、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, reading+stroke, stroke count, meaning, multiple kanji to compare, or dictionary/code reference.\" value=\"");
+    out.push_str("<div class=\"suggest-field\"><label for=\"search\">文字・符号・読み・画数・部首.画数・意味・複数字比較</label><input id=\"search\" name=\"q\" maxlength=\"80\" required autocomplete=\"off\" role=\"combobox\" aria-autocomplete=\"list\" aria-expanded=\"false\" aria-controls=\"search-suggest-list\" placeholder=\"例　壹、かん、かん 12、85.11、10-12、water、斎齋斉、GJ000001\" toolparamdescription=\"Character, Unicode codepoint, IVS sequence, MJ/GJ figure code, reading, reading+stroke, radical.residual (e.g. 85.11), stroke count or range (e.g. 10-12), meaning, multiple kanji to compare, or dictionary/code reference.\" value=\"");
     let _ = write!(
         out,
-        "{}\"></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
+        "{}\"><ul id=\"search-suggest-list\" class=\"suggest-list\" role=\"listbox\" aria-label=\"検索候補\" hidden></ul></div><div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\" toolparamdescription=\"Publication version key (empty for active version).\"><option value=\"\">現在の版</option>",
         escape(input)
     );
     for version in view.choices {
@@ -524,7 +532,7 @@ fn render_search_form(
     out.push_str("</form>");
     if show_examples {
         out.push_str("<nav aria-label=\"検索例\"><span>検索例</span>");
-        for example in ["壹", "㚢", "GJ000001", "かん 12", "斎齋斉齊"] {
+        for example in ["壹", "GJ000001", "かん 12", "85.11", "10-12", "斎齋斉齊"] {
             let _ = write!(
                 out,
                 "<a href=\"{}\">{example}</a>",
@@ -1007,6 +1015,7 @@ pub(super) fn render(
     out.push_str("</main>");
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
+    out.push_str(search_suggest_script(view.editorial));
     if show_variant_graph {
         out.push_str("<script type=\"module\" src=\"/search/variant-graph.mjs\"></script>");
     }
@@ -1168,6 +1177,7 @@ pub(super) fn render_list(
     out.push_str("</section></main>");
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
+    out.push_str(search_suggest_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1331,6 +1341,7 @@ pub(super) fn render_compare(
     out.push_str("</tbody></table></div></section></main>");
     out.push_str(bunsen_font_script(view.editorial));
     out.push_str(char_actions_script(view.editorial));
+    out.push_str(search_suggest_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out
@@ -1470,6 +1481,7 @@ fn render_nav(out: &mut String, current: &str) {
     out.push_str("<nav aria-label=\"検索機能\">");
     for (href, label) in [
         ("/search", "文字検索"),
+        ("/check", "文字列チェック"),
         ("/components", "部品・IDS"),
         ("/handwriting", "手書き"),
         ("/hentaigana", "変体仮名"),
@@ -1713,3 +1725,199 @@ pub(super) fn render_internals(
     out.push_str("</body></html>");
     out
 }
+
+pub(super) fn render_check(
+    input: &str,
+    view: &VersionView<'_>,
+    result: Option<&moji_search_core::api::TextCheckResponse>,
+) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>文字列チェック・JIS X 0213 縮退プレビュー | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>文字列チェック</span></header><main>",
+        "<section class=\"search-panel\"><h1>文字列チェック・JIS X 0213 縮退プレビュー</h1>",
+    ));
+    if !view.editorial {
+        render_nav(&mut out, "/check");
+    }
+    if view.editorial {
+        out.push_str("<form class=\"editorial-form\" method=\"get\" action=\"/check\">");
+    } else {
+        out.push_str("<form class=\"editorial-form\" method=\"get\" action=\"/check\" toolname=\"open_text_check\" tooldescription=\"Open the moji batch text character checker and JIS X 0213 shrink preview page.\" toolautosubmit>");
+    }
+    let _ = write!(
+        out,
+        "<div><label for=\"check-text\">診断する文字列（最大 200 文字・IVS 異体字セレクタ対応）</label>\
+         <textarea id=\"check-text\" name=\"text\" rows=\"3\" maxlength=\"200\" required placeholder=\"例　葛\u{E0100}飾区髙橋齋藤・壹岐邊見\" toolparamdescription=\"Japanese text (up to 200 tokens including IVS) to check against Joyo, Jinmei, and JIS X 0213 character sets.\">{}</textarea></div>",
+        escape(input),
+    );
+    out.push_str("<div><label for=\"version\">検索版</label><select id=\"version\" name=\"version\"><option value=\"\">現在の版</option>");
+    for version in view.choices {
+        let _ = write!(
+            out,
+            "<option value=\"{}\"{}>{}</option>",
+            escape(&version.publication_key),
+            if view.pinned && version.publication_key == selected.publication_key {
+                " selected"
+            } else {
+                ""
+            },
+            escape(&version.label)
+        );
+    }
+    out.push_str("</select></div><button type=\"submit\">チェックする</button></form>");
+
+    out.push_str("<nav aria-label=\"チェック例\"><span>入力例</span>");
+    for (label, sample) in [
+        ("葛󠄀飾区髙橋齋藤", "葛\u{E0100}飾区髙橋齋藤"),
+        ("壹岐・邊見・渡邊", "壹岐・邊見・渡邊"),
+        ("斎藤・齋藤・斉藤・齊藤", "斎藤・齋藤・斉藤・齊藤"),
+        ("髙島屋・﨑山・𠮷野家", "髙島屋・﨑山・𠮷野家"),
+    ] {
+        let mut ser = url::form_urlencoded::Serializer::new(String::from("/check?"));
+        ser.append_pair("text", sample);
+        if let Some(ver) = linked_version {
+            ser.append_pair("version", ver);
+        }
+        let _ = write!(out, "<a href=\"{}\">{label}</a>", escape(&ser.finish()));
+    }
+    out.push_str("</nav><p class=\"secondary\">入力文字列を 1 文字単位（IVS を含む）で分解し、常用漢字・人名用漢字・JIS X 0213 の収録判定と公式縮退マップに基づく代替候補を一括確認します。</p></section>");
+
+    if let Some(res) = result {
+        let s = &res.summary;
+        let _ = write!(
+            out,
+            "<section class=\"panel\"><h2>判定サマリー（{}）</h2><div class=\"check-summary-grid\">\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">総トークン</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">常用漢字</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">人名用漢字</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">JIS X 0213 内</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric{}\"><span class=\"check-metric-label\">JIS X 0213 外</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">IVS 異体字</span><span class=\"check-metric-val\">{}</span></div>\
+             <div class=\"check-metric\"><span class=\"check-metric-label\">代替候補あり</span><span class=\"check-metric-val\">{}</span></div>\
+             </div></section>",
+            escape(&selected.label),
+            s.total_tokens,
+            s.joyo_count,
+            s.jinmei_count,
+            s.jisx0213_count,
+            if s.outside_jisx0213_count > 0 {
+                " check-metric-warn"
+            } else {
+                ""
+            },
+            s.outside_jisx0213_count,
+            s.ivs_count,
+            s.with_substitute_count,
+        );
+
+        out.push_str("<section class=\"panel\"><h2>JIS X 0213 縮退シミュレーション結果</h2><div class=\"glyph-toolbar\">");
+        let _ = write!(
+            out,
+            "{}{}",
+            copy_button(&res.converted_text, "変換後テキストをコピー"),
+            copy_button(&res.input, "元テキストをコピー"),
+        );
+        if !view.editorial {
+            out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
+                <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
+                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
+                </div>");
+        }
+        let escaped_conv = escape(&res.converted_text);
+        let _ = write!(
+            out,
+            "</div><div class=\"check-converted-box bunsen-glyph\" data-bunsen-glyph=\"{escaped_conv}\">{escaped_conv}</div>\
+             <p class=\"secondary\">JIS X 0213 外の文字・IVS に対して、公式の GJ/MJ/登記縮退マップ、異体字クラスタ内の JIS 収録字、または IVS 基底文字の優先順で代替候補を適用した参考プレビューです。</p></section>"
+        );
+
+        let _ = write!(
+            out,
+            "<section class=\"panel\"><h2>文字別診断（{} 件）</h2>\
+             <div class=\"table-scroll\"><table><thead><tr>\
+             <th scope=\"col\">#</th><th scope=\"col\">文字</th><th scope=\"col\">識別子</th>\
+             <th scope=\"col\">JIS X 0213</th><th scope=\"col\">収録規格</th>\
+             <th scope=\"col\">縮退マップ / クラスタ候補</th><th scope=\"col\">提案置換</th>\
+             </tr></thead><tbody>",
+            res.items.len()
+        );
+        for item in &res.items {
+            let outside = !item.in_jisx0213 && item.is_cjk_or_non_ascii;
+            let row_attr = if outside { " class=\"check-row-outside\"" } else { "" };
+            let status_html = if !item.is_cjk_or_non_ascii {
+                "<span class=\"muted-badge\">ASCII</span>"
+            } else if item.in_jisx0213 {
+                "<span class=\"check-status-ok\">JIS X 0213 内</span>"
+            } else if item.is_ivs {
+                "<span class=\"check-status-warn\">IVS（JIS外）</span>"
+            } else {
+                "<span class=\"check-status-warn\">JIS X 0213 外</span>"
+            };
+            let _ = write!(
+                out,
+                "<tr{row_attr}><td>{}</td><td class=\"check-glyph-cell\">{}</td><td>{} <small>{}</small></td><td>{status_html}</td><td>",
+                item.index + 1,
+                glyph_span(&item.token),
+                identifier_link(&item.namespace, &item.identifier_value, linked_version),
+                escape(&item.identifier_value),
+            );
+            if item.charset_mask != 0 || (1..=4).contains(&item.jis_level) {
+                render_charset_badges(&mut out, item.charset_mask, item.jis_level);
+            } else {
+                out.push('—');
+            }
+            out.push_str("</td><td>");
+            if item.substitutes.is_empty() && item.jis_cluster_candidates.is_empty() {
+                out.push('—');
+            } else {
+                for sub in &item.substitutes {
+                    let scheme_label = match sub.scheme.as_str() {
+                        "gj" => "GJ代替",
+                        "mj" => "MJ縮退",
+                        "tk" => "登記縮退",
+                        other => other,
+                    };
+                    let target = sub
+                        .target_char
+                        .as_deref()
+                        .map(glyph_span)
+                        .unwrap_or_else(|| escape(&sub.target_hex));
+                    let _ = write!(
+                        out,
+                        "<div><small>{} {} →</small> {} <small>({})</small></div>",
+                        escape(scheme_label),
+                        escape(&sub.figure_code),
+                        target,
+                        escape(&sub.jisx0213_kuten),
+                    );
+                }
+                if !item.jis_cluster_candidates.is_empty() {
+                    out.push_str("<div><small>クラスタ JIS 候補:</small> ");
+                    for cand in &item.jis_cluster_candidates {
+                        let _ = write!(out, "{} ", glyph_span(cand));
+                    }
+                    out.push_str("</div>");
+                }
+            }
+            out.push_str("</td><td>");
+            if let Some(rep) = &item.suggested_replacement {
+                let _ = write!(out, "{} {}", glyph_span(rep), copy_button(rep, "コピー"));
+            } else {
+                out.push('—');
+            }
+            out.push_str("</td></tr>");
+        }
+        out.push_str("</tbody></table></div></section>");
+    }
+
+    out.push_str("</main>");
+    out.push_str(bunsen_font_script(view.editorial));
+    out.push_str(char_actions_script(view.editorial));
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
+    out
+}
+

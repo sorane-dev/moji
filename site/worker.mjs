@@ -3,6 +3,7 @@ import { reviewEndpoint } from "./reviews.mjs";
 const SEARCH_EXACT_PATHS = new Set([
   "/search",
   "/search/style.css",
+  "/check",
   "/components",
   "/handwriting",
   "/hentaigana",

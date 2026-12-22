@@ -294,3 +294,72 @@ pub struct PublicTableInfo {
     pub name: String,
     pub row_count: u64,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextCheckSubstitute {
+    pub scheme: String,
+    pub figure_code: String,
+    pub target_hex: String,
+    pub target_char: Option<String>,
+    pub jisx0213_kuten: String,
+    pub remark: Option<String>,
+    pub license_layer: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextCheckItem {
+    pub index: usize,
+    pub token: String,
+    pub identifier_value: String,
+    pub namespace: String,
+    pub is_ivs: bool,
+    pub is_cjk_or_non_ascii: bool,
+    pub charset_mask: u32,
+    pub jis_level: u8,
+    pub in_jisx0213: bool,
+    pub in_joyo: bool,
+    pub in_jinmei: bool,
+    pub stroke_count: Option<u8>,
+    pub radical_id: Option<u8>,
+    pub substitutes: Vec<TextCheckSubstitute>,
+    pub jis_cluster_candidates: Vec<String>,
+    pub suggested_replacement: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextCheckSummary {
+    pub total_tokens: usize,
+    pub non_ascii_tokens: usize,
+    pub joyo_count: usize,
+    pub jinmei_count: usize,
+    pub jisx0213_count: usize,
+    pub outside_jisx0213_count: usize,
+    pub ivs_count: usize,
+    pub with_substitute_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextCheckResponse {
+    pub publication_key: String,
+    pub input: String,
+    pub converted_text: String,
+    pub summary: TextCheckSummary,
+    pub items: Vec<TextCheckItem>,
+    pub attribution: Vec<Attribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuggestItem {
+    pub kind: String,
+    pub value: String,
+    pub display: String,
+    pub subtitle: String,
+    pub href: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuggestResponse {
+    pub publication_key: String,
+    pub query: String,
+    pub items: Vec<SuggestItem>,
+}
