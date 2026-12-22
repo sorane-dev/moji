@@ -765,36 +765,73 @@ fn render_rich_detail_panels(
         out.push_str("</ul></section>");
     }
 
-    // 5. 縮退・代替マップ
-    if !rich.shrinkmaps.is_empty() {
-        out.push_str("<section class=\"panel\"><h2>縮退・JIS X 0213 代替マップ</h2><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">区分</th><th scope=\"col\">図形名</th><th scope=\"col\">変換先</th><th scope=\"col\">区点・備考</th></tr></thead><tbody>");
-        for sh in &rich.shrinkmaps {
-            let scheme_label = match sh.scheme.as_str() {
-                "gj" => "GJ 代替",
-                "mj" => "MJ 縮退",
-                "tk" => "登記縮退",
-                other => other,
-            };
-            let fig_ns = if sh.figure_code.starts_with("GJ") {
-                "gj"
-            } else {
-                "mj"
-            };
-            let target_val = format!("U+{:04X}", sh.ucs_codepoint);
-            let remark = sh.remark.as_deref().unwrap_or("");
+    // 5. 縮退・代替マップ（順引き・逆引き）
+    if !rich.shrinkmaps.is_empty() || !rich.reverse_shrinkmaps.is_empty() {
+        out.push_str("<section class=\"panel\"><h2>縮退・JIS X 0213 代替マップ</h2>");
+        if !rich.shrinkmaps.is_empty() {
+            out.push_str("<h3>この字・図形からの縮退先</h3><div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">区分</th><th scope=\"col\">図形名</th><th scope=\"col\">変換先</th><th scope=\"col\">区点・備考</th></tr></thead><tbody>");
+            for sh in &rich.shrinkmaps {
+                let scheme_label = match sh.scheme.as_str() {
+                    "gj" => "GJ 代替",
+                    "mj" => "MJ 縮退",
+                    "tk" => "登記縮退",
+                    other => other,
+                };
+                let fig_ns = if sh.figure_code.starts_with("GJ") {
+                    "gj"
+                } else {
+                    "mj"
+                };
+                let target_val = format!("U+{:04X}", sh.ucs_codepoint);
+                let remark = sh.remark.as_deref().unwrap_or("");
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td>{} <small>{}</small></td><td><code>{}</code> <small>{} ({})</small></td></tr>",
+                    escape(scheme_label),
+                    identifier_link_with_pua(fig_ns, &sh.figure_code, linked_version, gj_pua_map),
+                    identifier_link_with_pua("unicode", &target_val, linked_version, gj_pua_map),
+                    escape(&target_val),
+                    escape(&sh.jisx0213_kuten),
+                    escape(remark),
+                    escape(&sh.license_layer),
+                );
+            }
+            out.push_str("</tbody></table></div>");
+        }
+        if !rich.reverse_shrinkmaps.is_empty() {
             let _ = write!(
                 out,
-                "<tr><td>{}</td><td>{}</td><td>{} <small>{}</small></td><td><code>{}</code> <small>{} ({})</small></td></tr>",
-                escape(scheme_label),
-                identifier_link_with_pua(fig_ns, &sh.figure_code, linked_version, gj_pua_map),
-                identifier_link_with_pua("unicode", &target_val, linked_version, gj_pua_map),
-                escape(&target_val),
-                escape(&sh.jisx0213_kuten),
-                escape(remark),
-                escape(&sh.license_layer),
+                "<h3>この字へ縮退する外字・図形（逆引き：全 {} 件中 {} 件を表示）</h3>\
+                 <div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">区分</th><th scope=\"col\">元図形名</th><th scope=\"col\">区点・備考</th></tr></thead><tbody>",
+                rich.reverse_shrinkmap_total,
+                rich.reverse_shrinkmaps.len(),
             );
+            for sh in &rich.reverse_shrinkmaps {
+                let scheme_label = match sh.scheme.as_str() {
+                    "gj" => "GJ 代替",
+                    "mj" => "MJ 縮退",
+                    "tk" => "登記縮退",
+                    other => other,
+                };
+                let fig_ns = if sh.figure_code.starts_with("GJ") {
+                    "gj"
+                } else {
+                    "mj"
+                };
+                let remark = sh.remark.as_deref().unwrap_or("");
+                let _ = write!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td><code>{}</code> <small>{} ({})</small></td></tr>",
+                    escape(scheme_label),
+                    identifier_link_with_pua(fig_ns, &sh.figure_code, linked_version, gj_pua_map),
+                    escape(&sh.jisx0213_kuten),
+                    escape(remark),
+                    escape(&sh.license_layer),
+                );
+            }
+            out.push_str("</tbody></table></div>");
         }
-        out.push_str("</tbody></table></div></section>");
+        out.push_str("</section>");
     }
 
     // 6. 繁簡対応・混同字
@@ -1481,6 +1518,7 @@ fn render_nav(out: &mut String, current: &str) {
     out.push_str("<nav aria-label=\"検索機能\">");
     for (href, label) in [
         ("/search", "文字検索"),
+        ("/radicals", "部首一覧"),
         ("/check", "文字列チェック"),
         ("/components", "部品・IDS"),
         ("/handwriting", "手書き"),
@@ -1605,7 +1643,16 @@ pub(super) fn render_hentaigana(
 pub(super) fn render_codemap(
     view: &VersionView<'_>,
     blocks: &[moji_search_core::api::CodemapBlockRow],
+    block_view: Option<
+        &(
+            moji_search_core::api::CodemapBlockRow,
+            moji_search_core::api::SearchListResponse<moji_search_core::api::CharacterSummary>,
+        ),
+    >,
+    selected_charsets: &[moji_search_core::charset::CharsetId],
 ) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
     let mut out = String::from(concat!(
         "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
         "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>コードマップ | moji</title></head>",
@@ -1615,21 +1662,167 @@ pub(super) fn render_codemap(
     render_nav(&mut out, "/codemap");
     let _ = write!(
         out,
-        "<p class=\"secondary\">対象版: {}</p></section><section class=\"panel\">",
-        escape(&view.selected.label)
+        "<p class=\"secondary\">対象版: {}（ブロック名をクリックすると収録文字一覧を閲覧できます）</p></section>",
+        escape(&selected.label)
     );
+
+    if let Some((block, list)) = block_view {
+        let start_idx = if list.results.is_empty() {
+            0
+        } else {
+            u64::from(list.offset) + 1
+        };
+        let end_idx = u64::from(list.offset) + list.results.len() as u64;
+        out.push_str("<section class=\"panel\"><div class=\"codemap-block-header\">");
+        let _ = write!(
+            out,
+            "<h2>{}（U+{:04X}–U+{:04X}）</h2><a href=\"/codemap\">ブロック一覧に戻る</a></div>\
+             <p class=\"secondary\">全 {} 件中 {}–{} 件を表示（常用 {} / 人名用 {} / JIS X 0213 {} / MJ {} / GJ {}）</p>",
+            escape(&block.block_name),
+            block.start_cp,
+            block.end_cp,
+            list.total,
+            start_idx,
+            end_idx,
+            block.joyo,
+            block.jinmei,
+            block.jisx0213,
+            block.mj,
+            block.gj,
+        );
+        // Charset filter form for this block
+        out.push_str("<form method=\"get\" action=\"/codemap\">");
+        let _ = write!(out, "<input type=\"hidden\" name=\"block\" value=\"{}\">", block.block_id);
+        if let Some(ver) = linked_version {
+            let _ = write!(out, "<input type=\"hidden\" name=\"version\" value=\"{}\">", escape(ver));
+        }
+        {
+            use moji_search_core::charset::CharsetId;
+            out.push_str("<fieldset class=\"charset-filter-row\"><legend class=\"sr-only\">文字規格フィルタ</legend><span class=\"filter-label\">規格絞り込み</span>");
+            for (id, label) in [
+                (CharsetId::Joyo, "常用"),
+                (CharsetId::Jinmei, "人名用"),
+                (CharsetId::JisX0213, "JIS X 0213"),
+                (CharsetId::Mj, "MJ"),
+                (CharsetId::Gj, "GJ"),
+            ] {
+                let checked = if selected_charsets.contains(&id) {
+                    " checked"
+                } else {
+                    ""
+                };
+                let _ = write!(
+                    out,
+                    "<label class=\"filter-chip\"><input type=\"checkbox\" name=\"charset\" value=\"{}\"{checked}><span>{label}</span></label>",
+                    id.as_str()
+                );
+            }
+            out.push_str("<button type=\"submit\">絞り込む</button></fieldset>");
+        }
+        out.push_str("</form>");
+
+        if list.results.is_empty() {
+            out.push_str("<p class=\"secondary\">該当する文字はありませんでした。</p>");
+        } else {
+            out.push_str("<ul class=\"members\">");
+            for item in &list.results {
+                let label = item
+                    .char_text
+                    .as_deref()
+                    .unwrap_or(&item.identifier_value);
+                let mut href = detail_path(&item.identifier_value);
+                if let Some(ver) = linked_version {
+                    href = url::form_urlencoded::Serializer::new(format!("{href}?"))
+                        .append_pair("version", ver)
+                        .finish();
+                }
+                let _ = write!(
+                    out,
+                    "<li><a class=\"identifier\" href=\"{}\" title=\"{}\">{}</a> <small>{}</small></li>",
+                    escape(&href),
+                    escape(&item.identifier_value),
+                    if item.char_text.is_some() {
+                        glyph_span(label)
+                    } else {
+                        escape(label)
+                    },
+                    escape(&item.hex),
+                );
+            }
+            out.push_str("</ul>");
+
+            let has_prev = list.offset > 0;
+            let has_next = u64::from(list.offset) + (list.results.len() as u64) < list.total;
+            if has_prev || has_next {
+                let page_href = |new_offset: u32| {
+                    let mut ser = url::form_urlencoded::Serializer::new(String::from("/codemap?"));
+                    ser.append_pair("block", &block.block_id.to_string());
+                    if let Some(ver) = linked_version {
+                        ser.append_pair("version", ver);
+                    }
+                    for cs in selected_charsets {
+                        ser.append_pair("charset", cs.as_str());
+                    }
+                    ser.append_pair("limit", &list.limit.to_string());
+                    if new_offset > 0 {
+                        ser.append_pair("offset", &new_offset.to_string());
+                    }
+                    escape(&ser.finish())
+                };
+                out.push_str("<nav class=\"pagination\" aria-label=\"ページ移動\">");
+                if has_prev {
+                    let prev_off = list.offset.saturating_sub(list.limit);
+                    let _ = write!(
+                        out,
+                        "<a class=\"page-link\" href=\"{}\">← 前の {} 件</a>",
+                        page_href(prev_off),
+                        list.limit
+                    );
+                }
+                if has_next {
+                    let next_off = list.offset.saturating_add(list.limit);
+                    let _ = write!(
+                        out,
+                        "<a class=\"page-link\" href=\"{}\">次の {} 件 →</a>",
+                        page_href(next_off),
+                        list.limit
+                    );
+                }
+                out.push_str("</nav>");
+            }
+        }
+        out.push_str("</section>");
+    }
+
+    out.push_str("<section class=\"panel\"><h2>ブロック一覧</h2>");
     if blocks.is_empty() {
         out.push_str("<p class=\"secondary\">この版にブロック集計データはありません。</p>");
     } else {
-        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">ブロック</th><th scope=\"col\">範囲</th><th scope=\"col\">収録</th><th scope=\"col\">常用</th><th scope=\"col\">人名用</th><th scope=\"col\">JIS X 0213</th><th scope=\"col\">MJ</th><th scope=\"col\">GJ</th></tr></thead><tbody>");
+        out.push_str("<div class=\"table-scroll\"><table><thead><tr><th scope=\"col\">ブロック</th><th scope=\"col\">範囲</th><th scope=\"col\">収録</th><th scope=\"col\">収録率</th><th scope=\"col\">常用</th><th scope=\"col\">人名用</th><th scope=\"col\">JIS X 0213</th><th scope=\"col\">MJ</th><th scope=\"col\">GJ</th></tr></thead><tbody>");
         for b in blocks {
+            let span = u64::from(b.end_cp.saturating_sub(b.start_cp)) + 1;
+            let pct = b
+                .total
+                .min(span)
+                .saturating_mul(1000)
+                .checked_div(span)
+                .unwrap_or(0) as f64
+                / 10.0;
+            let mut ser = url::form_urlencoded::Serializer::new(String::from("/codemap?"));
+            ser.append_pair("block", &b.block_id.to_string());
+            if let Some(ver) = linked_version {
+                ser.append_pair("version", ver);
+            }
             let _ = write!(
                 out,
-                "<tr><td>{}</td><td>U+{:04X}–U+{:04X}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                "<tr><td><a href=\"{}\">{}</a></td><td><code>U+{:04X}–U+{:04X}</code></td><td>{}</td><td class=\"coverage-cell\"><progress class=\"coverage-meter\" value=\"{}\" max=\"{}\"></progress> <small>{pct:.1}%</small></td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                escape(&ser.finish()),
                 escape(&b.block_name),
                 b.start_cp,
                 b.end_cp,
                 b.total,
+                b.total.min(span),
+                span,
                 b.joyo,
                 b.jinmei,
                 b.jisx0213,
@@ -1640,6 +1833,155 @@ pub(super) fn render_codemap(
         out.push_str("</tbody></table></div>");
     }
     out.push_str("</section></main>");
+    if block_view.is_some() {
+        out.push_str(bunsen_font_script(view.editorial));
+    }
+    out.push_str(webmcp_script(view.editorial));
+    out.push_str("</body></html>");
+    out
+}
+
+pub(super) fn render_radicals(
+    filter_q: &str,
+    stroke_filter: Option<u8>,
+    view: &VersionView<'_>,
+    radicals: &[moji_search_core::api::RadicalSummaryRow],
+    selected_charsets: &[moji_search_core::charset::CharsetId],
+) -> String {
+    let selected = view.selected;
+    let linked_version = view.pinned.then_some(selected.publication_key.as_str());
+    let mut out = String::from(concat!(
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<link rel=\"stylesheet\" href=\"/search/style.css\"><title>康熙部首一覧（214 部首） | moji</title></head>",
+        "<body><header class=\"masthead\"><a href=\"/\">moji</a><span>康熙部首一覧</span></header><main>",
+        "<section class=\"search-panel\"><h1>康熙部首一覧（214 部首）</h1>",
+    ));
+    if !view.editorial {
+        render_nav(&mut out, "/radicals");
+    }
+    out.push_str("<form method=\"get\" action=\"/radicals\">");
+    let _ = write!(
+        out,
+        "<div><label for=\"rad-q\">部首名（日本語・英語）</label><input id=\"rad-q\" name=\"q\" maxlength=\"40\" placeholder=\"例　さんずい、きへん、water\" value=\"{}\"></div>",
+        escape(filter_q),
+    );
+    out.push_str("<div><label for=\"rad-stroke\">部首画数</label><select id=\"rad-stroke\" name=\"stroke\"><option value=\"\">すべて（1〜17画）</option>");
+    for s in 1..=17u8 {
+        let sel = if stroke_filter == Some(s) {
+            " selected"
+        } else {
+            ""
+        };
+        let _ = write!(out, "<option value=\"{s}\"{sel}>{s} 画</option>");
+    }
+    out.push_str("</select></div>");
+    if let Some(ver) = linked_version {
+        let _ = write!(out, "<input type=\"hidden\" name=\"version\" value=\"{}\">", escape(ver));
+    }
+    out.push_str("<button type=\"submit\">絞り込む</button>");
+    {
+        use moji_search_core::charset::CharsetId;
+        out.push_str("<fieldset class=\"charset-filter-row\"><legend class=\"sr-only\">文字規格フィルタ</legend><span class=\"filter-label\">規格絞り込み</span>");
+        for (id, label) in [
+            (CharsetId::Joyo, "常用"),
+            (CharsetId::Jinmei, "人名用"),
+            (CharsetId::JisX0213, "JIS X 0213"),
+            (CharsetId::Mj, "MJ"),
+            (CharsetId::Gj, "GJ"),
+        ] {
+            let checked = if selected_charsets.contains(&id) {
+                " checked"
+            } else {
+                ""
+            };
+            let _ = write!(
+                out,
+                "<label class=\"filter-chip\"><input type=\"checkbox\" name=\"charset\" value=\"{}\"{checked}><span>{label}</span></label>",
+                id.as_str()
+            );
+        }
+        out.push_str("</fieldset>");
+    }
+    out.push_str("</form>");
+
+    // Quick jump bar by stroke count
+    out.push_str("<div class=\"stroke-jump-bar\" aria-label=\"画数ジャンプ\">");
+    for s in 1..=17u8 {
+        let mut ser = url::form_urlencoded::Serializer::new(String::from("/radicals?"));
+        ser.append_pair("stroke", &s.to_string());
+        if let Some(ver) = linked_version {
+            ser.append_pair("version", ver);
+        }
+        for cs in selected_charsets {
+            ser.append_pair("charset", cs.as_str());
+        }
+        let active = if stroke_filter == Some(s) {
+            " is-active"
+        } else {
+            ""
+        };
+        let _ = write!(
+            out,
+            "<a class=\"stroke-jump-link{active}\" href=\"{}\">{s}画</a>",
+            escape(&ser.finish())
+        );
+    }
+    if stroke_filter.is_some() || !filter_q.trim().is_empty() || !selected_charsets.is_empty() {
+        out.push_str("<a class=\"stroke-jump-link\" href=\"/radicals\">リセット</a>");
+    }
+    out.push_str("</div>");
+    let _ = write!(
+        out,
+        "<p class=\"secondary\">対象版: {}（{} 部首を表示 · 検索欄では <code>85.11</code> や <code>さんずい 13</code> のように部首＋画数でも検索できます）</p></section>",
+        escape(&selected.label),
+        radicals.len(),
+    );
+
+    out.push_str("<section class=\"panel\">");
+    if radicals.is_empty() {
+        out.push_str("<p class=\"secondary\">一致する部首はありませんでした。</p>");
+    } else {
+        let mut by_stroke: BTreeMap<u8, Vec<&moji_search_core::api::RadicalSummaryRow>> =
+            BTreeMap::new();
+        for r in radicals {
+            by_stroke.entry(r.stroke_count).or_default().push(r);
+        }
+        for (st, group) in by_stroke {
+            let _ = write!(
+                out,
+                "<div class=\"radical-stroke-group\" id=\"stroke-{st}\"><h3>{st} 画（{} 部首）</h3><ul class=\"radical-grid\">",
+                group.len(),
+            );
+            for r in group {
+                let mut ser = url::form_urlencoded::Serializer::new(String::from("/search?"));
+                ser.append_pair("radical", &r.radical_id.to_string());
+                if let Some(ver) = linked_version {
+                    ser.append_pair("version", ver);
+                }
+                for cs in selected_charsets {
+                    ser.append_pair("charset", cs.as_str());
+                }
+                let _ = write!(
+                    out,
+                    "<li><a class=\"radical-tile\" href=\"{}\" title=\"第{}部 {} ({})\">\
+                     <span class=\"radical-tile-glyph\">{}</span>\
+                     <span class=\"radical-tile-name\">{}</span>\
+                     <span class=\"radical-tile-meta\">#{} · {}字</span></a></li>",
+                    escape(&ser.finish()),
+                    r.radical_id,
+                    escape(&r.name_ja),
+                    escape(&r.name_en),
+                    glyph_span(&r.radical_char),
+                    escape(&r.name_ja),
+                    r.radical_id,
+                    r.char_count,
+                );
+            }
+            out.push_str("</ul></div>");
+        }
+    }
+    out.push_str("</section></main>");
+    out.push_str(bunsen_font_script(view.editorial));
     out.push_str(webmcp_script(view.editorial));
     out.push_str("</body></html>");
     out

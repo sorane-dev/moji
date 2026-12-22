@@ -21,6 +21,7 @@ impl FigureScheme {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DetectedQuery {
     IvsCodepoint { base: u32, vs: u32 },
+    CodepointRange { start: u32, end: u32 },
     Codepoint { cp: u32, is_pua: bool },
     Figure { scheme: FigureScheme, code: String },
     Koseki(String),
@@ -265,6 +266,18 @@ fn exact_long_radical_name(raw: &str) -> Option<u8> {
     matched
 }
 
+fn parse_codepoint_range(query: &str) -> Option<(u32, u32)> {
+    const SEPS: &[&str] = &["..", "-", "–", "—", "~", "〜", "～"];
+    let (left, right) = SEPS.iter().find_map(|sep| query.split_once(sep))?;
+    let start = parse_u_hex(left.trim())?;
+    let end = parse_u_hex(right.trim())?;
+    if start <= end && end - start <= 4096 {
+        Some((start, end))
+    } else {
+        None
+    }
+}
+
 /// Classifies a user search string into a structured query intent.
 pub fn detect_query(raw: &str) -> DetectedQuery {
     let query = raw.trim();
@@ -279,6 +292,11 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
         && is_unicode_sequence_modifier(vs)
     {
         return DetectedQuery::IvsCodepoint { base, vs };
+    }
+
+    // 1b. Unicode codepoint range: U+4E00..U+4E50 / U+4E00-U+4E50 / U+4E00〜U+4E50
+    if let Some((start, end)) = parse_codepoint_range(query) {
+        return DetectedQuery::CodepointRange { start, end };
     }
 
     // 2. Single codepoint: U+XXXX / U+XXXXXX
@@ -670,5 +688,39 @@ mod tests {
                 ('か' as u32, Some(0x309A)),
             ]
         );
+    }
+
+    #[test]
+    fn detects_codepoint_ranges() {
+        assert_eq!(
+            detect_query("U+4E00..U+4E50"),
+            DetectedQuery::CodepointRange {
+                start: 0x4E00,
+                end: 0x4E50
+            }
+        );
+        assert_eq!(
+            detect_query("u+3400-u+3420"),
+            DetectedQuery::CodepointRange {
+                start: 0x3400,
+                end: 0x3420
+            }
+        );
+        assert_eq!(
+            detect_query("U+658E〜U+6590"),
+            DetectedQuery::CodepointRange {
+                start: 0x658E,
+                end: 0x6590
+            }
+        );
+        // Reversed or oversized range is not treated as CodepointRange
+        assert!(!matches!(
+            detect_query("U+4E50..U+4E00"),
+            DetectedQuery::CodepointRange { .. }
+        ));
+        assert!(!matches!(
+            detect_query("U+4E00..U+9FFF"),
+            DetectedQuery::CodepointRange { .. }
+        ));
     }
 }

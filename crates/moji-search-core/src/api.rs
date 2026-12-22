@@ -150,6 +150,10 @@ pub struct ConfusableRow {
     pub license_layer: String,
 }
 
+fn is_zero_u64(v: &u64) -> bool {
+    *v == 0
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CharacterDetailResponse {
     pub publication_key: String,
@@ -164,6 +168,10 @@ pub struct CharacterDetailResponse {
     pub dict_refs: Vec<DictRefRow>,
     pub ivs_sequences: Vec<IvsRow>,
     pub shrinkmaps: Vec<ShrinkmapRow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reverse_shrinkmaps: Vec<ShrinkmapRow>,
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub reverse_shrinkmap_total: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hans_hant: Vec<HansHantRow>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -363,3 +371,38 @@ pub struct SuggestResponse {
     pub query: String,
     pub items: Vec<SuggestItem>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RadicalSummaryRow {
+    pub radical_id: u8,
+    pub radical_char: String,
+    pub stroke_count: u8,
+    pub name_ja: String,
+    pub name_en: String,
+    pub char_count: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicationDiffResponse {
+    pub identifier_namespace: String,
+    pub identifier_value: String,
+    pub from_version: String,
+    pub to_version: String,
+    pub added_relations: Vec<RelationRow>,
+    pub removed_relations: Vec<RelationRow>,
+    pub unchanged_relation_count: usize,
+    pub added_cluster_members: Vec<String>,
+    pub removed_cluster_members: Vec<String>,
+    pub unchanged_cluster_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShrinkmapLookupResponse {
+    pub publication_key: String,
+    pub query: String,
+    pub forward: Vec<ShrinkmapRow>,
+    pub reverse: Vec<ShrinkmapRow>,
+    pub reverse_total: u64,
+    pub attribution: Vec<Attribution>,
+}
+
