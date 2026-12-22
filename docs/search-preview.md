@@ -97,3 +97,41 @@ python3 -B scripts/check_search_preview.py "$moji_preview/register.sqlite"
 ```
 
 二つの切替コマンドの `preview-corrected` を `preview-before` に変えると旧版に戻ります。確認スクリプトは文字、IVS、MJ/GJ 図形名、暫定符号の代表ケースで、SQLite と Worker 経由の D1 の結果を照合します。
+
+## 全量検索索引（`moji-search-ingest`）の再ビルドと D1 反映
+
+Unihan `kJapanese`（現代日本語かな読み）・複合頻度スコア・Mozc 誤結合分離（`戝`/`財`, `劵`/`倦`, `偖`/`扠`）・UTS #39 混同字を含む全量検索索引を再生成して公開 D1 へ反映する手順です。
+
+```sh
+moji_full=$(mktemp -d)
+cargo run --release -p moji-search-ingest -- build \
+  --originals "$originals" \
+  --out "$moji_full/register.sqlite" \
+  --version 2026-12-22 \
+  --layer all \
+  --include-ids
+cargo run --release -p moji-search-ingest -- export-d1 \
+  "$moji_full/register.sqlite" \
+  --version 2026-12-22 \
+  --out "$moji_full/seed.sql" \
+  --layer all
+(
+  cd preview
+  wrangler d1 migrations apply DB --remote -c wrangler.production.jsonc
+  wrangler d1 execute DB --remote -c wrangler.production.jsonc --file "$moji_full/seed.sql"
+)
+```
+
+### 公開検索ルート一覧
+
+- `/search`（自動判別検索・複数字比較・リアルタイムサジェスト・規格フィルタ・ページング）
+- `/char/:id`（属性・読み/意味・行政コード・辞典索引・IDS/構成部品・順引き/逆引き縮退・異体字グラフ・出典）
+- `/radicals`（康熙 214 部首チャート・画数別ジャンプ・規格絞り込み）
+- `/check`（文字列一括チェック・JIS X 0213 縮退シミュレーション）
+- `/components`（IDS 検索・MJ/CNS 複数部品 AND 逆引き・実字形表示）
+- `/handwriting`（Pure Rust WASM 手書き文字検索）
+- `/hentaigana`（変体仮名検索）
+- `/codemap`（Unicode ブロック収録率バー＆ `?block=` 文字一覧ドリルダウン）
+- `/internals`（公開テーブル統計・読み取り専用 SQL・ブラウザ Relate Cypher 探索）
+- `/api/v1/*`（`/api/v1/search?auto=1`, `/api/v1/check`, `/api/v1/suggest`, `/api/v1/diff`, `/api/v1/shrinkmaps/:id`, `/api/v1/radicals`, `/api/v1/codemap/blocks/:id` 等）および `/mcp/search`（MCP 21 ツール）
+

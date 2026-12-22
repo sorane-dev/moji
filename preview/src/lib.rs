@@ -589,6 +589,39 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         .and_then(|v| v.parse::<u8>().ok())
         .filter(|&n| (1..=214).contains(&n));
 
+    let auto_mode = matches!(
+        parameter("auto").as_deref(),
+        Some("1" | "true" | "yes")
+    ) || parameter("mode").as_deref() == Some("auto");
+    if api && auto_mode {
+        if input.trim().is_empty() {
+            return prevent_indexing(Response::error("Query parameter \"q\" is required", 400)?);
+        }
+        let layer = match parameter("layer").as_deref().map(str::trim) {
+            None | Some("") | Some("all") => None,
+            Some(raw) => match moji_search_core::license::LicenseLayer::parse(raw) {
+                Some(l) => Some(l),
+                None => {
+                    return prevent_indexing(Response::error(
+                        "Invalid layer. Valid values: base, mj-cc-by-sa, all",
+                        400,
+                    )?);
+                }
+            },
+        };
+        let payload = search_api::auto_search_json(
+            &db,
+            &selected.publication_key,
+            &input,
+            charset_mask_val,
+            layer,
+            page_limit,
+            page_offset,
+        )
+        .await?;
+        return prevent_indexing(Response::from_json(&payload)?);
+    }
+
     if !api && permalink.is_none() && input.is_empty() {
         if let Some(rad_num) = radical_param {
             let list = search_api::query_radical_list(
