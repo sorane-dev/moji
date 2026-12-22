@@ -17,6 +17,7 @@ const EXPECTED_TOOLS = [
   "get_claim_provenance",
   "get_database_stats",
   "check_text",
+  "compare_publications",
 ];
 
 const DECLARATIVE_TOOL_NAMES = [
@@ -85,7 +86,7 @@ test("getModelContext prefers document.modelContext, falls back to navigator.mod
   }
 });
 
-test("registerMojiWebMcpTools registers all 10 read-only tools without collisions", async () => {
+test("registerMojiWebMcpTools registers all 11 read-only tools without collisions", async () => {
   const { tools, waited, context } = createMockContext();
   const { fetchImpl } = createMockFetch();
   const result = registerMojiWebMcpTools({
@@ -200,6 +201,9 @@ test("remaining tools dispatch to expected endpoints", async () => {
   await byName.get("get_claim_provenance").execute({ claim_id: 42 });
   await byName.get("get_database_stats").execute({ layer: "base", version: "2026-12-20" });
   await byName.get("check_text").execute({ text: "葛飾髙橋", layer: "base", version: "2026-12-20" });
+  await byName.get("compare_publications").execute({ query: "斎", from: "v1", to: "v2" });
+  await byName.get("search_characters").execute({ mode: "stroke", stroke_min: 10, stroke_max: 12, charset: "joyo" });
+  await byName.get("search_characters").execute({ mode: "radical", radical: 85, stroke: 11, residual: true });
 
   assert.equal(
     calls[0].url,
@@ -234,6 +238,18 @@ test("remaining tools dispatch to expected endpoints", async () => {
   assert.equal(
     calls[9].url,
     "https://moji.sorane.dev/api/v1/check?text=%E8%91%9B%E9%A3%BE%E9%AB%99%E6%A9%8B&layer=base&version=2026-12-20",
+  );
+  assert.equal(
+    calls[10].url,
+    "https://moji.sorane.dev/api/v1/diff?q=%E6%96%8E&from=v1&to=v2",
+  );
+  assert.equal(
+    calls[11].url,
+    "https://moji.sorane.dev/api/v1/search/stroke?min=10&max=12&charset=joyo&limit=20&offset=0",
+  );
+  assert.equal(
+    calls[12].url,
+    "https://moji.sorane.dev/api/v1/radicals/85?stroke=11&residual=1&limit=20",
   );
 });
 

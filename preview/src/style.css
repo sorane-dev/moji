@@ -394,4 +394,44 @@ a.reading-chip:hover { border-color: var(--accent); background: #e7f1ec; }
   background: #fde8e4; color: #9f2a15; font-size: .78rem; font-weight: 600;
 }
 
+/* 214 Kangxi Radicals chart (/radicals) */
+.radical-stroke-group { margin: 1rem 0 1.25rem; }
+.radical-stroke-group h3 {
+  font-size: .95rem; margin: 0 0 .5rem; padding-bottom: .25rem;
+  border-bottom: 1px solid var(--line); color: var(--muted);
+}
+.radical-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr));
+  gap: .45rem; list-style: none; padding: 0; margin: 0;
+}
+.radical-tile {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: .45rem .35rem; border: 1px solid var(--line); border-radius: .35rem;
+  background: var(--canvas); text-decoration: none; color: var(--ink);
+}
+.radical-tile:hover { border-color: var(--accent); background: #e7f1ec; }
+.radical-tile-glyph { font-size: 1.65rem; line-height: 1.2; }
+.radical-tile-name { font-size: .78rem; color: var(--ink); margin-top: .15rem; }
+.radical-tile-meta { font-size: .72rem; color: var(--muted); }
+.stroke-jump-bar { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0 0; }
+.stroke-jump-link {
+  display: inline-block; padding: .15rem .5rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--canvas); font-size: .8rem; text-decoration: none;
+}
+.stroke-jump-link:hover, .stroke-jump-link.is-active {
+  border-color: var(--accent); background: var(--accent); color: #fff;
+}
+
+/* Codemap coverage meter & block explorer */
+.coverage-cell { min-width: 7rem; }
+.coverage-meter {
+  width: 5.5rem; height: .55rem; vertical-align: middle;
+  accent-color: var(--accent);
+}
+.codemap-block-header {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: .5rem; margin-bottom: .6rem;
+}
+
+
 

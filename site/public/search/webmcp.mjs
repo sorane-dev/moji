@@ -239,7 +239,23 @@ export function createMojiTools(options = {}) {
             type: "integer",
             minimum: 1,
             maximum: 64,
-            description: "Total stroke count (1-64) when mode is stroke or reading_stroke.",
+            description: "Total (or residual) stroke count (1-64) when mode is stroke, reading_stroke, or radical.",
+          },
+          stroke_min: {
+            type: "integer",
+            minimum: 1,
+            maximum: 64,
+            description: "Optional minimum stroke count (1-64) when mode is stroke.",
+          },
+          stroke_max: {
+            type: "integer",
+            minimum: 1,
+            maximum: 64,
+            description: "Optional maximum stroke count (1-64) when mode is stroke.",
+          },
+          residual: {
+            type: "boolean",
+            description: "When mode is radical and stroke is set, interpret stroke as residual strokes instead of total strokes.",
           },
           dict: {
             type: "string",
@@ -298,6 +314,9 @@ export function createMojiTools(options = {}) {
           "query",
           "reading_type",
           "stroke",
+          "stroke_min",
+          "stroke_max",
+          "residual",
           "dict",
           "system",
           "radical",
@@ -312,6 +331,9 @@ export function createMojiTools(options = {}) {
         const query = readOptionalString(args, "query", 80);
         const readingType = readOptionalEnum(args, "reading_type", READING_TYPES);
         const stroke = readOptionalInt(args, "stroke", 1, 64);
+        const strokeMin = readOptionalInt(args, "stroke_min", 1, 64);
+        const strokeMax = readOptionalInt(args, "stroke_max", 1, 64);
+        const residual = readOptionalBool(args, "residual", false);
         const dict = readOptionalString(args, "dict", 64);
         const system = readOptionalString(args, "system", 64);
         const radical = readOptionalInt(args, "radical", 1, 214);
@@ -337,7 +359,19 @@ export function createMojiTools(options = {}) {
               execOptions,
             );
           case "stroke":
-            if (stroke === undefined) throw new TypeError("stroke (1-64) is required for mode=stroke");
+            if (strokeMin !== undefined && strokeMax !== undefined) {
+              if (strokeMin > strokeMax) {
+                throw new TypeError("stroke_min must be <= stroke_max");
+              }
+              return request(
+                "/api/v1/search/stroke",
+                { min: strokeMin, max: strokeMax, charset, limit, offset, version },
+                execOptions,
+              );
+            }
+            if (stroke === undefined) {
+              throw new TypeError("stroke (1-64) or stroke_min/stroke_max is required for mode=stroke");
+            }
             return request(
               "/api/v1/search/stroke",
               { count: stroke, charset, limit, offset, version },
@@ -376,7 +410,13 @@ export function createMojiTools(options = {}) {
             }
             return request(
               `/api/v1/radicals/${radical}`,
-              { charset, limit, version },
+              {
+                stroke,
+                residual: stroke !== undefined && residual ? "1" : undefined,
+                charset,
+                limit,
+                version,
+              },
               execOptions,
             );
           case "radical_name":
@@ -767,6 +807,44 @@ export function createMojiTools(options = {}) {
         const layer = readOptionalEnum(args, "layer", LAYERS);
         const version = readOptionalString(args, "version", 80);
         return request("/api/v1/check", { text, layer, version }, execOptions);
+      },
+    },
+    {
+      name: "compare_publications",
+      description:
+        "Compare relations and variant cluster membership for an identifier across two search publication versions.",
+      annotations: READ_ONLY_ANNOTATIONS,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["query"],
+        properties: {
+          query: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Character, Unicode codepoint, IVS, MJ, or GJ figure code.",
+          },
+          from: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Optional baseline publication version key (defaults to active version).",
+          },
+          to: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Optional target publication version key to compare against.",
+          },
+        },
+      },
+      execute: async (input, execOptions) => {
+        const args = assertObject(input, ["query", "from", "to"]);
+        const query = readString(args, "query", 80);
+        const from = readOptionalString(args, "from", 80);
+        const to = readOptionalString(args, "to", 80);
+        return request("/api/v1/diff", { q: query, from, to }, execOptions);
       },
     },
   ];

@@ -35,13 +35,13 @@ fn tool_defs() -> Value {
         },
         {
             "name": "list_by_radical",
-            "description": "List characters by Kangxi radical number (1-214).",
-            "inputSchema": { "type": "object", "required": ["radical"], "properties": { "radical": { "type": "integer", "minimum": 1, "maximum": 214 }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
+            "description": "List characters by Kangxi radical number (1-214), optionally filtered by total or residual stroke count.",
+            "inputSchema": { "type": "object", "required": ["radical"], "properties": { "radical": { "type": "integer", "minimum": 1, "maximum": 214 }, "stroke": { "type": "integer", "minimum": 0, "maximum": 64 }, "residual": { "type": "boolean" }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
         },
         {
             "name": "search_by_stroke",
-            "description": "Search characters by total stroke count (1-64).",
-            "inputSchema": { "type": "object", "required": ["count"], "properties": { "count": { "type": "integer", "minimum": 1, "maximum": 64 }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
+            "description": "Search characters by exact total stroke count (1-64) or stroke range (min..=max).",
+            "inputSchema": { "type": "object", "properties": { "count": { "type": "integer", "minimum": 1, "maximum": 64 }, "min": { "type": "integer", "minimum": 1, "maximum": 64 }, "max": { "type": "integer", "minimum": 1, "maximum": 64 }, "charset": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } } }
         },
         {
             "name": "search_reading_stroke",
@@ -112,6 +112,11 @@ fn tool_defs() -> Value {
             "name": "check_text",
             "description": "Batch-check a Japanese string (up to 200 tokens including IVS) against Joyo, Jinmei, and JIS X 0213 character sets, returning official shrinkmap substitutes and a simulated JIS X 0213 converted text.",
             "inputSchema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "layer": { "type": "string", "enum": ["base", "mj-cc-by-sa"] } } }
+        },
+        {
+            "name": "compare_publications",
+            "description": "Compare relations and variant cluster membership for an identifier between two search publication versions.",
+            "inputSchema": { "type": "object", "required": ["query"], "properties": { "query": { "type": "string" }, "from": { "type": "string" }, "to": { "type": "string" } } }
         }
     ])
 }
@@ -162,10 +167,12 @@ fn parse_mask_arg(args: &Value) -> std::result::Result<u32, String> {
 
 async fn call_tool(
     db: &D1Database,
-    pub_key: &str,
+    versions: &[Version],
+    selected: &Version,
     name: &str,
     args: &Value,
 ) -> Result<std::result::Result<Value, String>> {
+    let pub_key = selected.publication_key.as_str();
     match name {
         "lookup_kanji" => {
             let Some(q) = arg_str(args, "query") else {
@@ -226,19 +233,42 @@ async fn call_tool(
                 Err(e) => return Ok(Err(e)),
             };
             let limit = arg_u32(args, "limit", 100, 1, 200);
-            let res = search_api::query_radical_list(db, pub_key, rad, mask, limit, 0).await?;
+            let res = if let Some(stroke_val) = args
+                .get("stroke")
+                .and_then(Value::as_u64)
+                .and_then(|v| u8::try_from(v).ok())
+                .filter(|&n| n <= 64)
+            {
+                let is_residual = args.get("residual").and_then(Value::as_bool).unwrap_or(false);
+                search_api::query_radical_stroke_list(
+                    db, pub_key, rad, stroke_val, is_residual, mask, limit, 0,
+                )
+                .await?
+            } else {
+                search_api::query_radical_list(db, pub_key, rad, mask, limit, 0).await?
+            };
             Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
         "search_by_stroke" => {
-            let count = arg_u32(args, "count", 0, 0, 64) as u8;
-            if count == 0 {
-                return Ok(Err("count (1-64) is required".to_owned()));
-            }
             let mask = match parse_mask_arg(args) {
                 Ok(m) => m,
                 Err(e) => return Ok(Err(e)),
             };
             let limit = arg_u32(args, "limit", 100, 1, 200);
+            if let (Some(min_s), Some(max_s)) = (
+                args.get("min").and_then(Value::as_u64).and_then(|v| u8::try_from(v).ok()).filter(|&n| (1..=64).contains(&n)),
+                args.get("max").and_then(Value::as_u64).and_then(|v| u8::try_from(v).ok()).filter(|&n| (1..=64).contains(&n)),
+            ) {
+                if min_s > max_s {
+                    return Ok(Err("min must be <= max".to_owned()));
+                }
+                let res = search_api::query_stroke_range_list(db, pub_key, min_s, max_s, mask, limit, 0).await?;
+                return Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)));
+            }
+            let count = arg_u32(args, "count", 0, 0, 64) as u8;
+            if count == 0 {
+                return Ok(Err("count (1-64) or min/max is required".to_owned()));
+            }
             let res = search_api::query_stroke_list(db, pub_key, count, mask, limit, 0).await?;
             Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
@@ -410,6 +440,17 @@ async fn call_tool(
             let res = search_api::check_text(db, pub_key, text, layer).await?;
             Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
+        "compare_publications" => {
+            let Some(q) = arg_str(args, "query") else {
+                return Ok(Err("query is required".to_owned()));
+            };
+            let from = arg_str(args, "from");
+            let to = arg_str(args, "to");
+            match search_api::query_publication_diff(db, versions, selected, q, from, to).await? {
+                Ok(diff) => Ok(Ok(serde_json::to_value(diff).unwrap_or(Value::Null))),
+                Err(msg) => Ok(Err(msg)),
+            }
+        }
         _ => Ok(Err(format!("Unknown tool: {name}"))),
     }
 }
@@ -417,6 +458,7 @@ async fn call_tool(
 pub(super) async fn handle_mcp(
     mut request: Request,
     db: &D1Database,
+    versions: &[Version],
     selected: &Version,
 ) -> Result<Response> {
     if request.method() == Method::Options {
@@ -461,7 +503,7 @@ pub(super) async fn handle_mcp(
                 return jsonrpc_err(id, -32602, "Missing tool name");
             };
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            match call_tool(db, &selected.publication_key, name, &args).await? {
+            match call_tool(db, versions, selected, name, &args).await? {
                 Ok(data) => jsonrpc_ok(
                     id,
                     json!({

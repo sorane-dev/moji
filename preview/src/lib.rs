@@ -314,7 +314,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
         }) else {
             return Response::error("検索版がありません。", 404);
         };
-        return mcp::handle_mcp(request, &db, selected).await;
+        return mcp::handle_mcp(request, &db, &versions, selected).await;
     }
     if request.method() != Method::Get {
         let mut response = Response::error("GET only", 405)?;
@@ -325,9 +325,9 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let sitemap_page_num = parse_sitemap_page(path);
     let is_v1_subroute = path.starts_with("/api/v1/") && path != "/api/v1/search";
     let is_components = path == "/components";
-    let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check");
+    let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check" | "/radicals");
     let api = match path {
-        "/" | "/search" | "/sitemap.xml" | "/components" | "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check" => false,
+        "/" | "/search" | "/sitemap.xml" | "/components" | "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check" | "/radicals" => false,
         "/api/search" | "/api/v1/search" => true,
         "/style.css" | "/search/style.css" => {
             let mut response = Response::ok(include_str!("style.css"))?;
@@ -415,7 +415,82 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
             }
             "/codemap" => {
                 let blocks = search_api::query_codemap_coverage(&db, &selected.publication_key).await?;
-                Ok(Response::from_html(page::render_codemap(&view, &blocks))?)
+                let selected_charsets = match search_api::parse_charset_ids(&url) {
+                    Ok(ids) => ids,
+                    Err(msg) => return prevent_indexing(Response::error(msg, 400)?),
+                };
+                let mask = moji_search_core::charset::charset_mask(&selected_charsets);
+                let block_limit = parameter("limit")
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .unwrap_or(100)
+                    .clamp(1, 200);
+                let block_offset = parameter("offset")
+                    .and_then(|v| v.parse::<u32>().ok())
+                    .unwrap_or(0)
+                    .min(100_000);
+                let block_view = match parameter("block").and_then(|v| v.parse::<i64>().ok()) {
+                    Some(block_id) => {
+                        search_api::query_codemap_block_chars(
+                            &db,
+                            &selected.publication_key,
+                            block_id,
+                            mask,
+                            block_limit,
+                            block_offset,
+                        )
+                        .await?
+                    }
+                    None => None,
+                };
+                let html = page::render_codemap(
+                    &view,
+                    &blocks,
+                    block_view.as_ref(),
+                    &selected_charsets,
+                );
+                if block_view.is_some() || !selected_charsets.is_empty() {
+                    prevent_indexing(Response::from_html(html)?)
+                } else {
+                    Ok(Response::from_html(html)?)
+                }
+            }
+            "/radicals" => {
+                let q = parameter("q").unwrap_or_default();
+                let stroke = parameter("stroke")
+                    .and_then(|v| v.parse::<u8>().ok())
+                    .filter(|&n| (1..=17).contains(&n));
+                let selected_charsets = match search_api::parse_charset_ids(&url) {
+                    Ok(ids) => ids,
+                    Err(msg) => return prevent_indexing(Response::error(msg, 400)?),
+                };
+                let mask = moji_search_core::charset::charset_mask(&selected_charsets);
+                let mut radicals = search_api::query_radicals_summary(
+                    &db,
+                    &selected.publication_key,
+                    stroke,
+                    mask,
+                )
+                .await?;
+                if !q.trim().is_empty() {
+                    let allowed: std::collections::BTreeSet<u8> =
+                        moji_search_core::radicals::search_radicals(&q)
+                            .into_iter()
+                            .map(|r| r.number)
+                            .collect();
+                    radicals.retain(|r| allowed.contains(&r.radical_id));
+                }
+                let html = page::render_radicals(
+                    &q,
+                    stroke,
+                    &view,
+                    &radicals,
+                    &selected_charsets,
+                );
+                if !q.trim().is_empty() || stroke.is_some() || !selected_charsets.is_empty() {
+                    prevent_indexing(Response::from_html(html)?)
+                } else {
+                    Ok(Response::from_html(html)?)
+                }
             }
             "/internals" => {
                 let tables = search_api::query_public_tables(&db).await?;
@@ -865,6 +940,28 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                     &view,
                     &items,
                     &empty_pua,
+                ))?);
+            }
+            DetectedQuery::CodepointRange { start, end } => {
+                let list = search_api::query_codepoint_range_list(
+                    &db,
+                    &selected.publication_key,
+                    start,
+                    end,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                let heading = format!("符号範囲 U+{start:04X}–U+{end:04X} の文字");
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    &heading,
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
                 ))?);
             }
             DetectedQuery::Codepoint { cp, .. } => {

@@ -4,6 +4,7 @@ const SEARCH_EXACT_PATHS = new Set([
   "/search",
   "/search/style.css",
   "/check",
+  "/radicals",
   "/components",
   "/handwriting",
   "/hentaigana",

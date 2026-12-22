@@ -158,6 +158,11 @@ jobs:
               verify_page /search 'src="/search/search-suggest.mjs"' &&
               verify_page /search 'src="/search/char-actions.mjs"' &&
               verify_page /check '<h1>文字列チェック・JIS X 0213 縮退プレビュー</h1>' &&
+              verify_page /radicals '<h1>康熙部首一覧（214 部首）</h1>' &&
+              curl --fail --silent --show-error --max-time 15 "$site/api/v1/radicals" |
+                jq --exit-status '.count == 214' &&
+              curl --fail --silent --show-error --max-time 15 "$site/api/v1/shrinkmaps/%E8%91%9B" |
+                jq --exit-status '.reverse_total >= 1' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/check?text=%E8%91%9B%F3%A0%84%80%E9%AB%99" |
                 jq --exit-status '.summary.total_tokens == 2 and .summary.ivs_count == 1 and .summary.outside_jisx0213_count >= 1' &&
               curl --fail --silent --show-error --max-time 15 "$site/api/v1/suggest?q=%E3%81%8B%E3%82%93" |
@@ -167,6 +172,7 @@ jobs:
               verify_page '/search?q=%E6%96%8E%E9%BD%8B%E6%96%89%E9%BD%8A' '<h1>複数漢字の比較</h1>' &&
               verify_page '/search?q=85.11' '部首「' &&
               verify_page '/search?q=10-12' '10〜12画の漢字' &&
+              verify_page '/search?q=U%2B4E00..U%2B4E10' '符号範囲 U+4E00–U+4E10 の文字' &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
               curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&

@@ -4,7 +4,8 @@ use moji_search_core::api::{
     AdminCodeRow, CharacterDetailResponse, CharacterSummary, ClaimProvenanceResponse,
     CodemapBlockRow, ComponentCharRow, ConfusableRow, DictRefRow, GraphEdge, GraphNode,
     GraphSubgraphResponse, HansHantRow, HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow,
-    MeaningRow, PublicTableInfo, RadicalRow, ReadingRow, SearchListResponse, ShrinkmapRow,
+    MeaningRow, PublicationDiffResponse, PublicTableInfo, RadicalRow, RadicalSummaryRow,
+    ReadingRow, RelationRow, SearchListResponse, ShrinkmapLookupResponse, ShrinkmapRow,
     StatsResponse, SuggestItem, SuggestResponse, TextCheckItem, TextCheckResponse,
     TextCheckSubstitute, TextCheckSummary, VariantEdgeRow,
 };
@@ -15,7 +16,7 @@ use moji_search_core::detect::{
     DetectedQuery, detect_query, format_codepoint, normalize_kana, split_text_tokens,
 };
 use moji_search_core::license::{Attribution, LicenseLayer};
-use moji_search_core::radicals::{find_radical, search_radicals};
+use moji_search_core::radicals::{KANGXI_RADICALS, find_radical, search_radicals};
 use moji_search_core::sql_validator::{
     MAX_QUERY_LIMIT, PUBLIC_SEARCH_TABLES, validate_read_only_sql,
 };
@@ -210,26 +211,101 @@ pub(super) async fn build_rich_detail(
             &format!(
                 "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
                  FROM search_shrinkmaps s
-                 WHERE s.publication_key = ?1 AND s.figure_code = ?2{lc_sh}
-                 ORDER BY s.scheme, s.figure_code"
+                 WHERE s.publication_key = ?1 AND s.scheme IN ('gj', 'mj', 'tk') AND s.figure_code = ?2{lc_sh}
+                 ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code"
             ),
             &[publication_key, &id.value],
         )
         .await?
-    } else if let Some(cp) = summary.as_ref().and_then(|s| s.codepoint) {
-        rows::<ShrinkmapRow>(
+    } else {
+        let mut fig_codes: Vec<String> = admin_codes
+            .iter()
+            .filter(|a| matches!(a.system.as_str(), "mj" | "gj"))
+            .map(|a| a.value.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .take(32)
+            .collect();
+        if fig_codes.is_empty() && id.namespace == "unicode" && id.value.contains(' ') {
+            // For IVS sequences, check IVD figure code mapping for forward shrinkmaps
+            let mut parts = id.value.split(' ');
+            if let (Some(b), Some(v)) = (parts.next(), parts.next())
+                && let (Some(b_cp), Some(v_cp)) = (parse_unicode_scalar_cp(b), parse_unicode_scalar_cp(v))
+            {
+                #[derive(Deserialize)]
+                struct FigOnly {
+                    figure_code: String,
+                }
+                let ivd_figs = rows::<FigOnly>(
+                    db,
+                    &format!(
+                        "SELECT figure_code FROM search_ivd_sequences
+                         WHERE publication_key = ?1 AND base_cp = {b_cp} AND vs_cp = {v_cp}
+                         LIMIT 8"
+                    ),
+                    &[publication_key],
+                )
+                .await?;
+                fig_codes = ivd_figs.into_iter().map(|r| r.figure_code).collect();
+            }
+        }
+        if fig_codes.is_empty() {
+            Vec::new()
+        } else {
+            let placeholders = (0..fig_codes.len())
+                .map(|i| format!("?{}", i + 2))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut args: Vec<&str> = Vec::with_capacity(fig_codes.len() + 1);
+            args.push(publication_key);
+            for f in &fig_codes {
+                args.push(f.as_str());
+            }
+            rows::<ShrinkmapRow>(
+                db,
+                &format!(
+                    "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+                     FROM search_shrinkmaps s
+                     WHERE s.publication_key = ?1 AND s.scheme IN ('gj', 'mj', 'tk') AND s.figure_code IN ({placeholders}){lc_sh}
+                     ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code"
+                ),
+                &args,
+            )
+            .await?
+        }
+    };
+
+    let (reverse_shrinkmaps, reverse_shrinkmap_total) = if id.namespace == "unicode"
+        && let Some(cp) = summary.as_ref().and_then(|s| s.codepoint)
+    {
+        let total = count_one(
             db,
             &format!(
-                "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
-                 FROM search_shrinkmaps s
-                 WHERE s.publication_key = ?1 AND s.ucs_codepoint = {cp}{lc_sh}
-                 ORDER BY s.scheme, s.figure_code"
+                "SELECT COUNT(*) AS n FROM search_shrinkmaps s
+                 WHERE s.publication_key = ?1 AND s.ucs_codepoint = {cp}{lc_sh}"
             ),
             &[publication_key],
         )
-        .await?
+        .await?;
+        let items = if total > 0 {
+            rows::<ShrinkmapRow>(
+                db,
+                &format!(
+                    "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+                     FROM search_shrinkmaps s
+                     WHERE s.publication_key = ?1 AND s.ucs_codepoint = {cp}{lc_sh}
+                     ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code
+                     LIMIT 40"
+                ),
+                &[publication_key],
+            )
+            .await?
+        } else {
+            Vec::new()
+        };
+        (items, total)
     } else {
-        Vec::new()
+        (Vec::new(), 0)
     };
 
     let lc_e = layer_clause("e", layer);
@@ -368,6 +444,8 @@ pub(super) async fn build_rich_detail(
         dict_refs,
         ivs_sequences,
         shrinkmaps,
+        reverse_shrinkmaps,
+        reverse_shrinkmap_total,
         hans_hant,
         confusables,
         stroke_sequence,
@@ -1384,12 +1462,86 @@ pub(super) async fn route_api_v1(
         };
     }
 
+    if path == "/api/v1/radicals" {
+        let stroke = param(url, "stroke")
+            .and_then(|v| v.parse::<u8>().ok())
+            .filter(|&n| (1..=17).contains(&n));
+        let mask = match parse_charset_mask(url) {
+            Ok(m) => m,
+            Err(e) => return Ok(Some(prevent_indexing(Response::error(e, 400)?)?)),
+        };
+        let results = query_radicals_summary(db, pub_key, stroke, mask).await?;
+        return Ok(Some(prevent_indexing(Response::from_json(&serde_json::json!({
+            "publication_key": pub_key,
+            "count": results.len(),
+            "results": results,
+        }))?)?));
+    }
+
     if path == "/api/v1/codemap/coverage" {
         let blocks = query_codemap_coverage(db, pub_key).await?;
         return Ok(Some(prevent_indexing(Response::from_json(&serde_json::json!({
             "publication_key": pub_key,
             "blocks": blocks,
         }))?)?));
+    }
+
+    if let Some(block_s) = path.strip_prefix("/api/v1/codemap/blocks/") {
+        let Ok(block_id) = block_s.parse::<i64>() else {
+            return Ok(Some(prevent_indexing(Response::error("Invalid block ID", 400)?)?));
+        };
+        let mask = match parse_charset_mask(url) {
+            Ok(m) => m,
+            Err(e) => return Ok(Some(prevent_indexing(Response::error(e, 400)?)?)),
+        };
+        let limit = clamp_u32(param(url, "limit"), 100, 1, MAX_LIMIT);
+        let offset = clamp_u32(param(url, "offset"), 0, 0, MAX_OFFSET);
+        return match query_codemap_block_chars(db, pub_key, block_id, mask, limit, offset).await? {
+            Some((block, list)) => Ok(Some(prevent_indexing(Response::from_json(&serde_json::json!({
+                "publication_key": pub_key,
+                "block": block,
+                "total": list.total,
+                "count": list.count,
+                "limit": list.limit,
+                "offset": list.offset,
+                "results": list.results,
+                "attribution": list.attribution,
+            }))?)?)),
+            None => Ok(Some(prevent_indexing(Response::error("Unicode block not found", 404)?)?)),
+        };
+    }
+
+    if path == "/api/v1/diff" {
+        let Some(q) = param(url, "q").filter(|v| !v.trim().is_empty()) else {
+            return Ok(Some(prevent_indexing(Response::error("Query parameter \"q\" is required", 400)?)?));
+        };
+        let from_ver = param(url, "from").filter(|v| !v.trim().is_empty());
+        let to_ver = param(url, "to").filter(|v| !v.trim().is_empty());
+        return match query_publication_diff(
+            db,
+            versions,
+            selected,
+            &q,
+            from_ver.as_deref(),
+            to_ver.as_deref(),
+        )
+        .await?
+        {
+            Ok(diff) => Ok(Some(prevent_indexing(Response::from_json(&diff)?)?)),
+            Err(msg) => Ok(Some(prevent_indexing(Response::error(msg, 400)?)?)),
+        };
+    }
+
+    if let Some(raw_id) = path.strip_prefix("/api/v1/shrinkmaps/") {
+        let Ok(decoded) = percent_encoding::percent_decode_str(raw_id).decode_utf8() else {
+            return Ok(Some(prevent_indexing(Response::error("Invalid identifier", 400)?)?));
+        };
+        let Some(id) = identifier(&decoded, None) else {
+            return Ok(Some(prevent_indexing(Response::error("Invalid identifier", 400)?)?));
+        };
+        let limit = clamp_u32(param(url, "limit"), 100, 1, MAX_LIMIT);
+        let res = query_shrinkmaps_for_id(db, pub_key, &id, layer, limit).await?;
+        return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
     if path == "/api/v1/tables" {
@@ -2409,8 +2561,8 @@ pub(super) async fn check_text(
         let sql = format!(
             "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
              FROM search_shrinkmaps s
-             WHERE s.publication_key = ?1 AND s.scheme IN ('mj', 'tk') AND s.figure_code IN ({placeholders}){lc_sh}
-             ORDER BY CASE s.scheme WHEN 'mj' THEN 0 ELSE 1 END, s.figure_code"
+             WHERE s.publication_key = ?1 AND s.scheme IN ('gj', 'mj', 'tk') AND s.figure_code IN ({placeholders}){lc_sh}
+             ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code"
         );
         let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
         args.push(publication_key);
@@ -2820,3 +2972,387 @@ pub(super) async fn query_suggest(
         items,
     })
 }
+
+/// Lists all 214 Kangxi radicals (optionally filtered by radical stroke count 1..=17)
+/// enriched with character counts for the active publication and optional charset mask.
+pub(super) async fn query_radicals_summary(
+    db: &D1Database,
+    publication_key: &str,
+    stroke_filter: Option<u8>,
+    mask: u32,
+) -> Result<Vec<RadicalSummaryRow>> {
+    #[derive(Deserialize)]
+    struct RadCountRow {
+        radical_id: u8,
+        n: u64,
+    }
+    let mask_clause = if mask > 0 {
+        format!(" AND (charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let sql = format!(
+        "SELECT radical_id, COUNT(*) AS n
+         FROM search_characters
+         WHERE publication_key = ?1 AND radical_id IS NOT NULL{mask_clause}
+         GROUP BY radical_id"
+    );
+    let mut counts: BTreeMap<u8, u64> = BTreeMap::new();
+    for r in rows::<RadCountRow>(db, &sql, &[publication_key]).await? {
+        counts.insert(r.radical_id, r.n);
+    }
+    let out = KANGXI_RADICALS
+        .iter()
+        .filter(|r| stroke_filter.is_none_or(|s| r.stroke_count == s))
+        .map(|r| RadicalSummaryRow {
+            radical_id: r.number,
+            radical_char: r.radical_char.to_string(),
+            stroke_count: r.stroke_count,
+            name_ja: r.name_ja.to_owned(),
+            name_en: r.name_en.to_owned(),
+            char_count: counts.get(&r.number).copied().unwrap_or(0),
+        })
+        .collect();
+    Ok(out)
+}
+
+/// Queries characters within an inclusive Unicode scalar codepoint range `[start, end]`.
+pub(super) async fn query_codepoint_range_list(
+    db: &D1Database,
+    publication_key: &str,
+    start: u32,
+    end: u32,
+    mask: u32,
+    limit: u32,
+    offset: u32,
+) -> Result<SearchListResponse<CharacterSummary>> {
+    let mask_clause = if mask > 0 {
+        format!(" AND (c.charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let count_sql = format!(
+        "SELECT COUNT(*) AS n
+         FROM search_characters c
+         WHERE c.publication_key = ?1 AND c.codepoint BETWEEN {start} AND {end}{mask_clause}"
+    );
+    let total = count_one(db, &count_sql, &[publication_key]).await?;
+    let sql = format!(
+        "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+         FROM search_characters c
+         JOIN identifiers i ON i.id = c.identifier_id
+         WHERE c.publication_key = ?1 AND c.codepoint BETWEEN {start} AND {end}{mask_clause}
+         ORDER BY c.codepoint
+         LIMIT {limit} OFFSET {offset}"
+    );
+    let results = rows::<CharacterSummary>(db, &sql, &[publication_key]).await?;
+    let attribution = fetch_attributions(db, publication_key, None).await?;
+    Ok(SearchListResponse {
+        publication_key: publication_key.to_owned(),
+        total,
+        count: results.len(),
+        limit,
+        offset,
+        results,
+        attribution,
+    })
+}
+
+/// Looks up a Unicode block's metadata and returns a paginated list of indexed characters in it.
+pub(super) async fn query_codemap_block_chars(
+    db: &D1Database,
+    publication_key: &str,
+    block_id: i64,
+    mask: u32,
+    limit: u32,
+    offset: u32,
+) -> Result<Option<(CodemapBlockRow, SearchListResponse<CharacterSummary>)>> {
+    let sql = format!(
+        "SELECT b.block_id, b.block_name, b.plane, b.start_cp, b.end_cp,
+                COUNT(c.identifier_id) AS total,
+                COALESCE(SUM(CASE WHEN (c.charset_mask & 1) <> 0 THEN 1 ELSE 0 END), 0) AS joyo,
+                COALESCE(SUM(CASE WHEN (c.charset_mask & 2) <> 0 THEN 1 ELSE 0 END), 0) AS jinmei,
+                COALESCE(SUM(CASE WHEN (c.charset_mask & 4) <> 0 THEN 1 ELSE 0 END), 0) AS jisx0213,
+                COALESCE(SUM(CASE WHEN (c.charset_mask & 8) <> 0 THEN 1 ELSE 0 END), 0) AS mj,
+                COALESCE(SUM(CASE WHEN (c.charset_mask & 16) <> 0 THEN 1 ELSE 0 END), 0) AS gj
+         FROM search_unicode_blocks b
+         LEFT JOIN search_characters c
+           ON c.publication_key = b.publication_key AND c.block_id = b.block_id
+         WHERE b.publication_key = ?1 AND b.block_id = {block_id}
+         GROUP BY b.block_id
+         LIMIT 1"
+    );
+    let Some(block) = rows::<CodemapBlockRow>(db, &sql, &[publication_key]).await?.pop() else {
+        return Ok(None);
+    };
+    let list = query_codepoint_range_list(
+        db,
+        publication_key,
+        block.start_cp,
+        block.end_cp,
+        mask,
+        limit,
+        offset,
+    )
+    .await?;
+    Ok(Some((block, list)))
+}
+
+fn to_relation_row(r: Relation) -> RelationRow {
+    RelationRow {
+        claim_id: i64::from(r.claim_id),
+        kind: r.kind,
+        subject_namespace: r.subject_namespace,
+        subject_value: r.subject_value,
+        object_namespace: r.object_namespace,
+        object_value: r.object_value,
+        source_key: r.source_key,
+        source_version: r.source_version,
+        artifact: r.artifact,
+        uri: r.uri,
+        sha256: r.sha256,
+        locator: r.locator,
+        terms: r.terms,
+    }
+}
+
+fn relation_signature(r: &Relation) -> (String, String, String, Option<String>, Option<String>, String, String) {
+    (
+        r.kind.clone(),
+        r.subject_namespace.clone(),
+        r.subject_value.clone(),
+        r.object_namespace.clone(),
+        r.object_value.clone(),
+        r.source_key.clone(),
+        r.locator.clone(),
+    )
+}
+
+/// Compares relations and variant cluster membership for an identifier across two publications.
+pub(super) async fn query_publication_diff(
+    db: &D1Database,
+    versions: &[Version],
+    selected: &Version,
+    raw_query: &str,
+    from_opt: Option<&str>,
+    to_opt: Option<&str>,
+) -> Result<std::result::Result<PublicationDiffResponse, String>> {
+    let Some(id) = identifier(raw_query, None) else {
+        return Ok(Err("Invalid identifier".to_owned()));
+    };
+    let from_key = match from_opt {
+        Some(k) => {
+            if versions.iter().any(|v| v.publication_key == k) {
+                k.to_owned()
+            } else {
+                return Ok(Err(format!("Unknown \"from\" publication version: {k}")));
+            }
+        }
+        None => selected.publication_key.clone(),
+    };
+    let to_key = match to_opt {
+        Some(k) => {
+            if versions.iter().any(|v| v.publication_key == k) {
+                k.to_owned()
+            } else {
+                return Ok(Err(format!("Unknown \"to\" publication version: {k}")));
+            }
+        }
+        None => {
+            match versions.iter().find(|v| v.publication_key != from_key) {
+                Some(v) => v.publication_key.clone(),
+                None => return Ok(Err("Only one publication version is available to compare".to_owned())),
+            }
+        }
+    };
+
+    let from_det = super::detail(
+        db,
+        &from_key,
+        Identifier {
+            namespace: id.namespace,
+            value: id.value.clone(),
+        },
+    )
+    .await?;
+    let to_det = super::detail(
+        db,
+        &to_key,
+        Identifier {
+            namespace: id.namespace,
+            value: id.value.clone(),
+        },
+    )
+    .await?;
+
+    let from_sigs: BTreeSet<_> = from_det.relations.iter().map(relation_signature).collect();
+    let to_sigs: BTreeSet<_> = to_det.relations.iter().map(relation_signature).collect();
+
+    let mut added_relations = Vec::new();
+    let mut unchanged_relation_count = 0usize;
+    for r in to_det.relations {
+        if from_sigs.contains(&relation_signature(&r)) {
+            unchanged_relation_count += 1;
+        } else {
+            added_relations.push(to_relation_row(r));
+        }
+    }
+    let removed_relations: Vec<RelationRow> = from_det
+        .relations
+        .into_iter()
+        .filter(|r| !to_sigs.contains(&relation_signature(r)))
+        .map(to_relation_row)
+        .collect();
+
+    let from_cluster: BTreeSet<String> = from_det.cluster.into_iter().collect();
+    let to_cluster: BTreeSet<String> = to_det.cluster.into_iter().collect();
+    let added_cluster_members: Vec<String> = to_cluster.difference(&from_cluster).cloned().collect();
+    let removed_cluster_members: Vec<String> = from_cluster.difference(&to_cluster).cloned().collect();
+    let unchanged_cluster_count = from_cluster.intersection(&to_cluster).count();
+
+    Ok(Ok(PublicationDiffResponse {
+        identifier_namespace: id.namespace.to_owned(),
+        identifier_value: id.value,
+        from_version: from_key,
+        to_version: to_key,
+        added_relations,
+        removed_relations,
+        unchanged_relation_count,
+        added_cluster_members,
+        removed_cluster_members,
+        unchanged_cluster_count,
+    }))
+}
+
+/// Looks up both forward shrinkmaps (this figure/character -> JIS X 0213) and reverse shrinkmaps
+/// (external figures shrinking -> this Unicode character).
+pub(super) async fn query_shrinkmaps_for_id(
+    db: &D1Database,
+    publication_key: &str,
+    id: &Identifier,
+    layer: Option<LicenseLayer>,
+    limit: u32,
+) -> Result<ShrinkmapLookupResponse> {
+    let lc_sh = layer_clause("s", layer);
+    let forward = if matches!(id.namespace, "mj" | "gj") {
+        rows::<ShrinkmapRow>(
+            db,
+            &format!(
+                "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+                 FROM search_shrinkmaps s
+                 WHERE s.publication_key = ?1 AND s.scheme IN ('gj', 'mj', 'tk') AND s.figure_code = ?2{lc_sh}
+                 ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code"
+            ),
+            &[publication_key, &id.value],
+        )
+        .await?
+    } else {
+        #[derive(Deserialize)]
+        struct FigRow {
+            figure: String,
+        }
+        let mut figs: Vec<String> = rows::<FigRow>(
+            db,
+            "SELECT a.value AS figure
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             WHERE a.publication_key = ?1 AND a.system IN ('mj', 'gj') AND i.namespace_key = ?2 AND i.value = ?3
+             LIMIT 32",
+            &[publication_key, id.namespace, &id.value],
+        )
+        .await?
+        .into_iter()
+        .map(|r| r.figure)
+        .collect();
+        if figs.is_empty() && id.namespace == "unicode" && id.value.contains(' ') {
+            let mut parts = id.value.split(' ');
+            if let (Some(b), Some(v)) = (parts.next(), parts.next())
+                && let (Some(b_cp), Some(v_cp)) = (parse_unicode_scalar_cp(b), parse_unicode_scalar_cp(v))
+            {
+                figs = rows::<FigRow>(
+                    db,
+                    &format!(
+                        "SELECT figure_code AS figure FROM search_ivd_sequences
+                         WHERE publication_key = ?1 AND base_cp = {b_cp} AND vs_cp = {v_cp}
+                         LIMIT 8"
+                    ),
+                    &[publication_key],
+                )
+                .await?
+                .into_iter()
+                .map(|r| r.figure)
+                .collect();
+            }
+        }
+        if figs.is_empty() {
+            Vec::new()
+        } else {
+            let placeholders = (0..figs.len())
+                .map(|i| format!("?{}", i + 2))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut args: Vec<&str> = Vec::with_capacity(figs.len() + 1);
+            args.push(publication_key);
+            for f in &figs {
+                args.push(f.as_str());
+            }
+            rows::<ShrinkmapRow>(
+                db,
+                &format!(
+                    "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+                     FROM search_shrinkmaps s
+                     WHERE s.publication_key = ?1 AND s.scheme IN ('gj', 'mj', 'tk') AND s.figure_code IN ({placeholders}){lc_sh}
+                     ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code"
+                ),
+                &args,
+            )
+            .await?
+        }
+    };
+
+    let (reverse, reverse_total) = if id.namespace == "unicode"
+        && let Some(cp) = parse_unicode_scalar_cp(&id.value)
+    {
+        let total = count_one(
+            db,
+            &format!(
+                "SELECT COUNT(*) AS n FROM search_shrinkmaps s
+                 WHERE s.publication_key = ?1 AND s.ucs_codepoint = {cp}{lc_sh}"
+            ),
+            &[publication_key],
+        )
+        .await?;
+        let items = if total > 0 {
+            rows::<ShrinkmapRow>(
+                db,
+                &format!(
+                    "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+                     FROM search_shrinkmaps s
+                     WHERE s.publication_key = ?1 AND s.ucs_codepoint = {cp}{lc_sh}
+                     ORDER BY CASE s.scheme WHEN 'gj' THEN 0 WHEN 'mj' THEN 1 ELSE 2 END, s.figure_code
+                     LIMIT {limit}"
+                ),
+                &[publication_key],
+            )
+            .await?
+        } else {
+            Vec::new()
+        };
+        (items, total)
+    } else {
+        (Vec::new(), 0)
+    };
+
+    let attribution = fetch_attributions(db, publication_key, layer).await?;
+    Ok(ShrinkmapLookupResponse {
+        publication_key: publication_key.to_owned(),
+        query: id.value.clone(),
+        forward,
+        reverse,
+        reverse_total,
+        attribution,
+    })
+}
+
