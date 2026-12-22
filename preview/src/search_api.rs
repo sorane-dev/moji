@@ -452,54 +452,71 @@ pub(super) async fn build_rich_detail(
     let mut components: Vec<ComponentElementRow> = Vec::new();
     if !parent_mj_codes.is_empty() {
         #[derive(Deserialize)]
-        struct RawCompElem {
-            element_value: String,
-            scheme: String,
-            license_layer: String,
+        struct IdOnly {
+            id: i64,
         }
-        let lc_sc = layer_clause("sc", layer);
-        let placeholders = (0..parent_mj_codes.len())
-            .map(|i| format!("?{}", i + 2))
+        let ph = (0..parent_mj_codes.len())
+            .map(|i| format!("?{}", i + 1))
             .collect::<Vec<_>>()
             .join(", ");
-        let mut args: Vec<&str> = Vec::with_capacity(parent_mj_codes.len() + 1);
-        args.push(publication_key);
-        for code in &parent_mj_codes {
-            args.push(code.as_str());
-        }
-        let raw_elems = rows::<RawCompElem>(
+        let id_args: Vec<&str> = parent_mj_codes.iter().map(String::as_str).collect();
+        let parent_ids: Vec<i64> = rows::<IdOnly>(
             db,
             &format!(
-                "SELECT DISTINCT ie.value AS element_value, sc.scheme, sc.license_layer
-                 FROM search_components sc
-                 JOIN identifiers ip ON ip.id = sc.parent_id
-                 JOIN identifiers ie ON ie.id = sc.element_id
-                 WHERE sc.publication_key = ?1 AND ip.namespace_key = 'mj'
-                   AND ip.value IN ({placeholders}){lc_sc}
-                 ORDER BY sc.scheme, ie.value
-                 LIMIT 40"
+                "SELECT id FROM identifiers WHERE namespace_key = 'mj' AND value IN ({ph})"
             ),
-            &args,
+            &id_args,
         )
-        .await?;
-        let elem_codes: Vec<String> = raw_elems
-            .iter()
-            .filter(|e| e.element_value.starts_with("MJ"))
-            .map(|e| e.element_value.clone())
-            .collect();
-        let resolved_map = resolve_mj_figures_to_unicode(db, publication_key, &elem_codes).await?;
-        for e in raw_elems {
-            let (unicode_value, char_text) = resolved_map
-                .get(&e.element_value)
-                .map(|(u, ch)| (Some(u.clone()), Some(ch.clone())))
-                .unwrap_or((None, None));
-            components.push(ComponentElementRow {
-                element_value: e.element_value,
-                scheme: e.scheme,
-                unicode_value,
-                char_text,
-                license_layer: e.license_layer,
-            });
+        .await?
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
+        if !parent_ids.is_empty() {
+            #[derive(Deserialize)]
+            struct RawCompElem {
+                element_value: String,
+                scheme: String,
+                license_layer: String,
+            }
+            let lc_sc = layer_clause("sc", layer);
+            let id_list = parent_ids
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let raw_elems = rows::<RawCompElem>(
+                db,
+                &format!(
+                    "SELECT DISTINCT ie.value AS element_value, sc.scheme, sc.license_layer
+                     FROM search_components sc
+                     JOIN identifiers ie ON ie.id = sc.element_id
+                     WHERE sc.publication_key = ?1 AND sc.parent_id IN ({id_list}){lc_sc}
+                     ORDER BY sc.scheme, ie.value
+                     LIMIT 40"
+                ),
+                &[publication_key],
+            )
+            .await?;
+            let elem_codes: Vec<String> = raw_elems
+                .iter()
+                .filter(|e| e.element_value.starts_with("MJ"))
+                .map(|e| e.element_value.clone())
+                .collect();
+            let resolved_map =
+                resolve_mj_figures_to_unicode(db, publication_key, &elem_codes).await?;
+            for e in raw_elems {
+                let (unicode_value, char_text) = resolved_map
+                    .get(&e.element_value)
+                    .map(|(u, ch)| (Some(u.clone()), Some(ch.clone())))
+                    .unwrap_or((None, None));
+                components.push(ComponentElementRow {
+                    element_value: e.element_value,
+                    scheme: e.scheme,
+                    unicode_value,
+                    char_text,
+                    license_layer: e.license_layer,
+                });
+            }
         }
     }
 
@@ -2012,48 +2029,118 @@ pub(super) async fn query_components_characters(
         });
     }
 
-    let mut args: Vec<String> = vec![publication_key.to_owned(), scheme.to_owned()];
-    let mut exists_clauses = Vec::with_capacity(groups.len());
-    for group in &groups {
-        let mut placeholders = Vec::with_capacity(group.len());
-        for cand in group {
-            args.push(cand.clone());
-            placeholders.push(format!("?{}", args.len()));
+    // Batch-resolve all candidate element values to integer identifiers.id for covering-index seeks.
+    let all_vals: Vec<String> = groups
+        .iter()
+        .flat_map(|g| g.iter().cloned())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    #[derive(Deserialize)]
+    struct IdValRow {
+        id: i64,
+        value: String,
+    }
+    let mut ids_by_val: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+    for chunk in all_vals.chunks(40) {
+        let ph = (0..chunk.len())
+            .map(|i| format!("?{}", i + 1))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let id_args: Vec<&str> = chunk.iter().map(String::as_str).collect();
+        let sql = format!("SELECT id, value FROM identifiers WHERE value IN ({ph})");
+        for r in rows::<IdValRow>(db, &sql, &id_args).await? {
+            ids_by_val.entry(r.value).or_default().push(r.id);
         }
-        let in_clause = placeholders.join(", ");
-        exists_clauses.push(format!(
-            "EXISTS (SELECT 1 FROM search_components scx
-                     JOIN identifiers iex ON iex.id = scx.element_id
-                     WHERE scx.publication_key = ?1 AND scx.scheme = ?2
-                       AND scx.parent_id = sc.parent_id
-                       AND iex.value IN ({in_clause}))"
-        ));
     }
 
-    // Seed from the first group for index selectivity, then enforce remaining groups via EXISTS.
-    let first_placeholders: Vec<String> = (0..groups[0].len())
-        .map(|i| format!("?{}", 3 + i))
-        .collect();
-    let first_in = first_placeholders.join(", ");
-    let extra_where = if exists_clauses.len() > 1 {
-        format!(" AND {}", exists_clauses[1..].join(" AND "))
-    } else {
-        String::new()
-    };
+    let mut id_groups: Vec<Vec<i64>> = Vec::with_capacity(groups.len());
+    for group in &groups {
+        let g_ids: Vec<i64> = group
+            .iter()
+            .filter_map(|v| ids_by_val.get(v))
+            .flat_map(|ids| ids.iter().copied())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if g_ids.is_empty() {
+            let attribution = fetch_attributions(db, publication_key, None).await?;
+            return Ok(SearchListResponse {
+                publication_key: publication_key.to_owned(),
+                total: 0,
+                count: 0,
+                limit,
+                offset,
+                results: Vec::new(),
+                attribution,
+            });
+        }
+        id_groups.push(g_ids);
+    }
 
-    let sql = format!(
-        "SELECT DISTINCT ip.namespace_key AS parent_namespace, ip.value AS parent_value,
-                sc.scheme, sc.license_layer
-         FROM search_components sc
-         JOIN identifiers ip ON ip.id = sc.parent_id
-         JOIN identifiers ie ON ie.id = sc.element_id
-         WHERE sc.publication_key = ?1 AND sc.scheme = ?2
-           AND ie.value IN ({first_in}){extra_where}
-         ORDER BY ip.value
-         LIMIT {limit} OFFSET {offset}"
+    // Covering-index INTERSECT on search_components_reverse (publication_key, element_id, scheme, parent_id).
+    let selects: Vec<String> = id_groups
+        .iter()
+        .map(|g| {
+            let list = g.iter().map(i64::to_string).collect::<Vec<_>>().join(", ");
+            format!(
+                "SELECT parent_id FROM search_components
+                 WHERE publication_key = ?1 AND scheme = ?2 AND element_id IN ({list})"
+            )
+        })
+        .collect();
+    let intersect_sql = format!(
+        "SELECT parent_id FROM ({}) ORDER BY parent_id LIMIT {limit} OFFSET {offset}",
+        selects.join(" INTERSECT ")
     );
-    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut results = rows::<ComponentCharRow>(db, &sql, &arg_refs).await?;
+    #[derive(Deserialize)]
+    struct ParentIdRow {
+        parent_id: i64,
+    }
+    let parent_ids: Vec<i64> = rows::<ParentIdRow>(db, &intersect_sql, &[publication_key, scheme])
+        .await?
+        .into_iter()
+        .map(|r| r.parent_id)
+        .collect();
+
+    let mut results: Vec<ComponentCharRow> = Vec::with_capacity(parent_ids.len());
+    if !parent_ids.is_empty() {
+        #[derive(Deserialize)]
+        struct ParentMetaRow {
+            parent_namespace: String,
+            parent_value: String,
+        }
+        let pid_list = parent_ids
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let p_rows = rows::<ParentMetaRow>(
+            db,
+            &format!(
+                "SELECT namespace_key AS parent_namespace, value AS parent_value
+                 FROM identifiers WHERE id IN ({pid_list}) ORDER BY value"
+            ),
+            &[],
+        )
+        .await?;
+        let license_layer = if scheme == "mjdc" {
+            "base".to_owned()
+        } else {
+            "mj-cc-by-sa".to_owned()
+        };
+        for p in p_rows {
+            results.push(ComponentCharRow {
+                parent_namespace: p.parent_namespace,
+                parent_value: p.parent_value,
+                scheme: scheme.to_owned(),
+                unicode_value: None,
+                char_text: None,
+                license_layer: license_layer.clone(),
+            });
+        }
+    }
+
     let mj_parents: Vec<String> = results
         .iter()
         .filter(|r| r.parent_namespace == "mj")
@@ -3793,34 +3880,7 @@ pub(super) async fn auto_search_json(
             }))
         }
         DetectedQuery::MultiKanji(ref pairs) => {
-            let mut items = Vec::new();
-            for &(base, vs) in pairs.iter().take(12) {
-                let id_str = match vs {
-                    Some(v) => format!("U+{base:04X} U+{v:04X}"),
-                    None => format_codepoint(base),
-                };
-                if let Some(cid) = identifier(&id_str, None) {
-                    let base_det = super::detail(
-                        db,
-                        publication_key,
-                        Identifier {
-                            namespace: cid.namespace,
-                            value: cid.value.clone(),
-                        },
-                    )
-                    .await?;
-                    let rich = build_rich_detail(
-                        db,
-                        publication_key,
-                        &cid,
-                        layer,
-                        base_det.relations,
-                        base_det.cluster,
-                    )
-                    .await?;
-                    items.push(rich);
-                }
-            }
+            let items = build_compare_details(db, publication_key, pairs, layer).await?;
             Ok(serde_json::json!({
                 "publication_key": publication_key,
                 "query": query,
@@ -3879,5 +3939,192 @@ pub(super) async fn auto_search_json(
         }
     }
 }
+
+/// Batched comparison loader for `MultiKanji` queries (up to 12 tokens).
+/// Executes only 5 batched D1 queries total instead of N x full detail queries,
+/// keeping multi-character comparison well within Cloudflare Workers subrequest/latency limits.
+pub(super) async fn build_compare_details(
+    db: &D1Database,
+    publication_key: &str,
+    pairs: &[(u32, Option<u32>)],
+    layer: Option<LicenseLayer>,
+) -> Result<Vec<CharacterDetailResponse>> {
+    let capped: Vec<(u32, Option<u32>)> = pairs.iter().copied().take(12).collect();
+    if capped.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut id_strings: Vec<String> = Vec::with_capacity(capped.len());
+    let mut base_vals: BTreeSet<String> = BTreeSet::new();
+    let mut base_cps: BTreeSet<u32> = BTreeSet::new();
+    for &(base, vs) in &capped {
+        let base_val = format_codepoint(base);
+        let id_str = match vs {
+            Some(v) => format!("U+{base:04X} U+{v:04X}"),
+            None => base_val.clone(),
+        };
+        id_strings.push(id_str);
+        base_vals.insert(base_val);
+        base_cps.insert(base);
+    }
+
+    let val_vec: Vec<String> = base_vals.into_iter().collect();
+    let ph = (0..val_vec.len())
+        .map(|i| format!("?{}", i + 2))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut args: Vec<&str> = Vec::with_capacity(val_vec.len() + 1);
+    args.push(publication_key);
+    for v in &val_vec {
+        args.push(v.as_str());
+    }
+
+    // 1. Summaries
+    let mut summary_by_val: BTreeMap<String, CharacterSummary> = BTreeMap::new();
+    let sum_sql = format!(
+        "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+         FROM search_characters c
+         JOIN identifiers i ON i.id = c.identifier_id
+         WHERE c.publication_key = ?1 AND i.namespace_key = 'unicode' AND i.value IN ({ph})"
+    );
+    for row in rows::<CharacterSummary>(db, &sum_sql, &args).await? {
+        summary_by_val.insert(row.identifier_value.clone(), row);
+    }
+
+    // 2. Japanese readings (on / kun)
+    #[derive(Deserialize)]
+    struct BatchReadingRow {
+        ident: String,
+        reading_type: String,
+        reading_value: String,
+        normalized_value: String,
+        language: String,
+        match_priority: i32,
+        license_layer: String,
+    }
+    let lc_r = layer_clause("r", layer);
+    let mut readings_by_val: BTreeMap<String, Vec<ReadingRow>> = BTreeMap::new();
+    let read_sql = format!(
+        "SELECT i.value AS ident, r.reading_type, r.reading_value, r.normalized_value,
+                r.language, r.match_priority, r.license_layer
+         FROM search_readings r
+         JOIN identifiers i ON i.id = r.identifier_id
+         WHERE r.publication_key = ?1 AND i.namespace_key = 'unicode'
+           AND i.value IN ({ph}) AND r.reading_type IN ('on', 'kun'){lc_r}
+         ORDER BY r.reading_type, r.match_priority, r.reading_value"
+    );
+    for r in rows::<BatchReadingRow>(db, &read_sql, &args).await? {
+        let entry = readings_by_val.entry(r.ident).or_default();
+        if entry.len() < 16 {
+            entry.push(ReadingRow {
+                reading_type: r.reading_type,
+                reading_value: r.reading_value,
+                normalized_value: r.normalized_value,
+                language: r.language,
+                match_priority: r.match_priority,
+                license_layer: r.license_layer,
+            });
+        }
+    }
+
+    // 3. Meanings
+    #[derive(Deserialize)]
+    struct BatchMeaningRow {
+        ident: String,
+        meaning_text: String,
+        language: String,
+        license_layer: String,
+    }
+    let lc_m = layer_clause("m", layer);
+    let mut meanings_by_val: BTreeMap<String, Vec<MeaningRow>> = BTreeMap::new();
+    let mean_sql = format!(
+        "SELECT i.value AS ident, m.meaning_text, m.language, m.license_layer
+         FROM search_meanings m
+         JOIN identifiers i ON i.id = m.identifier_id
+         WHERE m.publication_key = ?1 AND i.namespace_key = 'unicode'
+           AND i.value IN ({ph}){lc_m}
+         ORDER BY m.id"
+    );
+    for m in rows::<BatchMeaningRow>(db, &mean_sql, &args).await? {
+        let entry = meanings_by_val.entry(m.ident).or_default();
+        if entry.len() < 4 {
+            entry.push(MeaningRow {
+                meaning_text: m.meaning_text,
+                language: m.language,
+                license_layer: m.license_layer,
+            });
+        }
+    }
+
+    // 4. IVS sequences
+    let lc_s = layer_clause("s", layer);
+    let cp_list = base_cps
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut ivs_by_base: BTreeMap<u32, Vec<IvsRow>> = BTreeMap::new();
+    let ivs_sql = format!(
+        "SELECT s.base_cp, s.vs_cp, s.collection, s.figure_code, s.license_layer
+         FROM search_ivd_sequences s
+         WHERE s.publication_key = ?1 AND s.base_cp IN ({cp_list}){lc_s}
+         ORDER BY s.vs_cp, s.collection"
+    );
+    for ivs in rows::<IvsRow>(db, &ivs_sql, &[publication_key]).await? {
+        ivs_by_base.entry(ivs.base_cp).or_default().push(ivs);
+    }
+
+    // 5. Variant cluster members
+    #[derive(Deserialize)]
+    struct BatchClusterRow {
+        src_val: String,
+        member_value: String,
+    }
+    let mut cluster_by_val: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let cl_sql = format!(
+        "SELECT m1.member_value AS src_val, m2.member_value
+         FROM search_cluster_members m1
+         JOIN search_cluster_members m2
+           ON m2.publication_key = m1.publication_key
+          AND m2.representative_value = m1.representative_value
+         WHERE m1.publication_key = ?1 AND m1.member_value IN ({ph})
+         ORDER BY m2.member_value"
+    );
+    for c in rows::<BatchClusterRow>(db, &cl_sql, &args).await? {
+        cluster_by_val.entry(c.src_val).or_default().push(c.member_value);
+    }
+
+    let mut out = Vec::with_capacity(capped.len());
+    for ((base, _vs), id_str) in capped.into_iter().zip(id_strings) {
+        let base_val = format_codepoint(base);
+        out.push(CharacterDetailResponse {
+            publication_key: publication_key.to_owned(),
+            namespace: "unicode".to_owned(),
+            value: id_str,
+            summary: summary_by_val.get(&base_val).cloned(),
+            block_name: None,
+            readings: readings_by_val.get(&base_val).cloned().unwrap_or_default(),
+            meanings: meanings_by_val.get(&base_val).cloned().unwrap_or_default(),
+            admin_codes: Vec::new(),
+            dict_refs: Vec::new(),
+            ivs_sequences: ivs_by_base.get(&base).cloned().unwrap_or_default(),
+            shrinkmaps: Vec::new(),
+            reverse_shrinkmaps: Vec::new(),
+            reverse_shrinkmap_total: 0,
+            ids_strings: Vec::new(),
+            components: Vec::new(),
+            hans_hant: Vec::new(),
+            confusables: Vec::new(),
+            stroke_sequence: None,
+            relations: Vec::new(),
+            cluster: cluster_by_val.get(&base_val).cloned().unwrap_or_default(),
+            variant_edges: Vec::new(),
+            attribution: Vec::new(),
+        });
+    }
+    Ok(out)
+}
+
 
 
