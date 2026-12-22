@@ -325,9 +325,9 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let sitemap_page_num = parse_sitemap_page(path);
     let is_v1_subroute = path.starts_with("/api/v1/") && path != "/api/v1/search";
     let is_components = path == "/components";
-    let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals");
+    let is_page = matches!(path, "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check");
     let api = match path {
-        "/" | "/search" | "/sitemap.xml" | "/components" | "/handwriting" | "/hentaigana" | "/codemap" | "/internals" => false,
+        "/" | "/search" | "/sitemap.xml" | "/components" | "/handwriting" | "/hentaigana" | "/codemap" | "/internals" | "/check" => false,
         "/api/search" | "/api/v1/search" => true,
         "/style.css" | "/search/style.css" => {
             let mut response = Response::ok(include_str!("style.css"))?;
@@ -432,6 +432,22 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                     &tables,
                     sql.as_deref().unwrap_or(""),
                     sql_result.as_ref(),
+                ))?)
+            }
+            "/check" => {
+                let text = parameter("text").unwrap_or_default();
+                let res = if !text.trim().is_empty() {
+                    Some(
+                        search_api::check_text(&db, &selected.publication_key, &text, None)
+                            .await?,
+                    )
+                } else {
+                    None
+                };
+                prevent_indexing(Response::from_html(page::render_check(
+                    &text,
+                    &view,
+                    res.as_ref(),
                 ))?)
             }
             _ => unreachable!(),
@@ -616,6 +632,62 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
                 )
                 .await?;
                 let heading = format!("{n}画の漢字");
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    &heading,
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
+            }
+            DetectedQuery::StrokeRange { min, max } => {
+                let list = search_api::query_stroke_range_list(
+                    &db,
+                    &selected.publication_key,
+                    min,
+                    max,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                let heading = format!("{min}〜{max}画の漢字");
+                return prevent_indexing(Response::from_html(page::render_list(
+                    &input,
+                    &view,
+                    &heading,
+                    &list,
+                    &selected_charsets,
+                    &[],
+                    None,
+                ))?);
+            }
+            DetectedQuery::RadicalStroke {
+                radical,
+                stroke,
+                is_residual,
+            } => {
+                let list = search_api::query_radical_stroke_list(
+                    &db,
+                    &selected.publication_key,
+                    radical,
+                    stroke,
+                    is_residual,
+                    charset_mask_val,
+                    page_limit,
+                    page_offset,
+                )
+                .await?;
+                let rad_label = moji_search_core::radicals::find_radical(radical)
+                    .map(|r| format!("{}（第{}部・{}）", r.radical_char, r.number, r.name_ja))
+                    .unwrap_or_else(|| format!("第{radical}部"));
+                let heading = if is_residual {
+                    format!("部首「{rad_label}」＋残画{stroke}画の漢字")
+                } else {
+                    format!("部首「{rad_label}」・総画{stroke}画の漢字")
+                };
                 return prevent_indexing(Response::from_html(page::render_list(
                     &input,
                     &view,

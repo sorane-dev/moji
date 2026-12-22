@@ -732,6 +732,43 @@ export function createMojiTools(options = {}) {
         return request("/api/v1/stats", { layer, version }, execOptions);
       },
     },
+    {
+      name: "check_text",
+      description:
+        "Batch-check a Japanese string (up to 200 tokens including IVS) against Joyo, Jinmei, and JIS X 0213 character sets, returning official shrinkmap substitutes and a simulated JIS X 0213 converted text.",
+      annotations: READ_ONLY_ANNOTATIONS,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["text"],
+        properties: {
+          text: {
+            type: "string",
+            minLength: 1,
+            maxLength: 200,
+            description: "Japanese text string (up to 200 characters) to diagnose.",
+          },
+          layer: {
+            type: "string",
+            enum: LAYERS,
+            description: "Optional license layer filter (all, base, or mj-cc-by-sa).",
+          },
+          version: {
+            type: "string",
+            minLength: 1,
+            maxLength: 80,
+            description: "Optional publication version key.",
+          },
+        },
+      },
+      execute: async (input, execOptions) => {
+        const args = assertObject(input, ["text", "layer", "version"]);
+        const text = readString(args, "text", 200);
+        const layer = readOptionalEnum(args, "layer", LAYERS);
+        const version = readOptionalString(args, "version", 80);
+        return request("/api/v1/check", { text, layer, version }, execOptions);
+      },
+    },
   ];
 }
 

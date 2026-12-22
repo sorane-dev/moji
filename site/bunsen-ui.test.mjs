@@ -152,3 +152,26 @@ test("variant-graph metadata, source filters, path formatter, and force layout",
     assert.ok(Number.isFinite(n.y) && n.y >= 36 && n.y <= 324);
   }
 });
+
+test("search-suggest builds bounded URLs and preserves version query parameters", async () => {
+  const { buildSuggestUrl, appendVersionToHref } = await import("./public/search/search-suggest.mjs");
+  assert.equal(buildSuggestUrl("   "), null);
+  assert.equal(
+    buildSuggestUrl("かん", "", 10),
+    "/api/v1/suggest?q=%E3%81%8B%E3%82%93&limit=10",
+  );
+  assert.equal(
+    buildSuggestUrl("85.11", "2026-12-20", 50),
+    "/api/v1/suggest?q=85.11&limit=20&version=2026-12-20",
+  );
+  assert.equal(appendVersionToHref("/char/U%2B658E", ""), "/char/U%2B658E");
+  assert.equal(
+    appendVersionToHref("/char/U%2B658E", "2026-12-20"),
+    "/char/U%2B658E?version=2026-12-20",
+  );
+  assert.equal(
+    appendVersionToHref("/search?radical=85", "2026-12-20"),
+    "/search?radical=85&version=2026-12-20",
+  );
+});
+

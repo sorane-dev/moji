@@ -107,6 +107,11 @@ fn tool_defs() -> Value {
             "name": "query_database",
             "description": "Execute a validated read-only SQL SELECT/WITH query against public search tables (max 1000 rows).",
             "inputSchema": { "type": "object", "required": ["sql"], "properties": { "sql": { "type": "string" }, "limit": { "type": "integer", "minimum": 1, "maximum": 1000 } } }
+        },
+        {
+            "name": "check_text",
+            "description": "Batch-check a Japanese string (up to 200 tokens including IVS) against Joyo, Jinmei, and JIS X 0213 character sets, returning official shrinkmap substitutes and a simulated JIS X 0213 converted text.",
+            "inputSchema": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "layer": { "type": "string", "enum": ["base", "mj-cc-by-sa"] } } }
         }
     ])
 }
@@ -386,6 +391,24 @@ async fn call_tool(
             };
             let limit = arg_u32(args, "limit", 100, 1, 1000);
             search_api::execute_public_sql(db, pub_key, sql, limit).await
+        }
+        "check_text" => {
+            let Some(text) = arg_str(args, "text") else {
+                return Ok(Err("text is required".to_owned()));
+            };
+            let layer = match arg_str(args, "layer") {
+                None | Some("all") => None,
+                Some(raw) => match moji_search_core::license::LicenseLayer::parse(raw) {
+                    Some(l) => Some(l),
+                    None => {
+                        return Ok(Err(
+                            "Invalid layer. Valid values: base, mj-cc-by-sa, all".to_owned(),
+                        ));
+                    }
+                },
+            };
+            let res = search_api::check_text(db, pub_key, text, layer).await?;
+            Ok(Ok(serde_json::to_value(res).unwrap_or(Value::Null)))
         }
         _ => Ok(Err(format!("Unknown tool: {name}"))),
     }

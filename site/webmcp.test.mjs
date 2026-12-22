@@ -16,12 +16,14 @@ const EXPECTED_TOOLS = [
   "search_ivs",
   "get_claim_provenance",
   "get_database_stats",
+  "check_text",
 ];
 
 const DECLARATIVE_TOOL_NAMES = [
   "open_character_search",
   "open_component_search",
   "open_hentaigana_search",
+  "open_text_check",
 ];
 
 function createMockFetch(responder = () => ({ ok: true })) {
@@ -83,7 +85,7 @@ test("getModelContext prefers document.modelContext, falls back to navigator.mod
   }
 });
 
-test("registerMojiWebMcpTools registers all 9 read-only tools without collisions", async () => {
+test("registerMojiWebMcpTools registers all 10 read-only tools without collisions", async () => {
   const { tools, waited, context } = createMockContext();
   const { fetchImpl } = createMockFetch();
   const result = registerMojiWebMcpTools({
@@ -197,6 +199,7 @@ test("remaining tools dispatch to expected endpoints", async () => {
   await byName.get("search_ivs").execute({});
   await byName.get("get_claim_provenance").execute({ claim_id: 42 });
   await byName.get("get_database_stats").execute({ layer: "base", version: "2026-12-20" });
+  await byName.get("check_text").execute({ text: "葛飾髙橋", layer: "base", version: "2026-12-20" });
 
   assert.equal(
     calls[0].url,
@@ -227,6 +230,10 @@ test("remaining tools dispatch to expected endpoints", async () => {
   assert.equal(
     calls[8].url,
     "https://moji.sorane.dev/api/v1/stats?layer=base&version=2026-12-20",
+  );
+  assert.equal(
+    calls[9].url,
+    "https://moji.sorane.dev/api/v1/check?text=%E8%91%9B%E9%A3%BE%E9%AB%99%E6%A9%8B&layer=base&version=2026-12-20",
   );
 });
 

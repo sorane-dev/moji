@@ -29,6 +29,8 @@ pub enum DetectedQuery {
     AdminCode { system: String, value: String },
     Bopomofo(String),
     ReadingStroke { reading: String, stroke: u8 },
+    RadicalStroke { radical: u8, stroke: u8, is_residual: bool },
+    StrokeRange { min: u8, max: u8 },
     Stroke(u8),
     ReadingOrRadical(String),
     IvsChar { base: u32, vs: u32 },
@@ -184,7 +186,8 @@ fn parse_utf8_byte_query(query: &str) -> Option<u32> {
     decode_utf8_bytes(&bytes)
 }
 
-fn split_segments(input: &str) -> Vec<(u32, Option<u32>)> {
+/// Splits arbitrary text into base scalar + optional variation selector / combining kana mark pairs.
+pub fn split_text_tokens(input: &str) -> Vec<(u32, Option<u32>)> {
     let chars: Vec<char> = input.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
@@ -201,6 +204,65 @@ fn split_segments(input: &str) -> Vec<(u32, Option<u32>)> {
         }
     }
     out
+}
+
+fn parse_radical_dot_stroke(query: &str) -> Option<(u8, u8)> {
+    let (left, right) = query.split_once('.')?;
+    if left.is_empty() || right.is_empty() {
+        return None;
+    }
+    let rad_str = left.trim_end_matches('\'');
+    if !rad_str.bytes().all(|b| b.is_ascii_digit()) || !right.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let rad = rad_str.parse::<u8>().ok()?;
+    let residual = right.parse::<u8>().ok()?;
+    if (1..=214).contains(&rad) && residual <= 64 {
+        Some((rad, residual))
+    } else {
+        None
+    }
+}
+
+fn parse_stroke_range(query: &str) -> Option<(u8, u8)> {
+    let (left, right) = query
+        .split_once("..")
+        .or_else(|| query.split_once('-'))
+        .or_else(|| query.split_once('~'))
+        .or_else(|| query.split_once('〜'))?;
+    let left = left.trim();
+    let right = right.trim();
+    if left.is_empty()
+        || right.is_empty()
+        || !left.bytes().all(|b| b.is_ascii_digit())
+        || !right.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let a = left.parse::<u8>().ok()?;
+    let b = right.parse::<u8>().ok()?;
+    if (1..=64).contains(&a) && (1..=64).contains(&b) && a <= b {
+        Some((a, b))
+    } else {
+        None
+    }
+}
+
+fn exact_long_radical_name(raw: &str) -> Option<u8> {
+    let norm = normalize_kana(raw);
+    if norm.chars().count() < 3 {
+        return None;
+    }
+    let mut matched: Option<u8> = None;
+    for r in &crate::radicals::KANGXI_RADICALS {
+        if r.name_ja.split('・').any(|part| part == norm) {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(r.number);
+        }
+    }
+    matched
 }
 
 /// Classifies a user search string into a structured query intent.
@@ -309,12 +371,28 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
         };
     }
 
-    // 9. Reading + stroke: かん 12
+    // 8b. Unihan radical.residual notation (e.g. "85.11" -> radical 85 + 11 residual strokes)
+    if let Some((radical, stroke)) = parse_radical_dot_stroke(query) {
+        return DetectedQuery::RadicalStroke {
+            radical,
+            stroke,
+            is_residual: true,
+        };
+    }
+
+    // 9. Exact 3+ char radical name + total strokes (e.g. "さんずい 13") or Reading + stroke ("かん 12")
     if ws_parts.len() == 2
         && ws_parts[0].chars().all(is_kana_char)
         && let Ok(stroke) = ws_parts[1].parse::<u8>()
         && (1..=64).contains(&stroke)
     {
+        if let Some(radical) = exact_long_radical_name(ws_parts[0]) {
+            return DetectedQuery::RadicalStroke {
+                radical,
+                stroke,
+                is_residual: false,
+            };
+        }
         return DetectedQuery::ReadingStroke {
             reading: ws_parts[0].to_owned(),
             stroke,
@@ -327,6 +405,11 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
             cp,
             is_pua: is_pua_codepoint(cp),
         };
+    }
+
+    // 10b. Stroke range: 10-12 / 10..12 / 10〜12
+    if let Some((min, max)) = parse_stroke_range(query) {
+        return DetectedQuery::StrokeRange { min, max };
     }
 
     // 11. 1-2 digit stroke count (1..=64)
@@ -362,7 +445,7 @@ pub fn detect_query(raw: &str) -> DetectedQuery {
     }
 
     // 14. Segment base + optional VS
-    let segments = split_segments(query);
+    let segments = split_text_tokens(query);
     if segments.len() == 1
         && let Some((base, Some(vs))) = segments.first().copied()
     {
@@ -551,5 +634,41 @@ mod tests {
     fn rejects_invalid_utf8_bytes() {
         assert_eq!(decode_utf8_bytes(&[0xFF, 0xFE]), None);
         assert_eq!(decode_utf8_bytes(&[0xE6, 0xBC, 0xA2]), Some(0x6F22));
+    }
+
+    #[test]
+    fn detects_radical_stroke_and_stroke_range() {
+        assert_eq!(
+            detect_query("85.11"),
+            DetectedQuery::RadicalStroke {
+                radical: 85,
+                stroke: 11,
+                is_residual: true
+            }
+        );
+        assert_eq!(
+            detect_query("さんずい 13"),
+            DetectedQuery::RadicalStroke {
+                radical: 85,
+                stroke: 13,
+                is_residual: false
+            }
+        );
+        assert_eq!(
+            detect_query("10-12"),
+            DetectedQuery::StrokeRange { min: 10, max: 12 }
+        );
+        assert_eq!(
+            detect_query("10〜14"),
+            DetectedQuery::StrokeRange { min: 10, max: 14 }
+        );
+        assert_eq!(
+            split_text_tokens("葛\u{E0100}飾か\u{309A}"),
+            vec![
+                ('葛' as u32, Some(0xE0100)),
+                ('飾' as u32, None),
+                ('か' as u32, Some(0x309A)),
+            ]
+        );
     }
 }

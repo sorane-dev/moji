@@ -5,12 +5,17 @@ use moji_search_core::api::{
     CodemapBlockRow, ComponentCharRow, ConfusableRow, DictRefRow, GraphEdge, GraphNode,
     GraphSubgraphResponse, HansHantRow, HentaiganaRow, IdsRow, IvdCollectionRow, IvsRow,
     MeaningRow, PublicTableInfo, RadicalRow, ReadingRow, SearchListResponse, ShrinkmapRow,
-    StatsResponse, VariantEdgeRow,
+    StatsResponse, SuggestItem, SuggestResponse, TextCheckItem, TextCheckResponse,
+    TextCheckSubstitute, TextCheckSummary, VariantEdgeRow,
 };
-use moji_search_core::charset::{charset_mask, parse_charset_values};
-use moji_search_core::detect::normalize_kana;
+use moji_search_core::charset::{
+    BIT_JINMEI, BIT_JISX0213, BIT_JOYO, charset_mask, parse_charset_values,
+};
+use moji_search_core::detect::{
+    DetectedQuery, detect_query, format_codepoint, normalize_kana, split_text_tokens,
+};
 use moji_search_core::license::{Attribution, LicenseLayer};
-use moji_search_core::radicals::search_radicals;
+use moji_search_core::radicals::{find_radical, search_radicals};
 use moji_search_core::sql_validator::{
     MAX_QUERY_LIMIT, PUBLIC_SEARCH_TABLES, validate_read_only_sql,
 };
@@ -990,16 +995,41 @@ pub(super) async fn route_api_v1(
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
-    if path == "/api/v1/search/stroke" {
-        let Some(count) = param(url, "count").and_then(|v| v.parse::<u8>().ok()).filter(|&n| (1..=64).contains(&n)) else {
-            return Ok(Some(prevent_indexing(Response::error("Query parameter \"count\" (1-64) is required", 400)?)?));
+    if path == "/api/v1/check" {
+        let Some(text) = param(url, "text").filter(|v| !v.is_empty()) else {
+            return Ok(Some(prevent_indexing(Response::error("Query parameter \"text\" is required", 400)?)?));
         };
+        let res = check_text(db, pub_key, &text, layer).await?;
+        return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
+    }
+
+    if path == "/api/v1/suggest" {
+        let q = param(url, "q").unwrap_or_default();
+        let limit = clamp_u32(param(url, "limit"), 10, 1, 20);
+        let res = query_suggest(db, pub_key, &q, limit).await?;
+        return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
+    }
+
+    if path == "/api/v1/search/stroke" {
         let mask = match parse_charset_mask(url) {
             Ok(m) => m,
             Err(e) => return Ok(Some(prevent_indexing(Response::error(e, 400)?)?)),
         };
         let limit = clamp_u32(param(url, "limit"), 200, 1, MAX_LIMIT);
         let offset = clamp_u32(param(url, "offset"), 0, 0, MAX_OFFSET);
+        if let (Some(min_s), Some(max_s)) = (
+            param(url, "min").and_then(|v| v.parse::<u8>().ok()).filter(|&n| (1..=64).contains(&n)),
+            param(url, "max").and_then(|v| v.parse::<u8>().ok()).filter(|&n| (1..=64).contains(&n)),
+        ) {
+            if min_s > max_s {
+                return Ok(Some(prevent_indexing(Response::error("\"min\" must be <= \"max\"", 400)?)?));
+            }
+            let res = query_stroke_range_list(db, pub_key, min_s, max_s, mask, limit, offset).await?;
+            return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
+        }
+        let Some(count) = param(url, "count").and_then(|v| v.parse::<u8>().ok()).filter(|&n| (1..=64).contains(&n)) else {
+            return Ok(Some(prevent_indexing(Response::error("Query parameter \"count\" (1-64) or \"min\"/\"max\" is required", 400)?)?));
+        };
         let res = query_stroke_list(db, pub_key, count, mask, limit, offset).await?;
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
@@ -1094,7 +1124,19 @@ pub(super) async fn route_api_v1(
         };
         let limit = clamp_u32(param(url, "limit"), 100, 1, MAX_LIMIT);
         let offset = clamp_u32(param(url, "offset"), 0, 0, MAX_OFFSET);
-        let res = query_radical_list(db, pub_key, rad, mask, limit, offset).await?;
+        let res = if let Some(stroke) = param(url, "stroke")
+            .and_then(|v| v.parse::<u8>().ok())
+            .filter(|&n| n <= 64)
+        {
+            let is_residual = matches!(
+                param(url, "residual").as_deref(),
+                Some("1" | "true" | "yes")
+            );
+            query_radical_stroke_list(db, pub_key, rad, stroke, is_residual, mask, limit, offset)
+                .await?
+        } else {
+            query_radical_list(db, pub_key, rad, mask, limit, offset).await?
+        };
         return Ok(Some(prevent_indexing(Response::from_json(&res)?)?));
     }
 
@@ -2106,5 +2148,675 @@ pub(super) async fn load_charset_diagram(
         current_value: detail.identifier.value.clone(),
         members,
         ivd_sequences,
+    })
+}
+
+pub(super) async fn query_stroke_range_list(
+    db: &D1Database,
+    publication_key: &str,
+    min_stroke: u8,
+    max_stroke: u8,
+    mask: u32,
+    limit: u32,
+    offset: u32,
+) -> Result<SearchListResponse<CharacterSummary>> {
+    let mask_clause = if mask > 0 {
+        format!(" AND (c.charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let count_sql = format!(
+        "SELECT COUNT(*) AS n
+         FROM search_characters c
+         WHERE c.publication_key = ?1 AND c.stroke_count BETWEEN {min_stroke} AND {max_stroke}{mask_clause}"
+    );
+    let total = count_one(db, &count_sql, &[publication_key]).await?;
+    let sql = format!(
+        "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+         FROM search_characters c
+         JOIN identifiers i ON i.id = c.identifier_id
+         WHERE c.publication_key = ?1 AND c.stroke_count BETWEEN {min_stroke} AND {max_stroke}{mask_clause}
+         ORDER BY c.stroke_count, c.jis_level, c.freq_score DESC, c.codepoint
+         LIMIT {limit} OFFSET {offset}"
+    );
+    let results = rows::<CharacterSummary>(db, &sql, &[publication_key]).await?;
+    let attribution = fetch_attributions(db, publication_key, None).await?;
+    Ok(SearchListResponse {
+        publication_key: publication_key.to_owned(),
+        total,
+        count: results.len(),
+        limit,
+        offset,
+        results,
+        attribution,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn query_radical_stroke_list(
+    db: &D1Database,
+    publication_key: &str,
+    radical: u8,
+    stroke: u8,
+    is_residual: bool,
+    mask: u32,
+    limit: u32,
+    offset: u32,
+) -> Result<SearchListResponse<CharacterSummary>> {
+    let target_total = if is_residual {
+        let base = find_radical(radical).map_or(0, |r| r.stroke_count);
+        base.saturating_add(stroke)
+    } else {
+        stroke
+    };
+    let mask_clause = if mask > 0 {
+        format!(" AND (c.charset_mask & {mask}) <> 0")
+    } else {
+        String::new()
+    };
+    let count_sql = format!(
+        "SELECT COUNT(*) AS n
+         FROM search_characters c
+         WHERE c.publication_key = ?1 AND c.radical_id = {radical} AND c.stroke_count = {target_total}{mask_clause}"
+    );
+    let total = count_one(db, &count_sql, &[publication_key]).await?;
+    let sql = format!(
+        "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+         FROM search_characters c
+         JOIN identifiers i ON i.id = c.identifier_id
+         WHERE c.publication_key = ?1 AND c.radical_id = {radical} AND c.stroke_count = {target_total}{mask_clause}
+         ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
+         LIMIT {limit} OFFSET {offset}"
+    );
+    let results = rows::<CharacterSummary>(db, &sql, &[publication_key]).await?;
+    let attribution = fetch_attributions(db, publication_key, None).await?;
+    Ok(SearchListResponse {
+        publication_key: publication_key.to_owned(),
+        total,
+        count: results.len(),
+        limit,
+        offset,
+        results,
+        attribution,
+    })
+}
+
+fn is_basic_jis_non_kanji(cp: u32) -> bool {
+    matches!(
+        cp,
+        0x0000..=0x007F
+            | 0x3000..=0x303F
+            | 0x3041..=0x3096
+            | 0x3099..=0x30FF
+            | 0xFF01..=0xFF60
+    )
+}
+
+/// Batch-checks up to 200 text tokens (preserving IVS and combining kana marks) against
+/// official Japanese character sets, JIS X 0213 shrinkmaps, and JIS-compatible cluster variants.
+pub(super) async fn check_text(
+    db: &D1Database,
+    publication_key: &str,
+    input: &str,
+    layer: Option<LicenseLayer>,
+) -> Result<TextCheckResponse> {
+    let raw_tokens = split_text_tokens(input);
+    let capped: Vec<(u32, Option<u32>)> = raw_tokens.into_iter().take(200).collect();
+
+    let mut base_vals: BTreeSet<String> = BTreeSet::new();
+    let mut pua_vals: BTreeSet<String> = BTreeSet::new();
+    for &(base, _) in &capped {
+        if base > 0x7F {
+            let val = format_codepoint(base);
+            if (0x100000..=0x10FFFD).contains(&base) {
+                pua_vals.insert(val.clone());
+            }
+            base_vals.insert(val);
+        }
+    }
+
+    // 1. Batch character summaries
+    let mut summary_by_val: BTreeMap<String, CharacterSummary> = BTreeMap::new();
+    let base_vec: Vec<String> = base_vals.iter().cloned().collect();
+    for chunk in base_vec.chunks(40) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer
+             FROM search_characters c
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE c.publication_key = ?1 AND i.namespace_key = 'unicode' AND i.value IN ({placeholders})"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        for row in rows::<CharacterSummary>(db, &sql, &args).await? {
+            summary_by_val.insert(row.identifier_value.clone(), row);
+        }
+    }
+
+    // 2. Resolve GJ figure names for provisional PUA tokens (U+100000..=U+10FFFD)
+    let mut gj_by_pua: BTreeMap<String, String> = BTreeMap::new();
+    let pua_vec: Vec<String> = pua_vals.iter().cloned().collect();
+    for chunk in pua_vec.chunks(40) {
+        #[derive(Deserialize)]
+        struct PuaGjRow {
+            pua: String,
+            gj: String,
+        }
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT a.value AS pua, i.value AS gj
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             WHERE a.publication_key = ?1 AND a.system = 'gj_pua' AND a.value IN ({placeholders})"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        for row in rows::<PuaGjRow>(db, &sql, &args).await? {
+            gj_by_pua.entry(row.pua).or_insert(row.gj);
+        }
+    }
+
+    // 3. Resolve figure codes for IVS sequences & Unicode base codepoints
+    let mut fig_by_ivs: BTreeMap<(u32, u32), Vec<String>> = BTreeMap::new();
+    let mut figs_by_base_val: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut all_figures: BTreeSet<String> = gj_by_pua.values().cloned().collect();
+
+    let ivs_bases: Vec<u32> = capped
+        .iter()
+        .filter_map(|&(b, vs)| vs.map(|_| b))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    for chunk in ivs_bases.chunks(40) {
+        #[derive(Deserialize)]
+        struct IvdFigRow {
+            base_cp: u32,
+            vs_cp: u32,
+            figure_code: String,
+        }
+        let in_list = chunk.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
+        let sql = format!(
+            "SELECT base_cp, vs_cp, figure_code
+             FROM search_ivd_sequences
+             WHERE publication_key = ?1 AND base_cp IN ({in_list})"
+        );
+        for r in rows::<IvdFigRow>(db, &sql, &[publication_key]).await? {
+            fig_by_ivs
+                .entry((r.base_cp, r.vs_cp))
+                .or_default()
+                .push(r.figure_code.clone());
+            all_figures.insert(r.figure_code);
+        }
+    }
+
+    for chunk in base_vec.chunks(40) {
+        #[derive(Deserialize)]
+        struct AdminFigRow {
+            ident: String,
+            figure: String,
+        }
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT i.value AS ident, a.value AS figure
+             FROM search_admin_codes a
+             JOIN identifiers i ON i.id = a.identifier_id
+             WHERE a.publication_key = ?1 AND a.system IN ('mj', 'gj') AND i.value IN ({placeholders})"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        for r in rows::<AdminFigRow>(db, &sql, &args).await? {
+            figs_by_base_val
+                .entry(r.ident)
+                .or_default()
+                .push(r.figure.clone());
+            all_figures.insert(r.figure);
+        }
+    }
+
+    // 4. Batch shrinkmaps for all collected MJ / GJ figure codes
+    let mut shrink_by_fig: BTreeMap<String, Vec<TextCheckSubstitute>> = BTreeMap::new();
+    let fig_vec: Vec<String> = all_figures.into_iter().collect();
+    let lc_sh = layer_clause("s", layer);
+    for chunk in fig_vec.chunks(40) {
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT s.scheme, s.figure_code, s.jisx0213_kuten, s.ucs_codepoint, s.remark, s.license_layer
+             FROM search_shrinkmaps s
+             WHERE s.publication_key = ?1 AND s.scheme IN ('mj', 'tk') AND s.figure_code IN ({placeholders}){lc_sh}
+             ORDER BY CASE s.scheme WHEN 'mj' THEN 0 ELSE 1 END, s.figure_code"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for f in chunk {
+            args.push(f.as_str());
+        }
+        for sh in rows::<ShrinkmapRow>(db, &sql, &args).await? {
+            let target_char = char::from_u32(sh.ucs_codepoint).map(|c| c.to_string());
+            let sub = TextCheckSubstitute {
+                scheme: sh.scheme,
+                figure_code: sh.figure_code.clone(),
+                target_hex: format_codepoint(sh.ucs_codepoint),
+                target_char,
+                jisx0213_kuten: sh.jisx0213_kuten,
+                remark: sh.remark,
+                license_layer: sh.license_layer,
+            };
+            shrink_by_fig.entry(sh.figure_code).or_default().push(sub);
+        }
+    }
+
+    // 5. Batch JIS X 0213 cluster alternatives for out-of-JIS characters
+    let mut jis_alts_by_val: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let non_jis_vals: Vec<String> = base_vec
+        .iter()
+        .filter(|val| {
+            let Some(cp) = parse_unicode_scalar_cp(val) else {
+                return false;
+            };
+            if is_basic_jis_non_kanji(cp) {
+                return false;
+            }
+            summary_by_val.get(*val).is_none_or(|s| {
+                (s.charset_mask & BIT_JISX0213) == 0 && !(1..=4).contains(&s.jis_level)
+            })
+        })
+        .cloned()
+        .collect();
+    for chunk in non_jis_vals.chunks(35) {
+        #[derive(Deserialize)]
+        struct AltRow {
+            src_val: String,
+            alt_char: String,
+        }
+        let placeholders = (0..chunk.len())
+            .map(|i| format!("?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT m1.member_value AS src_val, c2.char_text AS alt_char
+             FROM search_cluster_members m1
+             JOIN search_cluster_members m2
+               ON m2.publication_key = m1.publication_key
+              AND m2.representative_value = m1.representative_value
+             JOIN identifiers i2 ON i2.namespace_key = 'unicode' AND i2.value = m2.member_value
+             JOIN search_characters c2
+               ON c2.publication_key = m1.publication_key AND c2.identifier_id = i2.id
+             WHERE m1.publication_key = ?1
+               AND m1.member_value IN ({placeholders})
+               AND m2.member_value <> m1.member_value
+               AND c2.char_text IS NOT NULL
+               AND ((c2.charset_mask & {BIT_JISX0213}) <> 0 OR c2.jis_level BETWEEN 1 AND 4)
+             ORDER BY c2.jis_level, c2.freq_score DESC, c2.codepoint"
+        );
+        let mut args: Vec<&str> = Vec::with_capacity(chunk.len() + 1);
+        args.push(publication_key);
+        for v in chunk {
+            args.push(v.as_str());
+        }
+        for r in rows::<AltRow>(db, &sql, &args).await? {
+            let entry = jis_alts_by_val.entry(r.src_val).or_default();
+            if entry.len() < 6 && !entry.contains(&r.alt_char) {
+                entry.push(r.alt_char);
+            }
+        }
+    }
+
+    // Assemble per-token diagnostics & simulated JIS X 0213 text
+    let mut items = Vec::with_capacity(capped.len());
+    let mut converted_text = String::with_capacity(input.len());
+    let mut summary = TextCheckSummary {
+        total_tokens: capped.len(),
+        non_ascii_tokens: 0,
+        joyo_count: 0,
+        jinmei_count: 0,
+        jisx0213_count: 0,
+        outside_jisx0213_count: 0,
+        ivs_count: 0,
+        with_substitute_count: 0,
+    };
+
+    for (index, &(base, vs)) in capped.iter().enumerate() {
+        let mut token = String::new();
+        if let Some(ch) = char::from_u32(base) {
+            token.push(ch);
+        }
+        if let Some(v) = vs
+            && let Some(ch) = char::from_u32(v)
+        {
+            token.push(ch);
+        }
+        let base_val = format_codepoint(base);
+        let is_ivs = vs.is_some();
+        let is_non_ascii = base > 0x7F;
+        let is_pua = (0x100000..=0x10FFFD).contains(&base);
+
+        let (namespace, identifier_value) = if let Some(v) = vs {
+            ("unicode".to_owned(), format!("U+{base:04X} U+{v:04X}"))
+        } else if is_pua {
+            if let Some(gj) = gj_by_pua.get(&base_val) {
+                ("gj".to_owned(), gj.clone())
+            } else {
+                ("gj-pua-20260818".to_owned(), base_val.clone())
+            }
+        } else {
+            ("unicode".to_owned(), base_val.clone())
+        };
+
+        let char_summary = summary_by_val.get(&base_val);
+        let charset_mask_val = char_summary.map_or(0, |s| s.charset_mask);
+        let jis_level = char_summary.map_or(99, |s| s.jis_level);
+        let in_joyo = !is_ivs && (charset_mask_val & BIT_JOYO) != 0;
+        let in_jinmei = !is_ivs && (charset_mask_val & BIT_JINMEI) != 0;
+        let in_jisx0213 = !is_ivs
+            && !is_pua
+            && (is_basic_jis_non_kanji(base)
+                || (charset_mask_val & BIT_JISX0213) != 0
+                || (1..=4).contains(&jis_level));
+
+        let mut substitutes: Vec<TextCheckSubstitute> = Vec::new();
+        let mut seen_sub: BTreeSet<(String, String, String)> = BTreeSet::new();
+        let candidate_figs: Vec<String> = if let Some(v) = vs {
+            fig_by_ivs.get(&(base, v)).cloned().unwrap_or_default()
+        } else if is_pua {
+            gj_by_pua.get(&base_val).cloned().into_iter().collect()
+        } else {
+            figs_by_base_val.get(&base_val).cloned().unwrap_or_default()
+        };
+        for fig in candidate_figs {
+            if let Some(list) = shrink_by_fig.get(&fig) {
+                for s in list {
+                    let key = (
+                        s.scheme.clone(),
+                        s.figure_code.clone(),
+                        s.target_hex.clone(),
+                    );
+                    if seen_sub.insert(key) {
+                        substitutes.push(s.clone());
+                    }
+                }
+            }
+        }
+
+        let jis_cluster_candidates = if !in_jisx0213 {
+            jis_alts_by_val.get(&base_val).cloned().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+
+        let suggested_replacement = if !in_jisx0213 {
+            substitutes
+                .iter()
+                .find_map(|s| s.target_char.clone())
+                .or_else(|| jis_cluster_candidates.first().cloned())
+                .or_else(|| {
+                    if is_ivs
+                        && char_summary.is_some_and(|s| {
+                            (s.charset_mask & BIT_JISX0213) != 0 || (1..=4).contains(&s.jis_level)
+                        })
+                    {
+                        char::from_u32(base).map(|c| c.to_string())
+                    } else {
+                        None
+                    }
+                })
+        } else {
+            None
+        };
+
+        if let Some(rep) = &suggested_replacement {
+            converted_text.push_str(rep);
+        } else {
+            converted_text.push_str(&token);
+        }
+
+        if is_non_ascii {
+            summary.non_ascii_tokens += 1;
+        }
+        if in_joyo {
+            summary.joyo_count += 1;
+        }
+        if in_jinmei {
+            summary.jinmei_count += 1;
+        }
+        if in_jisx0213 {
+            if is_non_ascii {
+                summary.jisx0213_count += 1;
+            }
+        } else if is_non_ascii {
+            summary.outside_jisx0213_count += 1;
+        }
+        if is_ivs {
+            summary.ivs_count += 1;
+        }
+        if suggested_replacement.is_some() {
+            summary.with_substitute_count += 1;
+        }
+
+        items.push(TextCheckItem {
+            index,
+            token,
+            identifier_value,
+            namespace,
+            is_ivs,
+            is_cjk_or_non_ascii: is_non_ascii,
+            charset_mask: charset_mask_val,
+            jis_level,
+            in_jisx0213,
+            in_joyo,
+            in_jinmei,
+            stroke_count: char_summary.and_then(|s| s.stroke_count),
+            radical_id: char_summary.and_then(|s| s.radical_id),
+            substitutes,
+            jis_cluster_candidates,
+            suggested_replacement,
+        });
+    }
+
+    let attribution = fetch_attributions(db, publication_key, layer).await?;
+    Ok(TextCheckResponse {
+        publication_key: publication_key.to_owned(),
+        input: input.to_owned(),
+        converted_text,
+        summary,
+        items,
+        attribution,
+    })
+}
+
+/// Lightweight autocomplete suggestions (`GET /api/v1/suggest?q=...`).
+pub(super) async fn query_suggest(
+    db: &D1Database,
+    publication_key: &str,
+    raw_query: &str,
+    limit: u32,
+) -> Result<SuggestResponse> {
+    let q = raw_query.trim();
+    let max_items = limit.clamp(1, 20) as usize;
+    let mut items: Vec<SuggestItem> = Vec::new();
+    if q.is_empty() {
+        return Ok(SuggestResponse {
+            publication_key: publication_key.to_owned(),
+            query: String::new(),
+            items,
+        });
+    }
+
+    match detect_query(q) {
+        DetectedQuery::ReadingOrRadical(ref kana) => {
+            for r in search_radicals(kana).into_iter().take(2) {
+                items.push(SuggestItem {
+                    kind: "radical".to_owned(),
+                    value: r.number.to_string(),
+                    display: format!("{} {}", r.radical_char, r.name_ja),
+                    subtitle: format!("康熙第{}部・{}画", r.number, r.stroke_count),
+                    href: format!("/search?radical={}", r.number),
+                });
+            }
+            let rem = max_items.saturating_sub(items.len()) as u32;
+            if rem > 0 {
+                let list = query_reading_list(db, publication_key, kana, None, 0, None, rem, 0).await?;
+                for c in list.results {
+                    let ch = c.char_text.clone().unwrap_or_else(|| c.identifier_value.clone());
+                    let reading = c.matched_reading.unwrap_or_default();
+                    let strokes = c.stroke_count.map(|n| format!("{n}画")).unwrap_or_default();
+                    items.push(SuggestItem {
+                        kind: "character".to_owned(),
+                        value: c.identifier_value.clone(),
+                        display: ch,
+                        subtitle: format!("{} {} {}", c.hex, reading, strokes).trim().to_owned(),
+                        href: super::detail_path(&c.identifier_value),
+                    });
+                }
+            }
+        }
+        DetectedQuery::ReadingStroke { ref reading, stroke } => {
+            let list = query_reading_stroke_list(
+                db, publication_key, reading, stroke, None, 0, None, max_items as u32, 0,
+            )
+            .await?;
+            for c in list.results {
+                let ch = c.char_text.clone().unwrap_or_else(|| c.identifier_value.clone());
+                items.push(SuggestItem {
+                    kind: "character".to_owned(),
+                    value: c.identifier_value.clone(),
+                    display: ch,
+                    subtitle: format!("{} {stroke}画", c.hex),
+                    href: super::detail_path(&c.identifier_value),
+                });
+            }
+        }
+        DetectedQuery::RadicalStroke {
+            radical,
+            stroke,
+            is_residual,
+        } => {
+            let list = query_radical_stroke_list(
+                db, publication_key, radical, stroke, is_residual, 0, max_items as u32, 0,
+            )
+            .await?;
+            for c in list.results {
+                let ch = c.char_text.clone().unwrap_or_else(|| c.identifier_value.clone());
+                let st = c.stroke_count.map(|n| format!("{n}画")).unwrap_or_default();
+                items.push(SuggestItem {
+                    kind: "character".to_owned(),
+                    value: c.identifier_value.clone(),
+                    display: ch,
+                    subtitle: format!("{} 第{}部 {}", c.hex, radical, st).trim().to_owned(),
+                    href: super::detail_path(&c.identifier_value),
+                });
+            }
+        }
+        DetectedQuery::Meaning(ref eng) => {
+            for r in search_radicals(eng).into_iter().take(2) {
+                items.push(SuggestItem {
+                    kind: "radical".to_owned(),
+                    value: r.number.to_string(),
+                    display: format!("{} {}", r.radical_char, r.name_ja),
+                    subtitle: format!("Radical #{} ({})", r.number, r.name_en),
+                    href: format!("/search?radical={}", r.number),
+                });
+            }
+            let rem = max_items.saturating_sub(items.len()) as u32;
+            if rem > 0 {
+                let list = query_meaning_list(db, publication_key, eng, 0, rem, 0).await?;
+                for c in list.results {
+                    let ch = c.char_text.clone().unwrap_or_else(|| c.identifier_value.clone());
+                    let meaning = c.matched_meaning.unwrap_or_default();
+                    items.push(SuggestItem {
+                        kind: "character".to_owned(),
+                        value: c.identifier_value.clone(),
+                        display: ch,
+                        subtitle: format!("{} {}", c.hex, meaning).trim().to_owned(),
+                        href: super::detail_path(&c.identifier_value),
+                    });
+                }
+            }
+        }
+        DetectedQuery::SingleChar(cp) => {
+            let val = format_codepoint(cp);
+            let ch = char::from_u32(cp).map(|c| c.to_string()).unwrap_or_else(|| val.clone());
+            items.push(SuggestItem {
+                kind: "character".to_owned(),
+                value: val.clone(),
+                display: ch,
+                subtitle: format!("{val} の詳細を開く"),
+                href: super::detail_path(&val),
+            });
+        }
+        DetectedQuery::Figure { ref code, .. } => {
+            items.push(SuggestItem {
+                kind: "figure".to_owned(),
+                value: code.clone(),
+                display: code.clone(),
+                subtitle: "図形の詳細を開く".to_owned(),
+                href: super::detail_path(code),
+            });
+        }
+        _ => {
+            let upper = q.to_ascii_uppercase();
+            if (upper.starts_with("GJ") || upper.starts_with("MJ"))
+                && upper.len() >= 3
+                && upper.len() <= 8
+                && upper.as_bytes()[2..].iter().all(u8::is_ascii_digit)
+                && let Some(upper_bound) = prefix_upper_bound(&upper)
+            {
+                let ns = if upper.starts_with("GJ") { "gj" } else { "mj" };
+                #[derive(Deserialize)]
+                struct FigRow {
+                    value: String,
+                }
+                let sql = format!(
+                    "SELECT i.value
+                     FROM identifiers i
+                     JOIN search_characters c ON c.identifier_id = i.id
+                     WHERE c.publication_key = ?1 AND i.namespace_key = ?2
+                       AND i.value >= ?3 AND i.value < ?4
+                     ORDER BY i.value
+                     LIMIT {max_items}"
+                );
+                for r in rows::<FigRow>(db, &sql, &[publication_key, ns, &upper, &upper_bound]).await? {
+                    items.push(SuggestItem {
+                        kind: "figure".to_owned(),
+                        value: r.value.clone(),
+                        display: r.value.clone(),
+                        subtitle: format!("{} 図形", ns.to_ascii_uppercase()),
+                        href: super::detail_path(&r.value),
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(SuggestResponse {
+        publication_key: publication_key.to_owned(),
+        query: q.to_owned(),
+        items,
     })
 }
