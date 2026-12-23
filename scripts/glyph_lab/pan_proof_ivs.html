@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>文選 ｜ 異体字の検証</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--paper:#fffefa;--bg:#f2f1ec;--ink:#182624;--muted:#54635f;--green:#086959;--rule:#d1dbd5;--w:400}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.72 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif}
+[hidden]{display:none!important}
+header{background:var(--paper);border-top:4px solid #154d46;border-bottom:1px solid var(--rule)}
+main,header>div{width:min(1220px,94%);margin:auto}
+header>div,.row,.logo,nav,.controls,label,.actions,.paging{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div,.row{justify-content:space-between}
+header>div{min-height:72px;padding-block:14px}
+.logo{font-weight:600;line-height:1.2;letter-spacing:.06em}
+.logo strong{font:600 30px/1 "Noto Serif CJK JP",serif;letter-spacing:.09em}
+.logo span{border-left:1px solid var(--rule);padding-left:14px}
+a{color:var(--green);text-underline-offset:.25em}nav a{font-size:14px;text-decoration:none}
+nav a:hover{text-decoration:underline}
+h1,h2,p{margin:0}
+h1,h2{font-weight:640;font-size:clamp(19px,2vw,24px);letter-spacing:.035em}
+h2{font-size:20px}
+.intro{margin:24px auto 14px}
+.intro p,.desc,.hint,details,.paging{color:var(--muted);font-size:14px}
+button,input,select{font:inherit;color:inherit;background:var(--paper);border:1px solid #b7c7bf;min-height:36px;border-radius:5px;padding:4px 12px;max-width:100%;accent-color:var(--green)}
+button,input[type=range],select,summary{cursor:pointer}
+:focus-visible{outline:3px solid #bc754c;outline-offset:3px}
+.controls{font-size:14px;gap:9px}
+.controls button{font-size:13px;min-height:32px;padding:3px 10px}
+.controls input{width:clamp(125px,14vw,214px);padding:0;margin:0}
+.controls output{color:var(--green);font-variant-numeric:tabular-nums;font-weight:650;font-size:17px;min-width:34px}
+.plate,.pair{background:var(--paper);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.quartet{display:grid;align-items:stretch;grid-template-columns:minmax(150px,.95fr) repeat(4,minmax(0,1fr));text-align:center}
+.quartet>div{display:flex;flex-direction:column;justify-content:center;align-items:center;padding-block:10px;min-width:0}
+.quartet+.quartet{border-top:1px solid var(--rule)}
+.quartet>div+div{border-left:1px solid #e6e9e3}
+.quartet .picked{background:#e2f2eb}
+.quartet .caption{align-items:start;text-align:left;padding:14px 16px;font-size:14px;font-weight:620}
+.caption small,.tag,.code{color:var(--muted);font-size:12px;font-weight:400}
+.quartet .index{font-weight:620;font-size:14px;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+.zoomed .quartet{grid-template-columns:minmax(160px,18%) repeat(2,minmax(0,1fr))}
+.zoomed .quartet>div:nth-child(2),.zoomed .quartet>div:nth-child(3){display:none}
+.zoomed .glyph{font-size:min(26vw,265px)}
+#zoom[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.current .caption,.picked .index,.feature{color:var(--green)}
+.glyph{font-size:clamp(64px,12.4vw,162px);line-height:1.13;white-space:nowrap;text-align:center}
+.letter{font-weight:var(--w);font-synthesis:none;font-style:normal;text-rendering:geometricPrecision;font-variant-ligatures:none}
+.figcaption{display:flex;flex-wrap:wrap;gap:6px 18px;padding:14px 17px;border-top:1px solid var(--rule);font-size:14px;line-height:1.65}
+.badge{color:var(--green);font-weight:620}
+.more{margin-top:28px}
+.more .desc{margin-block:3px 15px;max-width:88ch}
+.actions{gap:9px;font-size:14px}
+.actions label{gap:6px}
+.actions input{width:192px}
+.actions input::placeholder{color:#687672}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.pair h3{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0;font-weight:600;font-size:14px;border-bottom:1px solid var(--rule);padding:9px 14px}
+.pair h3 a{font-weight:400;font-size:12px}
+.duos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);line-height:1.55}
+.duo{padding:12px;text-align:center;display:flex;flex-direction:column;align-items:center;font-size:14px}
+.duo+.duo{border-left:1px solid #e1e6df}
+.duo .letter{font-size:clamp(68px,8vw,116px);line-height:1.15;margin-block:8px}
+.code,.tag{font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
+.duo .code,.quartet .code{font-family:ui-monospace,monospace;letter-spacing:-.015em}
+.status{border-top:1px solid #e3e5df;padding:8px 14px;font-size:13px;color:var(--muted)}
+.paging{justify-content:space-between;margin-block:12px}
+.paging .actions{gap:6px}
+button:disabled{opacity:.42;cursor:default}
+details{border-top:1px solid var(--rule);padding:16px 0 24px}
+details p{margin:.55em 0;font-size:13px}
+pre{font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:1em;background:var(--paper)}
+#feedback{margin-top:24px}
+#questions{scroll-margin-top:14px}
+@media(max-width:820px){
+  .cards{grid-template-columns:1fr}
+  .quartet{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .zoomed .quartet{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .zoomed .glyph{font-size:37vw}
+  .quartet .caption{grid-column:1/-1;flex-direction:row;justify-content:start;align-items:baseline;gap:12px;padding:8px 13px;background:#f7f7f1;border-bottom:1px solid var(--rule)}
+  .quartet .caption small{font-size:11px}
+  .quartet .index{font-size:clamp(11px,2.4vw,14px);letter-spacing:0}
+  .quartet .code{font-size:clamp(10px,2vw,12px)}
+  .glyph{font-size:19vw}
+  .intro{margin-top:16px}.row{gap:8px}.figcaption{font-size:13px}.actions{font-size:13px}
+  .controls{gap:6px}.controls label{gap:7px}.controls button{padding-inline:8px}
+  .controls input{width:clamp(95px,29vw,195px)}
+  .duo .letter{font-size:clamp(78px,21vw,116px)}
+  .duo{padding:10px 4px}header>div{gap:10px}
+}
+@media(max-width:430px){.caption small{max-width:56vw}.quartet .caption{padding:6px 8px;gap:9px}.quartet>div{padding-block:8px}header>div{padding-block:12px}nav{gap:12px}}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="logo"><strong>文選</strong><span>異体字の検証</span></div>
+  <nav><a id="specimen" href="../text/">組版見本</a><a id="compare" href="../?mj=1">字母の比較</a><a href="#questions">同形の一覧</a></nav>
+</div></header>
+<main>
+  <p id="feedback" role="status">検査したフォントを読み込んでいます。</p>
+  <div id="proof" hidden>
+    <section>
+      <div class="row intro">
+        <div><h1>同じだった3字目と4字目を描き分ける</h1>
+          <p>共通の文字は U+2B9E4。後ろに付く異体字セレクタで4種類の字形を指定します。</p></div>
+        <div class="controls" id="weights"><label>太さ <input type="range" id="weight" min="300" max="700" step="1" value="400"><output for="weight" id="w">400</output></label>
+          <button data-weight="300">細</button><button data-weight="400">標準</button><button data-weight="700">太</button><button id="zoom" aria-pressed="false" aria-controls="beforeAfter">3・4字目を拡大</button></div>
+      </div>
+      <div class="plate" id="beforeAfter">
+        <div class="quartet" id="head"><div class="caption">MJ文字図形名<small>異体字セレクタ</small></div></div>
+        <div class="quartet" id="before"><div class="caption">文選明朝 v0.9.0<small>従来の可変フォント</small></div></div>
+        <div class="quartet current" id="after"><div class="caption">明朝 KAGE版<small>MJ059401を元の定義から復元</small></div></div>
+        <div class="figcaption"><span class="badge">緑の列に注目</span><span>下段の「田」のすぐ下を見ると、3字目は左下へ払い、4字目はまっすぐ下へ伸びています。</span>
+        <span class="hint">太さ300〜700の全401段階で3字目と4字目の違いを確認済みです。</span></div>
+      </div>
+    </section>
+    <section class="more" id="questions">
+      <h2>元のKAGE定義から描いても同形だった49組</h2>
+      <p class="desc">別の符号列で同じ形が登録されていることもあります。49組のうち、両方にMoji_Johoの登録があるのは8組です。書体を替えると差の出る組もありますが、書風の違いだけで字形の正誤は決まりません。</p>
+      <div class="actions">
+        <label>書体<select id="master"></select></label>
+        <label>対象<select id="filter"><option value="all">すべて</option><option value="mj">両方にMJ登録あり</option><option value="blend">Noto併用版で差が出る組</option><option value="gothic">ゴシックで差が出る組</option></select></label>
+        <input id="query" type="search" aria-label="文字・MJ番号・符号位置" placeholder="文字・MJ番号・U+…">
+        <button id="reset">条件を戻す</button>
+      </div>
+      <div id="pages" class="paging"><span id="count" aria-live="polite"></span>
+      <div class="actions"><button id="prev">前へ</button><button id="next">次へ</button></div></div>
+      <div id="pairs" class="cards"></div>
+    </section>
+    <details id="method"><summary>確認した範囲と出典</summary>
+      <p>「同形」は、標準400、128pxで明朝KAGE版の濃淡画像が完全に一致した組です。GlyphWikiの各定義から公開パッチを使わず2,000pxで別途描いても、同じ画像になりました。各書体の判定は128pxで濃度128以上の画素を比較した結果です。太さや表示環境で見え方は変わります。</p>
+      <p id="stats"></p>
+      <p>収録した字形は、文選 v0.9.0 とこの試作のOpenTypeフォントから見本用に抜き出しました。文字と異体字セレクタを選択してコピーできます。UnicodeのIVD登録データは文字の対応付けに使いました。PDF字形とIPAmj明朝の輪郭は含みません。</p>
+      <div id="terms"></div>
+    </details>
+  </div>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const offline=location.protocol==='file:';
+const params=new URLSearchParams(location.search);
+const take=8;
+let start=0;
+function node(name,text='',style=''){
+  const el=document.createElement(name);el.textContent=text;if(style)el.className=style;return el;
+}
+function bodyLetter(font,text,cell=false){
+  const glyph=node('span',text,cell?'letter glyph':'letter');
+  glyph.style.fontFamily='Trial'+font;
+  return glyph;
+}
+function setWeight(value){
+  const w=Math.max(300,Math.min(700,parseInt(value,10)||400));
+  document.documentElement.style.setProperty('--w',w);
+  $('weight').value=w;$('w').textContent=w;
+}
+function column(i){
+  const box=node('div');
+  if(i===2)box.className='picked';return box;
+}
+function lineUp(){
+  for(let i=0;i<4;i++){
+    const slot=column(i);
+    slot.append(node('span','MJ0'+(59399+i),'index'),node('span','U+E010'+i,'code'));
+    $('head').append(slot);
+    const text=String.fromCodePoint(0x2b9e4,0xe0100+i);
+    for(const [line,face] of [['before','Old'],['after','Kage']]){
+      const cell=column(i);cell.append(bodyLetter(face,text,true));$(line).append(cell);
+    }
+  }
+}
+function matching(r){
+  const type=$('filter').value,query=$('query').value.toLowerCase().trim();
+  if(type==='mj'&&!r.both||type==='blend'&&r.same.Blend||type==='gothic'&&r.same.Gothic)return false;
+  return !query||[r.a,r.b].some(x=>[x.text,x.title,x.key,x.route,...x.labels].join(' ').toLowerCase().includes(query));
+}
+function renderPairs(){
+  const list=data.pairs.filter(matching);
+  const font=$('master').value;
+  const grid=$('pairs');grid.replaceChildren();
+  list.slice(start,start+take).forEach(r=>{
+    const tile=node('article','','pair');
+    const title=node('h3',r.both?'両方にMJ登録あり':'異なる符号列');
+    if(!offline){
+      const link=node('a','2字を拡大');
+      link.href='../?mj=1&text='+encodeURIComponent(r.a.text+r.b.text)+'&vs=1&w='+$('weight').value;
+      title.append(link);
+    }
+    const items=node('div','','duos');
+    for(const x of [r.a,r.b]){
+      const item=node('div','','duo');
+      item.append(node('b',x.title),node('span',x.key,'code'),bodyLetter(font,x.text),node('span',x.route,'tag'));
+      if(x.labels.length)item.title=x.labels.join(' / ');
+      items.append(item);
+    }
+    const desc='標準400での判定　'+(r.same[font]?'同形':'差あり');
+    tile.append(title,items,node('div',desc,r.same[font]?'status':'status feature'));grid.append(tile);
+  });
+  $('count').textContent=list.length?((start+1)+'〜'+Math.min(start+take,list.length)+' ／ '+list.length+'組'):'該当なし';
+  $('prev').disabled=start===0;$('next').disabled=start+take>=list.length;
+}
+function selectAll(){
+  start=0;renderPairs();
+}
+async function setup(){
+  if(offline){$('compare').hidden=true;$('specimen').href='BunsenProof.html'}
+  else $('compare').href='../?mj=1&glyph=MJ059401&vs=1';
+  await Promise.all(Object.entries(data.fonts).map(async([k,src])=>{
+    const f=new FontFace('Trial'+k,Uint8Array.from(atob(src),c=>c.charCodeAt(0)),{weight:'300 700'});
+    await f.load();document.fonts.add(f);
+  }));
+  for(const k of ['Kage','Blend','Gothic','Old'])$('master').add(new Option(data.names[k],k));
+  setWeight(params.get('w'));lineUp();
+  $('zoom').onclick=()=>{
+    const on=$('beforeAfter').classList.toggle('zoomed');
+    $('zoom').setAttribute('aria-pressed',String(on));
+    $('zoom').textContent=on?'4字を表示':'3・4字目を拡大';
+  };
+  if(params.get('zoom')==='1')$('zoom').click();
+  $('weight').oninput=()=>setWeight($('weight').value);
+  $('weight').onchange=renderPairs;
+  document.querySelectorAll('[data-weight]').forEach(x=>x.onclick=()=>{setWeight(x.dataset.weight);renderPairs()});
+  $('filter').onchange=()=>{
+    const mode=$('filter').value;
+    if(mode==='blend'||mode==='gothic')$('master').value=mode==='blend'?'Blend':'Gothic';
+    selectAll();
+  };
+  $('master').onchange=selectAll;$('query').oninput=selectAll;
+  $('reset').onclick=()=>{$('master').value='Kage';$('filter').value='all';$('query').value='';selectAll()};
+  $('next').onclick=()=>{start+=take;renderPairs();$('questions').scrollIntoView()};
+  $('prev').onclick=()=>{start-=take;renderPairs();$('questions').scrollIntoView()};
+  const pct=(100*data.stats.ivd.expected.mean).toFixed(2);
+  $('stats').textContent='Moji_Johoの11,392通りを11,390個のMJ番号に照合しました。2026年12月22日版のGlyphWikiを使い、文選の公開パッチと今回の1字の復元を反映した描画と比較すると、明朝KAGE版の平均の重なりは'+pct+'%です。256pxの濃淡画像を比較した値で、文字の正解率を表すものではありません。';
+  for(const text of data.terms)$('terms').append(node('pre',text));
+  selectAll();$('feedback').hidden=true;$('proof').hidden=false;document.body.dataset.ready='1';
+}
+setup().catch(e=>{$('feedback').textContent='書体を開けませんでした。'+e.message;console.error(e)});
+</script>
+</body>
+</html>

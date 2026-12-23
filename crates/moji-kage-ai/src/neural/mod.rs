@@ -1,5 +1,6 @@
 pub mod dataset;
 pub mod encoder;
+pub mod spatial_strokes;
 pub mod stroke_net;
 pub mod train;
 
@@ -11,12 +12,15 @@ use moji_glyph_io::GlyphFeatures;
 
 pub use encoder::{GlyphEncoderNet, nt_xent_loss};
 pub use stroke_net::{KageStrokeNet, MAX_STROKE_STEPS, StrokeBatch};
-pub use train::{TrainConfig, TrainMetrics, train_encoder, train_stroke_net};
+pub use train::{
+    StrokeTrainingOptions, TrainConfig, TrainMetrics, train_encoder, train_stroke_net,
+    train_stroke_samples, train_stroke_samples_with_options,
+};
 
 pub fn resolve_burn_device(name: &str) -> Device {
     match name.trim().to_lowercase().as_str() {
         #[cfg(feature = "wgpu")]
-        "wgpu" => Device::wgpu(0),
+        "wgpu" => Device::wgpu(burn::tensor::DeviceKind::DiscreteGpu(0)),
         #[cfg(feature = "cuda")]
         "cuda" => Device::cuda(0),
         #[cfg(feature = "metal")]

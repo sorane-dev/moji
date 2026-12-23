@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一画の検査 ｜ 文選明朝</title>
+<style>
+:root{--red:#a13c27;--blue:#155385;--ink:#192f3b;--muted:#516364;--line:#d0d6d3;--teal:#096a63}
+*{box-sizing:border-box}
+body{background:#f5f4ee;color:var(--ink);margin:0;font:15px/1.75 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:24px 32px 48px}
+header{border-top:4px solid var(--ink);padding-top:12px}
+.flex{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.between{justify-content:space-between}
+small,.note{color:var(--muted);font-size:13px}
+h1{font-family:"Noto Serif CJK JP",serif;margin:8px 0 0;font-size:32px;font-weight:600}
+h2{font-size:24px;letter-spacing:1px}
+h2,p,figure{margin:0}
+button,select,input{font:inherit;background:#fff;color:var(--ink);border:1px solid #8d9f9c;border-radius:4px;min-height:38px;padding:4px 12px;max-width:100%}
+input[type=search]{width:170px}
+input[type=checkbox]{accent-color:var(--teal);min-height:0}
+button,select{cursor:pointer}button:disabled{opacity:.44;cursor:default}
+button[aria-pressed=true],button:hover:not([disabled]){background:var(--teal);color:#fff;border-color:var(--teal)}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;border-block:1px solid var(--line);padding:12px 0;margin:16px 0}
+strong{display:block;font-size:22px;font-weight:600}
+article{border:1px solid var(--line);border-radius:6px;background:white;padding:16px 24px;margin:16px 0}
+#stage{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0 10px}
+figure{text-align:center}
+canvas{width:100%;max-width:252px;border:1px solid var(--line);aspect-ratio:1;image-rendering:pixelated}
+.red{color:var(--red)}.blue{color:var(--blue)}
+#strip{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#strip button{font-size:13px;padding:4px 8px;min-height:30px}
+#case,#tag{font-weight:600}
+[hidden]{display:none!important}
+a{color:var(--teal)}
+@media(max-width:770px){main{padding:16px}#stage,#stats{grid-template-columns:repeat(2,1fr)}article{padding:12px}h1{font-size:26px}figcaption{font-size:13px}.flex{gap:6px 9px}strong{font-size:19px}}
+</style>
+<main>
+<header><div class="between flex"><small>文選明朝　／　128px での局所検査　／　ローカル試作</small><a href="../gj-order.csv">GJの確認順をCSVで開く</a></div>
+<div class="flex between"><h1>一画の検査</h1><div class="flex"><button id="gj">現行のGJ</button><button id="test">MJでの対照試験</button></div></div>
+<p id="intro"></p></header>
+<section id="stats" aria-label="集計"></section>
+<nav class="flex between"><div class="flex">
+<select id="kind" aria-label="絞り込み"></select>
+<input id="find" type="search" aria-label="図形名を検索" placeholder="GJ・MJ番号">
+<button id="clear">解除</button></div>
+<div class="flex"><span id="count" aria-live="polite"></span><button id="prev">← 前</button><button id="next">次 →</button></div></nav>
+<article id="detail"><div class="flex between"><div class="flex"><h2 id="id"></h2><span id="case"></span><span id="tag"></span></div><label><input type="checkbox" id="boxes" checked> 予測位置を示す</label></div>
+<div id="stage"></div>
+<p id="message"></p>
+<p class="note">枠は検査値が最大の8×8ピクセルを示します。<span class="red">赤は墨が足りない可能性</span>、<span class="blue">青は多い可能性</span>です。検査値は確率ではありません。参考字の位置合わせには検査対象の字を使っています。</p>
+</article>
+<div id="strip" aria-label="周辺の候補"></div>
+<p id="protocol" class="note"></p>
+<noscript>表示にはJavaScriptが必要です。</noscript>
+</main>
+<script type="module">
+const data=/*DATA*/{};
+const $=k=>document.getElementById(k);
+const num=v=>v.toLocaleString("ja-JP");
+const rate=(a,b)=>num(a)+" / "+num(b);
+const tags={regular:"一般字",cursive:"崩し字候補",loss:"一画を削除",extra:"余分な画",shift:"位置ずれ",end:"終端の変更",rough:"線の乱れ",intact:"変更なし"};
+let gj=true,all=[],rows=[],pos=0,revision=0;
+const tests={
+  all:["すべて",r=>true],
+  alert:["検査値がしきい値を超えた字",r=>r.first.flagged],
+  regular:["一般字",r=>r.kind==="regular"],
+  cursive:["崩し字候補",r=>r.kind==="cursive"],
+  success:["一画を抜くと検出し位置も一致",r=>r.valid&&r.visible&&r.second.flagged&&r.found],
+  gain:["一画を抜くと新たに検出",r=>r.valid&&r.visible&&!r.first.flagged&&r.second.flagged],
+  miss:["一画を抜いても未検出",r=>r.valid&&r.visible&&!r.second.flagged],
+  invalid:["枠外のため評価対象外",r=>!r.valid],
+  false:["元の字にも反応",r=>r.second.flagged],
+  loss:["一画を抜いた字",r=>r.kind==="loss"&&r.visible],
+  fail:["見逃した一画の削除",r=>r.kind==="loss"&&r.visible&&!r.first.flagged],
+  located:["変更を検出して位置も一致",r=>r.visible&&r.first.flagged&&r.found],
+};
+function select(g){
+  gj=g;all=g?data.gj:data.test;
+  $("gj").setAttribute("aria-pressed",String(g));
+  $("test").setAttribute("aria-pressed",String(!g));
+  $("intro").textContent=g?(data.adapted?"GJで追加学習したモデルで現行字を検査しました。一画を抜く試験での成績と、実際の字形の正誤は区別しています。":"原字との違いを手掛かりに、現行の文選明朝を確認する順に並べました。書風や字形の違いにも反応するため、警告だけで誤りとは判断できません。"):"正しい定義を意図的に変え、変更の有無と位置を検出できるか試しました。学習としきい値の設定に使わなかった文字です。";
+  const eligible=all.filter(r=>r.valid&&r.visible);
+  const loss=eligible.filter(r=>r.kind==="loss");
+  const list=g?[["対象",num(all.length)+" 字"],["現行に警告",num(all.filter(r=>r.first.flagged).length)+" 字"],["一画削除を検出",rate(eligible.filter(r=>r.second.flagged).length,eligible.length)],["検出して位置も一致",rate(eligible.filter(r=>r.second.flagged&&r.found).length,eligible.length)]]:[["対象",num(all.length)+" 字"],["元の字への誤警告",rate(all.filter(r=>r.second.flagged).length,all.length)],["一画削除を検出",rate(loss.filter(r=>r.first.flagged).length,loss.length)],["検出して位置も一致",rate(loss.filter(r=>r.first.flagged&&r.found).length,loss.length)]];
+  $("stats").replaceChildren(...list.map(([k,v])=>{const e=document.createElement("div"),s=document.createElement("strong");e.textContent=k;s.textContent=v;e.append(s);return e}));
+  const keys=g?["all","alert","regular","cursive","success","gain","miss","invalid"]:["all","alert","false","loss","fail","located"];
+  $("kind").replaceChildren(...keys.map(k=>new Option(tests[k][0]+"（"+num(all.filter(tests[k][1]).length)+"字）",k)));
+  const intro=g&&data.adapted?"似た字をまとめてGJを5分割し、検査する字を学習と調整から外しました。検証群で上位1%を目安にし、その境界からの差を四分位範囲で割りました。正の値を警告とします。":"しきい値 "+data.cut.toFixed(3)+" はMJ検証字で誤警告を1%以内に抑えるように決めました。";
+  $("protocol").textContent=intro+(g?"現行の字には正誤ラベルがありません。一画削除試験では枠外にはみ出した字を除外しています。":"元の字と変更後の字を同じ条件で検査しました。")+" 濃度差128以上が"+data.minimum+"ピクセル以上の変更を集計しています。位置の一致は、予測枠内に同じ向きの濃度差があることです。";
+  reset()
+}
+function reset(){$("kind").value="all";$("find").value="";filter()}
+function filter(){
+  const key=$("find").value.normalize("NFKC").trim().toUpperCase();
+  rows=all.filter(r=>tests[$("kind").value][1](r)&&r.id.includes(key));pos=0;show()
+}
+function show(){
+  const ticket=++revision;
+  $("count").textContent=rows.length?rate(pos+1,rows.length)+" 字":"該当なし";
+  $("prev").disabled=pos===0;$("next").disabled=pos+1>=rows.length;
+  $("detail").hidden=!rows.length;$("strip").replaceChildren();
+  if(!rows.length)return;
+  const r=rows[pos];
+  $("id").textContent=r.id;$("case").textContent=tags[r.kind];
+  $("tag").textContent=(r.first.flagged?"警告あり":"警告なし")+"　"+r.first.score.toFixed(2);
+  $("tag").className=r.first.flagged?"red":"";
+  const alternate=gj?"一画削除後":"変更前";
+  const names=gj?["現行の文選明朝","参考字　ACGJ明朝","位置合わせ後","一画を抜いた試験字"]:["検査対象の字","参考字　IPAmj明朝","位置合わせ後","変更前の文選明朝"];
+  const atlas=new Image();
+  const canvases=names.map(()=>{const c=document.createElement("canvas");c.width=c.height=256;return c});
+  $("stage").replaceChildren(...names.map((n,i)=>{const e=document.createElement("figure"),t=document.createElement("figcaption");t.textContent=n;e.append(canvases[i],t);return e}));
+  atlas.onload=()=>{
+    if(ticket!==revision)return;
+    canvases.forEach((c,i)=>{
+      const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(atlas,128*i,128*(r.index%data.page),128,128,0,0,256,256);
+      const f=[r.first,null,null,r.second][i];
+      if(f&&$("boxes").checked){ctx.lineWidth=3;ctx.strokeStyle=f.add?"#c83b1a":"#035bbb";ctx.strokeRect(2*f.x,2*f.y,2*data.cell,2*data.cell)}
+    });
+    $("stage").dataset.ready=r.id;
+  };
+  atlas.onerror=()=>{if(ticket===revision)$("message").textContent="画像を読み込めませんでした。"};
+  atlas.src=(gj?"gj":"test")+"-"+Math.floor(r.index/data.page)+".png";
+  $("message").textContent=alternate+"の検査値 "+r.second.score.toFixed(2)+"（"+(r.second.flagged?"警告あり":"警告なし")+"）　"+(!r.valid?"枠外のため集計対象外":!r.visible?"変更が小さいため集計対象外":(gj?"一画削除後の":"検査対象の")+"予測位置は変化した部分と"+(r.found?"一致しました。":"一致しませんでした。"));
+  const start=Math.max(0,Math.min(pos-4,rows.length-9));
+  rows.slice(start,start+9).forEach((item,k)=>{const b=document.createElement("button");b.textContent=item.id;b.setAttribute("aria-pressed",String(start+k===pos));b.onclick=()=>{pos=start+k;show()};$("strip").append(b)})
+}
+$("gj").onclick=()=>select(true);$("test").onclick=()=>select(false);
+$("kind").onchange=$("find").oninput=filter;
+$("prev").onclick=()=>{if(pos>0){pos--;show()}};
+$("next").onclick=()=>{if(pos+1<rows.length){pos++;show()}};
+$("clear").onclick=reset;$("boxes").onchange=show;
+select(true)
+</script>
+</html>

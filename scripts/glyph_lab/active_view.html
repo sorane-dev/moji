@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GJ 画像からの字形復元 ｜ 全字比較</title>
+<style>
+@@REFERENCE@@
+@font-face{font-family:Earlier;src:url(data:font/otf;base64,@@OLD@@) format("opentype");font-display:block}
+@font-face{font-family:Rebuilt;src:url(data:font/woff2;base64,@@NEW@@) format("woff2");font-display:block}
+:root{color-scheme:light;--ink:#1b292e;--bg:#f6f5f0;--rule:#d0d4cc;--dim:#52616a;--sea:#006953;--red:#aa3c27;--mono:"DejaVu Sans Mono",monospace;--serif:"Noto Serif CJK JP","Yu Mincho",serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94%,1210px);margin:0 auto;padding:24px 0 64px}
+header{border-top:4px solid;border-bottom:1px solid var(--rule);padding:17px 0 14px}
+h1,h2,p{margin:0}
+h1{font:600 clamp(23px,3.1vw,36px)/1.3 var(--serif);letter-spacing:.05em}
+h1 b{font:500 75%/1 var(--mono);color:var(--red);margin-right:.6em}
+.kicker{font-size:12px;color:var(--sea);letter-spacing:.11em;font-weight:650}
+.row,.spaced,.tabs{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.spaced{justify-content:space-between}
+.links{display:flex;flex-wrap:wrap;gap:12px}
+a{color:var(--sea);text-underline-offset:4px}
+label,small,.note,footer,.links{font-size:13px;color:var(--dim)}
+a,button,input,select{touch-action:manipulation}
+button,input,select{font:inherit;color:inherit;border:1px solid #aab5b3;background:white;border-radius:4px;padding:6px 11px;max-width:100%}
+button,select,summary{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:hover:enabled{border-color:var(--sea);color:var(--sea)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);border-color:var(--ink);color:white}
+:focus-visible{outline:3px solid #008462;outline-offset:3px}
+nav{padding:14px 0}
+nav select,nav input{color:var(--ink);font-size:14px}
+nav input{width:158px}
+.stats{display:flex;gap:14px 32px;flex-wrap:wrap;align-items:baseline;margin-top:12px}
+.stats span{font-size:13px;color:var(--dim)}
+.stats strong{font-size:21px;margin-left:.45em;color:var(--ink);font-weight:560}
+.stats .ok{color:var(--sea)}
+#stage{border:1px solid var(--rule);padding:15px 18px;background:#fffefa;border-radius:6px}
+#name{font:500 21px/1.4 var(--mono)}
+.badge{padding:3px 8px;color:var(--sea);font-size:13px;background:#e6f2ea;border-radius:3px}
+.badge.warn{color:var(--red);background:#fff0e9}
+#method{font-size:14px}
+#position,#info,#sizeInfo,.code{font:13px/1.7 var(--mono)}
+#switch{margin-top:12px}
+.tabs{gap:6px}
+.tabs button,.step{font-size:13px;padding:5px 10px}
+.triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px auto 12px}
+figure{margin:0;text-align:center;background:white;border:1px solid var(--rule);border-radius:4px;overflow:hidden;min-width:0}
+figcaption{font-size:14px;color:var(--dim);padding:7px 3px;background:#f5f6f2;border-bottom:1px solid #e8eae4}
+figure:last-child figcaption{background:#edf5f0;color:var(--sea)}
+canvas,.letter{display:block;width:min(100%,280px);aspect-ratio:1;margin:auto;image-rendering:pixelated}
+.letter{container-type:inline-size}
+.letter span{display:block;font:normal 96cqw/100cqw Rebuilt;font-synthesis:none}
+figure:first-child .letter span{font-family:VectorGJ}
+figure:nth-child(2) .letter span{font-family:Earlier}
+.foot{border-top:1px solid var(--rule);padding-top:9px}
+[hidden]{display:none!important}
+#legend{font-size:13px;color:var(--dim)}
+#legend i{display:inline-block;width:10px;height:10px;margin-inline:6px 4px}
+.teal{background:#007969}
+.rust{background:#c64523}
+#caption{font-weight:570}
+section.gallery{margin-top:24px}
+h2{font:600 22px/1.4 var(--serif)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);margin:10px 0}
+#grid button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;border:0;border-radius:0;padding:10px 1px}
+#grid button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sea);background:#eaf3ec;color:var(--sea)}
+#grid small{font:11px/1.4 var(--mono)}
+#grid span{font:normal 62px/1.1 Rebuilt}
+#grid[data-face=before] span{font-family:Earlier}
+#grid[data-face=ref] span{font-family:VectorGJ}
+#grid[data-face=mincho] span{font-family:BunsenGJ}
+#empty{padding:50px 10px;text-align:center}
+details{border-top:1px solid var(--rule);padding:13px 0;margin-top:18px}
+summary{font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 system-ui,sans-serif}
+footer{margin-top:18px}
+@media(max-width:700px){
+ body{font-size:14px}main{padding-top:12px}
+ header{padding:12px 0}.stats{gap:3px 14px}.stats strong{font-size:17px}
+ nav .row{gap:6px}nav{padding:10px 0}nav input{width:135px}
+ #stage{padding:11px 9px}#name{font-size:18px}
+ .triptych{gap:4px}figcaption{font-size:12px}
+ .tabs{gap:4px}.tabs button{font-size:12px;padding:5px 6px}
+ #grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+ #position{min-width:76px;text-align:center}
+ button,select,input{padding:6px 8px}
+ #caption{font-size:13px}#legend{font-size:12px}
+}
+</style>
+</head>
+<body><main>
+<header>
+<div class="spaced"><h1><b>GJ</b>画像からの字形復元</h1><div class="links"><a href="../index.html">実験結果</a>@@OTF@@<a href="mapping.csv" download>全字 CSV</a></div></div>
+<div class="stats">
+<span>5サイズで構造一致 <strong>@@PREVIOUS@@ → <span class="ok" style="font-size:inherit">@@PASSED@@</span> / @@TOTAL@@</strong></span>
+<span>改善 <strong class="ok">@@FIXED@@</strong></span><span>悪化 <strong>@@REGRESSED@@</strong></span>
+<span>追加画像 <strong>@@EXTRA@@ 枚</strong>　画素数 ＋@@PERCENT@@%</span>
+</div>
+<p class="note">各字の512px画像から輪郭を作り、必要な字に小さな画像を追加。FreeTypeで@@SIZES@@pxの点や穴を照合しました。</p>
+<p class="note">@@ZOOM@@</p>
+</header>
+<nav class="spaced" aria-label="字形の選択"><div class="row">
+<label><select id="group" aria-label="絞り込み"><option value="fixed">改善した字</option><option value="tiny">独立点の回復</option><option value="counters">囲みの差</option><option value="overlap">重なり不足</option><option value="all">全字</option><option value="kanji">一般漢字</option><option value="cursive">崩し字候補</option><option value="single">追加画像なし</option><option value="steady">両方で一致</option><option value="failed">復元後に差あり</option></select></label>
+<input type="search" id="search" placeholder="GJ番号で全字検索" aria-label="GJ番号で全字検索" autocomplete="off"><button id="reset" class="step">解除</button></div>
+<div class="row"><button id="back" aria-label="前の文字">← 前</button><span id="position" aria-live="polite"></span><button id="next" aria-label="次の文字">次 →</button></div></nav>
+<div id="empty" hidden>この条件に合う文字はありません。</div>
+<section id="stage" aria-label="3種類の字形を比較">
+<div class="spaced"><div class="row"><strong id="name"></strong><span id="kind" class="note"></span><span id="status" class="badge"></span></div><div id="method"></div></div>
+<div id="switch" class="spaced"><div class="tabs" id="scales"></div><div class="tabs" id="modes">
+<button data-mode="fix" aria-pressed="true">修正箇所</button><button data-mode="guide">原字との差</button><button data-mode="binary">白黒</button><button data-mode="tone">濃淡</button></div></div>
+<div class="triptych">
+<figure><figcaption>原字</figcaption><canvas role="img" aria-label="原字"></canvas><div class="letter" hidden><span></span></div></figure>
+<figure><figcaption>512px 1枚</figcaption><canvas role="img" aria-label="追加前"></canvas><div class="letter" hidden><span></span></div></figure>
+<figure><figcaption>追加後</figcaption><canvas role="img" aria-label="追加後"></canvas><div class="letter" hidden><span></span></div></figure>
+</div>
+<div class="spaced"><p id="caption"></p><span id="legend"></span></div>
+<div class="spaced foot"><p id="measure" class="note"></p><span id="info"></span></div>
+</section>
+<section class="gallery" aria-label="一覧">
+<div class="spaced"><h2>字形一覧</h2>
+<div class="row"><label>書体　<select id="face"><option value="after">追加後</option><option value="before">512px 1枚</option><option value="ref">原字</option><option value="mincho">文選明朝</option></select></label><button id="prevPage" class="step">前ページ</button><span class="code" id="page"></span><button id="nextPage" class="step">次ページ</button></div></div>
+<div id="grid"></div>
+<p class="note">一覧はブラウザの描画です。文字を選ぶと比較欄へ移動します。矢印キーでも前後の字に切り替えられます。</p>
+</section>
+<footer>
+<details><summary>読み方と用途</summary>
+<p>比較欄の「修正箇所」「原字との差」「白黒」は、濃度が128以上の画素を黒とした実測画像です。墨は斜めを含む8方向、白い穴は上下左右の4方向でまとめ、対応する領域の面積が互いに半分を超えて重なり、枠をはみ出さないことを確認しています。「濃淡」では二値化前の画素を見られます。輪郭の類似度は各画素の濃度の小さい方の合計を、大きい方の合計で割った値です。</p>
+<p>表示はこの実験内での仮の私用領域に限ります。字形を確認するためのローカル試作で、正式な符号位置や配布版ではありません。見本に使った追加画像の大きさは文字ごとに異なります。検査対象外のサイズやブラウザでは点や穴が変わることがあります。</p></details>
+<details><summary>参照資料と利用条件</summary><pre>@@TERMS@@</pre></details></footer>
+<noscript>比較の表示にはJavaScriptが必要です。</noscript>
+</main>
+<script>
+@@MODEL@@
+const rows=@@INDEX@@;
+const samples=@@SAMPLES@@;
+@@CONTROLLER@@
+</script></body></html>

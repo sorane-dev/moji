@@ -7,6 +7,8 @@ mod merge;
 mod profile;
 #[path = "gj_terminal_audit/topology.rs"]
 mod topology;
+#[path = "gj_terminal_audit/uroko.rs"]
+mod uroko;
 use clap::Parser;
 use moji_kage_engine::{
     FontStyle, StyleParams, rasterize_doc_glyph, variable::mincho_params_for_weight,
@@ -39,6 +41,15 @@ struct Args {
     dump: PathBuf,
     #[arg(long, default_value = "crates/moji-kage-editor/public/gj-catalog.json")]
     catalog: PathBuf,
+    /// Include paired render features and structure checks for the offline uroko pilot.
+    #[arg(long)]
+    uroko_features: bool,
+    /// Render a catalog review using calibrated model coefficients from the pilot report.
+    #[arg(long, requires = "uroko_review_dir", conflicts_with = "uroko_features")]
+    uroko_review_model: Option<PathBuf>,
+    /// Output directory for the offline review images and manifest.
+    #[arg(long, requires = "uroko_review_model")]
+    uroko_review_dir: Option<PathBuf>,
 }
 
 #[derive(Deserialize)]
@@ -169,16 +180,7 @@ fn context_allows(
     let mut others = g.clone();
     others.entries.remove(index);
     let ink = render(&others, store, p, 128);
-    let distance = ink
-        .iter()
-        .enumerate()
-        .filter(|(_, v)| **v >= 128)
-        .map(|(i, _)| {
-            let x = (i % 128) as f32 + 0.5 - tip.x * 0.64;
-            let y = (i / 128) as f32 + 0.5 - tip.y * 0.64;
-            x * x + y * y
-        })
-        .fold(f32::INFINITY, f32::min);
+    let distance = nearest_ink_distance_squared(&ink, tip.x, tip.y);
     if kind == "hook" && code == 4 {
         // A left hook must extend beyond the stem in the reference itself.
         let protrusion = target
@@ -202,6 +204,18 @@ fn context_allows(
     } else {
         distance >= 16.
     }
+}
+
+fn nearest_ink_distance_squared(ink: &[u8], tip_x: f32, tip_y: f32) -> f32 {
+    ink.iter()
+        .enumerate()
+        .filter(|(_, v)| **v >= 128)
+        .map(|(i, _)| {
+            let x = (i % 128) as f32 + 0.5 - tip_x * 0.64;
+            let y = (i / 128) as f32 + 0.5 - tip_y * 0.64;
+            x * x + y * y
+        })
+        .fold(f32::INFINITY, f32::min)
 }
 
 // Require agreement on the pixels that actually changed, including erasures.
@@ -358,6 +372,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         inputs.push((id, g, font.extract_kage_outline(gid)?, &item.strategy));
     }
+    if let (Some(model), Some(dir)) = (args.uroko_review_model, args.uroko_review_dir) {
+        return uroko::review(&inputs, &store, p, &model, &dir, &catalog.generated_phase);
+    }
     let results: Vec<_> = inputs
         .par_iter()
         .map(|(id, g, path, strategy)| {
@@ -437,10 +454,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (id, kind, i, expected, from, original, damaged, path) = control;
             let clean = trial(original, &store, p, path, Some(*i));
             let repair = trial(damaged, &store, p, path, Some(*i));
-            json!({
+            let mut row = json!({
                 "id":id, "kind":kind, "index":i, "expected":expected, "from":from,
                 "clean_choice":clean["edit"]["tail"], "repair_choice":repair["edit"]["tail"]
-            })
+            });
+            if args.uroko_features && *kind == "uroko" {
+                row["uroko"] = uroko::features(original, &store, p, path, *i);
+            }
+            row
         })
         .collect();
     let merges: Vec<_> = merge_inputs

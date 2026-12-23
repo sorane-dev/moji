@@ -659,6 +659,73 @@
     gap: 4px;
   }
   .site-footer a { color: inherit; }
+
+  /* Optional compiled GJ comparison in a static Mincho archive. */
+  #gjReview[hidden], #gjLive[hidden], #gjEdition[hidden], #weightNav[hidden] { display:none; }
+  .gj-controls, #gjReview { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  #gjReview { margin:0 0 12px; padding:10px 14px; border:1px solid var(--border); background:var(--surface);
+    border-radius:var(--radius); justify-content:space-between; }
+  #gjReview strong { font-size:14px; }
+  #gjReview a { color:var(--muted); text-underline-offset:3px; }
+  #gjReview .mono, #gjChange { color:var(--good); font-weight:650; }
+  .gj-note { font-size:12px; color:var(--muted); }
+  .gj-switch [aria-pressed="true"] { background:var(--accent); color:var(--accent-fg); }
+  .gj-switch { display:inline-flex; flex-wrap:wrap; gap:5px; }
+  #gjLive { display:flex; flex-direction:column; gap:10px; }
+  #gjLive .gj-controls { justify-content:space-between; }
+  #gjLive input[type=range] { flex:1; min-width:120px; margin:0 7px; accent-color:#117966; }
+  #gjLive .gj-faces { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  #gjLive figure { margin:0; overflow:hidden; min-width:0; container-type:inline-size;
+    border:1px solid var(--border-strong); background:white; border-radius:var(--radius); }
+  #gjLive figcaption { background:var(--surface-alt); padding:7px 10px; font-weight:600; display:flex;
+    justify-content:space-between; gap:5px; flex-wrap:wrap; }
+  #gjLive figure:last-child { border-color:#248370; }
+  #gjLive figure:last-child figcaption { color:#0c5e4f; background:#e0f2ec; }
+  #gjLive .real-glyph { color:#152020; line-height:1; text-align:center; font-size:min(93cqw,324px);
+    padding:.035em 0 .06em; font-synthesis:none; text-rendering:geometricPrecision; }
+  #gjLive .gj-faces.busy .real-glyph { visibility:hidden; }
+  .gj-score { font-size:12px; padding:0 2px; }
+  .gj-override .cohort-strip { flex-wrap:wrap; }
+  .gj-matrix-mode .cohort-pill:not(.gj-filter) { display:none; }
+  .gj-override .gj-caution { white-space:nowrap; }
+  .gj-override .grid.gj-matrix { grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr)); }
+  .gj-matrix .card { width:100%; padding:12px; min-width:0; }
+  .gj-matrix .gj-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
+  .gj-matrix .gj-heading strong { font-size:14px; letter-spacing:.02em; }
+  .gj-matrix .gj-heading small { margin-left:auto; color:var(--muted); }
+  .gj-weights { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); color:#172322;
+    background:white; border-radius:5px; border:1px solid var(--border); padding:6px 0 0; }
+  .gj-weights>div { container-type:inline-size; min-width:0; text-align:center; }
+  .gj-weights>div+div { border-left:1px solid #eeeae2; }
+  .gj-weights .gj-symbol { font:var(--w) min(90cqw,180px)/1.08 GJProofgjNew;
+    font-synthesis:none; text-rendering:geometricPrecision; visibility:hidden; }
+  .gj-loaded .gj-symbol { visibility:visible; }
+  .gj-weights .mono { display:block; padding:3px 0; font-size:12px; color:#546160; }
+  .gj-weights .regular { background:#e7f4ed; font-weight:700; color:#10624f; }
+  .gj-failed .gj-weights { display:none; }
+  .gj-override .card:focus-visible { outline:2px solid #117966; outline-offset:2px; }
+  @media (max-width:620px) {
+    .gj-override .cohort-strip { flex-wrap:nowrap; }
+    .gj-matrix .card { padding:8px; }
+  }
+  .gj-caution { color:var(--warn); }
+  .gj-override .modal { min-width:0; }
+  .gj-override .modal-title { min-width:0; overflow-wrap:anywhere; }
+  .gj-override .modal-body { min-width:0; }
+  @media (max-width:620px) {
+    #gjLive .gj-faces { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    #gjLive figure:last-child { grid-column:1/-1; grid-row:1; }
+    #gjLive figure:last-child .real-glyph { font-size:min(74cqw,210px); }
+    #gjLive figcaption { font-size:11px; padding:5px 6px; }
+    #gjLive input[type=range] { flex-basis:50%; }
+    .gj-override .modal-head, .gj-override .modal-body { padding:10px; }
+    .gj-override .modal-backdrop { padding:6px; }
+    .gj-override .modal-head>div { flex-wrap:wrap; }
+    .gj-override .visual-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    .gj-override .vis-card h4, .gj-override .kage-panel-head, .gj-override .kage-panel-head>div { flex-wrap:wrap; }
+    .gj-override .vis-card { min-width:0; padding:5px; }
+    .gj-override .vis-card:nth-child(n+3) { grid-column:1/-1; }
+  }
 </style>
 </head>
 <body>
@@ -675,6 +742,7 @@
         <a id="styleLinkMincho" class="style-tab" href="./">文選明朝</a>
         <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選ゴシック</a>
       </div>
+      <a id="weightNav" class="home-link" href="./weights/" hidden>試作のウェイト見本</a>
       <a class="home-link" href="./mixed/">明朝体の全件比較</a>
       <a id="studioNavLink" class="home-link" href="../kage-editor/" target="_blank" rel="noopener">文選箱 ↗</a>
       <button id="toggleDistBtn" type="button">分布グラフ</button>
@@ -684,6 +752,21 @@
 </header>
 
 <main class="container">
+  <section id="gjReview" aria-label="AI補完 GJ の比較" hidden>
+    <div>
+      <div class="gj-controls"><strong id="gjTitle"></strong><span class="mono" id="gjScore"></span></div>
+      <div class="gj-note">標準400の輪郭を測定。文字を開くと、配布版と復元版の太さを変えて比較できます。<a id="gjNotice" target="_blank" rel="noopener">出典</a></div>
+    </div>
+    <div class="gj-controls">
+      <div class="gj-switch" id="gjSwitch" aria-label="GENに表示する字形">
+        <button type="button" id="gjMatrix">5ウェイト一覧</button>
+        <button type="button" data-proof="yes">画像から復元</button>
+        <button type="button" data-proof="no">従来のKAGE</button>
+      </div>
+      <button id="gjOnly" type="button">対象字の一覧へ</button>
+      <span id="gjMatrixStatus" role="status" class="gj-note"></span>
+    </div>
+  </section>
   <section id="cohortStrip" class="cohort-strip" aria-label="コホート切替"></section>
 
   <section id="distPanel" class="dist-panel">
@@ -809,6 +892,30 @@
     </div>
 
     <div class="modal-body">
+      <section id="gjLive" hidden aria-label="実フォントの比較">
+        <div class="gj-controls">
+          <label for="gjWeight">太さ　<output id="gjValue" class="mono">400</output></label>
+          <input id="gjWeight" min="300" max="700" step="1" value="400" type="range">
+          <div class="gj-switch" id="gjPresets">
+            <button data-w="300">300</button><button data-w="400">400 標準</button>
+            <button data-w="500">500</button><button data-w="600">600</button><button data-w="700">700</button>
+          </div>
+        </div>
+        <div class="gj-faces busy" id="gjFaces">
+          <figure id="gjOldFigure"><figcaption>配布版 v0.9.0 <span class="mono" id="gjOldWeight"></span></figcaption><div id="gjOld" class="real-glyph"></div></figure>
+          <figure><figcaption>GJ明朝 原字 <span class="mono">400</span></figcaption><div id="gjRef" class="real-glyph"></div></figure>
+          <figure><figcaption>画像から復元 <span class="mono" id="gjNewWeight"></span></figcaption><div id="gjNew" class="real-glyph"></div></figure>
+        </div>
+        <div class="gj-controls"><strong id="gjChange"></strong><span id="gjCounter" class="gj-caution"></span><span id="gjLoad" role="status" class="gj-note"></span></div>
+        <p class="gj-note" style="margin:0">太さの変更は上の実フォントに反映されます。以下は標準400の監査結果です。従来のKAGEは現在のカタログを使った描画で、配布版とは異なる場合があります。</p>
+        <div class="gj-controls">
+          <b>下の監査で使う字形</b>
+          <div class="gj-switch" id="gjEdition">
+            <button type="button" data-proof="yes">画像から復元</button>
+            <button type="button" data-proof="no">従来のKAGE</button>
+          </div>
+        </div>
+      </section>
       <div class="visual-grid">
         <div class="vis-card">
           <h4>
@@ -844,7 +951,7 @@
 
         <div class="vis-card">
           <h4>
-            <span>24px 小サイズ実寸比較</span>
+            <span id="px24Title">24px 小サイズ実寸比較</span>
             <span class="mono" style="font-size:10px;color:var(--muted);">1× / 3×近傍</span>
           </h4>
           <div class="vis-stage" id="stage24"></div>
@@ -873,7 +980,7 @@
 
       <div class="kage-panel">
         <div class="kage-panel-head">
-          <strong style="font-size:13px;">KAGE 定義・直接部品参照</strong>
+          <strong id="kageHeading" style="font-size:13px;">KAGE 定義・直接部品参照</strong>
           <div style="display:flex;gap:6px;align-items:center;">
             <button id="toggleRawLineBtn" type="button">1行表示切替</button>
             <button id="copyKageBtn" type="button">KAGE コピー</button>
@@ -1144,6 +1251,187 @@
     return { ch, base_ch, is_pua };
   }
 
+
+  // Optional audit of a compiled GJ proof. Keep the original KAGE data for
+  // the editor and for switching back without a second copy of the archive.
+  const gj = { root: '', enabled: false, data: null, fonts: null, matrix: false };
+  const gjColumns = ['iou','aligned_iou','chamfer_px','ink_diff','counter_preservation','gap_cause'];
+  function hasCounterGap(r, n) {
+    const fit = r.proof?.fit;
+    return !!fit && fit['counters_gen_'+n] !== fit['counters_ref_'+n];
+  }
+  async function readGjProof(meta) {
+    const spec = meta.gj_proof;
+    if (!spec || STYLE !== 'mincho') return;
+    if (!/^[0-9a-f]{16}$/.test(spec.version)) throw Error('試作の版が不正です');
+    gj.root = DATA_BASE + '/gj-' + spec.version + '/';
+    const result = await fetch(gj.root + 'fit.json');
+    if (!result.ok) throw Error('試作の測定結果を取得できません');
+    const data = await result.json();
+    const targets = staticStore.rows.filter(isAiGj);
+    if (targets.length !== spec.count || data.rows.length !== targets.length ||
+        data.tile_size !== staticStore.tileSize || data.cols !== staticStore.cols ||
+        data.pairs_per_sheet !== staticStore.pairsPerSheet) throw Error('対象字数または画像サイズが違います');
+    const byGid = new Map(targets.map(r=>[r.gid,r]));
+    data.rows.forEach((rec, slot) => {
+      const row = byGid.get(rec.gid);
+      if (!row || row.ref_name !== rec.id || row.cp !== rec.cp || row.iou !== rec.prior ||
+          !gjColumns.every(k=> k === 'gap_cause' ? typeof rec.fit[k] === 'string' : Number.isFinite(rec.fit[k]))) {
+        throw Error('GJ番号と測定結果が一致しません');
+      }
+      byGid.delete(rec.gid);
+      row.proof = {slot, fit: rec.fit, original: Object.fromEntries(gjColumns.map(k=>[k,row[k]]))};
+    });
+    gj.data = data;
+    gj.enabled = urlParams.get('gj') !== 'kage';
+    gj.targets = targets;
+    const requested = Number(urlParams.get('weight'));
+    if (Number.isInteger(requested) && requested>=300 && requested<=700) el('gjWeight').value=String(requested);
+    if (![...urlParams.keys()].some(k=>!['backend','view','weight'].includes(k))) state.cohort='acgjm_ai';
+    gj.matrix = urlParams.get('view')==='weights' && gj.enabled && gjCohort();
+    document.body.classList.add('gj-override');
+    el('gjTitle').textContent = 'AI補完 GJ　' + targets.length.toLocaleString() + '字';
+    el('gjScore').textContent = '平均 IoU　' + data.stats.before.toFixed(4) + ' → ' + data.stats.after.toFixed(4);
+    el('gjReview').hidden = false;
+    el('gjNotice').href = gj.root + 'NOTICE.txt';
+    const anchor = COHORTS.findIndex(c=>c.key==='acgjm_ai');
+    COHORTS.splice(anchor+1,0,...[128,24].map(n=>({key:'gj_gap_'+n,title:'復元後の内白差 '+n+'px',sumKey:null})));
+    el('gjOnly').onclick = () => { gj.matrix=false; resetFilters('acgjm_ai'); };
+    el('gjMatrix').onclick = async () => {
+      gj.matrix=!gj.matrix;
+      if (gj.matrix && !gjCohort()) resetFilters('acgjm_ai');
+      if (gj.matrix && !gj.enabled) await switchGjEdition(true);
+      else { syncUrlState(); renderGrid(); }
+    };
+    document.querySelectorAll('button[data-proof]').forEach(b=>{
+      b.onclick = () => {
+        if (b.closest('#gjSwitch') || b.dataset.proof==='no') gj.matrix=false;
+        switchGjEdition(b.dataset.proof==='yes');
+      };
+    });
+    el('gjWeight').oninput = updateGjWeight;
+    el('gjPresets').querySelectorAll('button').forEach(b=>{
+      b.onclick = () => { el('gjWeight').value = b.dataset.w; updateGjWeight(); };
+    });
+    applyGjEdition(meta);
+  }
+
+  function applyGjEdition(meta) {
+    for (const r of gj.targets) {
+      for (const k of gjColumns) r[k] = (gj.enabled ? r.proof.fit : r.proof.original)[k];
+    }
+    document.querySelectorAll('button[data-proof]').forEach(b=>{
+      b.setAttribute('aria-pressed', String((b.dataset.proof==='yes')===gj.enabled));
+    });
+    // The original index is sorted by KAGE IoU. Recompute bins and order
+    // against the active image metrics without changing any sprite slots.
+    for (const {key,sumKey} of COHORTS) {
+      const h = {count:0, iou_bins:Array(20).fill(0), chamfer_bins:Array(20).fill(0), cause_counts:{}};
+      let sum = 0;
+      for (const r of staticStore.rows) {
+        if (!matchesCohortStatic(r,key)) continue;
+        h.count++;
+        h.iou_bins[Math.min(19,Math.floor(r.iou*20))]++;
+        h.chamfer_bins[Math.min(19,Math.floor(r.chamfer_px/0.3))]++;
+        h.cause_counts[r.gap_cause] = (h.cause_counts[r.gap_cause] || 0)+1;
+        sum += r.iou;
+      }
+      meta.histograms[key] = h;
+      if (sumKey && meta.summary) meta.summary[sumKey] = {count:h.count, mean_iou:h.count ? sum/h.count : 0};
+    }
+    const counts = meta.histograms.all.cause_counts;
+    meta.causes = Object.entries(counts).map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count);
+    const options = el('causeSelect').options;
+    for (const option of options) if (option.value!=='all') {
+      option.textContent = option.value+' ('+(counts[option.value]||0).toLocaleString()+')';
+    }
+  }
+
+  async function switchGjEdition(enabled) {
+    if (gj.enabled===enabled) { syncUrlState(); renderGrid(); return; }
+    const seq = ++detailSeq;
+    gj.enabled = enabled;
+    const active = state.currentIdx >= 0 && state.openGlyphKey ? state.items[state.currentIdx] : null;
+    const focus = state.openGlyphKey;
+    applyGjEdition(state.meta);
+    renderCohortStrip();
+    renderDistributions();
+    await fetchGlyphs();
+    if (seq!==detailSeq || !focus) return;
+    const item = active || staticStore.byKey.get(focus);
+    if (item) await openDetailItem(item,state.items.indexOf(item));
+  }
+
+  function gjCohort() {
+    return ['acgjm_ai','acgjm_ai_review','gj_gap_24','gj_gap_128'].includes(state.cohort);
+  }
+
+  function needGjFonts() {
+    if (gj.fonts) return;
+    const status = msg => {
+      el('gjLoad').textContent=msg;
+      el('gjMatrixStatus').textContent=msg;
+    };
+    status('実フォントを読み込んでいます…');
+    gj.fonts=loadGjFonts().then(()=>{
+      document.body.classList.add('gj-loaded');
+      status('');
+    }).catch(()=>{
+      document.body.classList.add('gj-failed');
+      status('実フォントを開けませんでした。画像と差分は引き続き確認できます。');
+    });
+  }
+
+  function weightCard(item) {
+    const prior=item.proof.original.iou.toFixed(4);
+    const after=item.proof.fit.iou.toFixed(4);
+    const warning=[128,24].filter(n=>hasCounterGap(item,n)).map(n=>n+'px').join('・');
+    return '<div class="gj-heading"><strong class="mono">'+escHtml(item.ref_name.toUpperCase())+
+      '</strong><span class="mono gj-note">'+escHtml(item.cp)+'</span>'+
+      (warning?'<span class="gj-caution">内白差 '+warning+'</span>':'')+
+      '<small class="mono">400　IoU '+prior+' → '+after+'</small></div>'+
+      '<div class="gj-weights">'+[300,400,500,600,700].map(w=>
+      '<div><div class="gj-symbol" style="--w:'+w+'">'+escHtml(item.ch)+'</div>'+
+      '<span class="mono '+(w===400?'regular':'')+'">'+w+'</span></div>').join('')+'</div>';
+  }
+
+  async function loadGjFonts() {
+    const faces = [['gjRef','reference',false],['gjNew','new',true]];
+    if (gj.data.previous) faces.push(['gjOld','release',true]);
+    else { el('gjOldFigure').hidden=true; el('gjFaces').style.gridTemplateColumns='1fr 1fr'; }
+    await Promise.all(faces.map(async ([id,file,variable])=>{
+      const font = new FontFace('GJProof'+id, 'url("'+gj.root+file+'.woff2")', variable?{weight:'300 700'}:{});
+      await font.load();
+      document.fonts.add(font);
+      el(id).style.fontFamily=font.family;
+    }));
+    el('gjFaces').classList.remove('busy');
+    el('gjLoad').textContent='';
+  }
+  function updateGjWeight() {
+    const w=el('gjWeight').value;
+    el('gjValue').textContent=el('gjOldWeight').textContent=el('gjNewWeight').textContent=w;
+    el('gjOld').style.fontWeight=el('gjNew').style.fontWeight=w;
+    el('gjPresets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.w===w)));
+    syncUrlState();
+  }
+  function showGjDetail(d) {
+    if (!gj.data) return;
+    const active = !!d.proof && gj.enabled;
+    el('gjLive').hidden=!d.proof;
+    el('stageGenLabel').textContent=active ? '画像復元 400 (GEN)' : '文選明朝 (GEN 128px)';
+    el('kageHeading').textContent=active ? '比較元のKAGE定義・直接部品参照（復元版は輪郭から生成）' : 'KAGE 定義・直接部品参照';
+    el('openStudioBtn').textContent=active ? '元のKAGEを文選箱で編集 ↗' : '文選箱で編集 ↗';
+    if (!d.proof) return;
+    for (const id of ['gjOld','gjRef','gjNew']) el(id).textContent=d.ch;
+    const rec=d.proof;
+    el('gjChange').textContent='標準400の IoU　KAGE '+rec.original.iou.toFixed(4)+' → 復元 '+rec.fit.iou.toFixed(4);
+    const diff=[128,24].filter(n=>hasCounterGap(d,n)).map(n=>n+'px　復元 '+rec.fit['counters_gen_'+n]+' / 原字 '+rec.fit['counters_ref_'+n]);
+    el('gjCounter').textContent=diff.length?'内白の数に差　'+diff.join('、'):'';
+    updateGjWeight();
+    needGjFonts();
+  }
+
   function initStateFromUrl() {
     const p = new URLSearchParams(location.search);
     if (p.has('cohort')) state.cohort = p.get('cohort') || 'all';
@@ -1152,7 +1440,7 @@
     if (p.has('block')) state.block = p.get('block') || 'all';
     if (p.has('q')) state.q = p.get('q') || '';
     if (p.has('sort')) state.sort = p.get('sort') || 'iou_asc';
-    if (p.has('tile')) state.tileMode = p.get('tile') || 'trio';
+    if (['trio','gen','ref','diff'].includes(p.get('tile'))) state.tileMode = p.get('tile');
     if (p.has('per_page')) {
       const pp = Number(p.get('per_page'));
       if ([24, 48, 96].includes(pp)) state.perPage = pp;
@@ -1196,7 +1484,10 @@
     const editorUrlOverride = curSearch.get('editor_url');
     if (editorUrlOverride) p.set('editor_url', editorUrlOverride);
     if (STYLE === 'gothic') p.set('style', 'gothic');
-    if (state.cohort !== 'all') p.set('cohort', state.cohort);
+    if (gj.data && !gj.enabled) p.set('gj','kage');
+    if (gj.data && gj.matrix && gjCohort()) p.set('view','weights');
+    if (gj.data && el('gjWeight').value!=='400') p.set('weight',el('gjWeight').value);
+    if (state.cohort !== 'all' || gj.data) p.set('cohort', state.cohort);
     if (state.source !== 'all') p.set('source', state.source);
     if (state.cause !== 'all') p.set('cause', state.cause);
     if (state.block !== 'all') p.set('block', state.block);
@@ -1238,6 +1529,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cohort-pill' + (state.cohort === c.key ? ' active' : '');
+      if (gj.data && ['acgjm_ai','acgjm_ai_review','gj_gap_24','gj_gap_128'].includes(c.key)) btn.classList.add('gj-filter');
       btn.innerHTML = `<span class="cp-title">${escHtml(c.title)}</span><span class="cp-meta mono">${count.toLocaleString()}字${meanText ? ' · ' + meanText : ''}</span>`;
       btn.addEventListener('click', () => {
         state.cohort = c.key;
@@ -1491,6 +1783,8 @@
       case 'ipamj_kanji_clean': return isIpamjKanji && clean;
       case 'acgjm_total': return r.source_id === 1;
       case 'acgjm_clean': return r.source_id === 1 && r.match_kind === 'post_jgj' && clean;
+      case 'gj_gap_24': return hasCounterGap(r,24);
+      case 'gj_gap_128': return hasCounterGap(r,128);
       case 'acgjm_ai': return r.source_id === 1 && isAiGj(r);
       case 'acgjm_ai_review': return r.source_id === 1 && r.match_kind === 'ai_jgj_review';
       case 'nonkanji_fullwidth': return r.source_id === 0 && !isIpamjKanji && clean && r.ref_advance_width >= 1500;
@@ -1595,7 +1889,7 @@
       case 'gid_asc': cmp = tie; break;
       default: cmp = (a, b) => (a.iou - b.iou) || tie(a, b); break;
     }
-    if (sortMode !== 'iou_asc') {
+    if (sortMode !== 'iou_asc' || gj.enabled) {
       exactList.sort(cmp);
       subList.sort(cmp);
     }
@@ -1604,7 +1898,9 @@
     const totalFiltered = merged.length;
     const perPage = Math.max(12, Math.min(120, state.perPage));
     const totalPages = totalFiltered === 0 ? 1 : Math.ceil(totalFiltered / perPage);
-    const page = Math.max(1, Math.min(state.page, totalPages));
+    const focus = gj.data && state.openGlyphKey ? merged.findIndex(r =>
+      r.source+':'+r.gid===state.openGlyphKey || r.kage_name===state.openGlyphKey || r.ref_name===state.openGlyphKey.toLowerCase()) : -1;
+    const page = focus < 0 ? Math.max(1, Math.min(state.page, totalPages)) : 1+Math.floor(focus/perPage);
     const start = (page - 1) * perPage;
     const items = merged.slice(start, start + perPage);
 
@@ -1679,7 +1975,8 @@
     }
   }
 
-  function loadSheet(sheetIdx) {
+  function loadSheet(index, proof = false, small = false) {
+    const sheetIdx = proof ? (small?'gj24-':'gj-')+index : index;
     const cached = staticStore.sheetCache.get(sheetIdx);
     if (cached) {
       touchSheetLru(sheetIdx, cached);
@@ -1689,7 +1986,8 @@
       return staticStore.sheetInFlight.get(sheetIdx);
     }
     const vq = staticStore.dataVersion ? `?v=${encodeURIComponent(staticStore.dataVersion)}` : '';
-    const url = `${DATA_BASE}/sheets/s${String(sheetIdx).padStart(4, '0')}.png${vq}`;
+    const folder = proof ? gj.root : DATA_BASE+'/sheets/';
+    const url = folder+(small?'s24_':'s')+String(index).padStart(4, '0')+'.png'+vq;
     const p = new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
@@ -1708,15 +2006,17 @@
     return p;
   }
 
-  async function extractPairLuminance(slot) {
-    const ts = staticStore.tileSize;
+  async function extractPairLuminance(slot, small = false) {
+    const ts = small ? 24 : staticStore.tileSize;
     const pps = staticStore.pairsPerSheet;
     const cols = staticStore.cols;
+    const proof = gj.enabled && staticStore.rows[slot]?.proof;
+    if (proof) slot=proof.slot;
     const sheetIdx = Math.floor(slot / pps);
     const localIdx = slot % pps;
     const pairCol = localIdx % cols;
     const pairRow = Math.floor(localIdx / cols);
-    const img = await loadSheet(sheetIdx);
+    const img = await loadSheet(sheetIdx, !!proof, small);
 
     const sc = staticStore.scratchCanvas;
     if (sc.width !== ts * 2 || sc.height !== ts) {
@@ -1862,7 +2162,21 @@
   function renderGrid() {
     const grid = el('gridWrap');
     const empty = el('emptyState');
-    grid.className = state.tileMode === 'trio' ? 'grid' : 'grid single-tile';
+    const matrix = gj.data && gj.matrix && gjCohort() && gj.enabled;
+    if (staticStore.observer) staticStore.observer.disconnect();
+    if (gj.data) {
+      if (document.body.classList.contains('gj-matrix-mode')!==!!matrix) {
+        document.body.classList.toggle('gj-matrix-mode',!!matrix);
+        if (matrix) gj.distHidden=el('distPanel').classList.contains('hidden');
+        el('distPanel').classList.toggle('hidden',!!matrix || !!gj.distHidden);
+      }
+      el('gjMatrix').setAttribute('aria-pressed',String(!!matrix));
+      el('gjSwitch').querySelectorAll('button[data-proof]').forEach(b=>
+        b.setAttribute('aria-pressed',String(!matrix && (b.dataset.proof==='yes')===gj.enabled)));
+      el('tileModeSelect').disabled=!!matrix;
+      if (matrix) needGjFonts();
+    }
+    grid.className = matrix ? 'grid gj-matrix' : state.tileMode === 'trio' ? 'grid' : 'grid single-tile';
     if (state.items.length === 0) {
       grid.innerHTML = '';
       empty.style.display = 'block';
@@ -1886,12 +2200,26 @@
     state.items.forEach((item, idx) => {
       const card = document.createElement('article');
       card.className = 'card';
+      if (item.proof) {
+        card.tabIndex=0;
+        card.setAttribute('role','button');
+        card.setAttribute('aria-label',item.ref_name.toUpperCase()+' を開く');
+        card.addEventListener('keydown',e=>{
+          if (e.key==='Enter'||e.key===' ') { e.preventDefault(); openDetailAt(idx); }
+        });
+      }
+      if (matrix && item.proof) {
+        card.innerHTML=weightCard(item);
+        card.addEventListener('click',()=>openDetailAt(idx));
+        frag.appendChild(card);
+        return;
+      }
       const glyphDisp = item.is_pua
         ? '<span class="pua-badge mono">PUA</span>'
         : `<span class="card-ch kanji-char">${escHtml(item.ch)}</span>`;
       const srcCls = item.source === 'NotoSansCJKjp' ? 'noto' : (item.source === 'acgjm' ? 'acgjm' : 'ipamj');
       const srcLabel = item.source === 'NotoSansCJKjp' ? 'NotoJP' : item.source;
-      const aiBadge = item.match_kind === 'ai_jgj_high'
+      const aiBadge = item.proof && gj.enabled ? '<span class="badge ai-high">画像復元</span>' : item.match_kind === 'ai_jgj_high'
         ? '<span class="badge ai-high">AI補完</span>'
         : (item.match_kind === 'ai_jgj_review' ? '<span class="badge ai-review">AI要確認</span>' : '');
       const ivsBadge = item.is_ivs ? '<span class="badge ivs">IVS</span>' : '';
@@ -1927,6 +2255,21 @@
           <span>Ch ${item.chamfer_px.toFixed(2)}px</span>
         </div>
       `;
+      if (item.proof) {
+        const mark = document.createElement('div');
+        mark.className = 'gj-score mono';
+        const prior=item.proof.original.iou.toFixed(4);
+        const after=item.proof.fit.iou.toFixed(4);
+        mark.textContent='KAGE '+prior+' → 復元 '+after;
+        const gaps=[128,24].filter(n=>hasCounterGap(item,n));
+        if(gaps.length) {
+          const note=document.createElement('span');
+          note.className='gj-caution';
+          note.textContent='　内白差 '+gaps.join('・')+'px';
+          mark.append(note);
+        }
+        card.append(mark);
+      }
       if (MODE === 'static') {
         const cv = card.querySelector('canvas.tile-canvas');
         if (cv) canvasesToObserve.push(cv);
@@ -2148,6 +2491,7 @@
     const d = state.detail;
     if (!d) return;
 
+    showGjDetail(d);
     el('modalChar').textContent = d.is_pua ? '' : d.ch;
     el('modalTitleIds').textContent = `${d.kage_name} · ${d.cp}${d.ref_name !== d.kage_name ? ' · ' + d.ref_name : ''}`;
     const aiLabel = d.match_kind === 'ai_jgj_high'
@@ -2155,9 +2499,11 @@
       : (d.match_kind === 'ai_jgj_review' ? ' | AI補完 GJ (NeedsReview · 要確認)' : '');
     el('modalSubMeta').textContent = `${d.source} GID #${d.gid} | match=${d.match_kind}${aiLabel} | block=${d.unicode_block} | cause=${CAUSE_LABELS[d.gap_cause] || d.gap_cause}`;
     if (state.currentIdx >= 0) {
-      el('modalIdxLabel').textContent = `${state.currentIdx + 1} / ${state.items.length}`;
-      el('modalPrevBtn').disabled = state.currentIdx <= 0;
-      el('modalNextBtn').disabled = state.currentIdx >= state.items.length - 1;
+      const globalIndex=state.currentIdx+(gj.data?(state.page-1)*state.perPage:0);
+      const total=gj.data?state.totalFiltered:state.items.length;
+      el('modalIdxLabel').textContent = (globalIndex+1).toLocaleString()+' / '+total.toLocaleString();
+      el('modalPrevBtn').disabled = globalIndex <= 0;
+      el('modalNextBtn').disabled = globalIndex >= total-1;
     } else {
       el('modalIdxLabel').textContent = '1 / 1';
       el('modalPrevBtn').disabled = true;
@@ -2212,8 +2558,9 @@
       el('stageDiff').innerHTML = '';
       el('stageDiff').appendChild(diffCv);
 
-      const g24 = downsample24Canvas(d._genLum, s);
-      const r24 = downsample24Canvas(d._refLum, s);
+      const g24 = downsample24Canvas(d._small?.genLum || d._genLum, d._small ? 24 : s);
+      const r24 = downsample24Canvas(d._small?.refLum || d._refLum, d._small ? 24 : s);
+      el('px24Title').textContent=d._small?'24px 実測画像と拡大':'24px 小サイズ比較（128pxから縮小）';
       const g24_3x = document.createElement('canvas');
       g24_3x.width = 24; g24_3x.height = 24;
       g24_3x.getContext('2d').drawImage(g24, 0, 0);
@@ -2260,7 +2607,7 @@
     ].filter(Boolean).join(', ') || '基本直画のみ';
 
     const statsHtml = [
-      ...(Number.isFinite(d.review_iou) ? [['共同検査 IoU', d.review_iou.toFixed(4), '128px・参照16階調・閾値0.40']] : []),
+      ...(Number.isFinite(d.review_iou) ? [[d.proof && gj.enabled ? '従来KAGE 共同検査 IoU' : '共同検査 IoU', d.review_iou.toFixed(4), '128px・参照16階調・閾値0.40']] : []),
       ['Fit-Gap IoU / Soft IoU（閾値0.50）', `${d.iou.toFixed(4)}`, `Soft ${d.soft_iou.toFixed(4)}`],
       ['位置合わせ後 Aligned IoU', `${d.aligned_iou.toFixed(4)}`, `Δ ${(d.aligned_iou - d.iou >= 0 ? '+' : '')}${(d.aligned_iou - d.iou).toFixed(4)}`],
       ['Chamfer / Hausdorff95', `${d.chamfer_px.toFixed(3)} px`, `H95 ${d.hausdorff95_px.toFixed(2)} px`],
@@ -2268,8 +2615,8 @@
       ['黒面積 (GEN / REF)', `${(d.ink_gen * 100).toFixed(2)}% / ${(d.ink_ref * 100).toFixed(2)}%`, `差 ${d.ink_diff >= 0 ? '+' : ''}${(d.ink_diff * 100).toFixed(2)}%`],
       ['重心差 / 幅高差', `dx ${d.centroid_dx.toFixed(1)}, dy ${d.centroid_dy.toFixed(1)}`, `dw ${d.bbox_dw.toFixed(3)}, dh ${d.bbox_dh.toFixed(3)}`],
       ['内白保持率', `${(d.counter_preservation * 100).toFixed(1)}%`, `128px ${d.counters_gen_128}/${d.counters_ref_128} · 24px ${d.counters_gen_24}/${d.counters_ref_24}`],
-      ['KAGE 自然さ', `${Number.isFinite(d.naturalness_score) ? d.naturalness_score.toFixed(3) : '1.000'}`, `P0 ${d.naturalness_p0 || 0} · P1 ${d.naturalness_p1 || 0}`],
-      ['展開画数 / 部品数', `${d.stroke_count} 画 (展開 ${d.expanded_stroke_count})`, `参照 ${d.ref_count} · ${flags}`],
+      [d.proof && gj.enabled ? '従来KAGE 自然さ' : 'KAGE 自然さ', `${Number.isFinite(d.naturalness_score) ? d.naturalness_score.toFixed(3) : '1.000'}`, `P0 ${d.naturalness_p0 || 0} · P1 ${d.naturalness_p1 || 0}`],
+      [d.proof && gj.enabled ? '従来KAGE 画数 / 部品数' : '展開画数 / 部品数', `${d.stroke_count} 画 (展開 ${d.expanded_stroke_count})`, `参照 ${d.ref_count} · ${flags}`],
     ].map(([lbl, val, sub]) => `
       <div class="stat-cell">
         <div class="stat-label">${escHtml(lbl)}</div>
@@ -2334,7 +2681,9 @@
     return p;
   }
 
+  let detailSeq = 0;
   async function openDetailItem(item, listIdx) {
+    const seq = ++detailSeq;
     state.currentIdx = listIdx;
     state.openGlyphKey = `${item.source}:${item.gid}`;
     el('modalBackdrop').classList.remove('hidden');
@@ -2344,19 +2693,25 @@
     if (MODE === 'api') {
       const res = await fetch(`/api/glyph/${encodeURIComponent(item.source)}/${item.gid}`);
       if (!res.ok) return;
-      state.detail = await res.json();
+      const response = await res.json();
+      if (seq!==detailSeq) return;
+      state.detail = response;
     } else {
       const dss = staticStore.detailShardSize;
       const shardIdx = Math.floor(item.slot / dss);
       const localOffset = item.slot % dss;
-      const [shardArr, pair] = await Promise.all([
+      const [shardArr, pair, small] = await Promise.all([
         loadDetailShard(shardIdx),
         extractPairLuminance(item.slot),
+        gj.enabled && item.proof && gj.data.small_tile_size===24 ? extractPairLuminance(item.slot,true) : null,
       ]);
+      if (seq!==detailSeq) return;
       const extra = shardArr[localOffset] || {};
       state.detail = {
         ...item,
         ...extra,
+        ...(gj.enabled && item.proof ? item.proof.fit : {}),
+        _small: small,
         _genLum: pair.genLum,
         _refLum: pair.refLum,
         _tileSide: pair.side,
@@ -2366,11 +2721,21 @@
   }
 
   async function openDetailAt(idx) {
+    if (gj.data && state.openGlyphKey && state.currentIdx>=0 &&
+        ((idx<0 && state.page>1) || (idx===state.items.length && state.page<state.totalPages))) {
+      state.openGlyphKey=null;
+      state.page+=idx<0?-1:1;
+      const seq=++detailSeq;
+      await fetchGlyphs();
+      if (seq!==detailSeq) return;
+      idx=idx<0?state.items.length-1:0;
+    }
     if (idx < 0 || idx >= state.items.length) return;
     await openDetailItem(state.items[idx], idx);
   }
 
   function closeModal() {
+    detailSeq++;
     el('modalBackdrop').classList.add('hidden');
     state.openGlyphKey = null;
     syncUrlState();
@@ -2549,6 +2914,7 @@
   document.addEventListener('keydown', (e) => {
     if (el('modalBackdrop').classList.contains('hidden')) return;
     if (e.key === 'Escape') closeModal();
+    if (e.target===el('gjWeight')) return;
     if (e.key === 'ArrowLeft') openDetailAt(state.currentIdx - 1);
     if (e.key === 'ArrowRight') openDetailAt(state.currentIdx + 1);
   });
@@ -2583,8 +2949,9 @@
   el('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; state.page = 1; fetchGlyphs(); });
   el('tileModeSelect').addEventListener('change', (e) => { state.tileMode = e.target.value; syncUrlState(); renderGrid(); });
   el('perPageSelect').addEventListener('change', (e) => { state.perPage = Number(e.target.value); state.page = 1; fetchGlyphs(); });
-  el('resetBtn').addEventListener('click', () => {
-    state.cohort = 'all';
+  el('resetBtn').addEventListener('click', () => resetFilters('all'));
+  function resetFilters(cohort) {
+    state.cohort = cohort;
     state.source = 'all';
     state.cause = 'all';
     state.block = 'all';
@@ -2601,7 +2968,7 @@
     renderCohortStrip();
     renderDistributions();
     fetchGlyphs();
-  });
+  }
 
   el('firstPageBtn').addEventListener('click', () => { state.page = 1; fetchGlyphs(); });
   el('prevPageBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; fetchGlyphs(); } });
@@ -2669,7 +3036,7 @@
         aligned_iou: Number.parseFloat(c[12]) || 0,
         chamfer_px: Number.parseFloat(c[13]) || 0,
         ink_diff: Number.parseFloat(c[14]) || 0,
-        counter_preservation: Number.parseFloat(c[15]) || 1,
+        counter_preservation: Number.isFinite(Number.parseFloat(c[15])) ? Number.parseFloat(c[15]) : 1,
         gap_cause,
         naturalness_p0: c.length > 17 ? (Number.parseInt(c[17], 10) || 0) : 0,
         naturalness_p1: c.length > 18 ? (Number.parseInt(c[18], 10) || 0) : 0,
@@ -2726,6 +3093,10 @@
         staticStore.detailShardSize = meta.sprite.detail_shard_size || 256;
       }
       staticStore.rows = parseStaticIndexTsv(idxText, meta.dicts || {});
+      if (meta.gj_proof && STYLE==='mincho') {
+        try { await readGjProof(meta); }
+        catch (error) { el('headerSubtitle').textContent = '試作データの照合失敗　'+error.message; return; }
+      }
       if (meta.build_info) {
         const bi = meta.build_info;
         el('buildInfoFooter').textContent = `preset: ${bi.preset} | tile: ${bi.tile_size}px${bi.dump_note ? ' | ' + bi.dump_note : ''}${bi.ai_catalog_note ? ' | ' + bi.ai_catalog_note : ''}${bi.overlay_kage_note ? ' | ' + bi.overlay_kage_note : ''}${bi.parts_profile_note ? ' | ' + bi.parts_profile_note : ''}`;
@@ -2733,6 +3104,13 @@
     }
 
     state.meta = meta;
+    if (meta.weight_preview?.version === 1) {
+      const target = STYLE === 'gothic' ? 'Gothic' : 'Mincho';
+      if (meta.weight_preview.styles?.includes(target)) {
+        el('weightNav').hidden = false;
+        el('weightNav').href = './weights/?style=' + target;
+      }
+    }
     if (STYLE === 'gothic') {
       const nCov = meta.coverage && meta.coverage.noto_sans_cjk_jp ? meta.coverage.noto_sans_cjk_jp : null;
       const evN = nCov ? nCov.evaluated : meta.total_rows;
@@ -2775,7 +3153,7 @@
 
     if (state.openGlyphKey) {
       const key = state.openGlyphKey;
-      const idxInPage = state.items.findIndex((it) => `${it.source}:${it.gid}` === key || it.kage_name === key);
+      const idxInPage = state.items.findIndex((it) => `${it.source}:${it.gid}` === key || it.kage_name === key || it.ref_name === key.toLowerCase());
       if (idxInPage >= 0) {
         await openDetailAt(idxInPage);
       } else if (MODE === 'static') {

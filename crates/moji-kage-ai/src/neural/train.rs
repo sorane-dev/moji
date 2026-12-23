@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use burn::optim::{AdamWConfig, GradientsParams};
-use burn::prelude::*;
+use burn::{prelude::*, tensor::Distribution};
 use moji_glyph_io::{GlyphWikiDataset, is_non_empty_kage};
 use serde::{Deserialize, Serialize};
 
@@ -11,8 +11,10 @@ use crate::neural::dataset::{
     make_contrastive_views, sample_strided, shuffle_deterministic,
 };
 use crate::neural::encoder::{GlyphEncoderNet, nt_xent_loss};
-use crate::neural::stroke_net::KageStrokeNet;
-use crate::neural::{resolve_burn_device, save_module_bpk};
+use crate::neural::stroke_net::{KageStrokeNet, stroke_queries};
+use crate::neural::{
+    batch_features_to_tensor, load_module_bpk, resolve_burn_device, save_module_bpk,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrainConfig {
@@ -49,7 +51,7 @@ pub struct TrainMetrics {
     pub checkpoint_path: String,
 }
 
-fn cosine_lr(base_lr: f64, epoch: usize, epochs: usize) -> f64 {
+pub(super) fn cosine_lr(base_lr: f64, epoch: usize, epochs: usize) -> f64 {
     let frac = epoch as f64 / epochs.max(1) as f64;
     base_lr * (0.1 + 0.9 * 0.5 * (1.0 + (std::f64::consts::PI * frac).cos()))
 }
@@ -177,20 +179,77 @@ pub fn train_stroke_net(
     cfg: &TrainConfig,
     out_path: &Path,
 ) -> Result<TrainMetrics, String> {
+    let samples =
+        build_multi_script_samples_with_priority(gw, cfg.max_samples, true, &cfg.priority_names);
+    train_stroke_samples(&[samples.iter().collect()], cfg, None, out_path)
+}
+
+/// Each view supplies the same labeled glyphs in the same order. Rotate the
+/// input view by glyph and epoch while keeping the number of optimizer steps fixed.
+pub fn train_stroke_samples(
+    views: &[Vec<&StrokeTrainingSample>],
+    cfg: &TrainConfig,
+    initial: Option<&Path>,
+    out_path: &Path,
+) -> Result<TrainMetrics, String> {
+    train_stroke_samples_with_options(
+        views,
+        cfg,
+        initial,
+        out_path,
+        StrokeTrainingOptions::default(),
+    )
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StrokeTrainingOptions {
+    /// Corrupt decoder history relative to the 200-unit KAGE canvas.
+    pub history_jitter: f64,
+    /// Contrastive weight aligning the same glyph across pairs of input views.
+    pub pair_weight: f32,
+    /// Learn to decode all positions without access to the previous strokes.
+    pub parallel_queries: bool,
+}
+
+pub fn train_stroke_samples_with_options(
+    views: &[Vec<&StrokeTrainingSample>],
+    cfg: &TrainConfig,
+    initial: Option<&Path>,
+    out_path: &Path,
+    options: StrokeTrainingOptions,
+) -> Result<TrainMetrics, String> {
+    let StrokeTrainingOptions {
+        history_jitter,
+        pair_weight,
+        parallel_queries,
+    } = options;
+    if !(0. ..=0.25).contains(&history_jitter) {
+        return Err("stroke history jitter must be in [0, 0.25]".into());
+    }
+    if !pair_weight.is_finite()
+        || pair_weight < 0.
+        || (pair_weight > 0. && (views.len() < 2 || !views.len().is_multiple_of(2)))
+    {
+        return Err(
+            "paired training requires an even number of views and a finite nonnegative weight"
+                .into(),
+        );
+    }
+    let n = views.first().map_or(0, Vec::len);
+    if n == 0 || views.iter().any(|view| view.len() != n) {
+        return Err("stroke training requires nonempty views of equal length".into());
+    }
     let device = resolve_burn_device(&cfg.device_name);
     device.seed(cfg.seed);
     let autodiff_device = device.clone().autodiff();
 
-    let samples =
-        build_multi_script_samples_with_priority(gw, cfg.max_samples, true, &cfg.priority_names);
-    if samples.is_empty() {
-        return Err("no stroke training samples found".into());
-    }
-
     let mut model = KageStrokeNet::new(&autodiff_device);
+    if let Some(path) = initial {
+        load_module_bpk(&mut model, path)?;
+    }
     let mut optim = AdamWConfig::new().with_weight_decay(1e-4).init();
     let mut epoch_losses = Vec::with_capacity(cfg.epochs);
-    let mut indices: Vec<usize> = (0..samples.len()).collect();
+    let mut indices: Vec<usize> = (0..n).collect();
 
     for epoch in 0..cfg.epochs {
         let lr = cosine_lr(cfg.learning_rate, epoch, cfg.epochs);
@@ -198,11 +257,53 @@ pub fn train_stroke_net(
         let mut total_loss = 0.0f32;
         let mut steps = 0usize;
         for idx_chunk in indices.chunks(cfg.batch_size.max(1)) {
-            let chunk: Vec<&StrokeTrainingSample> =
-                idx_chunk.iter().map(|&i| &samples[i]).collect();
-            let batch = collate_stroke_batch(&chunk, &autodiff_device);
-            let loss = model.forward_loss(batch);
+            let chunk: Vec<&StrokeTrainingSample> = idx_chunk
+                .iter()
+                .map(|&i| views[(epoch + i) % views.len()][i])
+                .collect();
+            let mut batch = collate_stroke_batch(&chunk, &autodiff_device);
+            if parallel_queries {
+                let [b, t] = batch.prev_kind.dims();
+                (
+                    batch.prev_kind,
+                    batch.prev_head,
+                    batch.prev_tail,
+                    batch.prev_coords,
+                ) = stroke_queries(b, t, &autodiff_device);
+            } else if history_jitter > 0. {
+                let [b, t, coordinates] = batch.prev_coords.dims();
+                let active = batch
+                    .prev_kind
+                    .clone()
+                    .lower_elem(6)
+                    .float()
+                    .reshape([b, t, 1]);
+                let jitter = Tensor::<3>::random(
+                    [b, t, coordinates],
+                    Distribution::Uniform(-history_jitter, history_jitter),
+                    &autodiff_device,
+                );
+                batch.prev_coords = (batch.prev_coords + active * jitter).clamp(0., 1.);
+            }
+            let paired = (pair_weight > 0. && idx_chunk.len() > 1).then(|| {
+                let alternate: Vec<_> = idx_chunk
+                    .iter()
+                    .map(|&i| &views[(epoch + i + views.len() / 2) % views.len()][i].features)
+                    .collect();
+                (
+                    batch_features_to_tensor(&alternate, &autodiff_device),
+                    pair_weight,
+                )
+            });
+            let loss = model.forward_loss_paired(batch, paired);
             let loss_val = loss.clone().into_scalar::<f32>();
+            if !loss_val.is_finite() {
+                return Err(format!(
+                    "nonfinite stroke loss at epoch {}, batch {}",
+                    epoch + 1,
+                    steps + 1
+                ));
+            }
             let grads = loss.backward();
             let grads = GradientsParams::from_grads(grads, &model);
             model = optim.step(lr, model, grads);
@@ -225,7 +326,7 @@ pub fn train_stroke_net(
     Ok(TrainMetrics {
         model_kind: "stroke".to_string(),
         device: cfg.device_name.clone(),
-        num_samples: samples.len(),
+        num_samples: n,
         epoch_losses,
         checkpoint_path: out_path.display().to_string(),
     })

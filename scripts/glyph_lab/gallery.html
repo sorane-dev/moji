@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>グリフの復元と書体変換 ｜ 比較帳</title>
+<style>
+:root{color-scheme:light;--navy:#143550;--fg:#19354a;--line:#d0dce2;--sea:#036c68;--warm:#a74327}
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f5;color:var(--fg);font:15px/1.55 system-ui,"Noto Sans CJK JP",sans-serif}
+header{background:var(--navy);color:white}
+header>div,main{max-width:1450px;margin:auto;padding:18px 3vw}
+header>div,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1,h2,p,figure{margin:0}
+h1{font-size:21px;font-weight:600}h2{font-size:21px;font-variant-numeric:tabular-nums}
+small,.note{font-size:13px;color:#466171}a{color:var(--sea)}
+button,input,select{border:1px solid #9eb7c4;border-radius:6px;background:white;color:inherit;padding:8px 10px;min-height:39px;font:inherit}
+button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:var(--sea);color:white}
+button:disabled{opacity:.4;cursor:default}
+header select{color:var(--fg);max-width:100%}
+.panel{border:1px solid var(--line);border-radius:12px;background:white;padding:18px;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.cards div{background:#f0f5f7;border-radius:6px;padding:10px 14px;font-size:13px}
+b{font-size:22px;display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filters input{width:14em;max-width:100%}
+#position{flex:1;accent-color:var(--sea);padding:0;min-width:70px}
+#stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:12px;margin:20px 0}
+figure{text-align:center}figcaption{font-size:14px;min-height:1.8em}
+canvas{display:block;background:white;max-width:100%;height:auto;border:1px solid var(--line);border-radius:4px;margin:0 auto 9px;image-rendering:pixelated}
+#state{margin-left:14px;font-size:14px}.pass{color:var(--sea)}.fail{color:var(--warm)}
+#sizes{display:flex;gap:5px}
+#sizes button{min-height:34px;font-size:14px;padding:5px 9px}
+#scale{display:flex;align-items:center;gap:6px;font-size:14px}#native{min-height:0;accent-color:var(--sea)}
+#hint{margin-top:12px}
+.extra{display:flex;flex-wrap:wrap;gap:8px}
+.extra button{font-size:13px;min-height:32px;padding:5px 9px}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:500;color:#486271}
+td:first-child,th:first-child{text-align:left}tbody tr{cursor:pointer}tbody tr:hover,tr.active{background:#edf6f5}
+.foot{margin:10px 0 24px}
+[hidden]{display:none!important}
+@media(max-width:720px){.cards{grid-template-columns:repeat(2,1fr)}.panel{padding:12px}#stage{grid-template-columns:repeat(2,minmax(0,1fr))}b{font-size:19px}h1,h2{font-size:18px}main{padding-top:12px}.note{font-size:12px}}
+</style>
+<header><div><h1>グリフの復元と書体変換　比較帳</h1><select id="set" aria-label="比較対象"></select></div></header>
+<main>
+<section class="panel">
+<div class="row"><h2 id="title"></h2><!--PROOFS--><a id="sheet" target="_blank" rel="noopener">比較例を一枚で見る ↗</a></div>
+<p id="caption" class="note"></p>
+<div class="cards" id="overview"></div>
+<div class="filters">
+<select id="filter" aria-label="検査結果で絞り込み">
+<option value="all">全件</option><option value="better">新たに4サイズ一致</option>
+<option value="worse">以前は一致、今回は差あり</option><option value="lost">独立した墨の消失</option>
+<option value="review">入力からの予測で要確認</option><option value="fail">今回の構造差あり</option><option value="both">両方とも一致</option>
+<option value="corrected">局所補正した字</option><option value="missed">低リスク予測で構造差あり</option>
+<option value="persistent">閾値を変えても構造差あり</option>
+<option value="cursive">崩し字候補</option><option value="dense">24画以上</option>
+</select>
+<input type="search" id="search" placeholder="図形名・番号 例 000557" aria-label="図形名・番号を検索">
+<select id="order" aria-label="並び替え"><option value="default">データ順</option><option value="gain">IoU 改善順</option><option value="drop">IoU 低下順</option><option value="low">今回の IoU 昇順</option><option value="risk">予測リスクの高い順</option></select>
+<button id="reset">解除</button>
+</div>
+<div class="row" style="margin:10px 0 5px"><button id="prev">← 前</button><input id="position" aria-label="表示位置" type="range" min="0" max="0" step="1"><span id="at"></span><button id="next">次 →</button></div>
+<div class="extra" id="sample"></div>
+</section>
+<section class="panel" id="detail">
+<div class="row"><h2><span id="label"></span><span id="state"></span></h2>
+<div class="filters"><div id="sizes"></div><label id="scale"><input id="native" type="checkbox">等倍</label></div></div>
+<div id="stage"></div>
+<div class="row"><span class="note">差分は <span style="color:#cc2a30">赤が墨の不足</span>、<span style="color:#0066be">青が余分な墨</span>。濃い部分は濃度128をまたぐ差です。</span><small>← → キーでも移動できます</small></div>
+<div style="overflow:auto;margin-top:12px"><table><thead><tr><th>描画サイズ</th><th>旧 IoU</th><th>今回 IoU</th><th>差</th><th>旧構造</th><th>今回の構造</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p id="hint" class="note"></p>
+</section>
+<p class="note foot">4サイズ一致は24・48・128・256 pxで黒い領域と白い穴の数が合い、互いに面積の半分を超えて重なる対応があり、出力に枠外の墨がない字です。字種、筆意、部品、線の書き方の正しさは別の検査が必要です。数値は字ごとの等重みです。ローカル実験用。</p>
+</main>
+<script type="module">
+/*MODEL*/
+"use strict";
+const sets=/*REPORT_DATA*/[];
+const $=id=>document.getElementById(id);
+let selected,order=[],pos=0,size=128,version=0;
+const number=x=>x.toLocaleString("ja-JP"),fixed=x=>x.toFixed(4);
+const button=(label,action)=>{const b=document.createElement("button");b.textContent=label;b.onclick=action;return b};
+for(const [i,d] of sets.entries())$("set").add(new Option(d.title,String(i)));
+for(const n of sizes)$("sizes").append(button(n+" px",()=>{size=n;filter(true)}));
+function choose(){
+ selected=sets[Number($("set").value)];
+ const d=selected,r=d.rows,n=r.length;
+ $("title").textContent=d.title;
+ $("sheet").href=d.key+"/comparison.png";
+ const direct=d.view==="direct",gj=r[0].id.startsWith("GJ");
+ $("caption").textContent=direct?"256 pxの濃淡画像から輪郭を復元し、生成フォントを元の書体と比較。":"明朝からゴシックへの変換。"+(gj?"現行の文選ゴシックとの整合性を示します。独立した正解字形はありません。":"学習と分けた文字で評価しました。");
+ if(["repair","phase"].includes(d.label))$("caption").textContent+=" "+({repair:"小サイズ予測を更新する前の局所補正版と比較します。",projection:"学習による選択と局所補正を加える前の6候補選択と比較します。",catalogue:"文選明朝 v10 と原字は書風が異なります。数値は原字との重なりを示します。",previous:"初回の直接トレースと比較します。"}[d.against])+" 要確認は入力画像から予測しています。低リスク群の通過率は検証時に97%を目安にしました。";
+ if(d.label?.startsWith("weight-"))$("caption").textContent=d.key.startsWith("noto-")?"Noto Serif CJK JP Regularから"+d.label.slice(7)+"を予測。線幅調整と比較し、実際のNotoの各ウェイトを照合先にしています。":"文選明朝400から"+d.label.slice(7)+"を予測。旧方式は線幅調整、比較先は同じ定義を該当ウェイトで描画したものです。";
+ if(d.label?.startsWith("interpolation/")) $("caption").textContent="未学習の文字で、Noto明朝400から"+d.label.slice(-3)+"を予測。500を検証に使い、600は最終照合だけに使いました。";
+ if(d.view==="raster") $("caption").textContent=d.inputSide+" px入力の描画特性を補正して輪郭を復元。比較元は同じ入力から学習済みの輪郭モデルで直接抽出した結果です。";
+ if(d.label?.startsWith("enhanced/")) $("caption").textContent=d.inputSide+" pxの入力から輪郭を復元。従来の濃度補正と局所補正を併用した結果と、検証字で選んだ方式を比較しています。";
+ if(d.label==="voting") $("caption").textContent="256px画像1枚からの復元です。前回版と、MJ検証字で選んだ新しい補正を比較しています。";
+ if(["cross","pinned"].includes(d.label)) $("caption").textContent="256pxの濃度に合わせた輪郭を、24・48・128pxの見本でも補正しました。表示している4サイズすべてを入力に使っています。未入力の6サイズの結果は4枚からの見本帳に掲載しています。";
+ if(d.label==="scale1") $("caption").textContent="256pxの画像1枚から復元。MJで学習した小サイズ予測と、多数のサイズで学習したモデルを比較しています。";
+ if(d.label==="scale4") $("caption").textContent="256px画像1枚からの復元と、24・48・128・256pxの原字画像4枚で輪郭を補正した結果を比較。ここに表示する4サイズはすべて補正に使用しました。";
+ if(["grid1","grid4"].includes(d.label)) $("caption").textContent=(d.label==="grid1"?"256pxの原字画像1枚":"24・48・128・256pxの原字画像4枚")+"を使用。画素内の輪郭位置と描画時の丸めを考慮したモデルと、従来のモデルを比較します。";
+ if(d.label?.startsWith("bridge/")) $("caption").textContent=d.inputSide+"pxの画像1枚からの輪郭復元。画像の描画方法を指定して、従来の補正と3種類の入力で学習したモデルを比較しました。";
+ if(d.label?.startsWith("master-")) $("caption").textContent="文選明朝400の画像から"+d.label.slice(7)+"を予測。以前の選択モデルと比較します。参照先は同じ定義の文選明朝です。";
+ if(d.label?.startsWith("refined-")) $("caption").textContent="文選明朝400の画像から"+d.label.slice(8)+"を予測。接続や孤立点に影響する画素を重視した追加学習の前後です。参照先は同じ定義の文選明朝です。";
+ const counts=k=>r.filter(k).length, mean=i=>fixed(r.reduce((a,t)=>a+t[128][i],0)/n);
+ $("overview").replaceChildren();
+ for(const [label,v] of [["4サイズ一致 ／ "+number(n)+"字",number(counts(x=>x.before))+" → "+number(counts(x=>x.after))],["平均 IoU ／ 128 px",mean(0)+" → "+mean(1)],["新たに一致 ／ 新たに差あり",number(counts(x=>x.after&&!x.before))+" ／ "+number(counts(x=>x.before&&!x.after))],["今回の独立領域消失",number(counts(x=>x.lost))+"字"]]){
+ const div=document.createElement("div"),b=document.createElement("b");div.textContent=label;b.textContent=v;div.append(b);$("overview").append(div)}
+ $("sample").replaceChildren();
+ for(const i of d.examples)$("sample").append(button(d.rows[i].id,()=>{reset();pos=order.indexOf(i);show()}));
+ for(const opt of $("filter").options)opt.hidden=opt.value==="review"?!direct||["cross","pinned","scale4","grid4"].includes(d.label):opt.value==="cursive"?!gj:opt.value==="dense"?!r.some(x=>x.dense):["corrected","missed","persistent"].includes(opt.value)?!(["repair","phase","voting","scale1","grid1"].includes(d.label)):false;
+ $("order").querySelector('[value="risk"]').hidden=!(["repair","phase","voting","scale1","grid1"].includes(d.label));
+ reset()
+}
+function reset(){$("search").value="";$("filter").value="all";$("order").value="default";filter(false)}
+function filter(keep){
+ const old=order[pos];
+ order=selectRows(selected.rows,{query:$("search").value,filter:$("filter").value,sort:$("order").value,size});
+ pos=keep?Math.max(0,order.indexOf(old)):0;show()
+}
+function move(delta){pos=Math.max(0,Math.min(order.length-1,pos+delta));show()}
+function show(){
+ const d=selected,i=order[pos],r=d.rows[i],ticket=++version;
+ $("position").max=String(Math.max(0,order.length-1));$("position").value=String(pos);
+ $("prev").disabled=pos<=0;$("next").disabled=pos>=order.length-1;
+ $("at").textContent=r?number(pos+1)+" / "+number(order.length)+"字":"該当なし";
+ $("detail").hidden=!r;if(!r)return;
+ $("label").textContent=r.id+"　"+r.group;
+ $("state").textContent=r.after?"4サイズ一致":r.lost?"独立領域の消失":r.counts?"数は一致、対応に差あり":"構造差あり";
+ $("state").className=r.after?"pass":"fail";
+ for(const [j,b] of [...$("sizes").children].entries())b.setAttribute("aria-pressed",String(sizes[j]===size));
+ $("metrics").replaceChildren();
+ for(const s of sizes){
+ const [a,b,changed,lost,overflow,prior]=r[s],row=document.createElement("tr");
+ for(const t of [s+" px",fixed(a),fixed(b),(b>a?"+":"")+fixed(b-a),prior?"差あり":"一致",lost?"消失":overflow?"枠外":changed?"差あり":"一致"]){
+ const cell=document.createElement("td");cell.textContent=t;row.append(cell)}
+ if(s===size)row.className="active";row.onclick=()=>{size=s;filter(true)};$("metrics").append(row)
+ }
+ $("stage").replaceChildren();$("hint").textContent="";
+ const img=new Image(),direct=d.view==="direct";
+ img.onload=()=>{
+ if(ticket!==version)return;
+ const columns=[[d.baseline??"旧方式",0],["今回",1],[direct||d.view==="raster"?"原字":"比較先",2],["今回の差分",3]];
+ if(!direct)columns.unshift([d.view==="raster"?"入力画像":d.view==="src"?"入力明朝":"参照明朝",-1]);
+ for(const [title,col] of columns){
+ const f=document.createElement("figure"),p=document.createElement("figcaption"),c=document.createElement("canvas");
+ const s=col<0?d.inputSide:size;c.width=c.height=s;
+ c.style.width=$("native").checked?s+"px":"256px";
+ const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(img,...sourceRect(col,size,d.inputSide),0,0,s,s);
+ p.textContent=title+"　"+s+" px";f.append(c,p);$("stage").append(f)}
+ $("hint").textContent=(r.persistent?.length?r.persistent.join("・")+" pxは閾値112、128、144のすべてで構造差あり。 ":"")+(r.corrected?"局所補正あり。 ":"")+(r.review?"入力に基づく予測で構造差の疑いあり。 ":r.risk!==undefined?"低リスク予測。 ":"")+"方式　"+(d.label==="voting"?"確率推定と輪郭の選択":d.label==="cross"?"4枚の見本による制御点の調整":d.label==="phase"?"小サイズの予測と局所補正":d.label==="repair"?"輪郭の選択と局所補正":d.method)+"　／　この画面で公開フォントやカタログが変更されることはありません。";
+ };
+ img.onerror=()=>{$("hint").textContent="画像を読み込めませんでした。比較帳と同じ場所にある画像フォルダを確認してください。"};
+ img.src=d.key+"/"+i+".png"
+}
+$("set").onchange=choose;$("search").oninput=()=>filter(false);$("filter").onchange=$("order").onchange=()=>filter(false);
+$("reset").onclick=reset;$("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);$("native").onchange=show;
+$("position").oninput=()=>{pos=Number($("position").value);show()};
+document.addEventListener("keydown",e=>{if(e.target.matches("input,select"))return;if(e.key==="ArrowLeft")move(-1);if(e.key==="ArrowRight")move(1)});
+if(sets.length)choose();
+</script>
+</html>

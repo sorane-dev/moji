@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文選明朝 ｜ 一画の復元</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#f4f3ec;--ink:#192e3b;--line:#cbd2ce;--teal:#006c67;--rust:#ad3c14;--sub:#4c6065}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1328px,100%);margin:auto;padding:24px 3% 64px}
+header{border-top:4px solid var(--ink);padding:16px 0}
+nav,.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.split{justify-content:space-between}
+h1,h2,p,figure,dl,dd{margin:0}
+h1{letter-spacing:.05em;font:600 30px/1.45 "Noto Serif CJK JP",serif}
+h2{font-size:24px;letter-spacing:.045em}
+.muted,small,dt{color:var(--sub);font-size:13px}
+button,select,input{font:inherit;color:var(--ink);border:1px solid #9cafad;border-radius:5px;min-height:39px;padding:5px 12px;background:white}
+select,input{max-width:100%}button,select{cursor:pointer}
+button:hover:enabled,button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+button:disabled{cursor:default;opacity:.5}
+input{width:156px}
+input[type=checkbox]{min-height:auto;width:16px;height:16px;accent-color:var(--teal);vertical-align:middle}
+dl{display:grid;gap:12px;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);padding:12px 0;margin:11px 0 16px}
+dd{font-size:21px;font-weight:600}
+article{padding:18px 22px;background:white;border:1px solid var(--line);border-radius:8px;margin:14px 0}
+#stage{display:grid;gap:10px;margin:18px 0 10px;grid-template-columns:repeat(var(--count),minmax(0,1fr))}
+figure{min-width:0;text-align:center}
+canvas{background:white;aspect-ratio:1;width:100%;border:1px solid #d8dfde;image-rendering:pixelated;cursor:zoom-in}
+article.zoom canvas{cursor:zoom-out}
+#bad,.minus{color:var(--rust)}.plus{color:var(--teal)}
+#ids{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#ids button{font-size:13px;padding:3px 9px;min-height:32px}
+#note{margin:8px 0;overflow-wrap:anywhere}#note:empty{display:none}
+#status{padding:0 3px;font-weight:550}
+#case{max-width:38ch}
+[hidden]{display:none!important}
+@media(max-width:800px){
+ main{padding:14px 14px 40px}h1{font-size:25px}article{padding:14px 10px}
+ dl,#stage{grid-template-columns:repeat(2,minmax(0,1fr))}#stage{gap:8px}
+ .line{gap:7px}figcaption{font-size:13px}
+}
+</style>
+<main>
+<header class="line split">
+<div><small>文選明朝　／　GJ 局所補修　・　ローカル検証用</small><h1 id="heading">一画の復元</h1></div>
+<nav id="groups" aria-label="比較する資料"></nav>
+</header>
+<p id="intro"></p>
+<dl id="stats"></dl>
+<section class="line split">
+<div class="line">
+<select id="filter" aria-label="結果の絞り込み"></select>
+<select id="script" aria-label="字種"><option value="all">全字種</option><option value="regular">一般</option><option value="cursive">崩し字候補</option></select>
+<input type="search" id="search" placeholder="GJ番号で検索" aria-label="GJ番号">
+<button id="reset">解除</button>
+</div>
+<div class="line"><label for="size">再描画</label><select id="size"></select><label><input type="checkbox" id="zoom"> 連動拡大</label></div>
+</section>
+<article id="card">
+<div class="line split">
+<div class="line"><h2 id="name"></h2><span id="case" class="muted"></span></div>
+<div class="line"><button id="prev">← 前の字</button><span id="position" aria-live="polite"></span><button id="next">次の字 →</button></div>
+</div>
+<div id="stage"></div>
+<p id="bad" role="status"></p>
+<div class="line split">
+<span id="status"></span>
+<span class="muted"><b class="plus">青緑は濃くなった部分</b>　<b class="minus">朱は薄くなった部分</b>　差分は強調表示</span>
+</div>
+<p id="note"></p>
+</article>
+<p id="empty" hidden>該当する補修候補はありません。絞り込みを解除すると候補一覧に戻ります。</p>
+<nav id="ids" aria-label="前後の候補"></nav>
+<p id="foot" class="muted"></p>
+<p class="muted">字形をクリックして拡大し、ポインターで表示位置を変えられます。左右の矢印キーで移動できます。</p>
+</main>
+<script>
+"use strict";
+const data=/*DATA*/{};
+const el=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString("ja-JP");
+const digits=n=>n.toFixed(1);
+function button(label,callback){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=callback;return b}
+function options(id,list){
+ const box=el(id);box.replaceChildren(...list.map(([value,name])=>new Option(name,value)));box.value=list[0][0];
+}
+function pressed(b,state){b.setAttribute("aria-pressed",String(state))}
+let key,group,selected=[],pos=0,stamp=0,panes=[],photo=null,center=[.5,.5];
+const s=()=>Number(el("size").value);
+const pair=row=>row.errors?.[data.sizes.indexOf(s())];
+const delta=row=>{const v=pair(row);return v?v[0]-v[1]:0};
+const amount=row=>{const v=pair(row);return v&&v[0]?delta(row)/v[0]:0};
+const term=data.model==="terminal";
+el("heading").textContent=data.title;
+document.title=data.title+" ｜ 文選明朝";
+options("size",data.sizes.map(n=>[String(n),n+" px"]));el("size").value="128";
+const tabs=Object.entries(data.groups).filter(([,g])=>g.rows.length).map(([k,g])=>{
+ const b=button(g.title,()=>start(k));b.dataset.key=k;el("groups").append(b);return b;
+});
+function start(k){
+ key=k;group=data.groups[k];tabs.forEach(b=>pressed(b,b.dataset.key===k));
+ el("intro").textContent=group.intro||(group.known?
+ "削除前の字形は補修時に伏せ、再描画した後で照合しました。比較用の原字には別書体の acgjm を使っています。":
+ "現行の定義に対する未判定の候補です。右の原字には書体差もあります。公開カタログに変更はありません。");
+ const stats=group.stats||[["評価対象",fmt(group.n)+" 字"],["補修した字",fmt(group.rows.length)+" 字"],
+ group.known?["改善 ／ 悪化",fmt(group.improved)+" ／ "+fmt(group.worse)]:["補修候補の割合",digits(100*group.rows.length/group.n)+"%"],
+ group.known?["全対象の濃淡誤差減",digits(100*group.gain)+"%"]:["判定","要確認"]];
+ el("stats").replaceChildren(...stats.map(([label,value])=>{
+   const a=document.createElement("div"),d=document.createElement("dt"),v=document.createElement("dd");
+   d.textContent=label;v.textContent=value;a.append(d,v);return a}));
+ el("foot").textContent=group.foot||"集計は128pxで、実際に輪郭を変更した候補のみ表示しています。評価対象からは枠外にはみ出した画像などを除きました。"+(group.known?"改善と悪化は画素ごとの濃淡の絶対誤差で区別します。":"検出値は正解確率を表しません。");
+ options("filter",[["all",term?"提案順":"検出値の高い順"],...(group.known?[["loss","悪化のみ"],["gain","改善のみ"],["best","改善率の高い順"],["same","変化なし"]]:[]),["id","GJ番号順"]]);
+ el("search").value="";el("script").value="all";filter();
+}
+function filter(stay=false){
+ const name=el("search").value.normalize("NFKC").trim().toUpperCase();
+ const sort=el("filter").value,script=el("script").value;
+ const chosen=stay&&selected[pos];
+ selected=group.rows.filter(r=>r.id.includes(name)&&(script==="all"||r.cursive===(script==="cursive"))&&
+ (sort!=="loss"||delta(r)<0)&&(sort!=="gain"||delta(r)>0)&&(sort!=="same"||delta(r)===0));
+ if(sort==="best") selected.sort((a,b)=>amount(b)-amount(a));
+ if(sort==="loss") selected.sort((a,b)=>delta(a)-delta(b));
+ if(sort==="id") selected.sort((a,b)=>a.id.localeCompare(b.id));
+ pos=Math.max(0,selected.indexOf(chosen));display();
+}
+function draw(){
+ if(!photo||!selected[pos])return;
+ const n=s(),zoom=el("zoom").checked,d=n/(zoom?2.8:1),[x,y]=center.map(c=>Math.min(n-d,Math.max(0,n*c-d/2)));
+ el("card").classList.toggle("zoom",zoom);
+ panes.forEach((c,j)=>{
+  const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(photo,j*n+x,(selected[pos].index%data.page)*n+y,d,d,0,0,c.width,c.height);
+ });
+}
+function display(){
+ const token=++stamp;
+ const item=selected[pos];photo=null;el("empty").hidden=!!item;el("card").hidden=!item;el("ids").replaceChildren();
+ if(!item)return;
+ el("name").textContent=item.id;
+ el("case").textContent=item.caption||((item.cursive?"崩し字候補":"一般")+"　検証群 "+(item.fold+1));
+ el("position").textContent=fmt(pos+1)+" / "+fmt(selected.length);
+ el("prev").disabled=!pos;el("next").disabled=pos===selected.length-1;
+ el("note").textContent=item.note||"";
+ const labels=group.labels||["補修前","補修案","濃淡差","原字 acgjm",...(group.known?["削除前の正解"]:[])];
+ const area=el("stage");area.style.setProperty("--count",labels.length);
+ panes=[];area.replaceChildren(...labels.map(label=>{
+  const f=document.createElement("figure"),c=document.createElement("canvas"),text=document.createElement("figcaption");
+  c.width=c.height=512;c.setAttribute("aria-label",label);
+  const point=event=>{const box=c.getBoundingClientRect();return [(event.clientX-box.left)/box.width,(event.clientY-box.top)/box.height]};
+  c.onclick=e=>{center=point(e);el("zoom").checked=!el("zoom").checked;draw()};
+  c.onpointermove=e=>{if(el("zoom").checked&&e.pointerType==="mouse"){center=point(e);draw()}};
+  text.textContent=label;f.append(c,text);panes.push(c);return f;
+ }));
+ const pic=new Image(),n=s();
+ el("bad").textContent="";
+ pic.onerror=()=>{if(token===stamp)el("bad").textContent="比較画像の読み込みに失敗しました。"};
+ pic.onload=()=>{if(token!==stamp)return;if(pic.naturalWidth!==n*labels.length||pic.naturalHeight<(1+item.index%data.page)*n){pic.onerror();return}photo=pic;draw()};
+ pic.src=key+"-"+n+"-"+Math.floor(item.index/data.page)+".png";
+ const v=pair(item);
+ el("status").textContent=item.status||(group.known?(delta(item)===0?"誤差に変化なし":(delta(item)>0?"誤差を削減 ":"誤差が増加 ")+digits(100*Math.abs(amount(item)))+"%"):"変更した濃淡の総量 "+digits(v[1]/255)+" 画素分");
+ const from=Math.max(0,Math.min(pos-4,selected.length-10));
+ selected.slice(from,from+10).forEach((r,i)=>{const b=button(r.id,()=>{pos=from+i;display()});pressed(b,from+i===pos);el("ids").append(b)});
+}
+function shift(d){if(selected[pos+d]){pos+=d;display()}}
+el("prev").onclick=()=>shift(-1);el("next").onclick=()=>shift(1);el("reset").onclick=()=>start(key);
+el("size").onchange=()=>filter(true);el("zoom").onchange=()=>{center=[.5,.5];draw()};
+el("filter").onchange=el("script").onchange=el("search").oninput=()=>filter();
+document.addEventListener("keydown",event=>{
+ if(["INPUT","SELECT","TEXTAREA"].includes(event.target.tagName)||event.altKey||event.ctrlKey||event.metaKey)return;
+ if(["ArrowLeft","ArrowRight"].includes(event.key)){event.preventDefault();shift(event.key==="ArrowLeft"?-1:1)}
+});
+start(tabs[0].dataset.key);
+</script>
+</html>

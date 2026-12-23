@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>追加画像の選び方 ｜ GJ 13サイズ比較</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#1d2829;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;--green:#136d62;--line:#d3d7cf;--rust:#af431a}
+header,main,footer{max-width:1100px;margin:0 auto;padding:0 26px}
+header{padding-top:22px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+small,label,footer{color:#546565;font-size:13px}
+h1{font-size:clamp(22px,2.7vw,30px);line-height:1.36;margin:4px 0 8px;letter-spacing:.02em}
+h2,p{margin:0}#cost{max-width:520px;font-size:14px}
+table{border-spacing:0;white-space:nowrap;font-size:14px}td,th{text-align:right;padding:4px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:#465556}th:first-child{text-align:left}
+td:nth-child(5){color:var(--green)}td:nth-child(6){color:var(--rust)}
+nav,.modes,.meta,.actions,.picks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{margin:20px 0 12px;border-block:1px solid var(--line);padding:12px 0;justify-content:space-between}
+button,input,select{font:inherit;line-height:1.4;border:1px solid #abb7b1;background:#fffefa;border-radius:5px;padding:6px 10px;color:inherit;min-height:35px}
+input{width:128px}select,button{cursor:pointer}button[aria-pressed=true],button:hover:not(:disabled){background:var(--green);border-color:var(--green);color:white}
+button:disabled{opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #af6531}
+#count{min-width:80px;text-align:center;font:14px ui-monospace,monospace}
+.meta{justify-content:space-between}.meta h2{font:600 24px ui-monospace,monospace}
+#kind{font-size:14px;color:#485d58}#status{background:#d7ebe2;color:#105b52;padding:3px 9px;border-radius:3px}
+#status.warn{background:#ffeadc;color:#983813}
+.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px auto}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;gap:4px;align-items:baseline}
+figcaption span{color:#506061;font-size:13px;text-align:right}
+canvas{width:100%;aspect-ratio:1;display:block;background:white;border:1px solid var(--line);image-rendering:pixelated;margin:6px 0}
+.result{font-size:14px;color:#19645b}.wrong{color:var(--rust)}
+.modes{font-size:14px}.swatch{width:12px;height:12px;display:inline-block;margin:0 5px;border-radius:2px}
+#legend{color:#425350}.bad{color:var(--rust)}.sub{font-size:14px;color:#435353}
+#pick{max-width:260px}#empty{padding:30px 0}footer{border-top:1px solid var(--line);margin-top:18px;padding-block:14px}
+footer p{margin-bottom:8px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:940px){header{grid-template-columns:1fr;gap:10px}#cost{max-width:none}table{max-width:570px}th,td{padding:3px 5px}}
+@media(max-width:680px){header,main,footer{padding-inline:12px}header{padding-top:12px}body{font-size:14px}
+nav{margin-top:12px}.picks,.actions{width:100%;justify-content:space-between;gap:5px}
+input{width:103px}button,select,input{padding:6px;font-size:13px}#pick{max-width:132px}
+th,td{font-size:12px;padding:3px 2px}.figures{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+figure:first-child{grid-column:1/-1;width:calc(50% - 4px);margin:auto}
+figcaption{flex-wrap:wrap;gap:1px;align-content:flex-start;min-height:45px}figcaption span{display:block;width:100%;text-align:left}figcaption span,.result{font-size:12px}#count{min-width:58px;font-size:13px}
+.meta h2{font-size:21px}#kind,#status{font-size:12px}.modes{gap:5px}.meta{gap:7px}#legend{font-size:13px;width:100%}}
+@media(max-width:365px){.picks{justify-content:flex-start}.actions{gap:4px}#pick{max-width:100px}#kind{width:100%}}
+</style>
+<header>
+<div><small>GJ ｜ 画像からの輪郭復元　／　13サイズ</small>
+<h1>追加画像の選び方で変わる字形</h1>
+<p id="cost"></p></div>
+<table aria-label="全13サイズの構造一致数"><thead><tr><th>区分</th><th>字数</th><th>固定</th><th>配分後</th><th>改善</th><th>悪化</th></tr></thead><tbody id="groups"></tbody></table>
+</header>
+<main>
+<nav aria-label="比較する文字">
+<div class="picks"><select id="filter" aria-label="結果"><option value="fixed">改善</option><option value="worse">悪化</option><option value="remaining">両方に差</option><option value="tiny">点の消失</option><option value="all">差のある全字</option></select>
+<select id="group" aria-label="区分"><option value="all">全区分</option><option value="kanji">一般字</option><option value="cursive">崩し字候補</option></select>
+<input id="query" type="search" placeholder="GJ番号" aria-label="GJ番号"></div>
+<div class="actions"><select id="pick" aria-label="字を選ぶ"></select>
+<button id="back" aria-label="前の字">←</button><span id="count"></span><button id="next" aria-label="次の字">→</button></div>
+</nav>
+<p id="empty" hidden>該当する文字がありません。条件やGJ番号を変えてください。</p>
+<section id="stage">
+<div class="meta">
+<div class="meta"><h2 id="name"></h2><span id="status"></span><span id="kind"></span></div>
+<div id="scales" class="actions" aria-label="サイズ"></div>
+</div>
+<div class="figures">
+<figure><figcaption><b>原字</b><span id="source"></span></figcaption><canvas></canvas><div id="delta" class="sub"></div></figure>
+<figure><figcaption><b>固定</b><span id="old"></span></figcaption><canvas></canvas><div id="first"></div></figure>
+<figure><figcaption><b id="strategy"></b><span id="fresh"></span></figcaption><canvas></canvas><div id="second"></div></figure>
+</div>
+<div class="modes"><button data-mode="guide">原字との差</button><button data-mode="fix">変更箇所</button><button data-mode="binary">白黒</button><button data-mode="tone">濃淡</button>
+<span id="legend"></span></div>
+<p id="other" class="sub"></p>
+</section>
+</main>
+<footer><p>各字の512px画像から出発し、追加するサイズを変えてOTFを生成しました。入力に使わなかったサイズも含め、16・20・24・28・32・40・48・64・96・128・192・256・512px で検査しています。片方でも差が出た字だけを収録し、差のあるサイズと全体確認用128pxを表示します。</p>
+<p>各欄の右上は追加画像のサイズです。構造一致は、濃度128以上の墨と囲みの領域が原字と一対一に重なることを表します。濃淡の重なりはIoUで示します。FreeTypeで実測した画像で、ブラウザの文字描画とは異なる場合があります。</p>
+<details><summary>ACGJ明朝の出典・利用条件</summary><pre>@@TERMS@@</pre></details></footer>
+<script>
+"use strict";
+@@CODE@@
+const data=@@DATA@@, samples=@@SAMPLES@@;
+const el=k=>document.getElementById(k), num=x=>x.toLocaleString("ja-JP");
+const [left,right]=data.trials;
+const per=t=>num(t.count)+"枚・"+num(t.pixels)+"画素";
+el("cost").textContent=(right.policy==="pixels"?"追加分の総画素数を同じ上限に設定。":"平均"+right.budget+"枚ずつ追加。")+" 固定は"+per(left)+"、"+(right.policy==="pixels"?"画素数を配分した場合は":"枚数を配分した場合は")+per(right)+"。";
+el("strategy").textContent=data.names[1];
+for(const r of data.groups){
+  const t=el("groups").insertRow();
+  for(const v of [r.name,r.n,r.before,r.after,r.gains,r.losses]){
+    const c=t.children.length?t.insertCell():t.appendChild(document.createElement("th"));
+    c.textContent=typeof v==="number"?num(v):v;
+  }
+}
+const params=new URLSearchParams(location.hash.slice(1));
+if(params.has("result"))el("filter").value=params.get("result");
+if(!el("filter").value)el("filter").value="fixed";
+if(params.has("gj")){
+  el("query").value=params.get("gj");el("filter").value="all";
+}
+let list=[], selected=-1, mode="guide", scale=0, sequence=0;
+const g='<i class="swatch" style="background:#007969"></i>',r='<i class="swatch" style="background:#c64523"></i>';
+async function draw(row,size) {
+  const seq=++sequence, s=size.px,area=s*s;
+  const raw=atob(samples[row.index+"_"+s]);
+  const stream=new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("deflate"));
+  const pixels=new Uint8Array(await new Response(stream).arrayBuffer());
+  if(seq!==sequence)return;
+  if(pixels.length!==3*area)throw Error("Invalid image size");
+  document.querySelectorAll("canvas").forEach((canvas,k)=>{
+    canvas.width=canvas.height=s;
+    const ctx=canvas.getContext("2d"),img=ctx.createImageData(s,s);
+    for(let j=0;j<area;j++)img.data.set([...colors(pixels,j,area,k,mode),255],4*j);
+    ctx.putImageData(img,0,0);
+  });
+  el("stage").dataset.rendered=row.name+"_"+s;
+}
+function show(){
+  const row=list.find(x=>x.index===selected);
+  el("stage").hidden=!row;el("empty").hidden=!!row;
+  el("count").textContent=row?(list.indexOf(row)+1)+" / "+list.length:"0 件";
+  el("pick").disabled=!row;el("back").disabled=el("next").disabled=list.length<2;
+  if(!row){++sequence;return}
+  el("stage").removeAttribute("data-rendered");
+  el("pick").value=selected;
+  el("name").textContent=row.name;
+  el("kind").textContent=row.cursive?"崩し字候補":"一般字";
+  el("status").textContent={fixed:"改善",remaining:"両方に差",worse:"悪化"}[bucket(row)];
+  el("status").className=row.fail.length?"warn":"";
+  el("scales").replaceChildren();
+  const region=row.sizes.find(x=>x.px===scale)||row.sizes[0];
+  for(const v of row.sizes){
+    const b=document.createElement("button");
+    b.textContent=v.px+"px";b.setAttribute("aria-pressed",v===region);
+    b.onclick=()=>{scale=v.px;show()};el("scales").append(b);
+  }
+  el("source").textContent="ACGJ明朝　"+region.px+"px";
+  for(const [i,field] of ["old","fail"].entries()){
+    const sizes=row[field+"_inputs"].slice().sort((a,b)=>a-b);
+    el(i?"fresh":"old").textContent=sizes.length?"＋"+sizes.join("・")+"px":"追加なし";
+    const stat=region.scores[i],box=el(i?"second":"first");
+    box.className="result"+(stat.bad?" wrong":"");
+    box.textContent=(stat.overflow?"枠外":stat.bad?labelOf(stat):"構造一致")+"　IoU "+stat.iou.toFixed(4);
+  }
+  el("delta").textContent="2案の白黒差　"+region.delta+"画素";
+  el("other").textContent=["固定","配分後"].map((t,i)=>{
+    const fails=i?row.fail:row.old;
+    return t+"　"+(fails.length?fails.join("・")+"pxに差":"13サイズ一致");
+  }).join("　／　");
+  el("legend").innerHTML={guide:"原字に対して"+g+"墨が不足"+r+"墨が過剰",fix:"固定から"+g+"増えた墨"+r+"減った墨",tone:"FreeTypeの濃淡",binary:"濃度128以上を黒に変換"}[mode];
+  for(const b of document.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",b.dataset.mode===mode);
+  draw(row,region).catch(()=>{el("delta").textContent="画像の展開に失敗しました"});
+}
+function refresh(){
+  const group=listOf(data.rows,el("group").value,el("query").value);
+  list=listOf(group,el("filter").value,"");
+  el("pick").replaceChildren(...list.map(x=>new Option(x.name,x.index)));
+  selected=position(list,selected,0);scale=0;show();
+}
+function step(dir){selected=position(list,selected,dir);scale=0;show()}
+el("filter").onchange=el("group").onchange=refresh;
+el("query").oninput=()=>{if(el("query").value)el("filter").value="all";refresh()};
+el("pick").onchange=()=>{selected=Number(el("pick").value);scale=0;show()};
+el("back").onclick=()=>step(-1);el("next").onclick=()=>step(1);
+for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>{mode=b.dataset.mode;show()};
+document.addEventListener("keydown",e=>{
+ if(e.target.matches("input,select")||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}
+});
+refresh();
+</script>
+</html>
