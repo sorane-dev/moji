@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
+<link rel="icon" href="data:," />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>文選明朝 フィットギャップ監査ビューア</title>
 <style>
@@ -661,7 +662,7 @@
   .site-footer a { color: inherit; }
 
   /* Optional compiled GJ comparison in a static Mincho archive. */
-  #gjReview[hidden], #gjLive[hidden], #gjEdition[hidden], #weightNav[hidden] { display:none; }
+  #gjReview[hidden], #gjLive[hidden], #gjEdition[hidden], #weightNav[hidden], #compareNav[hidden], #compareGlyph[hidden], #compactNav[hidden], #compactGlyph[hidden] { display:none; }
   .gj-controls, #gjReview { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   #gjReview { margin:0 0 12px; padding:10px 14px; border:1px solid var(--border); background:var(--surface);
     border-radius:var(--radius); justify-content:space-between; }
@@ -742,6 +743,8 @@
         <a id="styleLinkMincho" class="style-tab" href="./">文選明朝</a>
         <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選ゴシック</a>
       </div>
+      <a id="compactNav" class="home-link" href="./compact/?version=old" hidden>軽量版・画面版</a>
+      <a id="compareNav" class="home-link" href="./compare/" hidden>Duo・KAGE 可変比較</a>
       <a id="weightNav" class="home-link" href="./weights/" hidden>試作のウェイト見本</a>
       <a class="home-link" href="./mixed/">明朝体の全件比較</a>
       <a id="studioNavLink" class="home-link" href="../kage-editor/" target="_blank" rel="noopener">文選箱 ↗</a>
@@ -884,6 +887,8 @@
         </div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
+        <a id="compareGlyph" class="home-link" hidden>この字の可変比較 ↗</a>
+        <a id="compactGlyph" class="home-link" hidden>ヒントの比較 ↗</a>
         <button id="modalPrevBtn" type="button">← 前</button>
         <span id="modalIdxLabel" class="mono subtitle"></span>
         <button id="modalNextBtn" type="button">次 →</button>
@@ -1408,7 +1413,21 @@
     el('gjFaces').classList.remove('busy');
     el('gjLoad').textContent='';
   }
+  function linkToComparison(d) {
+    if (!d || el('compareNav').hidden) return;
+    const a=el('compareGlyph');
+    a.hidden=d.source==='acgjm' && d.gid===1;
+    const tip=el('compactGlyph');
+    tip.hidden=a.hidden || el('compactNav').hidden;
+    tip.href='./compact/?'+new URLSearchParams({
+      key:d.source+':'+d.gid, w:el('gjWeight').value, px:24, version:'old'
+    });
+    a.href='./compare/?'+new URLSearchParams({
+      key:d.source+':'+d.gid, w:el('gjWeight').value, px:128
+    });
+  }
   function updateGjWeight() {
+    linkToComparison(state.detail);
     const w=el('gjWeight').value;
     el('gjValue').textContent=el('gjOldWeight').textContent=el('gjNewWeight').textContent=w;
     el('gjOld').style.fontWeight=el('gjNew').style.fontWeight=w;
@@ -2492,6 +2511,7 @@
     if (!d) return;
 
     showGjDetail(d);
+    linkToComparison(d);
     el('modalChar').textContent = d.is_pua ? '' : d.ch;
     el('modalTitleIds').textContent = `${d.kage_name} · ${d.cp}${d.ref_name !== d.kage_name ? ' · ' + d.ref_name : ''}`;
     const aiLabel = d.match_kind === 'ai_jgj_high'
@@ -3104,6 +3124,10 @@
     }
 
     state.meta = meta;
+    if (STYLE !== 'gothic' && meta.fit_compare?.version === 1) {
+      el('compareNav').hidden=false;
+      el('compactNav').hidden=!meta.fit_compare.compact;
+    }
     if (meta.weight_preview?.version === 1) {
       const target = STYLE === 'gothic' ? 'Gothic' : 'Mincho';
       if (meta.weight_preview.styles?.includes(target)) {
