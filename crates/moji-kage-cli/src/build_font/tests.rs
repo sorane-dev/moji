@@ -2229,6 +2229,15 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
         );
         assert!((parse_font_revision_from_version_str("bunsen-v0.2.0").unwrap() - 0.2).abs() < 1e-6);
         assert!((parse_font_revision_from_version_str("Version 1.0.0").unwrap() - 1.0).abs() < 1e-6);
+        for (label, revision) in [
+            ("Version 0.9.0", 0.900),
+            ("bunsen-v0.10.0", 0.910),
+            ("Version 0.10.1", 0.911),
+            ("Version 0.11.0", 0.920),
+            ("Version 0.100.0", 0.999),
+        ] {
+            assert!((parse_font_revision_from_version_str(label).unwrap() - revision).abs() < 1e-6);
+        }
         assert_eq!(parse_font_revision_from_version_str("invalid"), None);
     }
 

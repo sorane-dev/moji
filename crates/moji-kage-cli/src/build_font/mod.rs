@@ -636,6 +636,11 @@ pub fn parse_font_revision_from_version_str(version_str: &str) -> Option<f64> {
         let patch: u32 = pat_s.and_then(|p| p.parse().ok()).unwrap_or(0);
         let rev = if minor < 10 {
             major as f64 + (minor as f64) * 0.1 + (patch.min(99) as f64) * 0.001
+        } else if major == 0 {
+            // v0.9.0 shipped as 0.900. Keep later 0.x revisions above it,
+            // leaving one digit for patch releases until the 1.0 boundary.
+            let code = (900 + (minor.min(19) - 9) * 10 + patch.min(9)).min(999);
+            f64::from(code) * 0.001
         } else {
             major as f64 + (minor.min(999) as f64) * 0.001
         };

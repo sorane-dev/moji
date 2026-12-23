@@ -16,7 +16,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [moji の文字検索](https://moji.sorane.dev/search) · [康熙 214 部首一覧](https://moji.sorane.dev/radicals) · [文字列チェック・縮退プレビュー](https://moji.sorane.dev/check) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [文選箱（Web 版 KAGE エディター）](https://moji.sorane.dev/kage-editor/)
 
-このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。配布する文選明朝・文選ゴシックのフォントバイナリ（`.otc` / `.otf` / `.ttf` / `.woff2`）は **SIL Open Font License 1.1（Reserved Font Name なし）** で提供します（[OFL.txt](OFL.txt)）。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
+このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。文選明朝・文選ゴシックのPan-CJK版と二面版のGJは [SIL Open Font License 1.1](OFL.txt) です。文選明朝二面版のMJには [IPAフォントライセンスv1.0](https://moji.or.jp/mojikiban/font/) が適用されます。上流の予約名と著作権表示は各ZIP内の通知を参照してください。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 
 ## 公開サイトのデプロイ
 
@@ -24,9 +24,22 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 公開ページは `site/public/` に置き、IPAmj・acgjm 全件（公式 + AI補完 `2,706` 字）フィットギャップ監査ビューア（`/fit-gap/`、詳細画面から文選箱へのワンクリック編集遷移対応）・文選箱（Web 版 KAGE エディター、`/kage-editor/`・`/bunsenbako` 転送）・導出精度レポート（`/kage-editor/report.html`）が配信されます。ローカルでも `scripts/build_fit_gap_site.sh` で静的データを生成したうえで `moji-kage serve --static-dir site/public`、`moji-kage serve --audit-dir ... --editor-dist site/public/kage-editor`、または `npx wrangler dev --config site/wrangler.jsonc` で同じページと遷移を確認できます。`/_moji/health` で配信中のコミットを確認できます。
 
-## フォント配布（文選明朝・文選ゴシック Pan-CJK）
+## フォント配布（文選明朝・文選ゴシック）
 
-[GitHub Releases](https://github.com/sorane-dev/moji/releases) から、Unicode 18.0.0 全漢字（Ext A〜J `102,999` 字）・CJK 補助ブロック（`787` 字）・互換異体字 SVS（`1,002` 件）・IVD 全 6 コレクション（`29,642` 件）・行政事務標準文字 Plane-16 PUP（`9,421` 字）を 3 フェイス構成（`MJ` + `GJ` + `EX`、計 `125,902` グリフ）に収録した Static Regular OTC・Variable `CFF2` (`wght` 300–700) OTC・WOFF 2.0 + CSS バンドルを **SIL Open Font License 1.1（Reserved Font Name なし / [OFL.txt](OFL.txt)）** で配布しています。`v0.9.0` では Static Mincho 中抜き修正（Step 0 / `0:94:*` 脱落解消）・`moji KAGE Studio` の **「文選箱 (Bunsenbako)」** 刷新（Wave 1）・仮名／変体仮名／半角カタカナ品質向上（Wave 2 / `kana_chain_smooth=1.0`・`kana_dense_damp=0.4`・仮名 5 パッチ追加で公開パッチ累計 **279 件**、変体仮名 P0 `318 -> 21` / 片仮名・半角片仮名 P0 `0`）・`moji-kage-ai` 刷新＆ `gj-catalog.json` 研磨（Wave 3 / **`GJ-2026-12-21.1`**: **`P0 5 -> 0 (0.0%)`**・`HighConfidence` **`2,692 / 2,709 (99.4%)`**・`CLEAN` **`2,283 (84.3%)`**・平均自然さ **`0.9902`**）を実施し、70,204 字フル監査 P0 **`4,995 -> 2,781 (-44.3%)`**・`intrinsic-audit` Mincho **`92.53`** / Gothic **`93.94`**（`weight_mono=64/64`・`vf_compat=64/64`）を達成しました。`v0.8.0` 以前の 4 本柱改善・`mincho-v10-bunsen`・`gothic-v7-bunsen`・CFF1/CFF2 VF 圧縮・GPOS・7 軸品質ゲートを標準継承しています。再現ビルドとリリースパッケージの生成手順は次の通りです。
+[文選 v0.10.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) は、通常版（Regular 400）と可変版（wght 300〜700）を収録しています。
+
+| 用途 | パッケージ | 内容 |
+| --- | --- | --- |
+| IPAmj明朝の字形を使いたい | [文選明朝 二面版](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip) | MJ・GJの独立したOTF。EXは含みません。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1です。[見本](scripts/glyph_lab/samples/bunsen-mincho-duo.png) |
+| 広く漢字を使いたい | [Pan-CJK版の明朝・ゴシック](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) | 各書体ともMJ・GJ・EXの3面。デスクトップ用OTCとWeb用WOFF2をSIL OFL 1.1で提供します。 |
+
+Pan-CJK版はUnicode 18.0.0の漢字102,999字、補助ブロック787字、SVS 1,002件、IVDの全6コレクション29,642件に対応します。GJ面の私用符号は利用先と対応表を合わせてください。二面版はIPAmj明朝006.01の収録範囲を基にし、Moji_JohoのIVSを8件補いました。
+
+[導入手順・評価結果・再ビルド方法](scripts/glyph_lab/RELEASE.md) に、編集用データと学習済みモデルの入手先をまとめました。ソースZIPからのフォント再生成にはGPUは不要です。
+
+### 旧版 v0.9.0 をKAGEからビルドする場合
+
+次のコマンドは旧版の手順です。v0.10.0の再生成にはリリースの `Sources` を使います。
 
 ```sh
 scripts/build_bunsen_fonts.sh --style mincho --set pancjk --format otf --pack-otc --woff2 --finish book --finish-feet --finish-crossbar --version-str "Version 0.9.0" --out /tmp/stage24

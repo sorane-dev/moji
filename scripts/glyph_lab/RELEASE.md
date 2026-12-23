@@ -1,0 +1,149 @@
+# 文選 v0.10.0 を使う
+
+[GitHub Release](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) には二つの構成があります。IPAmj明朝に近い字形と行政事務標準文字を使う場合は「文選明朝 二面版」を、拡張漢字やゴシック体も必要な場合は「Pan-CJK版」を選びます。
+
+## 文選明朝 二面版
+
+[二面版をダウンロード（260 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip)
+
+1. ZIPをすべて展開し、`specimen.html` をブラウザで開きます。5つの数字を選ぶと、同梱の可変フォントから描画した本文、MJの異体字、GJの見本が切り替わります。インストールも通信も不要です。
+2. `MJ/` と `GJ/` から1本ずつ選び、OSのフォント管理画面でインストールします。太さを変えるには `-VF.otf` を、可変フォント非対応のアプリでは通常版を使います。同じ面の通常版と可変版を一緒に入れると、アプリによっては選べません。
+3. アプリを再起動して「文選明朝 二面版 MJ」を指定し、代替フォントに「文選明朝 GJ」を選びます。文選明朝 Pan-CJK v0.10.0 とGJのファイルは共通です。GJをすでに導入した環境ではMJだけを追加できます。
+
+![文選明朝 二面版の標準ウェイト。博と聚の異体字と、行政事務標準文字を並べた見本](samples/bunsen-mincho-duo.png)
+
+| 面 | 指定名 | 表示字形 | 字母と配布条件 |
+| --- | --- | ---: | --- |
+| MJ | Bunsen Mincho Duo MJ | 61,349 | [IPAmj明朝 006.01](https://moji.or.jp/mojikiban/font/) の派生フォント。IPAフォントライセンスv1.0 |
+| GJ | Bunsen Mincho GJ | 9,420 | [追加文字行政事務標準明朝](https://www.digital.go.jp/policies/local_governments/character-specification) の派生フォント。SIL Open Font License 1.1 |
+
+EXは含みません。二面を独立したOTFで配布し、ライセンスと出典も面ごとに収録します。MJの原版は `MJ/Original/ipamjm00601.zip` に、置き換え方は `MJ/REPLACE.txt` にあります。MJの派生ファイルを再配布する際は、同梱のライセンス第3条を確認してください。[二面版の編集用データ（959 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-Sources-v0.10.0.zip) には追加の開発ファイルも収録しています。
+
+MJは元のグリフ順、字幅、縦組みの原点と文字の対応を維持し、ヒンティングを外して三次曲線で再構成しました。もとの66,055通りの符号列に加え、[IVD 2026-08-03](https://www.unicode.org/ivd/data/2026-08-03/) の Moji_Joho に登録され、元のフォントに対応する字形がある8件を指定できるようにしました。`MJ/Moji_Joho.tsv` の `added` 列で確認できます。これで同コレクション全11,392件を収録します。
+
+## Pan-CJK版
+
+各書体にMJ・GJ・EXの3面があります。通常版はRegular 400、可変版の `wght` は300〜700で既定値が400です。メニューにLight、Regular、Medium、SemiBold、Boldを登録しています。デスクトップ版は展開したOTCをインストールし、目的の面を選んでください。
+
+| 書体 | 通常版 | 可変版 | Web用（両方） | 編集用ソース |
+| --- | ---: | ---: | ---: | ---: |
+| 文選明朝 | [145 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-PanCJK-OTC-v0.10.0.zip) | [319 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-PanCJK-VF-OTC-v0.10.0.zip) | [411 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-PanCJK-WOFF2-v0.10.0.zip) | [709 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-PanCJK-Sources-v0.10.0.zip) |
+| 文選ゴシック | [100 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenGothic-PanCJK-OTC-v0.10.0.zip) | [251 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenGothic-PanCJK-VF-OTC-v0.10.0.zip) | [318 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenGothic-PanCJK-WOFF2-v0.10.0.zip) | [533 MiB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenGothic-PanCJK-Sources-v0.10.0.zip) |
+
+Web用はCSSと分割したWOFF2一式です。各書体とも1ウェイト構成につきMJ 19ファイル、GJ 1ファイル、EX 19ファイルを使用します。通常版と可変版で合計78ファイルです。展開したディレクトリで次を実行して [見本を開きます](http://127.0.0.1:8080/specimen.html)。本文を書き換えたり、縦書きや太さを試したりできます。
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+明朝の組み込み例です。ゴシックの場合は `mincho` を `gothic` に置き換えます。
+
+```html
+<link rel="stylesheet" href="./bunsen-mincho-pancjk.css">
+<p class="bunsen-mincho-pancjk">通常版の本文</p>
+<p class="bunsen-mincho-pancjk-vf" style="font-weight:550">可変版の本文</p>
+```
+
+各書体で125,895枠のうち、表示字形は125,888、空白は4、欠字表示用の `.notdef` は3です。数には異体字と縦組みの字形を含みます。二面版の表示字形70,769も同じ数え方です。両版とも、GJの私用符号は文書の交換先で同じ対応表が必要です。
+
+| 面 | 文選明朝 | 文選ゴシック |
+| --- | --- | --- |
+| MJ | v0.9.0のKAGE由来65,466字形。MJ059401はGlyphWikiから再描画 | v0.9.0の38,249字形。MJ059401を再描画し、Noto Sans CJK JPから27,217字形 |
+| GJ | 追加文字行政事務標準明朝の9,420字形。先行検証した2,709字を含む | 旧版5,837字形と、明朝からゴシックに変換した3,583字形。このうち5字のにすい・さんずいを同じGJ面の部品で補正 |
+| EX | 旧版46,169字形とNoto Serif CJK JPの4,832字形 | 旧版45,718字形とNoto Sans CJK JPの5,283字形 |
+
+Pan-CJK版のフォントはすべて [SIL OFL 1.1](../../OFL.txt) です。IPAmj明朝の輪郭は含みません。個別の出典は `sources.tsv`、上流の著作権表示と予約名は `NOTICE.txt` と `LICENSES/` を参照してください。いずれも独自の改変版です。
+
+## 確認したことと残る課題
+
+- 通常版と可変版の収録内容をHarfBuzzで全符号列について横組みと縦組みで照合し、OpenType SanitizerとFreeTypeでも検査しました。Pan-CJK版で照合した基準はv0.9.0、二面版のMJはIPAmj明朝です。
+- 可変版は全表示字形について300〜700の整数401点で、FreeTypeが読んだ輪郭の交差や向きの異常を検査しました。各書体50,481,088点、二面版はGJの共通分を含めて28,378,369点です。登録した5段階で輪郭の黒い面積が増え、24px・128pxで空にならないことも確認しました。整数間の全ての位置や、全アプリでの表示は未検証です。
+- 二面版MJの標準ウェイトは、元の字形とのグレースケールIoUの平均が24pxで0.9858、128pxで0.9942でした。128pxで同じに見える異体字の組は元から4組あり、再構成後に新たに同じになった組は0でした。
+- GJ明朝9,420字形と追加文字行政事務標準明朝の比較では、24pxの平均IoUが旧版0.6111から0.9893、128pxは0.5756から0.9977になりました。いずれもFreeTypeでヒントなし、同じ原点で比較した値です。字形の忠実度を表す測定で、可読性や公的な適合性は評価しません。
+- 400字形のサンプルに基づく別の品質指標 `intrinsic-audit` は、明朝GJで93.45から87.90に下がりました。小さい文字や複雑な文字の読みやすさは引き続き確認が必要です。ゴシック変換3,583字形は、全件照合できる正解のゴシック字母がありません。
+- Pan-CJKのMJは同じ親文字に属する16,962組を比較しました。128pxで同じに見える組は明朝49組、ゴシック13組です。`QA/MJ-variants.json` に記録しています。人名の字形が重要な場合は、必要な文字を原資料と照合してください。
+- 1刻みで見ると、黒い面積がわずかに減る箇所や、太くしても小サイズで差が出にくい字形があります。`QA/*-weights.json` の `flags` と `review` が該当箇所です。`QA/` には抜き取り検査と比較結果も収録しています。
+
+## 配布物を検証する
+
+ZIPと同じ場所に [SHA256SUMS.txt](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/SHA256SUMS.txt) を置き、ダウンロードしたファイルを検証します。展開後は各ディレクトリ内の `SHA256SUMS.txt` で中身も検証できます。
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS.txt
+```
+
+[release-manifest.json](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/release-manifest.json) はスキーマ2です。`archives` が11個のZIP、`fonts` が配布用フォントの一覧、`editions` が書体と面ごとの来歴・検査結果です。`coverage` はPan-CJK版を集計しています。GitHubが自動生成するソースアーカイブには編集用の字母と学習済みモデルは含まれません。
+
+## 編集用ソースからフォントを再生成する
+
+ファイル名に `Sources` の付いたZIPを展開してその中で実行します。Python 3.12とfontTools 4.69.1を使います。学習と再ビルドは独立しており、ここではGPUや外部の原資料を用意する必要はありません。
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+二面版のOTFを4本生成する場合
+
+```sh
+python rebuild.py Duo/MJ --out build
+python rebuild.py Mincho/GJ --out build
+```
+
+Pan-CJK版の通常・可変OTFとOTCを生成する場合。ゴシックは `Mincho` を `Gothic` に変更します。
+
+```sh
+python rebuild_collection.py Mincho --out build
+```
+
+`recipe.json` にあるハッシュと一致しない場合は停止します。輪郭を変更した場合は `rebuild.py` または `rebuild_collection.py` の `--edited` を使います。表示名、上流の予約名とライセンスは別途確認してください。通常版と可変版を全3構成で再生成して配布用バイナリとSHA-256が一致することを確認しています。
+
+## 開発・評価用の資産
+
+[学習済みモデル（18 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/Bunsen-Models-v0.10.0.zip) にはBurnのチェックポイント10本、学習パラメータ、損失の履歴と用途を収録しています。探索用の比較モデルも含みます。各実験の入力コーパスは含みません。[実験の概要](README.md) と [MJの試作・学習手順](PAN_MJ.md) を参照してください。
+
+```sh
+cargo build --release --locked -p moji-kage-cli --bin moji-kage
+cargo build --release --locked -p moji-kage-ai-cli --example glyph_motion
+```
+
+以下は原資料から作業した開発者向けの流れです。実験用の原資料、作業ディレクトリと照合記録が別途必要です。配布済みソースからの再生成は前節のみで完結します。
+
+1. 明朝・ゴシックの採用候補は `pan_master.py` で由来とダイジェストを照合し、各面を `pan_publish.py` でコンパイルします。ゴシックの補正は `pan_gothic_direct.py` と `pan_gj_radicals.py` です。通常版と可変版ごとに `moji-kage pack-otc` でMJ・GJ・EXの順にまとめます。
+2. 独立した二面版MJは `duo_master.py` の `setup`、`trace`、`weights` から開始します。ウェイト推定には `lab2/motion/projected/epoch-026.bpk` を使い、`pan_axis.py` と `pan_repair.py` で変位を検査・調整します。`duo_compile.py` の `layout` が異体字指定と組版情報を準備し、`compile` がOTFを生成します。
+3. `pan_certify.py` で各面の通常版と可変版を検査します。二面版MJは初回の検査を `initial-check/Duo/MJ` に保存し、`duo_fix.py` で交差が検出された29字を補正しました。再コンパイル後に `checked/Duo/MJ` へ全件再検査し、`duo_regression.py` で差分の範囲を検証します。
+4. `pan_release_qa.py` が従来版・参照書体との比較、書体名、ライセンス表記、組版、OTS検査と抜き取り評価を実行します。`pan_webfonts.py` で分割配信し、`pan_browser.py` でCSSとWOFF2の全組を確認します。二面版のオフライン見本は `duo_specimen.py` から生成します。
+5. `pan_sources.py`、`pan_bundle.py` と `pan_models.py` が配布物を作成し、`pan_release_manifest.py` が全ZIPを再度読み、ハッシュ、面の組み合わせ、出典ファイル、コンパイラ、モデルと配布物の対応を検査します。
+
+最終段階の実行例です。`src` には作業済みの `switch-book`、`stage` には `masters`、`compiled`、`checked` などがあるリリース作業場所を指定します。`cli`、`ots`、`oldvf` はビルド済みの `moji-kage`、`ots-sanitize`、旧版明朝の可変OTCです。GJの照合に先立って明朝を検査します。
+
+```sh
+lab=scripts/glyph_lab
+for style in Mincho Gothic Duo
+do
+  python "$lab/pan_release_qa.py" "$src" "$stage" "$cli" "$ots" "$style" --baseline "$oldvf"
+done
+for style in Mincho Gothic
+do
+  python "$lab/pan_webfonts.py" "$stage/compiled" "$stage/web" "$cli" "$style"
+done
+python "$lab/pan_browser.py" "$stage/web"
+mkdir -p "$stage/web/Duo"
+python "$lab/duo_specimen.py" "$stage" "$stage/web/Duo/specimen.html"
+for style in Mincho Gothic Duo
+do
+  python "$lab/pan_sources.py" "$src" "$stage" "$style"
+  python "$lab/pan_bundle.py" "$src" "$stage" "$style"
+done
+python "$lab/pan_models.py" "$src" "$stage"
+python "$lab/pan_release_manifest.py" "$stage/out" \
+  --previous "$src/source/release-manifest.json" --commit "$(git rev-parse HEAD)"
+```
+
+GitHubの公開物と照合する場合は、GitHub CLIで取得したリリースのJSONを `--remote` に渡します。
+
+```sh
+gh api repos/sorane-dev/moji/releases/tags/bunsen-v0.10.0 > "$stage/github-release.json"
+python "$lab/pan_release_manifest.py" "$stage/out" --remote "$stage/github-release.json"
+```

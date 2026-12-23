@@ -46,8 +46,13 @@ def scan(root, style, group, variable):
     info = read(font.with_suffix(".json"))
     if info["sha"] != digest(font) or info["plan"] != digest(path):
         raise ValueError("wrong edition")
+    compare_files(path, font, sources(root)[style], style, group, variable, font.with_suffix(".variants.json"))
+
+
+def compare_files(path, font, previous, style, group, variable, output):
+    """Compare a final font without staging it as an older study build."""
     groups = families(read(path)["rows"])
-    prev = ft.Face(str(sources(root)[style]), index=GROUPS.index(group))
+    prev = ft.Face(str(previous), index=GROUPS.index(group))
     f = ft.Face(str(font))
     if variable:
         f.set_var_design_coords([400])
@@ -75,15 +80,15 @@ def scan(root, style, group, variable):
                 if detail["after"][0] > 0.995 and detail["before"][0] < 0.99:
                     collapsed.append(r)
     report = dict(
-        font=info["sha"],
-        reference=digest(sources(root)[style]),
+        font=digest(font),
+        reference=digest(previous),
         groups=len(groups),
         tested=len(tested),
         same128=exact,
         changed=near,
         collapsed=collapsed,
     )
-    store(font.with_suffix(".variants.json"), report)
+    store(output, report)
     print(
         "variants",
         style,
