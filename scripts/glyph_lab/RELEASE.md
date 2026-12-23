@@ -1,5 +1,7 @@
 # 文選 v0.10.0 を使う
 
+二面版に[可変OTCを72.31 MBにした v0.11.0](COMPACT.md) が加わりました。以下にv0.10.0の手順を残します。
+
 [GitHub Release](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) には二つの構成があります。IPAmj明朝に近い字形と行政事務標準文字を使う場合は「文選明朝 二面版」を、拡張漢字やゴシック体も必要な場合は「Pan-CJK版」を選びます。
 
 ## 文選明朝 二面版

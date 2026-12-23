@@ -52,13 +52,13 @@ def digest(path):
     return h.hexdigest()
 
 
-def relocate(stream, length, old_base, new_base, sink=None):
+def relocate(stream, length, old_base, new_base, sink=None, *, signature=b"OTTO"):
     """Stream one face and require every table to stay in its own region."""
     require(length >= DIRECTORY.size and length % 4 == 0, "invalid face length")
     header = stream.read(DIRECTORY.size)
     require(len(header) == DIRECTORY.size, "truncated sfnt")
     magic, n, *_ = DIRECTORY.unpack(header)
-    require(magic == b"OTTO" and 0 < n < 4096, "expected an OpenType CFF font")
+    require(magic == signature and 0 < n < 4096, "unexpected OpenType outline format")
     size = TABLE.size * n
     records = bytearray(stream.read(size))
     require(len(records) == size and DIRECTORY.size + size <= length, "short table directory")

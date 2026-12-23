@@ -36,7 +36,9 @@ def gj_characters(sources):
     return text
 
 
-def draw_proof(dest, style, key, sources):
+def draw_proof(dest, style, key, sources, variant=None):
+    mj_family = MJ_FAMILY if not variant else f"Bunsen Mincho Duo {variant} MJ"
+    gj_family = GJ_FAMILY if not variant else f"Bunsen Mincho {variant} GJ"
     import cairo
     import gi
 
@@ -54,7 +56,7 @@ def draw_proof(dest, style, key, sources):
 
     def shape(text, size, weight):
         d = Pango.FontDescription()
-        d.set_family(MJ_FAMILY)
+        d.set_family(mj_family)
         d.set_absolute_size(size * Pango.SCALE)
         if style == "variable":
             d.set_variations("wght=" + str(weight))
@@ -95,7 +97,8 @@ def draw_proof(dest, style, key, sources):
         c.line_to(1170, y + 0.5)
         c.stroke()
 
-    draw(50, 53, "文選明朝　二面版", 46)
+    title = {"Compact": "文選明朝　二面版　軽量版", "Screen": "文選明朝　二面版　画面版"}
+    draw(50, 53, title.get(variant, "文選明朝　二面版"), 46)
     draw(876, 55, "MJ  +  GJ   /   OTC", 26, shade="accent")
     line(101)
     draw(50, 132, "太さ", 21, shade="muted")
@@ -122,14 +125,14 @@ def draw_proof(dest, style, key, sources):
         segments = draw(175, y, "春の光、海へ " + mj + " " + gj, 65, weight)
         print(style, weight, "fallback", len(segments))
         used = {a for t, a in segments}
-        require(used == {MJ_FAMILY, GJ_FAMILY}, f"wrong fallback {used}")
-        require("".join(t for t, a in segments if a == GJ_FAMILY).strip() == gj, "unexpected GJ run")
+        require(used == {mj_family, gj_family}, f"wrong fallback {used}")
+        require("".join(t for t, a in segments if a == gj_family).strip() == gj, "unexpected GJ run")
         # Force a transition from MJ to GJ and back around every private-use character.
         for start in range(0, len(letters), 64):
             chunk = letters[start : start + 64]
             text = "明" + "明".join(chunk) + "明"
             _, spans = shape(text, 24, weight)
-            expected = [(ch, MJ_FAMILY if ch == "明" else GJ_FAMILY) for ch in text]
+            expected = [(ch, mj_family if ch == "明" else gj_family) for ch in text]
             require(spans == expected, f"fallback mismatch at {start} wght={weight}")
         print("checked", len(letters), "GJ characters at", weight, flush=True)
         runs.append((weight, segments))
@@ -146,8 +149,14 @@ def draw_proof(dest, style, key, sources):
     )
 
 
-def proof(path, dest, sources, system_fonts=False):
-    result = verify(path)
+def proof(path, dest, sources, system_fonts=False, variant=None):
+    if variant:
+        from compact_collection import inspect
+
+        require(len(inspect(path)) == 2, "expected compact duo")
+        result = {"variant": "variable", "sha256": digest(path)}
+    else:
+        result = verify(path)
     dest.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
         cfg = Path(tmp)
@@ -163,7 +172,7 @@ def proof(path, dest, sources, system_fonts=False):
         )
         os.environ["FONTCONFIG_FILE"] = str(config)
         os.environ["XDG_CACHE_HOME"] = str(cfg / "cache")
-        draw_proof(dest, result["variant"], result["sha256"], sources)
+        draw_proof(dest, result["variant"], result["sha256"], sources, variant)
 
 
 if __name__ == "__main__":
@@ -172,5 +181,6 @@ if __name__ == "__main__":
     parser.add_argument("dest", type=Path)
     parser.add_argument("--sources", type=Path, required=True, help="GJ/sources.tsv in the Duo ZIP")
     parser.add_argument("--system-fonts", action="store_true", help="Also include /etc/fonts/fonts.conf")
+    parser.add_argument("--variant", choices=["Compact", "Screen"])
     args = parser.parse_args()
-    proof(args.collection, args.dest, args.sources, args.system_fonts)
+    proof(args.collection, args.dest, args.sources, args.system_fonts, args.variant)
