@@ -5,11 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+import duo_otc
 import numpy as np
 from check_duo_model import differences
+from check_duo_variants import groups_for
 from duo_ivs import EXPECTED, extra
 from duo_master import ARCHIVE, LICENSE, TERMS
-from pan_archive import Bundle, filename
+from pan_archive import LAB, PREFIX, Bundle, filename
 from pan_bundle import DUO, axes
 from pan_master import dump_records
 from pan_notice import specimen
@@ -101,6 +103,43 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_scope(meta, {**sums, "MJ/Original/ipamjm00601.zip": "wrong"})
 
+    def test_collection_keeps_two_separate_licenses(self):
+        meta = {
+            "package": {"kind": "duo-otc"},
+            "face_order": list(duo_otc.FACES),
+            "font_licenses": DUO_TERMS,
+            "collections": {"regular": {}, "variable": {}},
+            "shared_tables": 0,
+            "source_package": filename(PREFIX),
+            "development_package": filename(PREFIX + "-Sources"),
+        }
+        sums = {
+            "MJ/" + TERMS: LICENSE,
+            "MJ/REPLACE.txt": "ok",
+            "MJ/Original/ipamjm00601.zip": ARCHIVE,
+            "GJ/OFL.txt": "ok",
+            "GJ/LICENSES/ACGJM-OFL.txt": "ok",
+            "duo_otc.py": digest(LAB / "duo_otc.py"),
+            "BunsenMincho-Duo.otc": "regular",
+            "BunsenMincho-Duo-VF.otc": "variable",
+        }
+        verify_scope(meta, sums)
+        for changed in (
+            {"font_license": "IPA-1.0"},
+            {"font_licenses": {"MJ": "IPA-1.0", "GJ": "IPA-1.0"}},
+            {"face_order": ["GJ", "MJ"]},
+            {"face_order": ["MJ", "GJ", "EX"]},
+            {"shared_tables": 1},
+            {"collections": {"regular": {}}},
+        ):
+            with self.subTest(changed), self.assertRaises(ValueError):
+                verify_scope({**meta, **changed}, sums)
+        for path in ("another.otc", "MJ/font.OTF", "GJ/other.woff2", "EX/notice", "MJ/OFL.txt"):
+            with self.subTest(path), self.assertRaises(ValueError):
+                verify_scope(meta, {**sums, path: "extra"})
+        with self.assertRaises(ValueError):
+            verify_scope(meta, {k: v for k, v in sums.items() if not k.endswith("-VF.otc")})
+
     def test_exclude_ipa_from_pan(self):
         meta = {
             "package": {"kind": "otc-static"},
@@ -166,6 +205,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(list(blocks(scalars, "GJ")), [sorted(scalars)])
         self.assertEqual(list(ranges([32, 65, 66, 0x100000])), ["U+0020", "U+0041-0042", "U+100000"])
         self.assertIn("bunsen-mincho-pancjk.css", specimen("Mincho"))
+
+    def test_variant_groups_merge_aliases_only_within_each_base(self):
+        mapping = {
+            (0x805A,): 11,
+            (0x805A, 0xE0100): 11,
+            (0x805A, 0xE0101): 12,
+            (0x535A,): 11,
+            (0x535A, 0xE0100): 11,
+        }
+        self.assertEqual(groups_for(mapping), {0x805A: {11, 12}})
 
     def test_ivs_restoration_uses_source_names(self):
         class Names:

@@ -4,20 +4,24 @@
 
 ## 文選明朝 二面版
 
-[二面版をダウンロード（260 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip)
+[**二面を一度に入れる OTC版（260 MiB）**](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-OTC-v0.10.0.zip)　[面ごとに選べる OTF版（260 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip)
 
-1. ZIPをすべて展開し、`specimen.html` をブラウザで開きます。5つの数字を選ぶと、同梱の可変フォントから描画した本文、MJの異体字、GJの見本が切り替わります。インストールも通信も不要です。
-2. `MJ/` と `GJ/` から1本ずつ選び、OSのフォント管理画面でインストールします。太さを変えるには `-VF.otf` を、可変フォント非対応のアプリでは通常版を使います。同じ面の通常版と可変版を一緒に入れると、アプリによっては選べません。
-3. アプリを再起動して「文選明朝 二面版 MJ」を指定し、代替フォントに「文選明朝 GJ」を選びます。文選明朝 Pan-CJK v0.10.0 とGJのファイルは共通です。GJをすでに導入した環境ではMJだけを追加できます。
+どちらもMJ 61,349字形とGJ 9,420字形の組み合わせで、字形と太さは同じです。EXは含みません。
 
-![文選明朝 二面版の標準ウェイト。博と聚の異体字と、行政事務標準文字を並べた見本](samples/bunsen-mincho-duo.png)
+1. ZIPを展開し、`specimen.html` をブラウザで開くと、本文・異体字・GJの見本を5段階の太さで比較できます。通信もインストールも不要です。
+2. **OTC版**は `BunsenMincho-Duo-VF.otc`（可変、300〜700）か `BunsenMincho-Duo.otc`（通常、400）のどちらか1本をインストールします。**OTF版**は `MJ/` と `GJ/` から1本ずつ選びます。すでに文選明朝 Pan-CJK v0.10.0 のGJを入れている場合は、OTF版のMJだけを追加できます。同じ面を複数の形式で入れると、書体名が重複します。
+3. アプリを再起動し、本文に「文選明朝 二面版 MJ」、代替フォントに「文選明朝 GJ」を選びます。OTCは1ファイルから2書体を登録します。自動で切り替わらないアプリでは、GJ文字の箇所に「文選明朝 GJ」を指定してください。GJの私用符号を含む文書を交換する場合は、相手と対応表をそろえてください。
+
+![可変版OTCだけをPangoに読み込ませ、本文、MJ異体字、GJを1行に組んだ5段階の見本](samples/bunsen-mincho-duo-otc.png)
+
+[標準ウェイトの字形を拡大した見本](samples/bunsen-mincho-duo.png)
 
 | 面 | 指定名 | 表示字形 | 字母と配布条件 |
 | --- | --- | ---: | --- |
 | MJ | Bunsen Mincho Duo MJ | 61,349 | [IPAmj明朝 006.01](https://moji.or.jp/mojikiban/font/) の派生フォント。IPAフォントライセンスv1.0 |
 | GJ | Bunsen Mincho GJ | 9,420 | [追加文字行政事務標準明朝](https://www.digital.go.jp/policies/local_governments/character-specification) の派生フォント。SIL Open Font License 1.1 |
 
-EXは含みません。二面を独立したOTFで配布し、ライセンスと出典も面ごとに収録します。MJの原版は `MJ/Original/ipamjm00601.zip` に、置き換え方は `MJ/REPLACE.txt` にあります。MJの派生ファイルを再配布する際は、同梱のライセンス第3条を確認してください。[二面版の編集用データ（959 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-Sources-v0.10.0.zip) には追加の開発ファイルも収録しています。
+OTC内の両面はテーブルを共有しません。輪郭・文字対応・組版・ライセンス情報を面ごとに保持し、それぞれの利用条件と出典を同梱しています。MJの原版は `MJ/Original/ipamjm00601.zip` に、置き換え方は `MJ/REPLACE.txt` にあります。MJの派生ファイルを再配布する際は、同梱のライセンス第3条を確認してください。[二面版の編集用データ（959 MiB）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-Sources-v0.10.0.zip) には追加の開発ファイルも収録しています。
 
 MJは元のグリフ順、字幅、縦組みの原点と文字の対応を維持し、ヒンティングを外して三次曲線で再構成しました。もとの66,055通りの符号列に加え、[IVD 2026-08-03](https://www.unicode.org/ivd/data/2026-08-03/) の Moji_Joho に登録され、元のフォントに対応する字形がある8件を指定できるようにしました。`MJ/Moji_Joho.tsv` の `added` 列で確認できます。これで同コレクション全11,392件を収録します。
 
@@ -66,13 +70,36 @@ Pan-CJK版のフォントはすべて [SIL OFL 1.1](../../OFL.txt) です。IPAm
 
 ## 配布物を検証する
 
-ZIPと同じ場所に [SHA256SUMS.txt](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/SHA256SUMS.txt) を置き、ダウンロードしたファイルを検証します。展開後は各ディレクトリ内の `SHA256SUMS.txt` で中身も検証できます。
+二面版のOTCは初回公開後に追加したため、[専用のSHA-256](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-OTC-v0.10.0.zip.sha256) とZIPを同じディレクトリに保存して検証します。
+
+```sh
+sha256sum -c BunsenMincho-Duo-OTC-v0.10.0.zip.sha256
+```
+
+初回公開の11個のZIPについては、ZIPと同じ場所に [SHA256SUMS.txt](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/SHA256SUMS.txt) を置き、ダウンロードしたファイルを検証します。展開後は各ディレクトリ内の `SHA256SUMS.txt` で中身も検証できます。
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS.txt
 ```
 
-[release-manifest.json](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/release-manifest.json) はスキーマ2です。`archives` が11個のZIP、`fonts` が配布用フォントの一覧、`editions` が書体と面ごとの来歴・検査結果です。`coverage` はPan-CJK版を集計しています。GitHubが自動生成するソースアーカイブには編集用の字母と学習済みモデルは含まれません。
+[release-manifest.json](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/release-manifest.json) はスキーマ2です。`archives` が初回公開の11個のZIP、`fonts` が配布用フォントの一覧、`editions` が書体と面ごとの来歴・検査結果です。`coverage` はPan-CJK版を集計しています。GitHubが自動生成するソースアーカイブには編集用の字母と学習済みモデルは含まれません。
+
+## 二面版のOTCを分離・再生成する
+
+OTCのZIPを展開した場所で実行します。`duo_otc.py` はPython 3.10以降の標準ライブラリだけで動きます。
+
+```sh
+python3 duo_otc.py check BunsenMincho-Duo-VF.otc
+python3 duo_otc.py split BunsenMincho-Duo.otc --out components
+python3 duo_otc.py split BunsenMincho-Duo-VF.otc --out components
+python3 duo_otc.py pack components --out rebuilt
+cmp BunsenMincho-Duo.otc rebuilt/BunsenMincho-Duo.otc
+cmp BunsenMincho-Duo-VF.otc rebuilt/BunsenMincho-Duo-VF.otc
+```
+
+通常版だけ欲しい場合は通常版の `split` の後に `pack components --variant regular --out rebuilt` とします。`components/MJ/` と `components/GJ/` に復元されるOTFは個別配布版とバイト単位で一致します。個別OTF版の展開先を `components` の代わりに指定しても生成できます。配布時の4本のOTFのSHA-256を検証するため、編集済みの版や別の字母は取り込みません。
+
+[OpenType Collection仕様](https://learn.microsoft.com/en-us/typography/opentype/spec/otff) に沿って、インデックス0にMJ、1にGJを配置しています。テーブルの位置を示すオフセットだけを変更し、各テーブルの中身を保持します。OTCでは無視される `head.checkSumAdjustment` も元のOTFと同じ値です。ZIP内の `manifest.json` に各面の位置、バイト数、OTFのハッシュと適用ライセンスを記載しています。
 
 ## 編集用ソースからフォントを再生成する
 
@@ -89,6 +116,12 @@ python -m pip install -r requirements.txt
 ```sh
 python rebuild.py Duo/MJ --out build
 python rebuild.py Mincho/GJ --out build
+```
+
+次に、OTC版のZIPに同梱の `duo_otc.py` を使うと、生成した4本のOTFから二面版の通常・可変OTCを作れます。
+
+```sh
+python /path/to/BunsenMincho-Duo-OTC-v0.10.0/duo_otc.py pack build --out collections
 ```
 
 Pan-CJK版の通常・可変OTFとOTCを生成する場合。ゴシックは `Mincho` を `Gothic` に変更します。
@@ -132,6 +165,55 @@ GPU実行時は `--features moji-kage-ai/wgpu` を指定します。`CARGO_TARGE
 
 入力輪郭、学習済み重み、記録した変位が一致することを検査し、字形IDと頂点の対応を保ったまま、300・500・700の変位の成分ごとに絶対誤差を測ります。座標は推論時の1 emあたり1,000単位で、既定の許容差は0.001です。別の環境で差が大きい場合はFreeTypeの版や計算バックエンドを確認してください。
 
+v0.10.0の公開URLから二面版のフォント、編集用ソース、学習済みモデルを取得し、再ビルドしたOTF 4本のSHA-256を照合しました。さらにRadeon VIIで全320ブロック（61,349字形、15,213,688点）を再計算し、3ウェイトの縦横の変位91,282,128個が保存値と一致しました。CPUでの3ブロックの照合は最大絶対誤差0.000031未満でした。計算環境によって丸めが変わることがあります。[照合記録と使用したファイルのSHA-256](samples/duo-validation.json)
+
+### 公開した二面版から異体字を照合する
+
+同じ環境で、二面版のフォントZIPを展開したフォルダーを渡すと、同梱の原版と可変版を比較できます。学習済みモデルやGPUは不要です。
+
+```sh
+python scripts/glyph_lab/check_duo_variants.py /path/to/BunsenMincho-Duo-v0.10.0 \
+  --output duo-variants.json
+```
+
+同じ親文字を共有する異体字の5,060グループ、11,391字形を対象に、24pxと128pxで5ウェイトを比較します。FreeTypeでの描画結果を原点ごと照合し、可変版で初めて完全に一致した組があれば終了ステータスを失敗にします。印刷物や他の描画系で人が見分けられるかどうかは、この検査では分かりません。
+
+v0.10.0の検証環境では新たに一致した組は0件でした。両サイズ、5ウェイトで原版と同様に同じ表示になった組は次の4組です。文字図形名とIVSは別に維持しています。
+
+| 親文字 | U+E0100 | U+E0101 |
+| --- | --- | --- |
+| U+43D9 | MJ003782 | MJ003783 |
+| U+43E2 | MJ003791 | MJ003792 |
+| U+2314D | MJ037624 | MJ037625 |
+| U+28119 | MJ050234 | MJ050235 |
+
+### 二面版OTCの全件検査と追加ZIPの生成
+
+[リリースブランチ](https://github.com/sorane-dev/moji/tree/release/bunsen-v0.10.0) で、初回公開の二面版OTFのZIPを展開してから実行します。以下はLinuxでの手順です。Python 3.12の仮想環境に `scripts/glyph_lab/requirements-replay.txt` を導入し、`ots-sanitize` をPATHに置きます。描画見本には別途、システムPythonの `python3-gi`、`python3-cairo`、`python3-gi-cairo`、`gir1.2-pango-1.0` を使用します。
+
+```sh
+lab=scripts/glyph_lab
+original=/path/to/BunsenMincho-Duo-v0.10.0
+work=duo-otc
+python "$lab/duo_otc.py" pack "$original" --out "$work/collections"
+for variant in regular variable
+do
+  file=BunsenMincho-Duo.otc
+  if [ "$variant" = variable ]; then file=BunsenMincho-Duo-VF.otc; fi
+  python "$lab/check_duo_otc.py" "$original" "$work/collections" "$variant" \
+    --output "$work/$variant.json"
+  /usr/bin/python3 "$lab/duo_otc_specimen.py" "$work/collections/$file" \
+    "$work/preview/$variant" --sources "$original/GJ/sources.tsv"
+done
+python "$lab/package_duo_otc.py" "$original" "$work" "$work/out"
+```
+
+`check_duo_otc.py` は両面をOpenType Sanitizerで検証します。通常版と可変版の5ウェイトで、元のOTFとOTCの横組み・縦組みをHarfBuzzで905,820件、全グリフの24px・128px描画をFreeTypeで849,384件照合しました。グリフ番号、送り、配置、描画の差は0件でした。これらは形式を変えても結果を保てたかの比較です。参照書体への近さは前述の評価で確認できます。
+
+`duo_otc_specimen.py` は指定したOTCだけをFontconfigで読み込みます。LinuxのPango 1.57.0で、本文の「明」と「明」の間にGJ全9,420文字を1文字ずつ挟み、欠字なしでMJ→GJ→MJと切り替わることを確認しました。`--system-fonts` で既存のシステムフォントも有効にした環境でも同じ結果でした。別のアプリやOSの自動切り替えは未確認です。
+
+OTCを作るだけなら `pack` で完了します。配布用ZIPの作成は、公開した見本画像とのハッシュ一致を要求します。Pango・Cairo・FreeTypeや描画設定の違いによって画像に差が出ることがあります。
+
 ### 原資料を用いた作業
 
 以下は原資料から作業した開発者向けの流れです。実験用の原資料、作業ディレクトリと照合記録が別途必要です。配布済みソースからの再生成は前節のみで完結します。
@@ -167,9 +249,9 @@ python "$lab/pan_release_manifest.py" "$stage/out" \
   --previous "$src/source/release-manifest.json" --commit "$(git rev-parse HEAD)"
 ```
 
-GitHubの公開物と照合する場合は、GitHub CLIで取得したリリースのJSONを `--remote` に渡します。
+GitHubの公開物全15件を照合する場合、`$stage/out` に初回公開の11個のZIPと `release-manifest.json`、`SHA256SUMS.txt` を置きます。`$work/out` には上記の二面版OTCのZIPと専用の `.zip.sha256` を置きます。OTCから復元したOTFのSHA-256を初回公開の記録とも照合します。
 
 ```sh
 gh api repos/sorane-dev/moji/releases/tags/bunsen-v0.10.0 > "$stage/github-release.json"
-python "$lab/pan_release_manifest.py" "$stage/out" --remote "$stage/github-release.json"
+python "$lab/pan_release_manifest.py" "$stage/out" --supplement "$work/out" --remote "$stage/github-release.json"
 ```

@@ -15,8 +15,9 @@ font sources are licensed under the SIL Open Font License, Version 1.1
 (OFL.txt). No new Reserved Font Name is declared. See the accompanying
 upstream copyright and Reserved Font Name notices.
 
-Bunsen Mincho Duo has two independent font files per variant. The MJ font
-and its derivative data are under IPA Font License Agreement v1.0. The GJ
-font and its font sources are under SIL OFL 1.1. See each distribution's
-license, notices and replacement instructions. No single license applies
-to both fonts.
+Bunsen Mincho Duo contains two independent fonts per variant. They are
+supplied as separate OTFs or as two self-contained faces in an OpenType
+Collection. The MJ font and its derivative data are under IPA Font License
+Agreement v1.0. The GJ font and its font sources are under SIL OFL 1.1.
+See each distribution's licenses, notices and replacement instructions.
+Each font retains its own license in both formats.

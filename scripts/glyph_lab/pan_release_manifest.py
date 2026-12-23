@@ -5,8 +5,11 @@ import json
 import re
 from hashlib import sha256
 from pathlib import Path
+from shutil import copyfileobj
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+import duo_otc
 from duo_master import ARCHIVE, LICENSE, TERMS
 from pan_archive import DOWNLOAD, LAB, LIMIT, LINK, PREFIX, encode, filename, sanitize
 from pan_package import guard
@@ -19,6 +22,7 @@ FORMATS = ("OTC", "VF-OTC", "WOFF2", "Sources")
 DUO_TERMS = {"MJ": "IPA-1.0", "GJ": "OFL-1.1"}
 MANIFEST = "release-manifest.json"
 SUMS = "SHA256SUMS.txt"
+SUPPLEMENT = filename(PREFIX + "-OTC")
 
 
 def catalog():
@@ -67,10 +71,25 @@ def verify_scope(meta, sums):
                 sums["rebuild_collection.py"] == digest(LAB / "rebuild_collection.py"),
                 "collection compiler differs from repository",
             )
-    if kind in ("duo", "duo-source"):
+    if kind in ("duo", "duo-source", "duo-otc"):
         guard(meta["font_licenses"] == DUO_TERMS and "font_license" not in meta, "wrong Duo terms")
-        guard(set(meta.get("faces", meta.get("otf"))) == set(DUO_TERMS), "Duo requires MJ and GJ only")
-        mj, gj = ("MJ/", "GJ/") if kind == "duo" else ("Duo/MJ/", "Mincho/GJ/")
+        if kind == "duo-otc":
+            guard(
+                meta["face_order"] == list(duo_otc.FACES)
+                and meta["shared_tables"] == 0
+                and set(meta["collections"]) == set(duo_otc.HASHES)
+                and meta["source_package"] == filename(PREFIX)
+                and meta["development_package"] == filename(PREFIX + "-Sources")
+                and sums["duo_otc.py"] == digest(LAB / "duo_otc.py"),
+                "wrong Duo collection",
+            )
+            fonts = {
+                n for n in sums if n.lower().endswith((".otf", ".ttf", ".otc", ".ttc", ".woff", ".woff2"))
+            }
+            guard(fonts == {duo_otc.name("collection", v) for v in duo_otc.HASHES}, "unexpected Duo fonts")
+        else:
+            guard(set(meta.get("faces", meta.get("otf"))) == set(DUO_TERMS), "Duo requires MJ and GJ only")
+        mj, gj = ("Duo/MJ/", "Mincho/GJ/") if kind == "duo-source" else ("MJ/", "GJ/")
         guard(
             sums[mj + TERMS] == LICENSE
             and sums[mj + "Original/ipamjm00601.zip"] == ARCHIVE
@@ -81,7 +100,12 @@ def verify_scope(meta, sums):
             "incomplete original, license or replacement information",
         )
         guard(
-            all("EX" not in n and "Gothic" not in n and not n.endswith((".otc", ".woff2")) for n in sums),
+            all(
+                "EX" not in n
+                and "Gothic" not in n
+                and (kind == "duo-otc" or not n.endswith((".otc", ".woff2")))
+                for n in sums
+            ),
             "unexpected Duo contents",
         )
         return
@@ -104,13 +128,26 @@ def inspect(path):
             "wrong edition",
         )
         verify_scope(info, sums)
+        if kind == "duo-otc":
+            guard(path.name == SUPPLEMENT, "wrong supplement name")
+            for v in duo_otc.HASHES:
+                name = duo_otc.name("collection", v)
+                with TemporaryDirectory() as tmp:
+                    path_in = Path(tmp) / name
+                    with z.open(root + name) as src, path_in.open("xb") as out:
+                        copyfileobj(src, out)
+                    record = duo_otc.verify(path_in, v)
+                guard(info["collections"][v] == dict(file=name, **record), "wrong embedded OTFs")
         fonts = []
         for name, key in sums.items():
             f = Path(name)
             if f.suffix.lower() not in (".otc", ".otf", ".ttf", ".woff2", ".ttc"):
                 continue
             face = "all" if f.suffix == ".otc" else next(g for g in GROUPS if "-" + g in f.stem)
-            license_id = DUO_TERMS[face] if kind == "duo" else info["font_license"]
+            if kind == "duo-otc":
+                terms = {"font_licenses": DUO_TERMS}
+            else:
+                terms = {"license": DUO_TERMS[face] if kind == "duo" else info["font_license"]}
             fonts.append(
                 {
                     "filename": f.name,
@@ -120,12 +157,12 @@ def inspect(path):
                     "variant": "vf" if "-VF" in f.name else "static",
                     "format": f.suffix[1:],
                     "face": face,
-                    "license": license_id,
+                    **terms,
                     "bytes": z.getinfo(root + name).file_size,
                     "sha256": key,
                 }
             )
-        expected = {"duo": 4, "woff2": 78, "otc-static": 1, "otc-vf": 1}
+        expected = {"duo": 4, "duo-otc": 2, "woff2": 78, "otc-static": 1, "otc-vf": 1}
         guard(len(fonts) == expected.get(kind, 0), "unexpected font count")
         if kind == "duo":
             guard(
@@ -252,18 +289,43 @@ def publish(out, previous, commit):
     )
 
 
-def verify_remote(out, release):
+def supplemental_hashes(folder, manifest):
+    """Check the added ZIP separately so the original release manifest stays unchanged."""
+    path = folder / SUPPLEMENT
+    sidecar = folder / (SUPPLEMENT + ".sha256")
+    entry, _, info = inspect(path)
+    guard(entry["kind"] == "duo-otc", "wrong supplement")
+    expected = checksums(sidecar.read_text(encoding="ascii"))
+    guard(expected == {SUPPLEMENT: entry["sha256"]}, "wrong supplement checksum")
+    original = manifest["editions"]["Duo"]["faces"]
+    for variant, collection in info["collections"].items():
+        for face, data in collection["faces"].items():
+            guard(
+                original[face]["verification"][variant]["sha256"] == data["sha256"],
+                "original Duo OTF does not match OTC",
+            )
+    expected[sidecar.name] = digest(sidecar)
+    return expected
+
+
+def verify_remote(out, release, supplement=None):
     data = read(release)
     guard(data["tag_name"] == TAG and not data["prerelease"], "wrong remote release")
     expected = checksums((out / SUMS).read_text(encoding="utf-8"))
     guard(set(expected) == set(catalog()) | {MANIFEST}, "incomplete local manifest")
+    guard(expected[MANIFEST] == digest(out / MANIFEST), "changed release manifest")
     expected[SUMS] = digest(out / SUMS)
+    paths = {n: out / n for n in expected}
+    if supplement is not None:
+        added = supplemental_hashes(supplement, read(out / MANIFEST))
+        expected.update(added)
+        paths.update({n: supplement / n for n in added})
     guard(sorted(a["name"] for a in data["assets"]) == sorted(expected), "changed remote asset list")
     for asset in data["assets"]:
         n = asset["name"]
         guard(
             asset["state"] == "uploaded"
-            and asset["size"] == (out / n).stat().st_size
+            and asset["size"] == paths[n].stat().st_size
             and asset["digest"] == "sha256:" + expected[n],
             "unverified upload " + n,
         )
@@ -276,9 +338,14 @@ if __name__ == "__main__":
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--commit")
     parser.add_argument("--remote", type=Path, help="Verify a GitHub release API response")
+    parser.add_argument(
+        "--supplement", type=Path, help="Directory containing the Duo OTC ZIP and its SHA-256 file"
+    )
     opts = parser.parse_args()
     if opts.remote:
-        verify_remote(opts.out, opts.remote)
+        verify_remote(opts.out, opts.remote, opts.supplement)
+    elif opts.supplement:
+        parser.error("--supplement requires --remote")
     elif opts.previous and opts.commit:
         publish(opts.out, opts.previous, opts.commit)
     else:

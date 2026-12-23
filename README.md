@@ -30,7 +30,7 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 | 用途 | パッケージ | 内容 |
 | --- | --- | --- |
-| IPAmj明朝の字形を使いたい | [文選明朝 二面版](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip) | MJ・GJの独立したOTF。EXは含みません。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1です。[見本](scripts/glyph_lab/samples/bunsen-mincho-duo.png) |
+| IPAmj明朝の字形を使いたい | 文選明朝 二面版 [一括OTC](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-OTC-v0.10.0.zip)・[個別OTF](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip) | MJとGJの2面のみです。OTCは1ファイルで2書体を登録できます。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1です。[5ウェイトの見本](scripts/glyph_lab/samples/bunsen-mincho-duo-otc.png) |
 | 広く漢字を使いたい | [Pan-CJK版の明朝・ゴシック](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) | 各書体ともMJ・GJ・EXの3面。デスクトップ用OTCとWeb用WOFF2をSIL OFL 1.1で提供します。 |
 
 Pan-CJK版はUnicode 18.0.0の漢字102,999字、補助ブロック787字、SVS 1,002件、IVDの全6コレクション29,642件に対応します。GJ面の私用符号は利用先と対応表を合わせてください。二面版はIPAmj明朝006.01の収録範囲を基にし、Moji_JohoのIVSを8件補いました。
