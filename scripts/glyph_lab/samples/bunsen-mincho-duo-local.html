@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>文選明朝 二面版　試し組み</title>
+<style>
+:root{color-scheme:light;--ink:#172928;--muted:#485b55;--rule:#c3c9bd;--accent:#a93219;--size:64px;--w:400}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1160px;padding:30px 5% 20px;color:var(--ink);background:#fbf9f2;font:15px/1.6 system-ui,sans-serif}
+.local{font-family:"Bunsen Mincho Duo MJ","Bunsen Mincho GJ",serif;font-synthesis:none;font-weight:var(--w)}
+header,.bar,.controls,.group{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font:600 13px/1.5 system-ui,sans-serif;letter-spacing:.06em;border-bottom:2px solid var(--ink);padding-bottom:14px}
+header b{color:var(--accent)}
+h1{font-size:clamp(28px,4.4vw,52px);margin:20px 0 8px}
+h1.local{font-weight:400}
+#status,footer{font-size:13px;color:var(--muted)}
+#status{margin:10px 0 16px}
+#status[data-mode="missing"],#status[data-mode="mixed"]{color:var(--accent);font-weight:600}
+textarea{display:block;width:100%;height:3.8em;resize:vertical;border:1px solid var(--rule);padding:.32em .42em;
+  background:#fffef9;font-size:var(--size);line-height:1.5;color:inherit;overflow-wrap:anywhere;caret-color:var(--accent)}
+.controls{padding:16px 0 24px;gap:20px}
+label{display:flex;align-items:center;gap:12px;flex:1;min-width:195px;font-size:14px}
+input{accent-color:var(--accent);flex:1;min-width:60px;height:26px}
+output{color:var(--accent);font:600 16px/1.3 ui-monospace,monospace;min-width:3.1em}
+button{background:transparent;color:inherit;border:1px solid var(--rule);padding:6px 14px;cursor:pointer;font:inherit}
+button:hover{background:#f0ecdf}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+section{border-top:1px solid var(--rule);padding-bottom:12px}
+h2{font-size:15px;font-weight:550;margin:12px 0}
+h2 b{font:600 15px ui-monospace,monospace;color:var(--accent);margin-right:10px}
+#code{color:var(--muted);font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(6,1fr)}
+.cards button{min-width:0;padding:0 2px 9px;border:0}
+.cards button+button{border-left:1px solid var(--rule)}
+.cards .local{display:block;font-size:clamp(42px,6.1vw,78px);line-height:1.27}
+.cards small{display:block;font:13px/1.6 ui-monospace,monospace}
+.cards em{display:block;color:var(--muted);font:11px/1.45 ui-monospace,monospace}
+footer{border-top:2px solid var(--ink);padding-top:12px}
+[hidden]{display:none!important}
+details{padding:12px 0;border-top:1px solid var(--rule);font-size:14px}
+summary{cursor:pointer;font-weight:550}
+details p,#problem,#loaded{color:var(--muted);font-size:13px;margin:5px 0}
+#loadMaps{font-size:13px}
+#number,select{font:15px/1.4 ui-monospace,monospace;padding:6px;border:1px solid var(--rule);background:#fffef9;color:inherit;width:12em;height:40px;flex:none}
+#choice,#picker{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#picker{margin-top:8px}
+#glyph{font-size:48px;line-height:1.2}
+#selected{font:14px ui-monospace,monospace}
+@media(max-width:760px){
+ body{padding:16px 4%}
+ .cards{grid-template-columns:repeat(3,1fr);row-gap:12px}
+ .cards button:nth-child(4){border-left:0}
+ .cards em{font-size:clamp(8px,2.55vw,10px)}
+ .cards .local{font-size:clamp(40px,14vw,70px)}
+ header{font-size:11px}
+ .controls{display:grid;grid-template-columns:1fr;gap:6px}
+ .controls button{justify-self:end;font-size:13px;padding:5px 10px}
+ .group{gap:2px}
+ #code{margin-bottom:9px}
+}
+</style>
+<header><b>BUNSEN　/　MINCHO DUO</b><span>MJ ＋ GJ　 v0.10.0</span></header>
+<main>
+<div class="bar"><h1 class="local">文選明朝　二面版</h1><span>試し組み</span></div>
+<p id="status" role="status">この端末のフォントを確認しています。</p>
+<noscript>試し組みにはJavaScriptを有効にしてください。</noscript>
+<div id="editor" hidden>
+<textarea id="sample" class="local" aria-label="試し組みの文章" autocomplete="off" autocorrect="off" spellcheck="false" rows="2"></textarea>
+<div class="controls">
+<label>太さ<input id="weight" type="range" min="300" max="700" value="400"><output for="weight" id="wval">400</output></label>
+<label>大きさ<input id="size" type="range" min="18" max="128" value="64"><output for="size" id="sval">64px</output></label>
+<button id="reset" type="button">初期表示に戻す</button>
+</div>
+<details>
+<summary>MJ・GJ番号から挿入</summary>
+<p>配布ZIPの MJ/sources.tsv または GJ/sources.tsv を選びます。両方使う場合は続けて読み込めます。</p>
+<button id="loadMaps" type="button">対応表を選ぶ</button>
+<input id="maps" type="file" accept=".tsv" multiple aria-label="対応表を選ぶ" hidden>
+<div id="loaded" role="status"></div>
+<div id="picker">
+<input type="search" maxlength="20" id="number" placeholder="例　GJ009419" aria-label="MJまたはGJ番号" autocomplete="off">
+<div id="choice" hidden><span id="glyph" class="local"></span><span id="selected"></span><select id="sequence" aria-label="符号列"></select><button id="insert">本文に挿入</button></div>
+<div id="problem" role="status"></div>
+</div>
+</details>
+<section aria-labelledby="mjtitle">
+<div class="group"><h2 id="mjtitle"><b>MJ</b>異体字</h2><span id="code" role="status">字形を押すと本文に挿入できます</span></div>
+<div class="cards" id="mj"></div>
+</section>
+<section aria-labelledby="gjtitle">
+<h2 id="gjtitle"><b>GJ</b>行政事務標準文字</h2>
+<div class="cards" id="gj"></div>
+</section>
+</div>
+</main>
+<footer>端末にインストールしたフォントで組みます。入力した文章を保存・送信しません。GJの私用符号を交換する際は相手方と対応表を合わせてください。</footer>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const sample = el("sample"), weight = el("weight"), size = el("size");
+const initialSize = matchMedia("(max-width: 760px)").matches ? 36 : 64;
+const initialText = "春の光、海へ。\n博\u{E010A}博\u{E010B}　\u{100008}\u{105881}\u{10DB2F}\u{10FFFD}";
+const mj = [
+  ["MJ059399",0x535A,0xE010A], ["MJ059400",0x535A,0xE010B],
+  ["MJ059401",0x2B9E4,0xE0102], ["MJ059402",0x2B9E4,0xE0103],
+  ["MJ020851",0x805A,0xE0102], ["MJ058367",0x805A,0xE0104]
+];
+const gj = [
+  ["GJ000009",0x100008], ["GJ000122",0x100079], ["GJ001567",0x105881],
+  ["GJ007799",0x10DB2F], ["GJ008754",0x10EDC7], ["GJ009419",0x10FFFD]
+];
+function update() {
+  document.documentElement.style.setProperty("--w",weight.value);
+  document.documentElement.style.setProperty("--size",size.value + "px");
+  el("wval").value = weight.value;
+  el("sval").value = size.value + "px";
+}
+function reset() {
+  weight.value = 400;
+  size.value = initialSize;
+  sample.value = initialText;
+  sample.setSelectionRange(sample.value.length,sample.value.length);
+  sample.scrollTop = 0;
+  el("code").textContent = "字形を押すと本文に挿入できます";
+  update();
+}
+function insert(text,name,label) {
+  sample.setRangeText(text,sample.selectionStart,sample.selectionEnd,"end");
+  sample.focus();
+  el("code").textContent = "本文に挿入　" + name + "　" + label;
+}
+function addCards(id, entries) {
+  for (const [name,...codes] of entries) {
+    const button = document.createElement("button");
+    const text = String.fromCodePoint(...codes);
+    const label = codes.map(c => "U+" + c.toString(16).toUpperCase()).join(" ");
+    button.type = "button";
+    button.setAttribute("aria-label", name + " " + label + " を挿入");
+    for (const [tag,value] of [["span",text],["small",name],["em",label]]) {
+      const part = document.createElement(tag);
+      if (tag === "span") part.className = "local";
+      part.textContent = value;
+      button.append(part);
+    }
+    button.onclick = () => insert(text,name,label);
+    el(id).append(button);
+  }
+}
+weight.oninput = size.oninput = update;
+el("reset").onclick = reset;
+const maps = {
+  MJ:{count:59161,sha:"21da64afae15a5206f1b2238d751703838993b385c6c412e1e40fd0378a09f06"},
+  GJ:{count:9420,sha:"c9cc118ad8c280ff48fdd6992e92520fd01bf6cb68983a85c86d5b4bf428de04"}
+};
+const selector = el("sequence");
+function lookup() {
+  const match = /^(MJ|GJ)([0-9]{1,6})$/.exec(el("number").value.trim().normalize("NFKC").toUpperCase());
+  el("choice").hidden = true;
+  el("problem").textContent = "";
+  if (!match) {
+    if (el("number").value) el("problem").textContent = "GJまたはMJに続けて数字を入力してください。";
+    return;
+  }
+  const group = match[1];
+  const key = group + match[2].padStart(6,"0");
+  const rows = maps[group].rows;
+  if (!rows) {
+    el("problem").textContent = group + "/sources.tsv を読み込んでください。";
+    return;
+  }
+  const value = rows.get(key);
+  if (!value) {
+    el("problem").textContent = key + (rows.has(key) ? " は直接入力できる符号列がありません。" : " は収録されていません。");
+    return;
+  }
+  selector.replaceChildren();
+  for (const label of value.split(" | ")) {
+    const codes = label.split(" ").map(code => parseInt(code.slice(2),16));
+    selector.add(new Option(label,String.fromCodePoint(...codes)));
+  }
+  el("selected").textContent = key;
+  selector.onchange();
+  el("choice").hidden = false;
+}
+selector.onchange = () => { el("glyph").textContent = selector.value; };
+el("number").oninput = lookup;
+el("insert").onclick = () => insert(selector.value, el("selected").textContent, selector.selectedOptions[0].text);
+el("loadMaps").onclick = () => el("maps").click();
+el("maps").onchange = async event => {
+  const input = event.target;
+  const files = Array.from(input.files);
+  el("loadMaps").disabled = true;
+  const notes = [];
+  for (const file of files) {
+    try {
+      if (file.size > 2000000) throw new Error();
+      const bytes = await file.arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-256",bytes);
+      const hex = Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+      const group = Object.keys(maps).find(g => maps[g].sha === hex);
+      if (!group) throw new Error();
+      const rows = new Map();
+      for (const line of new TextDecoder().decode(bytes).split(/\r?\n/)) {
+        const parts = line.split("\t");
+        const key = (parts[group === "MJ" ? 1 : 4] || "").toUpperCase();
+        if (/^(MJ|GJ)\d{6}$/.test(key)) rows.set(key,parts[2]);
+      }
+      if (rows.size !== maps[group].count) throw new Error();
+      maps[group].rows = rows;
+    } catch {
+      notes.push("二面版 v0.10.0 の未編集の sources.tsv を選んでください。");
+    }
+  }
+  const loaded = Object.keys(maps).filter(g => maps[g].rows);
+  if (loaded.length) notes.unshift(loaded.join("・") + "の対応表を読み込みました。");
+  el("loaded").textContent = notes.join(" ");
+  input.value = "";
+  el("loadMaps").disabled = false;
+  lookup();
+};
+async function detect(family, psName, text) {
+  const probe = new FontFace("DuoProof", 'local("' + family + ' Regular"), local("' + psName + '")');
+  try { await probe.load(); } catch { return "missing"; }
+  // A browser may synthesize a bold face for a static font. Compare Light with Regular.
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d",{willReadFrequently:true});
+  function alpha(w) {
+    ctx.clearRect(0,0,256,96);
+    ctx.font = w + ' 80px "' + family + '", serif';
+    ctx.fillText(text,0,74);
+    const data = ctx.getImageData(0,0,256,96).data;
+    let total = 0;
+    for (let i=3;i<data.length;i+=4) total += data[i];
+    return total;
+  }
+  const regular = alpha(400);
+  if (!regular) return "missing";
+  return alpha(300) < regular ? "variable" : "regular";
+}
+async function init() {
+  const [left,right] = await Promise.all([
+    detect("Bunsen Mincho Duo MJ","BunsenMinchoDuoMJ-Regular","文選明"),
+    detect("Bunsen Mincho GJ","BunsenMinchoGJRegular","\u{100008}\u{105881}")
+  ]);
+  if ([left,right].includes("missing")) throw new Error("font unavailable");
+  const mode = left === right ? left : "mixed";
+  const description = {
+    variable:"可変版　本文を編集し、太さを300〜700で調整できます。",
+    regular:"通常版　本文は直接編集できます。太さは400で固定です。",
+    mixed:"両面で太さの応答が異なるため、400で表示します。同じ版のMJとGJを入れてください。"
+  };
+  el("status").textContent = description[mode];
+  el("status").dataset.mode = mode;
+  weight.disabled = mode !== "variable";
+  addCards("mj",mj);
+  addCards("gj",gj);
+  reset();
+  el("editor").hidden = false;
+}
+init().catch(() => {
+  el("status").dataset.mode = "missing";
+  el("status").textContent = "MJまたはGJを確認できませんでした。二面版のOTCを1本インストールし、ブラウザを再起動してください。ローカルフォントの使用が制限されている場合や、インストール前に見る場合は、配布ZIPの specimen.html を開いてください。";
+});
+</script>
+</html>

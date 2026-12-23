@@ -25,6 +25,26 @@ OTC内の両面はテーブルを共有しません。輪郭・文字対応・�
 
 MJは元のグリフ順、字幅、縦組みの原点と文字の対応を維持し、ヒンティングを外して三次曲線で再構成しました。もとの66,055通りの符号列に加え、[IVD 2026-08-03](https://www.unicode.org/ivd/data/2026-08-03/) の Moji_Joho に登録され、元のフォントに対応する字形がある8件を指定できるようにしました。`MJ/Moji_Joho.tsv` の `added` 列で確認できます。これで同コレクション全11,392件を収録します。
 
+### インストールした二面版で試し組みする
+
+[試し組み用HTML](samples/bunsen-mincho-duo-local.html) を保存し、OTCをインストールした端末でブラウザを再起動してから開きます。GitHubではファイル画面右上の「Download raw file」を使ってください。配布ZIP内の `specimen.html` はインストール前に見られる画像見本です。試し組み用HTMLはインストール済みのフォントを使って本文を編集できます。
+
+- 字形を押すと、異体字セレクタを含む文字列を本文に挿入します。可変版は太さを300から700まで1刻みで選べます。
+- 「MJ・GJ番号から挿入」で、ZIP内の `MJ/sources.tsv`、`GJ/sources.tsv` を必要に応じて読み込みます。たとえば `GJ009420` は `U+10EF26` です。`MJ059400` のように符号列が複数ある場合は候補を選べます。端末内で処理し、通信は行いません。
+- 番号による検索の対象は、対応表で `MJ` または `GJ` と6桁の数字が付いた行です。GJ全9,420件と、符号列を持つMJ 59,129件を挿入できます。符号列のないMJ 32件は番号を指定しても本文には挿入できません。対象外の文字はブラウザの代替書体で表示されることがあります。
+
+LinuxのChromeでは、MJだけを指定した場合、GJの私用符号でGJ面に切り替わりませんでした。ページからインストール済みの両面を使う場合は、CSSに両方のファミリーを明記します。
+
+```css
+.bunsen-duo {
+  font-family: "Bunsen Mincho Duo MJ", "Bunsen Mincho GJ", serif;
+  font-synthesis: none;
+  font-weight: 400;
+}
+```
+
+この指定で通常版と可変版の5段階すべてで、GJの私用符号9,420件をGJ面が担当することを確認しました。可変版のMJ面は約191 MiBあり、検査したChromeのWebフォント読み込み上限（128 MiB）を超えています。この例は端末にインストールしたフォントを利用します。
+
 ## Pan-CJK版
 
 各書体にMJ・GJ・EXの3面があります。通常版はRegular 400、可変版の `wght` は300〜700で既定値が400です。メニューにLight、Regular、Medium、SemiBold、Boldを登録しています。デスクトップ版は展開したOTCをインストールし、目的の面を選んでください。
@@ -213,6 +233,18 @@ python "$lab/package_duo_otc.py" "$original" "$work" "$work/out"
 `duo_otc_specimen.py` は指定したOTCだけをFontconfigで読み込みます。LinuxのPango 1.57.0で、本文の「明」と「明」の間にGJ全9,420文字を1文字ずつ挟み、欠字なしでMJ→GJ→MJと切り替わることを確認しました。`--system-fonts` で既存のシステムフォントも有効にした環境でも同じ結果でした。別のアプリやOSの自動切り替えは未確認です。
 
 OTCを作るだけなら `pack` で完了します。配布用ZIPの作成は、公開した見本画像とのハッシュ一致を要求します。Pango・Cairo・FreeTypeや描画設定の違いによって画像に差が出ることがあります。
+
+### Linux版Chromeで両面の選択と試し組みを確認する
+
+[試し組み用HTML](samples/bunsen-mincho-duo-local.html) と `check_duo_browser.py` はリリースブランチにあります。展開した二面版OTCのフォルダーを渡します。PlaywrightからシステムのChromeを起動し、そのプロセスだけに一時的なFontconfig設定を渡します。OSにフォントを登録する必要はありません。
+
+```sh
+python -m pip install playwright==1.66.1
+python scripts/glyph_lab/check_duo_browser.py /path/to/BunsenMincho-Duo-OTC-v0.10.0 \
+  browser-proof --executable /usr/bin/google-chrome
+```
+
+両面の `sources.tsv` と画面上の候補が一致することを各番号について検査します。`browser-proof/chromium.json` に、MJだけを指定した場合と両面を指定した場合の使用フォントとグリフ数を保存します。可変版のMJ・GJそれぞれで、見本字形の5段階の描画が異なることと、400の描画が通常版に一致することも検査します。
 
 ### 原資料を用いた作業
 
