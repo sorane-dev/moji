@@ -5,6 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+import numpy as np
+from check_duo_model import differences
 from duo_ivs import EXPECTED, extra
 from duo_master import ARCHIVE, LICENSE, TERMS
 from pan_archive import Bundle, filename
@@ -29,6 +31,20 @@ def package():
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_model_differences(self):
+        row = np.zeros((2, 3, 2), np.float32)
+        expected = {1: row, 2: row}
+        result = differences(expected, {1: row, 2: row + 0.5})
+        self.assertEqual(result.shape, (4, 3, 2))
+        self.assertEqual(result.max(), 0.5)
+        self.assertEqual(result.mean(), 0.25)
+
+    def test_reject_mismatched_model_output(self):
+        row = np.zeros((2, 3, 2), np.float32)
+        for actual in ({2: row, 1: row}, {1: row}, {1: row[:1], 2: row}, {1: row + np.nan, 2: row}):
+            with self.assertRaises(ValueError):
+                differences({1: row, 2: row}, actual)
+
     def test_deterministic_zip(self):
         with TemporaryDirectory() as folder:
             output = Path(folder)

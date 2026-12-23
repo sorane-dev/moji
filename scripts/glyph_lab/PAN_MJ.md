@@ -99,7 +99,7 @@ model=$d/motion/projected/epoch-026.bpk
 
 cargo build --locked --release -p moji-kage-cli --bin moji-kage \
   --example fit_gj --example glyph_style_masks --example glyph_mj_reference
-cargo build --locked --release -p moji-kage-ai-cli --example glyph_probe \
+cargo build --locked --release -p moji-kage-ai-cli --features moji-kage-ai/wgpu --example glyph_probe \
   --example glyph_motion --example glyph_transfer --example glyph_warp --example glyph_lab_otf
 ```
 

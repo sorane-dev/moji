@@ -35,12 +35,12 @@ def describe_rows(rows):
     return images
 
 
-def infer(rows, weights):
+def infer(rows, weights, *, binary=BINARY, device="wgpu"):
     images = describe_rows(rows)
     if not images:
         return {}
     x = np.vstack([v[3] for v in images])
-    y = predict(x, weights)
+    y = predict(x, weights, binary=binary, device=device)
     result = {}
     offset = 0
     for gid, loops, flip, tile in images:

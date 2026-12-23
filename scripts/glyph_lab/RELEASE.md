@@ -105,8 +105,34 @@ python rebuild_collection.py Mincho --out build
 
 ```sh
 cargo build --release --locked -p moji-kage-cli --bin moji-kage
-cargo build --release --locked -p moji-kage-ai-cli --example glyph_motion
+cargo build --release --locked -p moji-kage-ai-cli --features moji-kage-ai/wgpu --example glyph_motion
 ```
+
+### 配布した二面版MJのモデルで推論を確かめる
+
+この節の検査用スクリプトと依存関係はリリース後の補足です。`bunsen-v0.10.0` タグから実行する場合は [リリースブランチ](https://github.com/sorane-dev/moji/tree/release/bunsen-v0.10.0) のコードを使ってください。配布フォントを再ビルドするだけなら前節で完了します。
+
+二面版の `Sources` と `Bunsen-Models` を展開し、次の2つのパスを展開先に合わせます。以下の検査は別の出力を生成して保存済みの推論値と照合し、配布データには書き込みません。Pythonは3.12を使います。
+
+```sh
+srcdir=/path/to/BunsenMincho-Duo-Sources-v0.10.0
+models=/path/to/Bunsen-Models-v0.10.0
+python -m pip install -r scripts/glyph_lab/requirements-replay.txt
+
+# CPU（Burn Flex）
+cargo build --release --locked -p moji-kage-ai-cli --example glyph_motion
+python scripts/glyph_lab/check_duo_model.py "$srcdir" "$models" --device flex
+
+# GPU（Burn WGPU）。使用可能なディスクリートGPUが必要です。
+cargo build --release --locked -p moji-kage-ai-cli --features moji-kage-ai/wgpu --example glyph_motion
+python scripts/glyph_lab/check_duo_model.py "$srcdir" "$models" --device wgpu
+```
+
+GPU実行時は `--features moji-kage-ai/wgpu` を指定します。`CARGO_TARGET_DIR` を変更している場合は実際の実行ファイルを `--binary` で渡してください。既定では先頭・中央・末尾の3ブロックで492字形、99,910点を照合します。`--all` で全320ブロック、`--starts 0 192` のように192の倍数を指定して一部のブロックを検査できます。検査対象は変位モデルの出力で、その後の輪郭補正は含みません。
+
+入力輪郭、学習済み重み、記録した変位が一致することを検査し、字形IDと頂点の対応を保ったまま、300・500・700の変位の成分ごとに絶対誤差を測ります。座標は推論時の1 emあたり1,000単位で、既定の許容差は0.001です。別の環境で差が大きい場合はFreeTypeの版や計算バックエンドを確認してください。
+
+### 原資料を用いた作業
 
 以下は原資料から作業した開発者向けの流れです。実験用の原資料、作業ディレクトリと照合記録が別途必要です。配布済みソースからの再生成は前節のみで完結します。
 

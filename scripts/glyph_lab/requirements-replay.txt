@@ -1,0 +1,10 @@
+# CPython 3.12, published prediction replay. The OTF compiler only needs fonttools.
+fonttools==4.69.1
+freetype-py==2.5.1
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+scikit-learn==1.8.0
+scipy==1.18.1
+shapely==2.2.0
+uharfbuzz==0.57.0
