@@ -4,6 +4,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
+- [文選明朝・文選ゴシック 広域軽量版 v0.12.0 のダウンロード・品質検査・編集方法](scripts/glyph_lab/PAN_COMPACT.md)
 - [文選明朝 二面版 v0.11.0 のダウンロード・導入方法・原版との比較](scripts/glyph_lab/COMPACT.md)
 - [構想の全体像と到達点](docs/vision.md)
 - [設計方針](docs/design.md)
@@ -27,16 +28,19 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## フォント配布（文選明朝・文選ゴシック）
 
-[文選 v0.10.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) は、通常版（Regular 400）と可変版（wght 300〜700）を収録しています。
+[広域軽量版 v0.12.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.12.0) は書体ごとに1本の可変OTCです。太さを300〜700で調整できます。試すにはZIPを展開し、同梱の `specimen.html` を開いてOTCを選択します。インストールは不要です。小さい文字で線の濃さや異体字の違いを確かめるには、[ヒントと実寸の比較](scripts/glyph_lab/HINTING.md)もご覧ください。
 
 | 用途 | パッケージ | 内容 |
 | --- | --- | --- |
-| IPAmj明朝の字形を使いたい | 文選明朝 二面版 [一括OTC](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-OTC-v0.10.0.zip)・[個別OTF](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip) | MJとGJの2面のみです。OTCは1ファイルで2書体を登録できます。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1です。[5ウェイトの見本](scripts/glyph_lab/samples/bunsen-mincho-duo-otc.png) |
-| 広く漢字を使いたい | [Pan-CJK版の明朝・ゴシック](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) | 各書体ともMJ・GJ・EXの3面。デスクトップ用OTCとWeb用WOFF2をSIL OFL 1.1で提供します。 |
+| 拡張漢字まで1本の可変フォントで使いたい | [文選明朝 123.67 MB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.12.0/BunsenMincho-PanCJK-Compact-v0.12.0.zip)・[文選ゴシック 118.04 MB](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.12.0/BunsenGothic-PanCJK-Compact-v0.12.0.zip) | 広域軽量版 v0.12.0。各OTCにMJ・GJ・EXの3面、計125,895グリフを収録。SIL OFL 1.1。[見本・測定値](scripts/glyph_lab/PAN_COMPACT.md) |
+| IPAmj明朝の標準字形に可変ウェイトを加えたい | [文選明朝 二面版 v0.11.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0) | 2面の可変OTC。軽量版72.31 MBと原版の命令を残した画面版93.21 MB。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1。[違いと導入方法](scripts/glyph_lab/COMPACT.md) |
+| 手持ちのDuoで表示方法を比較したい | [見本だけのZIP](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.12.0/Bunsen-Specimen-v0.12.0.zip) | フォントを含みません。Duo v0.11.0の軽量版と画面版を選択すると、実寸でのヒントの効果や異体字の差を確認できます。 |
+| 旧版のDuoのOTC・OTFを使いたい | 文選明朝 二面版 v0.10.0 [一括OTC](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-OTC-v0.10.0.zip)・[個別OTF](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.10.0/BunsenMincho-Duo-v0.10.0.zip) | MJとGJの2面のみです。OTCは1ファイルで2書体を登録できます。MJはIPAフォントライセンスv1.0、GJはSIL OFL 1.1です。[5ウェイトの見本](scripts/glyph_lab/samples/bunsen-mincho-duo-otc.png) |
+| 固定ウェイトやWeb用を使いたい | [v0.10.0 Pan-CJK版の明朝・ゴシック](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) | 各書体ともMJ・GJ・EXの3面。デスクトップ用OTCとWeb用WOFF2をSIL OFL 1.1で提供します。 |
 
 Pan-CJK版はUnicode 18.0.0の漢字102,999字、補助ブロック787字、SVS 1,002件、IVDの全6コレクション29,642件に対応します。GJ面の私用符号は利用先と対応表を合わせてください。二面版はIPAmj明朝006.01の収録範囲を基にし、Moji_JohoのIVSを8件補いました。
 
-[導入手順・評価結果・再ビルド方法](scripts/glyph_lab/RELEASE.md) に、編集用データと学習済みモデルの入手先をまとめました。ソースZIPからのフォント再生成にはGPUは不要です。
+[v0.10.0の導入手順・評価結果・再ビルド方法](scripts/glyph_lab/RELEASE.md) に、編集用データと学習済みモデルの入手先をまとめました。ソースZIPからのフォント再生成にはGPUは不要です。
 
 ### 旧版 v0.9.0 をKAGEからビルドする場合
 

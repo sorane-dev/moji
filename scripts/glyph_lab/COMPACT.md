@@ -10,6 +10,8 @@ MJとGJを1本の可変OpenTypeコレクションに収めました。まずは[
 
 上限は128,000,000バイトで判定しました。ZIPには見本、権利表示、MJの原版、検査結果も入っています。両版とも、[前版](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0)のDuoの文字と異体字指定をすべて収録しています。Pan-CJKのEX面とゴシックはこの二面版の対象外です。
 
+[ヒントの効果と異体字の見分け方](https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/HINTING.md) に、小さな文字での比較をまとめました。[広域軽量版 v0.12.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.12.0) の見本にDuoのOTCを読み込むと、補正の切り替えと異体字の差分表示を使えます。
+
 ## 表示する
 
 1. ZIPを展開し、`specimen.html` をブラウザで開いて、同梱の `.otc` を選びます。ブラウザ内で二つのフォント面を復元します。インストールと通信は不要です。入力した文章を保ったまま、別の版のOTCを選べます。`specimen.png` はLinuxのPangoが実際のOTCを使って組んだ見本です。
