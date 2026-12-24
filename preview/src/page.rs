@@ -1023,8 +1023,8 @@ pub(super) fn render(
             let _ = write!(out, "{}", copy_button(&id.value, "符号をコピー"));
             if !view.editorial {
                 out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
-                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
                     <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                     </div>");
             }
@@ -1323,8 +1323,8 @@ pub(super) fn render_compare(
     );
     if !view.editorial {
         out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-            <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
-            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+            <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
+            <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
             <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
             </div></div>");
     }
@@ -1564,8 +1564,8 @@ pub(super) fn render_components(
         } else {
             if !view.editorial {
                 out.push_str("<div class=\"glyph-toolbar\"><div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
-                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                    <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
+                    <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
                     <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                     </div></div>");
             }
@@ -2257,8 +2257,8 @@ pub(super) fn render_check(
         );
         if !view.editorial {
             out.push_str("<div class=\"font-switcher\" role=\"group\" aria-label=\"表示書体\">\
-                <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\">文選明朝</button>\
-                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\">文選ゴシック</button>\
+                <button type=\"button\" class=\"font-switch-btn is-active\" data-glyph-font-btn=\"mincho\" aria-pressed=\"true\" title=\"検索用の旧版・固定ウェイト\">文選KAGE明朝</button>\
+                <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"gothic\" aria-pressed=\"false\" title=\"検索用の旧版・固定ウェイト\">文選KAGEゴシック</button>\
                 <button type=\"button\" class=\"font-switch-btn\" data-glyph-font-btn=\"system\" aria-pressed=\"false\">端末標準</button>\
                 </div>");
         }

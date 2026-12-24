@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>文選明朝 ｜ 可変フォントのフィットギャップ</title>
+  <title>文選明朝・文選KAGE明朝 ｜ 可変フォントのフィットギャップ</title>
   <link rel="stylesheet" href="./fit.css">
   <link rel="icon" href="data:,">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
   <header>
-    <div><a href="../" id="back">← フィットギャップ</a><span class="divider"></span>文選明朝 <small id="edition">v0.10.0</small></div>
+    <div><a href="../" id="back">← フィットギャップ</a><span class="divider"></span><span id="families">文選明朝・文選KAGE明朝</span> <small id="edition">v0.10.0</small></div>
     <a href="#how">比較方法</a>
   </header>
   <main>
@@ -37,9 +37,9 @@
           <option value="128">128 px</option>
         </select></label>
         <label>比べる書体<select id="version">
-          <option value="current">Duo × Pan-CJK</option>
-          <option value="old">Duo × 旧KAGE</option>
-          <option value="pan">Pan-CJK × 旧KAGE</option>
+          <option value="current">文選明朝 × 文選KAGE明朝</option>
+          <option value="old">文選明朝 × 旧KAGE</option>
+          <option value="pan">文選KAGE明朝 × 旧KAGE</option>
           <option value="gj" disabled>現行GJ × 旧KAGE</option>
         </select></label>
       </div>
@@ -124,13 +124,13 @@
           <div class="pager">
             <button id="prevPage">← 前</button><span id="page"></span><button id="nextPage">次 →</button>
           </div>
-          <p id="listHint" class="hint">一覧の見本は原字。原字がない場合はPan-CJKの400。印「●」は内白の個数差。</p>
+          <p id="listHint" class="hint">一覧の見本は原字。原字がない場合は文選KAGE明朝の400。印「●」は内白の個数差。</p>
         </div>
       </aside>
     </div>
     <details id="how">
       <summary>比較方法と数値の読み方</summary>
-      <p id="about">公開済みの文選明朝 v0.10.0 の可変OTCを使い、MJはIPAmj明朝 006.01、GJは追加文字行政事務標準明朝を原字として比較します。原字は太さが固定です。MJのPan-CJKはKAGE由来で、旧KAGEは文選明朝 Pan-CJK v0.9.0 です。GJは現行の両版で字形とウェイトが一致するので、現行と旧版を比較します。</p>
+      <p id="about">文選明朝（当時のDuo）と文選KAGE明朝（当時のPan-CJK）の v0.10.0 を比較します。原字はMJがIPAmj明朝 006.01、GJが追加文字行政事務標準明朝で、太さは固定です。文選KAGE明朝のMJはKAGE由来です。旧KAGEはPan-CJK v0.9.0 を指します。GJは v0.10.0 の両書体で字形と太さが一致するため、旧KAGEと比較します。</p>
       <p id="coverage">MJの共通分は符号列で照合した60,783字形です。縦用は共通の字から一意に対応が取れたものです。片方だけの字形は「—」で示し、比較できる組だけを平均します。GJのAI補完は旧版の対応作業での分類です。空白と未定義字形は除いています。</p>
       <p>重なり（IoU）は同じ原点に置いたグレー画像で、各画素の小さい濃度の合計を大きい濃度の合計で割った値です。一致すると1になります。黒みは仮想ボディの面積に対するインク量です。内白は濃度128未満で上下左右が外側とつながらない白い領域の数です。太さや画素の並びでも変化します。</p>
       <p id="renderMethod">FreeType 2.13.2でヒントを切って描画し、24px・128pxそれぞれで測定しています。カードは拡大表示で、ウェイト別の見本は左から300、400、500、600、700です。数値は字形の点検用です。読みやすさや正誤は実際の字形で確認してください。</p>

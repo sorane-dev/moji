@@ -263,17 +263,18 @@ async function init() {
   useProfile(data.profile);
   rows=data.rows;
   filters=scopes();
-  $("other").textContent=compact ? "Duo・KAGE比較へ →" : "軽量版・画面版を比較 →";
+  $("other").textContent=compact ? "明朝2書体の比較へ →" : "軽量版・画面版を比較 →";
   if (compact) {
-    $("title").textContent="二面版の軽量化とヒント";
+    $("families").textContent="文選明朝";
+    $("title").textContent="軽量化とヒント";
     document.title="文選明朝 ｜ "+$("title").textContent;
     $("edition").textContent="v0.11.0";
     $("version").replaceChildren(
-      new Option("軽量版 × 旧Duo","current"),new Option("軽量版 × 画面版","old"),
-      new Option("旧Duo × 画面版","pan"));
+      new Option("軽量版 × v0.10","current"),new Option("軽量版 × 画面版","old"),
+      new Option("v0.10 × 画面版","pan"));
     $("listHint").textContent="一覧の見本は原字。印「●」は内白の個数差。";
-    $("about").textContent="文選明朝 二面版 v0.11.0 の軽量版・画面版と、旧Duo（v0.10.0）を比較します。原字はIPAmj明朝 006.01と追加文字行政事務標準明朝です。2書体を直接比較すると内白と黒みの変化は B − A で集計します。";
-    $("coverage").textContent="全書体で表示できるMJ 61,349字形とGJ 9,420字形が対象です。空白と未定義字形を除きます。「旧Pan共通」「Duoのみ」は前版のPan-CJKと符号列で照合した分類です。GJのAI補完は以前の対応作業の分類です。";
+    $("about").textContent="文選明朝（当時のDuo）の v0.11.0 の軽量版・画面版と、旧版（v0.10.0）を比較します。原字はIPAmj明朝 006.01と追加文字行政事務標準明朝です。2書体を直接比較すると内白と黒みの変化は B − A で集計します。";
+    $("coverage").textContent="全書体で表示できるMJ 61,349字形とGJ 9,420字形が対象です。空白と未定義字形を除きます。「共通（v0.10）」「文選明朝のみ」は文選KAGE明朝（当時のPan-CJK）v0.10.0と符号列で照合した分類です。GJのAI補完は以前の対応作業の分類です。";
     $("renderMethod").textContent="FreeType 2.13.2、整数原点で測定します。画面版だけTrueTypeの命令を有効にし、自動ヒントは使いません。ウェイト400の明示指定で原字と最大1/64 pxの丸め差が出ます。カードは拡大表示で、見本は左から300、400、500、600、700です。";
   }
   live.px=data.sizes.includes(Number(params.get("px"))) ? Number(params.get("px")) : compact ? 24 : 128;

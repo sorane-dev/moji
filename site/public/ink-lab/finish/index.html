@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>筆端の試し刷り　文選明朝と KAGE</title>
+<title>筆端の試し刷り　文選KAGE明朝と KAGE</title>
 <style>:root{--ink:#162a29;--text:#273e3d;--muted:#526864;--rule:#c8cfc7;--pine:#195a50;--red:#ab3723;--min:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP",serif;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--sheet:#fffefa;--tint:#e8eee8}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -212,7 +212,7 @@ nav{gap:12px}}
 <main class="wrap">
 <section id="proof">
 <div class="lead">
-<div><p class="folio">文選明朝　／　KAGE 作字実験</p>
+<div><p class="folio">文選KAGE明朝　／　KAGE 作字実験</p>
 <h1>一つの原稿、三つの筆づかい。</h1>
 <p>鱗、払い、はね。骨格を保ちながら、画の先をどう仕上げるか見比べます。</p></div>
 <div class="lookup">
@@ -298,9 +298,9 @@ nav{gap:12px}}
 <div id="results"></div>
 <h3>フォントに書き出して再検査</h3>
 <p>試作外字の変更案67件について、学習案 A の3ウェイト、学習案 B の標準、現行ゴシックを TTF と CFF に書き出しました。128〜1,024px の7条件で、7件は対象の警告が毎回解消。既存の審査条件も満たした1件を原資料と照合する候補にしました。</p>
-<p>筆端の生成だけでも、異体字の違いが小さくなったり、描画条件によって白が開閉したりする字があります。ここでの試作は文選明朝の既定の描画には使っていません。</p>
+<p>筆端の生成だけでも、異体字の違いが小さくなったり、描画条件によって白が開閉したりする字があります。ここでの試作は文選KAGE明朝の既定の描画には使っていません。</p>
 <details><summary>使い方、制約と出典</summary>
-<p>学習案 A は Noto Serif JP、学習案 Bは BIZ UD 明朝を手本にした筆端です。いずれも文選明朝の原稿に合わせた試作です。標準以外の太さは、学習済みの太さ補正を三列共通で使います。学習案 Bとゴシックは標準だけで選べます。</p>
+<p>学習案 A は Noto Serif JP、学習案 Bは BIZ UD 明朝を手本にした筆端です。いずれも文選KAGE明朝の原稿に合わせた試作です。標準以外の太さは、学習済みの太さ補正を三列共通で使います。学習案 Bとゴシックは標準だけで選べます。</p>
 <p>右の見本を「固定の筆端」にすると、太さと筆端の種類ごとに、学習した手本の中央値を使います。画の向き、切り口、接触検査は共通です。標準では、現行の描画、周囲を見て生成する案、固定形を同時に比べられます。</p>
 <p>上はね、点、かな、崩し字などを含む全ての形を生成する機能ではありません。異体字の正しさや美しさは人が確認してください。画面上の輪郭には、実ファイルの座標の丸めやヒント処理は入りません。</p>
 <div id="credits"></div>

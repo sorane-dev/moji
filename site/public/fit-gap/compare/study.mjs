@@ -1,15 +1,16 @@
 import {missing, stride, overlap, ink} from "./raster.mjs";
 
 export let compact = false;
-export let names = ["原字", "Duo", "Pan-CJK", "旧KAGE"];
+const standardNames = ["原字", "文選明朝", "文選KAGE明朝", "旧KAGE"];
+export let names = standardNames;
 export function useProfile(profile) {
   compact = profile === "compact";
-  if (compact) names = ["原字", "軽量版", "旧Duo", "画面版"];
+  names = compact ? ["原字", "軽量版", "v0.10", "画面版"] : standardNames;
 }
 export function scopes() {
   if (!compact) return filters;
   const {pan, kage, mj, ...rest} = filters;
-  return {...rest, full: ["MJ 全体", filters.full[1]], mj: ["MJ 旧Pan共通", mj[1]]};
+  return {...rest, full: ["MJ 全体", filters.full[1]], mj: ["MJ 共通（v0.10）", mj[1]]};
 }
 export const modes = {ref: "原字との重なり", own: "400との重なり", pair: "2書体の重なり"};
 export const versions = {
@@ -23,10 +24,10 @@ export const filters = {
   review: ["GJ 要確認", r => r[6] === "review"],
   plain: ["GJ 公式対応", r => r[0] === 1 && r[6] === "common"],
   vertical: ["MJ 縦用", r => r[6] === "vertical"],
-  duo: ["MJ Duoのみ", r => r[6] === "duo"],
-  pan: ["MJ Panのみ", r => r[6] === "pan"],
-  full: ["MJ Duo全体", r => r[0] === 0 && r[1]],
-  kage: ["MJ Pan全体", r => r[0] === 0 && r[2]],
+  duo: ["MJ 文選明朝のみ", r => r[6] === "duo"],
+  pan: ["MJ 文選KAGE明朝のみ", r => r[6] === "pan"],
+  full: ["MJ 文選明朝全体", r => r[0] === 0 && r[1]],
+  kage: ["MJ 文選KAGE明朝全体", r => r[0] === 0 && r[2]],
   all: ["すべて", () => true],
 };
 export const category = row => ({common: row[0] ? "gj" : "mj", ai:"ai", review:"review",
@@ -37,7 +38,7 @@ export function pair(row, version) {
 }
 export function label(row, f) {
   if (!f) return row[0] ? "追加文字行政事務標準明朝" : "IPAmj明朝";
-  if (!compact && row[0] && f === 1) return "Duo・Pan-CJK 共通";
+  if (!compact && row[0] && f === 1) return "明朝2書体共通";
   return names[f];
 }
 export function auditKey(r) {

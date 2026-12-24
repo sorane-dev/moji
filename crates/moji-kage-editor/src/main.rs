@@ -66,11 +66,11 @@ fn App() -> impl IntoView {
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Mincho
                         on:click=move |_| state.font_style.set(FontStyle::Mincho)
-                    >"文選明朝 (v10)"</button>
+                    >"文選KAGE明朝 (v10)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Gothic
                         on:click=move |_| state.font_style.set(FontStyle::Gothic)
-                    >"文選ゴシック (v7)"</button>
+                    >"文選KAGEゴシック (v7)"</button>
                     <button
                         class:active=move || state.font_style.get() == FontStyle::Wireframe
                         on:click=move |_| state.font_style.set(FontStyle::Wireframe)

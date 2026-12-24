@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import {
   BUNSEN_FONT_FAMILY,
@@ -175,3 +176,90 @@ test("search-suggest builds bounded URLs and preserves version query parameters"
   );
 });
 
+
+const familyBase = new URL("./public/bunsen/", import.meta.url);
+const pageText = name => readFileSync(new URL(name, familyBase), "utf8");
+
+function measurement(name) {
+  const source = pageText("plates/" + name + ".js").trim();
+  assert.match(source, /^window\.bunsen\w+=\{.*\};$/u);
+  return JSON.parse(source.slice(source.indexOf("=") + 1, -1));
+}
+
+function checkPlate(file) {
+  const size = statSync(new URL("plates/" + file, familyBase)).size;
+  assert.ok(size > 0 && size < 1024 * 1024, file);
+}
+
+test("family articles link to portable, self-contained specimens", () => {
+  const home = pageText("../index.html");
+  const articles = ["", "weights/", "compact/", "hints/"];
+  for (const route of articles) {
+    assert.ok(home.includes('href="/bunsen/' + route + '"'));
+    const path = route + "index.html";
+    const html = pageText(path);
+    assert.equal((html.match(/<h1>/g) || []).length, 1);
+    for (const [, attr, value] of html.matchAll(/(src|href)="([^"]+)"/g)) {
+      if (attr === "href" && /^(https:|#)/.test(value)) continue;
+      assert.doesNotMatch(value, /^(?:[a-z]+:|\/)|\.(?:otc|woff2?|ttf|otf)$/i);
+      assert.ok(statSync(new URL(value, new URL(path, familyBase))).isFile(), value);
+    }
+  }
+});
+
+test("all 401 weight positions come from the three named families", () => {
+  const { families, letters, perSheet, samples, point } = measurement("plates");
+  assert.deepEqual(families.map(f => f.name), ["文選明朝", "文選KAGE明朝", "文選KAGEゴシック"]);
+  for (const f of families) {
+    assert.ok(pageText("index.html").includes(f.name));
+    assert.match(f.sha256, /^[a-f\d]{64}$/);
+    assert.equal(f.glyphs.length, letters.length);
+  }
+  assert.deepEqual(point.base.map((v, i) => v + point.delta[i]), [1503, 191]);
+  assert.equal(samples.length, 4);
+  for (const [i, c] of [...letters].entries()) {
+    assert.equal(samples[i].length, 401);
+    for (const row of samples[i]) {
+      assert.equal(row.length, c === "口" ? 9 : 3);
+      assert.ok(row.every(v => Number.isFinite(v) && v > 0));
+    }
+    for (let sheet = 0; sheet < Math.ceil(401 / perSheet); sheet++) {
+      checkPlate("u" + c.codePointAt(0).toString(16) + "-" + sheet + ".webp");
+    }
+  }
+});
+
+test("the compact and hinting examples have all advertised measurements", () => {
+  const { comparison, point } = measurement("probes");
+  assert.deepEqual(comparison.points, [626, 145]);
+  assert.equal(point.shifts.length, 3);
+  assert.equal(Object.keys(comparison.iou).length, 24);
+  for (const px of comparison.sizes) {
+    checkPlate("comparison-" + px + ".webp");
+    for (const w of comparison.weights) {
+      const v = comparison.iou[px + "-" + w];
+      assert.ok(v > 0 && v <= 1);
+    }
+  }
+  const d = measurement("hints");
+  assert.equal(d.eligible, 8262);
+  assert.equal(d.counts["12"][2][1], d.examples.length);
+  assert.equal(d.counts["16"][2][1], 0);
+  for (const [i, example] of d.examples.entries()) {
+    checkPlate("variant-" + i + ".png");
+    for (const px of d.sizes) checkPlate("hint-" + i + "-" + px + ".png");
+    assert.equal(example.stats.length, d.sizes.length * d.weights.length * 3);
+    assert.deepEqual(example.stats[d.weights.indexOf(400) * 3 + 2], [0, 0]);
+  }
+});
+
+test("comparison profile switches preserve historical data keys and visible names", async () => {
+  const study = await import("./public/fit-gap/compare/study.mjs");
+  study.useProfile("compact");
+  assert.deepEqual(study.names.slice(1), ["軽量版", "v0.10", "画面版"]);
+  assert.equal(study.scopes().duo[1]([0, 1, 0, "", [], "", "duo"]), true);
+  study.useProfile("current");
+  assert.deepEqual(study.names.slice(1), ["文選明朝", "文選KAGE明朝", "旧KAGE"]);
+  assert.deepEqual(study.pair([0], "current"), [1, 2]);
+  assert.equal(study.label([1], 1), "明朝2書体共通");
+});

@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <link rel="icon" href="data:," />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>文選明朝 フィットギャップ監査ビューア</title>
+<title>文選KAGE明朝 フィットギャップ監査ビューア</title>
 <style>
   :root {
     --bg: #f7f5f0;
@@ -734,18 +734,19 @@
   <div class="header-row">
     <div class="title-block">
       <a id="homeLink" class="home-link" href="../">← moji</a>
-      <h1>文選明朝 フィットギャップ監査ビューア</h1>
+      <h1>文選KAGE明朝 フィットギャップ監査ビューア</h1>
       <span id="modeBadge" class="badge"></span>
       <span id="headerSubtitle" class="subtitle mono">読み込み中...</span>
     </div>
     <div class="header-actions">
       <div id="styleSwitcher" class="style-switch" role="navigation" aria-label="書体切替">
-        <a id="styleLinkMincho" class="style-tab" href="./">文選明朝</a>
-        <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選ゴシック</a>
+        <a id="styleLinkMincho" class="style-tab" href="./">文選KAGE明朝</a>
+        <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選KAGEゴシック</a>
       </div>
-      <a id="panNav" class="home-link" href="./pan/" hidden>MJ・GJ・EX 広域軽量版</a>
+      <a class="home-link" href="../bunsen/">書体と技術記事</a>
+      <a id="panNav" class="home-link" href="./pan/" hidden>文選KAGE 可変見本</a>
       <a id="compactNav" class="home-link" href="./compact/?version=old" hidden>軽量版・画面版</a>
-      <a id="compareNav" class="home-link" href="./compare/" hidden>Duo・KAGE 可変比較</a>
+      <a id="compareNav" class="home-link" href="./compare/" hidden>明朝2書体の可変比較</a>
       <a id="weightNav" class="home-link" href="./weights/" hidden>試作のウェイト見本</a>
       <a class="home-link" href="./mixed/">明朝体の全件比較</a>
       <a id="studioNavLink" class="home-link" href="../kage-editor/" target="_blank" rel="noopener">文選箱 ↗</a>
@@ -867,7 +868,7 @@
   <footer class="site-footer">
     <div id="footerAttribution">
       <strong>出典・ライセンス:</strong>
-      文選明朝 (SIL OFL 1.1 / RFN なし) · Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
+      文選KAGE明朝 (SIL OFL 1.1 / RFN なし) · Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
       KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
       AI補完 GJ KAGE 定義 (<a href="/kage-editor/report.html" target="_blank" rel="noopener">moji-kage-ai</a>, MIT OR Apache-2.0) ·
       参照比較画像: IPAmj明朝 Ver.006.01 (IPA / 文字情報技術促進協議会, IPA フォントライセンス v1.0 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません) ·
@@ -889,7 +890,7 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <a id="compareGlyph" class="home-link" hidden>この字の可変比較 ↗</a>
-        <a id="panGlyph" class="home-link" hidden>広域軽量版と旧版 ↗</a>
+        <a id="panGlyph" class="home-link" hidden>文選KAGEの新旧比較 ↗</a>
         <a id="compactGlyph" class="home-link" hidden>ヒントの比較 ↗</a>
         <button id="modalPrevBtn" type="button">← 前</button>
         <span id="modalIdxLabel" class="mono subtitle"></span>
@@ -926,7 +927,7 @@
       <div class="visual-grid">
         <div class="vis-card">
           <h4>
-            <span id="stageGenLabel">文選明朝 (GEN)</span>
+            <span id="stageGenLabel">文選KAGE明朝 (GEN)</span>
             <label style="font-weight:400;font-size:11px;display:flex;align-items:center;gap:4px;">
               <input id="gridCheckGen" type="checkbox" checked /> グリッド
             </label>
@@ -1187,8 +1188,8 @@
   }
   if (STYLE === 'gothic') {
     document.body.classList.add('style-gothic');
-    document.title = '文選ゴシック フィットギャップ監査ビューア';
-    document.querySelector('header h1').textContent = '文選ゴシック フィットギャップ監査ビューア';
+    document.title = '文選KAGEゴシック フィットギャップ監査ビューア';
+    document.querySelector('header h1').textContent = '文選KAGEゴシック フィットギャップ監査ビューア';
     el('searchInput').placeholder = '文字 / U+符号 / KAGE名 / gid（例: 鬱, 永, あ, u6f22-j, cid1234）';
     el('sourceSelect').innerHTML = `
       <option value="all">フォント: Noto Sans CJK JP (全件)</option>
@@ -1196,16 +1197,16 @@
       <option value="jp_base">jp_base (基本符号)</option>
       <option value="ivs">ivs (IVS異体字)</option>
     `;
-    el('stageGenLabel').textContent = MODE === 'api' ? '文選ゴシック (GEN SVG)' : '文選ゴシック (GEN 128px)';
+    el('stageGenLabel').textContent = MODE === 'api' ? '文選KAGEゴシック (GEN SVG)' : '文選KAGEゴシック (GEN 128px)';
     el('stageRefLabel').textContent = MODE === 'api' ? 'Noto Sans CJK JP (REF SVG)' : 'Noto Sans CJK JP (REF 128px)';
     el('footerAttribution').innerHTML = `
       <strong>出典・ライセンス:</strong>
-      文選ゴシック (gothic-v7-bunsen, SIL OFL 1.1 / RFN なし) · Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
+      文選KAGEゴシック (gothic-v7-bunsen, SIL OFL 1.1 / RFN なし) · Rust KAGE Engine (<a href="https://github.com/sorane-dev/moji" target="_blank" rel="noopener">sorane-dev/moji</a>, MIT OR Apache-2.0) ·
       KAGE 定義 (<a href="https://glyphwiki.org/" target="_blank" rel="noopener">GlyphWiki Project</a>, GlyphWiki License) ·
       参照比較画像: Noto Sans CJK JP Regular Sans2.004 (Google / Adobe, SIL OFL 1.1 — 評価比較用の画像表示のみ、フォント輪郭の再配布は行いません)
     `;
   } else {
-    el('stageGenLabel').textContent = MODE === 'api' ? '文選明朝 (GEN SVG)' : '文選明朝 (GEN 128px)';
+    el('stageGenLabel').textContent = MODE === 'api' ? '文選KAGE明朝 (GEN SVG)' : '文選KAGE明朝 (GEN 128px)';
     el('stageRefLabel').textContent = MODE === 'api' ? '基準フォント (REF SVG)' : '基準フォント (REF 128px)';
   }
 
@@ -1457,7 +1458,7 @@
     if (!gj.data) return;
     const active = !!d.proof && gj.enabled;
     el('gjLive').hidden=!d.proof;
-    el('stageGenLabel').textContent=active ? '画像復元 400 (GEN)' : '文選明朝 (GEN 128px)';
+    el('stageGenLabel').textContent=active ? '画像復元 400 (GEN)' : '文選KAGE明朝 (GEN 128px)';
     el('kageHeading').textContent=active ? '比較元のKAGE定義・直接部品参照（復元版は輪郭から生成）' : 'KAGE 定義・直接部品参照';
     el('openStudioBtn').textContent=active ? '元のKAGEを文選箱で編集 ↗' : '文選箱で編集 ↗';
     if (!d.proof) return;
