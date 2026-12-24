@@ -81,6 +81,24 @@
       ]
     },
     {
+      "id": "unicode-security",
+      "title": "Unicode Security Mechanisms (UTS #39) Confusables",
+      "publisher": "Unicode Consortium",
+      "version": "18.0.0",
+      "landing_url": "https://www.unicode.org/reports/tr39/",
+      "terms": "Unicode-3.0",
+      "use": "識別子・視覚的混同字（confusables）対応",
+      "acquisition": "fixed",
+      "artifacts": [
+        {
+          "name": "confusables.txt",
+          "url": "https://www.unicode.org/Public/18.0.0/security/confusables.txt",
+          "bytes": 763128,
+          "sha256": "6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92"
+        }
+      ]
+    },
+    {
       "id": "unicode-license",
       "title": "Unicode License V3",
       "publisher": "Unicode Consortium",
@@ -363,8 +381,8 @@
         {
           "name": "family-register-rules.json",
           "url": "https://laws.e-gov.go.jp/api/2/law_data/322M40000010094_20260626_508M60000010043",
-          "bytes": 349651,
-          "sha256": "6dfdea0e5e4d0b4d700572f91c5ff4d2e1d1284a569c9faebaaf6313d1cfa88d"
+          "bytes": 349652,
+          "sha256": "db555136de0884283ccd53657acde236b309ef4225ec979d916a101725304c55"
         }
       ]
     },

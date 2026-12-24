@@ -1,11 +1,25 @@
-use std::io::Write;
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
+use std::path::Path;
 
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
 
 use crate::Result;
 
-/// Ordered table export respecting FK dependencies across migrations `0001`..`0007`.
+const MAX_ROWS_PER_STMT: usize = 200;
+const MAX_BYTES_PER_STMT: usize = 60_000;
+const MAX_BYTES_PER_FILE: usize = 12_000_000;
+
+/// Summary of a chunked D1 SQL export (`000_wipe.sql`, `chunk_*.sql`, `999_analyze.sql`).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ChunkExportReport {
+    pub chunk_files: usize,
+    pub statements: usize,
+    pub rows: usize,
+}
+
+/// Ordered table export respecting FK dependencies across migrations `0001`..`0009`.
 const EXPORT_TABLES: &[&str] = &[
     "namespaces",
     "identifiers",
@@ -54,8 +68,36 @@ fn write_sql_value(out: &mut impl Write, val: ValueRef<'_>) -> Result<()> {
         }
         ValueRef::Text(bytes) => {
             let text = String::from_utf8_lossy(bytes);
-            let escaped = text.replace('\'', "''");
-            write!(out, "'{escaped}'")?;
+            if text.contains('\0') {
+                let mut first = true;
+                let mut wrote_any = false;
+                let parts: Vec<&str> = text.split('\0').collect();
+                for (i, seg) in parts.iter().enumerate() {
+                    if !seg.is_empty() {
+                        if !first {
+                            write!(out, " || ")?;
+                        }
+                        let escaped = seg.replace('\'', "''");
+                        write!(out, "'{escaped}'")?;
+                        first = false;
+                        wrote_any = true;
+                    }
+                    if i + 1 < parts.len() {
+                        if !first {
+                            write!(out, " || ")?;
+                        }
+                        write!(out, "char(0)")?;
+                        first = false;
+                        wrote_any = true;
+                    }
+                }
+                if !wrote_any {
+                    write!(out, "char(0)")?;
+                }
+            } else {
+                let escaped = text.replace('\'', "''");
+                write!(out, "'{escaped}'")?;
+            }
         }
         ValueRef::Blob(bytes) => {
             write!(out, "X'")?;
@@ -91,4 +133,114 @@ pub fn export_d1_sql(conn: &Connection, out: &mut impl Write) -> Result<usize> {
         }
     }
     Ok(total_rows)
+}
+
+/// Exports the register and search index tables as remote-D1-friendly chunked SQL files:
+/// `000_wipe.sql` (reverse FK `DELETE`), `chunk_001.sql`.. (batched multi-row
+/// `INSERT OR REPLACE` capped by row count, statement bytes, and file bytes), and
+/// `999_analyze.sql` (`ANALYZE;`).
+pub fn export_d1_chunks(conn: &Connection, out_dir: &Path) -> Result<ChunkExportReport> {
+    fs::create_dir_all(out_dir)?;
+    for entry in fs::read_dir(out_dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name == "000_wipe.sql"
+            || name == "999_analyze.sql"
+            || (name.starts_with("chunk_") && name.ends_with(".sql"))
+        {
+            fs::remove_file(entry.path())?;
+        }
+    }
+
+    let mut wipe = BufWriter::new(File::create(out_dir.join("000_wipe.sql"))?);
+    writeln!(wipe, "-- Wipe register and search tables in reverse FK order")?;
+    for &table in EXPORT_TABLES.iter().rev() {
+        writeln!(wipe, "DELETE FROM {table};")?;
+    }
+    wipe.flush()?;
+
+    let mut report = ChunkExportReport::default();
+    let mut chunk_writer: Option<BufWriter<File>> = None;
+    let mut chunk_bytes = 0usize;
+
+    let mut emit_stmt = |stmt_bytes: &[u8]| -> Result<()> {
+        if chunk_writer.is_none()
+            || (chunk_bytes > 0 && chunk_bytes + stmt_bytes.len() > MAX_BYTES_PER_FILE)
+        {
+            if let Some(mut w) = chunk_writer.take() {
+                w.flush()?;
+            }
+            report.chunk_files += 1;
+            let path = out_dir.join(format!("chunk_{:03}.sql", report.chunk_files));
+            chunk_writer = Some(BufWriter::new(File::create(path)?));
+            chunk_bytes = 0;
+        }
+        if let Some(w) = chunk_writer.as_mut() {
+            w.write_all(stmt_bytes)?;
+            chunk_bytes += stmt_bytes.len();
+            report.statements += 1;
+        }
+        Ok(())
+    };
+
+    let mut tuple_buf = Vec::with_capacity(512);
+    let mut stmt_buf = Vec::with_capacity(MAX_BYTES_PER_STMT + 1024);
+
+    for &table in EXPORT_TABLES {
+        let sql = format!("SELECT * FROM {table}");
+        let mut stmt = conn.prepare(&sql)?;
+        let cols: Vec<String> = stmt.column_names().map(str::to_owned).collect();
+        let col_list = cols.join(", ");
+        let prefix = format!("INSERT OR REPLACE INTO {table} ({col_list}) VALUES ");
+        let mut batch_rows = 0usize;
+        stmt_buf.clear();
+
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            tuple_buf.clear();
+            tuple_buf.push(b'(');
+            for idx in 0..cols.len() {
+                if idx > 0 {
+                    tuple_buf.extend_from_slice(b", ");
+                }
+                write_sql_value(&mut tuple_buf, row.get_ref(idx)?)?;
+            }
+            tuple_buf.push(b')');
+
+            let extra = if batch_rows == 0 {
+                prefix.len() + tuple_buf.len() + 2
+            } else {
+                2 + tuple_buf.len()
+            };
+            if batch_rows > 0
+                && (batch_rows >= MAX_ROWS_PER_STMT
+                    || stmt_buf.len() + extra > MAX_BYTES_PER_STMT)
+            {
+                stmt_buf.extend_from_slice(b";\n");
+                emit_stmt(&stmt_buf)?;
+                stmt_buf.clear();
+                batch_rows = 0;
+            }
+            if batch_rows == 0 {
+                stmt_buf.extend_from_slice(prefix.as_bytes());
+            } else {
+                stmt_buf.extend_from_slice(b", ");
+            }
+            stmt_buf.extend_from_slice(&tuple_buf);
+            batch_rows += 1;
+            report.rows += 1;
+        }
+        if batch_rows > 0 {
+            stmt_buf.extend_from_slice(b";\n");
+            emit_stmt(&stmt_buf)?;
+        }
+    }
+
+    if let Some(mut w) = chunk_writer.take() {
+        w.flush()?;
+    }
+
+    fs::write(out_dir.join("999_analyze.sql"), b"ANALYZE;\n")?;
+    Ok(report)
 }
