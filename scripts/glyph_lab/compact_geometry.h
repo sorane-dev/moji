@@ -5,24 +5,9 @@
 #include FT_FREETYPE_H
 #include FT_MULTIPLE_MASTERS_H
 #include FT_TRUETYPE_TABLES_H
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <fstream>
-#include <stdexcept>
-#include <string>
-#include <vector>
+#include "compact_stream.h"
 
 namespace compact {
-using std::array;
-using std::vector;
-constexpr int weights[] = {400, 300, 500, 700};
-
-inline void check(bool ok, const char *message) {
-    if (!ok) throw std::runtime_error(message);
-}
 inline void ftcheck(FT_Error e) {
     if (e) throw std::runtime_error("FreeType error " + std::to_string(e));
 }
@@ -204,15 +189,6 @@ template <class Callback> void cubics(const Shape &source, Callback callback) {
 // uint32 points per glyph, then 8 int16 coordinates and 1 tag byte per
 // point. The first pair is absolute, the other three are relative to 400.
 // Bit 0 marks a quadratic on-curve point, bit 7 ends a contour.
-inline void u16(std::string &dest, int n) {
-    check(n >= -32768 && n <= 65535, "16-bit overflow");
-    dest += char(n);
-    dest += char(n >> 8);
-}
-inline void u32(std::string &dest, uint32_t n) {
-    u16(dest, n & 65535);
-    u16(dest, n >> 16);
-}
 inline std::string encode(const Shape &s, double scale) {
     std::string data;
     data.reserve(4 + 17 * s.pts.size());
@@ -237,19 +213,5 @@ inline std::string encode(const Shape &s, double scale) {
     }
     check(c == s.ends.size(), "unfinished contour");
     return data;
-}
-inline void save(const std::string &path, int units, const vector<std::string> &records) {
-    std::ofstream out;
-    out.exceptions(std::ios::failbit | std::ios::badbit);
-    out.open(path, std::ios::binary);
-    std::string head = "BGV1";
-    u32(head, units);
-    u32(head, records.size());
-    out << head;
-    for (const auto &rec : records) {
-        check(!rec.empty(), "missing glyph");
-        out << rec;
-    }
-    out.close();
 }
 } // namespace compact

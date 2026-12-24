@@ -43,7 +43,7 @@ def points(file, face):
     )
 
 
-def parameters(path, index=0):
+def parameters(path, index=0, *, aliases=()):
     with TTFont(path, lazy=True, fontNumber=index) as f:
         seqs = reach(f)
         data = dict(
@@ -66,12 +66,26 @@ def parameters(path, index=0):
         if "glyf" in f:
             glyf = f.reader["glyf"]
             count = 0
-            for pos, end in zip(f["loca"].locations, f["loca"].locations[1:]):
+            expected = dict(aliases)
+            offsets = f["loca"].locations
+            for gid, (pos, end) in enumerate(zip(offsets, offsets[1:])):
                 if pos == end:
                     continue
                 (n,) = struct.unpack_from(">h", glyf, pos)
-                require(n > 0, "composite or zero contours")
+                if gid in expected:
+                    ref = expected.pop(gid)
+                    require(
+                        n == -1
+                        and end - pos == 16
+                        and 0 < ref < gid
+                        and struct.unpack_from(">HHbb", glyf, pos + 10) == (2, ref, 0, 0)
+                        and struct.unpack_from(">h", glyf, offsets[ref])[0] > 0,
+                        "invalid glyph alias",
+                    )
+                    continue
+                require(n > 0, "unexpected composite or zero contours")
                 count += struct.unpack_from(">H", glyf, pos + 10 + 2 * n)[0]
+            require(not expected, "missing glyph alias")
             data["instruction_bytes"] = count
         data.update(points(path, index))
         return data

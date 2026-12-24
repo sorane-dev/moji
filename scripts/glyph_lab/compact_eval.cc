@@ -1,5 +1,6 @@
 // Compare two complete variable faces at fixed pixel sizes. A third
-// (static) reference may be supplied for Duo, or '-' for Pan-CJK.
+// (static) reference may be supplied for Duo. '-' uses the default of
+// the old font. '--pair-only' skips the third render for Pan-CJK.
 #include "compact_geometry.h"
 #include "fit_measures.h"
 #include "fit_raster.h"
@@ -10,9 +11,10 @@
 using namespace compact;
 using namespace fit;
 namespace {
-void set(FT_Face f, int px, int weight, int hints) {
+void set(FT_Face f, int px, double weight, int hints) {
     if (FT_HAS_MULTIPLE_MASTERS(f)) {
-        FT_Fixed v = weight * 65536;
+        check(weight >= 1. && weight <= 1000., "invalid wght coordinate");
+        FT_Fixed v = std::lround(weight * 65536.);
         ftcheck(FT_Set_Var_Design_Coordinates(f, 1, &v));
     }
     if (hints)
@@ -55,11 +57,12 @@ bool same(const Mask &a, const Mask &b) {
 
 int main(int argc, char **argv) {
     if (argc < 9) {
-        std::cerr << "usage: compact_eval NEW.otc OLD.otc REF.ttf|- FACE PX HINTS OUTPUT WEIGHTS...\n";
+        std::cerr << "usage: compact_eval NEW.otc OLD.otc REF.ttf|-|--pair-only FACE PX HINTS OUTPUT WEIGHTS...\n";
         return 2;
     }
     int index = std::stoi(argv[4]), px = std::stoi(argv[5]), hints = std::stoi(argv[6]);
-    const bool ref = std::string(argv[3]) != "-";
+    const bool pair_only = std::string(argv[3]) == "--pair-only";
+    const bool ref = !pair_only && std::string(argv[3]) != "-";
     Library init;
     Face first(init.lib, argv[1], index);
     const int count = first.face->num_glyphs;
@@ -72,16 +75,22 @@ int main(int argc, char **argv) {
         Face newfont(lib.lib, argv[1], index), old(lib.lib, argv[2], index),
             original(lib.lib, ref ? argv[3] : argv[2], ref ? 0 : index);
         check(old.face->num_glyphs == count && original.face->num_glyphs == count, "different glyph counts");
-        Mask a, b, c;
+        Mask a{}, b{}, c{};
         set(original.face, px, 400, hints);
 #pragma omp for schedule(dynamic, 1)
         for (int j = 0; j < tests; j++) {
-            int w = std::stoi(argv[8 + j]);
+            double w = std::stod(argv[8 + j]);
             set(newfont.face, px, w, hints);
             set(old.face, px, w, hints);
             for (int i = 0; i < count; i++) {
                 sample(a, newfont.face, i, px, hints);
                 sample(b, old.face, i, px, hints);
+                if (pair_only) {
+                    output[j * count + i] = {{overlap(a, b), 0, 0}, uint16_t(same(a, b)),
+                                             {a.ink, b.ink, 0}, {a.counters, b.counters, 0},
+                                             uint8_t((!a.ink) + 2 * (!b.ink) + 4)};
+                    continue;
+                }
                 sample(c, original.face, i, px, hints);
                 output[j * count + i] = {{overlap(a, b), overlap(a, c), overlap(b, c)},
                                          uint16_t(same(a, b) + 2 * same(a, c) + 4 * same(b, c)),
