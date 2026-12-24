@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
-<title>文選 ｜ 広域軽量版　書体見本</title>
+<title>文選の書体 ｜ 可変フォントの見本</title>
 <style>
 :root{color-scheme:light;--paper:#faf9f4;--ink:#183435;--dim:#526766;--rule:#becbc4;--hot:#a53620;--weight:400;--px:46px;--face:serif}
 *{box-sizing:border-box}
@@ -63,6 +63,7 @@ figcaption b{font-weight:600;color:var(--hot)}
 .samples button{text-align:left;display:flex;align-items:center;gap:1.1em;padding:.4em 1em}
 .samples span{font-size:34px;line-height:1.3;flex-shrink:0}
 .samples small{display:block;letter-spacing:.02em}
+#mjChoice,#sequence,#mjFile{max-width:100%}
 #lookup{width:15em;max-width:100%;background:#fffefa;border:1px solid var(--rule);border-radius:4px;padding:.42em .8em}
 #result{min-height:1.6em;margin:6px 0;font-size:14px;color:var(--hot)}
 footer{margin-top:27px;border-top:1px solid var(--rule);padding-top:18px}
@@ -155,19 +156,19 @@ footer{margin-top:27px;border-top:1px solid var(--rule);padding-top:18px}
 <body>
 <main>
 <header>
-  <div class="flex"><div class="seal" aria-hidden="true">文</div><div><div id="rubric" class="rubric">広域軽量版　／　v0.12.0</div><h1 id="title">文選　書体見本</h1></div></div>
+  <div class="flex"><div class="seal" aria-hidden="true">文</div><div><div id="rubric" class="rubric">可変ウェイト　／　300〜700</div><h1 id="title">文選　書体見本</h1></div></div>
   <label class="file">OTCを選ぶ<input id="fontFile" type="file" accept=".otc,.ttc" multiple></label>
 </header>
 <p id="status" role="status">フォントのインストールは不要です。選んだファイルをブラウザ内で開きます。</p>
 <div id="start">
-  <p>「OTCを選ぶ」で文選明朝か文選ゴシックの<strong>広域軽量版 v0.12.0</strong>を開くと、文字や太さを変えて試せます。両方を開くと、この画面で切り替えられます。</p>
-  <p>ヒントの効果を調べたいときは、<strong>Duo v0.11.0</strong>の軽量版と画面版を選んでください。どちらもフォントZIPにある拡張子 .otc のファイルを使います。</p>
+  <p>「OTCを選ぶ」で同梱の .otc を開くと、文章や太さを変えて試せます。<strong>文選明朝、文選KAGE明朝、文選KAGEゴシック</strong>のファイルを追加で開くと、この画面で切り替えられます。</p>
+  <p>小さなサイズでの補正を比較するには、<strong>文選明朝 画面版</strong>を開きます。通常の文選明朝と両方開くと、このブラウザでの違いも確認できます。</p>
   <small>下の画像は実際のフォントで組んだ見本です。</small>
-  <img src="specimen.png" width="1600" height="1024" alt="本文・MJの異体字・GJ・EXを太さ300から700まで5段階に並べた組版見本">
+  <img src="specimen.png" width="1600" height="1024" alt="本文、MJの異体字とGJを太さ300から700まで5段階で比較。文選KAGEはEXの例も収録">
 </div>
 <div id="workspace" hidden>
   <div class="tools">
-    <div class="flex" aria-label="書体"><button id="Mincho" disabled>明朝</button><button id="Gothic" disabled>ゴシック</button><button id="Duo" hidden>明朝 Duo</button></div>
+    <div class="flex" aria-label="書体"><button id="Duo" hidden>文選明朝</button><button id="Mincho" disabled>文選KAGE明朝</button><button id="Gothic" disabled>文選KAGEゴシック</button></div>
     <div class="flex"><button id="hint" aria-pressed="false">自動ヒントを比較</button><button id="compare" aria-pressed="false" disabled>旧版と比較</button><button id="vertical" aria-pressed="false">縦組み</button><button id="reset">見本に戻す</button></div>
   </div>
   <div class="fields">
@@ -263,7 +264,7 @@ footer{margin-top:27px;border-top:1px solid var(--rule);padding-top:18px}
         <thead><tr><th scope="col">実寸</th><th scope="col">補正なし</th><th scope="col">Normal</th><th scope="col">Light</th><th scope="col" id="guideScreen">画面版</th></tr></thead>
         <tbody id="guideRows"></tbody>
       </table>
-      <p id="guideMissing" hidden>画面版の補正を試すにはDuo画面版も開いてください。</p>
+      <p id="guideMissing" hidden>画面版の補正を試すには文選明朝 画面版も開いてください。</p>
       <p class="note">FreeType 2.13.2で、4通りの画素位置と3通りの濃度しきい値を合算しました。実際のブラウザやアプリとは表示が異なる場合があります。測定方法は同梱の HINTING.md で確認できます。</p>
     </details>
     <div id="difference">
@@ -276,16 +277,21 @@ footer{margin-top:27px;border-top:1px solid var(--rule);padding-top:18px}
   <div id="cards"></div>
   <section id="samples">
     <div class="between"><h2>文字を足す</h2>
-      <form id="search" class="flex"><label for="lookup" hidden>GJ番号</label><input id="lookup" placeholder="GJ番号　例 GJ005213" autocomplete="off" maxlength="12"><button>挿入</button></form>
+      <form id="search" class="flex"><label for="lookup" hidden>GJ番号またはMJ番号</label><input id="lookup" placeholder="GJ番号　例 GJ005213" autocomplete="off" maxlength="12"><label id="mjChoice" hidden>符号列 <select id="sequence"></select></label><button>挿入</button></form>
     </div>
+    <details id="mjIndex" hidden>
+      <summary>文選明朝にMJ番号で挿入する</summary>
+      <label>同梱の MJ/sources.tsv を選ぶ <input type="file" id="mjFile" accept=".tsv"></label>
+      <p id="mjStatus" role="status">照合後は上の入力欄に MJ059399 のように入力できます。</p>
+    </details>
     <p id="result" role="status">下の文字を押すと文章に挿入できます。</p>
     <div id="tiles" class="samples"></div>
   </section>
 </div>
 <footer>
-  <p>広域軽量版はMJ・GJ・EXの3面を収めた可変フォントです。GJは専用の私用符号を使います。別のフォントでは同じ字形が出ないことがあります。ヒントの適用や代替フォントはOSとブラウザによって変わります。</p>
-  <p>同じ書体の v0.10.0 Pan-CJK 可変OTCも読み込むと、文字ごとに同じ太さで比較できます。旧版は読み込みに時間がかかります。</p>
-  <p>別配布の文選明朝 Duo v0.11.0（MJとGJの2面）も開けます。画面版 Screen だけでも原版のヒントの有無を比較できます。</p>
+  <p>文選明朝はMJ・GJの2面、文選KAGE明朝・文選KAGEゴシックはMJ・GJ・EXの3面を収めています。GJは専用の私用符号を使います。別のフォントでは同じ字形が出ないことがあります。ヒントの適用や代替フォントはOSとブラウザによって変わります。</p>
+  <p>文選KAGEの2書体は、同じ書体の v0.10.0 Pan-CJK 可変OTCも読み込むと、文字ごとに同じ太さで比較できます。旧版は読み込みに時間がかかります。</p>
+  <p>旧名のDuo v0.11.0、Pan-CJK 広域軽量版 v0.12.0も開けます。同じ字形の改名前後のファイルを開いた場合は、後から開いたファイルを使います。</p>
   <p>比較図の描画にはFreeTypeを使用しています。Portions of this software are copyright © 2023 The FreeType Project (www.freetype.org). All rights reserved.</p>
   <details id="details" hidden><summary>読み込んだファイル</summary><p id="checks"></p></details>
 </footer>
@@ -302,7 +308,9 @@ const create=(tag,classes='',text='')=>{
 };
 const styles=['Mincho','Gothic','Duo'];
 let localStyles=new Set();
-const names={Mincho:'文選明朝',Gothic:'文選ゴシック',Duo:'文選明朝 Duo'};
+const names={Mincho:'文選KAGE明朝',Gothic:'文選KAGEゴシック',Duo:'文選明朝'};
+const versionOf=b=>b.version||(b.style==='Duo'?'0.11.0':b.old?'0.10.0':'0.12.0');
+const labelOf=b=>b.style==='Duo'?(b.old?'画面版':b.version?'通常版':'軽量版'):b.old?'旧版':b.version?'3面版':'広域軽量版';
 const groups=['MJ','GJ','EX'];
 const registered=new Map();
 const hex=a=>Array.from(new Uint8Array(a),v=>v.toString(16).padStart(2,'0')).join('');
@@ -335,7 +343,6 @@ function fontBuffer(buffer,index) {
   return font;
 }
 __OVERLAY__
-const panRubric=element('rubric').textContent;
 const fileInput=element('fontFile');
 const statusLine=element('status');
 function status(message,error=false){
@@ -345,9 +352,10 @@ function status(message,error=false){
 async function register(buffer) {
   const digest=await hash(buffer);
   const info=catalog[digest];
-  if(!info||buffer.byteLength!==info.bytes)throw Error('広域軽量版 v0.12.0、Pan-CJK可変版 v0.10.0、Duo v0.11.0のOTCを選んでください。');
+  if(!info||buffer.byteLength!==info.bytes)throw Error('同梱の可変OTCか、対応する旧版のOTCを選んでください。');
   const key=id(info.style,info.old);
-  if(!registered.has(key)){
+  const previous=registered.get(key);
+  if(previous?.digest!==digest){
     const faces=[];
     if(info.faces)for(let j=0;j<info.faces.length;j++){
       const data=fontBuffer(buffer,j);
@@ -355,8 +363,9 @@ async function register(buffer) {
       const face=new FontFace(key+groups[j],data,{weight:'300 700'});
       faces.push(await face.load());
     }
+    for(const face of previous?.loaded||[])document.fonts.delete(face);
     for(const face of faces)document.fonts.add(face);
-    registered.set(key,{...info,data:new Uint8Array(buffer)});
+    registered.set(key,{...info,digest,loaded:faces,data:new Uint8Array(buffer)});
   }
   if(!ready(info.style))return;
   style=info.style;
@@ -374,7 +383,7 @@ async function load(files){
       status(f.name+' を照合しています…');
       await register(await f.arrayBuffer());
     }
-    status(ready(style)?'照合が完了しました。太さを1ずつ動かすにはスライダーで矢印キーを使います。':'旧版を読み込みました。同じ書体の広域軽量版を選んでください。');
+    status(ready(style)?'照合が完了しました。太さを1ずつ動かすにはスライダーで矢印キーを使います。':'旧版を読み込みました。同じ書体の新しい可変OTCを選んでください。');
   }catch(e){status(e.message+'　読み込み済みの書体はそのまま試せます。',true);}
   finally{fileInput.disabled=false;fileInput.value='';}
 }
@@ -386,9 +395,12 @@ function update(){
   element('workspace').hidden=false;
   element('start').hidden=true;
   element('details').hidden=false;
-  element('title').textContent=names[style];
-  const rubric=duo?'二面版　／　v0.11.0':'広域軽量版　／　v0.12.0';
-  element('rubric').textContent=duo?rubric:panRubric;
+  const active=registered.get(primary(style));
+  element('title').textContent=names[style]+(duo&&active.old?' 画面版':'');
+  element('rubric').textContent=(duo?'MJ・GJ':'MJ・GJ・EX')+'　／　v'+versionOf(active);
+  element('mjIndex').hidden=!duo;
+  updateSequences();
+  element('lookup').placeholder=duo&&mjNames.size?'MJ番号またはGJ番号':'GJ番号　例 GJ005213';
   element('Duo').hidden=!ready('Duo')&&!localStyles.has('Duo');
   for(const e of document.querySelectorAll('.onlyEx'))e.hidden=duo;
   element('compare').textContent=duo?'画面版のヒントを比較':'旧版と比較';
@@ -403,11 +415,11 @@ function update(){
   pressed(element('compare'),compare);
   pressed(element('hint'),autoHint);
   element('hintLabel').hidden=!autoHint;
-  element('compareTitle').textContent=autoHint?'描画時の自動ヒント':duo?'Duo　画面版のヒント':'新旧の字形';
+  element('compareTitle').textContent=autoHint?'描画時の自動ヒント':duo?'文選明朝　画面版のヒント':'新旧の字形';
   element('interpret').textContent=autoHint?
     'FreeType 2.13.2で、同じ字に描画時の補正をかけた結果です。内白は濃度が半分未満で、上下左右をたどって外につながらない領域の数です。濃度のしきい値で数が変わります。OSの表示とは異なる場合があります。':
-    duo?'比較図はDuoのヒントなしと画面版の命令による補正を比べます。ウェイトは明示指定です。アプリの既定表示とは異なる場合があります。':'比較図はFreeType 2.13.2でヒントを切って描画しています。';
-  document.querySelectorAll('.firstName').forEach(n=>n.textContent=autoHint||duo?'補正なし':'広域軽量版');
+    duo?'比較図は文選明朝のヒントなしと画面版の命令による補正を比べます。ウェイトは明示指定です。アプリの既定表示とは異なる場合があります。':'比較図はFreeType 2.13.2でヒントを切って描画しています。';
+  document.querySelectorAll('.firstName').forEach(n=>n.textContent=autoHint||duo?'補正なし':labelOf(active));
   document.querySelectorAll('.secondName').forEach(n=>n.textContent=autoHint?'自動ヒント':duo?'画面版の命令':'旧版');
   pressed(element('vertical'),vertical);
   const root=document.documentElement.style;
@@ -422,7 +434,7 @@ function update(){
     const fig=create('figure');
     fig.style.setProperty('--face',family(style));
     const cap=create('figcaption');
-    cap.append(create('b','',duo?'Duo v0.11.0　'+(b.old?'画面版':'軽量版'):'v0.12.0　広域軽量版'),create('span','',(b.bytes/1e6).toFixed(2)+' MB'));
+    cap.append(create('b','','v'+versionOf(b)+'　'+labelOf(b)),create('span','',(b.bytes/1e6).toFixed(2)+' MB'));
     fig.append(cap,create('div','copy proof'));
     const grid=create('div',duo?'grid duo':'grid');
     data.slice(0,duo?2:3).forEach(([label,text],j)=>{
@@ -479,9 +491,55 @@ for(const [i,ch] of [[557,examples[0]],[661,examples[1]],[5213,examples[2]],[930
   btn.append(create('span','proof',ch),create('small','',i?label(i):unicode(ch)));
   btn.onclick=()=>insert(ch);element('tiles').append(btn);
 }
+const mjNames=new Map();
+const lookup=()=>element('lookup').value.trim().normalize('NFKC').toUpperCase();
+function updateSequences(){
+  const q=lookup(),box=element('sequence');
+  const options=style==='Duo'&&/^MJ\d{1,6}$/.test(q)?mjNames.get(Number(q.slice(2))):null;
+  element('mjChoice').hidden=!options||options.length<2;
+  if(box.dataset.key===q&&box.options.length&&options)return;
+  box.replaceChildren(...(options||[]).map(seq=>new Option(unicode(seq),seq)));
+  box.dataset.key=q;
+}
+element('lookup').oninput=updateSequences;
+element('mjFile').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  e.target.value='';
+  const note=element('mjStatus');
+  const data=file.size===1501363&&await file.arrayBuffer();
+  if(!data||await hash(data)!=='21da64afae15a5206f1b2238d751703838993b385c6c412e1e40fd0378a09f06'){
+    note.textContent='文選明朝のMJフォルダーにある sources.tsv を選んでください。';return;
+  }
+  for(const line of new TextDecoder().decode(data).split('\n')){
+    const [,name,values]=line.split('\t');
+    if(!/^mj\d{6}$/.test(name))continue;
+    const codes=values?values.split(' | ').map(value=>
+      String.fromCodePoint(...value.split(' ').map(v=>parseInt(v.slice(2),16)))):[];
+    // Prefer a registered IVS. Keep alternatives that reach the same glyph.
+    codes.sort((a,b)=>[...b].length-[...a].length||a.codePointAt(0)-b.codePointAt(0));
+    mjNames.set(Number(name.slice(2)),codes);
+  }
+  updateSequences();
+  note.textContent=mjNames.size.toLocaleString('ja-JP')+'件を照合しました。符号列が複数ある場合は選べます。';
+  if(style==='Duo')element('lookup').placeholder='MJ番号またはGJ番号';
+};
 element('search').onsubmit=e=>{
   e.preventDefault();
-  const q=element('lookup').value.trim().toUpperCase().replace(/^GJ/,'');
+  const raw=lookup();
+  if(style==='Duo'&&/^MJ\d{1,6}$/.test(raw)){
+    if(!mjNames.size){
+      element('mjIndex').open=true;
+      element('result').textContent='先に文選明朝の MJ/sources.tsv を選んでください。';return;
+    }
+    updateSequences();
+    const ch=element('sequence').value;
+    if(ch)insert(ch);
+    else element('result').textContent=mjNames.has(Number(raw.slice(2)))?
+      'この字形に直接入力できる符号列はありません。':'該当するMJ番号がありません。';
+    return;
+  }
+  const q=raw.replace(/^GJ/,'');
   if(!/^\d{1,6}$/.test(q)||!gj.has(Number(q))){
     element('result').textContent='該当するGJ番号がありません。';return;
   }

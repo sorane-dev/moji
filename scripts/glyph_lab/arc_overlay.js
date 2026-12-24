@@ -309,7 +309,7 @@ function browserVariants(left,right,px,w){
   if(!block.open)return;
   rows.replaceChildren();
   try{
-    const pairs=style==='Duo'?[[false,'軽量版'],[true,'画面版']]:[[false,'広域軽量版']];
+    const pairs=style==='Duo'?[[false,'軽量版'],[true,'画面版']]:[[false,labelOf(registered.get(primary(style)))]];
     for(const [old,name] of pairs){
       if(!registered.has(id(style,old)))continue;
       const line=create('div','browserPair');

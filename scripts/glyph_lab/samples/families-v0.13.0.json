@@ -1,0 +1,190 @@
+{
+  "weights": [
+    300,
+    400,
+    473,
+    500,
+    600,
+    700
+  ],
+  "collections": [
+    {
+      "name": "BunsenMincho-VF.otc",
+      "sha256": "bc644fccc67eac8f990e0bb88d471231758ed5fc9a3326e6af5763fbce520465",
+      "bytes": 72308264,
+      "faces": [
+        {
+          "offset": 20,
+          "bytes": 62038052,
+          "sha256": "6c78e36a07d5f668139353485fd0b2423af22fc7dacf5b3b76df8addf64e93ef",
+          "tables": 20,
+          "family": "Bunsen Mincho",
+          "japanese": "文選明朝",
+          "glyphs": 61360,
+          "sequences": 66063,
+          "uvs": 11482,
+          "shapingChecks": 792756,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 62038072,
+          "bytes": 10270192,
+          "sha256": "948a792d4245d020a8e16f1f815d19210b026563f7e5882e34339ae64d729013",
+          "tables": 17,
+          "family": "Bunsen Mincho GJ Face",
+          "japanese": "文選明朝 GJ面",
+          "glyphs": 9422,
+          "sequences": 9422,
+          "uvs": 0,
+          "shapingChecks": 113064,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        }
+      ]
+    },
+    {
+      "name": "BunsenMinchoScreen-VF.otc",
+      "sha256": "c214ffe24aa3e8369cc54b493c8550dcb3979bd57aa0783fe206d19cf407a2d7",
+      "bytes": 93212680,
+      "faces": [
+        {
+          "offset": 20,
+          "bytes": 82124272,
+          "sha256": "5742f60a11a2740091384b2f06197b6d430dd1f533afc7afb88596ec9c97743c",
+          "tables": 24,
+          "family": "Bunsen Mincho Screen",
+          "japanese": "文選明朝 画面版",
+          "glyphs": 61360,
+          "sequences": 66063,
+          "uvs": 11482,
+          "shapingChecks": 792756,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 82124292,
+          "bytes": 11088388,
+          "sha256": "195b88a2de7262038f1f0443af6d94bf8b8d60c797be292429bdd9c541feaa8f",
+          "tables": 21,
+          "family": "Bunsen Mincho Screen GJ Face",
+          "japanese": "文選明朝 画面版 GJ面",
+          "glyphs": 9422,
+          "sequences": 9422,
+          "uvs": 0,
+          "shapingChecks": 113064,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        }
+      ]
+    },
+    {
+      "name": "BunsenKAGEMincho-VF.otc",
+      "sha256": "d13645227a11a522aa4fc13b69b807c780efe128ec05c9c11509fb847f84f6d6",
+      "bytes": 123668864,
+      "faces": [
+        {
+          "offset": 24,
+          "bytes": 64613900,
+          "sha256": "236f6a8a38b0f849542fef2ce53c8b5cc60e3458e88db29bebb60354756fde71",
+          "tables": 18,
+          "family": "Bunsen KAGE Mincho",
+          "japanese": "文選KAGE明朝",
+          "glyphs": 65471,
+          "sequences": 84934,
+          "uvs": 30358,
+          "shapingChecks": 1019208,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 64613924,
+          "bytes": 8364768,
+          "sha256": "c7196c217a33dbcb11da57b81250811c13149f3263949372caaa2a443ca574bf",
+          "tables": 16,
+          "family": "Bunsen KAGE Mincho GJ Face",
+          "japanese": "文選KAGE明朝 GJ面",
+          "glyphs": 9422,
+          "sequences": 9422,
+          "uvs": 0,
+          "shapingChecks": 113064,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 72978692,
+          "bytes": 50690172,
+          "sha256": "c312640e2ab3940069b08f35896032143b2f3daaaf08b93ff4dfbc1a404a6500",
+          "tables": 18,
+          "family": "Bunsen KAGE Mincho EX Face",
+          "japanese": "文選KAGE明朝 EX面",
+          "glyphs": 51002,
+          "sequences": 51114,
+          "uvs": 286,
+          "shapingChecks": 613368,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        }
+      ]
+    },
+    {
+      "name": "BunsenKAGEGothic-VF.otc",
+      "sha256": "86c9714b5054a50c8e720f5b5f61d344597c6fd2a0e70b5c4ed7c3cfaf2c6b68",
+      "bytes": 118042884,
+      "faces": [
+        {
+          "offset": 24,
+          "bytes": 59012352,
+          "sha256": "0d7063176a3469ecf3507df248d4df46e1c360201131cc1d3e088f3d81ef3780",
+          "tables": 18,
+          "family": "Bunsen KAGE Gothic",
+          "japanese": "文選KAGEゴシック",
+          "glyphs": 65471,
+          "sequences": 84934,
+          "uvs": 30358,
+          "shapingChecks": 1019208,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 59012376,
+          "bytes": 10149076,
+          "sha256": "06b21d83d0b806e10cbeb4edd6308b899d4c4dce945452bc12903357b05f1862",
+          "tables": 16,
+          "family": "Bunsen KAGE Gothic GJ Face",
+          "japanese": "文選KAGEゴシック GJ面",
+          "glyphs": 9422,
+          "sequences": 9422,
+          "uvs": 0,
+          "shapingChecks": 113064,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        },
+        {
+          "offset": 69161452,
+          "bytes": 48881432,
+          "sha256": "c6be162c15b4006b8cdf2842afabef07038a317494a1a9bbb5975a6e7d01c719",
+          "tables": 18,
+          "family": "Bunsen KAGE Gothic EX Face",
+          "japanese": "文選KAGEゴシック EX面",
+          "glyphs": 51002,
+          "sequences": 51114,
+          "uvs": 286,
+          "shapingChecks": 613368,
+          "ots": true,
+          "fontconfig": true,
+          "selectionChecks": 10
+        }
+      ]
+    }
+  ]
+}
