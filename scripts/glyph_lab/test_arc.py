@@ -534,5 +534,36 @@ class ContinuousGeometry(unittest.TestCase):
         self.assertEqual(self.result(MARGIN, "packed"), 0)
 
 
+class PrintOutput(unittest.TestCase):
+    def test_selector_and_base_are_distinct_even_at_one_gid(self):
+        from arc_print import extracted
+
+        tagged = "博\U000e0102"
+        mapping = {(0x535A,): 1, (0x535A, 0xE0102): 1, (0x535A, 0xE0105): 2}
+        ok = extracted("\n" + tagged + " ", [tagged], mapping)
+        self.assertTrue(ok["exact"])
+        self.assertEqual(ok["selectors"], 1)
+        alias = extracted("博", [tagged], mapping)
+        self.assertFalse(alias["exact"])
+        self.assertEqual(alias["gid_changes"], 0)
+        self.assertEqual(alias["changes"], [dict(before=[0x535A, 0xE0102], after=[0x535A], n=1)])
+        self.assertEqual(extracted("博\U000e0105", [tagged], mapping)["gid_changes"], 1)
+        self.assertIsNone(extracted("", [tagged], mapping)["gid_changes"])
+        self.assertFalse(extracted("\U000e0102博", [tagged], mapping)["aligned"])
+
+    def test_print_sample_is_repeatable_and_uses_distinct_gids(self):
+        from arc_print import COUNT, select
+
+        mapping = {(0x100000 + i,): i + 2 for i in range(100)}
+        mapping[(0x20,)] = 1
+        mapping[(0x100100,)] = 5
+        row = select(mapping, "GJ")
+        self.assertEqual(len(set(row["gids"])), COUNT)
+        self.assertEqual((row["gids"][0], row["gids"][-1]), (2, 101))
+        self.assertEqual(row, select(dict(reversed(list(mapping.items()))), "GJ"))
+        with self.assertRaises(ValueError):
+            select({(0x100000,): 2}, "GJ")
+
+
 if __name__ == "__main__":
     unittest.main()

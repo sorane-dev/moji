@@ -3,6 +3,7 @@
 [広域軽量版 v0.12.0](PAN_COMPACT.md) は明朝123.67 MB、ゴシック118.04 MBです。各OTCにMJ・GJ・EXの3面と太さ300〜700の可変ウェイトを収録しました。
 
 [小さい表示とヒント](HINTING.md) では、実寸の本文と、同じ基底文字から選べる異体字の表示を調べています。
+[PDFの太さと文字抽出](PRINTING.md) では、PangoとChromeで印刷時のウェイトと異体字を検査する方法を説明しています。
 
 ![文選明朝の広域軽量版で組んだ本文とMJ、GJ、EXの字形](samples/bunsen-mincho-pan-compact.png)
 

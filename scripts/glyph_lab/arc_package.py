@@ -55,6 +55,7 @@ SUPPORT = (
     "check_arc_browser.py",
     "PAN_COMPACT.md",
     "HINTING.md",
+    "PRINTING.md",
 )
 
 
@@ -348,6 +349,7 @@ def package(
     extra_browser=None,
     duo_app=None,
     rates=None,
+    printing=None,
 ):
     out.mkdir(parents=True, exist_ok=True)
     specimen = proof / "specimen.html"
@@ -393,6 +395,12 @@ def package(
 
         verify_app(read(duo_app))
         source["QA/duo-pango.json"] = duo_app
+    if printing:
+        from arc_print import validate as verify_print
+
+        scans = read(printing)
+        verify_print(scans)
+        source["QA/printing.json"] = printing
     additional = {}
     for path in extra_browser or ():
         record = read(path)
@@ -452,6 +460,8 @@ def package(
             ref = original / style / f"Bunsen{style}-PanCJK-VF.otc"
             folder = root / style
             font, info = gate(folder, style, ref, web)
+            if printing:
+                require(scans["sha256"][style] == info["sha256"], "stale PDF proof")
             require(info["sha256"] in text and SOURCE[style] in text, "incomplete specimen catalog")
             table = Path(td) / style
             extract_layout(ref, style, table)
@@ -568,6 +578,7 @@ if __name__ == "__main__":
     p.add_argument("--weights", type=Path, help="Folder of the three optional weight studies")
     p.add_argument("--duo-browser", action="append", type=Path, help="Optional arc_browser_text.py report")
     p.add_argument("--duo-app", type=Path, help="Optional arc_app_text.py report")
+    p.add_argument("--printing", type=Path, help="Optional arc_print.py report")
     p.add_argument("--rates", type=Path, help="Folder with both arc_rates.py reports")
     p.add_argument(
         "--extra-browser", action="append", type=Path, help="Additional check_arc_browser.py report"
