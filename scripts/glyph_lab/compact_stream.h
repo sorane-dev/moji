@@ -43,6 +43,7 @@ inline void read_outlines(Reader &in, vector<Outline> &base) {
             p.flags = in.get();
             check((p.flags & 126) == 0, "invalid point type");
         }
+        check(shape.empty() || (shape.back().flags & 128), "open outline");
     }
     check(in.f.peek() == std::char_traits<char>::eof(), "trailing data");
 }
