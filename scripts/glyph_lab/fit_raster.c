@@ -51,13 +51,21 @@ int open_face(int slot, int file, unsigned size, int index, int variable) {
     in->variable = variable & 1;
     in->compact = variable & 2;
     in->instructions = variable & 4;
+#ifdef FIT_AUTOFIT
+    if (variable & 8) in->instructions = -1;
+    if (variable & 16) in->instructions = -2;
+#endif
     return (int)in->face->num_glyphs;
 }
 
 EXPORT(draw)
 int *draw(int slot, unsigned gid, int w, int px) {
+#ifdef FIT_AUTOFIT
+    if (slot < 0 || slot >= 8 || px < 10 || px > 128 || w < 300 || w > 700) return NULL;
+#else
     if (slot < 0 || slot >= 8 || (px != 16 && px != 24 && px != 32 && px != 128) || w < 300 || w > 700)
         return NULL;
+#endif
     Input *in = slots + slot;
     if (!in->face) return NULL;
     if (in->variable && in->weight != w) {

@@ -23,9 +23,12 @@ static FT_Error fit_size(FT_Face face, int px) {
 
 static inline FT_Error fit_render(FT_Face face, uint32_t gid, int instructions) {
     if (!gid || gid >= (uint32_t)face->num_glyphs) return FT_Err_Invalid_Glyph_Index;
-    FT_Error err = FT_Load_Glyph(face, gid,
-                                 (instructions ? FT_LOAD_NO_AUTOHINT : FT_LOAD_NO_HINTING) |
-                                     FT_LOAD_NO_BITMAP | FT_LOAD_RENDER);
+    FT_Int32 mode = instructions ? FT_LOAD_NO_AUTOHINT : FT_LOAD_NO_HINTING;
+#ifdef FIT_AUTOFIT
+    if (instructions < 0) mode = FT_LOAD_FORCE_AUTOHINT;
+    if (instructions == -2) mode |= FT_LOAD_TARGET_LIGHT;
+#endif
+    FT_Error err = FT_Load_Glyph(face, gid, mode | FT_LOAD_NO_BITMAP | FT_LOAD_RENDER);
     if (err) return err;
     FT_Bitmap *b = &face->glyph->bitmap;
     if (!b->width || !b->rows || b->pitch != (int)b->width || b->pixel_mode != FT_PIXEL_MODE_GRAY)
