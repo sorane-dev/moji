@@ -122,6 +122,40 @@ async fn resolve_summary(
     Ok(found.pop())
 }
 
+async fn fetch_variant_edges_for_id(
+    db: &D1Database,
+    publication_key: &str,
+    id: &Identifier,
+    layer: Option<LicenseLayer>,
+) -> Result<Vec<VariantEdgeRow>> {
+    let lc_e = layer_clause("e", layer);
+    let sql = format!(
+        "WITH target AS (
+             SELECT id FROM identifiers WHERE namespace_key = ?2 AND value = ?3
+         )
+         SELECT from_value, to_value, kind, directed, source_key, claim_id, license_layer
+         FROM (
+             SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
+                    e.source_key, e.claim_id, e.license_layer
+             FROM search_variant_edges e
+             JOIN target t ON e.from_id = t.id
+             JOIN identifiers i1 ON i1.id = e.from_id
+             JOIN identifiers i2 ON i2.id = e.to_id
+             WHERE e.publication_key = ?1{lc_e}
+             UNION ALL
+             SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
+                    e.source_key, e.claim_id, e.license_layer
+             FROM search_variant_edges e
+             JOIN target t ON e.to_id = t.id
+             JOIN identifiers i1 ON i1.id = e.from_id
+             JOIN identifiers i2 ON i2.id = e.to_id
+             WHERE e.publication_key = ?1{lc_e} AND e.from_id <> t.id
+         )
+         ORDER BY kind, from_value, to_value"
+    );
+    rows::<VariantEdgeRow>(db, &sql, &[publication_key, id.namespace, &id.value]).await
+}
+
 pub(super) async fn build_rich_detail(
     db: &D1Database,
     publication_key: &str,
@@ -150,8 +184,8 @@ pub(super) async fn build_rich_detail(
         db,
         &format!(
             "SELECT m.meaning_text, m.language, m.license_layer
-             FROM search_meanings m
-             JOIN identifiers i ON i.id = m.identifier_id
+             FROM identifiers i
+             CROSS JOIN search_meanings m ON m.identifier_id = i.id
              WHERE m.publication_key = ?1 AND i.namespace_key = ?2 AND i.value = ?3{lc_m}
              ORDER BY m.id"
         ),
@@ -164,8 +198,8 @@ pub(super) async fn build_rich_detail(
         db,
         &format!(
             "SELECT a.system, a.value, a.license_layer
-             FROM search_admin_codes a
-             JOIN identifiers i ON i.id = a.identifier_id
+             FROM identifiers i
+             CROSS JOIN search_admin_codes a ON a.identifier_id = i.id
              WHERE a.publication_key = ?1 AND i.namespace_key = ?2 AND i.value = ?3{lc_a}
              ORDER BY a.system, a.value"
         ),
@@ -178,8 +212,8 @@ pub(super) async fn build_rich_detail(
         db,
         &format!(
             "SELECT d.dict_code, d.ref_value, d.license_layer
-             FROM search_dict_refs d
-             JOIN identifiers i ON i.id = d.identifier_id
+             FROM identifiers i
+             CROSS JOIN search_dict_refs d ON d.identifier_id = i.id
              WHERE d.publication_key = ?1 AND i.namespace_key = ?2 AND i.value = ?3{lc_d}
              ORDER BY d.dict_code, d.ref_value"
         ),
@@ -308,23 +342,7 @@ pub(super) async fn build_rich_detail(
         (Vec::new(), 0)
     };
 
-    let lc_e = layer_clause("e", layer);
-    let variant_edges = rows::<VariantEdgeRow>(
-        db,
-        &format!(
-            "SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
-                    e.source_key, e.claim_id, e.license_layer
-             FROM search_variant_edges e
-             JOIN identifiers i1 ON i1.id = e.from_id
-             JOIN identifiers i2 ON i2.id = e.to_id
-             WHERE e.publication_key = ?1{lc_e}
-               AND ((i1.namespace_key = ?2 AND i1.value = ?3)
-                 OR (i2.namespace_key = ?2 AND i2.value = ?3))
-             ORDER BY e.kind, i1.value, i2.value"
-        ),
-        &[publication_key, id.namespace, &id.value],
-    )
-    .await?;
+    let variant_edges = fetch_variant_edges_for_id(db, publication_key, id, layer).await?;
 
     let block_name = if let Some(cp) = summary.as_ref().and_then(|s| s.codepoint) {
         #[derive(Deserialize)]
@@ -1473,23 +1491,7 @@ pub(super) async fn route_api_v1(
             let Some(id) = identifier(&decoded, None) else {
                 return Ok(Some(prevent_indexing(Response::error("Invalid identifier", 400)?)?));
             };
-            let lc = layer_clause("e", layer);
-            let edges = rows::<VariantEdgeRow>(
-                db,
-                &format!(
-                    "SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
-                            e.source_key, e.claim_id, e.license_layer
-                     FROM search_variant_edges e
-                     JOIN identifiers i1 ON i1.id = e.from_id
-                     JOIN identifiers i2 ON i2.id = e.to_id
-                     WHERE e.publication_key = ?1{lc}
-                       AND ((i1.namespace_key = ?2 AND i1.value = ?3)
-                         OR (i2.namespace_key = ?2 AND i2.value = ?3))
-                     ORDER BY e.kind, i1.value, i2.value"
-                ),
-                &[pub_key, id.namespace, &id.value],
-            )
-            .await?;
+            let edges = fetch_variant_edges_for_id(db, pub_key, &id, layer).await?;
             return Ok(Some(prevent_indexing(Response::from_json(&serde_json::json!({
                 "publication_key": pub_key,
                 "identifier": id,
@@ -2208,13 +2210,27 @@ pub(super) async fn query_variant_graph(
         let mut next_frontier = Vec::new();
         for current in &frontier {
             let sql = format!(
-                "SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
-                        e.source_key, e.claim_id, e.license_layer
-                 FROM search_variant_edges e
-                 JOIN identifiers i1 ON i1.id = e.from_id
-                 JOIN identifiers i2 ON i2.id = e.to_id
-                 WHERE e.publication_key = ?1{lc}
-                   AND (i1.value = ?2 OR i2.value = ?2)
+                "WITH target AS (
+                     SELECT id FROM identifiers WHERE value = ?2
+                 )
+                 SELECT from_value, to_value, kind, directed, source_key, claim_id, license_layer
+                 FROM (
+                     SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
+                            e.source_key, e.claim_id, e.license_layer
+                     FROM search_variant_edges e
+                     JOIN target t ON e.from_id = t.id
+                     JOIN identifiers i1 ON i1.id = e.from_id
+                     JOIN identifiers i2 ON i2.id = e.to_id
+                     WHERE e.publication_key = ?1{lc}
+                     UNION ALL
+                     SELECT i1.value AS from_value, i2.value AS to_value, e.kind, e.directed,
+                            e.source_key, e.claim_id, e.license_layer
+                     FROM search_variant_edges e
+                     JOIN target t ON e.to_id = t.id
+                     JOIN identifiers i1 ON i1.id = e.from_id
+                     JOIN identifiers i2 ON i2.id = e.to_id
+                     WHERE e.publication_key = ?1{lc} AND e.from_id NOT IN (SELECT id FROM target)
+                 )
                  LIMIT 60"
             );
             let adj = rows::<VariantEdgeRow>(db, &sql, &[publication_key, current]).await?;
@@ -2478,8 +2494,8 @@ pub(super) async fn load_charset_diagram(
             .join(", ");
         let sql = format!(
             "SELECT i.value AS value, a.system AS system, a.value AS code
-             FROM search_admin_codes a
-             JOIN identifiers i ON i.id = a.identifier_id
+             FROM identifiers i
+             CROSS JOIN search_admin_codes a ON a.identifier_id = i.id
              WHERE a.publication_key = ?1 AND i.value IN ({placeholders})
              ORDER BY a.system, a.value"
         );
