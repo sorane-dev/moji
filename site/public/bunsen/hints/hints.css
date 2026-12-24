@@ -1,0 +1,30 @@
+.hint-lab { max-width: 850px; margin-inline: auto; }
+.hint-lab .toolrow { margin-bottom: 12px; }
+#pairs button { display: grid; place-items: center; padding: 6px 12px; }
+#pairs button span { display: block; width: 29px; height: 29px; overflow: hidden; }
+#pairs button img { width: 300%; max-width: none; mix-blend-mode: multiply; }
+#pairs button[aria-pressed="true"] img { filter: invert(1); mix-blend-mode: screen; }
+#weight { margin-left: .3em; min-height: 40px; border: 1px solid var(--rule); border-radius: 3px; padding: 0 8px; background: var(--paper); }
+.large-pair, .small-pair { max-width: 582px; margin: 20px auto; text-align: center; }
+.large-pair { margin-bottom: 0; }
+.names { display: grid; grid-template-columns: repeat(3,1fr); font-weight: 600; line-height: 1.6; }
+.names small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+#where { text-align: center; margin: 12px auto 18px; padding: 0 0 18px; border-bottom: 1px solid var(--rule); }
+#pair { image-rendering: pixelated; aspect-ratio: 3; }
+#settings { margin-top: .8em; }
+.verdict { font-size: 15px; text-align: center; margin-block: 16px 0; }
+.verdict strong { color: var(--accent); margin-right: 1em; }
+table caption { text-align: left; margin-bottom: 12px; font-size: 14px; color: var(--soft); }
+@media(max-width:600px) {
+  .names { font-size: 13px; }
+  .names small { font-size: 11px; }
+  .hint-lab .toolrow { gap: 10px; }
+  #pairs button { padding-inline: 9px; }
+  #pixels button { font-size: 13px; padding-inline: 5px; }
+  #modes button { padding-inline: 7px; }
+  #where { text-align: left; }
+  .verdict strong { display: block; margin: 0; }
+}
+@media print {
+  .hint-lab .toolrow { display: none; }
+}

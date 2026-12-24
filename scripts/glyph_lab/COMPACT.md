@@ -1,5 +1,7 @@
 # 文選明朝 二面版 v0.11.0
 
+> この記事の書体名とファイル名は検査当時のものです。v0.13.0ではDuoを「文選明朝」、Pan-CJKの2書体を「文選KAGE明朝」「文選KAGEゴシック」と呼びます。[新旧名称の対応と技術記事](FAMILIES.md)
+
 MJとGJを1本の可変OpenTypeコレクションに収めました。まずは[軽量版](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.11.0/BunsenMincho-Duo-Compact-v0.11.0.zip)をお試しください。小さい表示で細い横画が消えたり、画と画の間が潰れたりするときは、[画面版（試験版）](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.11.0/BunsenMincho-Duo-Screen-v0.11.0.zip)も比較できます。
 
 | 二面を収録した可変OTC | 展開後のバイト数 | v0.10.0比の削減率 | フォント内のヒント命令 |

@@ -1,4 +1,6 @@
-# 同じ KAGE から文選明朝の3ウェイトを作る
+# 同じKAGE原稿から文選KAGE明朝の固定3ウェイトを作る
+
+このページは初期の固定ウェイトの実験を扱う。可変OTCで標準400から300〜700を作る過程は[可変ウェイトの技術記事](../site/public/bunsen/weights/index.html)と[再現手順](../scripts/glyph_lab/FAMILIES.md)を参照。
 
 [Issue #62](https://github.com/sorane-dev/moji/issues/62) の検討用。`render` と `build-font` で `--weight light|regular|medium` を選べる。いずれも同じ原稿と `mincho-v6` を使う。ゴシックの Light・Medium は未対応。標準は従来の描画経路を通り、選択を省略できる。
 

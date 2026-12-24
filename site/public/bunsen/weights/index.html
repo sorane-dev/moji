@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>「口」の横画と縦画は、どれだけ太るか ｜ 文選の可変ウェイト</title>
+  <meta name="description" content="太さ400の原字から、どうやって300から700までのウェイトをつくるのか。文選明朝と文選KAGEで、輪郭の機械学習とOpenTypeの補間を実測します。">
+  <link rel="icon" type="image/svg+xml" href="../mark.svg">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../plates/plates.js" defer></script>
+  <script src="weights.js" defer></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand" href="../index.html"><span>文</span>文選の書体</a>
+  <nav aria-label="文選"><a href="./index.html" aria-current="page">太さの設計</a><a href="../compact/index.html">輪郭の軽量化</a><a href="../hints/index.html">小さな異体字</a></nav>
+</header>
+<main>
+<article>
+  <header class="opening">
+    <p class="kicker">活字の作り方　01　／　可変ウェイト</p>
+    <h1><span>「口」の横画と縦画は、</span><wbr>どれだけ太るか</h1>
+    <p class="lede">文選明朝の「口」を400から700にすると、左の縦画は約1.67倍になります。ところが上の横画は約1.05倍。明朝らしい線の強弱は、どこで決まるのでしょうか。</p>
+  </header>
+  <section class="lab" aria-label="3書体の太さを比較">
+    <div class="toolrow">
+      <div class="segments" id="letter" role="group" aria-label="見本の文字">
+        <button aria-pressed="true">口</button><button aria-pressed="false">永</button><button aria-pressed="false">葛</button><button aria-pressed="false">齋</button>
+      </div>
+      <button class="plain-button" id="difference" aria-pressed="false">400と重ねる</button>
+    </div>
+    <div class="trio" id="glyphs">
+      <figure><canvas width="288" height="288" role="img" aria-label="文選明朝の口"></canvas><figcaption><span class="name">文選<span class="family-type">明朝</span></span><small></small></figcaption></figure>
+      <figure><canvas width="288" height="288" role="img" aria-label="文選KAGE明朝の口"></canvas><figcaption><span class="name">文選KAGE<span class="family-type">明朝</span></span><small></small></figcaption></figure>
+      <figure><canvas width="288" height="288" role="img" aria-label="文選KAGEゴシックの口"></canvas><figcaption><span class="name">文選KAGE<span class="family-type">ゴシック</span></span><small></small></figcaption></figure>
+    </div>
+    <div class="axis">
+      <label for="w">太さ <output for="w" id="value">700</output></label>
+      <input id="w" type="range" min="300" max="700" value="700" step="1">
+    </div>
+    <div class="segments axis-ticks" id="stops" role="group" aria-label="指定した太さに移動">
+      <button>300</button><button>400</button><button>473</button><button>500</button><button>600</button><button aria-pressed="true">700</button>
+    </div>
+    <p class="caption" id="legend">400が標準です。「口」の数値は上の横画と左の縦画の幅。1 emを1,000とし、字面の中心を通る縦線・横線上でインク濃度を足しました。</p>
+    <p class="caption" id="key" hidden>重なる部分は黒、<span class="ink-old">400でだけ黒い部分は青</span>、<span class="ink-new">選択した太さでだけ黒い部分は朱</span>です。</p>
+    <p role="status" class="error" id="problem"></p>
+    <noscript>比較にはJavaScriptを使います。下の組見本と本文はそのまま読めます。</noscript>
+  </section>
+  <div class="reading">
+    <p>文選の3書体には、文字の太さを連続して選べる軸 <code>wght</code> があります。メニューではLight、Regular、Medium、SemiBold、Boldの5つが目印になります。たとえば473を選ぶと、400と500の間の字形が出てきます。</p>
+    <p>この仕組みには二つの仕事があります。制作時に<strong>太くすると輪郭の各点がどこへ移るか</strong>を決め、表示時に<strong>指定された太さでの位置</strong>を計算します。機械学習を使うのは制作時です。本文を1行組むたびにモデルを動かす必要はありません。</p>
+    <h2>黒い面積を同じにしてみる</h2>
+    <p>まず、標準の「口」の輪郭を内外へ一様に広げ、文選明朝の700と同じくらいの黒い面積に調整しました。中央と右を見比べてみてください。</p>
+    <figure>
+      <div class="trio">
+        <figure><img width="480" height="480" loading="lazy" src="../plates/mouth-regular.png" alt="標準の口。細い横画と太い縦画"><figcaption>標準 400<small>黒み 12.17%</small></figcaption></figure>
+        <figure><img width="480" height="480" loading="lazy" src="../plates/mouth-even.png" alt="一律に膨らませて上の横画と右肩も太った口"><figcaption>一律に拡張<small>黒み 18.91%</small></figcaption></figure>
+        <figure><img width="480" height="480" loading="lazy" src="../plates/mouth-bold.png" alt="太さ700では上の横画が細いまま、縦画が太くなる"><figcaption>文選明朝 700<small>黒み 18.91%</small></figcaption></figure>
+      </div>
+      <figcaption class="caption">文選明朝のMJ面、口（U+53E3）。中央は1 em＝1,152ピクセルの標準字形を円形の範囲で膨らませ、隣り合う二つの半径の結果を混ぜました。黒みは1 em角に占めるインクの面積率です。</figcaption>
+    </figure>
+    <table aria-label="口の線幅の測定値、1 emを1000とする">
+      <thead><tr><th scope="col">測った場所</th><th scope="col">標準400</th><th scope="col">一律に拡張</th><th scope="col">文選700</th></tr></thead>
+      <tbody><tr><th scope="row">上の横画</th><td>24.9</td><td>50.8</td><td>26.1</td></tr>
+      <tr><th scope="row">左の縦画</th><td>64.0</td><td>89.9</td><td>106.7</td></tr></tbody>
+    </table>
+    <p>一律に広げると横画は約2倍になります。文選明朝ではその分の黒みを縦画に多く回しています。一方、冒頭の見本で文選KAGEゴシックを見ると、横画も縦画も大きく太ります。この違いを、点の動きとして学習させました。</p>
+    <h2>輪郭上の1点を学習する</h2>
+    <p>IPAmj明朝には、同じ文字のLightやBoldが用意されていません。そこで既に複数の太さを持つ書体に、線が太るときの動き方を教えてもらいます。明朝の主な教師はNoto Serif CJK JP、ゴシックはNoto Sans CJK JPの可変フォントです。</p>
+    <p>教師の標準400と300・500・700を同じ符号位置で開き、対応する曲線の移動を調べます。ここで、原字を描画し直して輪郭を取り直すと、点の数も順番も変わります。点番号だけで対応を決めると、角に来るはずの点を隣の線まで引っ張りかねません。</p>
+    <p>そこで学習データを作る段階で、位置が近く、前後の線の向きも近い場所を探します。線に沿う方向より、線に垂直な方向のずれを重く扱います。直線の途中で点が上下に滑っても縦画の幅は変わりませんが、左右に動けば幅が変わるからです。</p>
+    <figure>
+      <div class="probe">
+        <div class="dot-map"><img width="512" height="512" loading="lazy" class="print" src="../plates/mouth-trace.png" alt="描き直した口の右側の縦画、内側の下端を朱の点で示す"><span class="pin"></span></div>
+        <div>
+          <p class="figure-title">朱の点を中心にした3枚の入力</p>
+          <div class="patches">
+            <div><img width="16" height="16" src="../plates/patch-0.png" loading="lazy" alt="点のすぐ近くの濃淡"><span>幅 40</span></div>
+            <div><img width="16" height="16" src="../plates/patch-1.png" loading="lazy" alt="縦画の端と隣の白い部分"><span>幅 128</span></div>
+            <div><img width="16" height="16" src="../plates/patch-2.png" loading="lazy" alt="横画との交差を含む範囲"><span>幅 384</span></div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="caption">文選明朝の制作途中の「口」。v0.10.0のMJ面、GID 9771のデータを再生しました。3枚とも16×16画素です。幅は1 emを1,000とした概数で、右ほど広い範囲が見えます。</figcaption>
+    </figure>
+    <p>点の近くだけを見ると、この線が隣の横画とどこで交わるかは分かりません。そこで異なる縮尺の画像を3枚使います。画像の768個の濃淡値に、点の位置や入ってくる線と出ていく線の向き、長さ、曲線かどうかなど16個の値を加えます。合計784個が1点の入力です。</p>
+    <p>画像を畳み込み層と全結合層で読み取り、線の情報と組み合わせると、3つの太さそれぞれに対して縦横の移動量が出てきます。この「口」では38点を扱います。例に選んだ朱の点は、700で移動距離が最も大きかった点です。</p>
+    <table aria-label="制作途中の口、右下の一点の予測変位">
+      <thead><tr><th scope="col">太さ</th><th scope="col">左右の移動</th><th scope="col">上下の移動</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">300</th><td>右へ 7.41</td><td>上へ 0.79</td></tr>
+        <tr><th scope="row">500</th><td>左へ 9.55</td><td>下へ 0.99</td></tr>
+        <tr><th scope="row">700</th><td>左へ 33.41</td><td>下へ 3.12</td></tr>
+      </tbody>
+    </table>
+    <p>右の縦画の内側は、太くすると左へ動きます。表の値は、左上を原点とする座標（763.18, 855.46）からの<strong>予測値</strong>です。ここから各点の動きをそろえ、角や隣の画と干渉する箇所を補正します。最終フォントにそのまま38組の数値が入るわけではありません。</p>
+    <details>
+      <summary>モデルと再計算の条件</summary>
+      <p>文選明朝のMJ面に使ったモデルは、16,384字分のデータから得た3,429,865点を母集団とし、1周あたり262,144点、バッチ1,024で26周学習しました。実装はRustのBurnです。画像から特徴を取り出す経路に、3段の畳み込みがあります。</p>
+      <p>上の例は、公開した <code>epoch-026.bpk</code> と、ブロック09600の入力・保存済み変位を使っています。38点×3ウェイト×2成分の228個を再計算し、保存値との差の絶対値はGPUで最大0.00000042、CPUで最大0.000012でした。単位は1 emの1,000分の1です。これは推論の再現性の検査で、字形の正しさを測る数値ではありません。</p>
+      <p>先行して作ったGJの一部には別の学習済みモデルを使いました。ゴシックへの書体変換と、同じ書体の太さを変える処理も異なります。</p>
+    </details>
+    <h2>書体ごとに、残す輪郭を決める</h2>
+    <p>文選明朝では、最初に画像から起こした輪郭で太さを学習・推定し、その動きを<strong>原版の二次曲線</strong>へ移し直しました。標準400の座標、曲線の種別、閉じた輪郭の区切りを守るためです。「口」はこの段階で制御点を含む20点になります。学習時の点番号と配布フォントの点番号は対応しません。</p>
+    <p>文選KAGE明朝・文選KAGEゴシックでは、従来のKAGE由来の字形などから作った可変フォントをもとに、細いときにも太いときにも形を保てる二次曲線を探します。1本ずつ別々に輪郭を取り直すと、太さの途中で点同士を結べません。複数の太さで曲線の区切りをそろえるのが要点です。</p>
+    <h2>太さ473を表示するとき</h2>
+    <p>フォントには標準400の点の位置と、そこからの移動量が入っています。表示側が使う情報を、文選の可変OTCに沿って並べます。</p>
+    <dl class="flow">
+      <div class="stage"><dt><code>fvar</code>　太さ</dt><dd>指定できる範囲は300〜700、標準は400。標準から細い側100、太い側300を、それぞれ−1〜0、0〜1へ写します。</dd></div>
+      <div class="stage"><dt><code>avar</code>　軸の調整</dt><dd>同じ500でも書体ごとに違う太り方を表せるよう、正規化した位置を折れ線で調整します。</dd></div>
+      <div class="stage"><dt><code>glyf</code>　標準形</dt><dd>400のときの輪郭を、直線と二次ベジェ曲線で記録します。</dd></div>
+      <div class="stage"><dt><code>gvar</code>　点の移動</dt><dd>調整後の位置から各差分の効き方を求め、標準形に足します。グリフごとに500の差分を持たせることもできます。</dd></div>
+    </dl>
+    <figure class="flow" id="mapping">
+      <div class="axis"><label for="probe-w">指定値 <output id="probe-value" for="probe-w">473</output></label><input type="range" min="400" max="700" value="473" step="1" id="probe-w"></div>
+      <div class="segments axis-ticks" id="probe-stops" aria-label="軸上の位置" role="group"><button>400</button><button aria-pressed="true">473</button><button>500</button><button>600</button><button>700</button></div>
+      <div class="scale" id="axis-scale">
+        <div><span>調整前</span><meter min="0" max="1" value="0.2433" aria-label="調整前"></meter><output>24.33%</output></div>
+        <div><span>文選明朝</span><meter min="0" max="1" value="0.211" aria-label="文選明朝"></meter><output>21.10%</output></div>
+        <div><span>文選KAGE明朝</span><meter min="0" max="1" value="0.211" aria-label="文選KAGE明朝"></meter><output>21.08%</output></div>
+        <div><span>文選KAGEゴシック</span><meter min="0" max="1" value="0.319" aria-label="文選KAGEゴシック"></meter><output>31.89%</output></div>
+      </div>
+      <div class="probe final-point">
+        <div class="dot-map">
+          <canvas id="tracking" width="288" height="288" class="print" role="img" aria-label="文選明朝の口の内側、右下の点"></canvas>
+          <span class="pin" id="marker" aria-hidden="true" hidden></span>
+        </div>
+        <div>
+          <strong>文選明朝「口」の内側の右下</strong>
+          <div class="formula" id="math-x">x = 1,563 − 60 × 0.2110 ≈ 1,550.34</div>
+          <div class="formula" id="math-y">y = 198 − 7 × 0.2110 ≈ 196.52</div>
+          <p class="detail">フォントの整数座標　<output id="coords" for="probe-w">（1550, 197）</output></p>
+        </div>
+      </div>
+      <figcaption class="caption">棒は400を0%、700を100%とした軸上の位置で、実際の線幅や黒みの増加率とは異なります。点の位置は文選明朝のMJ面、1 em＝2,048単位。数式は軸の設計値から求め、小数を表示用に丸めました。</figcaption>
+    </figure>
+    <p>473は太い側の300のうち73だけ進んだ位置です。これを文選明朝の軸で調整すると約21.1%になります。実際に配布用データを開くと、「口」の内側の右下にある点は、400から700で左へ60、下へ7動くように記録されています。太さ473でその21.1%を使うと、左へ約12.66、下へ約1.48動きます。</p>
+    <p>ここではフォントと同じく上向きが正の座標です。朱の点は最終的な20点のうちの1点（先頭を0として18番）です。学習の例で示した38点の輪郭とは、点の番号も座標の単位も異なります。400から700まで1ずつ指定して、この計算を整数に丸めた位置がFreeTypeで取り出した点と301回とも一致することを確認しました。</p>
+    <p>調整に使う折れ点は、正規化した500に対応する入力5,461/16,384に対して、文選明朝で4,735/16,384、文選KAGE明朝で4,731/16,384、文選KAGEゴシックで7,156/16,384です。</p>
+    <h2>500を別に残す文字もある</h2>
+    <p>書体全体を同じ折れ線で調整しても、画の接近する場所や払いの端では、500付近のずれが残ります。そこで実際に描いた結果を比べ、改善が大きい文字には500の移動量も持たせました。こうした文字では、標準から500まで、500から700までを別々に補間します。</p>
+    <p>冒頭の4字でも違いがあります。文選明朝の「葛」、文選KAGE明朝の「齋」、文選KAGEゴシックの「口」は500の差分を持ちます。「永」は3書体とも両端の差分だけで表しました。どちらも同じように473を指定できます。</p>
+    <p>文字送りは太さを変えても一定です。組んだ文章の改行位置を保ちやすくする一方、狭い字面の中で縦画を太くすると白い部分が減ります。小さい本文での読みやすさは、実際に使うサイズで確かめてください。</p>
+    <section class="methods">
+      <h2>測定条件と実装を読む</h2>
+      <ul>
+        <li>冒頭の見本は各MJ面をFreeType 2.13.2で描いたものです。1 em＝288ピクセル、ヒントなし、300から700まで整数401点。線幅は画素の丸めで拡大図とわずかに異なります。</li>
+        <li>入力は<a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/motion_data.py">motion_data.py</a>、教師からの移動量の転写は<a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/motion_project.py">motion_project.py</a>、学習器は<a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/crates/moji-kage-ai-cli/examples/glyph_motion.rs">glyph_motion.rs</a>です。</li>
+        <li><a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/RELEASE.md">学習済みモデルと再現手順</a>、<a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/COMPACT.md">文選明朝の原字と変位の対応</a></li>
+        <li>OpenType仕様の<a href="https://learn.microsoft.com/en-us/typography/opentype/spec/otvaroverview">座標の正規化</a>、<a href="https://learn.microsoft.com/en-us/typography/opentype/spec/avar">avar</a>、<a href="https://learn.microsoft.com/en-us/typography/opentype/spec/gvar">gvar</a></li>
+      </ul>
+    </section>
+    <a class="article-link" href="../compact/index.html"><span class="kicker">次の記事　02</span><strong>「齋」を626点から145点へ</strong><span>文字数と可変ウェイトを保って、ファイルをどう小さくしたか。</span></a>
+  </div>
+</article>
+</main>
+<footer><a href="../index.html">文選の書体へ</a><a href="https://github.com/sorane-dev/moji">GitHub ↗</a></footer>
+</body>
+</html>

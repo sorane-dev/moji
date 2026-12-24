@@ -1,5 +1,7 @@
 # 文選明朝・文選ゴシック 広域軽量版 v0.12.0
 
+> この記事の書体名とファイル名は検査当時のものです。v0.13.0ではDuoを「文選明朝」、Pan-CJKの2書体を「文選KAGE明朝」「文選KAGEゴシック」と呼びます。[新旧名称の対応と技術記事](FAMILIES.md)
+
 [GitHub Releases](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.12.0) から、使いたい書体のZIPを選んでください。明朝とゴシックは別ファイルです。それぞれにMJ、GJ、EXの3面と、連続可変の太さ `wght` 300〜700（標準400）を収録しました。
 
 | 書体 | [v0.10.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.10.0) | v0.12.0 | 削減率 | 組版見本 |

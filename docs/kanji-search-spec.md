@@ -526,7 +526,7 @@ moji-search eval-diff     --baseline-db <gjs.db> --baseline-clusters <clusters.c
 | **Phase 1: コア検索 MVP** | `moji-search-core`、`moji-search-ingest`、D1 公開検索索引、Rust Worker `/api/v1/*` コア検索・`/search`・`/char/:id` | **完了**（単体・統合テスト・Clippy・WASM・スモーク検証済み） |
 | **Phase 2: 部品・グラフ・Relate 統合** | `/components`（IDS / `mjdc`）、`export-relate`、`eval-diff`、`/mcp/search` と `/mcp/reviews` 分離、ブラウザ Web Worker WASM クライアント | **完了**（`relate-worker.test.mjs`・MCP・CLI 検証済み） |
 | **Phase 3: 補助機能・切替完了** | `/handwriting`、`/hentaigana`、`/codemap`、`/internals`＋読み取り専用 SQL バリデータ、MCP 19 ツール、[`site/public/index.html`](../site/public/index.html)・[`site/worker.mjs`](../site/worker.mjs)・[`README.md`](../README.md) の `gjs-9w9.pages.dev` 参照撤去 | **完了・全量監査済み**（[全量ビルド・差分監査レポート](kanji-search-full-build-audit.md)） |
-| **Phase 4: 検索体験・高度照会・運用強化（Waves 1–4）** | `/char/:id` 充実（IDS/部品逆引き・順/逆縮退・文選明朝/ゴシック切替・KAGE Studio/Fit-Gap 導線）、`/check` 文字列一括チェック、`/radicals` 214 部首チャート、`/codemap?block=` ブロック探索、`/api/v1/suggest` サジェスト、`/api/v1/search?auto=1` 統一自動判別、`/api/v1/diff`、部首＋画数・画数レンジ・符号範囲検索、MCP 21 / WebMCP 11 ツール、Ingest 品質強化（`kJapanese`・複合頻度・Mozc 分離・混同字） | **完了**（PR #134〜#137） |
+| **Phase 4: 検索体験・高度照会・運用強化（Waves 1–4）** | `/char/:id` 充実（IDS/部品逆引き・順/逆縮退・文選KAGE明朝/文選KAGEゴシック切替・KAGE Studio/Fit-Gap 導線）、`/check` 文字列一括チェック、`/radicals` 214 部首チャート、`/codemap?block=` ブロック探索、`/api/v1/suggest` サジェスト、`/api/v1/search?auto=1` 統一自動判別、`/api/v1/diff`、部首＋画数・画数レンジ・符号範囲検索、MCP 21 / WebMCP 11 ツール、Ingest 品質強化（`kJapanese`・複合頻度・Mozc 分離・混同字） | **完了**（PR #134〜#137） |
 
 ### 10.2 確定した設計方針と Phase 0 検証事項
 
