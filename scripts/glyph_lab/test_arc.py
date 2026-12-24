@@ -283,6 +283,25 @@ class Selection(unittest.TestCase):
         with self.assertRaises(ValueError):
             combine([dict(a, sum_abs=50)])
 
+    def test_fidelity_extremes_use_columns_then_original_gid(self):
+        from arc_fidelity import minimum
+
+        with TemporaryDirectory() as tmp:
+            f = Path(tmp) / "scores.tsv"
+            f.write_text(
+                "gid\tpx24-w300\tpx128-w300\tpx128-w400\n0\t0\t0\t0\n1\t1\t5\t2\n2\t1\t2\t3\n3\t1\t2\t4\n"
+            )
+            # Same minimum in two columns. Use the lower weight first,
+            # then the lower GID. GID zero is not in the eligible roster.
+            self.assertEqual(minimum(f, [3, 1, 2], [300, 400], False), (2, 300, 2))
+            f.write_text("gid\t300\t400\n2\t3\t2\n3\t4\t5\n")
+            self.assertEqual(minimum(f, [2, 3], [300, 400], True), (2, 400, 2))
+            with self.assertRaisesRegex(ValueError, "unknown glyph"):
+                minimum(f, [1, 2], [300, 400], True)
+            f.write_text("gid\t300\t400\n2\t3\t2\n4\t4\t5\n")
+            with self.assertRaisesRegex(ValueError, "GID order"):
+                minimum(f, [2, 3], [300, 400], True)
+
     def test_glyph_level_choice(self):
         one = candidate([12, 90], [65001, 65220])
         two = candidate([16, 50], [65101, 65219])

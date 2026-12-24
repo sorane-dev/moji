@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>文選 ｜ 広域軽量版　書体見本</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f4;--ink:#183435;--dim:#526766;--rule:#becbc4;--hot:#a53620;--weight:400;--px:46px;--face:serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 system-ui,"Yu Gothic",sans-serif}
+main{max-width:1410px;margin:auto;padding:0 clamp(16px,5.2vw,80px) 56px}
+button,input,textarea{font:inherit;color:inherit;accent-color:var(--hot)}
+button,.file{cursor:pointer;border:1px solid var(--rule);background:transparent;border-radius:4px;padding:.45em .98em;line-height:1.5}
+button:hover{border-color:var(--hot);color:var(--hot)}
+button:focus-visible,.file:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid #ba5d3f;outline-offset:3px}
+button[aria-pressed=true],.file{background:var(--ink);color:white;border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default;color:var(--dim);background:none;border-color:var(--rule)}
+[hidden]{display:none!important}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(34px,4.2vw,60px);font-family:var(--face);font-weight:500;letter-spacing:.045em;line-height:1.25}
+h2{font-size:17px;font-weight:600;letter-spacing:.08em}
+small,#status,footer,.note{color:var(--dim);font-size:13px}
+header,.flex,.between,.tools,.sizebox{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.between,header{justify-content:space-between}
+header{border-bottom:2px solid var(--ink);padding:32px 0 25px}
+header .flex{gap:22px}
+.rubric{letter-spacing:.18em;font-size:13px;color:var(--hot);font-weight:600}
+.seal{display:grid;place-items:center;border:2px solid currentColor;color:var(--hot);font:600 28px/1.2 serif;width:48px;height:48px}
+.file{position:relative;padding:.65em 1.3em;font-weight:500}
+.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+#status{padding:13px 0 10px;min-height:46px}
+#status[data-mode=error]{color:var(--hot)}
+#start{padding-top:1em}
+#start img{display:block;width:100%;height:auto;border:1px solid var(--rule);margin:1rem auto}
+#start p{max-width:62em;font-size:16px;line-height:1.9}
+#workspace{border-top:1px solid var(--rule)}
+.tools{justify-content:space-between;gap:16px;padding:21px 0}
+.tools .flex{gap:5px}
+.fields{display:grid;grid-template-columns:1.6fr 1fr;gap:clamp(18px,4vw,66px);padding:0 0 19px}
+.sizebox{flex-wrap:nowrap;gap:16px}
+.sizebox label{font-weight:500;white-space:nowrap}
+input[type=range]{min-width:60px;flex:1;width:100%;cursor:pointer}
+output,.num{font-variant-numeric:tabular-nums;color:var(--hot);font-size:18px;font-weight:500;min-width:3.8em;text-align:right}
+#preset{display:flex;justify-content:space-between;gap:5px;padding-top:8px}
+#preset button{font-size:13px;min-width:47px;padding:.32em .7em}
+#text{font-size:15px;background:transparent;border:0;border-bottom:1px solid var(--rule);width:100%;padding:.4em .15em;min-height:54px;height:58px;resize:vertical;font-family:var(--face);line-height:1.55}
+#cards{margin:18px 0 0}
+figure{padding:16px 0 12px;border-top:1px solid var(--ink)}
+figcaption{text-transform:uppercase;letter-spacing:.06em;display:flex;gap:1em;align-items:center;justify-content:space-between}
+figcaption b{font-weight:600;color:var(--hot)}
+.proof{font-family:var(--face);font-weight:var(--weight);font-variation-settings:"wght" var(--weight);font-synthesis:none;line-height:1.65}
+.copy{font-size:var(--px);white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 0;min-height:2em}
+.vertical .copy{writing-mode:vertical-rl;block-size:100%;inline-size:400px;overflow-x:auto;padding:0 15px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(min-width:781px){.grid.duo{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#tiles button[hidden],#Duo[hidden]{display:none}
+.grid section{padding:12px 0;border-top:1px solid var(--rule)}
+.glyphs{font-size:clamp(31px,4.75vw,64px);margin:5px 0;white-space:nowrap}
+#samples{margin:12px 0 8px;border-top:2px solid var(--ink);padding-top:16px}
+.samples{margin-top:16px;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.samples button{text-align:left;display:flex;align-items:center;gap:1.1em;padding:.4em 1em}
+.samples span{font-size:34px;line-height:1.3;flex-shrink:0}
+.samples small{display:block;letter-spacing:.02em}
+#lookup{width:15em;max-width:100%;background:#fffefa;border:1px solid var(--rule);border-radius:4px;padding:.42em .8em}
+#result{min-height:1.6em;margin:6px 0;font-size:14px;color:var(--hot)}
+footer{margin-top:27px;border-top:1px solid var(--rule);padding-top:18px}
+#details{margin-top:7px}
+#checks{overflow-wrap:anywhere;font-family:ui-monospace,monospace;white-space:pre-wrap}
+@media(max-width:780px){
+  header{padding:22px 0 18px}header .flex{gap:14px}
+  .seal{width:40px;height:40px;font-size:23px}
+  .fields{grid-template-columns:1fr;gap:14px}
+  .tools{padding-top:14px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .samples{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .samples button{gap:.5em;padding:.5em .7em}
+  .samples small{font-size:11px}
+  .glyphs{font-size:clamp(28px,7.8vw,48px)}
+  figcaption{letter-spacing:0;font-size:14px}
+  .copy{line-height:1.4}
+  #lookup{flex:1;min-width:100px}
+}
+@media(max-width:450px){
+  body{font-size:14px}
+  .tools .flex{gap:4px}
+  .tools button{padding:.45em .68em}
+  .samples{gap:6px}
+  .samples button{padding:.35em .5em}
+  .samples span{font-size:27px}
+  #preset button{padding:.3em;min-width:42px}
+}
+#focus{border-top:1px solid var(--rule);margin-top:10px;padding-top:16px}
+#matchPx{font-size:13px;padding:.42em .65em}
+#focusChar,select{border:1px solid var(--rule);background:#fffefa;padding:.25em .5em;border-radius:3px;color:inherit}
+#focusChar{width:4em;text-align:center;font-size:24px}
+#focusChoices{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0}
+#focusChoices button{padding:.12em .38em;font-size:18px}
+#difference{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+#difference figure{background:white;padding:4px 6px;border:1px solid var(--rule);text-align:center}
+#difference canvas{max-width:100%;max-height:224px;width:204px;object-fit:contain}
+#difference small{display:block}
+#actualProof{display:flex;gap:12px;align-items:center;padding:9px 12px;background:white;flex-wrap:wrap;margin:8px 0}
+#actualProof[hidden]{display:none}
+#actualProof span{font-size:12px;color:var(--dim)}
+#actualProof canvas,#bodyProof canvas{image-rendering:pixelated}
+#bodyProof{background:#fff;padding:9px 12px;max-width:100%;margin:8px 0}
+#bodyProof .lines{display:grid;grid-template-columns:86px 1fr;align-items:center;row-gap:7px;overflow-x:auto;padding-bottom:5px}
+#bodyProof canvas{cursor:crosshair}
+#bodyProof .lines small{position:sticky;left:0;background:white;align-self:stretch;display:flex;align-items:center}
+#difference.low canvas{image-rendering:pixelated}
+#review{border-top:1px solid var(--rule);margin:8px 0;padding-top:8px}
+#review summary{cursor:pointer;color:var(--ink);font-size:14px;font-weight:600}
+#review .flex{margin:8px 0}
+#ranked{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin:10px 0}
+#ranked button{display:flex;flex-direction:column;align-items:center;padding:.35em .18em}
+#ranked span{font-size:30px;line-height:1.5}
+#ranked small{max-width:100%;overflow-wrap:anywhere;line-height:1.4;font-size:12px}
+#twins{border-top:1px solid var(--rule);padding:8px 0}
+#twins summary{cursor:pointer;font-size:14px;font-weight:600}
+#twins .flex{margin:6px 0}
+#twins button,#twins select{font-size:13px}
+#twins label{max-width:100%;font-size:14px}
+#twins select{width:min(23em,calc(100vw - 6em));font-family:var(--face)}
+#twinGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:780px){#twinGrid{grid-template-columns:minmax(0,1fr)}}
+.twinLine{border:1px solid var(--rule);padding:.5em;background:white}
+.twinLine .real{display:inline-flex;gap:6px;align-items:center;margin-left:1em;vertical-align:middle}
+.twinLine canvas{image-rendering:pixelated}
+.twinDetails{font-size:14px;color:var(--dim)}
+.twinDetails.duplicate{font-weight:600;color:var(--hot)}
+.twinZoom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding-top:5px}
+.twinZoom canvas{display:block;width:148px;max-width:100%;margin:auto}
+#browserDuo,#browserTwins{border-top:1px solid var(--rule);padding:8px 0}
+#browserDuo summary,#browserTwins summary{cursor:pointer;font-size:14px;font-weight:600;margin-bottom:5px}
+#browserDuo label,#browserDuo select{font-size:13px;max-width:100%}
+#browserDuoRows,#browserTwinRows{display:grid;grid-template-columns:max-content max-content;gap:6px 14px;align-items:center;background:white;overflow:auto}
+#browserDuoRows small,#browserTwinRows small{position:sticky;left:0;background:white;padding:0 10px}
+#browserTwinRows span{grid-column:1/-1;padding:0 10px}
+.browserPair{display:flex;gap:8px}
+#browserDuo canvas,#browserTwinRows canvas{image-rendering:pixelated}
+#measure{color:var(--dim);font-size:14px}
+#guide{border-block:1px solid var(--rule);padding:10px 0;margin:6px 0 14px}
+#guide summary{cursor:pointer;font-size:14px;font-weight:600}
+#guide p{margin:8px 0;font-size:14px;max-width:58em}
+#guide table{border-collapse:collapse;font-size:14px;width:100%;max-width:610px;font-variant-numeric:tabular-nums}
+#guide th,#guide td{text-align:center;padding:4px 0;border-bottom:1px solid var(--rule)}
+#guide th{font-weight:500}
+#guide button{font-family:inherit;padding:6px 9px;font-size:inherit;min-height:32px}
+#guideRows button[aria-pressed=true]{color:#fff;background:var(--ink)}
+@media(max-width:480px){#guide table{font-size:13px}#guide button{padding:6px 4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="flex"><div class="seal" aria-hidden="true">文</div><div><div id="rubric" class="rubric">広域軽量版　／　v0.12.0</div><h1 id="title">文選　書体見本</h1></div></div>
+  <label class="file">OTCを選ぶ<input id="fontFile" type="file" accept=".otc,.ttc" multiple></label>
+</header>
+<p id="status" role="status">フォントのインストールは不要です。選んだファイルをブラウザ内で開きます。</p>
+<div id="start">
+  <p>「OTCを選ぶ」で文選明朝か文選ゴシックの<strong>広域軽量版 v0.12.0</strong>を開くと、文字や太さを変えて試せます。両方を開くと、この画面で切り替えられます。</p>
+  <p>ヒントの効果を調べたいときは、<strong>Duo v0.11.0</strong>の軽量版と画面版を選んでください。どちらもフォントZIPにある拡張子 .otc のファイルを使います。</p>
+  <small>下の画像は実際のフォントで組んだ見本です。</small>
+  <img src="specimen.png" width="1600" height="1024" alt="本文・MJの異体字・GJ・EXを太さ300から700まで5段階に並べた組版見本">
+</div>
+<div id="workspace" hidden>
+  <div class="tools">
+    <div class="flex" aria-label="書体"><button id="Mincho" disabled>明朝</button><button id="Gothic" disabled>ゴシック</button><button id="Duo" hidden>明朝 Duo</button></div>
+    <div class="flex"><button id="hint" aria-pressed="false">自動ヒントを比較</button><button id="compare" aria-pressed="false" disabled>旧版と比較</button><button id="vertical" aria-pressed="false">縦組み</button><button id="reset">見本に戻す</button></div>
+  </div>
+  <div class="fields">
+    <div>
+      <div class="sizebox"><label for="w">太さ</label><input type="range" id="w" min="300" max="700" step="1" value="400"><output id="weight" for="w">400</output></div>
+      <div id="preset"></div>
+    </div>
+    <div>
+      <div class="sizebox"><label for="px">文字サイズ</label><input type="range" id="px" min="10" max="96" value="46"><output id="size" for="px">46 px</output></div>
+      <p class="note" id="actual"></p>
+    </div>
+  </div>
+  <div class="between"><label for="text">試す文章</label><small>改行・異体字セレクタ・GJの私用符号に対応</small></div>
+  <textarea id="text" spellcheck="false"></textarea>
+  <section id="focus" hidden>
+    <div class="between">
+      <h2 id="compareTitle">新旧の字形</h2>
+      <div class="flex">
+        <label for="focusChar">比較する字</label>
+        <input class="proof" id="focusChar" maxlength="8" autocomplete="off">
+        <label id="hintLabel" hidden>補正方法
+          <select id="hintStyle"><option value="normal">Normal</option><option value="light">Light</option></select>
+        </label>
+        <label for="proofSize">描画サイズ</label>
+        <select id="proofSize"><option value="12">12 px</option><option value="14">14 px</option><option value="16">16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option><option value="40">40 px</option><option value="48">48 px</option><option value="64">64 px</option><option value="96">96 px</option><option selected value="128">128 px</option></select>
+        <button id="matchPx">本文と同じ大きさ</button>
+      </div>
+    </div>
+    <div id="focusChoices"></div>
+    <details id="review">
+      <summary>全字の検査結果から比較する字を選ぶ</summary>
+      <div class="flex">
+        <label>対象 <select id="sampleGroup"><option>MJ</option><option value="GJ" selected>GJ 全9,420字</option><option value="GJ2706">GJ 先行2,706字</option><option>EX</option></select></label>
+        <button id="sampleDefault" hidden>24 px・太さ400に合わせる</button>
+      </div>
+      <div class="flex" id="axisExamples" hidden>
+        <span class="note">太さ全401段階で旧版と最も差がある字に移動</span>
+        <button id="worst24">24 px</button><button id="worst128">128 px</button>
+      </div>
+      <p class="note" id="sampleNote"></p>
+      <div id="ranked"></div>
+    </details>
+    <details id="twins">
+      <summary>異体字を見分けられるか試す</summary>
+      <div class="flex">
+        <span class="note">例を選ぶ</span>
+        <button id="pairA">博</button><button id="pairB">葛</button><button id="pairC">直</button>
+        <button id="twelve" hidden>「博」12 px・太さ400の例</button>
+      </div>
+      <p id="twinNote" class="note"></p>
+      <div class="flex" id="twinChoices">
+        <label>左 <select id="leftVar"></select></label>
+        <label>右 <select id="rightVar"></select></label>
+      </div>
+      <div id="twinGrid"></div>
+      <details id="browserTwins" hidden>
+        <summary>このブラウザでも左右の異体字を比べる</summary>
+        <div id="browserTwinRows"></div>
+        <p class="note">左右の符号列をブラウザのCanvasに直接描きます。異体字の対応状況や代替フォントなどにより、上のFreeTypeの比較とは異なる場合があります。</p>
+      </details>
+      <p class="note">選択した2字の同じ位置にある画素を比べます。最大差は濃度の差の最大値です。二値化では濃度128以上を黒とします。差が小さいときは描画サイズを上げてください。</p>
+    </details>
+    <details id="browserDuo" hidden>
+      <summary>このブラウザでDuo軽量版と画面版を比べる</summary>
+      <label>表示する文字
+        <select id="browserInput">
+          <option value="line">試す文章の冒頭（空白を除く24字まで）</option>
+          <option value="focus">比較する字</option>
+        </select>
+      </label>
+      <p class="note" id="browserDuoNote"></p>
+      <div id="browserDuoRows"></div>
+      <p class="note">選択中の描画サイズと太さでブラウザのCanvasに直接描きます。この条件で差がなくても、別の環境や本文では変わる場合があります。代替フォントやブラウザのプライバシー設定も影響します。</p>
+    </details>
+    <div id="measure"></div>
+    <div id="actualProof" hidden>
+      <small>実寸の目安</small>
+      <span class="firstName"></span><canvas aria-label="1枚目の実寸"></canvas>
+      <span class="secondName"></span><canvas aria-label="2枚目の実寸"></canvas>
+    </div>
+    <section id="bodyProof" hidden>
+      <div class="lines">
+        <small class="firstName"></small><canvas aria-label="1行目の実寸"></canvas>
+        <small class="secondName"></small><canvas aria-label="2行目の実寸"></canvas>
+      </div>
+      <small id="lineNote"></small>
+    </section>
+    <details id="guide" hidden>
+      <summary>GJ全9,420字の測定値から補正を試す</summary>
+      <p class="note">太さ400で、線に囲まれた白い部分（内白）の数と位置を192 pxの字形と比べました。F1は1に近いほど両方がよく対応します。表示中の1字の点数や正読率とは異なります。</p>
+      <p>数値を押すと、太さ400で補正なしと見比べられます。GJ以外の字を表示中は例としてGJ005213を使います。</p>
+      <table>
+        <thead><tr><th scope="col">実寸</th><th scope="col">補正なし</th><th scope="col">Normal</th><th scope="col">Light</th><th scope="col" id="guideScreen">画面版</th></tr></thead>
+        <tbody id="guideRows"></tbody>
+      </table>
+      <p id="guideMissing" hidden>画面版の補正を試すにはDuo画面版も開いてください。</p>
+      <p class="note">FreeType 2.13.2で、4通りの画素位置と3通りの濃度しきい値を合算しました。実際のブラウザやアプリとは表示が異なる場合があります。測定方法は同梱の HINTING.md で確認できます。</p>
+    </details>
+    <div id="difference">
+      <figure><canvas aria-label="1枚目の拡大"></canvas><small class="firstName"></small></figure>
+      <figure><canvas aria-label="2枚目の拡大"></canvas><small class="secondName"></small></figure>
+      <figure><canvas aria-label="字形の濃度差"></canvas><small>差分 ×5</small></figure>
+    </div>
+    <p class="note"><span id="interpret"></span>差分は左の図で濃い部分が赤、中央の図で濃い部分が青です。IoU は濃度の重なりを表し、1 に近いほど一致します。読みやすさは実寸でもご確認ください。</p>
+  </section>
+  <div id="cards"></div>
+  <section id="samples">
+    <div class="between"><h2>文字を足す</h2>
+      <form id="search" class="flex"><label for="lookup" hidden>GJ番号</label><input id="lookup" placeholder="GJ番号　例 GJ005213" autocomplete="off" maxlength="12"><button>挿入</button></form>
+    </div>
+    <p id="result" role="status">下の文字を押すと文章に挿入できます。</p>
+    <div id="tiles" class="samples"></div>
+  </section>
+</div>
+<footer>
+  <p>広域軽量版はMJ・GJ・EXの3面を収めた可変フォントです。GJは専用の私用符号を使います。別のフォントでは同じ字形が出ないことがあります。ヒントの適用や代替フォントはOSとブラウザによって変わります。</p>
+  <p>同じ書体の v0.10.0 Pan-CJK 可変OTCも読み込むと、文字ごとに同じ太さで比較できます。旧版は読み込みに時間がかかります。</p>
+  <p>別配布の文選明朝 Duo v0.11.0（MJとGJの2面）も開けます。画面版 Screen だけでも原版のヒントの有無を比較できます。</p>
+  <p>比較図の描画にはFreeTypeを使用しています。Portions of this software are copyright © 2023 The FreeType Project (www.freetype.org). All rights reserved.</p>
+  <details id="details" hidden><summary>読み込んだファイル</summary><p id="checks"></p></details>
+</footer>
+</main>
+<script>
+'use strict';
+const catalog=__CATALOG__;
+const gj=new Map(__GJ__);
+const measured=__MEASURED__;
+const guideData=__GUIDE__;
+const element=id=>document.getElementById(id);
+const create=(tag,classes='',text='')=>{
+  const n=document.createElement(tag);n.className=classes;n.textContent=text;return n;
+};
+const styles=['Mincho','Gothic','Duo'];
+let localStyles=new Set();
+const names={Mincho:'文選明朝',Gothic:'文選ゴシック',Duo:'文選明朝 Duo'};
+const groups=['MJ','GJ','EX'];
+const registered=new Map();
+const hex=a=>Array.from(new Uint8Array(a),v=>v.toString(16).padStart(2,'0')).join('');
+const hash=async buf=>hex(await crypto.subtle.digest('SHA-256',buf));
+const label=i=>'GJ'+String(i).padStart(6,'0');
+const gjChar=i=>String.fromCodePoint(gj.get(i));
+const unicode=s=>Array.from(s,c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')).join(' ');
+const mj='博\u{E010A}博\u{E010B}葛\u{E0100}葛\u{E0101}';
+const examples=[557,661,5213,9300].map(gjChar);
+const ex=[0x3403,0x3918,0x204F7,0x235D7].map(x=>String.fromCodePoint(x));
+const data=[['MJ　異体字',mj],['GJ　行政事務標準文字',examples.join('')],['EX　拡張漢字',ex.join('')]];
+const defaultText='春の光が差す。戸籍の氏名と住民票を照合する。';
+let style='Mincho',compare=false,autoHint=false,vertical=false,localLoad=null;
+const id=(s,old)=>s+(old?'Prior':'Current');
+const primary=s=>id(s,s==='Duo'&&!registered.has(id(s,false)));
+const ready=s=>registered.has(primary(s));
+const family=s=>groups.slice(0,s==='Duo'?2:3).map(g=>primary(s)+g).join(',');
+const duoVariants='博\u{E010A}博\u{E010B}葛\u{E0102}葛\u{E0103}';
+const pressed=(n,b)=>n.setAttribute('aria-pressed',String(b));
+
+function fontBuffer(buffer,index) {
+  const src=new DataView(buffer);
+  const off=src.getUint32(12+index*4);
+  const font=buffer.slice(off,index+1<src.getUint32(8)?src.getUint32(16+4*index):buffer.byteLength);
+  const view=new DataView(font);
+  for(let j=0;j<view.getUint16(4);j++){
+    const slot=20+16*j;
+    view.setUint32(slot,view.getUint32(slot)-off);
+  }
+  return font;
+}
+__OVERLAY__
+const panRubric=element('rubric').textContent;
+const fileInput=element('fontFile');
+const statusLine=element('status');
+function status(message,error=false){
+  statusLine.dataset.mode=error?'error':'normal';
+  statusLine.textContent=message;
+}
+async function register(buffer) {
+  const digest=await hash(buffer);
+  const info=catalog[digest];
+  if(!info||buffer.byteLength!==info.bytes)throw Error('広域軽量版 v0.12.0、Pan-CJK可変版 v0.10.0、Duo v0.11.0のOTCを選んでください。');
+  const key=id(info.style,info.old);
+  if(!registered.has(key)){
+    const faces=[];
+    if(info.faces)for(let j=0;j<info.faces.length;j++){
+      const data=fontBuffer(buffer,j);
+      if(await hash(data)!==info.faces[j])throw Error('フォント面の照合に失敗しました。');
+      const face=new FontFace(key+groups[j],data,{weight:'300 700'});
+      faces.push(await face.load());
+    }
+    for(const face of faces)document.fonts.add(face);
+    registered.set(key,{...info,data:new Uint8Array(buffer)});
+  }
+  if(!ready(info.style))return;
+  style=info.style;
+  compare=!autoHint&&registered.has(id(style,true));
+  if(style==='Duo'&&compare&&element('proofSize').value==='128')element('proofSize').value='24';
+  update();
+  await document.fonts.ready;
+}
+async function load(files){
+  if(!files.length||fileInput.disabled)return;
+  fileInput.disabled=true;
+  try{
+    for(const f of files){
+      if(!Object.values(catalog).some(d=>d.bytes===f.size))throw Error('対象の可変OTCとサイズが違います。');
+      status(f.name+' を照合しています…');
+      await register(await f.arrayBuffer());
+    }
+    status(ready(style)?'照合が完了しました。太さを1ずつ動かすにはスライダーで矢印キーを使います。':'旧版を読み込みました。同じ書体の広域軽量版を選んでください。');
+  }catch(e){status(e.message+'　読み込み済みの書体はそのまま試せます。',true);}
+  finally{fileInput.disabled=false;fileInput.value='';}
+}
+fileInput.onchange=()=>load(Array.from(fileInput.files));
+function update(){
+  const duo=style==='Duo';
+  const current=ready(style),old=registered.has(id(style,true));
+  if(!current)return;
+  element('workspace').hidden=false;
+  element('start').hidden=true;
+  element('details').hidden=false;
+  element('title').textContent=names[style];
+  const rubric=duo?'二面版　／　v0.11.0':'広域軽量版　／　v0.12.0';
+  element('rubric').textContent=duo?rubric:panRubric;
+  element('Duo').hidden=!ready('Duo')&&!localStyles.has('Duo');
+  for(const e of document.querySelectorAll('.onlyEx'))e.hidden=duo;
+  element('compare').textContent=duo?'画面版のヒントを比較':'旧版と比較';
+  element('review').hidden=duo;
+  for(const s of styles){
+    const b=element(s);
+    b.disabled=!localStyles.has(s)&&!ready(s);
+    pressed(b,style===s);
+  }
+  element('compare').disabled=!localStyles.has(style)&&!(old&&current);
+  if(!old||!current)compare=false;
+  pressed(element('compare'),compare);
+  pressed(element('hint'),autoHint);
+  element('hintLabel').hidden=!autoHint;
+  element('compareTitle').textContent=autoHint?'描画時の自動ヒント':duo?'Duo　画面版のヒント':'新旧の字形';
+  element('interpret').textContent=autoHint?
+    'FreeType 2.13.2で、同じ字に描画時の補正をかけた結果です。内白は濃度が半分未満で、上下左右をたどって外につながらない領域の数です。濃度のしきい値で数が変わります。OSの表示とは異なる場合があります。':
+    duo?'比較図はDuoのヒントなしと画面版の命令による補正を比べます。ウェイトは明示指定です。アプリの既定表示とは異なる場合があります。':'比較図はFreeType 2.13.2でヒントを切って描画しています。';
+  document.querySelectorAll('.firstName').forEach(n=>n.textContent=autoHint||duo?'補正なし':'広域軽量版');
+  document.querySelectorAll('.secondName').forEach(n=>n.textContent=autoHint?'自動ヒント':duo?'画面版の命令':'旧版');
+  pressed(element('vertical'),vertical);
+  const root=document.documentElement.style;
+  root.setProperty('--face',family(style));
+  element('checks').textContent=Array.from(registered.values(),b=>b.name+'　'+(b.bytes/1e6).toFixed(2)+' MB').join('\n');
+  const cards=element('cards');
+  cards.replaceChildren();
+  element("focus").hidden=!compare&&!autoHint;
+  if(compare||autoHint)choices();
+  {
+    const b=registered.get(primary(style));
+    const fig=create('figure');
+    fig.style.setProperty('--face',family(style));
+    const cap=create('figcaption');
+    cap.append(create('b','',duo?'Duo v0.11.0　'+(b.old?'画面版':'軽量版'):'v0.12.0　広域軽量版'),create('span','',(b.bytes/1e6).toFixed(2)+' MB'));
+    fig.append(cap,create('div','copy proof'));
+    const grid=create('div',duo?'grid duo':'grid');
+    data.slice(0,duo?2:3).forEach(([label,text],j)=>{
+      if(duo&&j===0)text=duoVariants;
+      const part=create('section');
+      const sample=create('div','proof glyphs',text);
+      sample.style.fontFamily=primary(style)+groups[j];
+      part.append(create('small','',label),sample);grid.append(part);
+    });
+    fig.append(grid);cards.append(fig);
+  }
+  adjust();
+}
+function physical(){
+  return Math.round(+element('px').value*devicePixelRatio);
+}
+element('matchPx').onclick=()=>{
+  const n=physical();
+  if(n<10||n>128)return;
+  const list=element('proofSize');
+  if(!Array.from(list.options).some(o=>+o.value===n)){
+    const added=new Option(n+' px',String(n));
+    const next=Array.from(list.options).find(o=>+o.value>n);
+    list.add(added,next||null);
+  }
+  list.value=String(n);
+  compareGlyph();
+};
+function adjust(){
+  const w=element('w').value, px=element('px').value;
+  element('weight').value=w;element('size').value=px+' px';
+  const ppem=physical();
+  element('actual').textContent='この画面では約'+ppem+'実ピクセル相当です。';
+  element('matchPx').disabled=ppem<10||ppem>128;
+  element('matchPx').textContent=element('matchPx').disabled?'比較は10〜128 px':'本文に合わせる（'+ppem+' px）';
+  document.documentElement.style.setProperty('--weight',w);
+  document.documentElement.style.setProperty('--px',px+'px');
+  for(const n of document.querySelectorAll('#preset button'))pressed(n,n.value===w);
+  for(const n of document.querySelectorAll('.copy'))n.textContent=element('text').value;
+  element('cards').classList.toggle('vertical',vertical);
+  if(compare||autoHint)compareGlyph();
+}
+const insert=ch=>{
+  const s=element('text');
+  const offset=s.selectionStart===s.selectionEnd?s.value.length:s.selectionStart;
+  s.setRangeText(ch,offset,offset===s.value.length?offset:s.selectionEnd,'end');
+  focusOn(ch);
+  if(compare||autoHint)choices();
+  element('result').textContent=unicode(ch)+' を挿入しました。';
+  adjust();
+};
+for(const [i,ch] of [[557,examples[0]],[661,examples[1]],[5213,examples[2]],[9300,examples[3]],...[0,2].map(j=>[0,ex[j]])]){
+  const btn=create('button',i?'':'onlyEx');
+  btn.append(create('span','proof',ch),create('small','',i?label(i):unicode(ch)));
+  btn.onclick=()=>insert(ch);element('tiles').append(btn);
+}
+element('search').onsubmit=e=>{
+  e.preventDefault();
+  const q=element('lookup').value.trim().toUpperCase().replace(/^GJ/,'');
+  if(!/^\d{1,6}$/.test(q)||!gj.has(Number(q))){
+    element('result').textContent='該当するGJ番号がありません。';return;
+  }
+  insert(gjChar(Number(q)));
+};
+for(const w of [300,400,500,600,700]){
+  const b=create('button','',String(w));b.value=String(w);
+  b.onclick=()=>{element('w').value=w;adjust();};
+  element('preset').append(b);
+}
+for(const s of styles)element(s).onclick=()=>{
+  if(localStyles.has(s)&&(!ready(s)||compare&&!registered.has(id(s,true)))){
+    localLoad(s,compare);return;
+  }
+  style=s;update();
+};
+element('hint').onclick=()=>{
+  autoHint=!autoHint;compare=false;
+  if(autoHint&&element('proofSize').value==='128')element('proofSize').value='24';
+  update();
+};
+element('compare').onclick=()=>{
+  autoHint=false;
+  update();
+  if(style==='Duo'&&element('proofSize').value==='128')element('proofSize').value='24';
+  if(localStyles.has(style)&&!registered.has(id(style,true))){localLoad(style,true);return;}
+  compare=!compare;update();
+};
+element('vertical').onclick=()=>{vertical=!vertical;update();};
+function reset(){
+  element('text').value=defaultText;
+  element('w').value=400;element('px').value=46;
+  element('twins').open=false;element('guide').open=false;
+  vertical=false;autoHint=false;compare=false;element('hintStyle').value='normal';element('focusChar').value=chars(mj)[0];element('proofSize').value='128';update();
+}
+element('reset').onclick=reset;
+for(const v of ['w','px','text'])element(v).oninput=adjust;
+element('text').addEventListener('input',()=>{if(compare||autoHint)choices();});
+window.addEventListener('resize',adjust);
+reset();
+__LOCAL__
+</script>
+</body>
+</html>

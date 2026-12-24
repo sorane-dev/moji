@@ -662,7 +662,7 @@
   .site-footer a { color: inherit; }
 
   /* Optional compiled GJ comparison in a static Mincho archive. */
-  #gjReview[hidden], #gjLive[hidden], #gjEdition[hidden], #weightNav[hidden], #compareNav[hidden], #compareGlyph[hidden], #compactNav[hidden], #compactGlyph[hidden] { display:none; }
+  #gjReview[hidden], #gjLive[hidden], #gjEdition[hidden], #weightNav[hidden], #compareNav[hidden], #compareGlyph[hidden], #compactNav[hidden], #compactGlyph[hidden], #panNav[hidden], #panGlyph[hidden] { display:none; }
   .gj-controls, #gjReview { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   #gjReview { margin:0 0 12px; padding:10px 14px; border:1px solid var(--border); background:var(--surface);
     border-radius:var(--radius); justify-content:space-between; }
@@ -743,6 +743,7 @@
         <a id="styleLinkMincho" class="style-tab" href="./">文選明朝</a>
         <a id="styleLinkGothic" class="style-tab" href="./?style=gothic">文選ゴシック</a>
       </div>
+      <a id="panNav" class="home-link" href="./pan/" hidden>MJ・GJ・EX 広域軽量版</a>
       <a id="compactNav" class="home-link" href="./compact/?version=old" hidden>軽量版・画面版</a>
       <a id="compareNav" class="home-link" href="./compare/" hidden>Duo・KAGE 可変比較</a>
       <a id="weightNav" class="home-link" href="./weights/" hidden>試作のウェイト見本</a>
@@ -888,6 +889,7 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <a id="compareGlyph" class="home-link" hidden>この字の可変比較 ↗</a>
+        <a id="panGlyph" class="home-link" hidden>広域軽量版と旧版 ↗</a>
         <a id="compactGlyph" class="home-link" hidden>ヒントの比較 ↗</a>
         <button id="modalPrevBtn" type="button">← 前</button>
         <span id="modalIdxLabel" class="mono subtitle"></span>
@@ -1413,8 +1415,24 @@
     el('gjFaces').classList.remove('busy');
     el('gjLoad').textContent='';
   }
+  function linkToPan() {
+    if (!el('panNav').hidden) el('panNav').href='./pan/?'+new URLSearchParams({
+      style:STYLE==='gothic'?'Gothic':'Mincho', w:el('gjWeight').value
+    });
+  }
   function linkToComparison(d) {
-    if (!d || el('compareNav').hidden) return;
+    if (!d) return;
+    const wide=el('panGlyph');
+    const special=/^gj\d{6}$/i.test(d.ref_name) && d.source==='acgjm';
+    wide.hidden=el('panNav').hidden || !d.ch?.trim() || (d.is_pua && !special);
+    if (!wide.hidden) {
+      wide.href='./pan/?'+new URLSearchParams({
+        style:STYLE==='gothic'?'Gothic':'Mincho',
+        ...(special?{gj:d.ref_name}:{ch:d.ch}),
+        w:el('gjWeight').value, old:1
+      });
+    }
+    if (el('compareNav').hidden) return;
     const a=el('compareGlyph');
     a.hidden=d.source==='acgjm' && d.gid===1;
     const tip=el('compactGlyph');
@@ -1427,6 +1445,7 @@
     });
   }
   function updateGjWeight() {
+    linkToPan();
     linkToComparison(state.detail);
     const w=el('gjWeight').value;
     el('gjValue').textContent=el('gjOldWeight').textContent=el('gjNewWeight').textContent=w;
@@ -3124,6 +3143,12 @@
     }
 
     state.meta = meta;
+    if (meta.pan_proof?.version === 1 && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+      el('panNav').hidden=false;
+      const w=Number(urlParams.get('weight'));
+      if (Number.isInteger(w) && w>=300 && w<=700) el('gjWeight').value=String(w);
+      linkToPan();
+    }
     if (STYLE !== 'gothic' && meta.fit_compare?.version === 1) {
       el('compareNav').hidden=false;
       el('compactNav').hidden=!meta.fit_compare.compact;

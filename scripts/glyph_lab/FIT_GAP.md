@@ -58,3 +58,47 @@ python -m http.server 8733 --bind 127.0.0.1 --directory "$web"
 ```bash
 python scripts/glyph_lab/check_fit_browser.py http://127.0.0.1:8733/fit-gap/ --executable /usr/bin/google-chrome
 ```
+
+## 広域軽量版の画面
+
+[v0.12.0](PAN_COMPACT.md) からはフォントZIPの `specimen.html` でも比較できる。ファイルを直接開き、同梱のOTCを指定するだけでよい。別のフォントは必要になったときに選択する。読み込んだOTCは送信されない。
+
+| やりたいこと | 選ぶファイル | 操作 |
+| --- | --- | --- |
+| 広域版の差を確認 | 同じ書体の v0.12.0 と v0.10.0 Pan-CJK 可変OTC | 「旧版と比較」。太さを変えると両方が変わる |
+| 明朝とゴシックの見比べ | v0.12.0 の2本 | 書体を切り替える。GJは両書体とも番号で選べる |
+| 自動ヒントの効果 | v0.12.0 または v0.11.0 の1本 | 「自動ヒントを比較」からNormalまたはLightを選ぶ |
+| 原版の命令による変化 | v0.11.0 Duo 画面版 | 「異体字を見分けられるか試す」から「博」の例を選ぶ |
+
+「全字の検査結果から比較する字を選ぶ」では、指定したウェイトと描画サイズで差が大きい字を優先して見られる。GJ全9,420字と先行2,706字は、24と128実ピクセルで太さ300〜700の全整数値を用意した。測定範囲外でも選択した字や本文はその場で描画される。内白や[ヒントの解釈](HINTING.md)も参照。
+
+### 一覧に組み込む
+
+`--serve` はフォントを手元で自動的に選択するためのオプション。元フォントへのシンボリックリンクが作られる。配信用のHTMLには使わない。`BUILD` は2書体の検査済みの出力先で、それぞれの `qa/` に `examples.json` と `specimen.png` が必要。`PUBLIC` には旧OTC、`LEDGER` には元の `sources.tsv` をいずれも `Mincho` と `Gothic` の下に配置する。`DUO` にはv0.11.0の2つのOTCだけを置く。省く場合は `--duo` の指定も省く。
+
+```bash
+lab=scripts/glyph_lab
+FIT_AUTOFIT=1 bash "$lab/build_fit_raster.sh" "$FREETYPE" "$WORK/extended" \
+    "$WORK/proof.wasm" "$(realpath "$lab/arc_raster.c")"
+python "$lab/arc_specimen.py" "$BUILD" "$PUBLIC" "$LEDGER" \
+    "$web/fit-gap/pan" "$WORK/proof.wasm" --serve --duo "$DUO"
+```
+
+「GJ全9,420字の測定値から補正を試す」を使う場合は [HINTING.md](HINTING.md) の `arc_weight_study.py` を3書体とも実行し、`arc_specimen.py` に `--weights weights` を追加する。見本に取り込むのは太さ400での内白のF1。表の数値を押すと選択中のGJ（ほかの字を表示中はGJ005213）と指定の補正方法を比較できる。
+
+`data/meta.json` とゴシック用の `data-gothic/meta.json` に `"pan_proof": {"version": 1}` を加えるとローカルの一覧と詳細から移動できる。GJの番号、本文の文字や異体字セレクタ、太さを引き継ぐ。直接試せるパスは以下のとおり。
+
+- `fit-gap/pan/?style=Mincho&gj=GJ005213&w=473&proof=128&old=1` で明朝の旧版と重ねる。
+- `fit-gap/pan/?style=Gothic&gj=GJ000557&w=426&hint=light&px=16&proof=24` でゴシックの自動補正を試す。`px` は本文のCSSピクセル数、`proof` は比較図での実ピクセル数。
+- `fit-gap/pan/?style=Duo&example=12` で「博」の例を開く。Duoの軽量版と画面版が必要。
+- `fit-gap/pan/?style=Duo&example=12&browser=1` は上記の比較に加えて、ブラウザ自身で描いた「博」の異体字同士と、軽量版と画面版の同じ本文を比較する。ブラウザの画素差とFreeTypeの画素差を別々に確認できる。
+
+以下は公開版とローカル版を同時に検査するコマンド。外部接続の有無、ネイティブ版との画素一致、モバイル幅、表示倍率1.25、2、3の表示と選択位置を確認する。`specimen.html` があるディレクトリに `specimen.png` も置いておく。
+
+```bash
+python "$lab/arc_specimen.py" "$BUILD" "$PUBLIC" "$LEDGER" "$WORK/offline" "$WORK/proof.wasm"
+cp "$BUILD/Mincho/qa/specimen.png" "$WORK/offline/"
+python "$lab/check_arc_browser.py" "$WORK/offline/specimen.html" "$BUILD" "$PUBLIC" \
+    "$WORK/browser" --executable /usr/bin/google-chrome --duo "$DUO" \
+    --server http://127.0.0.1:8733/fit-gap/pan/
+```
