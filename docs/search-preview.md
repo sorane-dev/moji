@@ -100,7 +100,9 @@ python3 -B scripts/check_search_preview.py "$moji_preview/register.sqlite"
 
 ## 全量検索索引（`moji-search-ingest`）の再ビルドと D1 反映
 
-Unihan `kJapanese`（現代日本語かな読み）・複合頻度スコア・Mozc 誤結合分離（`戝`/`財`, `劵`/`倦`, `偖`/`扠`）・UTS #39 混同字を含む全量検索索引を再生成して公開 D1 へ反映する手順です。
+Unihan `kJapanese`（現代日本語かな読み）・複合頻度スコア・Mozc 誤結合分離（`戝`/`財`, `劵`/`倦`, `偖`/`扠`）・UTS #39 混同字を含む全量検索索引を再生成して公開 D1 へ反映する手順です。`$originals` には `scripts/fetch_sources.py` で取得・検証した固定原本（`unicode-security/confusables.txt` を含む）と、手動配置の `gj-substitute-map` 2 ファイルを用意します。
+
+全量ダンプは単一 SQL ファイルでは D1 のインポート上限を超えるため、`export-d1 --chunk-dir` で逆 FK 順の `000_wipe.sql`、複数行 `INSERT OR REPLACE` に分割した `chunk_*.sql`（`U+0000` は `char(0)` 出力）、および `999_analyze.sql`（`ANALYZE;`）を生成します。
 
 ```sh
 moji_full=$(mktemp -d)
@@ -108,19 +110,28 @@ cargo run --release -p moji-search-ingest -- build \
   --originals "$originals" \
   --out "$moji_full/register.sqlite" \
   --version 2026-12-22 \
+  --label "2026-12-22 版" \
   --layer all \
-  --include-ids
+  --include-ids \
+  --activate
 cargo run --release -p moji-search-ingest -- export-d1 \
   "$moji_full/register.sqlite" \
-  --version 2026-12-22 \
-  --out "$moji_full/seed.sql" \
-  --layer all
+  --chunk-dir "$moji_full/chunks"
 (
+  set -euo pipefail
   cd preview
+  wrangler d1 time-travel info DB -c wrangler.production.jsonc
   wrangler d1 migrations apply DB --remote -c wrangler.production.jsonc
-  wrangler d1 execute DB --remote -c wrangler.production.jsonc --file "$moji_full/seed.sql"
+  wrangler d1 execute DB --remote -c wrangler.production.jsonc --yes --file "$moji_full/chunks/000_wipe.sql"
+  for f in "$moji_full/chunks"/chunk_*.sql; do
+    wrangler d1 execute DB --remote -c wrangler.production.jsonc --yes --file "$f"
+  done
+  wrangler d1 execute DB --remote -c wrangler.production.jsonc --yes --file "$moji_full/chunks/999_analyze.sql"
 )
+python3 -B scripts/check_search_preview.py "$moji_full/register.sqlite" --url https://moji.sorane.dev
 ```
+
+小規模 DB やローカル検証用に単一ファイルが欲しい場合は `--out "$moji_full/seed.sql"` を使えます（`--out` と `--chunk-dir` は排他指定）。
 
 ### 公開検索ルート一覧
 

@@ -329,7 +329,7 @@ pub fn import_confusables(
         "unicode-security",
         "18.0.0",
         "confusables.txt",
-        Some("https://www.unicode.org/Public/security/latest/confusables.txt"),
+        Some("https://www.unicode.org/Public/18.0.0/security/confusables.txt"),
         &sha,
         "Unicode-3.0",
         true,

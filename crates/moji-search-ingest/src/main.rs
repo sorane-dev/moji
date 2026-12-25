@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use moji_search_core::license::LicenseLayer;
 use moji_search_ingest::codemap::export_codemap_json;
 use moji_search_ingest::eval_diff::eval_diff;
-use moji_search_ingest::export::export_d1_sql;
+use moji_search_ingest::export::{export_d1_chunks, export_d1_sql};
 use moji_search_ingest::relate::{RelateSlice, export_relate_bundle};
 use moji_search_ingest::{BuildOptions, build_register, query_counts};
 use rusqlite::Connection;
@@ -52,11 +52,15 @@ enum Command {
         #[arg(long)]
         activate: bool,
     },
-    /// Export a D1-compatible deterministic SQL seed file
+    /// Export a D1-compatible deterministic SQL seed file or chunked remote D1 directory
     ExportD1 {
         sqlite: PathBuf,
-        #[arg(long)]
-        out: PathBuf,
+        /// Write a single SQL seed file (for small/local DBs)
+        #[arg(long, required_unless_present = "chunk_dir", conflicts_with = "chunk_dir")]
+        out: Option<PathBuf>,
+        /// Write wipe + chunked multi-row INSERT files + ANALYZE for remote D1
+        #[arg(long, required_unless_present = "out", conflicts_with = "out")]
+        chunk_dir: Option<PathBuf>,
     },
     /// Export a Relate JSON slice and loader manifest for browser Web Worker WASM
     ExportRelate {
@@ -125,11 +129,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let report = build_register(&mut conn, &originals, &opts)?;
             println!("{report:#?}");
         }
-        Command::ExportD1 { sqlite, out } => {
+        Command::ExportD1 {
+            sqlite,
+            out,
+            chunk_dir,
+        } => {
             let conn = Connection::open(&sqlite)?;
-            let mut writer = BufWriter::new(File::create(&out)?);
-            let rows = export_d1_sql(&conn, &mut writer)?;
-            println!("Exported {rows} rows to {}", out.display());
+            if let Some(out) = out {
+                if let Some(parent) = out.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut writer = BufWriter::new(File::create(&out)?);
+                let rows = export_d1_sql(&conn, &mut writer)?;
+                println!("Exported {rows} rows to {}", out.display());
+            } else if let Some(chunk_dir) = chunk_dir {
+                let report = export_d1_chunks(&conn, &chunk_dir)?;
+                println!(
+                    "Exported {} rows across {} chunk file(s) ({} INSERT statements) to {}",
+                    report.rows,
+                    report.chunk_files,
+                    report.statements,
+                    chunk_dir.display()
+                );
+            }
         }
         Command::ExportRelate {
             sqlite,

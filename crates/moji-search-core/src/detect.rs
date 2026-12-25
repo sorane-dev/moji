@@ -18,7 +18,7 @@ impl FigureScheme {
 
 /// Result of smart query classification (ported and extended from `gjs/src/app/search/detect.ts`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum DetectedQuery {
     IvsCodepoint { base: u32, vs: u32 },
     CodepointRange { start: u32, end: u32 },
@@ -722,5 +722,39 @@ mod tests {
             detect_query("U+4E00..U+9FFF"),
             DetectedQuery::CodepointRange { .. }
         ));
+    }
+
+    #[test]
+    fn detected_query_all_variants_serde_roundtrip() {
+        let variants = vec![
+            DetectedQuery::IvsCodepoint { base: 0x36A2, vs: 0xE0100 },
+            DetectedQuery::CodepointRange { start: 0x4E00, end: 0x4E10 },
+            DetectedQuery::Codepoint { cp: 0x658E, is_pua: false },
+            DetectedQuery::Figure { scheme: FigureScheme::Mj, code: "MJ000001".to_owned() },
+            DetectedQuery::Koseki("123456".to_owned()),
+            DetectedQuery::Toki("12345678".to_owned()),
+            DetectedQuery::DictRef { dict: "daikanwa".to_owned(), reference: "1234".to_owned() },
+            DetectedQuery::AdminCode { system: "x0213".to_owned(), value: "1-16-01".to_owned() },
+            DetectedQuery::Bopomofo("ㄧ".to_owned()),
+            DetectedQuery::ReadingStroke { reading: "かん".to_owned(), stroke: 12 },
+            DetectedQuery::RadicalStroke { radical: 85, stroke: 11, is_residual: true },
+            DetectedQuery::StrokeRange { min: 10, max: 12 },
+            DetectedQuery::Stroke(10),
+            DetectedQuery::ReadingOrRadical("さい".to_owned()),
+            DetectedQuery::IvsChar { base: 0x36A2, vs: 0xE0100 },
+            DetectedQuery::MultiKanji(vec![('壹' as u32, None), ('壱' as u32, Some(0xE0100))]),
+            DetectedQuery::SingleChar('斎' as u32),
+            DetectedQuery::Ids("⿵齐示".to_owned()),
+            DetectedQuery::Meaning("water".to_owned()),
+            DetectedQuery::Auto("foo".to_owned()),
+        ];
+        assert_eq!(variants.len(), 20);
+        for v in variants {
+            let json = serde_json::to_value(&v).expect("serialize DetectedQuery");
+            assert!(json.get("kind").and_then(|k| k.as_str()).is_some(), "missing kind: {json}");
+            let back: DetectedQuery = serde_json::from_value(json.clone())
+                .unwrap_or_else(|e| panic!("deserialize failed for {json}: {e}"));
+            assert_eq!(back, v);
+        }
     }
 }

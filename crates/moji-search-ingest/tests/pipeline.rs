@@ -752,3 +752,127 @@ fn ingest_frequency_kjapanese_curated_separations_and_confusables() {
     let _ = fs::remove_dir_all(&base_dir);
 }
 
+#[test]
+fn export_d1_handles_nul_bytes_and_chunked_roundtrip() {
+    use moji_search_ingest::export::export_d1_chunks;
+
+    let base_dir = std::env::temp_dir().join(format!(
+        "moji-search-ingest-chunks-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&base_dir);
+    let chunk_dir = base_dir.join("chunks");
+
+    let conn = Connection::open_in_memory().unwrap();
+    schema::apply_all(&conn).unwrap();
+    conn.execute(
+        "INSERT INTO namespaces (key, scheme, owner_key, collection, version, is_public)
+         VALUES ('unicode', 'unicode', '', '', '', 1)",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO publications (key, policy_version) VALUES ('pub-nul', 'phase1-v1')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO search_versions (publication_key, label) VALUES ('pub-nul', 'pub-nul')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO search_active_version (slot, publication_key) VALUES (1, 'pub-nul')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO identifiers (id, namespace_key, value) VALUES (1, 'unicode', 'U+0000'), (2, 'unicode', 'U+0041')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO search_characters
+         (publication_key, identifier_id, codepoint, hex, char_text, plane, license_layer)
+         VALUES ('pub-nul', 1, 0, '0000', ?1, 0, 'base'),
+                ('pub-nul', 2, 65, '0041', ?2, 0, 'base')",
+        rusqlite::params!["\0", "a\0'b"],
+    )
+    .unwrap();
+
+    // 1. Single-file export round-trips NUL bytes cleanly.
+    let mut sql_buf = Vec::new();
+    export_d1_sql(&conn, &mut sql_buf).unwrap();
+    let sql_text = String::from_utf8(sql_buf).unwrap();
+    assert!(sql_text.contains("char(0)"));
+    assert!(!sql_text.contains('\0'));
+
+    let single = Connection::open_in_memory().unwrap();
+    schema::apply_all(&single).unwrap();
+    single.execute_batch(&sql_text).unwrap();
+    let nul_val: String = single
+        .query_row(
+            "SELECT char_text FROM search_characters WHERE codepoint = 0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let mixed_val: String = single
+        .query_row(
+            "SELECT char_text FROM search_characters WHERE codepoint = 65",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(nul_val, "\0");
+    assert_eq!(mixed_val, "a\0'b");
+
+    // 2. Chunked export produces wipe + chunk_001 + analyze and round-trips load -> wipe -> reload.
+    let report = export_d1_chunks(&conn, &chunk_dir).unwrap();
+    assert_eq!(report.chunk_files, 1);
+    assert!(report.statements > 0);
+    assert_eq!(report.rows, 8);
+    assert!(chunk_dir.join("000_wipe.sql").exists());
+    assert!(chunk_dir.join("chunk_001.sql").exists());
+    assert!(chunk_dir.join("999_analyze.sql").exists());
+
+    let wipe_sql = fs::read_to_string(chunk_dir.join("000_wipe.sql")).unwrap();
+    let chunk_sql = fs::read_to_string(chunk_dir.join("chunk_001.sql")).unwrap();
+    let analyze_sql = fs::read_to_string(chunk_dir.join("999_analyze.sql")).unwrap();
+    assert!(!chunk_sql.contains('\0'));
+
+    let chunked = Connection::open_in_memory().unwrap();
+    schema::apply_all(&chunked).unwrap();
+    chunked.execute_batch(&chunk_sql).unwrap();
+    chunked.execute_batch(&analyze_sql).unwrap();
+    chunked.execute_batch(&wipe_sql).unwrap();
+    let after_wipe: i64 = chunked
+        .query_row("SELECT COUNT(*) FROM search_characters", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(after_wipe, 0);
+    chunked.execute_batch(&chunk_sql).unwrap();
+    chunked.execute_batch(&analyze_sql).unwrap();
+    let fk_errors: i64 = chunked
+        .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(fk_errors, 0);
+    let nul_chunked: String = chunked
+        .query_row(
+            "SELECT char_text FROM search_characters WHERE codepoint = 0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let mixed_chunked: String = chunked
+        .query_row(
+            "SELECT char_text FROM search_characters WHERE codepoint = 65",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(nul_chunked, "\0");
+    assert_eq!(mixed_chunked, "a\0'b");
+
+    let _ = fs::remove_dir_all(&base_dir);
+}
+
