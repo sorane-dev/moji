@@ -86,6 +86,67 @@ static Result shape(const Sample& s, const std::string& family, int weight,
     }
 }
 
+// Draw the same glyph with six different axis values on a single PDF
+// page. Re-open that page with Quartz to catch weight aliasing at export.
+static void print_sample(const Sample& sample) {
+    @autoreleasepool {
+        CGRect page = CGRectMake(0, 0, 6 * 24, 24);
+        NSMutableData *data = [NSMutableData data];
+        CGDataConsumerRef consumer = CGDataConsumerCreateWithCFData(
+            (__bridge CFMutableDataRef)data);
+        CGContextRef context = CGPDFContextCreate(consumer, &page, nullptr);
+        CGDataConsumerRelease(consumer);
+        require(context, "PDF context");
+        CGPDFContextBeginPage(context, nullptr);
+        int cell = 0;
+        for (int weight : {300, 400, 473, 500, 600, 700}) {
+            NSDictionary *attrs = @{
+                (__bridge id)kCTFontFamilyNameAttribute: ns(sample.en),
+                (__bridge id)kCTFontVariationAttribute: @{@(0x77676874): @(weight)}
+            };
+            CTFontDescriptorRef desc = CTFontDescriptorCreateWithAttributes(
+                (__bridge CFDictionaryRef)attrs);
+            id font = CFBridgingRelease(CTFontCreateWithFontDescriptor(desc, 12, nullptr));
+            CFRelease(desc);
+            NSAttributedString *str = [[NSAttributedString alloc]
+                initWithString:ns(sample.text) attributes:@{(__bridge id)kCTFontAttributeName:font}];
+            CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)str);
+            CGContextSetTextPosition(context, 6 + 24 * cell++, 8);
+            CTLineDraw(line, context);
+            CFRelease(line);
+        }
+        CGPDFContextEndPage(context);
+        CGPDFContextClose(context);
+        CGContextRelease(context);
+        CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)data);
+        CGPDFDocumentRef doc = CGPDFDocumentCreateWithProvider(provider);
+        CGDataProviderRelease(provider);
+        require(doc && CGPDFDocumentGetNumberOfPages(doc) == 1, "unreadable PDF");
+        constexpr int side = 24 * 8;
+        std::vector<unsigned char> pixels(6 * side * side, 255);
+        CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+        context = CGBitmapContextCreate(pixels.data(), 6 * side, side, 8, 6 * side,
+                                         gray, kCGImageAlphaNone);
+        CGColorSpaceRelease(gray);
+        require(context, "print bitmap");
+        CGContextScaleCTM(context, 8, 8);
+        CGContextDrawPDFPage(context, CGPDFDocumentGetPage(doc, 1));
+        CGContextRelease(context);
+        CGPDFDocumentRelease(doc);
+        int totals[6] = {};
+        for (int i = 0; i < int(pixels.size()); ++i)
+            totals[(i / side) % 6] += 255 - pixels[i];
+        int previous = 0;
+        std::cout << "Quartz PDF " << sample.en;
+        for (const int sum : totals) {
+            std::cout << " " << sum;
+            require(sum > previous, "PDF weight regression in " + sample.en);
+            previous = sum;
+        }
+        std::cout << "\n";
+    }
+}
+
 int main() {
     @autoreleasepool {
         try {
@@ -104,6 +165,9 @@ int main() {
             require(loaded.size() == 8, "missing collection");
             read_menu();
             test(samples, shape);
+            std::set<std::string> printed;
+            for (const auto& sample : samples)
+                if (printed.insert(sample.en).second) print_sample(sample);
         } catch (const std::exception& e) {
             std::cerr << e.what() << "\n";
             return 1;

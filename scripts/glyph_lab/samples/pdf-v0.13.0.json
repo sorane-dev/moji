@@ -1,0 +1,2933 @@
+{
+  "versions": {
+    "pypdf": "7.4.2",
+    "poppler": "pdftoppm version 26.01.0",
+    "chrome": "161.0.8217.0",
+    "pango": "1.57.0",
+    "cairo": "1.18.4"
+  },
+  "sha256": {
+    "Gothic": "86c9714b5054a50c8e720f5b5f61d344597c6fd2a0e70b5c4ed7c3cfaf2c6b68",
+    "Mincho": "d13645227a11a522aa4fc13b69b807c780efe128ec05c9c11509fb847f84f6d6",
+    "Compact": "bc644fccc67eac8f990e0bb88d471231758ed5fc9a3326e6af5763fbce520465",
+    "Screen": "c214ffe24aa3e8369cc54b493c8550dcb3979bd57aa0783fe206d19cf407a2d7"
+  },
+  "weights": [
+    300,
+    400,
+    473,
+    700
+  ],
+  "pick": [
+    300,
+    400,
+    500,
+    700
+  ],
+  "dpi": 576,
+  "pt": 12,
+  "cases": {
+    "GothicMJ": {
+      "family": "Bunsen KAGE Gothic",
+      "gids": [
+        14272,
+        26800,
+        14429,
+        14759,
+        16653,
+        26853,
+        30548,
+        23817,
+        23114,
+        19124,
+        9255,
+        59350,
+        65055,
+        61230,
+        9253,
+        9254,
+        9256,
+        61231,
+        61232,
+        61233,
+        59351,
+        59352,
+        1648,
+        3004,
+        4340,
+        5705,
+        7043,
+        8469,
+        10046,
+        11540,
+        13084,
+        14645,
+        16184,
+        17697,
+        19205,
+        20791,
+        22423,
+        24547,
+        26099,
+        27823,
+        29484,
+        31116,
+        32417,
+        33722,
+        35016,
+        36316,
+        37608,
+        38916,
+        40209,
+        41495,
+        42789,
+        44094,
+        45391,
+        46692,
+        47997,
+        49294,
+        50587,
+        51911,
+        53202,
+        54541,
+        55842,
+        57325,
+        58917,
+        60486
+      ],
+      "texts": [
+        "文",
+        "選",
+        "明",
+        "朝",
+        "渡",
+        "邊",
+        "齋",
+        "藤",
+        "葛",
+        "直",
+        "博󠄆",
+        "博󠄅",
+        "博︀",
+        "博󠄀",
+        "博󠄁",
+        "博󠄂",
+        "博󠄃",
+        "博󠄇",
+        "博󠄈",
+        "博󠄉",
+        "博󠄊",
+        "博󠄋",
+        "㐀",
+        "㨗",
+        "㿽",
+        "䕦",
+        "䫟",
+        "傿",
+        "噟",
+        "寝",
+        "慛",
+        "曎",
+        "汄",
+        "燘",
+        "眼",
+        "糄",
+        "芹",
+        "蠵",
+        "蹠",
+        "鏭",
+        "鬍",
+        "𠊩",
+        "𠬁",
+        "𡕑",
+        "𡸫",
+        "𢖬",
+        "𢽇",
+        "𣤻",
+        "𤊽",
+        "𤮵",
+        "𥍴",
+        "𥲪",
+        "𦓓",
+        "𦳚",
+        "𧓁",
+        "𧮃",
+        "𨌅",
+        "𨭙",
+        "𩌯",
+        "𩩦",
+        "𪉜",
+        "𭕭",
+        "𫔪",
+        "𮩁"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 216
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "5857082c7ee7fbe6bd80d1955f3c6e96b4f543dbf524e24d1a2e44470620f6bf",
+          "ink": [
+            40497777,
+            52514905,
+            58833398,
+            71873551
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "f5449e55ef1aeedde7d8d47ef364840815a61dd5efd7999790ced7364a08cafa",
+          "ink": [
+            39722754,
+            51780604,
+            51734591,
+            51734591
+          ],
+          "nonincreasing": [
+            0,
+            46,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "e3250bc142e8cedd49cf186516a7ace491ce426e65b923bd2c1631bad54f855e",
+          "ink": [
+            39722754,
+            51734591,
+            58105835,
+            71201146
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      }
+    },
+    "GothicGJ": {
+      "family": "Bunsen KAGE Gothic GJ Face",
+      "gids": [
+        2,
+        152,
+        301,
+        451,
+        600,
+        750,
+        899,
+        1049,
+        1198,
+        1348,
+        1497,
+        1647,
+        1796,
+        1946,
+        2095,
+        2245,
+        2394,
+        2544,
+        2693,
+        2843,
+        2992,
+        3142,
+        3291,
+        3441,
+        3590,
+        3740,
+        3889,
+        4039,
+        4188,
+        4338,
+        4487,
+        4637,
+        4786,
+        4936,
+        5085,
+        5235,
+        5384,
+        5534,
+        5683,
+        5833,
+        5982,
+        6132,
+        6281,
+        6431,
+        6580,
+        6730,
+        6879,
+        7029,
+        7178,
+        7328,
+        7477,
+        7627,
+        7776,
+        7926,
+        8075,
+        8225,
+        8374,
+        8524,
+        8673,
+        8823,
+        8972,
+        9122,
+        9271,
+        9421
+      ],
+      "texts": [
+        "􀀀",
+        "􀂖",
+        "􀄫",
+        "􀇁",
+        "􀏰",
+        "􀡿",
+        "􀯠",
+        "􀹜",
+        "􅁹",
+        "􅊷",
+        "􅚪",
+        "􅧱",
+        "􅳲",
+        "􆁆",
+        "􆎮",
+        "􆜨",
+        "􆩇",
+        "􆴄",
+        "􇄞",
+        "􇑊",
+        "􇝓",
+        "􇪼",
+        "􇶂",
+        "􇿦",
+        "􈈀",
+        "􈔩",
+        "􈟬",
+        "􈨗",
+        "􈯴",
+        "􈾊",
+        "􉍓",
+        "􉛎",
+        "􉨨",
+        "􉶿",
+        "􊄫",
+        "􊏬",
+        "􊚹",
+        "􊤔",
+        "􊯶",
+        "􊻟",
+        "􋃔",
+        "􋍧",
+        "􋙸",
+        "􋪶",
+        "􋸈",
+        "􌄸",
+        "􌓚",
+        "􌡎",
+        "􌭂",
+        "􌺗",
+        "􍇴",
+        "􍖒",
+        "􍪓",
+        "􍶽",
+        "􎁼",
+        "􎐧",
+        "􎛭",
+        "􎤁",
+        "􎱌",
+        "􏀃",
+        "􏐛",
+        "􏪞",
+        "􍔵",
+        "􏿽"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 148
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "4791a1d1413f9634297a2a66d71a6fc274f28b304544331bc2c9e816bbe26965",
+          "ink": [
+            37910237,
+            49418777,
+            55671626,
+            68520607
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "976cf6881fb2c6fcbb23729cfa0d0b7f364218e0710d362cf24087926a99ffbb",
+          "ink": [
+            37133844,
+            48709153,
+            48691115,
+            48691115
+          ],
+          "nonincreasing": [
+            0,
+            37,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "369391527a8f1925d35c911e7a99bd2f437277719bd209605b4b6570b78c804a",
+          "ink": [
+            37133844,
+            48691115,
+            54878510,
+            67772957
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    },
+    "GothicEX": {
+      "family": "Bunsen KAGE Gothic EX Face",
+      "gids": [
+        1,
+        786,
+        1572,
+        2357,
+        3142,
+        4299,
+        5084,
+        5870,
+        6655,
+        7440,
+        8226,
+        9011,
+        9796,
+        10582,
+        11367,
+        12152,
+        12938,
+        13723,
+        14509,
+        15294,
+        16079,
+        16865,
+        17650,
+        18435,
+        19221,
+        20006,
+        20791,
+        21577,
+        22362,
+        23148,
+        23933,
+        24718,
+        25504,
+        26289,
+        27074,
+        27860,
+        28645,
+        29431,
+        30216,
+        31001,
+        31787,
+        32572,
+        33357,
+        34143,
+        34928,
+        35713,
+        37041,
+        37826,
+        38612,
+        39397,
+        40182,
+        40968,
+        41753,
+        42538,
+        43324,
+        44109,
+        44894,
+        45680,
+        46465,
+        47251,
+        48036,
+        48821,
+        49607,
+        50392
+      ],
+      "texts": [
+        "㐃",
+        "伬",
+        "焾",
+        "谖",
+        "骑",
+        "𠎆",
+        "𠭷",
+        "𡄝",
+        "𡞴",
+        "𡺦",
+        "𢞼",
+        "𢷠",
+        "𣑦",
+        "𣭪",
+        "𤆦",
+        "𤢬",
+        "𥀋",
+        "𥜫",
+        "𥺕",
+        "𦚊",
+        "𦻖",
+        "𧠣",
+        "𨉐",
+        "𨪮",
+        "𩈰",
+        "𩱄",
+        "𪚆",
+        "𪨥",
+        "𪶀",
+        "𫃍",
+        "𫑃",
+        "𫠳",
+        "𫭯",
+        "𫺱",
+        "𬈙",
+        "𬕱",
+        "𬣯",
+        "𬱀",
+        "𭀊",
+        "𭏞",
+        "𭟦",
+        "𭯋",
+        "𭾨",
+        "𮎔",
+        "𮞊",
+        "𮭢",
+        "𰁍",
+        "𰍞",
+        "𰙰",
+        "𰦁",
+        "𰲒",
+        "𰾤",
+        "𱊵",
+        "𱗋",
+        "𱣝",
+        "𱯮",
+        "𱻿",
+        "𲈑",
+        "𲔢",
+        "𲠴",
+        "𲭅",
+        "𲹖",
+        "𳅨",
+        "𳑹"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 256
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "b443f8eb3048115be8f0b09105c9e82592d8a65ca55f33e85b17f184bdfdfc69",
+          "ink": [
+            39697478,
+            51353546,
+            57611343,
+            70428629
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "e7b926b94a63ac7aaad2a79486da141701b5d3ce508e37bf7ece60713d4bb5d2",
+          "ink": [
+            38941675,
+            50646126,
+            50605181,
+            50605181
+          ],
+          "nonincreasing": [
+            0,
+            40,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "7f44e0ce65a9187bffa28b4221d7f5383d6bcbb521022db95803b0f50f039221",
+          "ink": [
+            38941675,
+            50605181,
+            56819772,
+            69730329
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    },
+    "MinchoMJ": {
+      "family": "Bunsen KAGE Mincho",
+      "gids": [
+        14272,
+        26800,
+        14429,
+        14759,
+        16653,
+        26853,
+        30548,
+        23817,
+        23114,
+        19124,
+        9255,
+        59350,
+        65055,
+        61230,
+        9253,
+        9254,
+        9256,
+        61231,
+        61232,
+        61233,
+        59351,
+        59352,
+        1648,
+        3004,
+        4340,
+        5705,
+        7043,
+        8469,
+        10046,
+        11540,
+        13084,
+        14645,
+        16184,
+        17697,
+        19205,
+        20791,
+        22423,
+        24547,
+        26099,
+        27823,
+        29484,
+        31116,
+        32417,
+        33722,
+        35016,
+        36316,
+        37608,
+        38916,
+        40209,
+        41495,
+        42789,
+        44094,
+        45391,
+        46692,
+        47997,
+        49294,
+        50587,
+        51911,
+        53202,
+        54541,
+        55842,
+        57325,
+        58917,
+        60486
+      ],
+      "texts": [
+        "文",
+        "選",
+        "明",
+        "朝",
+        "渡",
+        "邊",
+        "齋",
+        "藤",
+        "葛",
+        "直",
+        "博󠄆",
+        "博󠄅",
+        "博︀",
+        "博󠄀",
+        "博󠄁",
+        "博󠄂",
+        "博󠄃",
+        "博󠄇",
+        "博󠄈",
+        "博󠄉",
+        "博󠄊",
+        "博󠄋",
+        "㐀",
+        "㨗",
+        "㿽",
+        "䕦",
+        "䫟",
+        "傿",
+        "噟",
+        "寝",
+        "慛",
+        "曎",
+        "汄",
+        "燘",
+        "眼",
+        "糄",
+        "芹",
+        "蠵",
+        "蹠",
+        "鏭",
+        "鬍",
+        "𠊩",
+        "𠬁",
+        "𡕑",
+        "𡸫",
+        "𢖬",
+        "𢽇",
+        "𣤻",
+        "𤊽",
+        "𤮵",
+        "𥍴",
+        "𥲪",
+        "𦓓",
+        "𦳚",
+        "𧓁",
+        "𧮃",
+        "𨌅",
+        "𨭙",
+        "𩌯",
+        "𩩦",
+        "𪉜",
+        "𭕭",
+        "𫔪",
+        "𮩁"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 216
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "6e0807fec41d3e14f022da0e1101157ac514a43c518d19a6e48c6ff4d83dff27",
+          "ink": [
+            38125050,
+            40952714,
+            43633940,
+            53660765
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "6b5b0a5f05c10a090c716e8fb2968b1678273c5b66db9531cb89e51b8dd5e06f",
+          "ink": [
+            37381300,
+            40218461,
+            40262827,
+            40262827
+          ],
+          "nonincreasing": [
+            0,
+            15,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 48,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 40,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "e3b6818c1e106678cb4fea38017b7538a0d7bd2507daaafdee4f734834e2cad7",
+          "ink": [
+            37381300,
+            40262827,
+            42919771,
+            52880228
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      }
+    },
+    "MinchoGJ": {
+      "family": "Bunsen KAGE Mincho GJ Face",
+      "gids": [
+        2,
+        152,
+        301,
+        451,
+        600,
+        750,
+        899,
+        1049,
+        1198,
+        1348,
+        1497,
+        1647,
+        1796,
+        1946,
+        2095,
+        2245,
+        2394,
+        2544,
+        2693,
+        2843,
+        2992,
+        3142,
+        3291,
+        3441,
+        3590,
+        3740,
+        3889,
+        4039,
+        4188,
+        4338,
+        4487,
+        4637,
+        4786,
+        4936,
+        5085,
+        5235,
+        5384,
+        5534,
+        5683,
+        5833,
+        5982,
+        6132,
+        6281,
+        6431,
+        6580,
+        6730,
+        6879,
+        7029,
+        7178,
+        7328,
+        7477,
+        7627,
+        7776,
+        7926,
+        8075,
+        8225,
+        8374,
+        8524,
+        8673,
+        8823,
+        8972,
+        9122,
+        9271,
+        9421
+      ],
+      "texts": [
+        "􀀀",
+        "􀂖",
+        "􀄫",
+        "􀇁",
+        "􀏰",
+        "􀡿",
+        "􀯠",
+        "􀹜",
+        "􅁹",
+        "􅊷",
+        "􅚪",
+        "􅧱",
+        "􅳲",
+        "􆁆",
+        "􆎮",
+        "􆜨",
+        "􆩇",
+        "􆴄",
+        "􇄞",
+        "􇑊",
+        "􇝓",
+        "􇪼",
+        "􇶂",
+        "􇿦",
+        "􈈀",
+        "􈔩",
+        "􈟬",
+        "􈨗",
+        "􈯴",
+        "􈾊",
+        "􉍓",
+        "􉛎",
+        "􉨨",
+        "􉶿",
+        "􊄫",
+        "􊏬",
+        "􊚹",
+        "􊤔",
+        "􊯶",
+        "􊻟",
+        "􋃔",
+        "􋍧",
+        "􋙸",
+        "􋪶",
+        "􋸈",
+        "􌄸",
+        "􌓚",
+        "􌡎",
+        "􌭂",
+        "􌺗",
+        "􍇴",
+        "􍖒",
+        "􍪓",
+        "􍶽",
+        "􎁼",
+        "􎐧",
+        "􎛭",
+        "􎤁",
+        "􎱌",
+        "􏀃",
+        "􏐛",
+        "􏪞",
+        "􍔵",
+        "􏿽"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 148
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "d0be5e1bd06648d1ad78daa822c90c65cca4ed010de65a17378ee368008c8586",
+          "ink": [
+            33814989,
+            36645405,
+            39363742,
+            49782652
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "8a53f39ec59cc761e65426db06997d5f578199f66e93a1ba7467d4428f740d80",
+          "ink": [
+            33013316,
+            35889363,
+            35901830,
+            35901830
+          ],
+          "nonincreasing": [
+            0,
+            30,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "e187ac89960833a81a31b11ed6f6d38f858fd4553cf016159381e5119f3be8a2",
+          "ink": [
+            33013316,
+            35901830,
+            38588615,
+            48970508
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    },
+    "MinchoEX": {
+      "family": "Bunsen KAGE Mincho EX Face",
+      "gids": [
+        1,
+        786,
+        1572,
+        2357,
+        3142,
+        4299,
+        5084,
+        5870,
+        6655,
+        7440,
+        8226,
+        9011,
+        9796,
+        10582,
+        11367,
+        12152,
+        12938,
+        13723,
+        14509,
+        15294,
+        16079,
+        16865,
+        17650,
+        18435,
+        19221,
+        20006,
+        20791,
+        21577,
+        22362,
+        23148,
+        23933,
+        24718,
+        25504,
+        26289,
+        27074,
+        27860,
+        28645,
+        29431,
+        30216,
+        31001,
+        31787,
+        32572,
+        33357,
+        34143,
+        34928,
+        35713,
+        37041,
+        37826,
+        38612,
+        39397,
+        40182,
+        40968,
+        41753,
+        42538,
+        43324,
+        44109,
+        44894,
+        45680,
+        46465,
+        47251,
+        48036,
+        48821,
+        49607,
+        50392
+      ],
+      "texts": [
+        "㐃",
+        "伬",
+        "焾",
+        "谖",
+        "骑",
+        "𠎆",
+        "𠭷",
+        "𡄝",
+        "𡞴",
+        "𡺦",
+        "𢞼",
+        "𢷠",
+        "𣑦",
+        "𣭪",
+        "𤆦",
+        "𤢬",
+        "𥀋",
+        "𥜫",
+        "𥺕",
+        "𦚊",
+        "𦻖",
+        "𧠣",
+        "𨉐",
+        "𨪮",
+        "𩈰",
+        "𩱄",
+        "𪚆",
+        "𪨥",
+        "𪶀",
+        "𫃍",
+        "𫑃",
+        "𫠳",
+        "𫭯",
+        "𫺱",
+        "𬈙",
+        "𬕱",
+        "𬣯",
+        "𬱀",
+        "𭀊",
+        "𭏞",
+        "𭟦",
+        "𭯋",
+        "𭾨",
+        "𮎔",
+        "𮞊",
+        "𮭢",
+        "𰁍",
+        "𰍞",
+        "𰙰",
+        "𰦁",
+        "𰲒",
+        "𰾤",
+        "𱊵",
+        "𱗋",
+        "𱣝",
+        "𱯮",
+        "𱻿",
+        "𲈑",
+        "𲔢",
+        "𲠴",
+        "𲭅",
+        "𲹖",
+        "𳅨",
+        "𳑹"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 256
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "3954a060cbb9d73bd828ba53b4947be9255443af05077319bc584e5963917503",
+          "ink": [
+            37835291,
+            40955805,
+            43853363,
+            54806253
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "32932974f43efd7e7f633e4af88e0f7ff2cba0d59c097ddbb60175a320466c2e",
+          "ink": [
+            37052237,
+            40156999,
+            40177511,
+            40177511
+          ],
+          "nonincreasing": [
+            0,
+            21,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "2110db25aac73d87605bfef81cdaf9b5b1155854fac5fe1690d187b5d1573451",
+          "ink": [
+            37052237,
+            40177511,
+            43051374,
+            54001588
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    },
+    "CompactMJ": {
+      "family": "Bunsen Mincho",
+      "gids": [
+        14635,
+        27164,
+        14792,
+        15122,
+        17017,
+        27217,
+        30914,
+        24181,
+        23478,
+        19488,
+        9618,
+        59730,
+        9617,
+        9619,
+        9616,
+        59731,
+        59732,
+        2009,
+        3222,
+        4416,
+        5605,
+        6821,
+        8028,
+        9399,
+        10770,
+        12106,
+        13492,
+        14871,
+        16265,
+        17615,
+        18948,
+        20348,
+        21740,
+        23431,
+        25130,
+        26534,
+        28083,
+        29592,
+        30969,
+        32278,
+        33435,
+        34596,
+        35756,
+        36908,
+        38061,
+        39231,
+        40383,
+        41534,
+        42685,
+        43850,
+        45002,
+        46162,
+        47324,
+        48486,
+        49643,
+        50797,
+        51981,
+        53128,
+        54296,
+        55482,
+        56646,
+        58076,
+        59468,
+        60866
+      ],
+      "texts": [
+        "文",
+        "選",
+        "明",
+        "朝",
+        "渡",
+        "邊",
+        "齋",
+        "藤",
+        "葛",
+        "直",
+        "博󠄆",
+        "博󠄅",
+        "博󠄂",
+        "博󠄃",
+        "博󠄄",
+        "博󠄊",
+        "博󠄋",
+        "㐀",
+        "㥸",
+        "㺳",
+        "䎟",
+        "䡯",
+        "䵙",
+        "加",
+        "垻",
+        "岔",
+        "慷",
+        "晚",
+        "欰",
+        "瀣",
+        "甀",
+        "秪",
+        "罅",
+        "葀",
+        "褈",
+        "躠",
+        "鎕",
+        "駮",
+        "齸",
+        "𠠐",
+        "𡁅",
+        "𡣼",
+        "𢂂",
+        "𢜺",
+        "𢿓",
+        "𣣯",
+        "𤃲",
+        "𤣪",
+        "𥂀",
+        "𥢖",
+        "𦀒",
+        "𦝖",
+        "𦺉",
+        "𧕟",
+        "𧭠",
+        "𨈋",
+        "𨢨",
+        "𩂼",
+        "𩛡",
+        "𩶩",
+        "𪑬",
+        "𪲨",
+        "𬵞",
+        "𮩁"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 224
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "748afdc7f2388f79b3a9fab419cabda3c200d30bcd4cd9469a4171fa5ec62471",
+          "ink": [
+            35573093,
+            38387933,
+            41213910,
+            51728182
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "5b4e309496e04090bb87e1e35674d63fac25878adc0daafc845ff5c7e4c1f70e",
+          "ink": [
+            34756466,
+            37634271,
+            37667518,
+            37667518
+          ],
+          "nonincreasing": [
+            0,
+            25,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "946f5ed3b8813096c69449423200d2abcbca26ebb0a94ecdc2232c8f911759f1",
+          "ink": [
+            34756466,
+            37667518,
+            40414466,
+            50956587
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      }
+    },
+    "CompactGJ": {
+      "family": "Bunsen Mincho GJ Face",
+      "gids": [
+        2,
+        152,
+        301,
+        451,
+        600,
+        750,
+        899,
+        1049,
+        1198,
+        1348,
+        1497,
+        1647,
+        1796,
+        1946,
+        2095,
+        2245,
+        2394,
+        2544,
+        2693,
+        2843,
+        2992,
+        3142,
+        3291,
+        3441,
+        3590,
+        3740,
+        3889,
+        4039,
+        4188,
+        4338,
+        4487,
+        4637,
+        4786,
+        4936,
+        5085,
+        5235,
+        5384,
+        5534,
+        5683,
+        5833,
+        5982,
+        6132,
+        6281,
+        6431,
+        6580,
+        6730,
+        6879,
+        7029,
+        7178,
+        7328,
+        7477,
+        7627,
+        7776,
+        7926,
+        8075,
+        8225,
+        8374,
+        8524,
+        8673,
+        8823,
+        8972,
+        9122,
+        9271,
+        9421
+      ],
+      "texts": [
+        "􀀀",
+        "􀂖",
+        "􀄫",
+        "􀇁",
+        "􀏰",
+        "􀡿",
+        "􀯠",
+        "􀹜",
+        "􅁹",
+        "􅊷",
+        "􅚪",
+        "􅧱",
+        "􅳲",
+        "􆁆",
+        "􆎮",
+        "􆜨",
+        "􆩇",
+        "􆴄",
+        "􇄞",
+        "􇑊",
+        "􇝓",
+        "􇪼",
+        "􇶂",
+        "􇿦",
+        "􈈀",
+        "􈔩",
+        "􈟬",
+        "􈨗",
+        "􈯴",
+        "􈾊",
+        "􉍓",
+        "􉛎",
+        "􉨨",
+        "􉶿",
+        "􊄫",
+        "􊏬",
+        "􊚹",
+        "􊤔",
+        "􊯶",
+        "􊻟",
+        "􋃔",
+        "􋍧",
+        "􋙸",
+        "􋪶",
+        "􋸈",
+        "􌄸",
+        "􌓚",
+        "􌡎",
+        "􌭂",
+        "􌺗",
+        "􍇴",
+        "􍖒",
+        "􍪓",
+        "􍶽",
+        "􎁼",
+        "􎐧",
+        "􎛭",
+        "􎤁",
+        "􎱌",
+        "􏀃",
+        "􏐛",
+        "􏪞",
+        "􍔵",
+        "􏿽"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 148
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "f96e8a79290ce09dfe912f9763c142a994f0bb7034c4e8ddd39ca3a844ffec25",
+          "ink": [
+            33801679,
+            36635659,
+            39354903,
+            49755007
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "06881e07b718ea0e07c04cbce2d1ba214f2fecd75da41c55bdc11d8b026ad3b8",
+          "ink": [
+            33017014,
+            35884033,
+            35883099,
+            35883099
+          ],
+          "nonincreasing": [
+            0,
+            33,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "2ac1d344f72c4382a0de696424fb3c3131f6c413c185a2bbe5854629aa286fef",
+          "ink": [
+            33017014,
+            35883099,
+            38585158,
+            48961903
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    },
+    "ScreenMJ": {
+      "family": "Bunsen Mincho Screen",
+      "gids": [
+        14635,
+        27164,
+        14792,
+        15122,
+        17017,
+        27217,
+        30914,
+        24181,
+        23478,
+        19488,
+        9618,
+        59730,
+        9617,
+        9619,
+        9616,
+        59731,
+        59732,
+        2009,
+        3222,
+        4416,
+        5605,
+        6821,
+        8028,
+        9399,
+        10770,
+        12106,
+        13492,
+        14871,
+        16265,
+        17615,
+        18948,
+        20348,
+        21740,
+        23431,
+        25130,
+        26534,
+        28083,
+        29592,
+        30969,
+        32278,
+        33435,
+        34596,
+        35756,
+        36908,
+        38061,
+        39231,
+        40383,
+        41534,
+        42685,
+        43850,
+        45002,
+        46162,
+        47324,
+        48486,
+        49643,
+        50797,
+        51981,
+        53128,
+        54296,
+        55482,
+        56646,
+        58076,
+        59468,
+        60866
+      ],
+      "texts": [
+        "文",
+        "選",
+        "明",
+        "朝",
+        "渡",
+        "邊",
+        "齋",
+        "藤",
+        "葛",
+        "直",
+        "博󠄆",
+        "博󠄅",
+        "博󠄂",
+        "博󠄃",
+        "博󠄄",
+        "博󠄊",
+        "博󠄋",
+        "㐀",
+        "㥸",
+        "㺳",
+        "䎟",
+        "䡯",
+        "䵙",
+        "加",
+        "垻",
+        "岔",
+        "慷",
+        "晚",
+        "欰",
+        "瀣",
+        "甀",
+        "秪",
+        "罅",
+        "葀",
+        "褈",
+        "躠",
+        "鎕",
+        "駮",
+        "齸",
+        "𠠐",
+        "𡁅",
+        "𡣼",
+        "𢂂",
+        "𢜺",
+        "𢿓",
+        "𣣯",
+        "𤃲",
+        "𤣪",
+        "𥂀",
+        "𥢖",
+        "𦀒",
+        "𦝖",
+        "𦺉",
+        "𧕟",
+        "𧭠",
+        "𨈋",
+        "𨢨",
+        "𩂼",
+        "𩛡",
+        "𩶩",
+        "𪑬",
+        "𪲨",
+        "𬵞",
+        "𮩁"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 224
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "748afdc7f2388f79b3a9fab419cabda3c200d30bcd4cd9469a4171fa5ec62471",
+          "ink": [
+            35573093,
+            38387933,
+            41213910,
+            51728182
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "5b4e309496e04090bb87e1e35674d63fac25878adc0daafc845ff5c7e4c1f70e",
+          "ink": [
+            34756466,
+            37634271,
+            37667518,
+            37667518
+          ],
+          "nonincreasing": [
+            0,
+            25,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 8,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 28,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": false,
+            "count": 256,
+            "selectors": 20,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": [
+              {
+                "before": [
+                  21338,
+                  917762
+                ],
+                "after": [
+                  21338
+                ],
+                "n": 4
+              },
+              {
+                "before": [
+                  21338,
+                  917771
+                ],
+                "after": [
+                  178660
+                ],
+                "n": 4
+              }
+            ]
+          },
+          "pixels": "946f5ed3b8813096c69449423200d2abcbca26ebb0a94ecdc2232c8f911759f1",
+          "ink": [
+            34756466,
+            37667518,
+            40414466,
+            50956587
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      }
+    },
+    "ScreenGJ": {
+      "family": "Bunsen Mincho Screen GJ Face",
+      "gids": [
+        2,
+        152,
+        301,
+        451,
+        600,
+        750,
+        899,
+        1049,
+        1198,
+        1348,
+        1497,
+        1647,
+        1796,
+        1946,
+        2095,
+        2245,
+        2394,
+        2544,
+        2693,
+        2843,
+        2992,
+        3142,
+        3291,
+        3441,
+        3590,
+        3740,
+        3889,
+        4039,
+        4188,
+        4338,
+        4487,
+        4637,
+        4786,
+        4936,
+        5085,
+        5235,
+        5384,
+        5534,
+        5683,
+        5833,
+        5982,
+        6132,
+        6281,
+        6431,
+        6580,
+        6730,
+        6879,
+        7029,
+        7178,
+        7328,
+        7477,
+        7627,
+        7776,
+        7926,
+        8075,
+        8225,
+        8374,
+        8524,
+        8673,
+        8823,
+        8972,
+        9122,
+        9271,
+        9421
+      ],
+      "texts": [
+        "􀀀",
+        "􀂖",
+        "􀄫",
+        "􀇁",
+        "􀏰",
+        "􀡿",
+        "􀯠",
+        "􀹜",
+        "􅁹",
+        "􅊷",
+        "􅚪",
+        "􅧱",
+        "􅳲",
+        "􆁆",
+        "􆎮",
+        "􆜨",
+        "􆩇",
+        "􆴄",
+        "􇄞",
+        "􇑊",
+        "􇝓",
+        "􇪼",
+        "􇶂",
+        "􇿦",
+        "􈈀",
+        "􈔩",
+        "􈟬",
+        "􈨗",
+        "􈯴",
+        "􈾊",
+        "􉍓",
+        "􉛎",
+        "􉨨",
+        "􉶿",
+        "􊄫",
+        "􊏬",
+        "􊚹",
+        "􊤔",
+        "􊯶",
+        "􊻟",
+        "􋃔",
+        "􋍧",
+        "􋙸",
+        "􋪶",
+        "􋸈",
+        "􌄸",
+        "􌓚",
+        "􌡎",
+        "􌭂",
+        "􌺗",
+        "􍇴",
+        "􍖒",
+        "􍪓",
+        "􍶽",
+        "􎁼",
+        "􎐧",
+        "􎛭",
+        "􎤁",
+        "􎱌",
+        "􏀃",
+        "􏐛",
+        "􏪞",
+        "􍔵",
+        "􏿽"
+      ],
+      "pdf": {
+        "chrome": {
+          "fonts": {
+            "/Type3": 148
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "f96e8a79290ce09dfe912f9763c142a994f0bb7034c4e8ddd39ca3a844ffec25",
+          "ink": [
+            33801679,
+            36635659,
+            39354903,
+            49755007
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        },
+        "axis": {
+          "fonts": {
+            "/CIDFontType0": 2,
+            "/CIDFontType2": 2
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "06881e07b718ea0e07c04cbce2d1ba214f2fecd75da41c55bdc11d8b026ad3b8",
+          "ink": [
+            33017014,
+            35884033,
+            35883099,
+            35883099
+          ],
+          "nonincreasing": [
+            0,
+            33,
+            64
+          ],
+          "identical": [
+            0,
+            0,
+            64
+          ],
+          "variant_peak": []
+        },
+        "named": {
+          "fonts": {
+            "/CIDFontType0": 3,
+            "/CIDFontType2": 1
+          },
+          "actual_text": 0,
+          "poppler": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pypdf": {
+            "exact": true,
+            "count": 256,
+            "selectors": 0,
+            "aligned": true,
+            "gid_changes": 0,
+            "changes": []
+          },
+          "pixels": "2ac1d344f72c4382a0de696424fb3c3131f6c413c185a2bbe5854629aa286fef",
+          "ink": [
+            33017014,
+            35883099,
+            38585158,
+            48961903
+          ],
+          "nonincreasing": [
+            0,
+            0,
+            0
+          ],
+          "identical": [
+            0,
+            0,
+            0
+          ],
+          "variant_peak": []
+        }
+      }
+    }
+  }
+}

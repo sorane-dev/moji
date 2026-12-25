@@ -299,10 +299,22 @@ def measure(file, row, mapping):
     )
 
 
-def validate(report):
+def family_edition():
+    """Keep the legacy proof fixed, with an explicit second set of input hashes."""
+    from bunsen_families import EDITIONS, VERSION
+
+    known = Path(__file__).parent / "samples" / f"families-v{VERSION}.json"
+    values = json.loads(known.read_text(encoding="utf-8"))["collections"]
+    hashes = {v["name"]: v["sha256"] for v in values}
+    by_key = {k: e for k, e in zip(("Compact", "Screen", "Mincho", "Gothic"), EDITIONS, strict=True)}
+    require(all(e.source_sha == PINS[k] for k, e in by_key.items()), "wrong legacy family")
+    return {k: hashes[e.filename] for k, e in by_key.items()}, by_key
+
+
+def validate(report, *, renamed=False):
     """Require the complete grid and legible weight response in release proofs."""
     require(
-        report["sha256"] == PINS
+        report["sha256"] == (family_edition()[0] if renamed else PINS)
         and report["dpi"] == DPI
         and report["pt"] == PT
         and report["weights"] == list(WEIGHTS)
@@ -341,12 +353,13 @@ def validate(report):
             require(len(hashes) == 1, "different Duo prints")
 
 
-def probe(files, output, executable, pango_python):
+def probe(files, output, executable, pango_python, renamed=False):
     import pypdf
     from fontTools.ttLib import TTFont
     from pan_plan import reach
 
-    known = {key: style for style, key in PINS.items()}
+    pins, editions = family_edition() if renamed else (PINS, None)
+    known = {key: style for style, key in pins.items()}
     cases = {}
     inputs = {}
     versions = dict(
@@ -374,7 +387,9 @@ def probe(files, output, executable, pango_python):
                 face = root / name
                 (split / str(i)).rename(face)
                 with TTFont(face, lazy=True) as f:
-                    cases[name] = dict(family=name_for(style, member), **select(reach(f), member))
+                    family = editions[style].family(member) if renamed else name_for(style, member)
+                    require(f["name"].getDebugName(1) == family, "wrong PDF family")
+                    cases[name] = dict(family=family, **select(reach(f), member))
         store(root / "cases.json", cases)
         versions.update(chrome=browser_pages(root, cases, executable))
         for mode in ("axis", "named"):
@@ -399,6 +414,8 @@ def probe(files, output, executable, pango_python):
         pt=PT,
         cases=cases,
     )
+    if renamed:
+        validate(result, renamed=True)
     store(output, result)
 
 
@@ -412,4 +429,5 @@ if __name__ == "__main__":
         p.add_argument("-o", "--output", type=Path, required=True)
         p.add_argument("--executable", default="/usr/bin/google-chrome")
         p.add_argument("--pango-python", default="/usr/bin/python3")
+        p.add_argument("--renamed", action="store_true", help="test all four v0.13.0 collections")
         probe(**vars(p.parse_args()))
