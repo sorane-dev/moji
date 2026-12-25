@@ -193,6 +193,8 @@ function checkPlate(file) {
 
 test("family articles link to portable, self-contained specimens", () => {
   const home = pageText("../index.html");
+  assert.ok(home.includes('href="/bunsen/mark.svg"'));
+  assert.ok(statSync(new URL("mark.svg", familyBase)).isFile());
   const articles = ["", "weights/", "compact/", "hints/"];
   for (const route of articles) {
     assert.ok(home.includes('href="/bunsen/' + route + '"'));
