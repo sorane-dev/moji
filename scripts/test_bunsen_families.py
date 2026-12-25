@@ -6,11 +6,13 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 from zipfile import ZipFile
 
 LAB = Path(__file__).resolve().parent / "glyph_lab"
 sys.path.insert(0, str(LAB))
 import bunsen_families as family
+from check_family_pages import arguments
 from family_package import articles, intro, replacement, zip_bundle
 
 
@@ -29,6 +31,18 @@ def model_face():
 
 
 class FamilyTests(unittest.TestCase):
+    def test_network_checks_never_accept_local_font_inputs(self):
+        url = "https://moji.sorane.dev"
+        self.assertEqual(arguments(["--site", url + "/"]).site, url)
+        for flag in ("--specimen", "--work", "--sources", "--articles"):
+            with (
+                self.subTest(flag=flag),
+                patch("sys.stderr"),
+                self.assertRaises(SystemExit) as error,
+            ):
+                arguments(["--site", url, flag, "local"])
+            self.assertEqual(error.exception.code, 2)
+
     def test_unique_names_across_the_ten_faces(self):
         names, ps = set(), set()
         for e in family.EDITIONS:

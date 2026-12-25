@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 from bunsen_families import EDITIONS, VERSION
 from duo_otc import require
-from playwright.sync_api import sync_playwright
 
 
 def width(page, w):
@@ -190,6 +189,8 @@ def specimen(page, html, work, sources):
 
 
 def run(args):
+    from playwright.sync_api import sync_playwright
+
     errors = []
     with sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
@@ -228,7 +229,7 @@ def run(args):
     require(not errors, str(errors))
 
 
-if __name__ == "__main__":
+def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--site",
@@ -248,7 +249,7 @@ if __name__ == "__main__":
     p.add_argument(
         "--executable", help="browser executable if using a custom installation"
     )
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.site:
         url = urlsplit(args.site)
         if (
@@ -267,4 +268,8 @@ if __name__ == "__main__":
         p.error("select --articles, --site or --specimen")
     if args.specimen and not (args.sources and args.work):
         p.error("--specimen also needs --work and --sources")
-    run(args)
+    return args
+
+
+if __name__ == "__main__":
+    run(arguments())
