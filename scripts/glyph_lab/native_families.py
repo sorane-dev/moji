@@ -62,7 +62,8 @@ def row(file, idx, group):
 
 def prepare(zips, output, download):
     checks = LAB / "samples" / f"families-v{VERSION}.json"
-    approved = {c["name"]: c["sha256"] for c in json.loads(checks.read_text(encoding="utf-8"))["collections"]}
+    collections = json.loads(checks.read_text(encoding="utf-8"))["collections"]
+    approved = {c["name"]: c["sha256"] for c in collections}
     output.mkdir(exist_ok=True, parents=True)
     rows = []
     for e in EDITIONS:

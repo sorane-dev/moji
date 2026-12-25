@@ -1,8 +1,6 @@
 name: Bunsen native font checks
 
 on:
-  push:
-    branches: [test/bunsen-native-check]
   workflow_dispatch:
 
 permissions:

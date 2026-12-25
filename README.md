@@ -29,6 +29,8 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
+[文選 v0.13.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷)
+
 文選明朝はIPAmj明朝の標準字形を保って太さを選びたいときに、文選KAGE明朝・文選KAGEゴシックは拡張漢字を含む資料を同じ収録範囲で組み分けたいときに使えます。3書体とも標準は400で、300〜700の間を連続して指定できます。
 
 | v0.13.0の書体名 | 以前の呼び方 | 可変OTCのファイル名 | 収録面 | 展開後 |

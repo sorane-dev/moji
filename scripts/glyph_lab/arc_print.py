@@ -306,15 +306,16 @@ def family_edition():
     known = Path(__file__).parent / "samples" / f"families-v{VERSION}.json"
     values = json.loads(known.read_text(encoding="utf-8"))["collections"]
     hashes = {v["name"]: v["sha256"] for v in values}
-    by_key = {k: e for k, e in zip(("Compact", "Screen", "Mincho", "Gothic"), EDITIONS, strict=True)}
+    by_key = dict(zip(("Compact", "Screen", "Mincho", "Gothic"), EDITIONS, strict=True))
     require(all(e.source_sha == PINS[k] for k, e in by_key.items()), "wrong legacy family")
     return {k: hashes[e.filename] for k, e in by_key.items()}, by_key
 
 
 def validate(report, *, renamed=False):
     """Require the complete grid and legible weight response in release proofs."""
+    pins, editions = family_edition() if renamed else (PINS, None)
     require(
-        report["sha256"] == (family_edition()[0] if renamed else PINS)
+        report["sha256"] == pins
         and report["dpi"] == DPI
         and report["pt"] == PT
         and report["weights"] == list(WEIGHTS)
@@ -325,6 +326,9 @@ def validate(report, *, renamed=False):
     names = {s + g for s in PINS for g in MEMBERS if not (s in DUO and g == "EX")}
     require(set(cases) == names, "missing print cases")
     for name, row in cases.items():
+        if renamed:
+            style, member = name[:-2], name[-2:]
+            require(row["family"] == editions[style].family(member), "wrong family name")
         require(
             len(row["gids"]) == len(set(row["gids"])) == len(row["texts"]) == COUNT
             and set(row["pdf"]) == set(MODES),

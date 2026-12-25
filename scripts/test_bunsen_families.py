@@ -121,6 +121,56 @@ class FamilyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stale screen variant"):
             hint_guide(by_name)
 
+    def test_native_rebuild_rejects_unverified_archives(self):
+        from native_families import prepare
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / (family.EDITIONS[0].previous + ".zip")).write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "wrong input archive"):
+                prepare(path, path / "probes", False)
+            self.assertFalse(any((path / "probes").iterdir()))
+
+    def test_native_evidence_matches_the_distributed_fonts(self):
+        samples = LAB / "samples"
+        def report(name):
+            path = samples / f"{name}-v{family.VERSION}.json"
+            return json.loads(path.read_text(encoding="utf8"))
+
+        native = report("native")
+        hashes = {c["name"]: c["sha256"] for c in report("families")["collections"]}
+        self.assertEqual(native["sha256"], hashes)
+        self.assertEqual(native["weights"], [300, 400, 473, 500, 600, 700])
+        families = {e.family(group) for e in family.EDITIONS for group in e.groups}
+        kinds = set()
+        for run in native["runs"]:
+            self.assertEqual((run["selections"], run["failures"]), (1536, 0))
+            keys = (["coreTextCoverage480", "quartzInk12pt576dpi"]
+                    if run["os"].startswith("macOS") else ["direct2dArea480"])
+            for key in keys:
+                kinds.add(key)
+                self.assertEqual(len(run[key]), 20)
+                self.assertTrue(families <= run[key].keys())
+                for row in run[key].values():
+                    self.assertEqual(len(row), 6)
+                    self.assertTrue(all(v > u for u, v in zip([0] + row, row)))
+        self.assertEqual(len(kinds), 3)
+
+    def test_printing_identifies_each_collection_and_face(self):
+        from arc_print import validate
+
+        sample = LAB / "samples" / f"pdf-v{family.VERSION}.json"
+        report = json.loads(sample.read_text(encoding="utf8"))
+        validate(report, renamed=True)
+        with self.assertRaisesRegex(ValueError, "wrong print setup"):
+            validate(report)
+        report["cases"]["CompactMJ"]["family"] = "Bunsen Gothic"
+        with self.assertRaisesRegex(ValueError, "wrong family name"):
+            validate(report, renamed=True)
+        report["sha256"]["Compact"] = "incorrect"
+        with self.assertRaisesRegex(ValueError, "wrong print setup"):
+            validate(report, renamed=True)
+
     def test_portable_articles_and_frozen_archive(self):
         files = articles()
         self.assertTrue(
@@ -137,6 +187,11 @@ class FamilyTests(unittest.TestCase):
             any(name.endswith((".otc", ".ttf", ".otf", ".woff2")) for name in files)
         )
         self.assertNotIn(b'href="../index.html"', files["index.html"])
+        html = files["index.html"].decode()
+        prefix = f"https://github.com/sorane-dev/moji/releases/download/bunsen-v{family.VERSION}/"
+        for stem in [e.stem for e in family.EDITIONS] + ["Bunsen-Articles"]:
+            self.assertIn(prefix + f"{stem}-v{family.VERSION}.zip", html)
+        self.assertIn(prefix + "SHA256SUMS.txt", html)
         with TemporaryDirectory() as tmp:
             hashes = []
             for sub in ("first", "second"):
