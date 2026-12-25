@@ -27,6 +27,10 @@ def routes(page, base):
                 in response.headers.get("content-security-policy", ""),
                 "article CSP",
             )
+            require(
+                "no-transform" in response.headers.get("cache-control", ""),
+                f"missing no-transform on {page.url}",
+            )
         for w in [320, 375, 768, 1200]:
             width(page, w)
 
@@ -95,10 +99,12 @@ def routes(page, base):
         size.click()
         for weight in el("#weights button").all():
             weight.click()
-            page.wait_for_function(
-                "document.getElementById('score').textContent !== '…'"
-            )
-            require(0.9 < float(el("#score").inner_text()) <= 1, "invalid overlap")
+            # A cold image fetch may need polling. Playwright's JS polling
+            # can use eval, which is forbidden by the article's CSP.
+            score = el("#score").filter(has_not_text="…")
+            score.wait_for()
+            require(not el("#error").text_content(), "missing comparison plate")
+            require(0.9 < float(score.inner_text()) <= 1, "invalid overlap")
     print("24 size/weight comparisons OK", flush=True)
 
     visit("hints")
@@ -216,11 +222,15 @@ def run(args):
                 "console",
                 lambda msg: errors.append(msg.text) if msg.type == "error" else None,
             )
-            page.goto(args.site + "/")
-            require(
-                page.locator('a[href="/bunsen/"]').count() > 0,
-                "homepage has no Bunsen link",
-            )
+            # The homepage has its own analytics policy. Check the static links
+            # without executing any scripts outside the article collection.
+            home = browser.new_page(java_script_enabled=False)
+            response = home.goto(args.site + "/")
+            require(response and response.ok, "cannot open homepage")
+            for path in ["", "weights/", "compact/", "hints/"]:
+                link = f"/bunsen/{path}"
+                require(home.locator(f'a[href="{link}"]').count(), f"missing {link}")
+            home.close()
         if args.articles or args.site:
             routes(page, args.articles or args.site)
         if args.specimen:

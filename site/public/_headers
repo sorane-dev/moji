@@ -20,8 +20,15 @@
 /kage-editor/gj-catalog.json
   Cache-Control: public, max-age=0, must-revalidate
 
+# Keep the four HTML documents identical to the offline articles. Injected
+# analytics and inline scripts would be rejected by the policy below.
+/bunsen/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
+/bunsen/:article/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+
 /bunsen/*
-  Cache-Control: public, max-age=0, must-revalidate
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
 
