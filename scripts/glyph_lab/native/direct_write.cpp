@@ -138,8 +138,12 @@ int main() {
             auto result = Microsoft::WRL::Make<Capture>();
             check(layout->Draw(nullptr, result.Get(), 0, 0));
             auto face = result->face.Get();
-            require(face && face->GetIndex() == UINT32(s.face) &&
-                    source(face).filename() == s.file, "unexpected file or index");
+            require(face, "layout did not render");
+            const auto actual = source(face);
+            require(face->GetIndex() == UINT32(s.face) &&
+                    std::filesystem::equivalent(actual, s.file),
+                    "substituted " + actual.filename().u8string() + " #" +
+                    std::to_string(face->GetIndex()));
             std::vector<DWRITE_FONT_AXIS_VALUE> values(face->GetFontAxisValueCount());
             check(face->GetFontAxisValues(values.data(), UINT32(values.size())));
             for (auto v : values) {

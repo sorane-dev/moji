@@ -23,21 +23,33 @@ static double ink(CTFontRef font, CGGlyph glyph) {
     return sum / 255;
 }
 
-static void inspect(const Sample& s) {
-    for (const auto& family : {s.en, s.ja}) {
-        id font = CFBridgingRelease(CTFontCreateWithName((__bridge CFStringRef)ns(family), 480, nullptr));
+// Core Text distinguishes a menu label from a family identifier. Build
+// the Japanese menu using the actual OS list, without our own name table.
+static std::map<std::string, std::string> menu;
+
+static void read_menu() {
+    NSArray *families = CFBridgingRelease(CTFontManagerCopyAvailableFontFamilyNames());
+    for (NSString *family in families) {
+        if (![family hasPrefix:@"Bunsen "]) continue;
+        id font = CFBridgingRelease(CTFontCreateWithName((__bridge CFStringRef)family,
+                                                          480, nullptr));
         CTFontRef f = (__bridge CTFontRef)font;
-        NSString *ps = CFBridgingRelease(CTFontCopyPostScriptName(f));
-        NSString *name = CFBridgingRelease(CTFontCopyLocalizedName(f, kCTFontFamilyNameKey, nullptr));
-        std::cout << "lookup " << family << " -> " << ps.UTF8String << " localized " << (name.UTF8String ?: "?") << "\n";
+        NSString *label = CFBridgingRelease(CTFontCopyLocalizedName(f, kCTFontFamilyNameKey,
+                                                                    nullptr));
+        require(label && menu.emplace(label.UTF8String, family.UTF8String).second,
+                "duplicate or missing Japanese menu label");
+        std::cout << "menu " << label.UTF8String << " -> " << family.UTF8String << "\n";
     }
+    require(menu.size() == 20, "missing menu entry (use -AppleLanguages '(ja,en)')");
 }
 
 static Result shape(const Sample& s, const std::string& family, int weight,
                     bool vertical, bool measure) {
     @autoreleasepool {
+        const auto& identifier = family == s.ja ? menu.at(family) : family;
+        require(identifier == s.en, "menu points at wrong family");
         NSMutableDictionary *attrs = [@{(__bridge id)kCTFontFamilyNameAttribute:
-                                           ns(family)} mutableCopy];
+                                           ns(identifier)} mutableCopy];
         NSNumber *wght = @(0x77676874);
         if (weight != 400)
             attrs[(__bridge id)kCTFontVariationAttribute] = @{wght: @(weight)};
@@ -90,9 +102,7 @@ int main() {
                 }
             }
             require(loaded.size() == 8, "missing collection");
-            std::set<std::string> seen;
-            for (const auto& s : samples)
-                if (seen.insert(s.en).second) inspect(s);
+            read_menu();
             test(samples, shape);
         } catch (const std::exception& e) {
             std::cerr << e.what() << "\n";
