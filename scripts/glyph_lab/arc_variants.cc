@@ -3,6 +3,7 @@
 #include "compact_geometry.h"
 #include <iostream>
 #include <omp.h>
+#include <string>
 using namespace compact;
 namespace {
 struct Pixels {
@@ -48,6 +49,13 @@ constexpr int policies[] = {FT_LOAD_NO_HINTING, FT_LOAD_FORCE_AUTOHINT,
                             FT_LOAD_FORCE_AUTOHINT | FT_LOAD_TARGET_LIGHT, FT_LOAD_NO_AUTOHINT};
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--freetype-version") {
+        Library lib;
+        FT_Int major, minor, patch;
+        FT_Library_Version(lib.lib, &major, &minor, &patch);
+        std::cout << major << "." << minor << "." << patch << "\n";
+        return 0;
+    }
     if (argc != 5) {
         std::cerr << "usage: arc_variants FONT GID_PAIRS CONDITIONS OUTPUT.bin\n";
         return 2;

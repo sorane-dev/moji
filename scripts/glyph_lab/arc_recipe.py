@@ -127,7 +127,7 @@ def audit(folder, tools, style, old, groups, ots, resume):
         if (
             saved.get("sha256") != sha
             or saved.get("source") != SOURCE[style]
-            or saved.get("freetype") != ".".join(map(str, ft.version()))
+            or saved.get("freetype") != arc_variants.freetype_version(tools)
             or saved.get("tool") != digest(tools / "arc_variants")
             or saved.get("recipe") != digest(Path(arc_variants.__file__))
         ):

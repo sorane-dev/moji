@@ -255,6 +255,29 @@ test("the compact and hinting examples have all advertised measurements", () => 
   }
 });
 
+test("the integer weight sweep reproduces the article's Regular measurements", () => {
+  const hints = measurement("hints");
+  const baseline = JSON.parse(readFileSync(
+    new URL("../scripts/glyph_lab/samples/screen-variants-v0.13.0.json", import.meta.url),
+    "utf8",
+  ));
+  assert.equal(baseline.sha256, hints.sha256);
+  assert.equal(baseline.eligible, hints.eligible);
+  assert.deepEqual(baseline.weights, [300, 700]);
+  assert.deepEqual(Object.keys(baseline.sizes), ["12", "14", "16"]);
+  for (const [px, methods] of Object.entries(baseline.sizes)) {
+    for (const [mode, index] of [["native", 2], ["none", 0]]) {
+      const { binary_at_400, collisions } = methods[mode];
+      const regular = collisions.filter(pair => pair.weights.some(([a, b]) => a <= 400 && b >= 400));
+      assert.deepEqual([binary_at_400, regular.length], hints.counts[px][index]);
+      if (px === "12" && mode === "native") {
+        const ids = list => list.map(pair => pair.join("/")).sort();
+        assert.deepEqual(ids(regular.map(c => c.gids)), ids(hints.examples.map(c => c.ids)));
+      }
+    }
+  }
+});
+
 test("comparison profile switches preserve historical data keys and visible names", async () => {
   const study = await import("./public/fit-gap/compare/study.mjs");
   study.useProfile("compact");

@@ -5,11 +5,11 @@ This is an engineering test of pixel differences, not a recognition test.
 
 import argparse
 import os
+import subprocess
 from collections import defaultdict
 from itertools import combinations
 from pathlib import Path
 
-import freetype as ft
 import numpy as np
 from arc_build import SOURCE
 from arc_duo_study import DUO
@@ -49,9 +49,15 @@ def conditions(duo, old):
             yield (400, px, m)
 
 
-def evaluate(tools, folder, name, font, items, duo=False, old=False):
+def freetype_version(tools):
+    # The renderer links to native FreeType. A Python wheel can bundle another build.
+    return subprocess.check_output(
+        [tools / "arc_variants", "--freetype-version"], text=True
+    ).strip()
+
+
+def render(tools, folder, name, font, items, checks):
     pos = folder / (name + "-conditions.tsv")
-    checks = list(conditions(duo, old))
     np.savetxt(pos, np.array(checks), delimiter="\t", fmt="%d")
     path = folder / (name + ".bin")
     run(tools / "arc_variants", font, folder / "pairs.tsv", pos, path)
@@ -60,6 +66,12 @@ def evaluate(tools, folder, name, font, items, duo=False, old=False):
         np.all((rows["sum"] == 0) == (rows["peak"] == 0)) and rows["peak"].max() <= 255,
         "invalid variant data",
     )
+    return rows
+
+
+def evaluate(tools, folder, name, font, items, duo=False, old=False):
+    checks = list(conditions(duo, old))
+    rows = render(tools, folder, name, font, items, checks)
     return dict(zip(checks, rows, strict=True))
 
 
@@ -121,7 +133,7 @@ def study(style, font, folder, tools, old=None):
     result = dict(
         style=style,
         sha256=digest(font),
-        freetype=".".join(map(str, ft.version())),
+        freetype=freetype_version(tools),
         pairs=len(items),
         reference=REF,
         source=digest(old) if old else digest(font),
