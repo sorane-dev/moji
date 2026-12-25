@@ -1,3 +1,5 @@
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use moji_search_core::api::{
@@ -91,19 +93,58 @@ async fn count_one(db: &D1Database, sql: &str, args: &[&str]) -> Result<u64> {
         .map_or(0, |r| r.n))
 }
 
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+const ATTRIBUTIONS_CACHE_TTL_MS: u64 = 60_000;
+
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+thread_local! {
+    static ATTRIBUTIONS_CACHE: RefCell<BTreeMap<(String, Option<&'static str>), (u64, Vec<Attribution>)>> =
+        const { RefCell::new(BTreeMap::new()) };
+}
+
 pub(super) async fn fetch_attributions(
     db: &D1Database,
     publication_key: &str,
     layer: Option<LicenseLayer>,
 ) -> Result<Vec<Attribution>> {
-    let sql = format!(
-        "SELECT source_key, source_version, terms, attribution_text, landing_url, license_layer
-         FROM search_publication_attributions AS a
-         WHERE a.publication_key = ?1{}
-         ORDER BY a.license_layer, a.source_key",
-        layer_clause("a", layer)
-    );
-    rows(db, &sql, &[publication_key]).await
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    {
+        let now = worker::Date::now().as_millis();
+        let cache_key = (publication_key.to_owned(), layer.map(LicenseLayer::as_str));
+        if let Some(cached) = ATTRIBUTIONS_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .get(&cache_key)
+                .filter(|(ts, _)| now.saturating_sub(*ts) < ATTRIBUTIONS_CACHE_TTL_MS)
+                .map(|(_, data)| data.clone())
+        }) {
+            return Ok(cached);
+        }
+        let sql = format!(
+            "SELECT source_key, source_version, terms, attribution_text, landing_url, license_layer
+             FROM search_publication_attributions AS a
+             WHERE a.publication_key = ?1{}
+             ORDER BY a.license_layer, a.source_key",
+            layer_clause("a", layer)
+        );
+        let data = rows::<Attribution>(db, &sql, &[publication_key]).await?;
+        ATTRIBUTIONS_CACHE.with(|cache| {
+            cache.borrow_mut().insert(cache_key, (now, data.clone()));
+        });
+        return Ok(data);
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", not(feature = "editorial-preview"))))]
+    {
+        let sql = format!(
+            "SELECT source_key, source_version, terms, attribution_text, landing_url, license_layer
+             FROM search_publication_attributions AS a
+             WHERE a.publication_key = ?1{}
+             ORDER BY a.license_layer, a.source_key",
+            layer_clause("a", layer)
+        );
+        rows(db, &sql, &[publication_key]).await
+    }
 }
 
 async fn resolve_summary(
@@ -348,18 +389,21 @@ pub(super) async fn build_rich_detail(
         #[derive(Deserialize)]
         struct BlockNameRow {
             block_name: String,
+            end_cp: i64,
         }
         rows::<BlockNameRow>(
             db,
             &format!(
-                "SELECT block_name FROM search_unicode_blocks
-                 WHERE publication_key = ?1 AND start_cp <= {cp} AND end_cp >= {cp}
+                "SELECT block_name, end_cp FROM search_unicode_blocks
+                 WHERE publication_key = ?1 AND start_cp <= {cp}
+                 ORDER BY start_cp DESC
                  LIMIT 1"
             ),
             &[publication_key],
         )
         .await?
         .pop()
+        .filter(|r| r.end_cp >= i64::from(cp))
         .map(|r| r.block_name)
     } else {
         None
@@ -968,33 +1012,91 @@ pub(super) async fn query_meaning_list(
     limit: u32,
     offset: u32,
 ) -> Result<SearchListResponse<CharacterSummary>> {
-    let pattern = format!("%{}%", query.trim().to_ascii_lowercase());
+    let trimmed = query.trim();
+    let pattern = format!("%{}%", trimmed.to_ascii_lowercase());
     let mask_clause = if mask > 0 {
         format!(" AND (c.charset_mask & {mask}) <> 0")
     } else {
         String::new()
     };
-    let count_sql = format!(
-        "SELECT COUNT(DISTINCT m.identifier_id) AS n
-         FROM search_meanings m
-         JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
-         WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}"
-    );
-    let total = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
-    let sql = format!(
-        "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
-                c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
-                c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
-                m.meaning_text AS matched_meaning
-         FROM search_meanings m
-         JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
-         JOIN identifiers i ON i.id = c.identifier_id
-         WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}
-         GROUP BY c.identifier_id
-         ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
-         LIMIT {limit} OFFSET {offset}"
-    );
-    let results = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+    let (total, results) = if trimmed.chars().count() >= 3 {
+        let fts_query = format!("\"{}\"", trimmed.replace('"', "\"\""));
+        let fts_count_sql = format!(
+            "SELECT COUNT(DISTINCT m.identifier_id) AS n
+             FROM search_meanings_fts fts
+             JOIN search_meanings m ON m.rowid = fts.rowid
+             JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+             WHERE search_meanings_fts MATCH ?2
+               AND m.publication_key = ?1
+               AND lower(m.meaning_text) LIKE ?3{mask_clause}"
+        );
+        let fts_sql = format!(
+            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                    m.meaning_text AS matched_meaning
+             FROM search_meanings_fts fts
+             JOIN search_meanings m ON m.rowid = fts.rowid
+             JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE search_meanings_fts MATCH ?2
+               AND m.publication_key = ?1
+               AND lower(m.meaning_text) LIKE ?3{mask_clause}
+             GROUP BY c.identifier_id
+             ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
+             LIMIT {limit} OFFSET {offset}"
+        );
+        if let Ok(t) = count_one(db, &fts_count_sql, &[publication_key, &fts_query, &pattern]).await {
+            let r = rows::<CharacterSummary>(db, &fts_sql, &[publication_key, &fts_query, &pattern]).await?;
+            (t, r)
+        } else {
+            let count_sql = format!(
+                "SELECT COUNT(DISTINCT m.identifier_id) AS n
+                 FROM search_meanings m
+                 JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+                 WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}"
+            );
+            let sql = format!(
+                "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                        c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                        c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                        m.meaning_text AS matched_meaning
+                 FROM search_meanings m
+                 JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+                 JOIN identifiers i ON i.id = c.identifier_id
+                 WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}
+                 GROUP BY c.identifier_id
+                 ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
+                 LIMIT {limit} OFFSET {offset}"
+            );
+            let t = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
+            let r = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+            (t, r)
+        }
+    } else {
+        let count_sql = format!(
+            "SELECT COUNT(DISTINCT m.identifier_id) AS n
+             FROM search_meanings m
+             JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+             WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}"
+        );
+        let sql = format!(
+            "SELECT i.value AS identifier_value, i.namespace_key AS namespace,
+                    c.codepoint, c.hex, c.char_text, c.radical_id, c.stroke_count,
+                    c.freq_score, c.charset_mask, c.jis_level, c.license_layer,
+                    m.meaning_text AS matched_meaning
+             FROM search_meanings m
+             JOIN search_characters c ON c.publication_key = m.publication_key AND c.identifier_id = m.identifier_id
+             JOIN identifiers i ON i.id = c.identifier_id
+             WHERE m.publication_key = ?1 AND lower(m.meaning_text) LIKE ?2{mask_clause}
+             GROUP BY c.identifier_id
+             ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
+             LIMIT {limit} OFFSET {offset}"
+        );
+        let t = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
+        let r = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+        (t, r)
+    };
     let attribution = fetch_attributions(db, publication_key, None).await?;
     Ok(SearchListResponse {
         publication_key: publication_key.to_owned(),
@@ -4056,8 +4158,8 @@ pub(super) async fn build_compare_details(
     let mut meanings_by_val: BTreeMap<String, Vec<MeaningRow>> = BTreeMap::new();
     let mean_sql = format!(
         "SELECT i.value AS ident, m.meaning_text, m.language, m.license_layer
-         FROM search_meanings m
-         JOIN identifiers i ON i.id = m.identifier_id
+         FROM identifiers i
+         CROSS JOIN search_meanings m ON m.identifier_id = i.id
          WHERE m.publication_key = ?1 AND i.namespace_key = 'unicode'
            AND i.value IN ({ph}){lc_m}
          ORDER BY m.id"
