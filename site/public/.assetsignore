@@ -1,0 +1,4 @@
+# These local proof viewers require font pages and metrics built by glyph_lab.
+# Keep the public /fit-gap/ audit and /bunsen/ articles independent of them.
+/fit-gap/compare/**
+/fit-gap/compact/**

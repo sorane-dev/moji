@@ -156,6 +156,8 @@ jobs:
               verify_static_page /bunsen/compact/ &&
               verify_static_page /bunsen/hints/ &&
               verify_static_page /fit-gap/ &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compare/")" = 404 &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compact/")" = 404 &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 69000 and .histograms.acgjm_ai.count >= 2500' &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data-gothic/meta.json" |
