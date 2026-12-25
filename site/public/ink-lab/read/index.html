@@ -18,7 +18,7 @@
 </div></header>
 <main class="wrap" id="top">
 <div class="intro">
-<div><p class="kicker">文選明朝・ゴシック　／　作字台</p><h1>一字を、部品に戻す。</h1></div>
+<div><p class="kicker">文選KAGE明朝・文選KAGEゴシック　／　作字台</p><h1>一字を、部品に戻す。</h1></div>
 <p>印字から偏と旁、冠と脚を読み取り、二つの部品で組み直します。鱗や払いの違いを確かめて、次の作字に使えるKAGE原稿へ。</p>
 </div>
 <noscript>このページではJavaScriptとWebAssemblyを使用します。<a href="https://github.com/sorane-dev/moji/blob/feat/ink-lab/docs/ink-lab-read.md">図と検証結果を見る</a></noscript>
@@ -52,13 +52,13 @@
 <figure><figcaption><strong>印字</strong><span id="mode">見本</span></figcaption>
 <button class="paper" data-tile="0" aria-label="入力を拡大"><canvas id="input" width="512" height="512"></canvas></button>
 <small id="sourceCaption">原図を入れる</small></figure>
-<figure><figcaption><strong>文選明朝</strong><span>組み直し</span></figcaption>
+<figure><figcaption><strong>文選KAGE明朝</strong><span>組み直し</span></figcaption>
 <button class="paper" data-tile="1" aria-label="明朝の試し刷りを拡大"><svg id="base" viewBox="0 0 200 200" aria-hidden="true"></svg></button>
 <small id="assembly">二つの部品</small></figure>
 <figure class="accent"><figcaption><strong>筆端と囲み</strong><span>生成案</span></figcaption>
 <button class="paper" data-tile="2" aria-label="学習した筆端を拡大"><svg id="proposed" viewBox="0 0 200 200" aria-hidden="true"></svg></button>
 <small id="marks">同じ原稿を使う</small></figure>
-<figure><figcaption><strong>文選ゴシック</strong><span>標準</span></figcaption>
+<figure><figcaption><strong>文選KAGEゴシック</strong><span>標準</span></figcaption>
 <button class="paper" data-tile="3" aria-label="ゴシックの試し刷りを拡大"><svg id="gothic" viewBox="0 0 200 200" aria-hidden="true"></svg></button>
 <small>同じ原稿を別の書体で</small></figure>
 </div>
@@ -125,7 +125,7 @@
 <div class="row"><div><p class="kicker">未校了の下書き</p><h2>二行のKAGE原稿</h2></div><span id="strokes"></span></div>
 <div class="code"><code id="root"></code><button id="copy">定義をコピー</button></div>
 <div class="row"><div class="line"><a id="studio" target="_blank" rel="noopener noreferrer" class="solid" hidden>Studioで編集 ↗</a>
-<button id="json">部品付きJSON</button></div><div class="line"><select id="view" aria-label="保存する試し刷り"><option value="1">筆端と囲み</option><option value="0">文選明朝</option><option value="2">文選ゴシック</option></select><button id="svg">SVGを保存</button></div></div>
+<button id="json">部品付きJSON</button></div><div class="line"><select id="view" aria-label="保存する試し刷り"><option value="1">筆端と囲み</option><option value="0">文選KAGE明朝</option><option value="2">文選KAGEゴシック</option></select><button id="svg">SVGを保存</button></div></div>
 <small>Studioには下書きと参照部品がURLの末尾で渡ります。画像は含みません。筆端や太さは書体側の指定です。生成した線そのものを使うにはSVGを保存します。</small>
 <p id="feedback" role="status"></p>
 </section>

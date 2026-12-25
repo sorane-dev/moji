@@ -202,7 +202,7 @@ pub fn InkProof(state: EditorState) -> impl IntoView {
     view! {
         <button class="ink-trigger" aria-haspopup="dialog"
             disabled=move || state.font_style.get() != FontStyle::Mincho
-            title="文選明朝の原稿で、学習した筆端を比較"
+            title="文選KAGE明朝の原稿で、学習した筆端を比較"
             on:click=show>"筆端の試し刷り"</button>
         <dialog class="ink-proof" aria-labelledby="ink-title"
             node_ref=modal on:close=move |_| open.set(false)>

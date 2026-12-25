@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>文選 ｜ 組版見本</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--paper:#fffefa;--bg:#f2f1ec;--ink:#1b2524;--muted:#596560;--accent:#0f6659;--rule:#d2d9d1;--size:24px;--weight:400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,"Noto Sans CJK JP","Yu Gothic",sans-serif;font-feature-settings:"palt" 0}
+[hidden]{display:none!important}
+.frame{width:min(1340px,94%);margin-inline:auto}
+header{background:var(--paper);border-top:4px solid #154d46;border-bottom:1px solid var(--rule)}
+header .frame,nav,.brand,.top,.row,.pick,.slider,.config,.switch,.options,.books,.source{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .frame{min-height:72px;justify-content:space-between;padding-block:12px}
+.brand{font-weight:600;line-height:1.25;letter-spacing:.04em}
+.brand strong{font:600 30px/1 "Noto Serif CJK JP","Yu Mincho",serif;letter-spacing:.09em}
+.brand span{padding-left:16px;border-left:1px solid var(--rule)}
+a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
+nav{font-size:14px;gap:20px}
+nav a{text-decoration:none}
+nav a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit;accent-color:var(--accent);cursor:pointer}
+button,select{background:transparent;border:1px solid #bbc9c2;border-radius:6px;min-height:37px;padding:5px 13px}
+button[aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
+button:not([aria-pressed=true]):hover,select:hover{background:#fff}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #b16233;outline-offset:3px}
+.top{justify-content:space-between;gap:12px 28px;margin:24px 0 16px}
+.switch{gap:5px}
+.switch button{font-size:14px;white-space:nowrap}
+.config{gap:20px 34px}
+.slider{gap:11px;font-size:14px;line-height:1.2}
+.slider output{font-variant-numeric:tabular-nums;color:var(--accent);font-size:17px;font-weight:620;min-width:35px;text-align:end}
+.slider input{margin:0;width:clamp(96px,12vw,194px);height:30px}
+.row{justify-content:space-between;font-size:13px;gap:12px 24px;margin-bottom:17px}
+.row>p{margin:0;color:var(--muted);max-width:78ch}
+.options{gap:7px}
+.options button{padding:3px 11px;font-size:13px;min-height:32px}
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,26px);align-items:stretch}
+.book{min-width:0;border-radius:8px;background:var(--paper);border:1px solid var(--rule);box-shadow:0 3px 8px #34260006;display:flex;flex-direction:column}
+.pick{justify-content:space-between;gap:6px 12px;border-bottom:1px solid #e1e3dc;min-height:67px;margin:0 clamp(16px,2.4vw,34px)}
+.pick>label{display:flex;align-items:center;gap:10px}
+.letter{font:500 18px Georgia,serif;color:#6f766e}
+select{border-color:transparent;color:var(--accent);padding-left:4px;font-weight:600;max-width:100%}
+.stamp{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.05em}
+.page{flex:1;margin:clamp(17px,2vw,30px) clamp(21px,3.2vw,50px) 25px;min-height:300px}
+.type{font-synthesis:none;font-weight:var(--weight);font-size:var(--size);line-height:1.85;word-break:normal;line-break:strict;text-align:justify;text-rendering:geometricPrecision;hanging-punctuation:allow-end}
+.type h2,.type p{font:inherit;margin:0}
+.type h2{font-size:1.8em;line-height:1.33;letter-spacing:.07em;margin-block-end:.42em;text-align:start}
+.type p{text-indent:1em}
+.type[data-sample="0"] p{margin-block-end:.16em}
+.type:not([data-sample="0"]) p{text-indent:0;text-align:start;line-height:2.05}
+.type[data-sample="2"],.type[data-sample="3"]{font-size:calc(var(--size)*1.19)}
+.type[data-sample="3"] h2{font-size:1.37em}
+.type[data-sample="3"] p{line-height:1.85;font-size:1.25em;letter-spacing:.04em}
+.tip{margin:0 clamp(16px,2.4vw,34px);padding:13px 0 18px;border-top:1px solid #e1e3dc;color:var(--muted);font-size:13px}
+.vertical .page{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;scrollbar-color:#bbc9c2 white;direction:ltr}
+.vertical .type{writing-mode:vertical-rl;text-orientation:mixed;height:clamp(430px,55vh,650px);min-width:100%;padding-bottom:6px}
+.vertical .type p{letter-spacing:0}
+.vertical .type h2{font-size:1.54em}
+.source{line-height:1.9;align-items:baseline;justify-content:space-between;font-size:14px;border-top:1px solid var(--rule);padding:18px 0;margin-top:24px}
+.source>span{color:var(--muted);font-size:13px}
+.source strong{font-weight:620}
+details{margin:5px auto 28px;color:var(--muted);font-size:13px}
+summary{cursor:pointer}
+pre{word-break:break-word;white-space:pre-wrap;line-height:1.5;font-size:12px;padding:14px;background:#fff;border:1px solid var(--rule)}
+#feedback{margin:9px 0;color:#844623}
+#rows{font-size:13px;line-height:1.75;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:1100px){.config{gap:12px 21px}.slider{gap:8px}.top{margin-top:18px}.page{margin-inline:23px}.pick{margin-inline:12px}.pick .stamp{display:none}}
+@media(max-width:820px){.books{grid-template-columns:1fr}.top,.row{margin-block:14px}.row{align-items:flex-start;flex-direction:column-reverse}.slider{flex:1 1 35%;font-size:13px}.slider input{flex:1;min-width:60px}.config{width:100%}.vertical .type{height:min(70vh,480px)}.type[data-sample="3"] p{letter-spacing:0}.source{gap:8px 15px}.book .page{min-height:140px}.pick .stamp{display:inline}.pick{min-height:54px}.source strong,.source>span{width:100%}}
+@media(max-width:620px){header .frame{gap:9px}nav{font-size:13px;gap:14px}.brand strong{font-size:25px}.brand{font-size:14px}.frame{width:94%}.switch button{font-size:12.5px;min-height:35px;padding:5px 9px}.config{gap:6px 12px}.slider{gap:5px;flex-basis:44%}.slider output{font-size:15px}.slider input{width:20vw}.page{margin:16px 17px 24px}.type h2{font-size:1.55em}.type[data-sample="3"] p{font-size:1.1em}.pick>label{gap:4px}.options{gap:5px}.options button{font-size:12px;padding-inline:9px}.pick .stamp{font-size:12px}.type[data-sample="2"],.type[data-sample="3"]{font-size:var(--size)}}
+</style>
+</head>
+<body>
+<header><div class="frame">
+  <div class="brand"><strong>文選</strong><span>組版見本</span></div>
+  <nav><a id="variantsLink" hidden>異体字の検証</a><a href="../?mj=1" class="local">字母の比較</a><a href="../?master=Kage" class="local">全書体の見本</a><a href="#packages">フォントの取得</a></nav>
+</div></header>
+<main class="frame" aria-label="組版の比較">
+  <div class="top">
+    <div class="switch" id="samples" role="group" aria-label="見本の種類"></div>
+    <div class="config">
+      <label class="slider">太さ <input id="weight" aria-label="太さ" type="range" min="300" max="700" step="1" value="400"><output id="w" for="weight">400</output></label>
+      <label class="slider">サイズ <input id="size" aria-label="文字サイズ" type="range" min="14" max="40" step="1" value="24"><output id="s" for="size">24</output> px</label>
+      <div class="switch" role="group" aria-label="組み方向"><button id="yoko" aria-pressed="true">横組み</button><button id="tate" aria-pressed="false">縦組み</button></div>
+    </div>
+  </div>
+  <div class="row"><p id="note"></p><div class="options" id="presets" aria-label="書体を組み合わせる"></div></div>
+  <div id="feedback" role="status">書体を読み込んでいます。</div>
+  <div class="books" id="books" hidden></div>
+  <p id="rows" hidden></p>
+  <div class="source" id="packages"><strong>3面収録の可変フォント</strong><span>MJ・GJ・EXを収録。明朝のMJ面はKAGE版です。</span></div>
+  <div id="trial" class="source" hidden></div>
+  <details><summary>この見本について・ライセンス</summary>
+    <p>字形検査に使ったOTCと単体の可変フォントから見本に必要な文字を抽出し、ブラウザで組版しています。明朝は字母を選択でき、ゴシックは一種類です。見本内の文字を選択してコピーできます。GJは私用領域を使います。</p>
+    <div id="credits"></div>
+  </details>
+</main>
+<script>
+'use strict';
+const source=/*DATA*/;
+const $=key=>document.getElementById(key);
+const params=new URLSearchParams(location.search),offline=location.protocol==='file:';
+const faces=Object.keys(source.fonts);
+const current={left:'Kage',right:'Gothic'};
+const alias={Gothic:'明朝とゴシック',Blend:'Noto併用と比較',Flow:'補正の前後'};
+const parts=['left','right'];
+let vertical=params.get('vertical')==='1';
+let page=0;
+function elem(tag,cls,text){
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(text!=null)el.textContent=text;
+  return el;
+}
+function sync(){
+  if(offline)return;
+  const p=new URLSearchParams(current);
+  p.set('w',$('weight').value);p.set('size',$('size').value);
+  if(page)p.set('sample',page);
+  if(vertical)p.set('vertical',1);
+  history.replaceState(null,'','?'+p);
+}
+function sizes(){
+  const w=$('weight').value,size=$('size').value;
+  document.documentElement.style.setProperty('--size',size+'px');
+  document.documentElement.style.setProperty('--weight',w);
+  $('w').value=w;$('s').value=size;
+  for(const label of document.querySelectorAll('.stamp'))label.textContent=w+'  /  '+size+' px';
+}
+function render(){
+  const [label,title,lines]=source.text[page];
+  $('books').classList.toggle('vertical',vertical);
+  $('note').textContent=source.notes[page];
+  $('rows').hidden=page!==3;
+  $('rows').textContent='GJ　'+source.gj.join('　')+'　 ／　EX　'+source.ex.join('　');
+  for(const id of parts){
+    $(id).value=current[id];
+    const card=$(id+'Body');
+    const style=current[id];
+    const fallback=style==='Gothic'?'Gothic':'Kage';
+    card.style.fontFamily=style+'MJ,'+fallback+'GJ,'+fallback+'EX';
+    card.dataset.sample=page;
+    card.replaceChildren(elem('h2',null,title),...lines.map(text=>elem('p',null,text)));
+    $(id+'Source').textContent=source.sources[style];
+    card.parentElement.scrollLeft=0;
+  }
+  Array.from($('samples').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===page));
+  for(const b of $('presets').children)b.setAttribute('aria-pressed',current.left==='Kage'&&current.right===b.dataset.value);
+  $('tate').setAttribute('aria-pressed',vertical);
+  $('yoko').setAttribute('aria-pressed',!vertical);
+  sizes();sync();
+}
+async function start(){
+  if(source.variants){$('variantsLink').href=offline?'BunsenVariants.html':'../'+source.variants.path;$('variantsLink').hidden=false;}
+  if(offline)for(const el of document.querySelectorAll('.local'))el.hidden=true;
+  const loads=[];
+  for(const [style,groups] of Object.entries(source.fonts)){
+    for(const [key,data] of Object.entries(groups)){
+      const buf=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      const font=new FontFace(style+key,buf.buffer,{weight:'300 700',style:'normal',display:'block'});
+      document.fonts.add(font);loads.push(font.load());
+    }
+  }
+  await Promise.all(loads);
+  for(const id of parts){
+    if(faces.includes(params.get(id)))current[id]=params.get(id);
+    const book=elem('article','book'),heading=elem('div','pick');
+    const caption=elem('label'),select=elem('select');
+    select.id=id;
+    select.setAttribute('aria-label',id==='left'?'書体 A':'書体 B');
+    faces.forEach(key=>select.add(new Option(source.labels[key],key)));
+    select.onchange=()=>{current[id]=select.value;render();};
+    caption.append(elem('span','letter',id==='left'?'A':'B'),select);
+    heading.append(caption,elem('span','stamp'));
+    const pane=elem('div','page'),body=elem('div','type'),tip=elem('p','tip');
+    body.id=id+'Body';tip.id=id+'Source';pane.append(body);
+    book.append(heading,pane,tip);$('books').append(book);
+  }
+  if(source.text[Number(params.get('sample'))])page=Number(params.get('sample'));
+  source.text.forEach(([caption],i)=>{
+    const b=elem('button',null,caption);
+    b.onclick=()=>{page=i;render();};$('samples').append(b);
+  });
+  for(const key of ['Gothic','Flow','Blend']){
+    if(!faces.includes(key))continue;
+    const b=elem('button',null,alias[key]);b.dataset.value=key;
+    b.onclick=()=>{current.left='Kage';current.right=key;render();};
+    $('presets').append(b);
+  }
+  $('yoko').onclick=()=>{vertical=false;render();};$('tate').onclick=()=>{vertical=true;render();};
+  $('weight').value=params.get('w')||400;
+  $('size').value=params.get('size')||(innerWidth<620?18:23);
+  for(const id of ['weight','size']){
+    $(id).oninput=sizes;$(id).onchange=sync;
+  }
+  for(const link of source.bundles){
+    const a=elem('a',null,link.label);
+    a.href=offline?link.local:'../'+link.path;a.title=link.sha256;a.download='';$('packages').append(a);
+  }
+  if(source.experiment){
+    const link=source.experiment,a=elem('a',null,link.label);
+    a.href=offline?link.local:'../'+link.path;a.download='';a.title=link.sha256;
+    $('trial').append(elem('strong',null,'学習モデルの比較用'),elem('span',null,'KAGEを基にした明朝MJ単体です。上のOTCには含まれません。'),a);
+    $('trial').hidden=false;
+  }
+  for(const text of source.terms)$('credits').append(elem('pre',null,text));
+  render();$('books').hidden=false;$('feedback').hidden=true;
+  await document.fonts.ready;
+  document.body.dataset.ready='1';
+}
+start().catch(e=>{$('feedback').textContent='見本の準備中にエラーが発生しました。'+e.message;console.error(e);});
+</script>
+</body>
+</html>

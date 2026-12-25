@@ -132,6 +132,12 @@ jobs:
               return 1
             fi
           }
+          # Keep the live check in sync with the exact titles in this revision.
+          verify_static_page() {
+            local title
+            title=$(grep -m1 -o '<title>[^<]*</title>' "site/public${1}index.html") || return 1
+            test -n "$title" && verify_page "$1" "$title"
+          }
           for _ in {1..15}; do
             if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
@@ -141,11 +147,17 @@ jobs:
               test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -X POST "$site/mcp")" = 401 &&
               verify_page /kage-editor/ '<title>文選箱' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
-              verify_page /ink-lab/ '<title>筆端の実験室 ｜ moji</title>' &&
-              verify_page /ink-lab/read/ '<title>印字から作字｜文選の作字台</title>' &&
-              verify_page /ink-lab/workshop/ '<title>一画の校正　部品から読み直す文選明朝</title>' &&
-              verify_page /ink-lab/proof/ '<title>外字の校正台 ｜ moji</title>' &&
-              verify_page /fit-gap/ '<title>文選明朝 フィットギャップ監査ビューア</title>' &&
+              verify_static_page /ink-lab/ &&
+              verify_static_page /ink-lab/read/ &&
+              verify_static_page /ink-lab/workshop/ &&
+              verify_static_page /ink-lab/proof/ &&
+              verify_static_page /bunsen/ &&
+              verify_static_page /bunsen/weights/ &&
+              verify_static_page /bunsen/compact/ &&
+              verify_static_page /bunsen/hints/ &&
+              verify_static_page /fit-gap/ &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compare/")" = 404 &&
+              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compact/")" = 404 &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
                 jq --exit-status '.total_rows > 69000 and .histograms.acgjm_ai.count >= 2500' &&
               curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data-gothic/meta.json" |

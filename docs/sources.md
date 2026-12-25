@@ -1,5 +1,7 @@
 # データソースと原本からの再現
 
+フォントはDuoを文選明朝、Pan-CJKを文選KAGE明朝・文選KAGEゴシックに改称しました。各面の字母と利用条件、配布物からの再構成は[書体別の資料](../scripts/glyph_lab/FAMILIES.md)を参照してください。
+
 moji では、発行元が配布した資料を基に取り込みを作る。gjs と mjq のデータや処理は、出典の探索、取り込み仕様の理解、生成結果の比較に使う。同じ名称の資料でも、版と配布ファイルまで確認してから出典として登録する。
 
 ## 取得を確認した原本
@@ -12,8 +14,8 @@ moji では、発行元が配布した資料を基に取り込みを作る。gjs
 | IVS とコレクション | Unicode IVD 2026-08-03 の `IVD_Sequences.txt` と `IVD_Collections.txt`。Adobe-Japan1、Moji_Joho、KRName などは登録元の区分と識別子を保つ。 [IVD版別ディレクトリ](https://www.unicode.org/ivd/data/2026-08-03/) |
 | MJ 文字と変体仮名 | IPA が整備し、文字情報技術促進協議会が公開する MJ 文字情報一覧表 006.02 と変体仮名編 002.01 の XLSX。元シートとセル位置を記録する。CC BY-SA 2.1 JP と IPA の帰属表示を保持する。 [MJ文字情報一覧表と変体仮名編](https://moji.or.jp/mojikiban/mjlist/) |
 | 行政事務標準文字の収録範囲 | 令和8年デジタル庁・総務省告示第12号と、2026年3月24日公開の文字図形一覧表・変更履歴。収録と図形名の根拠にする。MJ 由来の記載には、配布ページに CC BY-SA 2.1 JP の注記がある。 [告示本文](https://www.digital.go.jp/assets/contents/node/basic_page/field_ref_resources/d12bde7e-a950-493b-987c-0f8d4bbd1b6b/66117898/20260324_laws_notice_text_02.pdf) · [文字図形一覧表の配布ページ](https://www.digital.go.jp/policies/local_governments/character-specification) |
-| GJ の暫定符号と作字参照 | 2026年8月18日版の追加文字行政事務標準明朝 ZIP。同梱の `characters-map.pdf` を暫定私用コードとの照合に使い、`acgjm.ttf` は KAGE 作字の参照に使う。OFL 1.1 または同梱の独自ライセンスを選べる。KAGE 定義や派生フォントの公開可否は作り方と出力ごとに確認する。 [公式の配布とテクニカルレポート](https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font) |
-| MJ の参照フォント | IPAmj明朝 Ver.006.01 ZIP（`ipamjm.ttf`）。`post` テーブルに MJ 文字図形名を持ち、KAGE 描画系の fit/gap 評価・比較と、手書き検索の参照字形に使う。IPA フォントライセンス v1.0。 [IPAmj明朝フォント](https://moji.or.jp/mojikiban/font/) |
+| GJ の暫定符号と作字参照 | 2026年8月18日版の追加文字行政事務標準明朝 ZIP。同梱の `characters-map.pdf` を暫定私用コードとの照合に使い、`acgjm.ttf` は KAGE 作字の参照にも使う。文選 v0.10.0 の明朝 GJ とゴシック GJ の変換対象には OFL 1.1 を選択した。OFL 1.1 または同梱の独自ライセンスを選べる。KAGE 定義や派生フォントの公開可否は作り方と出力ごとに確認する。 [公式の配布とテクニカルレポート](https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font) |
+| MJ の参照フォント | IPAmj明朝 Ver.006.01 ZIP（`ipamjm.ttf`）。`post` テーブルに MJ 文字図形名を持ち、KAGE 描画系の fit/gap 評価・比較と、手書き検索の参照字形に使う。文選 v0.10.0 では独立配布する明朝二面版 MJ の字母にも使う。Pan-CJK 版にこの字母は入らない。IPA フォントライセンス v1.0。 [IPAmj明朝フォント](https://moji.or.jp/mojikiban/font/) |
 | ゴシック体の参照フォント | Noto Sans CJK JP Regular（`Sans2.004` / `523d033d6cb47f4a80c58a35753646f5c3608a78`、`NotoSansCJKjp-Regular.otf` と `LICENSE`）。KAGE 角ゴシック体（`gothic-v1` / `gothic-v2` / `gothic-v3`）の評価・最適化・全件監査の参照字形に使う。SIL OFL 1.1。 [Noto CJK Sans2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004) |
 | 縮退と部品 | IPA の MJ 縮退マップ一意な変換表 1.2.0、登記統一文字縮退マップ一意な変換表、MJ 要素情報 005.01（2017-02-08）。前二者は CC BY-SA 2.1 JP。要素情報の同梱 XSD には CC BY 4.0 が明記されており、XML 本体の配布条件も確認する。縮退先・方向・備考と、元の図形名を保持する。 [縮退マップ](https://moji.or.jp/mojikiban/map/) · [モジラボ](https://moji.or.jp/wp-content/mojikiban/lab/) |
 | 常用・人名用漢字 | 文化庁掲載の平成22年内閣告示第2号と、e-Gov 法令 API で版を指定した戸籍法施行規則の第60条・別表第二。今回の人名用漢字の入力は2026年6月26日施行版。文書・表の欄と、その用途を記録する。 [常用漢字表](https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/) · [戸籍法施行規則](https://laws.e-gov.go.jp/law/322M40000010094/20260626_508M60000010043) |

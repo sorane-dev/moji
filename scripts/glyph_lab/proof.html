@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GJ 字形見本帳 ｜ 画像からの輪郭復元</title>
+<style>
+@font-face{font-family:LocalGJ;src:url("/*FONT*/") format("/*FORMAT*/");font-display:block}
+/*REFERENCES*/
+:root{--ink:#192937;--paper:#f6f4ef;--line:#d8d6cf;--accent:#9d3928;--green:#006357;--size:64px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 system-ui,"Noto Sans CJK JP",sans-serif}
+main{max-width:1350px;margin:0 auto;padding:2.5em 4vw}
+header{border-top:4px solid var(--ink);padding:.9em 0 1.2em}
+h1{font:600 clamp(24px,5vw,42px)/1.5 "Noto Serif CJK JP",serif;letter-spacing:.09em;margin:.2em 0}
+h1 span{color:var(--accent);font-size:70%;margin-right:.6em}
+p{margin:.4em 0}
+aside,small{font-size:13px;color:#525c64}
+.flex{display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
+.between{justify-content:space-between}
+.stats{border-block:1px solid var(--line);padding:1em 0;gap:1.4em;margin-bottom:1.2em}
+.stats strong{font-size:23px;font-weight:500;margin-left:.45em;font-variant-numeric:tabular-nums}
+input,select,button,textarea{font:inherit;color:inherit;max-width:100%;padding:6px 10px;background:white;border:1px solid #adb3b3;border-radius:5px}
+textarea{width:100%;margin-top:.7em;resize:vertical}
+select,button,summary{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--ink);color:white}
+button:disabled{opacity:.4;cursor:default}
+input[type=checkbox]{accent-color:var(--green)}
+#status{font-size:13px;color:var(--green)}#status.failed,.bad{color:var(--accent)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(119px,calc(var(--size) + 27px))),1fr));gap:1px;border:1px solid var(--line);background:var(--line);margin:.8em 0 1.3em}
+#grid button{background:white;padding:14px 0 10px;border:0;border-radius:0;display:flex;align-items:center;flex-direction:column;gap:6px}
+#grid button:hover{color:inherit;background:#f1ede3}
+#grid button:hover .id{color:var(--green);text-decoration:underline}
+#grid .id{font-size:12px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+#grid small{font-size:11px;color:var(--green)}
+#grid small.bad{color:var(--accent)}
+.glyph{font:normal var(--size)/1.25 LocalGJ;color:#171915;font-synthesis:none}
+[data-face=control] .glyph{font-family:VectorGJ}
+[data-face=bunsen] .glyph,[data-face=bunsenDiff] .glyph{font-family:BunsenGJ}
+#grid .glyph{position:relative;isolation:isolate}
+#grid.overlay .glyph,.blue{color:#007bae}
+#grid.overlay .glyph::after{content:attr(data-character);position:absolute;inset:0;font-family:VectorGJ;mix-blend-mode:multiply;color:#df5329;pointer-events:none}
+.red{color:#b24021}
+#reference{margin-top:1em}
+#reference[hidden]{display:none}
+#grid.rulers .glyph{line-height:1;margin-block:.125em;outline:1px solid #8bbabf;background:linear-gradient(transparent 49.5%,#aad5d5 49.5% 50.5%,transparent 50.5%),linear-gradient(90deg,transparent 49.5%,#aad5d5 49.5% 50.5%,transparent 50.5%)}
+#grid:empty{display:none}
+details{margin:1em 0;border-block-start:1px solid var(--line);padding:1em 0 .3em}
+#lines{background:white;white-space:pre-wrap;word-break:break-all;overflow:auto;min-height:1.8em;padding:.25em;margin-top:12px;line-height:1.45;max-height:70vh}
+#lines.vertical{writing-mode:vertical-rl;text-orientation:upright;min-height:0;height:65vh;width:100%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+#missing{overflow-wrap:anywhere}
+nav{margin-top:1em}
+@media(max-width:620px){main{padding:1em 3vw}.stats{gap:6px 16px}.stats strong{font-size:18px}input[type=search]{width:150px}#grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(103px,calc(var(--size) + 15px))),1fr))}#grid small{font-size:10px}}
+@media print{.controls,nav,details:not([open]),#typeset summary,#typeset textarea,#typeset .flex{display:none}#grid button{break-inside:avoid}}
+</style>
+<main>
+<header>
+<div class="flex between"><small>画像からの輪郭復元　／　ローカル試作版</small><span id="status" role="status">フォントを読み込み中</span></div>
+<h1><span>GJ</span>字形見本帳</h1>
+<!--WINDING-->
+<p><span id="intro">256px の原字画像を1枚ずつ輪郭に戻した試作フォントです。</span>各字を押すと下の試し組みに入ります。</p>
+<aside id="evaluation">「一致」は 24・48・128・256px のすべてで黒い部分と穴が原字と一対一に対応した字です。差が出た字にはサイズを表示します。線の美しさや字義の判定は含みません。</aside>
+</header>
+<section class="stats flex" id="stats" aria-label="全体の集計"></section>
+<div class="flex between controls"><div class="flex">
+<input id="find" type="search" placeholder="GJ番号・仮符号" aria-label="GJ番号または仮符号で検索">
+<select id="kind" aria-label="絞り込み">
+<option value="all">すべて</option><option value="changed">構造に差あり</option><option value="large">128px以上で差あり</option>
+<option value="lost">独立領域の消失</option><option value="stable">全サイズで一致</option><option value="cursive">崩し字候補</option>
+<option value="regular">一般字</option>
+<option value="extra" hidden>未入力サイズで差あり</option><option value="extraStable" hidden>未入力サイズで一致</option>
+<option value="edited">局所補正あり</option><option value="low">低リスクと予測</option><option value="missed">低リスク予測で差あり</option>
+</select>
+</div>
+<div class="flex"><label><input type="checkbox" id="rulers"> 字枠</label><label>表示　<select id="size" aria-label="文字サイズ">
+<option>24px</option><option>48px</option><option selected>64px</option><option>96px</option><option>128px</option><option>256px</option>
+</select></label></div>
+</div>
+<div id="reference" class="flex controls" hidden>
+<label>書体　<select id="face">
+<option value="model">画像から復元</option>
+<option value="control">原字の輪郭</option>
+<option value="bunsen">文選明朝 v10</option>
+<option value="modelDiff">復元 ＋ 原字</option>
+<option value="bunsenDiff">文選明朝 ＋ 原字</option>
+</select></label>
+<small id="legend" hidden><span class="blue" id="blue"></span> と <span class="red">原字の輪郭（赤）</span> を重ねています。濃い部分は共通です。試し組みでは青の書体を単独で表示します。</small>
+<small>原字は比較用に再収録した輪郭です。集計と各字の判定は復元と原字の比較で固定しています。</small>
+</div>
+<nav class="flex between"><div id="count" aria-live="polite"></div>
+<div class="flex"><button id="prev">← 前</button><button id="next">次 →</button>
+<button id="copy">このページを試し組み</button></div></nav>
+<section id="grid" aria-label="字形一覧"></section>
+<details open id="typeset"><summary>試し組み</summary>
+<small>番号を空白か読点で区切ります。改行も使えます。縦組みは各字を正立させた表示です。</small>
+<textarea rows="2" id="ids" aria-label="試し組みに使うGJ番号" maxlength="8192" spellcheck="false"></textarea>
+<div class="flex"><label><input type="checkbox" id="vertical"> 縦組み</label><button id="reset">クリア</button><small class="bad" id="missing" role="status"></small></div>
+<div id="lines" class="glyph"></div>
+</details>
+<aside>ブラウザや画面の描画条件によって見え方は変わります。構造判定は FreeType のヒンティングなしの濃度128を境界にしています。<span id="gate">低リスクは MJ の検証字で一致率97%を目標に決めた区分です。</span>私用領域の番号はこの試作内でのみ有効です。</aside>
+<details><summary>原資料とライセンス</summary><pre>/*NOTICE*/</pre></details>
+<noscript>一覧を表示するには JavaScript を有効にしてください。</noscript>
+</main>
+<script type="module">
+/*MODEL*/
+const rows = /*ROWS*/[];
+const references = /*HAS_REFERENCE*/false;
+const extra = /*EXTRA*/[];
+const inputs = /*INPUTS*/[];
+const canvasInputs = /*CANVAS*/[];
+const multiple = /*MULTI*/false;
+const main = multiple ? inputs : [24,48,128,256];
+const mainLabel = canvasInputs.length ? "FreeType "+inputs.length+"枚" : multiple ? "入力"+inputs.length+"枚" : "4サイズ";
+const extraLabel = (multiple ? "未入力" : "追加")+extra.length+"サイズ";
+const panel = extra.length > 0;
+const el = id => document.getElementById(id);
+const fmt = value => value.toLocaleString("ja-JP");
+const make = (tag,text,cls="") => {
+  const node = document.createElement(tag);
+  node.textContent=text;
+  node.className=cls;
+  return node;
+};
+if (multiple) {
+  el("intro").textContent=canvasInputs.length
+    ? "FreeType の13枚と Chrome の "+canvasInputs.join("・")+"px の3枚から輪郭を作りました。この画面の一致数は FreeType で測定しています。"
+    : inputs.join("・")+"px の"+inputs.length+"枚の見本を使い、字ごとに一つの輪郭を作りました。";
+  el("evaluation").textContent="「入力」は見本との構造一致、「未入力」は原字画像を与えなかった "+extra.join("・")+"px の再描画での構造一致です。数字は差が出たサイズを示します。黒い部分と穴の対応を測り、線の美しさや字義は判定しません。";
+  el("gate").hidden=true;
+  for (const option of el("kind").options) {
+    option.hidden=["low","missed"].includes(option.value);
+    if (["stable","changed","large","lost"].includes(option.value)) option.textContent=mainLabel+"　"+option.textContent;
+  }
+}
+if(panel && !multiple){
+  el("evaluation").textContent="主要4サイズは24・48・128・256px、追加の"+extra.length+"サイズは"+extra.join("・")+"pxです。入力は256pxだけです。数字は黒い部分と穴の対応に差が出たサイズを示します。";
+  for(const opt of el("kind").options){
+    if(["extra","extraStable"].includes(opt.value)){
+      opt.hidden=false;
+      opt.textContent=opt.textContent.replace("未入力サイズ",extraLabel);
+    }
+  }
+}
+const sizes=[...new Set([...main,...extra,64,96])].sort((a,b)=>a-b);
+el("size").replaceChildren(...sizes.map(s=>new Option(s+"px",s+"px")));
+el("size").value="64px";
+for (const s of sizes) {
+  if(!main.includes(s) && !extra.includes(s)) continue;
+  const key="size-"+s;
+  const label=s+"pxで差あり（"+fmt(filterGlyphs(rows,"",key).length)+"字）";
+  el("kind").append(new Option(label,key));
+}
+function stat(label,value) {
+  const item=make("div",label);
+  item.append(make("strong",value));
+  el("stats").append(item);
+}
+for (const [label,kind] of [["収録","all"],[mainLabel+"で一致","stable"],...(panel?[[extraLabel+"で一致","extraStable"]]:[["差あり","changed"],["消失あり","lost"]])]) {
+  stat(label,fmt(filterGlyphs(rows,"",kind).length));
+}
+for (const [label,kind] of [["一般","regular"],["崩し字候補","cursive"]]) {
+  const group=filterGlyphs(rows,"",kind);
+  stat(label+(multiple?"・未入力一致":"・一致"),fmt(filterGlyphs(group,"",multiple?"extraStable":"stable").length)+" / "+fmt(group.length));
+}
+let page=0, batch=[];
+function typeset() {
+  const {text,missing}=parseLines(rows,el("ids").value);
+  el("missing").textContent=missing.length ? "未収録　"+missing.slice(0,5).join("　") : "";
+  el("lines").textContent=text;
+  el("lines").classList.toggle("vertical",el("vertical").checked);
+}
+function display() {
+  const filtered=filterGlyphs(rows,el("find").value,el("kind").value);
+  const start=page*pageSize;
+  batch=filtered.slice(start,start+pageSize);
+  el("prev").disabled=page===0;
+  el("next").disabled=start+batch.length===filtered.length;
+  el("copy").disabled=!batch.length;
+  el("count").textContent=filtered.length ? [fmt(start+1),"〜",fmt(start+batch.length)," ／ ",fmt(filtered.length)," 字"].join("") : "該当する字はありません";
+  el("grid").replaceChildren(...batch.map(row => {
+    const button=make("button","");
+    let status=row.lost.length ? "消失 "+row.lost.join("·") : row.changed.length ? "差 "+row.changed.join("·") : "一致";
+    if(panel) status=(multiple?"入力":"主要")+status+(multiple?"　未入力":"　追加")+(row.extra.length?"差 "+row.extra.join("·"):"一致");
+    button.title=[row.id,row.pua,status].join("　");
+    button.setAttribute("aria-label",button.title+"　試し組みに追加");
+    const glyph=make("span",String.fromCodePoint(row.cp),"glyph");
+    glyph.dataset.character=glyph.textContent;
+    button.append(glyph,make("span",row.id,"id"),make("small",status,(row.changed.length || row.extra?.length) ? "bad" : ""));
+    button.onclick=() => {
+      el("typeset").open=true;
+      el("ids").value=(el("ids").value+" "+row.id).trim();
+      typeset();
+    };
+    return button;
+  }));
+}
+el("find").oninput=() => {page=0;display();};
+el("kind").onchange=()=>{
+  if (el("kind").value.startsWith("size-")) {
+    el("size").value=el("kind").value.slice(5)+"px";
+    el("size").onchange();
+  }
+  page=0;display();
+};
+el("prev").onclick=() => {page--;display();};
+el("next").onclick=() => {page++;display();};
+el("rulers").onchange=() => el("grid").classList.toggle("rulers",el("rulers").checked);
+el("face").onchange=() => {
+  const face=el("face").value, overlay=face.endsWith("Diff");
+  document.documentElement.dataset.face=face;
+  el("grid").classList.toggle("overlay",overlay);
+  el("legend").hidden=!overlay;
+  el("blue").textContent=face==="bunsenDiff" ? "文選明朝（青）" : "復元（青）";
+};
+el("size").onchange=() => document.documentElement.style.setProperty("--size",el("size").value);
+el("ids").oninput=el("vertical").onchange=typeset;
+el("reset").onclick=() => {el("ids").value="";typeset();};
+el("copy").onclick=() => {
+  el("ids").value=batch.map(r=>r.id).join(" ");
+  el("typeset").open=true;
+  typeset();
+  el("typeset").scrollIntoView({block:"nearest"});
+};
+el("ids").value=rows.filter(r=>!r.cursive).slice(0,12).map(r=>r.id).join(" ");
+display();
+typeset();
+const families=references ? ["LocalGJ","VectorGJ","BunsenGJ"] : ["LocalGJ"];
+Promise.all(families.map(name=>document.fonts.load("64px "+name,String.fromCodePoint(rows[0].cp)))).then(groups=>{
+  if (groups.some(faces=>!faces.length)) throw Error("no embedded font");
+  el("reference").hidden=!references;
+  el("status").textContent="内蔵フォントで表示中";
+}).catch(()=>{
+  el("status").textContent="フォントを読み込めませんでした";
+  el("status").classList.add("failed");
+});
+</script>
+</html>

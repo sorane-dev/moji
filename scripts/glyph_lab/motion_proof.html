@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字形と太さの比較 ｜ Moji Outline Study</title>
+<style>
+:root{--bg:#f7f6f1;--ink:#1c2727;--green:#05685b;--edge:#cbd5cf;--muted:#556563;--soft:#e1eee8;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 clamp(12px,3.6vw,62px) 72px;max-width:1480px;color:var(--ink);background:var(--bg);font:15px/1.65 system-ui,"Noto Sans CJK JP",sans-serif;letter-spacing:.01em}
+header,nav,.flex,.axis,.paging,figure figcaption,.choices,.label{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,figure figcaption,.flex,.paging{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding:18px 0 14px}
+header strong{font:600 21px Georgia,serif;letter-spacing:.01em}
+header span{font-size:12px;background:#eceae2;padding:.15em .6em;margin-left:12px;vertical-align:3px;border-radius:3px}
+nav{gap:18px;font-size:14px}
+a{color:var(--green);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:#123f37}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(21px,2.2vw,30px);font-weight:675;letter-spacing:.045em;line-height:1.5;margin-top:21px}
+h2{font-size:19px;letter-spacing:.04em}
+section{margin-top:20px;padding-top:17px;border-top:1px solid var(--edge)}
+p{margin:5px 0}
+small,.note,.paging,footer{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+button,input,select{font:inherit;letter-spacing:inherit;accent-color:var(--green);color:inherit;min-width:0}
+button,select,input[type=search]{appearance:auto;border:1px solid #b5c6be;background:white;border-radius:4px;padding:.28em .74em;font-size:14px}
+button,select,input[type=range],summary{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled){background:var(--soft);border-color:var(--green)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--green);color:white;border-color:var(--green)}
+:focus-visible{outline:2px solid #e07a38;outline-offset:3px}
+.axis{margin:17px 0;display:grid;grid-template-columns:auto 1fr auto;gap:22px}
+.axis output{font-size:25px;line-height:1;color:var(--green);font-weight:680;font-variant-numeric:tabular-nums;min-width:2.15em}
+input[type=range]{width:100%;height:28px;margin:0}
+.choices{gap:6px}
+.choices button{font-variant-numeric:tabular-nums}
+#current{font:600 18px/1.3 ui-monospace,monospace;color:var(--green)}
+.showcase{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:10px 0}
+figure{background:white;border:1px solid var(--edge);border-radius:6px;min-width:0;overflow:hidden;container-type:inline-size}
+figcaption{padding:9px 14px;border-bottom:1px solid #edf0eb;gap:3px!important}
+figcaption span{font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+figure:last-child{border-color:var(--green)}
+figure:last-child figcaption{background:var(--soft);color:#075148}
+.glyph,.run,.rail,#shelf span{letter-spacing:0;font-synthesis:none;line-height:1;font-kerning:none;text-rendering:geometricPrecision}
+.glyph{font-size:min(90cqw,365px);text-align:center;padding:.032em 0 .047em;white-space:nowrap}
+#caveat{padding:3px 0 3px 10px;border-left:3px solid #b5742c;margin-top:10px;background:#fff3dc;color:#7d490f}
+.lines{border-block:1px solid var(--edge);background:white;margin-top:12px;padding:10px 12px}
+.lines>div{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;padding:5px 0}
+.run{display:block;white-space:nowrap;overflow:hidden;line-height:1.16}
+.rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:9px;font-size:min(14vw,175px);text-align:center}
+.rail button{padding:10px 0;border-color:transparent;background:transparent;font-size:inherit}
+.rail small{display:block;font:500 14px/1.7 system-ui;color:inherit}
+.rail span{display:block}
+.rail button[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:var(--green)}
+.rail button[aria-pressed=true] small{color:var(--green)}
+.rail button:hover:not(:disabled){color:var(--ink);background:var(--soft)}
+summary{color:var(--green);font-weight:600}
+details{margin:.8em 0}
+details p{max-width:72em;line-height:1.85}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:7px}
+#shelf button{padding:9px 2px 4px;border-color:transparent}
+#shelf span{display:block;font-size:69px}
+#shelf small{display:block;margin-top:4px;color:inherit;font:12px/1.55 ui-monospace,monospace}
+#shelf [aria-pressed=true]{color:var(--ink);background:var(--soft);border-color:var(--green)}
+#shelf [aria-pressed=true] small{color:var(--green)}
+.paging{margin:12px 0}
+input[type=search]{width:11em}
+footer{margin-top:21px}
+@media(max-width:800px){
+body{font-size:14px}.axis{grid-template-columns:auto 1fr;gap:8px 13px}.axis .choices{grid-column:1/-1}
+.showcase{gap:6px}figcaption{padding:6px 7px}figcaption b,figcaption span{display:block;width:100%;font-size:12px}
+.lines{padding:6px}.lines>div{grid-template-columns:68px 1fr;gap:4px}
+.choices{gap:5px}.choices button{padding-inline:8px}
+#shelf{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:5px}
+#shelf span{font-size:56px}
+}
+@media(max-width:510px){
+header{padding:10px 0}header strong{font-size:18px}nav{font-size:13px;gap:12px}h1{margin-top:14px}
+.showcase figure:last-child{grid-column:1/-1;grid-row:1}
+.showcase{grid-template-columns:1fr 1fr}
+.showcase figure:last-child .glyph{font-size:min(70cqw,225px)}
+.showcase figcaption{display:flex}.showcase figcaption b,.showcase figcaption span{width:auto}
+small,.note{font-size:12px}.rail small{font-size:12px}
+}
+</style>
+<body>
+<header><div><strong>Moji Outline Study</strong><span>試作</span></div><nav><a id="paths" href="paths.html" hidden>文選の修正前後</a><a href="#pick">字を探す</a><a id="save" download>試作版を保存 ↓</a></nav></header>
+<main>
+<h1>画像から復元した字の太さを変える</h1>
+<p>GJ明朝の標準を13枚の画像から復元し、Noto明朝で学んだ線の動きで太さを変えました。実際の可変フォントで表示しています。</p>
+<p role="status" id="status">フォントを読み込んでいます…</p>
+<div id="work" hidden>
+<div class="axis">
+<label class="label" for="weight">太さ <output id="amount" for="weight">700</output></label>
+<input id="weight" type="range" min="300" max="700" value="700" step="1">
+<div class="choices" id="presets" aria-label="太さを選ぶ"></div>
+</div>
+<div class="flex"><div class="choices"><b id="current"></b><small id="code"></small></div>
+<div class="choices"><button id="prev" aria-label="前の字">←</button><small id="place"></small><button id="next" aria-label="次の字">→</button></div></div>
+<div class="showcase">
+<figure><figcaption><b>文選明朝</b><span id="oldTitle"></span></figcaption><div class="glyph" id="old"></div></figure>
+<figure><figcaption><b>GJ明朝</b><span>参照原字 400</span></figcaption><div class="glyph" id="ref"></div></figure>
+<figure><figcaption><b>今回の試作</b><span id="newTitle"></span></figcaption><div class="glyph" id="vary"></div></figure>
+</div>
+<p class="note">400では原字の再現度を、太字では線の交差や隙間を見比べてください。文選は修正前の3書体から近い太さを選んでいます。GJの細字と太字には照合用の原字がありません。</p>
+<p id="caveat" hidden></p>
+<section>
+<div class="flex"><h2>続けて組んだとき</h2><label>文字サイズ　<select id="size"><option>16</option><option>24</option><option>32</option><option selected>48</option><option>72</option><option>96</option><option>128</option></select> px</label></div>
+<div class="lines">
+<div><small id="oldTag"></small><div class="run" id="oldRun"></div></div>
+<div><small>原字 400</small><div class="run" id="refRun"></div></div>
+<div><small id="newTag"></small><div class="run" id="varyRun"></div></div>
+</div>
+</section>
+<section><h2>ひとつのフォントで5段階</h2><div id="rail" class="rail"></div></section>
+<section id="pick">
+<div class="flex"><h2>字を選ぶ</h2><div class="choices"><select id="filter" aria-label="検査結果で絞り込む"></select><input type="search" id="query" placeholder="GJ番号で検索" aria-label="GJ番号で検索"></div></div>
+<div class="paging"><span id="range"></span><div class="choices"><button id="back">前の一覧</button><button id="more">次の一覧</button></div></div>
+<div id="shelf"></div>
+</section>
+<section>
+<details><summary>試作の範囲と検査結果</summary>
+<p>可変版は文選のKAGE定義を使わずに作った別書体です。標準の輪郭を固定し、輪郭上の点がどちらへどれだけ動くかを学習しました。太さの数値が同じでも書体によって線幅は異なります。</p>
+<p id="checks"></p><p id="smallReport"></p>
+<p>保存用ZIPにはOpenType、WOFF2、GJ番号と仮の符号位置の対応表、利用条件を収録しています。私用領域のため通常の文章にそのまま使うことはできません。公開版は変更していません。</p>
+</details>
+</section></div>
+</main>
+<script>
+"use strict";
+const D=@@DATA@@;
+@@LOADER@@
+const $=id=>document.getElementById(id), put=(id,x)=>$(id).textContent=x,fmt=n=>n.toLocaleString("ja-JP");
+const variable=(r)=>String.fromCodePoint(0xf0000+r.i),original=r=>String.fromCodePoint(r.c),pageSize=90;
+const filters={all:["すべて",r=>true],issue:["標準で構造差あり",r=>r.issue.length],drop:["小サイズで濃さが逆転",r=>r.drops.length],limit:["変化量を抑えた字",r=>r.scale<1]};
+let active=D.rows.find(r=>"#"+r.id===location.hash.toUpperCase())||D.rows[0],rows=D.rows,start=0,names;
+const oldWeight=n=>n<350?300:n<=550?400:700;
+const weight=()=>+$("weight").value;
+const draw=(id,font,text,w=400)=>{
+ const el=$(id);
+ el.style.fontFamily=font;el.style.fontWeight=w;el.textContent=text;
+};
+function line(){
+ const n=+$("size").value,w=weight(),old=oldWeight(w);
+ const i=D.rows.indexOf(active);
+ const batch=Array.from({length:Math.min(96,D.count)},(_,j)=>D.rows[(i+j)%D.count]);
+ const strip=batch.map(variable).join("");
+ for(let key of ["oldRun","refRun","varyRun"])$(key).style.fontSize=n+"px";
+ draw("oldRun",names[old],strip);draw("refRun",names.original,batch.map(original).join(""));
+ draw("varyRun",names.variable,strip,w);
+}
+function adjust(w=weight()){
+ $("weight").value=w;put("amount",w);
+ const old=oldWeight(w);
+ put("oldTitle","修正前 "+old);put("newTitle",w===400?"復元した標準 400":"可変 "+w);
+ put("oldTag","文選 "+old);put("newTag","試作 "+w);
+ draw("old",names[old],variable(active));draw("ref",names.original,original(active));
+ draw("vary",names.variable,variable(active),w);
+ $("shelf").style.fontWeight=w;
+ document.querySelectorAll("#shelf span").forEach(el=>el.style.fontWeight=w);
+ document.querySelectorAll("button[data-w]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.w===w)));
+ line();
+}
+function select(r){
+ if(!r)return;
+ active=r;
+ const i=rows.indexOf(active);
+ if(i>=0&&(i<start||i>=start+pageSize))return shelf();
+ if(location.hash!=="#"+active.id)history.replaceState(null,"","#"+active.id);
+ if(D.routes)$("paths").hash=active.id;
+ put("current",r.id);put("code","U+"+(0xf0000+r.i).toString(16).toUpperCase());
+ put("place",fmt(i+1)+" / "+fmt(rows.length));
+ const warn=[];
+ if(r.scale<1)warn.push("輪郭が交差しないように移動量を"+Math.round(r.scale*100)+"%に抑えています。");
+ if(r.issue.length){
+   const metric=(name,d)=>d ? name+"が"+Math.abs(d)+"個"+(d<0?"少ない":"多い") : "";
+   const findings=r.issue.map(([size,a,b])=>size+"pxで"+([metric("黒い領域",a),metric("穴",b)].filter(Boolean).join("、")||"領域の位置に差がある"));
+   warn.push("標準400を原字と比較した結果（Chrome）　"+findings.join(" ／ ")+"。");
+ }
+ if(r.drops.length)warn.push("Chromeで墨の総量が少し減った箇所　"+r.drops.map(([s,w,u])=>s+"px・"+(w-50)+"→"+w+"（"+(u/255).toFixed(1)+"画素分）").join("、"));
+ put("caveat",warn.join("　"));$("caveat").hidden=!warn.length;
+ for(const b of $("shelf").children)b.setAttribute("aria-pressed",String(b.dataset.id===r.id));
+ for(const span of $("rail").querySelectorAll("span"))span.textContent=variable(r);
+ adjust();
+}
+function shelf(){
+ const s=$("query").value.toUpperCase().normalize("NFKC").trim();
+ rows=D.rows.filter(r=>filters[$("filter").value][1](r)&&r.id.includes(s));
+ const box=$("shelf");box.replaceChildren();
+ const empty=!rows.length;
+ $("prev").disabled=$("next").disabled=empty;
+ if(!empty&&!rows.includes(active))active=rows[0];
+ start=empty?0:Math.floor(rows.indexOf(active)/pageSize)*pageSize;
+ $("back").disabled=start===0;$("more").disabled=start+pageSize>=rows.length;
+ if(empty){put("place","0字");put("range","該当する字がありません。上には直前の字を表示しています。");return}
+ put("range",fmt(start+1)+" – "+fmt(Math.min(start+pageSize,rows.length))+" / "+fmt(rows.length)+"字");
+ for(const r of rows.slice(start,start+pageSize)){
+  const b=document.createElement("button"),g=document.createElement("span"),id=document.createElement("small");
+  g.style.fontFamily=names.variable;g.textContent=variable(r);id.textContent=r.id;b.dataset.id=r.id;
+  b.append(g,id);b.onclick=()=>{select(r);window.scrollTo(0,0)};box.append(b);
+ }
+ select(active);
+}
+function step(n){if(rows.length)select(rows[(rows.indexOf(active)+n+rows.length)%rows.length])}
+function turn(n){select(rows[start+pageSize*n]);$("pick").scrollIntoView()}
+async function main(){
+ const jobs=Object.entries({variable:D.variable,original:D.origin,...D.old});
+ names=Object.fromEntries(await Promise.all(jobs.map(async([k,file])=>[k,await load(file)])));
+ $("paths").hidden=!D.routes;$("save").href=D.archive;
+ for(const w of [300,400,500,600,700]){
+  for(const rail of [false,true]){
+   const b=document.createElement("button");b.dataset.w=w;b.onclick=()=>adjust(w);
+   if(rail){
+    const span=document.createElement("span"),size=document.createElement("small");size.textContent=w;
+    span.style.fontFamily=names.variable;span.style.fontWeight=w;b.append(span,size);$("rail").append(b);
+   }else{b.textContent=w===400?"400 標準":String(w);$("presets").append(b)}
+  }
+ }
+ for(const [k,[name,test]] of Object.entries(filters)){
+   const n=D.rows.filter(test).length;
+   if(n)$("filter").add(new Option(name+"　"+fmt(n)+"字",k));
+ }
+ $("weight").oninput=()=>adjust();$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+ $("size").onchange=line;$("filter").onchange=shelf;$("query").oninput=shelf;
+ $("back").onclick=()=>turn(-1);$("more").onclick=()=>turn(1);
+ document.addEventListener("keydown",e=>{if(e.target!==document.body||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)});
+ const drops=(n)=>D.rows.filter(r=>r.drops.some(x=>x[0]===n)).length;
+ put("checks",fmt(D.count)+"字の輪郭を"+D.tested+"段階で調べ、交差や輪郭の向きの検査を通過しました。標準400は可変化の前後で全字の輪郭と、FreeType 5サイズ・Chrome 3サイズの描画が一致しました。原字との完全一致やデザインの品質を保証する検査ではありません。");
+ put("smallReport","Chromeで50ずつ太くしたとき、墨の総量が一時的に減った字は24pxで"+drops(24)+"字、48pxで"+drops(48)+"字、128pxで"+drops(128)+"字です。上の一覧から絞り込めます。");
+ shelf();$("work").hidden=false;$("status").hidden=true;
+}
+main().catch(e=>{put("status","フォントを読み込めませんでした。 "+e.message)});
+</script>
+</body></html>

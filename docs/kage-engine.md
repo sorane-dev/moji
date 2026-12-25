@@ -2,7 +2,9 @@
 
 [構想](vision.md) と [設計方針](design.md) に基づき、既存の GPL v3 実装に依存しない**クリーンルーム Rust 実装の KAGE Engine** をワークスペース直下に構築した。あわせて、[IPAmj 明朝](sources.md)（`ipamjm.ttf`）および行政事務標準文字追加明朝（`acgjm.ttf`）を固定の比較ベンチマークに用いる定量評価・大域パラメータ最適化ループを整備し、輪郭の直接流用を一切行わずに明朝体グリフおよび TrueType フォントを生成できる基盤を実装した。
 
-[文選明朝の Light・Regular・Medium を同じ原稿から生成する](static-weights.md)
+[文選KAGE明朝の固定3ウェイトを同じ原稿から生成する](static-weights.md) ・ [配布用OTCの可変ウェイトと書体名](../scripts/glyph_lab/FAMILIES.md)
+
+以下の開発記録には、文選KAGE明朝・文選KAGEゴシックの当時の名称やプリセット名が登場する。
 
 ## ライセンスとクリーンルーム境界
 

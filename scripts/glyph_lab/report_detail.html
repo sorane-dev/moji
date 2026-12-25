@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GJ 字形復元の実験帳</title>
+<style>
+:root{color-scheme:light;--page:#f7f6f1;--ink:#1e2d30;--gray:#526361;--rule:#ccd2c9;--accent:#006849;--weak:#e1ede4;--warm:#a34429;--serif:"Noto Serif CJK JP","Yu Mincho",serif;--mono:"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.75 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(93%,1160px);margin:auto;padding:22px 0 65px}
+header,footer,.tools,.spread{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header{border-top:4px solid;padding:13px 0;border-bottom:1px solid var(--rule)}
+header b{letter-spacing:.18em;font-size:14px}
+header strong,.num{font:600 15px var(--mono);letter-spacing:.06em;color:var(--warm);margin-right:.9em}
+nav{display:flex;flex-wrap:wrap;gap:16px}
+p,figure,h1,h2,h3{margin:0}
+h1,h2,h3{font:600 30px/1.38 var(--serif);letter-spacing:.04em}
+h1{font-size:clamp(28px,3.3vw,42px)}
+h2{font-size:clamp(23px,2.6vw,30px)}
+h3{font-size:19px;margin-bottom:8px}
+a,button,select,summary{touch-action:manipulation;cursor:pointer}
+a{color:var(--accent);text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+header a,a.link,small,.note,figcaption,footer,label,summary{font-size:13px}
+small,.note,figcaption,footer,label,summary{color:var(--gray)}
+section{padding:26px 0 30px;border-bottom:1px solid var(--ink)}
+.button,button,select{border-radius:4px;color:inherit;border:1px solid #acb5af;background:white;font:inherit;padding:5px 12px}
+button:hover,select:hover{color:var(--accent);border-color:var(--accent)}
+button[aria-pressed=true],.button{color:white;background:var(--ink);border-color:var(--ink)}
+.button{padding:9px 15px;display:inline-block;letter-spacing:.04em;text-decoration:none}
+.button:hover{background:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid #018155;outline-offset:4px}
+.lead{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center}
+.lead p{margin:13px 0 17px;max-width:35em}
+.lead .pairs{font-size:14px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.promo{font:500 clamp(27px,3.5vw,43px) var(--mono);letter-spacing:-.05em;margin-top:16px}
+.promo b,.positive{color:var(--accent)}
+.promo small{font:400 14px system-ui;letter-spacing:0}
+.triptych{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin:9px 0}
+canvas{display:block;width:100%;height:auto;background:white;image-rendering:pixelated;border:1px solid var(--rule);margin-bottom:3px}
+#example{font:500 14px var(--mono)}
+.k{font:600 12px/1.9 var(--mono);letter-spacing:.09em;color:var(--gray)}
+.tools{justify-content:flex-start;gap:7px;font-size:14px}
+.deck{display:grid;grid-template-columns:1.05fr 1fr;gap:32px;align-items:start;margin-top:18px}
+.panel{background:#fffefa;padding:18px 20px;border:1px solid var(--rule)}
+table{width:100%;border-spacing:0;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;vertical-align:middle;border-bottom:1px solid var(--rule);padding:6px 9px}
+th:first-child,td:first-child{text-align:left;padding-left:6px}
+th{font-size:13px;font-weight:550;color:var(--gray)}
+#table tr[data-choice]{cursor:pointer}
+tr.selected{background:var(--weak)}
+tr[data-choice]:hover{background:#e8efea}
+table button{padding:2px 4px;border:none;background:transparent;font-size:13px;white-space:nowrap}
+table button[aria-pressed=true]{color:var(--accent);background:transparent;font-weight:bold}
+#outcome{font:600 clamp(23px,2.4vw,31px)/1.5 var(--mono);color:var(--accent);letter-spacing:-.06em}
+#bars{display:flex;height:13px;gap:1px;margin:12px 0}
+#bars span{height:100%;background:var(--accent)}
+#bars span:nth-child(2){background:#58a086}
+#bars span:nth-child(3){background:#d69e55}
+#bars span:nth-child(4){background:#a94b34}
+.sub{margin:10px 0 16px}
+.note{margin-top:10px}
+.selected strong{color:var(--accent)}
+.stack>div+div{margin-top:20px}
+.caption{border-left:3px solid var(--accent);padding-left:12px}
+.scroll{overflow-x:auto}
+code{font:13px var(--mono);overflow-wrap:anywhere}
+details{margin-top:10px}
+summary{text-decoration:underline;text-underline-offset:4px}
+footer{padding-top:20px}
+@media(max-width:850px){.lead,.deck{grid-template-columns:1fr;gap:21px}figure{width:min(100%,550px);margin:auto}.lead p{max-width:none}header{gap:5px}.pairs{gap:11px}section{padding:19px 0}.deck>div{min-width:0}.promo{margin-top:9px}}
+@media(max-width:520px){table,th,table button{font-size:12px}td,th{padding:6px 3px}.panel{padding:13px 10px}body{font-size:14px}.lead .pairs{gap:14px}.tool{gap:6px}button,select{padding:6px 10px}main{padding-top:10px}.triptych{gap:6px}nav{gap:12px}h2{font-size:22px}}
+#checks h2{margin-bottom:14px}#panelTests,#virtuals,#checks .deck{margin-top:19px}
+#dense{margin-top:12px}#checks .deck{margin-bottom:20px}
+@media(max-width:640px){
+ #sim,#measured,#dense,#sim tbody,#measured tbody,#dense tbody{display:block}
+ #sim thead,#measured thead,#dense thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #sim tr,#measured tr,#dense tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule);padding:6px 0 9px;column-gap:12px}
+ #sim td,#measured td,#dense td{display:flex;align-items:center;justify-content:space-between;gap:4px;vertical-align:baseline;border:0;padding:3px 0}
+ :is(#sim,#measured,#dense) td:first-child{grid-column:1/-1;font-weight:600;font-size:14px}
+ :is(#sim,#measured,#dense) td:not(:first-child)::before{content:attr(data-label);color:var(--gray);font-size:11px;text-align:left}
+ #sim td:nth-child(6),#dense td:nth-child(2){grid-column:1/-1}
+ #sim td:nth-child(7){grid-column:1/-1}
+}
+@media(max-width:380px){#sim tr,#measured tr,#dense tr{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><b><strong>GJ</strong>字形復元の実験帳</b><nav><a href="index.html">文選の実物比較</a><a href="#budget">入力枚数</a><a href="#checks">描画試験</a><a href="#bunsen">文選の修正案</a><a href="#kage">筆画の復元</a></nav></header>
+<section class="lead">
+<div><h1>小さな点を残す。</h1>
+<div class="promo" id="totals"></div>
+<p id="intro"></p>
+<div class="pairs"><a class="button" id="proof">全字を比較する　→</a><a id="reading" href="board-reading/index.html">文選の修正案を見る</a></div>
+<p class="note" id="split"></p></div>
+<figure>
+<div class="spread"><div class="tools"><a id="example"></a><span class="k">24 px</span></div>
+<div class="tools"><button id="prev" aria-label="前の文字">←</button><span class="k" id="place"></span><button id="next" aria-label="次の文字">→</button></div></div>
+<div class="triptych"><div><canvas width="24" height="24" aria-label="原字"></canvas><small>原字</small></div><div><canvas width="24" height="24" aria-label="元画像1枚"></canvas><small>512px 1枚</small></div><div><canvas width="24" height="24" aria-label="追加後"></canvas><small>画像追加後</small></div></div>
+<figcaption>FreeTypeで描画した二値画像を拡大。<b class="positive">緑は加わった墨</b>、<b style="color:var(--warm)">赤は取り除いた墨</b>です。</figcaption>
+</figure></section>
+<section id="budget">
+<div class="spread"><h2><span class="num">01</span>追加する画像を選ぶ</h2><label>対象　<select id="group"></select></label></div>
+<p class="note">全字の512px画像を起点に、点や穴の形が変わりそうな字とサイズをモデルで選びます。枚数を選ぶと内訳が変わります。</p>
+<div class="deck"><div>
+<table id="table"><thead><tr><th>追加 / 字</th><th>5サイズ一致</th><th>一致率</th><th>追加画素</th></tr></thead><tbody></tbody></table>
+<p class="note">追加枚数は全体の平均です。「24px固定」だけは全字に同じ大きさを1枚ずつ追加。追加画素は512px画像の合計に対する比率です。</p>
+</div><div class="panel" aria-live="polite">
+<div class="spread"><div id="outcome"></div><div id="plus"></div></div>
+<div class="note" id="request"></div><div id="bars"></div>
+<table id="sizes"><thead><tr><th>サイズ</th><th>追加枚数</th><th>構造差のある字</th><th>欠落</th></tr></thead><tbody></tbody></table>
+<p id="native" class="note"></p>
+</div></div>
+<details><summary>一致の数え方とデータ分割</summary>
+<p class="note">濃度128以上の墨を8近傍、白い穴を4近傍で分け、対応する各領域が互いに面積の半分を超えて重なるかを判定。枠外へのはみ出しも検査します。5サイズすべてを通った字を1回だけ数えます。欠落は独立した墨の消失数です。濃淡や輪郭までの完全一致を意味しません。</p>
+<p class="note">同一書体はacgjmの別の既知字です。同じ輪郭を除いて分けています。GJと先に測ったグループの失敗例は設計の検討に使いました。画像はヒンティングを外し、同じ原点と字面で描画しました。紙面のスキャンや別書体には個別の検証が必要です。</p></details>
+</section>
+<section id="checks"><h2><span class="num">02</span>描画条件を変えたら</h2>
+<div class="spread"><h3>13サイズでの復元</h3><label>対象　<select id="scaleGroup"></select></label></div>
+<div id="virtuals"><h3>512pxの画像1枚から推定</h3>
+<p class="note sub">元画像からほかの12サイズの濃度を予測し、確信度によって補正する範囲を変えました。表は生成したOTFを再描画して判定した結果です。</p>
+<div class="scroll"><table id="sim"><thead><tr><th>補正範囲</th><th>13サイズ一致</th><th>改善</th><th>悪化</th><th>欠落</th><th>5サイズでの悪化</th><th>512px IoU</th></tr></thead><tbody></tbody></table></div>
+<p class="note sub" id="caution"></p></div>
+<div id="panelTests"><h3>追加画像を指定できる場合</h3>
+<p class="note sub">512pxから出発し、16〜256pxの画像を字ごとに追加。書き出したOTFを使い、入力しなかったサイズも含めて判定しています。枚数指定は取得する画像の総数、画素指定は追加画像の画素数の合計を制限します。「画素指定 4枚分」では、固定4枚と同じ総画素数を上限にしています。</p>
+<div class="scroll"><table id="measured"><thead><tr><th>選択方法</th><th>平均追加</th><th>追加画素</th><th>入力分で一致</th><th>13サイズ一致</th><th>墨の欠落</th><th>512px IoU</th></tr></thead><tbody></tbody></table></div>
+<div class="sub" id="gallery"></div>
+<p class="sub note">検証用の330字は選び方の調整にも使用。同一書体 A・D・E はそれぞれ別の1,024字です。通常は1字の512px IoU低下を0.15ポイントに制限し、解けない場合のみ0.30ポイントまで許容しています。表のリンクは評価記録です。</p></div>
+<div class="deck">
+<div><h3>入力に使えないサイズで照合</h3><p class="note sub">各行に含まれるすべてのサイズで構造が一致した字数。各行を開くと検査した大きさが分かります。</p>
+<table id="other"><thead><tr><th>検査範囲</th><th>1枚</th><th>追加後</th><th>差</th></tr></thead><tbody></tbody></table>
+<p class="note" id="extraStatus"></p></div>
+<div><h3>ブラウザと拡大描画</h3>
+<p class="note sub">Chromeの24・48・128pxは3サイズの構造一致字数。拡大はFreeTypeで16〜2,048pxの全整数サイズを描画し、処理エラーを検出します。</p>
+<table id="exports"><thead><tr><th>試作版</th><th>Chrome</th><th>拡大</th><th>輪郭</th></tr></thead><tbody></tbody></table>
+<p class="note">輪郭は曲線の自己交差や接触などの検出字数です。均等に分割した検査と、端点付近を細かく調べた検査を併記しています。拡大の合格は原字との一致を保証しません。</p></div>
+</div>
+<h3>13枚を使う場合と、Chromeの画像も加える場合</h3>
+<p class="note sub">Web向けはChromeで取得した3枚も入力に含みます。入力外の9サイズは35・43・51・71・83・103・139・157・203pxです。</p>
+<div class="scroll"><table id="dense"><thead><tr><th>試作版</th><th>13サイズ一致</th><th>入力外の9サイズ</th><th>512px IoU</th></tr></thead><tbody></tbody></table></div>
+<p class="note">小サイズ用の試作では、印刷用で残る1字の差を縮める代わりに、拡大時に切り込みが生じます。<a id="cutLink" href="optical-review/index.html" hidden>GJ007638の違いを確認　→</a></p>
+</section>
+<section id="bunsen"><div class="spread"><h2><span class="num">03</span>文選の修正と部品化</h2><a href="board-reading/index.html">修正箇所を比較　→</a></div>
+<p id="draft" class="sub note"></p>
+<div class="deck"><div>
+<div class="spread"><h3>現行カタログとの比較</h3><label>区分　<select id="division"><option value="all">全字</option><option value="regular">一般</option><option value="cursive">崩し字候補</option></select></label></div>
+<table id="catalogue"><thead><tr><th>項目</th><th>現行</th><th>修正案</th></tr></thead><tbody></tbody></table>
+<p class="note">GJ-2026-12-21.2を同一条件で再集計。警告、分断、結合は発生件数です。</p></div>
+<div>
+<div class="spread"><h3>7軸の品質評価</h3><label>書体　<select id="style"><option value="mincho">文選明朝</option><option value="gothic">文選ゴシック</option></select></label></div>
+<table id="scores"><thead><tr><th>全字の評価</th><th>現行</th><th>修正案</th></tr></thead><tbody></tbody></table>
+<p class="note">部品の導入前後で明朝300・400・700とゴシック400のOTFがバイト単位で一致。<a href="combined-reading/draft.json">差分と検証記録</a></p></div></div></section>
+<section id="kage"><div class="spread"><h2><span class="num">04</span>点と曲線を復元する試験</h2>
+<label>再描画　<select id="weight"><option value="400">明朝 400</option><option value="300">明朝 300</option><option value="700">明朝 700</option><option value="gothic">ゴシック 400</option></select></label></div>
+<p class="note sub" id="method"></p><div class="scroll"><table id="curves"><thead><tr><th>推定方法</th><th>構造一致</th><th>改善</th><th>悪化</th><th>正常例の変更</th><th>正常例の悪化</th></tr></thead><tbody></tbody></table></div>
+<p class="note">既知の筆画を直線に置き換えた人工課題です。改善・悪化は4サイズ判定の変化を表します。実際のGJに同じ精度で適用できるかは別途検証が必要です。</p>
+</section>
+<footer>ローカルの研究用見本。仮の私用領域を使っています。公開カタログへの変更はありません。<a href="#">先頭へ ↑</a></footer>
+<noscript>実験データの表示にはJavaScriptが必要です。</noscript>
+</main>
+<script>
+const report=@@DATA@@;
+const el=id=>document.getElementById(id), f=n=>n.toLocaleString("ja-JP");
+const put=(k,v)=>{el(k).textContent=v};
+const add=(parent,type,value)=>{const e=document.createElement(type);parent.append(e);if(value!=null)e.textContent=value;return e};
+const clear=id=>{const d=el(id).tBodies[0];d.replaceChildren();return d};
+const line=(body,a)=>{
+ const r=add(body,"tr"),head=body.closest("table").tHead.rows[0];
+ for(const [i,value] of a.entries())add(r,"td",value).dataset.label=head.cells[i].textContent;
+ return r;
+};
+const groups=report.groups, all=groups.all;
+const page="proof-"+report.active+"/index.html";
+el("proof").href=page;
+el("totals").append(f(all.before)+" → ");
+add(el("totals"),"b",f(all.after));
+add(el("totals"),"small"," / "+f(all.n)+" 字");
+put("intro","5サイズで点や穴の構造が一致した字数です。512pxの画像に必要なサイズを追加して、"+f(all.recovered)+"字が改善し、"+all.regressed+"字が悪化しました。");
+const detail=(key,title)=>{const a=groups[key];return title+" "+f(a.before)+" → "+f(a.after)+" / "+f(a.n)};
+put("split",detail("regular","一般")+"　"+detail("cursive","崩し字候補"));
+let cursor=0;
+function example(delta) {
+  cursor=(cursor+delta+report.cases.length)%report.cases.length;
+  const v=report.cases[cursor], area=576;
+  put("example",v.id);
+  el("example").href=page+"#"+v.id;
+  put("place",(cursor+1)+" / "+report.cases.length);
+  document.querySelectorAll("canvas").forEach((c,i)=>{
+    const ctx=c.getContext("2d");ctx.clearRect(0,0,24,24);
+    for(let j=0;j<area;j++){
+      const v1=v.ink[i*area+j];
+      ctx.fillStyle=i===2&&v1!==v.ink[area+j]?(v1?"#007959":"#b84924"):v1?"#1d2426":"white";
+      ctx.fillRect(j%24,Math.floor(j/24),1,1);
+    }
+  });
+}
+el("prev").onclick=()=>example(-1);el("next").onclick=()=>example(1);example(0);
+const choices={peer1:"追加なし",q025:"＋0.25 枚",q050:"＋0.5 枚",q100:"＋1 枚",q125:"＋1.25 枚",q150:"＋1.5 枚",fixed24:"24px固定"};
+for(const [key,item] of Object.entries(report.choices)){const e=add(el("group"),"option",item.name);e.value=key}
+let selected="q125";
+function choose(key) {
+  const opt=report.choices[el("group").value].rows;
+  selected=opt[key]?key:"q125";
+  const data=opt[selected];
+  for(const row of el("table").querySelectorAll("[data-choice]")){
+    const active=row.dataset.choice===selected;
+    row.classList.toggle("selected",active);
+    row.querySelector("button").setAttribute("aria-pressed",String(active));
+  }
+  const extra=data.five-opt.peer1.five;
+  put("outcome",f(data.five)+" / "+f(data.n));
+  put("plus","1枚入力から "+(extra>0?"＋":"")+f(extra)+" 字");
+  const total=data.requests.reduce((a,b)=>a+b,0);
+  put("request","追加 "+f(total)+" 枚　　"+f(data.pixels)+" 画素");
+  const bars=el("bars"); bars.replaceChildren();
+  for(const n of data.requests){let s=add(bars,"span");s.style.width=(total?n/total*100:0)+"%"}
+  const tb=clear("sizes");
+  [24,48,128,256,512].forEach((s,i)=>line(tb,[s+"px",i===4?"入力":f(data.requests[i]),f(data.misses[i]),f(data.lost[i])]));
+  put("native","512pxの平均濃度IoU　"+data.native.toFixed(6));
+}
+function cohort(){
+  const body=clear("table"),opt=report.choices[el("group").value].rows;
+  for(const [key,data] of Object.entries(opt)){
+    const pct=100*data.five/data.n;
+    const r=line(body,["",f(data.five),pct.toFixed(2)+"%",(100*data.pixels/(512*512*data.n)).toFixed(2)+"%"]);
+    r.dataset.choice=key;
+    add(r.firstChild,"button",choices[key]);
+    r.onclick=()=>choose(key);
+  }
+  choose(selected);
+}
+el("group").onchange=cohort;cohort();
+const broad=clear("other");
+for(const [i,item] of Object.values(report.extra).entries()){
+  const [a,b]=item.scores;
+  const tr=line(broad,["",f(a),f(b),(b>a?"+":"")+f(b-a)]);
+  const d=add(tr.firstChild,"details");d.style.margin="0";
+  add(d,"summary",String.fromCharCode(65+i)+"  ・ "+item.sizes.length+"サイズ");
+  add(d,"small",item.sizes.join(" / ")+" px");
+}
+put("extraStatus","全2,709字で評価。"+(report.comparison==="bridge125"?"この表は拡大用の修正前の値です。":"拡大用の修正を含む値です。"));
+const titles={peer1:"512px 1枚",bridge125:"選択追加",safe125:"選択追加・拡大対応",clean125:"選択追加・輪郭",edge125:"選択追加・端点補正",print13:"13枚・初版",solid13:"13枚・印刷用",optical13:"13枚・小サイズ用",print16:"Web向け",web16:"Web向け・反復",refit16:"Web向け・細分割",webcut16:"Web向け・輪郭修正",pulse16:"Web向け・微調整",tuned16:"Web向け・端点補正",detail13:"13枚・局所補正"};
+const percent=value=>(value*100).toFixed(4)+"%";
+const dense=clear("dense"),measured=clear("measured");
+el("cutLink").hidden=!report.optical;
+const parts=new Set([...report.measurements,...report.virtuals].map(t=>t.part));
+for(const key of ["gj","independent","reserve","sealed","validation"]){
+  if(parts.has(key))add(el("scaleGroup"),"option",report.choices[key]?.name??(key==="validation"?"検証用 330字":key)).value=key;
+}
+function showScales(){
+ const key=el("scaleGroup").value, sim=clear("sim");
+ const visible=report.measurements.filter(t=>t.part===key);
+ const only=report.virtuals.filter(t=>t.part===key);
+ el("panelTests").hidden=!visible.length;el("virtuals").hidden=!only.length;
+ measured.replaceChildren();
+ const gallery=el("gallery");
+ gallery.replaceChildren();
+ if(key==="gj")for(const [label,item] of Object.entries(report.panels)){
+   const line=add(gallery,"p","");
+   const title=label==="adaptive"?"同じ枚数":"同じ画素上限";
+   add(line,"a","固定4枚と"+title+"で比較").href=item.file;
+   const p=item.counts;
+   add(line,"span","　改善 "+f(p.gains)+" 字、悪化 "+f(p.losses)+" 字、両方に差 "+f(p.both)+" 字");
+ }
+ gallery.hidden=!gallery.childElementCount;
+ for(const t of visible){
+   const ratio=(t.pixels/t.n/512**2*100).toFixed(2)+"%";
+   const mode={adaptive:"枚数指定",fixed:"固定",pixels:"画素指定"}[t.policy];
+   const text=mode+" "+t.budget+(t.policy==="pixels"?"枚分":"枚");
+   const row=line(measured,["",(t.count/t.n).toFixed(2)+"枚",ratio,f(t.observed),f(t.all)+" / "+f(t.n),f(t.lost),percent(t.native)]);
+   add(row.firstChild,"a",text).href=t.report;
+ }
+ for(const t of only){
+   const text={reserve:"高確信のみ",robust:"中間",mean:"広く適用"}[t.recipe];
+   const row=line(sim,["",f(t.after)+" / "+f(t.n),f(t.improved),f(t.worse),f(t.lost),f(t.five_lost),percent(t.native)]);
+   add(row.firstChild,"a",text).href=t.report;
+ }
+ if(only.length) put("caution","補正前の13サイズ一致は "+f(only[0].before)+" 字、独立した墨の欠落は "+f(only[0].old_lost)+" 字。5サイズは24・48・128・256・512pxです。");
+}
+el("scaleGroup").onchange=showScales;showScales();
+const targets=clear("exports");
+for(const item of report.audit){
+  const g=item.geometry;
+  const geometry=[g.uniform,g.endpoints].map(x=>x?f(x.issues):"—").join(" / ");
+  const row=line(targets,["",item.browser===null?"未測定":f(item.browser),item.verified?"合格":item.zoom===null?"未確認":item.zoom+" 字に異常",geometry]);
+  const url="proof-"+item.name+"/index.html";
+  add(row.firstChild,"a",titles[item.name]).href=url;
+  if(item.dense){
+    const x=item.dense;
+    const record=line(dense,["",f(x.acquired),x.extra.external==null?"—":f(x.extra.external),percent(x.native)]);
+    add(record.firstChild,"a",titles[item.name]).href=url;
+  }
+}
+const counts=report.draft.counts;
+put("draft","点や画の修正 "+counts.adjustments+" 字と、繰り返す筆画を共通部品にまとめた "+counts.factored+" 字を合わせた案です。両方を含む "+counts.overlap+" 字を一度だけ数え、計 "+counts.changed+" 字が変わります。");
+function drafts(){
+  const d=report.draft, style=el("style").value, k=el("division").value;
+  const aa=d.before[k].legacy, bb=d.after[k].legacy, body=clear("catalogue");
+  const fields={with_component:"部品を持つ字",components:"部品参照数",unnecessary_flatten:"直書きの警告",direct_strokes:"直書き画数",p0_count:"P0",p1_count:"P1",breaks:"分断",joins:"結合",iou:"128px IoU"};
+  for(const [key,label] of Object.entries(fields))line(body,[label,...[aa,bb].map(x=>key==="iou"?x[key].toFixed(6):f(x[key]))]);
+  const scores=clear("scores"),names={structure:"構造",legibility:"可読性",color_balance:"黒み",consistency:"一貫性",typesetting:"組版",outline_hygiene:"輪郭品質",kage_craft:"KAGE 構造"};
+  const values=[d.before.axes[style],d.after.axes[style]];
+  line(scores,["総合",...values.map(x=>x.overall.toFixed(2))]).classList.add("selected");
+  for(const [key,label] of Object.entries(names))line(scores,[label,...values.map(x=>x.scores[key].toFixed(2))]);
+}
+el("style").onchange=drafts;el("division").onchange=drafts;drafts();
+function curves(){
+  const body=clear("curves"),key=el("weight").value;
+  const titles={"forest-geometry-0":"座標のみ","shape-paired-0":"画像のニューラルネット","forest-paired-0":"画像と決定木","reranked-top":"再描画・単一候補",reranked:"再描画・混合","reranked-gated":"再描画・候補を切り替え"};
+  const baseline=Object.values(report.models)[0][key];
+  put("method","別の既知字で "+f(baseline.positive)+" 画を復元する試験。修正前に "+f(baseline.before.pass)+" 件が一致しました。正常な "+f(baseline.controls)+" 画も混ぜ、不要な修正を調べました。");
+  for(const [name,data] of Object.entries(report.models)){
+    const x=data[key];
+    line(body,[titles[name],f(x.after.pass),f(x.recovered),f(x.regressed),f(x.changed_controls),f(x.damaged_controls)]);
+  }
+}
+el("weight").onchange=curves;curves();
+</script>
+</body></html>

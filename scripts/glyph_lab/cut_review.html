@@ -1,0 +1,78 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GJ007638　小サイズ用と印刷用の字形</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f6f0;color:#202e30;margin:0 auto;max-width:1260px;padding:24px 4vw;font:15px/1.8 system-ui,sans-serif}
+a{color:#006b54;text-underline-offset:.2em}header,nav,.modes{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{border-top:4px solid;border-bottom:1px solid #c8d1c9;padding:14px 0;color:#243537;font:600 14px monospace}
+h1{margin:.8em 0 .15em;font:600 clamp(22px,3vw,34px)/1.55 serif}h1 span{color:#ab4725}
+p{margin:5px 0 16px;max-width:65em}
+nav{gap:5px;justify-content:flex-start}button{color:inherit;font:500 15px monospace;cursor:pointer;background:#fff;border:1px solid #afbbb2;border-radius:4px;padding:9px 13px}
+button[aria-pressed=true]{background:#1f3132;color:white;border-color:#1f3132}
+button:focus-visible,label:focus-within{outline:3px solid #008463;outline-offset:2px}
+.modes{justify-content:flex-start;gap:20px;margin-top:14px}label{cursor:pointer}input{accent-color:#00654a}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+figure{margin:12px 0 0}figure b{font-size:16px}
+canvas{width:100%;background:white;height:auto;display:block;margin:7px 0;image-rendering:pixelated;border:1px solid #c2cdca}
+figure output{font-size:14px;font-weight:600}figure small{display:block;font:14px/1.6 monospace;color:#596165}
+em{font-style:normal;color:#99603d}.yes{color:#00654a}.no{color:#b03212}
+aside{border-top:1px solid #b2bbb9;margin-top:20px;padding-top:12px;font-size:14px}aside a{margin-right:1.6em}
+#key{font-size:13px}footer{color:#516164;font-size:13px;margin-top:15px}
+@media(max-width:710px){body{padding:14px}nav{gap:4px}section{gap:6px}button{padding:8px;font-size:14px}figure b,figure output,figure small{font-size:12px}.modes{gap:12px}figure small{overflow-wrap:anywhere}}
+</style>
+<header><a href="../index.html#checks">← 字形復元の実験帳</a><strong>GJ007638</strong></header>
+<main><h1>小さな字で生じる<span>隙間の違い</span></h1>
+<p>印刷用は16・20・28・40・64pxで原字と墨のつながり方が変わります。小サイズ用は13サイズすべてで構造が一致します。512pxで左側の横画と点の形を見比べてください。</p>
+<nav aria-label="描画サイズ"></nav>
+<div class="modes"><label><input id="binary" type="checkbox">二値化</label>
+<label><input id="delta" type="checkbox" checked>原字との差</label><label><input id="zoom" type="checkbox">左側を拡大</label>
+<div id="key"><b class="yes">緑</b> 墨の増加　<b class="no">赤</b> 墨の減少</div></div>
+<section></section>
+<aside><p id="status" aria-live="polite"></p>
+<a href="../proof-solid13/index.html">印刷用の全字を見る</a>
+<a href="../proof-optical13/index.html">小サイズ用の全字を見る</a></aside></main>
+<footer>原字はacgjm、試作の2列はOTFからFreeTypeで同じ条件で描画しました。構造は濃度128以上の連結成分と穴の対応で判定し、IoUは濃淡を含む全面で計算しています。ローカルでの検証用です。</footer>
+<script>
+const data=@@DATA@@;
+const byId=id=>document.getElementById(id);
+const add=(e,tag,text)=>{const c=document.createElement(tag);if(text)c.textContent=text;e.append(c);return c};
+const figures=["原字","印刷用","小サイズ用"].map(title=>{
+ const f=add(document.querySelector("section"),"figure");
+ add(f,"b",title);const c=add(f,"canvas");c.setAttribute("aria-label",title);
+ return [c,add(f,"output"),add(f,"small")];
+});
+let current=512;
+const controls=Object.keys(data).map(value=>{
+ const b=add(document.querySelector("nav"),"button",value+"px");b.onclick=()=>{current=+value;draw()};return b;
+});
+function draw(){
+ const n=current,binary=byId("binary").checked,delta=byId("delta").checked,zoom=byId("zoom").checked;
+ for(const b of controls)b.setAttribute("aria-pressed",String(parseInt(b.textContent,10)===n));
+ byId("key").hidden=!delta;
+ const tiles=data[n].map(t=>atob(t.ink));
+ const side=zoom?Math.round(n*.358):n,ox=zoom?Math.floor(n*.10):0,oy=zoom?Math.floor(n*.26):0;
+ const sample=(t,i)=>binary?(t.charCodeAt(i)>=128?255:0):t.charCodeAt(i);
+ for(const [j,[c,output,small]] of figures.entries()){
+   c.width=side;c.height=side;
+   const ctx=c.getContext("2d"),img=ctx.createImageData(side,side);
+   for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+     const i=(oy+y)*n+ox+x,q=sample(tiles[j],i),v=255-q;
+     const change=delta?q-sample(tiles[0],i):0;
+     const ink=change>0?[0,143,94]:[205,56,23],a=Math.min(1,Math.abs(change)/110);
+     const start=(y*side+x)*4;
+     for(let d=0;d<3;d++)img.data[start+d]=v+(ink[d]-v)*a;
+     img.data[start+3]=255;
+   }
+   ctx.putImageData(img,0,0);
+   const m=data[n][j].stats;
+   output.textContent=j===0?"比較基準":m.changed?"構造に差":"構造一致";
+   output.className=j===0?"":m.changed?"no":"yes";
+   small.textContent=j===0?n+" × "+n+" px":"IoU "+(m.iou*100).toFixed(3)+"%";
+ }
+ const key=figures.length-1;
+ const gap=(data[n][1].stats.iou-data[n][key].stats.iou)*100;
+ byId("status").textContent=n+"pxでの濃度IoUは小サイズ用が印刷用に比べて"+(Math.abs(gap)<.0005?"同じです。":Math.abs(gap).toFixed(3)+"ポイント"+(gap>0?"低くなります。":"高くなります。"))+" 二値化や拡大を切り替えても数値は同じです。";
+}
+for(const e of document.querySelectorAll("input"))e.onchange=draw;
+draw();
+</script></html>

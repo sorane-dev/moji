@@ -1,5 +1,7 @@
 # Pure Rust KAGE AI エンジンと Web エディター
 
+文選箱ではKAGEの作字プリセットを「文選KAGE明朝」「文選KAGEゴシック」と表示します。以下の過去の記録は当時の表記です。[可変フォントの名称と作り方](../scripts/glyph_lab/FAMILIES.md)
+
 このドキュメントでは、`moji` における **クリーンルーム実装の Pure Rust KAGE エンジン**、**Pure Rust AI KAGE 導出エンジン**（[Burn](https://burn.dev/) + 構造解析のハイブリッド構成）、および **Leptos WASM 製の Web 版 KAGE エディター** の設計と検証結果をまとめています。
 
 > **クリーンルーム設計とコア統合**

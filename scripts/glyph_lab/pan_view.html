@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文選のウェイト見本 ｜ 字形比較</title>
+<link rel="stylesheet" href="pan_view.css">
+<link rel="icon" href="data:,">
+<script src="pan_view.js" defer></script>
+</head>
+<body>
+<header><div class="bar frame">
+  <div class="identity"><strong>文選</strong><span>書体見本</span><span class="tag">ローカル試作</span></div>
+  <nav><a id="textNav" href="text/" hidden>組版見本</a><a id="compareNav" href="?mj=1" hidden>MJの字母比較</a><a href="../?cohort=acgjm_ai&amp;view=weights">フィットギャップ</a><a id="sourceNav" href="#notes">出典と検証</a></nav>
+</div></header>
+<main class="frame" data-busy="1">
+  <div id="load" role="status">字形の索引を読み込んでいます…</div>
+  <div id="content" hidden>
+    <section class="toolbar">
+      <form id="form">
+        <label for="query">見本の文字列</label>
+        <div class="field">
+          <input id="query" autocomplete="off" maxlength="240" spellcheck="false" placeholder="文字、MJ番号、GJ番号、U+…">
+          <button type="submit" class="ink">表示</button>
+        </div>
+      </form>
+      <div class="samples" id="presets" aria-label="見本を選択"></div>
+    </section>
+    <div id="comparisonHelp" hidden></div>
+    <div class="alert" id="alert" role="alert" hidden></div>
+    <section id="stage" aria-label="組み見本" class="card">
+      <div class="stage-head">
+        <div id="styles" class="tabs" role="group" aria-label="書体"></div>
+        <div class="tools">
+          <label id="masterBox" hidden>明朝MJ
+            <select id="master" aria-label="明朝MJの字母">
+              <option value="Kage">KAGE版</option>
+              <option value="Blend">Noto併用版</option>
+              <option value="Reference">IPAmj試作</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="vs">配布版と比較</label>
+          <label><input type="checkbox" id="grid">字枠</label>
+          <label><input type="checkbox" id="vertical">縦組</label></div>
+      </div>
+      <div id="strips" tabindex="0" aria-label="太さが変わる見本。字を選ぶと下で拡大します"></div>
+      <div class="sliders">
+        <div class="parameter"><div class="label"><label for="weight">太さ</label><output id="wValue" for="weight">400</output></div>
+          <div><input id="weight" type="range" min="300" max="700" step="1" value="400">
+          <div id="marks" aria-label="ウェイトを選択"></div></div>
+        </div>
+        <div class="parameter"><div class="label"><label for="size">文字サイズ</label><output id="sizeValue" for="size">96 px</output></div>
+          <input id="size" type="range" min="16" max="196" step="2" value="96">
+        </div>
+      </div>
+    </section>
+    <section id="detail" class="card" aria-label="選択した字のウェイト比較">
+      <div class="focus">
+        <div class="caption">選択中の字形</div>
+        <h1 id="identity"></h1>
+        <div class="codes" id="codes"></div>
+        <div id="chooseVariant" hidden><label for="variant">同じ文字の異体字</label><select id="variant"></select></div>
+        <div class="actions">
+          <button id="back" aria-label="前の字">←</button><button id="forward" aria-label="次の字">→</button>
+          <button id="copy">文字をコピー</button>
+        </div>
+        <div id="copied" role="status"></div>
+      </div>
+      <div id="matrix">
+        <div class="heads" id="headings"></div>
+        <div id="series"></div>
+      </div>
+      <div id="reading"></div>
+    </section>
+    <section id="catalog">
+      <div class="catalog-heading">
+        <div><h2>収録字から選ぶ</h2><div id="coverage" class="muted"></div></div>
+        <div class="group-control">
+          <div class="tabs" id="groups" aria-label="収録面"></div>
+          <select id="filter" aria-label="一覧の絞り込み">
+            <option value="all">収録順</option>
+            <option value="variants">異体字セレクタあり</option>
+            <option value="vertical">縦書き専用</option>
+            <option value="reference">原字から復元</option>
+            <option value="release">配布版から復元</option>
+            <option value="transfer">書体変換</option>
+            <option value="low">一致度の低い順</option>
+            <option value="small">内白差あり　24 px</option>
+            <option value="large">内白差あり　128 px</option>
+          </select>
+        </div>
+      </div>
+      <div id="tiles" aria-label="収録字の一覧"></div>
+      <div class="pager"><button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button></div>
+    </section>
+    <details id="notes">
+      <summary>見本の読み方・出典・フォントファイル</summary>
+      <div class="method">
+        <div>
+          <h3>試作と配布版</h3>
+          <p id="status"></p>
+          <p id="explainWeights">文字を選ぶと、同じ字形の5段階を比較できます。見本は可変フォントの輪郭をそのまま使い、字形ごとに呼び出しています。縦組では収録された縦用字形に切り替えます。</p>
+          <p>比較対象は文選 v0.9.0 の可変版です。収録順には空白と縦書き字形も含みます。試作のウェイト範囲は300〜700で、400が標準です。</p>
+        </div>
+        <div>
+          <h3>数値の意味</h3>
+          <p id="explainMeasure">一致度は標準400を128 pxで描いたときの原字との重なり（IoU）です。数値は従来のKAGE監査値と試作の実測値を示します。内白は線に囲まれた空間の数です。</p>
+          <p id="explainLimits">同じ原字から復元した結果を測っています。太さの推定精度や、字形の正しさそのものを示す数値ではありません。比較対象のない字は数値を表示しません。</p>
+        </div>
+        <div>
+          <h3>原字と利用範囲</h3>
+          <p id="explainSources">明朝はIPAmj明朝、追加文字行政事務標準明朝、Noto Serif CJK JP、ゴシックはNoto Sans CJK JPなどを参照し、対応のない字には文選 v0.9.0 の字形を使用しました。出典は選択した字形ごとに表示します。</p>
+          <p>IPAmj明朝由来の明朝MJは別管理の検証用です。公開版の置き換えや外部配布は行っていません。</p>
+          <p><a href="https://moji.or.jp/mojikiban/font/" rel="noreferrer">IPAmj</a>　<a href="https://www.digital.go.jp/policies/local_governments/character-specification" rel="noreferrer">デジタル庁</a>　<a href="https://github.com/notofonts/noto-cjk" rel="noreferrer">Noto CJK</a></p>
+          <div id="collections"></div>
+          <div id="packages"></div>
+        </div>
+      </div>
+    </details>
+  </div>
+</main>
+<footer class="frame">文選 書体試作　／　明朝・ゴシック　<span id="network" role="status"></span></footer>
+</body>
+</html>

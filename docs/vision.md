@@ -36,11 +36,11 @@ GlyphWiki で採用された字形版や標準の改訂を取り込み、次の�
 
 GlyphWiki での受理、行政事務標準文字への収録、IVS 登録、Unicode での符号化は、それぞれの手続きで決まる。moji では案件ごとに経路と状態を記録し、正式な収録・登録を確認した版を公開する。組織内での利用は、確認済みのローカル識別子とフォントで進められる。暫定私用コードを割り当てる場合は、対象フォント・版・共有範囲を対応表に記録する。
 
-## 文選明朝・文選ゴシック
+## 文選明朝・文選KAGE明朝・文選KAGEゴシック
 
-既存の Bunsen を土台に、**行政実務で必要な MJ・GJ の字形をオープンな成果として利用できる文選明朝と文選ゴシック**を育てる。IPAmj 明朝と追加文字行政事務標準明朝に依存せず、対象の文字を文書・帳票・Web で表示できることを目標にする。両フォントは、対応関係と字形を検証する参照資料として活用する。
+**行政実務で必要なMJ・GJの字形を、文書や帳票、Webで使えるようにする。** 文選明朝はIPAmj明朝と追加文字行政事務標準明朝の標準字形を生かし、太さを選べるようにした。文選KAGE明朝・文選KAGEゴシックは、KAGEからの作字などで拡張漢字にも対応する。いずれも、利用者が参照用の原版を別途インストールせずに使える。[書体の選び方とライセンス](../scripts/glyph_lab/FAMILIES.md)
 
-- **公開フォント。** 権利と字形を確認できた KAGE 定義から両書体を生成し、対応する符号列・IVS・MJ/GJ 図形名、未収録字、生成条件を版ごとに示す。提供単位は文字集合に合わせて分けられるようにする。OpenType のグリフ数欄は16ビットで、必要な字形数とファイル構成を実測して決める。 [IPAmj明朝](https://moji.or.jp/mojikiban/font/) · [KAGE由来フォントの先例であるJigmo](https://kamichikoichi.github.io/jigmo/) · [OpenTypeのグリフ数仕様](https://learn.microsoft.com/en-us/typography/opentype/spec/maxp)
+- **公開フォント。** 権利と字形を確認できた原資料を使い、対応する符号列・IVS・MJ/GJ図形名、未収録字、生成条件を版ごとに示す。文字集合に合わせて面を分け、OpenTypeのグリフ数の上限に収める。KAGE定義を編集して作字できる範囲も広げる。[IPAmj明朝](https://moji.or.jp/mojikiban/font/) · [KAGE由来フォントの先例であるJigmo](https://kamichikoichi.github.io/jigmo/) · [OpenTypeのグリフ数仕様](https://learn.microsoft.com/en-us/typography/opentype/spec/maxp)
 - **組織フォント。** 公開文選の版と組織内で承認した字形・外字コードを指定し、組織向けの書体名で OTF/TTF や Web 用 WOFF2 を生成する。フォントと一緒に対応表、収録一覧、出典、利用条件、再生成に必要な版を渡す。組織は成果物を持ち出し、他の業務システムでも使える。
 - **置き換えの確認。** 符号・IVS から期待した字形が出ること、未収録字を把握できること、小さい文字や帳票、PDF 出力で識別に必要な差を確認できることを評価する。文選の公開・利用可否と、自治体の標準準拠システムでの正式な利用判断を記録する。 [行政事務標準文字の技術資料](https://www.digital.go.jp/policies/local_governments/character-specification) · [IVSのOpenType対応](https://learn.microsoft.com/en-us/typography/opentype/spec/cmap#format-14-unicode-variation-sequences)
 

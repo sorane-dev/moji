@@ -146,6 +146,8 @@ jobs:
           expected_rev = (
               major + minor * 0.1 + min(patch, 99) * 0.001
               if minor < 10
+              else min(999, 900 + (minor - 9) * 10 + min(patch, 9)) * 0.001
+              if major == 0
               else major + min(minor, 999) * 0.001
           )
 

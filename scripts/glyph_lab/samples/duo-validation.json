@@ -1,0 +1,487 @@
+{
+  "tag": "bunsen-v0.10.0",
+  "font_commit": "8dabd95b95ecca67a1b447a2a24187a57b16b617",
+  "verification_code": "d38484d954a5cf01ceed40cf0fc2260607f6f174",
+  "archive_sha256": {
+    "BunsenMincho-Duo-v0.10.0.zip": "e86c42a83b19e95583b89bfdabdf637a361d597de91308ba15eb7df1208f59fd",
+    "BunsenMincho-Duo-Sources-v0.10.0.zip": "a809e95adf90aab423db75fb60f8a4a913ef7013c45e3f4d299bcca4254cf72b",
+    "Bunsen-Models-v0.10.0.zip": "dfb3da84c6745b42dec473ec30ff2ad503b11e1e9bb6259736a7dfbd4bbbdc08"
+  },
+  "matched_otf_sha256": {
+    "BunsenMincho-GJ.otf": "db4e5bfa4194db384db2c1d85f116bc067cd6c7d0f5ddecd926d6a959955f145",
+    "BunsenMinchoDuo-MJ.otf": "c038f64d2513460a398a6276c34f2d8d5f2af7f565b8f6482063114fa8ba577d",
+    "BunsenMincho-GJ-VF.otf": "852b4d76b7a03e0ef3c30024c2cdb0fb02208ff1889fef91207a432651d8df10",
+    "BunsenMinchoDuo-MJ-VF.otf": "03362d7294f16923fea25b33301aff9c9a8179978668474581c7f1ac5c015f76"
+  },
+  "displacements": {
+    "checkpoint": "3790912529849142eb98c64e10377ceec1721cb4ee6ad2eabc9fffaaea4517d9",
+    "units_per_em": 1000,
+    "weights": [
+      300,
+      500,
+      700
+    ],
+    "wgpu": {
+      "device": "AMD Radeon VII",
+      "blocks": 320,
+      "visible": 61349,
+      "vertices": 15213688,
+      "outputs": 91282128,
+      "maximum": 0.0,
+      "average": 0.0
+    },
+    "flex": {
+      "starts": [
+        0,
+        30720,
+        61248
+      ],
+      "visible": 492,
+      "vertices": 99910,
+      "maximum": 3.0517578125e-05,
+      "average": 1.7051305830433552e-06
+    }
+  },
+  "variant_comparison": {
+    "font": "03362d7294f16923fea25b33301aff9c9a8179978668474581c7f1ac5c015f76",
+    "groups": 5060,
+    "glyphs": 11391,
+    "freetype": [
+      2,
+      13,
+      2
+    ],
+    "measurements": [
+      {
+        "pixels": 24,
+        "weight": 300,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ046074",
+            "MJ046075"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 24,
+        "weight": 400,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ046074",
+            "MJ046075"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 24,
+        "weight": 500,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ046074",
+            "MJ046075"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 24,
+        "weight": 600,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ046074",
+            "MJ046075"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 24,
+        "weight": 700,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ046074",
+            "MJ046075"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 128,
+        "weight": 300,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 128,
+        "weight": 400,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 128,
+        "weight": 500,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 128,
+        "weight": 600,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      },
+      {
+        "pixels": 128,
+        "weight": 700,
+        "same_in_original": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "same_in_both": [
+          [
+            "MJ003782",
+            "MJ003783"
+          ],
+          [
+            "MJ003791",
+            "MJ003792"
+          ],
+          [
+            "MJ037624",
+            "MJ037625"
+          ],
+          [
+            "MJ050234",
+            "MJ050235"
+          ]
+        ],
+        "newly_identical": []
+      }
+    ]
+  }
+}

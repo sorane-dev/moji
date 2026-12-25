@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>「齋」を626点から145点へ ｜ 文選の可変フォントを軽くする</title>
+  <meta name="description" content="文選KAGE明朝の可変OTCを460 MBから124 MBへ。実際の「齋」を重ね、太さと文字サイズを変えて軽量化の影響を確かめます。">
+  <link rel="icon" type="image/svg+xml" href="../mark.svg">
+  <link rel="stylesheet" href="../book.css">
+  <script src="../plates/probes.js" defer></script>
+  <script src="comparison.js" defer></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand" href="../index.html"><span>文</span>文選の書体</a>
+  <nav aria-label="文選"><a href="../weights/index.html">太さの設計</a><a href="./index.html" aria-current="page">輪郭の軽量化</a><a href="../hints/index.html">小さな異体字</a></nav>
+</header>
+<main>
+<article>
+  <header class="opening">
+    <p class="kicker">活字の作り方　02　／　輪郭の軽量化</p>
+    <h1>「齋」を626点から145点へ</h1>
+    <p class="lede">文選KAGE明朝の前身は、1本で460 MBありました。目標は128 MB以下。異体字を含む収録範囲と太さ300〜700を維持して、どこまで削れるでしょうか。まず「齋」の中に残った差を見てみます。</p>
+  </header>
+  <section class="lab comparison" aria-label="軽量化の前後で齋の描画を比較">
+    <div class="toolrow">
+      <div class="segments" id="pixels" role="group" aria-label="実際の描画サイズ">
+        <button>24 px</button><button>48 px</button><button aria-pressed="true">128 px</button><button>256 px</button>
+      </div>
+      <div class="segments" id="weights" role="group" aria-label="太さ">
+        <button>300</button><button>400</button><button>473</button><button aria-pressed="true">500</button><button>600</button><button>700</button>
+      </div>
+    </div>
+    <div class="trio">
+      <figure><canvas width="130" height="130" role="img" aria-label="齋の軽量化前の描画"></canvas><figcaption>旧版<small>三次曲線　626点</small></figcaption></figure>
+      <figure><canvas width="130" height="130" role="img" aria-label="齋の軽量化後の描画"></canvas><figcaption>文選KAGE明朝<small>二次曲線　145点</small></figcaption></figure>
+      <figure><canvas width="130" height="130" role="img" aria-label="軽量化前後で濃さが変わった画素"></canvas><figcaption>差の大きさを5倍<small><span class="ink-old">旧版が濃い</span>・<span class="ink-new">新版が濃い</span></small></figcaption></figure>
+    </div>
+    <div class="toolrow rule" aria-live="polite"><span id="measure">128 px・太さ500</span><span>重なり率　<output class="score" id="score">0.99498</output></span></div>
+    <p class="caption">齋（U+9F4B）、両版のMJ面のGID 30548。FreeTypeで同じ原点にヒントなしで描画し、同じ大きさの枠に拡大・縮小して表示します。右端は濃度差を強調した図です。点数は標準400で制御点を含めて数えました。</p>
+    <p role="status" class="error" id="error"></p>
+    <noscript>サイズごとの比較にはJavaScriptを使います。以下の測定結果はそのまま読めます。</noscript>
+  </section>
+  <div class="reading">
+    <p>128 pxで太さ500を選ぶと、重なり率は約0.995です。24 pxに変えると約0.988になります。違いが出るのは線の縁です。細い線が1画素のどこを通るかで、画面の濃さは変わります。</p>
+    <p>重なり率には、グレースケールのIoUを使いました。2枚の同じ位置の画素を比べ、薄い方のインク量を足した値を、濃い方を足した値で割ります。完全に重なれば1です。この値だけで、姓の異体字を見分けられるかどうかまでは判定できません。</p>
+    <h2>何が460 MBを占めていたか</h2>
+    <p>旧版には、標準の輪郭と太さによる変化を三次ベジェ曲線で記録した <code>CFF2</code> テーブルがあります。明朝のMJ・GJ・EXの3面を足すと、このテーブルだけで約459.3 MB。対応する文字の表や書体名をいくら短くしても、目標には届きません。</p>
+    <div class="measures">
+      <div><span>旧版の明朝</span><strong>460.36 MB</strong><small>v0.10.0</small></div>
+      <div class="after"><span>文選KAGE明朝</span><strong>123.67 MB</strong><small>73.14% 減</small></div>
+    </div>
+    <p>三次曲線は端点のほかに制御点が2つあります。二次曲線には1つです。三次曲線を機械的に二次曲線に変換すると、同じ精度に収めるために細かく分割され、かえって点が増えることがあります。そこで何本の曲線が必要かを、字形ごとに探しました。</p>
+    <h2>1本の輪郭を、複数の太さに合わせる</h2>
+    <p>「齋」の下の細かい画を考えてみます。400の形だけに合わせて点を間引くと、700で隣の画に触れるかもしれません。逆にすべての画を最も複雑な部分に合わせると、ほぼ直線の部分にも無駄な点が残ります。</p>
+    <h3>1　曲線の切れ目を共有する</h3>
+    <p>細い300、標準400、太い700の輪郭を並べ、必要なら500も加えます。対応する位置で同時に切れ目を入れ、どの太さでも点の並びがそろうように二次曲線を当てます。線に垂直な方向のずれを重く扱い、候補を作ります。</p>
+    <h3>2　実際に描いてから、点を動かす</h3>
+    <p>64・128・256 pxで旧版と比較します。曲線が画素の境界を横切る場所で区間を分け、点を少し動かすと画素内の黒い面積がどう変わるかを求めます。ずれが減った変更を残し、同じ閉曲線の中でも対応の取れる区間なら、別の候補の良い部分と入れ替えます。</p>
+    <h3>3　バイト数を測り、必要な字に回す</h3>
+    <p>輪郭の点が同じ数でも、ファイルの大きさは同じになりません。隣の点までの距離が短いと、少ないバイトで表せます。そこで、輪郭の <code>glyf</code> と太さによる変位の <code>gvar</code> に実際に符号化して比べます。どの字に追加の点を使えば、一定容量で大きく形を改善できるかを計算します。</p>
+    <p>閉じた曲線をどの点から記録し始めるか、複数の輪郭をどの順に置くかも試しました。文選KAGE明朝では、順番を変えるだけで414,082バイト減りました。太さによる点の移動も、隣の記録から同じ値を復元できると検査した場合に限って省いています。</p>
+    <h3>4　300と700の途中を検査する</h3>
+    <p>両端で線が離れていても、途中で交差することがあります。太さの区間ごとに輪郭の距離や向きの変化を調べ、判定できない部分は区間を細かく分けます。さらに書き出したOTCを読み直し、太さを1ずつ変えて確認します。問題があれば別の候補を選び、影響を受ける字を再検査します。</p>
+    <p>ゴシックのEX面では、結合記号 U+302A にどの候補でも小さな輪郭の反転が残りました。この1字は標準以外の点の動きを各成分で最大1設計単位だけ調整し、再び検査しました。</p>
+    <h2>さらに小さくする案を見送った理由</h2>
+    <p>同じ候補から容量の配分だけを変える試験をしました。明朝で上限を124.2 MBから120 MBに絞ると、平均の重なり率の差は約0.0006です。しかし文字ごとに見ると、少なくとも一つの太さで0.005以上悪くなったグリフが92個ありました。</p>
+    <table aria-label="採用した容量配分と、さらに削減した試算">
+      <thead><tr><th scope="col">書体</th><th scope="col">配分上限</th><th scope="col">平均IoU</th><th scope="col">0.005以上低下</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">明朝・採用</th><td>124.2 MB</td><td>0.995211</td><td>基準</td></tr>
+        <tr><th scope="row">明朝</th><td>120 MB</td><td>0.994626</td><td>92</td></tr>
+        <tr><th scope="row">ゴシック・採用</th><td>118.5 MB</td><td>0.997400</td><td>基準</td></tr>
+        <tr><th scope="row">ゴシック</th><td>115 MB</td><td>0.997109</td><td>8</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">v0.12.0の候補選択時の試算。配分上限は輪郭の並べ替えや共有などを行う前の値です。低下数は同じ書体の採用案との比較です。</p>
+    <p>人名の資料では、たまたま必要な一字の細部が読めることが大切です。平均のわずかな差だけで判断せず、厳しい側の字にも容量を残しました。</p>
+    <h2>なぜ文選明朝は72 MBなのか</h2>
+    <p>文選明朝には拡張漢字用のEX面がありません。さらに、IPAmj明朝と追加文字行政事務標準明朝には、最初から効率よく整理された二次曲線があります。標準400の座標と制御点を生かし、学習・補正した点の動きだけを移せます。</p>
+    <p>すべての字に500の動きを記録した試作は91.68 MB、すべて補間で済ませた試作は71.05 MBでした。中間で差が目立つMJの4,093グリフとGJの516グリフに500の動きを残し、軽量版を72.31 MBに収めています。</p>
+    <table aria-label="現行の3書体と画面版の設計">
+      <thead><tr><th scope="col">可変OTC</th><th scope="col">1 emの単位数</th><th scope="col">全グリフ</th><th scope="col">容量</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">文選明朝</th><td>2,048</td><td>70,782</td><td>72.31 MB</td></tr>
+        <tr><th scope="row">文選明朝 画面版</th><td>2,048</td><td>70,782</td><td>93.21 MB</td></tr>
+        <tr><th scope="row">文選KAGE明朝</th><td>4,096</td><td>125,895</td><td>123.67 MB</td></tr>
+        <tr><th scope="row">文選KAGEゴシック</th><td>4,096</td><td>125,895</td><td>118.04 MB</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">1 MB＝1,000,000バイト。OTCは複数のフォント面を1ファイルにまとめる形式です。容量はZIPを展開した後の値です。</p>
+    <p>文選明朝の画面版は原版のヒント命令を保った試験版です。軽量版と同じ変位を使います。細い線を画素に合わせる効果は出力サイズや描画ソフトに左右されます。小サイズの読みやすさを判断するときは、上の拡大図に加えて実寸の画面でも確かめてください。</p>
+    <h2>見本の1字と全体の検査を分ける</h2>
+    <p>文選KAGEの各書体では、空白と欠字表示を除いた125,888字形を6ウェイトで旧版と比べました。24 pxの明朝では平均IoUが0.98893、最低が0.93748。ゴシックでは平均0.99304、最低0.93269です。表示する文字や太さで差の出方は変わります。</p>
+    <p>GJ面の9,420字は、初期に比較した2,709字を含めて300から700まで1刻みで比べました。1書体・1サイズで3,777,420通りです。この検査では旧版に近いことを確認できます。ゴシックに変換した字の形そのものが妥当か、異体字の違いを人が読み取れるかは、別に確かめる必要があります。</p>
+    <section class="methods">
+      <h2>比較対象と検証資料</h2>
+      <ul>
+        <li>冒頭は旧Pan-CJK明朝 v0.10.0と、同じ字形番号の文選KAGE明朝を比較しました。軽量化の測定はv0.12.0。名称変更時に輪郭・可変差分・組版データの一致を確認しています。</li>
+        <li><a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/PAN_COMPACT.md">KAGE系2書体の容量別試算・描画検査・再構築手順</a></li>
+        <li><a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/COMPACT.md">文選明朝の原版と軽量版の比較</a>、<a href="https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/HINTING.md">ヒントの有無と実寸での測定</a></li>
+        <li>OpenType仕様の<a href="https://learn.microsoft.com/en-us/typography/opentype/spec/glyf">二次曲線と座標の記録</a>、<a href="https://learn.microsoft.com/en-us/typography/opentype/spec/gvar">点の差分と補間</a></li>
+      </ul>
+    </section>
+    <a class="article-link" href="../hints/index.html"><span class="kicker">次の記事　03</span><strong>12ピクセルで「博」の違いは残るか</strong><span>画面上の線を整えると、異体字の違いが消えることがあります。8,262組の検査から4例を取り出して比べます。</span></a>
+    <a class="article-link" href="../weights/index.html"><span class="kicker">関連する記事　01</span><strong>「口」の横画と縦画は、どれだけ太るか</strong><span>標準の原字から、点の移動量をどう学んだか。</span></a>
+  </div>
+</article>
+</main>
+<footer><a href="../index.html">文選の書体へ</a><a href="https://github.com/sorane-dev/moji">GitHub ↗</a></footer>
+</body>
+</html>

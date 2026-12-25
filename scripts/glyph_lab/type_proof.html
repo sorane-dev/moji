@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文選とGJ明朝　書き出したフォントの比較</title>
+<style>
+:root{color-scheme:light;--paper:#f6f5f0;--ink:#1f292b;--dim:#536365;--rule:#cbd2ce;--accent:#006960;--weak:#e0eee9;--old:#bd481a;--serif:"Noto Serif CJK JP","Yu Mincho",serif;--mono:"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 system-ui,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94%,1130px);margin:auto;padding-bottom:55px}
+header,.spread,nav,.tools,.legend,.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.spread{justify-content:space-between}
+header{border-top:4px solid var(--ink);padding:13px 0;border-bottom:1px solid var(--rule);font-size:14px}
+header b{font:650 22px/1.1 var(--serif);letter-spacing:.2em}
+header .title{gap:16px}
+h1,h2,h3,p,figure{margin:0}
+h1{font:600 clamp(25px,3vw,36px)/1.45 var(--serif);letter-spacing:.02em}
+h2{font:600 22px/1.5 var(--serif)}p{margin:6px 0}
+select,button,input{font:inherit;border:1px solid #a9b4b0;color:inherit;background:white;padding:6px 12px;border-radius:4px;line-height:1.45}
+button,select,summary{cursor:pointer;touch-action:manipulation}
+button:hover,select:hover{border-color:var(--accent);color:var(--accent)}[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);border-color:var(--ink);color:white}
+a{color:var(--accent);text-underline-offset:4px}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #169887;outline-offset:3px}
+small,summary,.note,nav,.legend,.foot{font-size:13px;color:var(--dim)}
+.head{margin:18px 0 13px}
+#code{font:600 16px var(--mono);color:var(--accent)}
+.controls{gap:7px;margin:12px 0}
+.tools{gap:7px;font-size:14px}
+#pos{min-width:78px;text-align:center;font:14px var(--mono)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+figure{border:1px solid var(--rule);background:white;border-radius:3px;overflow:hidden}
+figcaption{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid #e4e8e5;font-size:15px;font-weight:550}
+figcaption small{font-weight:400}
+figure canvas{width:100%;display:block;aspect-ratio:1;margin:0 auto;max-width:344px;height:auto}
+#focus{margin-top:12px;border-left:3px solid var(--accent);padding:1px 0 1px 12px}
+#focus b{padding-right:12px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;background:currentColor;margin-right:5px;border-radius:50%}
+.removed{color:var(--old)}.added{color:var(--accent)}
+#strip{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;background:white;border:1px solid var(--rule);padding:14px 18px;margin-top:9px;overflow:hidden}
+#strip>span{color:var(--dim);font-size:13px}
+#strip div{white-space:nowrap;line-height:1.25;overflow:hidden;font-synthesis:none}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:12px}
+.shelf button{display:flex;align-items:center;flex-direction:column;padding:6px 0}
+.shelf span{font-size:49px;line-height:1.18}
+.shelf small{font:11px/1.6 var(--mono);color:inherit}
+.shelf button[aria-current=true]{background:var(--weak);border:2px solid var(--accent);padding:5px 0}
+section{border-top:1px solid var(--rule);padding-top:16px;margin-top:17px}
+details{margin-top:9px}code{font:13px var(--mono);overflow-wrap:anywhere}
+#status[role=alert]{color:var(--old);padding:15px}
+#status:empty{display:none}
+.foot{border-top:1px solid var(--ink);margin-top:18px;padding:15px 0}
+@media(max-width:820px){.cards{gap:6px}figcaption{padding:6px 8px;font-size:14px}figcaption small{display:none}.legend{gap:7px}main{width:95%}}
+@media(max-width:660px){body{font-size:14px}.cards{grid-template-columns:1fr 1fr}.cards figure:last-child{grid-column:1/-1;display:grid;grid-template-columns:105px auto;align-items:center}.cards figure:last-child figcaption{flex-direction:column;border:0;gap:11px;align-items:flex-start;padding-left:14px}.cards figure:last-child canvas{max-width:230px}.legend{flex-direction:column;align-items:start;gap:6px}header{gap:9px}.head{margin:10px 0}#strip{padding:10px;gap:4px 8px}.spread{gap:7px}.tools,nav{gap:5px}button,select{padding:6px 9px}h2{font-size:19px}.shelf{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}}
+.tabs{margin:16px 0 8px}.tabs button{padding:7px 14px}
+[hidden]{display:none!important}
+#turn{margin-top:15px}
+main{max-width:1280px;width:95%}
+@media(min-width:1100px){.cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.legend{gap:7px;font-size:12px}figcaption{padding:8px 10px}figure:last-child figcaption{gap:5px;font-size:14px}}
+@media(max-width:1099px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cards figure:last-child{grid-column:auto;display:block}.cards figure:last-child figcaption{flex-direction:row;align-items:center;border-bottom:1px solid #e4e8e5;padding:7px 8px}.legend{flex-direction:row;align-items:center}figure canvas,.cards figure:last-child canvas{max-width:276px}}
+@media(max-width:700px){.tabs button{padding:6px 8px}.legend{gap:6px;font-size:11px}.cards figure:last-child figcaption{font-size:0;justify-content:center;gap:0;padding:6px 0;height:37px}.legend span::before{margin-right:2px;width:8px;height:8px}#strip>span{font-size:12px}}
+@media(max-width:370px){.legend{gap:3px;font-size:10px}.tabs{font-size:12px}}
+#check{font-size:13px;color:var(--dim);margin:8px 0 0}
+#check summary{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;color:inherit}
+#check summary:after{content:"サイズ別の内訳 ▾";color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#check[open] summary:after{content:"内訳を閉じる ▴"}
+#level{font-weight:600;color:var(--old)}#level.ok{color:var(--accent)}
+#signals{display:grid;gap:4px;margin-top:6px}
+#signals div{display:grid;grid-template-columns:140px 1fr;padding:3px 6px;background:#fff}
+#shelf button[data-risk] small{color:#9b421b}
+@media(max-width:570px){#signals div{grid-template-columns:auto}#check summary{gap:3px 10px}.tabs{margin-top:10px}.tabs a{font-size:13px}}
+@media(min-width:1100px) and (max-width:1210px){.legend{font-size:11px;gap:4px}.legend span::before{margin-right:2px}.cards figure:last-child figcaption{padding:8px 6px;font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="title"><b>文選</b><span>試作フォントの比較</span></div>
+<nav><a id="variable" href="variable.html" hidden>太さを変えて比較</a><a href="#list">字を選ぶ</a><a href="experiments.html">画像復元の検証</a></nav></header>
+<div class="tools tabs"><button id="manual" aria-pressed="true">文選の修正前後</button><button id="image" aria-pressed="false">画像から復元した書体</button><a id="routes" hidden href="paths.html">直接復元と比較</a><a id="joint" hidden href="joint.html">現行版からの変更</a><a id="trials" hidden href="trials.html">要確認の案も見る</a><a id="previous" hidden href="edits.html">前の修正案を見る</a><a id="starts" hidden href="starts.html">始筆を含む修正案</a><a id="pilot" hidden href="pilot.html">最初の2字</a></div>
+<div class="spread head"><div><h1 id="heading">どの線が変わったか</h1><p id="intro" class="note"></p></div>
+<label id="family" class="tools">書体<select id="face"></select></label></div>
+<div class="spread controls"><div class="tools"><strong id="code"></strong><span id="title"></span></div>
+<div class="tools"><button id="prev" aria-label="前の字">←</button><span id="pos"></span><button id="next" aria-label="次の字">→</button>
+<button id="zoom" aria-pressed="false">変更箇所を拡大</button></div></div>
+<p role="status" id="status">書き出したOTFを読み込んでいます。</p>
+<div class="cards">
+<figure><figcaption><span id="nameA">現行版</span><small id="noteA">修正前</small></figcaption><canvas id="old" width="900" height="900" aria-label="現行フォント"></canvas></figure>
+<figure><figcaption><span id="nameB">修正案</span><small id="noteB">未採用</small></figcaption><canvas id="new" width="900" height="900" aria-label="修正したフォント"></canvas></figure>
+<figure><figcaption>参照字形<small>GJ明朝</small></figcaption><canvas id="ref" width="900" height="900" aria-label="参照元のGJ明朝"></canvas></figure>
+<figure><figcaption>重ね合わせ<div class="legend"><span class="removed">削った部分</span><span class="added">足した部分</span></div></figcaption><canvas id="diff" width="900" height="900" aria-label="描画差分"></canvas></figure>
+</div>
+<div id="focus" aria-live="polite"></div><details id="check" hidden><summary><span id="level"></span><span id="origin"></span></summary>
+<div id="signals"></div><p id="caution"></p></details>
+<p id="visible" class="note"></p>
+<section>
+<div class="spread"><h2>組んで比べる</h2>
+<div class="tools"><label for="size">文字サイズ</label><select id="size"><option>16</option><option>24</option><option>32</option><option selected>48</option><option>72</option><option>96</option><option>128</option></select>px</div></div>
+<div id="strip"><span id="inlineA">現行版</span><div id="rowA"></div><span id="inlineB">修正案</span><div id="rowB"></div><span>参照字形</span><div id="rowR"></div></div>
+<p class="note">左端が選択した字です。各行は実際のフォントで組んでいます。参照字形は元のGJ明朝です。</p>
+</section>
+<section id="list"><div class="spread"><h2 id="listing">変更した字の一覧</h2><div class="tools"><label for="kind" id="filterLabel">変更内容</label><select id="kind"></select><label for="find">GJ番号</label><input id="find" placeholder="007503" size="8" type="search"></div></div>
+<p class="note">字を選ぶと上の見本が切り替わります。左右の矢印キーでも移動できます。</p><div id="shelf" class="shelf"></div>
+<div class="spread" id="turn"><button id="backPage">前の一覧</button><small id="pages"></small><button id="nextPage">次の一覧</button></div></section>
+<section><h2>どこまで改善したか</h2><p id="result"></p><p id="further" class="note"></p>
+<details><summary id="about">この字のKAGE定義と確認用のフォント</summary><div id="sourceCode">
+<p>修正前　<code id="prior"></code></p><p>修正案　<code id="change"></code></p></div>
+<p class="tools"><a id="fileA">現行版のOTF</a><a id="fileB">修正案のOTF</a><a id="indicators" href="board-reading/index.html">サイズ別の判定</a></p></details></section>
+<div class="foot">ローカル検証用の試作です。文字の割り当ては比較用の私用領域です。公開カタログに変更はありません。<a href="proof-peer1/SOURCE-LICENSE.txt">参照フォントのライセンス</a></div>
+</main>
+<script>
+"use strict";
+const D=@@TYPE@@;
+const $=id=>document.getElementById(id), put=(id,text)=>$(id).textContent=text;
+const char=r=>String.fromCodePoint(0xf0000+r.i);
+const target=r=>String.fromCodePoint(D.real.cp[r.i]);
+const cache=new Map(),pending=new Map();
+window.registerProof=async function(token,b64){
+ const job=pending.get(token);
+ if(!job)return;
+ try{
+  const binary=atob(b64),data=new Uint8Array(binary.length);
+  for(let i=0;i<data.length;i++)data[i]=binary.charCodeAt(i);
+  if(window.crypto?.subtle){
+   const actual=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("");
+   if(actual!==token)throw new Error("異なる版のフォントです");
+  }
+  const name="bunsen"+token.slice(0,20),face=new FontFace(name,data.buffer);
+  await face.load();document.fonts.add(face);job.resolve(name);
+ }catch(e){job.reject(e)}finally{pending.delete(token)}
+};
+function load(file){
+ if(!cache.has(file.sha))cache.set(file.sha,new Promise((resolve,reject)=>{
+  pending.set(file.sha,{resolve,reject});
+  let script=document.createElement("script");script.src=file.js;
+  script.onerror=()=>reject(Error("ファイルを開けません　"+file.file));
+  script.onload=()=>{script.remove()};document.head.append(script);
+ }));
+ return cache.get(file.sha);
+}
+const categories=D.registered?{all:"すべて",strict:"全サイズで構造検査を通過",common:"4書体の主要3サイズを通過",standard:"標準の主要3サイズのみ通過",risk:"標準の主要サイズも要確認",pilot:"初期の試作"}:{all:"すべて",stem:"縦画の傾き",extent:"線の長さ",width:"線の太さ",terminal:"線の終わり",entry:"始筆の形",group:"MJからの筆画"};
+for(const id of ["400","300","700","gothic"])$("face").add(new Option(D.faces[id].title,id));
+for(const [id,title] of Object.entries(categories)){
+ const n=D.rows.filter(r=>id==="all"||r.kind===id).length;
+ if(n)$("kind").add(new Option(title+"　"+n+"字",id));
+}
+let direct=false,pageStart=0,items=D.rows;
+const PAGE=150;
+let names=[],rows=D.rows,current=rows.find(r=>"#"+r.id===location.hash)||rows[0],zoom=false,seq=0;
+function describe(r){
+ if(direct){
+  const verdict=v=>v.length?v.join("・")+"pxで差あり":"3サイズで構造一致";
+  return "Chromeで参照字形と比較しました。1枚入力は"+verdict(r.miss[0])+"、追加後は"+verdict(r.miss[1])+"。";
+ }
+ if(D.registered){
+  if(r.id==="GJ006809"&&r.donorId==="MJ013208")return "下の「日」を組み直しました。横画の太さと間隔、下端の突き出し方に差があります。上の「艹」はそのままです。";
+  if(r.id==="GJ006929"&&r.count[0]===1)return "上の段の右端にあった小さな突起を整えました。下の段のはねにはまだ不自然な重なりが残ります。";
+  if(r.count[0]===1&&r.count[1]===1)return r.region+"の"+r.pen+"画目を「"+r.donor+"」（"+r.donorId+"）の筆画に合わせました。周囲の画は維持しています。";
+  const note=r.region+"を「"+r.donor+"」（"+r.donorId+"）の筆画を使って組み直しました。";
+  if(r.id==="GJ008818"&&r.donorId==="MJ019875")return note+"右側の「青」の横画の間隔と、下端の曲がりを見比べてください。";
+  if(r.id==="GJ008386"&&r.donorId==="MJ051976")return note+"金偏の線は整いましたが、ほかの書体やサイズに懸念が残ります。";
+  if(r.id==="GJ007027"&&r.count[0]===13&&r.count[1]===5)return note+"田の下のうねっていた横画と、右払いの突起を見比べてください。";
+  return note+"元の"+r.count[0]+"画を"+r.count[1]+"画にしました。";
+ }
+ if(r.kind==="group")return "MJの既知の字から形の近い筆画を使って組み直しました。左右の字を同じ大きさで表示しています。";
+ const a=r.old[0].split(":").map(Number),b=r.new.split(":").map(Number);
+ const [x0,y0,x1,y1]=a.slice(3),vertical=Math.abs(y1-y0)>Math.abs(x1-x0);
+ const which=vertical?"縦画":"横画";
+ if(r.kind==="stem")return "左に傾いていた縦画を垂直にそろえ、傾きの警告が1件減りました。";
+ if(r.kind==="extent"){
+  const delta=Math.hypot(b[5]-b[3],b[6]-b[4])-Math.hypot(x1-x0,y1-y0);
+  return which+"を"+(delta<0?"短く":"長く")+"しました。隣り合う画との間隔を見比べてください。";
+ }
+ if(r.kind==="entry")return "始筆の形を変えました。線の上端の角や、ほかの線との接点を見比べてください。";
+ if(r.kind==="terminal")return which+"の終わり方を変えました。"+(vertical?"下端":"右端")+"の形を見比べてください。";
+ return which+"の太さを変えました。周囲の画と太さの釣り合いを見比べてください。";
+}
+function raster(font,c,size){
+ const work=document.createElement("canvas");work.width=work.height=size;
+ const ctx=work.getContext("2d",{willReadFrequently:true});
+ ctx.font=size+'px "'+font+'"';ctx.fillStyle="#1c2122";ctx.textBaseline="alphabetic";ctx.fillText(c,0,size*.88);
+ return work;
+}
+function compare(){
+ if(!names.length)return;
+ const n=1152,c=char(current),pair=names.map((font,j)=>raster(font,j===2?target(current):c,n));
+ const [a,b]=pair.map(work=>work.getContext("2d").getImageData(0,0,n,n).data);
+ const work=document.createElement("canvas");work.width=work.height=n;
+ const ctx=work.getContext("2d"),out=ctx.createImageData(n,n),data=out.data;
+ let x0=n,y0=n,x1=0,y1=0,changed=false;
+ for(let t=0;t<a.length;t+=4){
+  const u=a[t+3],v=b[t+3],d=Math.abs(v-u);
+  if(!u&&!v)continue;
+  if(d>80){
+   const i=t/4,x=i%n,y=Math.floor(i/n);
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);changed=true;
+  }
+  if(d>10){
+   data[t]=u>v?189:0;data[t+1]=u>v?72:105;data[t+2]=u>v?26:96;data[t+3]=Math.min(255,2*d);
+  }else{
+   data[t]=158;data[t+1]=167;data[t+2]=166;data[t+3]=Math.max(u,v);
+  }
+ }
+ ctx.putImageData(out,0,0);
+ const side=zoom&&changed?Math.min(n,Math.ceil(Math.max(x1-x0,y1-y0,n*.137)*1.4)):n;
+ const start=m=>Math.max(0,Math.min(n-side,Math.round(m/2-side/2)));
+ const back=[$("old"),$("new"),$("ref"),$("diff")];pair.push(work);
+ for(const [i,canvas] of back.entries()){
+  const view=canvas.getContext("2d");
+  view.clearRect(0,0,900,900);view.imageSmoothingQuality="high";
+  view.drawImage(pair[i],start(x0+x1),start(y0+y1),side,side,0,0,900,900);
+ }
+ put("visible",!changed?"この表示倍率では描画の差がごく小さいか、ほかの線に隠れています。":direct?"重ね合わせは左の2つの復元結果の差です。判定は24・48・128pxです。拡大時に違いがほとんど見えない場合があります。":"重ね合わせは左の2つの字形の差です。参照字形は別書体なので、筆の太さや端の形には違いがあります。");
+ if(!direct&&D.registered){
+   const key=$("face").value==="gothic"?"gothic":"mincho";
+   const m=key==="mincho"?"文選明朝 標準":"文選ゴシック";
+   $("visible").append("　"+m+"の参照字形との重なり（128px） "+(current.before[key]*100).toFixed(2)+"% → "+(current.after[key]*100).toFixed(2)+"%。");
+ }
+ $("zoom").disabled=!changed;
+ $("zoom").setAttribute("aria-pressed",String(zoom));
+ put("zoom",zoom?"全体に戻す":"変更箇所を拡大");
+}
+function line(){
+ const visibleRows=rows.length?rows:items;
+ const i=visibleRows.indexOf(current);
+ const strip=visibleRows.slice(i).concat(visibleRows.slice(0,i)).slice(0,96);
+ for(const [j,id] of ["rowA","rowB","rowR"].entries()){
+  put(id,strip.map(j===2?target:char).join(""));$(id).style.fontFamily=names[j];$(id).style.fontSize=$("size").value+"px";
+ }
+}
+function statusFor(r){
+ const show=!direct&&D.registered&&r.warnings;
+ $("check").hidden=!show;
+ if(!show)return;
+ put("level",categories[r.kind]+(r.kind==="strict"?"":"・採用保留"));
+ $("level").classList.toggle("ok",r.kind==="strict"||r.kind==="common");
+ const methods={"raw-3":"画像検索","dense-3":"GPU学習による検索","similar-3":"別の漢字を使った学習","positioned":"複数の検索と位置合わせ","partial-1":"検索後に一部の画を置換","pixels-3":"画像から境界と部品を推定","partial-2":"画像推定から一部の画を置換"};
+ put("origin",r.methods.map(k=>methods[k]||k).join(" ／ "));
+ const flags={lost:"元の黒い領域と重ならない箇所",new_gap:"参照字形との間に新しい欠落",overflow:"変更前または変更後に枠外のインク",penalty:"参照字形と構造の差が増加",unsupported:"線や穴の対応に懸念",fall:"重なりが低下"};
+ const signals=$("signals");signals.replaceChildren();
+ for(const [tag,failures] of Object.entries(r.warnings)){
+  const row=document.createElement("div"),name=document.createElement("b"),msg=document.createElement("span");
+  const face=tag.replace("chrome_","");
+  name.textContent=(tag.startsWith("chrome_")?"Chrome ":"FreeType ")+(face==="gothic"?"ゴシック":face);
+  const entries=Object.entries(failures).map(([k,v])=>flags[k]+" "+v.join("・")+"px");
+  msg.textContent=entries.length?entries.join(" ／ "):"該当なし";
+  row.append(name,msg);signals.append(row);
+ }
+ put("caution","比較対象は公開カタログです。主要サイズは24・48・128pxです。FreeTypeの35サイズとChromeの6サイズで確認しました。"+(!r.identity?"字形の識別に懸念があります。":"")+(!r.axis?"輪郭や筆画に関する警告が増えました。":!r.strictAxis?"検査した大きさによって穴の数が変わりました。":""));
+}
+function choose(r){
+ statusFor(r);
+ current=r;
+ put("title",direct?"画像からの復元":r.caption);put("code",r.id);
+ put("pos",(rows.indexOf(r)+1)+" / "+rows.length);
+ if(!direct&&D.registered)put("noteB",r.count[0]===1&&r.count[1]===1?"一画を交換":"筆画を組み直し");
+ for(const tag of ["variable","routes","joint","trials","previous","starts","pilot"]){const a=$(tag);a.hash=r.id}
+ if(!direct){put("prior",r.old.join("$"));put("change",r.new)}put("focus",describe(r));
+ for(const el of $("shelf").children)el.setAttribute("aria-current",String(el.dataset.id===r.id));
+ if(names.length){compare();line()}
+}
+function showList(){
+ const filter=$("kind").value,query=$("find").value.toUpperCase().trim().replace(/^GJ/,"");
+ rows=items.filter(r=>(filter==="all"||r.kind===filter)&&r.id.includes(query));
+ const shelf=$("shelf");shelf.replaceChildren();
+ $("prev").disabled=$("next").disabled=rows.length<2;
+ $("turn").hidden=rows.length<=PAGE;
+ if(!rows.length){put("shelf","該当なし");put("pos","0 / 0");return}
+ pageStart=Math.floor(Math.max(0,rows.indexOf(current))/PAGE)*PAGE;
+ $("nextPage").disabled=pageStart+PAGE>=rows.length;$("backPage").disabled=pageStart===0;
+ put("pages",(pageStart+1)+" 〜 "+Math.min(pageStart+PAGE,rows.length)+" / "+rows.length);
+ for(const r of rows.slice(pageStart,pageStart+PAGE)){
+  const card=document.createElement("button"),v=document.createElement("span"),id=document.createElement("small");
+  card.dataset.id=r.id;card.title=r.id+(r.caption?"　"+r.caption:"");card.setAttribute("aria-label",card.title);
+  v.style.fontFamily=names[1];v.textContent=char(r);id.textContent=r.id;
+  if(!direct&&["risk","standard"].includes(r.kind))card.dataset.risk="1";
+  card.append(v,id);card.onclick=()=>{choose(r);window.scrollTo(0,0)};shelf.append(card);
+ }
+ choose(rows.includes(current)?current:rows[0]);
+}
+async function display(){
+ const n=++seq,f=direct?{before:D.real.exports[0].font,after:D.real.exports[1].font}:D.faces[$("face").value];
+ $("status").setAttribute("role","status");put("status","書き出したOTFを読み込んでいます。");
+ try{
+  const result=await Promise.all([load(f.before),load(f.after),load(D.real.reference)]);
+  if(n!==seq)return;
+  names=result;
+  $("fileA").href=f.before.file;$("fileB").href=f.after.file;
+  showList();put("status","");
+ }catch(e){if(n===seq){$("status").setAttribute("role","alert");put("status","読み込みに失敗しました。"+e)}}
+}
+function step(n){
+ if(!rows.length)return;
+ const next=(rows.indexOf(current)+n+rows.length)%rows.length;
+ if(next<pageStart||next>=pageStart+PAGE){current=rows[next];showList()}else choose(rows[next]);
+}
+function turn(n){current=rows[pageStart+n*PAGE];showList();$("list").scrollIntoView()}
+$("backPage").onclick=()=>turn(-1);$("nextPage").onclick=()=>turn(1);
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("face").onchange=display;$("size").onchange=line;$("kind").onchange=showList;$("find").oninput=showList;
+$("zoom").onclick=()=>{zoom=!zoom;compare()};
+window.addEventListener("keydown",e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||["INPUT","SELECT"].includes(e.target.tagName))return;
+ if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1);
+});
+put("intro","GJ "+D.count.toLocaleString("ja-JP")+"字中、修正前後のOTFで輪郭が変わった"+D.rows.length+"字を表示しています。");
+put("result","縦画の傾きなどの警告は全体で"+D.warning[0]+"件から"+D.warning[1]+"件になりました。"+D.rows.length+"字は変更を確認した数です。字の読みやすさや書体としての良し悪しは未判定です。");
+put("further","このほか、"+D.counts.factored+"字で共通部品を再利用できるようにしました。うち"+D.counts.overlap+"字は修正案と重複します。部品化の前後で4書体のOTFは同一です。");
+if(D.registered){
+ $("previous").hidden=false;
+ $("routes").hidden=!D.routes;$("variable").hidden=!D.variable;
+ const messages={manual:"文選の再構成",heading:"文選の筆画を組み直す",intro:"前回の修正案からさらに形を変えた"+D.rows.length+"字です。実際のOTFを同じ大きさで描画しています。",
+ nameA:"前の修正案",noteA:"一画ずつ修正",nameB:"今回の試作",noteB:"筆画を組み直し",
+ inlineA:"前の案",inlineB:"今回",listing:"再構成した字",filterLabel:"表示",fileA:"前の案のOTF",fileB:"今回のOTF",
+ result:"原字と形の近い部分をMJの学習用文字から検索し、交点を保ちながら画の位置と太さを合わせています。原字と重なる面積が増えても、筆づかいや他書体での品質が上がるとは限りません。",
+ further:"この試作の評価には、選択に使った字も含みます。漢字の意味や異体字の対応は未確認です。公開版への採用は保留しています。"};
+ for(const [id,text] of Object.entries(messages))put(id,text);
+ if(D.grades&&!D.grades.pilot){
+   put("intro",D.rows.length+"字を前の修正案と比較しています。4書体の主要3サイズで構造検査を通過したのは"+(D.grades.strict+D.grades.common)+"字、全サイズでは"+D.grades.strict+"字です。");
+   put("further","検査は公開版との比較です。全サイズはFreeTypeの35サイズとChromeの6サイズを指します。さらに濃淡と二値の比較を含む統合試験があります。異体字の同定や美しさは未判定です。");
+   $("joint").hidden=!D.joint;
+   $("trials").hidden=!D.alternates||D.experiment===D.alternates;
+   if(D.experiment===D.alternates){$("previous").href="index.html";put("previous","主要3サイズを通過した案へ")}
+   $("starts").hidden=!D.entries;$("pilot").hidden=!D.pilot;
+ }else if(location.pathname.endsWith("/pilot.html")){
+   $("previous").href="index.html";put("previous","最新の試作へ");
+   put("intro","最初の2字の実験です。小さいサイズや別の書体での検証が必要です。");
+ }
+ $("indicators").hidden=true;
+}else if(location.pathname.endsWith("/edits.html")||location.pathname.endsWith("/starts.html")||location.pathname.endsWith("/joint.html")){
+ $("previous").hidden=false;$("previous").href="index.html";put("previous","筆画を組み直した試作へ");
+}
+if(D.label?.startsWith("reading-"))$("indicators").hidden=true;
+$("routes").hidden=!D.routes;$("variable").hidden=!D.variable;
+const original=Object.fromEntries(["heading","intro","nameA","nameB","noteA","noteB","inlineA","inlineB","listing","filterLabel","result","further","fileA","fileB","about"].map(id=>[id,$(id).textContent]));
+const outcomes={all:"すべて",gain:"構造が一致するようになった字",good:"両方で構造が一致",risk:"追加後に不一致",both:"両方で不一致"};
+if(D.real.sample){
+ for(const r of D.real.sample){
+  const [a,b]=r.miss.map(v=>v.length===0);
+  r.kind=a?(b?"good":"risk"):(b?"gain":"both");
+ }
+}else $("image").hidden=true;
+function mode(flag){
+ if(flag===direct)return;
+ direct=flag;
+ items=flag?D.real.sample:D.rows;
+ const targetId=current.id;
+ current=items.find(r=>r.id===targetId)||items[0];
+ $("manual").setAttribute("aria-pressed",String(!flag));$("image").setAttribute("aria-pressed",String(flag));
+ for(const id of ["family","sourceCode","indicators"])$(id).hidden=flag||(id==="indicators"&&(!!D.registered||D.label?.startsWith("reading-")));
+ if(flag){
+  const [b,a]=D.real.exports.map(row=>row.passed),total=D.count.toLocaleString("ja-JP");
+  const copy={heading:"原字にどこまで近づいたか",intro:"GJ明朝を画像にしてから復元した試作書体です。文選の修正案とは別の実験です。",
+   nameA:"1枚から復元",nameB:"16枚から復元",noteA:"512px",noteB:"Chromeを含む",
+   inlineA:"1枚",inlineB:"16枚",listing:"復元した字の一覧",filterLabel:"Chromeでの結果",
+   result:"Chromeの24・48・128pxで原字と線のつながりや穴が一致したのは、"+total+"字中"+b.toLocaleString("ja-JP")+"字から"+a.toLocaleString("ja-JP")+"字になりました。追加後も"+(D.count-a)+"字に差が残ります。",
+   further:"追加後は13サイズの画像と、検査と同じChromeの3サイズの画像を使っています。未知のサイズや紙面からの復元には別の試験が必要です。",
+   fileA:"1枚からのWOFF2",fileB:"16枚からのWOFF2",about:"復元したフォント"};
+  for(const [id,msg] of Object.entries(copy))put(id,msg);
+ }else for(const [id,msg] of Object.entries(original))put(id,msg);
+ $("kind").replaceChildren();
+ for(const [id,title] of Object.entries(flag?outcomes:categories)){
+  const n=items.filter(r=>id==="all"||r.kind===id).length;
+  if(n)$("kind").add(new Option(title+"　"+n+"字",id));
+ }
+ $("find").value="";zoom=false;display();
+}
+$("manual").onclick=()=>mode(false);$("image").onclick=()=>mode(true);
+display();
+</script>
+</body>
+</html>

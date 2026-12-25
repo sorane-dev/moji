@@ -226,7 +226,7 @@ pub fn LeftSidebar(state: EditorState) -> impl IntoView {
                                     }
                                 } else {
                                     state.status_msg.set(format!(
-                                        "静的レビューモード ({showcase_count}件の代表GJ導出パック読込済) — 文選明朝 v10 / ゴシック v7・bunsen-aesthetic・WASMスナップ・TTF出力対応"
+                                        "静的レビューモード ({showcase_count}件の代表GJ導出パック読込済) — 文選KAGE明朝 v10 / ゴシック v7・bunsen-aesthetic・WASMスナップ・TTF出力対応"
                                     ));
                                 }
                             }

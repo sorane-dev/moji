@@ -20,6 +20,11 @@
 /kage-editor/gj-catalog.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/bunsen/*
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+
 /fit-gap/index.html
   Cache-Control: public, max-age=0, must-revalidate
 

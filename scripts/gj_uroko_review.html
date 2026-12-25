@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>横画の終端レビュー | 文選箱</title>
+<style>
+  :root { color-scheme: light; --ink: #162d33; --muted: #52676c; --accent: #0d5f54; --line: #cbd9d8; --paper: #f1f6f5; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+  header { background: #133f43; color: white; }
+  header > div, nav, main, footer { max-width: 67rem; margin: auto; padding: 1rem clamp(.7rem, 4vw, 2rem); }
+  header > div { padding-block: 1.7rem; }
+  h1, h2, p, figure { margin: 0; }
+  h1 { font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: .03em; }
+  header p { color: #daedea; margin-top: .35rem; }
+  nav, .tools, .actions, .row-heading { display: flex; align-items: center; gap: .5rem .8rem; flex-wrap: wrap; }
+  nav, .toolbar { background: var(--paper); }
+  .toolbar { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line); }
+  .actions { margin-left: auto; }
+  label { display: grid; gap: .15rem; color: var(--muted); font-size: .875rem; }
+  select, button, input { font: inherit; color: var(--ink); background: white; border: 1px solid #91aaa8; border-radius: .4rem; padding: .36rem .6rem; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
+  :focus-visible { outline: 3px solid #007f78; outline-offset: 2px; }
+  input { width: 9.5rem; }
+  article { background: white; border: 1px solid var(--line); border-radius: .7rem; overflow: hidden; margin-bottom: 1rem; }
+  .row-heading, .review { padding: .75rem .95rem; }
+  h2 { font-size: 1.18rem; }
+  .metrics { font-size: .875rem; color: var(--muted); margin-left: auto; }
+  .up { color: #125a45; }
+  .down { color: #8e3520; }
+  .comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+  figure { min-width: 0; text-align: center; }
+  figure + figure { border-left: 1px solid var(--line); }
+  figcaption { padding: .35rem .15rem; background: #eaf2f1; font-weight: 600; }
+  .drawing { position: relative; overflow: hidden; aspect-ratio: 1; max-width: 17rem; margin: auto; background: white; }
+  .drawing img { display: block; width: 100%; transform-origin: var(--x) var(--y); }
+  .marker { position: absolute; top: var(--y); left: var(--x); width: 12.5%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 1px dashed #00806d; pointer-events: none; }
+  .zoom .drawing img { transform: translate(calc(50% - var(--x)), calc(50% - var(--y))) scale(4); }
+  .zoom .marker { display: none; }
+  .review { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+  .review span { color: var(--muted); font-size: .875rem; margin-right: .3rem; }
+  .rationale { display: flex; align-items: end; gap: .65rem; flex-wrap: wrap; padding: 0 .95rem .75rem; }
+  .note { flex: 1 1 16rem; }
+  .note input { width: 100%; }
+  output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  footer { color: var(--muted); font-size: .875rem; }
+  footer a { color: var(--accent); }
+  @media (max-width: 650px) {
+    .toolbar { position: static; }
+    nav { align-items: end; }
+    .actions { margin-left: 0; }
+    .metrics { flex-basis: 100%; margin-left: 0; }
+    figcaption { font-size: .875rem; }
+  }
+</style>
+<header><div>
+  <h1>横画の終端レビュー</h1>
+  <p id="summary">候補を読み込んでいます。</p>
+  <p>各字につき横画1本のコード 0 ↔ 2 を比較します。点線は対象の端点です。</p>
+</div></header>
+<div class="toolbar"><nav aria-label="候補の絞り込み">
+  <label>表示<select id="mode"><option value="queue">80字の検査キュー</option><option value="gallery">候補一覧</option></select></label>
+  <label>GJ番号<input id="query" type="search" placeholder="例 007621"></label>
+  <label>変更方向<select id="direction"><option value="all">すべて</option><option value="0→2">0 → 2</option><option value="2→0">2 → 0</option></select></label>
+  <label id="gain-label" hidden>原字との局所差<select id="gain"><option value="positive">改善した候補</option><option value="all">すべて</option><option value="nonpositive">改善しなかった候補</option></select></label>
+  <label>判定<select id="status"><option value="all">すべて</option><option value="unreviewed">未判定</option><option value="prefer-proposal">変更案を支持</option><option value="keep-current">現行を支持</option><option value="equivalent">同等</option><option value="uncertain">判定保留</option></select></label>
+  <label id="order-label" hidden>並び順<select id="order"><option value="better">局所差の改善順</option><option value="id">GJ番号</option><option value="worse">局所差の悪化順</option></select></label>
+  <div class="actions">
+    <output id="count" aria-live="polite"></output>
+    <button id="previous" type="button">前へ</button>
+    <button id="next" type="button">次へ</button>
+    <button id="export" type="button">判定を書き出す</button>
+  </div>
+</nav></div>
+<main id="cards"></main>
+<footer>判定はこのブラウザに保存されます。原字の出典は追加文字行政事務標準明朝です。 <a href="https://www.digital.go.jp/policies/local_governments/character-specification#mincho-font">デジタル庁の配布ページ</a></footer>
+<script type="application/json" id="review-data">/*REVIEW_DATA*/</script>
+<script>
+  const $ = id => document.getElementById(id);
+  const data = JSON.parse($('review-data').textContent);
+  const key = 'moji-issue-133-uroko-v1:' + data.phase;
+  const labels = {
+    'prefer-proposal': '変更案を支持',
+    'keep-current': '現行を支持',
+    'equivalent': '同等',
+    'uncertain': '判定保留',
+  };
+  const reasons = {
+    ornament: 'ウロコの有無・形',
+    connection: '他画との接続・離れ',
+    placement: '筆画の位置・長さ',
+    style: '書体差・線幅差',
+    indistinguishable: '差が小さい',
+    other: 'その他',
+  };
+  const queueById = new Map(data.queue.map(row => [row.id, row]));
+  const allById = new Map([...data.rows, ...data.queue].map(row => [row.id, row]));
+  let decisions = {};
+  try { decisions = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch {}
+  let page = 0;
+  const pageSize = 8;
+  const inQueue = () => $('mode').value === 'queue';
+
+  function updateCount(rows, start, end) {
+    const reviewed = rows.filter(row => decisions[row.id]?.decision).length;
+    const reasoned = rows.filter(row => decisions[row.id]?.decision && decisions[row.id]?.reason).length;
+    $('count').textContent = `${start + (rows.length ? 1 : 0)}–${end} / ${rows.length} 件 · 判定済み ${reviewed} · 理由あり ${reasoned}`;
+    $('export').disabled = ![...allById.keys()].some(id => decisions[id]?.decision);
+  }
+
+  function updateProgress() {
+    const reviewed = data.queue.filter(row => decisions[row.id]?.decision).length;
+    $('summary').textContent = inQueue()
+      ? `モデルが変更を見送った字を含む固定キューです。判定済み ${reviewed} / ${data.queue.length} 字。`
+      : `${data.phase} の一般レーン ${data.glyphs.toLocaleString()} 字から、構造検査を通過した ${data.rows.length.toLocaleString()} 字の候補です。`;
+  }
+
+  function draw() {
+    const queue = inQueue();
+    $('gain-label').hidden = queue;
+    $('order-label').hidden = queue;
+    updateProgress();
+    const query = $('query').value.trim().toLowerCase().replace(/^j?gj-?/, '');
+    const gain = $('gain').value;
+    const rows = (queue ? data.queue : data.rows).filter(row =>
+      row.id.slice(2).includes(query)
+      && (queue || gain === 'all' || (gain === 'positive' ? row.local_delta > 0 : row.local_delta <= 0))
+      && ($('direction').value === 'all' || $('direction').value === direction(row))
+      && ($('status').value === 'all' || $('status').value === (decisions[row.id]?.decision || 'unreviewed'))
+    );
+    if (!queue && $('order').value !== 'id') {
+      const sign = $('order').value === 'better' ? 1 : -1;
+      rows.sort((a, b) => sign * (b.local_delta - a.local_delta));
+    }
+    page = Math.min(page, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+    const start = page * pageSize;
+    const end = Math.min(start + pageSize, rows.length);
+    const refreshCount = () => { updateCount(rows, start, end); updateProgress(); };
+    refreshCount();
+    $('previous').disabled = page === 0;
+    $('next').disabled = end >= rows.length;
+    $('cards').replaceChildren(...rows.slice(start, end).map(row => card(row, refreshCount)));
+  }
+
+  function direction(row) { return `${row.from}→${row.to}`; }
+  function signed(value, precision) {
+    const rounded = value.toFixed(precision);
+    return value > 0 ? '+' + rounded : rounded;
+  }
+
+  function card(row, refreshCount) {
+    const article = document.createElement('article');
+    article.style.setProperty('--x', `${row.x / 2}%`);
+    article.style.setProperty('--y', `${row.y / 2}%`);
+    const fig = (caption, image, lazy) =>
+      `<figure><figcaption>${caption}</figcaption><div class="drawing"><img ${lazy} src="images/${row.id}-${image}.png" alt="${caption}" width="256" height="256"><span class="marker" aria-hidden="true"></span></div></figure>`;
+    article.innerHTML = `
+      <div class="row-heading">
+        <h2>${row.id.toUpperCase()}</h2><span>第${row.stroke}画 · ${direction(row)}</span>
+        <div class="tools"><button class="zoom-button" type="button" aria-pressed="false">終端を拡大</button>
+        <button class="style-button" type="button" aria-pressed="false">ゴシックで比較</button></div>
+        <div class="metrics" ${inQueue() ? 'hidden' : ''}>明朝 IoU ${(row.before * 100).toFixed(2)}% → ${(row.after * 100).toFixed(2)}%
+          · 局所差の改善 <strong class="${row.local_delta >= 0 ? 'up' : 'down'}">${signed(row.local_delta, 1)} px相当</strong></div>
+      </div>
+      <div class="comparison">${fig('原字（明朝）', 'ref', 'loading="lazy"')}${fig('現行', 'before', 'loading="lazy"')}${fig('変更案', 'after', 'loading="lazy"')}</div>
+      <div class="review"><span>目視判定</span>${Object.entries(labels).map(([value, label]) =>
+        `<button type="button" data-decision="${value}" aria-pressed="${decisions[row.id]?.decision === value}"${value === 'equivalent' ? ' title="両案を比較でき、実用上どちらでもよい"' : ''}>${label}</button>`
+      ).join('')}</div>
+      <div class="rationale">
+        <label>主な判定理由<select class="reason"><option value="">選択してください</option>${Object.entries(reasons).map(([value, reason]) =>
+          `<option value="${value}">${reason}</option>`
+        ).join('')}</select></label>
+        <label class="note">メモ（任意）<input class="note-input" type="text" maxlength="300"></label>
+      </div>`;
+
+    const zoom = article.querySelector('.zoom-button');
+    zoom.onclick = () => {
+      const active = article.classList.toggle('zoom');
+      zoom.setAttribute('aria-pressed', active);
+      zoom.textContent = active ? '全体を表示' : '終端を拡大';
+    };
+    const style = article.querySelector('.style-button');
+    style.onclick = () => {
+      const gothic = style.getAttribute('aria-pressed') !== 'true';
+      style.setAttribute('aria-pressed', gothic);
+      style.textContent = gothic ? '明朝で比較' : 'ゴシックで比較';
+      const [, before, after] = article.querySelectorAll('img');
+      const prefix = gothic ? 'gothic-' : '';
+      before.src = `images/${row.id}-${prefix}before.png`;
+      after.src = `images/${row.id}-${prefix}after.png`;
+    };
+    const reason = article.querySelector('.reason');
+    const note = article.querySelector('.note-input');
+    reason.value = decisions[row.id]?.reason || '';
+    note.value = decisions[row.id]?.note || '';
+    function save(decision) {
+      const review = { decision, stroke: row.stroke, from: row.from, to: row.to, reason: reason.value, note: note.value.trim() };
+      if (review.decision || review.reason || review.note) decisions[row.id] = review;
+      else delete decisions[row.id];
+      try { localStorage.setItem(key, JSON.stringify(decisions)); } catch {}
+      refreshCount();
+    }
+    reason.onchange = () => save(decisions[row.id]?.decision || '');
+    note.oninput = () => save(decisions[row.id]?.decision || '');
+    article.querySelectorAll('[data-decision]').forEach(button => {
+      button.onclick = () => {
+        const value = button.dataset.decision;
+        save(decisions[row.id]?.decision === value ? '' : value);
+        if ($('status').value !== 'all') { draw(); return; }
+        article.querySelectorAll('[data-decision]').forEach(item =>
+          item.setAttribute('aria-pressed', decisions[row.id]?.decision === item.dataset.decision)
+        );
+      };
+    });
+    return article;
+  }
+  for (const id of ['mode', 'query', 'direction', 'gain', 'status', 'order']) {
+    $(id).oninput = () => { page = 0; draw(); };
+  }
+  $('previous').onclick = () => { page--; draw(); window.scrollTo(0, 0); };
+  $('next').onclick = () => { page++; draw(); window.scrollTo(0, 0); };
+  $('export').onclick = () => {
+    const reviews = [...allById.values()].filter(row => decisions[row.id]?.decision).map(row => ({
+      id: row.id, ...decisions[row.id], proposed: row.proposed, stratum: queueById.get(row.id)?.stratum ?? null,
+    }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ phase: data.phase, queue_version: data.queue_version, reviews }, null, 2)], { type: 'application/json' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'gj-uroko-review.json' });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  draw();
+</script>
+</html>

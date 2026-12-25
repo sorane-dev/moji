@@ -665,6 +665,117 @@ pub fn catalog_gothic_mask<S: GlyphStore>(
     )
 }
 
+/// The image-only part of a Mincho fit/gap audit, independent of KAGE structure.
+#[derive(Debug, Clone, Serialize)]
+pub struct MaskFit {
+    pub iou: f64,
+    pub soft_iou: f64,
+    pub aligned_iou: f64,
+    pub best_dx_kage: f64,
+    pub best_dy_kage: f64,
+    pub best_scale: f64,
+    pub chamfer_px: f64,
+    pub hausdorff95_px: f64,
+    pub ssim: f64,
+    pub ink_gen: f64,
+    pub ink_ref: f64,
+    pub ink_diff: f64,
+    pub centroid_dx: f64,
+    pub centroid_dy: f64,
+    pub bbox_dw: f64,
+    pub bbox_dh: f64,
+    pub gen_bbox: [f64; 4],
+    pub ref_bbox: [f64; 4],
+    pub counters_gen_128: usize,
+    pub counters_ref_128: usize,
+    pub counters_gen_24: usize,
+    pub counters_ref_24: usize,
+    pub counter_preservation: f64,
+    pub gap_cause: GapCause,
+}
+
+/// Use the same raster sizes, alignment and scoring for generated KAGE
+/// contours and compiled fonts. A malformed raster is not a blank glyph.
+pub fn compare_mincho_masks(
+    gen_128: &[u8],
+    ref_128: &[u8],
+    gen_24: &[u8],
+    ref_24: &[u8],
+) -> Option<MaskFit> {
+    if gen_128.len() != 128 * 128
+        || ref_128.len() != 128 * 128
+        || gen_24.len() != 24 * 24
+        || ref_24.len() != 24 * 24
+    {
+        return None;
+    }
+    let (ink_ref, cx_r, cy_r, bw_r, bh_r, ref_bbox) = mask_geometry_kage(ref_128, 128);
+    let (cr_128, _) = count_enclosed_counters(ref_128, 128);
+    let (cr_24, _) = count_enclosed_counters(ref_24, 24);
+
+    let (iou, soft_iou) = compute_ious(gen_128, ref_128);
+    let (chamfer_px, hausdorff95_px) = chamfer_and_hausdorff95(gen_128, ref_128, 128);
+    let ssim = compute_ssim(gen_128, ref_128, 128);
+    let (ink_gen, cx_g, cy_g, bw_g, bh_g, gen_bbox) = mask_geometry_kage(gen_128, 128);
+    let ink_diff = ink_gen - ink_ref;
+
+    let (cg_128, _) = count_enclosed_counters(gen_128, 128);
+    let (cg_24, _) = count_enclosed_counters(gen_24, 24);
+    let pres_128 = if cr_128 > 0 {
+        (cg_128.min(cr_128) as f64) / (cr_128 as f64)
+    } else {
+        1.0
+    };
+    let pres_24 = if cr_24 > 0 {
+        (cg_24.min(cr_24) as f64) / (cr_24 as f64)
+    } else {
+        1.0
+    };
+    let counter_preservation = 0.6 * pres_128 + 0.4 * pres_24;
+
+    let (aligned_iou, best_dx_kage, best_dy_kage, best_scale) =
+        fast_aligned_iou_64(gen_128, ref_128, iou);
+
+    let gap_cause = if iou >= 0.76 && chamfer_px <= 2.2 {
+        GapCause::GoodFit
+    } else if aligned_iou - iou >= 0.08 {
+        GapCause::FrameOrPlacement
+    } else if aligned_iou >= 0.68 && (ink_diff.abs() >= 0.035 || chamfer_px <= 3.0) {
+        GapCause::StyleParameter
+    } else if aligned_iou < 0.56 && chamfer_px > 4.2 {
+        GapCause::KageStructure
+    } else {
+        GapCause::StrokeRendering
+    };
+
+    Some(MaskFit {
+        iou,
+        soft_iou,
+        aligned_iou,
+        best_dx_kage,
+        best_dy_kage,
+        best_scale,
+        chamfer_px,
+        hausdorff95_px,
+        ssim,
+        ink_gen,
+        ink_ref,
+        ink_diff,
+        centroid_dx: cx_g - cx_r,
+        centroid_dy: cy_g - cy_r,
+        bbox_dw: bw_g - bw_r,
+        bbox_dh: bh_g - bh_r,
+        gen_bbox,
+        ref_bbox,
+        counters_gen_128: cg_128,
+        counters_ref_128: cr_128,
+        counters_gen_24: cg_24,
+        counters_ref_24: cr_24,
+        counter_preservation,
+        gap_cause,
+    })
+}
+
 fn evaluate_target<S: GlyphStore>(
     store: &S,
     ref_font: &RefFont,
@@ -680,11 +791,11 @@ fn evaluate_target<S: GlyphStore>(
     let ref_128 = rasterize_kage_path(&ref_path, 128);
     let ref_24 = rasterize_kage_path(&ref_path, 24);
 
-    let (ink_ref, cx_r, cy_r, bw_r, bh_r, ref_bbox) = mask_geometry_kage(&ref_128, 128);
-    let (cr_128, _) = count_enclosed_counters(&ref_128, 128);
-    let (cr_24, _) = count_enclosed_counters(&ref_24, 24);
-
     if exp.strokes.is_empty() {
+        let (ink_ref, cx_r, cy_r, bw_r, bh_r, ref_bbox) = mask_geometry_kage(&ref_128, 128);
+        let (cr_128, _) = count_enclosed_counters(&ref_128, 128);
+        let (cr_24, _) = count_enclosed_counters(&ref_24, 24);
+
         return Ok(EvalOutcome::Evaluated(Box::new(AuditRow {
             source: target.source,
             gid: target.gid.to_u32(),
@@ -752,42 +863,10 @@ fn evaluate_target<S: GlyphStore>(
     let gen_128 = mask(128);
     let gen_24 = mask(24);
 
-    let (iou, soft_iou) = compute_ious(&gen_128, &ref_128);
-    let (chamfer_px, hausdorff95_px) = chamfer_and_hausdorff95(&gen_128, &ref_128, 128);
-    let ssim = compute_ssim(&gen_128, &ref_128, 128);
-    let (ink_gen, cx_g, cy_g, bw_g, bh_g, gen_bbox) = mask_geometry_kage(&gen_128, 128);
-    let ink_diff = ink_gen - ink_ref;
-
-    let (cg_128, _) = count_enclosed_counters(&gen_128, 128);
-    let (cg_24, _) = count_enclosed_counters(&gen_24, 24);
-    let pres_128 = if cr_128 > 0 {
-        (cg_128.min(cr_128) as f64) / (cr_128 as f64)
-    } else {
-        1.0
-    };
-    let pres_24 = if cr_24 > 0 {
-        (cg_24.min(cr_24) as f64) / (cr_24 as f64)
-    } else {
-        1.0
-    };
-    let counter_preservation = 0.6 * pres_128 + 0.4 * pres_24;
-
-    let (aligned_iou, best_dx_kage, best_dy_kage, best_scale) =
-        fast_aligned_iou_64(&gen_128, &ref_128, iou);
-
-    let gap_cause = if iou >= 0.76 && chamfer_px <= 2.2 {
-        GapCause::GoodFit
-    } else if aligned_iou - iou >= 0.08 {
-        GapCause::FrameOrPlacement
-    } else if aligned_iou >= 0.68 && (ink_diff.abs() >= 0.035 || chamfer_px <= 3.0) {
-        GapCause::StyleParameter
-    } else if aligned_iou < 0.56 && chamfer_px > 4.2 {
-        GapCause::KageStructure
-    } else {
-        GapCause::StrokeRendering
-    };
-
-    let nat = moji_kage_format::analyze_expanded_strokes(&exp.strokes, exp.ref_count, false).summary;
+    let fit = compare_mincho_masks(&gen_128, &ref_128, &gen_24, &ref_24)
+        .expect("KAGE rasterizer returns the requested dimensions");
+    let nat =
+        moji_kage_format::analyze_expanded_strokes(&exp.strokes, exp.ref_count, false).summary;
 
     Ok(EvalOutcome::Evaluated(Box::new(AuditRow {
         source: target.source,
@@ -811,30 +890,30 @@ fn evaluate_target<S: GlyphStore>(
         has_cubic,
         has_vert_sweep,
         has_oob_coords,
-        iou,
-        soft_iou,
-        aligned_iou,
-        best_dx_kage,
-        best_dy_kage,
-        best_scale,
-        chamfer_px,
-        hausdorff95_px,
-        ssim,
-        ink_gen,
-        ink_ref,
-        ink_diff,
-        centroid_dx: cx_g - cx_r,
-        centroid_dy: cy_g - cy_r,
-        bbox_dw: bw_g - bw_r,
-        bbox_dh: bh_g - bh_r,
-        gen_bbox,
-        ref_bbox,
-        counters_gen_128: cg_128,
-        counters_ref_128: cr_128,
-        counters_gen_24: cg_24,
-        counters_ref_24: cr_24,
-        counter_preservation,
-        gap_cause,
+        iou: fit.iou,
+        soft_iou: fit.soft_iou,
+        aligned_iou: fit.aligned_iou,
+        best_dx_kage: fit.best_dx_kage,
+        best_dy_kage: fit.best_dy_kage,
+        best_scale: fit.best_scale,
+        chamfer_px: fit.chamfer_px,
+        hausdorff95_px: fit.hausdorff95_px,
+        ssim: fit.ssim,
+        ink_gen: fit.ink_gen,
+        ink_ref: fit.ink_ref,
+        ink_diff: fit.ink_diff,
+        centroid_dx: fit.centroid_dx,
+        centroid_dy: fit.centroid_dy,
+        bbox_dw: fit.bbox_dw,
+        bbox_dh: fit.bbox_dh,
+        gen_bbox: fit.gen_bbox,
+        ref_bbox: fit.ref_bbox,
+        counters_gen_128: fit.counters_gen_128,
+        counters_ref_128: fit.counters_ref_128,
+        counters_gen_24: fit.counters_gen_24,
+        counters_ref_24: fit.counters_ref_24,
+        counter_preservation: fit.counter_preservation,
+        gap_cause: fit.gap_cause,
         naturalness_p0: nat.p0_count.min(u16::MAX as usize) as u16,
         naturalness_p1: nat.p1_count.min(u16::MAX as usize) as u16,
         naturalness_score: f64::from(nat.naturalness_score),

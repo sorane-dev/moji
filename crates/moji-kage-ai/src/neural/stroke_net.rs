@@ -7,7 +7,8 @@ use burn::tensor::activation::{gelu, log_softmax, sigmoid, softmax};
 use moji_glyph_io::GlyphFeatures;
 use moji_kage_format::doc::{KageEntry, KageGlyph, KageStroke, Point, StrokeKind};
 
-use crate::neural::features_to_tensor;
+use super::encoder::{l2_normalize, nt_xent_loss};
+use crate::neural::{batch_features_to_tensor, features_to_tensor};
 
 pub const MAX_STROKE_STEPS: usize = 24;
 pub const KIND_CLASSES: usize = 6;
@@ -61,6 +62,19 @@ pub struct StrokeBatch {
     pub step_valid_mask: Tensor<2>,
     pub stroke_active_mask: Tensor<2>,
     pub coord_mask: Tensor<3>,
+}
+
+pub(super) fn stroke_queries(
+    batch: usize,
+    steps: usize,
+    device: &Device,
+) -> (Tensor<2, Int>, Tensor<2, Int>, Tensor<2, Int>, Tensor<3>) {
+    (
+        Tensor::full([batch, steps], 6, device),
+        Tensor::full([batch, steps], HEAD_CLASSES as i64, device),
+        Tensor::full([batch, steps], TAIL_CLASSES as i64, device),
+        Tensor::zeros([batch, steps, 8], device),
+    )
 }
 
 #[derive(Module, Debug)]
@@ -284,8 +298,24 @@ impl KageStrokeNet {
     }
 
     pub fn forward_loss(&self, batch: StrokeBatch) -> Tensor<1> {
+        self.forward_loss_paired(batch, None)
+    }
+
+    pub(super) fn forward_loss_paired(
+        &self,
+        batch: StrokeBatch,
+        paired: Option<(Tensor<4>, f32)>,
+    ) -> Tensor<1> {
         let [b, t] = batch.prev_kind.dims();
         let mem = self.encode_visual(batch.images);
+        let paired_loss = paired.map(|(input, weight)| {
+            let embedding = |memory: Tensor<3>| {
+                let [batch, _, channels] = memory.dims();
+                l2_normalize(memory.mean_dim(1).reshape([batch, channels]))
+            };
+            let other = self.encode_visual(input);
+            nt_xent_loss(embedding(mem.clone()), embedding(other), 0.1) * weight
+        });
         let out = self.forward_steps(
             mem,
             batch.prev_kind,
@@ -335,7 +365,13 @@ impl KageStrokeNet {
         let coord_denom = batch.coord_mask.sum() + 1e-4;
         let coord_loss = smooth_l1.sum() / coord_denom;
 
-        stop_loss + kind_loss + head_loss * 0.5 + tail_loss * 0.5 + coord_loss * 12.0
+        let supervised =
+            stop_loss + kind_loss + head_loss * 0.5 + tail_loss * 0.5 + coord_loss * 12.0;
+        if let Some(paired_loss) = paired_loss {
+            supervised + paired_loss
+        } else {
+            supervised
+        }
     }
 
     pub fn decode_kage(&self, feat: &GlyphFeatures, max_strokes: usize) -> KageGlyph {
@@ -414,9 +450,155 @@ impl KageStrokeNet {
 
         KageGlyph { entries }
     }
+
+    /// Greedy decoding for offline cross-font evaluation. Read back the
+    /// last step of all five heads together to avoid per-glyph GPU fences.
+    pub fn decode_kage_batch(
+        &self,
+        features: &[&GlyphFeatures],
+        max_strokes: usize,
+        device: &Device,
+    ) -> Vec<KageGlyph> {
+        if features.is_empty() {
+            return Vec::new();
+        }
+        let b = features.len();
+        let visual = self.encode_visual(batch_features_to_tensor(features, device));
+        let mut kinds = vec![vec![6i64]; b];
+        let mut heads = vec![vec![HEAD_CLASSES as i64]; b];
+        let mut tails = vec![vec![TAIL_CLASSES as i64]; b];
+        let mut coords = vec![vec![0f32; 8]; b];
+        let mut finished = vec![false; b];
+        let mut glyphs = vec![KageGlyph::default(); b];
+        for step in 0..max_strokes.min(MAX_STROKE_STEPS) {
+            let n = step + 1;
+            let ids = |histories: &[Vec<i64>]| {
+                let flat: Vec<_> = histories.iter().flatten().copied().collect();
+                Tensor::<1, Int>::from_ints(flat.as_slice(), device).reshape([b, n])
+            };
+            let points: Vec<_> = coords.iter().flatten().copied().collect();
+            let output = self.forward_steps(
+                visual.clone(),
+                ids(&kinds),
+                ids(&heads),
+                ids(&tails),
+                Tensor::<1>::from_floats(points.as_slice(), device).reshape([b, n, 8]),
+            );
+            let data = output
+                .packed()
+                .slice([0..b, step..n, 0..OUTPUT_WIDTH])
+                .into_data()
+                .try_to_vec::<f32>()
+                .expect("stroke decoder outputs FP32");
+            for (i, row) in data.as_chunks::<OUTPUT_WIDTH>().0.iter().enumerate() {
+                let (stop, kind, head, tail, coords_row) = unpack_row(row);
+                finished[i] |= step > 0 && stop;
+                if !finished[i] {
+                    glyphs[i]
+                        .entries
+                        .push(stroke_entry(kind, head, tail, coords_row));
+                }
+                kinds[i].push(kind as i64);
+                heads[i].push(head as i64);
+                tails[i].push(tail as i64);
+                coords[i].extend_from_slice(coords_row);
+            }
+            if finished.iter().all(|done| *done) {
+                break;
+            }
+        }
+        glyphs
+    }
+
+    /// One forward pass with learned position queries and no decoded prefix.
+    pub fn decode_kage_queries(
+        &self,
+        features: &[&GlyphFeatures],
+        device: &Device,
+    ) -> Vec<KageGlyph> {
+        if features.is_empty() {
+            return Vec::new();
+        }
+        let (kind, head, tail, coordinates) =
+            stroke_queries(features.len(), MAX_STROKE_STEPS, device);
+        let visual = self.encode_visual(batch_features_to_tensor(features, device));
+        let predictions = self
+            .forward_steps(visual, kind, head, tail, coordinates)
+            .packed()
+            .into_data()
+            .try_to_vec::<f32>()
+            .expect("stroke decoder outputs FP32");
+        predictions
+            .as_chunks::<{ MAX_STROKE_STEPS * OUTPUT_WIDTH }>()
+            .0
+            .iter()
+            .map(|sequence| {
+                let mut glyph = KageGlyph::default();
+                for (index, row) in sequence.as_chunks::<OUTPUT_WIDTH>().0.iter().enumerate() {
+                    let (stop, kind, head, tail, coords) = unpack_row(row);
+                    if (index > 0 && stop) || index == MAX_STROKE_STEPS - 1 {
+                        break;
+                    }
+                    glyph.entries.push(stroke_entry(kind, head, tail, coords));
+                }
+                glyph
+            })
+            .collect()
+    }
 }
 
-fn argmax(slice: &[f32]) -> usize {
+const OUTPUT_WIDTH: usize = 2 + KIND_CLASSES + HEAD_CLASSES + TAIL_CLASSES + 8;
+
+impl StrokeNetOutputs {
+    fn packed(self) -> Tensor<3> {
+        Tensor::cat(
+            vec![
+                self.stop_logits,
+                self.kind_logits,
+                self.head_logits,
+                self.tail_logits,
+                self.coords,
+            ],
+            2,
+        )
+    }
+}
+
+fn unpack_row(row: &[f32]) -> (bool, usize, usize, usize, &[f32]) {
+    let (stop, row) = row.split_at(2);
+    let (kind, row) = row.split_at(KIND_CLASSES);
+    let (head, row) = row.split_at(HEAD_CLASSES);
+    let (tail, coords) = row.split_at(TAIL_CLASSES);
+    (
+        stop[1] - stop[0] > (0.55f32 / 0.45).ln(),
+        argmax(kind),
+        argmax(head),
+        argmax(tail),
+        coords,
+    )
+}
+
+pub(super) fn stroke_entry(kind: usize, head: usize, tail: usize, coords: &[f32]) -> KageEntry {
+    let points = coords
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .take(KIND_VOCAB[kind].point_count())
+        .map(|point| {
+            Point::new(
+                (point[0] * 200.).clamp(4., 196.),
+                (point[1] * 200.).clamp(4., 196.),
+            )
+        })
+        .collect();
+    KageEntry::Stroke(KageStroke::new(
+        KIND_VOCAB[kind],
+        HEAD_VOCAB[head],
+        TAIL_VOCAB[tail],
+        points,
+    ))
+}
+pub(super) fn argmax(slice: &[f32]) -> usize {
     let mut best_i = 0;
     let mut best_v = f32::NEG_INFINITY;
     for (i, &v) in slice.iter().enumerate() {
@@ -438,7 +620,7 @@ fn make_causal_bias(t: usize, device: &Device) -> Tensor<4> {
     Tensor::<1>::from_floats(data.as_slice(), device).reshape([1, 1, t, t])
 }
 
-fn masked_ce_3d(
+pub(super) fn masked_ce_3d(
     logits: Tensor<3>,
     targets: Tensor<2, Int>,
     mask: Tensor<2>,
@@ -452,4 +634,44 @@ fn masked_ce_3d(
     let picked = log_probs.gather(1, flat_targets).reshape([b, t]);
     let denom = mask.clone().sum() + 1e-4;
     -(picked * mask).sum() / denom
+}
+
+#[cfg(test)]
+mod decode_tests {
+    use super::*;
+    use moji_glyph_io::extract_features_from_ink;
+
+    #[test]
+    fn greedy_batch_matches_single_image_decoding() {
+        let device = Device::flex();
+        let model = KageStrokeNet::new(&device);
+        let mut ink = vec![0.; 64 * 64];
+        ink[16 * 64..20 * 64].fill(1.);
+        let horizontal = extract_features_from_ink(&ink, 64);
+        ink.fill(0.);
+        for row in ink.as_chunks_mut::<64>().0 {
+            row[20..25].fill(1.);
+        }
+        let vertical = extract_features_from_ink(&ink, 64);
+
+        let inputs = [&horizontal, &vertical];
+        let batch = model.decode_kage_batch(&inputs, 4, &device);
+        for (feature, decoded) in inputs.into_iter().zip(batch) {
+            let expected = model.decode_kage(feature, 4);
+            assert_eq!(expected.entries.len(), decoded.entries.len());
+            for (a, b) in expected.entries.iter().zip(&decoded.entries) {
+                let (KageEntry::Stroke(a), KageEntry::Stroke(b)) = (a, b) else {
+                    panic!("decoder should emit direct strokes");
+                };
+                assert_eq!((a.kind, a.head, a.tail), (b.kind, b.head, b.tail));
+                assert_eq!(a.points.len(), b.points.len());
+                assert!(
+                    a.points
+                        .iter()
+                        .zip(&b.points)
+                        .all(|(p, q)| p.dist(*q) < 0.01)
+                );
+            }
+        }
+    }
 }
