@@ -42,4 +42,9 @@ jobs:
       - name: Check Japanese and English selection, weights, IVS and vertical forms
         working-directory: work/native
         shell: bash
-        run: ../../probe
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            ../../probe -AppleLanguages '(ja,en)'
+          else
+            ../../probe
+          fi

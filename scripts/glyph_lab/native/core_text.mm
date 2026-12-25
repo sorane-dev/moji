@@ -23,6 +23,16 @@ static double ink(CTFontRef font, CGGlyph glyph) {
     return sum / 255;
 }
 
+static void inspect(const Sample& s) {
+    for (const auto& family : {s.en, s.ja}) {
+        id font = CFBridgingRelease(CTFontCreateWithName((__bridge CFStringRef)ns(family), 480, nullptr));
+        CTFontRef f = (__bridge CTFontRef)font;
+        NSString *ps = CFBridgingRelease(CTFontCopyPostScriptName(f));
+        NSString *name = CFBridgingRelease(CTFontCopyLocalizedName(f, kCTFontFamilyNameKey, nullptr));
+        std::cout << "lookup " << family << " -> " << ps.UTF8String << " localized " << (name.UTF8String ?: "?") << "\n";
+    }
+}
+
 static Result shape(const Sample& s, const std::string& family, int weight,
                     bool vertical, bool measure) {
     @autoreleasepool {
@@ -80,6 +90,9 @@ int main() {
                 }
             }
             require(loaded.size() == 8, "missing collection");
+            std::set<std::string> seen;
+            for (const auto& s : samples)
+                if (seen.insert(s.en).second) inspect(s);
             test(samples, shape);
         } catch (const std::exception& e) {
             std::cerr << e.what() << "\n";

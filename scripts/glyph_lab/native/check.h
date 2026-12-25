@@ -50,6 +50,7 @@ template<typename Shaper>
 inline void test(const std::vector<Sample>& samples, Shaper shape) {
     std::map<std::string, std::map<int, double>> areas;
     int runs = 0, failed = 0;
+    std::map<std::string, int> reasons;
     for (const auto& s : samples) {
         const bool first = !areas.count(s.en);
         for (int weight : {300, 400, 473, 500, 600, 700}) {
@@ -69,7 +70,8 @@ inline void test(const std::vector<Sample>& samples, Shaper shape) {
                             areas[s.en][weight] = r.ink;
                         }
                     } catch (const std::exception& e) {
-                        if (++failed <= 20)
+                        ++reasons[family + " " + e.what()];
+                        if (++failed <= 4)
                             std::cerr << family << " " << s.text << " " << weight
                                       << (vertical ? " vertical " : " horizontal ")
                                       << e.what() << "\n";
@@ -79,6 +81,8 @@ inline void test(const std::vector<Sample>& samples, Shaper shape) {
         }
     }
     std::cout << runs << " native selections and layouts, " << failed << " failures\n";
+    for (const auto& [reason, count] : reasons)
+        std::cerr << count << "x " << reason << "\n";
     require(failed == 0 && areas.size() == 20, "native shaping");
     for (const auto& [name, weights] : areas) {
         require(weights.size() == 6, "missing sample " + name);
