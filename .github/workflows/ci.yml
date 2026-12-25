@@ -39,6 +39,7 @@ jobs:
       - name: Run workspace unit & integration tests
         run: |
           cargo test --workspace --exclude moji-kage-editor
+          cargo test -p moji-kage-cli --example gj_component_audit --example gj_terminal_audit
           cargo test -p moji-kage-editor --bin moji-kage-editor
 
       - name: Check Web KAGE Editor WASM compilation
@@ -52,7 +53,7 @@ jobs:
       - name: Check site routing and search Worker
         run: |
           python3 scripts/check_kage_reviews.py
-          python3 -m unittest scripts/test_package_bunsen_release.py scripts/test_bunsen_families.py
+          python3 -m unittest scripts/test_package_bunsen_release.py scripts/test_bunsen_families.py scripts/test_mj_inverse.py
           node --test site/worker.test.mjs site/reviews.test.mjs site/webmcp.test.mjs site/bunsen-ui.test.mjs site/relate-worker.test.mjs
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown
           cargo check --locked --manifest-path preview/Cargo.toml --target wasm32-unknown-unknown --features editorial-preview
