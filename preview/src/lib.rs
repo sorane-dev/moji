@@ -6,6 +6,8 @@ mod page;
 mod search_api;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+use std::cell::RefCell;
 use std::fmt::Write;
 use worker::{Context, D1Database, Env, Method, Request, Response, Result, event};
 
@@ -15,12 +17,82 @@ const SITEMAP_COUNT: &str = include_str!("../../db/queries/search_sitemap_count.
 const SITEMAP_PAGE: &str = include_str!("../../db/queries/search_sitemap_page.sql");
 const SITEMAP_PAGE_SIZE: u64 = 10_000;
 const PUBLIC_ORIGIN: &str = "https://moji.sorane.dev";
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+const VERSIONS_CACHE_TTL_MS: u64 = 60_000;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Version {
     publication_key: String,
     label: String,
     active: u8,
+}
+
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+thread_local! {
+    static VERSIONS_CACHE: RefCell<Option<(u64, Vec<Version>)>> = const { RefCell::new(None) };
+}
+
+const VERSIONS_SQL: &str = "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key";
+
+async fn load_versions(db: &D1Database) -> Result<Vec<Version>> {
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    {
+        let now = worker::Date::now().as_millis();
+        if let Some(cached) = VERSIONS_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .as_ref()
+                .filter(|(ts, _)| now.saturating_sub(*ts) < VERSIONS_CACHE_TTL_MS)
+                .map(|(_, data)| data.clone())
+        }) {
+            return Ok(cached);
+        }
+        let data = rows::<Version>(db, VERSIONS_SQL, &[]).await?;
+        VERSIONS_CACHE.with(|cache| {
+            *cache.borrow_mut() = Some((now, data.clone()));
+        });
+        return Ok(data);
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", not(feature = "editorial-preview"))))]
+    {
+        rows::<Version>(db, VERSIONS_SQL, &[]).await
+    }
+}
+
+fn public_cache_control(path: &str) -> Option<&'static str> {
+    if cfg!(feature = "editorial-preview") {
+        return None;
+    }
+    if path == "/sitemap.xml" || parse_sitemap_page(path).is_some() {
+        return Some("public, max-age=3600, s-maxage=86400");
+    }
+    if matches!(path, "/style.css" | "/search/style.css") {
+        return Some("public, max-age=3600, s-maxage=86400");
+    }
+    if path == "/api/v1/font/subset" {
+        return Some("public, max-age=31536000, immutable");
+    }
+    if matches!(path, "/api/v1/query" | "/internals" | "/mcp/search") {
+        return None;
+    }
+    if matches!(
+        path,
+        "/" | "/search"
+            | "/components"
+            | "/handwriting"
+            | "/hentaigana"
+            | "/codemap"
+            | "/check"
+            | "/radicals"
+            | "/api/search"
+            | "/api/v1/search"
+    ) || path.starts_with("/api/v1/")
+        || path.starts_with("/char/")
+    {
+        return Some("public, max-age=300, s-maxage=3600");
+    }
+    None
 }
 
 #[derive(Serialize, Deserialize)]
@@ -192,7 +264,7 @@ async fn sitemap_index(db: &D1Database, version: &str) -> Result<Response> {
         .set("Content-Type", "application/xml; charset=utf-8")?;
     response
         .headers_mut()
-        .set("Cache-Control", "public, max-age=3600")?;
+        .set("Cache-Control", "public, max-age=3600, s-maxage=86400")?;
     Ok(response)
 }
 
@@ -227,16 +299,35 @@ async fn sitemap_page(db: &D1Database, version: &str, page_num: u64) -> Result<R
         .set("Content-Type", "application/xml; charset=utf-8")?;
     response
         .headers_mut()
-        .set("Cache-Control", "public, max-age=3600")?;
+        .set("Cache-Control", "public, max-age=3600, s-maxage=86400")?;
     Ok(response)
 }
 
 #[event(fetch)]
 pub async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response> {
+    let cache_spec = if !cfg!(feature = "editorial-preview") && request.method() == Method::Get {
+        request.url().ok().and_then(|url| {
+            let cc = public_cache_control(url.path())?;
+            Some((url.to_string(), cc))
+        })
+    } else {
+        None
+    };
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    if let Some((ref key, _)) = cache_spec {
+        if let Ok(Some(cached)) = worker::Cache::default().get(key.as_str(), false).await {
+            return Ok(cached);
+        }
+    }
     match route(request, env, &ctx).await {
         Ok(mut response) => {
             if !response.headers().has("Cache-Control")? {
-                response.headers_mut().set("Cache-Control", "no-store")?;
+                let cc = if response.status_code() == 200 {
+                    cache_spec.as_ref().map_or("no-store", |(_, value)| *value)
+                } else {
+                    "no-store"
+                };
+                response.headers_mut().set("Cache-Control", cc)?;
             }
             response
                 .headers_mut()
@@ -253,6 +344,20 @@ pub async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response>
             response
                 .headers_mut()
                 .set("Content-Security-Policy", policy)?;
+            #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+            if response.status_code() == 200
+                && !response.headers().has("Set-Cookie")?
+                && response
+                    .headers()
+                    .get("Cache-Control")?
+                    .is_some_and(|v| v.starts_with("public,"))
+                && let Some((key, _)) = cache_spec
+                && let Ok(cloned) = response.cloned()
+            {
+                ctx.wait_until(async move {
+                    let _ = worker::Cache::default().put(key.as_str(), cloned).await;
+                });
+            }
             Ok(response)
         }
         Err(error) => {
@@ -301,7 +406,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     }
     if path == "/mcp/search" {
         let db = env.d1("DB")?;
-        let versions = rows::<Version>(&db, "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key", &[]).await?;
+        let versions = load_versions(&db).await?;
         let requested = url
             .query_pairs()
             .find(|(k, _)| k == "version")
@@ -359,7 +464,7 @@ async fn route(request: Request, env: Env, _ctx: &Context) -> Result<Response> {
     let namespace = parameter("namespace");
     let compare = parameter("compare");
     let db = env.d1("DB")?;
-    let versions = rows::<Version>(&db, "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key", &[]).await?;
+    let versions = load_versions(&db).await?;
     if path == "/sitemap.xml" {
         return match versions.iter().find(|version| version.active != 0) {
             Some(version) => sitemap_index(&db, &version.publication_key).await,

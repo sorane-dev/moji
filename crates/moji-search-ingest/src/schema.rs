@@ -12,9 +12,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../../db/migrations/0007_search_index.sql"),
     include_str!("../../../db/migrations/0008_search_shrinkmaps_gj.sql"),
     include_str!("../../../db/migrations/0009_search_query_indexes.sql"),
+    include_str!("../../../db/migrations/0010_search_meanings_fts.sql"),
 ];
 
-/// Applies migrations `0001`..`0009` on a fresh SQLite connection with FK checks enabled.
+/// Applies migrations `0001`..`0010` on a fresh SQLite connection with FK checks enabled.
 pub fn apply_all(conn: &Connection) -> Result<()> {
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     for sql in MIGRATIONS {
