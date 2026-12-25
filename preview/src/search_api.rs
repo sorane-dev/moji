@@ -95,11 +95,19 @@ async fn count_one(db: &D1Database, sql: &str, args: &[&str]) -> Result<u64> {
 
 #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
 const ATTRIBUTIONS_CACHE_TTL_MS: u64 = 60_000;
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+const STATIC_AGG_CACHE_TTL_MS: u64 = 600_000;
 
 #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
 thread_local! {
     static ATTRIBUTIONS_CACHE: RefCell<BTreeMap<(String, Option<&'static str>), (u64, Vec<Attribution>)>> =
         const { RefCell::new(BTreeMap::new()) };
+    static STATS_CACHE: RefCell<BTreeMap<(String, Option<&'static str>), (u64, StatsResponse)>> =
+        const { RefCell::new(BTreeMap::new()) };
+    static CODEMAP_COVERAGE_CACHE: RefCell<BTreeMap<String, (u64, Vec<CodemapBlockRow>)>> =
+        const { RefCell::new(BTreeMap::new()) };
+    static PUBLIC_TABLES_CACHE: RefCell<Option<(u64, Vec<PublicTableInfo>)>> =
+        const { RefCell::new(None) };
 }
 
 pub(super) async fn fetch_attributions(
@@ -1046,8 +1054,12 @@ pub(super) async fn query_meaning_list(
              ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
              LIMIT {limit} OFFSET {offset}"
         );
-        if let Ok(t) = count_one(db, &fts_count_sql, &[publication_key, &fts_query, &pattern]).await {
-            let r = rows::<CharacterSummary>(db, &fts_sql, &[publication_key, &fts_query, &pattern]).await?;
+        if let Ok(r) = rows::<CharacterSummary>(db, &fts_sql, &[publication_key, &fts_query, &pattern]).await {
+            let t = if offset == 0 && r.len() < limit as usize {
+                r.len() as u64
+            } else {
+                count_one(db, &fts_count_sql, &[publication_key, &fts_query, &pattern]).await?
+            };
             (t, r)
         } else {
             let count_sql = format!(
@@ -1069,8 +1081,12 @@ pub(super) async fn query_meaning_list(
                  ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
                  LIMIT {limit} OFFSET {offset}"
             );
-            let t = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
             let r = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+            let t = if offset == 0 && r.len() < limit as usize {
+                r.len() as u64
+            } else {
+                count_one(db, &count_sql, &[publication_key, &pattern]).await?
+            };
             (t, r)
         }
     } else {
@@ -1093,8 +1109,12 @@ pub(super) async fn query_meaning_list(
              ORDER BY c.jis_level, c.freq_score DESC, c.codepoint
              LIMIT {limit} OFFSET {offset}"
         );
-        let t = count_one(db, &count_sql, &[publication_key, &pattern]).await?;
         let r = rows::<CharacterSummary>(db, &sql, &[publication_key, &pattern]).await?;
+        let t = if offset == 0 && r.len() < limit as usize {
+            r.len() as u64
+        } else {
+            count_one(db, &count_sql, &[publication_key, &pattern]).await?
+        };
         (t, r)
     };
     let attribution = fetch_attributions(db, publication_key, None).await?;
@@ -1272,6 +1292,20 @@ pub(super) async fn route_api_v1(
     }
 
     if path == "/api/v1/stats" {
+        #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+        {
+            let now = worker::Date::now().as_millis();
+            let cache_key = (pub_key.to_owned(), layer.map(LicenseLayer::as_str));
+            if let Some(cached) = STATS_CACHE.with(|cache| {
+                cache
+                    .borrow()
+                    .get(&cache_key)
+                    .filter(|(ts, _)| now.saturating_sub(*ts) < STATIC_AGG_CACHE_TTL_MS)
+                    .map(|(_, data)| data.clone())
+            }) {
+                return Ok(Some(prevent_indexing(Response::from_json(&cached)?)?));
+            }
+        }
         let stats = StatsResponse {
             publication_key: pub_key.to_owned(),
             characters: count_one(
@@ -1342,6 +1376,14 @@ pub(super) async fn route_api_v1(
             .await?,
             attribution: fetch_attributions(db, pub_key, layer).await?,
         };
+        #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+        {
+            let now = worker::Date::now().as_millis();
+            let cache_key = (pub_key.to_owned(), layer.map(LicenseLayer::as_str));
+            STATS_CACHE.with(|cache| {
+                cache.borrow_mut().insert(cache_key, (now, stats.clone()));
+            });
+        }
         return Ok(Some(prevent_indexing(Response::from_json(&stats)?)?));
     }
 
@@ -1939,33 +1981,98 @@ pub(super) async fn query_codemap_coverage(
     db: &D1Database,
     publication_key: &str,
 ) -> Result<Vec<CodemapBlockRow>> {
-    let sql = "SELECT b.block_id, b.block_name, b.plane, b.start_cp, b.end_cp,
-                      COUNT(c.identifier_id) AS total,
-                      COALESCE(SUM(CASE WHEN (c.charset_mask & 1) <> 0 THEN 1 ELSE 0 END), 0) AS joyo,
-                      COALESCE(SUM(CASE WHEN (c.charset_mask & 2) <> 0 THEN 1 ELSE 0 END), 0) AS jinmei,
-                      COALESCE(SUM(CASE WHEN (c.charset_mask & 4) <> 0 THEN 1 ELSE 0 END), 0) AS jisx0213,
-                      COALESCE(SUM(CASE WHEN (c.charset_mask & 8) <> 0 THEN 1 ELSE 0 END), 0) AS mj,
-                      COALESCE(SUM(CASE WHEN (c.charset_mask & 16) <> 0 THEN 1 ELSE 0 END), 0) AS gj
-               FROM search_unicode_blocks b
-               LEFT JOIN search_characters c
-                 ON c.publication_key = b.publication_key AND c.block_id = b.block_id
-               WHERE b.publication_key = ?1
-               GROUP BY b.block_id
-               ORDER BY b.start_cp";
-    rows(db, sql, &[publication_key]).await
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    {
+        let now = worker::Date::now().as_millis();
+        if let Some(cached) = CODEMAP_COVERAGE_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .get(publication_key)
+                .filter(|(ts, _)| now.saturating_sub(*ts) < STATIC_AGG_CACHE_TTL_MS)
+                .map(|(_, data)| data.clone())
+        }) {
+            return Ok(cached);
+        }
+        let sql = "SELECT b.block_id, b.block_name, b.plane, b.start_cp, b.end_cp,
+                          COUNT(c.identifier_id) AS total,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 1) <> 0 THEN 1 ELSE 0 END), 0) AS joyo,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 2) <> 0 THEN 1 ELSE 0 END), 0) AS jinmei,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 4) <> 0 THEN 1 ELSE 0 END), 0) AS jisx0213,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 8) <> 0 THEN 1 ELSE 0 END), 0) AS mj,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 16) <> 0 THEN 1 ELSE 0 END), 0) AS gj
+                   FROM search_unicode_blocks b
+                   LEFT JOIN search_characters c
+                     ON c.publication_key = b.publication_key AND c.block_id = b.block_id
+                   WHERE b.publication_key = ?1
+                   GROUP BY b.block_id
+                   ORDER BY b.start_cp";
+        let data = rows::<CodemapBlockRow>(db, sql, &[publication_key]).await?;
+        CODEMAP_COVERAGE_CACHE.with(|cache| {
+            cache.borrow_mut().insert(publication_key.to_owned(), (now, data.clone()));
+        });
+        return Ok(data);
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", not(feature = "editorial-preview"))))]
+    {
+        let sql = "SELECT b.block_id, b.block_name, b.plane, b.start_cp, b.end_cp,
+                          COUNT(c.identifier_id) AS total,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 1) <> 0 THEN 1 ELSE 0 END), 0) AS joyo,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 2) <> 0 THEN 1 ELSE 0 END), 0) AS jinmei,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 4) <> 0 THEN 1 ELSE 0 END), 0) AS jisx0213,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 8) <> 0 THEN 1 ELSE 0 END), 0) AS mj,
+                          COALESCE(SUM(CASE WHEN (c.charset_mask & 16) <> 0 THEN 1 ELSE 0 END), 0) AS gj
+                   FROM search_unicode_blocks b
+                   LEFT JOIN search_characters c
+                     ON c.publication_key = b.publication_key AND c.block_id = b.block_id
+                   WHERE b.publication_key = ?1
+                   GROUP BY b.block_id
+                   ORDER BY b.start_cp";
+        rows(db, sql, &[publication_key]).await
+    }
 }
 
 pub(super) async fn query_public_tables(db: &D1Database) -> Result<Vec<PublicTableInfo>> {
-    let mut out = Vec::with_capacity(PUBLIC_SEARCH_TABLES.len());
-    for &table in PUBLIC_SEARCH_TABLES {
-        let sql = format!("SELECT COUNT(*) AS n FROM {table}");
-        let n = count_one(db, &sql, &[]).await.unwrap_or(0);
-        out.push(PublicTableInfo {
-            name: table.to_owned(),
-            row_count: n,
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    {
+        let now = worker::Date::now().as_millis();
+        if let Some(cached) = PUBLIC_TABLES_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .as_ref()
+                .filter(|(ts, _)| now.saturating_sub(*ts) < STATIC_AGG_CACHE_TTL_MS)
+                .map(|(_, data)| data.clone())
+        }) {
+            return Ok(cached);
+        }
+        let mut out = Vec::with_capacity(PUBLIC_SEARCH_TABLES.len());
+        for &table in PUBLIC_SEARCH_TABLES {
+            let sql = format!("SELECT COUNT(*) AS n FROM {table}");
+            let n = count_one(db, &sql, &[]).await.unwrap_or(0);
+            out.push(PublicTableInfo {
+                name: table.to_owned(),
+                row_count: n,
+            });
+        }
+        PUBLIC_TABLES_CACHE.with(|cache| {
+            *cache.borrow_mut() = Some((now, out.clone()));
         });
+        return Ok(out);
     }
-    Ok(out)
+
+    #[cfg(not(all(target_arch = "wasm32", not(feature = "editorial-preview"))))]
+    {
+        let mut out = Vec::with_capacity(PUBLIC_SEARCH_TABLES.len());
+        for &table in PUBLIC_SEARCH_TABLES {
+            let sql = format!("SELECT COUNT(*) AS n FROM {table}");
+            let n = count_one(db, &sql, &[]).await.unwrap_or(0);
+            out.push(PublicTableInfo {
+                name: table.to_owned(),
+                row_count: n,
+            });
+        }
+        Ok(out)
+    }
 }
 
 pub(super) async fn execute_public_sql(
@@ -1997,6 +2104,18 @@ pub(super) async fn query_ids_list(
     limit: u32,
 ) -> Result<SearchListResponse<IdsRow>> {
     let q = query.trim();
+    if q.is_empty() {
+        let attribution = fetch_attributions(db, publication_key, None).await?;
+        return Ok(SearchListResponse {
+            publication_key: publication_key.to_owned(),
+            total: 0,
+            count: 0,
+            limit,
+            offset: 0,
+            results: Vec::new(),
+            attribution,
+        });
+    }
     let (sql, arg) = if exact {
         (
             format!(

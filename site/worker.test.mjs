@@ -66,10 +66,10 @@ test("the search service receives only the intended paths with the original URL"
     "/sitemap/1.xml",
   ]) {
     const url = `https://moji.sorane.dev${path}`;
-    const response = worker.fetch(new Request(url), { ...environment, SEARCH });
+    const response = await worker.fetch(new Request(url), { ...environment, SEARCH });
     assert.equal(await response.text(), url);
   }
-  const mcpRes = worker.fetch(
+  const mcpRes = await worker.fetch(
     new Request("https://moji.sorane.dev/mcp/search", { method: "POST", body: "{}" }),
     { ...environment, SEARCH },
   );
@@ -78,6 +78,117 @@ test("the search service receives only the intended paths with the original URL"
   assert.equal(fetch("/search").status, 404);
   assert.equal(worker.fetch(new Request("https://moji.sorane.dev/search-other"), { ...environment, SEARCH }).status, 404);
   assert.equal(worker.fetch(new Request("https://moji.sorane.dev/api/v2/search"), { ...environment, SEARCH }).status, 404);
+});
+
+test("blocked AI crawlers and SEO scrapers get 403 without hitting SEARCH", async () => {
+  let called = 0;
+  const SEARCH = {
+    fetch: () => {
+      called += 1;
+      return new Response("ok");
+    },
+  };
+  for (const ua of ["Mozilla/5.0 (compatible; GPTBot/1.0)", "ClaudeBot/1.0", "Bytespider", "AhrefsBot/7.0"]) {
+    const res = await worker.fetch(
+      new Request("https://moji.sorane.dev/char/GJ000001", { headers: { "user-agent": ua } }),
+      { ...environment, SEARCH },
+    );
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+    assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  }
+  assert.equal(called, 0);
+
+  // curl and normal browsers/search engines pass through.
+  for (const ua of ["curl/8.7.1", "Mozilla/5.0 Googlebot/2.1", "Mozilla/5.0"]) {
+    const res = await worker.fetch(
+      new Request("https://moji.sorane.dev/char/GJ000001", { headers: { "user-agent": ua } }),
+      { ...environment, SEARCH },
+    );
+    assert.equal(res.status, 200);
+  }
+  assert.equal(called, 3);
+});
+
+test("rate limiting returns 429 on cache miss when limiter rejects", async () => {
+  let searchCalls = 0;
+  const seenKeys = [];
+  const SEARCH = {
+    fetch: () => {
+      searchCalls += 1;
+      return new Response("ok");
+    },
+  };
+  const RL_CHAR = {
+    limit: async ({ key }) => {
+      seenKeys.push(key);
+      return { success: false };
+    },
+  };
+  const res = await worker.fetch(
+    new Request("https://moji.sorane.dev/char/GJ000001", {
+      headers: { "cf-connecting-ip": "203.0.113.7" },
+    }),
+    { ...environment, SEARCH, RL_CHAR },
+  );
+  assert.equal(res.status, 429);
+  assert.equal(res.headers.get("Retry-After"), "60");
+  assert.equal(searchCalls, 0);
+  assert.deepEqual(seenKeys, ["203.0.113.7"]);
+});
+
+test("edge cache HIT bypasses both SEARCH and rate limiter", async () => {
+  const store = new Map();
+  const prevCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      match: async req => store.get(req.url)?.clone() ?? undefined,
+      put: async (req, res) => { store.set(req.url, res.clone()); },
+    },
+  };
+  try {
+    let searchCalls = 0;
+    let limitCalls = 0;
+    const SEARCH = {
+      fetch: () => {
+        searchCalls += 1;
+        return new Response("cached-body", {
+          headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+        });
+      },
+    };
+    const RL_CHAR = {
+      limit: async () => {
+        limitCalls += 1;
+        return { success: true };
+      },
+    };
+    const first = await worker.fetch(
+      new Request("https://moji.sorane.dev/char/GJ000001"),
+      { ...environment, SEARCH, RL_CHAR },
+    );
+    assert.equal(await first.text(), "cached-body");
+    assert.equal(searchCalls, 1);
+    assert.equal(limitCalls, 1);
+
+    const second = await worker.fetch(
+      new Request("https://moji.sorane.dev/char/GJ000001"),
+      { ...environment, SEARCH, RL_CHAR },
+    );
+    assert.equal(await second.text(), "cached-body");
+    assert.equal(searchCalls, 1);
+    assert.equal(limitCalls, 1);
+
+    // Non-cacheable path must bypass cache.
+    await worker.fetch(
+      new Request("https://moji.sorane.dev/api/v1/query?sql=SELECT%201"),
+      { ...environment, SEARCH, RL_SEARCH: RL_CHAR },
+    );
+    assert.equal(searchCalls, 2);
+    assert.equal(limitCalls, 2);
+  } finally {
+    globalThis.caches = prevCaches;
+  }
 });
 
 test("the search gateway does not route editorial requests", () => {

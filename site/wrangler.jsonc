@@ -11,5 +11,10 @@
     "database_id": "f4be2579-1666-430a-a8b6-975c17ac2610"
   }],
   "services": [{ "binding": "SEARCH", "service": "moji-search" }],
+  "ratelimits": [
+    { "name": "RL_CHAR", "namespace_id": "7401", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RL_SEARCH", "namespace_id": "7402", "simple": { "limit": 40, "period": 60 } },
+    { "name": "RL_FONT", "namespace_id": "7403", "simple": { "limit": 300, "period": 60 } }
+  ],
   "version_metadata": { "binding": "VERSION_METADATA" }
 }

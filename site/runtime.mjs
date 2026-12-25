@@ -31,7 +31,7 @@ async function evaluate(env, row, candidate, parameters, pairs) {
 }
 
 export default {
-  fetch(request, env) {
-    return worker.fetch(request, env, (...args) => evaluate(env, ...args));
+  fetch(request, env, ctx) {
+    return worker.fetch(request, env, (...args) => evaluate(env, ...args), ctx);
   },
 };

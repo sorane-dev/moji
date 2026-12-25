@@ -8,6 +8,8 @@ mod search_api;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
 use std::cell::RefCell;
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use worker::{Context, D1Database, Env, Method, Request, Response, Result, event};
 
@@ -19,6 +21,8 @@ const SITEMAP_PAGE_SIZE: u64 = 10_000;
 const PUBLIC_ORIGIN: &str = "https://moji.sorane.dev";
 #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
 const VERSIONS_CACHE_TTL_MS: u64 = 60_000;
+#[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+const SITEMAP_COUNT_CACHE_TTL_MS: u64 = 3_600_000;
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Version {
@@ -30,6 +34,7 @@ struct Version {
 #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
 thread_local! {
     static VERSIONS_CACHE: RefCell<Option<(u64, Vec<Version>)>> = const { RefCell::new(None) };
+    static SITEMAP_COUNT_CACHE: RefCell<BTreeMap<String, (u64, u64)>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 const VERSIONS_SQL: &str = "SELECT version.publication_key, version.label, CASE WHEN active.slot IS NULL THEN 0 ELSE 1 END AS active FROM search_versions version LEFT JOIN search_active_version active USING (publication_key) ORDER BY version.publication_key";
@@ -65,7 +70,7 @@ fn public_cache_control(path: &str) -> Option<&'static str> {
         return None;
     }
     if path == "/sitemap.xml" || parse_sitemap_page(path).is_some() {
-        return Some("public, max-age=3600, s-maxage=86400");
+        return Some("public, max-age=3600, s-maxage=604800");
     }
     if matches!(path, "/style.css" | "/search/style.css") {
         return Some("public, max-age=3600, s-maxage=86400");
@@ -75,6 +80,20 @@ fn public_cache_control(path: &str) -> Option<&'static str> {
     }
     if matches!(path, "/api/v1/query" | "/internals" | "/mcp/search") {
         return None;
+    }
+    if path.starts_with("/char/") {
+        return Some("public, max-age=3600, s-maxage=86400");
+    }
+    if matches!(
+        path,
+        "/api/v1/stats"
+            | "/api/v1/codemap/coverage"
+            | "/api/v1/radicals"
+            | "/api/v1/ivd/collections"
+            | "/api/v1/versions"
+            | "/api/v1/tables"
+    ) {
+        return Some("public, max-age=600, s-maxage=86400");
     }
     if matches!(
         path,
@@ -88,7 +107,6 @@ fn public_cache_control(path: &str) -> Option<&'static str> {
             | "/api/search"
             | "/api/v1/search"
     ) || path.starts_with("/api/v1/")
-        || path.starts_with("/char/")
     {
         return Some("public, max-age=300, s-maxage=3600");
     }
@@ -242,11 +260,40 @@ async fn detail(db: &D1Database, version: &str, id: Identifier) -> Result<Detail
     })
 }
 
+async fn load_sitemap_count(db: &D1Database, version: &str) -> Result<u64> {
+    #[cfg(all(target_arch = "wasm32", not(feature = "editorial-preview")))]
+    {
+        let now = worker::Date::now().as_millis();
+        if let Some(cached) = SITEMAP_COUNT_CACHE.with(|cache| {
+            cache
+                .borrow()
+                .get(version)
+                .filter(|(ts, _)| now.saturating_sub(*ts) < SITEMAP_COUNT_CACHE_TTL_MS)
+                .map(|(_, total)| *total)
+        }) {
+            return Ok(cached);
+        }
+        let total = rows::<SitemapCount>(db, SITEMAP_COUNT, &[version])
+            .await?
+            .first()
+            .map_or(0, |row| row.total);
+        SITEMAP_COUNT_CACHE.with(|cache| {
+            cache.borrow_mut().insert(version.to_owned(), (now, total));
+        });
+        return Ok(total);
+    }
+
+    #[cfg(not(all(target_arch = "wasm32", not(feature = "editorial-preview"))))]
+    {
+        Ok(rows::<SitemapCount>(db, SITEMAP_COUNT, &[version])
+            .await?
+            .first()
+            .map_or(0, |row| row.total))
+    }
+}
+
 async fn sitemap_index(db: &D1Database, version: &str) -> Result<Response> {
-    let total = rows::<SitemapCount>(db, SITEMAP_COUNT, &[version])
-        .await?
-        .first()
-        .map_or(0, |row| row.total);
+    let total = load_sitemap_count(db, version).await?;
     let pages = total.div_ceil(SITEMAP_PAGE_SIZE);
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
@@ -264,7 +311,7 @@ async fn sitemap_index(db: &D1Database, version: &str) -> Result<Response> {
         .set("Content-Type", "application/xml; charset=utf-8")?;
     response
         .headers_mut()
-        .set("Cache-Control", "public, max-age=3600, s-maxage=86400")?;
+        .set("Cache-Control", "public, max-age=3600, s-maxage=604800")?;
     Ok(response)
 }
 
@@ -299,7 +346,7 @@ async fn sitemap_page(db: &D1Database, version: &str, page_num: u64) -> Result<R
         .set("Content-Type", "application/xml; charset=utf-8")?;
     response
         .headers_mut()
-        .set("Cache-Control", "public, max-age=3600, s-maxage=86400")?;
+        .set("Cache-Control", "public, max-age=3600, s-maxage=604800")?;
     Ok(response)
 }
 
