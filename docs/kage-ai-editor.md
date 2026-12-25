@@ -69,6 +69,8 @@ flowchart TD
 
 ### Burn `0.22.1` ニューラルモデルとハードウェアバックエンド
 
+[画像からKAGE定義を導く実験](../scripts/glyph_lab/INVERSE.md)で、Radeon VIIでの学習、CPUとGPUでの出力照合、未知のMJに対する筆画や部品の復元を試せます。公開カタログへの自動反映は行いません。
+
 - **`GlyphEncoderNet`**（学習済み重み例 `encoder.bpk` 約 572 KB）: 64x64 2値マスクから 128 次元の視覚埋め込みベクトルを出力し、全体検索・領域部品検索（`+compswap` / `ComponentCompose`）の双方に利用します（索引 `.mki` へは `int8` 量子化して格納）。
 - **`KageStrokeNet`**（学習済み重み例 `stroke.bpk` 約 2.5 MB）: グリフ画像表現と候補画特徴を入力に、筆画パラメータ補正量を予測します。
 - **バックエンド選択**: 標準では `burn` の `flex`（Pure Rust CPU + SIMD）で動作し、外部 C++/Python 依存を持ちません。GPU を使う場合は `crates/moji-kage-ai` の Feature Flag（`wgpu` / `cuda` / `metal`）を有効化してビルドできます。
