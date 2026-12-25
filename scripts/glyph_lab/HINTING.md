@@ -237,7 +237,7 @@ GJ全9,420字の結果です。400、450、500の列は補正なし、自動Norm
 
 ## 再計算
 
-広域軽量版の測定は [再検査手順](PAN_COMPACT.md) に含みます。フォントZIPの `QA/counters.json`、`QA/screen.json`、`QA/variants.json` と、編集用ソースの `QA/duo-counters.json`、`QA/duo-variants.json` に集計を保存しました。Duoの再計算には別途、[v0.11.0の両方のOTC](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0) が必要です。以下は編集用ソースのルートでの例です。
+広域軽量版の測定は [再検査手順](PAN_COMPACT.md) に含みます。v0.12.0のフォントZIPの `QA/counters.json`、`QA/screen.json`、`QA/variants.json` と、編集用ソースの `QA/duo-counters.json`、`QA/duo-variants.json` に集計を保存しました。Duoの再計算には別途、[v0.11.0の両方のOTC](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0) が必要です。以下は編集用ソースのルートでの例です。
 
 ```bash
 lab=scripts/glyph_lab
@@ -276,6 +276,6 @@ python "$lab/arc_browser_text.py" "$C" "$S" duo-webkit.json --engine webkit
 /usr/bin/python3 "$lab/arc_app_text.py" "$C" "$S" Mincho/sources.tsv duo-pango.json
 ```
 
-フォントZIPの `QA/weight.json` に広域版の位置別・しきい値別集計、編集用ソースの `QA/duo-weight.json` と `QA/duo-chromium.json`、`QA/duo-firefox.json`、`QA/duo-webkit.json`、`QA/duo-pango.json` にDuoの追加測定を収録しています。
+v0.12.0のフォントZIPの `QA/weight.json` に広域版の位置別・しきい値別集計、編集用ソースの `QA/duo-weight.json` と `QA/duo-chromium.json`、`QA/duo-firefox.json`、`QA/duo-webkit.json`、`QA/duo-pango.json` にDuoの追加測定を収録しています。
 
 [実寸の比較見本を開く](https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/samples/bunsen-duo-hinting.png)。1画素をディスプレイの1画素で表示して見比べてください。上段は同じ文章、下段は「博」の異体字の最大濃度差です。

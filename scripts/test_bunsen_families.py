@@ -1,6 +1,7 @@
 """Font identity, distribution, and article checks without upstream font files."""
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -13,7 +14,7 @@ LAB = Path(__file__).resolve().parent / "glyph_lab"
 sys.path.insert(0, str(LAB))
 import bunsen_families as family
 from check_family_pages import arguments
-from family_package import articles, intro, replacement, zip_bundle
+from family_package import articles, hint_guide, intro, replacement, zip_bundle
 
 
 def model_face():
@@ -105,6 +106,20 @@ class FamilyTests(unittest.TestCase):
                 )
                 self.assertIn("Original/ipamjm00601.zip", text)
         self.assertEqual(total, 5_302_920)
+
+    def test_specimen_includes_its_hinting_guide_and_measurements(self):
+        sample = LAB / "samples" / f"families-v{family.VERSION}.json"
+        reports = json.loads(sample.read_text(encoding="utf8"))["collections"]
+        by_name = {r["name"]: r for r in reports}
+        files = hint_guide(by_name)
+        self.assertIn("HINTING.md", (LAB / "arc_proof.html").read_text(encoding="utf8"))
+        links = re.findall(r"\]\(([^)]+)\)", files["HINTING.md"].decode())
+        local = {link for link in links if not link.startswith(("https://", "#"))}
+        self.assertEqual(local, {f"samples/screen-variants-v{family.VERSION}.json"})
+        self.assertTrue(local <= files.keys())
+        by_name["BunsenMinchoScreen-VF.otc"]["sha256"] = "stale"
+        with self.assertRaisesRegex(ValueError, "stale screen variant"):
+            hint_guide(by_name)
 
     def test_portable_articles_and_frozen_archive(self):
         files = articles()

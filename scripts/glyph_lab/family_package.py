@@ -77,6 +77,23 @@ def prepare(zips, work, system_python):
         )
 
 
+def hint_guide(reports):
+    """Bundle the guide named in the specimen along with its screen-weight baseline."""
+    name = f"samples/screen-variants-v{VERSION}.json"
+    sample = (LAB / name).read_bytes()
+    require(
+        json.loads(sample)["sha256"] == reports["BunsenMinchoScreen-VF.otc"]["sha256"],
+        "stale screen variant report",
+    )
+    guide = (LAB / "HINTING.md").read_text(encoding="utf8")
+    for page in ("FAMILIES.md", "PAN_COMPACT.md"):
+        guide = guide.replace(
+            f"]({page})",
+            f"](https://github.com/sorane-dev/moji/blob/main/scripts/glyph_lab/{page})",
+        )
+    return {"HINTING.md": guide.encode(), name: sample}
+
+
 def proof_assets(zips, reports):
     """Retain v0.12 measurement data and the exact WebAssembly used to make it."""
     e = next(e for e in EDITIONS if e.style == "Mincho")
@@ -127,7 +144,7 @@ def proof_assets(zips, reports):
         html = html.replace(token, value)
     require(not re.search(r"__[A-Z]+__", html), "unresolved template marker")
     require("CODE/viewer/NOTICE.txt" in viewer, "FreeType notices")
-    return {"specimen.html": html.encode(), **viewer}
+    return {"specimen.html": html.encode(), **viewer, **hint_guide(reports)}
 
 
 def replacement(e):
@@ -241,6 +258,8 @@ SHA-256 (OTC) {e.source_sha}
   python bunsen_families.py {e.source} rebuilt
 
 QA/ に旧版との照合結果と組版検査を、SHA256SUMS.txt に同梱物のハッシュを収めました。
+小さな画面での見え方は HINTING.md、文選明朝 画面版の異体字の測定結果は
+samples/screen-variants-v{VERSION}.json を参照してください。
 プログラムのライセンスは CODE/、見本のFreeTypeの表示は CODE/viewer/ を参照してください。
 """.encode()
 
