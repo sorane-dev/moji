@@ -4,6 +4,16 @@
 
 **太さを変えてPDFにする場合、まず同じ文字を300、400、中間値、700で並べ、保存したPDFを開き直してください。** 異体字を扱う場合は、コピーした文字列と元の符号列も比較します。フォント内のヒント、PDFに記録された輪郭、PDFから取り出せる文字列は別々に確認する必要があります。
 
+## v0.13.0での再検査
+
+[改名した4本の検査記録](samples/pdf-v0.13.0.json)には、OTCのハッシュ、10面の書体名、文字列とグリフ番号、PDFの調査結果を収録しています。下表の太さの結果は改名後も同じです。Chrome と書体選択を併用した Pango では、いずれも延べ640字形のすべてで、太さを上げるたびに濃度が増えました。軸だけを指定した Pango では、473と700が640字形すべてで同じ画素列になりました。
+
+Popplerでは30ページすべてで入力どおりの符号列を取り出せました。pypdfでは各方式のMJの4ページずつで、下記の「博」の異体字に変化がありました。印刷に使う文字列はPDFと別に保存してください。[WindowsとmacOSでの検査](FAMILIES.md#osでの書体選択と印刷)も参照してください。
+
+### macOSでのPDFの検査
+
+[Quartzの検査](native/core_text.mm)は、1面につき1字を12ポイントで300、400、473、500、600、700の順に同じページに組み、出力したPDFを576 dpiで描き直します。MJでは「永」、GJで `U+100000`、EXで `U+31350` を使いました。[macOS 15.8.3の結果](samples/native-v0.13.0.json)では新旧20面で濃度の合計が毎段階で増えました。文選明朝の「永」では394,670、437,675、477,537、492,277、560,735、630,166です。以下のLinuxの検査とは対象字も描画方法も異なります。
+
 ## 確認した環境
 
 Linuxで文選明朝・文選ゴシック広域軽量版 v0.12.0（MJ・GJ・EX）、文選明朝 Duo v0.11.0の軽量版・画面版（MJ・GJ）を使いました。全10面から各64字形を選び、12ポイントで1面につき1ページ、1行16字、太さごとに4行を配置しました。太さは300、400、473、700の順です。10面に同じ漢字が出ることがあるため、合計は延べ640字形です。
@@ -71,6 +81,14 @@ python -m pip install playwright==1.66.1 pypdf==7.4.2 Pillow==13.0.0
 python scripts/glyph_lab/arc_print.py "$MINCHO" "$GOTHIC" "$COMPACT" "$SCREEN" \
     --executable /usr/bin/google-chrome --pango-python /usr/bin/python3 \
     --output printing.json
+```
+
+v0.13.0では [4本のOTC](FAMILIES.md#同じファイルを作る) をすべて指定し、`--renamed` を付けます。入力のハッシュ、面と書体名、文字抽出、濃度の変化を検査します。
+
+```sh
+python scripts/glyph_lab/arc_print.py work/named/fonts/*.otc --renamed \
+    --executable /usr/bin/google-chrome --pango-python /usr/bin/python3 \
+    --output pdf-v0.13.0.json
 ```
 
 プログラムは専用の一時フォルダーでPDFを作り、検査後に削除します。システムのフォント設定は変更しません。`pdf` の下の `chrome` はブラウザ、`axis` は軸のみ、`named` は併用の結果です。`ink` は太さ順の濃度の合計、`nonincreasing` は隣接する太さで濃度が増えなかった字数、`identical` は全画素が一致した字数です。`poppler` と `pypdf` に文字抽出の結果があります。

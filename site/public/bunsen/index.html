@@ -12,7 +12,7 @@
 <body>
 <header class="mast">
   <a class="brand" href="./index.html" aria-current="page"><span>文</span>文選の書体</a>
-  <nav aria-label="文選"><a href="weights/index.html">太さの設計</a><a href="compact/index.html">輪郭の軽量化</a><a href="hints/index.html">小さな異体字</a></nav>
+  <nav aria-label="文選"><a href="#downloads">ダウンロード</a><a href="weights/index.html">太さの設計</a><a href="compact/index.html">輪郭の軽量化</a><a href="hints/index.html">小さな異体字</a></nav>
 </header>
 <main>
   <div class="opening">
@@ -73,9 +73,21 @@
     <h2>本文と補助面を使い分ける</h2>
     <p>1本のOTCの中には、いくつかの独立したフォントが入っています。本文には上の書体名を選ぶとMJ面を使えます。行政事務標準文字には「GJ面」、拡張漢字には「EX面」が付いた書体を代替フォントに指定してください。例えば「文選KAGE明朝」「文選KAGE明朝 GJ面」「文選KAGE明朝 EX面」の順です。</p>
     <p>代替フォントを指定できないアプリでは、必要な箇所だけ補助面に切り替えます。GJの9,420字形は私用符号を使います。文書を渡すときは同じ対応表を共有してください。人名の異体字は元の資料と照合してください。</p>
-    <details id="downloads">
-      <summary>配布ファイルと旧版の名前</summary>
-      <p>新しいファミリー名はv0.13.0用です。公開済みのファイルは<a href="https://github.com/sorane-dev/moji/releases">GitHub Releases</a>で確認できます。旧版のメニューには旧名が表示されます。既存の文書で指定している書体は自動では切り替わりません。</p>
+    <section id="downloads" aria-labelledby="download-title">
+      <h2 id="download-title">文選 v0.13.0 をダウンロード</h2>
+      <p>まず試すなら通常版の文選明朝を選んでください。ZIPを展開して <code>specimen.html</code> を開き、同じフォルダーのOTCを選ぶと、インストールせずに手元の文章を組めます。</p>
+      <ul class="downloads">
+        <li><a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/BunsenMincho-v0.13.0.zip">文選明朝<span>MJ・GJ<b>ZIP ↓</b></span></a></li>
+        <li><a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/BunsenMinchoScreen-v0.13.0.zip">文選明朝 画面版<span>MJ・GJ<b>ZIP ↓</b></span></a></li>
+        <li><a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/BunsenKAGEMincho-v0.13.0.zip">文選KAGE明朝<span>MJ・GJ・EX<b>ZIP ↓</b></span></a></li>
+        <li><a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/BunsenKAGEGothic-v0.13.0.zip">文選KAGEゴシック<span>MJ・GJ・EX<b>ZIP ↓</b></span></a></li>
+      </ul>
+      <p class="detail">画面版は原版のヒント命令を残しています。小さな異体字を見分けるときは、<a href="hints/index.html">表示の違い</a>もご覧ください。ゴシックには、GJ008609の右下の点など、旧版から画の接触が残る字があります。</p>
+      <p class="detail"><a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0">配布条件と変更点</a>　<a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/Bunsen-Articles-v0.13.0.zip">組見本と技術記事のZIP</a>　<a href="https://github.com/sorane-dev/moji/releases/download/bunsen-v0.13.0/SHA256SUMS.txt">SHA-256</a></p>
+    </section>
+    <details>
+      <summary>旧版をお使いの方へ</summary>
+      <p>既存の文書で指定した旧名は自動で切り替わりません。旧版を残したまま、文書のコピーで新しい書体を指定してください。</p>
       <dl class="versions">
         <dt>文選明朝</dt><dd><code>BunsenMincho-VF.otc</code><br><a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0">v0.11.0</a> の「文選明朝 二面版 軽量版 MJ」。画面版は <code>BunsenMinchoScreen-VF.otc</code> です。</dd>
         <dt>文選KAGE明朝</dt><dd><code>BunsenKAGEMincho-VF.otc</code><br><a href="https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.12.0">v0.12.0</a> の「文選明朝 広域軽量版 MJ」。</dd>

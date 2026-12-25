@@ -1,0 +1,48 @@
+name: Bunsen native font checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Compile DirectWrite probe
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\Common7\Tools\VsDevCmd.bat" -arch=x64
+          cl /nologo /EHsc /std:c++17 /utf-8 scripts\glyph_lab\native\direct_write.cpp dwrite.lib d2d1.lib /Fe:probe.exe
+      - name: Compile Core Text probe
+        if: runner.os == 'macOS'
+        run: |
+          clang++ -std=c++17 -fobjc-arc -framework Foundation -framework CoreText \
+            -framework CoreGraphics scripts/glyph_lab/native/core_text.mm -o probe
+      - name: Rebuild and verify release candidates
+        run: |
+          python -m pip install fonttools==4.69.1 uharfbuzz==0.57.0
+          python scripts/glyph_lab/native_families.py work/native-input work/native --download
+      - name: Check Japanese and English selection, weights, IVS and vertical forms
+        working-directory: work/native
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            ../../probe -AppleLanguages '(ja,en)'
+          else
+            ../../probe
+          fi

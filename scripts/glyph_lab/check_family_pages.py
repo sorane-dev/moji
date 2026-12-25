@@ -37,6 +37,13 @@ def routes(page, base):
     el = page.locator
     visit("")
     require(el(".sheet").count() == 3, "specimen panels")
+    el('a[href="#downloads"]').click()
+    links = el("#downloads .downloads a").evaluate_all("links => links.map(a => a.href)")
+    prefix = f"https://github.com/sorane-dev/moji/releases/download/bunsen-v{VERSION}/"
+    require(
+        links == [prefix + f"{e.stem}-v{VERSION}.zip" for e in EDITIONS],
+        "wrong font downloads",
+    )
     require(
         page.evaluate(
             "[...document.querySelectorAll('.sheet img')].every(i=>i.naturalWidth===1344)"

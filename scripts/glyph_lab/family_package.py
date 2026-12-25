@@ -232,6 +232,10 @@ See MJ/REPLACE.txt to replace the MJ font with the Original Program."""
 個々の字形の出典や符号列は sources.tsv と NOTICE.txt に記録しています。
 3面ともSIL Open Font License 1.1で配布します。OFL.txt と LICENSES/ を参照してください。
 The three font faces are distributed under SIL OFL 1.1. See OFL.txt and NOTICE.txt."""
+    if e.style == "Gothic":
+        info += """
+GJ面には旧版の字母から画の接触が残る字があります。GJ008609の右下の点など、
+氏名を確認するときは明朝や原字の拡大表示と照合してください。"""
     version = e.previous.split("-v")[-1]
     return f"""{e.label}  /  {e.english}   v{VERSION}
 {e.filename}
@@ -244,6 +248,13 @@ ZIPをすべて展開して specimen.html をブラウザで開き、「OTCを�
 {faces}
 アプリによっては面を個別に指定する必要があります。GJの私用符号は利用先と
 対応表を合わせてください。旧名を指定した文書は自動では切り替わりません。
+
+macOSでは書体メニューから日本語名を選んでください。Core Textで直接書体を
+指定するプログラムには英語名を使ってください。日本語名から別の書体が選ばれる
+場合があります。
+PangoとCairoで複数の太さをPDFに出す場合は、書体選択の太さと可変軸の両方を
+指定してください。たとえば500を選び、wght=473 と指定します。
+検査結果 https://github.com/sorane-dev/moji/blob/bunsen-v{VERSION}/scripts/glyph_lab/PRINTING.md
 
 {info}
 

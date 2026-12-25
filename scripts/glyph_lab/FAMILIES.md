@@ -81,6 +81,25 @@ KAGEは書体の系統を表します。明朝のMJ面は主にGlyphWikiのKAGE�
 - 旧版4本と改名後の4本を同じFontconfig環境で読み込みます。改名後の10面を日本語名・英語名と5つのスタイル名で指定し、100通りの選択で期待したファイル、面とスタイルが返ることを検査します。
 - 各OTCだけを登録したPangoで6ウェイトを検査します。GJは全9,420字、EXは漢字50,021字を対象に、本文と交互に置いた際の切り替えを調べます。互換漢字530字は正規化した符号でMJ面に移り得ます。EX面を直接指定した検査も行っています。
 
+## OSでの書体選択と印刷
+
+旧版と一緒にインストールする場合も、文書のコピーで書体を選び直し、字形と改行を確認してください。Core Text を使うプログラムでは、メニューに表示する日本語名と、API に渡すファミリー名を区別します。たとえば標準の「文選明朝」は `Bunsen Mincho` です。macOS 15で日本語名の文字列をそのまま渡したときに[別の書体に切り替わる例](https://github.com/sorane-dev/moji/actions/runs/51841122562)がありました。
+
+[Windows Server 2025 と macOS 15 の試験](https://github.com/sorane-dev/moji/actions/runs/51842987340)では、改名前4本と改名後4本をプロセス内で同時に読み込みました。Windowsでは DirectWrite に日本語名と英語名を渡し、macOSでは Core Text の一覧と日本語の表示名を照合して、選んだ項目のファミリー名を使いました。ファイル、面、字形番号、実際の軸の値を調べ、両環境とも1,536件が一致しました。
+
+- 新旧20面で延べ64例を、日本語名と英語名、横書きと縦書き、6ウェイトで照合しました。MJでは「永」「葛」「葛󠄂」「博󠄃」「、」を使い、異体字指定と句読点の縦書き置換も確認しました。GJとEXでは各面2例を使いました。
+- 各面の代表1字では、Windowsで輪郭の面積、macOSで描画の濃度が太さとともに増えることを確認しました。検査範囲はOSのAPIです。Wordなど個別アプリの画面や紙への出力は含みません。
+- macOS 15.8.3では、各面の代表字を1ページに6ウェイトで組み、QuartzでPDFに書き出して読み直しました。全20面で濃度の合計が段階ごとに増え、新旧の対応する面で一致しました。[OS別の測定記録](samples/native-v0.13.0.json)に結果を残しました。
+- Linuxで Pango と Cairo を使い、複数の太さを同じPDFに出す場合は、書体選択の太さと可変軸を併用してください。[測定値と設定例](PRINTING.md)を用意しました。
+
+[手動の検査ワークフロー](../../.github/workflows/bunsen-native.yml)で再実行できます。手元では Python 3.12 に `fonttools==4.69.1` と `uharfbuzz==0.57.0` を入れ、以下を実行します。既に入力ZIPがある場合は `--download` を外します。
+
+```sh
+python scripts/glyph_lab/native_families.py work/native-input work/native --download
+```
+
+旧版のZIP、展開したOTC、作り直したOTCのハッシュを検査し、HarfBuzzで期待値を計算して `work/native/cases.tsv` に保存します。ワークフローと同じコマンドで [Windows](native/direct_write.cpp) または [macOS](native/core_text.mm) のプログラムをコンパイルし、作業ディレクトリを `work/native` に変更して実行します。macOSでは引数に `-AppleLanguages '(ja,en)'` を指定します。
+
 ## 同じファイルを作る
 
 作業ディレクトリはリポジトリのルートとします。改名だけならPython 3.12とfontTools 4.69.1で再現できます。モデルの再学習は不要です。使う入力は次の4本です。各ZIPと内部OTCのSHA-256は [bunsen_families.py](bunsen_families.py) に固定しました。

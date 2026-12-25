@@ -1,0 +1,98 @@
+// Test the files loaded by the platform shaper, not just cmap or the name table.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+struct Sample {
+    std::string file, en, ja, postscript, text;
+    int face, horizontal, vertical;
+};
+
+inline void require(bool ok, const std::string& reason) {
+    if (!ok) throw std::runtime_error(reason);
+}
+
+inline std::vector<Sample> cases() {
+    std::ifstream in("cases.tsv");
+    std::vector<Sample> result;
+    std::string line;
+    while (std::getline(in, line)) {
+        std::vector<std::string> row;
+        size_t start = 0;
+        for (size_t pos = 0; pos <= line.size(); ++pos) {
+            if (pos == line.size() || line[pos] == '\t') {
+                row.emplace_back(line.substr(start, pos - start));
+                start = pos + 1;
+            }
+        }
+        require(row.size() == 8, "invalid case");
+        result.push_back({row[0], row[2], row[3], row[4], row[5],
+                          std::stoi(row[1]), std::stoi(row[6]), std::stoi(row[7])});
+    }
+    require(result.size() == 64, "missing samples");
+    return result;
+}
+
+struct Result {
+    int gid;
+    double weight;
+    double ink;
+};
+
+template<typename Shaper>
+inline void test(const std::vector<Sample>& samples, Shaper shape) {
+    std::map<std::string, std::map<int, double>> areas;
+    int runs = 0, failed = 0;
+    std::map<std::string, int> reasons;
+    for (const auto& s : samples) {
+        const bool first = !areas.count(s.en);
+        for (int weight : {300, 400, 473, 500, 600, 700}) {
+            for (const auto& family : {s.en, s.ja}) {
+                for (bool vertical : {false, true}) {
+                    ++runs;
+                    try {
+                        const bool measure = first && !vertical && family == s.en;
+                        const auto r = shape(s, family, weight, vertical, measure);
+                        const auto expected = vertical ? s.vertical : s.horizontal;
+                        require(r.gid == expected, "expected gid " + std::to_string(expected)
+                                + ", received " + std::to_string(r.gid));
+                        require(std::abs(r.weight - weight) < 0.1,
+                                "actual wght " + std::to_string(r.weight));
+                        if (measure) {
+                            require(r.ink > 0, "empty outline");
+                            areas[s.en][weight] = r.ink;
+                        }
+                    } catch (const std::exception& e) {
+                        ++reasons[family + " " + e.what()];
+                        if (++failed <= 4)
+                            std::cerr << family << " " << s.text << " " << weight
+                                      << (vertical ? " vertical " : " horizontal ")
+                                      << e.what() << "\n";
+                    }
+                }
+            }
+        }
+    }
+    std::cout << runs << " native selections and layouts, " << failed << " failures\n";
+    for (const auto& [reason, count] : reasons)
+        std::cerr << count << "x " << reason << "\n";
+    require(failed == 0 && areas.size() == 20, "native shaping");
+    for (const auto& [name, weights] : areas) {
+        require(weights.size() == 6, "missing sample " + name);
+        double last = 0;
+        std::cout << name << "  ";
+        for (const auto& [w, area] : weights) {
+            std::cout << w << "=" << area << " ";
+            require(area > last, "non-increasing ink at " + name + " " + std::to_string(w));
+            last = area;
+        }
+        std::cout << "\n";
+    }
+}
