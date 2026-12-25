@@ -118,6 +118,59 @@ class VariantContrasts(unittest.TestCase):
             [2, 1, 2, 2, 1, 2],
         )
 
+    def test_all_weight_intervals_exclude_ineligible_and_binary_only_matches(self):
+        from arc_variant_weights import summarize
+        from arc_variants import DTYPE
+
+        items = {(1, 2): ((65,), (65, 1)), (3, 4): ((66,), (66, 2)), (5, 6): ((67,), (67, 3))}
+        rows = np.zeros((5, 3), DTYPE)
+        rows[2, 0] = (10, 0, 10)
+        rows[1:, 1] = (20, 1, 20)
+        report = summarize(items, np.array([True, True, False]), rows, range(398, 403))
+        self.assertEqual(report["affected_weights"], 4)
+        self.assertEqual(report["max_pairs"], 2)
+        self.assertEqual(report["binary_at_400"], 1)
+        self.assertEqual(
+            [pair["weights"] for pair in report["collisions"]], [[[398, 399], [401, 402]], [[398, 398]]]
+        )
+
+    def test_screen_grid_rejects_the_unhinted_edition(self):
+        from types import SimpleNamespace
+
+        from arc_variant_weights import check_screen
+
+        axis = SimpleNamespace(axisTag="wght", minValue=300, defaultValue=400, maxValue=700)
+        face = {"fvar": SimpleNamespace(axes=[axis]), "glyf": object()}
+        with self.assertRaisesRegex(ValueError, "native TrueType hints"):
+            check_screen(face)
+        face.update(dict.fromkeys(("fpgm", "prep", "cvt ")))
+        check_screen(face)
+        axis.maxValue = 600
+        with self.assertRaisesRegex(ValueError, "weight axis"):
+            check_screen(face)
+
+    def test_screen_regression_tracks_the_pair_and_weight(self):
+        from copy import deepcopy
+
+        from arc_variant_weights import check, locations
+        from pan_plan import read
+
+        baseline = read(Path(__file__).parent / "samples/screen-variants-v0.13.0.json")
+        self.assertEqual(baseline["eligible"], 8262)
+        self.assertEqual(len(set(locations(baseline))), 200)
+        candidate = deepcopy(baseline)
+        collisions = candidate["sizes"]["12"]["native"]["collisions"]
+        self.assertEqual(len(collisions), 6)
+        collisions.pop()
+        check(candidate, baseline)
+        collisions[0]["weights"] = [[700, 700]]
+        with self.assertRaisesRegex(ValueError, "new exact collisions"):
+            check(candidate, baseline)
+        with self.assertRaisesRegex(ValueError, "population_sha256"):
+            check({**baseline, "population_sha256": "other"}, baseline)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            check({**baseline, "sizes": {}}, baseline)
+
 
 class PriorityGroup(unittest.TestCase):
     def test_axis_uses_original_ids(self):
@@ -405,11 +458,17 @@ class ContinuousGeometry(unittest.TestCase):
                 "arc_guard",
                 "arc_order",
                 "arc_counters_test",
+                "arc_variants",
                 "arc_splice_test",
                 "compact_sfnt",
                 "compact_audit",
             ],
         )
+
+    def test_variant_renderer_identifies_its_own_freetype(self):
+        from arc_variants import freetype_version
+
+        self.assertRegex(freetype_version(self.bin), r"^\d+\.\d+\.\d+$")
 
     def setUp(self):
         work = TemporaryDirectory()

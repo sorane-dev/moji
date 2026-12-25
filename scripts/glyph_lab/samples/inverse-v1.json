@@ -1,0 +1,1088 @@
+{
+  "radical": {
+    "split_sha256": "f8c124f0cce7c519b40f9922dcac358f219b5720445d8be46085399867f0b132",
+    "validation": {
+      "glyphs": 96,
+      "predictions_sha256": "381081efc9f504f09a79bccafced23199c858a5036dc26ea2f616b2eb948ce44",
+      "radicals": 9,
+      "models": {
+        "synthetic": {
+          "kage_mincho": {
+            "teacher_iou": 0.160343,
+            "input_iou": 0.160343,
+            "p0_rate": 0.479167,
+            "stroke_count_accuracy": 0.135417,
+            "p0_glyphs": 46,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.233219,
+            "input_iou": 0.233219,
+            "p0_rate": 0.364583,
+            "stroke_count_accuracy": 0.104167,
+            "p0_glyphs": 35,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.157553,
+            "input_iou": 0.186688,
+            "p0_rate": 0.40625,
+            "stroke_count_accuracy": 0.125,
+            "p0_glyphs": 39,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.162934,
+            "input_iou": 0.183205,
+            "p0_rate": 0.333333,
+            "stroke_count_accuracy": 0.072917,
+            "p0_glyphs": 32,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed": {
+          "kage_mincho": {
+            "teacher_iou": 0.157193,
+            "input_iou": 0.157193,
+            "p0_rate": 0.427083,
+            "stroke_count_accuracy": 0.104167,
+            "p0_glyphs": 41,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.23016,
+            "input_iou": 0.23016,
+            "p0_rate": 0.375,
+            "stroke_count_accuracy": 0.114583,
+            "p0_glyphs": 36,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.155698,
+            "input_iou": 0.183706,
+            "p0_rate": 0.447917,
+            "stroke_count_accuracy": 0.083333,
+            "p0_glyphs": 43,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.153893,
+            "input_iou": 0.176277,
+            "p0_rate": 0.458333,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 44,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-jitter": {
+          "kage_mincho": {
+            "teacher_iou": 0.156407,
+            "input_iou": 0.156407,
+            "p0_rate": 0.4375,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 42,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.229156,
+            "input_iou": 0.229156,
+            "p0_rate": 0.364583,
+            "stroke_count_accuracy": 0.145833,
+            "p0_glyphs": 35,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.158351,
+            "input_iou": 0.181355,
+            "p0_rate": 0.458333,
+            "stroke_count_accuracy": 0.03125,
+            "p0_glyphs": 44,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.153936,
+            "input_iou": 0.178772,
+            "p0_rate": 0.458333,
+            "stroke_count_accuracy": 0.09375,
+            "p0_glyphs": 44,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-queries": {
+          "kage_mincho": {
+            "teacher_iou": 0.152902,
+            "input_iou": 0.152902,
+            "p0_rate": 0.416667,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 40,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.224949,
+            "input_iou": 0.224949,
+            "p0_rate": 0.395833,
+            "stroke_count_accuracy": 0.208333,
+            "p0_glyphs": 38,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.143787,
+            "input_iou": 0.179334,
+            "p0_rate": 0.40625,
+            "stroke_count_accuracy": 0.229167,
+            "p0_glyphs": 39,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.139739,
+            "input_iou": 0.178353,
+            "p0_rate": 0.40625,
+            "stroke_count_accuracy": 0.270833,
+            "p0_glyphs": 39,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-paired": {
+          "kage_mincho": {
+            "teacher_iou": 0.143374,
+            "input_iou": 0.143374,
+            "p0_rate": 0.40625,
+            "stroke_count_accuracy": 0.083333,
+            "p0_glyphs": 39,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.216744,
+            "input_iou": 0.216744,
+            "p0_rate": 0.385417,
+            "stroke_count_accuracy": 0.104167,
+            "p0_glyphs": 37,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.149655,
+            "input_iou": 0.180793,
+            "p0_rate": 0.375,
+            "stroke_count_accuracy": 0.104167,
+            "p0_glyphs": 36,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.14477,
+            "input_iou": 0.174891,
+            "p0_rate": 0.40625,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 39,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial": {
+          "kage_mincho": {
+            "teacher_iou": 0.357262,
+            "input_iou": 0.357262,
+            "p0_rate": 0.083333,
+            "stroke_count_accuracy": 0.270833,
+            "p0_glyphs": 8,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.427451,
+            "input_iou": 0.427451,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.239583,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.345021,
+            "input_iou": 0.272147,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.270833,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.342354,
+            "input_iou": 0.265782,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-real": {
+          "kage_mincho": {
+            "teacher_iou": 0.327325,
+            "input_iou": 0.327325,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.393772,
+            "input_iou": 0.393772,
+            "p0_rate": 0.385417,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 37,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.347857,
+            "input_iou": 0.267317,
+            "p0_rate": 0.291667,
+            "stroke_count_accuracy": 0.270833,
+            "p0_glyphs": 28,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.350861,
+            "input_iou": 0.264469,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.28125,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-long": {
+          "kage_mincho": {
+            "teacher_iou": 0.377013,
+            "input_iou": 0.377013,
+            "p0_rate": 0.114583,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 11,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.452897,
+            "input_iou": 0.452897,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 3
+          },
+          "ipamj": {
+            "teacher_iou": 0.359087,
+            "input_iou": 0.262683,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.357907,
+            "input_iou": 0.273689,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.28125,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-render": {
+          "kage_mincho": {
+            "teacher_iou": 0.396234,
+            "input_iou": 0.396234,
+            "p0_rate": 0.125,
+            "stroke_count_accuracy": 0.239583,
+            "p0_glyphs": 12,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.462608,
+            "input_iou": 0.462608,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 3
+          },
+          "ipamj": {
+            "teacher_iou": 0.375674,
+            "input_iou": 0.274746,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.377275,
+            "input_iou": 0.284802,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.270833,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-joints": {
+          "kage_mincho": {
+            "teacher_iou": 0.390328,
+            "input_iou": 0.390328,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.229167,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.466727,
+            "input_iou": 0.466727,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 5
+          },
+          "ipamj": {
+            "teacher_iou": 0.376953,
+            "input_iou": 0.267889,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.380682,
+            "input_iou": 0.273278,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.28125,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-program": {
+          "kage_mincho": {
+            "teacher_iou": 0.322201,
+            "input_iou": 0.322201,
+            "p0_rate": 0.15625,
+            "stroke_count_accuracy": 0.125,
+            "p0_glyphs": 15,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 2,
+            "predicted_refs": 2,
+            "matched_refs": 0,
+            "incomplete_definitions": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.410575,
+            "input_iou": 0.410575,
+            "p0_rate": 0.145833,
+            "stroke_count_accuracy": 0.125,
+            "p0_glyphs": 14,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 2,
+            "predicted_refs": 3,
+            "matched_refs": 0,
+            "incomplete_definitions": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.309899,
+            "input_iou": 0.220747,
+            "p0_rate": 0.135417,
+            "stroke_count_accuracy": 0.135417,
+            "p0_glyphs": 13,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 2,
+            "predicted_refs": 3,
+            "matched_refs": 0,
+            "incomplete_definitions": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.309215,
+            "input_iou": 0.240932,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.135417,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 2,
+            "predicted_refs": 4,
+            "matched_refs": 0,
+            "incomplete_definitions": 0
+          }
+        }
+      },
+      "differences": {
+        "spatial-render vs synthetic/ipamj": {
+          "mean_difference": 0.21812,
+          "radical_cluster_interval_95": [
+            0.161893,
+            0.249413
+          ]
+        },
+        "spatial-render vs synthetic/noto_serif": {
+          "mean_difference": 0.214341,
+          "radical_cluster_interval_95": [
+            0.16489,
+            0.244195
+          ]
+        },
+        "spatial-render vs spatial-long/ipamj": {
+          "mean_difference": 0.016587,
+          "radical_cluster_interval_95": [
+            0.007452,
+            0.021294
+          ]
+        },
+        "spatial-render vs spatial-long/noto_serif": {
+          "mean_difference": 0.019368,
+          "radical_cluster_interval_95": [
+            0.00811,
+            0.025922
+          ]
+        },
+        "spatial-joints vs spatial-render/ipamj": {
+          "mean_difference": 0.001279,
+          "radical_cluster_interval_95": [
+            -0.009663,
+            0.014191
+          ]
+        },
+        "spatial-joints vs spatial-render/noto_serif": {
+          "mean_difference": 0.003407,
+          "radical_cluster_interval_95": [
+            0.000289,
+            0.007331
+          ]
+        }
+      }
+    },
+    "test": {
+      "glyphs": 96,
+      "predictions_sha256": "2c92b872161adb0e4f14e2b5756d5e8dbb6614ba74fe0ef70410b87a25f6db26",
+      "radicals": 10,
+      "models": {
+        "synthetic": {
+          "kage_mincho": {
+            "teacher_iou": 0.158217,
+            "input_iou": 0.158217,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.233105,
+            "input_iou": 0.233105,
+            "p0_rate": 0.270833,
+            "stroke_count_accuracy": 0.072917,
+            "p0_glyphs": 26,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.15195,
+            "input_iou": 0.175359,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.155054,
+            "input_iou": 0.181948,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.072917,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed": {
+          "kage_mincho": {
+            "teacher_iou": 0.152525,
+            "input_iou": 0.152525,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.041667,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.236109,
+            "input_iou": 0.236109,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.149119,
+            "input_iou": 0.174421,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.041667,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.157885,
+            "input_iou": 0.185302,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-jitter": {
+          "kage_mincho": {
+            "teacher_iou": 0.154807,
+            "input_iou": 0.154807,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.03125,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.233574,
+            "input_iou": 0.233574,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.151721,
+            "input_iou": 0.178695,
+            "p0_rate": 0.270833,
+            "stroke_count_accuracy": 0.052083,
+            "p0_glyphs": 26,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.156719,
+            "input_iou": 0.183532,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.052083,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-queries": {
+          "kage_mincho": {
+            "teacher_iou": 0.149376,
+            "input_iou": 0.149376,
+            "p0_rate": 0.416667,
+            "stroke_count_accuracy": 0.239583,
+            "p0_glyphs": 40,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.230379,
+            "input_iou": 0.230379,
+            "p0_rate": 0.427083,
+            "stroke_count_accuracy": 0.229167,
+            "p0_glyphs": 41,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.144758,
+            "input_iou": 0.180627,
+            "p0_rate": 0.458333,
+            "stroke_count_accuracy": 0.1875,
+            "p0_glyphs": 44,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.143145,
+            "input_iou": 0.178919,
+            "p0_rate": 0.479167,
+            "stroke_count_accuracy": 0.25,
+            "p0_glyphs": 46,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "mixed-paired": {
+          "kage_mincho": {
+            "teacher_iou": 0.145483,
+            "input_iou": 0.145483,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.0625,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.22129,
+            "input_iou": 0.22129,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.041667,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.146899,
+            "input_iou": 0.169549,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.041667,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.149324,
+            "input_iou": 0.175231,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.041667,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial": {
+          "kage_mincho": {
+            "teacher_iou": 0.347643,
+            "input_iou": 0.347643,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.291667,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.429414,
+            "input_iou": 0.429414,
+            "p0_rate": 0.15625,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 15,
+            "iou_ge_0_6_without_p0": 2
+          },
+          "ipamj": {
+            "teacher_iou": 0.343677,
+            "input_iou": 0.263018,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.291667,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.331674,
+            "input_iou": 0.266585,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.239583,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-real": {
+          "kage_mincho": {
+            "teacher_iou": 0.314283,
+            "input_iou": 0.314283,
+            "p0_rate": 0.229167,
+            "stroke_count_accuracy": 0.28125,
+            "p0_glyphs": 22,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.397558,
+            "input_iou": 0.397558,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.35534,
+            "input_iou": 0.276554,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.338646,
+            "input_iou": 0.270489,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.322917,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-long": {
+          "kage_mincho": {
+            "teacher_iou": 0.36647,
+            "input_iou": 0.36647,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.322917,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.452617,
+            "input_iou": 0.452617,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 2
+          },
+          "ipamj": {
+            "teacher_iou": 0.363672,
+            "input_iou": 0.281189,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.34375,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.35114,
+            "input_iou": 0.27959,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.333333,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-render": {
+          "kage_mincho": {
+            "teacher_iou": 0.382622,
+            "input_iou": 0.382622,
+            "p0_rate": 0.302083,
+            "stroke_count_accuracy": 0.3125,
+            "p0_glyphs": 29,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.463873,
+            "input_iou": 0.463873,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 2
+          },
+          "ipamj": {
+            "teacher_iou": 0.380273,
+            "input_iou": 0.275985,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.333333,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.362735,
+            "input_iou": 0.284678,
+            "p0_rate": 0.28125,
+            "stroke_count_accuracy": 0.291667,
+            "p0_glyphs": 27,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-joints": {
+          "kage_mincho": {
+            "teacher_iou": 0.373545,
+            "input_iou": 0.373545,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.456767,
+            "input_iou": 0.456767,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 2
+          },
+          "ipamj": {
+            "teacher_iou": 0.371702,
+            "input_iou": 0.281218,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.302083,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.357912,
+            "input_iou": 0.286118,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.260417,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-program": {
+          "kage_mincho": {
+            "teacher_iou": 0.340909,
+            "input_iou": 0.340909,
+            "p0_rate": 0.145833,
+            "stroke_count_accuracy": 0.083333,
+            "p0_glyphs": 14,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 118,
+            "in_vocabulary_refs": 1,
+            "predicted_refs": 2,
+            "matched_refs": 0,
+            "incomplete_definitions": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.41065,
+            "input_iou": 0.41065,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.072917,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 1,
+            "expected_affine_refs": 118,
+            "in_vocabulary_refs": 1,
+            "predicted_refs": 2,
+            "matched_refs": 1,
+            "incomplete_definitions": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.305707,
+            "input_iou": 0.226016,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.09375,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 118,
+            "in_vocabulary_refs": 1,
+            "predicted_refs": 6,
+            "matched_refs": 1,
+            "incomplete_definitions": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.298918,
+            "input_iou": 0.24843,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.125,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 118,
+            "in_vocabulary_refs": 1,
+            "predicted_refs": 7,
+            "matched_refs": 1,
+            "incomplete_definitions": 0
+          }
+        }
+      },
+      "differences": {
+        "spatial-render vs synthetic/ipamj": {
+          "mean_difference": 0.228322,
+          "radical_cluster_interval_95": [
+            0.196167,
+            0.248901
+          ]
+        },
+        "spatial-render vs synthetic/noto_serif": {
+          "mean_difference": 0.207681,
+          "radical_cluster_interval_95": [
+            0.171799,
+            0.226185
+          ]
+        },
+        "spatial-render vs spatial-long/ipamj": {
+          "mean_difference": 0.016601,
+          "radical_cluster_interval_95": [
+            0.001789,
+            0.025099
+          ]
+        },
+        "spatial-render vs spatial-long/noto_serif": {
+          "mean_difference": 0.011596,
+          "radical_cluster_interval_95": [
+            0.001018,
+            0.01962
+          ]
+        },
+        "spatial-joints vs spatial-render/ipamj": {
+          "mean_difference": -0.008571,
+          "radical_cluster_interval_95": [
+            -0.020656,
+            0.001856
+          ]
+        },
+        "spatial-joints vs spatial-render/noto_serif": {
+          "mean_difference": -0.004823,
+          "radical_cluster_interval_95": [
+            -0.017519,
+            0.006151
+          ]
+        }
+      }
+    }
+  },
+  "parent": {
+    "split_sha256": "146fd5396a41caf2fc57ed8cef6456729731490e1480ff3fd430231ff518a497",
+    "validation": {
+      "glyphs": 96,
+      "predictions_sha256": "9f55e34404aced5ddbaf847e4f069957411b12954f0e13030d4c4da5866fd328",
+      "radicals": 47,
+      "models": {
+        "spatial": {
+          "kage_mincho": {
+            "teacher_iou": 0.432901,
+            "input_iou": 0.432901,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.40625,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 2
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.504983,
+            "input_iou": 0.504983,
+            "p0_rate": 0.1875,
+            "stroke_count_accuracy": 0.416667,
+            "p0_glyphs": 18,
+            "iou_ge_0_6_without_p0": 17
+          },
+          "ipamj": {
+            "teacher_iou": 0.397143,
+            "input_iou": 0.315069,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.40625,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.382269,
+            "input_iou": 0.302658,
+            "p0_rate": 0.208333,
+            "stroke_count_accuracy": 0.385417,
+            "p0_glyphs": 20,
+            "iou_ge_0_6_without_p0": 0
+          }
+        },
+        "spatial-program": {
+          "kage_mincho": {
+            "teacher_iou": 0.377038,
+            "input_iou": 0.377038,
+            "p0_rate": 0.166667,
+            "stroke_count_accuracy": 0.15625,
+            "p0_glyphs": 16,
+            "iou_ge_0_6_without_p0": 3,
+            "expected_affine_refs": 124,
+            "in_vocabulary_refs": 55,
+            "predicted_refs": 32,
+            "matched_refs": 22,
+            "incomplete_definitions": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.431107,
+            "input_iou": 0.431107,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.135417,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 4,
+            "expected_affine_refs": 124,
+            "in_vocabulary_refs": 55,
+            "predicted_refs": 27,
+            "matched_refs": 17,
+            "incomplete_definitions": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.361276,
+            "input_iou": 0.278619,
+            "p0_rate": 0.21875,
+            "stroke_count_accuracy": 0.197917,
+            "p0_glyphs": 21,
+            "iou_ge_0_6_without_p0": 0,
+            "expected_affine_refs": 124,
+            "in_vocabulary_refs": 55,
+            "predicted_refs": 33,
+            "matched_refs": 26,
+            "incomplete_definitions": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.349951,
+            "input_iou": 0.266944,
+            "p0_rate": 0.177083,
+            "stroke_count_accuracy": 0.177083,
+            "p0_glyphs": 17,
+            "iou_ge_0_6_without_p0": 1,
+            "expected_affine_refs": 124,
+            "in_vocabulary_refs": 55,
+            "predicted_refs": 27,
+            "matched_refs": 19,
+            "incomplete_definitions": 0
+          }
+        }
+      }
+    },
+    "test": {
+      "glyphs": 96,
+      "predictions_sha256": "f4af595c3fb728facba755074352db73021f2736d9c361257cf316fa9bcc8cf4",
+      "radicals": 42,
+      "models": {
+        "spatial": {
+          "kage_mincho": {
+            "teacher_iou": 0.439494,
+            "input_iou": 0.439494,
+            "p0_rate": 0.1875,
+            "stroke_count_accuracy": 0.416667,
+            "p0_glyphs": 18,
+            "iou_ge_0_6_without_p0": 4
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.504258,
+            "input_iou": 0.504258,
+            "p0_rate": 0.197917,
+            "stroke_count_accuracy": 0.385417,
+            "p0_glyphs": 19,
+            "iou_ge_0_6_without_p0": 12
+          },
+          "ipamj": {
+            "teacher_iou": 0.407808,
+            "input_iou": 0.32286,
+            "p0_rate": 0.239583,
+            "stroke_count_accuracy": 0.4375,
+            "p0_glyphs": 23,
+            "iou_ge_0_6_without_p0": 1
+          },
+          "noto_serif": {
+            "teacher_iou": 0.395875,
+            "input_iou": 0.303727,
+            "p0_rate": 0.145833,
+            "stroke_count_accuracy": 0.447917,
+            "p0_glyphs": 14,
+            "iou_ge_0_6_without_p0": 1
+          }
+        },
+        "spatial-program": {
+          "kage_mincho": {
+            "teacher_iou": 0.37128,
+            "input_iou": 0.37128,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.166667,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 3,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 59,
+            "predicted_refs": 27,
+            "matched_refs": 20,
+            "incomplete_definitions": 0
+          },
+          "kage_gothic": {
+            "teacher_iou": 0.440088,
+            "input_iou": 0.440088,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.197917,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 4,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 59,
+            "predicted_refs": 25,
+            "matched_refs": 14,
+            "incomplete_definitions": 0
+          },
+          "ipamj": {
+            "teacher_iou": 0.366056,
+            "input_iou": 0.299163,
+            "p0_rate": 0.260417,
+            "stroke_count_accuracy": 0.208333,
+            "p0_glyphs": 25,
+            "iou_ge_0_6_without_p0": 2,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 59,
+            "predicted_refs": 33,
+            "matched_refs": 26,
+            "incomplete_definitions": 0
+          },
+          "noto_serif": {
+            "teacher_iou": 0.365973,
+            "input_iou": 0.29504,
+            "p0_rate": 0.25,
+            "stroke_count_accuracy": 0.229167,
+            "p0_glyphs": 24,
+            "iou_ge_0_6_without_p0": 3,
+            "expected_affine_refs": 121,
+            "in_vocabulary_refs": 59,
+            "predicted_refs": 33,
+            "matched_refs": 27,
+            "incomplete_definitions": 0
+          }
+        }
+      }
+    }
+  }
+}

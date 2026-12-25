@@ -120,7 +120,11 @@ python "$lab/family_package.py" "$work/zips" "$work" --package "$work/dist"
 
 `dist` には4つのフォントZIPと `Bunsen-Articles-v0.13.0.zip` ができます。インストール用のOTC、分割・改名用スクリプト、ライセンス、通知、対応表、検査結果と見本を収録します。見本は旧版ZIP内のFreeType WebAssembly、GJ対応表、検査値を再利用します。バイト列の一致を確認したテーブルに基づく旧版の測定値です。閲覧と梱包に外部サービスは使いません。
 
-記事の切り替えやZIPの新旧読み込みも検査できます。次は `BunsenMincho-v0.13.0.zip` を `work/named/expanded` の下に展開し、PlaywrightとChromiumを用意した場合です。FirefoxとWebKitは `--browser firefox` または `--browser webkit` で切り替えます。
+Playwrightを使うと、公開サイトでも `python scripts/glyph_lab/check_family_pages.py --site https://moji.sorane.dev` で組見本と3本の記事を操作して検査できます。この指定では手元のフォントや見本ファイルは使いません。トップページのリンクはJavaScriptを実行せずに調べ、見本と記事では外部への通信、読み込みエラー、操作後の表示を検査します。
+
+見本と記事のHTMLに限り、サイトの [`_headers`](../../site/public/_headers) で `Cache-Control: no-transform` を指定します。配布するHTMLと同じ内容を届け、`script-src 'self'` で拒否される[計測用スクリプトの自動挿入](https://developers.cloudflare.com/web-analytics/get-started/)を防ぐためです。
+
+ローカルでは記事の切り替えやZIPの新旧読み込みも検査できます。次は `BunsenMincho-v0.13.0.zip` を `work/named/expanded` の下に展開し、PlaywrightとChromiumを用意した場合です。FirefoxとWebKitは `--browser firefox` または `--browser webkit` で切り替えます。
 
 ```sh
 sample="$work/expanded/BunsenMincho-v0.13.0"

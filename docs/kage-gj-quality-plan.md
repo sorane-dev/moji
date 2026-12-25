@@ -2,6 +2,8 @@
 
 2026-12-21、moji b69364a。最優先は、点や短線に分かれた一画を復元し、接続先と筆の方向に合う終端を選ぶこと。特に骨格トレース由来の払い、字形全体の編集で残った短線、崩し字の連綿を別々に扱う。
 
+[続報　画像から編集可能なKAGE定義を取り戻せるか](../scripts/glyph_lab/INVERSE.md) に、GJ-2026-12-21.2で部品と横画の終端を検査した結果と、既知のMJを使った逆変換の再現手順をまとめた。
+
 ## 比較の条件
 
 - [カタログ](../crates/moji-kage-editor/public/gj-catalog.json) GJ-2026-12-21.1 の whole_glyph_edit 2,464字と skeleton_trace 245字を依存部品まで展開。比較群は[公開Fit-Gap](https://moji.sorane.dev/fit-gap/) の acgjm 9,420字中、既存定義を使う6,714字。空白 aj1 を除いた。両群とも展開時の未解決参照は0。

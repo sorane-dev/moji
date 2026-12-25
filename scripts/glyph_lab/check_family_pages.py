@@ -1,9 +1,8 @@
-"""Exercise the portable articles and the local-only variable font specimen."""
+"""Exercise the published or offline articles and the local-only font specimen."""
 
 import argparse
 from pathlib import Path
-
-from playwright.sync_api import sync_playwright
+from urllib.parse import urlsplit
 
 from bunsen_families import EDITIONS, VERSION
 from duo_otc import require
@@ -17,7 +16,21 @@ def width(page, w):
 
 def routes(page, base):
     def visit(folder):
-        page.goto((base / folder / "index.html").resolve().as_uri())
+        if isinstance(base, Path):
+            page.goto((base / folder / "index.html").resolve().as_uri())
+        else:
+            path = f"{folder}/" if folder else ""
+            response = page.goto(f"{base}/bunsen/{path}")
+            require(response and response.ok, f"cannot open {page.url}")
+            require(
+                "script-src 'self'"
+                in response.headers.get("content-security-policy", ""),
+                "article CSP",
+            )
+            require(
+                "no-transform" in response.headers.get("cache-control", ""),
+                f"missing no-transform on {page.url}",
+            )
         for w in [320, 375, 768, 1200]:
             width(page, w)
 
@@ -47,10 +60,19 @@ def routes(page, base):
 
     wait()
     require("106.7" in el("#glyphs small").first.inner_text(), "700 stroke")
-    initial = el("#glyphs canvas").first.screenshot()
+
+    def pixels():
+        canvas = el("#glyphs canvas").first
+        # Screenshots inject a temporary stylesheet on WebKit. Read same-origin
+        # pixels directly on the web and keep screenshot support for file URLs.
+        if isinstance(base, Path):
+            return canvas.screenshot()
+        return canvas.evaluate("c => c.toDataURL()")
+
+    initial = pixels()
     el("#difference").click()
     wait()
-    require(initial != el("#glyphs canvas").first.screenshot(), "unchanged overlay")
+    require(initial != pixels(), "unchanged overlay")
     for i, letter in enumerate("口永葛齋"):
         el("#letter button").nth(i).click()
         for w in [300, 347, 348, 400, 473, 500, 600, 683, 684, 700]:
@@ -77,10 +99,12 @@ def routes(page, base):
         size.click()
         for weight in el("#weights button").all():
             weight.click()
-            page.wait_for_function(
-                "document.getElementById('score').textContent !== '…'"
-            )
-            require(0.9 < float(el("#score").inner_text()) <= 1, "invalid overlap")
+            # A cold image fetch may need polling. Playwright's JS polling
+            # can use eval, which is forbidden by the article's CSP.
+            score = el("#score").filter(has_not_text="…")
+            score.wait_for()
+            require(not el("#error").text_content(), "missing comparison plate")
+            require(0.9 < float(score.inner_text()) <= 1, "invalid overlap")
     print("24 size/weight comparisons OK", flush=True)
 
     visit("hints")
@@ -171,30 +195,56 @@ def specimen(page, html, work, sources):
 
 
 def run(args):
+    from playwright.sync_api import sync_playwright
+
     errors = []
     with sync_playwright() as pw:
         browser = getattr(pw, args.browser).launch(executable_path=args.executable)
         print(args.browser, browser.version, flush=True)
         page = browser.new_page(viewport={"width": 1200, "height": 845}, locale="ja-JP")
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on(
-            "request",
-            lambda req: (
-                errors.append(req.url)
-                if req.url.startswith(("http:", "https:"))
-                else None
-            ),
-        )
-        if args.articles:
-            routes(page, args.articles)
+
+        def check_request(request):
+            if request.url.startswith(("http:", "https:")) and (
+                not args.site or not request.url.startswith(args.site + "/")
+            ):
+                errors.append(request.url)
+
+        page.on("request", check_request)
+        if args.site:
+            page.on(
+                "response",
+                lambda r: (
+                    errors.append(f"{r.status} {r.url}") if r.status >= 400 else None
+                ),
+            )
+            page.on(
+                "console",
+                lambda msg: errors.append(msg.text) if msg.type == "error" else None,
+            )
+            # The homepage has its own analytics policy. Check the static links
+            # without executing any scripts outside the article collection.
+            home = browser.new_page(java_script_enabled=False)
+            response = home.goto(args.site + "/")
+            require(response and response.ok, "cannot open homepage")
+            for path in ["", "weights/", "compact/", "hints/"]:
+                link = f"/bunsen/{path}"
+                require(home.locator(f'a[href="{link}"]').count(), f"missing {link}")
+            home.close()
+        if args.articles or args.site:
+            routes(page, args.articles or args.site)
         if args.specimen:
             specimen(page, args.specimen, args.work, args.sources)
         browser.close()
     require(not errors, str(errors))
 
 
-if __name__ == "__main__":
+def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--site",
+        help="HTTP(S) site origin for the published articles, e.g. https://moji.sorane.dev",
+    )
     p.add_argument(
         "--articles", type=Path, help="site/public/bunsen or extracted articles folder"
     )
@@ -209,9 +259,27 @@ if __name__ == "__main__":
     p.add_argument(
         "--executable", help="browser executable if using a custom installation"
     )
-    args = p.parse_args()
-    if not args.articles and not args.specimen:
-        p.error("select --articles or --specimen")
+    args = p.parse_args(argv)
+    if args.site:
+        url = urlsplit(args.site)
+        if (
+            url.scheme not in ("http", "https")
+            or not url.netloc
+            or url.path not in ("", "/")
+            or url.query
+            or url.fragment
+            or url.username is not None
+        ):
+            p.error("--site must be an HTTP(S) origin")
+        if args.articles or args.specimen or args.work or args.sources:
+            p.error("--site is separate from local article and font checks")
+        args.site = args.site.rstrip("/")
+    elif not args.articles and not args.specimen:
+        p.error("select --articles, --site or --specimen")
     if args.specimen and not (args.sources and args.work):
         p.error("--specimen also needs --work and --sources")
-    run(args)
+    return args
+
+
+if __name__ == "__main__":
+    run(arguments())

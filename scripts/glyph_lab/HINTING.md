@@ -93,6 +93,31 @@ MJの通常の文字と異体字セレクタ付きの文字を、同じ基底文
 
 この試験と見本は `wght` 400を明示し、画面版では `FT_LOAD_NO_AUTOHINT` でフォントの命令を使います。上のDuoの内白の表は初期値のままの400とFreeType既定の補正を使った測定です。可変座標を指定した場合と初期値のままの場合とで、FreeTypeが使う丸めや補正に違いが出ることがあります。
 
+### 太さを1だけ変えると「圖」の違いは残るか
+
+文選明朝 画面版のMJ面で、同じ8,262組を太さ300から700まで整数で1ずつ変えて比べました。12実pxで原版の命令を使うと、太さ400で同じになるのは「博」「直」「𩙺」「𮓜」の各1組です。**399では「圖」が加わります。** 「圖」の `U+5716 U+E0103` と `U+5716 U+E0102` は、390〜394と396〜399で全画素が一致し、間の395では差が残ります。太くすれば差が広がるとは限りません。
+
+| 実px | 一度でも全画素が一致した組 | 1組以上が一致した太さ | 一度に一致した組の最大数 | 補正なしで一致した組 |
+| ---: | ---: | ---: | ---: | ---: |
+| 12 | 6組 | 115 / 401 | 5組（399） | 0組 |
+| 14 | 2組 | 15 / 401 | 2組（391） | 0組 |
+| 16 | 0組 | 0 / 401 | 0組 | 0組 |
+
+12実pxでは、上の5組のほかに「𤰞」も35段階で一致しました。最も多いのは「直」の104段階です。14実pxは「博」と「𩙺」です。16実pxで全画素が一致する組はありませんが、目で見分けられるかどうかは別です。氏名の確認には拡大表示と符号列の併記を勧めます。
+
+ここでは画面版の同じ輪郭を、原版の命令を使う場合と補正なしの場合で比べました。原点は整数画素にそろえ、補正なし・192実px・太さ400で選んだ組を全条件で使っています。FreeType 2.13.2と2.14.2で全画素が一致した組と太さの範囲は同じでした。一方、12実px・太さ400で原版の命令を使い白黒に二値化すると、同じになるのは順に260組と259組です。
+
+[検査結果と各組の太さの範囲](samples/screen-variants-v0.13.0.json) は2.13.2での記録です。範囲の両端を含みます。次の検査では字、サイズ、補正方法、太さの組み合わせを照合します。既知の一致が解消すれば通り、総数が減っても新たな一致が生じれば止まります。比較対象の組自体が変わったときも止めます。二値化後の件数は参考値です。
+
+[文選明朝 画面版の作成手順](FAMILIES.md) に沿ってOTCを用意します。リポジトリのルートで次を実行します。Pythonの環境は下の「再計算」と共通です。C++17、OpenMP、`pkg-config` とFreeTypeの開発用ファイルを使います。結果の `freetype` は描画するC++プログラムが実際に使った版です。
+
+```bash
+lab=scripts/glyph_lab
+python "$lab/arc_variant_weights.py" work/named/fonts/BunsenMinchoScreen-VF.otc \
+  work/named/screen-variants.json --jobs 4 \
+  --baseline "$lab/samples/screen-variants-v0.13.0.json"
+```
+
 ## 手元のブラウザで確かめる
 
 Duoの軽量版と画面版の可変OTCを同じ見本に読み込んで、「画面版のヒントを比較」か「自動ヒントを比較」を選びます。「このブラウザでDuo軽量版と画面版を比べる」を開いてください。「試す文章」の冒頭か「比較する字」を、現在のブラウザのCanvasで描きます。2本のファイルを明示的に切り替えたときに、何画素変わるかを確認できます。
@@ -212,7 +237,7 @@ GJ全9,420字の結果です。400、450、500の列は補正なし、自動Norm
 
 ## 再計算
 
-広域軽量版の測定は [再検査手順](PAN_COMPACT.md) に含みます。フォントZIPの `QA/counters.json`、`QA/screen.json`、`QA/variants.json` と、編集用ソースの `QA/duo-counters.json`、`QA/duo-variants.json` に集計を保存しました。Duoの再計算には別途、[v0.11.0の両方のOTC](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0) が必要です。以下は編集用ソースのルートでの例です。
+広域軽量版の測定は [再検査手順](PAN_COMPACT.md) に含みます。v0.12.0のフォントZIPの `QA/counters.json`、`QA/screen.json`、`QA/variants.json` と、編集用ソースの `QA/duo-counters.json`、`QA/duo-variants.json` に集計を保存しました。Duoの再計算には別途、[v0.11.0の両方のOTC](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.11.0) が必要です。以下は編集用ソースのルートでの例です。
 
 ```bash
 lab=scripts/glyph_lab
@@ -251,6 +276,6 @@ python "$lab/arc_browser_text.py" "$C" "$S" duo-webkit.json --engine webkit
 /usr/bin/python3 "$lab/arc_app_text.py" "$C" "$S" Mincho/sources.tsv duo-pango.json
 ```
 
-フォントZIPの `QA/weight.json` に広域版の位置別・しきい値別集計、編集用ソースの `QA/duo-weight.json` と `QA/duo-chromium.json`、`QA/duo-firefox.json`、`QA/duo-webkit.json`、`QA/duo-pango.json` にDuoの追加測定を収録しています。
+v0.12.0のフォントZIPの `QA/weight.json` に広域版の位置別・しきい値別集計、編集用ソースの `QA/duo-weight.json` と `QA/duo-chromium.json`、`QA/duo-firefox.json`、`QA/duo-webkit.json`、`QA/duo-pango.json` にDuoの追加測定を収録しています。
 
 [実寸の比較見本を開く](https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/samples/bunsen-duo-hinting.png)。1画素をディスプレイの1画素で表示して見比べてください。上段は同じ文章、下段は「博」の異体字の最大濃度差です。

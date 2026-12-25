@@ -193,6 +193,8 @@ function checkPlate(file) {
 
 test("family articles link to portable, self-contained specimens", () => {
   const home = pageText("../index.html");
+  assert.ok(home.includes('href="/bunsen/mark.svg"'));
+  assert.ok(statSync(new URL("mark.svg", familyBase)).isFile());
   const articles = ["", "weights/", "compact/", "hints/"];
   for (const route of articles) {
     assert.ok(home.includes('href="/bunsen/' + route + '"'));
@@ -250,6 +252,29 @@ test("the compact and hinting examples have all advertised measurements", () => 
     for (const px of d.sizes) checkPlate("hint-" + i + "-" + px + ".png");
     assert.equal(example.stats.length, d.sizes.length * d.weights.length * 3);
     assert.deepEqual(example.stats[d.weights.indexOf(400) * 3 + 2], [0, 0]);
+  }
+});
+
+test("the integer weight sweep reproduces the article's Regular measurements", () => {
+  const hints = measurement("hints");
+  const baseline = JSON.parse(readFileSync(
+    new URL("../scripts/glyph_lab/samples/screen-variants-v0.13.0.json", import.meta.url),
+    "utf8",
+  ));
+  assert.equal(baseline.sha256, hints.sha256);
+  assert.equal(baseline.eligible, hints.eligible);
+  assert.deepEqual(baseline.weights, [300, 700]);
+  assert.deepEqual(Object.keys(baseline.sizes), ["12", "14", "16"]);
+  for (const [px, methods] of Object.entries(baseline.sizes)) {
+    for (const [mode, index] of [["native", 2], ["none", 0]]) {
+      const { binary_at_400, collisions } = methods[mode];
+      const regular = collisions.filter(pair => pair.weights.some(([a, b]) => a <= 400 && b >= 400));
+      assert.deepEqual([binary_at_400, regular.length], hints.counts[px][index]);
+      if (px === "12" && mode === "native") {
+        const ids = list => list.map(pair => pair.join("/")).sort();
+        assert.deepEqual(ids(regular.map(c => c.gids)), ids(hints.examples.map(c => c.ids)));
+      }
+    }
   }
 });
 
