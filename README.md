@@ -5,6 +5,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
 - [文選の3書体を選ぶ。新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
+- [複数の面を1つの書体名で使う設定（FontLink・fontconfig・@font-face・macOS・ローカル当用版）](scripts/glyph_lab/FALLBACK.md)
 - [文選KAGE明朝・文選KAGEゴシックの旧版（Pan-CJK）v0.12.0 のダウンロード・品質検査・編集方法](scripts/glyph_lab/PAN_COMPACT.md)
 - [文選明朝 二面版 v0.11.0 のダウンロード・導入方法・原版との比較](scripts/glyph_lab/COMPACT.md)
 - [構想の全体像と到達点](docs/vision.md)
@@ -29,7 +30,7 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
-[文選 v0.14.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) ・ [文選 v0.13.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷)
+[文選 v0.14.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) ・ [文選 v0.13.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷) ・ [1つの書体名で使う設定とローカル当用版](scripts/glyph_lab/FALLBACK.md)
 
 文選明朝はIPAmj明朝の標準字形を保って太さを選びたいときに、文選KAGE明朝・文選KAGEゴシックは拡張漢字を含む資料を同じ収録範囲で組み分けたいときに使えます。3書体とも標準は400で、300〜700の間を連続して指定できます。
 
