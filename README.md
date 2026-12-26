@@ -34,12 +34,12 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 文選明朝はIPAmj明朝の標準字形を保って太さを選びたいときに、文選KAGE明朝・文選KAGEゴシックは拡張漢字を含む資料を同じ収録範囲で組み分けたいときに使えます。3書体とも標準は400で、300〜700の間を連続して指定できます。
 
-| v0.13.0の書体名 | 以前の呼び方 | 可変OTCのファイル名 | 収録面 | 展開後 |
+| 書体名（v0.14.0） | 以前の呼び方 | 可変OTCのファイル名 | 収録面 | 展開後 |
 | --- | --- | --- | --- | ---: |
-| **文選明朝** | Duo 軽量版 | `BunsenMincho-VF.otc` | MJ・GJ | 72.31 MB |
-| 文選明朝 画面版 | Duo 画面版 | `BunsenMinchoScreen-VF.otc` | MJ・GJ | 93.21 MB |
-| **文選KAGE明朝** | Pan-CJK 明朝 | `BunsenKAGEMincho-VF.otc` | MJ・GJ・EX | 123.67 MB |
-| **文選KAGEゴシック** | Pan-CJK ゴシック | `BunsenKAGEGothic-VF.otc` | MJ・GJ・EX | 118.04 MB |
+| **文選明朝** | Duo 軽量版 | `BunsenMincho-VF.otc` | MJ・GJ | 72.35 MB |
+| 文選明朝 画面版 | Duo 画面版 | `BunsenMinchoScreen-VF.otc` | MJ・GJ | 93.26 MB |
+| **文選KAGE明朝** | Pan-CJK 明朝 | `BunsenKAGEMincho-VF.otc` | MJ・GJ・EX | 123.92 MB |
+| **文選KAGEゴシック** | Pan-CJK ゴシック | `BunsenKAGEGothic-VF.otc` | MJ・GJ・EX | 118.31 MB |
 
 文書の本文に指定するのは表の書体名です。補助フォントには末尾に ` GJ面`、` EX面` が付く名前を使います。KAGEは書体の系統を示します。字形ごとの出典は各ZIP内の `sources.tsv` で確認できます。[旧名との対応とライセンス、実測値、検証方法](scripts/glyph_lab/FAMILIES.md) をまとめました。
 

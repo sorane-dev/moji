@@ -4,7 +4,8 @@ import argparse
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from bunsen_families import EDITIONS, VERSION
+from bunsen_families import EDITIONS
+from bunsen_jis2013_pup import VERSION
 from duo_otc import require
 
 

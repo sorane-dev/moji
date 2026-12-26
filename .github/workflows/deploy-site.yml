@@ -123,11 +123,40 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Set the production deployment token}"
           npx --yes wrangler@4.136.2 deploy --config site/wrangler.jsonc --tag "$GITHUB_SHA" --message "sorane-dev/moji@$GITHUB_SHA"
       - name: Verify the deployed revision and public routes
+        env:
+          MOJI_DEPLOY_VERIFY_TOKEN: ${{ secrets.MOJI_DEPLOY_VERIFY_TOKEN }}
         run: |
           set -o pipefail
           site=https://moji.sorane.dev
+          curl_args=()
+          if [ -n "${MOJI_DEPLOY_VERIFY_TOKEN:-}" ]; then
+            curl_args+=(-H "X-Moji-Deploy-Check: $MOJI_DEPLOY_VERIFY_TOKEN")
+          fi
+          fetch_url() {
+            local max_time="$1" path="$2" headers_file body_file status cf_ray cf_mitigated
+            headers_file=$(mktemp)
+            body_file=$(mktemp)
+            status=$(curl "${curl_args[@]}" --silent --show-error --max-time "$max_time" \
+              -D "$headers_file" -o "$body_file" -w '%{http_code}' "$site$path") || status="curl_error"
+            if [ "$status" != "200" ]; then
+              cf_ray=$(grep -i '^cf-ray:' "$headers_file" | tr -d '\r' | head -n1 || true)
+              cf_mitigated=$(grep -i '^cf-mitigated:' "$headers_file" | tr -d '\r' | head -n1 || true)
+              printf 'HTTP %s for %s%s%s\n' "$status" "$path" \
+                "${cf_ray:+ ($cf_ray)}" "${cf_mitigated:+ ($cf_mitigated)}" >&2
+              rm -f "$headers_file" "$body_file"
+              return 1
+            fi
+            cat "$body_file"
+            rm -f "$headers_file" "$body_file"
+          }
+          fetch_status() {
+            curl "${curl_args[@]}" -sS --max-time 8 -o /dev/null -w '%{http_code}' "$@"
+          }
+          fetch_headers() {
+            curl "${curl_args[@]}" --fail --silent --show-error --max-time 15 -D - -o /dev/null "$site$1"
+          }
           verify_page() {
-            if ! curl --fail --silent --show-error --max-time 15 "$site$1" | grep -F -- "$2" >/dev/null; then
+            if ! fetch_url 15 "$1" | grep -F -- "$2" >/dev/null; then
               printf 'Expected content missing from %s\n' "$1" >&2
               return 1
             fi
@@ -139,12 +168,12 @@ jobs:
             test -n "$title" && verify_page "$1" "$title"
           }
           for _ in {1..15}; do
-            if curl --fail --silent --show-error --max-time 8 "$site/_moji/health" |
+            if fetch_url 8 /_moji/health |
               jq --exit-status --arg revision "$GITHUB_SHA" '.revision == $revision' &&
               verify_page / '<title>moji — 文字管理基盤</title>' &&
               verify_page /reviews/ '<h1>共同検査</h1>' &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/api/reviews/list")" = 401 &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' -X POST "$site/mcp")" = 401 &&
+              test "$(fetch_status "$site/api/reviews/list")" = 401 &&
+              test "$(fetch_status -X POST "$site/mcp")" = 401 &&
               verify_page /kage-editor/ '<title>文選箱' &&
               verify_page /kage-editor/report '<title>moji KAGE AI' &&
               verify_static_page /ink-lab/ &&
@@ -156,11 +185,11 @@ jobs:
               verify_static_page /bunsen/compact/ &&
               verify_static_page /bunsen/hints/ &&
               verify_static_page /fit-gap/ &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compare/")" = 404 &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/fit-gap/compact/")" = 404 &&
-              curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data/meta.json" |
+              test "$(fetch_status "$site/fit-gap/compare/")" = 404 &&
+              test "$(fetch_status "$site/fit-gap/compact/")" = 404 &&
+              fetch_url 15 /fit-gap/data/meta.json |
                 jq --exit-status '.total_rows > 69000 and .histograms.acgjm_ai.count >= 2500' &&
-              curl --fail --silent --show-error --max-time 15 "$site/fit-gap/data-gothic/meta.json" |
+              fetch_url 15 /fit-gap/data-gothic/meta.json |
                 jq --exit-status '.style == "gothic" and .total_rows > 45000 and .histograms.tier1_kanji.count > 30000' &&
               verify_page /search '<h1>文字を探す</h1>' &&
               verify_page /search '手書きで探す' &&
@@ -171,38 +200,38 @@ jobs:
               verify_page /search 'src="/search/char-actions.mjs"' &&
               verify_page /check '<h1>文字列チェック・JIS X 0213 縮退プレビュー</h1>' &&
               verify_page /radicals '<h1>康熙部首一覧（214 部首）</h1>' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/radicals" |
+              fetch_url 15 /api/v1/radicals |
                 jq --exit-status '.count == 214' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/shrinkmaps/%E8%91%9B" |
+              fetch_url 15 /api/v1/shrinkmaps/%E8%91%9B |
                 jq --exit-status '.reverse_total >= 1' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/check?text=%E8%91%9B%F3%A0%84%80%E9%AB%99" |
+              fetch_url 15 '/api/v1/check?text=%E8%91%9B%F3%A0%84%80%E9%AB%99' |
                 jq --exit-status '.summary.total_tokens == 2 and .summary.ivs_count == 1 and .summary.outside_jisx0213_count >= 1' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/suggest?q=%E3%81%8B%E3%82%93" |
+              fetch_url 15 '/api/v1/suggest?q=%E3%81%8B%E3%82%93' |
                 jq --exit-status '(.items | length) > 0' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/graph/path?from=%E5%A3%B9&to=%E5%A3%B1" |
+              fetch_url 15 '/api/v1/graph/path?from=%E5%A3%B9&to=%E5%A3%B1' |
                 jq --exit-status '.connected == true and (.edges | length) >= 1' &&
               verify_page '/search?q=%E6%96%8E%E9%BD%8B%E6%96%89%E9%BD%8A' '<h1>複数漢字の比較</h1>' &&
               verify_page '/search?q=85.11' '部首「' &&
               verify_page '/search?q=10-12' '10〜12画の漢字' &&
               verify_page '/search?q=U%2B4E00..U%2B4E10' '符号範囲 U+4E00–U+4E10 の文字' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=85.11&auto=1" |
+              fetch_url 15 '/api/v1/search?q=85.11&auto=1' |
                 jq --exit-status '.mode == "list" and .detected.kind == "radical_stroke" and (.results | length) > 0' &&
               verify_page '/components?elements=%E6%9C%A8%2C%E7%9B%AE' 'data-bunsen-glyph' &&
-              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/index.bin" &&
-              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/variants/clusters.csv" &&
-              curl --fail --silent --show-error --max-time 15 -o /dev/null "$site/handwriting/engine_bg.wasm" &&
-              curl --fail --silent --show-error --max-time 15 "$site/handwriting/fonts/parts.json" |
+              fetch_url 15 /handwriting/index.bin >/dev/null &&
+              fetch_url 15 /handwriting/variants/clusters.csv >/dev/null &&
+              fetch_url 15 /handwriting/engine_bg.wasm >/dev/null &&
+              fetch_url 15 /handwriting/fonts/parts.json |
                 jq --exit-status '(.revision | length == 64) and (.fonts | length == 2 and all(.[]; length > 0))' &&
-              curl --fail --silent --show-error --max-time 15 "$site/handwriting/cjk/coverage.json" |
+              fetch_url 15 /handwriting/cjk/coverage.json |
                 jq --exit-status '.cjk_total == 102999 and (.glyphwiki_sha256 | length == 64)' &&
               verify_page /char/GJ000001 '<link rel="canonical" href="https://moji.sorane.dev/char/GJ000001">' &&
-              curl --fail --silent --show-error --max-time 15 "$site/api/v1/search?q=GJ000001" |
+              fetch_url 15 '/api/v1/search?q=GJ000001' |
                 jq --exit-status '.identifier.value == "GJ000001" and any(.relations[]; .kind == "provisional_encoding" and .object_value == "U+100000")' &&
               verify_page /char/GJ000001 'data-bunsen-glyph' &&
               verify_page /char/GJ000001 'src="/search/bunsen-font.mjs"' &&
               verify_page /search?q=%E6%96%8E 'id="variant-graph-section"' &&
               verify_page /search?q=%E6%96%8E 'src="/search/variant-graph.mjs"' &&
-              curl --fail --silent --show-error --max-time 15 -D - -o /dev/null "$site/api/v1/font/subset?text=%E6%96%8E" |
+              fetch_headers '/api/v1/font/subset?text=%E6%96%8E' |
                 grep -iF 'x-font-license: SIL-OFL-1.1' >/dev/null &&
               verify_page /sitemap.xml '<loc>https://moji.sorane.dev/sitemap/1.xml</loc>' &&
               verify_page /sitemap/1.xml '<loc>https://moji.sorane.dev/char/GJ000001</loc>' &&
@@ -212,8 +241,8 @@ jobs:
               verify_page /search/search-suggest.mjs 'initSearchSuggest' &&
               verify_page /search/internals-relate.mjs 'initRelatePlayground' &&
               verify_page /robots.txt 'Sitemap: https://moji.sorane.dev/sitemap.xml' &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/datasets/variant-clusters/")" = 404 &&
-              test "$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$site/kage-drafts")" = 404; then
+              test "$(fetch_status "$site/datasets/variant-clusters/")" = 404 &&
+              test "$(fetch_status "$site/kage-drafts")" = 404; then
               exit 0
             fi
             sleep 5

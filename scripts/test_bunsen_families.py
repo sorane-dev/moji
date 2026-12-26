@@ -13,6 +13,7 @@ from zipfile import ZipFile
 LAB = Path(__file__).resolve().parent / "glyph_lab"
 sys.path.insert(0, str(LAB))
 import bunsen_families as family
+from bunsen_jis2013_pup import VERSION as CURRENT_VERSION
 from check_family_pages import arguments
 from family_package import articles, hint_guide, intro, replacement, zip_bundle
 
@@ -188,10 +189,12 @@ class FamilyTests(unittest.TestCase):
         )
         self.assertNotIn(b'href="../index.html"', files["index.html"])
         html = files["index.html"].decode()
-        prefix = f"https://github.com/sorane-dev/moji/releases/download/bunsen-v{family.VERSION}/"
-        for stem in [e.stem for e in family.EDITIONS] + ["Bunsen-Articles"]:
-            self.assertIn(prefix + f"{stem}-v{family.VERSION}.zip", html)
+        prefix = f"https://github.com/sorane-dev/moji/releases/download/bunsen-v{CURRENT_VERSION}/"
+        for stem in [e.stem for e in family.EDITIONS]:
+            self.assertIn(prefix + f"{stem}-v{CURRENT_VERSION}.zip", html)
         self.assertIn(prefix + "SHA256SUMS.txt", html)
+        articles_prefix = f"https://github.com/sorane-dev/moji/releases/download/bunsen-v{family.VERSION}/"
+        self.assertIn(articles_prefix + f"Bunsen-Articles-v{family.VERSION}.zip", html)
         with TemporaryDirectory() as tmp:
             hashes = []
             for sub in ("first", "second"):
