@@ -65,6 +65,7 @@ pub(super) fn build_variable_volume(
         volume_name,
         out_path,
         targets,
+        jp90_substitutions,
         unmatched_count,
         family_en,
         family_ja,
@@ -311,6 +312,7 @@ pub(super) fn build_variable_volume(
         cff_subroutinize,
         emit_vorg: true,
         vertical_substitutions,
+        jp90_substitutions,
         gpos,
         ..Default::default()
     };

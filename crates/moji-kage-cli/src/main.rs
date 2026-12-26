@@ -167,6 +167,12 @@ enum Command {
         ai_catalog: Option<PathBuf>,
         #[arg(long)]
         overlay_kage: Option<PathBuf>,
+        /// Path to pinned JIS X 0213:2004 default override and `jp90` substitution JSON
+        #[arg(long)]
+        jisx0213_overrides: Option<PathBuf>,
+        /// Path to backward-compatible Plane-16 PUP mapping JSON (`mj_pup` / `combining_pup`)
+        #[arg(long)]
+        backward_compat_pup: Option<PathBuf>,
         #[arg(long)]
         parts_config: Option<PathBuf>,
         #[arg(long)]
@@ -894,6 +900,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             svs,
             ai_catalog,
             overlay_kage,
+            jisx0213_overrides,
+            backward_compat_pup,
             parts_config,
             parts_profile,
             params,
@@ -947,6 +955,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     svs,
                     ai_catalog,
                     overlay_kage,
+                    jisx0213_overrides,
+                    backward_compat_pup,
                     parts_config,
                     parts_profile,
                     params,

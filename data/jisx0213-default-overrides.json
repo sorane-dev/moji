@@ -1,0 +1,2805 @@
+{
+  "schema_version": 1,
+  "policy": "JIS X 0213:2004 exemplary glyph priority (clean non-CC-BY-SA derivation)",
+  "sources": [
+    "JIS X 0213:2004 (Python euc_jis_2004 codec)",
+    "IPAmjMincho 006.01 (IPA Font License v1.0)",
+    "IPAexMincho 004.01 (IPA Font License v1.0)",
+    "Noto Serif CJK JP Regular (SIL OFL 1.1)",
+    "BIZ UD Mincho Regular (SIL OFL 1.1)",
+    "GlyphWiki dump_newest_only.txt (GlyphWiki License)",
+    "Unicode IVD 2026-08-03 (Unicode License V3)"
+  ],
+  "counts": {
+    "default_overrides": 122,
+    "default_overrides_jp90": 67,
+    "default_overrides_non_jp90": 55,
+    "jp90_substitutions": 160
+  },
+  "default_overrides": [
+    {
+      "codepoint": "U+4E42",
+      "char": "乂",
+      "jis_cell": "1-48-09",
+      "jis_level": 2,
+      "from_post_name": "mj006372",
+      "from_ivs": "U+4E42 U+E0101",
+      "to_post_name": "mj006373",
+      "to_ivs": "U+4E42 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+4ED7",
+      "char": "仗",
+      "jis_cell": "1-48-31",
+      "jis_level": 2,
+      "from_post_name": "mj006518",
+      "from_ivs": "U+4ED7 U+E0103",
+      "to_post_name": "mj006519",
+      "to_ivs": "U+4ED7 U+E0104",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+4EED",
+      "char": "仭",
+      "jis_cell": "1-48-33",
+      "jis_level": 2,
+      "from_post_name": "mj006538",
+      "from_ivs": "U+4EED U+E0101",
+      "to_post_name": "mj006539",
+      "to_ivs": "U+4EED U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+5002",
+      "char": "倂",
+      "jis_cell": "1-14-28",
+      "jis_level": 3,
+      "from_post_name": "mj006816",
+      "from_ivs": "U+5002 U+E0101",
+      "to_post_name": "mj006815",
+      "to_ivs": "U+5002 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+51A4",
+      "char": "冤",
+      "jis_cell": "1-49-45",
+      "jis_level": 2,
+      "from_post_name": "mj007347",
+      "from_ivs": "U+51A4 U+E0102",
+      "to_post_name": "mj007346",
+      "to_ivs": "U+51A4 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+51DE",
+      "char": "凞",
+      "jis_cell": "1-14-55",
+      "jis_level": 3,
+      "from_post_name": "mj007414",
+      "from_ivs": "U+51DE U+E0107",
+      "to_post_name": "aj20300",
+      "to_ivs": "U+51DE U+E0105",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+5204",
+      "char": "刄",
+      "jis_cell": "1-49-67",
+      "jis_level": 2,
+      "from_post_name": "mj007452",
+      "from_ivs": "U+5204 U+E0101",
+      "to_post_name": "mj007453",
+      "to_ivs": "U+5204 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+53C9",
+      "char": "叉",
+      "jis_cell": "1-26-21",
+      "jis_level": 1,
+      "from_post_name": "mj007988",
+      "from_ivs": "U+53C9 U+E0103",
+      "to_post_name": "mj007987",
+      "to_ivs": "U+53C9 U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+53DB",
+      "char": "叛",
+      "jis_cell": "1-40-32",
+      "jis_level": 1,
+      "from_post_name": "mj008010",
+      "from_ivs": "U+53DB U+E0102",
+      "to_post_name": "mj008009",
+      "to_ivs": "U+53DB U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+53DF",
+      "char": "叟",
+      "jis_cell": "1-50-55",
+      "jis_level": 2,
+      "from_post_name": "mj008018",
+      "from_ivs": "U+53DF U+E0102",
+      "to_post_name": "mj008019",
+      "to_ivs": "U+53DF U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+541D",
+      "char": "吝",
+      "jis_cell": "1-50-71",
+      "jis_level": 2,
+      "from_post_name": "mj008084",
+      "from_ivs": "U+541D U+E0101",
+      "to_post_name": "mj008085",
+      "to_ivs": "U+541D U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+54AC",
+      "char": "咬",
+      "jis_cell": "1-50-91",
+      "jis_level": 2,
+      "from_post_name": "mj008228",
+      "from_ivs": "U+54AC U+E0102",
+      "to_post_name": "mj008229",
+      "to_ivs": "U+54AC U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+56C0",
+      "char": "囀",
+      "jis_cell": "1-51-83",
+      "jis_level": 2,
+      "from_post_name": "mj008784",
+      "from_ivs": "U+56C0 U+E0102",
+      "to_post_name": "mj008783",
+      "to_ivs": "U+56C0 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+590A",
+      "char": "夊",
+      "jis_cell": "1-52-74",
+      "jis_level": 2,
+      "from_post_name": "mj009413",
+      "from_ivs": "U+590A U+E0101",
+      "to_post_name": "mj009414",
+      "to_ivs": "U+590A U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+59E3",
+      "char": "姣",
+      "jis_cell": "2-05-49",
+      "jis_level": 4,
+      "from_post_name": "mj009660",
+      "from_ivs": "U+59E3 U+E0101",
+      "to_post_name": "mj009661",
+      "to_ivs": "U+59E3 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+5C60",
+      "char": "屠",
+      "jis_cell": "1-37-43",
+      "jis_level": 1,
+      "from_post_name": "mj010373",
+      "from_ivs": "U+5C60 U+E0102",
+      "to_post_name": "mj010374",
+      "to_ivs": "U+5C60 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+5DCD",
+      "char": "巍",
+      "jis_cell": "1-54-59",
+      "jis_level": 2,
+      "from_post_name": "mj068060",
+      "from_ivs": "U+5DCD U+E0104",
+      "to_post_name": "mj010742",
+      "to_ivs": "U+5DCD U+E0101",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+5E96",
+      "char": "庖",
+      "jis_cell": "1-42-89",
+      "jis_level": 1,
+      "from_post_name": "mj010981",
+      "from_ivs": "U+5E96 U+E0102",
+      "to_post_name": "mj010980",
+      "to_ivs": "U+5E96 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+5EF4",
+      "char": "廴",
+      "jis_cell": "1-55-14",
+      "jis_level": 2,
+      "from_post_name": "mj011098",
+      "from_ivs": "U+5EF4 U+E0101",
+      "to_post_name": "mj011099",
+      "to_ivs": "U+5EF4 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+5EFB",
+      "char": "廻",
+      "jis_cell": "1-18-86",
+      "jis_level": 1,
+      "from_post_name": "mj011114",
+      "from_ivs": "U+5EFB U+E0103",
+      "to_post_name": "mj011113",
+      "to_ivs": "U+5EFB U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+5F98",
+      "char": "徘",
+      "jis_cell": "1-55-49",
+      "jis_level": 2,
+      "from_post_name": "mj011315",
+      "from_ivs": "U+5F98 U+E0102",
+      "to_post_name": "mj011316",
+      "to_ivs": "U+5F98 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+5FDE",
+      "char": "忞",
+      "jis_cell": "1-84-39",
+      "jis_level": 3,
+      "from_post_name": "mj011400",
+      "from_ivs": "U+5FDE U+E0101",
+      "to_post_name": "mj011401",
+      "to_ivs": "U+5FDE U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6108",
+      "char": "愈",
+      "jis_cell": "1-44-92",
+      "jis_level": 1,
+      "from_post_name": "mj011722",
+      "from_ivs": "U+6108 U+E0102",
+      "to_post_name": "mj011721",
+      "to_ivs": "U+6108 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+6241",
+      "char": "扁",
+      "jis_cell": "1-57-08",
+      "jis_level": 2,
+      "from_post_name": "mj012122",
+      "from_ivs": "U+6241 U+E0102",
+      "to_post_name": "mj012121",
+      "to_ivs": "U+6241 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+6260",
+      "char": "扠",
+      "jis_cell": "1-57-13",
+      "jis_level": 2,
+      "from_post_name": "mj012161",
+      "from_ivs": "U+6260 U+E0101",
+      "to_post_name": "mj012162",
+      "to_ivs": "U+6260 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+633A",
+      "char": "挺",
+      "jis_cell": "1-36-82",
+      "jis_level": 1,
+      "from_post_name": "mj012372",
+      "from_ivs": "U+633A U+E0103",
+      "to_post_name": "mj012371",
+      "to_ivs": "U+633A U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+63D6",
+      "char": "揖",
+      "jis_cell": "1-45-12",
+      "jis_level": 1,
+      "from_post_name": "mj012545",
+      "from_ivs": "U+63D6 U+E0101",
+      "to_post_name": "mj012546",
+      "to_ivs": "U+63D6 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+651D",
+      "char": "攝",
+      "jis_cell": "1-57-80",
+      "jis_level": 2,
+      "from_post_name": "mj012919",
+      "from_ivs": "U+651D U+E0104",
+      "to_post_name": "mj012921",
+      "to_ivs": "U+651D U+E0103",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6578",
+      "char": "數",
+      "jis_cell": "1-58-43",
+      "jis_level": 2,
+      "from_post_name": "mj013023",
+      "from_ivs": "U+6578 U+E0101",
+      "to_post_name": "mj013024",
+      "to_ivs": "U+6578 U+E0104",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6588",
+      "char": "斈",
+      "jis_cell": "1-53-61",
+      "jis_level": 2,
+      "from_post_name": "mj013042",
+      "from_ivs": "U+6588 U+E0101",
+      "to_post_name": "mj013043",
+      "to_ivs": "U+6588 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+65A7",
+      "char": "斧",
+      "jis_cell": "1-41-64",
+      "jis_level": 1,
+      "from_post_name": "mj013078",
+      "from_ivs": "U+65A7 U+E0103",
+      "to_post_name": "mj013077",
+      "to_ivs": "U+65A7 U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+65B5",
+      "char": "斵",
+      "jis_cell": "2-13-75",
+      "jis_level": 4,
+      "from_post_name": "mj013094",
+      "from_ivs": "U+65B5 U+E0101",
+      "to_post_name": "mj013093",
+      "to_ivs": "U+65B5 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+65FB",
+      "char": "旻",
+      "jis_cell": "1-58-65",
+      "jis_level": 2,
+      "from_post_name": "mj013173",
+      "from_ivs": "U+65FB U+E0101",
+      "to_post_name": "mj013174",
+      "to_ivs": "U+65FB U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+661E",
+      "char": "昞",
+      "jis_cell": "1-85-15",
+      "jis_level": 3,
+      "from_post_name": "mj013219",
+      "from_ivs": "U+661E U+E0103",
+      "to_post_name": "mj013221",
+      "to_ivs": "U+661E U+E0104",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6748",
+      "char": "杈",
+      "jis_cell": "1-85-50",
+      "jis_level": 3,
+      "from_post_name": "mj013604",
+      "from_ivs": "U+6748 U+E0101",
+      "to_post_name": "mj013605",
+      "to_ivs": "U+6748 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6753",
+      "char": "杓",
+      "jis_cell": "1-28-61",
+      "jis_level": 1,
+      "from_post_name": "mj013617",
+      "from_ivs": "U+6753 U+E0102",
+      "to_post_name": "mj013616",
+      "to_ivs": "U+6753 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+6756",
+      "char": "杖",
+      "jis_cell": "1-30-83",
+      "jis_level": 1,
+      "from_post_name": "mj013622",
+      "from_ivs": "U+6756 U+E0106",
+      "to_post_name": "mj013620",
+      "to_ivs": "U+6756 U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+681D",
+      "char": "栝",
+      "jis_cell": "1-85-63",
+      "jis_level": 3,
+      "from_post_name": "mj013840",
+      "from_ivs": "U+681D U+E0101",
+      "to_post_name": "mj013841",
+      "to_ivs": "U+681D U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+696F",
+      "char": "楯",
+      "jis_cell": "1-29-61",
+      "jis_level": 1,
+      "from_post_name": "mj014231",
+      "from_ivs": "U+696F U+E0105",
+      "to_post_name": "mj014230",
+      "to_ivs": "U+696F U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+6994",
+      "char": "榔",
+      "jis_cell": "1-47-17",
+      "jis_level": 1,
+      "from_post_name": "mj014267",
+      "from_ivs": "U+6994 U+E0102",
+      "to_post_name": "mj014268",
+      "to_ivs": "U+6994 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+6BBC",
+      "char": "殼",
+      "jis_cell": "1-61-55",
+      "jis_level": 2,
+      "from_post_name": "mj014919",
+      "from_ivs": "U+6BBC U+E0101",
+      "to_post_name": "mj014920",
+      "to_ivs": "U+6BBC U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+6C76",
+      "char": "汶",
+      "jis_cell": "1-86-53",
+      "jis_level": 3,
+      "from_post_name": "mj015111",
+      "from_ivs": "U+6C76 U+E0101",
+      "to_post_name": "mj015112",
+      "to_ivs": "U+6C76 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+701E",
+      "char": "瀞",
+      "jis_cell": "1-38-52",
+      "jis_level": 1,
+      "from_post_name": "mj016160",
+      "from_ivs": "U+701E U+E0102",
+      "to_post_name": "mj016161",
+      "to_ivs": "U+701E U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7026",
+      "char": "瀦",
+      "jis_cell": "1-35-85",
+      "jis_level": 1,
+      "from_post_name": "mj016175",
+      "from_ivs": "U+7026 U+E0102",
+      "to_post_name": "mj016176",
+      "to_ivs": "U+7026 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+706E",
+      "char": "灮",
+      "jis_cell": "2-79-57",
+      "jis_level": 4,
+      "from_post_name": "mj016262",
+      "from_ivs": "U+706E U+E0101",
+      "to_post_name": "mj016263",
+      "to_ivs": "U+706E U+E0103",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+7078",
+      "char": "灸",
+      "jis_cell": "1-21-68",
+      "jis_level": 1,
+      "from_post_name": "mj016278",
+      "from_ivs": "U+7078 U+E0103",
+      "to_post_name": "mj016277",
+      "to_ivs": "U+7078 U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+717D",
+      "char": "煽",
+      "jis_cell": "1-32-90",
+      "jis_level": 1,
+      "from_post_name": "mj016533",
+      "from_ivs": "U+717D U+E0103",
+      "to_post_name": "mj016532",
+      "to_ivs": "U+717D U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7239",
+      "char": "爹",
+      "jis_cell": "2-80-13",
+      "jis_level": 4,
+      "from_post_name": "mj016753",
+      "from_ivs": "U+7239 U+E0101",
+      "to_post_name": "mj016754",
+      "to_ivs": "U+7239 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+723A",
+      "char": "爺",
+      "jis_cell": "1-44-76",
+      "jis_level": 1,
+      "from_post_name": "mj016755",
+      "from_ivs": "U+723A U+E0102",
+      "to_post_name": "mj016756",
+      "to_ivs": "U+723A U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+723B",
+      "char": "爻",
+      "jis_cell": "1-64-11",
+      "jis_level": 2,
+      "from_post_name": "mj016757",
+      "from_ivs": "U+723B U+E0102",
+      "to_post_name": "mj016758",
+      "to_ivs": "U+723B U+E0103",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+724C",
+      "char": "牌",
+      "jis_cell": "1-39-55",
+      "jis_level": 1,
+      "from_post_name": "mj016784",
+      "from_ivs": "U+724C U+E0102",
+      "to_post_name": "mj016783",
+      "to_ivs": "U+724C U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+727D",
+      "char": "牽",
+      "jis_cell": "1-24-03",
+      "jis_level": 1,
+      "from_post_name": "mj016838",
+      "from_ivs": "U+727D U+E0102",
+      "to_post_name": "mj016837",
+      "to_ivs": "U+727D U+E0101",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+72E1",
+      "char": "狡",
+      "jis_cell": "1-64-36",
+      "jis_level": 2,
+      "from_post_name": "mj016940",
+      "from_ivs": "U+72E1 U+E0102",
+      "to_post_name": "mj016941",
+      "to_ivs": "U+72E1 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7337",
+      "char": "猷",
+      "jis_cell": "1-45-18",
+      "jis_level": 1,
+      "from_post_name": "mj017026",
+      "from_ivs": "U+7337 U+E0103",
+      "to_post_name": "mj017027",
+      "to_ivs": "U+7337 U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+739F",
+      "char": "玟",
+      "jis_cell": "1-87-84",
+      "jis_level": 3,
+      "from_post_name": "mj017139",
+      "from_ivs": "U+739F U+E0101",
+      "to_post_name": "mj017140",
+      "to_ivs": "U+739F U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+7501",
+      "char": "甁",
+      "jis_cell": "1-88-39",
+      "jis_level": 3,
+      "from_post_name": "mj017572",
+      "from_ivs": "U+7501 U+E0101",
+      "to_post_name": "mj017573",
+      "to_ivs": "U+7501 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+7511",
+      "char": "甑",
+      "jis_cell": "1-25-89",
+      "jis_level": 1,
+      "from_post_name": "mj017599",
+      "from_ivs": "U+7511 U+E0104",
+      "to_post_name": "mj017601",
+      "to_ivs": "U+7511 U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7515",
+      "char": "甕",
+      "jis_cell": "1-65-17",
+      "jis_level": 2,
+      "from_post_name": "mj017606",
+      "from_ivs": "U+7515 U+E0103",
+      "to_post_name": "mj017607",
+      "to_ivs": "U+7515 U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7526",
+      "char": "甦",
+      "jis_cell": "1-65-20",
+      "jis_level": 2,
+      "from_post_name": "mj017625",
+      "from_ivs": "U+7526 U+E0102",
+      "to_post_name": "mj017626",
+      "to_ivs": "U+7526 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+75BC",
+      "char": "疼",
+      "jis_cell": "1-65-54",
+      "jis_level": 2,
+      "from_post_name": "mj017777",
+      "from_ivs": "U+75BC U+E0102",
+      "to_post_name": "mj017778",
+      "to_ivs": "U+75BC U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7A17",
+      "char": "稗",
+      "jis_cell": "1-41-03",
+      "jis_level": 1,
+      "from_post_name": "mj019089",
+      "from_ivs": "U+7A17 U+E0102",
+      "to_post_name": "mj019088",
+      "to_ivs": "U+7A17 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7AC8",
+      "char": "竈",
+      "jis_cell": "1-67-62",
+      "jis_level": 2,
+      "from_post_name": "mj019304",
+      "from_ivs": "U+7AC8 U+E0102",
+      "to_post_name": "mj019305",
+      "to_ivs": "U+7AC8 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7B75",
+      "char": "筵",
+      "jis_cell": "1-68-07",
+      "jis_level": 2,
+      "from_post_name": "mj019494",
+      "from_ivs": "U+7B75 U+E0104",
+      "to_post_name": "mj019495",
+      "to_ivs": "U+7B75 U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7BAD",
+      "char": "箭",
+      "jis_cell": "1-32-93",
+      "jis_level": 1,
+      "from_post_name": "mj019556",
+      "from_ivs": "U+7BAD U+E0102",
+      "to_post_name": "mj019555",
+      "to_ivs": "U+7BAD U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7BDD",
+      "char": "篝",
+      "jis_cell": "1-68-32",
+      "jis_level": 2,
+      "from_post_name": "mj019611",
+      "from_ivs": "U+7BDD U+E0102",
+      "to_post_name": "mj019610",
+      "to_ivs": "U+7BDD U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7C82",
+      "char": "粂",
+      "jis_cell": "1-23-09",
+      "jis_level": 1,
+      "from_post_name": "mj019811",
+      "from_ivs": "U+7C82 U+E0102",
+      "to_post_name": "mj019812",
+      "to_ivs": "U+7C82 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7D0A",
+      "char": "紊",
+      "jis_cell": "1-69-04",
+      "jis_level": 2,
+      "from_post_name": "mj019975",
+      "from_ivs": "U+7D0A U+E0101",
+      "to_post_name": "mj019976",
+      "to_ivs": "U+7D0A U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+7FAE",
+      "char": "羮",
+      "jis_cell": "1-70-30",
+      "jis_level": 2,
+      "from_post_name": "mj020634",
+      "from_ivs": "U+7FAE U+E0102",
+      "to_post_name": "mj020635",
+      "to_ivs": "U+7FAE U+E0103",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+7FEB",
+      "char": "翫",
+      "jis_cell": "1-20-69",
+      "jis_level": 1,
+      "from_post_name": "mj020717",
+      "from_ivs": "U+7FEB U+E0102",
+      "to_post_name": "mj020716",
+      "to_ivs": "U+7FEB U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+7FF0",
+      "char": "翰",
+      "jis_cell": "1-20-45",
+      "jis_level": 1,
+      "from_post_name": "mj020724",
+      "from_ivs": "U+7FF0 U+E0102",
+      "to_post_name": "mj020723",
+      "to_ivs": "U+7FF0 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8171",
+      "char": "腱",
+      "jis_cell": "1-71-07",
+      "jis_level": 2,
+      "from_post_name": "mj021153",
+      "from_ivs": "U+8171 U+E0102",
+      "to_post_name": "mj021154",
+      "to_ivs": "U+8171 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+817F",
+      "char": "腿",
+      "jis_cell": "1-34-60",
+      "jis_level": 1,
+      "from_post_name": "mj021168",
+      "from_ivs": "U+817F U+E0102",
+      "to_post_name": "mj021169",
+      "to_ivs": "U+817F U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8258",
+      "char": "艘",
+      "jis_cell": "1-71-59",
+      "jis_level": 2,
+      "from_post_name": "mj021434",
+      "from_ivs": "U+8258 U+E0102",
+      "to_post_name": "mj021435",
+      "to_ivs": "U+8258 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+826E",
+      "char": "艮",
+      "jis_cell": "1-26-17",
+      "jis_level": 1,
+      "from_post_name": "mj021465",
+      "from_ivs": "U+826E U+E0101",
+      "to_post_name": "mj021466",
+      "to_ivs": "U+826E U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+827E",
+      "char": "艾",
+      "jis_cell": "1-71-72",
+      "jis_level": 2,
+      "from_post_name": "mj021489",
+      "from_ivs": "U+827E U+E0103",
+      "to_post_name": "mj021491",
+      "to_ivs": "U+827E U+E0104",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+8292",
+      "char": "芒",
+      "jis_cell": "1-71-74",
+      "jis_level": 2,
+      "from_post_name": "mj021525",
+      "from_ivs": "U+8292 U+E0102",
+      "to_post_name": "mj021527",
+      "to_ivs": "U+8292 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+839B",
+      "char": "莛",
+      "jis_cell": "2-86-25",
+      "jis_level": 4,
+      "from_post_name": "mj022005",
+      "from_ivs": "U+839B U+E0101",
+      "to_post_name": "mj022006",
+      "to_ivs": "U+839B U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+85AF",
+      "char": "薯",
+      "jis_cell": "1-29-82",
+      "jis_level": 1,
+      "from_post_name": "mj022983",
+      "from_ivs": "U+85AF U+E0102",
+      "to_post_name": "mj022984",
+      "to_ivs": "U+85AF U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+85F7",
+      "char": "藷",
+      "jis_cell": "1-29-83",
+      "jis_level": 1,
+      "from_post_name": "mj023116",
+      "from_ivs": "U+85F7 U+E0102",
+      "to_post_name": "mj023117",
+      "to_ivs": "U+85F7 U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8654",
+      "char": "虔",
+      "jis_cell": "1-73-42",
+      "jis_level": 2,
+      "from_post_name": "mj023285",
+      "from_ivs": "U+8654 U+E0102",
+      "to_post_name": "mj023286",
+      "to_ivs": "U+8654 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8689",
+      "char": "蚉",
+      "jis_cell": "2-87-31",
+      "jis_level": 4,
+      "from_post_name": "mj023339",
+      "from_ivs": "U+8689 U+E0101",
+      "to_post_name": "mj023340",
+      "to_ivs": "U+8689 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+86F8",
+      "char": "蛸",
+      "jis_cell": "1-34-93",
+      "jis_level": 1,
+      "from_post_name": "mj023459",
+      "from_ivs": "U+86F8 U+E0102",
+      "to_post_name": "mj023458",
+      "to_ivs": "U+86F8 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8703",
+      "char": "蜃",
+      "jis_cell": "1-73-71",
+      "jis_level": 2,
+      "from_post_name": "mj023471",
+      "from_ivs": "U+8703 U+E0102",
+      "to_post_name": "mj023472",
+      "to_ivs": "U+8703 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8755",
+      "char": "蝕",
+      "jis_cell": "1-31-10",
+      "jis_level": 1,
+      "from_post_name": "mj023566",
+      "from_ivs": "U+8755 U+E0102",
+      "to_post_name": "mj023567",
+      "to_ivs": "U+8755 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8805",
+      "char": "蠅",
+      "jis_cell": "1-74-04",
+      "jis_level": 2,
+      "from_post_name": "mj023766",
+      "from_ivs": "U+8805 U+E0103",
+      "to_post_name": "mj023767",
+      "to_ivs": "U+8805 U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8990",
+      "char": "覐",
+      "jis_cell": "2-88-39",
+      "jis_level": 4,
+      "from_post_name": "mj024223",
+      "from_ivs": "U+8990 U+E0101",
+      "to_post_name": "mj024224",
+      "to_ivs": "U+8990 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+8A1D",
+      "char": "訝",
+      "jis_cell": "1-75-35",
+      "jis_level": 2,
+      "from_post_name": "mj024364",
+      "from_ivs": "U+8A1D U+E0103",
+      "to_post_name": "mj024363",
+      "to_ivs": "U+8A1D U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8A3B",
+      "char": "註",
+      "jis_cell": "1-35-80",
+      "jis_level": 1,
+      "from_post_name": "mj024400",
+      "from_ivs": "U+8A3B U+E0103",
+      "to_post_name": "mj024401",
+      "to_ivs": "U+8A3B U+E0104",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8AB9",
+      "char": "誹",
+      "jis_cell": "1-40-80",
+      "jis_level": 1,
+      "from_post_name": "mj024550",
+      "from_ivs": "U+8AB9 U+E0102",
+      "to_post_name": "mj024551",
+      "to_ivs": "U+8AB9 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8B2C",
+      "char": "謬",
+      "jis_cell": "1-41-21",
+      "jis_level": 1,
+      "from_post_name": "mj024715",
+      "from_ivs": "U+8B2C U+E0102",
+      "to_post_name": "mj024714",
+      "to_ivs": "U+8B2C U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+8D73",
+      "char": "赳",
+      "jis_cell": "1-76-66",
+      "jis_level": 2,
+      "from_post_name": "mj025173",
+      "from_ivs": "U+8D73 U+E0104",
+      "to_post_name": "mj025174",
+      "to_ivs": "U+8D73 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+903C",
+      "char": "逼",
+      "jis_cell": "1-41-15",
+      "jis_level": 1,
+      "from_post_name": "mj026002",
+      "from_ivs": "U+903C U+E0102",
+      "to_post_name": "mj026003",
+      "to_ivs": "U+903C U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9137",
+      "char": "鄷",
+      "jis_cell": "2-90-27",
+      "jis_level": 4,
+      "from_post_name": "mj026412",
+      "from_ivs": "U+9137 U+E0101",
+      "to_post_name": "mj026413",
+      "to_ivs": "U+9137 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+914B",
+      "char": "酋",
+      "jis_cell": "1-29-22",
+      "jis_level": 1,
+      "from_post_name": "mj026435",
+      "from_ivs": "U+914B U+E0102",
+      "to_post_name": "mj026434",
+      "to_ivs": "U+914B U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+91F5",
+      "char": "釵",
+      "jis_cell": "1-78-64",
+      "jis_level": 2,
+      "from_post_name": "mj026640",
+      "from_ivs": "U+91F5 U+E0102",
+      "to_post_name": "mj026639",
+      "to_ivs": "U+91F5 U+E0101",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+91FC",
+      "char": "釼",
+      "jis_cell": "1-78-63",
+      "jis_level": 2,
+      "from_post_name": "mj026647",
+      "from_ivs": "U+91FC U+E0104",
+      "to_post_name": "mj026649",
+      "to_ivs": "U+91FC U+E0105",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9278",
+      "char": "鉸",
+      "jis_cell": "1-93-13",
+      "jis_level": 3,
+      "from_post_name": "mj026788",
+      "from_ivs": "U+9278 U+E0101",
+      "to_post_name": "mj026789",
+      "to_ivs": "U+9278 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+92CC",
+      "char": "鋌",
+      "jis_cell": "1-93-17",
+      "jis_level": 3,
+      "from_post_name": "mj026881",
+      "from_ivs": "U+92CC U+E0101",
+      "to_post_name": "mj026883",
+      "to_ivs": "U+92CC U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+939A",
+      "char": "鎚",
+      "jis_cell": "1-36-42",
+      "jis_level": 1,
+      "from_post_name": "mj027108",
+      "from_ivs": "U+939A U+E0102",
+      "to_post_name": "mj027109",
+      "to_ivs": "U+939A U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9416",
+      "char": "鐖",
+      "jis_cell": "2-91-39",
+      "jis_level": 4,
+      "from_post_name": "mj027258",
+      "from_ivs": "U+9416 U+E0101",
+      "to_post_name": "mj027259",
+      "to_ivs": "U+9416 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9453",
+      "char": "鑓",
+      "jis_cell": "1-44-90",
+      "jis_level": 1,
+      "from_post_name": "mj027326",
+      "from_ivs": "U+9453 U+E0102",
+      "to_post_name": "mj027327",
+      "to_ivs": "U+9453 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9477",
+      "char": "鑷",
+      "jis_cell": "1-79-50",
+      "jis_level": 2,
+      "from_post_name": "mj027374",
+      "from_ivs": "U+9477 U+E0102",
+      "to_post_name": "mj027375",
+      "to_ivs": "U+9477 U+E0103",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9594",
+      "char": "閔",
+      "jis_cell": "1-79-60",
+      "jis_level": 2,
+      "from_post_name": "mj027434",
+      "from_ivs": "U+9594 U+E0102",
+      "to_post_name": "mj027433",
+      "to_ivs": "U+9594 U+E0101",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+96EF",
+      "char": "雯",
+      "jis_cell": "1-93-69",
+      "jis_level": 3,
+      "from_post_name": "mj027781",
+      "from_ivs": "U+96EF U+E0101",
+      "to_post_name": "mj027782",
+      "to_ivs": "U+96EF U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9706",
+      "char": "霆",
+      "jis_cell": "1-80-29",
+      "jis_level": 2,
+      "from_post_name": "mj027806",
+      "from_ivs": "U+9706 U+E0103",
+      "to_post_name": "mj027807",
+      "to_ivs": "U+9706 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9771",
+      "char": "靱",
+      "jis_cell": "1-80-55",
+      "jis_level": 2,
+      "from_post_name": "mj027946",
+      "from_ivs": "U+9771 U+E0106",
+      "to_post_name": "mj027945",
+      "to_ivs": "U+9771 U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+97AD",
+      "char": "鞭",
+      "jis_cell": "1-42-60",
+      "jis_level": 1,
+      "from_post_name": "mj028016",
+      "from_ivs": "U+97AD U+E0103",
+      "to_post_name": "mj028015",
+      "to_ivs": "U+97AD U+E0102",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+98F4",
+      "char": "飴",
+      "jis_cell": "1-16-27",
+      "jis_level": 1,
+      "from_post_name": "mj028369",
+      "from_ivs": "U+98F4 U+E0102",
+      "to_post_name": "mj028370",
+      "to_ivs": "U+98F4 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9910",
+      "char": "餐",
+      "jis_cell": "1-27-33",
+      "jis_level": 1,
+      "from_post_name": "mj028414",
+      "from_ivs": "U+9910 U+E0102",
+      "to_post_name": "mj028415",
+      "to_ivs": "U+9910 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+99C1",
+      "char": "駁",
+      "jis_cell": "1-39-93",
+      "jis_level": 1,
+      "from_post_name": "mj028644",
+      "from_ivs": "U+99C1 U+E0102",
+      "to_post_name": "mj028645",
+      "to_ivs": "U+99C1 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9A19",
+      "char": "騙",
+      "jis_cell": "1-81-57",
+      "jis_level": 2,
+      "from_post_name": "mj028742",
+      "from_ivs": "U+9A19 U+E0102",
+      "to_post_name": "mj028741",
+      "to_ivs": "U+9A19 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9B2D",
+      "char": "鬭",
+      "jis_cell": "1-94-31",
+      "jis_level": 3,
+      "from_post_name": "mj028993",
+      "from_ivs": "U+9B2D U+E0102",
+      "to_post_name": "mj028995",
+      "to_ivs": "U+9B2D U+E0104",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9BAB",
+      "char": "鮫",
+      "jis_cell": "1-27-13",
+      "jis_level": 1,
+      "from_post_name": "mj029141",
+      "from_ivs": "U+9BAB U+E0104",
+      "to_post_name": "mj029142",
+      "to_ivs": "U+9BAB U+E0105",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9BD6",
+      "char": "鯖",
+      "jis_cell": "1-27-10",
+      "jis_level": 1,
+      "from_post_name": "mj029195",
+      "from_ivs": "U+9BD6 U+E0102",
+      "to_post_name": "mj029194",
+      "to_ivs": "U+9BD6 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9BEB",
+      "char": "鯫",
+      "jis_cell": "2-93-54",
+      "jis_level": 4,
+      "from_post_name": "mj029221",
+      "from_ivs": "U+9BEB U+E0101",
+      "to_post_name": "mj029222",
+      "to_ivs": "U+9BEB U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9D09",
+      "char": "鴉",
+      "jis_cell": "1-82-77",
+      "jis_level": 2,
+      "from_post_name": "mj029452",
+      "from_ivs": "U+9D09 U+E0102",
+      "to_post_name": "mj029451",
+      "to_ivs": "U+9D09 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9D60",
+      "char": "鵠",
+      "jis_cell": "1-25-84",
+      "jis_level": 1,
+      "from_post_name": "mj029548",
+      "from_ivs": "U+9D60 U+E0102",
+      "to_post_name": "mj029547",
+      "to_ivs": "U+9D60 U+E0103",
+      "category": "jp90_to_jp04"
+    },
+    {
+      "codepoint": "U+9F02",
+      "char": "鼂",
+      "jis_cell": "2-94-63",
+      "jis_level": 4,
+      "from_post_name": "mj029957",
+      "from_ivs": "U+9F02 U+E0101",
+      "to_post_name": "mj029958",
+      "to_ivs": "U+9F02 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9F03",
+      "char": "鼃",
+      "jis_cell": "2-94-65",
+      "jis_level": 4,
+      "from_post_name": "mj029959",
+      "from_ivs": "U+9F03 U+E0101",
+      "to_post_name": "mj029960",
+      "to_ivs": "U+9F03 U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+9F9C",
+      "char": "龜",
+      "jis_cell": "1-83-93",
+      "jis_level": 2,
+      "from_post_name": "mj030155",
+      "from_ivs": "U+9F9C U+E0102",
+      "to_post_name": "mj030156",
+      "to_ivs": "U+9F9C U+E0106",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+2032B",
+      "char": "𠌫",
+      "jis_cell": "2-01-80",
+      "jis_level": 4,
+      "from_post_name": "mj030742",
+      "from_ivs": "U+2032B U+E0101",
+      "to_post_name": "mj030741",
+      "to_ivs": "U+2032B U+E0102",
+      "category": "jis2013_exemplary"
+    },
+    {
+      "codepoint": "U+26FF8",
+      "char": "𦿸",
+      "jis_cell": "2-86-94",
+      "jis_level": 4,
+      "from_post_name": "mj068087",
+      "from_ivs": "U+26FF8 U+E0102",
+      "to_post_name": "mj047097",
+      "to_ivs": "U+26FF8 U+E0101",
+      "category": "jis2013_exemplary"
+    }
+  ],
+  "jp90_substitutions": [
+    {
+      "codepoint": "U+5026",
+      "char": "倦",
+      "jis_cell": "1-23-81",
+      "from_post_name": "mj006858",
+      "from_ivs": "U+5026 U+E0103",
+      "to_post_name": "mj006859",
+      "to_ivs": "U+5026 U+E0102"
+    },
+    {
+      "codepoint": "U+50C5",
+      "char": "僅",
+      "jis_cell": "1-22-47",
+      "from_post_name": "mj007049",
+      "from_ivs": "U+50C5 U+E0103",
+      "to_post_name": "mj007048",
+      "to_ivs": "U+50C5 U+E0102"
+    },
+    {
+      "codepoint": "U+5132",
+      "char": "儲",
+      "jis_cell": "1-44-57",
+      "from_post_name": "mj007191",
+      "from_ivs": "U+5132 U+E0103",
+      "to_post_name": "mj007190",
+      "to_ivs": "U+5132 U+E0102"
+    },
+    {
+      "codepoint": "U+514E",
+      "char": "兎",
+      "jis_cell": "1-37-38",
+      "from_post_name": "mj007231",
+      "from_ivs": "U+514E U+E0103",
+      "to_post_name": "mj007232",
+      "to_ivs": "U+514E U+E0102"
+    },
+    {
+      "codepoint": "U+51A4",
+      "char": "冤",
+      "jis_cell": "1-49-45",
+      "from_post_name": "mj007346",
+      "from_ivs": "U+51A4 U+E0103",
+      "to_post_name": "mj007347",
+      "to_ivs": "U+51A4 U+E0102"
+    },
+    {
+      "codepoint": "U+537F",
+      "char": "卿",
+      "jis_cell": "1-22-10",
+      "from_post_name": "mj007915",
+      "from_ivs": "U+537F U+E0104",
+      "to_post_name": "mj007911",
+      "to_ivs": "U+537F U+E0103"
+    },
+    {
+      "codepoint": "U+53A9",
+      "char": "厩",
+      "jis_cell": "1-17-25",
+      "from_post_name": "mj007953",
+      "from_ivs": "U+53A9 U+E0107",
+      "to_post_name": "mj007948",
+      "to_ivs": "U+53A9 U+E0106"
+    },
+    {
+      "codepoint": "U+53C9",
+      "char": "叉",
+      "jis_cell": "1-26-21",
+      "from_post_name": "mj007987",
+      "from_ivs": "U+53C9 U+E0102",
+      "to_post_name": "mj007988",
+      "to_ivs": "U+53C9 U+E0103"
+    },
+    {
+      "codepoint": "U+53DB",
+      "char": "叛",
+      "jis_cell": "1-40-32",
+      "from_post_name": "mj008009",
+      "from_ivs": "U+53DB U+E0103",
+      "to_post_name": "mj008010",
+      "to_ivs": "U+53DB U+E0102"
+    },
+    {
+      "codepoint": "U+53DF",
+      "char": "叟",
+      "jis_cell": "1-50-55",
+      "from_post_name": "mj008019",
+      "from_ivs": "U+53DF U+E0103",
+      "to_post_name": "mj008018",
+      "to_ivs": "U+53DF U+E0102"
+    },
+    {
+      "codepoint": "U+54AC",
+      "char": "咬",
+      "jis_cell": "1-50-91",
+      "from_post_name": "mj008229",
+      "from_ivs": "U+54AC U+E0103",
+      "to_post_name": "mj008228",
+      "to_ivs": "U+54AC U+E0102"
+    },
+    {
+      "codepoint": "U+54E8",
+      "char": "哨",
+      "jis_cell": "1-30-05",
+      "from_post_name": "mj008279",
+      "from_ivs": "U+54E8 U+E0103",
+      "to_post_name": "mj008280",
+      "to_ivs": "U+54E8 U+E0102"
+    },
+    {
+      "codepoint": "U+55B0",
+      "char": "喰",
+      "jis_cell": "1-22-84",
+      "from_post_name": "mj008494",
+      "from_ivs": "U+55B0 U+E0103",
+      "to_post_name": "mj008493",
+      "to_ivs": "U+55B0 U+E0102"
+    },
+    {
+      "codepoint": "U+5632",
+      "char": "嘲",
+      "jis_cell": "1-51-62",
+      "from_post_name": "mj008622",
+      "from_ivs": "U+5632 U+E0103",
+      "to_post_name": "mj008623",
+      "to_ivs": "U+5632 U+E0102"
+    },
+    {
+      "codepoint": "U+5642",
+      "char": "噂",
+      "jis_cell": "1-17-29",
+      "from_post_name": "mj008641",
+      "from_ivs": "U+5642 U+E0103",
+      "to_post_name": "mj008642",
+      "to_ivs": "U+5642 U+E0102"
+    },
+    {
+      "codepoint": "U+564C",
+      "char": "噌",
+      "jis_cell": "1-33-25",
+      "from_post_name": "mj008657",
+      "from_ivs": "U+564C U+E0103",
+      "to_post_name": "mj008656",
+      "to_ivs": "U+564C U+E0102"
+    },
+    {
+      "codepoint": "U+56C0",
+      "char": "囀",
+      "jis_cell": "1-51-83",
+      "from_post_name": "mj008783",
+      "from_ivs": "U+56C0 U+E0103",
+      "to_post_name": "mj008784",
+      "to_ivs": "U+56C0 U+E0102"
+    },
+    {
+      "codepoint": "U+5835",
+      "char": "堵",
+      "jis_cell": "1-37-40",
+      "from_post_name": "mj009177",
+      "from_ivs": "U+5835 U+E0103",
+      "to_post_name": "mj009176",
+      "to_ivs": "U+5835 U+E0102"
+    },
+    {
+      "codepoint": "U+5A29",
+      "char": "娩",
+      "jis_cell": "1-42-58",
+      "from_post_name": "mj009734",
+      "from_ivs": "U+5A29 U+E0103",
+      "to_post_name": "mj009735",
+      "to_ivs": "U+5A29 U+E0102"
+    },
+    {
+      "codepoint": "U+5C51",
+      "char": "屑",
+      "jis_cell": "1-22-93",
+      "from_post_name": "mj010355",
+      "from_ivs": "U+5C51 U+E0103",
+      "to_post_name": "mj010356",
+      "to_ivs": "U+5C51 U+E0102"
+    },
+    {
+      "codepoint": "U+5C60",
+      "char": "屠",
+      "jis_cell": "1-37-43",
+      "from_post_name": "mj010374",
+      "from_ivs": "U+5C60 U+E0103",
+      "to_post_name": "mj010373",
+      "to_ivs": "U+5C60 U+E0102"
+    },
+    {
+      "codepoint": "U+5DF7",
+      "char": "巷",
+      "jis_cell": "1-25-11",
+      "from_post_name": "mj010789",
+      "from_ivs": "U+5DF7 U+E0103",
+      "to_post_name": "mj010790",
+      "to_ivs": "U+5DF7 U+E0102"
+    },
+    {
+      "codepoint": "U+5E96",
+      "char": "庖",
+      "jis_cell": "1-42-89",
+      "from_post_name": "mj010980",
+      "from_ivs": "U+5E96 U+E0103",
+      "to_post_name": "mj010981",
+      "to_ivs": "U+5E96 U+E0102"
+    },
+    {
+      "codepoint": "U+5EDF",
+      "char": "廟",
+      "jis_cell": "1-41-32",
+      "from_post_name": "mj011069",
+      "from_ivs": "U+5EDF U+E0103",
+      "to_post_name": "mj011070",
+      "to_ivs": "U+5EDF U+E0102"
+    },
+    {
+      "codepoint": "U+5EFB",
+      "char": "廻",
+      "jis_cell": "1-18-86",
+      "from_post_name": "mj011113",
+      "from_ivs": "U+5EFB U+E0102",
+      "to_post_name": "mj011114",
+      "to_ivs": "U+5EFB U+E0103"
+    },
+    {
+      "codepoint": "U+5F98",
+      "char": "徘",
+      "jis_cell": "1-55-49",
+      "from_post_name": "mj011316",
+      "from_ivs": "U+5F98 U+E0103",
+      "to_post_name": "mj011315",
+      "to_ivs": "U+5F98 U+E0102"
+    },
+    {
+      "codepoint": "U+5FBD",
+      "char": "徽",
+      "jis_cell": "1-21-11",
+      "from_post_name": "mj011363",
+      "from_ivs": "U+5FBD U+E0103",
+      "to_post_name": "mj011362",
+      "to_ivs": "U+5FBD U+E0102"
+    },
+    {
+      "codepoint": "U+6062",
+      "char": "恢",
+      "jis_cell": "1-18-90",
+      "from_post_name": "mj011537",
+      "from_ivs": "U+6062 U+E0104",
+      "to_post_name": "mj011538",
+      "to_ivs": "U+6062 U+E0103"
+    },
+    {
+      "codepoint": "U+6108",
+      "char": "愈",
+      "jis_cell": "1-44-92",
+      "from_post_name": "mj011721",
+      "from_ivs": "U+6108 U+E0103",
+      "to_post_name": "mj011722",
+      "to_ivs": "U+6108 U+E0102"
+    },
+    {
+      "codepoint": "U+6241",
+      "char": "扁",
+      "jis_cell": "1-57-08",
+      "from_post_name": "mj012121",
+      "from_ivs": "U+6241 U+E0103",
+      "to_post_name": "mj012122",
+      "to_ivs": "U+6241 U+E0102"
+    },
+    {
+      "codepoint": "U+633A",
+      "char": "挺",
+      "jis_cell": "1-36-82",
+      "from_post_name": "mj012371",
+      "from_ivs": "U+633A U+E0102",
+      "to_post_name": "mj012372",
+      "to_ivs": "U+633A U+E0103"
+    },
+    {
+      "codepoint": "U+633D",
+      "char": "挽",
+      "jis_cell": "1-40-52",
+      "from_post_name": "mj012376",
+      "from_ivs": "U+633D U+E0103",
+      "to_post_name": "mj012377",
+      "to_ivs": "U+633D U+E0102"
+    },
+    {
+      "codepoint": "U+6357",
+      "char": "捗",
+      "jis_cell": "1-36-29",
+      "from_post_name": "mj012413",
+      "from_ivs": "U+6357 U+E0103",
+      "to_post_name": "mj012414",
+      "to_ivs": "U+6357 U+E0102"
+    },
+    {
+      "codepoint": "U+6372",
+      "char": "捲",
+      "jis_cell": "1-23-94",
+      "from_post_name": "mj012437",
+      "from_ivs": "U+6372 U+E0103",
+      "to_post_name": "mj012438",
+      "to_ivs": "U+6372 U+E0102"
+    },
+    {
+      "codepoint": "U+63C3",
+      "char": "揃",
+      "jis_cell": "1-34-23",
+      "from_post_name": "mj012521",
+      "from_ivs": "U+63C3 U+E0103",
+      "to_post_name": "mj012522",
+      "to_ivs": "U+63C3 U+E0102"
+    },
+    {
+      "codepoint": "U+647A",
+      "char": "摺",
+      "jis_cell": "1-32-02",
+      "from_post_name": "mj012732",
+      "from_ivs": "U+647A U+E0103",
+      "to_post_name": "mj012733",
+      "to_ivs": "U+647A U+E0102"
+    },
+    {
+      "codepoint": "U+64B0",
+      "char": "撰",
+      "jis_cell": "1-32-81",
+      "from_post_name": "mj012791",
+      "from_ivs": "U+64B0 U+E0103",
+      "to_post_name": "mj012792",
+      "to_ivs": "U+64B0 U+E0102"
+    },
+    {
+      "codepoint": "U+64E2",
+      "char": "擢",
+      "jis_cell": "1-37-07",
+      "from_post_name": "mj012842",
+      "from_ivs": "U+64E2 U+E0103",
+      "to_post_name": "mj012843",
+      "to_ivs": "U+64E2 U+E0102"
+    },
+    {
+      "codepoint": "U+65A7",
+      "char": "斧",
+      "jis_cell": "1-41-64",
+      "from_post_name": "mj013077",
+      "from_ivs": "U+65A7 U+E0102",
+      "to_post_name": "mj013078",
+      "to_ivs": "U+65A7 U+E0103"
+    },
+    {
+      "codepoint": "U+6666",
+      "char": "晦",
+      "jis_cell": "1-19-02",
+      "from_post_name": "mj013297",
+      "from_ivs": "U+6666 U+E0103",
+      "to_post_name": "mj013296",
+      "to_ivs": "U+6666 U+E0102"
+    },
+    {
+      "codepoint": "U+6753",
+      "char": "杓",
+      "jis_cell": "1-28-61",
+      "from_post_name": "mj013616",
+      "from_ivs": "U+6753 U+E0103",
+      "to_post_name": "mj013617",
+      "to_ivs": "U+6753 U+E0102"
+    },
+    {
+      "codepoint": "U+6756",
+      "char": "杖",
+      "jis_cell": "1-30-83",
+      "from_post_name": "mj013620",
+      "from_ivs": "U+6756 U+E0105",
+      "to_post_name": "mj013622",
+      "to_ivs": "U+6756 U+E0106"
+    },
+    {
+      "codepoint": "U+6897",
+      "char": "梗",
+      "jis_cell": "1-25-28",
+      "from_post_name": "mj013982",
+      "from_ivs": "U+6897 U+E0102",
+      "to_post_name": "mj013983",
+      "to_ivs": "U+6897 U+E0103"
+    },
+    {
+      "codepoint": "U+6962",
+      "char": "楢",
+      "jis_cell": "1-38-74",
+      "from_post_name": "mj014214",
+      "from_ivs": "U+6962 U+E0103",
+      "to_post_name": "mj014213",
+      "to_ivs": "U+6962 U+E0102"
+    },
+    {
+      "codepoint": "U+696F",
+      "char": "楯",
+      "jis_cell": "1-29-61",
+      "from_post_name": "mj014230",
+      "from_ivs": "U+696F U+E0104",
+      "to_post_name": "mj014231",
+      "to_ivs": "U+696F U+E0105"
+    },
+    {
+      "codepoint": "U+698A",
+      "char": "榊",
+      "jis_cell": "1-26-71",
+      "from_post_name": "mj014256",
+      "from_ivs": "U+698A U+E0103",
+      "to_post_name": "mj014255",
+      "to_ivs": "U+698A U+E0102"
+    },
+    {
+      "codepoint": "U+6994",
+      "char": "榔",
+      "jis_cell": "1-47-17",
+      "from_post_name": "mj014268",
+      "from_ivs": "U+6994 U+E0103",
+      "to_post_name": "mj014267",
+      "to_ivs": "U+6994 U+E0102"
+    },
+    {
+      "codepoint": "U+69CC",
+      "char": "槌",
+      "jis_cell": "1-36-40",
+      "from_post_name": "mj014341",
+      "from_ivs": "U+69CC U+E0103",
+      "to_post_name": "mj014340",
+      "to_ivs": "U+69CC U+E0102"
+    },
+    {
+      "codepoint": "U+6A0B",
+      "char": "樋",
+      "jis_cell": "1-40-85",
+      "from_post_name": "mj014417",
+      "from_ivs": "U+6A0B U+E0103",
+      "to_post_name": "mj014416",
+      "to_ivs": "U+6A0B U+E0102"
+    },
+    {
+      "codepoint": "U+6A3D",
+      "char": "樽",
+      "jis_cell": "1-35-14",
+      "from_post_name": "mj014480",
+      "from_ivs": "U+6A3D U+E0103",
+      "to_post_name": "mj014481",
+      "to_ivs": "U+6A3D U+E0102"
+    },
+    {
+      "codepoint": "U+6ADB",
+      "char": "櫛",
+      "jis_cell": "1-22-91",
+      "from_post_name": "mj014671",
+      "from_ivs": "U+6ADB U+E0104",
+      "to_post_name": "mj014669",
+      "to_ivs": "U+6ADB U+E0103"
+    },
+    {
+      "codepoint": "U+6B4E",
+      "char": "歎",
+      "jis_cell": "1-35-23",
+      "from_post_name": "mj014799",
+      "from_ivs": "U+6B4E U+E0103",
+      "to_post_name": "mj014798",
+      "to_ivs": "U+6B4E U+E0102"
+    },
+    {
+      "codepoint": "U+6C72",
+      "char": "汲",
+      "jis_cell": "1-21-66",
+      "from_post_name": "mj015106",
+      "from_ivs": "U+6C72 U+E0103",
+      "to_post_name": "mj015105",
+      "to_ivs": "U+6C72 U+E0102"
+    },
+    {
+      "codepoint": "U+6DEB",
+      "char": "淫",
+      "jis_cell": "1-16-92",
+      "from_post_name": "mj015492",
+      "from_ivs": "U+6DEB U+E0103",
+      "to_post_name": "mj015493",
+      "to_ivs": "U+6DEB U+E0102"
+    },
+    {
+      "codepoint": "U+6EA2",
+      "char": "溢",
+      "jis_cell": "1-16-78",
+      "from_post_name": "mj015692",
+      "from_ivs": "U+6EA2 U+E0104",
+      "to_post_name": "mj015693",
+      "to_ivs": "U+6EA2 U+E0103"
+    },
+    {
+      "codepoint": "U+6EBA",
+      "char": "溺",
+      "jis_cell": "1-37-14",
+      "from_post_name": "mj015723",
+      "from_ivs": "U+6EBA U+E0103",
+      "to_post_name": "mj015724",
+      "to_ivs": "U+6EBA U+E0102"
+    },
+    {
+      "codepoint": "U+6F23",
+      "char": "漣",
+      "jis_cell": "1-46-90",
+      "from_post_name": "mj015845",
+      "from_ivs": "U+6F23 U+E0103",
+      "to_post_name": "mj015844",
+      "to_ivs": "U+6F23 U+E0102"
+    },
+    {
+      "codepoint": "U+7015",
+      "char": "瀕",
+      "jis_cell": "1-41-46",
+      "from_post_name": "mj016143",
+      "from_ivs": "U+7015 U+E0103",
+      "to_post_name": "mj016144",
+      "to_ivs": "U+7015 U+E0102"
+    },
+    {
+      "codepoint": "U+701E",
+      "char": "瀞",
+      "jis_cell": "1-38-52",
+      "from_post_name": "mj016161",
+      "from_ivs": "U+701E U+E0103",
+      "to_post_name": "mj016160",
+      "to_ivs": "U+701E U+E0102"
+    },
+    {
+      "codepoint": "U+7026",
+      "char": "瀦",
+      "jis_cell": "1-35-85",
+      "from_post_name": "mj016176",
+      "from_ivs": "U+7026 U+E0103",
+      "to_post_name": "mj016175",
+      "to_ivs": "U+7026 U+E0102"
+    },
+    {
+      "codepoint": "U+7058",
+      "char": "灘",
+      "jis_cell": "1-38-71",
+      "from_post_name": "mj016238",
+      "from_ivs": "U+7058 U+E0103",
+      "to_post_name": "mj016237",
+      "to_ivs": "U+7058 U+E0102"
+    },
+    {
+      "codepoint": "U+7078",
+      "char": "灸",
+      "jis_cell": "1-21-68",
+      "from_post_name": "mj016277",
+      "from_ivs": "U+7078 U+E0102",
+      "to_post_name": "mj016278",
+      "to_ivs": "U+7078 U+E0103"
+    },
+    {
+      "codepoint": "U+707C",
+      "char": "灼",
+      "jis_cell": "1-28-62",
+      "from_post_name": "mj016282",
+      "from_ivs": "U+707C U+E0103",
+      "to_post_name": "mj016283",
+      "to_ivs": "U+707C U+E0102"
+    },
+    {
+      "codepoint": "U+7149",
+      "char": "煉",
+      "jis_cell": "1-46-91",
+      "from_post_name": "mj016475",
+      "from_ivs": "U+7149 U+E0103",
+      "to_post_name": "mj016474",
+      "to_ivs": "U+7149 U+E0102"
+    },
+    {
+      "codepoint": "U+714E",
+      "char": "煎",
+      "jis_cell": "1-32-89",
+      "from_post_name": "mj016480",
+      "from_ivs": "U+714E U+E0103",
+      "to_post_name": "mj016481",
+      "to_ivs": "U+714E U+E0102"
+    },
+    {
+      "codepoint": "U+717D",
+      "char": "煽",
+      "jis_cell": "1-32-90",
+      "from_post_name": "mj016532",
+      "from_ivs": "U+717D U+E0104",
+      "to_post_name": "mj016533",
+      "to_ivs": "U+717D U+E0103"
+    },
+    {
+      "codepoint": "U+723A",
+      "char": "爺",
+      "jis_cell": "1-44-76",
+      "from_post_name": "mj016756",
+      "from_ivs": "U+723A U+E0103",
+      "to_post_name": "mj016755",
+      "to_ivs": "U+723A U+E0102"
+    },
+    {
+      "codepoint": "U+724C",
+      "char": "牌",
+      "jis_cell": "1-39-55",
+      "from_post_name": "mj016783",
+      "from_ivs": "U+724C U+E0103",
+      "to_post_name": "mj016784",
+      "to_ivs": "U+724C U+E0102"
+    },
+    {
+      "codepoint": "U+7259",
+      "char": "牙",
+      "jis_cell": "1-18-71",
+      "from_post_name": "mj016801",
+      "from_ivs": "U+7259 U+E0103",
+      "to_post_name": "mj016802",
+      "to_ivs": "U+7259 U+E0102"
+    },
+    {
+      "codepoint": "U+72E1",
+      "char": "狡",
+      "jis_cell": "1-64-36",
+      "from_post_name": "mj016941",
+      "from_ivs": "U+72E1 U+E0103",
+      "to_post_name": "mj016940",
+      "to_ivs": "U+72E1 U+E0102"
+    },
+    {
+      "codepoint": "U+7337",
+      "char": "猷",
+      "jis_cell": "1-45-18",
+      "from_post_name": "mj017027",
+      "from_ivs": "U+7337 U+E0104",
+      "to_post_name": "mj017026",
+      "to_ivs": "U+7337 U+E0103"
+    },
+    {
+      "codepoint": "U+7511",
+      "char": "甑",
+      "jis_cell": "1-25-89",
+      "from_post_name": "mj017601",
+      "from_ivs": "U+7511 U+E0105",
+      "to_post_name": "mj017599",
+      "to_ivs": "U+7511 U+E0104"
+    },
+    {
+      "codepoint": "U+7515",
+      "char": "甕",
+      "jis_cell": "1-65-17",
+      "from_post_name": "mj017607",
+      "from_ivs": "U+7515 U+E0105",
+      "to_post_name": "mj017606",
+      "to_ivs": "U+7515 U+E0103"
+    },
+    {
+      "codepoint": "U+7526",
+      "char": "甦",
+      "jis_cell": "1-65-20",
+      "from_post_name": "mj017626",
+      "from_ivs": "U+7526 U+E0103",
+      "to_post_name": "mj017625",
+      "to_ivs": "U+7526 U+E0102"
+    },
+    {
+      "codepoint": "U+75BC",
+      "char": "疼",
+      "jis_cell": "1-65-54",
+      "from_post_name": "mj017778",
+      "from_ivs": "U+75BC U+E0103",
+      "to_post_name": "mj017777",
+      "to_ivs": "U+75BC U+E0102"
+    },
+    {
+      "codepoint": "U+77A5",
+      "char": "瞥",
+      "jis_cell": "1-42-45",
+      "from_post_name": "mj018321",
+      "from_ivs": "U+77A5 U+E0103",
+      "to_post_name": "mj018322",
+      "to_ivs": "U+77A5 U+E0102"
+    },
+    {
+      "codepoint": "U+7941",
+      "char": "祁",
+      "jis_cell": "1-23-23",
+      "from_post_name": "mj018763",
+      "from_ivs": "U+7941 U+E0103",
+      "to_post_name": "mj018762",
+      "to_ivs": "U+7941 U+E0102"
+    },
+    {
+      "codepoint": "U+7947",
+      "char": "祇",
+      "jis_cell": "1-21-32",
+      "from_post_name": "mj018771",
+      "from_ivs": "U+7947 U+E0103",
+      "to_post_name": "mj018770",
+      "to_ivs": "U+7947 U+E0102"
+    },
+    {
+      "codepoint": "U+79B0",
+      "char": "禰",
+      "jis_cell": "1-39-09",
+      "from_post_name": "mj018969",
+      "from_ivs": "U+79B0 U+E0103",
+      "to_post_name": "mj018968",
+      "to_ivs": "U+79B0 U+E0102"
+    },
+    {
+      "codepoint": "U+79E4",
+      "char": "秤",
+      "jis_cell": "1-39-73",
+      "from_post_name": "mj019033",
+      "from_ivs": "U+79E4 U+E0103",
+      "to_post_name": "mj019032",
+      "to_ivs": "U+79E4 U+E0102"
+    },
+    {
+      "codepoint": "U+7A17",
+      "char": "稗",
+      "jis_cell": "1-41-03",
+      "from_post_name": "mj019088",
+      "from_ivs": "U+7A17 U+E0103",
+      "to_post_name": "mj019089",
+      "to_ivs": "U+7A17 U+E0102"
+    },
+    {
+      "codepoint": "U+7A7F",
+      "char": "穿",
+      "jis_cell": "1-32-92",
+      "from_post_name": "mj019216",
+      "from_ivs": "U+7A7F U+E0103",
+      "to_post_name": "mj019217",
+      "to_ivs": "U+7A7F U+E0102"
+    },
+    {
+      "codepoint": "U+7AC8",
+      "char": "竈",
+      "jis_cell": "1-67-62",
+      "from_post_name": "mj019305",
+      "from_ivs": "U+7AC8 U+E0103",
+      "to_post_name": "mj019304",
+      "to_ivs": "U+7AC8 U+E0102"
+    },
+    {
+      "codepoint": "U+7B08",
+      "char": "笈",
+      "jis_cell": "1-21-72",
+      "from_post_name": "mj019380",
+      "from_ivs": "U+7B08 U+E0104",
+      "to_post_name": "mj019381",
+      "to_ivs": "U+7B08 U+E0103"
+    },
+    {
+      "codepoint": "U+7B75",
+      "char": "筵",
+      "jis_cell": "1-68-07",
+      "from_post_name": "mj019495",
+      "from_ivs": "U+7B75 U+E0105",
+      "to_post_name": "mj019494",
+      "to_ivs": "U+7B75 U+E0104"
+    },
+    {
+      "codepoint": "U+7BAD",
+      "char": "箭",
+      "jis_cell": "1-32-93",
+      "from_post_name": "mj019555",
+      "from_ivs": "U+7BAD U+E0103",
+      "to_post_name": "mj019556",
+      "to_ivs": "U+7BAD U+E0102"
+    },
+    {
+      "codepoint": "U+7BB8",
+      "char": "箸",
+      "jis_cell": "1-40-04",
+      "from_post_name": "mj019568",
+      "from_ivs": "U+7BB8 U+E0103",
+      "to_post_name": "mj019567",
+      "to_ivs": "U+7BB8 U+E0102"
+    },
+    {
+      "codepoint": "U+7BC7",
+      "char": "篇",
+      "jis_cell": "1-42-51",
+      "from_post_name": "mj019589",
+      "from_ivs": "U+7BC7 U+E0103",
+      "to_post_name": "mj019590",
+      "to_ivs": "U+7BC7 U+E0102"
+    },
+    {
+      "codepoint": "U+7BDD",
+      "char": "篝",
+      "jis_cell": "1-68-32",
+      "from_post_name": "mj019610",
+      "from_ivs": "U+7BDD U+E0103",
+      "to_post_name": "mj019611",
+      "to_ivs": "U+7BDD U+E0102"
+    },
+    {
+      "codepoint": "U+7C3E",
+      "char": "簾",
+      "jis_cell": "1-46-92",
+      "from_post_name": "mj019721",
+      "from_ivs": "U+7C3E U+E0104",
+      "to_post_name": "mj019722",
+      "to_ivs": "U+7C3E U+E0103"
+    },
+    {
+      "codepoint": "U+7C7E",
+      "char": "籾",
+      "jis_cell": "1-44-66",
+      "from_post_name": "mj019806",
+      "from_ivs": "U+7C7E U+E0104",
+      "to_post_name": "mj019807",
+      "to_ivs": "U+7C7E U+E0103"
+    },
+    {
+      "codepoint": "U+7C82",
+      "char": "粂",
+      "jis_cell": "1-23-09",
+      "from_post_name": "mj019812",
+      "from_ivs": "U+7C82 U+E0103",
+      "to_post_name": "mj019811",
+      "to_ivs": "U+7C82 U+E0102"
+    },
+    {
+      "codepoint": "U+7FEB",
+      "char": "翫",
+      "jis_cell": "1-20-69",
+      "from_post_name": "mj020716",
+      "from_ivs": "U+7FEB U+E0103",
+      "to_post_name": "mj020717",
+      "to_ivs": "U+7FEB U+E0102"
+    },
+    {
+      "codepoint": "U+7FF0",
+      "char": "翰",
+      "jis_cell": "1-20-45",
+      "from_post_name": "mj020723",
+      "from_ivs": "U+7FF0 U+E0103",
+      "to_post_name": "mj020724",
+      "to_ivs": "U+7FF0 U+E0102"
+    },
+    {
+      "codepoint": "U+8171",
+      "char": "腱",
+      "jis_cell": "1-71-07",
+      "from_post_name": "mj021154",
+      "from_ivs": "U+8171 U+E0103",
+      "to_post_name": "mj021153",
+      "to_ivs": "U+8171 U+E0102"
+    },
+    {
+      "codepoint": "U+817F",
+      "char": "腿",
+      "jis_cell": "1-34-60",
+      "from_post_name": "mj021169",
+      "from_ivs": "U+817F U+E0103",
+      "to_post_name": "mj021168",
+      "to_ivs": "U+817F U+E0102"
+    },
+    {
+      "codepoint": "U+8258",
+      "char": "艘",
+      "jis_cell": "1-71-59",
+      "from_post_name": "mj021435",
+      "from_ivs": "U+8258 U+E0103",
+      "to_post_name": "mj021434",
+      "to_ivs": "U+8258 U+E0102"
+    },
+    {
+      "codepoint": "U+8292",
+      "char": "芒",
+      "jis_cell": "1-71-74",
+      "from_post_name": "mj021527",
+      "from_ivs": "U+8292 U+E0103",
+      "to_post_name": "mj021525",
+      "to_ivs": "U+8292 U+E0102"
+    },
+    {
+      "codepoint": "U+82A6",
+      "char": "芦",
+      "jis_cell": "1-16-18",
+      "from_post_name": "mj021562",
+      "from_ivs": "U+82A6 U+E0103",
+      "to_post_name": "mj021561",
+      "to_ivs": "U+82A6 U+E0102"
+    },
+    {
+      "codepoint": "U+8328",
+      "char": "茨",
+      "jis_cell": "1-16-81",
+      "from_post_name": "mj021802",
+      "from_ivs": "U+8328 U+E0103",
+      "to_post_name": "mj021800",
+      "to_ivs": "U+8328 U+E0102"
+    },
+    {
+      "codepoint": "U+845B",
+      "char": "葛",
+      "jis_cell": "1-19-75",
+      "from_post_name": "mj022336",
+      "from_ivs": "U+845B U+E0103",
+      "to_post_name": "mj022335",
+      "to_ivs": "U+845B U+E0102"
+    },
+    {
+      "codepoint": "U+84EC",
+      "char": "蓬",
+      "jis_cell": "1-43-09",
+      "from_post_name": "mj022599",
+      "from_ivs": "U+84EC U+E0103",
+      "to_post_name": "mj022597",
+      "to_ivs": "U+84EC U+E0102"
+    },
+    {
+      "codepoint": "U+8511",
+      "char": "蔑",
+      "jis_cell": "1-42-46",
+      "from_post_name": "mj022670",
+      "from_ivs": "U+8511 U+E0105",
+      "to_post_name": "mj022667",
+      "to_ivs": "U+8511 U+E0102"
+    },
+    {
+      "codepoint": "U+853D",
+      "char": "蔽",
+      "jis_cell": "1-42-35",
+      "from_post_name": "mj022746",
+      "from_ivs": "U+853D U+E0104",
+      "to_post_name": "mj022744",
+      "to_ivs": "U+853D U+E0103"
+    },
+    {
+      "codepoint": "U+85A9",
+      "char": "薩",
+      "jis_cell": "1-27-07",
+      "from_post_name": "mj022966",
+      "from_ivs": "U+85A9 U+E0103",
+      "to_post_name": "mj022965",
+      "to_ivs": "U+85A9 U+E0102"
+    },
+    {
+      "codepoint": "U+85AF",
+      "char": "薯",
+      "jis_cell": "1-29-82",
+      "from_post_name": "mj022984",
+      "from_ivs": "U+85AF U+E0103",
+      "to_post_name": "mj022983",
+      "to_ivs": "U+85AF U+E0102"
+    },
+    {
+      "codepoint": "U+85F7",
+      "char": "藷",
+      "jis_cell": "1-29-83",
+      "from_post_name": "mj023117",
+      "from_ivs": "U+85F7 U+E0104",
+      "to_post_name": "mj023116",
+      "to_ivs": "U+85F7 U+E0102"
+    },
+    {
+      "codepoint": "U+8654",
+      "char": "虔",
+      "jis_cell": "1-73-42",
+      "from_post_name": "mj023286",
+      "from_ivs": "U+8654 U+E0103",
+      "to_post_name": "mj023285",
+      "to_ivs": "U+8654 U+E0102"
+    },
+    {
+      "codepoint": "U+86F8",
+      "char": "蛸",
+      "jis_cell": "1-34-93",
+      "from_post_name": "mj023458",
+      "from_ivs": "U+86F8 U+E0103",
+      "to_post_name": "mj023459",
+      "to_ivs": "U+86F8 U+E0102"
+    },
+    {
+      "codepoint": "U+8703",
+      "char": "蜃",
+      "jis_cell": "1-73-71",
+      "from_post_name": "mj023472",
+      "from_ivs": "U+8703 U+E0103",
+      "to_post_name": "mj023471",
+      "to_ivs": "U+8703 U+E0102"
+    },
+    {
+      "codepoint": "U+8755",
+      "char": "蝕",
+      "jis_cell": "1-31-10",
+      "from_post_name": "mj023567",
+      "from_ivs": "U+8755 U+E0103",
+      "to_post_name": "mj023566",
+      "to_ivs": "U+8755 U+E0102"
+    },
+    {
+      "codepoint": "U+8805",
+      "char": "蠅",
+      "jis_cell": "1-74-04",
+      "from_post_name": "mj023767",
+      "from_ivs": "U+8805 U+E0104",
+      "to_post_name": "mj023766",
+      "to_ivs": "U+8805 U+E0103"
+    },
+    {
+      "codepoint": "U+8956",
+      "char": "襖",
+      "jis_cell": "1-18-08",
+      "from_post_name": "mj024146",
+      "from_ivs": "U+8956 U+E0103",
+      "to_post_name": "mj024145",
+      "to_ivs": "U+8956 U+E0102"
+    },
+    {
+      "codepoint": "U+8A0A",
+      "char": "訊",
+      "jis_cell": "1-31-54",
+      "from_post_name": "mj024341",
+      "from_ivs": "U+8A0A U+E0104",
+      "to_post_name": "mj024340",
+      "to_ivs": "U+8A0A U+E0103"
+    },
+    {
+      "codepoint": "U+8A1D",
+      "char": "訝",
+      "jis_cell": "1-75-35",
+      "from_post_name": "mj024363",
+      "from_ivs": "U+8A1D U+E0104",
+      "to_post_name": "mj024364",
+      "to_ivs": "U+8A1D U+E0103"
+    },
+    {
+      "codepoint": "U+8A3B",
+      "char": "註",
+      "jis_cell": "1-35-80",
+      "from_post_name": "mj024401",
+      "from_ivs": "U+8A3B U+E0104",
+      "to_post_name": "mj024399",
+      "to_ivs": "U+8A3B U+E0102"
+    },
+    {
+      "codepoint": "U+8A6E",
+      "char": "詮",
+      "jis_cell": "1-33-07",
+      "from_post_name": "mj024459",
+      "from_ivs": "U+8A6E U+E0103",
+      "to_post_name": "mj024458",
+      "to_ivs": "U+8A6E U+E0102"
+    },
+    {
+      "codepoint": "U+8AB9",
+      "char": "誹",
+      "jis_cell": "1-40-80",
+      "from_post_name": "mj024551",
+      "from_ivs": "U+8AB9 U+E0103",
+      "to_post_name": "mj024550",
+      "to_ivs": "U+8AB9 U+E0102"
+    },
+    {
+      "codepoint": "U+8AFA",
+      "char": "諺",
+      "jis_cell": "1-24-33",
+      "from_post_name": "mj024640",
+      "from_ivs": "U+8AFA U+E0103",
+      "to_post_name": "mj024641",
+      "to_ivs": "U+8AFA U+E0102"
+    },
+    {
+      "codepoint": "U+8B0E",
+      "char": "謎",
+      "jis_cell": "1-38-70",
+      "from_post_name": "mj024670",
+      "from_ivs": "U+8B0E U+E0103",
+      "to_post_name": "mj024669",
+      "to_ivs": "U+8B0E U+E0102"
+    },
+    {
+      "codepoint": "U+8B2C",
+      "char": "謬",
+      "jis_cell": "1-41-21",
+      "from_post_name": "mj024714",
+      "from_ivs": "U+8B2C U+E0103",
+      "to_post_name": "mj024715",
+      "to_ivs": "U+8B2C U+E0102"
+    },
+    {
+      "codepoint": "U+8C79",
+      "char": "豹",
+      "jis_cell": "1-41-31",
+      "from_post_name": "mj024955",
+      "from_ivs": "U+8C79 U+E0103",
+      "to_post_name": "mj024956",
+      "to_ivs": "U+8C79 U+E0102"
+    },
+    {
+      "codepoint": "U+8CED",
+      "char": "賭",
+      "jis_cell": "1-37-50",
+      "from_post_name": "mj025088",
+      "from_ivs": "U+8CED U+E0103",
+      "to_post_name": "mj025087",
+      "to_ivs": "U+8CED U+E0102"
+    },
+    {
+      "codepoint": "U+8FBB",
+      "char": "辻",
+      "jis_cell": "1-36-52",
+      "from_post_name": "mj025761",
+      "from_ivs": "U+8FBB U+E0103",
+      "to_post_name": "mj025760",
+      "to_ivs": "U+8FBB U+E0102"
+    },
+    {
+      "codepoint": "U+8FBF",
+      "char": "辿",
+      "jis_cell": "1-35-09",
+      "from_post_name": "mj025768",
+      "from_ivs": "U+8FBF U+E0103",
+      "to_post_name": "mj025767",
+      "to_ivs": "U+8FBF U+E0102"
+    },
+    {
+      "codepoint": "U+8FC2",
+      "char": "迂",
+      "jis_cell": "1-17-10",
+      "from_post_name": "mj025773",
+      "from_ivs": "U+8FC2 U+E0103",
+      "to_post_name": "mj025772",
+      "to_ivs": "U+8FC2 U+E0102"
+    },
+    {
+      "codepoint": "U+8FC4",
+      "char": "迄",
+      "jis_cell": "1-43-88",
+      "from_post_name": "mj025778",
+      "from_ivs": "U+8FC4 U+E0103",
+      "to_post_name": "mj025777",
+      "to_ivs": "U+8FC4 U+E0102"
+    },
+    {
+      "codepoint": "U+8FE6",
+      "char": "迦",
+      "jis_cell": "1-18-64",
+      "from_post_name": "mj025830",
+      "from_ivs": "U+8FE6 U+E0103",
+      "to_post_name": "mj025829",
+      "to_ivs": "U+8FE6 U+E0102"
+    },
+    {
+      "codepoint": "U+9017",
+      "char": "逗",
+      "jis_cell": "1-31-64",
+      "from_post_name": "mj025927",
+      "from_ivs": "U+9017 U+E0103",
+      "to_post_name": "mj025926",
+      "to_ivs": "U+9017 U+E0102"
+    },
+    {
+      "codepoint": "U+9019",
+      "char": "這",
+      "jis_cell": "1-39-71",
+      "from_post_name": "mj025931",
+      "from_ivs": "U+9019 U+E0103",
+      "to_post_name": "mj025930",
+      "to_ivs": "U+9019 U+E0102"
+    },
+    {
+      "codepoint": "U+9022",
+      "char": "逢",
+      "jis_cell": "1-16-09",
+      "from_post_name": "mj025952",
+      "from_ivs": "U+9022 U+E0104",
+      "to_post_name": "mj025951",
+      "to_ivs": "U+9022 U+E0103"
+    },
+    {
+      "codepoint": "U+903C",
+      "char": "逼",
+      "jis_cell": "1-41-15",
+      "from_post_name": "mj026003",
+      "from_ivs": "U+903C U+E0103",
+      "to_post_name": "mj026002",
+      "to_ivs": "U+903C U+E0102"
+    },
+    {
+      "codepoint": "U+9041",
+      "char": "遁",
+      "jis_cell": "1-38-59",
+      "from_post_name": "mj026013",
+      "from_ivs": "U+9041 U+E0104",
+      "to_post_name": "mj026012",
+      "to_ivs": "U+9041 U+E0103"
+    },
+    {
+      "codepoint": "U+905C",
+      "char": "遜",
+      "jis_cell": "1-34-29",
+      "from_post_name": "mj026079",
+      "from_ivs": "U+905C U+E0103",
+      "to_post_name": "mj026078",
+      "to_ivs": "U+905C U+E0102"
+    },
+    {
+      "codepoint": "U+9061",
+      "char": "遡",
+      "jis_cell": "1-33-44",
+      "from_post_name": "mj026090",
+      "from_ivs": "U+9061 U+E0103",
+      "to_post_name": "mj026089",
+      "to_ivs": "U+9061 U+E0102"
+    },
+    {
+      "codepoint": "U+912D",
+      "char": "鄭",
+      "jis_cell": "1-37-02",
+      "from_post_name": "mj026398",
+      "from_ivs": "U+912D U+E0103",
+      "to_post_name": "mj026399",
+      "to_ivs": "U+912D U+E0102"
+    },
+    {
+      "codepoint": "U+914B",
+      "char": "酋",
+      "jis_cell": "1-29-22",
+      "from_post_name": "mj026434",
+      "from_ivs": "U+914B U+E0103",
+      "to_post_name": "mj026435",
+      "to_ivs": "U+914B U+E0102"
+    },
+    {
+      "codepoint": "U+91DC",
+      "char": "釜",
+      "jis_cell": "1-19-88",
+      "from_post_name": "mj026607",
+      "from_ivs": "U+91DC U+E0102",
+      "to_post_name": "mj026608",
+      "to_ivs": "U+91DC U+E0103"
+    },
+    {
+      "codepoint": "U+9306",
+      "char": "錆",
+      "jis_cell": "1-27-12",
+      "from_post_name": "mj026950",
+      "from_ivs": "U+9306 U+E0103",
+      "to_post_name": "mj026951",
+      "to_ivs": "U+9306 U+E0102"
+    },
+    {
+      "codepoint": "U+9375",
+      "char": "鍵",
+      "jis_cell": "1-24-16",
+      "from_post_name": "mj027070",
+      "from_ivs": "U+9375 U+E0102",
+      "to_post_name": "mj027071",
+      "to_ivs": "U+9375 U+E0103"
+    },
+    {
+      "codepoint": "U+939A",
+      "char": "鎚",
+      "jis_cell": "1-36-42",
+      "from_post_name": "mj027109",
+      "from_ivs": "U+939A U+E0103",
+      "to_post_name": "mj027108",
+      "to_ivs": "U+939A U+E0102"
+    },
+    {
+      "codepoint": "U+9453",
+      "char": "鑓",
+      "jis_cell": "1-44-90",
+      "from_post_name": "mj027327",
+      "from_ivs": "U+9453 U+E0103",
+      "to_post_name": "mj027326",
+      "to_ivs": "U+9453 U+E0102"
+    },
+    {
+      "codepoint": "U+9699",
+      "char": "隙",
+      "jis_cell": "1-23-68",
+      "from_post_name": "mj027665",
+      "from_ivs": "U+9699 U+E0102",
+      "to_post_name": "mj027666",
+      "to_ivs": "U+9699 U+E0103"
+    },
+    {
+      "codepoint": "U+9771",
+      "char": "靱",
+      "jis_cell": "1-80-55",
+      "from_post_name": "mj027945",
+      "from_ivs": "U+9771 U+E0105",
+      "to_post_name": "mj027946",
+      "to_ivs": "U+9771 U+E0106"
+    },
+    {
+      "codepoint": "U+9784",
+      "char": "鞄",
+      "jis_cell": "1-19-83",
+      "from_post_name": "mj027970",
+      "from_ivs": "U+9784 U+E0103",
+      "to_post_name": "mj027971",
+      "to_ivs": "U+9784 U+E0102"
+    },
+    {
+      "codepoint": "U+9798",
+      "char": "鞘",
+      "jis_cell": "1-30-68",
+      "from_post_name": "mj027991",
+      "from_ivs": "U+9798 U+E0103",
+      "to_post_name": "mj027992",
+      "to_ivs": "U+9798 U+E0102"
+    },
+    {
+      "codepoint": "U+97AD",
+      "char": "鞭",
+      "jis_cell": "1-42-60",
+      "from_post_name": "mj028015",
+      "from_ivs": "U+97AD U+E0102",
+      "to_post_name": "mj028016",
+      "to_ivs": "U+97AD U+E0103"
+    },
+    {
+      "codepoint": "U+98F4",
+      "char": "飴",
+      "jis_cell": "1-16-27",
+      "from_post_name": "mj028370",
+      "from_ivs": "U+98F4 U+E0103",
+      "to_post_name": "mj028369",
+      "to_ivs": "U+98F4 U+E0102"
+    },
+    {
+      "codepoint": "U+9905",
+      "char": "餅",
+      "jis_cell": "1-44-63",
+      "from_post_name": "mj028398",
+      "from_ivs": "U+9905 U+E0103",
+      "to_post_name": "mj028397",
+      "to_ivs": "U+9905 U+E0102"
+    },
+    {
+      "codepoint": "U+990C",
+      "char": "餌",
+      "jis_cell": "1-17-34",
+      "from_post_name": "mj028411",
+      "from_ivs": "U+990C U+E0105",
+      "to_post_name": "mj028409",
+      "to_ivs": "U+990C U+E0104"
+    },
+    {
+      "codepoint": "U+9910",
+      "char": "餐",
+      "jis_cell": "1-27-33",
+      "from_post_name": "mj028415",
+      "from_ivs": "U+9910 U+E0103",
+      "to_post_name": "mj028414",
+      "to_ivs": "U+9910 U+E0102"
+    },
+    {
+      "codepoint": "U+9957",
+      "char": "饗",
+      "jis_cell": "1-22-34",
+      "from_post_name": "mj028567",
+      "from_ivs": "U+9957 U+E0105",
+      "to_post_name": "mj028564",
+      "to_ivs": "U+9957 U+E0104"
+    },
+    {
+      "codepoint": "U+99C1",
+      "char": "駁",
+      "jis_cell": "1-39-93",
+      "from_post_name": "mj028645",
+      "from_ivs": "U+99C1 U+E0103",
+      "to_post_name": "mj028644",
+      "to_ivs": "U+99C1 U+E0102"
+    },
+    {
+      "codepoint": "U+9A19",
+      "char": "騙",
+      "jis_cell": "1-81-57",
+      "from_post_name": "mj028741",
+      "from_ivs": "U+9A19 U+E0103",
+      "to_post_name": "mj028742",
+      "to_ivs": "U+9A19 U+E0102"
+    },
+    {
+      "codepoint": "U+9BAB",
+      "char": "鮫",
+      "jis_cell": "1-27-13",
+      "from_post_name": "mj029142",
+      "from_ivs": "U+9BAB U+E0105",
+      "to_post_name": "mj029141",
+      "to_ivs": "U+9BAB U+E0104"
+    },
+    {
+      "codepoint": "U+9BD6",
+      "char": "鯖",
+      "jis_cell": "1-27-10",
+      "from_post_name": "mj029194",
+      "from_ivs": "U+9BD6 U+E0103",
+      "to_post_name": "mj029195",
+      "to_ivs": "U+9BD6 U+E0102"
+    },
+    {
+      "codepoint": "U+9C2F",
+      "char": "鰯",
+      "jis_cell": "1-16-83",
+      "from_post_name": "mj029312",
+      "from_ivs": "U+9C2F U+E0103",
+      "to_post_name": "mj029313",
+      "to_ivs": "U+9C2F U+E0102"
+    },
+    {
+      "codepoint": "U+9C52",
+      "char": "鱒",
+      "jis_cell": "1-43-80",
+      "from_post_name": "mj029360",
+      "from_ivs": "U+9C52 U+E0103",
+      "to_post_name": "mj029361",
+      "to_ivs": "U+9C52 U+E0102"
+    },
+    {
+      "codepoint": "U+9D09",
+      "char": "鴉",
+      "jis_cell": "1-82-77",
+      "from_post_name": "mj029451",
+      "from_ivs": "U+9D09 U+E0103",
+      "to_post_name": "mj029452",
+      "to_ivs": "U+9D09 U+E0102"
+    },
+    {
+      "codepoint": "U+9D60",
+      "char": "鵠",
+      "jis_cell": "1-25-84",
+      "from_post_name": "mj029547",
+      "from_ivs": "U+9D60 U+E0103",
+      "to_post_name": "mj029548",
+      "to_ivs": "U+9D60 U+E0102"
+    }
+  ]
+}

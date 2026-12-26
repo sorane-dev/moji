@@ -29,7 +29,7 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 
 ## 文選の書体
 
-[文選 v0.13.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷)
+[文選 v0.14.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) ・ [文選 v0.13.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷)
 
 文選明朝はIPAmj明朝の標準字形を保って太さを選びたいときに、文選KAGE明朝・文選KAGEゴシックは拡張漢字を含む資料を同じ収録範囲で組み分けたいときに使えます。3書体とも標準は400で、300〜700の間を連続して指定できます。
 
@@ -41,6 +41,21 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 | **文選KAGEゴシック** | Pan-CJK ゴシック | `BunsenKAGEGothic-VF.otc` | MJ・GJ・EX | 118.04 MB |
 
 文書の本文に指定するのは表の書体名です。補助フォントには末尾に ` GJ面`、` EX面` が付く名前を使います。KAGEは書体の系統を示します。字形ごとの出典は各ZIP内の `sources.tsv` で確認できます。[旧名との対応とライセンス、実測値、検証方法](scripts/glyph_lab/FAMILIES.md) をまとめました。
+
+### v0.14.0（JIS X 0213:2004 既定字形・`jp90`・後方互換PUP対応）
+
+v0.14.0 の後処理（[bunsen_jis2013_pup.py](scripts/glyph_lab/bunsen_jis2013_pup.py)）および上流 Rust ビルダー（`--jisx0213-overrides` / `--backward-compat-pup`）で、全4書体に対して以下に対応しています。
+
+- **JIS X 0213:2004 既定字形**: 全 10,050 漢字を対象に検証した **122 件**の既定字形差し替えを適用し、旧既定字形は既存 IVS で保持します（`mji.00602.xlsx` はビルド入力に不使用）。
+- **OpenType `GSUB jp90`**: JIS X 0208:1990 字形への切り替え（**160 組**、`font-variant-east-asian: jis90` 等）を全 6 スクリプトに収録しました。
+- **後方互換 PUP**: 公式定義が確認済みの GJ 暫定私用コード **9,420 字**（2026年3月24日追加 245 字を含む）に加え、MJ 後方互換 PUP **10,209 字**（`U+101000..U+104295`、MJ 面・0 新規グリフ）および結合文字後方互換 PUP **202 字**（`U+10022A..U+1002F3`、Duo は MJ 面の既存 `ccmp` 合字、KAGE は GJ 面に KAGE MJ 自身の OFL 輪郭＋可変デルタからネイティブ合成）を収録しました。
+
+| v0.14.0 可変OTC | グリフ数（MJ / GJ / EX） | バイト数 |
+| --- | --- | ---: |
+| `BunsenMincho-VF.otc` | 61,360 / 9,422 | 72,354,664 |
+| `BunsenMinchoScreen-VF.otc` | 61,360 / 9,422 | 93,259,080 |
+| `BunsenKAGEMincho-VF.otc` | 65,471 / 9,624 / 51,002 | 123,916,460 |
+| `BunsenKAGEGothic-VF.otc` | 65,471 / 9,624 / 51,002 | 118,311,616 |
 
 ### 書体見本と技術記事
 

@@ -3193,3 +3193,83 @@ fn axis2_hygiene_and_nested_subrs_preserve_outlines_and_shrink_cff1() {
         parity.min_iou
     );
 }
+
+#[cfg(feature = "verify")]
+#[test]
+fn gsub_jp90_and_vert_are_ascii_sorted_and_verified() {
+    use moji_kage_font::{FontFormat, FontMetrics, VerticalSubstitution, build_font, verify_font};
+    use read_fonts::TableProvider;
+
+    let rect_path = |x0: f64, y0: f64, x1: f64, y1: f64| {
+        let mut p = BezPath::new();
+        p.move_to((x0, y0));
+        p.line_to((x1, y0));
+        p.line_to((x1, y1));
+        p.line_to((x0, y1));
+        p.close_path();
+        p
+    };
+    let sq = rect_path(20.0, 20.0, 180.0, 180.0);
+    let entries = vec![
+        GlyphEntry {
+            name: "mj029194".into(),
+            path: sq.clone(),
+            codepoints: vec!['鯖'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "mj029193".into(),
+            path: rect_path(30.0, 30.0, 170.0, 170.0),
+            codepoints: vec![],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "punct".into(),
+            path: sq.clone(),
+            codepoints: vec!['「'],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: Some(false),
+        },
+        GlyphEntry {
+            name: "punct.vert".into(),
+            path: sq,
+            codepoints: vec![],
+            advance_width: Some(1000),
+            advance_height: Some(1000),
+            has_overlaps: Some(false),
+        },
+    ];
+    let opts = FontBuildOptions {
+        metrics: FontMetrics::cff_default(),
+        vertical_substitutions: vec![VerticalSubstitution {
+            from_glyph: "punct".into(),
+            to_glyph: "punct.vert".into(),
+        }],
+        jp90_substitutions: vec![VerticalSubstitution {
+            from_glyph: "mj029194".into(),
+            to_glyph: "mj029193".into(),
+        }],
+        ..Default::default()
+    };
+    let bytes = build_font(&entries, &[], &opts, FontFormat::Otf).unwrap();
+    let rep = verify_font(&bytes, &[], &[]).unwrap();
+    let vt = rep.vertical.as_ref().unwrap();
+    assert!(vt.has_gsub);
+    assert_eq!(vt.gsub_jp90_count, 1);
+    assert_eq!(vt.gsub_vert_count, 1);
+    assert_eq!(vt.gsub_invalid_target_gids, 0);
+
+    let font = read_fonts::FontRef::new(&bytes).unwrap();
+    let fl = font.gsub().unwrap().feature_list().unwrap();
+    let tags: Vec<String> = fl
+        .feature_records()
+        .iter()
+        .map(|r| r.feature_tag().to_string())
+        .collect();
+    assert_eq!(tags, vec!["jp90".to_string(), "vert".to_string()]);
+}

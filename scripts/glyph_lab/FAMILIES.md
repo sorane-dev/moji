@@ -170,3 +170,24 @@ diff -qr site/public/bunsen/plates "$plates"
 画像や数値の完全な比較には同一の描画ライブラリ、画像エンコーダーを使います。ここではFreeType 2.13.2です。予測を実際に再計算するには [モデルの推論手順](RELEASE.md) で `glyph_motion` をビルドし、`family_probes.py` の引数に `--binary target/release/examples/glyph_motion --device flex` を追加します。WGPU対応ビルドでは `--device wgpu` も使えます。
 
 以前の版を再現するときは、[v0.11.0の原版輪郭の対応付け](COMPACT.md) と [v0.12.0の曲線の削減](PAN_COMPACT.md) に記録された版のツールと名称を使います。
+
+## v0.14.0: JIS X 0213:2004 既定字形・`GSUB jp90`・後方互換PUP
+
+v0.13.0 の4本の OTC（上記の SHA-256 を固定）と手順はそのまま維持し、追加の後処理 [bunsen_jis2013_pup.py](bunsen_jis2013_pup.py) で v0.14.0 を生成します。上流 Rust ビルダー（`moji-kage build-font` / `scripts/build_bunsen_fonts.sh`）にも同じデータ表と `GSUB jp90` 出力を組み込み済みです。
+
+- **JIS X 0213:2004 既定字形**（[jisx0213-default-overrides.json](../../data/jisx0213-default-overrides.json)）: `euc_jis_2004`、IPAmj明朝 006.01、IPAex明朝 004.01、Noto Serif CJK JP、BIZ UD Mincho、GlyphWiki、Unicode IVD 2026-08-03 を用いて全 10,050 漢字を監査し、**122 件**の既定字形差し替えを収録しました（`mji.00602.xlsx` は不使用）。`cmap` Format 14 を全セレクタで再分類するため、旧既定字形を含め全 IVS シーケンスは 100% 維持されます。
+- **OpenType `GSUB jp90`**: **160 組**の `SingleSubst` を ASCII 昇順の位置に挿入し、全スクリプト（`DFLT`, `cyrl`, `grek`, `hani`, `kana`, `latn`）に配線します。CSS の `font-variant-east-asian: jis90` 等で JIS X 0208:1990 字形へ切り替えられます。
+- **後方互換 PUP**（[backward-compat-pup.json](../../data/backward-compat-pup.json)）:
+  - GJ 暫定私用コード **9,420 字**（2026年3月24日告示の追加登記統一文字 245 字 `GJ009176..GJ009420` を含む）は v0.13.0 から引き続き全件 GJ 面に収録済みです。
+  - MJ 後方互換 PUP **10,209 字**（`U+101000..U+104295`）を MJ 面に既存 GID 共有（新規グリフ 0）でマッピングしました。
+  - 結合文字後方互換 PUP **202 字**（`U+10022A..U+1002F3`）は、Duo では MJ 面の既存 `GSUB ccmp` 合字 GID（新規グリフ 0）へ、KAGE では MJ 面（65,471 グリフ）の空きスロット制約のため GJ 面（9,422 → 9,624 グリフ）へ、KAGE MJ 面自身の OFL `glyf`+`gvar` から IUP 展開・`wght=700` 実座標離隔保証付きでネイティブ合成しました。
+  - なお当用フォント Ver.1.001 追加実装対象（298 字中 IVS 付き 68 字）と予備文字の後方互換 PUP は公開資料上では未確認（`mji.00602.csv` にも PUP 列はなし）のため未割当とし、引き続き IVS で利用できます。
+
+```sh
+PYTHONPATH=scripts/glyph_lab python scripts/glyph_lab/bunsen_jis2013_pup.py \
+  work/issue-133/family/fonts work/jis2013-pup/fonts
+PYTHONPATH=scripts/glyph_lab python scripts/glyph_lab/check_jis2013_pup.py \
+  work/issue-133/family/fonts work/jis2013-pup/fonts \
+  scripts/glyph_lab/samples/jis2013-pup-v0.14.0.json \
+  --ots /path/to/ots-sanitize
+```

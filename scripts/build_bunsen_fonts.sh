@@ -30,6 +30,8 @@ PARAMS="$REPO_ROOT/presets/mincho-v10-bunsen.json"
 GOTHIC_PARAMS="$REPO_ROOT/presets/gothic-v7-bunsen.json"
 AI_CATALOG="$REPO_ROOT/crates/moji-kage-editor/public/gj-catalog.json"
 OVERLAY_KAGE="$REPO_ROOT/data/public-kage-patches.json"
+JISX0213_OVERRIDES="$REPO_ROOT/data/jisx0213-default-overrides.json"
+BACKWARD_COMPAT_PUP="$REPO_ROOT/data/backward-compat-pup.json"
 PARTS_CONFIG="$REPO_ROOT/data/part-substitution-profiles.json"
 PARTS_PROFILE="bunsen-aesthetic"
 VERSION_STR=""
@@ -73,6 +75,10 @@ Options:
   --no-ai-catalog              Disable AI-derived GJ catalog overlay
   --overlay-kage <PATH>        Public KAGE patch JSON/TSV (default: data/public-kage-patches.json)
   --no-overlay-kage            Disable public KAGE patch overlay
+  --jisx0213-overrides <PATH>  JIS X 0213:2004 default override & jp90 JSON (default: data/jisx0213-default-overrides.json)
+  --no-jisx0213-overrides      Disable JIS X 0213:2004 default overrides and jp90
+  --backward-compat-pup <PATH> Backward-compatible Plane-16 PUP JSON (default: data/backward-compat-pup.json)
+  --no-backward-compat-pup     Disable backward-compatible Plane-16 PUP mappings
   --parts-config <PATH>        Part substitution config JSON (default: data/part-substitution-profiles.json)
   --parts-profile <NAME>       Part substitution profile name (default: bunsen-aesthetic)
   --no-parts-profile           Disable part substitution profile override
@@ -144,6 +150,14 @@ while [[ $# -gt 0 ]]; do
       OVERLAY_KAGE="$2"; shift 2 ;;
     --no-overlay-kage)
       OVERLAY_KAGE=""; shift ;;
+    --jisx0213-overrides)
+      JISX0213_OVERRIDES="$2"; shift 2 ;;
+    --no-jisx0213-overrides)
+      JISX0213_OVERRIDES=""; shift ;;
+    --backward-compat-pup)
+      BACKWARD_COMPAT_PUP="$2"; shift 2 ;;
+    --no-backward-compat-pup)
+      BACKWARD_COMPAT_PUP=""; shift ;;
     --parts-config)
       PARTS_CONFIG="$2"; shift 2 ;;
     --parts-profile)
@@ -344,6 +358,12 @@ if [[ -n "$AI_CATALOG" && -f "$AI_CATALOG" ]]; then
 fi
 if [[ -n "$OVERLAY_KAGE" && -f "$OVERLAY_KAGE" ]]; then
   EXTRA_OVERLAYS+=(--overlay-kage "$OVERLAY_KAGE")
+fi
+if [[ -n "$JISX0213_OVERRIDES" && -f "$JISX0213_OVERRIDES" ]]; then
+  EXTRA_OVERLAYS+=(--jisx0213-overrides "$JISX0213_OVERRIDES")
+fi
+if [[ -n "$BACKWARD_COMPAT_PUP" && -f "$BACKWARD_COMPAT_PUP" ]]; then
+  EXTRA_OVERLAYS+=(--backward-compat-pup "$BACKWARD_COMPAT_PUP")
 fi
 if [[ -n "$PARTS_PROFILE" ]]; then
   if [[ -z "$PARTS_CONFIG" || ! -f "$PARTS_CONFIG" ]]; then

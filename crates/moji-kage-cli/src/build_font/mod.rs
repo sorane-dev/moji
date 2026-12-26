@@ -1,3 +1,4 @@
+mod jis_pup;
 mod latin;
 mod shards;
 mod static_volume;
@@ -29,7 +30,7 @@ use moji_kage_engine::{
 use moji_kage_eval::RefFont;
 use moji_kage_font::{
     CffHinting, CffKeying, CollectionVerificationReport, FontBuildOptions, FontFormat,
-    FontMetrics, FontVerificationReport, RasterParityReport, TrueTypeHinting,
+    FontMetrics, FontVerificationReport, RasterParityReport, TrueTypeHinting, VerticalSubstitution,
     build_sfnt_collection, verify_collection, verify_font_with_gids,
 };
 use moji_kage_format::{
@@ -255,6 +256,8 @@ pub struct BuildFontArgs {
     pub svs: Option<PathBuf>,
     pub ai_catalog: Option<PathBuf>,
     pub overlay_kage: Option<PathBuf>,
+    pub jisx0213_overrides: Option<PathBuf>,
+    pub backward_compat_pup: Option<PathBuf>,
     pub parts_config: Option<PathBuf>,
     pub parts_profile: Option<String>,
     pub params: Option<PathBuf>,
@@ -697,6 +700,7 @@ pub(super) struct VolumeBuildRequest<'a> {
     pub(super) volume_name: &'a str,
     pub(super) out_path: Option<&'a Path>,
     pub(super) targets: Vec<GlyphTarget>,
+    pub(super) jp90_substitutions: Vec<VerticalSubstitution>,
     pub(super) unmatched_count: usize,
     pub(super) family_en: String,
     pub(super) family_ja: Option<String>,
@@ -801,6 +805,33 @@ pub fn run_build_font(
     } else {
         Vec::new()
     };
+
+    let jisx0213_overrides = args
+        .jisx0213_overrides
+        .as_deref()
+        .map(jis_pup::load_jisx0213_overrides)
+        .transpose()?;
+    if let Some(ref ov) = jisx0213_overrides {
+        println!(
+            "Loaded JIS X 0213 overrides {}: {} default_overrides, {} jp90_substitutions",
+            args.jisx0213_overrides.as_ref().unwrap().display(),
+            ov.default_overrides.len(),
+            ov.jp90_substitutions.len()
+        );
+    }
+    let backward_compat_pup = args
+        .backward_compat_pup
+        .as_deref()
+        .map(jis_pup::load_backward_compat_pup)
+        .transpose()?;
+    if let Some(ref pup) = backward_compat_pup {
+        println!(
+            "Loaded backward-compat PUP {}: {} mj_pup, {} combining_pup",
+            args.backward_compat_pup.as_ref().unwrap().display(),
+            pup.mj_pup.len(),
+            pup.combining_pup.len()
+        );
+    }
 
     let prepared_profile = crate::parts_profile::prepare_active_profile(
         &mut store,
@@ -971,6 +1002,7 @@ pub fn run_build_font(
                     volume_name: "Custom",
                     out_path: (!otc_direct).then_some(path.as_path()),
                     targets: chunk,
+                    jp90_substitutions: Vec::new(),
                     unmatched_count: 0,
                     family_en: fam_en.clone(),
                     family_ja: args.family_ja.clone(),
@@ -1015,6 +1047,7 @@ pub fn run_build_font(
                         volume_name: "Sample",
                         out_path: (!otc_direct).then_some(args.out.as_path()),
                         targets,
+                        jp90_substitutions: Vec::new(),
                         unmatched_count: 0,
                         family_en: fam_en,
                         family_ja: args.family_ja.clone(),
@@ -1035,6 +1068,18 @@ pub fn run_build_font(
                     targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut targets, &overlay_entries);
+                let jp90_substitutions = if let Some(ref ov) = jisx0213_overrides {
+                    let (applied, jp90) =
+                        jis_pup::apply_jisx0213_overrides_to_mj_targets(&mut targets, ov);
+                    println!("  MJ: applied {applied} JIS X 0213 default overrides, {} jp90 rules", jp90.len());
+                    jp90
+                } else {
+                    Vec::new()
+                };
+                if let Some(ref pup) = backward_compat_pup {
+                    let applied = jis_pup::apply_mj_backward_compat_pup(&mut targets, pup)?;
+                    println!("  MJ: mapped {applied} backward-compat mj_pup codepoints (0 new glyphs)");
+                }
                 let fam_en = args.family.clone().unwrap_or_else(|| match args.style {
                     CliStyle::Mincho => "Bunsen Mincho MJ".to_string(),
                     CliStyle::Gothic => "Bunsen Gothic MJ".to_string(),
@@ -1065,6 +1110,7 @@ pub fn run_build_font(
                             volume_name: &vol_name,
                             out_path: (!otc_direct).then_some(path.as_path()),
                             targets: chunk,
+                            jp90_substitutions: if !multi { jp90_substitutions.clone() } else { Vec::new() },
                             unmatched_count: if i == 0 { unmatched } else { 0 },
                             family_en: fam_en.clone(),
                             family_ja: fam_ja.clone(),
@@ -1087,6 +1133,11 @@ pub fn run_build_font(
                     targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut targets, &overlay_entries);
+                if let Some(ref pup) = backward_compat_pup {
+                    let (added, missing) =
+                        jis_pup::append_combining_pup_to_gj_targets(&store, &mut targets, pup)?;
+                    println!("  GJ: appended {added} combining_pup glyphs ({missing} missing in KAGE store)");
+                }
                 let fam_en = args.family.clone().unwrap_or_else(|| match args.style {
                     CliStyle::Mincho => "Bunsen Mincho GJ".to_string(),
                     CliStyle::Gothic => "Bunsen Gothic GJ".to_string(),
@@ -1117,6 +1168,7 @@ pub fn run_build_font(
                             volume_name: &vol_name,
                             out_path: (!otc_direct).then_some(path.as_path()),
                             targets: chunk,
+                            jp90_substitutions: Vec::new(),
                             unmatched_count: if i == 0 { unmatched } else { 0 },
                             family_en: fam_en.clone(),
                             family_ja: fam_ja.clone(),
@@ -1157,6 +1209,18 @@ pub fn run_build_font(
                     mj_targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut mj_targets, &overlay_entries);
+                let mj_jp90_substitutions = if let Some(ref ov) = jisx0213_overrides {
+                    let (applied, jp90) =
+                        jis_pup::apply_jisx0213_overrides_to_mj_targets(&mut mj_targets, ov);
+                    println!("  MJ: applied {applied} JIS X 0213 default overrides, {} jp90 rules", jp90.len());
+                    jp90
+                } else {
+                    Vec::new()
+                };
+                if let Some(ref pup) = backward_compat_pup {
+                    let applied = jis_pup::apply_mj_backward_compat_pup(&mut mj_targets, pup)?;
+                    println!("  MJ: mapped {applied} backward-compat mj_pup codepoints (0 new glyphs)");
+                }
                 let (mj_fam_en, mj_fam_ja) = resolve_face_families(
                     args.family.as_deref(),
                     args.family_ja.as_deref(),
@@ -1173,6 +1237,7 @@ pub fn run_build_font(
                         volume_name: "MJ",
                         out_path: (!otc_direct).then_some(mj_out.as_path()),
                         targets: mj_targets,
+                        jp90_substitutions: mj_jp90_substitutions,
                         unmatched_count: mj_unmatched,
                         family_en: mj_fam_en,
                         family_ja: mj_fam_ja,
@@ -1189,6 +1254,11 @@ pub fn run_build_font(
                     gj_targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut gj_targets, &overlay_entries);
+                if let Some(ref pup) = backward_compat_pup {
+                    let (added, missing) =
+                        jis_pup::append_combining_pup_to_gj_targets(&store, &mut gj_targets, pup)?;
+                    println!("  GJ: appended {added} combining_pup glyphs ({missing} missing in KAGE store)");
+                }
                 let (gj_fam_en, gj_fam_ja) = resolve_face_families(
                     args.family.as_deref(),
                     args.family_ja.as_deref(),
@@ -1205,6 +1275,7 @@ pub fn run_build_font(
                         volume_name: "GJ",
                         out_path: (!otc_direct).then_some(gj_out.as_path()),
                         targets: gj_targets,
+                        jp90_substitutions: Vec::new(),
                         unmatched_count: gj_unmatched,
                         family_en: gj_fam_en,
                         family_ja: gj_fam_ja,
@@ -1290,6 +1361,7 @@ pub fn run_build_font(
                             volume_name: &vol_name,
                             out_path: (!otc_direct).then_some(path.as_path()),
                             targets: chunk,
+                            jp90_substitutions: Vec::new(),
                             unmatched_count: if i == 0 { unmatched } else { 0 },
                             family_en: fam_en.clone(),
                             family_ja: fam_ja.clone(),
@@ -1347,12 +1419,29 @@ pub fn run_build_font(
 
                 let (mut mj_targets, mj_unmatched) = collect_mj_targets(&store, &ipamj_ref);
                 apply_overlay_to_targets(&mut mj_targets, &overlay_entries);
+                let mj_jp90_substitutions = if let Some(ref ov) = jisx0213_overrides {
+                    let (applied, jp90) =
+                        jis_pup::apply_jisx0213_overrides_to_mj_targets(&mut mj_targets, ov);
+                    println!("  MJ: applied {applied} JIS X 0213 default overrides, {} jp90 rules", jp90.len());
+                    jp90
+                } else {
+                    Vec::new()
+                };
+                if let Some(ref pup) = backward_compat_pup {
+                    let applied = jis_pup::apply_mj_backward_compat_pup(&mut mj_targets, pup)?;
+                    println!("  MJ: mapped {applied} backward-compat mj_pup codepoints (0 new glyphs)");
+                }
                 let (mut gj_targets, gj_unmatched) =
                     collect_gj_targets(&store, &acgjm_ref, &ai_match_kinds);
                 if let Some(lim) = args.limit {
                     gj_targets.truncate(lim);
                 }
                 apply_overlay_to_targets(&mut gj_targets, &overlay_entries);
+                if let Some(ref pup) = backward_compat_pup {
+                    let (added, missing) =
+                        jis_pup::append_combining_pup_to_gj_targets(&store, &mut gj_targets, pup)?;
+                    println!("  GJ: appended {added} combining_pup glyphs ({missing} missing in KAGE store)");
+                }
 
                 let (mut ex_targets, summary) = crate::pancjk::plan_pancjk_volumes(
                     &store,
@@ -1414,6 +1503,7 @@ pub fn run_build_font(
                             volume_name: "MJ",
                             out_path: (!otc_direct).then_some(mj_out.as_path()),
                             targets: mj_targets,
+                            jp90_substitutions: mj_jp90_substitutions,
                             unmatched_count: mj_unmatched,
                             family_en: mj_fam_en,
                             family_ja: mj_fam_ja,
@@ -1442,6 +1532,7 @@ pub fn run_build_font(
                             volume_name: "GJ",
                             out_path: (!otc_direct).then_some(gj_out.as_path()),
                             targets: gj_targets,
+                            jp90_substitutions: Vec::new(),
                             unmatched_count: gj_unmatched,
                             family_en: gj_fam_en,
                             family_ja: gj_fam_ja,
@@ -1483,6 +1574,7 @@ pub fn run_build_font(
                                 volume_name: &vol_name,
                                 out_path: (!otc_direct).then_some(ex_out.as_path()),
                                 targets: chunk,
+                                jp90_substitutions: Vec::new(),
                                 unmatched_count: if i == 0 { ex_unmatched } else { 0 },
                                 family_en: ex_fam_en.clone(),
                                 family_ja: ex_fam_ja.clone(),

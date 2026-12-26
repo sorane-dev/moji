@@ -309,6 +309,30 @@
       ]
     },
     {
+      "id": "backward-compat-pup",
+      "title": "行政事務標準文字 後方互換PUP対応表",
+      "publisher": "デジタル庁（mjq 経由参照）",
+      "version": "1.0",
+      "landing_url": "https://www.digital.go.jp/policies/local_governments/character-specification",
+      "terms": "行政事務標準文字仕様（Plane-16 後方互換PUPコード対応表）",
+      "use": "IVS未対応システム互換の Plane-16 後方互換PUP（U+101000..U+104295 および結合文字 U+10022A..U+1002F3）マッピング",
+      "acquisition": "manual",
+      "artifacts": [
+        {
+          "name": "mj-pup.csv",
+          "url": null,
+          "bytes": 194016,
+          "sha256": "016fabd626be1b4294d7c9efceaecbe1c056116533392b1dac0dcf8814c84f38"
+        },
+        {
+          "name": "pup-combind.csv",
+          "url": null,
+          "bytes": 5080,
+          "sha256": "d2d6b3d196f91ba4f1290026e768b7ef587692ac09679c22f592d4b26f1edceb"
+        }
+      ]
+    },
+    {
       "id": "ipamj-reference-font",
       "title": "IPAmj明朝フォント",
       "publisher": "IPA / 文字情報技術促進協議会",

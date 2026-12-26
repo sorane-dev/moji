@@ -32,7 +32,7 @@ use crate::gpos::{GposSpec, build_gpos_table};
 use crate::metrics::FontMetrics;
 use crate::outline::bezpath_to_simple_glyph;
 use crate::tt_hint::{TrueTypeHinting, apply_stem_grid_hinting};
-use crate::vertical::{VerticalSubstitution, build_gsub_vert_table, build_vorg_table};
+use crate::vertical::{VerticalSubstitution, build_gsub_table, build_vorg_table};
 
 /// Output SFNT outline container format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -91,6 +91,7 @@ pub struct FontBuildOptions {
     pub emit_vorg: bool,
     pub vert_origin_y_overrides: BTreeMap<String, i16>,
     pub vertical_substitutions: Vec<VerticalSubstitution>,
+    pub jp90_substitutions: Vec<VerticalSubstitution>,
     pub gpos: GposSpec,
 }
 
@@ -123,6 +124,7 @@ impl Default for FontBuildOptions {
             emit_vorg: true,
             vert_origin_y_overrides: BTreeMap::new(),
             vertical_substitutions: Vec::new(),
+            jp90_substitutions: Vec::new(),
             gpos: GposSpec::default(),
         }
     }
@@ -592,7 +594,19 @@ pub(crate) fn build_shared_tables(
             vert_pairs.insert(GlyphId16::new(src_gid), GlyphId16::new(dst_gid));
         }
     }
-    let gsub = build_gsub_vert_table(&vert_pairs);
+    let mut jp90_pairs: BTreeMap<GlyphId16, GlyphId16> = BTreeMap::new();
+    for sub in &options.jp90_substitutions {
+        if let (Some(&src_gid), Some(&dst_gid)) = (
+            name_to_gid.get(sub.from_glyph.as_str()),
+            name_to_gid.get(sub.to_glyph.as_str()),
+        ) && src_gid != 0
+            && dst_gid != 0
+            && src_gid != dst_gid
+        {
+            jp90_pairs.insert(GlyphId16::new(src_gid), GlyphId16::new(dst_gid));
+        }
+    }
+    let gsub = build_gsub_table(&vert_pairs, &jp90_pairs);
     let (gpos, gpos_ctx) = if options.gpos.is_empty() {
         (None, 0)
     } else {

@@ -330,6 +330,7 @@ fn subset_font_options(metrics: FontMetrics) -> FontBuildOptions {
         cff_simplify: false,
         cff_subroutinize: false,
         vertical_substitutions: Vec::new(),
+        jp90_substitutions: Vec::new(),
         emit_vorg: false,
         vert_origin_y_overrides: BTreeMap::new(),
         gpos: GposSpec::default(),

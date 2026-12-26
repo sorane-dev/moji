@@ -45,43 +45,80 @@ pub fn build_vorg_table(default_vert_origin_y: i16, overrides: &[(u16, i16)]) ->
     out
 }
 
-/// Build an OpenType `GSUB` v1.0 table containing the `vert` feature with a `SingleSubst` lookup.
+/// Build an OpenType `GSUB` v1.0 table containing optional `jp90` and `vert` `SingleSubst` features.
 ///
-/// Emits `SingleSubstFormat1` when all pairs share a constant `i16` delta, otherwise `SingleSubstFormat2`.
-/// Wires `vert` across all scripts in [`VERT_SCRIPT_TAGS`] using each script's default `LangSys`.
-pub fn build_gsub_vert_table(pairs: &BTreeMap<GlyphId16, GlyphId16>) -> Option<Gsub> {
-    if pairs.is_empty() {
+/// `FeatureList` records are strictly ASCII-sorted ascending (`jp90` before `vert`).
+/// Wires every present feature across all scripts in [`VERT_SCRIPT_TAGS`] using each script's default `LangSys`.
+pub fn build_gsub_table(
+    vert_pairs: &BTreeMap<GlyphId16, GlyphId16>,
+    jp90_pairs: &BTreeMap<GlyphId16, GlyphId16>,
+) -> Option<Gsub> {
+    if vert_pairs.is_empty() && jp90_pairs.is_empty() {
         return None;
     }
 
-    let coverage: CoverageTable = pairs.keys().copied().collect();
-    let const_delta = pairs
-        .iter()
-        .map(|(src, dst)| i32::from(dst.to_u16()) - i32::from(src.to_u16()))
-        .reduce(|acc, val| if acc == val { acc } else { i32::MAX })
-        .and_then(|d| i16::try_from(d).ok());
+    fn make_single_lookup(pairs: &BTreeMap<GlyphId16, GlyphId16>) -> SubstitutionLookup {
+        let coverage: CoverageTable = pairs.keys().copied().collect();
+        let const_delta = pairs
+            .iter()
+            .map(|(src, dst)| i32::from(dst.to_u16()) - i32::from(src.to_u16()))
+            .reduce(|acc, val| if acc == val { acc } else { i32::MAX })
+            .and_then(|d| i16::try_from(d).ok());
 
-    let subtable = if let Some(delta) = const_delta {
-        SingleSubst::format_1(coverage, delta)
-    } else {
-        let substitutes: Vec<GlyphId16> = pairs.values().copied().collect();
-        SingleSubst::format_2(coverage, substitutes)
-    };
+        let subtable = if let Some(delta) = const_delta {
+            SingleSubst::format_1(coverage, delta)
+        } else {
+            let substitutes: Vec<GlyphId16> = pairs.values().copied().collect();
+            SingleSubst::format_2(coverage, substitutes)
+        };
+        let lookup = Lookup::new(LookupFlag::empty(), vec![subtable]);
+        SubstitutionLookup::from(lookup)
+    }
 
-    let lookup = Lookup::new(LookupFlag::empty(), vec![subtable]);
-    let lookup_list = SubstitutionLookupList::new(vec![SubstitutionLookup::from(lookup)]);
+    let mut lookups = Vec::new();
+    let mut feature_records = Vec::new();
+    let mut feature_indices = Vec::new();
 
-    let feature = Feature::new(None, vec![0]);
-    let feature_list = FeatureList::new(vec![FeatureRecord::new(Tag::new(b"vert"), feature)]);
+    if !jp90_pairs.is_empty() {
+        let li = lookups.len() as u16;
+        lookups.push(make_single_lookup(jp90_pairs));
+        let fi = feature_records.len() as u16;
+        feature_records.push(FeatureRecord::new(
+            Tag::new(b"jp90"),
+            Feature::new(None, vec![li]),
+        ));
+        feature_indices.push(fi);
+    }
 
+    if !vert_pairs.is_empty() {
+        let li = lookups.len() as u16;
+        lookups.push(make_single_lookup(vert_pairs));
+        let fi = feature_records.len() as u16;
+        feature_records.push(FeatureRecord::new(
+            Tag::new(b"vert"),
+            Feature::new(None, vec![li]),
+        ));
+        feature_indices.push(fi);
+    }
+
+    let lookup_list = SubstitutionLookupList::new(lookups);
+    let feature_list = FeatureList::new(feature_records);
     let script_records = VERT_SCRIPT_TAGS
         .iter()
         .map(|tag| {
-            let lang_sys = LangSys::new(vec![0]);
+            let lang_sys = LangSys::new(feature_indices.clone());
             ScriptRecord::new(Tag::new(tag), Script::new(Some(lang_sys), Vec::new()))
         })
         .collect();
     let script_list = ScriptList::new(script_records);
 
     Some(Gsub::new(script_list, feature_list, lookup_list))
+}
+
+/// Build an OpenType `GSUB` v1.0 table containing the `vert` feature with a `SingleSubst` lookup.
+///
+/// Emits `SingleSubstFormat1` when all pairs share a constant `i16` delta, otherwise `SingleSubstFormat2`.
+/// Wires `vert` across all scripts in [`VERT_SCRIPT_TAGS`] using each script's default `LangSys`.
+pub fn build_gsub_vert_table(pairs: &BTreeMap<GlyphId16, GlyphId16>) -> Option<Gsub> {
+    build_gsub_table(pairs, &BTreeMap::new())
 }

@@ -64,6 +64,8 @@ pub struct VerticalTableReport {
     pub vorg_sorted_ok: bool,
     pub has_gsub: bool,
     pub gsub_vert_count: usize,
+    #[serde(default)]
+    pub gsub_jp90_count: usize,
     pub gsub_scripts: Vec<String>,
     pub gsub_invalid_target_gids: usize,
 }
@@ -849,6 +851,7 @@ fn inspect_vertical_tables(
     let has_raw_gsub = font.data_for_tag(Tag::new(b"GSUB")).is_some();
     let mut gsub_scripts = Vec::new();
     let mut gsub_vert_count = 0usize;
+    let mut gsub_jp90_count = 0usize;
     let mut gsub_invalid_target_gids = 0usize;
     let has_gsub = if has_raw_gsub {
         let gsub = font
@@ -874,90 +877,111 @@ fn inspect_vertical_tables(
             .map_err(|e| FontBuildError::Build(format!("GSUB feature_list: {e}")))?;
         let feature_data = feature_list.offset_data();
         let mut vert_lookups: Vec<u16> = Vec::new();
+        let mut jp90_lookups: Vec<u16> = Vec::new();
+        let mut prev_ftag: Option<Tag> = None;
         for frec in feature_list.feature_records() {
-            if frec.feature_tag() == Tag::new(b"vert") {
+            let ftag = frec.feature_tag();
+            if prev_ftag.is_some_and(|p| ftag < p) {
+                return Err(FontBuildError::Build(format!(
+                    "GSUB FeatureRecords are not sorted ascending: {prev_ftag:?} before {ftag:?}"
+                )));
+            }
+            prev_ftag = Some(ftag);
+            if ftag == Tag::new(b"vert") || ftag == Tag::new(b"jp90") {
                 let feat = frec
                     .feature(feature_data)
-                    .map_err(|e| FontBuildError::Build(format!("GSUB vert feature: {e}")))?;
+                    .map_err(|e| FontBuildError::Build(format!("GSUB {ftag} feature: {e}")))?;
+                let dst = if ftag == Tag::new(b"vert") {
+                    &mut vert_lookups
+                } else {
+                    &mut jp90_lookups
+                };
                 for li in feat.lookup_list_indices() {
                     let l_idx = li.get();
-                    if !vert_lookups.contains(&l_idx) {
-                        vert_lookups.push(l_idx);
+                    if !dst.contains(&l_idx) {
+                        dst.push(l_idx);
                     }
                 }
             }
         }
 
-        if !vert_lookups.is_empty() {
-            let lookup_list = gsub
-                .lookup_list()
-                .map_err(|e| FontBuildError::Build(format!("GSUB lookup_list: {e}")))?;
-            let lookups = lookup_list.lookups();
-            let mut vert_src_gids: HashSet<u32> = HashSet::new();
-            for lookup_idx in vert_lookups {
-                let lookup = lookups.get(usize::from(lookup_idx)).map_err(|e| {
-                    FontBuildError::Build(format!("GSUB lookup {lookup_idx}: {e}"))
-                })?;
-                let subtables = lookup.subtables().map_err(|e| {
-                    FontBuildError::Build(format!("GSUB subtables {lookup_idx}: {e}"))
-                })?;
-                if let SubstitutionSubtables::Single(subs) = subtables {
-                    for sub_res in subs.iter() {
-                        let sub = sub_res.map_err(|e| {
-                            FontBuildError::Build(format!("GSUB SingleSubst {lookup_idx}: {e}"))
-                        })?;
-                        match sub {
-                            SingleSubst::Format1(f1) => {
-                                let cov = f1.coverage().map_err(|e| {
-                                    FontBuildError::Build(format!("GSUB Format1 coverage: {e}"))
-                                })?;
-                                let delta = i32::from(f1.delta_glyph_id());
-                                for src in cov.iter() {
-                                    let src_u32 = src.to_u32();
-                                    let dst = src_u32 as i32 + delta;
-                                    if src_u32 < u32::from(num_glyphs) {
-                                        vert_src_gids.insert(src_u32);
-                                    }
-                                    if src_u32 >= u32::from(num_glyphs)
-                                        || dst <= 0
-                                        || dst >= i32::from(num_glyphs)
-                                    {
-                                        gsub_invalid_target_gids += 1;
-                                    }
-                                }
-                            }
-                            SingleSubst::Format2(f2) => {
-                                let cov = f2.coverage().map_err(|e| {
-                                    FontBuildError::Build(format!("GSUB Format2 coverage: {e}"))
-                                })?;
-                                let subs_ids = f2.substitute_glyph_ids();
-                                for (idx, src) in cov.iter().enumerate() {
-                                    let src_u32 = src.to_u32();
-                                    if src_u32 < u32::from(num_glyphs) {
-                                        vert_src_gids.insert(src_u32);
-                                    }
-                                    let Some(dst_be) = subs_ids.get(idx) else {
-                                        gsub_invalid_target_gids += 1;
-                                        continue;
-                                    };
-                                    let dst_u16 = dst_be.get().to_u16();
-                                    if src_u32 >= u32::from(num_glyphs)
-                                        || dst_u16 == 0
-                                        || dst_u16 >= num_glyphs
-                                    {
-                                        gsub_invalid_target_gids += 1;
+        let count_single_lookups =
+            |lookup_indices: &[u16], invalid: &mut usize| -> Result<usize, FontBuildError> {
+                if lookup_indices.is_empty() {
+                    return Ok(0);
+                }
+                let lookup_list = gsub
+                    .lookup_list()
+                    .map_err(|e| FontBuildError::Build(format!("GSUB lookup_list: {e}")))?;
+                let lookups = lookup_list.lookups();
+                let mut src_gids: HashSet<u32> = HashSet::new();
+                for &lookup_idx in lookup_indices {
+                    let lookup = lookups.get(usize::from(lookup_idx)).map_err(|e| {
+                        FontBuildError::Build(format!("GSUB lookup {lookup_idx}: {e}"))
+                    })?;
+                    let subtables = lookup.subtables().map_err(|e| {
+                        FontBuildError::Build(format!("GSUB subtables {lookup_idx}: {e}"))
+                    })?;
+                    if let SubstitutionSubtables::Single(subs) = subtables {
+                        for sub_res in subs.iter() {
+                            let sub = sub_res.map_err(|e| {
+                                FontBuildError::Build(format!("GSUB SingleSubst {lookup_idx}: {e}"))
+                            })?;
+                            match sub {
+                                SingleSubst::Format1(f1) => {
+                                    let cov = f1.coverage().map_err(|e| {
+                                        FontBuildError::Build(format!("GSUB Format1 coverage: {e}"))
+                                    })?;
+                                    let delta = i32::from(f1.delta_glyph_id());
+                                    for src in cov.iter() {
+                                        let src_u32 = src.to_u32();
+                                        let dst = src_u32 as i32 + delta;
+                                        if src_u32 < u32::from(num_glyphs) {
+                                            src_gids.insert(src_u32);
+                                        }
+                                        if src_u32 >= u32::from(num_glyphs)
+                                            || dst <= 0
+                                            || dst >= i32::from(num_glyphs)
+                                        {
+                                            *invalid += 1;
+                                        }
                                     }
                                 }
-                            }
-                            _ => {
-                                gsub_invalid_target_gids += 1;
+                                SingleSubst::Format2(f2) => {
+                                    let cov = f2.coverage().map_err(|e| {
+                                        FontBuildError::Build(format!("GSUB Format2 coverage: {e}"))
+                                    })?;
+                                    let subs_ids = f2.substitute_glyph_ids();
+                                    for (idx, src) in cov.iter().enumerate() {
+                                        let src_u32 = src.to_u32();
+                                        if src_u32 < u32::from(num_glyphs) {
+                                            src_gids.insert(src_u32);
+                                        }
+                                        let Some(dst_be) = subs_ids.get(idx) else {
+                                            *invalid += 1;
+                                            continue;
+                                        };
+                                        let dst_u16 = dst_be.get().to_u16();
+                                        if src_u32 >= u32::from(num_glyphs)
+                                            || dst_u16 == 0
+                                            || dst_u16 >= num_glyphs
+                                        {
+                                            *invalid += 1;
+                                        }
+                                    }
+                                }
+                                _ => {
+                                    *invalid += 1;
+                                }
                             }
                         }
                     }
                 }
-            }
-            gsub_vert_count = vert_src_gids.len();
-        }
+                Ok(src_gids.len())
+            };
+
+        gsub_vert_count = count_single_lookups(&vert_lookups, &mut gsub_invalid_target_gids)?;
+        gsub_jp90_count = count_single_lookups(&jp90_lookups, &mut gsub_invalid_target_gids)?;
         true
     } else {
         false
@@ -973,6 +997,7 @@ fn inspect_vertical_tables(
         vorg_sorted_ok,
         has_gsub,
         gsub_vert_count,
+        gsub_jp90_count,
         gsub_scripts,
         gsub_invalid_target_gids,
     })

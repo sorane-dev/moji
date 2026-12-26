@@ -821,6 +821,8 @@ use super::*;
                 svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
+                jisx0213_overrides: None,
+                backward_compat_pup: None,
                 parts_config: None,
                 parts_profile: None,
                 params: None,
@@ -1183,6 +1185,8 @@ use super::*;
             svs: None,
             ai_catalog: None,
             overlay_kage: None,
+            jisx0213_overrides: None,
+            backward_compat_pup: None,
             parts_config: None,
             parts_profile: None,
             params: None,
@@ -1382,6 +1386,8 @@ use super::*;
                     svs: None,
                     ai_catalog: None,
                     overlay_kage: None,
+                    jisx0213_overrides: None,
+                    backward_compat_pup: None,
                     parts_config: None,
                     parts_profile: None,
                     params: None,
@@ -1541,6 +1547,8 @@ use super::*;
                 svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
+                jisx0213_overrides: None,
+                backward_compat_pup: None,
                 parts_config: None,
                 parts_profile: None,
                 params: None,
@@ -1624,6 +1632,8 @@ use super::*;
             svs: None,
             ai_catalog: None,
             overlay_kage: None,
+            jisx0213_overrides: None,
+            backward_compat_pup: None,
             parts_config: None,
             parts_profile: None,
             params: None,
@@ -1760,6 +1770,8 @@ use super::*;
                 svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
+                jisx0213_overrides: None,
+                backward_compat_pup: None,
                 parts_config: None,
                 parts_profile: None,
                 params: None,
@@ -1836,6 +1848,8 @@ use super::*;
                 svs: None,
                 ai_catalog: None,
                 overlay_kage: None,
+                jisx0213_overrides: None,
+                backward_compat_pup: None,
                 parts_config: None,
                 parts_profile: None,
                 params: None,
@@ -1890,6 +1904,8 @@ use super::*;
                     svs: None,
                     ai_catalog: None,
                     overlay_kage: None,
+                    jisx0213_overrides: None,
+                    backward_compat_pup: None,
                     parts_config: None,
                     parts_profile: None,
                     params: None,
@@ -2075,6 +2091,8 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             svs: Some(svs_path.clone()),
             ai_catalog: None,
             overlay_kage: None,
+            jisx0213_overrides: None,
+            backward_compat_pup: None,
             parts_config: None,
             parts_profile: None,
             params: None,
@@ -2519,6 +2537,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             volume_name: "LatinBaselineVF",
             out_path: None,
             targets: mk_targets(),
+            jp90_substitutions: Vec::new(),
             unmatched_count: 0,
             family_en: "Latin Baseline VF".into(),
             family_ja: None,
@@ -2661,6 +2680,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             volume_name: "GreekCyrVF",
             out_path: None,
             targets: mk_targets(),
+            jp90_substitutions: Vec::new(),
             unmatched_count: 0,
             family_en: "Greek Cyr VF".into(),
             family_ja: None,
@@ -2794,6 +2814,7 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
                 volume_name: name,
                 out_path: None,
                 targets: mk_targets(),
+                jp90_substitutions: Vec::new(),
                 unmatched_count: 0,
                 family_en: name.into(),
                 family_ja: None,
@@ -2804,5 +2825,206 @@ F900;CJK COMPATIBILITY IDEOGRAPH-F900;Lo;0;L;8C48;;;;N;;;;;
             let rep = verify_font(&bytes, &[], &[]).unwrap_or_else(|e| panic!("{name} verify failed: {e}"));
             assert!(rep.num_glyphs >= 5, "{name} num_glyphs={}", rep.num_glyphs);
         }
+    }
+
+    #[test]
+    fn jisx0213_overrides_jp90_and_backward_compat_pup_end_to_end() {
+        use skrifa::FontRef;
+        use skrifa::MetadataProvider;
+        use skrifa::charmap::MapVariant;
+        use skrifa::raw::TableProvider;
+
+        let mut store = MemoryGlyphStore::new();
+        // Simulated JIS90 vs JIS04 pair (鯖: mj029193=JIS90, mj029194=JIS04)
+        store.insert("jmj-029193", "1:0:0:20:40:180:40$1:0:0:20:160:180:160");
+        store.insert("jmj-029194", "1:0:0:20:60:180:60$1:0:0:100:20:100:180");
+        // Simulated non-mj target (凞: mj007414 -> aj20300 resolved by IVS)
+        store.insert("jmj-007414", "1:0:0:30:30:170:30");
+        store.insert("aj1-20300", "1:0:0:30:170:170:170");
+        // Combining PUP glyph on GJ
+        store.insert("u0061-u0300", "1:0:0:40:120:160:120$1:0:0:80:40:120:80");
+
+        let mut mj_targets = vec![
+            GlyphTarget {
+                post_name: "mj029193".into(),
+                kage_name: "jmj-029193".into(),
+                provenance: "post_jmj".into(),
+                base_cps: vec!['鯖'],
+                ivs_pairs: vec![('鯖', '\u{E0100}')],
+                ref_advance_width: 2048,
+            },
+            GlyphTarget {
+                post_name: "mj029194".into(),
+                kage_name: "jmj-029194".into(),
+                provenance: "ivs_post_jmj".into(),
+                base_cps: Vec::new(),
+                ivs_pairs: vec![('鯖', '\u{E0101}')],
+                ref_advance_width: 2048,
+            },
+            GlyphTarget {
+                post_name: "mj007414".into(),
+                kage_name: "jmj-007414".into(),
+                provenance: "post_jmj".into(),
+                base_cps: vec!['凞'],
+                ivs_pairs: vec![('凞', '\u{E0107}')],
+                ref_advance_width: 2048,
+            },
+            GlyphTarget {
+                post_name: "gid9999".into(), // mismatching post_name forces IVS fallback
+                kage_name: "aj1-20300".into(),
+                provenance: "ivs_u_fallback".into(),
+                base_cps: Vec::new(),
+                ivs_pairs: vec![('凞', '\u{E0105}')],
+                ref_advance_width: 2048,
+            },
+        ];
+
+        let overrides: jis_pup::JisX0213Overrides = serde_json::from_str(
+            r#"{
+                "default_overrides": [
+                    {
+                        "codepoint": "U+9BD6",
+                        "from_post_name": "mj029193",
+                        "from_ivs": "U+9BD6 U+E0100",
+                        "to_post_name": "mj029194",
+                        "to_ivs": "U+9BD6 U+E0101"
+                    },
+                    {
+                        "codepoint": "U+51DE",
+                        "from_post_name": "mj007414",
+                        "from_ivs": "U+51DE U+E0107",
+                        "to_post_name": "aj20300",
+                        "to_ivs": "U+51DE U+E0105"
+                    }
+                ],
+                "jp90_substitutions": [
+                    {
+                        "from_post_name": "mj029194",
+                        "from_ivs": "U+9BD6 U+E0101",
+                        "to_post_name": "mj029193",
+                        "to_ivs": "U+9BD6 U+E0100"
+                    }
+                ]
+            }"#,
+        )
+        .unwrap();
+
+        let pup: jis_pup::BackwardCompatPup = serde_json::from_str(
+            r#"{
+                "mj_pup": [
+                    { "mj": "mj029193", "pup": "U+101000", "ivs": "U+9BD6 U+E0100" },
+                    { "mj": "mj029194", "pup": "U+101001", "ivs": "U+9BD6 U+E0101" }
+                ],
+                "combining_pup": [
+                    { "pup": "U+10022A", "kage_name": "u0061-u0300", "ipamj_advance_2048": 1100 }
+                ]
+            }"#,
+        )
+        .unwrap();
+
+        let before_mj_len = mj_targets.len();
+        let (applied_ov, jp90_subs) =
+            jis_pup::apply_jisx0213_overrides_to_mj_targets(&mut mj_targets, &overrides);
+        assert_eq!(applied_ov, 2);
+        assert_eq!(jp90_subs.len(), 1);
+        assert_eq!(jp90_subs[0].from_glyph, "mj029194");
+        assert_eq!(jp90_subs[0].to_glyph, "mj029193");
+
+        let applied_pup = jis_pup::apply_mj_backward_compat_pup(&mut mj_targets, &pup).unwrap();
+        assert_eq!(applied_pup, 2);
+        assert_eq!(mj_targets.len(), before_mj_len, "mj_pup must add 0 glyphs");
+
+        let var_cfg = VariableRenderConfig::Mincho(Box::new(
+            moji_kage_engine::variable::MinchoMasterRenderer::new(MinchoParams::default()),
+        ));
+        let ctx = VolumeBuildContext {
+            store: &store,
+            ai_frozen: None,
+            active_profile: None,
+            validation_diagnostics: &[],
+            style: CliStyle::Mincho,
+            format: CliFontFormat::Otf,
+            tt_hinting: CliTrueTypeHinting::None,
+            cff_hinting: CliCffHinting::Auto,
+            cff_keying: CliCffKeying::Cid,
+            cff_simplify: false,
+            cff_subroutinize: false,
+            woff2: false,
+            woff2_quality: 9,
+            vertical: CliVerticalMode::None,
+            gpos_mode: CliGposMode::None,
+            latin_metrics: CliLatinMetrics::Proportional,
+            remove_overlaps: false,
+            verify: true,
+            font_revision_override: None,
+        };
+        let (mj_manifest, mj_bytes) = build_variable_volume(
+            &ctx,
+            &var_cfg,
+            VolumeBuildRequest {
+                set_kind: "mj",
+                volume_name: "MJTest",
+                out_path: None,
+                targets: mj_targets,
+                jp90_substitutions: jp90_subs,
+                unmatched_count: 0,
+                family_en: "MJ PUP Test".into(),
+                family_ja: None,
+                version_str: "Version 0.14.0".into(),
+            },
+        )
+        .unwrap();
+
+        let rep = mj_manifest.verification.as_ref().unwrap();
+        let vt = rep.vertical.as_ref().unwrap();
+        assert!(vt.has_gsub);
+        assert_eq!(vt.gsub_jp90_count, 1);
+        assert_eq!(vt.gsub_vert_count, 0);
+        assert_eq!(vt.gsub_invalid_target_gids, 0);
+
+        let f_mj = FontRef::new(&mj_bytes).unwrap();
+        let cm = f_mj.charmap();
+        let gid_saba_default = cm.map('鯖').unwrap();
+        let gid_saba_pup90 = cm.map('\u{101000}').unwrap();
+        let gid_saba_pup04 = cm.map('\u{101001}').unwrap();
+        assert_eq!(gid_saba_default, gid_saba_pup04);
+        assert_ne!(gid_saba_default, gid_saba_pup90);
+        assert_eq!(cm.map_variant('鯖', '\u{E0101}'), Some(MapVariant::UseDefault));
+        assert_eq!(
+            cm.map_variant('鯖', '\u{E0100}'),
+            Some(MapVariant::Variant(gid_saba_pup90))
+        );
+        let gid_hi_default = cm.map('凞').unwrap();
+        assert_eq!(cm.map_variant('凞', '\u{E0105}'), Some(MapVariant::UseDefault));
+        assert!(matches!(
+            cm.map_variant('凞', '\u{E0107}'),
+            Some(MapVariant::Variant(g)) if g != gid_hi_default
+        ));
+        assert_ne!(f_mj.os2().unwrap().ul_unicode_range_3() & (1 << 26), 0);
+
+        // GJ combining PUP
+        let mut gj_targets = Vec::new();
+        let (added, missing) =
+            jis_pup::append_combining_pup_to_gj_targets(&store, &mut gj_targets, &pup).unwrap();
+        assert_eq!((added, missing), (1, 0));
+        let (_gj_manifest, gj_bytes) = build_variable_volume(
+            &ctx,
+            &var_cfg,
+            VolumeBuildRequest {
+                set_kind: "gj",
+                volume_name: "GJTest",
+                out_path: None,
+                targets: gj_targets,
+                jp90_substitutions: Vec::new(),
+                unmatched_count: 0,
+                family_en: "GJ PUP Test".into(),
+                family_ja: None,
+                version_str: "Version 0.14.0".into(),
+            },
+        )
+        .unwrap();
+        let f_gj = FontRef::new(&gj_bytes).unwrap();
+        assert!(f_gj.charmap().map('\u{10022A}').is_some());
+        assert_ne!(f_gj.os2().unwrap().ul_unicode_range_3() & (1 << 26), 0);
     }
 

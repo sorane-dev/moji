@@ -162,6 +162,7 @@ pub(super) fn build_single_volume_with_revision(
         volume_name,
         out_path: out_ttf,
         targets,
+        jp90_substitutions: Vec::new(),
         unmatched_count,
         family_en,
         family_ja,
@@ -201,6 +202,7 @@ pub(super) fn build_static_volume(
         volume_name,
         out_path: out_ttf,
         targets,
+        jp90_substitutions,
         unmatched_count,
         family_en,
         family_ja,
@@ -461,6 +463,7 @@ pub(super) fn build_static_volume(
         cff_subroutinize,
         emit_vorg: true,
         vertical_substitutions,
+        jp90_substitutions,
         gpos,
         ..Default::default()
     };
