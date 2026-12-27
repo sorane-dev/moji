@@ -1,10 +1,11 @@
 # moji
 
-moji は、外字の受付、同定・作字、組織内での利用、標準化や共同整備への提案までをつなぐ、オープンな文字管理基盤です。`moji.sorane.dev` の刷新を通じて、公開の文字検索、組織向けの外字管理 SaaS、文選明朝・文選KAGE明朝・文選KAGEゴシック、Rust 版 KAGE Engine を育てます。
+moji は、外字の受付、同定・作字、組織内での利用、標準化や共同整備への提案までをつなぐ、オープンな文字管理基盤です。`moji.sorane.dev` の刷新を通じて、公開の文字検索、組織向けの外字管理 SaaS、文選明朝・文選ゴシック・文選KAGE明朝・文選KAGEゴシック、Rust 版 KAGE Engine を育てます。
 
 最初の成果は、**利用者が文字の関係を一組提案し、レビューを経た判断を検索・異体字辞書・上流への提出案に反映できること**です。文字・IVS・MJ/GJ 文字図形名・読みから探し、字形と出典を一画面で確認できるようにします。将来は、組織・団体が専用のマイページで外字と対応表を管理し、業務システムへ持ち出せるようにします。
 
-- [文選の3書体を選ぶ。新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
+- [文選ゴシック v0.23.0 の書体見本とダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.23.0) ・ [品質検査と前版との比較](scripts/glyph_lab/bunsen_gothic/QUALITY.md)
+- [文選明朝・文選KAGE明朝・文選KAGEゴシックの新旧名称、ウェイトの仕組み、書体見本と再現手順](scripts/glyph_lab/FAMILIES.md)
 - [複数の面を1つの書体名で使う設定（FontLink・fontconfig・@font-face・macOS・ローカル当用版）](scripts/glyph_lab/FALLBACK.md)
 - [文選KAGE明朝・文選KAGEゴシックの旧版（Pan-CJK）v0.12.0 のダウンロード・品質検査・編集方法](scripts/glyph_lab/PAN_COMPACT.md)
 - [文選明朝 二面版 v0.11.0 のダウンロード・導入方法・原版との比較](scripts/glyph_lab/COMPACT.md)
@@ -20,7 +21,7 @@ moji は、外字の受付、同定・作字、組織内での利用、標準化
 
 Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せます。 [moji の公開サイト](https://moji.sorane.dev/) · [moji の文字検索](https://moji.sorane.dev/search) · [康熙 214 部首一覧](https://moji.sorane.dev/radicals) · [文字列チェック・縮退プレビュー](https://moji.sorane.dev/check) · [フィットギャップ比較ビューア](https://moji.sorane.dev/fit-gap/) · [文選箱（Web 版 KAGE エディター）](https://moji.sorane.dev/kage-editor/)
 
-このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。文選KAGE明朝・文選KAGEゴシックの各面と文選明朝のGJ面は [SIL Open Font License 1.1](OFL.txt) です。文選明朝のMJ面には [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/) が適用されます。上流の予約名と著作権表示は各ZIP内の通知を参照してください。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
+このリポジトリの独自コード・設定・パッチ・AI カタログ・文書は、[MIT](LICENSE-MIT) または [Apache-2.0](LICENSE-APACHE) を選んで利用できます（適用範囲は [LICENSE](LICENSE) を参照）。文選KAGE明朝・文選KAGEゴシックの各面と文選明朝・文選ゴシックのGJ面は [SIL Open Font License 1.1](OFL.txt) です。文選明朝・文選ゴシックのMJ面には [IPAフォントライセンスv1.0](https://moji.or.jp/ipafont/license/) が適用されます。上流の予約名と著作権表示は各ZIP内の通知を参照してください。原資料は出典ごとの利用条件に従い、KAGE 定義・フォント・データの配布時は成果物ごとの利用条件を表示します。
 
 ## 公開サイトのデプロイ
 
@@ -29,6 +30,16 @@ Rust 版 KAGE Engine と手書き検索エンジンはローカルで試せま�
 公開ページは `site/public/` に置き、IPAmj・acgjm 全件（公式 + AI補完 `2,706` 字）フィットギャップ監査ビューア（`/fit-gap/`、詳細画面から文選箱へのワンクリック編集遷移対応）・文選箱（Web 版 KAGE エディター、`/kage-editor/`・`/bunsenbako` 転送）・導出精度レポート（`/kage-editor/report.html`）が配信されます。ローカルでも `scripts/build_fit_gap_site.sh` で静的データを生成したうえで `moji-kage serve --static-dir site/public`、`moji-kage serve --audit-dir ... --editor-dist site/public/kage-editor`、または `npx wrangler dev --config site/wrangler.jsonc` で同じページと遷移を確認できます。`/_moji/health` で配信中のコミットを確認できます。
 
 ## 文選の書体
+
+### 文選ゴシック v0.23.0
+
+[インストール用ZIP](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.23.0/BunsenGothic-v0.23.0.zip) ・ [書体見本](https://github.com/sorane-dev/moji/releases/download/bunsen-v0.23.0/BunsenGothic-Specimen-v0.23.0.png) ・ [編集用データと再構築手順](scripts/glyph_lab/bunsen_gothic/RELEASE.md) ・ [検査結果と注意点](scripts/glyph_lab/bunsen_gothic/QUALITY.md)
+
+ZIPを展開し、`BunsenGothic-VF.otc` をインストールしてください。MJ面の「文選ゴシック」と私用領域に対応する「文選ゴシック GJ面」を収録しています。太さは300〜700、標準は400です。前版の画端や囲みを見直し、線幅と曲線のつなぎ目を整えました。密集した字や人名の異体字は実際に使うサイズでご確認ください。
+
+「文選明朝」と「文選明朝 画面版」は [v0.22.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.22.0) から入手できます。拡張漢字を含む3面の文選KAGEゴシックは下表を参照してください。
+
+### v0.14.0 の書体と旧名称
 
 [文選 v0.14.0 のダウンロード](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.14.0) ・ [文選 v0.13.0](https://github.com/sorane-dev/moji/releases/tag/bunsen-v0.13.0) ・ [オンラインの組見本](https://moji.sorane.dev/bunsen/) ・ [WindowsとmacOSでの書体選択](scripts/glyph_lab/FAMILIES.md#osでの書体選択と印刷) ・ [1つの書体名で使う設定とローカル当用版](scripts/glyph_lab/FALLBACK.md)
 
