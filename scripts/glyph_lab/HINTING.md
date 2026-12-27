@@ -279,3 +279,12 @@ python "$lab/arc_browser_text.py" "$C" "$S" duo-webkit.json --engine webkit
 v0.12.0のフォントZIPの `QA/weight.json` に広域版の位置別・しきい値別集計、編集用ソースの `QA/duo-weight.json` と `QA/duo-chromium.json`、`QA/duo-firefox.json`、`QA/duo-webkit.json`、`QA/duo-pango.json` にDuoの追加測定を収録しています。
 
 [実寸の比較見本を開く](https://github.com/sorane-dev/moji/blob/bunsen-v0.12.0/scripts/glyph_lab/samples/bunsen-duo-hinting.png)。1画素をディスプレイの1画素で表示して見比べてください。上段は同じ文章、下段は「博」の異体字の最大濃度差です。
+
+## 後処理パイプライン（`bunsen_enhance.py`）による改善
+
+v0.14.0 以降の強化後処理（[bunsen_enhance.py](bunsen_enhance.py)）では、画面版の可変ウェイト追従と小サイズ異体字の識別性を保ちつつ、以下の改善を行っています。
+
+- **画面版の `cvar` 導入と墨量逆転ゼロ化**: MJ 面の `cvt` ステム幅（`4..102`）を `wght 300..700` に連動させる `cvar` テーブルを追加し、16px・24px でウェイト増加時に 2% 超の墨量減少を起こしていたグリフ（MJ 203 件・GJ 13 件）のヒント命令を選択的に解除して **墨量逆転 0 件** を達成しました。
+- **小サイズ異体字の識別回復**: 12px/14px で全画素一致していた 4 組（「博」「直」「𩙺」「𮓜」）および 16px 二値化で同形化していた 80 組（計 `165` グリフ）のヒント命令を解除し、12px/14px 全画素一致を **0 件**、16px 二値化同形ペアを `97 → 17` 組へ削減しました。
+- **`gasp` 近代化・輪郭/組版強化**: 画面版の `gasp` を `{8: 2, 16: 15, 65535: 15}` に更新し、通常版・画面版共通で微小スパイク修復、`wght > 400` の密集漢字アパーチャ保護、欧文 `HVAR`（`712` 字）、`GPOS` `chws`/`vchw`/`kern`（和文約物×欧文を含む `9,132` ペア）を追加しています。
+

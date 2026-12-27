@@ -665,6 +665,41 @@ pub fn collect_gpos_spec(
                 }
             }
         }
+
+        // Conservative CJK yakumono <-> Latin optical adjustments (matches Bunsen Duo).
+        if let Some(ref chws) = spec.chws_classes {
+            let cjk_latin_kern = -((0.06 * upem).round() as i16);
+            if cjk_latin_kern != 0 {
+                let mut latin_names: Vec<String> = Vec::new();
+                for p in &profiles {
+                    if p.ch.is_ascii_alphabetic() {
+                        latin_names.push(p.name.clone());
+                        if let Some(accs) = base_to_accented.get(&p.ch) {
+                            latin_names.extend(accs.iter().cloned());
+                        }
+                    }
+                }
+                for (yak_name, cls_id) in &chws.class1_glyphs {
+                    if *cls_id == 1 {
+                        for lat in &latin_names {
+                            spec.kern_pairs.push(PairPosAdjustment::first_only(
+                                yak_name.clone(),
+                                lat.clone(),
+                                GposValue::x_advance(cjk_latin_kern),
+                            ));
+                        }
+                    } else if *cls_id == 2 {
+                        for lat in &latin_names {
+                            spec.kern_pairs.push(PairPosAdjustment::first_only(
+                                lat.clone(),
+                                yak_name.clone(),
+                                GposValue::x_advance(cjk_latin_kern),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     spec
@@ -1032,6 +1067,14 @@ mod tests {
         assert!(
             lookup_kern(&spec, "slash", "slash").is_none(),
             "self-pair // must not be kerned"
+        );
+        assert!(
+            lookup_kern(&spec, "u301d", "Aacute").is_some_and(|v| v < 0),
+            "expected CJK open yakumono + Latin kern"
+        );
+        assert!(
+            lookup_kern(&spec, "Aacute", "u301e").is_some_and(|v| v < 0),
+            "expected Latin + CJK close yakumono kern"
         );
     }
 }

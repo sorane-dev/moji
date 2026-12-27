@@ -205,7 +205,12 @@ def scan_ink_drop_gids(
     return out
 
 
-def scan_ivs_hint_collisions(ttf_path: Path, font: TTFont, ppems=(12, 14)) -> set[int]:
+def scan_ivs_hint_collisions(
+    ttf_path: Path,
+    font: TTFont,
+    ppems=(12, 14),
+    binary_ppems=(16,),
+) -> set[int]:
     cmap = font.getBestCmap()
     uvs_tables = [t for t in font["cmap"].tables if t.format == 14]
     if not uvs_tables:
@@ -232,6 +237,9 @@ def scan_ivs_hint_collisions(ttf_path: Path, font: TTFont, ppems=(12, 14)) -> se
         bm = face.glyph.bitmap
         return (bm.width, bm.rows, face.glyph.bitmap_left, face.glyph.bitmap_top, bytes(bm.buffer))
 
+    def to_binary(bm_tuple):
+        return (*bm_tuple[:4], bytes(1 if x >= 128 else 0 for x in bm_tuple[4]))
+
     f_def = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_TARGET_NORMAL
     f_noh = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING
 
@@ -240,6 +248,18 @@ def scan_ivs_hint_collisions(ttf_path: Path, font: TTFont, ppems=(12, 14)) -> se
         for gids in multi_groups.values():
             b_def = {g: render(g, f_def) for g in gids}
             b_noh = {g: render(g, f_noh) for g in gids}
+            for i in range(len(gids)):
+                for j in range(i + 1, len(gids)):
+                    g1, g2 = gids[i], gids[j]
+                    if b_def[g1] == b_def[g2] and b_noh[g1] != b_noh[g2]:
+                        colliding_gids.add(g1)
+                        colliding_gids.add(g2)
+
+    for ppem in binary_ppems:
+        face.set_pixel_sizes(0, ppem)
+        for gids in multi_groups.values():
+            b_def = {g: to_binary(render(g, f_def)) for g in gids}
+            b_noh = {g: to_binary(render(g, f_noh)) for g in gids}
             for i in range(len(gids)):
                 for j in range(i + 1, len(gids)):
                     g1, g2 = gids[i], gids[j]
@@ -874,11 +894,32 @@ def build_latin_hvar(font: TTFont) -> dict[str, int]:
     return {"hvar_glyphs": adjusted}
 
 
+def update_version_metadata(font: TTFont, version_str: str) -> None:
+    """Update name ID 5 (Version) and head.fontRevision when version_str is given."""
+    import re
+    if "name" in font:
+        for rec in font["name"].names:
+            if rec.nameID == 5:
+                rec.string = version_str
+    m = re.search(r"(\d+\.\d+)", version_str)
+    if m and "head" in font:
+        font["head"].fontRevision = float(m.group(1))
+
+
+def modernize_screen_gasp(font: TTFont) -> bool:
+    """Enable gridfit + grayscale + symmetric smoothing for 9..16px and >16px."""
+    if "gasp" not in font:
+        return False
+    font["gasp"].gaspRange = {8: 2, 16: 15, 65535: 15}
+    return True
+
+
 def process_otc(
     src_otc: Path,
     dst_otc: Path,
     is_screen: bool,
     woff2_dir: Path | None = None,
+    version_str: str | None = None,
 ) -> dict:
     summary = {"input": str(src_otc), "output": str(dst_otc), "is_screen": is_screen}
     with TemporaryDirectory() as tmpdir:
@@ -888,6 +929,8 @@ def process_otc(
 
         # MJ face
         mj_font = TTFont(mj_path)
+        if version_str:
+            update_version_metadata(mj_font, version_str)
         summary["mj_spikes"] = repair_micro_spikes(mj_font)
         summary["mj_dense_bold"] = protect_dense_bold_apertures(mj_font)
         summary["mj_hvar"] = build_latin_hvar(mj_font)
@@ -896,16 +939,20 @@ def process_otc(
 
         # GJ face common outline/gvar improvements
         gj_font = TTFont(gj_path)
+        if version_str:
+            update_version_metadata(gj_font, version_str)
         summary["gj_spikes"] = repair_micro_spikes(gj_font)
         summary["gj_dense_bold"] = protect_dense_bold_apertures(gj_font)
 
         if is_screen:
             summary["cvar_added"] = build_mj_cvar(mj_font)
+            summary["mj_gasp_updated"] = modernize_screen_gasp(mj_font)
+            summary["gj_gasp_updated"] = modernize_screen_gasp(gj_font)
             mj_tmp = tmp / "mj_stage1.ttf"
             mj_font.save(mj_tmp)
 
             drops_mj = scan_ink_drop_gids(mj_tmp, (16, 24))
-            ivs_gids = scan_ivs_hint_collisions(mj_tmp, mj_font, (12, 14))
+            ivs_gids = scan_ivs_hint_collisions(mj_tmp, mj_font, (12, 14), binary_ppems=(16,))
             bad_mj = set(drops_mj[16]) | set(drops_mj[24]) | ivs_gids
             cleared_mj = clear_glyph_hints(mj_font, bad_mj)
             mj_font.save(mj_path)
@@ -968,10 +1015,17 @@ def main() -> None:
     p.add_argument("output_otc", type=Path)
     p.add_argument("--screen", action="store_true", help="Apply Screen hinting & cvar fixes")
     p.add_argument("--woff2-dir", type=Path, help="Optional directory to emit MJ/GJ .woff2 files")
+    p.add_argument("--version-str", type=str, help="Optional version string (e.g. 'Version 0.15.0')")
     p.add_argument("--report", type=Path, help="Optional JSON report path")
     args = p.parse_args()
 
-    res = process_otc(args.input_otc, args.output_otc, is_screen=args.screen, woff2_dir=args.woff2_dir)
+    res = process_otc(
+        args.input_otc,
+        args.output_otc,
+        is_screen=args.screen,
+        woff2_dir=args.woff2_dir,
+        version_str=args.version_str,
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
