@@ -1,0 +1,116 @@
+name: Build & Publish Bunsen Mincho Duo Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g., 0.21.0)'
+        required: true
+        default: '0.21.0'
+        type: string
+      latest:
+        description: 'Mark release as Latest'
+        required: true
+        default: true
+        type: boolean
+      prerelease:
+        description: 'Mark release as pre-release'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release-duo:
+    name: Build, Verify & Publish Bunsen Mincho Duo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Python font dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install fonttools==4.69.1 freetype-py==2.5.1 uharfbuzz==0.57.0 numpy brotli
+
+      - name: Download v0.14.0 Duo base archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/v014"
+          gh release download bunsen-v0.14.0 \
+            -p "BunsenMincho-v0.14.0.zip" \
+            -p "BunsenMinchoScreen-v0.14.0.zip" \
+            -D "$RUNNER_TEMP/v014"
+          unzip -q "$RUNNER_TEMP/v014/BunsenMincho-v0.14.0.zip" -d "$RUNNER_TEMP/v014/compact"
+          unzip -q "$RUNNER_TEMP/v014/BunsenMinchoScreen-v0.14.0.zip" -d "$RUNNER_TEMP/v014/screen"
+
+      - name: Build enhanced Duo release ZIPs
+        run: |
+          PYTHONPATH=scripts/glyph_lab python3 scripts/glyph_lab/package_duo_v021.py \
+            "$RUNNER_TEMP/v014/compact/BunsenMincho-v0.14.0" \
+            "$RUNNER_TEMP/v014/screen/BunsenMinchoScreen-v0.14.0" \
+            "$RUNNER_TEMP/dist" \
+            --version "${{ inputs.version }}"
+
+      - name: Verify checksums and enhancement test suite
+        run: |
+          ver="${{ inputs.version }}"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS.txt)
+          mkdir -p "$RUNNER_TEMP/verify"
+          unzip -q "$RUNNER_TEMP/dist/BunsenMincho-v${ver}.zip" -d "$RUNNER_TEMP/verify"
+          unzip -q "$RUNNER_TEMP/dist/BunsenMinchoScreen-v${ver}.zip" -d "$RUNNER_TEMP/verify"
+          (cd "$RUNNER_TEMP/verify/BunsenMincho-v${ver}" && sha256sum -c SHA256SUMS.txt >/dev/null)
+          (cd "$RUNNER_TEMP/verify/BunsenMinchoScreen-v${ver}" && sha256sum -c SHA256SUMS.txt >/dev/null)
+          BUNSEN_ENH_COMPACT="$RUNNER_TEMP/verify/BunsenMincho-v${ver}/BunsenMincho-VF.otc" \
+          BUNSEN_ENH_SCREEN="$RUNNER_TEMP/verify/BunsenMinchoScreen-v${ver}/BunsenMinchoScreen-VF.otc" \
+            python3 -m unittest scripts/glyph_lab/test_bunsen_enhance.py -v
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="${{ inputs.version }}"
+          tag="bunsen-v${ver}"
+          dist="$RUNNER_TEMP/dist"
+          {
+            echo "文選明朝（Duo: 通常版・画面版）の品質強化リリースです。"
+            echo ""
+            echo "### v0.14.0 からの主な変更点"
+            echo "- **画面版ヒンティングの可変ウェイト追従**: MJ面に \`cvar\` テーブルを追加し、16px/24px でウェイト増加時に墨量逆転を起こしていたグリフ（MJ 203件・GJ 13件）のヒントを選択的に解除して **墨量逆転 0 件** を達成。"
+            echo "- **小サイズ異体字の識別性保護**: 12px/14px で全画素一致していた 4 組（「博」「直」「𩙺」「𮓜」）および 16px 二値化で同形化していた 80 組のヒントを解除し、12px/14px 全画素一致 **0 件**、16px 二値化同形 **\`97 → 17\` 組** へ改善。"
+            echo "- **\`gasp\` テーブル近代化**: 画面版 \`gasp\` を \`{8: 2, 16: 15, 65535: 15}\` へ更新。"
+            echo "- **アウトライン・可変バランス強化**: 微小折り返しスパイク修復（MJ 56字 / GJ 54字）および太字側（\`wght > 400\`）の密集漢字アパーチャ保護（MJ 11,319字 / GJ 1,949字）。"
+            echo "- **欧文 \`HVAR\` テーブル追加**: プロポーショナル欧文・記号 712 字の送り幅をウェイトに連動。"
+            echo "- **OpenType \`GPOS\` 拡充**: 連続約物半角詰め \`chws\`（37字）/ \`vchw\`（31字）および欧文・和文約物×欧文カーニング \`kern\`（9,132ペア）を追加。"
+            echo "- **v0.14.0 の文字収録を維持**: JIS X 0213:2004 既定字形（122件）、\`GSUB jp90\`（160組）、後方互換 PUP（MJ 10,209字 / 結合 202字 / GJ 9,420字）、Moji_Joho IVS（11,482件）をすべて保持。"
+            echo ""
+            echo "### SHA-256"
+            echo '```'
+            cat "$dist/SHA256SUMS.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/RELEASE-NOTES.md"
+
+          flags=(--target "$GITHUB_SHA" --title "文選明朝 v${ver}" --notes-file "$RUNNER_TEMP/RELEASE-NOTES.md")
+          if [[ "${{ inputs.latest }}" == "true" ]]; then
+            flags+=(--latest)
+          else
+            flags+=(--latest=false)
+          fi
+          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+            flags+=(--prerelease)
+          fi
+
+          gh release create "$tag" \
+            "${flags[@]}" \
+            "$dist/BunsenMincho-v${ver}.zip" \
+            "$dist/BunsenMinchoScreen-v${ver}.zip" \
+            "$dist/SHA256SUMS.txt"
