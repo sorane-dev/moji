@@ -2,16 +2,197 @@
 
 from __future__ import annotations
 
+import importlib.util
+import math
 import os
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 
-import freetype
-from fontTools.ttLib import TTCollection
-import uharfbuzz as uhb
+LAB_DIR = Path(__file__).resolve().parent
+if str(LAB_DIR) not in sys.path:
+    sys.path.insert(0, str(LAB_DIR))
+
+HAS_ENHANCE_DEPS = all(
+    importlib.util.find_spec(m) is not None for m in ("fontTools", "freetype", "uharfbuzz")
+)
+
+if HAS_ENHANCE_DEPS:
+    import freetype
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.ttLib import TTCollection, TTFont, newTable
+    from fontTools.ttLib.tables import otTables
+    from fontTools.ttLib.tables.TupleVariation import TupleVariation
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+    import uharfbuzz as uhb
+
+    import bunsen_enhance as be
 
 COMPACT_ENH = Path(os.environ.get("BUNSEN_ENH_COMPACT", "work/v0.14.0/BunsenMincho-enhanced-VF.otc"))
 SCREEN_ENH = Path(os.environ.get("BUNSEN_ENH_SCREEN", "work/v0.14.0/BunsenMinchoScreen-enhanced-VF.otc"))
+
+
+def _build_synthetic_vf(path: Path) -> None:
+    fb = FontBuilder(2048, isTTF=True)
+    fb.setupGlyphOrder([".notdef", "A", "V", "uni300C", "uni300D", "dense"])
+    fb.setupCharacterMap({
+        0x0041: "A",
+        0x0056: "V",
+        0x300C: "uni300C",
+        0x300D: "uni300D",
+        0x9B31: "dense",
+    })
+    fb.setupGlyf({
+        ".notdef": Glyph(),
+        "A": _rect_glyph([(200, 20), (600, 1464), (1000, 20), (850, 20), (600, 1100), (350, 20)]),
+        "V": _rect_glyph([(100, 1464), (500, 20), (900, 1464), (750, 1464), (500, 350), (250, 1464)]),
+        # Opening bracket with >0.48*2048 left blank (xMin=1100)
+        "uni300C": _rect_glyph([(1100, 800), (1100, 1400), (1800, 1400), (1800, 1250), (1250, 1250), (1250, 800)]),
+        # Closing bracket with >0.48*2048 right blank (xMax=900)
+        "uni300D": _rect_glyph([(200, 200), (200, 350), (750, 350), (750, 800), (900, 800), (900, 200)]),
+        # Dense glyph: 8 contours, 160 points, with a micro-spike on contour 0
+        "dense": _dense_glyph_with_spike(),
+    })
+    fb.setupHorizontalMetrics({
+        ".notdef": (2048, 0),
+        "A": (1200, 200),
+        "V": (1000, 100),
+        "uni300C": (2048, 1100),
+        "uni300D": (2048, 200),
+        "dense": (2048, 100),
+    })
+    fb.setupHorizontalHeader(ascent=1802, descent=-246)
+    fb.setupNameTable({"familyName": "SynBunsen", "styleName": "Regular"})
+    fb.setupOS2()
+    fb.setupPost()
+    fb.setupFvar([("wght", 300.0, 400.0, 700.0, "Weight")], [])
+
+    font = fb.font
+    gvar = newTable("gvar")
+    gvar.version = 1
+    gvar.variations = {}
+    for gn in ("A", "V", "uni300C", "uni300D", "dense"):
+        g = font["glyf"][gn]
+        n = len(g.coordinates)
+        d300 = [(-10, 0) if i % 2 == 0 else (10, 0) for i in range(n)] + [(0, 0)] * 4
+        d700 = [(20, 0) if i % 2 == 0 else (-20, 0) for i in range(n)] + [(0, 0)] * 4
+        if gn == "A":
+            # Make A widen in x by +40 at 700 and shrink by -20 at 300
+            d300 = [(10 if x < 600 else -10, 0) for (x, _y) in g.coordinates] + [(0, 0)] * 4
+            d700 = [(-20 if x < 600 else 20, 0) for (x, _y) in g.coordinates] + [(0, 0)] * 4
+        gvar.variations[gn] = [
+            TupleVariation({"wght": (-1.0, -1.0, 0.0)}, d300),
+            TupleVariation({"wght": (0.0, 1.0, 1.0)}, d700),
+        ]
+    font["gvar"] = gvar
+
+    # Minimal empty GPOS table with DFLT/hani ScriptList
+    gpos = newTable("GPOS")
+    gpos.table = otTables.GPOS()
+    gpos.table.Version = 0x00010000
+    sl = otTables.ScriptList()
+    sr = otTables.ScriptRecord()
+    sr.ScriptTag = "DFLT"
+    sr.Script = otTables.Script()
+    sr.Script.DefaultLangSys = otTables.LangSys()
+    sr.Script.DefaultLangSys.LookupOrder = None
+    sr.Script.DefaultLangSys.ReqFeatureIndex = 0xFFFF
+    sr.Script.DefaultLangSys.FeatureIndex = []
+    sr.Script.DefaultLangSys.FeatureCount = 0
+    sr.Script.LangSysRecord = []
+    sr.Script.LangSysCount = 0
+    sl.ScriptRecord = [sr]
+    sl.ScriptCount = 1
+    gpos.table.ScriptList = sl
+    gpos.table.FeatureList = otTables.FeatureList()
+    gpos.table.FeatureList.FeatureRecord = []
+    gpos.table.FeatureList.FeatureCount = 0
+    gpos.table.LookupList = otTables.LookupList()
+    gpos.table.LookupList.Lookup = []
+    gpos.table.LookupList.LookupCount = 0
+    font["GPOS"] = gpos
+    font.save(path)
+
+
+def _rect_glyph(pts: list[tuple[int, int]]) -> Glyph:
+    from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates, ttProgram
+    g = Glyph()
+    g.numberOfContours = 1
+    g.coordinates = GlyphCoordinates(pts)
+    g.flags = bytearray([1] * len(pts))
+    g.endPtsOfContours = [len(pts) - 1]
+    g.program = ttProgram.Program()
+    g.program.fromBytecode(b"")
+    return g
+
+
+def _dense_glyph_with_spike() -> Glyph:
+    from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates, ttProgram
+    pts = []
+    ends = []
+    for c in range(9):
+        y0 = 100 + c * 140
+        if c == 0:
+            # 20 points with a 4-unit reversal spike at index 1..2
+            contour = [(100, y0), (200, y0), (196, y0), (300, y0), (400, y0), (500, y0), (600, y0), (700, y0), (800, y0), (900, y0),
+                       (900, y0 + 60), (800, y0 + 60), (700, y0 + 60), (600, y0 + 60), (500, y0 + 60), (400, y0 + 60), (300, y0 + 60), (200, y0 + 60), (150, y0 + 60), (100, y0 + 60)]
+        else:
+            contour = [(100 + i * 80, y0) for i in range(10)] + [(820 - i * 80, y0 + 60) for i in range(10)]
+        pts.extend(contour)
+        ends.append(len(pts) - 1)
+    g = Glyph()
+    g.numberOfContours = 9
+    g.coordinates = GlyphCoordinates(pts)
+    g.flags = bytearray([1] * len(pts))
+    g.endPtsOfContours = ends
+    g.program = ttProgram.Program()
+    g.program.fromBytecode(b"")
+    return g
+
+
+@unittest.skipUnless(HAS_ENHANCE_DEPS, "fontTools/freetype/uharfbuzz not installed")
+class TestSyntheticEnhancements(unittest.TestCase):
+    def test_synthetic_pipeline(self):
+        with TemporaryDirectory() as td:
+            src = Path(td) / "syn.ttf"
+            dst = Path(td) / "syn_out.ttf"
+            _build_synthetic_vf(src)
+            font = TTFont(src)
+
+            sp = be.repair_micro_spikes(font)
+            self.assertGreaterEqual(sp["fixed_glyphs"], 1)
+
+            dn = be.protect_dense_bold_apertures(font)
+            self.assertEqual(dn["attenuated_glyphs"], 1)
+
+            hv = be.build_latin_hvar(font)
+            self.assertGreaterEqual(hv["hvar_glyphs"], 1)
+            self.assertIn("HVAR", font)
+
+            gp = be.enhance_gpos(font)
+            self.assertEqual(gp["chws_glyphs"], 2)
+            self.assertGreater(gp["kern_pairs"], 0)
+
+            font.save(dst)
+            reloaded = TTFont(dst)
+            self.assertIn("HVAR", reloaded)
+
+            blob = uhb.Blob.from_file_path(str(dst))
+            face = uhb.Face(blob, 0)
+            f400 = uhb.Font(face)
+            f400.set_variations({"wght": 400.0})
+            f700 = uhb.Font(face)
+            f700.set_variations({"wght": 700.0})
+
+            def shape_a(fnt):
+                b = uhb.Buffer()
+                b.add_str("A")
+                b.guess_segment_properties()
+                uhb.shape(fnt, b, {})
+                return b.glyph_positions[0].x_advance
+
+            self.assertGreater(shape_a(f700), shape_a(f400))
 
 
 def _hb_shape(otc_path: Path, text: str, direction: str = "ltr", features: dict[str, bool] | None = None, face_index: int = 0):
@@ -28,7 +209,7 @@ def _hb_shape(otc_path: Path, text: str, direction: str = "ltr", features: dict[
     return [(info.codepoint, pos.x_advance, pos.y_advance, pos.x_offset, pos.y_offset) for info, pos in zip(buf.glyph_infos, buf.glyph_positions)]
 
 
-@unittest.skipUnless(COMPACT_ENH.exists(), f"Missing {COMPACT_ENH}")
+@unittest.skipUnless(HAS_ENHANCE_DEPS and COMPACT_ENH.exists(), f"Missing deps or {COMPACT_ENH}")
 class TestCompactEnhancements(unittest.TestCase):
     def test_chws_and_vchw(self):
         off_h = _hb_shape(COMPACT_ENH, "「『テスト』」、。", "ltr", {"chws": False})
@@ -131,7 +312,7 @@ class TestCompactEnhancements(unittest.TestCase):
         self.assertGreater(inks[-1], inks[0])
 
 
-@unittest.skipUnless(SCREEN_ENH.exists(), f"Missing {SCREEN_ENH}")
+@unittest.skipUnless(HAS_ENHANCE_DEPS and SCREEN_ENH.exists(), f"Missing deps or {SCREEN_ENH}")
 class TestScreenEnhancements(unittest.TestCase):
     def test_cvar_present(self):
         col = TTCollection(SCREEN_ENH)

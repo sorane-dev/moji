@@ -424,6 +424,19 @@ def build_local_toyo(
         if "GDEF" in mj and mj["GDEF"].table.GlyphClassDef is not None:
             mj_gdef_classes = mj["GDEF"].table.GlyphClassDef.classDefs
 
+        var_maps: list[tuple[dict[str, int], int]] = []
+        for tbl_tag, attr_names in (
+            ("HVAR", ("AdvWidthMap", "LsbMap", "RsbMap")),
+            ("VVAR", ("AdvHeightMap", "TsbMap", "BsbMap", "VOrgMap")),
+        ):
+            if tbl_tag in mj:
+                tbl = mj[tbl_tag].table
+                for attr in attr_names:
+                    vmap = getattr(tbl, attr, None)
+                    if vmap is not None and hasattr(vmap, "mapping"):
+                        zero_val = vmap.mapping.get(".notdef", 0)
+                        var_maps.append((vmap.mapping, zero_val))
+
         used_names = set(mj_glyph_order)
         for old_name, cps in gj_items:
             new_name = f"gj_{cps[0]:06X}"
@@ -451,6 +464,9 @@ def build_local_toyo(
 
             if mj_gdef_classes is not None:
                 mj_gdef_classes[new_name] = 1
+
+            for mapping, zero_val in var_maps:
+                mapping[new_name] = zero_val
 
             mj_glyph_order.append(new_name)
 
