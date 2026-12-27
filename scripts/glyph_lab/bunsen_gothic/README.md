@@ -54,6 +54,13 @@ python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/open"
   --initial "$run/matched/epoch-004.bpk" --epochs 3 --lr 0.00017 --enclosed --boost 1.5
 ```
 
+角の丸まりに対する追加実験では `--corners --boost 1.5` を指定する。256pxのゴシック教師上の各頂点で四方に6×6pxの窓を取り、黒か白が一つの象限だけに偏るほど強く学習する。直線の途上はほぼ無反応になり、画端と交点の内角・外角を同時に扱える。`--separators`、`--enclosed`とは同時に使わない。
+
+```bash
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/corner" \
+  --initial "$run/matched/epoch-004.bpk" --epochs 3 --lr 0.00018 --corners --boost 1.5
+```
+
 ## かな
 
 `gothic_kana.py` は同音の大小・清濁・ひらがな・カタカナをまとめて分割する。今回の標準かな176字では学習139字、検証18字、評価19字となる。IPAmjの字形にIPAexゴシックを対にし、同じアフィン変換で1,024組に増やす。はみ出す変換は採らない。オプションの `--noto SERIF SANS` は訓練の4組に1組を同音の Noto のペアに替える。かな用の重みは漢字用と別々に評価する。

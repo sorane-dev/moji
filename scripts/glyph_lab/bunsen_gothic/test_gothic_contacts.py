@@ -68,6 +68,22 @@ class ViewTests(unittest.TestCase):
 
 
 class ContactTests(unittest.TestCase):
+    def test_weight_both_polarities_of_a_right_angle(self):
+        box = np.zeros((256, 256), np.uint8)
+        box[60:132, 77:166] = 255
+        field = training.right_angles(box)
+        for x in (77, 166):
+            for y in (60, 132):
+                self.assertGreater(field[y, x], 220)
+        self.assertEqual(field[60, 110], 0)
+        self.assertEqual(field[100, 77], 0)
+        self.assertFalse(training.right_angles(np.zeros_like(box)).any())
+        np.testing.assert_allclose(training.right_angles(255 - box), field, atol=2)
+        with self.assertRaisesRegex(ValueError, "positive boost"):
+            training.train(None, None, None, corners=True)
+        with self.assertRaisesRegex(ValueError, "single emphasis"):
+            training.train(None, None, None, corners=True, enclosed=True, boost=1)
+
     def test_emphasis_needs_two_close_substantial_components(self):
         a = strokes()
         field = contacts.emphasis(a)

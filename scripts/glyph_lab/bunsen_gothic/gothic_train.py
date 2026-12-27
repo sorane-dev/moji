@@ -79,6 +79,34 @@ def enclosures(target):
     return cv2.GaussianBlur(weight, (9, 9), 1.6)
 
 
+def right_angles(target):
+    """Identify inner and outer right angles in the Gothic teacher at 256px.
+
+    Compare four disjoint 6px squares at each possible vertex. A single dark
+    (or light) quadrant should stand out from *all* three others. Uniform
+    edges and symmetrical junctions have no response.
+    """
+    k = 6
+    cells = cv2.boxFilter(
+        cv2.copyMakeBorder(target, k, k, k, k, cv2.BORDER_REPLICATE),
+        -1,
+        (k, k),
+        anchor=(0, 0),
+    )
+    n, m = target.shape
+    a, b, c, d = (cells[y : y + n, x : x + m] for y in (0, k) for x in (0, k))
+    high, low = cv2.max(a, b), cv2.min(a, b)
+    other, rest = cv2.max(c, d), cv2.min(c, d)
+    peak = cv2.max(high, other)
+    runner_up = cv2.max(cv2.min(high, other), cv2.max(low, rest))
+    valley = cv2.min(low, rest)
+    second = cv2.min(cv2.max(low, rest), cv2.min(high, other))
+    response = cv2.max(peak - runner_up, second - valley)
+    response = cv2.convertScaleAbs(cv2.subtract(response, 105), alpha=255 / 150)
+    patch = cv2.dilate(response, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    return cv2.GaussianBlur(patch, (9, 9), 1.6)
+
+
 def train(
     data,
     initial,
@@ -93,11 +121,21 @@ def train(
     seed=133,
     enclosed=False,
     separators=False,
+    corners=False,
     wide=False,
 ):
-    if enclosed and separators:
+    policies = [
+        (name, func)
+        for enabled, name, func in (
+            (enclosed, "enclosed", enclosures),
+            (separators, "separators", emphasis),
+            (corners, "corners", right_angles),
+        )
+        if enabled
+    ]
+    if len(policies) > 1:
         raise ValueError("Choose a single emphasis policy")
-    if (enclosed or separators) and not boost:
+    if policies and not boost:
         raise ValueError("Targeted emphasis needs a positive boost")
     if not (1 <= epochs <= 999 and 0 < lr <= 1 and math.isfinite(boost) and boost >= 0):
         raise ValueError(
@@ -149,10 +187,7 @@ def train(
         "count": len(rows),
     }
     if boost:
-        run["policy"] = (
-            "separators" if separators else "enclosed" if enclosed else "narrow"
-        )
-        emphasize = emphasis if separators else enclosures if enclosed else gaps
+        run["policy"], emphasize = policies[0] if policies else ("narrow", gaps)
         dest = out / "emphasis.raw"
         with dest.open("xb") as stream:
             for image in masks(path / "target.raw"):
@@ -200,6 +235,11 @@ def main():
         help="Extra weight for narrow strokes and gaps",
     )
     policy = p.add_mutually_exclusive_group()
+    policy.add_argument(
+        "--corners",
+        action="store_true",
+        help="With --boost, weight inner and outer right angles in the Gothic teacher",
+    )
     policy.add_argument(
         "--separators",
         action="store_true",
