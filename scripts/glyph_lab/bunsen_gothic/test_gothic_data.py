@@ -73,6 +73,23 @@ class DataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "partition"):
                 training.read_split(root, "train")
 
+    def test_enclosed_weight_is_local_and_requires_boost(self):
+        a = np.zeros((256, 256), np.uint8)
+        a[10:220, 10:220] = 255
+        a[20:30, 60:70] = 0
+        a[100:170, 120:190] = 0
+        a[60:70, 0:80] = 0
+        a[180:182, 40:42] = 0
+        field = training.enclosures(a)
+        self.assertEqual(field.dtype, np.uint8)
+        self.assertGreater(field[25, 65], 230)
+        self.assertGreater(field[32, 65], 50)
+        self.assertEqual(field[65, 65], 0)
+        self.assertEqual(field[125, 150], 0)
+        self.assertEqual(field[180, 40], 0)
+        with self.assertRaisesRegex(ValueError, "positive boost"):
+            training.train(None, None, None, enclosed=True)
+
     def test_emphasis_keeps_both_colours(self):
         a = np.zeros((256, 256), np.uint8)
         a[50:200, 50:200] = 255

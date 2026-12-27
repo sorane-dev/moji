@@ -98,7 +98,7 @@ def label_qa(font, index):
             1: family,
             3: f"QA;MOJI;{prefix}-Regular",
             4: family + " Regular",
-            5: item.toUnicode() + "; QA",
+            5: item.toUnicode().removesuffix("; QA") + "; QA",
             6: prefix + "-Regular",
             16: family,
             21: family,

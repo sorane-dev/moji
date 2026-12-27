@@ -13,8 +13,10 @@ import numpy as np
 
 if __package__:
     from .gothic_data import ROOT, digest, kana_family, save, split
+    from .gothic_quality import components
 else:
     from gothic_data import ROOT, digest, kana_family, save, split
+    from gothic_quality import components
 
 BASE = ROOT / "sources/models/Bunsen-Models-v0.10.0/lab2/quad/epoch-012.bpk"
 TRANSFER = Path("target/release/examples/glyph_transfer")
@@ -61,6 +63,20 @@ def gaps(target):
     return cv2.GaussianBlur(cv2.max(dots, white), (5, 5), 1.0)
 
 
+def enclosures(target):
+    """Give small enclosed counters and the strokes around them extra weight."""
+    labels, area = components(target, True)
+    if not len(area):
+        return np.zeros_like(target)
+    scale = np.clip((1000.0 - area) / 700.0, 0, 1) * (area >= 25)
+    value = np.r_[0, 255 * scale].astype(np.uint8)[labels]
+    if not value.any():
+        return value
+    rim = cv2.dilate(value, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)))
+    weight = cv2.addWeighted(value, 0.54, rim, 0.46, 0)
+    return cv2.GaussianBlur(weight, (9, 9), 1.6)
+
+
 def train(
     data,
     initial,
@@ -73,7 +89,10 @@ def train(
     lr=0.0005,
     boost=0.0,
     seed=133,
+    enclosed=False,
 ):
+    if enclosed and not boost:
+        raise ValueError("Enclosed-counter emphasis needs a positive boost")
     if not (1 <= epochs <= 999 and 0 < lr <= 1 and math.isfinite(boost) and boost >= 0):
         raise ValueError(
             "Expected 1..999 epochs, a positive learning rate and nonnegative boost"
@@ -122,10 +141,12 @@ def train(
         "count": len(rows),
     }
     if boost:
+        run["policy"] = "enclosed" if enclosed else "narrow"
+        emphasize = enclosures if enclosed else gaps
         dest = out / "emphasis.raw"
         with dest.open("xb") as stream:
             for image in masks(path / "target.raw"):
-                gaps(image).tofile(stream)
+                emphasize(image).tofile(stream)
         run["emphasis"] = digest(dest)
         args.extend(["--emphasis", str(dest), "--boost", str(boost)])
     run["arguments"] = args
@@ -158,6 +179,11 @@ def main():
         type=float,
         default=0.0,
         help="Extra weight for narrow strokes and gaps",
+    )
+    p.add_argument(
+        "--enclosed",
+        action="store_true",
+        help="With --boost, weight small enclosed counters and their surrounding strokes",
     )
     cv2.setNumThreads(1)
     train(**vars(p.parse_args()))

@@ -46,22 +46,64 @@ class Enclosures:
         self.y, self.x = np.nonzero(remapped)
         self.ids = remapped[self.y, self.x] - 1
 
-    def measure(self, labels, baseline, ratio):
-        if not self.count:
-            return (0, 0)
-        # The reference and target have the same origin in fractional em units.
-        # In particular a 32px baseline at y=29 differs from 226/8 by 0.75px.
-        y = (self.y - self.baseline) // ratio + baseline
-        in_bounds = (y >= 0) & (y < labels.shape[0])
-        targets = labels[y[in_bounds], self.x[in_bounds] // ratio]
+    def projected(self, labels, x, y):
+        use = (x >= 0) & (y >= 0) & (x < labels.shape[1]) & (y < labels.shape[0])
+        targets = labels[y[use], x[use]]
         n = int(targets.max(initial=0)) + 1
         if n == 1:
-            return self.count, 0
-        bins = np.bincount(self.ids[in_bounds] * n + targets, minlength=self.count * n)
+            return np.zeros(self.count, dtype=np.int32)
+        bins = np.bincount(self.ids[use] * n + targets, minlength=self.count * n)
         overlaps = bins.reshape(self.count, n)[:, 1:]
         matches = overlaps.argmax(axis=1)
         ok = overlaps[np.arange(self.count), matches] >= 0.18 * self.areas
-        return int((~ok).sum()), int(ok.sum() - len(np.unique(matches[ok])))
+        return np.where(ok, matches + 1, 0)
+
+    def measure(self, labels, baseline, ratio):
+        if not self.count:
+            return (0, 0)
+        # A 32px baseline at y=29 differs from 226/8 by 0.75px.
+        y = (self.y - self.baseline) // ratio + baseline
+        return changes(self.projected(labels, self.x // ratio, y))
+
+    def match(self, labels, baseline, size, dx=0, dy=0):
+        """Compare a 256px reference with 64px padding at an arbitrary text size.
+        dx and dy are the FreeType 26.6 offsets at the small size, y pointing up.
+        """
+        if not self.count:
+            return np.empty(0, dtype=np.int32)
+        x = ((self.x * 2 + 1 - 2 * PAD) * size + dx * 8) // 512 + size // 4
+        y = ((self.y * 2 + 1 - 2 * self.baseline) * size - dy * 8) // 512 + baseline
+        return self.projected(labels, x, y)
+
+    def region(self, affected):
+        field = np.zeros((256 + PAD * 2,) * 2, np.uint8)
+        if self.count:
+            field[self.y, self.x] = affected[self.ids] * 255
+        return field
+
+
+def changes(matches):
+    good = matches[matches > 0]
+    return len(matches) - len(good), len(good) - len(np.unique(good))
+
+
+def problem_areas(matches, merges_only=False):
+    merged = (np.bincount(matches)[matches] > 1) & (matches != 0)
+    return merged if merges_only else (matches == 0) | merged
+
+
+def observed(reference, face, gid, size, dx=0, dy=0):
+    if dx or dy:
+        face.set_transform(ft.Matrix(65536, 0, 0, 65536), ft.Vector(dx, dy))
+    try:
+        mask = render(face, gid, size, pad=size // 4)
+        labels, _ = components(mask, True)
+        return reference.match(
+            labels, round(face.size.ascender / 64) + size // 4, size, dx, dy
+        )
+    finally:
+        if dx or dy:
+            face.set_transform(ft.Matrix(65536, 0, 0, 65536), ft.Vector(0, 0))
 
 
 def instance(path, weight):

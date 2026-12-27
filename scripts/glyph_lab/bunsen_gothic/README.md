@@ -47,6 +47,13 @@ python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/focus
 - 再現時の IPAex は学習7,777、検証539、評価1,506字。Noto は学習7,777、検証512、評価512字。検証用で方式を選び、最終評価は選定後に行う。画像の形状・ダイジェスト・部首区分を学習前に再検査する。
 - 基礎モデルからの追加学習は256px、バッチ16、4エポック、初期学習率0.0005。縮小画像と局所の極値にも損失をかける。`--boost` は教師の細い画と狭い空白の画素に追加の重みを与える比較条件。重みを変えた実験間では訓練損失の数字を直接比較しない。
 
+狭い囲みだけの追加実験では `--enclosed --boost 1.5` を指定する。教師の白い4連結成分の面積が25〜300px²なら重みを最大とし、1,000px²まで線形に下げる。幅6pxの外側の画にも重みを付ける。IPAexの学習7,777字で3,189字、Notoの学習7,777字で3,133字が該当した。元のペアと訓練・検証の区分は変わらない。例として、後述の `matched` から3エポック追加するには次のように実行する。
+
+```bash
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/open" \
+  --initial "$run/matched/epoch-004.bpk" --epochs 3 --lr 0.00017 --enclosed --boost 1.5
+```
+
 ## かな
 
 `gothic_kana.py` は同音の大小・清濁・ひらがな・カタカナをまとめて分割する。今回の標準かな176字では学習139字、検証18字、評価19字となる。IPAmjの字形にIPAexゴシックを対にし、同じアフィン変換で1,024組に増やす。はみ出す変換は採らない。オプションの `--noto SERIF SANS` は訓練の4組に1組を同音の Noto のペアに替える。かな用の重みは漢字用と別々に評価する。
@@ -166,3 +173,25 @@ python "$lab/build_compare_subsets.py" --gothic "$font" \
 比較用の表示文字列は、実際に HarfBuzz が目的の GID を返す入力から選ぶ。既定字形の切替により従来の入力では別の字が出る場合に異体字セレクタを付ける。両書体のMJ面で共通の符号位置とIVSの対応、全体の字数を確認する。内部名が失われた明朝でも、未符号化の113字を元のGIDで指定する。比較用の私用符号を追加するのは分割ファイルの中だけ。
 
 分割後のGIDは書体によって異なる。保存したWOFF2を再度開き、分割前後の対応表を用いてMJ・GJの全行と `jp90` の切替をそれぞれ検証する。入力・生成コード・対象字・ライブラリの版・出力のハッシュが合う分割だけを再利用する。インデックスとフォントは同じ回のものを組み合わせる。
+
+## 本文サイズの局所補正
+
+`gothic_screen.py` の結果から該当するMJ字形を選ぶ。直前の合格版を別ファイルで保管し、次の処理に渡す。前述の変数のうち `font` がその合格版、`candidate` は対応する通常字形の予測と輪郭を保存した作業ディレクトリ。補正を終えたOTCについても全ウェイトと通常字形の再検査を行う。
+
+```bash
+python "$lab/gothic_optical.py" "$font" --regular "$candidate" \
+  --screen "$candidate/screen" --out "$candidate/openings"
+python "$lab/gothic_collection.py" "$font" --mj "$candidate/openings" \
+  --out "$candidate/openings.otc"
+python "$lab/gothic_screen.py" "$candidate/openings.otc" --base "$base" \
+  --out "$candidate/screen-2"
+python "$lab/gothic_optical.py" "$candidate/openings.otc" --regular "$candidate" \
+  --screen "$candidate/screen-2" --divide --out "$candidate/dividers"
+python "$lab/gothic_collection.py" "$candidate/openings.otc" --mj "$candidate/dividers" \
+  --out "$candidate/dividers.otc"
+```
+
+- 32・64pxで消えた囲みは原字と照合し、内部の白い領域だけを広げる案と、細字・太字で近くの点の動きだけを弱める案を比較する。IPAexの学習ペアで小さい囲みの面積比の中央値が約0.8だったため、白い領域を調整する基準を0.82とした。すべての囲みに同じ倍率を掛けない。
+- `--divide` は16pxで複数の囲みが1つになる字用。白い領域が十分ある場合に囲みの間の画を太らせる。左右の輪郭を狭める操作には上限を設ける。
+- 通常字形が元の予測マスクと原字の検査を引き続き通ること、300・400・700の各字形のIoUが処理前と比べ0.95以上で、黒量比が0.96〜1.03であることを要求する。16・32・64pxで消失・結合が1件でも増えた案は採らない。20・24・28・36・40・48・56・72pxと、6サイズで左右に21/64pxずらした表示も比較する。
+- 合格候補は再度可変フォントにして検査する。新規接触や消失を起こした補正はその字だけ棄却する。`review.json` は採用候補と最後の検査で落ちたGID、`edits.json` は適用するGIDとファイルのハッシュ。採用可能な字がない場合、ファイルを変更せずに終了する。検査対象の指定に `--limit` を使った場合は部分試験となる。
