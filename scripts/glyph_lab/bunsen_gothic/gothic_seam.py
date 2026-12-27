@@ -15,6 +15,7 @@ if __package__:
     from .gothic_projection import distance, sample
     from .gothic_refine import PROFILES
     from .gothic_repair import Entry, expanded
+    from .gothic_splice import retain
     from .gothic_strokes import Plan
 else:
     from gothic_crisp import compatible, safe_outline, transform
@@ -22,6 +23,7 @@ else:
     from gothic_projection import distance, sample
     from gothic_refine import PROFILES
     from gothic_repair import Entry, expanded
+    from gothic_splice import retain
     from gothic_strokes import Plan
 
 
@@ -122,6 +124,99 @@ def polish(entry, index):
             result = transform(entry, plan, use)
             if result and safe_outline(g, result.glyph):
                 return result
+    return None
+
+
+def wall_indices(points, flags, shifts):
+    """Keep a continuous straight wall where cutting left a small projecting tab."""
+    n = len(points)
+    if n < 6:
+        return None
+    tags = (np.asarray(flags) & 1) != 0
+    usable = tags[:-1] & tags[1:]
+    d = np.diff(points, axis=0)
+    choices = []
+    # v measures lateral excursions, u runs along the two supporting edges.
+    for v in (0, 1):
+        u = 1 - v
+        lines = np.flatnonzero(usable & (abs(d[:, u]) >= 8) & (abs(d[:, v]) <= 0.5))
+        for j in lines[lines <= 5]:
+            for i in lines[lines >= n - 7] + 1:
+                if not (3 <= i - j < n - 1) or d[j, u] * d[i - 1, u] <= 0:
+                    continue
+                sign = np.sign(d[j, u])
+                span = (points[j, u] - points[i, u]) * sign
+                if not 3 <= span <= 31:
+                    continue
+                if abs(points[j, v] - points[i, v]) > 0.85:
+                    continue
+                ids = np.r_[i:n, 0 : j + 1]
+                arc = points[ids]
+                dist = (arc[:, u] - points[i, u]) * sign
+                if (
+                    dist.min() < -1.0
+                    or dist.max() > span + 1.0
+                    or np.diff(dist).min() < -1.6
+                ):
+                    continue
+                slope = (points[j, v] - points[i, v]) / span
+                deviation = arc[:, v] - points[i, v] - slope * dist
+                # Clockwise TrueType exteriors have ink on the right.
+                outward = deviation * sign * (2 * v - 1)
+                if outward.min() < -0.35 or not 0.45 <= outward.max() <= 5.5:
+                    continue
+                activated = shifts[:, ids] / 8
+                moved = arc[None, :, :] + activated
+                if (
+                    np.max(abs(moved[:, 0, v] - moved[:, -1, v])) > 2.75
+                    or np.min((moved[:, -1, u] - moved[:, 0, u]) * sign) < 2
+                ):
+                    continue
+                if np.ptp(moved[:, :, v], axis=1).max() > 7:
+                    continue
+                # Each master must support the line on both sides as well.
+                supports = np.array([j, j + 1, i - 1, i])
+                adjacent = points[supports] + shifts[:, supports] / 8
+                slopes = adjacent[:, 1::2] - adjacent[:, ::2]
+                if (
+                    np.min(slopes[:, :, u] * sign) < 6
+                    or np.max(abs(slopes[:, :, v])) > 1.25
+                ):
+                    continue
+                distance = (moved[:, :, u] - moved[:, 0:1, u]) * sign
+                offsets = moved[:, :, v] - moved[:, 0:1, v]
+                outer = (
+                    (offsets - distance * (offsets[:, -1:] / distance[:, -1:]))
+                    * sign
+                    * (2 * v - 1)
+                )
+                if outer.min() < -0.5 or np.min(np.max(outer, axis=1)) < 0.25:
+                    continue
+                choices.append((len(ids), j, i))
+    if choices:
+        _, j, i = min(choices)
+        return np.arange(j, i + 1)
+    return None
+
+
+def trim_tabs(e, index):
+    """Only remove a projecting tab from one of the two new caps."""
+    g = e.glyph
+    xy = np.array(g.coordinates) / 8
+    flags = np.asarray(g.flags)
+    shifts = np.stack([expanded(g, tv) for tv in e.moves])
+    ids = [np.arange(sl.start, sl.stop) for sl in rings(g)]
+    changed = False
+    for k in (index, index + 1):
+        sl = ids[k]
+        cut = wall_indices(xy[sl], flags[sl], shifts[:, sl])
+        if cut is not None:
+            ids[k] = sl[cut]
+            changed = True
+    if changed:
+        x = retain(e, ids)
+        if safe_outline(g, x.glyph):
+            return x
     return None
 
 

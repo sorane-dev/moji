@@ -186,8 +186,63 @@ def evaluate(letter, font, guide, estimates, ref, choices):
     return best
 
 
+def same_grouping(a, b):
+    """Ignore labels assigned in a different scan order."""
+    return bool(
+        len(a)
+        and len(a) == len(b)
+        and a.all()
+        and b.all()
+        and np.array_equal(a[:, None] == a, b[:, None] == b)
+    )
+
+
+def trim(letter, font, guide, estimates, ref, choice):
+    """Refine a selected seam only. A trim cannot make an unqualified seam eligible."""
+    proposal, report = choice
+    new = seam.trim_tabs(proposal, report["ring"])
+    if not new:
+        return choice
+    faces = candidate_faces(font, [(0, proposal), (1, new)])
+    old = {w: render(faces[w], 1) for w in WEIGHTS}
+    trial = {w: render(faces[w], 2) for w in WEIGHTS}
+    if any(
+        not same_grouping(assign(ref, old[w]), assign(ref, trial[w]))
+        or soft_iou(old[w], trial[w]) < 0.995
+        for w in WEIGHTS
+    ):
+        return choice
+    before = np.asarray(report["after"])
+    after = style(trial[400])
+    # A cut often follows a remnant in the predicted bitmap. Permit a tiny
+    # difference from that bitmap only with a straighter, more even wall.
+    overlap = soft_iou(trial[400], guide)
+    if (
+        after[0] <= before[0]
+        or after[3] >= before[3]
+        or overlap < report["guide_iou"][1] - 0.003
+    ):
+        return choice
+    src = letter.original[64:-64, 64:-64]
+    base = {w: r[64:-64, 64:-64] for w, r in letter.base.items()}
+    if inspect(src, ref, base, trial, letter.target, estimates, *report["pair"]):
+        return choice
+    total, bad = screen(letter.ref, letter.fs, letter.gid, faces, 2, letter.cache)
+    if bad.any() or (total > 0).any():
+        return choice
+    return new, {
+        **report,
+        "trim": {
+            "guide_iou": overlap,
+            "after": after.tolist(),
+            "screen_delta": total.tolist(),
+            "removed": len(proposal.glyph.flags) - len(new.glyph.flags),
+        },
+    }
+
+
 def process(job):
-    proto, path, features, rows = job
+    proto, path, features, rows, trim_tabs = job
     mj, font, fs = fonts(proto, path)
     potential = []
     inputs = []
@@ -232,6 +287,10 @@ def process(job):
         count["considered"] += 1
         choice = evaluate(letter, font, guide, estimates, ref, options)
         if choice:
+            if trim_tabs:
+                choice = trim(letter, font, guide, estimates, ref, choice)
+                if "trim" in choice[1]:
+                    count["trimmed"] += 1
             rows.append((gid, choice))
     return rows, count
 
@@ -260,9 +319,11 @@ def version(args):
         ),
         "implementation": digest(Path(__file__)),
         "seam": digest(Path(seam.__file__)),
+        "trim_tabs": args.trim_tabs,
         "decisions": {
             name: digest(Path(__file__).with_name(f"gothic_{name}.py"))
             for name in (
+                "splice",
                 "projection",
                 "refine",
                 "crisp",
@@ -357,7 +418,7 @@ def run(args):
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for batch in batches(args, src, ids):
             jobs = (
-                (args.proto, args.font, args.corridors, group)
+                (args.proto, args.font, args.corridors, group, args.trim_tabs)
                 for group in itertools.batched(
                     ((*row, expected.pop(row[0])) for row in batch), 24
                 )
@@ -438,6 +499,11 @@ def main():
         help="Repeat the selection on accepted GIDs and verify the stored proof",
     )
     group.add_argument("--gids", type=int, nargs="+")
+    parser.add_argument(
+        "--trim-tabs",
+        action="store_true",
+        help="Straighten a short projection on a supported wall after selecting a gap",
+    )
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()

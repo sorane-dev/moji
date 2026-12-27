@@ -91,6 +91,88 @@ class SeparationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "distinct"):
             list(seam.propose(e, base, guide, labels, 1, 1))
 
+    def test_trim_supported_tab_at_all_weights(self):
+        points = np.array(
+            [
+                [65, 154],
+                [62, 151],
+                [62, -19],
+                [45, -19],
+                [45, 211],
+                [62, 211],
+                [62, 171],
+                [62, 169],
+                [65, 168],
+            ],
+            float,
+        )
+        tags = np.ones(len(points), np.uint8)
+        tags[7] = 0
+        shifts = np.zeros((2, len(points), 2))
+        for turn in range(4):
+            np.testing.assert_array_equal(
+                seam.wall_indices(points, tags, shifts), np.arange(1, 7)
+            )
+            points = points[:, ::-1] * [-1, 1]
+        # No widening an inward notch or removing a small stroke.
+        for x in (59, 62, 70):
+            changed = points.copy()
+            changed[[0, 8], 0] = x
+            self.assertIsNone(seam.wall_indices(changed, tags, shifts))
+        shifts[0, [0, 8], 0] = -4 * 8
+        self.assertIsNone(seam.wall_indices(points, tags, shifts))
+        shifts.fill(0)
+        shifts[1, 5, 0] = 2 * 8
+        self.assertIsNone(seam.wall_indices(points, tags, shifts))
+        shifts.fill(0)
+        tags[6] = 0
+        self.assertIsNone(seam.wall_indices(points, tags, shifts))
+
+    def test_trim_retains_remote_contour_and_deltas(self):
+        pen = TTGlyphPen(None)
+        for ring in (
+            [
+                (65, 154),
+                (62, 151),
+                (62, -19),
+                (45, -19),
+                (45, 211),
+                (62, 211),
+                (62, 171),
+                (62, 169),
+                (65, 168),
+            ],
+            [(70, 164), (90, 164), (90, 130), (70, 130)],
+            [(105, 180), (120, 180), (120, 145), (105, 145)],
+        ):
+            pen.moveTo(tuple(8 * v for v in ring[0]))
+            for point in ring[1:]:
+                pen.lineTo(tuple(8 * v for v in point))
+            pen.closePath()
+        g = pen.glyph()
+        g.recalcBounds(None)
+        count = len(g.flags)
+        shifts = (
+            [(8, 0)] * 9 + [(0, 0)] * 4 + [(1, 2), None, (2, 3), None] + [(0, 0)] * 4
+        )
+        moves = [
+            TupleVariation({"wght": a}, shifts.copy()) for a in ((-1, -1, 0), (0, 1, 1))
+        ]
+        original = Entry(g, moves, (2048, g.xMin))
+        result = seam.trim_tabs(original, 0)
+        self.assertEqual(len(result.glyph.flags), count - 3)
+        self.assertEqual(len(g.flags), count)
+        self.assertEqual(list(result.glyph.coordinates[-8:]), list(g.coordinates[-8:]))
+        for v in result.moves:
+            self.assertEqual(v.coordinates[-12:], shifts[-12:])
+        self.assertIsNone(seam.trim_tabs(original, 1))
+
+    def test_trim_never_allows_a_change_in_component_membership(self):
+        old = np.asarray([1, 2, 1, 3])
+        self.assertTrue(unjoin.same_grouping(old, np.array([4, 2, 4, 1])))
+        for new in ([1, 2, 2, 3], [1, 2, 1, 0], [1, 1, 1, 3], [1, 2, 3, 4], []):
+            self.assertFalse(unjoin.same_grouping(old, np.asarray(new)))
+
     def test_a_switch_of_partner_or_an_indirect_split_is_not_allowed(self):
         baseline = np.array([1, 1, 1, 2])
         got = np.array([3, 1, 1, 2])
