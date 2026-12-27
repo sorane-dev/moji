@@ -518,3 +518,26 @@ python "$lab/gothic_composite.py" "${output[@]}" --verify "${rebuild[@]:2}"
 `--verify` では入力OTCの全再構築字を従来の方法で検証したうえで、完成OTCと部品ごとの照合を再実行する。さらに完成OTCに対して両面の `gothic_sweep.py`、`gothic_screen.py`、`gothic_gate.py --variants` を行う。部品の移植は通常の直線化や画の分離を終えた後に行う。
 
 `gothic_part_bench.py` は検索対象の文字を候補から除外して明朝部品の検索と採否を調べる。凍結モデルは同じ学習字を見ており、ゴシック教師の部品が分離できる字を扱う。採否の調整に使う学習内の診断であり、最終フォントの精度の推定には使わない。
+
+## 局所判別器を使う追加学習
+
+文字の部分画像について、明朝と対になった実際のゴシック、同じ明朝と対になった生成結果を区別する小さな畳み込みモデルを学習する。入力は両方の濃度を同じ式で補正してから2×2または4×4の平均を取る。バッチごとに倍率を交替する。判別器はパッチごとに教師なら1、生成なら0を目指して二乗誤差を最小化する。この更新では生成画像への勾配を切る。続いて判別器の重みを固定し、生成画像を1に近づける勾配を通常の画素・縮小・勾配・局所の極値に関する損失に加えて、変換器だけを更新する。
+
+```bash
+cargo build --release -p moji-kage-ai-cli --features moji-kage-ai/wgpu \
+  --example glyph_transfer --example glyph_patch
+for name in patch plain; do
+  weight=.025
+  if [[ "$name" == plain ]]; then weight=0; fi
+  python "$lab/gothic_patch.py" --data "$run/data" --device wgpu \
+    --initial "$run/broad-transfer/epoch-007.bpk" --weight "$weight" \
+    --epochs 5 --out "$run/$name"
+  python "$lab/gothic_bench.py" --data "$run/data" --device wgpu \
+    --model "$run/$name/epoch-005.bpk" --wide --split valid --measure-style \
+    --baseline "$run/single.json" --out "$run/$name.json"
+done
+```
+
+- 同じ初期モデルから始め、学習順、学習率、回数を揃える。`--weight 0` の対照では判別器の訓練も出力も行わない。例の初期モデルはNotoで9エポック、IPAexで7エポック学習した広いモデル。標準幅を使う場合は評価時の `--wide` を外す。
+- `gothic_patch.py` は教師ペア・訓練区分・変換器の構造とハッシュを照合する。単独の学習コマンドはIPAex訓練用を使い、`--noto` でNoto訓練用に切り替わる。推論には通常の `glyph_transfer` で `epoch-*.bpk` だけを使う。`judge-*.bpk` は訓練中の判別器の記録。
+- 判別器のスコアは字の正しさを表す値ではない。採否には保存後の字形・接続・太さ・書風を用いる。

@@ -55,7 +55,7 @@ jobs:
         run: |
           cargo test --workspace --exclude moji-kage-editor
           cargo test -p moji-kage-cli --example gj_component_audit --example gj_terminal_audit
-          cargo test -p moji-kage-ai-cli --example glyph_transfer --example glyph_diffusion
+          cargo test -p moji-kage-ai-cli --example glyph_transfer --example glyph_diffusion --example glyph_patch
           cargo test -p moji-kage-editor --bin moji-kage-editor
 
       - name: Check Web KAGE Editor WASM compilation
