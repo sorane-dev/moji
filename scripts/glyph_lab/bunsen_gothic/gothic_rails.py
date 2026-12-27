@@ -9,6 +9,7 @@ import numpy as np
 
 if __package__:
     from . import gothic_boxes as boxes
+    from . import gothic_fair as fair
     from . import gothic_projection as projection
     from . import gothic_turns as turns
     from .gothic_challenger import contacts_match, improvement
@@ -22,6 +23,7 @@ if __package__:
     from .gothic_splice import retain, rings
 else:
     import gothic_boxes as boxes
+    import gothic_fair as fair
     import gothic_projection as projection
     import gothic_turns as turns
     from gothic_challenger import contacts_match, improvement
@@ -250,6 +252,7 @@ def process(proto, font, rows, mode):
         "sides": (proposals, rank),
         "boxes": (lambda x: x.plan.proposals(x), None),
         "turns": (lambda x: turns.Turns(x).proposals(x), turns.rank),
+        "curves": (lambda x: x.plan.proposals(x), None),
     }[mode]
     mj, src, fs = fonts(proto, font)
     letters = []
@@ -261,6 +264,8 @@ def process(proto, font, rows, mode):
         x.before = style(base)
         if mode == "boxes":
             x.plan = boxes.Boxes(x)
+        elif mode == "curves":
+            x.plan = fair.Fair(x)
         letters.append(x)
         options.extend(((x, k), entry) for k, entry in propose(x))
     for retry in range(3):
@@ -272,11 +277,12 @@ def process(proto, font, rows, mode):
         for j, ((x, k), e) in enumerate(options, 1):
             actual = render(faces[400], j, pad=64)
             after = style(actual[64:-64, 64:-64])
-            value = (
-                x.plan.rank(x, after, actual)
-                if mode == "boxes"
-                else score_trial(x.before, after, x.expected)
-            )
+            if mode == "boxes":
+                value = x.plan.rank(x, after, actual)
+            elif mode == "curves":
+                value = x.plan.rank(x, after, k)
+            else:
+                value = score_trial(x.before, after, x.expected)
             if value is None:
                 x.reasons["style"] += 1
                 continue
@@ -297,7 +303,7 @@ def process(proto, font, rows, mode):
                 if info is None or not contacts_match(x.original, x.base, trial):
                     x.reasons["fit"] += 1
                     continue
-                if mode == "boxes" and not x.plan.retained(x, trial):
+                if mode in ("boxes", "curves") and not x.plan.retained(x, trial):
                     x.reasons["counters"] += 1
                     continue
                 total, bad = screen(x.ref, fs, x.gid, faces, j, x.cache)
@@ -317,6 +323,8 @@ def process(proto, font, rows, mode):
                     expected=x.expected.tolist(),
                     screen_delta=total.tolist(),
                 )
+                if mode == "curves":
+                    info["tangents"] = x.plan.stats[k]
                 x.chosen = e, info
                 break
     return [(x.gid, x.chosen, Counter(x.reasons)) for x in letters]

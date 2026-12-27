@@ -303,6 +303,7 @@ def signature(args, mj):
             boxes=digest(Path(rails.boxes.__file__)),
             profiles=digest(Path(rails.boxes.profiles.__file__)),
             turns=digest(Path(rails.turns.__file__)),
+            fair=digest(Path(rails.fair.__file__)),
             splice=digest(Path(__file__).with_name("gothic_splice.py")),
             parts=digest(Path(__file__).with_name("gothic_parts.py")),
         )
@@ -451,6 +452,13 @@ def main():
         action="store_const",
         const="turns",
         help="Intersect short bevels using the two neighbouring tangents",
+    )
+    method.add_argument(
+        "--smooth-curves",
+        dest="mode",
+        action="store_const",
+        const="curves",
+        help="Reduce tangent jumps at shallow joins while preserving sharp corners",
     )
     method.add_argument(
         "--guide",
