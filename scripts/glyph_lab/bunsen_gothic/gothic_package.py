@@ -129,7 +129,14 @@ GJ面    文選ゴシック GJ面  Bunsen Gothic GJ Face    9,624グリフ
 """
     return (
         top
-        + """出典と利用条件
+        + """検査結果の読み方
+QA/checks.json は全グリフの機械検査と組版・異体字・小サイズの検査結果です。
+QA/style-*.json と QA/profiles-*.json は v0.22.0 からの変化を調べる補助資料です。
+valid（512字）、test（512字）、reserve（1,536字）の文字は重なりません。
+各ファイルの review に比較上の注意点を残しています。Noto Sansと画の接続が異なる場合も
+字形自体が異なる場合もあるため、検出数をそのまま誤字数とはみなせません。
+
+出典と利用条件
 MJ面にはIPAフォントライセンスv1.0、GJ面にはSIL OFL 1.1が適用されます。
 MJ/Original/ に原版、MJ/REPLACE.txt に差し替え手順があります。
 各面の出典は MJ/sources.tsv と GJ/sources.tsv、利用条件はそれぞれのディレクトリにあります。
@@ -306,9 +313,57 @@ def face_details(path, fonts, checks):
     return result
 
 
+def diagnostics(directory, font_hash):
+    """Keep descriptive comparisons, including warnings, separate from required checks."""
+    reports = {}
+    seen = set()
+    manifests = []
+    references = set()
+    for label, split, size in (
+        ("valid", "noto-valid", 512),
+        ("test", "noto-test", 512),
+        ("reserve", "noto-test", 1536),
+    ):
+        style = read(directory / f"style-{label}.json")
+        profiles = read(directory / f"profiles-{label}.json")
+        sources = style["sources"]
+        gids = {row["gid"] for row in style["rows"]}
+        require(
+            sources["base"] == release.BASE_HASH
+            and sources["candidate"] == font_hash
+            and profiles["sources"] == sources
+            and style["split"] == profiles["split"] == split
+            and style["freetype"] == profiles["freetype"]
+            and (style["size"], style["weight"]) == (256, 400)
+            and len(gids)
+            == len(style["rows"])
+            == style["groups"]["all"]["count"]
+            == profiles["count"]
+            == size
+            and not (gids & seen)
+            and 0 < min(gids) <= max(gids) < release.COUNTS[0]
+            and all(r["gid"] in gids for r in profiles["contacts"]["changed"])
+            and set(profiles["samples"])
+            == {f"{w}_{n}" for w in (300, 400, 700) for n in (192, 384)}
+            and all(isinstance(r["review"], list) for r in (style, profiles)),
+            f"Unrelated or incomplete comparison for {label}",
+        )
+        seen.update(gids)
+        references.add(style["noto_sans"])
+        manifests.append(sources["data"])
+        reports[f"style-{label}.json"] = style
+        reports[f"profiles-{label}.json"] = profiles
+    require(
+        len(references) == 1 and manifests[0] == manifests[1] != manifests[2],
+        "Expected a common reference and a separate reserve manifest",
+    )
+    return reports
+
+
 def package(args):
     proof, target = args.proof, args.release
     promotion, checks = verify(target, proof)
+    comparisons = diagnostics(target, checks["sha256"])
     epoch = promotion["epoch"]
     path = target / release.FILENAME
     edits = ledger.edit_sets(args.layers)
@@ -356,6 +411,8 @@ def package(args):
         shutil.copyfile(Path(names.__file__), code / "gothic_names.py")
         qa = common / "QA"
         qa.mkdir()
+        for filename, report in comparisons.items():
+            save(qa / filename, report)
         info["named_instances"] = names.inspect_weights(path)
         save(qa / "verification.json", info)
         save(qa / "checks.json", checks)

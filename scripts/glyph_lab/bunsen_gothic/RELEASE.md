@@ -75,6 +75,23 @@ BUNSEN_ENH_GOTHIC="$font" python -m unittest \
   scripts.glyph_lab.test_bunsen_enhance.TestGothicEnhancements
 ```
 
+前版と配布版の書風、線幅、囲み、画の接続を比較する。手順は [追加評価](README.md#元の全分割から独立した追加評価) を含む3集合で共通。書体の違いが大きい場合は比較できる画の割合が下がる。補助資料では `review` にその旨や接続の悪化を残し、校正工程の判定とは分ける。両方のZIPにこの6ファイルを収録する。
+
+```bash
+for name in valid test reserve; do
+  data="$run/data"
+  split="noto-$name"
+  if [[ "$name" == reserve ]]; then
+    data="$run/reserve"
+    split=noto-test
+  fi
+  python "$lab/gothic_style.py" "$font" --base "$previous" --proto "$proto" \
+    --data "$data" --split "$split" --workers 4 --out "$dist/style-$name.json"
+  python "$lab/gothic_profiles.py" "$font" --base "$previous" --data "$data" \
+    --style "$dist/style-$name.json" --workers 4 --out "$dist/profiles-$name.json"
+done
+```
+
 最後に、元の2つのZIPと全補正段階を指定する。各ZIPは公開時のSHA-256を照合する。最後の2段は `gothic_unjoin.py --verify` と `gothic_composite.py --verify` による検査を済ませておく。`--layers` の順に補正記録を付け、棄却された候補は含めない。書体見本は描画したOTCとPNGの両方を照合する。
 
 ```bash

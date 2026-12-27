@@ -77,6 +77,49 @@ class DistributionTests(unittest.TestCase):
         package.archive(d, two, stamp)
         self.assertEqual(one.read_bytes(), two.read_bytes())
 
+    def test_comparisons_keep_warnings_but_reject_different_inputs(self):
+        start = 1
+        for label, size in (("valid", 512), ("test", 512), ("reserve", 1536)):
+            meta = {
+                "sources": {
+                    "base": package.release.BASE_HASH,
+                    "candidate": "current",
+                    "data": "reserve" if label == "reserve" else "main",
+                },
+                "split": "noto-valid" if label == "valid" else "noto-test",
+                "freetype": [2, 13, 2],
+                "review": [],
+            }
+            style = {
+                **meta,
+                "size": 256,
+                "weight": 400,
+                "rows": [{"gid": n} for n in range(start, start + size)],
+                "groups": {"all": {"count": size}},
+                "noto_sans": "reference",
+            }
+            profiles = {
+                **meta,
+                "review": ["join", "400_384_support"],
+                "count": size,
+                "contacts": {"changed": [{"gid": start}]},
+                "samples": {
+                    f"{w}_{n}": {} for w in (300, 400, 700) for n in (192, 384)
+                },
+            }
+            save(self.root / f"style-{label}.json", style)
+            save(self.root / f"profiles-{label}.json", profiles)
+            start += size
+        reports = package.diagnostics(self.root, "current")
+        self.assertEqual(len(reports), 6)
+        self.assertEqual(reports["profiles-reserve.json"], profiles)
+        with self.assertRaisesRegex(ValueError, "comparison for valid"):
+            package.diagnostics(self.root, "unrelated")
+        style["rows"][-1]["gid"] = 1
+        save(self.root / "style-reserve.json", style)
+        with self.assertRaisesRegex(ValueError, "comparison for reserve"):
+            package.diagnostics(self.root, "current")
+
     def test_only_known_notice_trees_from_previous_version(self):
         src = self.root / "prior.zip"
         with ZipFile(src, "w") as z:
