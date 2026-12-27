@@ -94,6 +94,36 @@ async function handleSearch(request, env, ctx, url, path) {
   return response;
 }
 
+async function handleCompareWoff2(request, ctx, url, filename) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  const cache = globalThis.caches?.default;
+  const cacheKey = cache ? new Request(url.toString(), { method: "GET" }) : undefined;
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch {}
+  }
+  const upstream = `https://github.com/sorane-dev/moji/releases/download/bunsen-v0.20.0/${filename}`;
+  const res = await fetch(upstream, { redirect: "follow" });
+  if (!res.ok) return new Response("Not found", { status: res.status === 404 ? 404 : 502 });
+  const out = new Response(res.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "font/woff2",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+  if (cache && cacheKey) {
+    const putP = Promise.resolve(cache.put(cacheKey, out.clone())).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(putP); else await putP;
+  }
+  return out;
+}
+
 export default {
   fetch(request, env, evaluate, ctx) {
     const url = new URL(request.url);
@@ -114,6 +144,11 @@ export default {
         status: 302,
         headers: { Location: `/kage-editor/${url.search}` },
       });
+    }
+
+    const cmpMatch = /^\/bunsen\/compare\/woff2\/((?:mincho|gothic)-(?:mj|gj)-\d{3}\.woff2)$/.exec(path);
+    if (cmpMatch) {
+      return handleCompareWoff2(request, ctx, url, cmpMatch[1]);
     }
 
     if (path !== "/_moji/health") {
