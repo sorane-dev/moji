@@ -37,6 +37,18 @@ def split(radical):
     return {0: "test", 1: "valid"}.get(radical % 10, "train")
 
 
+def kana_family(cp):
+    # Keep katakana, small forms and the voiced forms of a syllable in the same split.
+    if not (0x3041 <= cp <= 0x3096 or 0x30A1 <= cp <= 0x30FA):
+        raise ValueError(f"Not a standard kana syllable U+{cp:04X}")
+    base = ord(unicodedata.normalize("NFD", chr(cp))[0])
+    if base >= 0x30A1:
+        base -= 0x60
+    return chr(base).translate(
+        str.maketrans("ぁぃぅぇぉっゃゅょゎゕゖ", "あいうえおつやゆよわかけ")
+    )
+
+
 def normal(cp):
     return unicodedata.normalize("NFKC", chr(cp))
 
@@ -55,7 +67,7 @@ def save(path, data):
     )
 
 
-def save_pairs(path, pairs):
+def save_pairs(path, pairs, *, augmented=False):
     path.mkdir()
     with ExitStack() as files:
         streams = [
@@ -69,7 +81,7 @@ def save_pairs(path, pairs):
                     raise ValueError("Bad training image")
                 image.tofile(stream)
             rows.append(row)
-    if not rows or len({r["cp"] for r in rows}) != len(rows):
+    if not rows or (not augmented and len({r["cp"] for r in rows}) != len(rows)):
         raise ValueError(f"Missing or duplicate pairs in {path}")
     save(path / "rows.json", rows)
     print(path, len(rows), flush=True)

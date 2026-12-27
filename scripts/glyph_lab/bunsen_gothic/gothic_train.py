@@ -12,9 +12,9 @@ import cv2
 import numpy as np
 
 if __package__:
-    from .gothic_data import ROOT, digest, save, split
+    from .gothic_data import ROOT, digest, kana_family, save, split
 else:
-    from gothic_data import ROOT, digest, save, split
+    from gothic_data import ROOT, digest, kana_family, save, split
 
 BASE = ROOT / "sources/models/Bunsen-Models-v0.10.0/lab2/quad/epoch-012.bpk"
 TRANSFER = Path("target/release/examples/glyph_transfer")
@@ -34,9 +34,17 @@ def read_split(data, name):
         if digest(src) != spec["files"][filename]:
             raise ValueError(f"Digest mismatch for {src}")
     rows = json.loads((path / "rows.json").read_text())
-    if len(rows) != n or any(
-        split(r["radical"]) != name.removeprefix("noto-") for r in rows
-    ):
+    if len(rows) != n:
+        raise ValueError(f"Wrong number of records in {path}")
+    if manifest.get("kind") == "kana":
+        parts = manifest["families"]
+        if (
+            set(parts) != {"train", "test", "valid"}
+            or len(set().union(*parts.values())) != sum(map(len, parts.values()))
+            or any(kana_family(r["cp"]) not in parts[name] for r in rows)
+        ):
+            raise ValueError(f"Invalid kana partition in {path}")
+    elif any(split(r["radical"]) != name.removeprefix("noto-") for r in rows):
         raise ValueError(f"Invalid radical partition in {path}")
     return rows
 

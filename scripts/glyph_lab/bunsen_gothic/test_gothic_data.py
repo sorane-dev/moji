@@ -15,6 +15,12 @@ else:
 
 
 class DataTests(unittest.TestCase):
+    def test_kana_syllable_families(self):
+        for family in ("かがカガヵ", "あぁアァ", "はばぱハバパ", "つっづヅッツ"):
+            self.assertEqual(len({data.kana_family(ord(k)) for k in family}), 1)
+        with self.assertRaises(ValueError):
+            data.kana_family(0x4E00)
+
     def test_split_and_aliases(self):
         self.assertEqual(
             [data.split(i) for i in [20, 31, 145]], ["test", "valid", "train"]
