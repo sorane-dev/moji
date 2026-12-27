@@ -21,7 +21,14 @@ if __package__:
     from .gothic_crisp import safe_outline, screen
     from .gothic_data import ROOT, digest
     from .gothic_optical import candidate_faces, fonts, publish_edits, targets
-    from .gothic_part_bench import distance, divide, eligible, raw_mask, support
+    from .gothic_part_bench import (
+        distance,
+        divide,
+        eligible,
+        raw_mask,
+        register,
+        support,
+    )
     from .gothic_priors import style
     from .gothic_quality import (
         compare_components,
@@ -43,7 +50,14 @@ else:
     from gothic_crisp import safe_outline, screen
     from gothic_data import ROOT, digest
     from gothic_optical import candidate_faces, fonts, publish_edits, targets
-    from gothic_part_bench import distance, divide, eligible, raw_mask, support
+    from gothic_part_bench import (
+        distance,
+        divide,
+        eligible,
+        raw_mask,
+        register,
+        support,
+    )
     from gothic_priors import style
     from gothic_quality import (
         compare_components,
@@ -181,9 +195,36 @@ def component_inputs(mj, gid, match, source):
     return region, core
 
 
-def prepare(original, donor, match, region, core, target, margin):
-    keep = divide(region, core)
+def donor_offset(donor, match, region, core, target, raw):
+    """Measure an optional translation without consulting the evaluation teacher."""
+    if match["side"] not in ("L", "R") or eligible(match) != "shared":
+        return None
     component = splice.selection(donor, match["sans"])
+    (insert,) = parts.renders([component.glyph])
+    return register(raw, target, divide(region, core), insert, match)
+
+
+def placed_component(donor, match, offset):
+    """Translation affects the base coordinates only. Leave the donor intact."""
+    component = splice.selection(donor, match["sans"])
+    if offset is not None:
+        if match["side"] not in ("L", "R") or eligible(match) != "shared":
+            raise ValueError("Expected a shared side component")
+        dx, dy = offset
+        if type(dx) is not int or type(dy) is not int:
+            raise ValueError("Expected an integer component translation")
+        if max(abs(dx), abs(dy)) > 5 or not (dx or dy):
+            raise ValueError("Invalid component translation")
+        # Positive y is down on the guide but up in TrueType coordinates.
+        component.glyph.coordinates.translate((dx * 8, -dy * 8))
+        component.glyph.recalcBounds(None)
+        component.metrics = (component.metrics[0], component.glyph.xMin)
+    return component
+
+
+def prepare(original, donor, match, region, core, target, margin, offset=None):
+    keep = divide(region, core)
+    component = placed_component(donor, match, offset)
     result = splice.trim(original, target * keep, region, margin)
     if result is None:
         return None
@@ -209,6 +250,7 @@ def inspect(
     cache,
     before,
     actual=None,
+    offset=None,
 ):
     new, body, component, seam, keep = options
     small = candidate_faces(old, [(None, new), (None, body), (None, component)])
@@ -224,6 +266,8 @@ def inspect(
         return None, "body_" + error
     inserted = {w: render(small[w], 3) for w in WEIGHTS}
     confidence = support(raw, target, keep, inserted[400])
+    if offset is not None and (variant or confidence["raw_iou"] < 0.90):
+        return None, "shifted"
     if not variant and not confidence["supported"]:
         return None, "unsupported"
     error = check_full(
@@ -240,6 +284,7 @@ def inspect(
         return None, "screen"
     return {
         "score": gain,
+        "offset": list(offset) if offset is not None else None,
         **confidence,
         "seam": seam,
         "before": a.tolist(),
@@ -253,7 +298,7 @@ def inspect(
 
 
 def assess(job):
-    proto, font, gid, choices, target, raw = job
+    proto, font, gid, choices, target, raw, align = job
     original, old, fs, mj = get_fonts(proto, font)
     padded = render(original, gid, pad=64)
     src = padded[64:-64, 64:-64]
@@ -264,16 +309,25 @@ def assess(job):
     e = splice.entry(old, gid)
     cache = {}
     hist = Counter()
-    for row in choices:
+    # Try every original placement first, including same-base variants.
+    for aligned, row in itertools.product(
+        (False, True) if align else (False,), choices
+    ):
         pieces = component_inputs(mj, gid, row, src)
         if pieces is None:
             hist["source"] += 1
             continue
         region, core = pieces
         donor = splice.entry(old, row["donor"])
+        offset = None
+        if aligned:
+            offset = donor_offset(donor, row, region, core, target, raw)
+            if offset is None:
+                continue
+            hist["supported_offset"] += 1
         prior = set()
         for margin in MARGINS:
-            options = prepare(e, donor, row, region, core, target, margin)
+            options = prepare(e, donor, row, region, core, target, margin, offset)
             if options is None:
                 hist["cut"] += 1
                 continue
@@ -296,6 +350,7 @@ def assess(job):
                 eligible(row) == "variant",
                 cache,
                 before,
+                offset=offset,
             )
             if not reason:
                 info.update(match=row, margin=margin)
@@ -308,6 +363,7 @@ def version(args):
     return {
         **parts.signature(args),
         "matches": digest(args.catalog),
+        "alignment": args.align_donor,
         "assembly": digest(Path(__file__)),
         "splice": digest(Path(splice.__file__)),
         "criteria": digest(Path(__file__).with_name("gothic_part_bench.py")),
@@ -354,7 +410,15 @@ def build(args):
     reasons = Counter()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         jobs = (
-            (args.proto, args.font, i, by_id[i], masks.pop(i), guides.pop(i))
+            (
+                args.proto,
+                args.font,
+                i,
+                by_id[i],
+                masks.pop(i),
+                guides.pop(i),
+                args.align_donor,
+            )
             for i in ids
         )
         count = 0
@@ -390,6 +454,11 @@ def common(p):
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--regular", type=Path, required=True)
     p.add_argument("--catalog", type=Path, required=True)
+    p.add_argument(
+        "--align-donor",
+        action="store_true",
+        help="Retry an unsupported left or right donor after translation",
+    )
 
 
 def main():

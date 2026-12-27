@@ -64,6 +64,53 @@ def support(raw, target, keep, insert):
     }
 
 
+def best_offset(raw, target, keep, insert):
+    """Try integer registration only for otherwise unsupported components.
+
+    The input is the pre-repair binary guide. Sum its overlap with the full
+    donor alpha, using exact integer arithmetic for reproducible ties. Only
+    shifts keeping a white border around the complete donor are considered.
+    """
+    if support(raw, target, keep, insert)["supported"]:
+        return None
+    if not np.all((raw == 0) | (raw == 255)):
+        raise ValueError("Expected a binary Gothic guide")
+    query = (raw > 0) & ~keep
+    ys, xs = np.nonzero(insert)
+    if len(xs) < 180 or not query.any():
+        return None
+    left, top, right, bottom = (
+        int(xs.min()),
+        int(ys.min()),
+        int(xs.max()) + 1,
+        int(ys.max()) + 1,
+    )
+    h, w = insert.shape
+    if not (left > 0 and top > 0 and right < w and bottom < h):
+        return None
+    x0, y0 = max(1, left - 5), max(1, top - 5)
+    template = insert[top:bottom, left:right]
+    window = query[y0 : min(h - 1, bottom + 5), x0 : min(w - 1, right + 5)]
+    views = np.lib.stride_tricks.sliding_window_view(window, template.shape)
+    overlap = np.einsum("ijxy,xy->ij", views, template, dtype=np.int64)
+    union = 255 * int(query.sum()) + int(template.sum()) - overlap
+    iou = overlap / union
+    y, x = np.indices(iou.shape)
+    x += x0 - left
+    y += y0 - top
+    rank = iou - 0.0025 * (abs(x) + abs(y))
+    best = np.unravel_index(rank.argmax(), rank.shape)
+    if iou[best] < 0.90:
+        return None
+    return int(x[best]), int(y[best])
+
+
+def register(raw, target, keep, insert, match):
+    if match["side"] not in ("L", "R") or eligible(match) != "shared":
+        return None
+    return best_offset(raw, target, keep, insert)
+
+
 def measure(before, trial, target):
     a = soft_iou(target, before)
     b = soft_iou(target, trial)
@@ -126,14 +173,24 @@ def evaluate(args):
                 # has seen the training pairs and is not a held-out baseline.
                 regular = (stabilize(serif[j], base[j]) >= 120).astype(np.uint8) * 255
                 keep = divide(library.sources[i], bodies[i])
+                guide_mask = raw_mask(base[j])
+                offset = None
+                if args.align_donor:
+                    offset = register(
+                        guide_mask, regular, keep, component, {**found, "side": side}
+                    )
+                    if offset is not None:
+                        dx, dy = offset
+                        component = np.roll(component, (dy, dx), axis=(0, 1))
                 trial = cv2.max(regular * keep, component)
-                fit = support(raw_mask(base[j]), regular, keep, component)
+                fit = support(guide_mask, regular, keep, component)
                 metrics = measure(regular, trial, targets[j])
                 records.append(
                     {
                         **found,
                         **metrics,
                         **fit,
+                        "offset": offset,
                         "source": item.cp,
                         "side": side,
                         "component_iou": soft_iou(component, library.targets[i]),
@@ -152,6 +209,8 @@ def evaluate(args):
         "overlap": summary([r for r in records if r["iou"] >= 0.94]),
         "agreement": summary(selected),
         "selected": summary([v for v in selected if v["supported"]]),
+        "translated": summary([v for v in selected if v["offset"]]),
+        "align_donor": args.align_donor,
         "rows": records,
     }
 
@@ -163,6 +222,7 @@ def main():
     p.add_argument("--guide", type=Path, required=True)
     p.add_argument("--proto", type=Path, default=ROOT)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--align-donor", action="store_true")
     args = p.parse_args()
     cv2.setNumThreads(1)
     result = evaluate(args)

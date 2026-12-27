@@ -18,8 +18,8 @@ if __package__:
     from .gothic_collection import apply_edits, realign
     from .gothic_composite import confirm
     from .gothic_data import digest
-    from .gothic_inlay import PLACEMENT, check_body
-    from .gothic_part_bench import divide, eligible, support
+    from .gothic_inlay import PLACEMENT, check_body, placed_component
+    from .gothic_part_bench import divide, eligible, register, support
     from .gothic_repair import Entry, expanded
     from .gothic_screen import WEIGHTS
     from .test_gothic_strokes import rounded
@@ -29,8 +29,8 @@ else:
     from gothic_collection import apply_edits, realign
     from gothic_composite import confirm
     from gothic_data import digest
-    from gothic_inlay import PLACEMENT, check_body
-    from gothic_part_bench import divide, eligible, support
+    from gothic_inlay import PLACEMENT, check_body, placed_component
+    from gothic_part_bench import divide, eligible, register, support
     from gothic_repair import Entry, expanded
     from gothic_screen import WEIGHTS
     from test_gothic_strokes import rounded
@@ -121,6 +121,67 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(
             check_body(core, region, original, before, after, keep), "outside"
         )
+
+    def test_registration_is_limited_to_unsupported_shared_side_donors(self):
+        r = {
+            "side": "L",
+            "same_base": False,
+            "iou": 0.96,
+            "agreement": 0.88,
+            "dx": 0,
+            "dy": 0,
+        }
+        donor = np.zeros((64, 64), np.uint8)
+        donor[18:50, 12:23] = 255
+        raw = np.roll(donor, (-3, 4), axis=(0, 1))
+        keep = np.zeros_like(raw, bool)
+        keep[:, 32:] = True
+        raw[12:47, 41:54] = 255
+        self.assertEqual(register(raw, raw, keep, donor, r), (4, -3))
+        self.assertEqual(register(raw, raw, keep, donor, {**r, "side": "R"}), (4, -3))
+        for change in (
+            {"side": "B"},
+            {"side": "T"},
+            {"same_base": True, "iou": 0.999},
+            {"agreement": 0.82},
+        ):
+            self.assertIsNone(register(raw, raw, keep, donor, {**r, **change}))
+        self.assertIsNone(register(raw, raw, keep, raw * (~keep), r))
+        self.assertIsNone(register(raw, raw, keep, np.roll(donor, 10, 0), r))
+        self.assertIsNone(register(raw, raw, keep, np.roll(donor, -12, 1), r))
+        self.assertIsNone(register(raw, np.zeros_like(raw), keep, donor, r))
+        damaged = donor.copy()
+        damaged[21:33] = 0
+        self.assertIsNone(register(raw, raw, keep, damaged, r))
+        raw[21, 16] = 127
+        with self.assertRaisesRegex(ValueError, "binary"):
+            register(raw, raw, keep, donor, r)
+
+    def test_translation_has_unmodified_deltas_and_inverted_truetype_y(self):
+        donor = variable(two())
+        r = {
+            "side": "R",
+            "same_base": False,
+            "iou": 0.97,
+            "agreement": 0.91,
+            "sans": [1],
+        }
+        original = placed_component(donor, r, None)
+        placed = placed_component(donor, r, (-4, 3))
+        self.assertEqual(placed.moves, original.moves)
+        self.assertEqual(
+            placed.metrics, (original.metrics[0], original.metrics[1] - 32)
+        )
+        self.assertEqual(placed.glyph.flags, original.glyph.flags)
+        np.testing.assert_array_equal(
+            placed.glyph.coordinates, np.asarray(original.glyph.coordinates) - [32, 24]
+        )
+        confirm(donor, variable(two()), 1)
+        for offset in ((6, 1), (-1, -6), (0, 0), (True, 0), (0, 1.5)):
+            with self.assertRaises(ValueError):
+                placed_component(donor, r, offset)
+        with self.assertRaises(ValueError):
+            placed_component(donor, {**r, "side": "T"}, (1, 1))
 
     def test_shared_part_support_never_uses_the_replacement_to_partition(self):
         region, body = parts.renders([parts.part(two(), [i]) for i in (0, 1)])

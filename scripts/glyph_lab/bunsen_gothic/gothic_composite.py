@@ -166,14 +166,24 @@ def certify(args, path, key, ids, report):
             src = padded[64:-64, 64:-64]
             region, core = inlay.component_inputs(mj, i, match, src)
             target = masks.pop(i)
+            donor = splice.entry(old, match["donor"])
+            raw = guides.pop(i)
+            offset = None
+            if item.get("offset") is not None:
+                if not args.align_donor:
+                    raise ValueError("Unexpected translation")
+                offset = inlay.donor_offset(donor, match, region, core, target, raw)
+                if not offset or list(offset) != item["offset"]:
+                    raise ValueError(f"Unconfirmed component translation at {i}")
             options = inlay.prepare(
                 splice.entry(old, i),
-                splice.entry(old, match["donor"]),
+                donor,
                 match,
                 region,
                 core,
                 target,
                 item["margin"],
+                offset,
             )
             if not options:
                 raise ValueError(f"Invalid seam at {i}")
@@ -190,11 +200,12 @@ def certify(args, path, key, ids, report):
                 region,
                 core,
                 target,
-                guides.pop(i),
+                raw,
                 category == "variant",
                 {},
                 old_masks,
                 actual,
+                offset,
             )
             if reason or {**result, "match": match, "margin": item["margin"]} != item:
                 raise ValueError(
