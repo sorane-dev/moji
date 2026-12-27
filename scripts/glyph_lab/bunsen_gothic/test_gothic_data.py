@@ -9,12 +9,28 @@ import numpy as np
 if __package__:
     from . import gothic_data as data
     from . import gothic_train as training
+    from .gothic_kana import partition
 else:
     import gothic_data as data
     import gothic_train as training
+    from gothic_kana import partition
 
 
 class DataTests(unittest.TestCase):
+    def test_cross_validation_never_trains_on_the_final_kana_test(self):
+        rows = [{"cp": cp} for cp in range(0x3041, 0x3097)]
+        base = partition(rows)
+        tested = set()
+        for i in range(5):
+            groups = partition(rows, i)
+            self.assertEqual(groups["test"], base["test"])
+            self.assertFalse(tested.intersection(groups["valid"]))
+            self.assertFalse(
+                set(groups["valid"] + groups["test"]).intersection(groups["train"])
+            )
+            tested.update(groups["valid"])
+        self.assertEqual(tested, set(base["train"] + base["valid"]))
+
     def test_kana_syllable_families(self):
         for family in ("かがカガヵ", "あぁアァ", "はばぱハバパ", "つっづヅッツ"):
             self.assertEqual(len({data.kana_family(ord(k)) for k in family}), 1)

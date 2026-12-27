@@ -18,12 +18,22 @@ else:
     from gothic_quality import ink, render
 
 
-def partition(rows):
+def partition(rows, fold=None):
     families = sorted({kana_family(r["cp"]) for r in rows})
     shuffled = np.random.default_rng(107).permutation(families).tolist()
     if len(shuffled) <= 12:
         raise ValueError("Missing kana families")
-    return {"train": shuffled[12:], "valid": shuffled[:6], "test": shuffled[6:12]}
+    if fold is None:
+        return {"train": shuffled[12:], "valid": shuffled[:6], "test": shuffled[6:12]}
+    if fold not in range(5):
+        raise ValueError("Expected a fold in [0, 4]")
+    # Keep the original six test families sealed in all five training runs.
+    pool = shuffled[:6] + shuffled[12:]
+    return {
+        "train": [x for i, x in enumerate(pool) if i % 5 != fold],
+        "valid": pool[fold::5],
+        "test": shuffled[6:12],
+    }
 
 
 def pairs(rows, src, teacher, noto=False):
@@ -71,7 +81,7 @@ def augmented(primary, extra, count):
         yield {**record, "transform": mat.tolist()}, (x, x, y)
 
 
-def prepare(proto, out, noto=None, count=1024):
+def prepare(proto, out, noto=None, count=1024, fold=None):
     sources = {
         "classes": proto / "classification.json",
         "mj": proto / "sources/ipamj/ipamjm.ttf",
@@ -85,7 +95,7 @@ def prepare(proto, out, noto=None, count=1024):
         if 0x3041 <= cp <= 0x3096 or 0x30A1 <= cp <= 0x30FA:
             rows.append({"id": r["gid"], "cp": cp, "target": r["exg_gid"]})
     rows.sort(key=lambda r: r["cp"])
-    parts = partition(rows)
+    parts = partition(rows, fold)
     out.mkdir(parents=True)
     sets = {}
     mj = ft.Face(str(sources["mj"]))
@@ -114,6 +124,7 @@ def prepare(proto, out, noto=None, count=1024):
         out / "manifest.json",
         {
             "kind": "kana",
+            **({"fold": fold} if fold is not None else {}),
             "families": parts,
             "size": 256,
             "sets": sets,
@@ -128,6 +139,7 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--noto", type=Path, nargs=2, metavar=("SERIF", "SANS"))
     p.add_argument("--count", type=int, default=1024)
+    p.add_argument("--fold", type=int, choices=range(5))
     cv2.setNumThreads(1)
     prepare(**vars(p.parse_args()))
 

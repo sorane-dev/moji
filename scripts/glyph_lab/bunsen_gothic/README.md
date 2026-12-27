@@ -91,3 +91,29 @@ python "$lab/gothic_bench.py" --data "$run/data" --split valid --device wgpu \
 輪郭の最も大きな環の向きをもとに、学習時の前後の方向と特徴量を揃える。原字の点順や穴の向きは維持する。近接する点と同じ軸に揃った点の移動を平滑化し、Light と Bold を別々に検査する。途中で接触する辺は近傍を一緒に動かす。IUP 圧縮は復元後に再度検査し、不合格なら許容誤差を下げるか全点の移動量を格納する。`optimize_vf.py` での再圧縮は既に疎なタプルを維持し、全点が厳密に復元される場合に限る。
 
 生成時の 32 分割の検査は最終確認を兼ねない。完成した OTC には別途 `compact_audit.cc` で 300〜700 の整数ウェイト全域を検査し、太さによる画抜け・白抜きの消失も実描画で確認する。
+
+## 2面版の Regular を再生成する
+
+検証用ディレクトリには抽出した v0.22.0 の2面版と、上記の `data`、`transfer`、`kana` を用意する。IPAex のみの対照は、Noto の2エポックに相当する事前学習も IPAex に置き換え、同じ学習率スケジュールで実行する。下記は Bash 用。輪郭の和集合に `skia-pathops` が必要になる。
+
+```bash
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/preipa" --epochs 2
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/matched" \
+  --initial "$run/preipa/epoch-002.bpk"
+base=work/BunsenGothic-v0.22.0/BunsenGothic-VF.otc
+candidate="$run/primary"
+rebuild=(--out "$candidate" --device wgpu --model "$run/matched/epoch-004.bpk"
+         --kana "$run/kana/epoch-004.bpk" --rescue "$run/transfer/epoch-004.bpk")
+python "$lab/rebuild_gothic.py" infer "${rebuild[@]}"
+python "$lab/rebuild_gothic.py" fit "${rebuild[@]}"
+python "$lab/rebuild_gothic.py" regular "${rebuild[@]}" --base "$base"
+```
+
+- IPAmj の分類と GID 順を照合し、既存の縦書き専用字形を保持する。未符号化の字形も含む 49,574 字のうち、同名の `aj` で明朝同士が IoU 0.98 以上の211字は IPAexゴシックを直接使い、ヒントを取り除いた再描画が教師に完全一致することを確認する。
+- 変体仮名とその異体字479字には専用モデルを使う。濁点と半濁点は原字から位置を検出し、IPAexの記号を本体と分けて組み直す。判別できない組や本体と接触する案は採用しない。
+- ラテン・ギリシャ・キリルの不足字形や記号99字には、基底文字、補助記号、直線を使った合成を優先する。負の座標にある記号も確認するため、再読込時に256pxの仮想ボディに上下左右96pxの余白を加えて照合する。横の送りは IPAmj に合わせる。明朝とゴシックのデザイン差があるため、この群と直接利用した211字については、原字との比較を別に報告する。
+- 残りの候補は、元画像の画と囲み、囲み同士の結合、離れた画、採用マスクに対する再描画誤差、曲線同士の接触を検査する。`--rescue` は主モデルで不合格の文字だけに適用し、同じ条件を再度課す。複数指定した場合は指定順に試す。試した内容は `regular-report.json` に、未解決の GID は `rejected.json` に出す。未解決なら `fit` は終了コード1となり、`regular` は保存しない。
+- 既存の IPAex 原字に重なる輪郭がある場合、和集合を取り、同一点で接する頂点は必要に応じて1ユニット動かす。元字との16・32・64・256・512pxでの IoU がすべて0.9987以上、かつ256pxで0.9998以上の場合に限る。`overlap-report.json` が字ごとの記録。
+- `Regular.ttf` は点の再推定のための中間ファイル。古い可変テーブルを持ち越さない。完成したコレクションも `python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base path/to/candidate.otc` で再検査できる。生成物と教師は配布用のリポジトリには含めない。
+
+かなの追加検証では、`gothic_kana.py --fold 0` から `--fold 4` までをそれぞれ別のディレクトリで実行する。元の最終評価19字を全回で除き、残る157字が同音群ごとに一度だけ検証に回る。各回で同じ `transfer` から4エポックずつ学習し、`valid` の各字の予測を連結する。5回の平均値を単純平均すると字数の違いを反映できない。
