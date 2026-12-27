@@ -1,0 +1,66 @@
+"""The optimizer must never consume either of the held-out partitions."""
+
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+if __package__:
+    from . import gothic_data as data
+    from . import gothic_train as training
+else:
+    import gothic_data as data
+    import gothic_train as training
+
+
+class DataTests(unittest.TestCase):
+    def test_split_and_aliases(self):
+        self.assertEqual(
+            [data.split(i) for i in [20, 31, 145]], ["test", "valid", "train"]
+        )
+        self.assertEqual(data.normal(0xFA59), data.normal(ord("繁")))
+        with self.assertRaises(ValueError):
+            data.split(0)
+
+    def test_reject_duplicate_and_empty(self):
+        seen = set()
+        a = np.zeros((256, 256), np.uint8)
+        b = a.copy()
+        b[:10] = 255
+        self.assertFalse(data.deduplicate(seen, (a, b)))
+        self.assertTrue(data.deduplicate(seen, (b, b)))
+        self.assertFalse(data.deduplicate(seen, (b, b)))
+
+    def test_only_intact_training_partition(self):
+        a = np.ones((256, 256), np.uint8)
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            row = {"cp": 65, "radical": 2}
+            spec = data.save_pairs(root / "train", [(row, [a, a, a])])
+            data.save(root / "manifest.json", {"size": 256, "sets": {"train": spec}})
+            self.assertEqual(training.read_split(root, "train"), [row])
+            (root / "train" / "input.raw").write_bytes(bytes(65536))
+            with self.assertRaisesRegex(ValueError, "Digest mismatch"):
+                training.read_split(root, "train")
+            spec["files"]["input.raw"] = data.digest(root / "train" / "input.raw")
+            rows = root / "train" / "rows.json"
+            data.save(rows, [{"cp": 65, "radical": 1}])
+            spec["files"]["rows.json"] = data.digest(rows)
+            data.save(root / "manifest.json", {"size": 256, "sets": {"train": spec}})
+            with self.assertRaisesRegex(ValueError, "partition"):
+                training.read_split(root, "train")
+
+    def test_emphasis_keeps_both_colours(self):
+        a = np.zeros((256, 256), np.uint8)
+        a[50:200, 50:200] = 255
+        a[80:120, 110:114] = 0
+        a[30:34, 80:160] = 255
+        mask = training.gaps(a)
+        self.assertGreater(mask[99, 111], 200)
+        self.assertGreater(mask[31, 84], 200)
+        self.assertEqual(mask[150, 150], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

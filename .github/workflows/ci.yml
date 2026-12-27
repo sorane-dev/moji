@@ -13,6 +13,21 @@ permissions:
   contents: read
 
 jobs:
+  gothic-quality:
+    name: Bunsen Gothic quality checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/glyph_lab/requirements-replay.txt
+      - name: Test the fitter and data splits without font downloads or a GPU
+        run: |
+          python -m pip install -r scripts/glyph_lab/requirements-replay.txt
+          python -m unittest discover -s scripts/glyph_lab/bunsen_gothic -v
+
   test-and-build:
     name: Workspace Tests & WASM Editor Build
     runs-on: ubuntu-latest

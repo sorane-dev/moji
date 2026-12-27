@@ -1,0 +1,159 @@
+"""Train a quad adapter from a verified split. No evaluation rows reach the optimizer."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import subprocess
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+if __package__:
+    from .gothic_data import ROOT, digest, save, split
+else:
+    from gothic_data import ROOT, digest, save, split
+
+BASE = ROOT / "sources/models/Bunsen-Models-v0.10.0/lab2/quad/epoch-012.bpk"
+TRANSFER = Path("target/release/examples/glyph_transfer")
+
+
+def read_split(data, name):
+    manifest = json.loads((data / "manifest.json").read_text())
+    spec = manifest["sets"][name]
+    path = data / name
+    n = spec["count"]
+    if manifest["size"] != 256 or n < 1:
+        raise ValueError("Expected non-empty 256px data")
+    for filename in ("input.raw", "target.raw", "mj.raw", "rows.json"):
+        src = path / filename
+        if filename.endswith(".raw") and src.stat().st_size != n * 256 * 256:
+            raise ValueError(f"Unexpected size for {src}")
+        if digest(src) != spec["files"][filename]:
+            raise ValueError(f"Digest mismatch for {src}")
+    rows = json.loads((path / "rows.json").read_text())
+    if len(rows) != n or any(
+        split(r["radical"]) != name.removeprefix("noto-") for r in rows
+    ):
+        raise ValueError(f"Invalid radical partition in {path}")
+    return rows
+
+
+def masks(path):
+    return np.memmap(path, mode="r", dtype=np.uint8).reshape(-1, 256, 256)
+
+
+def gaps(target):
+    """Upweight narrow ink, dots and gaps in the teacher, not every ordinary edge."""
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    dots = cv2.morphologyEx(target, cv2.MORPH_TOPHAT, kernel)
+    white = cv2.morphologyEx(target, cv2.MORPH_BLACKHAT, kernel)
+    return cv2.GaussianBlur(cv2.max(dots, white), (5, 5), 1.0)
+
+
+def train(
+    data,
+    initial,
+    out,
+    *,
+    transfer=TRANSFER,
+    device="flex",
+    noto=False,
+    epochs=4,
+    lr=0.0005,
+    boost=0.0,
+    seed=133,
+):
+    if not (1 <= epochs <= 999 and 0 < lr <= 1 and math.isfinite(boost) and boost >= 0):
+        raise ValueError(
+            "Expected 1..999 epochs, a positive learning rate and nonnegative boost"
+        )
+    name = "noto-train" if noto else "train"
+    rows = read_split(data, name)
+    path = data / name
+    out.mkdir(parents=True)
+    args = [
+        str(transfer),
+        "--device",
+        device,
+        "--input",
+        str(path / "input.raw"),
+        "--target",
+        str(path / "target.raw"),
+        "--initial",
+        str(initial),
+        "--out",
+        str(out),
+        "--detail",
+        "--quad",
+        "--size",
+        "256",
+        "--batch",
+        "16",
+        "--epochs",
+        str(epochs),
+        "--lr",
+        str(lr),
+        "--coverage",
+        "0.02",
+        "--edge",
+        "0.04",
+        "--reduction",
+        "0.30",
+        "--extrema",
+        "0.04",
+        "--seed",
+        str(seed),
+    ]
+    run = {
+        "data": digest(data / "manifest.json"),
+        "transfer": digest(transfer),
+        "initial": digest(initial),
+        "count": len(rows),
+    }
+    if boost:
+        dest = out / "emphasis.raw"
+        with dest.open("xb") as stream:
+            for image in masks(path / "target.raw"):
+                gaps(image).tofile(stream)
+        run["emphasis"] = digest(dest)
+        args.extend(["--emphasis", str(dest), "--boost", str(boost)])
+    run["arguments"] = args
+    save(out / "inputs.json", run)
+    subprocess.run(args, check=True)
+    logs = json.loads((out / "training.json").read_text())
+    if len(logs) != epochs or any(
+        r["pairs"] != len(rows) or not math.isfinite(r["loss"]) for r in logs
+    ):
+        raise ValueError("Invalid training result")
+    save(
+        out / "checkpoints.json",
+        {str(i): digest(out / f"epoch-{i:03}.bpk") for i in range(1, epochs + 1)},
+    )
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--data", type=Path, required=True)
+    p.add_argument("--initial", type=Path, default=BASE)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--transfer", type=Path, default=TRANSFER)
+    p.add_argument("--device", choices=("wgpu", "flex"), default="flex")
+    p.add_argument("--noto", action="store_true", help="Train on the Noto pairs only")
+    p.add_argument("--epochs", type=int, default=4)
+    p.add_argument("--lr", type=float, default=0.0005)
+    p.add_argument("--seed", type=int, default=133)
+    p.add_argument(
+        "--boost",
+        type=float,
+        default=0.0,
+        help="Extra weight for narrow strokes and gaps",
+    )
+    cv2.setNumThreads(1)
+    train(**vars(p.parse_args()))
+
+
+if __name__ == "__main__":
+    main()
