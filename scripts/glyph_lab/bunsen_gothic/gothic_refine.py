@@ -20,6 +20,7 @@ if __package__:
     from . import gothic_edit_cache as cache
     from . import gothic_priors as priors
     from . import gothic_projection as projection
+    from . import gothic_rails as rails
     from . import gothic_trials as trials
     from .gothic_challenger import contacts_match, improvement
     from .gothic_contacts import ridge
@@ -47,6 +48,7 @@ else:
     import gothic_edit_cache as cache
     import gothic_priors as priors
     import gothic_projection as projection
+    import gothic_rails as rails
     import gothic_trials as trials
     from gothic_challenger import contacts_match, improvement
     from gothic_contacts import ridge
@@ -187,6 +189,11 @@ def check(x, e, fs, j, n):
     if gain is None or gain < 0.15:
         x.reasons["style"] += 1
         return False
+    if x.protected is not None and not rails.boxes.preserved(
+        x.protected, x.base, trial
+    ):
+        x.reasons["counters"] += 1
+        return False
     total, bad = screen(x.ref, x.fs, x.gid, fs, j, x.cache)
     if bad.any():
         x.reasons["screen"] += 1
@@ -209,13 +216,18 @@ def check(x, e, fs, j, n):
     return False
 
 
-def process(proto, font, rows):
+def process(proto, font, rows, protect=False):
     mj, src, fs = fonts(proto, font)
     samples = []
     for gid, mask, expected, guide in rows:
         x = Letter(mj, src, fs, gid, mask)
         x.before = priors.style(x.base[400][64:-64, 64:-64])
         x.expected = expected
+        x.protected = (
+            rails.boxes.profiles.rectangles(x.original[64:-64, 64:-64])
+            if protect
+            else None
+        )
         x.projection = projection.Projection(x, guide) if guide is not None else None
         samples.append(x)
     profiles = projection.STRENGTHS if samples[0].projection else PROFILES
@@ -236,13 +248,25 @@ def process(proto, font, rows):
 
 
 def worker(job):
-    proto, font, ids, masks, expected, guides, folder, key = job
-    rows = zip(ids, masks, expected, guides, strict=True)
+    proto, font, ids, masks, expected, guides, folder, key, mode, protect = job
+
+    def run_batch():
+        if mode:
+            return rails.process(
+                proto,
+                font,
+                zip(ids, masks, expected, strict=True),
+                mode=mode,
+            )
+        return process(
+            proto, font, zip(ids, masks, expected, guides, strict=True), protect
+        )
+
     if folder is None:
-        return process(proto, font, rows)
+        return run_batch()
     path = folder / f"{ids[0]:05d}-{key}.npz"
     if not path.exists():
-        results = process(proto, font, rows)
+        results = run_batch()
         _, src, _ = fonts(proto, font)
         cache.store(path, key, results, src)
     return cache.load(path, key, ids)
@@ -265,6 +289,23 @@ def signature(args, mj):
         "grouping": digest(Path(__file__).with_name("gothic_bench.py")),
     }
 
+    if args.protect_counters:
+        version.update(
+            protected=True,
+            profiles=digest(Path(rails.boxes.profiles.__file__)),
+            boxes=digest(Path(rails.boxes.__file__)),
+        )
+    if args.mode:
+        version.update(
+            projection=digest(Path(projection.__file__)),
+            mode=args.mode,
+            sides=digest(Path(rails.__file__)),
+            boxes=digest(Path(rails.boxes.__file__)),
+            profiles=digest(Path(rails.boxes.profiles.__file__)),
+            turns=digest(Path(rails.turns.__file__)),
+            splice=digest(Path(__file__).with_name("gothic_splice.py")),
+            parts=digest(Path(__file__).with_name("gothic_parts.py")),
+        )
     if args.guide:
         version.update(
             projection=digest(Path(projection.__file__)),
@@ -341,7 +382,18 @@ def run(args):
                 if args.cache:
                     token = hashlib.sha256(prior.tobytes()).hexdigest()
                     key = cache.key_for([code, token], b, target)
-                yield args.proto, args.font, b, target, prior, extra, args.cache, key
+                yield (
+                    args.proto,
+                    args.font,
+                    b,
+                    target,
+                    prior,
+                    extra,
+                    args.cache,
+                    key,
+                    args.mode,
+                    args.protect_counters,
+                )
 
         count = 0
         for blocks in itertools.batched(jobs(), args.workers * 12):
@@ -378,10 +430,37 @@ def main():
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--priors", type=Path, required=True)
     p.add_argument("--regular", type=Path, required=True)
-    p.add_argument(
+    method = p.add_mutually_exclusive_group()
+    method.add_argument(
+        "--parallel-sides",
+        dest="mode",
+        action="store_const",
+        const="sides",
+        help="Fit one side of a stem using the opposite edge as a reference",
+    )
+    method.add_argument(
+        "--square-counters",
+        dest="mode",
+        action="store_const",
+        const="boxes",
+        help="Fit rectangular white interiors confirmed by IPAmj",
+    )
+    method.add_argument(
+        "--tangents",
+        dest="mode",
+        action="store_const",
+        const="turns",
+        help="Intersect short bevels using the two neighbouring tangents",
+    )
+    method.add_argument(
         "--guide",
         type=Path,
         help="Constrain existing points using a gothic_trials prediction",
+    )
+    p.add_argument(
+        "--protect-counters",
+        action="store_true",
+        help="Protect previously squared apertures during a guided pass",
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--workers", type=int, default=4)
@@ -391,6 +470,8 @@ def main():
     select.add_argument("--limit", type=int)
     select.add_argument("--gids", nargs="+", type=int)
     args = p.parse_args()
+    if args.protect_counters and not args.guide:
+        p.error("--protect-counters needs --guide")
     if args.workers < 1 or (args.limit is not None and args.limit <= 0):
         p.error("Use positive workers and limit")
     cv2.setNumThreads(1)

@@ -482,6 +482,34 @@ python "$lab/gothic_collection.py" "$run/selected.otc" --mj "$run/project" \
 - 移動量は1軸につき最大2.1px相当。直線は13か所で測り、途中で量が大きく変わる場合は移動を抑える。連続する縦線・横線には制御点を含めて同じ変位を与える。始点をまたぐ辺も同様。どれか1点を保護した場合は連なる辺全体をその軸で固定する。
 - 点の数、順番、曲線の指定を維持し、太さの変位を各軸0.5フォント単位以内で保持する。元の判定画像に対する検査を通り、別案との重なりと推定した書風への近さがともに改善した字だけを残す。採否の記録は `review.json` の `guide_iou`、`before`、`after`、`screen_delta` にある。
 
+### 向かい合う辺・四角い囲み・斜めの画端
+
+以下の例では、前節で選んだOTCに大小2モデルの予測を重ね、三つの方法を順に試す。ガイドには拡散の予測も使える。各段階の出力を次の段階の入力とし、`--guide` とほかの方法は個別に実行する。途中で採用数が0のときは、直前のOTCをそのまま使う。
+
+```bash
+proof_otc="$run/selected.otc"
+refine_gothic_proof() {
+  local name="$1"
+  shift
+  python "$lab/gothic_refine.py" "$proof_otc" --regular "$regular" --data "$run/data" \
+    --priors "$run/priors.npz" --out "$run/$name-edits" --cache "$run/$name-cache" "$@" || return 1
+  if test -f "$run/$name-edits/corrected.ttf"; then
+    python "$lab/gothic_collection.py" "$proof_otc" --mj "$run/$name-edits" --out "$run/$name.otc" || return 1
+    proof_otc="$run/$name.otc"
+  fi
+}
+refine_gothic_proof projected-mix --guide "$run/mixed" &&
+  refine_gothic_proof leveled --parallel-sides &&
+  refine_gothic_proof squared --square-counters &&
+  refine_gothic_proof sharpened --tangents
+```
+
+- `--parallel-sides` は横と縦の走査で、片側がまっすぐ続く画を探す。反対側の辺の位置を黒の被覆率から求め、近くの点を揃える。斜画や交差を拾いにくくするため、連続する距離・幅の変動・点の進行方向を制限する。同一直線上の点はまとめて動かす。
+- `--square-counters` は原字の白い穴が幅・高さともに8px以上で、外接矩形の98.4%以上を占める場合に限る。対応が一意なら四辺の位置と太さによる動きを別々に推定する。小さな菱形では面積を保ちながら原字の縦横比に近づける案も試す。線幅のばらつきが減り、白い領域の矩形への充填率が改善した案を選ぶ。小さいサイズで潰れる穴があればその輪郭を元に戻し、残りを最大2回再検査する。
+- `--tangents` は二つの長い線の間にある短い丸みや面取りを探し、両端の接線の交点まで線を延ばす。太さに対する変位も両端で動かした接線から求める。原字で四角い穴は、生成時点で変形していてもこの処理から保護する。
+- さらに別の予測を試す場合は、`--guide` に `--protect-counters` を付ける。太さ300・400・700のいずれかで対応する穴が見つからなくなる、矩形の99%以上が白かった穴が99%未満になる、または白の充填率が2ポイントを超えて落ちる場合は棄却する。
+- 各案は太さ300・400・700で元の輪郭との重なり、黒の量、接続と囲み、表示位置をずらしたときの潰れを検査する。採用後にも401段階の検査を行う。保存したOTC同士で前述の `gothic_style.py` と `gothic_profiles.py` を実行し、当てはめに使っていない192px・384pxでの線幅と辺の曲がりを確かめる。
+
 ## 符号付き距離場の比較
 
 同じ予測に対して、輪郭の内側を正、外側を負とする近似符号付き距離場を学習する。比較用の `coverage` とどちらも2チャンネルで、凍結モデルの出力と明朝の原字を入力する。太さ400・256pxで輪郭から6pxを超える距離は打ち切る。半透明な画素は被覆率で境界位置を近似する。復元時の濃淡の遷移幅は `--field-width` で指定し、既定は3pxとする。
