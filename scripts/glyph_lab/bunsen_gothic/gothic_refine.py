@@ -19,6 +19,8 @@ import numpy as np
 if __package__:
     from . import gothic_edit_cache as cache
     from . import gothic_priors as priors
+    from . import gothic_projection as projection
+    from . import gothic_trials as trials
     from .gothic_challenger import contacts_match, improvement
     from .gothic_contacts import ridge
     from .gothic_crisp import (
@@ -37,13 +39,15 @@ if __package__:
         publish_edits,
         targets,
     )
-    from .gothic_quality import render
+    from .gothic_quality import render, soft_iou
     from .gothic_screen import WEIGHTS, screen_ids
     from .gothic_sources import Sources
     from .gothic_strokes import Plan, Profile
 else:
     import gothic_edit_cache as cache
     import gothic_priors as priors
+    import gothic_projection as projection
+    import gothic_trials as trials
     from gothic_challenger import contacts_match, improvement
     from gothic_contacts import ridge
     from gothic_crisp import (
@@ -56,7 +60,7 @@ else:
     )
     from gothic_data import ROOT, digest
     from gothic_optical import candidate_faces, distances, fonts, publish_edits, targets
-    from gothic_quality import render
+    from gothic_quality import render, soft_iou
     from gothic_screen import WEIGHTS, screen_ids
     from gothic_sources import Sources
     from gothic_strokes import Plan, Profile
@@ -153,6 +157,9 @@ def freeze(x, bd, trial, n):
 
 def propose(x):
     g = x.e.glyph
+    if x.projection:
+        delta = x.projection.move(x.profile, x.fixed)
+        return projection.translate(x.e, x.shifts, delta)
     x.plan = Plan(g, x.shifts, PROFILES[x.profile], x.fixed)
     x.use = compatible(x.plan, set(x.plan.changed))
     if not x.use:
@@ -168,7 +175,14 @@ def check(x, e, fs, j, n):
     if s is None or not contacts_match(x.original, x.base, trial):
         x.reasons["fit"] += 1
         return freeze(x, None, trial, n)
-    b = priors.style(trial[400][64:-64, 64:-64])
+    regular = trial[400][64:-64, 64:-64]
+    if x.projection:
+        guide = soft_iou(x.projection.guide, regular)
+        if guide <= x.projection.before + 0.00001:
+            x.reasons["guide"] += 1
+            return False
+        s.update(guide_iou=[x.projection.before, guide])
+    b = priors.style(regular)
     gain = improvement(x.before, b, x.expected)
     if gain is None or gain < 0.15:
         x.reasons["style"] += 1
@@ -198,12 +212,14 @@ def check(x, e, fs, j, n):
 def process(proto, font, rows):
     mj, src, fs = fonts(proto, font)
     samples = []
-    for gid, mask, expected in rows:
+    for gid, mask, expected, guide in rows:
         x = Letter(mj, src, fs, gid, mask)
         x.before = priors.style(x.base[400][64:-64, 64:-64])
         x.expected = expected
+        x.projection = projection.Projection(x, guide) if guide is not None else None
         samples.append(x)
-    for k in range(len(PROFILES)):
+    profiles = projection.STRENGTHS if samples[0].projection else PROFILES
+    for k in range(len(profiles)):
         current = [x for x in samples if not x.chosen or x.chosen[1]["score"] < 1.5]
         for x in current:
             x.profile = k
@@ -220,8 +236,8 @@ def process(proto, font, rows):
 
 
 def worker(job):
-    proto, font, ids, masks, expected, folder, key = job
-    rows = zip(ids, masks, expected, strict=True)
+    proto, font, ids, masks, expected, guides, folder, key = job
+    rows = zip(ids, masks, expected, guides, strict=True)
     if folder is None:
         return process(proto, font, rows)
     path = folder / f"{ids[0]:05d}-{key}.npz"
@@ -240,7 +256,7 @@ def describe(job):
 
 
 def signature(args, mj):
-    return {
+    version = {
         "optical": cache.signature(digest(args.font), mj),
         "prior": priors.version(args.data),
         "training": digest(args.priors),
@@ -248,6 +264,29 @@ def signature(args, mj):
         "selection": digest(Path(__file__).with_name("gothic_challenger.py")),
         "grouping": digest(Path(__file__).with_name("gothic_bench.py")),
     }
+
+    if args.guide:
+        version.update(
+            projection=digest(Path(projection.__file__)),
+            guidance=digest(args.guide / "predictions.json"),
+            trials=digest(Path(trials.__file__)),
+        )
+    return version
+
+
+def guidance(path, src, ids):
+    """Require a complete checked prediction for the requested set; never mix GIDs."""
+    pending = set(ids)
+    out = {}
+    for chunk, batch in trials.read(path, src):
+        for i, guide in zip(chunk.gids, batch["pred"], strict=True):
+            if i in pending:
+                if i in out:
+                    raise ValueError("Duplicate projection guide")
+                out[i] = guide.copy()
+    if set(out) != pending:
+        raise ValueError("Missing projection guide")
+    return out
 
 
 def run(args):
@@ -274,6 +313,7 @@ def run(args):
     code = hashlib.sha256(json.dumps(version, sort_keys=True).encode()).hexdigest()
     model = priors.restore(args.data, args.priors)
     masks = targets(args.regular, ids)
+    guides = guidance(args.guide, src, ids) if args.guide else None
     edits = {}
     records = {}
     retries = Counter()
@@ -292,11 +332,16 @@ def run(args):
                 b = ids[k : k + 12]
                 target = [masks.pop(i) for i in b]
                 prior = expected[k : k + len(b)]
+                extra = (
+                    [guides.pop(i) for i in b]
+                    if guides is not None
+                    else [None] * len(b)
+                )
                 key = None
                 if args.cache:
                     token = hashlib.sha256(prior.tobytes()).hexdigest()
                     key = cache.key_for([code, token], b, target)
-                yield args.proto, args.font, b, target, prior, args.cache, key
+                yield args.proto, args.font, b, target, prior, extra, args.cache, key
 
         count = 0
         for blocks in itertools.batched(jobs(), args.workers * 12):
@@ -333,6 +378,11 @@ def main():
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--priors", type=Path, required=True)
     p.add_argument("--regular", type=Path, required=True)
+    p.add_argument(
+        "--guide",
+        type=Path,
+        help="Constrain existing points using a gothic_trials prediction",
+    )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--cache", type=Path)

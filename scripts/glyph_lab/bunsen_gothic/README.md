@@ -435,6 +435,24 @@ python "$lab/gothic_collection.py" "$run/sharp.otc" --mj "$run/retry" --out "$ru
 
 最大3通りの補正を試し、各6段階まで範囲を広げる。元の接続関係・白抜き・予測マスクへの適合性を確認し、学習した書風の推定値への距離が縮んだ候補だけを、保存後の検査に進める。複数の補正を続けて使う場合は、各段階で直前のOTCに対して新しく候補を判定する。対象のOTCが違う補正は適用できない。
 
+### 別の予測を使って既存の輪郭を微調整する
+
+`gothic_refine.py --guide` は元の判定画像と別案の符号付き距離場の差から、輪郭に垂直な移動量を推定する。角を丸める方向の誤差が両者に共通する場合、差を取るとその影響が小さくなる。次の例では初期ノイズをゼロにした拡散4段の別案を使う。比較用の直接補正は `--denoise` の引数を `direct-ipa` のモデルに替え、`--temperature` を外す。
+
+```bash
+python "$lab/gothic_trials.py" "${guide[@]}" --denoise "$run/diffusion-ipa/epoch-008.bpk" \
+  --temperature 0 --out "$run/guide-zero"
+python "$lab/gothic_refine.py" "$run/selected.otc" --regular "$regular" \
+  --data "$run/data" --priors "$run/priors.npz" --guide "$run/guide-zero" \
+  --cache "$run/project-cache" --out "$run/project"
+python "$lab/gothic_collection.py" "$run/selected.otc" --mj "$run/project" \
+  --out "$run/projected.otc"
+```
+
+- 字の指定は両コマンドの `--gids` に同じ集合を渡す。部品交換の前に行う。原字の版、予測のハッシュ、GID順、抜け・重複を検査する。
+- 移動量は1軸につき最大2.1px相当。直線は13か所で測り、途中で量が大きく変わる場合は移動を抑える。連続する縦線・横線には制御点を含めて同じ変位を与える。始点をまたぐ辺も同様。どれか1点を保護した場合は連なる辺全体をその軸で固定する。
+- 点の数、順番、曲線の指定を維持し、太さの変位を各軸0.5フォント単位以内で保持する。元の判定画像に対する検査を通り、別案との重なりと推定した書風への近さがともに改善した字だけを残す。採否の記録は `review.json` の `guide_iou`、`before`、`after`、`screen_delta` にある。
+
 ## 符号付き距離場の比較
 
 同じ予測に対して、輪郭の内側を正、外側を負とする近似符号付き距離場を学習する。比較用の `coverage` とどちらも2チャンネルで、凍結モデルの出力と明朝の原字を入力する。太さ400・256pxで輪郭から6pxを超える距離は打ち切る。半透明な画素は被覆率で境界位置を近似する。復元時の濃淡の遷移幅は `--field-width` で指定し、既定は3pxとする。
