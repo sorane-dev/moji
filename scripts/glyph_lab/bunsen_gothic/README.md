@@ -575,3 +575,19 @@ python "$lab/gothic_unjoin.py" "${separate[@]}" --verify
 3. 太さ300・400・700で、すべての原字の画が対応することを求め、新たな接続、囲みの欠落・合流・増減を拒否する。1か所を離すと、つながりの先にある別の画の組も離れることがある。変化したすべての組について両案が分離を支持する必要がある。
 4. 通常の原字・予測マスク・本文サイズの検査を行う。拡散案との重なりが0.001以上改善し、幅の揺れの増加が0.01以下で、直線・直角を含む総合判定に通ったものを候補とする。保存したサブセットでの追加検査で不合格になった字は変更しない。
 5. `--verify` は採用したGIDごとに提案と採否をやり直し、元のOTC、変更サブセット、出力OTCを比較する。輪郭の数が1だけ増えたこと、座標とウェイト変位が再現できること、変更外の輪郭・送り・変位とGJ面に差がないことを確認する。完成版には別途通常の全字検査も行う。
+
+## 2書体の継続学習と位置ずれへの耐性
+
+Notoで事前学習した後にIPAexで調整した同じチェックポイントから出発し、次の2要因を組み合わせる。IPAexとNotoを混ぜるか、IPAexを2回提示するか。位置を固定するか、エポックごとに原字と教師を同じ方向に平行移動するか。各条件の学習率、ミニバッチ数、乱数種、画像の解像度を共通にする。
+
+```bash
+joint=(--data "$run/data" --device wgpu --initial "$run/broad-transfer/epoch-007.bpk")
+python "$lab/gothic_joint.py" "${joint[@]}" --out "$run/joint-jitter" --jitter
+python "$lab/gothic_joint.py" "${joint[@]}" --out "$run/joint"
+python "$lab/gothic_joint.py" "${joint[@]}" --out "$run/ipa-jitter" --repeat --jitter
+python "$lab/gothic_joint.py" "${joint[@]}" --out "$run/ipa-repeat" --repeat
+```
+
+- 読み込むのは `train` と `noto-train` だけ。4pxの平行移動で黒の欠ける可能性があるペアをすべての条件から除き、残った数の少ない方に合わせる。検証環境では各7,660字、各条件15,320組を5エポック。繰り返し条件の2回目も同じIPAexのペアを使う。
+- 位置をずらす条件は周囲に4pxの白を足し、264pxから256pxに切り出す。`glyph_transfer` の対の位置選択を利用する。位置を固定する条件は256pxの入力をそのまま使う。
+- `selection.json` は両データ内の採用行、`inputs.json` は条件と一時ファイルのダイジェスト。各エポックの記録・入力を再確認し、成功時にのみ `checkpoints.json` を保存する。評価には `gothic_bench.py --wide` を使う。推論時の `--shifted` は学習時の位置移動とは独立に指定できる。
