@@ -73,6 +73,30 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(review, ["join", "contacts_support"])
         self.assertEqual(report["changed"][0]["gid"], 64)
 
+    def test_rectangularity_excludes_the_outside_and_shared_counters(self):
+        a = np.zeros((96, 96), np.uint8)
+        a[10:86, 10:86] = 255
+        a[24:60, 22:43] = 0
+        a[24:60, 53:74] = 0
+        a[64:70, 22:25] = 0
+        refs = profiles.rectangles(a)
+        self.assertEqual(len(refs), 2)
+        np.testing.assert_array_equal(profiles.fills(refs, a), [1.0, 1.0])
+        b = a.copy()
+        b[24:31, 22:26] = 255
+        np.testing.assert_allclose(profiles.fills(refs, b), [1.0 - 28 / 756, 1.0])
+        v = profiles.counters(refs, (a, b))
+        self.assertEqual(v[8], 1)
+        b = a.copy()
+        b[38:42, 40:55] = 0
+        np.testing.assert_array_equal(profiles.fills(refs, b), [0.0, 0.0])
+        merged = profiles.counters(refs, (a, b))
+        self.assertEqual(merged[2], 2)
+        v = profiles.counter_report([45], [[merged] * 3])
+        self.assertIsNone(v["400"]["base_fill"])
+        self.assertEqual(v["700"]["inspect"], [45])
+        self.assertEqual(profiles.rectangles(a * 0), [])
+
     def test_fractional_width_changes_and_scale_agree(self):
         slopes = []
         for n in profiles.SIZES:

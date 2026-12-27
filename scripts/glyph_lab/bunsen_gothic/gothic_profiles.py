@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
+import cv2
 import freetype as ft
 import numpy as np
 
@@ -186,6 +187,82 @@ def references(folder):
     return masks(folder / "mj.raw"), masks(folder / "target.raw")
 
 
+def white_regions(mask):
+    field = np.pad(mask < 128, 1, constant_values=True).astype(np.uint8)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(field, connectivity=4)
+    # Padded outside is 1. Retain only the closed white regions.
+    return np.maximum(labels[1:-1, 1:-1] - 1, 0), stats[2:]
+
+
+def rectangles(source):
+    labels, stats = white_regions(source)
+    valid = (stats[:, 2:4].min(1) >= 8) & (
+        stats[:, 4] >= stats[:, 2] * stats[:, 3] * 0.984
+    )
+    return [np.flatnonzero(labels.ravel() == i + 1) for i in np.flatnonzero(valid)]
+
+
+def fills(ref, mask):
+    """Require appreciable overlap on both sides and reject ambiguous merged areas."""
+    labels, stats = white_regions(mask)
+    top = []
+    for indices in ref:
+        counts = np.bincount(labels.ravel()[indices], minlength=2)[1:]
+        j = int(counts.argmax())
+        if counts[j] < 0.18 * len(indices) or counts[j] < 0.4 * stats[j, 4]:
+            top.append(-1)
+        else:
+            top.append(j)
+    return np.array(
+        [
+            stats[j, 4] / float(stats[j, 2] * stats[j, 3])
+            if j >= 0 and top.count(j) == 1
+            else 0.0
+            for j in top
+        ]
+    )
+
+
+def counters(ref, images):
+    if not ref:
+        return np.zeros(9)
+    a, b = (fills(ref, mask) for mask in images)
+    ok = (a > 0) & (b > 0)
+    return np.array(
+        [
+            len(a),
+            ok.sum(),
+            ((a > 0) & (b == 0)).sum(),
+            ((a == 0) & (b > 0)).sum(),
+            (a[ok] >= 0.99).sum(),
+            (b[ok] >= 0.99).sum(),
+            a[ok].sum(),
+            b[ok].sum(),
+            (b[ok] < a[ok] - 0.02).sum(),
+        ]
+    )
+
+
+def counter_report(ids, rows):
+    result = {}
+    for k, w in enumerate(WEIGHTS):
+        m = np.stack([row[k] for row in rows])
+        n, same, lost, recovered, before, after, x, y, worse = m.sum(0)
+        result[str(w)] = {
+            "reference": int(n),
+            "matched": int(same),
+            "newly_missing": int(lost),
+            "recovered": int(recovered),
+            "base_rectangular": int(before),
+            "candidate_rectangular": int(after),
+            "base_fill": round(float(x / same), 8) if same else None,
+            "candidate_fill": round(float(y / same), 8) if same else None,
+            "fill_drop_002": int(worse),
+            "inspect": [i for i, v in zip(ids, m, strict=True) if v[2] or v[8]],
+        }
+    return result
+
+
 def contacts(job):
     paths, folder, k, gid = job
     source, target = references(folder)
@@ -197,7 +274,12 @@ def contacts(job):
         base_iou=soft_iou(images[0], teacher),
         candidate_iou=soft_iou(images[1], teacher),
     )
-    return result
+    refs = rectangles(source[k])
+    shapes = [
+        counters(refs, images if w == 400 else [render(face(p, w), gid) for p in paths])
+        for w in WEIGHTS
+    ]
+    return result, shapes
 
 
 def contact_report(ids, rows):
@@ -282,9 +364,9 @@ def evaluate(args):
                         report["review"].append(f"{label}_{key}")
                 print(label, stats, flush=True)
         jobs = ((paths, args.data / split, k, i) for k, i in enumerate(ids))
-        report["contacts"], flags = contact_report(
-            ids, list(pool.map(contacts, jobs, chunksize=12))
-        )
+        paired, shapes = zip(*pool.map(contacts, jobs, chunksize=12), strict=True)
+        report["contacts"], flags = contact_report(ids, paired)
+        report["counters"] = counter_report(ids, shapes)
         report["review"].extend(flags)
     if rows != check():
         raise ValueError("Inputs changed")
