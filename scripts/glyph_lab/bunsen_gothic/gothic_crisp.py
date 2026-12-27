@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 if __package__:
+    from . import gothic_edit_cache as cache
     from .gothic_contacts import ridge
     from .gothic_data import ROOT, digest
     from .gothic_geometry import Outline
@@ -46,6 +47,7 @@ if __package__:
     from .gothic_stability import ADDITIONAL, PRIMARY, PROBES, conflated
     from .gothic_strokes import Plan, Profile
 else:
+    import gothic_edit_cache as cache
     from gothic_contacts import ridge
     from gothic_data import ROOT, digest
     from gothic_geometry import Outline
@@ -346,6 +348,18 @@ def block(job):
     return [(x.gid, x.chosen, x.reasons) for x in letters]
 
 
+def checked_block(job):
+    proto, font, ids, targets, folder, key = job
+    if folder is None:
+        return block((proto, font, ids, targets))
+    path = folder / f"{ids[0]:05d}-{key}.npz"
+    if not path.exists():
+        rows = block((proto, font, ids, targets))
+        _, source, _ = fonts(proto, font)
+        cache.store(path, key, rows, source)
+    return cache.load(path, key, ids)
+
+
 def run(args):
     start = time.monotonic()
     fingerprint = digest(args.font)
@@ -359,17 +373,36 @@ def run(args):
         ids = ids[: args.limit]
     if not ids:
         raise ValueError("No outlines selected")
-    args.out.mkdir(parents=True, exist_ok=False)
+    args.out.mkdir(parents=True, exist_ok=args.cache is not None)
+    if any(args.out.iterdir()):
+        raise ValueError("Use an empty output folder")
+    if args.cache is not None:
+        if args.cache.resolve() == args.out.resolve():
+            raise ValueError("Cache and output must be separate")
+        args.cache.mkdir(parents=True, exist_ok=True)
+    version = cache.signature(fingerprint, Sources(args.proto).mj)
     print("selected", len(ids), flush=True)
     masks = targets(args.regular, ids)
     edits = {}
     records = {}
     reasons = Counter()
     batches = [ids[k : k + 24] for k in range(0, len(ids), 24)]
-    jobs = ((args.proto, args.font, b, [masks[i] for i in b]) for b in batches)
+
+    def jobs():
+        for b in batches:
+            data = [masks[i] for i in b]
+            yield (
+                args.proto,
+                args.font,
+                b,
+                data,
+                args.cache,
+                cache.key_for(version, b, data) if args.cache else None,
+            )
+
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         count = 0
-        for batch in pool.map(block, jobs):
+        for batch in pool.map(checked_block, jobs()):
             for gid, choice, hist in batch:
                 if choice:
                     edits[gid], records[gid] = choice
@@ -377,12 +410,15 @@ def run(args):
                 count += 1
             if count % 768 == 0 or count == len(ids):
                 print(count, len(edits), round(time.monotonic() - start, 1), flush=True)
+    if version != cache.signature(fingerprint, Sources(args.proto).mj):
+        raise ValueError("Optical inputs changed during the run")
     publish_edits(
         args,
         fingerprint,
         edits,
         {
             "selected": len(ids),
+            "implementation": version,
             "records": records,
             "retries": dict(reasons),
             "operations": OPERATIONS,
@@ -397,6 +433,9 @@ def main():
     p.add_argument("--regular", type=Path, required=True)
     p.add_argument("--proto", type=Path, default=ROOT)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument(
+        "--cache", type=Path, help="Resume verified batches in this directory"
+    )
     p.add_argument("--binary", type=Path)
     p.add_argument("--workers", type=int, default=4)
     choices = p.add_mutually_exclusive_group()
