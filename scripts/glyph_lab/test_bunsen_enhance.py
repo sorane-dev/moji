@@ -31,6 +31,7 @@ if HAS_ENHANCE_DEPS:
 
 COMPACT_ENH = Path(os.environ.get("BUNSEN_ENH_COMPACT", "work/v0.14.0/BunsenMincho-enhanced-VF.otc"))
 SCREEN_ENH = Path(os.environ.get("BUNSEN_ENH_SCREEN", "work/v0.14.0/BunsenMinchoScreen-enhanced-VF.otc"))
+GOTHIC_ENH = Path(os.environ.get("BUNSEN_ENH_GOTHIC", "work/v0.20.0/BunsenGothic-enhanced-VF.otc"))
 
 
 def _build_synthetic_vf(path: Path) -> None:
@@ -334,6 +335,57 @@ class TestScreenEnhancements(unittest.TestCase):
                 face.load_glyph(g2, flags)
                 b2 = (face.glyph.bitmap.width, face.glyph.bitmap.rows, bytes(face.glyph.bitmap.buffer))
                 self.assertNotEqual(b1, b2, f"{ch} collided at {ppem}px")
+
+
+@unittest.skipUnless(HAS_ENHANCE_DEPS and GOTHIC_ENH.exists(), f"Missing deps or {GOTHIC_ENH}")
+class TestGothicEnhancements(unittest.TestCase):
+    def test_gothic_stat_hvar_and_gpos(self):
+        col = TTCollection(GOTHIC_ENH)
+        self.assertIn("STAT", col[0])
+        self.assertIn("HVAR", col[0])
+
+        off_h = _hb_shape(GOTHIC_ENH, "「『テスト』」、。", "ltr", {"chws": False})
+        on_h = _hb_shape(GOTHIC_ENH, "「『テスト』」、。", "ltr", {"chws": True})
+        self.assertEqual(off_h[0][1] - on_h[0][1], 1024)
+
+        off_v = _hb_shape(GOTHIC_ENH, "「『テスト』」、。", "ttb", {"vchw": False})
+        on_v = _hb_shape(GOTHIC_ENH, "「『テスト』」、。", "ttb", {"vchw": True})
+        self.assertEqual(abs(off_v[0][2]) - abs(on_v[0][2]), 1024)
+
+        for seq in ("AV", "To", "「A", "A」"):
+            off_k = _hb_shape(GOTHIC_ENH, seq, "ltr", {"kern": False})
+            on_k = _hb_shape(GOTHIC_ENH, seq, "ltr", {"kern": True})
+            self.assertLess(on_k[0][1], off_k[0][1], f"expected negative kern for {seq}")
+
+        jp90_off = _hb_shape(GOTHIC_ENH, "葛", "ltr", {"jp90": False})
+        jp90_on = _hb_shape(GOTHIC_ENH, "葛", "ltr", {"jp90": True})
+        self.assertNotEqual(jp90_off[0][0], jp90_on[0][0])
+
+    def test_gothic_micro_spikes_repaired(self):
+        col = TTCollection(GOTHIC_ENH)
+        for idx in (0, 1):
+            f = col[idx]
+            glyf = f["glyf"]
+            micro_spikes = 0
+            for gn in f.getGlyphOrder():
+                g = glyf[gn]
+                if g.numberOfContours <= 0:
+                    continue
+                coords = list(g.coordinates)
+                start = 0
+                for end in g.endPtsOfContours:
+                    pts = coords[start : end + 1]
+                    n = len(pts)
+                    for i in range(n):
+                        p0, p1, p2 = pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+                        v1 = (p1[0] - p0[0], p1[1] - p0[1])
+                        v2 = (p2[0] - p1[0], p2[1] - p1[1])
+                        l1, l2 = math.hypot(*v1), math.hypot(*v2)
+                        if l1 > 1e-6 and l2 > 1e-6 and min(l1, l2) <= 24.0:
+                            if (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2) < -0.995:
+                                micro_spikes += 1
+                    start = end + 1
+            self.assertEqual(micro_spikes, 0, f"Gothic face {idx} still has micro_spikes")
 
 
 if __name__ == "__main__":

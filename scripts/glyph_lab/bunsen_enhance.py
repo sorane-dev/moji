@@ -743,7 +743,7 @@ def repair_micro_spikes(font: TTFont) -> dict[str, int]:
         for end in ends:
             n = end - start + 1
             if n >= 3:
-                for _pass in range(2):
+                for _pass in range(8):
                     changed = False
                     for i in range(n):
                         i0 = start + i
@@ -759,6 +759,9 @@ def repair_micro_spikes(font: TTFont) -> dict[str, int]:
                                 # Project p1 onto segment p0..p2 so it lies monotonically between them
                                 new_x = int(round(0.5 * (p0[0] + p2[0])))
                                 new_y = int(round(0.5 * (p0[1] + p2[1])))
+                                if (new_x, new_y) == p1 or _pass >= 4:
+                                    # Fallback for tight integer oscillation: snap p1 to closer endpoint
+                                    new_x, new_y = p0 if l1 <= l2 else p2
                                 if (new_x, new_y) != p1:
                                     coords[i1] = (new_x, new_y)
                                     touched_pts.add(i1)
@@ -914,6 +917,28 @@ def modernize_screen_gasp(font: TTFont) -> bool:
     return True
 
 
+def ensure_stat_table(font: TTFont) -> bool:
+    """Add a standard wght STAT table if missing on a variable font."""
+    if "STAT" in font or "fvar" not in font:
+        return False
+    from fontTools.otlLib.builder import buildStatTable
+    axes = [
+        {
+            "tag": "wght",
+            "name": "Weight",
+            "values": [
+                {"value": 300, "name": "Light"},
+                {"value": 400, "name": "Regular", "flags": 0x2},
+                {"value": 500, "name": "Medium"},
+                {"value": 600, "name": "SemiBold"},
+                {"value": 700, "name": "Bold"},
+            ],
+        }
+    ]
+    buildStatTable(font, axes)
+    return True
+
+
 def process_otc(
     src_otc: Path,
     dst_otc: Path,
@@ -924,13 +949,19 @@ def process_otc(
     summary = {"input": str(src_otc), "output": str(dst_otc), "is_screen": is_screen}
     with TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        parts = extract(src_otc, tmp / "split")
-        mj_path, gj_path = parts[0], parts[1]
+        split_dir = tmp / "split"
+        split_dir.mkdir(parents=True, exist_ok=True)
+        mj_path = split_dir / f"{src_otc.stem}-MJ.ttf"
+        gj_path = split_dir / f"{src_otc.stem}-GJ.ttf"
+
+        col = TTCollection(src_otc)
+        mj_font = col[0]
+        gj_font = col[1]
 
         # MJ face
-        mj_font = TTFont(mj_path)
         if version_str:
             update_version_metadata(mj_font, version_str)
+        summary["mj_stat_added"] = ensure_stat_table(mj_font)
         summary["mj_spikes"] = repair_micro_spikes(mj_font)
         summary["mj_dense_bold"] = protect_dense_bold_apertures(mj_font)
         summary["mj_hvar"] = build_latin_hvar(mj_font)
@@ -938,9 +969,9 @@ def process_otc(
         summary["gpos"] = gpos_stats
 
         # GJ face common outline/gvar improvements
-        gj_font = TTFont(gj_path)
         if version_str:
             update_version_metadata(gj_font, version_str)
+        summary["gj_stat_added"] = ensure_stat_table(gj_font)
         summary["gj_spikes"] = repair_micro_spikes(gj_font)
         summary["gj_dense_bold"] = protect_dense_bold_apertures(gj_font)
 
