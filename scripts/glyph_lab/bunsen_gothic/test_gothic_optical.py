@@ -8,6 +8,7 @@ import numpy as np
 
 if __package__:
     from . import gothic_optical as optical
+    from . import gothic_stability as stability
     from .gothic_collection import label_qa
     from .gothic_fit import compile_face
     from .gothic_quality import components, render
@@ -15,6 +16,7 @@ if __package__:
     from .test_gothic_axis import ring, variable
 else:
     import gothic_optical as optical
+    import gothic_stability as stability
     from gothic_collection import label_qa
     from gothic_fit import compile_face
     from gothic_quality import components, render
@@ -23,6 +25,28 @@ else:
 
 
 class OpticalTests(unittest.TestCase):
+    def test_never_confuse_a_recovered_counter_with_a_lost_separator(self):
+        self.assertTrue(stability.conflated([1, 2, 3], [4, 4, 5]))
+        self.assertFalse(stability.conflated([1, 0, 3], [4, 4, 5]))
+        self.assertFalse(stability.conflated([1, 1, 3], [2, 2, 3]))
+        self.assertFalse(stability.conflated([1, 2, 3], [0, 0, 3]))
+
+    def test_secondary_stress_is_scored_per_weight_and_kind(self):
+        n = len(stability.PRIMARY) + len(stability.PROBES) + len(stability.ADDITIONAL)
+        before = np.ones((3, n, 2), int)
+        trial = before.copy()
+        trial[1, 1, 0] = 0
+        self.assertEqual(stability.score(before, trial), (4, 0))
+        trial[2, -1, 0] = 0
+        trial[2, -1, 1] = 2
+        self.assertIsNone(stability.score(before, trial))
+        trial[1, -2, 1] = 0
+        self.assertIsNone(stability.score(before, trial))
+        trial[2, -2, 1] = 0
+        self.assertEqual(stability.score(before, trial), (4, 2))
+        trial[1, 3, 1] = 2
+        self.assertIsNone(stability.score(before, trial))
+
     def test_requested_size_cannot_mask_another_regression(self):
         old = np.full(18, 3)
         better = old.copy()

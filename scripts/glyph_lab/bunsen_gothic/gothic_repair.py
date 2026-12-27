@@ -183,7 +183,9 @@ def adjust(entry, pairs, regions, scale, turn, upem, baseline):
 def save_subset(entry_map, source, path):
     data = list(entry_map.values())
     font = trial_font([entry.glyph for entry in data])
-    font["head"].unitsPerEm = source["head"].unitsPerEm
+    font.recalcTimestamp = False
+    for field in ("unitsPerEm", "created", "modified"):
+        setattr(font["head"], field, getattr(source["head"], field))
     for tag in ("name", "hhea", "OS/2", "fvar", "avar"):
         if tag in source:
             font[tag] = deepcopy(source[tag])

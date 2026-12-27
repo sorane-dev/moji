@@ -271,7 +271,7 @@ def fonts(proto, path):
 
 
 def choose(job):
-    proto, path, i, mask, divide = job
+    proto, path, i, mask, divide, individual = job
     mj, src, fs = fonts(proto, path)
     name = src.getGlyphName(i)
     e = Entry(src["glyf"][name], src["gvar"].variations[name], src["hmtx"][name])
@@ -287,36 +287,63 @@ def choose(job):
     if fit_error(mask, base[400][64:-64, 64:-64]):
         raise ValueError(f"Incompatible fitted mask at GID {i}")
     before, bad = scan(fs, i, ref, divide)
-    options = list(variants(e, ref, base[400], bad, divide))
-    if not options:
-        return i, None
-    actual = candidate_faces(src, options)
-    scored = []
-    for j, (settings, entry) in enumerate(options, 1):
-        after, _ = scan(actual, j, ref, divide)
-        score = rank(before, after)
-        if not score:
-            continue
-        trial = {w: render(actual[w], j, pad=64) for w in WEIGHTS}
-        check = similar(base, trial, original, mask)
-        if check is None:
-            continue
-        mass, overlap = check
-        scored.append(
-            (-score, -sum(overlap), j, settings, mass, overlap, after.tolist())
+    # A change to one small counter should not prevent another counter in the
+    # same glyph from being repaired. Process the most widely lost ones first.
+    priority = np.sum([bad[w, s] for w in WEIGHTS for s in (32, 64)], axis=0)
+    order = (
+        sorted(
+            np.flatnonzero(priority), key=lambda k: (-int(priority[k]), ref.areas[k])
         )
+        if individual
+        else [None]
+    )
+    current = before
+    reg = base[400]
+    history = []
     cache = {}
-    for _, _, j, settings, mass, overlap, counts in sorted(scored):
-        if stable(ref, fs, i, actual, j, cache):
-            stats = {
-                "config": settings,
-                "mass": mass,
-                "iou": overlap,
-                "before": before.tolist(),
-                "after": counts,
-            }
-            return i, (options[j - 1][1], stats)
-    return i, None
+    for k in order:
+        local = (
+            bad
+            if k is None
+            else {t: ids & (np.arange(ref.count) == k) for t, ids in bad.items()}
+        )
+        options = list(variants(e, ref, reg, local, divide))
+        if not options:
+            continue
+        actual = candidate_faces(src, options)
+        scored = []
+        for j, (settings, _) in enumerate(options, 1):
+            after, problems = scan(actual, j, ref, divide)
+            score = rank(current, after)
+            if not score or (
+                individual
+                and any((problems[key] & ~bad[key]).any() for key in problems)
+            ):
+                continue
+            trial = {w: render(actual[w], j, pad=64) for w in WEIGHTS}
+            check = similar(base, trial, original, mask)
+            if check is None:
+                continue
+            mass, overlap = check
+            scored.append(
+                (-score, -sum(overlap), j, settings, mass, overlap, after, problems)
+            )
+        for _, _, j, settings, mass, overlap, counts, problems in sorted(scored):
+            if stable(ref, fs, i, actual, j, cache):
+                e = options[j - 1][1]
+                history.append([int(k), *settings] if individual else settings)
+                current, bad = counts, problems
+                reg = render(actual[400], j, pad=64)
+                stats = {"mass": mass, "iou": overlap}
+                break
+    if not history:
+        return i, None
+    stats.update(
+        config=history if individual else history[0],
+        before=before.tolist(),
+        after=current.tolist(),
+    )
+    return i, (e, stats)
 
 
 def select(folder, proto, path, divide):
@@ -390,7 +417,9 @@ def run(args):
     masks = targets(args.regular, ids)
     edits = {}
     records = {}
-    jobs = ((args.proto, args.font, i, masks[i], args.divide) for i in ids)
+    jobs = (
+        (args.proto, args.font, i, masks[i], args.divide, args.individual) for i in ids
+    )
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for count, (i, out) in enumerate(pool.map(choose, jobs, chunksize=4), 1):
             if out:
@@ -420,6 +449,7 @@ def run(args):
         {
             "selected": len(ids),
             "divide": args.divide,
+            "individual": args.individual,
             "records": records,
             "failed": failed,
         },
@@ -449,7 +479,13 @@ def main():
     p.add_argument("--regular", type=Path, required=True)
     p.add_argument("--screen", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--individual",
+        action="store_true",
+        help="Try 32/64px repairs one counter at a time",
+    )
+    mode.add_argument(
         "--divide",
         action="store_true",
         help="Protect the stroke between conflated counters at 16px",

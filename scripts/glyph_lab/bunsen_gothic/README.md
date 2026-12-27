@@ -195,3 +195,26 @@ python "$lab/gothic_collection.py" "$candidate/openings.otc" --mj "$candidate/di
 - `--divide` は16pxで複数の囲みが1つになる字用。白い領域が十分ある場合に囲みの間の画を太らせる。左右の輪郭を狭める操作には上限を設ける。
 - 通常字形が元の予測マスクと原字の検査を引き続き通ること、300・400・700の各字形のIoUが処理前と比べ0.95以上で、黒量比が0.96〜1.03であることを要求する。16・32・64pxで消失・結合が1件でも増えた案は採らない。20・24・28・36・40・48・56・72pxと、6サイズで左右に21/64pxずらした表示も比較する。
 - 合格候補は再度可変フォントにして検査する。新規接触や消失を起こした補正はその字だけ棄却する。`review.json` は採用候補と最後の検査で落ちたGID、`edits.json` は適用するGIDとファイルのハッシュ。採用可能な字がない場合、ファイルを変更せずに終了する。検査対象の指定に `--limit` を使った場合は部分試験となる。
+
+### 複数の補正を同じ出発点で比較する
+
+囲みの多い字では `--individual` により、複数の太さ・サイズで消えやすいものから一つずつ補正できる。改善している囲みを別の囲みと交換しないよう、途中の候補でも直前まで区別できた領域を失わないことを確認する。直前の例の `openings.otc` から、`--divide` と `--individual` を独立に実行する。
+
+```bash
+python "$lab/gothic_optical.py" "$candidate/openings.otc" --regular "$candidate" \
+  --screen "$candidate/screen-2" --individual --out "$candidate/individual"
+python "$lab/gothic_stability.py" "$font" \
+  --stage "$font" "$candidate/openings" \
+  --stage "$candidate/openings.otc" "$candidate/dividers" \
+  --stage "$candidate/openings.otc" "$candidate/individual" \
+  --out "$candidate/accepted"
+final="$candidate/final.otc"
+python "$lab/gothic_collection.py" "$font" --mj "$candidate/accepted" --out "$final"
+python "$lab/gothic_sweep.py" "$final" --out "$candidate/final-checks"
+python "$lab/gothic_gate.py" "$final" --base "$base" --sweep "$candidate/final-checks" \
+  --report "$candidate/final-gate.json"
+python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base "$final"
+python "$lab/gothic_screen.py" "$final" --base "$base" --out "$candidate/final-screen"
+```
+
+すべての候補を光学補正前のファイルと比較する。基本の3サイズと追加の20条件では各条件で消失・結合が増えないことを求める。さらに10サイズと28通りの表示位置を加え、その38条件では太さごとの消失の合計、結合の合計のどちらも増えないことを求める。全61条件、各3ウェイトで、別々に見えていた2領域が一つになる案を除外する。合格した候補から字ごとに最大1案を採り、再度401ウェイトと5ウェイトの実描画を検査する。選定条件による偏りがあるため、この結果を別の描画環境での保証には使わない。

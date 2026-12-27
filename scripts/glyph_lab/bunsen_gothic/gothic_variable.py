@@ -174,6 +174,7 @@ def build(args):
         save(args.out / "axis.json", log)
         # The caller must recheck the entire serialized collection. Do not ship this intermediate file.
         proof = TTCollection()
+        collection.fonts[1].recalcTimestamp = False
         proof.fonts = [font, collection.fonts[1]]
         with tempfile.TemporaryDirectory(dir=args.out) as folder:
             dest = Path(folder) / "axis.otc"
