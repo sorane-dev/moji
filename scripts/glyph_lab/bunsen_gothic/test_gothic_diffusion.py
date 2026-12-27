@@ -132,6 +132,72 @@ class DenoisingTests(unittest.TestCase):
                     diffusion.sampler(args)
                 p.write_bytes(content)
 
+    def test_training_trajectory_needs_a_valid_schedule(self):
+        self.assertEqual(diffusion.trajectory(None, None, "direct"), {})
+        self.assertEqual(
+            diffusion.trajectory(4, None, "diffusion"),
+            {"trajectory": 4, "train_temperature": 1.0},
+        )
+        for n, t, m in [
+            (None, 0.0, "diffusion"),
+            (3, 1.0, "diffusion"),
+            (True, 1.0, "diffusion"),
+            (4, float("nan"), "diffusion"),
+            (4, 1.01, "diffusion"),
+            (1, 0.0, "direct"),
+        ]:
+            with self.subTest(schedule=(n, t, m)), self.assertRaises(ValueError):
+                diffusion.trajectory(n, t, m)
+
+    def test_full_path_defaults_and_explicit_ablation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            model = root / "initial.bpk"
+            checkpoint = root / "epoch-001.bpk"
+            manifest = root / "manifest.json"
+            for p in (model, checkpoint, manifest):
+                p.write_bytes(p.name.encode())
+            info = {
+                "model": digest(model),
+                "data": digest(manifest),
+                "split": "train",
+                "trajectory": 2,
+                "train_temperature": 0.0,
+            }
+            row = {
+                "epoch": 1,
+                "method": "diffusion",
+                "wide": False,
+                "trajectory": 2,
+                "train_temperature": 0.0,
+            }
+            (root / "inputs.json").write_text(json.dumps(info))
+            (root / "training.json").write_text(json.dumps([row]))
+            (root / "checkpoints.json").write_text(
+                json.dumps({"1": digest(checkpoint)})
+            )
+            args = argparse.Namespace(
+                denoise=checkpoint,
+                model=[model],
+                data=root,
+                wide=False,
+                blend_wide=None,
+                denoise_binary=Path("binary"),
+                temperature=None,
+                steps=None,
+                strength=None,
+                sample_seed=None,
+            )
+            trained = diffusion.sampler(args)
+            self.assertEqual((trained.steps, trained.temperature), (2, 0.0))
+            args.steps = 4
+            args.temperature = 0.75
+            control = diffusion.sampler(args)
+            self.assertEqual((control.steps, control.temperature), (4, 0.75))
+            (root / "inputs.json").write_text(json.dumps({**info, "trajectory": 4}))
+            with self.assertRaisesRegex(ValueError, "trajectory"):
+                diffusion.sampler(args)
+
     def test_style_report_keeps_the_whole_denominator(self):
         row = {
             "raw": 0.7,

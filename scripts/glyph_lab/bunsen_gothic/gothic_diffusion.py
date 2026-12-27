@@ -103,6 +103,18 @@ class Sampler:
         ).astype(np.uint8)
 
 
+def trajectory(steps, temperature, method):
+    if steps is None and temperature is None:
+        return {}
+    if type(steps) is not int or steps not in (1, 2, 4, 8) or method != "diffusion":
+        raise ValueError("Expected a diffusion trajectory of 1, 2, 4 or 8 evaluations")
+    if temperature is None:
+        temperature = 1.0
+    if type(temperature) not in (float, int) or not 0.0 <= temperature <= 1.0:
+        raise ValueError("Expected a training temperature from zero to one")
+    return {"trajectory": steps, "train_temperature": float(np.float32(temperature))}
+
+
 def sampler(args):
     """Bind the held-out experiment to the frozen guide and trained architecture."""
     width = getattr(args, "field_width", None)
@@ -158,15 +170,23 @@ def sampler(args):
         raise ValueError("Incompatible checkpoint, guide or evaluation data")
     run = logs[index - 1]
     direct = run["method"] == "direct"
+    path_settings = trajectory(
+        run.get("trajectory"), run.get("train_temperature"), run["method"]
+    )
+    if any(
+        run.get(k) != path_settings.get(k) or info.get(k) != path_settings.get(k)
+        for k in ("trajectory", "train_temperature")
+    ):
+        raise ValueError("Incompatible training trajectory")
+    steps = path_settings.get("trajectory", 1 if direct else 4)
+    temperature = path_settings.get("train_temperature", 0.0 if direct else 1.0)
     return Sampler(
         path,
         run["method"],
         run["wide"],
         args.denoise_binary,
-        steps=(1 if direct else 4) if args.steps is None else args.steps,
-        temperature=(0.0 if direct else 1.0)
-        if args.temperature is None
-        else args.temperature,
+        steps=steps if args.steps is None else args.steps,
+        temperature=temperature if args.temperature is None else args.temperature,
         strength=1.0 if args.strength is None else args.strength,
         seed=133 if args.sample_seed is None else args.sample_seed,
     )
@@ -248,6 +268,7 @@ def train(args):
     folder = args.data / name
     if not (1 <= args.epochs <= 999 and 0 < args.lr <= 1):
         raise ValueError("Invalid epochs or learning rate")
+    path_settings = trajectory(args.trajectory, args.train_temperature, args.method)
     cmd = [
         str(args.binary),
         "--device",
@@ -269,30 +290,70 @@ def train(args):
         "--method",
         args.method,
     ]
+    if path_settings:
+        if args.initial is None:
+            raise ValueError("Trajectory training requires a denoiser checkpoint")
+        root = args.initial.parent
+        checkpoint = json.loads((root / "checkpoints.json").read_text())
+        start = json.loads((root / "inputs.json").read_text())
+        log = json.loads((root / "training.json").read_text())
+        epoch = int(args.initial.stem.removeprefix("epoch-"))
+        if not (
+            1 <= epoch <= len(log)
+            and log[epoch - 1]["epoch"] == epoch
+            and log[epoch - 1]["method"] == "diffusion"
+            and log[epoch - 1]["wide"] == args.wide
+            and checkpoint[str(epoch)] == digest(args.initial)
+            and all(start[k] == info[k] for k in ("model", "data", "guide", "split"))
+        ):
+            raise ValueError("Incompatible initial denoiser, guide or training set")
+        cmd += [
+            "--trajectory",
+            str(path_settings["trajectory"]),
+            "--train-temperature",
+            str(path_settings["train_temperature"]),
+        ]
     if args.initial is not None:
         cmd += ["--initial", str(args.initial)]
     if args.wide:
         cmd.append("--wide")
     args.out.mkdir(parents=True)
-    save(
-        args.out / "inputs.json",
-        {
-            **info,
-            "binary": digest(args.binary),
-            "arguments": cmd,
-            "initial": digest(args.initial) if args.initial else None,
-        },
-    )
+    before = {
+        **info,
+        **path_settings,
+        "binary": digest(args.binary),
+        "arguments": cmd,
+        "initial": digest(args.initial) if args.initial else None,
+    }
+    save(args.out / "inputs.json", before)
     subprocess.run(cmd, check=True)
     logs = json.loads((args.out / "training.json").read_text())
     if len(logs) != args.epochs or any(
         r["epoch"] != i
         or r["pairs"] != n
         or r["method"] != args.method
+        or any(
+            r.get(key) != path_settings.get(key)
+            for key in ("trajectory", "train_temperature")
+        )
         or not math.isfinite(r["loss"])
         for i, r in enumerate(logs, 1)
     ):
         raise ValueError("Invalid denoising training run")
+    repeated = identity(
+        args.data,
+        name,
+        len(read_split(args.data, name)),
+        args.model,
+        args.transfer,
+        args.device,
+    )
+    if (
+        check_guide(args.guide, repeated) != info
+        or digest(args.binary) != before["binary"]
+        or (args.initial and digest(args.initial) != before["initial"])
+    ):
+        raise ValueError("Changed training inputs")
     save(
         args.out / "checkpoints.json",
         {
@@ -319,7 +380,25 @@ def main():
     p.add_argument("--lr", type=float, default=0.001)
     p.add_argument("--seed", type=int, default=133)
     p.add_argument("--initial", type=Path)
+    p.add_argument(
+        "--trajectory",
+        type=int,
+        choices=(1, 2, 4, 8),
+        help="Optimize the output through these DDIM evaluations",
+    )
+    p.add_argument(
+        "--train-temperature",
+        type=float,
+        help="Initial noise scale during trajectory training",
+    )
     args = p.parse_args()
+    if (args.trajectory is not None or args.train_temperature is not None) and (
+        args.stage != "train"
+        or not args.initial
+        or not args.trajectory
+        or args.method != "diffusion"
+    ):
+        p.error("Use --trajectory with train, --initial and diffusion")
     if args.stage == "prepare":
         prepare(args)
     elif args.guide is not None:

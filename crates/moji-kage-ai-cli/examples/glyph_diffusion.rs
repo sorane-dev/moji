@@ -71,6 +71,12 @@ struct Args {
     /// Interpolate between a zero initial residual and a Gaussian sample.
     #[arg(long, conflicts_with = "target")]
     temperature: Option<f32>,
+    /// Fine-tune a denoiser through the full sampling path ending at the teacher loss.
+    #[arg(long, requires_all = ["target", "initial"])]
+    trajectory: Option<usize>,
+    /// Scale of the initial Gaussian during path fine-tuning. Zero is deterministic.
+    #[arg(long, requires = "trajectory")]
+    train_temperature: Option<f32>,
 }
 
 fn mix(mut n: u64) -> u64 {
@@ -173,6 +179,18 @@ fn initial_state(input: &[u8], ids: &[usize], seed: u64, temp: f32, device: &Dev
     Tensor::<1>::from_floats(buf.as_slice(), device).reshape(shape)
 }
 
+fn valid_path(direct: bool, steps: Option<usize>, temperature: Option<f32>) -> bool {
+    match steps {
+        None => temperature.is_none(),
+        Some(n) => {
+            !direct
+                && n != 0
+                && LEVELS.is_multiple_of(n)
+                && (0.0..=1.).contains(&temperature.unwrap_or(1.))
+        }
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a = Args::parse();
     let direct = a.method == Method::Direct;
@@ -186,6 +204,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || !LEVELS.is_multiple_of(steps)
         || !(0.0..=1.).contains(&temp)
         || (direct && (steps != 1 || temp != 0.))
+        || !valid_path(direct, a.trajectory, a.train_temperature)
         || !matches!(a.device.as_str(), "wgpu" | "flex")
     {
         return Err("invalid method, sampling, device or training parameters".into());
@@ -261,19 +280,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let guide = raster(chunk, &coarse);
             let input = raster(chunk, &source);
             let truth = raster(chunk, &labels);
-            let (t, z) = if direct {
-                (
-                    vec![LEVELS; chunk.len()],
-                    Tensor::<4>::zeros(guide.dims(), &device),
-                )
+            let y = if let Some(count) = a.trajectory {
+                // No teacher pixels enter the chain, even at intermediate levels.
+                // Leave all DDIM steps on the tape and train the deployed output.
+                let z = initial_state(
+                    &source,
+                    chunk,
+                    seed,
+                    a.train_temperature.unwrap_or(1.),
+                    &device,
+                );
+                sample(&model, guide, input, z, count)
+            } else if direct {
+                let state = Tensor::<4>::zeros(guide.dims(), &device);
+                denoise(&model, &guide, &input, state, &vec![LEVELS; chunk.len()])
             } else {
                 let t = levels(chunk, seed);
                 let noise =
                     Tensor::<4>::random(guide.dims(), Distribution::Normal(0., 1.), &device);
                 let z = corrupt(truth.clone() - guide.clone(), noise, &t);
-                (t, z)
+                denoise(&model, &guide, &input, z, &t)
             };
-            let y = denoise(&model, &guide, &input, z, &t);
             let error = y.clone() - truth.clone();
             let loss = (error.clone().powf_scalar(2.) + error.clone().abs() * 0.02).mean()
                 + reduction_loss(error.clone()) * 0.30
@@ -291,7 +318,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         save_module_bpk(&model.valid(), &tmp)?;
         fs::rename(tmp, a.out.join(format!("epoch-{epoch:03}.bpk")))?;
         let method = if direct { "direct" } else { "diffusion" };
-        let info = json!({"method":method,"epoch":epoch,"pairs":n,"lr":lr,"loss":sum/n as f32,"seed":a.seed,"seconds":start.elapsed().as_secs_f64(),"batch":a.batch,"wide":a.wide,"levels":LEVELS,"std":STD,"device":a.device,"input":a.input,"guide":a.guide,"target":path,"initial":a.initial});
+        let mut info = json!({"method":method,"epoch":epoch,"pairs":n,"lr":lr,"loss":sum/n as f32,"seed":a.seed,"seconds":start.elapsed().as_secs_f64(),"batch":a.batch,"wide":a.wide,"levels":LEVELS,"std":STD,"device":a.device,"input":a.input,"guide":a.guide,"target":path,"initial":a.initial});
+        if let Some(count) = a.trajectory {
+            info["trajectory"] = json!(count);
+            info["train_temperature"] = json!(a.train_temperature.unwrap_or(1.));
+        }
         println!("{info}");
         log.push(info);
         let tmp = a.out.join("training.json.tmp");
@@ -353,6 +384,57 @@ mod tests {
         assert_ne!(single, field(&[1], 134));
         let var = single.iter().map(|x| x * x).sum::<f32>() / PIXELS as f32;
         assert!((var - STD * STD).abs() < 0.01);
+    }
+
+    #[test]
+    fn path_requires_a_checkpoint_and_target_and_a_valid_diffusion_schedule() {
+        let cmd = [
+            "glyph_diffusion",
+            "--input",
+            "x",
+            "--guide",
+            "y",
+            "--out",
+            "z",
+            "--trajectory",
+            "4",
+        ];
+        assert!(Args::try_parse_from(cmd).is_err());
+        assert!(Args::try_parse_from(cmd.into_iter().chain(["--target", "label"])).is_err());
+        assert!(Args::try_parse_from(cmd.into_iter().chain(["--initial", "net"])).is_err());
+        assert!(
+            Args::try_parse_from(
+                cmd.into_iter()
+                    .chain(["--initial", "net", "--target", "label"])
+            )
+            .is_ok()
+        );
+        for n in [0, 3, 9] {
+            assert!(!valid_path(false, Some(n), None));
+        }
+        assert!(!valid_path(true, Some(1), Some(0.)));
+        assert!(!valid_path(false, None, Some(1.)));
+        assert!(!valid_path(false, Some(2), Some(f32::NAN)));
+        assert!(valid_path(false, Some(4), Some(0.)));
+    }
+
+    #[test]
+    fn path_loss_reaches_the_input_through_all_four_evaluations() {
+        let dev = Device::flex().autodiff();
+        dev.seed(84);
+        let model = Detail::new(4, false, true, &dev);
+        let guide = Tensor::<4>::zeros([1, 1, 32, 32], &dev);
+        let state = guide.clone().require_grad();
+        let y = sample(&model, guide.clone(), guide, state.clone(), 4);
+        let grads = y.mean().backward();
+        let gradient = state
+            .grad(&grads)
+            .unwrap()
+            .into_data()
+            .try_to_vec::<f32>()
+            .unwrap();
+        assert!(gradient.iter().all(|v| v.is_finite()));
+        assert!(gradient.iter().any(|v| v.abs() > 1e-12));
     }
 
     #[test]
