@@ -117,3 +117,38 @@ python "$lab/rebuild_gothic.py" regular "${rebuild[@]}" --base "$base"
 - `Regular.ttf` は点の再推定のための中間ファイル。古い可変テーブルを持ち越さない。完成したコレクションも `python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base path/to/candidate.otc` で再検査できる。生成物と教師は配布用のリポジトリには含めない。
 
 かなの追加検証では、`gothic_kana.py --fold 0` から `--fold 4` までをそれぞれ別のディレクトリで実行する。元の最終評価19字を全回で除き、残る157字が同音群ごとに一度だけ検証に回る。各回で同じ `transfer` から4エポックずつ学習し、`valid` の各字の予測を連結する。5回の平均値を単純平均すると字数の違いを反映できない。
+
+## 2面版の仕上げと判定
+
+`Regular.ttf` を作成した作業ディレクトリをそのまま使う。前節の Bash 変数を引き継ぐ。C++20、OpenMP、pkg-config、FreeType の開発ファイルが必要。検査バイナリの省略時は一時ディレクトリでコンパイルする。並べ替え、再最適化や変位の追加変更をした場合は、新しいファイルで検査をやり直す。
+
+```bash
+cargo build --release -p moji-kage-ai-cli --example glyph_motion
+python "$lab/gothic_variable.py" infer --out "$candidate" --device wgpu
+python "$lab/gothic_variable.py" build --out "$candidate" --base "$base" --device wgpu
+raw="$candidate/axis.otc"
+python "$lab/gothic_sweep.py" "$raw" --out "$candidate/initial" --report-only
+
+# 最初の検査で要修正となった面だけを指定する。中間ファイルのGID 0は自動で変更しない。
+for i in 0 1; do
+  python "$lab/gothic_repair.py" "$raw" --audit "$candidate/initial" --index "$i" \
+    --out "$candidate/patch-$i"
+done
+font="$candidate/BunsenGothic-QA-VF.otc"
+python "$lab/gothic_collection.py" "$raw" --out "$font" \
+  --mj "$candidate/patch-0" --gj "$candidate/patch-1"
+python "$lab/gothic_sweep.py" "$font" --out "$candidate/checked"
+python "$lab/gothic_gate.py" "$font" --base "$base" --sweep "$candidate/checked" \
+  --report "$candidate/gate.json"
+python "$lab/rebuild_gothic.py" verify "${rebuild[@]}" --base "$font"
+BUNSEN_ENH_GOTHIC="$font" python -m unittest \
+  scripts.glyph_lab.test_bunsen_enhance.TestGothicEnhancements -v
+python "$lab/gothic_screen.py" "$font" --base "$base" --out "$candidate/screen"
+```
+
+- 推論対象は空白以外のMJ面全字。変位キャッシュは通常輪郭、モデル、バイナリ、設定、GIDと点数を照合する。初期のGJ面は指定した `--base` のものを保つ。GJ面を先に検査した場合、`gothic_collection.py --gj-source "$base"` で元の輪郭、変位、メトリクスが一致するかを確認して修正を適用できる。
+- `gothic_sweep.py` は2面を全数検査する。`--mode axis` で太さ300〜700の全整数を16,384pxの座標系で検査し、通常時の交差、途中の新しい接触・交差、輪郭の向きの変化、面積の逆転を記録する。`--mode raster` で300・400・500・600・700を256px、余白64pxで描き、同一フォントの400と比べた画・囲みの欠落、囲み同士の結合、動かない字、黒量の0.1%超の逆転を検査する。両モードの出力先を揃える。GJ面の固定された `.notdef` は集計に残して判定から除く。
+- 修正は問題のあった文字だけを抜き出して行う。短い折り返しがある場合は元の点位置でIUPを展開し、曲線の接続点と近い制御点を連動させる。16〜512pxで修正前とのIoUが0.9995以上、かつ256pxで0.9998以上を要求する。ウェイトで消える画や囲みは近くの変位だけを弱める。細長い微小な環は、向きの変化が起きた字に限り、3点以下、長辺10・短辺2フォント単位以内、外接枠に影響しない場合にだけ除去する。再保存後に再検査し、10回で解決できない字は `unresolved.json` に記録して停止する。
+- `gothic_gate.py` は検査したファイルのSHA-256、両面の全GID、検査表の整合性を照合する。取り違え、空白の増減、文字選択・レイアウトテーブルの変更、縦横の送りや生成字の縦原点のずれ、短い折り返し、回帰対象465字の警告、容量128,000,000バイト超過を不合格にする。元のHVARで太さにより送りが変わる字は、該当GIDの集合と6ウェイトでの送りを対照と比較する。`--report-only` で途中経過を確認できる。
+- `gothic_screen.py` はIPAmjの原字を共通の基準として、一般用モデルの対象のうち名前が `mj` で始まる字の囲みを数える。原字は256px、比較する字は16・32・64px。実際のベースラインと余白を揃え、原字の囲みの各画素中心がどの白領域に入るかを測る。`screen.json` に領域数と字数を別々に、`screen.tsv` に字ごとの件数を出す。書風の差と小サイズの二値化の影響を含むため、構造検査の合否と区別して校正に用いる。
+- 完成物は公開済みのファミリーを上書きしない「文選ゴシック QA」として保存される。配布パッケージやタグは作成しない。
