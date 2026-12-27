@@ -38,7 +38,7 @@ def equivalent(a, b):
     return True
 
 
-def apply_edits(font, folder, index, source):
+def apply_edits(font, folder, index, source, *, components=()):
     record = json.loads((folder / "edits.json").read_text())
     path = folder / "corrected.ttf"
     if (
@@ -49,7 +49,12 @@ def apply_edits(font, folder, index, source):
         raise ValueError("Corrections are for a different input or face")
     gids = record["gids"]
     placement = record.get("placement", "fixed-bounds")
-    if placement not in {"fixed-bounds", "fixed-origin"}:
+    # The plain collection CLI cannot authorize a contour-count change.
+    # gothic_composite replays the registered source and donor checks first.
+    if placement == "verified-component":
+        if index != 0 or not components or tuple(gids) != tuple(components):
+            raise ValueError("Reconstruct the verified component subset first")
+    elif components or placement not in {"fixed-bounds", "fixed-origin"}:
         raise ValueError("Unknown correction placement rule")
     if (
         len(gids) != len(set(gids))
@@ -69,8 +74,16 @@ def apply_edits(font, folder, index, source):
             name = font.getGlyphName(i)
             before = font["glyf"][name]
             after = sub["glyf"][source_name]
-            if placement == "fixed-origin":
-                realign(font, index, name, before, after, sub["hmtx"][source_name])
+            if placement in {"fixed-origin", "verified-component"}:
+                realign(
+                    font,
+                    index,
+                    name,
+                    before,
+                    after,
+                    sub["hmtx"][source_name],
+                    component=bool(components),
+                )
             elif (
                 font["hmtx"][name] != sub["hmtx"][source_name]
                 or before.yMax != after.yMax
@@ -86,7 +99,7 @@ def apply_edits(font, folder, index, source):
             font["gvar"].variations[name] = moves
 
 
-def realign(font, index, name, before, after, metrics):
+def realign(font, index, name, before, after, metrics, *, component=False):
     """Keep both glyph origins when straightening changes a generated MJ bbox."""
     width, left = font["hmtx"][name]
     if (
@@ -94,7 +107,8 @@ def realign(font, index, name, before, after, metrics):
         or not name.startswith("mj")
         or font["head"].unitsPerEm != 2048
         or before.numberOfContours <= 0
-        or before.numberOfContours != after.numberOfContours
+        or after.numberOfContours <= 0
+        or (not component and before.numberOfContours != after.numberOfContours)
         or before.xMin != left
         or metrics != (width, after.xMin)
         or any(
@@ -137,7 +151,7 @@ def label_qa(font, index):
         item.string = val.encode(item.getEncoding())
 
 
-def assemble(args):
+def assemble(args, *, components=()):
     if args.out.resolve() in {p.resolve() for p in (args.font, args.gj_source) if p}:
         raise ValueError("Use a separate output path")
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -155,7 +169,9 @@ def assemble(args):
                     with TTFont(source, fontNumber=idx, lazy=True) as donor:
                         if not equivalent(font, donor):
                             raise ValueError("Different original GJ face")
-                apply_edits(font, edits, idx, source)
+                apply_edits(
+                    font, edits, idx, source, components=components if idx == 0 else ()
+                )
             label_qa(font, idx)
         with tempfile.TemporaryDirectory(dir=args.out.parent) as temp:
             dest = Path(temp) / "candidate.otc"
