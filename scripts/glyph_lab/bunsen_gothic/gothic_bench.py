@@ -15,13 +15,14 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 if __package__:
     from .build_full_gothic import run_glyph_transfer
-    from .gothic_contacts import contact_errors
+    from .gothic_contacts import assign, contact_errors
     from .gothic_data import ROOT, digest, kana_family, noto_face, save
     from .gothic_fit import candidate, compile_face, edge
     from .gothic_quality import (
         compare_components,
         components,
         distant_ink,
+        fit_error,
         ink,
         render,
         soft_iou,
@@ -30,13 +31,14 @@ if __package__:
     from .gothic_views import average
 else:
     from build_full_gothic import run_glyph_transfer
-    from gothic_contacts import contact_errors
+    from gothic_contacts import assign, contact_errors
     from gothic_data import ROOT, digest, kana_family, noto_face, save
     from gothic_fit import candidate, compile_face, edge
     from gothic_quality import (
         compare_components,
         components,
         distant_ink,
+        fit_error,
         ink,
         render,
         soft_iou,
@@ -49,26 +51,42 @@ CONTACTS = ("false_join", "false_split", "contact_missed")
 
 
 def predict(
-    models, images, *, device="flex", transfer=TRANSFER, shifted=False, wide=False
+    models,
+    images,
+    *,
+    device="flex",
+    transfer=TRANSFER,
+    shifted=False,
+    wide=False,
+    blend=None,
 ):
     if not models:
         raise ValueError("Expected at least one model")
 
-    def run(model, data):
+    def run(model, data, network):
         def once(x):
             return run_glyph_transfer(
-                model, x, device=device, binary=transfer, wide=wide
+                model, x, device=device, binary=transfer, wide=network
             )
 
         return average(once, data) if shifted else once(data)
 
-    out = run(models[0], images)
-    if len(models) == 1:
+    if blend is not None and (wide or not 0 < blend[1] < 1):
+        raise ValueError(
+            "The wide teacher requires a normal quad and a weight in (0,1)"
+        )
+    out = run(models[0], images, wide)
+    if len(models) == 1 and blend is None:
         return out
     total = out.astype(np.float32)
     for model in models[1:]:
-        total += run(model, images)
-    return np.rint(total / len(models)).astype(np.uint8)
+        total += run(model, images, wide)
+    total /= len(models)
+    if blend is not None:
+        checkpoint, fraction = blend
+        other = run(checkpoint, images, True)
+        total = total * (1 - fraction) + other.astype(np.float32) * fraction
+    return np.rint(total).astype(np.uint8)
 
 
 def inputs(
@@ -83,6 +101,7 @@ def inputs(
     *,
     wide=False,
     shifted=False,
+    blend=None,
 ):
     """No teacher data is passed to the fitter, even for rescue candidates."""
     if len(ids) != len(source) or len(predictions) != len(ids):
@@ -112,6 +131,7 @@ def inputs(
                     transfer=transfer,
                     wide=wide,
                     shifted=shifted,
+                    blend=blend,
                 ),
                 strict=True,
             )
@@ -120,13 +140,60 @@ def inputs(
         yield s, padded.get(i, y), i in padded, cut
 
 
+def grouping(labels):
+    """Ignore component numbering while preserving which source parts touch."""
+    seen = {}
+    return [seen.setdefault(k, len(seen) + 1) if k else 0 for k in labels]
+
+
+def preserves(source, target, before, after):
+    """Check both masks and both colour connectivities before switching networks."""
+    if __package__:
+        from .gothic_regular import validate
+    else:
+        from gothic_regular import validate
+    if validate(source, after) or fit_error(target, after) or fit_error(before, after):
+        return False
+    for holes in (True, False):
+        a, b = components(before, holes), components(after, holes)
+        if (
+            compare_components(a, b, holes).merged
+            or compare_components(b, a, holes).merged
+        ):
+            return False
+    parts = components(source, False)
+    return grouping(assign(parts, before)) == grouping(assign(parts, after))
+
+
+def fitted(item, refine, features):
+    src, y, pad, cut = item
+    result = candidate(src, y, padded=pad, cut=cut, refine=refine)
+    target = result.target
+    if features is not None and not pad:
+        if __package__:
+            from .gothic_corridors import refine as separate
+        else:
+            from gothic_corridors import refine as separate
+        result = separate(src, y, result, features)
+    return result, target
+
+
 def fit_one(record):
     cv2.setNumThreads(1)
-    (src, y, pad, cut), refine = record
-    result = candidate(src, y, padded=pad, cut=cut, refine=refine)
-    return result.glyph or TTGlyphPen(None).glyph(), result.params.get(
-        "image", "rejected"
-    )
+    item, refine, features, reference = record
+    trial, _ = fitted(item, refine, features)
+    if reference is None:
+        return trial.glyph or TTGlyphPen(None).glyph(), trial.params.get(
+            "image", "rejected"
+        )
+    old, target = fitted(reference, refine, features)
+    if old.glyph is None:
+        return TTGlyphPen(None).glyph(), "rejected"
+    if trial.glyph is not None:
+        face = compile_face([old.glyph, trial.glyph])
+        if preserves(item[0], target, render(face, 1), render(face, 2)):
+            return trial.glyph, "blend"
+    return old.glyph, "kept-" + old.params.get("image", "standard")
 
 
 def metrics(rows, src, pred, teacher, out, *, kana=False, noto=False):
@@ -243,6 +310,14 @@ def evaluate(args):
     manifest = json.loads((args.data / "manifest.json").read_text())
     part = args.split
     rows = read_split(args.data, part)
+    blend = (args.blend_wide, args.wide_weight) if args.blend_wide else None
+    feature_hash = None
+    if args.corridors:
+        if __package__:
+            from .gothic_corridors import validate_features
+        else:
+            from gothic_corridors import validate_features
+        feature_hash = validate_features(args.corridors, args.data / "manifest.json")
     kana = manifest.get("kind") == "kana"
     noto = part.startswith("noto-")
     if noto:
@@ -275,6 +350,7 @@ def evaluate(args):
                 transfer=args.transfer,
                 wide=args.wide,
                 shifted=args.shifted,
+                blend=blend,
             )
             batches.append(pred)
             jobs = inputs(
@@ -288,10 +364,40 @@ def evaluate(args):
                 args.cut,
                 wide=args.wide,
                 shifted=args.shifted,
+                blend=blend,
             )
+            references = [None] * len(x)
+            if args.preserve:
+                raw = predict(
+                    args.model,
+                    x,
+                    device=args.device,
+                    transfer=args.transfer,
+                    shifted=args.shifted,
+                )
+                references = inputs(
+                    x,
+                    ids[start : start + 512],
+                    raw,
+                    original,
+                    args.model,
+                    args.device,
+                    args.transfer,
+                    args.cut,
+                    shifted=args.shifted,
+                )
             data.extend(
-                pool.map(fit_one, ((r, not args.unfiltered) for r in jobs), chunksize=8)
+                pool.map(
+                    fit_one,
+                    (
+                        (r, not args.unfiltered, args.corridors, reference)
+                        for r, reference in zip(jobs, references, strict=True)
+                    ),
+                    chunksize=8,
+                )
             )
+    if args.corridors and digest(args.corridors) != feature_hash:
+        raise ValueError("Contact features changed during evaluation")
     scored = metrics(rows, src, np.vstack(batches), teacher, data, kana=kana, noto=noto)
     return {
         "sample": {
@@ -307,6 +413,11 @@ def evaluate(args):
         "stabilized": not args.unfiltered,
         "shifted": args.shifted,
         "wide": args.wide,
+        "blend_wide": {"model": digest(blend[0]), "weight": blend[1]}
+        if blend
+        else None,
+        "corridors": feature_hash,
+        "preserve": args.preserve,
         "summary": summarize(scored),
         "rows": scored,
     }
@@ -337,6 +448,26 @@ def main():
     p.add_argument(
         "--wide", action="store_true", help="Evaluate a wide quad checkpoint"
     )
+    p.add_argument(
+        "--blend-wide",
+        type=Path,
+        help="Mix this wide quad into the standard prediction",
+    )
+    p.add_argument(
+        "--wide-weight",
+        type=float,
+        help="Fraction contributed by --blend-wide (default 0.5)",
+    )
+    p.add_argument(
+        "--corridors",
+        type=Path,
+        help="Retry high-confidence joins using Gothic training pairs",
+    )
+    p.add_argument(
+        "--preserve",
+        action="store_true",
+        help="Fall back to the standard model when a blend changes stroke topology",
+    )
     p.add_argument("--cut", type=float, default=120.0)
     p.add_argument(
         "--unfiltered", action="store_true", help="Skip stabilization for the control"
@@ -346,6 +477,18 @@ def main():
     p.add_argument("--baseline", type=Path)
     p.add_argument("--require-improvement", action="store_true")
     args = p.parse_args()
+    if (args.blend_wide and args.wide) or (
+        args.wide_weight is not None and not args.blend_wide
+    ):
+        p.error("Use --blend-wide with a standard quad and optional --wide-weight")
+    if args.wide_weight is None:
+        args.wide_weight = 0.5
+    if not 0 < args.wide_weight < 1:
+        p.error("--wide-weight must be in (0,1)")
+    if args.preserve and not args.blend_wide:
+        p.error("--preserve requires --blend-wide")
+    if args.corridors and (args.cut != 120.0 or args.unfiltered):
+        p.error("Contact retries require the stabilized fit at cut 120")
     if args.require_improvement and not args.baseline:
         p.error("--require-improvement requires --baseline")
     if args.out.exists() or args.workers < 1 or not 0 < args.cut < 255:
