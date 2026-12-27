@@ -300,16 +300,18 @@ class TestCompactEnhancements(unittest.TestCase):
                     start = end + 1
             self.assertEqual(micro_spikes, 0, f"face {idx} still has micro_spikes")
 
-        # Dense kanji '鬱' must remain strictly monotonic in ink across weights
+        # Everyday kanji & kana must remain strictly monotonic and keep thin horizontal strokes at 300
         face = freetype.Face(str(COMPACT_ENH), index=0)
-        face.set_pixel_sizes(0, 64)
-        inks = []
-        for w in (300, 400, 500, 700):
-            face.set_var_design_coords([w])
-            face.load_char("鬱", freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
-            inks.append(sum(face.glyph.bitmap.buffer))
-        self.assertEqual(inks, sorted(inks))
-        self.assertGreater(inks[-1], inks[0])
+        face.set_pixel_sizes(0, 48)
+        for ch in ("一", "三", "書", "永", "鬱", "あ", "ア"):
+            inks = []
+            for w in (300, 400, 500, 700):
+                face.set_var_design_coords([w])
+                face.load_char(ch, freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
+                inks.append(sum(face.glyph.bitmap.buffer))
+            self.assertEqual(inks, sorted(inks), f"non-monotonic ink for {ch}: {inks}")
+            self.assertGreater(inks[-1], inks[0], f"no bold growth for {ch}: {inks}")
+            self.assertGreaterEqual(inks[0] / inks[1], 0.84, f"too thin at wght=300 for {ch}: {inks}")
 
 
 @unittest.skipUnless(HAS_ENHANCE_DEPS and SCREEN_ENH.exists(), f"Missing deps or {SCREEN_ENH}")
