@@ -61,6 +61,20 @@ python "$lab/gothic_train.py" --device wgpu --data "$run/data" --out "$run/corne
   --initial "$run/matched/epoch-004.bpk" --epochs 3 --lr 0.00018 --corners --boost 1.5
 ```
 
+### 元の全分割から独立した追加評価
+
+`gothic_holdout.py` で、同じ原字と教師ファイルから未使用のNoto評価文字を追加できる。元のマニフェストと6分割は変更しない。パラメータ選定を終えてから、確定した校正版を測るために使う。
+
+```bash
+python "$lab/gothic_holdout.py" --data "$run/data" --out "$run/reserve" \
+  --radicals "$src/inverse/radicals.tsv" --base-manifest "$src/lab2/train/manifest.json" \
+  --noto "$src/switch/libre/pan/sources/serif/NotoSerifCJKjp-VF.otf" \
+         "$src/switch/pan/sources/sans/NotoSansCJKjp-VF.otf" --count 1536
+```
+
+- 元の6分割すべてのGID、互換正規化した文字、IPAmj・明朝・ゴシックの各画像のハッシュを記録して除外する。既存の選別条件も適用し、評価部首の残りから抽出する。新しい `manifest.json` の `excluded_manifest` に除外元のハッシュを残す。
+- `--data "$run/reserve" --split noto-test` を評価に渡す。元の512字と別に集計する。追加評価も同じ部首群からの抽出なので、新たな部首への汎化は示さない。追加データに学習用・検証用の分割は含まれない。
+
 ## かな
 
 `gothic_kana.py` は同音の大小・清濁・ひらがな・カタカナをまとめて分割する。今回の標準かな176字では学習139字、検証18字、評価19字となる。IPAmjの字形にIPAexゴシックを対にし、同じアフィン変換で1,024組に増やす。はみ出す変換は採らない。オプションの `--noto SERIF SANS` は訓練の4組に1組を同音の Noto のペアに替える。かな用の重みは漢字用と別々に評価する。
