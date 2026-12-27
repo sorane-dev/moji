@@ -15,6 +15,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 if __package__:
     from .build_full_gothic import run_glyph_transfer
+    from .gothic_contacts import contact_errors
     from .gothic_data import ROOT, digest, kana_family, noto_face, save
     from .gothic_fit import candidate, compile_face, edge
     from .gothic_quality import (
@@ -26,8 +27,10 @@ if __package__:
         soft_iou,
     )
     from .gothic_train import TRANSFER, masks, read_split
+    from .gothic_views import average
 else:
     from build_full_gothic import run_glyph_transfer
+    from gothic_contacts import contact_errors
     from gothic_data import ROOT, digest, kana_family, noto_face, save
     from gothic_fit import candidate, compile_face, edge
     from gothic_quality import (
@@ -39,23 +42,48 @@ else:
         soft_iou,
     )
     from gothic_train import TRANSFER, masks, read_split
+    from gothic_views import average
 
 SIZES = (16, 32, 64, 256)
+CONTACTS = ("false_join", "false_split", "contact_missed")
 
 
-def predict(models, images, *, device="flex", transfer=TRANSFER):
+def predict(
+    models, images, *, device="flex", transfer=TRANSFER, shifted=False, wide=False
+):
     if not models:
         raise ValueError("Expected at least one model")
-    out = run_glyph_transfer(models[0], images, device=device, binary=transfer)
+
+    def run(model, data):
+        def once(x):
+            return run_glyph_transfer(
+                model, x, device=device, binary=transfer, wide=wide
+            )
+
+        return average(once, data) if shifted else once(data)
+
+    out = run(models[0], images)
     if len(models) == 1:
         return out
     total = out.astype(np.float32)
     for model in models[1:]:
-        total += run_glyph_transfer(model, images, device=device, binary=transfer)
+        total += run(model, images)
     return np.rint(total / len(models)).astype(np.uint8)
 
 
-def inputs(source, ids, predictions, face, models, device, transfer, cut):
+def inputs(
+    source,
+    ids,
+    predictions,
+    face,
+    models,
+    device,
+    transfer,
+    cut,
+    *,
+    wide=False,
+    shifted=False,
+):
     """No teacher data is passed to the fitter, even for rescue candidates."""
     if len(ids) != len(source) or len(predictions) != len(ids):
         raise ValueError("Unpaired input order")
@@ -76,7 +104,16 @@ def inputs(source, ids, predictions, face, models, device, transfer, cut):
         )
         padded = dict(
             zip(
-                edges, predict(models, x, device=device, transfer=transfer), strict=True
+                edges,
+                predict(
+                    models,
+                    x,
+                    device=device,
+                    transfer=transfer,
+                    wide=wide,
+                    shifted=shifted,
+                ),
+                strict=True,
             )
         )
     for i, (s, y) in enumerate(zip(source, predictions, strict=True)):
@@ -127,6 +164,7 @@ def metrics(rows, src, pred, teacher, out, *, kana=False, noto=False):
             far=distant_ink(x, got),
             lost=bool(white.lost or black.lost),
         )
+        record.update(contact_errors(x, ref, got))
         measured.append(record)
     return measured
 
@@ -139,6 +177,11 @@ def summarize(rows):
         k: sum(bool(r[k]) for r in rows)
         for k in ("stroke", "counter", "merged", "lost")
     }
+    if any(k in r for k in CONTACTS for r in rows):
+        for k in (*CONTACTS, "joined"):
+            if not all(k in r for r in rows):
+                raise ValueError("Incomplete contact evaluation")
+            counts[k] = sum(r[k] for r in rows)
     return {
         "count": len(rows),
         "methods": dict(Counter(r["status"] for r in rows)),
@@ -182,6 +225,12 @@ def compare(base, test):
     for k in ("lost", "merged", "distant"):
         if right[k] > left[k]:
             reasons.append(k)
+    if ("false_join" in left) != ("false_join" in right):
+        reasons.append("missing_contact_baseline")
+    elif "false_join" in left:
+        for k in CONTACTS:
+            if right[k] > left[k]:
+                reasons.append(k)
     for k, record in delta.items():
         if record["mean"] < 0:
             reasons.append(k)
@@ -219,7 +268,14 @@ def evaluate(args):
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for start in range(0, len(rows), 512):
             x = src[start : start + 512]
-            pred = predict(args.model, x, device=args.device, transfer=args.transfer)
+            pred = predict(
+                args.model,
+                x,
+                device=args.device,
+                transfer=args.transfer,
+                wide=args.wide,
+                shifted=args.shifted,
+            )
             batches.append(pred)
             jobs = inputs(
                 x,
@@ -230,6 +286,8 @@ def evaluate(args):
                 args.device,
                 args.transfer,
                 args.cut,
+                wide=args.wide,
+                shifted=args.shifted,
             )
             data.extend(
                 pool.map(fit_one, ((r, not args.unfiltered) for r in jobs), chunksize=8)
@@ -247,6 +305,8 @@ def evaluate(args):
         "device": args.device,
         "cut": args.cut,
         "stabilized": not args.unfiltered,
+        "shifted": args.shifted,
+        "wide": args.wide,
         "summary": summarize(scored),
         "rows": scored,
     }
@@ -269,6 +329,14 @@ def main():
     p.add_argument("--noto", type=Path, nargs=2, metavar=("SERIF", "SANS"))
     p.add_argument("--transfer", type=Path, default=TRANSFER)
     p.add_argument("--device", choices=("flex", "wgpu"), default="flex")
+    p.add_argument(
+        "--shifted",
+        action="store_true",
+        help="Average four input positions after undoing each translation",
+    )
+    p.add_argument(
+        "--wide", action="store_true", help="Evaluate a wide quad checkpoint"
+    )
     p.add_argument("--cut", type=float, default=120.0)
     p.add_argument(
         "--unfiltered", action="store_true", help="Skip stabilization for the control"

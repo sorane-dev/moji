@@ -43,7 +43,7 @@ GLYPH_TRANSFER = Path("target/release/examples/glyph_transfer")
 CHUNK_SIZE = 1024
 
 
-def run_glyph_transfer(ckpt, inputs_u8, *, device="flex", binary=None):
+def run_glyph_transfer(ckpt, inputs_u8, *, device="flex", binary=None, wide=False):
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp)
         in_file = p / "in.raw"
@@ -66,6 +66,8 @@ def run_glyph_transfer(ckpt, inputs_u8, *, device="flex", binary=None):
             "--detail",
             "--quad",
         ]
+        if wide:
+            cmd.append("--wide")
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
         return np.fromfile(out_file, dtype=np.uint8).reshape(inputs_u8.shape)
 

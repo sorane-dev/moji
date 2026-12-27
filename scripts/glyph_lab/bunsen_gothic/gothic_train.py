@@ -12,9 +12,11 @@ import cv2
 import numpy as np
 
 if __package__:
+    from .gothic_contacts import emphasis
     from .gothic_data import ROOT, digest, kana_family, save, split
     from .gothic_quality import components
 else:
+    from gothic_contacts import emphasis
     from gothic_data import ROOT, digest, kana_family, save, split
     from gothic_quality import components
 
@@ -90,9 +92,13 @@ def train(
     boost=0.0,
     seed=133,
     enclosed=False,
+    separators=False,
+    wide=False,
 ):
-    if enclosed and not boost:
-        raise ValueError("Enclosed-counter emphasis needs a positive boost")
+    if enclosed and separators:
+        raise ValueError("Choose a single emphasis policy")
+    if (enclosed or separators) and not boost:
+        raise ValueError("Targeted emphasis needs a positive boost")
     if not (1 <= epochs <= 999 and 0 < lr <= 1 and math.isfinite(boost) and boost >= 0):
         raise ValueError(
             "Expected 1..999 epochs, a positive learning rate and nonnegative boost"
@@ -109,8 +115,6 @@ def train(
         str(path / "input.raw"),
         "--target",
         str(path / "target.raw"),
-        "--initial",
-        str(initial),
         "--out",
         str(out),
         "--detail",
@@ -134,15 +138,21 @@ def train(
         "--seed",
         str(seed),
     ]
+    if initial is not None:
+        args.extend(["--initial", str(initial)])
+    if wide:
+        args.append("--wide")
     run = {
         "data": digest(data / "manifest.json"),
         "transfer": digest(transfer),
-        "initial": digest(initial),
+        "initial": digest(initial) if initial is not None else None,
         "count": len(rows),
     }
     if boost:
-        run["policy"] = "enclosed" if enclosed else "narrow"
-        emphasize = enclosures if enclosed else gaps
+        run["policy"] = (
+            "separators" if separators else "enclosed" if enclosed else "narrow"
+        )
+        emphasize = emphasis if separators else enclosures if enclosed else gaps
         dest = out / "emphasis.raw"
         with dest.open("xb") as stream:
             for image in masks(path / "target.raw"):
@@ -166,7 +176,16 @@ def train(
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data", type=Path, required=True)
-    p.add_argument("--initial", type=Path, default=BASE)
+    initial = p.add_mutually_exclusive_group()
+    initial.add_argument("--initial", type=Path, default=BASE)
+    initial.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Train from the specified random seed without a checkpoint",
+    )
+    p.add_argument(
+        "--wide", action="store_true", help="Use the higher capacity quad model"
+    )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--transfer", type=Path, default=TRANSFER)
     p.add_argument("--device", choices=("wgpu", "flex"), default="flex")
@@ -180,13 +199,24 @@ def main():
         default=0.0,
         help="Extra weight for narrow strokes and gaps",
     )
-    p.add_argument(
+    policy = p.add_mutually_exclusive_group()
+    policy.add_argument(
+        "--separators",
+        action="store_true",
+        help="With --boost, target short gaps between distinct Gothic strokes",
+    )
+    policy.add_argument(
         "--enclosed",
         action="store_true",
         help="With --boost, weight small enclosed counters and their surrounding strokes",
     )
     cv2.setNumThreads(1)
-    train(**vars(p.parse_args()))
+    args = vars(p.parse_args())
+    if args.pop("fresh"):
+        args["initial"] = None
+    elif args["wide"] and args["initial"] == BASE:
+        p.error("--wide requires a wide quad --initial or --fresh")
+    train(**args)
 
 
 if __name__ == "__main__":

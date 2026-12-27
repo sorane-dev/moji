@@ -274,3 +274,31 @@ python "$lab/gothic_gate.py" "${audit[@]}" --review "$candidate/review.json" \
 - 文字、GID、MJ番号、符号位置で検索できる。対象字ごとに太さとサイズを調整し、確認済みまたは要修正を選ぶ。左右の矢印キーで移動、1と2で判定できる。ブラウザーによってはローカルストレージが使えないので、終了前に「判定を保存」で書き出す。未判定の字は書き出されない。画面は通信しない。校正用ファイルには原字と比較フォントの一部を含むので、使用したフォントの出典・同梱文書と合わせて管理する。
 - `--review` を指定すると元の2ファイルのハッシュ、面とGID、太さ、サイズ、判定を検証する。要修正が一つでも残る場合は終了コード1。校正者が複数いる場合は繰り返し指定する。別の人の承認や自動検査の合格で要修正を打ち消せない。メモは自動検査のログに含めない。判定を指定しなかった場合は自動検査だけとなる。
 - 再ビルドしたら、同じ比較元に対し `gothic_proof.py --follow-up 以前の判定.json` を追加できる。以前の要修正を先に並べ、新しいファイルで判定し直す。前の版の承認を流用しない。
+
+## 画の接続を判定する追加実験
+
+明朝で離れた画がゴシックでつながる場合がある。原字の黒い8連結成分（20px以上）ごとに、教師と生成結果のどの成分に19%以上重なるかを求める。どちらでも位置が確認できる成分の対について、教師では分かれているのに生成結果でつながる対を `false_join`、逆を `false_split` とする。三つが一つに合流すると、最大3対になる。一方、`joined` は原字から減った区別の数で、この例では2件。両者を混同しない。教師に対応先があるのに生成結果にない原字の成分数も `contact_missed` として残す。
+
+`gothic_bench.py --require-improvement` は上記3項目（単純な `joined` を除く）の増加も不合格にする。旧集計との比較で接続情報が片側にしかない場合は `missing_contact_baseline` となる。比較元も同じコードで再計測する。IPAexで方式を選ぶ際は、Noto固有の字形との違いを誤りに数えないよう、IPAexゴシックの正解に揃える。
+
+```bash
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" \
+  --initial "$run/matched/epoch-004.bpk" --epochs 3 --lr 0.00020 \
+  --separators --boost 1.5 --out "$run/seam"
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" \
+  --fresh --wide --noto --epochs 9 --lr 0.00145 --out "$run/broad-noto"
+python "$lab/gothic_train.py" --device wgpu --data "$run/data" --wide \
+  --initial "$run/broad-noto/epoch-009.bpk" --epochs 7 --lr 0.00072 \
+  --out "$run/broad-transfer"
+bench=(--device wgpu --data "$run/data" --split valid)
+python "$lab/gothic_bench.py" "${bench[@]}" --model "$run/matched/epoch-004.bpk" \
+  --out "$run/reference.json"
+python "$lab/gothic_bench.py" "${bench[@]}" --model "$run/matched/epoch-004.bpk" \
+  --shifted --baseline "$run/reference.json" --out "$run/shifted.json" --require-improvement
+python "$lab/gothic_bench.py" "${bench[@]}" --model "$run/broad-transfer/epoch-007.bpk" \
+  --wide --baseline "$run/reference.json" --out "$run/broad.json"
+```
+
+- `--separators` は学習用ゴシックの離れた画に近い白い隙間と周辺4pxで損失を重くする。各画への距離が等しくなる境界を使い、10px以上離れた位置は無視する。
+- `--fresh --wide` で容量の大きなモデルを初期状態から学習する。続けて学習・評価する際は同じ `--wide` を指定する。
+- `--shifted` は4×4画素をまとめて処理するモデルの入力を、原位置と (2, 2)、(2, −1)、(−1, 2) px で推論してから元の位置に戻し、平均する。画が画像の反対側に回り込まないよう、はみ出した位置を白で埋める。端に元の画がある場合や、最初の予測で端切れの可能性がある場合は元の結果を保ち、既存の余白付き再推論に渡す。
