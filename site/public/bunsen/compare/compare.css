@@ -78,6 +78,7 @@ main { padding: 14px 20px; max-width: 1500px; margin: 0 auto; }
 .badge.t1 { background: #d1fae5; color: #065f46; }
 .badge.t2 { background: #dbeafe; color: #1e40af; }
 .badge.gj { background: #fef3c7; color: #92400e; }
+.badge.orphan { background: #ede9fe; color: #5b21b6; }
 .weights-strip {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -100,6 +101,10 @@ main { padding: 14px 20px; max-width: 1500px; margin: 0 auto; }
 .glyph.w-700 { font-variation-settings: "wght" 700; }
 .glyph.vert { writing-mode: vertical-rl; }
 .glyph.jp90 { font-variant-east-asian: jis90; font-feature-settings: "jp90" 1; }
+.glyph.feat-vert { font-feature-settings: "vert" 1; }
+.glyph.feat-hwid { font-feature-settings: "hwid" 1; }
+.glyph.feat-fwid { font-feature-settings: "fwid" 1; }
+.glyph.feat-pwid { font-feature-settings: "pwid" 1; }
 .review-col {
   display: flex;
   flex-direction: column;

@@ -11,9 +11,10 @@ function saveReviews() {
 }
 
 async function ensureChunk(style, faceGroup, cid) {
-  const key = `${style}-${faceGroup}-${String(cid).padStart(3, "0")}`;
+  const cidStr = typeof cid === "number" ? String(cid).padStart(3, "0") : String(cid);
+  const key = `${style}-${faceGroup}-${cidStr}`;
   if (loadedChunks.has(key)) return loadedChunks.get(key);
-  const fam = `BunsenCmp_${style}_${faceGroup}_${cid}`;
+  const fam = `BunsenCmp_${style}_${faceGroup}_${cidStr}`;
   const url = `/bunsen/compare/woff2/${key}.woff2`;
   const face = new FontFace(fam, `url(${url})`, { weight: "300 700", style: "normal" });
   const p = face.load().then((loaded) => {
@@ -34,29 +35,39 @@ async function loadPageFonts(slice, isGj) {
     tasks.push(ensureChunk("mincho", fg, cid));
     tasks.push(ensureChunk("gothic", fg, cid));
   }
+  if (isGj && slice.some((it) => it.useMinchoPup)) {
+    tasks.push(ensureChunk("mincho", "gj", "pup"));
+  }
   await Promise.all(tasks);
-  st.textContent = `WOFF2読込済 (${cids.length * 2} subset)`;
+  st.textContent = `WOFF2読込済 (${tasks.length} subset)`;
 }
 
 function getFiltered() {
   const q = document.getElementById("search").value.trim().toLowerCase();
   let list = [];
   if (tab === "gj") {
-    list = GJ.map(([gn, ch, code, cid]) => ({
+    list = GJ.map(([gn, ch, code, cid, useMinchoPup]) => ({
       key: `gj:${gn}`, gid: gn, name: gn, cat: "gj", text: ch, code, cid, isGj: true,
+      feat: "", useMinchoPup: Boolean(useMinchoPup),
     }));
   } else if (tab === "jp90") {
     list = JP90.map(([ch, code, fromN, toN, cid]) => ({
       key: `jp90:${code}`, gid: `${fromN}→${toN}`, name: `${fromN}→${toN}`, cat: "t2", text: ch, code, cid, isGj: false,
+      feat: "", useMinchoPup: false,
     }));
   } else {
-    for (const [gid, gn, cat, text, code, hasIvs, isJp90, cid] of MJ) {
-      if (tab === "t1" && cat !== "t1") continue;
-      if (tab === "t2" && cat !== "t2") continue;
-      if (tab === "ivs" && !hasIvs) continue;
+    for (const [gid, gn, cat, text, code, hasIvs, isJp90, cid, feat] of MJ) {
+      if (tab === "orphan") {
+        if (cat !== "orphan") continue;
+      } else if (tab !== "checked") {
+        if (cat === "orphan") continue;
+        if (tab === "t1" && cat !== "t1") continue;
+        if (tab === "t2" && cat !== "t2") continue;
+        if (tab === "ivs" && !hasIvs) continue;
+      }
       const key = `mj:${gid}`;
       if (tab === "checked" && !reviews[key]) continue;
-      list.push({ key, gid, name: gn, cat, text, code, cid, isGj: false });
+      list.push({ key, gid, name: gn, cat, text, code, cid, isGj: false, feat: feat || "", useMinchoPup: false });
     }
   }
   if (q) {
@@ -70,7 +81,7 @@ function getFiltered() {
   return list;
 }
 
-function buildWeightStrip(fam, text, px, jp90, vert) {
+function buildWeightStrip(fam, text, px, jp90, vert, feat) {
   const strip = document.createElement("div");
   strip.className = "weights-strip";
   for (const w of WEIGHTS) {
@@ -80,7 +91,7 @@ function buildWeightStrip(fam, text, px, jp90, vert) {
     lbl.className = "w-label";
     lbl.textContent = String(w);
     const glyph = document.createElement("span");
-    glyph.className = `glyph w-${w}` + (jp90 ? " jp90" : "") + (vert ? " vert" : "");
+    glyph.className = `glyph w-${w}` + (jp90 ? " jp90" : "") + (vert ? " vert" : "") + (feat ? ` feat-${feat}` : "");
     glyph.style.fontFamily = `'${fam}', sans-serif`;
     glyph.style.fontSize = `${px}px`;
     glyph.textContent = text || "□";
@@ -120,9 +131,10 @@ async function render() {
     const rev = reviews[it.key];
     const row = document.createElement("div");
     row.className = "row" + (rev ? " checked" : "");
-    const mFam = `BunsenCmp_mincho_${fg}_${it.cid}`;
-    const gFam = `BunsenCmp_gothic_${fg}_${it.cid}`;
-    const badgeLabel = it.cat === "t1" ? "IPAex" : (it.cat === "t2" ? "IPAmj変換" : "GJ");
+    const cidStr = String(it.cid).padStart(3, "0");
+    const mFam = it.useMinchoPup ? "BunsenCmp_mincho_gj_pup" : `BunsenCmp_mincho_${fg}_${cidStr}`;
+    const gFam = `BunsenCmp_gothic_${fg}_${cidStr}`;
+    const badgeLabel = it.cat === "t1" ? "IPAex" : (it.cat === "t2" ? "IPAmj変換" : (it.cat === "orphan" ? "未参照" : "GJ"));
 
     const meta = document.createElement("div");
     meta.className = "meta-col";
@@ -137,8 +149,8 @@ async function render() {
     meta.appendChild(document.createElement("br"));
     meta.appendChild(document.createTextNode(`GID/ID: ${it.gid} (${it.name})`));
 
-    const mStrip = buildWeightStrip(mFam, it.text, px, jp90, vert);
-    const gStrip = buildWeightStrip(gFam, it.text, px, jp90, vert);
+    const mStrip = buildWeightStrip(mFam, it.text, px, jp90, vert, it.feat);
+    const gStrip = buildWeightStrip(gFam, it.text, px, jp90, vert, it.feat);
 
     const revCol = document.createElement("div");
     revCol.className = "review-col";
