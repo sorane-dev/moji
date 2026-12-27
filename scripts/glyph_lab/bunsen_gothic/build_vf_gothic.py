@@ -20,13 +20,14 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._a_v_a_r import table__a_v_a_r
 from fontTools.ttLib.tables._f_v_a_r import Axis, NamedInstance, table__f_v_a_r
 from fontTools.ttLib.tables._g_v_a_r import table__g_v_a_r
-from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 if __package__:
     from .gothic_cache import Chunk, fingerprint
+    from .gothic_motion import canonical_guide, variations
     from .gothic_quality import render
 else:
     from gothic_cache import Chunk, fingerprint
+    from gothic_motion import canonical_guide, variations
     from gothic_quality import render
 
 ROOT = Path("work/bunsen-gothic-proto")
@@ -94,7 +95,7 @@ def contour_features_oncurve(ink_400, coords_list, flags_list, end_pts):
         cue_parts.append(np.rint(127.5 + 127.5 * cue).clip(0, 255).astype(np.uint8))
 
     pos = np.vstack(pos_parts)
-    guide = np.vstack(cue_parts)
+    guide = canonical_guide(np.vstack(cue_parts), xy_all, end_pts)
 
     half = np.arange(SIDE, dtype=np.float32) - (SIDE - 1) / 2.0
     grid = np.stack(np.meshgrid(half, half), axis=2).reshape(1, -1, 2)
@@ -127,21 +128,21 @@ def worker_extract(args):
     return np.vstack(feats), meta
 
 
-def run_motion(x):
+def run_motion(x, *, device="flex", model=None, binary=None):
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         x.tofile(d / "in.raw")
         subprocess.run(
             [
-                str(GLYPH_MOTION),
+                str(binary or GLYPH_MOTION),
                 "--initial",
-                str(CKPT),
+                str(model or CKPT),
                 "--input",
                 str(d / "in.raw"),
                 "--out",
                 str(d / "out.raw"),
                 "--device",
-                "flex",
+                device,
                 "--batch",
                 "4096",
                 "--spatial",
@@ -194,7 +195,7 @@ def motion_chunks(active):
         CKPT,
         IN_TTF,
         GLYPH_MOTION,
-        kind="motion-v1",
+        kind="motion-v2-canonical",
         scales=SCALES,
         factors=FACTORS.tolist(),
         gains=GAINS.tolist(),
@@ -337,39 +338,15 @@ def stage_build():
     gvar.reserved = 0
     gvar.variations = {}
 
-    scale_2048 = 2048.0 / 1000.0
     stats = Counter()
-    for gid, coords, _, end_pts in active:
+    for gid, _, _, _ in active:
         gname = order[gid]
-        base = np.array(coords, dtype=np.float64)
-        base_area = abs(signed_area_total(base, end_pts))
-        raw = all_deltas[gid]
-        d300 = np.column_stack([raw[:, 0, 0] * scale_2048, -raw[:, 0, 1] * scale_2048])
-        d700 = np.column_stack([raw[:, 2, 0] * scale_2048, -raw[:, 2, 1] * scale_2048])
-
-        chosen_scale = 0.0
-        for s in (1.0, 0.75, 0.5, 0.25, 0.0):
-            a300 = abs(signed_area_total(base + d300 * s, end_pts))
-            a700 = abs(signed_area_total(base + d700 * s, end_pts))
-            if s == 0.0 or (a300 < base_area and a700 > base_area):
-                chosen_scale = s
-                break
-        stats[f"scale_{chosen_scale}"] += 1
-
-        if chosen_scale == 0.0:
-            gvar.variations[gname] = []
-        else:
-            c300 = [
-                (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d300
-            ] + [(0, 0)] * 4
-            c700 = [
-                (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d700
-            ] + [(0, 0)] * 4
-            gvar.variations[gname] = [
-                TupleVariation({"wght": (-1.0, -1.0, 0.0)}, c300),
-                TupleVariation({"wght": (0.0, 1.0, 1.0)}, c700),
-            ]
-
+        tv, details = variations(tt["glyf"][gname], all_deltas[gid])
+        gvar.variations[gname] = tv
+        for side, record in zip(("light", "bold"), details, strict=True):
+            stats[f"{side}_{record['scale']}"] += 1
+        if len(tv) != 2:
+            stats["incomplete"] += 1
     for gname in order:
         if gname not in gvar.variations:
             gvar.variations[gname] = []

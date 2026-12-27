@@ -87,6 +87,20 @@ class FitterTests(unittest.TestCase):
         a = fitter.guide(original, before, 120.0, 0.9)
         np.testing.assert_array_equal(before[100:], a[100:])
 
+    def test_stabilize_recovers_local_ink_without_copying_the_source(self):
+        prediction = np.zeros((256, 256), np.uint8)
+        prediction[65:100, 22:88] = 240
+        source = prediction.copy()
+        source[178:190, 190:202] = 255
+        source[20:23, 201:204] = 255
+        result = fitter.stabilize(source, prediction)
+        self.assertGreater(result[184, 196], 128)
+        self.assertLess(result[21, 202], 128)
+        np.testing.assert_array_equal(
+            result[40:120, :136], fitter.stabilize(prediction, prediction)[40:120, :136]
+        )
+        self.assertEqual(result.dtype, np.uint8)
+
     def test_padded_results_use_the_original_em(self):
         a = sample()
         small = cv2.resize(np.pad(a, 32), (256, 256), interpolation=cv2.INTER_AREA)

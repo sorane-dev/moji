@@ -196,8 +196,8 @@ def trace(smooth, cut, eps, axis, padded=False, ascender=1802):
     return glyph
 
 
-def compile_face(glyphs):
-    """Serialize the integer quadratics to a minimal TTF and read them through FreeType."""
+def trial_font(glyphs):
+    """Use the same em, baseline and bearings as the assembled MJ face."""
     letters = {
         ".notdef": TTGlyphPen(None).glyph(),
         **{f"g{i}": g for i, g in enumerate(glyphs)},
@@ -215,8 +215,13 @@ def compile_face(glyphs):
         sTypoAscender=1802, sTypoDescender=-246, usWinAscent=1802, usWinDescent=246
     )
     fb.setupPost()
+    return fb.font
+
+
+def compile_face(glyphs):
+    """Serialize the integer quadratics to a minimal TTF and read them through FreeType."""
     buf = io.BytesIO()
-    fb.save(buf)
+    trial_font(glyphs).save(buf)
     return ft.Face.from_bytes(buf.getvalue())
 
 
@@ -476,3 +481,42 @@ def resolve(source, raw, *, padded=False, cut=127.5, deep=False, guidance=True):
             result.params = {**trial.params, "target_cut": level, **settings}
             return result
     return result
+
+
+def stabilize(source, prediction):
+    """Smooth subpixel ripple. Reconnect portions where the source has substantial unsupported ink."""
+    p = cv2.GaussianBlur(prediction, (0, 0), 2.0).astype(np.float32)
+    brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 5))
+    prior = cv2.GaussianBlur(cv2.dilate(source.astype(np.float32), brush), (0, 0), 2.0)
+    p = 0.9 * p + 0.1 * prior
+    halo = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+    outside = (source >= 128) & (cv2.dilate(p, halo) < 120)
+    if outside.any():
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(
+            outside.astype(np.uint8), connectivity=8
+        )
+        keep = stats[:, 4] >= 48
+        keep[0] = False
+        if keep.any():
+            region = keep[labels].astype(np.float32)
+            border = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+            strength = cv2.GaussianBlur(cv2.dilate(region, border), (0, 0), 3.5)
+            p += np.maximum(0.0, prior - p) * strength
+    return np.clip(p, 0.0, 255.0).astype(np.uint8)
+
+
+def candidate(source, raw, *, padded=False, cut=120.0, refine=True, deep=False):
+    """Evaluate a prediction in its own frame before the regular/rescue fit."""
+    if refine and not edge(cv2.GaussianBlur(raw, (0, 0), 0.75)):
+        input_mask = source
+        if padded:
+            input_mask = cv2.resize(
+                np.pad(source, 32), (256, 256), interpolation=cv2.INTER_AREA
+            )
+        result = resolve(
+            source, stabilize(input_mask, raw), padded=padded, cut=cut, deep=deep
+        )
+        if result.glyph is not None:
+            result.params["stabilized"] = True
+            return result
+    return resolve(source, raw, padded=padded, cut=cut, deep=deep)

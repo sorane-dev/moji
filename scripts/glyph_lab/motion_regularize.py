@@ -9,8 +9,6 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
-from motion_study import moved,path
-
 
 @dataclass(frozen=True)
 class Profile:
@@ -95,6 +93,8 @@ def massage(loops,deltas,name):
 
 
 def vector(loops,deltas,name,blend=1.):
+    from motion_study import moved, path
+
     points=massage(loops,deltas,name)
     result=[]
     start=0

@@ -11,8 +11,6 @@ import cv2
 import freetype as ft
 import numpy as np
 from fontTools.ttLib import TTCollection, TTFont
-from fontTools.ttLib.tables.TupleVariation import TupleVariation
-from fontTools.varLib import iup
 
 if __package__:
     from . import build_full_gothic as bfg
@@ -41,7 +39,6 @@ def main():
     tt = TTFont(IN_MJ_VF, lazy=False)
     ipamj_tt = TTFont(IPAMJ, lazy=True)
     glyf = tt["glyf"]
-    hmtx = tt["hmtx"]
     gvar = tt["gvar"]
     order = tt.getGlyphOrder()
 
@@ -166,55 +163,18 @@ def main():
         )
         feats, meta = bvf.worker_extract((str(tmp_vf), rescued_items))
         y_cat = bvf.run_motion(feats)
-        scale_2048 = 2048.0 / 1000.0
         off = 0
-        for (gid, n_tot, on_idx), (_, coords, _, end_pts) in zip(
+        for (gid, n_tot, on_idx), (_, _, _, end_pts) in zip(
             meta, rescued_items, strict=True
         ):
             gname = order[gid]
             y_on = y_cat[off : off + len(on_idx)]
             off += len(on_idx)
             raw = bvf.expand_oncurve_deltas(n_tot, on_idx, y_on, end_pts)
-            base = np.array(coords, dtype=np.float64)
-            base_area = abs(bvf.signed_area_total(base, end_pts))
-            d300 = np.column_stack(
-                [raw[:, 0, 0] * scale_2048, -raw[:, 0, 1] * scale_2048]
-            )
-            d700 = np.column_stack(
-                [raw[:, 2, 0] * scale_2048, -raw[:, 2, 1] * scale_2048]
-            )
-            chosen_scale = 0.0
-            for s in (1.0, 0.75, 0.5, 0.25, 0.0):
-                a300 = abs(bvf.signed_area_total(base + d300 * s, end_pts))
-                a700 = abs(bvf.signed_area_total(base + d700 * s, end_pts))
-                if s == 0.0 or (a300 < base_area and a700 > base_area):
-                    chosen_scale = s
-                    break
-            if chosen_scale == 0.0:
-                gvar.variations[gname] = []
-            else:
-                aw, lsb = hmtx[gname]
-                xMin = getattr(glyf[gname], "xMin", 0)
-                coords_p = coords + [
-                    (xMin - lsb, 0),
-                    (xMin - lsb + aw, 0),
-                    (0, 0),
-                    (0, 0),
-                ]
-                c300 = [
-                    (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d300
-                ] + [(0, 0)] * 4
-                c700 = [
-                    (round(x * chosen_scale), round(y * chosen_scale)) for x, y in d700
-                ] + [(0, 0)] * 4
-                tv_list = []
-                for peak, c in ((-1.0, c300), (1.0, c700)):
-                    opt = iup.iup_delta_optimize(c, coords_p, end_pts, tolerance=8.0)
-                    kept_tv = sum(1 for x in opt if x is not None)
-                    tv_coords = opt if kept_tv <= int(len(coords_p) * 0.65) else c
-                    reg = (-1.0, -1.0, 0.0) if peak < 0 else (0.0, 1.0, 1.0)
-                    tv_list.append(TupleVariation({"wght": reg}, tv_coords))
-                gvar.variations[gname] = tv_list
+            tv, _ = bvf.variations(glyf[gname], raw)
+            if len(tv) != 2:
+                raise ValueError(f"Incomplete movement for rescued GID {gid}")
+            gvar.variations[gname] = tv
 
     tt.save(OUT_MJ_VF)
     print(

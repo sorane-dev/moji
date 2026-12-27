@@ -27,13 +27,15 @@ def iup_worker(items):
         n = len(coords)
         res_list = []
         for d in tv_coords_list:
-            if len(d) != n:
+            # A verified sparse tuple has already passed a check *after* IUP.
+            # Recompressing it as though every delta were explicit discards that check.
+            if len(d) != n or any(point is None for point in d):
                 res_list.append(d)
                 continue
-            opt = iup.iup_delta_optimize(d, coords, ends, tolerance=8.0)
+            opt = iup.iup_delta_optimize(d, coords, ends, tolerance=0.0)
             kept_tv = sum(1 for x in opt if x is not None)
             tot += n
-            if kept_tv <= int(n * 0.65):
+            if kept_tv <= int(n * 0.65) and list(iup.iup_delta(opt, coords, ends)) == list(d):
                 kept += kept_tv
                 res_list.append(opt)
             else:
@@ -81,7 +83,7 @@ def main():
 
     print(
         f"IUP summary: kept {kept_pts}/{total_pts} pts "
-        f"({kept_pts/total_pts*100:.1f}%) in {time.time() - t0:.1f}s",
+        f"({kept_pts/max(1,total_pts)*100:.1f}%) in {time.time() - t0:.1f}s",
         flush=True,
     )
     tt.save(OUT_MJ)

@@ -125,6 +125,19 @@ struct Helpers {
             if (!changed)
                 break;
         }
+        // A chain of parallel edges can link an entire stroke (or even the
+        // whole glyph). A rigid translation would then lose the weight change.
+        // Recover some relative motion while leaving unrelated points alone.
+        vector<double> shared(d, d + 2 * n);
+        if (orig != shared) {
+            for (double fraction : {.5, .25, .125}) {
+                for (int i = 0; i < 2 * n; ++i)
+                    d[i] = std::round(shared[i] + fraction * (orig[i] - shared[i]));
+                if (check(d, side, samples))
+                    return 13;
+            }
+        }
+        std::copy(orig.begin(), orig.end(), d);
         return -1;
     }
 };

@@ -65,3 +65,29 @@ python "$lab/gothic_train.py" --device wgpu --data "$run/kana-data" \
 - 面積12px²以上の輪郭を近似できなければ、外周も内周も字全体を取り直す。判定用マスクを固定して、二値化のしきい値と近似許容誤差を変える。整数化後に交差・接触・面積ゼロの輪郭を検査し、一時TTFをFreeTypeで読み直す。予測との黒量比0.90〜1.065、IoU 0.84以上、双方向の画と囲みの保持、さらに原字との構造検査をすべて満たす案だけを受け入れる。
 - `fit_retries.json` と `rescue_report.json` に再試行、失敗理由、採用パラメータを記録する。救済時は端切れを余白付きで再推論する。しきい値や鮮鋭化で解決しない場合、原字から失われた成分の位置だけを補正した予測を候補に加える。補正前後の二値マスクのIoUが0.93未満なら棄却する。元の予測への忠実度と区別するため、補正を使った字には `guided` と補正前後のIoUを残す。未解決字があればOTCの出力前に停止する。
 - 縦組みでは元の縦原点から新しい輪郭の上端を引いて上余白を再計算する。IPAexの縦用字形にはそのメトリクスを使う。
+
+## 保存後の字形でモデルを選ぶ
+
+`gothic_bench.py` は検証用の明朝画像から予測し、輪郭化・整数化・TTF への保存を経た字形を 16・32・64・256px で再描画する。Gothic の教師画像を輪郭の選択には渡さない。棄却された字は空の字形として分母に残す。比較する 2 件の入力、教師、文字の順、部首、FreeType の版が一致しない場合は停止する。
+
+```bash
+python "$lab/gothic_bench.py" --data "$run/data" --split valid --device wgpu \
+  --model work/bunsen-gothic-proto/ipaex_train_1k/ckpt/epoch-004.bpk \
+  --out "$run/valid/old.json"
+python "$lab/gothic_bench.py" --data "$run/data" --split valid --device wgpu \
+  --model "$run/transfer/epoch-004.bpk" --baseline "$run/valid/old.json" \
+  --out "$run/valid/transfer.json" --require-improvement
+```
+
+`--model` を複数指定すると予測の平均を使う。`--unfiltered` で平滑化と、欠画が疑われる箇所への原字からの補正を無効にできる。かなは `--data "$run/kana-data"`、Noto は `--split noto-valid --noto SERIF SANS` を指定する。最終評価は選定後に `test` または `noto-test` に切り替え、比較対象も同じ集合で取り直す。
+
+`--require-improvement` は以下のいずれかで終了コード 1 を返す。
+
+- 棄却字がある。教師と比べた画・囲みの欠落字数、囲みの結合字数、原字の画から 6px を超えて離れた未対応領域が 128px² 以上ある字数のいずれかが増える。
+- いずれかのサイズで平均 IoU が下がる。あるいは 256px の差の 95% 区間の下端が 0 以下になる。部首（かなは同音群）単位で復元抽出し、対応する字の差の平均を 20,000 回計算する。
+
+## 可変ウェイト
+
+輪郭の最も大きな環の向きをもとに、学習時の前後の方向と特徴量を揃える。原字の点順や穴の向きは維持する。近接する点と同じ軸に揃った点の移動を平滑化し、Light と Bold を別々に検査する。途中で接触する辺は近傍を一緒に動かす。IUP 圧縮は復元後に再度検査し、不合格なら許容誤差を下げるか全点の移動量を格納する。`optimize_vf.py` での再圧縮は既に疎なタプルを維持し、全点が厳密に復元される場合に限る。
+
+生成時の 32 分割の検査は最終確認を兼ねない。完成した OTC には別途 `compact_audit.cc` で 300〜700 の整数ウェイト全域を検査し、太さによる画抜け・白抜きの消失も実描画で確認する。
