@@ -10,6 +10,7 @@ import uharfbuzz as hb
 from fontTools.ttLib import TTCollection, TTFont
 
 if __package__:
+    from . import gothic_variants
     from .audit_gothic import CASES, audit
     from .classify_ipamj import build_reach
     from .gothic_data import ROOT, digest, save
@@ -19,6 +20,7 @@ if __package__:
     from .gothic_spikes import find
     from .gothic_sweep import GEOMETRY, pixel_failures, summarize_native, verify_reports
 else:
+    import gothic_variants
     from audit_gothic import CASES, audit
     from classify_ipamj import build_reach
     from gothic_data import ROOT, digest, save
@@ -187,6 +189,12 @@ def verify(args):
                 failed.append(f"tables-{i}")
             a, b = harfbuzz(args.base, i), harfbuzz(args.font, i)
             if i == 0:
+                if getattr(args, "variants", False):
+                    result["variants"] = gothic_variants.check(
+                        mj, old, cur, ss.mj, args.base, args.font
+                    )
+                    if result["variants"]["issues"]:
+                        failed.append("variant-contrast")
                 result["shaping"] = layout(b, a, mj, cur)
                 failed.extend(k for k, v in result["shaping"].items() if v["errors"])
             metrics = advances(a, b, src if i == 0 else None, plan, len(order))
@@ -242,6 +250,11 @@ def main():
     p.add_argument("--base", type=Path, required=True)
     p.add_argument("--proto", type=Path, default=ROOT)
     p.add_argument("--sweep", type=Path)
+    p.add_argument(
+        "--variants",
+        action="store_true",
+        help="Detect newly indistinguishable IVS glyphs at five weights",
+    )
     p.add_argument(
         "--screen", type=Path, help="Check all text-size totals against the baseline"
     )
